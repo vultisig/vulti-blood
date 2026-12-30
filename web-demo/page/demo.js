@@ -1,11 +1,14 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=7f53da37'
-import { samples } from './samples.js?v=7f53da37'
-import { programs } from './programs.js?v=7f53da37'
+import { around } from './around.js?v=27c00417'
+import { samples } from './samples.js?v=27c00417'
+import { programs } from './programs.js?v=27c00417'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12, action: 17 }
 const SHOW_MENU = 6
 
 const $ = id => document.getElementById(id)
+/// The app's own page (app.html): the laptop's app fills it and is kept in this browser; a phone and a second one only when they are asked for.
+const APP = document.body.dataset.mode === 'app'
+let two = false
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const small = matchMedia('(max-width: 820px)'), still = matchMedia('(prefers-reduced-motion: reduce)')
 const PRESS = new Set([7, 9, 12, 64, 65, 66, 69, 73]), FIELD = new Set([8, 72])
@@ -13,11 +16,20 @@ const PRESS = new Set([7, 9, 12, 64, 65, 66, 69, 73]), FIELD = new Set([8, 72])
 const NAME = { laptop: 'Laptop', phone: 'Phone', phone2: 'Phone 2', watch: 'Watch', help: 'Vulti Help', fill: 'AutoFill' }, low = d => NAME[d.key].toLowerCase()
 // Their numbers in the module. Whichever has no app is not among them.
 const APPS = { laptop: 0, phone: 1, phone2: 2 }
-const apps = () => Object.keys(APPS).filter(k => all[k]).map(k => all[k])
-const SIZE = { laptop: small => small ? [460, 660] : [820, 620], phone: () => [390, 760], phone2: () => [390, 760], watch: () => [198, 242], help: small => small ? [380, 520] : [640, 560], fill: () => [380, 320] }
+const apps = () => Object.keys(APPS).filter(k => all[k] && (!APP || two || k === 'laptop')).map(k => all[k])
+/// In the app's page: all the room there is, beside the phones that are shown.
+function room() {
+  const wide = $('stage').clientWidth || innerWidth, beside = two && !small.matches ? (all.phone2 ? 2 : 1) * (390 * phoneScale() + 38) : 0
+  return [Math.max(360, Math.floor(wide - beside)), Math.max(560, Math.floor(innerHeight - $('stage').getBoundingClientRect().top - scrollY - 58))]
+}
+const phoneScale = () => small.matches ? Math.min(1, (innerWidth - 24) / 390) : Math.max(.6, Math.min(1, (innerHeight - $('stage').getBoundingClientRect().top - scrollY - 110) / 760))
+const SIZE = { laptop: small => APP ? room() : small ? [460, 660] : [820, 620], phone: () => [390, 760], phone2: () => [390, 760], watch: () => [198, 242], help: small => small ? [380, 520] : [640, 560], fill: () => [380, 320] }
 
 let worker = null, all = {}, run = 0, guiding = true, seen = {}, busy = false
 const marks = window.demoMarks = {}
+/// The page's own choice, where what holds the page makes one, or the system's.
+const dark = matchMedia('(prefers-color-scheme: dark)'), isDark = () => ({ dark: true, light: false })[document.documentElement.dataset.theme] ?? dark.matches
+new MutationObserver(() => dress()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 
 // ---- the module, in its worker
 
@@ -57,13 +69,14 @@ function fresh(id) {
 async function open() {
   const mine = ++run
   try {
-    worker ||= new Worker('worker.js?v=7f53da37', { type: 'module' })
+    worker ||= new Worker('worker.js?v=27c00417', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
       if (m.what === 'did') { asked.get(m.n)?.[0](m.value); asked.delete(m.n) }
       else if (m.what === 'failed') { asked.get(m.n)?.[1](Error(m.why)); asked.delete(m.n) }
       else if (m.what === 'filled') { filled?.(m.text); filled = null; if (all.fill) { clear(all.fill); delete all.fill } }
+      else if (m.what === 'keeping') keeping(m)
       else if (!d) return
       else if (m.what === 'state') { const { tree, ...state } = m.state; const was = d.more; Object.assign(d, state); if (tree) d.said = tree; if (was !== d.more && window.demo.ready) sys.draw(); soon() }
       else if (m.what === 'out') out(d, m)
@@ -75,13 +88,15 @@ async function open() {
       canvases[id] = fresh(id)
       sizes[id] = SIZE[id](small.matches)
     }
-    await ask(null, 'open', { dark: matchMedia('(prefers-color-scheme: dark)').matches, still: still.matches, few: matchMedia('(pointer: coarse)').matches, sizes, canvases }, Object.values(canvases))
+    if (APP && !await alone()) { $('loading').textContent = 'The app is open in another tab of this browser. Close it there, then load this page again.'; return }
+    const had = await ask(null, 'open', { dark: isDark(), still: still.matches, few: matchMedia('(pointer: coarse)').matches, sizes, canvases, keeps: APP }, Object.values(canvases))
     if (mine !== run) return
+    if (APP && had.some(k => k !== 'laptop')) phones(true)
     marks.started ||= performance.now()
     for (const id in all) { all[id].box.hidden = false; hands(all[id]) }
     $('loading').hidden = true
     $('more').hidden = $('morephone').hidden = $('ghost').hidden = false
-    $('guide').hidden = !guiding
+    $('guide').hidden = !guiding || APP
     seen = {}
     await fit()
     if (mine !== run) return
@@ -91,12 +106,38 @@ async function open() {
     if ($('tongue').value !== 'en') await speak($('tongue').value)
     window.demo.ready = true; tabs()
     look()
+    if (APP && had.includes('phone2')) await second(true)
   } catch (e) {
     if (mine !== run) return
     console.error(e)
     $('loading').hidden = false
-    $('loading').textContent = 'This browser could not start the demo. It needs WebAssembly with SIMD, and a canvas that a worker may draw on.'
+    $('loading').textContent = /kept cannot be read|decrypt|OperationError/i.test(e.name + e.message) ? 'What this browser kept cannot be read. Nothing was changed. "Delete everything" begins anew.' : 'This browser could not start the app. It needs WebAssembly with SIMD, and a canvas that a worker may draw on.'
   }
+}
+
+// ---- the app's page: what is kept, the phones, and all of it deleted
+
+/// One tab at a time: two would write over each other's vaults.
+let lone = null
+const alone = () => lone ||= !navigator.locks ? Promise.resolve(true) : new Promise(y => navigator.locks.request('vulti-blood-wasm', { ifAvailable: true }, lock => { y(!!lock); if (!lock) { lone = null; return } return new Promise(() => {}) }).catch(() => y(true)))
+function keeping({ on, why, none }) {
+  if (!$('kept')) return
+  $('kept').textContent = none ? 'This browser keeps nothing: the vault is gone when the page is closed.' : why ? 'NOT kept: the browser did not write it. Save a backup.' : on ? 'Writing…' : 'Kept in this browser.'
+  $('kept').className = none || why ? 'bad' : ''
+}
+/// The phones are there from the start, but on the page only when they are asked for, or hold a vault.
+function phones(on) {
+  two = on; document.body.classList.toggle('two', on)
+  $('phones').textContent = on ? 'Hide the phones' : 'Show a phone'; $('phones').setAttribute('aria-expanded', on)
+  drawn = drawn && drawn + '.'; fit(); look()
+}
+/// To the person's disk: a page inside another may not download by itself, and is given a way (claude.use) or none.
+let saver = null
+async function hand(d, x) {
+  saver ||= Promise.resolve(window.claude?.use?.('downloads')).catch(() => null)
+  const way = window.claude?.use ? await saver : null
+  if (way) { try { await way.save({ filename: x.name, data: new Blob([x.bytes], { type: x.type }) }) } catch { if (d) note(d, 'Not downloaded: it is below, under "Saved by the app"', 4000); return false } } else Object.assign(document.createElement('a'), { href: x.url, download: x.name }).click()
+  return true
 }
 
 // ---- a second phone: another instance of the app beside the others; two phones at most
@@ -149,6 +190,11 @@ for (const id of ['more', 'ghost']) $(id).onpointerdown = $(id).onmousedown = e 
 
 function fit() {
   if (!all.watch || !worker) return
+  if (APP) return Promise.all(Object.keys(all).map(id => {
+    const d = all[id], [w, h] = SIZE[id](small.matches), z = id === 'laptop' ? Math.min(1, ($('stage').clientWidth || w) / w) : id === 'help' || id === 'fill' ? 1 : phoneScale()
+    d.screen.style.width = w * z + 'px'; d.screen.style.height = h * z + 'px'; d.width = w; d.height = h
+    return d.resize(z * Math.min(3, devicePixelRatio || 1), w, h)
+  }))
   const wide = $('stage').clientWidth, high = Math.max(420, innerHeight - $('stage').getBoundingClientRect().top - scrollY - 110)
   // While the stage is collapsed, preserve each device’s last good frame.
   // The phone layout reserves 12 px on each side before scaling.
@@ -171,7 +217,7 @@ let fitting = 0
 addEventListener('resize', () => { cancelAnimationFrame(fitting); fitting = requestAnimationFrame(fit) })
 small.addEventListener('change', fit)
 // Light, dark and motion as the visitor's system has them now, as on a Mac.
-const dark = matchMedia('(prefers-color-scheme: dark)'), dress = () => { if (window.demo.ready) ask(null, 'dress', { dark: dark.matches, still: still.matches }) }
+const dress = () => { if (window.demo.ready) ask(null, 'dress', { dark: isDark(), still: still.matches }) }
 dark.addEventListener('change', dress); still.addEventListener('change', dress)
 
 // ---- help's own window, and the languages
@@ -423,8 +469,7 @@ function out(d, { name, bytes, how }) {
   // Dragged out: onto another device, or onto the page.
   if (d.gives !== undefined) { const to = d.gives; delete d.gives; if (to && all[to.key] === to && takes(to, x)) give(to, x); else note(d, 'On the shelf below', 2200); return }
   if (how === 1) { note(d, 'Backup on the shelf below', 2200); return }
-  Object.assign(document.createElement('a'), { href: x.url, download: name }).click()
-  note(d, 'Saved: downloaded, and on the shelf below', 3200)
+  hand(d, x).then(ok => { if (ok) note(d, 'Saved: downloaded, and on the shelf below', 3200) })
 }
 /// Whether the device can do something with `x` now: a panel is open, or the app takes a picture that is dropped on it.
 const takes = (d, x) => d && d.wants !== 6 && !['help', 'fill'].includes(d.key) && (d.wants ? ![2, 5].includes(d.wants) || pictured(x) : pictured(x) && ['locked', 'scanning', 'keyopen', 'checkkey', 'emergencypicture'].includes(d.said.screen))
@@ -450,6 +495,7 @@ function stock() {
     what.append(Object.assign(document.createElement('small'), { textContent: `from ${low({ key: x.from })}` }))
     const save = Object.assign(document.createElement('a'), { href: x.url, download: x.name, textContent: 'Download' })
     save.setAttribute('aria-label', `Download ${x.name}`)
+    save.onclick = e => { if (window.claude?.use) { e.preventDefault(); hand(null, x) } }
     li.append(sign, what, save)
     for (const d of apps()) if (takes(d, x)) {
       const b = Object.assign(document.createElement('button'), { type: 'button', textContent: `Give to ${low(d)}` })
@@ -875,7 +921,7 @@ $('show').onclick = async () => {
 }
 $('skip').onclick = () => { guiding = false; $('guide').hidden = true; fit() }
 $('tabs').onclick = e => { if (e.target.dataset.to === 'phone2' && !all.phone2) second(true); else if (e.target.dataset.to) { front(e.target.dataset.to); drawn = drawn && drawn + '.'; look() } }
-$('restart').onclick = () => {
+const anew = () => {
   // The worker closes the devices and begins anew. One that stopped, or does not answer, is ended with everything in it.
   if (dead || asked.size > 200) { worker?.terminate(); worker = null; dead = false }
   for (const [, not] of asked.values()) not(Error('restarted'))
@@ -887,6 +933,12 @@ $('restart').onclick = () => {
   all = {}; busy = false; moving = false; tabs(); $('more').hidden = $('morephone').hidden = $('ghost').hidden = true; drawn = ''; guiding = true; window.demo.ready = false
   $('loading').hidden = false; $('loading').textContent = 'Starting anew…'
   front('laptop'); open()
+}
+$('restart').onclick = APP ? () => $('sure').showModal() : anew
+if (APP) {
+  $('surenot').onclick = () => $('sure').close()
+  $('surely').onclick = async () => { $('sure').close(); try { await Promise.race([ask(null, 'forget'), sleep(5000).then(() => { throw Error('no answer') })]) } catch { dead = true; worker?.terminate(); worker = null; await new Promise(y => { const r = indexedDB.deleteDatabase('vulti-blood-wasm'); r.onsuccess = r.onerror = r.onblocked = y }); dead = false }; phones(false); anew(); tell('Everything is deleted') }
+  $('phones').onclick = () => phones(!two)
 }
 const sys = around({ all: () => all, note, tell, still, look, typed: n => TYPES[n.slice(n.lastIndexOf('.') + 1).toLowerCase()] || 'application/octet-stream', name: d => NAME[d.key], help: helps, second })
 const others = programs({ all: () => all, bot: a => ask(null, 'bot', a), name: d => NAME[d.key], copy: t => copied(all.laptop, t, 60000), fill: a => autofill(a).catch(e => { console.error(e); return null }), fillEnd: () => endFill().catch(stopped), fillBox: () => $('fill'), fillHome: () => document.querySelector('main').append($('fill')) })

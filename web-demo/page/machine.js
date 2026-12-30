@@ -1,6 +1,6 @@
 // The wasm module and its devices: events in, frames out. What the module asks of a system is given here, and nothing leaves
 // the page: random bytes are crypto.getRandomValues, the clock is Date, files and messages stay in the module's memory.
-import { advance, drawFrame, missing } from './draw.js?v=7f53da37'
+import { advance, drawFrame, missing } from './draw.js?v=27c00417'
 
 const enc = new TextEncoder(), dec = new TextDecoder()
 const HELP = 200, FILL = 201
@@ -256,6 +256,15 @@ export async function start(module) {
       /// What another program asks, laid before the app's door; and its answer, once it is there.
       lay(from, program, bytes) { const b = typeof bytes === 'string' ? enc.encode(bytes) : new Uint8Array(bytes), p = block('file', b.length || 1), [q, m] = give('name', program); mem().set(b, p); const n = e.vd_lay(world, id, from, q, m, p, b.length); mem().fill(0, p, p + b.length); step(); return n },
       reply(n, text = true) { const most = 1 << 20, p = block('reply', most), k = e.vd_reply(world, id, n, p, most); if (!k) return null; const b = new Uint8Array(e.memory.buffer, p, k - 1), out = text ? dec.decode(b) : b.slice().buffer; b.fill(0); return out },
+      /// What the device has on its disk and its keys, if it is another than at the last asking; and that given back (keep.js).
+      keep() {
+        const n = e.vd_keep(world, id, block('keep', 1), 0)
+        if (!n) return null
+        const p = e.blood_alloc(n, 16) >>> 0
+        if (!p) throw Error('out of memory')
+        try { e.vd_keep(world, id, p, n); return new Uint8Array(e.memory.buffer, p, n).slice() } finally { mem().fill(0, p, p + n); e.blood_free(p, n) }
+      },
+      kept(bytes) { const n = bytes.byteLength, p = block('file', n); mem().set(bytes, p); const ok = e.vd_kept(world, id, p, n); mem().fill(0, p, p + n); bytes.fill(0); step(); return !!ok },
       lock() { e.vd_lock(world, id); step() },
       act(node, focus) { e.vd_act(world, id, node, 2); step(); e.vd_act(world, id, node, focus ? 1 : 0); step() },
       /// The screen's name, and what a screen reader is told of it.

@@ -8,6 +8,8 @@ const fs = require('fs'), http = require('http'), path = require('path'), playwr
 // PAGE: another folder than web-demo/page; BASE: the address of another web server than the test's own, with the files of PAGE.
 const HERE = process.env.PAGE || path.join(__dirname, 'page'), OUT = process.argv[2]
 const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json' }
+/// PAGE_NAME=app.html: the app's own page, whose vaults stay in the browser, in place of the one with all the devices.
+const ENTRY = process.env.PAGE_NAME || 'index.html', APP = process.env.APP ? true : ENTRY === 'app.html'
 let good = 0, bad = 0
 const check = (what, ok, more = '') => { ok ? good++ : bad++; console.log(ok ? 'ok  ' : 'FAIL', what, more) }
 const PRESSED = [7, 9, 12, 64, 65, 66, 69, 73]
@@ -16,18 +18,21 @@ async function visit(browser, base, name, options, walk) {
   const context = await browser.newContext(options), p = await context.newPage(), asked = [], wrong = []
   context.on('request', r => { if (!/^(blob|data):/.test(r.url())) asked.push(r.url()) })
   p.on('websocket', w => asked.push(w.url())); p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') wrong.push(m.text()) })
-  await p.goto(base + '/index.html')
+  await p.goto(base + '/' + ENTRY)
   // Playwright's driver for Mozilla's own Firefox now and then freezes a worker as it attaches to it (seen in 1 load of 14 to 30). Without the driver the same page
   // was ready 200 times of 200 (plain.cjs). So there, and only there, it is loaded again.
   for (let i = 0; process.env.CHANNEL && i < 4; i++) { if (await p.waitForFunction(() => window.demo?.ready, null, { timeout: 12000 }).then(() => true, () => false)) break; console.log('     loaded again: the driver froze it'); asked.length = 0; await p.reload() }
   await p.waitForFunction(() => window.demo?.ready, null, { timeout: 60000 })
   await p.waitForTimeout(300)
+  if (APP && name !== 'kept') await p.click('#phones')
   let loaded = asked.length
   // The worker processes messages in order. A read-only reply means that
   // pointer or keyboard events already sent have reached the Blood app.
   const settled = () => p.evaluate(() => demo.ask('info')).then(() => {})
   const t = {
     reloaded: () => { loaded = asked.length },
+    /// The page is loaded again, as after a day.
+    async again() { await p.reload(); await p.waitForFunction(() => window.demo?.ready && demo.all.laptop.said.screen, null, { timeout: 60000 }); await p.waitForTimeout(900); loaded = asked.length },
     p, settled, dev: (d, f) => p.evaluate(([d, f]) => { const x = demo.all[d]; return f === 'text' ? x.tree().screen + ' | ' + x.tree().nodes.map(n => n.text).filter(Boolean).join(' · ') : x[f] }, [d, f]),
     spot: (d, text) => p.evaluate(([d, text, PRESSED]) => {
       const x = demo.all[d], n = x.tree().nodes.filter(n => n.text && !(n.flags & 8) && (PRESSED.includes(n.role) || [0, 8, 72].includes(n.role)))
@@ -66,8 +71,9 @@ async function visit(browser, base, name, options, walk) {
   const over = await p.evaluate(() => [...document.querySelectorAll('.screen .note, .screen button:not(.camera button)')].map(e => `${e.closest('.device').id} ${e.closest('[class]')?.className}: ${e.textContent}`)); check('the page\'s own words and buttons are on no screen, but the camera\'s', !over.length, over.join(' / '))
   check('no request after it was loaded', asked.length === loaded, `${loaded} while loading; ${asked.slice(loaded).join(' ')}`)
   check('only its own folder was asked', asked.every(u => u.startsWith(base + '/')))
-  check('every file is asked for by its build', asked.filter(u => !u.endsWith('/index.html')).every(u => /\?v=[0-9a-f]{8}$/.test(u)))
-  check('nothing in the browser\'s storage', await p.evaluate(async () => localStorage.length + sessionStorage.length + document.cookie.length + ((await indexedDB.databases?.()) || []).length + (await caches.keys().catch(() => [])).length) === 0)
+  check('every file is asked for by its build', asked.filter(u => !u.endsWith('/' + ENTRY)).every(u => /\?v=[0-9a-f]{8}$/.test(u)))
+if (APP) check('in the browser\'s storage: the app\'s own database alone', await p.evaluate(async () => localStorage.length + sessionStorage.length + document.cookie.length + (await caches.keys().catch(() => [])).length === 0 && ((await indexedDB.databases?.()) || []).every(x => x.name === 'vulti-blood-wasm')))
+  else check('nothing in the browser\'s storage', await p.evaluate(async () => localStorage.length + sessionStorage.length + document.cookie.length + ((await indexedDB.databases?.()) || []).length + (await caches.keys().catch(() => [])).length) === 0)
   check('no error, no warning', !wrong.length, wrong.join(' / '))
   check('no call for a system\'s window', (await p.evaluate(() => demo.ask('info'))).reached.length === 0)
   const { missing } = await p.evaluate(() => demo.ask('info'))
@@ -507,7 +513,7 @@ const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('
     () => visit(browser, base, 'three', { ...wide, colorScheme: 'light', reducedMotion: 'reduce' }, three),
     () => visit(browser, base, 'later', { ...wide, colorScheme: 'dark', reducedMotion: 'reduce' }, later),
     ...['laptop', 'phone'].flatMap(d => [['code', make.withCode], ['two', make.two], ['three', make.three]].map(([n, w]) => Object.assign(() => visit(browser, base, `${n}-${d}`, plain, w(d)), { called: `${n}-${d}` }))),
-    ...Object.entries(round).map(([n, w]) => Object.assign(() => visit(browser, base, n, { ...wide, deviceScaleFactor: 1, reducedMotion: 'reduce' }, w), { called: n })),
+    ...Object.entries(round).filter(([n]) => n !== (APP ? 'again' : 'stays')).map(([n, w]) => Object.assign(() => visit(browser, base, n, { ...wide, deviceScaleFactor: 1, reducedMotion: 'reduce' }, w), { called: n })),
     ...NAME === 'firefox' ? [] : [() => visit(browser, base, 'guide-phone', touch, t => guided({ ...t, phone: true })),
     () => visit(browser, base, 'finger', touch, byFinger)],
   ]
@@ -527,6 +533,7 @@ const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('
   ])
   // A key in a picture is most of a minute of computing, and a vault on one device needs two of them: KEYS=1, or KEYS=only.
   const keys = ['laptop', 'phone'].flatMap(d => [['alone', make.alone], ['picture', make.withPicture]].map(([n, w]) => Object.assign(() => visit(browser, base, `${n}-${d}`, plain, w(d)), { called: `${n}-${d}` })))
+  if (APP) keys.splice(0, keys.length, Object.assign(() => visit(browser, base, 'kept', { ...plain, acceptDownloads: true }, make.kept), { called: 'kept' }))
   if (process.env.KEYS) await run(process.env.WAYS ? keys.filter(x => process.env.WAYS.split(',').includes(x.called)) : keys, 2)
   await browser.close(); server.close()
   console.log(`${good} good, ${bad} bad`)

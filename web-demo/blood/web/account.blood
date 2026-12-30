@@ -32,7 +32,7 @@ pub layer Together(common: std.sync.Shared<std.sync.Mutex<Common>>, mine: u32): 
 
 /// STAND-IN for the two homes of a device (`app.places.Mount`: folders and a marker): which of them is in use, what colour each has, and whether the one in
 /// use is only being set up. The rules are Mount's; the files of the second lie under "two/" in the same memory.
-pub struct Homes { second: bool = false, colours: [u8; 2] = [1, 2], pending: bool = false }
+pub struct Homes { second: bool = false, colours: [u8; 2] = [1, 2], pending: bool = false, names: Vec<str> = [], version: u64 = 0 }
 
 fn Homes.ix(h: Homes) -> u64 { if h.second { 1 } else { 0 } }
 
@@ -54,6 +54,7 @@ fn Homes.turn(mut h: Homes, action: app.device.VaultAction) -> Option<app.device
     match action {
         .Status => ()
         .Begin { colour } => {
+            h.version += 1
             if h.pending || colour < 1 || colour > 8 || colour == h.colours[h.ix()] || !h.there(h.second) || h.there(!h.second) { return .None }
             h.second = !h.second
             h.colours[h.ix()] = colour
@@ -63,13 +64,25 @@ fn Homes.turn(mut h: Homes, action: app.device.VaultAction) -> Option<app.device
             if !h.pending { return .None }
             if !h.there(h.second) { if action != .Cancel { return .None }; h.second = !h.second }
             h.pending = false
+            h.version += 1
         }
         .Switch => {
             if h.pending || !h.there(!h.second) { return .None }
             h.second = !h.second
+            h.version += 1
         }
     }
     .Some(h.info())
+}
+
+/// A name that is written or taken away: what the page keeps is another then (kept.blood). Where it lies.
+fn touch(homes: std.sync.Shared<std.sync.Mutex<Homes>>, name: str) -> str {
+    homes.with_mutex { mut h =>
+        let at = homed(h.second, name)
+        h.version += 1
+        if !h.names.contains(at) { h.names.push(at.clone()) }
+        at
+    }
 }
 
 fn place_of(homes: std.sync.Shared<std.sync.Mutex<Homes>>, name: str) -> str { homes.with_mutex { mut h => homed(h.second, name) } }
@@ -78,12 +91,12 @@ fn place_of(homes: std.sync.Shared<std.sync.Mutex<Homes>>, name: str) -> str { h
 pub layer Disks(common: std.sync.Shared<std.sync.Mutex<Common>>, account: u32, homes: std.sync.Shared<std.sync.Mutex<Homes>>): app.device.Disk needs { app.device.Disk } {
     fn vaults(action: app.device.VaultAction) -> Option<app.device.VaultInfo> { homes.with_mutex { mut h => h.turn(action) } }
     fn checked_read(name: str) -> Option<Option<Vec<u8>>> { app.device.Disk.checked_read(place_of(homes, name)) }
-    fn checked_remove(name: str) -> Option<bool> { app.device.Disk.checked_remove(place_of(homes, name)) }
+    fn checked_remove(name: str) -> Option<bool> { app.device.Disk.checked_remove(touch(homes, name)) }
     fn read(name: str) -> Option<Vec<u8>> { app.device.Disk.read(place_of(homes, name)) }
-    fn write(name: str, bytes: [u8]) -> bool { app.device.Disk.write(place_of(homes, name), bytes) }
-    fn soon(name: str, bytes: [u8]) -> Option<bool> { app.device.Disk.soon(place_of(homes, name), bytes) }
+    fn write(name: str, bytes: [u8]) -> bool { app.device.Disk.write(touch(homes, name), bytes) }
+    fn soon(name: str, bytes: [u8]) -> Option<bool> { app.device.Disk.soon(touch(homes, name), bytes) }
     fn settled(folder: str) -> bool { app.device.Disk.settled(place_of(homes, folder)) }
-    fn remove(name: str) { app.device.Disk.remove(place_of(homes, name)) }
+    fn remove(name: str) { app.device.Disk.remove(touch(homes, name)) }
     fn names(folder: str) -> Vec<str> { app.device.Disk.names(place_of(homes, folder)) }
     fn changed(name: str) -> u64 { app.device.Disk.changed(place_of(homes, name)) }
     fn alone(name: str, f: || -> ()) { app.device.Disk.alone(place_of(homes, name), f) }

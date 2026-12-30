@@ -283,6 +283,42 @@ module.exports = ({ check, save, holdUp }) => {
       await lock(); await p.waitForTimeout(1500); await both(d => click(d, 'Switch to')); await p.waitForTimeout(1500)
       await open('Second'); check('and back: the second, with its own', /birch\.example/.test(await dev('laptop', 'text')) && !/amber/.test(await dev('laptop', 'text')) && !/amber/.test(await dev('phone', 'text'))); await shot('second')
     },
+    /// The app's own page alone (app.html): what is made is there after the page is loaded again, on both devices, with a second vault too; and then all of it is deleted.
+    async stays(t) {
+      const { p, click, type, until, dev, shot } = t, { go, put, sees, act } = more(t), both = async f => { for (const d of ['laptop', 'phone']) await f(d) }
+      const lock = () => both(async d => { if (await dev(d, 'open')) { await click(d, 'Lock'); await until(d, 'locked | ') } })
+      await vault(t, 'First'); await save(t, 'laptop', 'amber.example'); await until('phone', 'amber.example')
+      await go('laptop', 'amber.example'); await act('laptop', 'Edit', 'Enter setup key'); await put('laptop', 'Setup key', 'JBSWY3DPEHPK3PXP'); await go('laptop', 'Add'); await act('laptop', 'Save'); await sees('a 2FA code', 'laptop', /Copy code/); await go('laptop', 'Back')
+      await go('laptop', 'Add', 'Card'); await put('laptop', 'Number', '4111111111111111'); await put('laptop', 'Cardholder', 'Ada Example'); await act('laptop', 'Save'); await sees('a card', 'laptop', /Visa/); await go('laptop', 'Back')
+      await go('laptop', 'Files', 'Add', 'New Note'); await type('Shopping'); await p.keyboard.press('Enter'); await type('milk and bread'); await go('laptop', 'Back'); await sees('a note', 'laptop', /Shopping, Secure note/)
+      await p.evaluate(async () => { const s = demo.all.laptop.screen, r = s.getBoundingClientRect(), dt = new DataTransfer(); dt.items.add(new File(['made up'], 'paper.txt', { type: 'text/plain' })); const o = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }; s.dispatchEvent(new DragEvent('dragover', o)); s.dispatchEvent(new DragEvent('drop', o)) })
+      await until('laptop', 'Add file'); for (let i = 0; i < 6 && /Add file/.test(await dev('laptop', 'text')); i++) { if (await t.spot('laptop', 'Save')) await click('laptop', 'Save'); await p.waitForTimeout(1200) }
+      await until('laptop', 'Export'); await go('laptop', 'Back'); await sees('a file', 'laptop', /paper/); await p.waitForTimeout(1500)
+      check('the page says that it is kept', await p.textContent('#kept') === 'Kept in this browser.', await p.textContent('#kept'))
+      const plain = await p.evaluate(async () => {
+        const db = await new Promise(y => { const r = indexedDB.open('vulti-blood-wasm'); r.onsuccess = () => y(r.result) }), all = s => new Promise(y => { const r = db.transaction(s).objectStore(s).getAll(); r.onsuccess = () => y(r.result) })
+        const disks = await all('disk'), [key] = await all('key'), text = disks.map(x => new TextDecoder('latin1').decode(x.sealed)).join(''); db.close()
+        return { n: disks.length, size: text.length, words: ['VWK1', 'main/vault.bin', 'amber.example', 'Made-up'].filter(w => text.includes(w)), out: key.extractable }
+      })
+      check('in the browser: two disks, sealed, no word of the vault to be read, and a key that is not handed out', plain.n === 2 && !plain.words.length && plain.out === false, JSON.stringify(plain))
+      await t.again()
+      check('loaded again, both are there and locked, and the phone is shown', await dev('laptop', 'vault') && await dev('phone', 'vault') && !(await dev('laptop', 'open')) && !(await dev('phone', 'open')) && await p.locator('#phone').isVisible()); await shot('again')
+      await unlock(t, 'First'); await until('phone', 'unlocked | ')
+      await sees('unlocked by the phone: the login, the card', 'laptop', /Visa.*amber\.example|amber\.example.*Visa/s); await go('laptop', 'amber.example'); await sees('its code', 'laptop', /Copy code/); await go('laptop', 'Back', 'Files'); await sees('the note and the file', 'laptop', /(?=.*Shopping)(?=.*paper)/s)
+      await go('laptop', 'paper'); await click('laptop', 'Export'); await p.waitForSelector('#shelf li'); check('and the file has its bytes', await p.evaluate(() => new TextDecoder().decode(demo.shelf.at(-1).bytes)) === 'made up'); await go('laptop', 'Back', 'Passwords')
+      await save(t, 'laptop', 'cedar.example'); await until('phone', 'cedar.example', 20000); check('and the two still sync', true)
+      // A second vault, and the page loaded again while it is the one in use.
+      await lock(); await p.waitForTimeout(1500)
+      await go('phone', 'Add another vault', 'Scan', 'Gold', 'Done'); await until('phone', 'scanning | '); await go('laptop', 'Add another vault', 'Add vault', 'Teal', 'Done', 'This computer, a phone', 'Continue', 'Vault name'); await type('Second'); await click('laptop', 'Vault name again'); await type('Second'); await click('laptop', 'Create vault')
+      await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('phone', 'emergency key'); await click('phone', 'Saved on my other device'); await until('phone', 'Nothing here yet'); await click('laptop', 'Saved on my other device'); await until('laptop', 'Nothing here yet')
+      await save(t, 'laptop', 'birch.example'); await until('phone', 'birch.example'); await p.waitForTimeout(1200); await t.again()
+      await sees('loaded again with two vaults: the other is offered', 'laptop', /Switch to Red vault/); await unlock(t, 'Second'); await until('phone', 'unlocked | '); await sees('the second, with its own login alone', 'laptop', /birch\.example(?!.*amber)/s)
+      await lock(); await p.waitForTimeout(1500); await both(d => click(d, 'Switch to')); await p.waitForTimeout(1500); await unlock(t, 'First'); await until('phone', 'unlocked | '); await sees('and the first, with all of it', 'laptop', /(?=.*cedar\.example)(?=.*Visa)(?!.*birch)/s)
+      await p.click('#restart'); await p.click('#surenot'); check('Cancel deletes nothing', await dev('laptop', 'open'))
+      await p.click('#restart'); await p.click('#surely'); await p.waitForFunction(() => demo.ready && demo.all.laptop.said.screen && !demo.all.laptop.vault, null, { timeout: 30000 }); check('Delete everything: no vault', /Add vault/.test(await dev('laptop', 'text')))
+      await p.waitForTimeout(800); await t.again(); check('nor after the page is loaded again', !(await dev('laptop', 'vault')) && !(await dev('phone', 'vault')))
+      const q = await p.context().newPage(); await q.goto(p.url()); await q.waitForFunction(() => /another tab/.test(document.getElementById('loading').textContent), null, { timeout: 15000 }); check('a second tab is told that the app is open already', true); await q.close(); t.reloaded()
+    },
     /// What somebody does who tries the app (reports/production/try-it.md): a vault, a login, lock, unlock, find it; and the page loaded again.
     async again(t) {
       const { p, until, dev } = t, { go, put, sees } = more(t)
