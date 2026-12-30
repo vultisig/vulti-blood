@@ -11,7 +11,7 @@ BLOOD_COMPILER=0dda65b329878f505922c087e0cc1ca4cb9c0161
 # vulti/targets-0.0.27: iOS, watchOS, Android armv7 and x86-64, Windows, wasm. Not on the remote yet.
 BLOOD_TARGETS=
 # vulti/ui-0.0.27: the toolkit, one for every platform
-BLOOD_UI=2579547b59aae8aa497e64111da0df1e452a9729
+BLOOD_UI=d8f45f3591a5a737156be7fe68e4ecd69b32b94c
 # upstream's release that builds the compiler (reports/fork/move-0.0.27/compiler.md)
 BLOOD_SEED_URL=https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
 BLOOD_SEED_SHA256=cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a

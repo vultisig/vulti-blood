@@ -32,5 +32,7 @@ for i, what in enumerate(["Until the first screen is there, ms", "Processor time
     f = lambda r: f"{st.median(x[i] for x in r):.0f} ({min(x[i] for x in r):.0f} to {max(x[i] for x in r):.0f})"
     print(f"| {what} | {f(a)} | {f(b)} |")
 P
+echo "The test build over a folder, whose window can be pictured: ms until the button is painted, and when Windows let the window go"
+for i in 1 2 3 4 5; do rm -rf "$t/f"; mkdir "$t/f"; "$p/begin.exe" both "$(cygpath -w "$p/vulti.exe")" window "$(cygpath -m "$t/f")" 2>&1 | tr -d '\r' | grep -E "^let go|^[0-9-]+ " | paste -sd' '; done
 ours_off exe; msi /x "$old"; ok "the released app goes off again" no test -e "$O/Vulti.exe"
 reg delete 'HKCU\Software\Google\Chrome\NativeMessagingHosts\com.vulti.host' /f > /dev/null; rm -rf "${L:?}/Vulti" "${L:?}/$N"; powershell -NoProfile -c "Remove-NetFirewallRule -DisplayName vulti-beside-test"; echo "$good went well, $bad did not"; [ $bad = 0 ]

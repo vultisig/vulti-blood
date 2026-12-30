@@ -1,5 +1,6 @@
-// begin.exe R,G,B|own APP.EXE      starts an app as Explorer would and says, on one line: ms until its first screen is there (told by the colour of its button; `own`: this
-// app lets no program picture its window, and Windows keeps that window back, cloaked, until its first frame is drawn: when it is let go), processor ms in the first 8 s, processor ms in 5 s at rest, private memory in MB, private working set in MB, how often its threads were woken in those 5 s. All of its processes, by a job; then ends them.
+// begin.exe R,G,B|own|both APP.EXE [ARGUMENTS]     starts an app as Explorer would and says, on one line: ms until its first screen is there (told by the colour of its button; `own`: this
+// app lets no program picture its window, and Windows keeps that window back, cloaked, until its first frame is drawn: when it is let go; `both`: a build whose window can be pictured: the button's
+// red, and on standard error when it was let go), processor ms in the first 8 s, processor ms in 5 s at rest, private memory in MB, private working set in MB, how often its threads were woken in those 5 s. All of its processes, by a job; then ends them.
 #include <windows.h>
 #include <psapi.h>
 #include <stdio.h>
@@ -43,19 +44,20 @@ static bool g_up;
 static BOOL CALLBACK up(HWND h, LPARAM job) { DWORD id = 0, cloaked = 1; BOOL in = FALSE; RECT r; if (!IsWindowVisible(h) || !GetWindowRect(h, &r) || r.right - r.left < 200 || r.bottom - r.top < 200) return TRUE; GetWindowThreadProcessId(h, &id); HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, id); if (p) { IsProcessInJob(p, (HANDLE)job, &in); CloseHandle(p); }
     typedef HRESULT (WINAPI *Dwm)(HWND, DWORD, void *, DWORD); static Dwm dwm; if (!dwm) dwm = (Dwm)(void *)GetProcAddress(LoadLibraryW(L"dwmapi.dll"), "DwmGetWindowAttribute"); if (in && !dwm(h, 14, &cloaked, sizeof cloaked) && !cloaked) g_up = true; return TRUE; }
 int main(int n, char **a) {
-    if (n != 3) return 2;
-    int r = -1, g = 0, b = 0; if (strcmp(a[1], "own")) sscanf(a[1], "%d,%d,%d", &r, &g, &b);
+    if (n < 3) return 2;
+    int r = -1, g = 0, b = 0; bool both = !strcmp(a[1], "both"); if (both) r = 0xB3, g = 0x12, b = 0x2A; else if (strcmp(a[1], "own")) sscanf(a[1], "%d,%d,%d", &r, &g, &b);
     SetProcessDPIAware(); HDC s = GetDC(NULL), m = CreateCompatibleDC(s); int w = GetSystemMetrics(SM_CXSCREEN), h = GetSystemMetrics(SM_CYSCREEN); void *bits = NULL;
     BITMAPINFO i = { .bmiHeader = { sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB } }; HBITMAP d = CreateDIBSection(s, &i, DIB_RGB_COLORS, &bits, NULL, 0); if (!d) return 3; SelectObject(m, d);
     // The window that this runs in goes down: it would lie over the app's.
     HWND term = FindWindowW(L"CASCADIA_HOSTING_WINDOW_CLASS", NULL); if (term) ShowWindow(term, SW_MINIMIZE); if (GetConsoleWindow()) ShowWindow(GetConsoleWindow(), SW_MINIMIZE); Sleep(1000);
-    HANDLE job = CreateJobObjectW(NULL, NULL); STARTUPINFOA si = { sizeof(si) }; PROCESS_INFORMATION p; char line[1024]; snprintf(line, sizeof line, "\"%s\"", a[2]);
+    HANDLE job = CreateJobObjectW(NULL, NULL); STARTUPINFOA si = { sizeof(si) }; PROCESS_INFORMATION p; char line[1024]; snprintf(line, sizeof line, "\"%s\"", a[2]); for (int k = 3; k < n; k++) { strncat(line, " \"", sizeof line - strlen(line) - 1); strncat(line, a[k], sizeof line - strlen(line) - 1); strncat(line, "\"", sizeof line - strlen(line) - 1); }
     double t0 = now(), shown = -1; if (!CreateProcessA(NULL, line, NULL, NULL, FALSE, CREATE_SUSPENDED, NULL, NULL, &si, &p)) return 4;
     AssignProcessToJobObject(job, p.hProcess); ResumeThread(p.hThread);
     double c0 = -1;   // what the first 8 s cost, also where the button comes later
     while (now() - t0 < 60000) {
         if (c0 < 0 && now() - t0 >= 8000) c0 = busy(job);
         if (r < 0) { EnumWindows(up, (LPARAM)job); if (g_up) { shown = now() - t0; break; } Sleep(2); continue; }
+        if (both && !g_up) { EnumWindows(up, (LPARAM)job); if (g_up) fprintf(stderr, "let go after %.0f ms\n", now() - t0); }
         BitBlt(m, 0, 0, w, h, s, 0, 0, SRCCOPY); GdiFlush(); double t = now(); int k = 0;
         for (int y = 0; y < h; y += 4) for (int x = 0; x < w; x += 4) { const unsigned char *q = (unsigned char *)bits + 4 * ((size_t)y * w + x); int R = q[2], G = q[1], B = q[0];
             if (abs(R - r) < 6 && abs(G - g) < 6 && abs(B - b) < 6) k++; }
