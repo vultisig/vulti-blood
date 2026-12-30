@@ -1319,6 +1319,11 @@ on "Site, App or File" on Home ends the app once a vault is on the phone. Mended
 installs over the earlier trial; beside `org.vulti.blood`, which is not touched. Check the hash. Everything else
 as the entry above says; add: tap "Site, App or File" with a vault on the phone (must not end the app).
 
+**main is green: 2743efe2 (2026-12-30 19:16 UTC), on Linux x86-64 only.** Fast 817/817, slow 14/14, onlooker 0
+of 7,440, release gate 0 of 40, walk 489/0, steps 114/0. The Mac's part: compiled to IR only, never linked or
+run. NOT covered and known: the Windows app does not compile on it; on Android a tap on Home's search ends the
+app (both mends follow in the next push). Picture alone is not on it. Work from this main or later.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
