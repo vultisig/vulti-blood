@@ -90,6 +90,9 @@ What it found, which is the main thing to know:
 
 - **The compiler undoes constant-time source.** Five recorded cases: the comparison of a secret key with the group order became a branch (P-256, P-384); hex encoding of a key became jumps in one build; the sign select of the inversion and the carries in FROST were turned into branches by LLVM. Each was mended with `black_box`, which the language does not promise (`reports/fork/black-box-list.md`, `mask-branches.md`). The evidence holds for one compiler, one build and one CPU baseline at a time.
 - **Wipes are best effort.** LLVM once deleted a call to a wipe helper and once the call that overwrites the stack (`reports/fork/dropped-wipe.md`, `reports/crypto/unlock.md`). A trap skips `defer`. Registers are not cleared. Recorded as left on the stack: key shares, FROST root shares and nonces, the pairing's ephemeral scalar, the emergency key's shares (`reports/crypto/CLOSING.md`, "What is left behind"). Signing and ECDH run in a frame of their own that is then overwritten.
+- **Registers.** Every wipe covers memory; none covers registers. After some calls, pieces of 8 bytes of a secret stay in processor registers until other code uses them. Seen on x86-64 and arm64 with Blood 0.0.27 after `enrollPart`, `openEnrollPart` and `newPqIdentitySeed`, and after `KeyShare.fromBytes` on arm64. The Rust was not measured. Measured by the watch and Wear session, not for this document.
+- **A lent key share crosses the stack.** `std.hot` lends an object by moving it out of its slot by value, so even reading `deviceId` or `epoch` leaves the share's x and k on the stack; `mac.key`'s `of_key` then overwrites 8 KiB. Measured with and without that overwrite: `reports/production/watch-wear.md`, "Memory" (branch `vulti-wip/wear-production`).
+- The residue searches (`residue_*.c`) open a file on the stack they are about to search, and can miss what was left there. `checks/wear/apart.py` on that branch mends this without changing the programs; so far only key, pairing and cosign have been run that way.
 - Accepted as variable time by design: acceptance of keys, the RFC 6979 retry, rejection sampling in ML-KEM and ML-DSA, all verification and decoding.
 
 ## 6. Where the port differs from the Rust, and what was changed after porting
@@ -151,7 +154,8 @@ Blood has no way to share a file between packages, so each dependent package car
 3. The constant-time position of section 5: source that the compiler may undo, held in place by `black_box`, checked per build.
 4. The zero-nonce constructions and the single-use of their keys, given where the randomness comes from (section 4).
 5. The differences of section 6, most of all the narrower input domains in ML-DSA (`harness-mldsa/guards.sh` and `tests/domain.rs` now test that no public input leaves them; counts in `reports/review-2026-12-30/core.md`).
-6. What evidence you would want rerun on the compiler that builds the app before you read further.
+6. Whether secret pieces left in registers, and shares that cross the stack when lent, are acceptable (section 5).
+7. What evidence you would want rerun on the compiler that builds the app before you read further.
 
 ## Where to read
 
