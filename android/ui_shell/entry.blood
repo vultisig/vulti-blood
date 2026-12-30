@@ -191,7 +191,14 @@ fn hear(mut k: Kept, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -
 }
 
 /// What the keyboard is for: the toolkit's own fields say it themselves; those that `fields.blood` makes out of what is typed are plain ones.
-fn typing_now(d: Droid) -> u32 { let own = d.view.typing(); if own != ui.android.TYPING_NONE { own } else if d.front.s.items.typing.is_some() { ui.android.TYPING_TEXT } else { own } }
+fn typing_now(d: Droid) -> u32 {
+    let own = d.view.typing()
+    if own != ui.android.TYPING_NONE { return own }
+    let .Some(at) = d.front.s.items.typing else { return own }
+    // The app names a field when it puts the person there, also a secret one, and also where the keys never came to it. A secret one says so
+    // itself (`own`); a plain keyboard for it would be told a passphrase as ordinary text.
+    if d.front.s.secure_now(at) || d.view.inner.window.eph.focus != d.front.s.field_id(at) { own } else { ui.android.TYPING_TEXT }
+}
 
 // Remember the original control. A fresh row can occupy the same point
 // after an asynchronous list update, even under a stationary finger.

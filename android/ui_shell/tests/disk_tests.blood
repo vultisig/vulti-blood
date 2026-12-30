@@ -1,0 +1,21 @@
+namespace app.phone
+
+/// The phone is not asked for the app's own files.
+layer NoPhone: Java {
+    fn load(_vm: u64) -> i32 { 0 }
+    fn ask(_what: i32, _a: [u8], _b: [u8]) -> i64 { -1 }
+    fn take(mut _out: [u8]) { }
+    fn boot() -> u64 { 0 }
+}
+
+test "Android's disk: a file that is there, one that is not, and one taken away are told apart, as a save of the vault needs" {
+    provide { std.sys.Host, std.os.Libc, NoPhone } {
+        provide { Lent("disk-fixture") } {
+            assert app.device.Disk.checked_read("slots/a") == .Some(.None)
+            assert app.device.Disk.write("slots/a", [1u8, 2])
+            assert app.device.Disk.checked_read("slots/a") == .Some(.Some([1u8, 2].to_vec()))
+            assert app.device.Disk.checked_remove("slots/a") == .Some(true)
+            assert app.device.Disk.checked_remove("slots/a") == .Some(false)
+        }
+    }
+}
