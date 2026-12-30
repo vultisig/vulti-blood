@@ -73,6 +73,7 @@ static int s_snprintf(u32 to, u32 n, u32 f) { size_t l = strlen(P(f)); if (n) { 
 static int s_dprintf(int fd, u32 f) { return (int)write(fd, P(f), strlen(P(f))); }
 static float s_expf(float x) { return expf(x); } static float s_cosf(float x) { return cosf(x); } static float s_logf(float x) { return logf(x); }
 static float s_powf(float x, float y) { return powf(x, y); } static float s_hypotf(float x, float y) { return hypotf(x, y); }
+static float s_fmodf(float x, float y) { return fmodf(x, y); }
 static void s_exit(int c) { fprintf(stderr, "loader: the program ends itself: %d\n", c); _exit(3); }
 
 // Registers as Apple's: x19 to x30, sp, d8 to d15, which is less than the room it gives.
@@ -92,7 +93,7 @@ static const struct { const char *name; void *to; } HAVE[] = {
     {"_pthread_key_create", s_key_create}, {"_pthread_setspecific", s_zero}, {"_pthread_self", s_self}, {"_pthread_main_np", s_zero}, {"_pthread_is_threaded_np", s_one}, {"_getpid", s_one}, {"_getppid", s_one}, {"_sched_yield", s_zero},
     {"_write", s_write}, {"_snprintf", s_snprintf}, {"_dprintf", s_dprintf}, {"__exit", s_exit}, {"__setjmp", s_setjmp}, {"__longjmp", s_longjmp}, {"__tlv_bootstrap", tlv},
     {"_os_sync_wake_by_address_all", s_wake}, {"_os_sync_wake_by_address_any", s_wake}, {"_mach_thread_self", s_one}, {"_mach_port_deallocate", s_zero}, {"_thread_info", s_one},
-    {"_sin", sin}, {"_cos", cos}, {"_exp", exp}, {"_pow", pow}, {"_expf", s_expf}, {"_cosf", s_cosf}, {"_logf", s_logf}, {"_powf", s_powf}, {"_hypotf", s_hypotf},
+    {"_sin", sin}, {"_cos", cos}, {"_exp", exp}, {"_pow", pow}, {"_expf", s_expf}, {"_cosf", s_cosf}, {"_logf", s_logf}, {"_powf", s_powf}, {"_hypotf", s_hypotf}, {"_fmodf", s_fmodf}, {"_fmod", fmod},
 };
 
 // ------------------------------------------------------------------------------------------------- putting it there

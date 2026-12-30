@@ -1,0 +1,5 @@
+
+[[functions]]
+name = "test_trap"
+params = [{ name = "how", type = "u64" }]
+result = "u8"

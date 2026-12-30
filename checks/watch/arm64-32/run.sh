@@ -3,14 +3,14 @@
 #
 #   checks/watch/arm64-32/run.sh <folder for the work> [part ...]        SEED=1 JOBS=4 ARCH=arm64_32
 #
-# Needs the compiler of vulti/targets-watch as `blood` with its std store (VB_BLOOD=0.0.27), clang-18 and llvm's tools, aarch64-linux-gnu-gcc,
+# Needs the compiler of vulti/targets-watch as `blood` with its std store (VB_BLOOD=0.0.27), clang-18, ld64.lld-18 and llvm's tools, aarch64-linux-gnu-gcc,
 # qemu-aarch64-static, and the case program (../run.sh).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../../.." && pwd); ffi=$root/mac/blood-ffi gen=$root/target/mac-cases/release/vb-mac-cases
 mkdir -p "$1"; w=$(cd "$1" && pwd); shift; T=arm64_32-apple-watchos10.4; bad=0
 if [ ! -e "$w/host" ]; then
     mkdir -p "$w/sdk" "$w/o"; export BLOOD_WATCHOS_SDK="$w/sdk"
-    set -- "$@" --; for x in "$ffi"/for-tests/*/; do set -- "$@" --with "$x"; done
+    set -- "$@" --; for x in "$ffi"/for-tests/*/ "$here/trap"; do set -- "$@" --with "$x"; done
     parts=; while [ "$1" != -- ]; do parts="$parts $1"; shift; done; shift
     # The package is put together, and the header made, by a build for this machine; the target's own archive would need Apple's linker.
     "$ffi/build.sh" "$@" -o "$w/b" > "$w/build.log" 2>&1 || { tail -5 "$w/build.log"; exit 1; }
@@ -23,10 +23,12 @@ if [ ! -e "$w/host" ]; then
     { llvm-objdump-18 --macho --bind "$w/program" | awk '$3 ~ /^0x/ { print $3, $NF, $5 }'; llvm-objdump-18 --macho --lazy-bind "$w/program" | awk '$3 ~ /^0x/ { print $3, $NF, 0 }'; } > "$w/binds"
     llvm-nm-18 --defined-only "$w/program" | awk 'NF == 3 { print $1, $3 }' > "$w/names"
     mkdir -p "$w/h"; cp "$w/b/vb_mac.h" "$w/h/"; python3 "$here/host.py" "$w/b/dispatch.h" > "$w/h/dispatch.h"; cp "$ffi/test.c" "$w/h/"
-    aarch64-linux-gnu-gcc -O2 -static -no-pie -Wl,-Ttext-segment=0x60000000 -I"$w/h" "$w/h/test.c" "$here/loader.c" -o "$w/host.new" -lm -lpthread; mv "$w/host.new" "$w/host"
+    aarch64-linux-gnu-gcc -O2 -static -no-pie -Wl,-Ttext-segment=0x60000000 -I"$w/h" "$w/h/test.c" "$here/loader.c" -o "$w/host.new" -lm -lpthread
+    aarch64-linux-gnu-gcc -O2 -static -no-pie -Wl,-Ttext-segment=0x60000000 -I"$w/h" "$here/trap.c" "$here/loader.c" -o "$w/trap" -lm -lpthread; mv "$w/host.new" "$w/host"
     set -- $parts
 fi
 echo "$(llvm-otool-18 -hv "$w/program" | tail -1 | awk '{ print $1, $2, $5 }'), $(wc -c < "$w/program") bytes, $(wc -l < "$w/binds") names of Apple's to put in"
+W32="$w" qemu-aarch64-static "$w/trap" 2> "$w/trap.told" || { bad=1; tail -3 "$w/trap.told"; }
 [ $# -gt 0 ] || set -- slice entries files items folders imports key codes ssh sessions emergency cosign opening pairing slots passkeys quick sharing list hold log reconcile activity
 k=0; for p in "$@"; do k=$((k + 1))
     ("$gen" "${SEED:-1}" 1 "$p" 2> /dev/null | W32="$w" qemu-aarch64-static "$w/host" > "$w/$p.said" 2>&1 || echo FAILED >> "$w/$p.said") &
