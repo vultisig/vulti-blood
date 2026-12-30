@@ -7,6 +7,12 @@
 # HEAD); this folder and i18n's words as they are here. A patch, applied to <folder>/app
 # with -p1, is for the broken copies of the tests alone. Nothing is downloaded.
 set -eu
+# Changes in what is taken from the commit would not be in the workspace, and a run of it would be told as a run of them: it stops. VB_REV=HEAD: the commit is meant.
+committed() { # PATH ...
+    [ -z "${VB_REV:-}" ] || return 0
+    set -- "$(git -C "$root" status --porcelain -- "$@")"
+    [ -z "$1" ] || { printf 'workspace: these are taken from the commit, and are not committed:\n%s\nCommit them, or say VB_REV=HEAD for the commit without them.\n' "$1" >&2; exit 2; }
+}
 here=$(cd "$(dirname "$0")" && pwd)
 # Legacy UI pin. Use the std store matching the active compiler.
 PIN=e83a66ea0eaf7f01b1d46e62380453bf30aa2dd6
@@ -66,16 +72,20 @@ done
 modules="genpass totp usage health psl sites item idscan list_model password_import login_page
     shares seal unlock cosign emergency sshroot code_import csv picture_key vault sync actlog behind quick pairing passkey share device"
 files="blob/blob blob/cryp xchacha/xchacha vaults/vaults vaults/text vaults/tables vaults/cryp vaults/base32"
-git -C "$root" archive "$rev" $(for m in $modules; do echo "blood/$m"; done; for f in $files; do echo "blood/$f.blood"; done) | tar -xf - -C "$to/ports"
+core="$(for m in $modules; do echo blood/$m; done; for f in $files; do echo blood/$f.blood; done)"
+committed $core
+git -C "$root" archive "$rev" $core | tar -xf - -C "$to/ports"
 find "$to/ports" \( -name '*_tests.blood' -o -name package.blood -o -name 'seam*.blood' -o -name '*_seam.blood' \) -exec rm {} +
 python3 "$root/mac/blood-ffi/gather.py" "$to/ports/blood" "$to/app" --app
 cp "$root"/mac/blood-ffi/*.blood "$to/app/mac/"
 # They name those copies too.
 sed -i.was -e 's/\([^a-z_.]\)item\.text\./\1vault.text./g' "$to"/app/mac/*.blood; rm "$to"/app/mac/*.was
 python3 "$here/direct.py" "$to/app/mac"
-(cd "$here" && find . -name '*.blood' ! -path './on_mac/*' ! -path './in_release/*' | tar -cf - -T -) | tar -xf - -C "$to/app"
+(cd "$here" && find . -name '*.blood' ! -path './on_mac/*' ! -path './in_release/*' ! -path './on_27/*' | tar -cf - -T -) | tar -xf - -C "$to/app"
 # The engine for a watch, and the side of the device that helps to add one.
 for f in wrist helper; do cp "$here/../watch_phone/$f.blood" "$to/app/core/watch_$f.blood"; done
+# What only a newer compiler has.
+case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in 'blood 0.0.2'[3-6]' '*) ;; *) cp "$here"/on_27/*.blood "$to/app/core/" ;; esac
 # What only a Mac can link, in the place of its stand-in. VB_FOR=macos on another system: to compile it alone.
 case ${VB_FOR:-$(uname -s)} in macos|Darwin) cp "$here"/on_mac/*.blood "$to/app/core/" ;; esac
 # Both Apple hosts use Blood's Objective-C bindings. Leave other assemblies alone.
@@ -119,7 +129,9 @@ P
 # name in one workspace are refused.
 net="tls secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat bonjour nearby nearby_apple here road"
 rm -rf "$to/blood"
-git -C "$root" archive "$rev" blood/xchacha blood/mlkem blood/pkg_zxing $(for n in $net; do echo "blood/net/$n"; done) $(for n in relay link node stream quic app; do echo "blood/net/iroh/$n"; done) | tar -xf - -C "$to"
+nets="blood/xchacha blood/mlkem blood/pkg_zxing $(for n in $net; do echo blood/net/$n; done) $(for n in relay link node stream quic app; do echo blood/net/iroh/$n; done)"
+committed $nets
+git -C "$root" archive "$rev" $nets | tar -xf - -C "$to"
 # The tests of its QUIC want a package that is not here, and blood/net/iroh has them run.
 find "$to/blood/net/iroh" -name '*_tests.blood' -exec rm {} +
 sed -i.was '/test_caps/d; /test_deps/d' "$to/blood/net/iroh/quic/package.blood"; rm "$to/blood/net/iroh/quic/package.blood.was"
@@ -150,6 +162,10 @@ if vb_release; then
 fi
 python3 "$root/release/names.py" "$to/app"
 echo "$VB_KIND" > "$to/kind"
+# What it was made for: release/names.py --check holds the names in it against this and the kind.
+echo "${VB_FOR:-$(uname -s)}" > "$to/for"
+# Whether it was made, on purpose, with the installed app's names though it is a test build (VB_OVER_INSTALLED=yes; release/names.py).
+echo "${VB_OVER_INSTALLED:-no}" > "$to/over-installed"
 # One small sort in the place of std's, which is made anew for each of the app's 125 calls: half a megabyte.
 python3 "$here/tidy.py" "$to/app"
 if grep -q 'fn dispatch_enqueue<' "$to/pkg/ui/step.blood"; then

@@ -182,9 +182,12 @@ def main():
     ok("a plain copy after a secret one stays", paste() == "later words", paste())
     ok("no time, too long a time and no text are refused", [k.ask(f"secret {n} w") for n in (0, 3600001)] == ["secret 0"] * 2)
     # Look and idle
-    ok("no look before it is told", k.ask("next") == "next 0 0")
-    ok("the look", k.ask("look 1") == "look 1 1"); ok("news of it once", k.ask("next") == "next 5 3" and k.ask("next") == "next 0 0")
-    ok("the same look is no news", k.ask("look 1") == "look 0 1" and k.ask("next") == "next 0 0")
+    # Drawn by the software driver, as here, a window asks for less motion (2) by itself; older toolkits do not.
+    still = 2 if "ui_gpu_by_cpu" in open(L + "/ui_linux.h").read() else 0
+    if still: ok("drawn by the processor: it is told once", k.ask("next") == "next 5 3" and k.ask("next") == "next 0 0")
+    else: ok("no look before it is told", k.ask("next") == "next 0 0")
+    ok("the look", k.ask("look 1") == f"look 1 {1 | still}"); ok("news of it once", k.ask("next") == "next 5 3" and k.ask("next") == "next 0 0")
+    ok("the same look is no news", k.ask("look 1") == f"look 0 {1 | still}" and k.ask("next") == "next 0 0")
     move(x + 60, y + 60); time.sleep(0.8); a = int(k.ask("idle").split()[1]); move(x + 70, y + 60); time.sleep(0.2); b = int(k.ask("idle").split()[1])
     ok("idle time grows, and a move ends it", 600 <= a <= 5000 and b < 600, (a, b))
     # Drops

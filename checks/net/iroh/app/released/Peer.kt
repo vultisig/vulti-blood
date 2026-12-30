@@ -19,6 +19,8 @@ object Peer {
                 "address" -> Iroh.split(d.vaults.tailcat()!!.address(waitMs = 30_000) ?: "").let { "${it.first != null} ${eventually(20_000) { Iroh.split(d.vaults.tailcat()!!.address() ?: "").second != null }}" }
                 "setup" -> { d.setupQrs.clear(); out = d.async { d.biometrics(); it.hostSetup(d.vaults.locate(a[1]), 2) }; d.setupQrs.next().second }
                 "host" -> { d.qrs.clear(); out = d.host(a[1]); d.qrs.next() }
+                // Where the code says that its host is by iroh.
+                "where" -> Iroh.split(readScan(a[1]).tailcat).second ?: ""
                 "scan" -> { out = d.scan(a[1]); "scanned" }
                 "made" -> when (val o = out.poll(60, java.util.concurrent.TimeUnit.SECONDS)) {
                     is Outcome.SetupDone -> { o.link?.close(); o.vault?.lock(); "made" }

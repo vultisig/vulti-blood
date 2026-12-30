@@ -10,6 +10,8 @@ pub struct OwnKeys {
     wait: bool = false
     /// When a keychain that did not answer is asked again. 0: it is being asked, or nothing is to be.
     again_at: u64 = 0
+    /// How much was on `todo` when it did not answer: more by now is something that the person did.
+    waiting: u64 = 0
     /// What is wrong, in English. "": nothing.
     trouble: str = ""
     /// They are gone, and a new one may be made.
@@ -81,7 +83,7 @@ fn App.keys_found(mut s: App, make: bool, found: app.device.Loaded, known: Known
     if stop != .No { s.own.stop = stop.clone(); s.own.trouble = ""; s.own.lost = false; s.sheet = .None; s.version_up(); return }
     let anew = s.own.stop != .No
     match found {
-        .Unavailable { .. } => if anew { s.own.trouble = ANEW_REFUSED.clone() } else if make { s.own.trouble = KEY_UNWRITTEN.clone() } else if s.own.wait { s.own.again_at = s.now + 2; return }
+        .Unavailable { .. } => if anew { s.own.trouble = ANEW_REFUSED.clone() } else if make { s.own.trouble = KEY_UNWRITTEN.clone() } else if s.own.wait { s.own.again_at = s.now + 2; s.own.waiting = s.todo.len(); return }
         .Lost { .. } => { s.own.lost = true; s.own.trouble = KEY_LOST.clone() }
         .Ready => {
             s.own.lost = false

@@ -159,6 +159,7 @@ attempted local Unix socket lookups for the name service cache.
 ```sh
 app/released.sh VULTI OUT                          # VULTI: a checkout of vultisig/vulti at 3f6bfc16, only read
 app/stage.py WORKSPACE                             # then `blood pkg fetch` and `blood build iroh_check.main.main --release -o IROH_CHECK` there
+# The part `given_up` wants PEER=T/release/vn-iroh (above), and says so without it.
 app/app.py IROH_CHECK LIBVULTI_NET IROH_RELAY      # IROH_CHECK-silent, -wrong and -eager beside it: stage.py's other workspaces
 app/broken.py BLOOD FOLDER LIBVULTI_NET IROH_RELAY # STRANGERS=IROH_CHECK; not by loopback.sh, it does that itself
 app/speed.py, app/secrets.py
