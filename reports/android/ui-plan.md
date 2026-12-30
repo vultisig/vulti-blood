@@ -31,6 +31,37 @@ and [`file_warning_tests.blood`](../../blood/ui_app/tests/file_warning_tests.blo
 The focused runs used extracted app functions and synthetic dependencies.
 The complete app suite and a new packaged app build are still pending.
 
+### Phone controls checked on Linux
+
+The following checks used synthetic input and patched Blood 0.0.25. The
+recording hosts exercised dispatch without starting a device. Focused
+Scene runs used the iOS font metrics for both phone modes.
+
+| Controls | Evidence |
+| --- | --- |
+| Held rows and Move to at `b86e9e4e` | Android idle and gesture tests passed 23/23. iOS host routing passed 9/9. A changed row, destination or generation cancels the held target. A redraw of the same row still accepts it. Android file actions passed 10/10, and the shared destination test passed with both message layouts. |
+| Get and Help at `727106b4`, errors at `eafd901f` | A four-test Scene run covered widths 220–390, a longer Get translation and error views 120, 176 and 360 high. Scrolling the error text left OK in place. Tap, Enter and Escape each emitted a dismissal. |
+| File controls at `04573109` | Two Scene tests checked wrapped labels, available and unavailable actions, corner taps and Move to at widths 128–340. |
+| Android sheet actions at `5826f0f1` | Ten recording tests passed. The sheet fixture covered width 200–600 and type sizes 12–35. Single and paired controls stayed within the sheet with 48–60 dp targets. Enter followed the enabled state. |
+| Detail footer at `21ed2c3f` | Three Scene tests passed, including the footer at usable widths 88, 160 and 280. With the actions side by side or stacked, a tap between the controls did nothing. |
+
+At `b86e9e4e`, both production workspaces assembled on Linux and the
+following checks passed in their respective workspaces. These checks
+predate the subsequent Help, error, file and sheet changes.
+
+```sh
+# Android
+blood check app.droid_event app.finger_at app.held app.turn app.pressed_row app.draw_menu app.draw_move_to
+
+# iOS
+blood check app.phone_event app.phone_input app.row_held app.turn app.pressed_row app.draw_menu app.draw_move_to
+```
+
+On a phone, retest a long press during list replacement, check text after
+a font change with a sheet open, and try scrolling a long message with the
+keyboard visible. Native font metrics, hardware input and screen reader
+behavior still require device checks.
+
 ## 2026-12-29 Linux update on patched 0.0.25
 
 The December 27 emulator observations and size figures below belong to the earlier build. This pass used phone toolkit `8b779f47`. The newer phone pin is listed above. See [the Linux SDK checks](linux-sdk.md) for unsigned component sizes, tool versions and repeatable tests. This pass used only synthetic data.
