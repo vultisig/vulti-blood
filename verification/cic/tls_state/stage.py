@@ -4,7 +4,7 @@ root,out=map(Path,sys.argv[1:])
 here=Path(__file__).resolve().parent
 tls=root/'blood/net/tls'
 rev="f3fc22cb0beab5bef698feaf274a7d472deb61af"
-repo=Path(os.environ.get("BLOOD_SRC", Path.home()/"Dev/Vulti/blood-fork"))
+repo=Path(os.environ.get("BLOOD_SRC") or sys.exit("Set BLOOD_SRC to a clone of github.com/anomalyco/blood with the pinned commits"))
 def decl(src,name):
     lines=src.decode().split('\n')
     i,=[i for i,line in enumerate(lines) if re.match(r'^(?:(?:priv|pub) )?(?:linear )?(?:fn|enum|struct|const) '+re.escape(name)+r'(?![.\w])',line)]
