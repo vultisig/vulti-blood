@@ -4,14 +4,15 @@
 set -eu
 pkg=$1 bad=0
 ok() { n=$1; shift; if "$@" >/dev/null 2>&1; then echo "PASS $n"; else echo "FAIL $n"; bad=$((bad + 1)); fi; }
-files="/opt/vulti-blood/bin/vulti-blood /usr/share/polkit-1/actions/org.vulti.blood.desktop.policy /usr/share/applications/vulti-blood.desktop /usr/share/icons/hicolor/512x512/apps/vulti-blood.png /usr/lib/systemd/user/vulti-blood-remind.service /usr/lib/systemd/user/vulti-blood-remind.timer"
+files="/opt/vulti-blood/bin/vulti-blood /usr/share/polkit-1/actions/org.vulti.blood.desktop.policy /usr/share/applications/vultiblood.desktop /usr/share/icons/hicolor/512x512/apps/vultiblood.png /usr/lib/systemd/user/vulti-blood-remind.service /usr/lib/systemd/user/vulti-blood-remind.timer"
 T=/etc/systemd/user/timers.target.wants/vulti-blood-remind.timer
 all() { for f in $files; do [ -f "$f" ] || return 1; done; }
 none() { for f in $files /opt/vulti-blood; do [ ! -e "$f" ] || return 1; done; }
 shared() { [ "$(stat -c '%a %U %G %F' /var/lib/vulti-blood/shared)" = "1777 root root directory" ]; }
-apt-get install -y -qq rpm systemd > /dev/null 2>&1
+apt-get install -y -qq rpm systemd desktop-file-utils > /dev/null 2>&1
 rpm -i --nodeps "$pkg" 2>&1 | grep -v "RPM should not be used\|assuming you know\|instead, you may" || true
 ok "installed: its files, as rpm has them" rpm -V --nodeps vulti-blood; ok "installed: all" all; ok "installed: the shared folder" shared; ok "installed: the timer is on" test -L $T
 touch /var/lib/vulti-blood/shared/kept; rpm -U --nodeps --replacepkgs "$pkg"; ok "again: all" all; ok "again: the timer is on" test -L $T; ok "again: what accounts share is kept" test -f /var/lib/vulti-blood/shared/kept
-rpm -e --nodeps vulti-blood; ok "removed: nothing of it is left" none; ok "removed: the timer is off" test ! -e $T; ok "removed: what accounts share is kept" test -f /var/lib/vulti-blood/shared/kept
+ok "installed: the notices of others' work" test -s /usr/share/doc/vulti-blood/THIRD-PARTY-NOTICES.md; known() { grep -q vultiblood /usr/share/applications/mimeinfo.cache; }; ok "installed: the desktop knows its links" known
+rpm -e --nodeps vulti-blood; ok "removed: the desktop has forgotten its links" sh -c '! grep -q vultiblood /usr/share/applications/mimeinfo.cache'; ok "removed: nothing of it is left" none; ok "removed: the timer is off" test ! -e $T; ok "removed: what accounts share is kept" test -f /var/lib/vulti-blood/shared/kept
 rm -rf /var/lib/vulti-blood; exit $bad

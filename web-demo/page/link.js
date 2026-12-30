@@ -5,7 +5,7 @@
 /// `turned`: the app is to look at what came. `told`: whether a relay is there, when that changes.
 export function link(e, world, id, block, turned, told) {
   const sockets = new Map(), enc = new TextEncoder(), dec = new TextDecoder()
-  let on = false, up = false, timer = 0, soon = 0, last = 0, letGo = null
+  let on = false, up = false, timer = 0, soon = 0, last = 0, letGo = null, gone = null, asked = 0, before = Promise.resolve()
 
   function put(n, what, n2, bytes) {
     const p = block('link', bytes.length || 1)
@@ -70,25 +70,36 @@ export function link(e, world, id, block, turned, told) {
   return {
     get on() { return on },
     turn,
-    /// True: it is as was asked. False: another tab links already, or the module refused.
-    async to(urls) {
-      const want = urls.length > 0
-      if (want && !letGo && navigator.locks) {
-        const mine = await new Promise(got => { navigator.locks.request('vulti-link', { ifAvailable: true }, l => { got(!!l); return l ? new Promise(done => { letGo = done }) : undefined }) })
-        if (!mine) return false
-      }
-      clearTimeout(timer); timer = 0
-      // The goodbye goes out by the old sockets first.
-      const b = enc.encode(urls.join('\n')), p = block('link', b.length || 1)
-      new Uint8Array(e.memory.buffer, p, b.length).set(b)
-      const ok = !!e.vd_link(world, id, p, b.length, performance.now())
-      if (on) { e.vd_link_turn(world, id, performance.now(), block('size', 12), 3); act(1000) }
-      for (const [n, w] of sockets) { sockets.delete(n); w.close() }
-      on = want && ok
-      if (up) { up = false; told(false) }
-      if (!on && letGo) { letGo(); letGo = null }
-      if (on) turn()
-      return ok
+    /// True: it is as was asked. False: another tab links already, the module refused, or it was asked otherwise meanwhile. One at a time, and
+    /// the last word counts: an on that waited for the lock looks again whether it is still wanted.
+    to(urls) {
+      const mine = ++asked, now = before.then(() => set(urls, () => mine === asked))
+      before = now.catch(() => {})
+      return now
     },
   }
+
+  async function set(urls, wanted) {
+    const want = urls.length > 0
+    if (want && !wanted()) return false
+    if (want && !letGo && navigator.locks) {
+      const mine = await new Promise(got => { gone = navigator.locks.request('vulti-link', { ifAvailable: true }, l => { got(!!l); return l ? new Promise(done => { letGo = done }) : undefined }).catch(() => got(false)) })
+      if (!mine) return false
+      if (!wanted()) { await free(); return false }
+    }
+    clearTimeout(timer); timer = 0
+    // The goodbye goes out by the old sockets first.
+    const b = enc.encode(urls.join('\n')), p = block('link', b.length || 1)
+    new Uint8Array(e.memory.buffer, p, b.length).set(b)
+    const ok = !!e.vd_link(world, id, p, b.length, performance.now())
+    if (on) { e.vd_link_turn(world, id, performance.now(), block('size', 12), 3); act(1000) }
+    for (const [n, w] of sockets) { sockets.delete(n); w.close() }
+    on = want && ok
+    if (up) { up = false; told(false) }
+    if (on) turn(); else await free()
+    return ok
+  }
+
+  /// The lock is free for whoever asks next, this tab too.
+  async function free() { if (letGo) { letGo(); letGo = null; await gone } }
 }

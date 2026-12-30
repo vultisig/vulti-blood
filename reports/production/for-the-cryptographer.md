@@ -189,6 +189,15 @@ only says so for its own keys?
 - **Linux:** an item of the system's keyring (Secret Service), beside the seed (`linux/ui_shell/on_linux/identity_linux.blood`). Whatever runs as this person can
   read it while the keyring is open.
 
+### 11.3 This device's keys in a TPM, on Linux: written, and OFF
+
+`const TPM` is false in `linux/ui_shell/on_linux/keys_linux.blood`, and a release build that is told to set it stops. It waits for your reading: `reports/linux/tpm.md` has what to look at and what was run.
+
+- **Made in the TPM:** a P-256 key that agrees (the quick key) and one that signs (the identity), both under TCG's standard storage key, with the templates and the commands of the released app.
+- **Kept, in the keyring:** each key's public part, and its private part as the TPM encrypted it: of use in that TPM alone.
+- **Not in the TPM:** the identity's ML-DSA seed, 32 bytes. It stays a software key in the keyring, since a TPM of today has no ML-DSA.
+- **Not kept out by it:** another program of the same account, which can use the keys though not copy them. The person's check is the app's, not the TPM's.
+
 ## Where to read
 
 `reports/crypto/CLOSING.md`; `reports/crypto/{xchacha,mlkem,mldsa,p256,p384,frost,keys,pairing,seal}.md`; `reports/crypto/linux-ct-primitives.md`, `linux-and-acvp.md`, `copies-review.md`; `reports/fork/{black-box-list,mask-branches,dropped-wipe}.md`; `reports/fuzz/status.md`; `reports/review-2026-12-30/{core,secure,net,verification,verification-fixes}.md`; `verification/README.md`, `verification/cic/README.md`, `verification/{algorithms,aead}/README.md` with their `evidence.log`; `seam/crypto.h`; `harness-ct/`.

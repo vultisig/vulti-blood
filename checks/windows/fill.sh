@@ -23,7 +23,8 @@ for b in chrome edge; do
     is "$b: another site gets none" "username empty, password empty" "$(sed -n 's/^127.0.0.1: .*; //p' "$t/$b" | tr -d '\r')"
 done
 is "the app is still there" yes "$(kill -0 $app 2> /dev/null && echo yes)"
-kill $app; wait $app 2> /dev/null; timeout 240 node "$here/fill.mjs" chrome "$E" > "$t/off" 2>&1; cat "$t/off"
+# The helper starts the app that stands beside it; here none does.
+kill $app; wait $app 2> /dev/null; for _ in 1 2 3 4 5 6 7 8 9 10; do rm "$A/vulti.exe" 2> /dev/null && break; sleep 1; done; timeout 240 node "$here/fill.mjs" chrome "$E" > "$t/off" 2>&1; cat "$t/off"
 is "without the app nothing is filled" "username empty, password empty" "$(sed -n 's/^localhost: .*; //p' "$t/off" | tr -d '\r')"
 powershell -NoProfile -c "Remove-NetFirewallRule -DisplayName vulti-fill-test"
 for b in 'Google\Chrome' 'Microsoft\Edge' 'BraveSoftware\Brave-Browser' Chromium Mozilla; do reg delete "HKCU\\Software\\$b\\NativeMessagingHosts\\$HOST" /f > /dev/null; done; cd /; sleep 1; powershell -NoProfile -c "Get-Process vulti-native-host,vulti-mcp,vulti -ErrorAction SilentlyContinue | Stop-Process -Force"; for _ in 1 2 3 4 5 6 7 8; do rm -rf "$D" 2> /dev/null; [ -e "$D" ] || break; sleep 1; done; rm -rf "/c/Users/Public/Vulti Blood Screens"

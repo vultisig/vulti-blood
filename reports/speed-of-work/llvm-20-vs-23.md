@@ -237,3 +237,32 @@ print(sys.argv[1], round(time.monotonic() - t0, 1), round(r.ru_utime + r.ru_stim
 ```
 
 and beside it a thread that lists, every 3 s, each process's `libLLVM` mapping and each running `clang` and `lld`.
+
+## Added 18:50 UTC: the newer compiler, 84a96f9c9
+
+The parent's word that the compiler to measure is `vulti/all-0.0.27` at 84a96f9c9 reached this session after the report. By then
+the coordinator had decided to stay on libLLVM 20.1 with clang 18 for this pin; these rows are for the next one. Same method.
+
+| | LLVM 20.1 | LLVM 23.1.8 | 23 : 20 |
+|---|--:|--:|--:|
+| Compiler from upstream's seed, `--release` (wall / CPU / peak) | 513 / 1,927 / 8,494 | 416 / 1,548 / 8,345 | 0.81 |
+| Its SHA-256 | `cef42de1d259ad7e0f0ea1307dfbc2cf66125f96c1ca9426fe3ea2e7a12ca923`, as the fork session gives | `eaae99ec185aad22e8c0fce00978ceb36dc303b7117a664eed01a3b0df1ea47d` (`#87740b19`) | |
+| Its std store | 55 / 182 / 1,419 | 52 / 171 / 1,400 | 0.94 |
+| Core library, x86-64, release | 51 / 167 / 786 | 54 / 183 / 759 | 1.07 |
+| Core, bytes (code) | 14,142,942 (5,578,218), `5bd57560…` | 14,075,142 (5,576,612), `45df5ccb…` | 0.995 |
+| Speed: rows of 89 where Blood is slower than the Rust, run 1; run 2 | 7; 7 | 6; 5 | |
+
+- The compiler's own release build is the one step that is faster on 23 both times it was tried: 0.90 and 0.81.
+- **Speed against the Rust,** two runs of each in turns: Blood over Rust in the same run, 23 against 20, **geometric mean 1.005**;
+  13 rows better by 5% or more on 23, 17 worse. Under 5%, so nothing to note for the next pin. Always over 1: `parseOtpauth`
+  (1.13, 1.14 under 20; 1.06 under 23), `newLogin` (1.64 to 1.76), `totpFromSecret` (1.20 to 1.24),
+  `planPasswordImport, 1,000 rows` (1.03 to 1.12).
+- **Seen again, and now in four pairs of runs out of four:** the whole programme is slower in absolute time with the 23 library
+  linked in, the Rust's rows too (1.08 here, 1.11 above), though the Rust code is the same bytes. Not explained; it looks like
+  something the library does to the process, or the placing of the code, not the order of the runs alone. Whoever moves to 23
+  should look at it first.
+- **For the fork session, a moved root on 0.0.27** (the core's package, 182 files, release static library, LLVM 20): first build
+  56 s / 211 CPU s; again, nothing touched, 0.0 s; then `mv ws ws.x; mkdir ws; mv ws.x/* ws/` and built again: **8.4 s / 22 CPU s**,
+  the same bytes. So on 0.0.27 a new root folder keeps most of the cache. Not tried with the app, which does not build on 0.0.27.
+- Not done: the clang back end beside libLLVM under one LLVM; the app on 0.0.27 with the Linux session's renames; the carried
+  tests on 84a96f9c9 (they ran on abfcd1d6).

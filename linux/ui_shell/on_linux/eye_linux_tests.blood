@@ -143,7 +143,7 @@ test "Linux camera permission denial is distinct from missing hardware and aband
     assert taken(desk, 3).is_none() && desk.with_mutex({ mut d => d.left.is_empty() })
 }
 
-test "Linux MJPEG preview clears its last frame after malformed camera data" {
+test "Linux MJPEG camera outlives damaged frames, and ends when nothing else comes" {
     let desk = std.sync.Shared.new_mutex<Desk>(Desk { eye: Feed { ticket: 7 } })
     defer std.sync.Shared.release_mutex<Desk>(move desk)
     defer stop_cameras(desk)
@@ -153,9 +153,15 @@ test "Linux MJPEG preview clears its last frame after malformed camera data" {
     let jpeg = image.jpeg_encode_420(im, 90)?
     defer jpeg.zeroize()
     provide { std.sys.Clock.Live, std.os.Libc, Live(desk, 7, .None, zxing.Reader.new()) } {
+        // Many USB cameras begin with a frame that is cut short.
+        for _ in 1..BROKEN_MOST { app.camera_linux.Viewer.receive(f, jpeg[0..jpeg.len() / 2]) }
+        assert !app.camera_linux.Viewer.cancelled()
         app.camera_linux.Viewer.receive(f, jpeg)
         assert desk.with_mutex({ mut d => d.eye.preview.is_some() && d.eye.frame.is_some() })
+        // A good one begins the count anew. The last picture stays until the camera is given up.
         desk.with_mutex { mut d => d.eye.next = 0 }
+        for _ in 1..BROKEN_MOST { app.camera_linux.Viewer.receive(f, jpeg[0..4]) }
+        assert !app.camera_linux.Viewer.cancelled() && desk.with_mutex({ mut d => d.eye.frame.is_some() })
         app.camera_linux.Viewer.receive(f, jpeg[0..4])
         assert app.camera_linux.Viewer.cancelled()
         assert preview(desk, 7) is .Failed

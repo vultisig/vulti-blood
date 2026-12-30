@@ -38,6 +38,7 @@ test "a wipe of a copy is noticed, and the app's own wipes make none" {
     assert copies(|| app.items.drop_answer(move got)) == 0
 }
 
+const FULL: u64 = app.wipes_tests.FULL
 /// How often mark `n` is in this process's memory (app.wipes_tests).
 fn marks(n: u64) -> u64 needs { std.os.Libc, std.sys.Fs } { let all = app.wipes_tests.left(4) ?? { return 0 }; all[n] }
 /// Skipped, and counted as that: nothing was looked at. (A Mac's own way for one's own memory would be `mach_vm_region` with `mach_vm_read_overwrite`,
@@ -65,8 +66,10 @@ test "a network's join code and the look whether there is one, and the save of a
         let drawn = marks(1)
         w.send(.Cancel)
         w.draw()
-        // The vault holds it, and the search sees that.
-        assert before >= 60 && drawn < before + app.wipes_tests.BLOCK && marks(1) < before + app.wipes_tests.BLOCK
+        let after = marks(1)
+        if before != 2 * FULL || drawn > before || after > before { std.sys.Stdio.eprintln("the page $before, with the code $drawn, without it $after") }
+        // The vault holds it, and so does what the save made for the disk. The page, which draws a mask, adds nothing, and the code nothing to that.
+        assert before == 2 * FULL && drawn <= before && after <= before
         w.send(.EditEntry)
         w.draw()
         // Short: one as long as the old would lie over the blocks that the old one left.
@@ -74,17 +77,17 @@ test "a network's join code and the look whether there is one, and the save of a
         // Looked at before the save goes on: its other blocks would lie over what the form left.
         let before = marks(1)
         app.save_item(mut w.s)?
-        assert marks(1) < before + app.wipes_tests.BLOCK
+        assert marks(1) <= before
         w.settle()
         // The core's session knows each record it has read until the next reading (`open_record_cached`, blood/vault/session.blood), so the old one is there
         // for as long; the app's own copies are gone. Of the old one nothing is left after that, though the vault and the form had it.
-        assert marks(1) <= before
+        assert marks(1) <= FULL
         w.s.change([], .Nothing)
         w.settle()
-        assert w.s.sheet == .None && marks(1) < app.wipes_tests.BLOCK
+        assert w.s.sheet == .None && marks(1) == 0
         w.s.close()
         w.settle()
-        assert marks(1) < app.wipes_tests.BLOCK
+        assert marks(1) == 0
     }
 }
 
@@ -102,10 +105,10 @@ test "a note that is open at Lock leaves none of its text in memory" {
         w.settle()
         w.send(.Open { id: "0c04" })
         w.draw()
-        assert w.s.items.note.on() && marks(2) >= 60
+        assert w.s.items.note.on() && marks(2) >= FULL
         w.s.lock()
         w.settle()
-        assert w.s.screen == .Locked && !w.s.items.note.on() && marks(2) < app.wipes_tests.BLOCK
+        assert w.s.screen == .Locked && !w.s.items.note.on() && marks(2) == 0
         w.s.close()
     }
 }
