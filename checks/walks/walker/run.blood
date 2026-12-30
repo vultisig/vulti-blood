@@ -25,6 +25,8 @@ pub struct World {
     typed: Vec<(u64, str, str, str)> = []
     /// Those that the other has in a login since: who saved it, and the password.
     knew: Vec<(u64, str)> = []
+    /// The passwords of the logins that somebody deleted by hand.
+    binned: Vec<str> = []
     /// Whose disk refused something once.
     rough: Vec<u64> = []
     /// What was ticked when Allow was said to a bot: the ask, and the logins.
@@ -328,6 +330,7 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     w.devs[i].copies = w.devs[i].w.s.copies
     // What a person typed is theirs to know, whenever it is saved.
     if w.apart && (a[1] == "type" || a[1] == "paste") && !at(a, 3).is_empty() { w.knew.push((i, at(a, 3))) }
+    let gave_up = w.apart && w.devs[i].up && a[1] == "press" && at(a, 2) == "Remove" && w.devs[i].w.s.sheet == (app.Sheet.Sharing { sheet: .Inbox })
     w.model.asked = false
     let doomed = ""
     let turned = if w.devs[i].up { if w.devs[i].w.s.page_entry() is .Some(k) { w.devs[i].w.s.open.contents.entries[k].id.clone() } else { "" } } else { "" }
@@ -341,6 +344,8 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     if w.devs[i].granted.len() > had_yes.1 { w.model.count("allowed to an agent") }
     // Just before the step, and not as at the last look: over a dead disk nobody looks.
     let before = if (a[1] == "agent" || a[1] == "restore") && w.devs[i].up && w.devs[i].w.s.open.there() { w.devs[i].facts() } else { [] }
+    // Whoever saved it, the owner deleted it.
+    if w.apart && w.model.asked { if w.devs[i].w.s.sheet is .AskDelete { id } { for f in w.devs[i].facts() { if f.id == id && !f.password.is_empty() { w.binned.push(f.password.clone()) } } } }
     // Deleted by hand: what was saved for that same login before, on whatever device, does not bring it back.
     if w.model.asked { if w.devs[i].w.s.sheet is .AskDelete { id } { if has(w.devs[i].last, id) is .Some(k) {
         let l = w.devs[i].last[k].login.clone()
@@ -363,11 +368,14 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
         "add" => {
             let locked = !w.devs[i].w.s.open.there()
             let well = w.devs[i].trouble().0 == GOOD
+            let member = w.devs[i].w.s.sharing.ship.is_some()
             if w.apart && !at(step, 3).is_empty() { w.knew.push((i, at(step, 3))) }
             let r = w.devs[i].act(step, "", w.net, w.dice)
             if w.apart && locked && well && w.devs[i].trouble().0 == GOOD && w.devs[i].keeps(at(step, 1), at(step, 3)) { w.typed.push((i, at(step, 1), at(step, 2), at(step, 3))) }
+            // Told in the same moment that it is a member no more: what it kept for them is gone from it, this one too.
+            let out = w.apart && member && w.devs[i].w.s.sharing.ship.is_none()
             // Said to be saved: from then on it is owed.
-            if locked && r.is_empty() && w.devs[i].at_rest() && w.devs[i].w.s.sheet == .None && w.devs[i].w.s.error.is_empty() && w.devs[i].trouble().0 != DEAD && !at(step, 3).is_empty() { w.model.owed.push(Owed { password: at(step, 3), on: w.devs[i].n, site: at(step, 1), user: at(step, 2) }) }
+            if !out && locked && r.is_empty() && w.devs[i].at_rest() && w.devs[i].w.s.sheet == .None && w.devs[i].w.s.error.is_empty() && w.devs[i].trouble().0 != DEAD && !at(step, 3).is_empty() { w.model.owed.push(Owed { password: at(step, 3), on: w.devs[i].n, site: at(step, 1), user: at(step, 2) }) }
             r
         }
         // Of a login that was deleted anywhere nothing is promised: of a change and a deletion the later one stays, by the clocks they were made at.
@@ -414,6 +422,8 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     // Edited by hand, a note says something else.
     if w.devs[i].noted && (a[1] == "type" || a[1] == "paste" || a[1] == "key" || a[1] == "press") { w.model.written = [] }
     if may_delete(step) || a[1] == "kill" || a[1] == "row" || a[1] == "free" { w.model.written = [] }
+    // In the Inbox the person said that what they had sent is not wanted any more: it is theirs to find no longer.
+    if gave_up { let still: Vec<(u64, str, str, str)> = []; for x in std.mem.replace(mut w.typed, []) { if x.0 != i || w.devs[i].keeps(x.1, x.3) { still.push((x.0, x.1.clone(), x.2.clone(), x.3.clone())) } else { w.knew.push((i, x.3.clone())) } }; w.typed = still }
     if a[1] == "restore" {
         w.model.count(if said.is_empty() { "a backup restored" } else if said.starts_with("another") { "another vault's backup" } else { "a backup not taken" })
         if !said.is_empty() && !said.starts_with("no ") && w.devs[i].w.s.open.there() && w.single() { if differ(w.not_theirs(i, before), w.not_theirs(i, w.devs[i].facts())) is .Some(x) { return "FAULT ${letter(i)}: a backup that was not restored ($said) has changed the vault: $x" } }

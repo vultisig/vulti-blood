@@ -115,6 +115,7 @@ fn World.share(mut w: World, i: u64) -> str needs { std.sys.Fs, std.os.Libc, std
     w.turn_to(j)
     let left: Vec<Owed> = []
     for o in std.mem.replace(mut w.model.owed, []) {
+        if w.binned.contains(o.password) { continue }
         // In the vault, or it waits there for the owner (decision 72): then it is seen, whatever they do with it.
         if w.devs[i].turned_up(o.password) { if w.waits(i, o.password) { w.model.count("waits for the owner") } }
         // It went with this scan, and the owner's vault says nothing of it: nobody but who typed it knows.
@@ -126,7 +127,7 @@ fn World.share(mut w: World, i: u64) -> str needs { std.sys.Fs, std.os.Libc, std
     // Kept by who saved it until the owner has it in a login: Get there finds it as long as it is a member. After that it is the owner's to change.
     let left_to: Vec<(u64, str, str, str)> = []
     for x in std.mem.replace(mut w.typed, []) {
-        if x.0 != j || w.has_login(i, x.3) { if x.0 == j { w.knew.push((j, x.3.clone())) } else { left_to.push((x.0, x.1.clone(), x.2.clone(), x.3.clone())) }; continue }
+        if x.0 != j || w.has_login(i, x.3) || w.binned.contains(x.3) { if x.0 == j { w.knew.push((j, x.3.clone())) } else { left_to.push((x.0, x.1.clone(), x.2.clone(), x.3.clone())) }; continue }
         if w.devs[j].w.s.sharing.ship.is_some() && !x.3.is_empty() && !w.devs[j].finds_shared(app.quick.query(app.browse.site(x.1) ?? x.1)).contains(x.3) { return "FAULT LOST: ${letter(j)} saved ${flat(x.1)} for ${letter(i)}, and does not find it any more: ${flat(x.3)}" }
         left_to.push((x.0, x.1.clone(), x.2.clone(), x.3.clone()))
     }
