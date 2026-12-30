@@ -20,7 +20,7 @@ else
         UI_REV=027f9d954aa46ae1d4b598279e7c45c3db557631
         case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
             'blood 0.0.25 '*) UI_REV=bb982646c28e786eddab15b2a7151a4b93958813 ;;
-            'blood 0.0.27 '*) UI_REV=2579547b59aae8aa497e64111da0df1e452a9729 ;;
+            'blood 0.0.27 '*) UI_REV=a099afadd4965653420bb416868e539382fa5ac5 ;;
         esac
     fi
     UI_REV=$(git -C "$BLOOD_SRC" rev-parse --verify "$UI_REV^{commit}")

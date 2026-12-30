@@ -1,6 +1,6 @@
 # Linux: towards production
 
-30 December 2026. Branch `vulti-wip/linux-2`, on main `9be290b05` when it was measured: Blood 0.0.27 (`vulti/all-0.0.27` `f26e8fb64`, with clang as the back end: not yet the one compiler that every platform is to have), toolkit `vulti/ui-0.0.27` `2579547b5`. One container: Ubuntu 24.04, x86-64, 4 cores, no graphics card. Not ready: see "Owed".
+30 December 2026. Branch `vulti-wip/linux-3`: Blood 0.0.27, the one compiler for every platform (`vulti/targets-0.0.27` `0dda65b32`, built here by the recipe with the same hash `eb60a19b…`), back end libLLVM 20.1.2; the toolkit's own C by clang 23.1.8, since clang 18 has no `#embed`. Toolkit `vulti/linux-x11-side-0.0.27` `a099afadd`, on `vulti/ui-0.0.27` `d8f45f35`. One container: Ubuntu 24.04, x86-64, 4 cores, no graphics card. Not ready: see "Owed".
 
 ## Blood 0.0.27 against 0.0.25
 
@@ -17,8 +17,8 @@ Same machine, `checks/linux/compare.py`, medians of 5. The new build also has th
 
 What broke: a layer that needs a raw `extern service` has to be handed it from `main` (the opener); `origin.patch` and some names, mended by the Android session's branch, which is merged here. Nothing else.
 
-Run on a release build (`VB_KIND=release`, names of a trial, packaged) and on a test build: `vault.py` 29 of 29 on X11 and on Wayland, `doors.py` 11, `once.py` 10, `reminder.py` 14, `browser.py` 6, `identity.py` 12, `identity_new.py` 5, `side.py` 8. `release/check.py linux` finds nothing in either package. App 16,247,120 bytes, `.deb` 7,668,292, `.rpm` 8,068,981 without the translators' tables; a test build's app has 17,381,424.
-The toolkit's `linux_shell_tests` 81 of 83; the two others (Compose sequences; a probe that clang 18 does not build) fail without the Linux commits too.
+Run on a release build (`VB_KIND=release`, names of a trial, packaged) and on a test build: `vault.py` 29 of 29 on X11 and on Wayland, `doors.py` 11, `once.py` 10, `reminder.py` 14, `browser.py` 6, `identity.py` 12, `identity_new.py` 5, `side.py` 8. `release/check.py linux` finds nothing in either package. App 16,197,632 bytes, `.deb` 7,645,912, `.rpm` 8,042,445 without the translators' tables; a test build's app has 17,381,424.
+The toolkit's `linux_shell_tests` 83 of 85; the two others (Compose sequences; a probe that clang 18 does not build) fail without the Linux commits too.
 The release build is compiled with `-DUI_RELEASE` whoever starts it, and stops if one of the toolkit's switches is still in the program: `BLOOD_UI_FRAMES`, `BLOOD_UI_HEADLESS_SCRIPT`, `--headless-render` and `--headless-daemon` were.
 **A release build did not go through** before: its workspace stopped at the words of the tests' driver, which a release has not. And the extension in the package had the test build's name and host, so the app would not have answered it; `release/check.py` found that. Both mended. `VB_LINUX_TPM=1` with `VB_KIND=release` stops with an error before anything is made.
 **The workspace's whole suite** (`blood test app --skip-tag slow --timeout=120`): 884 of 884, with main merged in; two tests that fill or hang a disk need more than the 30 seconds that a test has by itself on this machine. The first run ever, 828 of 851, had 23 red: all of them tests that play a Mac (Quick Look, the SSH agent, "this Mac", a PDF's preview, a row's menu while another is open) or that ran out of time. None was a fault of the app. Before those, a passkey code held to the camera was one: it was not told for what it is on Linux and Windows.
@@ -70,16 +70,18 @@ With Blood 0.0.25. `checks/linux/compare.py`: the released 26.9, built from sour
 
 The same on 0.0.27 with all of main, a release build: 852 ms (816 to 954) against 2,571 (2,421 to 2,726); processor time 1,450 against 5,020 ms; memory 162 against 274 MB.
 
-**Get, unlock and save**, `checks/linux/beside.py`, medians of 7 (least to most), the vault made by hand in each app: one device, a picture key, one login. From the key or the click until the window looks as it stays, told from its pixels.
+**Get, unlock and save**, `checks/linux/beside.py`, medians of 7, the vault made by hand in each app: one device, a picture key, one login. From the key or the click until the window looks as it stays, told from its pixels.
 
 | | Released, ms | Blood, ms | Processor time, ms |
 |---|---|---|---|
-| Get while locked, to the login | 215 (210 to 231) | **52** (49 to 72) | 460; **90** |
-| The picture key chosen, to the page for the name | 1,981 (1,956 to 2,021) | **1,801** (1,617 to 1,911) | **3,020**; 6,450 |
-| The name typed, to the open vault | 459 (423 to 513) | **74** (69 to 86) | **1,210**; 1,950 |
-| A new login saved, to what follows | 471 (443 to 534) | **138** (125 to 193) | 930; **420** |
+| Get while locked, to the login | 206 | **46** | 410; **90** |
+| The picture key chosen, to the page for the name | 1,955 | **1,595** | **2,850**; 4,720 |
+| The name typed, to the open vault | 462 | **73** | **1,290**; 1,380 |
+| A new login saved, to what follows | 459 | **132** | 890; **410** |
 
-Reading a picture key shows more processor time for Blood because of the waiting circle, which has no graphics card here: counted by thread, about three fifths of it is the software renderer (2,930 of 4,900 ms, 3,640 of 6,350, on a busy machine), and the app's own threads have less than the released app in all. In an earlier series, with other programs on the machine, one save of twelve took 2.3 s, with nothing on the screen for 2.2 of them: seen once, cause not known.
+Of the processor time while a picture key is read about half is the software renderer, which draws the waiting circle (by thread: 2,220 of 4,340 ms); there is no graphics card here. It was more: the toolkit drew what moves 120 times a second, now 30 times where the processor does it.
+
+**A click that was answered two seconds late.** On X11, 6 of 300 saves had nothing on the screen for 2.2 s. The graphics driver shows each picture from a thread of its own, and a screen reader is answered from another; both read the connection on which the window's clicks arrive, and a click that one of them read lay in memory until the window's thread looked again by itself. Both have a connection of their own now. With two processors kept busy, 200 saves each: before, 3 late ones; after, none, the slowest 223 ms. Wayland was not concerned.
 Search, a large vault and a PC with a graphics card were not compared.
 
 ## Mended today
