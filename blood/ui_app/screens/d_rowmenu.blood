@@ -229,6 +229,20 @@ fn file_event(move e: ui.InputEvent, of: RowOf, revision: u64) -> ui.Reply<Msg> 
     }
     row_event(move e, of, if of is .Folder { path } { .Some(path.clone()) } else { .None }, false)
 }
+// An external file is offered to the innermost input handler first.
+// Take it once on the folder button. Everything else still bubbles.
+fn desktop_file_event(move e: ui.InputEvent, of: RowOf, revision: u64, opening: u64) -> ui.Reply<Msg> {
+    if of is .Folder { path } {
+        match e.kind {
+            .FilesOver => return .Send(.Items { msg: .FolderHover { path: path.clone(), on: true } }),
+            .FilesLeave => return .Send(.Items { msg: .FolderHover { path: path.clone(), on: false } }),
+            .FilesDropped { paths } => return .Send(.Items { msg: .DropInto { paths: paths.clone(), target: FolderDrop { path: path.clone(), revision, opening } } }),
+            _ => ()
+        }
+    }
+    file_event(move e, of, revision)
+}
+
 /// A carried file over a folder's row, or let go on it.
 fn folder_hears(k: ui.InputKind, folder: Option<str>) -> ui.Reply<Msg> {
     let .Some(path) = folder else { return .Pass }
@@ -248,7 +262,7 @@ fn menu_row(s: App, mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.loo
         let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(app.look.row_press(c)) })
         v.button_box("do", said, .Fill, .Fill, st, msg.clone())
         row_commands(mut v, s.words.os, of, s.w / 2.0, s.h / 3.0)
-        if s.words.os.desktop() { v.on_input { move e => file_event(move e, of, s.items.file_revision) } }
+        if s.words.os.desktop() { v.on_input { move e => desktop_file_event(move e, of, s.items.file_revision, s.opened_n) } }
         else if s.words.os == .Android {
             // Keep touch, scrolling and drag on their original mobile paths.
             v.on_input { move e => if e.kind is .Key { .. } { file_event(move e, of, s.items.file_revision) } else { .Pass } }
