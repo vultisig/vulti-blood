@@ -862,7 +862,57 @@ def quits():
         g.end()
 
 
-todo = dict(hasty=hasty, ways=ways, away=away, released=released, second=second, two_hosts=two_hosts, heirs=heirs, apart=apart, changes=changes, rings=rings, sync_near=sync_near, sync_far=sync_far, sync_both=sync_both, refused=refused, nobody=nobody, told_why=told_why, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
+def wakings(r, seconds=6):
+    """How often each thread of that program woke in a second."""
+    def count():
+        out = {}
+        for t in pathlib.Path(f"/proc/{r.p.pid}/task").iterdir():
+            f = dict(l.split(":", 1) for l in (t / "status").read_text().splitlines())
+            out[t.name] = (f["Name"].strip(), int(f["voluntary_ctxt_switches"]))
+        return out
+    a = count()
+    time.sleep(seconds)
+    b = count()
+    all_ = {}
+    for t, (name, n) in b.items():
+        all_[name] = max(all_.get(name, 0), (n - a.get(t, (name, 0))[1]) / seconds)
+    return all_
+
+
+def idle():
+    """A program that waits is asleep: the thread of the road woke 10 to 50 times a second for nothing."""
+    def quiet(what, r, most):
+        w = wakings(r)
+        ok(f"{what}: the road wakes at most {most} times a second", w["road"] <= most, " ".join(f"{k} {v:.1f}" for k, v in sorted(w.items())))
+    h = Road("lt")
+    h.address()
+    time.sleep(12)
+    quiet("at rest", h, 1)
+    h("auto 1 1 1 0")
+    time.sleep(12)
+    quiet("automatic sync, with nobody there", h, 2)
+    h("auto 0 0 1 0"), h("keep a301:1")
+    time.sleep(6)
+    quiet("a code on the screen", h, 3)
+    g = Road("lt", "Phone")
+    time.sleep(1)
+    took, why = met(h, g, "a301")
+    ok("  and it is answered at once", took is not None and took < 2, why)
+    time.sleep(12)
+    quiet("a quiet link", h, 2)
+    t = time.monotonic()
+    h("send a301 h 1 5000")
+    got = g("next a301 g 1 3000")
+    ok("  a frame on it is there within 0.1 s", got.startswith("frame 5000") and time.monotonic() - t < 0.1, f"{got} {time.monotonic() - t:.3f}")
+    h.end(), g.end()
+    # With the real iroh (../iroh/road/run.sh) this is a device that no relay answers; the stand-in has an address at once.
+    f = Road("i", ROAD_RELAYS="http://127.0.0.1:9/")
+    time.sleep(14)
+    quiet("iroh alone, and no relay answers", f, 2)
+    f.end()
+
+
+todo = dict(idle=idle, hasty=hasty, ways=ways, away=away, released=released, second=second, two_hosts=two_hosts, heirs=heirs, apart=apart, changes=changes, rings=rings, sync_near=sync_near, sync_far=sync_far, sync_both=sync_both, refused=refused, nobody=nobody, told_why=told_why, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
 for name, f in todo.items():
     part(name, f)
 for i in range(1, Road.n + 1):

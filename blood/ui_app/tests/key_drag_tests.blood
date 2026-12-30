@@ -9,7 +9,7 @@ fn input(mut o: app.setup_screens_tests.One, e: ui.Input) { o.w.scene.input_with
 /// The code's page, or the picture's, and where the key is on it.
 fn page(picture: bool) -> (app.setup_screens_tests.One, f32, f32) fails { app.call.Fault } {
     let o = app.setup_screens_tests.one(1, "Mac A")?
-    if picture { o.w.s.screen = .EmergencyPicture; o.w.s.step = .Picture; o.w.s.show_picture(app.key_pictures_tests.grey(24)) } else { o.w.s.screen = .EmergencyKey; o.w.s.step = .Code; o.w.s.code = CODE }
+    if picture { o.w.s.screen = .EmergencyPicture; o.w.s.step = .Picture; o.w.s.show_picture(app.key_pictures_tests.grey(24)) } else { o.w.s.screen = .EmergencyKey; o.w.s.step = .Setup; o.w.s.code = CODE }
     o.w.draw()
     for n in o.w.tree() { if n.role == 13u8 && n.w > 50.0 { return (move o, n.x + n.w / 2.0, n.y + n.h / 2.0) } }
     assert false

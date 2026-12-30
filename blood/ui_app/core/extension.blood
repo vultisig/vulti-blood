@@ -14,7 +14,8 @@ pub const FIREFOX_FOLDER: str = "Vulti Extension (Firefox)"
 pub const FIREFOX_ID: str = "vulti-blood@vulti.app"
 const FIREFOX_MIN: str = "128.0"
 
-/// A profile's folder, where its hosts are listed, and whether that is written without a profile.
+/// A profile's folder, where its hosts are listed, and whether that is written without a profile. Chrome's always, as the released app: Brave 159 on a Mac reads that one
+/// alone and not its own (seen on 30 December).
 const BROWSERS: [(str, str, bool, bool); 7] = [
     ("Google/Chrome", "Google/Chrome/NativeMessagingHosts", true, false), ("BraveSoftware/Brave-Browser", "BraveSoftware/Brave-Browser/NativeMessagingHosts", false, false)
     ("Microsoft Edge", "Microsoft Edge/NativeMessagingHosts", false, false), ("Chromium", "Chromium/NativeMessagingHosts", false, false), ("Vivaldi", "Vivaldi/NativeMessagingHosts", false, false)

@@ -40,6 +40,7 @@ pub struct State {
     /// The CSV that was saved: its name and place.
     csv: Option<(str, str)> = .None
     not_now: bool = false
+    copy_later: bool = false
     auto_failed: bool = false
     /// Automatic backup: when it writes, after a change; and whether it is writing.
     auto_at: Option<u64> = .None
@@ -199,6 +200,8 @@ pub enum Msg {
     AutoFolder
     AutoStop
     NotNow
+    /// The app asks whether the person still has the picture: they show one of its copies, or put it off.
+    CheckCopy, CopyLater
     // Import.
     PickImport
     Import
@@ -253,7 +256,7 @@ pub enum Msg {
 }
 
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Refresh { yes: bool }, LinkCode, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, ShareCode, ChooseImage, Leave, SaveTo, WithMe
+pub enum Do { CopyLater, Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Refresh { yes: bool }, LinkCode, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, ShareCode, ChooseImage, Leave, SaveTo, WithMe
     /// Records or addresses came that the vault's log or slot has: it is read again and saved. `synced`: with which device.
     Again { synced: Option<(u8, str)> }
     Synced { id: u8, name: str }
@@ -294,6 +297,8 @@ pub fn saved(mut s: app.App, then: After, good: bool) needs { app.device.Disk, k
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
     ReadBackup { path: str }
+    /// The backup just saved, as it lies there now.
+    ReadBack { path: str, mark: app.backup.Mark, more: str }
     /// The files of a backup are read. `auto`: automatic backup's.
     Read { ids: Vec<str>, auto: bool }
     Count { entries: Vec<(str, u64)> }
@@ -375,6 +380,8 @@ pub enum Answer {
     Merged { merged: app.backup.Merged, file: Vec<u8> }
     Files { n: u64, cut: bool, said: str }
     Renewed { alone: app.keys.Alone, file: Vec<u8> }
+    /// None: the system does not let the app read it there.
+    CameBack { bytes: Option<Vec<u8>>, path: str, mark: app.backup.Mark, more: str }
     /// Refused, or the person said no (None): the restore as it was, to try again.
     NotRenewed { restoring: Restoring, fault: Option<app.call.Fault> }
     Failed { fault: app.call.Fault }
@@ -449,6 +456,8 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .AutoFolder => begin(mut s, .AutoFolder),
         .AutoStop => begin(mut s, .AutoStop),
         .NotNow => { s.sharing.not_now = true; s.lay_out() }
+        .CheckCopy => if s.asks_copy() { s.check_error = ""; s.step = .Copy; s.screen = .CheckKey { code: false } }
+        .CopyLater => { s.sharing.copy_later = true; s.lay_out(); s.todo.push(.Sharing { work: .CopyLater }) }
         .PickImport => { s.menu = 0; begin(mut s, .PickImport) }
         .Import => if s.sharing.plan is .Some(p) { if p.count > 0 && s.sharing.imported.is_none() { begin(mut s, .Import) } },
         .TrashImport => if s.sharing.plan.is_some() && s.sharing.imported.is_some() && !s.sharing.file_gone { begin(mut s, .TrashImport) },
@@ -539,7 +548,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
             return
         }
         .Take => {
-            if !s.open.there() { return }
+            if !s.open.there() || s.open.stored.holds_out() { return }
             let t = app.inbox.into_log(s.open)?
             // Those of members, which another device carried here, by the checks of who may.
             let theirs = app.share.Taking {}
@@ -596,6 +605,11 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
             if !s.alone_here() { return false }
             s.ask(.Vault, .Folder { ask: ui_shell.panel.Ask { kind: .Folder } }, .Sharing { wanted: .Folder })
             return true
+        }
+        // Asked again in a week, not at every opening.
+        .CopyLater => if s.open.stored.picture_only() {
+            s.open.stored.picture_seen(if s.now > app.stored.ASK_AFTER { s.now - app.stored.ASK_AFTER + 7 * 24 * 3600 } else { s.now })
+            s.open.stored.save()?
         }
         .AutoStop => {
             let k = app.backup.kept(s.open.stored)
@@ -654,6 +668,7 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
 
 fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move j {
+        .ReadBack { path, mark, more } => .CameBack { bytes: app.device.Disk.given_bytes(path, BACKUP_MOST), path, mark, more }
         .ReadBackup { path } => .DroppedBackup { bytes: app.device.Disk.given_bytes(path, BACKUP_MOST) }
         .Read { ids, auto } => .Read { read: app.backup.read(ids), auto }
         .KeyThumb { i } => .KeyThumb { i, picture: app.keys.gallery(i, 192)? }
@@ -826,15 +841,18 @@ fn landed(mut s: app.App, move a: Answer) needs { app.link.Link, app.device.Disk
             if cut { fail app.call.Fault { tag: app.call.OTHER, why: app.backup.CUT_SHORT } }
             if s.sharing.adding.step == .ThirdFiles { s.sharing.adding.step = .ThirdReady; s.version += 1 }
         }
+        .CameBack { bytes, path, mark, more } => {
+            s.sharing.busy = false
+            if move bytes is .Some(b) { if !s.proves(b) { fail app.call.Fault { tag: app.call.OTHER, why: app.NOT_PROVEN } } }
+            s.backup_saved(path, mark, more)?
+        }
         .DroppedBackup { bytes } => match move bytes {
             .Some(b) => s.restore_chosen(.File { path: "", bytes: move b }),
             .None => s.restore_chosen(.Failed),
         }
         .Renewed { alone, file } => if s.incoming.devices > 1 { try { s.pair_recovered(move alone, move file)? } catch { e => s.fail(s.backup_said(e)) } } else { s.renewed(move alone, move file) },
         .NotRenewed { restoring, fault } => {
-            s.sharing.restoring = .Some(move restoring)
-            s.check_error = if fault is .Some(f) { s.restore_said(f) } else { "" }
-            s.screen = .CheckKey { code: false }
+            s.not_restored(move restoring, fault)
         }
         .Failed { fault } => fail fault,
         .Inbox { .. } | .Person { .. } | .Lists { .. } | .Boxes { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } | .TookShared { .. } | .NotTaken { .. } | .SharedFile { .. } | .NoSharedFile { .. } | .WithMe { .. } | .KeyCopy { .. } | .KeyCame { .. } | .KeyThumb { .. } | .KeyFile { .. } => (),
@@ -851,6 +869,7 @@ pub fn drop_answer(move a: Answer) {
         .Planned { plan } => { let p = move plan; p.end() }
         .DroppedBackup { bytes } => if move bytes is .Some(b) { let data = move b; data.zeroize() }
         .Renewed { alone, .. } => { let x = move alone; x.end() }
+        .CameBack { .. } => (),
         .NotRenewed { restoring, .. } => { let r = move restoring; r.end() }
         .Person { then, .. } => drop_then(move then),
         .Inbox { inbox, .. } => if move inbox is .Some(i) { let x = move i; x.wipe() }
@@ -866,7 +885,7 @@ pub fn drop_answer(move a: Answer) {
 
 /// The vault was opened, or its entries changed: automatic backup waits a moment, so that a run of changes is one write.
 pub fn filled(mut s: app.App) {
-    if !s.alone_here() || s.sharing.auto_on { return }
+    if !s.alone_here() || s.sharing.auto_on || s.open.stored.boxes_lost { return }
     let k = app.backup.kept(s.open.stored)
     if k.auto.is_some() && (s.sharing.auto_failed || app.backup.changed(k, s.open.contents.entries)) { s.sharing.auto_at = .Some(s.now + AUTO_AFTER) }
 }
@@ -1061,7 +1080,11 @@ fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool n
             else { s.sharing.said = s.words.with("Delete {0} when you are done with it.", [f.0]); fail unwritten() }
         }
         .BackupSaved { mark, more } => match move a {
-            .Saved { path } => { s.backed_up(mark)?; s.sharing.said = "${s.words.with("Backup saved as {0}.", [app.filer.last(path)])}${if more.is_empty() { "" } else { " $more" }}"; s.lay_out(); s.backup_step_done() }
+            .Saved { path } => {
+                // The first backup is read back from where it went, where the system lets the app, and tried with the picture.
+                if s.proof != 0 { let _ = s.start(.Vault, .Sharing { job: .ReadBack { path, mark, more } }); return true }
+                s.backup_saved(path, mark, more)?
+            }
             .Cancelled => { s.sharing.said = more.clone(); s.lay_out() }
             x => { app.host.wipe(move x); fail unwritten() }
         }
@@ -1073,8 +1096,8 @@ fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool n
                 app.backup.keep(mut s.open.stored, k)
                 s.open.stored.save()?
                 s.sharing.auto_failed = false
+                // The page of the first backup stays until it is written (`AutoWritten`).
                 s.sharing.auto_at = .Some(s.now)
-                s.backup_step_done()
             }
             .Cancelled => ()
             x => { app.host.wipe(move x); fail unwritten() }
@@ -1085,6 +1108,7 @@ fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool n
             app.host.wipe(move a)
             s.sharing.auto_on = false
             s.sharing.auto_failed = !good || (try { s.backed_up(mark)?; false } catch { app.call.Fault { .. } => true })
+            s.backup_step_done()
             s.lay_out()
             s.version += 1
         }
@@ -1117,7 +1141,7 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
         // No key and no picture of one stays in the app for it.
         .KeySaved => {
             s.picture_error = if a is .Failed { "Not saved" } else { "" }
-            if a is .CheckedSave { picture } { s.recovery_saved(picture) }
+            if a is .CheckedSave { .. } || a is .Saved { .. } { s.copy_saved() }
             app.host.wipe(move a)
         }
         .KeyCopy => s.key_copy(move a),

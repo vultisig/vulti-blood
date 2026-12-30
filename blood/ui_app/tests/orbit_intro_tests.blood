@@ -47,7 +47,7 @@ test "orbit onboarding checks the current recovery step and leaves the camera an
     s.screen = .CheckKey { code: false }
     s.step = .CheckPicture
     assert s.intro() == .CheckPicture
-    s.step = .CheckCode
+    s.step = .Setup
     assert s.intro() == .CheckCode
     s.screen = .CheckScan
     assert !s.intro_moves()
@@ -117,33 +117,33 @@ test "orbit onboarding illustration replays a new join and uses only public glyp
     }
 }
 
-test "orbit onboarding asks only about the unconfirmed export and forgets receipts on cancel" {
-    for code in [false,true] {
-        for picture in [false,true] {
-            let s = App.new(app.words.Words.english())
-            s.screen = .EmergencyKey
-            s.step = .Code
-            s.code = "test-only"
-            s.recovery_saved(true)
-            assert !s.picture_saved
-            if code { s.recovery_saved(false) }
-            let w = app.walk.Walk.new(move s,"")
-            assert w.press("Next") == ""
-            w.s.picture = .Some(app.keys.Pixels {})
-            if picture { w.s.recovery_saved(true) }
-            w.draw()
-            let action = if code && picture { "Create vault" } else if code { "Check key" } else if picture { "Check code" } else { "Check both" }
-            assert w.press(action) == ""
-            if code && picture {
-                assert w.s.screen is .Working { .. } && w.s.todo.len() == 1
-            } else {
-                assert w.s.screen == (Screen.CheckKey { code: false })
-                assert w.s.checks_picture() == code && w.s.todo.is_empty()
-            }
-            w.s.stop()
-            assert !w.s.code_saved && !w.s.picture_saved
-        }
+test "the new picture is saved twice before the app goes on, each time anew for another picture, and is always read back" {
+    let s = App.new(app.words.Words.english())
+    s.copy_saved()
+    assert s.pictures_kept == 0
+    s.screen = .EmergencyPicture
+    s.step = .Picture
+    // Nothing is shown yet.
+    s.copy_saved()
+    assert s.pictures_kept == 0
+    let w = app.walk.Walk.new(move s, "")
+    w.s.picture = .Some(app.keys.Pixels {})
+    for n in 0u8..3 {
+        w.draw()
+        let t = app.screens_tests.seen(mut w)
+        assert t.contains("AXButton Save to Files") == (n == 0) && t.contains("AXButton Save a second copy") == (n > 0) && t.contains("AXButton Next (disabled)") == (n < 2)
+        assert t.contains("Without this picture nobody can open this vault, not even on this device.")
+        w.send(.ToCheck)
+        if n < 2 { assert w.s.screen == .EmergencyPicture && w.s.step == .Picture; w.s.copy_saved() }
     }
+    assert w.s.screen == (Screen.CheckKey { code: false }) && w.s.step == .CheckPicture && w.s.checks_picture() && w.s.todo.is_empty()
+    w.s.screen = .EmergencyPicture
+    w.s.step = .Picture
+    w.s.show_picture(app.key_pictures_tests.grey(24))
+    assert w.s.pictures_kept == 0
+    w.s.copy_saved()
+    w.s.stop()
+    assert w.s.pictures_kept == 0 && w.s.picture.is_none()
 }
 
 test "orbit onboarding matches actual exported bytes and ignores unrelated files" {
