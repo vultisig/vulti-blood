@@ -12,12 +12,12 @@ priv layer Bound(guest: std.sync.Shared<std.sync.Mutex<iroh_server.SyncGuest>>, 
         else { iroh_server.poll_guest_frame(guest, b, sid, host, n) }
     }
     fn over(sid: str) -> bool {
-        if server { table.with_mutex({ mut t => t.over(sid) }) }
-        else { guest.with_mutex({ mut g => g.over(sid) }) }
+        if server { iroh_server.poll_table_over(table, b, sid) }
+        else { iroh_server.poll_guest_over(guest, b, sid) }
     }
     fn met() -> Option<(str, bool, u8)> {
-        if server { table.with_mutex({ mut t => t.met() }) }
-        else { guest.with_mutex({ mut g => g.met() }) }
+        if server { iroh_server.poll_table_met(table, b) }
+        else { iroh_server.poll_guest_met(guest, b) }
     }
     fn name() -> str { assert false; "" }
     fn way(_sid: str) -> str { assert false; "" }
@@ -49,11 +49,14 @@ priv fn feed(p: iroh_node.Pump, id: iroh_node.Ticket, bytes: [u8]) -> bool needs
     p.eof(id)
 }
 
-priv fn exchange(hub: iroh_stream.Hub, b: u64, guest: std.sync.Shared<std.sync.Mutex<iroh_server.SyncGuest>>, table: std.sync.Shared<std.sync.Mutex<iroh_server.SyncSessions>>, host: bool, old: [u8], cut: u64, fresh: [u8]) -> u8 needs { app.link.Link, iroh_node.Worker, std.sys.Clock, std.sys.Threads, std.sys.Stdio } {
+priv fn exchange(hub: iroh_stream.Hub, b: u64, guest: std.sync.Shared<std.sync.Mutex<iroh_server.SyncGuest>>, table: std.sync.Shared<std.sync.Mutex<iroh_server.SyncSessions>>, host: bool, stop: std.tasks.CancelSource, old: [u8], cut: u64, fresh: [u8]) -> u8 needs { app.link.Link, iroh_node.Worker, std.sys.Clock, std.sys.Threads, std.sys.Stdio } {
     let node = iroh_node.start(1)
     let h = iroh_node.app_attach(b, node)
     if h == 0 { iroh_node.shut(node); return 10 }
     let .Some(p) = hub.pump(node) else { return 11 }
+    let other = iroh_node.app_open()
+    if other == 0 || other == b { return 37 }
+    defer iroh_node.app_close(other)
     let prior = ""
     let stale: Option<iroh_node.Ticket> = .None
     for i in 0..2 {
@@ -72,13 +75,35 @@ priv fn exchange(hub: iroh_stream.Hub, b: u64, guest: std.sync.Shared<std.sync.M
             } })
         }
         if !admitted { return 14 }
+        // A caller bound to a different registry must never consume a
+        // first announcement, even when it still shares this mutex.
+        if host {
+            table.with_mutex({ mut _t =>
+                assert iroh_server.poll_table_met(table, b).is_none()
+                assert !iroh_server.poll_table_over(table, b, prior)
+            })
+        } else {
+            guest.with_mutex({ mut _g =>
+                assert iroh_server.poll_guest_met(guest, b).is_none()
+                assert !iroh_server.poll_guest_over(guest, b, prior)
+            })
+        }
+        let misplaced = provide { Bound(guest, table, other, host, stop) } {
+            app.link.Link.met()
+        }
+        if misplaced.is_some() { return 38 }
         let .Some((sid, side, device)) = app.link.Link.met() else { return 15 }
+        if app.link.Link.met().is_some() { return 39 }
         if side != host || device != (if host { 0u8 } else { 1u8 }) || sid == prior { return 16 }
         if i == 0 {
             if !feed(p, id, old[..cut]) { return 17 }
             let end = std.sys.Clock.now().saturating_add(2_000_000_000)
             while !app.link.Link.over(sid) && std.sys.Clock.now() < end { std.sys.Clock.sleep(std.time.nanos(100_000)) }
             if !app.link.Link.over(sid) || app.link.Link.next(sid, host, 0).is_some() || answer(sid, host, "stale") { return 18 }
+            let misplaced_end = provide { Bound(guest, table, other, host, stop) } {
+                app.link.Link.over(sid)
+            }
+            if misplaced_end { return 40 }
             if host {
                 let out = table.with_mutex({ mut t => { t.keep([]); t.depart() } })
                 let .Some(entry) = move out else { return 19 }
@@ -158,7 +183,7 @@ pub fn main() -> u8 {
             let stop = std.tasks.CancelSource.new()
             defer stop.close()
             provide { Bound(guest, table, b, host, stop) } {
-                exchange(hub, b, guest, table, host, data[9..9 + size], cut, data[9 + size..])
+                exchange(hub, b, guest, table, host, stop, data[9..9 + size], cut, data[9 + size..])
             }
         }
     }
