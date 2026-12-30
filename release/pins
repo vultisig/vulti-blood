@@ -7,10 +7,12 @@
 BLOOD=0.0.27
 BLOOD_REPO=https://github.com/vultisig/blood
 # The ONE compiler for every platform: the head of vulti/targets-0.0.27 once it has vulti/all-0.0.27's 84a96f9c9 merged in.
-# HELD (the coordinator, 2026-12-30 19:21): one more commit comes onto vulti/targets-0.0.27 and the fork session announces the new hash; nothing is
-# final and no release is built twice until then. Below: the last proposal, its hash confirmed by four builds by the recipe; not final: the compiler's suite and
-# the core re-proof have not reported on it. Empty, a release build that is not a rehearsal stops.
-BLOOD_COMPILER=0dda65b329878f505922c087e0cc1ca4cb9c0161
+# HELD-CANDIDATE (the coordinator, 2026-12-30 19:26): vulti/targets-0.0.27 at 565f42c7, one commit on 0dda65b3 (a constant in a comptime question
+# about the target; compiler/comptime/nondet.blood, compiler/llvm/unit/prune.blood), the recipe unchanged. Its hash is the fork session's, to be
+# confirmed by three builds by the recipe; nothing is final and no release is built twice until the coordinator says. Before it: 0dda65b3,
+# eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f (four builds agreed); each platform shows its bytes against that one's.
+# Empty, a release build that is not a rehearsal stops.
+BLOOD_COMPILER=565f42c7b3009970a736a6168a2c240641a4c5e0
 # vulti/ui-0.0.27: the toolkit, one for every platform
 # PROPOSED (the coordinator, 2026-12-30); the branch is closed. Has UI_RELEASE (from 263af0cc) and both X11 mends; the suite on 2579547b was 2,479 of
 # 2,480 (the known #embed). Since 2579547b: one commit for Android alone (d8f45f35), then the X11 late-click mend and a README line (83bd1933).
@@ -21,8 +23,8 @@ BLOOD_UI=83bd1933d897c1dc4a97bee1396fb72a8d340b04
 BLOOD_SEED_URL=https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
 BLOOD_SEED_SHA256=cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a
 # the compiler that comes out, Linux x86-64 (the same bytes wherever it is built)
-# 51,366,048 bytes; by libLLVM 20.1 and clang-18
-BLOOD_COMPILER_SHA256=eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f
+# 51,366,240 bytes, `blood 0.0.27 (#a0f86f39 …)`; by libLLVM 20.1 and clang-18
+BLOOD_COMPILER_SHA256=f77f9ca7f8b27d60757b2b9268a34e229b819e658cc873dbdb2f5792b49b712b
 
 # The released app's repository: the translators' words and the browser extension's source come from it.
 VULTI_REPO=https://github.com/vultisig/vulti
