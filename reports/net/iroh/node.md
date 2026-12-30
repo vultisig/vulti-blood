@@ -2741,3 +2741,45 @@ from f31708f4 with only the expected counts changed, the same test
 passed with 32 allocations per loop. The traces contained no IP
 activity. These per-thread counts describe known full and closed
 ports. A close racing an otherwise admissible copy can still allocate.
+
+### Carry the registry across a delayed retry
+
+The previous offline send adapter relied on the caller leaving a
+shared owner bound to one app registry for the entire operation.
+Registry-local stream handles can repeat when an owner is replaced.
+Checking a session name, side and frame number alone cannot distinguish
+that replacement.
+
+The two optional bounded send functions now require the registry
+handle captured when the channel was created. Each attempt checks it
+under the same mutex as admission, even when the initial attempt
+only saw a busy mutex. The new `poll_guest_frame` and
+`poll_table_frame` use the same check and a single nonblocking poll
+so an old reader cannot take a replacement owner's response. The
+registry argument is local. The app Link contract, session names,
+wire bytes and startup remain unchanged.
+
+The synthetic test creates two app registries and two replacements
+with equal numeric handles. It captures an old reply, starts a
+Channel.send_open on an independent worker, forces initial lock
+contention and replaces both owners while the sender waits. The
+replacement issues the same local session name and starts at the
+same frame number. The guarded sender must report failure on wake.
+Both an old host send and a late transport completion must fail.
+Only the replacement ticket can carry the fresh request and reply.
+The app reader checks both payloads across the two in-memory pumps.
+
+Patched Linux Blood 0.0.25 passed seven of seven `--consumer` tests in
+each of debug and release. A separate debug control reused the exact
+adapter and guest sources from 8af1a513 with the former call signatures.
+The control expected the old delayed send to return true and required
+the original app reader to find its synthetic error on the replacement
+pump. That expectation was confirmed. It deliberately violated the
+former adapter's same-registry precondition in a disposable test.
+All three traces showed no IP activity. No production Link caller is
+bound to this offline adapter.
+
+The separate offline `checks/net/iroh/server/check-source.sh` gate
+reported `ok: check` for the same server sources with real vendored
+dependencies and verify from the pinned compiler checkout. Its trace
+also showed no IP traffic. This is a static dependency check only.
