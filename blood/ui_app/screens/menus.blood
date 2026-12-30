@@ -234,6 +234,18 @@ pub fn menu_shell<Win>(s: App, mut sh: ui.app.Shell<Win, Msg>) {
     }
 }
 
+// AppKit tracks the pointer from mouse-down and may consume mouse-up.
+// on_drag suppresses the button's later pointer click, including the
+// synthetic release from sys_popup. Keyboard activation still uses Menu.
+fn mac_list_press(s: App, mut v: ui.View<Msg>, which: u8) {
+    if s.words.os != .Mac || !s.real { return }
+    v.on_drag { e =>
+        if e.kind is .Start {
+            .Some(Msg.MenuAt { x: e.rect.x, y: e.rect.y + e.rect.h + 4.0, which, pressed: true })
+        } else { .None }
+    }
+}
+
 /// How far a menu's words stand from its left edge, ticks and all.
 const MENU_WORDS: f32 = 24.0
 

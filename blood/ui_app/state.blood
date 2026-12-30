@@ -187,7 +187,7 @@ pub enum Msg {
     ListMenuReturn { turn: u64, back: ui.Id }
     RowMenuFocus { of: RowOf, n: u64, name: str, to: app.Hop, origin: Option<(ui.Id, ui.Id)> = .None }
     /// The pointer came to a button that opens a menu: where that would be; of a field with choices, that of field `at`.
-    MenuAt { x: f32, y: f32, which: u8, at: u64 = 0 }
+    MenuAt { x: f32, y: f32, which: u8, at: u64 = 0, pressed: bool = false }
     // Forms.
     Add
     AddItem { kind: str }
@@ -1282,7 +1282,14 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if s.words.os.desktop() && origin != .Some(s.row_choice_id(n, all[n].msg)) { return }
             if all[n].msg is .Some(m) { turned(mut s, m.clone(), mut c) }
         }
-        .MenuAt { x, y, which, at } => s.menu_at = app.MenuPlace { x, y, which, at },
+        .MenuAt { x, y, which, at, pressed } => {
+            if pressed {
+                if !s.real || s.words.os != .Mac || !s.window || !s.row_accessible() { return }
+                if which != MENU_SORT && which != MENU_KIND && which != MENU_MORE { return }
+                turned(mut s, .Menu { which }, mut c)
+            }
+            s.menu_at = app.MenuPlace { x, y, which, at }
+        }
         .UploadPhoto => { s.menu = 0; if s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && s.asks.is_empty() { s.ask(.Run, .Photos { most: 1 }, .Way { wanted: .Photo }) } }
 
         .Add => { s.menu = 0; if s.open.there() { s.close_form(); s.sheet = .Login { id: "" } } else { add_locked(mut s) } }

@@ -42,6 +42,7 @@ fn bar_action(s: App, mut v: ui.View<Msg>, name: str, wide: f32, c: app.look.Ink
         let st = v.style(bar_control(c, native))
         if !live { v.describe(ui.DISABLED, "") }
         v.button_box("do", name, .Fill, .Fill, st, if live { move msg } else { .Tick })
+        if more { mac_list_press(s, mut v, MENU_MORE) }
         if (more || note) && s.words.os.desktop() {
             let keys = list_keys(s, v.scope_id().child("do"), if note { MENU_NOTE } else { MENU_MORE })
             for (key, message) in move keys { v.on_key(key, ui.Mods {}, move message) }

@@ -69,12 +69,12 @@ fn list_tools(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool, filter
         v.row("tools", ui.Box { style: v.style(bar_style(c, native)), w: .Hug, h: .Fixed { pt: if phone { 44.0 } else { 36.0 } }, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: t.end, bottom: 0.0 } }) { mut v =>
             if t.sort > 0.0 {
                 let keys = list_keys(s, v.scope_id().child("sort").child("do"), MENU_SORT)
-                app.look.icon_as(mut v, "sort", s.t("Sort"), "arrow.up.arrow.down", c.primary, .PopUpButton, .Menu { which: MENU_SORT }, "", t.sort, pt, 0u8, t.side, move keys)
+                app.look.icon_input(mut v, "sort", s.t("Sort"), "arrow.up.arrow.down", c.primary, .PopUpButton, .Menu { which: MENU_SORT }, "", t.sort, pt, 0u8, t.side, move keys) { mut v => mac_list_press(s, mut v, MENU_SORT) }
                 menu_hears(s, mut v, MENU_SORT)
             }
             if t.show > 0.0 {
                 let keys = list_keys(s, v.scope_id().child("kind").child("do"), MENU_KIND)
-                app.look.icon_as(mut v, "kind", s.t("Show"), s.filter_symbol(), c.primary, .PopUpButton, .Menu { which: MENU_KIND }, "", t.show, pt, 0u8, t.side, move keys)
+                app.look.icon_input(mut v, "kind", s.t("Show"), s.filter_symbol(), c.primary, .PopUpButton, .Menu { which: MENU_KIND }, "", t.show, pt, 0u8, t.side, move keys) { mut v => mac_list_press(s, mut v, MENU_KIND) }
                 menu_hears(s, mut v, MENU_KIND)
             }
             app.look.icon_as(mut v, "settings", s.t("Settings"), "gearshape", c.primary, .Button, .Settings, "", t.settings, pt, 0u8, t.side)
