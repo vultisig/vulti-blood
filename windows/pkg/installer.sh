@@ -5,7 +5,7 @@
 # The staged font check needs fontTools, as does font generation.
 # VERSION: by default release/version's VERSION.BUILD. The names: blood/ui_app/core/own_name.blood's; in a release build (VB_KIND=release,
 # release/lib.sh) VULTI_APP_NAME, VULTI_BUNDLE_ID and VULTI_HOST_NAME, with no default; the words "an experiment" stay until the owner says VULTI_REVIEWED=yes. Every file in it has the
-# commit's time, and the experiment's copy of the browser extension is left out. STAGE: a new folder to lay the installer's files in, which then stays; without it a temporary one.
+# commit's time, and the experiment's copy of the browser extension is left out. MSI: a path; then the same files go into an MSI there too (msi.py). STAGE: a new folder to lay the installer's files in, which then stays; without it a temporary one.
 set -eu; here=$(cd "$(dirname "$0")" && pwd); exe=$(realpath "$1") sym=$(realpath "$2") out=$(realpath -m "$3")
 vb_root=$(cd "$here/../.." && pwd); . "$vb_root/release/lib.sh"
 v=${4:-$VB_VERSION.$VB_BUILD}
@@ -34,3 +34,4 @@ arm=$(python3 "$here/machines.py" "$w")
 # The same commit, the same bytes: NSIS keeps each file's time, and stamps the installer and the uninstaller with SOURCE_DATE_EPOCH.
 find "$w" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 makensis -V2 -NOCD $arm $tables $ext "-DNAME=$name" "-DID=$id" "-DHOST=$host" "-DABOUT=$about" "-DFROM=$w" "-DICON=$w/vulti.ico" "-DOUT=$out" "-DVERSION=$v" "$here/installer.nsi"; ls -l "$out"
+[ -z "${MSI:-}" ] || { HOST=$host python3 "$here/msi.py" "$w" "$MSI" "$name" "$id" "$v" "$([ -n "$arm" ] && echo arm64 || echo x64)"; ls -l "$MSI"; }

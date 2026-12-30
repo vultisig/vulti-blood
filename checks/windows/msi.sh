@@ -1,0 +1,26 @@
+#!/bin/bash
+# msi.sh OLD.msi NEW.msi SETUP.exe      the app by its MSI (windows/pkg/msi.py): on, a newer one over it, off, and beside the EXE. As installer.sh: in a new Wine prefix, or with
+# NATIVE=1 in Git Bash on a real Windows, in the account's own folders, for a machine that has no such app.
+set -u; W=${WIN:-/opt/win} old=$(realpath "$1") new=$(realpath "$2") exe=$(realpath "$3"); P=$(mktemp -d); export WINEPREFIX=$P/prefix MSYS2_ARG_CONV_EXCL='*'; good=0 bad=0; N="Vulti Blood Screens" K='HKCU\Software\org.vulti.blood.screens'
+if [ -n "${NATIVE:-}" ]; then wine() { timeout 200 "$@" 2>/dev/null; }; at() { cygpath -w "$1"; }; L=$(cygpath -u "$LOCALAPPDATA"); else wine() { timeout 200 "$W/wine.sh" "$@" 2>/dev/null; }; at() { echo "Z:$1" | tr / '\\'; }; wine wineboot -i > /dev/null; L=$(ls -d "$WINEPREFIX"/drive_c/users/*/AppData/Local | grep -v Public | head -1); fi
+ok() { if "${@:2}"; then good=$((good + 1)); echo "ok   $1"; else bad=$((bad + 1)); echo "FAIL $1"; fi; }; no() { ! "$@"; }
+D="$L/Programs/$N" U=$(dirname "$(dirname "$L")"); menu="$U/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/$N.lnk"
+[ ! -e "$D" ] && [ ! -e "$L/$N" ] || { echo "the app is here already: this test would take it off"; exit 2; }
+msi() { wine msiexec "$1" "$(at "$2")" /qn /norestart; }
+hosts() { local n=0; for b in 'Google\Chrome' 'BraveSoftware\Brave-Browser' 'Microsoft\Edge' Chromium Mozilla; do wine reg query "HKCU\\Software\\$b\\NativeMessagingHosts\\com.vulti.blood.screens.host" /ve > /dev/null && n=$((n + 1)); done; echo $n; }
+files="vulti.exe vulti-native-host.exe vulti-mcp.exe symbols.otf vulti.ico LICENSE.txt extension/manifest.json"
+ok "a silent install ends well" msi /i "$old"
+for f in $files; do ok "$f is there" test -s "$D/$f"; done; ok "the Start menu has it" test -s "$menu"; ok "the desktop has it" test -s "$U/Desktop/$N.lnk"
+ok "the program runs from there: a walk with no script" wine "$(at "$D/vulti.exe")" walk "$(at "$P/w")"
+mkdir -p "$L/$N/slots"; echo vault > "$L/$N/slots/a"; for b in 'Google\Chrome' 'Microsoft\Edge'; do wine reg add "HKCU\\Software\\$b\\NativeMessagingHosts\\com.vulti.blood.screens.host" /ve /d x /f > /dev/null; done
+ok "the EXE refuses beside it" no wine "$exe" /S; ok "and has changed nothing" test -s "$D/vulti.exe"
+ok "the same again over itself" msi /i "$old"
+was=$(sha256sum < "$D/vulti.exe"); ok "a newer one over it" msi /i "$new"; ok "the program is the newer one's" no test "$was" = "$(sha256sum < "$D/vulti.exe")"; for f in $files; do ok "$f is there still" test -s "$D/$f"; done
+ok "the browsers still know the app" test "$(hosts)" = 2
+ok "an older one is refused" no msi /i "$old"
+ok "off again" msi /x "$new"; for f in $files; do ok "$f is gone" no test -e "$D/$f"; done; ok "its folder is gone" no test -e "$D"
+ok "the shortcuts are gone" no test -e "$menu"; ok "and the desktop's" no test -e "$U/Desktop/$N.lnk"; ok "what the browsers were told is gone" test "$(hosts)" = 0
+ok "nothing of it is in the registry" no wine reg query "$K"; ok "the vault's folder stays" test "$(cat "$L/$N/slots/a")" = vault
+ok "the EXE installs now" wine "$exe" /S; ok "and the MSI refuses beside it" no msi /i "$new"; ok "and has changed nothing here either" test -s "$D/uninstall.exe"
+wine "$(at "$D/uninstall.exe")" /S; for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e "$D/vulti.exe" ] && sleep 1; done
+rm "$L/$N/slots/a"; rmdir "$L/$N/slots" "$L/$N" "$D" 2>/dev/null; echo "$good went well, $bad did not"; [ $bad = 0 ]

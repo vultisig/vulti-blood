@@ -47,6 +47,13 @@ FunctionEnd
 !insertmacro CLOSED "un."
 
 Function .onInit
+    ; The same app may be here by the MSI (msi.py), in the same folder: Windows' own list would then name files that another program replaced.
+    ReadRegDWORD $0 HKCU "Software\${ID}" "Msi"
+    ${If} $0 == 1
+        MessageBox MB_OK|MB_ICONSTOP "${NAME} is installed already, by its MSI. Uninstall it in Settings, Apps first: the vaults stay." /SD IDOK
+        SetErrorLevel 4
+        Quit
+    ${EndIf}
 !ifdef ARM64
     ${IfNot} ${IsNativeARM64}
         MessageBox MB_OK|MB_ICONSTOP "This is ${NAME} for PCs with an ARM processor. This PC needs the other one." /SD IDOK

@@ -65,7 +65,7 @@ if [ -n "${WORDS:-}" ]; then
     cp "$WORDS/en.json" "$out/words/en.json"
     python3 "$root/blood/i18n/pack.py" "$WORDS" "$out/words.pack"
 fi
-for v in 0.0.1 0.0.2; do HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/setup-$v.exe" $v > /dev/null; done
+for v in 0.0.1 0.0.2; do MSI=$out/setup-$v.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/setup-$v.exe" $v > /dev/null; done
 # The core, its test, and what the speed table links: the library, the calls by name, the names of the C library that Windows' has not.
 (export PATH=$t/bin:$PATH BLOOD_STD_STORE=$core_store BLOOD_CACHE_DIR=$core_cache; "$here/core.sh" build "$t/core" > "$t/core.log" 2>&1 || { tail -30 "$t/core.log"; exit 1; })
 cp "$t/core/test.exe" "$out/"; cp "$t/core/libvulti_blood.a" "$out/vulti_blood.lib"

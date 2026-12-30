@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
-      - run: sudo mkdir -p /opt/win && sudo chown "$USER" /opt/win && sudo apt-get install -qq -y nsis > /dev/null
+      - run: sudo mkdir -p /opt/win && sudo chown "$USER" /opt/win && sudo apt-get install -qq -y nsis wixl msitools faketime > /dev/null
       - id: tools
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
@@ -83,6 +83,7 @@ jobs:
       - { name: A page of the web, if: "!cancelled()", run: 'checks/windows/runner.sh $P web' }
       - { name: The app's scripts, if: "!cancelled()", run: 'checks/windows/runner.sh $P walk' }
       - { name: The installer, if: "!cancelled()", run: 'checks/windows/runner.sh $P installer' }
+      - { name: The MSI, if: "!cancelled()", run: 'checks/windows/runner.sh $P msi' }
       - { name: The browsers, if: "!cancelled()", run: 'checks/windows/runner.sh $P browsers' }
       - { name: A login filled by the app itself, if: "!cancelled()", run: 'checks/windows/runner.sh $P fill' }
       - { name: A disk that never answers, if: "!cancelled()", run: 'checks/windows/runner.sh $P never' }

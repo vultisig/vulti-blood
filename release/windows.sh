@@ -2,8 +2,8 @@
 # release/windows.sh ARCH OUT      the Windows app as its installer (NSIS, for one account, UNSIGNED: signing is the owner's), ARCH x64 or arm64.
 # Called by release/build.sh. Built on Linux, as checks/windows/runner-build.sh builds the programs the workflow tries on a real Windows.
 # Needs: blood on the path with BLOOD_SRC (the toolkit's clone) and BLOOD_STD_STORE; WIN (default /opt/win), what windows/pkg/toolchain/get.sh
-# fetched (llvm-mingw, the Windows SDK, the start-up code); makensis; python3. BLOOD_CACHE_DIR: a cache to keep between builds; without it a new one.
-# In OUT: the installer. In OUT/work (not for keeping): stage/, the very files the installer holds, and the logs.
+# fetched (llvm-mingw, the Windows SDK, the start-up code); makensis; wixl, msibuild and faketime for the MSI; python3. BLOOD_CACHE_DIR: a cache to keep between builds; without it a new one.
+# In OUT: the installer, and the same files as an MSI. In OUT/work (not for keeping): stage/, the very files the installer holds, and the logs.
 # VB_KIND=test (not through build.sh): the same steps for a test build, with the tree's names and the experiment's copy of the browser extension.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; . "$here/lib.sh"; . "$here/tools.sh"
@@ -18,9 +18,11 @@ WIN=${WIN:-/opt/win}; export WIN
 for f in mingw/bin/clang mingw/bin/llvm-objdump "sdk/c/um/$arch" overlay.yaml; do [ -e "$WIN/$f" ] || vb_die "$WIN/$f is not there: windows/pkg/toolchain/get.sh fetches the tools"; done
 : "${BLOOD_SRC:?a clone of the fork with the Windows toolkit}" "${BLOOD_STD_STORE:?the store of its std}"
 case $(makensis -VERSION 2> /dev/null) in "v$VB_PIN_NSIS"*) ;; *) vb_die "makensis is not $VB_PIN_NSIS (release/pins)" ;; esac
+for x in wixl msibuild faketime; do command -v $x > /dev/null || vb_die "no $x: the MSI needs Ubuntu 24.04's wixl, msitools and faketime (reports/windows/tools.md)"; done
 # The names, before an hour of building: a release build has them from the environment (release/README.md).
 own() { sed -n "s/^pub const $1: str = \"\\(.*\\)\"\$/\\1/p" "$vb_root/blood/ui_app/core/own_name.blood"; }
 name=$(vb_id VULTI_APP_NAME "$(own NAME)" "the name people see"); vb_id VULTI_BUNDLE_ID "$(own ID)" "the app's identifier" > /dev/null; vb_id VULTI_HOST_NAME "$(own HOST)" "the browsers' native messaging host" > /dev/null
+VULTI_WINDOWS_UPGRADE_CODE=$(vb_id VULTI_WINDOWS_UPGRADE_CODE 9c0c64f4-6d2c-4c1e-9f6b-3b1f1c0f7a11 "the MSI's upgrade code"); export VULTI_WINDOWS_UPGRADE_CODE
 w=$out/work; rm -rf "$w"; mkdir -p "$w/app" "$w/src"
 SOURCE_DATE_EPOCH=$(vb_epoch); BLOOD_CC=$vb_root/windows/pkg/toolchain/cc.sh; ARCH=$arch
 # A cache of this kind and processor alone: the C compiler's flags are the wrapper's, which Blood does not see.
@@ -41,5 +43,5 @@ src=$(vb_repo VULTI "$VB_PIN_VULTI_SRC")
 git -C "$src" archive "$VB_PIN_VULTI_SRC" i18n/words extension | tar -xf - -C "$w/src"
 py=$(vb_python); "$py" -B "$vb_root/windows/ui_shell/symbols.py" "$vb_root/android/ui_shell/res/drawable" "$w/symbols.otf"
 file=$(printf '%s' "$name" | tr 'A-Z ' 'a-z-')-$VB_VERSION.$VB_BUILD-windows-$arch-setup.exe
-PATH=$(dirname "$py"):$PATH STAGE=$w/stage HELPERS=$w/app/helpers LICENSE=$vb_root/LICENSE WORDS=$w/src/i18n/words EXTENSION=$w/src/extension \
+PATH=$(dirname "$py"):$PATH MSI=$out/${file%-setup.exe}.msi STAGE=$w/stage HELPERS=$w/app/helpers LICENSE=$vb_root/LICENSE WORDS=$w/src/i18n/words EXTENSION=$w/src/extension \
     bash "$vb_root/windows/pkg/installer.sh" "$w/app/vulti.exe" "$w/symbols.otf" "$out/$file" > "$w/pkg.log" 2>&1 || { tail -20 "$w/pkg.log" >&2; exit 1; }
