@@ -43,7 +43,7 @@ app's (decision 73) stops the build with a message.
 | `VULTI_HOST_NAME` | the browsers' native messaging host | desktop apps, extensions |
 | `VULTI_TEAM` | the Apple team | Mac, iPhone, watch |
 | `VULTI_ANDROID_ID` | the application id | Android, Wear |
-| `VULTI_CHROME_ID`, `VULTI_EDGE_ID`, `VULTI_FIREFOX_ID` | the extensions' ids, as the stores gave them | desktop apps, extensions |
+| `VULTI_CHROME_ID`, `VULTI_EDGE_ID` | the extension's ids as the two stores gave them at the first upload (`-`: not in that store); the app's host file allows them | desktop apps |
 | `VULTI_WINDOWS_UPGRADE_CODE` | the MSI's upgrade code | Windows |
 
 Signing identities, keystores, passwords and notary profiles are never read by a release build: the owner's

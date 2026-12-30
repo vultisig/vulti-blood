@@ -18,7 +18,7 @@ case $platform in
         . "$here/tools.sh"; src=$(vb_repo VULTI "$VB_PIN_VULTI_SRC"); mkdir -p "$out/work/src"
         git -C "$src" archive "$VB_PIN_VULTI_SRC" extension | tar -xf - -C "$out/work/src"
         VB_NAME=$(vb_id VULTI_APP_NAME "" "the name people see") VB_HOST=$(vb_id VULTI_HOST_NAME "" "the browsers' native messaging host") \
-            VB_GECKO=$(vb_id VULTI_FIREFOX_ID "" "the Firefox add-on's id") VB_EXT_VERSION=$VB_VERSION.$VB_BUILD SOURCE_DATE_EPOCH=$(vb_epoch) \
+            VB_GECKO=$(sed -n 's/^pub const FIREFOX_ID: str = "\(.*\)"$/\1/p' "$vb_root/blood/ui_app/core/extension.blood") VB_EXT_VERSION=$VB_VERSION.$VB_BUILD SOURCE_DATE_EPOCH=$(vb_epoch) \
             python3 -I "$here/extensions.py" "$out/work/src/extension" "$out"; kind=ext ;;
     *) vb_die "no release build for $platform yet" ;;
 esac

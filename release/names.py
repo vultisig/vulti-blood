@@ -23,10 +23,18 @@ def env(name, what):
     return r.stdout.strip()
 
 name, ident, host = env("VULTI_APP_NAME", "the name people see"), env("VULTI_BUNDLE_ID", "the app's identifier"), env("VULTI_HOST_NAME", "the browsers' native messaging host")
+# A store gives an extension its id at the first upload (reports/production/release-steps.md, B): 32 letters a to p; "-" says: not in that store.
+stores = []
+for var, what in (("VULTI_CHROME_ID", "the extension's id in the Chrome Web Store, or -"), ("VULTI_EDGE_ID", "the extension's id in Edge Add-ons, or -")):
+    v = os.environ.get(var, "")
+    if v != "-":
+        v = env(var, what)
+        if not re.fullmatch(r"[a-p]{32}", v): sys.exit(f"release: {var}={v} is no extension id (32 letters a to p), nor -")
+        stores.append(v)
 for v in (name, ident, host):
     if re.search(r'["\\$\n]', v): sys.exit(f"release: {v!r} cannot be a name")
 team = env("VULTI_TEAM", "the Apple team") if "TEAM" in re.findall(r'(?m)^pub const (\w+): str', (app / "core/own_name.blood").read_text()) and (os.environ.get("VB_FOR") or os.uname().sysname) in ("ios", "macos", "Darwin") else ""
-want = {"TEAM": team, "NAME": name, "ID": ident, "SHARED": f"{ident}.shared", "SAFARI": f"{ident}.safari", "ACCOUNTS": f"/Users/Shared/{name}", "HOST": host, "PICTURED": "", "LAB": "",
+want = {"TEAM": team, "NAME": name, "ID": ident, "SHARED": f"{ident}.shared", "SAFARI": f"{ident}.safari", "ACCOUNTS": f"/Users/Shared/{name}", "HOST": host, "PICTURED": "", "LAB": "", "STORE_IDS": " ".join(stores),
         "PHONE_ID": ident, "PHONE_GROUP": f"group.{ident}.shared", "PHONE_SHARED": f"{ident}.shared"}
 p = app / "core/own_name.blood"; t = p.read_text()
 for k, v in want.items():
