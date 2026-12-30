@@ -1,0 +1,371 @@
+/// Sessions over a `Node`, by a session's id, as `app.link.Link` wants them: what `blood/net/road` does (`road.blood`, `auto.blood`), for iroh alone and in one
+/// thread. Its times and its rules are the road's; there is no local network and no tailcat here, so nothing is raced and nobody is found.
+namespace iroh_page
+
+const MS: u64 = 1_000_000
+const HOST_WAIT: u64 = 4000 * MS
+const DIAL: u64 = 25_000 * MS
+const ANSWER: u64 = 15_000 * MS
+const ROUND: u64 = 60_000 * MS
+const SYNC_DIAL: u64 = 10_000 * MS
+const OFFER: u64 = 10_000 * MS
+const HURRY: u64 = 5000 * MS
+const UNMET: u64 = 10_000 * MS
+const MOST_SYNC: u64 = 16
+const MOST_DOORS: u64 = 16
+/// Frames taken out of a connection ahead of the caller.
+const AHEAD: u64 = 4
+
+/// Road's `Session`, without its other ways.
+struct Session {
+    id: u64,
+    sid: str,
+    host: bool,
+    waits: bool,
+    hello: Vec<u8> = [],
+    /// Its connection, or the one that is tried; 0: none.
+    conn: u64 = 0,
+    /// When the `hello` went out; 0: not yet.
+    asked: u64 = 0,
+    joined: bool = false,
+    /// What the host refused with.
+    refusal: Vec<u8> = [],
+    got: std.VecDeque<Vec<u8>>,
+    taken: u64 = 0,
+    over: bool = false,
+    began: u64,
+    auto: bool = false,
+    device: u8 = 0,
+    first_by: u64 = 0,
+    given: bool = true,
+}
+
+struct Door { conn: u64, since: u64 }
+
+/// SECRET: `address`. `state`: 0 nothing to say, 1 under way, 2 no answer.
+struct Dialled { id: u8, address: str, conn: u64 = 0, busy: bool = false, state: u8 = 0 }
+
+pub linear struct Lane {
+    node: Node,
+    now: u64,
+    last: u64,
+    sessions: Vec<Session>,
+    doors: Vec<Door>,
+    /// When the address was first asked for in vain; 0: it was not.
+    asked: u64,
+    host: bool,
+    guest: bool,
+    round: u64,
+    hurry: bool,
+    dials: Vec<Dialled>,
+    next_round: u64,
+    hurried: u64,
+}
+
+/// `key`, `urls`, `now`: see `Node.new`.
+pub fn Lane.new(key: str, urls: [str], now: u64) -> Option<Lane> needs { std.sys.Random } {
+    let made = Node.new(key, urls, now)
+    let .Some(node) = move made else { return .None }
+    .Some(Lane {
+        node: move node, now, last: 0, sessions: [], doors: [], asked: 0, host: false, guest: false, round: 0, hurry: false, dials: [], next_round: 0, hurried: 0,
+    })
+}
+
+// ---- the socket's side
+
+pub fn Lane.opened(mut l: Lane, n: u32, chosen: str, now: u64) { l.node.opened(n, chosen, now) }
+pub fn Lane.message(mut l: Lane, n: u32, bytes: [u8], now: u64) { l.node.message(n, bytes, now) }
+pub fn Lane.closed(mut l: Lane, n: u32, now: u64) { l.node.closed(n, now) }
+pub fn Lane.waiting(mut l: Lane, n: u32, bytes: u64) { l.node.waiting(n, bytes) }
+pub fn Lane.changed(mut l: Lane, now: u64) { l.node.changed(now) }
+pub fn Lane.take(mut l: Lane) -> Vec<Act> { l.node.take() }
+
+/// Whether a relay has let this device in.
+pub fn Lane.is_up(l: Lane) -> bool { !l.node.home.is_empty() }
+
+// ---- app.link.Link's calls
+
+pub fn Lane.has(l: Lane, sid: str) -> bool { l.sessions.any({ x => x.sid == sid }) }
+
+fn Lane.place(l: Lane, sid: str, host: bool) -> Option<u64> {
+    for i in 0..l.sessions.len() { if l.sessions[i].sid == sid && l.sessions[i].host == host { return .Some(i) } }
+    .None
+}
+
+/// For a code. None: not known yet; "": there is none, after 4 s. SECRET.
+pub fn Lane.address(mut l: Lane) -> Option<str> {
+    let a = l.node.address()
+    if !a.is_empty() { l.asked = 0; return .Some(a) }
+    if l.asked == 0 { l.asked = l.now }
+    if l.now >= l.asked + HOST_WAIT { l.asked = 0; return .Some("") }
+    .None
+}
+
+/// A code was scanned. False: its address has nothing that iroh can dial, and nothing is begun.
+pub fn Lane.dial(mut l: Lane, sid: str, address: str) -> bool needs { std.sys.Random } {
+    if l.place(sid, false) is .Some(_) { return true }
+    let parts = tcaddr.split(address)
+    if move parts.tailcat is .Some(a) { std.text.zeroize(mut a) }
+    let .Some(vn) = move parts.iroh else { return false }
+    let c = l.node.dial(vn, .Qr, DIAL, l.now)
+    std.text.zeroize(mut vn)
+    if c == 0 { return false }
+    let x = l.session(sid, false)
+    x.conn = c
+    l.sessions.push(x)
+    true
+}
+
+fn Lane.session(mut l: Lane, sid: str, host: bool) -> Session {
+    l.last += 1
+    Session { id: l.last, sid: sid.clone(), host, waits: host, got: std.VecDeque.new<Vec<u8>>(), began: l.now }
+}
+
+pub fn Lane.send(mut l: Lane, sid: str, host: bool, n: u64, frame: [u8]) -> bool {
+    let .Some(i) = l.place(sid, host) else { return false }
+    if l.sessions[i].over { return false }
+    if l.sessions[i].joined { let c = l.sessions[i].conn; return l.node.send(c, frame) }
+    if host || n != 0 || l.sessions[i].hello.len() > 0 || frame.len() > MAX_FRAME { return false }
+    l.sessions[i].hello = frame.to_vec()
+    true
+}
+
+pub fn Lane.next(mut l: Lane, sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
+    let .Some(i) = l.place(sid, host) else { return .None }
+    if l.sessions[i].taken != n { return .None }
+    l.fill(i)
+    let out = l.sessions[i].got.pop_front()
+    if out is .Some(_) { l.sessions[i].taken += 1 }
+    out
+}
+
+fn Lane.fill(mut l: Lane, i: u64) {
+    if !l.sessions[i].joined || l.sessions[i].over { return }
+    let c = l.sessions[i].conn
+    while l.sessions[i].got.len() < AHEAD { if move l.node.next(c) is .Some(f) { l.sessions[i].got.push_back(move f) } else { break } }
+    if l.sessions[i].got.len() < AHEAD && l.node.is_over(c) { l.sessions[i].over = true }
+}
+
+pub fn Lane.over(l: Lane, sid: str) -> bool {
+    for x in l.sessions { if x.sid == sid { return x.over && x.got.len() == 0 } }
+    false
+}
+pub fn Lane.not_found(l: Lane, sid: str) -> bool {
+    for x in l.sessions { if x.sid == sid { return x.over && !x.host && !x.joined && x.refusal.len() == 0 } }
+    false
+}
+pub fn Lane.way(l: Lane, sid: str) -> str {
+    for x in l.sessions { if x.sid == sid && x.joined { return "relay" } }
+    ""
+}
+
+pub fn Lane.auto(mut l: Lane, host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) {
+    if l.host != host || l.guest != guest || l.round != round { l.stop_auto(); l.next_round = l.now }
+    l.host = host
+    l.guest = guest
+    l.round = round
+    l.hurry = hurry
+    let old = std.mem.replace(mut l.dials, [])
+    for d in dial {
+        let n = Dialled { id: d.0, address: std.text.concat(d.1, "") }
+        for o in old { if o.id == d.0 { n.busy = o.busy; n.state = o.state; n.conn = o.conn } }
+        l.dials.push(n)
+    }
+    // One that is left out has a session now, or is no device any more.
+    for o in mut old {
+        std.text.zeroize(mut o.address)
+        if o.conn != 0 && !l.dials.any({ d => d.id == o.id }) { l.node.leave(o.conn, true, l.now) }
+    }
+}
+
+fn Lane.stop_auto(mut l: Lane) {
+    for i in 0..l.dials.len() {
+        if l.dials[i].conn != 0 { let c = l.dials[i].conn; l.node.leave(c, true, l.now) }
+        l.dials[i].conn = 0
+        l.dials[i].busy = false
+        l.dials[i].state = 0
+    }
+}
+
+pub fn Lane.met(mut l: Lane) -> Option<(str, bool, u8)> {
+    for x in mut l.sessions { if !x.given { x.given = true; return .Some((x.sid.clone(), x.host, x.device)) } }
+    .None
+}
+
+pub fn Lane.tried(l: Lane, id: u8) -> str {
+    for d in l.dials { if d.id == id { return match d.state { 1 => "trying", 2 => "no answer", _ => "" } } }
+    ""
+}
+
+pub fn Lane.keep(mut l: Lane, all: [(str, bool)]) {
+    let i = l.sessions.len()
+    while i > 0 {
+        i -= 1
+        // One that `met` has not given out yet nobody can have kept.
+        if l.sessions[i].given && !all.any({ a => a.0 == l.sessions[i].sid }) { l.part(i) }
+    }
+    for a in all { if a.1 && !a.0.is_empty() && !l.has(a.0) { let x = l.session(a.0, true); l.sessions.push(x) } }
+}
+
+/// The caller is done with it.
+fn Lane.part(mut l: Lane, i: u64) {
+    let c = l.sessions[i].conn
+    if c != 0 { l.node.leave(c, !l.sessions[i].joined, l.now) }
+    if l.sessions[i].device != 0 { for d in mut l.dials { if d.id == l.sessions[i].device { d.busy = false } } }
+    let x = l.sessions.remove(i) ?? return
+    while x.got.pop_front() is .Some(f) { let g = f; g.zeroize() }
+    x.hello.zeroize()
+    x.refusal.zeroize()
+}
+
+// ---- time
+
+const UNKNOWN: str = "{\"t\":\"error\",\"reason\":\"unknown session\"}"
+
+fn said(f: [u8]) -> (str, str) {
+    try {
+        let c = std.json.Cursor.new(f)
+        (c.str_or("t", "")?, c.str_or("sid", "")?.lower())
+    } catch { _ => ("", "") }
+}
+
+/// Does what is due, then `take`. As `Node.turn`.
+pub fn Lane.turn(mut l: Lane, now: u64) needs { std.sys.Random } {
+    l.now = now
+    l.node.turn(now)
+    while l.node.accept() is .Some((c, kind)) {
+        if kind == .Qr { if l.doors.len() < MOST_DOORS { l.doors.push(Door { conn: c, since: now }) } else { l.node.leave(c, true, now) } } else {
+            // A code on screen comes first, as on the road: the other side tries again.
+            let shows = l.sessions.any({ x => x.waits })
+            let n: u64 = 0
+            for x in l.sessions { if x.auto && !x.over { n += 1 } }
+            if !l.host || shows || n >= MOST_SYNC { l.node.leave(c, true, now) } else { l.meet(c, true, 0) }
+        }
+    }
+    l.answer_doors()
+    for i in 0..l.sessions.len() { if !l.sessions[i].host && !l.sessions[i].joined && !l.sessions[i].over { l.ask(i) } }
+    l.reach()
+    for i in 0..l.sessions.len() {
+        l.fill(i)
+        if !l.sessions[i].auto || l.sessions[i].over { continue }
+        if l.sessions[i].taken > 0 || l.sessions[i].got.len() > 0 { l.sessions[i].first_by = 0 }
+        if l.sessions[i].first_by != 0 && now >= l.sessions[i].first_by || !l.sessions[i].given && now >= l.sessions[i].began + UNMET {
+            l.sessions[i].over = true
+            l.sessions[i].given = true
+            let c = l.sessions[i].conn
+            l.node.leave(c, true, now)
+        }
+    }
+    // What was asked for just now goes out at once.
+    l.node.turn(now)
+}
+
+fn Lane.meet(mut l: Lane, c: u64, host: bool, device: u8) needs { std.sys.Random } {
+    let tail = try { std.enc.hex_str(std.sys.Random.bytes(8)?) } catch { _ => "${l.last}" }
+    let x = l.session("iroh-$tail", host)
+    x.waits = false
+    x.joined = true
+    x.auto = true
+    x.given = false
+    x.device = device
+    x.conn = c
+    x.first_by = l.now + if host { ANSWER } else { OFFER }
+    l.sessions.push(x)
+}
+
+/// What stands at the door: its `hello` says for which session, else it goes.
+fn Lane.answer_doors(mut l: Lane) {
+    let old = std.mem.replace(mut l.doors, [])
+    for d in move old {
+        let f = l.node.next(d.conn)
+        if move f is .Some(first) {
+            let (t, sid) = said(first)
+            if t != "hello" { l.node.leave(d.conn, true, l.now); continue }
+            let place: Option<u64> = .None
+            for i in 0..l.sessions.len() { if l.sessions[i].waits && l.sessions[i].sid == sid && !sid.is_empty() { place = .Some(i) } }
+            if place is .Some(i) {
+                // A code is good once.
+                l.sessions[i].waits = false
+                l.sessions[i].joined = true
+                l.sessions[i].conn = d.conn
+                l.sessions[i].got.push_back(move first)
+            } else {
+                let _ = l.node.send(d.conn, std.bytes.of_str(UNKNOWN))
+                l.node.leave(d.conn, false, l.now)
+            }
+        } else if l.node.is_over(d.conn) || l.now >= d.since + ANSWER { l.node.leave(d.conn, true, l.now) } else { l.doors.push(move d) }
+    }
+}
+
+/// The guest at `i`, which has no answer yet.
+fn Lane.ask(mut l: Lane, i: u64) {
+    let c = l.sessions[i].conn
+    if l.sessions[i].asked == 0 && l.node.is_open(c) && l.sessions[i].hello.len() > 0 {
+        let _ = l.node.send(c, l.sessions[i].hello)
+        l.sessions[i].asked = std.num.max(l.now, 1)
+    }
+    if move l.node.next(c) is .Some(f) {
+        let (what, _) = said(f)
+        if what == "finish" { l.sessions[i].joined = true; l.sessions[i].got.push_back(move f); return }
+        if what == "error" { l.sessions[i].refusal = f.clone(); l.sessions[i].got.push_back(move f) }
+        l.sessions[i].over = true
+    } else if l.node.is_over(c) || l.sessions[i].asked != 0 && l.now >= l.sessions[i].asked + ANSWER { l.sessions[i].over = true }
+    if l.sessions[i].over { l.node.leave(c, true, l.now) }
+}
+
+fn Lane.reach(mut l: Lane) needs { std.sys.Random } {
+    let shows = l.sessions.any({ x => x.waits })
+    let hurry = l.hurry && l.now >= l.hurried + HURRY
+    if l.guest && (!shows || !l.host) && (l.now >= l.next_round || hurry) {
+        if hurry { l.hurried = l.now }
+        if l.now >= l.next_round { l.next_round = l.now + ROUND }
+        for i in 0..l.dials.len() {
+            if l.dials[i].busy { continue }
+            let parts = tcaddr.split(l.dials[i].address)
+            if move parts.tailcat is .Some(a) { std.text.zeroize(mut a) }
+            let .Some(vn) = move parts.iroh else { continue }
+            let c = l.node.dial(vn, .Sync, SYNC_DIAL, l.now)
+            std.text.zeroize(mut vn)
+            if c == 0 { continue }
+            l.dials[i].conn = c
+            l.dials[i].busy = true
+            l.dials[i].state = 1
+        }
+    }
+    for i in 0..l.dials.len() {
+        let c = l.dials[i].conn
+        if c == 0 { continue }
+        if l.node.is_open(c) {
+            l.dials[i].conn = 0
+            l.dials[i].state = 0
+            let id = l.dials[i].id
+            l.meet(c, false, id)
+        } else if l.node.is_over(c) {
+            l.dials[i].conn = 0
+            l.dials[i].busy = false
+            l.dials[i].state = 2
+            l.node.leave(c, true, l.now)
+        }
+    }
+}
+
+/// When `turn` has something to do even if nothing comes. While a session waits for something that is soon.
+pub fn Lane.next_at(l: Lane) -> u64 {
+    let t = l.node.next_at()
+    if l.guest && !l.dials.is_empty() { t = std.num.min(t, l.next_round) }
+    if l.asked != 0 { t = std.num.min(t, l.asked + HOST_WAIT) }
+    for d in l.doors { t = std.num.min(t, d.since + ANSWER) }
+    for x in l.sessions {
+        if x.asked != 0 && !x.joined && !x.over { t = std.num.min(t, x.asked + ANSWER) }
+        if x.auto && !x.over && x.first_by != 0 { t = std.num.min(t, x.first_by) }
+    }
+    std.num.max(t, l.now)
+}
+
+pub fn Lane.close(move l: Lane) {
+    let Lane { node, sessions, dials, .. } = move l
+    for d in mut dials { std.text.zeroize(mut d.address) }
+    for x in mut sessions { while x.got.pop_front() is .Some(f) { let g = f; g.zeroize() }; x.hello.zeroize() }
+    node.close()
+}
+pub fn Lane.goodbye(mut l: Lane) { l.node.goodbye(l.now) }

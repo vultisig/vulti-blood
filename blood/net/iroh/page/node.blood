@@ -1,0 +1,666 @@
+/// This device on iroh, by relays alone: `iroh_app`'s engine (`../app/engine.blood`) without its thread, its sockets and its queues. Whoever has it calls `turn`
+/// when something came and at the time that it names, and does what `take` says. Each connection has one stream, and that carries frames as `road.pipe` has them:
+/// four bytes of length, the highest first, then so many bytes, 1 MiB at most.
+namespace iroh_page
+
+/// iroh 1.7.0's own relays, as in `../app/app.blood`. A page's security policy has to name their hosts.
+pub const RELAYS: [str; 4] = [
+    "https://use1-1.relay.n0.iroh.link./", "https://usw1-1.relay.n0.iroh.link./",
+    "https://euc1-1.relay.n0.iroh.link./", "https://aps1-1.relay.n0.iroh.link./",
+]
+
+const ALPN_QR: str = "vulti/qr/1"
+const ALPN_SYNC: str = "vulti/sync/1"
+const FIRST: u8 = 0x56
+pub const MAX_FRAME: u64 = 1 << 20
+
+const SECOND: u64 = 1_000_000_000
+/// So long may a device that connects say nothing; so long is a relay that is not the home kept unused; and so long may what was sent take to leave.
+const SILENT_NS: u64 = 15 * SECOND
+const IDLE_NS: u64 = 60 * SECOND
+const LEAVE_NS: u64 = 15 * SECOND
+/// All relays are asked at once for a home, and the first to let us in is it. Nobody did in this time: after a while again.
+const SEEK_NS: u64 = 10 * SECOND
+const SEEK_MOST: u64 = 60 * SECOND
+/// What the page may have waiting for one relay; packets above it are lost, and QUIC sends them again.
+const MOST_WAITING: u64 = 4_194_304
+/// What came and nobody has taken: above it the other side is not asked for more.
+const MOST_READ: u64 = 2_097_152
+const PIECE: u64 = 65_536
+const MOST_PEERS: u64 = 256
+const MOST_CONNS: u64 = 64
+
+/// What the page is to do. `n` is a WebSocket's number, never used again.
+pub enum Act {
+    /// Open one to `url` with the subprotocols of `iroh_relay.BARE_VERSIONS`. Then `opened` or `closed`.
+    Open { n: u32, url: str }
+    /// Whole messages, each after its length in four bytes, the highest first.
+    Send { n: u32, bytes: Vec<u8> }
+    /// `closed` need not be called for it.
+    Close { n: u32 }
+}
+
+@derive(Copy, Eq, Show)
+pub enum Kind { Qr, Sync }
+
+linear struct Relay {
+    /// The WebSocket's number, 0: none.
+    n: u32,
+    url: iroh_relay.RelayUrl,
+    stay: iroh_relay.Stay,
+    held: iroh_relay.Held,
+    client: Vec<iroh_relay.Client>,
+    tx: std.bytes.Bytes,
+    waiting: u64,
+    used: u64,
+    /// One of those asked for a home.
+    asked: bool,
+}
+
+@derive(Copy)
+struct Peer { relay: u64, id: [u8; 32] }
+
+linear struct Conn {
+    n: u64,
+    kind: Kind,
+    peer: u64,
+    /// One that this side dialled is in `own`; else it is the endpoint's `id`.
+    own: Vec<bquic.Connection>,
+    id: Option<bquic.ConnId>,
+    stream: Option<bquic.Stream>,
+    /// Both sides have said their first.
+    open: bool,
+    /// Nothing comes any more, but for what is in `into`.
+    over: bool,
+    /// QUIC says that it has ended.
+    ended: bool,
+    given: bool,
+    out: std.bytes.Bytes,
+    into: std.bytes.Bytes,
+    /// 0 no, 1 when `out` has gone, 2 said.
+    finish: u8,
+    /// The caller is done with it, and until when what was sent may leave.
+    left: bool,
+    /// When it is given up: not open yet, or left.
+    until: u64,
+}
+
+pub linear struct Node {
+    key: std.crypto.Secret<[u8; 32]>,
+    id: [u8; 32],
+    urls: Vec<iroh_relay.RelayUrl>,
+    relays: Vec<Relay>,
+    /// The home's place in `relays` is by its URL: "" while there is none.
+    home: str,
+    seek_at: u64,
+    seek_end: u64,
+    seek_wait: u64,
+    peers: Vec<Peer>,
+    next_peer: u64,
+    endpoint: bquic.Endpoint,
+    conns: Vec<Conn>,
+    last: u64,
+    last_socket: u32,
+    heard: bquic.Batch,
+    out: bquic.Batch,
+    acts: Vec<Act>,
+}
+
+fn at(ns: u64) -> std.time.Instant { std.time.Instant { ns } }
+
+/// Each peer has an address of its own for QUIC, which none is reached by.
+fn made_up(n: u64) -> std.sys.SocketAddr {
+    let a: [u8; 16] = [0; 16]
+    a[0] = 0xfd
+    a[14] = (n >> 8).to_u8()
+    a[15] = (n & 255).to_u8()
+    std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets(a), 1)
+}
+fn place_of(a: std.sys.SocketAddr) -> u64 { if a.ip() is .V6(ip) { ip.octets()[14].to_u64() << 8 | ip.octets()[15].to_u64() } else { 0 } }
+
+fn random32() -> Option<[u8; 32]> needs { std.sys.Random } {
+    let b = std.sys.Random.bytes(32) catch { _ => return .None }
+    let out: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut out, b)
+    std.Vec.zeroize(mut b)
+    .Some(out)
+}
+
+/// SECRET: a copy, for a call that wants an array. The caller wipes it.
+fn copied(key: std.crypto.Secret<[u8; 32]>) -> [u8; 32] {
+    let k: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut k, key.expose_bytes())
+    k
+}
+
+/// 32 random bytes in base64, for `Node.new`; "" if there are none. SECRET.
+pub fn new_key() -> str needs { std.sys.Random } {
+    let .Some(k) = random32() else { return "" }
+    defer std.mem.volatile_zero(mut k)
+    std.enc.base64_str(k, .Standard)
+}
+
+/// SECRET: `key`, 32 bytes in base64. `now`: nanoseconds of a clock that never goes back, as everywhere here.
+pub fn Node.new(key: str, urls: [str], now: u64) -> Option<Node> needs { std.sys.Random } {
+    let raw = std.enc.base64_decode_vec(key, .Standard) ?? return .None
+    defer raw.zeroize()
+    if raw.len() != 32 { return .None }
+    let k: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut k)
+    let _ = std.slice.copy_bytes(mut k, raw)
+    if std.crypto.ct_eq(k, [0u8; 32]) { return .None }
+    let all: Vec<iroh_relay.RelayUrl> = []
+    for u in urls {
+        let r = iroh_relay.RelayUrl.parse(u) catch { _ => return .None }
+        if !r.tls && !r.is_local() { return .None }
+        all.push(r)
+    }
+    if all.is_empty() { return .None }
+    let seed = random32() ?? return .None
+    defer std.mem.volatile_zero(mut seed)
+    let config = bquic.ServerConfig {
+        identities: [bquic.tls.raw_identity(k)], alpn: [ALPN_QR, ALPN_SYNC], raw_keys: true,
+        limits: bquic.Limits { bidi_streams: 1, uni_streams: 0 }, max_connections: 64, max_handshakes: 16,
+        // As in `iroh_app`: everyone comes by a relay, and all have the same made-up network.
+        retry: .Never,
+    }
+    let made: Option<bquic.Endpoint> = try bquic.Endpoint.new(move config, seed)
+    let .Some(endpoint) = move made else { return .None }
+    .Some(Node {
+        key: std.crypto.Secret.init_with<[u8; 32]>([0; 32]) { mut x => let _ = std.slice.copy_bytes(mut x, k) }, id: std.crypto.ed25519_public(k), urls: all,
+        relays: Vec.new_linear<Relay>(), home: "", seek_at: now, seek_end: 0, seek_wait: SECOND, peers: [], next_peer: 0, endpoint: move endpoint,
+        conns: Vec.new_linear<Conn>(), last: 0, last_socket: 0, heard: bquic.Batch.new(), out: bquic.Batch.new(), acts: [],
+    })
+}
+
+/// `vn`, this device's public key and its home relay; "" while it has none. SECRET.
+pub fn Node.address(e: Node) -> str { if e.home.is_empty() { "" } else { "vn${std.enc.hex_str(e.id)},${e.home}" } }
+
+/// A device's address: its public key and its relay.
+pub fn parse(address: str) -> Option<([u8; 32], iroh_relay.RelayUrl)> {
+    if !address.starts_with("vn") { return .None }
+    let .Ok(comma) = (try address.find(",")) else { return .None }
+    if comma != 66 { return .None }
+    let raw = std.enc.hex_decode_vec(address[2..66]) ?? return .None
+    let url = iroh_relay.RelayUrl.parse(address[67..]) catch { _ => return .None }
+    if raw.len() != 32 || (!url.tls && !url.is_local()) { return .None }
+    let id: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut id, raw)
+    .Some((id, url))
+}
+
+/// Whether this node may go to that relay: a page's policy names the hosts, and any other would only fail there.
+fn Node.knows(e: Node, url: iroh_relay.RelayUrl) -> bool { e.urls.any({ u => u.canonical() == url.canonical() }) }
+
+// ---- what the page says
+
+/// The WebSocket is open, with the subprotocol that the relay chose.
+pub fn Node.opened(mut e: Node, n: u32, chosen: str, now: u64) {
+    let .Some(i) = e.socket(n) else { return }
+    let k: [u8; 32] = copied(e.key)
+    defer std.mem.volatile_zero(mut k)
+    if move iroh_relay.Client.bare(e.relays[i].url, k, chosen) is .Some(c) { e.relays[i].client.push_linear(move c) } else { e.drop_socket(i, now, true) }
+}
+
+/// A whole message.
+pub fn Node.message(mut e: Node, n: u32, bytes: [u8], now: u64) {
+    let .Some(i) = e.socket(n) else { return }
+    if e.relays[i].client.is_empty_linear() { return }
+    let events: Vec<iroh_relay.Event> = []
+    let tx = std.mem.replace(mut e.relays[i].tx, std.bytes.Bytes.new())
+    let good = try { e.relays[i].client[0].message(bytes.to_vec(), mut tx, mut events)?; true } catch { _ => false }
+    e.relays[i].tx = tx
+    e.relays[i].stay.heard(at(now))
+    for x in events {
+        match x {
+            .Up { .. } => {
+                e.relays[i].stay.up(at(now))
+                e.settled(i, now)
+                for p in e.relays[i].held.take() { let _ = e.relays[i].client[0].send(p.to, p.bytes.view_of(), mut e.relays[i].tx, p.ecn) }
+                e.way_is_back(i, now)
+            }
+            .Pong { data } => e.relays[i].stay.pong(data, at(now))
+            .Packets { from, segment, bytes: all, .. } => {
+                let k = e.place_for(i, from)
+                let from_: u64 = 0
+                while from_ < all.len() {
+                    let end = if segment == 0 { all.len() } else { std.num.min<u64>(from_ + segment, all.len()) }
+                    e.heard.push(all.view_of()[from_..end], made_up(k))
+                    from_ = end
+                }
+            }
+            _ => {}
+        }
+    }
+    if !good { e.drop_socket(i, now, true) }
+}
+
+pub fn Node.closed(mut e: Node, n: u32, now: u64) { if e.socket(n) is .Some(i) { e.drop_socket(i, now, false) } }
+
+/// How many bytes the page has not got rid of yet (`bufferedAmount`).
+pub fn Node.waiting(mut e: Node, n: u32, bytes: u64) { if e.socket(n) is .Some(i) { e.relays[i].waiting = bytes } }
+
+/// The network may be another one, or the page was asleep: every relay is asked, or dialled at once.
+pub fn Node.changed(mut e: Node, now: u64) {
+    for i in 0..e.relays.len_linear() {
+        if e.relays[i].stay.check(at(now)) is .Some(data) && !e.relays[i].client.is_empty_linear() { e.relays[i].client[0].ping(data, mut e.relays[i].tx) } else { e.relays[i].stay.hurry(at(now)) }
+        e.way_is_back(i, now)
+    }
+    if e.home.is_empty() && e.seek_end == 0 { e.seek_at = now }
+}
+
+/// What is to be done, in this order.
+pub fn Node.take(mut e: Node) -> Vec<Act> {
+    for i in 0..e.relays.len_linear() {
+        if e.relays[i].n == 0 || e.relays[i].tx.is_empty() { continue }
+        e.acts.push(.Send { n: e.relays[i].n, bytes: std.mem.replace(mut e.relays[i].tx, std.bytes.Bytes.new()).into_vec() })
+    }
+    std.mem.replace(mut e.acts, [])
+}
+
+// ---- relays
+
+fn Node.socket(e: Node, n: u32) -> Option<u64> {
+    if n == 0 { return .None }
+    for i in 0..e.relays.len_linear() { if e.relays[i].n == n { return .Some(i) } }
+    .None
+}
+
+fn Node.relay_for(mut e: Node, url: iroh_relay.RelayUrl, now: u64) -> Option<u64> needs { std.sys.Random } {
+    let text = url.canonical()
+    for i in 0..e.relays.len_linear() { if e.relays[i].url.canonical() == text { e.relays[i].used = now; return .Some(i) } }
+    let seed = random32() ?? return .None
+    e.relays.push_linear(Relay {
+        n: 0, url: url.clone(), stay: iroh_relay.Stay.new(seed, at(now)), held: iroh_relay.Held.new(), client: Vec.new_linear<iroh_relay.Client>(),
+        tx: std.bytes.Bytes.new(), waiting: 0, used: now, asked: false,
+    })
+    .Some(e.relays.len_linear() - 1)
+}
+
+/// The WebSocket is no more. `ours`: the page has to close it.
+fn Node.drop_socket(mut e: Node, i: u64, now: u64, ours: bool) {
+    if ours && e.relays[i].n != 0 { e.acts.push(.Close { n: e.relays[i].n }) }
+    e.relays[i].stay.lost(at(now))
+    e.unplug(i, now)
+}
+
+fn Node.unplug(mut e: Node, i: u64, now: u64) {
+    e.relays[i].n = 0
+    e.relays[i].waiting = 0
+    e.relays[i].tx = std.bytes.Bytes.new()
+    let old = std.mem.replace(mut e.relays[i].client, Vec.new_linear<iroh_relay.Client>())
+    Vec.drain_with(move old) { move c => c.close() }
+    // The home is dialled again as any other; should it stay away, another is looked for.
+    if !e.home.is_empty() && e.relays[i].url.text() == e.home && e.seek_end == 0 { e.seek_at = std.num.min(e.seek_at, now + 5 * SECOND) }
+}
+
+/// This relay let us in. The first of those asked is the home.
+fn Node.settled(mut e: Node, i: u64, now: u64) {
+    if e.relays[i].url.text() == e.home { e.seek_at = std.u64.MAX; e.seek_end = 0; e.seek_wait = SECOND; e.unask(); return }
+    if !e.relays[i].asked || e.seek_end == 0 { return }
+    e.home = e.relays[i].url.text()
+    e.seek_at = std.u64.MAX
+    e.seek_end = 0
+    e.seek_wait = SECOND
+    e.relays[i].used = now
+    e.unask()
+}
+/// The others that were asked go, unless a connection needs them (`tend`).
+fn Node.unask(mut e: Node) { for i in 0..e.relays.len_linear() { if e.relays[i].asked { e.relays[i].asked = false; if e.relays[i].url.text() != e.home { e.relays[i].used = 0 } } } }
+
+fn Node.needed(e: Node, i: u64) -> bool {
+    for k in 0..e.conns.len_linear() { if !e.conns[k].ended && e.peers[e.conns[k].peer].relay == i { return true } }
+    false
+}
+
+fn Node.tend(mut e: Node, now: u64) needs { std.sys.Random } {
+    if e.seek_end != 0 && now >= e.seek_end {
+        // Nobody was there.
+        e.seek_end = 0
+        e.home = ""
+        e.seek_at = now + e.seek_wait
+        e.seek_wait = std.num.min(e.seek_wait * 2, SEEK_MOST)
+        e.unask()
+    }
+    if e.seek_end == 0 && now >= e.seek_at {
+        e.seek_end = now + SEEK_NS
+        for u in e.urls.clone() { if e.relay_for(u, now) is .Some(i) { e.relays[i].asked = true; e.relays[i].stay.hurry(at(now)) } }
+    }
+    for i in 0..e.relays.len_linear() {
+        let wanted = e.relays[i].asked || e.relays[i].url.text() == e.home || e.needed(i) || now < e.relays[i].used + IDLE_NS && e.relays[i].used != 0
+        if !wanted {
+            // Its place stays, for `Peer.relay` counts by it.
+            if e.relays[i].n != 0 { e.drop_socket(i, now, true) }
+            continue
+        }
+        if e.relays[i].asked || e.relays[i].n == 0 { e.relays[i].held.age(e.relays[i].stay.dialling_since(), at(now)) }
+        while e.relays[i].stay.turn(at(now)) is .Some(t) {
+            match t {
+                .Dial => {
+                    e.last_socket += 1
+                    e.relays[i].n = e.last_socket
+                    e.acts.push(.Open { n: e.last_socket, url: iroh_relay.bare_url(e.relays[i].url) })
+                }
+                .Ping { data } => if !e.relays[i].client.is_empty_linear() { e.relays[i].client[0].ping(data, mut e.relays[i].tx) }
+                .GiveUp => {
+                    if e.relays[i].n != 0 { e.acts.push(.Close { n: e.relays[i].n }) }
+                    e.unplug(i, now)
+                }
+            }
+        }
+    }
+}
+
+fn Node.place_for(mut e: Node, relay: u64, id: [u8; 32]) -> u64 {
+    for k in 0..e.peers.len() { if e.peers[k].relay == relay && e.peers[k].id == id { return k } }
+    if e.peers.len() < MOST_PEERS { e.peers.push(Peer { relay, id }); return e.peers.len() - 1 }
+    for _ in 0..MOST_PEERS {
+        let k = e.next_peer
+        e.next_peer = (k + 1) % MOST_PEERS
+        let used = false
+        for i in 0..e.conns.len_linear() { if e.conns[i].peer == k { used = true } }
+        if !used { e.peers[k] = Peer { relay, id }; return k }
+    }
+    0
+}
+
+/// As `iroh_app` does it: connections by this relay ask at once whether the other side is there.
+fn Node.way_is_back(mut e: Node, relay: u64, now: u64) {
+    for i in 0..e.conns.len_linear() {
+        if e.peers[e.conns[i].peer].relay != relay || e.conns[i].ended { continue }
+        if !e.conns[i].own.is_empty_linear() { e.conns[i].own[0].way_changed(at(now)) } else if e.conns[i].id is .Some(id) { let _ = e.endpoint.with(id) { mut c => c.way_changed(at(now)) } }
+    }
+}
+
+// ---- connections
+
+fn conn(n: u64, kind: Kind, peer: u64, until: u64) -> Conn {
+    Conn {
+        n, kind, peer, own: Vec.new_linear<bquic.Connection>(), id: .None, stream: .None, open: false, over: false, ended: false, given: false,
+        out: std.bytes.Bytes.new(), into: std.bytes.Bytes.new(), finish: 0, left: false, until,
+    }
+}
+
+fn Node.of(e: Node, n: u64) -> Option<u64> {
+    for i in 0..e.conns.len_linear() { if e.conns[i].n == n { return .Some(i) } }
+    .None
+}
+
+/// Dials a device: the connection's number, or 0 for an address that can't be dialled from here. It is over if nobody answers in `limit` ns.
+pub fn Node.dial(mut e: Node, address: str, kind: Kind, limit: u64, now: u64) -> u64 needs { std.sys.Random } {
+    let .Some((to, url)) = parse(address) else { return 0 }
+    if !e.knows(url) || e.conns.len_linear() >= MOST_CONNS { return 0 }
+    let random = std.sys.Random.bytes(96) catch { _ => return 0 }
+    let seed: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut seed, random.view_of()[..32])
+    let relay = e.relay_for(url, now) ?? return 0
+    // One that waits its delay out is wanted now.
+    if e.relays[relay].n == 0 { e.relays[relay].stay.hurry(at(now)) }
+    let peer = e.place_for(relay, to)
+    let k: [u8; 32] = copied(e.key)
+    defer std.mem.volatile_zero(mut k)
+    let config = bquic.ClientConfig { server_name: .Ip4 { addr: 0 }, roots: tls.TrustStore.new(), alpn: [if kind == .Qr { ALPN_QR } else { ALPN_SYNC }], limits: bquic.Limits { bidi_streams: 0, uni_streams: 0 } }
+    let made: Option<bquic.Connection> = try bquic.Connection.client(move config, made_up(peer), seed, at(now), std.time.Timestamp { ns: 0 }, .None,
+        .Some(bquic.tls.RawClient.new(k, to, random.view_of()[32..])))
+    std.mem.volatile_zero(mut seed)
+    std.Vec.zeroize(mut random)
+    let .Some(c) = move made else { return 0 }
+    e.last += 1
+    let x = conn(e.last, kind, peer, now + limit)
+    x.given = true
+    x.own.push_linear(move c)
+    e.conns.push_linear(move x)
+    e.last
+}
+
+/// A connection that another device made, once.
+pub fn Node.accept(mut e: Node) -> Option<(u64, Kind)> {
+    for i in 0..e.conns.len_linear() { if e.conns[i].open && !e.conns[i].given { e.conns[i].given = true; return .Some((e.conns[i].n, e.conns[i].kind)) } }
+    .None
+}
+
+/// Sends a frame. False: too long, or the connection is over.
+pub fn Node.send(mut e: Node, n: u64, frame: [u8]) -> bool {
+    let .Some(i) = e.of(n) else { return false }
+    if frame.len() > MAX_FRAME || e.conns[i].ended || e.conns[i].finish != 0 { return false }
+    e.conns[i].out.push_u32_be(frame.len().to_u32())
+    e.conns[i].out.push_bytes(frame)
+    true
+}
+
+/// The next frame that has come.
+pub fn Node.next(mut e: Node, n: u64) -> Option<Vec<u8>> {
+    let .Some(i) = e.of(n) else { return .None }
+    if e.conns[i].into.len() < 4 { return .None }
+    let len = std.bytes.load_u32_be(e.conns[i].into.view_of(), 0).to_u64()
+    if len > MAX_FRAME {
+        // No frame: of no more use.
+        e.conns[i].into.zeroize()
+        e.conns[i].into = std.bytes.Bytes.new()
+        e.conns[i].over = true
+        return .None
+    }
+    if e.conns[i].into.len() < 4 + len { return .None }
+    let f = e.conns[i].into.view_of()[4..4 + len].to_vec()
+    e.conns[i].into.consume(4 + len)
+    .Some(f)
+}
+
+pub fn Node.is_open(e: Node, n: u64) -> bool { if e.of(n) is .Some(i) { e.conns[i].open } else { false } }
+
+/// Nothing comes any more. What had come before is still in `next`.
+pub fn Node.is_over(e: Node, n: u64) -> bool { if e.of(n) is .Some(i) { e.conns[i].over || e.conns[i].ended } else { true } }
+
+/// The caller is done with it. What was sent still leaves, unless it is to end `at_once`.
+pub fn Node.leave(mut e: Node, n: u64, at_once: bool, now: u64) {
+    let .Some(i) = e.of(n) else { return }
+    if e.conns[i].left { return }
+    e.conns[i].left = true
+    e.conns[i].given = true
+    e.conns[i].into.zeroize()
+    if e.conns[i].finish == 0 { e.conns[i].finish = 1 }
+    e.conns[i].until = if at_once || !e.conns[i].open { now } else { now + LEAVE_NS }
+}
+
+/// SECRET bytes have been in it.
+fn Conn.close(move c: Conn) {
+    let Conn { own, out, into, .. } = move c
+    out.zeroize()
+    into.zeroize()
+    Vec.drain_with(move own) { move x => x.wipe() }
+}
+
+/// Moves what can be moved between a connection and its buffers.
+fn pump(mut c: bquic.Connection, stream: bquic.Stream, mut out: std.bytes.Bytes, mut into: std.bytes.Bytes, mut finish: u8, mut over: bool, left: bool) {
+    while out.len() > 0 {
+        let n = c.write(stream, out.view_of()[..std.num.min(out.len(), PIECE)]) catch { _ => { out.zeroize(); out.clear(); break } }
+        if n == 0 { break }
+        out.consume(n)
+    }
+    if finish == 1 && out.is_empty() { c.finish(stream); finish = 2 }
+    while !over && into.len() < MOST_READ {
+        let r = c.read(stream, mut into, PIECE) catch { _ => { over = true; break } }
+        if left { into.zeroize(); into.clear() }
+        if r.fin { over = true }
+        if r.len == 0 { break }
+    }
+}
+
+fn Node.serve(mut e: Node, now: u64) {
+    while e.endpoint.event() is .Some((id, event)) {
+        if event is .Connected {
+            let .Some(c) = e.endpoint.connection(id) else { continue }
+            let .Some(info) = c.client_info() else { continue }
+            let kind: Kind = if info.alpn == ALPN_SYNC { .Sync } else { .Qr }
+            let peer = place_of(c.peer_address())
+            e.last += 1
+            let x = conn(e.last, kind, peer, now + SILENT_NS)
+            x.id = .Some(id)
+            e.conns.push_linear(move x)
+            continue
+        }
+        for i in 0..e.conns.len_linear() {
+            if e.conns[i].id != .Some(id) { continue }
+            match event {
+                .Opened { stream } => if e.conns[i].stream is .None { e.conns[i].stream = .Some(stream) }
+                .Closed { .. } => { e.last_words(i); e.conns[i].ended = true }
+                _ => {}
+            }
+        }
+    }
+    for i in 0..e.conns.len_linear() {
+        if e.conns[i].own.is_empty_linear() { continue }
+        while e.conns[i].own[0].event() is .Some(event) {
+            match event {
+                .Connected => {
+                    let s: Option<bquic.Stream> = try e.conns[i].own[0].open(.Bidi)
+                    if s is .Some(x) && (e.conns[i].own[0].write(x, [FIRST]) catch { _ => 0 }) == 1 { e.conns[i].stream = s; e.conns[i].open = true } else { e.conns[i].until = now; e.conns[i].left = true }
+                }
+                .Closed { .. } => { e.last_words(i); e.conns[i].ended = true }
+                _ => {}
+            }
+        }
+    }
+    for i in 0..e.conns.len_linear() { e.move_bytes(i) }
+    for i in 0..e.conns.len_linear() {
+        if e.conns[i].ended { continue }
+        let gone = if e.conns[i].left { e.conns[i].finish == 2 && e.delivered(i) || now >= e.conns[i].until } else { !e.conns[i].open && now >= e.conns[i].until }
+        if gone {
+            if !e.conns[i].own.is_empty_linear() { e.conns[i].own[0].disconnect(0, "", at(now)) } else if e.conns[i].id is .Some(id) { let _ = e.endpoint.with(id) { mut c => c.disconnect(0, "", at(now)) } }
+            e.conns[i].ended = true
+        }
+    }
+}
+
+/// What came before the end can still be read.
+fn Node.last_words(mut e: Node, i: u64) { e.move_bytes(i); e.conns[i].over = true }
+
+fn Node.delivered(mut e: Node, i: u64) -> bool {
+    let .Some(s) = e.conns[i].stream else { return true }
+    if !e.conns[i].own.is_empty_linear() { return e.conns[i].own[0].has_arrived(s) }
+    let .Some(id) = e.conns[i].id else { return true }
+    if e.endpoint.connection(id) is .Some(c) { c.has_arrived(s) } else { true }
+}
+
+fn Node.move_bytes(mut e: Node, i: u64) {
+    let .Some(s) = e.conns[i].stream else { return }
+    if e.conns[i].ended { return }
+    let (out, into) = (std.mem.replace(mut e.conns[i].out, std.bytes.Bytes.new()), std.mem.replace(mut e.conns[i].into, std.bytes.Bytes.new()))
+    let (finish, over, left) = (e.conns[i].finish, e.conns[i].over, e.conns[i].left)
+    if !e.conns[i].own.is_empty_linear() { pump(mut e.conns[i].own[0], s, mut out, mut into, mut finish, mut over, left) } else if e.conns[i].id is .Some(id) {
+        let _ = e.endpoint.with(id) { mut c => pump(mut c, s, mut out, mut into, mut finish, mut over, left) }
+    }
+    if !e.conns[i].open && into.len() > 0 {
+        // Another device's first byte.
+        if into.view_of()[0] == FIRST { e.conns[i].open = true; into.consume(1) } else { e.conns[i].left = true; e.conns[i].until = 0; into.clear() }
+    } else if !e.conns[i].open && over { e.conns[i].left = true; e.conns[i].until = 0 }
+    e.conns[i].out = out
+    e.conns[i].into = into
+    e.conns[i].finish = finish
+    e.conns[i].over = over
+}
+
+fn Node.clear_away(mut e: Node) {
+    let i = e.conns.len_linear()
+    while i > 0 {
+        i -= 1
+        // One that the caller has not left may still be asked for.
+        if !e.conns[i].ended || e.conns[i].given && !e.conns[i].left { continue }
+        if !e.conns[i].own.is_empty_linear() && e.conns[i].own[0].deadline() is .Some(_) { continue }
+        let c = e.conns.swap_remove(i) ?? return
+        c.close()
+    }
+}
+
+fn Node.hear(mut e: Node, now: u64) needs { std.sys.Random } {
+    if e.heard.items.is_empty() { return }
+    let all = std.mem.replace(mut e.heard, bquic.Batch.new())
+    for item in all.items {
+        let bytes = all.bytes.view_of()[item.at..item.at + item.len]
+        let mine = false
+        for i in 0..e.conns.len_linear() {
+            if !mine && !e.conns[i].own.is_empty_linear() && e.conns[i].peer == place_of(item.peer) && e.conns[i].own[0].is_for(bytes) {
+                mine = true
+                let one = bquic.Batch.new()
+                one.push(bytes, item.peer)
+                e.conns[i].own[0].receive(mut one, at(now))
+            }
+        }
+        if !mine { e.heard.push(bytes, item.peer) }
+    }
+    if e.heard.items.is_empty() { return }
+    let wants = e.endpoint.wants_random()
+    if wants > 0 { if (try std.sys.Random.bytes(wants)) is .Ok(r) { e.endpoint.add_random(r.view_of()); let own = move r; std.Vec.zeroize(mut own) } }
+    e.endpoint.receive(mut e.heard, at(now))
+    e.heard.clear()
+}
+
+fn Node.pack(mut e: Node, now: u64) {
+    for d in e.out.items {
+        let k = place_of(d.peer)
+        if k >= e.peers.len() { continue }
+        let to = e.peers[k]
+        let i = to.relay
+        let bytes = e.out.bytes.view_of()[d.at..d.at + d.len]
+        e.relays[i].used = now
+        if e.relays[i].client.is_empty_linear() || !e.relays[i].client[0].is_up() { e.relays[i].held.put(to.id, bytes); continue }
+        if e.relays[i].waiting + e.relays[i].tx.len() > MOST_WAITING { continue }
+        let _ = e.relays[i].client[0].send(to.id, bytes, mut e.relays[i].tx)
+    }
+}
+
+fn Node.speak(mut e: Node, now: u64) {
+    while e.endpoint.transmit(mut e.out, at(now)) {
+        e.pack(now)
+        e.endpoint.sent(mut e.out, e.out.items.len(), at(now))
+    }
+    for i in 0..e.conns.len_linear() {
+        if e.conns[i].own.is_empty_linear() { continue }
+        while e.conns[i].own[0].transmit(mut e.out, at(now)) {
+            e.pack(now)
+            e.conns[i].own[0].sent(mut e.out, e.out.items.len(), at(now))
+        }
+    }
+}
+
+/// Does what is due. Then `take`. Call it again once something came or was asked for, or when `next_at` says.
+pub fn Node.turn(mut e: Node, now: u64) needs { std.sys.Random } {
+    e.tend(now)
+    e.hear(now)
+    if e.endpoint.deadline() is .Some(t) && t.ns <= now { e.endpoint.expire(at(now)) }
+    for i in 0..e.conns.len_linear() { if !e.conns[i].own.is_empty_linear() && e.conns[i].own[0].deadline() is .Some(t) && t.ns <= now { e.conns[i].own[0].expire(at(now)) } }
+    e.serve(now)
+    e.speak(now)
+    e.clear_away()
+}
+
+/// When `turn` has something to do even if nothing comes.
+pub fn Node.next_at(e: Node) -> u64 {
+    let t = std.num.min(e.seek_at, if e.seek_end != 0 { e.seek_end } else { std.u64.MAX })
+    if e.endpoint.deadline() is .Some(d) { t = std.num.min(t, d.ns) }
+    for i in 0..e.conns.len_linear() {
+        if !e.conns[i].own.is_empty_linear() && e.conns[i].own[0].deadline() is .Some(d) { t = std.num.min(t, d.ns) }
+        if !e.conns[i].ended && (e.conns[i].left || !e.conns[i].open) { t = std.num.min(t, e.conns[i].until) }
+    }
+    for i in 0..e.relays.len_linear() {
+        let r = e.relays[i].url.text() == e.home || e.relays[i].asked || e.needed(i) || e.relays[i].n != 0
+        if r { t = std.num.min(t, e.relays[i].stay.next().ns) }
+    }
+    t
+}
+
+/// The end: the others hear it, if what `take` gives is still sent.
+pub fn Node.goodbye(mut e: Node, now: u64) {
+    for i in 0..e.conns.len_linear() { if !e.conns[i].ended && !e.conns[i].own.is_empty_linear() { e.conns[i].own[0].disconnect(0, "", at(now)) } }
+    e.endpoint.stop_accepting(at(now))
+    for i in 0..e.conns.len_linear() { if e.conns[i].id is .Some(id) { let _ = e.endpoint.with(id) { mut c => c.disconnect(0, "", at(now)) } } }
+    e.speak(now)
+}
+
+pub fn Node.close(move e: Node) {
+    let Node { key, relays, endpoint, conns, .. } = move e
+    key.wipe()
+    Vec.drain_with(move conns) { move c => c.close() }
+    Vec.drain_with(move relays) { move r => { let Relay { client, .. } = move r; Vec.drain_with(move client) { move c => c.close() } } }
+    endpoint.wipe()
+}

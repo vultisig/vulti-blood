@@ -1,0 +1,222 @@
+/// Devices of one thread with a relay in memory between them, which does for them what iroh-relay does: a challenge, a yes, packets by their key, pongs. The real
+/// relay is in checks/net/iroh/browser.
+namespace iroh_page
+
+const HERE: str = "http://127.0.0.1:4270/"
+const THERE: str = "http://127.0.0.1:4271/"
+
+/// A WebSocket that is open at a relay. `id` is empty until it has logged in.
+struct Line { dev: u64, n: u32, url: str, id: Vec<u8> }
+
+linear struct Net { devs: Vec<Lane>, lines: Vec<Line>, now: u64, down: Vec<str>, lose: u64, sent: u64 }
+
+fn net(count: u64) -> Net needs { std.sys.Random, std.test.Asserts } {
+    let x = Net { devs: Vec.new_linear<Lane>(), lines: [], now: SECOND, down: [], lose: 0, sent: 0 }
+    for _ in 0..count {
+        let made = Lane.new(new_key(), [HERE, THERE], x.now)
+        if move made is .Some(l) { x.devs.push_linear(move l) } else { assert false }
+    }
+    x
+}
+
+fn Net.close(move x: Net) { let Net { devs, .. } = move x; Vec.drain_with(move devs) { move l => l.close() } }
+
+/// One round of 5 ms.
+fn Net.step(mut x: Net) needs { std.sys.Random } {
+    x.now += 5 * MS
+    for d in 0..x.devs.len_linear() {
+        x.devs[d].turn(x.now)
+        for a in x.devs[d].take() {
+            match a {
+                .Open { n, url } => {
+                    let home = if url.contains(":4270") { HERE } else { THERE }
+                    if x.down.contains(home) { x.devs[d].closed(n, x.now); continue }
+                    x.lines.push(Line { dev: d, n, url: home.clone(), id: [] })
+                    x.devs[d].opened(n, "iroh-relay-v3", x.now)
+                    let challenge: Vec<u8> = Vec.filled(17, 7u8)
+                    challenge[0] = 0
+                    x.devs[d].message(n, challenge, x.now)
+                }
+                .Send { n, bytes } => {
+                    let from: u64 = 0
+                    while from < bytes.len() {
+                        let len = std.bytes.load_u32_be(bytes, from).to_u64()
+                        x.relay(d, n, bytes[from + 4..from + 4 + len])
+                        from += 4 + len
+                    }
+                }
+                .Close { n } => x.lines.retain { l => l.dev != d || l.n != n }
+            }
+        }
+    }
+}
+
+fn Net.relay(mut x: Net, d: u64, n: u32, m: [u8]) {
+    let k: u64 = 0
+    while k < x.lines.len() && (x.lines[k].dev != d || x.lines[k].n != n) { k += 1 }
+    if k == x.lines.len() { return }
+    match m[0] {
+        1 => { x.lines[k].id = m[1..33].to_vec(); x.devs[d].message(n, [2], x.now) }
+        4 => {
+            x.sent += 1
+            if x.lose != 0 && x.sent % x.lose == 0 { return }
+            for i in 0..x.lines.len() {
+                if x.lines[i].url != x.lines[k].url || !std.bytes.eq(x.lines[i].id, m[1..33]) { continue }
+                let out: Vec<u8> = [6]
+                out.push_bytes(x.lines[k].id)
+                out.push_bytes(m[33..])
+                let (to, by) = (x.lines[i].dev, x.lines[i].n)
+                x.devs[to].message(by, out, x.now)
+            }
+        }
+        9 => { let out = m.to_vec(); out[0] = 10; x.devs[d].message(n, out, x.now) }
+        _ => {}
+    }
+}
+
+/// Everybody's connection to this relay breaks, and nobody gets a new one until it is taken out of `down`.
+fn Net.cut(mut x: Net, url: str) {
+    x.down.push(url.clone())
+    let gone: Vec<(u64, u32)> = []
+    for l in x.lines { if l.url == url { gone.push((l.dev, l.n)) } }
+    x.lines.retain { l => l.url != url }
+    for g in gone { x.devs[g.0].closed(g.1, x.now) }
+}
+
+fn Net.until(mut x: Net, ms: u64, done: |mut Net| -> bool) -> bool needs { std.sys.Random } {
+    for _ in 0..ms / 5 { x.step(); if done(mut x) { return true } }
+    false
+}
+
+fn hello(sid: str) -> Vec<u8> { std.bytes.of_str("{\"t\":\"hello\",\"sid\":\"$sid\"}") }
+const FINISH: str = "{\"t\":\"finish\"}"
+
+/// Device 0 shows a code, device 1 scans it.
+fn Net.pair(mut x: Net, sid: str) -> bool needs { std.sys.Random } {
+    if !x.until(2000, { mut n => n.devs[0].is_up() && n.devs[1].is_up() }) { return false }
+    let a = x.devs[0].address() ?? return false
+    x.devs[0].keep([(sid.clone(), true)])
+    if !x.devs[1].dial(sid, a) || !x.devs[1].send(sid, false, 0, hello(sid)) { return false }
+    x.devs[1].keep([(sid.clone(), false)])
+    if !x.until(3000, { mut n => n.devs[0].next(sid, true, 0) is .Some(f) && std.bytes.eq(f, hello(sid)) }) { return false }
+    x.devs[0].send(sid, true, 0, std.bytes.of_str(FINISH)) && x.until(3000, { mut n => n.devs[1].next(sid, false, 0) is .Some(f) && std.bytes.eq(f, std.bytes.of_str(FINISH)) })
+}
+
+fn frame(len: u64, seed: u64) -> Vec<u8> { let v: Vec<u8> = Vec.with_capacity(len); for i in 0..len { v.push(((i * 31 + (i >> 8) * 7 + seed) & 255).to_u8()) }; v }
+
+test "a code is shown and scanned, and frames of every size go both ways, in their order" {
+    provide { std.sys.Random.Live } {
+        let x = net(2)
+        defer x.close()
+        assert x.devs[0].address() is .None && x.pair("ab01") && x.devs[0].way("ab01") == "relay"
+        for i in 0..4 { assert x.devs[0].send("ab01", true, i + 1, frame([0u64, 1, 70_000, MAX_FRAME][i], i)) && x.devs[1].send("ab01", false, i + 1, frame([MAX_FRAME, 5, 0, 300_000][i], i + 9)) }
+        assert !x.devs[0].send("ab01", true, 5, frame(MAX_FRAME + 1, 0))
+        for i in 0..4 {
+            assert x.until(20_000, { mut n => n.devs[1].next("ab01", false, i + 1) is .Some(f) && f == frame([0u64, 1, 70_000, MAX_FRAME][i], i) })
+            assert x.until(20_000, { mut n => n.devs[0].next("ab01", true, i + 1) is .Some(f) && f == frame([MAX_FRAME, 5, 0, 300_000][i], i + 9) })
+        }
+        // Its last words come although it leaves at once, and then it is over.
+        assert x.devs[0].send("ab01", true, 5, frame(200_000, 3))
+        x.devs[0].keep([])
+        assert x.until(5000, { mut n => n.devs[1].next("ab01", false, 5) is .Some(f) && f == frame(200_000, 3) })
+        assert x.until(5000, { mut n => n.devs[1].over("ab01") }) && !x.devs[1].not_found("ab01")
+    }
+}
+
+test "one packet in ten is lost, and nothing is" {
+    provide { std.sys.Random.Live } {
+        let x = net(2)
+        defer x.close()
+        x.lose = 10
+        assert x.pair("ab02") && x.devs[0].send("ab02", true, 1, frame(400_000, 1))
+        assert x.until(60_000, { mut n => n.devs[1].next("ab02", false, 1) is .Some(f) && f == frame(400_000, 1) })
+    }
+}
+
+test "a code that nobody shows is refused, and is good once" {
+    provide { std.sys.Random.Live } {
+        let x = net(3)
+        defer x.close()
+        assert x.pair("ab03")
+        let a = x.devs[0].address() ?? ""
+        for sid in ["ab04", "ab03"] {
+            assert x.devs[2].dial(sid, a) && x.devs[2].send(sid, false, 0, hello(sid))
+            assert x.until(5000, { mut n => n.devs[2].next(sid, false, 0) is .Some(f) && std.text.from_utf8_lossy(f).contains("unknown session") })
+            assert x.devs[2].over(sid) && !x.devs[2].not_found(sid)
+        }
+        // The session that is there goes on.
+        assert x.devs[1].send("ab03", false, 1, frame(9, 9)) && x.until(3000, { mut n => n.devs[0].next("ab03", true, 1) is .Some(_) })
+    }
+}
+
+test "nobody is at the address: not found, after 25 seconds" {
+    provide { std.sys.Random.Live } {
+        let x = net(2)
+        defer x.close()
+        assert x.until(2000, { mut n => n.devs[1].is_up() })
+        let nobody = "vn${"5866666666666666666666666666666666666666666666666666666666666666"},$HERE"
+        let from = x.now
+        assert x.devs[1].dial("ab05", nobody) && x.devs[1].send("ab05", false, 0, hello("ab05"))
+        assert x.until(40_000, { mut n => n.devs[1].over("ab05") }) && x.devs[1].not_found("ab05") && x.now - from > 24 * SECOND && x.now - from < 27 * SECOND
+        // A relay that this device was not given, no address, and tailcat's alone.
+        assert !x.devs[1].dial("ab06", "vn${"58".repeat(32)},https://elsewhere.example/") && !x.devs[1].dial("ab06", "") && !x.devs[1].dial("ab06", "tcAAAA")
+    }
+}
+
+test "automatic sync: a guest dials, the host hears of it, and what `keep` leaves out ends" {
+    provide { std.sys.Random.Live } {
+        let x = net(2)
+        defer x.close()
+        assert x.until(2000, { mut n => n.devs[0].is_up() && n.devs[1].is_up() })
+        let a = x.devs[0].address() ?? ""
+        // Not while the other one does not host.
+        x.devs[1].auto(false, true, 1, false, [(3, a.clone())])
+        assert x.until(3000, { mut n => n.devs[1].tried(3) == "trying" })
+        assert x.until(3000, { mut n => n.devs[1].met() is .Some(_) })
+        x.devs[1].keep([])
+        x.step()
+        x.devs[0].auto(true, true, 1, false, [])
+        x.devs[1].auto(true, true, 2, false, [(3, a.clone())])
+        let (h, g): (Option<(str, bool, u8)>, Option<(str, bool, u8)>) = (.None, .None)
+        assert x.until(5000, { mut n => if h is .None { h = n.devs[0].met() }; if g is .None { g = n.devs[1].met() }; h is .Some(_) && g is .Some(_) })
+        let (p, q) = (h ?? ("", false, 9), g ?? ("", true, 9))
+        assert p.1 && p.2 == 0 && !q.1 && q.2 == 3
+        x.devs[0].keep([(p.0.clone(), false)])
+        x.devs[1].keep([(q.0.clone(), false)])
+        // The host speaks first there.
+        assert x.devs[0].send(p.0, true, 0, frame(3000, 1)) && x.until(3000, { mut n => n.devs[1].next(q.0, false, 0) is .Some(f) && f == frame(3000, 1) })
+        x.devs[1].keep([])
+        assert x.until(5000, { mut n => n.devs[0].over(p.0) })
+    }
+}
+
+test "a relay that is gone: another is the home, and a session on it goes on when it is back in time" {
+    provide { std.sys.Random.Live } {
+        let x = net(2)
+        defer x.close()
+        assert x.pair("ab07")
+        let home = x.devs[0].node.home.clone()
+        x.cut(home)
+        assert x.devs[0].send("ab07", true, 1, frame(50_000, 2))
+        let _ = x.until(8000, { mut _n => false })
+        x.down = []
+        assert x.until(20_000, { mut n => n.devs[1].next("ab07", false, 1) is .Some(f) && f == frame(50_000, 2) })
+        // It stays away: the address names the other one.
+        x.cut(home)
+        assert x.until(40_000, { mut n => n.devs[0].is_up() && n.devs[0].node.home != home }) && !(x.devs[0].address() ?? home).contains(home)
+    }
+}
+
+test "all relays are away: no address after 4 seconds, and one as soon as there is a relay" {
+    provide { std.sys.Random.Live } {
+        let x = net(1)
+        defer x.close()
+        x.down = [HERE.clone(), THERE.clone()]
+        assert x.devs[0].address() is .None
+        let _ = x.until(4100, { mut _n => false })
+        assert x.devs[0].address() == .Some("") && x.devs[0].address() is .None
+        let _ = x.until(30_000, { mut _n => false })
+        x.down = []
+        assert x.until(40_000, { mut n => n.devs[0].is_up() })
+    }
+}
