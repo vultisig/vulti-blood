@@ -14,7 +14,9 @@ BLOOD_REPO=https://github.com/vultisig/blood
 # Empty, a release build that is not a rehearsal stops.
 BLOOD_COMPILER=565f42c7b3009970a736a6168a2c240641a4c5e0
 # vulti/ui-0.0.27: the toolkit, one for every platform
-# PROPOSED (the coordinator, 2026-12-30); the branch is closed. Has UI_RELEASE (from 263af0cc) and both X11 mends; the suite on 2579547b was 2,479 of
+# HELD, SUPERSEDED SOON (the coordinator, 2026-12-30 20:45): one more commit comes onto vulti/ui-0.0.27 (a memory mend), and it changes EVERY
+# platform's code: every platform rebuilds on the new head; no release is built twice on this one. Below: the last proposal.
+# Has UI_RELEASE (from 263af0cc) and both X11 mends; the suite on 2579547b was 2,479 of
 # 2,480 (the known #embed). Since 2579547b: one commit for Android alone (d8f45f35), then the X11 late-click mend and a README line (83bd1933).
 # For Windows, Apple and wasm the IR is identical all along (the hashes: reports/fork/move-0.0.27/toolkit.md), so what was built and tested on
 # 2579547b or d8f45f35 for those stays valid as evidence; Android counts from d8f45f35, Linux rebuilds on 83bd1933.
