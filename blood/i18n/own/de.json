@@ -20,10 +20,13 @@
   "Keep two vaults on this device. Each has its own code, decoy and Inbox.": "Behalte zwei Tresore auf diesem Gerät. Jeder hat seinen eigenen Code, Scheintresor und Eingang.",
   "Let the agent use this login on a new site?": "Darf der Agent diesen Login auf einer neuen Website verwenden?",
   "Magenta": "Magenta",
+  "New password, saved {0}": "Neues Passwort, gesichert: {0}",
+  "Not taken in for 30 days. Keep it here?": "Seit 30 Tagen nicht übernommen. Hier behalten?",
   "One key, two copies. Either works with one device. Only the QR needs a passphrase.": "Ein Schlüssel, zwei Kopien. Jede funktioniert mit einem Gerät. Nur der QR-Code braucht eine Passphrase.",
   "Open the matching vault to restore this backup.": "Öffne den zugehörigen Tresor, um dieses Backup wiederherzustellen.",
   "Pair this device": "Dieses Gerät koppeln",
   "Pairing replaces the original vault’s emergency key.": "Das Koppeln ersetzt den Notfallschlüssel des ursprünglichen Tresors.",
+  "Password changed {0}": "Passwort geändert: {0}",
   "Pick a colour for this vault": "Wähle eine Farbe für diesen Tresor",
   "Preparing to pair": "Kopplung wird vorbereitet",
   "Red": "Rot",
@@ -34,6 +37,8 @@
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "Der SSH-Agent ist ausgeschaltet. Prüfe die Anmeldeobjekte in den Systemeinstellungen, damit Vulti nicht mehr bei der Anmeldung geöffnet wird.",
   "SSH agent is on. To open Vulti at login, check Login Items in System Settings.": "Der SSH-Agent ist eingeschaltet. Damit Vulti bei der Anmeldung geöffnet wird, prüfe die Anmeldeobjekte in den Systemeinstellungen.",
   "Scan backup QR": "Backup-QR scannen",
+  "Sender unknown": "Absender unbekannt",
+  "Sent, waiting for the owner": "Gesendet, wartet auf den Besitzer",
   "Show QR code": "QR-Code anzeigen",
   "Show picture key": "Bildschlüssel anzeigen",
   "Source": "Quellcode",
@@ -52,5 +57,6 @@
   "Vault unavailable. Check storage and try again.": "Tresor nicht verfügbar. Prüfe den Speicher und versuche es erneut.",
   "Violet": "Violett",
   "Waiting for this device's disk to finish saving…": "Warten, bis dieses Gerät fertig gesichert hat …",
-  "Waiting for your third device": "Warten auf dein drittes Gerät"
+  "Waiting for your third device": "Warten auf dein drittes Gerät",
+  "{0}'s saves waiting for review ({1})": "Von {0} gesichert, wartet auf Prüfung ({1})"
 }

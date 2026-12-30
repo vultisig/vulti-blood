@@ -118,32 +118,51 @@ pub fn queued() -> Vec<Queued> needs { app.device.Disk } {
 }
 /// The owner's device has them, or has seen them: it does not say which it took, and may not, since that would tell of logins that are not shared. A login of
 /// ours goes no more, and stays here (`.mine`) until a package has it (`arrived`); anything else goes.
-pub fn delivered(names: [str]) needs { app.device.Disk } {
+pub fn delivered(names: [str], now: u64) needs { app.device.Disk } {
     for n in names {
         let stays = app.device.Disk.read("$DIR/inbox/$n.mine").is_some()
         // The disk cannot say that it went: it goes again, and nothing of it is lost here. Sent twice it is one.
-        if stays && !app.device.Disk.write("$DIR/inbox/$n.sent", []) { continue }
+        if stays && !app.device.Disk.write("$DIR/inbox/$n.sent", std.bytes.of_str("$now")) { continue }
         for end in ["bin", "note", "meta", "notes"] { if !(stays && end == "note") { app.device.Disk.remove("$DIR/inbox/$n.$end") } }
         if !stays { app.device.Disk.remove("$DIR/inbox/$n.mine") }
     }
 }
 
-/// A login that this device saved for the owner and sent, and that no package has shown yet. `at`: when it went, 0 where the disk does not say.
+/// A login that this device saved for the owner and sent, and that no package has shown yet. `at`: when it went, as its mark says; 0: it does not.
 pub struct Sent { name: str, at: u64 }
 pub fn sent() -> Vec<Sent> needs { app.device.Disk } {
     let out: Vec<Sent> = []
     for f in app.device.Disk.names("$DIR/inbox") {
         if !f.ends_with(".sent") { continue }
         let n = f[0..f.len() - 5].clone()
-        out.push(Sent { name: n, at: app.device.Disk.changed("$DIR/inbox/$f") })
+        let at = std.num.parse_u64(std.text.from_utf8_slice(app.device.Disk.read("$DIR/inbox/$f") ?? []) ?? "") ?? 0
+        out.push(Sent { name: n, at: if at == 0 { app.device.Disk.changed("$DIR/inbox/$f") } else { at } })
     }
     out.sort_by(|a: Sent, b: Sent| if a.at != b.at { a.at.cmp(b.at) } else { a.name.cmp(b.name) })
     out
 }
 /// After this long the person is asked whether it is still wanted.
 pub const SENT_FOR: u64 = 30 * 86400
+/// It is wanted still: asked again after as long.
+pub fn keep_sent(name: str, now: u64) needs { app.device.Disk } { if app.filer.last(name) == name && app.device.Disk.read("$DIR/inbox/$name.sent").is_some() { let _ = app.device.Disk.write("$DIR/inbox/$name.sent", std.bytes.of_str("$now")) } }
 /// The person does not want it any more.
 pub fn drop_sent(name: str) needs { app.device.Disk } { if app.filer.last(name) != name { return }; for end in ["sent", "mine", "note"] { app.device.Disk.remove("$DIR/inbox/$name.$end") } }
+
+/// Those, for the Inbox, after the user check: the newest first. One whose note does not open has no name.
+pub fn sent_rows(own: [u8]) -> Vec<app.inbox.Row> needs { app.device.Disk, app.device.Keys } {
+    let out: Vec<app.inbox.Row> = []
+    let all = sent()
+    for i in 0..all.len() {
+        let x = all[all.len() - 1 - i]
+        let r = app.inbox.said_by(own, app.device.Disk.read("$DIR/inbox/${x.name}.note") ?? []) ?? app.inbox.Row {}
+        r.kind = "sent"
+        r.shared = true
+        r.at = x.at
+        r.name = x.name.clone()
+        out.push(move r)
+    }
+    out
+}
 
 /// The stores of what this device saved for the owner, sent or not: Get looks there too, until the owner's package has it.
 pub fn mine() -> Vec<str> needs { app.device.Disk } { let out: Vec<str> = []; for f in app.device.Disk.names("$DIR/inbox") { if f.ends_with(".mine") { out.push("$DIR/inbox/$f") } }; out }

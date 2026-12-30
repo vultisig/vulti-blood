@@ -20,10 +20,13 @@
   "Keep two vaults on this device. Each has its own code, decoy and Inbox.": "Trzymaj dwa sejfy na tym urządzeniu. Każdy ma własny kod, atrapę i skrzynkę odbiorczą.",
   "Let the agent use this login on a new site?": "Pozwolić agentowi użyć tego konta w nowej witrynie?",
   "Magenta": "Magenta",
+  "New password, saved {0}": "Nowe hasło, zapisano: {0}",
+  "Not taken in for 30 days. Keep it here?": "Nieprzyjęte od 30 dni. Zachować tutaj?",
   "One key, two copies. Either works with one device. Only the QR needs a passphrase.": "Jeden klucz, dwie kopie. Każda działa z jednym urządzeniem. Tylko kod QR wymaga frazy zabezpieczającej.",
   "Open the matching vault to restore this backup.": "Otwórz odpowiedni sejf, aby przywrócić tę kopię zapasową.",
   "Pair this device": "Sparuj to urządzenie",
   "Pairing replaces the original vault’s emergency key.": "Sparowanie zastępuje klucz awaryjny pierwotnego sejfu.",
+  "Password changed {0}": "Hasło zmieniono: {0}",
   "Pick a colour for this vault": "Wybierz kolor tego sejfu",
   "Preparing to pair": "Przygotowywanie do sparowania",
   "Red": "Czerwony",
@@ -34,6 +37,8 @@
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "Agent SSH jest wyłączony. Sprawdź rzeczy otwierane podczas logowania w Ustawieniach systemowych, aby Vulti nie otwierało się przy logowaniu.",
   "SSH agent is on. To open Vulti at login, check Login Items in System Settings.": "Agent SSH jest włączony. Aby otwierać Vulti przy logowaniu, sprawdź rzeczy otwierane podczas logowania w Ustawieniach systemowych.",
   "Scan backup QR": "Skanuj kod QR kopii",
+  "Sender unknown": "Nieznany nadawca",
+  "Sent, waiting for the owner": "Wysłano, czeka na właściciela",
   "Show QR code": "Pokaż kod QR",
   "Show picture key": "Pokaż klucz w obrazku",
   "Source": "Kod źródłowy",
@@ -52,5 +57,6 @@
   "Vault unavailable. Check storage and try again.": "Sejf niedostępny. Sprawdź pamięć masową i spróbuj ponownie.",
   "Violet": "Fioletowy",
   "Waiting for this device's disk to finish saving…": "Oczekiwanie, aż dysk tego urządzenia skończy zapisywać…",
-  "Waiting for your third device": "Oczekiwanie na trzecie urządzenie"
+  "Waiting for your third device": "Oczekiwanie na trzecie urządzenie",
+  "{0}'s saves waiting for review ({1})": "Zapisane przez {0}, czeka na sprawdzenie ({1})"
 }

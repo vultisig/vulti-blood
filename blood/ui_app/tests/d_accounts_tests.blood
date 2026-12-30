@@ -369,7 +369,7 @@ test "what the account saves goes to the vault's inbox, and into the vault, shar
         let foreign = provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k) } {
             let _ = app.inbox.add_in(app.inbox.MEMBER, login("yew.example", "eve"), app.device.Keys.public(), T0 + 8)?
             let q = app.member.queued()
-            app.member.delivered([q[0].name.clone()])
+            app.member.delivered([q[0].name.clone()], T0)
             q[0].save.clone()
         }
         assert t.put(EVE, "$inbox/foreign.bin", foreign) && t.put(BOB, "$inbox/big.bin", big) && t.put(BOB, "$inbox/.hidden.bin", foreign) && t.put(BOB, "$inbox/x.tmp", foreign) && t.put(BOB, "$inbox/none.bin", [])

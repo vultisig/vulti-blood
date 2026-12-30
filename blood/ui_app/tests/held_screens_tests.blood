@@ -1,0 +1,79 @@
+// What a member's save that waits looks like: to the owner on the review page and in Activity, to the member in the Inbox and at Get.
+namespace app.held_screens_tests
+
+const T0: u64 = 1700000000
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+
+test "the owner's page: who sent it and how old both passwords are, and Update does not stand out; a device that does not know says so; in Activity" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k5 = app.core_tests.soft_of(5)?
+        let t = app.backup_tests.stage()?
+        let e = app.held_from_tests.eve_joined(mut t, move k5)
+        let ant = app.share_tests.id_of(t, "ant.example")
+        assert app.share_host_tests.again(mut t, mut e, 110, [app.held_from_tests.two(1, t, ant)]) == ""
+        t.w.s.path = [.Held]
+        let p = t.w.s.open.contents.pending[0].clone()
+        let x = app.backup_tests.seen(mut t.w)
+        assert x.contains("From Eve's phone") && x.contains("Password changed ") && x.contains("New password, saved ") && !x.contains("unknown")
+        assert t.w.s.held_stands_out(p) == "Keep both" && has(x, "AXButton Update") && has(x, "AXButton Keep both") && has(x, "AXButton Discard")
+        // Another device of the owner's, or a released version wrote the slot since.
+        let kept = std.mem.replace(mut t.w.s.open.stored.others, [])
+        let x = app.backup_tests.seen(mut t.w)
+        assert x.contains("Sender unknown") && !x.contains("Eve's phone") && t.w.s.held_stands_out(p) == "Keep both"
+        // Its own locked device's.
+        app.shares.note_from(mut t.w.s.open, [app.shares.From { record: p.record.clone(), member: app.shares.OWN.clone() }])
+        let x = app.backup_tests.seen(mut t.w)
+        assert !x.contains("unknown") && !x.contains("From ") && !x.contains(", saved ") && t.w.s.held_stands_out(p) == "Update"
+        t.w.s.open.stored.others = kept
+        t.w.s.path = [.Settings, .Items { page: .Activity }]
+        assert app.backup_tests.seen(mut t.w).contains("Eve's phone's saves waiting for review (1)")
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "the member's side: what went is in the Inbox as sent and not as saved, is asked about after thirty days, and Get says for whom it waits" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        app.auto_tests.change(mut t.a, "oak.example", T0 + 11)
+        let s = app.shares.state(t.a.w.s.open)
+        s.ids = [app.joined_tests.id_of(t.a, "elm.example")]
+        assert app.joined_tests.set(mut t.a, s)
+        app.joined_tests.share(mut t, true)
+        assert app.joined_tests.kept(t.c, "oak.example", "x", "Test-1!mine")
+        app.joined_tests.share(mut t, true)
+        t.c.w.send(.Done)
+        t.rounds(2)
+        assert t.c.w.type_into("#0", "oak.example") == "" && t.c.w.press("Get") == ""
+        t.rounds(2)
+        let x = app.backup_tests.seen(mut t.c.w)
+        assert has(x, "AXHeading oak.example") && x.contains("Waiting for ")
+        t.c.w.send(.Items { msg: .NoGet })
+        t.rounds(1)
+        let x = inbox(mut t)
+        assert x.contains("Sent, waiting for the owner") && x.contains("oak.example") && !x.contains("gets them at their next unlock") && !x.contains("30 days") && !x.contains("years ago")
+        // Long after.
+        t.c.w.send(.Sharing { msg: .InboxDone })
+        aged(t)
+        let x = inbox(mut t)
+        assert x.contains("Not taken in for 30 days. Keep it here?") && t.c.w.press("Keep it") == ""
+        t.rounds(1)
+        assert !app.backup_tests.seen(mut t.c.w).contains("30 days") && sent(t) == 1
+        t.c.w.send(.Sharing { msg: .InboxDone })
+        aged(t)
+        assert inbox(mut t).contains("30 days") && t.c.w.press("Remove") == ""
+        t.rounds(1)
+        assert !app.backup_tests.seen(mut t.c.w).contains("oak.example") && sent(t) == 0
+        t.end()
+    } catch { e => why(e) } }
+}
+fn sent(t: app.auto_tests.Three) -> u64 { provide { app.device.Memory(t.c.f) } { app.member.sent().len() } }
+fn inbox(mut t: app.auto_tests.Three) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    t.c.w.send(.Sharing { msg: .Inbox })
+    t.rounds(2)
+    app.backup_tests.seen(mut t.c.w)
+}
+/// As if it had gone over thirty days before.
+fn aged(t: app.auto_tests.Three) { provide { app.device.Memory(t.c.f) } { for x in app.member.sent() { assert app.device.Disk.write("${app.member.DIR}/inbox/${x.name}.sent", std.bytes.of_str("${t.c.w.s.now - app.member.SENT_FOR - 1}")) } } }

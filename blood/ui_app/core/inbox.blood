@@ -297,6 +297,7 @@ fn is_carried(at: str) -> bool needs { app.device.Disk } {
     if d.root().get("carried") is .Some(c) { c.as_bool() ?? false } else { false }
 }
 
+/// Of the kind "sent": it went to the owner of the shared logins, and no package has shown it yet.
 /// `UnsyncedChange`, a row of the Inbox. `site` none: a save without a note that opens. `name`: the save it is of, "" for none.
 pub struct Row { site: Option<str> = .None, username: str = "", kind: str = "", at: u64 = 0, shared: bool = false, by: str = "", name: str = "" }
 
@@ -324,6 +325,7 @@ pub fn opened(reason: str) -> Option<Found> needs { app.device.Disk, app.device.
         }
     }
     let more = all.len() - out.len()
+    for r in app.member.sent_rows(own) { if out.len() < 2 * LISTED { out.push(r.clone()) } }
     let (used, changes): (Vec<Row>, u64) = ([], 0)
     for b in app.beside.news_notes() {
         let r: Result<Row, app.call.Fault> = try note_in(own, b)

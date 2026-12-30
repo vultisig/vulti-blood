@@ -1158,7 +1158,7 @@ fn owner_says(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
         "sync_none" => { app.member.note_updated(s.now); s.sharing.updated = app.member.updated(); over(mut r); s.version += 1 }
         "share_package" => {
             // An open device of the owner took them in before it sent this.
-            app.member.delivered(r.sent_saves)
+            app.member.delivered(r.sent_saves, s.now)
             r.sent_saves = []
             s.todo.push(.Sharing { work: .Unsynced })
             // Kept as it is: the next Get opens it.

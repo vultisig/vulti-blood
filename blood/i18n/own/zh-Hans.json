@@ -20,10 +20,13 @@
   "Keep two vaults on this device. Each has its own code, decoy and Inbox.": "在此设备上保留两个保险库。每个都有自己的代码、诱饵库和收件箱。",
   "Let the agent use this login on a new site?": "允许代理在新网站上使用此登录信息吗？",
   "Magenta": "品红色",
+  "New password, saved {0}": "新密码，保存于：{0}",
+  "Not taken in for 30 days. Keep it here?": "30 天内未被接收。要保留在这里吗？",
   "One key, two copies. Either works with one device. Only the QR needs a passphrase.": "一个密钥，两份副本。任意一份都可与一台设备配合使用。只有二维码需要密码短语。",
   "Open the matching vault to restore this backup.": "打开对应的保险库以恢复此备份。",
   "Pair this device": "配对此设备",
   "Pairing replaces the original vault’s emergency key.": "配对会替换原保险库的应急密钥。",
+  "Password changed {0}": "密码更改于：{0}",
   "Pick a colour for this vault": "为此保险库选取颜色",
   "Preparing to pair": "正在准备配对",
   "Red": "红色",
@@ -34,6 +37,8 @@
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "SSH 代理已关闭。若不想在登录时打开 Vulti，请检查系统设置中的登录项。",
   "SSH agent is on. To open Vulti at login, check Login Items in System Settings.": "SSH 代理已打开。若要在登录时打开 Vulti，请检查系统设置中的登录项。",
   "Scan backup QR": "扫描备份二维码",
+  "Sender unknown": "发送者未知",
+  "Sent, waiting for the owner": "已发送，等待所有者",
   "Show QR code": "显示二维码",
   "Show picture key": "显示图片密钥",
   "Source": "源代码",
@@ -52,5 +57,6 @@
   "Vault unavailable. Check storage and try again.": "保险库不可用。请检查存储空间后重试。",
   "Violet": "紫色",
   "Waiting for this device's disk to finish saving…": "正在等待此设备的磁盘完成存储…",
-  "Waiting for your third device": "正在等待你的第三台设备"
+  "Waiting for your third device": "正在等待你的第三台设备",
+  "{0}'s saves waiting for review ({1})": "{0} 保存的内容，等待查看（{1}）"
 }

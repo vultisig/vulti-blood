@@ -20,10 +20,13 @@
   "Keep two vaults on this device. Each has its own code, decoy and Inbox.": "このデバイスに2つの保管庫を置けます。それぞれに専用のコード、おとり、受信トレイがあります。",
   "Let the agent use this login on a new site?": "エージェントがこのログイン情報を新しいサイトで使うことを許可しますか？",
   "Magenta": "マゼンタ",
+  "New password, saved {0}": "新しいパスワード、保存日: {0}",
+  "Not taken in for 30 days. Keep it here?": "30日間取り込まれていません。ここに残しますか？",
   "One key, two copies. Either works with one device. Only the QR needs a passphrase.": "1つのキーに2つのコピー。どちらもデバイス1台と組み合わせて使えます。パスフレーズが必要なのはQRだけです。",
   "Open the matching vault to restore this backup.": "このバックアップを復元するには、対応する保管庫を開いてください。",
   "Pair this device": "このデバイスをペアリング",
   "Pairing replaces the original vault’s emergency key.": "ペアリングすると、元の保管庫の緊急キーは置き換えられます。",
+  "Password changed {0}": "パスワード変更日: {0}",
   "Pick a colour for this vault": "この保管庫の色を選んでください",
   "Preparing to pair": "ペアリングを準備中",
   "Red": "赤",
@@ -34,6 +37,8 @@
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "SSHエージェントはオフです。ログイン時にVultiが開かないようにするには、システム設定のログイン項目を確認してください。",
   "SSH agent is on. To open Vulti at login, check Login Items in System Settings.": "SSHエージェントはオンです。ログイン時にVultiを開くには、システム設定のログイン項目を確認してください。",
   "Scan backup QR": "バックアップのQRをスキャン",
+  "Sender unknown": "送信者不明",
+  "Sent, waiting for the owner": "送信済み、所有者を待っています",
   "Show QR code": "QRコードを表示",
   "Show picture key": "画像キーを表示",
   "Source": "ソースコード",
@@ -52,5 +57,6 @@
   "Vault unavailable. Check storage and try again.": "保管庫を利用できません。ストレージを確認して、もう一度お試しください。",
   "Violet": "紫",
   "Waiting for this device's disk to finish saving…": "このデバイスのディスクへの保存が終わるのを待っています…",
-  "Waiting for your third device": "3台目のデバイスを待っています"
+  "Waiting for your third device": "3台目のデバイスを待っています",
+  "{0}'s saves waiting for review ({1})": "{0}の保存、確認待ち（{1}）"
 }

@@ -20,10 +20,13 @@
   "Keep two vaults on this device. Each has its own code, decoy and Inbox.": "Tieni due cassaforti su questo dispositivo. Ognuna ha il proprio codice, la propria esca e la propria sezione In arrivo.",
   "Let the agent use this login on a new site?": "Consentire all’agente di usare questo accesso su un nuovo sito?",
   "Magenta": "Magenta",
+  "New password, saved {0}": "Nuova password, salvata: {0}",
+  "Not taken in for 30 days. Keep it here?": "Non accettato da 30 giorni. Conservarlo qui?",
   "One key, two copies. Either works with one device. Only the QR needs a passphrase.": "Una chiave, due copie. Ognuna funziona con un dispositivo. Solo il QR richiede una passphrase.",
   "Open the matching vault to restore this backup.": "Apri la cassaforte corrispondente per ripristinare questo backup.",
   "Pair this device": "Abbina questo dispositivo",
   "Pairing replaces the original vault’s emergency key.": "L’abbinamento sostituisce la chiave di emergenza della cassaforte originale.",
+  "Password changed {0}": "Password modificata: {0}",
   "Pick a colour for this vault": "Scegli un colore per questa cassaforte",
   "Preparing to pair": "Preparazione dell’abbinamento",
   "Red": "Rosso",
@@ -34,6 +37,8 @@
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "L’agente SSH è disattivato. Controlla gli elementi login in Impostazioni di Sistema per non aprire più Vulti al login.",
   "SSH agent is on. To open Vulti at login, check Login Items in System Settings.": "L’agente SSH è attivo. Per aprire Vulti al login, controlla gli elementi login in Impostazioni di Sistema.",
   "Scan backup QR": "Scansiona QR del backup",
+  "Sender unknown": "Mittente sconosciuto",
+  "Sent, waiting for the owner": "Inviato, in attesa del proprietario",
   "Show QR code": "Mostra codice QR",
   "Show picture key": "Mostra chiave immagine",
   "Source": "Codice sorgente",
@@ -52,5 +57,6 @@
   "Vault unavailable. Check storage and try again.": "Cassaforte non disponibile. Controlla lo spazio di archiviazione e riprova.",
   "Violet": "Viola",
   "Waiting for this device's disk to finish saving…": "In attesa che il disco di questo dispositivo finisca di salvare…",
-  "Waiting for your third device": "In attesa del tuo terzo dispositivo"
+  "Waiting for your third device": "In attesa del tuo terzo dispositivo",
+  "{0}'s saves waiting for review ({1})": "Salvato da {0}, in attesa di verifica ({1})"
 }

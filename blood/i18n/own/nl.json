@@ -20,10 +20,13 @@
   "Keep two vaults on this device. Each has its own code, decoy and Inbox.": "Houd twee kluizen op dit apparaat. Elke kluis heeft een eigen code, nepkluis en inbox.",
   "Let the agent use this login on a new site?": "De agent deze login op een nieuwe site laten gebruiken?",
   "Magenta": "Magenta",
+  "New password, saved {0}": "Nieuw wachtwoord, bewaard: {0}",
+  "Not taken in for 30 days. Keep it here?": "Al 30 dagen niet overgenomen. Hier bewaren?",
   "One key, two copies. Either works with one device. Only the QR needs a passphrase.": "Eén sleutel, twee kopieën. Elk werkt met één apparaat. Alleen de QR-code heeft een wachtwoordzin nodig.",
   "Open the matching vault to restore this backup.": "Open de bijbehorende kluis om deze reservekopie terug te zetten.",
   "Pair this device": "Koppel dit apparaat",
   "Pairing replaces the original vault’s emergency key.": "Koppelen vervangt de noodsleutel van de oorspronkelijke kluis.",
+  "Password changed {0}": "Wachtwoord gewijzigd: {0}",
   "Pick a colour for this vault": "Kies een kleur voor deze kluis",
   "Preparing to pair": "Koppelen voorbereiden",
   "Red": "Rood",
@@ -34,6 +37,8 @@
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "De SSH-agent staat uit. Controleer de inlogonderdelen in Systeeminstellingen als Vulti niet meer bij het inloggen moet openen.",
   "SSH agent is on. To open Vulti at login, check Login Items in System Settings.": "De SSH-agent staat aan. Controleer de inlogonderdelen in Systeeminstellingen om Vulti bij het inloggen te openen.",
   "Scan backup QR": "Scan QR van reservekopie",
+  "Sender unknown": "Afzender onbekend",
+  "Sent, waiting for the owner": "Verstuurd, wacht op de eigenaar",
   "Show QR code": "Toon QR-code",
   "Show picture key": "Toon afbeeldingssleutel",
   "Source": "Broncode",
@@ -52,5 +57,6 @@
   "Vault unavailable. Check storage and try again.": "Kluis niet beschikbaar. Controleer de opslag en probeer het opnieuw.",
   "Violet": "Violet",
   "Waiting for this device's disk to finish saving…": "Wachten tot de schijf van dit apparaat klaar is met bewaren…",
-  "Waiting for your third device": "Wachten op je derde apparaat"
+  "Waiting for your third device": "Wachten op je derde apparaat",
+  "{0}'s saves waiting for review ({1})": "Bewaard door {0}, wacht op controle ({1})"
 }

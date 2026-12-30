@@ -81,6 +81,8 @@ pub struct State {
     // The Inbox (screens/inbox.blood).
     /// How many saves wait for the vault; it stays when the vault locks.
     unsynced: u64 = 0
+    /// And of those that went, how many no package has shown yet.
+    sent: u64 = 0
     inbox: Option<app.Inbox> = .None
     /// It is being opened: the user check, and a use of the key for each note.
     inbox_opening: bool = false
@@ -245,6 +247,8 @@ pub enum Msg {
     Inbox
     InboxDone
     InboxAll
+    /// What was sent long ago and not shown by the owner since: still wanted, or not.
+    Sent { name: str, keep: bool }
     InboxUnlock
     InboxScan
     Remind { on: bool }
@@ -253,7 +257,7 @@ pub enum Msg {
 }
 
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Refresh { yes: bool }, LinkCode, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, ShareCode, ChooseImage, Leave, SaveTo, WithMe
+pub enum Do { Sent { name: str, keep: bool }, Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Refresh { yes: bool }, LinkCode, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, ShareCode, ChooseImage, Leave, SaveTo, WithMe
     /// Records or addresses came that the vault's log or slot has: it is read again and saved. `synced`: with which device.
     Again { synced: Option<(u8, str)> }
     Synced { id: u8, name: str }
@@ -452,7 +456,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .PickImport => { s.menu = 0; begin(mut s, .PickImport) }
         .Import => if s.sharing.plan is .Some(p) { if p.count > 0 && s.sharing.imported.is_none() { begin(mut s, .Import) } },
         .TrashImport => if s.sharing.plan.is_some() && s.sharing.imported.is_some() && !s.sharing.file_gone { begin(mut s, .TrashImport) },
-        .ChooseImage | .RestoreFile | .RestoreCancel | .GoOn | .Refresh { .. } | .LinkCode | .KeyForm { .. } | .KeyDrag { .. } | .OtherPicture | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet | .AskLeave | .Leave | .SaveTo { .. } | .OpenShared { .. } | .WithMe => (),
+        .ChooseImage | .RestoreFile | .RestoreCancel | .GoOn | .Refresh { .. } | .LinkCode | .KeyForm { .. } | .KeyDrag { .. } | .OtherPicture | .Inbox | .Sent { .. } | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet | .AskLeave | .Leave | .SaveTo { .. } | .OpenShared { .. } | .WithMe => (),
         .ReplaceCancel => if s.sharing.replacing.is_some() { s.stop(); s.rest() },
         // Only from its page, and only a member there is.
         .Give { member, give } => if on_share_page(s) { begin(mut s, .Give { member, give }) },
@@ -553,6 +557,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
             return
         }
         .Inbox => { s.open_inbox(); return }
+        .Sent { name, keep } => { if keep { app.member.keep_sent(name, s.now) } else { app.member.drop_sent(name) }; s.count_unsynced(); s.version += 1; return }
         .Remind { on } => { s.set_remind(on); return }
         // The round itself is it (`tend`).
         .Meet => return
@@ -620,7 +625,7 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
             return true
         }
         .TrashImport => if s.sharing.plan is .Some(p) { s.ask(.Vault, .Trash { path: p.path.clone() }, .Sharing { wanted: .Trashed { import: true } }); return true },
-        .RestoreFile | .ChooseImage | .GoOn | .Refresh { .. } | .LinkCode | .Unsynced | .Inbox | .Remind { .. } | .Meet | .Again { .. } | .Synced { .. } | .Take | .KeyFile { .. } | .Leave | .SaveTo | .WithMe => (),
+        .RestoreFile | .ChooseImage | .GoOn | .Refresh { .. } | .LinkCode | .Unsynced | .Sent { .. } | .Inbox | .Remind { .. } | .Meet | .Again { .. } | .Synced { .. } | .Take | .KeyFile { .. } | .Leave | .SaveTo | .WithMe => (),
         .StillHave { id } => {
             // Only a device of this vault, whatever the message says.
             let there = false
@@ -886,7 +891,7 @@ pub fn close(mut s: app.App) {
     let auto = std.mem.replace(mut s.sharing.auto, app.auto.Auto {})
     let (unjoined, ship) = (std.mem.replace(mut s.sharing.unjoined, []), std.mem.replace(mut s.sharing.ship, .None))
     let (left, finishing, unrenamed, unshared) = (std.mem.replace(mut s.sharing.left, []), std.mem.replace(mut s.sharing.finishing, []), std.mem.replace(mut s.sharing.unrenamed, []), std.mem.replace(mut s.sharing.unshared, []))
-    s.sharing = State { left: move left, finishing: move finishing, unrenamed: move unrenamed, unshared: move unshared, unjoined: move unjoined, ship: move ship, updated: s.sharing.updated, to_shared: s.sharing.to_shared, share_runs: s.sharing.share_runs, share_seq: s.sharing.share_seq, unsynced: s.sharing.unsynced, reminded: s.sharing.reminded, notify_asked: s.sharing.notify_asked, remind: s.sharing.remind, auto: move auto, news: s.sharing.news }
+    s.sharing = State { left: move left, finishing: move finishing, unrenamed: move unrenamed, unshared: move unshared, unjoined: move unjoined, ship: move ship, updated: s.sharing.updated, to_shared: s.sharing.to_shared, share_runs: s.sharing.share_runs, share_seq: s.sharing.share_seq, unsynced: s.sharing.unsynced, sent: s.sharing.sent, reminded: s.sharing.reminded, notify_asked: s.sharing.notify_asked, remind: s.sharing.remind, auto: move auto, news: s.sharing.news }
 }
 
 /// Back to the home screen (`App.stop`): a restore that is left goes. One whose vault

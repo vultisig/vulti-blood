@@ -211,7 +211,7 @@ test "what is saved for the owner over a login that is not shared: the member ke
         // It went, and the disk cannot note that: nothing of it is taken away, and it goes again.
         let names: Vec<str> = []
         provide { app.device.Memory(t.c.f) } { for q in app.member.queued() { names.push(q.name.clone()) } }
-        provide { app.delete_full_tests.Brim(t.c.f) } { app.member.delivered(names) }
+        provide { app.delete_full_tests.Brim(t.c.f) } { app.member.delivered(names, T0) }
         assert names.len() == 1 && provide { app.device.Memory(t.c.f) } { app.member.queued().len() == 1 && app.member.mine().len() == 1 }
         share(mut t, true)
         provide { app.device.Memory(t.c.f) } { for x in app.member.sent() { app.member.drop_sent(x.name) }; assert app.member.mine().is_empty() }

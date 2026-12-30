@@ -448,7 +448,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             defer w.wipe()
             let yes = app.locked.keep(mut w)?
             // To an account here at once (`memberSaved`).
-            if yes && w.shared { let _ = app.accounts.deliver() }
+            if yes && w.shared { let _ = app.accounts.deliver(w.now) }
             .Kept { turn, edit, shared: w.shared, yes }
         }
         .Sharing { job } => .Sharing { answer: app.sharing.run(move job)? },
