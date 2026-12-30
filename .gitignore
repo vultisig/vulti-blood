@@ -1,9 +1,27 @@
+# Build output
 target/
-.DS_Store
 .blood/
-# crypto-seam/build.sh, off macOS
-blood/*/crypto/*.so
-
-# Python
-__pycache__/
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+*.class
 *.pyc
+__pycache__/
+# crypto-seam/build.sh, off macOS (already covered by *.so; kept for the reason)
+blood/*/crypto/*.so
+# Machines and editors
+.DS_Store
+*~
+*.swp
+*.swo
+*.orig
+*.rej
+.idea/
+.vscode/
+xcuserdata/
+DerivedData/
+.gradle/
