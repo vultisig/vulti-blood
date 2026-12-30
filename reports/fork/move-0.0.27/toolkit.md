@@ -4,7 +4,7 @@ Branch `vulti/ui-0.0.27` in vultisig/blood: the joined 0.0.25 toolkit (`vulti/ui
 `vulti/ui-ios-mac`, the Android reader's mend (48fbf072) and the Windows wipe mend (55f6d229) taken in, then upstream's tag
 v0.0.27 merged by way of the fork's `vulti/all-0.0.27`, 907a23072, then f26e8fb64 and abfcd1d60. No branch was replaced.
 
-**Head 2a180688e,** on the fork's abfcd1d60 (registers cleared on leaving a library, `std.mem.wiping`), with the secure session's codecs for a secret picture (`pkg/image/secret.blood`) and the Linux session's `image.decode_reduced` for pictures of up to 268 million points. The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
+**Head 2579547b5,** on the fork's abfcd1d60 (registers cleared on leaving a library, `std.mem.wiping`), with the secure session's codecs for a secret picture (`pkg/image/secret.blood`) and the Linux session's `image.decode_reduced` for pictures of up to 268 million points. The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
 where the processor draws), the Windows session's test of the drops, three more of Android's own role names, and the secrets session's change: the phone hosts log a trap's number, not its text,
 and Android's View host exits without a crash record; and the phones forget what was drawn, Android a secret as soon as it is hidden. The suite is green on Linux, frames are faster than on e83a66ea, no wipe is lost.
 It has not run on a Mac, on Windows or on a screen.
@@ -120,11 +120,12 @@ hash (4824c93f…): it differs in one 256-byte identity stamp and in no machine 
 
 | What | Result |
 |---|---|
-| `pkg/ui`, whole suite in four parts | 2,477 run on the head by `pkg/ui/test.sh`, 2,476 pass, 1 fails, 2 skipped |
+| `pkg/ui`, whole suite in four parts | 2,480 run on the head by `pkg/ui/test.sh`, 2,479 pass, 1 fails, 2 skipped |
 | `pkg/image`, `pkg/motion` | 486 of 486, 51 of 51 |
 | `tools/ui-frames`, its scenes | 5 of 5 |
 | `apps/bdu`, `apps/bpm`, `apps/bterm`, `pkg/terminal`, which use the toolkit | check |
 | Linux's window host with Wayland, X11 and xkbcommon | compiles, no warning (`-Wall -Wextra`) |
+| X11 asks for its window's display only when it may have changed (`vulti/linux-x11-rest-0.0.27`) | its test skips itself here for want of headers; built by hand with declarations of RandR written for it: passes, two broken copies fail |
 | Broken copies (`mac/ui-probes/render/broken.py`): one line broken at a time | 136 of 136 noticed by a test; 3 for our dropped line pitch taken out |
 | Tests of either parent that are gone | none but the renamed ones and two of our Mac line pitch |
 
@@ -170,6 +171,24 @@ early, as the released app does: what is there, and gray below. `decode` and a c
 Pillow and libjpeg-turbo at 19 places in each of 8 files: the baseline ones are the same in every point but for the one group of blocks
 that the data ends in, which libjpeg fills from bits that are not there; an unfinished progressive one differs, as libjpeg smooths it.
 Refused still: no whole first row of blocks, wrong data before the end, an end marker in place with data missing.
+
+## Release builds: `UI_RELEASE`
+
+A program that people get is compiled with `-DUI_RELEASE`; without it nothing changes, so the gates keep all switches.
+
+| Out with it | Stay |
+|---|---|
+| `BLOOD_UI_FRAMES`, `_HEADLESS_SCRIPT`; Mac `_TEST_PASTEBOARD`, `_METAL_TRACE`, `_START`; Windows `_D3D12_DEBUG` | `BLOOD_UI_CLIP_GUARD`, `_METAL_EARLY`, `_FORCE_WARP`, `_PREFER_WARP`, `_CLEARTYPE` |
+| the command line: `--headless-render`, `--headless-daemon`, `--frames` | |
+
+- `sh pkg/ui/release.sh set DIR`: puts the define into the three desktop hosts' flags in the release's own copy of `pkg/ui`.
+- `sh pkg/ui/release.sh check FILE..`: fails if a finished program or library still has one of the names as text (UTF-16 too).
+- Android's and the iPhone's hosts are compiled by the app's own build: it passes `-DUI_RELEASE` itself.
+
+Checked: `pkg/ui/release_tests.blood` reads all hosts' sources and compiles the part that writes frame times both ways (with the define
+the named file keeps its contents). Five hosts broken one at a time each turn it red. `ui-frames` built whole with `set` passes `check`;
+built without, it is refused. Linux's window host compiles both ways with the real headers, no warning. Mac and Windows: sources and
+stand-in headers only, no program built.
 
 ## Not checked here
 

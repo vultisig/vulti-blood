@@ -4,21 +4,25 @@
 Compiler: the fork's 0.0.23. Toolkit `a350b25c`. Sizes in bytes.
 
 ## 30 December: where it stands
-On branch `vulti-wip/ext-two-vaults` (db36cbd92), not on main yet. Linux x86-64, compiler 0.0.23. **Not run: a Mac, an iPhone, Safari, the installed Linux package, 0.0.27.**
+The two vaults, Linux's browsers and the source are on main; what Brave showed is on `vulti-wip/ext-brave` (50d77dc56), not on main yet. Linux x86-64, compiler 0.0.23.
+**Not run: an iPhone, Safari, AutoFill on a Mac, the installed Linux package, 0.0.27.** Brave on a Mac: the Mac session's run, below.
 The bar is the released 26.9 now. The extension is `3f6bfc16`'s with the released changes of 26.7 to 26.9, in `blood/ext/browser`.
 
-| 26.9's own sites and checks, against the Blood host and Blood vaults | Chromium | Edge 159 | Firefox 162.0.2 |
+| 26.9's own sites, against the Blood host and Blood vaults | Chromium | Edge 159 | Firefox 162.0.2 |
 |---|--:|--:|--:|
-| Vault open, 174 sites | 174 | 174 | 173 at once, 1 (`s019`) three times of three by itself |
-| Vault locked, 122 sites | 121 at once, 1 (`s148`) three times of three by itself | 122 | 122 |
-| A device with two vaults, 12 checks | 12 | 12 | 12 |
+| Vault open, 174 sites, all at once, on 50d77dc56 | 174 | 174 | 174 |
+| Vault locked, 122 sites, on earlier commits of the day | 121 at once, 1 (`s148`) three times of three by itself | 122 | 122 |
+| A device with two vaults, 12 checks | 12 (50d77dc56) | 12 (earlier) | 12 (earlier) |
 
-The Edge numbers and the locked Chromium ones are of the branch before its last rebase, as are the Firefox ones. 26.9's unit checks with ours beside them: 98 of 98. AutoFill through C: 73 of 73 (Mac),
-109 of 109 and 73 of 73 (iPhone). The app's tests before that rebase: 775 of 775.
+Copies with one fault each: 12 of 12 caught (50d77dc56). The app's tests there: 795 of 795. 26.9's unit checks with ours beside them: 98 of 98. AutoFill through C: 73 of 73 (Mac), 109 of 109 and
+73 of 73 (iPhone), earlier in the day.
 
 - **Edge and Firefox had not run before.** Edge: `packages.microsoft.com`, 159.0.4402.72, SHA-256 of the .deb `1cb6ff43d6bb9cb388353a1bc905a04c758bcb22a82aae6e7f1cef5ed8e159ea`. Firefox: `archive.mozilla.org`,
   `firefox-162.0.2.tar.xz`, SHA-256 `3d49013a713e8b3d17782bfc691fc1990f8a29b95c6548b6916b9c7a15106a31`. In Firefox the frames of a page shared one process, for the test's sake; for a person they do not.
-- **Open:** in Firefox a login typed by hand was twice not offered to be saved, on a busy machine (`s019`, once `s001`). The cause is not known.
+- **`s019` explained:** the login typed by hand was kept each time; the check looked at the popup a tenth of a second after it opened, before Firefox had drawn the offer. With a second: 48 of 48,
+  where 5 of 48 had missed it.
+- **Brave on a Mac** (the Mac session's run): `s050`, `s053`, `s062`, `s075` signed in and were counted as failed by a rule of the check that is mended since. The 16 sites of agents and sign-ups were not
+  judged at all in the mode that was used, and counted as failed: the same mode fails the same 16 on Linux, and with the messages 29 of 29 pass there. `s167` failed once, at a load of 122, and passed in the other run.
 - **Found and mended:** no browser was told of the app until somebody pressed a button in Settings (since `fcccac0e`); on Linux none was told at all, and the extension was not installed;
   a panel that died could keep the two vaults from ever changing places.
 - **New, as 26.9 has it:** which vault a row is of, and the other one brought forward from the popup; AutoFill holds the vault in front, wears its colour and has 26.9's words;
@@ -26,7 +30,6 @@ The Edge numbers and the locked Chromium ones are of the branch before its last 
 - **Not there yet:** on the iPhone, codes that need another device, and the system's list of suggestions.
 - Sizes, zipped the same way: ours 70,762 bytes, about 92,000 with its comments; the released 26.9 by its own script 91,151.
 - Mozilla's own checker (`addons-linter`): 0 errors and 7 warnings, the released one's 7.
-- One of the broken copies was let through on the branch (the vaults changing while AutoFill asks) and one no longer broke anything: both were mended in the check and are being run again.
 
 The extensions themselves in Blood: `blood-plan.md`. To try it: `try-it.md`. What follows is of 27 December.
 
