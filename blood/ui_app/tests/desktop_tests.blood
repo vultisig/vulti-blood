@@ -160,6 +160,9 @@ test "Take Photo: iOS system picker and Linux and Windows camera sheets" {
                 assert w.s.sheet == (if how == "Cancel" { app.Sheet.None } else { .Items { sheet: .File { id: "" } } })
             }
             assert w.s.items.draft == [0xFF, 0xD8, 9, 0xFF, 0xD9] && asked(table, "camera stop") == ends + 2
+            assert w.s.items.picking_to.is_none()
+            let .Some((of, path)) = w.s.items.picked_to else { assert false; return }
+            assert of == w.s.open.unlocked && path == w.s.items.folder
             w.s.close()
         }
     }
