@@ -65,6 +65,8 @@ test "a lost key is said over every screen; the new one is made only when asked 
         let s = app.App.new(app.words.Words.english())
         s.load()
         let w = app.screens_tests.walk(move s)
+        // The steps and the words are a Mac's.
+        w.s.words.os = .Mac
         w.settle()
         let t = seen(mut w)
         assert w.s.screen == .Locked && has(t, "AXStaticText ${app.KEY_LOST}") && has(t, "AXButton Make a new key") && w.s.h < w.s.tall
