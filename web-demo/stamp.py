@@ -6,7 +6,7 @@ import hashlib, os, re, sys, time
 from pathlib import Path
 # VB_PAGE: another copy of the page (a release build stamps its own, outside the checkout). SOURCE_DATE_EPOCH: the time to say, for the same bytes twice.
 P = Path(os.environ.get("VB_PAGE") or Path(__file__).resolve().parent / "page")
-NAMES = ["index.html", "app.html", "demo.css", "demo.js", "worker.js", "hiding.js", "helper.js", "machine.js", "draw.js", "keep.js", "zip.js", "jobs.js", "around.js", "programs.js", "samples.js", "help.json", "words.pack", "hide.wasm", "demo.wasm"]
+NAMES = ["index.html", "app.html", "demo.css", "demo.js", "worker.js", "hiding.js", "helper.js", "machine.js", "link.js", "draw.js", "keep.js", "zip.js", "jobs.js", "around.js", "programs.js", "samples.js", "help.json", "words.pack", "hide.wasm", "demo.wasm"]
 V, LINE = re.compile(r"\?v=[0-9a-f]*"), re.compile(r'(<p id="build">)(.*?)(</p>)')
 texts = {n: (P / n).read_text() for n in NAMES if not n.endswith((".wasm", ".json", ".pack"))}
 h = hashlib.sha256()

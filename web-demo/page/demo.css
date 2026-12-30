@@ -168,6 +168,7 @@ footer { padding: 14px 20px 22px; max-width: 900px; margin: 0 auto; font-size: 1
 #sure { margin: auto; max-width: 440px; border: 1px solid var(--line); border-radius: 14px; padding: 20px; background: var(--panel); color: var(--text); }
 #sure::backdrop { background: rgb(0 0 0 / .45); }
 #sure p { margin-top: 10px; } #sure .acts { display: flex; gap: 8px; }
+#linking { margin: 18px 16px; max-width: 80ch; } #linking h2 { font-size: 16px; } #linking p { margin-top: 6px; color: var(--muted); } #linking #linked { color: var(--text); } #linking input { width: 18px; height: 18px; vertical-align: -3px; }
 @media (max-width: 820px) {
   [data-mode=app] #stage { flex-wrap: wrap; justify-content: center; }
   [data-mode=app] header label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
