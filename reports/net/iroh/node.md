@@ -1990,3 +1990,35 @@ check compiles the server graph without starting a connection.
 Patched Linux Blood 0.0.25 passed all 25 server cases once in debug
 and once in release, including both new guest cases. The separate
 real server graph passed blood check --all-errors.
+
+## Silent peer loss followed by a fresh sync reply
+
+Use --consumer-outage. The caller uses SyncGuest through eight
+Link methods and a test-only mapping from Link.auto to one device.
+The first server parses request A and destroys its workers and
+endpoint with no reply and no FIN. A private file tells the guest
+only that the server has disposed of its endpoint. No app message
+or network packet is transferred through that file.
+
+The guest's clock for app scheduling advances to 9,999 ms with the
+stream still direct, then to 10,000 ms. The session must report over
+with no inbound frame and release the only slot. A new dial is still
+unavailable at 59,999 ms. At 60,000 ms the guest admits a fresh
+stream after a second test setup on different localhost UDP ports.
+It sends request C, rejects the old session name for send and read,
+and receives reply D through Link.next on the new session. It reports
+the accepted FIN to SyncGuest and verifies the slot is released.
+The host checks the guest's FIN. Both rounds use stream 0.
+
+The endpoint clocks run in real time. The simulation covers the
+app deadline and retry after silence, with no device suspend,
+discovery, relay selection, provider activation or secure session.
+
+Patched Linux Blood 0.0.25 passed one case in debug and one in
+release. Each trace showed two child processes, four distinct
+localhost UDP ports and no external traffic. Debug had reciprocal
+byte totals on both connections. Release had matching totals for
+the interrupted pair. On the replacement connection the server
+sent 1,501 bytes and the guest received 1,436 before shutdown.
+The test checks the parsed reply and FIN in each direction of
+the replacement stream. It does not require full socket drain.
