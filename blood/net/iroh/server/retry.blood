@@ -36,7 +36,7 @@ pub fn SyncRetries.open(registry: u64, round: u64, local: bool, now_ms: u64) -> 
     SyncRetries { registry, round, slots: [], now: now_ms, cadence: now_ms, period: if local { 1000 } else { 0 } }
 }
 
-priv fn SyncRetries.advance(mut r: SyncRetries, now_ms: u64) {
+fn SyncRetries.advance(mut r: SyncRetries, now_ms: u64) {
     r.now = std.num.max(r.now, now_ms)
     for slot in mut r.slots {
         if !(slot.phase is .Trying) { continue }
@@ -191,4 +191,17 @@ pub fn SyncRetries.retire(mut r: SyncRetries, mut leaving: Departing, now_ms: u6
         return true
     }
     false
+}
+
+/// Include pending attempts and active sessions awaiting retirement.
+fn SyncRetries.room(r: SyncRetries, limit: u64) -> bool {
+    let busy = 0u64
+    for s in r.slots {
+        if s.phase is .Trying || s.phase is .Active { busy += 1 }
+    }
+    busy < limit
+}
+
+fn SyncRetries.issued_here(r: SyncRetries, attempt: SyncAttempt) -> bool {
+    attempt.registry == r.registry && attempt.serial > 0 && attempt.serial <= r.issued
 }
