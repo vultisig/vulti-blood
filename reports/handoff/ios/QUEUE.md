@@ -223,6 +223,23 @@ walk 489 lines, 0 wrong; steps 114, 0 places; never.py good; release gate 0 of 4
 `verification/check-evidence.py` (old pins; mended by the next batch). Commits on main after it (the iPhone
 packaging 4bccc3d4 among them) are not covered by this line. "pins moved" is still to come.
 
+**23. The iPhone's names: the two halves made one (2026-12-30; release session's text, with 4bccc3d4 added).**
+Branch `vulti-wip/names-4420` (68076b64 or later; the release session rebases it over main's 4bccc3d4, which did
+the Objective-C half). `blood/ui_app/core/own_name.blood` holds the release names, which are build 4420's; a device
+build (`VB_ENCLAVE=1`) gets them through `release/names.py`, the simulator's build gets the derived trial names;
+`entry_device.blood` takes its two keychain stores from `PHONE_KEYS`, `PHONE_SHARED`, `TEAM`;
+`ios/ui_shell/check-device.sh` stops EVERY device build whose `main.m` and `TestGroup.h` do not say 4420's names.
+Yours, once the release session says the branch is rebased: (a) check that `main.m` (name and data folder
+`Application Support/Vulti Blood`, no `enclave` folder beneath) and `mac/ui-shell/keys/TestGroup.h` (identifier
+and service `org.vulti.blood`) say what check-device.sh spells; better from the bundle (CFBundleName, the bundle's
+identifier) than a literal. (b) Build the device app from the branch; `codesign -d --entitlements -`. (c) ONLY on a
+simulator or a test phone with a copy of a 4420 layout, never the owner's phone until the coordinator writes
+"names ready": install 4420, make a test vault, install this build over it: the vault opens, the device key is
+the same, AutoFill still fills. Report folder listing and keychain item names before and after (names only). (d)
+The data the earlier build of main wrote on the owner's phone under "Vulti Blood Screens/enclave" and
+`org.vulti.blood.enclave` is moved by no build: by hand, on the owner's word. Version: 26.46 (4421). Code goes to
+a `vulti-wip/` branch and through the gate session, not straight to main.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
