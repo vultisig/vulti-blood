@@ -8,17 +8,17 @@ enum Msg { RowMenuFocus { of: RowOf, n: u64, name: str, to: app.Hop, origin: Opt
     Items { msg: ItemMsg }, RowPicked { of: RowOf, n: u64, name: str, origin: Option<ui.Id> = .None }, MenuClosed }
 struct Choice { name: str, on: bool = true, msg: Option<Msg> = .None, more: Vec<Choice> = [] }
 struct Rows { menu: Option<RowOf> = .None, back: ui.Id = ui.Id.none(), x: f32 = 0.0, y: f32 = 0.0 }
-struct Eye {}
-fn Eye.sheet(_e: Eye) -> Option<u64> { .None }
+struct Eye { busy: bool = false }
+fn Eye.sheet(e: Eye) -> Option<u64> { if e.busy { .Some(1) } else { .None } }
 @derive(Eq) enum Screen { Unlocked, Locked }
 @derive(Eq) enum Sheet { None, Other }
 fn App.asked_over(s: App) -> bool { s.alert }
-fn Open.there(_o: Open) -> bool { true }
-fn App.in_flow(_s: App) -> bool { false }
+fn Open.there(o: Open) -> bool { o.live }
+fn App.in_flow(s: App) -> bool { s.flow }
 struct Items { rows: Rows = Rows {}, eye: Eye = Eye {} }
 struct Front { s: App = App {} }
 fn App.list_menu_ready(_s: App, _menu: u8) -> bool { false }
-fn App.row_menu_blocked(s: App) -> bool { s.menu != 0 }
+fn App.sheet_page(_s: App) -> Option<u64> { .None }
 fn phone_find(f: Front, typing: u32) -> bool { typing == 0 && f.s.items.rows.menu.is_none() }
 fn row_choices(s: App) -> Vec<Choice> { s.choices.clone() }
 fn turned(mut _s: App, move m: Msg, mut c: ui.Cmds<Msg>) { c.sent.push(move m) }
@@ -150,6 +150,47 @@ test "queued desktop moves distinguish the translated root from a folder with th
             let c = heard(mut f, .RowPicked { of: .Entry { id: "entry" }, n: 0, name: "Files", origin: .Some(from) }, ui.Cmds<Msg> {})
             assert f.s.items.rows.menu.is_none()
             assert c.sent.len() == (if stale { 0u64 } else { 1u64 })
+        }
+    }
+}
+
+test "phone menus refuse covered opens, choices and focus returns and resume on the list" {
+    for os in [app.os.Os.Android, .Ios] {
+        for mode in 0..10 {
+            let f = Front {}
+            f.s.words.os = os
+            f.s.choices = [Choice { name: "Next", msg: .Some(target("next")) }]
+            let row = ui.Id.root().child("row")
+            for close in [false, true] {
+                let _ = open_row(mut f, if os == .Android { row } else { ui.Id.none() })
+                assert f.s.items.rows.menu.is_some()
+                let saved = f.s.clone()
+                match mode {
+                    0 => f.s.window = false
+                    1 => f.s.big = true
+                    2 => f.s.flow = true
+                    3 => f.s.screen = .Locked
+                    4 => f.s.path = [.Settings]
+                    5 => f.s.sheet = .Other
+                    6 => f.s.items.eye.busy = true
+                    7 => f.s.alert = true
+                    8 => f.s.open.live = false
+                    _ => f.s.menu = 1
+                }
+                let picked = Msg.RowPicked { of: .Entry { id: "entry" }, n: 0, name: "Next" }
+                let blocked = heard(mut f, if close { .MenuClosed } else { move picked }, ui.Cmds<Msg> {})
+                assert blocked.sent.is_empty() && blocked.at.is_none()
+                assert f.s.items.rows.menu.is_none() && f.s.items.rows.back.is_none()
+                // MenuClosed also closes the toolbar menu. Cover the new request again.
+                if mode == 9 && close { assert f.s.menu == 0; f.s.menu = 1 }
+                assert open_row(mut f, row).is_none() && f.s.items.rows.menu.is_none()
+                f.s = move saved
+                f.s.items.rows = Rows {}
+            }
+            if mode == 4 { f.s.path = [.Site { name: "example.invalid" }] }
+            let _ = open_row(mut f, ui.Id.none())
+            let next = heard(mut f, .RowPicked { of: .Entry { id: "entry" }, n: 0, name: "Next" }, ui.Cmds<Msg> {})
+            assert next.sent.len() == 1 && f.s.items.rows.menu.is_none()
         }
     }
 }
