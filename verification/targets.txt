@@ -171,3 +171,20 @@ make_hint_over M mldsa same_hint
 make_hint_under I mldsa make_hint
 make_hint_under R mldsa compute_one_hint
 make_hint_under M mldsa same_hint
+mont_port P mldsa mont_reduce
+mont_port R mldsa rust_reduce
+mont_port M mldsa compare
+barrett_port I mldsa reduce32 caddq freeze
+barrett_port R mldsa rust_reduce
+barrett_port M mldsa compare_barrett
+kem_port P mlkem unpack valid pack4 unpack4 representative_delta
+tailcat_port I net/wireguard since
+tailcat_port P net/wireguard block blood_clear offset slot mask blood_take
+tailcat_port R net/wireguard go_clear go_take
+tailcat_port M net/wireguard same_clear advance same track
+vault_space I emergency is_white_space
+vault_phrase P emergency accept step
+vault_phrase R emergency char_step
+vault_seal P emergency code_request policy
+vault_seal P ui_app ui_check
+vault_opening P emergency body_part hidden_error open_error spare_bytes

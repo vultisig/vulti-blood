@@ -1,7 +1,9 @@
 arithmetic.rs b9b7bcb9c64d1c5b03e4f49955ade1580d0b79da8cedab458a0321a0e145fa65
-Rust limbs eedf0ba9c862f8ef4d07124ccb1455b84f67e7433fbac79334f2ff661960b842
+Rust limbs 221796960aa74a8599502806150cde8f19ad64b1a9c0dbaab22d84f0fdce583f
 ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
 
 Both output limbs agree for power2round and decompose on 8380417 residues each
 UseHint agrees on 16760834 input and hint pairs
 MakeHint agrees on 16760880 low and high pairs
+Montgomery agrees on 4190217 sampled inputs
+Barrett agrees at both endpoints of all 512 quotient intervals

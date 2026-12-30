@@ -1,0 +1,13 @@
+{
+  "revision": "a1800e9c5305c94f5e6b13a0d279bde30fe70bf8",
+  "version": "v0.0.0-20261117232807-a1800e9c5305",
+  "blood": {
+    "replay.blood": "85a72c24cf828ad1acb58b7d825e332a24f5dcb03ad3248a094eae2517d519f7",
+    "tunnel.blood": "90632c67bade193d1d8c4859d8e8b211a204e68772c1f573a8d8ff8d1320ab44"
+  },
+  "go": {
+    "replay/replay.go": "4b850bfae6b55c752c7015ef61bf31af6f5cda437b3d719320f2c6b5c78215d2",
+    "device/receive.go": "2bc68ca6fe4fe7e190e753d2d3c7af6dc795c21118a42a0c3ed54fd30c2ec56c",
+    "device/constants.go": "8c29af655d8e42ff05b6ea3d3f60a1a4ddbc8ffdd74cb2740e9c509de6f90ef1"
+  }
+}

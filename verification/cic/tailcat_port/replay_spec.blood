@@ -1,0 +1,70 @@
+namespace vproof
+
+priv fn elapsed(now: u64, then: u64, ret: u64) -> bool {
+    if now > then { ret == now - then } else { ret == 0 }
+}
+@derive(Copy)
+@verify.Contract(target: since, post: elapsed, total: true)
+priv struct Time {}
+
+priv fn bucket(counter: u64, ret: u64) -> bool { ret == counter / 64 }
+@derive(Copy)
+@verify.Contract(target: block, post: bucket, total: true)
+priv struct Block {}
+priv fn index(block: u64, ret: u64) -> bool { ret == block % 128 }
+@derive(Copy)
+@verify.Contract(target: slot, post: index, total: true)
+priv struct Slot {}
+priv fn position(counter: u64, ret: u64) -> bool { ret == counter % 64 }
+@derive(Copy)
+@verify.Contract(target: offset, post: position, total: true)
+priv struct Offset {}
+priv fn one_hot(counter: u64, ret: u64) -> bool { ret == 1u64 << (counter % 64) }
+@derive(Copy)
+@verify.Contract(target: mask, post: one_hot, total: true)
+priv struct Mask {}
+
+priv fn taken(last: u64, counter: u64, age: u64, authentic: bool, seen: bool, ret: bool) -> bool {
+    ret == (authentic && age <= 180000 && counter < 18446744073709543423 &&
+            (counter > last || last <= 8128 + counter) && !seen)
+}
+@derive(Copy)
+@verify.Contract(target: blood_take, post: taken, total: true)
+priv struct Blood {}
+@derive(Copy)
+@verify.Contract(target: go_take, post: taken, total: true)
+priv struct Go {}
+priv fn matches(last: u64, counter: u64, age: u64, authentic: bool, seen: bool, ret: bool) -> bool { ret }
+@derive(Copy)
+@verify.Contract(target: same, post: matches, total: true)
+priv struct Same {}
+
+priv fn high(last: u64, counter: u64, age: u64, authentic: bool, ret: u64) -> bool {
+    last <= ret && (if authentic && age <= 180000 && counter < 18446744073709543423 && counter > last { ret == counter } else { ret == last })
+}
+@derive(Copy)
+@verify.Contract(target: advance, post: high, total: true)
+priv struct High {}
+
+priv fn bounded(diff: u64, ret: u64) -> bool {
+    ret <= 128 && ret <= diff && (ret == 128 || ret == diff)
+}
+@derive(Copy)
+@verify.Contract(target: blood_clear, post: bounded, total: true)
+priv struct BloodClear {}
+@derive(Copy)
+@verify.Contract(target: go_clear, post: bounded, total: true)
+priv struct GoClear {}
+
+priv fn tracked(target: u64, next: u64, seen: bool, counter: u64, accepted: bool, ret: bool) -> bool {
+    ((next > target && next > 8128 + target) && !ret) ||
+    ((next <= target || next <= 8128 + target) && ret == (seen || (accepted && counter == target)))
+}
+@derive(Copy)
+@verify.Contract(target: track, post: tracked, total: true)
+priv struct Tracked {}
+
+priv fn equal(diff: u64, ret: bool) -> bool { ret }
+@derive(Copy)
+@verify.Contract(target: same_clear, post: equal, total: true)
+priv struct Equal {}

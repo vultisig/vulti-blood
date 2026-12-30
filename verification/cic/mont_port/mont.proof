@@ -1,0 +1,19 @@
+goal vproof.rust_reduce.returns {
+    intros; cases pre { intro lower upper => {
+        have low_cast : (carry_9 = (Int.ofNat 0)) := { omega };
+        have high_cast : (carry_12 = (Int.ofNat 0)) := { omega };
+        have eq : (local0 = (Int.add (Int.mul (Int.sub residue_12 residue_9) (Int.ofNat 4294967296)) (Int.mul residue_5 (Int.ofNat 8380417)))) := { omega };
+        split { split { split { split { omega; omega }; omega }; omega }; omega }
+    } }
+}
+goal vproof.compare.returns {
+    intros; cases call_0_ret { mk b t => cases call_1_ret { mk r k => {
+        intros;
+        cases call_0_post { intro bounds_b eq_b => cases bounds_b { intro lows_b up_b => cases lows_b { intro rb lo_b =>
+        cases call_1_post { intro bounds_r eq_r => cases bounds_r { intro lows_r up_r => cases lows_r { intro rr lo_r => {
+            have multiple : ((Int.sub t k) = (Int.mul (Int.add (Int.mul (Int.sub r b) (Int.ofNat 58728449)) (Int.mul (Int.sub k t) (Int.ofNat 114592))) (Int.ofNat 4294967296))) := { omega };
+            have tie : ((Int.add (Int.mul (Int.sub r b) (Int.ofNat 58728449)) (Int.mul (Int.sub k t) (Int.ofNat 114592))) = (Int.ofNat 0)) := { omega };
+            unfold [Specs.vproof.compare.post]; omega
+        } } } } } } }
+    } } }
+}

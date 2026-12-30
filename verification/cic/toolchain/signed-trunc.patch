@@ -1,0 +1,51 @@
+--- a/compiler/proof/cic/lower.blood
++++ b/compiler/proof/cic/lower.blood
+@@ -579,2 +579,21 @@
+     env.mk_app_slice(c, [a, b]) catch { e => fail lk(e) }
++}
++
++// Exact two's-complement truncation. For any mathematical integer x
++// there is a unique pair with x = carry * 2^w + r and r in signed range.
++priv fn signed_trunc(mut env: proof.Env, mut tc: proof.Checker, mut binders: Vec<u32>, seq: u64, x: proof.ExprId, w: u8) -> proof.ExprId fails { LowerErr } {
++    let ie = req_const(mut env, "Int", [])?
++    let radix = mk_int_lit(mut env, std.bigint.BigInt.one().shl(w.to_u64())) catch { e => fail lk(e) }
++    let carry = add_var(mut env, mut tc, mut binders, "carry_$seq", ie)?
++    let r = add_var(mut env, mut tc, mut binders, "residue_$seq", ie)?
++    let base = mk_nat_bin(mut env, "Int.mul", carry, radix)?
++    let sum = mk_nat_bin(mut env, "Int.add", base, r)?
++    let eq = mk_eq(mut env, proof.LEVEL_ONE, ie, x, sum) catch { e => fail lk(e) }
++    let (lb, ub) = sint_range_big(w)
++    let lo = mk_int_lit(mut env, lb) catch { e => fail lk(e) }
++    let hi = mk_int_lit(mut env, ub) catch { e => fail lk(e) }
++    add_hyp(mut env, mut tc, mut binders, "decomp_$seq", eq)?
++    add_hyp(mut env, mut tc, mut binders, "trunc_lo_$seq", mk_nat_bin(mut env, "Int.le", lo, r)?)?
++    add_hyp(mut env, mut tc, mut binders, "trunc_hi_$seq", mk_nat_bin(mut env, "Int.le", r, hi)?)?
++    r
+ }
+@@ -1040,2 +1059,15 @@
+                     let du: Option<u8> = match m.types[dst_ty.to_u64()] { .Scalar { scalar } => uint_bits(scalar), _ => .None }
++                    let ss: Option<u8> = match m.types[src_ty.to_u64()] { .Scalar { scalar } => sint_bits(scalar), _ => .None }
++                    let ds: Option<u8> = match m.types[dst_ty.to_u64()] { .Scalar { scalar } => sint_bits(scalar), _ => .None }
++                    if ss is .Some(sw) && ds is .Some(dw) {
++                        if kind is .IntExtendSigned && dw >= sw {
++                            regs[dst.to_u64()] = .Some(sv)
++                            continue
++                        }
++                        if kind is .IntTrunc && dw < sw {
++                            regs[dst.to_u64()] = .Some(signed_trunc(mut env, mut tc, mut binders, seq, sv, dw)?)
++                            seq += 1
++                            continue
++                        }
++                    }
+                     if su is .Some(sw) && du is .Some(dw) && kind is .IntExtendUnsigned && dw >= sw {
+@@ -1098,2 +1130,10 @@
+                     if m.types[operand_ty.to_u64()] is .Scalar { scalar: sc } && sint_bits(sc) is .Some(sw) {
++                        // Model narrow wrapping products exactly. For wider
++                        // products retain the stronger no-overflow obligations.
++                        if op is .IntMulWrap && sw <= 32u8 {
++                            let prod = mk_nat_bin(mut env, "Int.mul", a, b)?
++                            regs[dst.to_u64()] = .Some(signed_trunc(mut env, mut tc, mut binders, seq, prod, sw)?)
++                            seq += 1
++                            continue
++                        }
+                         if op is .Eq | .Ne | .Lt | .Le | .Gt | .Ge {

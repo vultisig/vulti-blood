@@ -1,0 +1,13 @@
+K2 direct-lib [pCIC]: 3 target(s), 462 linked fn(s) (admit=2112ms select=8ms inspect=401ms link=111ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (2 goal(s), 0 lemma(s), 0 theorem(s), 0 loop(s))
+PROVED vproof.compare [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=96323 taint=public time=409916us
+PROVED vproof.mont_reduce [pCIC total]: goals=7/7 paths=1 traps=0 safety=6 steps=297747 taint=public time=4279697us
+PROVED vproof.rust_reduce [pCIC total]: goals=15/15 paths=1 traps=0 safety=14 steps=783669 taint=public time=10376037us
+MODULAR_CLOSURE ok (2 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=28 spec_consts=9 contract_consts=28 axioms=[Classical.choice, Quot.sound, propext] time=8ms
+VC_LOCK root=78eb80beb8c31b867373efd3e194e0bfe38168163a5454d06f87e09a9fa6ed84 receipts=25 theorems=0 prove_total=18462ms
+SPEC_LOCK root=0b1dd78589f4e8ef5fbd67c91418dfe898b37375a9e7399f566d16208e7683b1 spec_consts=9
+  wrote spec lock -> mont_port.spec.lock
+  wrote .bproof (1498513 B) -> mont_port.bproof

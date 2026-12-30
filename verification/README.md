@@ -1,6 +1,6 @@
 # Vulti Blood verification results
 
-**Partial coverage.** Blood discharged **4,935 verification conditions across 442 contract checks** in 74 proof bundles. The checker also accepted 86 derived theorems. Counts include five standard library checks, projections and a repeated proof of the cosigner predicate required by a caller. The [workflow run](end-to-end.log) passed 21 tests, including 17 finite models with 1,524 transitions in total. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
+**Partial coverage.** Blood discharged **5,290 verification conditions across 479 contract checks** in 82 proof bundles. The checker also accepted 94 derived theorems. Counts include five standard library checks, projections and a repeated proof of the cosigner predicate required by a caller. The [workflow run](end-to-end.log) passed 21 tests, including 17 finite models with 1,524 transitions in total. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
 
 [Package fingerprints](regressions.json) and [source hashes](inputs.json) identify the checked inputs. The original suites were developed in the build43 working tree. Historical logs refer to that checkout. Test data comes from public vectors and synthetic fixtures.
 
@@ -17,6 +17,10 @@ Start with the [comparison table](../README.md#port-verification) and [package i
 - [UseHint](cic/hint/) compares the two continuations after decomposition for both bits and all signed low limbs. [Share interpolation](cic/share_port/) compares coefficient schedules and weighted point sums under common primitive operations.
 - [TLS framing](cic/tls_wire/) proves exact parsing decisions shared with Blood 0.0.23. [Slot storage](cic/slot_port/) compares save histories with Swift and lists ten conditional differences in projected decisions.
 
+- [Barrett](cic/barrett_port/) and [Montgomery](cic/mont_port/) compare signed results against libcrux. The [producer patch](cic/toolchain/signed-trunc.patch) adds signed casts and narrow wrapping multiplication. The stock checker verifies all eight contracts.
+- [ML-KEM](cic/kem_port/) checks coefficient wire expressions, local admission and the signed correction before the final cast.
+- [Tailcat](cic/tailcat_port/) checks WireGuard replay decisions and a per-key history model. Generation needs the Tailscale wireguard-go source at a1800e9c5305 in the Go cache or WIREGUARD_GO_SRC. Run `sh verification/cic/tailcat_port/test.sh .` for the original filters.
+- [Emergency keys](cic/vault_port/) compares passphrase rules, code requests and selected opening decisions. Run `python3 verification/cic/vault_port/compare.py .` for the Unicode boundary cases.
 - [MakeHint](cic/make_hint/) proves equality with the translated libcrux decision on five disjoint regions, including the negative boundary. The [signed mask patch](cic/toolchain/signed-mask.patch) adds OR bounds and checked restrictions for AND and XOR.
 - [iroh relay login](cic/iroh_port/) compares decoded actions with iroh-relay 1.7.0. The client previously answered a repeated challenge. It now rejects that message before signing again. The rechecked history theorem permits at most one answer per modeled connection.
 - [Emergency keys](cic/key_port/) covers frame admission and recovery decisions. [Backup restore](cic/backup_port/) compares per-record merge and selected file operations, including the difference between checking existence and checking readability.

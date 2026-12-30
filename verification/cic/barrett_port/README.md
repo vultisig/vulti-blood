@@ -1,0 +1,10 @@
+# ML-DSA Barrett reduction
+
+For every signed 32-bit input at most 2,143,289,343, the [certificate](evidence/barrett_port.log) establishes the following results.
+
+* The extracted Blood `reduce32` and the pinned portable libcrux-ml-dsa 0.0.12 expression each return a value in [−6,283,009, 6,283,008]. A paired function inlines both calculations and proves equality of the signed outputs.
+* For −8,380,417 < x < 8,380,417, `caddq` returns a value in [0, 8,380,417). The [proof](barrett.proof) splits on the arithmetic sign shift. The extracted `freeze` satisfies that same output bound by composition.
+
+The previous lower bound missed −2,143,289,344. At that input the quotient is −255 and the output is −6,283,009. The next input gives −6,283,008. This is outside the symmetric bound of 2,143,289,343 on the input in the upstream hax annotation. We extend the Rust expression to Blood's stated domain. The largest input attains the upper bound. The [native comparison](../rounding/compare.py) executes both originals at both ends of all 512 quotient intervals.
+
+[Staging](stage.py) checks six copies and takes the two right-hand sides from the pinned Rust source. The domain split uses mathematical integer arithmetic in specifications. Translation, inlining and compiler lowering are trusted. The canonical range check alone does not prove modular congruence of `freeze` or any caller property. Rebuild with the signed-mask producer from [run.sh](../run.sh) and replay with the stock checker.

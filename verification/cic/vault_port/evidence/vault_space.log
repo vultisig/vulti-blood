@@ -1,0 +1,10 @@
+K2 direct-lib [pCIC]: 1 target(s), 460 linked fn(s) (admit=2094ms select=8ms inspect=422ms link=114ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (2 goal(s), 0 lemma(s), 0 theorem(s), 0 loop(s))
+PROVED vproof.is_white_space [pCIC total]: goals=78/78 paths=78 traps=0 safety=0 steps=285023 taint=public time=11816626us
+BOUNDARY ok=true headlines=79 spec_consts=3 contract_consts=79 axioms=[Classical.choice, Quot.sound, propext] time=8ms
+VC_LOCK root=e3552f9d02f042725f411d0c3c113c64cb6e201803fcd9f51d377c68141a27d4 receipts=78 theorems=0 prove_total=15296ms
+SPEC_LOCK root=782ef65f78b2c179971d62e83c5a1455b1ede2521bf7bd8e07add40781e8bc77 spec_consts=3
+  wrote spec lock -> vault_space.spec.lock
+  wrote .bproof (1483017 B) -> vault_space.bproof

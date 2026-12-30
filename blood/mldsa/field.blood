@@ -62,7 +62,7 @@ fn mont_reduce(a: i64) -> i32 {
     ((a - t.to_i64() * Q.to_i64()) >> 32).to_i32()
 }
 
-/// a mod q in [-6283008, 6283008], for a <= 2^31 - 2^22 - 1.
+/// a mod q in [-6283009, 6283008], for a <= 2^31 - 2^22 - 1.
 @inline(always)
 @overflow(wrap)
 fn reduce32(a: i32) -> i32 {
