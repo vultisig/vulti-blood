@@ -30,7 +30,7 @@ def declaration(source, header):
 (ws / "package.blood").write_text('Package { name: "app", src: ".", caps: [], test_caps: [.Scheduler] }\n')
 (ws / "patient.blood").write_text((src / "core/patient.blood").read_text())
 disk = declaration((src / "core/device.blood").read_text(), "pub service Disk")
-(ws / "device.blood").write_text("namespace app.device\npub enum Given { Nothing }\n" + disk + "\n")
+(ws / "device.blood").write_text("namespace app.device\npub enum Given { Nothing }\npub enum VaultAction { Nothing }\npub struct VaultInfo {}\n" + disk + "\n")
 (ws / "account.blood").write_text("namespace app.accounts\npub enum Ask { Nothing }\npub enum Told { Nothing }\n")
 (ws / "phone.blood").write_text("namespace app.phone\npub fn ring() {}\n")
 
@@ -44,8 +44,21 @@ if platform == "ios":
     jobs = jobs.replace("ui_shell.bell.ring(bell)", "app.phone.ring()")
 else:
     jobs = declaration(entry, "fn phone_jobs")
+    # A wait inside a scope wakes fifty times a second in a library: the app's own threads have none.
+    for header in ("fn hand", "fn drive", "fn phone_jobs"):
+        if re.search(r"\b(scope|fork)\b", declaration(entry, header)): raise SystemExit(f"{header} waits in a scope")
 jobs = re.sub(r"needs .*? \{\n", "needs { app.device.Disk, std.tasks.Tasks } {\n", jobs, count=1)
-parts = ["namespace app", worker, declaration(entry, "layer Lanes"), jobs, declaration(entry, "fn let_go")]
+beside = """fn beside(jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Channel<(u64, Answer)>, late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>) needs { app.device.Disk, std.tasks.Tasks } {
+""" + ("    phone_jobs(jobs, answers, late)\n}" if platform == "ios" else """    let d = app.patient.Desk.new()
+    scope {
+        let disk = fork { app.patient.serve(d, late) }
+        phone_jobs(d, jobs, answers, late)
+        d.close()
+        std.tasks.Task.join_ok(move disk)
+    }
+    d.release()
+}""")
+parts = ["namespace app", beside, worker, declaration(entry, "layer Lanes"), jobs, declaration(entry, "fn let_go")]
 (ws / "worker.blood").write_text("\n".join(parts) + """
 pub enum Job { Read, End { id: u64 } }
 pub enum Answer { Read { yes: bool }, End }
