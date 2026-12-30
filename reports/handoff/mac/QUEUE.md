@@ -1251,6 +1251,10 @@ material); for the Mac app (`codesign -d --entitlements - <app>`, `defaults read
 (`adb shell dumpsys package org.vulti.blood | grep -E 'versionCode|versionName|dataDir'`). I compare them with `release/installed` on `vulti-wip/names-on-main`; when all match I write
 "names ready" here and the hold ends. Build number is now 4421 (decision 84).
 
+**129. The names and two mends are on main (2026-12-30): 305a2356 or later.** Not "names ready" yet (your entry
+128 first). On main now: the three sets of names, build 4421, the host file at every start (your 125 may run
+from main instead of the branch), the road that waits ("road-idle on main": your 127 may start).
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

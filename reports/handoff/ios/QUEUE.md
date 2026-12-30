@@ -279,6 +279,12 @@ material); for the iPhone app as installed (`xcrun devicectl device info apps`, 
 entitlements of the 4420 build you have). I compare them with `release/installed` on `vulti-wip/names-on-main`; when all match I write
 "names ready" here and the hold ends. Build number is now 4421 (decision 84).
 
+**27. The names are on main (2026-12-30): 305a2356 or later.** Not "names ready" yet: that waits for your entry 26
+(the installed names read off the phone). Entry 23's work now runs from main, not from the branch: the
+simulator build with trial names, the plists and entitlements following the workspace, `test-update.py` and
+`check-package.py` with the switch set. 305a2356 mends the iPhone build that had been broken since the vault
+upgrade landed; yours is the first build of it on a Mac: say at once if it does not build. Build number 4421.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
