@@ -45,6 +45,9 @@ function File($path, $what) {
     $h = [IntPtr]$d.Current.NativeWindowHandle; if (-not [U]::Name($h, $path)) { Bad "the window for a file has no field, $what" }; Start-Sleep -Milliseconds 500; [U]::Go($h)
     for ($i = 0; $i -lt 40; $i++) { Start-Sleep -Milliseconds 300; try { [void]$d.Current.Name; if (-not (Dialog 0)) { Ok $what; return } } catch { Ok $what; return } }; Bad "the window for a file stays, $what"
 }
+# The switch of what is on trial, in Settings: whether it is on; pressed first where `turn` is said.
+function Trial([switch]$turn) { Press 'Settings'; $e = Find 'Use iroh as well as tailcat' 'CheckBox' 15; if (-not $e) { Bad 'Settings has no switch of what is on trial' }; $s = $e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    if ($turn) { $s.Toggle(); Start-Sleep -Milliseconds 700; $e = Find 'Use iroh as well as tailcat' 'CheckBox' 5; $s = $e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern) }; $script:trial = "$($s.Current.ToggleState)" }
 function Start-App { $script:p = Start-Process -FilePath $exe -PassThru; for ($i = 0; $i -lt 100; $i++) { Start-Sleep -Milliseconds 200; if (Window) { return } }; Bad 'no window' }
 function Into { Press 'Unlock'; Press 'Choose your key'; File "$folder\picture.png" 'the picture key is chosen'; Field 'Vault name' $name; Press 'Open'; if (-not (Find 'Lock' 'Button' 40)) { Bad 'the vault does not open' }; Ok 'the vault is open' }
 New-Item -ItemType Directory -Force $folder | Out-Null
@@ -82,7 +85,9 @@ try {
     Start-Sleep -Seconds 3; Press 'Lock'; if (-not (Find 'Unlock' 'Button' 15)) { Bad 'it does not lock' }; Ok 'it is locked'
     if (& $row) { Bad 'the login can be read while it is locked' }; Ok 'and says nothing of the login'
     Into; if (-not (& $row)) { Start-Sleep -Seconds 3 }; if (-not (& $row)) { Bad 'the login is gone' }; Ok 'the login is there'
+    Trial; if ($script:trial -ne 'On') { Bad "what is on trial is $script:trial at first" }; Press 'Done'; Trial -turn; if ($script:trial -ne 'Off') { Bad "switched off, it is $script:trial" }; Ok 'what is on trial is on at first, and can be switched off'
     [void]$script:p.CloseMainWindow(); if (-not $script:p.WaitForExit(15000)) { '      (it goes on after its window is closed: ended here)'; $script:p.Kill(); $script:p.WaitForExit() }
     Start-App; Ok 'it starts again'; Into; for ($i = 0; $i -lt 20 -and -not (& $row); $i++) { Start-Sleep -Milliseconds 300 }; if (-not (& $row)) { Bad 'the login is gone after a new start' }; Ok 'the login is there after a new start'
+    Trial; if ($script:trial -ne 'Off') { Bad "after a new start what is on trial is $script:trial" }; Ok 'what is on trial is still off after a new start'
     $script:p.Kill(); "$script:good good, 0 bad"
 } catch { Bad "$_ $($_.InvocationInfo.PositionMessage)" }
