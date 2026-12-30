@@ -1,0 +1,115 @@
+harness-ct/tools/static_arm64.py frost <0.0.22 lib> <0.0.27 lib>: aarch64-unknown-linux-gnu, own back end; left column blood 0.0.22 (#22a8a91f), right column 0.0.27 fork 907a23072 (#df019716); 2026-12-30
+function | lib.a: instructions, branches / divisions / indexed / selects | lib.a: instructions, branches / divisions / indexed / selects
+Nonces.discard | inlined | 8, 0 / 0 / 0 / 0
+binding_factors | 710, 49 / 0 / 0 / 11 | 710, 49 / 0 / 0 / 11
+clear_below | 20, 0 / 0 / 0 / 0 | 20, 0 / 0 / 0 / 0
+commit | 202, 0 / 0 / 0 / 12 | 152, 0 / 0 / 0 / 0
+edwards.add | 256, 0 / 0 / 0 / 30 | 265, 0 / 0 / 0 / 30
+edwards.add_base_digit | 292, 4 / 0 / 1 / 24 | 298, 4 / 0 / 1 / 24
+edwards.add_pick | 504, 0 / 0 / 0 / 30 | 504, 0 / 0 / 0 / 30
+edwards.affine | inlined | 16, 0 / 0 / 0 / 0
+edwards.compress | inlined | 46, 0 / 0 / 0 / 0
+edwards.decompress | 133, 1 / 0 / 0 / 20 | 133, 1 / 0 / 0 / 20
+edwards.digit | inlined | 38, 4 / 0 / 1 / 0
+edwards.double | 114, 0 / 0 / 0 / 12 | 115, 0 / 0 / 0 / 12
+edwards.double_mul_base_vartime | inlined | 1, 0 / 0 / 0 / 0
+edwards.eq_mask | 139, 0 / 0 / 0 / 18 | 35, 0 / 0 / 0 / 0
+edwards.identity | inlined | 11, 0 / 0 / 0 / 0
+edwards.is_identity_mask | inlined | 18, 0 / 0 / 0 / 0
+edwards.is_small_order | 33, 0 / 0 / 0 / 1 | 33, 0 / 0 / 0 / 1
+edwards.is_torsion_free | 36, 0 / 0 / 0 / 1 | 59, 0 / 0 / 0 / 1
+edwards.mul | 490, 5 / 0 / 1 / 27 | 481, 5 / 0 / 1 / 27
+edwards.mul_base | 107, 2 / 0 / 0 / 0 | 147, 2 / 0 / 0 / 0
+edwards.mul_vartime | inlined | 13, 0 / 0 / 0 / 0
+edwards.neg | 63, 0 / 0 / 0 / 12 | 63, 0 / 0 / 0 / 12
+edwards.plus_affine | inlined | 136, 0 / 0 / 0 / 16
+edwards.sub | 70, 0 / 0 / 0 / 12 | 73, 0 / 0 / 0 / 12
+edwards.sum_vartime | 1493, 21 / 0 / 8 / 120 | 1462, 21 / 0 / 8 / 120
+edwards.times_16 | 139, 1 / 0 / 0 / 12 | 139, 1 / 0 / 0 / 12
+edwards.whole | inlined | 22, 0 / 0 / 0 / 0
+element | 86, 3 / 0 / 0 / 0 | 137, 3 / 0 / 0 / 0
+field.add | inlined | 23, 0 / 0 / 0 / 2
+field.back | inlined | 4, 0 / 0 / 0 / 0
+field.d | inlined | 6, 0 / 0 / 0 / 0
+field.d2 | inlined | 6, 0 / 0 / 0 / 0
+field.decode | inlined | 6, 0 / 0 / 0 / 0
+field.diff | inlined | 22, 0 / 0 / 0 / 4
+field.encode | inlined | 29, 0 / 0 / 0 / 4
+field.eq_mask | inlined | 56, 0 / 0 / 0 / 9
+field.invert | inlined | 23, 0 / 0 / 0 / 0
+field.mul | 127, 0 / 0 / 0 / 19 | 127, 0 / 0 / 0 / 19
+field.neg | inlined | 31, 0 / 0 / 0 / 6
+field.neg_mask | inlined | 19, 0 / 0 / 0 / 2
+field.of_words | inlined | 4, 0 / 0 / 0 / 0
+field.one | inlined | 4, 0 / 0 / 0 / 0
+field.plus_small | inlined | 12, 0 / 0 / 0 / 1
+field.pow22501 | 93, 0 / 0 / 0 / 0 | 93, 0 / 0 / 0 / 0
+field.pow2k | 162, 2 / 0 / 0 / 18 | 162, 2 / 0 / 0 / 18
+field.pow_p58 | inlined | 22, 0 / 0 / 0 / 0
+field.select | inlined | 13, 0 / 0 / 0 / 0
+field.sqrt_m1 | inlined | 6, 0 / 0 / 0 / 0
+field.sqrt_ratio_i | 304, 0 / 0 / 0 / 33 | 306, 0 / 0 / 0 / 33
+field.square | 80, 0 / 0 / 0 / 9 | 80, 0 / 0 / 0 / 9
+field.sub | inlined | 26, 0 / 0 / 0 / 5
+field.sum | inlined | 16, 0 / 0 / 0 / 1
+field.tight | inlined | 10, 0 / 0 / 0 / 1
+field.zero | inlined | 3, 0 / 0 / 0 / 0
+h2 | 135, 1 / 0 / 0 / 2 | 136, 1 / 0 / 0 / 2
+h3 | 146, 1 / 0 / 0 / 2 | 147, 1 / 0 / 0 / 2
+hash3 | inlined | 81, 1 / 0 / 0 / 0
+holds | inlined | 104, 0 / 0 / 0 / 13
+id_scalar | inlined | 4, 0 / 0 / 0 / 0
+identifier | inlined | 15, 1 / 0 / 0 / 0
+lagrange | 114, 3 / 0 / 1 / 4 | 118, 3 / 0 / 1 / 4
+moved | 115, 2 / 0 / 0 / 5 | 123, 2 / 0 / 0 / 0
+ordered | 119, 12 / 0 / 0 / 0 | 119, 12 / 0 / 0 / 0
+position | inlined | 17, 3 / 0 / 0 / 0
+public_scalar | inlined | 33, 1 / 0 / 0 / 6
+scalar.add | 39, 0 / 0 / 0 / 2 | 39, 0 / 0 / 0 / 2
+scalar.cond_sub | inlined | 33, 0 / 0 / 0 / 2
+scalar.encode | inlined | 5, 0 / 0 / 0 / 0
+scalar.from_bytes_mod_order | 16, 0 / 0 / 0 / 0 | 17, 0 / 0 / 0 / 0
+scalar.from_canonical | inlined | 28, 0 / 0 / 0 / 6
+scalar.from_u64 | inlined | 3, 0 / 0 / 0 / 0
+scalar.from_wide | inlined | 70, 0 / 0 / 0 / 2
+scalar.invert | 199, 2 / 0 / 1 / 0 | 247, 2 / 0 / 1 / 0
+scalar.l | inlined | 6, 0 / 0 / 0 / 0
+scalar.mont | 196, 0 / 0 / 0 / 25 | 196, 0 / 0 / 0 / 25
+scalar.mont_sqrs | 158, 1 / 0 / 0 / 15 | 158, 1 / 0 / 0 / 15
+scalar.mul | 20, 0 / 0 / 0 / 0 | 20, 0 / 0 / 0 / 0
+scalar.neg | 26, 0 / 0 / 0 / 1 | 26, 0 / 0 / 0 / 1
+scalar.one | inlined | 4, 0 / 0 / 0 / 0
+scalar.r1 | inlined | 6, 0 / 0 / 0 / 0
+scalar.r2 | inlined | 6, 0 / 0 / 0 / 0
+scalar.sub | 28, 0 / 0 / 0 / 1 | 28, 0 / 0 / 0 / 1
+scalar.sub_words | inlined | 13, 0 / 0 / 0 / 1
+scalar.wipe | inlined | 5, 0 / 0 / 0 / 0
+scalar.words | inlined | 25, 5 / 0 / 3 / 0
+scalar.zero | inlined | 3, 0 / 0 / 0 / 0
+seam.a32 | 29, 1 / 0 / 0 / 0 | 31, 1 / 0 / 0 / 0
+seam.a64 | inlined | 34, 1 / 0 / 0 / 0
+seam.code | 48, 11 / 0 / 0 / 0 | 49, 11 / 0 / 0 / 0
+seam.put_fe | 86, 6 / 0 / 8 / 5 | inlined
+seam.put_pt | 129, 6 / 0 / 8 / 7 | 81, 0 / 0 / 0 / 6
+seam.put_sc | 52, 6 / 0 / 8 / 1 | 14, 0 / 0 / 0 / 0
+seam.signers_of | inlined | 77, 3 / 0 / 0 / 0
+seam.vf_aggregate | 767, 58 / 0 / 11 / 30 | 652, 48 / 0 / 3 / 17
+seam.vf_binding_factors | 176, 16 / 0 / 0 / 2 | 126, 13 / 0 / 0 / 2
+seam.vf_commit | 99, 4 / 0 / 0 / 0 | 97, 4 / 0 / 0 / 0
+seam.vf_ed_verify | 362, 5 / 0 / 0 / 27 | 359, 5 / 0 / 0 / 27
+seam.vf_fe | 309, 18 / 0 / 0 / 25 | 289, 18 / 0 / 0 / 16
+seam.vf_identifier | 28, 3 / 0 / 0 / 0 | 28, 3 / 0 / 0 / 0
+seam.vf_key_package | 193, 10 / 0 / 0 / 8 | 201, 10 / 0 / 0 / 8
+seam.vf_pt | 222, 17 / 0 / 0 / 5 | 246, 17 / 0 / 0 / 5
+seam.vf_sc | 232, 14 / 0 / 0 / 8 | 223, 14 / 0 / 0 / 8
+seam.vf_sign | 310, 20 / 0 / 8 / 2 | 190, 11 / 0 / 0 / 1
+seam.vf_tweak | 43, 3 / 0 / 0 / 0 | 49, 3 / 0 / 0 / 0
+seam.vf_verify | 216, 7 / 0 / 0 / 20 | 202, 7 / 0 / 0 / 8
+seam.vf_verify_share | 251, 18 / 0 / 0 / 9 | 256, 17 / 0 / 0 / 9
+seam.yes | inlined | 4, 0 / 0 / 0 / 1
+session | 333, 15 / 0 / 0 / 7 | 340, 14 / 0 / 0 / 1
+share_holds | 132, 4 / 0 / 0 / 1 | 174, 4 / 0 / 0 / 1
+sign | 34, 3 / 0 / 0 / 0 | 38, 3 / 0 / 0 / 0
+sign_frame | 539, 15 / 0 / 0 / 29 | 487, 9 / 0 / 1 / 29
+take32 | inlined | 31, 1 / 0 / 0 / 0
+tweak | 164, 1 / 0 / 0 / 2 | 164, 1 / 0 / 0 / 2

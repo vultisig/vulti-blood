@@ -94,8 +94,30 @@ int main(int argc, char **argv) {
         a = in("passphrase"); good(n = vb_mac_seal_emergency_key(k[1 + i], A(a), name, 4, out, ROOM)); text_n[i] = n - 5; memcpy(code[i], out + 5, n - 5); done();
         a = in("passphrase"); e[i] = made(vb_mac_emergency_key_open(code[i], text_n[i], A(a), out, ROOM));
     }
+    /* A picture, and both shares sealed under its key (decision 81). */
+    static uint8_t rgba[512 * 384 * 4], marked[2048 * 1536 * 4 + 64], boxes[290];
+    uint64_t pic = made(vb_mac_hidden_picture_new(out, ROOM));
+    for (int i = 0; i < 2; i++) { good(n = vb_mac_hidden_picture_seal(pic, k[1 + i], out, ROOM)); if (n != 150) return 1; memcpy(boxes + 145 * i, out + 5, 145); }
+    look("hiddenPicture.seal: shares 4 and 5");
+    if (vb_mac_emergency_gallery_picture(2, 512, 384, rgba, sizeof rgba) != sizeof rgba) return 1;
+    n = vb_mac_hidden_picture_hide(pic, rgba, sizeof rgba, 512, 384, marked, sizeof marked); if (n <= 0 || marked[0]) return 1;
+    uint32_t pixels, side[2]; memcpy(&pixels, marked + 1, 4); memcpy(side, marked + 5 + pixels, 8);
+    uint64_t found = made(vb_mac_emergency_key_from_picture(marked + 5, pixels, side[0], side[1], out, ROOM)); end(pic);
     for (int i = 0; i < 3; i++) end(k[i]);
     end(v); look("two emergency keys alive, nothing else");
+    uint8_t with[4096]; size_t more = plain - 1; memcpy(with, head, 20 + more);
+    more += sprintf((char *)with + 20 + more, ",\"keys\":[\"");
+    for (int i = 0; i < 290; i++) { if (i == 145) more += sprintf((char *)with + 20 + more, "\",\""); more += sprintf((char *)with + 20 + more, "%02x", boxes[i]); }
+    more += sprintf((char *)with + 20 + more, "\"]}"); memset(with + 20 + more, 0, 64);
+    for (int i = 0; i < 4; i++) { with[12 + i] = (4 + more + 64) >> (24 - 8 * i); with[16 + i] = more >> (24 - 8 * i); }
+    several(vb_mac_restore_with_picture(with, 20 + more + 64, found, out, ROOM), 4);
+    look("restoreWithPicture: two shares and a session");
+    for (int i = 0; i < 4; i++) end(twice[i]);
+    look("those ended");
+    with[20 + more - 8] ^= 1; n = vb_mac_restore_with_picture(with, 20 + more + 64, found, out, ROOM); if (n <= 0 || out[0] != 3) return 1;
+    look("restoreWithPicture refused, a box changed");
+    n = vb_mac_restore_with_picture(head, 20 + plain + 64, found, out, ROOM); if (n <= 0 || out[0] != 3) return 1;
+    end(found); look("restoreWithPicture refused, no boxes");
     several(vb_mac_restore_unlock(head, 20 + plain + 64, e[1], e[0], out, ROOM), 4);
     look("restoreUnlock: two shares and a session");
     for (int i = 0; i < 4; i++) end(twice[i]);

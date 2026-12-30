@@ -1,0 +1,39 @@
+harness-cosign on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-cosign/build-blood.sh      # its sync-copies.sh --check passed
+  (cd harness-cosign && cargo test --release --locked -- --nocapture)   # reference: vultisig/vulti at 3f6bfc16; whole, not in run-full.sh's slices
+  (cd blood/cosign && blood test && blood test --release)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  ed8d94f8950151f5 2654284 target/m-cosign/blood/libvco_cosign.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/cosign.rs: test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (4 more binaries with 0 tests: ok)
+counts printed:
+  json: seed 0x5653482d32353600, cases 0..200000
+  comparisons 400000, refused by both 128764, mismatches 0
+  enrollment: seed 0x5653482d32353600, cases 0..40000
+  comparisons 415816, refused by both 7600, mismatches 0
+  tampered: seed 0x5653482d32353600, cases 0..200000
+  comparisons 309680, refused by both 152640, mismatches 0
+
+Blood tests (blood/cosign):
+  blood test:           ok listed=0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sum: first seed, 5 of 5 tests (json, whole_enrollment, tampered, and two without counts: every_id, hash_pins);
+  400,000 + 415,816 + 309,680 = 1,125,496 comparisons, refused by both 289,004, 0 mismatches.
+0.0.22 (reports/crypto/cosign.md; harness-cosign/results/differential-seed1-linux-x86_64.txt): first seed
+  1,125,496 comparisons, 0 mismatches, with the same three per-test lines (0 differ);
+  Blood tests 5 of 5 dev and release.
+  Here: same. Not run here: the report's second seed (1,123,667 there).
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/cosign/ (not in the repository)

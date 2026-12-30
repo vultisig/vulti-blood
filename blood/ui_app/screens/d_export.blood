@@ -47,7 +47,7 @@ pub fn drop_then(move t: Then) {
 // ------------------------------------------------------------------ begins
 
 /// Whether the keys can change from here: a vault on one device needs the key it was opened with.
-fn can_change(s: app.App) -> bool { s.open.there() && (s.key_share != 0 || !s.open.stored.one_device()) && !s.system.export.on() }
+pub fn can_change(s: app.App) -> bool { s.open.there() && (s.key_share != 0 || !s.open.stored.one_device()) && !s.system.export.on() }
 
 /// Export emergency key, or Remove on a co-signer: its form, over the page it was asked on.
 pub fn key_form(mut s: app.App, removing: u8, mut c: ui.Cmds<app.Msg>) {
@@ -95,14 +95,14 @@ fn export_key(mut s: app.App) needs { app.device.Disk, app.link.Link, key_shares
     s.check_person(s.t("Export emergency key"), "", .System { then: move then })
 }
 
-/// Make a new code and key (`makeNewKeys`), with the key this vault was opened with.
+/// Make a new key (`makeNewKeys`), with the key this vault was opened with.
 fn new_keys(mut s: app.App, removing: u8) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     if !can_change(s) || !s.open.stored.one_device() { return }
     s.open.stored.save()?
     let then: Then = .Renew { key: app.stored.copy_share(s.key_share)?, name: vault.text.own(s.open.stored.name), removing }
     s.stop()
     s.close()
-    s.check_person(s.t("Make a new code and key"), s.t("Making new keys"), .System { then: move then })
+    s.check_person(s.t("Make a new key"), s.t("Making a new key"), .System { then: move then })
 }
 
 /// The person has said yes.
@@ -141,7 +141,7 @@ pub fn go_on(mut s: app.App, move t: Then) needs { app.device.Disk, app.device.K
     }
 }
 
-/// The code's form, then the picture, then a check of each: as for a new vault (`OneKeyStep`).
+/// The picture and its check, as for a new vault.
 fn show_new_keys(mut s: app.App, move m: app.renew.Made) {
     let x = move m
     s.let_go_alone(std.mem.replace(mut s.alone, app.keys.Alone.none()))
@@ -150,33 +150,44 @@ fn show_new_keys(mut s: app.App, move m: app.renew.Made) {
     s.alone.code = std.mem.replace(mut x.code, 0)
     s.alone.picture = std.mem.replace(mut x.picture, 0)
     s.alone.sealed_spare = x.sealed_spare.clone()
+    s.alone.sealed_code = x.sealed_code.clone()
     x.end()
     s.clear_fields()
-    s.step = .Code
-    s.screen = .EmergencyForm
+    s.step = .Picture
+    s.screen = .EmergencyPicture
 }
 
 pub fn renewing(s: app.App) -> bool { s.system.keys.renew.is_some() }
 
-/// Both are checked (`commitNewKeys`): the new share is saved, the old code and key stop working, and the vault opens again with the new code's share.
+/// It is checked (`commitNewKeys`): the new share is saved, the old picture, and the code where there was one, stop working, and the vault opens again with
+/// the new share. A disk that refuses may have written the one or the other: the new picture stays up until it is done, and the person is told to keep both.
 pub fn commit_new_keys(mut s: app.App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let .Some(r) = std.mem.replace(mut s.system.keys.renew, .None) else { return }
     let was = r
     defer std.text.zeroize(mut was.name)
     defer app.call.end(was.key)
     let v = s.held(was.name)?
-    let kept: Result<(), app.call.Fault> = try { if !v.decoy { v.new_keys(app.stored.copy_share(s.alone.stored.share)?, v.roster.clone(), [], false)? } }
-    if kept is .Err(e) { v.end(); fail e }
+    let kept: Result<(), app.call.Fault> = try { if v.decoy { v.new_key_in_decoy(s.now)? } else { v.new_keys_boxed(app.stored.copy_share(s.alone.stored.share)?, v.roster.clone(), [], false, s.alone.sealed_code, s.now)? } }
+    if kept is .Err(_) {
+        v.end()
+        s.system.keys.renew = .Some(Renew { name: vault.text.own(was.name), key: std.mem.replace(mut was.key, 0) })
+        s.step = .Picture
+        s.screen = .EmergencyPicture
+        s.picture_error = "Could not save the new key. Keep both pictures."
+        return
+    }
     let decoy = v.decoy
     let removing = s.system.keys.removing
     if removing != 0 { cosigner_gone(mut s, removing, decoy) }
     let share = if decoy { std.mem.replace(mut was.key, 0) } else { std.mem.replace(mut s.alone.code, 0) }
     let u = open_with(v, share)
+    let proof = std.mem.replace(mut s.proof, 0)
     s.stop()
+    if u == 0 { s.let_go(proof) } else { s.proof = proof; s.came_from = .Renewed }
     if u == 0 {
         app.call.end(share)
         v.end()
-        s.screen = .Finished { title: s.t("New code and key checked"), hint: s.t("Your old code and key no longer open the vault") }
+        s.screen = .Finished { title: s.t("New key checked"), hint: s.t(app.BOTH_PICTURES) }
         return
     }
     s.screen = .Working { title: s.t("Unlocking") }
@@ -375,12 +386,11 @@ pub fn made_kept(mut s: app.App, hint: str) needs { app.device.Disk, key_shares.
 pub fn keys_section(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let one = s.open.stored.one_device()
     app.look.section(mut v, "keys", "", c) { mut v =>
-        if one { app.row_button(s, mut v, "new", "Make a new code and key", .Link, can_change(s), c, .System { msg: .NewKeys }) }
+        if one { app.row_button(s, mut v, "new", "Make a new key", .Link, can_change(s), c, .System { msg: .NewKeys }) }
         else { app.row_button(s, mut v, "export", "Export emergency key", .Link, can_change(s), c, .System { msg: .KeyForm }) }
     }
-    app.footer(mut v, "keys why", s.t(if one { "For when the code or key is lost. Both are replaced." }
-        else if s.open.stored.roster.len() == 2 { "For when one of your devices is lost. Needs both devices." }
-        else { "For when two of your devices are lost. Needs all three devices." }), c)
+    app.footer(mut v, "keys why", if one { s.t(if s.open.stored.no_code() { "For when a copy of your picture is lost. The new one replaces it." } else { "Your code stops working on this device." }) } else { s.t(if s.open.stored.roster.len() == 2 { "For when one of your devices is lost. Needs both devices." }
+        else { "For when two of your devices are lost. Needs all three devices." }) }, c)
 }
 
 /// `ExportEmergencyView`

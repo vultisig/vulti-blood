@@ -1,0 +1,45 @@
+harness-frost on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-frost/build-blood.sh
+  (cd harness-frost && cargo test --release --locked -- --nocapture)
+  (cd blood/frost && blood test && blood test --release)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  be0cab18d386566a 267416 target/m-frost/blood/dylib/libvf_frost.dylib
+  ab342008a8a1861d 1004700 target/m-frost/blood/libvf_frost.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/differential.rs: test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/vectors.rs: test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (3 more binaries with 0 tests: ok)
+counts printed:
+  field: 1000000 cases, 0 mismatches
+  ed25519 verify: 100000 cases, 0 mismatches
+  of them: 27050 accepted by both, the rest refused by both
+  frost: one thing wrong: 20000 cases, 0 mismatches
+  frost: the core's moved keys: 10000 cases, 0 mismatches
+  points: scalar multiplications: 100000 cases, 0 mismatches
+  points: add, double, negate, subtract, equal: 100000 cases, 0 mismatches
+  points: decompress, compress, the order checks: 200000 cases, 0 mismatches
+  of them: 147708 decompress (48878 are group elements for FROST), 52292 do not
+  scalars: 1000000 cases, 0 mismatches
+  frost: whole two-signer signings: 50000 cases, 0 mismatches
+
+Blood tests (blood/frost):
+  blood test:           ok listed=0 picked=17 executed=17 passed=17 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=17 executed=17 passed=17 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sum: 1,000,000 (field) + 100,000 (ed25519 verify; 27,050 accepted by both) + 20,000 + 10,000 + 100,000 + 100,000
+  + 200,000 + 1,000,000 (scalars) + 50,000 (whole signings) = 2,580,000 cases, 0 mismatches. Known answers 3 of 3.
+0.0.22 (reports/crypto/frost.md "Reruns after the last change", linux-and-acvp.md): Blood tests 17 of 17 dev and
+  release; 2,580,000 comparisons, 0 mismatches; 11 of 11 harness tests; no second seed in this harness.
+  Here: same in every figure (8 + 3 = 11 tests).
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/frost/ (not in the repository)

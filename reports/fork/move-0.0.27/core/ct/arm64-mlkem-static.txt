@@ -1,0 +1,42 @@
+harness-ct/tools/static_arm64.py mlkem <0.0.22 lib> <0.0.27 lib>: aarch64-unknown-linux-gnu, own back end; left column blood 0.0.22 (#22a8a91f), right column 0.0.27 fork 907a23072 (#df019716); 2026-12-30
+function | lib.a: instructions, branches / divisions / indexed / selects | lib.a: instructions, branches / divisions / indexed / selects
+Matrix.zero | inlined | 4, 0 / 0 / 0 / 0
+Poly.wipe | inlined | 35, 0 / 0 / 0 / 0
+Poly.zero | inlined | 18, 0 / 0 / 0 / 0
+PolyVec.wipe | inlined | 134, 0 / 0 / 0 / 0
+PolyVec.zero | inlined | 4, 0 / 0 / 0 / 0
+absorb4 | 41, 0 / 0 / 0 / 0 | 51, 1 / 0 / 0 / 0
+add_to | 81, 0 / 0 / 0 / 0 | 83, 0 / 0 / 0 / 0
+barrett_reduce | inlined | 9, 0 / 0 / 0 / 0
+basemul_acc | 66, 1 / 0 / 0 / 0 | 67, 1 / 0 / 0 / 0
+cbd | 202, 1 / 0 / 0 / 0 | 331, 10 / 0 / 1 / 3
+check_dk | inlined | 35, 1 / 0 / 0 / 1
+decaps_internal | 639, 8 / 0 / 12 / 6 | 610, 12 / 0 / 0 / 2
+decode_bits | 61, 7 / 0 / 4 / 1 | 44, 4 / 0 / 2 / 1
+decode_poly | 1287, 8 / 0 / 1 / 0 | 1287, 9 / 0 / 1 / 0
+differ | 38, 4 / 0 / 2 / 1 | 38, 4 / 0 / 2 / 1
+encode_bits | 56, 4 / 0 / 1 / 2 | 57, 4 / 0 / 1 / 2
+encode_poly | 1294, 11 / 0 / 7 / 0 | 920, 32 / 0 / 10 / 8
+fqmul | inlined | 12, 0 / 0 / 0 / 0
+gen_matrix | 247, 8 / 0 / 18 / 0 | 268, 8 / 0 / 18 / 4
+inv_ntt | 1370, 5 / 0 / 2 / 0 | 1371, 5 / 0 / 2 / 0
+keccak4 | 490, 3 / 0 / 0 / 0 | 491, 3 / 0 / 0 / 0
+keygen_internal | inlined | 53, 4 / 0 / 0 / 0
+kpke_encrypt | 909, 8 / 0 / 0 / 2 | 840, 5 / 0 / 0 / 1
+kpke_keygen | inlined | 765, 11 / 0 / 0 / 1
+mul_high | inlined | 5, 0 / 0 / 0 / 0
+noise | inlined | 144, 8 / 0 / 0 / 1
+noise4 | 190, 3 / 0 / 0 / 1 | 277, 13 / 0 / 0 / 2
+ntt | 1192, 4 / 0 / 1 / 0 | 1193, 4 / 0 / 1 / 0
+reduce | 24, 1 / 0 / 0 / 0 | 25, 1 / 0 / 0 / 0
+sample_ntt | 157, 9 / 0 / 10 / 3 | 127, 9 / 0 / 2 / 0
+seam.status | inlined | 7, 0 / 0 / 0 / 1
+seam.vb_mlkem_check_dk | 36, 1 / 0 / 0 / 1 | 8, 0 / 0 / 0 / 1
+seam.vb_mlkem_check_ek | 25, 2 / 0 / 0 / 2 | 25, 2 / 0 / 0 / 2
+seam.vb_mlkem_decaps | 57, 5 / 0 / 0 / 0 | 57, 5 / 0 / 0 / 0
+seam.vb_mlkem_decaps_internal | 10, 0 / 0 / 0 / 1 | 10, 0 / 0 / 0 / 1
+seam.vb_mlkem_encaps | 171, 8 / 0 / 6 / 4 | 186, 10 / 0 / 0 / 2
+seam.vb_mlkem_keygen | 776, 7 / 0 / 6 / 5 | 19, 1 / 0 / 0 / 1
+seam.vb_mlkem_sizes | 11, 1 / 0 / 0 / 0 | 11, 1 / 0 / 0 / 0
+sub_from | 81, 0 / 0 / 0 / 0 | 81, 0 / 0 / 0 / 0
+to_mont | 21, 1 / 0 / 2 / 0 | 21, 1 / 0 / 2 / 0
