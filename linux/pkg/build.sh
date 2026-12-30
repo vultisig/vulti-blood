@@ -4,15 +4,15 @@
 # APP: the program (linux/ui_shell). HELPERS: the folder of vulti-mcp and vulti-native-host (linux/ui_shell/helpers.sh). RESOURCES: words/, optional words.pack, symbols.otf, version.
 # WGPU: libwgpu_native.so, stripped here. Needs dpkg-dev, rpm, patchelf, fakeroot. An experiment for test vaults: names of its own, beside the released app.
 # The staged font check needs fontTools, as does font generation.
-# Version and build number: release/version. VB_KIND=release (release/lib.sh): the words "an experiment, for test vaults" are left out, and every
-# file in both packages has the commit's time, so that the same inputs give the same bytes. ARCH: amd64 (default: this machine's) or arm64.
+# Version and build number: release/version. The words "an experiment, for test vaults" stay until the owner says VULTI_REVIEWED=yes in a release build
+# (release/lib.sh). Every file in both packages has the commit's time, so that the same inputs give the same bytes. ARCH: amd64 (default: this machine's) or arm64.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); app=$1 helpers=$2 res=$3 wgpu=$4; mkdir -p "$5"; out=$(cd "$5" && pwd)
 vb_root=$here/../..; . "$vb_root/release/lib.sh"
 name=vulti-blood version=$VB_VERSION build=$VB_BUILD arch=${ARCH:-$(dpkg --print-architecture)}
 case $arch in amd64) rpmarch=x86_64 strip=strip ;; arm64) rpmarch=aarch64 strip=aarch64-linux-gnu-strip ;; *) vb_die "ARCH is $arch: amd64 or arm64" ;; esac
 SOURCE_DATE_EPOCH=$(vb_epoch); export SOURCE_DATE_EPOCH TZ=UTC LC_ALL=C
-if vb_release; then lab=; else lab=" (an experiment, for test vaults)"; fi
+if vb_reviewed; then lab=; else lab=" (an experiment, for test vaults)"; fi
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT; r=$t/root; o=$r/opt/$name
 # The toolkit also builds a no-window host for CI. Check its explicit
 # failure paths before stripping and packaging, without starting the app.
@@ -37,7 +37,7 @@ fi
 python3 -B "$here/../../blood/i18n/pack.py" --check "$o/share/$name"
 f=$here/files
 install -D -m 0644 "$f/$name.desktop" "$r/usr/share/applications/$name.desktop"
-if vb_release; then
+if vb_reviewed; then
     sed -i 's/ (an experiment, for test vaults)$//' "$r/usr/share/applications/$name.desktop"
     ! grep -q experiment "$r/usr/share/applications/$name.desktop" || vb_die "$name.desktop is not as expected"
 fi
@@ -45,14 +45,14 @@ install -D -m 0644 "$f/$name.png" "$r/usr/share/icons/hicolor/512x512/apps/$name
 install -D -m 0644 "$f/org.vulti.blood.desktop.policy" "$r/usr/share/polkit-1/actions/org.vulti.blood.desktop.policy"
 install -D -m 0644 "$f/$name-remind.service" "$r/usr/lib/systemd/user/$name-remind.service"; install -D -m 0644 "$f/$name-remind.timer" "$r/usr/lib/systemd/user/$name-remind.timer"
 install -D -m 0644 "$f/copyright" "$r/usr/share/doc/$name/copyright"
-if vb_release; then
+if vb_reviewed; then
     sed -i '1s/^Vulti Blood, an experiment\. /Vulti Blood. /' "$r/usr/share/doc/$name/copyright"
     ! head -1 "$r/usr/share/doc/$name/copyright" | grep -q experiment || vb_die "copyright is not as expected"
 fi
 find "$r" -type d -exec chmod 0755 {} +; find "$o/share" -type f -exec chmod 0644 {} +
 desktop-file-validate "$r/usr/share/applications/$name.desktop"
 says="Password manager kept across your devices$lab"
-if vb_release; then long="The Vulti desktop app on the Blood core."; else long="The Vulti desktop app on the Blood core. For test vaults alone: nobody has read its cryptography yet."; fi
+if vb_reviewed; then long="The Vulti desktop app on the Blood core."; else long="The Vulti desktop app on the Blood core. For test vaults alone: nobody has read its cryptography yet."; fi
 # The commit's time on every file and folder, whatever the clock said when it was staged.
 find "$r" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 # It draws through Vulkan alone: Mesa's drivers have one that needs no graphics card. What it links, by the distribution's own tool; and what it calls by name or asks over D-Bus.

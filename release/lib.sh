@@ -33,9 +33,18 @@ export VB_KIND VB_VERSION VB_BUILD
 vb_release() { [ "$VB_KIND" = release ]; }
 
 # Names a release build may not carry: the labs' and the released app's.
-vb_lab() { # VALUE: true if it is a lab's or the released app's
+# REPLACES_RELEASED=yes, set by the owner alone (decision 74): this build takes the released app's place, so the released app's names are the ones
+# wanted and are let through. Without it they are refused (decision 73: separate apps). A lab's name is refused always.
+vb_replaces() { [ "${REPLACES_RELEASED:-}" = yes ]; }
+# VULTI_REVIEWED=yes, set by the owner alone, after a cryptographer's sign-off: the words "an experiment, for test vaults" leave a release build's
+# package texts. Without it they stay.
+vb_reviewed() { vb_release && [ "${VULTI_REVIEWED:-}" = yes ]; }
+vb_lab() { # VALUE: true if it is a lab's or (unless this build replaces it) the released app's
     case $1 in
         *[Ss]creens*|*.lab|*.lab.*|*[Pp]review*|*.probe*|*.test|*.test.*|*ondevice*|*restoremac*|*243DQ8379V*) return 0 ;;
+    esac
+    ! vb_replaces || return 1
+    case $1 in
         org.vulti.app|org.vulti.app.*|org.vulti.mac|org.vulti.mac.*|group.org.vulti.app.*|*.org.vulti.shared|com.vulti.app|com.vulti.host|vulti@vulti.app|vulti|Vulti|org.vulti.desktop*) return 0 ;;
         lpoabbcehnneneflmhfkmfahdhieedgm|cdjidhmjomifpbpcpkfaafcplpjeffge|6[fF]3[bB]1[dD]2[eE]-*) return 0 ;;
     esac
@@ -45,7 +54,7 @@ vb_id() { # NAME LAB-VALUE [what it is]
     eval "v=\${$1:-}"
     if vb_release; then
         [ -n "$v" ] || vb_die "$1 is not set${3:+ ($3)}. A release build takes every name from the environment: release/README.md"
-        vb_lab "$v" && vb_die "$1=$v is a lab's name or the released app's; a release build has its own (decision 73)"
+        vb_lab "$v" && vb_die "$1=$v is a lab's name or the released app's; a release build has its own (decision 73), or says REPLACES_RELEASED=yes (decision 74)"
     else
         [ -n "$v" ] || v=$2
     fi

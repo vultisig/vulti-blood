@@ -20,7 +20,9 @@ def needles(platform):
     for l in (here / "forbidden.tsv").read_text().splitlines():
         if not l.strip() or l.startswith("#"): continue
         where, needle, what, at, only = (l.split("\t") + ["", "", ""])[:5]
-        if where != "all" and platform not in where.split(","): continue
+        if where == "reviewed" and os.environ.get("VULTI_REVIEWED") != "yes": continue
+        if where == "separate" and os.environ.get("REPLACES_RELEASED") == "yes": continue
+        if where not in ("all", "reviewed", "separate") and platform not in where.split(","): continue
         b = needle.encode().decode("unicode_escape").encode("latin-1")
         out.append((needle, what, [b, b.decode("utf-8", "replace").encode("utf-16-le")], set(only.split(":")[0].replace(" ", "").split(",")) - {""}))
     return out
