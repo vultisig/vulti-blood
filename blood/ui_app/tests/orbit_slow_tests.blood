@@ -1,0 +1,36 @@
+namespace app
+
+test "the orbit turns and comes to rest also where a frame takes longer than it should" {
+    // 60 Hz, a slow phone, an emulator.
+    for gap in [16666667u64, 200000000, 600000000] {
+        let s = App.new(app.words.Words.english())
+        s.screen = .Locked
+        let (now, frames) = (1000000000u64, 0u64)
+        while s.motion_active() && frames < 1000 { s.advance_motion(now); now += gap; frames += 1 }
+        assert frames < 1000 && s.orbit.seconds > 0.9
+    }
+}
+
+test "coming back to the app turns the orbit again, on Home alone" {
+    let s = App.new(app.words.Words.english())
+    s.screen = .Locked
+    s.orbit.left = 0.0
+    assert !s.motion_active()
+    s.shown_again()
+    assert s.motion_active()
+    s.orbit.left = 0.0
+    s.screen = .Scanning
+    s.shown_again()
+    s.screen = .Locked
+    assert !s.motion_active()
+}
+
+test "the pages' drawings and Help run also on slow frames" {
+    let (c, now) = (IntroClock {}, 1000000000u64)
+    for _ in 0..40 { c.advance(.Choose, now); now += 400000000 }
+    assert c.seconds == 1.25
+    let p = app.system.Playback { count: 1 }
+    now = 1000000000
+    for _ in 0..80 { p.advance(now); now += 400000000 }
+    assert !p.running()
+}
