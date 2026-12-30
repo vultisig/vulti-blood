@@ -36,7 +36,7 @@ if [ -e "$res/words.pack" ] || [ -L "$res/words.pack" ]; then
 fi
 python3 -B "$here/../../blood/i18n/pack.py" --check "$o/share/$name"
 # The browser extension, which the app puts where the browsers can load it (../ui_shell/on_linux/browsers_linux.blood): what mac/ui-shell/extension/own.py made, and no other.
-test -f "$res/extension/manifest.json" || { echo "missing extension folder: own.py make <extension of vultisig/vulti> $res/extension" >&2; exit 1; }
+test -f "$res/extension/manifest.json" || { echo "missing extension folder: python3 mac/ui-shell/extension/own.py make $res/extension" >&2; exit 1; }
 mkdir "$t/of"; cp -RL "$res/extension" "$t/of/BrowserExtension"; python3 -B "$here/../../mac/ui-shell/extension/own.py" check "$t/of"
 cp -R "$t/of/BrowserExtension" "$o/share/$name/extension"
 f=$here/files
