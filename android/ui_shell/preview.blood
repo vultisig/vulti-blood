@@ -200,8 +200,16 @@ fn PreviewZoom.update(mut z: PreviewZoom, ratio: f32, pan: [u8], x: f32, y: f32,
     z.gesture(false, ratio, x, y, pan_delta(pan, 0), pan_delta(pan, 4), w, h)
 }
 
-fn preview_image(mut v: ui.View<Msg>, size: ui.Size, image: ui.ImageId, z: PreviewZoom, title: str) {
-    zoom_image(mut v, "zoom", size, image, z, title)
+// The sheet can be reused before its next frame. Only a displayed
+// upload from the same preview request can own the pinch.
+fn preview_zoom_key(key: str) -> str { "zoom-$key" }
+
+fn preview_zoom_live(s: App) -> bool {
+    let p = s.items.preview
+    if !s.window || s.screen != .Unlocked || s.items.busy || s.asked_over() || s.items.eye.sheet().is_some() ||
+        s.menu != 0 || s.items.rows.menu.is_some() || (p.kind != .Image && p.kind != .Pdf) || !preview_current(s, p.key) { return false }
+    for image in s.items.pictures.have { if image.key == p.key { return true } }
+    false
 }
 
 // The shared footer is 64 dp high with 20 dp padding on both sides.
@@ -281,7 +289,7 @@ fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         for image in s.items.pictures.have {
             if image.key != key { continue }
             let size = fitted(image, room, 4096.0)
-            preview_image(mut v, size, image.id, p.zoom, title)
+            zoom_image(mut v, preview_zoom_key(p.key), size, image.id, p.zoom, title)
             return
         }
         app.look.wrap(mut v, "status", s.t(if s.items.pictures.asked.contains(key) { "Working…" } else { "No preview. Use Export" }), s.preview_body_pt, c.dim)
