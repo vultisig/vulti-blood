@@ -240,7 +240,7 @@ fn phone_menu_heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>, source: ui.
         let all = row_flat(f.s)
         for i in 0..all.len() {
             if all[i].on && all[i].msg.is_some() {
-                reply.focus(f.s.row_choice_id(i, all[i].msg))
+                reply.focus(f.s.row_choice_id(i, all[i]))
                 break
             }
         }
