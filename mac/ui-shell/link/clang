@@ -7,6 +7,8 @@
 # With VB_SHIP=<object>, which app.sh sets, the program is linked with that object, so without the tests' driver; with VB_DRIVER=<file> too, the very same
 # objects are linked a second time, without it, into that file: the program with the driver. VB_MAP=<file>: the linker's map, and <file>.driver of the second.
 # VB_OBJECTS=<folder>: what both were linked from is copied there (same.py).
+# VB_LIBRARY_WITH=<object>: a library (mac/ext/one/build.sh) is linked with that object too. What nobody calls by name, as a class of Objective-C, comes in no other way.
+[ -z "${VB_LIBRARY_WITH:-}" ] || for a in "$@"; do case "$a" in -shared|-dynamiclib) exec /usr/bin/clang "$VB_LIBRARY_WITH" "$@" ;; esac; done
 for a in "$@"; do case "$a" in -c|-E|-S|-fsyntax-only|--version|-v|-dumpversion|-print*|-shared|-dynamiclib|-bundle) exec /usr/bin/clang "$@" ;; esac; done
 link() { /usr/bin/clang "$@" -Wl,-no_function_starts -Wl,-objc_stubs_small -Wl,-no_exported_symbols; }
 if [ -n "${VB_OBJECTS:-}" ]; then
