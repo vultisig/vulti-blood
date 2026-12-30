@@ -1,25 +1,25 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main 1d6b8b27 (2026-12-30T08:30:53+00:00); do not edit. The bar is point 4 of `BRIEF.md`. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main 85b7c870 (2026-12-30T08:42:18+00:00); do not edit. The bar is point 4 of `BRIEF.md`. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. ❔ nobody has shown it. A red from the reviews of 30 December was seen at `c513f7a1`; main has moved since and nobody has reviewed or rerun it.
 
-**0 green, 51 red, 81 unknown.**
+**0 green, 55 red, 77 unknown.**
 
 | Platform | F | U | S | T | C | P | L | M | H | R | D | Rows built / fully evidenced |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Mac | 🔴 | ❔ | 🔴 | ❔ | ❔ | 🔴 | 🔴 | 🔴 | ❔ | 🔴 | 🔴 | 204 / 0 of 219 |
 | iPhone | 🔴 | ❔ | 🔴 | 🔴 | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | 6 / 0 of 201 |
 | Apple Watch | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | 0 / 0 of 10 |
-| Android | 🔴 | ❔ | 🔴 | 🔴 | ❔ | ❔ | ❔ | 🔴 | 🔴 | ❔ | 🔴 | 7 / 0 of 196 |
-| Wear | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | ❔ | 🔴 | 0 / 0 of 10 |
-| Windows | 🔴 | ❔ | 🔴 | 🔴 | ❔ | 🔴 | ❔ | 🔴 | 🔴 | ❔ | 🔴 | 2 / 0 of 204 |
+| Android | 🔴 | ❔ | 🔴 | 🔴 | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | 7 / 0 of 196 |
+| Wear | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | 0 / 0 of 10 |
+| Windows | 🔴 | ❔ | 🔴 | 🔴 | ❔ | 🔴 | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | 2 / 0 of 204 |
 | Linux | 🔴 | ❔ | 🔴 | 🔴 | ❔ | 🔴 | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | 10 / 0 of 203 |
 | Safari ext. | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 0 / 0 of 30 |
 | Chrome ext. | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 5 / 0 of 29 |
 | Edge ext. | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 |  |
 | Firefox ext. | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 |  |
-| Web demo | 🔴 | ❔ | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 157 / 0 of 221 |
+| Web demo | 🔴 | ❔ | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | 157 / 0 of 221 |
 
 Columns: **F** features of the releases to 26.9; **U** upgrade, going back, pairing with released; **S** secrets, lock, decoy, no dumps; **T** no stand-in or test door; **C** core = rust, building compiler; **P** speed and size; **L** look as the mac app; **M** massive testing; **H** real hardware; **R** store rules; **D** docs, clean build.
 
@@ -38,7 +38,7 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 | 7 | No stand-in: Android, Linux, Windows (🔴) | The network identity is a plain file | Each platform's key store |
 | 8 | Real hardware: iPhone (🔴), Mac (❔) | Nothing of the newest toolkit or compiler has run on either | The review's Mac list, counts written down |
 | 9 | Features: Android, Linux, Windows, extensions (🔴) | Most rows are only part, or owed | `reports/ledger.md` rows to yes |
-| 10 | Store rules: Mac, iPhone, watch (🔴) | No privacy manifest; iPhone names a private function | The manifests tracked; the toolkit without `__getdirentries64` |
+| 10 | Store rules: every app (🔴) | No privacy manifest (Mac, iPhone), no licence notices, Android unreadable by screen reader, iPhone names a private function | `vulti-wip/review-store` in; manifests tracked; packages carry and show the notices |
 
 ## What each cell rests on
 
@@ -122,10 +122,17 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 
 ### R: Store rules
 
-- 🔴 Mac, iPhone, Apple Watch: no privacy manifest is tracked (no file `PrivacyInfo.xcprivacy`)
+- 🔴 Mac: no privacy manifest; no licence notices; accessibility part (no VoiceOver heard) (`reports/production/store-rules.md` 85b7c870)
 - 🔴 iPhone: names a private function; App Review refuses it (`reports/review-2026-12-30/fork.md` cb3addcd)
+- 🔴 iPhone: no manifest, no notices, a permission text missing; no VoiceOver run (`reports/production/store-rules.md` 85b7c870)
+- 🔴 Apple Watch: manifest and texts as released; no notices (`reports/production/store-rules.md` 85b7c870)
+- 🔴 Android: accessibility fails (no reader tree on phone); no notices (`reports/production/store-rules.md` 85b7c870)
+- 🔴 Wear: no notices (`reports/production/store-rules.md` 85b7c870)
+- 🔴 Windows: no third-party notices; Narrator never tried (`reports/production/store-rules.md` 85b7c870)
 - 🔴 Linux: notices do not name two Wayland protocols (`reports/review-2026-12-30/fork.md` cb3addcd)
-- ❔ Android, Wear, Windows, Safari ext., Chrome ext., Edge ext., Firefox ext., Web demo: nobody has shown it
+- 🔴 Linux: notices part; no screen reader heard (AT-SPI 25/25 scripted) (`reports/production/store-rules.md` 85b7c870)
+- ❔ Safari ext., Chrome ext., Edge ext., Firefox ext.: licences fine; data form and texts part; popup never tried with a reader (`reports/production/store-rules.md` 85b7c870)
+- 🔴 Web demo: licence file has one licence only (`reports/production/store-rules.md` 85b7c870)
 
 ### D: Docs, clean build
 
