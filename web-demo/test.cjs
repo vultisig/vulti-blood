@@ -361,8 +361,8 @@ async function three(t) {
   const { p, click, type, until, dev, shot } = t
   const requests = async () => (await p.evaluate(() => performance.getEntriesByType('resource').length))
   const before = await requests()
-  check('Add a phone stands at the top, in the row and under the watch', await p.evaluate(() => ['morephone', 'ghost', 'more'].every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 40 && r.bottom < innerHeight })))
-  await p.click('#ghost'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
+  if (!APP) check('Add a phone stands at the top, in the row and under the watch', await p.evaluate(() => ['morephone', 'ghost', 'more'].every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 40 && r.bottom < innerHeight })))
+  await p.click(APP ? '#morephone' : '#ghost'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
   check('Add a phone: a second one, with the app\'s first page', (await dev('phone2', 'text')).includes('Add vault') && await p.textContent('#more') === 'Remove Phone 2')
   await p.waitForTimeout(300); check('it is told', /Phone 2 is there/.test(await p.textContent('#news')), await p.textContent('#news'))
   check('all are whole in the window\'s width', await p.evaluate(() => [...document.querySelectorAll('.device:not([hidden])')].every(d => { const r = d.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth })))
@@ -385,13 +385,13 @@ async function three(t) {
   await pair(t, 'laptop', 'phone', 'Trio'); await pair(t, 'laptop', 'phone2', 'Trio'); await pair(t, 'phone', 'phone2', 'Trio'); await pair(t, 'phone2', 'laptop', 'Trio')
   // The vault's third part is lost with the phone; the two others go on.
   const gone = p.waitForFunction(() => document.getElementById('news').textContent.includes('Phone 2 is gone'), null, { timeout: 8000 }).then(() => true, () => false)
-  await p.click('#more'); await p.waitForFunction(() => !demo.all.phone2)
+  await p.click('#morephone'); await p.waitForFunction(() => !demo.all.phone2)
   check('Remove: the phone is gone, and it is told', await gone && await p.evaluate(() => document.getElementById('phone2').hidden) && await p.textContent('#more') === 'Add a phone')
   await p.waitForFunction(() => !demo.all.laptop.said.nodes.some(n => /Linked to.*Phone 2/.test(n.text)), null, { timeout: 15000 }); check('the laptop no longer says it is linked to it', true)
   await click('laptop', 'Lock'); await until('laptop', 'locked | '); await p.waitForTimeout(1300)
   await click('laptop', 'Unlock'); if (!(await dev('laptop', 'code'))) { await click('laptop', 'Vault name'); await type('Trio'); await click('laptop', 'Unlock') }
   await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('laptop', 'unlocked | '); check('the two that are left still open it', await dev('laptop', 'entries') === 2)
-  await p.click('#more'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
+  await p.click('#morephone'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
   check('Add again: a new phone, which knows nothing of the vault', !(await dev('phone2', 'vault')) && (await dev('phone2', 'text')).includes('Add vault'))
   await p.click('#restart'); await p.waitForFunction(() => demo.ready && demo.all.phone.said.screen)
   check('Restart demo: one phone again', await p.evaluate(() => !demo.all.phone2 && document.getElementById('phone2').hidden))
@@ -419,7 +419,7 @@ async function later(t) {
   await until('phone2', 'Linked to', 20000); await save(t, 'phone', 'fjord.example'); await until('phone2', 'fjord.example', 20000); await until('laptop', 'fjord.example', 20000); check('a new login arrives on both others', true)
   await pair(t, 'laptop', 'phone', 'Duo'); await pair(t, 'laptop', 'phone2', 'Duo'); await pair(t, 'phone2', 'phone', 'Duo')
   // Phone 2 is lost, and a new one takes its place.
-  await p.click('#more'); await p.waitForFunction(() => !demo.all.phone2); await p.click('#more'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
+  await p.click('#morephone'); await p.waitForFunction(() => !demo.all.phone2); await p.click('#morephone'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
   await click('phone', 'Lock'); await until('phone', 'locked | '); await p.waitForTimeout(1300); await click('laptop', 'Unlock'); if (!(await dev('laptop', 'code'))) { await click('laptop', 'Vault name'); await type('Duo'); await click('laptop', 'Unlock') }
   await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('laptop', 'unlocked | ')
   await click('laptop', 'Settings'); await click('laptop', 'Devices and activity'); await until('laptop', 'Replaces a lost device'); await click('laptop', 'Add device'); await p.waitForTimeout(800); console.log('     replace:', (await dev('laptop', 'text')).slice(0, 400))
@@ -491,7 +491,7 @@ async function guided(t) {
   if (t.phone) check('one device at a time', await p.evaluate(() => [...document.querySelectorAll('.device')].filter(d => d.offsetWidth).length) === 1)
 }
 
-const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('./around.cjs')({ check, save, holdUp })
+const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('./around.cjs')({ check, save, holdUp, APP })
 
 ;(async () => {
   const server = http.createServer((q, r) => { const f = process.env.WASM && q.url.startsWith('/demo.wasm') ? process.env.WASM : path.join(HERE, path.normalize(q.url.split('?')[0])); if ((!f.startsWith(HERE) && f !== process.env.WASM) || !fs.existsSync(f)) { r.statusCode = 404; return r.end() }; r.setHeader('content-type', TYPES[path.extname(f)] || 'text/plain'); r.end(fs.readFileSync(f)) })

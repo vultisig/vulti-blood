@@ -1,9 +1,9 @@
 // The module lives here, beside the page: whatever it computes, the page goes on. All devices are in one instance, for they share
 // its memory and speak to one another in it. A key is hidden in a picture by workers of their own (hiding.js).
-import { start, speak } from './machine.js?v=27c00417'
-import { keepHelp, keepText, work } from './jobs.js?v=27c00417'
-import { gather, hide } from './hiding.js?v=27c00417'
-import { store } from './keep.js?v=27c00417'
+import { start, speak } from './machine.js?v=ba794900'
+import { keepHelp, keepText, work } from './jobs.js?v=ba794900'
+import { gather, hide } from './hiding.js?v=ba794900'
+import { store } from './keep.js?v=ba794900'
 
 const say = (what, more, move) => postMessage({ what, ...more }, move || [])
 const devs = {}
@@ -79,7 +79,7 @@ async function table(to) {
   return out
 }
 async function texts() {
-  const get = async f => { const r = await fetch(f + '?v=27c00417'); if (!r.ok) throw Error(f); return r.arrayBuffer() }
+  const get = async f => { const r = await fetch(f + '?v=ba794900'); if (!r.ok) throw Error(f); return r.arrayBuffer() }
   const [pack, help] = await Promise.all([get('words.pack'), get('help.json')])
   words = pack
   keepHelp(help)
@@ -103,14 +103,14 @@ const DO = {
   async open({ dark, still, few, sizes, canvases, keeps }) {
     for (const key in devs) { devs[key].stop(); clearTimeout(devs[key].soon); delete devs[key]; delete pushed[key] }
     machine?.close(); machine = null; disks = null
-    module ||= await compiled('demo.wasm?v=27c00417')
+    module ||= await compiled('demo.wasm?v=ba794900')
     machine = await start(module)
     looks = { dark, still }; language = null
     for (const [key, name] of [['laptop', 'Laptop'], ['phone', 'Phone'], ['watch', '']]) add(key, name, sizes[key], canvases[key])
     const had = keeps ? await recall() : []
     texting ||= texts().catch(e => { console.warn('words:', e.message); texting = null })
     // The helpers come after the first picture, and are all there from then on: nothing is asked of the network later.
-    team ||= compiled('hide.wasm?v=27c00417').then(m => gather(m, few)).catch(e => { console.warn('helpers:', e.message); team = null; return 0 })
+    team ||= compiled('hide.wasm?v=ba794900').then(m => gather(m, few)).catch(e => { console.warn('helpers:', e.message); team = null; return 0 })
     return had
   },
   /// One more app beside the others, on the same bus.

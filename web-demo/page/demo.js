@@ -1,7 +1,8 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=27c00417'
-import { samples } from './samples.js?v=27c00417'
-import { programs } from './programs.js?v=27c00417'
+import { around } from './around.js?v=ba794900'
+import { samples } from './samples.js?v=ba794900'
+import { programs } from './programs.js?v=ba794900'
+import { zip, unzip } from './zip.js?v=ba794900'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12, action: 17 }
 const SHOW_MENU = 6
 
@@ -52,7 +53,7 @@ function stopped(e) {
   dead = true
   console.error(e)
   $('loading').hidden = false
-  $('loading').textContent = 'The demo stopped. Press Restart demo.'
+  $('loading').textContent = APP ? 'The app stopped. Load the page again: what it kept is still there.' : 'The demo stopped. Press Restart demo.'
 }
 
 /// A canvas is given to a worker once: each run, and each phone that is added, has a new one.
@@ -68,8 +69,9 @@ function fresh(id) {
 
 async function open() {
   const mine = ++run
+  opened = false
   try {
-    worker ||= new Worker('worker.js?v=27c00417', { type: 'module' })
+    worker ||= new Worker('worker.js?v=ba794900', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -83,14 +85,16 @@ async function open() {
       else if (m.what === 'clip') copied(d, m.text, m.ms)
       else if (m.what === 'touch') note(d, 'Fingerprint: yes', 1500, '<path d="M6 11a6 6 0 0 1 12 0v2M9 20c1-2.500 1-5 1-8a2 2 0 0 1 4 0c0 3.500 0 6-1.500 9M6 17c.6-1.700.700-3.500.700-5M17.300 17c-.200 1-.500 2-.9 3"/>')
     }
+    if (APP && !await alone()) { $('loading').textContent = 'The app is open in another tab of this browser. Close it there, then load this page again.'; return }
+    if (mine !== run) return
     const sizes = {}, canvases = {}
     for (const id of ['laptop', 'phone', 'watch']) {
       canvases[id] = fresh(id)
       sizes[id] = SIZE[id](small.matches)
     }
-    if (APP && !await alone()) { $('loading').textContent = 'The app is open in another tab of this browser. Close it there, then load this page again.'; return }
     const had = await ask(null, 'open', { dark: isDark(), still: still.matches, few: matchMedia('(pointer: coarse)').matches, sizes, canvases, keeps: APP }, Object.values(canvases))
     if (mine !== run) return
+    opened = true
     if (APP && had.some(k => k !== 'laptop')) phones(true)
     marks.started ||= performance.now()
     for (const id in all) { all[id].box.hidden = false; hands(all[id]) }
@@ -118,7 +122,7 @@ async function open() {
 // ---- the app's page: what is kept, the phones, and all of it deleted
 
 /// One tab at a time: two would write over each other's vaults.
-let lone = null
+let lone = null, opened = false
 const alone = () => lone ||= !navigator.locks ? Promise.resolve(true) : new Promise(y => navigator.locks.request('vulti-blood-wasm', { ifAvailable: true }, lock => { y(!!lock); if (!lock) { lone = null; return } return new Promise(() => {}) }).catch(() => y(true)))
 function keeping({ on, why, none }) {
   if (!$('kept')) return
@@ -129,6 +133,7 @@ function keeping({ on, why, none }) {
 function phones(on) {
   two = on; document.body.classList.toggle('two', on)
   $('phones').textContent = on ? 'Hide the phones' : 'Show a phone'; $('phones').setAttribute('aria-expanded', on)
+  if (!on) front('laptop')
   drawn = drawn && drawn + '.'; fit(); look()
 }
 /// To the person's disk: a page inside another may not download by itself, and is given a way (claude.use) or none.
@@ -136,7 +141,9 @@ let saver = null
 async function hand(d, x) {
   saver ||= Promise.resolve(window.claude?.use?.('downloads')).catch(() => null)
   const way = window.claude?.use ? await saver : null
-  if (way) { try { await way.save({ filename: x.name, data: new Blob([x.bytes], { type: x.type }) }) } catch { if (d) note(d, 'Not downloaded: it is below, under "Saved by the app"', 4000); return false } } else Object.assign(document.createElement('a'), { href: x.url, download: x.name }).click()
+  // It takes files of known kinds alone: the app's backup goes in a ZIP.
+  const packed = way && !/\.(gif|png|jpe?g|webp|mp4|webm|txt|json|md|docx|pptx|epub|csv|html|svg|pdf|xlsx|zip|ics|mp3|m4a|tiff?)$/i.test(x.name)
+  if (way) { try { await way.save(packed ? { filename: x.name + '.zip', data: zip(x.name, x.bytes) } : { filename: x.name, data: new Blob([x.bytes], { type: x.type }) }) } catch (e) { console.info('save:', e?.code || e?.message); if (d) note(d, 'Not downloaded: it is below, under "Saved by the app"', 4000); return false } } else Object.assign(document.createElement('a'), { href: x.url, download: x.name }).click()
   return true
 }
 
@@ -189,7 +196,8 @@ $('ghost').onclick = () => second(true)
 for (const id of ['more', 'ghost']) $(id).onpointerdown = $(id).onmousedown = e => e.preventDefault()
 
 function fit() {
-  if (!all.watch || !worker) return
+  // A frame may be resized while the module is on its way: the devices are not there yet, and are fitted as soon as they are.
+  if (!all.watch || !worker || !opened) return
   if (APP) return Promise.all(Object.keys(all).map(id => {
     const d = all[id], [w, h] = SIZE[id](small.matches), z = id === 'laptop' ? Math.min(1, ($('stage').clientWidth || w) / w) : id === 'help' || id === 'fill' ? 1 : phoneScale()
     d.screen.style.width = w * z + 'px'; d.screen.style.height = h * z + 'px'; d.width = w; d.height = h
@@ -511,7 +519,11 @@ function stock() {
   if (at) $('shelf').querySelector(`[data-give="${at}"]`)?.focus()
 }
 const MOST = 64 << 20
-const file = async (f, path = f.name) => ({ name: f.name, path, type: f.type || TYPES[f.name.split('.').pop().toLowerCase()] || '', bytes: await f.arrayBuffer() })
+const file = async (f, path = f.name) => {
+  const bytes = await f.arrayBuffer(), inside = /\.vultibackup(?: ?\(\d+\))?\.zip$/i.test(f.name) && unzip(bytes)
+  if (inside) return { name: inside.name, path: path.slice(0, path.length - f.name.length) + inside.name, type: '', bytes: inside.bytes }
+  return { name: f.name, path, type: f.type || TYPES[f.name.split('.').pop().toLowerCase()] || '', bytes }
+}
 /// The files of a folder that was dropped, each with its path in it; the app leaves out more than 200 itself.
 async function within(entry, at, out) {
   if (out.length > 200 || entry.name.startsWith('.')) return
@@ -559,7 +571,7 @@ addEventListener('drop', async e => {
     const found = []
     if (items.length) for (const i of items) await within(i, '', found); else for (const f of plain) found.push([f, f.name])
     if (!found.length) { note(d, 'That holds no file', 1800); return }
-    if (found.some(([f]) => f.size > MOST)) { note(d, 'Too large for the demo', 1800); return }
+    if (found.some(([f]) => f.size > MOST)) { note(d, 'Larger than 64 MB', 1800); return }
     const got = await Promise.all(found.map(([f, path]) => file(f, path)))
     if (all[d.key] === d) land(d, got, at)
   } catch (x) { console.info('drop:', x.message); note(d, 'The browser could not read it', 1800) }

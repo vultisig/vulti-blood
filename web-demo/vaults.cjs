@@ -74,7 +74,7 @@ module.exports = ({ check, save, holdUp }) => {
     for (const d of [o, start]) { await t.click(d, 'Saved on my other device'); await at(t, d, 'unlocked') }
     await first(t, start, 'jade.example', o)
     // A new phone joins the vault that is there.
-    await t.p.click('#more'); await t.p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
+    await t.p.click('#morephone'); await t.p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
     await t.settings(start); await t.click(start, 'Devices and activity'); await t.click(start, 'Add device'); await t.until(start, 'Scan with your other device'); await code(t, start); await t.p.waitForTimeout(500); await holdUp(t.p, o)
     await t.until(start, 'Now scan with the new device'); await code(t, start); await t.p.waitForTimeout(500); await holdUp(t.p, 'phone2')
     for (const d of [start, o, 'phone2']) await at(t, d, 'unlocked', 30000)
@@ -85,7 +85,7 @@ module.exports = ({ check, save, holdUp }) => {
   }
   /// Three devices, and any two open it.
   const three = start => async t => {
-    await t.p.click('#more'); await t.p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
+    await t.p.click('#morephone'); await t.p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
     const rest = ['laptop', 'phone', 'phone2'].filter(d => d !== start)
     await begin(t, start, 'This computer and two phones', 'Trio')
     await at(t, start, 'setup2'); await code(t, start); await t.p.waitForTimeout(400); await holdUp(t.p, rest[0])
@@ -178,7 +178,9 @@ module.exports = ({ check, save, holdUp }) => {
     await t.settings(d); await t.click(d, 'Backup and export'); const file = await down('Save encrypted backup', /backup/i)
     await p.click('#restart'); await p.click('#surely'); await p.waitForFunction(() => demo.ready && demo.all.laptop.said.screen && !demo.all.laptop.vault, null, { timeout: 30000 }); check('everything is deleted', true)
     await t.click(d, 'Scan'); await at(t, d, 'scanning'); await from('Choose image', a); await at(t, d, 'emergencyopen', 40000); await put(t, d, 'Passphrase', WORDS); await put(t, d, 'Vault name', 'Solo'); await t.click(d, 'Open'); await at(t, d, 'restoreoffer', 25000)
-    await from('Choose backup', file); await at(t, d, 'checkkey'); await from('Choose image', b); await at(t, d, 'emergencyformtrue', 40000); [a, b] = await keys(); await at(t, d, 'unlocked|keepbackup', 30000); await p.waitForTimeout(3000)
+    // As the page gives it where only known kinds of files are handed out: in a ZIP.
+    const zipped = Buffer.from(await p.evaluate(async ([name, b]) => { const { zip } = await import(performance.getEntriesByType('resource').map(e => e.name).find(n => n.includes('/zip.js'))); return Array.from(zip(name, Uint8Array.from(atob(b), c => c.charCodeAt(0)))) }, [file.name, file.buffer.toString('base64')]))
+    await from('Choose backup', { name: file.name + '.zip', mimeType: 'application/zip', buffer: zipped }); await at(t, d, 'checkkey'); await from('Choose image', b); await at(t, d, 'emergencyformtrue', 40000); [a, b] = await keys(); await at(t, d, 'unlocked|keepbackup', 30000); await p.waitForTimeout(3000)
     await t.until(d, 'mint.example', 20000); check('had back from the backup and both keys: both logins', await t.dev(d, 'entries') === 2)
     await p.waitForTimeout(1500); await t.again(); await open(b, false); check('and it stays: loaded again, opened with its new picture key', await t.dev(d, 'entries') === 2)
   }

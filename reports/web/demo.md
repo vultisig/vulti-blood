@@ -8,6 +8,26 @@ Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-
 
 **Built from** main at `7d3c5bb1` (the app) and the toolkit at `e83a66ea`, by Blood 0.0.23. No patch of the app is in it. **All 221 features of the released Mac app are in the table at the end:** what works, what is a named stand-in, what a page cannot do.
 
+## The app's own page (decision 79)
+
+`web-demo/page/app.html`: the real app (`blood/ui_app` over the Blood core) fills the page as one device. A phone, and a second one, are put beside it only when somebody asks for them. The warning "An experiment, for test vaults only: do not put real passwords here" stands at the top all the time.
+
+**What is kept.** After each write the device's files and the bytes its keys are made of go into the browser's IndexedDB (`vd_keep`, `kept.blood`; `keep.js`), sealed with AES-GCM under a key the browser makes and does not hand out (`extractable: false`). When the page is loaded again the vault is there, locked, and opens with its key as before. What does not decrypt is not written over: the page says so. One tab at a time (`navigator.locks`). "Delete everything" empties it.
+**What that is not:** a Mac keeps the device's keys in its Secure Enclave; here whoever can use the browser has them, and a script of the same address could use them. No cryptographer has looked at this either. Clearing the browser's data deletes the vault.
+
+| What a browser cannot do | Here |
+|---|---|
+| Pair with real devices, Bluetooth, the network, sync | absent. The phones on the page are the same app and talk inside the page alone |
+| Touch ID, Secure Enclave | STAND-IN: the check always says yes; keys as above |
+| AutoFill, the browser extension, ssh agent, AI agents, menu bar, Quick Look | absent; Settings shows some of them and they have nothing to work with. The page with all the stand-ins (`index.html`) still has them |
+| Camera | a code is read from a picture, or off the other device on the page |
+| Breached passwords | STAND-IN: a list of 20. Text in photos: only the page's own examples |
+| Saving a file | the browser's download. Where the page lies inside another (an artifact) that one asks first, and takes known kinds of files only: the backup goes there in a ZIP (`zip.js`), and is taken back as it is or in the ZIP |
+
+**What is published:** `python3 web-demo/out.py <folder>`: `app.html` as `index.html`, without its own content policy (the host sends one and adds a script of its own), and the languages as JSON. Everything else is `page/`'s, byte for byte.
+
+@@APP
+
 ## What changed on December 30
 
 - **Vaults can be made and saved again.** From `cd545c3b` to `61852d39` they could not: the stand-in for the disk had no `checked_read` and `checked_remove`. All ways to a vault are walked again below.

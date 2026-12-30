@@ -1,6 +1,6 @@
 // What a computer has around the app's window (page/around.js, page/programs.js, blood/web), and the app's features one after another: walks of test.cjs,
 // each by a mouse and a keyboard. `TALK=1`: what the screens said, too.
-module.exports = ({ check, save, holdUp }) => {
+module.exports = ({ check, save, holdUp, APP }) => {
   /// A vault on laptop and phone, open on both.
   async function vault(t, name = 'Around') {
     const { p, click, type, until } = t
@@ -144,6 +144,7 @@ module.exports = ({ check, save, holdUp }) => {
       const { p, shot } = t, { go, put, sees } = more(t)
       await vault(t); await go('laptop', 'Add', 'Login'); await put('laptop', 'Site', 'code.example'); await go('laptop', 'Scan QR code'); await p.waitForSelector('#laptop .camera'); await p.waitForTimeout(300); await shot('sheet')
       await p.click('.camera button:has-text("Show it")'); await sees('a 2FA code by the camera', 'laptop', /seconds? left/); await p.waitForTimeout(600); check('and the camera is off', await p.locator('.camera').count() === 0); await go('laptop', 'Cancel')
+      if (APP) return // The rest is by the page's buttons for what a system says.
       await play(t, 'Refuse the camera'); await go('laptop', 'Add', 'Wi-Fi', 'Scan'); await sees('refused, the app says so', 'laptop', /not allowed to use the camera/); await go('laptop', 'Open Camera Settings'); await p.waitForTimeout(400); await go('laptop', 'Cancel'); await go('laptop', 'Scan'); await p.click('.camera button:has-text("Show it")'); await sees('allowed again: a Wi-Fi network by its code', 'laptop', /Harbour Cafe/); await go('laptop', 'Save'); await sees('and its code to show', 'laptop', /Show QR|QR code/)
       await play(t, 'Open a 2FA link'); await sees('an otpauth link opened on the computer', 'laptop', /Example/)
     },
@@ -317,6 +318,9 @@ module.exports = ({ check, save, holdUp }) => {
       await p.click('#restart'); await p.click('#surenot'); check('Cancel deletes nothing', await dev('laptop', 'open'))
       await p.click('#restart'); await p.click('#surely'); await p.waitForFunction(() => demo.ready && demo.all.laptop.said.screen && !demo.all.laptop.vault, null, { timeout: 30000 }); check('Delete everything: no vault', /Add vault/.test(await dev('laptop', 'text')))
       await p.waitForTimeout(800); await t.again(); check('nor after the page is loaded again', !(await dev('laptop', 'vault')) && !(await dev('phone', 'vault')))
+      // The frame that holds the page changes its size while the module is still on its way.
+      const size = p.viewportSize(), slow = t.again(); for (let i = 0; i < 40; i++) { await p.setViewportSize({ width: size.width - i % 2 * 60, height: size.height }).catch(() => {}); await p.waitForTimeout(15) } await slow; await p.setViewportSize(size); await p.waitForTimeout(500); t.reloaded()
+      check('resized while it starts, it runs all the same', await p.locator('#loading').isHidden())
       const q = await p.context().newPage(); await q.goto(p.url()); await q.waitForFunction(() => /another tab/.test(document.getElementById('loading').textContent), null, { timeout: 15000 }); check('a second tab is told that the app is open already', true); await q.close(); t.reloaded()
     },
     /// What somebody does who tries the app (reports/production/try-it.md): a vault, a login, lock, unlock, find it; and the page loaded again.
@@ -385,7 +389,7 @@ module.exports = ({ check, save, holdUp }) => {
       const { p, dev, shot } = t
       const was = await dev('laptop', 'text'), seen = new Set([was])
       for (const l of ['de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt-BR', 'zh-Hans']) { await p.selectOption('#tongue', l); await p.waitForFunction(s => demo.all.laptop.tree().nodes.map(n => n.text).join() !== s, was, { timeout: 5000 }); await p.waitForTimeout(500); seen.add(await dev('laptop', 'text')); if (l === 'de' || l === 'ja') await shot(l) }
-      check('eleven languages, each its own', seen.size === 11); await p.selectOption('#tongue', 'de'); await p.waitForTimeout(500); await p.click('#show'); await p.waitForFunction(() => demo.all.laptop.code, null, { timeout: 20000 }); check('Show me finds its buttons in German', true)
+      check('eleven languages, each its own', seen.size === 11); if (APP) return; await p.selectOption('#tongue', 'de'); await p.waitForTimeout(500); await p.click('#show'); await p.waitForFunction(() => demo.all.laptop.code, null, { timeout: 20000 }); check('Show me finds its buttons in German', true)
       await p.waitForFunction(() => !document.getElementById('show').disabled); await p.click('#show'); await p.waitForFunction(() => /emergency/.test(demo.all.phone.said.screen), null, { timeout: 20000 }); check('and the phone is held up', true)
     },
   }

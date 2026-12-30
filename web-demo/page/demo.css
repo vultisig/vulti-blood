@@ -151,7 +151,10 @@ footer { padding: 14px 20px 22px; max-width: 900px; margin: 0 auto; font-size: 1
 [data-mode=app] h1 small { font-weight: 500; color: var(--muted); }
 [data-mode=app] #plain b { color: var(--text); }
 [data-mode=app] #kept.bad { color: #b3261e; font-weight: 600; }
-[data-mode=app] :is(#guide, #around, #programs, #watch, #ghost, #more, #fill, #tabs) { display: none !important; }
+[data-mode=app] :is(#guide, #around, #programs, #watch, #ghost, #more, #fill, #tabs [data-to=watch]) { display: none !important; }
+[data-mode=app]:not(.two) #tabs { display: none !important; }
+[data-mode=app] #tabs { margin: 6px 14px; }
+[data-mode=app] h1 { white-space: nowrap; }
 [data-mode=app]:not(.two) :is(#phone, #phone2, #morephone) { display: none !important; }
 [data-mode=app] #stage { gap: 18px; padding: 0; align-items: flex-start; flex-wrap: nowrap; min-height: 560px; }
 [data-mode=app] #side { display: none; }
@@ -165,4 +168,9 @@ footer { padding: 14px 20px 22px; max-width: 900px; margin: 0 auto; font-size: 1
 #sure { margin: auto; max-width: 440px; border: 1px solid var(--line); border-radius: 14px; padding: 20px; background: var(--panel); color: var(--text); }
 #sure::backdrop { background: rgb(0 0 0 / .45); }
 #sure p { margin-top: 10px; } #sure .acts { display: flex; gap: 8px; }
-@media (max-width: 820px) { [data-mode=app] #stage { flex-wrap: wrap; justify-content: center; } }
+@media (max-width: 820px) {
+  [data-mode=app] #stage { flex-wrap: wrap; justify-content: center; }
+  [data-mode=app] header label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  [data-mode=app] header { gap: 6px 8px; }
+  [data-mode=app] header button { padding: 6px 10px; }
+}
