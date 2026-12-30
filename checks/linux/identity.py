@@ -1,6 +1,6 @@
 #!/usr/bin/env python3.12
 """Where the Linux app keeps the network's identity: in the system's keyring, and in no file.     identity.py PROGRAM
-PROGRAM: the Linux app, built. On a bus and in a home of its own; it needs no display, since the identity is read before there is a window: the app
+PROGRAM: the Linux app, built. On a bus, in a home and in a network of its own (nothing is in it: a test must not reach a public relay); it needs no display, since the identity is read before there is a window: the app
 says on a terminal that it has none, and is ended then. A stand-in for the keyring, which speaks plainly and shows what it was asked: python3-dbus and python3-gi. Made-up words alone.
 The real GNOME keyring is services.py's. Exit 1: something is not so."""
 import os, pty, select, subprocess as sp, sys, tempfile, time
@@ -71,7 +71,7 @@ def run(how, item, file, wait=15):
             if how != "none":
                 ring = sp.Popen([sys.executable, __file__, "--service", how, at], stdout=sp.PIPE, env=env); assert ring.stdout.readline() == b"up\n"
             ours, its = pty.openpty(); said, took, t0 = b"", None, time.time()
-            p = sp.Popen([app], env=env, stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=its); os.close(its)
+            p = sp.Popen(["unshare", "--net" if os.geteuid() == 0 else "-rn", app], env=env, stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=its); os.close(its)
             while time.time() - t0 < wait and took is None:
                 if not select.select([ours], [], [], 0.2)[0]: continue
                 try: said += os.read(ours, 4096)
