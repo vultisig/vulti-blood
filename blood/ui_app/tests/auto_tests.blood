@@ -438,8 +438,11 @@ test "where the devices are: said at an unlock and in a session's first message,
 
 test "an address of iroh's alone is one, for the wasm app and an Apple device whose tailcat is not up have no other" {
     let long = "tc${"x".repeat(598)}"
-    for good in ["tcA", "vn${"ab".repeat(32)},https://relay.example/", long.clone()] { assert app.addresses.is_address(good) }
-    for bad in ["", "ab", "xvn1", "Vn1", "${long}x"] { assert !app.addresses.is_address(bad) }
+    for iroh in [true, false] {
+        for good in ["tcA", long.clone()] { assert app.addresses.counts(good, iroh) }
+        for bad in ["", "ab", "xvn1", "Vn1", "${long}x"] { assert !app.addresses.counts(bad, iroh) }
+        assert app.addresses.counts("vn${"ab".repeat(32)},https://relay.example/", iroh) == iroh
+    }
 }
 
 test "addresses: a newer one wins, an older one or one without a time does not, none of this device's own, and nothing that is no address" {
@@ -460,15 +463,20 @@ test "addresses: a newer one wins, an older one or one without a time does not, 
     assert mine.set(1, "tcNew", 0, 10) && mine.stamp(1) == 52 && !mine.set(1, "tcNew", 0, 99) && !mine.set(1, "x", 0, 99) && mine.set(1, "tcNew", 60, 99) && mine.stamp(1) == 60
 }
 
-test "addresses: a released device's comes with an iroh one inside it and goes on whole; an iroh one alone counts too, by the same times" {
+test "addresses: a released device's comes with an iroh one inside it and goes on whole; an iroh one alone counts too, by the same times, and in an app without iroh undoes nothing" {
     let both = "tcpGFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2J2bmN2bng"
     let b = app.addresses.Book {}
     assert b.set(2, both, 50, 60) && b.fields(0) == ("{\"2\":\"$both\"}", .Some("{\"2\":50}"))
     let alone = "vn197f6b23e16c8532c6abc838facd5ea7,https://relay.example./"
     assert !b.hear(app.addresses.Book { tcs: [(2, alone.clone())], at: [(2, 49)] }, 1, [(2, [2])]) && b.of(2) == .Some(both.clone()) && b.stamp(2) == 50
-    assert b.set(2, alone, 70, 80) && b.of(2) == .Some(alone.clone()) && b.stamp(2) == 70
     let m = try { app.link.read(std.bytes.of_str("{\"tcs\":{\"1\":\"vn00,http://x/\",\"2\":\"$both\"}}"))? } catch { app.call.Fault { .. } => { assert false; return } }
-    assert app.addresses.read(m).tcs == [(1u8, "vn00,http://x/"), (2u8, both)]
+    if app.HAS_IROH {
+        assert b.set(2, alone, 70, 80) && b.of(2) == .Some(alone.clone()) && b.stamp(2) == 70
+        assert app.addresses.read(m).tcs == [(1u8, "vn00,http://x/"), (2u8, both)]
+    } else {
+        assert !b.set(2, alone, 70, 80) && b.of(2) == .Some(both.clone()) && b.stamp(2) == 50
+        assert app.addresses.read(m).tcs == [(2u8, both)]
+    }
 }
 
 test "a disk with no room: a copy that was not written is offered again; a save the vault did not take stays where it was made" {
