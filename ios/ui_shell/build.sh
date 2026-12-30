@@ -21,14 +21,15 @@ mkdir -p "$w" "$o"; "$here/workspace.sh" "$w"; ui=$w/pkg/ui
 own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$w/app/core/own_name.blood"; }
 name=$(own NAME) id=$(own PHONE_ID); [ -n "$id" ] || id=$(own ID)
 case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
-[ -n "$name" ] || die "own_name.blood has no name"
+# main.m spells the folder on a phone alone: the simulator's is a trial build, with a trial name.
+[ "$kind" = sim ] || grep -q "Name = @\"$name\"" "$here/main.m" || die "main.m has another name than own_name.blood"
 app="$out/$name.app"
 if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
 (cd "$w" && blood build app --target "$blood" --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
 cc() { xcrun -sdk "$sdk" clang -target "$target" "$@"; }
 if vb_release; then more="$more $w/app/no_switches.c"; fi
 for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" $more; do
-    cc -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra "-DVB_NAME=\"$name\"" -I"$o" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$f" -o "$o/$(basename "${f%.*}").o"
+    cc -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra -I"$o" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$f" -o "$o/$(basename "${f%.*}").o"
 done
 rm -rf "$app"; mkdir -p "$app"
 swiftflags=

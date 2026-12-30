@@ -12,12 +12,7 @@ void vb_drive(BloodView *view);     // drive.m: works the app by a script, in th
 enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12, FindList = 13, PhotoLeft = 14, PhotoRight = 15 };
 
 #if !TARGET_OS_SIMULATOR
-// The app's folder, as own_name.blood's `folder` has it. build.sh gives the name of the workspace it built (release/names.py); ios/lab builds for the
-// installed app's alone.
-#ifndef VB_NAME
-#define VB_NAME "Vulti Blood"
-#endif
-static NSString *const Name = @VB_NAME;
+static NSString *const Name = @"Vulti Blood";
 #endif
 
 // The preview is above Metal. Place the two scanner controls above it too,
