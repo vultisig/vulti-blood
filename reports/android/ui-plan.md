@@ -25,6 +25,29 @@ the initial snapshot. The toolkit can also mark virtual nodes and events
 when a host opts in. The recording host checked the order on API 31–36.
 Decision 55 still limits reader access. TalkBack on hardware remains open.
 
+### Accounts and scrolling on December 30
+
+On Android and iOS a 400 ms hold can open the menu on an Accounts row.
+Android also accepts Shift+F10 on a focused row. Opening, choosing and
+returning focus all require the original list or Accounts page. A page
+switch or a covering dialog discards the old request. Ctrl+F on Android
+and Cmd+F on iOS still search from the main list.
+
+* The Android hold fixtures passed 23/23 on `d0e4cd0a`. The iOS debug
+  hold and routing fixtures passed 10/10 with toolkit `b403ece4`.
+* Android `be5b3f59` passed 9/9 focus and 10/10 Back and shortcut checks.
+  Recording hosts also exercised the API 31, 33 and 34 Back callbacks.
+* On `ab7dfd33`, six headless Blood Scene checks passed for scrolling
+  rows on the visible page. Accounts and Get now keep the pan on both
+  phones. Files also keeps it on iOS. The Android Files action already
+  let the pan through. The tests ran on Linux with the iOS toolkit and
+  exercised both phone selectors and the desktop controls.
+
+On devices, drag across rows in long lists, hold a row without moving
+and switch pages before the hold fires. Check that only the visible
+list scrolls, only a stationary hold opens the menu, and Back returns
+focus to the opener while the page remains current.
+
 For the focused phone checks use a fresh Android workspace `W` from
 [the phone build instructions](../../android/ui_shell/README.md). The
 [Wear checks](../../watch/wear-preview/README.md#linux-checks) use a separate
@@ -34,6 +57,8 @@ previews with their respective phones.
 ```sh
 sh android/ui_shell/tests/preview.sh "$W"
 sh android/ui_shell/tests/back.sh "$W"
+sh android/ui_shell/tests/focus.sh "$W"
+sh android/ui_shell/tests/idle.sh
 sh android/ui_shell/tests/file-actions.sh "$W"
 ```
 
