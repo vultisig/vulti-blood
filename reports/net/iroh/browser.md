@@ -56,3 +56,17 @@ Unit tests of `iroh_page` with a relay in memory: 9 of 9, a run with one packet 
 
 Not run: Firefox, Safari, a phone's browser; a page in the background, where browsers slow timers down; large files over the relay from a page; the released Apple app.
 Not possible: devices on the same network, direct paths. Not built: tailcat in the page, which the released Android, Windows and Linux apps want before they can call it.
+
+## On the build for a host of our own
+
+`web-demo/out.py --host`, from the merged branch (module 10,109,440 bytes), as a visitor has it: loaded a second time, so that its service worker gives `worker.js` its policy; then the checkbox, which leads to `link.html`. Local relays, Chromium, Linux.
+
+| Other device | Checks |
+|---|---|
+| Our app, its vault / the page's vault | 47 of 47 / 51 of 51 |
+| The released app's engine | 34 of 34 |
+| Our app, and the page without a service worker | 47 of 47 |
+
+With linking off the page's worker was told to link all the same: no relay was reached and no connection opened.
+
+**Mended**: turned on and off again before the tab lock was given, linking ended on. Now one is done after the other, an on looks again after the lock whether it is wanted, and an off waits until the lock is free, so that an on right after it is granted. `node checks/net/iroh/browser/link.mjs`: 11 checks, 9 of its first 10 red before. A browser that refuses the lock refuses linking.
