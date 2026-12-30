@@ -12,7 +12,7 @@ mkdir -p "$w/bin"; real=$(command -v wasm-ld-18 || command -v wasm-ld)
 case $real in "$w"/bin/*) echo "wasm: the linker is this script's own" >&2; exit 2 ;; esac
 for n in wasm-ld wasm-ld-18; do printf '#!/bin/sh\nexec %s "$@" --allow-undefined\n' "$real" > "$w/bin/$n"; chmod +x "$w/bin/$n"; done
 core() { # folder, build.sh's arguments
-    d=$1; shift; "$root/mac/blood-ffi/build.sh" "$@" -o "$d" > "$d.log" 2>&1 || { tail -4 "$d.log"; return 1; }
+    d=$1; shift; for x in "$root"/mac/blood-ffi/for-tests/*/; do set -- "$@" --with "$x"; done; "$root/mac/blood-ffi/build.sh" "$@" -o "$d" > "$d.log" 2>&1 || { tail -4 "$d.log"; return 1; }
     (cd "$d/src/vulti_mac" && PATH="$w/bin:$PATH" blood build vulti_mac --release --target wasm32-unknown-unknown --emit cdylib -o "$d/core.wasm") >> "$d.log" 2>&1 || { tail -4 "$d.log"; return 1; }
 }
 if [ -n "${BROKEN:-}" ]; then
