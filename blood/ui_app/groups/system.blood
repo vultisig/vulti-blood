@@ -198,7 +198,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .HelpClose { got } => if std.mem.replace(mut s.system.help.open, .None) is .Some(t) {
             s.system.help.play = Playback {}
             if got && has_help(s, t) {
-                if s.system.help.main_help && !s.open.stored.decoy { s.system.help.paired.push(t) }
+                if s.system.help.main_help { s.system.help.paired.push(t) }
                 else { s.system.help.done.push(t) }
                 s.todo.push(.System { work: .HelpDone { topic: t } })
             }
@@ -271,7 +271,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .Steps { browser } => open_steps(mut s, browser)
         .StepDo { browser, folder } => step_does(mut s, browser, folder)
         .HelpDone { topic } => {
-            if s.system.help.main_help && !s.open.stored.decoy { keep_help(mut s) }
+            if s.system.help.main_help { keep_help(mut s) }
             else { let _ = app.host.Host.now(.SetFlag { key: done_key(topic), on: true }) }
         }
     }

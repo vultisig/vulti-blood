@@ -229,3 +229,4 @@ paste: a Mac has Paste~app/core/os.blood~s/^pub fn Os.desktop(o: Os) -> bool { .
 paste: a picture on the clipboard is not looked at~app/screens/desktop.blood~s/^        .Photo { bytes } => look_at(mut s, move bytes),$//~Paste on the Scan page
 photo: a code that is held up closes the camera~app/screens/camera.blood~s/^        .Nothing | .Shot => ()$/        .Nothing => ()\n        .Shot => eye_close(mut s)/~Take Photo:
 photo: a Mac takes one~app/screens/desktop.blood~s/ || !s.words.os.desktop() || / || /~Take Photo:
+help: the decoy still has the signs that were read~app/screens/d_help.blood~s/if s.system.help.main_help { return/if s.system.help.main_help \&\& !s.open.stored.decoy { return/~a help sign that was read

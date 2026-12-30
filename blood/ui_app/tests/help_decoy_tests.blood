@@ -1,0 +1,22 @@
+/// The (?) signs that the person has read: what the open decoy shows of them must be what the locked home and the vault show, or it says which is open.
+/// And the file that keeps them is one that a session of the main vault alone writes.
+namespace app.help_decoy_tests
+
+test "a help sign that was read is gone in the decoy too, as on the locked home" {
+    let s = app.App.new(app.words.Words.english())
+    s.has_main = true
+    s.system.help.known = true
+    s.system.help.main_help = true
+    let w = app.walk.Walk.new(move s, "")
+    w.send(.System { msg: .Help { topic: .Unlocking } })
+    w.send(.System { msg: .HelpClose { got: true } })
+    assert !app.system.has_help(w.s, .Unlocking)
+    w.s.open.stored.decoy = true
+    assert !app.system.has_help(w.s, .Unlocking)
+}
+
+test "the file of what was read gets the time of the others" {
+    let there = false
+    for f in app.places.BESIDE { if f == "main/help-done.json" { there = true } }
+    assert there
+}

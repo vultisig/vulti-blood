@@ -147,7 +147,8 @@ pub fn seen_help(mut s: app.App) { s.system.help.seen = [.HowItWorks, .Autofill]
 
 /// Whether the (?) of `t` is still there. Until the settings are read, in the first turn, it is.
 pub fn has_help(s: app.App, t: Topic) -> bool {
-    if s.system.help.main_help && !s.open.stored.decoy { return !s.system.help.paired.contains(t) }
+    // The decoy shows what the locked home and the vault show, or the signs would say which of the two is open.
+    if s.system.help.main_help { return !s.system.help.paired.contains(t) }
     !s.system.help.done.contains(t)
 }
 
@@ -167,8 +168,10 @@ fn help_scope(mut s: app.App) needs { app.device.Disk } {
     for t in TOPICS { if names.contains(t.name()) { s.system.help.paired.push(t) } }
     s.system.help.pending_help = !s.system.help.paired.is_empty()
 }
-pub fn help_message(s: app.App) -> Option<Vec<u8>> {
-    if !s.system.help.main_help || s.open.stored.decoy || s.system.help.paired.is_empty() { return .None }
+/// For the vault's own devices: never out of the decoy.
+pub fn help_message(s: app.App) -> Option<Vec<u8>> { if s.open.stored.decoy { .None } else { help_read(s) } }
+fn help_read(s: app.App) -> Option<Vec<u8>> {
+    if !s.system.help.main_help || s.system.help.paired.is_empty() { return .None }
     let names: Vec<str> = []
     for t in s.system.help.paired { names.push(t.name()) }
     let m = app.link.message("help_done")
@@ -176,7 +179,7 @@ pub fn help_message(s: app.App) -> Option<Vec<u8>> {
     .Some(whole(move m))
 }
 fn keep_help(mut s: app.App) needs { app.device.Disk } {
-    if help_message(s) is .Some(data) {
+    if help_read(s) is .Some(data) {
         s.system.help.pending_help = true
         if !app.places.put_new(ACKS, data) { s.error = s.t("Failed") }
     }
