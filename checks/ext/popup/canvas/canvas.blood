@@ -1,0 +1,55 @@
+/// The other way of the trial: the popup's first page by the toolkit, for a canvas. As little as it can be: the site, Get, the search field and Add, their styles, one frame.
+/// The page would still have to draw that frame, and to carry a tree for screen readers. How a frame is made of the toolkit without a window is web-demo's.
+namespace canvas
+
+pub shareable extern service Page { fn advance(face: u32, scalar: u32) -> f32 = "pg_advance" }
+
+struct App { host: str, find: ui.TextField, said: u64 = 0 }
+enum Msg { Get, Add, Find { change: ui.FieldChange } }
+
+/// Every character as wide as the page has it.
+struct Widths { at: [f32; 384] }
+fn Widths.of(t: Widths, font: ui.Font, b: Vec<u8>, at: u32, len: u32) -> f32 {
+    let w: f32 = 0.0
+    for i in at.to_u64()..std.num.min((at + len).to_u64(), b.len()) { let c = b[i].to_u64(); if c < 0x80 || c >= 0xC0 { w += t.at[c] } }
+    w * font.effective_scale() * 13.0
+}
+fn metrics(font: ui.Font, w: f32, lines: u64) -> ui.engine.GlyphMetrics { let z = font.effective_scale(); font.set_lines(ui.engine.GlyphMetrics { w, h: 16.0 * z * lines.to_f32(), base: 12.0 * z, cap: 9.0 * z }, lines) }
+impl ui.engine.TextSystem for Widths {
+    fn line(t: Widths, font: ui.Font, bytes: Vec<u8>, at: u32, len: u32) -> ui.engine.GlyphMetrics { metrics(font, t.of(font, bytes, at, len), 1) }
+    fn wrap(t: Widths, font: ui.Font, bytes: Vec<u8>, at: u32, len: u32, width: f32) -> ui.engine.GlyphMetrics { let w = t.of(font, bytes, at, len); metrics(font, std.num.min(w, width), (w / std.num.max(width, 1.0)).to_u64() + 1) }
+    fn empty(_t: Widths, font: ui.Font) -> ui.engine.GlyphMetrics { metrics(font, 0.0, 1) }
+}
+
+fn draw(s: App, mut v: ui.View<Msg>) {
+    v.col("popup", ui.Box { gap: 12.0, pad: ui.Insets.all(16.0) }) { mut v =>
+        v.text_box("host", s.host, .Fill, .Hug, v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_REGULAR) }))
+        v.button_box("get", "Get: ${s.host}", .Fill, .Fixed { pt: 44.0 }, v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x7D581D, 1.0)), color: .Some(ui.Color.from_rgb(0xFFF8F2, 1.0)), radius: 12.0 }), .Get)
+        v.text_field("find", "Search", s.find, ui.FieldSpec { h: .Fixed { pt: 20.0 } }) { move change => .Find { change: move change } }
+        v.button_box("add", "Add", .Fill, .Fixed { pt: 44.0 }, v.style(ui.Style { radius: 12.0 }), .Add)
+    }
+}
+fn told(mut s: App, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> { match move m { .Find { change } => { let _ = s.find.apply_change(change) }, .Get => s.said = 1, .Add => s.said = 2 }; c }
+
+pub struct Popup { s: App, win: ui.Scene<Msg>, shell: ui.Window, widths: Widths }
+
+@export("vk_open")
+pub fn vk_open(state: [u8]) -> u64 {
+    let d = sjson.Doc.parse_text(state, sjson.Limits {}) ?? { return 0 }
+    let host = if d.root().get("host") is .Some(x) { x.own() ?? "" } else { "" }
+    let w = Widths { at: [0.0; 384] }
+    provide { Page } { for i in 0..384 { w.at[i] = Page.advance(0, i.to_u32()) } }
+    match move std.hot.try_box_new<Popup>(Popup { s: App { host, find: ui.TextField {} }, win: ui.Scene.open<Msg>(256, 340.0, 420.0), shell: ui.Window.headless(.Light), widths: w }) { .Ok(p) => p, .Err(_) => 0 }
+}
+/// One event and the frame after it: how many shapes and runs of text it has.
+@export("vk_step")
+pub fn vk_step(p: u64, now_ns: u64, kind: u32, a: i32, b: i32) -> i32 {
+    let .Some(x) = move std.hot.try_box_take<Popup>(p) else { return -1 }
+    let Popup { s, win, shell, widths } = move x
+    let ev = ui.engine.HostEvent { kind, mods: 0, a, b, t_ns: now_ns }
+    if ui.engine.route_event_tick_with(ev, mut win, mut s, draw, told) { let _ = ui.engine.dispatch_host_event_with(ev, mut win, mut s, draw, told) }
+    let _ = win.step_with(s, mut shell, widths, draw)
+    let n = shell.core.fb.quads.len() + shell.core.fb.runs.len() * 1000
+    std.hot.box_put<Popup>(p, Popup { s: move s, win: move win, shell: move shell, widths })
+    n.to_i32()
+}
