@@ -11,13 +11,13 @@ Branch `vulti-wip/review-secure`, with main d550741f in it. Linux only: no Mac, 
   `state`, `work`, `vaults`, `card_face` in full; of the other screens and `ios/` the changed lines that touch a secret, the disk, the clipboard or a log.
 - Not read: `mac/`, `web-demo/`, and tests.
 
-**One thing in them needs a decision** (last section). Nothing else new that shows, keeps or logs a secret was found; what was mended is older.
+**Two things in them show what they should not** (below: a decoy's foot, a network's code). What else was mended is older.
 
 ## Found and mended
 
 | | Where | State |
 |---|---|---|
-| The network's identity lay in an open file | Linux, Windows, Android | in each platform's own store: `production/doors.md`, last section |
+| The network's identity lay in an open file | Linux, Android (Windows: its own session) | in each platform's own store: `production/doors.md`, last section |
 | A revealed password stayed as text, and as the picture of its line, in the text cache after it was hidden | Android toolkit | vultisig/blood `vulti/phone-forget-0.0.25` |
 | At a lock the words of earlier frames stayed in the host's text caches: the app asks for them to go, and the phones' hosts did nothing | Android and iOS toolkit | the same branch; the iOS half is not compiled |
 | The bytes behind a QR code went back to the allocator as they were. Now with every frame, since a network's code is on its page | `core/qr.blood` | 13 places before (`steps.py`, a pattern of its own), 0 after |
@@ -38,11 +38,19 @@ Branch `vulti-wip/review-secure`, with main d550741f in it. Linux only: no Mac, 
 - Two fields of the same kind, one after the other: the keyboard is not started anew between them, so a word that it still composes could land in the second one.
 - `deleteSurroundingText` presses Delete as often as the keyboard asks, without a limit.
 
-## To decide: a network's password is on its page as a code
+## The two-vault Home and the files between devices (55191fde, f23f4254, 1101dbe5)
 
-Since 31db50a2 the page of a saved network shows its join code at once, with the password masked in the line above it. Whoever sees the screen, or a
-picture of it, can read the password with a camera. Before, "Show QR" had to be pressed. A code that stays covered until the person asks, as the masked
-line does, would keep both.
+- **A tell, mended:** with the decoy open, the list's foot said "Files 2/7" and a device's name while the vault's devices sent one another files, and the
+  screen stayed awake. A decoy never has a file. Test red before (`attachment_tests`).
+- **`main/file-ids`** is in clear: the vault's public mark and the ids of its files. It goes to nobody. `blobs/` and `main/vault.bin` beside it already say
+  that a vault with files is here; new is which of the files are still in use. `onlooker.py` finds nothing in its times, order or size that follows the name.
+- **`blob_have` of a locked device** goes only over a link whose key is in the vault's own roster: not to members, not to who shares. It lists ids of sealed
+  files. A locked device now fetches what such a device names, up to 4,096 files: one of the vault's own devices, taken over, could fill the disk.
+- **Two vaults:** a change begins only from the locked home, with no job, save, link or panel left; so Lock is always before it. `active-vault` and `home.json` say
+  which home is in front and its colour, nothing of a decoy.
+- **The card's face:** to a reader the holder, the date and the last four digits; the number and CVV are secret text.
+- **To mend, by the screens' session:** the page of a network shows its join code at once since 31db50a2, with the password masked above it. It is to be
+  covered until the person asks.
 
 ## Run, on this branch with main d550741f in it (Linux, Blood 0.0.23)
 

@@ -23,7 +23,7 @@ only says so for its own keys?
 
 ## 2. The same on Windows and Linux: no new key
 
-- **Windows:** DPAPI for this account, as the ML-DSA seed is (`windows/ui_shell/keys_win.blood`, `seal`), with its own entropy text
+- **Windows:** DPAPI for this account, as the ML-DSA seed is (`windows/ui_shell/keys_win.blood`, on the Windows session's branch), with its own entropy text
   (`vulti/secret/v1\0tailcat.identity`). Whatever runs as this person can open it.
 - **Linux:** an item of the system's keyring (Secret Service), beside the seed (`linux/ui_shell/on_linux/identity_linux.blood`). Whatever runs as this person can
   read it while the keyring is open.
