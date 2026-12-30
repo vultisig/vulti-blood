@@ -27,8 +27,8 @@ broken "a card goes without its CVV" "s166" screens/d_browser.blood 's/cvv: own_
 broken "what the page says of an agent's fill is not heard" "s105" screens/d_work.blood 's/d.filled(std.bytes.of_str(rotation), move r, now)/let _ = move r; let _ = now/'
 broken "a declined code is told as still asked" "s099" screens/d_browser.blood 's/"declined"/"asking"/'
 broken "a row does not say which vault it is of" "--two" screens/d_browser.blood 's/^fn put_mark(.*$/fn put_mark(mut _o: Out, _mark: str) { }/'
-broken "what is asked of the other vault's row is done in this one" "--two" screens/d_work.blood 's/if s.system.switches || (row \&\& (!mark.is_empty() || s.route.other)) {/if s.system.switches {/'
-broken "the vaults change while AutoFill asks the person" "--two" screens/d_work.blood 's/ || app.device.Disk.held(s.now) { return fail_with("busy") }/ { return fail_with("busy") }/; s/s.route.switch = !app.device.Disk.held(s.now)/s.route.switch = true/'
+broken "what is asked of the other vault's row is done in this one" "--two" screens/d_work.blood 's/if leaving(s) || (row \&\& (!mark.is_empty() || s.route.other)) {/if leaving(s) {/'
+broken "the vaults change while AutoFill asks the person" "--two" screens/d_work.blood 's/app.device.Disk.held(s.now)/false/g'
 # That the window waits until the answer is out is a matter of turns: blood/ui_app/tests/two_vaults_tests.blood has it, not this.
 cp "$w/chrome-app" "$b/chrome-app"
 exit $bad

@@ -6,6 +6,7 @@
 // Each line of its input is an object; each is answered with one line on its output:
 //   {"do":"vault","logins":[{"host","username","password","secret","digits","recent","alone"}],"card":{..}|null,"locked":bool}   a new vault with these: "done"
 //                                                    with "second":[logins]: a device with two vaults, both locked, this one in front and gold, the other teal
+//   {"do":"addon","from","to","helper"}              the add-on for Firefox out of the extension, and the host's file, as the app installs both: "done"
 //   {"do":"front"}                                    the mark of the vault in front, and what it is called in this script: "first" or "second"
 //   {"do":"holds","host","username","password"}      whether the open vault has that login so: "yes" or "no"
 //   {"do":"alternate","host","username","site"}      whether that login has the site among its alternate ones
@@ -22,7 +23,7 @@ namespace app.chrome_app
 struct Caller { program: Option<str>, pid: i32 }
 
 /// Linux in macOS's place: who is on a socket is told by the kernel, its program and its parents by /proc. There are no signatures: a browser is a program
-/// whose file is called chrome, or msedge.
+/// whose file is called chrome, msedge or firefox.
 layer ByPath(box: u64): ui_shell.peer.Code needs { std.os.Libc, std.sys.Fs } {
     fn token(fd: i32) -> Option<ui_shell.peer.Token> {
         let f = std.os.from_raw(fd)
@@ -40,7 +41,7 @@ layer ByPath(box: u64): ui_shell.peer.Code needs { std.os.Libc, std.sys.Fs } {
         let at = pid
         for _ in 0..4 {
             if at <= 1 { return false }
-            if file_of(at) is .Some(f) { if f.ends_with("/chrome") || f.ends_with("/msedge") { return true } }
+            if file_of(at) is .Some(f) { if f.ends_with("/chrome") || f.ends_with("/msedge") || f.ends_with("/firefox") || f.ends_with("/firefox-bin") { return true } }
             at = parent_of(at) ?? 0
         }
         false
@@ -271,6 +272,11 @@ fn work(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, other: std.syn
                     } else { s = made(doc.root(), d)? }
                     say("done")
                 } else if what == "front" { say(other.with_mutex { mut o => if o.first { "first" } else { "second" } })
+                } else if what == "addon" {
+                    // As the app installs it, and what it tells Firefox of the program that may answer.
+                    let to = text(doc.root(), "to")
+                    try { std.sys.Fs.make_dir_all(to)?; std.sys.Fs.write("$to/${app.own_name.HOST}.json", app.extension.host_file(text(doc.root(), "helper"), app.extension.FIREFOX_ID, true))? } catch { _ => () }
+                    say(if app.extension.install(text(doc.root(), "from"), to).is_some() { "done" } else { "no" })
                 } else if what == "asking" { other.with_mutex { mut o => o.held = yes(doc.root(), "on") }; say("done")
                 } else { say(if holds(s, doc.root(), what) { "yes" } else { "no" }) }
                 break
