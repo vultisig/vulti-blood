@@ -2,9 +2,12 @@
 
 ## 2026-12-30 Files and input update on patched 0.0.25
 
-The phone uses Android toolkit `e988eb06`. The standalone Wear fixture
-still pins `8b779f47`. These Linux checks used synthetic records and
-recording hosts. They do not establish device or release readiness.
+The Android phone build on 0.0.25 now pins `8b57a6ae` in
+[`toolkit.sh`](../../android/ui_shell/toolkit.sh). The standalone Wear
+fixture still pins `8b779f47` in its
+[view workspace](../../watch/view/workspace.sh). The earlier phone
+checks below used `e988eb06`. All Linux fixtures use synthetic records
+and recording hosts. They do not establish device or release readiness.
 
 | Change | Evidence | Outstanding |
 | --- | --- | --- |
@@ -61,6 +64,37 @@ On a phone, retest a long press during list replacement, check text after
 a font change with a sheet open, and try scrolling a long message with the
 keyboard visible. Native font metrics, hardware input and screen reader
 behavior still require device checks.
+
+### Gallery and destination checks on December 30
+
+The Android production workspace at `35d734c4` passed the seven gallery
+checks below. The iOS workspace at `d0e6a30b` passed all eight of its
+checks, including the actual Move to dispatch and name field. Run each
+command from the corresponding assembled workspace root with Blood
+0.0.25 and the matching standard library.
+
+```sh
+# Android
+blood check app.draw_gallery app.gallery_pinch_hit app.gallery_pinch \
+  app.gallery_panel app.gallery_frame app.gallery_image app.gallery_unavailable
+
+# iOS
+blood check app.items.on app.draw_move_to app.phone_move_allowed \
+  app.phone_folder_ready app.name_field app.draw_gallery app.gallery_pinch app.gallery_pinch_hit
+```
+
+At `a986b5c4` three Scene tests confirmed the old missed tap, the
+expanded phone fields and the unchanged desktop field height. The
+tests covered empty and populated values and long folder captions.
+At `d0e6a30b` the Android file action, photo and item camera fixtures
+passed 11, 8 and 6 tests respectively. The file action fixture also
+checks the shared Move to handler. A delayed tap from an older sheet
+or a destination that has disappeared leaves the current sheet open.
+Direct menu commands retain their existing behavior.
+
+On a phone, check focus and editing in the folder name and file label
+fields with the system keyboard open. Reopen Move to for the same item
+and verify that only the current selection takes effect.
 
 ## 2026-12-29 Linux update on patched 0.0.25
 
