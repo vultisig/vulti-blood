@@ -841,3 +841,24 @@ we are ready". So:
 
 The owner: "don't call it web-demo, it's just wasm". The browser build is the wasm target of the same app: named
 `wasm` in folders, scripts, reports and the ledger from here on. Decision 52 stands: it is not published.
+
+## 76. The other agent has stopped (2026-12-30, 09:49 UTC)
+
+The owner: "i stopped codex, keep going". Its last commit on main is `1101dbe5` (09:47 UTC). From here main moves
+only through the gate's push turn (reports and `checks/fuzz/` excepted), as decision 70 says. What it landed after
+the last green commit `eb9bd2f7` (150 files outside `reports/`) is reviewed and mended forward, not reverted.
+
+## 77. The order to the in-place upgrade (2026-12-30)
+
+The owner: "ok go with your recommended order, keep going". The order:
+
+1. Main green (the other agent's last commits mended forward).
+2. Pins to Blood 0.0.27 in one step, after the compiler suite and the core's re-proof.
+3. The upgrade and mixed-fleet runs committed: from 26.6 to 26.9 and back, a Blood device beside a released one.
+4. The release check green on each platform (no test door; one command; same bytes twice).
+5. The separate apps first (decision 73).
+6. The upgrade in place (decision 74) only after those have run on real devices for a while, staged, with a tested
+   way back; when, is the owner's word.
+
+Also the owner, the same morning: "port the chrome and safari extensions to blood too (if possible)": the extensions
+themselves, as Blood compiled to wasm behind a thin seam of JavaScript where the browsers' rules demand it.

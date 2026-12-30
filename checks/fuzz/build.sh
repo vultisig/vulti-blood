@@ -17,7 +17,7 @@ if [ -n "$san" ]; then
 fi
 [ -z "${FZ_EDIT:-}" ] || set -- --edit "$FZ_EDIT" "$FZ_FILE"
 [ "${1:-}" = --edit ] || set --
-BLOOD_CC=$here/fzclang BLOOD_CACHE_DIR=${BLOOD_CACHE_DIR:-$out/blood-cache${san:+-asan}} "$root/mac/blood-ffi/build.sh" "$@" -o "$lib" > "$lib.log" 2>&1 || { tail -5 "$lib.log"; exit 1; }
+BLOOD_CC=$here/fzclang BLOOD_CACHE_DIR=${BLOOD_CACHE_DIR:-$out/blood-cache${san:+-asan}} "$root/mac/blood-ffi/build.sh" "$@" --with "$root/mac/blood-ffi/for-tests/shared_state" -o "$lib" > "$lib.log" 2>&1 || { tail -5 "$lib.log"; exit 1; }
 tail -1 "$lib.log"
 CARGO_TARGET_DIR=$root/target/fuzz-core RUSTC_WRAPPER=$here/rustc-cov cargo build --release --locked --manifest-path "$here/core/Cargo.toml" > "$out/rust.log" 2>&1 || { grep -A6 '^error' "$out/rust.log"; exit 1; }
 clang -O2 -g -fsanitize=${san}fuzzer -I"$lib" "$here/core/driver.c" "$root/target/fuzz-core/release/libvb_fuzz_core.a" "$lib/libvulti_blood.a" -o "$out/$name" -lm -lpthread -ldl
