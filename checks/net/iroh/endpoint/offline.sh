@@ -1,6 +1,7 @@
 #!/bin/bash
 # Use the bundled client/server setup. Only loopback and peer modes open sockets,
-# on ephemeral localhost ports. The peers exchange setup packets too.
+# on localhost. The driver test needs the fixture server port 4433.
+# Every other port is ephemeral. The peers exchange setup packets too.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../../.." && pwd)
@@ -18,8 +19,10 @@ rejoin=0
 reconnect=0
 outage=0
 replay=0
+drivers=0
 loop=0
 if [ "${1:-}" = --consumer ]; then consumer=1; relay=1; app=1; shift
+elif [ "${1:-}" = --consumer-drivers ]; then peers=1; app=1; consumer=1; rejoin=1; reconnect=1; outage=1; drivers=1; shift
 elif [ "${1:-}" = --consumer-replay ]; then peers=1; app=1; consumer=1; rejoin=1; reconnect=1; outage=1; replay=1; shift
 elif [ "${1:-}" = --consumer-outage ]; then peers=1; app=1; consumer=1; rejoin=1; reconnect=1; outage=1; shift
 elif [ "${1:-}" = --consumer-reconnect ]; then peers=1; app=1; consumer=1; rejoin=1; reconnect=1; shift
@@ -35,6 +38,16 @@ elif [ "${1:-}" = --loopback ]; then loop=1; app=1; shift
 elif [ "${1:-}" = --app ]; then app=1; shift; fi
 if [ "$#" -gt 1 ]; then exit 2; fi
 if [ "$#" = 1 ] && [ "${1:-}" != --release ]; then exit 2; fi
+# Avoid a fixed-port conflict on Linux. A successful bind by the
+# server child in this private run is still required on every host.
+if [ "$drivers" = 1 ]; then
+    for table in /proc/net/udp /proc/net/udp6; do
+        if [ -r "$table" ] && grep -qE '^[[:space:]]*[0-9]+: [A-Fa-f0-9]+:1151 ' "$table"; then
+            echo 'Skipping driver test because UDP port 4433 is already in use.' >&2
+            exit 77
+        fi
+    done
+fi
 dir=$(mktemp -d "${TMPDIR:-/tmp}/iroh-endpoint.XXXXXXXX")
 printf 'Offline endpoint workspace %s\n' "$dir"
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_JOBS=1
@@ -195,7 +208,14 @@ PEERS
             case_name="guest retries after the first localhost endpoint disappears without a reply"
             cp "$here/outage.blood" "$q/app_outage_tests.blood"
             cp "$here/reply_probe.blood" "$q/app_reply_probe_tests.blood"
-            if [ "$replay" = 1 ]; then
+            if [ "$drivers" = 1 ]; then
+                case_name="native client and server drive an app request over localhost UDP"
+                cp "$here/native_drivers.blood" "$q/app_native_drivers_tests.blood"
+                for file in "$root"/blood/net/iroh/server/{client,server,sync_driver}.blood "$root"/blood/net/iroh/datagram/{io,driver}.blood; do
+                    name=$(basename "$file" .blood)
+                    sed -e 's/^namespace iroh_/namespace bquic.iroh_/' -e 's/iroh_stream\./bquic.iroh_stream./g' -e 's/iroh_datagram\./bquic.iroh_datagram./g' "$file" >"$q/app_${name}_tests.blood"
+                done
+            elif [ "$replay" = 1 ]; then
                 case_name="a delayed reader gets one reply after a localhost QUIC retransmission"
                 sed -i 's/^priv const DELAY_READER: bool = false$/priv const DELAY_READER: bool = true/' "$q/app_reply_probe_tests.blood"
                 grep -qF 'priv const DELAY_READER: bool = true' "$q/app_reply_probe_tests.blood"
@@ -210,7 +230,10 @@ PEERS
     }
 }
 RECONNECT
-        if [ "$outage" = 1 ]; then
+        if [ "$drivers" = 1 ]; then
+            sed -i 's/assert reconnect(/assert exercise_drivers(/' "$q/app_peer_tests.blood"
+            grep -qF 'assert exercise_drivers(role == "client")?' "$q/app_peer_tests.blood"
+        elif [ "$outage" = 1 ]; then
             sed -i 's/assert reconnect(/assert exercise_outage(/' "$q/app_peer_tests.blood"
             grep -qF 'assert exercise_outage(role == "client")?' "$q/app_peer_tests.blood"
         else
