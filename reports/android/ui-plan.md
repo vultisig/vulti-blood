@@ -2,7 +2,7 @@
 
 ## 2026-12-30 Files and input update on patched 0.0.25
 
-The Android phone build on 0.0.25 now pins `d82335cf` in
+The Android phone build on 0.0.25 now pins `70cbb1b1` in
 [`toolkit.sh`](../../android/ui_shell/toolkit.sh). The standalone Wear
 fixture still pins `8b779f47` in its
 [view workspace](../../watch/view/workspace.sh). Earlier checks used

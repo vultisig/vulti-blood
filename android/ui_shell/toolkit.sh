@@ -10,7 +10,7 @@ elif [ -z "${UI_REV:-}" ]; then
     UI_REV=ee1454eaf861a7956f04b145400d20c8ee45ae11
     if command -v blood >/dev/null 2>&1; then
         case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
-            "blood 0.0.25 "*) UI_REV=d82335cff04014599143ee995612c068b6d16c47 ;;
+            "blood 0.0.25 "*) UI_REV=70cbb1b132a2d20f90e7b4eb04027284dc8d385d ;;
         esac
     fi
 fi

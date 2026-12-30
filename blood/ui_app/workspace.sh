@@ -10,11 +10,11 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 # Legacy UI pin. Use the std store matching the active compiler.
 PIN=e83a66ea0eaf7f01b1d46e62380453bf30aa2dd6
-# The patched compiler uses the rebased vulti/apple-ui-0.0.25 toolkit.
+# The patched compiler uses the rebased vulti/cloud-ui-0.0.25 toolkit.
 # Explicit workspace selections retain precedence, including fixture builds.
 if [ -z "${UI_REV:-}" ] && command -v blood >/dev/null 2>&1; then
     case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
-        'blood 0.0.25 '*) PIN=cf3bd4f7e43da3881b214788535f7f4ca6c1db9b
+        'blood 0.0.25 '*) PIN=f29d7ce10d9bfa9df351ee7762d5e2be4026b838
             # LLVM 19 cannot select scalar half comparisons for WebAssembly.
             # The web pin compares stroke ink using its binary16 representation.
             if [ "${VB_FOR:-}" = web ]; then PIN=8f6e3b7b42c149ef158200a5f0d3faf3a1ad1b4c; fi
