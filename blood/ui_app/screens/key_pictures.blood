@@ -94,6 +94,7 @@ fn App.can_change_picture(s: App) -> bool {
 fn App.show_picture(mut s: App, move p: app.keys.Pixels) {
     s.drop_picture()
     s.pictures_kept = 0
+    s.kept_at = []
     s.sharing.pics.seen += 1
     s.items.pictures.fresh.push(Fresh { key: s.key_shot(), w: p.width, h: p.height, rgba: p.rgba.clone() })
     s.picture = .Some(move p)

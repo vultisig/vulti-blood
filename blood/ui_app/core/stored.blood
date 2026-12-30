@@ -148,7 +148,7 @@ fn filler() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     if !app.device.Disk.write("slots/$tag", blob) { fail unwritten() }
 }
 
-fn unwritten() -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+pub fn unwritten() -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
 
 /// Whether a save of the open vault writes the file of this name, which has no folder: a slot, or one that goes with them.
 pub fn of_a_save(leaf: str) -> bool {

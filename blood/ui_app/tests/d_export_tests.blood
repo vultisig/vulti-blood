@@ -290,7 +290,7 @@ test "new keys on one device: nothing changes until it is checked; then the old 
         o.w.s.todo.push(.Commit)
         for _ in 0..3 { o.turn(wire) }
         let after = app.adding_tests.slot(o) ?? before
-        assert o.kind() == "keepbackup" && o.seen().contains(app.OLD_PICTURE) && o.w.s.open.there() && o.w.s.key_share != 0 && o.w.s.can_add_device() && gone(o) && after.epoch == before.epoch + 1 && !after.prev && after.decoy == (after.epoch, 1, false) && after.roster == before.roster
+        assert o.kind() == "keepbackup" && o.seen().contains(app.BOTH_PICTURES) && !o.seen().contains("Destroy") && o.w.s.open.there() && o.w.s.key_share != 0 && o.w.s.can_add_device() && gone(o) && after.epoch == before.epoch + 1 && !after.prev && after.decoy == (after.epoch, 1, false) && after.roster == before.roster
         app.adding_tests.lock(mut o, wire)
         assert by_code(mut o, old, wire) == "failed"
         o.w.send(.Done)
@@ -361,7 +361,7 @@ test "a picture as the new key of two devices, and as the new key of one: hidden
         o.w.send(.Hide { picture: 1 })
         for _ in 0..3 { o.turn(wire) }
         let spare = png(o)
-        for _ in 0..2 { o.w.s.copy_saved() }
+        for _ in 0..2 { o.w.s.copy_saved("") }
         assert o.w.press("Next") == ""
         // The other vault's picture is none of its keys.
         for (p, k) in [(key.clone(), "checkkey"), (spare.clone(), "keepbackup")] {

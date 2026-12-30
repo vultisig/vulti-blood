@@ -122,7 +122,7 @@ test "the key's screens: a picture to choose, two copies, the check; no code and
     assert !w.s.big && w.s.screen == .EmergencyPicture
     let p = seen(mut w)
     assert has(p, "AXStaticText This picture opens your vault. Save it in two places, away from this device.") && !p.contains("QR") && !p.contains("assphrase")
-    for _ in 0..2 { w.s.copy_saved() }
+    for _ in 0..2 { w.s.copy_saved("") }
     assert w.press("Next") == "" && w.s.screen == (app.Screen.CheckKey { code: false })
     let q = seen(mut w)
     assert has(q, "AXHeading Check your key") && has(q, "AXStaticText Choose or drop one of the copies you saved") && has(q, "AXButton Choose image") && !has(q, "AXButton Scan")

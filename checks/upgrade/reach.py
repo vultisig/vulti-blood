@@ -19,7 +19,7 @@ region = {"RegionID": 900, "RegionCode": "test", "RegionName": "Test", "Nodes": 
 (out / "region.json").write_text(json.dumps(region))
 (out / "first").write_text(first)
 (out / "then").write_text(",".join(then))
-a = ["wait\tlocked\t8", "press\tAdd vault", "press\tThis computer, a phone", "type\tVault name\treach test", "type\tVault name again\treach test", "press\tCreate vault",
+a = ["wait\tlocked\t8", "press\tAdd vault", "press\tThis computer, a phone", "press\tContinue", "type\tVault name\treach test", "type\tVault name again\treach test", "press\tCreate vault",
      "wait\tshowqr\t10", "savekey\ttwo.png", "wait\temergencyformtrue\t90", "press\tSaved on my other device", "wait\tunlocked\t5",
      "nav\tadd", "type\t#0\treach.example", "type\t#1\tme", "type\t#2\tReach-1!word", "press\tSave", "waitentries\t1\t5", "press\tLock", "wait\tlocked\t5"]
 for i in range(len(then)):

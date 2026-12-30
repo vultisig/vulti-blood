@@ -646,8 +646,13 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 /// The picture of a vault on one device was saved once more. Where it went the app can't see: the page asks for two places.
-pub fn App.copy_saved(mut s: App) {
+/// `path`: the file; a phone gives its name alone, or none, and then each save counts.
+pub fn App.copy_saved(mut s: App, path: str) {
     if s.step != .Picture || s.screen != .EmergencyPicture || s.picture.is_none() { return }
+    if path.contains("/") || path.contains("\\") {
+        if s.kept_at.contains(path) { s.picture_error = "The first copy is there already. Save the second one in another place."; s.version += 1; return }
+        s.kept_at.push(path.clone())
+    }
     if s.pictures_kept < 255 { s.pictures_kept += 1 }
     s.version += 1
 }
@@ -949,7 +954,7 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             let writing = s.sharing.auto_on || s.sharing.auto_at.is_some()
             let on = !s.sharing.busy && !writing && !s.saving()
             intro_guide(s, mut v, s.t("Back up your vault"), s.t("If this device is lost, the backup and your picture bring the vault back."), c)
-            if s.came_from == .Renewed { app.look.hint(mut v, "old", s.t(OLD_PICTURE), c) }
+            if s.came_from == .Renewed { app.look.hint(mut v, "old", s.t(BOTH_PICTURES), c) }
             if s.came_from == .Restored { app.look.hint(mut v, "ssh", s.t("SSH keys that Vulti signs with are not in a backup. Make new ones."), c) }
             app.look.warning(mut v, "warn", s.t("This backup and your picture open the vault. Never keep both in one place or one account."), c)
             if s.sharing.auto_failed { app.look.say(mut v, "failed", s.t("Automatic backup failed. Choose the folder again."), app.look.CALLOUT, ui.FACE_MEDIUM, c.error) }

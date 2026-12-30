@@ -123,8 +123,8 @@ test "an identity that is lost is told and not made anew; a keychain that cannot
     let b = bench()
     defer b.end()
     provide { Items(b.desk), Kit(b.desk), Touch(b.desk) } { provide { app.device_keys.Real(b.all, b.mine, store("app"), store("group")) } {
-        // With a vault here and an empty keychain: the quick key alone, as in the Swift app (AppModel.swift:1122).
-        assert app.device.Keys.begin(true) == (app.device.Loaded.Lost { missing: ["identity.enclave", "identity.software", "identity.pq"] }) && kept(b.desk) == "group/quickkey.software"
+        // With a vault here and an empty keychain: nothing. The Swift app makes the quick key (AppModel.swift:1122), and no name finds the vault from then on.
+        assert app.device.Keys.begin(true) == (app.device.Loaded.Lost { missing: ["identity.enclave", "identity.software", "identity.pq", app.device.QUICK_LOST.clone()] }) && kept(b.desk) == ""
         assert app.device.Keys.begin(false) == .Ready
         for (gone, missing) in [("identity.pq", "identity.pq"), ("identity.software", "identity.enclave identity.software")] {
             drop_item(b.desk, gone)
@@ -136,6 +136,11 @@ test "an identity that is lost is told and not made anew; a keychain that cannot
             // The person asks for a new one: what is there stays.
             assert app.device.Keys.begin(false) == .Ready && kept(b.desk) == WHOLE
         }
+        // The quick key alone is gone: told, none made, and the identity is not handed out either.
+        drop_item(b.desk, "quickkey.software")
+        b.again()
+        assert app.device.Keys.begin(true) == (app.device.Loaded.Lost { missing: [app.device.QUICK_LOST.clone()] }) && kept(b.desk) == "app/identity.pq app/identity.software" && app.device.Keys.identity().is_empty()
+        assert app.device.Keys.begin(false) == .Ready && kept(b.desk) == WHOLE
         // Any part that cannot be read, on a device with a vault or without.
         for account in ["identity.enclave", "identity.software", "identity.pq", "*"] { for here in [true, false] {
             b.again()
@@ -281,6 +286,8 @@ test "whether a vault is here, as the Swift app says it: the note of a deleted o
             assert app.device.Disk.write(n, std.bytes.of_str("{\"v\":1}")) && app.device_keys.vault_here()
             app.device.Disk.remove(n)
         }
+        // A store that could not be told may have one: no key is made over it.
+        provide { app.places.Shut } { assert app.device_keys.vault_here() }
         // The next vault that is saved takes the note away.
         s.open.stored.save()?
         assert app.device.Disk.read("no-vault").is_none() && app.device_keys.vault_here()

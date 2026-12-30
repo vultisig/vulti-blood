@@ -240,7 +240,7 @@ extension: put in place by its step alone~app/screens/d_help.blood~/InstallExten
 rest: a slow phone never finishes its rings~app/screens/motion.blood~s/now - last >= 1000000000 { 0 }/now - last >= 150000000 { 0 }/~comes to rest also where a frame takes longer
 rest: coming back turns the rings behind any page~app/screens/motion.blood~s/if s.focus_scene() == .Home { s.orbit.left/if true { s.orbit.left/~turns the orbit again, on Home alone
 picture alone: one copy is enough~app/state.blood~s/^pub const COPIES: u8 = 2$/pub const COPIES: u8 = 1/~is saved twice before the app goes on
-picture alone: a refused save counts as a copy~app/groups/sharing.blood~s/if a is .CheckedSave { .. } || a is .Saved { .. } { s.copy_saved() }/s.copy_saved()/~the key's file is made by the system
+picture alone: a refused save counts as a copy~app/groups/sharing.blood~s/if a is .CheckedSave { path, .. } { s.copy_saved(path) } else if a is .Saved { path } { s.copy_saved(path) }/s.copy_saved("")/~the key's file is made by the system
 picture alone: a backup that it does not open is saved~app/screens/backup.blood~/^    let m = app.backup.seal(s.open, move read, files, s.now)?$/{n;d;}~the first backup is tried with the picture
 picture alone: the backup on the disk is not looked at~app/groups/sharing.blood~s/if !s.proves(b) { fail .* } }$/let _ = b.len() }/~the first backup is tried with the picture
 picture alone: a refused new key takes its picture away~app/screens/d_export.blood~s/^        s.screen = .EmergencyPicture$/        s.fail("no")/~a new key that the disk refuses
@@ -252,3 +252,7 @@ picture alone: Later is no week~app/groups/sharing.blood~s/s.now - app.stored.AS
 picture alone: lost boxes are not told~app/screens/way_in.blood~s/\.KeepBackup if s.open.stored.boxes_lost =>/.KeepBackup if false =>/~that its backups are lost
 picture alone: a restore asks for a code it does not need~app/screens/restore.blood~s/if one \&\& x.first_picture { s.restore_now/if false { s.restore_now/~a vault without a code restored from its backup
 picture alone: the first backup leaves the files out~app/screens/backup.blood~s/ || !read.blobs.is_empty() || read.missing > 0)$/)/~its code and its picture, by the screens
+picture alone: the same file twice is two places~app/screens/way_in.blood~s/if s.kept_at.contains(path) {/if false {/~is saved twice before the app goes on
+picture alone: the old picture is to be destroyed too early~app/screens/way_in.blood~s/s.t(BOTH_PICTURES)/s.t(OLD_PICTURE)/~a new key that the disk refuses
+picture alone: a folder that refuses the first backup brings no page~app/screens/backup.blood~s/if s.sharing.auto_failed { s.screen = .KeepBackup; s.version += 1 }//~refuses the first backup brings its page
+picture alone: an old code refuses the right picture~app/screens/restore.blood~s/^    if picture \&\& (try { !app.backup.needs_code/    if false \&\& (try { !app.backup.needs_code/~a code of an older key came first

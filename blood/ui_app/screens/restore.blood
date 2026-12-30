@@ -101,9 +101,17 @@ fn App.restore_with(mut s: App, key: u64, picture: bool) fails { app.call.Fault 
         fail app.call.Fault { tag: app.call.OTHER, why: s.t(if picture { "That's the same key. Use your QR code" } else { "That's the same code. Use your picture key" }) }
     }
     let .Some(mine) = std.mem.replace(mut s.sharing.restoring, .None) else { return }
+    let x = move mine
     let given = other
     other = 0
-    s.restore_now(move mine, given)
+    // A code came first, perhaps of an older key, and the backup needs the picture alone: a code that does not fit would refuse the right picture.
+    if picture && (try { !app.backup.needs_code(x.file)? } catch { app.call.Fault { .. } => false }) {
+        app.call.end(x.first)
+        x.first = given
+        x.first_picture = true
+        given = 0
+    }
+    s.restore_now(move x, given)
 }
 
 /// The recovery keys have unlocked the backup. Keep the recovered vault in

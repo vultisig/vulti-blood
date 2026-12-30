@@ -367,7 +367,7 @@ const KEY_STAYS: str = "The keychain did not delete the SSH key from this Mac."
 /// The agent's list and this device's share, whenever the main vault changed; and gone with it.
 fn keep_ssh(mut s: app.App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
     if !s.open.there() {
-        if s.has_main { s.system.ssh.none = false } else if !s.system.ssh.none { s.system.ssh.none = true; app.ssh.clear() }
+        if s.has_main { s.system.ssh.none = false } else if !s.system.ssh.none { s.system.ssh.none = true; let _ = app.ssh.clear() }
         return
     }
     if s.system.ssh.of == s.open.version { return }

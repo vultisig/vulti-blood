@@ -116,7 +116,7 @@ fn compare_export(source: str, intent: ui_shell.cf.Ref, error: u64) -> ui_shell.
     let data = try { std.sys.Fs.read_regular_bounded(source,32 * 1024 * 1024)? } catch { _ => return unconfirmed }
     defer data.zeroize()
     let check = ui_shell.jobs.saved(name,target,data.view_of())
-    if check is .CheckedSave { .. } { move check } else { unconfirmed }
+    if check is .CheckedSave { .. } || check is .Failed { move check } else { unconfirmed }
 }
 
 fn discard_document(move a: ui_shell.jobs.Answer) {

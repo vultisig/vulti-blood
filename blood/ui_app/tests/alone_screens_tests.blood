@@ -118,7 +118,7 @@ test "a new key that the disk refuses: its picture stays up, both are to be kept
             assert w.s.screen == .EmergencyPicture && app.system.renewing(w.s) && !w.s.open.there()
             let new = mac.emergency.read_back_for_tests(w.s.alone.picture)?
             w.s.show_picture(app.key_pictures_tests.grey(24))
-            for _ in 0..2 { w.s.copy_saved() }
+            for _ in 0..2 { w.s.copy_saved("") }
             let left = std.sync.Shared.new_mutex<u64>(0)
             defer std.sync.Shared.release_mutex<u64>(move left)
             provide { app.alone_key_tests.Fills(b.files, left) } { app.system.commit_new_keys(mut w.s)? }
@@ -130,12 +130,50 @@ test "a new key that the disk refuses: its picture stays up, both are to be kept
             app.checked(mut w.s, new, true)?
             assert w.s.proof != 0
             w.settle()
-            assert w.s.open.there() && seen(mut w).contains(app.OLD_PICTURE) && app.layout.everywhere(mut w) == ""
-            if auto { assert w.s.screen is .Finished { .. } } else { assert w.s.screen == .KeepBackup && w.s.came_from == .Renewed }
+            assert w.s.open.there() && app.layout.everywhere(mut w) == ""
+            // The old picture is not to be destroyed while its backups are the only ones.
+            if !auto {
+                assert w.s.screen == .KeepBackup && w.s.open.stored.owes_backup() && seen(mut w).contains(app.BOTH_PICTURES) && !seen(mut w).contains("Destroy")
+                assert w.press("Save a backup…") == ""
+                w.settle()
+            }
+            assert w.s.error.is_empty() && !w.s.open.stored.owes_backup() && w.s.screen is .Finished { .. } && seen(mut w).contains(app.OLD_PICTURE) && app.layout.everywhere(mut w) == ""
+            w.send(.Done)
+            assert w.s.screen == .Unlocked && w.s.came_from == .None
             w.s.end_app()
         }
     }
 }
+
+test "an automatic folder that refuses the first backup brings its page, and once there is one the list is left alone" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.filer.Clerk(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, picture) = made()?
+        defer app.call.end(picture)
+        app.device.Disk.write("panel/folder", std.bytes.of_str("kept"))
+        app.device.Disk.write("panel/broken", [])
+        let k = app.backup.kept(w.s.open.stored)
+        k.auto = .Some(app.backup.Auto { folder: b"kept".to_vec(), file: app.backup.auto_name()? })
+        app.backup.keep(mut w.s.open.stored, k)
+        w.s.open.stored.save()?
+        // The list is up, the folder is only slow so far; a form that is open is not taken away.
+        w.s.screen = .Unlocked
+        w.s.sharing.auto_at = .Some(T0)
+        w.send(.Add)
+        w.settle()
+        assert w.s.sharing.auto_failed && w.s.sheet is .Login { .. } && w.s.screen == .Unlocked
+        w.send(.Cancel)
+        w.settle()
+        assert w.s.screen == .KeepBackup && seen(mut w).contains("Automatic backup failed. Choose the folder again.") && has(seen(mut w), "AXButton Save a backup…")
+        app.device.Disk.remove("panel/broken")
+        assert w.press("Save a backup…") == ""
+        w.settle()
+        assert w.s.error.is_empty() && !w.s.open.stored.owes_backup() && w.s.screen != .KeepBackup
+        w.s.end_app()
+    }
+}
+fn has(tree: str, line: str) -> bool { app.screens_tests.has(tree, line) }
 
 test "the app asks for the picture after a month: Later is a week, a copy shown is a month, and with none left a new key can be made" {
     let b = app.items_tests.bench()?

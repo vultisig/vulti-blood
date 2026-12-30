@@ -187,7 +187,7 @@ pub fn commit_new_keys(mut s: app.App) needs { app.device.Disk, app.device.Keys,
     if u == 0 {
         app.call.end(share)
         v.end()
-        s.screen = .Finished { title: s.t("New key checked"), hint: s.t(app.OLD_PICTURE) }
+        s.screen = .Finished { title: s.t("New key checked"), hint: s.t(app.BOTH_PICTURES) }
         return
     }
     s.screen = .Working { title: s.t("Unlocking") }

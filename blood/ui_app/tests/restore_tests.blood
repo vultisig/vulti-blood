@@ -8,7 +8,7 @@ const PHRASE: str = "test phrase nine lamps"
 fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
 
 /// What the person kept of a vault that is lost: its backup, its code and its picture's key.
-struct Kept { backup: Vec<u8>, code: str, key: u64, picture: u64, image: app.keys.Pixels, blob: str }
+struct Kept { live: u64, backup: Vec<u8>, code: str, key: u64, picture: u64, image: app.keys.Pixels, blob: str }
 
 /// `whole`: with its picture; else 0.
 /// `coded`: with a code, as the released app makes one; else the picture is its only key.
@@ -25,13 +25,15 @@ fn lost(n: u8, name: str, whole: bool, coded: bool = true) -> Kept needs { key_s
         let image = if whole { app.keys.hide(a.picture, app.keys.gallery(2, 256)?)? } else { app.keys.Pixels {} }
         let picture = if whole { app.keys.find(image)? } else { 0 }
         if coded { a.with_code = true }
+        // The caller's who uses it; the picture's key without the picture, which takes a minute to make.
+        let live = mac.emergency.read_back_for_tests(a.picture)?
         let o = a.commit(T0)?
         a.end()
         o.save_all([app.core_tests.login("amber.example", "ada", "Test-1!amber lamp", "", T0 + 1)?, app.core_tests.login("copper.example", "bob", "other pass 99", "", T0 + 2)?], T0 + 3)?
         let blob = app.keep_tests.with_file(mut o, "a file's words", true)?
         let m = app.backup.make(o, true, T0 + 10)?
         o.end()
-        Kept { backup: m.data, code, key, picture, image: move image, blob }
+        Kept { live, backup: m.data, code, key, picture, image: move image, blob }
     }
 }
 
@@ -239,6 +241,23 @@ test "a vault without a code restored from its backup and its picture, by the sc
         by_the_picture(had, other)?
         had.end()
         other.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "a code of an older key came first, and the backup needs the picture alone: the picture restores it, and the code is not asked to fit" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let had = lost(1, NAME, false, false)?
+        // Another vault's code stands for one that an older key had: it fits nothing here.
+        let older = lost(3, "another vault", false)?
+        let t = fresh(4, 0)?
+        t.w.s.sharing.restoring = .Some(app.sharing.Restoring { name: vault.text.own(NAME), first: app.keys.open_code(older.code, PHRASE)?, first_picture: false, file: had.backup.clone() })
+        t.w.s.screen = .CheckKey { code: false }
+        t.w.s.restore_with(had.live, true)?
+        t.turn(100)
+        assert t.w.s.check_error == "" && t.w.s.screen == .EmergencyPicture && t.w.s.alone.there() && t.w.s.sharing.restoring.is_none()
+        t.end()
+        had.end()
+        older.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 

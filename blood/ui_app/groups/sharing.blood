@@ -968,6 +968,7 @@ pub fn tend(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
         s.version += 1
     }
     s.after_restore()
+    s.first_backup_turn()
     app.reckon_shares(mut s)
     name_folder(mut s)
     if s.sharing.auto_at is .Some(at) {
@@ -1141,7 +1142,7 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
         // No key and no picture of one stays in the app for it.
         .KeySaved => {
             s.picture_error = if a is .Failed { "Not saved" } else { "" }
-            if a is .CheckedSave { .. } || a is .Saved { .. } { s.copy_saved() }
+            if a is .CheckedSave { path, .. } { s.copy_saved(path) } else if a is .Saved { path } { s.copy_saved(path) }
             app.host.wipe(move a)
         }
         .KeyCopy => s.key_copy(move a),

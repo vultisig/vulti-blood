@@ -119,12 +119,12 @@ test "orbit onboarding illustration replays a new join and uses only public glyp
 
 test "the new picture is saved twice before the app goes on, each time anew for another picture, and is always read back" {
     let s = App.new(app.words.Words.english())
-    s.copy_saved()
+    s.copy_saved("")
     assert s.pictures_kept == 0
     s.screen = .EmergencyPicture
     s.step = .Picture
     // Nothing is shown yet.
-    s.copy_saved()
+    s.copy_saved("")
     assert s.pictures_kept == 0
     let w = app.walk.Walk.new(move s, "")
     w.s.picture = .Some(app.keys.Pixels {})
@@ -134,14 +134,21 @@ test "the new picture is saved twice before the app goes on, each time anew for 
         assert t.contains("AXButton Save to Files") == (n == 0) && t.contains("AXButton Save a second copy") == (n > 0) && t.contains("AXButton Next (disabled)") == (n < 2)
         assert t.contains("Without this picture nobody can open this vault, not even on this device.")
         w.send(.ToCheck)
-        if n < 2 { assert w.s.screen == .EmergencyPicture && w.s.step == .Picture; w.s.copy_saved() }
+        if n < 2 { assert w.s.screen == .EmergencyPicture && w.s.step == .Picture; w.s.copy_saved("") }
     }
     assert w.s.screen == (Screen.CheckKey { code: false }) && w.s.step == .CheckPicture && w.s.checks_picture() && w.s.todo.is_empty()
     w.s.screen = .EmergencyPicture
     w.s.step = .Picture
     w.s.show_picture(app.key_pictures_tests.grey(24))
     assert w.s.pictures_kept == 0
-    w.s.copy_saved()
+    // The same file again is one place, whatever the system's window asked about replacing it.
+    w.s.copy_saved("/home/a/Picture.png")
+    w.s.copy_saved("/home/a/Picture.png")
+    assert w.s.pictures_kept == 1
+    let u = app.screens_tests.seen(mut w)
+    assert u.contains("The first copy is there already. Save the second one in another place.") && u.contains("AXButton Next (disabled)")
+    w.s.copy_saved("/media/stick/Picture.png")
+    assert w.s.pictures_kept == 2 && w.s.picture_error.is_empty() && app.screens_tests.seen(mut w).contains("AXButton Next\n")
     w.s.stop()
     assert w.s.pictures_kept == 0 && w.s.picture.is_none()
 }
@@ -153,9 +160,9 @@ test "orbit onboarding matches actual exported bytes and ignores unrelated files
         let at = "${dir.path()}/chosen.png"
         assert ui_shell.jobs.saved("Picture.png",at,b"abcd") is .Saved { .. }
         std.os.save_atomic(at,b"abcd")?
-        assert ui_shell.jobs.saved("Picture.png",at,b"abcd") is .CheckedSave { picture: true }
-        assert ui_shell.jobs.saved("Emergency code.png",at,b"abcd") is .CheckedSave { picture: false }
-        assert ui_shell.jobs.saved("Picture.png",at,b"abce") is .Saved { .. }
+        assert ui_shell.jobs.saved("Picture.png",at,b"abcd") is .CheckedSave { picture: true, .. }
+        assert ui_shell.jobs.saved("Emergency code.png",at,b"abcd") is .CheckedSave { picture: false, .. }
+        assert ui_shell.jobs.saved("Picture.png",at,b"abce") is .Failed
         assert ui_shell.jobs.saved("Picture.png",at,b"ab") is .Saved { .. }
         assert ui_shell.jobs.saved("Example.png",at,b"abcd") is .Saved { .. }
     }

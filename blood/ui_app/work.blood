@@ -386,10 +386,13 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             }
             let main = went is .Ok(true)
             s.close()
+            let named = main && !app.ssh.clear()
             if main { app.quick.erase(); app.system.forget_list(s, mark); s.ask(.App, .ListClear, .System { wanted: .Nothing }) }
             s.has_main = app.stored.has_main()
             s.main_one = app.stored.main_one_device()
             s.rest()
+            // The vault is gone, its SSH keys' names are not.
+            if named { fail app.stored.unwritten() }
         }
         .CopyPlain { text } => { let t = move text; app.device.Board.copy(t, false); std.text.zeroize(mut s.plain); s.plain = vault.text.own(t); std.text.zeroize(mut t) }
         .Generate => {
@@ -409,6 +412,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             app.items.work(mut s, .OpenSite { id })?
         }
         .Lock => s.lock(),
+        .Afresh => { s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}; s.has_main = app.stored.has_main(); s.main_one = app.stored.main_one_device(); s.system.ssh.none = false; app.quick.erase(); s.rest() }
         .Health => ask_report(mut s),
         .NewKey => if s.own.lost { s.look_for_keys(true) }
         // One pressed twice, or settled on another device meanwhile, is not there any more.
@@ -483,7 +487,9 @@ fn key_read(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.de
     s.screen = .EmergencyOpen { code: false }
 }
 
-/// After a new key: what the old picture still opens.
+/// After a new key, until its first backup is saved: whoever destroys the old picture before that has backups that nothing opens.
+pub const BOTH_PICTURES: str = "First save a new backup. Until then keep both pictures: the old one still opens your old backups."
+/// After that backup: what the old picture still opens.
 pub const OLD_PICTURE: str = "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture."
 
 /// The picture that the app asked for was read, with the vault open: it is this vault's, or a new key can be made now.
@@ -553,9 +559,8 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     s.screen = .Unlocked
     if s.open.stored.boxes_lost { s.screen = .KeepBackup }
     else if s.open.stored.owes_backup() {
-        // With a folder of its own the backup is written by itself; what is to be said of the old picture is said all the same.
+        // With a folder of its own the backup is written by itself; where that fails the page comes (`first_backup_turn`).
         if app.backup.kept(s.open.stored).auto.is_none() { s.screen = .KeepBackup }
-        else if s.came_from == .Renewed { s.came_from = .None; s.screen = .Finished { title: s.t("New key checked"), hint: s.t(OLD_PICTURE) } }
     }
     // What another device left for the next Get is older than what this unlock gives (`dropDevicePackage`, AppModel.swift:1894): a Get later would put it over
     // the store that is made now, and find passwords that have changed since. In the decoy too, so that the files say nothing of which it was: it is sent again.

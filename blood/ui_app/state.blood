@@ -89,6 +89,8 @@ pub const COPIES: u8 = 2
     SetupKey
     AskDelete { id: str }
     AskVault
+    /// This device begins anew, over a vault that nothing here opens (own_keys.blood).
+    AskAnew
     /// A label of the user's own, over a login's page or its form (`LabelPicker`).
     AskLabel
     Items { sheet: app.items.Sheet }
@@ -242,6 +244,9 @@ pub enum Msg {
     OpenSite
     DesktopSite { id: str, opening: u64, changed: u64 }
     AskVault
+    /// This device begins anew, over a vault that nothing here opens (own_keys.blood).
+    AskAnew
+    StartAnew
     DeleteVault
     Lock
     // From the loop.
@@ -278,6 +283,8 @@ pub enum Do {
     Decoy { id: str, on: bool }
     DecoyRetired { on: bool }
     Delete { id: str }
+    /// The vault that was here went aside: the home as on a device without one.
+    Afresh
     DeleteVault
     /// What is no secret: a user name, a found login's notes.
     CopyPlain { text: str }
@@ -360,6 +367,8 @@ pub struct App {
     setup_choice: u8 = 3
     /// How often the new picture was saved: two places are asked for.
     pictures_kept: u8 = 0
+    /// Where, as far as the system says it: the same file twice is one place.
+    kept_at: Vec<str> = []
     /// SECRET: the key that the check read out of the picture, until the first backup is saved: that backup is tried with it.
     proof: u64 = 0
     /// Why the page of the first backup is up.
@@ -575,6 +584,7 @@ pub fn App.stop(mut s: App) {
     std.text.zeroize(mut s.code)
     s.code = ""
     s.pictures_kept = 0
+    s.kept_at = []
     // An open vault may owe its first backup still.
     if !s.open.there() { s.end_proof() }
     s.drop_picture()
@@ -697,7 +707,8 @@ pub fn App.rest(mut s: App) { s.screen = if s.open.there() { .Unlocked } else { 
 pub fn App.backup_step_done(mut s: App) {
     if s.screen != .KeepBackup || s.open.stored.owes_backup() || s.open.stored.boxes_lost { return }
     s.screen = if s.came_from == .New { .SecondDevice } else { .Unlocked }
-    s.came_from = .None
+    // What is to be said of the old picture is said now that there is a new backup (`first_backup_turn`).
+    if s.came_from != .Renewed { s.came_from = .None }
     // What was saved while it was locked could not join it until now.
     s.todo.push(.Sharing { work: .Take })
 }
@@ -998,6 +1009,7 @@ pub fn App.can_save(s: App) -> bool {
         .Item { .. } => !s.keeping() && s.item_can_save(),
         .SetupKey => !s.typed[KEY].is_empty()
         .AskVault => s.fields[WORD].value == "DELETE"
+        .AskAnew => s.fields[WORD].value == "START"
         .AskLabel => !(vault.clean_label(s.fields[WORD].value) ?? "").is_empty()
         _ => true
     }
@@ -1467,6 +1479,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.todo.push(.OpenSite { id, opening, changed })
         },
         .AskVault => { s.fields[WORD] = ui.TextField {}; s.sheet = .AskVault }
+        .AskAnew => if s.own.stop != .No { s.fields[WORD] = ui.TextField {}; s.sheet = .AskAnew }
+        .StartAnew => if s.sheet == .AskAnew && s.can_save() { s.sheet = .None; s.start_anew() }
         .DeleteVault => if s.sheet == .AskVault && s.can_save() { s.todo.push(.DeleteVault) },
         .Lock => if s.open.there() { s.todo.push(.Lock) },
 
