@@ -141,3 +141,5 @@ keeps decisions with the existing host. The standalone Activity does
 not replace that host. Physical watches still need visual, accessibility,
 lifecycle and input checks. The ABI and performance work described above
 is separate from the rendering tests.
+
+**30 December:** measured against the released 26.9 and with the Blood screens reviewed: `../production/watch-wear.md`. `wear/lib.sh` takes `APP=<checkout of v26.9>`.

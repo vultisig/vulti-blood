@@ -1,0 +1,20 @@
+// Given to Gradle by wear/release.sh (--init-script): what the Blood watch app has otherwise than the released one. No file of the released app is
+// edited. Read before the project's own build file is, applied after it: finalizeDsl is AGP's own place for that.
+def id = System.getenv("WEAR_ID"), name = System.getenv("WEAR_VERSION"), code = System.getenv("WEAR_CODE") as Integer
+def abis = System.getenv("WEAR_ABIS").split(" ") as List, notices = System.getenv("WEAR_NOTICES")
+allprojects { p ->
+    if (p.path != ":watch") return
+    p.plugins.withId("com.android.application") {
+        p.extensions.getByName("androidComponents").finalizeDsl { android ->
+            android.defaultConfig.applicationId = id
+            android.defaultConfig.versionName = name
+            // As the released app: the watch's number is a billion over the phone's, for Google Play. Its screen shows it without.
+            android.defaultConfig.versionCode = 1_000_000_000 + code
+            android.defaultConfig.ndk.abiFilters.clear()
+            android.defaultConfig.ndk.abiFilters.addAll(abis)
+            android.sourceSets.getByName("main").assets.srcDir(notices)
+        }
+    }
+    // The released check asks for the Rust library of both ABIs; release.sh has put Blood's there and checks them itself.
+    p.afterEvaluate { p.tasks.named("checkNativeLibs") { enabled = false } }
+}
