@@ -1,10 +1,13 @@
 """blood/net/road between itself, Tailscale's own library and plain sockets: road.py GO.so ROAD RELAY_JSON (../libtailcat/live.sh ... road ROAD).
 A session is played, not sealed: `hello` and `finish` have nothing of the core in them."""
+import base64
 import pathlib
+import queue
 import signal
 import socket
 import subprocess
 import sys
+import threading
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "../libtailcat"))
 import live
@@ -21,9 +24,9 @@ FINISH = '{"t":"finish","finish":"x"}'
 class Road:
     n = 0
 
-    def __init__(self, ways, name="Mac", port=47823, identity="none", area="area.json"):
+    def __init__(self, ways, name="Mac", port=47823, identity="none", area="area.json", **env):
         Road.n += 1
-        self.p = subprocess.Popen([road, name, KIND, str(port), identity, area, roots, ways], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(f"err{Road.n}", "wb"), text=True)
+        self.p = subprocess.Popen([road, name, KIND, str(port), identity, area, roots, ways], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(f"err{Road.n}", "wb"), text=True, env={**os.environ, **{k: str(v) for k, v in env.items()}})
         self.address_file = f"address{Road.n}"
         assert self.p.stdout.readline() == "open\n"
 
@@ -119,8 +122,7 @@ def ways():
 
 
 def released():
-    """What the released apps give out and this one has no use for: an iroh address inside the tailcat address, or alone."""
-    import base64
+    """What the released apps give out and this one, without iroh, has no use for: an iroh address inside the tailcat address, or alone."""
     vn = b"vn" + b"ab" * 32 + b",https://relay.example/"
     h = Road("lt")
     h.address()
@@ -143,6 +145,134 @@ def released():
     took, why = met(h, g, "ae02", "alone")
     ok("  and found on the local network", took is not None and took < 5 and g("way ae02 local 5000") == "way local", why)
     g.end(), h.end()
+
+
+def counts(r):
+    t = r("counted").split()
+    return tuple(map(int, t[1:5])), tuple(map(int, t[6:10]))
+
+
+def far_away(port, delay):
+    """A port that is that one, with everything `delay` seconds later in each direction."""
+    def carry(a, b):
+        q = queue.Queue()
+        def out():
+            while True:
+                due, d = q.get()
+                time.sleep(max(0, due - time.monotonic()))
+                try:
+                    b.sendall(d) if d else b.shutdown(socket.SHUT_WR)
+                except OSError:
+                    return
+                if not d:
+                    return
+        threading.Thread(target=out, daemon=True).start()
+        while True:
+            try:
+                d = a.recv(65536)
+            except OSError:
+                d = b""
+            q.put((time.monotonic() + delay, d))
+            if not d:
+                return
+    def serve():
+        while True:
+            a = l.accept()[0]
+            b = socket.create_connection(("127.0.0.1", port))
+            for x in ((a, b), (b, a)):
+                threading.Thread(target=carry, args=x, daemon=True).start()
+    l = socket.create_server(("127.0.0.1", 0))
+    threading.Thread(target=serve, daemon=True).start()
+    return l.getsockname()[1]
+
+
+def second():
+    """Iroh beside tailcat, by a stand-in (stand.blood): the race, its counts and its times, as the released apps have them."""
+    none = (0, 0, 0, 0)
+
+    def go_(name, sid, host, guest, want_t, want_i, low=0, high=6, wait=1.0, address=None, area="area.json", **env):
+        h, g = Road(host, area=area, **env.pop("h", {})), Road(guest, "Phone", area=area, **env.pop("g", {}))
+        h.address()
+        h(f"keep {sid}:1")
+        time.sleep(0.5)
+        took, why = met(h, g, sid, address(h) if address else h.address_file)
+        good = took is not None and low <= took < high and talk(h, g, sid, (50, 300_000))
+        time.sleep(wait)
+        c = counts(g)
+        ok(name, good and c == (want_t, want_i), f"{why} after {took and round(took, 2)} s, {c}")
+        ends = h.end(), g.end()
+        ok("  both close, and leave nothing open", all(e[0] == 0 and "LEFT" not in e[1] for e in ends), ends)
+
+    go_("tailcat first, iroh a second later", "b101", "ti", "ti", (1, 0, 0, 0), (0, 1, 0, 0), g=dict(STAND_DIAL=1000), wait=1.5)
+    # Tailcat's relay is 0.1 s away, or else tailcat wins on one machine.
+    open("slow.json", "w").write(json.dumps(region(far_away(relay["derp_tls_port"], 0.1))))
+    go_("iroh first, tailcat too", "b102", "tri", "tri", (0, 1, 0, 0), (1, 0, 0, 0), high=3, wait=2, area="slow.json")
+    go_("tailcat first, iroh too slow: 4 s and no more", "b103", "ti", "ti", (1, 0, 0, 0), (0, 0, 1, 0), g=dict(STAND_DEAD="mute"), wait=4.5)
+    go_("tailcat first, iroh fails", "b104", "ti", "ti", (1, 0, 0, 0), (0, 0, 0, 1), g=dict(STAND_DEAD="1"))
+    go_("the guest's switch is off: tailcat alone, nothing counted", "b105", "ti", "t", none, none)
+    go_("the host's switch is off", "b106", "t", "ti", none, none)
+    go_("iroh alone at both", "b107", "i", "i", none, none, high=3)
+
+    def alone(h):
+        a = open(h.address_file).read()
+        raw = base64.urlsafe_b64decode(a[2:] + "=" * (-len(a[2:]) % 4))
+        open("alone2", "wb").write(raw[raw.rindex(b"vn", raw.index(b"\x62vn") + 3):])
+        return "alone2"
+
+    go_("an iroh address alone is dialled", "b108", "ti", "ti", none, none, high=3, address=alone)
+    # The host's relay of tailcat is not there: iroh carries it, and tailcat is counted once it has given up.
+    open("gone.json", "w").write(json.dumps(region(9)))
+    h, g = Road("ti", area="gone.json"), Road("ti", "Phone")
+    h.address()
+    h("keep b109:1")
+    took, why = met(h, g, "b109", h.address_file)
+    time.sleep(4.5)
+    ok("tailcat's relay is dead: iroh carries it, at once", took is not None and took < 3 and talk(h, g, "b109", (50, 300_000)) and counts(g)[1] == (1, 0, 0, 0) and sum(counts(g)[0]) == 0, why)
+    h.end(), g.end()
+    # Neither: nothing is counted.
+    h, g = Road("ti", area="gone.json"), Road("ti", "Phone", STAND_DEAD=1)
+    h.address()
+    g(f"dial b110 {h.address_file}"), g(f"send b110 g 0 ={hello('b110')}")
+    ok("neither gets through: over after 25 s, nothing counted", g("over b110 40000") == "over" and g("lost b110") == "not found" and counts(g) == (none, none))
+    h.end(), g.end()
+    # The address: iroh's part is waited for 1.5 s, then joins it.
+    a = Road("ti", STAND_UP=4000)
+    t = time.monotonic()
+    a.address()
+    took, first = time.monotonic() - t, open(a.address_file).read()
+    time.sleep(4.5)
+    a.address()
+    both = open(a.address_file).read()
+    has = [b"\x62vn" in base64.urlsafe_b64decode(x[2:] + "=" * (-len(x[2:]) % 4)) for x in (first, both)]
+    ok("this device's address: tailcat's after 1.5 s, and iroh's in it when it is there", 1.4 < took < 3.5 and has == [False, True], f"{took:.1f} s {has}")
+    k = a("irohkey")
+    ok("  its key is given out once", k.startswith("key ") and len(k) == 48 and a("irohkey") == "nothing new")
+    a.end()
+    b = Road("ti", ROAD_IROH_KEY=k[4:])
+    b.address()
+    again = open(b.address_file).read()
+    part = lambda x: base64.urlsafe_b64decode(x[2:] + "=" * (-len(x[2:]) % 4)).split(b"vn")[-1][:64]
+    ok("  and with it the next start has the same iroh name", b("irohkey") == "nothing new" and part(again) == part(both))
+    b.end()
+    # Automatic sync by both.
+    h, g = Road("ti"), Road("ti", "Phone")
+    h.address()
+    h("auto 1 0 1 0")
+    g(f"auto 0 1 1 1 2:{h.address_file}")
+    m, n = g("met 12000").split(), h("met 5000").split()
+    time.sleep(1)
+    ok("automatic sync: dialled both ways, one session", m[0] == "met" and m[3] == "2" and n[0] == "met" and g("met 500") == "nobody" and sum(map(sum, counts(g))) == 2, (m, n))
+    # The host sees both connections, as the released one does; the loser is closed on it.
+    two = [n[1]] + [x.split()[1] for x in (h("met 500"),) if x != "nobody"]
+    over = [h(f"over {x} 1500") for x in two]
+    ok("  the host is left with one", over.count("not over") == 1 and g(f"over {m[1]} 0") == "not over", (two, over))
+    ok("  both close", all("LEFT" not in e[1] and e[0] == 0 for e in (h.end(), g.end())))
+    h, g = Road("ti", area="gone.json"), Road("ti", "Phone")
+    h.address()
+    h("auto 1 0 1 0")
+    g(f"auto 0 1 1 1 2:{h.address_file}")
+    ok("  by iroh alone when tailcat is dead", g("met 5000").startswith("met") and h("met 5000").startswith("met"))
+    h.end(), g.end()
 
 
 def two_hosts():
@@ -709,7 +839,7 @@ def quits():
         g.end()
 
 
-todo = dict(hasty=hasty, ways=ways, released=released, two_hosts=two_hosts, heirs=heirs, apart=apart, changes=changes, rings=rings, sync_near=sync_near, sync_far=sync_far, sync_both=sync_both, refused=refused, nobody=nobody, told_why=told_why, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
+todo = dict(hasty=hasty, ways=ways, released=released, second=second, two_hosts=two_hosts, heirs=heirs, apart=apart, changes=changes, rings=rings, sync_near=sync_near, sync_far=sync_far, sync_both=sync_both, refused=refused, nobody=nobody, told_why=told_why, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
 for name, f in todo.items():
     part(name, f)
 for i in range(1, Road.n + 1):

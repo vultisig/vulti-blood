@@ -45,7 +45,15 @@ pub struct Home {
     priv http_at: u64 = 0
     priv entries: Vec<Candidate> = []
     priv closed: bool = true
+    /// The home of the last round that had one, and what was measured in the last five minutes.
+    priv home: Option<str> = .None
+    priv past: Vec<Measured> = []
 }
+
+priv struct Measured { at: u64, url: str, ns: u64 }
+
+/// How long a measurement counts (iroh's MAX_AGE).
+priv const MEMORY: u64 = 300_000_000_000
 
 /// A closed report. Start measurement with refresh.
 pub fn Home.new() -> Home { Home {} }
@@ -139,27 +147,53 @@ pub fn Home.finish(mut h: Home, now: std.time.Instant) -> bool {
         for e in h.entries { if e.qad != .Done || e.http != .Done { return false } }
     }
     h.closed = true
+    h.settle(now)
     true
+}
+
+/// iroh's rule (`net_report.rs`, `add_report_history_and_set_preferred_relay`): of the relays that answered this time the one with the
+/// best time of the last five minutes; but the home stays if it answered and the other is not better than two thirds of what the home
+/// took this time. A home that moves changes the address that this device gives out.
+priv fn Home.settle(mut h: Home, now: std.time.Instant) {
+    h.past.retain({ m => now.ns.saturating_sub(m.at) <= MEMORY })
+    let before = std.mem.replace(mut h.home, .None) ?? ""
+    let shortest = std.u64.MAX
+    let (home, held): (Option<u64>, Option<u64>) = (.None, .None)
+    for i in 0..h.entries.len() {
+        let .Some(took) = h.entries[i].best else { continue }
+        let url = h.entries[i].url.clone()
+        if before == url { held = .Some(took) }
+        let ns = took
+        for m in h.past { if m.url == url { ns = std.num.min(ns, m.ns) } }
+        if ns < shortest {
+            shortest = ns
+            home = .Some(i)
+        }
+        h.past.push(Measured { at: now.ns, url, ns: took })
+    }
+    if held is .Some(took) && shortest > took / 3 * 2 { h.home = .Some(before) }
+    else if home is .Some(i) { h.home = .Some(h.entries[i].url.clone()) }
 }
 
 /// Ties retain the configured order, independent of callback order.
 /// Never silently choose an unmeasured home after all probes failed.
 pub fn Home.best(h: Home) -> Option<HomeChoice> {
     if !h.closed { return .None }
-    let slot: Option<u64> = .None
-    let shortest = std.u64.MAX
     for i in 0..h.entries.len() {
-        if h.entries[i].best is .Some(t) && t < shortest { slot = .Some(i); shortest = t }
+        if (h.home ?? "") == h.entries[i].url && h.entries[i].best is .Some(took) {
+            return .Some(HomeChoice { round: h.round, slot: i, url: h.entries[i].url.clone(), latency_ns: took })
+        }
     }
-    let .Some(i) = slot else { return .None }
-    .Some(HomeChoice { round: h.round, slot: i, url: h.entries[i].url.clone(), latency_ns: shortest })
+    .None
 }
 
 /// If the selected relay cannot be used, try the next measured relay.
 /// A late failure must not retire that relay on another network.
-pub fn Home.failed(mut h: Home, choice: HomeChoice) -> bool {
+pub fn Home.failed(mut h: Home, choice: HomeChoice, now: std.time.Instant) -> bool {
     let .Some(current) = h.best() else { return false }
     if choice != current { return false }
     h.entries[choice.slot].best = .None
+    h.past.retain({ m => m.url != choice.url })
+    h.settle(now)
     true
 }

@@ -1,5 +1,10 @@
 # Offline node lifecycle
 
+**2026-12-30:** the package `iroh/server`, `stream/frame_port`, the runner, source and worker of `stream`, and the checks `server`, `endpoint` and
+`frame-abi` that this journal speaks of are gone. The app's calls are in `iroh/app` (`app.md`), and the rules for automatic sync in `road/auto`. The
+code as it last was: `e1ff0590`. For stage 2, `server/client.blood` and `server/server.blood` there show QUIC over a UDP socket of our own; `iroh/datagram`,
+which they stand on, is still here.
+
 This is one component for the app-facing calls still open in
 [stage 1](stage-1.md). It does not turn iroh on. The two integration patches
 stay held. No Rust dependency or application package was added.

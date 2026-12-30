@@ -5,7 +5,7 @@
 ## Answer
 
 **Blood and the real iroh 1.7.0 connect with each other through the real iroh-relay 1.7.0, each as the one that dials and the one that is dialled** (RAN), and by plain UDP too: Ed25519 raw public keys on both sides, X25519MLKEM768, vulti-net's protocol name and first byte on one two-way stream.
-Also by HTTPS, and a connection goes on when its relay ends and comes back (RAN). All of it on 127.0.0.1. **The app cannot use it yet:** the 15 calls it wants are not written, and no public relay was tried. Stage 2 is not begun.
+Also by HTTPS, and a connection goes on when its relay ends and comes back (RAN). All of it on 127.0.0.1. **The 15 calls the app wants are there since 2026-12-30 (`app.md`),** and no app has them switched on. Public relays: there too. Stage 2 is not begun.
 
 ## RAN against the real things
 

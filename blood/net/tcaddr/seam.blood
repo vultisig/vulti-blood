@@ -36,6 +36,22 @@ pub fn vn_tc_again(text: [u8], mut out: [u8]) -> i64 {
     put(s, mut out)
 }
 
+fn str_of(b: [u8]) -> str { try { std.text.from_utf8_slice(b)? } catch { std.Malformed { .. } => "" } }
+
+@export("vn_tc_join")
+pub fn vn_tc_join(tc: [u8], vn: [u8], mut out: [u8]) -> i64 { put(tcaddr.join(str_of(tc), str_of(vn)), mut out) }
+
+/// Both parts with a line break between; "-" for none.
+@export("vn_tc_split")
+pub fn vn_tc_split(address: [u8], mut out: [u8]) -> i64 {
+    let p = tcaddr.split(str_of(address))
+    let b = std.bytes.Bytes.new()
+    b.push_str(p.tailcat ?? "-")
+    b.push_byte('\n')
+    b.push_str(p.iroh ?? "-")
+    put(b, mut out)
+}
+
 /// Reads it and answers how many relays it names: for timing.
 @export("vn_tc_read")
 pub fn vn_tc_read(text: [u8]) -> i64 {
