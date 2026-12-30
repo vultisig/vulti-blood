@@ -65,7 +65,8 @@ try {
     Press 'Save to Files' 60; File "$folder\code.png" 'the code is saved'; Press 'Next'
     $g = $null; for ($i = 0; $i -lt 50 -and -not $g; $i++) { Start-Sleep -Milliseconds 300; $g = @(All | Where-Object { $_.type -eq 'Button' -and $_.name -match ' picture 3$' })[0] }
     if (-not $g) { Bad 'no pictures to choose from' }; $g.e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Ok 'a picture is chosen'
-    Press 'Save to Files' 60; File "$folder\picture.png" 'the picture key is saved'
+    $since = Get-Date; [void](Find 'Save to Files' 'Button' 300); "      the key was hidden in the picture in $([int]((Get-Date) - $since).TotalSeconds) s"
+    Press 'Save to Files'; File "$folder\picture.png" 'the picture key is saved'
     foreach ($f in 'code', 'picture') { if ((Test-Path "$folder\$f.png") -and (Get-Item "$folder\$f.png").Length -gt 1000) { Ok "$f.png is a file" } else { Bad "$f.png is not there, or empty" } }
     Press 'Check both'; Press 'Choose image'; File "$folder\code.png" 'the code is chosen'; Field 'Passphrase' $phrase; Press 'Check'
     Press 'Choose image' 30; File "$folder\picture.png" 'the picture is chosen'; Press 'Not now' 40

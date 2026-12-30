@@ -59,6 +59,6 @@ cases) gen=$R/release/vb-mac-cases.exe; export gen p
     one() { r=$("$gen" $2 1 $1 | "$p/test.exe" 2>&1 | tr -d '\r'); echo "$1 seed $2: $(grep -E 'wrong$|FAILED|trap' <<< "$r" | tail -1); $(grep '^deepest' <<< "$r")"; }; export -f one
     (cd "$root/mac/blood-ffi/broken" && ls ./*.txt) | sed 's#^\./##; s/\.txt$//' | grep -v '^threads$' | while read -r g; do echo "$g 1"; echo "$g 2"; done | xargs -P 4 -L 1 bash -c 'one $0 $1' | sort | tee "$t/said"
     python3 "$here/count.py" "$t/said" > "$t/sum"; r=$?; say "$(cat "$t/sum")"; exit $r ;;
-speed) l=$(cygpath -m "$p"); all=0; for lib in vulti_blood vulti_blood_v3; do [ -e "$p/$lib.lib" ] || continue; rust rustc --release --locked --example speed -- --cfg speed --cfg 'lib="win"' -L "$l" -l static=speed_shim -l static=$lib -l bcrypt -l synchronization -l legacy_stdio_definitions || exit 1
+speed) say "on $(powershell -NoProfile -c '(Get-CimInstance Win32_Processor | Select-Object -First 1).Name' | tr -d '\r')"; l=$(cygpath -m "$p"); all=0; for lib in vulti_blood vulti_blood_v3; do [ -e "$p/$lib.lib" ] || continue; rust rustc --release --locked --example speed -- --cfg speed --cfg 'lib="win"' -L "$l" -l static=speed_shim -l static=$lib -l bcrypt -l synchronization -l legacy_stdio_definitions || exit 1
     "$R/release/examples/speed.exe" | tr -d '\r' | tee "$t/said"; r=$?; [ $r = 0 ] || all=$r; say "$lib"; say '```'; say "$(cat "$t/said")"; say '```'; done; exit $all ;;
 esac
