@@ -197,11 +197,22 @@ test "open app errors survive a truncated peer frame and a fresh worker generati
                     if turn == 0 {
                         stale = .Some(q)
                         prior = qr
+                        let channel = app.link.Channel { sid: "qr" }
+                        let message = app.link.message("error")
+                        message.text("reason", "before interruption")
+                        channel.send_open(move message) catch { _ => { assert false; return } }
+                        assert channel.sent == 1 && channel.got == 0
+                        let .Send { batch } = p.next_work(128, 1_000_000_000) else { assert false; return }
+                        assert batch.ticket() == q && p.complete(batch, batch.data.len())
                         assert p.receive(q, [0u8, 0, 0, 4, 123, 34], 1_000_000_000) == .Accepted && p.eof(q)
                         let end = std.sys.Clock.now().saturating_add(3_000_000_000)
                         while !app.link.Link.over("qr") && std.sys.Clock.now() < end { std.sys.Clock.sleep(std.time.nanos(100_000)) }
                         assert app.link.Link.over("qr") && app.link.Link.next("qr", false, 0).is_none()
-                        assert app.link.Link.way("qr") == "" && !send_error("qr", "too late")
+                        assert app.link.Link.way("qr") == ""
+                        let late: Result<(), app.call.Fault> = try channel.send_open(app.link.message("error"))
+                        let .Err(fault) = late else { assert false; return }
+                        assert fault.tag == app.call.OTHER && fault.why == "Connection closed"
+                        assert channel.sent == 1 && channel.got == 0 && p.next_work(128, 0) is .Idle
                         assert !p.registered(q) && !app.link.Link.over("sync")
                     } else {
                         let .Some(old) = stale else { assert false; return }
