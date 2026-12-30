@@ -1,0 +1,41 @@
+
+/// All that a text looks like, in the order it was said.
+@export("@N_looks")
+pub fn fuzz_looks(d: [u8], mut out: [u8]) -> i64 {
+    let b = std.bytes.Bytes.new()
+    for l in looks(units(std.text.from_utf8_lossy(d))) { b.push_u32_le(l.at); b.push_u32_le(l.len); b.push_byte(what_number(l.what)); b.push_u32_le(l.a); b.push_u32_le(l.b) }
+    if b.len() > out.len() { return -1 }
+    std.slice.copy_bytes(mut out, b).to_i64()
+}
+fn what_number(w: What) -> u8 {
+    match w { .Mono => 1, .Faint => 2, .Back => 3, .Hidden => 4, .Clear => 5, .Drawn => 6, .Heading => 7, .In => 8, .Number => 9, .Struck => 10, .Muted => 11, .Gold => 12, .Link => 13, .Bold => 14, .Italic => 15, .Box => 16, .Picture => 17 }
+}
+/// The cursor and every edit at a place.
+@export("@N_edits")
+pub fn fuzz_edits(d: [u8], place: u64, chosen: u64, old: u64, mut out: [u8]) -> i64 {
+    let t = units(std.text.from_utf8_lossy(d))
+    let at = place % (t.len() + 1)
+    let len = std.num.min(chosen, t.len() - at)
+    let b = std.bytes.Bytes.new()
+    b.push_u64_le(t.len())
+    b.push_u64_le(caret(t, at, old % (t.len() + 1)))
+    let all: Vec<Option<Edit>> = [.Some(line(t, at, len, .Heading)), .Some(line(t, at, len, .Bullet)), .Some(line(t, at, len, .Number)), .Some(line(t, at, len, .Check)), .Some(line(t, at, len, .Quote)), newline(t, at), backspace(t, at), .Some(wrap(t, at, len, "**")), .Some(link(t, at, len))]
+    for e in all {
+        let .Some(x) = e else { b.push_u64_le(0); continue }
+        b.push_u64_le(1)
+        for n in [x.at, x.len, x.sel, x.sel_len, x.with.len()] { b.push_u64_le(n) }
+        for u in x.with { b.push_u16_le(u) }
+    }
+    if b.len() > out.len() { return -1 }
+    std.slice.copy_bytes(mut out, b).to_i64()
+}
+/// Its title both ways, and its pictures.
+@export("@N_title")
+pub fn fuzz_title(d: [u8], mut out: [u8]) -> i64 {
+    let s = std.text.from_utf8_lossy(d)
+    let b = std.bytes.Bytes.new()
+    for x in [title(s), title_of(d)] { b.push_str(x); b.push_byte(0) }
+    for x in pictures(s) { b.push_str(x); b.push_byte(1) }
+    if b.len() > out.len() { return -1 }
+    std.slice.copy_bytes(mut out, b).to_i64()
+}
