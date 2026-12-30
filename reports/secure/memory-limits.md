@@ -51,30 +51,52 @@ stack (`core/note_text.blood`), and `opening` wipes the title it compares. It wa
 
 ## On Blood 0.0.27
 
-The proposed pins: compiler `vulti/targets-0.0.27` 0dda65b32, built here (SHA-256 `eb60a19b…538f`, as published), toolkit `vulti/ui-0.0.27` 2579547b5. Main as of 15:26 UTC with this branch.
+The proposed pins: compiler `vulti/targets-0.0.27` 0dda65b32, built here (SHA-256 `eb60a19b…538f`, as published), toolkit `vulti/ui-0.0.27` 2579547b5. All of it on Linux.
 
 **A third leak, seen on this version alone.** The decoy test failed in 12 of 40 runs: 8 bytes of a password, from its 9th on, in a list of the vault's entries that had been given back.
 For the system's list of passkeys the core reads all entries into a list, wipes each one's texts and gives the list back. An entry without a passkey, a file or an item has in the bytes of that part
-what lay on the stack when it was made, there a piece of the password read just before. No wipe of a text reaches that.
+what lay on the stack when it was made. No wipe of a text reaches that.
 
-Mended with 0.0.27's `std.mem.wiping`, which zeroes what is given back: around each call of the core that goes through `app.call.answer`, and the end of an object (`app.call.end`), and where the app's own
-lists of entries go. `core/given_back.blood` is that; on an older compiler, which cannot, it gives back as before, and `on_27/given_back.blood` stands in its place from 0.0.27 on.
-The test's program, run by itself: something left in **31 of 100 runs before, 0 of 120 after**.
+**It was there every time.** The test sees it only when nothing has used the block again. `blood/ui_secure/app/pieces.py` looks at each block as it is given back, for any 8 bytes of the tests' passwords:
+without the mend 80 of 80 runs give the piece back, all at that one place (`identities_`), and the open note's test does too. With it: none in the four tests. Blood's cache of blocks has to be on for that,
+as it is in the app; `freed.c` turned it off until now, and saw nothing.
 
-What ran on 0.0.27 with the mend, on Linux only:
+**The mend.** 0.0.27's `std.mem.wiping` zeroes what is given back. It is used for lists of entries alone, where they are wiped already: `mac.wire.wipe_all`, sync's two, and the app's own
+(`core/given_back.blood`). `on_27/lists.py` puts it into the workspace's copy of the core, so the core's own files are as they were. A first mend had it around every call of the core, and cost 40 ms at each unlock:
+that zeroed the log too, which is still encrypted then.
 
-| Check | Result |
+| Check, on 0.0.27 with the mend | Result |
 |---|---|
-| Fast tests | 814 of 814 with main as of 942288ecf; on 0.0.23, where the mend does nothing, 811 of 811 with the earlier main |
-| The five memory tests, optimised build | passed, run twice with the mend, the second time with main as of 942288ecf |
-| The five memory tests, ordinary build | before the mend 28 of 40 runs passed; with it 40 of 40, and 20 of 20 more with main as of 942288ecf |
-| The walk through the app | 489 passed, 0 failed, with main as of 942288ecf |
-| `steps.py` (114 steps, 12 secrets) | 0 left, with main as of 942288ecf |
+| Fast tests | 815 of 815 (0.0.23, where the mend does nothing: 815 of 815) |
+| The five memory tests | 20 of 20 runs, ordinary build; 1 of 1 optimised |
+| `pieces.py` | 0 places in 4 tests; without the mend 2 of them fail |
+| `limits_broken.py` | 10 of 10 broken copies are seen |
+| The walk through the app | 489 passed, 0 failed |
+| `steps.py` (114 steps, 12 secrets) | 0 left |
 
-**What it costs**, release builds, 10,000 logins, medians of 6 runs each, a shared machine: the first step of an unlock 148 ms before and 191 ms after; a cleared search 1.4 and 2.7 ms to the drawing;
-saving a new login 769 and 843 ms until all is done; locking 139 and 152 ms. The second step of an unlock (1,229 and 1,180 ms) and opening a login did not get slower. Nothing else moved by more than 1 ms.
+**The page's title.** The broken copy "made of the whole item" stayed green on 0.0.27. The piece is left on the stack there too; that toolkit's styles do not carry it along, and the search's own room lay over it.
+A test of its own now looks at the stack itself ("the title of an item leaves nothing of its password, on the stack either"), and that copy fails it on both versions.
 
-Not run: a Mac, Windows, a phone.
+**A user name after a browser's request to a locked app** was in 1 to 4 places: `clone` of a text of up to 23 bytes lies in the struct, and each move leaves it. They have blocks of their own now, and are wiped with the passwords.
+`leftovers.py`: 0 after find, save, edit and code. After a query 2, on purpose: the half of the login's code is held for a minute with the name, in case the page uses it. 0 after that minute.
 
-- The broken copy "the page's title is made of the whole item" stays green there: the piece it leaves is not picked up by this toolkit's styles. The other nine turn their test red.
-- Still open: a short user name, 1 to 4 places, after a browser's request to a locked app (`leftovers.py`). Giving the list of jobs back zeroed did not change it, and is not in.
+**What it costs.** Medians of 9 runs, release builds, 10,000 logins, ms, one shared Linux machine. "Settled": nothing left to do on any thread.
+
+| Step | 0.0.23 | 0.0.27, no mend | with it |
+|---|--:|--:|--:|
+| unlock 1, settled | 151 | 151 | 151 |
+| unlock 1+2, list drawn | 1295 | 1303 | 1275 |
+| search cleared, drawn | 1.5 | 1.4 | 1.4 |
+| login opened, settled | 717 | 680 | 652 |
+| new login saved, settled | 723 | 694 | 704 |
+| lock, settled | 28 | 27 | 27 |
+
+Lists of entries are zeroed at the cost of a few ms. Won back by asking for the log and the vault's contents with room for them at once: a room too small was asked for again four times as large, and zeroed and wiped as a whole.
+
+The released app was timed on a Mac (Apple M5 Max, `reports/handoff/mac/baseline-mac.md` and `baseline-mac-2.md`), from source 3f6bfc16, which is not exactly 26.9, with a real window; so was ours on 0.0.23, without one.
+At 10,000 logins, released app and ours: unlock 1 268 and 38 ms; unlock 1+2 5,414 and 338; search cleared 122 and 0.7; a save until idle 2,759 and 396; lock 90 (drawn) and 36 (settled). The mend has not been timed there.
+
+**Which builds have it.** All that begin with `blood/ui_app/workspace.sh`, by themselves: Mac with its extensions, Linux, Windows, Android, iPhone, and the wasm app, where `std.mem.wiping` does nothing, so there it is no mend.
+Not: the core as a library (`mac/blood-ffi/build.sh`, for the Swift app, the watches and `android/bindings`). It needs lines of its own on 0.0.27.
+
+Not run: a Mac, Windows, a phone, wasm.

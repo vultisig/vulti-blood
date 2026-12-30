@@ -24,8 +24,7 @@ pub fn answer(room: u64, f: |mut [u8]| -> i32) -> std.bytes.Bytes fails { Fault 
     let n = std.num.max(room, 256)
     loop {
         let b = std.bytes.Bytes.zeroed(n)
-        // The core wipes what it read, and not the lists that it was in (`app.given_back`).
-        let got = app.given_back.zeroed(|| f(mut b.slice_mut(0, n)))
+        let got = f(mut b.slice_mut(0, n))
         if got >= 0 {
             // What a longer answer before it left is not there: the buffer is new.
             b.truncate(got.to_u64())
@@ -108,7 +107,7 @@ pub fn u32(f: |mut [u8]| -> i32) -> u32 fails { Fault } {
 pub fn end(h: u64) {
     if h == 0 { return }
     let out: [u8; 1] = [0]
-    let _ = app.given_back.zeroed(|| mac.objects.vb_mac_object_end(h, mut out))
+    let _ = mac.objects.vb_mac_object_end(h, mut out)
 }
 
 /// A list of bytes, as a call takes one.
