@@ -638,7 +638,8 @@ pub fn Node.turn(mut e: Node, now: u64) needs { std.sys.Random } {
 
 /// When `turn` has something to do even if nothing comes.
 pub fn Node.next_at(e: Node) -> u64 {
-    let t = std.num.min(e.seek_at, if e.seek_end != 0 { e.seek_end } else { std.u64.MAX })
+    // While a home is looked for, `seek_at` is when that began.
+    let t = if e.seek_end != 0 { e.seek_end } else { e.seek_at }
     if e.endpoint.deadline() is .Some(d) { t = std.num.min(t, d.ns) }
     for i in 0..e.conns.len_linear() {
         if !e.conns[i].own.is_empty_linear() && e.conns[i].own[0].deadline() is .Some(d) { t = std.num.min(t, d.ns) }
