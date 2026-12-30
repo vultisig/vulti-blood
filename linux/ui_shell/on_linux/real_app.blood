@@ -56,7 +56,7 @@ fn real_app() -> u8 needs { std.sys.Process, std.sys.Stdio, std.sys.Env, std.sys
 }
 
 /// `beside`, with this device's keys: each thread has the person's checks of its own.
-fn on_threads(own: str, buses: linux_shell.ask.Buses, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.keys_linux.All>>) -> u8 needs { std.sys.Dns, std.sys.TlsRoots, app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Net, app.device.Disk, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn on_threads(own: str, buses: linux_shell.ask.Buses, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.keys_linux.All>>) -> u8 needs { std.sys.Threads, std.sys.Dns, std.sys.TlsRoots, app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Net, app.device.Disk, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let jobs = std.sync.Channel.new<(u64, Job)>(0)
     let answers = std.sync.Channel.new<(u64, Answer)>(0)
     let late = app.patient.late()
@@ -67,7 +67,7 @@ fn on_threads(own: str, buses: linux_shell.ask.Buses, bell: Option<ui_shell.bell
         let two = fork { provide { app.host.Quiet, app.keys_linux.Real(buses.clone(), all, second) } { serve_with(jobs, answers, bell, late) } }
         code = provide { app.keys_linux.Real(buses.clone(), all, drawn), app.Bounded(jobs, answers, late) } { watched(bell, own, true) }
         if code == 3 { linux_shell.notice.window_error(buses, app.host_linux.ENTRY) }
-        end_now(late, code)
+        end_now(late, code, own)
         std.sync.Channel.close(jobs)
         std.tasks.Task.join_ok(move one)
         std.tasks.Task.join_ok(move two)

@@ -4,7 +4,7 @@ Branch `vulti/ui-0.0.27` in vultisig/blood: the joined 0.0.25 toolkit (`vulti/ui
 `vulti/ui-ios-mac`, the Android reader's mend (48fbf072) and the Windows wipe mend (55f6d229) taken in, then upstream's tag
 v0.0.27 merged by way of the fork's `vulti/all-0.0.27`, 907a23072 and then f26e8fb64. No branch was replaced.
 
-**Head 0be89fb63,** on the fork's f26e8fb64 (`std.mem.wiping`), with the secure session's codecs for a secret picture (`pkg/image/secret.blood`) and the Linux session's `image.decode_reduced` for pictures of up to 268 million points. The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
+**Head 63b83b6fe,** on the fork's f26e8fb64 (`std.mem.wiping`), with the secure session's codecs for a secret picture (`pkg/image/secret.blood`) and the Linux session's `image.decode_reduced` for pictures of up to 268 million points. The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
 where the processor draws), the Windows session's test of the drops, three more of Android's own role names, and the secrets session's change: the phone hosts log a trap's number, not its text,
 and Android's View host exits without a crash record; and the phones forget what was drawn, Android a secret as soon as it is hidden. The suite is green on Linux, frames are faster than on e83a66ea, no wipe is lost.
 It has not run on a Mac, on Windows or on a screen.
@@ -110,8 +110,8 @@ built inside the toolkit's own tree it differs in one 256-byte identity stamp, a
 | What | Result |
 |---|---|
 | `pkg/ui`, whole suite in four parts | 2,473 run, 2,471 pass, 2 fail, 2 skipped |
-| `pkg/image`, `pkg/motion` | 479 of 479, 51 of 51 |
-| On the head, after a last merge that touches `pkg/image` alone | `pkg/image` and the toolkit's tests that use it (30 of 30); the whole suite ran one merge before, on b9a961d94 |
+| `pkg/image`, `pkg/motion` | 486 of 486, 51 of 51 |
+| On the head, after two last changes that touch `pkg/image` alone | `pkg/image` and the toolkit's tests that use it (30 of 30); the whole suite ran before them, on b9a961d94 |
 | `tools/ui-frames`, its scenes | 5 of 5 |
 | `apps/bdu`, `apps/bpm`, `apps/bterm`, `pkg/terminal`, which use the toolkit | check |
 | Linux's window host with Wayland, X11 and xkbcommon | compiles, no warning (`-Wall -Wextra`) |
@@ -153,6 +153,14 @@ that scene each, in turn, gave the row above, for the quick runs; the slow ones 
 Measured on 943b88c10, and again on the head, nine runs each in turn: no scene differs by more than the noise, so `std.mem.wiping` costs
 the toolkit nothing. Allocations in a frame are the same in every scene. The program: 1,606,232 bytes before, 1,640,328 now (+2.1 %).
 
+## A JPEG that breaks off (decision 67)
+
+`JpegOptions { cut: true }`, or the last argument of `image.decode_reduced` and `decode_reduced_secret`, opens a JPEG whose data ends too
+early, as the released app does: what is there, and gray below. `decode` and a camera's frames refuse it as before. Compared with
+Pillow and libjpeg-turbo at 19 places in each of 8 files: the baseline ones are the same in every point but for the one group of blocks
+that the data ends in, which libjpeg fills from bits that are not there; an unfinished progressive one differs, as libjpeg smooths it.
+Refused still: no whole first row of blocks, wrong data before the end, an end marker in place with data missing.
+
 ## Not checked here
 
 No Mac, no Windows, no screen in this place. Not compiled with the real headers: `mac/*.m`, `win/*.c`, and Linux's `text_linux.c`,
@@ -171,6 +179,7 @@ it. `view_jni.inc` was not compiled with the NDK.
 - `blood/ui_app/origin.patch` is in the toolkit now (`Cmds.tap_origin`, `Cmds.pressed_control`, `Cmds.key_activation`); every
   `workspace.sh` already leaves it out where it finds `fn Cmds.tap_origin`. It can go with the old pins. `Cmds.scope` hands these on, and
   the time, which was 0 there before.
+- Pictures that a person opens: pass `cut` as true, `image.decode_reduced(bytes, side, max_pixels, true)`; not for a camera's frames.
 - Android: `v.describe_role_word` for links, tabs and menu items.
 - `ui.Alert` → `ui.AppAlert`: `blood/ui_app/screens/entry.blood:530`, `mac/ui-probes/system/main.blood:132-134`.
 - `ui.FieldSelection` → `ui.doc.Selection`; `ui.sat_add_u64` → `std.u64.saturating_add`.
