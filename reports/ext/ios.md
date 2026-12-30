@@ -1,5 +1,8 @@
 # The iPhone's two extensions
 
+**30 December.** On Linux: 109 of 109 and 73 of 73, the three Objective-C files read over stubs. New since the 27th, with 26.9's words: the panels wear the vault's colour, and hold the vault in front while
+they are up. Apple's compiler has still not seen them; the steps below stand. `blood/ui_shell/listed.blood` is not reached from the iPhone's app yet, so iOS suggests no passkeys or codes by itself.
+
 27 December 2026, for decision 58. An experiment for test vaults; no cryptographer has reviewed it. **Nothing here has run on an iPhone or in a simulator, and Apple's compiler has not seen it.**
 Folder: `ios/ext`. Released: `3f6bfc16`, `apple/AutoFill`, `apple/ShareAction`, `apple/Shared/Extension`.
 

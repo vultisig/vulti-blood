@@ -41,10 +41,8 @@ pub fn on_its_own(move t: std.sys.Thread<()>) { match move std.hot.try_box_new_s
 /// The toolkit's Linux host starts the desktop's opener (system_linux.inc): links of three kinds and whole paths, nothing else.
 pub shareable extern service Opener {
     priv fn open_with(what: [u8]) -> u64 = "blood_linux_open_with_desktop"
-    priv fn firefox(page: [u8]) -> u64 = "blood_linux_open_in_firefox"
     priv fn pasted_image(window: u64, mut out: [u8]) -> u64 = "blood_linux_clipboard_image"
 }
-fn has_extension(res: str) -> bool needs { std.sys.Fs } { !res.is_empty() && (try { std.sys.Fs.exists("$res/extension/manifest.json")? } catch { _ => false }) }
 fn opened(what: str) -> bool needs { Opener } { Opener.open_with(std.bytes.of_str(what)) == 1 }
 
 pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move at: Places, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, shown: std.sync.Shared<std.sync.Mutex<app.remind_linux.Notices>>): app.host.Host needs { std.sys.Fs, std.os.Libc, std.sys.Env, std.sys.Clock, std.sys.Net, Opener, ui.WindowHost } {
@@ -60,7 +58,7 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.S
         match ask {
             .Site { url } => yes((url.lower().starts_with("https://") || url.lower().starts_with("http://")) && opened(url))
             .Mail { url } => yes(url.lower().starts_with("mailto:") && opened(url))
-            .Finder { path } => yes(path.starts_with("/") && opened(app.browsers_linux.shown(path, at.own) ?? (std.path.parent(path) ?? "/")))
+            .Finder { path } => yes(path.starts_with("/") && opened(std.path.parent(path) ?? "/"))
             .Device => { let n = try { std.sys.Fs.read_text("/proc/sys/kernel/hostname")?.trim().clone() } catch { _ => "" }; let c = n[0..n.find(".") ?? n.len()].clone(); .Text { text: if c.is_empty() { "PC" } else { c } } }
             .Person => .Text { text: std.sys.Env.var("USER") ?? "" }
             .Tongue => .Text { text: "${at.res}\n${tongues()}" }
@@ -86,12 +84,14 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.S
             .CameraSees { camera, on } => sees(desk, camera.number(), on)
             // Without a viewer, never create a decrypted Quick Look copy.
             // Keep LookGone below for cleanup after earlier versions.
-            .LookCopy { .. } => .No
-            // Without the extension in the package there is nothing to add to a browser.
-            .Has { app: which } => yes(has_extension(at.res) && app.browsers_linux.has(which, at.home, app.browsers_linux.config_home(at.home)))
-            .InstallExtension => yes(app.extension.install("${at.res}/extension", at.own) == .Some(true))
-            // Firefox opens its page by its address. The others take no such address from outside, and the steps name it (app.system `steps`).
-            .SiteIn { url, app: which } => yes(which == app.browsers_linux.FIREFOX && Opener.firefox(std.bytes.of_str(url)) == 1)
+            .LookCopy { .. } | .SiteIn { .. } => .No
+            .Has { app: which } => yes(app.browsers_linux.has(app.browsers_linux.places(at.home), which))
+            // An app that is not installed (no helper beside it) tells no browser of itself.
+            .InstallExtension => {
+                let programs = std.path.parent(try { std.os.self_path()? } catch { _ => "" }) ?? ""
+                let helper = "$programs/vulti-native-host"
+                yes(!at.res.is_empty() && (try { std.sys.Fs.exists(helper)? } catch { _ => false }) && app.browsers_linux.install(app.browsers_linux.places(at.home), "${at.res}/extension", at.own, helper))
+            }
             .Exchange | .CameraSettings | .SafariSettings { .. } | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraView { .. } => .No
             .Remind { oldest, now, body } => yes(app.remind_linux.schedule(at.own, at.buses, shown, now, oldest, body)),
             // Files in the app's own folder: nothing secret, and a link in it is not followed out of it.
@@ -243,7 +243,7 @@ fn picked(at: linux_shell.ask.Buses, desk: std.sync.Shared<std.sync.Mutex<Desk>>
 // The portal filters by filename. Validate photos on this worker
 // without decoding pixels twice. Save still converts the original.
 fn picked_file(ask: ui_shell.panel.Ask, move path: str, move bytes: Vec<u8>) -> ui_shell.jobs.Answer {
-    if ask.kind == .Image && ask.check_image && image.probe(bytes, image.Caps { max_pixels: image.MAX_REDUCED_PIXELS }).is_none() {
+    if ask.kind == .Image && ask.check_image && image.probe(bytes, image.Caps.default()).is_none() {
         let bad = move bytes
         bad.zeroize()
         return .Failed

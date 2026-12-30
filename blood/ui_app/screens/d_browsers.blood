@@ -191,17 +191,17 @@ fn steps(s: app.App, n: u64) -> Vec<(str, StepDo)> {
         ]
     }
     let b = ui_shell.open.BROWSERS[n]
+    // On Linux nothing outside a browser can open that page (linux/ui_shell/on_linux/browsers_linux.blood): the person does.
+    let linux = s.words.os == .Linux
     if b.firefox {
         return [
-            (s.t("Open Firefox's This Firefox page."), .Page { label: s.t("Open in Firefox") })
+            (s.t("Open Firefox's This Firefox page."), if linux { .Nothing } else { .Page { label: s.t("Open in Firefox") } })
             (s.t("Click Load Temporary Add-on, then choose manifest.json in the Vulti Extension (Firefox) folder."), .Folder { label: s.t("Show File") })
             (s.t("Firefox removes a temporary add-on when it quits: load it again after a restart."), .Nothing)
         ]
     }
-    let page = s.words.with("Open {0}'s extensions page.", [b.name.clone()])
     [
-        // On Linux a browser of Chromium's opens its new-tab page when another program gives it this address: the person types it.
-        if s.words.os == .Linux { ("$page ${b.page}", .Nothing) } else { (page, .Page { label: s.t("Open Extensions") }) }, (s.t("Turn on Developer mode (top right of that page)."), .Nothing)
+        (s.words.with("Open {0}'s extensions page.", [b.name.clone()]), if linux { .Nothing } else { .Page { label: s.t("Open Extensions") } }), (s.t("Turn on Developer mode (top right of that page)."), .Nothing)
         (s.t("Drag the Vulti Extension folder onto the page, or click Load unpacked and choose it."), .Folder { label: s.t("Show Folder") })
         (s.t("Pin Vulti: click the puzzle piece in the toolbar, then the pin beside Vulti."), .Nothing)
     ]

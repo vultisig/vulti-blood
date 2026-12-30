@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """The browser extension as the experiment's own, so that it never talks to the real app, nor the real one to the experiment.
 
-  own.py make EXTENSION TO     copies the extension of vultisig/vulti to TO (which must not be there) with our key, name and host
+  own.py make [EXTENSION] TO   copies the extension to TO (which must not be there) with our key, name and host. EXTENSION: blood/ext/browser, also when it is left out
   own.py check BUNDLE          fails unless BUNDLE's copy is that, and nothing of the real app's is anywhere in BUNDLE
 
 key.pub is the public half of a key made for this alone (2026-12-26). A browser makes the extension's id of it. The private half was
 never written down: it would only be needed to publish the extension, which is not meant to happen.
+Where the source comes from: blood/ext/browser.md.
 The host is named in blood/ui_app/core/own_name.blood, and blood/ui_app/core/extension.blood takes the id from the manifest that is made here.
 """
-import base64, hashlib, json, re, shutil, sys
+import base64, hashlib, json, re, shutil, subprocess, sys
 from pathlib import Path
 
-OWN = Path(__file__).parents[3] / "blood/ui_app/core/own_name.blood"
-HOST, NAME = [re.search(rf'(?m)^pub const {n}: str = "([A-Za-z0-9. ]+)"$', OWN.read_text())[1] for n in ("HOST", "NAME")]
+ROOT = Path(__file__).resolve().parents[3]
+SOURCE = ROOT / "blood/ext/browser"
+# From the one place that knows them, also in a release build.
+HOST, NAME = [subprocess.run(["sh", str(ROOT / "mac/ui-shell/own-name.sh"), n], capture_output=True, text=True, check=True).stdout.strip() for n in ("HOST", "NAME")]
 KEY = (Path(__file__).parent / "key.pub").read_text().strip()
 # The real app's, at 3f6bfc16: BrowserService.swift 13 to 25, extension/manifest.json and background.js.
 REAL_HOST = "com.vulti.host"
@@ -40,11 +43,15 @@ def make(src, to):
         die(f"{to} is there already")
     if any(p.is_symlink() for p in src.rglob("*")):
         die("there is a link in the extension")
-    m = json.loads((src / "manifest.json").read_text())
-    js = (src / "background.js").read_text()
+    if json.loads((src / "manifest.json").read_text()).get("version") != json.loads((SOURCE / "manifest.json").read_text())["version"]:
+        # The scripts were given the released app's folder until its source was here: that one is older, and lacks what ours has.
+        print(f"extension: {src} is another version; taken from blood/ext/browser", file=sys.stderr)
+        src = SOURCE
+    shutil.copytree(src, to, ignore=shutil.ignore_patterns(".DS_Store"))
+    m = json.loads((to / "manifest.json").read_text())
+    js = (to / "background.js").read_text()
     if js.count(REAL_LINE) != 1 or js.count(REAL_HOST) != 1:
         die("background.js does not name its host where this expects it: look at it, and mend this script")
-    shutil.copytree(src, to, ignore=shutil.ignore_patterns(".DS_Store"))
     m["key"], m["name"] = KEY, NAME
     m.setdefault("action", {})["default_title"] = NAME
     # The add-on's id for Firefox is put in by the app when it installs the copy.
@@ -84,9 +91,11 @@ def check(bundle):
 if __name__ == "__main__":
     if len(sys.argv) == 4 and sys.argv[1] == "make":
         make(*sys.argv[2:])
+    elif len(sys.argv) == 3 and sys.argv[1] == "make":
+        make(SOURCE, sys.argv[2])
     elif len(sys.argv) == 3 and sys.argv[1] == "check":
         check(sys.argv[2])
     elif sys.argv[1:] == ["id"]:
         print(id_of(KEY))
     else:
-        die("make EXTENSION TO | check BUNDLE | id")
+        die("make [EXTENSION] TO | check BUNDLE | id")

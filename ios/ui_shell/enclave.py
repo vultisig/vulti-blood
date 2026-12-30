@@ -31,7 +31,7 @@ for state, auth in [('keys','mine'),('k.keys','k.drawn')]:
         'ui_keys.Swift, ui_keys.Keys.Live, PhoneTouch, ')
     sub('app.device.Guarded('+state+')', providers+
         'app.device_keys.Real('+state+', '+auth+', phone_store(), phone_store())')
-for fn in ['hand','opened']:
+for fn in ['hand','drive','opened']:
     i=s.index('needs { ',s.index('fn '+fn+'('))+8
     s=s[:i]+services+', '+s[i:]
 for fn in ['event','closed','event_drawing']:

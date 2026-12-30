@@ -1,19 +1,16 @@
 #!/bin/sh
 # The Linux app as a .deb and a .rpm: the same tree in both.
 #   build.sh APP HELPERS RESOURCES WGPU OUT
-# APP: the program (linux/ui_shell). HELPERS: the folder of vulti-mcp and vulti-native-host (linux/ui_shell/helpers.sh). RESOURCES: words/, optional words.pack, symbols.otf, version.
+# APP: the program (linux/ui_shell). HELPERS: the folder of vulti-mcp and vulti-native-host (linux/ui_shell/helpers.sh). RESOURCES: words/, optional words.pack, symbols.otf, version, extension/ (mac/ui-shell/extension/own.py; its comments may be out: mac/ext/browser/slim.mjs).
 # WGPU: libwgpu_native.so, stripped here. Needs dpkg-dev, rpm, patchelf, fakeroot. An experiment for test vaults: names of its own, beside the released app.
-# EXTENSION, in the environment: the folder extension/ of the released app, which goes in as the experiment's own.
 # The staged font check needs fontTools, as does font generation.
 # Version and build number: release/version. The words "an experiment, for test vaults" stay until the owner says VULTI_REVIEWED=yes in a release build
-# (release/lib.sh). Every file in both packages has the commit's time, so that the same inputs give the same bytes. ARCH: amd64 (default: this machine's) or arm64, which
-# also needs SYSROOT, the folder that arm64.sh makes: what the package depends on is read there.
+# (release/lib.sh). Every file in both packages has the commit's time, so that the same inputs give the same bytes. ARCH: amd64 (default: this machine's) or arm64.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); app=$1 helpers=$2 res=$3 wgpu=$4; mkdir -p "$5"; out=$(cd "$5" && pwd)
 vb_root=$here/../..; . "$vb_root/release/lib.sh"
 name=vulti-blood version=$VB_VERSION build=$VB_BUILD arch=${ARCH:-$(dpkg --print-architecture)}
 case $arch in amd64) rpmarch=x86_64 strip=strip ;; arm64) rpmarch=aarch64 strip=aarch64-linux-gnu-strip ;; *) vb_die "ARCH is $arch: amd64 or arm64" ;; esac
-if [ "$arch" = arm64 ]; then : "${SYSROOT:?the folder that arm64.sh makes}"; DEB_HOST_ARCH=arm64; export DEB_HOST_ARCH; else SYSROOT=; fi
 SOURCE_DATE_EPOCH=$(vb_epoch); export SOURCE_DATE_EPOCH TZ=UTC LC_ALL=C
 if vb_reviewed; then lab=; else lab=" (an experiment, for test vaults)"; fi
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT; r=$t/root; o=$r/opt/$name
@@ -21,7 +18,7 @@ t=$(mktemp -d); trap 'rm -rf "$t"' EXIT; r=$t/root; o=$r/opt/$name
 # failure paths before stripping and packaging, without starting the app.
 sh "$here/window.sh" "$app"
 sh "$here/machines.sh" "$arch" "$app" "$helpers/vulti-mcp" "$helpers/vulti-native-host" "$wgpu"
-[ "$arch" != amd64 ] || sh "$here/../ui_shell/old_pc.sh" "$app" "$helpers/vulti-mcp" "$helpers/vulti-native-host" "$wgpu" >&2
+sh "$here/../ui_shell/old_pc.sh" "$app" "$helpers/vulti-mcp" "$helpers/vulti-native-host" "$wgpu" >&2
 install -d "$o/bin" "$o/lib" "$o/share/$name"
 install -m 0755 "$app" "$o/bin/$name"; install -m 0755 "$helpers/vulti-mcp" "$helpers/vulti-native-host" "$o/bin/"
 install -m 0644 "$wgpu" "$o/lib/libwgpu_native.so"; $strip --strip-unneeded "$o/lib/libwgpu_native.so"
@@ -38,7 +35,10 @@ if [ -e "$res/words.pack" ] || [ -L "$res/words.pack" ]; then
     install -m 0644 "$res/words.pack" "$o/share/$name/words.pack"
 fi
 python3 -B "$here/../../blood/i18n/pack.py" --check "$o/share/$name"
-sh "$here/../../windows/pkg/extension.sh" "${EXTENSION:?the folder extension/ of the released app}" "$o/share/$name/extension"
+# The browser extension, which the app puts where the browsers can load it (../ui_shell/on_linux/browsers_linux.blood): what mac/ui-shell/extension/own.py made, and no other.
+test -f "$res/extension/manifest.json" || { echo "missing extension folder: python3 mac/ui-shell/extension/own.py make $res/extension" >&2; exit 1; }
+mkdir "$t/of"; cp -RL "$res/extension" "$t/of/BrowserExtension"; python3 -B "$here/../../mac/ui-shell/extension/own.py" check "$t/of"
+cp -R "$t/of/BrowserExtension" "$o/share/$name/extension"
 f=$here/files
 install -D -m 0644 "$f/$name.desktop" "$r/usr/share/applications/$name.desktop"
 if vb_reviewed; then
@@ -48,7 +48,7 @@ fi
 install -D -m 0644 "$f/$name.png" "$r/usr/share/icons/hicolor/512x512/apps/$name.png"
 install -D -m 0644 "$f/org.vulti.blood.desktop.policy" "$r/usr/share/polkit-1/actions/org.vulti.blood.desktop.policy"
 install -D -m 0644 "$f/$name-remind.service" "$r/usr/lib/systemd/user/$name-remind.service"; install -D -m 0644 "$f/$name-remind.timer" "$r/usr/lib/systemd/user/$name-remind.timer"
-install -D -m 0644 "$f/copyright" "$r/usr/share/doc/$name/copyright"; install -m 0644 "$here/../../THIRD-PARTY-NOTICES.md" "$r/usr/share/doc/$name/"
+install -D -m 0644 "$f/copyright" "$r/usr/share/doc/$name/copyright"
 if vb_reviewed; then
     sed -i '1s/^Vulti Blood, an experiment\. /Vulti Blood. /' "$r/usr/share/doc/$name/copyright"
     ! head -1 "$r/usr/share/doc/$name/copyright" | grep -q experiment || vb_die "copyright is not as expected"
@@ -63,7 +63,7 @@ find "$r" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 mkdir -p "$t/debian"; echo "Source: $name" > "$t/debian/control"
 # Preserve the dependency scanner's exit status. A missing shared library
 # must stop the build even if the scanner produced partial output.
-if ! fields=$(cd "$t" && dpkg-shlibdeps ${SYSROOT:+--admindir="$SYSROOT/dpkg" -l"$SYSROOT/usr/lib/aarch64-linux-gnu"} -O -l"$o/lib" "$o"/bin/* "$o/lib/libwgpu_native.so" 2>"$t/dependencies.log"); then
+if ! fields=$(cd "$t" && dpkg-shlibdeps -O -l"$o/lib" "$o"/bin/* "$o/lib/libwgpu_native.so" 2>"$t/dependencies.log"); then
     cat "$t/dependencies.log" >&2
     exit 1
 fi
@@ -86,10 +86,7 @@ Description: $says
 C
 install -m 0755 "$f/after-install" "$r/DEBIAN/postinst"; install -m 0755 "$f/before-remove" "$r/DEBIAN/prerm"; install -m 0755 "$f/after-remove" "$r/DEBIAN/postrm"
 find "$r/DEBIAN" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
-fakeroot dpkg-deb --root-owner-group -Zxz -b "$r" "$t/plain.deb" > /dev/null
-# xz's filter for x86 code, which dpkg-deb has no switch for and every dpkg reads, makes the package a sixteenth smaller. The order of the three parts is the format's.
-case $arch in amd64) bcj=--x86 ;; arm64) bcj= ;; esac
-(mkdir "$t/deb"; cd "$t/deb"; ar x "$t/plain.deb"; xz -dc data.tar.xz | xz ${bcj:+"$bcj"} --lzma2=preset=9e,dict=16MiB --check=crc64 -c > d; mv d data.tar.xz; rm -f "$out/${name}_$version-${build}_$arch.deb"; ar rcD "$out/${name}_$version-${build}_$arch.deb" debian-binary control.tar.xz data.tar.xz)
+fakeroot dpkg-deb --root-owner-group -Zxz -b "$r" "$out/${name}_$version-${build}_$arch.deb" > /dev/null
 rm -rf "$r/DEBIAN"
 cat > "$t/$name.spec" <<S
 Name: $name
@@ -117,13 +114,10 @@ $long
 /usr/lib/systemd/user/$name-remind.service
 /usr/lib/systemd/user/$name-remind.timer
 %doc /usr/share/doc/$name/copyright
-%doc /usr/share/doc/$name/THIRD-PARTY-NOTICES.md
 %post
 $(tail -n +2 "$f/after-install")
 %preun
 $(tail -n +2 "$f/before-remove")
-%postun
-$(tail -n +2 "$f/after-remove")
 S
 # Only the staged files are packaged. Keep RPM's scratch database and
 # temporary scripts in the same private build directory.

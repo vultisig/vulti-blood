@@ -18,7 +18,7 @@ refuses every name below (`release/lib.sh`).
 | Windows | an **MSI** with upgrade code `6f3b1d2e-5a41-4c8e-9b77-2f0e8d1c4a90`, per user, a higher version, in `%LOCALAPPDATA%\Programs\Vulti`; data in `%LOCALAPPDATA%\Vulti` | the Authenticode certificate | there is no MSI, only an NSIS installer: it would install beside the released app, not over it. An NSIS installer that first removes the MSI is possible and is not an update in Windows' sense |
 | Linux | package `vulti` with a higher version (27.0 is above 26.9), files under `/opt/vulti`, `vulti.desktop`, polkit action `org.vulti.desktop.verify`, `/var/lib/vulti/shared`, the keyring's attributes | the repository's or packages' signing key | every one of these names is a constant in the Linux sources and package files (`vulti-blood`), not yet taken from the environment; arm64 |
 | Browser extensions | the same store listings (the stores keep the ids `lpoabb…`, `cdjidh…`, `vulti@vulti.app`), a version above 26.9, host `com.vulti.host` | the store accounts | - |
-| Nearby | `_vulti._tcp` (decided for the separate apps too) | - | the app still announces `_vultiblood._tcp` |
+| Nearby | `_vulti._tcp` (decided for the separate apps too) | - | announced since `vulti-wip/nearby`; run against the released engine on Linux only |
 
 ## What follows from it
 

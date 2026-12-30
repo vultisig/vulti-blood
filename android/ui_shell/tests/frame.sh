@@ -22,7 +22,14 @@ struct Play { running: bool = false, time: u64 = 0 }
 fn Play.advance(mut p: Play, now: u64) { p.time = now; p.running = false }
 struct Help { play: Play = Play {} }
 struct System { help: Help = Help {} }
-struct App { still: bool = false, window: bool = true, home: bool = false, system: System = System {}, orbit: Orbit = Orbit {}, wave: Wave = Wave {} }
+struct Picker { progress: f32 = 1.0 }
+fn Picker.advance(mut _p: Picker, _now: u64) {}
+@derive(Copy, Eq) enum Part { Other, Sync }
+struct Lesson { part: Part = .Other, seconds: f32 = 0.0 }
+fn Lesson.advance(mut _l: Lesson, _of: u64, _now: u64) {}
+fn App.intro(_s: App) -> u64 { 0 }
+fn App.intro_moves(_s: App) -> bool { false }
+struct App { picker: Picker = Picker {}, lesson: Lesson = Lesson {}, sync_pulse: bool = false, still: bool = false, window: bool = true, home: bool = false, system: System = System {}, orbit: Orbit = Orbit {}, wave: Wave = Wave {} }
 fn App.home_moves(s: App) -> bool { s.home && !s.still }
 fn App.help_moves(s: App) -> bool { s.system.help.play.running && !s.still }
 struct Front { s: App = App {}, presence: Presence = .Visible }
@@ -90,6 +97,8 @@ blood test app
 # Feed the frame bit into the toolkit's real completion and scheduling
 # paths. The recording clock issues no callbacks on its own.
 src="$ws/pkg/ui/android/java/org/bloodlang/ui/BloodView.java"
+# The View of 0.0.27 arms the next display callback also while a frame is in flight.
+flying=false; ! grep -q 'private void armVsync()' "$src" || flying=true
 {
     cat <<'JAVA'
 class Schedule {
@@ -100,10 +109,15 @@ class Schedule {
     final Schedule clock = this;
     int posted;
     void postFrameCallback(Object callback) { assert callback == frame; posted++; }
+    static final long wakeNs = -2;
+    void postVsync() { postFrameCallback(frame); }
+    void cancelWake() {}
 JAVA
+    sed -n '/^    private void armVsync() {/,/^    }/p' "$src"
+    echo "    static final boolean FLYING = $flying;"
     sed -n '/^    private static final int FRAME =/p; /^    public void requestFrame()/,/^    }/p' "$src"
     echo '    void finish(int flags) {'
-    sed -n '/if (pending || (flags & FRAME) .*requestFrame();/p' "$src"
+    sed -n '/if (pending || (flags & FRAME) .*requestFrame();/p; /^ *boolean wantsMore = pending || (flags & FRAME)/ { p; s/.*/if (wantsMore) requestFrame();/p; }' "$src"
     cat <<'JAVA'
     }
     public static void main(String[] args) {
@@ -117,7 +131,7 @@ JAVA
             assert s.posted == 0 && !s.pending;
             s.finish(5);
             s.finish(5);
-            assert s.pending && s.posted == (mode == 0 ? 1 : 0);
+            assert s.pending && s.posted == (mode == 0 || mode == 3 && FLYING ? 1 : 0);
         }
         System.out.println("Android frame bit, duplicate callback, hidden and pending display states passed");
     }

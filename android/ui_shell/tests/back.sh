@@ -49,7 +49,7 @@ struct Field { value: str = "" }
 fn Field.set(mut v: Field, text: str) { v.value = text.clone() }
 struct Eye { opened: bool = false }
 fn Eye.sheet(e: Eye) -> Option<u64> { if e.opened { .Some(1) } else { .None } }
-enum Os { Android }
+@derive(Copy, Eq) enum Os { Android }
 fn Os.desktop(_os: Os) -> bool { false }
 fn Os.phone(_os: Os) -> bool { true }
 enum Page { Settings, Site { name: str } }
@@ -57,6 +57,8 @@ struct Words { os: Os = .Android }
 struct Rows { carry: Vec<u64> = [], menu: Option<u64> = .None, back: ui.Id = ui.Id.none() }
 struct Tree { found: bool = false }
 struct Items { files: bool = false, folder: str = "", tree: Tree = Tree {}, typing: Option<u64> = .None, eye: Eye = Eye {}, rows: Rows = Rows {} }
+@derive(Copy, Eq) enum PickerPage { None, Setups }
+struct Picker { page: PickerPage = .None }
 struct Open { live: bool = true }
 fn Open.there(o: Open) -> bool { o.live }
 struct Sharing { with_me_on: bool = false }
@@ -67,6 +69,7 @@ fn App.in_flow(s: App) -> bool { s.flow }
 fn App.no_panel(s: App) -> bool { !s.panel }
 struct App {
     panel: bool = false
+    picker: Picker = Picker {}
     list_back: ui.Id = ui.Id.none()
     window: bool = true, big: bool = false, flow: bool = false
     open: Open = Open {}, sharing: Sharing = Sharing {}, got: Option<u64> = .None
@@ -346,6 +349,16 @@ test "Get keeps Back only while editing or showing a result" {
         assert closed.cleared && !f.s.using_get()
         assert f.s.phone_back() == .System && f.s.screen == .Locked
     }
+}
+
+test "Back leaves a page of Home's vault picker, and then the app" {
+    let f = Front {}
+    f.s.screen = .Locked
+    f.s.open.live = false
+    f.s.picker.page = .Setups
+    assert f.s.phone_back() == .Layer
+    let _ = heard(mut f, .Escape, ui.Cmds<Msg> {})
+    assert f.s.picker.page == .None && f.s.phone_back() == .System
 }
 
 test "menu and file navigation wait for the active list with no press, editing or paste offer" {
