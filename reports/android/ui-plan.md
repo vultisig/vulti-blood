@@ -43,6 +43,18 @@ and Cmd+F on iOS still search from the main list.
   let the pan through. The tests ran on Linux with the iOS toolkit and
   exercised both phone selectors and the desktop controls.
 
+The production Android workspace matching `3e59d465` passed the following
+type check on Linux with Blood 0.0.25 and toolkit `70cbb1b1`. Run it from
+the assembled workspace root. This covered Accounts, hold, keyboard and
+menu dispatch before the later scrolling and heading changes.
+
+```sh
+blood check app.droid_open app.droid_event app.droid_close app.turn app.held \
+  app.phone_menu_event app.phone_menu_target app.phone_menu_heard app.phone_find \
+  app.App.row_owner app.on_row app.accounts app.pressed_row app.draw_menu \
+  app.file_hop --all-errors
+```
+
 On devices, drag across rows in long lists, hold a row without moving
 and switch pages before the hold fires. Check that only the visible
 list scrolls, only a stationary hold opens the menu, and Back returns
