@@ -19,6 +19,15 @@ for p,h in manifest.items():
         file=root/p
     require(file.is_file(),'Missing evidence or source: '+p)
     require(digest(file)==h,'Changed input or certificate: '+p)
+# A bundle that pins whole sources names them in a source*.sha256 beside its stager. Those pins
+# must be of this tree too, or the proof is of older code while the hashes above still agree.
+for pins in sorted(certs.glob('*/source*.sha256')):
+    for line in pins.read_text().splitlines():
+        m=re.fullmatch(r'([0-9a-f]{64})\s+(\S+)',line)
+        if not m: continue
+        file=root.parent/m[2]
+        if file.is_file():
+            require(digest(file)==m[1],f'{pins.parent.name} pins another {m[2]}: run pin-inputs.py --since, then stagers.py')
 stats=json.loads((here/'regressions.json').read_text())
 for package,row in stats.items():
     require(fingerprint(root/package)==row['sha256'],'Changed package: '+package)
