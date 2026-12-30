@@ -10,7 +10,7 @@ PASS, NEW, NAME = "copper lantern 42", "another lantern 43", "moved vault"
 good = wrong = 0
 src = (pathlib.Path(__file__).resolve().parent / "move.py").read_text()
 exec(compile(src[src.index("def check("):src.index("v = subprocess.Popen")], "move.py", "exec"))
-exec(compile(src[src.index("def tsv("):src.index("def same(")] + src[src.index("def add("):src.index("# ---- the released vault")], "move.py", "exec"))
+exec(compile(src[src.index("def tsv("):src.index("def same(")] + src[src.index("def alone("):src.index("# ---- the released vault")], "move.py", "exec"))
 
 
 def run(app, script, name):
@@ -41,18 +41,14 @@ A = (lambda f: {k: base64.b64decode(x).decode() for k, x in (l.split("\t") for l
 n = entries(A)
 look = [f"waitentries\t{n}\t20", "state"] + compares(A)
 text = run(old, ["wait\tlocked\t8", "press\tScan", "drop\tcode.png", "wait\temergencyopen\t5", f"type\tPassphrase\t{PASS}", f"type\tVault name\t{NAME}", "press\tOpen", "wait\trestoreoffer\t20",
-                 "press\tChoose backup", "sleep\t1", "drop\tpicture.png", "wait\temergencyformtrue,emergencykey,failed\t60",
-                 f"type\tPassphrase\t{NEW}", f"type\tRepeat passphrase\t{NEW}", "press\tMake code", "wait\temergencykey\t20", "savekey\tnewcode.png", "press\tNext", "wait\temergencypicture\t10", "sleep\t2", "press\tpicture 3", "waitpicture\t60", "savekey\tnewpicture.png",
-                 "press\tCheck both", "wait\tcheckkey\t5", "drop\tnewcode.png", "sleep\t1", f"type\tPassphrase\t{NEW}", "press\tCheck", "sleep\t2", "drop\tnewpicture.png", "wait\tkeepbackup,seconddevice,unlocked\t60",
-                 "press\tNot now", "wait\tunlocked\t10"] + look + ["lock", "wait\tlocked\t5"], "older makes it")
+                 "press\tChoose backup", "sleep\t1", "drop\tpicture.png"] + new_keys(old) + look + ["lock", "wait\tlocked\t5"], "older makes it")
 check(text.count("as typed") == len(compares(A)), f"older: {text.count('as typed')} of {len(compares(A))} logins as typed")
 two = "apple" in sys.argv[5:]
 SECOND = "second vault"
 if two:
     # The one page of the older build that makes a second vault beside the first, on one device with keys of its own.
-    text = run(old, ["wait\tlocked\t8", "press\tAdd another vault", "sleep\t1", "press\tAdd vault", "sleep\t1", "press\tDone", "sleep\t1", "press\tThis computer, a picture key", "press\tContinue", f"type\tVault name\t{SECOND}", f"type\tVault name again\t{SECOND}", "press\tCreate vault",
-                     "wait\temergencyformtrue\t30", f"type\tPassphrase\t{NEW}", f"type\tRepeat passphrase\t{NEW}", "press\tMake code", "wait\temergencykey\t20", "savekey\tcode2.png", "press\tNext", "wait\temergencypicture\t10", "sleep\t2", "press\tpicture 3", "waitpicture\t60", "savekey\tpicture2.png",
-                     "press\tCheck both", "wait\tcheckkey\t5", "drop\tcode2.png", "sleep\t1", f"type\tPassphrase\t{NEW}", "press\tCheck", "sleep\t2", "drop\tpicture2.png", "wait\tkeepbackup,seconddevice,unlocked\t60", "press\tNot now", "wait\tunlocked\t10"]
+    text = run(old, ["wait\tlocked\t8", "press\tAdd another vault", "sleep\t1", "press\tAdd vault", "sleep\t1", "press\tDone", "sleep\t1", "press\tThis computer and a picture key" if alone(old) else "press\tThis computer, a picture key", "press\tContinue", f"type\tVault name\t{SECOND}", f"type\tVault name again\t{SECOND}", "press\tCreate vault"]
+               + new_keys(old, "code2.png", "picture2.png")
                + add("second.example", "Second-1!word") + ["waitentries\t1\t8", "lock", "wait\tlocked\t5"], "older makes a second one")
     run(old, ["wait\tlocked\t8", "press\tSwitch to", "sleep\t2"], "older, back to the first")
     check((home / "group/second-vault/vault.bin").exists() and (home / "group/active-vault").read_text() == "0", "two vaults lie there, the first in front")
