@@ -338,3 +338,12 @@ test "a code on a page is read at any place and size, beside other things; no co
     for i in 0u64..14400 { if i % 120 / 7 % 2 == 0 { bars.rgba[4 * i] = 0; bars.rgba[4 * i + 1] = 0; bars.rgba[4 * i + 2] = 0 } }
     assert read_on(bars) == ""
 }
+
+fn short(p: str) -> bool { app.keys.problem(p, "Blood Test one") == .Some(.Short) }
+test "a new passphrase is counted as the released app counts it: by what a person sees as one character" {
+    // Eight code points, and four letters with an accent each; eight, and one family and one letter.
+    for p in ["e\u{301}e\u{301}e\u{301}e\u{301}", "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}a", "\u{1F1E6}\u{1F1EA}\u{1F1E6}\u{1F1EA}\u{1F1E6}\u{1F1EA}\u{1F1E6}\u{1F1EA}"] { assert short(p) }
+    for p in ["1234567", "  1234567\n", "\u{200B}1234567 \u{200B}", ""] { assert short(p) }
+    for p in ["12345678", "e\u{301}2345678", "1234 678", "\u{1F1E6}\u{1F1EA}2345678", "\u{fc}\u{fc}\u{fc}\u{fc}\u{fc}\u{fc}\u{fc}\u{fc}"] { assert app.keys.problem(p, "Blood Test one").is_none() }
+    assert app.keys.problem(" blood  test ONE ", "Blood Test one") == .Some(.Name)
+}
