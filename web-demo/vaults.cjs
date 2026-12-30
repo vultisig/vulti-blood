@@ -40,7 +40,7 @@ module.exports = ({ check, save, holdUp }) => {
     check('the saved code was checked', true)
     if (!(await t.dev(o, 'open')) || !(await t.dev(o, 'text')).startsWith('unlocked')) await t.click(o, 'Saved on my other device')
     await at(t, start, 'unlocked'); await at(t, o, 'unlocked'); await first(t, start, 'hazel.example', o)
-    await t.click(start, 'Settings'); await t.click(start, 'Backup and export'); const file = await keep(t, start, 'Save encrypted backup', /backup/i); await t.until(start, 'Backup saved as')
+    await t.settings(start); await t.click(start, 'Backup and export'); const file = await keep(t, start, 'Save encrypted backup', /backup/i); await t.until(start, 'Backup saved as')
     await choose(t, start, 'Restore from backup', file); await t.p.waitForTimeout(2500); const said = (await t.dev(start, 'text')).slice(0, 900); check('a backup is read back into the open vault', /restored|nothing|already|added|0 /i.test(said) && !/not a Vulti backup|failed/i.test(said), said)
     await leave(t, start)
     await lock(t, start, o)
@@ -72,7 +72,7 @@ module.exports = ({ check, save, holdUp }) => {
     await first(t, start, 'jade.example', o)
     // A new phone joins the vault that is there.
     await t.p.click('#more'); await t.p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
-    await t.click(start, 'Settings'); await t.click(start, 'Add device'); await t.until(start, 'Scan with your other device'); await code(t, start); await t.p.waitForTimeout(500); await holdUp(t.p, o)
+    await t.settings(start); await t.click(start, 'Add device'); await t.until(start, 'Scan with your other device'); await code(t, start); await t.p.waitForTimeout(500); await holdUp(t.p, o)
     await t.until(start, 'Now scan with the new device'); await code(t, start); await t.p.waitForTimeout(500); await holdUp(t.p, 'phone2')
     for (const d of [start, o, 'phone2']) await at(t, d, 'unlocked', 30000)
     check(`Phone 2 joined it from the ${start}, and has the login`, await t.dev('phone2', 'entries') === 1)
@@ -127,7 +127,7 @@ module.exports = ({ check, save, holdUp }) => {
       await put(t, start, 'Vault name', 'Solo'); await t.click(start, 'Open')
       await at(t, start, 'unlocked', 40000); check(`opened with the ${name}`, await t.dev(start, 'entries') === 1)
     }
-    if (start === 'laptop') { await t.click(start, 'Settings'); await t.click(start, 'Backup and export'); file = await keep(t, start, 'Save encrypted backup', /backup/i) }
+    if (start === 'laptop') { await t.settings(start); await t.click(start, 'Backup and export'); file = await keep(t, start, 'Save encrypted backup', /backup/i) }
     // The device is lost: on the other one, from the backup and both keys. The laptop's by its code first, the phone's by its picture.
     const byCode = start === 'laptop'
     await giveTo(t, o, byCode ? a : b); await at(t, o, 'emergencyopen', 40000); if (byCode) await put(t, o, 'Passphrase', WORDS); await put(t, o, 'Vault name', 'Solo'); await t.click(o, 'Open')

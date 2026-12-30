@@ -51,13 +51,13 @@ module.exports = ({ check, save, holdUp }) => {
       await play(t, 'Close window'); await p.waitForSelector('#laptop .cover'); await shot('closed'); check('the window closes, and the vault with it', !(await dev('laptop', 'open'))); check('the phone, which nobody told anything, stays as it was', await dev('phone', 'open'))
       await p.click('#laptop .cover button'); await until('laptop', 'locked | '); check('opened again, it knows its vault', await dev('laptop', 'vault')); await unlock(t); check('with what was saved', await dev('laptop', 'entries') === 1)
       // A restart used to subtract another footer from the window each time.
-      const count = process.env.WASM ? 3 : 1
+      const count = 3
       for (let i = 1; i <= count; i++) {
         await play(t, 'Quit')
         await p.click('#laptop .cover button')
         await p.waitForSelector('#laptop .cover', { state: 'detached' })
         await until('laptop', 'locked | ')
-        if (process.env.WASM) {
+        {
           await until('laptop', 'Unlock')
           const bounds = await p.evaluate(() => {
             const d = demo.all.laptop, nodes = d.tree().nodes
@@ -75,7 +75,7 @@ module.exports = ({ check, save, holdUp }) => {
     async rows(t) {
       const { p, until, shot } = t, { go, put, sees } = more(t)
       await vault(t); await save(t, 'laptop', 'cedar.example'); await until('laptop', 'cedar.example'); await p.waitForTimeout(400)
-      if (process.env.WASM) {
+      {
         const row = await p.evaluate(async () => {
           const d = demo.all.laptop
           const control = d.tree().nodes.find(n => n.role === 7 && n.text.includes('cedar.example') && !(n.flags & 8))
@@ -310,7 +310,7 @@ module.exports = ({ check, save, holdUp }) => {
     async more(t) {
       const { p, until, dev } = t, { go, put, sees, act, talk, esc, tab, wait } = more(t)
       await vault(t); await save(t, 'laptop', 'amber.example'); await until('phone', 'amber.example'); await go('laptop', 'Settings'); await act('laptop', 'Chrome'); await sees('the steps for a browser', 'laptop', /extension/i); await talk(); await esc(); if (!/Settings/.test(await dev('laptop', 'text'))) await go('laptop', 'Settings')
-      await act('laptop', 'Privacy'); await sees('Privacy, from the site\'s own file', 'laptop', /Privacy.{200}/s); await act('laptop', 'Back'); await act('laptop', 'Use retired logins as decoy'); await p.waitForTimeout(500); await act('laptop', 'Edit'); await until('laptop', 'Rename vault'); await put('laptop', 'New name', 'Other'); await put('laptop', 'New name again', 'Other'); await act('laptop', 'Rename'); await sees('the name is changed with the other device, which opens its Scan page by itself', 'phone', /^scanning/); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone .under button'); await holdUp(p, 'phone'); await sees('the vault has its new name on both', 'laptop', /Search · other/); await sees('here too', 'phone', /Search · other/)
+      await act('laptop', 'Privacy'); await sees('Privacy, from the site\'s own file', 'laptop', /Privacy.{200}/s); await act('laptop', 'Back'); await act('laptop', 'Use retired logins as decoy'); await p.waitForTimeout(500); await act('laptop', 'Edit'); await until('laptop', 'Rename vault'); await put('laptop', 'New name', 'Other'); await put('laptop', 'New name again', 'Other'); await act('laptop', 'Rename'); await sees('the name is changed with the other device, which opens its Scan page by itself', 'phone', /^scanning/); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone .under button'); await holdUp(p, 'phone'); await sees('the vault has its new name on both', 'laptop', /· other · shared/); await sees('here too', 'phone', /· other · shared/)
     },
     /// The app in each language, and the guide's own look for buttons in one.
     async tongues(t) {

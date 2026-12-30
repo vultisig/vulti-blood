@@ -1,7 +1,7 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=ce77d848'
-import { samples } from './samples.js?v=ce77d848'
-import { programs } from './programs.js?v=ce77d848'
+import { around } from './around.js?v=b33ebc7b'
+import { samples } from './samples.js?v=b33ebc7b'
+import { programs } from './programs.js?v=b33ebc7b'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12, action: 17 }
 const SHOW_MENU = 6
 
@@ -57,7 +57,7 @@ function fresh(id) {
 async function open() {
   const mine = ++run
   try {
-    worker ||= new Worker('worker.js?v=ce77d848', { type: 'module' })
+    worker ||= new Worker('worker.js?v=b33ebc7b', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -162,7 +162,7 @@ function fit() {
     d.screen.style.width = w * z + 'px'
     d.screen.style.height = h * z + 'px'
     if (id === 'help') d.screen.style.maxHeight = 'none'
-    if (id === 'laptop') d.box.querySelector('.lights').style.transform = `scale(${z})`
+    if (id === 'laptop') Object.assign(d.box.querySelector('.lights').style, { transform: `scale(${z})`, top: 19.5 * z + 'px' })
     d.width = w; d.height = h
     return d.resize(z * Math.min(3, devicePixelRatio || 1), w, h)
   }))

@@ -1,7 +1,7 @@
 // The page, by a mouse and a keyboard in Chromium: each press is a point on a canvas, each letter a key.
 //   BROWSER=webkit or firefox for another one; without Chromium there is no swipe and no clipboard check, and Firefox has no phone.
 //   NODE_PATH=<where playwright is> node web-demo/test.cjs [folder for pictures]; ONLY=three,later for some visits
-// ONLY=watch WASM=/path/to/new/demo.wasm runs the current watch flow against a local rebuild.
+// WASM=/path/to/demo.wasm: another module than the page's own.
 // BROWSER_PATH selects a locally installed executable for the chosen browser.
 // Counts every request the page makes, and says how long things take. Exit 1 if anything is not as it should be.
 const fs = require('fs'), http = require('http'), path = require('path'), playwright = require('playwright')
@@ -29,7 +29,7 @@ async function visit(browser, base, name, options, walk) {
       const m = n.find(q => q.text === text) || n.find(q => q.text.startsWith(text))
       if (!m) return null
       const r = x.screen.getBoundingClientRect(), z = r.width / x.width
-      return [r.x + (m.x + m.w / 2) * z, r.y + (m.y + m.h / 2) * z, m.y + m.h / 2 > x.height ? m.y + m.h / 2 - x.height / 2 : 0]
+      return [r.x + (m.x + m.w / 2) * z, r.y + (m.y + m.h / 2) * z, m.y + m.h / 2 > x.height - (x.tree().nodes.some(q => /^software key$/.test(q.text) && q.y > x.height - 30) ? 20 : 0) ? m.y + m.h / 2 - x.height / 2 : 0]
     }, [d, text, PRESSED]),
     async click(d, text) {
       const end = Date.now() + 15000
@@ -50,6 +50,8 @@ async function visit(browser, base, name, options, walk) {
       }
       throw Error(`no "${text}" on the ${d}: ${await t.dev(d, 'text')}`)
     },
+    /// On a narrow screen Settings is in the menu More.
+    async settings(d) { for (const end = Date.now() + 15000; Date.now() < end && !await t.spot(d, 'Settings') && !await t.spot(d, 'More');) await p.waitForTimeout(80); if (!await t.spot(d, 'Settings')) await t.click(d, 'More'); await t.click(d, 'Settings') },
     async type(text) { await p.keyboard.type(text); await settled() },
     async until(d, text, most = 15000) { const end = Date.now() + most; const there = s => text.endsWith(' | ') ? s.startsWith(text) : s.includes(text); while (!there(await t.dev(d, 'text'))) { if (Date.now() > end) throw Error(`never "${text}" on the ${d}: ${await t.dev(d, 'text')}`); await p.waitForTimeout(60) } },
     shot: n => OUT && p.screenshot({ path: path.join(OUT, `${name}-${n}.png`) }),
@@ -194,12 +196,30 @@ async function byHand(t) {
     return String(n).padStart(6, '0').replace(/(...)(...)/, '$1 $2')
   })
   check('the 2FA code, joined of two halves, on both, is the browser\'s own', a === want && b === want, `${a} ${b} ${want}`)
-  await p.waitForTimeout(300); await shot('code-asked')
+  // Get's way from one page to the next has ended, and nothing of the page before is left under the card.
+  await p.waitForTimeout(1200)
+  const left = await p.evaluate(async png => {
+    const i = await createImageBitmap(new Blob([Uint8Array.from(atob(png), x => x.charCodeAt(0))], { type: 'image/png' })), c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0)
+    const w = Math.floor(i.width * 0.7), h = Math.floor(i.height * 0.25), d = c.getImageData(Math.floor(i.width * 0.15), Math.floor(i.height * 0.65), w, h).data
+    let n = 0; for (let y = 0; y < h; y++) for (let x = 1; x < w; x++) { const o = (y * w + x) * 4; if (Math.abs(d[o + 1] - d[o - 3]) > 6) n++ }
+    return n
+  }, (await p.locator('#laptop canvas').first().screenshot()).toString('base64'))
+  check('the page before is gone: a plain ground under the card', left === 0, `${left} edges`)
+  // The app sizes this button by `measure_text`: the canvas has to be what answers.
+  const edit = await p.evaluate(ui => {
+    const c = new OffscreenCanvas(9, 9).getContext('2d'); c.font = `600 13px ${ui}`; c.fontKerning = 'none'
+    return [demo.all.laptop.tree().nodes.find(n => n.text === 'Edit'), Math.ceil(c.measureText('Edit').width) + 1]
+  }, fs.readFileSync(path.join(HERE, 'draw.js'), 'utf8').match(/UI = (['"`])(.*?)\1/)[2])
+  check('a button the app measures is as wide as the canvas writes it', Math.abs(edit[0].w - edit[1]) <= 1, `${edit[0].w} ${edit[1]}`)
+  await shot('code-asked')
   // The laptop opens by the phone.
   await click('phone', 'Done'); await click('phone', 'Lock'); await until('phone', 'locked | ')
   await click('laptop', 'Site, App or File'); await p.keyboard.press('Control+a'); await p.keyboard.press('Backspace')
+  // The empty field keeps the page of Get: Cancel leads home.
+  if (!await t.spot('laptop', 'Unlock')) await click('laptop', 'Cancel')
   await click('laptop', 'Unlock'); await click('laptop', 'Vault name'); await type('Demo One'); await click('laptop', 'Unlock'); await p.waitForFunction(() => demo.all.laptop.code)
   await p.click('#phone .under button'); await until('laptop', 'unlocked | '); await until('phone', 'unlocked | ')
+  await until('laptop', 'bridge.example'); await until('phone', 'Linked')
   check('unlocked by the other device, both logins there', (await dev('laptop', 'text')).includes('bridge.example') && (await dev('phone', 'text')).includes('Linked'))
   await until('watch', 'Unlocked', 3000); check('the watch says Unlocked', true)
   await p.waitForTimeout(1500); await shot('open')
@@ -219,8 +239,7 @@ async function byFinger(t) {
   check('the button under the phone holds it up to the code', true)
   await click('phone', 'Saved on my other device'); await until('phone', 'Nothing here yet'); await to('laptop'); await click('laptop', 'Saved on my other device'); await until('laptop', 'Nothing here yet')
   await to('phone')
-  if (!await t.spot('phone', 'Settings')) await click('phone', 'More')
-  await click('phone', 'Settings'); await until('phone', 'SSH agent'); await until('phone', 'AutoFill')
+  await t.settings('phone'); await until('phone', 'SSH agent'); await until('phone', 'AutoFill')
   await p.evaluate(() => scrollTo(0, 1e5))
   if ((process.env.BROWSER || 'chromium') !== 'chromium') return
   const s = await p.locator('#phone .screen').boundingBox(), c = await p.context().newCDPSession(p), y = Math.min(s.y + s.height, 844) - 130, top = () => p.evaluate(() => demo.all.phone.said.nodes.find(n => n.text.startsWith('AutoFill')).y)
@@ -299,7 +318,7 @@ async function byReader(t) {
   const now8 = await p.textContent('#news')
   check('Tab in the app says where it came to', now8 !== was8 && /, (button|field|switch|menu button|secret field)/.test(now8), now8)
   await press('laptop', 'Enter setup key'); await press('laptop', 'Setup key'); await p.keyboard.type('JBSWY3DPEHPK3PXP'); await press('laptop', /^Add$/); await press('laptop', /^Save$/); await until('phone', 'code.example'); await press('laptop', 'code.example')
-  await p.waitForTimeout(800); const text0 = await p.textContent('#laptop .reader'); await p.evaluate(() => { window.kept = [...document.querySelectorAll('#laptop .reader > *')] }); await p.waitForTimeout(3000)
+  await p.waitForTimeout(800); const text0 = await p.textContent('#laptop .reader'); await p.evaluate(() => { window.kept = [...document.querySelectorAll('#laptop .reader > *')] }); await p.waitForFunction(was => document.querySelector('#laptop .reader').textContent !== was, text0, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(1200) // The one thread may stand still after the first login (reports/web/demo.md).
   check('a code that ticks leaves every part where it was', await p.evaluate(() => { const n = document.querySelectorAll('#laptop .reader > *'); return kept.length === n.length && kept.every((e, i) => e === n[i]) }) && await p.textContent('#laptop .reader') !== text0)
   await press('laptop', 'Back')
   check('the place was never lost', !lost.length, lost.join(', '))
@@ -322,6 +341,8 @@ async function pair(t, a, b, name) {
 async function save(t, d, site) {
   const { click, type } = t
   await click(d, 'Add'); await click(d, 'Login'); await click(d, 'Site'); await type(site); await click(d, 'Username'); await type('ada'); await click(d, 'Password'); await type('Made-up 1!'); await click(d, 'Save')
+  // "Password health" comes in above the logins when its job is done, and moves them down: a press aimed before that would miss its row.
+  for (const end = Date.now() + 4000; Date.now() < end && !(await t.dev(d, 'text')).includes('Password health');) await t.p.waitForTimeout(60)
 }
 
 /// A vault made on three devices at once: laptop, Phone, and a phone that was added on the page.
@@ -473,9 +494,8 @@ const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('
   const plain = { ...wide, deviceScaleFactor: 1, reducedMotion: 'reduce' }
   if (process.env.SAME) for (const x of process.env.SAME.split(',')) { const [g, s] = x.split(':').map(Number), c = await browser.newContext(), p = await c.newPage(); await p.goto(base + '/index.html'); await p.waitForFunction(() => window.demo?.ready); try { await same(g, s)({ p }) } catch (e) { check('the same', false, e.message) } await c.close() }
   const all = [
-    // The checked-in demo predates the single centered confirmation.
-    ...process.env.WASM ? [() => visit(browser, base, 'watch', { ...wide, reducedMotion: 'reduce' }, byWatch)] : [],
-    ...process.env.WASM ? [() => visit(browser, base, 'watch-keys', { ...wide, reducedMotion: 'reduce' }, byWatchKeys)] : [],
+    () => visit(browser, base, 'watch', { ...wide, reducedMotion: 'reduce' }, byWatch),
+    () => visit(browser, base, 'watch-keys', { ...wide, reducedMotion: 'reduce' }, byWatchKeys),
     () => visit(browser, base, 'hand', { ...wide, colorScheme: 'light' }, byHand),
     () => visit(browser, base, 'guide-dark', { ...wide, colorScheme: 'dark', reducedMotion: 'reduce' }, guided),
     () => visit(browser, base, 'reader', { ...wide, reducedMotion: 'reduce' }, byReader),
