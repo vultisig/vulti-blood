@@ -170,10 +170,19 @@ test "files: added from the panel into the folder that is open, sealed in the st
         for os in [app.os.Os.Linux, .Windows] {
             w.s.words.os = os
             let desktop = seen(mut w)
-            assert desktop.contains("Preview of A letter") && !desktop.contains("AXButton Preview") && !desktop.contains("second line")
+            assert has(desktop, "AXButton Preview of A letter") && !desktop.contains("second line")
             assert has(desktop, "AXButton Export") && !desktop.contains("AXButton Open") && !desktop.contains("No preview")
+            // In the app and from memory: no copy for another program. Whole, and told to a reader; gone from memory with its page.
             w.send(.Items { msg: .OpenFile })
-            assert !w.s.items.busy && !w.s.items.looking && looks() == 0
+            assert !w.s.items.busy && !w.s.items.looking && looks() == 0 && w.s.items.text.of == f.blob
+            w.settle()
+            let whole = seen(mut w)
+            assert w.s.items.text.read && whole.contains("second line of the made-up letter") && has(whole, "AXButton Copy") && has(whole, "AXButton Done")
+            w.send(.Cancel)
+            assert w.s.sheet == .None && w.s.items.text.text.is_empty() && w.s.items.text.rows.is_empty()
+            // What comes for a page that is gone is not kept.
+            app.items.land(mut w.s, .WholeText { blob: f.blob.clone(), text: "late" })?
+            assert w.s.items.text.text.is_empty()
         }
         w.s.words.os = original
         // A press on it opens Quick Look, as Open does.

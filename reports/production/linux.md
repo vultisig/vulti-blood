@@ -39,6 +39,26 @@ The release build is compiled with `-DUI_RELEASE` whoever starts it, and stops i
 - `package-deb.sh` 15 of 15: installed, installed again, removed, purged; a link in the shared folder's place is refused. `package-rpm.sh` 13 of 13, with rpm on that Ubuntu.
 - The app as it was installed there, with that system's libraries: a new vault made, locked, opened again after a new start, a login added, found by Get and edited. `vault.py`: 4 of 4 while the vault is made, then 29 of 29 on X11 and on Wayland. From outside came the screen, the keyring and the other services of the test, and a Vulkan driver, since Ubuntu's own does not run on this machine's processor.
 
+## Files in the vault
+
+`checks/linux/files.py`, in the running app: photo, PNG, text, PDF, a file of no known kind and one of exactly 16 MB go in and come out with the same bytes; a byte more is refused and said; renamed, deleted, there after a new start. Pictures open large, a text opens whole (new, on Windows too), a PDF shows its pages one by one with the Windows app's controls and opens large. Nothing decrypted is on the disk afterwards, in the app's folders and in `/tmp`.
+
+**A PDF is drawn by another program: a difference from the released app,** which draws it in its own process. Ours calls the system's `/usr/bin/pdfinfo` (how many pages) and `/usr/bin/pdftoppm` (one page) of poppler-utils, by these paths alone, the file by a socket to its input, the pixels by a pipe from its output (`linux/ui_shell/pdf_linux.c`). So the parser of a file that anybody may have made is not in the process that holds the open vault. The package names poppler-utils under Recommends; without it, or where it fails, the page says "No preview. Use Export", as for a file with a password.
+
+What the child cannot do, each tried by a stand-in tool that means harm (`checks/linux/pdf_jail.py`, 25 of 25; seven broken copies of the C are caught):
+
+| | How |
+|---|---|
+| Reach the network, or any other socket | a seccomp filter; without it the tool is not started. **Not a network namespace:** Ubuntu 24.04 and others keep those from programs without rights |
+| Write, make, delete or change a file | the same filter, by the flags of `open`; and a file size limit of 0 |
+| Read the person's files | Landlock, from Linux 5.13 on: the system's programs, libraries and fonts alone. **On an older kernel it could read them,** though tell nobody |
+| Start a program, look into or signal another, use the kernel's keyring | the filter |
+| Know anything of us | an empty environment, no descriptor but its three, arguments that are numbers of ours |
+| Stay, or eat the machine | 10 s by the clock, then killed; 10 s of processor, 1 GB of memory, output no larger than the page asked for |
+
+Its pixels are looked at for their size before they are used, and wiped with the page. The kernel's own copies in the pipe and the ended process are not ours to wipe.
+**Less than the released app has:** a text cannot be selected with the pointer (the toolkit has no such text), Copy takes all of it; a PDF's pages are turned, not scrolled, and one opened large is not turned there.
+
 ## arm64
 
 Built on this x86-64 machine (`linux/pkg/arm64.sh`), on compiler `0dda65b32`: `.deb` 8,040,596 bytes, `.rpm` 8,035,869, a test build. The desktop's libraries are 161 packages of Ubuntu's, each held to its SHA-256 (`linux/pkg/arm64.debs`), from the archive's snapshot of 30 December; before, whatever the archive had on the day. The link is by the same lld as on x86-64; before, by the cross binutils' `ld`, which nothing had pinned. The renderer's library is wgpu-native's own v29.0.1.1 for aarch64 (SHA-256 `015fcdf1…`, `release/pins`).
@@ -114,7 +134,7 @@ Of the Linux workspace's tests picked by name, 120 of 122 pass. The two others f
 - TPM keys: written, off, not read by a cryptographer, no real TPM asked.
 - arm64 on a real machine.
 - Upgrade from a released version and back: nothing run on Linux.
-- PDF pages, breach check, opening attachments.
+- The breach check.
 - Firefox and Flatpak browsers: the files are written and tested as files, no such browser has run.
 - Real polkit, logind, NetworkManager, portal, camera, graphics card, Fedora, a PC without AVX.
 - The features row by row: 26 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 13 of them whole.
