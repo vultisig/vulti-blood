@@ -814,6 +814,7 @@ fn let_go_of(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.N
         std.text.zeroize(mut key)
         std.text.zeroize(mut far.key)
         std.text.zeroize(mut far.vn)
+        for a in mut far.kin { std.text.zeroize(mut a) }
         Vec.drain_with(move graces) { move g => { let Grace { pipe, .. } = move g; pipe.close() } }
         std.text.zeroize(mut by)
         Vec.drain_with(move held) { move h => { let Held { pipe, .. } = move h; pipe.close() } }

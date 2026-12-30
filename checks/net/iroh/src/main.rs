@@ -353,6 +353,39 @@ async fn give_up(address: &str, n: usize, how: &str) -> Any<()> {
     ep.close().await;
     Ok(())
 }
+/// `crowd ADDRESS N silent|first|sync`: N connections at once by one stranger, who then says nothing, or, for a code's session or automatic sync, no more
+/// than the byte that opens a stream. It says how many it has, and holds them until its input ends.
+async fn crowd(address: &str, n: usize, how: &str) -> Any<()> {
+    let (id, url) = address.strip_prefix("vn").and_then(|a| a.split_once(',')).ok_or("address")?;
+    let to = EndpointAddr::new(id.parse()?).with_relay_url(url.parse()?);
+    let ep = relayed(SecretKey::generate(), url).await?;
+    let alpn: &[u8] = if how == "sync" { b"vulti/sync/1" } else { ALPN };
+    let mut held = vec![];
+    // Eight at a time: no more than a few handshakes are open at once.
+    while held.len() < n {
+        let more = (n - held.len()).min(8);
+        let all: Vec<_> = (0..more).map(|_| { let (ep, to) = (ep.clone(), to.clone()); tokio::spawn(async move { ep.connect(to, alpn).await.ok() }) }).collect();
+        let mut some = false;
+        for t in all { if let Some(c) = t.await? { some = true; held.push(c); } }
+        if !some { break }
+    }
+    let mut streams = vec![];
+    if how != "silent" {
+        for c in &held {
+            // One refused is closed at once; the others wait their turn, for no more than 16 may wait to be taken.
+            let Ok((mut s, r)) = c.open_bi().await else { continue };
+            let _ = s.write_all(&[0x56]).await;
+            streams.push((s, r));
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    println!("held {}", held.iter().filter(|c| c.close_reason().is_none()).count());
+    tokio::task::spawn_blocking(|| { let mut l = String::new(); std::io::stdin().read_line(&mut l) }).await??;
+    println!("kept {}", held.iter().filter(|c| c.close_reason().is_none()).count());
+    ep.close().await;
+    Ok(())
+}
 async fn take_up(how: &str) -> Any<()> {
     let url = std::env::var("RELAY")?;
     let ep = relayed(SecretKey::generate(), &url).await?;
@@ -382,8 +415,9 @@ async fn run() -> Any<()> {
         Some("export") => export(&a),
         Some("beat") => beat(key(&a[1])?, key(&a[2])?.public(), a[3].parse()?).await,
         Some("give-up") => give_up(&a[1], a[2].parse()?, &a[3]).await,
+        Some("crowd") => crowd(&a[1], a[2].parse()?, &a[3]).await,
         Some("take-up") => take_up(&a[1]).await,
-        _ => Err("give-up ADDRESS N HOW | take-up HOW | beat KEY SERVER N | serve KEY PORT WHO [plain] | dial KEY SERVER PORT [plain] | nothing".into()),
+        _ => Err("give-up ADDRESS N HOW | take-up HOW | crowd ADDRESS N silent|first|sync | beat KEY SERVER N | serve KEY PORT WHO [plain] | dial KEY SERVER PORT [plain] | nothing".into()),
     }
 }
 
