@@ -46,6 +46,12 @@ reviewed	test vault	the lab's word for what it opens	ios/ui_shell/build.sh:88; l
 all	get-task-allow	a program a debugger may attach to	(signing)
 separate	6f3b1d2e-5a41-4c8e-9b77-2f0e8d1c4a90	the released Windows app's upgrade code	(decision 73)
 separate	com.vulti.host"	the released app's browser host	mac/ui-shell/extension/own.py:18
+all	BLOOD_UI_FRAMES	the toolkit's count of frames	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc)
+all	BLOOD_UI_METAL_TRACE	the toolkit's trace of its drawing on a Mac	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc)
+all	BLOOD_UI_START	the toolkit's measurement of the start	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc)
+all	BLOOD_UI_D3D12_DEBUG	the toolkit's debug layer on Windows	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc)
+all	--headless-render	the toolkit's drawing without a window	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc)
+all	--headless-daemon	the toolkit's service without a window	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc)
 all	walk FOLDER	the tests' driver, by its usage text (the secure session's mark)	blood/ui_app/core/real_app.blood:4
 windows	drop.png	a file in the app's folder taken as dropped (the secure session's mark)	reports/production/doors.md on vulti-wip/review-secure
 all	Vulti Blood Lab	a lab's name	session A
