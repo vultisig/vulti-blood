@@ -271,7 +271,7 @@ fn App.hand_out(mut s: App) needs { Worker } {
     for j in move std.mem.replace(mut s.jobs, []) {
         let (id, job) = move j
         // What a disk that does not answer still has could go over what these write.
-        if stuck && !(job is .End { .. }) { s.jobs.push((id, move job)); continue }
+        if !app.patient.dispatch(stuck, job is .End { .. }) { s.jobs.push((id, move job)); continue }
         s.out += 1
         Worker.start(id, move job)
     }
@@ -290,7 +290,8 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
         let wanted = false
         for r in s.running { if r.id == id { wanted = true } }
         s.running.retain { r => r.id != id }
-        if s.dropped.contains(id) { s.dropped.retain { d => d != id }; app.items.undo(answer) }
+        if wanted && s.left_note_picture(id, answer) { wanted = false; app.items.undo(answer) }
+        else if s.dropped.contains(id) { s.dropped.retain { d => d != id }; app.items.undo(answer) }
         if !wanted {
             // Its check was kept for a run the person has left. A newer run's stays: that is let go of as it ends.
             if answer.kept() && !s.open.there() && s.screen == .Locked && !s.running.any({ r => r.span == .Run }) { app.device.Keys.let_go() }

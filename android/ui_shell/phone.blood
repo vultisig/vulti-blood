@@ -64,6 +64,7 @@ pub const DONE: i32 = 6
 pub const CARDS: i32 = 7
 pub const NIGHT: i32 = 8
 pub const DAY: i32 = 9
+pub const FIND: i32 = 10
 
 /// SECRET, some of it: the caller wipes it. None: no.
 fn asked(what: i32, a: [u8], b: [u8]) -> Option<Vec<u8>> needs { Java } {
@@ -244,6 +245,8 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
 
 /// The app's folder (`app.device.Folder`), and the files that another app lent: `/lent/<number>/<name>`, which Phone.java holds in memory.
 pub layer Lent(move root: str): app.device.Disk needs { Java, std.sys.Fs, std.os.Libc } {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_remove(name) } }
     fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Folder(root.clone()) } { app.device.Disk.read(name) } }
     fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Folder(root.clone()) } { app.device.Disk.write(name, bytes) } }
     fn soon(name: str, bytes: [u8]) -> Option<bool> { provide { app.device.Folder(root.clone()) } { app.device.Disk.soon(name, bytes) } }

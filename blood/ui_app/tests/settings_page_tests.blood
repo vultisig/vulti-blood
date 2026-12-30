@@ -27,3 +27,19 @@ test "handsets push Settings and nested pages while desktop keeps the list behin
         assert s.page_high() == (if os.phone() { 400.0 } else { 384.0 })
     }
 }
+
+test "desktop Settings dims the list while other sheets keep an opaque backdrop" {
+    for dark in [false, true] {
+        let c = app.look.ink(dark)
+        for settings in [true, false] {
+            let st = shade_style(c, settings)
+            assert st.overlay && st.blocks_input && st.enter_scale == 1.025
+            let .Some(bg) = st.bg else { assert false; return }
+            if settings {
+                assert bg == ui.Color.from_rgb(0, 0.35)
+            } else {
+                assert bg == app.look.mixed(c.surface, c.primary, 0.055) && bg.a == 1.0
+            }
+        }
+    }
+}

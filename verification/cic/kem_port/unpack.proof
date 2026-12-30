@@ -1,0 +1,81 @@
+lemma vproof.swap8 :
+    (forall low : Nat, forall high : Nat, (Nat.lt low 256) -> (Nat.lt high 16) ->
+       ((Nat.lor low (Nat.shiftLeft high 8)) = (Nat.lor (Nat.shiftLeft high 8) low))) := {
+    intro low high hl hh;
+    have finite : ((Blood.Arith.natForallLt 256 (fun low : Nat => (Blood.Arith.natForallLt 16 (fun high : Nat => (Nat.beq (Nat.lor low (Nat.shiftLeft high 8)) (Nat.lor (Nat.shiftLeft high 8) low)))))) = Bool.true) := { rfl };
+    have row : ((Blood.Arith.natForallLt 16 (fun high : Nat => (Nat.beq (Nat.lor low (Nat.shiftLeft high 8)) (Nat.lor (Nat.shiftLeft high 8) low)))) = Bool.true) := {
+        exact (Blood.Arith.natForallLt_sound 256 (fun low : Nat => (Blood.Arith.natForallLt 16 (fun high : Nat => (Nat.beq (Nat.lor low (Nat.shiftLeft high 8)) (Nat.lor (Nat.shiftLeft high 8) low))))) finite low hl)
+    };
+    have entry : ((Nat.beq (Nat.lor low (Nat.shiftLeft high 8)) (Nat.lor (Nat.shiftLeft high 8) low)) = Bool.true) := {
+        exact (Blood.Arith.natForallLt_sound 16 (fun high : Nat => (Nat.beq (Nat.lor low (Nat.shiftLeft high 8)) (Nat.lor (Nat.shiftLeft high 8) low))) row high hh)
+    };
+    auto
+}
+
+lemma vproof.swap4 :
+    (forall low : Nat, forall high : Nat, (Nat.lt low 16) -> (Nat.lt high 256) ->
+       ((Nat.lor low (Nat.shiftLeft high 4)) = (Nat.lor (Nat.shiftLeft high 4) low))) := {
+    intro low high hl hh;
+    have finite : ((Blood.Arith.natForallLt 16 (fun low : Nat => (Blood.Arith.natForallLt 256 (fun high : Nat => (Nat.beq (Nat.lor low (Nat.shiftLeft high 4)) (Nat.lor (Nat.shiftLeft high 4) low)))))) = Bool.true) := { rfl };
+    have row : ((Blood.Arith.natForallLt 256 (fun high : Nat => (Nat.beq (Nat.lor low (Nat.shiftLeft high 4)) (Nat.lor (Nat.shiftLeft high 4) low)))) = Bool.true) := {
+        exact (Blood.Arith.natForallLt_sound 16 (fun low : Nat => (Blood.Arith.natForallLt 256 (fun high : Nat => (Nat.beq (Nat.lor low (Nat.shiftLeft high 4)) (Nat.lor (Nat.shiftLeft high 4) low))))) finite low hl)
+    };
+    have entry : ((Nat.beq (Nat.lor low (Nat.shiftLeft high 4)) (Nat.lor (Nat.shiftLeft high 4) low)) = Bool.true) := {
+        exact (Blood.Arith.natForallLt_sound 256 (fun high : Nat => (Nat.beq (Nat.lor low (Nat.shiftLeft high 4)) (Nat.lor (Nat.shiftLeft high 4) low))) row high hh)
+    };
+    auto
+}
+
+goal vproof.unpack.returns {
+    intro a ha b hb c hc; intros; unfold [Specs.vproof.unpack.post];
+    have small : (Nat.lt a 256) := { omega };
+    have lo : (Nat.lt (Nat.land b 15) 16) := {
+        have pos : (Nat.lt 0 16) := { omega }; rw [(Blood.Arith.nat_land_mask b 4)]; exact (Nat.mod_lt b 16 pos)
+    };
+    have hi : (Nat.lt (Nat.shiftRight b 4) 16) := {
+        rw [(Blood.Arith.nat_shiftRight_eq b 4)]; omega
+    };
+    have fit0 : (Nat.lt (Nat.shiftLeft (Nat.land b 15) 8) 18446744073709551616) := {
+        rw [(Blood.Arith.nat_shiftLeft_eq (Nat.land b 15) 8)]; omega
+    };
+    have fit1 : (Nat.lt (Nat.shiftLeft c 4) 18446744073709551616) := {
+        rw [(Blood.Arith.nat_shiftLeft_eq c 4)]; omega
+    };
+    have le : (Nat.lt c 256) := { omega };
+    rw [(Blood.Arith.nat_mod_eq_of_lt (Nat.shiftLeft (Nat.land b 15) 8) 18446744073709551616 fit0),
+        (Blood.Arith.nat_mod_eq_of_lt (Nat.shiftLeft c 4) 18446744073709551616 fit1),
+        (Blood.Arith.nat_land_all_ones a 8 small),
+        (Blood.Arith.nat_land_all_ones (Nat.shiftRight b 4) 4 hi),
+        (Proofs.vproof.swap8 a (Nat.land b 15) small lo),
+        (Proofs.vproof.swap4 (Nat.shiftRight b 4) c hi le)];
+    split { rfl; rfl }
+}
+
+goal vproof.unpack4.returns {
+    intro x hx; intros; unfold [Specs.vproof.unpack4.post];
+    have hi : (Nat.lt (Nat.shiftRight x 4) 16) := {
+        rw [(Blood.Arith.nat_shiftRight_eq x 4)]; omega
+    };
+    rw [(Blood.Arith.nat_land_all_ones (Nat.shiftRight x 4) 4 hi)];
+    split { rfl; rfl }
+}
+
+goal vproof.pack4.returns {
+    intro lo h0 hi h1 pre; intros; unfold [Specs.vproof.pack4.post];
+    cases pre { intro low high => {
+        have fit : (Nat.lt (Nat.shiftLeft hi 4) 65536) := {
+            rw [(Blood.Arith.nat_shiftLeft_eq hi 4)]; omega
+        };
+        have packed : (Nat.lt (Nat.lor (Nat.shiftLeft hi 4) lo) 256) := {
+            rw [(Blood.Arith.nat_shiftLeft_eq hi 4), (Blood.Arith.nat_lor_add_of_lt hi lo 4 low)]; omega
+        };
+        rw [(Blood.Arith.nat_mod_eq_of_lt (Nat.shiftLeft hi 4) 65536 fit),
+            (Blood.Arith.nat_mod_eq_of_lt (Nat.lor (Nat.shiftLeft hi 4) lo) 256 packed)];
+        rfl
+    } }
+}
+
+goal vproof.representative_delta.returns {
+    intros; unfold [Specs.vproof.representative_delta.post];
+    cases pre { inl nonneg => omega, inr neg => omega }
+}

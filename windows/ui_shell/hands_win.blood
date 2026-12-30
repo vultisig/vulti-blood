@@ -169,11 +169,11 @@ fn bytes_or(move b: Option<Vec<u8>>, move no: ui_shell.jobs.Answer) -> ui_shell.
 fn pixels_or_no(move p: Option<ui_shell.picture.Pixels>) -> ui_shell.jobs.Answer { match move p { .Some(pixels) => .Pixels { pixels }, .None => .No } }
 
 /// `ui_shell.jobs.done` for these.
-pub fn done(move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer needs { ui_shell.picture.Images, ui_shell.fetch.Web, app.wifi_win.Wlan } {
+pub fn done(move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer needs { ui_shell.picture.Images, ui_shell.fetch.Web, app.wifi_win.Wlan, app.device.Codecs } {
     match move job {
         .Code { image } => { let b = move image; defer b.zeroize(); bytes_or(ui_shell.picture.Images.code(b), .No) }
         .Pixels { image, side } => { let b = move image; defer b.zeroize(); pixels_or_no(ui_shell.picture.Images.pixels(b, side)) }
-        .Page { pdf, side } => { let b = move pdf; defer b.zeroize(); pixels_or_no(ui_shell.picture.Images.page(b, side)) }
+        .Page { pdf, side, page } => { let b = move pdf; defer b.zeroize(); pixels_or_no(app.device.pdf_page(b, side, page)) }
         .Photo { image, most } => { let b = move image; defer b.zeroize(); match move ui_shell.picture.photo(b, most) { .Clean { jpeg } => .Bytes { bytes: move jpeg }, .TooLarge => .TooLarge { path: "" }, .NotAnImage => .No } }
         .Read { image, barcodes } => { let b = move image; defer b.zeroize(); match move ui_shell.picture.Images.read(b, barcodes) { .Some(read) => .Read { read: move read }, .None => .No } }
         .Png { pixels } => { let p = move pixels; defer p.wipe(); bytes_or(ui_shell.picture.png(p), .No) }

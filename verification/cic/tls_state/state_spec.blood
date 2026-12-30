@@ -1,0 +1,114 @@
+namespace vproof
+
+priv fn takes(w: HsWait, asked: bool, ty: u8, ret: bool) -> bool {
+    match w {
+        .EncryptedExtensions => ret == (ty == 8)
+        .Certificate => ret == (ty == 11 || (!asked && ty == 13))
+        .CertificateVerify { .. } => ret == (ty == 15)
+        .Finished { .. } => ret == (ty == 20)
+    }
+}
+@derive(Copy)
+@verify.Contract(target: hs_takes, post: takes, total: true)
+priv struct Takes {}
+
+priv fn phase(w: HsWait, ret: Phase) -> bool {
+    match w {
+        .EncryptedExtensions => ret is .EncryptedExtensions
+        .Certificate => ret is .Certificate
+        .CertificateVerify { .. } => ret is .CertificateVerify
+        .Finished { .. } => ret is .Finished
+    }
+}
+@derive(Copy)
+@verify.Contract(target: hs_phase, post: phase, total: true)
+priv struct PhaseSpec {}
+
+priv fn verified(w: HsWait, scheme: SigScheme, ret: HsWait) -> bool {
+    match w {
+        .EncryptedExtensions => ret is .EncryptedExtensions
+        .Certificate => ret is .Certificate
+        .CertificateVerify { leaf } => match ret {
+            .Finished { leaf: x } => x.key_buf == leaf.key_buf && x.key == leaf.key && x.chain_len == leaf.chain_len && x.not_after == leaf.not_after && match x.scheme {
+                .Some(s) => s == scheme
+                .None => false
+            }
+            _ => false
+        }
+        .Finished { leaf } => match ret {
+            .Finished { leaf: x } => x.key_buf == leaf.key_buf && x.key == leaf.key && x.chain_len == leaf.chain_len && x.not_after == leaf.not_after && x.scheme == leaf.scheme
+            _ => false
+        }
+    }
+}
+@derive(Copy)
+@verify.Contract(target: hs_verified, post: verified, total: true)
+priv struct Verified {}
+
+priv fn waiting(f: Flight, w: HsWait, ret: HandshakeState) -> bool {
+    match w {
+        .EncryptedExtensions => match ret { .WaitEncryptedExtensions { flight } => f.id == flight.id, _ => false }
+        .Certificate => match ret { .WaitCertificate { flight } => f.id == flight.id, _ => false }
+        .CertificateVerify { leaf } => match ret {
+            .WaitCertificateVerify { flight, leaf: x } => f.id == flight.id && x.key_buf == leaf.key_buf && x.key == leaf.key && x.chain_len == leaf.chain_len && x.not_after == leaf.not_after && x.scheme == leaf.scheme
+            _ => false
+        }
+        .Finished { leaf } => match ret {
+            .WaitFinished { flight, leaf: x } => f.id == flight.id && x.key_buf == leaf.key_buf && x.key == leaf.key && x.chain_len == leaf.chain_len && x.not_after == leaf.not_after && x.scheme == leaf.scheme
+            _ => false
+        }
+    }
+}
+@derive(Copy)
+@verify.Contract(target: hs_waiting, post: waiting, total: true)
+priv struct Waiting {}
+
+priv fn idle(n: u8, after: u8, ret: Result<(), RuleBroken>) -> bool {
+    match ret { .Ok(_) => n < 32 && after == n + 1, .Err(e) => n >= 32 && after == n && e.rule is .UnexpectedMessage }
+}
+@derive(Copy)
+@verify.Contract(target: hs_idle, post: idle, total: true)
+priv struct Idle {}
+
+priv fn once(seen: bool, after: bool, ret: Result<(), RuleBroken>) -> bool {
+    match ret { .Ok(_) => !seen && after, .Err(e) => seen && after && e.rule is .IllegalParameter }
+}
+@derive(Copy)
+@verify.Contract(target: hs_once, post: once, total: true)
+priv struct Once {}
+
+priv fn transition(stage: u8, ty: u8, valid: bool, leaf: Leaf, ret: u8) -> bool {
+    (stage <= ret && (stage != 5 || ret == 5) && (stage != 6 || ret == 6)) &&
+    ((ret != 5 || stage == 5 || (stage == 4 && ty == 20 && valid)) &&
+     (ret != 4 || (stage == 3 && ty == 15 && valid)) &&
+     (ret != 3 || ((stage == 1 || stage == 2) && ty == 11 && valid)) &&
+     (ret != 2 || (stage == 1 && ty == 13 && valid)) &&
+     (ret != 1 || (stage == 0 && ty == 8 && valid))) &&
+    (if stage == 0 { if valid && ty == 8 { ret == 1 } else { ret == 6 } }
+    else if stage == 1 {
+        if valid && ty == 13 { ret == 2 } else if valid && ty == 11 { ret == 3 } else { ret == 6 }
+    }
+    else if stage == 2 { if valid && ty == 11 { ret == 3 } else { ret == 6 } }
+    else if stage == 3 { if valid && ty == 15 { ret == 4 } else { ret == 6 } }
+    else if stage == 4 { if valid && ty == 20 { ret == 5 } else { ret == 6 } }
+    else { ret == stage })
+}
+@derive(Copy)
+@verify.Contract(target: step, post: transition, total: true)
+priv struct Step {}
+
+priv fn proved(buf: u64, key: u64, expiry: i64, count: u8, scheme: SigScheme, ret: HsWait) -> bool {
+    match ret {
+        .Finished { leaf } => leaf.not_after == expiry && leaf.chain_len == count && match leaf.scheme {
+            .Some(s) => s == scheme
+            .None => false
+        }
+        _ => false
+    }
+}
+@derive(Copy)
+@verify.Contract(target: split_verify, post: proved, total: true)
+priv struct Split {}
+@derive(Copy)
+@verify.Contract(target: joined_verify, post: proved, total: true)
+priv struct Joined {}

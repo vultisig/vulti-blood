@@ -1,0 +1,6 @@
+goal vproof.caddq.returns {
+    intros; cases pre { intro lower upper => cases quot_0 {
+        ofNat n => { intros; split { omega; omega } },
+        negSucc n => cases n { zero => { intros; split { omega; omega } }, succ k => { intros; have below : (Int.lt (Int.negSucc (Nat.succ k)) (Int.negSucc 0)) := { exact (Blood.Arith.intBlt_lt (Int.negSucc (Nat.succ k)) (Int.negSucc 0) (Eq.refl.{1} Bool Bool.true)) }; split { omega; omega } } }
+    } }
+}

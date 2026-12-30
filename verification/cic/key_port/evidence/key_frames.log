@@ -1,0 +1,14 @@
+K2 direct-lib [pCIC]: 4 target(s), 463 linked fn(s) (admit=2138ms select=8ms inspect=425ms link=113ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (2 goal(s), 1 lemma(s), 0 theorem(s), 0 loop(s))
+LEMMA vproof.unneg: steps=363 axioms=0
+PROVED vproof.code [pCIC total]: goals=9/9 paths=8 traps=0 safety=1 steps=64391 taint=public time=283635us
+PROVED vproof.header [pCIC total]: goals=54/54 paths=41 traps=0 safety=13 steps=609369 taint=public time=5500206us
+PROVED vproof.is_key_id [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=27234 taint=public time=129847us
+PROVED vproof.picture [pCIC total]: goals=31/31 paths=27 traps=0 safety=4 steps=128495 taint=public time=623781us
+BOUNDARY ok=true headlines=101 spec_consts=12 contract_consts=101 axioms=[Classical.choice, Quot.sound, propext] time=9ms
+VC_LOCK root=d6dad54a636c07cfbacd9836759ac0003e61f0c740ecd21775144c0332f2967e receipts=98 theorems=0 prove_total=10245ms
+SPEC_LOCK root=9ba475ae5b34d89fba6765f856e957a88e273ddbbc2c840b0d0786f263f9d45b spec_consts=12
+  wrote spec lock -> key_frames.spec.lock
+  wrote .bproof (1542760 B) -> key_frames.bproof

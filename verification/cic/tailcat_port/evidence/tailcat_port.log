@@ -1,0 +1,31 @@
+K2 direct-lib [pCIC]: 13 target(s), 472 linked fn(s) (admit=2138ms select=9ms inspect=419ms link=116ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (4 goal(s), 1 lemma(s), 7 theorem(s), 0 loop(s))
+LEMMA vproof.mask_mod: steps=300 axioms=3
+PROVED vproof.block [pCIC total]: goals=2/2 paths=1 traps=0 safety=1 steps=4006 taint=public time=18023us
+PROVED vproof.blood_take [pCIC total]: goals=7/7 paths=6 traps=0 safety=1 steps=109258 taint=public time=517410us
+PROVED vproof.blood_clear [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=12559 taint=public time=51386us
+PROVED vproof.same_clear [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=47376 taint=public time=226132us
+PROVED vproof.go_take [pCIC total]: goals=30/30 paths=27 traps=0 safety=3 steps=105698 taint=public time=465197us
+PROVED vproof.go_clear [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=12413 taint=public time=49956us
+PROVED vproof.advance [pCIC total]: goals=12/12 paths=12 traps=0 safety=0 steps=59790 taint=public time=277318us
+PROVED vproof.mask [pCIC total]: goals=2/2 paths=1 traps=0 safety=1 steps=23862 taint=public time=92060us
+PROVED vproof.offset [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=157 taint=public time=476us
+PROVED vproof.same [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=2385 taint=public time=2372422us
+PROVED vproof.slot [pCIC total]: goals=2/2 paths=1 traps=0 safety=1 steps=3417 taint=public time=14505us
+PROVED vproof.since [pCIC total]: goals=3/3 paths=2 traps=0 safety=1 steps=25368 taint=public time=110882us
+PROVED vproof.track [pCIC total]: goals=8/8 paths=7 traps=0 safety=1 steps=146064 taint=public time=717336us
+THEOREM vproof.block.span: steps=62256 axioms=3
+THEOREM vproof.slot.no_alias: steps=48979 axioms=3
+THEOREM vproof.offset.unique: steps=55912 axioms=3
+THEOREM vproof.slot.preserved: steps=110708 axioms=3
+THEOREM vproof.track.sticky: steps=30714 axioms=3
+THEOREM vproof.track.duplicate: steps=24434 axioms=3
+THEOREM vproof.blood_clear.covered: steps=83349 axioms=3
+MODULAR_CLOSURE ok (4 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=97 spec_consts=39 contract_consts=97 axioms=[Classical.choice, Quot.sound, propext] time=9ms
+VC_LOCK root=8b962c6d0c8421c46f7be3b4c54d7e74999f70f5fed6ebaced91ae56ea152977 receipts=85 theorems=7 prove_total=10704ms
+SPEC_LOCK root=65cc419d5f9ef9a00586e91dc3e499bf410b2e3d2f10d50f91412bcd4dd0895e spec_consts=39
+  wrote spec lock -> tailcat_port.spec.lock
+  wrote .bproof (1563226 B) -> tailcat_port.bproof

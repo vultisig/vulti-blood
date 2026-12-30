@@ -46,6 +46,7 @@ fn phone_picture(mut s: App, turn: u64, ticket: u64, move answer: ui_shell.jobs.
     match move answer {
         .Bytes { bytes } => {
             if bytes.is_empty() { s.error = s.t("The photo could not be taken"); return }
+            remember_pick(mut s)
             s.items.many = false
             s.items.missed = 0
             s.items.raw = [move bytes]

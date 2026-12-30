@@ -1,0 +1,50 @@
+namespace app
+
+fn draw_help_targets(s: App, mut v: ui.View<Msg>) {
+    let c = app.look.ink(false)
+    v.col("root", ui.Box { gap: 6.0 }) { mut v =>
+        app.system.hint_help(s, mut v, "guide", "Eine ausführliche Anleitung zum Öffnen der App auf einem anderen Gerät", .Unlocking, c)
+        v.row("settings", ui.Box { h: .Fixed { pt: 52.0 }, align: .Center }) { mut v =>
+            v.spacer("space", .Fill, .Fixed { pt: 44.0 })
+            app.system.help_button(s, mut v, .NewDevice, c)
+        }
+        app.system.help_button(s, mut v, .Autofill, c, 40.0)
+    }
+}
+
+test "Phone Help fits wrapped guidance and settings without resizing explicit toolbar controls" {
+    for os in [app.os.Os.Android, .Ios, .Mac] {
+        for width in [260.0f32, 320.0, 390.0] {
+            for done in [false, true] {
+                let s = App.new(app.words.Words.english())
+                s.words.os = os
+                s.w = width
+                if done { s.system.help.done.push(.Unlocking) }
+                let room = width - 32.0
+                let scene = ui.Scene.open<Msg>(128, room, 360.0)
+                let sh = ui.FakeShell {}
+                let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_help_targets)
+                let root = ui.key("root")
+                let guide = root.child("guide")
+                let line = scene.rect_of(guide.child("t")) ?? ui.Rect.zero()
+                assert line.w > 0.0 && line.h > 0.0 && line.x + line.w <= room
+                let side: f32 = if os == .Android { 48.0 } else if os == .Ios { 44.0 } else { 32.0 }
+                for row in [guide, root.child("settings"), root] {
+                    let id = row.child("help").child("do")
+                    if row == guide && done { assert scene.rect_of(id).is_none(); continue }
+                    let hit = scene.rect_of(id) ?? ui.Rect.zero()
+                    let want = if row == root { 40.0 } else { side }
+                    assert hit.w == want && hit.h == want && hit.x >= 0.0 && hit.x + hit.w <= room
+                    if row == guide { assert line.x + line.w + 4.0 <= hit.x }
+                    else if row != root {
+                        let box = scene.rect_of(row) ?? ui.Rect.zero()
+                        assert hit.y >= box.y && hit.y + hit.h <= box.y + box.h
+                    }
+                    let control = scene.control(id) ?? { assert false; return }
+                    assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(control)
+                    assert scene.pick(.Control, hit.x + hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(control)
+                }
+            }
+        }
+    }
+}

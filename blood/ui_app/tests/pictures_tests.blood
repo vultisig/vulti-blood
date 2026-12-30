@@ -117,6 +117,40 @@ test "pictures: a card's tiles are cut to four by three, once each; the gallery 
     }
 }
 
+test "pictures: a file arriving during a miss or a pending read refreshes only its visible preview" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.send(.Open { id: "0b0b0b02" })
+        w.settle()
+        let blob = std.text.repeat("ab", 32)
+        let key = "peek/$blob"
+        assert w.s.items.pictures.none.contains(key)
+        app.items.blob_came(mut w.s, "another")
+        assert w.s.items.pictures.none.contains(key)
+        app.items.blob_came(mut w.s, blob)
+        assert !w.s.items.pictures.none.contains(key) && w.s.items.pictures.asked.contains(key)
+        // Coalesce arrivals while the read runs. A missed retry without
+        // a further transfer is final, never a per-turn retry loop.
+        app.items.blob_came(mut w.s, blob)
+        app.items.blob_came(mut w.s, blob)
+        assert w.s.items.pictures.arrived.len() == 1
+        w.settle()
+        assert w.s.items.pictures.none.contains(key) && w.s.items.pictures.arrived.is_empty()
+        assert w.s.items.pictures.asked.is_empty()
+        // Retire the page before the answer and suppress late misses.
+        app.items.blob_came(mut w.s, blob)
+        app.items.blob_came(mut w.s, blob)
+        w.send(.Up)
+        let _ = app.pictures_gone(mut w.s)
+        w.settle()
+        assert w.s.items.pictures.arrived.is_empty() && w.s.items.pictures.none.is_empty()
+        assert w.s.items.pictures.fresh.is_empty() && w.s.items.pictures.asked.is_empty()
+        w.s.close()
+    }
+}
+
 test "pictures: one that cannot be shown is not asked for again, and the gallery says so; pixels that do not add up are none" {
     let b = app.items_tests.bench()?
     defer b.end()
@@ -143,11 +177,13 @@ test "pictures: one that cannot be shown is not asked for again, and the gallery
     }
 }
 
-test "pictures: a file's page shows an image or a PDF's first page, 280 high at most, and opens it" {
+test "pictures: a Mac file page shows an image or a PDF first page, 280 high at most, and opens Quick Look" {
     let b = app.items_tests.bench()?
     defer b.end()
     provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
+        // This test presses the preview and checks the lifetime of the Quick Look copy.
+        w.s.words.os = .Mac
         let g = Glass {}
         for (name, what) in [("a plan.png", "pixels 840;"), ("a letter.pdf", "page 560;")] {
             // Three wide to four high.
@@ -288,5 +324,136 @@ test "pictures: the middle of one, whatever its shape; what is no picture is not
         for _k in 0..n { v.push(1) }
         let (w, h, a) = app.b.cut_to(x, y, v, 4, 3)
         assert w == 0 && h == 0 && a.is_empty()
+    }
+}
+
+test "Linux skips PDF preview reads without disabling Export or image previews" {
+    let s = app.App.new(app.words.Words.english())
+    s.words.os = .Linux
+    let e = app.items_tests.file("letter", "Letter", "")
+    let .Some(f) = e.file else { assert false; return }
+    s.open.contents.entries.push(e.clone())
+    s.path = [.Entry { id: "letter" }]
+    s.items.here = f.blob.clone()
+    let before = s.last_job
+    app.want_pictures(mut s)
+    app.want_pictures(mut s)
+    assert s.last_job == before && s.items.pictures.asked.is_empty()
+    assert s.items.pictures.none == [app.picture_key(.Peek, f.blob)]
+    app.export_file(mut s)
+    assert s.items.busy && s.last_job == before + 1
+    let photo = vault.entry.FileRef { name: "sample.png", mime: "image/png", blob: "photo", ..f.clone() }
+    app.want_picture(mut s, .Peek, photo)
+    assert s.last_job == before + 2 && s.items.pictures.asked == [app.picture_key(.Peek, "photo")]
+}
+
+test "Windows asks for a PDF page inline and exports only on request" {
+    let s = app.App.new(app.words.Words.english())
+    s.words.os = .Windows
+    let e = app.items_tests.file("letter", "Letter", "")
+    let .Some(f) = e.file else { assert false; return }
+    s.open.contents.entries.push(e.clone())
+    s.path = [.Entry { id: "letter" }]
+    s.items.here = f.blob.clone()
+    let before = s.last_job
+    app.want_pictures(mut s)
+    assert s.items.pictures.asked == [app.picture_key(.Peek, f.blob)]
+    app.look_file(mut s)
+    assert !s.items.busy && s.last_job == before + 1
+    app.export_file(mut s)
+    assert s.items.busy && s.last_job == before + 2
+}
+
+test "a desktop file enlarges only its displayed image and releases it on lock" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        let g = Glass {}
+        w.s.words.os = .Linux
+        pixels(30, 40)
+        app.files_tests.lay("sample.png", [1, 2, 3])
+        w.send(.Items { msg: .PickFile })
+        w.settle()
+        w.send(.Items { msg: .Go })
+        g.turn(mut w)
+        assert asked() == "pixels 840;" && g.held.len() == 1
+        let .Some(i) = w.s.page_entry() else { assert false; return }
+        let id = w.s.open.contents.entries[i].id.clone()
+        let p = w.s.items.pictures.have[0].clone()
+        for os in [app.os.Os.Linux, .Windows] {
+            w.s.words.os = os
+            app.enlarge_file(mut w.s, "other", p.id, p.key)
+            app.enlarge_file(mut w.s, id, ui.ImageId.none(), p.key)
+            app.enlarge_file(mut w.s, id, p.id, "peek/other")
+            assert w.s.sheet == .None
+            assert w.press("Preview of sample") == ""
+            g.turn(mut w)
+            let t = seen(mut w)
+            assert t.contains("AXImage Photo") && t.contains("AXButton Done")
+            assert !t.contains("Next photo") && !t.contains("Previous photo")
+            for ch in [102u32, 44u32] {
+                w.scene.input_with(mut w.s, .Key { key: .Char { ch }, mods: ui.Mods { cmd: true } }, app.draw, app.walk.on)
+                assert w.s.displayed_file(id, p.id, p.key).is_some() && !w.s.finding
+                w.send(if ch == 102 { .Find } else { .Settings })
+                assert w.s.sheet is .Items { sheet: .Gallery { .. } }
+                assert w.s.displayed_file(id, p.id, p.key).is_some() && !w.s.finding
+            }
+            w.send(.Items { msg: .Step { forth: true } })
+            assert w.s.gallery().is_empty() && w.s.displayed_file(id, p.id, p.key).is_some()
+            assert !w.s.items.looking && app.device.Disk.names("looks").is_empty()
+            assert asked() == "" && g.held.len() == 1
+            assert w.press("Done") == "" && w.s.sheet == .None
+        }
+        assert w.press("Preview of sample") == ""
+        w.s.close()
+        g.turn(mut w)
+        assert g.held.is_empty() && w.s.items.pictures.have.is_empty()
+        app.enlarge_file(mut w.s, id, p.id, p.key)
+        assert w.s.sheet == .None
+    }
+}
+
+test "phone and desktop choosers keep their original Files folder through conversion and Save" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.s.items.files = true
+        for os in [app.os.Os.Linux, .Windows, .Android, .Ios] {
+            w.s.words.os = os
+            w.s.items.tree.all = ["One/A", "Two/A"]
+            w.s.items.folder = "One/A"
+            app.remember_pick(mut w.s)
+            assert w.s.pick_current(false)
+            w.s.items.folder = "Two/A"
+            assert !w.s.pick_current(false) && w.s.pick_current(true)
+            app.file_picked(mut w.s, .File { path: "file.txt", bytes: [1] })?
+            assert w.s.sheet == .None && w.s.items.draft.is_empty() && w.s.items.picking_to.is_none()
+
+            app.remember_pick(mut w.s)
+            w.s.items.many = true
+            w.s.items.plain = [[1]]
+            w.s.items.raw = [[2]]
+            w.s.items.folder = ""
+            w.s.items.tree.all = ["One/A"]
+            let jobs = w.s.last_job
+            app.next_photo(mut w.s)?
+            assert w.s.items.raw.is_empty() && w.s.items.plain.is_empty() && !w.s.items.picking
+            assert w.s.items.picking_to.is_none() && w.s.last_job == jobs
+
+            w.s.items.folder = "One/A"
+            app.remember_pick(mut w.s)
+            app.file_picked(mut w.s, .File { path: "file.txt", bytes: [1] })?
+            assert w.s.sheet == (app.Sheet.Items { sheet: .File { id: "" } })
+            w.s.items.tree.all = []
+            w.s.items.folder = ""
+            app.save_file(mut w.s, "")
+            assert !w.s.items.busy && !w.s.error.is_empty() && w.s.last_job == jobs
+            w.s.error = ""
+            w.s.close_form()
+            assert w.s.items.picked_to.is_none()
+        }
+        w.s.close()
     }
 }

@@ -30,6 +30,241 @@ fn middle(mut w: app.walk.Walk, text: str) -> (f32, f32) {
     (-1.0, -1.0)
 }
 fn input(mut w: app.walk.Walk, e: ui.Input) { w.scene.input_with(mut w.s, e, app.draw, app.walk.on); w.draw() }
+fn keyboard_more(mut w: app.walk.Walk) {
+    let original = w.s.words.os
+    let filter = w.s.shown.filter
+    let (width, height) = (w.width, w.height)
+    for os in [app.os.Os.Linux, .Windows] {
+        w.s.words.os = os
+        w.s.shown.filter = true
+        w.resize(390.0, 600.0)
+        let source = ui.Id.none()
+        for n in w.tree() { if n.text == "More" { source = ui.Id { bits: n.id } } }
+        assert !source.is_none()
+        input(mut w, .Focus { id: source })
+        for which in [app.MENU_SORT, app.MENU_KIND] {
+            input(mut w, .Key { key: .Enter })
+            assert w.s.menu == app.MENU_MORE && w.s.list_back == source
+            if which == app.MENU_KIND { input(mut w, .Key { key: .Down }) }
+            let old = w.scene.focused()
+            assert !old.is_none() && old != source
+            input(mut w, .Key { key: .Space })
+            assert w.s.menu == which && w.s.list_back == source
+            assert !w.scene.focused().is_none() && w.scene.focused() != old
+            input(mut w, .Key { key: .Escape })
+            assert w.s.menu == 0 && w.scene.focused() == source
+        }
+        input(mut w, .Key { key: .Space })
+        assert w.s.menu == app.MENU_MORE
+        input(mut w, .Key { key: .Escape })
+        assert w.s.menu == 0 && w.scene.focused() == source
+        for title in ["Sort", "Show"] {
+            input(mut w, .Key { key: .Enter })
+            if title == "Show" { input(mut w, .Key { key: .Down }) }
+            input(mut w, .Key { key: .Enter })
+            let stale = app.Msg.ListMenuReturn { turn: w.s.list_turn, back: source }
+            w.resize(980.0, 600.0)
+            input(mut w, .Key { key: .Escape })
+            let target = ui.Id.none()
+            for n in w.tree() { if n.text == title { target = ui.Id { bits: n.id } } }
+            assert !target.is_none() && w.s.menu == 0 && w.scene.focused() == target
+            input(mut w, .Key { key: .Space })
+            w.send(move stale)
+            assert w.s.menu != 0
+            w.resize(390.0, 600.0)
+            input(mut w, .Key { key: .Escape })
+            assert w.s.menu == 0 && w.scene.focused() == source
+        }
+    }
+    w.s.words.os = original
+    w.s.shown.filter = filter
+    w.resize(width, height)
+}
+
+fn check_picker(mut w: app.walk.Walk, which: u8) {
+    w.draw()
+    let key = if which == app.MENU_SORT { "sort" } else { "kind" }
+    let tool = w.s.base().child("list").child("top").child("set").child("tools").child(key).child("do")
+    let source = w.scene.rect_of(tool) ?? ui.Rect.zero()
+    let panel = w.scene.rect_of(w.s.base().child("menu").child("place").child("items")) ?? ui.Rect.zero()
+    assert source.w > 0.0 && panel.w == 296.0
+    assert source.x - 1.0 <= panel.x && panel.x <= source.x + 1.0
+    assert panel.x + panel.w <= w.s.w && panel.y >= source.y + source.h
+}
+
+fn click_picker(mut w: app.walk.Walk, id: ui.Id) {
+    let r = w.scene.rect_of(id) ?? ui.Rect.zero()
+    assert r.w > 0.0 && r.h > 0.0
+    let (x, y) = (r.x + r.w / 2.0, r.y + r.h / 2.0)
+    input(mut w, .Down { x, y })
+    input(mut w, .Up { x, y })
+}
+
+fn picker_placement(mut w: app.walk.Walk) {
+    let original = w.s.words.os
+    let filter = w.s.shown.filter
+    let (width, height) = (w.width, w.height)
+    for os in [app.os.Os.Linux, .Windows] {
+        w.s.words.os = os
+        w.s.shown.filter = true
+        for (which, key) in [(app.MENU_SORT, "sort"), (app.MENU_KIND, "kind")] {
+            for keys in [true, false] {
+                w.resize(900.0, 600.0)
+                let top = w.s.base().child("list").child("top")
+                let source = top.child("set").child("tools").child(key).child("do")
+                if keys {
+                    input(mut w, .Focus { id: source })
+                    input(mut w, .Key { key: .Enter })
+                } else { click_picker(mut w, source) }
+                assert w.s.menu == which
+                check_picker(mut w, which)
+                w.resize(390.0, 600.0)
+                let menu = w.s.base().child("menu").child("place").child("items")
+                let panel = w.scene.rect_of(menu) ?? ui.Rect.zero()
+                assert panel.w > 0.0 && panel.x >= 0.0 && panel.x + panel.w <= w.s.w
+                input(mut w, .Key { key: .Escape })
+                let more = top.child("more").child("do")
+                if keys {
+                    input(mut w, .Focus { id: more })
+                    input(mut w, .Key { key: .Space })
+                    if which == app.MENU_KIND { input(mut w, .Key { key: .Down }) }
+                    input(mut w, .Key { key: .Enter })
+                } else {
+                    click_picker(mut w, more)
+                    click_picker(mut w, menu.child("all").child(key).child("do"))
+                }
+                assert w.s.menu == which
+                w.resize(1200.0, 600.0)
+                check_picker(mut w, which)
+                input(mut w, .Key { key: .Escape })
+                assert w.s.menu == 0
+            }
+        }
+    }
+    w.s.words.os = original
+    w.s.shown.filter = filter
+    w.resize(width, height)
+}
+
+fn keyboard_tools(mut w: app.walk.Walk) {
+    let original = w.s.words.os
+    let filter = w.s.shown.filter
+    for os in [app.os.Os.Linux, .Windows] {
+        w.s.words.os = os
+        w.s.shown.filter = true
+        for (which, title) in [(app.MENU_SORT, "Sort"), (app.MENU_KIND, "Show")] {
+            w.draw()
+            let source = ui.Id.none()
+            for n in w.tree() { if n.text == title { source = ui.Id { bits: n.id } } }
+            assert !source.is_none()
+            input(mut w, .Focus { id: source })
+            let shortcut = app.Msg.ListShortcut { source, files: false, which, turn: w.s.list_turn }
+            input(mut w, .Key { key: .Enter })
+            assert w.s.menu == which && w.s.list_back == source
+            let first = w.scene.focused()
+            let all = app.menu_choices(w.s)
+            assert all.len() > 2 && !all[0].on && all[1].on
+            let found = false
+            for n in w.tree() { if n.id == first.bits && n.text == all[1].name { found = true } }
+            assert found
+            let pick = app.Msg.ListMenuPick { n: 1, key: all[1].key.clone(), turn: w.s.list_turn, back: source }
+            input(mut w, .Key { key: .Down })
+            assert !w.scene.focused().is_none() && w.scene.focused() != first
+            w.s.error = "Fixture"
+            w.send(pick.clone())
+            assert w.s.menu == which
+            w.s.error = ""
+            input(mut w, .Key { key: .Escape })
+            assert w.s.menu == 0 && w.scene.focused() == source
+            w.send(move shortcut)
+            assert w.s.menu == 0
+            input(mut w, .Key { key: .Space })
+            assert w.s.menu == which && w.scene.focused() == first
+            w.send(move pick)
+            assert w.s.menu == which
+            input(mut w, .Key { key: .Escape })
+        }
+    }
+    w.s.words.os = original
+    w.s.shown.filter = filter
+    w.draw()
+}
+
+fn keyboard_add(mut w: app.walk.Walk, first: str) {
+    let original = w.s.words.os
+    for os in [app.os.Os.Linux, .Windows] {
+        w.s.words.os = os
+        w.draw()
+        let source = ui.Id.none()
+        for n in w.tree() { if n.text == "Add" { source = ui.Id { bits: n.id } } }
+        assert !source.is_none()
+        input(mut w, .Focus { id: source })
+        for key in [ui.KeyIn.Enter, .Space] {
+            input(mut w, .Key { key })
+            assert w.s.menu == app.MENU_ADD && w.s.list_back == source
+            let top = w.scene.focused()
+            assert !top.is_none() && top != source
+            let found = false
+            for n in w.tree() { if n.id == top.bits && n.text == first { found = true } }
+            assert found
+            w.send(.ListMenuFocus { turn: w.s.list_turn, n: 0, key: "stale", to: .Down })
+            assert w.scene.focused() == top
+            input(mut w, .Key { key: .Down })
+            assert !w.scene.focused().is_none() && w.scene.focused() != top
+            input(mut w, .Key { key: .Up })
+            assert w.scene.focused() == top
+            input(mut w, .Key { key: .Escape })
+            assert w.s.menu == 0 && w.s.list_back.is_none() && w.scene.focused() == source
+        }
+        w.s.error = "Fixture"
+        w.send(.ListShortcut { source, which: app.MENU_ADD, turn: w.s.list_turn, files: w.s.items.files })
+        assert w.s.menu == 0
+        w.s.error = ""
+        w.send(.ListShortcut { source, which: app.MENU_ADD, turn: w.s.list_turn, files: !w.s.items.files })
+        assert w.s.menu == 0
+        // The ordinary button message never requests keyboard focus.
+        w.send(.Menu { which: app.MENU_ADD })
+        assert w.s.menu == app.MENU_ADD && w.s.list_back.is_none()
+        w.send(.MenuClosed)
+    }
+    w.s.words.os = original
+    w.draw()
+}
+
+fn keyboard_files(mut w: app.walk.Walk) {
+    let original = w.s.words.os
+    for os in [app.os.Os.Linux, .Windows, .Android] {
+        w.s.words.os = os
+        w.draw()
+        let folder = ui.Id.none()
+        for n in w.tree() { if n.text.starts_with("Taxes, ") { folder = ui.Id { bits: n.id } } }
+        assert !folder.is_none()
+        input(mut w, .Focus { id: folder })
+        input(mut w, .Key { key: .Down, mods: ui.Mods { shift: true } })
+        assert w.scene.focused() == folder
+        w.send(.Items { msg: .FileHop { revision: w.s.items.file_revision + 1, of: .Folder { path: "Taxes" }, to: .Down } })
+        assert w.scene.focused() == folder
+        input(mut w, .Key { key: .Down })
+        let next = w.scene.focused()
+        assert !next.is_none() && next != folder
+        input(mut w, .Key { key: .Up })
+        assert w.scene.focused() == folder
+        input(mut w, .Key { key: .End })
+        assert !w.scene.focused().is_none() && w.scene.focused() != folder
+        input(mut w, .Key { key: .Home })
+        assert w.scene.focused() == folder && w.s.items.folder.is_empty() && w.s.path.is_empty()
+        input(mut w, .Key { key: .Enter })
+        assert w.s.items.folder == "Taxes"
+        let back = ui.Id.none()
+        for n in w.tree() { if n.text == "Back to Files" { back = ui.Id { bits: n.id } } }
+        assert !back.is_none() && w.scene.focused() == back
+        input(mut w, .Activate { id: back })
+        assert w.s.items.folder.is_empty() && w.scene.focused() == folder
+    }
+    w.s.words.os = original
+    w.draw()
+}
+
 fn keyboard_menu(mut w: app.walk.Walk, name: str, want: app.RowOf) {
     let original = w.s.words.os
     for os in [app.os.Os.Linux, .Windows] {
@@ -45,6 +280,36 @@ fn keyboard_menu(mut w: app.walk.Walk, name: str, want: app.RowOf) {
         input(mut w, .Key { key: .F { n: 10 }, mods: ui.Mods { shift: true } })
         assert w.s.items.rows.menu == .Some(want.clone())
         assert !w.scene.focused().is_none() && w.scene.focused().bits != id
+        // Only actionable choices participate. The file includes the
+        // Move to heading and a disabled destination for its own folder.
+        let count: u64 = 0
+        for x in app.row_choices(w.s) {
+            if x.on && x.msg.is_some() { count += 1 }
+            for y in x.more { if y.on && y.msg.is_some() { count += 1 } }
+        }
+        assert count >= 2
+        let first = w.scene.focused()
+        input(mut w, .Key { key: .Down, mods: ui.Mods { cmd: true } })
+        assert w.scene.focused() == first
+        for _ in 1..count {
+            let before = w.scene.focused()
+            input(mut w, .Key { key: .Down })
+            assert !w.scene.focused().is_none() && w.scene.focused() != first && w.scene.focused() != before
+        }
+        let last = w.scene.focused()
+        for (key, expected) in [(ui.KeyIn.Down, first), (.Up, last), (.Home, first), (.End, last), (.Home, first)] {
+            input(mut w, .Key { key })
+            assert w.scene.focused() == expected && w.s.items.rows.menu == .Some(want.clone()) && w.s.sheet == .None
+        }
+        w.send(.RowMenuFocus { of: want.clone(), n: 0, name: "stale", to: .Down })
+        assert w.scene.focused() == first
+        input(mut w, .Key { key: .Escape })
+        assert w.s.items.rows.menu.is_none() && w.scene.focused().bits == id
+        // A screen reader can request a menu on a row without first
+        // giving it keyboard focus. Escape must go back to that row.
+        input(mut w, .Focus { id: ui.Id.none() })
+        input(mut w, .Act { id: ui.Id { bits: id }, act: ui.ACT_SHOW_MENU })
+        assert w.s.items.rows.menu == .Some(want.clone()) && w.scene.focused() == first
         input(mut w, .Key { key: .Escape })
         assert w.s.items.rows.menu.is_none() && w.scene.focused().bits == id
         if want is .Folder { .. } {
@@ -85,8 +350,14 @@ test "a row's menu: Move to with the folder it is in shut, Share when others may
     defer b.end()
     provide { app.host.Quiet, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
+        keyboard_more(mut w)
+        keyboard_tools(mut w)
+        picker_placement(mut w)
+        keyboard_add(mut w, "Login")
         assert w.press("Files") == ""
         w.settle()
+        keyboard_add(mut w, "New Note")
+        keyboard_files(mut w)
         // A row has what the Swift's has: no signs of its own for the menu's things.
         let t = seen(mut w)
         for x in ["AXButton Rename…", "AXButton Move to", "AXButton Delete"] { assert !has(t, x) }
@@ -142,6 +413,40 @@ test "a row's menu: Move to with the folder it is in shut, Share when others may
         for of in [app.RowOf.Entry { id: "none" }, .Entry { id: "" }] { row(mut w, .Open { of: of.clone(), x: 1.0, y: 1.0 }); assert w.s.items.rows.menu.is_none() }
         w.s.close()
         assert w.s.items.rows.menu.is_none()
+    }
+}
+
+test "desktop file drag needs the original file and a visible folder on release" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        assert w.press("Files") == ""
+        w.settle()
+        let item = "vulti-file:0b0b0b02"
+        for os in [app.os.Os.Linux, .Windows] {
+            w.s.words.os = os
+            row(mut w, .Drop { item: item.clone(), path: "Taxes" })
+            assert w.s.todo.is_empty()
+            for stale in 0..5 {
+                row(mut w, .Carry { id: "0b0b0b02", x: 1.0, y: 2.0 })
+                assert w.s.items.rows.carry == "0b0b0b02"
+                if stale == 0 { app.first_files(mut w.s.items) }
+                if stale == 1 { w.s.path = [.Settings] }
+                if stale == 2 { row(mut w, .End) }
+                let path = if stale == 3 { "Taxes/2025" } else { "Taxes" }
+                row(mut w, .Drop { item: item.clone(), path: path.clone() })
+                row(mut w, .Drop { item: item.clone(), path: path.clone() })
+                if stale == 4 {
+                    let .Items { work: .Place { id, folder } } = w.s.todo.pop() ?? { assert false; return } else { assert false; return }
+                    assert id == "0b0b0b02" && folder == "Taxes"
+                }
+                assert w.s.todo.is_empty()
+                w.s.path = []
+                row(mut w, .End)
+            }
+        }
+        w.s.close()
     }
 }
 
@@ -284,5 +589,57 @@ test "a file's row is opened by a click, also one that trembles; a pull that com
         let n = w.s.path.len()
         w.s.close()
         assert n == 1
+    }
+}
+
+fn wheel() -> ui.InputEvent {
+    ui.InputEvent { kind: .Wheel { dx: 0.0, dy: 24.0, precise: false }, x: 0.0, y: 0.0, rect: ui.Rect.zero(), mods: ui.Mods {}, time_ns: 0 }
+}
+
+test "file and account rows pass the wheel to their enclosing scroll, Passwords handles it" {
+    let of = app.RowOf.Entry { id: "sample" }
+    assert app.file_event(wheel(), of, 0) is .Pass
+    for os in [app.os.Os.Android, .Ios, .Linux, .Windows] {
+        assert app.row_event(wheel(), of, .None, app.wheel_to_list(os, false)) is .Pass
+        if app.row_event(wheel(), of, .None, app.wheel_to_list(os, true)) is .Send(.Wheel { dy }) { assert dy == 24.0 } else { assert false }
+    }
+    assert app.wheel_to_list(.Mac, false) && app.wheel_to_list(.Mac, true)
+}
+
+test "desktop folders move only to a distinct available parent" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        assert w.press("Files") == ""
+        w.settle()
+        w.s.items.empty = ["Spare", "Spare/Taxes", "Spare/Bank", "Files"]
+        w.s.fill()
+        let of = app.RowOf.Folder { path: "Taxes" }
+        keyboard_menu(mut w, "Taxes, ", of)
+        for os in [app.os.Os.Linux, .Windows] {
+            w.s.words.os = os
+            row(mut w, .Open { of: of.clone(), x: 1.0, y: 1.0 })
+            let all = app.row_flat(w.s)
+            // Root and the folder with the same label are distinct targets.
+            assert all.len() > 4 && all[3].name == "Files" && !all[3].on
+            let chosen = all.len()
+            for i in 4..all.len() {
+                let x = all[i]
+                if x.name == "Taxes" || x.name == "Taxes/2025" || x.name == "Spare" { assert !x.on }
+                if x.name == "Files" { assert x.on && w.s.row_choice_id(3, x.msg) != w.s.row_choice_id(3, all[3].msg) }
+                if x.name == "Spare/Bank" { chosen = i }
+            }
+            assert chosen < all.len() && all[chosen].on
+            let origin = w.s.row_choice_id(chosen, all[chosen].msg)
+            w.send(.RowPicked { of: of.clone(), n: chosen, name: "Spare/Bank", origin: .Some(origin) })
+            let .Items { work: .MoveFolder { request } } = w.s.todo.pop() ?? { assert false; return } else { assert false; return }
+            assert request.path == "Taxes" && request.parent == "Spare/Bank" && w.s.folder_move_ready(request)
+            app.first_files(mut w.s.items)
+            assert !w.s.folder_move_ready(request)
+            w.send(.Items { msg: .MoveFolder { request } })
+            assert w.s.todo.is_empty()
+        }
+        w.s.close()
     }
 }

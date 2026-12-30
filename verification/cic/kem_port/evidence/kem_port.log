@@ -1,0 +1,17 @@
+K2 direct-lib [pCIC]: 5 target(s), 464 linked fn(s) (admit=2134ms select=8ms inspect=429ms link=118ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (4 goal(s), 2 lemma(s), 0 theorem(s), 0 loop(s))
+LEMMA vproof.swap8: steps=214678 axioms=3
+LEMMA vproof.swap4: steps=200758 axioms=3
+PROVED vproof.representative_delta [pCIC total]: goals=19/19 paths=1 traps=0 safety=18 steps=523446 taint=public time=13989667us
+PROVED vproof.unpack4 [pCIC total]: goals=2/2 paths=1 traps=0 safety=1 steps=19912 taint=public time=88115us
+PROVED vproof.unpack [pCIC total]: goals=4/4 paths=1 traps=0 safety=3 steps=75591 taint=public time=351453us
+PROVED vproof.pack4 [pCIC total]: goals=2/2 paths=1 traps=0 safety=1 steps=25865 taint=public time=108078us
+PROVED vproof.valid [pCIC total]: goals=7/7 paths=6 traps=0 safety=0 steps=58761 taint=public time=273393us
+MODULAR_CLOSURE ok (1 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=39 spec_consts=15 contract_consts=39 axioms=[Classical.choice, Quot.sound, propext] time=9ms
+VC_LOCK root=2fb43ec25b3d16bfbdafa0af21e8fd842c7cac19ad6e2fe9d388a44a9e466297 receipts=36 theorems=0 prove_total=19667ms
+SPEC_LOCK root=0d5780184c7efda1ca3ae6d94401af91c53c228b89024d571ee4e8e4c53f99c8 spec_consts=15
+  wrote spec lock -> kem_port.spec.lock
+  wrote .bproof (1491305 B) -> kem_port.bproof

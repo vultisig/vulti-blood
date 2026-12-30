@@ -19,10 +19,16 @@ test "reductions agree with the remainder" {
         n = n + 1
     }
     assert n > 4000000
+    // Exact endpoints. The stride below skips the first input on the
+    // -255 quotient plateau, which attains the unique minimum.
+    assert reduce32(-2143289344) == -6283009
+    assert reduce32(-2143289343) == -6283008
+    assert reduce32(2143289343) == 6283008
+    assert freeze(-2143289344) == 2097408
     let a: i64 = -2147483648
     while a <= 2143289343 {
         let r: i64 = reduce32(a.to_i32()).to_i64()
-        assert r >= -6283008 && r <= 6283008
+        assert r >= -6283009 && r <= 6283008
         assert md(r) == md(a)
         assert freeze(a.to_i32()).to_i64() == md(a)
         a = a + 997
@@ -115,7 +121,7 @@ test "the norm check is exact at the bound, at every position" {
             assert norm_exceeds(p.c, b) == -1
             p.c[i] = 6283008
             assert norm_exceeds(p.c, b) == -1
-            p.c[i] = -6283008
+            p.c[i] = -6283009
             assert norm_exceeds(p.c, b) == -1
             p.c[i] = 0
         }

@@ -137,3 +137,85 @@ slot_fields R ui_app swift_backup_marker swift_flag swift_prior_field
 slot_history P ui_app blood_epoch blood_prefer
 slot_history M ui_app same_epoch
 slot_history R ui_app swift_epoch swift_prefer
+key_frames I emergency is_key_id
+key_frames P emergency header code picture
+key_recover P emergency open_id restore select_id signing
+iroh_port P net/iroh/relay blood_action send_gate
+iroh_port I net/iroh/relay Client.is_up
+iroh_port R net/iroh/relay rust_action
+iroh_port M net/iroh/relay same_scope agrees step
+backup_search P sync advance last probe shrink walk
+backup_search M sync preserve
+backup_merge M sync order repeated
+backup_files P ui_app blood_added blood_check_file blood_collect blood_total blood_write
+backup_files M ui_app same_added same_check_file same_collect same_total same_write
+backup_files R ui_app swift_added swift_check_file swift_collect swift_total swift_write
+backup_merge P sync blood_apply blood_merge blood_send
+backup_merge M sync same_apply same_merge same_send
+backup_merge R sync rust_apply rust_merge rust_send
+backup_validate P sync blood_admit blood_batch blood_listing blood_promote
+backup_validate M sync same_admit same_batch same_listing same_promote
+backup_validate R sync rust_admit rust_batch rust_listing rust_promote
+make_hint_edge_set I mldsa make_hint
+make_hint_edge_set R mldsa compute_one_hint
+make_hint_edge_set M mldsa same_hint
+make_hint_edge_zero I mldsa make_hint
+make_hint_edge_zero R mldsa compute_one_hint
+make_hint_edge_zero M mldsa same_hint
+make_hint_inside I mldsa make_hint
+make_hint_inside R mldsa compute_one_hint
+make_hint_inside M mldsa same_hint
+make_hint_over I mldsa make_hint
+make_hint_over R mldsa compute_one_hint
+make_hint_over M mldsa same_hint
+make_hint_under I mldsa make_hint
+make_hint_under R mldsa compute_one_hint
+make_hint_under M mldsa same_hint
+mont_port P mldsa mont_reduce
+mont_port R mldsa rust_reduce
+mont_port M mldsa compare
+barrett_port I mldsa reduce32 caddq freeze
+barrett_port R mldsa rust_reduce
+barrett_port M mldsa compare_barrett
+kem_port P mlkem unpack valid pack4 unpack4 representative_delta
+tailcat_port I net/wireguard since
+tailcat_port P net/wireguard block blood_clear offset slot mask blood_take
+tailcat_port R net/wireguard go_clear go_take
+tailcat_port M net/wireguard same_clear advance same track
+vault_space I emergency is_white_space
+vault_phrase P emergency accept step
+vault_phrase R emergency char_step
+vault_seal P emergency code_request policy
+vault_seal P ui_app ui_check
+vault_opening P emergency body_part hidden_error open_error spare_bytes
+canon_port I mlkem canon
+canon_port R mlkem rust_lane
+canon_port M mlkem compare
+kem_key P mlkem length position
+tls_state I net/tls hs_idle hs_once
+tls_state P net/tls hs_phase hs_takes hs_verified hs_waiting joined_verify split_verify
+tls_state M net/tls step
+store_filler P vaults decoy_size
+store_filler M vaults frame_room tag_pair
+store_init P ui_app target retry blood_visible
+store_init R ui_app swift_visible
+store_init M ui_app early recover same_visible
+store_layout P vaults sealed_len ffi_size
+store_layout M vaults fits_result parts same_bytes write_room
+store_read P vaults blood_opened read_guard
+store_read R vaults rust_opened
+store_read M vaults read_room same_opened
+worker I ui_app claim abandon complete begin_job account dispatch
+worker M ui_app twice race tally admit
+threshold_ids P shares probe
+threshold_ids P unlock enough take_id
+sender I net/iroh/quic packet_number_len
+sender M net/iroh/quic ready
+quic_port P net/iroh/quic recover1 recover2 recover3 recover4
+decoy_state_exchange P actlog blood_back blood_boxed blood_copies blood_visibility
+decoy_state_exchange R actlog rust_back rust_boxed rust_copies rust_visibility
+decoy_state_exchange M actlog same_back same_boxed same_copies same_visibility hidden_lookup never_echo
+decoy_state_held P ui_app blood_feed blood_recent blood_route deliver home
+decoy_state_held R ui_app swift_feed swift_recent swift_route
+decoy_state_held M ui_app same_feed same_recent same_route held_private held_step
+quic_align P net/iroh/quic near8 near16 near24 near32

@@ -1,0 +1,5 @@
+OPEN vproof.claim [pCIC total]: goals=17/18 open=1 taint=public time=182249us
+OPEN vproof.account [pCIC total]: goals=3/4 open=2 taint=public time=130569us
+OPEN vproof.dispatch [pCIC total]: goals=1/3 open=2 taint=public time=3874us
+OPEN vproof.complete [pCIC total]: goals=0/1 open=1 taint=public time=1498us
+SPEC_LOCK root=36a6495d923b40502bef39e801f297f2b35beeff58124c150572f5b953f1bf21 spec_consts=30

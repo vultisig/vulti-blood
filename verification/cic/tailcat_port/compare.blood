@@ -1,0 +1,26 @@
+namespace wireguard.replay
+
+test "same replay decisions as the original wireguard-go" {
+    let expected = std.enc.hex_decode_vec(EXPECTED) ?? []
+    assert expected.len() == 65536
+    let limit: u64 = 0xffff_ffff_ffff_dfff
+    let filter = Window.new()
+    for round in 0..65536u64 {
+        let i = round % 16384
+        if i == 0 { filter.reset() }
+        let top: u64 = match round / 16384 {
+            0 => 9000
+            1 => limit - 16384
+            2 => 0
+            _ => limit - 8192
+        }
+        let c = top + (if round >= 49152 { i % 8192 } else { i })
+        let mask: u8 = 0
+        let shift: u8 = 0
+        for n in [c,c,c+8191,c+63,c+64,c+62,c+8192,c+64] {
+            if filter.take(n,limit) { mask = mask | (1u8 << shift) }
+            shift = shift + 1
+        }
+        assert mask == expected[round]
+    }
+}

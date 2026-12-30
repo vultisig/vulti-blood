@@ -183,9 +183,18 @@ fn right_text(mut v: ui.View<Msg>, c: app.look.Ink) -> ui.StyleId { v.style(ui.S
 
 /// The group's own name field (`s.items.name`), in a form.
 fn name_field(s: App, mut v: ui.View<Msg>, label: str, c: app.look.Ink) {
-    v.row("named", ui.Box { h: .Fixed { pt: LINE }, gap: 8.0, align: .Center }) { mut v =>
-        row_name(mut v, label, c)
-        v.text_field("in", "", s.items.name, ui.FieldSpec { style: right_text(mut v, c), h: .Fixed { pt: app.look.line_of(app.look.BODY) } }) { move change => .Items { msg: .Name { change: move change } } }
+    let touch = s.detail_touch()
+    let high = std.num.max(touch, LINE)
+    let field = if touch > 0.0 { high } else { app.look.line_of(app.look.BODY) }
+    v.row("named", ui.Box { h: .Fixed { pt: high }, gap: 8.0, align: .Center }) { mut v =>
+        if touch > 0.0 {
+            // Reserve at least half the row after the sheet, section and gap.
+            let insets: f32 = if s.words.os == .Ios { 80.0 } else { 60.0 }
+            let room = std.num.max(1.0, (s.sheet_wide() - insets - 8.0) * 0.5)
+            let shown = app.look.fit(mut v, label, app.look.font(app.look.BODY, ui.FACE_REGULAR), room)
+            row_name(mut v, shown, c)
+        } else { row_name(mut v, label, c) }
+        v.text_field("in", "", s.items.name, ui.FieldSpec { style: right_text(mut v, c), h: .Fixed { pt: field } }) { move change => .Items { msg: .Name { change: move change } } }
         v.describe_name(label)
     }
 }
@@ -213,7 +222,9 @@ fn pop_up(s: App, mut v: ui.View<Msg>, key: str, label: str, shown: str, c: app.
     }
     v.stack(key, box) { mut v =>
         let clear = ui.Color.clear()
+        let keys = picker_keys(s, v.scope_id().child("do"), msg)
         v.button_box("do", fitted, .Fill, .Fill, v.style(ui.Style { color: .Some(clear), bg: .Some(clear), hover_bg: .Some(clear), pressed_bg: .Some(clear), radius: 6.0 }), move msg)
+        for (k, action) in move keys { v.on_key(k, ui.Mods {}, move action) }
         v.describe_role(.PopUpButton); v.describe_name("$label, $shown")
         v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, gap, align: .Center, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 4.0, bottom: 0.0 } }) { mut v =>
             if touch > 0.0 {

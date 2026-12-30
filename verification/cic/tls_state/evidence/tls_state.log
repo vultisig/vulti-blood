@@ -1,0 +1,25 @@
+K2 direct-lib [pCIC]: 9 target(s), 468 linked fn(s) (admit=3508ms select=13ms inspect=752ms link=170ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (1 goal(s), 0 lemma(s), 6 theorem(s), 0 loop(s))
+PROVED vproof.hs_idle [pCIC total]: goals=3/3 paths=2 traps=0 safety=1 steps=14824 taint=public time=86357us
+PROVED vproof.joined_verify [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=298 taint=public time=1327us
+PROVED vproof.hs_once [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=685 taint=public time=1844us
+PROVED vproof.hs_phase [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=770 taint=public time=2382us
+PROVED vproof.split_verify [pCIC total]: goals=2/2 paths=1 traps=0 safety=0 steps=738 taint=public time=5784us
+PROVED vproof.step [pCIC total]: goals=24/24 paths=19 traps=0 safety=0 steps=564350 taint=public time=9840817us
+PROVED vproof.hs_takes [pCIC total]: goals=10/10 paths=10 traps=0 safety=0 steps=49644 taint=public time=259522us
+PROVED vproof.hs_verified [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=1280 taint=public time=6062us
+PROVED vproof.hs_waiting [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=1148 taint=public time=4205us
+THEOREM vproof.step.closed: steps=1024 axioms=0
+THEOREM vproof.step.established: steps=1024 axioms=0
+THEOREM vproof.step.monotone: steps=11087 axioms=3
+THEOREM vproof.step.request_once: steps=13686 axioms=3
+THEOREM vproof.step.no_unverified_peer: steps=11827 axioms=3
+THEOREM vproof.step.no_unfinished_peer: steps=11526 axioms=3
+MODULAR_CLOSURE ok (2 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=69 spec_consts=27 contract_consts=69 axioms=[Classical.choice, Quot.sound, propext] time=9ms
+VC_LOCK root=6a20838ba1029516ba5c51a633d38a44a415bba40e7a20e04a22d79804ac2c45 receipts=60 theorems=6 prove_total=15541ms
+SPEC_LOCK root=4bde0cd6c59a7d570a525ae474383daf9a8fabc61460d57e4113160597a822e5 spec_consts=27
+  wrote spec lock -> tls_state.spec.lock
+  wrote .bproof (1551893 B) -> tls_state.bproof

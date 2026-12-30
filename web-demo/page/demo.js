@@ -1,8 +1,9 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=3c56b5f0'
-import { samples } from './samples.js?v=3c56b5f0'
-import { programs } from './programs.js?v=3c56b5f0'
-const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12 }
+import { around } from './around.js?v=ce77d848'
+import { samples } from './samples.js?v=ce77d848'
+import { programs } from './programs.js?v=ce77d848'
+const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12, action: 17 }
+const SHOW_MENU = 6
 
 const $ = id => document.getElementById(id)
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -45,6 +46,9 @@ function stopped(e) {
 /// A canvas is given to a worker once: each run, and each phone that is added, has a new one.
 function fresh(id) {
   const c = document.createElement('canvas'), [width, height] = SIZE[id](small.matches)
+  // The worker can paint at scale 1 before fit() sends the first resize.
+  c.width = width
+  c.height = height
   $(id).querySelector('canvas').replaceWith(c)
   all[id] = Object.assign(remote(id), { width, height })
   return c.transferControlToOffscreen()
@@ -53,7 +57,7 @@ function fresh(id) {
 async function open() {
   const mine = ++run
   try {
-    worker ||= new Worker('worker.js?v=3c56b5f0', { type: 'module' })
+    worker ||= new Worker('worker.js?v=ce77d848', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -326,6 +330,15 @@ function hands(d) {
     if (e.key === 'Tab' && pen.dataset.out) { delete pen.dataset.out; return }
     if (e.key === 'Escape') pen.dataset.out = '1'; else if (e.key !== 'Shift') delete pen.dataset.out
     if (cmd && ['?', '/'].includes(e.key) && ['laptop', 'help'].includes(d.key)) { e.preventDefault(); all.laptop.sys(10, 1); return }
+    // Pass the exact 64-bit focus ID to Blood. A pointer location may
+    // belong to a different row, especially after keyboard scrolling.
+    if (APPS[d.key] !== undefined && d.open && !down && !d.has?.menu && d.focus && !d.focus.field &&
+        ((e.key === 'F10' && mods === 2) || (e.key === 'ContextMenu' && mods === 0))) {
+      e.preventDefault()
+      const id = d.focus.id
+      if (!e.repeat) d.step(EV.action, SHOW_MENU, Number(BigInt.asIntN(32, id)), Number(id >> 32n)).then(look)
+      return
+    }
     if (KEYS[e.key]) { e.preventDefault(); send(KEYS[e.key], mods); return }
     if (cmd && !e.altKey && ['a', 'c', 'x', 'z', 'f', 'n', 'l'].includes(e.key.toLowerCase())) { e.preventDefault(); send(e.key.toLowerCase().charCodeAt(0), mods) }
   }
@@ -630,7 +643,18 @@ async function press(d, text, most = 12000) {
   for (;;) {
     if (mine !== run) throw Error('restarted')
     const n = named(d, text, PRESS)
-    if (n) { await sleep(still.matches ? 40 : 380); await d.act(named(d, text, PRESS)?.id ?? n.id, false); return sleep(60) }
+    if (n) {
+      await sleep(still.matches ? 40 : 380)
+      // Settings can reflow while opening. Reveal uses the last drawn
+      // bounds, so wait for an offscreen target to settle before pressing.
+      if (n.y < 0 || n.y + n.h > d.height) await d.step(0)
+      if (mine !== run) throw Error('restarted')
+      const next = named(d, text, PRESS)
+      if (next && next.id === n.id && next.y === n.y && next.h === n.h) {
+        await d.act(next.id, false)
+        return sleep(60)
+      }
+    }
     if (performance.now() > until) throw Error(`no "${text}" on the ${low(d)}`)
     await sleep(60)
   }
@@ -809,6 +833,20 @@ function part(d, n) {
   if (e.tagName !== 'BUTTON') { if (n.role !== 5) e.removeAttribute('tabindex'); return e }
   const on = String(!!(n.flags & 5))
   e.type = 'button'; e.disabled = !!(n.flags & 8)
+  // The watch has no typing surface to receive Tab. Let its existing
+  // accessible buttons handle keys and outline the corresponding Blood box.
+  if (d.key === 'watch') {
+    e.tabIndex = 0
+    e.onfocus = () => {
+      const at = d.tree().nodes.find(x => x.id === n.id)
+      if (!at) return
+      const style = d.screen.style
+      style.setProperty('--watch-x', 100 * at.x / d.width + '%')
+      style.setProperty('--watch-y', 100 * at.y / d.height + '%')
+      style.setProperty('--watch-w', 100 * at.w / d.width + '%')
+      style.setProperty('--watch-h', 100 * at.h / d.height + '%')
+    }
+  }
   if (n.role === 9 || n.role === 65) { e.setAttribute('role', n.role === 9 ? 'switch' : 'checkbox'); e.setAttribute('aria-checked', String(!!(n.flags & 1))) }
   else if (n.role === 12) { e.setAttribute('role', 'radio'); e.setAttribute('aria-checked', on) }
   else if (n.role === 66 || n.flags & 16) e.setAttribute('aria-pressed', on)

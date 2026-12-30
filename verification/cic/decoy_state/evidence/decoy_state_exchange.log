@@ -1,0 +1,23 @@
+K2 direct-lib [pCIC]: 14 target(s), 473 linked fn(s) (admit=2173ms select=10ms inspect=446ms link=119ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+PROVED vproof.blood_back [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=47136 taint=public time=270725us
+PROVED vproof.blood_boxed [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=13493 taint=public time=59351us
+PROVED vproof.blood_copies [pCIC total]: goals=8/8 paths=8 traps=0 safety=0 steps=52067 taint=public time=304029us
+PROVED vproof.blood_visibility [pCIC total]: goals=8/8 paths=8 traps=0 safety=0 steps=89164 taint=public time=666762us
+PROVED vproof.hidden_lookup [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=14510 taint=public time=69455us
+PROVED vproof.never_echo [pCIC total]: goals=4/4 paths=2 traps=0 safety=0 steps=27589 taint=public time=153718us
+PROVED vproof.rust_back [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=46329 taint=public time=258828us
+PROVED vproof.rust_boxed [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=13493 taint=public time=56231us
+PROVED vproof.rust_copies [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=50768 taint=public time=286821us
+PROVED vproof.rust_visibility [pCIC total]: goals=8/8 paths=8 traps=0 safety=0 steps=89164 taint=public time=644149us
+PROVED vproof.same_back [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=19649 taint=public time=95625us
+PROVED vproof.same_boxed [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=15469 taint=public time=72383us
+PROVED vproof.same_copies [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=21160 taint=public time=120940us
+PROVED vproof.same_visibility [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=21743 taint=public time=119050us
+MODULAR_CLOSURE ok (12 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=73 spec_consts=42 contract_consts=73 axioms=[Classical.choice, Quot.sound, propext] time=9ms
+VC_LOCK root=0bb504ab13afa52b2d7fe56e3322708d454009f83f36e7fcf342fcc3eabec26c receipts=59 theorems=0 prove_total=6866ms
+SPEC_LOCK root=49c9afb01bf6ce5246be3303127213c1c92c2fd19b1a00ec313200402999d1ff spec_consts=42
+  wrote spec lock -> decoy_state_exchange.spec.lock
+  wrote .bproof (1507830 B) -> decoy_state_exchange.bproof

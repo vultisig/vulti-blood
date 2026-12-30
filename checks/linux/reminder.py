@@ -36,7 +36,9 @@ try:
         c = said()[-1][2]; ok("its words, and nothing else", (str(c[3]), str(c[4])) == ("Vulti", "2 passwords wait"), c); time.sleep(0.3); ok("it stays for a click", p.poll() is None)
         q, n = remind(1); ok("a second look that day shows none", n == 0 and q.wait(3) == 0)
         m.EmitSignal(N, "NotificationClosed", "uu", [8, 2]); time.sleep(0.3); ok("another program's notice is not ours", p.poll() is None); m.EmitSignal(N, "NotificationClosed", "uu", [7, 2]); ok("closed: it ends", p.wait(3) == 0)
-        put(ten - 13 * 3600, ten - 3600); p, n = remind(); ok("yesterday's does not stop today's", n == 1); d.reader(); m.EmitSignal(N, "ActionInvoked", "us", [7, "default"]); p.wait(5); ok("clicked: the app comes", bool(d.there("Got it", t=8))); d.close_window(); time.sleep(1)
+        put(ten - 13 * 3600, ten - 3600); p, n = remind(); ok("yesterday's does not stop today's", n == 1); d.reader(); m.EmitSignal(N, "ActionInvoked", "us", [7, "default"])
+        ok("clicked: the timer process keeps the app open", bool(d.there("Got it", t=8)) and p.poll() is None)
+        d.close_window(); ok("closing the window ends the timer process", p.wait(8) == 0)
         put(ten - 13 * 3600); a = d.app(app); n = len(said()); d.there("Got it")
         # An app without a vault has nothing that waits: it takes the note away at its first count.
         time.sleep(2); print("      with the app running:", len(said()) - n, "shown;", "note there" if os.path.exists(F + "/reminder") else "note gone"); q, k = remind(1); ok("beside a running app the timer's look is over at once", k == 0 and q.wait(3) == 0)

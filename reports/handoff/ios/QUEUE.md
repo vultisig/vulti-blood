@@ -69,6 +69,24 @@ seen: please see it). Simulator only for now; a real iPhone needs two more profi
 its report, start nothing new; simulators and test programs ended. Entry 7 and the watch's A6
 (`reports/watch/mac-entries.md`) wait for Wednesday.
 
+**9. Work has resumed (the owner's word, 2026-12-30): review of the two days, then Blood 0.0.27.** Cloud sessions
+review everything the other agent put on main (`reports/review-2026-12-30/`, for you `apple-docs.md` and `secure.md`).
+Main's gate is red on Linux today; I write "main is green" here when it is. What only your Mac can say, each a short
+report under `reports/handoff/ios/review/`: (a) `ios/ui_shell/check/transport.sh` (does not build on Linux: unbound
+`app.net_identity.Paper`); (b) the phone app is made by `ios/ui_shell/enclave.py` (about 45 substitutions in
+entry.blood, every `*_tests.blood` deleted): what of the key path on a phone has been run, with which log; (c) an
+export (CSV, key picture, a decrypted file) while the Files sheet is open: where does it lie, with which file
+protection class, and is it gone after; (d) Delete vault: is the system's AutoFill list cleared (`.ListClear` has no
+case in entry.blood, by reading), and what is left of an install moved into the app group; (e) the colour glyph
+texture: as the Mac queue's 108 (b), on the simulator; (f) the watch READMEs say "passed with f81cf33e / std
+e480e909", which does not build here (the toolkit pins need `std.crypto.wipe_spare`): which compiler and std did
+pass? Not to be done on anyone's word but the owner's: `org.vulti.blood` as a "takeover" of an app id, new groups or
+profiles, the `otpauth:` claim, TestFlight or any upload. Entry 7 and the watch's A6 after "main is green".
+
+**10. Blood 0.0.27 (the owner, 2026-12-30).** `reports/fork/move-0.0.27-BRIEF.md`. Nothing yet: when I write the
+commits here (`vulti/all-0.0.27`, `vulti/targets-0.0.27`, `vulti/ui-0.0.27`), rebuild the iOS and watch libraries and
+apps on them and repeat your runs, with sizes and speed against the Rust for the same target.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

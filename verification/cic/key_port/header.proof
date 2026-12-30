@@ -1,0 +1,46 @@
+lemma vproof.unneg :
+    (forall x : Bool, forall h : ((Blood.Core.cond.{1} Bool x Bool.false Bool.true) = Bool.true), (x = Bool.false)) := {
+    intro x;
+    cases hx : x {
+        true => { rw [hx]; intro h; auto },
+        false => { rw [hx]; intro h; rfl }
+    }
+}
+
+goal vproof.header.returns_25 {
+    intro out; intros; unfold [Specs.vproof.header.post];
+    right; split { auto;
+        right; split { exact (Blood.Arith.nat_ne_of_beq_false (Blood.Core.listGetD out 0) 5 br_bb4_f);
+            right; split { exact (Blood.Arith.nat_ne_of_beq_false (Blood.Core.listGetD out 0) 6 br_bb5_f);
+                right; split { exact (Blood.Arith.nat_ne_of_beq_false (Blood.Core.listGetD out 0) 3 br_bb8_f);
+                    left; split { auto;
+                        right; split {
+                            exact (Blood.Arith.nat_ne_of_beq_false
+                                (Blood.Core.listLen.{0} Nat out) (Nat.add 130 113)
+                                (Proofs.vproof.unneg
+                                    (Nat.beq (Blood.Core.listLen.{0} Nat out) (Nat.add 130 113))
+                                    br_bb20_t));
+                            auto
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+goal vproof.header.returns_33 {
+    intro out; intros; unfold [Specs.vproof.header.post];
+    right; split { auto;
+        right; split { exact (Blood.Arith.nat_ne_of_beq_false (Blood.Core.listGetD out 0) 5 br_bb4_f);
+            right; split { exact (Blood.Arith.nat_ne_of_beq_false (Blood.Core.listGetD out 0) 6 br_bb5_f);
+                right; split { exact (Blood.Arith.nat_ne_of_beq_false (Blood.Core.listGetD out 0) 3 br_bb8_f);
+                    right; split {
+                        exact (Blood.Arith.nat_ne_of_beq_false (Blood.Core.listGetD out 0) 4 br_bb11_f);
+                        auto
+                    }
+                }
+            }
+        }
+    }
+}

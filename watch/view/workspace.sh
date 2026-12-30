@@ -6,7 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 out=${1:?an empty scratch directory}
 mkdir -p "$out"
 if [ -n "$(ls -A "$out")" ]; then echo "Use an empty scratch directory" >&2; exit 1; fi
-rev=$(git -C "$BLOOD_SRC" rev-parse --verify "${UI_REV:-8b779f4796dade785e983df850c5f551dbc0759a}^{commit}")
+rev=$(git -C "$BLOOD_SRC" rev-parse --verify "${UI_REV:-70cbb1b132a2d20f90e7b4eb04027284dc8d385d}^{commit}")
 git -C "$BLOOD_SRC" archive "$rev" pkg/abi pkg/color pkg/gpu pkg/motion pkg/ui pkg/verify | tar -xf - -C "$out"
 cp -R "$here/../layout" "$out/layout"
 mkdir "$out/view"

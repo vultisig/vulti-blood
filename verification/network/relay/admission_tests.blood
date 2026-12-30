@@ -5,7 +5,7 @@ test "iroh packet events require Up and confirmations require Login" {
     let c = Client.new(url, [42; 32], [22; 32])
     defer c.close()
     let tx = std.bytes.Bytes.new()
-    for phase in [Phase.Upgrade, Phase.Login { version: .V1 }, Phase.Login { version: .V2 }, Phase.Login { version: .V3 }, Phase.Up, Phase.Over] {
+    for phase in [Phase.Upgrade, Phase.Login { version: .V1, answered: false }, Phase.Login { version: .V1, answered: true }, Phase.Login { version: .V2, answered: false }, Phase.Login { version: .V2, answered: true }, Phase.Login { version: .V3, answered: false }, Phase.Login { version: .V3, answered: true }, Phase.Up, Phase.Over] {
         for code in [2u8, 6u8, 7u8] {
             for length in 1..40u64 {
                 c.phase = phase

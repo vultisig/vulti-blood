@@ -1,16 +1,158 @@
 # Blood's screens on Android: what is there, what is missing
 
+## 2026-12-30 Files and input update on patched 0.0.25
+
+The Android phone build on 0.0.25 now pins `70cbb1b1` in
+[`toolkit.sh`](../../android/ui_shell/toolkit.sh). The standalone Wear
+fixture uses the same pin in its
+[view workspace](../../watch/view/workspace.sh). Earlier checks used
+`e988eb06` and `8b57a6ae`. All Linux fixtures use synthetic records
+and recording hosts. They do not establish device or release readiness.
+
+| Change | Evidence | Outstanding |
+| --- | --- | --- |
+| Hardware row menu, Android toolkit `d82335cf` | Shift+F10 sends the focused control’s existing menu action. The JVM test checks modifiers, composition, focus changes, cancelled and repeated keys. Blood Back and shortcut tests passed 9/9, gestures 23/23 and file actions 11/11. | Verify placement, scrolling, dismissal and focus on a phone with an external keyboard. |
+| Files and folder search, `8b77712b` | Listings with over 500 folders or over 500 files now have Back and Next at both ends. The state check covered 36 list shapes, stale events and refresh. A 240 × 320 Blood Scene navigated three pages in both directions with 501 stand-in folders and 500 stand-in files. | Exercise long real-device lists, including touch, keyboard, row menus, rotation and search. |
+| Preview recovery, `1f92f42e` and `de836475` | A failed image or PDF page can be requested again in place. The preview and Back fixtures passed 20 and 8 cases. The phone warning wrapped at 128, 240 and 310 points. Replacement, late failure, cancellation and export responses passed with a recording host. | Confirm image uploads, provider failures and interruption on devices. |
+| Shared files in locked Get, `66fc261b` | Android offers Save… through the existing document picker. The file-action fixture passed 10 cases, including a blocked stale Open and disabled Save while busy or away. | In-app preview on this locked card remains unavailable. The ordinary unlocked viewer requires an open library. |
+| Forward Delete, `b4f19946` | The focused Scene edited an ordinary field at a multibyte character boundary and ignored Delete at the end. SDK 36 checked the Java host, 45 form cases, 9 JNI registrations, 6 callbacks and 145 symbols. | Check a physical keyboard and composition with an Android IME. |
+| Standalone Wear, `ddeaf384` | A malformed local display record now shows Ready with revision zero. Four Blood parser and lifecycle cases passed with a mock surface, plus 27 JVM checks. | Device rendering and the separate paired host remain unverified. This fixture performs no live approval. |
+
+The shortcut uses a control ID inside the app. Neither the phone nor the
+AutoFill sheet opts in to publishing a virtual reader tree. On API 34 and
+later, Android marks the Blood view and its children as sensitive before
+the initial snapshot. The toolkit can also mark virtual nodes and events
+when a host opts in. The recording host checked the order on API 31–36.
+Decision 55 still limits reader access. TalkBack on hardware remains open.
+
+### Accounts and scrolling on December 30
+
+On Android and iOS a 400 ms hold can open the menu on an Accounts row.
+Android also accepts Shift+F10 on a focused row. Opening, choosing and
+returning focus all require the original list or Accounts page. A page
+switch or a covering dialog discards the old request. Ctrl+F on Android
+and Cmd+F on iOS still search from the main list.
+
+* The Android hold fixtures passed 23/23 on `d0e4cd0a`. The iOS debug
+  hold and routing fixtures passed 10/10 with toolkit `b403ece4`.
+* Android `be5b3f59` passed 9/9 focus and 10/10 Back and shortcut checks.
+  Recording hosts also exercised the API 31, 33 and 34 Back callbacks.
+* On `ab7dfd33`, six headless Blood Scene checks passed for scrolling
+  rows on the visible page. Accounts and Get now keep the pan on both
+  phones. Files also keeps it on iOS. The Android Files action already
+  let the pan through. The tests ran on Linux with the iOS toolkit and
+  exercised both phone selectors and the desktop controls.
+
+The production Android workspace matching `3e59d465` passed the following
+type check on Linux with Blood 0.0.25 and toolkit `70cbb1b1`. Run it from
+the assembled workspace root. This covered Accounts, hold, keyboard and
+menu dispatch before the later scrolling and heading changes.
+
+```sh
+blood check app.droid_open app.droid_event app.droid_close app.turn app.held \
+  app.phone_menu_event app.phone_menu_target app.phone_menu_heard app.phone_find \
+  app.App.row_owner app.on_row app.accounts app.pressed_row app.draw_menu \
+  app.file_hop --all-errors
+```
+
+On devices, drag across rows in long lists, hold a row without moving
+and switch pages before the hold fires. Check that only the visible
+list scrolls, only a stationary hold opens the menu, and Back returns
+focus to the opener while the page remains current.
+
+For the focused phone checks use a fresh Android workspace `W` from
+[the phone build instructions](../../android/ui_shell/README.md). The
+[Wear checks](../../watch/wear-preview/README.md#linux-checks) use a separate
+workspace. The shared UI check compares the toolkit pins for both watch
+previews with their respective phones.
+
+```sh
+sh android/ui_shell/tests/preview.sh "$W"
+sh android/ui_shell/tests/back.sh "$W"
+sh android/ui_shell/tests/focus.sh "$W"
+sh android/ui_shell/tests/idle.sh
+sh android/ui_shell/tests/file-actions.sh "$W"
+```
+
+The shared app tests include
+[`file_pages_tests.blood`](../../blood/ui_app/tests/file_pages_tests.blood)
+and [`file_warning_tests.blood`](../../blood/ui_app/tests/file_warning_tests.blood).
+The focused runs used extracted app functions and synthetic dependencies.
+The complete app suite and a new packaged app build are still pending.
+
+### Phone controls checked on Linux
+
+The following checks used synthetic input and patched Blood 0.0.25. The
+recording hosts exercised dispatch without starting a device. Focused
+Scene runs used the iOS font metrics for both phone modes.
+
+| Controls | Evidence |
+| --- | --- |
+| Held rows and Move to at `b86e9e4e` | Android idle and gesture tests passed 23/23. iOS host routing passed 9/9. A changed row, destination or generation cancels the held target. A redraw of the same row still accepts it. Android file actions passed 10/10, and the shared destination test passed with both message layouts. |
+| Get and Help at `727106b4`, errors at `eafd901f` | A four-test Scene run covered widths 220–390, a longer Get translation and error views 120, 176 and 360 high. Scrolling the error text left OK in place. Tap, Enter and Escape each emitted a dismissal. |
+| File controls at `04573109` | Two Scene tests checked wrapped labels, available and unavailable actions, corner taps and Move to at widths 128–340. |
+| Android sheet actions at `5826f0f1` | Ten recording tests passed. The sheet fixture covered width 200–600 and type sizes 12–35. Single and paired controls stayed within the sheet with 48–60 dp targets. Enter followed the enabled state. |
+| Detail footer at `21ed2c3f` | Three Scene tests passed, including the footer at usable widths 88, 160 and 280. With the actions side by side or stacked, a tap between the controls did nothing. |
+
+At `b86e9e4e`, both production workspaces assembled on Linux and the
+following checks passed in their respective workspaces. These checks
+predate the subsequent Help, error, file and sheet changes.
+
+```sh
+# Android
+blood check app.droid_event app.finger_at app.held app.turn app.pressed_row app.draw_menu app.draw_move_to
+
+# iOS
+blood check app.phone_event app.phone_input app.row_held app.turn app.pressed_row app.draw_menu app.draw_move_to
+```
+
+On a phone, retest a long press during list replacement, check text after
+a font change with a sheet open, and try scrolling a long message with the
+keyboard visible. Native font metrics, hardware input and screen reader
+behavior still require device checks.
+
+### Gallery and destination checks on December 30
+
+The Android production workspace at `35d734c4` passed the seven gallery
+checks below. The iOS workspace at `d0e6a30b` passed all eight of its
+checks, including the actual Move to dispatch and name field. Run each
+command from the corresponding assembled workspace root with Blood
+0.0.25 and the matching standard library.
+
+```sh
+# Android
+blood check app.draw_gallery app.gallery_pinch_hit app.gallery_pinch \
+  app.gallery_panel app.gallery_frame app.gallery_image app.gallery_unavailable
+
+# iOS
+blood check app.items.on app.draw_move_to app.phone_move_allowed \
+  app.phone_folder_ready app.name_field app.draw_gallery app.gallery_pinch app.gallery_pinch_hit
+```
+
+At `a986b5c4` three Scene tests confirmed the old missed tap, the
+expanded phone fields and the unchanged desktop field height. The
+tests covered empty and populated values and long folder captions.
+At `d0e6a30b` the Android file action, photo and item camera fixtures
+passed 11, 8 and 6 tests respectively. The file action fixture also
+checks the shared Move to handler. A delayed tap from an older sheet
+or a destination that has disappeared leaves the current sheet open.
+Direct menu commands retain their existing behavior.
+
+On a phone, check focus and editing in the folder name and file label
+fields with the system keyboard open. Reopen Move to for the same item
+and verify that only the current selection takes effect.
+
 ## 2026-12-29 Linux update on patched 0.0.25
 
-The December 27 emulator observations and size figures below belong to the earlier build. The patched 0.0.25 phone toolkit pin is `8b779f47`. See [the Linux SDK checks](linux-sdk.md) for unsigned component sizes, tool versions and repeatable tests. This pass used only synthetic data.
+The December 27 emulator observations and size figures below belong to the earlier build. This pass used phone toolkit `8b779f47`. The newer phone pin is listed above. See [the Linux SDK checks](linux-sdk.md) for unsigned component sizes, tool versions and repeatable tests. This pass used only synthetic data.
 
 | Area | Current source and Linux evidence | Still needs verification or implementation |
 | --- | --- | --- |
-| Files | Blood pages through text in 32 KiB slices and PDFs one page at a time. Image and PDF previews support pinch and pan. Synthetic tests exercise binary replies, stale results and cleanup. | Device rendering, large media and PDF behavior under memory pressure. |
+| Files | Blood pages through UTF-8 and marked UTF-16 in bounded slices and PDFs one page at a time. Image and PDF previews support pinch and pan. Synthetic tests exercise binary replies, stale results and cleanup. | Device rendering, large media and PDF behavior under memory pressure. |
 | Files actions | Edit, Open, Export, Delete and the folder controls use Android font scaling and 48 dp minimum targets. Eight focused tests cover controls, moves, stale destinations, direct menu moves and cancellation of touches during text reflow. | On a device, check translated labels, system font changes while pressing and Back during a provider action. |
 | Photo capture | The Files action and unlocked card and ID forms open an in-app Camera2 preview. The shutter requests one JPEG. Synthetic callbacks cover cancellation and Activity replacement. | Check live permission changes, rotation, interruption, low light and release of the camera. |
 | Share and save | Accept Android stream extras or ClipData, including styled text. Cancelled shares discard late data. Photo selection uses the available heap to bound replies. JVM tests cover these limits, overlapping expiry and reads, picker tickets and backup replacement. | Real provider grants, interruption and recovery. A third-party provider may leave temporary documents after a failed rename. |
-| Forms | Card AutoFill restores the original form and checks the owner, request and response. The Blood sheet scrolls within the remaining space and consumes Android's font-size curve. | Device split screen, translated actions, keyboard, TalkBack and physical screen capture. The main vault screens still use shared text sizes. |
+| Forms | Card AutoFill restores the original form and checks the owner, request and response. The Blood sheet scrolls within the remaining space and consumes Android's font-size curve. | Device split screen, translated actions, keyboard, TalkBack and physical screen capture. Some main vault screens still use fixed text sizes. |
 | Touch and appearance | Hold to paste into focused toolkit fields and eligible unmasked custom fields. Paste fits above the keyboard. Changed insets cancel a held tap. Main and sheet react to theme and animation settings. | Device keyboard and clipboard behavior, live changes and visual comparison. |
 | Accessibility | For an enabled row with a menu action, the toolkit can now pass TalkBack long-click to Blood. A focused Blood routing test and synthetic Java callbacks passed. | The phone does not publish a reader tree. Decision 55 still applies. Check TalkBack on hardware before claiming access. |
 | Reminders | On Android 13+, Blood records the one-time request only after the current Activity dispatches it. `android/ui_shell/tests/notify.sh` covers 22 synthetic dispatch cases, including a replaced Activity, failed post, cancellation and a pending camera request. | On device, check notification allow and deny, restart, and delivery at the next eligible local 10:00. A dispatch failure leaves the marker unset for a later launch. |
@@ -18,6 +160,48 @@ The December 27 emulator observations and size figures below belong to the earli
 | Wear | An isolated [Wear preview](../../watch/wear-preview/README.md) uses the Blood presentation with synthetic inputs. The SDK host checks and arm64 API 28 fixture link pass. | Live pairing and authorization, wrist and proximity checks, device rendering and timing. The pinned compiler does not list `android-armv7`. |
 
 The phone still needs Android framework bindings. The app has twelve Java source files and one JNI bridge. The toolkit supplies four Java sources and five C host units. These counts exclude Android framework APIs and compiler runtime code. The standalone Wear preview has its own Activity and the shared toolkit host. It does not exercise the paired Kotlin watch package.
+
+### Settings, Help and sheet input
+
+On the Android sources at `ab79a548`, patched Blood 0.0.25 passed
+`blood check app.droid_open app.droid_event app.turn app.system.heard app.items.on app.scan_still`.
+This check predates the following layout changes.
+
+At `73f9cb39` and `33d8759a`, eight focused tests passed with the
+`8b779f47` toolkit, the app's tap-origin patch and synthetic content.
+Settings, About, Docs topics and offline recovery controls were tested
+at 260, 320 and 390 dp, with small, default and large text. The tests
+check wrapped German labels, separate Help and Settings targets,
+48 dp minimum Android button heights and unchanged iOS and macOS
+control sizes. The sheet rejects presses at old coordinates after a
+change to insets, text size or surface size. Tests confirmed that
+focus and Back can still pass while waiting for a new frame.
+
+Use `sh android/ui_shell/tests/motion.sh "$W" [scratch-parent]` for the
+sheet check with an assembled workspace. The app tests are in
+`blood/ui_app/tests/settings_text_tests.blood` and
+`blood/ui_app/tests/help_target_tests.blood`. Physical text shaping,
+rotating while pressing, live font changes and assistive input still
+need device checks. Synthetic accessibility events do not establish
+reader availability.
+
+### Paged text files
+
+At `40b5d351`, the Android viewer and the shared file summary recognize
+the same leading byte order marks. The Android viewer reads UTF-8 and
+explicitly marked UTF-16. A page contains up to 32 KiB of UTF-8 before
+the continuation indicator. Source offsets count the original bytes.
+The selected UTF-16 slice contains at most 10,922 code units, so even
+three-byte UTF-8 characters fit. A surrogate pair or CRLF stays together.
+
+Run `sh android/ui_shell/tests/preview.sh "$W" [scratch-parent]` with
+the assembled phone workspace. All 18 tests executed on Linux using the
+toolkit's secret text field and synthetic worker replies. Five shared
+summary tests passed without Android dependencies. A separate local
+fixture compared whole-file decoding with concatenated page contents
+in 40 boundary cases covering both byte orders. Check scroll position,
+Back, Next and the displayed line breaks with synthetic files on a
+device, including while rotating and after leaving the viewer.
 
 ### Files controls and camera settings
 
@@ -123,6 +307,27 @@ a narrow split view, then rotate in a four-photo gallery. Confirm a
 single photo uses the space left by the arrows and a tap beside a
 picker stays in its own row. Scene accessibility checks inspect the
 internal action names only. Decision 55 still applies.
+
+### Gallery changes during a refresh
+
+The shared phone gallery now associates a pinch with the uploaded
+image displayed in that slot. An ordinary redraw preserves the gesture.
+A different image starts at its original scale after it appears. If the
+slot disappears, the gallery keeps Done and shows the localized error
+instead of a position or arrows.
+
+A Linux debug run on Blood 0.0.25 passed 23 synthetic preview tests
+and 3 shared layout tests. The layout cases cover missing slots with
+no remaining photos or two remaining photos on all five OS layouts.
+The narrow phone cases use a width of 200 dp on Android or 200 pt
+on iOS. They check the Done target and accessible labels. The separate
+iOS debug fixture passed all three tests with the Blood Surface and
+synthetic pinch events.
+
+On a test device, replace the visible synthetic image while pinching.
+Check that the replacement stays at its original scale until a new
+gesture starts. Remove the last photo while it is visible and check
+that Done returns to the detail page.
 
 ## 2026-12-27 baseline
 

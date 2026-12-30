@@ -452,7 +452,7 @@ anywhere.
 47. **Speed again with the quick store's rebuild** (main `728d9799` or
     later; do entry 38 at this commit): the cloud measures rebuild at
     0.60 of the Rust's time and key_operations at 0.78 to 0.81 at 10,000
-    logins. Your full table (`reports/handoff/mac/speed-mac.md` way).
+    logins. Your full table (`reports/archive/mac/speed-mac.md` way).
 48. **Notes, files, rows and dates in the real app** (main `5aee4744`
     or later, toolkit as `PIN` in blood/ui_app/workspace.sh says; the app
     of entry 40, a throw-away TEST vault, made-up files only). What
@@ -886,7 +886,7 @@ for the Swift app: bytes by part (the core's ports each, `blood/net` with tailca
 `pkg/ui` with its Metal host and text, the screens, Blood's runtime and std, generic copies made more than once), the
 20 largest symbols, `__TEXT` against `__DATA` and what is tables (curve tables, word lists, translations, fonts). The
 same one line each for `vulti-mcp` and `vulti-native-host` (355,040 and 338,160 against the Swift's 96,040 and
-76,400). Page `reports/handoff/mac/size-mac.md`.
+76,400). Page `reports/archive/mac/size-mac.md`.
 
 **94. Lost pulls and lost clicks: a likely cause, to settle (2026-12-27).** Toolkit `vulti/ui-system` **e7ba34a6**
 (one commit on ui-all 93b6799b; not merged). Likely cause of both your open points in system-mac-9 (pulls inside
@@ -1006,6 +1006,29 @@ box and the sum of each.
 push its report, start nothing new. Open entries (96, 105, 106) wait for Wednesday unless already running. Leave the
 look branch and the size branch as they are, pushed. Nothing of the owner's Mac is left changed: scratch folders and
 test programs ended.
+
+**108. Work has resumed (the owner's word, 2026-12-30): review of the two days, then Blood 0.0.27.** The owner had
+another agent work on main for two days (728 commits); cloud sessions review all of it: `reports/review-2026-12-30/`.
+Main's gate is RED on Linux today (655 of 664 fast tests; no vault can be saved on Android or in the web demo since
+cd545c3b; the disk told the vault from its decoy again). Mends land through A's gate; build nothing for keeping
+from main until I write "main is green" here. What only a Mac can say, in this order, each a short report under
+`reports/handoff/mac/review/`:
+(a) the fill extension: by reading its `Files` layer lacks `checked_read`/`checked_remove` (fill_ext.blood:48): does
+AutoFill still fill, and does a login offered by it get saved? (b) toolkit: the merge with 0.0.25 dropped the first
+clearing of the colour glyph texture (`pkg/ui/mac/metal_mac.m` near 2835); the fork session has a commit over
+`cf3bd4f7` with a test that dirties the texture first: build it, run the test, say if wrong pixels were ever seen.
+(c) the app from main with the toolkit it pins, your usual run: launch, first frame, memory, bundle size, against
+your figures of 28 December (16.79 / 13.58 MB; 7.68 ms): what got slower or bigger. (d) `mac/ui-shell/keys/TestGroup.h`
+moves a Lab install into the app group and keeps the originals "for rollback": after Delete vault, what is left on
+disk and in the keychain (test vault only)? (e) `checks/apple-glass/test.sh`. (f) entries 105 and 106 and the Swift
+pictures are overtaken where main changed: say which still make sense.
+Not to be done on anyone's word but the owner's: any new app id or group (`org.vulti.blood.lab`), Developer ID
+signing, notarization, any upload (`reports/download-packages.md` describes them; no decision records them).
+
+**109. Blood 0.0.27 (the owner, 2026-12-30: "get us up to 0.0.27 pinned everywhere, useing our patched fork where
+needed").** `reports/fork/move-0.0.27-BRIEF.md`. Nothing for you yet: when I write the compiler and toolkit commits
+here, build the Mac compiler from `vulti/all-0.0.27`, the app with `vulti/ui-0.0.27`, and repeat: same.py, the
+constant-time reading (new machine code), speed against Rust, first frame, memory, size, the two-device run.
 
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for

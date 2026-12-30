@@ -1,0 +1,199 @@
+lemma vproof.mask_mod :
+    (forall n : Nat, ((Nat.land n 63) = (Nat.mod n 64))) := {
+    intro n;
+    have power : ((Nat.pow 2 6) = 64) := { rfl };
+    have value : ((Nat.land n (Nat.sub (Nat.pow 2 6) 1)) = (Nat.mod n (Nat.pow 2 6))) := { exact (Blood.Arith.nat_land_mask n 6) };
+    rw [power] at value;
+    exact value
+}
+
+goal vproof.block.returns {
+    intro n hn pre shift;
+    have power : ((Nat.pow 2 6) = 64) := { rfl };
+    have v : ((Nat.shiftRight n 6) = (Nat.div n (Nat.pow 2 6))) := { exact (Blood.Arith.nat_shiftRight_eq n 6) };
+    rw [power] at v;
+    exact v
+}
+
+goal vproof.offset.returns {
+    intro n hn pre;
+    rw [(Proofs.vproof.mask_mod n)];
+    rfl
+}
+
+
+goal vproof.mask.returns {
+    intro n hn pre shift;
+    rw [(Proofs.vproof.mask_mod n)];
+    have bound : (Nat.lt (Nat.mod n 64) 64) := { omega };
+    have finite : ((Blood.Arith.natForallLt 64 (fun i : Nat => (Nat.ble (Nat.shiftLeft 1 i) 18446744073709551615))) = Bool.true) := { rfl };
+    have fits : ((Nat.ble (Nat.shiftLeft 1 (Nat.mod n 64)) 18446744073709551615) = Bool.true) := {
+        exact (Blood.Arith.natForallLt_sound 64 (fun i : Nat => (Nat.ble (Nat.shiftLeft 1 i) 18446744073709551615)) finite (Nat.mod n 64) bound)
+    };
+    have small : (Nat.lt (Nat.shiftLeft 1 (Nat.mod n 64)) 18446744073709551616) := { omega };
+    exact (Blood.Arith.nat_mod_eq_of_lt (Nat.shiftLeft 1 (Nat.mod n 64)) 18446744073709551616 small)
+}
+
+goal vproof.slot.returns {
+    intro n hn pre sub;
+    have power : ((Nat.pow 2 7) = 128) := { rfl };
+    have value : ((Nat.land n (Nat.sub (Nat.pow 2 7) 1)) = (Nat.mod n (Nat.pow 2 7))) := { exact (Blood.Arith.nat_land_mask n 7) };
+    rw [power] at value;
+    exact value
+}
+
+// Live blocks span at most 128 distinct slots, even if misaligned.
+theorem vproof.block.span :
+    (forall a : Nat, forall b : Nat, forall x : Nat, forall y : Nat,
+     forall low : (Specs.vproof.block.post a x),
+     forall high : (Specs.vproof.block.post b y),
+     forall ordered : (Nat.le a b), forall live : (Nat.le b (Nat.add a 8128)),
+     ((Nat.le x y) && (Nat.lt y (Nat.add x 128)))) := {
+    intro a b x y low high ordered live;
+    have eq_low : (x = (Nat.div a 64)) := { exact low };
+    have eq_high : (y = (Nat.div b 64)) := { exact high };
+    split { omega; omega }
+}
+
+theorem vproof.slot.no_alias :
+    (forall x : Nat, forall y : Nat, forall at : Nat,
+     forall a : (Specs.vproof.slot.post x at),
+     forall b : (Specs.vproof.slot.post y at),
+     forall ordered : (Nat.le x y), forall close : (Nat.lt y (Nat.add x 128)),
+     (x = y)) := {
+    intro x y at a b ordered close;
+    have eq_a : (at = (Nat.mod x 128)) := { exact a };
+    have eq_b : (at = (Nat.mod y 128)) := { exact b };
+    omega
+}
+
+theorem vproof.offset.unique :
+    (forall a : Nat, forall b : Nat, forall x : Nat, forall y : Nat,
+     forall at : Nat, forall bit : Nat,
+     forall low : (Specs.vproof.block.post a x), forall high : (Specs.vproof.block.post b y),
+     forall left : (Specs.vproof.slot.post x at), forall right : (Specs.vproof.slot.post y at),
+     forall lo : (Specs.vproof.offset.post a bit), forall hi : (Specs.vproof.offset.post b bit),
+     forall ordered : (Nat.le a b), forall live : (Nat.le b (Nat.add a 8128)), (a = b)) := {
+    intro a b x y at bit low high left right lo hi ordered live;
+    have span : ((Nat.le x y) && (Nat.lt y (Nat.add x 128))) := { exact (Proofs.vproof.block.span a b x y low high ordered live) };
+    cases span { intro order close => {
+        have equal : (x = y) := { exact (Proofs.vproof.slot.no_alias x y at left right order close) };
+        have eq_low : (x = (Nat.div a 64)) := { exact low };
+        have eq_high : (y = (Nat.div b 64)) := { exact high };
+        have eq_lo : (bit = (Nat.mod a 64)) := { exact lo };
+        have eq_hi : (bit = (Nat.mod b 64)) := { exact hi };
+        omega
+    } }
+}
+
+// Every block cleared during forward progress is strictly above the
+// previous block. No cleared slot can contain a still-live older target.
+theorem vproof.slot.preserved :
+    (forall target : Nat, forall last : Nat, forall next : Nat,
+     forall x : Nat, forall y : Nat, forall current : Nat, forall cleared : Nat, forall at : Nat,
+     forall a : (Specs.vproof.block.post target x), forall b : (Specs.vproof.block.post next y),
+     forall c : (Specs.vproof.block.post last current),
+     forall prior : (Nat.le target last), forall forward : (Nat.le last next),
+     forall live : (Nat.le next (Nat.add target 8128)),
+     forall after : (Nat.lt current cleared), forall upto : (Nat.le cleared y),
+     forall here : (Specs.vproof.slot.post x at), forall there : (Specs.vproof.slot.post cleared at), False) := {
+    intro target last next x y current cleared at a b c prior forward live after upto here there;
+    have old : ((Nat.le x current) && (Nat.lt current (Nat.add x 128))) := {
+        have in_range : (Nat.le last (Nat.add target 8128)) := { omega };
+        exact (Proofs.vproof.block.span target last x current a c prior in_range)
+    };
+    have new : ((Nat.le x y) && (Nat.lt y (Nat.add x 128))) := {
+        have ordered : (Nat.le target next) := { omega };
+        exact (Proofs.vproof.block.span target next x y a b ordered live)
+    };
+    cases old { intro before oldspan => cases new { intro ordered span => {
+        have level : (Nat.le x cleared) := { omega };
+        have close : (Nat.lt cleared (Nat.add x 128)) := { omega };
+        have same : (x = cleared) := { exact (Proofs.vproof.slot.no_alias x cleared at here there level close) };
+        omega
+    } } }
+}
+
+// Once accepted, a fixed counter is either marked or permanently too old.
+theorem vproof.track.sticky :
+    (forall target : Nat, forall high : (forall i : Nat, Nat),
+     forall seen : (forall i : Nat, Bool), forall counter : (forall i : Nat, Nat),
+     forall taken : (forall i : Nat, Bool),
+     forall monotone : (forall i : Nat, (Nat.le (high i) (high (Nat.succ i)))),
+     forall step : (forall i : Nat, (Specs.vproof.track.post target (high (Nat.succ i)) (seen i) (counter i) (taken i) (seen (Nat.succ i)))),
+     forall start : Nat, forall hit : ((counter start) = target), forall accepted : ((taken start) = Bool.true),
+     forall distance : Nat, (((seen (Nat.add (Nat.succ start) distance)) = Bool.true) ||
+     (Nat.lt (Nat.add 8128 target) (high (Nat.add (Nat.succ start) distance))))) := {
+    intro target high seen counter taken monotone step start hit accepted distance;
+    induction distance {
+        zero => {
+            have tr : (Specs.vproof.track.post target (high (Nat.succ start)) (seen start) (counter start) (taken start) (seen (Nat.succ start))) := { exact (step start) };
+            cases tr {
+                inl stale => cases stale { intro age no => cases age { intro less far => { have expired : (Nat.lt (Nat.add 8128 target) (high (Nat.succ start))) := { omega }; right; exact expired } } },
+                inr active => cases active { intro range both => cases both { intro fwd rev => {
+                    have now : (((seen start) = Bool.true) || (((taken start) = Bool.true) && ((counter start) = target))) := { right; split { exact accepted; exact hit } };
+                    left; exact (rev now)
+                } } }
+            }
+        },
+        succ k ih => {
+            have tr : (Specs.vproof.track.post target (high (Nat.succ (Nat.add (Nat.succ start) k))) (seen (Nat.add (Nat.succ start) k)) (counter (Nat.add (Nat.succ start) k)) (taken (Nat.add (Nat.succ start) k)) (seen (Nat.succ (Nat.add (Nat.succ start) k)))) := { exact (step (Nat.add (Nat.succ start) k)) };
+            cases ih {
+                inr old => {
+                    have grows : (Nat.le (high (Nat.add (Nat.succ start) k)) (high (Nat.succ (Nat.add (Nat.succ start) k)))) := { exact (monotone (Nat.add (Nat.succ start) k)) };
+                    have expired : (Nat.lt (Nat.add 8128 target) (high (Nat.succ (Nat.add (Nat.succ start) k)))) := { omega }; right; exact expired
+                },
+                inl marked => cases tr {
+                    inl stale => cases stale { intro age no => cases age { intro less far => { have expired : (Nat.lt (Nat.add 8128 target) (high (Nat.succ (Nat.add (Nat.succ start) k)))) := { omega }; right; exact expired } } },
+                    inr active => cases active { intro range both => cases both { intro fwd rev => {
+                        have now : (((seen (Nat.add (Nat.succ start) k)) = Bool.true) || (((taken (Nat.add (Nat.succ start) k)) = Bool.true) && ((counter (Nat.add (Nat.succ start) k)) = target))) := { left; exact marked };
+                        left; exact (rev now)
+                    } } }
+                }
+            }
+        }
+    }
+}
+
+theorem vproof.track.duplicate :
+    (forall target : Nat, forall high : (forall i : Nat, Nat),
+     forall seen : (forall i : Nat, Bool), forall counter : (forall i : Nat, Nat),
+     forall taken : (forall i : Nat, Bool), forall age : (forall i : Nat, Nat),
+     forall auth : (forall i : Nat, Bool),
+     forall update : (forall i : Nat, (Specs.vproof.advance.post (high i) (counter i) (age i) (auth i) (high (Nat.succ i)))),
+     forall step : (forall i : Nat, (Specs.vproof.track.post target (high (Nat.succ i)) (seen i) (counter i) (taken i) (seen (Nat.succ i)))),
+     forall start : Nat, forall hit : ((counter start) = target), forall accepted : ((taken start) = Bool.true),
+     forall distance : Nat, forall later : Nat, forall when : ((Nat.add (Nat.succ start) distance) = later),
+     forall gate : (Specs.vproof.blood_take.post (high later) target (age later) (auth later) (seen later) Bool.true),
+     False) := {
+    intro target high seen counter taken age auth update step start hit accepted distance later when gate;
+    have monotone : (forall i : Nat, (Nat.le (high i) (high (Nat.succ i)))) := {
+        intro i;
+        have tr : (Specs.vproof.advance.post (high i) (counter i) (age i) (auth i) (high (Nat.succ i))) := { exact (update i) };
+        cases tr { intro grows detail => exact grows }
+    };
+    have status : (((seen (Nat.add (Nat.succ start) distance)) = Bool.true) || (Nat.lt (Nat.add 8128 target) (high (Nat.add (Nat.succ start) distance)))) := {
+        exact (Proofs.vproof.track.sticky target high seen counter taken monotone step start hit accepted distance)
+    };
+    rw [when] at status;
+    cases gate { intro fwd rev => {
+        have yes : (Bool.true = Bool.true) := { rfl };
+        have valid : ((((((auth later) = Bool.true) && (Nat.le (age later) 180000)) && (Nat.lt target 18446744073709543423)) && ((Nat.lt (high later) target) || (Nat.le (high later) (Nat.add 8128 target)))) && (Not ((seen later) = Bool.true))) := { exact (fwd yes) };
+        cases valid { intro range clear => cases status {
+            inl marked => contradiction,
+            inr stale => cases range { intro checks bound => cases bound { inl above => omega, inr inside => omega } }
+        } }
+    } }
+}
+
+// A block entered on a forward jump, including after a reset, is cleared
+// at offset i mod 128, even if the implementation caps the loop at 128.
+theorem vproof.blood_clear.covered :
+    (forall current : Nat, forall diff : Nat, forall count : Nat, forall i : Nat,
+     forall inside : (Nat.lt i diff), forall cap : (Specs.vproof.blood_clear.post diff count),
+     ((Nat.lt (Nat.mod i 128) count) &&
+      ((Nat.mod (Nat.add (Nat.succ current) i) 128) =
+       (Nat.mod (Nat.add (Nat.succ current) (Nat.mod i 128)) 128)))) := {
+    intro current diff count i inside cap;
+    cases cap { intro bound value => cases value { inl full => split { omega; omega }, inr all => split { omega; omega } } }
+}

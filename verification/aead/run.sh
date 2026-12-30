@@ -5,8 +5,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=${VULTI_ROOT:-"$here/../.."}
 root=$(cd "$root" && pwd)
 case "$(blood --version)" in
-  "blood 0.0.22 (#609f4152,"*) ;;
-  *) echo 'Use the Vulti Blood 0.0.22 #609f4152 pin' >&2; exit 1 ;;
+  "blood 0.0.22 (#609f4152,"*|"blood 0.0.22 (#22a8a91f,"*) ;;
+  *) echo 'Use the Vulti Blood 0.0.22 #609f4152 or #22a8a91f pin' >&2; exit 1 ;;
 esac
 blood --version
 echo "Vulti $(git -C "$root" rev-parse HEAD) plus working tree"

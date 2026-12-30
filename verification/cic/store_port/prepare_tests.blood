@@ -1,0 +1,39 @@
+namespace app.stored
+
+fn bad() -> app.call.Fault { app.call.Fault { tag: 1, why: "error" } }
+fn filler() needs { app.device.Disk } fails { app.call.Fault } {
+    if !app.device.Disk.write() { fail bad() }
+}
+
+fn attempt(t: std.sync.Shared<std.sync.Mutex<app.device.Trace>>, draw: u8) -> bool {
+    provide { app.device.Memory(t), app.rng.Order(draw) } {
+        try { prepare()?; true } catch { _ => false }
+    }
+}
+
+fn cut(draw: u8, stop: u64, retry: u8) -> u64 {
+    let state = std.sync.Shared.new_mutex<app.device.Trace>(app.device.Trace { stop })
+    defer std.sync.Shared.release_mutex<app.device.Trace>(move state)
+    assert !attempt(state, draw)
+    let prefix = std.sync.Shared.with_mutex<app.device.Trace,u64>(state, |mut x: app.device.Trace| -> u64 { x.stop = 100; x.count })
+    assert prefix == stop
+    assert attempt(state, retry)
+    std.sync.Shared.with_mutex<app.device.Trace,u64>(state, |mut x: app.device.Trace| -> u64 { x.count })
+}
+
+test "first preparation interrupted after every proper prefix, retried at each target" {
+    let underfilled: u64 = 0
+    let runs: u64 = 0
+    for draw: u8 in 0..7 {
+        for stop in 0..(5 + draw.to_u64()) {
+            for retry: u8 in 0..7 {
+                let got = cut(draw, stop, retry)
+                assert got == (if stop < 5 { 5 + retry.to_u64() } else { stop })
+                if got < 5 { underfilled += 1 }
+                runs += 1
+            }
+        }
+    }
+    assert runs == 392
+    assert underfilled == 0
+}

@@ -26,8 +26,183 @@ fn mode_switch(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
-/// How many rows of a folder are drawn at most (the Swift draws them all).
+/// Keep the same bounds on the number of rows built in a single frame.
 const FILES_MOST: u64 = 500
+
+@derive(Copy, Eq)
+struct FileSlice {
+    folder_start: u64, folder_end: u64
+    file_start: u64, file_end: u64
+    page: u64, pages: u64
+}
+
+// Keep existing single-screen lists intact. When either section would
+// overflow, page the combined order, folders first and then files.
+fn file_slice(folders: u64, files: u64, requested: u64) -> FileSlice {
+    let total = folders + files
+    let pages = if folders <= FILES_MOST && files <= FILES_MOST { 1u64 } else { (total - 1) / FILES_MOST + 1 }
+    let page = std.num.min(requested, pages - 1)
+    let first = page * FILES_MOST
+    let end = if pages == 1 { total } else { std.num.min(first + FILES_MOST, total) }
+    let a = std.num.min(first, folders)
+    let b = std.num.min(end, folders)
+    FileSlice { folder_start: a, folder_end: b, file_start: first - a, file_end: end - b, page, pages }
+}
+
+fn first_files(mut items: app.items.State) {
+    items.file_batch = 0
+    items.file_revision += 1
+}
+
+fn refresh_files(mut items: app.items.State, move tree: app.items.Tree) {
+    // No extra comparison work for a list that fits. An identical refresh
+    // of a long list keeps the current page and the row menu's focus target.
+    if (items.tree.files.len() > FILES_MOST || items.tree.folders.len() > FILES_MOST ||
+        tree.files.len() > FILES_MOST || tree.folders.len() > FILES_MOST) &&
+        (items.tree.found != tree.found || items.tree.folders != tree.folders || items.tree.files != tree.files) {
+        first_files(mut items)
+    }
+    items.tree = tree
+}
+
+fn file_scroll_key(pages: u64, revision: u64) -> str {
+    if pages == 1 { "files" } else { "files-$revision" }
+}
+
+fn file_pager_id(base: ui.Id, items: app.items.State, forward: bool) -> ui.Id {
+    let p = file_slice(items.tree.folders.len(), items.tree.files.len(), items.file_batch)
+    let next = p.page == 0 || (forward && p.page + 1 < p.pages)
+    let key = file_scroll_key(p.pages, items.file_revision)
+    base.child("list").child("mid").child("in").child(key).child("before").child(if next { "next" } else { "back" }).child("do")
+}
+
+fn turn_files(mut s: App, revision: u64, forward: bool, mut c: ui.Cmds<Msg>) {
+    if !s.window || !s.open.there() || !s.items.files || s.sharing.with_me_on || s.center_search() || !s.row_accessible() ||
+        !s.items.rows.carry.is_empty() { return }
+    if !turn_file_page(mut s.items, revision, forward) { return }
+    s.version += 1
+    // A fresh scroll starts at the top and removes both old controls.
+    // Keep keyboard focus on the same direction until the last such page.
+    if c.key_activation && (s.words.os.desktop() || (s.words.os == .Android && s.file_keyboard())) {
+        c.focus(file_pager_id(s.base(), s.items, forward))
+    }
+}
+
+fn App.file_keyboard(s: App) -> bool {
+    s.files_exposed() && s.items.rows.carry.is_empty()
+}
+
+fn App.files_exposed(s: App) -> bool {
+    (s.words.os.desktop() || s.words.os == .Android) && s.files_in_front()
+}
+
+// The iOS folder menu and Back path also need this check without enabling keyboard navigation.
+fn App.files_in_front(s: App) -> bool {
+    !s.big && !s.in_flow() && s.no_panel() &&
+        s.window && s.open.there() && s.items.files && !s.sharing.with_me_on && !s.center_search() &&
+        s.row_accessible()
+}
+
+// Escape dismisses the filter first, even after its keyboard closes.
+// At the Files root Back belongs to the system. The normal Folder action
+// validates the destination and owns the list refresh and focus behavior.
+fn App.phone_folder_back(s: App) -> bool {
+    !s.items.folder.is_empty() && !s.items.tree.found && !s.finding &&
+        s.fields.len() > SEARCH && s.fields[SEARCH].value.is_empty() &&
+        s.items.typing.is_none() && s.items.rows.carry.is_empty() && s.files_in_front()
+}
+
+fn App.file_button(s: App, p: FileSlice, name: str) -> ui.Id {
+    let key = file_scroll_key(p.pages, s.items.file_revision)
+    let rows = s.base().child("list").child("mid").child("in").child(key).child("rows").child("rows")
+    rows.child(name).child("open").child("do")
+}
+
+// The old control may disappear on return. Resolve its full path in the
+// new visible page, never the position it used to occupy.
+fn focus_folder(s: App, previous: str, mut c: ui.Cmds<Msg>) {
+    if !s.file_keyboard() || previous == s.items.folder { return }
+    if !previous.is_empty() && app.b.parent(previous) == s.items.folder {
+        let t = s.items.tree
+        let p = file_slice(t.folders.len(), t.files.len(), s.items.file_batch)
+        for n in p.folder_start..p.folder_end {
+            if t.folders[n].0 == previous { c.focus(s.file_button(p, "folder-$previous")); return }
+        }
+    } else if !s.items.folder.is_empty() && app.b.parent(s.items.folder) == previous {
+        let over = s.base().child("list").child("mid").child("in").child("over")
+        c.focus(over.child("pills").child("in").child("one").child("where").child("upto").child("up").child("do"))
+    }
+}
+
+// Arrow keys move between the actual buttons on the current page, including
+// across the folder/file boundary. Only the pager changes the visible page.
+fn file_hop(s: App, revision: u64, of: RowOf, to: Hop, mut c: ui.Cmds<Msg>) {
+    if revision != s.items.file_revision || !s.file_keyboard() { return }
+    let t = s.items.tree
+    let folders = t.folders.len()
+    let p = file_slice(folders, t.files.len(), s.items.file_batch)
+    let first = p.folder_start + p.file_start
+    let end = p.folder_end + p.file_end
+    // A short list may refresh in place. Find the source by path or ID.
+    let from = end
+    match of {
+        .Folder { path } => for n in p.folder_start..p.folder_end {
+            if t.folders[n].0 == path { from = n; break }
+        }
+        .Entry { id, .. } => if s.entry(id) is .Some(i) {
+            for n in p.file_start..p.file_end {
+                if t.files[n] == i { from = folders + n; break }
+            }
+        }
+    }
+    if from == end { return }
+    let down = to == .Down || to == .PageDown || to == .Last
+    let page = std.num.max(s.list_height() - s.fixed_high() - ROW, ROW)
+    let gone: f32 = 0.0
+    let i = from
+    let target = from
+    loop {
+        if down { if i + 1 >= end { break }; i += 1 } else { if i == first { break }; i -= 1 }
+        if i >= folders {
+            let row = t.files[i - folders]
+            if row >= s.open.contents.entries.len() { continue }
+            let e = s.open.contents.entries[row]
+            if e.file.is_none() && e.item.is_none() { continue }
+        }
+        gone += (if i < folders { PLAIN_ROW } else { ROW }) + 1.0
+        if (to == .PageUp || to == .PageDown) && gone > page && target != from { break }
+        target = i
+        if to == .Up || to == .Down { break }
+    }
+    if target == from { return }
+    let name = if target < folders { "folder-${t.folders[target].0}" }
+        else { "file-${s.open.contents.entries[t.files[target - folders]].id}" }
+    c.focus(s.file_button(p, name))
+}
+
+fn turn_file_page(mut items: app.items.State, revision: u64, forward: bool) -> bool {
+    if revision != items.file_revision { return false }
+    let p = file_slice(items.tree.folders.len(), items.tree.files.len(), items.file_batch)
+    if forward && p.page + 1 < p.pages { items.file_batch = p.page + 1 }
+    else if !forward && p.page > 0 { items.file_batch = p.page - 1 }
+    else { return false }
+    items.file_revision += 1
+    true
+}
+
+fn file_turns(s: App, mut v: ui.View<Msg>, key: str, p: FileSlice, c: app.look.Ink) {
+    let revision = s.items.file_revision
+    v.row(key, ui.Box { h: .Fixed { pt: 48.0 }, align: .Center }) { mut v =>
+        if p.page > 0 {
+            app.look.icon_as(mut v, "back", s.t("Back"), "chevron.left", c.primary, .Button, .Items { msg: .FileTurn { revision, forward: false } }, "", 48.0, 18.0, 1u8, 48.0)
+        } else { v.spacer("start", .Fixed { pt: 48.0 }, .Fixed { pt: 1.0 }) }
+        let font = app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Center)
+        v.text_box("page", "${p.page + 1}/${p.pages}", .Fill, .Hug, v.style(ui.Style { font, color: .Some(c.dim) }))
+        if p.page + 1 < p.pages {
+            app.look.icon_as(mut v, "next", s.t("Next"), "chevron.right", c.primary, .Button, .Items { msg: .FileTurn { revision, forward: true } }, "", 48.0, 18.0, 1u8, 48.0)
+        } else { v.spacer("end", .Fixed { pt: 48.0 }, .Fixed { pt: 1.0 }) }
+    }
+}
 
 /// Where in the files this is, and the way back up: what stands in the pills' place beside `mode_switch`.
 fn files_where(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
@@ -51,22 +226,26 @@ fn files_where(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 /// The Files side, in place of the list's lines.
 fn explorer(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let side = s.list_side()
-    v.scroll("files", ui.Box { h: .Fill, pad: ui.Insets { left: side, top: 0.0, right: side, bottom: 84.0 } }) { mut v =>
+    let t = s.items.tree
+    let p = file_slice(t.folders.len(), t.files.len(), s.items.file_batch)
+    let key = file_scroll_key(p.pages, s.items.file_revision)
+    v.scroll(key, ui.Box { h: .Fill, pad: ui.Insets { left: side, top: 0.0, right: side, bottom: 84.0 } }) { mut v =>
+        if p.pages > 1 { file_turns(s, mut v, "before", p, c) }
         app.look.section(mut v, "rows", "", c) { mut v =>
-            let t = s.items.tree
             if t.folders.is_empty() && t.files.is_empty() {
                 v.row("none", ui.Box { min_h: PLAIN_ROW, align: .Center }) { mut v => app.look.say(mut v, "label", s.t(if t.found { "None found" } else if s.items.folder.is_empty() { "No files yet" } else { "This folder is empty" }), app.look.BODY, ui.FACE_REGULAR, c.dim) }
             }
-            for n in 0..std.num.min(t.folders.len(), FILES_MOST) {
-                if n > 0 { row_rule(mut v, "over-folder-${t.folders[n].0}", c) }
+            for n in p.folder_start..p.folder_end {
+                if n > p.folder_start { row_rule(mut v, "over-folder-${t.folders[n].0}", c) }
                 folder_row(s, mut v, n, c)
             }
-            for n in 0..std.num.min(t.files.len(), FILES_MOST) {
+            for n in p.file_start..p.file_end {
                 if t.files[n] >= s.open.contents.entries.len() { continue }
-                if n > 0 || !t.folders.is_empty() { row_rule(mut v, "over-file-${s.open.contents.entries[t.files[n]].id}", c) }
+                if n > p.file_start || p.folder_start < p.folder_end { row_rule(mut v, "over-file-${s.open.contents.entries[t.files[n]].id}", c) }
                 file_row(s, mut v, t.files[n], c)
             }
         }
+        if p.pages > 1 { file_turns(s, mut v, "after", p, c) }
     }
 }
 
@@ -124,6 +303,27 @@ fn ask_folder(s: App, path: str) -> AskBox {
 }
 
 /// Move to: the top, then every folder by its path; the one it is in cannot be picked.
+fn phone_folder_ready(s: App) -> bool {
+    s.open.there() && !s.items.picking && !s.items.busy && !s.keeping() && !s.saving()
+}
+
+// Direct row-menu moves have no sheet. A destination from Move to must
+// still belong to that opening, even if the item was opened again.
+fn phone_move_allowed(s: App, id: str, folder: str, sheet_no: u64) -> bool {
+    if !phone_folder_ready(s) { return false }
+    if sheet_no == 0 {
+        if s.sheet != .None { return false }
+    } else {
+        if sheet_no != s.sheet_no { return false }
+        let .Items { sheet: .Move { id: shown } } = s.sheet else { return false }
+        if shown != id { return false }
+    }
+    if !folder.is_empty() && !s.items.tree.all.contains(folder) { return false }
+    let .Some(i) = s.entry(id) else { return false }
+    let .Some(here) = folder_of(s.open.contents.entries[i]) else { return false }
+    here != folder
+}
+
 fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     let here: Option<str> = if s.entry(id) is .Some(i) { folder_of(s.open.contents.entries[i]) } else { .None }
     // A folder is pressed and that is all: there is no other button than Cancel.
@@ -131,10 +331,21 @@ fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
             for n in 0..s.items.tree.all.len() + 1 {
                 let path = if n == 0 { "" } else { s.items.tree.all[n - 1].clone() }
                 let name = if n == 0 { s.t("Files") } else { path.clone() }
+                if s.words.os == .Ios {
+                    let on = phone_folder_ready(s) && s.sheet_no != 0 && here.is_some() && here != .Some(path.clone())
+                    ios_move_row(mut v, path, name, on, c.primary, .Items { msg: .MoveTo { id: id.clone(), folder: path.clone(), sheet_no: s.sheet_no } })
+                    continue
+                }
                 v.row_ix(n, ui.Box { h: .Fixed { pt: 36.0 }, align: .Center }) { mut v =>
                     app.look.button(mut v, "to", name, .Link, here != .Some(path.clone()), c, .Items { msg: .MoveTo { id: id.clone(), folder: path } })
                     v.describe_role(.MenuItem)
                 }
             }
     }
+}
+
+// Keep the path as the row identity when the destination list reorders.
+// The entire wrapped label is one menu command, including its padding.
+fn ios_move_row<M>(mut v: ui.View<M>, path: str, name: str, on: bool, tint: ui.Color, move msg: M) {
+    phone_plain_action(mut v, "move-$path", "to", name, 44.0, on, tint, move msg, true)
 }

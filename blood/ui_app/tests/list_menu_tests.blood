@@ -137,3 +137,52 @@ test "vault symbols give narrow menu rows one touch target and a visible checkma
         assert scene.pick(.Control, g.x+g.w*0.5, g.y+g.h*0.5) == .Some(id)
     }
 }
+
+test "in-app move choices keep their press with the original source and destination" {
+    let root: Option<Msg> = .Some(.Items { msg: .MoveTo { id: "a", folder: "" } })
+    let files: Option<Msg> = .Some(.Items { msg: .MoveTo { id: "a", folder: "Files" } })
+    let other: Option<Msg> = .Some(.Items { msg: .MoveTo { id: "a", folder: "Other" } })
+    let changed: Option<Msg> = .Some(.Items { msg: .MoveTo { id: "b", folder: "Files" } })
+    let target = row_choice_press(true, 1, files)
+    assert target == row_choice_press(true, 1, files)
+    assert target != row_choice_press(true, 1, root)
+    assert target != row_choice_press(true, 1, other)
+    assert target != row_choice_press(true, 1, changed)
+    assert target != row_choice_press(true, 2, files)
+    assert row_choice_press(true, 1, .None) == "h1"
+    assert row_choice_press(false, 1, files) == "h1"
+    assert row_choice_press(false, 1, other) == "h1"
+}
+
+test "desktop row actions require an open window without a covering flow" {
+    for os in [app.os.Os.Linux, .Windows] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.screen = .Unlocked
+        assert s.window && !s.row_menu_blocked()
+        for cover in 0..3 {
+            if cover == 0 { s.window = false }
+            if cover == 1 { s.big = true }
+            if cover == 2 { s.flow.turn = .Hello }
+            assert s.row_menu_blocked()
+            on_row(mut s, .Open { of: .Folder { path: "Reports" }, x: 1.0, y: 1.0 })
+            assert s.items.rows.menu.is_none()
+            s.window = true
+            s.big = false
+            s.flow.turn = .None
+            assert !s.row_menu_blocked()
+            on_row(mut s, .Open { of: .Folder { path: "Reports" }, x: 1.0, y: 1.0 })
+            assert s.items.rows.menu.is_some()
+            on_row(mut s, .Gone)
+        }
+        // The Accounts page also owns rows with context actions.
+        s.path.push(.Site { name: "example.invalid" })
+        assert !s.row_menu_blocked()
+        let of = RowOf.Entry { id: "one", site: s.row_site() }
+        assert s.row_owner(of) && !s.row_owner(.Entry { id: "one" })
+        s.path = [.Site { name: "other.invalid" }]
+        assert !s.row_owner(of)
+        s.path = [.Entry { id: "one" }]
+        assert s.row_menu_blocked()
+    }
+}

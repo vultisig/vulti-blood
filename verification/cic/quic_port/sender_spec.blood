@@ -1,0 +1,24 @@
+namespace vproof
+priv fn selected(n: u64, ack: Option<u64>, ret: Option<u64>) -> bool {
+    match ret {
+        .None => if n > 4611686018427387903 { true } else {
+            match ack { .None => n + 1 >= 2147483648, .Some(a) => a >= n || n - a >= 2147483648 }
+        }
+        .Some(width) => n <= 4611686018427387903 && match ack {
+            .None => ((width == 1 && n + 1 < 128) || (width == 2 && n + 1 < 32768) ||
+                      (width == 3 && n + 1 < 8388608) || (width == 4 && n + 1 < 2147483648))
+            .Some(a) => a < n && ((width == 1 && n - a < 128) || (width == 2 && n - a < 32768) ||
+                      (width == 3 && n - a < 8388608) || (width == 4 && n - a < 2147483648))
+        }
+    }
+}
+@derive(Copy)
+@verify.Contract(target: packet_number_len, post: selected, total: true)
+priv struct Selection {}
+priv fn matched(number: u64, ack: Option<u64>, expected: u64) -> bool {
+    expected <= number && match ack { .None => true, .Some(a) => a < expected }
+}
+priv fn ready_post(number: u64, ack: Option<u64>, expected: u64, ret: bool) -> bool { ret }
+@derive(Copy)
+@verify.Contract(target: ready, pre: matched, post: ready_post, total: true)
+priv struct Ready {}

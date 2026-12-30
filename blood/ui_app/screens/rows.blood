@@ -102,9 +102,56 @@ fn do_row(s: App, mut v: ui.View<Msg>, key: str, sign: str, label: str, size: f3
     }
 }
 
+// The words and their padding form a single control. A long translation
+// increases the row height, while short labels retain the original font.
+fn phone_plain_label<M>(mut v: ui.View<M>, key: str, name: str, high: f32, on: bool, tint: ui.Color, move msg: M, menu: bool, width: ui.Sizing) {
+    let pt = app.look.BODY
+    let pad = (high - app.look.line_of(pt)) / 2.0
+    let st = ui.Style {
+        font: app.look.font(pt, ui.FACE_REGULAR), color: .Some(tint), bg: .Some(ui.Color.clear())
+        pad: ui.Insets.xy(0.0, pad), opacity: if on { 1.0 } else { 0.4 }
+        press: ui.Press { scale: 0.95, opacity: if menu { 0.7 } else { 0.55 } }
+    }
+    app.look.wrapped_action(mut v, key, name, on, st, move msg, menu, width)
+}
+
+fn phone_plain_action<M>(mut v: ui.View<M>, row: str, key: str, name: str, high: f32, on: bool, tint: ui.Color, move msg: M, menu: bool = false) {
+    v.row(row, ui.Box { min_h: high, align: .Center }) { mut v =>
+        phone_plain_label(mut v, key, name, high, on, tint, move msg, menu, .Fill)
+    }
+}
+
+// Keep the gap between these actions inert. Give each full words or a
+// separate wrapping line without changing either control's identity.
+fn phone_detail_end(mut v: ui.View<Msg>, room: f32, high: f32, retire: bool, first: str, last: str, c: app.look.Ink) {
+    let f = app.look.font(app.look.BODY, ui.FACE_REGULAR)
+    let a = std.num.max(high, v.measure_text(first, f) + 2.0)
+    let b = std.num.max(high, v.measure_text(last, f) + 2.0)
+    if retire && a + b + 16.0 > room {
+        v.col("end", ui.Box { gap: 8.0 }) { mut v =>
+            phone_plain_label(mut v, "retire", first, high, true, c.primary, Msg.Retire { on: true }, false, .Fixed { pt: std.num.min(a, room) })
+            phone_plain_label(mut v, "delete", last, high, true, c.error, Msg.AskDelete, false, .Fixed { pt: std.num.min(b, room) })
+        }
+    } else {
+        v.row("end", ui.Box { min_h: high, align: .Center }) { mut v =>
+            if retire {
+                phone_plain_label(mut v, "retire", first, high, true, c.primary, Msg.Retire { on: true }, false, .Fixed { pt: a })
+                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            }
+            phone_plain_label(mut v, "delete", last, high, true, c.error, Msg.AskDelete, false, .Fixed { pt: std.num.min(b, room) })
+        }
+    }
+}
+
 /// Delete at the end of a page: a box of its own, the word at its left.
 fn delete_row(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    app.look.section(mut v, "end", "", c) { mut v => v.row("delete", ui.Box { h: .Fixed { pt: 36.0 }, align: .Center }) { mut v => say_button(s, mut v, "b", "Delete", .Danger, true, c, .AskDelete) } }
+    app.look.section(mut v, "end", "", c) { mut v =>
+        if s.words.os.phone() {
+            phone_plain_action(mut v, "delete", "b", s.t("Delete"), s.detail_touch(), true, c.error, .AskDelete)
+        } else {
+            v.row("delete", ui.Box { h: .Fixed { pt: 36.0 }, align: .Center }) { mut v => say_button(s, mut v, "b", "Delete", .Danger, true, c, .AskDelete) }
+        }
+    }
 }
 
 /// What the Delete question says goes and what stays (ItemViews.swift 827-830, FileViews.swift

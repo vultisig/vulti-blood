@@ -105,7 +105,9 @@ fn asked(mut f: Front, op: u64, a: [u8], b: [u8]) -> Option<Vec<u8>> {
     if f.allow { .Some([]) } else { .None }
 }
 BLOOD
-grep -q 'app.phone.SHOWN => { d.front.lit = false; d.front.visible(true) }' "$here/entry.blood"
+sed -n '/app.phone.SHOWN => {/,/^            }/p' "$here/entry.blood" >shown.txt
+grep -Fq 'd.front.lit = false' shown.txt
+grep -Fq 'd.front.visible(true)' shown.txt
 sed -n '/^pub fn awake(/p' "$here/phone.blood" | sed 's/pub fn awake(/fn post(mut f: Front, /;s/ needs { Java }//;s/asked(AWAKE/asked(mut f, AWAKE/' >>app/awake.blood
 sed -n '/^fn phone_light(/,/^}/p' "$here/entry.blood" |sed 's/ needs { app.phone.Java }//;s/app.phone.awake(lit)/post(mut f, lit)/' >>app/awake.blood
 cat >>app/awake.blood <<'BLOOD'

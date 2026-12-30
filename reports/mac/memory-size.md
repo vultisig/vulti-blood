@@ -24,7 +24,7 @@ That is what the process holds. What is in use is less: glibc keeps what is free
 | locked, the log still open | 81 | not measured | **61** |
 | all ended | 5 | 13 | 13 |
 
-On Linux the branch holds 10 MB more than the Rust at rest and is level with it after a save and locked, while it uses a quarter to a third less. Which of the two a Mac shows is to be measured there; there it was the data in use that was more than the Rust's (`reports/handoff/mac/speed-mac-4.md`).
+On Linux the branch holds 10 MB more than the Rust at rest and is level with it after a save and locked, while it uses a quarter to a third less. Which of the two a Mac shows is to be measured there; there it was the data in use that was more than the Rust's (`reports/archive/mac/speed-mac-4.md`).
 
 What the branch changes; the answers and the bytes written are the same:
 
@@ -37,7 +37,7 @@ The first reconcile of this file is of 10,000 logins that a locked device saved 
 
 Dropped (decision 56, speed a person feels before memory): giving free memory back after a large answer. It did nothing on a Mac and cost 15 to 27 ms a save.
 
-On a Mac about 17 MB more counts as in use: a block of 1 MB for each worker thread of Blood's pool, taken when the thread starts and mostly never touched (`reports/handoff/mac/speed-mac-5.md`). A mend belongs in Blood's runtime.
+On a Mac about 17 MB more counts as in use: a block of 1 MB for each worker thread of Blood's pool, taken when the thread starts and mostly never touched (`reports/archive/mac/speed-mac-5.md`). A mend belongs in Blood's runtime.
 
 ## Size
 

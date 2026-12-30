@@ -14,7 +14,7 @@ cp "$here/fixture.blood" quic/
 # Exercise the exact local QUIC stream identifiers, send buffers and
 # reassembly without instantiating any endpoint, handshake or packet layer.
 cp "$root"/blood/net/iroh/quic/{stream,byte_range,send_buffer,reassembly}.blood quic/
-for method in read write writable finish has_arrived; do
+for method in open read write writable finish has_arrived; do
     grep -F "pub fn Connection.$method(" "$root/blood/net/iroh/quic/connection_streams.blood" > api
     grep -F "pub fn Connection.$method(" quic/fixture.blood > fake
     cmp api fake

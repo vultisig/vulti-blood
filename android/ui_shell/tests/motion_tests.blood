@@ -19,12 +19,12 @@ test "disabled Android animators snap both surfaces and restore independently" {
 }
 
 @derive(Copy) enum Action { Tap }
-struct Model { taps: u64 = 0 }
+struct Model { taps: u64 = 0, width: f32 = 192.0 }
 
 fn draw(s: Model, mut v: ui.View<Action>) {
     v.col("root", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         let st = v.style(ui.Style {})
-        v.button_box("tap", "Tap", .Fill, .Fill, st, .Tap)
+        v.button_box("tap", "Settings", .Fixed { pt: s.width }, .Fill, st, .Tap)
     }
 }
 
@@ -52,5 +52,102 @@ test "only changed insets cancel a tap already down on the old layout" {
         ui.android.route_with(mut scene, mut s, up, draw, heard)
         if changed { assert edge.right == 80.0 && s.taps == 0 }
         else { assert edge.right == 0.0 && s.taps == 1 }
+    }
+}
+
+test "new presses wait for a visible layout and focus survives the redraw" {
+    for protect in [false, true] {
+        let s = Model {}
+        let scene = ui.Scene.open<Action>(64, 192.0, 192.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw)
+        assert scene.pick(.Control, 134.0, 114.0).is_some()
+        let data: [u8; 64] = [0u8; 64]
+        std.bytes.store_u32_le_slice(mut data, 40u64, 1280u32)
+        let edge = ui.android.Insets.zero()
+        let changed = phone_edges(mut scene, mut edge, data)
+        assert changed && edge.right == 80.0
+        let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, mods: 0, a: 2144, b: 1824, t_ns: 100 }
+        let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 110, ..down }
+        // The previous path only cancelled an existing press. Prove that
+        // this new gesture would activate a button beyond the safe area.
+        for ev in [down, up] {
+            if protect && phone_layout_blocks(true, changed, ev) { continue }
+            ui.android.route_text_with(mut scene, mut s, ev, [], draw, heard)
+        }
+        if !protect { assert s.taps == 1; continue }
+        assert s.taps == 0
+        let button = ui.key("root").child("tap")
+        let focus = ui.engine.HostEvent { kind: ui.engine.EV_A11Y_ACTION, mods: ui.engine.A11Y_ACT_FOCUS,
+            a: (button.bits & 0xffffffffu64).to_u32().to_i32(), b: (button.bits >> 32).to_u32().to_i32(), t_ns: 120 }
+        let press = ui.engine.HostEvent { mods: ui.engine.A11Y_ACT_PRESS, t_ns: 140, ..focus }
+        let menu = ui.engine.HostEvent { mods: ui.engine.A11Y_ACT_SHOW_MENU, ..press }
+        for event in [down, up, press, menu] {
+            assert phone_layout_blocks(false, false, event)
+            assert phone_layout_blocks(true, true, event)
+            assert !phone_layout_blocks(true, false, event)
+        }
+        assert !phone_layout_blocks(true, true, focus)
+        assert !phone_layout_blocks(true, true, ui.engine.HostEvent { kind: ui.engine.EV_KEY, a: 27, ..down })
+        ui.android.route_text_with(mut scene, mut s, focus, [], draw, heard)
+        s.width = 192.0 - edge.right
+        scene.invalidate()
+        let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw)
+        assert scene.focused() == button
+        assert scene.pick(.Control, 134.0, 114.0).is_none()
+        ui.android.route_text_with(mut scene, mut s, press, [], draw, heard)
+        assert s.taps == 1
+        for ev in [down, up] {
+            let inside = ui.engine.HostEvent { a: 960, t_ns: ev.t_ns + 100, ..ev }
+            ui.android.route_text_with(mut scene, mut s, inside, [], draw, heard)
+        }
+        assert s.taps == 2
+    }
+}
+
+test "sheet activations wait for the frame after a resize, text or inset change" {
+    for kind in [ui.android.EV_EDGES, ui.android.EV_TEXT_SCALE, ui.engine.EV_RESIZE] {
+        let s = Model {}
+        let scene = ui.Scene.open<Action>(64, 192.0, 192.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw)
+        let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, mods: 0, a: 2144, b: 1824, t_ns: 100 }
+        let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 130, ..down }
+        let look = Showing { w: 192.0, h: 192.0, said: false }
+        let data: [u8; 64] = [0u8; 64]
+        let unchanged = ui.engine.HostEvent { kind, a: 3072, b: 3072, t_ns: 110, ..down }
+        let _ = sheet_route(mut scene, mut look, unchanged, data, false)
+        assert !look.layout_pending && sheet_route(mut scene, mut look, down, [], false)
+        ui.android.route_text_with(mut scene, mut s, down, [], draw, heard)
+        std.bytes.store_u32_le_slice(mut data, 40u64, 1280u32)
+        let change = ui.engine.HostEvent { a: 1792, ..unchanged }
+        assert sheet_route(mut scene, mut look, change, data, kind == ui.android.EV_TEXT_SCALE) == (kind == ui.engine.EV_RESIZE)
+        assert look.layout_pending && look.said
+        if kind == ui.engine.EV_RESIZE { assert look.w == 112.0 && look.h == 192.0 }
+        if kind == ui.android.EV_EDGES { assert look.edge.right == 80.0 }
+        let button = ui.key("root").child("tap")
+        let focus = ui.engine.HostEvent { kind: ui.engine.EV_A11Y_ACTION, mods: ui.engine.A11Y_ACT_FOCUS,
+            a: (button.bits & 0xffffffffu64).to_u32().to_i32(), b: (button.bits >> 32).to_u32().to_i32(), t_ns: 120 }
+        let press = ui.engine.HostEvent { mods: ui.engine.A11Y_ACT_PRESS, t_ns: 140, ..focus }
+        let _ = sheet_route(mut scene, mut look, change, data, false)
+        for ev in [up, down, up, press] { assert !sheet_route(mut scene, mut look, ev, [], false) }
+        assert sheet_route(mut scene, mut look, focus, [], false)
+        assert sheet_route(mut scene, mut look, ui.engine.HostEvent { kind: ui.engine.EV_KEY, a: 27, ..up }, [], false)
+        assert sheet_route(mut scene, mut look, ui.engine.HostEvent { kind: ui.engine.EV_TICK, ..up }, [], false)
+        ui.android.route_text_with(mut scene, mut s, focus, [], draw, heard)
+        s.width = 112.0
+        scene.invalidate()
+        let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw)
+        look.layout_pending = false
+        assert scene.focused() == button && s.taps == 0
+        assert sheet_route(mut scene, mut look, press, [], false)
+        ui.android.route_text_with(mut scene, mut s, press, [], draw, heard)
+        assert s.taps == 1
+        for ev in [down, up] {
+            let inside = ui.engine.HostEvent { a: 960, t_ns: ev.t_ns + 100, ..ev }
+            assert sheet_route(mut scene, mut look, inside, [], false)
+            ui.android.route_text_with(mut scene, mut s, inside, [], draw, heard)
+        }
+        assert s.taps == 2
     }
 }

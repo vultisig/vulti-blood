@@ -72,27 +72,306 @@ test "a press survives unchanged edges but not a layout change before release" {
         let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
         assert scene.pick(.Control, 96.0, 114.0).is_some()
         let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, a: 1536, b: 1824, t_ns: 100, ..ev }
+        let shown = showing(m, Shown {}, 50)
         ui.android.route_with(mut scene, mut m, down, watch_view.draw, watch_view.on)
         if change == 2 {
             let curve: [u8; 404] = [0u8; 404]
             std.bytes.store_u32_le_slice(mut curve, 40u64, 0x41600000u32)
             std.bytes.store_u32_le_slice(mut curve, 64u64, 0x41a00000u32)
             let scale = ui.engine.HostEvent { kind: ui.android.EV_TEXT_SCALE, a: 1250, b: 0, t_ns: 200, ..ev }
-            observe_layout(mut scene, mut m, mut raw, scale, curve)
+            observe_layout(mut scene, mut m, mut raw, mut shown, scale, curve)
             assert m.title_size == 20.0
         } else {
             let data: [u8; 64] = [0u8; 64]
             // The right cutout shifts the center of the safe area.
             if change == 1 { std.bytes.store_u32_le_slice(mut data, 40u64, 1280u32) }
             let edge = ui.engine.HostEvent { kind: ui.android.EV_EDGES, a: 1000, b: 0, t_ns: 200, ..ev }
-            observe_layout(mut scene, mut m, mut raw, edge, data)
+            observe_layout(mut scene, mut m, mut raw, mut shown, edge, data)
             let .Some(area) = watch_view.viewport(m.bounds) else { assert false; return }
             if change == 1 { assert area.width == 112.0 }
         }
+        assert shown.resizing == (change != 0)
         let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 300, ..down }
         ui.android.route_with(mut scene, mut m, up, watch_view.draw, watch_view.on)
         if change == 0 {
             assert watch_view.take(mut m) == .Some(watch_view.Action { revision: 1, choice: .Accept })
         } else { assert watch_view.take(mut m).is_none() }
+    }
+}
+
+test "only the displayed invitation requests Back, other statuses belong to Android" {
+    let old = Shown { revision: 1, since: 1 }
+    for n in 1u64..6u64 {
+        let .Some(m) = move fixture([n.to_u8()]) else { assert false; return }
+        assert back_flags(m, old) == 0
+        m.bounds = watch_view.Bounds { width: 192.0, height: 192.0, round: true }
+        assert back_flags(m, Shown {}) == 0
+        let shown = showing(m, Shown {}, 10)
+        assert back_flags(m, shown) == (if n == 2 { ui.android.REQ_BACK } else { 0u32 })
+        if n == 2 { assert showing(m, shown, 20).since == 10 }
+        m.bounds = watch_view.Bounds {}
+        assert back_flags(m, shown) == 0
+    }
+}
+
+test "Back cancels the pressed question and stale releases cannot confirm its replacement" {
+    let .Some(m) = move fixture([2]) else { assert false; return }
+    m.title = "Help?"
+    m.bounds = watch_view.Bounds { width: 192.0, height: 192.0 }
+    let scene = ui.Scene.open<watch_view.Action>(64, 192.0, 192.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
+    let shown = showing(m, Shown {}, 100)
+    let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, mods: 0, a: 1536, b: 1824, t_ns: 110 }
+    let back = ui.engine.HostEvent { kind: ui.engine.EV_KEY, mods: 0, a: 27, b: 4, t_ns: 120 }
+    let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 130, ..down }
+    assert !route_fixture(mut scene, mut m, shown, down)
+    assert route_fixture(mut scene, mut m, shown, back)
+    assert m.pending == .Some(watch_view.Action { revision: 1, choice: .Cancel })
+    assert discard(mut m)
+    assert m.screen == .Ready && m.revision == 0 && back_flags(m, shown) == 0
+    assert !route_fixture(mut scene, mut m, shown, up) && m.pending.is_none()
+
+    let .Some(next) = move fixture([2]) else { assert false; return }
+    next.title = "Help?"
+    next.bounds = m.bounds
+    next.revision = 2
+    assert !route_fixture(mut scene, mut next, shown, back)
+    scene.invalidate()
+    let _ = scene.step_with(next, mut shell, ui.OutlineText {}, watch_view.draw)
+    let current = showing(next, shown, 200)
+    let _ = route_fixture(mut scene, mut next, current, ui.engine.HostEvent { t_ns: 210, ..down })
+    assert !route_fixture(mut scene, mut next, current, back)
+    assert !route_fixture(mut scene, mut next, current, up)
+    assert !route_fixture(mut scene, mut next, current, ui.engine.HostEvent { kind: ui.engine.EV_KEY_UP, t_ns: 220, ..back })
+    assert !route_fixture(mut scene, mut next, current, ui.engine.HostEvent { mods: 16, t_ns: 225, ..back })
+    assert next.pending.is_none() && back_flags(next, current) == ui.android.REQ_BACK
+    let _ = route_fixture(mut scene, mut next, current, ui.engine.HostEvent { t_ns: 230, ..up })
+    assert watch_view.take(mut next) == .Some(watch_view.Action { revision: 2, choice: .Accept })
+}
+
+test "a new press after a cutout cannot use the previous frame" {
+    let .Some(m) = move fixture([2]) else { assert false; return }
+    m.title = "Help?"
+    let raw = ui.android.ViewBounds {}
+    let ev = ui.engine.HostEvent { kind: ui.engine.EV_RESIZE, mods: 0, a: 3072, b: 3072, t_ns: 0 }
+    assert observe(mut m, mut raw, ev, [])
+    let scene = ui.Scene.open<watch_view.Action>(64, 192.0, 192.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
+    assert scene.pick(.Control, 96.0, 114.0).is_some()
+    let shown = showing(m, Shown {}, 50)
+    let data: [u8; 64] = [0u8; 64]
+    std.bytes.store_u32_le_slice(mut data, 40u64, 1792u32)
+    let edge = ui.engine.HostEvent { kind: ui.android.EV_EDGES, a: 1000, b: 0, t_ns: 100, ..ev }
+    observe_layout(mut scene, mut m, mut raw, mut shown, edge, data)
+    let .Some(area) = watch_view.viewport(m.bounds) else { assert false; return }
+    assert area.width == 80.0
+    let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, a: 1536, b: 1824, t_ns: 110, ..ev }
+    let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 130, ..down }
+    let _ = route_fixture(mut scene, mut m, shown, down)
+    let _ = route_fixture(mut scene, mut m, shown, up)
+    assert m.pending.is_none()
+    assert back_flags(m, shown) == ui.android.REQ_BACK
+    let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
+    let ready = showing(m, shown, 200)
+    assert !ready.resizing && ready.since == 200
+    assert scene.pick(.Control, 96.0, 114.0).is_none()
+    assert scene.pick(.Control, 40.0, 114.0).is_some()
+    let fresh = ui.engine.HostEvent { a: 640, t_ns: 210, ..down }
+    let _ = route_fixture(mut scene, mut m, ready, fresh)
+    let _ = route_fixture(mut scene, mut m, ready, ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 230, ..fresh })
+    assert watch_view.take(mut m) == .Some(watch_view.Action { revision: 1, choice: .Accept })
+}
+
+fn presentation(mode: u8, revision: u64, title: str, detail: str) -> Vec<u8> {
+    let header: [u8; 14] = [0u8; 14]
+    header[0] = 0x81
+    header[1] = mode
+    std.bytes.store_u64_le_slice(mut header, 2, revision)
+    header[10] = (title.len() & 255).to_u8()
+    header[11] = (title.len() >> 8).to_u8()
+    header[12] = (detail.len() & 255).to_u8()
+    header[13] = (detail.len() >> 8).to_u8()
+    let bytes: Vec<u8> = []
+    bytes.push_bytes(header)
+    bytes.push_bytes(std.bytes.of_str(title))
+    bytes.push_bytes(std.bytes.of_str(detail))
+    bytes
+}
+
+test "invalid records still start a neutral display with no action" {
+    let valid = presentation(2, 83, "Helfen?", "Bestätigen")
+    for n in 0..valid.len() {
+        let m = initial_fixture(valid[..n])
+        assert m.screen == .Ready && m.revision == 0 && m.pending.is_none()
+        assert m.title.is_empty() && m.accept.is_empty() && m.version == "Preview"
+    }
+    let ask = initial_fixture(valid)
+    assert ask.screen == .Ask && ask.revision == 83 && ask.accept == "Bestätigen"
+    valid[14] = 255
+    let rejected = initial_fixture(valid)
+    assert rejected.screen == .Ready && rejected.revision == 0 && rejected.title.is_empty()
+    assert initial_fixture([2]).screen == .Ask
+}
+
+test "localized records reject unknown, partial, unsafe or ambiguous input" {
+    let valid = presentation(2, 7, "Helfen?", "Bestätigen")
+    for n in 0..valid.len() { assert fixture(valid[0..n]).is_none() }
+    for i in [0u64, 1, 10, 11, 12, 13, 14, valid.len() - 1] {
+        let bad = valid.clone()
+        bad[i] = 255
+        assert fixture(bad).is_none()
+    }
+    valid.push(0)
+    assert fixture(valid).is_none()
+    assert fixture(presentation(1, 0, "Bereit", "Test")).is_none()
+    for bad in ["", "   ", "a\n", "b\u{7f}", "a\0b"] {
+        assert fixture(presentation(2, 9, bad, "OK")).is_none()
+        assert fixture(presentation(1, 9, "Bereit", bad)).is_none()
+    }
+    let title = std.text.repeat("é", 128)
+    let label = std.text.repeat("é", 64)
+    assert fixture(presentation(2, 1, title, label)).is_some()
+    assert fixture(presentation(2, 1, "${title}a", label)).is_none()
+    assert fixture(presentation(2, 1, title, "${label}b")).is_none()
+}
+
+test "localized status captions do not gain an action" {
+    for mode in [1u8, 3, 4, 5] {
+        let .Some(m) = move fixture(presentation(mode, 42, "État du test", "Aperçu")) else { assert false; return }
+        assert m.title == "État du test" && m.version == "Aperçu" && m.revision == 42
+        m.bounds = watch_view.Bounds { width: 240.0, height: 240.0, round: true }
+        let scene = ui.Scene.open<watch_view.Action>(64, 240.0, 240.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
+        assert scene.pick(.Control, 120.0, 138.0).is_none()
+        assert back_flags(m, showing(m, Shown {}, 100)) == 0
+        watch_view.receive(mut m, watch_view.Action { revision: 42, choice: .Accept })
+        assert !discard(mut m)
+    }
+}
+
+test "the localized confirmation uses the current revision and public accessible name" {
+    let revision = 0x0102030405060708u64
+    for side in [240.0f32, 320.0] {
+        let .Some(m) = move fixture(presentation(2, revision, "Helfen?", "Bestätigen")) else { assert false; return }
+        assert m.screen == .Ask && m.revision == revision && m.title == "Helfen?" && m.accept == "Bestätigen"
+        m.bounds = watch_view.Bounds { width: side, height: side, round: true }
+        let scene = ui.Scene.open<watch_view.Action>(64, side, side)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
+        let nodes: Vec<ui.engine.A11yNode> = []
+        let removed: Vec<u64> = []
+        let bytes: Vec<u8> = []
+        let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+        let named = 0u64
+        for n in nodes {
+            let label = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
+            if label == "Bestätigen" { named += 1 }
+        }
+        assert named == 1
+        let old = Shown { revision: revision - 1, since: 10 }
+        let current = showing(m, old, 100)
+        let back = ui.engine.HostEvent { kind: ui.engine.EV_KEY, mods: 0, a: 27, b: 4, t_ns: 110 }
+        assert !route_fixture(mut scene, mut m, old, back)
+        watch_view.receive(mut m, watch_view.Action { revision: revision - 1, choice: .Accept })
+        assert m.pending.is_none()
+        let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, mods: 0, a: (side * 8.0).to_i32(), b: (side * 8.0 + 288.0).to_i32(), t_ns: 120 }
+        let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 130, ..down }
+        let _ = route_fixture(mut scene, mut m, current, down)
+        let _ = route_fixture(mut scene, mut m, current, up)
+        assert m.pending == .Some(watch_view.Action { revision, choice: .Accept })
+        assert discard(mut m) && !discard(mut m)
+        assert m.screen == .Ready && m.title.is_empty() && m.accept.is_empty() && m.revision == 0
+    }
+}
+
+// Match BloodView.onGenericMotionEvent for a crown: the synthetic pointer
+// is at the center, then a discrete 20 dp scroll, both in sixteenths.
+fn rotary(mut scene: ui.Scene<watch_view.Action>, mut m: watch_view.Model, shown: Shown, dy: i32, now: u64) {
+    let event = ui.engine.HostEvent {
+        kind: ui.engine.EV_MOVE, mods: 0, t_ns: now
+        a: (m.bounds.width * 8.0).to_i32(), b: (m.bounds.height * 8.0).to_i32()
+    }
+    let _ = route_fixture(mut scene, mut m, shown, event)
+    let _ = route_fixture(mut scene, mut m, shown, ui.engine.HostEvent { kind: ui.engine.EV_SCROLL, a: 0, b: dy, ..event })
+}
+
+test "the Wear crown reaches a wrapped question and never confirms by scrolling" {
+    let title = "Soll diese Uhr dem Testgerät beim Entsperren helfen? Bitte vor der Auswahl den ganzen Hinweis lesen."
+    for side in [240.0f32, 320.0] {
+        for mode in [2u8, 5] {
+            let .Some(m) = move fixture(presentation(mode, 43, title, "Testversion")) else { assert false; return }
+            m.bounds = watch_view.Bounds { width: side, height: side, round: true, insets: ui.Insets { bottom: 52.0 } }
+            m.title_size = 24.0
+            let .Some(area) = watch_view.viewport(m.bounds) else { assert false; return }
+            let scene = ui.Scene.open<watch_view.Action>(96, side, side)
+            let shell = ui.FakeShell {}
+            scene.prefer(.Instant)
+            let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
+            let shown = showing(m, Shown {}, 100)
+            let center = side * 0.5
+            let y = area.origin.y + area.height - watch_layout.DIAMETER * 0.5
+            let .Some(range) = scene.scroll_range(center, center) else { assert false; return }
+            let page = ui.Id { bits: range.key }
+            assert range.most > 20.0 && scene.scroll_of(page) == 0.0
+            assert scene.pick(.Control, center, y).is_none()
+            for i in 0u64..64u64 {
+                rotary(mut scene, mut m, shown, -320, 110 + i)
+                let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
+                assert m.pending.is_none() && scene.scroll_of(page) > 0.0
+                if scene.scroll_of(page) >= range.most { break }
+            }
+            assert std.f32.abs(scene.scroll_of(page) - range.most) < 0.01
+            assert scene.pick(.Control, center, y).is_some() == (mode == 2)
+            assert scene.pick(.Control, center, y + 29.0).is_none()
+            let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, mods: 0,
+                a: (center * 16.0).to_i32(), b: (y * 16.0).to_i32(), t_ns: 210 }
+            let _ = route_fixture(mut scene, mut m, shown, down)
+            rotary(mut scene, mut m, shown, 320, 220)
+            let _ = route_fixture(mut scene, mut m, shown, ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 230, ..down })
+            let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
+            assert scene.scroll_of(page) < range.most && m.pending.is_none()
+        }
+    }
+}
+
+test "the Wear reader can press only the displayed question using its projected node" {
+    let scene = ui.Scene.open<watch_view.Action>(64, 240.0, 240.0)
+    let shell = ui.FakeShell {}
+    let previous = 0u64
+    for revision in [51u64, 52u64] {
+        let .Some(m) = move fixture(presentation(2, revision, "Helfen?", "Bestätigen")) else { assert false; return }
+        m.bounds = watch_view.Bounds { width: 240.0, height: 240.0, round: true }
+        scene.invalidate()
+        let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
+        let nodes: Vec<ui.engine.A11yNode> = []
+        let removed: Vec<u64> = []
+        let bytes: Vec<u8> = []
+        let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+        let id = 0u64
+        for n in nodes {
+            let label = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
+            if label == "Bestätigen" { assert id == 0; id = n.id }
+        }
+        assert id != 0 && id != previous
+        let shown = showing(m, Shown {}, 100)
+        // BloodView delivers the virtual node key in two signed 32-bit halves.
+        let press = ui.engine.HostEvent { kind: ui.engine.EV_A11Y_ACTION, mods: ui.engine.A11Y_ACT_PRESS,
+            a: (id & 0xFFFFFFFFu64).to_u32().to_i32(), b: (id >> 32).to_u32().to_i32(), t_ns: 110 }
+        if previous != 0 {
+            let old = ui.engine.HostEvent { a: (previous & 0xFFFFFFFFu64).to_u32().to_i32(), b: (previous >> 32).to_u32().to_i32(), ..press }
+            let _ = route_fixture(mut scene, mut m, shown, old)
+        }
+        let _ = route_fixture(mut scene, mut m, shown, ui.engine.HostEvent { t_ns: 99, ..press })
+        let _ = route_fixture(mut scene, mut m, Shown { resizing: true, ..shown }, press)
+        let _ = route_fixture(mut scene, mut m, shown, ui.engine.HostEvent { mods: ui.engine.A11Y_ACT_FOCUS, ..press })
+        assert m.pending.is_none()
+        let _ = route_fixture(mut scene, mut m, shown, press)
+        assert watch_view.take(mut m) == .Some(watch_view.Action { revision, choice: .Accept })
+        let _ = route_fixture(mut scene, mut m, shown, press)
+        assert watch_view.take(mut m).is_none()
+        previous = id
     }
 }

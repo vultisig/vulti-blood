@@ -1,0 +1,28 @@
+goal vproof.recover1.returns_12 {
+    intros;
+    cases pre { intro window upper => cases window { intro bounds lower => cases bounds { intro allowed near => {
+        have equal : ((Nat.add (Nat.mul (Nat.div local1 256) 256) (Nat.mod local0 256)) = local0) := { omega };
+        rw [equal] at br_bb12_t; auto
+    } } } }
+}
+goal vproof.recover2.returns_12 {
+    intros;
+    cases pre { intro window upper => cases window { intro bounds lower => cases bounds { intro allowed near => {
+        have equal : ((Nat.add (Nat.mul (Nat.div local1 65536) 65536) (Nat.mod local0 65536)) = local0) := { omega };
+        rw [equal] at br_bb12_t; auto
+    } } } }
+}
+goal vproof.recover3.returns_12 {
+    intros;
+    cases pre { intro window upper => cases window { intro bounds lower => cases bounds { intro allowed near => {
+        have equal : ((Nat.add (Nat.mul (Nat.div local1 16777216) 16777216) (Nat.mod local0 16777216)) = local0) := { omega };
+        rw [equal] at br_bb12_t; auto
+    } } } }
+}
+goal vproof.recover4.returns_12 {
+    intros;
+    cases pre { intro window upper => cases window { intro bounds lower => cases bounds { intro allowed near => {
+        have equal : ((Nat.add (Nat.mul (Nat.div local1 4294967296) 4294967296) (Nat.mod local0 4294967296)) = local0) := { omega };
+        rw [equal] at br_bb12_t; auto
+    } } } }
+}

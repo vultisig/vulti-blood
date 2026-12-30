@@ -1,4 +1,4 @@
-/// The desktop's own file dialogs and its dark setting, by the portal (org.freedesktop.portal.Desktop): GNOME's, KDE's or GTK's, whichever the person has.
+/// The desktop's own file dialogs and appearance settings, by the portal (org.freedesktop.portal.Desktop): GNOME's, KDE's or GTK's, whichever the person has.
 namespace linux_shell.portal
 
 const NAME: str = "org.freedesktop.portal.Desktop"
@@ -144,9 +144,93 @@ pub fn dark(mut b: dbus.bus.Bus) -> Option<bool> needs { std.os.Libc, std.sys.Ne
     for m in ["ReadOne", "Read"] { match move try b.call(linux_shell.ask.to(NAME, PATH, "$SETTINGS.$m", [dbus.wire.text("org.freedesktop.appearance"), dbus.wire.text("color-scheme")]), 3000) { .Ok(r) => if r.at(0) is .Some(v) { return .Some(v.whole() == .Some(1)) }, .Err(_) => () } }
     .None
 }
-pub fn listen(mut b: dbus.bus.Bus) -> bool needs { std.os.Libc, std.sys.Net, std.sys.Clock } { try { b.listen("type='signal',interface='$SETTINGS',member='SettingChanged',arg0='org.freedesktop.appearance'")?; true } catch { _ => false } }
-pub fn changed(m: dbus.wire.Message) -> Option<bool> {
-    if m.interface != SETTINGS || m.member != "SettingChanged" { return .None }
-    if m.at(1) is .Some(k) { if k.text() != "color-scheme" { return .None } }
-    if m.at(2) is .Some(v) { .Some(v.whole() == .Some(1)) } else { .None }
+pub fn listen(mut b: dbus.bus.Bus) -> bool needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    try {
+        b.listen("type='signal',interface='$SETTINGS',member='SettingChanged',arg0='$APPEARANCE'")?
+        b.listen("type='signal',interface='$SETTINGS',member='SettingChanged',arg0='$GNOME'")?
+        true
+    } catch { _ => false }
+}
+
+const APPEARANCE: str = "org.freedesktop.appearance"
+const GNOME: str = "org.gnome.desktop.interface"
+const DARK: u64 = 1
+const STILL: u64 = 2
+
+// Keep fallback choices even while an explicit preference masks them.
+// The host receives only UI_LOOK_DARK and UI_LOOK_REDUCE_MOTION.
+@derive(Copy, Eq)
+pub struct Appearance {
+    preferred: Option<bool> = .None
+    gnome: Option<bool> = .None
+    gtk: bool = false
+    still: Option<bool> = .None
+    gnome_still: bool = false
+}
+pub fn Appearance.bits(a: Appearance) -> u64 {
+    let dark = a.preferred ?? (a.gnome ?? a.gtk)
+    (if dark { DARK } else { 0u64 }) | (if a.still ?? a.gnome_still { STILL } else { 0u64 })
+}
+
+fn dark_theme(name: str) -> bool {
+    if name.len() > 256 { return false }
+    for token in name.lower().replace(":", "-").replace("_", "-").split("-") {
+        if token == "dark" { return true }
+    }
+    false
+}
+
+fn update(prior: Appearance, group: str, key: str, value: dbus.wire.Value) -> Option<Appearance> {
+    let a = prior
+    if group == APPEARANCE {
+        let .U32 { v } = value.plain() else { return .None }
+        match key {
+            "color-scheme" => a.preferred = match v { 1 => .Some(true), 2 => .Some(false), _ => .None }
+            "reduced-motion" => a.still = if v <= 1 { .Some(v == 1) } else { .None }
+            _ => return .None
+        }
+    } else if group == GNOME && key == "enable-animations" {
+        let .Bool { v } = value.plain() else { return .None }
+        a.gnome_still = !v
+    } else if group == GNOME {
+        let .Text { t } = value.plain() else { return .None }
+        match key {
+            "color-scheme" => a.gnome = match t { "prefer-dark" => .Some(true), "prefer-light" => .Some(false), "default" => .None, _ => return .None }
+            "gtk-theme" => a.gtk = dark_theme(t)
+            _ => return .None
+        }
+    } else { return .None }
+    .Some(a)
+}
+
+fn settings(r: dbus.wire.Message, prior: Appearance) -> Option<Appearance> {
+    let groups = r.at(0)?
+    let next: Option<Appearance> = .None
+    for group in [APPEARANCE, GNOME] {
+        let .Some(values) = groups.at(group) else { continue }
+        for key in ["color-scheme", "reduced-motion", "gtk-theme", "enable-animations"] {
+            if values.at(key) is .Some(v) {
+                if update(next ?? prior, group, key, v) is .Some(n) { next = .Some(n) }
+            }
+        }
+    }
+    next
+}
+
+/// Read the preferences in one call, including before opening the window.
+pub fn appearance(mut b: dbus.bus.Bus, prior: Appearance) -> Option<Appearance> needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    let call = linux_shell.ask.to(NAME, PATH, "$SETTINGS.ReadAll", [.Array { of: "s", items: [dbus.wire.text(APPEARANCE), dbus.wire.text(GNOME)] }])
+    match move try b.call(move call, 3000) {
+        .Ok(r) => return settings(r, prior)
+        .Err(e) => if e.name() != "org.freedesktop.DBus.Error.UnknownMethod" { return .None }
+    }
+    // Keep the existing single-setting fallback for limited portals.
+    let a = prior
+    a.preferred = .Some(dark(mut b)?)
+    .Some(a)
+}
+
+pub fn changed(m: dbus.wire.Message, prior: Appearance) -> Option<Appearance> {
+    if m.kind != .Signal || m.interface != SETTINGS || m.member != "SettingChanged" { return .None }
+    update(prior, m.at(0)?.text(), m.at(1)?.text(), m.at(2)?)
 }

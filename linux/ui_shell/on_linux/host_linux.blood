@@ -226,11 +226,22 @@ pub fn let_go(move line: std.sync.Shared<std.sync.Channel<Asked>>, move desk: st
 fn picked(at: linux_shell.ask.Buses, desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, ask: ui_shell.panel.Ask) -> Result<Vec<str>, bool> needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
     let title: str = if ask.message.is_empty() { "Vulti" } else { ask.message.clone() }
     let said = match ask.kind {
-        .Image => linux_shell.portal.open(at, "", title, ask.many, false, [("PNG, JPEG, GIF, BMP, WebP", ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.bmp", "*.webp"])], ask.button, ask.folder, || -> bool { wanted(desk, n) })
+        .Image => linux_shell.portal.open(at, "", title, ask.many, false, [("PNG, JPEG, GIF, BMP, WebP", ["*.png", "*.jpg", "*.jpeg", "*.jpe", "*.jfif", "*.gif", "*.bmp", "*.webp"])], ask.button, ask.folder, || -> bool { wanted(desk, n) })
         .Csv => linux_shell.portal.open(at, "", title, ask.many, false, [("CSV", ["*.csv", "*.txt"])], ask.button, ask.folder, || -> bool { wanted(desk, n) })
         _ => linux_shell.portal.open(at, "", title, ask.many, ask.kind == .Folder, [], ask.button, ask.folder, || -> bool { wanted(desk, n) })
     }
     match move said { .Paths { all } => .Ok(all), .Cancelled => .Err(true), .Nobody => .Err(false) }
+}
+
+// The portal filters by filename. Validate photos on this worker
+// without decoding pixels twice. Save still converts the original.
+fn picked_file(ask: ui_shell.panel.Ask, move path: str, move bytes: Vec<u8>) -> ui_shell.jobs.Answer {
+    if ask.kind == .Image && ask.check_image && image.probe(bytes, image.Caps.default()).is_none() {
+        let bad = move bytes
+        bad.zeroize()
+        return .Failed
+    }
+    .File { path, bytes: move bytes }
 }
 
 fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.Buses, desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, live_web: bool) -> ui_shell.jobs.Answer needs { app.trash_linux.MoveFile, std.sys.Poll, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
@@ -241,7 +252,7 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
                 if !wanted(desk, n) { return .Cancelled }
                 let path = all[0].clone()
                 match app.device.given_there(path) {
-                    .File { size } => if size > most { .TooLarge { path } } else { match move app.device.given_whole(path, most) { .Some(bytes) => .File { path, bytes: move bytes }, .None => .Failed } }
+                    .File { size } => if size > most { .TooLarge { path } } else { match move app.device.given_whole(path, most) { .Some(bytes) => picked_file(ask, move path, move bytes), .None => .Failed } }
                     _ => .Failed
                 }
             }

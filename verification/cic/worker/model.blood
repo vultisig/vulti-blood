@@ -1,0 +1,33 @@
+// At most one worker's flag can change during an update to Late.out.
+fn tally(count: u64, left: u64, right: u64, next_left: u64, next_right: u64) -> u64 {
+    if right == next_right {
+        if left == next_left { return count }
+        if left == 1 { return account(count, true, false) }
+        return account(count, false, true)
+    }
+    if right == 1 { return account(count, true, false) }
+    account(count, false, true)
+}
+
+fn admit(count: u64, ending: bool) -> bool {
+    if count == 0 { return dispatch(false, ending) }
+    dispatch(true, ending)
+}
+
+fn twice(mut s: State, gone: bool, later: bool) -> (u64,u64) {
+    let first = claim(mut s, gone)
+    let second = claim(mut s, later)
+    (first,second)
+}
+
+// Both possible orders of the two critical sections for the same request.
+fn race(mut s: State, n: u64, timeout_first: bool) -> (bool,bool) {
+    if timeout_first {
+        let added = abandon(mut s, n)
+        let removed = complete(mut s, n)
+        return (added,removed)
+    }
+    let removed = complete(mut s, n)
+    let added = abandon(mut s, n)
+    (added,removed)
+}

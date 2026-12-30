@@ -3,7 +3,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 out=${1:?empty scratch directory}
-UI_REV=${UI_REV:-c1defba45d6c1d774ac2deade040ce85d6933b3c} sh "$here/../view/workspace.sh" "$out"
+UI_REV=${UI_REV:-b403ece40dcfcee0b938836bec3e6ff00eafc53d} sh "$here/../view/workspace.sh" "$out"
 mkdir "$out/apple"
 cp "$here"/*.blood "$out/apple/"
 python3 - "$out/workspace.blood" <<'PY'

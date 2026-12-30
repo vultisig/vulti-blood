@@ -105,7 +105,12 @@ fn many(n: u64, one: str) -> str { if n == 1 { "1 $one ago" } else { "$n ${one}s
 /// language but English, the day itself (`Words.day`).
 pub fn ago(w: app.words.Words, at: u64, now: u64) -> str {
     if app.dates.said(w.book, at, .Ago, now) is .Some(t) { return t }
-    if w.language != "en" { return w.day(at) }
+    if w.language != "en" {
+        // A desktop without relative text falls back to a local day. Do not
+        // show a day ahead of this clock or queue a new date every second.
+        let when = if at > now && w.os.desktop() { now - now % 60 } else { at }
+        return w.day(when)
+    }
     let s = if now > at { now - at } else { 0 }
     if s == 0 { return "now" }
     if s < 60 { return many(s, "second") }

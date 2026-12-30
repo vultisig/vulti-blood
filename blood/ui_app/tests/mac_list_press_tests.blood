@@ -1,0 +1,82 @@
+namespace app
+
+fn draw_pressed_menu(s: App, mut v: ui.View<Msg>) {
+    let c = app.look.ink(false)
+    v.row("bar", ui.Box { h: .Fixed { pt: 52.0 }, align: .Center }) { mut v =>
+        list_tools(s, mut v, c, false, true)
+        bar_button(s, mut v, "more", "More", "chevron.right.2", c.primary, c, .Menu { which: MENU_MORE }, true)
+    }
+}
+
+fn count_menu_press(mut s: App, move msg: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match move msg {
+        .Menu { which } => { s.menu = which; s.list_turn += 1 }
+        .MenuAt { x, y, which, at, pressed } => if pressed {
+            s.menu_at = MenuPlace { x, y, which, at }
+            s.menu = which
+            s.list_turn += 1
+        }
+        _ => ()
+    }
+    move c
+}
+
+test "AppKit toolbar popups start on press exactly once and keep activation" {
+    for os in [app.os.Os.Mac, .Linux, .Windows, .Ios, .Android] {
+        for native in [true, false] {
+            for which in [MENU_SORT, MENU_KIND, MENU_MORE] {
+                let s = App.new(app.words.Words.english())
+                s.words.os = os
+                s.real = native
+                let w = ui.Scene.open<Msg>(128, 480.0, 120.0)
+                w.prefer(.Instant)
+                let sh = ui.FakeShell {}
+                let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw_pressed_menu)
+                let row = ui.key("bar")
+                let box = if which == MENU_MORE { row.child("more") }
+                    else { row.child("set").child("tools").child(if which == MENU_SORT { "sort" } else { "kind" }) }
+                let id = if which == MENU_MORE && os.phone() { box.child("touch").child("do") } else { box.child("do") }
+                let .Some(r) = w.rect_of(id) else { assert false; return }
+                let (x, y) = (r.x + r.w / 2.0, r.y + r.h / 2.0)
+                w.input_with(mut s, .Down { x, y }, draw_pressed_menu, count_menu_press)
+                let early = os == .Mac && native
+                assert s.list_turn == (if early { 1u64 } else { 0u64 })
+                if early {
+                    assert s.menu == which && s.menu_at.which == which
+                    assert s.menu_at.x == r.x && s.menu_at.y == r.y + r.h + 4.0
+                    s.menu = 0
+                }
+                w.input_with(mut s, .Up { x, y }, draw_pressed_menu, count_menu_press)
+                assert s.list_turn == 1 && s.menu == (if early { 0u8 } else { which })
+                s.menu = 0
+                w.input_with(mut s, .Activate { id }, draw_pressed_menu, count_menu_press)
+                assert s.list_turn == 2 && s.menu == which
+            }
+        }
+    }
+}
+
+test "AppKit toolbar popups ignore covered and stale presses but remember a hover" {
+    let s = App.new(app.words.Words.english())
+    s.words.os = .Mac
+    s.screen = .Unlocked
+    let c = ui.Cmds.new<Msg>()
+    turned(mut s, .MenuAt { x: 10.0, y: 11.0, which: MENU_KIND }, mut c)
+    assert s.menu == 0 && s.menu_at.which == MENU_KIND
+    for cover in 0..6 {
+        s.real = cover != 0
+        s.window = cover != 1
+        s.words.os = if cover == 2 { .Linux } else { .Mac }
+        s.error = if cover == 3 { "Fixture" } else { "" }
+        let which = if cover == 4 { MENU_ADD } else { MENU_SORT }
+        turned(mut s, .MenuAt { x: 40.0, y: 48.0, which, pressed: true }, mut c)
+        if cover < 5 {
+            assert s.menu == 0 && s.menu_at.which == MENU_KIND
+        } else {
+            assert s.menu == MENU_SORT && s.menu_at.which == MENU_SORT
+            assert s.menu_place() == (40.0, 48.0)
+            turned(mut s, .MenuAt { x: 12.0, y: 15.0, which, pressed: true }, mut c)
+            assert s.menu == MENU_SORT && s.menu_place() == (40.0, 48.0)
+        }
+    }
+}

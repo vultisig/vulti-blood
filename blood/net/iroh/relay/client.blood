@@ -39,7 +39,7 @@ pub enum Event {
 }
 
 @derive(Copy, Eq, Show)
-priv enum Phase { Upgrade, Login { version: Version }, Up, Over }
+priv enum Phase { Upgrade, Login { version: Version, answered: bool }, Up, Over }
 
 pub linear struct Client {
     priv phase: Phase
@@ -120,7 +120,7 @@ priv fn read_all(mut c: Client, mut tx: std.bytes.Bytes, mut events: Vec<Event>)
         if end > MAX_HEAD { fail .NotARelay }
         let version = read_upgrade(c.rx.view_of()[..end], c.nonce)?
         c.rx.consume(end + 4)
-        c.phase = .Login { version }
+        c.phase = .Login { version, answered: false }
     }
     while next_part(c.rx.view_of())? is .Some(part) {
         take_part(mut c, part, mut tx, mut events)?
@@ -160,7 +160,10 @@ priv fn take_message(mut c: Client, move message: Vec<u8>, mut tx: std.bytes.Byt
     let is_up = c.phase is .Up
     match frame {
         .Challenge(challenge) => {
-            let .Login { version } = c.phase else { fail .BadFrame }
+            let .Login { version, answered } = c.phase else { fail .BadFrame }
+            // After one response iroh-relay waits only for confirmation or denial.
+            if answered { fail .BadFrame }
+            c.phase = .Login { version, answered: true }
             let bound: Option<str> = if version is .V3 { .Some(c.url.canonical()) } else { .None }
             let signature = c.key.ed25519_sign_bytes(login_text(challenge, bound))
             let answer = std.bytes.Bytes.with_capacity(98)
@@ -168,7 +171,7 @@ priv fn take_message(mut c: Client, move message: Vec<u8>, mut tx: std.bytes.Byt
             put(mut c.masks, BINARY, answer.view_of(), mut tx)
         }
         .Confirmed => {
-            let .Login { version } = c.phase else { fail .BadFrame }
+            let .Login { version, .. } = c.phase else { fail .BadFrame }
             c.phase = .Up
             events.push(.Up { version })
         }

@@ -206,7 +206,9 @@ pub fn Dev.again(mut d: Dev, desk: std.sync.Shared<std.sync.Mutex<app.doors.Tabl
     let _ = app.system.open_front(mut s, desk)
     app.system.ssh_at(mut s, SOCKET)
     s.load()
-    let (w, h) = (d.s.w, d.s.h)
+    // Reopen at the full canvas size. The new app subtracts its own
+    // notices and software footer when it receives Size.
+    let (w, h) = (d.s.w, d.s.tall)
     d.s = move s
     // A new window: the old one's pointer and focus went with it.
     d.win = ui.Scene.open<app.Msg>(1024, w, h)

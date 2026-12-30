@@ -1,0 +1,9 @@
+Package {
+    name: "vproof"
+    caps: []
+    test_deps: [Dep { name: "verify" }]
+    batches: [
+        Batch { name: "vproof", include: ["apps/vproof/body.blood"] }
+        Batch { name: "specs", marks: [.Test, .Leaf], include: ["apps/vproof/specs/*_spec.blood"] }
+    ]
+}

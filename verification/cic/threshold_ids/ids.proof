@@ -1,0 +1,149 @@
+theorem vproof.onehot :
+    (forall i : Nat, forall j : Nat,
+     ((Nat.testBit (Nat.pow 2 i) j) = (Nat.beq i j))) := {
+    intro i;
+    induction i {
+        zero => {
+            intro j;
+            cases j {
+                zero => { rfl },
+                succ k => {
+                    have z : ((Nat.div (Nat.pow 2 0) 2) = 0) := { rfl };
+                    rw [(Nat.testBit_succ (Nat.pow 2 0) k), z, (Nat.zero_testBit k)]; rfl
+                }
+            }
+        },
+        succ n ih => {
+            intro j;
+            cases j {
+                zero => {
+                    have lt : (Nat.lt 0 (Nat.succ n)) := { omega };
+                    have z : ((Nat.testBit (Nat.pow 2 (Nat.succ n)) 0) = (Nat.testBit 0 0)) := {
+                        exact (Nat.testBit_two_pow_add_gt (Nat.succ n) 0 lt 0)
+                    };
+                    rw [z]; rfl
+                },
+                succ k => {
+                    have scale : ((Nat.pow 2 (Nat.succ n)) = (Nat.mul 2 (Nat.pow 2 n))) := { exact (Nat.pow_succ' 2 n) };
+                    have pos : (Nat.lt 0 2) := { omega };
+                    have half : ((Nat.div (Nat.mul 2 (Nat.pow 2 n)) 2) = (Nat.pow 2 n)) := {
+                        exact (Nat.mul_div_right (Nat.pow 2 n) 2 pos)
+                    };
+                    rw [(Nat.testBit_succ (Nat.pow 2 (Nat.succ n)) k), scale, half]; exact (ih k)
+                }
+            }
+        }
+    }
+}
+
+theorem vproof.read_clear :
+    (forall w : Nat, forall i : Nat,
+      (Iff ((Nat.land w (Nat.pow 2 i)) = 0) ((Nat.testBit w i) = Bool.false))) := {
+    intro w i;
+    split {
+        intro empty;
+        have probe : ((Nat.testBit (Nat.land w (Nat.pow 2 i)) i) = Bool.false) := {
+            rw [empty]; exact (Nat.zero_testBit i)
+        };
+        have self : ((Nat.beq i i) = Bool.true) := { omega };
+        rw [(Nat.testBit_and w (Nat.pow 2 i) i), (Proofs.vproof.onehot i i), self] at probe;
+        cases h : (Nat.testBit w i) {
+            true => { rw [h] at probe; rw [h]; exact probe },
+            false => { exact h }
+        };
+        intro clear;
+        have bits : (forall j : Nat, ((Nat.testBit (Nat.land w (Nat.pow 2 i)) j) = (Nat.testBit 0 j))) := {
+            intro j;
+            rw [(Nat.testBit_and w (Nat.pow 2 i) j), (Proofs.vproof.onehot i j), (Nat.zero_testBit j)];
+            cases hit : (Nat.beq i j) {
+                true => {
+                    have same : (j = i) := { omega };
+                    rw [hit, same, clear]; rfl
+                },
+                false => {
+                    rw [hit];
+                    cases b : (Nat.testBit w j) {
+                        true => { rw [b]; rfl },
+                        false => { rw [b]; rfl }
+                    }
+                }
+            }
+        };
+        exact (Nat.eq_of_testBit_eq (Nat.land w (Nat.pow 2 i)) 0 bits)
+    }
+}
+
+theorem vproof.write :
+    (forall w : Nat, forall a : Nat, forall x : Nat,
+     ((Nat.testBit
+         (Bool.rec.{1} (fun b : Bool => Nat) w (Nat.lor w (Nat.pow 2 (Nat.mod a 64)))
+           (Nat.beq (Nat.div a 64) (Nat.div x 64))) (Nat.mod x 64)) =
+      (Bool.or (Nat.testBit w (Nat.mod x 64)) (Nat.beq a x)))) := {
+    intro w a x;
+    cases same : (Nat.beq (Nat.div a 64) (Nat.div x 64)) {
+        true => {
+            have aa : ((Nat.add (Nat.mod a 64) (Nat.mul 64 (Nat.div a 64))) = a) := { exact (Nat.mod_add_div a 64) };
+            have xx : ((Nat.add (Nat.mod x 64) (Nat.mul 64 (Nat.div x 64))) = x) := { exact (Nat.mod_add_div x 64) };
+            have bits : ((Nat.beq (Nat.mod a 64) (Nat.mod x 64)) = (Nat.beq a x)) := {
+                cases hit : (Nat.beq a x) {
+                    true => {
+                        have eq : (a = x) := { omega }; rw [hit, eq]; omega
+                    },
+                    false => {
+                        have ne : (Not ((Nat.mod a 64) = (Nat.mod x 64))) := {
+                            intro eq;
+                            have id : (a = x) := { omega };
+                            exact ((Blood.Arith.nat_ne_of_beq_false a x hit) id)
+                        };
+                        rw [hit]; exact (Blood.Arith.nat_beq_false_of_ne (Nat.mod a 64) (Nat.mod x 64) ne)
+                    }
+                }
+            };
+            rw [same];
+            have marked : ((Nat.testBit (Nat.lor w (Nat.pow 2 (Nat.mod a 64))) (Nat.mod x 64)) =
+                (Bool.or (Nat.testBit w (Nat.mod x 64)) (Nat.beq a x))) := {
+                rw [(Nat.testBit_or w (Nat.pow 2 (Nat.mod a 64)) (Nat.mod x 64)),
+                    (Proofs.vproof.onehot (Nat.mod a 64) (Nat.mod x 64)), bits]; rfl
+            };
+            exact marked
+        },
+        false => {
+            have ne : (Not (a = x)) := {
+                intro eq; rw [eq] at same;
+                have yes : ((Nat.beq (Nat.div x 64) (Nat.div x 64)) = Bool.true) := { omega };
+                exact ((Blood.Arith.nat_ne_of_beq_false (Nat.div x 64) (Nat.div x 64) same) (Eq.refl.{1} Nat (Nat.div x 64)))
+            };
+            rw [same, (Blood.Arith.nat_beq_false_of_ne a x ne)];
+            have keep : ((Bool.rec.{1} (fun b : Bool => Nat) w (Nat.lor w (Nat.pow 2 (Nat.mod a 64))) Bool.false) = w) := { rfl };
+            rw [keep];
+            cases bit : (Nat.testBit w (Nat.mod x 64)) {
+                true => { rw [bit]; rfl },
+                false => { rw [bit]; rfl }
+            }
+        }
+    }
+}
+
+theorem vproof.index_mask :
+    (forall id : Nat, (Nat.lt id 256) ->
+     (And ((Nat.shiftRight id 6) = (Nat.div id 64))
+          (And (Nat.lt (Nat.div id 64) 4)
+          ((Nat.shiftLeft 1 (Nat.land id 63)) = (Nat.pow 2 (Nat.mod id 64)))))) := {
+    intro id bound;
+    have mask : ((Nat.land id 63) = (Nat.mod id 64)) := { exact (Blood.Arith.nat_land_mask id 6) };
+    split {
+        exact (Blood.Arith.nat_shiftRight_eq id 6);
+        split { omega;
+            rw [mask, (Blood.Arith.nat_shiftLeft_eq 1 (Nat.mod id 64))];
+            exact (Nat.one_mul (Nat.pow 2 (Nat.mod id 64)))
+        }
+    }
+}
+
+theorem vproof.initial :
+    (forall bucket : Nat,
+      ((Bool.rec.{1} (fun b : Bool => Nat) 0 (Nat.lor 0 (Nat.pow 2 (Nat.mod 0 64)))
+         (Nat.beq (Nat.div 0 64) bucket)) =
+       (Bool.rec.{1} (fun b : Bool => Nat) 0 1 (Nat.beq 0 bucket)))) := {
+    intro bucket; rfl
+}

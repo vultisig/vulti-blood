@@ -28,6 +28,8 @@ pub enum Saved {
 
 /// The last part of a path.
 pub fn last(path: str) -> str {
+    // Explorer preserves the backslashes of a verbatim path. Never use its full name as a file label.
+    if std.os.target_os() == 2u8 && path.starts_with("\\\\?\\") { return std.path.file_name_in(.Windows, path) ?? "" }
     let all = path.split("/")
     all[all.len() - 1].clone()
 }

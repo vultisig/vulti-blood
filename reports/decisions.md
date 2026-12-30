@@ -2,7 +2,7 @@
 
 2026-12-24, late: "for your questions to me - i will go with your
 recommendations". The recommendations were the ones in
-`reports/rust-core-alignment.md` and in the coordinator's messages:
+`reports/archive/early/rust-core-alignment.md` and in the coordinator's messages:
 
 1. **File and folder order:** one fixed order on every platform (no
    collation crate).
@@ -22,7 +22,7 @@ recommendations". The recommendations were the ones in
     only (agreed earlier; the owner knows it discloses the extension fix).
 
 Not covered by this, still open: everything listed as "needs the owner
-and a cryptographer" in `reports/hardening/*.md` and `reports/phase-7/*`.
+and a cryptographer" in `reports/hardening/*.md` and `reports/archive/early/phase-7/*`.
 Those were reports, not recommendations to change code, and no
 cryptographic behaviour, format or parameter is to be changed on the
 strength of this message.
@@ -746,3 +746,50 @@ this repository. The owner: "yes". Limits set by the coordinator: this
 repository only; no secrets, signing, publishing or release; actions
 pinned by commit id; read-only permissions; test vaults only. The TPM
 and Windows Hello still need a real PC.
+
+## 69. Review of two days of another agent's work; tidy; Blood 0.0.27; the pairing line (2026-12-30)
+
+The owner: "check all their work, prioritising correctness, efficiency,
+re-useability, docs, optimisations for speed and binary size"; "Apply
+tidy plan" (moves under `reports/` into an archive, nothing deleted; the
+`harness-*` folders are left where they are); "get us up to 0.0.27
+pinned everywhere, useing our patched fork where needed"; "start fixing
+the other issues you found".
+
+"Revert pairing line": commit cd545c3b moved the session's counter check
+in `blood/pairing/pairing.blood` before the encryption, where the Rust
+(`pairing.rs`) encrypts and then refuses. The answers were the same; the
+port does what the Rust does, so the Rust's order comes back. The
+difference is written up for the cryptographer, not made.
+
+## 70. The other agent has finished; the goal is production (2026-12-30)
+
+The owner: "finished codex, continue, keep going, you are in charge,
+spool up more agents to get this production ready". The other agent's
+last commit on main is `e1ff0590`; from there main moves only through the
+gate's push turn. The bar and the order are in
+`reports/production/BRIEF.md`. This replaces "nothing here ships" as the
+goal, not as a description: nothing is called ready until its row of the
+bar is green with evidence, and no cryptographer has reviewed it yet.
+Still the owner's alone: app identifiers, signing, notarization, any
+upload or publication, words to upstream, a cryptographer.
+
+## 71. The coordinator's recommendations stand (2026-12-30)
+
+The owner: "yes go ahead, I'll take your recommendations in everything". Taken so, as recommended to the owner
+on 30 December:
+
+- The eight toolkit branches of 0.0.25 that do not build with their own std are left as they are; the one joined
+  toolkit branch takes their place.
+- The toolkit is joined first into one branch and one pin, then everything moves to Blood 0.0.27.
+- `verification/` stays as extra checks, worded as what was shown; its proof files move off main; a vacuity check
+  is added; nothing cites it as proof of equivalence or of the decoy's isolation.
+- `iroh/server` (a second set of sync rules) is dropped; iroh runs behind the road's 15 calls.
+- The `harness-*` folders move under `harness/`, every harness rerun before and after.
+- Store rules: privacy manifests, Info.plist keys, notices and an in-app notices page are written as files.
+- Lab identities, test doors and stand-in keys are taken out of any build meant for people, behind one build
+  switch.
+
+Not changed by this, still the owner's own act each time: registering app identifiers, groups or profiles;
+signing for distribution, notarization, any upload or publication; a cryptographer; counsel's questions
+(export compliance); words to upstream; allowing network hosts when a session's prompt asks.

@@ -11,6 +11,37 @@ pub struct Drops {
     held: Vec<app.drops.Held> = []
 }
 
+// External files dropped directly on a visible Explorer folder. The
+// path identifies the row even when a short list refreshes in place.
+pub struct FolderDrop { path: str, revision: u64, opening: u64 }
+
+fn folder_hover(mut s: App, path: str, on: bool) {
+    if !s.words.os.desktop() { return }
+    // When crossing rows the old one can receive Leave after the new Over.
+    if !on {
+        if s.items.rows.over == .Some(path.clone()) { s.items.rows.over = .None }
+    } else if s.file_keyboard() { s.items.rows.over = .Some(path.clone()) }
+}
+
+fn App.accepts_folder_drop(s: App, target: FolderDrop) -> bool {
+    if !s.words.os.desktop() || !s.file_keyboard() || s.items.picking || s.items.busy ||
+        !s.items.drops.held.is_empty() || !s.items.drops.paths.is_empty() ||
+        s.items.file_revision != target.revision || s.opened_n != target.opening { return false }
+    let t = s.items.tree
+    if t.found || target.path.is_empty() || !t.all.contains(target.path) { return false }
+    let p = file_slice(t.folders.len(), t.files.len(), s.items.file_batch)
+    for i in p.folder_start..p.folder_end { if t.folders[i].0 == target.path { return true } }
+    false
+}
+
+fn drop_into(mut s: App, move paths: Vec<str>, target: FolderDrop) {
+    s.items.rows.over = .None
+    s.items.drops.over = false
+    if paths.is_empty() || !s.accepts_folder_drop(target) { return }
+    // A targeted drop belongs to this open vault only.
+    let _ = s.start(.Vault, .Items { job: .Gather { paths: move paths, hold: false, target: .Some(target.clone()) } })
+}
+
 /// Where a dropped picture is a code or a key to read, or the picture to hide the key in (EmergencyViews.swift 376).
 fn App.reads_images(s: App) -> bool { s.screen is .Scanning || s.screen is .KeyOpen || s.screen is .CheckKey { .. } || s.screen == .CheckScan || (s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding) }
 
@@ -48,8 +79,18 @@ fn image_read(mut s: App, move data: Option<Vec<u8>>) {
 }
 
 /// `one`: the file when it is one on its own, read; `held`: they were read to wait.
-fn gathered(mut s: App, move items: Vec<app.drops.Item>, skipped: u64, move held: Vec<app.drops.Held>, fault: Option<app.call.Fault>) needs { app.device.Keys } fails { app.call.Fault } {
+fn gathered(mut s: App, move items: Vec<app.drops.Item>, skipped: u64, move held: Vec<app.drops.Held>, fault: Option<app.call.Fault>, target: Option<FolderDrop> = .None) needs { app.device.Keys } fails { app.call.Fault } {
     let h = move held
+    if target is .Some(to) {
+        if !s.accepts_folder_drop(to) { app.drops.wipe(mut h); return }
+        if fault is .Some(e) { app.drops.wipe(mut h); fail e.clone() }
+        if !items.is_empty() {
+            first_files(mut s.items)
+            s.items.folder = to.path.clone()
+            s.fill()
+            if s.items.folder != to.path { app.drops.wipe(mut h); return }
+        }
+    }
     if items.is_empty() { s.notice = s.t("Nothing to add: the folder is empty."); return }
     if !h.is_empty() {
         let n = h.len()

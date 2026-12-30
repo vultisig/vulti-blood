@@ -1,0 +1,43 @@
+theorem vproof.held_step.history :
+    (forall a : (forall i : Nat, Nat),
+     forall b : (forall i : Nat, Nat),
+     forall foundflag : (forall i : Nat, Nat),
+     forall opened : (forall i : Nat, Nat),
+     forall locked : (forall i : Nat, Nat),
+     forall mainfile : (forall i : Nat, Nat),
+     forall member : (forall i : Nat, Nat),
+     forall current : (forall i : Nat, Nat),
+     forall asked : (forall i : Nat, Nat),
+     forall leftreal : (forall i : Nat, Nat),
+     forall companion : (forall i : Nat, Nat),
+     forall leftrank : (forall i : Nat, Nat),
+     forall rightreal : (forall i : Nat, Nat),
+     forall rightrank : (forall i : Nat, Nat),
+     forall sa : (forall i : Nat, (Specs.vproof.held_step.post (a i) (foundflag i) (opened i) (locked i) (mainfile i) (member i) (current i) (asked i) (leftreal i) (companion i) (leftrank i) (a (Nat.succ i)))),
+     forall sb : (forall i : Nat, (Specs.vproof.held_step.post (b i) (foundflag i) (opened i) (locked i) (mainfile i) (member i) (current i) (asked i) (rightreal i) (companion i) (rightrank i) (b (Nat.succ i)))),
+     forall first : Nat, forall equal : ((a first) = (b first)), forall distance : Nat,
+     ((a (Nat.add first distance)) = (b (Nat.add first distance)))) := {
+    intro a b foundflag opened locked mainfile member current asked leftreal companion leftrank rightreal rightrank sa sb first equal distance;
+    induction distance {
+        zero => exact equal,
+        succ k ih => {
+            have leftstep : (Specs.vproof.held_step.post (a (Nat.add first k)) (foundflag (Nat.add first k)) (opened (Nat.add first k)) (locked (Nat.add first k)) (mainfile (Nat.add first k)) (member (Nat.add first k)) (current (Nat.add first k)) (asked (Nat.add first k)) (leftreal (Nat.add first k)) (companion (Nat.add first k)) (leftrank (Nat.add first k)) (a (Nat.succ (Nat.add first k)))) := { exact (sa (Nat.add first k)) };
+            have rightstep : (Specs.vproof.held_step.post (b (Nat.add first k)) (foundflag (Nat.add first k)) (opened (Nat.add first k)) (locked (Nat.add first k)) (mainfile (Nat.add first k)) (member (Nat.add first k)) (current (Nat.add first k)) (asked (Nat.add first k)) (rightreal (Nat.add first k)) (companion (Nat.add first k)) (rightrank (Nat.add first k)) (b (Nat.succ (Nat.add first k)))) := { exact (sb (Nat.add first k)) };
+            rw [ih] at leftstep;
+            cases leftstep {
+                inl old => cases old { intro cond same =>
+                    cases rightstep {
+                        inl other => cases other { intro ok eq => rw [same, eq]; rfl },
+                        inr other => cases other { intro bad eq => contradiction }
+                    }
+                },
+                inr fresh => cases fresh { intro cond same =>
+                    cases rightstep {
+                        inl other => cases other { intro bad eq => contradiction },
+                        inr other => cases other { intro ok eq => rw [same, eq]; rfl }
+                    }
+                }
+            }
+        }
+    }
+}

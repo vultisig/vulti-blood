@@ -3,6 +3,7 @@
 #   build.sh APP HELPERS RESOURCES WGPU OUT
 # APP: the program (linux/ui_shell). HELPERS: the folder of vulti-mcp and vulti-native-host (linux/ui_shell/helpers.sh). RESOURCES: words/, optional words.pack, symbols.otf, version.
 # WGPU: libwgpu_native.so, stripped here. Needs dpkg-dev, rpm, patchelf, fakeroot. An experiment for test vaults: names of its own, beside the released app.
+# The staged font check needs fontTools, as does font generation.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); app=$1 helpers=$2 res=$3 wgpu=$4; mkdir -p "$5"; out=$(cd "$5" && pwd)
 name=vulti-blood version=${VERSION:-0.1.0} arch=$(dpkg --print-architecture)
@@ -10,20 +11,24 @@ t=$(mktemp -d); trap 'rm -rf "$t"' EXIT; r=$t/root; o=$r/opt/$name
 # The toolkit also builds a no-window host for CI. Check its explicit
 # failure paths before stripping and packaging, without starting the app.
 sh "$here/window.sh" "$app"
+sh "$here/machines.sh" "$arch" "$app" "$helpers/vulti-mcp" "$helpers/vulti-native-host" "$wgpu"
 sh "$here/../ui_shell/old_pc.sh" "$app" "$helpers/vulti-mcp" "$helpers/vulti-native-host" "$wgpu" >&2
 install -d "$o/bin" "$o/lib" "$o/share/$name"
 install -m 0755 "$app" "$o/bin/$name"; install -m 0755 "$helpers/vulti-mcp" "$helpers/vulti-native-host" "$o/bin/"
 install -m 0644 "$wgpu" "$o/lib/libwgpu_native.so"; strip --strip-unneeded "$o/lib/libwgpu_native.so"
 strip "$o/bin/$name" "$o/bin/vulti-mcp" "$o/bin/vulti-native-host"
 patchelf --set-rpath '$ORIGIN/../lib' "$o/bin/$name"
+python3 "$here/renderer.py" "$o/bin/$name" "$o/lib/libwgpu_native.so"
 # The app checks words/ to locate installed resources, then falls back
 # from each individual JSON file to its translation in words.pack.
 test -d "$res/words" || { echo "missing words directory" >&2; exit 1; }
 cp -RL "$res/words" "$res/symbols.otf" "$res/version" "$o/share/$name/"
+python3 -B "$here/../../linux/ui_shell/symbols.py" "$here/../../android/ui_shell/res/drawable" "$o/share/$name/symbols.otf" --check linux
 if [ -e "$res/words.pack" ] || [ -L "$res/words.pack" ]; then
     test -f "$res/words.pack" || { echo "invalid words.pack file" >&2; exit 1; }
     install -m 0644 "$res/words.pack" "$o/share/$name/words.pack"
 fi
+python3 -B "$here/../../blood/i18n/pack.py" --check "$o/share/$name"
 f=$here/files
 install -D -m 0644 "$f/$name.desktop" "$r/usr/share/applications/$name.desktop"
 install -D -m 0644 "$f/$name.png" "$r/usr/share/icons/hicolor/512x512/apps/$name.png"

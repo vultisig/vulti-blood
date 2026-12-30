@@ -39,7 +39,7 @@ static bool named(void) {
     return InitOnceExecuteOnce(&once, load_media, NULL, NULL) != FALSE;
 }
 
-enum { WANT_W = 1280, WANT_H = 720, MOST_MODES = 500, TRIES = 4, FIRST_MS = 5000, OPEN_MS = 15000, CLOSE_MS = 3000 };
+enum { WANT_W = 1280, WANT_H = 720, MOST_MODES = 500, TRIES = 4, FRAME_MS = 5000, OPEN_MS = 15000, CLOSE_MS = 3000 };
 enum { RUNS = 0, NOT_ALLOWED = 1, NONE = 2, FAILED_ = 3 };
 typedef struct {
     LONG refs, stop; SRWLOCK one; HANDLE thread, opened, fresh, bell; int32_t went;
@@ -52,14 +52,16 @@ extern uint64_t vp_pixels(const uint8_t *b, uint64_t n, uint64_t side); extern v
 enum { SLOT = 7 };   // app.host.CAMERA_SLOT
 
 static void let_go(Eye *e) { if (InterlockedDecrement(&e->refs)) return; if (e->px) { SecureZeroMemory(e->px, e->cap); free(e->px); } CloseHandle(e->opened); CloseHandle(e->fresh); if (e->thread) CloseHandle(e->thread); free(e); }
+static bool stopped(Eye *e) { return InterlockedCompareExchange(&e->stop, 0, 0) != 0; }
 // `top`: the first row; each next one `pitch` bytes on, which may be backwards.
 static void keep(Eye *e, const uint8_t *top, ptrdiff_t pitch, uint32_t w, uint32_t h) {
     size_t n = (size_t)w * h * 4u; AcquireSRWLockExclusive(&e->one);
+    // The window may have retired this stream during ReadSample.
+    if (stopped(e)) { ReleaseSRWLockExclusive(&e->one); return; }
     if (n > e->cap) { if (e->px) { SecureZeroMemory(e->px, e->cap); free(e->px); } e->px = malloc(n); e->cap = e->px ? n : 0; }
     if (e->px) { for (uint32_t y = 0; y < h; y++) memcpy(e->px + (size_t)y * w * 4u, top + (ptrdiff_t)y * pitch, (size_t)w * 4u); for (size_t i = 3; i < n; i += 4) e->px[i] = 255; e->w = w; e->h = h; e->seq++; }
     ReleaseSRWLockExclusive(&e->one); SetEvent(e->fresh); if (e->bell) SetEvent(e->bell);
 }
-static bool stopped(Eye *e) { return InterlockedCompareExchange(&e->stop, 0, 0) != 0; }
 // A dead stream has no last photo. Drop it before driver shutdown can block.
 static void lost(Eye *e) {
     AcquireSRWLockExclusive(&e->one);
@@ -70,7 +72,10 @@ static void lost(Eye *e) {
     SetEvent(e->fresh);
     if (e->bell) SetEvent(e->bell);
 }
-static int32_t why(HRESULT h) { return h == E_ACCESSDENIED ? NOT_ALLOWED : FAILED_; }
+static int32_t why(HRESULT h) {
+    // The Frame Server reports Privacy Settings denial separately.
+    return h == E_ACCESSDENIED || h == MF_E_CAMERA_PRIVACY_NOT_ALLOWED ? NOT_ALLOWED : FAILED_;
+}
 
 typedef struct { DWORD i; uint32_t w, h; bool slow; } Mode;
 // 15 pictures a second before fewer; then the smallest that is large enough; then the largest below; then the camera's own order.
@@ -126,10 +131,19 @@ static void real(Eye *e) {
     IMFMediaSource *s = NULL; IMFSourceReader *r = NULL; Shape sh = { 0 }; if (!named()) { told(e, NONE); return; } HRESULT h = mf.up(MF_VERSION, MFSTARTUP_LITE); bool up = SUCCEEDED(h);
     if (up) h = source_of(&s); if (h == (HRESULT)MF_E_NO_CAPTURE_DEVICES_AVAILABLE) { told(e, NONE); goto out; }
     if (SUCCEEDED(h)) h = reader_of(s, &r); if (SUCCEEDED(h)) h = choose(r); if (SUCCEEDED(h)) h = shape_of(r, &sh);
-    for (ULONGLONG end = GetTickCount64() + FIRST_MS; SUCCEEDED(h) && !stopped(e);) {
+    // Source ticks and unusable samples must not keep a stale photo alive.
+    // This deadline can only be checked when the synchronous driver call returns.
+    for (ULONGLONG end = GetTickCount64() + FRAME_MS; SUCCEEDED(h) && !stopped(e);) {
         DWORD at = 0, f = 0; LONGLONG when = 0; IMFSample *x = NULL; h = IMFSourceReader_ReadSample(r, (DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0, &at, &f, &when, &x);
-        if (SUCCEEDED(h) && (f & (MF_SOURCE_READERF_ERROR | MF_SOURCE_READERF_ENDOFSTREAM))) h = E_FAIL; if (SUCCEEDED(h) && (f & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED)) h = shape_of(r, &sh);
-        if (SUCCEEDED(h) && x) take(e, x, &sh); if (x) IMFSample_Release(x); if (e->seq) told(e, RUNS); else if (GetTickCount64() > end) h = E_FAIL;
+        if (SUCCEEDED(h) && (f & (MF_SOURCE_READERF_ERROR | MF_SOURCE_READERF_ENDOFSTREAM))) h = E_FAIL;
+        if (SUCCEEDED(h) && (f & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED)) h = shape_of(r, &sh);
+        uint64_t before = e->seq;
+        if (SUCCEEDED(h) && x) take(e, x, &sh);
+        if (x) IMFSample_Release(x);
+        if (e->seq != before) {
+            end = GetTickCount64() + FRAME_MS;
+            if (!before) told(e, RUNS);
+        } else if (SUCCEEDED(h) && GetTickCount64() > end) h = E_FAIL;
     }
     if (e->seq && !stopped(e)) lost(e);
     told(e, why(h));
@@ -173,11 +187,31 @@ int32_t vk_view(uint64_t at, uint64_t window) { Eye *e = (Eye *)(uintptr_t)at; e
 void vk_blank(uint64_t window) { if (window) blood_ui_clear_external_texture(window, SLOT); }
 // The window's thread, in each turn: the newest picture, as in a mirror.
 int32_t vk_show(uint64_t at) {
-    Eye *e = (Eye *)(uintptr_t)at; uint8_t *b = NULL; uint32_t w = 0, h = 0; if (!e->window) return !stopped(e);
+    Eye *e = (Eye *)(uintptr_t)at;
+    if (!e->window) return !stopped(e);
     AcquireSRWLockShared(&e->one);
     if (stopped(e)) { ReleaseSRWLockShared(&e->one); return 0; }
-    if (e->px && e->shown != e->seq && (b = malloc((size_t)e->w * e->h * 4u))) { w = e->w; h = e->h; const uint32_t *s = (const uint32_t *)e->px; uint32_t *d = (uint32_t *)b; for (uint32_t y = 0; y < h; y++, s += w, d += w) for (uint32_t x = 0; x < w; x++) d[x] = s[w - 1u - x]; e->shown = e->seq; }
-    ReleaseSRWLockShared(&e->one); if (!b) return 1; size_t n = (size_t)w * h * 4u; blood_ui_upload_external_pixels(e->window, SLOT, b, n, w, h, w * 4u, 1); SecureZeroMemory(b, n); free(b);   // 1: blue first
+    // A failed resize can leave no storage for a previously live frame.
+    if (e->shown == e->seq && (e->px || !e->seq)) { ReleaseSRWLockShared(&e->one); return 1; }
+    uint64_t seq = e->seq;
+    uint32_t w = e->w, h = e->h;
+    size_t n = (size_t)w * h * 4u;
+    uint8_t *b = e->px ? malloc(n) : NULL;
+    if (b) {
+        const uint32_t *s = (const uint32_t *)e->px;
+        uint32_t *d = (uint32_t *)b;
+        for (uint32_t y = 0; y < h; y++, s += w, d += w)
+            for (uint32_t x = 0; x < w; x++) d[x] = s[w - 1u - x];
+    }
+    ReleaseSRWLockShared(&e->one);
+    if (!b) { lost(e); return 0; }
+    bool shown = blood_ui_upload_external_pixels(e->window, SLOT, b, n, w, h, w * 4u, 1) == 1; // blue first
+    SecureZeroMemory(b, n);
+    free(b);
+    // A frozen preview must not leave the shutter or scanner active.
+    if (!shown) { lost(e); return 0; }
+    if (stopped(e)) return 0;
+    e->shown = seq;
     return 1;
 }
 // The shutter borrows the latest unmirrored picture, independently of the

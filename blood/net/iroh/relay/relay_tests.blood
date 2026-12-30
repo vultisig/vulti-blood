@@ -220,14 +220,29 @@ test "nothing but the login comes before the relay has let us in" {
         let c = new_client()?
         defer c.close()
         let (tx, events) = (std.bytes.Bytes.new(), Vec.new<Event>())
-        c.phase = .Login { version: .V2 }
+        c.phase = .Login { version: .V2, answered: false }
         assert (try c.receive(served(BINARY, early.view_of()).view_of(), mut tx, mut events)) == .Err(.BadFrame) && events.is_empty() && tx.is_empty()
     }
     let c = new_client()?
     defer c.close()
     let (tx, events) = (std.bytes.Bytes.new(), Vec.new<Event>())
-    c.phase = .Login { version: .V2 }
+    c.phase = .Login { version: .V2, answered: false }
     assert (try c.receive(served(BINARY, unhex("03026e6f").view_of()).view_of(), mut tx, mut events)) == .Err(.Denied { why: "no" })
+}
+
+test "a second relay challenge closes the login without a second response" {
+    for version in [Version.V1, Version.V2, Version.V3] {
+        let c = new_client()?
+        defer c.close()
+        let (tx, events) = (std.bytes.Bytes.new(), Vec.new<Event>())
+        c.phase = .Login { version, answered: false }
+        c.receive(served(BINARY, unhex("00${"07".repeat(16)}").view_of()).view_of(), mut tx, mut events)?
+        assert sent(mut tx).len() == 1 && events.is_empty() && !c.is_up()
+        let second = served(BINARY, unhex("00${"08".repeat(16)}").view_of())
+        assert (try c.receive(second.view_of(), mut tx, mut events)) == .Err(.BadFrame)
+        assert (try c.receive(served(BINARY, [2]).view_of(), mut tx, mut events)) == .Err(.Closed)
+        assert !c.is_up() && !c.send([1; 32], b"late", mut tx) && tx.is_empty() && events.is_empty()
+    }
 }
 
 test "random bytes from a relay never trap" {
