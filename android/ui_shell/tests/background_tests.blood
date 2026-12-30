@@ -12,7 +12,7 @@ struct Ssh { shown: Option<u64> = .None }
 struct Bots { shown: Vec<u64> = [] }
 struct Browsers { settings_ask: u64 = 0 }
 struct About { site_hidden: bool = false, site_visit: u64 = 0 }
-struct System { about: About = About {}, browsers: Browsers = Browsers {}, asking: Option<u64> = .None, grant: Option<u64> = .None, ssh: Ssh = Ssh {}, bots: Bots = Bots {}, export: Flow = Flow {} }
+struct System { about: About = About {}, browsers: Browsers = Browsers {}, asking: Option<u64> = .None, grant: Option<u64> = .None, ssh: Ssh = Ssh {}, bots: Bots = Bots {}, export: Flow = Flow {}, watch: bool = false }
 
 pub struct App {
     open: Open = Open {}
@@ -122,6 +122,17 @@ test "returning before the flow ends cancels the deferred lock" {
     f.advance()
     assert f.s.open.there() && f.s.locks == 0
     f.visible(false)
+    f.advance()
+    assert f.s.locks == 1
+}
+
+test "a watch that is being added or asked is a flow too" {
+    let f = Front {}
+    f.s.system.watch = true
+    f.visible(false)
+    f.advance()
+    assert f.s.open.there() && f.s.locks == 0
+    f.s.system.watch = false
     f.advance()
     assert f.s.locks == 1
 }
