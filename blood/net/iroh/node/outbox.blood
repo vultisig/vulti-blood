@@ -25,6 +25,8 @@ priv struct Lane {
     writing: bool = false
     closing: bool = false
     arrived: bool = false
+    /// The connection is gone: nothing more goes in, and there is no proper end.
+    severed: bool = false
 }
 
 priv fn Lane.len(lane: Lane) -> u64 { lane.bytes.len() - lane.from }
@@ -141,7 +143,7 @@ pub fn Outbox.discard(mut q: Outbox, id: Ticket) -> bool {
 }
 
 pub fn Outbox.drained(q: Outbox, id: Ticket) -> bool {
-    for lane in q.lanes { if lane.id == id { return lane.sealed && lane.len() == 0 } }
+    for lane in q.lanes { if lane.id == id { return lane.sealed && !lane.severed && lane.len() == 0 } }
     false
 }
 
@@ -263,6 +265,24 @@ fn Outbox.arrive(mut q: Outbox, id: Ticket) -> bool {
 
 /// None: there is no such stream any more.
 fn Outbox.has_arrived(q: Outbox, id: Ticket) -> Option<bool> {
-    for lane in q.lanes { if lane.id == id { return .Some(lane.arrived) } }
+    for lane in q.lanes { if lane.id == id { return if lane.severed && !lane.arrived { .None } else { .Some(lane.arrived) } } }
     .None
+}
+
+/// Nothing more goes in. `keep`: what is there may still be taken out, and only then is it known that there is no end.
+fn Outbox.sever(mut q: Outbox, id: Ticket, keep: bool) -> bool {
+    for lane in mut q.lanes {
+        if lane.id != id { continue }
+        lane.severed = true
+        lane.sealed = true
+        lane.sent_finish = true
+        if !keep {
+            lane.direct = false
+            q.used -= lane.len()
+            lane.drop_front(lane.len())
+            lane.in_flight = 0
+        }
+        return true
+    }
+    false
 }

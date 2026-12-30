@@ -92,7 +92,9 @@ test "routing retains a readable edge across backpressure and isolates connectio
         let .Data { bytes: second } = p.read(id, 1, 0) else { assert false; return }
         assert second == [8] && p.read(id, 1, 0) is .End
         assert r.event(mut c, .Closed { cause: .Test })
-        assert !r.has(id) && !id.ready() && !r.bind(other, stream)
+        // The app keeps its handle until it ends it: there may be something to read. It can write no more.
+        assert r.is_closed() && r.has(id) && id.ready() && !p.write_all(id, [9u8], 0) && !r.bind(other, stream)
+        assert id.close() && p.discard(id) && r.sweep() == [stream] && !r.has(id)
         assert sibling.has(other) && other.ready() && p.write_all(other, [9u8], 0)
         assert sibling.remove(other) && !sibling.remove(other)
     }
@@ -208,7 +210,7 @@ test "driver handles a readable edge and output across peers and resumes on cons
         assert sibling == [4] && p.read(b, 1, 0) is .End
         peers[0].connection.post(.Closed { cause: .Test })
         let .Owner { index, event } = d.drive(mut peers, 1, 2) else { assert false; return }
-        assert index == 0 && event is .Closed { .. } && !a.ready() && b.ready()
+        assert index == 0 && event is .Closed { .. } && !p.write_all(a, [1u8], 0) && b.ready()
         p.stop()
         assert d.drive(mut peers, 1, 1) is .Stopped
     }
@@ -374,14 +376,16 @@ test "app dial refusal frees pump registration and remote closure invalidates th
         let .Some(routes) = state.with_mutex({ mut s => std.mem.replace(mut s.routes, .None) }) else { assert false; return }
         peers[0].routes = routes
         assert c != 0 && iroh_node.app_is_direct(b, c)
+        // Cut off, without an end to the stream.
+        peers[0].connection.input_closed = false
         peers[0].connection.post(.Closed { cause: .Test })
         assert d.drive(mut peers, 1, 1) is .Owner { .. }
-        assert !iroh_node.app_is_direct(b, c) && !iroh_node.app_write(b, c, [8u8])
+        assert !iroh_node.app_write(b, c, [8u8])
         let out: Vec<u8> = [0]
         assert iroh_node.app_read(b, c, mut out) == -1
         iroh_node.app_end(b, c)
         iroh_node.app_close(b)
-        assert state.with_mutex({ mut s => s.drops == 4 && s.stops == 1 })
+        assert state.with_mutex({ mut s => s.drops == 5 && s.stops == 1 })
     }
 }
 
@@ -1669,7 +1673,7 @@ test "endpoint app tickets isolate identical stream numbers during backpressure 
             assert right.dispatch(mut z, finish) == .Some(.Finished)
             assert z.connection.sent == [9] && z.connection.finishes == 1
             assert a.connection.sent.is_empty() && a.connection.finishes == 0
-            assert right.event(mut z, y, .Closed { cause: .Test }) && !third.ready()
+            assert right.event(mut z, y, .Closed { cause: .Test }) && !iroh_node.app_write(b, other, [1u8])
             assert iroh_node.app_read(b, c, mut byte) == 1 && byte == [1]
             assert left.input(mut a, 1) == .Finished
             assert iroh_node.app_read(b, c, mut byte) == 1 && byte == [2]
@@ -1727,5 +1731,46 @@ test "what was written and finished goes out though the app ends the connection 
         assert finished(true, 5_000_000_000) == ([1, 2, 3], 1, true) && timer.elapsed_ns() < 2_000_000_000
         // Nobody answers: it comes back after its time.
         assert finished(false, 200_000_000) == ([1, 2, 3], 1, true)
+    }
+}
+
+/// Six bytes have come and the other side has closed the connection, while the app has room for two at a time. What it reads, and the end.
+priv fn read_after_close(fin: bool) -> (Vec<u8>, i64, bool) needs { std.sys.Clock, std.test.Asserts } {
+    let none: (Vec<u8>, i64, bool) = ([], 9, false)
+    let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 2, per_stream: 2, total: 4, peer_bytes: 16 }) else { assert false; return none }
+    provide { QueuedOwner(hub), PumpWorker } {
+        let n = iroh_node.start(2)
+        let b = iroh_node.app_open()
+        let h = iroh_node.app_attach(b, n)
+        let .Some(p) = hub.pump(n) else { assert false; return none }
+        let routes = Routes.new(p)
+        let c = bquic.synthetic(move [1, 2, 3, 4, 5, 6], 100, false)
+        defer c.release()
+        c.input_closed = fin
+        let stream = bquic.sample(1)
+        let .Some(_) = routes.incoming(n, .Qr, stream) else { assert false; return none }
+        let conn = iroh_node.app_accept(b, h, 0)
+        assert routes.event(mut c, .Readable { stream }) && routes.event(mut c, .Closed { cause: .Test })
+        let refused = !iroh_node.app_write(b, conn, [9u8])
+        let (got, out): (Vec<u8>, Vec<u8>) = ([], [0, 0, 0, 0])
+        let last: i64 = 1
+        for _ in 0..8 {
+            routes.drain()
+            last = iroh_node.app_read(b, conn, mut out)
+            if last <= 0 { break }
+            for i in 0..last.cast_unsigned() { got.push(out[i]) }
+        }
+        iroh_node.app_end(b, conn)
+        assert routes.sweep().len() == 1 && routes.empty()
+        iroh_node.app_close(b)
+        (got, last, refused)
+    }
+}
+
+test "what had come before the other side closed is still read, and then its end" {
+    provide { std.sys.Host } {
+        assert read_after_close(true) == ([1, 2, 3, 4, 5, 6], 0, true)
+        // Without the stream's end it was cut off, and the app is told so.
+        assert read_after_close(false) == ([1, 2, 3, 4, 5, 6], -1, true)
     }
 }
