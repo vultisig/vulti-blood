@@ -217,6 +217,12 @@ folder, app group, keychain service and access group names, extension ids, host 
 names only, no contents), and the same list for a build of main; and the names the earlier agent's packaging
 patch sets (its diff of names only: no keys, no profiles). Putting 4420 back on a device is the owner's word to you.
 
+**main is green 658cd59e (2026-12-30, the gate session; Linux x86-64, Blood 0.0.23, libLLVM 20.1; no Mac, iPhone,
+Android or Windows was run by it).** Fast 787 of 787; slow 14 of 14; onlooker 0 of 7,720 values; files_tell 0;
+walk 489 lines, 0 wrong; steps 114, 0 places; never.py good; release gate 0 of 40 marks. Known red on it:
+`verification/check-evidence.py` (old pins; mended by the next batch). Commits on main after it (the iPhone
+packaging 4bccc3d4 among them) are not covered by this line. "pins moved" is still to come.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
