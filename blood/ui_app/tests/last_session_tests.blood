@@ -129,6 +129,7 @@ test "a help sheet that was read is kept the same way in the vault and in its de
                 s.open.stored.decoy = decoy
                 app.system.seen_help(mut s)
                 let w = app.walk.Walk.new(move s, "")
+                app.work(mut w.s)
                 w.settle()
                 assert w.s.system.help.main_help && w.s.open.stored.decoy == decoy
                 w.send(.System { msg: .Help { topic: .Vault } })
