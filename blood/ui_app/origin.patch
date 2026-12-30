@@ -1,12 +1,14 @@
 --- a/app.blood
 +++ b/app.blood
-@@ -56,8 +56,17 @@
+@@ -56,8 +56,19 @@
      priv items: Vec<ui.Effect<Msg>> = []
      /// Set by the toolkit before each `update`; read it with `Cmds.now_ns`.
      now: u64 = 0u64
 +    down_point: Option<(f32, f32)> = .None
 +    down_time: u64 = 0
 +    pressed_control: ui.Id = ui.Id.none()
++    /// True only for the immediate enabled control action from a key or accessibility press.
++    key_activation: bool = false
  }
 
 +/// The last pointer down in this scene, in window points. Keyboard
@@ -42,10 +44,27 @@
      sink
  }
 
-@@ -2911,4 +2917,6 @@
+@@ -1751,4 +1757,5 @@
+ /// and prepares `w.draft` for `draw(app, mut w.draft)`.
+ fn dispatch_commit<Msg>(mut w: ui.Scene<Msg>, move sink: ui.Cmds<Msg>) {
++    sink.key_activation = false
+     drain_sink(mut sink, mut w.cmd_pending)
+     w.cmd_buf = move sink
+@@ -2911,4 +2918,6 @@
      drop_stashed(mut w)
      w.input_pending_msg.clear()
 +    if ev is ui.Input.Down { x, y } { ui.remember_down(mut w, .Some((x, y))) }
 +    if ev is ui.Input.Key { .. } { ui.remember_down(mut w, .None) }
      w.input_pending_grip = .None
      if ev is ui.Input.Key { .. } { w.key_handled = false }
+@@ -4276,2 +4285,3 @@
+                     if take_pick_msg(mut w, p) is .Some(msg) {
++                        w.cmd_buf.key_activation = true
+                         return (.Idle, .Send { msg: move msg })
+@@ -4549,5 +4559,5 @@
+             let act: InputAction<Msg> = if w.control(id) is .Some(p) {
+                 match take_pick_msg(mut w, p) {
+-                    .Some(msg) => .Send { msg: move msg }
++                    .Some(msg) => { w.cmd_buf.key_activation = true; .Send { msg: move msg } }
+                     .None => .Done
+                 }

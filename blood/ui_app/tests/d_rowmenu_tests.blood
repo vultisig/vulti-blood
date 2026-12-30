@@ -188,6 +188,13 @@ fn keyboard_files(mut w: app.walk.Walk) {
         assert !w.scene.focused().is_none() && w.scene.focused() != folder
         input(mut w, .Key { key: .Home })
         assert w.scene.focused() == folder && w.s.items.folder.is_empty() && w.s.path.is_empty()
+        input(mut w, .Key { key: .Enter })
+        assert w.s.items.folder == "Taxes"
+        let back = ui.Id.none()
+        for n in w.tree() { if n.text == "Back to Files" { back = ui.Id { bits: n.id } } }
+        assert !back.is_none() && w.scene.focused() == back
+        input(mut w, .Activate { id: back })
+        assert w.s.items.folder.is_empty() && w.scene.focused() == folder
     }
     w.s.words.os = original
     w.draw()

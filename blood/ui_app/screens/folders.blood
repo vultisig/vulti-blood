@@ -88,13 +88,38 @@ fn turn_files(mut s: App, revision: u64, forward: bool, mut c: ui.Cmds<Msg>) {
     }
 }
 
+fn App.file_keyboard(s: App) -> bool {
+    s.words.os.desktop() && !s.big && !s.in_flow() && s.no_panel() &&
+        s.window && s.open.there() && s.items.files && !s.sharing.with_me_on && !s.center_search() &&
+        s.row_accessible() && s.items.rows.carry.is_empty()
+}
+
+fn App.file_button(s: App, p: FileSlice, name: str) -> ui.Id {
+    let key = file_scroll_key(p.pages, s.items.file_revision)
+    let rows = s.base().child("list").child("mid").child("in").child(key).child("rows").child("rows")
+    rows.child(name).child("open").child("do")
+}
+
+// The old control may disappear on return. Resolve its full path in the
+// new visible page, never the position it used to occupy.
+fn focus_folder(s: App, previous: str, mut c: ui.Cmds<Msg>) {
+    if !s.file_keyboard() || previous == s.items.folder { return }
+    if !previous.is_empty() && app.b.parent(previous) == s.items.folder {
+        let t = s.items.tree
+        let p = file_slice(t.folders.len(), t.files.len(), s.items.file_batch)
+        for n in p.folder_start..p.folder_end {
+            if t.folders[n].0 == previous { c.focus(s.file_button(p, "folder-$previous")); return }
+        }
+    } else if !s.items.folder.is_empty() && app.b.parent(s.items.folder) == previous {
+        let over = s.base().child("list").child("mid").child("in").child("over")
+        c.focus(over.child("pills").child("in").child("one").child("where").child("upto").child("up").child("do"))
+    }
+}
+
 // Arrow keys move between the actual buttons on the current page, including
 // across the folder/file boundary. Only the pager changes the visible page.
 fn file_hop(s: App, revision: u64, of: RowOf, to: Hop, mut c: ui.Cmds<Msg>) {
-    if !s.words.os.desktop() || revision != s.items.file_revision ||
-        s.big || s.in_flow() || !s.no_panel() ||
-        !s.window || !s.open.there() || !s.items.files || s.sharing.with_me_on || s.center_search() ||
-        !s.row_accessible() || !s.items.rows.carry.is_empty() { return }
+    if revision != s.items.file_revision || !s.file_keyboard() { return }
     let t = s.items.tree
     let folders = t.folders.len()
     let p = file_slice(folders, t.files.len(), s.items.file_batch)
@@ -134,9 +159,7 @@ fn file_hop(s: App, revision: u64, of: RowOf, to: Hop, mut c: ui.Cmds<Msg>) {
     if target == from { return }
     let name = if target < folders { "folder-${t.folders[target].0}" }
         else { "file-${s.open.contents.entries[t.files[target - folders]].id}" }
-    let key = file_scroll_key(p.pages, revision)
-    let rows = s.base().child("list").child("mid").child("in").child(key).child("rows").child("rows")
-    c.focus(rows.child(name).child("open").child("do"))
+    c.focus(s.file_button(p, name))
 }
 
 fn turn_file_page(mut items: app.items.State, revision: u64, forward: bool) -> bool {

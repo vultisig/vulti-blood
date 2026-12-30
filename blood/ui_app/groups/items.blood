@@ -393,7 +393,13 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .Files { on } => { app.first_files(mut s.items); s.items.files = on; s.end_search(mut c) }
         .FileHop { revision, of, to } => app.file_hop(s, revision, of, to, mut c),
         .FileTurn { revision, forward } => app.turn_files(mut s, revision, forward, mut c),
-        .Folder { path } => if path.is_empty() || s.items.tree.all.contains(path) { app.first_files(mut s.items); s.items.folder = path; s.fill() },
+        .Folder { path } => if path.is_empty() || s.items.tree.all.contains(path) {
+            let focus: Option<(str, str)> = if c.key_activation && s.file_keyboard() { .Some((s.items.folder.clone(), path.clone())) } else { .None }
+            app.first_files(mut s.items)
+            s.items.folder = path
+            s.fill()
+            if focus is .Some((previous, requested)) && s.items.folder == requested { app.focus_folder(s, previous, mut c) }
+        },
         .Ask { sheet } => {
             s.menu = 0
             s.close_form()
