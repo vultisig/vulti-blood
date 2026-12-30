@@ -537,3 +537,20 @@ hand with the team's development identity and the three profiles ALREADY on this
 --strict` passes. Version 26.6 build 42; 27,167,009 bytes with both extensions. NOT installed: the owner's yes is
 asked now. Open before it replaces the app: it is LOWER than the installed 26.45 (4420); and whether main's build
 finds the installed app's vault folder is not known (main has no "26.45" or "4420" anywhere: which source made it?).
+
+**15 (b), the rest.** `reports/handoff/ios/watch-phone-2.md`, commit 000852dd, on be1f9cec with compiler 0.0.25 and the std of
+cab85ffb9. `build.sh sim` and `device` (unsigned): 0 errors, 0 warnings; 13,569,968 and 13,668,216 bytes; both link
+WatchConnectivity, CoreBluetooth and NearbyInteraction; the device program is minos 17.4 and leaves `WCSession`,
+`CBPeripheralManager`, `NISession` and the four `os_sync_*` to the system. The watch app (drop-in with
+`VB_BLOOD=0.0.25` on v26.9, watch simulator): BUILD SUCCEEDED, embedded as `org.vulti.blood.watch` for
+`org.vulti.blood`; both usage texts in the built app and in all 11 `InfoPlist.strings`. `check/watch.sh` 4 of 4;
+`blood test app --release` 68 of 68; WITHOUT `--release` 68 refused at the link (five `vulti_ios_watch_*` names of
+this branch and the six UIKit names main lacks too); `phone_walk` exit 0. One headless start: alive at 15 s, Blood's
+first page in red, no crash; the log has `watch: 20, 14 bytes, first 0` once.
+- **Look at before a paired run:** no second `watch: 20` follows though the system's session state arrives 0.74 s
+  later: either iOS does not call `activationDidComplete` on an unpaired simulator, or `give` had already called
+  `end` (`view.handle` 0) and every later `put` is dropped silently.
+- Size: main's build is 13,569,536, the branch 432 bytes more, but main is 177 commits past the branch: not a true
+  with and without. `WatchSeam.o` is 32,736 bytes.
+- The branch's report says "std of f29d7ce1", a toolkit commit; the std that works is the fork's cab85ffb9.
+- NOT done: the paired simulators (step 5), a device watch app, anything signed or on a device.
