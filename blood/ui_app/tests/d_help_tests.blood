@@ -98,11 +98,21 @@ test "desktop first launch shows both opening captions above the fixed button" {
         w.send(.System { msg: .Help { topic } })
         w.draw()
         let .Some(button) = w.frame("Got it") else { assert false; return }
+        let panel = w.s.view_root.child("help").child("panel")
+        let art = panel.child("in").child("center").child("back").child("picture")
+        let .Some(pic) = w.scene.rect_of(art) else { assert false; return }
+        assert pic.w == app.sketch.WIDTH && pic.h == app.sketch.HEIGHT
+        assert std.f32.abs(pic.x + pic.w/2.0 - 320.0) < 1.0
         let all = topic.panels(w.s.words)
         for i in 0..2 {
             let .Some(line) = w.frame(all[i].0) else { assert false; return }
             assert line.h > 0.0 && line.y + line.h <= button.y - 16.0
         }
+        w.s.still = true
+        w.draw()
+        let first = panel.child("in").index(0).child("back").child("picture")
+        let .Some(still) = w.scene.rect_of(first) else { assert false; return }
+        assert still.w == pic.w && still.h == pic.h && still.x == pic.x
     }
 }
 

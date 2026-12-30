@@ -221,10 +221,12 @@ pub fn hint_help(s: app.App, mut v: ui.View<app.Msg>, key: str, text: str, t: To
 fn explain(s: app.App, mut v: ui.View<app.Msg>, t: Topic, width: f32, c: app.look.Ink) {
     let panels = t.panels(s.words)
     let back = v.style(ui.Style { bg: .Some(c.card), radius: 18.0, clip_children: true })
+    let capped = s.words.os.desktop() && t == .HowItWorks
     if s.still {
+        let card: ui.Sizing = if capped { .Fixed { pt: width } } else { .Fill }
         for i in 0..panels.len() {
             v.col_ix(i, ui.Box { gap: 8.0, align: .Center }) { mut v =>
-                v.col("back", ui.Box { style: back }) { mut v => app.sketch.show(mut v, "picture", panels[i].1.drawn(s.words, c, s.dark), app.sketch.WIDTH, app.sketch.HEIGHT, width) }
+                v.col("back", ui.Box { style: back, w: card }) { mut v => app.sketch.show(mut v, "picture", panels[i].1.drawn(s.words, c, s.dark), app.sketch.WIDTH, app.sketch.HEIGHT, width) }
                 app.look.middle(mut v, "line", panels[i].0, app.look.CALLOUT, ui.FACE_REGULAR, c.text)
             }
         }
@@ -233,10 +235,11 @@ fn explain(s: app.App, mut v: ui.View<app.Msg>, t: Topic, width: f32, c: app.loo
     let play = s.system.help.play
     let at = std.num.min(play.panel, panels.len() - 1)
     let phase = if play.running() { play.elapsed.to_f32() / STEP_NS.to_f32() } else { 1.0 }
-    v.col("back", ui.Box { style: back, w: .Fixed { pt: width } }) { mut v =>
-        let art = panels[at].1.drawn(s.words, c, s.dark, phase)
-        app.sketch.show(mut v, "picture", art, app.sketch.WIDTH, app.sketch.HEIGHT, width)
-    }
+    let art = panels[at].1.drawn(s.words, c, s.dark, phase)
+    if capped {
+        // The capped drawing is narrower than the scroll content on wide desktops.
+        v.row("center", ui.Box { w: .Fill, justify: .Center }) { mut v => help_picture(mut v, art, width, back) }
+    } else { help_picture(mut v, art, width, back) }
     v.col("steps", ui.Box { gap: 4.0, w: .Fill }) { mut v =>
         for i in 0..panels.len() {
             let active = at == i
@@ -256,6 +259,12 @@ fn explain(s: app.App, mut v: ui.View<app.Msg>, t: Topic, width: f32, c: app.loo
             v.describe_name(panels[i].0)
             if active { v.describe(ui.SELECTABLE | ui.SELECTED, "") }
         }
+    }
+}
+
+fn help_picture(mut v: ui.View<app.Msg>, art: app.sketch.Sketch, width: f32, back: ui.StyleId) {
+    v.col("back", ui.Box { style: back, w: .Fixed { pt: width } }) { mut v =>
+        app.sketch.show(mut v, "picture", art, app.sketch.WIDTH, app.sketch.HEIGHT, width)
     }
 }
 
