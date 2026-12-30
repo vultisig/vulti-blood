@@ -1,4 +1,4 @@
-/// The desktop's own file dialogs and its dark setting, by the portal (org.freedesktop.portal.Desktop): GNOME's, KDE's or GTK's, whichever the person has.
+/// The desktop's own file dialogs and appearance settings, by the portal (org.freedesktop.portal.Desktop): GNOME's, KDE's or GTK's, whichever the person has.
 namespace linux_shell.portal
 
 const NAME: str = "org.freedesktop.portal.Desktop"
@@ -145,8 +145,45 @@ pub fn dark(mut b: dbus.bus.Bus) -> Option<bool> needs { std.os.Libc, std.sys.Ne
     .None
 }
 pub fn listen(mut b: dbus.bus.Bus) -> bool needs { std.os.Libc, std.sys.Net, std.sys.Clock } { try { b.listen("type='signal',interface='$SETTINGS',member='SettingChanged',arg0='org.freedesktop.appearance'")?; true } catch { _ => false } }
-pub fn changed(m: dbus.wire.Message) -> Option<bool> {
-    if m.interface != SETTINGS || m.member != "SettingChanged" { return .None }
-    if m.at(1) is .Some(k) { if k.text() != "color-scheme" { return .None } }
-    if m.at(2) is .Some(v) { .Some(v.whole() == .Some(1)) } else { .None }
+
+// Match UI_LOOK_DARK and UI_LOOK_REDUCE_MOTION in the toolkit. A partial
+// update must not clear the other setting. Unknown numeric values indicate
+// no preference, while unexpected value types do not change the setting.
+const APPEARANCE: str = "org.freedesktop.appearance"
+const DARK: u64 = 1
+const STILL: u64 = 2
+
+fn update(bits: u64, key: str, value: dbus.wire.Value) -> Option<u64> {
+    let .U32 { v } = value.plain() else { return .None }
+    let mask = match key { "color-scheme" => DARK, "reduced-motion" => STILL, _ => return .None }
+    .Some(if v == 1 { bits | mask } else { bits & ~mask })
+}
+
+fn settings(r: dbus.wire.Message, bits: u64) -> Option<u64> {
+    let values = r.at(0)?.at(APPEARANCE)?
+    let next: Option<u64> = .None
+    for key in ["color-scheme", "reduced-motion"] {
+        if values.at(key) is .Some(v) {
+            if update(next ?? bits, key, v) is .Some(n) { next = .Some(n) }
+        }
+    }
+    next
+}
+
+/// Read both preferences in one call, including before opening the window.
+pub fn appearance(mut b: dbus.bus.Bus, bits: u64) -> Option<u64> needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    let call = linux_shell.ask.to(NAME, PATH, "$SETTINGS.ReadAll", [.Array { of: "s", items: [dbus.wire.text(APPEARANCE)] }])
+    match move try b.call(move call, 3000) {
+        .Ok(r) => return settings(r, bits)
+        .Err(e) => if e.name() != "org.freedesktop.DBus.Error.UnknownMethod" { return .None }
+    }
+    // Keep the existing single-setting fallback for limited portals.
+    let d = dark(mut b)?
+    .Some(if d { bits | DARK } else { bits & ~DARK })
+}
+
+pub fn changed(m: dbus.wire.Message, bits: u64) -> Option<u64> {
+    if m.kind != .Signal || m.interface != SETTINGS || m.member != "SettingChanged" { return .None }
+    if m.at(0)?.text() != APPEARANCE { return .None }
+    update(bits, m.at(1)?.text(), m.at(2)?)
 }

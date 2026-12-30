@@ -70,3 +70,41 @@ test "Linux accepts mixed-case local file schemes and localhost without folding 
         assert path_of(bad).is_none()
     }
 }
+
+fn appearance_packet(move prefs: Vec<(str, dbus.wire.Value)>) -> dbus.wire.Message {
+    let pair: Vec<dbus.wire.Value> = [dbus.wire.text(APPEARANCE), dbus.wire.table(move prefs)]
+    dbus.wire.Message { kind: .Return, serial: 3, reply_to: 1, body: [.Array { of: "{sa{sv}}", items: [.Entry { pair: move pair }] }] }
+}
+
+test "Linux applies both portal appearance settings without clearing omitted preferences" {
+    let packet = appearance_packet([("color-scheme", .U32 { v: 1 }), ("reduced-motion", .U32 { v: 1 })])
+    let bytes = dbus.wire.pack(packet)
+    let r = dbus.wire.unpack(bytes.view_of())?
+    assert settings(r, 0) == .Some(3)
+    assert settings(appearance_packet([("color-scheme", .U32 { v: 2 })]), 3) == .Some(2)
+    assert settings(appearance_packet([("reduced-motion", .U32 { v: 1 })]), 1) == .Some(3)
+    assert settings(appearance_packet([("reduced-motion", .U32 { v: 9 })]), 3) == .Some(1)
+    assert settings(appearance_packet([("reduced-motion", .Bool { v: true })]), 1).is_none()
+    assert settings(appearance_packet([]), 3).is_none()
+}
+
+fn setting(key: str, n: u32) -> dbus.wire.Message {
+    dbus.wire.Message { kind: .Signal, serial: 4, path: PATH, interface: SETTINGS, member: "SettingChanged",
+        body: [dbus.wire.text(APPEARANCE), dbus.wire.text(key), dbus.wire.variant(.U32 { v: n })] }
+}
+
+test "Linux live changes preserve dark mode and reduced motion independently" {
+    let bytes = dbus.wire.pack(setting("reduced-motion", 1))
+    assert changed(dbus.wire.unpack(bytes.view_of())?, 1) == .Some(3)
+    assert changed(setting("color-scheme", 0), 3) == .Some(2)
+    assert changed(setting("color-scheme", 1), 2) == .Some(3)
+    assert changed(setting("reduced-motion", 0), 3) == .Some(1)
+    assert changed(setting("contrast", 1), 3).is_none()
+    let other = setting("reduced-motion", 1)
+    other.body[0] = dbus.wire.text("org.example.unrelated")
+    assert changed(other, 1).is_none()
+    let wrong = setting("color-scheme", 0)
+    wrong.kind = .Call
+    assert changed(wrong, 3).is_none()
+    assert changed(dbus.wire.Message { kind: .Signal, interface: SETTINGS, member: "SettingChanged" }, 3).is_none()
+}
