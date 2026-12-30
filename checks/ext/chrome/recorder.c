@@ -6,7 +6,6 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/un.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 static int all(int fd, char *b, size_t n, int out) {
@@ -30,7 +29,9 @@ int main(int c, char **v) {
     int s = socket(AF_UNIX, SOCK_STREAM, 0);
     if (connect(s, (struct sockaddr *)&a, sizeof a)) return 3;
     pid_t p = fork();
-    if (p == 0) { dup2(in[0], 0); dup2(back[1], 1); close(in[0]); close(in[1]); close(back[0]); close(back[1]); close(s); execv(v[2], v + 2); _exit(4); }
+    if (p < 0) return 5;
+    /* The process that the browser started becomes the helper, and this work is done in the other: the app looks at who started the helper. */
+    if (p > 0) { dup2(in[0], 0); dup2(back[1], 1); close(in[0]); close(in[1]); close(back[0]); close(back[1]); close(s); execv(v[2], v + 2); _exit(4); }
     close(in[0]); close(back[1]);
     for (uint32_t n;;) {
         char *b = frame(0, &n);
@@ -39,7 +40,5 @@ int main(int c, char **v) {
         if ((b = frame(back[0], &n)) == NULL || !tell(s, 'R', b, n) || !all(1, b + 1, (size_t)n + 4, 1)) break;
         free(b);
     }
-    close(in[1]);
-    int st; waitpid(p, &st, 0);
-    return WIFEXITED(st) ? WEXITSTATUS(st) : 5;
+    return 0;
 }

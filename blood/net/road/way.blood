@@ -28,29 +28,30 @@ pub linear struct Way {
 struct To { address: str, port: u16, node: u64, conn: u64, far: u64, limit: u64 }
 
 /// What the threads get.
-linear struct Ends { net: libtailcat.Net, far: u64, node: u64, events: std.sync.Sink<Event>, out: std.sync.Receiver<Vec<u8>>, shut: std.sync.Sink<Vec<u8>>, stop: std.sync.Shared<std.sync.Mutex<Stop>>, address: str, port: u16, limit: u64 }
+linear struct Ends { net: libtailcat.Net, far: u64, node: u64, events: std.sync.Sink<Event>, out: std.sync.Receiver<Vec<u8>>, shut: std.sync.Sink<Vec<u8>>, stop: std.sync.Shared<std.sync.Mutex<Stop>>, address: str, port: u16, limit: u64, wake: Vec<std.sys.Waker> }
 
 /// Dials; `Open` or `Over` comes later. SECRET: the address.
-pub fn Way.call(net: libtailcat.Net, address: str, port: u16) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { begun(net, To { address: address.clone(), port, node: 0, conn: 0, far: 0, limit: 25_000 }) }
+pub fn Way.call(net: libtailcat.Net, address: str, port: u16, move wake: Vec<std.sys.Waker>) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { begun(net, To { address: address.clone(), port, node: 0, conn: 0, far: 0, limit: 25_000 }, move wake) }
 
 /// The same with less patience: given up after `limit` ms.
-pub fn Way.call_within(net: libtailcat.Net, address: str, port: u16, limit: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { begun(net, To { address: address.clone(), port, node: 0, conn: 0, far: 0, limit }) }
+pub fn Way.call_within(net: libtailcat.Net, address: str, port: u16, limit: u64, move wake: Vec<std.sys.Waker>) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { begun(net, To { address: address.clone(), port, node: 0, conn: 0, far: 0, limit }, move wake) }
 
 /// The same over a connection that was accepted. It is this way's to close.
-pub fn Way.answer(net: libtailcat.Net, conn: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { begun(net, To { address: "", port: 0, node: 0, conn, far: 0, limit: 0 }) }
+pub fn Way.answer(net: libtailcat.Net, conn: u64, move wake: Vec<std.sys.Waker>) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { begun(net, To { address: "", port: 0, node: 0, conn, far: 0, limit: 0 }, move wake) }
 
 /// By iroh, from this node: `kind` is `second.QR` or `SYNC`. SECRET: the address, `vn...`.
-pub fn Way.far(net: libtailcat.Net, b: u64, node: u64, address: str, kind: u8, limit: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { begun(net, To { address: address.clone(), port: kind.to_u16(), node, conn: 0, far: b, limit }) }
+pub fn Way.far(net: libtailcat.Net, b: u64, node: u64, address: str, kind: u8, limit: u64, move wake: Vec<std.sys.Waker>) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { begun(net, To { address: address.clone(), port: kind.to_u16(), node, conn: 0, far: b, limit }, move wake) }
 
 /// The same over one of iroh's that was accepted.
-pub fn Way.far_answer(net: libtailcat.Net, b: u64, conn: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { begun(net, To { address: "", port: 0, node: 0, conn, far: b, limit: 0 }) }
+pub fn Way.far_answer(net: libtailcat.Net, b: u64, conn: u64, move wake: Vec<std.sys.Waker>) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { begun(net, To { address: "", port: 0, node: 0, conn, far: b, limit: 0 }, move wake) }
 
-fn begun(net: libtailcat.Net, move to: To) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
+/// `wake`: who is to look when `next` has something; one at most.
+fn begun(net: libtailcat.Net, move to: To, move wake: Vec<std.sys.Waker>) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     let events = std.sync.Channel.new<Event>(0)
     let out = std.sync.Channel.new<Vec<u8>>(0)
     let stop = std.sync.Shared.new_mutex<Stop>(Stop { token: 0, far: to.far, conn: to.conn, asked: false, now: false, said: "" })
     let runner = Vec.new_linear<std.sys.Thread<()>>()
-    let e = Ends { net, far: to.far, node: to.node, events: events.sink(), out: out.with_receiver({ r => r.share() }), shut: out.sink(), stop: stop.share(), address: to.address, port: to.port, limit: to.limit }
+    let e = Ends { net, far: to.far, node: to.node, events: events.sink(), out: out.with_receiver({ r => r.share() }), shut: out.sink(), stop: stop.share(), address: to.address, port: to.port, limit: to.limit, wake }
     match move std.sys.Thread.spawn(move e, std.sys.Thread.Options { name: .Some("way") }, { move e => run(move e) }) {
         .Ok(t) => runner.push_linear(t),
         .Err(bad) => {
@@ -111,9 +112,12 @@ pub fn Way.close(move w: Way) {
 
 // ---- on threads
 
+fn Ends.rouse(e: Ends) { for w in e.wake { w.wake() } }
+
 fn Ends.gone(move e: Ends) {
-    let Ends { events, out, shut, stop, address, .. } = move e
+    let Ends { events, out, shut, stop, address, wake, .. } = move e
     std.text.zeroize(mut address)
+    Vec.drain_with(move wake) { move w => { w.wake(); w.release() } }
     events.release()
     out.release()
     shut.release()
@@ -148,6 +152,7 @@ fn run(move e: Ends) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.R
             if late { fail libtailcat.cancelled() }
         }
         let _ = e.events.try_send(.Open)
+        e.rouse()
         talk(e, conn)
     } catch { b => {
         // "context deadline exceeded: why". No address and no key is in it.
@@ -218,7 +223,7 @@ fn read_all(e: Ends, conn: u64) -> i32 needs { std.sys.Clock, std.sys.Random, ro
             fail why
         } }
         match move e.events.try_send(.Frame { bytes: move b }) {
-            .Ok(_) => {},
+            .Ok(_) => e.rouse(),
             .Err(back) => {
                 // Closed meanwhile: it comes back.
                 match move back { .Closed { item } => wiped(move item), .Full { item } => wiped(move item) }

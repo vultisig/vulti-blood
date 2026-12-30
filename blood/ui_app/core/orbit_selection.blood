@@ -190,6 +190,8 @@ pub layer Mounted(routes: std.sync.Shared<std.sync.Mutex<Mount>>): app.device.Di
         provide { Two(a, g) } { app.device.Disk.alone(name) { f() } }
     }
     fn moved() { let h = snapshot(routes); if h.suffix.is_empty() { drop_moved(h.own, h.group) } }
+    fn strays() -> Vec<str> { strays_in(snapshot(routes).own) }
+    fn set_aside(to: str) -> Option<str> { let h = snapshot(routes); aside_two(h.own, h.group, to) }
     fn half_made(now: u64) -> Vec<str> {
         let (a, g) = snapshot(routes).roots("slots") ?? return []
         provide { Two(a, g) } { app.device.Disk.half_made(now) }

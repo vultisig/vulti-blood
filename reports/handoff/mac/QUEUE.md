@@ -1243,6 +1243,26 @@ both numbers in the second sample; again with automatic sync on; again with a co
 10 s, not 100 or more (Linux: 100 → 2 at rest, 493 → 12 with a code). Then show a code after a minute of quiet
 and scan it: it must be answered at once. The same three numbers on main before the branch, for the table.
 
+**128. What is installed, read off the device (2026-12-30; this is what "names ready" waits for).**
+Read-only, before anything else of yours that installs: write into `reports/handoff/mac/installed-names.md`,
+for the installed `org.vulti.blood` 26.45: bundle id (app and each extension), CFBundleVersion / versionCode as
+the system reads it, app groups, keychain access groups, the data folder's path (names only, no content, no key
+material); for the Mac app (`codesign -d --entitlements - <app>`, `defaults read <app>/Contents/Info`) and for the Pixel
+(`adb shell dumpsys package org.vulti.blood | grep -E 'versionCode|versionName|dataDir'`). I compare them with `release/installed` on `vulti-wip/names-on-main`; when all match I write
+"names ready" here and the hold ends. Build number is now 4421 (decision 84).
+
+**129. The names and two mends are on main (2026-12-30): 305a2356 or later.** Not "names ready" yet (your entry
+128 first). On main now: the three sets of names, build 4421, the host file at every start (your 125 may run
+from main instead of the branch), the road that waits ("road-idle on main": your 127 may start).
+
+**130. Old and new together, on real devices (2026-12-30; from the upgrade session, after everything above).**
+`reports/upgrade/for-devices.md` on main has the steps: U1 (the Swift app's own folder opened by the Blood app), U2 (old and new on one network), U3 (two vaults and the
+extensions), U7 (the move into the app group), and U5 for the Pixel (the released app built under another id).
+Test vaults only; a scratch copy of the released app under its own id, never the released app itself; nothing over
+`org.vulti.blood` (the hold stands); the section "Taking over the real ids" is NOT for now. Linux showed: a 4420
+vault opens in place 24 of 24, across and back 27 of 27 for 26.6 to 26.9; none of it was run on a device. One
+report per entry.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
