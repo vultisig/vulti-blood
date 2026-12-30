@@ -219,3 +219,13 @@ test "back from the picker in time the vault is open, and a lock that waits is a
     woken(mut f, app.autolock.AFTER + 30001)
     assert f.s.todo.len() == 1
 }
+
+test "left with an ask on it the vault does not stay open for ever" {
+    let f = Front {}
+    f.s.system.asking = .Some(1)
+    f.visible(false)
+    woken(mut f, app.autolock.AFTER + app.autolock.ASK)
+    assert f.s.locks == 0 && f.presence == .Deferred
+    woken(mut f, app.autolock.AFTER + app.autolock.ASK + 1)
+    assert f.s.locks == 1
+}
