@@ -529,6 +529,9 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     if how is .Other { s.items.noted = s.open.unlocked }
     s.fill()
     s.screen = .Unlocked
+    // What another device left for the next Get is older than what this unlock gives (`dropDevicePackage`, AppModel.swift:1894): a Get later would put it over
+    // the store that is made now, and find passwords that have changed since. In the decoy too, so that the files say nothing of which it was: it is sent again.
+    app.device.Disk.remove(app.beside.PACKAGE)
     // Only offer a restore after authentication. The user confirms before a merge.
     if !s.incoming.file.is_empty() {
         let id = app.backup.identifier(s.incoming.file) ?? ""
