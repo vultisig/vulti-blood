@@ -35,6 +35,22 @@ pub layer Here: nearby.Nearby needs { std.sys.Net, std.os.Libc, std.sys.Clock, s
         let_go_of(move o)
         e
     }
+    fn rests(h: u64, mut fds: Vec<i32>) -> u64 {
+        let .Some(o) = open_of(h, false) else { return 100 }
+        let ms = o.with_mutex({ mut x => {
+            let now = bonjour.live.millis()
+            let t = x.looked + LOOK_AGAIN
+            if x.events.len() > 0 { t = now }
+            for p in x.places {
+                fds.push(p.fd.borrow().raw_fd())
+                for r in p.tells { if r.next() is .Some(at) { t = std.num.min(t, at) } }
+                for b in p.looks { t = std.num.min(t, b.next()) }
+            }
+            t.saturating_sub(now)
+        } })
+        let_go_of(move o)
+        ms
+    }
     fn end(h: u64) {
         let .Some(o) = open_of(h, true) else { return }
         o.with_mutex({ mut x => clear(mut x) })
