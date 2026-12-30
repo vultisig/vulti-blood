@@ -85,7 +85,29 @@ With one relay process under all four names, about half of the runs over iroh fa
 
 **The private key** (`secrets.py`): 3 copies in memory while a node runs, whatever was dialled or lost; none after it has ended, in 3 of 3 runs. Before, 2 stayed. An array given to a call leaves a copy on the caller's stack, so `iroh_app.start` takes a slice. So does `Second.start`; the road itself was not measured.
 
+## A connection without its stream
+
+The fuzzer found it: the other side reset its stream and kept the connection. The app had lost the stream, and nobody ended the connection, which the heartbeat kept. The real iroh 1.7.0 did it 128 times to a node of ours, and after that nobody could connect.
+
+**What the real one does** (READ iroh and vulti-net, RAN beside ours): iroh itself has no limit for such a connection. Its idle time is QUIC's 30 s, and its heartbeat of 5 s keeps that from ever running out. The end comes from vulti-net, whose `Conn` is the connection and the stream in one: the app's read fails, it lets go, and the connection is closed with code 0. Who opens no stream has 15 s.
+
+**Ours now**: a connection whose stream has failed is closed with code 0 in the same turn, without a call from the app. The 15 s were there. And who only wants no more from us (STOP_SENDING) can go on speaking, as with the real one; before, that broke both halves.
+
+| `app.py given_up` (`PEER`: `checks/net/iroh`, the real iroh) | to ours before | now | to the released library |
+|---|---|---|---|
+| 140 reset their stream, one after another, and stay | 128, then refused; none ended | all 140 ended | all 140 ended |
+| then a good one | does not get in | gets in | gets in |
+| we dial one that resets | kept | ended | ended |
+| one that wants no more says 1,000 bytes | lost | come | come |
+| a good one with nothing to say | stays until the app ends it | the same | the same |
+
+`app.py`, all parts: 164 of 164. Four planted faults of this, all seen. The fuzzer's two inputs are green, its kept 1,127 and 69,000 new ones find nothing.
+
+**Tailcat has not this fault.** There the connection is the stream, and the app keeps its handle until it ends it, whatever the other side does; one that nobody has accepted yet goes by itself. RAN (`parity.py reset`): 300 connections broken off over what they were sent, at a server with room for 256, then a good one: good with Go and Blood on either side.
+
 ## Not as iroh
+
+- 128 connections at once from others, where iroh has no limit. Strangers who know the address and say nothing hold a place for 15 s each, so 128 of them at a time keep others out by this way (READ, not run). Tailcat asks for its shared key first.
 
 - A lost relay that waits for its next attempt is dialled at once on `changed`; iroh waits, up to half a minute (READ, `sleep_backoff`).
 - On `changed` iroh drops a relay connection at once if this device has lost the address it was made from. Ours asks, and notices within 0.5 to 5 s.

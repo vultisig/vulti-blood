@@ -304,6 +304,74 @@ fn export(a: &[String]) -> Any<()> {
     Ok(())
 }
 
+/// What a peer does to its stream once the other side has its first byte: `reset` its own half, `stop` the other's, both, or nothing.
+fn harm(how: &str, s: &mut iroh::endpoint::SendStream, r: &mut iroh::endpoint::RecvStream) {
+    if how == "reset" || how == "both" { let _ = s.reset(7u32.into()); }
+    if how == "stop" || how == "both" { let _ = r.stop(7u32.into()); }
+}
+
+/// `give-up ADDRESS N HOW`: N connections to `vnKEY,RELAY`, one after another; each opens its stream, waits for one byte on it, gives the
+/// stream up and keeps the connection. `take-up HOW`: tells its own address, and does that to one that comes. Both say when the other side ended the
+/// connection, and how. Then a good one is tried, unless HOW is `none`.
+async fn give_up(address: &str, n: usize, how: &str) -> Any<()> {
+    let (id, url) = address.strip_prefix("vn").and_then(|a| a.split_once(',')).ok_or("address")?;
+    let to = EndpointAddr::new(id.parse()?).with_relay_url(url.parse()?);
+    let ep = relayed(SecretKey::generate(), url).await?;
+    let mut held = vec![];
+    for i in 0..n {
+        let c = match tokio::time::timeout(std::time::Duration::from_secs(5), ep.connect(to.clone(), ALPN)).await {
+            Ok(Ok(c)) => c,
+            other => { println!("refused {i} {:?}", other.map(|r| r.map(|_| ()).map_err(|e| e.to_string()))); break }
+        };
+        let (mut s, mut r) = c.open_bi().await?;
+        s.write_all(&[0x56]).await?;
+        let mut b = [0u8; 1];
+        if tokio::time::timeout(std::time::Duration::from_secs(5), r.read_exact(&mut b)).await.is_err() { println!("silent {i}"); break }
+        harm(how, &mut s, &mut r);
+        held.push((c, s, r));
+        println!("done {i}");
+    }
+    let all = held.len();
+    let start = std::time::Instant::now();
+    let mut ended = 0;
+    for (c, ..) in &held {
+        let left = std::time::Duration::from_secs(3).saturating_sub(start.elapsed());
+        if let Ok(why) = tokio::time::timeout(left, c.closed()).await { ended += 1; if ended == 1 { println!("why {why}"); } }
+    }
+    println!("ended {ended} of {all}");
+    if how != "none" {
+        let good = async {
+            let c = ep.connect(to, ALPN).await?;
+            let (mut s, mut r) = c.open_bi().await?;
+            s.write_all(&[0x56]).await?;
+            let mut b = [0u8; 1];
+            r.read_exact(&mut b).await?;
+            Any::Ok(())
+        };
+        println!("then {}", if matches!(tokio::time::timeout(std::time::Duration::from_secs(5), good).await, Ok(Ok(()))) { "good" } else { "nobody" });
+    }
+    ep.close().await;
+    Ok(())
+}
+async fn take_up(how: &str) -> Any<()> {
+    let url = std::env::var("RELAY")?;
+    let ep = relayed(SecretKey::generate(), &url).await?;
+    println!("vn{},{url}", ep.id());
+    let c = ep.accept().await.ok_or("closed")?.await?;
+    let (mut s, mut r) = c.accept_bi().await?;
+    let mut b = [0u8; 1];
+    r.read_exact(&mut b).await?;
+    harm(how, &mut s, &mut r);
+    if how == "stop" {
+        // Its own half goes on, a second later: node.py's `pattern(1000, 9)`.
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        s.write_all(&(0..1000usize).map(|i| (i * 31 + (i >> 8) * 7 + 9) as u8).collect::<Vec<_>>()).await?;
+    }
+    match tokio::time::timeout(std::time::Duration::from_secs(8), c.closed()).await { Ok(why) => println!("ended {why}"), Err(_) => println!("kept") }
+    ep.close().await;
+    Ok(())
+}
+
 async fn run() -> Any<()> {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let is_plain = a.last().is_some_and(|x| x == "plain");
@@ -313,7 +381,9 @@ async fn run() -> Any<()> {
         Some("dial") => dial(key(&a[1])?, key(&a[2])?.public(), a[3].parse()?, is_plain).await,
         Some("export") => export(&a),
         Some("beat") => beat(key(&a[1])?, key(&a[2])?.public(), a[3].parse()?).await,
-        _ => Err("beat KEY SERVER N | serve KEY PORT WHO [plain] | dial KEY SERVER PORT [plain] | nothing".into()),
+        Some("give-up") => give_up(&a[1], a[2].parse()?, &a[3]).await,
+        Some("take-up") => take_up(&a[1]).await,
+        _ => Err("give-up ADDRESS N HOW | take-up HOW | beat KEY SERVER N | serve KEY PORT WHO [plain] | dial KEY SERVER PORT [plain] | nothing".into()),
     }
 }
 

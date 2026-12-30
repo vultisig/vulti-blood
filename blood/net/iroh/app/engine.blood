@@ -797,6 +797,17 @@ fn Engine.sweep(mut e: Engine) needs { std.sys.Clock } {
     }
 }
 
+/// A connection is there for its stream alone. When that has failed, as when the other side gave it up, the app has nothing left to end the connection
+/// by, and the heartbeat would keep it for as long as the other side answers. vulti-net's `Conn` holds both, and the connection goes with it (lib.rs 291).
+fn Engine.end_bare(mut e: Engine) needs { std.sys.Clock } {
+    for i in 0..e.dials.len_linear() {
+        if !e.dials[i].up || e.dials[i].over || !e.dials[i].routes.empty() { continue }
+        e.dials[i].over = true
+        e.dials[i].conn.disconnect(0, "", now())
+    }
+    for i in 0..e.guests.len_linear() { if e.guests[i].open && !e.guests[i].over && e.guests[i].routes.empty() { e.dismiss(i) } }
+}
+
 /// Drops connections that are over, once the app has read what they had and QUIC has nothing more to say.
 fn Engine.clear_away(mut e: Engine) needs { std.sys.Clock } {
     let i = e.dials.len_linear()
@@ -819,8 +830,13 @@ fn Engine.clear_away(mut e: Engine) needs { std.sys.Clock } {
     }
 }
 
-/// Moves bytes between the streams and the app's queues. Whether there is more to do at once.
+/// Moves bytes between the streams and the app's queues, and ends the connections whose stream that showed to be gone. Whether there is more to do at once.
 fn Engine.move_bytes(mut e: Engine) -> bool needs { std.sys.Clock } {
+    let busy = e.move_some()
+    e.end_bare()
+    busy
+}
+fn Engine.move_some(mut e: Engine) -> bool needs { std.sys.Clock } {
     let busy = false
     for i in 0..e.guests.len_linear() {
         if e.guests[i].open && e.guests[i].routes.input(mut e.endpoint, PIECE) is .Progress | .Finished { busy = true }
