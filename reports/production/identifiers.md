@@ -40,6 +40,27 @@ iPhone always has the release names, and `ios/ui_shell/check-device.sh` refuses 
 **Version, proposed (the coordinator's to confirm):** 26.46, in the released apps' line, with build number 4421:
 only the build number has to be above 4420. `release/version` on that branch says so.
 
+## Three sets of names, one function (decision 82, as the owner put it: "org.vulti.app for production and org.vulti.blood for this")
+
+`release/names.py` gives a build its set (branch `vulti-wip/names-on-main`, 58df1816; not on main yet).
+
+| | (1) Blood builds handed out now | (2) Trial: every test build | (3) Taking the released app's place |
+|---|---|---|---|
+| When | a release build (`VB_KIND=release`); every iPhone build | everything else | only with `REPLACES_RELEASED=yes`, the owner's alone (decision 74) |
+| From | the constants of `blood/ui_app/core/own_name.blood` | derived from (1) by the function | the environment: `VULTI_APP_NAME`, `VULTI_BUNDLE_ID`, `VULTI_HOST_NAME` |
+| Name, data folder | Vulti Blood | Vulti Blood Screens | Vulti |
+| App id (Mac, iPhone) | `org.vulti.blood` | `org.vulti.blood.screens` (the iPhone: as (1); its simulator has its own container) | `org.vulti.app` |
+| Shared group, service | `<team>.org.vulti.blood.shared`, `group.org.vulti.blood.shared` | `…screens.shared` | `<team>.org.vulti.shared` (Mac), `group.org.vulti.app.shared` |
+| Device-key service | `org.vulti.blood` | `org.vulti.blood.screens` (Mac) | `org.vulti.app` |
+| Safari extension | `org.vulti.blood.safari` | `…screens.safari` | `org.vulti.app.safari` |
+| Browsers' host | `com.vulti.blood.host` | `com.vulti.blood.screens.host` | `com.vulti.host` |
+| Android package | `org.vulti.blood` | `com.vulti.blood` (the manifest's own, unrenamed) | `org.vulti.app` |
+| Version | 26.46 (4421), confirmed | the same | above the released 26.9 (9) |
+
+Without the switch, `release/lib.sh` refuses the names of column (3) and `release/check.py` has the released host and
+upgrade code as marks. Sets (1) and (2) never touch the released app's data: other ids, folders, groups and package.
+(1) and (2) are kept apart by the derived names, except on the iPhone, where a device build is always (1).
+
 ## What a separate app needs
 
 | Platform | Identifier | Released app | Tree today | Proposal |
