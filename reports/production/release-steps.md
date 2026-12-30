@@ -97,10 +97,10 @@ Developer ID provisioning profile for the app and one for the AutoFill extension
 `xcrun notarytool store-credentials vulti-notary --apple-id … --team-id … --password <app-specific>` done once.
 
 1. On the Mac: `sh release/build.sh mac OUT` → `OUT/<name>.app` (signed for that Mac only), `OUT/sign/` (the
-   entitlements, the order). *Asked of the Mac agent; not run.*
+   entitlements, the order). *Runs as a rehearsal (`reports/handoff/mac/release-1.md`).*
 2. Sign inside out, make the image, notarize, staple, one command:
-   `VULTI_SECURE_TIMESTAMP=1 sh release/owner/mac-sign.sh OUT "Developer ID Application: <name> (<team>)" vulti-notary`
-   (to come with step 1; it ends with `mac/ui-shell/dmg.sh --notarize`, which submits to Apple and waits).
+   `sh release/owner/mac-sign.sh OUT "Developer ID Application: <name> (<team>)" vulti-notary APP.provisionprofile AUTOFILL.provisionprofile`
+   (written, run by nobody; it ends with `mac/ui-shell/dmg.sh --notarize`, which submits to Apple and waits).
 3. Open the stapled .dmg on another Mac; upload it.
    The Mac App Store is not prepared: the app has no App Sandbox, as the released one.
 

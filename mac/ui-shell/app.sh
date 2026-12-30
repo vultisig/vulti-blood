@@ -7,13 +7,13 @@
 # <folder>/objects with the maps beside them; same.py then has to find every function of the first the same in the second.
 # The compiler's own back end stays the usual one.
 set -eu
-here=$(cd "$(dirname "$0")" && pwd); driver=
+here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/../..; . "$vb_root/release/lib.sh"; driver=
 if [ "${1:-}" = --driver ]; then driver=1; shift; fi
 to=${1:?a folder}; shift
 mkdir -p "$to"; to=$(cd "$to" && pwd)
 "$here/../../blood/ui_app/workspace.sh" "$to/ws"
 rm -f "$to/vulti-ui" "$to/vulti-ui-driver"
-/usr/bin/clang -Oz -target arm64-apple-macos15.0 -fobjc-arc -c "$here/keys/Awake.m" -o "$to/ws/no_driver.o"
+/usr/bin/clang -Oz -target arm64-apple-macos15.0 -fobjc-arc $(vb_cflags) -c "$here/keys/Awake.m" -o "$to/ws/no_driver.o"
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_RELEASE_CC=libllvm BLOOD_CC="$here/link/clang" BLOOD_DIRECT_LD=0 VB_SHIP="$to/ws/no_driver.o"
 if [ -n "$driver" ]; then rm -rf "$to/objects"; export VB_DRIVER="$to/vulti-ui-driver" VB_MAP="$to/map" VB_OBJECTS="$to/objects"; else unset VB_DRIVER VB_OBJECTS; fi
 cd "$to/ws" && blood check app && blood build app.main --release "$@" -o "$to/vulti-ui"

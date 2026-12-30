@@ -7,16 +7,17 @@
 #     --id ID              org.vulti.blood
 #     --screens            **for the app of blood/ui_app, always**: its own name and id (blood/ui_app/core/own_name.blood); it starts in no other bundle
 #     --driver             with --screens PROGRAM has to be the one that ships (app.sh): one with the tests' driver in it is refused. This takes that one too, for a test
-#     --version V --build N   26.6 and 1
+#     --version V --build N   release/version's
 #     --helper FILE        a program for Contents/MacOS (vulti-mcp, vulti-native-host); may be given again
 #     --words FOLDER       i18n/words, packed into Resources/words.pack (blood/i18n/pack.py), with en.json as it is; --core FILE is taken and not copied: nothing reads it
 #     --extension FOLDER   the browser extension of vultisig/vulti: the copy gets the experiment's own key, name and host
 #     --icon FILE.icns
 #     --library FILE       a library of the bundle's own, for Contents/Frameworks: the app and AutoFill in one (mac/ext/one); again
 #     --plugin X.appex     a finished extension for Contents/PlugIns, signed already with its own entitlements; again
-#     --team TEAM          243DQ8379V: the prefix of the app and keychain groups
+#     --team TEAM          the prefix of the app and keychain groups: own_name.blood's TEAM; in a release build VULTI_TEAM
 #     --sign IDENTITY      a certificate's hash or name; "-" signs for this Mac only (the default)
 #     --profile FILE       a provisioning profile for ID. Only with it does the app get its keychain group and AutoFill
+#     --entitlements FILE  the whole entitlements, with what only a profile allows, for whoever signs the finished bundle later (release/mac.sh)
 #     --links              the app claims otpauth: links, as the released app does: **on the owner's word alone**
 #     --no-files           with --screens "Open With" and the Dock offer files to the app, as the released app's (the owner, decision 44): this leaves that out.
 #     --exports            the app takes what another exports: Passwords > Export to app (NSUserActivityTypes). It then stands in the person's list there,
@@ -29,8 +30,10 @@ set -eu
 timestamp=--timestamp=none
 if [ "${VULTI_SECURE_TIMESTAMP:-0}" = 1 ]; then timestamp=--timestamp; fi
 die() { echo "bundle: $*" >&2; exit 1; }
-name="Vulti Blood"; id=org.vulti.blood; version=26.6; build=1; team=243DQ8379V; sign=-; dosign=1; claim=0; exports=; files=; screens=0; driver=0
-exe= out= words= core= extension= icon= profile=
+vb_root=$(cd "$(dirname "$0")/../.." && pwd); . "$vb_root/release/lib.sh"
+# The version and build number: release/version. The team: the lab's in a test build; in a release build VULTI_TEAM, and no other.
+name="Vulti Blood"; id=org.vulti.blood; version=$VB_VERSION; build=$VB_BUILD; team=$("$(dirname "$0")/own-name.sh" TEAM); sign=-; dosign=1; claim=0; exports=; files=; screens=0; driver=0
+entfile= exe= out= words= core= extension= icon= profile=
 lists=$(mktemp -d); trap 'rm -rf "$lists"' EXIT; : > "$lists/helpers"; : > "$lists/plugins"; : > "$lists/libraries"
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -41,13 +44,13 @@ while [ $# -gt 0 ]; do
         --no-files) files=0; shift; continue ;;
         --driver) driver=1; shift; continue ;;
         --screens) screens=1; name=$("$(dirname "$0")/own-name.sh" NAME); id=$("$(dirname "$0")/own-name.sh" ID); shift; continue ;;
-        --exe|--out|--name|--id|--version|--build|--helper|--words|--core|--extension|--icon|--plugin|--library|--team|--sign|--profile) [ $# -ge 2 ] || die "$1 needs a value" ;;
+        --exe|--out|--name|--id|--version|--build|--helper|--words|--core|--extension|--icon|--plugin|--library|--team|--sign|--profile|--entitlements) [ $# -ge 2 ] || die "$1 needs a value" ;;
         *) die "unknown option $1" ;;
     esac
     case "$1" in
         --exe) exe=$2 ;; --out) out=$2 ;; --name) name=$2 ;; --id) id=$2 ;; --version) version=$2 ;; --build) build=$2 ;;
         --words) words=$2 ;; --core) core=$2 ;; --extension) extension=$2 ;; --icon) icon=$2 ;; --team) team=$2 ;;
-        --sign) sign=$2 ;; --profile) profile=$2 ;;
+        --sign) sign=$2 ;; --profile) profile=$2 ;; --entitlements) entfile=$2 ;;
         --helper) echo "$2" >> "$lists/helpers" ;; --plugin) echo "$2" >> "$lists/plugins" ;; --library) echo "$2" >> "$lists/libraries" ;;
     esac
     shift 2
@@ -62,10 +65,12 @@ X
 fi
 [ -n "$out" ] || die "--out is needed"
 # The experiment's identity only (reports/handoff/mac/APP-IDENTITY.md).
-case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "id $id is not the experiment's" ;; esac
-case "$name" in "Vulti Blood"|"Vulti Blood "*) ;; *) die "the name must begin with Vulti Blood" ;; esac
+# In a release build the names are the environment's, and release/lib.sh has refused a lab's and the released app's.
+vb_release || case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "id $id is not the experiment's" ;; esac
+vb_release || case "$name" in "Vulti Blood"|"Vulti Blood "*) ;; *) die "the name must begin with Vulti Blood" ;; esac
+if vb_release; then [ $screens = 1 ] && [ $driver = 0 ] || die "a release build is of the app of the screens, without the driver"; fi
 case "$name$version$build$team" in *[!A-Za-z0-9.\ ]*) die "a name, version or team has a character that is not allowed" ;; esac
-[ "$team" != 5BP27CHH4Y ] || die "that is the real app's team"
+vb_release || [ "$team" != 5BP27CHH4Y ] || die "that is the real app's team"
 elsewhere() { case "$1/" in /Applications/*|"${HOME:-/nowhere}/Applications/"*) die "not in an Applications folder" ;; esac; }
 elsewhere "$out"; mkdir -p "$out"; out=$(cd "$out" && pwd -P); elsewhere "$out"
 [ $dosign = 0 ] || [ "$(uname -s)" = Darwin ] || die "signing needs a Mac: use --no-sign"
@@ -143,12 +148,12 @@ cat > "$c/Info.plist" <<P
     <key>CFBundleVersion</key><string>$build</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
-    <key>NSBonjourServices</key><array><string>_vultiblood._tcp</string><string>_vbuitest._tcp</string></array>
+    <key>NSBonjourServices</key><array><string>_vultiblood._tcp</string>$(vb_release || echo "<string>_vbuitest._tcp</string>")</array>
     <key>NSCameraUsageDescription</key><string>Scan a pairing code or take a photo to add to Files.</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSLocalNetworkUsageDescription</key><string>Vulti Blood talks to your phones on this network.</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
-$(if [ -n "$profile" ]; then
+$(if [ -n "$profile" ] || vb_release; then     # a release build is finished here and signed with its profile later: Info.plist is not touched again
     echo "    <key>VultiAppGroup</key><string>$group</string>"
     echo "    <key>VultiSharedKeychainGroup</key><string>$group</string>"
 fi)
@@ -160,22 +165,24 @@ printf 'APPL????' > "$c/PkgInfo"
 # The entitlements. Without a profile macOS kills a program at its start for claiming the restricted ones (the keychain
 # group, AutoFill), so they are left out, and keys go to the login keychain, as in first-build-signed.md.
 ent="$out/$name.entitlements"
-{
+entitlements() { # PROFILE, or nothing
     echo '<?xml version="1.0" encoding="UTF-8"?>'
     echo '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">'
     echo '<plist version="1.0"><dict>'
     echo '    <key>com.apple.security.device.camera</key><true/>'
-    if [ -n "$profile" ]; then
+    if [ -n "$1" ]; then
         echo "    <key>com.apple.security.application-groups</key><array><string>$group</string></array>"
     fi
-    if [ -n "$profile" ]; then
+    if [ -n "$1" ]; then
         echo "    <key>com.apple.application-identifier</key><string>$team.$id</string>"
         echo "    <key>com.apple.developer.team-identifier</key><string>$team</string>"
         echo "    <key>keychain-access-groups</key><array><string>$team.$id</string><string>$group</string></array>"
         echo '    <key>com.apple.developer.authentication-services.autofill-credential-provider</key><true/>'
     fi
     echo '</dict></plist>'
-} > "$ent"
+}
+entitlements "$profile" > "$ent"
+[ -z "$entfile" ] || { entitlements whole > "$entfile"; [ "$(uname -s)" != Darwin ] || plutil -lint -s "$entfile"; }
 [ -z "$profile" ] || cp "$profile" "$c/embedded.provisionprofile"
 
 # Before anything is signed, and on any machine: a bundle that has the real app's host or extension in it does not stay.
@@ -193,7 +200,10 @@ fi
 # Without the symbols of functions, which only a debugger reads: a trap still says where it was. The programs given stay as they are.
 for f in "$c/MacOS"/* "$c/Frameworks"/*; do [ ! -f "$f" ] || strip -x "$f"; done
 # From the inside out: the libraries first. macOS loads one only into a program of the same team, so with "-" for a certificate the app with one does not start.
-while read -r l; do codesign --force --options runtime "$timestamp" --sign "$sign" "$c/Frameworks/$(basename "$l")"; done < "$lists/libraries"
+# Its identifier is said: signed with "-", a name without a dot gets a number of codesign's own behind it.
+while read -r l; do
+    f=$(basename "$l" .dylib); codesign --force --options runtime "$timestamp" --sign "$sign" --identifier "$id.$(echo "${f#lib}" | tr _ -)" "$c/Frameworks/$(basename "$l")"
+done < "$lists/libraries"
 # The helpers' identifiers are what the app's socket check asks for; the extensions keep theirs.
 while read -r h; do
     f=$(basename "$h"); codesign --force --options runtime "$timestamp" --sign "$sign" --identifier "org.vulti.blood.${f#vulti-}" "$c/MacOS/$f"

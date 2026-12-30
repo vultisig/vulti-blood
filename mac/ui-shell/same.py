@@ -9,6 +9,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 seam = "_vulti_app_words"      # the one place where they part: who answers it
+# The one body that ships and is not in the program with the driver: keys/Awake.m is compiled into no_driver.o (app.sh). No walk runs it: it is told, not compared.
+ships_alone = ("no_driver.o", "+[VBAwake vbPairingDisplay:]")
 def signed(v, bits): return v - (1 << bits) if v >> (bits - 1) else v
 
 class Program:
@@ -112,7 +114,7 @@ def object_of(name):
     return objects[name]
 same, bad, apart = 0, [], []
 for k, v in FA.items():
-    if k[1] == seam: continue
+    if k[1] == seam or k == ships_alone and k not in FB: continue
     w = FB.get(k, []); o = object_of(k[0])
     if len(v) != len(w): bad.append((k, f"{len(v)} bodies, {len(w)} in the one with the driver")); continue
     for (a, n), (b, m), p in zip(v, w, o.places[k[1]] if o and len(o.places[k[1]]) == len(v) else [None] * len(v)):
@@ -128,6 +130,8 @@ print(f"functions: {count(FA)} in the program that ships, {count(FB)} in the one
 print(f"the same in both: {same + len(apart)}, with {total['instructions']} instructions that are the object's own bit for bit and {total['addresses']} that hold the address of the same thing" + (f"; {len(apart)} of them, of no object kept, byte for byte" if apart else ""))
 print(f"not the same: {len(bad)}")
 print(f"in the one with the driver alone: {sum(len(FB[k]) for k in gone)} functions, {size(FB) - size(FA)} bytes")
+for k in FA:
+    if k == ships_alone and k not in FB: print(f"in the program that ships alone, and so never walked: {k[1]}")
 print(f"who answers {seam}: {[k[0] for k in FA if k[1] == seam]} {[k[0] for k in FB if k[1] == seam]}")
 for k, why in bad[:40]: print("  NOT THE SAME", *k, why)
 fail = bool(bad) or not same or sum(k[1] == seam for k in FA) != 1

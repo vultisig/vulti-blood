@@ -9,7 +9,7 @@
 	<key>CFBundleExecutable</key>
 	<string>VultiShare</string>
 	<key>CFBundleIdentifier</key>
-	<string>org.vulti.blood.share</string>
+	<string>$(VB_APP_ID).share</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleLocalizations</key>
@@ -58,8 +58,8 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Vulti checks it is you before showing a login.</string>
 	<key>VultiAppGroup</key>
-	<string>group.org.vulti.blood.shared</string>
+	<string>group.$(VB_APP_ID).shared</string>
 	<key>VultiSharedKeychainGroup</key>
-	<string>243DQ8379V.org.vulti.blood.shared</string>
+	<string>$(DEVELOPMENT_TEAM).$(VB_APP_ID).shared</string>
 </dict>
 </plist>

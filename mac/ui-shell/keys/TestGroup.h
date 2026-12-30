@@ -63,6 +63,10 @@ static void VBPrepareEmptyHome(NSString *home, NSString *group) {
        withIntermediateDirectories:NO attributes:@{NSFilePosixPermissions:@0700} error:nil];
 }
 static NSString *VBUpgradeGroup(NSString *home) {
+#if TARGET_OS_OSX && defined(VB_RELEASE)
+    // On a Mac this is the Lab's own move and nobody else's: a release build has nothing to move, and neither the Lab's id nor its team in it.
+    (void)home; return nil;
+#else
 #if TARGET_OS_OSX
     NSString *identifier = @"org.vulti.blood.lab", *service = identifier;
     NSString *main = home;
@@ -116,4 +120,5 @@ static NSString *VBUpgradeGroup(NSString *home) {
         if (![fm contentsEqualAtPath:files[dst] andPath:dst]) return nil;
     }
     return [[NSData data] writeToFile:marker options:NSDataWritingWithoutOverwriting error:nil] ? dest : nil;
+#endif
 }

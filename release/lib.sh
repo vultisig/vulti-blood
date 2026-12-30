@@ -31,6 +31,12 @@ VB_KIND=${VB_KIND:-test}
 case $VB_KIND in test|release) ;; *) vb_die "VB_KIND is $VB_KIND: test or release" ;; esac
 export VB_KIND VB_VERSION VB_BUILD
 vb_release() { [ "$VB_KIND" = release ]; }
+# A rehearsal (VB_REHEARSAL=1) tries the scripts with a compiler or a team that is not the release's; its packages are named REHEARSAL- and BUILT-WITH says
+# so. It can never be a build that takes the released app's place, nor one the owner has called reviewed: those two are for real releases alone.
+if [ -n "${VB_REHEARSAL:-}" ]; then
+    [ "${REPLACES_RELEASED:-}" != yes ] || vb_die "VB_REHEARSAL with REPLACES_RELEASED=yes: a rehearsal never takes the released app's place"
+    [ "${VULTI_REVIEWED:-}" != yes ] || vb_die "VB_REHEARSAL with VULTI_REVIEWED=yes: a rehearsal is no reviewed release"
+fi
 
 # Names a release build may not carry: the labs' and the released app's.
 # REPLACES_RELEASED=yes, set by the owner alone (decision 74): this build takes the released app's place, so the released app's names are the ones
@@ -54,12 +60,16 @@ vb_id() { # NAME LAB-VALUE [what it is]
     eval "v=\${$1:-}"
     if vb_release; then
         [ -n "$v" ] || vb_die "$1 is not set${3:+ ($3)}. A release build takes every name from the environment: release/README.md"
+        # A rehearsal is signed by nobody but this Mac, and may say the lab's own team; the check then names it (release/check.py).
+        if [ "$1" = VULTI_TEAM ] && [ -n "${VB_REHEARSAL:-}" ] && [ "$v" = 243DQ8379V ]; then printf '%s\n' "$v"; return; fi
         vb_lab "$v" && vb_die "$1=$v is a lab's name or the released app's; a release build has its own (decision 73), or says REPLACES_RELEASED=yes (decision 74)"
     else
         [ -n "$v" ] || v=$2
     fi
     printf '%s\n' "$v"
 }
+# For every C and Objective-C compiler that a packaging script starts: what is a lab's or a test's stands in `#ifndef VB_RELEASE`.
+vb_cflags() { ! vb_release || echo -DVB_RELEASE; }
 # The same commit, the same time in every file a package holds.
 vb_epoch() { git -C "$vb_root" log -1 --format=%ct "${VB_REV:-HEAD}"; }
 # A release build is of a commit, not of what lies in the folder.
@@ -96,6 +106,7 @@ vb_built_with() {
     b=$(command -v blood 2> /dev/null || true)
     echo "commit=$(git -C "$vb_root" rev-parse HEAD)"
     echo "version=$VB_VERSION build=$VB_BUILD kind=$VB_KIND"
+    echo "rehearsal=${VB_REHEARSAL:+yes, for nobody}"
     [ -z "$b" ] || echo "blood=$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 "$b" --version) sha256=$(sha256sum < "$(readlink -f "$b")" | cut -c1-64)"
     echo "libllvm=${BLOOD_LIBLLVM:-the machine's newest} sha256=$([ -f "${BLOOD_LIBLLVM:-/nonexistent}" ] && sha256sum < "$BLOOD_LIBLLVM" | cut -c1-64)"
     echo "release_cc=${BLOOD_RELEASE_CC:-the compiler's own choice}"
