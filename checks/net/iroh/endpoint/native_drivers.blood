@@ -30,9 +30,8 @@ priv fn native_message(sid: str, host: bool, reason: str) -> Option<bool> needs 
     .Some(msg.t() == "error" && msg.maybe("reason") == .Some(reason.clone()))
 }
 
-priv fn host_driven(mut rx: bquic.iroh_server.Server, mut endpoint: Endpoint, remote: std.sys.SocketAddr, hub: bquic.iroh_stream.Hub, registry: u64, handle: u64) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Threads, iroh_node.Worker } fails { std.sys.IoError } {
+priv fn one_host_stream(index: u64, mut connected: Option<ConnId>, mut rx: bquic.iroh_server.Server, mut endpoint: Endpoint, remote: std.sys.SocketAddr, hub: bquic.iroh_stream.Hub, registry: u64, handle: u64) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Threads, iroh_node.Worker } fails { std.sys.IoError } {
     let until = std.sys.Clock.now().saturating_add(5_000_000_000)
-    let connected: Option<ConnId> = .None
     let opened = false
     while !opened && std.sys.Clock.now() < until {
         let turn = rx.step(mut endpoint, 10_000_000)?
@@ -44,7 +43,7 @@ priv fn host_driven(mut rx: bquic.iroh_server.Server, mut endpoint: Endpoint, re
                 connected = .Some(id)
             }
             if event is .Opened { stream } {
-                if stream.id() != 0 || connected != .Some(id) { return false }
+                if stream.id() != index * 4 || connected != .Some(id) { return false }
                 opened = rx.admit(mut endpoint, id, event, .Sync, true).is_some()
                 if !opened { return false }
             }
@@ -55,6 +54,8 @@ priv fn host_driven(mut rx: bquic.iroh_server.Server, mut endpoint: Endpoint, re
     if !opened { return false }
     let conn = iroh_node.app_accept(registry, handle, 1)
     let .Some(owner) = bquic.iroh_server.Established.open(hub, registry, conn, "local-only", true, 4) else { return false }
+    let request = if index == 0 { "A" } else { "C" }
+    let response = if index == 0 { "B" } else { "D" }
     let state = std.sync.Shared.new_mutex<bquic.iroh_server.Established>(move owner)
     defer { state.release_mutex_with { move side => { let _ = side.close() } } }
     provide { OpenFrames(state) } {
@@ -68,8 +69,8 @@ priv fn host_driven(mut rx: bquic.iroh_server.Server, mut endpoint: Endpoint, re
             } else if turn is .Event { event, .. } {
                 if event is .Closed { .. } | .Opened { .. } { return false }
             } else { return false }
-            if !replied && native_message("local-only", true, "A") is .Some(valid) {
-                if !valid || !send_open_error(true, "B") { return false }
+            if !replied && native_message("local-only", true, request) is .Some(valid) {
+                if !valid || !send_open_error(true, response) { return false }
                 state.with_mutex({ mut side => side.finish() })
                 replied = true
             }
@@ -81,7 +82,25 @@ priv fn host_driven(mut rx: bquic.iroh_server.Server, mut endpoint: Endpoint, re
     false
 }
 
-priv fn native_dial(mut tx: bquic.iroh_server.Client, mut c: Connection, registry: u64, handle: u64, hub: bquic.iroh_stream.Hub) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks, iroh_node.Worker } {
+/// Signal only that the one stream slot is free again. The guest
+/// must still send both requests through the same QUIC connection.
+priv fn host_driven(mut rx: bquic.iroh_server.Server, mut endpoint: Endpoint, remote: std.sys.SocketAddr, hub: bquic.iroh_stream.Hub, registry: u64, handle: u64) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Fs, std.sys.Clock, std.sys.Threads, iroh_node.Worker } fails { std.sys.IoError } {
+    let connected: Option<ConnId> = .None
+    for index in 0u64..2u64 {
+        if !one_host_stream(index, mut connected, mut rx, mut endpoint, remote, hub, registry, handle)? { return false }
+        // An app release posts a control turn. Consume that exact
+        // notification before treating the next command as a new dial.
+        let .Control { command } = rx.step(mut endpoint, 0)? else { return false }
+        if !(command is .Refresh { retired: true, network: false }) { return false }
+        let gone = rx.sweep()
+        if gone.len() != 1 || connected != .Some(gone[0].0) || gone[0].1.id() != index * 4 { return false }
+        if !rx.sweep().is_empty() || endpoint.connection_count() != 1 { return false }
+        if index == 0 { std.sys.Fs.write("server.retired", [1u8])? }
+    }
+    true
+}
+
+priv fn native_dial(index: u64, mut tx: bquic.iroh_server.Client, mut c: Connection, registry: u64, handle: u64, hub: bquic.iroh_stream.Hub) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks, iroh_node.Worker } {
     let token = iroh_node.app_stopper(registry)
     defer iroh_node.app_end(registry, token)
     scope {
@@ -96,7 +115,7 @@ priv fn native_dial(mut tx: bquic.iroh_server.Client, mut c: Connection, registr
             if turn is .Control { command } {
                 if command is .Dial { id, peer } && peer == "loop.invalid" && id.kind() == .Sync {
                     let stream = c.open(.Bidi) ?? break
-                    if stream.id() == 0 { let _ = tx.associate(id, stream, true) }
+                    if stream.id() == index * 4 { let _ = tx.associate(id, stream, true) }
                 }
                 break
             }
@@ -105,7 +124,7 @@ priv fn native_dial(mut tx: bquic.iroh_server.Client, mut c: Connection, registr
     }
 }
 
-priv fn guest_driven(mut tx: bquic.iroh_server.Client, mut c: Connection, remote: std.sys.SocketAddr, hub: bquic.iroh_stream.Hub, registry: u64, handle: u64) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Threads, std.tasks.Tasks, iroh_node.Worker } fails { std.sys.IoError } {
+priv fn guest_driven(mut tx: bquic.iroh_server.Client, mut c: Connection, remote: std.sys.SocketAddr, hub: bquic.iroh_stream.Hub, registry: u64, handle: u64) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Fs, std.sys.Clock, std.sys.Threads, std.tasks.Tasks, iroh_node.Worker } fails { std.sys.IoError } {
     if c.peer_address() != remote { return false }
     let until = std.sys.Clock.now().saturating_add(5_000_000_000)
     while !c.stats().confirmed && std.sys.Clock.now() < until {
@@ -117,49 +136,79 @@ priv fn guest_driven(mut tx: bquic.iroh_server.Client, mut c: Connection, remote
         } else { return false }
     }
     if !c.stats().confirmed { return false }
-    let now = std.sys.Clock.now() / 1_000_000
-    let .Some(guest) = bquic.iroh_server.SyncGuest.open(hub, registry, 1, 4, 1, false, now) else { return false }
+    let opened_at = std.sys.Clock.now() / 1_000_000
+    let .Some(guest) = bquic.iroh_server.SyncGuest.open(hub, registry, 1, 4, 1, false, opened_at) else { return false }
     let state = std.sync.Shared.new_mutex<bquic.iroh_server.SyncGuest>(move guest)
     defer { state.release_mutex_with { move g => g.close() } }
     provide { Scheduled(state) } {
         app.link.Link.auto(false, true, 1, false, [(1u8, "loop.invalid")])
-        let .Some(attempt) = state.with_mutex({ mut g => g.poll(now, false) }) else { return false }
-        let conn = native_dial(mut tx, mut c, registry, handle, hub)
-        let .Some(id) = iroh_node.app_stream(registry, conn) else { return false }
-        if !state.with_mutex({ mut g => g.admit(attempt, conn, std.sys.Clock.now() / 1_000_000) }) { return false }
-        let .Some((sid, host, device)) = app.link.Link.met() else { return false }
-        if host || device != 1 || !send_open_error(false, "A", sid) { return false }
-        let heard = false
-        let closing = false
-        while std.sys.Clock.now() < until {
-            let turn = state.with_mutex({ mut g => tx.step_guest(mut c, mut g, false, 5_000_000) ?? bquic.iroh_server.ClientTurn.Stopped })
-            if turn is .Io { result, output, .. } {
-                if result.socket_error || result.fault.is_some() { return false }
-                if output == .Some(.Finished) {
-                    return closing && !id.ready() && tx.sweep().len() == 1 && iroh_node.app_stream(registry, conn).is_none()
+        let old = ""
+        for index in 0u64..2u64 {
+            let now = std.sys.Clock.now() / 1_000_000
+            if index == 1 && state.with_mutex({ mut g => g.poll(now, false).is_some() }) { return false }
+            let .Some(attempt) = state.with_mutex({ mut g => g.poll(now, index == 1) }) else { return false }
+            let conn = native_dial(index, mut tx, mut c, registry, handle, hub)
+            let .Some(id) = iroh_node.app_stream(registry, conn) else { return false }
+            if !state.with_mutex({ mut g => g.admit(attempt, conn, std.sys.Clock.now() / 1_000_000) }) { return false }
+            let .Some((sid, host, device)) = app.link.Link.met() else { return false }
+            if host || device != 1 || sid == old || app.link.Link.met().is_some() { return false }
+            if index == 1 && (app.link.Link.way(old) != "" || app.link.Link.send(old, false, 0, [0u8])) { return false }
+            let request = if index == 0 { "A" } else { "C" }
+            let response = if index == 0 { "B" } else { "D" }
+            if !send_open_error(false, request, sid) { return false }
+            let heard = false
+            let closing = false
+            let finished = false
+            while std.sys.Clock.now() < until {
+                let turn = state.with_mutex({ mut g => tx.step_guest(mut c, mut g, false, 5_000_000) ?? bquic.iroh_server.ClientTurn.Stopped })
+                if turn is .Io { result, output, .. } {
+                    if result.socket_error || result.fault.is_some() { return false }
+                    if output == .Some(.Finished) {
+                        let .Control { command } = tx.step(mut c, 0)? else { return false }
+                        if !(command is .Refresh { retired: true, network: false }) { return false }
+                        let gone = tx.sweep()
+                        if !closing || id.ready() || gone.len() != 1 || gone[0].id() != index * 4 { return false }
+                        if iroh_node.app_stream(registry, conn).is_some() || !tx.sweep().is_empty() { return false }
+                        finished = true
+                        break
+                    }
+                } else if turn is .Event { event } {
+                    if event is .Closed { .. } | .Opened { .. } { return false }
+                } else { return false }
+                if index == 1 && app.link.Link.next(old, false, 0).is_some() { return false }
+                if !heard && native_message(sid, false, response) is .Some(valid) {
+                    if !valid { return false }
+                    heard = true
                 }
-            } else if turn is .Event { event } {
-                if event is .Closed { .. } | .Opened { .. } { return false }
-            } else { return false }
-            if !heard && native_message(sid, false, "B") is .Some(valid) {
-                if !valid { return false }
-                heard = true
+                if heard && !closing && app.link.Link.over(sid) {
+                    if app.link.Link.next(sid, false, 1).is_some() { return false }
+                    app.link.Link.done(sid, .None)
+                    app.link.Link.keep([])
+                    closing = true
+                }
             }
-            if heard && !closing && app.link.Link.over(sid) {
-                if app.link.Link.next(sid, false, 1).is_some() { return false }
-                app.link.Link.done(sid, .None)
-                app.link.Link.keep([])
-                closing = true
+            if !finished { return false }
+            old = sid.clone()
+            if index == 0 {
+                while (std.sys.Fs.read("server.retired") ?? []) != [1u8] {
+                    if std.sys.Clock.now() >= until { return false }
+                    std.sys.Clock.sleep(std.time.nanos(500_000))
+                }
             }
         }
     }
-    false
+    c.stats().confirmed
 }
 
 priv fn exercise_drivers(client: bool) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Fs, std.sys.Clock, std.sys.Threads, std.tasks.Tasks } fails { std.sys.IoError, bquic.tls.PlanFailed, BadClientConfig, BadServerConfig } {
     if server_address() != std.sys.SocketAddr.localhost(4433) { return false }
     let .Some(hub) = bquic.iroh_stream.Hub.open(bquic.iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 128, total: 128, peer_bytes: 16 }) else { return false }
-    defer { let _ = hub.close() }
+    errdefer { let _ = hub.close() }
+    let complete = run_drivers(client, hub)?
+    hub.close() && complete
+}
+
+priv fn run_drivers(client: bool, hub: bquic.iroh_stream.Hub) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Fs, std.sys.Clock, std.sys.Threads, std.tasks.Tasks } fails { std.sys.IoError, bquic.tls.PlanFailed, BadClientConfig, BadServerConfig } {
     provide { bquic.iroh_stream.QueuedOwner(hub), bquic.iroh_stream.PumpWorker } {
         let node = iroh_node.start(1)
         let registry = iroh_node.app_open()
