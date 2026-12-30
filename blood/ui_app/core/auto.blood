@@ -1721,14 +1721,17 @@ fn inventory(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk
     s.version += 1
 }
 
-// Progress is based on files on disk, not on how many were queued.
+// Progress is based on files on disk, not on how many were queued. An open decoy says nothing of it: it never has a file, so these are another vault's.
+fn decoy_open(s: app.App) -> bool { s.open.there() && s.open.stored.decoy }
 pub fn moving_files(s: app.App) -> bool {
+    if decoy_open(s) { return false }
     for r in s.sharing.auto.runs {
         if r.step == .Kept && !elsewhere(r) && s.now < r.file_until { return true }
     }
     false
 }
 pub fn file_progress(s: app.App) -> Option<app.FileProgress> {
+    if decoy_open(s) { return .None }
     for r in s.sharing.auto.runs {
         if r.step != .Kept || elsewhere(r) || s.now >= r.file_until { continue }
         let incoming = !r.files.settled()

@@ -20,7 +20,7 @@ test "home report: relay only pings immediately, excludes remote cleartext and p
     assert h.finish(when_ms(10))
     let .Some(home) = h.best() else { assert false; return }
     assert home.url == "https://one.example./base/" && home.latency_ns == 8_000_000
-    assert h.failed(home) && h.best().is_none()
+    assert h.failed(home, when_ms(10)) && h.best().is_none()
 }
 
 test "home report: discovery and ping compare their measured durations without the 200 ms stagger" {
@@ -40,7 +40,7 @@ test "home report: discovery and ping compare their measured durations without t
     assert h.answer(b, .Http { status: 200 }, when_ms(240)) && h.finish(when_ms(240))
     let .Some(first) = h.best() else { assert false; return }
     assert first.url == "https://a.example/" && first.latency_ns == 5_000_000
-    assert h.failed(first) && !h.failed(first)
+    assert h.failed(first, when_ms(241)) && !h.failed(first, when_ms(241))
     let .Some(second) = h.best() else { assert false; return }
     assert second.url == "https://b.example/" && second.latency_ns == 10_000_000
 }
@@ -62,7 +62,7 @@ test "home report: network changes invalidate results and failed dials even for 
     assert !h.answer(c, .Failed, when_ms(10))
     assert h.answer(d, .Http { status: 200 }, when_ms(12))
     assert h.answer(c, .Http { status: 200 }, when_ms(12))
-    assert h.finish(when_ms(12)) && !h.failed(old)
+    assert h.finish(when_ms(12)) && !h.failed(old, when_ms(12))
     let .Some(current) = h.best() else { assert false; return }
     assert current.url == old.url && current.latency_ns == old.latency_ns
     assert !h.refresh([], false, when_ms(14), when_ms(15)) && h.best().is_none()
@@ -103,4 +103,34 @@ test "home report: event loop wakes at dispatch, stagger and final deadline with
     assert h.next(near).is_some() && h.next(near).is_none()
     assert h.wake() is .Some(t) && t.ns == std.u64.MAX
     assert h.finish(end) && h.best().is_none()
+}
+
+/// One round of pings to all of `urls`, answered after these ms. The home after it, or "".
+priv fn round(mut h: Home, urls: [RelayUrl], from: u64, took: [u64]) -> str {
+    let _ = h.refresh(urls, false, when_ms(from), when_ms(from + 5000))
+    let sent: Vec<Probe> = []
+    while h.next(when_ms(from)) is .Some((p, _)) { sent.push(p) }
+    for i in 0..sent.len() { let _ = h.answer(sent[i], if took[i] == 0 { .Failed } else { .Http { status: 200 } }, when_ms(from + took[i])) }
+    let _ = h.finish(when_ms(from + 4000))
+    if h.best() is .Some(c) { c.url } else { "" }
+}
+
+test "home report: the home stays unless another is better by a third, by the best of five minutes, as in iroh" {
+    let urls = [RelayUrl.parse("https://a.example")?, RelayUrl.parse("https://b.example")?]
+    let (a, b) = ("https://a.example/", "https://b.example/")
+    let h = Home.new()
+    assert round(mut h, urls, 0, [50, 60]) == a
+    // b is better, but not by a third of what a takes now.
+    assert round(mut h, urls, 10_000, [51, 50]) == a && round(mut h, urls, 20_000, [60, 41]) == a
+    // At two thirds it moves.
+    assert round(mut h, urls, 40_000, [60, 40]) == b
+    // A slow moment changes nothing: b's best of the last five minutes counts. Then a is clearly better.
+    assert round(mut h, urls, 50_000, [200, 60]) == b && round(mut h, urls, 60_000, [70, 200]) == b
+    assert round(mut h, urls, 65_000, [20, 80]) == a
+    // One that doesn't answer is left at once.
+    assert round(mut h, urls, 70_000, [0, 300]) == b
+    // After five minutes the old times are gone.
+    let late = Home.new()
+    assert round(mut late, urls, 0, [10, 100]) == a
+    assert round(mut late, urls, 299_000, [90, 50]) == a && round(mut late, urls, 700_000, [90, 50]) == b
 }

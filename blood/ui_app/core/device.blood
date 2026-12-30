@@ -57,6 +57,9 @@ fn beside(dir: str, leaf: str) -> Option<(str, std.os.Fd)> needs { std.os.Libc }
     .None
 }
 
+/// As a save that was cut short leaves it, and empty.
+pub fn leave_half(dir: str, leaf: str) needs { std.os.Libc } { if (try { beside(dir, leaf)? } catch { _ => .None }) is .Some((_, fd)) { std.os.close_quiet(move fd) } }
+
 /// `Disk.half_made` in these folders. What another program may be writing in this moment stays, such as the AutoFill extension.
 pub fn half_made_in(folders: [str], now: u64) -> Vec<str> needs { std.sys.Fs, std.os.Libc } {
     let out: Vec<str> = []

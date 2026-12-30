@@ -6,7 +6,7 @@ namespace road
 const SYNC_PORT: u16 = 47824
 
 // AS 2104-2111, 2141; Tailcat.swift 32, 42, and the 60 s of Tailcat.syncInterval.
-const HEAD_START: u64 = HELLO_HOLD
+const HEAD_START: u64 = 1000
 const ROUND: u64 = 60_000
 const SYNC_DIAL: u64 = 10_000
 const OFFER: u64 = 10_000
@@ -22,7 +22,7 @@ const UNMET: u64 = 10_000
 struct Seen { instance: Vec<u8>, at: Vec<std.sys.SocketAddr>, due: u64, busy: bool, next: u64, next_at: u64 }
 
 /// A device to be dialled. SECRET: its address. `state`: 0 nothing to say, 1 under way, 2 no answer.
-struct Dialled { id: u8, address: str, busy: bool, state: u8 }
+struct Dialled { id: u8, address: str, busy: bool, state: u8, race: Race }
 
 struct Auto {
     host: bool = false,
@@ -38,19 +38,18 @@ struct Auto {
     again_at: u64 = 0,
     seen: Vec<Seen> = [],
     dials: Vec<Dialled> = [],
-    local_until: u64 = 0,
     next_round: u64 = 0,
     hurried: u64 = 0,
 }
 
-/// A connection of this kind that is being made: to `instance`, or, empty, to device `id`.
-linear struct Knock { pipe: road.pipe.Pipe, instance: Vec<u8>, id: u8, since: u64 }
+/// A connection of this kind that is being made: to `instance`, or, empty, to device `id`, by tailcat or, `far`, by iroh.
+linear struct Knock { pipe: road.pipe.Pipe, instance: Vec<u8>, id: u8, since: u64, far: bool }
 
 // ---- the calls
 
 /// What this device does of automatic sync, each round of the caller's. `host`: it announces itself, under a new name for each `round`, and
 /// takes connections. `guest`: it looks for hosts and connects to each, and dials the devices of `dial` (their ids and tailcat addresses,
-/// SECRET; none that has a session): after local discovery, then every minute or on `hurry`.
+/// SECRET; none that has a session): a second after it began, then every minute, with `hurry` at once.
 pub fn Road.auto(r: Road, host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) {
     r.all.with_mutex({ mut s =>
         if s.auto.host != host || s.auto.guest != guest || s.auto.round != round { s.auto.changed = true }
@@ -60,8 +59,8 @@ pub fn Road.auto(r: Road, host: bool, guest: bool, round: u64, hurry: bool, dial
         s.auto.hurry = hurry
         let old = std.mem.replace(mut s.auto.dials, [])
         for d in dial {
-            let n = Dialled { id: d.0, address: std.text.concat(d.1, ""), busy: false, state: 0 }
-            for o in old { if o.id == d.0 { n.busy = o.busy; n.state = o.state } }
+            let n = Dialled { id: d.0, address: std.text.concat(d.1, ""), busy: false, state: 0, race: Race {} }
+            for o in old { if o.id == d.0 { n.busy = o.busy; n.state = o.state; n.race = o.race } }
             s.auto.dials.push(n)
         }
         // One that is left out now has a session, or is no device any more.
@@ -118,13 +117,12 @@ fn says_auto(txt: [u8]) -> bool {
     false
 }
 
-fn sync(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, nearby.Nearby } {
+fn sync(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second, nearby.Nearby } {
     if s.auto.changed {
         s.auto.changed = false
         // A new round: another name, and every host is new.
         stop_auto(mut s, now)
-        s.auto.local_until = now + if s.o.local { HEAD_START } else { 0 }
-        s.auto.next_round = s.auto.local_until
+        s.auto.next_round = now + if s.o.local { HEAD_START } else { 0 }
     }
     let shows = false
     for x in s.sessions { if x.waits { shows = true } }
@@ -148,11 +146,9 @@ fn sync(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
 }
 
 /// Connections others made.
-fn take_in(mut s: State, now: u64, shows: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+fn take_in(mut s: State, now: u64, shows: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     let came = Vec.new_linear<road.pipe.Pipe>()
-    for conn in std.mem.replace(mut s.sync_calls, []) {
-        if s.auto.host { came.push_linear(road.pipe.Pipe.over_tailcat(road.way.Way.answer(s.net, conn))) } else { s.net.end(conn) }
-    }
+    for c in std.mem.replace(mut s.sync_calls, []) { if s.auto.host { came.push_linear(c.pipe(s.net)) } else { c.end(s.net) } }
     for l in s.sync_tcp {
         for _ in 0..MOST_SYNC {
             match move try std.sys.Net.accept_nonblocking(l) {
@@ -232,7 +228,7 @@ fn Auto.can_dial(a: Auto, shows: bool) -> bool {
     a.guest && (!shows || !a.host)
 }
 
-fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     // One that is gone is new when it comes back.
     let there: Vec<nearby.Found> = []
     for f in s.found { if says_auto(f.txt) && !s.auto.names.contains(f.instance) { there.push(f.clone()) } }
@@ -258,28 +254,51 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
         s.auto.seen[i].busy = true
         s.auto.seen[i].next = h.next + 1
         s.auto.seen[i].next_at = now + NEXT_ADDRESS
-        if move road.pipe.Pipe.dial(h.at[h.next]) is .Some(p) { s.knocks.push_linear(Knock { pipe: p, instance: h.instance.clone(), id: 0, since: now }) }
+        if move road.pipe.Pipe.dial(h.at[h.next]) is .Some(p) { s.knocks.push_linear(Knock { pipe: p, instance: h.instance.clone(), id: 0, since: now, far: false }) }
     }
-    let hurry = s.auto.hurry && now >= s.auto.local_until && now >= s.auto.hurried + HURRY
+    let hurry = s.auto.hurry && now >= s.auto.hurried + HURRY
     if now >= s.auto.next_round || hurry {
         if hurry { s.auto.hurried = now }
         if now >= s.auto.next_round { s.auto.next_round = now + ROUND }
         for i in 0..s.auto.dials.len() {
-            if !s.o.tailcat || s.auto.dials[i].busy || s.auto.dials[i].address.is_empty() { continue }
+            if s.auto.dials[i].busy || s.auto.dials[i].address.is_empty() { continue }
+            let id = s.auto.dials[i].id
+            let parts = tcaddr.split(s.auto.dials[i].address)
+            let ways: u8 = 0
+            if s.o.tailcat && parts.tailcat is .Some(a) {
+                ways = ways + 1
+                s.knocks.push_linear(Knock { pipe: road.pipe.Pipe.over_tailcat(road.way.Way.call_within(s.net, a, SYNC_PORT, SYNC_DIAL)), instance: [], id, since: now, far: false })
+            }
+            if s.far.node != 0 && parts.iroh is .Some(a) {
+                ways = ways + 1
+                s.knocks.push_linear(Knock { pipe: road.pipe.Pipe.over_tailcat(road.way.Way.far(s.net, s.far.b, s.far.node, a, road.second.SYNC, SYNC_DIAL)), instance: [], id, since: now, far: true })
+            }
+            if move parts.tailcat is .Some(a) { std.text.zeroize(mut a) }
+            if move parts.iroh is .Some(a) { std.text.zeroize(mut a) }
+            if ways == 0 { continue }
             under_way(mut s.auto.dials[i], mut s.news)
-            let w = road.way.Way.call_within(s.net, s.auto.dials[i].address, SYNC_PORT, SYNC_DIAL)
-            s.knocks.push_linear(Knock { pipe: road.pipe.Pipe.over_tailcat(move w), instance: [], id: s.auto.dials[i].id, since: now })
+            s.auto.dials[i].race = Race { both: ways == 2 }
         }
     }
 }
 
-fn knock_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+fn knock_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     let old = std.mem.replace(mut s.knocks, Vec.new_linear<Knock>())
     Vec.drain_with(move old) { move one =>
         let k = move one
         let early = std.VecDeque.new<Vec<u8>>()
         k.pipe.step(mut early, 1)
         let near = k.instance.len() > 0
+        let beaten = false
+        if !near { for i in 0..s.auto.dials.len() {
+            if s.auto.dials[i].id != k.id { continue }
+            if k.pipe.open && s.auto.dials[i].race.won == 0 { s.auto.dials[i].race = begun_first(mut s, s.auto.dials[i].race, k.far, now) }
+            beaten = s.auto.dials[i].race.beaten(k.far)
+        } }
+        if beaten {
+            let Knock { pipe, far, .. } = move k
+            s.graces.push_linear(Grace { pipe, far, until: now + RACE_GRACE })
+        } else {
         let met = false
         if near { for x in s.sessions { if x.auto && !x.over && x.instance == k.instance { met = true } } }
         // One that is not to be dialled any more has got a session by another way.
@@ -290,7 +309,10 @@ fn knock_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.C
         if gone && !there {
             let Knock { pipe, instance, id, .. } = move k
             leave(mut s, move pipe, now, true)
-            if !met { nobody(mut s, instance, id) }
+            // The other way is still under way: only that this one failed.
+            let last = true
+            for d in mut s.auto.dials { if !near && d.id == id && d.race.both && !d.race.fell && d.race.won == 0 { d.race.fell = true; last = false } }
+            if !met && last { nobody(mut s, instance, id) }
         } else if there {
             let Knock { pipe, instance, id, .. } = move k
             for d in mut s.auto.dials { if !near && d.id == id { d.state = 0 } }
@@ -298,6 +320,7 @@ fn knock_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.C
             let last = s.sessions.len() - 1
             if move early.pop_front() is .Some(f) { s.sessions[last].got.push_back(move f) }
         } else { s.knocks.push_linear(move k) }
+        }
     }
 }
 
@@ -327,7 +350,7 @@ fn parted(mut s: State, i: u64, now: u64) {
 }
 
 /// No more hosting and seeking; the sessions there are stay.
-fn stop_auto(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, nearby.Nearby } {
+fn stop_auto(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second, nearby.Nearby } {
     if s.auto.announced != 0 { nearby.Nearby.end(s.auto.announced) }
     s.auto.announced = 0
     s.auto.again_at = 0
@@ -345,10 +368,10 @@ fn stop_auto(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.
 }
 
 /// On a thread of its own: takes tailcat's connections on this port until its listener ends.
-fn accept_sync(net: libtailcat.Net, listener: u64, all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+fn accept_sync(net: libtailcat.Net, listener: u64, all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     while true {
         let conn = net.accept(listener, 0) catch { _ => return }
-        let late = all.with_mutex({ mut s => if s.closing { true } else { s.sync_calls.push(conn); false } })
+        let late = all.with_mutex({ mut s => if s.closing { true } else { s.sync_calls.push(Call { far: 0, conn }); false } })
         if late { net.end(conn); return }
     }
 }

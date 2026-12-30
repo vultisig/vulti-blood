@@ -1,6 +1,6 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main 917268fd (2026-12-30T10:26:32+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main 51489b99 (2026-12-30T11:08:39+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. ❔ nobody has shown it. A red from the reviews of 30 December was seen at `c513f7a1`; main has moved since and nobody has reviewed or rerun it.
 
@@ -209,3 +209,4 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 - android M: `reports/decisions.md`
 - windows M: `reports/decisions.md`
 - linux M: `reports/decisions.md`
+- watch F: `reports/production/watch-apple.md`

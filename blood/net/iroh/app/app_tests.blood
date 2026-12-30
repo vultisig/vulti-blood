@@ -1,0 +1,31 @@
+namespace iroh_app.tests
+
+const KEY: str = "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8"
+
+test "an address is a key and a relay" {
+    let .Some((id, url)) = iroh_app.parse("vn$KEY,https://use1-1.relay.n0.iroh.link./") else { assert false; return }
+    assert std.enc.hex_str(id) == KEY
+    assert url.text() == "https://use1-1.relay.n0.iroh.link./"
+    assert iroh_app.parse("vn$KEY,http://127.0.0.1:3340/").is_some()
+}
+
+test "and nothing else is one" {
+    for bad in [
+        "", "vn", ",", KEY, "vn$KEY", "vn$KEY,", "vn$KEY,x", "xx$KEY,https://a.example/", "vn${KEY}00,https://a.example/", "vn${KEY[2..]},https://a.example/",
+        "vnzz${KEY[2..]},https://a.example/", "vn$KEY https://a.example/", "vn$KEY,ftp://a.example/",
+        // Not in the clear to somewhere else.
+        "vn$KEY,http://a.example/",
+    ] { assert iroh_app.parse(bad).is_none() }
+}
+
+test "the relays are iroh's, and each is a relay's URL" {
+    for r in iroh_app.RELAYS {
+        let url = iroh_relay.RelayUrl.parse(r)?
+        assert url.tls && url.port() == 443 && url.text() == r
+    }
+}
+
+test "peers have made-up addresses and are found by them" {
+    for n in [0u64, 1, 255, 256, 1023] { assert iroh_app.place_of(iroh_app.made_up(n)) == n }
+    assert iroh_app.made_up(1) != iroh_app.made_up(256)
+}

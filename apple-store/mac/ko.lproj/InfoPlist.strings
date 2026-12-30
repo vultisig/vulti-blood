@@ -1,0 +1,3 @@
+/* From the released app's apple/Mac/ko.lproj, by apple-store/make.py. */
+NSCameraUsageDescription = "Vulti는 다른 기기의 코드를 스캔합니다.";
+NSLocalNetworkUsageDescription = "Vulti는 이 네트워크에서 휴대전화와 통신합니다.";

@@ -133,6 +133,26 @@ simulator build).
 Not to be done: any identifier, group or profile registered beyond what the lab has, distribution signing, upload to
 App Store Connect or TestFlight.
 
+**14. Blood 0.0.27: newer commits (2026-12-30, 10:45 UTC).** Replaces the commits of the entry before: compiler
+`vulti/all-0.0.27` f26e8fb64 (adds `std.mem.wiping`; Linux x86-64 build `blood 0.0.27 (#101b7abd)`), toolkit
+`vulti/ui-0.0.27` 63b83b6f (shaders first, as before; the origin patch is in the toolkit now, the workspace scripts
+skip it by themselves; `v.describe_role_word`; wiped pictures; pictures of up to 268 million points). Still not final:
+the compiler's whole suite is running, and main's pins have not moved. The other agent stopped at `1101dbe5`
+(decision 76); main is being mended forward and is NOT yet called green: wait for the line "main is green".
+
+**15. Two branches from the cloud's iOS shell session that never met Apple's compiler (2026-12-30).** After 12 to 14.
+(a) `vulti-wip/ios-first-page` (3f25767a): the UIKit first page with "Lab" is gone (main.m 595 to 337 lines); the
+Blood app draws the first page. Commands: `reports/ios/first-page.md` on that branch, section "For the iOS queue";
+its check `ios/ui_shell/check/first-page.sh` must say 0. Say what the simulator shows when the shared folder is missing.
+(b) `vulti-wip/watch-phone-ios` (be1f9cec): the iPhone's side of its watch: WCSession, the Bluetooth token, NISession,
+the watch app embedded as `<iPhone id>.watch`, usage texts. Commands: `reports/ios/watch-phone.md` on that branch,
+section "Entry for the iOS queue". Simulators have no radios: build, link, the host tests, and what a paired iPhone
+and watch would need (written, not run, unless the owner has paired them). Confirm against the SDK's headers that
+`os_sync_wait_on_address` is there from watchOS 10.4 and iOS 17.4 (the lowest systems we set).
+(c) The iPhone entry no longer links on Linux (it reaches `dispatch_semaphore_wait`): do `entry_tests.blood` and
+`phone_walk` run on the Mac? Counts.
+Mend on the branches (vulti-admin, the usual trailer); nothing registered, signed for distribution or uploaded.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

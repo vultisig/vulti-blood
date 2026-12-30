@@ -18,3 +18,7 @@ irohrelay|blood/net/iroh_relay/frames.blood|s/if body.len() < 35 { fail BadFrame
 irohrelay|blood/net/iroh_relay/websocket.blood|s/if rx.len() - at < len { return .None }/if rx.len() < len { return .None }/
 relayurl|blood/net/iroh_relay/ping.blood|s/let start = before.saturating_sub(3)/let start = before/
 relayurl|blood/net/iroh_relay/url.blood|s/let end = (if u.tls { 8 } else { 7 }) + u.host.len()/let end = 8 + u.host.len()/
+irohrelay|blood/net/iroh_relay/client.blood|s/_ if !is_up => fail .BadFrame/_ if false => fail .BadFrame/
+irohrelay|blood/net/iroh_relay/client.blood|s/if at < message.len() {/if true {/
+irohaddress|net_fuzz/irohaddress.blood|s/ || (!url.tls \&\& !url.is_local())//
+irohaddress|blood/net/iroh_relay/url.blood|s/    if !u.dot { return text }/    if true { return text }/

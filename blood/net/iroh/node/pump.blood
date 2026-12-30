@@ -287,6 +287,38 @@ pub fn Pump.finish(p: Pump, id: Ticket) -> bool needs { std.sys.Clock } {
     ok
 }
 
+/// The connection of this stream is gone. Writers fail now; readers get what has come, and `cut` is for when that is all there will be.
+pub fn Pump.sever(p: Pump, id: Ticket) needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return }
+    let ok = q.outgoing.sever(id, false)
+    release_queue(move lease, move q, ok, false)
+}
+
+/// After what the reader still has there is nothing, not even an end.
+pub fn Pump.cut(p: Pump, id: Ticket) needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return }
+    let ok = q.incoming.cut(id)
+    release_queue(move lease, move q, ok, false)
+}
+
+/// The transport's word that the other side has all of this stream, and its end.
+pub fn Pump.arrived(p: Pump, id: Ticket) needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return }
+    let ok = q.outgoing.arrive(id)
+    release_queue(move lease, move q, ok, false)
+}
+
+/// Waits after `finish` until the other side has everything. False: not within `ns`, or the stream is gone.
+pub fn Pump.wait_arrived(p: Pump, id: Ticket, ns: u64) -> bool needs { std.sys.Clock } {
+    let timer = std.time.Timer.start()
+    loop {
+        let .Some((lease, q)) = p.take() else { return false }
+        let state = q.outgoing.has_arrived(id)
+        if state != .Some(false) { std.hot.box_restore(move lease, move q); return state == .Some(true) }
+        if !p.park(move lease, move q, timer, ns) { return false }
+    }
+}
+
 pub enum TransportWork { Send { batch: Dispatch }, Finish { id: Ticket }, Idle, Stopped }
 
 /// Observe finish and data in one wait so a final half-close can wake

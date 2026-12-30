@@ -142,6 +142,6 @@ public class FillActivity extends Activity {
     static boolean dark(Activity a) { return (a.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES; }
 
     /** Left for another app: nobody waits for it any more. */
-    @Override protected void onStop() { super.onStop(); if (!isChangingConfigurations()) finish(); }
+    @Override protected void onStop() { super.onStop(); if (!isChangingConfigurations() && !isFinishing()) finish(); }
     @Override protected void onDestroy() { Phone.under(this); super.onDestroy(); }
 }

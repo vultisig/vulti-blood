@@ -73,7 +73,7 @@ pub fn Pipe.dial(at: std.sys.SocketAddr) -> Option<Pipe> needs { std.sys.Net, st
 }
 
 /// "local", or over tailcat "direct" or "relay" (Connection.swift `routeName`).
-pub fn Pipe.route(p: Pipe, net: libtailcat.Net) -> str needs { std.sys.Clock } {
+pub fn Pipe.route(p: Pipe, net: libtailcat.Net) -> str needs { std.sys.Clock, road.second.Second } {
     for w in p.cat { return if w.is_direct(net) { "direct" } else { "relay" } }
     "local"
 }
@@ -166,7 +166,7 @@ fn frames(mut t: Tcp, mut got: std.VecDeque<Vec<u8>>, most: u64) -> bool {
 }
 
 /// Nothing more to send: what was sent goes out, then the other side is told. `now`: at once, whatever is left.
-pub fn Pipe.hang_up(mut p: Pipe, net: libtailcat.Net, now: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+pub fn Pipe.hang_up(mut p: Pipe, net: libtailcat.Net, now: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     for w in p.cat { w.hang_up(net, now) }
     for fd in p.fd {
         if p.t.ended == 0 { p.t.ended = 1 }

@@ -245,6 +245,8 @@ test "a page's rows with values, as on a Mac: 37.5 with a line of 1 between, the
         w.s.open.save_all([
             coded.clone()
             app.frames_b_tests.thing("0c01", item.CARD, "", [("issuer", "Test Bank"), ("cardholder", "Ada Example"), ("number", "4111 1111 1111 1111"), ("expiry", "12/30"), ("cvv", "123")], "")
+            app.frames_b_tests.thing("0c02", item.WIFI, "Test net", [("password", "made up 1")], "")
+            app.frames_b_tests.thing("0c03", item.IDENTITY, "Test ID", [("number", "X 1"), ("issuer", "Testland")], "")
             app.frames_b_tests.thing("0c04", item.SECRET, "Test API", [("type", "API key"), ("secret", "made-up-value-1")], "")
             app.frames_b_tests.file("0f01", "Contract", "Contract.pdf", "application/pdf", 48000, "Papers")
             app.frames_b_tests.file("0f02", "Receipt", "Receipt.txt", "text/plain", 380, "")
@@ -264,6 +266,18 @@ test "a page's rows with values, as on a Mac: 37.5 with a line of 1 between, the
             assert number.h >= 48.0 && near(copy.w, 44.0) && near(copy.h, 44.0)
             assert near(copy.x + copy.w, face.x + face.w - 20.0) && near(show.x + show.w, copy.x + copy.w)
             assert show.h == 44.0 && show.y >= number.y + number.h && show.y + show.h <= face.y + face.h
+            // Two rows with a line between; and a hidden one, of a network without its name: it has no code, and so no picture of one.
+            w.s.path = [.Entry { id: "0c03" }]
+            w.draw()
+            let (all, number, issuer) = (on_page(w, ["kind", "s", "rows"]), on_page(w, ["kind", "s", "rows", "number"]), on_page(w, ["kind", "s", "rows", "issuer"]))
+            assert near(all.h, 76.0) && near(issuer.h, 37.5) && near(issuer.y - number.y, 38.5)
+            let value = on_page(w, ["kind", "s", "rows", "issuer", "value"])
+            w.s.path = [.Entry { id: "0c02" }]
+            w.draw()
+            let (eye, copies) = (on_page(w, ["kind", "s", "rows", "password", "eye"]), on_page(w, ["kind", "s", "rows", "password", "copy"]))
+            let edge = all.x + all.w
+            assert near(copies.x + copies.w, edge - 10.0) && near(copies.w, 16.0) && near(eye.x + eye.w, edge - 36.0) && near(eye.w, 20.0)
+            assert near(value.x + value.w, edge - 36.0) && copies.h == 28.0 && eye.h == 28.0
             // A value of several lines: its name and signs over it (secret.tsv).
             w.s.path = [.Entry { id: "0c04" }]
             w.draw()

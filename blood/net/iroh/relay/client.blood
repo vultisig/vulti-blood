@@ -62,7 +62,7 @@ pub fn Client.new(url: RelayUrl, key: [u8; 32], seed: [u8; 32]) -> Client {
     let _ = std.slice.copy_bytes(mut nonce, both[..16])
     masks = std.hash.blake3_keyed(seed, "masks")
     Client {
-        phase: .Upgrade, url: url.clone(), key: std.crypto.Secret.new(key), id: std.crypto.ed25519_public(key),
+        phase: .Upgrade, url: url.clone(), key: std.crypto.Secret.init_with<[u8; 32]>([0; 32]) { mut k => let _ = std.slice.copy_bytes(mut k, key) }, id: std.crypto.ed25519_public(key),
         nonce: std.enc.base64_str(nonce, .Standard), masks: Masks { key: masks },
         rx: std.bytes.Bytes.new(), message: std.bytes.Bytes.new(), in_pieces: false,
     }

@@ -2,7 +2,7 @@ namespace road.way
 
 /// How much new memory it takes to close a way with four events that nobody took.
 fn cost(frames: bool) -> u64 {
-    let w = Way { events: std.sync.Channel.new<Event>(0), out: std.sync.Channel.new<Vec<u8>>(0), stop: std.sync.Shared.new_mutex<Stop>(Stop { token: 0, conn: 0, asked: false, now: false, said: "" }), runner: Vec.new_linear<std.sys.Thread<()>>() }
+    let w = Way { events: std.sync.Channel.new<Event>(0), out: std.sync.Channel.new<Vec<u8>>(0), stop: std.sync.Shared.new_mutex<Stop>(Stop { token: 0, far: 0, conn: 0, asked: false, now: false, said: "" }), runner: Vec.new_linear<std.sys.Thread<()>>() }
     for n in [1u64, 5_000, 1 << 20] { let _ = w.events.try_send(if frames { .Frame { bytes: Vec.filled<u8>(n, 7) } } else { .Open }) }
     let _ = w.events.try_send(.Over { why: 0 })
     let before = std.perf.heap_allocs()

@@ -23,7 +23,12 @@ priv fn read_upgrade(head: [u8], key: str) -> Version fails { Error } {
     let lines = text.split("\r\n")
     let first = lines[0]
     if !(first.starts_with("HTTP/1.1 ") || first.starts_with("HTTP/1.0 ")) || first.len() < 12 { fail .NotARelay }
-    let status = std.num.parse_u64(first[9..12]) catch { _ => fail .NotARelay }
+    // By bytes: a piece of text may not end in the middle of a character, which the relay could make it do.
+    let status = 0u64
+    for b in std.bytes.of_str(first)[9..12] {
+        if b < '0' || b > '9' { fail .NotARelay }
+        status = status * 10 + (b - '0').to_u64()
+    }
     if status != 101 { fail .Refused { status } }
     let (upgrade, connection): (bool, bool) = (false, false)
     let (accept, protocol): (Option<str>, Option<str>) = (.None, .None)

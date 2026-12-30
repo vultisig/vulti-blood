@@ -769,7 +769,7 @@ fn draw_content(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
             if s.big { draw_big(s, mut v, c) }
             if s.menu == MENU_UPLOAD && s.screen == .EmergencyPicture { draw_menu(s, mut v, c) }
             if s.screen == .Locked {
-                if s.menu != 0 || s.form_locked() || s.using_get() { v.key(.Escape, ui.Mods {}, .Escape) }
+                if s.menu != 0 || s.form_locked() { v.key(.Escape, ui.Mods {}, .Escape) }
                 draw_sheet(s, mut v, c)
                 draw_menu(s, mut v, c)
             }

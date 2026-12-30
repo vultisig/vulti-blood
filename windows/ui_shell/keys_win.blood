@@ -66,6 +66,39 @@ fn seal(folder: str, name: str, plain: [u8]) -> bool needs { std.sys.Fs, std.os.
     (try app.win.save_atomic(place(folder, name), out[0..n.to_u64()])) is .Ok(_)
 }
 
+/// This device's own secrets beside its keys (core/net_identity.blood: who it is on the relay), sealed for the person's Windows account as the seed is. With `real`
+/// false, a program of test vaults with stand-in keys, they lie in the open as those do.
+pub layer Items(move folder: str, real: bool): ui_shell.keychain.Items needs { std.sys.Fs, std.os.Libc, Cng } {
+    fn copy(q: ui_shell.keychain.Query, mut into: std.bytes.Bytes) -> i32 {
+        if !real { return provide { app.net_identity.Paper(folder.clone()) } { ui_shell.keychain.Items.copy(q, mut into) } }
+        match move unsealed("$folder/secrets", q.account) {
+            .There { b } => { let x = move b; into.push_bytes(x); x.zeroize(); ui_shell.keychain.OK }
+            // It may be the right one, of another day: the one of this run must not take its place.
+            .Broken => ui_shell.keychain.LOCKED
+            .Missing => take_in(folder, q.account, mut into)
+        }
+    }
+    fn made_at(_q: ui_shell.keychain.Query) -> Option<f64> { .None }
+    fn add(q: ui_shell.keychain.Query, value: [u8], access: ui_shell.keychain.Access) -> i32 {
+        if !real { return provide { app.net_identity.Paper(folder.clone()) } { ui_shell.keychain.Items.add(q, value, access) } }
+        if seal("$folder/secrets", q.account, value) { ui_shell.keychain.OK } else { ui_shell.keychain.LOCKED }
+    }
+    fn update(_q: ui_shell.keychain.Query, _value: [u8]) -> i32 { ui_shell.keychain.NOT_FOUND }
+    fn remove(q: ui_shell.keychain.Query) -> i32 {
+        try { std.os.unlink(if real { place("$folder/secrets", q.account) } else { "$folder/${q.account}" })?; ui_shell.keychain.OK } catch { _ => ui_shell.keychain.NOT_FOUND }
+    }
+}
+/// Earlier builds of the experiment left it in the open: it is sealed, and only then is the open one taken away.
+fn take_in(folder: str, name: str, mut into: std.bytes.Bytes) -> i32 needs { std.sys.Fs, std.os.Libc, Cng } {
+    let open = "$folder/$name"
+    let b = try { std.sys.Fs.read(open)? } catch { _ => return ui_shell.keychain.NOT_FOUND }
+    defer b.zeroize()
+    if !seal("$folder/secrets", name, b) { return ui_shell.keychain.LOCKED }
+    let _ = try std.os.unlink(open)
+    into.push_bytes(b)
+    ui_shell.keychain.OK
+}
+
 // ------------------------------------------------------------------ the keys
 
 /// One shared value with a throwaway key of Blood's own, which must be the other side's. `little`: turned about it is. None: it is not.
