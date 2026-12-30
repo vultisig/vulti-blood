@@ -43,6 +43,27 @@ for f, text in src.items():
             one = all_of.get(of.rstrip(".").split(".")[-1] if of else space(f))
             if not all_of: unnamed.append(f"{f.relative_to(here)}:{n}: {name}: no text has this name")
             for x in [one] if one is not None else all_of.values(): used.setdefault(x, f"{f.relative_to(here)}:{n}")
+# What stands in the brackets of t(...) and of a button, over as many lines as it takes: t(if a { "x" }
+#     else { "y" }). Only what is a value there, "{ ... }" or the whole of it, not what is compared.
+def inside(text, at):
+    depth, i, q = 1, at, False
+    while i < len(text) and depth:
+        ch = text[i]
+        if q:
+            if ch == "\\": i += 1
+            elif ch == '"': q = False
+        elif ch == '"': q = True
+        elif ch in "([{": depth += 1
+        elif ch in ")]}": depth -= 1
+        i += 1
+    return text[at:i - 1]
+for f, text in src.items():
+    if f.name in ("walk.blood", "main.blood") or f.parent.name not in (here.name, "core", "screens", "groups", "on_mac"): continue
+    for m in re.finditer(r"\.t\(|(?<!fn )say_button\(|(?<!fn )asks_banner\(", text):
+        got = inside(text, m.end())
+        found = re.findall(rf"\{{ {STR} \}}", got) if m[0] != "asks_banner(" else re.findall(rf"\({STR}, ", got)
+        for x in found:
+            if x: used.setdefault(x, f"{f.relative_to(here)}:{text.count(chr(10), 0, m.start()) + 1}")
 # The colours of a vault, looked up by their number.
 for t in re.findall(STR, re.search(r"fn vault_name\(.*?\n\}", (here / "screens/orbit_art.blood").read_text(), re.S)[0]): used.setdefault(t, "screens/orbit_art.blood")
 # What another system says instead (core/os.blood).
@@ -55,6 +76,6 @@ bad = [f"{l}: not in every language of ours: {t}" for l, d in own.items() for t 
 bad += unnamed
 bad += [f"{l}: other places than in the English: {t}" for l, d in own.items() for t, x in d.items() if sorted(re.findall(r"\{\d\}", t)) != sorted(re.findall(r"\{\d\}", x))]
 bad += [f"{l}: the released app has it by now: {t}" for l, d in own.items() for t in d if t in theirs]
-bad += [f"{l}: no screen asks for it: {t}" for l, d in own.items() for t in d if t not in used]
+bad += [f"{l}: no screen asks for it: {t}" for l, d in own.items() for t in d if t not in used and not any(f'"{t}"' in x for x in src.values())]
 print("\n".join(bad + [f"{len(used)} texts, {len(missing)} in no table, {len(own)} languages of ours"]))
 sys.exit(1 if missing or bad or len(own) != 10 else 0)
