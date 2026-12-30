@@ -1,0 +1,24 @@
+namespace app.device
+
+pub service Disk {
+    fn names(folder: str) -> Vec<str>;
+    fn write() -> bool;
+}
+
+pub struct Trace { count: u64 = 0, stop: u64 }
+
+pub layer Memory(t: std.sync.Shared<std.sync.Mutex<Trace>>): Disk {
+    fn names(folder: str) -> Vec<str> {
+        let n = std.sync.Shared.with_mutex<Trace,u64>(t, |mut x: Trace| -> u64 { x.count })
+        let result: Vec<str> = []
+        for i in 0..n { result.push("$i") }
+        result
+    }
+    fn write() -> bool {
+        std.sync.Shared.with_mutex<Trace,bool>(t, |mut x: Trace| -> bool {
+            if x.count == x.stop { return false }
+            x.count += 1
+            true
+        })
+    }
+}

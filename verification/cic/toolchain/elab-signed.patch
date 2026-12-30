@@ -1,0 +1,23 @@
+--- a/compiler/proof/cic/elab.blood
++++ b/compiler/proof/cic/elab.blood
+@@ -166,0 +167,18 @@
++// Untyped literal arithmetic gets its sort from the signed operand.
++// Lifting Nat.sub after saturation loses negative bounds such as 0 - 3328.
++priv fn e_signed_literal(mut env: proof.Env, sym: str, e: proof.ExprId, depth: u64) -> proof.ExprId fails { CicElabErr } {
++    if depth > 128 { fail ce("$sym: signed literal expression too deep") }
++    if match_const_app(env, e) is .Some((nm, _, args)) && args.len() == 2 {
++        let f = env.format_name(nm)
++        if f == "Nat.add" || f == "Nat.sub" || f == "Nat.mul" {
++            let op = if f == "Nat.add" { "Int.add" } else if f == "Nat.sub" { "Int.sub" } else { "Int.mul" }
++            let l = e_signed_literal(mut env, sym, args[0], depth + 1)?
++            let r = e_signed_literal(mut env, sym, args[1], depth + 1)?
++            return e_app2(mut env, sym, op, l, r)?
++        }
++        fail ce("$sym: unsupported signed literal operator $f")
++    }
++    let c = e_const(mut env, sym, "Int.ofNat", [])?
++    env.mk_app(c, e) catch { er => fail cek(sym, er) }
++}
++
+@@ -169,0 +188 @@
++        .Nat { e, width: 0 } => e_signed_literal(mut env, sym, e, 0)?

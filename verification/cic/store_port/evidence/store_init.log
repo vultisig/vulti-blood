@@ -1,0 +1,18 @@
+K2 direct-lib [pCIC]: 7 target(s), 466 linked fn(s) (admit=3440ms select=18ms inspect=544ms link=140ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (0 goal(s), 0 lemma(s), 1 theorem(s), 0 loop(s))
+PROVED vproof.blood_visible [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=17371 taint=public time=134982us
+PROVED vproof.early [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=15738 taint=public time=98787us
+PROVED vproof.recover [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=36464 taint=public time=220437us
+PROVED vproof.retry [pCIC total]: goals=4/4 paths=2 traps=0 safety=2 steps=45104 taint=public time=250103us
+PROVED vproof.same_visible [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=40548 taint=public time=464593us
+PROVED vproof.swift_visible [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=23057 taint=public time=181298us
+PROVED vproof.target [pCIC total]: goals=3/3 paths=1 traps=0 safety=2 steps=21553 taint=public time=160486us
+THEOREM vproof.retry.persistent: steps=613 axioms=0
+MODULAR_CLOSURE ok (6 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=28 spec_consts=21 contract_consts=28 axioms=[Classical.choice, Quot.sound, propext] time=10ms
+VC_LOCK root=8f2ca38faf4a3a779d34f6653fdd7c4692bfef163d1bc67f148e7795ff9a6311 receipts=21 theorems=1 prove_total=6080ms
+SPEC_LOCK root=e7617558adc65c911341b062d53dc5501416f3016e18a1d9c841f07bb0230750 spec_consts=21
+  wrote spec lock -> store_init.spec.lock
+  wrote .bproof (1459164 B) -> store_init.bproof

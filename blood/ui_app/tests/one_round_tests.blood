@@ -253,12 +253,25 @@ fn saves(n: u64, tag: str, k: u8) -> u64 needs { app.device.Disk, key_shares.Vc 
     kept
 }
 
+test "a first save interrupted after one filler resumes without deleting it" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, key_shares.Os, key_shares.System, app.device.Memory(b.files) } {
+        assert app.device.Disk.write("slots/first", [1, 2, 3])
+        assert written([])
+        let slots = app.device.Disk.names("slots")
+        assert slots.len() >= 5 && slots.len() <= 11
+        assert app.device.Disk.read("slots/first") == .Some([1, 2, 3])
+        assert written([]) && app.device.Disk.names("slots") == slots
+    }
+}
+
 test "two saves at once: neither puts back what the other wrote" {
     let dir = provide { std.sys.Host } { std.r#test.TempDir.with_prefix("rounds")? }
     defer provide { std.sys.Host } { dir.close_quiet() }
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, key_shares.Os, key_shares.System, ui_shell.times.Times.Plain } {
         provide { app.places.Two("${dir.path()}/own", "${dir.path()}/group") } {
-            for f in ["aa", "bb", "cc", "dd"] { assert app.device.Disk.write("slots/$f", [1, 2, 3]) }
+            for f in ["aa", "bb", "cc", "dd", "ee"] { assert app.device.Disk.write("slots/$f", [1, 2, 3]) }
             let (a, c): (u64, u64) = (0, 0)
             scope {
                 let one = fork { saves(40, "aa", 7) }
@@ -266,7 +279,7 @@ test "two saves at once: neither puts back what the other wrote" {
                 a = std.tasks.Task.join_ok(move one)
                 c = std.tasks.Task.join_ok(move two)
             }
-            assert (a, c) == (40, 40) && app.device.Disk.names("slots") == ["aa", "bb", "cc", "dd"]
+            assert (a, c) == (40, 40) && app.device.Disk.names("slots") == ["aa", "bb", "cc", "dd", "ee"]
         }
     }
 }

@@ -1,0 +1,17 @@
+PROOF_OK format=bproof.v1 strict=true consts=2777 ind=109 def=1120 thm=1263 opaque=1 quot=1 nat_reduce=true unpinned_nat=false steps=2557260 exprs=1897162 axioms=[Classical.choice, Quot.sound, propext] spec_consts=39 contract_consts=49 spec_lock=53a65ee5d81a6264420811ed3b1c512b0691f68cedcc963b0cc917d1dc6ee269
+OPEN vproof.union_sign [pCIC total]: goals=2/3 open=1 taint=public time=331693us
+OPEN vproof.both_masks [pCIC total]: goals=2/5 open=3 taint=public time=50774us
+OPEN vproof.flip [pCIC total]: goals=1/2 open=1 taint=public time=23519us
+OPEN vproof.swapped [pCIC total]: goals=1/2 open=1 taint=public time=44831us
+OPEN vproof.classify [pCIC total]: goals=2/3 open=1 taint=public time=48809us
+OPEN vproof.half [pCIC total]: goals=2/3 open=1 taint=public time=100696us
+OPEN vproof.sign [pCIC total]: goals=6/7 open=1 taint=public time=625690us
+OPEN vproof.residue [pCIC total]: goals=2/3 open=1 taint=public time=129091us
+OPEN vproof.increment [pCIC total]: goals=2/3 open=1 taint=public time=25931us
+OPEN vproof.truncate [pCIC total]: goals=0/1 open=1 taint=public time=1242us
+OPEN vproof.product [pCIC total]: goals=0/1 open=1 taint=public time=1817us
+OPEN vproof.signed_bound [pCIC total]: goals=0/1 open=1 taint=public time=3360us
+OPEN vproof.widen_nat [pCIC total]: goals=1/2 open=1 taint=public time=46016us
+open goal `vproof.increment.signed_high_0` (auto: could not close goal)
+open goal `vproof.widen_nat.unsigned_input_0` (auto: could not close goal)
+    left : (@Int.le (@Int.sub (@Int.ofNat 0) (@Int.ofNat 3328)) local0)

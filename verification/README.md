@@ -1,6 +1,6 @@
 # Vulti Blood verification results
 
-**Partial coverage.** Blood discharged **5,290 verification conditions across 479 contract checks** in 82 proof bundles. The checker also accepted 94 derived theorems. Counts include five standard library checks, projections and a repeated proof of the cosigner predicate required by a caller. The [workflow run](end-to-end.log) passed 21 tests, including 17 finite models with 1,524 transitions in total. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
+**Partial coverage.** Blood discharged **5,521 verification conditions across 514 contract checks** in 89 proof bundles. The checker also accepted 114 derived theorems. Counts include five standard library checks, projections and a repeated proof of the cosigner predicate required by a caller. The [workflow run](end-to-end.log) passed 21 tests, including 17 finite models with 1,524 transitions in total. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
 
 [Package fingerprints](regressions.json) and [source hashes](inputs.json) identify the checked inputs. The original suites were developed in the build43 working tree. Historical logs refer to that checkout. Test data comes from public vectors and synthetic fixtures.
 
@@ -17,6 +17,9 @@ Start with the [comparison table](../README.md#port-verification) and [package i
 - [UseHint](cic/hint/) compares the two continuations after decomposition for both bits and all signed low limbs. [Share interpolation](cic/share_port/) compares coefficient schedules and weighted point sums under common primitive operations.
 - [TLS framing](cic/tls_wire/) proves exact parsing decisions shared with Blood 0.0.23. [Slot storage](cic/slot_port/) compares save histories with Swift and lists ten conditional differences in projected decisions.
 
+- [Key admission](cic/kem_key/) proves agreement of the two translated folds over the entire ML-KEM key. [Canonical coefficients](cic/canon_port/) covers the final cast and includes explicit precondition witnesses. The producer previously interpreted a literal signed difference as natural subtraction. The [controls](cic/toolchain/signed-controls.log) check rejection of the resulting false claim.
+- [TLS protected flight](cic/tls_state/) checks message order and projected state updates. The full comparison runs 84 upstream tests per package.
+- [Persistent storage](cic/store_port/) covers retry after interrupted setup, slot lengths and opening checks. [Disk adapters](cic/storage/#disk-adapters) have separate execution tests.
 - [Barrett](cic/barrett_port/) and [Montgomery](cic/mont_port/) compare signed results against libcrux. The [producer patch](cic/toolchain/signed-trunc.patch) adds signed casts and narrow wrapping multiplication. The stock checker verifies all eight contracts.
 - [ML-KEM](cic/kem_port/) checks coefficient wire expressions, local admission and the signed correction before the final cast.
 - [Tailcat](cic/tailcat_port/) checks WireGuard replay decisions and a per-key history model. Generation needs the Tailscale wireguard-go source at a1800e9c5305 in the Go cache or WIREGUARD_GO_SRC. Run `sh verification/cic/tailcat_port/test.sh .` for the original filters.
@@ -98,7 +101,7 @@ The proof boundary is Blood intermediate representation under the experimental t
 
 ## Reproduction
 
-These commands were checked on macOS. The current bootstrap checks require Blood 0.0.22 (#609f4152), which differs from the Linux release identifier. From the repository root, use that compiler and a local Blood Git clone with the pinned upstream revisions. Set `VULTI_ROOT` to select a different port checkout. The stored hash check will report drift.
+These commands were checked on macOS. The bootstrap accepts Blood 0.0.22 builds #609f4152 and #22a8a91f. The 0.0.23 test scripts accept #219fa5d2 and #304e45c1. The Linux identifiers come from the [independent review](../reports/review-2026-12-30/verification.md). From the repository root, use that compiler and a local Blood Git clone with the pinned upstream revisions. Set `VULTI_ROOT` to select a different port checkout. The stored hash check will report drift.
 
 ```sh
 export VULTI_RUST="$HOME/Dev/Vulti/vulti"
