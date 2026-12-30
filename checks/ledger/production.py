@@ -15,13 +15,14 @@ ROOT = HERE.parent.parent
 REF = sys.argv[sys.argv.index("--ref") + 1] if "--ref" in sys.argv else "origin/main"
 PLATFORMS = {"mac": "Mac", "ios": "iPhone", "watch": "Apple Watch", "android": "Android", "wear": "Wear", "windows": "Windows",
              "linux": "Linux", "safari": "Safari ext.", "chrome": "Chrome ext.", "edge": "Edge ext.", "firefox": "Firefox ext.",
-             "wasm": "Wasm app"}
+             "wasm": "Wasm app",
+             "extblood": "Extensions in Blood (Chrome, Safari)"}
 ITEMS = {"F": "Features of the releases to 26.9", "U": "Moves across and back, mixed devices sync, side by side nothing fights (decision 73; ships first)",
          "I": "Upgrade in place of the released app, its store read where it lies (decision 74)", "S": "Secrets, Lock, decoy, no dumps",
          "T": "No stand-in or test door", "C": "Core = Rust, building compiler", "P": "Speed and size", "L": "Look as the Mac app",
          "M": "Massive testing", "H": "Real hardware", "R": "Store rules", "D": "Docs, clean build",
          "E": "Release build: one command, reproducible, no test door, one file of versions, owner's steps written",
-         "V": "Re-proved on Blood 0.0.27"}
+         "V": "Re-proved on Blood 0.0.27", "K": "Stack searched with a stack of its own"}
 MARK = {"green": "🟢", "red": "🔴", "unknown": "❔"}
 RANK = {"red": 2, "green": 1, "unknown": 0}
 
@@ -72,20 +73,36 @@ for d in csv.DictReader((ROOT / "reports/ledger.tsv").open(), delimiter="\t", qu
 colour = {(p, i): max((c[0] for c in cells.get((p, i), [])), key=RANK.get, default="unknown") for p in PLATFORMS for i in ITEMS}
 main = git("log", "-1", "--format=%h (%cI)", REF, "--", ".", ":!reports/ledger.md", ":!reports/ledger.tsv", ":!checks/ledger",
            ":!reports/production/ledger.md").strip()
-n = {k: sum(v == k for v in colour.values()) for k in MARK}
+n = {k: sum(v == k for (p, i), v in colour.items() if i != "K") for k in MARK}
+STEPS = ["## Where we stand on the six steps (decision 77)", "", "| Step | Cells | 🟢 | 🔴 | ❔ |", "|---|---|--:|--:|--:|"]
+apps = [p for p in PLATFORMS if p != "extblood"]
+current = None
+for title, items in [("1. Main green", "M"), ("2. Pins to Blood 0.0.27 (compiler suite, core re-proof)", "CV"),
+                     ("3. Upgrade and mixed-fleet runs committed", "UI"), ("4. Release check green per platform", "ET"),
+                     ("5. Separate apps first", "FUSTCPLMHRDEV"), ("6. Upgrade in place", "IH")]:
+    v = [colour[(p, i)] for p in apps for i in items]
+    if current is None and any(x != "green" for x in v):
+        current = title
+    STEPS.append(f"| {title} | {', '.join(items)} | {v.count('green')} | {v.count('red')} | {v.count('unknown')} |")
+STEPS += ["", f"**Current step: {current}** (the first whose cells are not all green).", ""]
+if (HERE / "steps.md").exists():
+    STEPS += [(HERE / "steps.md").read_text().rstrip(), ""]
+
 md = ["# Towards production: the bar, platform by item", "",
       f"Built by `checks/ledger/production.py` from main {main}; do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says "
       "ready, secure, verified or equivalent.", "",
       "🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. ❔ nobody has shown it. "
       "A red from the reviews of 30 December was seen at `c513f7a1`; main has moved since and nobody has reviewed or rerun it.", "",
-      f"**{n['green']} green, {n['red']} red, {n['unknown']} unknown.**", "",
-      "| Platform | " + " | ".join(ITEMS) + " | Rows built / fully evidenced |", "|---|" + "---|" * len(ITEMS) + "---|"]
+      f"**{n['green']} green, {n['red']} red, {n['unknown']} unknown.**", "", *STEPS,
+      "| Platform | " + " | ".join(i for i in ITEMS if i != "K") + " | Rows built / fully evidenced |", "|---|" + "---|" * (len(ITEMS) - 1) + "---|"]
 for p, title in PLATFORMS.items():
     key = "chrome" if p in ("edge", "firefox") else p
     c = counts.get(key)
     tail = "" if p in ("edge", "firefox") else f"{c[1]} / {c[2]} of {c[0]}" if c else ""
-    md.append(f"| {title} | " + " | ".join(MARK[colour[(p, i)]] for i in ITEMS) + f" | {tail} |")
-md += ["", "Columns: " + "; ".join(f"**{k}** {v.lower()}" for k, v in ITEMS.items()) + ".", ""]
+    # Memory cells: heap only until a report shows the stack searched with a stack of its own (item "K" lines).
+    row = [MARK[colour[(p, i)]] + ("" if i != "S" or (p, "K") in cells else " heap") for i in ITEMS if i != "K"]
+    md.append(f"| {title} | " + " | ".join(row) + f" | {tail} |")
+md += ["", "Columns: " + "; ".join(f"**{k}** {v.lower()}" for k, v in ITEMS.items() if k != "K") + ". **S** marked *heap*: the stack has not been searched with a stack of its own.", ""]
 blockers = HERE / "blockers.md"
 if blockers.exists():
     md += [blockers.read_text().rstrip(), ""]

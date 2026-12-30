@@ -11,8 +11,6 @@ safari,chrome,edge,firefox	F	red	reports/ext/report.md	#	extension rows are part
 wasm	F	red	reports/web/demo.md	| works: **110** | works, not walked: **48** | stand-in: **37**	110 work, 48 unwalked, 63 stand-in or missing of 221
 all	U	unknown	reports/decisions.md	## 67. The bar is the released apps, not the pin alone	STALE: the upgrade session's runs of 28 December (470,819 values, per the coordinator) are on no branch here; it reruns them now
 mac,ios	U	unknown	reports/review-2026-12-30/ui-app.md	whether a released device still pairs	the reviewer did not check that a released device still pairs
-mac,ios,android,windows,linux	S	red	reports/review-2026-12-30/secure.md	**S1. The disk says which vault was open, twice. Regression, shown, mended on a branch.**	the disk tells the vault from its decoy; mend on vulti-wip/review-secure
-mac,ios,android,windows,linux	S	red	reports/review-2026-12-30/ui-app.md	2. **The screen tells them apart too.**	the screen tells them apart too
 mac,ios	S	red	reports/review-2026-12-30/secure.md	**S2. "Delete vault" does not reach an older whole copy.	Delete vault leaves the older copy (by reading)
 windows	S	red	reports/review-2026-12-30/secure.md	**S3. Windows: a picture with the emergency key in it is encoded without a wipe.	picture with the emergency key encoded without a wipe
 ios	S	red	reports/review-2026-12-30/secure.md	**S4. iPhone: what is exported lies in `tmp` in the clear	exports lie in tmp in the clear while Files is open
@@ -27,7 +25,6 @@ mac	P	red	reports/review-2026-12-30/core.md	| `HiddenPicture.hide` | 1.14 | 1.18
 windows	P	red	reports/windows/speed.md	**89 rows. Blood is faster in 83, the same in 1, slower in 5.	5 of 89 core calls slower than the Rust; app not timed on a PC
 linux	P	unknown	reports/linux/plan.md	the comparison with the released app in time, memory and disk	against the released app nothing measured; packages 7.6 MB against 80.2 MB
 mac	L	red	reports/review-2026-12-30/toolkit.md	On the Mac words are thin again	pinned toolkit draws words thin; glass, pitch, resizing never pictured on a Mac
-mac,ios,android,windows,linux	M	red	reports/review-2026-12-30/ui-app.md	**The gate is red and was pushed past.**	gate red: 9 of 664 tests; onlooker red
 ios	M	unknown	reports/review-2026-12-30/apple-docs.md	**no result**	the iPhone workspace tests did not finish in 40 minutes
 mac	H	unknown	reports/review-2026-12-30/toolkit.md	I found no report, picture or figure from a Mac for any of it	no Mac run of the pinned toolkit or of the two days of work
 ios	H	red	reports/review-2026-12-30/apple-docs.md	No report, log or picture of a run on a phone is committed.	never run on an iPhone
@@ -75,3 +72,5 @@ watch	C	unknown	reports/production/watch-apple.md	| Core against the Rust, on th
 watch	P	red	reports/production/watch-apple.md	Over 1.00, three of 16	three of 16 Swift-side calls slower than the Rust; the rest faster; Linux
 watch	H	red	reports/production/watch-apple.md	| Real hardware | **none** |	no real watch has run it
 watch	V	unknown	reports/production/watch-apple.md	| Core against the Rust, on the compiler that builds the app |	0.0.27 owed
+mac,ios,android,windows,linux	S	unknown	reports/review-2026-12-30/secure.md	**S1. The disk says which vault was open, twice.	decoy told from vault at c513f7a1 (disk and screen); mended in aca0f510, onlooker 0 of 7,811 per that commit; not re-reviewed
+mac,ios,android,windows,linux	M	unknown	reports/decisions.md	after the last green commit `eb9bd2f7` (150 files outside `reports/`)	gate last green at eb9bd2f7; 1101dbe5 landed 150 files after it, not yet mended or rerun
