@@ -105,7 +105,7 @@ pub enum Msg {
     CloseMember
     AskOwner
     Gallery { at: u64 }
-    Step { forth: bool }
+    Step { forth: bool, origin: Option<(u64, u64)> = .None }
     PickPhotos
     TakePhoto
     Shutter
@@ -439,7 +439,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .CameraSettings { turn } => app.request_camera_settings(mut s, turn),
         .DropPhoto { at } => app.drop_photo(mut s, at),
         .Gallery { at } => app.open_gallery(mut s, at),
-        .Step { forth } => app.step_gallery(mut s, forth),
+        .Step { forth, origin } => app.step_gallery(mut s, forth, origin),
         .PickPhotos => { s.menu = 0; app.pick_photos(mut s) }
         .TakePhoto => app.take_photo(mut s),
         .Shutter => if s.shutter_ready(s.items.eye.turn) { s.todo.push(.Items { work: .Shutter { turn: s.items.eye.turn } }) },
