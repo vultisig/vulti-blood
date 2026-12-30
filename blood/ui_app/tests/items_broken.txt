@@ -16,7 +16,7 @@ the decoy's line says nothing of it~app/screens/activity.blood~s/in_decoy: e.in_
 a message works with no vault open~app/groups/items.blood~s/    if !s.open.there() \&\& !(s.form/    if false \&\& !(s.form/~none of our messages
 the sheet is wider than the window asks~app/screens/entry.blood~s/std.num.min(SHEET, wide)/SHEET/~at every size
 the mode switch goes over the edge~app/screens/folders.blood~s/phone_pills().mode } else { 26.5 }/phone_pills().mode } else { 96.0 }/~at every size
-items: a field we do not know is shown in the clear~app/screens/items.blood~s/copy_row(s, mut v, e.id, key, key, x, true, c)/copy_row(s, mut v, e.id, key, key, x, false, c)/~an item's page
+items: a field we do not know is shown in the clear~app/screens/items.blood~s/copy_row(s, mut v, e.id, key, key, "", true, c)/copy_row(s, mut v, e.id, key, key, field_of(it, key), false, c)/~an item's page
 items: the photos' ids are listed~app/screens/items.blood~s/"photos", "type"/"photo", "type"/~an item's page
 items: a date that is none is saved~app/work_items.blood~s/        if x != was { return false }//~an ID's dates
 items: a stored date that is none cannot stay~app/work_items.blood~s/if x != was { return false }/return false/~an ID's dates
