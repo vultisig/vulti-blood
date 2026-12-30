@@ -46,3 +46,37 @@ done
 java -XX:ActiveProcessorCount=1 -m jdk.compiler/com.sun.tools.javac.Main Check.java
 java -XX:ActiveProcessorCount=1 -ea Check
 echo "Main and FillActivity guard order and sensitive views at API 31 through 36 passed"
+
+# Optional second argument is an absolute path to the assembled .25 workspace.
+if test -n "${2:-}"; then
+    projection=$2/pkg/ui/android/java/org/bloodlang/ui/BloodAccessibility.java
+    cat > Projection.java <<'JAVA'
+class Projection {
+    boolean sensitive;
+    boolean isAccessibilityDataSensitive() {
+        if (Build.VERSION.SDK_INT < 34) throw new AssertionError();
+        return sensitive;
+    }
+    void setAccessibilityDataSensitive(boolean value) {
+        if (Build.VERSION.SDK_INT < 34) throw new AssertionError();
+        sensitive = value;
+    }
+    public static void main(String[] args) {
+        for (int api = 31; api <= 36; api++) for (int bit = 0; bit < 2; bit++) {
+            Build.VERSION.SDK_INT = api;
+            Projection host = new Projection();
+            host.sensitive = bit != 0;
+            Projection root = new Projection(), info = new Projection(), e = new Projection();
+JAVA
+    sed -n '/host.isAccessibilityDataSensitive()/p' "$projection" >> Projection.java
+    cat >> Projection.java <<'JAVA'
+            boolean expected = api >= 34 && bit != 0;
+            assert root.sensitive == expected && info.sensitive == expected && e.sensitive == expected;
+        }
+    }
+}
+JAVA
+    java -XX:ActiveProcessorCount=1 -m jdk.compiler/com.sun.tools.javac.Main Projection.java
+    java -XX:ActiveProcessorCount=1 -ea Projection
+    echo "Root, virtual descendants and events follow host sensitivity at API 31 through 36"
+fi

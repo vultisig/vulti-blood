@@ -471,12 +471,18 @@ substitutes. This checks the symbol table only. Calling conventions and
 runtime dispatch still need a device test.
 
 On Android 14 and later both phone activities mark the Blood host, editor
-and surface as sensitive before the initial snapshot. Run
-`sh android/ui_shell/tests/reader-host.sh` to check the call order and
-API 31 through 36 against a recording view. On older versions the
-setter is unavailable. The phone still publishes no virtual reader tree.
-Before enabling it, verify declared-tool access on device, including
-virtual nodes and events, and keep hidden fields out of the projection.
+and surface as sensitive before the initial snapshot. The Android 0.0.25
+toolkit carries the setting into the root, virtual nodes and their events.
+Run the recording checks with an absolute path to the assembled workspace.
+
+```sh
+sh android/ui_shell/tests/reader-host.sh "$SCRATCH" "$PHONE"
+```
+
+These exercise call order, both sensitivity settings and API 31 through 36.
+On older versions the setter is unavailable. The phone still publishes no
+virtual reader tree. Before enabling it, verify declared-tool access on device,
+including virtual nodes and events, and keep hidden fields out of the projection.
 
 Two synthetic NDK JNI fixtures at API 28 and 31 passed this ELF check. It rejected four separate invalid samples with a missing JNI entry, wrong architecture, 4 KiB load alignment or extra direct library. The patched Blood compiler linked a separate synthetic arm64 test library. Its target list rejected `android-armv7` before compilation, so this pin does not cover 32-bit Wear devices.
 
