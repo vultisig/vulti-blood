@@ -773,3 +773,23 @@ goal, not as a description: nothing is called ready until its row of the
 bar is green with evidence, and no cryptographer has reviewed it yet.
 Still the owner's alone: app identifiers, signing, notarization, any
 upload or publication, words to upstream, a cryptographer.
+
+## 71. The coordinator's recommendations stand (2026-12-30)
+
+The owner: "yes go ahead, I'll take your recommendations in everything". Taken so, as recommended to the owner
+on 30 December:
+
+- The eight toolkit branches of 0.0.25 that do not build with their own std are left as they are; the one joined
+  toolkit branch takes their place.
+- The toolkit is joined first into one branch and one pin, then everything moves to Blood 0.0.27.
+- `verification/` stays as extra checks, worded as what was shown; its proof files move off main; a vacuity check
+  is added; nothing cites it as proof of equivalence or of the decoy's isolation.
+- `iroh/server` (a second set of sync rules) is dropped; iroh runs behind the road's 15 calls.
+- The `harness-*` folders move under `harness/`, every harness rerun before and after.
+- Store rules: privacy manifests, Info.plist keys, notices and an in-app notices page are written as files.
+- Lab identities, test doors and stand-in keys are taken out of any build meant for people, behind one build
+  switch.
+
+Not changed by this, still the owner's own act each time: registering app identifiers, groups or profiles;
+signing for distribution, notarization, any upload or publication; a cryptographer; counsel's questions
+(export compliance); words to upstream; allowing network hosts when a session's prompt asks.
