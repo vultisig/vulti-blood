@@ -37,7 +37,7 @@ def locked_get(d, a):
     while d.pasted() == PASS and time.time() - t < 70: time.sleep(1)
     ok("get: gone from the clipboard after a minute", 50 < time.time() - t < 66, time.time() - t)
 def refused(d, a):
-    d.person(False); d.tap("Site, App or File"); d.type("amber"); d.tap("Get"); time.sleep(2); ok("refused: nothing is shown", USER not in repr(seen(d)) and d.asked() > 0, seen(d)); d.look(d.T + "/refused.png"); d.key("Escape"); d.person(True); d.tap("Get"); ok("refused: asked again, and allowed", says(d, USER), seen(d))
+    d.person(False); d.tap("Site, App or File"); d.type("amber"); d.tap("Get"); time.sleep(2); ok("refused: nothing is shown", USER not in repr(seen(d)) and d.asked() > 0, seen(d)); d.look(d.T + "/refused.png"); d.key("Escape"); ok("refused: Esc empties the field and goes back to the start", says(d, "Unlock", 4)); d.person(True); d.tap("Site, App or File"); d.type("amber"); d.tap("Get"); ok("refused: asked again, and allowed", says(d, USER), seen(d))
 def opened(d, a):
     unlock(d); d.tap(f"amber.example, {USER}"); d.tap("Copy username"); time.sleep(0.4); ok("open: the username is copied", d.pasted() == USER, d.pasted())
     d.tap("Copy password"); time.sleep(0.4); ok("open: the password is copied", d.pasted() == PASS); d.tap("Reveal"); time.sleep(0.4); ok("open: shown, and not told to a reader", PASS not in repr(d.tree()))
@@ -52,6 +52,18 @@ def wrong(d, a):
     unlock(d, "another name"); says(d, "Lock"); time.sleep(1); ok("wrong: another name opens the decoy, without the login", "amber.example" not in repr(seen(d)), seen(d))
 def closed(d, a):
     unlock(d); d.tap(f"amber.example, {USER}"); d.tap("Copy password"); time.sleep(0.4); had = d.pasted(); d.close_window(); r = a.wait(8); ok("closed: the app ends well", r == 0, r); ok("closed: it takes the password from the clipboard", had == PASS and d.pasted() != PASS, d.pasted())
+def join(d, a):
+    """A network added by hand, and Join on its page, before a stand-in for NetworkManager."""
+    import dbus
+    N = "org.freedesktop.NetworkManager"; R = "/org/freedesktop/NetworkManager"; S = N + ".Settings"; m = d.mock("system", N, R, N); at = lambda x: dbus.Interface(d.system.get_object(N, R + x), "org.freedesktop.DBus.Mock")
+    m.AddMethod(N, "GetDevices", "", "ao", f"ret = [dbus.ObjectPath('{R}/Devices/2')]"); m.AddObject(R + "/Devices/2", N + ".Device", {"DeviceType": dbus.UInt32(2)}, [])
+    m.AddObject(R + "/Settings", S, {}, [("GetConnectionByUuid", "s", "o", "raise dbus.exceptions.DBusException('no', name='org.freedesktop.NetworkManager.Settings.InvalidConnection')"), ("AddConnection", "a{sa{sv}}", "o", f"ret = dbus.ObjectPath('{R}/Settings/9')")])
+    m.AddObject(R + "/Settings/9", S + ".Connection", {}, [("Update", "a{sa{sv}}", "", ""), ("Delete", "", "", "")]); m.AddObject(R + "/Active/3", N + ".Connection.Active", {"State": dbus.UInt32(2)}, []); m.AddMethod(N, "ActivateConnection", "ooo", "o", f"ret = dbus.ObjectPath('{R}/Active/3')")
+    # The app asks once, at its start: this one began without NetworkManager.
+    def add(): unlock(d); d.tap("Add"); d.tap("Wi-Fi"); d.tap("Network name"); d.type("Amber net"); d.tap("Password"); d.type("test-pass-9"); d.tap("Save"); time.sleep(1.5)
+    add(); names = [n for _, n in seen(d)]; ok("join: without NetworkManager at the start there is no button", "Show QR" in names and "Join" not in names, names); d.close_window(); a.wait(8)
+    b = d.app(APP); unlock(d); d.tap("Amber net, Wi-Fi"); d.tap("Join"); ok("join: it says that it joined", says(d, "Joined Amber net"), seen(d))
+    got = [x for x in at("/Settings").GetCalls() if x[1] == "AddConnection"][-1][2][0]; ok("join: NetworkManager is given the network's name and password", bytes(got["802-11-wireless"]["ssid"]) == b"Amber net" and got["802-11-wireless-security"]["psk"] == "test-pass-9"); b.terminate()
 HANG = r"""#define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdlib.h>
@@ -74,7 +86,7 @@ def never(d, a):
     a = d.app(APP); ok("never: the next start says that it was not saved", says(d, "Could not save the vault"), seen(d)); time.sleep(1); d.tap("OK"); unlock(d); ok("never: and the vault opens, as it was", says(d, f"amber.example, {USER}"), seen(d))
 def backup(d, a):
     unlock(d); os.makedirs(d.T + "/safe"); files(d, d.T + "/safe/one.backup"); d.tap("Back up"); time.sleep(1); print("     ", [n for r, n in seen(d) if r == "push button"])
-SCENES = dict(locked_get=locked_get, refused=refused, opened=opened, session_lock=session_lock, wrong=wrong, closed=closed, never=never, backup=backup)
+SCENES = dict(locked_get=locked_get, refused=refused, opened=opened, session_lock=session_lock, wrong=wrong, closed=closed, never=never, backup=backup, join=join)
 def scene(name, how):
     T = f"{W}/{name}-{how}"; shutil.rmtree(T, ignore_errors=True); shutil.copytree(W + "/made/data", T + "/data"); os.chmod(T, 0o700); os.makedirs(T + "/bin")
     open(T + "/bin/xdg-open", "w").write(f'#!/bin/sh\necho "$1" > {T}/opened\n'); os.chmod(T + "/bin/xdg-open", 0o755)
