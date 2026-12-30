@@ -96,6 +96,11 @@ where the pinned files are missing or differ; each build writes `OUT/BUILT-WITH`
 against the pins. **Which** LLVM (20.1, as the compiler's recipe and the proofs so far, or 23.1.8) is open again:
 the owner asked for a measurement first. No platform has been rebuilt under the pinned set.
 
+One Linux release build was made under the named set (libLLVM 20.1, the toolkit's C by clang 23.1.8, lld 23.1.8;
+compiler 0.0.23; commit 2b87cc4): it builds (the app in 2m49s from an empty cache), `BUILT-WITH` is written and
+checked, and on today's main the check finds **0 of 41 marks** in the Linux packages: the app no longer keeps the
+network identity in a file. Its two faults are the notices, which the Linux packages do not carry yet. Built once.
+
 ## Did not do
 
 Linux arm64; MSI; the notices and privacy manifests of `vulti-wip/review-store` in the packages; a run of any
