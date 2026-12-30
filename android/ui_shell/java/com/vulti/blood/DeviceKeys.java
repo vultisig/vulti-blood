@@ -48,6 +48,8 @@ final class DeviceKeys {
     static final int WINDOW_S = 15;
     /** What {@link #begin} answers with first. */
     static final byte READY = 0, LOST = 1;
+    /** `app.device.QUICK_LOST` */
+    private static final String QUICK_LOST = "quick key";
 
     private DeviceKeys() {}
 
@@ -62,9 +64,9 @@ final class DeviceKeys {
         KeyStore ks = store();
         File file = new File(c.getNoBackupFilesDir(), PQ_FILE);
         KeyStore.PrivateKeyEntry had = ks.getEntry(IDENTITY, null) instanceof KeyStore.PrivateKeyEntry e ? e : null;
-        String missing = vaultHere ? (had == null ? IDENTITY + "\n" : "") + (file.isFile() ? "" : PQ_FILE + "\n") : "";
+        // The quick key finds and opens the vault's slot. Android deletes it with the phone's lock; another would leave a vault that nothing finds.
+        String missing = vaultHere ? (had == null ? IDENTITY + "\n" : "") + (file.isFile() ? "" : PQ_FILE + "\n") + (ks.getCertificate(QUICK) == null ? QUICK_LOST + "\n" : "") : "";
         if (!missing.isEmpty()) {
-            quietly();
             byte[] names = missing.getBytes(StandardCharsets.UTF_8), out = new byte[1 + names.length];
             out[0] = LOST;
             System.arraycopy(names, 0, out, 1, names.length);
@@ -91,6 +93,9 @@ final class DeviceKeys {
         Wiped(int most) { super(most); }
         @Override public synchronized void reset() { Arrays.fill(buf, (byte) 0); super.reset(); }
     }
+
+    /** One of this app's keys is there. A keystore that throws: not known to be. */
+    static boolean any() { try { return store().aliases().hasMoreElements(); } catch (Exception e) { return false; } }
 
     static byte[] sign(byte[] message) throws Exception {
         Signature s = Signature.getInstance("SHA256withECDSA");

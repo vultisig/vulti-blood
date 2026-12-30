@@ -53,6 +53,8 @@ const CAMERA_CURRENT: i32 = 49
 const KEYBOARD: i32 = 50
 const NETWORK: i32 = 51
 const NETWORK_KEEP: i32 = 52
+const UPDATED: i32 = 53
+const BELL: i32 = 54
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front; it is again.
 pub const RANG: i32 = 1
@@ -278,6 +280,8 @@ pub layer Lent(move root: str): app.device.Disk needs { Java, std.sys.Fs, std.os
     fn names(folder: str) -> Vec<str> { provide { app.device.Folder(root.clone()) } { app.device.Disk.names(folder) } }
     fn changed(name: str) -> u64 { provide { app.device.Folder(root.clone()) } { app.device.Disk.changed(name) } }
     fn alone(name: str, f: || -> ()) { provide { app.device.Folder(root.clone()) } { app.device.Disk.alone(name) { f() } } }
+    fn set_aside(to: str) -> Option<str> { provide { app.device.Folder(root.clone()) } { app.device.Disk.set_aside(to) } }
+    fn updated() -> bool { asked(UPDATED, [], []).is_some() }
     fn one_time(names: [str]) { provide { app.device.Folder(root.clone()) } { app.device.Disk.one_time(names) } }
     fn given(path: str) -> app.device.Given {
         let .Some(n) = lent(path) else { return .Nothing }
@@ -656,6 +660,13 @@ pub layer Nsd: nearby.Nearby needs { Java } {
             3 => .Lost { instance: b[1..].to_vec() }
             _ => .Failed { code: (len4(b, 1) & 0x7fffffff).to_i32() }
         })
+    }
+    /// Phone.java's pipe can be read while there is an event. A handle that has none is asked as before.
+    fn rests(h: u64, mut fds: Vec<i32>) -> u64 {
+        let .Some(b) = asked(BELL, big(h), []) else { return 100 }
+        if b.len() != 4 || len4(b, 0) > 0x7fffffff { return 100 }
+        fds.push(len4(b, 0).to_i32())
+        60000
     }
     fn end(h: u64) { let _ = asked(END, big(h), []) }
 }
