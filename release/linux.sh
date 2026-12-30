@@ -12,6 +12,7 @@ unzip -q -o "$(vb_fetch WGPU_$wgpu)" 'include/*' lib/libwgpu_native.so -d "$w/wg
 # Blood hands the C compiler no search path of ours: a wrapper, as pkg/ui/README.md says.
 cc=$(command -v "$VB_PIN_CLANG") || vb_die "no $VB_PIN_CLANG (release/pins)"
 case $("$cc" --version | head -1) in *" $VB_PIN_CLANG_VERSION "*) ;; *) vb_die "$cc is not $VB_PIN_CLANG_VERSION (release/pins)" ;; esac
+case $("$VB_PIN_LLD" --version 2> /dev/null) in *" $VB_PIN_CLANG_VERSION"*) ;; *) vb_die "$VB_PIN_LLD is not lld $VB_PIN_CLANG_VERSION (release/pins): another linker gives other bytes" ;; esac
 printf '#!/bin/sh\nexec %s -I"%s" -Wno-unused-command-line-argument -L"%s" "$@"\n' "$cc" "$w/wgpu/include" "$w/wgpu/lib" > "$w/cc"; chmod +x "$w/cc"
 BLOOD_CC=$w/cc sh "$vb_root/linux/ui_shell/build.sh" "$w/app"
 # The toolkit builds a program without a window when a header is missing, and says nothing: stop here, not at the package.

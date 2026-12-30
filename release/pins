@@ -38,6 +38,9 @@ SKIA_PATHOPS_SHA256=6a844c95984b60bc4c24de5a4c6eac51a040403e2f0ca42330695f9b1352
 # The C compiler for the toolkit's C (it needs #embed) and what Blood links with: apt.llvm.org, noble, signed by 6084F3CF814B57C1CF12EFD515CF4D18AF4F7421
 CLANG=clang-23
 CLANG_VERSION=23.1.8
+# The linker is an input too: Blood links with the newest lld it finds, and another lld gives other bytes (the fork's 0.0.25 compiler: 90155066 by
+# lld 18.1.3, 1b2eafdb by lld 23.1.8, from the same source). lld of the same LLVM, from the same archive.
+LLD=ld.lld-23
 
 # Wear: the released app's Kotlin screens over the Blood core (wear/release.sh). A second checkout of vultisig/vulti, which android/bindings is written for.
 VULTI_BINDINGS=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8
