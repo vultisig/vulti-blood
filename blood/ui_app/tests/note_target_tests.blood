@@ -56,3 +56,32 @@ test "Note tools keep their phone targets and leave space for the editor" {
         }
     }
 }
+
+fn draw_note_page_targets(s: App, mut v: ui.View<Msg>) {
+    draw_note(s, mut v, app.look.ink(false))
+}
+
+test "Note tools keep More inside the phone and give long titles the space between buttons" {
+    for os in [app.os.Os.Ios, .Android] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.h = 460.0
+        s.items.note.text = .Some(ui.RichText.new("Weekend plans and a list of places for the summer holidays", |_t, mut _f, mut _out| ()))
+        for width in [180.0f32, 240.0, 320.0, 390.0] {
+            s.w = width
+            let scene = ui.Scene.open<Msg>(256, width, s.h)
+            scene.prefer(.Instant)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_note_page_targets)
+            let top = ui.key("note").child("top")
+            let title = scene.rect_of(top.child("name")) ?? ui.Rect.zero()
+            let more = scene.rect_of(top.child("more")) ?? ui.Rect.zero()
+            let touch = scene.rect_of(top.child("more").child("touch").child("do")) ?? ui.Rect.zero()
+            assert more.w == 36.0 && more.x + more.w == width - 8.0
+            assert touch.w == note_target(s) && touch.x + touch.w <= width
+            assert title.x == s.bar_left() + 48.0 && title.x + title.w <= more.x - 24.0
+            assert title.w > 0.0
+            if width >= 320.0 { assert title.w > 140.0 }
+        }
+    }
+}

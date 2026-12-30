@@ -469,7 +469,9 @@ fn draw_note(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.row("top", ui.Box { style: v.style(ui.Style { bg: .Some(if c.page_glass { ui.Color.clear() } else { c.foot }) }), h: .Fixed { pt: 51.0 }, gap: 12.0, align: .Center, pad: ui.Insets { left: s.bar_left(), top: 1.0, right: 8.0, bottom: 0.0 } }) { mut v =>
             let c = if s.dark { app.look.Ink { raised: ui.Color.from_rgb(0x252B2E, 1.0), shine: ui.Color.from_rgb(0x343E44, 1.0), ..c } } else { c }
             bar_button(s, mut v, "back", s.t("Back"), "chevron.left", bar_ink(s, c), c, .Up)
-            app.look.say(mut v, "name", app.look.fit(mut v, name, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.w - 270.0, 80.0)), 15.0, ui.FACE_SEMIBOLD, bar_ink(s, c))
+            // On a phone reserve two 36-point faces, three gaps and the right inset.
+            let width = if s.words.os.phone() { std.num.max(s.w - s.bar_left() - 116.0, 0.0) } else { std.num.max(s.w - 270.0, 80.0) }
+            app.look.say(mut v, "name", app.look.fit(mut v, name, app.look.font(15.0, ui.FACE_SEMIBOLD), width), 15.0, ui.FACE_SEMIBOLD, bar_ink(s, c))
             v.describe_heading()
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             // A note that is not kept yet has nothing to choose.
