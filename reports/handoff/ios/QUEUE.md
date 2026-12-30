@@ -342,6 +342,14 @@ app (both mends follow in the next push). Picture alone is not on it. Work from 
 run on the simulator without VB_KIND); the 4421 → 4422 build number is in `release/version`. The gate does not
 build the iPhone app at all: your build is the only check there is.
 
+**35. Apple's own answer on a relay's certificates (replaces the judge part of 32).** Branch
+`vulti-wip/ios-judge-shell` 8f8c7cafc (over `ios-judge`); the entry is in that branch's
+`reports/ios/relay-judge.md`, section "Entry for the iOS queue": four steps (Apple's judge alone with a public
+relay's chain: at most two connections, test keys; the simulator with a good chain; the simulator with a
+self-made chain in a worktree that is thrown away; a device build that links, not installed). Say each as it
+was, with the line of the log. If step 1 says no to a good chain, stop: then no relay works on the iPhone.
+On Linux only a stand-in has ever answered; this is the first time Apple is asked.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
