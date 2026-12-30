@@ -6,6 +6,7 @@
 The released app's flows/drivers/sites.mjs walks its sites with its extension and an app that is a stand-in (fakeapp.mjs). Here a copy of it gets, in place of
 these two, the experiment's extension as it is installed (--extension: what mac/ui-shell/extension/own.py or mac/ext/plugins.sh made), Chromium's native messaging, and blood_app.mjs. Its
 expectations are not touched, but for the one that a code is the last or the present one: the next is taken too. --locked: the vault is locked, and the store answers; codes are kept on this device alone, or it would have half of each. A code of another device (s097 to s102): two Blood apps in one program.
+--measure: how long the popup takes to be usable (../popup/measure.mjs).
 --two: not the sites, but a device with two vaults, the popup's logos and what is asked across them (two.mjs).
 --firefox PROGRAM: in that Firefox (firefox.mjs), with the add-on as the app makes it.
 --direct: no recorder beside vulti-native-host (it is started by the browser itself with one too). What the messages were is not known then: only what the sites themselves saw is judged.
@@ -23,8 +24,9 @@ extension, locked = opt("--extension"), "--locked" in rest
 if locked: rest.remove("--locked")
 direct = "--direct" in rest
 if direct: rest.remove("--direct")
-two = "--two" in rest
+two, measured = "--two" in rest, "--measure" in rest
 if two: rest.remove("--two")
+if measured: rest.remove("--measure"); two = True
 told, firefox = opt("--json"), opt("--firefox")
 head = subprocess.run(["git", "-C", released, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
 if not head.startswith("fd40ba83"): sys.exit(f"run: the clone is at {head}, not at v26.9")
@@ -83,8 +85,8 @@ try:
         once("url: `chrome-extension://${EXT_ID}/harness.html`", "url: `${base}/harness.html`")
     if two:
         a = t.index("const taken = new Set();\nawait Promise.all("); b = t.index("workers.forEach((w) => { w.b.close(); w.app.close(); });\nserver.close();", a)
-        t = t[:a] + "counts.fail = await twoVaults(workers[0].b, server, workers[0].app);\n" + t[b:]
-        once("// ------------------------------------------------------------------ main\n", (here / "two.mjs").read_text() + "\n// ------------------------------------------------------------------ main\n")
+        t = t[:a] + f"counts.fail = await {'measure' if measured else 'twoVaults'}(workers[0].b, server, workers[0].app);\n" + t[b:]
+        once("// ------------------------------------------------------------------ main\n", (here.parent / "popup/measure.mjs" if measured else here / "two.mjs").read_text() + "\n// ------------------------------------------------------------------ main\n")
     (work / "flows/drivers/sites.mjs").write_text(t)
     if not any(re.fullmatch(r"s\d+", x) for x in rest) and "--kind" not in rest:
         rest += [f"s{n:03}" for n in range(1, 175)]
