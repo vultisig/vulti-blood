@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""watch-broken.py ASSEMBLED WORK     watch_host_tests.blood against copies of watch_host.blood that are broken in one place each: every one has to
+"""watch-broken.py ASSEMBLED WORK     blood/ui_app's watch_host_tests.blood against copies of its core/watch_host.blood that are broken in one place each: every one has to
 fail, by a test and not by the compiler. WORK: an empty folder, which stays."""
 import re, subprocess, sys
 from pathlib import Path

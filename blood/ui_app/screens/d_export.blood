@@ -36,11 +36,13 @@ fn Keys.end(mut k: Keys) {
 pub enum Then {
     Export { name: str, passphrase: str, removing: u8, both: bool }
     Renew { name: str, key: u64, removing: u8 }
+    AddWatch
 }
 pub fn drop_then(move t: Then) {
     match move t {
         .Export { name, passphrase, .. } => { let (n, p) = (move name, move passphrase); std.text.zeroize(mut n); std.text.zeroize(mut p) }
         .Renew { name, key, .. } => { let n = move name; std.text.zeroize(mut n); app.call.end(key) }
+        .AddWatch => ()
     }
 }
 
@@ -108,6 +110,7 @@ fn new_keys(mut s: app.App, removing: u8) needs { app.device.Disk, key_shares.Vc
 /// The person has said yes.
 pub fn go_on(mut s: app.App, move t: Then) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     match move t {
+        .AddWatch => add_watch_go_on(mut s)?,
         .Export { name, passphrase, removing, both } => {
             let (n, p) = (move name, move passphrase)
             defer std.text.zeroize(mut n)
@@ -225,6 +228,7 @@ pub fn export_goes_on(mut s: app.App) -> bool needs { app.link.Link } {
 pub fn stopped(mut s: app.App) {
     if s.system.export.on() { s.system.exports_left.push(std.mem.replace(mut s.system.export, app.export.none())) }
     s.system.keys.end()
+    wrist_stopped(mut s)
 }
 
 pub fn poll_export(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.Worker, key_shares.Vc } {
@@ -375,7 +379,7 @@ pub fn made_kept(mut s: app.App, hint: str) needs { app.device.Disk, key_shares.
 pub fn keys_section(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let one = s.open.stored.one_device()
     app.look.section(mut v, "keys", "", c) { mut v =>
-        if one { app.row_button(s, mut v, "new", "Make a new code and key", .Link, can_change(s), c, .System { msg: .NewKeys }) }
+        if one { app.row_button(s, mut v, "new", "Make a new code and key", .Link, can_change(s) || wants_code(s), c, .System { msg: .NewKeys }) }
         else { app.row_button(s, mut v, "export", "Export emergency key", .Link, can_change(s), c, .System { msg: .KeyForm }) }
     }
     app.footer(mut v, "keys why", s.t(if one { "For when the code or key is lost. Both are replaced." }

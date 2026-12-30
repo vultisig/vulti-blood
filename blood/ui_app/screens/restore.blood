@@ -264,7 +264,7 @@ fn App.backup_action(mut s: App, action: BackupAction) {
     if s.screen != .RestoreOffer || s.incoming.file.is_empty() || s.sharing.busy || s.saving() { return }
     match action {
         .Unlock => if s.has_main && !s.open.there() && s.incoming.same {
-            s.screen = if s.main_one { .KeyOpen } else { .VaultName { create: false } }
+            s.screen = if s.main_one && !app.system.watch_opens(s) { .KeyOpen } else { .VaultName { create: false } }
         },
         .Restore => if s.open.there() && s.incoming.same {
             let b = std.mem.replace(mut s.incoming.file, [])

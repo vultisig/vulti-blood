@@ -1,11 +1,12 @@
-// The iPhone's side of its Apple Watch: between the engine (blood/watch_phone) and iOS (WatchSeam.m), as PhoneWatch.swift and `watchReach`,
+// The phone's side of its watch: between the engine (blood/watch_phone) and the system (iOS: ios/ui_shell/WatchSeam.m), as PhoneWatch.swift and `watchReach`,
 // `setUpCosigner`, `backgrounded` and `cameToForeground` of the released app 26.9 have it.
 //
 // What iOS says comes as events of the view with bytes (`WATCH_*`, WatchSeam.h has the same numbers) and goes through `turn`, so it has the layers
 // that every event has: the device's keys as they are, and the folder of the vault in front. What the engine wants done is taken after each event
 // (`Watch.wants`) and handed to WatchSeam.m, which does it later: nothing of iOS calls back while Blood is at work.
 //
-// NOT here: the screens that add a watch, ask it at an unlock or for a code, and remove it. Their news waits in `news`.
+// The screens that add a watch and ask it are screens/d_watch.blood: they take `news`, and `wake` is when they are to be looked at again. A device
+// whose system never says how the link stands (a Mac) has no watch, and all of it stays as it is made.
 namespace app
 
 /// The link: `[bits, name...]`: 1 the watch app can be reached, 2 a watch is paired, 4 the watch app is on it; and this iPhone's name.
@@ -52,6 +53,10 @@ struct Watch {
     armed: u64 = 0, now: u64 = 0
     /// For the screens. SECRET in part: what nobody took is wiped (`Watch.wipe`).
     news: Vec<app.wrist.News> = []
+    /// How many times a session opened or ended.
+    turns: u64 = 0, moved: bool = false
+    /// When the screens have something to do, on this clock; 0: nothing.
+    wake: u64 = 0
 }
 
 /// `app.wrist.Own` is this device's identity, as every other session has it.
@@ -134,13 +139,14 @@ fn Watch.settle(mut w: Watch, visible: bool, worked: bool, others: bool, now: u6
     w.clock = at
     w.stand(visible, false)
     if w.here && worked && w.look_at == 0 { w.look_at = w.looked + WATCH_LOOK }
+    // Read without a session too when the app asks for it (`again`): what is asked at an unlock is the vault in front's.
     if w.look_at != 0 && now >= w.look_at { w.look() }
     provide { WatchOwn } { let due = w.phone[0].due(); if due != 0 && now >= due { w.phone[0].tick(now) } }
     let went = false
     loop {
         let .Some(n) = move w.phone[0].next_news() else { break }
         match move n {
-            .Changed => ()
+            .Changed => { w.turns += 1; w.moved = true },
             .Advertise { token } => w.does.push(.Advertise { token })
             .Range { ask, theirs } => {
                 w.asked += 1
@@ -176,37 +182,21 @@ fn Watch.left(mut w: Watch) -> bool needs { app.device.Disk } {
     changed
 }
 
+/// Whether the screens have something to do now: news, or the time they waited for.
+pub fn Watch.calls(w: Watch) -> bool { w.moved || !w.news.is_empty() || (w.wake != 0 && w.now >= w.wake) }
+/// The screens want to be looked at again at that time.
+fn Watch.at(mut w: Watch, at: u64) { if w.wake == 0 || at < w.wake { w.wake = at } }
+/// The files say another thing, or may: they are read again.
+fn Watch.again(mut w: Watch) { if !w.phone.is_empty() { w.look_at = std.num.max(w.now, 1) } }
+
 /// What iOS has to do now, in this order; the last of it, when to come back.
 fn Watch.wants(mut w: Watch) -> Vec<WatchDo> {
     let all = std.mem.replace(mut w.does, [])
     let due: u64 = if w.phone.is_empty() { 0 } else { w.phone[0].due() }
-    if w.look_at != 0 && (due == 0 || w.look_at < due) { due = w.look_at }
+    for at in [w.look_at, w.wake] { if at != 0 && (due == 0 || at < due) { due = at } }
     if due != w.armed {
         w.armed = due
         if due != 0 { all.push(.Wait { ms: if due > w.now { due - w.now } else { 1 } }) }
     }
     all
-}
-
-/// WatchSeam.m.
-extern service WatchKit {
-    /// The event was taken: the view drops one that comes while it is at another.
-    fn took() = "vulti_ios_watch_took"
-    fn say(bytes: [u8]) = "vulti_ios_watch_say"
-    fn advertise(token: [u8]) = "vulti_ios_watch_advertise"
-    fn range(ask: u32, theirs: [u8]) = "vulti_ios_watch_range"
-    fn wait(ms: u64) = "vulti_ios_watch_wait"
-}
-fn watch_wants(h: u64) -> Vec<WatchDo> { std.hot.with_box_mut<Phone, Vec<WatchDo>>(h, |mut d: Phone| -> Vec<WatchDo> { d.watch.wants() }) }
-/// After each event of the real view.
-fn watch_out(h: u64, took: bool) needs { WatchKit } {
-    for x in watch_wants(h) {
-        match x {
-            .Say { bytes } => WatchKit.say(bytes)
-            .Advertise { token } => WatchKit.advertise(token)
-            .Range { ask, theirs } => WatchKit.range(ask, theirs)
-            .Wait { ms } => WatchKit.wait(ms)
-        }
-    }
-    if took { WatchKit.took() }
 }

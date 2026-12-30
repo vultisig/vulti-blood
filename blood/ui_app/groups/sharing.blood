@@ -995,7 +995,7 @@ fn name_folder(mut s: app.App) {
 }
 
 /// Whether the loop has to come back by itself.
-pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setup.on() || s.sharing.pics.live.on || !s.sharing.left.is_empty() || s.sharing.adding.on() || !s.sharing.finishing.is_empty() || s.sharing.renaming.on() || !s.sharing.unrenamed.is_empty() || s.system.export.on() || !s.system.exports_left.is_empty() || s.sharing.share.on() || !s.sharing.unshared.is_empty() || s.sharing.joining.on() || !s.sharing.unjoined.is_empty() || s.fetching().is_some() || s.items.scans.looks(s.now) || app.auto.moves(s) }
+pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setup.on() || s.sharing.pics.live.on || !s.sharing.left.is_empty() || s.sharing.adding.on() || !s.sharing.finishing.is_empty() || s.sharing.renaming.on() || !s.sharing.unrenamed.is_empty() || s.system.export.on() || !s.system.exports_left.is_empty() || app.system.wrist_waits(s) || s.sharing.share.on() || !s.sharing.unshared.is_empty() || s.sharing.joining.on() || !s.sharing.unjoined.is_empty() || s.fetching().is_some() || s.items.scans.looks(s.now) || app.auto.moves(s) }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Backup => app.draw_backup(s, mut v, c), .Rename => app.draw_rename(s, mut v, c), .Share => app.draw_share(s, mut v, c), .ShareKind { kind, member } => app.draw_share_kind(s, mut v, kind, member, c), .Member { id } => app.draw_member(s, mut v, id, c) } }
 pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) {

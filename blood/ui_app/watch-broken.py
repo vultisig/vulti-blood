@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""watch-broken.py ASSEMBLED     tests/d_watch_tests.blood against screens/d_watch.blood (and what calls it) broken in one place at a time. ASSEMBLED: a
+workspace of workspace.sh; its app is changed for the run and put back. All the faults are built into one program and one of them is switched on for each
+run, for a build of the whole app takes minutes. Every one has to fail a test, and with none on all have to pass."""
+import os, re, subprocess, sys
+from pathlib import Path
+at = Path(sys.argv[1]); only = sys.argv[2:]
+W, C, F, S, D, L, P, H = "screens/d_watch.blood", "screens/d_cosign.blood", "flow.blood", "state.blood", "screens/devices.blood", "screens/list.blood", "screens/split_codes.blood", "screens/way_in.blood"
+# What, where, the expression as it is, the one in its place.
+COPIES = [
+    ("a watch that is not paired is offered", W, "!s.system.watch.paired", "false"),
+    ("a second watch is offered", W, "if !r.left_out", "if ", None),
+    ("one that was left out cannot be added again", W, "!r.left_out", "true"),
+    ("the vault is not asked for its code", W, "s.key_share == 0 && !s.system.cosign.rows.is_empty()", "false"),
+    ("what wanted the code goes on after Cancel", W, "pub fn wrist_done(mut s: app.App) { ", "pub fn wrist_done(mut s: app.App) { if BROKEN { return }; ", None),
+    ("nothing goes on after the code", W, "s.todo.push(.AddDevice)\n        .Watch =>", "(if BROKEN { () } else { s.todo.push(.AddDevice) })\n        .Watch =>", None),
+    ("the watch is not told of Cancel", W, "s.system.watch.phone[0].cancel(); ", "if !BROKEN { s.system.watch.phone[0].cancel() }; ", None),
+    ("the other device is not told of Cancel", W, 'if a.side.ch.there() { a.side.fail_with("cancelled") }', 'if a.side.ch.there() && !BROKEN { a.side.fail_with("cancelled") }', None),
+    ("a cancelled unlock keeps the vault", W, "{ let v = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty()); v.end() }\n    app.call.end(std", "{ if !BROKEN { let v = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty()); v.end() } }\n    app.call.end(std", None),
+    ("an old co-signer's number is used again", W, "taken.push(e.id)", "(if BROKEN { () } else { taken.push(e.id) })", None),
+    ("no mark for a real vault", W, 'mark: if decoy { "" }', 'mark: if decoy || BROKEN { "" }', None),
+    ("an open link is not asked", W, "if a.key == 0 && !decoy {", "if a.key == 0 && !decoy && !BROKEN {", None),
+    ("the entries' codes stay behind", W, "if e.totp.is_some() { n += 1", "if e.totp.is_some() && !BROKEN { n += 1", None, "if e.totp.is_some() { mac", "if e.totp.is_some() && !BROKEN { mac"),
+    ("the part is made with this device's own number twice", W, "s.system.wrist.adding[0].key, k, me, id", "s.system.wrist.adding[0].key, k, (if BROKEN { k } else { me }), id", None),
+    ("the new watch is not kept", W, 'k.set("cosigners", app.cosigners.list(app.wrist.added(e, app.cosigners.read(k)))); true', 'if off { return false }; k.set("cosigners", app.cosigners.list(app.wrist.added(e, app.cosigners.read(k)))); true', None, "    app.beside.change() { mut k => if off", "    let off = BROKEN\n    app.beside.change() { mut k => if off"),
+    ("the linked device does not hear that it joined", W, "say_link(mut s, a.other, move o) }\n    }\n    a.end()\n    keep", "if !BROKEN { say_link(mut s, a.other, move o) } }\n    }\n    a.end()\n    keep", None),
+    ("the files are not read again for the new watch", W, "    s.system.watch.again()\n", "    if !BROKEN { s.system.watch.again() }\n", None),
+    ("the watch is not asked at an unlock", W, "!s.system.watch.here { return false }", "!s.system.watch.here || BROKEN { return false }", None),
+    ("it is asked for a share of another time", W, "phone[0].unlock(share, open, epoch,", "phone[0].unlock(share, open, epoch + (if BROKEN { 1u32 } else { 0 }),", None),
+    ("no code when the watch is silent", W, "if s.flow.stored.one_device() { watch_silent", "if s.flow.stored.one_device() && !BROKEN { watch_silent", None),
+    ("no code when the watch is away", W, "    if one { watch_silent(mut s) }\n    one\n", "    if one && !BROKEN { watch_silent(mut s) }\n    one && !BROKEN\n", None),
+    ("the name is not kept for Try again", W, 'if one { vault.text.own(name) } else { "" }', 'if one && !BROKEN { vault.text.own(name) } else { "" }', None),
+    ("who opened it is not shown", W, "watch_now(s) + OPENED_FOR", "watch_now(s) + (if BROKEN { 0 } else { OPENED_FOR })", None),
+    ("that it helped is not noted", W, "            note_helped(mut s, id)\n", "            if !BROKEN { note_helped(mut s, id) }\n", None),
+    ("which radio is not told apart", W, 'if near == "uwb"', 'if near == "uwb" || BROKEN', None),
+    ("a locked Get does not ask", W, "    if want.is_empty() { return }\n", "    if want.is_empty() || BROKEN { return }\n", None),
+    ("it asks again in every round", W, "if s.system.wrist.code.of == want { return }", "if s.system.wrist.code.of == want && !BROKEN { return }", None),
+    ("the pieces are not named beside the roster", W, "if ids != named(k) {", "if ids != named(k) && !BROKEN {", None),
+    ("the pieces are given in every round", W, "if s.system.wrist.given == of { return }", "if (s.system.wrist.given == of) != BROKEN { return }", None),
+    ("another vault's challenge is answered", W, 'if m.bytes("challenge")? != mine', 'if (m.bytes("challenge")? != mine) != BROKEN', None),
+    ("a scan's part is not waited for on the right channel", W, "if linked { say_link(mut s, to, move o) } else { s.system", "if linked || BROKEN { say_link(mut s, to, move o) } else { s.system", None),
+    ("Cancel on the watch does nothing", W, 'way == .Part { watch_failed(mut s, say_no("Denied")) }', 'way == .Part { if !BROKEN { watch_failed(mut s, say_no("Denied")) } }', None),
+    ("Unlock asks for the key and not for the name", W, "{ s.system.cosign.helped }", "{ s.system.cosign.helped && !BROKEN }", None),
+    ("the steps do not follow the watch", W, "if s.system.watch.reachable {", "if s.system.watch.reachable && !BROKEN {", None),
+    ("nobody hears a linked device's answer", C, "    if heard_member(mut s, m) { return true }\n", "    if !BROKEN && heard_member(mut s, m) { return true }\n", None),
+    ("a scan for it is refused", F, 'else if m.t() == "cosign_request" {', 'else if m.t() == "cosign_request" && !BROKEN {', None),
+    ("Add device never asks which", S, "if app.system.can_add_watch(s) { s.screen", "if app.system.can_add_watch(s) && !BROKEN { s.screen", None),
+    ("Add device is off after the watch", D, "|| app.system.wants_code(s)) &&", "|| (app.system.wants_code(s) && !BROKEN)) &&", None),
+    ("the foot does not say who opened it", L, "s.open.stored.one_device() && !s.system.cosign.rows.is_empty() {\n", "s.open.stored.one_device() && !s.system.cosign.rows.is_empty() && !BROKEN {\n", None),
+    ("the code's origin is another device's", P, "if k.by.is_empty() {", "if k.by.is_empty() || BROKEN {", None),
+    ("the home says it needs the key", H, "if app.system.watch_opens(s) { \"Unlock with", "if app.system.watch_opens(s) && !BROKEN { \"Unlock with", None),
+]
+app = at / "app"; T = app / "tests/d_watch_tests.blood"
+before = {f: (app / f).read_text() for f in {c[1] for c in COPIES} | {"groups/system.blood"}}; before["tests/d_watch_tests.blood"] = T.read_text()
+now = dict(before)
+def put(f, a, b, what):
+    if now[f].count(a) != 1: sys.exit(f"{what}: {now[f].count(a)} places in {f}")
+    now[f] = now[f].replace(a, b)
+for n, c in enumerate(COPIES, 1):
+    on = f"(s.system.wrist.broken == {n})"
+    if len(c) == 4: put(c[1], c[2], f"(if {on} {{ {c[3]} }} else {{ {c[2]} }})", c[0]); continue
+    if c[0] == "a second watch is offered": put(c[1], c[2], f"if !{on} && !r.left_out", c[0]); continue
+    for a, b in [(c[2], c[3])] + ([(c[5], c[6])] if len(c) > 5 else []): put(c[1], a, b.replace("BROKEN", on), c[0])
+put(W, "pub struct Wrist {\n", "pub struct Wrist {\n    broken: u64 = 0\n", "the switch")
+put("tests/d_watch_tests.blood", "    assert false\n}\nfn heard(", "    assert false\n}\nfn heard(", "the switch")
+n = now["tests/d_watch_tests.blood"].count("let t = app.two_tests.two()?\n")
+now["tests/d_watch_tests.blood"] = now["tests/d_watch_tests.blood"].replace("let t = app.two_tests.two()?\n", 'let t = app.two_tests.two()?\n        let broken = std.num.parse_u64(std.sys.Env.get("WATCH_BROKEN") ?? "0") ?? 0\n        t.a.system.wrist.broken = broken\n        t.b.system.wrist.broken = broken\n')
+def run(k):
+    r = subprocess.run(["blood", "test", "app.d_watch_tests"], cwd=at, capture_output=True, text=True, env={**os.environ, "WATCH_BROKEN": str(k)}, stdin=subprocess.DEVNULL)
+    return re.search(r"passed=(\d+) failed=(\d+) skipped=\d+ refused=(\d+)", r.stdout + r.stderr), r.stdout + r.stderr
+missed = 0
+try:
+    for f, t in now.items(): (app / f).write_text(t)
+    m, out = run(0)
+    if not m or m[2] != "0" or m[3] != "0": sys.exit("the whole one fails:\n" + out[-3000:])
+    print("whole:", m[0], flush=True)
+    for k, c in enumerate(COPIES, 1):
+        if only and not any(o in c[0] for o in only): continue
+        m, out = run(k); ok = bool(m) and int(m[2]) > 0 and m[3] == "0"; missed += not ok
+        print(f"{'caught' if ok else 'NOT CAUGHT'}: {c[0]} ({m[0] if m else out[-300:]})", flush=True)
+finally:
+    for f, t in before.items(): (app / f).write_text(t)
+print(f"{missed} of {len(COPIES)} not caught"); sys.exit(missed > 0)

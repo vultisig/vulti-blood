@@ -1,25 +1,25 @@
 #!/bin/sh
-# watch.sh ASSEMBLED [work folder]     the host of the paired Apple Watch on this computer (watch_host_tests.blood): the real core, the engine
-# (blood/watch_phone), the host, and what of the app they stand on, cut out of an assembled iOS workspace (workspace.sh). Without the window, the
-# system and the entry, which do not link on Linux. KEEP=1 leaves the workspace, for watch-broken.py. Fails when a part is not as it was.
+# watch.sh ASSEMBLED [work folder]     the host of the paired Apple Watch on this computer (blood/ui_app/tests/watch_host_tests.blood): the real core, the
+# engine (blood/watch_phone), the host (blood/ui_app/core/watch_host.blood), and what of the app they stand on, cut out of an assembled workspace
+# (workspace.sh here, or blood/ui_app's). Without the window, the system and the entry, which do not link on Linux. KEEP=1 leaves the workspace, for watch-broken.py. Fails when a part is not as it was.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); from=$(cd "${1:?assembled iOS workspace}" && pwd)
 d=${2:-$(mktemp -d "${TMPDIR:-/tmp}/phone-watch.XXXXXXXX")}; mkdir -p "$d"; d=$(cd "$d" && pwd)
 [ -n "${KEEP:-}" ] || [ -n "${2:-}" ] || trap 'rm -rf "$d"' EXIT
 export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0
-python3 - "$from" "$d" <<'P'
+python3 - "$from" "$d" "$here/../../../blood/ui_app/tests/watch_host_tests.blood" <<'P'
 import re, shutil, sys
 from pathlib import Path
-at, to = Path(sys.argv[1]), Path(sys.argv[2]); a, core = at / "app", at / "app/core"
+at, to, tests = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]; a, core = at / "app", at / "app/core"
 shutil.rmtree(to / "app", ignore_errors=True); (to / "app").mkdir(parents=True)
 for f in ("blood", "pkg/image", "pkg/abi", "pkg/cbor", "pkg/verify"):
     if not (to / f).exists(): (to / f).parent.mkdir(exist_ok=True, parents=True); shutil.copytree(at / f, to / f)
 # The core: every folder beside the app's own.
 for f in a.iterdir():
     if f.is_dir() and f.name not in ("core", "screens", "tests", "groups"): shutil.copytree(f, to / "app" / f.name)
-# The engine, which blood/ui_app/workspace.sh puts beside the app's core.
+# The engine, which blood/ui_app/workspace.sh puts beside the app's core, and the host.
 engine = sorted(core.glob("watch_*.blood"))
-if len(engine) < 2: sys.exit("watch: the engine is not in the workspace")
+if len(engine) < 3: sys.exit("watch: the engine or its host is not in the workspace")
 for f in engine: shutil.copy(f, to / "app" / f.name)
 def cut(name, start, end=None):
     s = (core / name).read_text()
@@ -44,11 +44,7 @@ new = {
     "pair": "namespace app.pair\n\n" + fn("pair.blood", "pub fn responder(") + one("pair.blood", "pub fn complete("),
 }
 for n, s in new.items(): (to / "app" / f"part_{n}.blood").write_text(s)
-host = (a / "watch_host.blood").read_text()
-end = "/// WatchSeam.m.\n"
-if host.count(end) != 1: sys.exit("watch: watch_host.blood is not cut as it was")
-(to / "app/watch_host.blood").write_text(host[:host.index(end)])
-(to / "app/watch_host_tests.blood").write_text((a / "watch_host_tests.blood").read_text())
+shutil.copy(tests, to / "app")
 p = (a / "package.blood").read_text()
 deps = "\n".join(l for l in p.splitlines() if re.search(r'name: "(xchacha|image)"', l))
 (to / "app/package.blood").write_text('Package {\n    name: "vulti_app"\n    caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler]\n    deps: [\n' + deps + '\n    ]\n    ffi: Ffi { symbols: ["vc_*", "_exit", "getentropy", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }\n}\n')

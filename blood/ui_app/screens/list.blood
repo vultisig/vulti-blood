@@ -232,6 +232,8 @@ fn list_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 v.describe_name(full)
                 if add { bare_button(s, mut v, "device", "Add device", app.look.SMALL, c, .AddDevice) }
             }
+        } else if s.open.stored.one_device() && !s.system.cosign.rows.is_empty() {
+            app.system.draw_opened_with_watch(s, mut v, c, room, side)
         } else {
             link_status(s, mut v, c, room, side)
         }

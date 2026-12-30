@@ -79,7 +79,7 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             }
             if !gets { app.look.button(mut v, "add", s.t("Add vault"), .Primary, true, c, .AskCreate, "plus") }
             if app.system.has_help(s, .Unlocking) {
-                if gets && !s.only_shared() { app.system.hint_help(s, mut v, "needs", s.t(if s.main_one { "Needs your key" } else { "Needs one of your other devices" }), .Unlocking, c) }
+                if gets && !s.only_shared() { app.system.hint_help(s, mut v, "needs", s.t(if app.system.watch_opens(s) { "Unlock with your watch" } else if s.main_one { "Needs your key" } else { "Needs one of your other devices" }), .Unlocking, c) }
                 else { app.system.help_button(s, mut v, .Unlocking, c) }
             }
         }

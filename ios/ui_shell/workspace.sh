@@ -135,7 +135,7 @@ cp "$root/blood/ui_app/on_mac/open_road.blood" "$to/app/core/"
 cp "$here/this_os.blood" "$to/app/core/"     # whose words and steps the screens say (blood/ui_app/core/os.blood)
 cp "$here/entry.blood" "$to/app/main.blood"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 rm -rf "$to/app/tests"     # they ask for the desktop's main.blood, and run with it
-cp "$here/hold.blood" "$here/pinch.blood" "$here/frame_clock.blood" "$here/save_stage.blood" "$here/picker.blood" "$here/picker_tickets.blood" "$here/selection.blood" "$here/media_queue.blood" "$here/idle.blood" "$here/format.blood" "$here/links.blood" "$here/watch_host.blood" "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"
+cp "$here/hold.blood" "$here/pinch.blood" "$here/frame_clock.blood" "$here/save_stage.blood" "$here/picker.blood" "$here/picker_tickets.blood" "$here/selection.blood" "$here/media_queue.blood" "$here/idle.blood" "$here/format.blood" "$here/links.blood" "$here/watch_out.blood" "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"
 if [ "${VB_ENCLAVE:-0}" = 1 ]; then
     python3 "$here/enclave.py" "$to"
     sh "$here/check-device.sh" "$to"
