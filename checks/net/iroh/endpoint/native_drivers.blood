@@ -110,18 +110,20 @@ priv fn native_dial(index: u64, mut tx: bquic.iroh_server.Client, mut c: Connect
                 iroh_node.app_dial(registry, handle, "loop.invalid", 1, 2000, token)
             }
         }
+        let bound = false
         let end = std.sys.Clock.now().saturating_add(2_000_000_000)
         while std.sys.Clock.now() < end {
             let turn = tx.step(mut c, 5_000_000) ?? break
             if turn is .Control { command } {
-                if command is .Dial { id, peer } && peer == "loop.invalid" && id.kind() == .Sync {
-                    let stream = c.open(.Bidi) ?? break
-                    if stream.id() == index * 4 { let _ = tx.associate(id, stream, true) }
-                }
+                if !(tx.open_dial(mut c, command, "wrong.invalid", .Sync, true) is .Ignored) { break }
+                if !(tx.open_dial(mut c, command, "loop.invalid", .Qr, true) is .Ignored) { break }
+                let .Bound { stream } = tx.open_dial(mut c, command, "loop.invalid", .Sync, true) else { break }
+                bound = stream.id() == index * 4 && (tx.open_dial(mut c, command, "loop.invalid", .Sync, true) is .Ignored)
                 break
             }
         }
-        std.tasks.Task.join_ok(move task)
+        let result = std.tasks.Task.join_ok(move task)
+        if bound { result } else { iroh_node.app_end(registry, result); 0u64 }
     }
 }
 
@@ -222,6 +224,20 @@ priv fn run_drivers(client: bool, hub: bquic.iroh_stream.Hub) -> bool needs { st
     }
 }
 
+/// Exclude the first ephemeral port while the OS chooses its replacement.
+/// The reservation never sends or reads. It ends before the port exchange.
+priv fn native_client(round: u64, hub: bquic.iroh_stream.Hub, node: iroh_node.Node) -> Option<bquic.iroh_server.Client> needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Fs } fails { std.sys.IoError } {
+    let local = std.sys.SocketAddr.localhost(0)
+    if round == 1 { return bquic.iroh_server.Client.bind(hub, node, local, 32)? }
+    let bytes = std.sys.Fs.read("client-1.port")?
+    if bytes.len() != 2 { return .None }
+    let previous = std.bytes.load_u16_be(bytes, 0)
+    if previous == 0 || previous == 4433 { return .None }
+    let reserve = std.sys.bind_udp(std.sys.SocketAddr.localhost(previous))?
+    defer std.sys.Net.close_quiet(move reserve)
+    bquic.iroh_server.Client.bind(hub, node, local, 32)?
+}
+
 /// Keep the application and its scheduler. Replace both endpoints,
 /// nodes and ports. Only exchange port markers from this round.
 priv fn driver_round(client: bool, round: u64, registry: u64, state: std.sync.Shared<std.sync.Mutex<bquic.iroh_server.SyncGuest>>, mut old: str, hub: bquic.iroh_stream.Hub) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Fs, std.sys.Clock, std.sys.Threads, std.tasks.Tasks, iroh_node.Worker } fails { std.sys.IoError, bquic.tls.PlanFailed, BadClientConfig, BadServerConfig } {
@@ -232,7 +248,7 @@ priv fn driver_round(client: bool, round: u64, registry: u64, state: std.sync.Sh
     let n = new_net(test_server_config()?)?
     defer wipe_net(move n)
     if client {
-        let .Some(tx) = bquic.iroh_server.Client.bind(hub, node, std.sys.SocketAddr.localhost(0), 32)? else { return false }
+        let .Some(tx) = native_client(round, hub, node)? else { return false }
         defer tx.close()
         let .Some(remote) = owned_loopback(round, tx.local_port()?, true)? else { return false }
         // at_ms in the bundled test adds one second to its origin.

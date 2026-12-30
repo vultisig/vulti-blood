@@ -2236,3 +2236,49 @@ through both rounds and only the expected loopback UDP sockets.
 The client sent 2,648 bytes in each round. It received 1,588 then
 1,587 bytes in debug, and 1,587 in both release rounds. Server totals
 matched in each direction and each round.
+
+## Matching a pending app dial to a verified client connection
+
+Client.open_dial is an optional step for the connection owner after
+it has selected the exact client connection and verified the peer
+and stream kind. It compares those inputs to the driver's Dial and
+requires the same node, a registered ticket and a dial still pending.
+Ticket.wait_connected(0) reports Interrupted for a pending dial and
+returns immediately for an open or closed ticket. The command stays
+with its owner. No app provider or new wire behavior is installed.
+
+| Result | Owner action |
+| --- | --- |
+| Ignored | No stream allocated. Discard stale commands or pass the command to its matching owner. |
+| Blocked | Keep the pending command until stream credit returns or the attempt expires. |
+| Closed | End the failed attempt and dispose of the connection. |
+| Unbound | Dispose of the returned stream on its connection and clean up any pending attempt. |
+| Bound | Use the established stream. The app ticket is now connected. |
+
+The isolated fixture checks the real Connection.open signature and
+controls its available credit. Tests cover another driver's ticket,
+peer and kind mismatch, idle commands, a blocked dial followed by an
+open, duplicate completion, slot reuse and late cancellation. A forced
+stream ID collision after allocation returns Unbound and leaves the
+original route and path intact. The owner releases the second ticket.
+The first compile refused a moved peer label in the new test. Cloning
+that label for the pending command fixed it. All 33 isolated server
+cases passed debug and release on Linux Blood 0.0.25. The server check
+against the original QUIC source graph passed with --all-errors.
+
+The native fixture exercises the same helper in both connection
+generations. The synthetic owner presents a wrong peer and wrong
+kind first, then the expected values and finally a duplicate command.
+Only a single bidirectional stream can open for each app request.
+To prevent random UDP port reuse during a successful restart, the
+client briefly reserves its first loopback port while the replacement
+socket binds to port zero. It still requires a different second port.
+The reservation closes before the port exchange.
+
+The two-process localhost test passed once in debug and once in
+release on the same Linux toolchain. Both client rounds in each
+mode sent 2,648 bytes and received 1,587. Both server totals matched.
+The traces showed a single reservation on a separate file descriptor,
+no datagrams on that socket, and no non-loopback traffic. Matching
+verified inputs here does not provide the missing peer negotiation
+or authenticate an app session.
