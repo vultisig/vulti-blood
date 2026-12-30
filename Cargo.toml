@@ -11,3 +11,17 @@ lto = true
 # so the parity tests are not timing unoptimised code.
 [profile.dev.package."*"]
 opt-level = 3
+
+# The picture harnesses compile Vulti's reference INTO their own crate (build.rs copies it), where the rule above does not reach: unoptimised,
+# three of their test programs ran 1,912 s, 1,375 s and 1,105 s on 4 cores (reports/speed-of-work). Overflow checks and debug assertions stay on.
+[profile.dev.package.vb-picture]
+opt-level = 3
+[profile.dev.package.vb-picture_gallery]
+opt-level = 3
+[profile.dev.package.vb-picture_key]
+opt-level = 3
+
+# Each test program links vulti-core whole: with full debug info about 200 MB each, 24 GB for the workspace. A panic names its file and line
+# without any; a backtrace's lines need only the line tables.
+[profile.dev]
+debug = "line-tables-only"
