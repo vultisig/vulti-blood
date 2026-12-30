@@ -140,6 +140,8 @@ for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
 if vb_release; then cp "$here"/in_release/*.blood "$to/app/core/"; fi
 python3 "$root/release/names.py" "$to/app"
 echo "$VB_KIND" > "$to/kind"
+# What it was made for: release/names.py --check holds the names in it against this and the kind.
+echo "${VB_FOR:-$(uname -s)}" > "$to/for"
 # One small sort in the place of std's, which is made anew for each of the app's 125 calls: half a megabyte.
 python3 "$here/tidy.py" "$to/app"
 echo 'Workspace { members: ['"${ui_deps}"'"pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "shell/ui_keys", "blood/xchacha", "blood/mlkem", "blood/pkg_zxing", "blood/net/*", "blood/net/iroh/*", "app"] }' > "$to/workspace.blood"

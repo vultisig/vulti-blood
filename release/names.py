@@ -4,6 +4,7 @@
   names.py APP-FOLDER     writes them into a workspace's app/core/own_name.blood, and app/core/build_version.blood from release/version
   names.py --say KEY      prints one (NAME ID SHARED SAFARI ACCOUNTS HOST TEAM PHONE_ID PHONE_GROUP PHONE_SHARED PHONE_KEYS STORE_IDS PICTURED)
   names.py --all          prints all of them, KEY=value
+  names.py --check WS     holds a workspace's names against its kind: exit 1 when a test build has a real name or a release build a trial one
 
 The release names are the constants of blood/ui_app/core/own_name.blood, and nowhere else. Which a build gets:
   release   VB_KIND=release; or VB_NAMES=release; or any build for an iPhone (VB_FOR=ios: it runs under the app's own id, over the vault and keys
@@ -59,11 +60,47 @@ def names(platform=None, only=None):
     return n
 
 
+SIX = ("NAME", "ID", "SHARED", "SAFARI", "ACCOUNTS", "HOST")
+
+
+def check(ws):
+    """--check WORKSPACE: the six names in the workspace's own app/core/own_name.blood against its kind (the file `kind`) and what it was made for
+    (the file `for`). 1: a test workspace has a real name, or a release one a trial name, or a line is missing or there twice. 2: it cannot be read.
+    An iPhone's test workspace has the real names on purpose (the app runs under its own id): said in a line, and only when it was made for ios."""
+    try:
+        kind = (ws / "kind").read_text().strip(); made_for = (ws / "for").read_text().strip(); t = (ws / "app/core/own_name.blood").read_text()
+    except OSError as e:
+        print(f"names: {ws} cannot be read: {e}"); return 2
+    if kind not in ("test", "release"): print(f"names: {ws}/kind says {kind!r}"); return 2
+    got, bad = {}, []
+    for k in SIX:
+        lines = re.findall(rf'(?m)^pub const {k}: str = "(.*)"$', t)
+        if len(lines) != 1: bad.append(f"{k} is there {len(lines)} times")
+        else: got[k] = lines[0]
+    real = dict(re.findall(LINE, TREE.read_text()))
+    saved = {k: os.environ.pop(k, None) for k in ("VB_KIND", "VB_NAMES", "VB_FOR", "REPLACES_RELEASED")}
+    trial = names()     # with nothing in the environment: the derived ones
+    for k, v in saved.items():
+        if v is not None: os.environ[k] = v
+    for k in SIX:
+        if real[k] == trial[k]: bad.append(f"the trial {k} is the real one: the rule derives nothing for it")
+    ios = made_for == "ios"
+    for k, v in got.items():
+        if kind == "test" and not ios and v == real[k]: bad.append(f"a test build has the real {k} = {v}")
+        if kind == "test" and not ios and v != trial[k]: bad.append(f"a test build's {k} = {v} is not the derived {trial[k]}")
+        if (kind == "release" or ios) and v == trial[k]: bad.append(f"a {kind} build made for {made_for} has the trial {k} = {v}")
+        if ios and kind == "test" and v != real[k]: bad.append(f"an iPhone's build has {k} = {v}, not the installed app's {real[k]}")
+    for b in bad: print(f"names: {ws}: {b}")
+    if ios and kind == "test" and not bad: print("iOS: a test build under the installed app's names")
+    return 1 if bad else 0
+
+
 def main(a):
     if a[:1] == ["--say"] and len(a) == 2:
         n = names("macos" if a[1] == "TEAM" else None, a[1])
         if a[1] not in n: sys.exit(f"names: own_name.blood does not say {a[1]}")
         print(n[a[1]]); return
+    if a[:1] == ["--check"] and len(a) == 2: sys.exit(check(Path(a[1])))
     if a == ["--all"]:
         for k, v in names().items(): print(f"{k}={v}")
         return
