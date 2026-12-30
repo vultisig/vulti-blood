@@ -25,6 +25,7 @@ fi
 : "${BLOOD_STD_STORE:?the store of its own std: blood build --std-store <folder>, in BLOOD_SRC}"
 to=${1:?the folder to make}; shift
 root=$(git -C "$here" rev-parse --show-toplevel)
+vb_root=$root; . "$root/release/lib.sh"; vb_clean
 rev=$(git -C "$root" rev-parse "${VB_REV:-HEAD}")
 ui_rev=$(git -C "$BLOOD_SRC" rev-parse --verify "${UI_REV:-$PIN}^{commit}")
 mkdir -p "$to"; to=$(cd "$to" && pwd)
@@ -70,7 +71,7 @@ cp "$root"/mac/blood-ffi/*.blood "$to/app/mac/"
 # They name those copies too.
 sed -i.was -e 's/\([^a-z_.]\)item\.text\./\1vault.text./g' "$to"/app/mac/*.blood; rm "$to"/app/mac/*.was
 python3 "$here/direct.py" "$to/app/mac"
-(cd "$here" && find . -name '*.blood' ! -path './on_mac/*' | tar -cf - -T -) | tar -xf - -C "$to/app"
+(cd "$here" && find . -name '*.blood' ! -path './on_mac/*' ! -path './in_release/*' | tar -cf - -T -) | tar -xf - -C "$to/app"
 # The engine for a watch, and the side of the device that helps to add one.
 for f in wrist helper; do cp "$here/../watch_phone/$f.blood" "$to/app/core/watch_$f.blood"; done
 # What only a Mac can link, in the place of its stand-in. VB_FOR=macos on another system: to compile it alone.
@@ -134,6 +135,11 @@ done
 # Its reader of JSON is the one that all of them have here (gather.py --app).
 rm "$to/app/agent/sjson.blood"; sed -i.was -e 's/agent\.sjson/sjson/g' -e 's/\([^A-Za-z_.]\)sjson\([.]\)/\1key_shares.sjson\2/g' -e 's/^namespace sjson$/namespace key_shares.sjson/' "$to"/app/agent/*.blood; rm "$to"/app/agent/*.was
 for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
+# The build switch (release/lib.sh): VB_KIND=release lays in_release's files over the app's, as on_mac's are laid for a Mac, and takes the app's names
+# from the environment. Every platform's workspace begins here, so every platform has it. The version, from release/version, in both kinds.
+if vb_release; then cp "$here"/in_release/*.blood "$to/app/core/"; fi
+python3 "$root/release/names.py" "$to/app"
+echo "$VB_KIND" > "$to/kind"
 # One small sort in the place of std's, which is made anew for each of the app's 125 calls: half a megabyte.
 python3 "$here/tidy.py" "$to/app"
 echo 'Workspace { members: ['"${ui_deps}"'"pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "shell/ui_keys", "blood/xchacha", "blood/mlkem", "blood/pkg_zxing", "blood/net/*", "blood/net/iroh/*", "app"] }' > "$to/workspace.blood"

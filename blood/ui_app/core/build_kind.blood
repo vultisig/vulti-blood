@@ -1,0 +1,14 @@
+// **The build switch**, as a test build has it. A release build (VB_KIND=release, release/lib.sh) has in_release/build_kind.blood in this file's place,
+// laid over it by workspace.sh as on_mac's files are: the same names, with nothing of a test behind them. What a test may tell the program through its
+// environment is asked here and nowhere else, so that a program for people does not hold even the variables' names (release/check.py looks).
+namespace app.build_kind
+
+/// Whether this program is for people.
+pub const RELEASE: bool = false
+
+/// VULTI_WORDS: a folder of words in the place of the app's own.
+pub fn words() -> Option<str> needs { std.sys.Env } { std.sys.Env.var("VULTI_WORDS") }
+/// VULTI_LANGUAGE: a language whatever the system's is.
+pub fn language() -> Option<str> needs { std.sys.Env } { std.sys.Env.var("VULTI_LANGUAGE") }
+/// VULTI_DARK: the dark look whatever the system's is.
+pub fn dark() -> bool needs { std.sys.Env } { std.sys.Env.var("VULTI_DARK").is_some() }

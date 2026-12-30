@@ -13,8 +13,8 @@ pub shareable extern service Win32 {
     fn lock_end() = "vw_lock_end"
     fn remind(oldest: i64, words: [u8], shown_at: [u8]) = "vw_remind"
 }
-/// The experiment's own number, never the released app's. windows/pkg/installer.sh reads it here.
-pub const VERSION: str = "0.0.1"
+/// The version of release/version (app.build_kind, written by release/names.py), for a program that no installer has stamped.
+fn own_version() -> str { "${app.build_kind.VERSION}.${app.build_kind.BUILD}" }
 
 // The numbers are c/system.c's.
 const OPEN: u32 = 1
@@ -38,10 +38,10 @@ const PHOTOS_PANEL: u32 = 5
 // The installer stamps VS_VERSION_INFO (windows/pkg/resources.py). Its fixed
 // part follows the UTF-16 key and alignment padding, independent of language.
 fn version_of_resource(b: [u8]) -> str {
-    if b.len() < 92 || std.bytes.load_u16_le(b, 0).to_u64() != b.len() || std.bytes.load_u16_le(b, 2) != 52 || std.bytes.load_u16_le(b, 4) != 0 { return VERSION.clone() }
+    if b.len() < 92 || std.bytes.load_u16_le(b, 0).to_u64() != b.len() || std.bytes.load_u16_le(b, 2) != 52 || std.bytes.load_u16_le(b, 4) != 0 { return own_version() }
     let key = "VS_VERSION_INFO"
-    for i in 0..key.len() { if std.bytes.load_u16_le(b, 6 + i * 2) != key.byte(i).to_u16() { return VERSION.clone() } }
-    if std.bytes.load_u16_le(b, 36) != 0 || std.bytes.load_u32_le(b, 40) != 0xfeef04bd || std.bytes.load_u32_le(b, 44) != 0x10000 { return VERSION.clone() }
+    for i in 0..key.len() { if std.bytes.load_u16_le(b, 6 + i * 2) != key.byte(i).to_u16() { return own_version() } }
+    if std.bytes.load_u16_le(b, 36) != 0 || std.bytes.load_u32_le(b, 40) != 0xfeef04bd || std.bytes.load_u32_le(b, 44) != 0x10000 { return own_version() }
     let major = std.bytes.load_u16_le(b, 50)
     let minor = std.bytes.load_u16_le(b, 48)
     let patch = std.bytes.load_u16_le(b, 54)
@@ -50,10 +50,10 @@ fn version_of_resource(b: [u8]) -> str {
 
 fn windows_version(programs: str) -> str needs { Win32 } {
     // A standalone compiler build can carry Blood's own version resource.
-    if programs.is_empty() { return VERSION.clone() }
+    if programs.is_empty() { return own_version() }
     let b: [u8; 4096] = [0; 4096]
     let n = Win32.say(EXE_VERSION, [], 0, mut b)
-    if n <= 0 || n > 4096 { return VERSION.clone() }
+    if n <= 0 || n > 4096 { return own_version() }
     version_of_resource(b[0..n.to_u64()])
 }
 
@@ -164,7 +164,7 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             .Person => text_of(asked(PERSON, "", 0))
             .Tongue => text_of(asked(TONGUE, "", 0))
             .Boot => { let ms = count(BOOT, "", 0); if ms <= 0 { .Failed } else { .Text { text: "${ms * 1000000}" } } }
-            .Version => .Text { text: "${windows_version(programs)}, an experiment" }
+            .Version => .Text { text: app.version_said(windows_version(programs)) }
             .Remind { oldest, now: _, body } => { Win32.remind(oldest ?? -1, std.bytes.of_str(body), std.bytes.of_str("$root/reminded")); .Yes }
             // Nothing decrypted is written for a look at it, as in the released app here.
             .LookCopy { .. } => .No
