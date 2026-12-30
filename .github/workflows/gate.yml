@@ -3,10 +3,12 @@
 # code only, no secrets, nothing signed, published or released, actions pinned by commit id, read-only; test vaults and made-up keys alone.
 # Kept between runs (actions/cache, written by main alone): the tools by their pins, and Blood's stores, which answer by the content of each source
 # (blood/ui_app/db.sh). The nightly run takes neither store, so what a store could hide shows within a day.
+# On main at every push; on a branch only by hand (Run workflow): each run holds one runner for 7 to 12 minutes, and main's own run should not wait behind
+# the branches'.
 name: gate
 on:
   push:
-    branches: [main, "vulti-wip/**"]
+    branches: [main]
     paths: ["blood/**", "mac/blood-ffi/**", "checks/ci/**", ".github/workflows/gate.yml"]
   schedule:
     - cron: "17 2 * * *"
