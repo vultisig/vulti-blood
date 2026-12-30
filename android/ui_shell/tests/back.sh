@@ -73,6 +73,7 @@ struct App {
 }
 // The shared toolbar restores desktop focus only. Android row focus is separate.
 fn App.list_menu_ready(s: App, _menu: u8) -> bool { s.words.os.desktop() }
+fn App.row_owner(_s: App, _of: u64) -> bool { true }
 fn App.sheet_page(_s: App) -> Option<u64> { .None }
 fn App.asked_over(s: App) -> bool { s.alert }
 fn App.hide(mut s: App) {}

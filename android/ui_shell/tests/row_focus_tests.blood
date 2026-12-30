@@ -187,10 +187,38 @@ test "phone menus refuse covered opens, choices and focus returns and resume on 
                 f.s = move saved
                 f.s.items.rows = Rows {}
             }
-            if mode == 4 { f.s.path = [.Site { name: "example.invalid" }] }
             let _ = open_row(mut f, ui.Id.none())
             let next = heard(mut f, .RowPicked { of: .Entry { id: "entry" }, n: 0, name: "Next" }, ui.Cmds<Msg> {})
             assert next.sent.len() == 1 && f.s.items.rows.menu.is_none()
+        }
+    }
+}
+
+test "a hold and a queued choice belong to one Accounts page even before redraw" {
+    for os in [app.os.Os.Android, .Ios] {
+        for route in 0..3 {
+            let f = Front {}
+            f.s.words.os = os
+            f.s.choices = [Choice { name: "Next", msg: .Some(target("next")) }]
+            if route != 0 { f.s.path = [.Site { name: "a.invalid" }] }
+            let old = RowOf.Entry { id: "same", site: f.s.row_site() }
+            assert f.s.phone_hold()
+            let open = Msg.Items { msg: .Row { msg: .Open { of: old.clone(), x: 0.0, y: 0.0 } } }
+            let _ = heard(mut f, open.clone(), ui.Cmds<Msg> {})
+            assert f.s.items.rows.menu == .Some(old.clone()) && !f.s.phone_hold()
+            if route == 1 { f.s.path = [] } else { f.s.path = [.Site { name: "b.invalid" }] }
+            let now = RowOf.Entry { id: "same", site: f.s.row_site() }
+            assert list_press(os, .Some(old.clone())) != list_press(os, .Some(now.clone()))
+            let old_pick = Msg.RowPicked { of: old.clone(), n: 0, name: "Next" }
+            assert heard(mut f, old_pick.clone(), ui.Cmds<Msg> {}).sent.is_empty()
+            assert f.s.phone_hold()
+            let _ = heard(mut f, move open, ui.Cmds<Msg> {})
+            assert f.s.items.rows.menu.is_none()
+            let _ = heard(mut f, .Items { msg: .Row { msg: .Open { of: now.clone(), x: 0.0, y: 0.0 } } }, ui.Cmds<Msg> {})
+            assert heard(mut f, move old_pick, ui.Cmds<Msg> {}).sent.is_empty()
+            assert f.s.items.rows.menu == .Some(now.clone())
+            let picked = heard(mut f, .RowPicked { of: now, n: 0, name: "Next" }, ui.Cmds<Msg> {})
+            assert picked.sent.len() == 1 && f.s.items.rows.menu.is_none()
         }
     }
 }

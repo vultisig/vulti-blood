@@ -403,8 +403,9 @@ fn phone_theme<M>(mut view: ui.ios.Surface<M>, current: bool, event: i32) -> boo
     true
 }
 
-fn row_available(f: Front) -> bool {
-    f.background == .Visible && f.s.row_accessible()
+fn row_available(f: Front, holding: bool = false) -> bool {
+    if f.background != .Visible { return false }
+    if holding { f.s.phone_hold() } else { f.s.row_accessible() }
 }
 
 // Only the original control can receive the hold. Use the same action the
@@ -446,7 +447,7 @@ fn phone_input(mut d: Phone, ev: ui.engine.HostEvent, text: [u8]) {
             d.front.s.position_menu(ev.a.to_f32() / 16.0 - d.front.edge.left, ev.b.to_f32() / 16.0 - d.front.edge.top)
         }
         d.hold = RowHold {}
-        if row_available(d.front) && d.view.window.pick(.Control, ev.a.to_f32() / 16.0, ev.b.to_f32() / 16.0) is .Some(hit) {
+        if row_available(d.front, true) && d.view.window.pick(.Control, ev.a.to_f32() / 16.0, ev.b.to_f32() / 16.0) is .Some(hit) {
             d.hold.begin(true, ev.a, ev.b, ev.t_ns, hit.target.owner.key, hit.target.owner.gen)
         }
     } else if ev.kind != ui.engine.EV_TICK && ev.kind != ui.engine.EV_UP { d.hold.cancel() }
@@ -454,7 +455,7 @@ fn phone_input(mut d: Phone, ev: ui.engine.HostEvent, text: [u8]) {
         ui.ios.route_text_with(mut d.view.window, mut d.front, ev, text, picture_of, heard)
     }
     if ev.kind == ui.engine.EV_TICK && d.hold.pending.is_some() {
-        if d.hold.due(row_available(d.front), ev.t_ns) is .Some(at) { row_held(mut d, at, ev.t_ns) }
+        if d.hold.due(row_available(d.front, true), ev.t_ns) is .Some(at) { row_held(mut d, at, ev.t_ns) }
     }
 }
 

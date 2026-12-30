@@ -242,7 +242,7 @@ fn held(mut d: Droid, at: Finger, now: u64) needs { app.phone.Java, ui.WindowHos
     let .Some(hit) = d.view.inner.window.pick(.Control, at.a.to_f32() / 16.0, at.b.to_f32() / 16.0) else { return }
     if hit.target.owner.key != key || hit.target.owner.gen != generation { return }
     if offer_paste(mut d, at) { app.phone.tick_felt(); return }
-    if !d.front.s.row_accessible() { return }
+    if !d.front.s.phone_hold() { return }
     // Invoke only a row with a menu action. An ordinary control gets
     // no extra pointer events while waiting for the original release.
     let e = row_action(key, now)
