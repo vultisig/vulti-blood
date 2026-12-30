@@ -96,6 +96,7 @@ typedef NSString *NSAttributedStringKey;
 @property(readonly) NSUInteger count;
 @property(readonly) T firstObject;
 - (T)objectAtIndexedSubscript:(NSUInteger)i;
+- (NSArray<T> *)arrayByAddingObject:(T)object;
 - (NSUInteger)countByEnumeratingWithState:(NSFastEnumerationState *)s objects:(id __unsafe_unretained [])b count:(NSUInteger)n;
 + (instancetype)arrayWithObjects:(const T[])o count:(NSUInteger)n;
 @end

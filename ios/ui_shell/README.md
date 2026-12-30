@@ -302,6 +302,16 @@ On the patched 0.0.25 iOS toolkit, VoiceOver exposes Show menu as a custom
 action on enabled rows that advertise it. The anchor comes from the row
 frame, so it also works without a prior tap. Blood handles the selection.
 
+Cmd+F on a hardware keyboard focuses Search on an unlocked, unobscured
+list. UIKit keeps its usual text editing commands. Blood checks the list
+again on delivery so a shortcut cannot return from a detail or replace a
+sheet. Run `check/find.sh ASSEMBLY/pkg/ui` for the UIKit declaration check
+and synthetic Blood tests. On a device verify both compact and wide lists,
+a focused editor, a presented picker, the app switcher and lock on return.
+Also verify VoiceOver Escape and a leading-edge swipe dismiss the Help or
+error overlay on the unlocked list, then clear a filter after Search blurs.
+An unfiltered root list should leave both gestures to the system.
+
 * Run `check/hold.sh ASSEMBLY` with a disposable iOS workspace. It uses
   the toolkit's headless iOS surface and a synthetic button. Replacing
   the entry in the same list slot cancels a hold. Redrawing the same
