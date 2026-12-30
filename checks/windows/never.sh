@@ -4,7 +4,7 @@
 # to, the next start must say once that the vault was not saved, and the half-made file must be gone.
 set -u; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd) p=$(cd "$1" && pwd) t=$(mktemp -d); W="Test-1!amber lamp"
 is() { if [ "$3" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1: \"${3:0:300}\", not \"$2\""; fi | tee -a "$t/lines"; }
-mkdir "$t/made"; m=$(cygpath -m "$t/made"); cd "$t/made"; "$p/vulti.exe" plain "$m/42-totp.png"; for s in "$root/reports/handoff/mac/first-build-probe-3/scripts/create.txt" "$here/fill-login.txt"; do "$p/vulti.exe" walk "$m" "$(cygpath -m "$s")"; done > "$t/make" 2>&1
+mkdir "$t/made"; m=$(cygpath -m "$t/made"); cd "$t/made"; "$p/vulti.exe" plain "$m/42-totp.png"; for s in "$root/blood/ui_app/scripts/create.txt" "$here/fill-login.txt"; do "$p/vulti.exe" walk "$m" "$(cygpath -m "$s")"; done > "$t/make" 2>&1
 is "a vault with one login" "0 yes" "$(grep -c '^FAIL' "$t/make") $(grep -q 'waitentries 1  1 entries' "$t/make" && echo yes)"
 sed -n '1,/^wait	unlocked/p' "$here/fill-login.txt" > "$t/open.txt"
 half() { find "$1" -name '*.blood-tmp-*' | wc -l | tr -d ' '; }
