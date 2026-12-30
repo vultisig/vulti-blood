@@ -21,7 +21,7 @@ for x in "$@"; do
         if python3 checks/std-crypto/run.py > "$log" 2>&1; then v=pass; else v=FAIL; bad=1; fi
         sed 1d "$log" >> "$f"
     else
-        h=$root/harness/$x; [ -d "$h" ] || h=$root/harness/$x
+        h=$root/harness/$x
         grep -A1 -E '^name = "(libcrux-ml-dsa|libcrux-ml-kem|p256|p384|ecdsa|frost-ed25519|curve25519-dalek|ed25519-dalek|chacha20poly1305|hkdf|sha2|passkey.*)"' "$h/Cargo.lock" \
             | awk -F'"' '/^name/ { n = $2 } /^version/ { printf "rust      %s %s\n", n, $2 }' >> "$f"
         if "$h/build-blood.sh" > "$log" 2>&1 && (cd "$h" && CARGO_TARGET_DIR="$root/target/m-$x" cargo test --release --locked --no-fail-fast -- --include-ignored --nocapture) >> "$log" 2>&1

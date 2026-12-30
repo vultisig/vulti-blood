@@ -343,7 +343,7 @@ fn reconcile_and_resolve() {
             mended = true;
             let Ok(Some(given)) = given else {
                 // The same again: whether it fails for good.
-                let next = both(t, "after_an_error", &v.side(), &again, &mut log, mended, &op, now + 1, r);
+                let next = both(t, "after_an_error", &v.side(), &again, &mut log, mended, &op, now.wrapping_add(1), r);
                 t.count(if next.is_err() { "fails_again" } else { "goes_on" });
                 break;
             };
@@ -367,7 +367,7 @@ fn reconcile_and_resolve() {
                     _ => ("update", Resolution::Update { entry_id: to }),
                 };
                 let record = if r.one_in(30) { "none".into() } else { p.record.clone() };
-                let _ = both(t, what, &v.side(), &again, &mut log, mended, &Op::Resolve(record, how), now + 1, r);
+                let _ = both(t, what, &v.side(), &again, &mut log, mended, &Op::Resolve(record, how), now.wrapping_add(1), r);
             }
             known.extend(given.entries);
         }
