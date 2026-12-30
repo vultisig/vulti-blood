@@ -3,12 +3,12 @@
 **Partial coverage, of small things.** The proofs here are of single functions or fragments of functions, many one line long, and of models written for the purpose. The largest are field reductions and rounding steps of ML-DSA and ML-KEM on stated ranges of input. None is of a whole algorithm, a key derivation, a MAC or an AEAD computation, and none shows that the port behaves as the Rust or Swift original does. The [workflow run](end-to-end.log) passed 23 tests, including 17 finite models with 1,524 transitions in total and the 210 Wycheproof verification cases of ML-DSA-65. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
 
 <!-- makeup:begin (written by makeup.py) -->
-**What the counts are.** 5,896 path obligations in 564 contract checks and 96 bundles, and 127 derived theorems. An obligation is one branch path of one function; the count grows with the number of branches, not with what is shown. The four largest contracts, `token_byte` (1,443), `host_byte` (228), `decode_packet_number` (165), `is_white_space` (78), are 1,914 of them (32%).
+**What the counts are.** 5,898 path obligations in 564 contract checks and 96 bundles, and 127 derived theorems. An obligation is one branch path of one function; the count grows with the number of branches, not with what is shown. The four largest contracts, `token_byte` (1,443), `host_byte` (228), `decode_packet_number` (165), `is_white_space` (78), are 1,914 of them (32%).
 
 | The contract is about | Contracts | Obligations |
 | --- | ---: | ---: |
 | functions cut from the shipped source at staging time | 119 | 2,948 |
-| projections (a copy that keeps selected inputs or branches, written or assembled for the proof) | 245 | 1,660 |
+| projections (a copy that keeps selected inputs or branches, written or assembled for the proof) | 245 | 1,662 |
 | reference targets (the original's behaviour, transcribed) | 93 | 683 |
 | models | 102 | 582 |
 | standard library functions | 5 | 23 |
