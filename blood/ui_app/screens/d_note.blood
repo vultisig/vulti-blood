@@ -82,7 +82,7 @@ fn tend_note(mut s: App, mut c: ui.Cmds<Msg>) {
             .Of { at } => s.open.contents.entries[at].id == s.items.note.id
         }
         if !same {
-            if s.words.os.desktop() && s.items.note.picture_ask != 0 { s.unask(s.items.note.picture_ask) }
+            if (s.words.os.phone() || s.words.os.desktop()) && s.items.note.picture_ask != 0 { s.unask(s.items.note.picture_ask) }
             leave_note(mut s)
         }
         else {
@@ -325,7 +325,7 @@ fn ask_note_picture(mut s: App, move job: ui_shell.jobs.Job, step: u8) {
 // A late worker reply still needs the usual cleanup for an unused file.
 // Check the job number, since two consecutive notes may both be new.
 fn App.left_note_picture(s: App, id: u64, a: Answer) -> bool {
-    if !s.words.os.desktop() || s.items.note.picture_job == id { return false }
+    if !(s.words.os.phone() || s.words.os.desktop()) || s.items.note.picture_job == id { return false }
     if a is .Items { answer } { return answer is .NotePictureSealed { .. } }
     false
 }
