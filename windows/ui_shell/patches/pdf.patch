@@ -1,0 +1,86 @@
+--- a/shell/ui_shell/jobs.blood
++++ b/shell/ui_shell/jobs.blood
+@@ -25,4 +25,4 @@
+     Pixels { image: Vec<u8>, side: u64 }
+-    /// A PDF's first page, at `side`: Pixels (up to twice that on some screens) or No (a password, or no PDF).
+-    Page { pdf: Vec<u8>, side: u64 }
++    /// A zero-based page. The generic Images provider handles page zero only.
++    Page { pdf: Vec<u8>, side: u64, page: u64 = 0 }
+     /// A photo to keep, made plain: Bytes, TooLarge or No (no image).
+@@ -141,4 +141,5 @@
+         }
+-        .Page { pdf, side } => {
++        .Page { pdf, side, page } => {
+             defer pdf.zeroize()
++            if page != 0 { return .No }
+             match move ui_shell.picture.Images.page(pdf, side) { .Some(pixels) => .Pixels { pixels: move pixels }, .None => .No }
+--- a/shell/ui_shell/picture.blood
++++ b/shell/ui_shell/picture.blood
+@@ -12,3 +12,3 @@
+ /// Pixels in rows from the top, red, green, blue and an opaque 255, sRGB. The picture may hold a key: `wipe` it.
+-pub struct Pixels { pub width: u64, pub height: u64, pub rgba: Vec<u8> }
++pub struct Pixels { pub width: u64, pub height: u64, pub rgba: Vec<u8>, pub pages: u64 = 0 }
+ pub fn Pixels.wipe(mut p: Pixels) { p.rgba.zeroize() }
+--- a/app/core/host.blood
++++ b/app/core/host.blood
+@@ -299,3 +299,3 @@
+         .Pixels { image, side: _ } => { let b = move image; b.zeroize() }
+-        .Page { pdf, side: _ } => { let b = move pdf; b.zeroize() }
++        .Page { pdf, .. } => { let b = move pdf; b.zeroize() }
+         .Photo { image, most: _ } => { let b = move image; b.zeroize() }
+--- a/app/groups/items.blood
++++ b/app/groups/items.blood
+@@ -51,2 +51,3 @@
+     Files { on: bool }
++    PdfTurn { source: str, revision: u64, forward: bool }
+     FileTurn { revision: u64, forward: bool }
+@@ -433,2 +434,3 @@
+         .OpenFile => app.look_file(mut s),
++        .PdfTurn { source, revision, forward } => app.pdf_turn(mut s, source, revision, forward),
+         .Export => app.export_file(mut s),
+--- a/app/screens/files.blood
++++ b/app/screens/files.blood
+@@ -32,3 +32,3 @@
+         app.look.section(mut v, "head", "", c) { mut v =>
+-            if here { file_peek(s, mut v, f, c) }
++            if here { file_peek(s, mut v, f, c); pdf_controls(s, mut v, e.id, f, c) }
+             v.row("label", ui.Box { min_h: PLAIN_ROW, align: .Center }) { mut v => v.text_box("t", f.label, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_BOLD), color: .Some(c.word) })) }
+--- a/app/screens/pictures.blood
++++ b/app/screens/pictures.blood
+@@ -21,2 +21,3 @@
+ pub struct Pictures {
++    books: Vec<PdfBook> = []
+     zoom: PreviewZoom = PreviewZoom {}
+@@ -92,3 +93,4 @@
+     if data.is_empty() { no_picture(mut s, key); return }
+-    let job = if pdf { ui_shell.jobs.Job.Page { pdf: move data, side: PDF_SIDE } } else { ui_shell.jobs.Job.Pixels { image: move data, side: kind.side() } }
++    let .Some(page) = s.pdf_index(key) else { let old = move data; old.zeroize(); no_picture(mut s, key); return }
++    let job = if pdf { ui_shell.jobs.Job.Page { pdf: move data, side: PDF_SIDE, page } } else { ui_shell.jobs.Job.Pixels { image: move data, side: kind.side() } }
+     s.ask(.Vault, move job, .Items { wanted: .Drawn { key, kind } })
+@@ -97 +99,6 @@
+-fn no_picture(mut s: App, key: str) { s.items.pictures.asked.retain { x => x != key }; if !s.items.pictures.none.contains(key) { s.items.pictures.none.push(key.clone()) } }
++fn no_picture(mut s: App, key: str) {
++    s.items.pictures.asked.retain { x => x != key }
++    if key.starts_with("pdf/") { pdf_missed(mut s, key); return }
++    s.items.pictures.books.retain { p => p.owner != key }
++    if !s.items.pictures.none.contains(key) { s.items.pictures.none.push(key.clone()) }
++}
+@@ -105,2 +112,3 @@
+             if p.width == 0 || p.height == 0 || p.width > 16384 || p.height > 16384 || p.rgba.len() != p.width * p.height * 4 { p.wipe(); no_picture(mut s, key); return }
++            if !pdf_count(mut s, key, p.pages) { p.wipe(); no_picture(mut s, key); return }
+             s.items.pictures.asked.retain { x => x != key }
+@@ -123,2 +131,3 @@
+     if id.is_none() { no_picture(mut s, key); return }
++    if key.starts_with("pdf/") { pdf_uploaded(mut s, key, w, h, id); return }
+     s.items.pictures.have.push(Shown { key: key.clone(), id, w: w.to_f32(), h: h.to_f32() })
+@@ -136,2 +145,3 @@
+ fn forget_pictures(mut p: Pictures) {
++    p.books.clear()
+     p.zoom = PreviewZoom {}
+--- a/app/tests/files_tests.blood
++++ b/app/tests/files_tests.blood
+@@ -32,3 +32,3 @@
+             .Pixels { image, side } => pixels_asked(files, "pixels", move image, side)
+-            .Page { pdf, side } => pixels_asked(files, "page", move pdf, side)
++            .Page { pdf, side, .. } => pixels_asked(files, "page", move pdf, side)
+             // Pixels as a JPEG: five bytes, of which the third tells one from another.
