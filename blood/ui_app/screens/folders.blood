@@ -89,9 +89,13 @@ fn turn_files(mut s: App, revision: u64, forward: bool, mut c: ui.Cmds<Msg>) {
 }
 
 fn App.file_keyboard(s: App) -> bool {
+    s.files_exposed() && s.items.rows.carry.is_empty()
+}
+
+fn App.files_exposed(s: App) -> bool {
     (s.words.os.desktop() || s.words.os == .Android) && !s.big && !s.in_flow() && s.no_panel() &&
         s.window && s.open.there() && s.items.files && !s.sharing.with_me_on && !s.center_search() &&
-        s.row_accessible() && s.items.rows.carry.is_empty()
+        s.row_accessible()
 }
 
 fn App.file_button(s: App, p: FileSlice, name: str) -> ui.Id {
