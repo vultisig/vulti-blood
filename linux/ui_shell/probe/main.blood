@@ -41,7 +41,7 @@ pub fn main() -> u8 {
             "appearance" => {
                 if move linux_shell.ask.bus(linux_shell.ask.buses(), .Session) is .Some(b) {
                     let c = move b
-                    say(match linux_shell.portal.appearance(mut c, 0) { .Some(bits) => "$bits", .None => "missing" })
+                    say(match linux_shell.portal.appearance(mut c, linux_shell.portal.Appearance {}) { .Some(look) => { let bits = look.bits(); "$bits" }, .None => "missing" })
                     c.close()
                 }
             }
