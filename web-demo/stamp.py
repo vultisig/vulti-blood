@@ -5,7 +5,7 @@
 import hashlib, re, sys, time
 from pathlib import Path
 P = Path(__file__).resolve().parent / "page"
-NAMES = ["index.html", "demo.css", "demo.js", "worker.js", "hiding.js", "helper.js", "machine.js", "draw.js", "jobs.js", "around.js", "programs.js", "samples.js", "help.json", "words.pack", "hide.wasm", "demo.wasm"]
+NAMES = ["index.html", "demo.css", "demo.js", "worker.js", "hiding.js", "helper.js", "machine.js", "link.js", "draw.js", "jobs.js", "around.js", "programs.js", "samples.js", "help.json", "words.pack", "hide.wasm", "demo.wasm"]
 V, LINE = re.compile(r"\?v=[0-9a-f]*"), re.compile(r'(<p id="build">)(.*?)(</p>)')
 texts = {n: (P / n).read_text() for n in NAMES if not n.endswith((".wasm", ".json", ".pack"))}
 h = hashlib.sha256()

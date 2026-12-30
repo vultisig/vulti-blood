@@ -13,6 +13,8 @@ pub struct Kit {
     panel: std.sync.Shared<std.sync.Mutex<Panel>>
     /// Where other programs ask the app (`app.doors`): on a Mac sockets, here the page's own examples.
     desk: std.sync.Shared<std.sync.Mutex<app.doors.Table>>
+    /// Its way to devices elsewhere, off at first (far.blood).
+    far: std.sync.Shared<std.sync.Mutex<Far>>
     name: str
     /// Its account on the laptop's Mac; 0: it is no account there.
     account: u32 = 0
@@ -90,6 +92,7 @@ pub fn World.add(mut w: World, name: str, width: f32, height: f32, dark: bool, s
         waiting: std.sync.Shared.new_mutex<Queue>(Queue {})
         panel: std.sync.Shared.new_mutex<Panel>(Panel {})
         desk: move desk
+        far: std.sync.Shared.new_mutex<Far>(Far.new())
         name: name.clone()
     })
     if still { d.win.prefer(.Reduced) }
@@ -240,7 +243,8 @@ fn Dev.gather(mut d: Dev) {
 
 /// Each thing a device held is let go of: its files, its keys, its clipboard.
 fn Kit.close(move d: Kit) {
-    let Kit { files, homes, keys, paper, table, waiting, panel, desk, .. } = move d
+    let Kit { files, homes, keys, paper, table, waiting, panel, desk, far, .. } = move d
+    far.release_mutex_with({ move f => f.close() })
     app.doors.end(move desk)
     std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
     std.sync.Shared.release_mutex<app.device.Files>(move files)

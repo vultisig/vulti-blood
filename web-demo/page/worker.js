@@ -8,7 +8,7 @@ const say = (what, more, move) => postMessage({ what, ...more }, move || [])
 const devs = {}
 let machine = null, module = null, team = null
 
-const STATE = ['flags', 'open', 'entries', 'code', 'vault', 'focus', 'hiding', 'frames', 'ms', 'width', 'height', 'wants', 'ticket', 'more']
+const STATE = ['flags', 'open', 'entries', 'code', 'vault', 'focus', 'hiding', 'frames', 'ms', 'width', 'height', 'wants', 'ticket', 'more', 'linked']
 const pushed = {}
 /// What the page has to know of a device, and what a screen reader is told of it when the picture is another.
 function push(d) {
@@ -122,7 +122,7 @@ const DO = {
     return { out, frames: all.map((d, i) => d.frames - frames[i]), busy: all.reduce((s, d, i) => s + d.ms - busy[i], 0) / (performance.now() - from) }
   },
 }
-const CALLS = new Set(['step', 'resize', 'point', 'type', 'scan', 'drop', 'files', 'chose', 'lock', 'act', 'told', 'anew', 'pick', 'sys', 'seen', 'photo', 'look', 'lay', 'reply'])
+const CALLS = new Set(['step', 'resize', 'point', 'type', 'scan', 'drop', 'files', 'chose', 'lock', 'act', 'told', 'anew', 'pick', 'sys', 'seen', 'photo', 'look', 'lay', 'reply', 'link'])
 
 // One after another, in the order they were asked for.
 let line = Promise.resolve()
@@ -131,7 +131,7 @@ onmessage = e => {
   line = line.then(async () => {
     try {
       let value
-      if (to) { const d = devs[to]; if (to === 'fill' && !d) { say('did', { n }); return } if (!d || !CALLS.has(call)) throw Error('no such call'); value = d[call](...args); push(d); if (to === 'help' || to === 'fill') devs.laptop.step() } else value = await DO[call](args)
+      if (to) { const d = devs[to]; if (to === 'fill' && !d) { say('did', { n }); return } if (!d || !CALLS.has(call)) throw Error('no such call'); value = await d[call](...args); push(d); if (to === 'help' || to === 'fill') devs.laptop.step() } else value = await DO[call](args)
       say('did', { n, value })
     } catch (x) { say('failed', { n, why: String(x?.message || x), dead: x instanceof WebAssembly.RuntimeError }) }
   })

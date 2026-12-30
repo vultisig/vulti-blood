@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
-<!-- Nothing but this folder's own files is ever asked for. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<!-- Nothing but this folder's own files is ever asked for, until the visitor turns on linking with devices elsewhere: then iroh's four relays, by link.js. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' wss://use1-1.relay.n0.iroh.link wss://usw1-1.relay.n0.iroh.link wss://euc1-1.relay.n0.iroh.link wss://aps1-1.relay.n0.iroh.link; style-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
 <title>Vulti: a demo in your browser</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="demo.css?v=7f53da37">
