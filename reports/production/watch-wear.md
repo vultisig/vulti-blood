@@ -2,7 +2,7 @@
 
 2026-12-30, for `BRIEF.md`. The Apple rows are the Apple Watch session's (`watch-apple.md`). No cryptographer has read any of it. **No real watch has run any of it: everything below is Linux, qemu or Google's emulator.**
 
-**In short:** on Wear OS a person gets the released app 26.9, its Kotlin screens and engine, with the Blood core in the place of the Rust (decisions 58, 65, 71), as an app of its own or, when the owner says so, in the released one's place (`../wear/release.md`). The Blood screens (`watch/wear-preview`) stay a preview and are not packaged. The figures are of the core on **Blood 0.0.27**, `vulti/targets-0.0.27` `0dda65b3`, compiler SHA-256 `eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f` (proposed, not final), Blood's code by libLLVM 20.1, the C and the link by the NDK's own clang (r29, clang-21, as decided), core source `28fb4b46`, unless a line names another. **No row is green.**
+**In short:** on Wear OS a person gets the released app 26.9, its Kotlin screens and engine, with the Blood core in the place of the Rust (decisions 58, 65, 71), as an app of its own or, when the owner says so, in the released one's place (`../wear/release.md`). The Blood screens (`watch/wear-preview`) stay a preview and are not packaged. The figures are of the core on **Blood 0.0.27**, `vulti/targets-0.0.27` `0dda65b3`, compiler SHA-256 `eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f` (proposed, not final; the candidate `565f42c7`, `f77f9ca7…`, gives the same library to the byte), Blood's code by libLLVM 20.1, the C and the link by the NDK's own clang (r29, clang-21, as decided), core source `28fb4b46`, unless a line names another. **No row is green.**
 
 ## The bar
 
@@ -46,7 +46,7 @@ The Mac's search (`mac/blood-ffi/residue_*.c`) for the parts the watch calls: ke
 
 **Registers.** On `907a2307` pieces of 8 bytes of a secret stayed in some after a call. The compiler now clears them when an exported function returns: on `0dda65b3` the search finds none, on either machine.
 
-**The whole core, both machines:** all 15 programs of the search. 14 find nothing; `calls` finds the same seven arguments of six calls left behind on each machine, none of them of a call the watch makes. They are the core session's.
+**The whole core:** all 15 programs of the search, both machines: 14 find nothing. `calls` found seven arguments of six calls left behind, none of them of a call the watch makes; the core session read each and accepted them as no secret (`mac/blood-ffi/residue_calls_allowed.h`). With them allowed it finds nothing on x86-64; arm64 with that list is still running.
 
 The search does not see Java's copies.
 
