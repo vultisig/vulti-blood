@@ -2120,6 +2120,18 @@ the compiler is checked by version only.
 **Seen on the way: `/Applications/Vulti Blood.app` ran at 16:24 (pid 32932) and was no longer running at about 16:53**;
 no crash report of today found; the Mac session's agents say they sent it no signal. Cause not known.
 
+**120, the owner's own word to the Mac session (30 Dec, about 17:40 +04), asked "do the Vulti Blood apps on your Mac,
+iPhone and Android phone hold only test vaults, or is there a real one in any of them?": "Only test vaults".** So
+the Mac session goes by 120 from now: `org.vulti.blood` may be built, development-signed, installed and replaced on
+the Mac and the Android phone, version above the one replaced, what was there written down before any data goes.
+**117, first part, read only** (nothing installed): Pixel 10a, Android 17 (sdk 37), arm64-v8a, patch 2026-12-05,
+1080x2424, 120 Hz. `org.vulti.blood` 26.45 (4420), minSdk 31, targetSdk 36, first installed 30 Dec 11:45:59, updated
+13:45:11 +04, sideloaded. Animator, transition and window animation scales 1.0; `low_power` 0; no accessibility
+display setting on: **the phone's settings do not stop the orbit.** The released `org.vulti.app` is on it: untouched.
+NOT recorded yet: the phone is locked and dozing; the Mac session does not unlock it; the owner is asked.
+**Why /Applications/Vulti Blood.app stopped between 16:24 and 16:53: not found** (no line in `log show` for the
+process, its pid or its id; no crash report of today after its install at 13:44).
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
