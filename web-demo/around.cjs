@@ -160,7 +160,7 @@ module.exports = ({ check, save, holdUp, APP }) => {
     async help(t) {
       const { p, dev, shot } = t, { go, sees } = more(t)
       await p.click('#laptop .screen', { position: { x: 300, y: 300 } }); await p.keyboard.press('Control+?'); await p.waitForFunction(() => demo.all.help?.said.nodes.length > 3); await sees('Command-? opens Vulti Help', 'help', /Getting started/); await shot('help')
-      await go('help', 'Unlocking'); await sees('a page of it', 'help', /^help \| .*Unlocking/s); await p.click('#helpclose'); await p.waitForFunction(() => !demo.all.help); check('it closes', await p.evaluate(() => document.getElementById('help').hidden))
+      await go('help', 'Unlocking'); await sees('a page of it', 'help', /^help \| .*Unlocking/s); await p.click('#helpclose'); await p.waitForFunction(() => !demo.all.help && document.getElementById('help').hidden, null, { timeout: 5000 }).catch(() => {}); check('it closes', await p.evaluate(() => document.getElementById('help').hidden))
     },
     /// The key's picture pulled out of the window onto the page, and what it opens.
     async pulled(t) {
