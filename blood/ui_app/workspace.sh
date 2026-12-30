@@ -20,7 +20,7 @@ if [ -z "${UI_REV:-}" ] && command -v blood >/dev/null 2>&1; then
             if [ "${VB_FOR:-}" = web ]; then PIN=d72370d7309c04b6323f345bdbed611d1b1b61e3; fi
             ;;
         # One toolkit for every platform (vulti/ui-0.0.27).
-        'blood 0.0.27 '*) PIN=263af0cce3e9196a426a516d14d80b0c9b18ce9c ;;
+        'blood 0.0.27 '*) PIN=2579547b59aae8aa497e64111da0df1e452a9729 ;;
     esac
 fi
 : "${BLOOD_SRC:?a clone of vultisig/blood with the selected UI commit}"

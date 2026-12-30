@@ -140,8 +140,8 @@ final class Phone {
                 case AGREE: return DeviceKeys.agree(a);
                 case SIGN: return DeviceKeys.sign(a);
                 case QUICK: return DeviceKeys.quietly();
-                case NETWORK: return DeviceKeys.network(app);
-                case NETWORK_KEEP: DeviceKeys.network(app, a); return yes(true);
+                case NETWORK: return DeviceKeys.network(app, a.length != 0);
+                case NETWORK_KEEP: DeviceKeys.network(app, b.length != 0, a); return yes(true);
                 case PERSON: return yes(person(text(a)));
                 case SITE: return yes(go(new Intent(Intent.ACTION_VIEW, Uri.parse(text(a))).addCategory(Intent.CATEGORY_BROWSABLE)));
                 case MAIL: return yes(go(new Intent(Intent.ACTION_SENDTO, Uri.parse(text(a)))));

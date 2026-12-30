@@ -1205,7 +1205,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .SavedElsewhere => if s.step == .Setup { s.todo.push(.SavedElsewhere) },
         .Back => { s.devices = 0; s.typed[AGAIN].wipe() }
 
-        .ToPicture => if s.step == .Code && s.screen == .EmergencyKey { s.step = .Picture; s.screen = .EmergencyPicture },
+        .ToPicture => if s.step == .Code && s.screen == .EmergencyKey { s.step = .Picture; s.screen = .EmergencyPicture; s.picture_error = "" },
         .Hide { picture } => if s.screen == .EmergencyPicture && !s.hiding { s.hiding = true; s.picture_error = ""; s.todo.push(.Hide { picture }) },
         // The check's camera, and back to the choice (`scanForCheck`, `leaveCheckScan`, EmergencyModel.swift:550 to 563).
         .ScanCheck { on } => if on { if s.screen == (Screen.CheckKey { code: false }) && !s.is_reading() { s.check_error = ""; s.screen = .CheckScan } }

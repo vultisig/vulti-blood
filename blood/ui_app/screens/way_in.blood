@@ -35,14 +35,29 @@ fn say_button(s: App, mut v: ui.View<Msg>, key: str, en: str, face: app.look.Fac
 /// The emergency key as a file; on Android into the gallery too, side by side where the words have room (`KeySaveRow`).
 pub fn save_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if s.words.os != .Android { say_button(s, mut v, "save", "Save to Files", .Quiet, true, c, .SaveKey); return }
-    let font = app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)
-    let wide = v.measure_text(s.t("Save image"), font) + v.measure_text(s.t("Save to Files"), font) + 4.0 * 24.0 + 4.0
+    let wide = signed_width(s, mut v, "Save image", "square.and.arrow.down") + signed_width(s, mut v, "Save to Files", "folder") + 4.0
     if wide <= s.w - 48.0 { v.row("saves", ui.Box { w: .Hug, gap: 4.0, align: .Center }) { mut v => both_saves(s, mut v, c) } }
-    else { v.col("saves", ui.Box { w: .Hug, gap: 8.0, align: .Center }) { mut v => both_saves(s, mut v, c) } }
+    else { v.col("saves", ui.Box { w: .Hug, align: .Center }) { mut v => both_saves(s, mut v, c) } }
 }
 fn both_saves(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    say_button(s, mut v, "gallery", "Save image", .Quiet, true, c, .KeyToPhotos)
-    say_button(s, mut v, "save", "Save to Files", .Quiet, true, c, .SaveKey)
+    signed_word(s, mut v, "gallery", "Save image", "square.and.arrow.down", c, .KeyToPhotos)
+    signed_word(s, mut v, "save", "Save to Files", "folder", c, .SaveKey)
+}
+/// A word with its sign before it, as wide as both and as high as a finger wants: Material's TextButton.
+fn signed_width(s: App, mut v: ui.View<Msg>, en: str, sign: str) -> f32 {
+    let (w, _) = app.look.sign_box(sign, app.look.BODY, 0u8)
+    v.measure_text(s.t(en), app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)) + w + 8.0 + 24.0
+}
+fn signed_word(s: App, mut v: ui.View<Msg>, key: str, en: str, sign: str, c: app.look.Ink, move msg: Msg) {
+    let wide = std.num.min(signed_width(s, mut v, en, sign), s.w - 48.0)
+    v.stack(key, ui.Box.fixed(wide, 48.0)) { mut v =>
+        v.button_box("do", s.t(en), .Fill, .Fill, v.style(ui.Style { color: .Some(ui.Color.clear()), radius: 24.0, bg: .Some(ui.Color.clear()), pressed_bg: .Some(c.high) }), move msg)
+        v.row("face", ui.Box { style: app.look.face_of(mut v), w: .Fill, h: .Fill, gap: 8.0, align: .Center, justify: .Center }) { mut v =>
+            v.decorative()
+            app.look.symbol(mut v, "s", sign, app.look.BODY, c.primary)
+            app.look.say(mut v, "t", s.t(en), app.look.BODY, ui.FACE_SEMIBOLD, c.primary)
+        }
+    }
 }
 
 /// How high the window's own bar is on a screen without tools: what SwiftUI lays out begins under it.

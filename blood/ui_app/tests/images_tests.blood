@@ -78,6 +78,12 @@ test "on Android the key goes into the gallery as well, under the released app's
         assert !has(seen(mut w), "Save image")
         w.s.words.os = .Android
         assert has(seen(mut w), "AXButton Save image") && has(seen(mut w), "AXButton Save to Files")
+        // Both are on the narrowest phone, beside each other or one over the other.
+        for (ww, hh) in [(320.0f32, 640.0f32), (411.0f32, 890.0f32)] {
+            w.resize(ww, hh)
+            let _ = seen(mut w)
+            for name in ["Save image", "Save to Files"] { let f = w.frame(name) ?? { assert false; return }; assert f.x >= 0.0 && f.x + f.w <= ww && f.h >= 48.0 }
+        }
         assert w.press("Save image") == ""
         w.settle()
         let .Some(file) = app.device.Disk.read("gallery/picture.png") else { assert false; return }

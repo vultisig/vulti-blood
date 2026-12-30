@@ -44,7 +44,7 @@ import javax.crypto.spec.GCMParameterSpec;
  * NOT YET HERE: the app's second agreement key for the vault slots (SlotKey, StrongBox); Blood's `Keys` knows one alone.
  */
 final class DeviceKeys {
-    private static final String STORE = "AndroidKeyStore", IDENTITY = "vulti-identity", IDENTITY_PQ = "vulti-identity-pq", QUICK = "vulti-quick-tee", PQ_FILE = "identity-pq.bin", NETWORK = "vulti-network", NETWORK_FILE = "network.bin";
+    private static final String STORE = "AndroidKeyStore", IDENTITY = "vulti-identity", IDENTITY_PQ = "vulti-identity-pq", QUICK = "vulti-quick-tee", PQ_FILE = "identity-pq.bin", NETWORK = "vulti-network", NETWORK_FILE = "network.bin", IROH = "vulti-network-iroh", IROH_FILE = "network-iroh.bin";
     static final int WINDOW_S = 15;
     /** What {@link #begin} answers with first. */
     static final byte READY = 0, LOST = 1;
@@ -182,10 +182,10 @@ final class DeviceKeys {
      * nobody, since the network runs before anyone opens the vault. The file: 12 bytes of IV, then the ciphertext and its tag. New here: the released app has
      * no such key or file. Nothing: there is none, or its key is gone and it can never be opened. Throws: it could not be read now.
      */
-    static synchronized byte[] network(Context c) throws Exception {
-        File file = new File(c.getNoBackupFilesDir(), NETWORK_FILE);
+    static synchronized byte[] network(Context c, boolean iroh) throws Exception {
+        File file = new File(c.getNoBackupFilesDir(), iroh ? IROH_FILE : NETWORK_FILE);
         if (!file.isFile()) return new byte[0];
-        Key key = store().getKey(NETWORK, null);
+        Key key = store().getKey(iroh ? IROH : NETWORK, null);
         if (key == null) return new byte[0];
         byte[] sealed = Files.readAllBytes(file.toPath());
         Cipher open = Cipher.getInstance("AES/GCM/NoPadding");
@@ -194,11 +194,12 @@ final class DeviceKeys {
     }
 
     /** Over what is there; one that fails leaves the old one. In the TEE, not a StrongBox: it is read as the app starts. The keystore draws each IV itself. */
-    static synchronized void network(Context c, byte[] plain) throws Exception {
-        Key key = store().getKey(NETWORK, null);
+    static synchronized void network(Context c, boolean iroh, byte[] plain) throws Exception {
+        String alias = iroh ? IROH : NETWORK;
+        Key key = store().getKey(alias, null);
         if (key == null) {
             KeyGenerator g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, STORE);
-            g.init(new KeyGenParameterSpec.Builder(NETWORK, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT).setKeySize(256)
+            g.init(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT).setKeySize(256)
                     .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
             key = g.generateKey();
         }
@@ -206,7 +207,7 @@ final class DeviceKeys {
         seal.init(Cipher.ENCRYPT_MODE, key);
         byte[] iv = seal.getIV(), body = seal.doFinal(plain);
         if (iv.length != 12) throw new IllegalStateException();
-        File file = new File(c.getNoBackupFilesDir(), NETWORK_FILE), part = new File(file.getPath() + ".tmp");
+        File file = new File(c.getNoBackupFilesDir(), iroh ? IROH_FILE : NETWORK_FILE), part = new File(file.getPath() + ".tmp");
         try (FileOutputStream out = new FileOutputStream(part)) { out.write(iv); out.write(body); out.getFD().sync(); }
         if (!part.renameTo(file)) { part.delete(); throw new java.io.IOException(); }
     }
