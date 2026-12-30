@@ -489,6 +489,8 @@ pub fn has_no_vault() -> bool needs { app.device.Disk } { app.device.Disk.read(N
 
 pub fn has_main() -> bool needs { app.device.Disk } { app.device.Disk.read(MAIN).is_some() }
 pub fn main_one_device() -> bool needs { app.device.Disk } {
+    // Read whether it counts or not: a session of the vault reads it too, and when it was last read is on the disk.
+    let count = app.device.Disk.read(ROSTER)
     // Apple records the device list in roster.json. Prefer it over a stale count.
     if app.device.Disk.read(app.beside.ROSTER) is .Some(raw) {
         return try {
@@ -498,7 +500,7 @@ pub fn main_one_device() -> bool needs { app.device.Disk } {
             m.num("v")? == 1 && id >= 1 && id <= 3 && members.len() == 1 && members[0].0.to_u64() == id
         } catch { app.call.Fault { .. } => false }
     }
-    match app.device.Disk.read(ROSTER) { .Some(b) => b.len() == 1 && b[0] == '1', .None => false }
+    match count { .Some(b) => b.len() == 1 && b[0] == '1', .None => false }
 }
 
 pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fault } {
