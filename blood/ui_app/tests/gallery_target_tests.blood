@@ -101,3 +101,52 @@ test "phone gallery Done and position do not overlap and retain their full acces
     }
     assert found == 2
 }
+
+fn removed_gallery_sample(sample: GallerySample, mut v: ui.View<Msg>) {
+    let s = App.new(app.words.Words.english())
+    s.words.os = sample.os
+    s.w = sample.wide
+    s.h = sample.high
+    gallery_panel(s, mut v, sample.at, sample.count) { mut v, w, h =>
+        assert false
+    }
+}
+
+test "a disappeared gallery slot still offers Done without stale navigation" {
+    for os in [app.os.Os.Android, .Ios, .Mac, .Linux, .Windows] {
+        let phone = os.phone()
+        for count in [0u64, 2] {
+            let (w, h) = if phone { (200.0f32, 320.0f32) } else { (520.0f32, 240.0f32) }
+            let sample = GallerySample { wide: w, high: h, at: count, count, os }
+            let scene = ui.Scene.open<Msg>(96, w, h)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(sample, mut sh, ui.OutlineText {}, removed_gallery_sample)
+            let sheet = ui.key("gallery").child("sheet")
+            let page = sheet.child("page")
+            let error = page.child("photo").child("none")
+            let end = sheet.child("top").child("done")
+            let button = if phone { end } else { end.child("b") }
+            let hit = scene.rect_of(button) ?? ui.Rect.zero()
+            let label = scene.rect_of(error) ?? ui.Rect.zero()
+            let .Some(close) = scene.control(button) else { assert false; return }
+            assert hit.h >= (if os == .Android { 48.0 } else if phone { 44.0 } else { 26.0 })
+            assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(close)
+            assert label.w > 0.0 && label.h > 0.0 && label.x >= 12.0 && label.x + label.w <= w - 12.0
+            assert label.y >= hit.y + hit.h && label.y + label.h <= h - 12.0
+            assert scene.rect_of(page.child("before")).is_none() && scene.rect_of(page.child("after")).is_none()
+            assert scene.rect_of(sheet.child("steps")).is_none()
+            let nodes: Vec<ui.engine.A11yNode> = []
+            let removed: Vec<u64> = []
+            let bytes: Vec<u8> = []
+            let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+            let found: u64 = 0
+            for node in nodes {
+                if node.id != sheet.bits && node.id != button.bits && node.id != error.bits { continue }
+                let name = std.text.from_utf8_slice(bytes[node.label_at.to_u64()..(node.label_at + node.label_len).to_u64()]) ?? ""
+                assert name == (if node.id == sheet.bits { "Photo" } else if node.id == button.bits { "Done" } else { "The photo could not be opened" })
+                found += 1
+            }
+            assert found == 3
+        }
+    }
+}

@@ -228,6 +228,27 @@ single photo uses the space left by the arrows and a tap beside a
 picker stays in its own row. Scene accessibility checks inspect the
 internal action names only. Decision 55 still applies.
 
+### Gallery changes during a refresh
+
+The shared phone gallery now associates a pinch with the uploaded
+image displayed in that slot. An ordinary redraw preserves the gesture.
+A different image starts at its original scale after it appears. If the
+slot disappears, the gallery keeps Done and shows the localized error
+instead of a position or arrows.
+
+A Linux debug run on Blood 0.0.25 passed 23 synthetic preview tests
+and 3 shared layout tests. The layout cases cover missing slots with
+no remaining photos or two remaining photos on all five OS layouts.
+The narrow phone cases use a width of 200 dp on Android or 200 pt
+on iOS. They check the Done target and accessible labels. The separate
+iOS debug fixture passed all three tests with the Blood Surface and
+synthetic pinch events.
+
+On a test device, replace the visible synthetic image while pinching.
+Check that the replacement stays at its original scale until a new
+gesture starts. Remove the last photo while it is visible and check
+that Done returns to the detail page.
+
 ## 2026-12-27 baseline
 
 The owner: "skip kotlin-shim, go straight to blood UI + blood core on android". So: the screens of `blood/ui_app` as they are, drawn by the toolkit, calling the Blood core directly, in `android/ui_shell`. No UniFFI, no Kotlin core. An EXPERIMENT for test vaults; nothing ships, no cryptographer has read the ports, nothing has run on a phone.
