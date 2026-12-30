@@ -822,3 +822,17 @@ What follows:
   writes to a released device the released app reads.
 - Both apps may be installed side by side: AutoFill, passkeys, the browser's native host, the URL schemes and
   file associations must not fight (`otpauth:` is not claimed: decision 42).
+
+## 74. Store answers come from the released app; the Blood apps replace it later (2026-12-30)
+
+The owner, on the store questions still open: "look for vulti legacy for those answers, it will replace it when
+we are ready". So:
+
+- Store, licence and identity answers are taken from the released app's repository as it has them: copyright
+  "© 2026 The Vulti contributors" (its NOTICE, Apache 2.0), `ITSAppUsesNonExemptEncryption` false, and the same
+  for whatever else a store form asks. Where the released app itself left a point open (the word list's licence),
+  it stays an open point in `reports/production/release-steps.md`.
+- The Blood apps ship as separate apps (decision 73) until the owner says they are ready; then they take the
+  released app's place. So the move to the released app's identifiers is kept prepared and tested (same
+  identifiers and groups, the released store read in place), switched by the release environment, not built by
+  default. When, is the owner's word.
