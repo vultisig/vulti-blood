@@ -11,7 +11,7 @@ struct Words { os: Os = .Android }
 struct Choice { key: str, name: str, on: bool = true, msg: Msg }
 fn line_of_menu(key: str, name: str, move msg: Msg, _symbol: str) -> Choice { Choice { key: key.clone(), name: name.clone(), msg } }
 @derive(Eq) enum Page { FilePreview, File { id: u64 }, NewFolder { inside: str }, Rename { path: str }, Move { id: str } }
-@derive(Eq) enum Sheet { None, Items { sheet: Page } }
+@derive(Eq) enum Sheet { None, Item, Items { sheet: Page } }
 struct Contents { entries: Vec<str> = ["Current"] }
 struct Open { unlocked: bool = true, contents: Contents = Contents {} }
 struct Tree { all: Vec<str> = ["Current", "Other"] }
@@ -74,15 +74,32 @@ test "File links wrap and the toolbar retains its full action name" {
         for height in v.heights { assert height >= 48.0 }
     }
 }
-test "Save cannot fire when disabled and Cancel stays available" {
-    for on in [true, false] {
-        let s = App { phone_action_pt: 30.0 }
-        let v = ui.View<Msg> {}
-        phone_sheet_pair(s, mut v, app.look.Ink {}, "cancel", "Save this file", on, .Save)
-        assert v.names == ["Cancel", "Save this file"] && v.labels[1] != v.names[1]
-        if on { assert v.actions == [Msg.Cancel, .Save] && v.disabled == 0 }
-        else { assert v.actions == [Msg.Cancel] && v.disabled == 1 && v.buttons == 1 }
-        for height in v.heights { assert height >= 48.0 && height <= 60.0 }
+test "Android sheet controls stay in bounds and Enter only fires when enabled" {
+    for width in [200.0f32, 260.0, 320.0, 600.0] {
+        for pt in [12.0f32, 15.0, 30.0, 35.0] {
+            let s = App { phone_action_pt: pt, wide: width, active: false, sheet: .Item }
+            assert phone_text_reflows(s)
+            for on in [true, false] {
+                let v = ui.View<Msg> {}
+                sheet_buttons(s, mut v, "Save this file with a longer name", on, app.look.Ink {}, .Save)
+                assert v.names == ["Cancel", "Save this file with a longer name"]
+                if width == 200.0 { assert v.labels[1] != v.names[1] }
+                assert v.widths.len() == 2 && v.widths[0] + v.widths[1] + 48.0 <= width
+                for w in v.widths { assert w >= 48.0 }
+                if on { assert v.actions == [Msg.Cancel, .Save] && v.shortcuts == [Msg.Save] && v.disabled == 0 }
+                else { assert v.actions == [Msg.Cancel] && v.shortcuts.is_empty() && v.disabled == 1 && v.buttons == 1 }
+                for h in v.heights { assert h >= 48.0 && h <= 60.0 }
+                for face in [app.look.Face.Filled, .Pale] {
+                    let a = ui.View<Msg> {}
+                    say_button(s, mut a, "back", "A long translated Done or Cancel", face, on, app.look.Ink {}, .Cancel)
+                    assert a.names == ["A long translated Done or Cancel"] && a.shortcuts.is_empty()
+                    assert a.widths.len() == 1 && a.widths[0] >= 48.0 && a.widths[0] + 40.0 <= width
+                    assert a.heights[0] >= 48.0 && a.heights[0] <= 60.0
+                    if on { assert a.actions == [Msg.Cancel] && a.disabled == 0 }
+                    else { assert a.actions.is_empty() && a.disabled == 1 }
+                }
+            }
+        }
     }
 }
 test "Font changes invalidate taps on an open file or a new file form" {

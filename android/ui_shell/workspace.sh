@@ -37,6 +37,7 @@ cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/sheet_host.blood" "$to/ap
 # Android carries its own request ticket, never a macOS address.
 patch -d "$to" -p1 -s -F0 < "$here/page.patch"
 patch -d "$to" -p1 -s -F0 < "$here/photo.patch"
+patch -d "$to/app" -p1 -s -F0 < "$here/sheet-actions.patch"
 patch -d "$to/app" -p1 -s -F0 < "$here/file-actions.patch"
 patch -d "$to/app" -p1 -s -F0 < "$here/file-menu.patch"
 patch -d "$to/app" -p1 -s -F0 < "$here/folder-actions.patch"

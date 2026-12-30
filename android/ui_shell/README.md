@@ -350,6 +350,11 @@ still responds. The shared scene tests in
 `blood/ui_app/tests/camera_notice_tests.blood` cover phone notice and
 form geometry with synthetic labels.
 
+On Android, paired sheet actions and standalone Done and Cancel controls
+share the Files button sizing. They use the system text scale, fit a
+200 dp sheet and keep a 48–60 dp hit area. Enter follows the existing
+enabled state. A font change cancels an in-progress press on a sheet.
+
 In Files, Edit, Open, Export and Delete use Android-scaled controls.
 The Add menu keeps File, Choose from Photos and Take Photo in the same
 order while a picker or conversion is pending. Their labels still wrap

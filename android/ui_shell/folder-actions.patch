@@ -1,29 +1,6 @@
 --- a/screens/folders.blood
 +++ b/screens/folders.blood
-@@ -109,3 +109,9 @@
- fn draw_folder_name(s: App, mut v: ui.View<Msg>, title: str, go: str, c: app.look.Ink) {
--    sheet(s, mut v, title, 245.0, c, { mut v => sheet_buttons(s, mut v, go, s.items_ready(), c, .Items { msg: .Go }) }) { mut v =>
-+    sheet(s, mut v, title, 245.0, c, { mut v =>
-+        if s.handset {
-+            let on = s.items_ready()
-+            return_key(mut v, on, .Items { msg: .Go })
-+            phone_sheet_pair(s, mut v, c, "cancel", go, on, .Items { msg: .Go })
-+        } else { sheet_buttons(s, mut v, go, s.items_ready(), c, .Items { msg: .Go }) }
-+    }) { mut v =>
-         app.look.section(mut v, "name", "", c) { mut v => name_field(s, mut v, s.t("Folder name"), c) }
-@@ -128,3 +134,10 @@
-     // A folder is pressed and that is all: there is no other button than Cancel.
--    sheet(s, mut v, s.t("Move to"), 0.0, c, { mut v => say_button(s, mut v, "cancel", "Cancel", .Pale, true, c, .Cancel) }) { mut v =>
-+    sheet(s, mut v, s.t("Move to"), 0.0, c, { mut v =>
-+        if s.handset {
-+            let cancel = s.t("Cancel")
-+            let font = app.look.font_at(s.phone_action_pt, ui.FACE_SEMIBOLD, .Center)
-+            let (w, h) = preview_button_size(s.sheet_wide(), v.measure_text(cancel, font), app.look.line_of(s.phone_action_pt))
-+            phone_sheet_button(s, mut v, c, "cancel", cancel, w, h, true, true, .Cancel)
-+        } else { say_button(s, mut v, "cancel", "Cancel", .Pale, true, c, .Cancel) }
-+    }) { mut v =>
-             for n in 0..s.items.tree.all.len() + 1 {
-@@ -132,2 +145,9 @@
+@@ -132,2 +132,9 @@
                  let name = if n == 0 { s.t("Files") } else { path.clone() }
 +                if s.handset {
 +                    let on = phone_folder_ready(s) && s.sheet_no != 0 && here.is_some() && here != .Some(path.clone())
