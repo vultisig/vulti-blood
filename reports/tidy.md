@@ -374,8 +374,9 @@ five small commits picked onto them. What that rests on:
     git show origin/vulti-wip/tidy:scripts/tidy-harness-paths.py > /tmp/t.py
     python3 /tmp/t.py --move && git commit -qm "Tidy: the 55 harness-<name>/ folders and the usage crate move under harness/ (moves only)"
     python3 /tmp/t.py --rewrite && cp /tmp/t.py scripts/tidy-harness-paths.py && chmod +x scripts/tidy-harness-paths.py && git add scripts/tidy-harness-paths.py && git commit -qam "Tidy: every reference follows the harnesses to harness/<name>/ (scripts/tidy-harness-paths.py)"
-    git cherry-pick 8ac10dd8 26a54db0 23be30e6 e8cd0ed5 b765ad13    # and the report's commit after them
+    git cherry-pick 9eb59bc6..origin/vulti-wip/tidy    # the small commits after the two; the last one (the app's tests) is the app gate's to take or leave
 
+Main was 203 commits further again (22 files of harnesses or of the app's tests) when this was last pushed.
 Then `cargo metadata --locked` and `git grep -nE '(^|[^A-Za-z0-9_-])harness-[a-z]' -- ':!reports' ':!*.log'` (it should name
 only records). The title of the second commit is what the one-line recipe above looks for.
 
