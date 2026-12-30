@@ -338,6 +338,10 @@ of 7,440, release gate 0 of 40, walk 489/0, steps 114/0. The Mac's part: compile
 run. NOT covered and known: the Windows app does not compile on it; on Android a tap on Home's search ends the
 app (both mends follow in the next push). Picture alone is not on it. Work from this main or later.
 
+**34. Main moved: c4f04aa3 (2026-12-30 19:38 UTC).** iPhone simulator builds now take the trial name (so 23/27
+run on the simulator without VB_KIND); the 4421 → 4422 build number is in `release/version`. The gate does not
+build the iPhone app at all: your build is the only check there is.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
