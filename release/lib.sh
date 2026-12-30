@@ -108,9 +108,9 @@ vb_built_with() {
     echo "version=$VB_VERSION build=$VB_BUILD kind=$VB_KIND"
     echo "rehearsal=${VB_REHEARSAL:+yes, for nobody}"
     [ -z "$b" ] || echo "blood=$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 "$b" --version) sha256=$(sha256sum < "$(readlink -f "$b")" | cut -c1-64)"
-    echo "libllvm=${BLOOD_LIBLLVM:-the machine's newest} sha256=$([ -f "${BLOOD_LIBLLVM:-/nonexistent}" ] && sha256sum < "$BLOOD_LIBLLVM" | cut -c1-64)"
-    echo "release_cc=${BLOOD_RELEASE_CC:-the compiler's own choice}"
-    echo "cc=${BLOOD_CC:-the machine's} $( (${BLOOD_CC:-cc} --version 2> /dev/null || true) | head -1)"
+    echo "libllvm=${BLOOD_LIBLLVM:-the newest on the machine} sha256=$([ -f "${BLOOD_LIBLLVM:-/nonexistent}" ] && sha256sum < "$BLOOD_LIBLLVM" | cut -c1-64)"
+    echo "release_cc=${BLOOD_RELEASE_CC:-what Blood chooses}"
+    echo "cc=${BLOOD_CC:-cc of the machine} $( (${BLOOD_CC:-cc} --version 2> /dev/null || true) | head -1)"
     echo "clang=$( ($VB_PIN_CLANG --version 2> /dev/null || true) | head -1)"
     echo "lld=$( ($VB_PIN_LLD --version 2> /dev/null || true) | head -1)"
 }
