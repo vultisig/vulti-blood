@@ -39,14 +39,19 @@ field_tabs = {
 }
 
 
-def sources(host, script):
+def pin(host, script):
     pattern = (r'= web \]; then PIN=([0-9a-f]{40})' if host == "Web"
                else r"blood 0\.0\.25 .*?(?:UI_REV|PIN)=([0-9a-f]{40})")
     pins = re.findall(pattern, (root / script).read_text())
     if len(pins) != 1:
         raise SystemExit(f"Expected one {host} 0.0.25 UI pin in {script}")
+    return pins[0]
+
+
+def sources(host, script):
+    rev = pin(host, script)
     tree = subprocess.check_output(
-        ["git", "-C", fork, "ls-tree", "-r", pins[0] + ":pkg/ui"], text=True
+        ["git", "-C", fork, "ls-tree", "-r", rev + ":pkg/ui"], text=True
     )
     files = {}
     for row in tree.splitlines():
@@ -59,6 +64,14 @@ def sources(host, script):
         raise SystemExit(f"Missing shared toolkit sources in {script}")
     return files
 
+
+# The preview workspaces have no production host or phone dependency.
+# Make sure their defaults still exercise the same toolkit as each phone.
+for phone, script in (("iOS", "watch/apple-preview/workspace.sh"),
+                      ("Android", "watch/view/workspace.sh")):
+    defaults = re.findall(r"UI_REV:-([0-9a-f]{40})", (root / script).read_text())
+    if defaults != [pin(phone, hosts[phone])]:
+        raise SystemExit(f"Match {script} to the {phone} UI pin")
 
 trees = {host: sources(host, path) for host, path in hosts.items()}
 names = set().union(*trees.values())

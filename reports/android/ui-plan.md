@@ -4,7 +4,7 @@
 
 The Android phone build on 0.0.25 now pins `70cbb1b1` in
 [`toolkit.sh`](../../android/ui_shell/toolkit.sh). The standalone Wear
-fixture still pins `8b779f47` in its
+fixture uses the same pin in its
 [view workspace](../../watch/view/workspace.sh). Earlier checks used
 `e988eb06` and `8b57a6ae`. All Linux fixtures use synthetic records
 and recording hosts. They do not establish device or release readiness.
@@ -28,7 +28,8 @@ Decision 55 still limits reader access. TalkBack on hardware remains open.
 For the focused phone checks use a fresh Android workspace `W` from
 [the phone build instructions](../../android/ui_shell/README.md). The
 [Wear checks](../../watch/wear-preview/README.md#linux-checks) use a separate
-workspace and pin.
+workspace. The shared UI check compares the toolkit pins for both watch
+previews with their respective phones.
 
 ```sh
 sh android/ui_shell/tests/preview.sh "$W"

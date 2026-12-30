@@ -22,7 +22,7 @@ Test Phone unlock?, Unlocked, and Code sent. The fixed fixtures use the version 
 ## Checks
 
 Use the patched 0.0.25 compiler, its own std store, a local Blood checkout
-at `BLOOD_SRC` containing the iOS toolkit commit `c1defba4`, and an empty
+at `BLOOD_SRC` containing the iOS toolkit commit `b403ece4`, and an empty
 scratch directory. Run from the repository root.
 
 ```sh
@@ -173,6 +173,11 @@ Both failed the opposite profile's IR check as expected. Replacing one
 device object with a simulator object also failed the platform check
 while the IR stayed unchanged. These object checks do not cover
 linking against the Apple SDK, SwiftUI rendering or pairing.
+
+On December 30 the preview sources at `6822c5fa` passed five tests in
+each of debug and release with the phone toolkit `b403ece4` on patched
+0.0.25. The Linux static library passed 550 synthetic frame and hit
+checks. Apple SDK linking and paired execution remain open.
 
 On December 29 the preview at `f8345c7e` with toolkit `c1defba4`, patched
 0.0.25 at `f81cf33e` and store `e480e909` produced 105 IR files. All 105

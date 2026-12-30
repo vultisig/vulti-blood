@@ -68,7 +68,7 @@ Confirmation and Back discard a synthetic question locally.
 ## Linux checks
 
 Use the matching Blood 0.0.25 compiler, std store and local toolkit clone.
-The source workspace defaults to toolkit commit `8b779f47`. These checks
+The source workspace defaults to toolkit commit `70cbb1b1`. These checks
 do not require an Android SDK, an APK, credentials or a device.
 
 ```sh
@@ -139,7 +139,13 @@ API 36 and loads its uncompressed library directly. The check requires
 support, changed package contents and a linked manifest without the
 expected SDK levels. It never signs, installs or retains the package.
 
-The December 30 Linux run used the localized Blood sources at
+On December 30 the preview sources at `6822c5fa` passed 13 Blood tests,
+27 lifecycle checks and seven rotary checks with the phone toolkit
+`70cbb1b1` on patched 0.0.25. The ARM64 library measured 1,331,984 bytes.
+All 96 strong imports resolved against API 28. The four-entry unsigned
+API 36 preview ZIP measured 1,397,803 bytes and passed 16 KiB alignment.
+
+The earlier December 30 Linux run used the localized Blood sources at
 `0c2d6bf8`, toolkit `8b779f47`, patched 0.0.25 and the API 36 manifest.
 The ARM64 library measured 1,330,960 bytes. All 96 strong imports
 resolved against API 28. The unsigned preview ZIP measured 1,396,779
