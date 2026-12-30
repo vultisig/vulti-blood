@@ -226,6 +226,7 @@ pub enum Msg {
     AskDelete
     Delete
     OpenSite
+    DesktopSite { id: str, opening: u64, changed: u64 }
     AskVault
     DeleteVault
     Lock
@@ -267,7 +268,7 @@ pub enum Do {
     CopyPlain { text: str }
     Generate
     AddKey
-    OpenSite { id: str }
+    OpenSite { id: str, opening: u64 = 0, changed: u64 = 0 }
     /// Recent is written when the vault locks.
     Lock
     Health
@@ -1350,7 +1351,10 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Retire { on } => { if s.page_entry() is .Some(i) { s.todo.push(.Retire { id: s.open.contents.entries[i].id.clone(), on }); if on { s.up() } } }
         .AskDelete => { if s.page_entry() is .Some(i) { s.sheet = .AskDelete { id: s.open.contents.entries[i].id.clone() } } }
         .Delete => { if s.sheet is .AskDelete { id } { let i = id.clone(); s.todo.push(.Delete { id: i }); s.sheet = .None; s.up() } }
-        .OpenSite => { if s.page_entry() is .Some(i) { s.todo.push(.OpenSite { id: s.open.contents.entries[i].id.clone() }) } }
+        .OpenSite => if !s.words.os.desktop() && s.page_entry() is .Some(i) { s.todo.push(.OpenSite { id: s.open.contents.entries[i].id.clone() }) },
+        .DesktopSite { id, opening, changed } => if s.desktop_site_ready(id, opening, changed) {
+            s.todo.push(.OpenSite { id, opening, changed })
+        },
         .AskVault => { s.fields[WORD] = ui.TextField {}; s.sheet = .AskVault }
         .DeleteVault => if s.sheet == .AskVault && s.can_save() { s.todo.push(.DeleteVault) },
         .Lock => if s.open.there() { s.todo.push(.Lock) },
