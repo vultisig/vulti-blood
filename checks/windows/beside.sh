@@ -4,6 +4,8 @@
 set -u; old=$(realpath "$1") p=$(realpath "$2") t=$(mktemp -d) good=0 bad=0; L=$(cygpath -u "${LOCALAPPDATA:?}") N="Vulti Blood"; O=$L/ProgramsVulti D=$L/Programs/$N; export MSYS2_ARG_CONV_EXCL='*'
 ok() { if "${@:2}"; then good=$((good + 1)); echo "ok   $1"; else bad=$((bad + 1)); echo "FAIL $1"; fi; }; no() { ! "$@"; }
 for x in "$O" "$D" "$L/Vulti" "$L/$N"; do [ ! -e "$x" ] || { echo "$x is here already: this check would take it off"; exit 2; }; done
+# An app that a person starts looks for its other devices: from here it reaches nothing but this machine. No rule of the firewall's, no start.
+for x in "$O/Vulti.exe" "$D/vulti.exe"; do powershell -NoProfile -c "New-NetFirewallRule -DisplayName vulti-beside-test -Direction Outbound -Action Block -Program '$(cygpath -w "$x")' | Out-Null" || { echo "no rule of the firewall's: neither app is started"; exit 2; }; done
 msi() { msiexec "$1" "$(cygpath -w "$2")" /qn /norestart; }
 hosts() { for b in 'Google\Chrome' 'Microsoft\Edge' 'BraveSoftware\Brave-Browser' Mozilla; do reg query "HKCU\\Software\\$b\\NativeMessagingHosts" /s 2>/dev/null; done; }
 # All that is the released app's: its files, its store, its entries in the registry, its shortcuts.
@@ -31,4 +33,4 @@ for i, what in enumerate(["Until the first screen's button is painted, ms", "Pro
     print(f"| {what} | {f(a)} | {f(b)} |")
 P
 ours_off exe; msi /x "$old"; ok "the released app goes off again" no test -e "$O/Vulti.exe"
-reg delete 'HKCU\Software\Google\Chrome\NativeMessagingHosts\com.vulti.host' /f > /dev/null; rm -rf "${L:?}/Vulti" "${L:?}/$N"; echo "$good went well, $bad did not"; [ $bad = 0 ]
+reg delete 'HKCU\Software\Google\Chrome\NativeMessagingHosts\com.vulti.host' /f > /dev/null; rm -rf "${L:?}/Vulti" "${L:?}/$N"; powershell -NoProfile -c "Remove-NetFirewallRule -DisplayName vulti-beside-test"; echo "$good went well, $bad did not"; [ $bad = 0 ]
