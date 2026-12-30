@@ -7,3 +7,10 @@ tcp|blood/net/tcp6/wire.blood|s/if head < 20 || head > len { return .None }/if h
 twin:proxy|net_fuzz/proxy.blood|s/if a.len() != b.len() || bits > a.len() \* 8 { return false }//
 dbus|net_fuzz/wire.blood|s/^    if d.len() - r.at < size { fail Bad {} }$//
 cert|blood/net/tls/x509/verify.blood|s/if !(std.crypto.ed25519_verify_bytes(array32(key), msg, sig) is std.crypto.SignatureCheck.Valid) { fail BadSignature {} }/let _ = sig.len/
+irohrelay|blood/net/iroh/relay/frames.blood|s/if body.len() < 35 { fail BadFrame {} }/if body.len() < 33 { fail BadFrame {} }/
+irohrelay|blood/net/iroh/relay/websocket.blood|s/if rx.len() - at < len { return .None }/if rx.len() < len { return .None }/
+irohrelay|blood/net/iroh/relay/client.blood|s/_ if !is_up => fail .BadFrame/_ if false => fail .BadFrame/
+irohrelay|blood/net/iroh/relay/client.blood|s/if at < message.len() {/if true {/
+irohaddress|blood/net/iroh/relay/ping.blood|s/let start = before.saturating_sub(3)/let start = before/
+irohaddress|net_fuzz/irohaddress.blood|s/ || (!url.tls \&\& !url.is_local())//
+irohaddress|blood/net/iroh/relay/url.blood|s/    if !u.dot { return text }/    if true { return text }/

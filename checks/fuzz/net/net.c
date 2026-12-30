@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define ALL(X) X(dns) X(bonjour) X(derp) X(node) X(disco) X(wireguard) X(tcp) X(tcaddr) X(relaymap) X(fetch) X(cert) X(tls) X(frames) X(hello) X(proxy) X(dbus)
+#define ALL(X) X(dns) X(bonjour) X(derp) X(node) X(disco) X(wireguard) X(tcp) X(tcaddr) X(relaymap) X(fetch) X(cert) X(tls) X(frames) X(hello) X(proxy) X(dbus) X(irohrelay) X(irohaddress)
 #ifdef APP
 #undef ALL
 #define ALL(X) X(browser)

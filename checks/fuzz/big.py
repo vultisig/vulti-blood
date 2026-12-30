@@ -41,6 +41,8 @@ CASES["net", "dbus"] = {}
 CASES["net", "cert"] = {"zeros": bytes(M), "sequences": fill(b"\x30\x80"), "pem": b"-----BEGIN CERTIFICATE-----\n" * 35000, "pem lines": b"-----BEGIN CERTIFICATE-----\n" + b"AA\n" * 300000}
 CASES["net", "tls"] = {"small records": steps(0, [b"\x16\3\3\0\1\2"] * 60000), "one hello": steps(0, [b"\x16\3\3\x40\0" + bytes(16384)] * 60)}
 CASES["net", "derp"] = {"headers": steps(0, [b"HTTP/1.1 101 x\r\n"] + [b"a: b\r\n" * 5000] * 20), "small": steps(0, [b"a"] * 300000)}
+CASES["net", "irohrelay"] = {"headers": steps(0, [b"HTTP/1.1 101 x\r\n"] + [b"a: b\r\n" * 5000] * 20), "small": b"\3\0\0" + steps(0, [b"\x82"] * 300000), "pieces": b"\3\0\0" + steps(4, [b"\2" + b"\6" + bytes(33)] + [b"\0a"] * 200000), "pings": b"\3\0\0" + steps(0, [b"\x89\0" * 30000] * 17)}
+CASES["net", "irohaddress"] = {**TEXT, "path": b"https://a.example/" + fill(b"a/"), "headers": b"HTTP/1.1 200 OK\r\n" + b"a: b\r\n" * 150000}
 os.makedirs(work, exist_ok=True)
 def one(job):
     (prog, target), name, data = job

@@ -23,6 +23,14 @@ put("dns", *dns); put("bonjour", *[step(0, d) for d in dns], b"".join(step(0x20,
 info = b'{"version":2,"TokenBucketBytesPerSecond":1000,"TokenBucketBytesBurst":2000}'
 put("derp", step(1) + step(2, info), step(3, info) + step(4, b"\5" + bytes(32) + b"hello") + step(4, b"\x12" + b"12345678") + step(4, b"\x08" + bytes(32) + b"\1") + step(4, b"\x14bad") + step(4, b"\x15" + struct.pack(">II", 5, 9)) + step(4, b"\x06"),
     step(0, b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: DERP\r\nX: y\r\n\r\n"), step(0, b"HTTP/1.0 403 No\r\n\r\n"), step(0xf9) + step(0x82, info))
+key = bytes(range(32)); up = step(3)
+put("irohrelay", step(1) + step(5, b"\0" + bytes(16)) + step(5, b"\2") + step(5, b"\6" + key + b"\1packet"), step(0x89) + step(5, b"\0" + bytes(16)) + step(5, b"\3\2no"),
+    up + step(5, b"\7" + key + b"\0\0\4aaaabbbbcc") + step(5, b"\x08" + key) + step(5, b"\x09pingping") + step(5, b"\x0apongpong") + step(5, b"\x0bnot well") + step(5, b"\x0c" + struct.pack(">II", 5, 9)) + step(5, b"\x0d\2"),
+    step(0x93) + step(4, b"\x02\6" + key[:9]) + step(4, b"\0" + key[9:]) + step(4, b"\x89hi") + step(4, b"\x80\0more") + step(4, b"\x88\3\xe8"), up + step(5, b"\6" + key + b"\0" + b"q" * 3000),
+    step(2, b"X-Y: z\r\n"), step(0, b"HTTP/1.1 426 Upgrade Required\r\n\r\n"), step(0, b"HTTP/1.0 200 OK\r\n\r\n"))
+near = "vn" + "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8" + ","
+put("irohaddress", *[x.encode() for x in (near + "https://use1-1.relay.n0.iroh.link./", near + "http://127.0.0.1:3340/", near + "http://[::1]:3340/a/b", "https://user:pw@relay.example:8443/x?y#z", "wss://[2001:db8::1]/", "https://a.example/%0d%0aX:y")],
+    b"HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\n\r\npong", b"HTTP/1.0 503 no\r\nA:\tb\r\n\r\n")
 stun = bytes.fromhex("010100102112a442") + bytes(12) + bytes.fromhex("002000080001a147e112a643")
 ping, pong = b"\1\0" + bytes(range(12)) + b"\x33" * 32, b"\2\0" + bytes(range(12)) + bytes(10) + b"\xff\xff\x0a\0\0\2" + b"\x0f\xa0"
 call = b"\3\0" + bytes(10) + b"\xff\xff\x0a\0\0\2\x0f\xa0"
