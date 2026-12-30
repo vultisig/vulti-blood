@@ -82,3 +82,4 @@ linux	E	red	reports/production/release.md	| `release/build.sh linux-amd64` |	one
 chrome,edge,firefox	E	unknown	reports/production/release.md	| `release/build.sh extensions` |	one command, same bytes twice; a rehearsal on the branch; a store copy cannot yet reach the app
 mac,ios	E	unknown	reports/production/release.md	| Apple scripts |	scripts written, run on no Mac
 all	D	red	reports/production/release.md	| One pin file |	only release/ reads the pin file; ten toolkit pins and three compilers remain in platform scripts
+watch	F	unknown	reports/production/watch-apple.md	**watchOS 10.4 is the lowest, where the released app has 10.0: a difference from the release**	needs watchOS 10.4, released 10.0 (coordinator's decision); SDK header not yet checked
