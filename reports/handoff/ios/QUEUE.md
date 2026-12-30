@@ -498,3 +498,33 @@ building the fork's 0.0.25 (f81cf33e) here now, and 15 (a), (c) and the rest of 
   forms and both wakes.
 - For the merge: the branch's `main.m:148` logs the trap's text again (`NSLog(@"Vulti Blood: %@", why)`); main logs
   only the code since e3221d05 (decision 63). Keep main's line and add `vb_watch_end();`.
+
+**The compiler on this Mac (2026-12-30).** Built here by an agent of mine: the fork's 0.0.25 at f81cf33e, `blood 0.0.25
+(#54359f13, store vintage #e480e909)`, SHA-256 `7e6a0847c1b0af91714bb6c63cad32ccf8036850c97209459308b38a587df89b`, seeded by
+the 0.0.23 already here; 56 of 56 of the five test files of `reports/fork/build-macos/build.sh` step 4; the whole suite
+NOT run. With f81cf33e's own std the app does NOT build: 23 `[load] rejected unbound_name` in `pkg/ui` at pin b403ece4
+(`std.crypto.reserve_wiping` 12, `wipe_spare` 7, `trap_wipe_begin` 2, `trap_wipe_end` 2). With a store from cab85ffb9's
+std it builds. All below used that.
+
+**15 (a) and (c).** `reports/handoff/ios/first-page-1.md`, commit dcea2030; built at a3e0b89e (tests at 8935479c).
+- (a) 3f25767a is in main. `check/first-page.sh`: `faults=0` (run through `sh`: it is mode 100644). Simulator build
+  13,569,536 bytes, device unsigned 13,634,360; 0 warnings from `main.m`, `drive.m`, `BloodView.m`, `metal_mac.m`. A
+  fresh install with no script: the first picture is Blood's "How Vulti works" with "Got it", light and dark; no "Lab",
+  "Welcome to Vulti" or "Continue". `first.txt` 42 steps and `again.txt` 23 steps to `drive: end`, light and dark. No
+  launch died. **The shared folder missing:** the simulator never asks (the code is under `#if !TARGET_OS_SIMULATOR`);
+  a scratch variant that reports it missing shows iOS's plain white or black page, bold "Vault unavailable. Unlock and
+  try again.", no button, not the red look, English only.
+- (c) `blood test app --release`: 64 picked, 64 passed. WITHOUT `--release`, as the README writes it: 64 refused at the
+  macOS link (six UIKit and QuickLook names undefined). `entry_tests` alone 9 of 9; `phone_walk` walks `first.txt` and
+  `again.txt`, exit 0. Of `check/`: 13 scripts pass (48 tests); 4 FAIL: `find.sh` (6 passed, 4 refused: `no 'picker'
+  field on app.App ... at find.blood:22:58`), `item-still.sh` (1 passed, 3 refused: `no method '.photo_only' on
+  'app.App' ... at app/picker.blood:21:8`), `sheets.sh` and `bindings.sh` (0 run: `app.device.Png is not bound ... at
+  app/media_queue.blood:148:26`); 3 not run (`lifecycle`, `phone-ir`, `toolkit`). Logs whole in the folder.
+- Lost on pin b403ece4: the shaders built with the app (`opt-2.md`); both builds say they compile at first start.
+
+**17, the build.** `reports/handoff/ios/device-build-1.md`, same commit. `ios/lab` built Release unsigned, then signed by
+hand with the team's development identity and the three profiles ALREADY on this Mac (`org.vulti.blood`, `.autofill`,
+`.share`; the owner's iPhone is in all three; nothing registered, no provisioning update). `codesign --verify --deep
+--strict` passes. Version 26.6 build 42; 27,167,009 bytes with both extensions. NOT installed: the owner's yes is
+asked now. Open before it replaces the app: it is LOWER than the installed 26.45 (4420); and whether main's build
+finds the installed app's vault folder is not known (main has no "26.45" or "4420" anywhere: which source made it?).
