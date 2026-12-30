@@ -2,7 +2,8 @@
 """symbols.py      Every symbol that a screen of blood/ui_app names has a shape for Android, and one in the font of Linux and Windows.
 
 The names are found as linux/ui_shell/symbols.py finds them when it makes the font; this needs no fontTools and so runs in the gate (push.sh). A symbol
-without a shape is a dot on those systems, and their programs cannot be packed."""
+without a shape is a dot on those systems, and their programs cannot be packed.
+And: a secret's box (`SecretEditorSpec`) gives every letter the width of "0", so its face has one width, or the letters lie over each other."""
 import re, sys
 from pathlib import Path
 
@@ -23,5 +24,10 @@ font = android | set(re.findall(r'(?:^\s*|, )"([a-z0-9.]+)": ', more, re.M))
 bad = 0
 for where, has in (("Android", android), ("the font of Linux and Windows", font)):
     for n in sorted(asked - has): bad += 1; print(f"{n}: no shape for {where}")
-print(f"symbols: {len(asked)} asked for, {bad} without a shape")
+boxes = re.findall(r"SecretEditorSpec \{[^\n]*?font: ([^\n]*?\))", said); faces = [b for b in boxes if "FACE_MONO" not in b and "BODY, face)" not in b]
+# `face` in entry.blood: what a secret has.
+if not re.search(r"let face = if hidden[^\n]*\{ ui\.FACE_MONO \}", said): faces.append("entry.blood's `face`")
+for b in faces: bad += 1; print(f"a secret's box with a face of many widths: {b}")
+if len(boxes) != said.count("SecretEditorSpec {"): bad += 1; print("a secret's box names no face")
+print(f"symbols: {len(asked)} asked for, {bad} without a shape or a face")
 sys.exit(1 if bad or len(asked) < 80 else 0)

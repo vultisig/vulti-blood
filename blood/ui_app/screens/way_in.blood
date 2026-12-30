@@ -286,7 +286,7 @@ fn card_row(s: App, mut v: ui.View<Msg>, key: str, label: str, value: str, hidde
         let room = s.wide(480.0) - 36.0 - if hidden { 100.0 } else { 50.0 }
         v.col("words", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
             app.look.say(mut v, "label", label, 10.0, ui.FACE_REGULAR, c.soft)
-            if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: app.look.font(app.look.BODY, ui.FACE_REGULAR), style: v.style(ui.Style { color: .Some(c.text), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: true }, true) } }
+            if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: ui.Font.sized(app.look.BODY, ui.FACE_MONO), style: v.style(ui.Style { color: .Some(c.text), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: true }, true) } }
             else {
                 let text = if masked { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, ui.FACE_REGULAR), room) }
                 app.look.say(mut v, "value", text, app.look.BODY, if masked { ui.FACE_MONO } else { ui.FACE_REGULAR }, c.text)
