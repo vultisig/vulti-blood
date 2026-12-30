@@ -27,6 +27,10 @@ python3 "$here/symbols.py" || { echo "push: a symbol without a shape" >&2; exit 
 vulti=${VULTI_SRC:-$(dirname "$BLOOD_SRC")/vulti}
 [ -d "$vulti/i18n" ] || { echo "push: no clone of the released app at $vulti (VULTI_SRC): its words can't be compared" >&2; exit 2; }
 python3 "$here/words.py" "$vulti" || { echo "push: a text that is not in every language" >&2; exit 1; }
+# No text of a test in the release build's sources: seconds here, where the word on it (release/gate.sh, in slow.sh) comes after the push.
+{ rm -rf "$ws.release" && VB_FOR=macos VB_KIND=release VB_GATE=1 VULTI_TEAM=GATE000000 VULTI_CHROME_ID=- VULTI_EDGE_ID=- "$here/workspace.sh" "$ws.release" > /dev/null \
+    && python3 "$root/release/names.py" --check "$ws.release" && python3 "$root/release/source.py" "$ws.release"; } || { echo "push: a release build would hold what is a test's" >&2; exit 1; }
+rm -rf "$ws.release"
 # The AutoFill extension's library is made of this folder's core too, and nothing of the app calls it: a new need of app.fill's shows there alone.
 fill=$root/mac/ui-shell/extensions/fill
 out=$(mktemp); trap 'rm -f "$out" "$out.fill" "$out.devices" "$out.next" "$out.steps"' EXIT
