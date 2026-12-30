@@ -11,9 +11,9 @@ here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; VB_KIND=release; export V
 platform=${1:?the platform}; out=${2:?the folder to make}
 case $(realpath -m "$out")/ in "$(realpath "$vb_root")"/*) vb_die "OUT is inside the checkout" ;; esac
 [ ! -e "$out" ] || [ -z "$(ls -A "$out")" ] || vb_die "$out is not empty"
-vb_clean; vb_compiler
+vb_clean; named=
 case $platform in
-    linux-amd64|linux-arm64) sh "$here/linux.sh" "${platform#linux-}" "$out"; kind=linux ;;
+    linux-amd64|linux-arm64) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/linux.sh" "${platform#linux-}" "$out"; kind=linux ;;
     extensions)
         . "$here/tools.sh"; src=$(vb_repo VULTI "$VB_PIN_VULTI_SRC"); mkdir -p "$out/work/src"
         git -C "$src" archive "$VB_PIN_VULTI_SRC" extension | tar -xf - -C "$out/work/src"
@@ -23,7 +23,7 @@ case $platform in
     *) vb_die "no release build for $platform yet" ;;
 esac
 out=$(cd "$out" && pwd)
-if [ -n "${VB_REHEARSAL:-}" ]; then for f in "$out"/*; do [ -f "$f" ] && mv "$f" "$(dirname "$f")/REHEARSAL-$(basename "$f")"; done; fi
+if [ -n "$named" ]; then for f in "$out"/*; do [ -f "$f" ] && mv "$f" "$(dirname "$f")/REHEARSAL-$(basename "$f")"; done; fi
 (cd "$out" && find . -maxdepth 1 -type f ! -name SHA256SUMS | LC_ALL=C sort | xargs sha256sum > SHA256SUMS)
 echo "release: $platform at $(git -C "$vb_root" rev-parse HEAD), version $VB_VERSION build $VB_BUILD"; cat "$out/SHA256SUMS"
 # The gate: nothing of a test in what was built.
