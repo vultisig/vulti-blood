@@ -26,8 +26,21 @@ All it needs of the core is in the Mac library; nothing of key handling, formats
    `Added`: keep it with `added(..)`, tell the other device (`Asking.done`), and call `home` again.
 9. The other device: `Helper.linked` on each open link of the real vault, or `Helper.scanned` after a scan whose first message is `cosign_request`.
 
-The system's side: WatchConnectivity's messages in and out, and `active(reachable and in front)`; `Advertise`: that token on Bluetooth for
-2.7 s; `Range`: a Nearby Interaction session with that token for 2.7 s, its own token back with `ranged`, or an empty one.
+## The system's side
+
+Nobody has begun it: there is no `WCSession`, `CBPeripheralManager` or `NISession` in `ios/` or `watch/`. By `../handoff/ios/QUEUE.md` the iPhone app
+and the watch app are the Mac's second agent's. The originals: `apple/PhoneWatch/SystemLink.swift` and `DeviceRadio.swift` of 26.9.
+
+1. `WCSession`: activate; tell the app of each change of reachable, paired and watch app installed; when it is deactivated, activate again.
+2. Out: one message at a time, at most 60,000 bytes, by `sendMessageData`. `delivered(true)` on the reply; false on an error, when not reachable, or after 10 s.
+3. In: `didReceiveMessageData`, in order, to `heard`; the reply is empty data.
+4. `active(on)`: on is reachable and the app in front; at each change.
+5. `Advertise`: the 16-byte token as the one service UUID for 2.7 s; a later token replaces it and stays on. `CBPeripheralManager` is made at its first use: that is when the system asks.
+6. `Range`: the token is an archived `NIDiscoveryToken`. An `NISession`; its own token back with `ranged`; `NINearbyPeerConfiguration` for 2.7 s, run again on a removal by timeout. With no UWB, or refused: `ranged` with nothing. It decides nothing.
+7. `app.wrist.Own` over the app's own `app.device.Keys`. No new key.
+8. The project: the watch app embedded, its id under the iPhone app's, `WKCompanionAppBundleIdentifier` that app's id, and in both `NSNearbyInteractionUsageDescription` and `NSBluetoothAlwaysUsageDescription` (texts: `apple/project.yml` 210, 211, 289, 290). `watch/project.py` makes the watch's project.
+
+A simulator has no radios: there the released app advertises nothing and says yes.
 
 ## Tested on Linux
 

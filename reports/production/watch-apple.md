@@ -65,7 +65,7 @@
 
 5. **The phone's half of the watch is not in the Blood iPhone app:** with it the watch app does nothing. The coordinator divided it on 30 December:
    - its engine, in Blood: **written and tested on Linux** against 26.9's watch Swift, on Rust and on Blood (`../watch/phone.md`), by this session;
-   - the iOS shell session: WatchConnectivity, Bluetooth, UWB, embedding the watch app. It has the list;
+   - the Mac's second agent, through the coordinator's queue: WatchConnectivity, Bluetooth, UWB, embedding the watch app. **Not begun**; the eight points are in `../watch/phone.md`;
    - session A: the screens, and the other device's side of adding, which no Blood app has: a Blood Mac cannot help add a watch. It has the list.
    After a key change the released 26.9 app leaves the watch out until it is added again, so there is nothing to port for that.
 
