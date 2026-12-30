@@ -2022,3 +2022,29 @@ the interrupted pair. On the replacement connection the server
 sent 1,501 bytes and the guest received 1,436 before shutdown.
 The test checks the parsed reply and FIN in each direction of
 the replacement stream. It does not require full socket drain.
+
+## Delayed guest reads and the duplicate reply
+
+Use --consumer-replay. It extends the outage case by withholding
+guest reads on the replacement connection. Both send loops and
+QUIC timers continue. The guest waits until the server's existing
+recovery queue contains two sent packets with the full reply at
+stream 0 offsets [0, 30) and FIN. The test records only their
+wire lengths and whether each also carried an ACK. The guest then
+feeds the queued datagrams to QUIC before reading a frame. It must
+receive reply D and EOF once, with no next frame at sequence one.
+
+In debug, two 65-byte packets each carried the full reply, FIN and
+ACK. Both datagrams were received. The server sent 1,501 bytes
+during this connection, matching the earlier release trace in
+--consumer-outage. The earlier trace recorded lengths alone. These
+results support retransmission of the same stream range as the
+explanation for the 65 extra bytes in that run. They cannot identify
+an individual packet from that earlier trace.
+
+Patched Linux Blood 0.0.25 passed one case per native mode. Release
+also showed two 65-byte packets with that same stream range, FIN
+and ACK. Both traces showed four distinct localhost UDP ports,
+matching send and receive totals and no external traffic. The test
+parent checked two successful child statuses in each mode. Debug's
+system call trace contained one child exit notification, release two.
