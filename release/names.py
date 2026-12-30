@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""release/names.py APP-FOLDER    what the app is called and which version it is, written into a workspace's app.
+
+Always: core/build_version.blood, from release/version (the one place).
+In a release build (VB_KIND=release): the values of core/own_name.blood's constants, each from the environment; one that
+is not set, or is a lab's or the released app's, stops the build (release/lib.sh says which). Only lines of the form
+`pub const NAME: str = "..."` are touched, the lines every packaging script reads with the same pattern; each must be
+there exactly once. A test build keeps the tree's names."""
+import os, re, subprocess, sys
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+app = Path(sys.argv[1])
+ver = dict(l.split("=", 1) for l in (root / "release/version").read_text().splitlines() if re.match(r"[A-Z]+=", l))
+(app / "core/build_version.blood").write_text(
+    "// Made by release/names.py from release/version: the one place for both.\nnamespace app.build_kind\n\n"
+    f'pub const VERSION: str = "{ver["VERSION"]}"\npub const BUILD: str = "{ver["BUILD"]}"\n')
+if os.environ.get("VB_KIND", "test") != "release": sys.exit(0)
+
+def env(name, what):
+    r = subprocess.run(["sh", "-c", f'vb_root="$1"; . "$1/release/lib.sh"; vb_id {name} "" "$2"', "sh", str(root), what], capture_output=True, text=True)
+    if r.returncode: sys.exit(r.stderr.strip() or f"release: {name}")
+    return r.stdout.strip()
+
+name, ident, host = env("VULTI_APP_NAME", "the name people see"), env("VULTI_BUNDLE_ID", "the app's identifier"), env("VULTI_HOST_NAME", "the browsers' native messaging host")
+for v in (name, ident, host):
+    if re.search(r'["\\$\n]', v): sys.exit(f"release: {v!r} cannot be a name")
+want = {"NAME": name, "ID": ident, "SHARED": f"{ident}.shared", "SAFARI": f"{ident}.safari", "ACCOUNTS": f"/Users/Shared/{name}", "HOST": host, "PICTURED": "",
+        "PHONE_ID": ident, "PHONE_GROUP": f"group.{ident}.shared", "PHONE_SHARED": f"{ident}.shared"}
+p = app / "core/own_name.blood"; t = p.read_text()
+for k, v in want.items():
+    t, n = re.subn(rf'(?m)^pub const {k}: str = ".*"$', f'pub const {k}: str = "{v}"', t)
+    if n != 1 and not k.startswith("PHONE_"): sys.exit(f"release: own_name.blood has {n} lines for {k}")
+left = [l for l in re.findall(r'(?m)^pub const \w+: str = ".*"$', t) if not any(l.startswith(f"pub const {k}:") for k in want)]
+if left: sys.exit(f"release: own_name.blood has a name this script does not set: {left[0]}")
+p.write_text(t)

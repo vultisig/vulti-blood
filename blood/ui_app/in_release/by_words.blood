@@ -1,0 +1,5 @@
+// In the place of core/by_words.blood (and of on_mac/by_words.blood) in a release build. The program takes no words: the tests' driver (`driven` in
+// main.blood: walks, a window over a test folder with keys in a file, the pictures) is called by nobody, so it is not in the program.
+namespace app
+
+fn by_words(_a: [str]) -> u8 { 2 }
