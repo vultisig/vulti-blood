@@ -1,0 +1,18 @@
+namespace app
+
+test "Android label space follows the menu glyph, check and submenu arrow" {
+    for wide in [184.0f32, 240.0, 304.0] {
+        let x = Choice { name: "A" }
+        assert menu_label_room(wide, false, true, x) == wide - 60.0
+        x.sign = "gearshape"
+        assert menu_label_room(wide, false, true, x) == wide - 76.0
+        x.more.push(Choice { name: "B" })
+        let arrow = app.look.sign_of("chevron.right", 11.0, 3u8).w
+        assert menu_label_room(wide, false, true, x) == wide - 100.0 - arrow
+        x.ticked = true
+        let mark = app.look.sign_of("checkmark", 11.0, 3u8).w
+        assert menu_label_room(wide, true, true, x) == wide - 100.0 - mark
+        assert menu_label_room(wide, false, false, x) == wide - 104.0
+        assert menu_label_room(wide, true, false, x) == wide - 76.0
+    }
+}

@@ -1,0 +1,191 @@
+namespace app
+
+@derive(Copy, Eq) enum Msg { Find, Items { msg: PictureMsg } }
+@derive(Copy, Eq) enum Background { Visible, Waiting }
+@derive(Copy, Eq) enum Screen { Unlocked, Locked, Other }
+@derive(Copy, Eq) enum Sheet { None, Settings, Items { sheet: Page } }
+struct Rows { carry: Vec<u64> = [], menu: Option<u64> = .None }
+@derive(Copy, Eq) enum For { Nothing, Way }
+struct Eye { to: For = .Nothing, dialog: Option<u64> = .None }
+fn Eye.sheet(e: Eye) -> Option<u64> { e.dialog }
+struct Tree { found: bool = false }
+struct Items { files: bool = false, folder: str = "", tree: Tree = Tree {}, pictures: Pictures = Pictures {}, rows: Rows = Rows {}, eye: Eye = Eye {}, typing: Option<u64> = .None }
+struct Open { ready: bool = true }
+fn Open.there(o: Open) -> bool { o.ready }
+struct Field { value: str = "" }
+struct Help { open: Option<u64> = .None }
+struct Prompt { shown: Option<u64> = .None }
+struct System { help: Help = Help {}, ssh: Prompt = Prompt {} }
+struct Sharing { with_me_on: bool = false }
+struct App {
+    sharing: Sharing = Sharing {}
+    sheet_no: u64 = 1, words: Words = Words {}, requests: Vec<u64> = []
+    error: str = "", system: System = System {}, fields: Vec<Field> = [], get_active: bool = false
+    window: bool = true, screen: Screen = .Unlocked, path: Vec<u64> = [], menu: u8 = 0, sheet: Sheet = .None
+    items: Items = Items {}, open: Open = Open {}, big: bool = false, finding: bool = false
+    alert: bool = false, panel: bool = false, flow: bool = false
+}
+fn App.using_get(s: App) -> bool { s.get_active }
+fn App.asked_over(s: App) -> bool { s.alert || !s.error.is_empty() || s.system.help.open.is_some() || s.system.ssh.shown.is_some() }
+fn App.in_flow(s: App) -> bool { s.flow }
+fn App.no_panel(s: App) -> bool { !s.panel }
+fn App.exit_detail(_s: App) -> bool { true }
+fn App.search_id(_s: App) -> u64 { 42 }
+struct Cmds { target: u64 = 0, calls: u64 = 0 }
+fn Cmds.focus(mut c: Cmds, id: u64) { c.target = id; c.calls += 1 }
+struct Front { s: App = App {}, background: Background = .Visible, sized: bool = false, said: bool = false }
+struct Scene { visible_sheet: u64 = 1, visible_slot: u64 = 0, press: Option<u64> = .None, routing: bool = false }
+fn Scene.pressed(w: Scene) -> Option<u64> { w.press }
+fn Scene.needs_routes_step(w: Scene) -> bool { w.routing }
+struct View { window: Scene = Scene {}, ime: u32 = 0 }
+fn View.typing(v: View) -> u32 { v.ime }
+struct Phone { pinch: Stream = Stream {}, hold: RowHold = RowHold {}, view: View = View {}, front: Front = Front {}, cmds: Cmds = Cmds {} }
+fn say_to(mut d: Phone, move m: Msg) { deliver(mut d.front.s, m, mut d.cmds) }
+
+test "list Find focuses the current search control exactly once" {
+    let d = Phone {}
+    assert phone_find_ready(d)
+    phone_find(mut d, [1])
+    assert !d.front.said && d.cmds.calls == 0
+    phone_find(mut d, [])
+    assert d.front.said && d.front.s.finding && d.cmds.target == 42 && d.cmds.calls == 1
+    phone_find(mut d, [])
+    assert d.cmds.calls == 1
+}
+
+test "delivery after validation cannot replace the current screen or a pending interaction" {
+    for n in 0..21 {
+        let d = Phone {}
+        assert phone_find_ready(d)
+        match n {
+            0 => d.front.background = .Waiting,
+            1 => d.front.s.window = false,
+            2 => d.front.s.screen = .Locked,
+            3 => d.front.s.open.ready = false,
+            4 => d.front.s.path.push(1),
+            5 => d.front.s.menu = 1,
+            6 => d.front.s.sheet = .Settings,
+            7 => d.front.s.items.rows.menu = .Some(1),
+            8 => d.front.s.items.eye.dialog = .Some(1),
+            9 => d.front.s.alert = true,
+            10 => d.front.s.panel = true,
+            11 => d.front.s.big = true,
+            12 => d.front.s.flow = true,
+            13 => d.front.s.items.typing = .Some(1),
+            14 => d.view.ime = 2,
+            15 => d.view.window.routing = true,
+            16 => d.view.window.press = .Some(1),
+            17 => d.hold.begin(true, 0, 0, 0, 1, 1),
+            18 => d.hold.consumed = true,
+            19 => d.front.s.items.eye.to = .Way,
+            _ => d.front.sized = true
+        }
+        assert !phone_find_ready(d)
+        phone_find(mut d, [])
+        assert !d.front.said && !d.front.s.finding && d.cmds.calls == 0
+        if n == 4 { assert !d.front.s.path.is_empty() }
+        if n == 17 { assert d.hold.pending.is_some() }
+    }
+}
+
+test "native validation rejects unknown, retired and reentrant handles" {
+    assert !phone_can_find(0)
+    let h = std.hot.box_new<Phone>(Phone {})
+    assert phone_can_find(h)
+    std.hot.with_box_mut<Phone, ()>(h, |mut d: Phone| {
+        assert !phone_can_find(h)
+        d.front.s.screen = .Locked
+    })
+    assert !phone_can_find(h)
+    std.hot.box_drop<Phone>(h)
+    assert !phone_can_find(h)
+}
+
+test "list Escape can dismiss an error, Help or a blurred filter" {
+    let f = Front {}
+    assert !phone_wants_back(f)
+    f.s.error = "test"
+    assert phone_wants_back(f)
+    f.s.error = ""
+    assert !phone_wants_back(f)
+    f.s.system.help.open = .Some(1)
+    assert phone_wants_back(f)
+    f.s.system.help.open = .None
+    assert !phone_wants_back(f)
+    f.s.fields = [Field {}, Field {}, Field { value: "test" }]
+    assert phone_wants_back(f)
+    f.s.fields[SEARCH].value = ""
+    assert !phone_wants_back(f)
+    f.s.finding = true
+    assert phone_wants_back(f)
+}
+
+test "Back follows the exposed Files folder and stops at root" {
+    let f = Front {}
+    f.s.fields = [Field {}, Field {}, Field {}]
+    f.s.items.files = true
+    assert !phone_wants_back(f)
+    f.s.items.folder = "Trips/Åland"
+    assert phone_wants_back(f) && f.s.phone_folder_back()
+    f.s.fields[SEARCH].value = "note"
+    assert phone_wants_back(f) && !f.s.phone_folder_back()
+    f.s.fields[SEARCH].value = ""
+    f.s.sheet = .Settings
+    assert phone_wants_back(f) && !f.s.phone_folder_back()
+    f.s.sheet = .None
+    f.s.items.typing = .Some(1)
+    assert !phone_wants_back(f)
+    f.s.items.typing = .None
+    f.background = .Waiting
+    assert !phone_wants_back(f)
+    f.background = .Visible
+    f.s.items.files = false
+    assert !phone_wants_back(f)
+}
+
+test "only an exposed root list can request the extra Escape actions" {
+    for n in 0..8 {
+        let f = Front {}
+        match n {
+            0 => f.background = .Waiting,
+            1 => f.s.window = false,
+            2 => f.s.open.ready = false,
+            3 => f.s.big = true,
+            4 => f.s.flow = true,
+            5 => f.s.panel = true,
+            6 => f.s.items.eye.to = .Way,
+            _ => f.s.system.ssh.shown = .Some(1)
+        }
+        f.s.error = "test"
+        assert !phone_wants_back(f)
+        f.s.error = ""
+        f.s.system.help.open = .Some(1)
+        assert !phone_wants_back(f)
+    }
+    let f = Front {}
+    f.s.fields = [Field {}, Field {}, Field { value: "test" }]
+    f.s.alert = true
+    assert !phone_wants_back(f)
+}
+
+test "locked, menu and page Escape behavior stays unchanged" {
+    let f = Front {}
+    f.s.screen = .Locked
+    f.s.error = "test"
+    assert !phone_wants_back(f)
+    f.s.get_active = true
+    assert phone_wants_back(f)
+    f.s.get_active = false
+    f.s.menu = 1
+    assert phone_wants_back(f)
+    f.s.menu = 0
+    f.s.sheet = .Settings
+    assert phone_wants_back(f)
+    f.s.sheet = .None
+    f.s.screen = .Other
+    assert phone_wants_back(f)
+    f.s.screen = .Unlocked
+    f.s.error = ""
+    f.s.path.push(1)
+    assert phone_wants_back(f)
+}

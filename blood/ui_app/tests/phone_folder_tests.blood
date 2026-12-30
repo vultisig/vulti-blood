@@ -1,0 +1,28 @@
+namespace app
+
+test "phone folder menus skip invalid parents and bind rows to the Files revision" {
+    for os in [app.os.Os.Android, .Ios] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.items.files = true
+        s.items.rows.menu = .Some(.Folder { path: "A/Taxes" })
+        s.items.tree.folders.push(("A/Taxes", 0u64))
+        s.items.tree.all = ["A", "A/Taxes", "A/Taxes/2024", "B", "B/Taxes", "C", "Files"]
+        let all = row_flat(s)
+        assert all.len() == 11
+        assert all[2].name == "Move to" && !all[2].on
+        assert all[3].name == "Files" && all[3].on
+        for i in 4..8 { assert !all[i].on }
+        assert row_choice_after(all, 3, .Down) == 8
+        assert row_choice_after(all, 8, .Up) == 3
+        // Root and a folder bearing the root's translated name are distinct.
+        assert all[10].name == "Files" && all[10].on
+        let root = row_choice_press(true, 3, all[3].msg)
+        assert root != row_choice_press(true, 3, all[10].msg)
+        s.items.file_revision += 1
+        let changed = row_flat(s)
+        assert root != row_choice_press(true, 3, changed[3].msg)
+        s.items.tree.found = true
+        assert row_flat(s).len() == 2
+    }
+}

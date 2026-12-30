@@ -24,12 +24,27 @@ test "Paste on the Scan page: on Linux and Windows alone; a code's text, a pictu
             w.s.screen = .Scanning
             assert has(seen(mut w), "AXButton Paste") == there && has(seen(mut w), "AXButton Choose image")
             assert app.layout.everywhere(mut w) == ""
-            if !there { w.s.close(); continue }
             w.s.items.eye.window = 23
             let before = asked(table, "paste 23")
+            w.scene.input_with(mut w.s, .Key { key: .Char { ch: 118 } }, app.draw, app.walk.on)
+            app.work(mut w.s)
+            assert asked(table, "paste 23") == before
+            let paste = ui.Input.Key { key: .Char { ch: 118 }, mods: ui.Mods { cmd: true } }
+            w.scene.input_with(mut w.s, paste, app.draw, app.walk.on)
+            app.work(mut w.s)
+            if !there { assert asked(table, "paste 23") == before; w.s.close(); continue }
+            assert asked(table, "paste 23") == before + 1 && w.s.error == "No code on the clipboard"
+            w.s.error = ""
+            w.draw()
+            w.scene.input_with(mut w.s, paste, app.draw, app.walk.on)
+            w.s.error = "covered"
+            app.work(mut w.s)
+            assert asked(table, "paste 23") == before + 1 && w.s.error == "covered"
+            w.s.error = ""
+            w.draw()
             assert w.press("Paste") == ""
             app.work(mut w.s)
-            assert asked(table, "paste 23") == before + 1
+            assert asked(table, "paste 23") == before + 2
             assert w.s.error == "No code on the clipboard" && w.s.screen == .Scanning
             w.s.error = ""
             on_clipboard(table, " \n ")
@@ -66,9 +81,26 @@ test "Take Photo: iOS system picker and Linux and Windows camera sheets" {
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         for (os, there) in [(app.os.Os.Mac, false), (.Ios, false), (.Android, false), (.Linux, true), (.Windows, true)] {
+            // Told waits forever without an answer. Finish the initial
+            // system listing before requesting a camera or photo picker.
+            let lists = asked(table, "list")
+            says(table, .Yes)
             let w = app.items_tests.opened()?
             w.s.words.os = os
             app.work(mut w.s)
+            assert asked(table, "list") == lists + 1 && w.s.no_panel()
+            if os.desktop() {
+                // The menu's command came late, after Files was left or
+                // a form opened. It must not dismiss anything or ask for capture.
+                let before = w.s.last_ask
+                w.send(.Items { msg: .TakePhoto })
+                assert w.s.sheet == .None && w.s.last_ask == before
+                w.s.items.files = true
+                w.s.sheet = .Login { id: "" }
+                w.send(.Items { msg: .TakePhoto })
+                assert w.s.sheet == (app.Sheet.Login { id: "" }) && w.s.last_ask == before
+                w.s.sheet = .None
+            }
             w.s.items.files = true
             w.send(.Menu { which: app.MENU_ADD })
             assert seen(mut w).contains("Take Photo") == (there || os == .Ios) && seen(mut w).contains("Choose from Photos")
@@ -84,16 +116,34 @@ test "Take Photo: iOS system picker and Linux and Windows camera sheets" {
                 w.s.close()
                 continue
             }
+            // A real pending panel must keep Add intact and block capture.
+            let panel = w.s.ask_one(.Vault, .Open { ask: ui_shell.panel.Ask {}, most: 1 }, .Items { wanted: .Nothing })
+            w.send(.Items { msg: .TakePhoto })
+            assert w.s.menu == app.MENU_ADD && w.s.sheet == .None && w.s.last_ask == panel
+            w.s.unask(panel)
             let ends = asked(table, "camera stop")
             // Cancel, then the photo.
             for how in ["Cancel", "Take Photo"] {
                 says(table, .Camera { camera: ui_shell.camera.no_camera() })
-                w.send(.Items { msg: .TakePhoto })
+                if how == "Cancel" { assert w.press("Take Photo") == "" }
+                else { w.send(.Items { msg: .TakePhoto }) }
+                assert w.s.menu == 0
                 assert w.s.sheet == (app.Sheet.Items { sheet: .TakePhoto }) && app.layout.everywhere(mut w) == ""
                 // Before the camera is there nothing can be taken.
                 w.send(.Items { msg: .Shutter })
                 for _ in 0..3 { app.work(mut w.s) }
                 assert w.s.items.eye.camera.is_some() && w.s.sheet == (app.Sheet.Items { sheet: .TakePhoto })
+                // Work queued for a previous opening, a hidden window or a covered sheet cannot fire.
+                let turn = w.s.items.eye.turn
+                app.items.work(mut w.s, .Shutter { turn: turn + 1 })?
+                w.s.window = false
+                app.items.work(mut w.s, .Shutter { turn })?
+                w.s.window = true
+                w.s.error = "covered"
+                app.items.work(mut w.s, .Shutter { turn })?
+                assert w.s.error == "covered"
+                w.s.error = ""
+                assert w.s.sheet == (app.Sheet.Items { sheet: .TakePhoto }) && w.s.shutter_ready(turn)
                 // A code that is held up is not read.
                 on_clipboard(table, "otpauth://totp/Lamp:ada?secret=JBSWY3DPEHPK3PXP&issuer=Lamp")
                 app.work(mut w.s)
@@ -103,11 +153,16 @@ test "Take Photo: iOS system picker and Linux and Windows camera sheets" {
                     says(table, .Bytes { bytes: [0xFF, 0xD8, 9, 0xFF, 0xD9] })
                     w.send(.Items { msg: .Shutter })
                 }
+                says(table, .Yes) // CameraStop, including after Cancel.
                 for _ in 0..5 { app.work(mut w.s) }
+                assert w.s.no_panel()
                 assert w.s.items.eye.camera.is_none() && w.s.items.eye.ending.is_empty()
                 assert w.s.sheet == (if how == "Cancel" { app.Sheet.None } else { .Items { sheet: .File { id: "" } } })
             }
             assert w.s.items.draft == [0xFF, 0xD8, 9, 0xFF, 0xD9] && asked(table, "camera stop") == ends + 2
+            assert w.s.items.picking_to.is_none()
+            let .Some((of, path)) = w.s.items.picked_to else { assert false; return }
+            assert of == w.s.open.unlocked && path == w.s.items.folder
             w.s.close()
         }
     }

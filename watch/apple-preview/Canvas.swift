@@ -2,22 +2,42 @@
 // drawing calls. It never imports a phone session or a paired watch model.
 import SwiftUI
 
-private struct Frame {
+// Public fixture labels only. Blood validates them and owns all drawing,
+// accessible names and hit testing. A revision identifies one presentation.
+struct WatchCaptions: Equatable {
+    let revision: UInt64
+    let title, detail: String
+}
+
+private struct Display: Equatable {
     let mode: UInt32
-    let width, height, scale: Float
+    let captions: WatchCaptions?
+    let size: CGSize
+    let scale: Float
+}
+
+private struct Frame {
+    let display: Display
+    let width, height: Float
     var data = [Float](repeating: 0, count: 512)
-    var bytes = [UInt8](repeating: 0, count: 256)
+    var bytes = [UInt8](repeating: 0, count: 1024)
     private(set) var count = 0
 
-    init?(mode: UInt32, size: CGSize, scale: Float) {
-        self.mode = mode
-        let w = Float(size.width), h = Float(size.height)
+    init?(_ display: Display) {
+        self.display = display
+        let w = Float(display.size.width), h = Float(display.size.height)
         width = w
         height = h
-        self.scale = scale
-        let n = vulti_watch_preview_draw(mode, w, h, scale, &data, 512, &bytes, 256)
+        let n: UInt32
+        if let labels = display.captions {
+            let title = Array(labels.title.utf8), detail = Array(labels.detail.utf8)
+            n = vulti_watch_preview_present(display.mode, labels.revision, w, h, display.scale,
+                title, title.count, detail, detail.count, &data, 512, &bytes, 1024)
+        } else {
+            n = vulti_watch_preview_draw(display.mode, w, h, display.scale, &data, 512, &bytes, 1024)
+        }
         guard n > 0, n <= 31 else { return nil }
-        guard data[1] > 0, data[1] <= 256, data[2] >= 0, data[3] > 0,
+        guard data[1] > 0, data[1] <= 1024, data[2] >= 0, data[3] > 0,
               data[2] + data[3] == data[4], data[5] >= 0,
               data[4] + data[5] == data[1] else { return nil }
         count = Int(n)
@@ -71,35 +91,53 @@ private struct Frame {
         return (name, CGPoint(x: CGFloat(data[6]), y: CGFloat(data[7])))
     }
 
-    func hit(_ point: CGPoint) -> Bool {
-        vulti_watch_preview_tap(mode, width, height, scale, Float(point.x), Float(point.y))
+    func hit(_ point: CGPoint, current: Display?) -> Bool {
+        guard let current, display == current else { return false }
+        if let labels = current.captions, let painted = display.captions {
+            let title = Array(labels.title.utf8), detail = Array(labels.detail.utf8)
+            return vulti_watch_preview_request(painted.revision, labels.revision, current.mode,
+                width, height, current.scale, title, title.count, detail, detail.count,
+                Float(point.x), Float(point.y))
+        }
+        return vulti_watch_preview_tap(current.mode, width, height, current.scale, Float(point.x), Float(point.y))
     }
 }
 
 struct WatchPreview: View {
     let fixture: UInt32
+    let captions: WatchCaptions?
+    @State private var displayed: Display?
+
+    init(fixture: UInt32, captions: WatchCaptions? = nil) {
+        self.fixture = fixture
+        self.captions = captions
+    }
+
     @ScaledMetric private var scale: CGFloat = 1
     @Environment(\.scenePhase) private var phase
     @State private var finished = false
 
     var body: some View {
         GeometryReader { geo in
-            if phase == .active, let frame = Frame(mode: finished ? 1 : fixture, size: geo.size,
-                                                    scale: Float(min(2, max(0.8, scale)))) {
+            let display = Display(mode: finished ? 1 : fixture, captions: finished ? nil : captions,
+                                  size: geo.size, scale: Float(min(2, max(0.8, scale))))
+            if phase == .active, let frame = Frame(display) {
                 ScrollView {
                     Canvas { context, _ in frame.draw(&context) }
                         .frame(width: geo.size.width, height: CGFloat(frame.data[0]))
                         .multilineTextAlignment(.center)
                         .contentShape(Rectangle())
+                        .onChange(of: display, initial: true) { _, new in displayed = new }
+                        .onDisappear { displayed = nil }
                         .onTapGesture(coordinateSpace: .local) { point in
-                            if phase == .active && frame.hit(point) { finished = true }
+                            if phase == .active && !finished && frame.hit(point, current: displayed) { finished = true }
                         }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text(verbatim: frame.description))
                         .accessibilityActions {
                             if let action = frame.confirmation {
                                 Button {
-                                    if phase == .active && frame.hit(action.point) { finished = true }
+                                    if phase == .active && !finished && frame.hit(action.point, current: displayed) { finished = true }
                                 } label: {
                                     Text(verbatim: action.name)
                                 }

@@ -1,0 +1,159 @@
+/// One real app adapter per process, started only after both test
+/// endpoints connect. No app bytes are passed through shared files.
+namespace bquic
+
+priv const TEST_RECOVERY: bool = false
+priv const TEST_DUAL: bool = false
+
+priv fn flush_app_peer(mut n: TestNet, client: bool, fd: std.os.Fd, remote: std.sys.SocketAddr) -> bool needs { std.sys.Net } {
+    if client { guest_turn(mut no_chance(), mut n, 0) } else { server_turn_at(mut no_chance(), mut n) }
+    for packet in n.air {
+        if packet.to_server != client { return false }
+        let sent = std.sys.Net.send_to(fd, remote, packet.bytes) ?? return false
+        if sent != packet.bytes.len() { return false }
+    }
+    n.air.clear()
+    n.faults.is_empty() && n.host.faults.is_empty() && n.host.closed.is_empty() && (!client || n.guests[0].app.faults.is_empty())
+}
+
+priv fn get_app_packet(mut n: TestNet, client: bool, fd: std.os.Fd, remote: std.sys.SocketAddr) -> bool needs { std.sys.Net, std.sys.Clock } {
+    let data = std.bytes.Bytes.new()
+    let got = std.sys.Net.recv_from(fd, mut data, 65_535) catch {
+        std.sys.IoError { kind: .WouldBlock, .. } => { std.sys.Clock.sleep(std.time.nanos(500_000)); return true },
+        _ => return false,
+    }
+    if got.addr != remote || got.len == 0 { return false }
+    if client {
+        n.guests[0].c.receive(mut one_datagram(data.view_of()), at_ms(n.ms))
+    } else {
+        arrive(mut n, [Flying { at: n.ms, client: 0, to_server: true, address: client_address(0), bytes: data.view_of().to_vec() }])
+    }
+    true
+}
+
+priv fn bind_app_stream(mut tx: bquic.iroh_stream.Routes, stream: Stream, kind: iroh_node.Kind, hub: bquic.iroh_stream.Hub, node: iroh_node.Node, registry: u64, handle: u64) -> u64 needs { std.sys.Clock, std.tasks.Tasks, iroh_node.Worker } {
+    let code = if kind == .Qr { 0u8 } else { 1u8 }
+    let token = iroh_node.app_stopper(registry)
+    let sender = scope {
+        let task = fork {
+            provide { bquic.iroh_stream.QueuedOwner(hub), bquic.iroh_stream.PumpWorker } {
+                iroh_node.app_dial(registry, handle, "loop.invalid", code, 3000, token)
+            }
+        }
+        let until = std.sys.Clock.now().saturating_add(3_000_000_000)
+        while std.sys.Clock.now() < until {
+            if hub.next(node) is .Dial { id, peer } {
+                if peer == "loop.invalid" && id.kind() == kind { let _ = tx.outgoing_path(id, stream, .Some(true)) }
+                break
+            }
+            std.sys.Clock.sleep(std.time.nanos(100_000))
+        }
+        std.tasks.Task.join_ok(move task)
+    }
+    iroh_node.app_end(registry, token)
+    sender
+}
+
+priv fn guest_exchange(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr, hub: bquic.iroh_stream.Hub, node: iroh_node.Node, p: iroh_node.Pump, registry: u64, handle: u64) -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Threads, std.tasks.Tasks, iroh_node.Worker } {
+    let stream = n.guests[0].c.open(.Bidi) ?? return false
+    let tx = bquic.iroh_stream.Routes.new(p)
+    let sender = bind_app_stream(mut tx, stream, .Sync, hub, node, registry, handle)
+    let .Some(owner) = bquic.iroh_server.Established.open(hub, registry, sender, "local-only", false, 4) else { return false }
+    let state = std.sync.Shared.new_mutex<bquic.iroh_server.Established>(move owner)
+    defer { state.release_mutex_with { move side => { let _ = side.close() } } }
+    provide { OpenFrames(state) } {
+        if TEST_RECOVERY {
+            if !queue_errors() { return false }
+        } else if !send_open_error(false, "A") { return false }
+        state.with_mutex({ mut side => side.finish() })
+        if TEST_RECOVERY {
+            if !disrupt(mut n, mut tx, p, fd, remote) { return false }
+        } else {
+            if tx.output(mut n.guests[0].c, p.next_work(32, 3_000_000_000)) != .Progress { return false }
+            if tx.output(mut n.guests[0].c, p.next_work(32, 3_000_000_000)) != .Finished { return false }
+        }
+        let begin = std.sys.Clock.now()
+        let base = n.ms
+        while std.sys.Clock.now() - begin < 4_000_000_000 {
+            n.ms = base + (std.sys.Clock.now() - begin) / 1_000_000
+            while n.guests[0].c.event() is .Some(event) { let _ = tx.event(mut n.guests[0].c, event) }
+            let read = tx.input(mut n.guests[0].c, 2)
+            if read == .Finished { return read_open_error(false, "B") }
+            if read == .Progress { continue }
+            if read != .Blocked || !flush_app_peer(mut n, true, fd, remote) || !get_app_packet(mut n, true, fd, remote) { return false }
+        }
+    }
+    false
+}
+
+priv fn host_exchange(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr, hub: bquic.iroh_stream.Hub, node: iroh_node.Node, p: iroh_node.Pump, registry: u64, handle: u64, request: str = "A", reply: str = "B") -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Threads, iroh_node.Worker } {
+    let rx = bquic.iroh_stream.EndpointRoutes.new(p, n.host.connected[0])
+    defer rx.release()
+    let begin = std.sys.Clock.now()
+    let base = n.ms
+    while std.sys.Clock.now() - begin < 4_000_000_000 {
+        n.ms = base + (std.sys.Clock.now() - begin) / 1_000_000
+        while n.server.event() is .Some((id, event)) {
+            if event is .Opened { .. } {
+                if rx.opened(mut n.server, node, .Sync, id, event, true).is_none() { return false }
+            } else { let _ = rx.event(mut n.server, id, event) }
+        }
+        let read = rx.input(mut n.server, 2)
+        if read == .Progress { continue }
+        if read == .Blocked {
+            if !flush_app_peer(mut n, false, fd, remote) || !get_app_packet(mut n, false, fd, remote) { return false }
+            continue
+        }
+        if read != .Finished { return false }
+        let recipient = iroh_node.app_accept(registry, handle, 1)
+        let .Some(owner) = bquic.iroh_server.Established.open(hub, registry, recipient, "local-only", true, 4) else { return false }
+        let state = std.sync.Shared.new_mutex<bquic.iroh_server.Established>(move owner)
+        defer { state.release_mutex_with { move side => { let _ = side.close() } } }
+        provide { OpenFrames(state) } {
+            if TEST_RECOVERY {
+                if !ordered_errors() { return false }
+            } else if !read_open_error(true, request) { return false }
+            if !send_open_error(true, reply) { return false }
+            state.with_mutex({ mut side => side.finish() })
+        }
+        if rx.output(mut n.server, p.next_work(32, 3_000_000_000)) != .Progress { return false }
+        if rx.output(mut n.server, p.next_work(32, 3_000_000_000)) != .Finished { return false }
+        return flush_app_peer(mut n, false, fd, remote)
+    }
+    false
+}
+
+priv fn exchange_open(mut n: TestNet, client: bool, fd: std.os.Fd, remote: std.sys.SocketAddr) -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Threads, std.tasks.Tasks } {
+    let .Some(hub) = bquic.iroh_stream.Hub.open(bquic.iroh_stream.Limits { nodes: 1, streams: 2, per_stream: 128, total: 256, peer_bytes: 16 }) else { return false }
+    let result = provide { bquic.iroh_stream.QueuedOwner(hub), bquic.iroh_stream.PumpWorker } {
+        let node = iroh_node.start(2)
+        let registry = iroh_node.app_open()
+        defer iroh_node.app_close(registry)
+        let handle = iroh_node.app_attach(registry, node)
+        if hub.pump(node) is .Some(p) {
+            if TEST_DUAL && client { guest_pair(mut n, fd, remote, hub, node, p, registry, handle) }
+            else if TEST_DUAL { host_pair(mut n, fd, remote, hub, node, p, registry, handle) }
+            else if client { guest_exchange(mut n, fd, remote, hub, node, p, registry, handle) }
+            else { host_exchange(mut n, fd, remote, hub, node, p, registry, handle) }
+        } else { false }
+    }
+    hub.close() && result
+}
+
+/// Finish fixture setup without consuming stream events. The guest
+/// waits until the host is ready to hand its connection to the app.
+priv fn connect_for_app(mut n: TestNet, client: bool, fd: std.os.Fd, remote: std.sys.SocketAddr, ready: str = "server.ready") -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Fs } fails { std.sys.IoError } {
+    let begin = std.sys.Clock.now()
+    while std.sys.Clock.now() - begin < 3_000_000_000 {
+        n.ms = (std.sys.Clock.now() - begin) / 1_000_000
+        if !flush_app_peer(mut n, client, fd, remote) { return false }
+        if client {
+            if n.guests[0].c.stats().confirmed && (std.sys.Fs.read(ready) ?? []) == [1u8] { return true }
+        } else if n.host.connected.len() == 1 {
+            std.sys.Fs.write(ready, [1u8])?
+            return true
+        }
+        if !get_app_packet(mut n, client, fd, remote) { return false }
+    }
+    false
+}

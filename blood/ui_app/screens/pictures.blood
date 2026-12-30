@@ -24,6 +24,9 @@ pub struct Pictures {
     fresh: Vec<Fresh> = []
     /// Asked for and not there yet; and those that cannot be shown.
     asked: Vec<str> = []
+    // A transfer finished during an outstanding read. Wait for that
+    // read to return before attempting another one for the same key.
+    arrived: Vec<str> = []
     none: Vec<str> = []
     /// The window's copies that nobody looks at any more.
     gone: Vec<ui.ImageId> = []
@@ -45,13 +48,47 @@ fn want_picture(mut s: App, k: View, f: vault.entry.FileRef) {
     for x in p.fresh { if x.key == key { return } }
     let pdf = match app.b.peek_of(f.name, f.mime) { .Image => false, .Pdf => true, _ => return }
     if pdf && k != .Peek { return }
+    // Linux has no in-memory PDF renderer. Show the existing Export hint
+    // without reading the file for a preview the host always declines.
+    if pdf && s.words.os == .Linux { no_picture(mut s, key); return }
     s.items.pictures.asked.push(key.clone())
     let g = f.clone()
     let _ = s.start(.Vault, .Items { job: .ReadPicture { key, file: move g, kind: k, pdf } })
 }
 
+/// A previously absent file is here. Retire only its misses. Recheck
+/// the current page rather than reopening a gallery that has since closed.
+fn picture_arrived(mut s: App, blob: str) {
+    if !s.open.there() { return }
+    let again = false
+    for kind in [View.Peek, .Tile, .Gallery, .Note] {
+        let key = picture_key(kind, blob)
+        if s.items.pictures.none.contains(key) {
+            s.items.pictures.none.retain { x => x != key }
+            if kind == .Note { retry_note_picture(mut s, key) } else { again = true }
+        } else if s.items.pictures.asked.contains(key) && !s.items.pictures.arrived.contains(key) {
+            s.items.pictures.arrived.push(move key)
+        }
+    }
+    if again { want_pictures(mut s) }
+}
+
+// Reads and image decodes share the same key until the window receives
+// the result. Never let a superseded reply become a miss or live pixels.
+fn superseded_picture(mut s: App, key: str) -> bool {
+    if !s.items.pictures.asked.contains(key) { return true }
+    if !s.items.pictures.arrived.contains(key) { return false }
+    s.items.pictures.arrived.retain { x => x != key }
+    s.items.pictures.asked.retain { x => x != key }
+    if s.open.there() {
+        if key.starts_with(picture_key(.Note, "")) { retry_note_picture(mut s, key) } else { want_pictures(mut s) }
+    }
+    true
+}
+
 /// The file is opened: its pixels are the system's to make.
 fn picture_read(mut s: App, move key: str, kind: View, pdf: bool, move data: Vec<u8>) {
+    if superseded_picture(mut s, key) { let old = move data; old.zeroize(); return }
     if data.is_empty() { no_picture(mut s, key); return }
     let job = if pdf { ui_shell.jobs.Job.Page { pdf: move data, side: PDF_SIDE } } else { ui_shell.jobs.Job.Pixels { image: move data, side: kind.side() } }
     s.ask(.Vault, move job, .Items { wanted: .Drawn { key, kind } })
@@ -60,12 +97,12 @@ fn picture_read(mut s: App, move key: str, kind: View, pdf: bool, move data: Vec
 fn no_picture(mut s: App, key: str) { s.items.pictures.asked.retain { x => x != key }; if !s.items.pictures.none.contains(key) { s.items.pictures.none.push(key.clone()) } }
 
 fn picture_made(mut s: App, move key: str, kind: View, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
+    if superseded_picture(mut s, key) { app.host.wipe(move a); return }
     match move a {
         .Pixels { pixels } => {
             let p = move pixels
             // What another program made is looked at before it is believed.
             if p.width == 0 || p.height == 0 || p.width > 16384 || p.height > 16384 || p.rgba.len() != p.width * p.height * 4 { p.wipe(); no_picture(mut s, key); return }
-            if !s.items.pictures.asked.contains(key) { p.wipe(); return }
             s.items.pictures.asked.retain { x => x != key }
             let f = if kind == .Tile { app.b.cut_to(p.width, p.height, p.rgba, 4, 3) } else { (p.width, p.height, p.rgba.clone()) }
             p.wipe()
@@ -104,6 +141,7 @@ fn forget_pictures(mut p: Pictures) {
     p.fresh.clear()
     // What is still being made is not wanted when it comes.
     p.asked.clear()
+    p.arrived.clear()
     p.none.clear()
 }
 
@@ -123,7 +161,7 @@ fn want_pictures(mut s: App) {
 
 /// The photos of the item whose gallery is open.
 fn App.gallery(s: App) -> Vec<u64> {
-    let .Items { sheet: .Gallery { id, .. } } = s.sheet else { return [] }
+    let .Items { sheet: .Gallery { id, file: .None, .. } } = s.sheet else { return [] }
     let .Some(i) = s.entry(id) else { return [] }
     if s.open.contents.entries[i].item is .Some(it) { s.photos_of(it) } else { [] }
 }
@@ -147,12 +185,27 @@ fn open_gallery(mut s: App, at: u64) {
     want_gallery(mut s, at)
 }
 
-fn step_gallery(mut s: App, forth: bool) {
-    let .Items { sheet: .Gallery { id, at } } = s.sheet else { return }
-    let (same, now) = (id.clone(), at)
-    if !forth && now == 0 { return }
-    let next = if forth { now + 1 } else { now - 1 }
-    if next >= s.gallery().len() { return }
+// A refresh can remove the current slot before a queued arrow arrives.
+// Check both slots before changing the sheet or starting another request.
+fn gallery_target(at: u64, count: u64, forth: bool) -> Option<u64> {
+    if at >= count || (!forth && at == 0) { return .None }
+    let next = if forth { at + 1 } else { at - 1 }
+    if next < count { .Some(next) } else { .None }
+}
+
+// Pointer, touch and keyboard arrows can be queued before the next frame.
+// A reopening has a new sheet number even when the slot is the same.
+fn gallery_arrow(s: App, at: u64, forth: bool) -> Msg {
+    let origin: Option<(u64, u64)> = if s.words.os.phone() || s.words.os.desktop() { .Some((s.sheet_no, at)) } else { .None }
+    .Items { msg: .Step { forth, origin } }
+}
+
+fn step_gallery(mut s: App, forth: bool, origin: Option<(u64, u64)>) {
+    let .Items { sheet: .Gallery { id, at, .. } } = s.sheet else { return }
+    if origin is .Some((sheet, slot)) && (sheet == 0 || sheet != s.sheet_no || slot != at) { return }
+    if origin.is_some() && s.words.os.desktop() && (!s.window || s.screen != .Unlocked || s.menu != 0 || s.asked_over()) { return }
+    let .Some(next) = gallery_target(at, s.gallery().len(), forth) else { return }
+    let same = id.clone()
     s.items.pictures.zoom = PreviewZoom {}
     s.sheet = .Items { sheet: .Gallery { id: same, at: next } }
     want_gallery(mut s, next)
@@ -165,33 +218,69 @@ fn fitted(p: Shown, w: f32, h: f32) -> ui.Size {
 }
 
 fn draw_gallery(s: App, mut v: ui.View<Msg>, at: u64) {
+    if s.sheet is .Items { sheet: .Gallery { id, file: .Some((image, key)), .. } } {
+        let back = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 1.0)) })
+        v.col("file-image", ui.Box { style: back, w: .Fill, h: .Fill }) { mut v =>
+            v.describe_dialog()
+            v.describe_name(s.t("Photo"))
+            v.key(.Escape, ui.Mods {}, .Cancel)
+            gallery_frame(s, mut v, s.w, s.h, 0, 0) { mut v, w, h =>
+                if s.displayed_file(id, image, key) is .Some(p) {
+                    v.image("image", fitted(p, w, h), p.id)
+                    v.describe_image(s.t("Photo"))
+                } else { gallery_unavailable(s, mut v) }
+            }
+        }
+        return
+    }
     let all = s.gallery()
-    if at >= all.len() { return }
+    gallery_panel(s, mut v, at, all.len()) { mut v, w, h =>
+        let .Some(f) = s.open.contents.entries[all[at]].file else { gallery_unavailable(s, mut v); return }
+        let name = if f.label.is_empty() { s.t("Photo") } else { f.label.clone() }
+        if s.picture(.Gallery, f.blob) is .Some(p) {
+            if s.words.os.phone() {
+                zoom_image(mut v, gallery_zoom_key(s, at, p.id), fitted(p, w, h), p.id, gallery_zoom(s.items.pictures.zoom, p.id), name)
+            } else {
+                v.image("image", fitted(p, w, h), p.id)
+                v.describe_image(name)
+            }
+        } else if s.items.pictures.none.contains(picture_key(.Gallery, f.blob)) || s.items.pictures.none.contains(picture_key(.Tile, f.blob)) {
+            gallery_unavailable(s, mut v)
+        } else {
+            ui.kit.spinner(mut v, "wait", 24.0, ui.Color.from_rgb(0xFFFFFF, 1.0))
+        }
+    }
+}
+
+fn gallery_unavailable(s: App, mut v: ui.View<Msg>) {
+    let st = v.style(ui.Style { font: app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Center), color: .Some(ui.Color.from_rgb(0xFFFFFF, 0.6)) })
+    app.look.lines(mut v, "none", s.t("The photo could not be opened"), .Fill, st)
+}
+
+fn gallery_position(s: App, at: u64, count: u64) -> str {
+    if count == 0 { return s.t("Photo") }
+    s.words.with("{0} of {1}", ["${at + 1}", "${count}"])
+}
+
+// A refresh can remove the current slot. Keep the modal and Done
+// available without drawing another photo or binding its arrows.
+@inline
+fn gallery_panel(s: App, mut v: ui.View<Msg>, at: u64, available: u64, body: |mut ui.View<Msg>, f32, f32| -> ()) {
+    let count = if at < available { available } else { 0 }
     let (white, black) = (ui.Color.from_rgb(0xFFFFFF, 1.0), ui.Color.from_rgb(0, 1.0))
     let back = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)), color: .Some(white) })
     // A sheet of 720 by 560 (PhotoViews.swift:488), or as much of a smaller window as leaves an edge.
     let (wide, high) = (std.num.min(s.w - 24.0, 720.0), std.num.min(s.h - 24.0, 560.0))
-    let .Some(f) = s.open.contents.entries[all[at]].file else { return }
     v.col("gallery", ui.Box { style: back, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => v.col("sheet", ui.Box { style: v.style(ui.Style { overlay: true, bg: .Some(black), color: .Some(white) }), w: .Fixed { pt: wide }, h: .Fixed { pt: high } }) { mut v =>
         v.describe_dialog()
-        v.describe_name(s.words.with("{0} of {1}", ["${at + 1}", "${all.len()}"]))
+        v.describe_name(gallery_position(s, at, count))
         v.key(.Escape, ui.Mods {}, .Cancel)
-        v.key(.Left, ui.Mods {}, .Items { msg: .Step { forth: false } })
-        v.key(.Right, ui.Mods {}, .Items { msg: .Step { forth: true } })
-        gallery_frame(s, mut v, wide, high, at, all.len()) { mut v, w, h =>
-            let name = if f.label.is_empty() { s.t("Photo") } else { f.label.clone() }
-            if s.picture(.Gallery, f.blob) is .Some(p) {
-                if s.words.os.phone() {
-                    zoom_image(mut v, gallery_zoom_key(s, at), fitted(p, w, h), p.id, s.items.pictures.zoom, name)
-                } else {
-                    v.image("image", fitted(p, w, h), p.id)
-                    v.describe_image(name)
-                }
-            } else if s.items.pictures.none.contains(picture_key(.Gallery, f.blob)) || s.items.pictures.none.contains(picture_key(.Tile, f.blob)) {
-                app.look.say(mut v, "none", s.t("The photo could not be opened"), app.look.BODY, ui.FACE_REGULAR, white.with_alpha(0.6))
-            } else {
-                ui.kit.spinner(mut v, "wait", 24.0, white)
-            }
+        if count > 0 {
+            v.key(.Left, ui.Mods {}, gallery_arrow(s, at, false))
+            v.key(.Right, ui.Mods {}, gallery_arrow(s, at, true))
+        }
+        gallery_frame(s, mut v, wide, high, if count > 0 { at } else { 0 }, count) { mut v, w, h =>
+            if count == 0 { gallery_unavailable(s, mut v) } else { body(mut v, w, h) }
         }
     } }
 }
@@ -221,16 +310,16 @@ fn gallery_frame(s: App, mut v: ui.View<Msg>, wide: f32, high: f32, at: u64, cou
     let touch = s.detail_touch()
     let top = std.num.max(touch, 44.0)
     let below = touch > 0.0 && count > 1 && high >= wide && high >= 2.0 * top + 64.0
-    let sides = touch == 0.0 || (count > 1 && !below)
+    let sides = (touch == 0.0 && count > 0) || (count > 1 && !below)
     if touch > 0.0 {
-        let number = s.words.with("{0} of {1}", ["${at + 1}", "${count}"])
+        let number = gallery_position(s, at, count)
         let side = if at == 0 { s.t("Front") } else { s.t("Back||of a card") }
         phone_gallery_title(mut v, wide, top, s.t("Done"), if count == 2 { "$side · $number" } else { number.clone() }, number, white)
     } else {
         // PhotoViews.swift:471-482
         v.stack("top", ui.Box { h: .Fixed { pt: 44.0 } }) { mut v =>
             v.row("what", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
-                let n = s.words.with("{0} of {1}", ["${at + 1}", "${count}"])
+                let n = gallery_position(s, at, count)
                 let side = if at == 0 { s.t("Front") } else { s.t("Back||of a card") }
                 app.look.say(mut v, "n", if count == 2 { "$side · $n" } else { n }, 11.0, ui.FACE_TABULAR_MONO, white)
             }
@@ -245,18 +334,18 @@ fn gallery_frame(s: App, mut v: ui.View<Msg>, wide: f32, high: f32, at: u64, cou
     let bottom = if touch > 0.0 && sides { std.num.min(12.0, std.num.max(high - 2.0 * top, 0.0)) } else { 12.0 }
     let height = high - top - bottom - (if below { top } else { 0.0 })
     v.row("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, align: .Center, pad: ui.Insets { left: 8.0, top: 0.0, right: 8.0, bottom } }) { mut v =>
-        if sides { arrow(s, mut v, "before", "chevron.left", "Previous photo", at > 0, count > 1, .Items { msg: .Step { forth: false } }) }
+        if sides { arrow(s, mut v, "before", "chevron.left", "Previous photo", at > 0, count > 1, gallery_arrow(s, at, false)) }
         v.row("photo", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
             let least: f32 = if touch > 0.0 { 1.0 } else { 40.0 }
             body(mut v, std.num.max(width, least), std.num.max(height, least))
         }
-        if sides { arrow(s, mut v, "after", "chevron.right", "Next photo", at + 1 < count, count > 1, .Items { msg: .Step { forth: true } }) }
+        if sides { arrow(s, mut v, "after", "chevron.right", "Next photo", at + 1 < count, count > 1, gallery_arrow(s, at, true)) }
     }
     if below {
         v.row("steps", ui.Box { h: .Fixed { pt: top }, pad: ui.Insets.xy(8.0, 0.0) }) { mut v =>
-            arrow(s, mut v, "before", "chevron.left", "Previous photo", at > 0, true, .Items { msg: .Step { forth: false } })
+            arrow(s, mut v, "before", "chevron.left", "Previous photo", at > 0, true, gallery_arrow(s, at, false))
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            arrow(s, mut v, "after", "chevron.right", "Next photo", at + 1 < count, true, .Items { msg: .Step { forth: true } })
+            arrow(s, mut v, "after", "chevron.right", "Next photo", at + 1 < count, true, gallery_arrow(s, at, true))
         }
     }
 }
@@ -288,6 +377,7 @@ const PICK_MOST: u64 = 20
 
 fn pick_photos(mut s: App, camera: bool = false) {
     if !s.open.there() || s.items.picking || s.items.busy || !s.items.raw.is_empty() { return }
+    remember_pick(mut s)
     s.items.picking = true
     s.error = ""
     s.notice = ""
@@ -296,6 +386,7 @@ fn pick_photos(mut s: App, camera: bool = false) {
 
 fn photos_picked(mut s: App, move a: ui_shell.jobs.Answer) needs { app.host.Host } fails { app.call.Fault } {
     s.items.picking = false
+    if !(a is .Photos { .. }) { forget_pick(mut s.items.picking_to) }
     match move a {
         .Photos { photos } => {
             let p = move photos
@@ -328,6 +419,15 @@ fn phone_turn(mut s: App) needs { app.host.Host } {
 
 /// One after another, so that no more than one is large in the memory of the system's part.
 fn next_photo(mut s: App) fails { app.call.Fault } {
+    if !s.pick_current(s.items.many) {
+        wipe_photos(mut s.items.raw)
+        wipe_photos(mut s.items.plain)
+        s.items.picking = false
+        s.items.many = false
+        s.items.missed = 0
+        forget_pick(mut s.items.picking_to)
+        return
+    }
     if !s.items.raw.is_empty() {
         let image = try { s.items.raw.remove(0)? } catch { _ => return }
         // The last raw image has left the queue, but its reply still
@@ -343,6 +443,7 @@ fn next_photo(mut s: App) fails { app.call.Fault } {
     if !s.items.many && all.len() == 1 {
         let one = try { all.remove(0)? } catch { _ => return }
         s.close_form()
+        s.items.picked_to = std.mem.replace(mut s.items.picking_to, .None)
         s.items.picked = app.b.photo_name(s.now, 0)
         s.items.picked_size = one.len()
         s.items.draft = move one
@@ -350,9 +451,11 @@ fn next_photo(mut s: App) fails { app.call.Fault } {
         s.sheet = .Items { sheet: .File { id: "" } }
     } else if !all.is_empty() {
         s.items.busy = true
-        let folder = if s.items.files { s.items.folder.clone() } else { "" }
+        let folder = if s.items.picking_to is .Some((_, path)) { path.clone() }
+            else if s.items.files { s.items.folder.clone() } else { "" }
         let _ = s.start(.Vault, .Items { job: .SealMany { photos: move all, now: s.now, folder } })
     }
+    forget_pick(mut s.items.picking_to)
     if missed > 0 { fail app.call.Fault { tag: app.call.OTHER, why: s.words.count(missed, "{0} photos could not be read", []) } }
 }
 
@@ -366,6 +469,7 @@ fn photos_saved(mut s: App, move files: Vec<vault.entry.FileRef>, folder: str, f
     let f = move files
     s.items.busy = false
     if fault is .Some(e) { fail e.clone() }
+    try { s.check_pick_folder(folder)? } catch { e => { forget_sealed(mut f); fail e } }
     let all: Vec<vault.entry.Entry> = []
     defer app.session.wipe_entries(mut all)
     for n in 0..f.len() {

@@ -69,7 +69,45 @@ test "Linux camera selection reports metadata-only and unsupported nodes separat
 
 extern service Fixture {
     fn load(width: u64, row: u64, data: [u8]) -> u64 = "vulti_camera_fixture"
+    fn rgb(bgr: u64) -> u64 = "vulti_camera_rgb"
     fn reset() -> u64 = "vulti_camera_route"
+}
+
+test "Linux skips an invalid camera stride before settling on a usable format" {
+    provide { Fixture, V4l2 } {
+        let _ = Fixture.reset()
+        for stride in [4u64, 2] {
+            let bytes = std.Vec.zeroed_u8(if stride == 4 { 8 } else { 6 })
+            assert Fixture.load(2, stride, bytes) == 1
+            provide { Driver(3) } {
+                assert Video.open() == .Ready
+                let result = Video.format()
+                assert Video.close()
+                if stride == 4 {
+                    let .Some(f) = result else { assert false; return }
+                    assert f.order == .Uyvy && f.stride == 4 && span(f) == .Some(8)
+                } else { assert result.is_none() }
+            }
+            assert Fixture.reset() == 13
+        }
+    }
+}
+
+test "Linux negotiates packed sRGB when a camera offers no YUV or JPEG" {
+    provide { Fixture, V4l2 } {
+        let _ = Fixture.reset()
+        for (bgr, order) in [(0u64, Order.Rgb24), (1, .Bgr24)] {
+            assert Fixture.rgb(bgr) == 1
+            provide { Driver(0) } {
+                assert Video.open() == .Ready
+                let result = Video.format()
+                assert Video.close()
+                let .Some(f) = result else { assert false; return }
+                assert f.order == order && f.range == .Srgb && span(f) == .Some(12)
+            }
+            assert Fixture.reset() == 10
+        }
+    }
 }
 
 test "Linux capture routes identical synthetic frames to Scan and Take Photo" {
@@ -90,6 +128,22 @@ test "Linux contiguous NV21 fallback reaches both Scan and Take Photo" {
     provide { Fixture, V4l2 } { verify_routes(Format { w: f.w, h: f.h, stride, range: .Full601, order: .Nv21 }, bytes)? }
 }
 
+test "Linux packed sRGB reaches Scan and Take Photo through the same camera" {
+    let (f, raw) = move qr_frame()
+    defer raw.zeroize()
+    let stride = (f.w * 3 + 3) / 4 * 4
+    let bytes = std.Vec.zeroed_u8(f.h * stride)
+    defer bytes.zeroize()
+    for y in 0..f.h {
+        for x in 0..f.w {
+            for c in 0..3 { bytes[y * stride + 3 * x + c] = raw[y * f.stride + 2 * x] }
+        }
+    }
+    for order in [Order.Rgb24, .Bgr24] {
+        provide { Fixture, V4l2 } { verify_routes(Format { w: f.w, h: f.h, stride, range: .Srgb, order }, bytes)? }
+    }
+}
+
 fn verify_routes(f: Format, bytes: [u8]) needs { Fixture, V4l2 } fails { image.Error } {
     // The trace starts at 1 so node zero is distinguishable from no opens.
     let _ = Fixture.reset()
@@ -97,6 +151,7 @@ fn verify_routes(f: Format, bytes: [u8]) needs { Fixture, V4l2 } fails { image.E
         let request = std.sync.Shared.new_mutex<Request>(Request {})
         defer std.sync.Shared.release_mutex<Request>(move request)
         assert Fixture.load(f.w, f.stride, bytes) == 1
+        if f.range == .Srgb { assert Fixture.rgb(if f.order == .Bgr24 { 1 } else { 0 }) == 1 }
         let result = capture_one(request, want, [2, 4, 0, 1])
         assert Fixture.reset() == 1240
         match move result {

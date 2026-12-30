@@ -23,16 +23,31 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
     draw_content(s, mut v, c, native)
 }
 
-fn shade(mut v: ui.View<Msg>, c: app.look.Ink) -> ui.StyleId {
-    v.style(ui.Style {
-        overlay: true, blocks_input: true, bg: .Some(app.look.mixed(c.surface, c.primary, 0.055))
-        enter_scale: 1.025
-    })
+// Desktop Settings sits over the current list, including when navigating
+// within Settings. Other sheets keep the opaque background.
+fn shade_style(c: app.look.Ink, settings: bool) -> ui.Style {
+    let bg = if settings { ui.Color.from_rgb(0, 0.35) } else { app.look.mixed(c.surface, c.primary, 0.055) }
+    ui.Style { overlay: true, blocks_input: true, bg: .Some(bg), enter_scale: 1.025 }
+}
+
+fn shade(mut v: ui.View<Msg>, c: app.look.Ink, settings: bool = false) -> ui.StyleId {
+    v.style(shade_style(c, settings))
 }
 
 // Only the leading edge animates. Never leave a copy of a dismissed field.
-fn arrival(mut v: ui.View<Msg>) -> ui.StyleId {
+// AppKit and UIKit keep their material at its final coordinates. On
+// native bars slide only the content underneath, leaving the controls
+// and their input frames on the material throughout the transition.
+fn arrival(mut v: ui.View<Msg>, slide: bool = true) -> ui.StyleId {
+    if !slide { return ui.StyleId.none() }
     v.style(ui.Style { enter_dy: 10.0 })
+}
+
+// The editor keeps its identity as it moves out of centered Search.
+// Cancel even an unfinished transition when it joins the native toolbar.
+fn search_motion(mut v: ui.View<Msg>, native: bool) -> ui.StyleId {
+    if native { return v.style(ui.Style { transition: .Snap }) }
+    v.style(ui.Style { animate: true })
 }
 
 struct Orbit {
@@ -107,7 +122,7 @@ fn orbit_action(m: Msg) -> Focus {
         .Scan => .Scan
         .Settings => .Settings
         .Find => .Search
-        .Menu { which } => if which == MENU_ADD { .Add } else { .Other }
+        .Menu { which } | .ListShortcut { which, .. } => if which == MENU_ADD { .Add } else { .Other }
         .Add => .Add
         .Sharing { msg: .Inbox } => .Inbox
         .Items { msg: .Typing { at: .Some(n) } } => if n == PLAIN + GET { .Get } else if n == SEARCH { .Search } else { .Other }

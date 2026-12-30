@@ -30,9 +30,32 @@ const PERSON: u32 = 10
 const TONGUE: u32 = 11
 const BOOT: u32 = 12
 const TRASH: u32 = 13
+const EXE_VERSION: u32 = 14
 const IMAGE_PANEL: u32 = 2
 const SAVE_PANEL: u32 = 4
 const PHOTOS_PANEL: u32 = 5
+
+// The installer stamps VS_VERSION_INFO (windows/pkg/resources.py). Its fixed
+// part follows the UTF-16 key and alignment padding, independent of language.
+fn version_of_resource(b: [u8]) -> str {
+    if b.len() < 92 || std.bytes.load_u16_le(b, 0).to_u64() != b.len() || std.bytes.load_u16_le(b, 2) != 52 || std.bytes.load_u16_le(b, 4) != 0 { return VERSION.clone() }
+    let key = "VS_VERSION_INFO"
+    for i in 0..key.len() { if std.bytes.load_u16_le(b, 6 + i * 2) != key.byte(i).to_u16() { return VERSION.clone() } }
+    if std.bytes.load_u16_le(b, 36) != 0 || std.bytes.load_u32_le(b, 40) != 0xfeef04bd || std.bytes.load_u32_le(b, 44) != 0x10000 { return VERSION.clone() }
+    let major = std.bytes.load_u16_le(b, 50)
+    let minor = std.bytes.load_u16_le(b, 48)
+    let patch = std.bytes.load_u16_le(b, 54)
+    "$major.$minor.$patch"
+}
+
+fn windows_version(programs: str) -> str needs { Win32 } {
+    // A standalone compiler build can carry Blood's own version resource.
+    if programs.is_empty() { return VERSION.clone() }
+    let b: [u8; 4096] = [0; 4096]
+    let n = Win32.say(EXE_VERSION, [], 0, mut b)
+    if n <= 0 || n > 4096 { return VERSION.clone() }
+    version_of_resource(b[0..n.to_u64()])
+}
 
 // A note or emergency picture accepts just one photo. Only the Files
 // importer asks Windows for a multiple-selection dialog.
@@ -75,6 +98,17 @@ fn may_open(url: str) -> bool {
     l.starts_with("https://") || l.starts_with("http://") || l.starts_with("mailto:")
 }
 fn slashes(path: str) -> str { path.replace("\\", "/") }
+
+// A multi-photo reply has one path per line. Windows requires literal
+// backslashes after a verbatim prefix, just as for Explorer drops.
+fn panel_paths(reply: str) -> str {
+    if !reply.contains("\\\\?\\") { return slashes(reply) }
+    let paths: Vec<str> = []
+    for path in reply.split("\n") {
+        paths.push(if path.starts_with("\\\\?\\") { path.clone() } else { slashes(path) })
+    }
+    std.text.join(paths, "\n")
+}
 
 /// A panel's number begins here, so that it is told from one of `Desk`'s.
 const FROM: u64 = 1 << 40
@@ -130,7 +164,7 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             .Person => text_of(asked(PERSON, "", 0))
             .Tongue => text_of(asked(TONGUE, "", 0))
             .Boot => { let ms = count(BOOT, "", 0); if ms <= 0 { .Failed } else { .Text { text: "${ms * 1000000}" } } }
-            .Version => .Text { text: "$VERSION, an experiment" }
+            .Version => .Text { text: "${windows_version(programs)}, an experiment" }
             .Remind { oldest, now: _, body } => { Win32.remind(oldest ?? -1, std.bytes.of_str(body), std.bytes.of_str("$root/reminded")); .Yes }
             // Nothing decrypted is written for a look at it, as in the released app here.
             .LookCopy { .. } => .No
@@ -194,7 +228,7 @@ fn from_panel(panels: std.sync.Shared<std.sync.Mutex<Panels>>, ticket: u64, line
     if n == -2 { keep_panel(panels, move p); return .None }
     let out = std.mem.replace(mut p.scratch, [])
     defer out.zeroize()
-    let path = if n > 0 && n.to_u64() <= out.len() { slashes(std.text.from_utf8_slice(out[0..n.to_u64()]) ?? "") } else { "" }
+    let path = if n > 0 && n.to_u64() <= out.len() { panel_paths(std.text.from_utf8_slice(out[0..n.to_u64()]) ?? "") } else { "" }
     if path.is_empty() {
         if move std.mem.replace(mut p.bytes, .None) is .Some(b) { let payload = move b; payload.zeroize() }
         return if n == -1 { .Some(.Cancelled) } else { .Some(.Failed) }

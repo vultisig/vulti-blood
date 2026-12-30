@@ -31,10 +31,11 @@ fn encode(p: Page, m: watch_view.Model, mut out: [f32], mut text: [u8]) -> u32 {
     }
     // Announce the public model text once. The checkmark is paint only.
     let ask = m.screen == .Ask
-    let voice = if ask { m.title.clone() } else { "${watch_layout.wear_title(m.screen)} ${m.version}" }
+    let title = if m.title.is_empty() { watch_layout.wear_title(m.screen) } else { m.title.clone() }
+    let voice = if ask { title.clone() } else { "$title ${m.version}" }
     let action = if ask { m.accept.clone() } else { "" }
     let total = used + voice.len() + action.len()
-    if total > text.len() || total > 256 { return 0 }
+    if total > text.len() || total > 1024 { return 0 }
     for i in 0..(n + 1) * STRIDE { out[i] = 0.0 }
     out[0] = m.bounds.height
     out[1] = total.to_f32()

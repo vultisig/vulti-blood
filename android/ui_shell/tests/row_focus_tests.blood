@@ -1,0 +1,323 @@
+namespace app
+
+// Use public stand-ins for the choices. The host's key conversion,
+// focus paths, menu selection and dismissal come from the app.
+enum RowMsg { Open { of: RowOf, x: f32, y: f32 } }
+enum ItemMsg { Row { msg: RowMsg }, MoveTo { id: str, folder: str }, MoveFolder { request: FolderMove } }
+enum Msg { RowMenuFocus { of: RowOf, n: u64, name: str, to: app.Hop, origin: Option<(ui.Id, ui.Id)> = .None }
+    Items { msg: ItemMsg }, RowPicked { of: RowOf, n: u64, name: str, origin: Option<ui.Id> = .None }, MenuClosed }
+struct Choice { name: str, on: bool = true, msg: Option<Msg> = .None, more: Vec<Choice> = [] }
+struct Rows { menu: Option<RowOf> = .None, back: ui.Id = ui.Id.none(), x: f32 = 0.0, y: f32 = 0.0 }
+struct Eye { busy: bool = false }
+fn Eye.sheet(e: Eye) -> Option<u64> { if e.busy { .Some(1) } else { .None } }
+@derive(Eq) enum Screen { Unlocked, Locked }
+@derive(Eq) enum Sheet { None, Other }
+fn App.asked_over(s: App) -> bool { s.alert }
+fn Open.there(o: Open) -> bool { o.live }
+fn App.in_flow(s: App) -> bool { s.flow }
+struct Items { rows: Rows = Rows {}, eye: Eye = Eye {} }
+struct Front { s: App = App {} }
+fn App.list_menu_ready(_s: App, _menu: u8) -> bool { false }
+fn App.sheet_page(_s: App) -> Option<u64> { .None }
+fn phone_shortcut_ready(_f: Front, typing: u32) -> bool { typing == 0 }
+fn row_choices(s: App) -> Vec<Choice> { s.choices.clone() }
+fn turned(mut _s: App, move m: Msg, mut c: ui.Cmds<Msg>) { c.sent.push(move m) }
+fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    let k = move c
+    route(mut f.s, move m, mut k)
+    move k
+}
+
+fn target(folder: str) -> Msg { .Items { msg: .MoveTo { id: "entry", folder: folder.clone() } } }
+fn open_row(mut f: Front, source: ui.Id) -> ui.Id {
+    let open = Msg.Items { msg: .Row { msg: .Open { of: .Entry { id: "entry" }, x: 0.0, y: 0.0 } } }
+    let c = phone_menu_heard(mut f, move open, ui.Cmds<Msg> {}, source)
+    c.at
+}
+
+test "Shift F10 focuses the first enabled destination and returns to its own row" {
+    for mode in 0..7 {
+        let f = Front {}
+        android(mut f.s)
+        f.s.open.contents.entries = [Entry { id: "entry" }]
+        f.s.lines = [.Entry { row: 0 }]
+        let row = f.s.row_id(0)
+        let key = ui.engine.HostEvent { kind: ui.engine.EV_KEY, mods: 2, a: ui.engine.HOST_KEY_F10, b: 140, t_ns: 432 }
+        let .Some(show) = phone_menu_event(f, 0, row, false, key) else { assert false; return }
+        let source = ui.engine.a11y_event_id(show)
+        assert source == row
+        f.s.choices = [Choice { name: "Move to", more: [
+            Choice { name: "Current", on: false, msg: .Some(target("current")) }
+            Choice { name: "Next", on: mode != 5, msg: .Some(target("next")) }
+        ] }]
+        if mode == 6 { f.s.choices = [] }
+        let at = open_row(mut f, if mode == 4 { ui.Id.none() } else { source })
+        if mode >= 4 {
+            assert at.is_none()
+            assert f.s.items.rows.back.is_none() == (mode != 5)
+            continue
+        }
+        assert at == f.s.base().child("menu").child("place").child("items").child("all").child("h2-to-5-entry-next")
+        assert at != f.s.row_choice_id(2, .Some(target("other")))
+        assert phone_menu_event(f, 0, row, false, key).is_none()
+        if mode == 0 {
+            let back = heard(mut f, .MenuClosed, ui.Cmds<Msg> {})
+            assert back.at == row && f.s.items.rows.menu.is_none() && f.s.items.rows.back.is_none()
+            f.s.open.contents.entries[0].id = "replacement"
+            assert back.at != f.s.row_id(0)
+            continue
+        }
+        if mode == 2 { f.s.items.rows.menu = .Some(.Entry { id: "replacement" }) }
+        if mode == 3 { f.s.choices[0].more[1].name = "changed" }
+        let picked = heard(mut f, .RowPicked { of: .Entry { id: "entry" }, n: 2, name: "Next" }, ui.Cmds<Msg> {})
+        assert picked.at.is_none() && picked.sent.len() == (if mode == 1 { 1u64 } else { 0u64 })
+        assert f.s.items.rows.menu.is_some() == (mode == 2)
+    }
+}
+
+test "desktop Move to shortcuts keep the destination except on native Mac menus" {
+    for os in [app.os.Os.Mac, .Linux, .Windows] {
+        let s = App {}
+        s.words.os = os
+        let next = s.row_choice_id(2, .Some(target("next")))
+        assert (s.row_choice_id(2) == next) == (os == .Mac)
+        assert (s.row_choice_id(2, .Some(target("other"))) == next) == (os == .Mac)
+        assert s.row_choice_id(2, .Some(.MenuClosed)) == s.row_choice_id(2)
+    }
+}
+
+test "keyboard navigation skips headings and disabled destinations and dismisses at either end" {
+    for start in [1u64, 3u64] {
+        let f = Front {}
+        android(mut f.s)
+        f.s.open.contents.entries = [Entry { id: "entry" }]
+        f.s.lines = [.Entry { row: 0 }]
+        let row = f.s.row_id(0)
+        f.s.choices = [Choice { name: "Move to", more: [
+            Choice { name: "First", msg: .Some(target("one")) }
+            Choice { name: "Disabled", on: false, msg: .Some(target("two")) }
+            Choice { name: "Last", msg: .Some(target("three")) }
+        ] }]
+        assert open_row(mut f, row) == f.s.row_choice_id(1, .Some(target("one")))
+        assert f.s.row_keys()
+        let all = row_flat(f.s)
+        let v = ui.View<Msg> { id: f.s.row_choice_id(start, all[start].msg) }
+        row_choice_keys(mut v, row, .Entry { id: "entry" }, start, all[start].name)
+        assert v.keys.len() == 4
+        for (key, m) in v.keys {
+            let next = match key { .Up | .Down => 4u64 - start, .Home => 1u64, .End => 3u64, _ => 0u64 }
+            assert next != 0
+            let c = heard(mut f, m.clone(), ui.Cmds<Msg> {})
+            assert c.at == f.s.row_choice_id(next, all[next].msg) && c.sent.is_empty()
+            // Same public caption, different destination or a different opener.
+            f.s.choices[0].more[start - 1].msg = .Some(target("other"))
+            assert heard(mut f, m.clone(), ui.Cmds<Msg> {}).at.is_none()
+            f.s.choices[0].more[start - 1].msg = all[start].msg.clone()
+            f.s.items.rows.back = ui.key("changed")
+            assert heard(mut f, m.clone(), ui.Cmds<Msg> {}).at.is_none()
+            f.s.items.rows.back = row
+            f.s.alert = true
+            assert heard(mut f, m.clone(), ui.Cmds<Msg> {}).at.is_none()
+            f.s.alert = false
+            f.s.window = false
+            assert heard(mut f, m.clone(), ui.Cmds<Msg> {}).at.is_none()
+            f.s.window = true
+        }
+        f.s.screen = .Locked
+        assert !f.s.row_keys()
+        f.s.screen = .Unlocked
+        f.s.sheet = .Other
+        assert !f.s.row_keys()
+        f.s.sheet = .None
+        f.s.words.os = .Ios
+        assert !f.s.row_keys()
+        f.s.words.os = .Android
+        assert heard(mut f, .MenuClosed, ui.Cmds<Msg> {}).at == row
+        assert !f.s.row_keys()
+        let _ = open_row(mut f, ui.Id.none())
+        assert !f.s.row_keys()
+    }
+}
+
+test "queued desktop moves distinguish the translated root from a folder with the same name" {
+    for os in [app.os.Os.Linux, .Windows] {
+        for stale in [true, false] {
+            let f = Front {}
+            f.s.words.os = os
+            f.s.items.rows.menu = .Some(.Entry { id: "entry" })
+            f.s.choices = [Choice { name: "Files", msg: .Some(target("")) }]
+            let from = f.s.row_choice_id(0, .Some(target(if stale { "Files" } else { "" })))
+            let c = heard(mut f, .RowPicked { of: .Entry { id: "entry" }, n: 0, name: "Files", origin: .Some(from) }, ui.Cmds<Msg> {})
+            assert f.s.items.rows.menu.is_none()
+            assert c.sent.len() == (if stale { 0u64 } else { 1u64 })
+        }
+    }
+}
+
+test "phone menus refuse covered opens, choices and focus returns and resume on the list" {
+    for os in [app.os.Os.Android, .Ios] {
+        for mode in 0..10 {
+            let f = Front {}
+            f.s.words.os = os
+            f.s.choices = [Choice { name: "Next", msg: .Some(target("next")) }]
+            let row = ui.Id.root().child("row")
+            for close in [false, true] {
+                let _ = open_row(mut f, if os == .Android { row } else { ui.Id.none() })
+                assert f.s.items.rows.menu.is_some()
+                let saved = f.s.clone()
+                match mode {
+                    0 => f.s.window = false
+                    1 => f.s.big = true
+                    2 => f.s.flow = true
+                    3 => f.s.screen = .Locked
+                    4 => f.s.path = [.Settings]
+                    5 => f.s.sheet = .Other
+                    6 => f.s.items.eye.busy = true
+                    7 => f.s.alert = true
+                    8 => f.s.open.live = false
+                    _ => f.s.menu = 1
+                }
+                let picked = Msg.RowPicked { of: .Entry { id: "entry" }, n: 0, name: "Next" }
+                let blocked = heard(mut f, if close { .MenuClosed } else { move picked }, ui.Cmds<Msg> {})
+                assert blocked.sent.is_empty() && blocked.at.is_none()
+                assert f.s.items.rows.menu.is_none() && f.s.items.rows.back.is_none()
+                // MenuClosed also closes the toolbar menu. Cover the new request again.
+                if mode == 9 && close { assert f.s.menu == 0; f.s.menu = 1 }
+                assert open_row(mut f, row).is_none() && f.s.items.rows.menu.is_none()
+                f.s = move saved
+                f.s.items.rows = Rows {}
+            }
+            let _ = open_row(mut f, ui.Id.none())
+            let next = heard(mut f, .RowPicked { of: .Entry { id: "entry" }, n: 0, name: "Next" }, ui.Cmds<Msg> {})
+            assert next.sent.len() == 1 && f.s.items.rows.menu.is_none()
+        }
+    }
+}
+
+test "a hold and a queued choice belong to one Accounts page even before redraw" {
+    for os in [app.os.Os.Android, .Ios] {
+        for route in 0..3 {
+            let f = Front {}
+            f.s.words.os = os
+            f.s.choices = [Choice { name: "Next", msg: .Some(target("next")) }]
+            if route != 0 { f.s.path = [.Site { name: "a.invalid" }] }
+            let old = RowOf.Entry { id: "same", site: f.s.row_site() }
+            assert f.s.phone_hold()
+            let open = Msg.Items { msg: .Row { msg: .Open { of: old.clone(), x: 0.0, y: 0.0 } } }
+            let _ = heard(mut f, open.clone(), ui.Cmds<Msg> {})
+            assert f.s.items.rows.menu == .Some(old.clone()) && !f.s.phone_hold()
+            if route == 1 { f.s.path = [] } else { f.s.path = [.Site { name: "b.invalid" }] }
+            let now = RowOf.Entry { id: "same", site: f.s.row_site() }
+            assert list_press(os, .Some(old.clone())) != list_press(os, .Some(now.clone()))
+            let old_pick = Msg.RowPicked { of: old.clone(), n: 0, name: "Next" }
+            assert heard(mut f, old_pick.clone(), ui.Cmds<Msg> {}).sent.is_empty()
+            assert f.s.phone_hold()
+            let _ = heard(mut f, move open, ui.Cmds<Msg> {})
+            assert f.s.items.rows.menu.is_none()
+            let _ = heard(mut f, .Items { msg: .Row { msg: .Open { of: now.clone(), x: 0.0, y: 0.0 } } }, ui.Cmds<Msg> {})
+            assert heard(mut f, move old_pick, ui.Cmds<Msg> {}).sent.is_empty()
+            assert f.s.items.rows.menu == .Some(now.clone())
+            let picked = heard(mut f, .RowPicked { of: now, n: 0, name: "Next" }, ui.Cmds<Msg> {})
+            assert picked.sent.len() == 1 && f.s.items.rows.menu.is_none()
+        }
+    }
+}
+
+test "Accounts Shift F10 returns to its own row and declines focus after navigation" {
+    for mode in 0..3 {
+        let f = Front {}
+        android(mut f.s)
+        f.s.path = [.Site { name: "a.invalid" }]
+        f.s.choices = [Choice { name: "First", msg: .Some(target("one")) },
+            Choice { name: "Disabled", on: false, msg: .Some(target("two")) },
+            Choice { name: "Last", msg: .Some(target("three")) }]
+        let of = RowOf.Entry { id: "sample", site: f.s.row_site() }
+        let row = ui.key("focus").child(list_press(.Android, .Some(of.clone())))
+        let key = ui.engine.HostEvent { kind: ui.engine.EV_KEY, mods: 2, a: ui.engine.HOST_KEY_F10, b: 140, t_ns: 432 }
+        let .Some(show) = phone_menu_event(f, 0, row, false, key) else { assert false; return }
+        assert ui.engine.a11y_event_id(show) == row
+        assert phone_menu_target(f.s, true) && !phone_menu_target(f.s, false)
+        let open = Msg.Items { msg: .Row { msg: .Open { of: of.clone(), x: 0.0, y: 0.0 } } }
+        let reply = phone_menu_heard(mut f, move open, ui.Cmds<Msg> {}, row)
+        let first = f.s.row_choice_id(0, .Some(target("one")))
+        assert f.s.row_keys() && reply.at == first
+        assert !phone_menu_target(f.s, true) && !phone_menu_target(f.s, false)
+        if mode == 1 { f.s.path = [] }
+        if mode == 2 { f.s.path = [.Site { name: "b.invalid" }] }
+        let down = Msg.RowMenuFocus { of, n: 0, name: "First", to: .Down, origin: .Some((row, first)) }
+        let next = heard(mut f, move down, ui.Cmds<Msg> {})
+        let back = heard(mut f, .MenuClosed, ui.Cmds<Msg> {})
+        if mode == 0 {
+            assert next.at == f.s.row_choice_id(2, .Some(target("three"))) && back.at == row
+        } else { assert next.at.is_none() && back.at.is_none() }
+        assert f.s.items.rows.menu.is_none() && phone_menu_target(f.s, false) == (mode == 1)
+    }
+}
+
+test "desktop row menus stay with the list or Accounts page that opened them" {
+    for os in [app.os.Os.Linux, .Windows] {
+        for mode in 0..5 {
+            let f = Front {}
+            f.s.words.os = os
+            f.s.choices = [Choice { name: "One", msg: .Some(target("one")) },
+                Choice { name: "Two", msg: .Some(target("two")) }]
+            if mode != 0 { f.s.path = [.Site { name: "a.invalid" }] }
+            let of = RowOf.Entry { id: "same", site: f.s.row_site() }
+            let open = Msg.Items { msg: .Row { msg: .Open { of: of.clone(), x: 1.0, y: 1.0 } } }
+            let row = ui.key("owner")
+            let first = f.s.row_choice_id(0, .Some(target("one")))
+            let second = f.s.row_choice_id(1, .Some(target("two")))
+            for dismiss in [true, false] {
+                if mode == 0 { f.s.path = [] } else { f.s.path = [.Site { name: "a.invalid" }] }
+                let _ = heard(mut f, open.clone(), ui.Cmds<Msg> {})
+                assert f.s.items.rows.menu == .Some(of.clone())
+                f.s.items.rows.back = row
+                match mode {
+                    0 | 1 => f.s.path = [.Site { name: "b.invalid" }]
+                    2 => f.s.path = []
+                    3 => f.s.path = [.Settings]
+                    _ => ()
+                }
+                let down = Msg.RowMenuFocus { of: of.clone(), n: 0, name: "One", to: .Down, origin: .Some((row, first)) }
+                let next = heard(mut f, move down, ui.Cmds<Msg> {})
+                if mode == 4 { assert next.at == second } else { assert next.at.is_none() }
+                if dismiss {
+                    let back = heard(mut f, .MenuClosed, ui.Cmds<Msg> {})
+                    if mode == 4 { assert back.at == row } else { assert back.at.is_none() }
+                } else {
+                    let picked = heard(mut f, .RowPicked { of: of.clone(), n: 0, name: "One", origin: .Some(first) }, ui.Cmds<Msg> {})
+                    assert picked.sent.len() == (if mode == 4 { 1u64 } else { 0u64 })
+                }
+                assert f.s.items.rows.menu.is_none()
+                if mode != 4 {
+                    let _ = heard(mut f, open.clone(), ui.Cmds<Msg> {})
+                    assert f.s.items.rows.menu.is_none()
+                }
+            }
+        }
+    }
+}
+
+test "a phone folder move uses the rendered destination and Files revision" {
+    for os in [app.os.Os.Android, .Ios] {
+        for k in 0..7 {
+            let f = Front {}
+            f.s.words.os = os
+            let of = RowOf.Folder { path: "A/Taxes" }
+            f.s.items.rows.menu = .Some(of.clone())
+            let r = FolderMove { path: "A/Taxes", parent: "", opening: 3, version: 9, revision: 4 }
+            let m = Msg.Items { msg: .MoveFolder { request: r.clone() } }
+            f.s.choices = [Choice { name: "Files", msg: .Some(m) }]
+            if k == 1 { r.parent = "Files" }
+            if k == 2 { r.opening += 1 }
+            if k == 3 { r.version += 1 }
+            if k == 4 { r.revision += 1 }
+            if k == 5 { r.path = "Other" }
+            let origin = f.s.row_choice_id(0, .Some(.Items { msg: .MoveFolder { request: r } }))
+            let pick = Msg.RowPicked { of, n: 0, name: "Files", origin: if k == 6 { .None } else { .Some(origin) } }
+            let c = heard(mut f, move pick, ui.Cmds<Msg> {})
+            assert f.s.items.rows.menu.is_none()
+            assert c.sent.len() == (if k == 0 { 1u64 } else { 0u64 })
+        }
+    }
+}

@@ -149,6 +149,25 @@ fn App.uses_to_share(mut s: App) -> Vec<vault.entry.Entry> {
     all
 }
 
+/// A phone can replace its App while keeping the same surface open.
+/// Discard the handle with the session, including on a repeated END.
+fn App.close_phone_dates(mut s: App) {
+    let book = std.mem.replace(mut s.words.book, 0u64)
+    app.dates.close(book)
+}
+
+/// The system calendar or time zone may have changed in the background.
+/// Keep the original timestamps and ask for new labels only when drawn.
+fn App.refresh_dates(mut s: App) {
+    app.dates.forget(s.words.book)
+    s.used_said = .None
+    s.version += 1
+}
+
+fn App.refresh_phone_dates(mut s: App) {
+    s.refresh_dates()
+}
+
 /// "today 14:05", "yesterday 09:30", or the day and time, as the system says them (`Dates.lastUsed`, EntryList.swift:524).
 fn App.say_used(mut s: App) needs { app.host.Host } {
     let id = if s.uses is .Some(u) { u.0.clone() } else { return }
@@ -375,7 +394,12 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             s.generated = true
         }
         .AddKey => add_key(mut s),
-        .OpenSite { id } => app.items.work(mut s, .OpenSite { id })?,
+        .OpenSite { id, opening, changed } => {
+            if s.words.os.desktop() || opening != 0 {
+                if !s.desktop_site_ready(id, opening, changed) { return }
+            }
+            app.items.work(mut s, .OpenSite { id })?
+        }
         .Lock => s.lock(),
         .Health => ask_report(mut s),
         .NewKey => if s.own.lost { s.look_for_keys(true) }

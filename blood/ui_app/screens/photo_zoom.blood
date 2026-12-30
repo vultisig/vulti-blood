@@ -4,6 +4,7 @@ namespace app
 // anchor of 0 or 1 pins the corresponding edge and prevents empty space.
 @derive(Copy, Eq)
 pub struct PreviewZoom {
+    image: ui.ImageId = ui.ImageId.none()
     scale: f32 = 1.0
     x: f32 = 0.5
     y: f32 = 0.5
@@ -32,7 +33,7 @@ fn PreviewZoom.gesture(mut z: PreviewZoom, began: bool, ratio: f32, x: f32, y: f
     if !z.armed { return false }
     let scale = std.num.clamp(z.scale * ratio, 1.0, 6.0)
     let next = PreviewZoom {
-        scale, armed: true
+        image: z.image, scale, armed: true
         x: zoom_anchor(z.scale, scale, z.x, x / w, dx / w)
         y: zoom_anchor(z.scale, scale, z.y, y / h, dy / h)
     }
@@ -49,26 +50,42 @@ fn zoom_image(mut v: ui.View<Msg>, key: str, size: ui.Size, image: ui.ImageId, z
     }
 }
 
-// A page and a fresh sheet get different frame keys. Until the next
-// render has a loaded image there is no matching rectangle to arm.
-fn gallery_zoom_key(s: App, at: u64) -> str { "zoom-${s.sheet_no}-$at" }
+// The same position can show a different photo after a refresh. Both
+// the clipping box and the gesture belong to the uploaded image.
+fn gallery_zoom_key(s: App, at: u64, image: ui.ImageId) -> str { "zoom-${s.sheet_no}-$at-${image.raw}" }
 
-fn gallery_bounds(s: App, scene: ui.Scene<Msg>) -> Option<ui.Rect> {
+fn gallery_zoom(z: PreviewZoom, image: ui.ImageId) -> PreviewZoom {
+    if z.image == image { z } else { PreviewZoom { image } }
+}
+
+fn gallery_image(s: App, at: u64) -> Option<ui.ImageId> {
+    let all = s.gallery()
+    if at >= all.len() { return .None }
+    let .Some(f) = s.open.contents.entries[all[at]].file else { return .None }
+    let .Some(p) = s.picture(.Gallery, f.blob) else { return .None }
+    .Some(p.id)
+}
+
+fn gallery_bounds(s: App, scene: ui.Scene<Msg>) -> Option<(ui.Rect, ui.ImageId)> {
     let .Items { sheet: .Gallery { at, .. } } = s.sheet else { return .None }
     if !s.words.os.phone() || s.screen != .Unlocked || !s.window || !s.open.there() ||
         s.asked_over() || s.items.eye.sheet().is_some() || s.menu != 0 || s.items.rows.menu.is_some() { return .None }
+    let .Some(image) = gallery_image(s, at) else { return .None }
     let page = s.base().child("gallery").child("sheet").child("page").child("photo")
-    scene.rect_of(page.child(gallery_zoom_key(s, at)))
+    let .Some(frame) = scene.rect_of(page.child(gallery_zoom_key(s, at, image))) else { return .None }
+    .Some((frame, image))
 }
 
 pub fn gallery_pinch_hit(s: App, scene: ui.Scene<Msg>, x: f32, y: f32) -> bool {
-    let .Some(frame) = gallery_bounds(s, scene) else { return false }
-    frame.contains(x, y)
+    let .Some(pair) = gallery_bounds(s, scene) else { return false }
+    pair.0.contains(x, y)
 }
 
 pub fn gallery_pinch_end(mut s: App) { s.items.pictures.zoom.armed = false }
 
 pub fn gallery_pinch(mut s: App, scene: ui.Scene<Msg>, began: bool, ratio: f32, x: f32, y: f32, dx: f32, dy: f32) -> bool {
-    let .Some(frame) = gallery_bounds(s, scene) else { gallery_pinch_end(mut s); return false }
+    let .Some(pair) = gallery_bounds(s, scene) else { gallery_pinch_end(mut s); return false }
+    let (frame, image) = pair
+    s.items.pictures.zoom = gallery_zoom(s.items.pictures.zoom, image)
     s.items.pictures.zoom.gesture(began, ratio, x - frame.x, y - frame.y, dx, dy, frame.w, frame.h)
 }

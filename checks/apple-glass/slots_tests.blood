@@ -12,7 +12,7 @@ service Kit {
 }
 fn slot(name: str) -> u64 {
     match name {
-        "vultiGlassBase" => 1, "vultiGlassLock" => 2,
+        "vultiGlassBase" => 1, "vultiGlassBaseDark" => 16, "vultiGlassLock" => 2,
         "vultiGlassTools" => 4, "vultiGlassSearch" => 8,
         _ => 0,
     }
@@ -48,5 +48,36 @@ test "replacing an iOS background retires surviving controls before the new inse
         }
         let expected: u64 = match i { 0 => 0, 1 => 14, 2 => 15, _ => 4 }
         assert bits.with_mutex({ mut n => n }) == expected
+    }
+}
+
+test "an iPhone dock replacement retires only its Search material" {
+    let bits = std.sync.Shared.new_mutex<u64>(0)
+    defer bits.release_mutex()
+    provide { Slots(1, 0, bits) } {
+        let old = reuse(Object { raw: 100 }, Object { raw: 99 }, "vultiGlassBase", true, true)
+        assert old.is_none()
+    }
+    assert bits.with_mutex({ mut n => n }) == 8
+}
+
+test "the top backing follows the Blood appearance and retires the opposite theme" {
+    for dark in [false, true] {
+        let bits = std.sync.Shared.new_mutex<u64>(0)
+        defer bits.release_mutex()
+        let current: u64 = if dark { 16 } else { 1 }
+        let previous: u64 = if dark { 1 } else { 16 }
+        provide { Slots(previous, 0, bits) } {
+            let key = base_key(Object { raw: 100 }, dark)
+            assert slot(key) == current
+            assert reuse(Object { raw: 100 }, Object { raw: 99 }, key, true).is_some()
+        }
+        assert bits.with_mutex({ mut n => n }) == 0
+        provide { Slots(current, 0, bits) } {
+            let key = base_key(Object { raw: 100 }, dark)
+            assert slot(key) == current
+            assert reuse(Object { raw: 100 }, Object { raw: 99 }, key, true).is_none()
+        }
+        assert bits.with_mutex({ mut n => n }) == previous + 14
     }
 }

@@ -2,6 +2,13 @@
 
 EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any of it. What is there and what is missing: `reports/android/ui-plan.md`.
 
+Run `sh checks/phone-dates/test.sh` from the repository root with Blood
+0.0.25. It checks both phone entry points with a stand-in formatter. On a
+test phone, open a generated entry and a backup with timestamps near local
+midnight. Background the app, change the time zone and return. Check the
+day, last use and backup time against the system calendar. The original
+timestamps must stay unchanged.
+
 | | |
 |---|---|
 | `entry.blood` | in the place of `blood/ui_app/main.blood`: the four functions the toolkit's View calls |
@@ -24,12 +31,21 @@ android/ui_shell/emulator/f16.py libapp.so libemu.so  # for the emulator alone
 WORDS=<vulti>/i18n/words android/ui_shell/apk.sh libapp.so vulti-blood.apk
 ```
 
-Use the same exported toolkit settings for assembly and packaging. Set `EMULATOR=1` for both assembly and the workspace test only when targeting a translating emulator. With the patched Blood 0.0.25 on PATH, both select Android commit `8b779f47` by default. Blood 0.0.23 and hosts without a compiler retain `ee1454ea`. When staging Java separately without the compiler, export the same `UI_REV` used during assembly. `VB_BLOOD` alone does not identify the installed compiler. For another Android-capable commit, export its full hash as `UI_REV` and use the matching compiler and std store. For local edits, `UI_TREE=1` takes precedence. It uses the checkout's `pkg/ui`, including Java, with dependencies from that checkout's HEAD.
+Use the same exported toolkit settings for assembly and packaging. Set `EMULATOR=1` for both assembly and the workspace test only when targeting a translating emulator. With the patched Blood 0.0.25 on PATH, both select Android commit `70cbb1b1` by default. Blood 0.0.23 and hosts without a compiler retain `ee1454ea`. When staging Java separately without the compiler, export the same `UI_REV` used during assembly. `VB_BLOOD` alone does not identify the installed compiler. For another Android-capable commit, export its full hash as `UI_REV` and use the matching compiler and std store. For local edits, `UI_TREE=1` takes precedence. It uses the checkout's `pkg/ui`, including Java, with dependencies from that checkout's HEAD.
 
 ### Check the Android workspace on Linux
 
 See [Linux SDK checks](../../reports/android/linux-sdk.md) for the unsigned
 Java, DEX, resource and arm64 native host checks, measured sizes and tool versions.
+
+With `ANDROID_HOME` set to SDK 36, run
+`sh android/ui_shell/tests/sdk.sh "$W" [scratch-parent]` on an assembled
+workspace. BloodView looks up symbols by name at runtime. This check
+reads the linked drawable table and compares every compiled vector path
+with the checked-in XML. It uses the names from `symbols.py` without
+reading any Kotlin files. Run
+`python3 android/ui_shell/tests/symbols-negative.py` to verify that
+a missing, empty or substituted symbol fails the check after linking.
 
 The Android network-change callback owns both ends of its pipe.
 Blood borrows the reader until the road closes, then returns the
@@ -56,17 +72,94 @@ with system touch vibration enabled and disabled, and after switching
 away before a queued effect runs. Blood sends only a cue number to
 Android's View. Authentication results are excluded.
 
+On the unlocked list, Ctrl-F or Meta-F should focus Search when the
+hardware shortcut is free. Check that a focused editor, sheet, scanner
+or open menu keeps its input. Holding the shortcut must not repeat it.
+Run `sh android/ui_shell/tests/launch.sh` for the recording Android host
+and `sh android/ui_shell/tests/back.sh "$W"` for Blood routing and Back.
+On the locked home screen, Back should dismiss an active Get panel
+before Android takes over.
+In Files, enter two synthetic nested folders and filter the list.
+Back should close the keyboard, clear the filter, climb one folder at a
+time and return to Android at the root. A menu, page or dialog must
+dismiss without moving the list behind it.
+
 With a hardware keyboard, focus a list row and try Home, End, Page Up
-and Page Down. Verify that a focused native editor retains those keys
+and Page Down. Press Shift+F10 to open that row’s menu. Holding the keys
+must open it only once. Check that plain F10, extra modifiers, an open
+sheet, an editor and a finger still on the list cannot open it. Try a
+button without a menu too. The Blood host uses the same row action as
+long press without publishing a reader tree.
+The first enabled choice should take keyboard focus. Use Up and Down
+to cycle through the enabled choices, skipping headings and disabled
+destinations. Home and End jump to the first and last. Dismiss the menu
+with Back and check that focus returns to the row. A renamed destination
+or a replacement entry must not receive the old choice. Run
+`sh android/ui_shell/tests/focus.sh "$W"` for the key and focus checks.
+Verify that a focused native editor retains the navigation keys
 and the system Home key still belongs to Android. The host check in
 `sh "$BLOOD_SRC/pkg/ui/android/tests/navigation.sh"` uses a JDK only.
+
+Open a site with two synthetic Accounts rows. Hold a row, then repeat
+with Shift+F10. Check that Back dismisses the menu before leaving the
+page, and that keyboard focus returns to that account. Start a hold and
+switch pages before it fires. The old menu and any queued choice must
+stay dismissed, even if the same entry is visible on both pages. Verify
+that Ctrl+F continues to work only on the main list.
+
+In Files, focus a folder and use Up and Down to move between folders and
+files. Page Up and Page Down move within the displayed page. Home and End
+focus its first and last available rows. Press Enter on a folder, then
+activate the parent folder button and check that focus returns to the
+original folder. With more than 500 rows, press Enter on Next. Focus should
+stay on the new top pager and switch to Back at the end. A tap on Next
+should not move keyboard focus to Back. Repeat while a sheet is open and
+check that the covered rows stay still.
+
+In a regular Blood text field, place the cursor before the middle
+letter of `aéb`. One press of physical forward Delete should leave
+`ab`. Releasing the key, switching focus or pressing Delete at the
+end of the text must leave it unchanged. Repeat while the keyboard
+is composing a letter and check that Android keeps control of the edit.
+
+On Android the AutoFill row in Settings uses separate text sizes for the
+title and instruction. Its button and the adjacent Help button each keep
+at least 48 dp of height. The Docs, Privacy, Terms and topic links also
+wrap at the phone's text size. Offline, Try again and Open in browser
+stay within the page margins. On a test device, switch text sizes while
+pressing a row and check that the old press is cancelled. In the new
+layout each row should open its own destination. The headless cases are
+in `blood/ui_app/tests/settings_text_tests.blood`.
+
+Inside Docs, Privacy and Terms, a link has a single name and destination
+even when its caption wraps. Its target is at least 48 dp in both
+directions. Table headings move above their values when two columns
+would leave less than 48 dp for a link. Body text, notes, introductions
+and update dates use separate points on the Android text-size curve.
+Check adjacent links on a phone in split view, including long unbroken
+words. On an assembled Android workspace `$W` with synthetic data, run
+`(cd "$W" && blood test app -k "Android Docs")` for the Android cases in
+`blood/ui_app/tests/help_link_tests.blood`. The Scene checks cover layout,
+names and taps. They do not verify a device screen reader.
 
 Android reports disabled animations when the view attaches or regains focus.
 The app and AutoFill sheet then snap to their final positions, including
 fades and scrolling. Re-enabling animations restores the toolkit defaults.
 With Blood 0.0.25 and a workspace `$W` assembled using Android toolkit
-`8b779f47`, run `sh android/ui_shell/tests/motion.sh "$W" [scratch-parent]`
-to check both headless surfaces on Linux.
+`70cbb1b1`, run `sh android/ui_shell/tests/motion.sh "$W" [scratch-parent]`
+to check both headless surfaces on Linux. The phone test sends a fresh
+tap to the old Settings target after a cutout change and before redraw.
+It also checks that keyboard focus survives reflow and a synthetic
+accessibility press works again after the new frame. A separate sheet
+case checks size, insets and text changes. Presses wait for the new
+frame while focus changes and Back still pass through. On a test phone,
+try tapping as the keyboard opens, while rotating and on return from the
+background. Only the current visible targets should respond.
+Run `sh android/ui_shell/tests/frame.sh "$W" [scratch-parent]` with a
+JDK to check display requests for the home illustration, Help playback
+and focus transitions. On a test phone, confirm the illustration moves
+while visible, pauses in the background and respects disabled animation.
+The last Help or transition frame should leave an idle screen at rest.
 
 On an unlocked card or ID form, Take Photo appears while a slot is
 free. It opens the in-app Camera2 preview. The explicit shutter adds
@@ -91,10 +184,21 @@ printed text or cards. Run `sh android/ui_shell/tests/licence.sh "$W" [scratch-p
 for synthetic upright, sideways, blank and stale results. Check the
 actual picker and a synthetic licence on Android separately.
 
+On a shared file found from locked Get, Android offers Save… through the
+system document picker. The in-app viewer requires an open library and
+the Android host has no Quick Look provider. Check that Save… stays
+disabled until the file is local, cancellation is silent, and a stale
+Open command cannot start a preview.
+
 Open on the file detail page keeps previews inside the app. Text uses
 a read-only secret field. Back and Next move through long text in
 slices of up to 32 KiB of UTF-8, with a new scroll position and page
-number. Android supplies separate font sizes for the document and its
+number. A leading byte order mark selects UTF-16LE or UTF-16BE. Without
+a UTF-16 mark the viewer expects UTF-8. Only the leading mark is skipped.
+A page of UTF-16 uses up to 10,922 source units so its UTF-8 rendering
+fits the same cap. Page offsets count original file bytes, and a CRLF
+or a surrogate pair moves together to the next page when necessary.
+Android supplies separate font sizes for the document and its
 Done button. The button keeps a touch target at least 48 dp high.
 Each turn clears the old field before requesting the same file
 from the worker. No temporary file or extra text cache is needed.
@@ -103,7 +207,18 @@ pixel limit on the longer edge. Back and Next move between PDF pages.
 Blood checks the file and request before using the page count or
 pixels. If a later text slice or PDF page cannot be shown, Back requests
 the previous page again. It stays unavailable during a pending turn.
+After an image or PDF page fails, Try again requests that same page
+with a fresh identifier. It is unavailable during a read, decode or upload.
 Turning a page releases the previous image and resets zoom.
+On a PDF at its original scale, Left and Page Up follow Back. Right
+and Page Down follow Next. Keyboard Home and End jump to the first and
+last pages once the page count is known. Android's system Home button
+keeps its usual behavior. These keys leave text previews, active editors
+and zoomed images alone.
+A key already bound by the last frame also checks the current zoom before
+turning the page. On device, check both ends of a multipage PDF and try
+the keys while the page loads, immediately after zooming and with an
+alert open. The visible Back and Next buttons still work while zoomed.
 A two-finger pinch zooms the existing image
 up to 6×. Drag with both fingers to pan and pinch back to fit. The
 image stays clipped to its original frame. Other formats still need
@@ -220,7 +335,7 @@ Run `sh android/ui_shell/tests/pins.sh [scratch-parent]` with both Android pins 
 Use patched Blood 0.0.25, a local toolkit clone in `BLOOD_SRC` and its matching `BLOOD_STD_STORE`. The check needs no Android SDK. It verifies every shared test source byte for byte except the single required Android FilePreview arm in the crawler, checks that exact addition and verifies that camera handles occur once, then runs `blood check app`. A test file keeps the desktop window type, menu builder and bundle language loader. The library uses the Android entry.
 
 ```sh
-export UI_REV=8b779f4796dade785e983df850c5f551dbc0759a
+export UI_REV=70cbb1b132a2d20f90e7b4eb04027284dc8d385d
 W=$(mktemp -d)
 android/ui_shell/workspace.sh "$W"
 android/ui_shell/tests/toolkit.sh "$W"  # compare Java sources without building an APK
@@ -263,6 +378,11 @@ with a click handler, an explicit accessible name and a button or menu
 item role. The toolkit measures a button label on a single line. Keeping
 the same text box when disabled preserves its wrapped height.
 
+Run `sh android/ui_shell/tests/camera-settings.sh` with a JDK to check
+the Android settings request and reply. If the system cannot open app
+settings, the scanner shows an error. Dismiss it to retry without
+starting a new scan.
+
 The scanner uses the system action font size. On a narrow screen the
 permission notice grows with its text and the form controls stack. Check
 the camera in split view with large text and a long translation. Deny
@@ -272,6 +392,11 @@ not launch Settings. Repeat with Choose image pending and verify Cancel
 still responds. The shared scene tests in
 `blood/ui_app/tests/camera_notice_tests.blood` cover phone notice and
 form geometry with synthetic labels.
+
+On Android, paired sheet actions and standalone Done and Cancel controls
+share the Files button sizing. They use the system text scale, fit a
+200 dp sheet and keep a 48–60 dp hit area. Enter follows the existing
+enabled state. A font change cancels an in-progress press on a sheet.
 
 In Files, Edit, Open, Export and Delete use Android-scaled controls.
 The Add menu keeps File, Choose from Photos and Take Photo in the same
@@ -345,6 +470,14 @@ Check that Back closes the top menu, camera or form before the page below
 it, then pops one Settings page per press. Repeat with gesture navigation
 and a physical keyboard. Verify that reversing the keyboard animation
 during a press never activates a control that moved under the finger.
+
+Hold a synthetic list entry for 400 ms to open its menu. Blood checks
+the original control and its generation before asking for the menu.
+Refresh the list during a hold. A replacement entry in the same slot
+must receive neither a tap nor a menu. Redrawing the same entry should
+still let the hold complete. Use `sh android/ui_shell/tests/idle.sh`
+for the recording host and `sh android/ui_shell/tests/focus.sh "$PHONE"`
+for the button and keyboard focus IDs. Check touch and TalkBack on a device.
 
 Run `sh android/ui_shell/tests/idle.sh` and
 `sh android/ui_shell/tests/keyboard.sh "$PHONE"` to exercise the

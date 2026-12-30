@@ -1,15 +1,17 @@
 namespace app
 
-@derive(Copy, Eq) enum Msg { EditFile, OpenFile, Export, AskDelete, Cancel, Save, Items { msg: Pick } }
-@derive(Copy, Eq) enum Pick { PickFile, PickPhotos, TakePhoto }
+@derive(Eq) enum Msg { EditFile, OpenFile, Export, AskDelete, Cancel, Save, Items { msg: Pick }, Sharing { msg: Shared } }
+@derive(Eq) enum Shared { OpenShared { look: bool } }
+@derive(Eq) enum Pick { PreviewRetry { key: str }, PickFile, PickPhotos, TakePhoto }
 const MENU_ADD: u8 = 1
 @derive(Copy, Eq) enum Os { Android, Ios }
 fn Os.desktop(_o: Os) -> bool { false }
+fn Os.apple(o: Os) -> bool { o == .Ios }
 struct Words { os: Os = .Android }
 struct Choice { key: str, name: str, on: bool = true, msg: Msg }
 fn line_of_menu(key: str, name: str, move msg: Msg, _symbol: str) -> Choice { Choice { key: key.clone(), name: name.clone(), msg } }
 @derive(Eq) enum Page { FilePreview, File { id: u64 }, NewFolder { inside: str }, Rename { path: str }, Move { id: str } }
-@derive(Eq) enum Sheet { None, Items { sheet: Page } }
+@derive(Eq) enum Sheet { None, Item, Items { sheet: Page } }
 struct Contents { entries: Vec<str> = ["Current"] }
 struct Open { unlocked: bool = true, contents: Contents = Contents {} }
 struct Tree { all: Vec<str> = ["Current", "Other"] }
@@ -19,17 +21,23 @@ fn Open.there(o: Open) -> bool { o.unlocked }
 @derive(Copy, Eq) enum Screen { List, Scanning, CheckScan, KeyOpen, EmergencyPicture, CheckKey { code: bool } }
 @derive(Copy, Eq) enum For { Nothing, Form { what: u8 }, Way, Shot }
 struct Eye { to: For = .Nothing }
-struct Items { eye: Eye = Eye {}, tree: Tree = Tree {}, busy: bool = false, picking: bool = false, files: bool = true, raw: Vec<u8> = [], plain: Vec<u8> = [] }
+struct Rows { menu: Option<u64> = .None }
+struct Items { rows: Rows = Rows {}, here: str = "local", looking: bool = false, eye: Eye = Eye {}, tree: Tree = Tree {}, busy: bool = false, picking: bool = false, files: bool = true, raw: Vec<u8> = [], plain: Vec<u8> = [] }
 @derive(Eq) enum Placement { Place { id: str, folder: str } }
 @derive(Eq) enum Task { Items { work: Placement } }
 fn App.close_form(mut s: App) { s.sheet = .None }
+struct Help { open: Option<u64> = .None }
+struct System { help: Help = Help {} }
 struct App {
+    system: System = System {}
+    error: str = ""
     screen: Screen = .List
     todo: Vec<Task> = []
     sheet_no: u64 = 0, menu: u8 = 0, words: Words = Words {}, handset: bool = true, sheet: Sheet = .None, items: Items = Items {}, open: Open = Open {}
-    active: bool = true, save: bool = false, keep: bool = false, actions: Vec<Msg> = []
+    active: bool = true, shared: bool = false, save: bool = false, keep: bool = false, actions: Vec<Msg> = []
     phone_action_pt: f32 = 15.0, wide: f32 = 220.0
 }
+fn App.shared_file(s: App) -> Option<u64> { if s.shared { .Some(0) } else { .None } }
 fn App.file_page(s: App) -> Option<u64> { if s.active { .Some(0) } else { .None } }
 fn App.keeping(s: App) -> bool { s.keep }
 fn App.saving(s: App) -> bool { s.save }
@@ -70,15 +78,32 @@ test "File links wrap and the toolbar retains its full action name" {
         for height in v.heights { assert height >= 48.0 }
     }
 }
-test "Save cannot fire when disabled and Cancel stays available" {
-    for on in [true, false] {
-        let s = App { phone_action_pt: 30.0 }
-        let v = ui.View<Msg> {}
-        phone_sheet_pair(s, mut v, app.look.Ink {}, "cancel", "Save this file", on, .Save)
-        assert v.names == ["Cancel", "Save this file"] && v.labels[1] != v.names[1]
-        if on { assert v.actions == [Msg.Cancel, .Save] && v.disabled == 0 }
-        else { assert v.actions == [Msg.Cancel] && v.disabled == 1 && v.buttons == 1 }
-        for height in v.heights { assert height >= 48.0 && height <= 60.0 }
+test "Android sheet controls stay in bounds and Enter only fires when enabled" {
+    for width in [200.0f32, 260.0, 320.0, 600.0] {
+        for pt in [12.0f32, 15.0, 30.0, 35.0] {
+            let s = App { phone_action_pt: pt, wide: width, active: false, sheet: .Item }
+            assert phone_text_reflows(s)
+            for on in [true, false] {
+                let v = ui.View<Msg> {}
+                sheet_buttons(s, mut v, "Save this file with a longer name", on, app.look.Ink {}, .Save)
+                assert v.names == ["Cancel", "Save this file with a longer name"]
+                if width == 200.0 { assert v.labels[1] != v.names[1] }
+                assert v.widths.len() == 2 && v.widths[0] + v.widths[1] + 48.0 <= width
+                for w in v.widths { assert w >= 48.0 }
+                if on { assert v.actions == [Msg.Cancel, .Save] && v.shortcuts == [Msg.Save] && v.disabled == 0 }
+                else { assert v.actions == [Msg.Cancel] && v.shortcuts.is_empty() && v.disabled == 1 && v.buttons == 1 }
+                for h in v.heights { assert h >= 48.0 && h <= 60.0 }
+                for face in [app.look.Face.Filled, .Pale] {
+                    let a = ui.View<Msg> {}
+                    say_button(s, mut a, "back", "A long translated Done or Cancel", face, on, app.look.Ink {}, .Cancel)
+                    assert a.names == ["A long translated Done or Cancel"] && a.shortcuts.is_empty()
+                    assert a.widths.len() == 1 && a.widths[0] >= 48.0 && a.widths[0] + 40.0 <= width
+                    assert a.heights[0] >= 48.0 && a.heights[0] <= 60.0
+                    if on { assert a.actions == [Msg.Cancel] && a.disabled == 0 }
+                    else { assert a.actions.is_empty() && a.disabled == 1 }
+                }
+            }
+        }
     }
 }
 test "Font changes invalidate taps on an open file or a new file form" {
@@ -86,6 +111,9 @@ test "Font changes invalidate taps on an open file or a new file form" {
     assert phone_file_area(s)
     s.active = false
     assert !phone_file_area(s)
+    s.shared = true
+    assert phone_file_area(s)
+    s.shared = false
     s.sheet = .Items { sheet: .File { id: 0 } }
     assert phone_file_area(s)
 }
@@ -100,7 +128,7 @@ test "Pending imports keep all file menu positions and full names without action
         assert phone_file_menu(s) && phone_file_area(s)
         let v = ui.View<Msg> {}
         for x in imports(s) {
-            phone_file_action(s, mut v, app.look.Ink {}, x.key, x.name, x.on, x.msg, true)
+            phone_file_action(s, mut v, app.look.Ink {}, x.key, x.name, x.on, x.msg.clone(), true)
         }
         assert v.menus == 3 && v.names == ["File","Choose from Photos","Take Photo"]
         assert v.heights.len() == 3
@@ -149,9 +177,27 @@ test "Move dispatch ignores stale taps and preserves direct menu moves" {
     assert direct.todo == [Task.Items { work: .Place { id: "synthetic", folder: "" } }]
 }
 
-test "Text changes cancel gestures on every camera surface and file preview" {
+test "Text changes retire touches on a visible Android menu" {
     let s = App { active: false }
     assert !phone_text_reflows(s)
+    s.menu = 1
+    assert phone_text_reflows(s)
+    s.menu = 0
+    s.items.rows.menu = .Some(1)
+    assert phone_text_reflows(s)
+    s.items.rows.menu = .None
+    assert !phone_text_reflows(s)
+}
+
+test "Text changes cancel gestures on errors, camera surfaces and file previews" {
+    let s = App { active: false }
+    assert !phone_text_reflows(s)
+    s.error = "synthetic"
+    assert phone_text_reflows(s)
+    s.error = ""
+    s.system.help.open = .Some(1)
+    assert phone_text_reflows(s)
+    s.system.help.open = .None
     for target in [For.Way, .Form { what: 1 }, .Shot] {
         s.items.eye.to = target
         assert phone_text_reflows(s)
@@ -166,4 +212,54 @@ test "Text changes cancel gestures on every camera surface and file preview" {
     s.screen = .List
     s.sheet = .Items { sheet: .FilePreview }
     assert phone_text_reflows(s)
+}
+
+test "Try again keeps the preview request key and a full touch target" {
+    for pt in [9.0f32, 15.0, 28.0, 35.0] {
+        let s = App { phone_action_pt: pt }
+        let v = ui.View<Msg> {}
+        retry_button(s, mut v, app.look.Ink {}, "preview/9")
+        assert v.names == ["Try again"] && v.labels == v.names && v.heights[0] >= 48.0
+        assert v.buttons == 1 && v.actions == [Msg.Items { msg: .PreviewRetry { key: "preview/9" } }]
+    }
+}
+
+test "Android shared cards keep Save available without offering an unsupported preview" {
+    for i in 0..4 {
+        let s = App { active: false, shared: true, phone_action_pt: 32.0 }
+        if i == 0 { s.items.here = "" }
+        if i == 1 { s.items.busy = true }
+        if i == 2 { s.items.looking = true }
+        let v = ui.View<Msg> {}
+        shared_button(s, mut v, app.look.Ink {}, s.items.here == "local")
+        assert v.names == ["Save…"] && v.heights[0] >= 48.0
+        assert blocked_shared(s, true) && blocked_shared(s, false) == (i != 3)
+        if i == 3 {
+            assert v.actions == [Msg.Sharing { msg: .OpenShared { look: false } }]
+            s.words.os = .Ios
+            assert !blocked_shared(s, true)
+        } else { assert v.disabled == 1 && v.actions.is_empty() }
+    }
+}
+
+test "shared Move to checks the current sheet and destination before dismissing" {
+    let s = App { sheet_no: 3, sheet: .Items { sheet: .Move { id: "synthetic" } } }
+    dispatch_sheet_move(mut s, .MoveTo { id: "synthetic", folder: "Other", sheet_no: 2 })
+    dispatch_sheet_move(mut s, .MoveTo { id: "other", folder: "Other", sheet_no: 3 })
+    dispatch_sheet_move(mut s, .MoveTo { id: "synthetic", folder: "Removed", sheet_no: 3 })
+    dispatch_sheet_move(mut s, .MoveTo { id: "synthetic", folder: "Current", sheet_no: 3 })
+    s.active = false
+    dispatch_sheet_move(mut s, .MoveTo { id: "synthetic", folder: "Other", sheet_no: 3 })
+    s.active = true
+    assert s.sheet != .None && s.todo.is_empty()
+    s.sheet = .Items { sheet: .Rename { path: "Current" } }
+    dispatch_sheet_move(mut s, .MoveTo { id: "synthetic", folder: "Other", sheet_no: 3 })
+    assert s.sheet == (Sheet.Items { sheet: .Rename { path: "Current" } }) && s.todo.is_empty()
+    s.sheet = .Items { sheet: .Move { id: "synthetic" } }
+    dispatch_sheet_move(mut s, .MoveTo { id: "synthetic", folder: "Other", sheet_no: 3 })
+    dispatch_sheet_move(mut s, .MoveTo { id: "synthetic", folder: "Other", sheet_no: 3 })
+    assert s.sheet == .None && s.todo == [Task.Items { work: .Place { id: "synthetic", folder: "Other" } }]
+    let direct = App {}
+    dispatch_sheet_move(mut direct, .MoveTo { id: "synthetic", folder: "" })
+    assert direct.todo == [Task.Items { work: .Place { id: "synthetic", folder: "" } }]
 }

@@ -94,3 +94,17 @@ test "a new tap, navigation key or reader action beats pending scroll focus reco
         assert f.back.is_none() && f.had.is_none()
     }
 }
+
+test "an Up during reflow drops stale typing but keeps a queued scroll restore" {
+    let field = ui.Id { bits: 1 }
+    let before = Had { focus: field, typing: ui.android.TYPING_TEXT }
+    let f = Front { had: .Some(before) }
+    phone_release_focus(mut f, ui.engine.EV_RESIZE)
+    assert f.had.is_some()
+    phone_release_focus(mut f, ui.engine.EV_UP)
+    assert f.had.is_none()
+    f.had = .Some(before)
+    phone_touch_focus(mut f, ui.engine.EV_SCROLL, ui.Id { bits: 2 })
+    phone_release_focus(mut f, ui.engine.EV_UP)
+    assert f.had.is_some() && f.back == .Some(field)
+}

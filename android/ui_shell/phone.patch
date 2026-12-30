@@ -27,7 +27,7 @@ index 1c1a130..93ec534 100644
      MenuClosed
 +    PhonePaste
      RowShortcut { of: RowOf, source: ui.Id, x: f32, y: f32 }
-     RowPicked { of: RowOf, n: u64, name: str }
+     RowPicked { of: RowOf, n: u64, name: str, origin: Option<ui.Id> = .None }
 @@ -1183,4 +1184,5 @@
          }
          .MenuClosed => s.dismiss_menu(mut c),

@@ -163,3 +163,44 @@ test "Linux MJPEG preview clears its last frame after malformed camera data" {
         assert desk.with_mutex({ mut d => d.eye.preview.is_none() && d.eye.frame.is_none() })
     }
 }
+
+// Simulate teardown between worker turns without a device or real sleeps.
+// Taking the mutex here also checks that the waiter has let it go.
+layer ReopenClock(desk: std.sync.Shared<std.sync.Mutex<Desk>>, action: u64): std.sys.Clock {
+    fn now() -> u64 { 0 }
+    fn wall() -> std.time.Timestamp { std.time.Timestamp { ns: 0 } }
+    fn zone_offset(_t: std.time.Timestamp) -> i64 fails { std.sys.IoError } { 0 }
+    fn sleep(delay: std.time.Duration) {
+        assert delay.ns == 25000000
+        desk.with_mutex { mut d =>
+            d.last += 1
+            assert d.last <= 20
+            match action {
+                0 => finished_camera(mut d, 7, true),
+                1 => d.left.push(8),
+                2 => d.closing = true,
+                3 => { finished_camera(mut d, 7, true); d.eye = Feed { ticket: 9 } },
+                _ => ()
+            }
+        }
+    }
+}
+
+test "Linux camera reopens after release without waiting for an active stream or losing cancellation" {
+    for action in 0..9 {
+        let desk = std.sync.Shared.new_mutex<Desk>(Desk { eye: Feed { ticket: 7, started: true, stopping: action != 5 && action != 8 } })
+        defer std.sync.Shared.release_mutex<Desk>(move desk)
+        if action == 6 { desk.with_mutex { mut d => d.left.push(8) } }
+        if action == 7 { desk.with_mutex { mut d => d.closing = true } }
+        if action == 8 { desk.with_mutex { mut d => d.left.push(7) } }
+        let release = action == 0 || action == 8
+        provide { ReopenClock(desk, if action == 8 { 0 } else { action }) } {
+            assert reserve_camera(desk, 8) == release
+        }
+        desk.with_mutex { mut d =>
+            assert d.last == (if action == 4 { 20 } else if action >= 5 && action != 8 { 0 } else { 1 })
+            assert d.eye.ticket == (if release { 8 } else if action == 3 { 9 } else { 7 })
+            if release { assert watching(d, 8) && !d.eye.started }
+        }
+    }
+}

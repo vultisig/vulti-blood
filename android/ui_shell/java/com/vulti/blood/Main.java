@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 
@@ -31,6 +32,7 @@ public final class Main extends Activity {
         Phone.begin(this);
         System.loadLibrary("app");
         BloodView view = new BloodView(this, BloodView.Blending.SRGB);
+        Phone.protectReader(view);
         view.setId(1);
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         view.setInitialSnapshot((getNoBackupFilesDir().getPath() + "\n" + getResources().getConfiguration().getLocales().toLanguageTags()
@@ -54,6 +56,15 @@ public final class Main extends Activity {
     @Override public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
         Phone.appearance(findViewById(1), FillActivity.dark(this));
+    }
+
+    // Runs after Android and the focused view have declined the shortcut.
+    @Override public boolean onKeyShortcut(int key, KeyEvent event) {
+        if (super.onKeyShortcut(key, event)) return true;
+        return key == KeyEvent.KEYCODE_F && event.getAction() == KeyEvent.ACTION_DOWN &&
+                event.getRepeatCount() == 0 && !event.isCanceled() &&
+                (event.hasModifiers(KeyEvent.META_CTRL_ON) || event.hasModifiers(KeyEvent.META_META_ON)) &&
+                shown && Phone.hosts(this) && hasWindowFocus() && !isFinishing() && !isDestroyed() && Phone.tell(Phone.FIND);
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); takes(i); }

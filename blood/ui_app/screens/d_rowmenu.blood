@@ -3,7 +3,7 @@
 namespace app
 
 /// Whose menu it is.
-@derive(Eq) pub enum RowOf { Entry { id: str }, Folder { path: str } }
+@derive(Eq) pub enum RowOf { Entry { id: str, site: Option<ui.Id> = .None }, Folder { path: str } }
 
 pub struct Rows {
     /// The menu that is open, and where it was asked for.
@@ -13,6 +13,8 @@ pub struct Rows {
     y: f32 = 0.0
     /// The entry that is carried, "" for none, and where the pointer is.
     carry: str = ""
+    /// Desktop drag origin. The toolkit delivers the drop before releasing the pointer.
+    drag_origin: Option<(u64, u64, u64)> = .None
     at_x: f32 = 0.0
     at_y: f32 = 0.0
     /// The folder it is over.
@@ -39,15 +41,43 @@ const DRAG_FROM: f32 = 4.0
 fn pulled(e: ui.DragEvent) -> bool { std.f32.abs(e.dx) + std.f32.abs(e.dy) > DRAG_FROM }
 const CARRIED: str = "vulti-file:"
 
+// An entry can be on both the list and a site's Accounts page. Keep
+// that distinction on the event even when navigation precedes redraw.
+fn App.row_site(s: App) -> Option<ui.Id> {
+    if (s.words.os.phone() || s.words.os.desktop()) && !s.path.is_empty() && s.path[s.path.len() - 1] is .Site { name } {
+        return .Some(ui.key("accounts").child(name))
+    }
+    .None
+}
+
+fn App.row_owner(s: App, of: RowOf) -> bool {
+    if !s.words.os.phone() && !s.words.os.desktop() { return true }
+    if of is .Entry { site, .. } { return site == s.row_site() }
+    s.path.is_empty()
+}
+
+fn App.phone_hold(s: App) -> bool {
+    s.items.rows.menu.is_none() && !s.row_menu_blocked()
+}
+
 // Dispatch can follow a redraw. A row behind a modal must not receive
 // the earlier keyboard, pointer or accessibility request.
 fn App.row_menu_blocked(s: App) -> bool {
     if s.sheet != .None || s.menu != 0 { return true }
-    s.words.os.desktop() && (s.screen != .Unlocked || s.sheet_page().is_some() ||
+    // Only the list and the site's Accounts page own in-app row menus.
+    if s.words.os.phone() && !s.open.there() { return true }
+    if s.words.os.phone() || s.words.os.desktop() {
+        if s.items.rows.menu is .Some(of) && !s.row_owner(of) { return true }
+        if !s.path.is_empty() && !(s.path[s.path.len() - 1] is .Site { .. }) { return true }
+    }
+    (s.words.os.desktop() || s.words.os.phone()) && (!s.window || s.big || s.in_flow() ||
+        s.screen != .Unlocked || s.sheet_page().is_some() ||
         s.items.eye.sheet().is_some() || s.asked_over())
 }
 
 fn App.dismiss_menu(mut s: App, mut c: ui.Cmds<Msg>) {
+    if !s.list_back.is_none() && s.list_menu_ready(s.menu) { c.focus(s.list_back) }
+    s.list_back = ui.Id.none()
     let back = s.items.rows.back
     if s.items.rows.menu.is_some() && !back.is_none() && !s.row_menu_blocked() { c.focus(back) }
     s.items.rows.back = ui.Id.none()
@@ -55,10 +85,24 @@ fn App.dismiss_menu(mut s: App, mut c: ui.Cmds<Msg>) {
     s.menu = 0
 }
 
+// The explorer may refresh or be covered between pointer motion and
+// release. Check both ends against the displayed slice, including Up.
+fn App.carry_target(s: App, i: u64, path: str) -> bool {
+    if !s.files_exposed() || s.items.busy || s.items.picking { return false }
+    let t = s.items.tree
+    let p = file_slice(t.folders.len(), t.files.len(), s.items.file_batch)
+    let here = false
+    for n in p.file_start..p.file_end { if t.files[n] == i { here = true; break } }
+    if !here || (!path.is_empty() && !t.all.contains(path)) { return false }
+    if !s.items.folder.is_empty() && app.b.parent(s.items.folder) == path { return true }
+    for n in p.folder_start..p.folder_end { if t.folders[n].0 == path { return true } }
+    false
+}
+
 fn on_row(mut s: App, move msg: RowMsg) {
     match move msg {
         .Open { of, x, y } => {
-            if s.row_menu_blocked() || (s.words.os.desktop() && s.items.rows.menu.is_some()) { return }
+            if s.row_menu_blocked() || !s.row_owner(of) || (s.words.os.desktop() && s.items.rows.menu.is_some()) { return }
             s.items.rows.back = ui.Id.none()
             s.items.rows.menu = .Some(of)
             s.items.rows.x = x
@@ -70,18 +114,73 @@ fn on_row(mut s: App, move msg: RowMsg) {
         .Carry { id, x, y } => {
             // One at a time: what is held stays what is let go.
             if !s.items.rows.carry.is_empty() && s.items.rows.carry != id { return }
-            if s.entry(id) is .Some(i) { if folder_of(s.open.contents.entries[i]).is_some() { s.items.rows.carry = id; s.items.rows.at_x = x; s.items.rows.at_y = y } }
+            let .Some(i) = s.entry(id) else { return }
+            if folder_of(s.open.contents.entries[i]).is_none() { return }
+            if s.words.os.desktop() && s.items.rows.carry.is_empty() {
+                if !s.files_exposed() || s.items.busy || s.items.picking { return }
+                s.items.rows.drag_origin = .Some((s.opened_n, s.open.contents.entries[i].updated_at, s.items.file_revision))
+            }
+            s.items.rows.carry = id; s.items.rows.at_x = x; s.items.rows.at_y = y
         }
         .Over { path } => s.items.rows.over = path
         .Drop { item, path } => {
             s.items.rows.over = .None
             let id = if item.starts_with(CARRIED) { item[CARRIED.len()..].clone() } else { "" }
             let .Some(i) = s.entry(id) else { return }
+            if s.words.os.desktop() {
+                let origin = std.mem.replace(mut s.items.rows.drag_origin, .None)
+                if id != s.items.rows.carry || origin != .Some((s.opened_n, s.open.contents.entries[i].updated_at, s.items.file_revision)) ||
+                    !s.carry_target(i, path) { return }
+            }
             let .Some(was) = folder_of(s.open.contents.entries[i]) else { return }
             if was != path { s.todo.push(.Items { work: .Place { id, folder: path } }) }
         }
-        .End => { s.items.rows.carry = ""; s.items.rows.over = .None }
+        .End => { s.items.rows.carry = ""; s.items.rows.drag_origin = .None; s.items.rows.over = .None }
     }
+}
+
+pub struct FolderMove { path: str, parent: str, revision: u64, opening: u64, version: u64 }
+
+fn App.visible_folder(s: App, path: str) -> bool {
+    if path.is_empty() || !s.items.files || s.items.tree.found { return false }
+    let t = s.items.tree
+    let p = file_slice(t.folders.len(), t.files.len(), s.items.file_batch)
+    for i in p.folder_start..p.folder_end { if t.folders[i].0 == path { return true } }
+    false
+}
+
+// A folder cannot be placed inside itself or any of its descendants.
+fn folder_parent(path: str, parent: str) -> bool {
+    parent != path && !parent.starts_with("$path/") && parent != app.b.parent(path)
+}
+
+fn App.folder_move_ready(s: App, r: FolderMove) -> bool {
+    if !(s.words.os.desktop() || s.words.os.phone()) || !s.files_in_front() ||
+        !s.items.rows.carry.is_empty() || s.items.busy || s.items.picking ||
+        s.items.file_revision != r.revision || s.opened_n != r.opening || s.open.version != r.version ||
+        !s.visible_folder(r.path) || !folder_parent(r.path, r.parent) { return false }
+    let all = s.items.tree.all
+    all.contains(r.path) && (r.parent.is_empty() || all.contains(r.parent)) &&
+        !all.contains(app.b.under(r.parent, app.b.leaf(r.path)))
+}
+
+fn folder_targets(s: App, path: str) -> Vec<Choice> {
+    if !(s.words.os.desktop() || s.words.os.phone()) || !s.visible_folder(path) { return [] }
+    let taken: std.Set<str> = std.Set.new()
+    for p in s.items.tree.all { let _ = taken.insert(p.clone()) }
+    if !taken.contains(path) { return [] }
+    let out: Vec<Choice> = []
+    let any = false
+    let leaf = app.b.leaf(path)
+    // Root first, then the same order as Move to for files.
+    for i in 0..(s.items.tree.all.len() + 1) {
+        let parent = if i == 0 { "" } else { s.items.tree.all[i - 1].clone() }
+        let on = folder_parent(path, parent) && !taken.contains(app.b.under(parent, leaf))
+        if on { any = true }
+        let request = FolderMove { path: path.clone(), parent: parent.clone(), revision: s.items.file_revision, opening: s.opened_n, version: s.open.version }
+        out.push(Choice { name: if i == 0 { s.t("Files") } else { parent.clone() }, on, msg: .Some(.Items { msg: .MoveFolder { request } }) })
+    }
+    if any { out } else { [] }
 }
 
 /// What the open menu has.
@@ -92,8 +191,10 @@ pub fn row_choices(s: App) -> Vec<Choice> {
         .Folder { path } => {
             out.push(Choice { name: s.t("Rename…"), msg: .Some(.Items { msg: .Ask { sheet: .Rename { path: path.clone() } } }) })
             out.push(Choice { name: s.t("Delete"), msg: .Some(.Items { msg: .Ask { sheet: .AskFolder { path: path.clone() } } }) })
+            let to = folder_targets(s, path)
+            if !to.is_empty() { out.push(Choice { name: s.t("Move to"), more: to }) }
         }
-        .Entry { id } => {
+        .Entry { id, .. } => {
             let .Some(i) = s.entry(id) else { return out }
             // Neither while its kind is on in Settings, Sharing: it is shared anyway.
             if s.sharing.given is .Some(g) { if g.kinds.lookup(id) is .Some(kind) {
@@ -134,26 +235,60 @@ pub fn row_shell<Win>(s: App, mut sh: ui.app.Shell<Win, Msg>) {
 
 /// Both commands belong to the row button that owns focus, never to the window.
 fn row_commands(mut v: ui.View<Msg>, os: app.os.Os, of: RowOf, x: f32, y: f32) {
-    let open = Msg.Items { msg: .Row { msg: .Open { of: of.clone(), x, y } } }
     if os.desktop() {
         let source = v.last_id()
         v.on_key(.F { n: 10 }, ui.Mods { shift: true }, .RowShortcut { of: of.clone(), source, x, y })
+        v.on_action(ui.ACT_SHOW_MENU, .RowShortcut { of: of.clone(), source, x, y })
+    } else {
+        v.on_action(ui.ACT_SHOW_MENU, .Items { msg: .Row { msg: .Open { of: of.clone(), x, y } } })
     }
-    v.on_action(ui.ACT_SHOW_MENU, move open)
 }
+
+// Touch pans and wheel events share a route. Files, Accounts and Get
+// have their own scroll views. Preserve the existing native Mac path.
+fn wheel_to_list(os: app.os.Os, of_list: bool) -> bool { of_list || os == .Mac }
 
 /// The right button, immediately after the row's container.
 @inline
-fn row_hears(mut v: ui.View<Msg>, of: RowOf, folder: Option<str>) {
-    v.on_input { move e =>
-        match move e.kind {
-            .Down { button: .Right, .. } => ui.Reply.Send(.Items { msg: .Row { msg: .Open { of: of.clone(), x: e.rect.x + e.x, y: e.rect.y + e.y } } })
-            .Wheel { dy, .. } => if folder.is_none() { ui.Reply.Send(.Wheel { dy }) } else { ui.Reply.Pass }
-            k => folder_hears(k, folder)
-        }
-    }
+fn row_hears(mut v: ui.View<Msg>, of: RowOf, folder: Option<str>, list_wheel: bool) {
+    v.on_input { move e => row_event(move e, of, folder, list_wheel) }
     v.no_tab_stop()
 }
+
+fn row_event(move e: ui.InputEvent, of: RowOf, folder: Option<str>, list_wheel: bool) -> ui.Reply<Msg> {
+    match move e.kind {
+        .Down { button: .Right, .. } => ui.Reply.Send(.Items { msg: .Row { msg: .Open { of: of.clone(), x: e.rect.x + e.x, y: e.rect.y + e.y } } })
+        .Wheel { dy, .. } => if list_wheel && folder.is_none() { ui.Reply.Send(.Wheel { dy }) } else { ui.Reply.Pass }
+        k => folder_hears(k, folder)
+    }
+}
+
+// Only the focused Files button emits a navigation message. Avoid six
+// extra key bindings per row when there are hundreds of rows.
+fn file_event(move e: ui.InputEvent, of: RowOf, revision: u64) -> ui.Reply<Msg> {
+    if e.kind is .Key { key, .. } {
+        if e.mods.cmd || e.mods.ctrl || e.mods.shift || e.mods.opt { return .Pass }
+        for (k, to) in KEYS {
+            if k == key { return .Send(.Items { msg: .FileHop { revision, of: of.clone(), to } }) }
+        }
+        return .Pass
+    }
+    row_event(move e, of, if of is .Folder { path } { .Some(path.clone()) } else { .None }, false)
+}
+// An external file is offered to the innermost input handler first.
+// Take it once on the folder button. Everything else still bubbles.
+fn desktop_file_event(move e: ui.InputEvent, of: RowOf, revision: u64, opening: u64) -> ui.Reply<Msg> {
+    if of is .Folder { path } {
+        match e.kind {
+            .FilesOver => return .Send(.Items { msg: .FolderHover { path: path.clone(), on: true } }),
+            .FilesLeave => return .Send(.Items { msg: .FolderHover { path: path.clone(), on: false } }),
+            .FilesDropped { paths } => return .Send(.Items { msg: .DropInto { paths: paths.clone(), target: FolderDrop { path: path.clone(), revision, opening } } }),
+            _ => ()
+        }
+    }
+    file_event(move e, of, revision)
+}
+
 /// A carried file over a folder's row, or let go on it.
 fn folder_hears(k: ui.InputKind, folder: Option<str>) -> ui.Reply<Msg> {
     let .Some(path) = folder else { return .Pass }
@@ -173,7 +308,12 @@ fn menu_row(s: App, mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.loo
         let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(app.look.row_press(c)) })
         v.button_box("do", said, .Fill, .Fill, st, msg.clone())
         row_commands(mut v, s.words.os, of, s.w / 2.0, s.h / 3.0)
-        if of is .Entry { id } {
+        if s.words.os.desktop() { v.on_input { move e => desktop_file_event(move e, of, s.items.file_revision, s.opened_n) } }
+        else if s.words.os == .Android {
+            // Keep touch, scrolling and drag on their original mobile paths.
+            v.on_input { move e => if e.kind is .Key { .. } { file_event(move e, of, s.items.file_revision) } else { .Pass } }
+        }
+        if of is .Entry { id, .. } {
             v.on_drag { e => match e.kind {
                 .Move => if pulled(e) { .Some(Msg.Items { msg: .Row { msg: .Carry { id: id.clone(), x: e.x, y: e.y } } }) } else { .None }
                 .End => .Some(if s.items.rows.carry.is_empty() && !pulled(e) { msg.clone() } else { Msg.Items { msg: .Row { msg: .End } } })
@@ -183,7 +323,7 @@ fn menu_row(s: App, mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.loo
         }
         v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center }) { mut v => body(mut v) }
     }
-    row_hears(mut v, of, if of is .Folder { path } { .Some(path.clone()) } else { .None })
+    row_hears(mut v, of, if of is .Folder { path } { .Some(path.clone()) } else { .None }, wheel_to_list(s.words.os, false))
 }
 
 /// What is carried, at the pointer: its sign and its name (853 to 857). It is in nobody's way: what lies under it is what it is over.

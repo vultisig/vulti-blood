@@ -1,0 +1,11 @@
+Package {
+    name: "restart"
+    entry: "restart.main"
+    caps: [.Scheduler, .Clock, .Stdio]
+    deps: [
+        Dep { name: "iroh_node", source: .Path { path: "../node" }, caps: [.Clock] }
+        Dep { name: "iroh_stream", source: .Path { path: "../stream" }, caps: [.Clock] }
+        Dep { name: "iroh_server", source: .Path { path: "../server" }, caps: [.Clock, .Scheduler] }
+        Dep { name: "app", source: .Path { path: "../app" }, caps: [] }
+    ]
+}

@@ -23,3 +23,25 @@ for (const width of [390, 0, 16, 23, 24, 390, 1440]) {
   assert.equal(calls.length, width <= 24 ? 0 : Object.keys(all).length)
 }
 console.log('All screen sizes remain valid through collapse and restore')
+
+// The worker paints once at scale 1 before a resize can arrive. Match the
+// backing store to the logical device at transfer, including on reopen.
+const fresh = source.slice(source.indexOf('function fresh(id) {'), source.indexOf('async function open()'))
+const create = vm.runInNewContext(sizes + '\n' + fresh + '\nfresh', {
+  all: {}, small, remote: () => ({}), $: () => ({ querySelector: () => ({ replaceWith() {} }) }),
+  document: { createElement: () => ({
+    width: 300, height: 150,
+    transferControlToOffscreen() { return [this.width, this.height] }
+  }) }
+})
+for (const mobile of [false, true]) {
+  small.matches = mobile
+  for (const [id, width, height] of [
+    ['fill', 380, 320], ['help', mobile ? 380 : 640, mobile ? 520 : 560],
+    ['laptop', mobile ? 460 : 820, mobile ? 660 : 620],
+    ['phone', 390, 760], ['phone2', 390, 760], ['watch', 198, 242]
+  ]) {
+    assert.deepEqual(create(id), [width, height], id + ' first paint')
+  }
+}
+console.log('All six canvases start at their logical sizes at both breakpoints')

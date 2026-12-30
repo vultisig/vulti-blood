@@ -35,12 +35,38 @@ export function around(x) {
   // ---- a row's menu: what is in it the app says (`row_choices`)
   function menu(d, m) {
     const had = d.box.querySelector('.rowmenu'), key = m.menu && JSON.stringify([m.menu, m.lines])
-    if (had && had.dataset.key === key) return
+    if (!had && !m.menu) return
+    const size = d.screen.clientWidth + 'x' + d.screen.clientHeight
     const mine = had?.contains(document.activeElement)
+    // Expanding a folder list changes both dimensions of the popup.
+    // Reveal only its active item, without scrolling the surrounding page.
+    const place = box => {
+      box.dataset.size = size
+      const k = z(d)
+      box.style.left = Math.max(4, Math.min(m.menu.x * k, d.screen.clientWidth - box.offsetWidth - 4)) + 'px'
+      box.style.top = Math.max(4, Math.min(m.menu.y * k, d.screen.clientHeight - box.offsetHeight - 4)) + 'px'
+    }
+    const reveal = (box, b) => {
+      if (!b) return
+      if (b.offsetTop < box.scrollTop) box.scrollTop = b.offsetTop
+      else if (b.offsetTop + b.offsetHeight > box.scrollTop + box.clientHeight)
+        box.scrollTop = b.offsetTop + b.offsetHeight - box.clientHeight
+    }
+    if (had && had.dataset.key === key) {
+      if (had.dataset.size !== size) {
+        place(had)
+        if (mine) reveal(had, document.activeElement)
+      }
+      return
+    }
     had?.remove()
     if (!m.menu) { if (mine) back(d); return }
     const box = make('div', { className: 'rowmenu' }), items = []
     box.dataset.key = key; box.setAttribute('role', 'menu')
+    const focus = b => {
+      b?.focus({ preventScroll: true })
+      reveal(box, b)
+    }
     const gone = (line, more) => { box.remove(); if (d.has) d.has.menu = null; back(d); d.pick(line, more) }
     const line = (l, parent) => { const b = button(l.name, () => gone(l.line, l.more), { disabled: !l.on, tabIndex: -1 }); b.setAttribute('role', 'menuitem'); items.push(b); parent.append(b); return b }
     for (const l of m.lines.filter(l => l.more < 0)) {
@@ -49,21 +75,33 @@ export function around(x) {
       const sub = make('div', { hidden: true, className: 'sub' }), b = line({ ...l, on: true }, box)
       sub.setAttribute('role', 'group'); sub.setAttribute('aria-label', l.name)
       b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false')
-      b.onclick = () => { sub.hidden = !sub.hidden; b.setAttribute('aria-expanded', String(!sub.hidden)); box.scrollTop = box.scrollHeight; if (!sub.hidden) sub.querySelector('button:enabled')?.focus({ preventScroll: true }) }
+      b.onclick = () => {
+        sub.hidden = !sub.hidden
+        b.setAttribute('aria-expanded', String(!sub.hidden))
+        place(box)
+        focus(sub.hidden ? b : sub.querySelector('button:enabled') || b)
+      }
       for (const u of under) line(u, sub)
       box.append(sub)
     }
     box.onkeydown = e => {
-      const at = items.filter(b => !b.disabled && b.offsetParent), i = at.indexOf(document.activeElement)
-      if (e.key === 'Escape' || e.key === 'Tab') gone(-1, -1); else if (e.key === 'ArrowDown') at[(i + 1) % at.length]?.focus(); else if (e.key === 'ArrowUp') at[(i - 1 + at.length) % at.length]?.focus(); else return
+      const active = document.activeElement, sub = active.closest('.sub')
+      const at = items.filter(b => !b.disabled && b.offsetParent && b.parentElement === (sub || box))
+      const i = at.indexOf(active)
+      if (sub && (e.key === 'ArrowLeft' || e.key === 'Escape')) sub.previousElementSibling.click()
+      else if (e.key === 'ArrowRight' && active.getAttribute('aria-expanded') === 'false') active.click()
+      else if (e.key === 'Escape' || e.key === 'Tab') gone(-1, -1)
+      else if (e.key === 'Home') focus(at[0])
+      else if (e.key === 'End') focus(at[at.length - 1])
+      else if (e.key === 'ArrowDown') focus(at[(i + 1) % at.length])
+      else if (e.key === 'ArrowUp') focus(at[(i - 1 + at.length) % at.length])
+      else return
       e.preventDefault(); e.stopPropagation()
     }
     box.onpointerdown = e => e.stopPropagation()
     d.screen.append(box)
-    const k = z(d)
-    box.style.left = Math.max(4, Math.min(m.menu.x * k, d.screen.clientWidth - box.offsetWidth - 4)) + 'px'
-    box.style.top = Math.max(4, Math.min(m.menu.y * k, d.screen.clientHeight - box.offsetHeight - 4)) + 'px'
-    items.find(b => !b.disabled)?.focus({ preventScroll: true })
+    place(box)
+    focus(items.find(b => !b.disabled && b.offsetParent))
     tell('Menu: ' + m.lines.filter(l => l.more < 0).map(l => l.name).join(', '))
   }
 
