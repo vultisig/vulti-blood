@@ -416,6 +416,40 @@ test "a row's menu: Move to with the folder it is in shut, Share when others may
     }
 }
 
+test "desktop file drag needs the original file and a visible folder on release" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        assert w.press("Files") == ""
+        w.settle()
+        let item = "vulti-file:0b0b0b02"
+        for os in [app.os.Os.Linux, .Windows] {
+            w.s.words.os = os
+            row(mut w, .Drop { item: item.clone(), path: "Taxes" })
+            assert w.s.todo.is_empty()
+            for stale in 0..5 {
+                row(mut w, .Carry { id: "0b0b0b02", x: 1.0, y: 2.0 })
+                assert w.s.items.rows.carry == "0b0b0b02"
+                if stale == 0 { app.first_files(mut w.s.items) }
+                if stale == 1 { w.s.path = [.Settings] }
+                if stale == 2 { row(mut w, .End) }
+                let path = if stale == 3 { "Taxes/2025" } else { "Taxes" }
+                row(mut w, .Drop { item: item.clone(), path: path.clone() })
+                row(mut w, .Drop { item: item.clone(), path: path.clone() })
+                if stale == 4 {
+                    let .Items { work: .Place { id, folder } } = w.s.todo.pop() ?? { assert false; return } else { assert false; return }
+                    assert id == "0b0b0b02" && folder == "Taxes"
+                }
+                assert w.s.todo.is_empty()
+                w.s.path = []
+                row(mut w, .End)
+            }
+        }
+        w.s.close()
+    }
+}
+
 test "a file dragged onto a folder, and onto the way up: the folder lights up, the file goes there and nowhere else; a login is not dragged" {
     let b = app.items_tests.bench()?
     defer b.end()

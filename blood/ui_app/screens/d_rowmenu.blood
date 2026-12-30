@@ -13,6 +13,8 @@ pub struct Rows {
     y: f32 = 0.0
     /// The entry that is carried, "" for none, and where the pointer is.
     carry: str = ""
+    /// Desktop drag origin. The toolkit delivers the drop before releasing the pointer.
+    drag_origin: Option<(u64, u64, u64)> = .None
     at_x: f32 = 0.0
     at_y: f32 = 0.0
     /// The folder it is over.
@@ -83,6 +85,20 @@ fn App.dismiss_menu(mut s: App, mut c: ui.Cmds<Msg>) {
     s.menu = 0
 }
 
+// The explorer may refresh or be covered between pointer motion and
+// release. Check both ends against the displayed slice, including Up.
+fn App.carry_target(s: App, i: u64, path: str) -> bool {
+    if !s.files_exposed() || s.items.busy || s.items.picking { return false }
+    let t = s.items.tree
+    let p = file_slice(t.folders.len(), t.files.len(), s.items.file_batch)
+    let here = false
+    for n in p.file_start..p.file_end { if t.files[n] == i { here = true; break } }
+    if !here || (!path.is_empty() && !t.all.contains(path)) { return false }
+    if !s.items.folder.is_empty() && app.b.parent(s.items.folder) == path { return true }
+    for n in p.folder_start..p.folder_end { if t.folders[n].0 == path { return true } }
+    false
+}
+
 fn on_row(mut s: App, move msg: RowMsg) {
     match move msg {
         .Open { of, x, y } => {
@@ -98,17 +114,28 @@ fn on_row(mut s: App, move msg: RowMsg) {
         .Carry { id, x, y } => {
             // One at a time: what is held stays what is let go.
             if !s.items.rows.carry.is_empty() && s.items.rows.carry != id { return }
-            if s.entry(id) is .Some(i) { if folder_of(s.open.contents.entries[i]).is_some() { s.items.rows.carry = id; s.items.rows.at_x = x; s.items.rows.at_y = y } }
+            let .Some(i) = s.entry(id) else { return }
+            if folder_of(s.open.contents.entries[i]).is_none() { return }
+            if s.words.os.desktop() && s.items.rows.carry.is_empty() {
+                if !s.files_exposed() || s.items.busy || s.items.picking { return }
+                s.items.rows.drag_origin = .Some((s.opened_n, s.open.contents.entries[i].updated_at, s.items.file_revision))
+            }
+            s.items.rows.carry = id; s.items.rows.at_x = x; s.items.rows.at_y = y
         }
         .Over { path } => s.items.rows.over = path
         .Drop { item, path } => {
             s.items.rows.over = .None
             let id = if item.starts_with(CARRIED) { item[CARRIED.len()..].clone() } else { "" }
             let .Some(i) = s.entry(id) else { return }
+            if s.words.os.desktop() {
+                let origin = std.mem.replace(mut s.items.rows.drag_origin, .None)
+                if id != s.items.rows.carry || origin != .Some((s.opened_n, s.open.contents.entries[i].updated_at, s.items.file_revision)) ||
+                    !s.carry_target(i, path) { return }
+            }
             let .Some(was) = folder_of(s.open.contents.entries[i]) else { return }
             if was != path { s.todo.push(.Items { work: .Place { id, folder: path } }) }
         }
-        .End => { s.items.rows.carry = ""; s.items.rows.over = .None }
+        .End => { s.items.rows.carry = ""; s.items.rows.drag_origin = .None; s.items.rows.over = .None }
     }
 }
 
