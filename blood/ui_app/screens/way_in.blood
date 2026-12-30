@@ -480,8 +480,10 @@ fn setup_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
     }
     v.col("next",ui.Box { w: .Fixed { pt: width } }) { mut v =>
-        v.button_box("go",s.t("Continue"),.Fill,.Fixed { pt: if compact { 46.0 } else { 52.0 } },v.style(ui.Style {
-            corners: .Capsule, bg: .Some(c.primary), color: .Some(c.on_primary), font: app.look.font_at(if s.words.os.phone() { 13.0 } else { 16.0 },ui.FACE_SEMIBOLD,.Center), pressed_opacity: .Some(0.8)
+        let (high, pt): (f32, f32) = (if compact { 46.0 } else { 52.0 }, if s.words.os.phone() { 13.0 } else { 16.0 })
+        v.button_box("go",s.t("Continue"),.Fill,.Fixed { pt: high },v.style(ui.Style {
+            corners: .Capsule, bg: .Some(c.primary), color: .Some(c.on_primary), font: app.look.font_at(pt,ui.FACE_SEMIBOLD,.Center), pressed_opacity: .Some(0.8)
+            pad: ui.Insets.xy(0.0,(high-app.look.line_of(pt))/2.0)
         }),.Setup { devices: s.setup_choice })
     }
 }
