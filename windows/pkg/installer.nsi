@@ -174,7 +174,7 @@ Section "Uninstall"
     Delete "$INSTDIR\THIRD-PARTY-NOTICES.md"
     Delete "$INSTDIR\vulti.ico"
     Delete "$INSTDIR\uninstall.exe"
-    RMDir "$INSTDIR"
+    RMDir /REBOOTOK "$INSTDIR"   ; with a helper still open: at the next restart, as its file; one that holds a person's own file stays
     Delete "$SMPROGRAMS\${NAME}.lnk"
     Delete "$DESKTOP\${NAME}.lnk"
     DeleteRegKey HKCU "${KEEP}"

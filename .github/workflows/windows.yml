@@ -82,8 +82,8 @@ jobs:
       - { name: "Pictures, codes in photos, PDF", if: "!cancelled()", run: 'checks/windows/runner.sh $P pictures' }
       - { name: A page of the web, if: "!cancelled()", run: 'checks/windows/runner.sh $P web' }
       - { name: The app's scripts, if: "!cancelled()", run: 'checks/windows/runner.sh $P walk' }
-      - { name: The installer, if: "!cancelled()", run: 'checks/windows/runner.sh $P installer' }
       - { name: The MSI, if: "!cancelled()", run: 'checks/windows/runner.sh $P msi' }
+      - { name: The installer, if: "!cancelled()", run: 'checks/windows/runner.sh $P installer' }
       - { name: The browsers, if: "!cancelled()", run: 'checks/windows/runner.sh $P browsers' }
       - { name: A login filled by the app itself, if: "!cancelled()", run: 'checks/windows/runner.sh $P fill' }
       - { name: A disk that never answers, if: "!cancelled()", run: 'checks/windows/runner.sh $P never' }
