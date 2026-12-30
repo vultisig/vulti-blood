@@ -271,7 +271,7 @@ fn App.hand_out(mut s: App) needs { Worker } {
     for j in move std.mem.replace(mut s.jobs, []) {
         let (id, job) = move j
         // What a disk that does not answer still has could go over what these write.
-        if stuck && !(job is .End { .. }) { s.jobs.push((id, move job)); continue }
+        if !app.patient.dispatch(stuck, job is .End { .. }) { s.jobs.push((id, move job)); continue }
         s.out += 1
         Worker.start(id, move job)
     }

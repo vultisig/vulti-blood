@@ -1,0 +1,20 @@
+goal vproof.ready.returns_31 {
+    intro n limit ack;
+    cases ack { none => intros; auto, some prior => intros; auto }
+}
+goal vproof.ready.returns_34 {
+    intro n limit ack;
+    cases ack { none => intros; auto, some prior => intros; auto }
+}
+goal vproof.ready.returns_37 {
+    intro n limit ack;
+    cases ack { none => intros; auto, some prior => intros; auto }
+}
+goal vproof.ready.returns_40 {
+    intro n limit ack;
+    cases ack { none => intros; auto, some prior => intros; auto }
+}
+goal vproof.ready.returns_42 {
+    intro n limit ack;
+    cases ack { none => intros; auto, some prior => intros; auto }
+}

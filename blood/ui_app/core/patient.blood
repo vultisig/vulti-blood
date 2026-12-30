@@ -2,8 +2,8 @@
 // save has the open vault. So each job's thread has the disk's calls made by a thread of its own, which holds a file's name and its sealed bytes and
 // nothing else. A job that is given up (`Late`) is refused by its disk from there on, as by a full one: it ends, and what it had is wiped.
 //
-// The call that is out may still go through, long after. Until it has come back nothing else is begun (`App.hand_out`): what was saved in the meantime would
-// be put back by it.
+// The call that is out may still go through, long after. Once App.hand_out observes this it holds new disk work until the call returns.
+// Jobs already handed to workers are outside this check.
 namespace app.patient
 
 /// Shared by the window's thread, which gives up, and the jobs' threads.
@@ -46,6 +46,46 @@ struct State {
     /// And its last call is still out: counted in `Late.out`.
     away: bool = false
 }
+
+// A request number is never reused. Zero is reserved for refusal and Free.
+fn claim(mut s: State, gone: bool) -> u64 {
+    if gone || s.asked != s.back || s.asked == 18446744073709551615 { s.over = true }
+    if s.over { return 0 }
+    s.asked += 1
+    s.asked
+}
+
+// Called under the desk lock. Only the first timeout before completion
+// registers a pending call with the shared counter.
+fn abandon(mut s: State, n: u64) -> bool {
+    s.over = true
+    if s.back >= n || s.away { return false }
+    s.away = true
+    true
+}
+
+fn complete(mut s: State, n: u64) -> bool {
+    s.back = n
+    let was = s.away
+    s.away = false
+    was
+}
+
+fn begin_job(mut s: State, id: u64) {
+    s.job = id
+    s.over = if s.back == s.asked { false } else { true }
+}
+
+// The caller holds both the desk lock and the shared Late lock.
+fn account(count: u64, before: bool, after: bool) -> u64 {
+    if before == after { return count }
+    if after { return count + 1 }
+    count - 1
+}
+
+// Cleanup may proceed while a timed-out call still owns sealed bytes.
+pub fn dispatch(stuck: bool, ending: bool) -> bool { !stuck || ending }
+
 pub fn Desk.new() -> Desk { Desk { calls: std.sync.Channel.new<(u64, Call)>(0), said: std.sync.Channel.new<(u64, Said)>(0), state: std.sync.Shared.new_mutex<State>(State {}) } }
 pub fn Desk.close(d: Desk) { std.sync.Channel.close(d.calls) }
 pub fn Desk.release(move d: Desk) {
@@ -62,7 +102,7 @@ pub fn Desk.begins(d: Desk, id: u64, dry: bool) {
         if dry || home { break }
         if (try d.said.recv()) is .Err(_) { break }
     }
-    d.state.with_mutex { mut s => s.job = id; s.over = s.back != s.asked }
+    d.state.with_mutex { mut s => begin_job(mut s, id) }
 }
 
 /// How often a job that waits looks whether it is given up.
@@ -71,7 +111,7 @@ const LOOK: u64 = 100000000
 fn ask(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>, move call: Call) -> Said {
     let job = d.state.with_mutex { mut s => s.job }
     let gone = l.with_mutex { mut x => x.jobs.contains(job) }
-    let n = d.state.with_mutex { mut s => if gone { s.over = true }; if s.over { 0 } else { s.asked += 1; s.asked } }
+    let n = d.state.with_mutex { mut s => claim(mut s, gone) }
     if n == 0 { return .Never }
     if (move d.calls.try_send(move (n, move call))) is .Err(_) { return .Never }
     loop {
@@ -83,7 +123,10 @@ fn ask(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>, move call: Call) -> Sa
                 let given = l.with_mutex { mut x => x.jobs.contains(job) }
                 if !given { continue }
                 // It may have come back in this moment: then its answer lies there, and is taken.
-                let out = d.state.with_mutex { mut s => s.over = true; if s.back < n { s.away = true; l.with_mutex { mut x => x.out += 1 }; true } else { false } }
+                let out = d.state.with_mutex { mut s =>
+                    if abandon(mut s, n) { l.with_mutex { mut x => x.out = account(x.out, false, true) } }
+                    s.away
+                }
                 if out { return .Never }
             }
         }
@@ -179,7 +222,10 @@ fn plain(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>, n: u64, move call: C
 
 /// The call `n` came back. Whether the job that made it was given up.
 fn came(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>, n: u64, move said: Said) -> bool {
-    let over = d.state.with_mutex { mut s => s.back = n; let was = s.away; if was { s.away = false; l.with_mutex { mut x => x.out -= 1 } }; s.over }
+    let over = d.state.with_mutex { mut s =>
+        if complete(mut s, n) { l.with_mutex { mut x => x.out = account(x.out, true, false) } }
+        s.over
+    }
     let _ = d.said.try_send(move (n, move said))
     over
 }

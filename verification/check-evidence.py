@@ -39,7 +39,7 @@ network=(here/'network/regression.log').read_text().splitlines()
 require(network[-1:]==['ok listed=0 picked=907 executed=907 passed=907 failed=0 skipped=0 refused=0'],
         'Missing or incomplete network regression run')
 ui=(certs/'concurrent/ui25.log').read_text().splitlines()
-require(ui[-2:]==['ok listed=0 picked=105 executed=105 passed=105 failed=0 skipped=0 refused=0',
+require(ui[-2:]==['ok listed=0 picked=106 executed=106 passed=106 failed=0 skipped=0 refused=0',
                   '123 screens, 0 faults'],'Incomplete UI regression run')
 for variant,count in [('-before',1),('',6)]:
     actual=(certs/f'storage/evidence/adapters{variant}.log').read_text().splitlines()
@@ -82,11 +82,17 @@ for cert in sorted(bundles):
     theorems.update((cert,n) for n in derived)
     receipts=sum(int(a) for _,a,_,_ in rows)+len(derived)+len(re.findall(r"^LEMMA ",log,re.M))
     require(f' receipts={receipts} theorems={len(derived)} ' in log,'Wrong VC count for '+cert.name)
-    if cert.stem.startswith(('make_hint_', 'backup_', 'store_')) or cert.stem in ('tls_state','mont_port','barrett_port','kem_port','tailcat_port','vault_seal','iroh_port','time','wide','mirror','concurrent','storage','der','projected','gf256','records','rounding','signed','decoy_selection','decoy_restore','decoy_predicates','decoy_mirror',
+    if cert.stem.startswith(('make_hint_', 'backup_', 'store_')) or cert.stem in ('worker','sender','decoy_state_exchange','decoy_state_held','tls_state','mont_port','barrett_port','kem_port','tailcat_port','vault_seal','iroh_port','time','wide','mirror','concurrent','storage','der','projected','gf256','records','rounding','signed','decoy_selection','decoy_restore','decoy_predicates','decoy_mirror',
                       'decompose_zero','decompose_middle','decompose_wrap','hint','tls_wire',
                       'slot_fields','slot_history','slot_authority','slot_faults'):
         require('MODULAR_CLOSURE ok' in log and 'all proved in this run' in log,cert.name)
-require((len(bundles),len(names),goals,len(theorems))==(89,514,5521,114),'Unexpected theorem coverage')
+require((len(bundles),len(names),goals,len(theorems))==(96,564,5896,127),'Unexpected theorem coverage')
+worker=certs/'worker/evidence'
+mutations=(worker/'mutation.log').read_text()
+require(sorted(re.findall(r'^OPEN vproof[.](\w+) ',mutations,re.M))==['account','claim','complete','dispatch'],
+        'Worker negative controls changed')
+require('SPEC_LOCK '+(worker/'worker.spec.lock').read_text().splitlines()[1].replace('root ','root=')+' ' in mutations,
+        'Worker negative controls used another specification')
 require(report(check_readme=True)==(here/'COVERAGE.md').read_text(),'Coverage inventory changed')
 print(f'Sources and receipts match. {len(bundles)} bundles, {len(names)} contract checks, {goals} goals, {len(theorems)} derived theorems.')
 if len(sys.argv)==1:

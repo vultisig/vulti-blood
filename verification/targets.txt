@@ -205,3 +205,17 @@ store_layout M vaults fits_result parts same_bytes write_room
 store_read P vaults blood_opened read_guard
 store_read R vaults rust_opened
 store_read M vaults read_room same_opened
+worker I ui_app claim abandon complete begin_job account dispatch
+worker M ui_app twice race tally admit
+threshold_ids P shares probe
+threshold_ids P unlock enough take_id
+sender I net/iroh/quic packet_number_len
+sender M net/iroh/quic ready
+quic_port P net/iroh/quic recover1 recover2 recover3 recover4
+decoy_state_exchange P actlog blood_back blood_boxed blood_copies blood_visibility
+decoy_state_exchange R actlog rust_back rust_boxed rust_copies rust_visibility
+decoy_state_exchange M actlog same_back same_boxed same_copies same_visibility hidden_lookup never_echo
+decoy_state_held P ui_app blood_feed blood_recent blood_route deliver home
+decoy_state_held R ui_app swift_feed swift_recent swift_route
+decoy_state_held M ui_app same_feed same_recent same_route held_private held_step
+quic_align P net/iroh/quic near8 near16 near24 near32
