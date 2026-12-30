@@ -10,6 +10,8 @@ const HERE = process.env.PAGE || path.join(__dirname, 'page'), OUT = process.arg
 const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json' }
 /// PAGE_NAME=app.html: the app's own page, whose vaults stay in the browser, in place of the one with all the devices.
 const ENTRY = process.env.PAGE_NAME || 'index.html', APP = process.env.APP ? true : ENTRY === 'app.html'
+// A folder of out.py --host: its worker holds the page's files in a cache of its own, and asks for some by their plain names.
+const OWN = fs.existsSync(path.join(HERE, 'sw.js')), PLAIN = /\/(index\.html|sw\.js|LICENSES\.txt|NOTICE\.txt|THIRD-PARTY-NOTICES\.md|icon\.svg|icon-(192|512)\.png)$/
 let good = 0, bad = 0
 const check = (what, ok, more = '') => { ok ? good++ : bad++; console.log(ok ? 'ok  ' : 'FAIL', what, more) }
 const PRESSED = [7, 9, 12, 64, 65, 66, 69, 73]
@@ -71,8 +73,8 @@ async function visit(browser, base, name, options, walk) {
   const over = await p.evaluate(() => [...document.querySelectorAll('.screen .note, .screen button:not(.camera button)')].map(e => `${e.closest('.device').id} ${e.closest('[class]')?.className}: ${e.textContent}`)); check('the page\'s own words and buttons are on no screen, but the camera\'s', !over.length, over.join(' / '))
   check('no request after it was loaded', asked.length === loaded, `${loaded} while loading; ${asked.slice(loaded).join(' ')}`)
   check('only its own folder was asked', asked.every(u => u.startsWith(base + '/')))
-  check('every file is asked for by its build', asked.filter(u => !u.endsWith('/' + ENTRY)).every(u => /\?v=[0-9a-f]{8}$/.test(u)))
-if (APP) check('in the browser\'s storage: the app\'s own database alone', await p.evaluate(async () => localStorage.length + sessionStorage.length + document.cookie.length + (await caches.keys().catch(() => [])).length === 0 && ((await indexedDB.databases?.()) || []).every(x => x.name === 'vulti-blood-wasm')))
+  check('every file is asked for by its build', asked.filter(u => !u.endsWith('/' + ENTRY) && !(OWN && PLAIN.test(u))).every(u => /\?v=[0-9a-f]{8}$/.test(u)))
+if (APP) check('in the browser\'s storage: the app\'s own database alone', await p.evaluate(async own => localStorage.length + sessionStorage.length + document.cookie.length + (await caches.keys().catch(() => [])).filter(k => !own || !k.startsWith('vulti-blood ')).length === 0 && ((await indexedDB.databases?.()) || []).every(x => x.name === 'vulti-blood-wasm'), OWN))
   else check('nothing in the browser\'s storage', await p.evaluate(async () => localStorage.length + sessionStorage.length + document.cookie.length + ((await indexedDB.databases?.()) || []).length + (await caches.keys().catch(() => [])).length) === 0)
   check('no error, no warning', !wrong.length, wrong.join(' / '))
   check('no call for a system\'s window', (await p.evaluate(() => demo.ask('info'))).reached.length === 0)
