@@ -65,13 +65,23 @@ A search that runs on the stack it looks at writes over what lies just below its
   nothing of what a call that has ended leaves below. For the core that is the residue programs' to say.
 - **`linux/dumps.py`** looks at files, not at memory.
 
+## The username that stays after Lock
+
+- **Everyday use, 6 places:** in the toolkit's tables of the last two frames, inside `Style`. What lay on the stack where a style was made stays in the bytes of
+  its parts that are not there, and goes along with each copy; rows behind those of now keep it. Mended on vultisig/blood
+  `vulti/forget-styles-0.0.27`: at a lock those tables get new blocks and the old ones are zeroed. Red before (3 of 3 planted copies), 115 toolkit tests green. **Not
+  seen in the app yet:** it needs Blood 0.0.27, to which the app has not moved.
+- **After a browser's request to a locked app, 1 to 10 places:** the emptied places of the lists of jobs (`hand_out`, `system.begin`). Not mended. With 0.0.27: those
+  lists made anew under `std.mem.wiping` once the app is locked and idle. It costs a few small allocations at a lock, nothing while the app is used.
+- **The file's name was none of the app's:** the test's own list of a folder. The search leaves it out now, and allows no other.
+
 ## Run, on this branch with main d550741f in it (Linux, Blood 0.0.23)
 
 | | |
 |---|---|
 | The walk; two and three devices | 489 of 489 lines; 185 and 174, none failed |
 | `steps.py`: 114 steps, 12 secrets | 0 freed as they are, 0 pages that leave more |
-| `leftovers.py` | after Lock no password, key, code, card number or note; **a username in 1 to 10 places and a file name in 1**, known and open (short texts) |
+| `leftovers.py` | after Lock no password, key, code, card number, note or file name; **a username in up to 10 places** (below) |
 | `onlooker.py`: 8,432 values on the disk | 0 tell the vault from its decoy; the new `main/file-ids` is among what it reads |
 | The app's fast tests | 773 of 773 |
 | `checks/linux/identity.py` | 6 of 6; the app before: 2 fail |
