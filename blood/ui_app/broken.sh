@@ -343,7 +343,7 @@ ssh: a key that the keychain keeps is not told~app/screens/d_ssh.blood~s/s.error
 a change: the form goes before the disk has it~app/work.blood~s/^    s.change_one(e.twin(), .Form.*$/    s.close_form(); s.change_one(e.clone(), .Nothing); let _ = at.len()/~a save that is refused
 a change: refused, the next try makes another login~app/saves.blood~s/if here { now_an_edit(mut s, id) }/()/~a save that is refused
 what needs a key does not wait for it~app/work.blood~s/if s.own.wait || (s.saving()/if (s.saving()/~a locked keychain is asked again
-a locked keychain is asked at every turn~app/own_keys.blood~s/s.own.again_at = s.now + 2; return/s.own.again_at = 1; return/~a locked keychain is asked again
+a locked keychain is asked at every turn~app/own_keys.blood~s/s.own.again_at = s.now + 2;/s.own.again_at = 1;/~a locked keychain is asked again
 a new identity is made unasked~app/own_keys.blood~s/begin(!make \&\& app.device_keys.vault_here())/begin(false)/~a lost key is said
 a keychain that refuses the new key is not told~app/own_keys.blood~s/if make { s.own.trouble = KEY_UNWRITTEN.clone() }/if make { s.own.trouble = "" }/~a lost key is said
 a key the others do not know is not told~app/own_keys.blood~s/^    if pinned.is_empty() || std.bytes.eq(own, pinned) { .Same }/    if true { .Same }/~this device
@@ -463,7 +463,7 @@ wipe: the fields of a page's fill stay~app/screens/d_agent.blood~s/^    defer ap
 wipe: a card's holder stays~app/screens/d_browser.blood~s/ std.text.zeroize(mut k.holder) }/ }/~a wipe leaves nothing
 wipe: a card's field, a copy of it~app/screens/d_browser.blood~/^fn own_of(/,/^}/s/^    app.field_of(it, k)$/    let t = app.field_of(it, k); vault.text.own(t)/~a wipe leaves nothing
 wipe: a note's letters stay after its title~app/core/note_text.blood~/^fn title_in(/,/^}/s/^    defer forget(mut t)$//~a wipe leaves nothing
-wipe: a note's letters stay after its pictures~app/core/note_text.blood~/^pub fn pictures(/,/^}/s/^    defer forget(mut t)$//~a wipe leaves nothing
+wipe: a note's letters stay after its pictures~app/core/note_text.blood~/^fn pictures_read(/,/^}/s/^    defer forget(mut t)$//~a wipe leaves nothing
 wipe: what sign-in found keeps its notes~app/core/quick.blood~s/^    std.text.zeroize(mut f.notes)$//~a wipe leaves nothing
 check: the restored vault's is not kept~app/groups/sharing.blood~s/.Ok(alone) => { app.device.Keys.keep(); /.Ok(alone) => { /~slow:a vault restored from its backup, its code and its picture, by the screens
 check: the restored vault's is let go of~app/screens/restore.blood~s/^    s.keep_check()$//~a restore that is left

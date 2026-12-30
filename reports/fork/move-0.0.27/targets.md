@@ -213,7 +213,7 @@ Wine 9.0 of Ubuntu stops with "free(): invalid pointer" when `/run/user/<uid>` i
 
 ## The watch: `arm64_32` and `armeabi-v7a`
 
-Branch **`vulti/targets-watch`** of `vultisig/blood`, new, on 0dda65b3; **not** part of the pinned compiler. Head 7d3aa027c263d3df6cf6c126c6f095528ca53ac2, two commits (847194a4a: the target; 7d3aa027c: the system's calls). It is for the next pin or for a watch compiler of its own, by the rule at the end.
+Branch **`vulti/targets-watch`** of `vultisig/blood`, new, on 0dda65b3; **not** part of the pinned compiler. Head a82b9a6309ca673f2cbd8c9c176294fd4935f378, five commits (847194a4a: the target; 7d3aa027c: the system's calls; cfbef15ba: the processor's AES and SHA-2; 81d797d6d: `@scrub`; a82b9a630: no crash trace). It is for the next pin or for a watch compiler of its own, by the rule at the end.
 
 ### What 0dda65b3 does for them: nothing
 
@@ -226,7 +226,7 @@ Branch **`vulti/targets-watch`** of `vultisig/blood`, new, on 0dda65b3; **not** 
 - **The core's IR for it: 188 pieces, and clang 18 makes an `arm64_32` Mach-O object of all 188** (9,241,236 bytes; for `watchos-arm64` 9,284,816). Before the new C convention 72 of the 188 failed, all on one fault: an entry's length parameter was declared 64 bits wide and read as 32.
 - The 5 test files that count targets pass again (3, 7 and 14 tests; in the other two only upstream's clang-23 tests fail, as on 0dda65b3).
 - **The calls to the system (step 1 below) are done.** In the core's IR for it, every C function is now declared as C declares it for `arm64_32`: a pointer where std holds an address in 64 bits, 32 bits for `size_t` and `long`. 17 functions changed (`mmap`, `munmap`, `mprotect`, `madvise`, `dlopen`, `dlsym`, `dlerror`, `pthread_self`, `pthread_setspecific`, `pthread_attr_setstacksize` and `setguardsize`, `sysconf`, `sysctl`, `sysctlbyname`, the `os_sync_*`), by the rule that was there for the C memory calls. The only 64-bit words left toward C are C's own (`off_t`, `uint64_t`, `long long`). 188 of 188 pieces still compile. Read against C's prototypes by me, **not yet against clang's IR with Apple's headers: that is the first Mac sitting.**
-- **The other targets do not move.** With the compiler of the first commit the core comes out byte for byte as with the pinned one for every other target: the six libraries (`linux-x64` `3c6dd0adde16db99`, `linux-arm64` `4f4b3a9cbc8b7ddd`, `android-arm64` `4c430d8e53ee0e55`, `android-x64` `b334a87c206cd99e`, `windows-x64` `815156cbeb28af68`, `windows-arm64` `5baf441ad3c6db79`), and IR and objects of the four Apple targets and of both wasm32 ones. With the compiler of the second commit: the four ELF libraries are the same bytes again; Windows, Apple and wasm32 are being built as this is written.
+- **The other targets do not move.** With the compiler of the first commit the core comes out byte for byte as with the pinned one for every other target: the six libraries (`linux-x64` `3c6dd0adde16db99`, `linux-arm64` `4f4b3a9cbc8b7ddd`, `android-arm64` `4c430d8e53ee0e55`, `android-x64` `b334a87c206cd99e`, `windows-x64` `815156cbeb28af68`, `windows-arm64` `5baf441ad3c6db79`), and IR and objects of the four Apple targets and of both wasm32 ones. With the compiler of the third commit (cfbef15ba) the same again, all twelve; with the second's, the six libraries (its Apple and wasm32 parts were not waited for). **For the head the whole comparison is running as this is written; until it is in, the rule is shown up to the third commit.**
 - Tests: the files that count targets or pin the runtime's C declarations pass (two expectations moved: the list of declarations that differ on 32 bits, and its fingerprint); in the others only upstream's clang-23 tests fail, the same ones as on 0dda65b3.
 - **Nothing was linked and nothing has run.** A watch of that kind is the only place it can run: the simulator is arm64.
 
@@ -235,18 +235,18 @@ What is left, in the order I would do it. Days are of one session; "Mac" means i
 | | What | Size | Where |
 |---|---|---|---|
 | 1 | **The runtime's own C declarations. DONE** (7d3aa027c), 17 functions; to be confirmed by the first Mac sitting | done | here; then the Mac |
-| 2 | **The processor in the code.** The link flag says `apple-s4`; the functions' own attribute still says `apple-a12`, as for every Apple app target. No dot product or SHA-3 is in the core's IR for it, but the lists that choose them name the LP64 rows | half a day | here |
+| 2 | **The processor in the code. DONE** (cfbef15ba). `apple-a12` in the functions' attribute is right: it is LLVM's own name for `apple-s4`. But the compiler took AES and SHA-2 as a default of `apple-m*` alone, so the watch hashed in software; clang 18 enables both for every `apple-` name. Now the core's objects for `arm64_32` have the SHA-1 and SHA-256 instructions (464 `sha256h`, as the LP64 watch's have), and by their mnemonics no instruction the S4 lacks: no dot product, no SHA-3, no SHA-512. Atomics are the S4's own (`casal`, `ldaddal`) | done | here |
 | 3 | **The link on a Mac:** `libtool`, `lipo -info`, `otool -hv` (it must say `ARM64_32`), then into the watch app beside the arm64 slice | half a day | Mac |
 | 4 | **Records of std that the system fills:** `timespec` for `clock_gettime` (whether `time_t` is 32 or 64 bits there), `stat`, `dirent`, the thread types. The watch's library calls 15 C functions (the watch session's list); of those only the clock and the thread key carry a record | 1 to 2 days | Mac: `sizeof` and `offsetof` by clang with the SDK |
 | 5 | **The wait:** `os_sync_wait_on_address` is there from watchOS 10.4 as far as I know, which is why the floor is 10.4. To be read in the SDK | an hour | Mac |
-| 6 | **The trap path:** `_setjmp` and `_longjmp`, the buffer's size, and the wipe at a trap, whose two words of the thread block are found by offsets that assume nothing about pointers but were never used with 32-bit ones | 1 day | here to read, the watch to run |
-| 7 | **`@scrub` and the clearing of registers on return to C:** the registers are arm64's, so the arm64 lines serve as they are (the fork session says the same). The frame's wipe counts bytes by pointer width: to read | half a day | here |
-| 8 | **The crash trace:** stubbed for this target; its record layout is arm64's and wrong here | half a day to stub, 3 days to do | here, then the watch |
+| 6 | **The trap path. READ, nothing to change.** The buffer for `_setjmp` is 256 bytes on every Darwin target and the header's is 192 as far as I know (sitting 1 says). The wipe at a trap is emitted for `arm64_32` word for word as for arm64: the thread's block is 64 words of 64 bits on every target, its list's nodes five such words, and an address is made of a word only where it is used | read; the run is the watch's | the watch |
+| 7 | **`@scrub` and the clearing of registers on return to C. DONE as far as it can be here** (81d797d6d). The clearing of registers is in the core's code for `arm64_32` as for arm64: x0 to x17, all of v0 to v7 and of v16 on, the upper halves of v8 to v15; it is called in 670 places. **`@scrub` was refused there** ("needs a 64-bit native stack", a rule written for wasm): it is let through now, since the stack's words and the registers are arm64's. A library of seven `@scrub` functions compiles for it, and a wrapper's machine code is the LP64 watch's step for step, with 32-bit loads of the two stack addresses. The core's own sources use no `@scrub`. **Never run** | done; the run is the watch's | here, then the watch |
+| 8 | **The crash trace. STUBBED** (a82b9a630): `arm64_32` had arm64's offsets for `sigaction`, `stack_t` and `ucontext_t`, which are not its own; it has none now, by the stubs wasm has. A trap inside an entry still comes back as an error (that is `_setjmp`'s work). **What is lost: a fault of the processor, a stack that runs out among them, is no longer turned into a message; the system ends the app as it would any other.** To do it properly: 3 days after sitting 1 gives the offsets | stubbed | here, then the watch |
 | 9 | **A C record by value:** refused now. The watch's 28 entries pass none | 1 to 2 days, when wanted | here, against clang |
 | 10 | **Tasks and preemption:** they must compile (they do) and need not be right: no thread starts in a whole phone-and-watch talk | later | |
 | 11 | **The proof:** the watch session's cases on the owner's watch; Blood's 32-bit pointer code by itself can be tried before, by the core's cases on wasm32 (the watch session offered) | the watch session's | watch |
 
-**About a week of work here and two or three sittings at a Mac, then the watch.** The first Mac sitting (3, 4, 5) decides whether a week is right.
+**Of the work here, steps 1, 2, 6, 7 and 8 are done or read (30 December); what is left here waits for the Mac:** the records of step 4, the crash trace proper, and whatever sittings 1 and 2 show. Then the watch.
 
 ### `armeabi-v7a` (Wear OS watches with a 32-bit processor): not begun
 
@@ -263,7 +263,7 @@ A different case, and a larger one: another instruction set, not only another po
 
 ### Three sittings at a Mac, for the iOS queue
 
-Each stands alone. `B` is a checkout of `vultisig/blood` at `vulti/targets-watch` 7d3aa027c263d3df6cf6c126c6f095528ca53ac2, `V` this repository.
+Each stands alone. `B` is a checkout of `vultisig/blood` at `vulti/targets-watch` a82b9a6309ca673f2cbd8c9c176294fd4935f378, `V` this repository.
 
 **Sitting 1: what C says for `arm64_32` (15 minutes, no Blood needed).** Nothing runs; clang writes the facts into IR.
 
@@ -327,7 +327,7 @@ This file was written on Linux and **never compiled against Apple's headers.**
 **Sitting 2: the library linked (about 40 minutes, most of it building).**
 
 ```sh
-git -C B fetch origin vulti/targets-watch && git -C B checkout 7d3aa027c263d3df6cf6c126c6f095528ca53ac2
+git -C B fetch origin vulti/targets-watch && git -C B checkout a82b9a6309ca673f2cbd8c9c176294fd4935f378
 unset BLOOD_STD_STORE BLOOD_DB BLOOD_LTO BLOOD_CC BLOOD_CPU; export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 (cd B && BLOOD_CACHE_DIR=/tmp/a32/cache-seed <upstream's blood 0.0.27> build --dev blood.drive.main -o /tmp/a32/bin/blood)
 (cd B && BLOOD_CACHE_DIR=/tmp/a32/cache /tmp/a32/bin/blood build --std-store /tmp/a32/std-store)

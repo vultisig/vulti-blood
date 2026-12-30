@@ -1,0 +1,110 @@
+# Linux: towards production
+
+30 December 2026. Branch `vulti-wip/linux-2`, on main `9be290b05` when it was measured: Blood 0.0.27 (`vulti/all-0.0.27` `f26e8fb64`, with clang as the back end: not yet the one compiler that every platform is to have), toolkit `vulti/ui-0.0.27` `2579547b5`. One container: Ubuntu 24.04, x86-64, 4 cores, no graphics card. Not ready: see "Owed".
+
+## Blood 0.0.27 against 0.0.25
+
+Same machine, `checks/linux/compare.py`, medians of 5. The new build also has the identity in the keyring, no core dumps and very large pictures.
+
+| | 0.0.25 | 0.0.27 |
+|---|---|---|
+| Start until the button is painted, ms | 740 | 753 and 760; one run gave 843, and the build before it varied as much (742, 868) |
+| Processor time in the first 8 s, ms | 1,150 | 1,090 to 1,200 |
+| At rest, 5 s | 0 | 0 |
+| Memory (PSS), MB | 159.0 | 153 in the later runs, 159.5 in the first |
+| App, bytes | 16,082,880 | 16,145,136; 17,321,696 with iroh, which main has since |
+| `.deb`, bytes | 7,737,308 | 7,526,096 (7,923,904 with iroh), with xz's filter for x86 code, which alone saves about 476,000 |
+
+What broke: a layer that needs a raw `extern service` has to be handed it from `main` (the opener); `origin.patch` and some names, mended by the Android session's branch, which is merged here. Nothing else.
+
+Run on a release build (`VB_KIND=release`, names of a trial, packaged) and on a test build: `vault.py` 29 of 29 on X11 and on Wayland, `doors.py` 11, `once.py` 10, `reminder.py` 14, `browser.py` 6, `identity.py` 12, `identity_new.py` 5, `side.py` 8. `release/check.py linux` finds nothing in either package. App 16,247,120 bytes, `.deb` 7,668,292, `.rpm` 8,068,981 without the translators' tables; a test build's app has 17,381,424.
+The toolkit's `linux_shell_tests` 81 of 83; the two others (Compose sequences; a probe that clang 18 does not build) fail without the Linux commits too.
+The release build is compiled with `-DUI_RELEASE` whoever starts it, and stops if one of the toolkit's switches is still in the program: `BLOOD_UI_FRAMES`, `BLOOD_UI_HEADLESS_SCRIPT`, `--headless-render` and `--headless-daemon` were.
+**A release build did not go through** before: its workspace stopped at the words of the tests' driver, which a release has not. And the extension in the package had the test build's name and host, so the app would not have answered it; `release/check.py` found that. Both mended. `VB_LINUX_TPM=1` with `VB_KIND=release` stops with an error before anything is made.
+**The workspace's whole suite** (`blood test app --skip-tag slow --timeout=120`): 884 of 884, with main merged in; two tests that fill or hang a disk need more than the 30 seconds that a test has by itself on this machine. The first run ever, 828 of 851, had 23 red: all of them tests that play a Mac (Quick Look, the SSH agent, "this Mac", a PDF's preview, a row's menu while another is open) or that ran out of time. None was a fault of the app. Before those, a passkey code held to the camera was one: it was not told for what it is on Linux and Windows.
+
+**At rest**, locked, in 10 seconds: 43 wakings on X11 and 44 on Wayland (by the kernel's count of switches), 15 seconds after the start: 12 of the network's thread, which had 100 until it learned to rest (`reports/net/road-idle.md`), 20 of the two that listen to the desktop, 4 iroh's, 5 the window's own. On X11 the window's thread had 66: with every frame it asked the desktop some six questions about the display, twice. It asks now when the answer may have changed: the window moved, a monitor came or went, a panel changed, or a minute is over.
+
+**The window comes at once** also when the keyring is locked: 0.33 s to the window in `checks/linux/identity.py`, where it was 20 s. The keyring's own question stands beside it. A "no" is taken: nothing asks again until the person presses something that needs a key, and then once. What was pressed before waits and is done when the keyring opens. While the question stands open the app uses 310 ms of processor time in 10 s; after a "no" 850 ms, for it is looked at every two seconds and each time drawn, by software here.
+
+- **The network's identity** is an item of the keyring (the secrets review's design). One that lay in a file goes in, and the file goes once the keyring gives it back. No keyring, a refusal, or one that nobody unlocks: the file stays. Seen with a stand-in, and with GNOME's own keyring for the first case. A new one: `checks/linux/identity_new.py`, 5 of 5, with a relay in a network that has nothing but itself: made when the first code is shown, in the keyring and in no file, the same at the next start, another where it was taken away.
+- **The key that opens the vault is gone from the keyring:** nothing is made, a page says so. `checks/linux/key_lost.py`, 4 of 4 with GNOME's own keyring; the build before the rule fails 2. The way by the TPM, which is off, does not have the rule yet.
+- **A missing header of the desktop** stops the build and is named: tried without Wayland's, wgpu's, D-Bus's, RandR's and HarfBuzz's. Before, the same build said "ok" and gave a program without a window.
+
+## Installed and removed in a clean system
+
+30 December 2026, version 27.0-1 from `16eee985`. Ubuntu 24.04 made by debootstrap, in a chroot; what the package depends on was there already from an earlier run.
+`.deb` `dce43f7ae8caf0e892de759ec4ca0550a17e5a5531bc7887e61e47cc4823c6fb`, `.rpm` `1f9aa6e96066f353b7e8b6b3c11e7bbf4d0cba7dcc7b24e46af78f7d8eb17068`.
+
+- `package-deb.sh` 15 of 15: installed, installed again, removed, purged; a link in the shared folder's place is refused. `package-rpm.sh` 13 of 13, with rpm on that Ubuntu.
+- The app as it was installed there, with that system's libraries: a new vault made, locked, opened again after a new start, a login added, found by Get and edited. `vault.py`: 4 of 4 while the vault is made, then 29 of 29 on X11 and on Wayland. From outside came the screen, the keyring and the other services of the test, and a Vulkan driver, since Ubuntu's own does not run on this machine's processor.
+
+## arm64
+
+Built on this x86-64 machine (`linux/pkg/arm64.sh`): `.deb` 7,665,712 bytes, `.rpm` 7,680,673; the same files and the same dependencies as the x86-64 packages. The renderer's library is wgpu-native's own v29.0.1.1 for aarch64 (SHA-256 `015fcdf1…`, `release/pins`), the desktop's libraries are Ubuntu's from ports.ubuntu.com, whose lists apt checks by signature.
+
+Run under qemu's user mode, without a window: `blood/ui_app/walk.sh` 489 lines of 489, as on x86-64; a vault made on arm64 opens on x86-64 and the other way round (57 lines of 57 each); `vulti-mcp` starts and answers. **Not run on hardware: the window, the graphics, the keyring, the packages' installation, and every speed.**
+
+## Keys in a TPM
+
+Written, and OFF until its cryptography has been read: `reports/linux/tpm.md`.
+
+## Beside the released app on one computer (decision 73)
+
+No file of the two packages has the same path. Folder, keyring attribute (`vulti-blood`, not `vulti`), polkit action, timer, icon and window class are the app's own.
+
+**`otpauth:` links.** Both offer to open them, and where the person never chose, the desktop takes the first by file name. `vulti-blood.desktop` came before `vulti.desktop`, so installing this app took the links from the released one. The desktop's name for it (file, icon, window class) is therefore `vultiblood`, proposed for the owner to confirm; package, program and folders stay `vulti-blood`. `checks/linux/side.py`, 8 of 8, and red with the name of before. The released app offers no file types.
+
+## Start and rest, beside the released app
+
+With Blood 0.0.25. `checks/linux/compare.py`: the released 26.9, built from source here at `3f6bfc16`, and our package, both unpacked. X11, a new home folder each start, drawn by software, medians of 5.
+
+| | Released | Blood |
+|---|---|---|
+| From start until the first screen's button is painted, ms | 2,552 (2,310 to 2,864) | **780** (758 to 832) |
+| Processor time in the first 8 s, ms | 5,280 | **1,200** |
+| Processor time in 5 s at rest, ms | 20 | **0** |
+| Memory (PSS), MB | 267 | **159** |
+| Installed, MB | 159 | **23** |
+| `.deb`, bytes | 80,153,048 | **7,737,308** |
+
+The same on 0.0.27 with all of main, a release build: 852 ms (816 to 954) against 2,571 (2,421 to 2,726); processor time 1,450 against 5,020 ms; memory 162 against 274 MB.
+
+**Get, unlock and save**, `checks/linux/beside.py`, medians of 7 (least to most), the vault made by hand in each app: one device, a picture key, one login. From the key or the click until the window looks as it stays, told from its pixels.
+
+| | Released, ms | Blood, ms | Processor time, ms |
+|---|---|---|---|
+| Get while locked, to the login | 215 (210 to 231) | **52** (49 to 72) | 460; **90** |
+| The picture key chosen, to the page for the name | 1,981 (1,956 to 2,021) | **1,801** (1,617 to 1,911) | **3,020**; 6,450 |
+| The name typed, to the open vault | 459 (423 to 513) | **74** (69 to 86) | **1,210**; 1,950 |
+| A new login saved, to what follows | 471 (443 to 534) | **138** (125 to 193) | 930; **420** |
+
+Reading a picture key costs Blood twice the processor time, spread over more cores: the wait is as long, a battery pays more. Not looked into. In an earlier series, with other programs on the machine, one save of twelve took 2.3 s, with nothing on the screen for 2.2 of them: seen once, cause not known.
+Search, a large vault and a PC with a graphics card were not compared.
+
+## Mended today
+
+| What | Shown by |
+|---|---|
+| Without a graphics card the start screen used 3.2 of 4 cores without end | idle use 319 % before, 0 % after; on a PC with a card it still moves all the time |
+| A 17th link was refused while 16 openers ran | the toolkit's test |
+| One damaged frame ended an MJPEG camera | a test, red before |
+| No browser was told of the helper, and the package had no extension | `checks/linux/browser.py`, 6 of 6: a real Chromium with the packaged extension is answered by the app |
+| The packages lacked the notices of others' work | read in both packages. Needs `THIRD-PARTY-NOTICES.md` of `vulti-wip/review-store`: merge that first, or `build.sh` stops |
+| The `.rpm` did nothing after it was removed | its script is in the package; **not run**, see below |
+
+## Run on the packaged build of 0.0.25
+
+`vault.py` 27 of 27 on X11 and on Wayland, and its new scene `join` 3 of 3 on each. `doors.py` 11, `once.py` 10, `reminder.py` 14, all pass. The toolkit's `linux_shell_tests` 67 of 67, `host.py` 37 of 37 on each desktop with the address sanitizer (before the last toolkit commit), `a11y.py` 40 of 40. App 16,082,880 bytes, no AVX.
+Of the Linux workspace's tests picked by name, 120 of 122 pass. The two others fail on main too: one expects the Mac's rows in Settings, the other is `Paste on the Scan page` (`desktop_tests.blood:71`), which is about Linux and Windows and has to be looked at.
+
+## Owed
+
+- The `.rpm` on a Fedora: here it went into Ubuntu with rpm and without asking for what it needs (`--nodeps`). Graphics by a computer's own driver.
+- TPM keys: written, off, not read by a cryptographer, no real TPM asked.
+- arm64 on a real machine.
+- Upgrade from a released version and back: nothing run on Linux.
+- PDF pages, breach check, opening attachments.
+- Firefox and Flatpak browsers: the files are written and tested as files, no such browser has run.
+- Real polkit, logind, NetworkManager, portal, camera, graphics card, Fedora, a PC without AVX.
+- The features row by row: 26 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 13 of them whole.

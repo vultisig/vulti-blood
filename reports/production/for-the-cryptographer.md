@@ -231,7 +231,7 @@ later backup of the vault too (run). In the released apps the same holds for an 
 | `main/alone.bin`, in the clear | | a copy of `main/vault.bin`: a vault here has no code. A decoy's "Make a new key" writes it too, so that it does not tell which of the two did |
 | share 4 | shown once as a code under a passphrase | never shown or written, but in its box; in memory while the vault is open, as before |
 | a new device | code and picture | the picture opens both boxes, and shares 4 and 5 open the vault and deal new ones at the next epoch |
-| the picture's key as read back | ended after the check | is to be held until the first backup is saved, to prove that it opens (screens: not built yet) |
+| the picture's key as read back | ended after the check | is held until the first backup is saved, to prove that it opens |
 
 A slot and a backup of before open here, and one of these opens in the core of before, with the code and the picture (run, both ways).
 
@@ -270,8 +270,17 @@ ask for their first backup, or neither: a page that a device in use shows in one
 **Run** (Linux x86-64, compiler 0.0.22, both back ends): `checks/picture-backup/run.py`, 20 checks, and ten broken copies of
 the library, each caught; the unchanged cores of 26.6 to 26.9 open such a backup with the code and the picture; the search
 of memory, after each call and with freed blocks held, finds nothing that is not allowed. **Not run:** the compiler the apps
-ship with, arm64, the apps' screens (not built when this was written). The app's storage half: `checks/picture-backup/app-core/run.sh`, fifteen tests, the
+ship with, arm64, the apps' screens on a device. The app's storage half: `checks/picture-backup/app-core/run.sh`, fifteen tests, the
 disk refusing at each write of a new key and of a first vault among them, and 30 broken copies. Nobody outside has read it.
+
+### 11.4 This device's keys in a TPM, on Linux: written, and OFF
+
+`const TPM` is false in `linux/ui_shell/on_linux/keys_linux.blood`, and a release build that is told to set it stops. It waits for your reading: `reports/linux/tpm.md` has what to look at and what was run.
+
+- **Made in the TPM:** a P-256 key that agrees (the quick key) and one that signs (the identity), both under TCG's standard storage key, with the templates and the commands of the released app.
+- **Kept, in the keyring:** each key's public part, and its private part as the TPM encrypted it: of use in that TPM alone.
+- **Not in the TPM:** the identity's ML-DSA seed, 32 bytes. It stays a software key in the keyring, since a TPM of today has no ML-DSA.
+- **Not kept out by it:** another program of the same account, which can use the keys though not copy them. The person's check is the app's, not the TPM's.
 
 ## Where to read
 

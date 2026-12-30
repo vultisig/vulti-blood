@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """release/extensions.py EXTENSION-SOURCE OUT    the browser extension as each store takes it. Called by release/build.sh extensions.
 
-EXTENSION-SOURCE: extension/ of vultisig/vulti at the commit release/pins names (the source is not in this repository).
+EXTENSION-SOURCE: blood/ext/browser (blood/ext/browser.md says where it comes from).
 Writes   <name>-chrome-<version>.zip    Chrome Web Store   (no "key": the store gives the id)
          <name>-edge-<version>.zip      Edge Add-ons       (the same files; a store of its own, an id of its own)
          <name>-firefox-<version>.xpi   addons.mozilla.org (unsigned; Mozilla signs it)
+         <name>-try-<version>.zip       only while VULTI_CHROME_ID is "-": to load unpacked beside a test build. It has the "key" of the app's own copy, so the app's
+                                    host lets it in; the stores' files have no id that it knows before a store gave them one
 Safari's is inside the Mac app. Changed against the source, and nothing else: the name, the version (release/version), the
 native messaging host (the Blood app's, never the released app's), and for Firefox what the released app's own script
 changes (scripts/build-extension.sh there). The same inputs give the same bytes: names sorted, the commit's time."""
@@ -50,3 +52,5 @@ out.mkdir(parents=True, exist_ok=True)
 pack(out / f"{slug}-chrome-{version}.zip", made(m))
 pack(out / f"{slug}-edge-{version}.zip", made(m))
 pack(out / f"{slug}-firefox-{version}.xpi", made(fox))
+if os.environ.get("VULTI_CHROME_ID") == "-":
+    pack(out / f"{slug}-try-{version}.zip", made({**m, "key": (root / "mac/ui-shell/extension/key.pub").read_text().strip()}))

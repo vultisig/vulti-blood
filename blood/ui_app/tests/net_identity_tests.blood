@@ -1,12 +1,13 @@
 /// The device's identity on the relay: in the keychain alone, as the Swift app keeps it.
 namespace app.net_identity_tests
 
-struct Chain { items: Vec<(str, bool, Vec<u8>)> = [], read: i32 = 0, write: i32 = 0, calls: u64 = 0 }
+struct Chain { items: Vec<(str, bool, Vec<u8>)> = [], read: i32 = 0, write: i32 = 0, calls: u64 = 0, asked: Vec<str> = [] }
 
 /// A keychain in memory. `read`, `write`: what it refuses with.
 layer Fake(c: std.sync.Shared<std.sync.Mutex<Chain>>): ui_shell.keychain.Items {
     fn copy(q: ui_shell.keychain.Query, mut into: std.bytes.Bytes) -> i32 {
         let (status, got) = std.sync.Shared.with_mutex<Chain, (i32, Vec<u8>)>(c, |mut c: Chain| -> (i32, Vec<u8>) {
+            c.asked.push(q.account.clone())
             if c.read != 0 { return (c.read, []) }
             for i in c.items { if i.0 == "${q.service}/${q.account}" && i.1 == q.data_protection { return (0, i.2.clone()) } }
             (ui_shell.keychain.NOT_FOUND, [])
@@ -111,8 +112,10 @@ test "iroh's key: beside tailcat's, whole or not at all, and never over one that
         assert !off.iroh && off.iroh_key.is_empty()
         g.wipe()
         assert g.iroh.is_empty()
-        std.sync.Shared.with_mutex<Chain, ()>(c, |mut c: Chain| { c.read = ui_shell.keychain.LOCKED; c.calls = 0 })
+        std.sync.Shared.with_mutex<Chain, ()>(c, |mut c: Chain| { c.read = ui_shell.keychain.LOCKED; c.calls = 0; c.asked = [] })
         let l = app.net_identity.read(s)
+        // One that does not answer is asked for the first of the two alone.
+        assert std.sync.Shared.with_mutex<Chain, bool>(c, |mut c: Chain| -> bool { !c.asked.is_empty() && !c.asked.contains(app.net_identity.IROH) })
         assert l.iroh.is_empty() && !l.may_keep_iroh && app.net_identity.keep_iroh(s, l, key).is_none() && std.sync.Shared.with_mutex<Chain, u64>(c, |mut c: Chain| -> u64 { c.calls }) == 0
     }
 }
