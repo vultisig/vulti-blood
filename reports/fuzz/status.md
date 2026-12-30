@@ -74,6 +74,9 @@ Photos of 108 million points broken off in the middle: at most 0.5 s and 340 MB,
 **The core on Blood 0.0.27** (a trial; the app is still on its pins): it builds with nothing changed, and the kept inputs of its 40 targets, 45,708, give no trap and no difference from the Rust. The compiler is the fork's, built here from `vulti/all-0.0.27` `f26e8fb6`. For comparison I took upstream's own
 release of 0.0.27 for Linux from github.com/anomalyco/blood (tag `v0.0.27`), SHA-256 `cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a`; it is a tool here and nothing ships from it.
 
+**`net`, `app` and `pkg` on Blood 0.0.27** (the same compiler, of `f26e8fb6`; the pins have a later one, `0dda65b3`, that I have not run): they build with nothing changed in `blood/`, and the kept inputs of their 45 targets, 602,331, give no trap and break no promise. The packages are main's at `1a70d7dc8`, iroh's of `b6a51172`.
+`net` takes `cbor` from beside the toolkit there (`FZ_CBOR`), as the app does. `help` was not tried on it.
+
 Small files that say they are large, at the app's own limit of 32 million points: at most 1.5 s and 390 MB (a 16-bit PNG of 240 KB).
 Four parsers of `blood/net` take a little more than the originals do; none of it matters by what I can see (below).
 
@@ -107,7 +110,7 @@ Planted faults, one at a time (`checks/fuzz/broken.txt`, `net/broken.txt`, by `b
 
 "Edges": of the coverage in both sides together. "Corpus": inputs kept. "Stops": times it stopped on something.
 
-2026-12-27T17:56:00 to 2026-12-30T16:42:38 UTC
+2026-12-27T17:56:00 to 2026-12-30T17:07:46 UTC
 
 | Program | Target | Core hours | Inputs | A second | Edges | Features | Corpus | Stops |
 |---|---|--:|--:|--:|--:|--:|--:|--:|
@@ -124,46 +127,46 @@ Planted faults, one at a time (`checks/fuzz/broken.txt`, `net/broken.txt`, by `b
 | app | scanned | 0.15 | 4,763,180 | 8,676 | 968 | 17,259 | 11,664 | 0 |
 | app | slottext | 0.15 | 20,503,627 | 37,415 | 1,247 | 17,698 | 19,588 | 0 |
 | app | wrist | 0.07 | 54,676 | 224 | 5,115 | 37,871 | 2,980 | 0 |
-| core | activitybox | 0.15 | 15,350,392 | 28,426 | 73 | 429 | 230 | 0 |
-| core | backup | 2.18 | 1,977,798 | 251 | 1,725 | 18,119 | 10,959 | 0 |
-| core | backuphead | 0.18 | 18,856,777 | 28,441 | 82 | 784 | 1,809 | 0 |
-| core | barcode | 0.68 | 15,994,134 | 6,557 | 1,060 | 16,470 | 33,508 | 0 |
-| core | codefile | 0.66 | 14,913,221 | 6,292 | 2,622 | 38,545 | 52,479 | 0 |
-| core | codeplan | 0.12 | 1,074,149 | 2,515 | 1,944 | 19,966 | 6,653 | 0 |
-| core | csv | 0.66 | 4,131,103 | 1,743 | 3,735 | 40,066 | 27,867 | 0 |
-| core | dealing | 2.16 | 13,077,082 | 1,683 | 1,217 | 16,032 | 23,840 | 0 |
-| core | entries | 0.12 | 258,163 | 603 | 3,030 | 29,075 | 5,364 | 0 |
-| core | folders | 0.12 | 170,670 | 399 | 919 | 16,021 | 4,323 | 0 |
-| core | getstore | 0.12 | 21,100 | 49 | 4,928 | 36,374 | 1,930 | 0 |
-| core | handshake | 2.18 | 3,057,435 | 389 | 2,049 | 18,895 | 10,047 | 0 |
-| core | health | 0.12 | 125,946 | 294 | 1,749 | 19,807 | 2,335 | 0 |
-| core | hidden | 0.15 | 13,507,274 | 24,967 | 174 | 1,137 | 1,462 | 0 |
-| core | listing | 0.12 | 215,843 | 505 | 5,365 | 49,567 | 6,049 | 0 |
-| core | log | 0.66 | 33,022,221 | 13,921 | 1,983 | 23,670 | 42,613 | 0 |
-| core | merging | 0.56 | 7,286 | 3 | 11,205 | 65,951 | 939 | 0 |
+| core | activitybox | 0.15 | 15,792,662 | 28,609 | 73 | 429 | 230 | 0 |
+| core | backup | 2.25 | 2,019,841 | 249 | 1,725 | 18,119 | 11,035 | 0 |
+| core | backuphead | 0.19 | 19,115,189 | 28,318 | 82 | 784 | 1,817 | 0 |
+| core | barcode | 0.69 | 16,188,585 | 6,475 | 1,060 | 16,470 | 33,748 | 0 |
+| core | codefile | 0.68 | 15,112,134 | 6,216 | 2,622 | 38,545 | 52,754 | 0 |
+| core | codeplan | 0.14 | 1,293,195 | 2,649 | 1,944 | 19,966 | 7,107 | 0 |
+| core | csv | 0.68 | 4,159,975 | 1,711 | 3,735 | 40,066 | 27,873 | 0 |
+| core | dealing | 2.23 | 13,450,676 | 1,679 | 1,217 | 16,084 | 24,241 | 0 |
+| core | entries | 0.14 | 296,430 | 606 | 3,034 | 29,549 | 5,900 | 0 |
+| core | folders | 0.14 | 195,413 | 400 | 921 | 16,179 | 4,606 | 0 |
+| core | getstore | 0.14 | 23,830 | 48 | 4,931 | 36,645 | 2,029 | 0 |
+| core | handshake | 2.25 | 3,122,128 | 385 | 2,049 | 18,895 | 10,276 | 0 |
+| core | health | 0.14 | 139,986 | 286 | 1,749 | 19,837 | 2,496 | 0 |
+| core | hidden | 0.15 | 13,775,794 | 24,911 | 174 | 1,137 | 1,507 | 0 |
+| core | listing | 0.14 | 239,279 | 490 | 5,371 | 49,983 | 6,463 | 0 |
+| core | log | 0.68 | 33,643,691 | 13,828 | 1,983 | 23,670 | 42,932 | 0 |
+| core | merging | 0.63 | 8,226 | 3 | 11,205 | 65,951 | 939 | 0 |
 | core | mirroring | 1.21 | 1,206 | 0 | 9,387 | 57,788 | 200 | 0 |
-| core | note | 0.56 | 2,147,950 | 1,071 | 1,168 | 13,320 | 9,791 | 0 |
-| core | otp | 0.68 | 14,571,872 | 5,974 | 1,507 | 23,345 | 43,501 | 0 |
-| core | package | 0.58 | 2,155,862 | 1,027 | 1,789 | 15,689 | 10,183 | 0 |
-| core | pairtext | 0.62 | 37,498,450 | 16,673 | 993 | 17,680 | 23,252 | 0 |
+| core | note | 0.59 | 2,246,207 | 1,056 | 1,168 | 13,407 | 10,030 | 0 |
+| core | otp | 0.69 | 14,774,940 | 5,909 | 1,507 | 23,345 | 43,781 | 0 |
+| core | package | 0.62 | 2,244,181 | 1,010 | 1,789 | 15,704 | 10,442 | 0 |
+| core | pairtext | 0.64 | 37,928,149 | 16,419 | 993 | 17,712 | 23,598 | 0 |
 | core | passkey | 0.12 | 629,953 | 1,475 | 1,633 | 17,219 | 4,659 | 0 |
-| core | printed | 0.65 | 6,221,371 | 2,660 | 1,718 | 23,595 | 34,662 | 0 |
-| core | quick | 0.66 | 5,958,232 | 2,512 | 2,111 | 20,969 | 20,579 | 0 |
-| core | record | 2.18 | 742,444 | 94 | 5,119 | 31,540 | 7,649 | 0 |
-| core | share | 0.66 | 35,162,608 | 14,849 | 1,691 | 19,861 | 37,914 | 0 |
-| core | shared | 0.56 | 2,102,178 | 1,048 | 1,818 | 16,092 | 9,797 | 0 |
-| core | sharing | 0.12 | 27,299 | 63 | 4,702 | 39,949 | 2,026 | 0 |
-| core | site | 0.66 | 10,265,466 | 4,335 | 2,521 | 32,759 | 24,653 | 0 |
-| core | slot | 0.43 | 8,258,124 | 5,297 | 503 | 4,637 | 2,113 | 1 |
-| core | ssh | 0.61 | 16,622,509 | 7,600 | 872 | 15,683 | 24,374 | 0 |
-| core | sync | 2.19 | 11,803,800 | 1,500 | 3,606 | 32,689 | 36,023 | 0 |
-| core | text | 0.66 | 17,341,696 | 7,323 | 4,279 | 36,572 | 33,527 | 0 |
+| core | printed | 0.67 | 6,302,844 | 2,627 | 1,718 | 23,606 | 34,903 | 0 |
+| core | quick | 0.68 | 6,017,166 | 2,474 | 2,112 | 20,969 | 20,698 | 0 |
+| core | record | 2.25 | 760,159 | 93 | 5,119 | 31,540 | 7,696 | 0 |
+| core | share | 0.67 | 35,962,632 | 14,805 | 1,691 | 19,861 | 38,184 | 0 |
+| core | shared | 0.57 | 2,151,621 | 1,041 | 1,818 | 16,092 | 9,895 | 0 |
+| core | sharing | 0.14 | 30,700 | 62 | 4,706 | 40,138 | 2,150 | 0 |
+| core | site | 0.67 | 10,380,237 | 4,273 | 2,521 | 32,792 | 24,874 | 0 |
+| core | slot | 0.45 | 8,630,373 | 5,327 | 503 | 4,637 | 2,113 | 1 |
+| core | ssh | 0.64 | 17,465,038 | 7,563 | 873 | 15,683 | 24,734 | 0 |
+| core | sync | 2.25 | 12,089,137 | 1,490 | 3,608 | 32,741 | 36,565 | 0 |
+| core | text | 0.67 | 17,772,759 | 7,316 | 4,279 | 36,572 | 33,646 | 0 |
 | core | things | 0.11 | 675,586 | 1,697 | 3,732 | 28,749 | 8,673 | 1 |
-| core | transfer | 0.68 | 14,688,456 | 6,017 | 1,350 | 19,737 | 23,074 | 0 |
-| core | unlock | 1.81 | 63,084,528 | 9,702 | 1,955 | 21,541 | 38,220 | 0 |
-| core | vault | 0.66 | 38,108,238 | 16,093 | 1,302 | 19,348 | 43,419 | 0 |
-| core | wifi | 0.68 | 37,462,415 | 15,353 | 467 | 8,227 | 18,294 | 0 |
-| core | zone | 0.63 | 3,715,047 | 1,648 | 1,951 | 21,708 | 20,899 | 1 |
+| core | transfer | 0.69 | 15,020,710 | 6,003 | 1,350 | 19,737 | 23,232 | 0 |
+| core | unlock | 1.87 | 64,537,732 | 9,571 | 1,955 | 21,541 | 38,959 | 0 |
+| core | vault | 0.67 | 38,789,803 | 15,969 | 1,302 | 19,348 | 43,654 | 0 |
+| core | wifi | 0.69 | 37,781,158 | 15,106 | 467 | 8,227 | 18,436 | 0 |
+| core | zone | 0.64 | 3,780,579 | 1,633 | 1,951 | 21,708 | 21,045 | 1 |
 | help | mcp | 1.78 | 7,930,771 | 1,236 | 3,072 | 38,369 | 55,864 | 1 |
 | help | member | 0.46 | 151,897,156 | 91,559 | 242 | 2,924 | 8,777 | 0 |
 | img | board | 0.15 | 33,887,813 | 61,839 | 441 | 7,229 | 6,566 | 0 |
@@ -214,7 +217,7 @@ Planted faults, one at a time (`checks/fuzz/broken.txt`, `net/broken.txt`, by `b
 | twin | relaymap | 0.43 | 28,740,465 | 18,447 | 2,205 | 26,905 | 56,150 | 0 |
 | twin | stun | 0.46 | 159,480,705 | 96,130 | 290 | 2,027 | 894 | 0 |
 | twin | tcaddr | 0.46 | 99,956,760 | 60,214 | 949 | 12,623 | 14,204 | 0 |
-| **all** | 103 | 53.55 | 1,938,516,667 | | | | | 14 |
+| **all** | 103 | 54.54 | 1,948,060,687 | | | | | 14 |
 
 Of the 13 stops two are the QR reader's one fault and 3 are the relay client's; nine were the harness's own (above).
 

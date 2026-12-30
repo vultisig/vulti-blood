@@ -1,6 +1,8 @@
-// This device's keys on Linux where there is no TPM: software keys in the system's keyring, each use of the quick key after the person's check by polkit, as
-// the released app keeps them (LinuxPlatform.kt `software`, SoftKeys.kt). In the Linux app's workspace alone. The TPM, which the released app takes first, is
-// NOT here yet: reports/linux/plan.md.
+// This device's keys on Linux: software keys in the system's keyring, each use of the quick key after the person's check by polkit, as the released app keeps
+// them where there is no TPM (LinuxPlatform.kt `software`, SoftKeys.kt). In the Linux app's workspace alone.
+//
+// The released app takes the TPM first. So does this one with `TPM`, which is OFF until its cryptography has been read
+// (reports/production/for-the-cryptographer.md); workspace.sh sets it for a build that is to be tested (VB_LINUX_TPM=1).
 //
 // Nothing about a key is new here: they are drawn by the core's own `SoftwareDeviceKey.generate` from the system's randomness and used by `app.device.Soft`.
 // Named as the experiment's own (app.host_linux.RING): what the released app keeps is neither read nor written.
@@ -10,9 +12,22 @@ const QUICK: str = "soft.device.v1"
 const IDENTITY: str = "soft.identity.v1"
 const SEED: str = "soft.identity.pq.v1"
 
-/// SECRET. `kept`: the check that opened the vault, which holds for every thread until it is locked.
-pub struct All { soft: Option<app.device.Soft> = .None, kept: bool = false }
-pub fn All.wipe(mut a: All) {
+pub const TPM: bool = false
+/// The released app's names. KIND: which of the two holds this device's keys, from the first start on; one that then does not answer is an error and never a
+/// change to new keys.
+const KIND: str = "keys.kind"
+const T_QUICK: str = "tpm.device.v1"
+const T_IDENTITY: str = "tpm.identity.v1"
+const T_SEED: str = "identity.pq.v1"
+
+/// `tpm` is closed and opened again after a fault. SECRET: `seed`, a software key in the released app too: a TPM has no ML-DSA.
+pub struct InTpm { tpm: Option<app.tpm_linux.Tpm>, quick: app.tpm_linux.Child, own: app.tpm_linux.Child, seed: Vec<u8>, identity: Vec<u8> }
+
+/// SECRET. `refused`: the keyring stayed locked when the person was asked to open it. They are not asked again until they do something that needs a key;
+/// meanwhile it is only looked whether it is open by now. `kept`: the check that opened the vault, which holds for every thread until it is locked.
+pub struct All { soft: Option<app.device.Soft> = .None, tpm: Option<InTpm> = .None, kept: bool = false, refused: bool = false }
+pub fn All.wipe(mut a: All) needs { app.tpm_linux.Device } {
+    if move std.mem.replace(mut a.tpm, .None) is .Some(s) { let x = s; x.shut(); x.seed.zeroize() }
     if move std.mem.replace(mut a.soft, .None) is .Some(s) { let x = s; x.key.wipe(); x.ec.zeroize(); x.seed.zeroize() }
 }
 
@@ -45,13 +60,14 @@ fn make(mut r: linux_shell.keyring.Ring, name: str, p256: bool) -> Option<Vec<u8
 }
 
 /// The three of them. The identity is never made anew where a vault's other devices know it by the one that is gone.
-fn load(at: linux_shell.ask.Buses, vault_here: bool) -> Result<app.device.Soft, app.device.Loaded> needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Random, key_shares.Vc } {
+fn load(at: linux_shell.ask.Buses, vault_here: bool, quiet: bool, mut refused: bool) -> Result<app.device.Soft, app.device.Loaded> needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Random, key_shares.Vc } {
     let .Some(r) = move linux_shell.keyring.open(at, app.host_linux.RING) else { return .Err(.Unavailable { status: 0 }) }
+    if quiet { r.quietly() }
     let names = [QUICK, IDENTITY, SEED]
     let missing: Vec<str> = []
     let silent = false
     let got: Vec<Vec<u8>> = [[], [], []]
-    for i in 0u64..3 { match move read(mut r, names[i]) { .There { b } => { got[i] = move b }, .Missing => missing.push(names[i].clone()), .Unavailable => silent = true } }
+    for i in 0u64..3 { match move read(mut r, names[i]) { .There { b } => { got[i] = move b }, .Missing => missing.push(names[i].clone()), .Unavailable => { silent = true; refused = true; break } } }
     let lost = missing.contains(IDENTITY) || missing.contains(SEED)
     // Nor is the quick key: a new one finds no slot of the vault that is here (`app.device.QUICK_LOST`).
     let quick_gone = missing.contains(QUICK)
@@ -72,16 +88,144 @@ fn load(at: linux_shell.ask.Buses, vault_here: bool) -> Result<app.device.Soft, 
     match move try app.device.Soft.of(q, got[1], got[2]) { .Ok(s) => .Ok(move s), .Err(_) => .Err(.Unavailable { status: 2 }) }
 }
 
+fn InTpm.shut(mut k: InTpm) needs { app.tpm_linux.Device } {
+    if std.mem.replace(mut k.tpm, .None) is .Some(t) { let x = t; x.close() }
+    k.quick.forget(); k.own.forget()
+}
+/// One use of the quick key (`digest` false) or of the identity, 32 or 64 bytes into `out`. After a fault the TPM is opened anew, once, as the released app does.
+fn InTpm.used(mut k: InTpm, what: [u8], digest: bool, mut out: [u8]) -> bool needs { app.tpm_linux.Device, std.sys.Clock } {
+    for _i in 0..2 {
+        match move try k.used_once(what, digest, mut out) { .Ok(_) => return true, .Err(_) => k.shut() }
+    }
+    false
+}
+fn InTpm.used_once(mut k: InTpm, what: [u8], digest: bool, mut out: [u8]) needs { app.tpm_linux.Device, std.sys.Clock } fails { app.tpm_linux.Fault } {
+    let t = match k.tpm { .Some(t) => t, .None => { let t = app.tpm_linux.open(app.tpm_linux.PATH)?; k.tpm = .Some(t); t } }
+    if digest {
+        t.ready(mut k.own)?
+        let d: [u8; 32] = [0; 32]
+        let _ = std.slice.copy_bytes(mut d, what)
+        let s = t.sign(k.own, d)?
+        let _ = std.slice.copy_bytes(mut out, s)
+    } else { t.ready(mut k.quick)?; t.agree(k.quick, what, mut out)? }
+}
+/// ECDSA over SHA-256 of `message`, DER. Empty: the TPM gave none.
+fn InTpm.signed(mut k: InTpm, message: [u8]) -> Vec<u8> needs { app.tpm_linux.Device, std.sys.Clock } {
+    let (rs, der): ([u8; 64], [u8; 72]) = ([0; 64], [0; 72])
+    if !k.used(std.crypto.sha256(message), true, mut rs) { return [] }
+    try { let n = key_shares.p256.der_of_sig(rs, mut der)?; der[0..n].to_vec() } catch { _ => [] }
+}
+/// Both keys do what software makes of the same numbers (TpmKeys.kt `open`): one agreement with a key that is thrown away, one signature.
+fn InTpm.works(mut k: InTpm) -> bool needs { app.tpm_linux.Device, std.sys.Clock, key_shares.Vc } {
+    let raw: [u8; 256] = [0; 256]
+    defer std.mem.volatile_zero_slice(mut raw)
+    let (ours, theirs): ([u8; 32], [u8; 32]) = ([0; 32], [0; 32])
+    defer { std.mem.volatile_zero(mut ours); std.mem.volatile_zero(mut theirs) }
+    try {
+        key_shares.fill_bytes(mut raw)?
+        let from = quick.Rng.of(raw)
+        let other = quick.SoftwareDeviceKey.generate(mut from)?
+        defer other.wipe()
+        let point: [u8; 65] = [0; 65]
+        let _ = other.public_key(false, mut point)?
+        other.ecdh(k.quick.public, mut theirs)?
+        if !k.used(point, false, mut ours) || !std.bytes.eq(ours, theirs) { return false }
+        let word = raw[224..256]
+        let rs: [u8; 64] = [0; 64]
+        if !k.used(std.crypto.sha256(word), true, mut rs) { return false }
+        key_shares.p256.verify(k.own.public, word, rs)?
+    } catch { _ => false }
+}
+
+fn All.agreed(mut a: All, peer: [u8]) -> Vec<u8> needs { app.tpm_linux.Device, std.sys.Clock } {
+    if move std.mem.replace(mut a.tpm, .None) is .Some(k) {
+        let k = move k
+        let b: Vec<u8> = std.Vec.zeroed_u8(32)
+        let well = k.used(peer, false, mut b)
+        a.tpm = .Some(move k)
+        if !well { b.zeroize(); return [] }
+        return b
+    }
+    match a.soft { .Some(s) => s.shared_with(peer), .None => [] }
+}
+fn All.signed(mut a: All, message: [u8]) -> Vec<u8> needs { app.tpm_linux.Device, std.sys.Clock } {
+    if move std.mem.replace(mut a.tpm, .None) is .Some(k) { let k = move k; let s = k.signed(message); a.tpm = .Some(move k); return s }
+    match a.soft { .Some(s) => s.signed(message), .None => [] }
+}
+
+/// None: the software keys are the ones to ask, because the TPM is off, not there or of no use, or because this device has them already.
+fn in_tpm(at: linux_shell.ask.Buses, vault_here: bool, quiet: bool) -> Option<Result<InTpm, app.device.Loaded>> needs { app.tpm_linux.Device, std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Random, key_shares.Vc } {
+    let .Some(r) = move linux_shell.keyring.open(at, app.host_linux.RING) else { return .None }
+    if quiet { r.quietly() }
+    let out: Option<Result<InTpm, app.device.Loaded>> = from_tpm(mut r, vault_here)
+    r.close()
+    move out
+}
+fn from_tpm(mut r: linux_shell.keyring.Ring, vault_here: bool) -> Option<Result<InTpm, app.device.Loaded>> needs { app.tpm_linux.Device, std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Random, key_shares.Vc } {
+    let mine = match move r.read(KIND) { .There { bytes } => if std.bytes.eq(bytes, std.bytes.of_str("tpm")) { true } else { return .None }, .Missing => false, .Unavailable => return .None }
+    // No word of it: a new device, or one of before there was a choice, whose keys are in the keyring. One that holds a vault gets no new ones here.
+    if !mine && (vault_here || !(match move r.read(IDENTITY) { .Missing => true, .There { bytes } => { let b = move bytes; b.zeroize(); false }, .Unavailable => false })) { return .None }
+    let missing: Vec<str> = []
+    let had: Vec<Vec<u8>> = [[], [], []]
+    let names = [T_QUICK, T_IDENTITY, T_SEED]
+    defer { had[0].zeroize(); had[1].zeroize(); had[2].zeroize() }
+    for i in 0u64..3 { match move r.read(names[i]) { .There { bytes } => had[i] = move bytes, .Missing => missing.push(names[i].clone()), .Unavailable => return if mine { .Some(.Err(.Unavailable { status: 0 })) } else { .None } } }
+    if vault_here && (missing.contains(T_IDENTITY) || missing.contains(T_SEED)) { missing.retain { m => m != T_QUICK }; return .Some(.Err(.Lost { missing: move missing })) }
+    match move try held(mut r, had) {
+        .Ok(k) => {
+            let x = move k
+            if x.works() && (mine || r.write(KIND, std.bytes.of_str("tpm"))) { return .Some(.Ok(move x)) }
+            x.shut(); x.seed.zeroize()
+            if mine { .Some(.Err(.Unavailable { status: 4 })) } else { .None }
+        }
+        .Err(_) => if mine { .Some(.Err(.Unavailable { status: 3 })) } else { .None }
+    }
+}
+/// With what was kept, and new ones for what was not, each kept before it is used.
+fn held(mut r: linux_shell.keyring.Ring, had: [Vec<u8>]) -> InTpm needs { app.tpm_linux.Device, std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Random, key_shares.Vc } fails { app.tpm_linux.Fault } {
+    let t = app.tpm_linux.open(app.tpm_linux.PATH)?
+    match move try {
+        let q = one_of(t, mut r, T_QUICK, had[0], .Agreeing)?
+        let own = one_of(t, mut r, T_IDENTITY, had[1], .Signing)?
+        let seed = if had[2].len() == 32 { had[2].clone() } else if had[2].is_empty() { make(mut r, T_SEED, false) ?? fail .Gone } else { fail .Broken }
+        let identity = app.call.bytes(4096, |mut out| mac.pairing.vb_mac_own_identity(own.public, seed, mut out)) catch { _ => { seed.zeroize(); fail .Broken } }
+        InTpm { tpm: .Some(t), quick: move q, own: move own, seed: move seed, identity }
+    } { .Ok(k) => move k, .Err(e) => { let x = t; x.close(); fail e } }
+}
+fn one_of(t: app.tpm_linux.Tpm, mut r: linux_shell.keyring.Ring, name: str, had: [u8], what: app.tpm_linux.For) -> app.tpm_linux.Child needs { app.tpm_linux.Device, std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Random } fails { app.tpm_linux.Fault } {
+    if !had.is_empty() { return app.tpm_linux.child(had)? }
+    let c = t.make(what)?
+    if !r.write(name, c.kept) { fail .Gone }
+    c
+}
+
 /// `mine`: one for each thread, whether its own check stands.
-pub layer Real(move at: linux_shell.ask.Buses, all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<std.sync.Mutex<bool>>): app.device.Keys needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Fs, std.sys.Random, key_shares.Vc } {
+pub layer Real(move at: linux_shell.ask.Buses, all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<std.sync.Mutex<bool>>): app.device.Keys needs { app.tpm_linux.Device, std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Fs, std.sys.Random, key_shares.Vc } {
     fn begin(vault_here: bool) -> app.device.Loaded {
-        if std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.soft.is_some() }) { return .Ready }
-        match move load(at, vault_here) {
+        if std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.soft.is_some() || a.tpm.is_some() }) { return .Ready }
+        if TPM && move in_tpm(at, vault_here, std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.refused })) is .Some(found) {
+            match move found {
+                .Err(why) => return why
+                .Ok(k) => {
+                    let one: Option<InTpm> = .Some(move k)
+                    std.sync.Shared.with_mutex<All, ()>(all, |mut a: All| { if a.tpm.is_none() { a.tpm = std.mem.replace(mut one, .None) } })
+                    if move one is .Some(k) { let x = move k; x.shut(); x.seed.zeroize() }
+                    return .Ready
+                }
+            }
+        }
+        let quiet = std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.refused })
+        let no = false
+        let got = load(at, vault_here, quiet, mut no)
+        std.sync.Shared.with_mutex<All, ()>(all, |mut a: All| { a.refused = no })
+        match move got {
             .Err(why) => why
             .Ok(s) => { let one: Option<app.device.Soft> = .Some(move s); std.sync.Shared.with_mutex<All, ()>(all, |mut a: All| { if a.soft.is_none() { a.soft = std.mem.replace(mut one, .None) } }); if move one is .Some(x) { let y = x; y.key.wipe(); y.ec.zeroize(); y.seed.zeroize() }; .Ready }
         }
     }
+    fn wanted() { std.sync.Shared.with_mutex<All, ()>(all, |mut a: All| { a.refused = false }) }
     fn person(_reason: str) -> bool {
+        std.sync.Shared.with_mutex<All, ()>(all, |mut a: All| { a.refused = false })
         // Outside of any lock: it waits for the person.
         let yes = linux_shell.person.ask(at, app.host_linux.ACTION) == .Yes
         std.sync.Shared.with_mutex<bool, ()>(mine, |mut m: bool| { m = yes })
@@ -91,16 +235,16 @@ pub layer Real(move at: linux_shell.ask.Buses, all: std.sync.Shared<std.sync.Mut
     fn keep() { if std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { std.mem.replace(mut m, false) }) { std.sync.Shared.with_mutex<All, ()>(all, |mut a: All| { a.kept = true }) } }
     fn let_go() { std.sync.Shared.with_mutex<All, ()>(all, |mut a: All| { a.kept = false }) }
     fn ecdh(peer: [u8], mut out: [u8]) -> bool {
-        let x = if stands(all, mine) { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.soft { .Some(s) => s.shared_with(peer), .None => [] } }) } else { [] }
+        let x = if stands(all, mine) { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { a.agreed(peer) }) } else { [] }
         defer x.zeroize()
         if x.len() != 32 || out.len() < 32 { return false }
         std.slice.copy_bytes(mut out, x) == 32
     }
-    fn identity() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.soft { .Some(s) => s.identity.clone(), .None => [] } }) }
-    fn public() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.soft { .Some(s) => s.public.clone(), .None => [] } }) }
-    fn identity_key() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.soft { .Some(s) => point(s), .None => [] } }) }
-    fn sign(message: [u8]) -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.soft { .Some(s) => s.signed(message), .None => [] } }) }
-    fn seed() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.soft { .Some(s) => s.seed.clone(), .None => [] } }) }
+    fn identity() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { if a.tpm is .Some(k) { return k.identity.clone() }; match a.soft { .Some(s) => s.identity.clone(), .None => [] } }) }
+    fn public() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { if a.tpm is .Some(k) { return k.quick.public.clone() }; match a.soft { .Some(s) => s.public.clone(), .None => [] } }) }
+    fn identity_key() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { if a.tpm is .Some(k) { return k.own.public.clone() }; match a.soft { .Some(s) => point(s), .None => [] } }) }
+    fn sign(message: [u8]) -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { a.signed(message) }) }
+    fn seed() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { if a.tpm is .Some(k) { return k.seed.clone() }; match a.soft { .Some(s) => s.seed.clone(), .None => [] } }) }
     fn enclave() -> bool { false }
     // An SSH key of this computer's own: the released Linux app makes none.
     fn ssh_make() -> Vec<u8> { [] }

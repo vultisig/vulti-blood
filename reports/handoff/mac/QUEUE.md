@@ -1263,6 +1263,55 @@ Test vaults only; a scratch copy of the released app under its own id, never the
 vault opens in place 24 of 24, across and back 27 of 27 for 26.6 to 26.9; none of it was run on a device. One
 report per entry.
 
+**131. Two small measurements (2026-12-30).** (a) With 127, on main: a second device appears at once in Nearby,
+automatic sync starts, and the wakings stay low (Linux: 0.2 a second at rest, 1.1 with a code); the same on the
+iPhone if it is at hand. (b) On the Pixel with the trial app, once the new APK is handed over: add a second large
+photo (2048x1536 or more) to an item: both show; `dumpsys gfxinfo` around adding and removing a photo: how many
+late frames per change (the cloud expects at most one).
+
+**117, a NEW trial APK (2026-12-30 17:41 UTC; replaces the one of this morning).** With the owner as files
+(not in the repository): `vulti-blood-arm64.apk`, 13,908,381 bytes, SHA-256
+f28ca5c9b9f1575c807edb0c301b15e00c10155e9d11c47a40a282eeea3a8502; id `org.vulti.blood.try`, "Vulti Blood Try",
+26.46 (4421), same signing key as the first (installs over it; a test vault stays); beside `org.vulti.blood`,
+which is not touched. Check the hash before `adb install`. Blood 0.0.27, new toolkit. It was NEVER started on
+arm64: the first start is itself the result. Then as 117 and 131(b), and also: how long "Hiding the key in your
+picture" takes; lock, unlock, a login, AutoFill in Brave/Chrome; an item with three large photos: each opens,
+leafing does not hitch; the orbit rings recorded.
+
+**132. The extension in Safari, for the first time (from the extensions session).** After A's batch with the extension's messages is on main (before it the build can take the wrong extension's files). TRIAL names only: `mac/ui-shell/own-name.sh ID` must say `org.vulti.blood.screens`. Nothing over `org.vulti.blood`, never the released app. AutoFill is left out here: it needs a profile for the trial id, Safari's needs none.
+Build (blood 0.0.23, which `plugins.sh` asks for; if only 0.0.27 is there, stop and say so, do not edit the check):
+  export BLOOD_SRC=<vultisig/blood> BLOOD_STD_STORE=<its std>; V=<vultisig/vulti at v26.9>; C=<certificate of 243DQ8379V>
+  mac/ext/plugins.sh --browser blood/ext/browser --sign $C PLUG
+  the app's program and the two helpers as in your entry 125 a)
+  mac/ui-shell/bundle.sh --screens --exe APP --helper HELP/vulti-mcp --helper HELP/vulti-native-host --words $V/i18n/words --plugin PLUG/VultiSafari.appex --sign $C --out OUT
+Without a person: (a) `codesign --verify --deep --strict` on the app; `python3 mac/ui-shell/extension/own.py check` on it. (b) Start the app once in a made-up home with a new TEST vault: is `safari.sock` in the trial's group folder, mode 0600? (c) `pluginkit -m -p com.apple.Safari.web-extension`: is the trial's listed? Sizes of the .appex.
+With the owner (a yes first; it changes Safari's settings): (d) Safari, Settings, Extensions: is it listed, with its name and icon? If it is not, say so; "Allow unsigned extensions" in the Develop menu is the owner's choice, not yours. Switch it on, allow it for the test page only. (e) On a made-up login page: the popup opens; Get fills both boxes; a page with a code; Save of a typed login, then look for it in the app; Generate; a card on a checkout page. (f) Quit the app, press Get: does the app start by itself in the background? (g) Lock the vault, Get again. (h) Two vaults if there are: the popup shows both logos, and changes.
+Send back: Safari's and macOS's versions, the commit, one line for each letter with what was SEEN, the exact words of any error in the popup and in Safari's extension console, and `log show --last 10m --predicate 'process == "VultiSafari"'` with no secret in it. Afterwards switch it off, take the trial app away and say what is left.
+(Written by the extensions session from the scripts; nothing in it was run. 2026-12-30.)
+
+**127 and 131(a), a caution (2026-12-30 18:15 UTC).** Main has a fault in the road's idle sleep: with a code on
+the screen and tailcat off, not begun or failed, the network thread wakes about 380 times a second in place of 1.
+The mend is with the gate (`vulti-wip/road-spin-2`). Until I write that it landed: measure "at rest" and "locked"
+as asked, but mark any "with a code" number as taken before the mend, or wait for it.
+
+**133. Which C compiler builds what (2026-12-30; a few minutes; for the pins table).** Report into your next
+report: `xcrun clang --version`, `xcodebuild -version`, and which compiler builds the toolkit's Objective-C and
+the core's C in `mac/ext/one/build.sh` and `mac/ui-shell/bundle.sh` (`BLOOD_CC`, `BLOOD_RELEASE_CC`, `BLOOD_LIBLLVM` as set there), with the path and
+SHA-256 of each compiler file really used.
+
+**134. iroh in the Mac app (2026-12-30; in place of 118 (a) and (b)).** Branch `vulti-wip/iroh-apple` f8c731cd,
+trial names. (a) Build the trial app: does it link; its size beside main's. (b) `python3
+checks/net/iroh/app/once.py public IROH_CHECK` (the script is on `vulti-wip/windows-relays`; `IROH_CHECK` as in
+`checks/net/iroh/README.md`, "The app's calls"): ONE run, no repeat, test keys, the public relays; expected 0 bad.
+(c) 118's (c) to (e) as they stand. (d) The wakings of 127 with iroh on (mind the caution above). Settings must
+show iroh "On trial". Send back: sizes, the script's last lines, what was seen.
+
+**135. Main moved: 2743efe2 (2026-12-30 18:45 UTC).** On it: the road's wakes with a code shown are mended (the
+caution above for 127 and 131(a) is lifted: measure on this main or later); the extension's messages (132 may
+start); iroh's fixes; the 0.0.27 password mend; the Windows and Linux release work; the proofs' stagers in the
+gate. Fast gate 817/817 on Linux; the Mac's part was compiled to IR only, never linked or run: your first build
+of it is a result. The slow gate is running; "main is green" follows from me. Picture alone is NOT on it.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

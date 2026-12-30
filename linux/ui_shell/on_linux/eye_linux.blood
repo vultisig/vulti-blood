@@ -12,7 +12,11 @@ struct Feed {
     preview: Option<ui_shell.picture.Pixels> = .None
     code: Option<str> = .None
     pause: bool = false
+    /// MJPEG frames in a row that no picture could be made of.
+    broken: u64 = 0
 }
+// Well under a second of them: then the camera is given up, for the sheet must not wait forever.
+const BROKEN_MOST: u64 = 20
 
 fn forget_sample(move sample: Option<Sample>) {
     if move sample is .Some(x) { let Sample { bytes, .. } = move x; let raw = move bytes; raw.zeroize() }
@@ -131,8 +135,10 @@ layer Live(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, bell: Option<ui_
         // At most five samples per second. Frames are borrowed from the session.
         if !desk.with_mutex({ mut d => watching(d, n) && now >= d.eye.next }) { return }
         let .Some(im) = move app.camera_linux.frame(bytes, f.w, f.h, f.stride, f.range, f.order) else {
-            // A malformed stream must not leave the sheet waiting forever.
-            if f.order == .Mjpeg { stop_camera(desk, n) }
+            if f.order == .Mjpeg {
+                let over = desk.with_mutex(|mut d: Desk| -> bool { if d.eye.ticket == n { d.eye.broken += 1 }; d.eye.broken >= BROKEN_MOST })
+                if over { stop_camera(desk, n) }
+            }
             return
         }
         let image = move im
@@ -150,6 +156,7 @@ layer Live(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, bell: Option<ui_
                 d.came.push(Out { n, answer: .Camera { camera } })
             }
             d.eye.next = now + 200000000
+            d.eye.broken = 0
             frame = std.mem.replace(mut d.eye.frame, std.mem.replace(mut frame, .None))
             pending = std.mem.replace(mut d.eye.preview, std.mem.replace(mut pending, .None))
             (true, !d.eye.pause && d.eye.code.is_none())

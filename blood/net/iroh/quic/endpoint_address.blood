@@ -65,7 +65,7 @@ priv fn is_crowded(e: Endpoint, there: Crowd) -> bool { e.max_connections_per_ad
 /// Deals with a handshake that was completed. If its address has no connection left for it, it is refused after all, and
 /// the application never hears of it.
 priv fn settle_connection(mut e: Endpoint, i: u64) {
-    if !settle_place(e, e.slots[i].origin, e.slots[i].is_proven) {
+    if e.slots[i].friend is .None && !settle_place(e, e.slots[i].origin, e.slots[i].is_proven) {
         e.slots[i].is_refused = true
         e.turned_away += 1
         close_for(mut e.slots[i].connection[0], .ConnectionRefused, 0)
