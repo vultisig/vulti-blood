@@ -1,6 +1,6 @@
 # The watch's screens in the iPhone app
 
-2026-12-30, branch `vulti-wip/watch-screens`, over `vulti-wip/watch-phone-ios` and main 3dfe4033. The models are release 26.9's `CosignerModel.swift`, `CosignOwner.swift`, `CosignPhone.swift`, `EmergencyViews.swift`, and the unlock and code rows of `AppModel.swift` and `RootView.swift`; every text is one of its catalogue. No cryptographer has reviewed the core, and no key handling, format or random number was changed. **Nothing here ran on a Mac, a simulator, an iPhone or a watch.**
+2026-12-30, branch `vulti-wip/watch-screens`, over `vulti-wip/watch-phone-ios`, with main d1c40a5d in it. The models are release 26.9's `CosignerModel.swift`, `CosignOwner.swift`, `CosignPhone.swift`, `EmergencyViews.swift`, and the unlock and code rows of `AppModel.swift` and `RootView.swift`; every text is one of its catalogue. No cryptographer has reviewed the core, and no key handling, format or random number was changed. **Nothing here ran on a Mac, a simulator, an iPhone or a watch.**
 
 ## What a person sees
 
@@ -30,7 +30,16 @@ A Mac, Linux, Windows and the web app have no watch: nothing new shows there, bu
 
 Compiler: the fork's 0.0.25 (`f81cf33e`, SHA-256 `901550667b71c4a2…`), std of `f29d7ce1`.
 
-RESULTS
+| | Result |
+|---|---|
+| `tests/d_watch_tests.blood`: two devices, their files and link, and a watch over the real core: each of the three second members; the three waiting pages; a silent linked device; Cancel on each side; unlocks of the vault and the decoy, by both radios, refused, silent, cancelled, out of reach; a locked Get's code; the code first, then what wanted it; added again; leaving | 6 of 6 |
+| `watch-broken.py`: 41 places broken one at a time, all in one program, a test of each for each. On main 3dfe4033 | 41 of 41 caught, after one more check: the first round caught 40 |
+| The files of the app's tests nearest to it (18 more), on main d1c40a5d | 131 tests: 130 passed, 1 stopped at its 30 s while other builds ran (`scan_asks`: "Export and Add device say it before they lock"); alone it passes, in 15.7 s |
+| 14 more files of the app's tests, on the merge before that | 66 of 66 |
+| **Not run by me: the rest of the app's tests.** One program of all of them made no end here in 100 minutes with this compiler | the gate before main runs them |
+| `watch_host_tests.blood` in the cut workspace (`ios/ui_shell/check/watch.sh`) | 4 of 4 |
+| The whole iPhone app as a library, not linked | simulator 42,180,328 bytes, phone 42,285,696; without this branch 41,764,040 and 41,627,376 |
+| `words.py`, `names.py`, `disks.py`, `symbols.py` | clean: no text without its ten languages |
 
 The test's watch joins, unlocks and gives a code over the real core with keys of its own. That the released watch app's own Swift talks with this engine is `checks/watch/phone.sh`, not run again here: the engine is unchanged.
 
