@@ -2783,3 +2783,54 @@ The separate offline `checks/net/iroh/server/check-source.sh` gate
 reported `ok: check` for the same server sources with real vendored
 dependencies and verify from the pinned compiler checkout. Its trace
 also showed no IP traffic. This is a static dependency check only.
+
+### Native stream restart across the app frame ABI
+
+A separate Blood executable could remove a session with
+`SyncSessions.depart` but could not consume its linear result. A direct
+pattern match on `Departing` failed with `privacy_violation` outside the
+server package. The new consuming method `Departing.close` joins the
+existing frame workers, releases their stream and returns the original
+session close result. Apply any retry report before closing. SyncGuest
+uses the same method for retirement and shutdown.
+
+To reproduce on Linux with patched Blood 0.0.25, use a fresh output path
+and the existing offline compiler environment.
+
+```sh
+out="$(mktemp -d)/probe"
+bash checks/net/iroh/frame-abi/build.sh "$out" --consumer
+bash checks/net/iroh/frame-abi/restart.sh "$out" debug
+bash checks/net/iroh/frame-abi/restart.sh "$out" release
+```
+
+The Node test calls the WebAssembly app sender twice, then passes the
+two unmodified synthetic open-error frames through stdin. Nine bytes of
+test metadata select the native role, first frame size and cut point.
+They never enter the transport. In each child process a single registry,
+node and seven-byte pump serve two consecutive streams with one slot.
+The first stream ends after two header bytes, exactly at the end of the
+header, inside UTF-8 or one byte before the end. No partial message can
+be read or answered. The guest exercises a same-round retry using
+simulated time. The host checks both failed and clean close results.
+
+After slot reuse the old ticket cannot deliver the delayed suffix or EOF
+and the old session cannot send or receive. The new session receives
+three-byte chunks, reads the message with `app.link.read` and replies
+through `Channel.send_open` and the bounded send adapter. WebAssembly
+reads the native reply collected from batches of at most five bytes and
+checks the exact reason including escaped text.
+
+The debug and release Linux x86-64 peers each passed eight restarts
+(four cuts in both roles) and the runner reported 108 checked calls per
+mode including the eight final decodes. Both used the same existing
+release framing probes after source comparison, 150,666 bytes for
+wasm32 with zero imports and 350,384 bytes for the Linux shared library.
+The workers run on Linux. This test does not establish browser transport,
+QUIC interoperability, authentication, discovery or production startup.
+
+The existing app consumer, guest bounds and automatic sync regressions
+passed 12 of 12 in each mode with the same server changes. The separate
+offline server check reported `ok: check` against vendored dependencies.
+The two restart runs, both regression runs and the source check showed
+no IP activity in their network syscall traces.

@@ -171,6 +171,14 @@ pub fn SyncSessions.depart(mut t: SyncSessions) -> Option<Departing> {
     .None
 }
 
+/// Consume a removed session after transport shutdown or cancellation.
+/// Apply any retry hint before closing. Join outside the table mutex.
+/// True requires a clean reader EOF and a finished writer.
+pub fn Departing.close(move out: Departing) -> bool needs { std.sys.Clock } {
+    let Departing { session, .. } = move out
+    session.close()
+}
+
 /// On shutdown cancel and join all streams still owned by the table.
 pub fn SyncSessions.close(move t: SyncSessions) needs { std.sys.Clock } {
     let SyncSessions { entries, .. } = move t
