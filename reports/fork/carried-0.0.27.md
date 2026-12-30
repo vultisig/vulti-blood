@@ -1,0 +1,42 @@
+# What our fork carries on 0.0.27
+
+2026-12-30. Branch `vulti/all-0.0.27` of `vultisig/blood`: upstream's tag `v0.0.27` (635fdfc3) merged with `vulti/aes-block-0.0.25` (4b2da821f, which is `vulti/all-0.0.25` and the AES block).
+101 files differ from upstream's tag, 4,324 lines more and 321 fewer. The tests are in `move-0.0.27/compiler.md`.
+
+## The list
+
+| What | Our commit | On 0.0.27 | Why |
+|---|---|---|---|
+| `@constant_time`: refuses branches and indexes on secrets | 105ff8162 | **kept** | Upstream has nothing like it. An operation it does not know, upstream's new ones too, is refused where a secret reaches it |
+| `--emit KIND,ir` and the `--opt` listings | 137034d12 | **kept** | Upstream lacks it. The line that prints the count moved, because upstream deleted the function that held it (a2fbb958) |
+| The wipe at a trap: every `Secret`, and arrays registered for it | b4bf3d45d | **changed** | Upstream lacks it. Our two words of the thread's block are now 48 and 49: upstream took 46 (f99aca86) and 47 (9833b93b) |
+| `@scrub`: frame and registers cleared on return | 250942c65 | **changed** | Upstream lacks it. The rule about continuations is gone, since upstream deleted them (41a54ca9). Wire version 34 (upstream: 33) |
+| Static libraries for Windows and Android, no `llvm-ar` needed | 71329e768 | **changed** | Upstream still refuses both. Our archive writer uses `Vec<u8>` now, since upstream deleted `ByteSink` (95ddd887). Upstream's new LTO archives for Apple are taken as they are |
+| The call of a helper that only wipes is kept | a262978ec | **dropped**, its test kept | Upstream has the same barrier: a8f4aa62 |
+| Masks and carries do not become branches in Release | 61e40d02d | **kept** | Upstream does not pass those two options to LLVM |
+| A chain of inline copies is followed to its end | da5933fc6 | **kept** | Upstream still stops at a fixed depth in both places |
+| A warning when `@scrub` code calls an unmarked function | c40d7392f | **kept** | It belongs to `@scrub` |
+| arm64: 32- and 64-lane masks from bytes | 5f5b3f091 | **kept** | Upstream lacks it |
+| `AesBlockKey`, one AES block with a public name | 4b2da821f | **kept** | Upstream lacks it |
+| std: `reserve_wiping`, `wipe_spare`, `trap_wipe_begin`, `trap_wipe_end` | cab85ffb9 | **kept, and moved here** | They were in the toolkit branches only, so a compiler branch could not build what needs them |
+| Our expectations in upstream's tests | 3b7956420, f81cf33ec | **changed** | Wire version, two golden hashes, sizes, 94 diagnostic codes |
+
+On the targets' branch, for the session that merges it: our own search for the futex number (in 314947e1e) is to be **dropped** for upstream's 501772e4.
+
+No cryptographic primitive, format, nonce, parameter or random generation of ours was changed by the merge.
+
+## No wipe is lost
+
+Lines with each word in `compiler`, `std` and `pkg`, tests and pages left out:
+
+| Word | v0.0.25 | ours on 0.0.25 | v0.0.27 | ours on 0.0.27 |
+|---|---|---|---|---|
+| `volatile_zero` | 463 | 468 | 495 | 504 |
+| `trap_wipe` | 0 | 99 | 0 | 109 |
+| `wipe_on_trap` | 0 | 6 | 0 | 6 |
+| the wipe of everything at a trap (`TRAP_WIPE_ALL_IR`) | 0 | 3 | 0 | 3 |
+| `@scrub` | 0 | 26 | 0 | 25 |
+| `@constant_time` | 0 | 33 | 0 | 33 |
+| `reserve_wiping`, `wipe_spare`, `trap_wipe_begin`, `trap_wipe_end` | 0 | 0 | 0 | 1, 1, 2, 2 |
+
+The one `@scrub` less is the error text about continuations. Of the 4,271 lines our 0.0.25 commits added, each one that is not in the merge word for word was looked at: all were replaced for a reason in the list above. The toolkit's wipes, with the clearing of the colour glyph texture, are the toolkit branch's to count.
