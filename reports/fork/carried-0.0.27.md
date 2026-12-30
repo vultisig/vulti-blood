@@ -13,7 +13,7 @@ The first merge differs from upstream's tag in 101 files, 4,324 lines more and 3
 | `@scrub`: frame and registers cleared on return | 250942c65 | **changed** | Upstream lacks it. The rule about continuations is gone, since upstream deleted them (41a54ca9). Wire version 34 (upstream: 33) |
 | Static libraries for Windows and Android, no `llvm-ar` needed | 71329e768 | **changed** | Upstream still refuses both. Our archive writer uses `Vec<u8>` now, since upstream deleted `ByteSink` (95ddd887). Upstream's new LTO archives for Apple are taken as they are |
 | The call of a helper that only wipes is kept | a262978ec | **dropped**, its test kept | Upstream has the same barrier: a8f4aa62 |
-| Masks and carries do not become branches in Release | 61e40d02d | **kept** | Upstream does not pass those two options to LLVM |
+| Masks and carries do not become branches in Release | 61e40d02d | **kept, with evidence** | Upstream does not pass those two options to LLVM. The Apple Watch session took `black_box` out of copies of two ports and watched them on x86-64: plain 0.0.27 branches on a secret in `p256.minv` (2 places, all four builds) and `frost.edwards.times_16` (6 places, two of four builds), ours in none. `move-0.0.27/watch.md`, on `vulti-wip/watch-phone` |
 | A chain of inline copies is followed to its end | da5933fc6 | **kept** | Upstream still stops at a fixed depth in both places |
 | A warning when `@scrub` code calls an unmarked function | c40d7392f | **kept** | It belongs to `@scrub` |
 | arm64: 32- and 64-lane masks from bytes | 5f5b3f091 | **kept** | Upstream lacks it |
