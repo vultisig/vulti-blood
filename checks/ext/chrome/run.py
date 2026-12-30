@@ -78,6 +78,8 @@ try:
         t = t[:a] + """  const { cdp, base, end } = await firefox(bin, dir, await firefoxAddon(ext, dir, appPort), path.join(dir, "home"), "vulti-blood@vulti.app", flag("--show"));
   const close = () => { end(); setTimeout(() => fs.rmSync(dir, { recursive: true, force: true }), 800); };
 """ + t[b:]
+        # The offer to save comes a moment after the popup's buttons: here later than the tenth of a second that the walk gives it. The login was kept each time it was missed.
+        once('const offered = await p.visible("pending");\n  const offeredAs', 'const offered = await p.waitFor("vis(\'pending\')", 1000);\n  const offeredAs')
         once("url: `chrome-extension://${EXT_ID}/harness.html`", "url: `${base}/harness.html`")
     if two:
         a = t.index("const taken = new Set();\nawait Promise.all("); b = t.index("workers.forEach((w) => { w.b.close(); w.app.close(); });\nserver.close();", a)
