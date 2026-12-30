@@ -56,7 +56,8 @@ fn World.leaks(mut w: World, i: u64, whole: bool) -> Option<str> {
             if !w.gave.contains(g.password) { return .Some("LEAK: ${letter(j)} finds ${flat(g.login)} of ${letter(i)}, which was never given") }
             let given = false
             for h in mine { if h.password == g.password && now.contains(h.id) { given = true } }
-            if whole && !given { return .Some("LEAK: ${letter(j)} finds ${flat(g.login)} of ${letter(i)} still, which is given no more") }
+            // What a refused write took back, the other has until the vault's next change: a package of a log that is older than the last is not taken.
+            if whole && !given && !w.rough.contains(i) { return .Some("LEAK: ${letter(j)} finds ${flat(g.login)} of ${letter(i)} still, which is given no more") }
         }
         if whole { for g in mine { if g.login == f.login && now.contains(g.id) && !g.password.is_empty() && !w.devs[i].retired(g.id) && !there.contains(g.password) { return .Some("${letter(i)} gives ${flat(g.login)}, and ${letter(j)} does not find it") } } }
     }
@@ -178,5 +179,17 @@ fn Dev.twin(d: Dev, f: Fact) -> bool { for g in d.facts() { if g.id != f.id && s
 
 /// How many have not gone yet.
 fn sent(d: Dev) -> u64 { provide { app.device.Memory(d.files) } { app.member.queued().len() } }
-/// How many logins this device keeps for the owner of the shared ones.
-fn Dev.keeps(d: Dev) -> u64 { provide { app.device.Memory(d.files) } { app.member.mine().len() + app.member.queued().len() } }
+/// Whether this device keeps that very password for the owner of the shared logins.
+fn Dev.keeps(d: Dev, site: str, password: str) -> bool {
+    let there = false
+    provide { app.device.Memory(d.files), app.device.Guarded(d.keys) } {
+        let _ = app.device.Keys.person("")
+        for f in app.member.mine() {
+            let all = try { app.quick.find_in(f, app.quick.query(app.browse.site(site) ?? site))? } catch { _ => [] }
+            for x in all { if x.password == password { there = true } }
+            app.quick.wipe(mut all)
+        }
+        app.device.Keys.done()
+    }
+    there
+}

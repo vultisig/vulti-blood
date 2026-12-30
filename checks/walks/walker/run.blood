@@ -25,6 +25,8 @@ pub struct World {
     typed: Vec<(u64, str, str, str)> = []
     /// Those that the other has in a login since: who saved it, and the password.
     knew: Vec<(u64, str)> = []
+    /// Whose disk refused something once.
+    rough: Vec<u64> = []
     /// What was ticked when Allow was said to a bot: the ask, and the logins.
     allowed: Vec<(str, Vec<str>)> = []
     model: Model = Model {}
@@ -161,7 +163,7 @@ fn World.settle(mut w: World) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.
             // Who was removed is told so by the first scan, and can be let in again by the next.
             if !r.is_empty() { r = w.share(i); if r.starts_with("FAULT") { return r } }
             if !r.is_empty() { return "FAULT ${letter(i)} cannot share at the end: $r" } }
-        for i in 0..2u64 { w.turn_to(i); if !w.model.owed.is_empty() { return "FAULT LOST: a login saved while ${letter(i)} was locked is with neither" } }
+        for i in 0..2u64 { w.turn_to(i); if !w.model.owed.is_empty() { return "FAULT LOST: a login saved while ${letter(i)} was locked is with neither: ${flat(w.model.owed[0].password)}" } }
         return ""
     }
     let order: Vec<(u64, u64)> = if w.devs.len() == 2 { [(0, 1)] } else { [(0, 1), (1, 2), (2, 0), (0, 1)] }
@@ -242,7 +244,10 @@ fn World.look(mut w: World, i: u64, step: [str]) -> Option<str> {
     let now = w.devs[i].facts()
     let opened = !w.devs[i].held_there
     // The first time there is nothing to hold it against but what others have.
-    let y = w.model.looked(if opened { w.devs[i].held.clone() } else { w.devs[i].last.clone() }, now, step, w.devs[i].noted, opened, w.single() && !w.devs[i].loose && !w.visited(i, now), w.devs[i].half, w.devs[i].n)
+    let before = if opened { w.devs[i].held.clone() } else { w.devs[i].last.clone() }
+    // What the other saved and a refused write did not keep: the other is told that it failed, has it still, and sends it again.
+    if opened && w.rough.contains(i) { before = w.not_theirs(i, before) }
+    let y = w.model.looked(before, now, step, w.devs[i].noted, opened, w.single() && !w.devs[i].loose && !w.visited(i, now), w.devs[i].half, w.devs[i].n)
     w.devs[i].half = false
     if !y.is_empty() { return .Some("${letter(i)}: $y") }
     w.devs[i].held_there = true
@@ -346,7 +351,7 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
         "kill" => { if !w.devs[i].up { return "it is down" }; w.devs[i].kill(w.net, w.dice); w.devs[i].held_there = false; return "" }
         "quit" => { if !w.devs[i].up { return "it is down" }; w.devs[i].quit(w.net, w.dice); w.devs[i].held_there = false; return "" }
         "start" => { if w.devs[i].up { return "it is up" }; w.devs[i].start(w.net, w.dice) }
-        "disk" => { match at(a, 2) { "full" => w.devs[i].mode(FULL, 0), "once" => w.devs[i].mode(ONCE, std.num.parse_u64(at(a, 3)) ?? 0), "dead" => { w.devs[i].mode(DEAD, std.num.parse_u64(at(a, 3)) ?? 0); w.devs[i].loose = true }, _ => w.devs[i].mode(GOOD, 0) }; return "" }
+        "disk" => { if at(a, 2) != "good" { w.rough.push(i) }; match at(a, 2) { "full" => w.devs[i].mode(FULL, 0), "once" => w.devs[i].mode(ONCE, std.num.parse_u64(at(a, 3)) ?? 0), "dead" => { w.devs[i].mode(DEAD, std.num.parse_u64(at(a, 3)) ?? 0); w.devs[i].loose = true }, _ => w.devs[i].mode(GOOD, 0) }; return "" }
         "clock" => { let by = std.num.parse_i64(at(a, 2)) ?? 0; let at = w.devs[i].now().to_i64() + by; w.devs[i].set_now(std.num.max(at, 1).to_u64()); w.devs[i].act(["turn"], "", w.net, w.dice) }
         "hold" => { w.devs[i].hold(true); return "" }
         "free" => { w.devs[i].hold(false); w.devs[i].act(["turn"], "", w.net, w.dice) }
@@ -357,11 +362,10 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
         "open" => { if w.devs[i].holds() { return "the worker is held" }; w.devs[i].act(step, if i < w.codes.len() { w.codes[i].clone() } else { "" }, w.net, w.dice) }
         "add" => {
             let locked = !w.devs[i].w.s.open.there()
-            let had = w.devs[i].keeps()
             let well = w.devs[i].trouble().0 == GOOD
             if w.apart && !at(step, 3).is_empty() { w.knew.push((i, at(step, 3))) }
             let r = w.devs[i].act(step, "", w.net, w.dice)
-            if w.apart && locked && well && w.devs[i].trouble().0 == GOOD && w.devs[i].keeps() > had { w.typed.push((i, at(step, 1), at(step, 2), at(step, 3))) }
+            if w.apart && locked && well && w.devs[i].trouble().0 == GOOD && w.devs[i].keeps(at(step, 1), at(step, 3)) { w.typed.push((i, at(step, 1), at(step, 2), at(step, 3))) }
             // Said to be saved: from then on it is owed.
             if locked && r.is_empty() && w.devs[i].at_rest() && w.devs[i].w.s.sheet == .None && w.devs[i].w.s.error.is_empty() && w.devs[i].trouble().0 != DEAD && !at(step, 3).is_empty() { w.model.owed.push(Owed { password: at(step, 3), on: w.devs[i].n, site: at(step, 1), user: at(step, 2) }) }
             r
