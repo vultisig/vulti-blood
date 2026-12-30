@@ -12,7 +12,7 @@ elif [ -z "${UI_REV:-}" ]; then
         case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
             "blood 0.0.25 "*) UI_REV=82aef3a46e9b10d407622b51706171f8a35984c3 ;;
             # From 0.0.27 on one toolkit serves every platform (vulti/ui-0.0.27).
-            "blood 0.0.27 "*) UI_REV=83bd1933d897c1dc4a97bee1396fb72a8d340b04 ;;
+            "blood 0.0.27 "*) UI_REV=7877893dc797fd17790989e0188a7ae305290cde ;;
         esac
     fi
 fi
