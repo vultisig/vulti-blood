@@ -18,5 +18,7 @@ Labels: bug, performance
 **Proposed behavior**
 A wait that sleeps until something comes. The slices are there because a trap skips the `defer` that unlinks the wait node. Trap unwind unlinks it by now (`std.rt.cancel_wait_unwind`, called from `scope_unwind`), and `CancelToken.wait` relies on that in an export frame already. So `park_cancel` can link its node there too, `Poll.Live` can arm its own queue's wake cell, and `WaitFlag.wait_cancel` can park on `wake` through `park_cancel`. We run it so, with tests that count the switches of a thread.
 
+Two waits stay sliced there after that, and would need more: a socket wait of `std.sys.Net` (20 to 250 ms, rising) and io_uring. Each keeps a wake channel per thread, which a trap could leave open.
+
 **Alternatives**
 Waiting on a `std.sys.Thread` outside any scope, which gives up cancellation.
