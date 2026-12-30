@@ -82,7 +82,15 @@ The same on 0.0.27 with all of main, a release build: 852 ms (816 to 954) agains
 Of the processor time while a picture key is read about half is the software renderer, which draws the waiting circle (by thread: 2,220 of 4,340 ms); there is no graphics card here. It was more: the toolkit drew what moves 120 times a second, now 30 times where the processor does it.
 
 **A click that was answered two seconds late.** On X11, 6 of 300 saves had nothing on the screen for 2.2 s. The graphics driver shows each picture from a thread of its own, and a screen reader is answered from another; both read the connection on which the window's clicks arrive, and a click that one of them read lay in memory until the window's thread looked again by itself. Both have a connection of their own now. With two processors kept busy, 200 saves each: before, 3 late ones; after, none, the slowest 223 ms. Wayland was not concerned.
-Search, a large vault and a PC with a graphics card were not compared.
+**With 5,000 logins more**, the same CSV brought in by each app (`beside.py ... large`), medians of 4, on toolkit `83bd1933`:
+
+| | Released, ms | Blood, ms | Processor time, ms |
+|---|---|---|---|
+| The name typed, to the open vault | 9,040 | **1,396** | 14,450; **7,175** |
+| A letter more in the search | 55 | 40 | 150; 70 |
+| A new login saved, to what follows | 1,662 | **468** | 5,820; **1,585** |
+
+The search's time is until the window stands still, and the list was already short before the last letter: no more than that both are fast enough. A PC with a graphics card was not compared.
 
 ## Mended today
 
