@@ -81,9 +81,14 @@ test "Take Photo: iOS system picker and Linux and Windows camera sheets" {
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         for (os, there) in [(app.os.Os.Mac, false), (.Ios, false), (.Android, false), (.Linux, true), (.Windows, true)] {
+            // Told waits forever without an answer. Finish the initial
+            // system listing before requesting a camera or photo picker.
+            let lists = asked(table, "list")
+            says(table, .Yes)
             let w = app.items_tests.opened()?
             w.s.words.os = os
             app.work(mut w.s)
+            assert asked(table, "list") == lists + 1 && w.s.no_panel()
             if os.desktop() {
                 // The menu's command came late, after Files was left or
                 // a form opened. It must not dismiss anything or ask for capture.
@@ -111,6 +116,11 @@ test "Take Photo: iOS system picker and Linux and Windows camera sheets" {
                 w.s.close()
                 continue
             }
+            // A real pending panel must keep Add intact and block capture.
+            let panel = w.s.ask_one(.Vault, .Open { ask: ui_shell.panel.Ask {}, most: 1 }, .Items { wanted: .Nothing })
+            w.send(.Items { msg: .TakePhoto })
+            assert w.s.menu == app.MENU_ADD && w.s.sheet == .None && w.s.last_ask == panel
+            w.s.unask(panel)
             let ends = asked(table, "camera stop")
             // Cancel, then the photo.
             for how in ["Cancel", "Take Photo"] {
@@ -143,7 +153,9 @@ test "Take Photo: iOS system picker and Linux and Windows camera sheets" {
                     says(table, .Bytes { bytes: [0xFF, 0xD8, 9, 0xFF, 0xD9] })
                     w.send(.Items { msg: .Shutter })
                 }
+                says(table, .Yes) // CameraStop, including after Cancel.
                 for _ in 0..5 { app.work(mut w.s) }
+                assert w.s.no_panel()
                 assert w.s.items.eye.camera.is_none() && w.s.items.eye.ending.is_empty()
                 assert w.s.sheet == (if how == "Cancel" { app.Sheet.None } else { .Items { sheet: .File { id: "" } } })
             }
