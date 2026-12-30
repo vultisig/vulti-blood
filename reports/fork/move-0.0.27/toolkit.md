@@ -125,7 +125,7 @@ built inside the toolkit's own tree it differs in one 256-byte identity stamp, a
 | Broken copies (`mac/ui-probes/render/broken.py`): one line broken at a time | 136 of 136 noticed by a test; 3 for our dropped line pitch taken out |
 | Tests of either parent that are gone | none but the renamed ones and two of our Mac line pitch |
 
-The second to fail is a speed test: a key in a note of 100,000 bytes in less than 1 ms, in an unoptimised build. It failed in two of six runs of the
+The second to fail is a speed test: a key in a note of 100,000 bytes in less than 1 ms, in an unoptimised build. It failed in two of eight runs of the
 whole suite, beside the rest. Alone it passes each time, at 0.74 ms; before the last commits it was 0.73 ms.
 
 The other one reads the shaders with C23's `#embed`, which clang 18 of this place does not know.
