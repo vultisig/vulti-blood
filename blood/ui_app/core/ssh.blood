@@ -15,7 +15,8 @@ const ME: str = "ssh-device"
 pub const MOST_DATA: u64 = 16384
 
 /// A key the agent offers (`SshListedKey`). `key_id`: a key of two devices; empty for one in a device's hardware.
-pub struct Listed { pub blob: Vec<u8>, pub name: str, pub signer: str, pub key_id: Vec<u8> }
+/// `home` and `mark`: whose vault it is of, since 26.7: the list is one for all homes. Without a mark, from before, it is home 0's.
+pub struct Listed { pub blob: Vec<u8>, pub name: str, pub signer: str, pub key_id: Vec<u8>, pub home: u64 = 0, pub mark: str = "" }
 
 pub fn Listed.two(k: Listed) -> bool { k.signer == sshroot.ssh.SIGNER_TWO }
 pub fn device_signer(id: u8) -> str { "device:$id" }
@@ -71,6 +72,7 @@ pub fn encode(all: [Listed]) -> Vec<u8> {
         b.push_str(",\"signer\":")
         std.json.push_str(mut b, all[i].signer)
         if !all[i].key_id.is_empty() { b.push_str(",\"keyId\":\"${std.enc.base64_str(all[i].key_id, .Standard)}\"") }
+        if !all[i].mark.is_empty() { b.push_str(",\"home\":${all[i].home},\"mark\":"); std.json.push_str(mut b, all[i].mark) }
         b.push_byte('}')
     }
     b.push_byte(']')
@@ -90,22 +92,49 @@ fn all_of(b: [u8]) -> Option<Vec<Listed>> {
         if !x.is_object() { return .None }
         let blob = un64(x.get("blob")?.own()?)?
         let key_id: Vec<u8> = match x.get("keyId") { .Some(k) => if std.bytes.eq(k.raw(), std.bytes.of_str("null")) { [] } else { un64(k.own()?)? }, .None => [] }
-        out.push(Listed { blob, name: x.get("name")?.own()?, signer: x.get("signer")?.own()?, key_id })
+        out.push(Listed { blob, name: x.get("name")?.own()?, signer: x.get("signer")?.own()?, key_id,
+            home: match x.get("home") { .Some(h) => h.as_u64() ?? 0, .None => 0 }, mark: match x.get("mark") { .Some(m) => m.own() ?? "", .None => "" } })
     }
     .Some(out)
 }
 fn un64(t: str) -> Option<Vec<u8>> { try { .Some(std.enc.base64_decode_vec(t, .Standard)?) } catch { std.Malformed { .. } => .None } }
 
-pub fn load() -> Vec<Listed> needs { app.device.Disk } { decode(app.device.Disk.read(LIST) ?? []) }
+/// The vault's here (`SshKeyList.load(_:active:mark:)` at v26.9): another home's stay in the list and are never offered.
+pub fn load() -> Vec<Listed> needs { app.device.Disk } {
+    let all = decode(app.device.Disk.read(LIST) ?? [])
+    let (home, mark) = (number(), own_mark())
+    all.retain { k => k.home == home && (k.mark.is_empty() || k.mark == mark) }
+    all
+}
+fn own_mark() -> str needs { app.device.Disk } { if app.device.Disk.read(app.stored.MAIN) is .Some(b) { app.auto.mark_of(b) } else { "" } }
+fn number() -> u64 needs { app.device.Disk } { std.num.parse_u64(std.text.from_utf8_slice(app.device.Disk.read(app.places.NUMBER) ?? []) ?? "") ?? 0 }
+/// The other home's, as they are.
+fn others() -> Vec<Listed> needs { app.device.Disk } {
+    let all = decode(app.device.Disk.read(LIST) ?? [])
+    let home = number()
+    all.retain { k => k.home != home }
+    all
+}
 /// This device has no main vault any more.
-pub fn clear() needs { app.device.Disk } { app.device.Disk.remove(LIST); app.device.Disk.remove(ROOT); app.device.Disk.remove(ME) }
+pub fn clear() needs { app.device.Disk } {
+    let left = others()
+    if left.is_empty() { app.device.Disk.remove(LIST) } else { let _ = app.places.put(LIST, encode(left)) }
+    app.device.Disk.remove(ROOT)
+    app.device.Disk.remove(ME)
+}
 pub fn me() -> u8 needs { app.device.Disk } { let n = std.num.parse_u64(std.text.from_utf8_slice(app.device.Disk.read(ME) ?? []) ?? "") ?? 0; if n > 255 { 0 } else { n.to_u8() } }
 
 /// The list, and the share (`QuickTier.keepSshShare`), after the main vault was opened or changed. A vault with no signing
 /// root leaves no share behind. False: not written.
 pub fn keep(o: app.session.Open) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
     let me = o.stored.device
-    let ok = app.places.put_new(LIST, encode(keys_in(o.contents.entries, me))) && app.places.put_new(ME, std.bytes.of_str("$me"))
+    let all = others()
+    for k in move keys_in(o.contents.entries, me) {
+        let key = move k
+        if app.device.Disk.read(app.places.NUMBER).is_some() { key.home = number(); key.mark = own_mark() }
+        all.push(move key)
+    }
+    let ok = app.places.put_new(LIST, encode(all)) && app.places.put_new(ME, std.bytes.of_str("$me"))
     let share = o.stored.share
     let sealed = if has_root(share) { try { app.call.bytes(4096, |mut out| mac.ssh.vb_mac_key_share_ssh_sealed_share(share, app.device.Keys.public(), mut out))? } catch { _ => [] } } else { Vec<u8>.new() }
     if sealed.is_empty() { app.device.Disk.alone(ROOT) { app.device.Disk.remove(ROOT) }; return ok }

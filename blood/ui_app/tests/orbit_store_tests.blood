@@ -62,13 +62,18 @@ test "orbit store refuses partial setup, a live hold, simultaneous changes and a
                 std.sys.Fs.write("$group/homes/$n/vault.bin",std.bytes.of_str(n))?
             }
             let first = app.places.select_home(own,group) ?? { assert false; return }
-            for edge in ["$group/homes/1/new","$own/homes/1/unopened","$group/homes/removing","$group/homes/holds/extension"] {
+            // Begun and with nothing in it; being removed; held by an extension.
+            for (edge, says) in [("$group/homes/1/new", ""), ("$group/homes/1/removing", "id-1"), ("$group/homes/holds/extension", "")] {
                 let plan = first.plan_switch() ?? { assert false; return }
                 std.sys.Fs.make_dir_all("$group/homes/holds")?
-                std.sys.Fs.write(edge,b"")?
+                std.sys.Fs.write(edge,std.bytes.of_str(says))?
+                if edge.ends_with("new") { std.sys.Fs.write("$group/homes/1/vault.bin",b"")? }
+                if edge.ends_with("removing") { std.sys.Fs.write("$group/homes/removing",b"1 id-1")? }
                 assert plan.commit_locked().is_none()
                 assert !there("$group/front")
                 std.sys.Fs.remove(edge)?
+                if edge.ends_with("new") { std.sys.Fs.write("$group/homes/1/vault.bin",b"1")? }
+                if edge.ends_with("removing") { std.sys.Fs.remove("$group/homes/removing")? }
             }
             let next = first.plan_switch() ?? { assert false; return }
             let old = first.plan_switch() ?? { assert false; return }

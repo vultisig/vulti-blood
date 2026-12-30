@@ -230,10 +230,12 @@ paste: a picture on the clipboard is not looked at~app/screens/desktop.blood~s/^
 photo: a code that is held up closes the camera~app/screens/camera.blood~s/^        .Nothing | .Shot => ()$/        .Nothing => ()\n        .Shot => eye_close(mut s)/~Take Photo:
 photo: a Mac takes one~app/screens/desktop.blood~s/ || !s.words.os.desktop() || / || /~Take Photo:
 rest: the rings of the locked home turn for ever~app/screens/motion.blood~s/^fn Orbit.turns(o: Orbit) -> bool { .* }$/fn Orbit.turns(_: Orbit) -> bool { true }/~every screen fits the smallest window at every zoom, part 1
-rest: the rings stand when the home is come back to~app/screens/motion.blood~/s.orbit.left = SETTLE/d~screen motion: orbit
+rest: the rings stand when the home is come back to~app/screens/motion.blood~/^fn App.shown_again/!{/s.orbit.left = SETTLE/d;}~screen motion: orbit
 home: the wide gaps in the smallest window~app/screens/way_in.blood~s/{ 550.0f32 } else { 715.0 }/{ 550.0f32 } else { 0.0 }/~a lost key is said over every screen
 a window smaller than any page is tried in~app/main.blood~s/^const LEAST_W: f32 = 460.0/const LEAST_W: f32 = 320.0/~no window gets smaller
 Delete vault in the decoy: outside the slots' lock~app/core/stored.blood~s/app.device.Disk.alone(WRITING) { done = try all_held() }/done = try all_held()/~Delete vault in the decoy: every slot goes
 a record part that does not go in stops an ordinary Add device~app/core/adding.blood~s/e => { if a.strict { fail e } }/e => { fail e }/~a record part that does not go in
 a restore goes on without a record part~app/core/adding.blood~s/e => { if a.strict { fail e } }/_ => ()/~a record part that does not go in
 extension: put in place by its step alone~app/screens/d_help.blood~/InstallExtension/d~an older copy of the extension is renewed
+rest: a slow phone never finishes its rings~app/screens/motion.blood~s/now - last >= 1000000000 { 0 }/now - last >= 150000000 { 0 }/~comes to rest also where a frame takes longer
+rest: coming back turns the rings behind any page~app/screens/motion.blood~s/if s.focus_scene() == .Home { s.orbit.left/if true { s.orbit.left/~turns the orbit again, on Home alone

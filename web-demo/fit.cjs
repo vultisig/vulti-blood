@@ -14,7 +14,7 @@ for (const id of ['laptop', 'phone', 'phone2', 'watch', 'help', 'fill']) {
     } }
 }
 const small = { matches: true }
-const run = vm.runInNewContext(sizes + '\n' + fit + '\nfit', { all, worker: {}, small, innerHeight: 800, scrollY: 0, devicePixelRatio: 2, $: () => stage })
+const run = vm.runInNewContext(sizes + '\n' + fit + '\nfit', { all, worker: {}, opened: true, APP: false, small, innerHeight: 800, scrollY: 0, devicePixelRatio: 2, $: () => stage })
 for (const width of [390, 0, 16, 23, 24, 390, 1440]) {
   stage.clientWidth = width
   small.matches = width <= 820
@@ -22,13 +22,19 @@ for (const width of [390, 0, 16, 23, 24, 390, 1440]) {
   run()
   assert.equal(calls.length, width <= 24 ? 0 : Object.keys(all).length)
 }
+// The app's own page: the laptop's app has all the room, and a frame that is folded away asks for nothing.
+const room = source.slice(source.indexOf('function room() {'), source.indexOf('const SIZE = '))
+for (const two of [false, true]) {
+  const own = vm.runInNewContext(room + sizes + '\n' + fit + '\nfit', { all, worker: {}, opened: true, APP: true, two, small, innerHeight: 800, innerWidth: 1440, scrollY: 0, devicePixelRatio: 2, $: () => stage })
+  for (const width of [390, 0, 16, 24, 390, 1440]) { stage.clientWidth = width; small.matches = width <= 820; calls.length = 0; own(); assert.equal(calls.length, width <= 24 ? 0 : Object.keys(all).length, 'the app\'s page at ' + width) }
+}
 console.log('All screen sizes remain valid through collapse and restore')
 
 // The worker paints once at scale 1 before a resize can arrive. Match the
 // backing store to the logical device at transfer, including on reopen.
 const fresh = source.slice(source.indexOf('function fresh(id) {'), source.indexOf('async function open()'))
 const create = vm.runInNewContext(sizes + '\n' + fresh + '\nfresh', {
-  all: {}, small, remote: () => ({}), $: () => ({ querySelector: () => ({ replaceWith() {} }) }),
+  all: {}, APP: false, small, remote: () => ({}), $: () => ({ querySelector: () => ({ replaceWith() {} }) }),
   document: { createElement: () => ({
     width: 300, height: 150,
     transferControlToOffscreen() { return [this.width, this.height] }

@@ -32,6 +32,26 @@ Between reading and writing the page may change: the JavaScript that writes look
 
 A popup opens for each fill, so its start counts most. I expect 1 to win and would build it; a small trial of 2 gives the numbers first.
 
+### The trial (30 December, Linux, `checks/ext/popup`, branch `vulti-wip/ext-brave`)
+The popup's first page three ways: the JavaScript of today; Blood says what to show and the same page shows it (1); the toolkit makes the frame (2). 40 openings each, twice, against the Blood
+host and a Blood vault, medians of the two runs in milliseconds.
+
+| | JavaScript | 1 | 2 |
+|---|--:|--:|--:|
+| Wasm, bytes (compressed) | none | **48,045 (19,932)** | 721,320 (286,798) |
+| After the app's answer: Chromium | 0.6, 0.6 | 0.3, 0.3 | 2.3, 2.3 |
+| Firefox | 1, 0 | 0, 0 | 3, 3 |
+| Edge | 0.8, 0.9 | 0.4, 0.5 | 2.8, 2.7 |
+| From the popup's start to usable: Chromium | 27, 27 | 26, 28 | 30, 30 |
+| Firefox | 47, 46 | 49, 51 | 50, 51 |
+| Edge | 37, 37 | 37, 36 | 38, 38 |
+
+- **The start does not decide:** most of it is the wait for the app's answer, and the wasm loads beside it. In way 1 no difference is seen; way 2 takes 2 to 3 ms more, and that is **without
+  painting** the frame or a tree for screen readers, which it would need besides.
+- **Size and looks do.** Way 2 has four controls in it so far and is already fifteen times way 1. Way 1 is the released popup's own page, so it looks the same because it is the same.
+- So: **way 1.** Both numbers of size are of a first page, not of the whole popup: they will grow. With way 1 the zip would be some 20 kB larger to begin with.
+- Not measured: Safari, a Mac, the worker's start after it slept, memory.
+
 ## The bar
 - The released extension's unit checks (98 with ours) and its 174 sites, open and locked, with two vaults, in Chromium and in real Edge, against the Blood host and a Blood vault. Firefox when one can be had.
 - Broken copies that each check must notice.
