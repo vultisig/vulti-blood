@@ -15,8 +15,10 @@ recovery=0
 dual=0
 short=0
 rejoin=0
+reconnect=0
 loop=0
 if [ "${1:-}" = --consumer ]; then consumer=1; relay=1; app=1; shift
+elif [ "${1:-}" = --consumer-reconnect ]; then peers=1; app=1; consumer=1; rejoin=1; reconnect=1; shift
 elif [ "${1:-}" = --consumer-rejoin ]; then peers=1; app=1; consumer=1; rejoin=1; shift
 elif [ "${1:-}" = --consumer-short ]; then peers=1; app=1; consumer=1; dual=1; short=1; shift
 elif [ "${1:-}" = --consumer-dual ]; then peers=1; app=1; consumer=1; dual=1; shift
@@ -182,7 +184,19 @@ if [ "$peers" = 1 ] && [ "$consumer" = 1 ]; then
     }
 }
 PEERS
-    if [ "$rejoin" = 1 ]; then
+    if [ "$reconnect" = 1 ]; then
+        case_name="automatic sync reconnects over fresh localhost endpoints"
+        cp "$here/reconnect.blood" "$q/app_reconnect_tests.blood"
+        sed -i -e '/^            let client = role/,$d' -e "s/^test .*/test \"$case_name\" {/" "$q/app_peer_tests.blood"
+        cat >>"$q/app_peer_tests.blood" <<'RECONNECT'
+            assert reconnect(role == "client")?
+            std.sys.Fs.write("$role.done", [1u8])?
+        }
+    }
+}
+RECONNECT
+        grep -qF 'assert reconnect(role == "client")?' "$q/app_peer_tests.blood"
+    elif [ "$rejoin" = 1 ]; then
         sed -i 's/assert exchange_open(/assert rejoin(/' "$q/app_peer_tests.blood"
         grep -qF 'assert rejoin(mut n, client, fd, remote)' "$q/app_peer_tests.blood"
     fi

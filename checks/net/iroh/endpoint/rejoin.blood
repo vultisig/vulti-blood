@@ -62,14 +62,14 @@ priv fn take_attempt(state: std.sync.Shared<std.sync.Mutex<GuestSync>>, mut inbo
     .Some(attempt)
 }
 
-priv fn send_attempt(state: std.sync.Shared<std.sync.Mutex<GuestSync>>, mut inbox: app.tries.Tries, attempt: bquic.iroh_server.SyncAttempt, now: u64, conn: u64, old: str) -> Option<str> needs { app.link.Link, std.sys.Clock, std.sys.Threads } {
+priv fn send_attempt(state: std.sync.Shared<std.sync.Mutex<GuestSync>>, mut inbox: app.tries.Tries, attempt: bquic.iroh_server.SyncAttempt, now: u64, conn: u64, old: str, request: str = "A") -> Option<str> needs { app.link.Link, std.sys.Clock, std.sys.Threads } {
     if !state.with_mutex({ mut a => a.retries.admit(attempt, mut a.table, conn, now) }) { return .None }
     let .Some((sid, host, device)) = app.link.Link.met() else { return .None }
     if sid == old || host || device != 1 || app.link.Link.met().is_some() || app.link.Link.tried(1) != "" { return .None }
     if !inbox.keep([]) || inbox.keep([]) { return .None }
     if app.link.Link.send(old, false, 0, [0u8]) || app.link.Link.way(old) != "" { return .None }
     app.link.Link.keep([(sid.clone(), false)])
-    if !send_open_error(false, "A", sid) { return .None }
+    if !send_open_error(false, request, sid) { return .None }
     app.link.Link.done(sid, .Some(60))
     app.link.Link.keep([])
     if app.link.Link.way(sid) != "" { return .None }
@@ -86,7 +86,7 @@ priv fn departing(mut a: GuestSync, now: u64) -> Option<bquic.iroh_server.Establ
     .Some(move session)
 }
 
-priv fn sync_round_trip(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr, mut tx: bquic.iroh_stream.Routes, p: iroh_node.Pump, move session: bquic.iroh_server.Established, sid: str) -> bool needs { std.sys.Clock, std.sys.Net } {
+priv fn sync_round_trip(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr, mut tx: bquic.iroh_stream.Routes, p: iroh_node.Pump, move session: bquic.iroh_server.Established, sid: str, reply: str = "B", old: str = "") -> bool needs { std.sys.Clock, std.sys.Net } {
     let state = std.sync.Shared.new_mutex<bquic.iroh_server.Established>(move session)
     defer { state.release_mutex_with { move side => { let _ = side.close() } } }
     if tx.output(mut n.guests[0].c, p.next_work(32, 3_000_000_000)) != .Progress { return false }
@@ -98,7 +98,10 @@ priv fn sync_round_trip(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAdd
         while n.guests[0].c.event() is .Some(event) { let _ = tx.event(mut n.guests[0].c, event) }
         let read = tx.input(mut n.guests[0].c, 2)
         if read == .Finished {
-            provide { OpenFrames(state) } { return read_open_error(false, "B", sid) }
+            provide { OpenFrames(state) } {
+                if !old.is_empty() && app.link.Link.next(old, false, 0).is_some() { return false }
+                return read_open_error(false, reply, sid)
+            }
         }
         if read == .Progress { continue }
         if read != .Blocked || !flush_app_peer(mut n, true, fd, remote) || !get_app_packet(mut n, true, fd, remote) { return false }

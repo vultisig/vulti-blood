@@ -1931,3 +1931,31 @@ Patched Linux Blood 0.0.25 passed one case per native mode. Both
 traces showed two child processes using only localhost UDP. Debug
 exchanged 1,500 and 2,529 bytes in opposite directions. Release
 exchanged 1,501 and 2,529. All four send totals matched receives.
+
+## Reconnecting the guest across independent endpoint pairs
+
+Use --consumer-reconnect. The same two native processes keep their
+app registries, with one slot each. The guest keeps its desired
+device, retry scheduler and Inbox list. After the first exchange
+both children dispose of their TestNet. Each creates another from
+the original factory, binds another socket while its first port
+remains reserved, and uses a new port file and readiness flag. No
+old endpoint or stream is transferred into the next setup.
+
+Both connections open client bidirectional stream 0. The app's
+local session name must change. On the second exchange a send
+under the previous name must fail. A read under that name after
+receiving the new reply must deliver nothing. The guest must read
+the new reason D instead of the first reply B. Both halves finish.
+The two attempts use the same simulated minute cadence as rejoin.
+
+This is an orderly replacement with a test endpoint at each end.
+It does not exercise an unexpected network outage, production
+identity, discovery, the iroh protocol handshake or session resumption.
+
+Patched Linux Blood 0.0.25 passed one case per native mode. Both
+traces showed two child processes, four distinct localhost UDP
+ports and matching sends and receives for each connection. In debug
+the guest sent 2,581 then 2,465 bytes and received 1,436 on each
+connection. In release it sent 2,465 bytes twice and received
+1,435 then 1,436.

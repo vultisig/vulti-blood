@@ -86,7 +86,7 @@ priv fn guest_exchange(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr
     false
 }
 
-priv fn host_exchange(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr, hub: bquic.iroh_stream.Hub, node: iroh_node.Node, p: iroh_node.Pump, registry: u64, handle: u64) -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Threads, iroh_node.Worker } {
+priv fn host_exchange(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr, hub: bquic.iroh_stream.Hub, node: iroh_node.Node, p: iroh_node.Pump, registry: u64, handle: u64, request: str = "A", reply: str = "B") -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Threads, iroh_node.Worker } {
     let rx = bquic.iroh_stream.EndpointRoutes.new(p, n.host.connected[0])
     defer rx.release()
     let begin = std.sys.Clock.now()
@@ -112,8 +112,8 @@ priv fn host_exchange(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr,
         provide { OpenFrames(state) } {
             if TEST_RECOVERY {
                 if !ordered_errors() { return false }
-            } else if !read_open_error(true, "A") { return false }
-            if !send_open_error(true, "B") { return false }
+            } else if !read_open_error(true, request) { return false }
+            if !send_open_error(true, reply) { return false }
             state.with_mutex({ mut side => side.finish() })
         }
         if rx.output(mut n.server, p.next_work(32, 3_000_000_000)) != .Progress { return false }
@@ -142,15 +142,15 @@ priv fn exchange_open(mut n: TestNet, client: bool, fd: std.os.Fd, remote: std.s
 
 /// Finish fixture setup without consuming stream events. The guest
 /// waits until the host is ready to hand its connection to the app.
-priv fn connect_for_app(mut n: TestNet, client: bool, fd: std.os.Fd, remote: std.sys.SocketAddr) -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Fs } fails { std.sys.IoError } {
+priv fn connect_for_app(mut n: TestNet, client: bool, fd: std.os.Fd, remote: std.sys.SocketAddr, ready: str = "server.ready") -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Fs } fails { std.sys.IoError } {
     let begin = std.sys.Clock.now()
     while std.sys.Clock.now() - begin < 3_000_000_000 {
         n.ms = (std.sys.Clock.now() - begin) / 1_000_000
         if !flush_app_peer(mut n, client, fd, remote) { return false }
         if client {
-            if n.guests[0].c.stats().confirmed && (std.sys.Fs.read("server.ready") ?? []) == [1u8] { return true }
+            if n.guests[0].c.stats().confirmed && (std.sys.Fs.read(ready) ?? []) == [1u8] { return true }
         } else if n.host.connected.len() == 1 {
-            std.sys.Fs.write("server.ready", [1u8])?
+            std.sys.Fs.write(ready, [1u8])?
             return true
         }
         if !get_app_packet(mut n, client, fd, remote) { return false }
