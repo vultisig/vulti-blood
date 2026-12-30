@@ -44,6 +44,20 @@ in a plain file, which does not stop a try with a test vault.
 4. Lock, unlock, add a login, close and open the app, find the login again.
 5. Write into this page's row: who, which machine, the date, the package's SHA-256 from `OUT/SHA256SUMS`.
 
+## Seeing iroh work (the iroh session; done by nobody with an installed package yet)
+
+It is in a build only where the app has it: Linux once `vulti-wip/iroh-on` is on main; Mac with `vulti-wip/iroh-mac`
+(never run on a Mac); not yet in Android, Windows, iPhone or AutoFill; never in the watches.
+
+1. Settings, "On trial": the switch "Use iroh as well as tailcat" is on; under it two lines, "iroh: first 0, also
+   connected 0, too slow 0, failed 0" and the same for tailcat.
+2. Two devices with one test vault on two networks (one on Wi-Fi, one on a phone's hotspot). Unlock one with the
+   other's code.
+3. On the device that scanned, "first" has gone up by one for iroh or for tailcat; either is right. iroh only ever
+   saying "failed" or "too slow" is worth a report.
+4. Turn the switch off, close and open the app, repeat step 2: it works by tailcat and the counts stay.
+iroh goes by its public relays only so far, so a large file may be slower than with the released app.
+
 ## Rows that cannot be filled without the owner
 
 A real arm64 Android phone; a Wear watch; an iPhone and an Apple Watch with a development profile; a Mac
