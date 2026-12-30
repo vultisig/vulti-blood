@@ -253,6 +253,9 @@ drops the mark from the decoy's slot, the vault takes itself for one that lost i
 code still works. Nothing is lost by it. For the same reason the locked screen of every one-device vault is to offer a way in with a code,
 also where there is none. Both accepted by the coordinator, 30 December.
 
+The first backup's mark (`"backup"` in the slot: when, and what the vault held) goes to the decoy's slot as well, in the same round of writes. Both
+ask for their first backup, or neither: a page that a device in use shows in one of the two alone would tell which was opened.
+
 **We ask:**
 
 1. Is 128 bits in a picture, beside a file meant for a cloud folder, enough as the only thing between them and the vault?
@@ -267,8 +270,8 @@ also where there is none. Both accepted by the coordinator, 30 December.
 **Run** (Linux x86-64, compiler 0.0.22, both back ends): `checks/picture-backup/run.py`, 20 checks, and ten broken copies of
 the library, each caught; the unchanged cores of 26.6 to 26.9 open such a backup with the code and the picture; the search
 of memory, after each call and with freed blocks held, finds nothing that is not allowed. **Not run:** the compiler the apps
-ship with, arm64, the apps' screens (not built when this was written). The app's storage half: `checks/picture-backup/app-core/run.sh`, twelve tests, the
-disk refusing at each write of a new key and of a first vault among them, and 24 broken copies. Nobody outside has read it.
+ship with, arm64, the apps' screens (not built when this was written). The app's storage half: `checks/picture-backup/app-core/run.sh`, fifteen tests, the
+disk refusing at each write of a new key and of a first vault among them, and 30 broken copies. Nobody outside has read it.
 
 ## Where to read
 

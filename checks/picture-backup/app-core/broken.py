@@ -16,7 +16,13 @@ C=[
 ("the notice is found and not heeded",'core/alone_key.blood','if s.boxes_lost || other_field','if other_field'),
 ("the file is never written",'core/alone_key.blood','let _ = app.places.put(PICTURE_ONLY, m)','let _ = m'),
 ("the vault does not take the box from its decoy",'core/alone_key.blood','        s.put_box(Boxed { four: i.four.clone(), seen: i.seen })\n        s.save()?\n',''),
-("the vault does not give the box to its decoy",'core/alone_key.blood','        d.put_box(Boxed { four: m.four.clone(), seen: m.seen })\n        d.save()?\n',''),
+("the vault does not give the box to its decoy",'core/alone_key.blood','        if !same { d.put_box(Boxed { four: m.four.clone(), seen: m.seen }) }\n',''),
+("a decoy owes a backup only after its own new key",'core/alone_key.blood','s.picture_only() && app.backup.kept(s).mark.is_none() }','s.picture_only() && app.backup.kept(s).mark.is_none() && (!s.decoy || (if s.boxed() is .Some(b) { b.own != 0 } else { false })) }'),
+("the vault's first mark is its own alone",'core/alone_key.blood','if !s.decoy && s.decoy_slot != 0 && s.picture_only() {','if false {'),
+("the decoy's mark follows every backup of the vault",'core/alone_key.blood','            if app.backup.kept(d).mark.is_none() {','            if true {'),
+("a refused decoy takes the vault's mark with it",'core/alone_key.blood','                if both { return }\n','                if both { return } else { fail unwritten() }\n'),
+("a mark that the decoy missed is not given later",'core/alone_key.blood','let unmarked = mark.is_some() && app.backup.kept(d).mark.is_none()','let unmarked = false'),
+("the decoy's mark says that it held something",'core/alone_key.blood','                d.put_mark(app.backup.Mark { at: mark.at, newest: 0, count: 0 })','                d.put_mark(app.backup.Mark { at: mark.at, newest: 1766700001, count: 1 })'),
 ("the decoy's own box is taken for the vault's",'core/alone_key.blood','        if i.own != 0 { return }\n',''),
 ("a decoy's new key makes the vault's code a loss",'core/alone_key.blood','b.own == 1 } else','b.own == 9 } else'),
 ("a loss is forgotten after the decoy's new key",'core/alone_key.blood','{ 2 } else { 1 }','{ 1 } else { 1 }'),
@@ -25,7 +31,7 @@ C=[
 ("asked for the picture at once",'core/alone_key.blood','now - b.seen >= ASK_AFTER','now >= b.seen'),
 ("the answer is forgotten",'core/alone_key.blood','seen: now, own: b.own }) } }','seen: b.seen, own: b.own }) } }'),
 ("any backup is said to open",'core/backup.blood','    } catch { app.call.Fault { .. } => false }\n}\n\n/// The same, asked of','    } catch { app.call.Fault { .. } => true }\n}\n\n/// The same, asked of'),
-("a backup is owed for ever",'core/alone_key.blood','&& app.backup.kept(s).mark.is_none()',''),
+("a backup is owed for ever",'core/alone_key.blood','&& app.backup.kept(s).mark.is_none() }','}'),
 ]
 for name,f,a,b in C:
     n=open(f'{W}/{f}').read().count(a); assert n==1,(name,n)

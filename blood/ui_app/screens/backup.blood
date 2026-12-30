@@ -341,10 +341,7 @@ pub fn restored_in(mut s: App, good: bool) {
 
 /// The vault as it was at `mark` lies in a backup.
 fn App.backed_up(mut s: App, mark: app.backup.Mark) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let k = app.backup.kept(s.open.stored)
-    k.mark = .Some(mark)
-    app.backup.keep(mut s.open.stored, k)
-    s.open.stored.save()?
+    s.open.stored.backed_up(mark)?
     s.end_proof()
 }
 

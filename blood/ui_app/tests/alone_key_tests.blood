@@ -120,9 +120,7 @@ fn t1() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.cal
         for name in [NAME, "some other name"] {
             let o = opened(name, l.picture, T0 + 20)?
             assert o.stored.decoy == (name != NAME)
-            assert o.stored.picture_only() && o.stored.boxes()?.len() == 290
-            // Asked for the first backup of a device in use, whoever forces it open would know the decoy.
-            assert o.stored.owes_backup() == (name == NAME)
+            assert o.stored.picture_only() && o.stored.boxes()?.len() == 290 && o.stored.owes_backup()
             assert !o.stored.asks_picture(T0 + 30 * DAY - 1) && o.stored.asks_picture(T0 + 30 * DAY)
             // A clock far ahead or behind asks for nothing.
             assert !o.stored.asks_picture(0) && !o.stored.asks_picture(T0 - 1)
@@ -306,7 +304,7 @@ fn t6() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.cal
         for name in ["some other name", NAME] {
             for old in [l.code, l.picture] { assert try { let x = opened(name, old, T0 + 60)?; x.end(); false } catch { _ => true } }
             let o = opened(name, picture, T0 + 60)?
-            assert o.stored.decoy == (name != NAME) && o.stored.picture_only() && o.stored.owes_backup() == (name == NAME) && !o.stored.asks_picture(T0 + 51) && o.stored.asks_picture(T0 + 50 + 30 * DAY)
+            assert o.stored.decoy == (name != NAME) && o.stored.picture_only() && o.stored.owes_backup() && !o.stored.asks_picture(T0 + 51) && o.stored.asks_picture(T0 + 50 + 30 * DAY)
             if name == NAME { assert app.backup.kept(o.stored).auto.is_some() }
             let b = app.backup.make(o, false, T0 + 61)?
             assert app.backup.opens_with(b.data, picture) && !app.backup.opens_with(b.data, l.picture)
@@ -531,5 +529,134 @@ fn t11() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.ca
             }
         }
         assert said[0] == said[1]
+    }
+}
+
+/// Whether each of the two owes its first backup: the vault, then the decoy, which is opened alone, as by whoever forces it.
+fn owing(key: u64, now: u64) -> (bool, bool) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let d = opened(OTHER_NAME, key, now)?
+    let decoy = d.stored.owes_backup()
+    d.end()
+    let o = opened(NAME, key, now)?
+    let real = o.stored.owes_backup()
+    o.end()
+    (real, decoy)
+}
+fn back_up(name: str, key: u64, now: u64) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let o = opened(name, key, now)?
+    defer o.end()
+    o.stored.backed_up(app.backup.Mark { at: now, newest: T0, count: 2 })?
+}
+
+test "the vault and its decoy owe the first backup together, and one backup of the vault's settles both" { provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { t12()? }) } }
+fn t12() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let l = lost(NAME, false)?
+        defer l.end()
+        assert owing(l.picture, T0 + 20)? == (true, true)
+        back_up(NAME, l.picture, T0 + 30)?
+        assert owing(l.picture, T0 + 40)? == (false, false)
+        // The decoy says when, and with something in it asks again after a week, as a vault does; not "No backup yet".
+        let o = opened(OTHER_NAME, l.picture, T0 + 50)?
+        let kept = app.backup.kept(o.stored)
+        assert kept.mark is .Some(m) && m.at == T0 + 30
+        assert !app.backup.due(kept, [], T0 + 90 * DAY)
+        let e = [app.core_tests.login("amber.example", "ada", "Test-1!amber lamp", "", T0 + 1)?]
+        assert !app.backup.due(kept, e, T0 + 6 * DAY) && app.backup.due(kept, e, T0 + 8 * DAY)
+        o.end()
+        // The vault's later ones are its own: the decoy's mark stays.
+        back_up(NAME, l.picture, T0 + 60)?
+        let p = opened(OTHER_NAME, l.picture, T0 + 61)?
+        assert app.backup.kept(p.stored).mark is .Some(n) && n.at == T0 + 30
+        p.end()
+        // The decoy's new key: it owes one, as the vault would. Its own backup settles it, and nothing of the vault's.
+        new_key_in_decoy(T0 + 70)?
+        let q = opened(OTHER_NAME, l.picture, T0 + 71)?
+        assert q.stored.owes_backup()
+        q.end()
+        back_up(OTHER_NAME, l.picture, T0 + 72)?
+        let r = opened(OTHER_NAME, l.picture, T0 + 73)?
+        assert !r.stored.owes_backup()
+        r.end()
+        let v = opened(NAME, l.picture, T0 + 74)?
+        assert app.backup.kept(v.stored).mark is .Some(x) && x.at == T0 + 60
+        v.end()
+        // The vault's new key: both again, and both settled by one.
+        let picture = new_key(l.picture, T0 + 80)?
+        defer app.call.end(picture)
+        assert owing(picture, T0 + 81)? == (true, true)
+        back_up(OTHER_NAME, picture, T0 + 82)?
+        assert owing(picture, T0 + 83)? == (true, false)
+        back_up(NAME, picture, T0 + 84)?
+        assert owing(picture, T0 + 85)? == (false, false)
+        // A decoy whose mark is gone gets it with the vault's next opening.
+        new_key_in_decoy(T0 + 90)?
+        let w = opened(NAME, picture, T0 + 91)?
+        w.end()
+        assert owing(picture, T0 + 92)? == (false, false)
+    }
+}
+
+@tag("slow") @timeout(ms: 180000)
+test "the disk is full at any write of the first mark: after the vault's next opening it is never the decoy alone that owes a backup" { provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { t13()? }) } }
+fn t13() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let (n, whole, none) = (0u64, 0u64, 0u64)
+    loop {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        let left = std.sync.Shared.new_mutex<u64>(n)
+        defer std.sync.Shared.release_mutex<u64>(move left)
+        let done = false
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let l = lost(NAME, false)?
+            defer l.end()
+            let o = opened(NAME, l.picture, T0 + 30)?
+            provide { Fills(d, left) } { done = try { o.stored.backed_up(app.backup.Mark { at: T0 + 30, newest: T0, count: 2 })?; true } catch { app.call.Fault { .. } => false } }
+            o.end()
+            let first = owing(l.picture, T0 + 40)?
+            let (real, decoy) = owing(l.picture, T0 + 41)?
+            assert !done || first == (false, false)
+            assert !decoy || real
+            if real { none += 1 } else { whole += 1 }
+        }
+        n += 1
+        if done || n == 200 { break }
+    }
+    assert whole > 0 && none > 0 && n < 200
+}
+
+/// A disk in memory that refuses one file.
+layer But(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, not: str): app.device.Disk {
+    fn write(name: str, bytes: [u8]) -> bool { name != not && provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(d) } { app.device.Disk.checked_read(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(d) } { app.device.Disk.read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
+    fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(d) } { app.device.Disk.names(folder) } }
+    fn changed(_name: str) -> u64 { 0 }
+}
+
+test "only the decoy's slot is refused: the vault's mark stands, and the decoy's comes with the vault's next opening" { provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { t14()? }) } }
+fn t14() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let l = lost(NAME, false)?
+        defer l.end()
+        let o = opened(NAME, l.picture, T0 + 30)?
+        let slot = "slots/${std.text.from_utf8_slice(app.call.plain(256, |mut out| mac.slots.vb_mac_vault_slot_tag(o.stored.decoy_slot, mut out))?) ?? ""}"
+        assert app.device.Disk.read(slot).is_some()
+        provide { But(d, slot) } { o.stored.backed_up(app.backup.Mark { at: T0 + 30, newest: T0, count: 2 })? }
+        o.end()
+        let q = opened(OTHER_NAME, l.picture, T0 + 40)?
+        assert q.stored.owes_backup()
+        q.end()
+        assert owing(l.picture, T0 + 41)? == (false, true)
+        assert owing(l.picture, T0 + 42)? == (false, false)
     }
 }

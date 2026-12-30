@@ -74,12 +74,33 @@ pub fn Stored.boxes(s: Stored) -> Vec<u8> fails { app.call.Fault } {
 }
 
 /// Whether the vault's first backup is owed: without one, a lost device is a lost vault. Also after a new key, and for a vault with nothing in it.
-/// A decoy owes none before it made a new key of its own: a vault in use has its backup, since nothing goes into it before, so a page that asks a used
-/// device for its first one would tell the decoy. After a new key the vault asks, and so does the decoy that made one.
-pub fn Stored.owes_backup(s: Stored) -> bool {
-    if !s.one_device() || app.backup.kept(s).mark.is_some() { return false }
-    let .Some(b) = s.boxed() else { return false }
-    !s.decoy || b.own != 0
+/// The decoy owes one when the vault does and no longer: the vault's first mark is the decoy's too (`backed_up`). Asked for by a device in use, or by one
+/// of the two alone, it would tell them apart.
+pub fn Stored.owes_backup(s: Stored) -> bool { s.picture_only() && app.backup.kept(s).mark.is_none() }
+
+/// A backup was saved: `mark` is kept. Of a vault with a picture alone its decoy gets one of the same time, in the same round, if it has none. It says
+/// that the decoy held nothing then, so that a decoy with something in it asks for a backup after a week, as a vault does.
+pub fn Stored.backed_up(mut s: Stored, mark: app.backup.Mark) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    s.put_mark(mark)
+    if !s.decoy && s.decoy_slot != 0 && s.picture_only() {
+        if move load(s.decoy_slot, s.name)? is .Some(h) {
+            let d = move h
+            defer d.end_keeping_slot()
+            d.decoy = true
+            if app.backup.kept(d).mark.is_none() {
+                d.put_mark(app.backup.Mark { at: mark.at, newest: 0, count: 0 })
+                let both = try { let _ = s.saved_with(.Some(d.sealed()?))?; true } catch { app.call.Fault { .. } => false }
+                if both { return }
+                // The vault's own at the least: the decoy gets its mark with the vault's next opening (`share_box`).
+            }
+        }
+    }
+    s.save()?
+}
+fn Stored.put_mark(mut s: Stored, mark: app.backup.Mark) {
+    let k = app.backup.kept(s)
+    k.mark = .Some(mark)
+    app.backup.keep(mut s, k)
 }
 
 /// Whether it takes nothing in yet: its first backup is owed, and no folder is set where one is written by itself.
@@ -134,8 +155,13 @@ fn Stored.share_box(mut s: Stored, was: bool) needs { app.device.Disk, key_share
     if d.epoch()? != s.epoch()? { return }
     let its = d.boxed()
     if mine is .Some(m) {
-        if its is .Some(i) { if i.own == 0 && std.bytes.eq(i.four, m.four) { return } }
-        d.put_box(Boxed { four: m.four.clone(), seen: m.seen })
+        let same = if its is .Some(i) { i.own == 0 && std.bytes.eq(i.four, m.four) } else { false }
+        // One that the first mark did not reach, on a disk that was full or from a version that gave it none.
+        let mark = app.backup.kept(s).mark
+        let unmarked = mark.is_some() && app.backup.kept(d).mark.is_none()
+        if same && !unmarked { return }
+        if !same { d.put_box(Boxed { four: m.four.clone(), seen: m.seen }) }
+        if unmarked { if mark is .Some(k) { d.put_mark(app.backup.Mark { at: k.at, newest: 0, count: 0 }) } }
         d.save()?
     } else if its is .Some(i) {
         if i.own != 0 { return }
