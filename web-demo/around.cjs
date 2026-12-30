@@ -238,12 +238,17 @@ module.exports = ({ check, save, holdUp }) => {
     },
     /// Get for what is no login, for nothing, and held for the decoy.
     async gets(t) {
-      const { p, until, dev, shot } = t, { go, put, sees, act, talk, esc } = more(t), clear = async () => { await p.click('#laptop .screen', { position: { x: 300, y: 300 } }).catch(() => {}); await go('laptop', 'Site, App or File'); await p.keyboard.press('Control+a'); await p.keyboard.press('Backspace'); await p.waitForTimeout(300) }
+      const { p, until, dev, type } = t, { go, put, sees, act, talk, esc } = more(t)
+      // The former fixed point lands on Add when a query has no matches.
+      const next = () => go('laptop', 'Clear', 'Site, App or File')
       await vault(t); await save(t, 'laptop', 'amber.example'); await go('laptop', 'Add', 'Wi-Fi'); await put('laptop', 'Network name', 'Attic'); await put('laptop', 'Password', 'made-up-key'); await act('laptop', 'Save'); await until('laptop', 'Edit'); await p.waitForTimeout(2500); await p.evaluate(() => demo.all.laptop.lock()); await until('laptop', 'locked | ')
-      await put('laptop', 'Site, App or File', 'Attic'); await go('laptop', 'Get'); await sees('Get finds a Wi-Fi network', 'laptop', /Attic.*(QR|Password)/s); await talk(); await clear()
-      await p.keyboard.type('nobody.example'); await go('laptop', 'Get'); await sees('and says when there is none', 'laptop', /None found/); await talk(); await clear()
-      await p.keyboard.type('amber.example'); await p.waitForTimeout(300); const s = await t.spot('laptop', 'Get'); await p.mouse.move(s[0], s[1]); await p.mouse.down(); await p.waitForTimeout(900); await p.mouse.up(); await p.waitForTimeout(1500); await talk(); check('held, it looks in the decoy, which has none of it', !/Copy password/.test(await dev('laptop', 'text')))
-      await clear(); await go('laptop', 'Add', 'Secure note'); await p.waitForTimeout(400); await talk(); await esc(); await go('laptop', 'Add', 'Card'); await p.waitForTimeout(400); await sees('a card added while locked', 'laptop', /Cardholder/); await put('laptop', 'Number', '4111111111111111'); await act('laptop', 'Save'); await sees('joins at the next unlock', 'laptop', /Joins the vault at next unlock/)
+      await put('laptop', 'Site, App or File', 'Attic'); await go('laptop', 'Get'); await sees('Get finds a Wi-Fi network', 'laptop', /Attic.*(QR|Password)/s); await talk(); await next()
+      await type('nobody.example'); await go('laptop', 'Get'); await sees('and says when there is none', 'laptop', /None found/); await talk(); await next()
+      await type('amber.example'); await p.waitForTimeout(300)
+      const before = await dev('laptop', 'text')
+      check('the previous empty result has gone', before.includes('amber.example') && !before.includes('None found'))
+      const s = await t.spot('laptop', 'Get'); await p.mouse.move(s[0], s[1]); await p.mouse.down(); await t.settled(); await p.waitForTimeout(900); await p.mouse.up(); await t.settled(); await talk(); await sees('held, it looks in the decoy, which has none of it', 'laptop', /None found/)
+      await go('laptop', 'Clear', 'Add', 'Secure note'); await p.waitForTimeout(400); await talk(); await esc(); await go('laptop', 'Add', 'Card'); await p.waitForTimeout(400); await sees('a card added while locked', 'laptop', /Cardholder/); await put('laptop', 'Number', '4111111111111111'); await act('laptop', 'Save'); await sees('joins at the next unlock', 'laptop', /Joins the vault at next unlock/)
     },
     /// Folders and files once more, and a note's table and list.
     async papers(t) {

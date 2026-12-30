@@ -218,7 +218,9 @@ async function byFinger(t) {
   await p.waitForFunction(() => demo.all.laptop.code); await to('phone'); await p.tap('#phone .under button'); await until('phone', 'emergency key')
   check('the button under the phone holds it up to the code', true)
   await click('phone', 'Saved on my other device'); await until('phone', 'Nothing here yet'); await to('laptop'); await click('laptop', 'Saved on my other device'); await until('laptop', 'Nothing here yet')
-  await to('phone'); await click('phone', 'Settings'); await until('phone', 'SSH agent')
+  await to('phone')
+  if (!await t.spot('phone', 'Settings')) await click('phone', 'More')
+  await click('phone', 'Settings'); await until('phone', 'SSH agent'); await until('phone', 'AutoFill')
   await p.evaluate(() => scrollTo(0, 1e5))
   if ((process.env.BROWSER || 'chromium') !== 'chromium') return
   const s = await p.locator('#phone .screen').boundingBox(), c = await p.context().newCDPSession(p), y = Math.min(s.y + s.height, 844) - 130, top = () => p.evaluate(() => demo.all.phone.said.nodes.find(n => n.text.startsWith('AutoFill')).y)
@@ -226,6 +228,7 @@ async function byFinger(t) {
   await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: s.x + 100, y }] })
   for (let i = 1; i <= 10; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: s.x + 100, y: y - 20 * i }] }); await p.waitForTimeout(16) }
   await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await t.settled()
   await p.waitForTimeout(500)
   check('a swipe moves the page on the phone', await top() < was - 100, `${was} to ${await top()}`)
   await shot('settings')
