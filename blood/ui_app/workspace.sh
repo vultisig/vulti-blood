@@ -19,6 +19,8 @@ if [ -z "${UI_REV:-}" ] && command -v blood >/dev/null 2>&1; then
             # The web pin compares stroke ink using its binary16 representation.
             if [ "${VB_FOR:-}" = web ]; then PIN=d72370d7309c04b6323f345bdbed611d1b1b61e3; fi
             ;;
+        # One toolkit for every platform (vulti/ui-0.0.27).
+        'blood 0.0.27 '*) PIN=63b83b6fe90aa7a067163f10c734429a6491b031 ;;
     esac
 fi
 : "${BLOOD_SRC:?a clone of vultisig/blood with the selected UI commit}"
@@ -137,9 +139,23 @@ rm "$to/app/agent/sjson.blood"; sed -i.was -e 's/agent\.sjson/sjson/g' -e 's/\([
 for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
 # The build switch (release/lib.sh): VB_KIND=release lays in_release's files over the app's, as on_mac's are laid for a Mac, and takes the app's names
 # from the environment. Every platform's workspace begins here, so every platform has it. The version, from release/version, in both kinds.
-if vb_release; then cp "$here"/in_release/*.blood "$to/app/core/"; fi
+if vb_release; then
+    cp "$here"/in_release/*.blood "$to/app/core/"
+    # Nothing that the runtime or the toolkit would take from the environment. The phones have a package file of their own, and put it in there.
+    cp "$here/in_release/no_switches.c" "$to/app/"
+    case ${VB_FOR:-$(uname -s)} in ios|android) ;; *)
+        sed -i.was 's/^    ffi: Ffi { symbols: \[/    ffi: Ffi { common: Link { c_sources: ["no_switches.c"] }, symbols: [/' "$to/app/package.blood"; rm "$to/app/package.blood.was"
+        grep -q '"no_switches.c"' "$to/app/package.blood" || vb_die "package.blood is not as expected" ;;
+    esac
+fi
 python3 "$root/release/names.py" "$to/app"
 echo "$VB_KIND" > "$to/kind"
 # One small sort in the place of std's, which is made anew for each of the app's 125 calls: half a megabyte.
 python3 "$here/tidy.py" "$to/app"
+if grep -q 'fn dispatch_enqueue<' "$to/pkg/ui/step.blood"; then
+    find "$to/app" -name '*.blood' -exec sed -i.was -f "$here/names-27.sed" {} +
+    find "$to/app" -name '*.was' -exec rm {} +
+    sed -i.was 's/^        Dep { name: "ui.tokens" }$/&\
+        Dep { name: "ui.doc" }/' "$to/app/package.blood"; rm "$to/app/package.blood.was"
+fi
 echo 'Workspace { members: ['"${ui_deps}"'"pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "shell/ui_keys", "blood/xchacha", "blood/mlkem", "blood/pkg_zxing", "blood/net/*", "blood/net/iroh/*", "app"] }' > "$to/workspace.blood"

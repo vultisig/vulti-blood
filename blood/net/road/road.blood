@@ -861,7 +861,7 @@ fn host(mut s: State, now: u64) needs { std.sys.Net, nearby.Nearby } {
         }
     }
     if s.tcp.len() > 0 && s.announced == 0 && now >= s.announce_at {
-        s.announced = nearby.Nearby.announce(s.o.name, s.o.kind, s.port, [])
+        s.announced = nearby.Nearby.announce(known_as(s.o.name, s.port, s.o.port), s.o.kind, s.port, [])
         if s.announced == 0 { s.announce_at = now + 5000 }
     }
     while s.announced != 0 && move nearby.Nearby.next(s.announced) is .Some(e) {
@@ -882,6 +882,15 @@ fn host(mut s: State, now: u64) needs { std.sys.Net, nearby.Nearby } {
         }
     }
     Vec.drain_with(move came) { move d => s.doors.push_linear(move d) }
+}
+
+/// The name to be found by. Where the wanted port was not to be had, the one there is goes behind the name: a released app on Windows or Linux keeps the
+/// port that it once saw under a name, also when that name comes back with another within some seconds (JmDNS 3.6.5), and is refused there from then on.
+fn known_as(name: str, port: u16, wanted: u16) -> str {
+    if wanted == 0 || port == wanted { return name.clone() }
+    let tail = " ($port)"
+    // A name has 63 bytes in DNS.
+    std.text.concat(name[0..name.floor_char_boundary(std.num.min(name.len(), 63 - tail.len()))], tail)
 }
 
 /// The wanted port, bound without reuse, so that two programs never share it; else any. IPv6 and IPv4 at once where the system has both.

@@ -67,6 +67,8 @@ pub struct Adding {
     sides: Vec<app.pair.Side> = []
     peer: app.pair.Peer = app.pair.Peer {}
     joined: Vec<(u8, str)> = []
+    /// The others' addresses on the relay, as they came.
+    book: app.addresses.Book = app.addresses.Book {}
     /// Parts of the vault's records that came, of how many.
     received: Option<(u64, u64)> = .None
     complete: bool = false
@@ -326,6 +328,10 @@ fn Adding.confirmed(mut a: Adding, m: app.link.In) needs { app.device.Keys, app.
     s.num("device_id", a.new.to_u64())
     a.sides[last].ch.send(move s)?
     a.with(a.new, m.maybe("name") ?? "")
+    let gone = a.new
+    a.book = app.addresses.of_vault(a.stored)
+    a.book.tcs.retain { t => t.0 != gone }
+    a.book.own_of(gone, m)
 
     let new = a.new
     a.roster = a.stored.roster.clone()
@@ -342,6 +348,7 @@ fn Adding.confirmed(mut a: Adding, m: app.link.In) needs { app.device.Keys, app.
             if a.other != emergency.EMERGENCY_ID { r.num("key_id", a.other.to_u64()) }
             if a.one { r.yes("one_device") }
         } else { r.names("names", a.joined) }
+        a.book.say_all(mut r, a.me, 0)
         x.ch.send(move r)?
     }
     let both = pair(a.me, a.other)
@@ -530,6 +537,7 @@ fn Adding.new_saved(mut a: Adding, m: app.link.In, now: u64) needs { app.device.
         a.stored.roster = a.roster.clone()
         a.stored.key_unchecked = .Some(a.stored.epoch()?)
         a.stored.call_it(a.new, a.heard(a.new))
+        a.book.keep(mut a.stored, a.new)
         let cover = app.stored.vault_from(a.decoy)?
         defer app.call.end(cover)
         let d = app.stored.decoy_of(a.stored, cover)?
@@ -540,6 +548,7 @@ fn Adding.new_saved(mut a: Adding, m: app.link.In, now: u64) needs { app.device.
         a.stored.new_keys(std.mem.replace(mut a.share, 0), a.roster, waiting, a.one)?
         a.committed = true
         a.stored.call_it(a.new, a.heard(a.new))
+        a.book.keep(mut a.stored, a.new)
         a.stored.save()?
     }
     a.stored.set_main()?
@@ -620,6 +629,7 @@ fn Adding.other_roster(mut a: Adding, m: app.link.In) needs { app.device.Keys, a
     if !valid(r) { fail no("roster") }
     a.roster = r
     for n in m.names("names") { if n.0 == a.new { a.with(n.0, n.1) } }
+    a.book.told(m, a.me)
     a.peer = app.pair.peer(a.me, a.new, pin_in(a.roster, a.new), mut a.sides[0].ch)?
     a.step = .Peer
 }
@@ -678,6 +688,7 @@ fn Adding.other_commits(mut a: Adding, m: app.link.In, now: u64) needs { app.dev
         a.stored.new_keys(std.mem.replace(mut a.share, 0), a.roster, [], false)?
         a.committed = true
         a.stored.call_it(a.new, a.heard(a.new))
+        a.book.keep(mut a.stored, a.new)
         a.stored.save()?
         a.stored.set_main()?
         let _ = app.lockbox.record(actlog.activity.DEVICE_ADDED, "", "", [], now)
@@ -762,6 +773,7 @@ fn Adding.confirm_name(mut a: Adding) needs { app.link.Link } fails { app.call.F
     c.yes("log_blocks_v1")
     c.yes("restore_three_v1")
     if !a.called.is_empty() { c.text("name", a.called) }
+    app.addresses.say_own(mut c)
     a.sides[0].ch.send(move c)?
     a.step = .Assigned
 }
@@ -797,6 +809,7 @@ fn Adding.new_roster(mut a: Adding, m: app.link.In) needs { app.device.Keys, app
     a.other = if a.keyed { key.to_u8() } else { third(a.host, a.me) }
     a.roster = r
     for n in m.names("names") { if n.0 != a.me { a.with(n.0, n.1) } }
+    a.book.told(m, a.me)
     a.with(a.host, "")
     a.host_called = a.heard(a.host)
     if a.keyed { a.step = .Dealings; return }
@@ -900,6 +913,7 @@ fn Adding.again(mut a: Adding, v: u64, decoy: u64) needs { app.device.Disk, key_
     // One that lost its decoy vault's slot gets it again.
     if decoy != 0 { a.save_decoy(decoy)? }
     for j in a.joined { if j.0 != a.me && j.1 != app.setup.FALLBACK { a.stored.call_it(j.0, j.1) } }
+    a.book.keep(mut a.stored, 0)
     a.stored.save()?
 }
 
@@ -925,6 +939,7 @@ fn Adding.keep_new(mut a: Adding, v: u64, decoy: u64) needs { app.device.Disk, k
     }
     a.parts = []
     for j in a.joined { if j.0 != a.me && j.1 != app.setup.FALLBACK { a.stored.call_it(j.0, j.1) } }
+    a.book.keep(mut a.stored, 0)
     if a.one { a.stored.key_unchecked = .Some(a.stored.epoch()?) }
     a.stored.save()?
     a.committed = true

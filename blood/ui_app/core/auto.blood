@@ -538,6 +538,8 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             let (session, finish) = app.pair.let_answer(mut r.ch, r.half, m.bytes("response")?, who_may(s, o))?
             let f = app.link.message("finish")
             f.bytes("finish", finish)
+            f.num("sketch", 1)
+            r.ch.heard(m)
             let sent: Result<(), app.call.Fault> = try r.ch.send_open(move f)
             r.ch.session = session
             sent?
@@ -563,12 +565,14 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             let h = app.link.message("hello")
             h.text("sid", std.enc.hex_str(x.sid))
             h.bytes("response", response)
+            h.num("sketch", 1)
             r.ch.send_open(move h)?
             r.step = .Finish
             r.until = s.now + STEP_IN
         }
         .Finish => {
             if m.t() != "finish" { r.tried = .Refused; fail app.pair.no("finish") }
+            r.ch.heard(m)
             r.ch.session = app.pair.complete(r.half, m.bytes("finish")?)?
             let pin = r.ch.peer()?
             if !app.pair.same(pin, r.pin) { fail app.pair.no("host identity") }
@@ -629,7 +633,7 @@ fn asker(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, ap
 }
 
 /// The session becomes a link, which has its channel from here on.
-fn link(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } {
+fn link(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link, key_shares.Vc } {
     app.call.end(r.half)
     r.half = 0
     r.linked = true
@@ -1554,7 +1558,7 @@ fn read_boxes(mut s: app.App) needs { app.device.Disk, app.Worker } {
 // ------------------------------------------------------------------ files
 
 /// The files the vault names and this device has not.
-fn missing(s: app.App) -> Vec<str> needs { app.device.Disk } {
+pub fn missing(s: app.App) -> Vec<str> needs { app.device.Disk } {
     let here = app.device.Disk.names("blobs")
     let there: std.Set<str> = std.Set.new()
     for n in here { there.insert(n.clone()) }

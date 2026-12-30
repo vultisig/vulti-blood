@@ -43,9 +43,71 @@ One push with everything there and nothing cached by content: about 5,300 CPU-se
 
 Disk: 4.3 GB for the compiler's folder, 0.9 GB of cache after two workspaces of the app.
 
+## The slow part (`slow.sh`), fork 0.0.25, the same machine
+
+Whole: **3,195 s wall for 3,934 CPU-s** (53 minutes at 1.2 cores of 4), all green: 14 of 14 slow tests, onlooker 0 of 7,585, walks 489 and 0,
+`steps.py` 0. The release test program and its 14 tests: 24 minutes. The release build with symbols: about 29 minutes at 103 % of one core.
+`BLOOD_JOBS=1`, which is there to run the tests one after another, holds the compiler to one core as well. Session A's own figure on 0.0.23: 26 minutes.
+
+## Why the same bytes are compiled again, and the way round
+
+Bisected on the app (0.0.25, `blood build app.main`, wall s / CPU s; the bisect ran with 2 jobs beside `slow.sh`):
+
+| What was done to a built workspace | | |
+|---|--:|--:|
+| nothing | 19 | 38 |
+| every source touched; `app/` copied anew; `pkg/`, `ports/`, `shell/`, `blood/` each removed, copied back and touched; `workspace.blood` anew; the program removed | 21 to 27 | 35 to 42 |
+| **the root folder new, the old contents moved in** (`mv ws ws.x; mkdir ws; mv ws.x/* ws/`) | 352 | 672 |
+| removed and made again by `workspace.sh` | 364 | 674 |
+
+The fork session found it in upstream's source (0.0.23 to 0.0.27, `compiler/drive_core/paths.blood`, `WorkspaceOrigin`): a workspace's store
+keeps the file id and birth time of its root folder and is made anew when they differ; only the object cache survives. Upstream's documented
+way round is `BLOOD_DB`, a store outside the workspace:
+
+| With `BLOOD_DB` kept (all cores, alone) | Wall s | CPU s | Program |
+|---|--:|--:|---|
+| first build, store empty, objects cached | 220 | 675 | |
+| root folder new, same path | 19.5 | 39 | same bytes |
+| the same files at another path | 19.9 | 40 | same bytes |
+
+**A store belongs to one workspace path, and the last row above proves nothing: its files were the same.** Found by the planted faults
+before anything was pushed. On 0.0.23, a store that was made at one path and is given to a workspace at another makes the compiler print one
+warning ("BLOOD_DB ... belongs to workspace ...") and then build the first path's sources: 5 s, exit 0, the old program byte for byte though a
+line of the source had changed, and 787 of 787 tests green where an empty cache gives 786. A changed toolkit pin was missed the same way.
+With the store at its own path and the root made anew each time (0.0.23, tried alone), each equals an empty cache byte for byte: a changed
+source, a changed toolkit pin, back to unchanged; a deleted source file refuses to build. So: the gate's workspaces go on being made anew,
+each path has a store of its own with the path in its name, and no row here counts as proof unless its inputs differed.
+
+## One push on the gate's own compiler (0.0.23, SHA-256 `94a976ef…d654`), main at `658cd59e`
+
+`push.sh` whole, its fetch and push taken out, nothing else on the machine:
+
+| | Wall s | CPU s | Fast tests |
+|---|--:|--:|---|
+| before, cache empty | 1,018 | 3,844 | 787 of 787 |
+| before, the same sources again | 740 | 2,826 | 786 of 787 |
+| after (first design of the stores), stores empty | 774 | 2,968 | 786 of 787 |
+| after, the same sources again | 413 | 1,530 | 786 of 787 |
+
+The one red test is main's own, in the unchanged script too: "a save that hangs at any of its files, and Lock over it" takes 27.4 s of
+its 30 s limit when it passes and runs out of time when four other compiles run beside the tests. Session A splits it into three.
+The "after" rows are of the first design, whose stores a workspace at another path could meet; they are measured again with the mended one.
+
+## The fast tests, closer (0.0.25)
+
+| | Wall s | CPU s | Verdict |
+|---|--:|--:|---|
+| root kept, test program never built there | 674 | 2,393 | 771 of 771 |
+| root kept, workspace remade inside, nothing changed | 354 | 1,162 | 771 of 771 |
+| the same with the compiler's phase profile | 364 | 1,200 | 771 of 771 |
+| **a planted fault** (one line of `app/state.blood`: DELETE in any case), cache warm | 407 | 1,288 | 770 of 771, exit 1 |
+
+The profile: three groups of tests; what the compiler does before they run is 17 s, 10 s and 0.4 s. The other 330 s are the 771 tests
+themselves, linked and run six at a time. No verdict is reused ("test verdict cache disabled for app: native link inputs could not be proved").
+
 ## Not measured yet (this file grows)
 
-`slow.sh` (running), the lists of broken copies, `cargo test` from a clean checkout, the core's differential and
+the whole gate on its own compiler (0.0.23, running), the lists of broken copies, `cargo test` from a clean checkout, the core's differential and
 harnesses, the walks, the fuzz replay, the verification replay, each platform's build, the Windows workflow's
 minutes, the compiler's suite. Recorded elsewhere, not rerun: verification replay 8 min 20 s for 45 bundles and
 39 min 52 s whole (`reports/review-2026-12-30/verification.md`), walks 1 h 52 min (`reports/walks/README.md`),
@@ -84,8 +146,8 @@ Measured where a number stands; the rest from reading the scripts (counts are of
 
 ## Order of mends
 
-1. Workspaces filled in place: the folder is assembled beside and only files whose bytes differ are replaced, so
-   the compiler's own cache answers. Same program bytes before and after.
+1. A store of our own (`BLOOD_DB`) for each of the gate's workspaces, which are still made anew; `slow.sh`'s
+   compiles on every core. Same program bytes with and without; a planted fault caught with the store warm.
 2. A verdict kept by content in the machine's scratch (compiler's hash, std store, every file of the workspace):
    `slow.sh` after `push.sh`, a second try, and the Mac's part are not built twice for the same files.
 3. One store of compilers and std stores for each pin, keyed by pin and source hash, shared by the gate,

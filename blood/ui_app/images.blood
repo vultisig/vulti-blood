@@ -69,6 +69,13 @@ fn png_ourselves(mut s: App, name: str) { if s.picture is .Some(p) { let _ = s.s
 fn by_ourselves(mut s: App, own: bool) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let b = std.mem.replace(mut s.looked, [])
     defer b.zeroize()
+    // Android's reader said no: up to 32 million points are not unpacked here instead, on the thread that draws.
+    if s.words.os == .Android {
+        if !own { fail app.call.Fault { tag: app.call.OTHER, why: NO_KEY } }
+        s.hiding = false
+        s.picture_error = "That file isn't a picture"
+        return
+    }
     provide { app.device.Png } {
         if !own { if app.device.Pictures.code_in(b) is .Some(x) { let t = x; defer std.text.zeroize(mut t); code_seen(mut s, t)?; return } }
         match move app.device.Pictures.pixels(b) {

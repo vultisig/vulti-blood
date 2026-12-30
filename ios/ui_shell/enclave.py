@@ -31,7 +31,7 @@ for state, auth in [('keys','mine'),('k.keys','k.drawn')]:
         'ui_keys.Swift, ui_keys.Keys.Live, PhoneTouch, ')
     sub('app.device.Guarded('+state+')', providers+
         'app.device_keys.Real('+state+', '+auth+', phone_store(), phone_store())')
-for fn in ['hand','opened']:
+for fn in ['hand','drive','opened']:
     i=s.index('needs { ',s.index('fn '+fn+'('))+8
     s=s[:i]+services+', '+s[i:]
 for fn in ['event','closed','event_drawing']:
@@ -80,7 +80,7 @@ for f in [*entry.parent.glob('*_tests.blood'),entry.parent/'phone_walk.blood']:
     f.unlink()
 entry.write_text(s+'''
 fn phone_store() -> ui_shell.keychain.Store {
-    ui_shell.keychain.Store { service: "org.vulti.blood.enclave" }
+    ui_shell.keychain.Store { service: "org.vulti.blood" }
 }
 
 layer PhoneTouch: app.device_keys.Check needs { ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } {

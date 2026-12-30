@@ -5,7 +5,7 @@ Always: core/build_version.blood, from release/version (the one place).
 In a release build (VB_KIND=release): the values of core/own_name.blood's constants, each from the environment; one that
 is not set, or is a lab's or the released app's, stops the build (release/lib.sh says which). Only lines of the form
 `pub const NAME: str = "..."` are touched, the lines every packaging script reads with the same pattern; each must be
-there exactly once. A test build keeps the tree's names."""
+there exactly once. Test builds use the platform's installed identity."""
 import os, re, subprocess, sys
 from pathlib import Path
 
@@ -17,7 +17,27 @@ ver = dict(l.split("=", 1) for l in (root / "release/version").read_text().split
     f'pub const VERSION: str = "{ver["VERSION"]}"\npub const BUILD: str = "{ver["BUILD"]}"\n'
     "/// What stands behind the version where an app says it: nothing once the owner has said VULTI_REVIEWED=yes for a release build.\n"
     f'pub const SAID: str = "{"" if os.environ.get("VB_KIND") == "release" and os.environ.get("VULTI_REVIEWED") == "yes" else ", an experiment"}"\n')
-if os.environ.get("VB_KIND", "test") != "release": sys.exit(0)
+if os.environ.get("VB_KIND", "test") != "release":
+    if os.environ.get("VB_FOR") == "ios":
+        # The Mac screens sandbox and the installed iPhone app have different
+        # identities. Apply this to both the host and its extension workspace.
+        p = app / "core/own_name.blood"
+        t = p.read_text()
+        ident = "org.vulti.blood"
+        for key, value in {
+            "NAME": "Vulti Blood", "ID": ident, "SHARED": ident + ".shared",
+            "SAFARI": ident + ".safari", "ACCOUNTS": "/Users/Shared/Vulti Blood",
+            "HOST": "com.vulti.blood.host", "PHONE_ID": ident,
+            "PHONE_SHARED": ident + ".shared", "PHONE_GROUP": "group." + ident + ".shared",
+        }.items():
+            line = f'pub const {key}: str = "{value}"'
+            t, count = re.subn(rf'(?m)^pub const {key}: str = ".*"$', line, t)
+            if count == 0 and key.startswith("PHONE_"):
+                t += "\n" + line + "\n"
+            elif count != 1:
+                sys.exit(f"iOS: own_name.blood has {count} lines for {key}")
+        p.write_text(t)
+    sys.exit(0)
 
 def env(name, what):
     r = subprocess.run(["sh", "-c", f'vb_root="$1"; . "$1/release/lib.sh"; vb_id {name} "" "$2"', "sh", str(root), what], capture_output=True, text=True)

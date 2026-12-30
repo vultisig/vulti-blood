@@ -1,0 +1,104 @@
+namespace app.reader_app_tests
+
+fn u32_at(b: [u8], at: u64) -> u32 { std.bytes.load_u32_le(b, at) }
+
+/// The names in the toolkit's own form for BloodView (README of ui.android), each with where it lies.
+fn told(b: [u8]) -> Vec<(u64, str)> {
+    let out: Vec<(u64, str)> = []
+    if b.len() < 12 { return out }
+    let at: u64 = 12
+    while at < b.len() {
+        let id = u32_at(b, at).to_u64() | (u32_at(b, at + 4).to_u64() << 32)
+        let role = u32_at(b, at + 8)
+        at += 24
+        // A list says first how far it is scrolled.
+        if role == 2 || role == 3 { at += 8 }
+        at += 16
+        let texts: Vec<str> = []
+        for _ in 0..2 {
+            let n = u32_at(b, at).to_u64()
+            texts.push(std.text.from_utf8_lossy(b[at + 4..at + 4 + n]))
+            at += 4 + n
+        }
+        out.push((id, "${texts[0]}|${texts[1]}"))
+        loop {
+            let tag = u32_at(b, at)
+            at += 4
+            if tag == 0 { break }
+            if tag == 11 { at += 16; continue }
+            if tag == 12 { at += 4; continue }
+            if tag == 13 { at += 8; continue }
+            at += 4 + u32_at(b, at).to_u64()
+        }
+    }
+    out
+}
+
+fn look(name: str) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+        let w = app.walk.Walk.new(app.a11y_tests.full(if name.starts_with("a long list") { 200 } else { 0 })?, "")
+        w.resize(400.0, 800.0)
+        w.settle()
+        let why = app.a11y_tests.bring(mut w, name)
+        // A phone's width has no such menus in the list.
+        if !why.is_empty() { return if name == "a menu to sort" || name == "a menu to show" { "" } else { "not shown: $why" } }
+        w.send(.Now { at: w.s.now })
+        w.draw()
+        let v = ui.android.Surface.new<app.Msg>(4096, .Light)
+        let mac = w.tree()
+        std.mem.swap(mut v.inner.window, mut w.scene)
+        let phone = told(v.project_reader([]))
+        std.mem.swap(mut v.inner.window, mut w.scene)
+        let missing = ""
+        for n in mac {
+            if n.text.is_empty() || n.w <= 0.0 || n.h <= 0.0 || n.x + n.w <= 0.0 || n.y + n.h <= 0.0 || n.x >= 400.0 || n.y >= 800.0 { continue }
+            // Scrolled out of its list's window.
+            let away = false
+            let shown = w.scene.slab.shown
+            for i in 0..shown.id.len() {
+                if shown.id[i].bits != n.id { continue }
+                let r = ui.engine.clip_to(shown.clip[i], shown.presented[i])
+                away = r.w <= 0.0 || r.h <= 0.0
+                break
+            }
+            if away { continue }
+            let there = false
+            for p in phone { if p.0 == n.id { there = true; break } }
+            if !there { missing.push(" [${n.text} at ${n.x.to_i64()},${n.y.to_i64()} ${n.w.to_i64()}x${n.h.to_i64()} role ${n.role}]") }
+        }
+        w.s.close()
+        if phone.is_empty() { "nothing at all" } else if missing.is_empty() { "" } else { "${phone.len()} told, missing:$missing" }
+    }
+}
+
+const PART: u64 = (app.a11y_tests.SCREENS.len() + 5) / 6
+fn part(n: u64) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let out = ""
+    let all = app.a11y_tests.SCREENS
+    for i in n * PART..std.num.min((n + 1) * PART, all.len()) {
+        let t = look(all[i].0)?
+        if !t.is_empty() { out.push("${all[i].0}: $t\n") }
+    }
+    out
+}
+
+test "Android's reader is told of all that a Mac's is, screens part 1 of 6" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert part(0)? == "" }
+}
+test "Android's reader is told of all that a Mac's is, screens part 2 of 6" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert part(1)? == "" }
+}
+test "Android's reader is told of all that a Mac's is, screens part 3 of 6" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert part(2)? == "" }
+}
+test "Android's reader is told of all that a Mac's is, screens part 4 of 6" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert part(3)? == "" }
+}
+test "Android's reader is told of all that a Mac's is, screens part 5 of 6" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert part(4)? == "" }
+}
+test "Android's reader is told of all that a Mac's is, screens part 6 of 6" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert part(5)? == "" }
+}

@@ -102,8 +102,9 @@ pub fn Playback.running(p: Playback) -> bool { p.panel < p.count && p.elapsed < 
 
 pub fn Playback.advance(mut p: Playback, now: u64) {
     if !p.running() { return }
-    if p.last != 0 && now > p.last && now - p.last < 150000000 {
-        p.elapsed = std.num.min(STEP_NS, p.elapsed + now - p.last)
+    let took = app.frame_time(p.last, now)
+    if took > 0 {
+        p.elapsed = std.num.min(STEP_NS, p.elapsed + took)
         if p.elapsed == STEP_NS && !p.single && p.panel + 1 < p.count {
             p.panel += 1
             p.elapsed = 0
@@ -125,6 +126,8 @@ fn read_help(mut s: app.App) needs { app.host.Host } {
     s.system.help.known = true
     let version = app.host.Host.now(.Version).text()
     if !version.is_empty() { s.system.about.version = version }
+    // The browser extension's copies and the browsers' word of who may answer it, at each start (`BrowserService.start`).
+    if !s.words.os.phone() && app.host.Host.now(.InstallExtension).yes() { let _ = app.host.Host.now(.SetFlag { key: UPDATED.clone(), on: true }) }
     for t in TOPICS {
         if app.host.Host.now(.Flag { key: done_key(t) }).yes() { s.system.help.done.push(t) }
         if app.host.Host.now(.Flag { key: seen_key(t) }).yes() { s.system.help.seen.push(t) }

@@ -1,0 +1,13 @@
+{
+  "name": "Vulti Blood (wasm, an experiment)",
+  "short_name": "Vulti Blood",
+  "description": "An experiment, for test vaults only. Do not put real passwords here.",
+  "id": "./", "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#f6dfe2", "theme_color": "#fcfaf6",
+  "icons": [
+    { "src": "icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}

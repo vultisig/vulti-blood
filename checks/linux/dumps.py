@@ -21,7 +21,7 @@ def dumped(argv, at):
     for f in at.iterdir(): f.unlink()
     with open(at.parent / "said", "wb") as said: p = subprocess.Popen(argv, cwd=at, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=said, preexec_fn=free)
     time.sleep(1)
-    if p.poll() is not None: sys.exit(f"{argv[0]} ended by itself ({p.returncode}): nothing was looked at")
+    if p.poll() is not None: sys.exit(f"{argv[-1]} ended by itself ({p.returncode}): nothing was looked at")
     limit = next(l.split()[4] for l in open(f"/proc/{p.pid}/limits") if l.startswith("Max core"))
     global loud
     if QUIET and argv[0] != "sleep" and os.readlink(f"/proc/{p.pid}/fd/2") != "/dev/null": loud = True
@@ -49,7 +49,8 @@ def look(argv, how):
 QUIET, loud = sys.argv[1:2] == ["--quiet"], False
 args = sys.argv[2 if QUIET else 1:]
 if not args: sys.exit(__doc__)
-argv = [str(Path(args[0]).resolve())] + args[1:]
+# In a network of its own with nothing in it: the app looks for its relay as soon as it runs, and a test must not reach a public one.
+argv = ["unshare", "--net" if os.geteuid() == 0 else "-rn", str(Path(args[0]).resolve())] + args[1:]
 said = [look(argv, "a file")] + ([look(argv, "a program")] if os.geteuid() == 0 else [])
 if all(s is None for s in said): sys.exit("nothing was looked at")
 if QUIET: print("standard error: " + ("KEPT" if loud else "nowhere"))
