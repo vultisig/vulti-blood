@@ -102,3 +102,19 @@ the native toolbar stays fixed. When the page content changes under an
 existing toolbar, the body can slide independently. Reduce Motion keeps
 both stationary. On hardware, record the transition from list to detail
 and back, and check that labels stay centered on the material throughout.
+
+## Bottom Search on iPhone
+
+With the keyboard or a software-key banner visible, Search follows the
+remaining list height. At widths through 440 points the field has a
+48-point material inset by 28 points per side. Blood converts the same
+dock color used under the home indicator to sRGB for the UIKit backing.
+The backing ignores touches. Replacing it retires only the Search view.
+A light or dark appearance change also replaces this backing.
+
+The centered empty editor keeps the painted fill. So do hosts without
+native materials and layouts too short for all three fixed rows. Check
+both appearances, Reduce Transparency, keyboard show and hide, rotation
+and navigation to Settings and back on the device. The focused outline
+and Clear should track the capsule. Check that the dock and status row
+meet without an extra stripe, and that neither remains on a detail page.

@@ -152,3 +152,50 @@ test "desktop Search keeps Clear under the pointer until release" {
         }
     }
 }
+
+fn draw_docked_search(s: App, mut v: ui.View<Msg>) {
+    draw_bar(s, mut v, true)
+}
+
+test "iPhone Search keeps the material opening aligned above the keyboard and the software banner" {
+    let s = App.new(app.words.Words.english())
+    s.words.os = .Ios
+    s.screen = .Unlocked
+    for width in [320.0f32, 390.0, 440.0] {
+        for height in [252.0f32, 720.0] {
+            for banner in [false, true] {
+                s.own.software = banner
+                s.w = width
+                s.tall = height
+                s.fit_height()
+                assert s.dock_glass()
+                let scene = ui.Scene.open<Msg>(2048, width, height)
+                scene.prefer(.Instant)
+                let sh = ui.FakeShell {}
+                let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_docked_search)
+                let backing = ui.key("root").child("backing")
+                let lower = scene.rect_of(backing.child("search-material")) ?? ui.Rect.zero()
+                let search = scene.rect_of(s.base().child("list").child("bottom").child("find")) ?? ui.Rect.zero()
+                assert lower.h == 48.0 && lower.y + lower.h == height - s.software_high()
+                assert search.x == 28.0 && search.w == width - 56.0
+                assert search.y == lower.y && search.h == lower.h
+            }
+        }
+    }
+    s.finding = true
+    assert !s.dock_glass()
+    s.finding = false
+    s.path = [.Settings]
+    assert !s.dock_glass()
+    s.path = []
+    s.w = 441.0
+    assert !s.dock_glass()
+    s.w = 320.0
+    s.h = 120.0
+    assert !s.dock_glass()
+    s.h = 500.0
+    for os in [app.os.Os.Mac, .Android, .Linux, .Windows] {
+        s.words.os = os
+        assert !s.dock_glass()
+    }
+}

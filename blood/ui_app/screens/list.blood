@@ -130,6 +130,16 @@ fn App.center_search(s: App) -> bool {
     s.screen == .Unlocked && s.finding && s.fields[SEARCH].value.is_empty() && s.path.is_empty() && s.sheet == .None
 }
 
+const PHONE_SEARCH_SIDE: f32 = 28.0
+
+// Keep the native backing and the opening in Metal in agreement. If
+// the keyboard leaves less space than the fixed rows, retain the fill.
+fn App.dock_glass(s: App) -> bool {
+    s.iphone_list() && s.path.is_empty() && !s.center_search() &&
+        s.w >= 2.0 * PHONE_SEARCH_SIDE + 104.0 &&
+        s.h >= s.bar_high() + s.foot_high() + s.search_high()
+}
+
 fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
     v.col("list", ui.Box { style: arrival(mut v, !native), w: .Fill, h: .Fill }) { mut v =>
         // Keep the same field ID and editor while it moves, including when
@@ -191,9 +201,10 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
         }
         if phone { list_status(s, mut v, c) }
         if s.bottom_search() {
-            let side = if phone { 28.0f32 } else { 12.0 }
-            v.row("bottom", ui.Box { style: v.style(ui.Style { bg: if phone { .Some(app.look.dock(c)) } else { .None } }), h: .Fixed { pt: s.search_high() }, align: .Center, pad: ui.Insets.xy(side, 0.0) }) { mut v =>
-                search_field(s, mut v, s.w - 2.0 * side, c, false)
+            let side = if phone { PHONE_SEARCH_SIDE } else { 12.0 }
+            let glass = native && s.dock_glass()
+            v.row("bottom", ui.Box { style: v.style(ui.Style { bg: if phone && !glass { .Some(app.look.dock(c)) } else { .None } }), h: .Fixed { pt: s.search_high() }, align: .Center, pad: ui.Insets.xy(side, 0.0) }) { mut v =>
+                search_field(s, mut v, s.w - 2.0 * side, c, glass)
             }
         }
         if !phone { list_status(s, mut v, c) }

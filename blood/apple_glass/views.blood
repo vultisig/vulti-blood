@@ -6,6 +6,8 @@ namespace apple_glass
 @repr(transparent) pub struct Object { priv raw: u64 }
 
 pub extern service Kit {
+    @objc("colorWithRed:green:blue:alpha:") priv fn rgb(cls: objc.ObjcClass, red: f64, green: f64, blue: f64, alpha: f64) -> Option<Object>
+    @objc("setBackgroundColor:") priv fn paint(v: Object, color: Object)
     @objc("title") priv fn title(w: Object) -> Object
     @objc("stringWithUTF8String:") priv fn text(c: objc.ObjcClass, s: std.ffi.CStr) -> Object
     @objc("isEqualToString:") priv fn equal(s: Object, t: Object) -> bool
@@ -170,7 +172,7 @@ fn clear(metal: Object, key: objc.ObjcSel) needs { Kit } {
     }
 }
 
-fn reuse(metal: Object, parent: Object, key: objc.ObjcSel, base: bool) -> Option<Object> needs { Kit, objc.Runtime } {
+fn reuse(metal: Object, parent: Object, key: objc.ObjcSel, base: bool, lower: bool = false) -> Option<Object> needs { Kit, objc.Runtime } {
     if Kit.get(metal, key) is .Some(old) {
         if attached(old, parent) { return .Some(old) }
         clear(metal, key)
@@ -179,6 +181,7 @@ fn reuse(metal: Object, parent: Object, key: objc.ObjcSel, base: bool) -> Option
     // controls would now sit behind the base. Reinsert them on top of it.
     if base {
         clear(metal, objc.Runtime.sel_register(c"vultiGlassSearch"))
+        if lower { return .None }
         clear(metal, objc.Runtime.sel_register(c"vultiGlassTools"))
         clear(metal, objc.Runtime.sel_register(c"vultiGlassLock"))
     }
@@ -195,16 +198,21 @@ fn fit_again(v: Object, phone: bool, base: bool, move frame: objc.CgRect) -> boo
     !reshape || phone_shape(v, h.to_f32())
 }
 
-fn place(metal: Object, parent: Object, key: objc.ObjcSel, phone: bool, base: bool, x: f32, y: f32, w: f32, h: f32) -> bool needs { Kit, objc.Runtime } {
+fn place(metal: Object, parent: Object, key: objc.ObjcSel, phone: bool, base: bool, x: f32, y: f32, w: f32, h: f32, dock: Option<Dock> = .None) -> bool needs { Kit, objc.Runtime } {
     if w <= 0.0 { clear(metal, key); return true }
     let frame = objc.CgRect.new(x.to_f64(), y.to_f64(), w.to_f64(), h.to_f64())
-    if reuse(metal, parent, key, base) is .Some(old) {
+    if reuse(metal, parent, key, base, dock.is_some()) is .Some(old) {
         return fit_again(old, phone, base, frame)
     }
     let .Some(v) = create(phone, base) else { return false }
     Kit.frame(v, frame)
     if phone {
         Kit.input(v, false)
+        if dock is .Some(d) {
+            let .Some(cls) = objc.Runtime.get_class(c"UIColor") else { Kit.release(v); return false }
+            let .Some(color) = Kit.rgb(cls, d.rgb.0.to_f64(), d.rgb.1.to_f64(), d.rgb.2.to_f64(), 1.0) else { Kit.release(v); return false }
+            Kit.paint(v, color)
+        }
         if !base && !phone_shape(v, h) { Kit.release(v); return false }
         Kit.below(parent, v, metal)
     } else {
@@ -230,12 +238,32 @@ pub struct Bar {
     pub width: f32
     pub height: f32
     pub phone_list: bool = false
+    pub dock: Option<Dock> = .None
     pub lock_x: f32
     pub lock_w: f32
     pub tools_x: f32
     pub tools_w: f32
     pub search_x: f32
     pub search_w: f32
+}
+
+// Recreate the backing only on appearance changes or a detached view.
+// Search is inserted above its backing and stays below the Metal hit surface.
+fn place_search(m: Object, p: Object, key: objc.ObjcSel, phone: bool, b: Bar, y: f32) -> bool needs { Kit, objc.Runtime } {
+    if phone {
+        let light = objc.Runtime.sel_register(c"vultiGlassDock")
+        let dark = objc.Runtime.sel_register(c"vultiGlassDockDark")
+        if b.dock is .Some(d) {
+            clear(m, if d.dark { light } else { dark })
+            let base = if d.dark { dark } else { light }
+            if !place(m, p, base, true, true, b.left, d.top, b.width, d.height, b.dock) { return false }
+        } else {
+            clear(m, dark)
+            clear(m, light)
+        }
+    }
+    let (x, top, wide, high) = search_frame(b, y)
+    place(m, p, key, phone, false, x, top, wide, high)
 }
 
 pub fn sync(phone: bool, bar: Option<Bar>) -> bool needs { Kit, objc.Runtime } {
@@ -253,11 +281,15 @@ pub fn sync(phone: bool, bar: Option<Bar>) -> bool needs { Kit, objc.Runtime } {
         if (!phone || place(m, p, base, true, true, b.left, b.top, b.width, 52.0)) &&
             place(m, p, lock, phone, false, b.left + b.lock_x, y, b.lock_w, face) &&
             place(m, p, tools, phone, false, b.left + b.tools_x, y, b.tools_w, face) &&
-            place(m, p, search, phone, false, b.left + b.search_x, y, b.search_w, 36.0) {
+            place_search(m, p, search, phone, b, y) {
             return true
         }
     } }
     clear(m, search)
+    if phone {
+        clear(m, objc.Runtime.sel_register(c"vultiGlassDock"))
+        clear(m, objc.Runtime.sel_register(c"vultiGlassDockDark"))
+    }
     clear(m, tools)
     clear(m, lock)
     clear(m, base)

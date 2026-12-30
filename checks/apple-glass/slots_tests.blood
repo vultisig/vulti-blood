@@ -50,3 +50,13 @@ test "replacing an iOS background retires surviving controls before the new inse
         assert bits.with_mutex({ mut n => n }) == expected
     }
 }
+
+test "an iPhone dock replacement retires only its Search material" {
+    let bits = std.sync.Shared.new_mutex<u64>(0)
+    defer bits.release_mutex()
+    provide { Slots(1, 0, bits) } {
+        let old = reuse(Object { raw: 100 }, Object { raw: 99 }, "vultiGlassBase", true, true)
+        assert old.is_none()
+    }
+    assert bits.with_mutex({ mut n => n }) == 8
+}

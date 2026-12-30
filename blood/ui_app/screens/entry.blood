@@ -676,6 +676,10 @@ fn draw_bar(s: App, mut v: ui.View<Msg>, native: bool) {
                 v.rect("above", ui.Box { style: fill, w: .Fill, h: .Fixed { pt: s.top_inset() } })
                 v.spacer("material", .Fill, .Fixed { pt: s.bar_high() })
                 v.rect("below", ui.Box { style: fill, w: .Fill, h: .Fill })
+                if s.dock_glass() {
+                    v.spacer("search-material", .Fill, .Fixed { pt: s.search_high() })
+                    v.rect("software", ui.Box { style: fill, w: .Fill, h: .Fixed { pt: s.software_high() } })
+                }
             }
         }
         // Under all of it and round none of it: what is round a button passes the press of any other on to its sign.

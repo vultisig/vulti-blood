@@ -89,6 +89,12 @@ pub fn theme(dark: bool) -> ui.tokens.Theme { if dark { .Dark } else { .Light } 
 /// One surface under sync status, Search and the home indicator.
 pub fn dock(c: Ink) -> ui.Color { mixed(c.box, c.bar, 0.56) }
 
+// UIKit's colorWithRed:green:blue:alpha: takes encoded sRGB.
+pub fn dock_srgb(c: Ink) -> (f32, f32, f32) {
+    let d = dock(c)
+    (coded(d.r), coded(d.g), coded(d.b))
+}
+
 pub const BODY: f32 = 13.0
 pub const CALLOUT: f32 = 12.0
 /// `.subheadline`.
