@@ -4,7 +4,7 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 
 | # | Cell | Why it blocks | What turns it green |
 |---|---|---|---|
-| 1 | Upgrade, all platforms (❔) | The hard rule, nothing a released version stored may become unreadable, has no report behind it | From each released version to Blood and back, every vault read; Blood pairs and syncs with released |
+| 1 | Upgrade, all platforms (❔) | The hard rule, nothing a released version stored may become unreadable, rests only on runs of 28 December that are not on main | From each released version to Blood and back, every vault read; Blood pairs and syncs with released |
 | 2 | Secrets: Mac, iPhone, Android, Windows, Linux (🔴) | Disk and screen tell the decoy from the vault | Mends of `vulti-wip/review-secure` and `review-ui-app` on main, `onlooker.py` 0 with one and two devices |
 | 3 | Massive testing: the same five (🔴) | The gate was red and was pushed past; nothing since is reviewed | `push.sh` and `slow.sh` green on current main; the 30 December commits reviewed |
 | 4 | Core = Rust, all platforms (❔) | No run of the differential on the compiler that builds the apps | The 25 parts, `residue.sh`, `threads.sh` on 0.0.27, 0 wrong |

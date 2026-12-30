@@ -9,7 +9,7 @@ windows	F	red	reports/windows/needs-windows.md	#	rows owed; see reports/ledger.m
 linux	F	red	reports/linux/plan.md	**Owed in the app:** TPM keys	owed: TPM keys, identity in the keyring, photos of codes, camera, PDF, browser registration
 safari,chrome,edge,firefox	F	red	reports/ext/report.md	#	extension rows are part, none fully evidenced (reports/ledger.md)
 web	F	red	reports/web/demo.md	| works: **110** | works, not walked: **48** | stand-in: **37**	110 work, 48 unwalked, 63 stand-in or missing of 221
-all	U	unknown	reports/decisions.md	## 67. The bar is the released apps, not the pin alone	decision 67 cites reports/upgrade/pin-to-released.md, which is not on main
+all	U	unknown	reports/decisions.md	## 67. The bar is the released apps, not the pin alone	STALE: the upgrade session's runs of 28 December (470,819 values, per the coordinator) are on no branch here; it reruns them now
 mac,ios	U	unknown	reports/review-2026-12-30/ui-app.md	whether a released device still pairs	the reviewer did not check that a released device still pairs
 mac,ios,android,windows,linux	S	red	reports/review-2026-12-30/secure.md	**S1. The disk says which vault was open, twice. Regression, shown, mended on a branch.**	the disk tells the vault from its decoy; mend on vulti-wip/review-secure
 mac,ios,android,windows,linux	S	red	reports/review-2026-12-30/ui-app.md	2. **The screen tells them apart too.**	the screen tells them apart too
