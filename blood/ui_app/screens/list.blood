@@ -842,7 +842,7 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                         let key = if held { row_choice_press(true, i, x.msg) } else { x.key.clone() }
                         let name = app.look.fit(mut v, x.name, app.look.font(pt, ui.FACE_REGULAR), menu_label_room(wide, adding, android, x))
                         if x.on && x.msg is .Some(m) {
-                            let action = if held && s.items.rows.menu is .Some(of) { Msg.RowPicked { of: of.clone(), n: i, name: x.name.clone(), origin: if phone { .None } else { .Some(v.scope_id().child(key)) } } }
+                            let action = if held && s.items.rows.menu is .Some(of) { Msg.RowPicked { of: of.clone(), n: i, name: x.name.clone(), origin: if !phone || m is .Items { msg: .MoveFolder { .. } } { .Some(v.scope_id().child(key)) } else { .None } } }
                                 else if keyboard { Msg.ListMenuPick { n: i, key: key.clone(), turn: s.list_turn, back } }
                                 else { m.clone() }
                             if !x.sign.is_empty() {

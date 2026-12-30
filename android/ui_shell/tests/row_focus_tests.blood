@@ -297,3 +297,27 @@ test "desktop row menus stay with the list or Accounts page that opened them" {
         }
     }
 }
+
+test "a phone folder move uses the rendered destination and Files revision" {
+    for os in [app.os.Os.Android, .Ios] {
+        for k in 0..7 {
+            let f = Front {}
+            f.s.words.os = os
+            let of = RowOf.Folder { path: "A/Taxes" }
+            f.s.items.rows.menu = .Some(of.clone())
+            let r = FolderMove { path: "A/Taxes", parent: "", opening: 3, version: 9, revision: 4 }
+            let m = Msg.Items { msg: .MoveFolder { request: r.clone() } }
+            f.s.choices = [Choice { name: "Files", msg: .Some(m) }]
+            if k == 1 { r.parent = "Files" }
+            if k == 2 { r.opening += 1 }
+            if k == 3 { r.version += 1 }
+            if k == 4 { r.revision += 1 }
+            if k == 5 { r.path = "Other" }
+            let origin = f.s.row_choice_id(0, .Some(.Items { msg: .MoveFolder { request: r } }))
+            let pick = Msg.RowPicked { of, n: 0, name: "Files", origin: if k == 6 { .None } else { .Some(origin) } }
+            let c = heard(mut f, move pick, ui.Cmds<Msg> {})
+            assert f.s.items.rows.menu.is_none()
+            assert c.sent.len() == (if k == 0 { 1u64 } else { 0u64 })
+        }
+    }
+}

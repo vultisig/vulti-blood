@@ -93,7 +93,12 @@ fn App.file_keyboard(s: App) -> bool {
 }
 
 fn App.files_exposed(s: App) -> bool {
-    (s.words.os.desktop() || s.words.os == .Android) && !s.big && !s.in_flow() && s.no_panel() &&
+    (s.words.os.desktop() || s.words.os == .Android) && s.files_in_front()
+}
+
+// The iOS folder menu needs this visibility check without enabling keyboard navigation.
+fn App.files_in_front(s: App) -> bool {
+    !s.big && !s.in_flow() && s.no_panel() &&
         s.window && s.open.there() && s.items.files && !s.sharing.with_me_on && !s.center_search() &&
         s.row_accessible()
 }

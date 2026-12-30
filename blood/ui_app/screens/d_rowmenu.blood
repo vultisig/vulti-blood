@@ -155,7 +155,8 @@ fn folder_parent(path: str, parent: str) -> bool {
 }
 
 fn App.folder_move_ready(s: App, r: FolderMove) -> bool {
-    if !s.words.os.desktop() || !s.file_keyboard() || s.items.busy || s.items.picking ||
+    if !(s.words.os.desktop() || s.words.os.phone()) || !s.files_in_front() ||
+        !s.items.rows.carry.is_empty() || s.items.busy || s.items.picking ||
         s.items.file_revision != r.revision || s.opened_n != r.opening || s.open.version != r.version ||
         !s.visible_folder(r.path) || !folder_parent(r.path, r.parent) { return false }
     let all = s.items.tree.all
@@ -164,7 +165,7 @@ fn App.folder_move_ready(s: App, r: FolderMove) -> bool {
 }
 
 fn folder_targets(s: App, path: str) -> Vec<Choice> {
-    if !s.words.os.desktop() || !s.visible_folder(path) { return [] }
+    if !(s.words.os.desktop() || s.words.os.phone()) || !s.visible_folder(path) { return [] }
     let taken: std.Set<str> = std.Set.new()
     for p in s.items.tree.all { let _ = taken.insert(p.clone()) }
     if !taken.contains(path) { return [] }

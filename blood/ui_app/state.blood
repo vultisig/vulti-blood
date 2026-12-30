@@ -1279,7 +1279,9 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.items.rows.menu = .None
             if !row_enabled(all, n, name) { return }
             // A translated root label can match a real folder at the same index.
-            if s.words.os.desktop() && origin != .Some(s.row_choice_id(n, all[n].msg)) { return }
+            let folder = all[n].msg is .Some(.Items { msg: .MoveFolder { .. } })
+            if (s.words.os.desktop() || (s.words.os.phone() && (folder || origin.is_some()))) &&
+                origin != .Some(s.row_choice_id(n, all[n].msg)) { return }
             if all[n].msg is .Some(m) { turned(mut s, m.clone(), mut c) }
         }
         .MenuAt { x, y, which, at, pressed } => {
