@@ -4,7 +4,7 @@ Branch `vulti/ui-0.0.27` in vultisig/blood: the joined 0.0.25 toolkit (`vulti/ui
 `vulti/ui-ios-mac`, the Android reader's mend (48fbf072) and the Windows wipe mend (55f6d229) taken in, then upstream's tag
 v0.0.27 merged by way of the fork's `vulti/all-0.0.27`, 907a23072, then f26e8fb64 and abfcd1d60. No branch was replaced.
 
-**Head c37e8d0ac,** on the fork's abfcd1d60 (registers cleared on leaving a library, `std.mem.wiping`), with the secure session's codecs for a secret picture (`pkg/image/secret.blood`) and the Linux session's `image.decode_reduced` for pictures of up to 268 million points. The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
+**Head 2a180688e,** on the fork's abfcd1d60 (registers cleared on leaving a library, `std.mem.wiping`), with the secure session's codecs for a secret picture (`pkg/image/secret.blood`) and the Linux session's `image.decode_reduced` for pictures of up to 268 million points. The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
 where the processor draws), the Windows session's test of the drops, three more of Android's own role names, and the secrets session's change: the phone hosts log a trap's number, not its text,
 and Android's View host exits without a crash record; and the phones forget what was drawn, Android a secret as soon as it is hidden. The suite is green on Linux, frames are faster than on e83a66ea, no wipe is lost.
 It has not run on a Mac, on Windows or on a screen.
@@ -107,6 +107,8 @@ user name for one. `forget_drawn` makes the tables of styles anew and zeroes the
 did so when a window closed, where nothing may be allocated: an app would have stopped at each window it closed. A closed window's
 tables are now zeroed and freed, with a test.
 
+**Android's reader** is told a text that only its value says, such as a code's seconds (the Android session's).
+
 **From outside:** a message sent from outside the tree can focus a field of the page that it brings (the Android session's; iOS has it too).
 On Linux `blood_linux_open_in_firefox` opens Firefox's own pages.
 
@@ -118,7 +120,7 @@ hash (4824c93f…): it differs in one 256-byte identity stamp and in no machine 
 
 | What | Result |
 |---|---|
-| `pkg/ui`, whole suite in four parts | 2,476 run on the head by `pkg/ui/test.sh`, 2,475 pass, 1 fails, 2 skipped |
+| `pkg/ui`, whole suite in four parts | 2,477 run on the head by `pkg/ui/test.sh`, 2,476 pass, 1 fails, 2 skipped |
 | `pkg/image`, `pkg/motion` | 486 of 486, 51 of 51 |
 | `tools/ui-frames`, its scenes | 5 of 5 |
 | `apps/bdu`, `apps/bpm`, `apps/bterm`, `pkg/terminal`, which use the toolkit | check |

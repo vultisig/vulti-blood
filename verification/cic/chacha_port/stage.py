@@ -19,7 +19,7 @@ for name in ("proofs", "specs"):
 CHECKSUM = "c3613f74bd2eac03dad61bd53dbe620703d4371614fe0bc3b9f04dd36fe4e818"
 PIN = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8"
 AEAD_SHA = "10cd79432192d1c0f4e1a0fef9527696cc039165d729fb41b3f4f4f354c2dc35"
-upstream = Path(os.environ.get("VULTI_RUST", Path.home() / "Dev/Vulti/vulti"))
+upstream = Path(os.environ.get("VULTI_RUST") or sys.exit("Set VULTI_RUST to a clone of github.com/vultisig/vulti that holds 3f6bfc16"))
 reference_lock = subprocess.check_output(
     ["git", "-C", upstream, "show", f"{PIN}:Cargo.lock"], text=True)
 for lockfile in (reference_lock, (root / "harness-xchacha/Cargo.lock").read_text()):

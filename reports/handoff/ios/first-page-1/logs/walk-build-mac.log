@@ -1,0 +1,2 @@
+ok: built app.phone_walk.main -> /private/tmp/claude-501/s/190793729218/scratchpad/e15/walk
+nice -n 15 blood build app.phone_walk.main --release -o $S/walk  211.87s user 11.45s system 707% cpu 31.573 total

@@ -150,19 +150,31 @@ static void real(Eye *e) {
 out:
     if (r) IMFSourceReader_Release(r); if (s) { IMFMediaSource_Shutdown(s); IMFMediaSource_Release(s); } if (up) mf.down();
 }
-// STAND-IN for a machine without a camera, with VULTI_TEST_KEYS=1 alone: the picture VULTI_TEST_CAMERA, again and again.
+#ifndef VB_RELEASE
+// STAND-IN for a machine without a camera, with VULTI_TEST_KEYS=1 alone: the picture VULTI_TEST_CAMERA, again and again. A release build
+// (-DVB_RELEASE, windows/pkg/toolchain/cc.sh) has neither this nor the variables' names.
 static void played(Eye *e) {
     HANDLE f = CreateFileW(e->test, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); DWORD n = f == INVALID_HANDLE_VALUE ? 0 : GetFileSize(f, NULL), k = 0; uint8_t *b = n && n < 1u << 26 ? malloc(n) : NULL; uint64_t p = b && ReadFile(f, b, n, &k, NULL) && k == n ? vp_pixels(b, n, 1280) : 0, a[3] = { 0 };
     if (f != INVALID_HANDLE_VALUE) CloseHandle(f); free(b); if (!p) { told(e, NONE); return; }
     vp_about(p, a, 3); uint8_t *px = calloc(1, (size_t)a[0]); if (px) { vp_take(p, px, a[0]); for (uint64_t i = 0; i < a[0]; i += 4) { uint8_t c = px[i]; px[i] = px[i + 2]; px[i + 2] = c; } }
     while (px && !stopped(e)) { keep(e, px, (ptrdiff_t)a[1] * 4, (uint32_t)a[1], (uint32_t)a[2]); told(e, RUNS); Sleep(66); } told(e, FAILED_); if (px) SecureZeroMemory(px, (size_t)a[0]); free(px);
 }
-static DWORD WINAPI runs(void *at) { Eye *e = at; HRESULT com = CoInitializeEx(NULL, COINIT_MULTITHREADED); if (*e->test) played(e); else real(e); if (SUCCEEDED(com)) CoUninitialize(); let_go(e); return 0; }
+#endif
+static DWORD WINAPI runs(void *at) {
+    Eye *e = at; HRESULT com = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+#ifndef VB_RELEASE
+    if (*e->test) played(e); else
+#endif
+    real(e);
+    if (SUCCEEDED(com)) CoUninitialize(); let_go(e); return 0; }
 
 // A running camera, or 0 with `*went`: 1 not allowed, 2 there is none, 3 anything else. Waits for its first picture. `bell` rings for each picture.
 uint64_t vk_open(int32_t bell, int32_t *went, uint64_t one) {
-    if (one != 1) return 0; *went = FAILED_; Eye *e = calloc(1, sizeof(*e)); if (!e) return 0; wchar_t yes[4]; InitializeSRWLock(&e->one);
+    if (one != 1) return 0; *went = FAILED_; Eye *e = calloc(1, sizeof(*e)); if (!e) return 0; InitializeSRWLock(&e->one);
+#ifndef VB_RELEASE
+    wchar_t yes[4];
     if (GetEnvironmentVariableW(L"VULTI_TEST_KEYS", yes, 4) != 1 || *yes != L'1' || GetEnvironmentVariableW(L"VULTI_TEST_CAMERA", e->test, 600) >= 600) *e->test = 0;
+#endif
     e->refs = 2; e->went = FAILED_; e->bell = (HANDLE)(intptr_t)bell; if (bell == -1) e->bell = NULL; e->opened = CreateEventW(NULL, TRUE, FALSE, NULL); e->fresh = CreateEventW(NULL, FALSE, FALSE, NULL);
     HANDLE t = e->opened && e->fresh ? CreateThread(NULL, 0, runs, e, 0, NULL) : NULL; if (!t) { let_go(e); let_go(e); return 0; } e->thread = t;
     if (!WaitForSingleObject(e->opened, OPEN_MS)) *went = e->went; if (*went == RUNS) return (uint64_t)(uintptr_t)e;

@@ -78,7 +78,7 @@ def main():
     args = ap.parse_args()
     check(not args.record or args.bquic, 'Recording requires --bquic')
     old = {} if args.record else json.loads(PIN.read_text())
-    src = os.environ.get('BLOOD_SRC', str(Path.home()/'Dev/Vulti/blood-fork'))
+    src = (os.environ.get("BLOOD_SRC") or sys.exit("Set BLOOD_SRC to a clone of github.com/anomalyco/blood with the pinned commits"))
     def git(rev, path):
         return subprocess.check_output(['git','-C',src,'show',rev+':'+path])
     report = dict(bquic=QUIC, blood=TLS, proof_branch=PROVER, files={}, suites={})

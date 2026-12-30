@@ -1,0 +1,527 @@
+// A phone and its watch (blood/watch_phone/wrist.blood, helper.blood): the watch here holds real keys, so what it says is opened, and it says anything.
+// And a message that comes in pieces (blood/ui_app/core/link.blood, `Channel.next`).
+namespace app.wristfuzz
+
+layer Keys(secret: Vec<u8>, seed: Vec<u8>): app.wrist.Own {
+    fn identity_key() -> Vec<u8> { point_of(secret) }
+    fn seed() -> Vec<u8> { seed.clone() }
+    fn sign(message: [u8]) -> Vec<u8> { signed(secret, message) }
+}
+fn point_of(secret: [u8]) -> Vec<u8> {
+    let b: [u8; 65] = [0; 65]
+    let n = provide { pairing.Software(secret, []) } { pairing.Identity.public_key(mut b) }
+    b[0..std.num.max(n, 0).to_u64()].to_vec()
+}
+fn signed(secret: [u8], message: [u8]) -> Vec<u8> {
+    let b: [u8; 80] = [0; 80]
+    let n = provide { pairing.Software(secret, []) } { pairing.Identity.sign(message, mut b) }
+    b[0..std.num.max(n, 0).to_u64()].to_vec()
+}
+
+/// The vault of all inputs, made once: two devices, a co-signer that has joined, and who is who. Numbers of the core's objects, then the two pins.
+struct Made { one: u64, two: u64, vault: u64, open: u64, third: u64, id: u8, watch: Vec<u8>, other: Vec<u8> }
+const PIN: u64 = 2017
+@export("fz_wrist_made")
+pub fn fz_wrist_made(mut out: [u8]) -> i32 {
+    let m = try { provide { key_shares.System } { make()? } } catch { e => { let _ = std.slice.copy_bytes(mut out, std.bytes.of_str("${e.tag} ${e.why}")); return 0 } }
+    let at: u64 = 0
+    for n in [m.one, m.two, m.vault, m.open, m.third, m.id.to_u64()] { std.bytes.store_u64_le_slice(mut out, at, n); at += 8 }
+    if m.watch.len() != PIN || m.other.len() != PIN { return 0 }
+    let _ = std.slice.copy_bytes(mut out[48..], m.watch)
+    let _ = std.slice.copy_bytes(mut out[48 + PIN..], m.other)
+    1
+}
+fn nth(b: [u8], i: u64) -> u64 { std.bytes.load_u64_le(b, 8 * i) }
+fn made_of(b: [u8]) -> Made {
+    Made { one: nth(b, 0), two: nth(b, 1), vault: nth(b, 2), open: nth(b, 3), third: nth(b, 4), id: nth(b, 5).to_u8(), watch: b[48..48 + PIN].to_vec(), other: b[48 + PIN..48 + 2 * PIN].to_vec() }
+}
+/// Both devices and the emergency key, which every vault has.
+const WHO: [u64; 3] = [1, 2, 4]
+fn finalized(h: u64, dealings: [Vec<u8>], pieces: [Vec<u8>]) -> u64 fails { app.call.Fault } {
+    let all = app.call.list(dealings)
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(3)
+    for i in 0..3u64 { b.push_byte(WHO[i].to_u8()); mac.wire.put_bytes(mut b, pieces[i]) }
+    app.call.made(|mut out| mac.sessions.vb_mac_setup_session_finalize(h, all, b, mut out))?
+}
+fn make() -> Made needs { key_shares.Vc } fails { app.call.Fault } {
+    let context: [u8; 32] = [7; 32]
+    let both: Vec<u64> = []
+    for id in WHO { both.push(app.call.made(|mut out| mac.sessions.vb_mac_setup_session_two_devices(id, context, mut out))?) }
+    let dealings: Vec<Vec<u8>> = []
+    for h in both { dealings.push(app.call.bytes(8192, |mut out| mac.sessions.vb_mac_setup_session_dealing(h, mut out))?) }
+    let shares: Vec<u64> = []
+    for me in 1..3u64 {
+        let pieces: Vec<Vec<u8>> = []
+        for h in both { pieces.push(app.call.bytes(1024, |mut out| mac.sessions.vb_mac_setup_session_share_for(h, me, mut out))?) }
+        shares.push(finalized(both[me - 1], dealings, pieces)?)
+    }
+    let (one, two) = (shares[0], shares[1])
+    let (vault, open) = app.call.made_two(|mut out| mac.opening.vb_mac_create_vault_unlocked(one, mut out))?
+    let id = app.call.checked(256, |mut out| mac.cosign.vb_mac_next_cosigner_id(one, mut out))?.byte(1)
+    let seed = app.call.plain(256, |mut out| mac.cosign.vb_mac_new_enroll_seed(mut out))?
+    let pair: [u8] = [1, 2]
+    let parts: Vec<Vec<u8>> = []
+    for h in [one, two] { parts.push(app.call.bytes(1024, |mut out| mac.cosign.vb_mac_enroll_part(h, pair, id.to_u64(), seed, mut out))?) }
+    let public = app.call.bytes(8192, |mut out| mac.key.vb_mac_key_share_public_shares(one, mut out))?
+    let list = app.call.list(parts)
+    let third = app.call.made(|mut out| mac.cosign.vb_mac_enroll_cosigner(id.to_u64(), public, list, mut out))?
+    Made { one, two, vault, open, third, id, watch: identity(false)?, other: identity(true)? }
+}
+fn secret_of(stranger: bool) -> Vec<u8> { let s: [u8; 32] = [if stranger { 9 } else { 8 }; 32]; s.to_vec() }
+fn identity(stranger: bool) -> Vec<u8> fails { app.call.Fault } {
+    let (key, seed) = (point_of(secret_of(stranger)), secret_of(stranger))
+    app.call.bytes(4096, |mut out| mac.pairing.vb_mac_own_identity(key, seed, mut out))?
+}
+
+/// The input, read from the front.
+struct Cut { d: Vec<u8>, at: u64 = 0 }
+fn Cut.left(c: Cut) -> bool { c.at < c.d.len() }
+fn Cut.byte(mut c: Cut) -> u8 { if c.at >= c.d.len() { return 0 }; c.at += 1; c.d[c.at - 1] }
+fn Cut.some(mut c: Cut) -> Vec<u8> { let n = std.num.min(c.byte().to_u64() * (if c.byte() & 7 == 0 { 64 } else { 1 }), c.d.len() - c.at); c.at += n; c.d[c.at - n..c.at].to_vec() }
+
+/// One of the watch's connections. `raw`: it said it reads raw frames; then the phone writes so.
+struct Line { id: Vec<u8>, open: bool = false, sent: u32 = 0, got: u32 = 0, half: u64 = 0, session: u64 = 0, raw: bool = false, buffer: Vec<u8> = [], stranger: bool = false, honest: bool = false }
+struct Watch { lines: Vec<Line>, offer: str = "", ask: str = "", challenge: Vec<u8> = [], code: str = "", next: u8 = 1, key: Vec<u8> = [] }
+
+fn text_of(m: app.link.In, k: str) -> str { m.maybe(k) ?? "" }
+/// What the phone sent. 1, or what does not hold.
+fn Watch.heard(mut w: Watch, m: [u8]) -> i32 {
+    if m.len() < 17 { return 3 }
+    if m[0] == 1 {
+        let j = try { app.link.read(m[17..])? } catch { _ => return 4 }
+        w.offer = text_of(j, "offer")
+        return if w.offer.is_empty() { 5 } else { 1 }
+    }
+    if m[0] != 4 && m[0] != 5 { return 3 }
+    for i in 0..w.lines.len() {
+        if !std.bytes.eq(w.lines[i].id, m[1..17]) || !w.lines[i].open { continue }
+        if m[0] == 5 { w.end(i); return 1 }
+        if m.len() < 21 || std.bytes.load_u32_be(m, 17) != w.lines[i].got { return 6 }
+        w.lines[i].got += 1
+        w.lines[i].buffer.push_bytes(m[21..])
+        loop {
+            let b = w.lines[i].buffer.clone()
+            if b.len() < 4 { break }
+            let n = (std.bytes.load_u32_be(b, 0) & 0xffffff).to_u64()
+            if b.len() < 4 + n { break }
+            w.lines[i].buffer = b[4 + n..].to_vec()
+            let r = w.frame(i, b[0] == 1, b[4..4 + n])
+            if r != 1 { return r }
+        }
+        return 1
+    }
+    1
+}
+fn Watch.end(mut w: Watch, i: u64) {
+    app.call.end(w.lines[i].half)
+    app.call.end(w.lines[i].session)
+    // A new number, so that what is still under way for the old one goes nowhere.
+    w.next += 1
+    let id: [u8; 16] = [w.next; 16]
+    w.lines[i] = Line { id: id.to_vec() }
+}
+fn Watch.frame(mut w: Watch, i: u64, raw: bool, b: [u8]) -> i32 {
+    if w.lines[i].session == 0 {
+        if raw { return 7 }
+        let j = try { app.link.read(b)? } catch { _ => return 8 }
+        if j.t() != "finish" || w.lines[i].half == 0 { return if j.t() == "error" { 1 } else { 9 } }
+        let half = w.lines[i].half
+        let finish = try { j.bytes("finish")? } catch { _ => return 10 }
+        w.lines[i].session = try { app.call.made(|mut out| mac.pairing.vb_mac_session_responder_complete(half, finish, mut out))? } catch { _ => return 11 }
+        return 1
+    }
+    let session = w.lines[i].session
+    if raw != w.lines[i].raw { 
+        // `error` of a hello that came too late goes as it is.
+        return 12
+    }
+    let sealed = if raw { b.to_vec() } else { try { app.link.read(b)?.bytes("c")? } catch { _ => return 13 } }
+    let plain = try { app.call.bytes(64 + sealed.len(), |mut out| mac.pairing.vb_mac_secure_session_open(session, sealed, mut out))? } catch { _ => return 14 }
+    if raw && (plain.len() < 4 || std.bytes.load_u32_be(plain, 0).to_u64() != plain.len() - 4) { return 15 }
+    let j = try { app.link.read(if raw { plain[4..].to_vec() } else { plain.clone() })? } catch { _ => return 16 }
+    match j.t() {
+        "cosign_unlock" => { w.ask = text_of(j, "id"); w.challenge = j.bytes("challenge") ?? []; if w.ask.is_empty() || w.challenge.is_empty() { return 17 } },
+        "cosign_code" => { w.code = text_of(j, "id"); if w.code.is_empty() { return 18 } },
+        _ => ()
+    }
+    1
+}
+/// The messages that put bytes on a connection.
+fn Watch.write(mut w: Watch, i: u64, frame: [u8], step: u64) -> Vec<Vec<u8>> {
+    let all: Vec<Vec<u8>> = []
+    let at: u64 = 0
+    while at < frame.len() || all.is_empty() {
+        let to = std.num.min(at + step, frame.len())
+        let b = std.bytes.Bytes.new()
+        b.push_byte(4)
+        b.push_bytes(w.lines[i].id)
+        b.push_u32_be(w.lines[i].sent)
+        b.push_bytes(frame[at..to])
+        w.lines[i].sent += 1
+        all.push(b.into_vec())
+        at = to
+    }
+    all
+}
+fn framed(raw: bool, b: [u8]) -> Vec<u8> { let o = std.bytes.Bytes.new(); o.push_u32_be(b.len().to_u32() | (if raw { 1 << 24 } else { 0 })); o.push_bytes(b); o.into_vec() }
+/// A message in the session's seal.
+fn Watch.sealed(w: Watch, i: u64, raw: bool, body: [u8], more: i64 = 0) -> Vec<u8> {
+    let session = w.lines[i].session
+    let b = std.bytes.Bytes.new()
+    if raw { b.push_u32_be(std.num.max(0i64, body.len().to_i64() + std.num.min(more, 5)).to_u32()) }
+    b.push_bytes(body)
+    if raw && more > 5 { b.push_bytes(body) }
+    let c = try { app.call.bytes(64 + b.len(), |mut out| mac.pairing.vb_mac_secure_session_seal(session, b.view_of(), mut out))? } catch { _ => return [] }
+    if raw { return framed(true, c) }
+    let f = app.link.message("s")
+    f.bytes("c", c)
+    framed(false, app.pieces.whole(move f))
+}
+
+const SAID: [str; 11] = ["cosign_hello", "cosign_saved", "cosign_partial", "cosign_piece", "cosign_none", "cosign_left", "near_start", "error", "ping", "", "cosign_enroll"]
+const FIELD: [str; 14] = ["id", "partial", "near", "totp", "key", "name", "mark", "marks", "ble", "uwb", "_att", "reason", "raw", "t"]
+/// A message made of the watch's words and the input's: its fields as text, as bytes, or as whatever JSON lies there.
+fn Watch.words(w: Watch, mut c: Cut, id: u8) -> app.link.In {
+    let m = app.link.In {}
+    m.set("t", quoted(SAID[c.byte().to_u64() % SAID.len()]))
+    let n = c.byte() & 7
+    for _ in 0..n {
+        let k = FIELD[c.byte().to_u64() % FIELD.len()]
+        match c.byte() % 8 {
+            0 => m.set(k, quoted(w.ask))
+            1 => m.set(k, quoted(w.code))
+            2 => m.set(k, quoted(std.text.from_utf8_lossy(c.some())))
+            3 => m.set(k, quoted(std.enc.base64_str(c.some(), .Standard)))
+            4 => { let v = c.some(); if key_shares.sjson.Doc.parse_text(v, key_shares.sjson.Limits {}) is .Some(_) { m.set(k, v) } },
+            5 => { let x = c.byte(); let v: [u8; 65] = [x; 65]; m.set(k, quoted(std.enc.base64_str(if x == 0 { w.key.clone() } else { v.to_vec() }, .Standard))) },
+            6 => { let v: [u8; 16] = [c.byte(); 16]; m.set(k, quoted(std.enc.base64_str(v, .Standard))) },
+            _ => m.set(k, std.bytes.of_str("{\"secret\":\"0A\",\"piece\":$id,\"issuer\":\"\",\"account\":\"\",\"digits\":6,\"period\":30,\"algorithm\":\"SHA1\"}"))
+        }
+    }
+    m
+}
+fn quoted(t: str) -> Vec<u8> { let b = std.bytes.Bytes.new(); std.json.push_str(mut b, t); b.into_vec() }
+
+@export("fz_wrist_run")
+pub fn fz_wrist_run(d: [u8], made: [u8]) -> i32 {
+    if d.len() < 3 { return 1 }
+    provide { Keys([7u8; 32].to_vec(), [6u8; 32].to_vec()), key_shares.System } { run(made_of(made), Cut { d: d[2..].to_vec() }, [60000u64, 64, 200, 4096][(d[0] & 3).to_u64()], d[1]) }
+}
+fn known(v: Made, epoch: u32) -> Vec<app.wrist.Known> { [app.wrist.Known { id: v.id, pin: v.watch.clone(), name: "Watch", epoch }] }
+fn run(v: Made, move c: Cut, most: u64, first: u8) -> i32 needs { app.wrist.Own, key_shares.Vc } {
+    let p = app.wrist.Phone.new("Ann's phone", most)
+    let w = Watch { lines: [Line { id: [1u8; 16].to_vec() }, Line { id: [2u8; 16].to_vec() }], next: 2, key: v.watch[0..65].to_vec() }
+    let now: u64 = 1_000_000
+    let (parts, gave, truth) = (0u64, 0u64, false)
+    if first & 1 == 0 { p.active(true, now); p.home("home", move known(v, 0), now); if p.next_message() is .Some(m) { if w.heard(m) != 1 { return 40 }; p.delivered(true, now) } }
+    let r: i32 = 1
+    let rounds: u64 = 0
+    while c.left() && rounds < 60 && r == 1 {
+        rounds += 1
+        let op = c.byte()
+        let i = (op >> 7).to_u64()
+        match (op & 0x7f) % 22 {
+            0 => {
+                let m = c.some()
+                if m.len() > 0 && m[0] >= 128 { let x: Vec<u8> = [m[0] & 7]; x.push_bytes(w.lines[i].id); x.push_bytes(m[1..]); m = x }
+                p.heard(m, now)
+            },
+            1 => p.active(c.byte() & 3 != 0, now)
+            2 => { now += [1u64, 500, 1000, 3000, 8000, 15000, 60000, 0][(c.byte() & 7).to_u64()]; p.tick(now); let t = p.due(); if t != 0 && t <= now { r = 30 } },
+            3 => { let b = c.byte(); p.home(if b & 1 == 0 { "home" } else { "" }, move if b & 2 == 0 { known(v, (b >> 4).to_u32()) } else { [] }, now) }
+            4 | 5 | 6 => {
+                // A connection and its hello: ours, a stranger's, or one the input wrote.
+                if !w.lines[i].open {
+                    let b = c.byte()
+                    w.lines[i].open = true
+                    w.lines[i].raw = b & 1 != 0
+                    w.lines[i].stranger = b & 14 == 14
+                    let m = std.bytes.Bytes.new()
+                    m.push_byte(3)
+                    m.push_bytes(w.lines[i].id)
+                    p.heard(m, now)
+                    if w.offer.is_empty() { continue }
+                    let (half, h) = hello(w.offer, w.lines[i].stranger, w.lines[i].raw) ?? (0, [])
+                    w.lines[i].half = half
+                    let body = if b & 0xf0 == 0xf0 { c.some() } else { h }
+                    for x in w.write(i, framed(false, body), if b & 16 == 0 { 50000 } else { 1000 }) { p.heard(x, now) }
+                }
+            },
+            7 | 8 | 9 | 10 => {
+                if w.lines[i].session == 0 { continue }
+                let b = c.byte()
+                let m = w.words(mut c, v.id)
+                let body = m.whole()
+                if b & 0x30 == 0x30 { body = c.some() }
+                let frame = w.sealed(i, b & 1 != 0, body, if b & 0xc0 == 0xc0 { c.byte().to_i64() - 100 } else { 0 })
+                // `_att`: bytes after the message.
+                if b & 0x0e == 0x0e { frame = c.some() }
+                for x in w.write(i, frame, 1 + (b >> 1).to_u64() * 40) { p.heard(x, now) }
+            },
+            11 => p.unlock(v.one, v.vault, (c.byte() & 1).to_u32(), "home", now)
+            12 => {
+                // The true answer, late or in time, now and then to another question.
+                if w.lines[i].session == 0 || w.challenge.is_empty() { continue }
+                let (h, ask) = (v.third, w.challenge.clone())
+                let all: Vec<Vec<u8>> = [ask.clone()]
+                let list = app.call.list(all)
+                let partial = try { app.call.bytes(4096, |mut out| mac.cosign.vb_mac_cosign_unlock(h, ask, list, mut out))? } catch { _ => { r = 31; continue } }
+                let b = c.byte()
+                if b & 7 == 7 { let k = c.byte().to_u64() % partial.len(); partial[k] ^= 1 | b }
+                let m = app.link.message("cosign_partial")
+                m.text("id", w.ask)
+                m.bytes("partial", partial)
+                truth = b & 7 != 7
+                let raw = w.lines[i].raw
+                for x in w.write(i, w.sealed(i, raw, app.pieces.whole(move m)), 50000) { p.heard(x, now) }
+            },
+            13 => p.stop_unlock()
+            14 => { if app.pieces.totp_of(std.bytes.of_str("{\"secret\":\"0B\",\"piece\":1,\"issuer\":\"\",\"account\":\"\",\"digits\":6,\"period\":30,\"algorithm\":\"SHA1\"}")) is .Some(t) { p.code("entry", t, now) } }
+            15 => p.give_pieces(v.open, [0u8; 4], if c.byte() & 1 == 0 { "home" } else { "" }, [4u8; 97])
+            16 => { let _ = p.add(app.wrist.Vault { share: v.one, vault: v.vault, unlocked: if c.byte() & 1 == 0 { v.open } else { 0 }, me: 1, epoch: 0, owners: [(1, v.other.clone())], names: [(1, "Ann's phone")], vault_key: [4u8; 97].to_vec(), decoy: if c.byte() & 1 == 0 { [] } else { [3u8; 97].to_vec() }, mark: "home", taken: [v.id], entries: [0u8; 4].to_vec() }); p.offer_watch(2, now); parts = 0; gave = 0 }
+            17 => { if parts > 0 { gave += 1 }; let sealed = if c.byte() & 7 == 7 { [] } else { [5u8; 200].to_vec() }; p.part(sealed, now) }
+            18 => p.cancel()
+            19 => { let t = c.some(); p.ranged(std.text.from_utf8_lossy(t), c.some()) }
+            20 => p.delivered(c.byte() & 3 != 0, now)
+            _ => { p.stop_code() }
+        }
+        // What came of it: all that is to be sent goes to the watch, unless the input keeps it back.
+        if op & 0x40 == 0 || first & 2 == 0 {
+            let sent: u64 = 0
+            while move p.next_message() is .Some(m) {
+                sent += 1
+                if m.len() > most && m[0] != 1 { r = 32 }
+                let x = w.heard(m)
+                if x != 1 { r = x }
+                p.delivered(true, now)
+                if sent > 100_000 { r = 33; break }
+            }
+        }
+        while move p.next_news() is .Some(n) {
+            match n {
+                .Unlocked { unlocked, .. } => { if !truth || unlocked == 0 { r = 34 } },
+                .Part { .. } => parts += 1
+                .Added { id, .. } => if gave == 0 || id == v.id { r = 35 }
+                .Left { id, .. } => if id != v.id { r = 36 }
+                .Code { id, .. } => if id != v.id { r = 37 }
+                _ => ()
+            }
+            app.wrist.wipe_news(move n)
+        }
+        truth = false
+        // A stranger's keys get no session as a co-signer.
+        if p.connected() is .Some(id) { if id != v.id || (w.lines[0].session == 0 || w.lines[0].stranger) && (w.lines[1].session == 0 || w.lines[1].stranger) && first & 2 == 0 { r = 38 } }
+    }
+    for l in w.lines { app.call.end(l.half); app.call.end(l.session) }
+    p.wipe()
+    if p.due() != 0 || p.connected().is_some() { return 39 }
+    r
+}
+fn hello(offer: str, stranger: bool, raw: bool) -> Option<(u64, Vec<u8>)> needs { key_shares.Vc } {
+    let secret = secret_of(stranger)
+    let key = point_of(secret)
+    let any: [u8] = [0]
+    let i = mac.wire.In.new((try { app.call.checked(4096, |mut out| mac.pairing.vb_mac_read_offer(offer, mut out))? } catch { _ => return .None }).view_of()[1..])
+    let (.Some(_), .Some(_), .Some(sid)) = (i.byte(), i.bytes(), i.bytes()) else { return .None }
+    let got: Result<(u64, Vec<u8>), app.call.Fault> = try {
+        let h = app.call.made(|mut out| mac.pairing.vb_mac_session_responder_new_begin(offer, any, mut out))?
+        defer app.call.end(h)
+        let to_sign = app.call.bytes(4096, |mut out| mac.pairing.vb_mac_session_responder_new_sign(h, key, secret, mut out))?
+        let signature = signed(secret, to_sign)
+        let half = app.call.made(|mut out| mac.pairing.vb_mac_session_responder_new_end(h, signature, mut out))?
+        (half, app.call.plain(8192, |mut out| mac.pairing.vb_mac_session_responder_response(half, mut out))?)
+    }
+    let .Ok((half, response)) = move got else { return .None }
+    let m = app.link.message("hello")
+    m.text("sid", std.enc.hex_str(sid))
+    m.bytes("response", response)
+    if raw { m.num("raw", 1) }
+    .Some((half, app.pieces.whole(move m)))
+}
+
+// ------------------------------------------------- the vault's other device
+
+/// What the helper takes from a request, or from a key with its proof.
+fn read_by_helper(m: app.link.In, request: bool) -> str {
+    let id = try { m.num("id")? } catch { _ => 1 << 40 }
+    if request { "${m.maybe("run") ?? "-"}|$id|${hex_of(m, "seed")}" } else { "${m.maybe("run") ?? "-"}|${hex_of(m, "key")}|${hex_of(m, "pin")}|${hex_of(m, "proof")}" }
+}
+fn hex_of(m: app.link.In, k: str) -> str { try { std.enc.hex_str(m.bytes(k)?) } catch { _ => "-" } }
+const ASKED: [str; 9] = ["run", "id", "seed", "key", "pin", "proof", "cosigner", "nonce", "part"]
+/// One device asks another for its part, over a link or after a scan, and the input changes what goes between them.
+@export("fz_helper_run")
+pub fn fz_helper_run(d: [u8], made: [u8]) -> i32 {
+    if d.len() < 2 { return 1 }
+    provide { key_shares.System } { help(made_of(made), Cut { d: d[1..].to_vec() }, d[0] & 1 == 0) }
+}
+fn help(v: Made, move c: Cut, linked: bool) -> i32 needs { key_shares.Vc } {
+    let seed: [u8; 32] = [4; 32]
+    let ask = if linked { app.wrist.Asking.linked(v.id, 1, seed) } else { app.wrist.Asking.scanned(v.id, 1, seed) }
+    let h: Option<app.wrist.Helper> = if linked { app.wrist.Helper.linked(v.two, v.open, 2, 1, [1u8, 2], false) } else { .Some(app.wrist.Helper.scanned(v.two, 2, 1)) }
+    let .Some(h) = move h else { return 2 }
+    let key = v.watch[0..65].to_vec()
+    let entry = app.cosigners.Entry { id: v.id, pin: v.watch.clone(), key: key.clone(), name: "Watch", at: 5 }
+    // Whether the last request, and what came after it, is the asker's own.
+    let (own, sure, rounds, r) = (false, false, 0u64, 1i32)
+    let given: u64 = 0
+    while c.left() && rounds < 24 && r == 1 {
+        rounds += 1
+        let op = c.byte()
+        let which = op & 7
+        let o: Result<app.link.Out, app.call.Fault> = match which {
+            0 | 1 => try { ask.ready = false; ask.request(v.vault)? }
+            2 | 3 => try { ask.key(v.open, key, v.watch, "Watch")? }
+            4 => .Ok(ask.done(entry))
+            5 => .Ok(ask.end())
+            _ => .Ok(app.link.message(std.text.from_utf8_lossy(c.some())))
+        }
+        let .Ok(o) = move o else { return 3 }
+        let m = try { app.link.read(app.pieces.whole(move o))? } catch { _ => return 4 }
+        let was = read_by_helper(m, which < 2)
+        if op & 0x18 == 0x18 { for _ in 0..(1 + (op >> 5)) {
+            let k = ASKED[c.byte().to_u64() % ASKED.len()]
+            match c.byte() & 7 {
+                0 => m.drop(k)
+                1 => m.set(k, quoted(std.text.from_utf8_lossy(c.some())))
+                2 => m.set(k, quoted(std.enc.base64_str(c.some(), .Standard)))
+                3 => { let x = c.some(); if key_shares.sjson.Doc.parse_text(x, key_shares.sjson.Limits {}) is .Some(_) { m.set(k, x) } },
+                // Nearly right: one byte of it another, or one part of the record.
+                _ => if k == "cosigner" {
+                    let e = entry.clone()
+                    match c.byte() & 3 { 0 => e.pin = v.other.clone(), 1 => e.id -= 1, 2 => e.key = v.other[0..65].to_vec(), _ => e.at += 1 }
+                    m.set(k, e.json())
+                } else {
+                    let x = try { m.bytes(k)? } catch { _ => [] }
+                    if !x.is_empty() { x[c.byte().to_u64() * 8 % x.len()] ^= 1; m.set(k, quoted(std.enc.base64_str(x, .Standard))) }
+                }
+            }
+        } }
+        let changed = read_by_helper(m, which < 2) != was
+        let a = h.answer(m)
+        if a.kept is .Some(e) { if which == 4 && sure && (e.id != v.id || !std.bytes.eq(e.key, key) || !std.bytes.eq(e.pin, v.watch)) { r = 5 } }
+        let .Some(s) = move a.say else { continue }
+        let s = try { app.link.read(app.pieces.whole(move s))? } catch { _ => return 6 }
+        if s.t() == "cosign_ready" { own = !changed; sure = false }
+        if s.t() == "cosign_part" {
+            given += 1
+            // Over a link a part goes only to one that proves it has the vault open, over just these words.
+            if linked && (!own || changed) { r = 7 }
+            sure = own && !changed
+        }
+        // What the helper says is heard, whole or changed.
+        if op & 0x20 != 0 { s.set(ASKED[(c.byte().to_u64()) % ASKED.len()], quoted(std.text.from_utf8_lossy(c.some()))) }
+        match ask.heard(s) { .Part { sealed } => { if sealed.is_empty() { r = 8 } }, _ => () }
+    }
+    h.wipe()
+    ask.wipe()
+    r
+}
+
+// ------------------------------------------------------- a message in pieces
+
+/// The frames of the other side, sealed already.
+layer Frames(all: std.sync.Shared<std.sync.Mutex<Vec<Vec<u8>>>>): app.link.Link {
+    fn name() -> str { "" }
+    fn send(_sid: str, _host: bool, _n: u64, frame: [u8]) -> bool { std.sync.Shared.with_mutex<Vec<Vec<u8>>, ()>(all, |mut a: Vec<Vec<u8>>| { a.push(frame.to_vec()) }); true }
+    fn next(_sid: str, _host: bool, n: u64) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<Vec<Vec<u8>>, Option<Vec<u8>>>(all, |mut a: Vec<Vec<u8>>| -> Option<Vec<u8>> { if n < a.len() { .Some(a[n].clone()) } else { .None } }) }
+    fn address() -> Option<str> { .None }
+    fn dial(_sid: str, _address: str) { }
+    fn over(_sid: str) -> bool { false }
+    fn way(_sid: str) -> str { "" }
+    fn auto(_host: bool, _guest: bool, _round: u64, _hurry: bool, _dial: [(u8, str)]) { }
+    fn met() -> Option<(str, bool, u8)> { .None }
+    fn done(_sid: str, _again: Option<u64>) { }
+    fn tried(_id: u8) -> str { "" }
+    fn map_wanted() -> Option<str> { .None }
+    fn map_read(_text: str) { }
+    fn keep(_all: [(str, bool)]) { }
+}
+/// Frames of a true device, or of one that lies about where a piece belongs; `next` gives the whole message or fails, by a plain count kept here.
+@export("fz_pieces")
+pub fn fz_pieces(d: [u8]) -> i32 {
+    if d.len() < 4 { return 1 }
+    let all = std.sync.Shared.new_mutex<Vec<Vec<u8>>>([])
+    defer std.sync.Shared.release_mutex<Vec<Vec<u8>>>(move all)
+    provide { Keys([7u8; 32].to_vec(), [6u8; 32].to_vec()), key_shares.System } { pieces(Cut { d: d.to_vec() }, all) }
+}
+fn pieces(move c: Cut, all: std.sync.Shared<std.sync.Mutex<Vec<Vec<u8>>>>) -> i32 needs { app.wrist.Own, key_shares.Vc } {
+    let any: [u8] = [0]
+    let of: [u8] = [5]
+    let made: Result<(u64, u64), app.call.Fault> = try {
+        let half = app.call.made(|mut out| mac.pairing.vb_mac_session_initiator_new(of, app.wrist.Own.identity_key(), mut out))?
+        let bare = std.text.from_utf8_lossy(app.call.plain(1024, |mut out| mac.pairing.vb_mac_session_initiator_qr(half, mut out))?)
+        let .Some((there, h)) = hello(bare, false, false) else { fail app.call.Fault { tag: 0, why: "" } }
+        let (session, finish) = app.wrist.answered(half, app.link.read(h)?.bytes("response")?, any)?
+        let theirs = app.call.made(|mut out| mac.pairing.vb_mac_session_responder_complete(there, finish, mut out))?
+        app.call.end(half)
+        app.call.end(there)
+        (session, theirs)
+    }
+    let (mine, theirs) = match made { .Ok(x) => x, .Err(e) => return 100 + e.tag.to_i32() }
+    let r = provide { Frames(all) } { said(mut c, all, mine, theirs) }
+    app.call.end(mine)
+    app.call.end(theirs)
+    r
+}
+const PIECE: u64 = 1 << 18
+fn said(mut c: Cut, all: std.sync.Shared<std.sync.Mutex<Vec<Vec<u8>>>>, mine: u64, theirs: u64) -> i32 needs { app.link.Link } {
+    let ch = app.link.Channel { sid: "s", session: mine, got: 0 }
+    // A message just over what is taken in pieces, or under it.
+    let size = 699_990 + c.byte().to_u64() * (if c.byte() & 1 == 0 { 1 } else { 1031 })
+    let whole = std.bytes.Bytes.with_capacity(size)
+    whole.push_str("{\"t\":\"summary\",\"x\":\"")
+    while whole.len() + 2 < size { whole.push_byte('a' + (whole.len() % 25).to_u8()) }
+    whole.push_str("\"}")
+    let whole = whole.into_vec()
+    let (at, sound, n, total) = (0u64, true, 0u64, 0u64)
+    let joined = false
+    while !joined && n < 8 {
+        n += 1
+        let op = c.byte()
+        let to = std.num.min(at + PIECE, size)
+        let (a, z, data) = (at, size, whole[at..to].to_vec())
+        match op {
+            x if x >= 200 && x <= 209 => a = c.byte().to_u64() * PIECE
+            x if x >= 210 && x <= 219 => a += 1 + c.byte().to_u64()
+            x if x >= 220 && x <= 229 => z += c.byte().to_u64()
+            x if x >= 230 && x <= 239 => { let k = c.byte().to_u64() + 1; let _ = data.truncate(data.len() - std.num.min(k, data.len())) },
+            x if x >= 240 && x <= 244 => data.push(7)
+            _ => ()
+        }
+        // The first says how long the whole is; the others say the same.
+        if op < 250 {
+            if at == 0 { total = z; if z <= 700_000 { sound = false } }
+            if a != at || z != total || data.len() != std.num.min(PIECE, total - at) { sound = false }
+        }
+        // Between two pieces nothing else may come; before the first anything may.
+        let idle = op >= 250 && at == 0
+        let f = if op >= 250 { let x = app.link.message("ping"); if at != 0 { sound = false }; x } else {
+            let x = app.link.message("message_piece")
+            x.num("at", a)
+            x.num("size", z)
+            x.bytes("data", data)
+            at += data.len()
+            x
+        }
+        let b = app.pieces.whole(move f)
+        let sealed = try { app.call.bytes(64 + b.len(), |mut out| mac.pairing.vb_mac_secure_session_seal(theirs, b, mut out))? } catch { _ => return 3 }
+        let o = app.link.message("s")
+        o.bytes("c", sealed)
+        let _ = app.link.Link.send("s", true, 0, app.pieces.whole(move o))
+        let got: Result<Option<app.link.In>, app.call.Fault> = try { ch.next()? }
+        match move got {
+            .Err(_) => { let r = if (sound && !(at == total && total != size)) || idle { 4 } else { 1 }; ch.end(); return r },
+            .Ok(m) => {
+                if idle { if m.is_some() { ch.end(); return 9 }; continue }
+                if !sound { ch.end(); return 5 }
+                // Another length than the message has: what comes together is no message of ours.
+                if at == total && total != size { ch.end(); return 1 }
+                if m is .Some(x) { if at != size || x.whole() != whole { ch.end(); return 6 }; joined = true } else if at == size { ch.end(); return 7 }
+            },
+        }
+    }
+    if ch.assembling.len() != (if joined { 0 } else { at }) { return 8 }
+    ch.end()
+    1
+}

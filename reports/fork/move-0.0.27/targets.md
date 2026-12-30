@@ -101,9 +101,9 @@ The caller is `mac/blood-ffi/test.c`; the cases and the right answers are the Ru
 
 | Target | 0.0.25 | 0.0.27 | What ran, and where |
 |---|---|---|---|
-| `linux-x64` | 24 parts, 1,780,818 cases, 353,097 with a damaged argument: **0 wrong**, 0 traps | the same cases: **0 wrong**, 0 traps | natively |
-| `android-x64` | 24 parts, 1,780,818: **0 wrong** | **0 wrong** | natively on this Linux kernel, linked with the NDK's static Bionic. **Not on Android** |
-| `linux-arm64` | 24 parts, 1,780,818: **0 wrong** | 13 parts so far, 1,172,476: **0 wrong**; the other 11 are running, see the end | under qemu 8.2.2, linked with Ubuntu's arm64 glibc, static |
+| `linux-x64` | 24 parts, 1,780,818 cases, 353,097 with a damaged argument: **0 wrong**, 0 traps | the same cases: **0 wrong**, 0 traps. Seed 2, 1,779,338 cases: **0 wrong** | natively |
+| `android-x64` | 24 parts, 1,780,818: **0 wrong** | **0 wrong**. Seed 2, 1,779,338: **0 wrong** | natively on this Linux kernel, linked with the NDK's static Bionic. **Not on Android** |
+| `linux-arm64` | 24 parts, 1,780,818: **0 wrong** | the same 24 parts: **0 wrong** | under qemu 8.2.2, linked with Ubuntu's arm64 glibc, static |
 | `android-arm64` | 6 parts (activity, codes, cosign, key, log, pairing), 299,605 cases, 39,355 damaged: **0 wrong** | the same: **0 wrong** | under qemu 8.2.2 with the NDK's static Bionic. 6 parts only: it is built for ARMv8.0 with no cryptography instructions, and qemu takes 14 times as long as for `linux-arm64`. Not on Android |
 | `windows-x64` | 24 parts, 1,780,818: **0 wrong**, 0 traps | **0 wrong**, 0 traps | under Wine 9.0. **Wine is not Windows** |
 | `windows-arm64` | library and `test.exe` built | library and `test.exe` built | **not run**: nothing here runs arm64 Windows programs |
@@ -144,7 +144,7 @@ Smaller on every target; whether faster or slower was not measured, and a new co
 - **Android:** the core on a device or emulator, both processors, and **the futex number under a translating emulator** (above).
 - **Windows:** the same library on a real Windows, x64 and arm64.
 - **arm64 hardware:** `linux-arm64` and `android-arm64` ran only under qemu.
-- A second seed, the clang back end beside the built-in one, the searches of memory and of freed blocks, speed against the Rust, the whole compiler suite: not run for the targets. Those are the library session's and the fork session's on `linux-x64`.
+- A second seed but for the two above, the clang back end beside the built-in one, the searches of memory and of freed blocks, speed against the Rust, the whole compiler suite: not run for the targets. Those are the library session's and the fork session's on `linux-x64`.
 - **`arm64_32` watches** (Series 6 to 8, SE 2, first Ultra): upstream still refuses the target, and ours was never written. Nothing to move.
 - **Android `armeabi-v7a`:** the owner's patch (`reports/fork/armv7/work-in-progress.patch` on `vulti-wip/targets`, 47 files) applies to `vulti/targets` as it is. To 0.0.27 it does not: `git apply --3way --check` stops in 15 places, most of them where upstream's `TargetSpec` replaced what the patch edits. No program was ever made for ARM with it, on either version. It is on no branch, so nothing was merged.
 - wasm: the web demo's own build (`web-demo/build.sh`) is the web session's on 0.0.27.

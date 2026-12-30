@@ -1,4 +1,13 @@
-# Blood certificates for security boundary functions
+# Certificates for nine one-line validators and encoders
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Nine functions cut from the shipped source at staging time (`totp`, `emergency`, `passkey`, `sshroot`, `ui_keys`, `pairing`), with namespace and type names adjusted; `check_id` runs against a one-field stand-in for `Passkey`.
+- **Shows:** Each function returns what its postcondition says for every input the precondition allows. Six postconditions are generated from the Rust at 3f6bfc16 (`reference/oracle.py`); three are the body written again.
+- **Assumes:** `capital`: `n <= 15` (its two callers pass a nibble).
+- **Does not show:** Anything about keys, hashing or signatures: these are length checks, code tables and character classes.
+<!-- scope:end -->
 
 The [proof log](evidence/crypto.log) records nine total contracts and 50 discharged goals against build43. The [standalone checker](evidence/crypto.recheck) accepted the [certificate](evidence/crypto.bproof) with all nine named headlines required. Rebuilding against the [locked specifications](evidence/crypto.spec.lock) also passed. Eight contracts use extracted functions with their argument types preserved. One uses a projection.
 

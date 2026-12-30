@@ -5,7 +5,7 @@ from pathlib import Path
 root, group = Path(sys.argv[1]), sys.argv[2]
 here = Path(__file__).resolve().parent
 rev = '3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8'
-repo = Path(os.environ.get('VULTI_RUST', Path.home()/'Dev/Vulti/vulti'))
+repo = Path(os.environ.get("VULTI_RUST") or sys.exit("Set VULTI_RUST to a clone of github.com/vultisig/vulti that holds 3f6bfc16"))
 if not re.search('^vulti-core = .*rev = "'+rev+'"', (root/'harness-emergency/Cargo.toml').read_text(), re.M):
     raise ValueError("review emergency harness pin")
 source = {}
@@ -93,7 +93,7 @@ elif group=='seal':
     require(ffi,'fn passphrase_ok(', 'passphrase.trim().chars().count() < vulti_core::emergency::MIN_PASSPHRASE', '"passphrase too short"','normalize_vault_name(passphrase).ok()', '== vulti_core::vaults::normalize_vault_name(vault_name).ok()', '"passphrase is the vault name"', 'pub fn seal_emergency_key(', 'passphrase_ok(&passphrase, &vault_name)?', 'pub fn seal_emergency_code(', 'passphrase_ok(&passphrase, &vault_name)?', 'vulti_core::emergency::seal_emergency_code(', 'pub fn decoy_emergency_code(', 'passphrase_ok(&passphrase, &vault_name)?', 'pub fn decoy_emergency_key(', 'passphrase_ok(&passphrase, &vault_name)?')
     require(mac,'fn wrong_passphrase(', 'let p: [u8] = emergency.trim(passphrase)', 'for b in p { chars = chars + if b & 0xC0 == 0x80 { 0 } else { 1 } }', 'if chars < emergency.MIN_PASSPHRASE { return .Some("passphrase too short") }', 'let name = normal(vault_name)','let same = match normal(passphrase)', 'let same = std.bytes.eq(a, b)',' .None => false,', '.None => name.is_none()', 'if same { .Some("passphrase is the vault name") }', 'fn sealing(', 'if out.len() < room { return TOO_SMALL }', 'if wrong_passphrase(p, v) is .Some(why)', 'match what {', 'made = try emergency.seal_emergency_code(k.share, spare, p)')
     require(swift,'static func problem(', 'passphrase.trimmingCharacters(in: .whitespacesAndNewlines).count < minLength', 'if let a = try? normalizeVaultName(name: passphrase), let b = try? normalizeVaultName(name: name), a == b')
-    require(ui,'fn problem(', 'for c in b { if c & 0xC0 != 0x80 { n += 1 } }','if n < emergency.MIN_PASSPHRASE { return .Some(.Short) }', 'if same_name(passphrase, name) { return .Some(.Name) }','fn same_name(', 'let .Some(x) = normal(a) else { return false }', 'let .Some(y) = normal(b) else { return false }', 'x == y')
+    require(ui,'fn problem(', 'while at < p.len() { at = p.next_grapheme(at); n += 1 }','if n < emergency.MIN_PASSPHRASE { return .Some(.Short) }', 'if same_name(passphrase, name) { return .Some(.Name) }','fn same_name(', 'let .Some(x) = normal(a) else { return false }', 'let .Some(y) = normal(b) else { return false }', 'x == y')
     count=rust_const('MIN_PASSPHRASE')
     # 0 is failed normalization, every positive value labels a normalized name.
     emit('policy','chars: u64, pass: u64, name: u64',

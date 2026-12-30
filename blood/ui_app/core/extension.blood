@@ -96,10 +96,29 @@ fn chrome_id(manifest: [u8]) -> Option<str> {
     try { .Some(std.text.from_utf8_slice(o.view_of())?.clone()) } catch { std.Malformed { .. } => .None }
 }
 
+/// Who may talk to the host in a Chromium browser: the copy in the bundle, by its `id`, and the same extension as a store gave it out, whose id the
+/// store chose (`stores`: ids with a blank between; none in a test build).
+fn origins(id: str, stores: str) -> str {
+    let out = "\"chrome-extension://$id/\""
+    let rest = stores.clone()
+    while !rest.is_empty() {
+        let end = rest.find(" ") ?? rest.len()
+        if end > 0 { out = "$out, \"chrome-extension://${rest[0..end]}/\"" }
+        rest = if end < rest.len() { rest[end + 1..].clone() } else { "" }
+    }
+    out
+}
+
+test "a store's copy of the extension may talk to the host beside the bundle's" {
+    assert origins("aa", "") == "\"chrome-extension://aa/\""
+    assert origins("aa", "bb") == "\"chrome-extension://aa/\", \"chrome-extension://bb/\""
+    assert origins("aa", "bb  cc ") == "\"chrome-extension://aa/\", \"chrome-extension://bb/\", \"chrome-extension://cc/\""
+}
+
 fn host_file(helper: str, id: str, for_firefox: bool) -> Vec<u8> {
     let b = std.bytes.Bytes.new()
     b.push_str("{\n  ")
-    b.push_str(if for_firefox { "\"allowed_extensions\": [\"$id\"]" } else { "\"allowed_origins\": [\"chrome-extension://$id/\"]" })
+    b.push_str(if for_firefox { "\"allowed_extensions\": [\"$id\"]" } else { "\"allowed_origins\": [${origins(id, app.own_name.STORE_IDS)}]" })
     b.push_str(",\n  \"description\": \"Vulti\",\n  \"name\": \"${app.own_name.HOST}\",\n  \"path\": ")
     std.json.push_str(mut b, helper)
     b.push_str(",\n  \"type\": \"stdio\"\n}\n")
