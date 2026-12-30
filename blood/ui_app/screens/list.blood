@@ -709,6 +709,9 @@ fn row_choice_press(keyed: bool, i: u64, action: Option<Msg>) -> str {
     if keyed && action is .Some(m) && m is .Items { msg: .MoveTo { id, folder, .. } } {
         return "h$i-to-${id.len()}-$id-$folder"
     }
+    if keyed && action is .Some(m) && m is .Items { msg: .MoveFolder { request } } {
+        return "h$i-folder-${request.opening}-${request.revision}-${request.version}-${request.path.len()}-${request.path}-${request.parent}"
+    }
     "h$i"
 }
 

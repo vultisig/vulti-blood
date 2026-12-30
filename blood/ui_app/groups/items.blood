@@ -49,6 +49,7 @@ pub enum Msg {
     Dropped { paths: Vec<str> }
     // The two sides of the list, and the folders.
     Files { on: bool }
+    MoveFolder { request: app.FolderMove }
     FileTurn { revision: u64, forward: bool }
     FileHop { revision: u64, of: app.RowOf, to: app.Hop }
     Folder { path: str }
@@ -183,6 +184,7 @@ pub enum Do {
     /// Files came in this turn.
     Given
     Move { from: str, to: str }
+    MoveFolder { request: app.FolderMove }
     Place { id: str, folder: str }
     Retire { id: str }
     Delete { id: str }
@@ -391,6 +393,9 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
     match move msg {
         // Switching sides also exits the centered search and releases its keyboard.
         .Files { on } => { app.first_files(mut s.items); s.items.files = on; s.end_search(mut c) }
+        .MoveFolder { request } => if s.folder_move_ready(request) {
+            s.todo.push(.Items { work: .MoveFolder { request } })
+        },
         .FileHop { revision, of, to } => app.file_hop(s, revision, of, to, mut c),
         .FileTurn { revision, forward } => app.turn_files(mut s, revision, forward, mut c),
         .Folder { path } => if path.is_empty() || s.items.tree.all.contains(path) {
@@ -456,6 +461,11 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
 pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move d {
         .Move { from, to } => app.move_folder(mut s, from, to)?,
+        .MoveFolder { request } => if s.folder_move_ready(request) {
+            // Use the same naming rules as Rename, never merge folders.
+            let .Some(to) = app.named(request.parent, app.b.leaf(request.path), s.items.tree.all, .None) else { return }
+            if to == app.b.under(request.parent, app.b.leaf(request.path)) { app.move_folder(mut s, request.path, to)? }
+        },
         .Place { id, folder } => app.place(mut s, id, folder)?,
         .Retire { id } => app.retire(mut s, id)?,
         .Delete { id } => app.delete_entry(mut s, id, .Nothing),

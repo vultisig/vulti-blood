@@ -60,6 +60,7 @@ ROWS
     echo 'fn App.has_edge(s: App) -> bool { s.edge }'
     sed -n '/^fn App.bottom_search(/p; /^fn App.base(/p; /^fn App.search_inner(/p; /^pub fn App.search_id(/p; /^pub fn App.get_id(/p; /^pub fn App.plus_id(/p' "$state"
     list=$here/../../../blood/ui_app/screens/list.blood
+    sed -n '/^pub struct FolderMove {/p' "$(dirname "$list")/d_rowmenu.blood"
     sed -n '/^fn entry_press(/p; /^fn list_press(/,/^}/p; /^fn App.row_id(/,/^}/p' "$list"
     echo 'fn android(mut s: App) {'
     sed -n '/^        s.view_root =/p' "$here/../entry.blood"

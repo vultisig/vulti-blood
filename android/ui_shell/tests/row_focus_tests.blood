@@ -3,7 +3,7 @@ namespace app
 // Use public stand-ins for the choices. The host's key conversion,
 // focus paths, menu selection and dismissal come from the app.
 enum RowMsg { Open { of: RowOf, x: f32, y: f32 } }
-enum ItemMsg { Row { msg: RowMsg }, MoveTo { id: str, folder: str } }
+enum ItemMsg { Row { msg: RowMsg }, MoveTo { id: str, folder: str }, MoveFolder { request: FolderMove } }
 enum Msg { RowMenuFocus { of: RowOf, n: u64, name: str, to: app.Hop, origin: Option<(ui.Id, ui.Id)> = .None }
     Items { msg: ItemMsg }, RowPicked { of: RowOf, n: u64, name: str, origin: Option<ui.Id> = .None }, MenuClosed }
 struct Choice { name: str, on: bool = true, msg: Option<Msg> = .None, more: Vec<Choice> = [] }
