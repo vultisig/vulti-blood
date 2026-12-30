@@ -35,7 +35,7 @@ echo 'Package { name: "ui", src: "." }' > ui/package.blood
     echo 'namespace app'
     sed -n '/^@derive(Copy, Eq) enum Presence /p; /^fn person_input(/,/^}/p; /^fn phone_touch_focus(/,/^}/p; /^fn phone_release_focus(/,/^}/p' "$here/../entry.blood"
     sed -n '/^@derive(Copy) struct Finger /p; /^@derive(Copy) struct Had /p' "$here/../entry.blood"
-    sed -n '/^fn finger_at(/,/^}/p; /^fn held(/,/^}/ {
+    sed -n '/^fn row_action(/,/^}/p; /^fn finger_at(/,/^}/p; /^fn held(/,/^}/ {
         s/ needs { app.phone.Java, ui.WindowHost }//
         s/app.phone.tick_felt()/d.front.said = true/
         s/ui.android.route_text_with/hold_record/

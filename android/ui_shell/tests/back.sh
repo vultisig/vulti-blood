@@ -13,7 +13,7 @@ echo 'Package { name: "app", src: ".", deps: [Dep { name: "ui" }] }' > app/packa
 echo 'Package { name: "ui", src: "." }' > ui/package.blood
 cat >ui/record.blood <<'BLOOD'
 namespace ui
-pub struct Id { bits: u64 }
+@derive(Copy) pub struct Id { bits: u64 }
 pub fn Id.none() -> Id { Id { bits: 0 } }
 pub fn Id.is_none(id: Id) -> bool { id.bits == 0 }
 pub struct Scene<M> { cancelled: u64 = 0, taps: Vec<M> = [] }
@@ -29,6 +29,12 @@ BLOOD
     sed -n '/^pub struct Edges {/,/^pub fn Edges.combined(/p' "$ui/view.blood"
     sed -n '/^pub fn Edges.combined(/,/^}/ { /^pub fn Edges.combined(/!p; }' "$ui/view.blood"
 } >ui/edges.blood
+{
+    echo 'namespace ui.engine'
+    sed -n '/^pub const EV_KEY/p; /^pub const HOST_KEY_F10:/p; /^pub const EV_A11Y_ACTION:/p; /^pub const A11Y_ACT_SHOW_MENU:/p; /^pub fn a11y_event_id(/,/^}/p' "$ui/../window/core.blood"
+    echo '@derive(Copy)'
+    sed -n '/^pub struct HostEvent {/,/^}/p' "$ui/../gpu/abi.blood"
+} >ui/engine.blood
 cat >app/back.blood <<'BLOOD'
 namespace app
 const SEARCH: u64 = 0
@@ -56,12 +62,15 @@ fn empty(mut f: Field) { f.set("") }
 fn App.drop_found(mut s: App) { s.got = .None }
 fn App.in_flow(s: App) -> bool { s.flow }
 struct App {
+    list_back: ui.Id = ui.Id.none()
     window: bool = true, big: bool = false, flow: bool = false
     open: Open = Open {}, sharing: Sharing = Sharing {}, got: Option<u64> = .None
     words: Words = Words {}
     screen: Screen = .Unlocked, fields: Vec<Field> = [Field {}, Field {}], finding: bool = false
-    menu: u64 = 0, path: Vec<u64> = [], sheet: Sheet = .None, items: Items = Items {}, alert: bool = false
+    menu: u8 = 0, path: Vec<u64> = [], sheet: Sheet = .None, items: Items = Items {}, alert: bool = false
 }
+// The shared toolbar restores desktop focus only. Android row focus is separate.
+fn App.list_menu_ready(s: App, _menu: u8) -> bool { s.words.os.desktop() }
 fn App.sheet_page(_s: App) -> Option<u64> { .None }
 fn App.asked_over(s: App) -> bool { s.alert }
 fn App.hide(mut s: App) {}
@@ -87,7 +96,7 @@ BLOOD
 sed -n '/^fn App.row_menu_blocked(/,/^}/p; /^fn App.dismiss_menu(/,/^}/p' "$ws/app/screens/d_rowmenu.blood" >>app/back.blood
 sed -n '/^fn App.using_get(/,/^}/p; /^fn App.end_get(/,/^}/p; /^fn App.end_search(/,/^}/p' "$ws/app/screens/motion.blood" >>app/back.blood
 sed -n '/^fn App.up(/,/^}/p' "$ws/app/state.blood" >>app/back.blood
-sed -n '/^fn phone_edges</,/^}/p; /^@derive(Copy, Eq) enum PhoneBack /p; /^fn App.phone_back(/,/^}/p; /^fn phone_find(/,/^}/p; /^fn heard(/,/^}/p' "$ws/app/main.blood" >>app/back.blood
+sed -n '/^fn phone_edges</,/^}/p; /^@derive(Copy, Eq) enum PhoneBack /p; /^fn App.phone_back(/,/^}/p; /^fn row_action(/,/^}/p; /^fn phone_menu_event(/,/^}/p; /^fn phone_find(/,/^}/p; /^fn heard(/,/^}/p' "$ws/app/main.blood" >>app/back.blood
 cat >app/back_tests.blood <<'BLOOD'
 namespace app
 
@@ -169,7 +178,25 @@ test "search never takes the dismissal from a camera, modal, alert or menu" {
     assert f.s.phone_back() == .Layer
 }
 
-test "Find preserves editors, modal layers and pending gestures" {
+test "Shift F10 targets only the current focus and preserves explicit menu actions" {
+    let f = Front {}
+    let id = ui.Id { bits: 0x92400000FF011224 }
+    let key = ui.engine.HostEvent { kind: ui.engine.EV_KEY, mods: 2, a: ui.engine.HOST_KEY_F10, b: 140, t_ns: 432 }
+    let .Some(show) = phone_menu_event(f, 0, id, false, key) else { assert false; return }
+    assert show.kind == ui.engine.EV_A11Y_ACTION && show.mods == ui.engine.A11Y_ACT_SHOW_MENU
+    assert ui.engine.a11y_event_id(show).bits == id.bits && show.t_ns == 432
+    let .Some(same) = phone_menu_event(f, 1, ui.Id.none(), false, show) else { assert false; return }
+    assert ui.engine.a11y_event_id(same).bits == id.bits
+    assert phone_menu_event(f, 0, ui.Id.none(), false, key).is_none()
+    assert phone_menu_event(f, 0, id, true, key).is_none()
+    for mods in [0u32, 1u32, 3u32, 6u32, 10u32, 18u32] {
+        assert phone_menu_event(f, 0, id, false, ui.engine.HostEvent { mods, ..key }).is_none()
+    }
+    assert phone_menu_event(f, 0, id, false, ui.engine.HostEvent { kind: ui.engine.EV_KEY_UP, ..key }).is_none()
+    assert phone_menu_event(f, 0, id, false, ui.engine.HostEvent { a: 13, ..key }).is_none()
+}
+
+test "Find and row menus preserve editors, modal layers and pending gestures" {
     for n in 0..17 {
         let f = Front {}
         if n == 1 { f.presence = .Hidden }
@@ -188,6 +215,11 @@ test "Find preserves editors, modal layers and pending gestures" {
         if n == 14 { f.paste = .Some(PasteOffer {}) }
         if n == 15 { f.finger = .Some(1) }
         if n == 16 { f.s.fields[SEARCH].set("sample") }
+        let key = ui.engine.HostEvent { kind: ui.engine.EV_KEY, mods: 2, a: ui.engine.HOST_KEY_F10, b: 140, t_ns: 432 }
+        let id = ui.Id { bits: 93 }
+        assert phone_menu_event(f, 0, id, false, key).is_some() == (n == 0 || n == 16)
+        assert phone_menu_event(f, 1, id, false, key).is_none()
+        assert phone_menu_event(f, 2, id, false, key).is_none()
         assert phone_find(f, 0u32) == (n == 0 || n == 16)
         assert !phone_find(f, 1u32) && !phone_find(f, 2u32)
     }
@@ -217,9 +249,10 @@ test "Back restores the opening row only while the list is uncovered" {
         let f = Front {}
         f.s.sheet = sheet
         f.s.items.rows.menu = .Some(3)
+        f.s.list_back = ui.Id { bits: 91 }
         f.s.items.rows.back = ui.Id { bits: 17 }
         let c = heard(mut f, .Escape, ui.Cmds<Msg> {})
-        assert f.s.items.rows.menu.is_none() && f.s.items.rows.back.is_none()
+        assert f.s.items.rows.menu.is_none() && f.s.items.rows.back.is_none() && f.s.list_back.is_none()
         assert !c.cleared && c.focused == (if sheet == .None { 17 } else { 0 })
         assert f.s.sheet == sheet
     }
