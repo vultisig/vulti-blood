@@ -34,6 +34,8 @@ def file_of(p):
     return root / p
 changed = 0
 for p in sorted(manifest):
+    if p.endswith('.bproof') and not file_of(p).is_file():
+        sys.exit('The certificates are not here: run verification/evidence.py fetch first')
     if not file_of(p).is_file():
         print('gone', p)   # a file that was removed on purpose leaves the manifest
         del manifest[p]

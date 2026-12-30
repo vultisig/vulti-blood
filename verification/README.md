@@ -146,6 +146,7 @@ The scripts take the compiler and every path from the environment ([env.sh](env.
 export BLOOD_NET=/path/to/blood-0.0.23/blood        # the network packages' compiler (VB_BLOOD_NET to try another)
 export BLOOD_SRC=/path/to/clone/of/anomalyco/blood  # holds 0d07ddcf, f3fc22cb and fe71aaef (feat/formal-verify)
 export VULTI_RUST=/path/to/clone/of/vultisig/vulti  # holds 3f6bfc16; regeneration only
+python3 -B verification/evidence.py fetch            # the certificates, from the branch vulti-evidence
 python3 -B verification/check-evidence.py
 ./verification/cic/run.sh --replay > replay.log
 python3 -B verification/check-evidence.py --replay-log replay.log
@@ -172,6 +173,8 @@ The signed producer regression runs with `./verification/cic/toolchain/test-sign
 The [UI suite](cic/concurrent/README.md) documents the exact Blood 0.0.25 compiler and UI standard library revisions for `./verification/ui.sh`. The [tactic regression](cic/toolchain/test-contradiction.sh) takes the full proof build directory as its argument. It checks both the valid decoy theorem and the rejection of an invalid ordinary-session variant.
 
 The workflow command also needs Blood 0.0.23 in `BLOOD_NET` for the network packages. The XChaCha model reads a digest-pinned RustCrypto test file from Cargo's cache or `XCHACHA_VECTORS`. The ACVP and Wycheproof scripts fetch missing pinned public vectors. Supply populated `ACVP_DIR` and `WYCHEPROOF_DIR` to run offline. The combined runner disables verdict caching and checks each suite's exact pass count.
+
+The certificates (`.bproof`, 96 files, 125 MB) are not in this tree. They are one archive of 3.6 MB on the branch `vulti-evidence`; [evidence.py](evidence.py) fetches it, refuses an archive whose SHA-256 is not the one in [evidence.sha256](evidence.sha256), and writes each certificate beside its log only if it is the one [inputs.json](inputs.json) names. After a regeneration, `evidence.py pack` makes the archive anew.
 
 The hash check detects changed inputs relative to this snapshot. It is not a signature or a proof replay. The replay command builds a fresh checker and reads saved bundles. The full CIC command patches the prover at fe71aaef, rebuilds it, generates fresh bundles against the saved locks and checks them. Its printed temporary directory retains the build and results. The log checks compare all standalone verdicts and, for a rebuild, all verification condition digests against the stored evidence. The model runner stages dependencies and test overlays separately. The seam script uses the repository's offline Cargo dependencies and macOS test linkage. [sweep.py](sweep.py) runs ordinary package tests, defaulting to the 48 core packages. Supply `VULTI_CRYPTO_DIR` with the test-mode library for the five Rust-backed packages or run the seam script for those five separately.
 
