@@ -52,6 +52,19 @@ Branch `vulti-wip/review-secure`, with main d550741f in it. Linux only: no Mac, 
 - **To mend, by the screens' session:** the page of a network shows its join code at once since 31db50a2, with the password masked above it. It is to be
   covered until the person asks.
 
+## What the searches see of the stack
+
+A search that runs on the stack it looks at writes over what lies just below its caller.
+
+- **The pictures' probe did that**, and looked at 96 KiB alone; its "0 on the stack" of this morning showed nothing. Now each call runs in a process and on a
+  stack of its own, read from outside, for two pictures of one size; what differs is the picture's. The marked codecs leave 1 to 32 bytes (lengths), the plain
+  ones 4 to 14,609. A copy without the wipe of the stack is caught in 12 of 14 calls; the two others fail early, and plain ones leave 4 bytes there.
+- **`leftovers.py`, and `steps.py` for what stays after a step,** read a process that waits, from outside, with all its stacks. They write over nothing. But
+  the app has gone on by then: what they do not find on a stack may have been there a moment before.
+- **`steps.py`, "freed" and "inline",** look from inside at each call of the allocator: at the block, and at the frames above, which are still in use. They say
+  nothing of what a call that has ended leaves below. For the core that is the residue programs' to say.
+- **`linux/dumps.py`** looks at files, not at memory.
+
 ## Run, on this branch with main d550741f in it (Linux, Blood 0.0.23)
 
 | | |

@@ -4,22 +4,72 @@ namespace probe
 
 extern service Residue {
     priv fn mark(what: u32) -> u64 = "residue_mark"
-    priv fn stack() -> u64 = "residue_stack"
+    priv fn apart(kind: u32, w: u32, h: u32, which: u32, side: u32, plain: u32) -> u64 = "residue_apart"
+    priv fn differ(what: u32) -> u64 = "residue_differ"
 }
 
-/// The addresses and lengths of the last calls themselves.
-const STACK_MOST: u64 = 300
+/// Lengths of the two files, and what a call knows of them.
+const STACK_MOST: u64 = 40
+
+/// One picture, its files, and what the last call made: all of it made before the stack that is looked at begins.
+struct Held { plain: bool, src: image.Image, files: Vec<Vec<u8>>, bytes: Vec<u8> = [], out: Option<image.Image> = .None, went: bool = false }
+const JOBS: [str; 7] = ["png encode", "jpeg encode", "png decode", "jpeg decode", "jpeg 4:2:0 decode", "png decode, cut off", "resize"]
+
+@export("probe_job")
+pub fn probe_job(h: u64, which: u32) {
+    std.hot.with_box_mut<Held, ()>(h, |mut d: Held| { d.went = try { run(mut d, which)?; true } catch { _ => false } })
+}
+fn run(mut d: Held, which: u32) fails { image.Error } {
+    let caps = image.Caps.default()
+    match which {
+        0 => d.bytes = if d.plain { image.png_encode(d.src)? } else { image.png_encode_secret(d.src)? }
+        1 => d.bytes = if d.plain { image.jpeg_encode(d.src, 90)? } else { image.jpeg_encode_secret(d.src, 90)? }
+        6 => d.out = .Some(if d.plain { image.resize(d.src, d.src.w / 2, d.src.h / 2)? } else { image.resize_secret(d.src, d.src.w / 2, d.src.h / 2)? })
+        _ => {
+            let f: [u8] = if which == 5 { d.files[0].view_of()[0..d.files[0].len() * 2 / 3] } else { d.files[which.to_u64() - 2].view_of() }
+            d.out = .Some(if d.plain { image.decode(f, caps)? } else { image.decode_secret(f, caps)? })
+        }
+    }
+}
+@export("probe_held")
+pub fn probe_held(kind: u32, w: u32, h: u32, plain: u32) -> u64 {
+    try {
+        let src = picture(kind, w, h)
+        let files: Vec<Vec<u8>> = [image.png_encode(src)?, image.jpeg_encode(src, 90)?, image.jpeg_encode_420(src, 90)?]
+        std.hot.box_new<Held>(Held { plain: plain != 0, src: move src, files: move files })
+    } catch { _ => 0 }
+}
+@export("probe_went")
+pub fn probe_went(h: u64) -> u32 { std.hot.with_box_mut<Held, u32>(h, |mut d: Held| -> u32 { if d.went { 1 } else { 0 } }) }
+/// What each call leaves on its stack that is the picture's.
+fn stacks(plain: bool) -> u64 needs { Residue, std.sys.Stdio } {
+    let bad: u64 = 0
+    for (w, h) in [(61u32, 47u32), (640u32, 480u32)] {
+        for which in 0..7u32 {
+            for side in 0..2u32 {
+                let went = Residue.apart(if side == 0 { 0 } else { 3 }, w, h, which, side, if plain { 1 } else { 0 })
+                if went != (if which == 5 { 0 } else { 1 }) { say("FAIL ${JOBS[which.to_u64()]}: ended with $went"); bad += 1 }
+            }
+            let n = Residue.differ(0)
+            let good = plain || n <= STACK_MOST
+            if !good { bad += 1 }
+            say("${if good { "ok  " } else { "FAIL" }} ${JOBS[which.to_u64()]} ${w}x$h: $n bytes of the picture on the stack, ${Residue.differ(1)} to ${Residue.differ(2)} below its top; it went ${Residue.differ(3)} deep")
+        }
+    }
+    bad
+}
 
 fn say(t: str) needs { std.sys.Stdio } { let _ = try std.sys.Stdio.write_out("$t\n") }
 
 /// `kind` 0: noise, as a photo with a key in it; 1: flat, as a code of squares; 2: slopes, half of it see-through.
 fn picture(kind: u32, w: u32, h: u32) -> image.Image {
     let p: Vec<u8> = Vec.with_capacity_u8(w.to_u64() * h.to_u64() * 4)
-    let r: u32 = 0x2545F491
+    // 3: other noise.
+    let r: u32 = if kind == 3 { 0x91F44525 } else { 0x2545F491 }
     for y in 0..h { for x in 0..w {
         r = r ^ (r << 13); r = r ^ (r >> 17); r = r ^ (r << 5)
         let (a, b, c, d): (u32, u32, u32, u32) = match kind {
-            0 => (100 + x % 90 + (r & 31), 80 + y % 100 + ((r >> 8) & 31), 120 + ((r >> 16) & 31), 255),
+            0 | 3 => (100 + x % 90 + (r & 31), 80 + y % 100 + ((r >> 8) & 31), 120 + ((r >> 16) & 31), 255),
             1 => { let v: u32 = if (x / 9 + y / 9) % 2 == 0 { 255 } else { 17 }; (v, v, v, 255) },
             _ => (x % 251 + 1, y % 241 + 1, (x + y) % 239 + 1, if x < w / 2 { 255 } else { 128 + x % 100 }),
         }
@@ -30,18 +80,19 @@ fn picture(kind: u32, w: u32, h: u32) -> image.Image {
 fn name(kind: u32) -> str { match kind { 0 => "noise", 1 => "flat", _ => "slopes" } }
 
 /// `bytes`: `Residue.mark(0)`, asked before the pictures are compared: Blood frees a value after its last use.
-fn told(mut bad: u64, mut all: u64, what: str, plain: bool, stack: u64, bytes: u64, ok: bool) needs { Residue, std.sys.Stdio } {
+fn told(mut bad: u64, mut all: u64, what: str, plain: bool, bytes: u64, ok: bool) needs { Residue, std.sys.Stdio } {
     let (blocks, looked) = (Residue.mark(2), Residue.mark(3))
-    let good = ok && (plain || (bytes == 0 && stack <= STACK_MOST))
+    let good = ok && (plain || (bytes == 0))
     if !good { bad += 1 }
     all += bytes
-    say("${if good { "ok  " } else { "FAIL" }} $what: $bytes bytes in $blocks of $looked blocks, $stack on the stack${if ok { "" } else { ", and another answer than the plain one" }}")
+    say("${if good { "ok  " } else { "FAIL" }} $what: $bytes bytes in $blocks of $looked blocks${if ok { "" } else { ", and another answer than the plain one" }}")
 }
 
 pub fn main() -> u8 {
     provide { std.sys.SystemStdio, std.sys.SystemEnv, Residue } {
         let plain = std.os.args().contains("plain")
         let (bad, all): (u64, u64) = (0, 0)
+        bad += stacks(plain)
         for kind in 0..3u32 { for (w, h) in [(61u32, 47u32), (640u32, 480u32), (1200u32, 900u32)] {
             let src = picture(kind, w, h)
             let at = "${name(kind)} ${w}x$h"
@@ -51,28 +102,28 @@ pub fn main() -> u8 {
             for (what, want) in [("png encode", png.view_of()), ("jpeg encode", jpeg.view_of())] {
                 let _ = Residue.mark(1)
                 let out: Vec<u8> = try { if what == "png encode" { if plain { image.png_encode(src)? } else { image.png_encode_secret(src)? } } else { if plain { image.jpeg_encode(src, 90)? } else { image.jpeg_encode_secret(src, 90)? } } } catch { _ => return 2 }
-                let (stack, bytes) = (Residue.stack(), Residue.mark(0))
-                told(mut bad, mut all, "$what $at", plain, stack, bytes, out.view_of().eq(want))
+                let bytes = Residue.mark(0)
+                told(mut bad, mut all, "$what $at", plain, bytes, out.view_of().eq(want))
             }
             for (what, file) in [("png decode", png.view_of()), ("jpeg decode", jpeg.view_of()), ("jpeg 4:2:0 decode", j420.view_of())] {
                 let want = try { image.decode(file, image.Caps.default())? } catch { _ => return 2 }
                 let _ = Residue.mark(1)
                 let out = try { if plain { image.decode(file, image.Caps.default())? } else { image.decode_secret(file, image.Caps.default())? } } catch { _ => return 2 }
-                let (stack, bytes) = (Residue.stack(), Residue.mark(0))
-                told(mut bad, mut all, "$what $at", plain, stack, bytes, out.pixels.view_of().eq(want.pixels.view_of()))
+                let bytes = Residue.mark(0)
+                told(mut bad, mut all, "$what $at", plain, bytes, out.pixels.view_of().eq(want.pixels.view_of()))
                 // Cut off in the middle: what was read by then goes too.
                 let _ = Residue.mark(1)
                 let cut = file[0..file.len() * 2 / 3]
                 let failed = try { if plain { let _ = image.decode(cut, image.Caps.default())? } else { let _ = image.decode_secret(cut, image.Caps.default())? }; false } catch { _ => true }
-                let (stack, bytes) = (Residue.stack(), Residue.mark(0))
-                told(mut bad, mut all, "$what $at, cut off", plain, stack, bytes, failed)
+                let bytes = Residue.mark(0)
+                told(mut bad, mut all, "$what $at, cut off", plain, bytes, failed)
             }
             for (tw, th) in [(w / 2, h / 2), (w / 3, h / 3), (w + 20, h + 10)] {
                 let want = try { image.resize(src, tw, th)? } catch { _ => return 2 }
                 let _ = Residue.mark(1)
                 let out = try { if plain { image.resize(src, tw, th)? } else { image.resize_secret(src, tw, th)? } } catch { _ => return 2 }
-                let (stack, bytes) = (Residue.stack(), Residue.mark(0))
-                told(mut bad, mut all, "resize $at to ${tw}x$th", plain, stack, bytes, out.pixels.view_of().eq(want.pixels.view_of()))
+                let bytes = Residue.mark(0)
+                told(mut bad, mut all, "resize $at to ${tw}x$th", plain, bytes, out.pixels.view_of().eq(want.pixels.view_of()))
             }
         } }
         // Without the mark it finds megabytes, or it does not look where they are.

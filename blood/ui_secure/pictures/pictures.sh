@@ -1,5 +1,5 @@
 #!/bin/sh
-# pictures.sh [plain]   what pkg/image leaves in freed memory of a picture that is marked secret: nothing. `plain`: without the mark, which leaves some.
+# pictures.sh [plain]   what pkg/image leaves in freed memory, and on a stack of its own, of a picture that is marked secret: nothing. `plain`: without the mark, which leaves some.
 # BLOOD_SRC: a clone of vultisig/blood whose pkg/image has the marked functions; BLOOD_STD_STORE: that clone's own std, sealed by
 # `blood build --std-store FOLDER` in it, for std.mem.wiping.
 set -eu
