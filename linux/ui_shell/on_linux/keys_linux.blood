@@ -53,7 +53,9 @@ fn load(at: linux_shell.ask.Buses, vault_here: bool) -> Result<app.device.Soft, 
     let got: Vec<Vec<u8>> = [[], [], []]
     for i in 0u64..3 { match move read(mut r, names[i]) { .There { b } => { got[i] = move b }, .Missing => missing.push(names[i].clone()), .Unavailable => silent = true } }
     let lost = missing.contains(IDENTITY) || missing.contains(SEED)
-    let said: Option<app.device.Loaded> = if silent { .Some(.Unavailable { status: 0 }) } else if vault_here && lost { missing.retain { m => m != QUICK }; .Some(.Lost { missing: missing.clone() }) } else { .None }
+    // Nor is the quick key: a new one finds no slot of the vault that is here (`app.device.QUICK_LOST`).
+    let quick_gone = missing.contains(QUICK)
+    let said: Option<app.device.Loaded> = if silent { .Some(.Unavailable { status: 0 }) } else if vault_here && (lost || quick_gone) { missing.retain { m => m != QUICK }; if quick_gone { missing.push(app.device.QUICK_LOST.clone()) }; .Some(.Lost { missing: missing.clone() }) } else { .None }
     if said.is_none() {
         // Both halves of the identity go together: a new one beside an old one would be a third identity.
         for i in 0u64..3 {

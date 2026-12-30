@@ -412,6 +412,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             app.items.work(mut s, .OpenSite { id })?
         }
         .Lock => s.lock(),
+        .Afresh => { s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}; s.has_main = app.stored.has_main(); s.main_one = app.stored.main_one_device(); s.system.ssh.none = false; app.quick.erase(); s.rest() }
         .Health => ask_report(mut s),
         .NewKey => if s.own.lost { s.look_for_keys(true) }
         // One pressed twice, or settled on another device meanwhile, is not there any more.

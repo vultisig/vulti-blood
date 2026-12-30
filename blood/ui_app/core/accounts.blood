@@ -48,6 +48,9 @@ pub layer Beside: app.device.Disk needs { app.device.Disk, ui_shell.shared.Folde
     fn held(now: u64) -> bool { app.device.Disk.held(now) }
     fn half_made(now: u64) -> Vec<str> { app.device.Disk.half_made(now) }
     fn moved() { app.device.Disk.moved() }
+    fn strays() -> Vec<str> { app.device.Disk.strays() }
+    fn updated() -> bool { app.device.Disk.updated() }
+    fn set_aside(to: str) -> Option<str> { app.device.Disk.set_aside(to) }
     fn remove(name: str) { app.device.Disk.remove(name) }
     fn names(folder: str) -> Vec<str> { app.device.Disk.names(folder) }
     fn changed(name: str) -> u64 { app.device.Disk.changed(name) }
