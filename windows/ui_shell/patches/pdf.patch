@@ -49,7 +49,7 @@
 +++ b/app/screens/pictures.blood
 @@ -21,2 +21,3 @@
  pub struct Pictures {
-+    pdf: PdfBook = PdfBook {}
++    books: Vec<PdfBook> = []
      zoom: PreviewZoom = PreviewZoom {}
 @@ -92,3 +93,4 @@
      if data.is_empty() { no_picture(mut s, key); return }
@@ -57,24 +57,25 @@
 +    let .Some(page) = s.pdf_index(key) else { let old = move data; old.zeroize(); no_picture(mut s, key); return }
 +    let job = if pdf { ui_shell.jobs.Job.Page { pdf: move data, side: PDF_SIDE, page } } else { ui_shell.jobs.Job.Pixels { image: move data, side: kind.side() } }
      s.ask(.Vault, move job, .Items { wanted: .Drawn { key, kind } })
-@@ -97 +99,5 @@
+@@ -97 +99,6 @@
 -fn no_picture(mut s: App, key: str) { s.items.pictures.asked.retain { x => x != key }; if !s.items.pictures.none.contains(key) { s.items.pictures.none.push(key.clone()) } }
 +fn no_picture(mut s: App, key: str) {
 +    s.items.pictures.asked.retain { x => x != key }
 +    if key.starts_with("pdf/") { pdf_missed(mut s, key); return }
++    s.items.pictures.books.retain { p => p.owner != key }
 +    if !s.items.pictures.none.contains(key) { s.items.pictures.none.push(key.clone()) }
 +}
-@@ -105,2 +111,3 @@
+@@ -105,2 +112,3 @@
              if p.width == 0 || p.height == 0 || p.width > 16384 || p.height > 16384 || p.rgba.len() != p.width * p.height * 4 { p.wipe(); no_picture(mut s, key); return }
 +            if !pdf_count(mut s, key, p.pages) { p.wipe(); no_picture(mut s, key); return }
              s.items.pictures.asked.retain { x => x != key }
-@@ -123,2 +130,3 @@
+@@ -123,2 +131,3 @@
      if id.is_none() { no_picture(mut s, key); return }
 +    if key.starts_with("pdf/") { pdf_uploaded(mut s, key, w, h, id); return }
      s.items.pictures.have.push(Shown { key: key.clone(), id, w: w.to_f32(), h: h.to_f32() })
-@@ -136,2 +144,3 @@
+@@ -136,2 +145,3 @@
  fn forget_pictures(mut p: Pictures) {
-+    p.pdf = PdfBook {}
++    p.books.clear()
      p.zoom = PreviewZoom {}
 --- a/app/tests/files_tests.blood
 +++ b/app/tests/files_tests.blood

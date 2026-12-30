@@ -13,13 +13,23 @@ struct PdfBook {
     failed: bool = false
 }
 
-fn App.pdf_visible(s: App) -> bool {
+// The picture cache survives detail-to-detail navigation. Look up each
+// document separately, including late answers for a different file.
+fn Pictures.pdf_at(p: Pictures, key: str) -> Option<u64> {
+    if key.is_empty() { return .None }
+    for i in 0..p.books.len() {
+        if p.books[i].owner == key || p.books[i].pending == key { return .Some(i) }
+    }
+    .None
+}
+
+fn App.pdf_visible(s: App, book: PdfBook) -> bool {
     if s.words.os != .Windows || !s.window || !s.open.there() || s.screen != .Unlocked || s.sheet != .None ||
         s.menu != 0 || s.items.rows.menu.is_some() || s.items.eye.sheet().is_some() || s.asked_over() || s.in_flow() { return false }
     let .Some(i) = s.file_page() else { return false }
     let .Some(f) = s.open.contents.entries[i].file else { return false }
-    if !s.items.pictures.pdf.pending.is_empty() && s.open.contents.entries[i].id != s.items.pictures.pdf.source { return false }
-    s.items.here == f.blob && picture_key(.Peek, f.blob) == s.items.pictures.pdf.owner &&
+    if !book.pending.is_empty() && s.open.contents.entries[i].id != book.source { return false }
+    s.items.here == f.blob && picture_key(.Peek, f.blob) == book.owner &&
         app.b.peek_of(f.name, f.mime) == .Pdf && s.picture(.Peek, f.blob).is_some()
 }
 
@@ -30,18 +40,19 @@ fn PdfBook.destination(p: PdfBook, revision: u64, forward: bool) -> Option<u64> 
 }
 
 fn pdf_turn(mut s: App, source: str, revision: u64, forward: bool) {
-    let .Some(next) = s.items.pictures.pdf.destination(revision, forward) else { return }
-    if s.items.busy || !s.no_panel() || !s.pdf_visible() { return }
+    let .Some(n) = s.items.pictures.pdf_at(picture_key(.Peek, s.items.here)) else { return }
+    let .Some(next) = s.items.pictures.books[n].destination(revision, forward) else { return }
+    if s.items.busy || !s.no_panel() || !s.pdf_visible(s.items.pictures.books[n]) { return }
     let .Some(i) = s.file_page() else { return }
     if s.open.contents.entries[i].id != source { return }
     let .Some(f) = s.open.contents.entries[i].file else { return }
     let turn = s.last_job + 1
     let key = "pdf/$turn"
-    s.items.pictures.pdf.target = next
-    s.items.pictures.pdf.source = source.clone()
-    s.items.pictures.pdf.pending = key.clone()
-    s.items.pictures.pdf.revision = turn
-    s.items.pictures.pdf.failed = false
+    s.items.pictures.books[n].target = next
+    s.items.pictures.books[n].source = source.clone()
+    s.items.pictures.books[n].pending = key.clone()
+    s.items.pictures.books[n].revision = turn
+    s.items.pictures.books[n].failed = false
     s.items.pictures.asked.push(key.clone())
     let _ = s.start(.Vault, .Items { job: .ReadPicture { key, file: f.clone(), kind: .Peek, pdf: true } })
 }
@@ -49,39 +60,43 @@ fn pdf_turn(mut s: App, source: str, revision: u64, forward: bool) {
 // Non-page pictures and initial page reads stay on their ordinary path.
 fn App.pdf_index(s: App, key: str) -> Option<u64> {
     if !key.starts_with("pdf/") { return .Some(0) }
-    let p = s.items.pictures.pdf
-    if p.pending == key && p.target < p.pages && s.pdf_visible() { .Some(p.target) } else { .None }
+    let n = s.items.pictures.pdf_at(key)?
+    let p = s.items.pictures.books[n]
+    if p.pending == key && p.target < p.pages && s.pdf_visible(p) { .Some(p.target) } else { .None }
 }
 
 fn pdf_count(mut s: App, key: str, pages: u64) -> bool {
     if key.starts_with("pdf/") {
-        return s.pdf_index(key).is_some() && s.items.pictures.pdf.pages == pages
+        let .Some(n) = s.items.pictures.pdf_at(key) else { return false }
+        return s.pdf_index(key).is_some() && s.items.pictures.books[n].pages == pages
     }
     if pages > 1 && key.starts_with(picture_key(.Peek, "")) {
-        s.items.pictures.pdf = PdfBook { owner: key.clone(), pages, revision: s.last_job }
+        if s.items.pictures.pdf_at(key).is_some() { return false }
+        s.items.pictures.books.push(PdfBook { owner: key.clone(), pages, revision: s.last_job })
     }
     true
 }
 
 fn pdf_missed(mut s: App, key: str) {
-    if key != s.items.pictures.pdf.pending { return }
-    let visible = s.pdf_visible()
-    s.items.pictures.pdf.pending = ""
-    s.items.pictures.pdf.source = ""
-    s.items.pictures.pdf.failed = visible
+    let .Some(n) = s.items.pictures.pdf_at(key) else { return }
+    if key != s.items.pictures.books[n].pending { return }
+    let visible = s.pdf_visible(s.items.pictures.books[n])
+    s.items.pictures.books[n].pending = ""
+    s.items.pictures.books[n].source = ""
+    s.items.pictures.books[n].failed = visible
 }
 
 fn pdf_uploaded(mut s: App, key: str, w: u64, h: u64, id: ui.ImageId) {
-    if s.pdf_index(key) is .Some(page) {
-        let owner = s.items.pictures.pdf.owner.clone()
+    if s.pdf_index(key) is .Some(page) && s.items.pictures.pdf_at(key) is .Some(n) {
+        let owner = s.items.pictures.books[n].owner.clone()
         for i in 0..s.items.pictures.have.len() {
             if s.items.pictures.have[i].key != owner { continue }
             let old = s.items.pictures.have[i].id
             s.items.pictures.have[i] = Shown { key: owner.clone(), id, w: w.to_f32(), h: h.to_f32() }
             s.items.pictures.gone.push(old)
-            s.items.pictures.pdf.page = page
-            s.items.pictures.pdf.pending = ""
-            s.items.pictures.pdf.source = ""
+            s.items.pictures.books[n].page = page
+            s.items.pictures.books[n].pending = ""
+            s.items.pictures.books[n].source = ""
             s.todo.push(.Items { work: .Shown })
             return
         }
@@ -91,8 +106,9 @@ fn pdf_uploaded(mut s: App, key: str, w: u64, h: u64, id: ui.ImageId) {
 }
 
 fn pdf_controls(s: App, mut v: ui.View<Msg>, source: str, f: vault.entry.FileRef, c: app.look.Ink) {
-    let p = s.items.pictures.pdf
-    if p.pages < 2 || p.owner != picture_key(.Peek, f.blob) || s.picture(.Peek, f.blob).is_none() { return }
+    let .Some(n) = s.items.pictures.pdf_at(picture_key(.Peek, f.blob)) else { return }
+    let p = s.items.pictures.books[n]
+    if p.pages < 2 || s.picture(.Peek, f.blob).is_none() { return }
     let ready = p.pending.is_empty() && !s.items.busy
     let revision = p.revision
     v.row("pdf", ui.Box { h: .Fixed { pt: 48.0 }, align: .Center }) { mut v =>
