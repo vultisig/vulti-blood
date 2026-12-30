@@ -102,8 +102,9 @@ pub fn Playback.running(p: Playback) -> bool { p.panel < p.count && p.elapsed < 
 
 pub fn Playback.advance(mut p: Playback, now: u64) {
     if !p.running() { return }
-    if p.last != 0 && now > p.last && now - p.last < 150000000 {
-        p.elapsed = std.num.min(STEP_NS, p.elapsed + now - p.last)
+    let took = app.frame_time(p.last, now)
+    if took > 0 {
+        p.elapsed = std.num.min(STEP_NS, p.elapsed + took)
         if p.elapsed == STEP_NS && !p.single && p.panel + 1 < p.count {
             p.panel += 1
             p.elapsed = 0
