@@ -268,9 +268,9 @@ test "backup first: a keyed owner scans the importing device and the backup surv
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = two()?
         let saved = provide { app.device.Memory(t.da) } { app.backup.make(t.a.open, false, T0 + 3)? }
-        t.b.incoming = app.IncomingBackup { file: saved.data.clone(), devices: 2 }
-        t.b.screen = .RestoreOffer
-        do(mut t.b, .BackupAction { action: .Pair })
+        t.b.incoming = app.IncomingBackup { file: saved.data.clone() }
+        t.b.screen = .VaultName { create: true }
+        do(mut t.b, .Setup { devices: 2 })
         do(mut t.a, .AddDevice)
         t.both(2)
         assert t.b.screen.kind() == "showqr" && t.a.sharing.adding.keyed

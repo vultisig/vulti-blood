@@ -271,18 +271,22 @@ test "backup first: picker and drop reload setup, cancellation and a separate va
         assert t.w.s.incoming.file == had.backup && app.backup_tests.seen(mut t.w).contains("Backup loaded")
         assert app.layout.everywhere(mut t.w) == ""
         t.w.send(.Setup { devices: 1 })
-        assert t.w.press("Use recovery keys") == "" && t.w.s.screen == .KeyOpen
+        assert t.w.s.screen == .KeyOpen && !t.w.s.incoming.pairing
         assert t.w.press("Cancel") == "" && t.w.s.incoming.file.is_empty()
         put(t, "given/file.VULTIBACKUP", had.backup)
         t.w.send(.Items { msg: .Dropped { paths: ["/file.VULTIBACKUP"] } })
         t.turn(102)
         assert t.w.s.incoming.file == had.backup && t.w.s.items.drops.held.is_empty()
         t.w.send(.Setup { devices: 2 })
-        assert t.w.press("Pair a device") == "" && t.w.s.screen != .Scanning
+        assert t.w.s.incoming.pairing && (t.w.s.screen is .Working { .. })
         t.turn(103)
         assert t.w.s.screen.kind() == "showqr" && t.w.s.shown_code().starts_with(app.adding.RESTORE_PREFIX)
         t.w.send(.Scan)
         assert t.w.s.screen.kind() == "showqr"
+        assert t.w.press("Use recovery keys") == ""
+        t.turn(104)
+        assert t.w.s.screen == .KeyOpen && !t.w.s.incoming.pairing && t.w.s.shown_code().is_empty()
+        assert t.w.s.incoming.file == had.backup && t.w.s.incoming.devices == 2
         t.w.send(.Done)
         assert t.w.s.incoming.file.is_empty() && !t.w.s.has_main
         t.end()
@@ -311,7 +315,7 @@ test "backup first: recover records and an attachment without choosing the backu
         t.w.send(.Items { msg: .Dropped { paths: ["/saved.vultibackup"] } })
         t.turn(100)
         t.w.send(.Setup { devices: 1 })
-        assert t.w.press("Use recovery keys") == ""
+        assert t.w.s.screen == .KeyOpen
         t.w.send(.Image { bytes: app.device.png_of(had.image) ?? [] })
         t.turn(101)
         assert t.w.type_into("Vault name", NAME) == "" && t.w.press("Open") == ""

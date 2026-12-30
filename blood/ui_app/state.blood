@@ -1122,10 +1122,16 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Scan => { let keep = s.step; if s.incoming.pairing || keep != .None { return }; s.stop(); s.screen = .Scanning }
         .BackupAction { action } => s.backup_action(action),
         .Setup { devices } => if !s.incoming.reading {
-            if !s.incoming.file.is_empty() && s.setup_choice() {
+            if s.incoming.file.is_empty() { s.devices = devices }
+            else if s.setup_choice() && !s.has_main && !s.open.there() && !s.sharing.busy && !s.saving() && devices >= 1 && devices <= 3 {
                 s.incoming.devices = devices
-                s.screen = .RestoreOffer
-            } else { s.devices = devices }
+                if devices == 1 { s.screen = .KeyOpen }
+                else {
+                    s.incoming.pairing = true
+                    s.screen = .Working { title: "" }
+                    s.todo.push(.PairBackup)
+                }
+            }
         },
         .Submit => submit(mut s, mut c),
         .Done => { s.wants_third = false; s.clear_backup(); s.stop(); empty(mut s.fields[GET]); s.rest() }

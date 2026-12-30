@@ -151,7 +151,7 @@ pub struct IncomingBackup {
     pairing: bool = false
 }
 
-pub enum BackupAction { Pick, Keys, Pair, ScanInvite, Unlock, Restore, Switch, Separate }
+pub enum BackupAction { Pick, Keys, ScanInvite, Unlock, Restore, Switch, Separate }
 
 pub struct VaultRoute {
     enabled: bool = false
@@ -211,6 +211,16 @@ fn App.receive_backup(mut s: App, move a: ui_shell.jobs.Answer) needs { app.devi
 }
 
 fn App.backup_action(mut s: App, action: BackupAction) {
+    if action is .Keys {
+        // A single-device backup can still be recovered into a multi-device setup.
+        // Retire the unanswered invitation before asking for the recovery picture.
+        if s.incoming.pairing && s.sharing.adding.step == .Invite && (s.screen is .Sharing { screen: .AddCode }) {
+            s.stop()
+            s.incoming.pairing = false
+            s.screen = .KeyOpen
+        }
+        return
+    }
     if action is .ScanInvite {
         if s.sharing.adding.step == .Second && (s.screen is .Sharing { screen: .AddCode }) {
             s.sharing.adding.scan_backup()
@@ -228,8 +238,6 @@ fn App.backup_action(mut s: App, action: BackupAction) {
     }
     if s.screen != .RestoreOffer || s.incoming.file.is_empty() || s.sharing.busy || s.saving() { return }
     match action {
-        .Keys => if !s.has_main && !s.open.there() { s.screen = .KeyOpen },
-        .Pair => if !s.has_main && !s.open.there() { s.incoming.pairing = true; s.screen = .Working { title: "" }; s.todo.push(.PairBackup) },
         .Unlock => if s.has_main && !s.open.there() && s.incoming.same {
             s.screen = if s.main_one { .KeyOpen } else { .VaultName { create: false } }
         },
@@ -245,7 +253,7 @@ fn App.backup_action(mut s: App, action: BackupAction) {
             s.route.next = std.mem.replace(mut s.incoming, IncomingBackup {})
             s.route.switch = true
         },
-        .Switch | .Pick | .ScanInvite => (),
+        .Switch | .Pick | .Keys | .ScanInvite => (),
     }
 }
 
@@ -261,11 +269,6 @@ fn draw_backup_import(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if s.route.enabled {
                 say_button(s, mut v, "other", if s.route.other { "Switch vault" } else { "Add second vault" }, .Primary, ready && !s.unsaved, c, .BackupAction { action: .Separate })
             } else { app.look.hint(mut v, "why", s.t("Open the matching vault to restore this backup."), c) }
-        } else {
-            setup_pictures(s, mut v, s.incoming.devices, c)
-            app.look.guide(mut v, s.t("Open backup"), s.t("Pairing changes the original vault and replaces its emergency key. For a single device, use its picture and QR."), c)
-            say_button(s, mut v, "pair", "Pair a device", .Primary, ready, c, .BackupAction { action: .Pair })
-            say_button(s, mut v, "keys", "Use recovery keys", .Secondary, ready, c, .BackupAction { action: .Keys })
         }
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
     }
