@@ -79,14 +79,41 @@ Most Vulti comparisons here use [3f6bfc16](https://github.com/vultisig/vulti/tre
 
 ## Layout
 
+**Products**: what a person would run.
+
 | Folder | What it holds |
 |---|---|
-| `harness/` | The Rust parity harness, and the Rust reference behind each seam. Also built as a C library, so it can be compared for size with the Blood one. |
-| `seam/` | The C headers both sides export: a few bytes-in, bytes-out functions per module. |
-| `blood/` | The Blood modules, one folder per ported module, named as in `vulti-core/src`. |
-| `vectors/` | Golden answers generated from the Rust reference. |
-| `scripts/` | The measurements the gate needs. |
-| `reports/` | One gate report per phase. |
+| `blood/` | The Blood code shared by every platform: one folder per ported module of the Rust core, named as in `vulti-core/src` (`blood/vault`, `blood/sync`, …), the network stack (`blood/net`), and the app itself (`blood/ui_app`, `blood/ui_shell`). |
+| `mac/` `ios/` `watch/` | The Apple apps: the shells around `blood/ui_app`, the extensions, the Swift bindings. |
+| `android/` `wear/` | The Android app (`android/link`: its native libraries linked and measured) and the scripts that put the Blood core into the released Wear OS watch app. |
+| `linux/` `windows/` `desktop/` | The two desktop apps and their packaging; `desktop/` is the shell code both share. |
+| `web-demo/` | The app in a browser page (`web-demo/page/demo.wasm`), for showing only. |
+
+**Checks**: what says a product is right.
+
+| Folder | What it holds |
+|---|---|
+| `harness/` | One Rust crate per ported module, `harness/<module>/`: the Rust reference behind the same C seam, the input generator, the differential tests against the Blood port, the timings. `harness/kit` is what they share; `harness/usage` is the first one (crate `vb-harness`). Some are a Cargo workspace of their own with their own lock file (the list is `exclude` in `Cargo.toml`). |
+| `seam/` | The C headers both sides of a harness export: a few bytes-in, bytes-out functions per module. |
+| `vectors/` | Golden answers written by the Rust reference; the larger `.bin` files are the picture and list cases. |
+| `checks/` | Checks of the apps and the network: fuzzing (`checks/fuzz`), walks through the screens (`checks/walks`), crash reports, each platform's own, the feature ledger's evidence. |
+| `verification/` | Proofs about extracted pieces of the ports, and the receipts of their runs. Read `verification/README.md` for what they do and do not show. |
+
+**Tools**
+
+| Folder | What it holds |
+|---|---|
+| `scripts/` | Builds and measurements across modules: `build-blood.sh`, `loc.sh`, `sizes.sh`, `broken.py`. |
+| `crypto-seam/` | The Rust cryptography as a C library, for the Blood packages that still call it. |
+| `bindgen/` | A prototype generator of Swift and Kotlin wrappers from one schema per module. |
+| `tools/` | One-off programs kept with their inputs (`tools/site-readers`). |
+
+**Words**
+
+| Folder | What it holds |
+|---|---|
+| `reports/` | Decisions, the production bar and its ledger, reviews, and one folder per area. Start at `reports/README.md`. |
+| `PHASES.md`, `PORTING.md` | The original plan and its gates; how a module is ported. |
 
 ## Running it
 
