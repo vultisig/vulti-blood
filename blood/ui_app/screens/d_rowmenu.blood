@@ -43,7 +43,8 @@ const CARRIED: str = "vulti-file:"
 // the earlier keyboard, pointer or accessibility request.
 fn App.row_menu_blocked(s: App) -> bool {
     if s.sheet != .None || s.menu != 0 { return true }
-    s.words.os.desktop() && (s.screen != .Unlocked || s.sheet_page().is_some() ||
+    s.words.os.desktop() && (!s.window || s.big || s.in_flow() ||
+        s.screen != .Unlocked || s.sheet_page().is_some() ||
         s.items.eye.sheet().is_some() || s.asked_over())
 }
 
