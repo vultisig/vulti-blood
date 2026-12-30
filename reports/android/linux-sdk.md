@@ -486,6 +486,33 @@ including virtual nodes and events, and keep hidden fields out of the projection
 
 Two synthetic NDK JNI fixtures at API 28 and 31 passed this ELF check. It rejected four separate invalid samples with a missing JNI entry, wrong architecture, 4 KiB load alignment or extra direct library. The patched Blood compiler linked a separate synthetic arm64 test library. Its target list rejected `android-armv7` before compilation, so this pin does not cover 32-bit Wear devices.
 
+### Unsigned phone package at b9377ed2
+
+The December 30 Linux build paired the app at `b9377ed2` with Android
+toolkit `e988eb06`, patched Blood 0.0.25 at `f81cf33e`, store `e480e909`
+and NDK r29. The source checksums matched before and after compilation.
+The SDK 36 unsigned check used that workspace's own library plus the
+synthetic English and German Sample tables from its fixture. Include
+`blood/i18n/pack.py` from the same revision when staging a partial checkout.
+
+| Check | Result |
+| --- | --- |
+| AArch64 library | 14,035,640 bytes |
+| Library alone with raw DEFLATE level 9 | 7,730,928 bytes |
+| ELF load alignment | 16 KiB on all three segments |
+| Strong imports found at API 31 | 157, including 120 versioned |
+| Native bindings | 9 JNI registrations and 6 static callbacks |
+| Phone DEX | 223,148 bytes |
+| Linked resources and manifest | 102,132 bytes |
+| Temporary unsigned archive | 160 entries, 16 KiB alignment passed |
+
+The library directly imports only Android's libandroid, libc, libdl, liblog
+and libm. All 45 form checks and 145 symbol checks passed. The test discarded
+the archive. These figures exclude the full translation catalog and do not
+measure a store download. Later keyboard and calendar changes need another
+build. Installation, runtime loading, rendering and accessibility on a
+phone remain unverified.
+
 ### Phone arm64 result at bf22d1c9
 
 Patched Blood 0.0.25 from `f81cf33e`, store `e480e909`, Android toolkit `4e5b53af` and NDK r29 built the full phone workspace with `blood build app --emit cdylib --target android-arm64`. This measures the earlier phone revision before the newer camera and AutoFill callbacks. No device, signing or installation was involved.
