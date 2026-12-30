@@ -58,13 +58,14 @@ fn there(w: app.walk.Walk, want: str) -> bool {
 
 /// "", or where it ends.
 fn go(mut w: app.walk.Walk, way: str, want: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let attach = w.s.words.os == .Linux
     for step in way.split(">") {
-        let why = if step.starts_with("?") { w.type_into("Search", step[1..]) } else if step.starts_with("=") { let p = step.split("="); w.type_into(p[1], p[2]) } else { w.press(step) }
+        let why = if step.starts_with("?") { w.type_into("Search", step[1..]) } else if step.starts_with("=") { let p = step.split("="); w.type_into(p[1], p[2]) } else { w.press(if attach && step == "Scan card" { "Choose image" } else { step }) }
         if !why.is_empty() { return "'$step' $why" }
         w.settle()
     }
     w.draw()
-    if there(w, want) { "" } else { "no '$want'" }
+    if there(w, if attach && want == "Scan card" { "Choose image" } else { want }) { "" } else { "no '$want'" }
 }
 
 test "every row of cards, codes, files, notes and health is reached by what is on the screen, from the list and from the locked home" {
