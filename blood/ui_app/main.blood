@@ -205,6 +205,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         s.arrive(route.transition)
         route.transition = VaultTransition {}
     }
+    s.route.came = std.mem.replace(mut route.came, false)
     if route.failed { s.error = s.t("Could not switch vaults. Check the backup and try again."); route.failed = false }
     if !route.next.file.is_empty() {
         s.incoming = std.mem.replace(mut route.next, IncomingBackup {})
@@ -214,6 +215,8 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
     let held_display = false
     defer { if held_display { app.host.Host.pairing_display(false) } }
     s.real = s.words.os.menus()
+    // Before the first turn, which a device without a vault may never have: nothing waits there.
+    app.system.at_start(mut s)
     while r.next(mut s, { s, mut sh =>
         if s.window {
             // VultiMacApp.swift:38; the first size is the system's choice there.
@@ -332,6 +335,8 @@ fn driven(a: [str]) -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.s
             let way: Option<road.Road> = if ways is .Some(w) {
                 let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
                 app.by_proxy(mut o)
+                // A walk is asked by its letter, a window's folder has the switch.
+                app.with_iroh(mut o, held, !w.contains("i") || app.host.Host.now(.Flag { key: app.system.IROH_OFF }).yes())
                 o.local = w.contains("l")
                 o.tailcat = w.contains("t")
                 o.relay_only = w.contains("r")

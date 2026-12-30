@@ -11,6 +11,7 @@
 #   --label    the name people see. No default: a store takes no second app named Vulti. Letters, digits, spaces, at most 30
 #   --code     1 to 999999999, not used before for this id
 # Leaves in the folder: watch-unsigned.apk, watch-unsigned.aab (Play takes this), mapping.txt (R8's, to read a stack trace), built.txt.
+# Ends with 3 when all is built and looked at but must not be given to people, and says why (NOT FOR PEOPLE); with 1 or 2 when nothing is.
 # Signs nothing, uploads nothing, reads no key. Needs ANDROID_HOME (platform 36), ANDROID_NDK_HOME (29.0.14206865), Java 17, python3.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/.." && pwd); app= pin= cores= id= label= version= code= out=
@@ -19,7 +20,8 @@ while [ $# -gt 0 ]; do case $1 in
     -o) mkdir -p "$2"; out=$(cd "$2" && pwd) ;; *) echo "release: what is $1?" >&2; exit 2 ;; esac; shift 2; done
 no() { echo "release: $*" >&2; exit 1; }
 for x in app pin cores id label version code out; do eval "[ -n \"\$$x\" ]" || no "--$x is missing"; done
-[ "$(git -C "$app" rev-parse HEAD)" = fd40ba83ed9e228facafff53b1f6b2c90b1c0f21 ] || no "--app is not at v26.9"
+src=$(sed -n 's/^VULTI_SRC=//p' "$root/release/pins" 2>/dev/null || true); src=${src:-fd40ba83ed9e228facafff53b1f6b2c90b1c0f21}      # release/pins has the number, once it is there
+[ "$(git -C "$app" rev-parse HEAD)" = "$src" ] || no "--app is not at $src"
 [ "$(git -C "$pin" rev-parse HEAD)" = 3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8 ] || no "--pin is not at 3f6bfc16"
 git -C "$app" diff --quiet HEAD || no "--app has changes"
 echo "$id" | grep -qE '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$' || no "$id is no application id"
@@ -32,15 +34,18 @@ if [ "$id" = org.vulti.app ]; then
     [ "$code" -gt "$was" ] || no "--code: the released 26.9 has $was, an update needs more"
 fi
 w=$out/work; [ ! -e "$w" ] || no "$w is there already: another folder, or remove it"
-mkdir -p "$w/notices"; git clone -q --no-hardlinks "$app" "$w/app"; git -C "$w/app" checkout -q fd40ba83ed9e228facafff53b1f6b2c90b1c0f21
+mkdir -p "$w/notices"; git clone -q --no-hardlinks "$app" "$w/app"; git -C "$w/app" checkout -q "$src"
 abis=
 for c in $cores; do
     abi=${c%%=*}; core=${c#*=}; case $abi in arm64-v8a|armeabi-v7a) ;; *) no "$abi: arm64-v8a or armeabi-v7a" ;; esac
     APP=$app "$here/lib.sh" "$pin" "$core" "$w/lib/$abi/libvulti_ffi.so" "$abi" "$here/calls.txt" > "$w/lib-$abi.log" 2>&1 || { tail -5 "$w/lib-$abi.log"; no "the library for $abi"; }
     mkdir -p "$w/app/bindings/android/jniLibs/$abi"; cp "$w/lib/$abi/libvulti_ffi.so" "$w/app/bindings/android/jniLibs/$abi/"; abis="$abis $abi"
 done
+# Every library and plugin that Gradle takes, by SHA-256: one that is not in the list, or is another, stops the build.
+cp "$here/verification-metadata.xml" "$w/app/android/gradle/"
 # The notices the app carries, in its assets.
-for f in LICENSE NOTICE THIRD-PARTY-NOTICES.md; do if [ -f "$root/$f" ]; then cp "$root/$f" "$w/notices/"; else echo "release: NOT FOR PEOPLE: $f is not in this repository, so the app does not carry it" >&2; fi; done
+people=yes
+for f in LICENSE NOTICE THIRD-PARTY-NOTICES.md; do if [ -f "$root/$f" ]; then cp "$root/$f" "$w/notices/"; else echo "release: NOT FOR PEOPLE: $f is not in this repository, so the app does not carry it" >&2; people=no; fi; done
 cat > "$w/label.xml" <<X
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"><application android:label="$label" tools:replace="android:label" /></manifest>
 X
@@ -82,3 +87,4 @@ lines = [f"{f}  {Path(f'{out}/{f}').stat().st_size:,} bytes  sha256 {text(f)}" f
 lines += [f"notices: {', '.join(n[7:] for n in names if n.startswith('assets/') and n[7:] in ('LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.md')) or 'NONE'}", f"{label}, id {id}, version {version} ({code}), {' '.join(abis)}"]
 Path(f"{out}/built.txt").write_text("\n".join(lines) + "\n"); print("\n".join(lines))
 P
+[ $people = yes ] || { echo "release: NOT FOR PEOPLE, as said above" >&2; exit 3; }

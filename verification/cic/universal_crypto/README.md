@@ -1,5 +1,14 @@
 # ML-KEM-768 coefficient compression
 
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** `compress`, cut from `blood/mlkem/poly.blood`; the five other copies must be the same text.
+- **Shows:** For every canonical coefficient and widths 1, 4 and 10, the multiply-and-shift equals rounding by integer division.
+- **Assumes:** `x < 3329` and one of the three widths.
+- **Does not show:** Other polynomial operations, or that inputs are canonical. Widths 5 and 11 are in `../widecodec`.
+<!-- scope:end -->
+
 Blood proved the [compression contract](specs/compress_spec.blood) for the actual scalar function in [mlkem/poly.blood](../../../blood/mlkem/poly.blood#L356). The proof quantifies over every canonical coefficient `0 ≤ x < 3329` and the three widths `d ∈ {1,4,10}` used for the message and ML-KEM-768 ciphertext encodings. For these inputs, the result equals
 
 ```text

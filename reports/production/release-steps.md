@@ -12,7 +12,7 @@ Every package comes from one command, on a clean checkout of the release commit,
 ## 0. Once, before any build
 
 1. **Decide the names**: `identifiers.md` (one page; proposals in its right column) and the version in
-   `release/version` (now 27.0, build 1; raise BUILD by one for every package you hand out).
+   `release/version` (26.46, build 4421, decision 84; raise BUILD by one for every package you hand out, never lower it).
 2. **Register them** (step 1 of each platform below).
 3. **A cryptographer's sign-off**, on `for-the-cryptographer.md` (the coordinator prepares it). Until you set
    `VULTI_REVIEWED=yes` in the release environment, every package's texts keep "an experiment, for test vaults".
@@ -48,6 +48,10 @@ Have: accounts at the Chrome Web Store, Microsoft Partner Center (Edge Add-ons),
    from the Vulti app on this computer"; permissions `nativeMessaging`, `activeTab`, `scripting`, `storage`, each
    used; the `https://*/*` host permission needs the written justification from the released extension's store
    notes; remote code: none; data collected: none.
+5. The copy of the extension that a desktop app carries in its bundle (loaded unpacked) has a key of its own that fixes
+   its id; by the coordinator's decision the private half is **discarded on purpose**: nobody can pack another
+   extension under that id, and a store's copy has the store's id. The tree's `mac/ui-shell/extension/key.pub` is such
+   a key already (made 2026-12-26, its private half never written down; id `giombcne…`). Nothing for you to keep.
 4. Publish only after the desktop apps built with these ids are out: the app's host file allows the copy in its
    bundle and these two ids, no other. The Firefox id is the app's own constant (`vulti-blood@vulti.app`).
 

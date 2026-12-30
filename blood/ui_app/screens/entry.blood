@@ -525,6 +525,7 @@ fn App.to_ask(s: App) -> Option<AskBox> {
     match s.sheet {
         .AskDelete { id } => .Some(ask_delete(s, id))
         .AskVault => .Some(AskBox { title: s.t("Delete vault"), text: s.keeps_line(), go: "Delete vault", on: s.can_save(), msg: .DeleteVault, field: "Type DELETE" })
+        .AskAnew => .Some(AskBox { title: s.t(ANEW), text: s.t(ANEW_SAID), go: "Start anew", on: s.can_save(), msg: .StartAnew, field: "Type START" })
         .AskLabel => .Some(AskBox { title: s.t("Your own label"), text: s.t("24 characters at most."), go: "Use", on: s.can_save(), msg: .UseLabel, field: "Label", harmless: true })
         .Items { sheet } => match sheet { .AskFolder { path } => .Some(ask_folder(s, path)), .AskPasskey { id } => .Some(ask_passkey(s, id)), _ => .None }
         .Sharing { sheet } => match sheet { .AskCsv => .Some(ask_csv(s)), .CsvSaved => .Some(ask_csv_saved(s)), .AskLeave => .Some(ask_leave(s)), .AskRemove { id } => .Some(ask_remove(s, id)), _ => .None }
@@ -613,7 +614,7 @@ fn draw_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             }
         },
         .AskDelete { .. } => draw_asked_now(s, mut v, c)
-        .AskVault => draw_asked_now(s, mut v, c)
+        .AskVault | .AskAnew => draw_asked_now(s, mut v, c)
     }
 }
 
@@ -718,6 +719,8 @@ fn draw_bar(s: App, mut v: ui.View<Msg>, native: bool, full_home: bool = false) 
         // Under all of it and round none of it: what is round a button passes the press of any other on to its sign.
         v.rect("drops", ui.Box.fill())
         v.decorative()
+        // A vault is here that nothing opens: no way leads past this.
+        if s.own.stop != .No { draw_stopped(s, mut v, c); if s.sheet == .AskAnew { draw_asked_now(s, mut v, c) }; return }
         hears_drops(mut v)
         if s.has_edge() {
             v.col("foot", ui.Box.fill()) { mut v =>
@@ -769,7 +772,8 @@ fn draw_content(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
             if s.big { draw_big(s, mut v, c) }
             if s.menu == MENU_UPLOAD && s.screen == .EmergencyPicture { draw_menu(s, mut v, c) }
             if s.screen == .Locked {
-                if s.menu != 0 || s.form_locked() { v.key(.Escape, ui.Mods {}, .Escape) }
+                // Android's Back empties Get, as in the released app; on a computer Esc leaves it.
+                if s.menu != 0 || s.form_locked() || (s.words.os == .Android && s.using_get()) { v.key(.Escape, ui.Mods {}, .Escape) }
                 draw_sheet(s, mut v, c)
                 draw_menu(s, mut v, c)
             }

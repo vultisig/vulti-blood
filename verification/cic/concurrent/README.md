@@ -1,6 +1,15 @@
-# Slot lock coverage
+# Slot lock: the worker's gate, and a counter model
 
-[Staging](stage.py) checks selected source fragments for lock routing and extracts the worker admission predicate. [The proof](lock.proof) establishes at most one active writer at every finite prefix of a serialized occupancy model. It assumes at most one initial writer, no grant while occupied and owner-only exits. It does not verify filesystem lock semantics, callback scheduling, liveness or transaction linearizability.
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** `may_run`, one line cut from `blood/ui_app/core/patient.blood`. And `occupancy`, a counter model written in `stage.py`. The lock code is tied to the proof only by seven strings that must occur somewhere in the source files.
+- **Shows:** `may_run(slot, held)` is `!slot || held`. In the counter model, if nobody is admitted while the counter is 1, the counter stays at most 1.
+- **Assumes:** Exclusion itself. The hypothesis `mutex` of both theorems is `grant i = false || active i = 0` at every step: no grant while occupied. That is what a lock is for; it is assumed here, not shown. The model also lets any step clear the counter.
+- **Does not show:** That `with_slots`, `flock` or any caller keeps writers apart. Every slot writer now takes the lock by reading (`remove_all` since 6272c856); that they all do is checked by no proof.
+<!-- scope:end -->
+
+[Staging](stage.py) checks selected source fragments for lock routing and extracts the worker admission predicate. [The proof](lock.proof) shows that the counter of a serialized occupancy model stays at most one at every finite prefix. It assumes at most one initial writer, no grant while occupied and owner-only exits. It does not verify filesystem lock semantics, callback scheduling, liveness or transaction linearizability.
 
 The disk backends now use the same slots.lock gate. Workers skip callbacks when acquisition fails and notify a waiting nested caller. [Slot tests](../../../blood/ui_app/tests/slot_lock_tests.blood) exercise lock failure, worker recovery and contention across backends.
 
@@ -17,7 +26,7 @@ Build the compiler from the patched 0.0.25 sources, then build its
 standard library store from the **UI revision**. The UI revision adds
 the wiping APIs required by the toolkit. The compiler checkout alone
 lacks them. Run from the project root with BLOOD_SRC pointing at the
-local vultisig/blood clone and BLOOD_NET at Blood 0.0.23 #219fa5d2.
+local vultisig/blood clone and BLOOD_NET at Blood 0.0.23.
 
 ```sh
 set -eu

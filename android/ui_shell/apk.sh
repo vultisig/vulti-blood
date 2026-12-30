@@ -18,7 +18,7 @@ if [ "${1:-}" = --sideload ]; then
     case "$version" in ''|*[!0-9.]*|.*|*.|*..*) echo "invalid version" >&2; exit 2;; esac
     case "$build" in ''|*[!0-9]*|0*) echo "invalid build number" >&2; exit 2;; esac
     [ "$build" -le 2100000000 ] || exit 2
-    [ -z "${TEST_KEYS:-}${TEST_BROWSER:-}${EMULATOR:-}${APP_ID:-}" ] && [ "${ABI:-arm64-v8a}" = arm64-v8a ] ||
+    [ -z "${TEST_KEYS:-}${TEST_BROWSER:-}${EMULATOR:-}${APP_ID:-}${GIVEN_OUT:-}" ] && [ "${ABI:-arm64-v8a}" = arm64-v8a ] ||
         { echo "sideload requires the normal arm64 device build without test overrides" >&2; exit 2; }
     : "${WORDS:?set WORDS}" "${VULTI_KEYSTORE:?set VULTI_KEYSTORE}" "${VULTI_ALIAS:?set VULTI_ALIAS}" "${VULTI_STORE_PASS_FILE:?set VULTI_STORE_PASS_FILE}"
     [ -r "$VULTI_KEYSTORE" ] && [ -r "$VULTI_STORE_PASS_FILE" ] || exit 2
@@ -103,7 +103,8 @@ PYTHON
 # From their folder: a bundle's resource table names each file as aapt2 was given it, and the folder this was built in is nobody's business.
 (cd "$resources" && "$bt/aapt2" compile --dir res -o "$w/res.zip")
 set -- --replace-version --version-code "$build" --version-name "$version"
-[ "$sideload" = yes ] || vb_release || set -- "$@" --debug-mode
+# GIVEN_OUT=1: a test build that behaves as one that is given out: no debugging, no pictures of its screens, nothing left by a crash.
+[ "$sideload" = yes ] || vb_release || [ -n "${GIVEN_OUT:-}" ] || set -- "$@" --debug-mode
 set -- "$@" ${APP_ID:+--rename-manifest-package $APP_ID --rename-resources-package $APP_ID} -I "$pf/android.jar" --manifest "$manifest" "$w/res.zip"
 "$bt/aapt2" link "$@" -o "$w/linked.apk"
 python3 "$here/pack.py" apk "$w/linked.apk" "$w/stage" "$w/a.apk"

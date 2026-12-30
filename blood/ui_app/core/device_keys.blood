@@ -64,6 +64,13 @@ pub layer Real(all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<
             .Unavailable { status } => (.None, .Unavailable { status })
             .Lost { missing } => (.None, .Lost { missing: move missing })
         }
+        // By the quick key a vault's slot is found. Where a vault is and the key is not, none is made: the vault would be there and no name would find it.
+        if vault_here && !(said is .Unavailable { .. }) && gone(shared) {
+            if move whole is .Some(w) { let x = w; x.wipe() }
+            let missing: Vec<str> = if move said is .Lost { missing } { move missing } else { [] }
+            missing.push(app.device.QUICK_LOST.clone())
+            return .Lost { missing }
+        }
         if whole.is_none() {
             // The identity is told as lost, and none is made. The quick key goes its own way, as in the Swift app: loaded where it is, made where there is
             // none (AppModel.swift:1118-1122 asks for it whatever the identity's answer is). What cannot be read makes nothing at all.
@@ -143,6 +150,12 @@ pub layer Real(all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<
     fn ssh_drop(blob: [u8]) -> bool { !(ui_keys.ssh_forget(own, blob) is .Refused { .. }) }
 }
 
+/// Whether the keychain answered that there is no quick key.
+fn gone(shared: ui_shell.keychain.Store) -> bool needs { ui_keys.Keys, ui_shell.keychain.Items } {
+    if ui_keys.quick(shared, false) is .Some(k) { let x = k; x.wipe(); return false }
+    ui_keys.quick_absent(shared)
+}
+
 /// `errSecDecode`
 const UNUSABLE: i32 = -26275
 
@@ -170,8 +183,9 @@ fn ended(all: std.sync.Shared<std.sync.Mutex<All>>, n: u64) needs { Check } { if
 fn end_one(all: std.sync.Shared<std.sync.Mutex<All>>, n: u64) needs { Check } { if n != 0 && std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.over(n) }) { Check.end(n) } }
 
 /// For `begin`: whether this device holds a vault or a membership, exactly as the Swift app says it (AppModel.swift:1175-1176): slots and no note that the vault
-/// was deleted here, or the main vault's roster, or a membership.
+/// was deleted here, or the main vault's roster, or a membership. And, which it does not ask, a store that could not be told (`app.places.Shut`): there may be one.
 pub fn vault_here() -> bool needs { app.device.Disk } {
+    if app.device.Disk.read(app.places.UNREAD).is_some() { return true }
     if !app.stored.has_no_vault() { return true }
     app.beside.kept().is_some() || app.device.Disk.read("main/member/membership.json").is_some()
 }

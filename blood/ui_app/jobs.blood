@@ -49,7 +49,7 @@ pub enum Job {
     Sharing { job: app.sharing.Job }
     System { job: app.system.Job }
     /// This device's keys (own_keys.blood).
-    OwnKeys { make: bool }
+    OwnKeys { make: bool, aside: str }
 }
 
 pub enum Answer {
@@ -79,7 +79,7 @@ pub enum Answer {
     Kept { turn: u64, edit: bool, yes: bool, shared: bool }
     Sharing { answer: app.sharing.Answer }
     System { answer: app.system.Answer }
-    OwnKeys { make: bool, found: app.device.Loaded, known: Known, software: bool }
+    OwnKeys { make: bool, found: app.device.Loaded, known: Known, software: bool, stop: Stopped }
 }
 
 /// How a vault was opened, and what is to come of it (`entered`).
@@ -315,7 +315,7 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .NoVault { key, name } => { let picture = s.scanned.is_empty(); s.stop(); s.offer_restore(move name, key, picture) }
         .Done => (),
         .Closed { lost } => if lost { s.error = s.t(UNSAVED_LOCK) }
-        .Rebuilt { list, of } => { s.quick_had = of.clone(); s.ask(.App, move list, .System { wanted: .Nothing }) }
+        .Rebuilt { list, of } => { s.quick_had = of.clone(); app.system.keep_list(s, list); s.ask(.App, move list, .System { wanted: .Nothing }) }
         .Saved { of, read, contents, frames, index, kept, fault, then } => s.saved(of, read, move contents, move frames, index, move kept, fault, then)?,
         .Refused { fault } => if s.hiding { s.hiding = false; s.picture_error = s.said(fault) } else { fail fault },
         .Items { answer } => app.items.land(mut s, move answer)?,
@@ -323,7 +323,7 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Kept { turn, edit, yes, shared } => { kept_locked(mut s, turn, edit, yes, shared); if yes { app.sharing.work(mut s, .Unsynced)? } }
         .Sharing { answer } => app.sharing.land(mut s, move answer)?,
         .System { answer } => app.system.land(mut s, move answer)?,
-        .OwnKeys { make, found, known, software } => s.keys_found(make, found, known, software),
+        .OwnKeys { make, found, known, software, stop } => s.keys_found(make, found, known, software, stop),
     }
 }
 
@@ -453,7 +453,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
         }
         .Sharing { job } => .Sharing { answer: app.sharing.run(move job)? },
         .System { job } => .System { answer: app.system.run(move job)? },
-        .OwnKeys { make } => run_keys(make),
+        .OwnKeys { make, aside } => run_keys(make, aside),
     }
 }
 

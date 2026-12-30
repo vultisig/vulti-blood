@@ -59,11 +59,13 @@ export function programs(x) {
     }
     const list = (rows, none) => { out.replaceChildren(rows.length ? make('ul', {}, ...rows) : make('p', { textContent: none })) }
     const out = make('div', { className: 'out' })
+    // An answer that comes late empties its own form, not one that was opened meanwhile.
+    const close = row => { if (row.isConnected) out.replaceChildren() }
     function edit(l, at) {
       const u = field('Username', { value: l?.username || user.input.value }), p = field('Password', { value: l?.password || pass.input.value })
       out.replaceChildren(u.row, p.row, button('Generate', async () => { const r = await ask({ type: 'generate', style: {} }); if (r.ok) p.input.value = r.password; else say(r.error) }), button('Save', async () => {
         const r = await ask(l ? { type: 'edit', host: at, username: l.username, new_username: u.input.value, password: p.input.value } : { type: 'save', host: at, username: u.input.value, password: p.input.value, url: `https://${at}/` })
-        say(r.ok ? r.locked ? 'Saved. Joins the vault at next unlock' : 'Saved in Vulti' : r.error); if (r.ok) { known = { username: u.input.value, password: p.input.value }; out.replaceChildren() }
+        say(r.ok ? r.locked ? 'Saved. Joins the vault at next unlock' : 'Saved in Vulti' : r.error); if (r.ok) { known = { username: u.input.value, password: p.input.value }; close(u.row) }
       }))
     }
     async function logins() {
@@ -77,7 +79,7 @@ export function programs(x) {
     find.input.onkeydown = async e => { if (e.key !== 'Enter') return; const r = await ask({ type: 'find', query: find.input.value }); list((r.logins || []).map(l => row(l, l.site)), r.error || 'None found') }
     popup.append(make('header', {}, make('b', { textContent: 'Vulti, the extension' }), make('span', { className: 'state' })), make('div', { className: 'acts' },
       button('Logins for this site', logins), button('Add a login', () => edit(null, host())), button('Cards', async () => { const r = await ask({ type: 'cards', host: host() }); list((r.cards || []).map(c => make('li', {}, make('b', { textContent: c.title || 'Card' }), make('small', { textContent: '…' + c.number.slice(-4) }), button('Fill', () => { card.input.value = c.number; say('Filled by Vulti') }))), r.error || 'No cards') }),
-      button('Save a 2FA code', () => { const k = field('Setup key or otpauth link'); out.replaceChildren(k.row, button('Save', async () => { const r = await ask({ type: 'add-code', host: host(), username: user.input.value || known?.username || '', text: k.input.value }); r.ok ? (code.input.value = r.totp?.code || '', say('Code saved in Vulti'), out.replaceChildren()) : r.error === 'pick' ? say('For which login? Type its username on the page: ' + r.usernames.join(', ')) : say(r.error) })) })), find.row, out)
+      button('Save a 2FA code', () => { const k = field('Setup key or otpauth link'); out.replaceChildren(k.row, button('Save', async () => { const r = await ask({ type: 'add-code', host: host(), username: user.input.value || known?.username || '', text: k.input.value }); r.ok ? (code.input.value = r.totp?.code || '', say('Code saved in Vulti'), close(k.row)) : r.error === 'pick' ? say('For which login? Type its username on the page: ' + r.usernames.join(', ')) : say(r.error) })) })), find.row, out)
     /// What the extension does by itself when a page of a site is there: it asks whether an agent's fill waits for it.
     async function arrive() {
       known = null; rotation = null

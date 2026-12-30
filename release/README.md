@@ -30,6 +30,9 @@ for distribution, notarizes, uploads or publishes: those steps are the owner's, 
   A platform adds its own `in_release/` beside its workspace script: `android/ui_shell/in_release/` is laid over the
   phone's files by `android/ui_shell/workspace.sh`.
 - **the C beside it**: `#ifndef VB_RELEASE`, and `-DVB_RELEASE` from the workspace script (`android/ui_shell/phone.c`).
+- **the switches of Blood's runtime and toolkit** (`BLOOD_RT_*`, `BLOOD_PROFILE_*`, most of `BLOOD_UI_*`): `blood/ui_app/in_release/no_switches.c`, in the
+  app and its helpers, takes them out of the environment before the runtime looks. Their names stay in the program, so `switches.py` runs what was
+  built and wants 0 bytes of a profile; `--must-write` on a test build is the check of that check.
 - **every packaging script**, through `lib.sh`: version from `version`; names from the environment; the commit's
   time on every file.
 
@@ -66,7 +69,7 @@ is in `reports/production/release.md`, with what is not reproducible and why.
 account, UNSIGNED, with the app, its two helpers, the font, the words and the licence. On Linux, with the tools of
 `windows/pkg/toolchain/get.sh` (each download in `pins`), `makensis`, and `blood` on the path with `BLOOD_SRC` and `BLOOD_STD_STORE`.
 
-- **Version**: `VERSION.BUILD` (27.0.1) in the installer, in Windows' list of programs and in the program's version resource (27.0.1.0); the
+- **Version**: `VERSION.BUILD` (26.46.46) in the installer, in Windows' list of programs and in the program's version resource (26.46.46.0); the
   app reads it from that resource, and from `app.build_kind` when no installer stamped it.
 - **Names**: `VULTI_APP_NAME` (the folder in `%LOCALAPPDATA%`, the shortcuts, the helpers' way to the app), `VULTI_BUNDLE_ID` (the uninstall key
   and `Local\<id>`, the mutex of the one running app, which the installer looks for) and `VULTI_HOST_NAME`. `installer.nsi` holds no name.

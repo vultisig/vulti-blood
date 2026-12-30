@@ -238,9 +238,21 @@ fn stuck(at: str, refuses: bool) -> bool needs { std.sys.Stdio, key_shares.Vc, s
 }
 fn nap() needs { std.tasks.Tasks } { try { std.tasks.sleep(std.time.Duration { ns: 1000000 })? } catch { std.tasks.Cancelled { .. } => () } }
 
-test "a save that hangs at any of its files, and Lock over it: the login is on the disk once that answers, and a refusal is told on the locked home" {
+// Three tests, for one took 27 of its 30 seconds: each file is a vault of its own and three seconds of waiting.
+test "a save that hangs at any of its files, and Lock over it: the login is on the disk once that answers, part 1" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
-        for at in ["main/activity.bin", "main/roster.json", "main/main.log", "main/done.json", "slots/", "ssh-", "quick"] { assert stuck(at, false)? }
+        for at in ["main/activity.bin", "main/roster.json", "main/main.log"] { assert stuck(at, false)? }
+    }
+}
+
+test "a save that hangs at any of its files, and Lock over it: the login is on the disk once that answers, part 2" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        for at in ["main/done.json", "slots/", "ssh-", "quick"] { assert stuck(at, false)? }
+    }
+}
+
+test "a save that hangs at any of its files, and Lock over it: a refusal is told on the locked home" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         assert stuck("main/roster.json", true)? && stuck("slots/", true)?
     }
 }

@@ -1,0 +1,11 @@
+query-v2 test scope=reaching
+app.cancel is quiet and malformed or missed stills never reach the reader (depth 0, Direct) unprepared
+app.late picker answers never replace another request or a saving form (depth 0, Direct) unprepared
+app.one iOS still reaches the current form and only IDs ask for barcodes (depth 0, Direct) unprepared
+refused app.cancel is quiet and malformed or missed stills never reach the reader: [check] rejected dot_call: no method `.photo_only` on `app.App` (app.scan_image) at app/picker.blood:21:8 (expr 2)
+  --> app/picker.blood:21:8
+   |
+21 |     if s.photo_only(what) {
+refused app.late picker answers never replace another request or a saving form: same as above
+refused app.one iOS still reaches the current form and only IDs ask for barcodes: same as above
+listed=0 picked=4 executed=1 passed=1 failed=0 skipped=0 refused=3

@@ -1,8 +1,10 @@
 # The one place for the version and the build number of every app, extension and package.
 # Read by release/lib.sh (sh) and release/version.py (anything else); no other file may hold either.
-#   VERSION  what people see: year.release, as the released apps count (26.9 was the last of those).
+#   VERSION  what people see: year.release, in the released apps' line (26.9 was the last of those).
 #   BUILD    a whole number, raised by one for every package handed to a store or put up for download;
 #            never lowered, never reused: Play's versionCode, Apple's CFBundleVersion, the fourth field on Windows,
 #            the Debian revision and the RPM release are all this number.
-VERSION=27.0
-BUILD=1
+# The owner's word (decision 84): 26.46 (4421). The Blood apps on the owner's devices are 26.45 (4420), and a system takes a package as an update only
+# when its build number is higher: release/names.py --installed (in the gate) is red when BUILD is not above release/installed's.
+VERSION=26.46
+BUILD=4421

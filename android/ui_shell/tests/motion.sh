@@ -8,6 +8,8 @@ trap 'rm -rf "$out"' EXIT
 export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0
 mkdir "$out/policy" "$out/pkg"
 for pkg in abi color gpu motion ui verify; do cp -R "$ws/pkg/$pkg" "$out/pkg/"; done
+# What only the toolkit's own tests need.
+sed -i.was '/^    test_deps: \[$/,/^    \]/d' "$out/pkg/ui/android/package.blood"; rm "$out/pkg/ui/android/"*_tests.blood
 cat > "$out/workspace.blood" <<'BLOOD'
 Workspace {
     members: ["pkg/abi", "pkg/color", "pkg/gpu", "pkg/motion", "pkg/verify",

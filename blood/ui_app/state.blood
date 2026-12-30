@@ -81,6 +81,8 @@ pub fn Screen.kind(s: Screen) -> str {
     SetupKey
     AskDelete { id: str }
     AskVault
+    /// This device begins anew, over a vault that nothing here opens (own_keys.blood).
+    AskAnew
     /// A label of the user's own, over a login's page or its form (`LabelPicker`).
     AskLabel
     Items { sheet: app.items.Sheet }
@@ -234,6 +236,9 @@ pub enum Msg {
     OpenSite
     DesktopSite { id: str, opening: u64, changed: u64 }
     AskVault
+    /// This device begins anew, over a vault that nothing here opens (own_keys.blood).
+    AskAnew
+    StartAnew
     DeleteVault
     Lock
     // From the loop.
@@ -270,6 +275,8 @@ pub enum Do {
     Decoy { id: str, on: bool }
     DecoyRetired { on: bool }
     Delete { id: str }
+    /// The vault that was here went aside: the home as on a device without one.
+    Afresh
     DeleteVault
     /// What is no secret: a user name, a found login's notes.
     CopyPlain { text: str }
@@ -336,6 +343,8 @@ pub struct App {
     /// When each entry was last used before it was opened now, 0 for never; and that in words, for the page that is up.
     used_before: std.Map<str, u64> = std.Map.new()
     used_said: Option<(str, str)> = .None
+    /// The storage could not be told: no vault is made or taken in, for there may be one (`app.places.Shut`).
+    unread: bool = false
     has_main: bool = false
     incoming: IncomingBackup = IncomingBackup {}
     wants_third: bool = false
@@ -972,6 +981,7 @@ pub fn App.can_save(s: App) -> bool {
         .Item { .. } => !s.keeping() && s.item_can_save(),
         .SetupKey => !s.typed[KEY].is_empty()
         .AskVault => s.fields[WORD].value == "DELETE"
+        .AskAnew => s.fields[WORD].value == "START"
         .AskLabel => !(vault.clean_label(s.fields[WORD].value) ?? "").is_empty()
         _ => true
     }
@@ -1157,7 +1167,7 @@ fn App.fit_list(mut s: App) {
 fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     match move msg {
         .OrbitVault { choice } => s.choose_vault(choice)
-        .AskCreate => { if s.has_main || s.open.there() { return }; s.stop(); s.screen = .VaultName { create: true } }
+        .AskCreate => { if s.unread || s.has_main || s.open.there() { return }; s.stop(); s.screen = .VaultName { create: true } }
         .AskUnlock => {
             if s.open.there() { return }
             s.notice = ""
@@ -1166,7 +1176,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.screen = if s.main_one { .KeyOpen } else { .VaultName { create: false } }
             if !s.main_one { c.after(std.time.Duration { ns: 16000000 }, .FocusUnlock) }
         }
-        .Scan => { let keep = s.step; if s.incoming.pairing || keep != .None { return }; s.stop(); s.screen = .Scanning }
+        .Scan => { let keep = s.step; if s.unread || s.incoming.pairing || keep != .None { return }; s.stop(); s.screen = .Scanning }
         .BackupAction { action } => s.backup_action(action),
         .PreviewSetup { devices } => {
             if s.choosing_setup() && devices >= 1 && devices <= 3 && s.setup_choice != devices {
@@ -1273,6 +1283,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if s.menu != 0 || s.items.rows.menu.is_some() { s.dismiss_menu(mut c) }
             else if s.sheet != .None { cancel(mut s) }
             else if !s.path.is_empty() { s.up() }
+            else if s.words.os == .Android && s.screen == .Locked && s.using_get() { s.end_get(mut c) }
             else if s.finding || !s.fields[SEARCH].value.is_empty() { s.end_search(mut c) }
         }
 
@@ -1445,6 +1456,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.todo.push(.OpenSite { id, opening, changed })
         },
         .AskVault => { s.fields[WORD] = ui.TextField {}; s.sheet = .AskVault }
+        .AskAnew => if s.own.stop != .No { s.fields[WORD] = ui.TextField {}; s.sheet = .AskAnew }
+        .StartAnew => if s.sheet == .AskAnew && s.can_save() { s.sheet = .None; s.start_anew() }
         .DeleteVault => if s.sheet == .AskVault && s.can_save() { s.todo.push(.DeleteVault) },
         .Lock => if s.open.there() { s.todo.push(.Lock) },
 

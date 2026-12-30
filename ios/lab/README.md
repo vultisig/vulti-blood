@@ -12,3 +12,11 @@ open "$HOME/VultiLabBuild/xcode/VultiBlood.xcodeproj"
 ```
 
 Select the VultiBlood scheme. Device deployment requires development signing for all three targets. Regenerate in a fresh output directory after changing Blood sources or updating the toolkit. Xcode compiles the native sources and links the generated Blood libraries.
+
+### Updating an installed iPhone
+
+Regenerate the project from the current checkout before building. The generator and Xcode check the app and extensions against the installed Vulti Blood identity. The project reads its version from `release/version`. No private naming patch is needed.
+
+Keep the device folder at `Library/Application Support/Vulti Blood` and its Keychain service at `org.vulti.blood`. The simulator keeps its separate test folder. Signing checks alone cannot detect a different folder or service. A change to either requires an explicit migration.
+
+Run the update regression check against a generated project with `python3 ios/lab/test-update.py "$HOME/VultiLabBuild"`. It alters only temporary copies and never connects to a phone.

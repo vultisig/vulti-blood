@@ -2,7 +2,7 @@
 # The bundle's two extensions, small: VultiAutoFill.appex over the app's own library (one/build.sh) with no copy of the core or of the translations, and
 # VultiSafari.appex with the browser files that the app installs for the other browsers too. For mac/ui-shell/bundle.sh --plugin.
 #   BLOOD_STD_STORE=… plugins.sh --browser EXTENSION [--one FOLDER --profile AUTOFILL.provisionprofile] --sign CERTIFICATE [--exports] OUT
-#     --browser   the folder extension/ of vultisig/vulti
+#     --browser   blood/ext/browser
 #     --one       what one/build.sh made with "mac"; without it, or without a profile for the id, AutoFill is left out: macOS would not start it
 #     --exports   with bundle.sh --exports, for the owner's bundle alone: AutoFill's says that its app takes what other apps export
 #     OUT         a new folder

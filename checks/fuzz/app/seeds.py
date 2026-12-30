@@ -7,7 +7,7 @@ all = [{"type": "status"}, {"type": "query", "host": "login.bank.com"}, {"type":
        {"type": "edit", "host": "bank.com", "username": "ann", "new_username": "bob", "password": "p", "new_host": " www.bank.com "}, {"type": "add-code", "host": "bank.com", "username": "ann", "text": link}, {"type": "add-code", "host": "bank.com", "text": "JBSW Y3DP-EHPK 3PXP"},
        {"type": "add-code", "host": "bank.com", "text": "", "images": ["AAAA", "!", 7, base64.b64encode(link.encode()).decode()]}, {"type": "cards", "host": "shop.co.uk"}, {"type": "generate", "style": {"words": 4, "digits": True, "special": 0, "max": 12.0}}, {"type": "generate", "style": {"words": -1, "max": 1e99}},
        {"type": "used", "host": "bank.com", "username": "ann", "on": "a.b"}, {"type": "code-ask", "host": "bank.com", "username": "ann"}, {"type": "code-ask-status", "id": "7"}, {"type": "agent-fill", "host": "bank.com"}, {"type": "agent-sites", "hosts": ["a.bank.com", None, "x y", "bücher.de", "10.0.0.1"]},
-       {"type": "agent-filled", "rotation": "r1", "filled": {"username": True, "current_password": 1, "new_password_fields": 2, "code": False, "reason": "no_fields", "after_submit": {"left_form": True, "error_shown": 0}}}, {"type": "nothing"}, [], {}]
+       {"type": "agent-filled", "rotation": "r1", "filled": {"username": True, "current_password": 1, "new_password_fields": 2, "code": False, "reason": "no_fields", "after_submit": {"left_form": True, "error_shown": 0}}}, {"type": "nothing"}, [], {}, {"type": "front", "mark": "0a1b"}, {"t": "front", "mark": "0a\"1b"}, {"type": "homes"}, {"type": "query", "host": "bank.com", "mark": "0a1b"}]
 for i, m in enumerate(all):
     for k in (b"0", b"1"): open(f"{d}/hand-{i:02}{k.decode()}", "wb").write(k + json.dumps(m, ensure_ascii=False).encode())
 
@@ -30,3 +30,34 @@ qr = "VULTI1:0302E1737DE24CD7B7D203AFCEF02AA5305303B1D9E32E4572685E97AEB1E58DEE9
 put("scanned", *[p + c for c in [qr, qr.split(".")[0], "VULTI1:WORK x.78", *codes[:10]] for p in ("", "VULTI-RESTORE-1:", "VULTI-RESTORE-1:VULTI-RESTORE-1:", "https://vulti.org/c#")])
 note = "# Head\n- a **b** _c_ ~~d~~ `e` [f](https://g.example/h) ==i==\n- [ ] one\n- [x] two\n  1. n\n> q\n\n---\n| a | b |\n|---|---|\n| 1 | 2 |\n```\ncode **x**\n```\n![](vulti-file:0a1b2c)\n\u00e9\U0001f511 __w__ *z*\n"
 put("notetext", *[bytes([k, 0, 5]) + note.encode() for k in (0, 9, 40, 90, 130, 160)], *[bytes([3, 0, 2]) + l.encode() for l in note.split("\n")], b"\0\0\0" + b"[a](b" * 40, b"\0\0\0" + b"**a_*" * 40, b"\0\0\0a\r\n\xe2\x80\xa8- b\xc2\x85c")
+
+# Steps for a phone and its watch, for two devices that add one, and for a message in pieces (wrist.blood says which byte does what).
+def put_as(t, n, b): os.makedirs(f"{sys.argv[1]}/{t}", exist_ok=True); open(f"{sys.argv[1]}/{t}/{n}", "wb").write(bytes(b))
+# wrist: [most, first] then ops
+put_as("wrist","hello",[0,0, 4,0])
+put_as("wrist","unlock",[0,0, 4,1, 11,0, 12,0])
+put_as("wrist","unlock-late",[0,0, 11,0, 4,0, 12,0, 2,3])
+put_as("wrist","unlock-bad",[0,0, 4,1, 11,0, 12,7,9])
+put_as("wrist","stranger",[0,0, 4,14, 11,0, 2,3])
+put_as("wrist","code",[0,0, 4,1, 14, 7,1, 3,2, 0,1, 3,7])
+put_as("wrist","pieces",[0,0, 4,0, 15,0])
+put_as("wrist","near",[0,0, 4,0, 7,0, 6,2, 0,2,1,1,65, 8,6,9])
+put_as("wrist","add",[0,0, 18, 3,2, 16,0,0, 4,0, 7,0, 0,2, 4,5,4, 5,2,2,1,65,66, 17,0, 7,0, 1,0])
+put_as("wrist","small",[1,0, 4,1, 11,0, 12,0])
+put_as("wrist","raw",[0,0, 4,0, 0,30,1]+[4]+[1]*16+[0,0,0,1]+[0]*9)
+put_as("wrist","left",[0,0, 4,0, 7,0, 5,1, 6,2,1,1,65])
+for l in (0,1):
+    put_as("helper",f"whole{l}",[l,0,2,4]); put_as("helper",f"end{l}",[l,0,5]); put_as("helper",f"twice{l}",[l,0,2,2,0,2,4]); put_as("helper",f"changed{l}",[l,0,2|0x18,5,1,2,1,65,66]); put_as("helper",f"ready{l}",[l,0x20,0,2,1,65,66,2])
+put_as("pieces","whole",[200,0,0,0,0]); put_as("pieces","long",[200,1,0,0,0,0]); put_as("pieces","short",[0,0,0,0,0]); put_as("pieces","order",[200,0,0,200,2,0]); put_as("pieces","ping",[200,0,0,255,0]); put_as("pieces","cut",[200,0,0,230,4,0]); put_as("pieces","size",[200,0,0,220,3])
+for l in (0, 1): put_as("helper", f"near{l}", [l, 0, 2 | 0x18, 4, 4, 3]); put_as("helper", f"record{l}", [l, 0, 2, 4 | 0x18, 6, 4, 0]) ; put_as("helper", f"proof{l}", [l, 0, 2 | 0x18, 5, 4, 3])
+put_as("wrist", "attached", [0, 0, 4, 1, 7, 0xc1, 0, 1, 10, 2, 3, 1, 107, 101, 121, 120]); put_as("wrist", "long", [0, 0, 4, 1, 7, 0xc1, 0, 0, 103]); put_as("wrist", "short", [0, 0, 4, 0, 0, 2, 1, 132, 0])
+# given.blood: a file in pieces, addresses in three messages, the lists beside the vault.
+import hashlib
+one = hashlib.sha256(bytes((i * 7) & 255 for i in range(5))).hexdigest()
+put_as("fileparts", "whole", [0, 40, 1, 40, 2, 40]); put_as("fileparts", "two", [0, 1, 0, 40, 2, 9, 2, 9, 2, 40]); put_as("fileparts", "none", [28, 0, 0, 40]); put_as("fileparts", "left", [0, 1, 2, 40, 0, 1]); put_as("fileparts", "asks", [3, 5])
+for w in range(1, 6): put_as("fileparts", f"wrong{w}", [2, 9, 2 | w << 2, 40, 2, 40])
+put("fileparts", b"\xff" + json.dumps({"t": "blob", "id": one, "seq": 0, "last": True, "data": b64(bytes(i * 7 for i in range(5)))}).encode())
+said = [json.dumps(m) for m in ({"t": "confirmed", "tc": "tcAAAA"}, {"t": "roster", "tcs": {"1": "tcB", "2": "tcC", "3": "tcD"}}, {"t": "hello", "tc": "tcE", "tc_at": 1790000000, "tcs": {"1": "tcF", "2": "tcG", "3": "tcH"}, "tcs_at": {"1": 1790000001, "3": 18446744073709551615}})]
+put("addresses", *[bytes([k]) + "\n".join(said).encode() for k in (0, 1, 2, 4, 9, 131)])
+put("kept", json.dumps([{"blob": "AAEC", "name": "Zo\u00eb \"k\"", "signer": "device:1"}, {"blob": "AA==", "name": "n", "signer": "two", "keyId": b64(bytes(16)), "home": 1, "mark": "0a1b"}, {"blob": "", "name": "", "signer": "", "keyId": None, "home": 1}]),
+    json.dumps({"v": 1, "passkeys": [{"rp": "a.example", "user": "ann", "id": "AAEC", "handle": "AA=="}], "codes": [{"host": "b.example", "label": "bob"}]}), json.dumps({"v": 1, "done": ["0a" * 16, "x", 7, "0A" * 16]}), ("0a" * 16 + "\n" + "0b" * 16 + "\nx\n").encode(), "[]")

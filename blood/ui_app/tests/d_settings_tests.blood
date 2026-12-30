@@ -263,6 +263,33 @@ test "the extension's two copies are exactly the bundle's, written when they dif
     assert (app.extension.chrome_id(std.bytes.of_str("{\"key\":\"$key\"}")) ?? "") == "lpoabbcehnneneflmhfkmfahdhieedgm"
 }
 
+test "an older copy of the extension is renewed once at each start, and the steps say so; a phone has none" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("renew")?
+        defer dir.close_quiet()
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        let from = "${dir.path()}/bundle/BrowserExtension"
+        std.sys.Fs.make_dir_all(from)?
+        std.sys.Fs.write("$from/manifest.json", std.bytes.of_str(MANIFEST))?
+        provide { app.host.Desk(dir.path().clone(), table) } {
+            for (js, there, os) in [("one", "", app.os.Os.Android), ("one", "one", app.os.Os.Mac), ("two", "two", app.os.Os.Mac), ("two", "two", app.os.Os.Mac), ("three", "two", app.os.Os.Ios), ("three", "three", app.os.Os.Linux)] {
+                std.sys.Fs.write("$from/background.js", std.bytes.of_str(js))?
+                let had = try { std.sys.Fs.read_text("${dir.path()}/Vulti Extension/background.js")? } catch { _ => "" }
+                let s = app.App.new(app.words.Words { os, ..app.words.Words.english() })
+                // A start with no vault, on which nothing waits; and the first turn after it does nothing more.
+                assert !s.has_main && !s.looks()
+                app.system.at_start(mut s)
+                app.system.read_help(mut s)
+                let now = try { std.sys.Fs.read_text("${dir.path()}/Vulti Extension/background.js")? } catch { _ => "" }
+                assert now == there
+                assert app.host.Host.now(.Flag { key: "extensionUpdated" }).yes() == (!had.is_empty() && had != now)
+                let _ = app.host.Host.now(.SetFlag { key: "extensionUpdated", on: false })
+            }
+        }
+    }
+}
+
 test "the menu bar in every language: no New, no item without words, Command-? for the help; its window comes and goes" {
     let first = ""
     for l in app.words.LANGUAGES {

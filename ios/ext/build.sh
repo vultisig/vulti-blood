@@ -8,6 +8,7 @@
 set -eu
 die() { echo "build: $*" >&2; exit 1; }
 kind=${1:-} out=${2:?sim or device, and the folder to make}; here=$(cd "$(dirname "$0")" && pwd)
+vb_root=$(cd "$here/../.." && pwd); . "$vb_root/release/lib.sh"
 case "$kind" in
     sim) sdk=iphonesimulator target=arm64-apple-ios17.4-simulator platform=iPhoneSimulator ;;
     device) sdk=iphoneos target=arm64-apple-ios17.4 platform=iPhoneOS ;;
@@ -36,7 +37,7 @@ head='<?xml version="1.0" encoding="UTF-8"?>
 common() { # program, id, kind of bundle
     echo "$head"
     echo "<key>CFBundleIdentifier</key><string>$2</string><key>CFBundleName</key><string>$1</string><key>CFBundleExecutable</key><string>$1</string><key>CFBundlePackageType</key><string>$3</string>"
-    echo "<key>CFBundleInfoDictionaryVersion</key><string>6.0</string><key>CFBundleShortVersionString</key><string>26.6</string><key>CFBundleVersion</key><string>1</string>"
+    echo "<key>CFBundleInfoDictionaryVersion</key><string>6.0</string><key>CFBundleShortVersionString</key><string>$VB_VERSION</string><key>CFBundleVersion</key><string>$VB_BUILD</string>"
     echo "<key>CFBundleSupportedPlatforms</key><array><string>$platform</string></array><key>MinimumOSVersion</key><string>17.4</string><key>UIDeviceFamily</key><array><integer>1</integer></array>"
 }
 

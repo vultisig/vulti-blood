@@ -35,13 +35,23 @@ def version():
     return v["VERSION"], v["BUILD"]
 
 
+CARRIED = {"mac": ("NAME", "ID", "SHARED", "HOST"), "ios": ("NAME", "PHONE_ID", "PHONE_KEYS", "PHONE_SHARED", "PHONE_GROUP"), "android": ("ID",), "windows": ("ID", "HOST"), "gate": ("NAME", "ID", "SHARED", "HOST")}
+
+
 class Look:
     def __init__(self, platform):
+        self.names_seen, self.wanted = set(), []
+        if platform in CARRIED:
+            for key in CARRIED[platform]:
+                r = subprocess.run([sys.executable, str(here / "names.py"), "--say", key], capture_output=True, text=True, env=dict(os.environ, VB_KIND="release"))
+                if not r.returncode: self.wanted.append(r.stdout.strip())
         self.noticed, self.tops = set(), []; self.platform, self.needles, self.found, self.named, self.files, self.bytes, self.faults = platform, needles(platform), {}, {}, 0, 0, []
 
     def data(self, name, b, depth=0):
         """Returns the needles in `b`. One that a package holds only because a file inside it does is told once, for that file."""
         self.files += 1; self.bytes += len(b)
+        for v in self.wanted:
+            if v.encode() in b or v.encode("utf-16-le") in b: self.names_seen.add(v)
         last = re.split(r"[/!]", name)[-1]
         if last == "THIRD-PARTY-NOTICES.md" and len(b) > 1000: self.noticed.add(name.split("!")[0])
         here = {needle for needle, what, forms, only in self.needles if any(f in b for f in forms)}
@@ -228,6 +238,14 @@ def main(a):
     look = Look(a[0])
     if not look.needles: print("check: no needles", file=sys.stderr); return 2
     for p in a[1:]: look.path(p)
+    # A release build carries exactly the release names (blood/ui_app/core/own_name.blood; release/names.py): the app's id and the browsers' host must
+    # be in what was built for a platform whose app has them compiled in. The trial names derived from them are marks (…screens…).
+    # What the installed app is found by (release/installed): folder, key service, key group and app group, where the platform's program spells them.
+    if not must and a[0] in CARRIED:
+        for key in CARRIED[a[0]]:
+            said = subprocess.run([sys.executable, str(here / "names.py"), "--say", key], capture_output=True, text=True, env=dict(os.environ, VB_KIND="release"))
+            if said.returncode: look.faults.append(f"names.py --say {key}: {said.stderr.strip()[:120]}"); continue
+            if said.stdout.strip() not in look.names_seen: look.faults.append(f"the release name {key} = {said.stdout.strip()} is in nothing that was built")
     # Every package carries the notices of what it is made from. A lone program or a folder of work is no package.
     if not must and a[0] != "gate":
         for p in a[1:]:
