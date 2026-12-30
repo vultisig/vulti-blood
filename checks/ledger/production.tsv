@@ -43,3 +43,9 @@ ios	R	red	reports/review-2026-12-30/fork.md	**An iOS app with these toolkits sti
 all	D	red	reports/review-2026-12-30/apple-docs.md	**`README.md` "Running it" does not run.**	README build steps fail; compiler named three ways; no document says how to build 0.0.25
 chrome	M	unknown	reports/ext/report.md	The released app's own browser test passes on all 172 of its made-up sites	172 of 172 sites on Linux, at 3f6bfc16 on 0.0.23; not rerun on current main or compiler
 safari	H	unknown	reports/ext/report.md	**AutoFill** passes its 60 checks through C	AutoFill and Safari have not run on a Mac
+mac,ios,android,linux,windows	F	red	reports/review-2026-12-30/net.md	**iroh is not back in the apps, by any port.**	iroh off in every app (decision 66); iroh session 30 Dec: relay 138/138 on Linux at c1138587 on vulti-wip/review-net, direct paths not begun, unreviewed
+linux	P	red	reports/review-2026-12-30/linux.md	### 1. The start screen draws without end	the locked start screen draws every frame: 16 s of CPU in 5 idle seconds on a software driver
+linux	D	red	reports/review-2026-12-30/linux.md	### 2. The symbol font no longer builds, so there is no clean package from main	no clean package from main at c513f7a1 (symbol font)
+linux	M	red	reports/review-2026-12-30/linux.md	### 4. The toolkit's own Linux tests are red	the toolkit's own Linux tests are red
+windows	S	red	reports/review-2026-12-30/windows.md	**4. The new picture encoders leave the picture in memory.**	picture encoders leave the picture in memory
+windows	M	red	reports/review-2026-12-30/windows.md	**2. The 0.0.25 toolkit that main pins falls on a real Windows, and would at Lock.**	the pinned 0.0.25 toolkit falls at Lock on a real Windows; mend not taken

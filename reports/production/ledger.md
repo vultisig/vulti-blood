@@ -1,10 +1,10 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main 1478e81a (2026-12-30T08:06:48+00:00); do not edit. The bar is point 4 of `BRIEF.md`. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main 1d6b8b27 (2026-12-30T08:30:53+00:00); do not edit. The bar is point 4 of `BRIEF.md`. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. ❔ nobody has shown it. A red from the reviews of 30 December was seen at `c513f7a1`; main has moved since and nobody has reviewed or rerun it.
 
-**0 green, 50 red, 82 unknown.**
+**0 green, 51 red, 81 unknown.**
 
 | Platform | F | U | S | T | C | P | L | M | H | R | D | Rows built / fully evidenced |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -14,7 +14,7 @@ Built by `checks/ledger/production.py` from main 1478e81a (2026-12-30T08:06:48+0
 | Android | 🔴 | ❔ | 🔴 | 🔴 | ❔ | ❔ | ❔ | 🔴 | 🔴 | ❔ | 🔴 | 7 / 0 of 196 |
 | Wear | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | ❔ | 🔴 | 0 / 0 of 10 |
 | Windows | 🔴 | ❔ | 🔴 | 🔴 | ❔ | 🔴 | ❔ | 🔴 | 🔴 | ❔ | 🔴 | 2 / 0 of 204 |
-| Linux | 🔴 | ❔ | 🔴 | 🔴 | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | 10 / 0 of 203 |
+| Linux | 🔴 | ❔ | 🔴 | 🔴 | ❔ | 🔴 | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | 10 / 0 of 203 |
 | Safari ext. | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 0 / 0 of 30 |
 | Chrome ext. | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 5 / 0 of 29 |
 | Edge ext. | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 |  |
@@ -46,6 +46,7 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 
 - 🔴 Mac, iPhone, Android, Windows, Linux: new messages no release has; nothing new is switched on without the coordinator (`reports/review-2026-12-30/ui-app.md` d1963867)
 - 🔴 Mac: behaviour of v26.9 owed (rows 82, 86, 87) (`reports/ui/screens-b.md` c0194985)
+- 🔴 Mac, iPhone, Android, Windows, Linux: iroh off in every app (decision 66); iroh session 30 Dec: relay 138/138 on Linux at c1138587 on vulti-wip/review-net, direct paths not begun, unreviewed (`reports/review-2026-12-30/net.md` 6a1aaa6f)
 - 🔴 iPhone: the device app is made by text edits; it is not source on main (`reports/review-2026-12-30/apple-docs.md` 07f56fdb)
 - 🔴 Apple Watch: the new watch views are fixtures; the core watch is earlier work, unproven on a device (`reports/review-2026-12-30/apple-docs.md` 07f56fdb)
 - 🔴 Android: most rows only part (reports/ledger.md) (`reports/android/ui-plan.md` f60491f4)
@@ -68,6 +69,7 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 - 🔴 iPhone: exports lie in tmp in the clear while Files is open (`reports/review-2026-12-30/secure.md` 4d36532d)
 - 🔴 Android: not locked while a system picker is open (`reports/review-2026-12-30/secure.md` 4d36532d)
 - 🔴 Windows: picture with the emergency key encoded without a wipe (`reports/review-2026-12-30/secure.md` 4d36532d)
+- 🔴 Windows: picture encoders leave the picture in memory (`reports/review-2026-12-30/windows.md` 9c4ad59d)
 - 🔴 Linux: a crash can write the open vault to disk (`reports/review-2026-12-30/secure.md` 4d36532d)
 - 🔴 Web demo: no wiping or constant time claimed in a browser (`reports/web/demo.md` dc780b5b)
 - ❔ Apple Watch, Wear, Safari ext., Chrome ext., Edge ext., Firefox ext.: nobody has shown it
@@ -88,6 +90,7 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 - 🔴 Mac: two calls slower than the Rust (measured on Linux); draw 0.1 to 0.2 ms slower; app not beside the released one (`reports/review-2026-12-30/core.md` ed791296)
 - 🔴 Windows: 5 of 89 core calls slower than the Rust; app not timed on a PC (`reports/windows/speed.md` 4f75b6a5)
 - ❔ Linux: against the released app nothing measured; packages 7.6 MB against 80.2 MB (`reports/linux/plan.md` ffa1acf8)
+- 🔴 Linux: the locked start screen draws every frame: 16 s of CPU in 5 idle seconds on a software driver (`reports/review-2026-12-30/linux.md` a51bb258)
 - ❔ iPhone, Apple Watch, Android, Wear, Safari ext., Chrome ext., Edge ext., Firefox ext., Web demo: nobody has shown it
 
 ### L: Look as the Mac app
@@ -99,6 +102,8 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 
 - 🔴 Mac, iPhone, Android, Windows, Linux: gate red: 9 of 664 tests; onlooker red (`reports/review-2026-12-30/ui-app.md` d1963867)
 - ❔ iPhone: the iPhone workspace tests did not finish in 40 minutes (`reports/review-2026-12-30/apple-docs.md` 1ad837e4)
+- 🔴 Windows: the pinned 0.0.25 toolkit falls at Lock on a real Windows; mend not taken (`reports/review-2026-12-30/windows.md` 9c4ad59d)
+- 🔴 Linux: the toolkit's own Linux tests are red (`reports/review-2026-12-30/linux.md` a51bb258)
 - ❔ Chrome ext.: 172 of 172 sites on Linux, at 3f6bfc16 on 0.0.23; not rerun on current main or compiler (`reports/ext/report.md` 8820301d)
 - ❔ Apple Watch, Wear, Safari ext., Edge ext., Firefox ext., Web demo: nobody has shown it
 
@@ -125,3 +130,4 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 ### D: Docs, clean build
 
 - 🔴 Mac, iPhone, Apple Watch, Android, Wear, Windows, Linux, Safari ext., Chrome ext., Edge ext., Firefox ext., Web demo: README build steps fail; compiler named three ways; no document says how to build 0.0.25 (`reports/review-2026-12-30/apple-docs.md` 07f56fdb)
+- 🔴 Linux: no clean package from main at c513f7a1 (symbol font) (`reports/review-2026-12-30/linux.md` a51bb258)
