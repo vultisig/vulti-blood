@@ -1,7 +1,7 @@
 # Released versions and Blood: across, together, in place
 
 2026-12-30. The owner's rule: "Nothing a released version stored may become unreadable." Linux, test vaults only; no Mac, phone or watch, nothing over the public relay. An experiment: no cryptographer has read the ports.
-The runs of the app marked * are of the branch on main efc0f2f7; they are being repeated on 6b5499ef. Released 26.6, 26.7, 26.8 and 26.9 ran as themselves: their Rust core and Kotlin engine, built from their tags, unchanged. "The app" is `blood/ui_app`, a process of its own. How to run it again: `checks/upgrade/README.md` on `vulti-wip/review-upgrade` (a70cc081), where the mends below are too. **Without that branch the rows marked * are red on main.**
+The runs marked * are of the branch, with main 6b5499ef and later in it. Released 26.6, 26.7, 26.8 and 26.9 ran as themselves: their Rust core and Kotlin engine, built from their tags, unchanged. "The app" is `blood/ui_app`, a process of its own. How to run it again: `checks/upgrade/README.md` on `vulti-wip/review-upgrade` (00925261a), where the mends below are too. **Without that branch the rows marked * are red on main.**
 
 ## (a) The separate apps (decision 73)
 
@@ -16,7 +16,7 @@ The runs of the app marked * are of the branch on main efc0f2f7; they are being 
 | * Files cross while both are open: 11 of 11 | yes | yes | yes | yes |
 | Checks | 27 of 27 | 27 of 27 | 27 of 27 | 27 of 27 |
 
-**One vault, a released device and the app**, each way of reaching (`reach.py`, app at b156039d): local network, a kept Tailscale address, tailcat; the codes shown by the app 9 of 9 for each version, by the released device 8 of 8.
+**One vault, a released device and the app**, each way of reaching (`reach.py`): local network, a kept Tailscale address, tailcat; the codes shown by the app 9 of 9 for each version (branch), by the released device 8 of 8 (app at b156039d).
 
 **Large vaults** (`large.py`: Add device, then two unlocks, a login made on each side):
 
@@ -31,6 +31,14 @@ Two released devices sync 10,000. They send a **sketch**, some 14 bits a record,
 
 **Side by side on one device:** by reading alone (`reports/production/identifiers.md`). Not run.
 
+## (a2) Our own builds, one over the other
+
+The build on the owner's devices, 26.45 (4420, commit cafb426e), and a build of the branch over it (`installed.py`): 4420 makes a vault (69 entries), the newer build opens it in the same folder, 4420 again, the newer once more, a login added each time; the device's key file stays the same. One folder, as on the Pixel: 9 of 9 checks. Own folder and app group, as on a Mac and an iPhone, with two vaults: 24 of 24. Software keys, Linux. What went wrong on the iPhone was not the files: that build had another folder name and another key service (the release session's gate looks at names now).
+
+**What it taught for the released app's update** (decision 74): a wrong name does not fail, it looks like a new device, and until now the app then made a new key. On the branch it does not: where a vault is that nothing opens (its key is gone; it lies under another name of ours; an update finds neither files nor keys, where the system can tell), no key is made, no vault is offered, and one page says so. "Start anew", behind a typed word, moves the old files whole into `before-<date>` first. Apple and Linux; Windows and Android wait for their sessions.
+
+**A vault with the picture as its only key (decision 81)**, `vulti-wip/picture-alone` bcd60b09 with this branch in it: across with 26.6 and 26.9, 27 of 27 each (its backup is refused by a released restore, as decided; it moves back by Add device); over 4420 9 of 9. A released version that opens and saves such a vault drops the new field `alone` from its slot (`older.py`, four versions, each with and without the decoy's slot written, 56 of 56 checks): the app takes it back from the decoy's slot, and a backup made after that opens on a new device; where the released version had written the decoy's slot too, the app says it, saves no backup, and after "Make a new key" a backup opens again.
+
 ## (b) In place, and back (decision 74): kept, tested, built into nothing
 
 A released version's own store, opened by the app where it lies, a login added, and opened by the released version again (`app.py`). Compared: 69 of 69 entries, 23 of 23 logins in the app; 87 to 89 values back in the released version.
@@ -44,7 +52,7 @@ What of it is sound: the bytes, the names, every state of the homes above, and t
 
 **The move into the app group** left a whole older vault behind, which Delete vault did not reach. Mended: the originals go once the copy was opened, and with Delete vault; not before the note that everything was copied. Tested on Linux over the same folders (three cases); the copying itself is Objective-C and was not run. The quick key's old keychain item stays: removing a key is not this session's to decide.
 
-**Two vaults on one device.** Released with two homes: the one in front opens, the other is untouched, byte for byte. A second vault made by the app beside a flat one (`second-vault/`) is not seen by the released app, which moves the flat one into `homes/0`; the app finds both after that, and changes between them (`tests/places_tests.blood`).
+**Two vaults on one device.** 4420 and the branch: above. Released with two homes: the one in front opens, the other is untouched, byte for byte. A second vault made by the app beside a flat one (`second-vault/`) is not seen by the released app, which moves the flat one into `homes/0`; the app finds both after that, and changes between them (`tests/places_tests.blood`).
 
 ## The core
 
@@ -57,17 +65,18 @@ What of it is sound: the bytes, the names, every state of the homes above, and t
 
 Stories over cut connections, 4 rows of 75: 79,667 compared, 0 wrong. Passkeys, backups, members, picture keys: 9,992, 0 wrong. 10,000 logins: 63,198, 0 wrong. Random schedules of two and three devices, a released version and Blood among them, 4,000: 3,984 ended as they must, 16 did not; what those are is with the coordinating session.
 
-The core of today's main, 6b5499ef: 50 vaults of each version, seeds 401 to 450: 26.6, 26.7 and 26.8: 177,448 compared, 0 wrong; 26.9 still runs.
+The core of main 6b5499ef: 50 vaults of each version, seeds 401 to 450: 236,926 compared, 0 wrong; stories 20,804, kinds 4,274, 10,000 logins 31,575, 0 wrong in each; schedules 1,000, 5 did not end as they must.
 
-**Addresses.** After a setup or Add device shown by the app, the others had no relay address of each other until a first unlock on one network or by a scanned code. Mended on the branch: the released messages' own `tc` and `tcs`. By tests of the app alone; the run beside a released device comes with the next build.
+**Addresses.** After a setup or Add device shown by the app, the others had no relay address of each other until a first unlock on one network or by a scanned code. Mended on the branch: the released messages' own `tc` and `tcs`. Beside 26.6 to 26.9: the released device has the app's address right after the setup, where before it had none.
 
 ## Can the checks fail?
 
-16 mistakes put into the app, one at a time (`broken_app.py`): 16 of 16 seen by its tests. 11 put into the core on 27 December (`broken.sh`): 10 of 11 (`at-9ad025cc.md`). And every row above marked * was red before its mend.
+27 mistakes put into the app, one at a time (`broken_app.py`): 27 of 27 seen by its tests. 11 put into the core on 27 December (`broken.sh`): 10 of 11 (`at-9ad025cc.md`). And every row above marked * was red before its mend.
 
 ## Open
 
-1. The branch is not on main yet. Its whole fast suite was still running when this page was written; the tests of what it touches pass (two_tests 7, places 17, released 4, link 10, setup 7, adding 10).
+1. The branch is not on main yet. Its whole fast suite at f6c53d1f: 808 of 808. The slow part was not run here.
 2. The time a silent connection takes to come back in a mixed pair (the iroh session saw 24 to 26 s against 18.5 to 19.5 s): not measured here.
 3. Automatic sync of a large vault with a released device; `VULTI-RESTORE-1` shown to one: not run.
 4. Files that today's app adds beside a released store (`slots.lock`, `.<name>.lock`, `ssh-device`): the released version opens the vault with them there; whether its own Delete vault takes them away was not looked at.
+5. A released device beside a held save, side by side on one device, and everything that needs a Mac, a phone, a keychain or a keystore: not run.
