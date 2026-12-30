@@ -1273,6 +1273,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if s.menu != 0 || s.items.rows.menu.is_some() { s.dismiss_menu(mut c) }
             else if s.sheet != .None { cancel(mut s) }
             else if !s.path.is_empty() { s.up() }
+            else if s.words.os == .Android && s.screen == .Locked && s.using_get() { s.end_get(mut c) }
             else if s.finding || !s.fields[SEARCH].value.is_empty() { s.end_search(mut c) }
         }
 

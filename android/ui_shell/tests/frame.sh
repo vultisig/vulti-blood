@@ -22,7 +22,14 @@ struct Play { running: bool = false, time: u64 = 0 }
 fn Play.advance(mut p: Play, now: u64) { p.time = now; p.running = false }
 struct Help { play: Play = Play {} }
 struct System { help: Help = Help {} }
-struct App { still: bool = false, window: bool = true, home: bool = false, system: System = System {}, orbit: Orbit = Orbit {}, wave: Wave = Wave {} }
+struct Picker { progress: f32 = 1.0 }
+fn Picker.advance(mut _p: Picker, _now: u64) {}
+@derive(Copy, Eq) enum Part { Other, Sync }
+struct Lesson { part: Part = .Other, seconds: f32 = 0.0 }
+fn Lesson.advance(mut _l: Lesson, _of: u64, _now: u64) {}
+fn App.intro(_s: App) -> u64 { 0 }
+fn App.intro_moves(_s: App) -> bool { false }
+struct App { picker: Picker = Picker {}, lesson: Lesson = Lesson {}, sync_pulse: bool = false, still: bool = false, window: bool = true, home: bool = false, system: System = System {}, orbit: Orbit = Orbit {}, wave: Wave = Wave {} }
 fn App.home_moves(s: App) -> bool { s.home && !s.still }
 fn App.help_moves(s: App) -> bool { s.system.help.play.running && !s.still }
 struct Front { s: App = App {}, presence: Presence = .Visible }

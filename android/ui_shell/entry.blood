@@ -732,7 +732,7 @@ fn sized(mut d: Droid) {
 
 fn App.phone_back(s: App) -> PhoneBack {
     if s.menu != 0 || s.items.rows.menu.is_some() || s.asked_over() || s.items.eye.sheet().is_some() || s.sheet != .None { return .Layer }
-    if s.screen == .Locked { return if s.using_get() { .Layer } else { .System } }
+    if s.screen == .Locked { return if s.using_get() || s.picker.page != .None { .Layer } else { .System } }
     if s.screen != .Unlocked || !s.path.is_empty() { return .Layer }
     if s.finding || !s.fields[SEARCH].value.is_empty() { return .Search }
     if s.phone_folder_back() { return .Folder }
