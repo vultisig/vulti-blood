@@ -56,6 +56,23 @@ def test(probe, say):
         A = lambda n, i: d._ax(n["ref"], "org.a11y.atspi." + i)
         ok("pressed", bool(A(one, "Action").DoAction(0)) and lines.get(timeout=2) == "act 1 4"); ok("asked for focus", bool(A(one, "Component").GrabFocus()) and lines.get(timeout=2) == "act 2 4")
         at = d._ax(d.tree()[1]["ref"], "org.a11y.atspi.Component").GetAccessibleAtPoint(140, 280, dbus.UInt32(0)); ok("found by a point", str(at[1]).endswith("/4"), at)
+        # The layout box disappears from the reader's tree. In parent
+        # coordinates the row is placed relative to the list, at 2x scale.
+        go(node(8, 1, LIST, "Files", box=(80, 45, 200, 180)),
+           node(9, 8, G, box=(5, 7, 160, 120)), node(10, 9, ROW, "Folder", box=(10, 8, 64, 32)),
+           node(11, 10, BUTTON, "Open", box=(6, 3, 20, 10)))
+        folder = A(d.there("Folder"), "Component")
+        for coord, x, y in [(0, 290, 170), (1, 190, 120), (2, 30, 30)]:
+            units = dbus.UInt32(coord)
+            box = tuple(folder.GetExtents(units))
+            ok(f"row geometry {coord}", box == (x, y, 128, 64) and tuple(folder.GetPosition(units)) == (x, y), box)
+            ok(f"row boundaries {coord}", folder.Contains(x, y, units) and folder.Contains(x+127, y+63, units)
+               and not folder.Contains(x-1, y, units) and not folder.Contains(x+128, y, units)
+               and not folder.Contains(x, y+64, units))
+            at = folder.GetAccessibleAtPoint(x+12, y+6, units)
+            ok(f"nested button {coord}", str(at[1]).endswith("/11"), at)
+        ok("window point is not a parent point", not folder.Contains(190, 120, dbus.UInt32(2)))
+        go("gone 8", "gone 9", "gone 10", "gone 11")
         # Order: a new one between old ones; old ones that change places.
         go(node(2, 1, HEAD, "Hello"), node(7, 1, LABEL, "New"), node(3, 1, G), node(4, 3, BUTTON, "One"), node(6, 3, BUTTON, "Two")); ok("a new one stands where it is told", [x[1] for x in seen()] == ["Hello", "New", "One", "Two"], seen())
         go(node(6, 3, BUTTON, "Two"), node(4, 3, BUTTON, "One")); ok("two that change places", [x[1] for x in seen()] == ["Hello", "New", "Two", "One"], seen())
