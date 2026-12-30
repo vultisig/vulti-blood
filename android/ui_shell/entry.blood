@@ -201,6 +201,22 @@ fn finger_at(d: Droid, a: i32, b: i32, since: u64) -> Finger {
     Finger { a, b, since, owner }
 }
 
+fn row_action(key: u64, now: u64) -> ui.engine.HostEvent {
+    ui.engine.HostEvent {
+        kind: ui.engine.EV_A11Y_ACTION, mods: ui.engine.A11Y_ACT_SHOW_MENU
+        a: key.to_u32().to_i32(), b: (key >> 32u64).to_u32().to_i32(), t_ns: now
+    }
+}
+
+// Resolve the keyboard target before paste_event can dismiss a foreground offer.
+// The same control action as a long press leaves ordinary focused buttons alone.
+fn phone_menu_event(f: Front, typing: u32, focus: ui.Id, waiting: bool, ev: ui.engine.HostEvent) -> Option<ui.engine.HostEvent> {
+    if ev.kind == ui.engine.EV_A11Y_ACTION && ev.mods == ui.engine.A11Y_ACT_SHOW_MENU { return .Some(ev) }
+    if ev.kind != ui.engine.EV_KEY || ev.a != ui.engine.HOST_KEY_F10 || ev.mods != 2u32 { return .None }
+    if waiting || focus.is_none() || !phone_find(f, typing) { return .None }
+    .Some(row_action(focus.bits, ev.t_ns))
+}
+
 fn held(mut d: Droid, at: Finger, now: u64) needs { app.phone.Java, ui.WindowHost } {
     if d.front.presence != .Visible || d.front.paste.is_some() || d.front.s.items.rows.menu.is_some() { return }
     let .Some((key, generation)) = at.owner else { return }
@@ -210,10 +226,7 @@ fn held(mut d: Droid, at: Finger, now: u64) needs { app.phone.Java, ui.WindowHos
     if !d.front.s.row_accessible() { return }
     // Invoke only a row with a menu action. An ordinary control gets
     // no extra pointer events while waiting for the original release.
-    let e = ui.engine.HostEvent {
-        kind: ui.engine.EV_A11Y_ACTION, mods: ui.engine.A11Y_ACT_SHOW_MENU
-        a: key.to_u32().to_i32(), b: (key >> 32u64).to_u32().to_i32(), t_ns: now
-    }
+    let e = row_action(key, now)
     ui.android.route_text_with(mut d.view.inner.window, mut d.front, e, [], picture_of, heard)
     if d.front.s.items.rows.menu.is_none() { return }
     ui.android.route_text_with(mut d.view.inner.window, mut d.front, ui.engine.HostEvent { kind: ui.engine.EV_BLUR, mods: ui.engine.BLUR_POINTER, a: 0, b: 0, t_ns: now }, [], picture_of, heard)
@@ -367,6 +380,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         }
         if ev.kind == ui.engine.EV_BLUR || ev.kind == ui.engine.EV_DOWN { stop_pinch(mut d.front.s) }
         if person_input(d.front.presence, ev) { d.front.touched = app.phone.since_start_ms() }
+        let menu = phone_menu_event(d.front, typing_now(d), d.view.inner.window.eph.focus, d.layout_pending || d.front.sized, ev)
         if !phone_layout_blocks(d.front.presence == .Visible, d.layout_pending, ev) && !paste_event(mut d, ev) {
             let start = d.front.finger
             phone_touch_focus(mut d.front, ev.kind, d.view.inner.window.eph.focus)
@@ -379,14 +393,14 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             } else if ev.kind == ui.engine.EV_UP || ev.kind == ui.engine.EV_MOVE || ev.kind == ui.engine.EV_SCROLL || ev.kind == ui.engine.EV_BLUR || ev.kind == ui.android.EV_PINCH { d.front.finger = .None }
             if ev.kind == ui.android.EV_PINCH && (d.front.s.sheet is .Items { sheet: .Gallery { .. } } || !d.front.s.items.preview.key.is_empty()) {
                 if preview_pinch(mut d.front, d.view.inner.window, ev, text) { d.view.inner.window.invalidate() }
-            } else if ev.kind == ui.engine.EV_A11Y_ACTION && ev.mods == ui.engine.A11Y_ACT_SHOW_MENU {
+            } else if menu is .Some(show) {
                 // A menu action has a control id and no touch coordinates.
                 // Only a control in the foreground list can open a menu.
                 d.front.finger = .None
                 if d.front.presence == .Visible && d.front.paste.is_none() && d.front.s.row_accessible() {
-                    if d.view.inner.window.rect_of(ui.engine.a11y_event_id(ev)) is .Some(r) {
+                    if d.view.inner.window.rect_of(ui.engine.a11y_event_id(show)) is .Some(r) {
                         d.front.s.position_menu(r.x + r.w / 2.0 - d.front.edge.left, r.y + r.h / 2.0 - d.front.edge.top)
-                        ui.android.route_text_with(mut d.view.inner.window, mut d.front, ev, text, picture_of, heard)
+                        ui.android.route_text_with(mut d.view.inner.window, mut d.front, show, text, picture_of, heard)
                     }
                 }
             } else { ui.android.route_text_with(mut d.view.inner.window, mut d.front, ev, text, picture_of, heard) }

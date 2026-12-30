@@ -2,20 +2,28 @@
 
 ## 2026-12-30 Files and input update on patched 0.0.25
 
-The Android phone build on 0.0.25 now pins `8b57a6ae` in
+The Android phone build on 0.0.25 now pins `d82335cf` in
 [`toolkit.sh`](../../android/ui_shell/toolkit.sh). The standalone Wear
 fixture still pins `8b779f47` in its
-[view workspace](../../watch/view/workspace.sh). The earlier phone
-checks below used `e988eb06`. All Linux fixtures use synthetic records
+[view workspace](../../watch/view/workspace.sh). Earlier checks used
+`e988eb06` and `8b57a6ae`. All Linux fixtures use synthetic records
 and recording hosts. They do not establish device or release readiness.
 
 | Change | Evidence | Outstanding |
 | --- | --- | --- |
+| Hardware row menu, Android toolkit `d82335cf` | Shift+F10 sends the focused control’s existing menu action. The JVM test checks modifiers, composition, focus changes, cancelled and repeated keys. Blood Back and shortcut tests passed 9/9, gestures 23/23 and file actions 11/11. | Verify placement, scrolling, dismissal and focus on a phone with an external keyboard. |
 | Files and folder search, `8b77712b` | Listings with over 500 folders or over 500 files now have Back and Next at both ends. The state check covered 36 list shapes, stale events and refresh. A 240 × 320 Blood Scene navigated three pages in both directions with 501 stand-in folders and 500 stand-in files. | Exercise long real-device lists, including touch, keyboard, row menus, rotation and search. |
 | Preview recovery, `1f92f42e` and `de836475` | A failed image or PDF page can be requested again in place. The preview and Back fixtures passed 20 and 8 cases. The phone warning wrapped at 128, 240 and 310 points. Replacement, late failure, cancellation and export responses passed with a recording host. | Confirm image uploads, provider failures and interruption on devices. |
 | Shared files in locked Get, `66fc261b` | Android offers Save… through the existing document picker. The file-action fixture passed 10 cases, including a blocked stale Open and disabled Save while busy or away. | In-app preview on this locked card remains unavailable. The ordinary unlocked viewer requires an open library. |
 | Forward Delete, `b4f19946` | The focused Scene edited an ordinary field at a multibyte character boundary and ignored Delete at the end. SDK 36 checked the Java host, 45 form cases, 9 JNI registrations, 6 callbacks and 145 symbols. | Check a physical keyboard and composition with an Android IME. |
 | Standalone Wear, `ddeaf384` | A malformed local display record now shows Ready with revision zero. Four Blood parser and lifecycle cases passed with a mock surface, plus 27 JVM checks. | Device rendering and the separate paired host remain unverified. This fixture performs no live approval. |
+
+The shortcut uses a control ID inside the app. Neither the phone nor the
+AutoFill sheet opts in to publishing a virtual reader tree. On API 34 and
+later, Android marks the Blood view and its children as sensitive before
+the initial snapshot. The toolkit can also mark virtual nodes and events
+when a host opts in. The recording host checked the order on API 31–36.
+Decision 55 still limits reader access. TalkBack on hardware remains open.
 
 For the focused phone checks use a fresh Android workspace `W` from
 [the phone build instructions](../../android/ui_shell/README.md). The
