@@ -65,7 +65,10 @@ Description: $says
  The Vulti desktop app on the Blood core. For test vaults alone: nobody has read its cryptography yet.
 C
 install -m 0755 "$f/after-install" "$r/DEBIAN/postinst"; install -m 0755 "$f/before-remove" "$r/DEBIAN/prerm"; install -m 0755 "$f/after-remove" "$r/DEBIAN/postrm"
-fakeroot dpkg-deb --root-owner-group -Zxz -b "$r" "$out/${name}_$version-1_$arch.deb" > /dev/null
+fakeroot dpkg-deb --root-owner-group -Zxz -b "$r" "$t/plain.deb" > /dev/null
+# xz's filter for x86 code, which dpkg-deb has no switch for and every dpkg reads, makes the package a sixteenth smaller. The order of the three parts is the format's.
+case $arch in amd64) bcj=--x86 ;; arm64) bcj= ;; esac
+(mkdir "$t/deb"; cd "$t/deb"; ar x "$t/plain.deb"; xz -dc data.tar.xz | xz ${bcj:+"$bcj"} --lzma2=preset=9e,dict=16MiB --check=crc64 -c > d; mv d data.tar.xz; rm -f "$out/${name}_$version-1_$arch.deb"; ar rcD "$out/${name}_$version-1_$arch.deb" debian-binary control.tar.xz data.tar.xz)
 rm -rf "$r/DEBIAN"
 cat > "$t/$name.spec" <<S
 Name: $name
