@@ -11,7 +11,7 @@ fn lock(mut w: app.walk.Walk, way: Way) needs { app.device.Disk, app.device.Keys
     match way {
         .No => ()
         .Pressed => w.send(.Lock)
-        .Idle => { w.s.synced_at = 0; w.s.check_idle(app.autolock.AFTER + 1) }
+        .Idle => { w.s.synced_at = 0; w.s.opened_at = 0; w.s.check_idle(app.autolock.AFTER + 1) }
         .Sleep => {
             let told = std.sync.Shared.new_mutex<app.jobs_tests.Told>(app.jobs_tests.Told { events: [ui_shell.lock_on.Event.Sleep] })
             defer std.sync.Shared.release_mutex<app.jobs_tests.Told>(move told)
