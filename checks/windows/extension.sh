@@ -1,27 +1,19 @@
 #!/bin/sh
-# Unsigned synthetic extension staging, without an installed browser or NSIS.
+# The browser extension as windows/pkg/extension.sh lays it for the installer, without a browser or NSIS: it is this app's own, nothing is put over what is
+# there, and own.py's check, by which extension.sh stands or falls, finds each of these damaged copies. The source is blood/ext/browser whatever is said.
 set -eu
-here=$(cd "$(dirname "$0")" && pwd)
-stage=$here/../../windows/pkg/extension.sh
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-src="$tmp/input assets"
-mkdir "$src"
-# Of the version that blood/ext/browser has: own.py takes another one's files from there.
-v=$(sed -n 's/^ *"version": "\(.*\)",$/\1/p' "$here/../../blood/ext/browser/manifest.json")
-printf '{"manifest_version":3,"name":"Test","version":"%s"}\n' "$v" >"$src/manifest.json"
-printf '%s\n' 'const NATIVE_HOST = "com.vulti.host";' >"$src/background.js"
-sh "$stage" "$src" "$tmp/output assets"
-test -s "$tmp/output assets/manifest.json"
-test -s "$tmp/output assets/background.js"
-reject() {
-    if sh "$stage" "$src" "$tmp/rejected" 2>"$tmp/log"; then echo "accepted $1" >&2; exit 1; fi
-    grep -q '^extension:' "$tmp/log"
-    test ! -e "$tmp/rejected"
+here=$(cd "$(dirname "$0")" && pwd); root=$here/../..; stage=$root/windows/pkg/extension.sh own=$root/mac/ui-shell/extension/own.py
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+sh "$stage" "$root/blood/ext/browser" "$tmp/output assets"
+for f in manifest.json background.js content.js popup.html; do test -s "$tmp/output assets/$f"; done
+if sh "$stage" "$root/blood/ext/browser" "$tmp/output assets" 2> "$tmp/log"; then echo "laid over what was there" >&2; exit 1; fi
+broken() { # WHAT, then a command run in the copy
+    rm -rf "$tmp/app"; mkdir "$tmp/app"; cp -R "$tmp/output assets" "$tmp/app/BrowserExtension"; w=$1; shift
+    python3 "$own" check "$tmp/app" > /dev/null || { echo "the good copy is refused" >&2; exit 1; }
+    (cd "$tmp/app/BrowserExtension" && sh -c "$1"); if python3 "$own" check "$tmp/app" > "$tmp/log" 2>&1; then echo "accepted $w" >&2; exit 1; fi
 }
-printf '%s\n' 'com.vulti.host' >"$src/nested.txt"
-reject "stale host in another file"
-printf '%s\n' 'example' >"$src/nested.txt"
-printf '%s\n' 'const NATIVE_HOST = "another";' >>"$src/background.js"
-reject "multiple host assignments"
+broken "the released app's host in another file" 'echo com.vulti.host > nested.txt'
+broken "another host" 'sed -i.was "s/^const NATIVE_HOST = .*/const NATIVE_HOST = \"another\";/" background.js && rm background.js.was'
+broken "another key" 'sed -i.was "s/\"key\": \"MII/\"key\": \"MIX/" manifest.json && rm manifest.json.was'
+broken "no manifest" 'rm manifest.json'
 echo "Windows extension staging checks passed"

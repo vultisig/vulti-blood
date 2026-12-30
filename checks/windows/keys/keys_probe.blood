@@ -9,6 +9,31 @@ fn say(t: str) needs { std.sys.Stdio } { app.say(t) }
 struct Tally { good: u64 = 0, bad: u64 = 0 }
 fn Tally.ok(mut t: Tally, what: str, is: bool) needs { std.sys.Stdio } { if is { t.good += 1; say("ok   $what") } else { t.bad += 1; say("FAIL $what") } }
 
+/// The public halves of both keys that lie in the software store under these names; "" where one is not there.
+fn halves(n: app.keys_win.Names) -> Vec<u8> needs { app.keys_win.Cng } {
+    let out: Vec<u8> = []
+    for x in [(n.device.clone(), 0u32), (n.identity.clone(), 1u32)] {
+        let why: [i32; 1] = [0]
+        let p: [u8; 65] = [0; 65]
+        let k = app.keys_win.Cng.key(x.1, 1, 0, std.bytes.of_str(x.0), mut why)
+        if k == 0 { return [] }
+        if app.keys_win.Cng.public(k, mut p) == 1 { out.push_bytes(p) }
+        app.keys_win.Cng.end(k, 0)
+    }
+    out
+}
+/// Takes both away. False where one was not there, or is there still.
+fn gone(n: app.keys_win.Names) -> bool needs { app.keys_win.Cng } {
+    let all = true
+    for x in [(n.device.clone(), 0u32), (n.identity.clone(), 1u32)] {
+        let why: [i32; 1] = [0]
+        let k = app.keys_win.Cng.key(x.1, 1, 0, std.bytes.of_str(x.0), mut why)
+        if k == 0 { all = false; continue }
+        app.keys_win.Cng.end(k, 1)
+        if app.keys_win.Cng.key(x.1, 1, 0, std.bytes.of_str(x.0), mut why) != 0 { all = false }
+    }
+    all
+}
 /// `begin` as a new start of the app has it.
 fn begun(names: app.keys_win.Names, vault_here: bool) -> app.device.Loaded needs { std.sys.Fs, std.os.Libc, app.keys_win.Cng, key_shares.Vc } {
     let fresh = std.sync.Shared.new_mutex<app.keys_win.All>(app.keys_win.All {})
@@ -109,6 +134,15 @@ pub fn run(what: str, folder: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.
             t.ok("a vault whose quick key is gone is told so, and that alone", begun(names, true) == (app.device.Loaded.Lost { missing: [app.device.QUICK_LOST.clone()] }))
             t.ok("and none is made in its place", quick != 0 && app.keys_win.Cng.key(0, 1, 0, std.bytes.of_str(names.device), mut why) == 0 && why[0] == 0)
             t.ok("with no vault there is a new one", begun(names, false) == .Ready && begun(names, true) == .Ready)
+            // Two apps of one account, by their ids: neither sees the other's keys, nor loses its own with them.
+            let (here, there) = (app.keys_win.Names.of("org.vulti.blood.port-test", "$folder/here"), app.keys_win.Names.of("org.vulti.blood.port-test.screens", "$folder/there"))
+            t.ok("two apps of one account each make their own", begun(here, false) == .Ready && begun(there, false) == .Ready)
+            let (one, two) = (halves(here), halves(there))
+            t.ok("and no key of one is the other's", one.len() == 130 && two.len() == 130 && !std.bytes.eq(one[0..65], two[0..65]) && !std.bytes.eq(one[65..130], two[65..130]))
+            t.ok("the one's are taken away", gone(here))
+            t.ok("the one says so over a vault", begun(here, true) == (app.device.Loaded.Lost { missing: [app.device.QUICK_LOST.clone(), here.identity.clone()] }))
+            t.ok("the other still has both of its own", begun(there, true) == .Ready && halves(there) == two)
+            t.ok("and nothing of this test stays", gone(there))
             for name in ["identity.pq.v1", "identitykey.provider"] {
                 let path = app.keys_win.place(names.folder, name)
                 let was = try { std.sys.Fs.read(path)? } catch { _ => [] }
