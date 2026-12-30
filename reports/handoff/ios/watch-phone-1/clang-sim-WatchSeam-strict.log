@@ -1,0 +1,4 @@
+/Users/dev/Dev/Vulti/vulti-blood-ios-e15b/ios/ui_shell/WatchSeam.m:116:21: warning: implicit conversion from nullable pointer 'NSData * _Nullable' to non-nullable pointer type 'NSData * _Nonnull' [-Wnullable-to-nonnull-conversion]
+  116 |     [all appendData:[UIDevice.currentDevice.name dataUsingEncoding:NSUTF8StringEncoding]];
+      |                     ^
+1 warning generated.
