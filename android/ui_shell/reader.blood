@@ -1,0 +1,43 @@
+// What TalkBack reads: the names and roles that the shared screens give for a Mac's reader, as the toolkit writes them for BloodView.
+namespace app
+
+struct Reader {
+    on: bool = false
+    /// Android works on the frame and asks for no tree until it says so.
+    late: bool = false
+    stale: bool = false
+    /// Account names stand in it: wiped as it goes.
+    tree: Vec<u8> = []
+}
+
+fn Reader.forget(mut r: Reader) { r.tree.zeroize(); r.tree = []; r.stale = r.on }
+
+/// Whether the event was a reader's own; what it presses comes as an ordinary press.
+fn Reader.heard<M>(mut r: Reader, mut view: ui.android.Surface<M>, ev: ui.engine.HostEvent, clear: bool) -> bool {
+    if ev.kind == ui.android.EV_ACCESS {
+        r.on = view.reader_enabled(ev)
+        r.late = r.on && ev.b != 0
+        if !r.late { r.forget() }
+        return true
+    }
+    if ev.kind == ui.android.EV_ACCESS_ACTION {
+        if clear && view.scroll_page(ev) { view.inner.window.invalidate() }
+        return true
+    }
+    false
+}
+
+/// Android asks for the length first, then for the bytes. The tree is made then and not at each frame: it asks ten times a second at most.
+/// Away or closed, the app says nothing.
+fn Reader.say<M>(mut r: Reader, view: ui.android.Surface<M>, shown: bool) -> Vec<u8> {
+    if !r.on || !shown { r.forget(); return [] }
+    if r.stale && !r.late { r.tree.zeroize(); r.tree = view.project_reader([]); r.stale = false }
+    r.tree.clone()
+}
+
+/// How long the tree is, and the tree itself where there is room for all of it.
+fn hand_over(move tree: Vec<u8>, mut out: [u8]) -> u64 {
+    defer tree.zeroize()
+    if tree.len() <= out.len() { let _ = std.slice.copy_bytes(mut out, tree) }
+    tree.len()
+}

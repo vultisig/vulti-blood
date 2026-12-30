@@ -1,0 +1,75 @@
+--- a/app.blood
++++ b/app.blood
+@@ -56,6 +56,17 @@
+     priv items: Vec<ui.Effect<Msg>> = []
+     /// Set by the toolkit before each `update`; read it with `Cmds.now_ns`.
+     now: u64 = 0u64
++    down_point: Option<(f32, f32)> = .None
++    down_time: u64 = 0
++    pressed_control: ui.Id = ui.Id.none()
++    /// True only for the immediate enabled control action from a key or accessibility press.
++    key_activation: bool = false
++}
++
++/// The last pointer down in this scene, in window points. Keyboard
++/// navigation and delayed work use a centered transition instead.
++pub fn Cmds.tap_origin<Msg>(c: ui.Cmds<Msg>) -> Option<(f32, f32)> {
++    if c.now >= c.down_time && c.now - c.down_time < 850000000 { c.down_point } else { .None }
+ }
+ 
+ /// The time of the frame that this message leads to, on the clock `View.now_ns` gives `draw`:
+--- a/step.blood
++++ b/step.blood
+@@ -1974,6 +1974,11 @@
+     }
+ }
+ 
++fn remember_down<Msg>(mut w: ui.Scene<Msg>, point: Option<(f32, f32)>) {
++    w.cmd_buf.down_point = point
++    w.cmd_buf.down_time = w.now_ns
++}
++
+ /// Internal to `pkg/ui`: marks a rebuild and takes the reusable `Cmds` sink before calling `on`.
+ fn dispatch_prepare<Msg>(mut w: ui.Scene<Msg>) -> ui.Cmds<Msg> {
+     w.hover_only_paint = false
+@@ -1981,6 +1986,7 @@
+     let sink = move w.cmd_buf
+     w.cmd_buf = ui.Cmds.new<Msg>()
+     sink.now = w.now_ns
++    sink.pressed_control = w.eph.press
+     sink
+ }
+ 
+@@ -1992,6 +1998,7 @@
+ 
+ /// Internal to `pkg/ui`: moves `sink`'s effects onto `w.cmd_pending` and returns `sink` to `w`.
+ pub fn dispatch_enqueue<Msg>(mut w: ui.Scene<Msg>, move sink: ui.Cmds<Msg>) {
++    sink.key_activation = false
+     drain_sink(mut sink, mut w.cmd_pending)
+     w.cmd_buf = move sink
+ }
+@@ -3328,6 +3335,8 @@
+     }
+     drop_stashed(mut w)
+     w.input_pending_msg.clear()
++    if ev is ui.Input.Down { x, y } { ui.remember_down(mut w, .Some((x, y))) }
++    if ev is ui.Input.Key { .. } { ui.remember_down(mut w, .None) }
+     w.input_pending_grip = .None
+     if ev is ui.Input.Key { .. } { w.key_handled = false }
+     w.key_repeats = meta.repeat
+@@ -4631,6 +4640,7 @@
+                     // Held down, it would press what the focus has come to since: a sheet's button closes it, and the one under it opens it again.
+                     if w.key_repeats { w.key_handled = true; return (.Idle, .Done) }
+                     if take_pick_msg(mut w, p, .Primary) is .Some(msg) {
++                        w.cmd_buf.key_activation = true
+                         let _ = w.eph.press_to(ui.Id.none())
+                         return (.Idle, .Send { msg: move msg })
+                     }
+@@ -5189,6 +5199,7 @@
+             let act: InputAction<Msg> = if w.control(id) is .Some(p) {
+                 match take_pick_msg(mut w, p, .Primary) {
+                     .Some(msg) => {
++                        w.cmd_buf.key_activation = true
+                         let _ = w.eph.press_to(ui.Id.none())
+                         .Send { msg: move msg }
+                     }
