@@ -66,4 +66,14 @@ if look "the program" env -u BLOOD_JOBS blood build app.main --release --symbols
     if look "walk.sh" "$here/walk.sh" "$ws.eye" "$ws.eye.walk"; then look "steps.py" python3 "$here/../ui_secure/app/steps.py" "$ws.eye" "$ws.eye.walk" || :; look "pasted.py" python3 "$here/pasted.py" "$ws.eye" "$ws.eye.walk" || :; look "never.py" python3 "$here/never.py" "$ws.eye" "$ws.eye.walk" || :; look "files_tell.py" python3 "$here/../ui_secure/app/files_tell.py" "$ws.eye" "$ws.eye.walk" || :; fi
 fi
 rm -rf "$ws.eye" "$ws.eye.devices" "$ws.eye.walk"
+# The iPhone's own entry, worked by its scripts without a screen: a vault is made with its picture alone, and opened again (ios/ui_shell/check/walk.sh; five
+# minutes, with the 0.0.25 compiler that next.sh builds once). It says nothing of UIKit, the sheets or the Keychain.
+R=${VB_NEXT:-$HOME/.cache/vulti-blood-0.0.25}; ios=$here/../../ios/ui_shell
+iphone() {
+    [ -x "$R/app-check-bin/blood" ] || { echo "no 0.0.25 compiler in $R: next.sh builds it, once"; return 1; }
+    ( unset BLOOD_JOBS BLOOD_DB; export PATH="$R/app-check-bin:$PATH" BLOOD_STD_STORE="$R/app-check-std" BLOOD_CACHE_DIR="$R/use/iphone"
+      sh "$ios/check/types.sh" "$ws.iphone" && sh "$ios/check/walk.sh" "$ws.iphone" "$ws.iphone.walk" "$ios/scripts/first.txt" "$ios/scripts/again.txt" ) || return 1
+    echo "made and opened again; no UIKit, no Keychain"
+}
+rm -rf "$ws.iphone" "$ws.iphone.walk"; look "the iPhone's entry" iphone || :; rm -rf "$ws.iphone" "$ws.iphone.walk"
 exit $end
