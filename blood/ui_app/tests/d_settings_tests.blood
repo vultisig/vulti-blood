@@ -15,7 +15,7 @@ fn none() -> app.help.Leaf { app.help.Leaf { title: "", intro: [], updated: "", 
 
 test "help.json is read whole or not at all; a kind of block that is new is left out" {
     let d = doc()
-    assert d.subjects.len() == 3 && d.subjects[0].use_.len() == 3 && d.subjects[0].tech.len() == 2 && d.privacy.note == "A **note**." && d.terms.note.is_empty()
+    assert d.subjects.len() == 4 && d.subjects[3].id == app.components.ID && d.subjects[0].use_.len() == 3 && d.subjects[0].tech.len() == 2 && d.privacy.note == "A **note**." && d.terms.note.is_empty()
     assert d.subjects[0].use_[0] is .List { items, numbered } && numbered && items.len() == 2
     assert d.subjects[0].use_[2] is .Table { head, rows } && head.len() == 3 && rows[1].len() == 2
     for wrong in ["", "[]", "{}", HELP.replace("\"v\":1", "\"v\":2"), HELP.replace("\"title\":\"Names\",", ""), HELP.replace("\"intro\":[\"Terms.\"]", "\"intro\":\"Terms.\""), HELP[0..HELP.len() - 1].clone(), HELP.replace("\"ul\":[\"a\",\"b\"]", "\"ul\":[\"a\",1]")] {

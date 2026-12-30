@@ -1,0 +1,6 @@
+Package {
+    name: "vstd"
+    version: "0.0.1"
+    // std.crypto's own functions, exported for run.py. TESTS ONLY.
+    ffi: Ffi { symbols: ["vstd_*"] }
+}

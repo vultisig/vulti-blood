@@ -40,7 +40,8 @@ pub fn code_png(text: str) -> Option<Vec<u8>> {
     let link = pairing.qr_link(text)
     defer std.text.zeroize(mut link)
     let q = app.qr.encode(link)?
-    png_of(q.pixels(8))
+    defer q.wipe()
+    png_owned(q.pixels(8))
 }
 
 pub fn png_of(p: app.keys.Pixels) -> Option<Vec<u8>> {

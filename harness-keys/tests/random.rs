@@ -155,6 +155,7 @@ struct DlInfo {
 extern "C" {
     fn getentropy(buf: *mut c_void, len: usize) -> c_int;
     fn dladdr(addr: *const c_void, info: *mut DlInfo) -> c_int;
+    #[cfg_attr(target_os = "linux", link_name = "__errno_location")]
     fn __error() -> *mut c_int;
 }
 

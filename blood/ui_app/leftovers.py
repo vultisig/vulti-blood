@@ -86,7 +86,7 @@ missed = [k for k in FIND if not any(f[k] for f in once) and k != "its bytes"]  
 if missed: sys.exit("the search does not find what is there: " + ", ".join(missed))
 bad = 0
 # The note is written in again, and stands under a sheet when it locks.
-NOTE = "press\tFiles\npress\tslow heron\nsleep\t1\nread\npress\tLink\nsleep\t1\nread\n"
+NOTE = "press\tFiles\npress\tslow heron\nsleep\t1\nread\npress\tBold\nsleep\t1\nread\npress\tMore\npress\tMove to\nsleep\t1\ntree\n"
 for name, what in [("locked, only opened", ""), ("locked, a note under a sheet", NOTE), ("locked, page, Reveal, form", LOOK % ""), ("locked, and copied", LOOK % COPY), ("locked, a login saved again", SAVED + "sleep\t1\nopenentry\tamber.example\nnav\tback\n"), ("locked right after Save", SAVED),
                    ("locked, after what the browser asked", ask("query", "find", "code", "save", "edit"))] + [(f"locked, then the browser's {n}", (n,)) for n in ASKS]:
     after, what = (ask(*what), "") if isinstance(what, tuple) else ("", what)

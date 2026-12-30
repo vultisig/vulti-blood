@@ -148,6 +148,15 @@ pub fn Stay.sending(mut s: Stay, all: u64, gone: u64, now: std.time.Instant) {
 /// connection is dead, and `lost` is right.
 pub fn Stay.check(mut s: Stay, now: std.time.Instant) -> Option<[u8; 8]> { if s.stage is .Up { .Some(ask(mut s, ns_of(now))) } else { .None } }
 
+/// The network may be another, and there is no connection: dials now and not after the delay. iroh waits the delay out, up to half a
+/// minute in which the new network would do.
+pub fn Stay.hurry(mut s: Stay, now: std.time.Instant) {
+    if s.stage is .Waiting {
+        s.until = std.num.min<i64>(s.until, ns_of(now))
+        s.delay = 0
+    }
+}
+
 /// The connection ended, or none came about. After one on which the relay had answered it is dialled at once, else after a delay,
 /// which doubles each time and has up to as much again added by chance.
 pub fn Stay.lost(mut s: Stay, now: std.time.Instant) {

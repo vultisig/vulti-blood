@@ -85,6 +85,8 @@ pub struct Adding {
     parts: Vec<Vec<u8>> = []
     // Negotiated only on the authenticated link to a new device.
     blocks: bool = false
+    /// The host restores a backup, and has written nothing yet.
+    strict: bool = false
     /// Continue a three-device restore over the first authenticated connection.
     continue_three: bool = false
     part_at: u64 = 0
@@ -481,6 +483,8 @@ fn Adding.send_vault(mut a: Adding) needs { app.link.Link } fails { app.call.Fau
     let v = app.link.message("vault")
     v.bytes("vault", app.stored.blob_of_vault(a.stored.vault)?)
     if !a.decoy.is_empty() { v.bytes("decoy", a.decoy) }
+    // This vault is on no disk yet: it is written once the new device has said that it saved.
+    if a.recovering { v.yes("restore") }
     a.sides[last].ch.send(move v)?
     a.step = .NewSaves
 }
@@ -849,6 +853,7 @@ fn Adding.new_records(mut a: Adding, m: app.link.In, now: u64) needs { app.devic
     want(m, "vault")?
     if !a.partial.is_empty() { fail say("Incomplete vault transfer") }
     if a.received is .Some(n) { if n.0 != n.1 { fail say("Incomplete vault transfer") } }
+    a.strict = m.yes("restore")
     let v = app.stored.vault_from(m.bytes("vault")?)?
     let decoy: u64 = 0
     defer app.call.end(decoy)
@@ -912,9 +917,11 @@ fn Adding.keep_new(mut a: Adding, v: u64, decoy: u64) needs { app.device.Disk, k
     a.stored.share = std.mem.replace(mut a.share, 0)
     a.stored.log = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
     for p in a.parts {
-        // An importing host waits for saved before committing. Never acknowledge
-        // a record set that did not apply completely on the new device.
-        let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(a.stored.log, a.stored.vault, p, mut out))?
+        try { let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(a.stored.log, a.stored.vault, p, mut out))? } catch {
+            // A part that does not go in is left out: the next link brings what is missing (AddDevice.swift:534). But a host that restores a backup
+            // waits for this device's word before it writes anything: to it nothing is said to be saved that is not.
+            e => { if a.strict { fail e } }
+        }
     }
     a.parts = []
     for j in a.joined { if j.0 != a.me && j.1 != app.setup.FALLBACK { a.stored.call_it(j.0, j.1) } }

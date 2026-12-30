@@ -10,6 +10,14 @@ Whether they stay is the owner's.
 | `restore_vault` | step `InviteCheck` | The device that has the vault, only if that key is its vault's own | `vault`: the vault's name |
 | `help_done` | `screens/d_help.blood` (`help_message`) | A device of the vault, in each automatic sync and when a help sheet was read | `topics`: names of help sheets, of ten known ones |
 
+Added on 30 December up to `1101dbe5`, past the gate:
+
+| What | Where | What is in it |
+|---|---|---|
+| `message_piece` | `core/link.blood`, `Channel.send_whole` | A message of over 700,000 bytes in pieces of 256 KiB, each sealed by itself: `at`, `size`, `data`; 32 MiB at most. **Not agreed first**: a released device passes it over |
+| `blob_have` | `core/auto.blood`, `offer_files` | `ids`: the files that this device has of the vault, to a device of the roster, also while locked; at most 4,096 |
+| `log_blocks_v1`, `restore_three_v1` | `core/adding.blood`, fields of `confirmed` and `done` | Agreed: the vault's log in blocks of 16 KiB with an acknowledgement for each four; a restore onto three devices goes on over the first session |
+
 **What is different from Add device.** There the vault's device shows the code and the new one scans it. Here the new device shows it and the vault's device
 scans it, so the two sides of the handshake are the other way round. From `restore_vault` on it is Add device as it was. The vault's owner has started
 Add device first, on the old devices, and pressed "Scan backup QR"; anywhere else the text is refused with a sentence (`flow.blood`, `answer_code`).

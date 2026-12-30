@@ -74,7 +74,7 @@ pub fn vd_step(w: u64, dev: u32, now_ns: u64, kind: u32, mods: u32, a: i32, b: i
             x.fill = .Some(move s)
         }
     } else if ok && dev == HELP {
-        x.devs[0].step_help(x.canvas, now_ns, kind, mods, a, b)
+        provide { page.Page } { x.devs[0].step_help(x.canvas, now_ns, kind, mods, a, b) }
         if x.devs[0].help is .Some(h) {
             frame_head(h.shell.core.fb, h.text.len(), mut head)
             if h.win.wants_frame_now() { head[7] = 1 }
@@ -129,7 +129,7 @@ fn frame_head(fb: ui.engine.FrameBuffers, text: u64, mut h: [u32]) {
 fn Dev.head(d: Dev, mut h: [u32]) {
     frame_head(d.shell.core.fb, d.text.len(), mut h)
     // 1: a frame now; 2: at a time; 4: something waits; 8: a code ticks; 16: work for the next turn; 32: another device may come.
-    h[7] = (if d.win.wants_frame_now() { 1u32 } else { 0 }) | (if d.waits() { 4u32 } else { 0 }) | (if d.s.ticks() || d.meets() || app.system.box_waits(d.s) { 8u32 } else { 0 }) | (if d.listens() { 32u32 } else { 0 })
+    h[7] = (if d.win.wants_frame_now() || d.s.motion_active() { 1u32 } else { 0 }) | (if d.waits() { 4u32 } else { 0 }) | (if d.s.ticks() || d.meets() || app.system.box_waits(d.s) { 8u32 } else { 0 }) | (if d.listens() { 32u32 } else { 0 })
     if d.win.next_deadline_ns() is .Some(t) { h[7] = h[7] | 2; h[8] = t.to_u32(); h[9] = (t >> 32).to_u32() }
     h[10] = d.fresh.len().to_u32()
     h[11] = d.clip.len().to_u32()

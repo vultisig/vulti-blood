@@ -160,7 +160,8 @@ def line(t, a, n, kind):
         out.append(i + mark + body)
     j = "\n".join(out) + ("\n" if trailing else "")
     first, total = len(out[0]) - len(ls[0]), len(j) - len(block)
-    return s, len(block), j, max(s, a + first), max(0, n + total - first)
+    sel = max(s, a + first)   # and the end goes with the letter it was at
+    return s, len(block), j, sel, max(0, a + n + total - sel)
 
 def link(t, a, n):
     c = t[a:a + n]

@@ -4,7 +4,7 @@ Branch `vulti/ui-0.0.27` in vultisig/blood: the joined 0.0.25 toolkit (`vulti/ui
 `vulti/ui-ios-mac`, the Android reader's mend (48fbf072) and the Windows wipe mend (55f6d229) taken in, then upstream's tag
 v0.0.27 merged by way of the fork's `vulti/all-0.0.27`, 907a23072 and then f26e8fb64. No branch was replaced.
 
-**Head 63b83b6fe,** on the fork's f26e8fb64 (`std.mem.wiping`), with the secure session's codecs for a secret picture (`pkg/image/secret.blood`) and the Linux session's `image.decode_reduced` for pictures of up to 268 million points. The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
+**Head 518400d1d,** on the fork's f26e8fb64 (`std.mem.wiping`), with the secure session's codecs for a secret picture (`pkg/image/secret.blood`) and the Linux session's `image.decode_reduced` for pictures of up to 268 million points. The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
 where the processor draws), the Windows session's test of the drops, three more of Android's own role names, and the secrets session's change: the phone hosts log a trap's number, not its text,
 and Android's View host exits without a crash record; and the phones forget what was drawn, Android a secret as soon as it is hidden. The suite is green on Linux, frames are faster than on e83a66ea, no wipe is lost.
 It has not run on a Mac, on Windows or on a screen.
@@ -102,6 +102,14 @@ The buffers by which pixels go to the GPU are wiped too: while a secret is shown
 hides it, and a lock, wait for that. A frame without any text now takes the secret from the texture as well. Each of the five parts of
 this, taken out alone, turns a test red. Not compiled with the NDK here.
 
+**A lock, and the unused parts of a `Style`:** what lay on the stack where a style was made stays in the bytes of its empty optional parts, a
+user name for one. `forget_drawn` makes the tables of styles anew and zeroes the old ones (the secrets session's find). As it came, it also
+did so when a window closed, where nothing may be allocated: an app would have stopped at each window it closed. A closed window's
+tables are now zeroed and freed, with a test.
+
+**From outside:** a message sent from outside the tree can focus a field of the page that it brings (the Android session's; iOS has it too).
+On Linux `blood_linux_open_in_firefox` opens Firefox's own pages.
+
 ## Checked
 
 With the compiler built here from f26e8fb64 (SHA-256 `ac131dc785dd3676c907c3597297b7383aa8f086d9dbef1becd260f29cffbaf4`, the one announced;
@@ -109,17 +117,16 @@ built inside the toolkit's own tree it differs in one 256-byte identity stamp, a
 
 | What | Result |
 |---|---|
-| `pkg/ui`, whole suite in four parts | 2,473 run, 2,471 pass, 2 fail, 2 skipped |
+| `pkg/ui`, whole suite in four parts | 2,476 run on the head, 2,474 pass, 2 fail, 2 skipped |
 | `pkg/image`, `pkg/motion` | 486 of 486, 51 of 51 |
-| On the head, after two last changes that touch `pkg/image` alone | `pkg/image` and the toolkit's tests that use it (30 of 30); the whole suite ran before them, on b9a961d94 |
 | `tools/ui-frames`, its scenes | 5 of 5 |
 | `apps/bdu`, `apps/bpm`, `apps/bterm`, `pkg/terminal`, which use the toolkit | check |
 | Linux's window host with Wayland, X11 and xkbcommon | compiles, no warning (`-Wall -Wextra`) |
 | Broken copies (`mac/ui-probes/render/broken.py`): one line broken at a time | 136 of 136 noticed by a test; 3 for our dropped line pitch taken out |
 | Tests of either parent that are gone | none but the renamed ones and two of our Mac line pitch |
 
-The second to fail is a speed test: a key in a note of 100,000 bytes in less than 1 ms, in an unoptimised build. It failed once, beside the
-rest of the suite. Alone it passes five times of five, at 0.74 ms; before the last commits it was 0.73 ms.
+The second to fail is a speed test: a key in a note of 100,000 bytes in less than 1 ms, in an unoptimised build. It failed in two of eight runs of the
+whole suite, beside the rest. Alone it passes each time, at 0.74 ms; before the last commits it was 0.73 ms.
 
 The other one reads the shaders with C23's `#embed`, which clang 18 of this place does not know.
 

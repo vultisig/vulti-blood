@@ -1,0 +1,97 @@
+mldsa
+compiler  blood 0.0.22 (#22a8a91f, store vintage #97d9c993), sha256 00ef5d447d5caaf6ee633e00cf645aeb4904c7fd9f0e381145721d99067bfc88
+sources   4d8d31ec1677906e7e489b86d40847b47dc4a223
+machine   Linux x86_64
+rust      libcrux-ml-dsa 0.0.12
+ML-DSA-keyGen-FIPS204 tg  2 key generation: Blood: 25/25 cases, 50 comparisons
+ML-DSA-keyGen-FIPS204 tg  2 key generation: libcrux: 25/25 cases, 50 comparisons
+ML-DSA-sigGen-FIPS204 tg  4 pre-hash, external preHash, deterministic: libcrux SHAKE-128: 1/1 cases, 1 comparisons
+ML-DSA-sigGen-FIPS204 tg 16 pre-hash, external preHash, hedged: libcrux SHAKE-128: 2/2 cases, 2 comparisons
+ML-DSA-sigGen-FIPS204 tg  3 signing, external pure, deterministic: Blood: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204 tg  3 signing, external pure, deterministic: libcrux: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204 tg  4 signing, external preHash, deterministic: NOT RUN, 15 cases: HashML-DSA: not in the port, not used by Vulti's core
+ML-DSA-sigGen-FIPS204 tg  9 signing, internal mu, deterministic: NOT RUN, 15 cases: external mu: neither side takes mu
+ML-DSA-sigGen-FIPS204 tg 10 signing, internal message, deterministic: Blood: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204 tg 10 signing, internal message, deterministic: libcrux: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg  6 pre-hash, external preHash, deterministic, seed key: libcrux SHAKE-128: 1/1 cases, 1 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg  8 pre-hash, external preHash, deterministic, expanded key: libcrux SHAKE-128: 1/1 cases, 1 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg 30 pre-hash, external preHash, hedged, seed key: libcrux SHAKE-128: 1/1 cases, 1 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg 32 pre-hash, external preHash, hedged, expanded key: libcrux SHAKE-128: 1/1 cases, 1 comparisons
+ML-DSA-sigVer-FIPS204 tg  4 pre-hash, external preHash: libcrux SHAKE-128: 2/2 cases, 2 comparisons
+pre-hash cases with other hashes, which libcrux does not offer: 96
+TOTAL libcrux SHAKE-128: 9/9 cases, 9 comparisons
+TOTAL not run: 0 cases
+test nist_acvp_libcrux_prehash_shake128 ... ok
+ML-DSA-sigGen-FIPS204 tg 15 signing, external pure, hedged: Blood: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204 tg 15 signing, external pure, hedged: libcrux: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204 tg 16 signing, external preHash, hedged: NOT RUN, 15 cases: HashML-DSA: not in the port, not used by Vulti's core
+ML-DSA-sigGen-FIPS204 tg 21 signing, internal mu, hedged: NOT RUN, 15 cases: external mu: neither side takes mu
+ML-DSA-sigGen-FIPS204 tg 22 signing, internal message, hedged: Blood: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204 tg 22 signing, internal message, hedged: libcrux: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg  5 signing, external pure, deterministic, seed key: Blood: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg  5 signing, external pure, deterministic, seed key: libcrux: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg  6 signing, external preHash, deterministic, seed key: NOT RUN, 15 cases: HashML-DSA: not in the port, not used by Vulti's core
+ML-DSA-sigGen-FIPS204-tr1 tg  7 signing, external pure, deterministic, expanded key: Blood: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg  7 signing, external pure, deterministic, expanded key: libcrux: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg  8 signing, external preHash, deterministic, expanded key: NOT RUN, 15 cases: HashML-DSA: not in the port, not used by Vulti's core
+ML-DSA-sigGen-FIPS204-tr1 tg 17 signing, internal mu, deterministic, seed key: NOT RUN, 15 cases: external mu: neither side takes mu
+ML-DSA-sigGen-FIPS204-tr1 tg 18 signing, internal message, deterministic, seed key: Blood: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg 18 signing, internal message, deterministic, seed key: libcrux: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg 19 signing, internal mu, deterministic, expanded key: NOT RUN, 15 cases: external mu: neither side takes mu
+ML-DSA-sigGen-FIPS204-tr1 tg 20 signing, internal message, deterministic, expanded key: Blood: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg 20 signing, internal message, deterministic, expanded key: libcrux: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg 29 signing, external pure, hedged, seed key: Blood: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg 29 signing, external pure, hedged, seed key: libcrux: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg 30 signing, external preHash, hedged, seed key: NOT RUN, 15 cases: HashML-DSA: not in the port, not used by Vulti's core
+ML-DSA-sigGen-FIPS204-tr1 tg 31 signing, external pure, hedged, expanded key: Blood: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg 31 signing, external pure, hedged, expanded key: libcrux: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg 32 signing, external preHash, hedged, expanded key: NOT RUN, 15 cases: HashML-DSA: not in the port, not used by Vulti's core
+ML-DSA-sigGen-FIPS204-tr1 tg 41 signing, internal mu, hedged, seed key: NOT RUN, 15 cases: external mu: neither side takes mu
+ML-DSA-sigGen-FIPS204-tr1 tg 42 signing, internal message, hedged, seed key: Blood: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg 42 signing, internal message, hedged, seed key: libcrux: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg 43 signing, internal mu, hedged, expanded key: NOT RUN, 15 cases: external mu: neither side takes mu
+ML-DSA-sigGen-FIPS204-tr1 tg 44 signing, internal message, hedged, expanded key: Blood: 15/15 cases, 15 comparisons
+ML-DSA-sigGen-FIPS204-tr1 tg 44 signing, internal message, hedged, expanded key: libcrux: 15/15 cases, 15 comparisons
+ML-DSA-sigVer-FIPS204 tg  3 verification, external pure: Blood: 15/15 cases, 15 comparisons
+ML-DSA-sigVer-FIPS204 tg  3 verification, external pure: libcrux: 15/15 cases, 15 comparisons
+ML-DSA-sigVer-FIPS204 tg  4 verification, external preHash: NOT RUN, 15 cases: HashML-DSA: not in the port, not used by Vulti's core
+ML-DSA-sigVer-FIPS204 tg  9 verification, internal mu: NOT RUN, 15 cases: external mu: neither side takes mu
+ML-DSA-sigVer-FIPS204 tg 10 verification, internal message: Blood: 15/15 cases, 15 comparisons
+ML-DSA-sigVer-FIPS204 tg 10 verification, internal message: libcrux: 15/15 cases, 15 comparisons
+TOTAL Blood: 235/235 cases, 260 comparisons
+TOTAL libcrux: 235/235 cases, 260 comparisons
+TOTAL not run: 210 cases
+test nist_acvp ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+field: cases=150000 comparisons=1914494 mismatches=0
+test field_operations_agree_with_plain_arithmetic ... ok
+long context: cases=500 comparisons=4500 mismatches=0
+test long_contexts_are_refused_by_both ... ok
+transform: cases=2000 comparisons=8000 mismatches=0
+test transform_agrees_with_evaluation_at_the_roots ... ok
+test wrong_lengths_are_refused ... ok
+keygen: cases=50000 comparisons=150000 mismatches=0
+test key_generation_agrees ... ok
+verify: libcrux's answers by code (1 accepted, 2 malformed hint, 3 z out of range, 4 hash mismatch, -2 context too long): {-2: 4253, 1: 3504, 2: 35069, 3: 2835, 4: 54339}
+verify: cases=100000 comparisons=100000 mismatches=0
+test verification_agrees_on_what_was_not_signed ... ok
+sign: cases=50000 comparisons=290000 mismatches=0
+test signing_agrees_and_cross_verifies ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.13s
+8380417 residues, 0 wrong
+test rounding_is_right_on_all_of_its_domain ... ok
+libcrux's answers: {("all of it random", 1): 313, ("one byte of s1, s2", 1): 5937, ("s1, s2 at -11", 1): 313, ("s2 random", 1): 313, ("t0 at -4095", 1): 313, ("t0 at 4096", 1): 313, ("t0 random", 1): 6249, ("the seeds random", 1): 6249}
+any signing key: cases=20000 comparisons=40000 mismatches=0
+test signing_with_any_key ... ok
+libcrux's answers by code: {1: 3322, 2: 16605, 3: 6340, 4: 73733}
+any key, any signature: cases=100000 comparisons=100000 mismatches=0
+test verification_with_any_key_and_signature ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.43s
+test a_hint_count_above_omega_alone ... ok
+210 cases, 7 of a wrong length; answers by code {-2: 5, -1: 7, 1: 79, 2: 10, 3: 52, 4: 57}; by flag {"BoundaryCondition": 75, "IncorrectPublicKeyLength": 4, "IncorrectSignatureLength": 3, "InfinityNormViolation": 52, "InvalidContext": 5, "InvalidHintsEncoding": 9, "InvalidPrivateKey": 2, "InvalidSignature": 49, "ManySteps": 48, "ModifiedSignature": 8, "ValidSignature": 66, "ZeroPublicKey": 51}
+test wycheproof ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test the_lamps_example_key ... ok
+test fixed_inputs_in_the_shapes_the_core_uses ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+pass

@@ -14,18 +14,28 @@ Every package comes from one command, on a clean checkout of the release commit,
 1. **Decide the names**: `identifiers.md` (one page; proposals in its right column) and the version in
    `release/version` (now 27.0, build 1; raise BUILD by one for every package you hand out).
 2. **Register them** (step 1 of each platform below).
-3. **A cryptographer's sign-off**, on `for-the-cryptographer.md` (the coordinator prepares it). Without it the
-   packages still say nothing about being reviewed.
+3. **A cryptographer's sign-off**, on `for-the-cryptographer.md` (the coordinator prepares it). Until you set
+   `VULTI_REVIEWED=yes` in the release environment, every package's texts keep "an experiment, for test vaults".
+   Set it only after the sign-off; nobody else sets it.
 4. **Export compliance** (Apple's question, and US rules for a download): the apps carry their own ChaCha20,
-   P-256/384, ML-KEM, ML-DSA, TLS 1.3, WireGuard. Whether "exempt" holds is counsel's answer; the released app
-   declares `ITSAppUsesNonExemptEncryption = false`. Have the answer before the first upload.
+   P-256/384, ML-KEM, ML-DSA, TLS 1.3, WireGuard. By decision 74 the answer is the released app's:
+   `ITSAppUsesNonExemptEncryption = false` (the file is on `vulti-wip/review-store`, wired into no build yet).
+   Open, yours or counsel's: whether "exempt" still holds for cryptography written in the app's own code.
+   Also from the released app: copyright "© 2026 The Vulti contributors", Apache 2.0. Closed: the BIP-39 word
+   list is MIT (`store-rules.md`).
 5. Put the names in a file of your own, outside the repository, and read it before each build:
 
        export VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood VULTI_HOST_NAME=com.vulti.blood.host
-       export VULTI_TEAM=<team id> VULTI_ANDROID_ID=org.vulti.blood VULTI_FIREFOX_ID=vulti-blood@vulti.app
-       export VULTI_CHROME_ID=<from step B2> VULTI_EDGE_ID=<from step B2> VULTI_WINDOWS_UPGRADE_CODE=<a GUID, made once: uuidgen>
+       export VULTI_TEAM=<team id> VULTI_ANDROID_ID=org.vulti.blood
+       export VULTI_CHROME_ID=<from step B2, or - > VULTI_EDGE_ID=<from step B2, or - > VULTI_WINDOWS_UPGRADE_CODE=<a GUID, made once: uuidgen>
 
 No key, password or profile is ever given to a build; signing takes the finished, unsigned package.
+The day the Blood apps take the released app's place: `as-update.md`, and `REPLACES_RELEASED=yes` with the released
+names in the lines above; never before you say so.
+
+For every store's network and data form: the hosts are in `store-rules.md` section 4; iroh's four relays
+(`use1-1`, `usw1-1`, `euc1-1`, `aps1-1` `.relay.n0.iroh.link`, HTTPS 443, run by n0) see addresses, the devices'
+public iroh keys and traffic sizes, never contents; iroh is off in every Blood app today.
 
 ## B. Browser extensions (first: the apps need the ids)
 
@@ -38,8 +48,8 @@ Have: accounts at the Chrome Web Store, Microsoft Partner Center (Edge Add-ons),
    from the Vulti app on this computer"; permissions `nativeMessaging`, `activeTab`, `scripting`, `storage`, each
    used; the `https://*/*` host permission needs the written justification from the released extension's store
    notes; remote code: none; data collected: none.
-4. Publish only after the desktop apps that name these ids are out. *Open: the app's host file allows only the id of
-   the copy in its bundle today (`blood/ui_app/core/extension.blood:89`); the store ids must be added there.*
+4. Publish only after the desktop apps built with these ids are out: the app's host file allows the copy in its
+   bundle and these two ids, no other. The Firefox id is the app's own constant (`vulti-blood@vulti.app`).
 
 ## L. Linux (.deb and .rpm, as the released app offers; no store)
 
@@ -112,5 +122,6 @@ registered: the app id (AutoFill Credential Provider, App Groups, Keychain Shari
 ## Not prepared by anyone yet
 
 Linux arm64; a Windows MSI (the released app has MSI and EXE); Android x86-64; Wear; the watch's arm64_32 slice;
-the Safari extension outside the lab's probe; the privacy manifest in the Apple builds; the notices in every
-package (`vulti-wip/review-store`).
+the Safari extension outside the lab's probe; the privacy manifest and usage texts in the Apple builds, and
+`THIRD-PARTY-NOTICES.md` with `NOTICE` in every package (both are files on `vulti-wip/review-store`, not on main:
+the release builds carry them once it lands, and `checks/notices/check.sh` joins the release check then).

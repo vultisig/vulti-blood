@@ -89,7 +89,7 @@ inbox page: a history's first device wins~app/core/inbox.blood~s/if at > had { l
 reminder: what is held for others counts~app/core/inbox.blood~s/if i.carried || i.shared { continue }/if i.shared { continue }/~the reminder: asked once
 reminder: from the newest save~app/core/inbox.blood~s/i.when < oldest/i.when > oldest/~the reminder: asked once
 reminder: not taken back~app/screens/inbox.blood~s/if n > 0 { .Some(oldest.to_i64()) } else { .None }/.Some(oldest.to_i64())/~the reminder: asked once
-reminder: asked each time the app runs~app/groups/sharing.blood~s/if a is .Yes { app.inbox.now_asked(); /if a is .Yes { /~the reminder: asked once
+reminder: asked each time the app runs~app/groups/sharing.blood~/^                app.inbox.now_asked()$/d~the reminder: asked once
 reminder: the switch does nothing~app/core/inbox.blood~s/if !reminds() || app.device/if app.device/~the reminder: asked once
 reminder: nothing at launch~app/work.blood~s/^    s.todo.push(.Sharing { work: .Unsynced })$//~the reminder: asked once
 beside: a save does not say that all was seen~app/core/beside.blood~s/^    m.set_num("seen", now)$//~the roster beside the vault
@@ -104,11 +104,11 @@ beside: the decoy is written there~app/core/beside.blood~s/^    if s.decoy { ret
 auto: a stranger is spoken to~app/core/auto.blood~s/(id_of(o, x.pin) == 0 \&\& !owner)/false/; s/} else { others(o) })?/} else { app.pair.allowed(.None) })?/~nobody else
 auto: another vault is served~app/core/auto.blood~s/^    if (m.maybe("mark") ?? "") != o.mark { none(mut r); return }$//~nobody else
 auto: silence never ends it~app/core/auto.blood~s/ \&\& s.now >= r.until \&\& r.step != .Yield { fail/ \&\& s.now >= r.until + 9999 { fail/~nobody else
-auto: it comes in beside a code~app/core/auto.blood~s/let there = !busy(s) \&\& /let there = /~nobody else
+auto: it comes in beside a code~app/core/auto.blood~s/let there = !paused \&\& !busy(s) \&\& /let there = !paused \&\& /~nobody else
 auto: a second session with one device~app/core/auto.blood~s/^    if has_session(s, r.peer) { over(mut r); return }$//; s/if r.peer == 0 || has_session(s, r.peer) {/if r.peer == 0 {/; s/if s.linked_to(id) { over(mut r); return }//~two open devices are linked
 auto: the third device's link takes the first's place~app/flow.blood~s/if new.on() { s.sharing.links.push(move new) }/new.end()/~a third open device gets
 auto: a link that ended stays~app/flow.blood~s/if now.on() { if s.flow.on() { s.sharing.links.push(move now) } else { s.flow = move now } }/if now.on() { s.sharing.links.push(move now) }/~a third open device gets
-auto: a lock leaves the session~app/core/auto.blood~s/if r.open != now_open { app.link.Link.done(r.ch.sid, r.again); bye(mut r) }/()/~an open device and a locked one
+auto: a lock leaves the session~app/core/auto.blood~/^    for r in mut s.sharing.auto.runs { if paused || r.open != now_open/d~an open device and a locked one
 auto: the saves go before they are taken~app/core/auto.blood~s/let late = m.has("took") \&\& app.beside.number(m, "took") < r.batches/let late = true/~an open device and a locked one
 auto: Get does not read the package~app/jobs.blood~s/^            let _ = app.brought.refresh()$//~an open device and a locked one
 auto: later saves wait for the next session~app/core/auto.blood~s/else if r.answered \&\& r.batch.is_none() { send_more(s, mut r)? }//~an open device and a locked one
@@ -142,7 +142,7 @@ relay: a list from hours ahead~app/core/relay.blood~s/^        if l.at > now + A
 relay: an old use is taken~app/core/relay.blood~s/if seen == 0 || u.at <= seen { continue }/if seen == 0 { continue }/~asks, lists and uses
 relay: the asks are not passed on~app/core/auto.blood~s/^    if m.has("asks") { asks_came(mut s, mut r, m) }$//; s/^    asks_came(mut s, mut r, m)$//~what changed goes by way
 relay: the answer is not carried~app/core/auto.blood~s/^    if app.relay.take_lists(app.relay.lists_in(m, "relay"), app.device.Keys.public(), s.now) {/    if false {/~what changed goes by way
-relay: no lists are made ahead~app/core/auto.blood~s/if now_open { keep_lists(mut s); read_boxes(mut s) }/if now_open { read_boxes(mut s) }/~with every device locked
+relay: no lists are made ahead~app/core/auto.blood~s/now_open { keep_lists(mut s); read_boxes(mut s) }/now_open { read_boxes(mut s) }/~with every device locked
 relay: nothing for a device never met~app/core/relay.blood~s/^        if !known { all.push/        if false { all.push/~with every device locked
 relay: a copy on the locked home is told to nobody~app/core/fill.blood~s/^    app.relay.tell(host.*$//~a login used on a locked device
 relay: a use says no device~app/core/relay.blood~s/^    row.by = .*$//~a login used on a locked device
@@ -151,7 +151,7 @@ relay: used, for the wrong device~app/core/relay.blood~s/^        if u.to != me 
 boxes: of any device~app/core/boxes.blood~s/^    if !there { return false }$//~boxes: only of a device
 boxes: an older one is kept~app/core/boxes.blood~s/had.id == x.id \&\& had.seq >= x.seq/false/~boxes: only of a device
 boxes: its own keeps its number~app/core/boxes.blood~s/^    if !same {$/    if f.own.is_none() {/~boxes: only of a device
-boxes: not read into the vault~app/core/auto.blood~s/if now_open { keep_lists(mut s); read_boxes(mut s) }/if now_open { keep_lists(mut s) }/~what was done on a locked device
+boxes: not read into the vault~app/core/auto.blood~s/now_open { keep_lists(mut s); read_boxes(mut s) }/now_open { keep_lists(mut s) }/~what was done on a locked device
 boxes: not passed on~app/core/auto.blood~s/"activity" => box_came(mut s, m)/"activity" => ()/~what was done on a locked device
 share: a member's choice is the default's~app/core/shares.blood~s/^    if member.is_empty() { return .Some(next) }$/    return .Some(next)/~a member: its line
 share: a kind that is off forgets what was marked~app/core/shares.blood~s/^    if kind == "login" { s.all = on; return }$/    if !on { s.ids = [] }; if kind == "login" { s.all = on; return }/~Sharing: a kind at once

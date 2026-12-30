@@ -5,6 +5,8 @@
 namespace app.qr
 
 pub struct Code { n: u64, dark: Vec<bool> }
+/// SECRET where the text is: whoever has the modules has the text.
+pub fn Code.wipe(mut q: Code) { std.mem.volatile_zero_slice(mut q.dark) }
 pub fn Code.at(q: Code, x: u64, y: u64) -> bool { q.dark[y * q.n + x] }
 
 /// Of level Q, by version from 1: check bytes a block, and blocks.
@@ -234,7 +236,7 @@ pub fn encode_with(text: [u8], only: Option<u64>) -> Option<Code> {
     let all = interleaved(data, v)
     let g = blank(v)
     let places = path(g)
-    let best: Option<Grid> = .None
+    let best = Grid { n: 0, dark: [], fixed: [] }
     let least = std.u64.MAX
     for mask in 0..8 {
         if only is .Some(m) && m != mask { continue }
@@ -246,10 +248,15 @@ pub fn encode_with(text: [u8], only: Option<u64>) -> Option<Code> {
         }
         format(mut t, mask)
         let p = penalty(t)
-        if p < least { least = p; best = .Some(t) }
+        if p < least {
+            least = p
+            std.mem.volatile_zero_slice(mut best.dark)
+            best = move t
+        } else { std.mem.volatile_zero_slice(mut t.dark) }
     }
     data.zeroize()
-    match best { .Some(b) => .Some(Code { n: b.n, dark: b.dark.clone() }), .None => .None }
+    all.zeroize()
+    if best.n == 0 { .None } else { .Some(Code { n: best.n, dark: std.mem.replace(mut best.dark, []) }) }
 }
 
 /// How the bytes are cut: how many short blocks, and a short one's data.
@@ -271,9 +278,10 @@ fn interleaved_as(data: [u8], v: u64, level: u64) -> Vec<u8> {
         sums.push(checks(data[at..at + n], ecc))
         at += n
     }
-    let out: Vec<u8> = []
+    let out: Vec<u8> = Vec.with_capacity(data.len() + blocks * ecc)
     for i in 0..len + 1 { for b in 0..blocks { if i < parts[b].len() { out.push(parts[b][i]) } } }
     for i in 0..ecc { for b in 0..blocks { out.push(sums[b][i]) } }
+    for p in mut parts { p.zeroize() }
     out
 }
 
