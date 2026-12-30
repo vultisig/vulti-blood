@@ -623,7 +623,8 @@ fn code_of(move a: ui_shell.jobs.Answer) -> ui_shell.jobs.Answer {
             let x = move pixels
             defer x.wipe()
             let r = zxing.Reader.new()
-            let t = r.key(x.rgba, x.width, x.height) ?? r.picture(x.rgba, x.width, x.height) ?? { return .No }
+            // The desktop's tries last: a sharp code, as Save image makes it, is one in fourteen times read only by looking at it as nothing but a code.
+            let t = r.key(x.rgba, x.width, x.height) ?? r.picture(x.rgba, x.width, x.height) ?? r.desktop(x.rgba, x.width, x.height) ?? { return .No }
             defer std.text.zeroize(mut t)
             .Bytes { bytes: std.bytes.of_str(t) }
         }
