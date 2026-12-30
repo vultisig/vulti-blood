@@ -56,7 +56,15 @@ const down = () => new Promise(y => { server.closeAllConnections(); server.close
       await p.close(); await down(); p = await open(); check('the new one opens without a network as well', await build(p) !== old)
     }
     {
-      const RELAYS = ['use1-1', 'usw1-1', 'euc1-1', 'aps1-1'].map(n => `https://${n}.relay.n0.iroh.link./`), there = q => q.waitForFunction(() => window.demo?.ready, null, { timeout: 30000 }).then(() => q.waitForTimeout(1500))
+      const RELAYS = ['use1-1', 'usw1-1', 'euc1-1', 'aps1-1'].map(n => `https://${n}.relay.n0.iroh.link./`), there = async q => {
+        for (let i = 0; !await q.waitForFunction(() => window.demo?.ready, null, { timeout: 15000 }).then(() => true, () => false); i++) {
+          // Only a worker that Playwright's Firefox froze is loaded again: one that answers, or a page that says why it does not start, is a fault.
+          const state = await q.evaluate(async () => ({ said: document.getElementById('loading')?.textContent, worker: await Promise.race([Promise.resolve().then(() => demo.ask('info')).then(() => 'answers', e => 'fails ' + e.message), new Promise(r => setTimeout(() => r('silent'), 3000))]) }))
+          if (!process.env.CHANNEL || i > 3 || state.worker !== 'silent' || state.said !== 'Loading the app…') throw Error('never ready: ' + JSON.stringify(state))
+          console.log('     loaded again: the driver froze it'); await q.reload()
+        }
+        await q.waitForTimeout(1500)
+      }
       check('linking is off, and no relay was asked in all of this', !await p.isChecked('#link') && !knocks.relay, `${knocks.relay}`)
       await p.evaluate(u => demo.all.laptop.link(u), RELAYS); await p.waitForTimeout(3000); check('off, not even a page that tries reaches one: the policy stops it', !knocks.relay && await p.evaluate(() => demo.all.laptop.linked) !== 'up', `${knocks.relay} knocks`)
       check('until here nothing but its own host was asked', !outside.length, outside.join(' '))
