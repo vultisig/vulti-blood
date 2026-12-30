@@ -945,3 +945,18 @@ So: `org.vulti.app` is the production identifier (the released app's today); a B
 in-place replacement of decision 74 (`REPLACES_RELEASED=yes`), on the owner's word. `org.vulti.blood` is the Blood
 app as it is built, tested and handed out until then, on every platform (Android's package included). Trial builds
 derive their names from `org.vulti.blood`. No build takes `org.vulti.app` by default.
+
+## 83. No code at all for one-device vaults (2026-12-30)
+
+Told that without the code a lost picture is a lost vault, and offered the code as an optional spare, the owner:
+"remove code, not needed, will take your recommendation son the rest".
+
+- Decision 81 stands as written: a new one-device vault has the picture key and the backup, no QR code and no
+  passphrase, and no optional spare in Settings.
+- Coordinator's safeguards (the owner takes the recommendations): setup asks for the picture to be saved in two
+  places and checks it; setup does not end without a saved backup or the automatic folder; while the vault is
+  open the app asks for the picture now and then (a new key can still be made then) and says plainly, once, that a
+  lost picture with a lost device is a lost vault; a second device is offered at the end of setup.
+- Unchanged for now: a phone with a watch (the code is its required key today) and the emergency key of two- and
+  three-device vaults; vaults that already have a code keep it until their next "Make a new key".
+- The page for the cryptographer stays owed before a release.
