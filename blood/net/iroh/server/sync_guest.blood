@@ -140,6 +140,10 @@ pub fn SyncGuest.done(mut g: SyncGuest, sid: str, again: Option<u64>) {
 pub fn SyncGuest.keep(mut g: SyncGuest, all: [(str, bool)]) {
     g.table.keep(all)
 }
+/// Only a Full result permits retrying the same submission later.
+pub fn SyncGuest.try_send(mut g: SyncGuest, sid: str, host: bool, n: u64, frame: [u8]) -> Option<iroh_stream.FrameAdmission> {
+    g.table.try_send(sid, host, n, frame)
+}
 pub fn SyncGuest.send(mut g: SyncGuest, sid: str, host: bool, n: u64, frame: [u8]) -> bool {
     g.table.send(sid, host, n, frame)
 }
