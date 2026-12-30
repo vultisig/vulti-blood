@@ -13,7 +13,7 @@ test "a job is under way until its answer lands; Cancel forgets a run's, Lock th
 }
 
 test "two threads take every job, answer each once and end when there are no more" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
         defer std.sync.Shared.release_mutex<app.device.Files>(move files)
         let keys = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft()?)
@@ -150,7 +150,7 @@ test "a hundred saves beside a job that seals without pause: each is shown and o
 }
 
 test "Lock while a job is out: what it may use is ended beside the window, and nothing of it is left" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
         defer std.sync.Shared.release_mutex<app.device.Files>(move files)
         let keys = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft()?)
@@ -182,7 +182,7 @@ test "Lock while a job is out: what it may use is ended beside the window, and n
 }
 
 test "what the system is asked: the answer comes once, Cancel leaves a run's, Lock the vault's, and both are told" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
         defer std.sync.Shared.release_mutex<app.device.Files>(move files)
         let keys = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft()?)
@@ -296,7 +296,7 @@ test "the idle lock: after 15 minutes, 25 while somebody is asked, and not in th
 }
 
 test "the window closes: the vault locks and the app ends, but for the SSH agent; a disk that refuses does not hold it open" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         let b = app.items_tests.bench()?
         defer b.end()
         provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
@@ -346,7 +346,7 @@ layer Mac(told: std.sync.Shared<std.sync.Mutex<Told>>, open: u64): app.notices.N
 test "the Mac sleeps, its screen locks or another account comes: the vault is locked before macOS is asked again" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+    provide { app.machine.Real, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
         for why in [ui_shell.lock_on.Event.Sleep, .ScreenLocked, .OtherAccount] {
             let s = app.screens_tests.full(0)?
             let told = std.sync.Shared.new_mutex<Told>(Told { events: [.Front, why, .Front] })
@@ -383,7 +383,7 @@ fn forgets(mut s: app.App) -> u64 {
 test "the lock screen's frame: the texts of those before it are overwritten, once, and not while the vault is there" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+    provide { app.machine.Real, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
         let s = app.screens_tests.full(0)?
         app.work(mut s)
         assert forgets(mut s) == 0
@@ -398,7 +398,7 @@ test "the lock screen's frame: the texts of those before it are overwritten, onc
 test "a window at rest after an unlock: each tick is a turn until the locked device's activity is read, and none after" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+    provide { app.machine.Real, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
         let s = provide { app.device.Fixed(1766700100) } { app.screens_tests.full(0)? }
         let (turns, second) = (0u64, 0u64)
         // As the window's loop does it: a tick a second, and work only when it looks.

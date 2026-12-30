@@ -44,7 +44,7 @@ pub fn again(name: str, share: u64) -> app.session.Open needs { std.tasks.Tasks,
 test "a save beside the window: the form stays till it is on the disk; what touches the vault waits, the rest does not; Lock comes after" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let (w, share) = provide { app.Inline(b.waiting) } { vault()? }
         let unlocked = w.s.open.unlocked
         w.send(.Add)
@@ -86,7 +86,7 @@ layer First(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>): app.
 test "Lock writes last what was opened, though nothing was changed" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let (w, code) = vault()?
         let bob = row(w.s, "copper.example") ?? { assert false; return }
         w.send(.Open { id: bob.id.clone() })
@@ -101,7 +101,7 @@ test "Lock writes last what was opened, though nothing was changed" {
 test "a save and a form that was closed; other jobs' answers wait for it; an item's hardware key goes only after the item has" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = provide { app.Inline(b.waiting) } { app.items_tests.opened()? }
         provide { app.Inline(b.waiting) } { w.settle() }
         w.send(.Add)
@@ -139,7 +139,7 @@ test "a save and a form that was closed; other jobs' answers wait for it; an ite
 test "the app ends while it saves: the change is on the disk" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let (w, share) = provide { app.Inline(b.waiting) } { vault()? }
         w.send(.Add)
         assert w.type_into("Site", "last.example") == "" && w.type_into("Password", "Test-1!saved") == ""
@@ -157,7 +157,7 @@ test "the app ends while it saves: the change is on the disk" {
 test "Lock ends a rebuild of the quick store that is under way, and nothing of it is written" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Fixed(T0 + 100) } {
         let o = app.keep_tests.open(NAME)?
         let m = app.quick.memo(o.unlocked)?
         defer app.call.end(m)
@@ -172,7 +172,7 @@ test "Lock ends a rebuild of the quick store that is under way, and nothing of i
 test "a vault is shown before it is written; a disk that refuses is told and the vault stays open; what is changed meanwhile waits" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let (w, code) = provide { app.Inline(b.waiting) } { vault()? }
         provide { app.Inline(b.waiting) } { w.send(.Lock); w.settle() }
         assert !w.s.open.there()

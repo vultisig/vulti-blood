@@ -24,7 +24,7 @@ test "a picture of one's own for the key: Photos or Files; what is no picture is
     defer b.end()
     let t = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move t)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(t), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+    provide { app.machine.Real, app.host.Told(t), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
         let w = at_picture()?
         assert w.press("Upload a picture") == ""
         let m = seen(mut w)
@@ -52,7 +52,7 @@ test "a picture of one's own for the key: Photos or Files; what is no picture is
 test "the key's file is made by the system or by ourselves, and its name tells nothing of a key" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.filer.Clerk(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+    provide { app.machine.Real, app.filer.Clerk(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
         let w = at_picture()?
         w.s.picture = .Some(grey(24))
         assert w.press("Save to Files") == ""
@@ -72,7 +72,7 @@ test "the key's file is made by the system or by ourselves, and its name tells n
 test "an image without a key on the check: it is read, said, and the check goes on; the backup's page has its two buttons" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.filer.Clerk(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+    provide { app.machine.Real, app.filer.Clerk(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
         let w = at_picture()?
         w.s.step = .CheckCode
         w.s.screen = .CheckKey { code: false }
@@ -111,7 +111,7 @@ test "a key hidden in a picture of one's own is found in it again" {
     defer b.end()
     let t = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move t)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(t), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+    provide { app.machine.Real, app.host.Told(t), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
         let w = at_picture()?
         let mine = app.keys.gallery_of(3, 900, 700)?
         t.with_mutex { mut x => x.say.push(.Pixels { pixels: ui_shell.picture.Pixels { width: 900, height: 700, rgba: mine.rgba.clone() } }) }

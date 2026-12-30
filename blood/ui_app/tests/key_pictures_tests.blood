@@ -180,7 +180,7 @@ fn unsaved(o: app.setup_screens_tests.One) -> bool { o.w.s.open.stored.key_unche
 
 @tag("slow") @timeout(ms: 180000)
 test "a setup of two: the guest hides the key in a picture; the host shows it, saves it as it came and checks it, and both have the tick" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let p = pair()?
         let t = p.a.seen()
         assert has(t, "AXHeading Make an emergency key") && has(t, "AXStaticText If you lose a device, it gets you back in") && has(t, "AXButton Make key") && has(t, "AXButton Saved on my other device") && !t.contains("Passphrase")
@@ -238,7 +238,7 @@ test "a setup of two: the guest hides the key in a picture; the host shows it, s
 
 @tag("slow") @timeout(ms: 180000)
 test "the host makes one, and another: the guest, at its code's form, has the last; the host leaves, and what the guest has stays" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let p = pair()?
         assert p.b.w.press("QR code") == "" && p.a.w.press("Make key") == ""
         p.b.w.s.typed[app.PHRASE].set(PHRASE)
@@ -280,7 +280,7 @@ fn found(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mute
 
 @timeout(ms: 60000)
 test "the screens while a picture goes from one device to the other: no way on until both have it; a second one, a refused one, and the check of the other device" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let p = pair()?
         let t = p.a.seen()
         assert has(t, "AXHeading Make an emergency key") && has(t, "AXStaticText If you lose a device, it gets you back in") && has(t, "AXButton Make key") && has(t, "AXButton Saved on my other device") && !t.contains("Passphrase")
@@ -343,7 +343,7 @@ test "the screens while a picture goes from one device to the other: no way on u
 
 @timeout(ms: 120000)
 test "the host is gone before a picture was made: said, and the vault says that its key is not saved; a code is offered still" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let p = pair()?
         let sid = p.b.w.s.sharing.pics.live.others[0].ch.ch.sid.clone()
         assert p.b.w.press("Make key") == ""
@@ -368,7 +368,7 @@ test "the host is gone before a picture was made: said, and the vault says that 
 
 @timeout(ms: 60000)
 test "an export with a picture by three devices: all offer it, a guest makes it, the others show it, and Done waits for all; without the host there is no picture to make" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -433,7 +433,7 @@ test "messages that do not belong: no form, no other picture and no check where 
 
 @timeout(ms: 60000)
 test "the gallery to choose from has its pictures: made beside the window, each once, kept while the choice is on, and gone with it" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let p = pair()?
         let all = app.keys.gallery_count()
         assert p.a.w.press("Make key") == ""
@@ -462,7 +462,7 @@ test "the gallery to choose from has its pictures: made beside the window, each 
 test "the gallery comes on by a press, with nothing else under way: the next tick is a turn of work, until all its pictures were asked for" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+    provide { app.machine.Real, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
         let w = app.walk.Walk.new(move app.App.new(app.words.Words.english()), "")
         w.settle()
         assert !w.s.looks()

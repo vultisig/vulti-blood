@@ -171,7 +171,7 @@ test "own uses: what the vault knows of the other devices is kept in the record,
 }
 
 test "a login opened is counted in the vault, once, and Lock forgets what was written" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         let b = app.items_tests.bench()?
         defer b.end()
         provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
@@ -301,7 +301,7 @@ test "today and yesterday are days of the calendar where summer time begins and 
 }
 
 test "in the decoy what was used is written into the decoy, and the vault it hides learns nothing of it" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         let b = app.items_tests.bench()?
         defer b.end()
         provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 9000) } {

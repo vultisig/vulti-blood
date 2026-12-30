@@ -57,4 +57,4 @@ fn wrong() -> Vec<str> needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, p
     out
 }
 
-test "a reader's path through Settings, a page of it and the alerts" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert std.text.join(wrong()?, "\n") == "" } }
+test "a reader's path through Settings, a page of it and the alerts" { provide { app.machine.Real } { assert std.text.join(wrong()?, "\n") == "" } }

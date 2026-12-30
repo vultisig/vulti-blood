@@ -8,7 +8,7 @@ fn say(t: str) -> bool needs { std.sys.Stdio } { if !t.is_empty() { std.sys.Stdi
 
 @timeout(ms: 120000)
 test "a third device opens by the open vault's code: the vault stays open, both links stay, a change reaches both; Cancel and a stranger change nothing" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(3, true)?
         assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
         t.rounds(3)
@@ -50,7 +50,7 @@ test "a third device opens by the open vault's code: the vault stays open, both 
 
 @timeout(ms: 120000)
 test "a device that is refused at the open vault's code: told, and the vault is open behind it" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(2, true)?
         assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
         app.adding_tests.lock(mut t.b, t.wire)
@@ -81,7 +81,7 @@ test "the foot's line: one way said once, else each its own, and none where it i
 
 @timeout(ms: 120000)
 test "linked by an older link: the device that opens by the code again has the new one alone; opened with its key there is no code to show" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(3, true)?
         assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
         t.rounds(3)

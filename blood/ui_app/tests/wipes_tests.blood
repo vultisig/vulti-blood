@@ -205,7 +205,7 @@ const CASES: [str; 42] = ["found when it is there", "made here", "Put.Add", "Put
 
 @timeout(ms: 120000)
 test "a wipe leaves nothing of what it was given in this process's memory" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         app.wipe_copies_tests.searches()
         let stage = app.backup_tests.stage()?
         let kept = secret(0)

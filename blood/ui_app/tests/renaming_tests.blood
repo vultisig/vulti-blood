@@ -24,7 +24,7 @@ fn begin(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mute
 }
 
 test "three devices rename the vault: each scans in turn, all are open under the new name, and the old one opens nothing" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -81,7 +81,7 @@ test "three devices rename the vault: each scans in turn, all are open under the
 }
 
 test "a rename cut short leaves the vault under a name that opens it, and can be done again; the same device twice is refused" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)

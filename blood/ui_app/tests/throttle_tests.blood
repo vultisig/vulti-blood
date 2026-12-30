@@ -115,7 +115,7 @@ layer Counted(b: std.sync.Shared<std.sync.Mutex<Bench>>, keys: std.sync.Shared<s
 }
 
 test "throttle: the sixth miss in a row is refused, and the person is not asked" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         let d = app.items_tests.bench()?
         defer d.end()
         let b = std.sync.Shared.new_mutex<Bench>(Bench { items: std.Map.new() })

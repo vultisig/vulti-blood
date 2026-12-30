@@ -28,7 +28,7 @@ fn listed(e: vault.entry.Entry) -> Vec<str> { if e.item is .Some(it) { app.photo
 test "a card's photos: kept though nothing was read, four at most, sealed in Scans; one taken off goes at Save alone; the card takes them along" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         w.send(.AddItem { kind: item.CARD })
         for n in 0..5 { scan(mut w, n.to_u8()) }
@@ -79,7 +79,7 @@ test "a card's photos: kept though nothing was read, four at most, sealed in Sca
 test "a card's photos: a full disk, for a blob or for the vault: it is said, the form has all of it, and another try makes no second card" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         for part in ["none", "blobs/"] {
             let w = app.items_tests.opened()?
             w.send(.AddItem { kind: item.CARD })
@@ -109,7 +109,7 @@ test "a card's photos: a full disk, for a blob or for the vault: it is said, the
 test "a card's photos: Cancel while they are sealed, or while one is made plain, leaves nothing; one that is no photo says so" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         w.send(.AddItem { kind: item.CARD })
         scan(mut w, 1)
@@ -159,7 +159,7 @@ test "a card's photos: Cancel while they are sealed, or while one is made plain,
 test "a card's photos: one whose entry is not here yet stays listed when others change" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         let c = app.items_tests.made("0c09", "card", "", [("number", "4111111111111111"), ("photos", "00000000000000000000000000000001")])
         w.s.open.save_all([c], T0 + 6)?
@@ -179,7 +179,7 @@ test "a card's photos: one whose entry is not here yet stays listed when others 
 test "a card's photos: the form and the page at every size, four of them" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         w.send(.AddItem { kind: item.CARD })
         for n in 0..4 { scan(mut w, n.to_u8()) }

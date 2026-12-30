@@ -1,7 +1,7 @@
 namespace app.places_tests
 
 test "orbit store hands off two disposable vaults, keeping open panels pinned" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
+    provide { app.machine.Real } { provide { ui_shell.times.Times.Plain } {
         let b = app.items_tests.bench()?
         defer b.end()
         two() { own, group => provide { app.device.Guarded(b.keys), app.host.Quiet } {
@@ -85,7 +85,7 @@ test "orbit store refuses partial setup, a live hold, simultaneous changes and a
 }
 
 test "orbit store stages creation and cancellation, reopens each vault and pins AutoFill" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
+    provide { app.machine.Real } { provide { ui_shell.times.Times.Plain } {
         let b = app.items_tests.bench()?
         defer b.end()
         two() { own, group => provide { app.device.Guarded(b.keys), app.host.Quiet } {

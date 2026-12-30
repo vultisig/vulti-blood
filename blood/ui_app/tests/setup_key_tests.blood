@@ -25,7 +25,7 @@ fn typed(key: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, pictu
 }
 
 test "a setup key with a character of several bytes across its tenth is refused, and the app goes on" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { for k in KEYS { typed(k)? } }
+    provide { app.machine.Real } { for k in KEYS { typed(k)? } }
 }
 
 /// A picture with this code, chosen where a setup code is wanted (`import` : where the codes of another app are).
@@ -46,10 +46,10 @@ fn scanned(code: str, import: bool) needs { key_shares.Vc, std.sys.Random, std.t
 }
 
 test "a scanned code with a character of several bytes across its tenth is refused, and the app goes on" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { for k in KEYS { scanned(k, false)? } }
+    provide { app.machine.Real } { for k in KEYS { scanned(k, false)? } }
 }
 test "the same in the import of codes" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { for k in KEYS { scanned(k, true)? } }
+    provide { app.machine.Real } { for k in KEYS { scanned(k, true)? } }
 }
 
 test "what is a setup link: in whatever case, and nothing that only looks like one" {

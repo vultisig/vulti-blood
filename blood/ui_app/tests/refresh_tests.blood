@@ -63,7 +63,7 @@ fn close(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mute
 
 @timeout(ms: 120000)
 test "a changed ML-DSA key: asked for, Cancel changes nothing, Continue pins it on both; the other way round nothing is asked; then as ever" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(3, true)?
         let old = pin(t.a)
         assert old == kept(t.b, 1) && old == kept(t.a, 1) && change(mut t.a, 200, false) && pin(t.a) != old && app.pair.same(pin(t.a), old)
@@ -101,7 +101,7 @@ test "a changed ML-DSA key: asked for, Cancel changes nothing, Continue pins it 
 
 @timeout(ms: 120000)
 test "a new P-256 key is refused by either side with nothing asked, and a stranger gets no finish; one whose key changed is taken for an unlock alone" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(2, true)?
         let old = pin(t.a)
         // Add device by a device whose key changed: the other is no part of it.

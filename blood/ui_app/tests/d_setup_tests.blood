@@ -31,7 +31,7 @@ layer Bundle: app.host.Host {
 test "the health page: an agent is chosen, its text is there and copied whole, and the mark goes with another choice or after its seconds" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, Bundle, app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+    provide { app.machine.Real, Bundle, app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
         let w = app.walk.Walk.new(move app.items_tests.full()?, "")
         w.settle()
         assert w.press("Password health") == ""

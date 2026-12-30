@@ -76,7 +76,7 @@ fn put(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, site: str, afte
 }
 
 test "the Inbox of a locked home: what waits, newest first, with no password; one check; every size; its own ways on" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let b = app.items_tests.bench()?
         defer b.end()
         provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
@@ -192,7 +192,7 @@ test "one look opens fifty notes and counts the rest; the shared logins' saves a
 }
 
 test "the reminder: asked once, from the oldest save of this device's own, off by the setting, gone when nothing waits" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let b = app.items_tests.bench()?
         defer b.end()
         let bells = std.sync.Shared.new_mutex<Bells>(Bells { yes: false })
@@ -239,7 +239,7 @@ test "the reminder: asked once, from the oldest save of this device's own, off b
 }
 
 test "the Inbox of an open vault: what the other devices used, by which, and the link; the setting; nothing waits" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = app.setup_screens_tests.files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)

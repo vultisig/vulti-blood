@@ -268,17 +268,36 @@ Its branch had not landed when this was written. Nothing of it is on this branch
 
 ## Duplicates
 
-### Test fixtures (2,549 lines): proposed, not done
+### Test fixtures: the largest one shared, the second written up
 
-The repeated fixture is the layer list of `provide { … }` in `blood/ui_app/tests` (117 files). One list alone, `std.sys.Host,
-std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System`, is written out 212 times
-by itself and as the head of some 150 longer lists. Blood has the means for one shared copy: `pub bundle Machine = { … }`
-once, then `provide { Machine }` (the language reference, "a bundle groups layers under one name").
+The repeated fixture is the layer list of `provide { … }` in `blood/ui_app/tests`: 1,125 lists, 275 distinct.
 
-Not done here, for two reasons. `blood/ui_app` is under the turn rule (a patch goes to the coordinating session, no push). And
-the change touches every test file of the app, whose tests need the fork's compiler, the toolkit and its store, which this
-machine does not have: it could not be shown green. It is a mechanical change (one declaration, one substitution) for the
-session that runs `push.sh`.
+**Done (the last commit of the branch).** One list, the seven layers of the machine itself (`std.sys.Host, std.os.Libc,
+std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System`), was written out 407 times in 103 files,
+by itself (225) or as the head of a longer list. It is now declared once, `pub bundle Real` in
+`blood/ui_app/tests/machine.blood`, and each place says `app.machine.Real`. Written by `reports/tidy/fixture.py`; 36 KB of
+repeated text gone. No test's body changed.
+
+- Before: `blood test app --skip-tag slow`, 782 of 782. After: 782 of 782. (`reports/tidy/ui-tests.txt`; the workspace
+  by `blood/ui_app/workspace.sh`, compiler the fork's 0.0.25 `f81cf33e` built here by `reports/fork/fork-0.0.25/setup.sh`,
+  SHA-256 `90155066…fd68` as recorded; toolkit `f29d7ce1` with its own std store.)
+- The check can fail: with two layers taken out of the bundle in a scratch copy, a test is refused
+  (`rejected service_wiring: this call needs key_shares.Vc`).
+- Not run: the slow tests (`slow.sh`), the Mac build of the tests, `next.sh`, and the other shells' workspaces
+  (Android keeps `app/tests`, so it gets the new file with the folder; not built here).
+- `blood/ui_app` is under the turn rule. This is on the branch, not on main: the gate session lands it in its turn or
+  leaves it out. It is the last commit so that it can be left out. A list written out in full still compiles, so a
+  branch in flight that adds a test the old way is not broken by it. To redo it on a newer main: add `tests/machine.blood`,
+  run `python3 reports/tidy/fixture.py`.
+
+**Not done.** The second fixture: `app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys),
+app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none")`, 182 times. Its layers
+take the test's own state, and a bundle has no parameters; sharing it needs a function that takes the test's body, which
+changes how every such test is written. For the app's sessions to judge.
+
+Downloaded for this, as decision 59 asks to be written down: `blood-0.0.23-linux-x86_64.tar.gz` from
+`github.com/anomalyco/blood/releases` (the seed, SHA-256 `22bc7b48…6ec9a`, checked by the setup script); `vultisig/blood`
+at `vulti/all-0.0.25` and commit `f29d7ce1` (read only).
 
 ### Per-package copies of core code (75,166 lines): a proposal with risks only
 
@@ -366,6 +385,6 @@ only records). The title of the second commit is what the one-line recipe above 
 - No harness was run in full: 5% of the long differential runs, and each side script at its smallest size or for 15 minutes.
 - Nothing on a Mac. The scripts under `reports/handoff/mac/` that name a harness were rewritten by the same rules and not run.
 - `reports/handoff/mac/QUEUE.md`, which only the coordinating session writes, has two lines rewritten by the script.
-- The fixtures, the stored proofs and the per-package copies, as above.
+- The second fixture, the stored proofs and the per-package copies, as above.
 - During the work I once ran `git checkout -- .` in my own new worktree to undo a trial of the script (the rules forbid
   it). Nothing but the trial's output was there; trials after that ran in a throwaway clone.

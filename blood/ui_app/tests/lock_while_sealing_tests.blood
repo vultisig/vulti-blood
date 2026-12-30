@@ -23,7 +23,7 @@ fn after(mut w: app.walk.Walk, code: u64) -> (u64, u64) needs { app.device.Disk,
 test "a file is saved, and Lock comes while it is being sealed: it is in the vault" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let (w, code) = app.saves_tests.vault()?
         assert app.device.Disk.write("picture/plain", [0xFF, 0xD8, 5, 0xFF, 0xD9]) && app.device.Disk.write("picture/photos", [1, 0])
         w.send(.Items { msg: .PickPhotos })
@@ -37,7 +37,7 @@ test "a file is saved, and Lock comes while it is being sealed: it is in the vau
 test "three photos are chosen, and Lock comes while they are being sealed: they are in the vault" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let (w, code) = app.saves_tests.vault()?
         assert app.device.Disk.write("picture/plain", [0xFF, 0xD8, 5, 0xFF, 0xD9]) && app.device.Disk.write("picture/photos", [3, 0])
         w.send(.Items { msg: .PickPhotos })
@@ -58,7 +58,7 @@ fn opened_with(code: u64, yes: |vault.entry.Entry| -> bool) -> u64 needs { app.d
 test "a card is saved with its photo, and codes are imported, and Lock comes before the first half of it is done: both are in the vault" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.Inline(b.waiting), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.Inline(b.waiting), app.device.Fixed(T0 + 100) } {
         let (w, code) = app.saves_tests.vault()?
         w.send(.AddItem { kind: item.CARD })
         app.scan_tests.show("lines", "nothing here")
@@ -76,7 +76,7 @@ test "a card is saved with its photo, and codes are imported, and Lock comes bef
     }
     let c = app.items_tests.bench()?
     defer c.end()
-    provide { app.files_tests.Person(c.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.device.Memory(c.files), app.device.Guarded(c.keys), app.device.Scrap(c.paper), app.link.Wire(c.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.Inline(c.waiting), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(c.files), app.machine.Real, app.device.Memory(c.files), app.device.Guarded(c.keys), app.device.Scrap(c.paper), app.link.Wire(c.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.Inline(c.waiting), app.device.Fixed(T0 + 100) } {
         let (w, code) = app.saves_tests.vault()?
         w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
         w.s.items.codes.codes = [vault.entry.Totp { secret: "JBSWY3DPEHPK3PXP", issuer: "Rook", account: "ada", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false }]
@@ -92,7 +92,7 @@ test "a file that takes too long to seal: Lock comes over it after three seconds
     for quits in [false, true] {
         let b = app.items_tests.bench()?
         defer b.end()
-        provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+        provide { app.files_tests.Person(b.files), app.machine.Real, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
             let (w, code) = provide { app.device.Fixed(T0 + 100), app.Inline(b.waiting) } {
                 let (w, code) = app.saves_tests.vault()?
                 assert app.device.Disk.write("picture/plain", [0xFF, 0xD8, 5, 0xFF, 0xD9]) && app.device.Disk.write("picture/photos", [1, 0])

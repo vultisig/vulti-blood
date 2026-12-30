@@ -30,7 +30,7 @@ pub fn join(mut t: app.backup_tests.Stage, all: Vec<mac.sharing.Member>) -> bool
 pub fn id_of(t: app.backup_tests.Stage, host: str) -> str { for e in t.w.s.open.contents.entries { if e.host == host { return e.id.clone() } }; "" }
 
 test "Sharing: a kind at once, one by one, Everything and back; what was chosen one by one is still shared once the kind is off" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.backup_tests.stage()?
         assert stock(mut t)
         t.w.send(.Settings)
@@ -71,7 +71,7 @@ test "Sharing: a kind at once, one by one, Everything and back; what was chosen 
 }
 
 test "a member: its line and page, a choice of its own that changes nothing for the others, and Remove" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.backup_tests.stage()?
         assert stock(mut t)
         assert join(mut t, [member("a1", "Eve's phone"), member("b2", "Bob's tablet, with quite a long name for a small window")])
@@ -118,7 +118,7 @@ test "a member: its line and page, a choice of its own that changes nothing for 
 }
 
 test "the switch on an entry's page; what cannot be shared has none; messages out of place change nothing" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.backup_tests.stage()?
         assert stock(mut t)
         t.w.send(.Open { id: id_of(t, "ant.example") })

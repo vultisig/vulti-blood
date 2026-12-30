@@ -90,7 +90,7 @@ test "a turn of the window's work asks for what the last frame wanted, and then 
     defer std.sync.Shared.release_mutex<Vec<str>>(move asked)
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, Says(asked, false), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+    provide { app.machine.Real, Says(asked, false), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
         let s = app.App.new(app.words.Words.english())
         s.words.book = app.dates.open()
         let book = s.words.book

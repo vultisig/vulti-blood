@@ -43,7 +43,7 @@ fn code_for(mut o: app.setup_screens_tests.One) {
 fn scan(mut o: app.setup_screens_tests.One, code: str) { assert o.w.press("Scan") == ""; o.w.send(.Image { bytes: app.device.code_png(code) ?? [] }) }
 
 test "the user check of Add device, Rename, Unlock and a scan: the window goes on, Cancel and no change nothing, yes goes on" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -101,7 +101,7 @@ test "the user check of Add device, Rename, Unlock and a scan: the window goes o
 }
 
 test "the user check of Add vault: Cancel and no make none, yes goes on with the name and the setup that were chosen" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let a = app.setup_screens_tests.one(1, "Mac A")?
@@ -126,7 +126,7 @@ test "a check that comes at once is not taken for the last run's: the keys work 
     let b = app.items_tests.bench()?
     defer b.end()
     b.keys.with_mutex { mut k => k.strict = true }
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+    provide { app.machine.Real, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
         let s = app.App.new(app.words.Words.english())
         s.screen = .Locked
         // The last run ends and the next begins in one turn, and its person has answered before the turn after it.

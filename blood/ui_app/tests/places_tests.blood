@@ -122,7 +122,7 @@ fn told(own: str, group: str) -> u64 needs { app.device.Disk, std.sys.Fs } {
 }
 
 test "after any unlock, the vault's or its decoy's, and after Get's store was made again, no slot tells by its time" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
+    provide { app.machine.Real } { provide { ui_shell.times.Times.Plain } {
         let b = app.items_tests.bench()?
         defer b.end()
         two() { own, group => provide { app.places.Two(own.clone(), group.clone()), app.device.Guarded(b.keys), app.host.Quiet } {
@@ -221,7 +221,7 @@ test "a sole second home stays in place and an interrupted move never falls thro
 }
 
 test "numbered homes open a saved disposable vault and leave its original layout readable" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
+    provide { app.machine.Real } { provide { ui_shell.times.Times.Plain } {
         let b = app.items_tests.bench()?
         defer b.end()
         two() { own, group => provide { app.device.Guarded(b.keys), app.host.Quiet } {

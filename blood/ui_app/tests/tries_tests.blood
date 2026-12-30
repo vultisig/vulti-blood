@@ -34,7 +34,7 @@ test "the lines and the one hint: the likeliest cause first; a time only where i
 }
 
 test "three devices: no address, trying, no answer, refused, failed, ended; connected, nothing is said" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(3, true)?
         for d in ["Mac A", "Phone B"] { app.auto_tests.at(t, d, "tc$d") }
         assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
@@ -90,7 +90,7 @@ test "three devices: no address, trying, no answer, refused, failed, ended; conn
 }
 
 test "a message for one of this vault's devices never goes to the person who shares with this one" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.with_me_tests.shared()?
         t.meet("Mac A", "Phone C")
         t.pass(6)
@@ -116,7 +116,7 @@ fn look(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex
 }
 
 test "a first sync says how much has come: from whom, a bar and a count over the list; an ordinary one says nothing; and it ends" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(2, false)?
         app.auto_tests.change(mut t.b, "own.example", T0 + 9)
         // More than one part's worth: long notes.
@@ -155,7 +155,7 @@ test "the relay map is read when the way asks for it, once, with nothing in the 
     defer b.end()
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+    provide { app.machine.Real, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
         let s = app.App.new(app.words.Words.english())
         s.screen = .Locked
         for (answer, want) in [("{\"Regions\":{}}", "{\"Regions\":{}}"), ("", "")] {

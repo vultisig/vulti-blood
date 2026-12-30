@@ -1,0 +1,12 @@
+before (branch 26e94111):
+workspace rc=0
+build rc=1
+test rc=0 | ok listed=0 picked=782 executed=782 passed=782 failed=0 skipped=0 refused=0
+DONE
+after (the bundle):
+workspace rc=0
+build rc=0
+test rc=0 | ok listed=0 picked=782 executed=782 passed=782 failed=0 skipped=0 refused=0
+DONE
+control, the bundle short of key_shares.Os and key_shares.System, one test:
+listed=0 picked=1 executed=0 passed=0 failed=0 skipped=0 refused=1

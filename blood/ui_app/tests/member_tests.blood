@@ -71,7 +71,7 @@ fn id_of(o: app.setup_screens_tests.One, host: str) -> str { for e in o.w.s.open
 fn kept(o: app.setup_screens_tests.One, field: str) -> str { provide { app.device.Memory(o.f) } { if app.beside.kept() is .Some(k) { std.text.from_utf8_slice(k.raw(field) ?? []) ?? "" } else { "none" } } }
 
 test "a member at an open device: its saves join, it gets a package at each change of what it is given, and the end when it is removed" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let k = app.core_tests.soft_of(9)?
         let t = app.auto_tests.Three.new(2, false)?
         let e = app.share_host_tests.eve(move k)
@@ -134,7 +134,7 @@ test "a member at an open device: its saves join, it gets a package at each chan
 }
 
 test "a member at a locked device: its saves are carried, marked as its own, and join by an open one's checks" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let k = app.core_tests.soft_of(9)?
         let t = app.auto_tests.Three.new(2, false)?
         let e = app.share_host_tests.eve(move k)
@@ -183,7 +183,7 @@ test "a member at a locked device: its saves are carried, marked as its own, and
 }
 
 test "a member with another key is told it is none; a bot's ask reaches the person, and its session's end takes it back" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let k = app.core_tests.soft_of(9)?
         let t = app.auto_tests.Three.new(2, false)?
         let e = app.share_host_tests.eve(move k)

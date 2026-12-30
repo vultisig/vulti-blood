@@ -17,7 +17,7 @@ fn page(picture: bool) -> (app.setup_screens_tests.One, f32, f32) fails { app.ca
 }
 
 test "the key is held and pulled: its file is made once, goes to the toolkit under its name, and nothing of it stays" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, ui.WindowHost } {
+    provide { app.machine.Real, ui.WindowHost } {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         for picture in [false, true] {
@@ -58,7 +58,7 @@ test "the key is held and pulled: its file is made once, goes to the toolkit und
 }
 
 test "a key's file for a drag that is over, or a page that is gone, is not kept" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, ui.WindowHost } {
+    provide { app.machine.Real, ui.WindowHost } {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         for how in 0u64..5 {
@@ -115,7 +115,7 @@ test "a page with a sheet over it takes no drop, neither beside the sheet nor on
 }
 
 test "a full gallery picture pulled before the file is ready reaches the drag intact" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, ui.WindowHost } {
+    provide { app.machine.Real, ui.WindowHost } {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let p = app.keys.gallery_of(2, app.GALLERY_SIDE, app.GALLERY_SIDE * 3 / 4)?

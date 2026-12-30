@@ -122,7 +122,7 @@ fn gone(name: str, code: u64) -> bool needs { std.tasks.Tasks, app.device.Disk, 
 test "Delete vault in the decoy: every vault of the device goes, with all that is theirs, and fillers alone are left" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 9) } {
+    provide { app.machine.Real, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 9) } {
         let (one, two) = two_vaults()?
         assert app.inbox.waiting() == 1 && app.device.Disk.read(app.quick.STORE).is_some()
         let old = app.device.Disk.names("slots")
@@ -152,7 +152,7 @@ test "Delete vault in the decoy: every vault of the device goes, with all that i
 test "Delete vault in the decoy that the disk refuses is told, and never said to be done" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 9) } {
+    provide { app.machine.Real, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 9) } {
         let (one, two) = two_vaults()?
         let s = at("some other name", one)?
         s.todo.push(.DeleteVault)
@@ -181,7 +181,7 @@ layer Stuck(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.devic
 test "Delete vault: that vault goes, and another of the device stays" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 9) } {
+    provide { app.machine.Real, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 9) } {
         let (one, two) = two_vaults()?
         let s = at(NAME, one)?
         // Its decoy's slot is not there: no filler comes for it.
