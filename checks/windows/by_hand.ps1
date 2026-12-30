@@ -17,8 +17,8 @@ function Bad($what) { "FAIL $what"; Said
 function Find($what, $type, $seconds) { $end = (Get-Date).AddSeconds($seconds); do { $x = @(All | Where-Object { $_.type -eq $type -and $_.on -and ($_.name -eq $what -or $_.name -like "$what*") } | Sort-Object { $_.name -ne $what }); if ($x.Count) { return $x[0].e }; Start-Sleep -Milliseconds 300 } while ((Get-Date) -lt $end); $null }
 function Press($what, $seconds = 15) { $e = Find $what 'Button' $seconds; if (-not $e) { Bad "no button '$what'" }; $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Ok "pressed '$what'"; Start-Sleep -Milliseconds 500 }
 function Front { [void][U]::SetForegroundWindow($script:p.MainWindowHandle); Start-Sleep -Milliseconds 200 }
-function Type($e, $what, $text) { if (-not $e) { Bad "no field '$what'" }; Front; $e.SetFocus(); Start-Sleep -Milliseconds 300; [System.Windows.Forms.SendKeys]::SendWait($text); Start-Sleep -Milliseconds 300; Ok "typed into '$what'" }
-function Field($what, $text) { Type (Find $what 'Edit' 15) $what $text }
+function Put($e, $what, $text) { if (-not $e) { Bad "no field '$what'" }; Front; $e.SetFocus(); Start-Sleep -Milliseconds 300; [System.Windows.Forms.SendKeys]::SendWait($text); Start-Sleep -Milliseconds 300; Ok "typed into '$what'" }
+function Field($what, $text) { Put (Find $what 'Edit' 15) $what $text }
 # Windows' own window for a file: its first field has the keyboard.
 function File($path, $what) {
     $of = New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition $A::ProcessIdProperty, $script:p.Id), (New-Object System.Windows.Automation.PropertyCondition $A::ClassNameProperty, '#32770')
