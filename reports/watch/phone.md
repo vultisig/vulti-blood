@@ -79,7 +79,7 @@ The fork's compiler from abfcd1d6 on empties them before each exported function 
 core is. **In the iPhone app the engine is Blood called by Blood, with no exported function between: there nothing empties them.** Memory that is still in use is not searched: there the engine keeps what it needs.
 
 **Changed after the runs above (30 December, evening):** a watch that is added again while its session is open: the session is the new number's from then on, and gets
-its pieces (`Phone.home`). Tested in the app, over the core, with a watch of the test's (`blood/ui_app/tests/d_watch_tests.blood`), red before. `phone.sh` with the
-released watch app's Swift has not run since; by its source (`CosignerServe`, by the vault's key) that session answers with the share it keeps now.
+its pieces (`Phone.home`). Tested in the app, over the core, with a watch of the test's (`blood/ui_app/tests/d_watch_tests.blood`), red before. By the watch session's word,
+not rerun here: with the released watch app's own Swift it unlocks and gives its code by the new number. With two live records of one watch the session keeps its number.
 
 Not tested: a real WatchConnectivity, UWB or Bluetooth; Secure Enclave keys; the app around the engine; an emergency key as the second member.
