@@ -2184,3 +2184,27 @@ change app activation.
 Patched Linux Blood 0.0.25 passed all 30 isolated server cases in
 debug and release. The original QUIC source graph passed the server
 check with --all-errors.
+
+## Retry order with a full guest window
+
+With one free dial slot and a persistent hurry request, a timed-out
+device at the front of the list could take every turn. The next
+10-second timeout is longer than the 5-second hurry interval. This
+made the first device eligible again before the next queued device
+got a turn. Road can attempt all eligible devices in a single round.
+
+The bounded scheduler now chooses the eligible target whose last
+attempt has the lowest serial. Never-attempted slots have serial
+zero and ties keep slot order. The scan covers at most 32 slots.
+Existing deadlines, cadence, admission and stale-token checks apply.
+
+The isolated SyncGuest test uses synthetic monotonic time and three
+device numbers sharing one slot. It checks nine timed-out attempts,
+including the regular minute boundary, verifies the remaining wait
+one millisecond before each timeout, and rejects late completion of
+each expired attempt. The original implementation failed the target
+order assertion at server_tests.blood:1429. No dials leave the test.
+
+Linux Blood 0.0.25 passed all 31 isolated server cases in debug
+and release. The server check with the actual QUIC sources passed
+with --all-errors.

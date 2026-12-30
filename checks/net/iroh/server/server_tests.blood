@@ -1414,3 +1414,26 @@ test "a lost route after peer EOF frees the guest slot before the drain deadline
         assert hub.close()
     }
 }
+
+test "persistent hurry cannot starve queued devices after a dial times out" {
+    provide { std.sys.Host } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let .Some(g) = SyncGuest.open(hub, b, 1, 2, 1, false, 0) else { assert false; return }
+            assert g.update(1, [1u8, 2, 3], 0)
+            for i in 0..9 {
+                let now = i * 10_000
+                let .Some(attempt) = g.poll(now, true) else { assert false; break }
+                assert attempt.target == .Device { id: (i % 3 + 1).to_u8() }
+                assert g.current(attempt) && g.poll(now + 9999, true).is_none()
+                assert g.wait_ns((now + 9999) * 1_000_000, true, 2_000_000) == 1_000_000
+                g.tick(now + 10_000)
+                assert !g.current(attempt) && !g.failed(attempt, now + 10_000)
+            }
+            g.close()
+        }
+        assert hub.close()
+    }
+}

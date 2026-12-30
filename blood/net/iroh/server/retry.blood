@@ -108,7 +108,12 @@ pub fn SyncRetries.poll(mut r: SyncRetries, now_ms: u64, hurry: bool) -> Option<
         }
     }
     if r.issued == std.u64.MAX { return .None }
-    for s in mut r.slots {
+    // A full guest window can span another hurry or regular round.
+    // Pick the least recently issued eligible target, keeping input
+    // order for ties. A retry cannot jump ahead of a queued first dial.
+    let selected: Option<u64> = .None
+    for i in 0..r.slots.len() {
+        let s = r.slots[i]
         if !s.wanted || s.phase is .Trying || s.phase is .Active { continue }
         if s.target is .Device { .. } {
             if !s.queued { continue }
@@ -116,14 +121,16 @@ pub fn SyncRetries.poll(mut r: SyncRetries, now_ms: u64, hurry: bool) -> Option<
             let .Some(delay) = s.delay else { continue }
             if r.now - s.since < delay { continue }
         }
-        r.issued += 1
-        s.serial = r.issued
-        s.phase = .Trying
-        s.queued = false
-        s.since = r.now
-        return .Some(SyncAttempt { target: s.target, registry: r.registry, serial: s.serial })
+        if selected is .Some(at) && r.slots[at].serial <= s.serial { continue }
+        selected = .Some(i)
     }
-    .None
+    let .Some(index) = selected else { return .None }
+    r.issued += 1
+    r.slots[index].serial = r.issued
+    r.slots[index].phase = .Trying
+    r.slots[index].queued = false
+    r.slots[index].since = r.now
+    .Some(SyncAttempt { target: r.slots[index].target, registry: r.registry, serial: r.issued })
 }
 
 /// Owners cancel outstanding dials when their token is no longer current.
