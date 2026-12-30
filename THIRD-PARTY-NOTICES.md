@@ -51,7 +51,7 @@ in a built app (which functions a given build reaches was not traced):
 | `blood/net/wireguard`: written after wireguard-go, Tailscale's fork | Copyright (C) 2017-2023 WireGuard LLC | MIT |
 | `blood/net/tcp6`: written after gVisor's netstack (`cubic.go`, SACK, the receive path) | Copyright 2018 The gVisor Authors | Apache-2.0 |
 | `blood/net/nacl`: byte for byte as `golang.org/x/crypto/nacl` | Copyright 2009 The Go Authors | BSD-3-Clause |
-| `blood/net/bonjour`: written beside JmDNS 3.6.5 (jmdns), which the released desktop app uses | Copyright 2003-2005 Arthur van Hoff, Rick Blair, and the JmDNS authors | Apache-2.0 |
+| `blood/net/bonjour`: written beside JmDNS 3.6.5 (jmdns), which the released desktop app uses | Arthur van Hoff, Rick Blair and the JmDNS authors (the line was not read from the package: owed) | Apache-2.0 |
 | `blood/psl/list.blood`, `table.blood`: the Public Suffix List, as data | Mozilla | MPL-2.0. Unchanged but for its form; source: <https://github.com/publicsuffix/list>, and `blood/psl/list.blood` here |
 
 ## 3. In every app: the core, written after the released app's Rust
@@ -83,6 +83,8 @@ authors). Where that calls a library, the Blood was written after the library:
 | Windows | the installer's own program and its LZMA unpacker (`windows/pkg/installer.sh`) | [NSIS](https://nsis.sourceforge.io) 3.09. Copyright (C) 1999-2023 Contributors; LZMA: Copyright (C) Igor Pavlov | zlib/libpng; the LZMA module under the Common Public License 1.0 with NSIS's special exception |
 | Windows | the browser extension's folder, copied into the installer | the released app, [Vulti](https://github.com/vultisig/vulti) | Apache-2.0 |
 | Android, Wear, Linux, Windows | the symbols: `android/ui_shell/res/drawable/symbol_*.xml`, and `symbols.otf` made from them (`linux/ui_shell/symbols.py`). Most shapes are Material Icons, by way of the released Android app's `Icons.kt` (`android/ui_shell/symbols.py`); the rest were drawn here. They carry Apple's symbol NAMES, none of Apple's drawings | Material Icons. Copyright Google LLC | Apache-2.0 |
+| Wear OS | `wear/app.sh` makes the watch app from the released watch APK with the core's library exchanged; everything else in it is the released app's: its Kotlin, Jetpack Compose and Material 3 (BOM 2026.06.01), androidx.activity 1.12.4, Kotlin's library, JNA 5.17.0 with `libjnidispatch.so` | The Android Open Source Project; JetBrains s.r.o. and Kotlin contributors; JNA: Timothy Wall and contributors. The copyright lines were not read from the packages: owed | Apache-2.0 (JNA: of Apache-2.0 or LGPL-2.1-or-later). Their texts are in the released app's `site/licences.txt`, not here: owed |
+| Mac, iPhone, Windows, Linux | the words in 11 languages (`i18n/words`), the extensions' strings and the browser extension's files, taken at build time from the released app | [Vulti](https://github.com/vultisig/vulti), the same authors | Apache-2.0 |
 | Web demo | `web-demo/page/draw.js`: follows Blood's `pkg/ui/web/js/render.js` | Copyright (c) 2026 Anomaly | MIT (`web-demo/page/LICENSES.txt`) |
 
 ## 6. The licences' words

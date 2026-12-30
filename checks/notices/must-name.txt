@@ -37,3 +37,5 @@ Material Icons
 Purism SPC
 Kenny Levinsen
 Collabora
+JNA
+Jetpack Compose
