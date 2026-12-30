@@ -50,7 +50,26 @@ module.exports = ({ check, save, holdUp }) => {
       await vault(t); await save(t, 'laptop', 'cedar.example'); await until('laptop', 'cedar.example')
       await play(t, 'Close window'); await p.waitForSelector('#laptop .cover'); await shot('closed'); check('the window closes, and the vault with it', !(await dev('laptop', 'open'))); check('the phone, which nobody told anything, stays as it was', await dev('phone', 'open'))
       await p.click('#laptop .cover button'); await until('laptop', 'locked | '); check('opened again, it knows its vault', await dev('laptop', 'vault')); await unlock(t); check('with what was saved', await dev('laptop', 'entries') === 1)
-      await play(t, 'Quit'); await p.waitForSelector('#laptop .cover'); await p.click('#laptop .cover button'); await until('laptop', 'locked | '); await unlock(t); check('after Quit too', await dev('laptop', 'entries') === 1)
+      // A restart used to subtract another footer from the window each time.
+      const count = process.env.WASM ? 3 : 1
+      for (let i = 1; i <= count; i++) {
+        await play(t, 'Quit')
+        await p.click('#laptop .cover button')
+        await p.waitForSelector('#laptop .cover', { state: 'detached' })
+        await until('laptop', 'locked | ')
+        if (process.env.WASM) {
+          await until('laptop', 'Unlock')
+          const bounds = await p.evaluate(() => {
+            const d = demo.all.laptop, nodes = d.tree().nodes
+            const unlock = nodes.find(n => n.text === 'Unlock')
+            const footer = nodes.find(n => n.text === 'software key')
+            return { height: d.height, bottom: unlock && unlock.y + unlock.h, footer: footer?.y, end: footer && footer.y + footer.h }
+          })
+          check(`Unlock stays above the footer after restart ${i}`,
+            bounds.bottom <= bounds.footer && Math.abs(bounds.end - bounds.height) <= 2, JSON.stringify(bounds))
+        }
+      }
+      await unlock(t); check('after Quit too', await dev('laptop', 'entries') === 1)
     },
     /// A row's menu by the right button and by the keyboard; the decoy.
     async rows(t) {
