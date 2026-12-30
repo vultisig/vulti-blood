@@ -66,7 +66,7 @@ authors). Where that calls a library, the Blood was written after the library:
 | `blood/p256`, `p384`, `xchacha`, `keys`, `totp`, `seal`, `seal3` | RustCrypto: p256, p384 0.14, chacha20poly1305, sha2, sha1, hkdf, hmac. Copyright (c) The RustCrypto Project Developers | MIT (of MIT or Apache-2.0) |
 | `blood/mlkem`, `mldsa` | libcrux-ml-kem, libcrux-ml-dsa 0.0.12. © Cryspen | Apache-2.0 |
 | `blood/frost`, `sshroot`, `vault3/shares_*` | frost-core, frost-ed25519 3.0.0 ([ZcashFoundation/frost](https://github.com/ZcashFoundation/frost)): © Deirdre Connolly, Chelsea Komlo, Conrado Gouvea, Natalie Eskinazi. curve25519-dalek 5.1.0: Copyright (c) 2016-2021 isis agora lovecruft; portions derived from Adam Langley's Go code, Copyright (c) 2012 The Go Authors | Apache-2.0 (of MIT or Apache-2.0); BSD-3-Clause |
-| `blood/genpass/bip39_english.blood`, `blood/health/words.blood`: the BIP-39 English word list, as data | [bitcoin/bips](https://github.com/bitcoin/bips), BIP-39 | not stated for the list alone: for the owner, as the released app's `docs/store/third-party-notices.md` leaves it |
+| `blood/genpass/bip39_english.blood`, `blood/health/words.blood`: the BIP-39 English word list, as data (SHA-256 `2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda`, the same as `bip-0039/english.txt` there) | [bitcoin/bips](https://github.com/bitcoin/bips), BIP-39, by Marek Palatinus, Pavol Rusnak, Aaron Voisine and Sean Bowe; the same list is in trezor/python-mnemonic, Copyright (c) 2013-2016 Pavol Rusnak | MIT ("This BIP falls under the MIT License", `bip-0039.mediawiki`) |
 
 ## 4. Reading pictures
 

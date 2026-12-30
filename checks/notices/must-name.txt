@@ -39,3 +39,4 @@ Kenny Levinsen
 Collabora
 JNA
 Jetpack Compose
+Pavol Rusnak
