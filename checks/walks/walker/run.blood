@@ -150,7 +150,7 @@ fn World.settle(mut w: World) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.
             if w.devs[i].missing(w.model.kept) is .Some(x) { return "FAULT LOST: a password that was saved is nowhere: $x" }
         }
         // What one saved for the other, or for their own, is with one of them.
-        if !w.apart { for o in w.model.owed { if !w.devs[0].turned_up(o.password) { return "FAULT LOST: a login saved while locked is nowhere" } }; return "" }
+        if !w.apart { for o in w.model.owed { if !w.devs[0].turned_up(o.password) { return "FAULT LOST: a login saved while locked is nowhere: ${flat(o.password)}" } }; return "" }
         for i in 0..2u64 { let r = w.share(i); if r.starts_with("FAULT") { return r }
             // Who was removed is told so by the first scan, and can be let in again by the next.
             if !r.is_empty() { r = w.share(i); if r.starts_with("FAULT") { return r } }
@@ -177,7 +177,7 @@ fn World.settle(mut w: World) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.
         if !r.is_empty() { return r }
         for i in [p.0, p.1] { if n == order.len() - 1 { if w.devs[i].missing(w.model.kept) is .Some(x) { return "FAULT LOST: a password that was saved is nowhere: $x" } }; if w.look(i, []) is .Some(x) { return "FAULT $x" }; last[i] = w.devs[i].facts() }
         if differ(last[p.0], last[p.1]) is .Some(x) { return "FAULT ${letter(p.0)} and ${letter(p.1)} are linked and do not hold the same: $x" }
-        for o in w.model.owed { if (o.on.to_u64() == p.0 + 1 || o.on.to_u64() == p.1 + 1) && !w.devs[p.0].turned_up(o.password) { return "FAULT LOST: a login saved while ${letter(o.on.to_u64() - 1)} was locked is nowhere" } }
+        for o in w.model.owed { if (o.on.to_u64() == p.0 + 1 || o.on.to_u64() == p.1 + 1) && !w.devs[p.0].turned_up(o.password) { return "FAULT LOST: a login saved while ${letter(o.on.to_u64() - 1)} was locked is nowhere: ${flat(o.password)}" } }
         let r = w.close_all()
         if !r.is_empty() { return r }
     }
@@ -316,6 +316,12 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     if w.devs[i].granted.len() > had_yes.1 { w.model.count("allowed to an agent") }
     // Just before the step, and not as at the last look: over a dead disk nobody looks.
     let before = if a[1] == "agent" && w.devs[i].up && w.devs[i].w.s.open.there() { w.devs[i].facts() } else { [] }
+    // Deleted by hand: what was saved for that same login before, on whatever device, does not bring it back.
+    if w.model.asked { if w.devs[i].w.s.sheet is .AskDelete { id } { if has(w.devs[i].last, id) is .Some(k) {
+        let l = w.devs[i].last[k].login.clone()
+        let at_ = l.find("|") ?? 0
+        if at_ > 0 { let (site, user) = (l[..at_].lower(), l[at_ + 1..].trim().clone()); w.model.owed.retain { o => o.site.is_empty() || !(o.site.lower().contains(site) && o.user.trim() == user) } }
+    } } }
     let said = match a[1] {
         "kill" => { if !w.devs[i].up { return "it is down" }; w.devs[i].kill(w.net, w.dice); w.devs[i].held_there = false; return "" }
         "quit" => { if !w.devs[i].up { return "it is down" }; w.devs[i].quit(w.net, w.dice); w.devs[i].held_there = false; return "" }

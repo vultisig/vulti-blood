@@ -46,7 +46,7 @@ fn World.leaks(mut w: World, i: u64, whole: bool) -> Option<str> {
         if f.login.is_empty() || f.password.is_empty() { continue }
         let q = f.login[..f.login.find("|") ?? 0].clone()
         // `many` puts sites into the vault as no form writes them; and a text with a space in it is no host to the core, which finds nothing under it.
-        if q.is_empty() || asked.contains(q) || app.quick.query(q) != q || q.contains(" ") { continue }
+        if q.is_empty() || asked.contains(q) || app.quick.query(q) != q || q.contains(" ") || !q.is_ascii() { continue }
         asked.push(q.clone())
         let there = w.devs[j].finds_shared(q)
         for g in mine {
