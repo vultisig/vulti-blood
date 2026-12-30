@@ -44,14 +44,14 @@ const CARRIED: str = "vulti-file:"
 // An entry can be on both the list and a site's Accounts page. Keep
 // that distinction on the event even when navigation precedes redraw.
 fn App.row_site(s: App) -> Option<ui.Id> {
-    if s.words.os.phone() && !s.path.is_empty() && s.path[s.path.len() - 1] is .Site { name } {
+    if (s.words.os.phone() || s.words.os.desktop()) && !s.path.is_empty() && s.path[s.path.len() - 1] is .Site { name } {
         return .Some(ui.key("accounts").child(name))
     }
     .None
 }
 
 fn App.row_owner(s: App, of: RowOf) -> bool {
-    if !s.words.os.phone() { return true }
+    if !s.words.os.phone() && !s.words.os.desktop() { return true }
     if of is .Entry { site, .. } { return site == s.row_site() }
     s.path.is_empty()
 }
@@ -64,9 +64,9 @@ fn App.phone_hold(s: App) -> bool {
 // the earlier keyboard, pointer or accessibility request.
 fn App.row_menu_blocked(s: App) -> bool {
     if s.sheet != .None || s.menu != 0 { return true }
-    // On phones only the list and the site's Accounts page own row menus.
-    if s.words.os.phone() {
-        if !s.open.there() { return true }
+    // Only the list and the site's Accounts page own in-app row menus.
+    if s.words.os.phone() && !s.open.there() { return true }
+    if s.words.os.phone() || s.words.os.desktop() {
         if s.items.rows.menu is .Some(of) && !s.row_owner(of) { return true }
         if !s.path.is_empty() && !(s.path[s.path.len() - 1] is .Site { .. }) { return true }
     }

@@ -253,3 +253,47 @@ test "Accounts Shift F10 returns to its own row and declines focus after navigat
         assert f.s.items.rows.menu.is_none() && phone_menu_target(f.s, false) == (mode == 1)
     }
 }
+
+test "desktop row menus stay with the list or Accounts page that opened them" {
+    for os in [app.os.Os.Linux, .Windows] {
+        for mode in 0..5 {
+            let f = Front {}
+            f.s.words.os = os
+            f.s.choices = [Choice { name: "One", msg: .Some(target("one")) },
+                Choice { name: "Two", msg: .Some(target("two")) }]
+            if mode != 0 { f.s.path = [.Site { name: "a.invalid" }] }
+            let of = RowOf.Entry { id: "same", site: f.s.row_site() }
+            let open = Msg.Items { msg: .Row { msg: .Open { of: of.clone(), x: 1.0, y: 1.0 } } }
+            let row = ui.key("owner")
+            let first = f.s.row_choice_id(0, .Some(target("one")))
+            let second = f.s.row_choice_id(1, .Some(target("two")))
+            for dismiss in [true, false] {
+                if mode == 0 { f.s.path = [] } else { f.s.path = [.Site { name: "a.invalid" }] }
+                let _ = heard(mut f, open.clone(), ui.Cmds<Msg> {})
+                assert f.s.items.rows.menu == .Some(of.clone())
+                f.s.items.rows.back = row
+                match mode {
+                    0 | 1 => f.s.path = [.Site { name: "b.invalid" }]
+                    2 => f.s.path = []
+                    3 => f.s.path = [.Settings]
+                    _ => ()
+                }
+                let down = Msg.RowMenuFocus { of: of.clone(), n: 0, name: "One", to: .Down, origin: .Some((row, first)) }
+                let next = heard(mut f, move down, ui.Cmds<Msg> {})
+                if mode == 4 { assert next.at == second } else { assert next.at.is_none() }
+                if dismiss {
+                    let back = heard(mut f, .MenuClosed, ui.Cmds<Msg> {})
+                    if mode == 4 { assert back.at == row } else { assert back.at.is_none() }
+                } else {
+                    let picked = heard(mut f, .RowPicked { of: of.clone(), n: 0, name: "One", origin: .Some(first) }, ui.Cmds<Msg> {})
+                    assert picked.sent.len() == (if mode == 4 { 1u64 } else { 0u64 })
+                }
+                assert f.s.items.rows.menu.is_none()
+                if mode != 4 {
+                    let _ = heard(mut f, open.clone(), ui.Cmds<Msg> {})
+                    assert f.s.items.rows.menu.is_none()
+                }
+            }
+        }
+    }
+}

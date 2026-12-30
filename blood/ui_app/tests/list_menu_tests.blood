@@ -178,5 +178,11 @@ test "desktop row actions require an open window without a covering flow" {
         // The Accounts page also owns rows with context actions.
         s.path.push(.Site { name: "example.invalid" })
         assert !s.row_menu_blocked()
+        let of = RowOf.Entry { id: "one", site: s.row_site() }
+        assert s.row_owner(of) && !s.row_owner(.Entry { id: "one" })
+        s.path = [.Site { name: "other.invalid" }]
+        assert !s.row_owner(of)
+        s.path = [.Entry { id: "one" }]
+        assert s.row_menu_blocked()
     }
 }
