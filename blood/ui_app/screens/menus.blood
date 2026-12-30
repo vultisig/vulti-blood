@@ -47,6 +47,49 @@ fn label_symbol(label: str) -> str {
     }
 }
 
+fn form_picker(which: u8) -> bool {
+    which == MENU_LABEL || which == MENU_FACTOR || which == MENU_CHOICE
+}
+
+// A picker can open over the list, a saved login or the locked Add form.
+// Bind queued keys to this particular opening and field, never a field value.
+fn App.picker_owner(s: App, which: u8, at: u64) -> ui.Id {
+    if !s.words.os.desktop() || !s.window || s.big || s.sharing.with_me_on || s.items.rows.menu.is_some() ||
+        s.items.eye.sheet().is_some() || s.asked_over() || s.in_flow() || !s.no_panel() { return ui.Id.none() }
+    let unlocked = s.screen == .Unlocked && s.open.there()
+    let owner = ui.key("picker").index(which.to_u64())
+    if s.sheet == .None {
+        if !unlocked || which != MENU_LABEL || s.page_nos.is_empty() || s.path != s.path_was { return ui.Id.none() }
+        let .Some(i) = s.page_entry() else { return ui.Id.none() }
+        let e = s.open.contents.entries[i]
+        if e.deleted || e.item.is_some() || e.file.is_some() { return ui.Id.none() }
+        return owner.index(s.page_nos[s.page_nos.len() - 1]).child(e.id)
+    }
+    if s.sheet_no == 0 { return ui.Id.none() }
+    if s.sheet is .Login { id } && unlocked && (which == MENU_LABEL || which == MENU_FACTOR) {
+        return owner.index(s.sheet_no).child(id)
+    }
+    if which != MENU_CHOICE || (!unlocked && !s.form_locked()) || at < ITEM || at >= TYPED || s.items.covered.contains(at) { return ui.Id.none() }
+    let .Item { id, kind } = s.sheet else { return ui.Id.none() }
+    let kinds = item.KINDS
+    let .Some(k) = item.kind(kinds, kind) else { return ui.Id.none() }
+    if at - ITEM >= k.fields.len() || k.fields[at - ITEM].choices.is_empty() { return ui.Id.none() }
+    owner.index(s.sheet_no).child(id).child(kind).index(at)
+}
+
+fn picker_keys(s: App, source: ui.Id, msg: Msg) -> Vec<(ui.KeyIn, Msg)> {
+    let out: Vec<(ui.KeyIn, Msg)> = []
+    if !s.words.os.desktop() || s.menu != 0 { return out }
+    let (which, at) = match msg { .Choose { at } => (MENU_CHOICE, at), .Menu { which } => (which, 0u64), _ => return out }
+    let owner = s.picker_owner(which, at)
+    if !owner.is_none() {
+        for key in [ui.KeyIn.Enter, .Space] {
+            out.push((key, Msg.PickerShortcut { source, which, at, owner, turn: s.list_turn }))
+        }
+    }
+    out
+}
+
 /// The labels a login can have (`LabelPicker`): the built-in ones and those in use, by name; the one it has too.
 fn label_choices(s: App) -> Vec<Choice> {
     let now = s.label_now()
@@ -58,7 +101,9 @@ fn label_choices(s: App) -> Vec<Choice> {
     for i in 0..all.len() {
         let l = all[i]
         // A custom label can itself be called "none" or "own".
-        out.push(line_of_menu("label$i", app.listing.label_name(l, list_model.LABEL, s.words), .Label { label: l.clone() }, label_symbol(l), l == now))
+        // A refresh may put another label at the same index before a key arrives.
+        let key = if s.list_picker.is_none() { "label$i" } else { "label$i-${ui.key(l).bits}" }
+        out.push(line_of_menu(key, app.listing.label_name(l, list_model.LABEL, s.words), .Label { label: l.clone() }, label_symbol(l), l == now))
     }
     out.push(line_of_menu("own", s.t("Your own…"), .OwnLabel, "plus.circle", false, true))
     out

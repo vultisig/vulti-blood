@@ -182,6 +182,7 @@ pub enum Msg {
     RowShortcut { of: RowOf, source: ui.Id, x: f32, y: f32 }
     RowPicked { of: RowOf, n: u64, name: str, origin: Option<ui.Id> = .None }
     ListShortcut { source: ui.Id, files: bool, which: u8, turn: u64 }
+    PickerShortcut { source: ui.Id, which: u8, at: u64, owner: ui.Id, turn: u64 }
     ListMenuFocus { n: u64, key: str, to: app.Hop, turn: u64 }
     ListMenuPick { n: u64, key: str, turn: u64, back: ui.Id }
     ListMenuReturn { turn: u64, back: ui.Id }
@@ -411,6 +412,7 @@ pub struct App {
     menu: u8 = 0
     list_turn: u64 = 0
     list_back: ui.Id = ui.Id.none()
+    list_picker: ui.Id = ui.Id.none()
     touch_x: f32 = 0.0
     touch_y: f32 = 0.0
     /// The field whose choices the menu shows.
@@ -1026,7 +1028,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     // A queued key or selection belongs to one opening, even if the
     // same menu has already reopened with exactly the same choices.
     if s.menu != was_menu { s.list_turn += 1 }
-    if s.menu == 0 { s.list_back = ui.Id.none() }
+    if s.menu == 0 { s.list_back = ui.Id.none(); s.list_picker = ui.Id.none() }
     s.fit_list()
     s.count_openings()
     s.focus_changed(before, action, dismiss, c.tap_origin())
@@ -1220,6 +1222,14 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if which == MENU_WAYS || !s.list_menu_ready(which) { return }
             if which == MENU_NOTE && source != s.note_more_id() { return }
             turned(mut s, .Menu { which }, mut c)
+            s.list_back = source
+            s.focus_list_choice(mut c)
+        }
+        .PickerShortcut { source, which, at, owner, turn } => {
+            if turn != s.list_turn || source.is_none() || owner.is_none() || s.menu != 0 || owner != s.picker_owner(which, at) { return }
+            if which == MENU_CHOICE { turned(mut s, .Choose { at }, mut c) }
+            else { turned(mut s, .Menu { which }, mut c) }
+            s.list_picker = owner
             s.list_back = source
             s.focus_list_choice(mut c)
         }

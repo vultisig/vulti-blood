@@ -673,6 +673,9 @@ fn row_enabled(all: Vec<Choice>, n: u64, name: str) -> bool {
 // Keyboard menus belong to the visible unlocked list or an open note. The locked Get
 // screen has a separate Add control. Show can disappear after a filter.
 fn App.list_menu_ready(s: App, which: u8) -> bool {
+    if form_picker(which) {
+        return !s.list_picker.is_none() && s.list_picker == s.picker_owner(which, s.choosing)
+    }
     if !s.words.os.desktop() || !s.window || s.screen != .Unlocked || !s.open.there() ||
         s.big || s.sharing.with_me_on ||
         s.sheet != .None || s.items.rows.menu.is_some() || s.items.eye.sheet().is_some() ||
@@ -710,7 +713,13 @@ fn App.list_choice_id(s: App, x: Choice) -> ui.Id {
 }
 
 fn App.focus_list_choice(s: App, mut c: ui.Cmds<Msg>) {
-    for x in menu_choices(s) {
+    let all = menu_choices(s)
+    if form_picker(s.menu) {
+        for x in all {
+            if x.on && x.ticked && x.msg.is_some() { c.focus(s.list_choice_id(x)); return }
+        }
+    }
+    for x in all {
         if x.on && x.msg.is_some() { c.focus(s.list_choice_id(x)); break }
     }
 }
@@ -808,11 +817,11 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let adding = s.menu == MENU_ADD
     let row_keys = held && s.row_keys()
     let keyboard = !held && !s.list_back.is_none() && s.words.os.desktop() &&
-        (adding || s.menu == MENU_NOTE || s.menu == MENU_MORE || s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_WAYS)
+        (adding || form_picker(s.menu) || s.menu == MENU_NOTE || s.menu == MENU_MORE || s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_WAYS)
     let picker = s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_LABEL || s.menu == MENU_FACTOR || s.menu == MENU_WAYS
     if (s.real && !adding) || (s.menu == 0 && !held) { return }
     let toolbar = keyboard && !adding
-    let back = if toolbar { list_menu_back(s, mut v) } else { s.list_back }
+    let back = if toolbar && !form_picker(s.menu) { list_menu_back(s, mut v) } else { s.list_back }
     let close = if toolbar { Msg.ListMenuReturn { turn: s.list_turn, back } } else { Msg.MenuClosed }
     let shade = v.style(ui.Style { overlay: true, blocks_input: true, enter_scale: if adding { 1.0 } else { 1.02 }, bg: .Some(if adding { app.look.mixed(c.surface, c.primary, 0.055) } else { c.surface.with_alpha(0.82) }) })
     v.stack("menu", ui.Box { style: shade, w: .Fill, h: .Fill }) { mut v =>
