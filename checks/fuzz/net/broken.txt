@@ -22,7 +22,6 @@ irohrelay|blood/net/iroh_relay/client.blood|s/_ if !is_up => fail .BadFrame/_ if
 irohrelay|blood/net/iroh_relay/client.blood|s/if at < message.len() {/if true {/
 irohaddress|net_fuzz/irohaddress.blood|s/ || (!url.tls \&\& !url.is_local())//
 irohaddress|blood/net/iroh_relay/url.blood|s/    if !u.dot { return text }/    if true { return text }/
-# irohnode: with the fault of found/irohnode mended, or every line stops on that.
 irohnode|blood/net/iroh_app/engine.blood|s/first.byte(0) == FIRST \&\& //
 irohnode|blood/net/iroh_app/engine.blood|s/since + SILENT_NS { e.dismiss/since + 100 * SILENT_NS { e.dismiss/
 irohnode|blood/net/iroh_app/engine.blood|s/if info.alpn == ALPN_SYNC { .Sync } else { .Qr }/if info.alpn == ALPN_SYNC { .Qr } else { .Sync }/
@@ -30,3 +29,4 @@ irohnode|blood/net/iroh_stream/stream.blood|s/r.entries\[i\].readable = answer =
 irohnode|blood/net/iroh_stream/stream.blood|s/if !entry.rest.is_empty() { continue }//
 irohnode|blood/net/iroh_stream/stream.blood|s/if entry.fin { let _ = r.pump.eof(entry.binding.id) } else { r.pump.cut(entry.binding.id) }/let _ = r.pump.eof(entry.binding.id)/
 irohnode|blood/net/iroh_node/pump.blood|s/    let ok = q.outgoing.pause(id, false)/    let ok = true/
+irohnode|blood/net/iroh_stream/stream.blood|s/bquic.StreamStopped { .. } => return x.unwanted(), //

@@ -9,8 +9,7 @@
 set -eu; here=$(cd "$(dirname "$0")" && pwd); exe=$(realpath "$1") sym=$(realpath "$2") out=$(realpath -m "$3")
 vb_root=$(cd "$here/../.." && pwd); . "$vb_root/release/lib.sh"
 v=${4:-$VB_VERSION.$VB_BUILD}
-own() { sed -n "s/^pub const $1: str = \"\\(.*\\)\"\$/\\1/p" "$vb_root/blood/ui_app/core/own_name.blood"; }
-name=$(vb_id VULTI_APP_NAME "$(own NAME)" "the name people see") id=$(vb_id VULTI_BUNDLE_ID "$(own ID)" "the app's identifier") host=$(vb_id VULTI_HOST_NAME "$(own HOST)" "the browsers' native messaging host")
+name=$(vb_name NAME) id=$(vb_name ID) host=$(vb_name HOST)
 for x in "$name" "$id" "$host"; do case $x in ''|*[\"\\\$\`]*) vb_die "'$x' cannot be a name in the installer" ;; esac; done
 if vb_reviewed; then about=$name; else about="$name: an experiment, for test vaults alone"; fi
 SOURCE_DATE_EPOCH=$(vb_epoch); export SOURCE_DATE_EPOCH TZ=UTC LC_ALL=C

@@ -150,6 +150,10 @@ if vb_release; then
 fi
 python3 "$root/release/names.py" "$to/app"
 echo "$VB_KIND" > "$to/kind"
+# What it was made for: release/names.py --check holds the names in it against this and the kind.
+echo "${VB_FOR:-$(uname -s)}" > "$to/for"
+# Whether it was made, on purpose, with the installed app's names though it is a test build (VB_OVER_INSTALLED=yes; release/names.py).
+echo "${VB_OVER_INSTALLED:-no}" > "$to/over-installed"
 # One small sort in the place of std's, which is made anew for each of the app's 125 calls: half a megabyte.
 python3 "$here/tidy.py" "$to/app"
 if grep -q 'fn dispatch_enqueue<' "$to/pkg/ui/step.blood"; then

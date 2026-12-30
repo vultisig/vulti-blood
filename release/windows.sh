@@ -19,8 +19,7 @@ for f in mingw/bin/clang mingw/bin/llvm-objdump "sdk/c/um/$arch" overlay.yaml; d
 : "${BLOOD_SRC:?a clone of the fork with the Windows toolkit}" "${BLOOD_STD_STORE:?the store of its std}"
 case $(makensis -VERSION 2> /dev/null) in "v$VB_PIN_NSIS"*) ;; *) vb_die "makensis is not $VB_PIN_NSIS (release/pins)" ;; esac
 # The names, before an hour of building: a release build has them from the environment (release/README.md).
-own() { sed -n "s/^pub const $1: str = \"\\(.*\\)\"\$/\\1/p" "$vb_root/blood/ui_app/core/own_name.blood"; }
-name=$(vb_id VULTI_APP_NAME "$(own NAME)" "the name people see"); vb_id VULTI_BUNDLE_ID "$(own ID)" "the app's identifier" > /dev/null; vb_id VULTI_HOST_NAME "$(own HOST)" "the browsers' native messaging host" > /dev/null
+name=$(vb_name NAME); vb_name ID > /dev/null; vb_name HOST > /dev/null
 w=$out/work; rm -rf "$w"; mkdir -p "$w/app" "$w/src"
 SOURCE_DATE_EPOCH=$(vb_epoch); BLOOD_CC=$vb_root/windows/pkg/toolchain/cc.sh; ARCH=$arch
 # A cache of this kind and processor alone: the C compiler's flags are the wrapper's, which Blood does not see.
