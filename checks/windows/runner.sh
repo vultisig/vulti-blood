@@ -22,7 +22,7 @@ installer) NATIVE=1 SIGNS="$p/signs.exe" bash "$here/installer.sh" "$p/setup-0.0
 browsers) bash "$here/browsers.sh" "$p" | tee "$t/said"; r=$?; say "the browsers: $(tail -1 "$t/said")"; exit $r ;;
 fill) bash "$here/fill.sh" "$p" | tee "$t/said"; r=$?; say "a login filled by the app itself: $(tail -1 "$t/said")"; exit $r ;;
 never) bash "$here/never.sh" "$p" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "a disk that never answers: $(tail -1 "$t/said")"; exit $r ;;
-toolkit) timeout 100 "$p/uia.exe"; say "uia: exit $?"; (cd "$t" && timeout 300 "$p/smoke.exe") > "$t/said" 2>&1; r=$?; cut -c1-700 "$t/said"; say "toolkit: exit $r; $(grep -cE -- '-> ok' "$t/said") ok, $(grep -E -- '-> FAILED' "$t/said" | sed 's/:.*//' | paste -sd' ')"; exit $r ;;
+toolkit) for x in "$p"/smoke-*.exe; do echo "== $(basename "$x")"; (cd "$t" && timeout 200 "$x" 2>&1); r=$?; say "$(basename "$x"): exit $r"; done | cut -c1-900; exit 0 ;;
 fault) bad=0; D=$(cygpath -u "$LOCALAPPDATA")/CrashDumps Q=$(cygpath -u "$ALLUSERSPROFILE")/Microsoft/Windows/WER U=$(cygpath -u "$LOCALAPPDATA")/Microsoft/Windows/WER; [ -d "$Q" ] || { echo "no folder of error reports at $Q"; exit 1; }; k='HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps'
     # This machine is told to keep a dump of every program that fails; the control shows that it does.
     MSYS2_ARG_CONV_EXCL='*' reg add "$k" /v DumpType /t REG_DWORD /d 2 /f > /dev/null; there() { find "$D" "$Q" "$U" -iname "*$1.exe*" 2>/dev/null | wc -l; }

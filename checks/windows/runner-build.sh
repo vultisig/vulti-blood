@@ -14,6 +14,12 @@ export ARCH=${ARCH:-x64}; if [ $ARCH = x64 ]; then T=x86_64-pc-windows-msvc crt=
 c() { "$BLOOD_CC" --target=$T -O2 -fms-runtime-lib=dll -Wno-everything "$@"; }
 LIBS="-luser32 -lole32 -loleaut32 -lshell32 -lshlwapi -lsecur32 -lwtsapi32 -luuid -ladvapi32 -lncrypt -lbcrypt -lcrypt32 -lkernel32 -llegacy_stdio_definitions -lmsvcrt -lucrt -lvcruntime"
 link() { "$BLOOD_CC" --target=$T -fms-runtime-lib=dll -fuse-ld=lld -Wl,/NODEFAULTLIB:libcmt "$@" $LIBS; }
+# Four toolkits' own tests, and nothing else.
+for r in 65f5328b18ca099d9223bd291f5f4a16e6881a64 3c1f9dbb434685403a5cdfd09b2113a08de6aa4e f81cf33ecc0d7737615fbbd2ed188653fbaedafd 8dce7591522532dcca8d48fdf7be5f4c1a06170b; do
+    n=${r:0:8}; git -C "$W/src-ui" cat-file -e $r 2>/dev/null || git -C "$W/src-ui" fetch -q --depth 1 origin $r; mkdir -p "$t/$n/o"; git -C "$W/src-ui" archive $r pkg/ui | tar -xf - -C "$t/$n"; cp "$here/boom.c" "$t/$n/pkg/ui/"
+    for f in boom linux/wayland_stubs win/d3d12_win win/text_win win/shell_win win/uia_win win/smoke_shell_win; do (cd "$t/$n/pkg/ui" && c -std=c23 -DWIN32_LEAN_AND_MEAN -DNOMINMAX -DUNICODE -D_UNICODE -DCOBJMACROS -I. -Iwin -Imac -c -o "$t/$n/o/$(basename $f).o" $f.c); done
+    link "$t/$n"/o/*.o -o "$out/smoke-$n.exe" "-Wl,/MAP:$out/smoke-$n.map" -ld3d12 -ldxgi -ldwrite -ldcomp -ldwmapi -limm32 -ldxguid -lgdi32 -luiautomationcore
+done; ls -l "$out"; exit 0
 # Keep the normal two-compiler runner intact. In local .25 builds use the
 # assembled UI for the toolkit smoke test as well as the app.
 case ${WINDOWS_BLOOD_25:-0} in
@@ -70,9 +76,6 @@ cp "$t/core/test.exe" "$out/"; cp "$t/core/libvulti_blood.a" "$out/vulti_blood.l
 sed 's/^#include "vb_mac.h"/&\n#include <stddef.h>\nint32_t blood_thread_enter(void); int32_t vulti_blood_thread_enter(void) { return blood_thread_enter(); } int malloc_trim(size_t n) { (void)n; return 0; }/' "$root/mac/differential/speed/shim.c" > "$t/shim.c"
 c -I"$t/core" -c "$t/shim.c" -o "$t/shim.o"; c -c "$root/windows/ui_shell/c/posix.c" -o "$t/posix.o"
 "$W/mingw/bin/llvm-lib" "/out:$out/speed_shim.lib" "$t/shim.o" "$t/posix.o" "$t/core/hypotf.obj" "$W/$crt/bcryptprimitives.lib"
-# The toolkit of vulti/cloud-windows-0.0.25, for its own tests alone.
-T25=65f5328b18ca099d9223bd291f5f4a16e6881a64; git -C "$W/src-ui" fetch -q --depth 1 origin $T25; mkdir "$t/tk25"; git -C "$W/src-ui" archive $T25 pkg/ui pkg/image | tar -xf - -C "$t/tk25"; ui=$t/tk25/pkg/ui
-(cd "$ui" && c -std=c23 -DWIN32_LEAN_AND_MEAN -DNOMINMAX -DUNICODE -D_UNICODE -DCOBJMACROS -I. -Iwin -Imac -c -o "$t/uia.o" win/smoke_uia_win.c); link "$t/uia.o" -o "$out/uia.exe" -ldwmapi -lgdi32
 # The toolkit's own test, and the small programs.
 mkdir "$t/smoke"; for f in linux/wayland_stubs win/d3d12_win win/text_win win/shell_win win/uia_win win/smoke_shell_win; do
     (cd "$ui" && c -std=c23 -DWIN32_LEAN_AND_MEAN -DNOMINMAX -DUNICODE -D_UNICODE -DCOBJMACROS -I. -Iwin -Imac -c -o "$t/smoke/$(basename $f).o" $f.c); done
