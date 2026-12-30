@@ -30,10 +30,25 @@ NSData *VultiWords(NSData *language) {
     return [NSData data];
 }
 
+/// The colour of the vault in front, and what a warning is in; nil: iOS's own.
+static UIColor *caution;
+static UIColor *rgb(int64_t v) { return [UIColor colorWithRed:(CGFloat)(v >> 16 & 255) / 255 green:(CGFloat)(v >> 8 & 255) / 255 blue:(CGFloat)(v & 255) / 255 alpha:1]; }
+static UIColor *tint(void) {
+    NSData *f = VultiFolder();
+    int64_t both = vulti_fill_tint(VultiBytes(f), f.length);
+    caution = UIColor.systemOrangeColor;
+    if (both < 0) return nil;
+    UIColor *light = rgb(both >> 24), *dark = rgb(both);
+    UIColor *c = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? dark : light; }];
+    if (both >> 48 & 1) caution = c;
+    return c;
+}
+
 void VultiShow(VultiPanel *panel, UIViewController *in) {
     for (UIViewController *old in in.childViewControllers.copy) { [old willMoveToParentViewController:nil]; [old.view removeFromSuperview]; [old removeFromParentViewController]; }
     UINavigationController *bar = [[UINavigationController alloc] initWithRootViewController:panel];
     [in addChildViewController:bar];
+    bar.view.tintColor = tint();
     bar.view.frame = in.view.bounds;
     bar.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [in.view addSubview:bar.view];
@@ -45,7 +60,7 @@ void VultiShow(VultiPanel *panel, UIViewController *in) {
     uint64_t _flow;
     void (^_ended)(uint64_t, BOOL);
     BOOL _over;
-    NSTimer *_timer;
+    NSTimer *_timer, *_beat;
     NSTimeInterval _every;
     /// What is drawn, to compare: with a password that is shown in it, so it is wiped.
     NSMutableData *_shown;
@@ -65,7 +80,7 @@ void VultiShow(VultiPanel *panel, UIViewController *in) {
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
     [self tell:0 index:0 text:nil];
 }
-- (void)dealloc { [_timer invalidate]; [self forgetShown]; if (_flow != 0) _calls->close(_flow); }
+- (void)dealloc { [_timer invalidate]; [_beat invalidate]; [self forgetShown]; if (_flow != 0) _calls->close(_flow); }
 - (void)forgetShown { if (_shown.length > 0) memset_s(_shown.mutableBytes, _shown.length, 0, _shown.length); _shown = nil; }
 
 // ------------------------------------------------------------- between iOS and Blood
@@ -77,7 +92,7 @@ void VultiShow(VultiPanel *panel, UIViewController *in) {
 }
 - (void)end:(BOOL)whole {
     _over = YES;
-    [_timer invalidate]; _timer = nil;
+    [_timer invalidate]; _timer = nil; [_beat invalidate]; _beat = nil;
     _ended(_flow, whole);
 }
 /// 0 or less: Blood trapped, or the flow is gone, and there is nothing to show any more.
@@ -89,10 +104,14 @@ void VultiShow(VultiPanel *panel, UIViewController *in) {
         uint64_t work = _calls->work(_flow);
         const VultiCalls *calls = _calls;
         // The person is asked for Face ID in there, and it waits for them. This controller stays for as long.
+        __weak VultiPanel *me = self;
+        [_beat invalidate];
+        _beat = [NSTimer scheduledTimerWithTimeInterval:30 repeats:YES block:^(NSTimer *t) { if (me == nil) [t invalidate]; else [me tell:0 index:0 text:nil]; }];
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
             uint64_t got = calls->run(work);
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (self->_over) { calls->forget(got); return; }
+                [self->_beat invalidate]; self->_beat = nil;
                 [self went:calls->land(self->_flow, got)];
             });
         });
@@ -179,7 +198,7 @@ static UIFont *font(NSDictionary *p) {
 }
 static UIColor *tone(NSDictionary *p) {
     NSString *t = p[@"tone"];
-    return [t isEqual:@"soft"] ? UIColor.secondaryLabelColor : [t isEqual:@"review"] ? UIColor.systemOrangeColor : [t isEqual:@"error"] ? UIColor.systemRedColor : UIColor.labelColor;
+    return [t isEqual:@"soft"] ? UIColor.secondaryLabelColor : [t isEqual:@"review"] ? caution ?: UIColor.systemOrangeColor : [t isEqual:@"error"] ? UIColor.systemRedColor : UIColor.labelColor;
 }
 static BOOL pressable(NSDictionary *p) { return [p[@"what"] intValue] != 0 && ![p[@"shape"] isEqual:@"field"] && ![p[@"off"] boolValue]; }
 

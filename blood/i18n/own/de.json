@@ -52,5 +52,7 @@
   "Vault unavailable. Check storage and try again.": "Tresor nicht verfügbar. Prüfe den Speicher und versuche es erneut.",
   "Violet": "Violett",
   "Waiting for this device's disk to finish saving…": "Warten, bis dieses Gerät fertig gesichert hat …",
-  "Waiting for your third device": "Warten auf dein drittes Gerät"
+  "Waiting for your third device": "Warten auf dein drittes Gerät",
+  "You sign in to {0} with Face ID, no password.": "Du meldest dich bei {0} mit Face ID an, ohne Passwort.",
+  "You sign in to {0} with Touch ID, no password.": "Du meldest dich bei {0} mit Touch ID an, ohne Passwort."
 }

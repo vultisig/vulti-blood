@@ -79,6 +79,10 @@ fn App.vault_turn(mut s: App) needs { app.device.Disk, app.device.Keys, app.link
         s.picker.request = .Status
         return
     }
+    // An answer that a helper waits for goes out first; what waits for the person here, or a check of AutoFill's, keeps this vault in front.
+    if s.picker.request != .Status {
+        match app.system.front_of(s) { .Free => (), .Wait => return, .Busy => { s.picker.request = .Status; return } }
+    }
     if s.out != 0 || !s.jobs.is_empty() || !s.running.is_empty() || s.old_waits() || s.saving() || app.Worker.stuck() ||
        s.own.wait || !s.todo.is_empty() || s.flow.on() || !s.left.is_empty() || !s.asks.is_empty() ||
        !s.sharing.links.is_empty() || app.sharing.waits(s) { return }

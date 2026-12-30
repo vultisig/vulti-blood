@@ -59,7 +59,7 @@ if not rust:
     p = once(p, "WATCHOS_DEPLOYMENT_TARGET = 10.0;", f"WATCHOS_DEPLOYMENT_TARGET = {floor};", "the watch's floor", 2)
 
 # ---------------------------------------------------------------- names
-RENAME = [("org.vulti.app", "org.vulti.blood"), ("org.vulti.otpauth", "org.vulti.blood.otpauth"), ("_vulti._tcp", "_vultiblood._tcp")]
+RENAME = [("org.vulti.app", "org.vulti.blood"), ("org.vulti.otpauth", "org.vulti.blood.otpauth")]
 
 
 def renamed(s):

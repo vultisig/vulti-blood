@@ -5,7 +5,8 @@
 extern NSString *const UIFontTextStyleFootnote, *const UIFontTextStyleCallout, *const UIFontTextStyleTitle3, *const UIFontTextStyleBody, *const UIFontTextStyleCaption1;
 @interface UIFont : NSObject + (UIFont *)preferredFontForTextStyle:(NSString *)s; @end
 @interface UIImage : NSObject + (UIImage *)systemImageNamed:(NSString *)n; @end
-@interface UIColor (Ext) @property(class, readonly) UIColor *labelColor, *secondaryLabelColor, *tertiaryLabelColor, *systemOrangeColor, *systemRedColor, *systemGroupedBackgroundColor, *tintColor; @end
+@class UITraitCollection;
+@interface UIColor (Ext) + (UIColor *)colorWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a; + (UIColor *)colorWithDynamicProvider:(UIColor * (^)(UITraitCollection *))p; @property(class, readonly) UIColor *labelColor, *secondaryLabelColor, *tertiaryLabelColor, *systemOrangeColor, *systemRedColor, *systemGroupedBackgroundColor, *tintColor; @end
 @interface NSIndexPath (UIKit) @property(readonly) NSInteger section, row; @end
 @class NSLayoutDimension;
 @interface NSLayoutDimension : NSLayoutAnchor<NSLayoutDimension *> - (NSLayoutConstraint *)constraintGreaterThanOrEqualToConstant:(CGFloat)c; @end
