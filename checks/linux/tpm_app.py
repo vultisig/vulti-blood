@@ -7,9 +7,9 @@ ON, OFF = (os.path.abspath(p) + "/bin/vulti-blood" for p in sys.argv[1:3]); W = 
 def ok(name, good, saw=""):
     global bad; bad += not good; print(("PASS " if good else "FAIL ") + name + ("" if good else f": {saw!r}"), flush=True)
 def names(d):
-    """What the keyring has of this app: names alone."""
+    """This device's keys that the keyring has: names alone. The network's identity is another matter (identity_new.py)."""
     o = sp.run(["secret-tool", "search", "--all", "app", "vulti-blood"], env=d.env, capture_output=True); t = (o.stdout + o.stderr).decode("latin1")
-    return sorted(l.split(" = ")[1] for l in t.split("\n") if l.startswith("attribute.name"))
+    return sorted(n for n in (l.split(" = ")[1] for l in t.split("\n") if l.startswith("attribute.name")) if not n.startswith("tailcat."))
 def lookup(d, name): return sp.run(["secret-tool", "lookup", "app", "vulti-blood", "name", name], env=d.env, capture_output=True).stdout
 T_ALL, S_ALL = ["identity.pq.v1", "keys.kind", "tpm.device.v1", "tpm.identity.v1"], ["soft.device.v1", "soft.identity.pq.v1", "soft.identity.v1"]
 WAY = "This computer, a picture key and a QR code. Use the code or the key each time you open the vault"; NAME, PHRASE = "blood test one", "test phrase nine lamps"
