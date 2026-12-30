@@ -27,8 +27,9 @@ function Said { All | ForEach-Object { "      $($_.type) '$($_.name)'$(if (-not 
 function Ok($what) { $script:good++; "ok   $what" }
 function Bad($what) { "FAIL $what"; Said
     try { $script:p.Kill() } catch {}; "$script:good good, 1 bad"; exit 1 }
-# The first thing of that kind whose name is, or begins with, `what`.
-function Find($what, $type, $seconds) { $end = (Get-Date).AddSeconds($seconds); do { $x = @(All | Where-Object { $_.type -eq $type -and $_.on -and ($_.name -eq $what -or $_.name -like "$what*") } | Sort-Object { $_.name -ne $what }); if ($x.Count) { return $x[0].e }; Start-Sleep -Milliseconds 300 } while ((Get-Date) -lt $end); $null }
+# The first thing of that kind whose name is, or begins with, `what`. A page that tells something on the way (`Got it`) is put away, as a person does.
+function Find($what, $type, $seconds) { $end = (Get-Date).AddSeconds($seconds); do { $now = @(All); $g = @($now | Where-Object { $_.name -eq 'Got it' -and $_.type -eq 'Button' }); if ($g.Count -and $what -ne 'Got it') { $g[0].e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 700; continue }
+    $x = @($now | Where-Object { $_.type -eq $type -and $_.on -and ($_.name -eq $what -or $_.name -like "$what*") } | Sort-Object { $_.name -ne $what }); if ($x.Count) { return $x[0].e }; Start-Sleep -Milliseconds 300 } while ((Get-Date) -lt $end); $null }
 function Press($what, $seconds = 15) { $e = Find $what 'Button' $seconds; if (-not $e) { Bad "no button '$what'" }; $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Ok "pressed '$what'"; Start-Sleep -Milliseconds 500 }
 function Front { [void][U]::SetForegroundWindow($script:p.MainWindowHandle); Start-Sleep -Milliseconds 200 }
 function Put($e, $what, $text) { if (-not $e) { Bad "no field '$what'" }; Front; $e.SetFocus(); Start-Sleep -Milliseconds 500
