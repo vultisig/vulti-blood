@@ -126,3 +126,107 @@ test "this device's key beside the one its others know" {
     c[3] ^= 1
     assert app.compare(a, a) == .Same && app.compare(a, []) == .Same && app.compare(a, b) == .PqChanged && app.compare(a, c) == .KeyChanged
 }
+
+/// A folder on a disk, beside which a vault lies under another name.
+layer Beside(root: str, names: Vec<str>, updated: bool): app.device.Disk needs { std.sys.Fs, std.os.Libc } {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_remove(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Folder(root.clone()) } { app.device.Disk.read(name) } }
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Folder(root.clone()) } { app.device.Disk.write(name, bytes) } }
+    fn remove(name: str) { provide { app.device.Folder(root.clone()) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Folder(root.clone()) } { app.device.Disk.names(folder) } }
+    fn changed(_name: str) -> u64 { 0 }
+    fn strays() -> Vec<str> { names.clone() }
+    fn updated() -> bool { updated }
+}
+
+/// What of the app's ways in is on the page, but for the two that may be.
+fn ways(t: str) -> str { let out = ""; for l in t.split("\n") { if l.starts_with("AXButton ") && l != "AXButton Quit Vulti" && l != "AXButton Start anew on this device" { out.push(l) } }; out }
+
+test "a vault whose key is gone, or that lies under another name: one page says so, nothing is made, and only what is typed begins anew" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let lost = app.device.Loaded.Lost { missing: [app.device.QUICK_LOST.clone()] }
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let dir = std.r#test.TempDir.with_prefix("stopped")?
+        defer dir.close_quiet()
+        let root = dir.path().clone()
+        let chain = std.sync.Shared.new_mutex<Chain>(Chain { says: [lost.clone(), .Unavailable { status: 1 }, .Ready] })
+        defer std.sync.Shared.release_mutex<Chain>(move chain)
+        provide { app.device.Folder(root.clone()), Soon(chain, b.keys), app.Inline(b.waiting) } {
+            let o = app.keep_tests.open("blood test one")?
+            o.end()
+            let slots = app.device.Disk.names("slots")
+            let vault = app.device.Disk.read(app.stored.MAIN) ?? []
+            assert slots.len() >= 5 && vault.len() > 100
+            let s = app.App.new(app.words.Words.english())
+            s.load()
+            let w = app.screens_tests.walk(move s)
+            w.settle()
+            let t = seen(mut w)
+            assert has(t, "AXHeading ${app.SHUT}") && t.contains("The key this device opens it with is missing.") && has(t, "AXButton Quit Vulti") && ways(t) == ""
+            let fit = app.layout.everywhere(mut w)
+            if !fit.is_empty() { std.sys.Stdio.eprintln(fit) }
+            assert fit.is_empty() && app.os_names.on_each(mut w).is_empty()
+            // No message leads past it, nor does another start.
+            w.s.todo.push(.Generate)
+            for m in [app.Msg.AskCreate, .Scan, .Get, .NewKey, .StartAnew] { w.send(m.clone()) }
+            w.settle()
+            assert !w.s.generated && ways(seen(mut w)) == "" && chain.with_mutex { mut c => c.asked.clone() } == [true] && app.device.Disk.names("slots") == slots
+            // The word, whole; and a refusal leaves everything.
+            assert w.press("Start anew on this device") == "" && w.s.sheet == .AskAnew
+            w.s.fields[app.WORD] = ui.TextField { value: "STAR" }
+            w.send(.StartAnew)
+            assert w.s.sheet == .AskAnew && chain.with_mutex { mut c => c.asked.len() } == 1
+            w.s.fields[app.WORD] = ui.TextField { value: "START" }
+            w.send(.StartAnew)
+            w.settle()
+            // The files went aside; the keychain took no key: the page stays, and says that it did not go.
+            assert w.s.own.stop != .No && ways(seen(mut w)) == ""
+            assert w.press("Start anew on this device") == ""
+            w.s.fields[app.WORD] = ui.TextField { value: "START" }
+            w.send(.StartAnew)
+            w.settle()
+            let u = seen(mut w)
+            assert w.s.own.stop == .No && !w.s.has_main && has(u, "AXButton Add vault") && chain.with_mutex { mut c => c.asked.clone() } == [true, false, false]
+            // The old vault, whole, beside.
+            let aside = "before-${app.backup.day(T0 + 100)}"
+            for n in slots { assert app.device.Disk.read("$aside/slots/$n").is_some() }
+            assert app.device.Disk.read("$aside/${app.stored.MAIN}") == .Some(vault)
+            w.s.end_app()
+        }
+        // Another build's folder: no key is even asked for.
+        let quiet = std.sync.Shared.new_mutex<Chain>(Chain {})
+        defer std.sync.Shared.release_mutex<Chain>(move quiet)
+        provide { Beside("$root/new", ["Vulti Blood Screens/enclave"], false), Soon(quiet, b.keys), app.Inline(b.waiting) } {
+            let s = app.App.new(app.words.Words.english())
+            s.load()
+            let w = app.screens_tests.walk(move s)
+            w.settle()
+            let t = seen(mut w)
+            assert has(t, "AXHeading ${app.SHUT}") && t.contains("“Vulti Blood Screens/enclave”") && ways(t) == "" && quiet.with_mutex { mut c => c.asked.is_empty() }
+            assert w.press("Start anew on this device") == ""
+            w.s.fields[app.WORD] = ui.TextField { value: "START" }
+            w.send(.StartAnew)
+            w.settle()
+            assert w.s.own.stop == .No && has(seen(mut w), "AXButton Add vault") && quiet.with_mutex { mut c => c.asked.clone() } == [false]
+            w.s.end_app()
+        }
+        // An update that finds neither files nor keys; the same where the keys are there, or on a first install.
+        for (updated, says, stops) in [(true, lost.clone(), true), (true, app.device.Loaded.Ready, false), (false, app.device.Loaded.Ready, false)] {
+            let c = std.sync.Shared.new_mutex<Chain>(Chain { says: [says.clone(), .Ready] })
+            defer std.sync.Shared.release_mutex<Chain>(move c)
+            provide { Beside("$root/fresh", [], updated), Soon(c, b.keys), app.Inline(b.waiting) } {
+                let s = app.App.new(app.words.Words.english())
+                s.load()
+                let w = app.screens_tests.walk(move s)
+                w.settle()
+                let t = seen(mut w)
+                assert (w.s.own.stop == .Gone) == stops && has(t, "AXHeading ${app.LOST_ALL}") == stops && has(t, "AXButton Add vault") != stops
+                // No key is made before it is known.
+                assert c.with_mutex { mut c => c.asked.clone() } == (if stops { [true] } else if updated { [true, false] } else { [false] })
+                w.s.end_app()
+            }
+        }
+    }
+}

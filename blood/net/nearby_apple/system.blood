@@ -26,6 +26,8 @@ pub shareable service Sd {
     fn addresses(host: [u8], on: u32, inbox: u64) -> Result<Op, i32>
     /// Takes what is there, without waiting. 0, or the system's error: the question is over then.
     fn read(op: Op) -> i32
+    /// The descriptor that can be read once `read` has something; below 0: none.
+    fn socket(op: Op) -> i32
     fn close(op: Op)
 }
 
@@ -62,6 +64,15 @@ pub layer System: nearby.Nearby needs { Sd } {
         let e = last(mut o.events)
         let _ = std.hot.try_box_put<Open>(h, move o)
         e
+    }
+    fn rests(h: u64, mut fds: Vec<i32>) -> u64 {
+        if h == 0 { return 100 }
+        std.hot.try_with_box_mut<Open, u64>(h) { mut o => {
+            if !o.events.is_empty() || !o.heard.is_empty() { return 0 }
+            if o.main is .Some(op) { fds.push(Sd.socket(op)) }
+            for s in o.seen { if s.resolve is .Some(op) { fds.push(Sd.socket(op)) }; if s.lookup is .Some(op) { fds.push(Sd.socket(op)) } }
+            10_000
+        } } ?? 100
     }
     fn end(h: u64) {
         if h == 0 { return }

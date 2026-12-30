@@ -16,9 +16,15 @@ pub struct OwnKeys {
     trouble: str = ""
     /// They are gone, and a new one may be made.
     lost: bool = false
+    /// There is a vault that nothing here can open (`Stopped`): no key is made, no vault is offered, and one page says so.
+    stop: Stopped = .No
     /// One of them is not in the Secure Enclave.
     software: bool = false
 }
+
+/// `Key`: the key that finds it is gone. `Elsewhere`: it lies in these folders, which this build does not call its own. `Gone`: the app was updated, and neither
+/// what it kept nor its keys are here: each start makes both, so they were.
+@derive(Eq, Show) pub enum Stopped { No, Key, Elsewhere { folders: Vec<str> }, Gone }
 
 /// `IdentityCheck.Result`: this device's key beside the one its other devices know it by.
 @derive(Copy, Eq, Show) pub enum Known { Same, KeyChanged, PqChanged }
@@ -29,13 +35,34 @@ const KEY_CHANGED: str = "This device's key changed, so your other devices no lo
 const PQ_CHANGED: str = "This device's key changed, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it."
 
 /// At the start, and after each opening of the vault, whose roster may be another.
-fn App.look_for_keys(mut s: App, make: bool) { if !s.is_running("keys") { s.own.again_at = 0; let _ = s.start(.App, .OwnKeys { make }) } }
+fn App.look_for_keys(mut s: App, make: bool) { if !s.is_running("keys") { s.own.again_at = 0; let _ = s.start(.App, .OwnKeys { make, aside: "" }) } }
+/// The person typed that this device begins anew: what is here goes aside, under today's date, and only then is a key made.
+fn App.start_anew(mut s: App) {
+    if s.own.stop == .No || s.is_running("keys") { return }
+    s.own.trouble = ""
+    let _ = s.start(.App, .OwnKeys { make: true, aside: "before-${app.backup.day(s.now)}" })
+}
 
 /// On a job's thread. `make`: the person asked for a new one.
-fn run_keys(make: bool) -> Answer needs { app.device.Disk, app.device.Keys } {
+/// `aside`: under which name the vault's files go out of the way first; "": they stay.
+fn run_keys(make: bool, aside: str) -> Answer needs { app.device.Disk, app.device.Keys } {
+    if !make && !app.device_keys.vault_here() {
+        // Before a key is asked for: where it is another build's, its key is too.
+        let folders = app.device.Disk.strays()
+        if !folders.is_empty() { return .OwnKeys { make, known: .Same, software: false, stop: .Elsewhere { folders }, found: .Lost { missing: [] } } }
+        // Asked as where a vault is, nothing is made.
+        if app.device.Disk.updated() && app.device.Disk.names("slots").is_empty() && !app.device.Disk.read(app.stored.NO_VAULT).is_some() {
+            let found = app.device.Keys.begin(true)
+            if found is .Lost { .. } { return .OwnKeys { make, known: .Same, software: false, stop: .Gone, found: move found } }
+        }
+    }
+    if !aside.is_empty() && app.device_keys.vault_here() && app.device.Disk.set_aside(aside).is_none() {
+        return .OwnKeys { make, known: .Same, software: false, stop: .No, found: .Unavailable { status: 0 } }
+    }
     let found = app.device.Keys.begin(!make && app.device_keys.vault_here())
     let known: Known = if found == .Ready { compare(app.device.Keys.identity(), pinned()) } else { .Same }
-    .OwnKeys { make, known, software: found == .Ready && !app.device.Keys.enclave(), found: move found }
+    let stop: Stopped = if found is .Lost { missing } { if missing.contains(app.device.QUICK_LOST) { .Key } else { .No } } else { .No }
+    .OwnKeys { make, known, software: found == .Ready && !app.device.Keys.enclave(), stop, found: move found }
 }
 
 /// What the main vault's roster holds for this device. Empty: there is none.
@@ -52,17 +79,23 @@ pub fn compare(own: [u8], pinned: [u8]) -> Known {
     if pinned.is_empty() || std.bytes.eq(own, pinned) { .Same } else if app.pair.same(own, pinned) { .PqChanged } else { .KeyChanged }
 }
 
-fn App.keys_found(mut s: App, make: bool, found: app.device.Loaded, known: Known, software: bool) {
+fn App.keys_found(mut s: App, make: bool, found: app.device.Loaded, known: Known, software: bool, stop: Stopped) {
+    if stop != .No { s.own.stop = stop.clone(); s.own.trouble = ""; s.own.lost = false; s.sheet = .None; s.version_up(); return }
+    let anew = s.own.stop != .No
     match found {
-        .Unavailable { .. } => if make { s.own.trouble = KEY_UNWRITTEN.clone() } else if s.own.wait { s.own.again_at = s.now + 2; s.own.waiting = s.todo.len(); return }
+        .Unavailable { .. } => if anew { s.own.trouble = ANEW_REFUSED.clone() } else if make { s.own.trouble = KEY_UNWRITTEN.clone() } else if s.own.wait { s.own.again_at = s.now + 2; s.own.waiting = s.todo.len(); return }
         .Lost { .. } => { s.own.lost = true; s.own.trouble = KEY_LOST.clone() }
         .Ready => {
             s.own.lost = false
             s.own.software = software
+            s.own.stop = .No
             s.own.trouble = match known { .Same => "", .KeyChanged => KEY_CHANGED.clone(), .PqChanged => PQ_CHANGED.clone() }
         }
     }
+    // Nothing begins while the page is up.
+    if s.own.stop != .No { s.version_up(); return }
     s.own.wait = false
+    if anew { s.todo.push(.Afresh) }
     s.fit_height()
 }
 
@@ -86,6 +119,29 @@ fn draw_trouble(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.scroll("keys", ui.Box { style: v.style(ui.Style { bg: .Some(c.high) }), h: .Fixed { pt: s.trouble_high() }, gap: 4.0, align: .Center, pad: ui.Insets { left: 16.0, top: 34.0, right: 16.0, bottom: 10.0 } }) { mut v =>
         app.look.middle(mut v, "t", s.t(s.own.trouble), app.look.CALLOUT, ui.FACE_REGULAR, c.review)
         if s.own.lost { app.look.button(mut v, "new", s.t("Make a new key"), .Quiet, !s.is_running("keys"), c, .NewKey) }
+    }
+}
+
+// Texts of ours: the released apps have no such page.
+const SHUT: str = "There is a vault on this device that Vulti can't open"
+const SHUT_KEY: str = "The key this device opens it with is missing. Nothing was changed. If you installed another version of Vulti over this one, put the one before back: it may still open it."
+const SHUT_PLACE: str = "It lies in the folder “{0}”, where another version of Vulti kept it. Nothing was changed. Put that version back to open it."
+const LOST_ALL: str = "Vulti was updated, and what it kept is not here"
+const LOST_ALL_SAID: str = "Neither its files nor its keys are where this version looks for them. Nothing was changed. If you had a vault on this device, put the version before back: it may still open it."
+const ANEW: str = "Start anew on this device"
+const ANEW_SAID: str = "This device then has no vault until you add one. The files of the old one stay on it, and Vulti doesn't read them again."
+const ANEW_REFUSED: str = "The old files could not all be moved out of the way. None was deleted. Try again."
+
+/// The only page there is, while a vault is here that nothing opens.
+fn draw_stopped(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    v.scroll("stopped", ui.Box { w: .Fill, h: .Fill, gap: 14.0, align: .Center, justify: .Center, pad: ui.Insets.all(28.0), style: v.style(ui.Style { bg: .Some(c.surface) }) }) { mut v =>
+        app.look.middle(mut v, "shut", s.t(if s.own.stop == .Gone { LOST_ALL } else { SHUT }), app.look.TITLE, ui.FACE_BOLD, c.word)
+        v.describe_heading()
+        let why = match s.own.stop { .Elsewhere { folders } => s.words.with(SHUT_PLACE, [std.text.join(folders, "”, “")]), .Gone => s.t(LOST_ALL_SAID), _ => s.t(SHUT_KEY) }
+        app.look.middle(mut v, "why", why, app.look.BODY, ui.FACE_REGULAR, c.soft)
+        if s.own.trouble == ANEW_REFUSED { app.look.middle(mut v, "no", s.t(ANEW_REFUSED), app.look.BODY, ui.FACE_REGULAR, c.error) }
+        if !s.words.os.phone() { app.look.button(mut v, "quit", s.t("Quit Vulti"), .Primary, true, c, .Quit) }
+        app.look.button(mut v, "anew", s.t(ANEW), .Quiet, !s.is_running("keys"), c, .AskAnew)
     }
 }
 

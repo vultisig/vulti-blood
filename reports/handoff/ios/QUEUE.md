@@ -262,6 +262,23 @@ profile in the owner's team: the owner's yes; until then device test builds are 
 in the iPhone's Xcode build add `-DUI_RELEASE` beside `-DVB_RELEASE`, then `strings` of the built app must hold none
 of `BLOOD_UI_FRAMES`, `BLOOD_UI_TEST_PASTEBOARD`, `--headless-render`. After the pins move.
 
+**25. The owner's answers (2026-12-30, decision 84).** (a) You may register `org.vulti.blood.screens` with its
+extensions and app group in the owner's team and make a development profile: iPhone TEST builds use it from
+`vulti-wip/names-on-main` on; they never meet the installed app's data. The hold on replacing `org.vulti.blood`
+itself stands until "names ready". (b) The build number is 4421 (26.46), never lower than what is installed.
+(c) The watch: the owner says "32bit". Read the exact model and architecture off the paired watch
+(`xcrun devicectl list devices`, the watch's row; `arm64_32` or `armv7k`, watchOS version) and write it into your
+report; you may register `org.vulti.blood.watch` (derived from `org.vulti.blood`, decision 82) for development.
+No upload. The watch build itself waits for the targets session's arm64_32 compiler word; say the model first.
+
+**26. What is installed, read off the device (2026-12-30; this is what "names ready" waits for).**
+Read-only, before anything else of yours that installs: write into `reports/handoff/ios/installed-names.md`,
+for the installed `org.vulti.blood` 26.45: bundle id (app and each extension), CFBundleVersion / versionCode as
+the system reads it, app groups, keychain access groups, the data folder's path (names only, no content, no key
+material); for the iPhone app as installed (`xcrun devicectl device info apps`, the
+entitlements of the 4420 build you have). I compare them with `release/installed` on `vulti-wip/names-on-main`; when all match I write
+"names ready" here and the hold ends. Build number is now 4421 (decision 84).
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
