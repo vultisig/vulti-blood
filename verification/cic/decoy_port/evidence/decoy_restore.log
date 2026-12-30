@@ -1,21 +1,21 @@
-K2 direct-lib [pCIC]: 12 target(s), 471 linked fn(s) (admit=4253ms select=116ms inspect=834ms link=197ms)
+K2 direct-lib [pCIC]: 12 target(s), 471 linked fn(s) (admit=8883ms select=36ms inspect=2452ms link=312ms)
   tier: L2-BIR (interim M2 VCG, llvm-unverified)
   prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
-PROVED vproof.blood_mirror_reuse [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=27927 taint=public time=244075us
-PROVED vproof.blood_prepare [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=35392 taint=public time=299358us
-PROVED vproof.blood_publish [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=64 taint=public time=333us
-PROVED vproof.blood_reuse [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=27927 taint=public time=237387us
-PROVED vproof.same_mirror_reuse [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=16343 taint=public time=109575us
-PROVED vproof.same_prepare [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=31738 taint=public time=342153us
-PROVED vproof.same_publish [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=11885 taint=public time=66589us
-PROVED vproof.same_reuse [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=18898 taint=public time=116177us
-PROVED vproof.swift_mirror_reuse [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=27141 taint=public time=194579us
-PROVED vproof.swift_prepare [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=27927 taint=public time=191087us
-PROVED vproof.swift_publish [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=5974 taint=public time=31164us
-PROVED vproof.swift_reuse [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=64 taint=public time=258us
+PROVED vproof.blood_mirror_reuse [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=27927 taint=public time=376798us
+PROVED vproof.blood_prepare [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=27927 taint=public time=375808us
+PROVED vproof.blood_publish [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=64 taint=public time=629us
+PROVED vproof.blood_reuse [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=27927 taint=public time=375631us
+PROVED vproof.same_mirror_reuse [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=16343 taint=public time=182749us
+PROVED vproof.same_prepare [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=17273 taint=public time=245077us
+PROVED vproof.same_publish [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=11885 taint=public time=160527us
+PROVED vproof.same_reuse [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=18898 taint=public time=237986us
+PROVED vproof.swift_mirror_reuse [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=27141 taint=public time=421143us
+PROVED vproof.swift_prepare [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=27927 taint=public time=537736us
+PROVED vproof.swift_publish [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=5974 taint=public time=89097us
+PROVED vproof.swift_reuse [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=64 taint=public time=928us
 MODULAR_CLOSURE ok (8 callee edge(s), all proved in this run)
-BOUNDARY ok=true headlines=45 spec_consts=36 contract_consts=45 axioms=[Classical.choice, Quot.sound, propext] time=11ms
-VC_LOCK root=d52117f5669e1b469ea4460d3cbae8f7ea2fd190469bad865be340ee19813e3d receipts=33 theorems=0 prove_total=10375ms
-SPEC_LOCK root=e6ca426f9521a23a0b031c8dff3ee519244bd813759024bac34128700d06f9e5 spec_consts=36
+BOUNDARY ok=true headlines=45 spec_consts=36 contract_consts=45 axioms=[Classical.choice, Quot.sound, propext] time=24ms
+VC_LOCK root=df234bcbc9f8e5d86e9f1f67ea6b225cc36795d7aab39f3376d0d4d23b4be55e receipts=33 theorems=0 prove_total=11855ms
+SPEC_LOCK root=b3fad966afe580479c1b7dc4a30edc17ed1aa9eafff1ec0eb8f6126e8472b77f spec_consts=36
   wrote spec lock -> decoy_restore.spec.lock
-  wrote .bproof (1463648 B) -> decoy_restore.bproof
+  wrote .bproof (1457526 B) -> decoy_restore.bproof
