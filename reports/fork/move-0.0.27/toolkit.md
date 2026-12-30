@@ -4,7 +4,8 @@ Branch `vulti/ui-0.0.27` in vultisig/blood: the joined 0.0.25 toolkit (`vulti/ui
 `vulti/ui-ios-mac`, the Android reader's mend (48fbf072) and the Windows wipe mend (55f6d229) taken in, then upstream's tag
 v0.0.27 merged by way of the fork's `vulti/all-0.0.27` 907a23072. No branch was replaced.
 
-**Commit 943b88c1085da5c828d96fee44b85bde8ae379cd.** The suite is green on Linux, frames are faster than on e83a66ea, no wipe is lost.
+**Head 4713847eb.** The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
+where the processor draws), the Windows session's test of the drops, and three more of Android's own role names. The suite is green on Linux, frames are faster than on e83a66ea, no wipe is lost.
 It has not run on a Mac, on Windows or on a screen.
 
 ## Dropped: upstream has it now
@@ -18,6 +19,7 @@ It has not run on a Mac, on Windows or on a screen.
 | Linux: Ctrl shortcuts by layout, no repeat for Quit and Full Screen | 8bda5388e, 531c15109 |
 | Mac: the Edit menu's items sent to the app by us | abf7b0ec7 |
 | Android: the stand-in for `blood_ui_field_offsets` | 802e2628a |
+| Clearing the colour glyph texture when it is made | upstream's direct upload clears it (`ensure_color_glyph_atlas`); our smoke test of it stays |
 | `Runner.end_on` | 1709d7e5a (upstream took it out; nobody used it) |
 | Linux: wiping the fixed input method buffers at a forget | d6822a0b1 made them grow; ours wipes them as they change |
 
@@ -45,7 +47,8 @@ It has not run on a Mac, on Windows or on a screen.
   letters drawn before the frame that needs them, start steps.
 - **Motion:** pages, sheets, swaps, press, rows that move, easing curves, `enter_scale`, frame recorder.
 - **Text:** rich editor, slanted and bold monospaced faces, what an input method replaces, a selection has no caret beside it.
-- **Reader:** roles, ranges, actions, help, level, tags, focus after a sheet; Android tells a radio button and an image as such.
+- **Reader:** roles, ranges, actions, help, level, tags, focus after a sheet; Android tells a radio
+  button, a tick box, an image, a list of tabs and a pop-up as such.
 - **Linux, Windows, Android, iOS hosts:** as in the joined branch (clipboard pictures, drops, AT-SPI additions, UI Automation
   additions, Compose and text-input-v3 focus, single start, fractional density, room of the keyboard).
 
@@ -97,7 +100,7 @@ With the compiler built from 907a23072 (SHA-256 `8f7c88375d6061b23a421abea1cdc0f
 
 | What | Result |
 |---|---|
-| `pkg/ui`, whole suite in four parts | 2,467 run, 2,466 pass, 1 fails, 2 skipped |
+| `pkg/ui`, whole suite in four parts | 2,469 run, 2,468 pass, 1 fails, 2 skipped |
 | `pkg/motion` | 51 of 51 |
 | `tools/ui-frames`, its scenes | 5 of 5 |
 | `apps/bdu`, `apps/bpm`, `apps/bterm`, `pkg/terminal`, which use the toolkit | check |
@@ -134,7 +137,7 @@ The plain list runs first, and this machine is slow at the start of about half t
 (11 of 24). The seven runs' medians fell on the slow side for the new one (0.105) and the quick side for the old (0.076). 24 more runs of
 that scene each, in turn, gave the row above, for the quick runs; the slow ones are 0.13 before and 0.11 now.
 
-Allocations in a frame are the same in every scene. The program: 1,606,232 bytes before, 1,640,136 now (+2.1 %).
+Measured on 943b88c10; what came after touches only Linux's and Android's hosts. Allocations in a frame are the same in every scene. The program: 1,606,232 bytes before, 1,640,136 now (+2.1 %).
 
 ## Not checked here
 
@@ -144,6 +147,9 @@ parents: none is new, so no name was lost in the merge; types of the real header
 
 **A Mac must build `pkg/ui/mac/shaders.metallib` again** (`sh pkg/ui/mac/build-metallib.sh`): the one in the branch is upstream's and
 does not have our shader changes. Until then our drawing on a Mac is not to be judged.
+
+**Open on Android:** a link, a tab and a menu item still are buttons to TalkBack. Android has no class for them, and a word for them must
+come from the app in the person's language; the toolkit has no way to give it yet. The Java compiles against android-36; no phone ran it.
 
 ## What the apps must change when the pin moves
 
