@@ -110,14 +110,31 @@ fn brand(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
+// Keep the field under the same key when even the Get action alone
+// cannot fit beside it, including while the software keyboard is open.
+fn get_layout(mut v: ui.View<Msg>, stack: bool, gap: f32, body: |mut ui.View<Msg>| -> ()) {
+    if stack {
+        v.col("get", ui.Box { max_w: 480.0, gap, align: .Center }) { mut v => body(mut v) }
+    } else {
+        v.row("get", ui.Box { max_w: 480.0, gap, align: .Start }) { mut v => body(mut v) }
+    }
+}
+
 fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let empty = s.fields[GET].value.is_empty()
-    let android = s.words.os == .Android
-    let clear = if android { s.detail_touch() } else { 44.0 }
-    let help = if android { s.detail_touch() } else { 32.0 }
-    v.row("get", ui.Box { max_w: 480.0, gap: if android { 6.0 } else { 10.0 }, align: .Start }) { mut v =>
+    let active = s.using_get()
+    let phone = s.words.os.phone()
+    let clear = if phone { s.detail_touch() } else { 44.0 }
+    let help = if phone { s.detail_touch() } else { 32.0 }
+    let gap: f32 = if s.words.os == .Android { 6.0 } else { 10.0 }
+    let guide = !active && app.system.has_help(s, .WhileLocked)
+    // A narrow phone or a longer Get translation can crowd out the
+    // editor. Keep its focus path and put Help below the two actions.
+    let wide = if phone { get_width(s, mut v) } else { 0.0 }
+    let room = std.num.min(s.w - 32.0, 480.0) - gap - wide
+    let below = phone && guide && room < 96.0 + gap + help
+    get_layout(mut v, phone && room < 96.0, gap) { mut v =>
         // The editor owns the whole capsule, including the magnifier and padding.
-        let active = s.using_get()
         let face = app.look.capsule_field(active, c)
         face.pad = ui.Insets.all(0.0)
         face.animate = true
@@ -148,9 +165,13 @@ fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 if on { v.on_input() { move e => get_input(e) } }
             }
             if !active { plus(s, mut v, c) }
+            if below && empty {
+                v.row("help", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: help }, justify: .Center }) { mut v =>
+                    app.system.help_button(s, mut v, .WhileLocked, c, help)
+                }
+            }
         }
-        // Kept in place while Get is in use, so that the field does not widen (RootView.swift:812).
-        if !active && app.system.has_help(s, .WhileLocked) {
+        if guide && !below {
             v.row("help", ui.Box { w: .Fixed { pt: help }, h: .Fixed { pt: 60.0 }, align: .Center }) { mut v => if empty { app.system.help_button(s, mut v, .WhileLocked, c, help) } }
         }
     }

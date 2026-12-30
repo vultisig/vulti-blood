@@ -12,7 +12,7 @@ fn draw_help_targets(s: App, mut v: ui.View<Msg>) {
     }
 }
 
-test "Android Help fits wrapped guidance and settings without resizing explicit toolbar controls" {
+test "Phone Help fits wrapped guidance and settings without resizing explicit toolbar controls" {
     for os in [app.os.Os.Android, .Ios, .Mac] {
         for width in [260.0f32, 320.0, 390.0] {
             for done in [false, true] {
@@ -28,7 +28,7 @@ test "Android Help fits wrapped guidance and settings without resizing explicit 
                 let guide = root.child("guide")
                 let line = scene.rect_of(guide.child("t")) ?? ui.Rect.zero()
                 assert line.w > 0.0 && line.h > 0.0 && line.x + line.w <= room
-                let side: f32 = if os == .Android { 48.0 } else { 32.0 }
+                let side: f32 = if os == .Android { 48.0 } else if os == .Ios { 44.0 } else { 32.0 }
                 for row in [guide, root.child("settings"), root] {
                     let id = row.child("help").child("do")
                     if row == guide && done { assert scene.rect_of(id).is_none(); continue }
