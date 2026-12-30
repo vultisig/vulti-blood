@@ -12,3 +12,5 @@ open "$HOME/VultiLabBuild/xcode/VultiBlood.xcodeproj"
 ```
 
 Select the VultiBlood scheme. Device deployment requires development signing for all three targets. Regenerate in a fresh output directory after changing Blood sources or updating the toolkit. Xcode compiles the native sources and links the generated Blood libraries.
+
+With the Apple Watch app: run `watch/drop-in.sh` on a vultisig/vulti checkout at v26.9 with the target `watchos-arm64`, then give that checkout as `VULTI_WATCH`. The project has a fourth target then, VultiWatch, which needs signing too. `sh ios/lab/check.sh VULTI` checks the project without building it (reports/ios/watch-phone.md).

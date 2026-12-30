@@ -10,7 +10,7 @@
 | `ios/ui_shell/watch_host.blood` | between that and the engine: both apps in front, the vault in front and its live co-signers, `app.wrist.Own` over `app.device.Keys` (no new key), what leaves the roster when a watch stops helping |
 | `entry.blood`, `main.m` | six hooks and two. `enclave.py`'s edits for a phone still apply |
 | `ios/ui_shell/watch/embed.py` | puts a built watch app in as `<the iPhone app's id>.watch`, the release session's rule, with that app as its companion. No id is written in it. Refuses the released app's id, what is no watch app, and one without the usage texts |
-| `ios/lab` | the Xcode project for a phone has the new file, the frameworks and the texts too. The watch app is not in it: see 4 below |
+| `ios/lab` | the Xcode project for a phone has the new file, the frameworks and the texts too. With `VULTI_WATCH` the watch app is a target of it, below |
 | `ios/ui_shell/watch/usage/` | why it asks for the two radios, the released texts in 11 languages (`usage.py VULTI --check`) |
 
 As released, and worth knowing: the simulators have no radios, so there a watch counts as near; iOS asks for Bluetooth at the first check and not before. Nothing needed a weak link: all three frameworks and every call used are older than iOS 17.4 by Apple's documentation (the Mac's compiler will say).
@@ -21,7 +21,6 @@ As released, and worth knowing: the simulators have no radios, so there a watch 
 2. The pieces for codes (`give_pieces`) go out with those screens.
 3. A watch that left with no vault named (a watch app older than 26.9) is taken out only where this phone has one vault: 26.9 counts the vaults it helps, and this app has the files of the vault in front alone. One that named another vault goes when that vault is in front.
 
-4. **The watch app in a signed phone build.** `build.sh` puts it in for the simulator. For a phone the watch app needs a signature and a profile of its own, so it should be a target of `ios/lab/project.yml`, made from a v26.9 checkout after `watch/drop-in.sh`. Not begun: it needs a Mac to try.
 
 ## Run, on Linux
 
@@ -38,6 +37,28 @@ Compiler: the fork's 0.0.25 (`f81cf33e`, SHA-256 `901550667b71c4a2…`), std of 
 **Not testable here:** the entry with its hooks. Since the camera and the photo picker came in, the iPhone entry no longer links on Linux (`dispatch_semaphore_wait` is reachable), so `entry_tests.blood` does not run there either; the README still says it does.
 
 The first round of broken copies caught 17 of 18, and the one missed was a real fault, mended before the push: a watch that had stopped helping could be offered one more session.
+
+## A build for a real iPhone and watch, once the owner says yes
+
+`ios/lab/project.sh` takes `VULTI_WATCH`, a v26.9 checkout that `watch/drop-in.sh` made the Blood watch app's for a real watch. The project then has the target `VultiWatch`: the released watch app's own files over the Blood core, id `<the iPhone app's>.watch`, that app as its companion, the version of `release/version`. Xcode builds it first, signs it and puts it into the app. Without `VULTI_WATCH` the project is as before. Ids and team come from `release/lib.sh`: the lab's in a test build, the owner's variables in a release build.
+
+`ios/lab/check.sh VULTI` makes the project on any computer with XcodeGen, with the watch, without it, and under another id and team, and reads what came out: 0 faults; 6 of 6 broken copies caught. Run on Linux with XcodeGen 2.49.0 (`yonaskolb/XcodeGen` 45ad520d, built with Swift 6.4.2, SHA-256 in `reports/watch/linux.md`). **It says that the project is what was meant, not that it builds.**
+
+```sh
+git clone https://github.com/vultisig/vulti $V && git -C $V checkout v26.9; watch/drop-in.sh $V watchos-arm64
+export VULTI=$V VULTI_WATCH=$V; sh ios/lab/check.sh <another, untouched v26.9 checkout>; sh ios/lab/project.sh $OUT
+cd $OUT/xcode && xcodebuild -project VultiBlood.xcodeproj -scheme VultiBlood -configuration Release -sdk iphoneos \
+    -destination generic/platform=iOS -derivedDataPath $OUT/dd CODE_SIGNING_ALLOWED=NO build      # asks Apple nothing
+ls "$OUT/dd/Build/Products/Release-iphoneos/VultiBlood.app/Watch"      # VultiWatch.app
+```
+
+What the owner has to give, beyond the iPhone's three profiles, which `device-build-1.md` found on the Mac:
+
+1. A yes to register `org.vulti.blood.watch` (or the chosen id and `.watch`), and a development profile for it. There is none on the Mac.
+2. The watch in that profile's devices, paired with the phone, in developer mode.
+3. **Which watch.** This has arm64 alone, so Series 9, Ultra 2 or later on watchOS 26. An older one needs the `arm64_32` slice, which is not made yet: then `VB_WATCH_ARCHS="arm64 arm64_32" VB_WATCH_FLOOR=10.0`, and both libraries in `drop-in.sh`. The store wants that slice too.
+
+`release/version` says 27.0, build 1. The app on the owner's phone is 26.45 (4420) by `device-build-1.md`: the build number goes down, which was not tried.
 
 ## Entry for the iOS queue
 

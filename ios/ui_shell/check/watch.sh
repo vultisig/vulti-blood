@@ -17,6 +17,10 @@ for f in ("blood", "pkg/image", "pkg/abi", "pkg/cbor", "pkg/verify"):
 # The core: every folder beside the app's own.
 for f in a.iterdir():
     if f.is_dir() and f.name not in ("core", "screens", "tests", "groups"): shutil.copytree(f, to / "app" / f.name)
+# The engine, which blood/ui_app/workspace.sh puts beside the app's core.
+engine = sorted(core.glob("watch_*.blood"))
+if len(engine) < 2: sys.exit("watch: the engine is not in the workspace")
+for f in engine: shutil.copy(f, to / "app" / f.name)
 def cut(name, start, end=None):
     s = (core / name).read_text()
     if s.count(start) != 1: sys.exit(f"watch: {name} has {start!r} {s.count(start)} times")

@@ -4,11 +4,11 @@
 <dict>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.org.vulti.blood.shared</string>
+		<string>group.$(VB_APP_ID).shared</string>
 	</array>
 	<key>keychain-access-groups</key>
 	<array>
-		<string>243DQ8379V.org.vulti.blood.shared</string>
+		<string>$(DEVELOPMENT_TEAM).$(VB_APP_ID).shared</string>
 	</array>
 </dict>
 </plist>
