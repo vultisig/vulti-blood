@@ -2422,7 +2422,7 @@ equal server totals, localhost UDP only and 15 host thread starts.
 
 The --consumer runner now stages the real app's Try.line, hint and
 Words lookup methods along with its OS rules and the checked-in
-web-demo/page/words.pack. Only the disposable test workspace gets
+wasm/page/words.pack. Only the disposable test workspace gets
 these files. The test never loads a device name or calls pairing,
 identity or vault routines.
 

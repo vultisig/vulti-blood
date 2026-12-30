@@ -1,3 +1,3 @@
-// DEMO (web-demo): see demo_camera.blood.
+// DEMO (wasm): see demo_camera.blood.
 namespace ui_shell.cf
 pub fn demo_nothing() -> Ref { Ref { raw: 0 } }

@@ -1,11 +1,11 @@
 // The page, by a mouse and a keyboard in Chromium: each press is a point on a canvas, each letter a key.
 //   BROWSER=webkit or firefox for another one; without Chromium there is no swipe and no clipboard check, and Firefox has no phone.
-//   NODE_PATH=<where playwright is> node web-demo/test.cjs [folder for pictures]; ONLY=three,later for some visits
+//   NODE_PATH=<where playwright is> node wasm/test.cjs [folder for pictures]; ONLY=three,later for some visits
 // WASM=/path/to/demo.wasm: another module than the page's own.
 // BROWSER_PATH selects a locally installed executable for the chosen browser.
 // Counts every request the page makes, and says how long things take. Exit 1 if anything is not as it should be.
 const fs = require('fs'), http = require('http'), path = require('path'), playwright = require('playwright')
-// PAGE: another folder than web-demo/page; BASE: the address of another web server than the test's own, with the files of PAGE.
+// PAGE: another folder than wasm/page; BASE: the address of another web server than the test's own, with the files of PAGE.
 const HERE = process.env.PAGE || path.join(__dirname, 'page'), OUT = process.argv[2]
 const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json' }
 /// PAGE_NAME=app.html: the app's own page, whose vaults stay in the browser, in place of the one with all the devices.
@@ -266,7 +266,7 @@ async function byFinger(t) {
   await shot('settings')
 }
 
-/// By what a screen reader has alone: the page's own buttons and the keyboard, no point on a canvas. Asked for by reports/web/a11y.md.
+/// By what a screen reader has alone: the page's own buttons and the keyboard, no point on a canvas. Asked for by reports/wasm/a11y.md.
 async function byReader(t) {
   const { p, until } = t, where = () => p.evaluate(() => { const a = document.activeElement; return { body: a === document.body, tag: a.tagName, type: a.type, name: a.getAttribute('aria-label') || a.textContent, value: a.value } })
   // What the browser hands to a screen reader (Chromium's accessibility tree), not what the page's HTML says.
@@ -331,7 +331,7 @@ async function byReader(t) {
   const now8 = await p.textContent('#news')
   check('Tab in the app says where it came to', now8 !== was8 && /, (button|field|switch|menu button|secret field)/.test(now8), now8)
   await press('laptop', 'Enter setup key'); await press('laptop', 'Setup key'); await p.keyboard.type('JBSWY3DPEHPK3PXP'); await press('laptop', /^Add$/); await press('laptop', /^Save$/); await until('phone', 'code.example'); await press('laptop', 'code.example')
-  await p.waitForTimeout(800); const text0 = await p.textContent('#laptop .reader'); await p.evaluate(() => { window.kept = [...document.querySelectorAll('#laptop .reader > *')] }); await p.waitForFunction(was => document.querySelector('#laptop .reader').textContent !== was, text0, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(1200) // The one thread may stand still after the first login (reports/web/demo.md).
+  await p.waitForTimeout(800); const text0 = await p.textContent('#laptop .reader'); await p.evaluate(() => { window.kept = [...document.querySelectorAll('#laptop .reader > *')] }); await p.waitForFunction(was => document.querySelector('#laptop .reader').textContent !== was, text0, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(1200) // The one thread may stand still after the first login (reports/wasm/demo.md).
   check('a code that ticks leaves every part where it was', await p.evaluate(() => { const n = document.querySelectorAll('#laptop .reader > *'); return kept.length === n.length && kept.every((e, i) => e === n[i]) }) && await p.textContent('#laptop .reader') !== text0)
   await press('laptop', 'Back')
   check('the place was never lost', !lost.length, lost.join(', '))
@@ -441,7 +441,7 @@ async function picture(t) {
   await p.waitForFunction(() => demo.all.laptop.hiding); await p.waitForTimeout(3000)
   const from = Date.now(), each = []
   for (let i = 0, was = await dev('laptop', 'frames'); i < 8; i++) { await p.waitForTimeout(1000); const now = await dev('laptop', 'frames'); each.push(now - was); was = now }
-  // One of these seconds is the stand-still after the vault was made (reports/web/demo.md); the others say how it goes.
+  // One of these seconds is the stand-still after the vault was made (reports/wasm/demo.md); the others say how it goes.
   check('the app draws its own progress meanwhile', [...each].sort((a, b) => a - b)[4] > 10, `frames in each second: ${each.join(' ')}`)
   await shot('hiding')
   await until('laptop', 'Check key', 110000); console.log('     hidden after', Math.round((Date.now() - from) / 1000) + 4, 's')

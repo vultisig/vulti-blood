@@ -2,7 +2,7 @@
 
 2026-12-30, decisions 49 and 58. A page with a laptop, a phone and a watch, and a second phone if the visitor presses **Add a phone**. The laptop and each phone run the Blood app's own code (`blood/ui_app`), built to WebAssembly; the watch is a sketch. **A demo, not the product. No cryptographer has reviewed it, and nothing is claimed for constant time or for wiping in a browser:** a browser compiles wasm as it likes and may copy its memory.
 
-Open `web-demo/page/` from any web server (not as a file). **Is it the latest?** The last line of the page says it: "Build <hash of the page's files>, app <commit>, <time> UTC". Every file is asked for by that hash (`?v=`), so a browser cannot mix in an old one; `stamp.py` writes it, and the test fails when a file was changed without it. `index.html` itself has no such name: if the line is old, reload.
+Open `wasm/page/` from any web server (not as a file). **Is it the latest?** The last line of the page says it: "Build <hash of the page's files>, app <commit>, <time> UTC". Every file is asked for by that hash (`?v=`), so a browser cannot mix in an old one; `stamp.py` writes it, and the test fails when a file was changed without it. `index.html` itself has no such name: if the line is old, reload.
 
 Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`, `picture-hiding.png`, `three-second-code.png`, `three-login-on-all.png`, `files-carry.png`, `agent-filled.png`, `autofill-passkey.png`, `ssh-two.png`, `small-phone-2.png`, `shelf.png`, `shelf-small.png`, `two-vaults.png`. `picture-hiding`, `small-phone-2`, `shelf` and `shelf-small` are of December 27 and show the app's older look.
 
@@ -10,7 +10,7 @@ Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-
 
 ## The app's own page (decision 79)
 
-`web-demo/page/app.html`: the real app (`blood/ui_app` over the Blood core) fills the page as one device. A phone, and a second one, are put beside it only when somebody asks for them. The warning "An experiment, for test vaults only: do not put real passwords here" stands at the top all the time.
+`wasm/page/app.html`: the real app (`blood/ui_app` over the Blood core) fills the page as one device. A phone, and a second one, are put beside it only when somebody asks for them. The warning "An experiment, for test vaults only: do not put real passwords here" stands at the top all the time.
 
 **What is kept.** After each write the device's files and the bytes its keys are made of go into the browser's IndexedDB (`vd_keep`, `kept.blood`; `keep.js`), sealed with AES-GCM under a key the browser makes and gives to no script (`extractable: false`). **The browser stores that key unsealed beside it:** in Chromium its bytes can be read in the profile's files (seen by the secure session), so a copied profile gives the key, and with it these files and the device's keys. The vaults' files are sealed by the app inside that. When the page is loaded again the vault is there, locked, and opens with its key as before. What does not decrypt is not written over: the page says so. One tab at a time (`navigator.locks`). "Delete everything" empties it.
 **What that is not:** a Mac keeps the device's keys in its Secure Enclave; here whoever can use the browser, or copy its profile, has them, and a script of the same address could use them. No cryptographer has looked at this either. Clearing the browser's data deletes the vault.
@@ -24,16 +24,16 @@ Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-
 | Breached passwords | STAND-IN: a list of 20. Text in photos: only the page's own examples |
 | Saving a file | the browser's download. Where the page lies inside another (an artifact) that one asks first, and takes known kinds of files only: the backup goes there in a ZIP (`zip.js`), and is taken back as it is or in the ZIP |
 
-**What is published:** `python3 web-demo/out.py <folder>`: `app.html` as `index.html`, without its own content policy (the host sends one and adds a script of its own), and the languages as JSON. Everything else is `page/`'s, byte for byte.
+**What is published:** `python3 wasm/out.py <folder>`: `app.html` as `index.html`, without its own content policy (the host sends one and adds a script of its own), and the languages as JSON. Everything else is `page/`'s, byte for byte.
 
-**Checked, on the published files** (`PAGE=<folder> APP=1 node web-demo/test.cjs`, Chromium 159, headless, Linux; app `ad9ec761`, module 9,216,130 bytes, SHA-256 `ad823770d89c7b154b86e0d912f2805ef5d1af9f5b4075fe058955d6b1668203`): **515 checks in 33 walks, and 21 in the walk with one device (`KEYS=only`), 0 bad**, after mends of the walks alone.
+**Checked, on the published files** (`PAGE=<folder> APP=1 node wasm/test.cjs`, Chromium 159, headless, Linux; app `ad9ec761`, module 9,216,130 bytes, SHA-256 `ad823770d89c7b154b86e0d912f2805ef5d1af9f5b4075fe058955d6b1668203`): **515 checks in 33 walks, and 21 in the walk with one device (`KEYS=only`), 0 bad**, after mends of the walks alone.
 - `stays`: login, 2FA code, card, note and file made on two devices, the page loaded again, all there after an unlock; two vaults, loaded again; what lies in the browser is sealed, no word of it to be read; everything deleted; a second tab refused; resized while it starts.
 - `kept`: one device and its two keys, no phone at all: both keys saved, loaded again, opened by each as a file, a backup, everything deleted, had back from the backup (in its ZIP) and the keys, loaded again.
 - In the host's own viewer, run on this machine: starts, a vault with a login, a backup offered for download, loaded again, unlocked; no error. That viewer found a real fault that nothing else had: a frame resized while the page starts stopped the app. Mended.
 - Not tried: the page as the owner sees it on claude.ai, a person's hand, Safari, Firefox and phones with this page. 13 walks do not apply, since they press what this page does not have (AutoFill, extension, agents, ssh, the system's buttons, watch, guide).
 
-**For a host of our own** (`python3 web-demo/out.py --host <folder>`; decision 79: none is chosen). The same page and module, with a manifest, icons and a service worker (`web-demo/host/`): it installs as an app and opens without a network. The worker holds exactly the page's own files and asks for nothing else; it takes a build whole or not at all, and a newer one only when no page of the old one is open. An artifact's host refuses service workers, so there it does not install.
-`node web-demo/host.cjs <folder> <folder of a newer build>`: Chromium 159: 14 checks, Firefox 162.0.2: 13, 0 bad: opened once, the tab closed, the server stopped, opened again, the vault unlocked with its login, another language, a newer build taken with the vault as it was, no request but to its own host. Chromium names nothing that keeps it from installing; **nobody has installed it**. Not tried: Safari, a phone, https.
+**For a host of our own** (`python3 wasm/out.py --host <folder>`; decision 79: none is chosen). The same page and module, with a manifest, icons and a service worker (`wasm/host/`): it installs as an app and opens without a network. The worker holds exactly the page's own files and asks for nothing else; it takes a build whole or not at all, and a newer one only when no page of the old one is open. An artifact's host refuses service workers, so there it does not install.
+`node wasm/host.cjs <folder> <folder of a newer build>`: Chromium 159: 14 checks, Firefox 162.0.2: 13, 0 bad: opened once, the tab closed, the server stopped, opened again, the vault unlocked with its login, another language, a newer build taken with the vault as it was, no request but to its own host. Chromium names nothing that keeps it from installing; **nobody has installed it**. Not tried: Safari, a phone, https.
 The release archive (`sh release/build.sh wasm OUT`) is this build. On the unpacked archive, app `ebddf5951`, Blood 0.0.23 with libLLVM 20.1, module 9,241,109 bytes: the same two runs, `stays` (30) and `kept` (21): 0 bad; not the other walks. Built twice with empty caches: the same bytes.
 
 It is an artifact on claude.ai, private to its owner, who alone can share it. Not on GitHub Pages.
@@ -81,7 +81,7 @@ Yes, unchanged: Blood 0.0.23 as released has `wasm32-wasip1` and `wasm32-unknown
 
 **The module runs in a worker,** one for all devices: they share the bus and the memory, and three would take three times the memory. It draws on canvases that belong to it, so the page itself is never held up. A key is hidden in a picture by workers of their own (`hiding.js`, `helper.js`), as many as the machine has cores but one, at most six, two on a phone. Each has a small module, `hide.wasm`: the port's own files (`blood/picture_key`, not changed) built for speed. It gets the picture and that one key, not the vault's memory. The app goes on meanwhile and shows its own progress.
 
-The port tries marks of rising strength, and each against eight damages, one after another. The tries do not need one another, so the helpers make them at once, and the weakest mark that passes all is taken. **One difference:** when a mark has passed all, a weaker one still at its first try is not waited for, as a failing try can search six times as long. If that one had passed after all, the mark would be a step stronger than the port's; the picture has passed every damage either way. Compared byte for byte with the port's own `hide` on four pictures (`SAME=1:1,0:2,9:1,4:2 node web-demo/test.cjs`): 0 bytes differ.
+The port tries marks of rising strength, and each against eight damages, one after another. The tries do not need one another, so the helpers make them at once, and the weakest mark that passes all is taken. **One difference:** when a mark has passed all, a weaker one still at its first try is not waited for, as a failing try can search six times as long. If that one had passed after all, the mark would be a step stronger than the port's; the picture has passed every damage either way. Compared byte for byte with the port's own `hide` on four pictures (`SAME=1:1,0:2,9:1,4:2 node wasm/test.cjs`): 0 bytes differ.
 
 The faint grid behind the first page is the app's own (`lattice`, `way_in.blood`), as in the Swift app: no seams of the drawing.
 
@@ -104,7 +104,7 @@ Now:
 
 ## Dropping
 
-The owner: "drag and drop didn't work (off and on)". **It was the page, and it went by the place, not by chance:** each place worked every time or never. `web-demo/drops.cjs` drops real files through the browser's own drag (Chromium's `Input.dispatchDragEvent`), drags from the shelf, and takes the phone in the hand.
+The owner: "drag and drop didn't work (off and on)". **It was the page, and it went by the place, not by chance:** each place worked every time or never. `wasm/drops.cjs` drops real files through the browser's own drag (Chromium's `Input.dispatchDragEvent`), drags from the shelf, and takes the phone in the hand.
 
 | | Before | Now |
 |---|---|---|
@@ -130,7 +130,7 @@ Chromium on Linux alone; a drag from a Mac's Finder, and dragging in Safari and 
 
 ## Every way to a vault
 
-Walked by mouse and keys (`web-demo/vaults.cjs`), from the first page to a first login.
+Walked by mouse and keys (`wasm/vaults.cjs`), from the first page to a first login.
 
 | Way | Laptop | Phone |
 |---|---|---|
@@ -166,11 +166,11 @@ It refused nothing else of what was asked for.
 
 ## Checked
 
-`web-demo/test.cjs`, Chromium 159, headless, on Linux, the committed module: the page with all devices (`index.html`), app `ad9ec761`: **736 checks in 45 walks, 0 bad** (each by `ONLY=<name>`, two at a time; `help` checked a moment too early once, mended and run again); `KEYS=only` 71 more, `LONG=only` 23, `drops.cjs` 383 of 383, `signs.cjs`, `triangles.cjs`, `menu.cjs`, `fit.cjs`: 0 bad. After that the page's script got one line more (a frame folded away), and `stays`, `logins`, `help`, `hand`, `fit` ran again.
+`wasm/test.cjs`, Chromium 159, headless, on Linux, the committed module: the page with all devices (`index.html`), app `ad9ec761`: **736 checks in 45 walks, 0 bad** (each by `ONLY=<name>`, two at a time; `help` checked a moment too early once, mended and run again); `KEYS=only` 71 more, `LONG=only` 23, `drops.cjs` 383 of 383, `signs.cjs`, `triangles.cjs`, `menu.cjs`, `fit.cjs`: 0 bad. After that the page's script got one line more (a frame folded away), and `stays`, `logins`, `help`, `hand`, `fit` ran again.
 
 **In Mozilla's own Firefox 162.0.2** (`archive.mozilla.org`, linux-x86_64, SHA-256 `3d49013a713e8b3d17782bfc691fc1990f8a29b95c6548b6916b9c7a15106a31`, as in its `SHA256SUMS`), headless, the module of app `7d3c5bb1`, before the app's own page was made: **708 checks in 44 walks, 0 bad** (`BROWSER=firefox CHANNEL=moz-firefox BROWSER_PATH=<firefox>`); 8 of the walks only after the tests were mended for Playwright's driver, none after a change of the page. What that driver cannot do there: drop what it drags (on any page), press the Menu key, take pictures under the page's policy; so a drag from the shelf, `finger`, `guide-phone`, the picture keys and `drops.cjs` are **not tried in Firefox**. It also freezes the page's worker now and then as it attaches; a Firefox that nothing drives was ready 200 times of 200 (`plain.cjs`).
 
-The features one after another are `web-demo/around.cjs`; which walk shows what is in the table at the end. The visits, beside those of "Every way to a vault":
+The features one after another are `wasm/around.cjs`; which walk shows what is in the table at the end. The visits, beside those of "Every way to a vault":
 
 - **By mouse and keyboard** on the canvases: a vault on two devices, the phone dragged over the code, an emergency code made, saved and checked, two logins typed, there on the phone, search, lock, Get, the 2FA code joined from both halves (the same as RFC 6238 by the browser's own HMAC), the laptop unlocked by the phone, Restart demo.
 - **Made on three devices at once** ("This computer and two phones"): the first phone by its button, the second dragged; each linked to both others; a login of the laptop on both phones, one of Phone 2 on the others; then laptop and Phone, laptop and Phone 2, Phone and Phone 2, and Phone 2 and laptop open it, the third staying locked each time. Remove; the two left open it; added again, it knows nothing of the vault.
@@ -185,7 +185,7 @@ xchacha and p256 alone, in node and Chromium: 74 checks each, 0 wrong.
 
 ## Size and speed
 
-`node web-demo/measure.cjs`, the same machine (4 cores, 2.3 GHz Xeon, no graphics card), server on it too.
+`node wasm/measure.cjs`, the same machine (4 cores, 2.3 GHz Xeon, no graphics card), server on it too.
 
 | | |
 |---|---|
@@ -233,12 +233,12 @@ The rows marked "not walked" in the table. A real screen reader, input methods, 
 
 Safari and a real phone. Nothing is installed but, if wanted, Playwright's own browsers.
 
-1. `cd web-demo/page && python3 -m http.server 8088 --bind 127.0.0.1`, then http://127.0.0.1:8088/ in Safari. A phone needs https or `localhost`: random numbers and clipboard are there only then.
+1. `cd wasm/page && python3 -m http.server 8088 --bind 127.0.0.1`, then http://127.0.0.1:8088/ in Safari. A phone needs https or `localhost`: random numbers and clipboard are there only then.
 2. By eye, in each: three devices within a second or two; text sharp and whole, none over its button; "Show me" through all nine steps; the phone dragged by its edge onto the laptop's code; typing, Backspace, arrows, Command-A and paste in a field; the wheel in Settings; light and dark; a narrow window shows one device.
 3. "Make key", "Picture", any picture: the app says "Hiding the key in your picture", the ring turns, "Restart demo" answers meanwhile. Note the time.
 4. Copy password on an entry's page: does it say "Copied, for 60 seconds"? Paste elsewhere at once; again, stay on the page for a minute, then paste: is it gone?
 5. In the developer tools' network list, "disable cache" on: 24 requests while loading (more or fewer with the number of cores), none later, Restart demo included.
-6. With Playwright's browsers there: `BROWSER=webkit node web-demo/test.cjs /tmp/webkit` and `BROWSER=firefox node web-demo/test.cjs /tmp/firefox` (make the folders first). Written for them, **run in Chromium alone so far**: a failure may be the test's.
+6. With Playwright's browsers there: `BROWSER=webkit node wasm/test.cjs /tmp/webkit` and `BROWSER=firefox node wasm/test.cjs /tmp/firefox` (make the folders first). Written for them, **run in Chromium alone so far**: a failure may be the test's.
 7. VoiceOver: can the laptop's vault be made by it alone?
 
 If it says "This browser could not start the demo", send the console's line.
@@ -270,16 +270,16 @@ the Windows pin fails the comparison for the WebAssembly stroke fix.
 
 ```sh
 # Activate the compiler, then set BLOOD_SRC to the local fork and BLOOD_STD_STORE to its matching store.
-web-demo/build.sh <a folder for the workspace>        # writes web-demo/page/demo.wasm
-node web-demo/test.cjs [folder for pictures]           # LONG=only: the picture key and the clipboard, two minutes; KEYS=only: picture keys, about five; SAME=1:1: the helpers' picture against the port's
-node web-demo/drops.cjs                                # 383 drops, two minutes
+wasm/build.sh <a folder for the workspace>        # writes wasm/page/demo.wasm
+node wasm/test.cjs [folder for pictures]           # LONG=only: the picture key and the clipboard, two minutes; KEYS=only: picture keys, about five; SAME=1:1: the helpers' picture against the port's
+node wasm/drops.cjs                                # 383 drops, two minutes
 ```
 
-`web-demo/blood/web`, `blood/page`, `blood/shell` and `blood/ui` are put into the build's copies of the app, its shell and the toolkit; `blood/ui_app` and the toolkit are not touched.
+`wasm/blood/web`, `blood/page`, `blood/shell` and `blood/ui` are put into the build's copies of the app, its shell and the toolkit; `blood/ui_app` and the toolkit are not touched.
 
 ## A public link
 
-NOT published yet. `web-demo/publish.sh` puts `web-demo/page` of main on the branch `gh-pages`, a commit more each time, never replaced; without `--push` it only shows what would change. Tried against a repository on this machine, and the page then opened from a folder of a plain web server, as Pages has it: three steps of the guide, no error.
+NOT published yet. `wasm/publish.sh` puts `wasm/page` of main on the branch `gh-pages`, a commit more each time, never replaced; without `--push` it only shows what would change. Tried against a repository on this machine, and the page then opened from a folder of a plain web server, as Pages has it: three steps of the guide, no error.
 
 - Nothing in it needs `SharedArrayBuffer` or a header of its own. The content policy stands in the page and does not bind the workers; Pages cannot send it as a header.
 - Pages picks the compression itself; `.br` files of ours it would not serve as such. So a visitor loads between 3.0 MB (brotli) and 10.1 MB (none). Not measured: this machine may not reach `vultisig.github.io`.
@@ -287,7 +287,7 @@ NOT published yet. `web-demo/publish.sh` puts `web-demo/page` of main on the bra
 
 ## For the site, on the owner's word
 
-Copy `web-demo/page/` to the site as `demo/`, let the server send `.wasm` as `application/wasm` and with brotli, and beside the other button:
+Copy `wasm/page/` to the site as `demo/`, let the server send `.wasm` as `application/wasm` and with brotli, and beside the other button:
 
 ```html
 <a class="btn" href="demo/">Try Demo App Now</a>
@@ -297,7 +297,7 @@ A link, so nothing of the demo loads with the landing page.
 
 ## The 221 features
 
-Against `reports/handoff/mac/baseline-features.md`. "Works": the app's own code, as on the Mac, and a walk of `web-demo/test.cjs` went there, named beside it (`ONLY=<name>` runs it; KEYS and LONG as in "Build it"). "Not walked": it is in the module and nothing is known against it, but **nobody has tried it in the demo**. Made by `web-demo/rows.py`.
+Against `reports/handoff/mac/baseline-features.md`. "Works": the app's own code, as on the Mac, and a walk of `wasm/test.cjs` went there, named beside it (`ONLY=<name>` runs it; KEYS and LONG as in "Build it"). "Not walked": it is in the module and nothing is known against it, but **nobody has tried it in the demo**. Made by `wasm/rows.py`.
 
 <!-- rows.py -->
 | works: **110** | works, not walked: **48** | stand-in: **37** | stand-in, not walked: **14** | not possible: **7** | not in the app: **5** |

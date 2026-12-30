@@ -13,7 +13,7 @@
 | `tidy.md` | the layout of the repository since 30 December (the 55 harness folders of the top level are now `harness/<name>/`), and the one line that brings an older branch over |
 
 By area: `android/ crash/ crypto/ ext/ fuzz/ hardening/ i18n/ ios/ linux/ mac/ net/ packages/ site/ ui/ upstream/
-walks/ watch/ wear/ web/ windows/`. The Mac agent's own reports are in `handoff/mac/ui/` and the folders beside it
+walks/ wasm/ watch/ wear/ windows/`. The Mac agent's own reports are in `handoff/mac/ui/` and the folders beside it
 that scripts or code still name.
 
 ## Archive (2026-12-30)

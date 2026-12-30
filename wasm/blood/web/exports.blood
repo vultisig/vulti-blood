@@ -1,4 +1,4 @@
-// DEMO (web-demo): what the page calls. `w` is the world that `vd_open` made; a page has one, and "Restart demo" makes another.
+// DEMO (wasm): what the page calls. `w` is the world that `vd_open` made; a page has one, and "Restart demo" makes another.
 namespace app.web
 
 fn on_world<R>(w: u64, move none: R, f: |mut World| -> R from { f }) -> R {

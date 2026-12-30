@@ -88,7 +88,7 @@ Most Vulti comparisons here use [3f6bfc16](https://github.com/vultisig/vulti/tre
 | `apple-store/` | What the App Store asks of the Apple bundles, as files (privacy manifests and their check). Prepared; wired into no build. |
 | `android/` `wear/` | The Android app (`android/link`: its native libraries linked and measured) and the scripts that put the Blood core into the released Wear OS watch app. |
 | `linux/` `windows/` `desktop/` | The two desktop apps and their packaging; `desktop/` is the shell code both share. |
-| `web-demo/` | The app in a browser page (`web-demo/page/demo.wasm`), for showing only. |
+| `wasm/` | The app in a browser page (`wasm/page/demo.wasm`), for showing only. |
 
 **Checks**: what says a product is right.
 

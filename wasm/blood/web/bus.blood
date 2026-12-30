@@ -1,4 +1,4 @@
-// DEMO (web-demo), STAND-IN for the network: how the devices of the page reach one another. It does for them what `blood/net/road`
+// DEMO (wasm), STAND-IN for the network: how the devices of the page reach one another. It does for them what `blood/net/road`
 // does on a local network (Road.auto, met, done, keep), in memory: who hosts, who looks, and frames in their order. The frames are the
 // app's own, sealed by its session as on a network.
 namespace app.web

@@ -7,10 +7,10 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; . "$here/lib.sh"
 mkdir -p "${1:?the folder for the archive}"; out=$(cd "$1" && pwd); w=$out/work; rm -rf "$w"; mkdir -p "$w"
 SOURCE_DATE_EPOCH=$(vb_epoch); export SOURCE_DATE_EPOCH
-git -C "$vb_root" archive HEAD web-demo/page | tar -xf - -C "$w"
-VB_PAGE=$w/web-demo/page; export VB_PAGE
-sh "$vb_root/web-demo/build.sh" "$w/ws" > "$w/build.log" 2>&1 || { tail -20 "$w/build.log" >&2; exit 1; }
-python3 "$vb_root/web-demo/stamp.py" --check > /dev/null
+git -C "$vb_root" archive HEAD wasm/page | tar -xf - -C "$w"
+VB_PAGE=$w/wasm/page; export VB_PAGE
+sh "$vb_root/wasm/build.sh" "$w/ws" > "$w/build.log" 2>&1 || { tail -20 "$w/build.log" >&2; exit 1; }
+python3 "$vb_root/wasm/stamp.py" --check > /dev/null
 # The page of the app alone, with the notices, a manifest and the worker that holds its files.
-python3 "$vb_root/web-demo/out.py" --host "$w/host" > "$w/files.txt"
+python3 "$vb_root/wasm/out.py" --host "$w/host" > "$w/files.txt"
 python3 "$here/zip.py" "$w/host" "$out/vulti-blood-wasm-$VB_VERSION.$VB_BUILD.zip"

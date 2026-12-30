@@ -1,4 +1,4 @@
-// DEMO (web-demo), A SKETCH: the watch's one screen and the question over it, after the Swift watch app's WatchHome.swift and
+// DEMO (wasm), A SKETCH: the watch's one screen and the question over it, after the Swift watch app's WatchHome.swift and
 // WatchModel.swift (vultisig/vulti at 3f6bfc16). The Blood app has no watch. This is the picture alone: it holds no key, signs nothing
 // and no device waits for it; the page tells it what the phone did. The Swift watch never shows a code, so neither does this.
 namespace app.web

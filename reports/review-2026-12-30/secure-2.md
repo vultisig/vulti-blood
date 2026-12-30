@@ -9,7 +9,7 @@ Branch `vulti-wip/review-secure`, with main d550741f in it. Linux only: no Mac, 
 - By search alone (secrets, copies, logs, disk): the lists, menus, folders, help and look of `blood/ui_app/screens`.
 - What came after b2dcff01 (files between devices, a second vault, messages in pieces, the card's face, the network's code on its page): `core`, `flow`,
   `state`, `work`, `vaults`, `card_face` in full; of the other screens and `ios/` the changed lines that touch a secret, the disk, the clipboard or a log.
-- Not read: `mac/`, `web-demo/`, and tests.
+- Not read: `mac/`, `wasm/`, and tests.
 
 **Two things in them show what they should not** (below: a decoy's foot, a network's code). What else was mended is older.
 

@@ -1,4 +1,4 @@
-// DEMO (web-demo), STAND-IN: the folder that the accounts of one Mac share (`ui_shell.shared.Folder`), in the page's memory: who writes a file owns it, and any
+// DEMO (wasm), STAND-IN: the folder that the accounts of one Mac share (`ui_shell.shared.Folder`), in the page's memory: who writes a file owns it, and any
 // account reads it. The laptop is account 501; a second account of it (the page's "Second account") is 502. A phone has none.
 namespace app.web
 

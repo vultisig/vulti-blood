@@ -1,4 +1,4 @@
-// DEMO (web-demo): how wide a text is on the page's canvas. The page draws with kerning off, so a line is as wide as
+// DEMO (wasm): how wide a text is on the page's canvas. The page draws with kerning off, so a line is as wide as
 // its characters together, and a caret stands where the toolkit puts it.
 namespace app.web
 

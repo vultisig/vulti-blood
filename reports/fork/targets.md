@@ -15,7 +15,7 @@ Speed is the time beside the Rust built for the same target. **"Not run" means t
 | `watchos-arm64` (Series 9, Ultra 2, SE 3) | static library, watchOS 26 and later | nothing known to be missing | not run; the whole core compiles (below) | not measured |
 | `watchos-sim-arm64` | the same, watchOS 10.4 and later | the same | not run; the whole core compiles (below) | not measured |
 | `arm64_32` watches (Series 6 to 8, SE 2, first Ultra) | **refused on purpose** | to be written; stays in the fork if upstream declines (decision 55) | the owner has such a watch | |
-| `wasm32-unknown`, `wasm32-wasi` | tested by upstream | `@scrub` is refused there, and there are no wipes at a fault | the web demo, on 0.0.23 as released (`reports/web/demo.md`) | not measured |
+| `wasm32-unknown`, `wasm32-wasi` | tested by upstream | `@scrub` is refused there, and there are no wipes at a fault | the web demo, on 0.0.23 as released (`reports/wasm/demo.md`) | not measured |
 | `windows-x64` | experimental, tested by upstream | nothing known to be missing. How `@scrub` and the wipes at a fault do there is not looked at | on 0.0.23: all 24 parts under Wine, 0 wrong (`reports/windows/core.md`). On 0.0.25: built only | on a real Windows, 0.0.23: 83 of 89 rows faster, the middle one 0.48 (`reports/windows/speed.md`) |
 | `windows-arm64` | experimental, only cross-built | the same | not run; the same, 18.5 MB | not measured |
 | Wear OS `armeabi-v7a` | not there | `android-armv7`, begun, see the last section | not built for yet | |

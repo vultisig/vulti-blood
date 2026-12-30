@@ -1,4 +1,4 @@
-// DEMO (web-demo), STAND-INS: what the app asks of its system, given by a page that keeps nothing.
+// DEMO (wasm), STAND-INS: what the app asks of its system, given by a page that keeps nothing.
 // The files, the keys and the clipboard are the app's own stand-ins for its tests
 // (app.device.Memory, Guarded, Scrap). Here is what those lack: a clock, jobs that let a frame through first,
 // and a system whose panels answer from memory. NOTHING here protects anything: the keys lie in the page's memory.

@@ -76,7 +76,7 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 - 🔴 Windows: rows owed; see reports/ledger.md (`reports/windows/needs-windows.md` d663e17b)
 - 🔴 Linux: owed: TPM keys, identity in the keyring, photos of codes, camera, PDF, browser registration (`reports/linux/plan.md` ffa1acf8)
 - 🔴 Safari ext., Chrome ext., Edge ext., Firefox ext.: extension rows are part, none fully evidenced (reports/ledger.md) (`reports/ext/report.md` 8820301d)
-- 🔴 Wasm app: 110 work, 48 unwalked, 63 stand-in or missing of 221 (`reports/web/demo.md` dc780b5b)
+- 🔴 Wasm app: 110 work, 48 unwalked, 63 stand-in or missing of 221 (`reports/wasm/demo.md` dc780b5b)
 - ❔ Extensions in Blood (Chrome, Safari): nobody has shown it
 
 ### U: Moves across and back, mixed devices sync, side by side nothing fights (decision 73; ships first)
@@ -107,7 +107,7 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 - 🔴 Windows: picture with the emergency key encoded without a wipe (`reports/review-2026-12-30/secure.md` 4d36532d)
 - 🔴 Windows: picture encoders leave the picture in memory (`reports/review-2026-12-30/windows.md` 9c4ad59d)
 - 🔴 Linux: a crash can write the open vault to disk (`reports/review-2026-12-30/secure.md` 4d36532d)
-- 🔴 Wasm app: no wiping or constant time claimed in a browser (`reports/web/demo.md` 46d7097c)
+- 🔴 Wasm app: no wiping or constant time claimed in a browser (`reports/wasm/demo.md` 46d7097c)
 - ❔ Safari ext., Chrome ext., Edge ext., Firefox ext., Extensions in Blood (Chrome, Safari): nobody has shown it
 
 ### T: No stand-in or test door

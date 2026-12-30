@@ -1,4 +1,4 @@
-// DEMO (web-demo), put into the demo's own copy of the shell by build.sh, and nowhere else: a camera with nothing behind it.
+// DEMO (wasm), put into the demo's own copy of the shell by build.sh, and nowhere else: a camera with nothing behind it.
 // What it sees comes from the page (`CameraSees` in blood/web/stand_ins.blood).
 namespace ui_shell.camera
 pub fn stand_in() -> Running {

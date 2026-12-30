@@ -104,8 +104,8 @@ for i, l in enumerate(lines(PLAN)):
         n = int(m[1] or m[2])
         claims.setdefault(("mac", str(n), "built"), []).append((part, PLAN, *commit(PLAN, i), ""))
 
-# The web demo's own table of the 221 (made by web-demo/rows.py): its built and tested-on-Linux columns.
-DEMO = "reports/web/demo.md"
+# The web demo's own table of the 221 (made by wasm/rows.py): its built and tested-on-Linux columns.
+DEMO = "reports/wasm/demo.md"
 for i, l in enumerate(lines(DEMO)):
     if m := re.match(r"^\| (\d+) \| .*? \| (works|works, not walked|stand-in|stand-in, not walked|not possible|not in the app) \| ", l):
         state, at = m[2], commit(DEMO, i)
@@ -200,7 +200,7 @@ with old.open("w") as f:
 
 main = git("log", "-1", "--format=%h (%cI)", REF, "--", ".", *OWN).strip()
 seen = (HERE / "seen").read_text().strip() if (HERE / "seen").exists() else ""
-unread = git("diff", "--name-only", f"{seen}..{REF}", "--", "reports", "blood/ui_app/tests", "android", "web-demo", *OWN).split() if seen else []
+unread = git("diff", "--name-only", f"{seen}..{REF}", "--", "reports", "blood/ui_app/tests", "android", "wasm", *OWN).split() if seen else []
 
 md = ["# The ledger: how far each platform is", "",
       f"Built by `checks/ledger/build.py` from main {main}; do not edit. Released app: vultisig/vulti `3f6bfc16`. "

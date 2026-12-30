@@ -1,4 +1,4 @@
-// DEMO (web-demo): the panel that AutoFill shows over a website or an app, `app.fill` as it is: on a Mac a program of its own that the system starts
+// DEMO (wasm): the panel that AutoFill shows over a website or an app, `app.fill` as it is: on a Mac a program of its own that the system starts
 // beside the app, with the same files and keys. Here the page is the system: it names the site, shows the panel, and takes what comes of it.
 namespace app.web
 

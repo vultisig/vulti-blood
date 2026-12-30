@@ -28,7 +28,7 @@ Between reading and writing the page may change: the JavaScript that writes look
 
 ## The popup: two ways, measured first
 1. **Blood says what is shown, the browser's own controls show it.** As AutoFill on the Mac and the iPhone (`core/fill_panel.blood`). Small; a screen reader works.
-2. **The app's screens in a canvas,** by the toolkit. The whole app in wasm is 8,803,086 bytes (`reports/web/demo.md`); the popup's part alone is not measured, nor is a screen reader in it.
+2. **The app's screens in a canvas,** by the toolkit. The whole app in wasm is 8,803,086 bytes (`reports/wasm/demo.md`); the popup's part alone is not measured, nor is a screen reader in it.
 
 A popup opens for each fill, so its start counts most. I expect 1 to win and would build it; a small trial of 2 gives the numbers first.
 
