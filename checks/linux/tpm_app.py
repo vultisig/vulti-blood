@@ -33,7 +33,12 @@ with Tpm(W + "/tpm") as t:
     a = d.app(ON); d.there("Unlock"); time.sleep(1.5); ok("started again: the vault opens and the login is there", opened(d)); n = len(t.log)
     ok("with the same keys, and none made", 0x153 not in used(t) and {n: lookup(d, n) for n in T_ALL} == kept); a.terminate(); a.wait(10)
 # The TPM is gone, though this device's keys are in it.
-a = d.app(ON); time.sleep(6); got = names(d); ok("no TPM after that: no new keys, neither there nor in the keyring", got == T_ALL and {n: lookup(d, n) for n in T_ALL} == kept, got); a.terminate(); a.wait(10); d.close()
+a = d.app(ON); time.sleep(6); got = names(d); ok("no TPM after that: no new keys, neither there nor in the keyring", got == T_ALL and {n: lookup(d, n) for n in T_ALL} == kept, got); a.terminate(); a.wait(10)
+sp.run(["secret-tool", "clear", "app", "vulti-blood", "name", "tpm.device.v1"], env=d.env, check=True); left = [n for n in T_ALL if n != "tpm.device.v1"]
+with Tpm(W + "/tpm") as t:
+    a = d.app(ON); ok("the key that opens the vault is gone from the keyring: a page says so", bool(d.there("Start anew on this device", None, 10))); time.sleep(3); got = names(d)
+    ok("and none is made, neither there nor in the TPM", got == left and 0x153 not in used(t), (got, [hex(x) for x in used(t)])); a.terminate(); a.wait(10)
+d.close()
 
 d = Desk("x11", keep=W + "/two"); a = start(d, ON); got = names(d); ok("a new device without a TPM: the keyring's keys", got == S_ALL, got); soft = {n: lookup(d, n) for n in S_ALL}; a.terminate(); a.wait(10)
 with Tpm(W + "/tpm2") as t: a = d.app(ON); time.sleep(5); got = names(d); ok("a TPM comes later: this device keeps the keys that it has", got == S_ALL and {n: lookup(d, n) for n in S_ALL} == soft and not t.log, got); a.terminate(); a.wait(10)
