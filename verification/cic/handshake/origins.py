@@ -1,4 +1,4 @@
-"""Reconstruct the source comparison manifest from the four pinned trees."""
+"""Reconstruct the source comparison manifest from the five pinned trees."""
 from hashlib import sha256
 import json
 import re

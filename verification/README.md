@@ -105,6 +105,8 @@ PATH="$HOME/Dev/Vulti/blood-out/upstream-0.0.23:$PATH" ./verification/network/fu
 PATH="$HOME/.cargo/bin:$PATH" ./verification/build-seam.sh
 ```
 
+The [transport audit](reference/transport/) compares certified declarations with upstream. Full generation reads the original TLS Git revision and cached bquic declaration hashes. Set `BQUIC_SRC` to a checkout at fe89e484 for a fresh bquic comparison. Set `UPSTREAM_TREES` to the [five original trees](cic/handshake/README.md#reproduce) to recompute the handshake manifest and supply bquic together. Run `./verification/reference/transport.sh` to repeat just this audit.
+
 Full generation requires Python 3.11+, Rust, Vulti Git objects at the harness pin and a populated offline Cargo cache for the locked Rust dependencies. Replay uses only the pinned Blood toolchain and stored bundles. After rebuilding, run [test-reference.sh](cic/toolchain/test-reference.sh) with the printed build directory. It requires rejection of a widened bitmap offset and a cosigner predicate that incorrectly excludes the upper endpoint from the Rust reference.
 
 The [UI suite](cic/concurrent/README.md) uses the matching toolkit compiler and standard library store. Run `./verification/ui.sh` with that environment. The [tactic regression](cic/toolchain/test-contradiction.sh) takes the full proof build directory as its argument. It checks both the valid decoy theorem and the rejection of an invalid ordinary-session variant.

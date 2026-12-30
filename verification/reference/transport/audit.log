@@ -1,0 +1,15 @@
+network  13/20 identical certified functions, 73 goals, 15 matching support declarations
+  app_kind no mapped Blood original
+  is_due no mapped Blood original
+  digit no mapped Blood original
+  is_word no mapped Blood original
+  lower no mapped Blood original
+  made no mapped Blood original
+  relay_limit no mapped Blood original
+packet  1/1 identical certified functions, 22 goals, 1 matching support declarations
+der  12/12 identical certified functions, 74 goals, 4 matching support declarations
+tls  2/2 identical certified functions, 16 goals, 8 matching support declarations
+Total  28 identical certified functions, 185 existing goals, 27 distinct support declarations
+Standard library  5 identical declarations across Blood revisions
+Compared bquic source
+Compared original Blood and proof branch via Git

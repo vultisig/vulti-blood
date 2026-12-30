@@ -21,5 +21,7 @@ Run from the repository root with Python 3.11+, Rust, Blood, a populated offline
 
 ```sh
 python3 -B verification/reference/oracle.py
-python3 -B verification/reference/mlkem.py
+python3 -B verification/reference/compare.py
 ```
+
+[compare.py](compare.py) runs five native comparisons covering ML-KEM, TOTP share arithmetic, TOTP formatting, HChaCha20 with AEAD and ML-DSA rounding. It requires the recorded upstream output digests and execution counts to match. This catches changes in shared behavior that could otherwise leave a comparison green when both implementations change together. [Transport correspondence](transport/) separately checks selected Blood sources against bquic and upstream TLS.

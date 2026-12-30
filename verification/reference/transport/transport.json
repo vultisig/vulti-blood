@@ -1,0 +1,522 @@
+{
+  "blood": "f3fc22cb0beab5bef698feaf274a7d472deb61af",
+  "bquic": "fe89e48440800beaf375b17074bf560dd1ab2761",
+  "files": {
+    "iroh/node/handles.blood": {
+      "local": "ef8413374b4f87ff1a361250a9e7c945c80374fbc5a94709609abf99b9bc58bf"
+    },
+    "iroh/node/node.blood": {
+      "local": "e4460beaed715b07d00a36ad1df0889abf0fe42af0ca439796c04544bbb4612c"
+    },
+    "iroh/quic/congestion.blood": {
+      "local": "aa859361620f0f1a8588cec0cfa7a1f345fb8f91ccb60b463cce285cdbda909c",
+      "path": "pkg/bquic/congestion.blood",
+      "upstream": "aa859361620f0f1a8588cec0cfa7a1f345fb8f91ccb60b463cce285cdbda909c"
+    },
+    "iroh/quic/connection_send.blood": {
+      "local": "505bef04cd86f4dba3467ac1f1f328b214efc5d9b7b214bbaa9c18f6e5a53ea1",
+      "path": "pkg/bquic/connection_send.blood",
+      "upstream": "78d824eb1fc3045c0efec03133391a9f1fd273e9fe2c6acec4c68d1db5ccb32c"
+    },
+    "iroh/quic/datagram_size.blood": {
+      "local": "ab10ffd9d45c04ce24a49301cd31a7d1acea931666119c3333ac97d94d6c5470",
+      "path": "pkg/bquic/datagram_size.blood",
+      "upstream": "ab10ffd9d45c04ce24a49301cd31a7d1acea931666119c3333ac97d94d6c5470"
+    },
+    "iroh/quic/error.blood": {
+      "local": "a1dd0b6860f730d31edda7d0e9a84fcefd17629a748dabca3978f7ddb191d36c",
+      "path": "pkg/bquic/error.blood",
+      "upstream": "a1dd0b6860f730d31edda7d0e9a84fcefd17629a748dabca3978f7ddb191d36c"
+    },
+    "iroh/quic/frame.blood": {
+      "local": "9b56bba5fe7d08ea153fc1318c890785828ac9345a8ccbbb585c41b1b6de3d0a",
+      "path": "pkg/bquic/frame.blood",
+      "upstream": "9b56bba5fe7d08ea153fc1318c890785828ac9345a8ccbbb585c41b1b6de3d0a"
+    },
+    "iroh/quic/messages.blood": {
+      "local": "5216b855317b272e3474aa4e1a1926ef9f14e170ed8c55f7d5be295174c1c5dc",
+      "path": "pkg/bquic/messages.blood",
+      "upstream": "5216b855317b272e3474aa4e1a1926ef9f14e170ed8c55f7d5be295174c1c5dc"
+    },
+    "iroh/quic/packet.blood": {
+      "local": "eca6fced4000104ca22b7a1bf76be2bb4dc0e231eb9face54cfed82c93e06e35",
+      "path": "pkg/bquic/packet.blood",
+      "upstream": "eca6fced4000104ca22b7a1bf76be2bb4dc0e231eb9face54cfed82c93e06e35"
+    },
+    "iroh/quic/packet_number.blood": {
+      "local": "cbeacd1bf60f85311c07b1174cdeb704797041e47809786012ab9a3db77b170b",
+      "path": "pkg/bquic/packet_number.blood",
+      "upstream": "cbeacd1bf60f85311c07b1174cdeb704797041e47809786012ab9a3db77b170b"
+    },
+    "iroh/quic/stream_receive.blood": {
+      "local": "2217e144c3f8baae47ba5f25b9637f16c4b25590c64484ea86d8572da5928ed7",
+      "path": "pkg/bquic/stream_receive.blood",
+      "upstream": "2217e144c3f8baae47ba5f25b9637f16c4b25590c64484ea86d8572da5928ed7"
+    },
+    "iroh/quic/tls/message.blood": {
+      "local": "6c33614fdca84f5bd20efc36637f3443b760b64017e92f80fbeb3ee8b7680858",
+      "path": "pkg/bquic/tls/message.blood",
+      "upstream": "c5f7d587469d31b98b19d797dded5149d40a5b9510bb480edc7dc6875031eabe"
+    },
+    "iroh/quic/tls/transport_parameters.blood": {
+      "local": "34faa83d3536bcee6e1151f4be9226b5b8ba05ebd73ad87e4510880da3e79d8a",
+      "path": "pkg/bquic/tls/transport_parameters.blood",
+      "upstream": "34faa83d3536bcee6e1151f4be9226b5b8ba05ebd73ad87e4510880da3e79d8a"
+    },
+    "iroh/quic/varint.blood": {
+      "local": "b45a507ac8618c04d8a0f304b007762e039393041ce12cd7609c3dc3e091c2a9",
+      "path": "pkg/bquic/varint.blood",
+      "upstream": "b45a507ac8618c04d8a0f304b007762e039393041ce12cd7609c3dc3e091c2a9"
+    },
+    "libtailcat/proxy.blood": {
+      "local": "a8b83955723c355544918940e596cf5ae8e918c5a133db38ae3eab6d56cda9d8"
+    },
+    "libtailcat/text.blood": {
+      "local": "261111ac53aaffe917c6ddd7a26fb172b1ac42a9f9d15e5b983b7887e2f257a6"
+    },
+    "nacl/nacl.blood": {
+      "local": "4287a9a85b05e635fd5d23e139347a7d28f3e8f6af38e54851f2cd8ca1610ed5"
+    },
+    "tailcat/node.blood": {
+      "local": "c83553b23905a48a8556dce57c6f901a157326315571f0c589d9a11217156c36"
+    },
+    "tcaddr/tcaddr.blood": {
+      "local": "3adf1df78445357444152b06ce6cc64e2d488a74aabba6c5570fa4edf86f9724"
+    },
+    "tls/der.blood": {
+      "local": "fa1c009c3a4f59b884dab1c1b0cb9350619e2ec098b9746bd56d5b2c67524015",
+      "path": "pkg/tls/der.blood",
+      "upstream": "fa1c009c3a4f59b884dab1c1b0cb9350619e2ec098b9746bd56d5b2c67524015"
+    },
+    "tls/record.blood": {
+      "local": "f894981b2e8651b1e575dfbe4362f4e063639649febe4498f50044163faa90ca",
+      "path": "pkg/tls/record.blood",
+      "upstream": "f894981b2e8651b1e575dfbe4362f4e063639649febe4498f50044163faa90ca"
+    },
+    "tls/types.blood": {
+      "local": "d74fc97d3b3cda115b4a0b47f7aa2b3150d1731f138057b85d45db8b69df491b",
+      "path": "pkg/tls/types.blood",
+      "upstream": "2b62b3cd2a4d19daa0f190e75a87567c50092b4d9dae6ee61681d497a1813ed0"
+    },
+    "wireguard/tunnel.blood": {
+      "local": "90632c67bade193d1d8c4859d8e8b211a204e68772c1f573a8d8ff8d1320ab44"
+    }
+  },
+  "proof_branch": "fe71aaefeb53982af2dd4b32ceaf81782250203c",
+  "std": {
+    "std.Option": {
+      "blood": "89c1c81def69491d0595db075853ae26050b10cfa093febf1141d23882e5d442",
+      "path": "std/option.blood",
+      "proof_branch": "89c1c81def69491d0595db075853ae26050b10cfa093febf1141d23882e5d442"
+    },
+    "std.Result": {
+      "blood": "d0483ef58343197023a362f988affa84c8c0d166fcc2a6accd72a04b4b07faee",
+      "path": "std/result.blood",
+      "proof_branch": "d0483ef58343197023a362f988affa84c8c0d166fcc2a6accd72a04b4b07faee"
+    },
+    "std.bytes.Span": {
+      "blood": "041a5158b31201f233dda1cd9c7798285d7552c68986d255fbc114c5df645b36",
+      "path": "std/bytes.blood",
+      "proof_branch": "041a5158b31201f233dda1cd9c7798285d7552c68986d255fbc114c5df645b36"
+    },
+    "std.num.max": {
+      "blood": "5292a67b622cbdef4f5a6b77db90ff34627e99ef4236bebc5151e14481d35d1c",
+      "path": "std/core.blood",
+      "proof_branch": "5292a67b622cbdef4f5a6b77db90ff34627e99ef4236bebc5151e14481d35d1c"
+    },
+    "std.num.min": {
+      "blood": "a137d5e09b8cbb1f757026e2079ef1d30719c5ee77b0fb8c3d451ab9a1ddbd35",
+      "path": "std/core.blood",
+      "proof_branch": "a137d5e09b8cbb1f757026e2079ef1d30719c5ee77b0fb8c3d451ab9a1ddbd35"
+    }
+  },
+  "suites": {
+    "der": {
+      "certificate": "5dd33587f99f79ed7a4f8b6a2f51216189b79c15abbaec315769dccbbeb6afa3",
+      "declarations": {
+        "BadDer": {
+          "file": "tls/types.blood",
+          "local": "01449f2602ff96aff340a81a178a54589be50176781dd91afe7d5e914415431d",
+          "upstream": "01449f2602ff96aff340a81a178a54589be50176781dd91afe7d5e914415431d"
+        },
+        "DER_MAX_DEPTH": {
+          "file": "tls/der.blood",
+          "local": "d4528cb4b00562cb8d833fd42484492c44dfaca4d0d981904ef6dc13d74e911b",
+          "upstream": "d4528cb4b00562cb8d833fd42484492c44dfaca4d0d981904ef6dc13d74e911b"
+        },
+        "DerItem": {
+          "file": "tls/der.blood",
+          "local": "f43d16453e568dff7f02c89dcb58da0c34c285ed663c443eb194813d90787b5d",
+          "upstream": "f43d16453e568dff7f02c89dcb58da0c34c285ed663c443eb194813d90787b5d"
+        },
+        "DerReader": {
+          "file": "tls/der.blood",
+          "local": "7c79a1e5c28e718cd61a92629c227bcdb64ca7d21ae31bfb657b6c4ad83bf7f0",
+          "upstream": "7c79a1e5c28e718cd61a92629c227bcdb64ca7d21ae31bfb657b6c4ad83bf7f0"
+        },
+        "DerReader.done": {
+          "file": "tls/der.blood",
+          "goals": 1,
+          "local": "3eca3eb7870a4b13a7707239d87d4f3b940a75fd80eb0c6ddb1e05c9497cd617",
+          "upstream": "3eca3eb7870a4b13a7707239d87d4f3b940a75fd80eb0c6ddb1e05c9497cd617"
+        },
+        "DerReader.enter": {
+          "file": "tls/der.blood",
+          "goals": 17,
+          "local": "c03e62e7f9c4b5995787d2e7ed85329330f3f26ea28c3268547bd4539e3a130d",
+          "upstream": "c03e62e7f9c4b5995787d2e7ed85329330f3f26ea28c3268547bd4539e3a130d"
+        },
+        "DerReader.finish": {
+          "file": "tls/der.blood",
+          "goals": 2,
+          "local": "1e84e6aab9f6b6daa6d2a55bf4ddd841c7ef40e69383e293a19d51edc5714f55",
+          "upstream": "1e84e6aab9f6b6daa6d2a55bf4ddd841c7ef40e69383e293a19d51edc5714f55"
+        },
+        "DerReader.new": {
+          "file": "tls/der.blood",
+          "goals": 2,
+          "local": "8bd93c8fea31156194fa88f49755970c6cff08a56e15865b61fd1362ddf4455d",
+          "upstream": "8bd93c8fea31156194fa88f49755970c6cff08a56e15865b61fd1362ddf4455d"
+        },
+        "DerReader.over": {
+          "file": "tls/der.blood",
+          "goals": 11,
+          "local": "75878f4cfcd20e3ddb0e1113e03142cddf8a3f6a23c0008b89c7f7c91959d37e",
+          "upstream": "75878f4cfcd20e3ddb0e1113e03142cddf8a3f6a23c0008b89c7f7c91959d37e"
+        },
+        "DerReader.peek": {
+          "file": "tls/der.blood",
+          "goals": 4,
+          "local": "76c2e38c7f720ed2dd2e5214255ccf42d38a0f280eb28a0e4ce39faaf2385275",
+          "upstream": "76c2e38c7f720ed2dd2e5214255ccf42d38a0f280eb28a0e4ce39faaf2385275"
+        },
+        "der_bool": {
+          "file": "tls/der.blood",
+          "goals": 7,
+          "local": "bf09edc3c9525db923826b6141bb7385e96a3be6c7db775ef87cff643575c551",
+          "upstream": "bf09edc3c9525db923826b6141bb7385e96a3be6c7db775ef87cff643575c551"
+        },
+        "der_context": {
+          "file": "tls/der.blood",
+          "goals": 3,
+          "local": "c4ff78384a3de2ffd56985d72b0159dcfad4bbb240f0f19b5ebb044dbc7071dc",
+          "upstream": "c4ff78384a3de2ffd56985d72b0159dcfad4bbb240f0f19b5ebb044dbc7071dc"
+        },
+        "der_item_in": {
+          "file": "tls/der.blood",
+          "goals": 5,
+          "local": "863fc8138b212b04e7d27ff0d5ceaf30747541bafb17982df3bc534067c64162",
+          "upstream": "863fc8138b212b04e7d27ff0d5ceaf30747541bafb17982df3bc534067c64162"
+        },
+        "der_item_shape_ok": {
+          "file": "tls/der.blood",
+          "goals": 9,
+          "local": "1569dd4ef0e97666f3a2868c68b3f13485a7430cc8138adfd43dc9d9531779e1",
+          "upstream": "1569dd4ef0e97666f3a2868c68b3f13485a7430cc8138adfd43dc9d9531779e1"
+        },
+        "der_null": {
+          "file": "tls/der.blood",
+          "goals": 4,
+          "local": "cfe14fc06e13d6a3e39c37e8cd81f7c2267a7c2a978dcd74e5f980ddf0806f55",
+          "upstream": "cfe14fc06e13d6a3e39c37e8cd81f7c2267a7c2a978dcd74e5f980ddf0806f55"
+        },
+        "der_universal_ok": {
+          "file": "tls/der.blood",
+          "goals": 9,
+          "local": "15c9b8ce2c21e7baad5ffb758cc9d9e6663d801ead95189e2f886f133b9663e1",
+          "upstream": "15c9b8ce2c21e7baad5ffb758cc9d9e6663d801ead95189e2f886f133b9663e1"
+        }
+      },
+      "staged_sha256": "83118cbc1caec40582df265ec8355601be6118e24d2c13377c81feb5aeedd756"
+    },
+    "network": {
+      "certificate": "481a12f93c00c08ed12368c81520f3a8864a6e861d16b385fc3d28aaa1fd0c0e",
+      "declarations": {
+        "BASE_DATAGRAM": {
+          "file": "iroh/quic/connection_send.blood",
+          "local": "ac64767494ce7587311c3c541a9e220778d1a65d04746770fd79e65b5bf22aa6",
+          "upstream": "ac64767494ce7587311c3c541a9e220778d1a65d04746770fd79e65b5bf22aa6"
+        },
+        "CERTIFICATE": {
+          "file": "iroh/quic/tls/message.blood",
+          "local": "2bc73f7796dcfe5cfd2753a16c6092dadc661b0055d83b3e776bd1eb68d48d36",
+          "upstream": "2bc73f7796dcfe5cfd2753a16c6092dadc661b0055d83b3e776bd1eb68d48d36"
+        },
+        "CERTIFICATE_REQUEST": {
+          "file": "iroh/quic/tls/message.blood",
+          "local": "cc831d3d72ab406c5a0cac2f9f86460d5e7c690da21fee9ad6f98da51f781b24",
+          "upstream": "cc831d3d72ab406c5a0cac2f9f86460d5e7c690da21fee9ad6f98da51f781b24"
+        },
+        "CERTIFICATE_VERIFY": {
+          "file": "iroh/quic/tls/message.blood",
+          "local": "9247f6ee9f9a739ce9f4358d2f3b7993652a26aa5d0f4e74596068165ee8f01a",
+          "upstream": "9247f6ee9f9a739ce9f4358d2f3b7993652a26aa5d0f4e74596068165ee8f01a"
+        },
+        "ETHERNET_DATAGRAM": {
+          "file": "iroh/quic/datagram_size.blood",
+          "local": "0a9f6b01d79a2955b132d726408a34fc75081888d267975c71448d07068c7ede",
+          "upstream": "0a9f6b01d79a2955b132d726408a34fc75081888d267975c71448d07068c7ede"
+        },
+        "FINISHED": {
+          "file": "iroh/quic/tls/message.blood",
+          "local": "94cc8d322e47f032b95560f969368d0719f4c756610df021f8878b800c103815",
+          "upstream": "94cc8d322e47f032b95560f969368d0719f4c756610df021f8878b800c103815"
+        },
+        "JOIN_FOR": {
+          "file": "tailcat/node.blood",
+          "local": "0461dc70a57af9c6815f9f99b276885734ca9a9c2612323996fdc99a4247c7cd"
+        },
+        "Kind": {
+          "file": "iroh/node/node.blood",
+          "local": "6716ecab6163b944e79d515dcded9030a670855e5d41a851e60e207c68973d7e"
+        },
+        "MAX_MESSAGE_FRAME": {
+          "file": "iroh/quic/messages.blood",
+          "local": "01de163a08240a4af774df740d707bf07f25c1df7f5c993c3104854610d94932",
+          "upstream": "01de163a08240a4af774df740d707bf07f25c1df7f5c993c3104854610d94932"
+        },
+        "MAX_VARINT": {
+          "file": "iroh/quic/varint.blood",
+          "local": "3046bf1bb31a41e8eaa6548723f4ddfc6e7689409d92da90f7e662eeb4128346",
+          "upstream": "3046bf1bb31a41e8eaa6548723f4ddfc6e7689409d92da90f7e662eeb4128346"
+        },
+        "PacketKind": {
+          "file": "iroh/quic/packet.blood",
+          "local": "c93076a37c1b4d794b0ee39937e29b91bd8978624bc232304b5e5b1f9dea8fb1",
+          "upstream": "c93076a37c1b4d794b0ee39937e29b91bd8978624bc232304b5e5b1f9dea8fb1"
+        },
+        "ParameterError": {
+          "file": "iroh/quic/tls/transport_parameters.blood",
+          "local": "fd29cb4c8c82b1dabde689f3bd77433335b4da5d7a6b34ad3cfc2d1ecaeec533",
+          "upstream": "fd29cb4c8c82b1dabde689f3bd77433335b4da5d7a6b34ad3cfc2d1ecaeec533"
+        },
+        "RELAY_FOR": {
+          "file": "tailcat/node.blood",
+          "local": "a48a4f5685c1416da867bdabe6cb8145d2a589dff874c708446a040071f50a81"
+        },
+        "Reader": {
+          "file": "iroh/quic/tls/message.blood",
+          "local": "d5c8d8b86f0beae8fbe4654e85e77b64bf953a6bf3334256c24a3e157bc629dc",
+          "upstream": "d5c8d8b86f0beae8fbe4654e85e77b64bf953a6bf3334256c24a3e157bc629dc"
+        },
+        "SERVER_HELLO": {
+          "file": "iroh/quic/tls/message.blood",
+          "local": "6d3781428d32dd5e48223356dab812b6d9ba031539ed6055530236ec43fcfadd",
+          "upstream": "6d3781428d32dd5e48223356dab812b6d9ba031539ed6055530236ec43fcfadd"
+        },
+        "STREAM": {
+          "file": "nacl/nacl.blood",
+          "local": "f7ee67907aff8924df385a042b86159dd62059ad2f08dddf0ee549a76d444679"
+        },
+        "State": {
+          "file": "tailcat/node.blood",
+          "local": "33e065c1b1fe47497ec2fb86669ea833b3ae10878950f7b82e2a29332d95976c"
+        },
+        "TUNNEL_DATAGRAM": {
+          "file": "iroh/quic/datagram_size.blood",
+          "local": "56caf68fb325082dba05711802fd1d817b7568fbb8a67e1c2a6f6915c844d389",
+          "upstream": "56caf68fb325082dba05711802fd1d817b7568fbb8a67e1c2a6f6915c844d389"
+        },
+        "TransportError": {
+          "file": "iroh/quic/error.blood",
+          "local": "d39c214e60287d9e37ea7fb3b4c6202dfeebbd9c786e45d861c30dbb7e0cf5d4",
+          "upstream": "d39c214e60287d9e37ea7fb3b4c6202dfeebbd9c786e45d861c30dbb7e0cf5d4"
+        },
+        "VarintTooLarge": {
+          "file": "iroh/quic/varint.blood",
+          "local": "7bf2ff583ddba26d6176bb81bd2a4a4ce9833a68db107c3bc4da678f76fef9b9",
+          "upstream": "7bf2ff583ddba26d6176bb81bd2a4a4ce9833a68db107c3bc4da678f76fef9b9"
+        },
+        "app_kind": {
+          "file": "iroh/node/handles.blood",
+          "goals": 3,
+          "local": "2d4ac139a3a0f2bfebd1fc0821a45cfc0902866ffe874b59b63b077ea62a05ba"
+        },
+        "binders_len": {
+          "file": "iroh/quic/tls/message.blood",
+          "goals": 2,
+          "local": "5ad2e8f173bd5dbaea9039ca713873ad54fc948244d67283610d520fd7e39e05",
+          "upstream": "5ad2e8f173bd5dbaea9039ca713873ad54fc948244d67283610d520fd7e39e05"
+        },
+        "body_of": {
+          "file": "iroh/quic/tls/message.blood",
+          "goals": 1,
+          "local": "2366334197c69245b93e333c71a7b70f205aefc3586958989afdc5f69b505401",
+          "upstream": "2366334197c69245b93e333c71a7b70f205aefc3586958989afdc5f69b505401"
+        },
+        "check_data_end": {
+          "file": "iroh/quic/frame.blood",
+          "goals": 7,
+          "local": "a254c6e52e800caddb269e71392be746d54e764bcf2319f7d8b0c49372da32b0",
+          "upstream": "a254c6e52e800caddb269e71392be746d54e764bcf2319f7d8b0c49372da32b0"
+        },
+        "check_range": {
+          "file": "iroh/quic/tls/transport_parameters.blood",
+          "goals": 6,
+          "local": "de3444c129ca353a9ae3c388b014779e917ba9dd2e531c97867efa8df82344a1",
+          "upstream": "de3444c129ca353a9ae3c388b014779e917ba9dd2e531c97867efa8df82344a1"
+        },
+        "digit": {
+          "file": "libtailcat/text.blood",
+          "goals": 28,
+          "local": "278d5e03d0f9dafd76ff1c7a461618542e3852f01681dbabbfb9d3375ffaeb66"
+        },
+        "initial_window": {
+          "file": "iroh/quic/congestion.blood",
+          "goals": 6,
+          "local": "5d4f456e603809b489438a1b712baccf28eea830ee1de8fec927d27b6ffce159",
+          "upstream": "5d4f456e603809b489438a1b712baccf28eea830ee1de8fec927d27b6ffce159"
+        },
+        "is_due": {
+          "file": "wireguard/tunnel.blood",
+          "goals": 2,
+          "local": "675b0d30332cfef97e19d9584630e734fa2ac49f7352bdd6a034645d072e65b5"
+        },
+        "is_word": {
+          "file": "libtailcat/proxy.blood",
+          "goals": 66,
+          "local": "a37e6620933da8f6c58dc54c6f2a747f769eb60224b4604fdd992a2d22d73584"
+        },
+        "is_worth_raising": {
+          "file": "iroh/quic/stream_receive.blood",
+          "goals": 5,
+          "local": "d49b74cfa137e47e1d8a9672ad1868754ef863f92472fcb010278226c341e33f",
+          "upstream": "d49b74cfa137e47e1d8a9672ad1868754ef863f92472fcb010278226c341e33f"
+        },
+        "left": {
+          "file": "iroh/quic/tls/message.blood",
+          "goals": 2,
+          "local": "1199b74f0fa766ea21e6d834b8dfe6d100eca5cea92adaf149e1796dd3c36a33",
+          "upstream": "1199b74f0fa766ea21e6d834b8dfe6d100eca5cea92adaf149e1796dd3c36a33"
+        },
+        "lower": {
+          "file": "tcaddr/tcaddr.blood",
+          "goals": 4,
+          "local": "4f8ebebcd94c8674eb7225c242b6da0b302967a6da7509a4dd24aaaa1ddd5ec8"
+        },
+        "made": {
+          "file": "nacl/nacl.blood",
+          "goals": 2,
+          "local": "33322e8b272bcedae371664cd9774a82c1b551023111fd43500a72aa8e2bbecc"
+        },
+        "max_body_len": {
+          "file": "iroh/quic/tls/message.blood",
+          "goals": 6,
+          "local": "2a692ecaaa7c6d46d0af9e9d2484207f1200a1cbf88eb075d04cccdeb99700cf",
+          "upstream": "2a692ecaaa7c6d46d0af9e9d2484207f1200a1cbf88eb075d04cccdeb99700cf"
+        },
+        "may_carry": {
+          "file": "iroh/quic/frame.blood",
+          "goals": 23,
+          "local": "b5301b4d59e38ae2b7e473f305f02aec3b5f773f95df871a28d6c21736d67ce5",
+          "upstream": "b5301b4d59e38ae2b7e473f305f02aec3b5f773f95df871a28d6c21736d67ce5"
+        },
+        "message_frame_limit": {
+          "file": "iroh/quic/messages.blood",
+          "goals": 2,
+          "local": "4ea89f185d6e165cc936b4a14e4f0cba00ff069b17e1b9c968c49046a4315c80",
+          "upstream": "4ea89f185d6e165cc936b4a14e4f0cba00ff069b17e1b9c968c49046a4315c80"
+        },
+        "min_window": {
+          "file": "iroh/quic/congestion.blood",
+          "goals": 2,
+          "local": "7fc834dcc64b8e5386982685576cbaf26bc7fc10c4cf4f6ab687e922bed347e6",
+          "upstream": "7fc834dcc64b8e5386982685576cbaf26bc7fc10c4cf4f6ab687e922bed347e6"
+        },
+        "relay_limit": {
+          "file": "tailcat/node.blood",
+          "goals": 24,
+          "local": "72580740690400dc0ace1a1147e6467d16b754a6d74a5675a2092fe77b5e5b94"
+        },
+        "smaller_size": {
+          "file": "iroh/quic/datagram_size.blood",
+          "goals": 6,
+          "local": "5d6801e7ddcf31e0e906da51aad2e6cdf7839cf5fdcf0062c21d373944504061",
+          "upstream": "5d6801e7ddcf31e0e906da51aad2e6cdf7839cf5fdcf0062c21d373944504061"
+        },
+        "varint_len": {
+          "file": "iroh/quic/varint.blood",
+          "goals": 5,
+          "local": "e90de7a85aa7cfc7b150622fcdb30bd06e346dd993dd8e7d77dcefb5b0f21e1d",
+          "upstream": "e90de7a85aa7cfc7b150622fcdb30bd06e346dd993dd8e7d77dcefb5b0f21e1d"
+        }
+      },
+      "staged_sha256": "9f2a7aeab667465ddf53c9530d0c6355a8bbcc7a4a95827ceca853357d8445fb"
+    },
+    "packet": {
+      "certificate": "1559de9826c28611560403fda2130ecb272dfd68ce4955350cc65109ead4d01e",
+      "declarations": {
+        "MAX_VARINT": {
+          "file": "iroh/quic/varint.blood",
+          "local": "3046bf1bb31a41e8eaa6548723f4ddfc6e7689409d92da90f7e662eeb4128346",
+          "upstream": "3046bf1bb31a41e8eaa6548723f4ddfc6e7689409d92da90f7e662eeb4128346"
+        },
+        "packet_number_len": {
+          "file": "iroh/quic/packet_number.blood",
+          "goals": 22,
+          "local": "0f6c7abf98106d40859c35b457c5299ab20f4e4dcf4258f43b8ab9239d113fe5",
+          "upstream": "0f6c7abf98106d40859c35b457c5299ab20f4e4dcf4258f43b8ab9239d113fe5"
+        }
+      },
+      "staged_sha256": "7cfe553c3b71256d527eab37a48fec4d672c7e62b6106244d7d2a846d951781e"
+    },
+    "tls": {
+      "certificate": "fef52f22b4472f64e7621d64f4fe10374d1d0cb4c51ea517a093b9b3b6cec6ae",
+      "declarations": {
+        "AEAD_TAG_LEN": {
+          "file": "tls/types.blood",
+          "local": "15485644f71d78e13fd126d675d4bfcc213363cb3ad1283fd945d1cc4359094a",
+          "upstream": "15485644f71d78e13fd126d675d4bfcc213363cb3ad1283fd945d1cc4359094a"
+        },
+        "KEY_UPDATE_AFTER": {
+          "file": "tls/record.blood",
+          "local": "6fbee29d37ae6f6fdc186bbdf846b87c9b7221d390ea9cc09065a52f76c3ef91",
+          "upstream": "6fbee29d37ae6f6fdc186bbdf846b87c9b7221d390ea9cc09065a52f76c3ef91"
+        },
+        "KEY_UPDATE_RECORD_LEN": {
+          "file": "tls/record.blood",
+          "local": "0b7c1617aa36e24fb793a24ce7a792777cb2b71801de4c7f8d5937bdc63c4fb0",
+          "upstream": "0b7c1617aa36e24fb793a24ce7a792777cb2b71801de4c7f8d5937bdc63c4fb0"
+        },
+        "RECORD_HEADER_LEN": {
+          "file": "tls/record.blood",
+          "local": "ce62e288e1afb7e58e95a46335ba62e2909c3f2db9c7a19bce04e8cf747880e2",
+          "upstream": "ce62e288e1afb7e58e95a46335ba62e2909c3f2db9c7a19bce04e8cf747880e2"
+        },
+        "RECORD_MAX_PLAIN": {
+          "file": "tls/record.blood",
+          "local": "ad147f1b68a41bd45ed6ef9b1e91a39e1fe887c3cefb8c0b8dea3ccbebaf02b7",
+          "upstream": "ad147f1b68a41bd45ed6ef9b1e91a39e1fe887c3cefb8c0b8dea3ccbebaf02b7"
+        },
+        "RECORD_OVERHEAD": {
+          "file": "tls/record.blood",
+          "local": "9b758dd035f3b9acb164cea01efa91948f8e94ac44aea0d1e4fd3bb7577f0957",
+          "upstream": "9b758dd035f3b9acb164cea01efa91948f8e94ac44aea0d1e4fd3bb7577f0957"
+        },
+        "RecordKind": {
+          "file": "tls/types.blood",
+          "local": "7ecf92aef735f48081b8d220b38fe973329913e9f85888baa6f3e7f0ab9f86e8",
+          "upstream": "7ecf92aef735f48081b8d220b38fe973329913e9f85888baa6f3e7f0ab9f86e8"
+        },
+        "RecordKind.code": {
+          "file": "tls/types.blood",
+          "local": "0c97aa10ffd5b452584cb38b64a0d2350152153b8664f27f6324fcf73c16a975",
+          "upstream": "0c97aa10ffd5b452584cb38b64a0d2350152153b8664f27f6324fcf73c16a975"
+        },
+        "RecordKind.from_code": {
+          "file": "tls/types.blood",
+          "goals": 5,
+          "local": "164ac04c75d664ac5e69350e5f47462449dbf8edf20fb0565db21b0923dcf763",
+          "upstream": "164ac04c75d664ac5e69350e5f47462449dbf8edf20fb0565db21b0923dcf763"
+        },
+        "sealed_len": {
+          "file": "tls/record.blood",
+          "goals": 11,
+          "local": "6765ae0c63711404bbf2d9411132830b087b9fe9418b8b9347cf4b86cfee1f6e",
+          "upstream": "6765ae0c63711404bbf2d9411132830b087b9fe9418b8b9347cf4b86cfee1f6e"
+        }
+      },
+      "staged_sha256": "c9c570af75996de8058ecb3a9794b7b26d2c2d3d821c0c6b061f14af142ba7b5"
+    }
+  }
+}
