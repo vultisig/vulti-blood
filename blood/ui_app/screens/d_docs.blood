@@ -19,7 +19,7 @@ pub struct About {
     window: bool = false
     /// Feedback in Help itself, separate from alerts in the main window.
     browser_failed: bool = false
-    /// A hidden Android Activity cannot dispatch a previous page's request.
+    /// A hidden phone cannot dispatch a previous page's request.
     site_hidden: bool = false
     site_visit: u64 = 0
     wide: f32 = 640.0
@@ -51,7 +51,7 @@ fn help_came(mut s: app.App, bytes: [u8]) needs { app.device.Disk } {
 /// `window`: the page is the help window's.
 fn to_paper(mut s: app.App, move p: Paper, window: bool) {
     s.system.about.tech = false
-    if !window && s.words.os == .Android { s.system.about.site_visit += 1 }
+    if !window && s.words.os.phone() { s.system.about.site_visit += 1 }
     if window { s.system.about.browser_failed = false; s.system.about.over.push(move p) } else { s.path.push(.System { page: .Help { paper: move p } }) }
 }
 
@@ -68,14 +68,14 @@ fn help_source(s: app.App) -> Option<HelpSource> {
 }
 
 fn request_help_site(mut s: app.App, move url: str, window: bool) {
-    let source: Option<HelpSource> = if s.words.os == .Android { help_source(s) } else { .None }
-    if s.words.os == .Android && (window || source.is_none()) { return }
+    let source: Option<HelpSource> = if s.words.os.phone() { help_source(s) } else { .None }
+    if s.words.os.phone() && (window || source.is_none()) { return }
     s.todo.push(.System { work: .Site { url: move url, window, source: move source } })
 }
 
 fn open_help_site(mut s: app.App, move url: str, window: bool, source: Option<HelpSource> = .None) needs { app.host.Host } {
-    let android = s.words.os == .Android
-    if android && (window || source.is_none() || source != help_source(s)) { return }
+    let phone = s.words.os.phone()
+    if phone && (window || source.is_none() || source != help_source(s)) { return }
     if s.words.os.desktop() {
         if window {
             if !s.system.about.window { return }
@@ -85,7 +85,7 @@ fn open_help_site(mut s: app.App, move url: str, window: bool, source: Option<He
         }
     }
     let opened = app.host.Host.now(.Site { url: move url }).yes()
-    if !android && !s.words.os.desktop() { return }
+    if !phone && !s.words.os.desktop() { return }
     if window { s.system.about.browser_failed = !opened }
     else if !opened && s.error.is_empty() { s.error = browser_error(s) }
 }

@@ -268,10 +268,14 @@ test "the menu bar in every language: no New, no item without words, Command-? f
     }
 }
 
-test "Android reports a browser refusal only for the Help page that asked" {
+test "Phone reports a browser refusal only for the Help page that asked" {
+    for os in [app.os.Os.Android, .Ios] { check_help_refusal(os) }
+}
+
+fn check_help_refusal(os: app.os.Os) {
     for i in 0..13 {
         let s = app.App.new(app.words.Words.english())
-        s.words.os = .Android
+        s.words.os = os
         s.screen = .Unlocked
         s.path = [.Settings, .System { page: .Help { paper: .Docs } }]
         app.system.request_help_site(mut s, "synthetic", false)

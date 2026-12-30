@@ -513,6 +513,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
                 }
             }
             FOREGROUND => {
+                d.front.s.system.about.site_hidden = false
                 d.front.s.items.scans.suspended = false
                 if d.front.s.screen == .Scanning && d.front.s.items.scans.waits.is_some() { d.front.s.rest() }
                 eye_of_scan(mut d.front.s)
@@ -862,6 +863,9 @@ fn left(h: u64) {
         d.hold.cancel()
         pinch_end(mut d)
         d.selection.clear()
+        // A public Help link queued before leaving belongs to the old visit.
+        d.front.s.system.about.site_hidden = true
+        d.front.s.system.about.site_visit += 1
         d.front.s.system.browsers.settings_ask = 0
         d.front.s.items.scans.suspend(d.front.s.screen == .Scanning)
         if d.front.background.leave(d.front.s.in_flow()) { d.kept } else { 0 }
