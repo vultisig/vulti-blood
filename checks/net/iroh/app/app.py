@@ -2,6 +2,7 @@
 """app.py IROH_CHECK LIBVULTI_NET IROH_RELAY [PART ...]: blood/net/iroh/app against the released app's library, through the real iroh-relay
 1.7.0. Run it by ../../tailcat-peer/loopback.sh in an empty folder. One line for each check; the exit code is the number of bad ones."""
 import os, subprocess, sys, threading, time
+sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from node import *
 
