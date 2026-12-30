@@ -10,6 +10,7 @@ EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any 
 | `build.sh` | the app without an Xcode project: the simulator's, or an unsigned one for a phone |
 | `run.sh`, `drive.m`, `scripts/` | works it in a simulator by a script, with pictures |
 | `phone_walk.blood`, `entry_tests.blood` | the same scripts on any computer, without a screen |
+| `check/idle.sh` | counts how often the job threads wake with nothing to do |
 | `check/` | reads the Objective-C on a computer without Xcode, against headers that are NOT Apple's |
 
 ```sh

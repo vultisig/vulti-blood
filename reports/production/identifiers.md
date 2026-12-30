@@ -40,6 +40,27 @@ iPhone always has the release names, and `ios/ui_shell/check-device.sh` refuses 
 **Version, proposed (the coordinator's to confirm):** 26.46, in the released apps' line, with build number 4421:
 only the build number has to be above 4420. `release/version` on that branch says so.
 
+## Three sets of names, one function (decision 82, as the owner put it: "org.vulti.app for production and org.vulti.blood for this")
+
+`release/names.py` gives a build its set (branch `vulti-wip/names-on-main`, 58df1816; not on main yet).
+
+| | (1) Blood builds handed out now | (2) Trial: every test build | (3) Taking the released app's place |
+|---|---|---|---|
+| When | a release build (`VB_KIND=release`); every iPhone build | everything else | only with `REPLACES_RELEASED=yes`, the owner's alone (decision 74) |
+| From | the constants of `blood/ui_app/core/own_name.blood` | derived from (1) by the function | the environment: `VULTI_APP_NAME`, `VULTI_BUNDLE_ID`, `VULTI_HOST_NAME` |
+| Name, data folder | Vulti Blood | Vulti Blood Screens | Vulti |
+| App id (Mac, iPhone) | `org.vulti.blood` | `org.vulti.blood.screens` (the iPhone: as (1); its simulator has its own container) | `org.vulti.app` |
+| Shared group, service | `<team>.org.vulti.blood.shared`, `group.org.vulti.blood.shared` | `…screens.shared` | `<team>.org.vulti.shared` (Mac), `group.org.vulti.app.shared` |
+| Device-key service | `org.vulti.blood` | `org.vulti.blood.screens` (Mac) | `org.vulti.app` |
+| Safari extension | `org.vulti.blood.safari` | `…screens.safari` | `org.vulti.app.safari` |
+| Browsers' host | `com.vulti.blood.host` | `com.vulti.blood.screens.host` | `com.vulti.host` |
+| Android package | `org.vulti.blood` | `com.vulti.blood` (the manifest's own, unrenamed) | `org.vulti.app` |
+| Version | 26.46 (4421), confirmed | the same | above the released 26.9 (9) |
+
+Without the switch, `release/lib.sh` refuses the names of column (3) and `release/check.py` has the released host and
+upgrade code as marks. Sets (1) and (2) never touch the released app's data: other ids, folders, groups and package.
+(1) and (2) are kept apart by the derived names, except on the iPhone, where a device build is always (1).
+
 ## What a separate app needs
 
 | Platform | Identifier | Released app | Tree today | Proposal |
@@ -68,7 +89,7 @@ only the build number has to be above 4420. `release/version` on that branch say
 | Browsers | native messaging host [`VULTI_HOST_NAME`] | `com.vulti.host` | `com.vulti.blood.screens.host` | `com.vulti.blood.host` |
 | Chrome, Edge | extension id [`VULTI_CHROME_ID`, `VULTI_EDGE_ID`] | two store ids | `giombcne…` from a key whose private half was never kept | **given by each store at the first upload**; the app's host file must then name them, so: upload a draft, read the id, build the app |
 | Firefox | gecko id [`VULTI_FIREFOX_ID`] | `vulti@vulti.app` | `vulti-blood@vulti.app` | as today |
-| Nearby | Bonjour service, port | `_vulti._tcp`, 47823 | `_vultiblood._tcp`, 47823 | see "must not fight" 4 |
+| Nearby | Bonjour service, port | `_vulti._tcp`, 47823 | the same; another port when 47823 is taken | see "must not fight" 4 |
 
 ## Side by side with the released app: what must not fight
 
@@ -81,10 +102,9 @@ only the build number has to be above 4420. `release/version` on that branch say
    choice. `https://vulti.org/c` (a Vulti code read by the camera; a verified link on Android, a universal link on
    Apple): the site's `assetlinks.json` and `apple-app-site-association` list the released app only; the Blood app must not claim it as verified until the owner adds its certificate there (today the
    manifest does: `AndroidManifest.xml:22`). No file type is owned by either.
-4. **Nearby**: with `_vultiblood._tcp` a Blood device never finds a released one on the local network, yet the bar
-   asks that they pair and sync. With `_vulti._tcp` they do, and on one computer the two apps then want the same
-   port 47823: the second to start must take another port. Recommended: the released service name, a free port
-   when 47823 is taken. This is a change of behaviour, so the coordinator's word first.
+4. **Nearby**: the released service name, so the two find each other. On one computer both want port 47823: the
+   second to start takes a free one, says which, and puts it behind its name. The released engine follows it
+   (Linux, `reports/net/bonjour.md`, "With the released app"). Mac, iPhone, Android, Windows: not run.
 5. **Data**: no shared folder, group, keychain item or registry key; an import from the released app is by the
    person's export or backup, never by reading its store.
 

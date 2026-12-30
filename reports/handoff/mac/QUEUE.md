@@ -1199,6 +1199,14 @@ walk 489 lines, 0 wrong; steps 114, 0 places; never.py good; release gate 0 of 4
 `verification/check-evidence.py` (old pins; mended by the next batch). Commits on main after it (the iPhone
 packaging 4bccc3d4 among them) are not covered by this line. "pins moved" is still to come.
 
+**124. A release program reads no switch that writes out (2026-12-30; the secure session).** After 115 and 117.
+Branch `vulti-wip/review-secure` at 64b42c742 or later (a small start-up routine in every release build of the app
+and both helpers removes the runtime's profile and debug variables before the runtime looks; proven on Linux
+alone). On a RELEASE build of the Mac app from that commit: `python3 release/switches.py <the program that ships> x`,
+and the same for `vulti-mcp` and `vulti-native-host`: each must say 0 bytes. On a TEST build, with `--must-write`:
+more than 0. Report the three lines of each, and the tools as entry 119 asks. Trial names; nothing installed over
+`org.vulti.blood`.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

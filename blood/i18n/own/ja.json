@@ -52,5 +52,7 @@
   "Vault unavailable. Check storage and try again.": "保管庫を利用できません。ストレージを確認して、もう一度お試しください。",
   "Violet": "紫",
   "Waiting for this device's disk to finish saving…": "このデバイスのディスクへの保存が終わるのを待っています…",
-  "Waiting for your third device": "3台目のデバイスを待っています"
+  "Waiting for your third device": "3台目のデバイスを待っています",
+  "You sign in to {0} with Face ID, no password.": "{0}にはFace IDでサインインします。パスワードは不要です。",
+  "You sign in to {0} with Touch ID, no password.": "{0}にはTouch IDでサインインします。パスワードは不要です。"
 }

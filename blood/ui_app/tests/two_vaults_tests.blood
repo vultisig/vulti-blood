@@ -1,0 +1,212 @@
+/// A device with two vaults, as a browser sees it (`BrowserBridge.status`, `browserFront` and `browserTarget` of the released 26.9): both in the status, the one in
+/// front first; its mark on every row; "gone" for a row of the other; and the change of vaults, which nobody makes while something is asked.
+namespace app.two_vaults_tests
+
+const FRONT: str = "aaaa000000000001"
+const OTHER: str = "bbbb000000000002"
+
+/// The disk that is there, and a second vault that is only told of.
+struct Beside { two: bool = true, held: bool = false }
+layer Twins(b: std.sync.Shared<std.sync.Mutex<Beside>>): app.device.Disk needs { app.device.Disk } {
+    fn kept() -> Vec<app.device.Kept> { if b.with_mutex({ mut x => x.two }) { [app.device.Kept { home: 1, colour: "teal", mark: FRONT, active: true }, app.device.Kept { home: 0, colour: "gold", mark: OTHER, active: false }] } else { [] } }
+    fn held(_now: u64) -> bool { b.with_mutex { mut x => x.held } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { app.device.Disk.checked_read(name) }
+    fn checked_remove(name: str) -> Option<bool> { app.device.Disk.checked_remove(name) }
+    fn read(name: str) -> Option<Vec<u8>> { app.device.Disk.read(name) }
+    fn write(name: str, bytes: [u8]) -> bool { app.device.Disk.write(name, bytes) }
+    fn remove(name: str) { app.device.Disk.remove(name) }
+    fn names(folder: str) -> Vec<str> { app.device.Disk.names(folder) }
+    fn changed(name: str) -> u64 { app.device.Disk.changed(name) }
+}
+
+const BOTH: str = r#""homes":[{"home":1,"colour":"teal","mark":"aaaa000000000001","active":true},{"home":0,"colour":"gold","mark":"bbbb000000000002","active":false}]}"#
+const GONE: str = r#"{"ok":false,"error":"gone"}"#
+const BUSY: str = r#"{"ok":false,"error":"busy"}"#
+const TO_OTHER: str = r#"{"type":"front","t":"front","mark":"bbbb000000000002"}"#
+
+fn talks(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>, b: std.sync.Shared<std.sync.Mutex<Beside>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    // Open: both are told, and a row carries the mark of the one in front.
+    assert app.d_work_tests.ask(mut s, d, r#"{"type":"status"}"#)? == "{\"ok\":true,\"locked\":false,$BOTH"
+    let q = app.d_work_tests.ask(mut s, d, r#"{"type":"query","host":"shop.example"}"#)?
+    assert q.contains(r#""mark":"aaaa000000000001"}"#) && !q.contains(OTHER)
+    assert app.d_work_tests.ask(mut s, d, r#"{"type":"find","query":"shop"}"#)?.contains(r#""mark":"aaaa000000000001"}"#)
+    assert app.d_work_tests.ask(mut s, d, r#"{"type":"cards","host":"shop.example"}"#)?.contains(r#""mark":"aaaa000000000001"}"#)
+    let _ = app.d_work_tests.asked(person)
+    // What is asked about a row of the other, or of no vault: nothing is done and nobody is asked.
+    let before = s.open.version
+    for mark in [r#""#, r#","mark":"""#, r#","mark":"bbbb000000000002""#, r#","mark":"cccc""#] {
+        for m in [r#"{"type":"used","host":"shop.example","username":"ada""#, r#"{"type":"edit","host":"bank.com","username":"ada","password":"changed 1""#, r#"{"type":"code-ask","host":"shop.example","username":"ada""#
+            r#"{"type":"add-code","host":"shop.example","username":"ada","text":"GEZDGNBVGY3TQOJQ""#] { assert app.d_work_tests.ask(mut s, d, "$m$mark}")? == GONE }
+    }
+    assert s.open.version == before && app.d_work_tests.asked(person) == "" && app.d_work_tests.password_of(s, "bank.com", "ada") != "changed 1"
+    // An ask for a code that this vault does not know was the other's.
+    assert app.d_work_tests.ask(mut s, d, r#"{"type":"code-ask-status","id":"x"}"#)? == GONE
+    // With its own mark it is done.
+    assert app.d_work_tests.ask(mut s, d, r#"{"type":"edit","host":"bank.com","username":"ada","password":"changed 1","mark":"aaaa000000000001"}"#)? == r#"{"ok":true,"locked":false}"#
+    assert app.d_work_tests.password_of(s, "bank.com", "ada") == "changed 1"
+    // An open vault stays; one that is in front already is told again; and one that is not here is gone.
+    assert app.d_work_tests.ask(mut s, d, TO_OTHER)? == r#"{"ok":false,"error":"open"}"# && !s.route.switch
+    assert app.d_work_tests.ask(mut s, d, r#"{"t":"front","mark":"aaaa000000000001"}"#)? == "{\"ok\":true,\"locked\":false,$BOTH"
+    assert app.d_work_tests.ask(mut s, d, r#"{"type":"front","mark":"cccc"}"#)? == GONE && app.d_work_tests.ask(mut s, d, r#"{"type":"front"}"#)? == GONE
+    s.close()
+    s.rest()
+    s.has_main = true
+    // Not while a helper waits for the person, nor while AutoFill does, nor in a flow: neither by a browser nor by a press here.
+    let n = app.d_work_tests.lay(d, r#"{"type":"query","host":"shop.example"}"#)
+    app.system.turn(mut s)
+    assert app.d_work_tests.said(d, n) == "-"
+    let m = app.d_work_tests.lay(d, TO_OTHER)
+    app.system.turn(mut s)
+    assert app.d_work_tests.said(d, m) == BUSY
+    s.backup_action(.Switch)
+    assert !s.system.switches && !s.route.switch
+    app.d_work_tests.go_on(mut s)?
+    assert app.d_work_tests.said(d, n).contains(FRONT)
+    b.with_mutex { mut x => x.held = true }
+    assert app.d_work_tests.ask(mut s, d, TO_OTHER)? == BUSY
+    s.backup_action(.Switch)
+    app.system.turn(mut s)
+    assert !s.route.switch && !s.system.switches
+    b.with_mutex { mut x => x.held = false }
+    s.screen = .Scanning
+    assert app.d_work_tests.ask(mut s, d, TO_OTHER)? == BUSY
+    s.rest()
+    // It is told how it will be; the doors are not shut before that is sent; and nothing else is done in the vault that goes.
+    let f = app.d_work_tests.lay(d, TO_OTHER)
+    app.system.turn(mut s)
+    app.system.turn(mut s)
+    assert !s.route.switch && app.system.waits(s)
+    let late = app.d_work_tests.lay(d, r#"{"type":"query","host":"shop.example"}"#)
+    let row = app.d_work_tests.lay(d, r#"{"type":"used","host":"shop.example","username":"ada","mark":"aaaa000000000001"}"#)
+    app.system.turn(mut s)
+    assert app.d_work_tests.said(d, f) == r#"{"ok":true,"locked":true,"homes":[{"home":0,"colour":"gold","mark":"bbbb000000000002","active":true},{"home":1,"colour":"teal","mark":"aaaa000000000001","active":false}]}"#
+    assert !s.route.switch && app.d_work_tests.said(d, late) == BUSY && app.d_work_tests.said(d, row) == GONE
+    app.system.turn(mut s)
+    assert s.route.switch && s.system.held.is_empty()
+    // One vault: an older extension's request without a mark is done, and one with another vault's is not.
+    s.route.switch = false
+    s.route.other = false
+    b.with_mutex { mut x => x.two = false }
+    assert app.d_work_tests.ask(mut s, d, r#"{"type":"status"}"#)? == r#"{"ok":true,"locked":true}"#
+    assert app.d_work_tests.ask(mut s, d, r#"{"type":"used","host":"shop.example","username":"ada"}"#)? == r#"{"ok":true}"#
+    assert app.d_work_tests.ask(mut s, d, "{\"type\":\"used\",\"host\":\"shop.example\",\"username\":\"ada\",\"mark\":\"${app.brought.mark()}\"}")? == r#"{"ok":true}"#
+    assert app.d_work_tests.ask(mut s, d, r#"{"type":"used","host":"shop.example","username":"ada","mark":"bbbb000000000002"}"#)? == GONE
+    assert app.d_work_tests.ask(mut s, d, TO_OTHER)? == GONE && !s.route.switch
+}
+
+test "a browser and a device with two vaults" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    let person = std.sync.Shared.new_mutex<app.d_work_tests.Person>(app.d_work_tests.Person { says: true, asked: [] })
+    defer std.sync.Shared.release_mutex<app.d_work_tests.Person>(move person)
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    let wire = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+    let b = std.sync.Shared.new_mutex<Beside>(Beside {})
+    defer std.sync.Shared.release_mutex<Beside>(move b)
+    provide { app.host.Quiet, app.Inline(waiting), app.device.Memory(files), app.d_work_tests.Watched(k, person), app.device.Scrap(paper), app.link.Wire(wire, "Mac"), app.device.Png, app.device.Tray("none"), app.device.Fixed(app.d_work_tests.T0 + 100) } { provide { Twins(b) } {
+        let s = app.d_work_tests.opened()?
+        let d = app.doors.desk()
+        assert app.system.open_front(mut s, d)
+        s.route.enabled = true
+        s.route.other = true
+        let done = try { talks(mut s, d, person, b)?; "" } catch { app.call.Fault { tag, why } => "$tag $why" }
+        assert done == ""
+        app.system.end_agents(mut s)
+        app.system.close_front(mut s)
+        app.doors.end(move d)
+    } }
+} }
+
+test "both vaults as the disk has them: colours, marks, and which is in front; and a check outside the app" { provide { std.sys.Host, std.os.Libc } { provide { ui_shell.times.Times.Plain } {
+    app.places_tests.two() { own, group =>
+        for n in ["0", "1"] {
+            std.sys.Fs.make_dir_all("$own/homes/$n/slots")?
+            std.sys.Fs.make_dir_all("$group/homes/$n")?
+            std.sys.Fs.write("$group/homes/$n/vault.bin", std.bytes.of_str("vault $n"))?
+        }
+        let (a, b) = (app.auto.mark_of(b"vault 0"), app.auto.mark_of(b"vault 1"))
+        for (front, mine, theirs, one, two) in [("0", "", "", "red", "teal"), ("1", "", "", "teal", "red"), ("0", "gold", "blue", "gold", "blue"), ("1", "gold", "pink", "gold", "red"), ("0", "pink", "", "red", "teal")] {
+            std.sys.Fs.write("$group/front", std.bytes.of_str(front))?
+            let other = if front == "0" { "1" } else { "0" }
+            for (n, c) in [(front.clone(), mine.clone()), (other.clone(), theirs.clone())] {
+                let at = "$group/homes/$n/home.json"
+                if c.is_empty() { let _ = try std.sys.Fs.remove(at) } else { std.sys.Fs.write(at, std.bytes.of_str("{\"v\":1,\"colour\":\"$c\"}"))? }
+            }
+            let h = app.places.select_home(own, group) ?? { assert false; return }
+            let all = provide { app.places.Selected(h) } { app.device.Disk.kept() }
+            assert all.len() == 2 && all[0].active && !all[1].active && all[0].colour == one && all[1].colour == two
+            assert all[0].mark == (if front == "0" { a } else { b }) && all[1].mark == (if front == "0" { b } else { a }) && all[0].home == (if front == "0" { 0 } else { 1 })
+        }
+        let h = app.places.select_home(own, group) ?? { assert false; return }
+        // A check of AutoFill's, in a file that the released app reads too; one that nobody let go counts for two minutes, and goes.
+        let now = std.sys.Clock.wall().ns / 1000000000
+        provide { app.places.Selected(h.clone()) } {
+            assert !app.device.Disk.held(now.to_u64())
+            let panel = app.places.select_home("", group) ?? { assert false; return }
+            let hold = panel.hold("one")
+            assert hold == "$group/homes/holds/one" && app.device.Disk.held(now.to_u64()) && app.device.Disk.held(now.to_u64() + 100)
+            app.places.let_go(hold)
+            assert !app.device.Disk.held(now.to_u64())
+            // One of a panel that died does not keep the vaults from changing for ever; one that is up does, and the other vault is there all the same.
+            let mount = app.places.Mount { active: h.clone() }
+            let up = h.hold("up")
+            assert h.plan_switch().is_none() && (mount.route(.Status) ?? app.device.VaultInfo {}).other != 0 && mount.route(.Switch).is_none()
+            let _ = ui_shell.times.Times.set(up, (now - 200) * 1000000000)
+            assert h.plan_switch().is_some()
+            let _ = h.hold("two")
+            assert !app.device.Disk.held(now.to_u64() + 130) && !(std.sys.Fs.exists("$group/homes/holds/two")?)
+        }
+        // The second has no public bytes yet: one vault is told of, so none.
+        std.sys.Fs.remove("$group/homes/1/vault.bin")?
+        std.sys.Fs.write("$group/homes/1/home.json", b"{}")?
+        assert h.kept().is_empty()
+    }?
+} } }
+
+fn kept(dir: str, mark: str) -> str needs { std.sys.Fs } { try { std.sys.Fs.read_text("$dir/items/passkeys.$mark")? } catch { _ => "none" } }
+
+test "the system lists the passkeys and codes of the vault in front: kept in the keychain, asked again after a change of vaults, gone with the vault" { provide { std.sys.Host, std.os.Libc } {
+    let passkeys: Vec<ui_shell.listed.Passkey> = [ui_shell.listed.Passkey { site: "a.example", user: "ad\"a é", id: [0, 255, 7], handle: [1] }, ui_shell.listed.Passkey { site: "b.example", user: "", id: [9], handle: [] }]
+    let codes: Vec<ui_shell.listed.Code> = [ui_shell.listed.Code { site: "bank.com", label: "ada" }, ui_shell.listed.Code { site: "bank.com", label: "" }]
+    let text = app.fill.list_text(passkeys, codes)
+    assert app.fill.listed_before(text) is .Some(j) && j is .List { passkeys: p, logins: l } && p == passkeys && l == codes
+    assert app.fill.listed_before(app.fill.list_text([], [])) is .Some(j) && j is .List { passkeys: p, logins: l } && p.is_empty() && l.is_empty()
+    for wrong in ["", "{}", text.replace("\"v\":1", "\"v\":2"), text.replace("\"codes\"", "\"x\""), text.replace("AP8H", "A!"), text[0..text.len() - 1].clone()] { assert app.fill.listed_before(wrong).is_none() }
+    let dir = std.r#test.TempDir.with_prefix("lists")?
+    defer dir.close_quiet()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { app.host.Desk(dir.path().clone(), table), app.device.Memory(files) } {
+        assert app.device.Disk.write(app.stored.MAIN, b"public bytes")
+        let mark = app.auto.mark_of(b"public bytes")
+        // One vault, or a system whose items are files: nothing is kept.
+        for (os, other) in [(app.os.Os.Mac, false), (app.os.Os.Linux, true), (app.os.Os.Ios, true)] {
+            let s = app.App.new(app.words.Words { os, ..app.words.Words.english() })
+            s.route.enabled = true
+            s.route.other = other
+            app.system.keep_list(s, .List { passkeys: passkeys.clone(), logins: codes.clone() })
+            app.system.list_again(mut s)
+            assert kept(dir.path(), mark) == "none" && s.asks.is_empty()
+        }
+        let s = app.App.new(app.words.Words { os: .Mac, ..app.words.Words.english() })
+        s.route.enabled = true
+        s.route.other = true
+        // Nothing kept yet: the system's list stays.
+        app.system.list_again(mut s)
+        assert s.asks.is_empty()
+        app.system.keep_list(s, .List { passkeys: passkeys.clone(), logins: codes.clone() })
+        assert kept(dir.path(), mark) == text
+        app.system.list_again(mut s)
+        assert s.asks.len() == 1
+        app.system.forget_list(s, mark)
+        app.system.list_again(mut s)
+        assert kept(dir.path(), mark) == "" && s.asks.len() == 1
+    }
+} }

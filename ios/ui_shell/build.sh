@@ -93,7 +93,7 @@ cat > "$app/Info.plist" <<P
 <key>CFBundleShortVersionString</key><string>$VB_VERSION</string>
 <key>CFBundleVersion</key><string>$VB_BUILD</string>
 <key>NSLocalNetworkUsageDescription</key><string>Find other Vulti Blood devices on this Wi-Fi network for pairing and vault sync.</string>
-<key>NSBonjourServices</key><array><string>_vultiblood._tcp</string></array>
+<key>NSBonjourServices</key><array><string>_vulti._tcp</string></array>
 <key>CFBundleSupportedPlatforms</key><array><string>$platform</string></array>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>es</string><string>fr</string><string>it</string><string>ja</string><string>ko</string><string>nl</string><string>pl</string><string>pt-BR</string><string>zh-Hans</string></array>

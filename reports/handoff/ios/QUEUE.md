@@ -240,6 +240,13 @@ The data the earlier build of main wrote on the owner's phone under "Vulti Blood
 `org.vulti.blood.enclave` is moved by no build: by hand, on the owner's word. Version: 26.46 (4421). Code goes to
 a `vulti-wip/` branch and through the gate session, not straight to main.
 
+**23, rebased (2026-12-30).** The branch is now `vulti-wip/names-on-main`, head 58df1816 (one commit on main
+70a55b4f; it replaces `vulti-wip/names-4420`). Nothing is left to write of (a) and (b): `main.m` and `TestGroup.h`
+are as 4bccc3d4 left them. Please build simulator and device from this branch, run `ios/lab/test-update.py` and
+`check-package.py` on it, and confirm that the names in the built app are unchanged against a build of main
+70a55b4f (the only intended difference: `release/names.py` is one function, `own_name.blood` holds the names).
+Still not on the owner's phone until "names ready".
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
