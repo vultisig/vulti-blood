@@ -466,9 +466,7 @@ fn pressed_row(mut v: ui.View<Msg>, i: u64, of_list: bool, said: str, help: str,
             if e.boxed { app.look.go(mut v, c) }
         }
     }
-    // Only Passwords owns the virtual list. Let the enclosing scroll view
-    // handle wheel and trackpad movement on Accounts and Get.
-    let list_wheel = of_list || !os.desktop()
+    let list_wheel = wheel_to_list(os, of_list)
     if of is .Some(x) { row_hears(mut v, x, .None, list_wheel); return }
     if !list_wheel { return }
     v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Wheel { dy }), _ => ui.Reply.Pass } }

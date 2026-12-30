@@ -599,6 +599,9 @@ fn wheel() -> ui.InputEvent {
 test "file and account rows pass the wheel to their enclosing scroll, Passwords handles it" {
     let of = app.RowOf.Entry { id: "sample" }
     assert app.file_event(wheel(), of, 0) is .Pass
-    assert app.row_event(wheel(), of, .None, false) is .Pass
-    if app.row_event(wheel(), of, .None, true) is .Send(.Wheel { dy }) { assert dy == 24.0 } else { assert false }
+    for os in [app.os.Os.Android, .Ios, .Linux, .Windows] {
+        assert app.row_event(wheel(), of, .None, app.wheel_to_list(os, false)) is .Pass
+        if app.row_event(wheel(), of, .None, app.wheel_to_list(os, true)) is .Send(.Wheel { dy }) { assert dy == 24.0 } else { assert false }
+    }
+    assert app.wheel_to_list(.Mac, false) && app.wheel_to_list(.Mac, true)
 }
