@@ -1,6 +1,6 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main c59ec294 (2026-12-30T13:54:21+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main f9bcb754 (2026-12-30T13:57:04+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. ❔ nobody has shown it. A red from the reviews of 30 December was seen at `c513f7a1`; main has moved since and nobody has reviewed or rerun it.
 
@@ -10,24 +10,24 @@ Built by `checks/ledger/production.py` from main c59ec294 (2026-12-30T13:54:21+0
 
 | Step | Cells | 🟢 | 🔴 | ❔ |
 |---|---|--:|--:|--:|
-| 1. Main green | M | 0 | 2 | 10 |
+| 1. Main green | gate | met at `658cd59e`; 43 commits outside reports and checks since | | |
 | 2. Pins to Blood 0.0.27 (compiler suite, core re-proof) | C, V | 0 | 0 | 24 |
 | 3. Upgrade and mixed-fleet runs committed | U, I | 0 | 1 | 23 |
 | 4. Release check green per platform | E, T | 0 | 5 | 19 |
 | 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, E, V | 0 | 56 | 100 |
 | 6. Upgrade in place | I, H | 0 | 6 | 18 |
 
-**Current step: 1. Main green** (the first whose cells are not all green).
+**Current step: 2. Pins to Blood 0.0.27 (compiler suite, core re-proof)** (the first whose cells are not all green).
 
-**The three largest blockers of step 1:**
+**The three largest blockers of step 2 (pins to 0.0.27):**
 
-1. The other agent's last landing (`1101dbe5`, 150 files after the last green gate `eb9bd2f7`) is not mended forward or reviewed (decision 76).
-2. Platform gates have known reds not reported mended: the Linux toolkit tests, the Windows 0.0.25 toolkit falling at Lock, and no Windows program from the workflow (reviews of 30 December).
-3. No report of a gate run (`push.sh`, `slow.sh`) on current main.
+1. The pins are not moved: the gate session reports "pins moved" still to come at `658cd59e`.
+2. No core re-proof on Blood 0.0.27 is reported for the shared apps (columns C and V): only Wear has run it, arm64 alone.
+3. Step 1 does not hold by itself: main has moved past the green commit, and `verification/check-evidence.py` was red on it.
 
 | Platform | F | U | I | S | T | C | P | L | M | H | R | D | E | V | Rows built / fully evidenced |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Mac | 🔴 | ❔ | ❔ | 🔴 heap | ❔ | ❔ | 🔴 | 🔴 | ❔ | ❔ | 🔴 | 🔴 | ❔ | ❔ | 204 / 0 of 219 |
+| Mac | 🔴 | ❔ | ❔ | 🔴 heap | ❔ | ❔ | 🔴 | 🔴 | ❔ | ❔ | 🔴 | 🔴 | ❔ | ❔ | 205 / 0 of 219 |
 | iPhone | 🔴 | ❔ | ❔ | 🔴 heap | 🔴 | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 6 / 0 of 201 |
 | Apple Watch | ❔ | ❔ | ❔ | ❔ heap | ❔ | ❔ | 🔴 | ❔ | ❔ | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 0 / 0 of 10 |
 | Android | 🔴 | ❔ | ❔ | 🔴 heap | 🔴 | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 7 / 0 of 196 |
@@ -35,7 +35,7 @@ Built by `checks/ledger/production.py` from main c59ec294 (2026-12-30T13:54:21+0
 | Windows | 🔴 | ❔ | ❔ | 🔴 heap | 🔴 | ❔ | 🔴 | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 2 / 0 of 204 |
 | Linux | 🔴 | 🔴 | ❔ | 🔴 heap | 🔴 | ❔ | 🔴 | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | 🔴 | ❔ | 10 / 0 of 203 |
 | Safari ext. | 🔴 | ❔ | ❔ | ❔ heap | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | ❔ | ❔ | 0 / 0 of 30 |
-| Chrome ext. | 🔴 | ❔ | ❔ | ❔ heap | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | ❔ | ❔ | 0 / 0 of 29 |
+| Chrome ext. | 🔴 | ❔ | ❔ | ❔ heap | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | ❔ | ❔ | 7 / 0 of 29 |
 | Edge ext. | 🔴 | ❔ | ❔ | ❔ heap | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | ❔ | ❔ |  |
 | Firefox ext. | 🔴 | ❔ | ❔ | ❔ heap | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | ❔ | ❔ |  |
 | Wasm app | 🔴 | ❔ | ❔ | 🔴 heap | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | ❔ | ❔ | 157 / 0 of 221 |
@@ -147,11 +147,12 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 
 ### M: Massive testing
 
+- ❔ Mac, iPhone, Android, Windows, Linux: gate green on Linux at 658cd59e (787/787, slow 14/14); later commits and other platforms not covered; walks, fuzzing, bad networks not re-reported together (`reports/handoff/mac/QUEUE.md` cb0f1e86)
 - ❔ iPhone: the iPhone workspace tests did not finish in 40 minutes (`reports/review-2026-12-30/apple-docs.md` 1ad837e4)
 - 🔴 Windows: the pinned 0.0.25 toolkit falls at Lock on a real Windows; mend not taken (`reports/review-2026-12-30/windows.md` 9c4ad59d)
 - 🔴 Linux: the toolkit's own Linux tests are red (`reports/review-2026-12-30/linux.md` a51bb258)
 - ❔ Chrome ext.: 172 of 172 sites on Linux, at 3f6bfc16 on 0.0.23; not rerun on current main or compiler (`reports/ext/report.md` 8820301d)
-- ❔ Mac, Apple Watch, Android, Wear, Safari ext., Edge ext., Firefox ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
+- ❔ Apple Watch, Wear, Safari ext., Edge ext., Firefox ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
 
 ### H: Real hardware
 
@@ -205,12 +206,3 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 ### K: Stack searched with a stack of its own
 
 - ❔ Mac, iPhone, Apple Watch, Android, Wear, Windows, Linux, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
-
-## Citations not on main (not counted)
-
-- mac M: `reports/decisions.md`
-- ios M: `reports/decisions.md`
-- android M: `reports/decisions.md`
-- windows M: `reports/decisions.md`
-- linux M: `reports/decisions.md`
-- watch F: `reports/production/watch-apple.md`
