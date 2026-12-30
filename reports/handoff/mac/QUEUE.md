@@ -1089,6 +1089,73 @@ profile allows and fill one login in Safari; on the iPhone the same in Safari. T
 the SHA-256 of the package or of the app's program, and what did not work. A row with nothing installed says what is
 missing (a profile, a device).
 
+**115. The Chrome extension on this Mac, for the owner to try (2026-12-30; the owner: "do we have a chrome extension
+yet I can test with my mac?").** It has run only on Linux (Chromium 173 of 174 sites, Edge 174 of 174). On main as it
+is (after "main is green"; the extensions session's rebased branch if it has landed, else say which commit you used):
+build the Vulti Blood app, start it once, and show that it (a) writes Chrome's native-messaging host file under
+`~/Library/Application Support/Google/Chrome/NativeMessagingHosts/` naming the Blood host program and the
+extension's id, and (b) lays the extension's folder where a person can load it (chrome://extensions, Developer mode,
+Load unpacked). Then in Chrome with a TEST vault: fill a login on two sites, a locked app, a save offered, a code.
+Write `reports/handoff/mac/chrome-try.md`: the exact steps for the owner (five lines), what worked, what did not,
+with the commit. Chrome only reads; nothing of the real Vulti app's host file or extension is touched: if the
+released app's host file is there, say so and leave it (decision 73: the two must not fight).
+
+**116. ORDER OF WORK from now (2026-12-30; the owner: "start using my local agents to do work for u, they have mac,
+iphone, brave, and android via usbc").** Pull this file at the start of every task and after every task; do the
+lowest open number first unless a line says otherwise; answer each in `reports/handoff/mac/` as before. Today's
+order: 115 (now with Brave, below), 117, 110/113 (0.0.27 first Mac build: only after the line "pins moved"), 112, 114.
+
+**115, added: Brave.** The owner uses Brave. Its host file lives under
+`~/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/`. Does the app write it? If not,
+say so (the cloud mends the app) and, for the trial only, place the same file there by hand and say you did. Run the
+same five things in Brave; note Brave's Shields on and off.
+
+**117. The owner's Android phone on USB-C (arm64, the first real Android device we have).** `adb devices` must show
+it (the owner allows USB debugging on the phone when asked; change no other setting of the phone). The other agent's
+app is on it as `org.vulti.blood`: first only LOOK: `adb shell dumpsys package org.vulti.blood` (version, when
+installed), the phone's model, Android version, the animator duration scale and "remove animations" settings
+(`adb shell settings get global animator_duration_scale`, `... secure accessibility_display_...`: read only).
+The owner saw: "android orbit animations weren't working": record the screen (`adb shell screenrecord`) on the
+welcome and pairing pages and say what moves and what does not; `adb logcat` for the app only, no secrets printed.
+Then, when the cloud's Android session has pushed a test APK to branch `vulti-wip/try-android` (a line "APK ready"
+will stand here with its SHA-256): check the SHA-256, install it BESIDE the other one if its id differs, else ask
+the owner before replacing; test vault only: new vault, add, lock, unlock, restart, find, AutoFill in a browser,
+the orbit again; frame times with `adb shell dumpsys gfxinfo`; start time; installed size. Answer in
+`reports/handoff/mac/android-device.md`; the try-it row (who, device, date, SHA-256, what failed).
+Never a real vault; never the released Vulti app's data.
+
+**118. Iroh on the Mac (2026-12-30; the owner: "connect iroh back in to all apps").** After 117 and 112. Branch
+`vulti-wip/iroh-mac` at 65bd2fb7 or later. Test vaults and test folders only; relays: iroh's public ones, one run of
+(b), no repeats. (a) Build the app as usual; say whether it links, and its size beside a build of main. (b) walk.sh
+into a new folder, then `VULTI_NET=i blood/ui_app/pair.sh APP FOLDER NEW`: two of ours by iroh alone. Expected: 185
+lines went well, 0 did not (that is Linux's count). (c) The bundle over a test vault: Settings shows "On trial" with
+the switch on and two lines of counts; a picture, light and dark. Turn it off, quit, open: it is still off. (d)
+Wi-Fi off and on with two linked test devices, or sleep and wake: how long until both say linked again. (e) Whether
+macOS asks for anything new at the first start, in words. Report counts and FAIL lines as they are.
+
+**119. Which tools made the code (2026-12-30).** Blood takes the newest libLLVM a machine has as its back end, and
+other ones give other machine code. For every build you report from now on, give: `blood --version`; the path and
+`shasum -a 256` of the libLLVM that Blood loaded (and how you know: `BLOOD_LIBLLVM` if set, else
+`DYLD_PRINT_LIBRARIES=1 blood --version 2>&1 | grep -i llvm`); `clang --version` and `ld -v` (Apple's);
+`xcodebuild -version`; the values of BLOOD_CC, BLOOD_RELEASE_CC, BLOOD_LIBLLVM. Keep them the same for every build
+of one release, write them into the report beside each hash, and make the constant-time reading of the "Needs a
+Mac" list on exactly those. If a newer LLVM gets installed on the Mac (Homebrew, an Xcode update), say so before the
+next build: results before and after are not comparable. (Which LLVM the release uses, 20.1 or 23, is being measured
+today; do not install or remove one for this: report what is there.)
+
+**115 ready (2026-12-30).** Cause of the missing host file: on main the Mac app writes the browsers' host files only
+when a person presses "Show Folder" or "Show File" in the browser steps, nothing at start. Mended on branch
+`vulti-wip/ext-hosts-at-start` at 541e879c7 (one commit on main; not yet through the gate, not run on a Mac): the
+files are written at each start, as 26.9 does, under this app's own name (`com.vulti.blood.screens.host` on main),
+never `com.vulti.host`. Build the bundle FROM THAT BRANCH with the extension in it (`bundle.sh --extension
+<vulti 3f6bfc16>/extension`; without it the app writes nothing). Then: start the app once over a test vault; say
+which host files it wrote and that the released app's two are untouched (bytes before and after). In Brave:
+`brave://extensions`, Developer mode on, Load unpacked, Command-Shift-G, the folder
+`~/Library/Application Support/<the app's own name>/Vulti Extension` ("Vulti Blood Screens" on main). Pin it; on a
+login page of a test site click the button (not Command-Shift-L if the released extension is also on: both have
+it). Report: does the app ask for Touch ID and fill; "app isn't reachable" (then quit and open the app, restart
+Brave, say whether that cured it); the lines of `chrome-try.md` as in 115. Test vault only.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
@@ -1968,6 +2035,64 @@ last lines and their scratch, not checked by the lead:
   seen on the way: **Blood's Sort menu lacks the Swift's "Sort" heading line.**
 The three test programs the agents left running were stopped by pid; the owner's app was not touched. On Wednesday
 the three agents go on where they stopped, then the queue in order.
+
+**The Mac is back (30 Dec, 16:30 +04), main `a3e0b89e`; read-only answers, nothing built yet:**
+- **117, first part: NOT DONE: `adb devices` lists nothing** (adb is here; no Android device is seen on USB at all).
+  Needs the owner: the phone plugged in, unlocked, USB debugging allowed.
+- **115, the first question:** no host file of the Blood app in Brave or in Chrome
+  (`.../NativeMessagingHosts/` of both hold only the released app's `com.vulti.host.json` of 22 Dec and
+  `com.vulti.host.dev.json` of 28 Nov: left untouched), although `/Applications/Vulti Blood.app` is running (2 h 36
+  min; whose build and which commit: not known to the Mac session). **Google Chrome is not installed on this Mac**
+  (only Brave, and the two folders). The rest of 115 is not begun: main is not yet called green, an app with the id
+  `org.vulti.blood` is already running from /Applications, and a host file placed by hand or an extension loaded in
+  the owner's own Brave profile waits for the owner's yes.
+- **Work on this Mac that is on no remote** (read only; by date, what is newer than 28 Dec): in the `vulti` checkout
+  the branch `vulti-wip/legacy-recovery-kit` `87ef1ecc` (2 commits, 30 Dec) and uncommitted site work of 29 and 30 Dec
+  (`site/index.html`, `site/pages.css`, new `landing/`, `site/demo/`, `site/diagrams.css`, `site/diagrams.js`,
+  `site/landing.wasm`, `site/mark.svg`, `site/orbit.css`, `site/orbit.js`, and `VultiWatch.xcscheme`); in this
+  checkout ONE STASH of 30 Dec 12:00 +04, "Paused proof experiments after c66496ca" (not opened), no local-only branch,
+  nothing uncommitted. Older, from before 28 Dec and not the other agent's: 15 local-only branches in `vulti` (the
+  first-mac-build ones, align-*, release-26.7 and others), 6 in the backup checkout, uncommitted files in the watch
+  checkouts and in four toolkit worktrees (`size-climb-cc` 7 files: the compiler's C1/C2 size diffs; `ui-render`,
+  `ui-system`, `ui-text-21d2`).
+- **The Mac session's scratch (`mac3`) is gone**: the briefs and half-made runs of 105, 106 and the new Swift pictures
+  with it, and the bundles the owner's old test app ran from. Those three start anew when ordered.
+- **112** is being started now by the relay's word (branch `vulti-wip/release-apple` `8a4197db`), although this file's
+  order puts it after 110: cold build, time to be given.
+
+**112, a rehearsal** (Mac, 30 Dec; branch `vulti-wip/release-apple`, seven commits over `8a4197db`, tip `67961c11`,
+PUSHED): `release-1.md`. Blood 0.0.23 and toolkit `e83a66ea` (**nothing with 0.0.27: compiler `f26e8fb6`, toolkit
+`c17aed84` and `63b83b6f` are not in the Mac's clone**). No built app was started; nothing registered, signed with a
+certificate, notarized, installed.
+SIZES, bytes: release .app **18,734,908** (37 files; the test build in the same form 18,622,639; the test build as
+one program 16,525,060); its program `vulti-blood` **51,952**, because the app is a library there (15,988,816) that
+AutoFill loads too (`mac/ext/one`); as ONE release program 13,926,848, about 2.1 MB less in all: the form is to be
+confirmed. Helpers 185,808 and 169,200; Safari 366,777; AutoFill 112,317; .dmg 11,767,091.
+COLD: release 123 s (app 96, helpers 10, extensions 5, bundle 4, image 6; load 29 to 54) and 102 s; test with the
+driver 84 s; the standard library 7 s.
+(a) broke, mended: `app.sh --driver` exit 1 (`NOT THE SAME no_driver.o +[VBAwake vbPairingDisplay:] 1 bodies, 0 in the
+one with the driver`: named as never walked; 18,110 others match); `screens-test.sh` `KeyError: 'VultiAppGroup'`; the
+library form lacked `VBAwake` (the display could sleep while two devices pair).
+(b) `release/mac.sh OUT` and `release/build.sh mac OUT`: .app, `REHEARSAL-...-local.dmg`, `sign/` (3 entitlements
+files and `ORDER`). Also needed: `VULTI_CHROME_ID=-`, `VULTI_EDGE_ID=-`. Mended: `own.py` gave the extension the lab's
+host in a release build; `realpath -m` is not on a Mac; AutoFill dropped without a profile; the library's identifier.
+(c) `check.py`: 0 of 47 needles, exit 0; `--must-find 10`: 27 and 11 found, exit 0. **Two toolkit test doors were
+open in the release build** (`BLOOD_UI_TEST_PASTEBOARD`, `BLOOD_UI_HEADLESS_SCRIPT`): `workspace.sh` takes both out of a
+release copy now. `forbidden.tsv`: 7 needles more. `-DVB_RELEASE` reaches `Awake.m`, `main.c`, `AutoFill.m`,
+`Safari.m` through `vb_cflags` in `lib.sh`; the toolkit's C gets none. **To look at before it lands: with
+`VB_REHEARSAL=1` `lib.sh` takes team `243DQ8379V` and `check.py` names it without counting it; without, the check
+ends 1.** The shared `lib.sh`, `build.sh`, `check.py`, `workspace.sh` have not run on Linux since.
+(d) two clean checkouts: program before signing, both helpers, Safari's and AutoFill's programs THE SAME; 4 of 37
+files differ: the library (Apple's linker: the same link 8 times gave 4 outputs; two outside functions with two equal
+slots each), `Assets.car` (`actool`'s random names), `CodeResources` and the signed program after them. As one program
+the release is the same in both.
+(e) `sh release/owner/mac-sign.sh OUT "Developer ID Application: ..." vulti-notary APP.provisionprofile
+AUTOFILL.provisionprofile`: written, run by nobody. **114 cannot use this build as it lies:** the library loads only
+into a program of the same team, so it needs a team signature and two profiles.
+Not run: walks, `blood test app`, `slow.sh`, `release/gate.sh`. Open: pins for Xcode, node, LLVM's library; on a Mac
+the compiler is checked by version only.
+**Seen on the way: `/Applications/Vulti Blood.app` ran at 16:24 (pid 32932) and was no longer running at about 16:53**;
+no crash report of today found; the Mac session's agents say they sent it no signal. Cause not known.
 
 ## Needs the owner
 

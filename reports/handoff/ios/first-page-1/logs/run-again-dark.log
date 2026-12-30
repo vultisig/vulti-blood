@@ -1,0 +1,50 @@
+org.vulti.blood: 51823
+drive: until Unlock: done
+drive: press Unlock: done
+drive: until Choose your key: done
+drive: choose Emergency code.png: done
+drive: until Passphrase: done
+drive: press Passphrase: done
+drive: type: done
+drive: press Vault name: done
+drive: type: done
+drive: press Open: done
+drive: until amber.example, lamp: done
+drive: press Lock: done
+drive: until Unlock: done
+drive: press Unlock: done
+drive: until Choose your key: done
+drive: choose Picture.png: done
+drive: until Open: done
+drive: press Vault name: done
+drive: type: done
+drive: press Open: done
+drive: until amber.example, lamp: done
+drive: press amber.example, lamp: done
+drive:   room 402 by 874 in a window of 402 by 874, at 3x; inside 0 62 0 34 (left top right bottom)
+drive:   0 66 44 44 "Back" button
+drive:   52 77 128 22 "amber.example"
+drive:   299 66 44 44 "Open site" button
+drive:   347 66 47 44 "Edit" button
+drive:   40 149 233 20 "Username"
+drive:   277 149 37 20 "lamp"
+drive:   318 138 44 44 "Copy username" button
+drive:   40 201 79 20 "Password"
+drive:   123 201 143 20 "••••••••••"
+drive:   270 190 44 44 "Reveal" button
+drive:   318 190 44 44 "Copy password" button
+drive:   40 250 322 44 "Label, No label" button
+drive:   67 324 295 20 "No one-time code"
+drive:   40 360 322 44 "Change password on site" button
+drive:   30 414 342 34 "After changing it on the site, Edit this login to save the new password."
+drive:   40 478 31 20 "Use"
+drive:   40 518 322 20 "Used once"
+drive:   40 543 322 20 "1 in the last 90 days"
+drive:   40 567 322 46 "Uses per month, last 12 months: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1"
+drive:   40 632 322 41 "Added 30 Dec 2026 · Last used today 16:37"
+drive:   40 691 322 51 "Shared" button
+drive:   40 752 322 51 "Show in decoy" button
+drive:   30 813 342 11 "The decoy vault opens when any other vault name is typed."
+drive:   163 826 77 14 "software key"
+drive: tree: done
+drive: end

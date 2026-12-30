@@ -1,0 +1,14 @@
+// **The build switch on Windows**, as a release build has it: in the place of ../kind_win.blood. There are no keys but this device's own, and no
+// variable is asked: the software keys, the app over them (`beside`, `soft` in main.blood) and their names are called by nobody, so they are not in
+// the program.
+namespace app
+
+/// What the app says its version is.
+pub fn version_said(version: str) -> str { "$version${app.build_kind.SAID}" }
+
+/// Never: the keys are Windows' own.
+fn stand_in(_folder: str) -> Option<u8> { .None }
+
+/// Never reached: `stand_in` alone leads here.
+fn stand_in_road(_folder: str, _bell: Option<ui_shell.bell.Bell>) -> u8 { 5 }
+fn stand_in_alone(_folder: str, _called: str, _bell: Option<ui_shell.bell.Bell>) -> u8 { 5 }

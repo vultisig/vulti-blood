@@ -49,7 +49,7 @@ Recomputed from the 45 `.log` files: 45 bundles, 234 `PROVED` lines, 3,320 goals
 ### 4. Pairing nonce path changed, with no red-before test and no write-up
 
 - Change: `blood/pairing/pairing.blood:952-953`. `if s.send.counter == LAST { fail .Malformed }` moved from after the AEAD call to before it.
-- Against the Rust (`crates/vulti-core/src/pairing.rs:672-685` at `3f6bfc16`): Rust encrypts and then fails on `checked_add`. The Blood order now differs from the original. The caller sees the same result either way: `Malformed`, no ciphertext returned, counter unchanged. So this is hygiene, not a nonce-reuse fix.
+- Against the Rust (`crates/vulti-core/src/pairing.rs:713-727` at `3f6bfc16`): Rust encrypts and then fails on `checked_add`. The Blood order now differs from the original. The caller sees the same result either way: `Malformed`, no ciphertext returned, counter unchanged. So this is hygiene, not a nonce-reuse fix.
 - Test: `verification/cic/history/exhaustion_tests.blood` passes 2 of 2 on the pre-fix `pairing.blood` (I ran it with `cd545c3b^`'s file). There is no test that is red before.
 - Differential: `harness-pairing` against the Rust is green after the change (10 tests, including `counters`, 374 s).
 - This is a change to nonce-counter handling in a cryptographic module. I found no write-up for a cryptographer.

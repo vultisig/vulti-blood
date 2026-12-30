@@ -1,4 +1,13 @@
-# TOTP share arithmetic and Rust port fidelity
+# TOTP share arithmetic: the scalar multiply and inverse
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** `gf_mul` and `gf_inv`, cut from `blood/totp/totp.blood` (the vault and sync copies must be the same text). And `rust_mul`, `rust_inv`: the Rust functions of `totp.rs` at 3f6bfc16 (file pinned by SHA-256) put into Blood by eleven fixed text substitutions. The result is the Blood function with its variables renamed.
+- **Shows:** All four meet one arithmetic specification of multiplication and inversion in GF(2^8), for all byte inputs.
+- **Assumes:** That the text substitution preserves the meaning of the Rust. The `agrees` theorems say that two functions meeting the same specification give the same result; they add nothing to the four contracts.
+- **Does not show:** Anything about `gf_mul_all`, the loop that is applied to the bytes of a share. It is outside the proof and outside the stager. `compare.py` tests it against the compiled Rust for 256 full buffers and 1,048,576 patterned short ones.
+<!-- scope:end -->
 
 The [Blood proof](gf256.log) covers both scalar loops in [totp.blood](../../../blood/totp/totp.blood#L276) for **all byte inputs**, including zero. Their source declarations must also match the copies in [vault](../../../blood/vault/totp_totp.blood) and [sync](../../../blood/sync/v_totp_totp.blood). Four total contracts discharged 38 verification conditions, including 12 arithmetic safety checks. Two [agreement theorems](proofs/agreement.proof) establish that any pair of outputs satisfying the corresponding contracts are equal. Both caller-to-callee proof obligations closed within the same run.
 
@@ -17,7 +26,7 @@ The [multiplication proof](proofs/gf.proof) uses an arithmetic [specification](s
 
 ## Rebuild and replay
 
-Run from the Vulti Blood checkout. Set `VULTI_RUST` to the upstream Git clone if it differs from `$HOME/Dev/Vulti/vulti`. Use the built Blood proof tools from the [parent runner](../run.sh).
+Run from the Vulti Blood checkout. Set `VULTI_RUST` to the upstream Git clone. Use the built Blood proof tools from the [parent runner](../run.sh).
 
 ```sh
 verification/cic/gf256/run.sh "$BLOOD_BUILD_ROOT" .

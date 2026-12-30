@@ -1,4 +1,13 @@
-# Restoring a backup into an existing vault
+# Backup and sync decisions: hand projections of Rust, Swift and Blood
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Mostly functions over state codes and flags written by hand in `stage.py`, for both sides. Cut from the shipped Blood: the two `promote` conditions, a saturating size expression, one step of the `lists` search and one walk increment (`blood/sync/log.blood`, `blood/ui_app/core/backup.blood`), with comparisons replaced by flags. The Rust and Swift sides are transcribed by hand. Nine files are pinned by SHA-256; substrings must occur in order.
+- **Shows:** Each projection meets its table, and each pair returns equal values on the inputs its precondition allows; `write` states the flags on which the two differ.
+- **Assumes:** The history theorems assume that every step obeys `next = max(current, proposal)`; the Rust and the Blood rule are the same text, so they compare one formula with itself. `admit` is the same text on both sides. `total`: `size <= 2^64-1 - bytes`, which leaves out the inputs where Blood saturates and Swift would overflow. Signature checks, batch matches and decoding are shared flags.
+- **Does not show:** That `VaultLog.apply` or `delta_for` in Blood equal Rust's; loops, maps, signatures, JSON, or that the search finds a present key (one step's index arithmetic is covered).
+<!-- scope:end -->
 
 The reference is Vulti at `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8`
 from the merge and actlog harnesses. [Staging](stage.py) checks the
@@ -25,7 +34,7 @@ records in VaultLog, before reconciliation into visible entries.
   A signed batch that carries it may change.
 * Each `merge` calls its own proved send and apply projections. Both compute
   the larger of the two states. The paired check compares the results.
-  `repeated` proves replay is idempotent and `order` compares Rust merging in
+  `repeated` shows that the three-state Blood model returns the same state when one proposal is merged twice and `order` compares Rust merging in
   one direction with Blood merging in the opposite direction.
 
 [Six history results](merge.proof) quantify over
@@ -53,7 +62,7 @@ recovery and interrupted writes.
 
 ## Validation and searches
 
-The validation bundle compares four decisions.
+The validation bundle compares four decisions. The `admit` pair is the same text on both sides.
 
 * The batch identifier must match even for cached batches. Uncached
   batches additionally require successful verification.
@@ -102,6 +111,6 @@ equivalence of a live changing filesystem.
 
 From the project root run `verification/cic/backup_port/run.sh "$producer" .`
 to stage and rebuild all four bundles against their spec locks, then
-strictly recheck every named result. VULTI_RUST defaults to
-~/Dev/Vulti/vulti. Add `--replay` to check just the saved evidence
+strictly recheck every named result. VULTI_RUST names the upstream
+clone. Add `--replay` to check just the saved evidence
 without source access. Add `--record` to regenerate after review.

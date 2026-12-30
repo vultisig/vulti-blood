@@ -1,11 +1,9 @@
 #!/bin/sh
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/env.sh"
 rev=0d07ddcf89721ce27cff19f8a346029fc0f28937
-case "$(blood --version)" in
-  "blood 0.0.22 (#609f4152,"*|"blood 0.0.22 (#22a8a91f,"*) ;;
-  *) echo "Expected Vulti's pinned Blood 0.0.22 #609f4152 or #22a8a91f" >&2; exit 1 ;;
-esac
+vt_core
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 if [ -n "${BLOOD_SRC:-}" ]; then

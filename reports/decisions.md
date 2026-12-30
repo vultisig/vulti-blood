@@ -875,3 +875,53 @@ optimised for faster builds, binary, speeds etc optimised".
   ledger still decides that.
 - The speed-of-work session's order stands; and after the pins move, one more pass on each platform for size,
   start, memory and speed against the released app (decisions 13, 40, 56).
+
+## 79. The wasm app is published (2026-12-30)
+
+The owner: "publish wasm, make sure it can run a full app in the browser". This lifts "not published" of decisions
+52 and 75 for the wasm app alone.
+
+- What is published is the real app over the real Blood core in the browser, not a guided walk with stand-ins: a new
+  vault, logins, codes, notes, cards, files, search, Get, lock and unlock, Settings, a second vault, backup out and
+  in, and the vault still there after a reload. What a browser cannot do is named on the page and in the report.
+- It goes out as a page private to the owner; sharing it further is the owner's own click. No other host.
+- "An experiment, for test vaults only" stays on the page (the release rule, until the owner sets otherwise).
+
+## 80. A backup that opens with the picture alone: choice D (2026-12-30)
+
+The owner: "btw make sure that vultibackups incorporate the code + passphrase so a user only needs a backup and a
+key, or vice versa", and, on the design `reports/design/backup-carries-a-share.md`: "go with D".
+
+- For one-device vaults the backup also carries both key shares, each sealed under the picture's key, in the
+  sealed-share form the released core already makes. Backup and picture then open the vault. No new primitive;
+  the backup stays version 2, and the released versions 26.6 to 26.9 read it and ignore the extra member (run).
+- The price, accepted by the owner's choice and said on the screen in plain words: whoever has the backup and the
+  picture has the vault, for good; a picture kept in the same cloud account as the backup gives that account all.
+- Coordinator's conditions (decisions 55, 71): offered at the backup step, not on by default; built behind a switch
+  that is off in every build handed out until a cryptographer has read it; the decoy's backup carries the same
+  boxes; a vault that exists gets it only at its next "Make a new code and key"; vaults on two or three devices
+  unchanged. Not A, never B.
+- "Vice versa" (backup, code and passphrase, no picture) needs a new printed code: later, after a cryptographer.
+- The released app does not have it: whether it gets it too is the owner's, with the private mends.
+
+## 81. One-device vaults: the backup and the picture key, no code and passphrase (2026-12-30)
+
+The owner, told that D adds a second way beside the code: "so we are retiring the code+passphrase? we will just use
+a key?", and then: "I think that's fine, the backup can be saved somewhere, the key can be saved elsewhere / why
+give the user *another* thing to use / they still need two things (backup and key) / simplifies things".
+
+- A NEW one-device vault in the Blood apps is set up with the picture key alone: no QR code, no passphrase. Its
+  backup always carries both shares sealed under the picture's key (choice D of decision 80, now not an option but
+  the way). Restore: the backup and the picture.
+- This replaces two conditions of decision 80: "offered, not on by default" and "off in every build handed out".
+  The page for the cryptographer stays owed before a release (decision 70), with the price in plain words.
+- Nothing of the arithmetic changes: the shares are those the released core makes; only what is shown and where
+  the two are kept. No primitive, derivation or format version changes; if building it needs one, it stops and
+  comes to the coordinator.
+- What existed stays readable: a vault made with a code and passphrase (released app or earlier Blood build) keeps
+  them and restores by them as before, and "Make a new code and key" on it gives, from now on, a key alone and a
+  backup of the new kind. A restore from a released backup with code and picture still works.
+- Known cost, told to the owner: a vault made this way cannot be restored INTO the released app (26.6 to 26.9 need
+  the code); the two apps still exchange vaults by Add device. The setup screens differ from the released ones here
+  on purpose: a row for `reports/ui/visual-differences.md`.
+- Vaults on two or three devices and their emergency key: unchanged.
