@@ -79,7 +79,7 @@ The same on 0.0.27 with all of main, a release build: 852 ms (816 to 954) agains
 | The name typed, to the open vault | 459 (423 to 513) | **74** (69 to 86) | **1,210**; 1,950 |
 | A new login saved, to what follows | 471 (443 to 534) | **138** (125 to 193) | 930; **420** |
 
-Reading a picture key costs Blood twice the processor time, spread over more cores: the wait is as long, a battery pays more. Not looked into. In an earlier series, with other programs on the machine, one save of twelve took 2.3 s, with nothing on the screen for 2.2 of them: seen once, cause not known.
+Reading a picture key shows more processor time for Blood because of the waiting circle, which has no graphics card here: counted by thread, about three fifths of it is the software renderer (2,930 of 4,900 ms, 3,640 of 6,350, on a busy machine), and the app's own threads have less than the released app in all. In an earlier series, with other programs on the machine, one save of twelve took 2.3 s, with nothing on the screen for 2.2 of them: seen once, cause not known.
 Search, a large vault and a PC with a graphics card were not compared.
 
 ## Mended today
