@@ -76,7 +76,7 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
 }
 
 /// `beside`, with this device's keys: each thread has the person's checks of its own.
-fn on_threads(mut r: ui.app.Runner<Win, Msg>, own: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.device_keys.All>>, mut route: VaultRoute) -> u8 needs { app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, app.device_keys.Check, ui_keys.Keys, ui_shell.keychain.Items, ui_shell.app.Mac, ui_shell.cf.Sys } {
+fn on_threads(mut r: ui.app.Runner<Win, Msg>, own: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.device_keys.All>>, mut route: VaultRoute) -> u8 needs { std.sys.Threads, app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, app.device_keys.Check, ui_keys.Keys, ui_shell.keychain.Items, ui_shell.app.Mac, ui_shell.cf.Sys } {
     let jobs = std.sync.Channel.new<(u64, Job)>(0)
     let answers = std.sync.Channel.new<(u64, Answer)>(0)
     let late = app.patient.late()
@@ -88,7 +88,7 @@ fn on_threads(mut r: ui.app.Runner<Win, Msg>, own: str, bell: Option<ui_shell.be
         let one = fork { provide { app.host.Quiet, app.device_keys.Real(all, first, ui_shell.keychain.Store { service: mine.service.clone(), group: mine.group.clone() }, ui_shell.keychain.Store { service: both.service.clone(), group: both.group.clone() }) } { serve_with(jobs, answers, bell, late) } }
         let two = fork { provide { app.host.Quiet, app.device_keys.Real(all, second, ui_shell.keychain.Store { service: mine.service.clone(), group: mine.group.clone() }, ui_shell.keychain.Store { service: both.service.clone(), group: both.group.clone() }) } { serve_with(jobs, answers, bell, late) } }
         code = provide { app.device_keys.Real(all, drawn, ui_shell.keychain.Store { service: mine.service.clone(), group: mine.group.clone() }, ui_shell.keychain.Store { service: both.service.clone(), group: both.group.clone() }), app.Bounded(jobs, answers, late) } { watched_in(mut r, bell, own, mut route) }
-        end_now(late, code)
+        end_now(late, code, own)
         std.sync.Channel.close(jobs)
         std.tasks.Task.join_ok(move one)
         std.tasks.Task.join_ok(move two)

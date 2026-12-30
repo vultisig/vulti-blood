@@ -103,7 +103,7 @@ fn on_road(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, 
 }
 
 /// `beside`, with this device's keys: each thread has the person's checks of its own.
-fn on_threads(folder: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>) -> u8 needs { app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.keys_win.Cng, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn on_threads(folder: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>) -> u8 needs { std.sys.Threads, app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.keys_win.Cng, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let jobs = std.sync.Channel.new<(u64, Job)>(0)
     let answers = std.sync.Channel.new<(u64, Answer)>(0)
     let late = app.patient.late()
@@ -115,7 +115,7 @@ fn on_threads(folder: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Share
         // The native window takes FilesDropped and writes the clipboard.
         // Only the test path through beside() may poll drop.png or record copies.
         code = provide { app.Bounded(jobs, answers, late), app.device.Nowhere, app.device.Untouched } { watched(bell, folder) }
-        end_now(late, code)
+        end_now(late, code, folder)
         std.sync.Channel.close(jobs)
         std.tasks.Task.join_ok(move one)
         std.tasks.Task.join_ok(move two)

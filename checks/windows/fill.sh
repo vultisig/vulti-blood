@@ -11,9 +11,12 @@ powershell -NoProfile -c "New-NetFirewallRule -DisplayName vulti-fill-test -Dire
 mkdir "$t/make"; cd "$t/make"; "$A/vulti.exe" plain "$(cygpath -m "$t/make")/42-totp.png"; "$A/vulti.exe" walk "$(cygpath -m "$t/make")" "$(cygpath -m "$root/reports/handoff/mac/first-build-probe-3/scripts/create.txt")" > "$t/create" 2>&1; "$A/vulti.exe" walk "$(cygpath -m "$t/make")" "$(cygpath -m "$here/fill-login.txt")" > "$t/login" 2>&1
 is "a vault with one login" "0 yes" "$(cat "$t/create" "$t/login" | grep -c '^FAIL') $(grep -q 'waitentries 1  1 entries' "$t/login" && echo yes)"
 cp -r "$t/make" "$D"; VULTI_TEST_KEYS=1 "$A/vulti.exe" > "$t/said" 2>&1 & app=$!
-for _ in $(seq 60); do [ -e "$D/browser.sock" ] && [ -e "$D/$HOST.json" ] && break; sleep 0.5; done
-is "the app opens its door and tells the browsers of it" "yes yes" "$([ -e "$D/browser.sock" ] && echo yes) $(reg query "HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\$HOST" /ve 2> /dev/null | grep -q REG_SZ && echo yes)"
-E="$(cygpath -w "$D")\\Vulti Extension"
+for _ in $(seq 60); do [ -e "$D/browser.sock" ] && break; sleep 0.5; done
+[ -e "$D/browser.sock" ] || { ls -la "$D"; tail -5 "$t/said"; powershell -NoProfile -c "Get-Process vulti | Format-List Id,Path,MainWindowTitle,CPU,Threads"; }
+# What the button of Settings, Browsers does (`Now.InstallExtension`), by the same function.
+"$p/keys-port.exe" browsers "$(cygpath -w "$A")" > /dev/null
+is "the app opens its door, and the browsers are told of it" "yes yes" "$([ -e "$D/browser.sock" ] && echo yes) $(reg query "HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\$HOST" /ve 2> /dev/null | grep -q REG_SZ && echo yes)"
+E="$(cygpath -wl "$A")\\Vulti Extension"
 for b in chrome edge; do
     timeout 120 node "$here/fill.mjs" $b "$E" > "$t/$b" 2>&1; cat "$t/$b"
     is "$b: the login's fields are filled" "localhost: 1 login, filled; username ok, password ok" "$(grep '^localhost' "$t/$b" | tr -d '\r')"
