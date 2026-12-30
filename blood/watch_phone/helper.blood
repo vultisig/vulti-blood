@@ -1,0 +1,200 @@
+// The vault's other device when a watch is added, or any other co-signer (CosignOwner.swift 295 to 400 and 450 to 580): two members make the new share,
+// and the second of them gives its part to the first over a link that an unlock left open, or after it scanned the first one's code. Here are both
+// sides of what they say, as messages of the sealed channel that the caller has; no channel, no clock and no screen is here.
+//
+// Over an open link nobody is asked anything. The link may have opened on the other's word that its vault is open: it shows that with a proof only an
+// open vault can make, over a number made here, before this device's part goes to it.
+namespace app.wrist
+
+/// How long the host waits for `cosign_ready` and `cosign_part`: over a link, and after a scan, where a person says yes first.
+pub const READY_LINKED: u64 = 3000
+pub const PART_LINKED: u64 = 15000
+pub const READY_SCANNED: u64 = 120000
+pub const PART_SCANNED: u64 = 30000
+/// The other device's waits after a scan: for `cosign_key`, then `cosign_done`.
+pub const KEY_WAIT: u64 = 180000
+pub const DONE_WAIT: u64 = 60000
+
+/// The messages of the one who gives a part (`CosignLinkHelp.messages`), and of the one who asks.
+pub fn for_helper(t: str) -> bool { t == "cosign_request" || t == "cosign_key" || t == "cosign_done" || t == "cosign_end" }
+pub fn for_host(t: str) -> bool { t == "cosign_ready" || t == "cosign_part" || t == "cosign_none" }
+
+/// What the proof is over.
+fn proof_of(nonce: [u8], id: u8, host: u8, seed: [u8], key: [u8], pin: [u8]) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(nonce.len() + 2 + seed.len() + key.len() + pin.len())
+    b.push_bytes(nonce)
+    b.push_byte(id)
+    b.push_byte(host)
+    b.push_bytes(seed)
+    b.push_bytes(key)
+    b.push_bytes(pin)
+    b
+}
+
+// ------------------------------------------------------------- the one who asks
+
+/// The host's side with one other device. `run` empty: it scanned, and its channel is for this alone.
+pub struct Asking { run: str = "", id: u8, host: u8, seed: Vec<u8>, nonce: Vec<u8> = [], ready: bool = false }
+pub enum Heard { Nothing, Ready, Part { sealed: Vec<u8> }, No }
+
+/// Over a link. `id` and `seed`: of `Phone.add`. `host`: this device.
+pub fn Asking.linked(id: u8, host: u8, seed: [u8]) -> Asking needs { key_shares.Vc } { Asking { run: uuid(), id, host, seed: seed.to_vec() } }
+pub fn Asking.scanned(id: u8, host: u8, seed: [u8]) -> Asking { Asking { id, host, seed: seed.to_vec() } }
+pub fn Asking.wipe(mut a: Asking) { a.seed.zeroize() }
+
+fn Asking.message(a: Asking, t: str) -> app.link.Out { let o = app.link.message(t); if !a.run.is_empty() { o.text("run", a.run) }; o }
+/// `vault`: the core's, for its challenge, which only one that scanned is sent.
+pub fn Asking.request(a: Asking, vault: u64) -> app.link.Out fails { app.call.Fault } {
+    let o = a.message("cosign_request")
+    if a.run.is_empty() { o.bytes("challenge", app.call.bytes(256, |mut out| mac.opening.vb_mac_vault_unlock_challenge(vault, mut out))?) }
+    o.num("id", a.id.to_u64())
+    o.bytes("seed", a.seed)
+    o
+}
+/// What the other device said. `No`: it does not help; over a link the next device is asked, or the code is shown.
+pub fn Asking.heard(mut a: Asking, m: app.link.In) -> Heard {
+    if !a.run.is_empty() && m.maybe("run") != .Some(a.run.clone()) { return .Nothing }
+    match m.t() {
+        "cosign_ready" => {
+            if a.ready { return .Nothing }
+            if !a.run.is_empty() {
+                a.nonce = m.bytes("nonce") ?? []
+                if a.nonce.is_empty() { return .No }
+            }
+            a.ready = true
+            .Ready
+        },
+        "cosign_part" => { let p = m.bytes("part") ?? []; if p.is_empty() { .No } else { .Part { sealed: p } } }
+        "cosign_none" => if a.run.is_empty() { .Nothing } else { .No }
+        "denied" => if a.run.is_empty() { .No } else { .Nothing }
+        _ => .Nothing
+    }
+}
+/// The watch's key, for `News.Part`. `unlocked`: the open vault, for the proof, which only a linked device is sent.
+pub fn Asking.key(a: Asking, unlocked: u64, key: [u8], pin: [u8], name: str) -> app.link.Out fails { app.call.Fault } {
+    let o = a.message("cosign_key")
+    o.bytes("key", key)
+    o.bytes("pin", pin)
+    o.text("name", name)
+    if !a.run.is_empty() {
+        let over = proof_of(a.nonce, a.id, a.host, a.seed, key, pin)
+        defer over.zeroize()
+        o.bytes("proof", app.call.plain(256, |mut out| mac.opening.vb_mac_unlocked_vault_cosign_proof(unlocked, over.view_of(), mut out))?)
+    }
+    o
+}
+/// It joined.
+pub fn Asking.done(a: Asking, e: app.cosigners.Entry) -> app.link.Out { let o = a.message("cosign_done"); o.raw("cosigner", e.json()); o }
+/// It did not: over a link. After a scan the channel's own `error` says so.
+pub fn Asking.end(a: Asking) -> app.link.Out { a.message("cosign_end") }
+
+// ------------------------------------------------------------ the one who helps
+
+/// The other device's side, one run at a time: a new request ends the one before. `Helping`'s rules are the released app's: one part for one request.
+pub struct Helper {
+    /// The core's objects, the caller's: they stay while this is there. `unlocked` 0: after a scan, which is the approval, so no proof is asked for.
+    share: u64, unlocked: u64 = 0
+    me: u8, host: u8
+    run: str = "", id: u8 = 0, seed: Vec<u8> = [], nonce: Vec<u8> = [], key: Vec<u8> = [], pin: Vec<u8> = []
+}
+/// `Kept`: the new co-signer's record, for the roster (`added`).
+pub struct Helped { say: Option<app.link.Out> = .None, kept: Option<app.cosigners.Entry> = .None, over: bool = false }
+
+fn has(all: [u8], one: u8) -> bool { for x in all { if x == one { return true } }; false }
+fn letters(t: str) -> u64 { let (at, n) = (0u64, 0u64); while at < t.len() { at += std.text.decode_char(t, at).len; n += 1 }; n }
+/// Over a link. None where it never helps: in the second vault, or for a device that is not one of the vault's.
+pub fn Helper.linked(share: u64, unlocked: u64, me: u8, host: u8, members: [u8], decoy: bool) -> Option<Helper> {
+    if decoy || unlocked == 0 || host == me || !has(members, host) { return .None }
+    .Some(Helper { share, unlocked, me, host })
+}
+pub fn Helper.scanned(share: u64, me: u8, host: u8) -> Helper { Helper { share, me, host } }
+pub fn Helper.wipe(mut h: Helper) { h.forget() }
+fn Helper.forget(mut h: Helper) { h.seed.zeroize(); h.run = ""; h.id = 0; h.seed = []; h.nonce = []; h.key = []; h.pin = [] }
+
+/// One of `for_helper`'s messages. Over a link what is wrong is answered with `cosign_none`; after a scan `over` with nothing to say ends the channel.
+/// After a scan the app asks its person before it hands `cosign_request` here (`denied` is the other answer).
+pub fn Helper.answer(mut h: Helper, m: app.link.In) -> Helped needs { key_shares.Vc } {
+    let linked = h.unlocked != 0
+    let run = if linked { m.maybe("run") ?? "" } else { "" }
+    if linked && (run.is_empty() || letters(run) > 64) { return Helped {} }
+    let got: Result<Helped, app.call.Fault> = try { h.step(m, run)? }
+    match move got {
+        .Ok(x) => x
+        .Err(_) => {
+            h.forget()
+            if !linked { return Helped { over: true } }
+            let o = app.link.message("cosign_none")
+            o.text("run", run)
+            Helped { say: .Some(o), over: true }
+        },
+    }
+}
+fn Helper.step(mut h: Helper, m: app.link.In, run: str) -> Helped needs { key_shares.Vc } fails { app.call.Fault } {
+    let linked = h.unlocked != 0
+    let t = m.t()
+    if t == "cosign_request" {
+        let seed = m.bytes("seed")?
+        defer seed.zeroize()
+        if seed.len() != 32 { fail no("seed") }
+        let id = m.num("id")?
+        if id > 255 || !cosign.is_cosigner(id.to_u8()) { fail no("a bad co-signer id") }
+        h.forget()
+        let o = app.link.message("cosign_ready")
+        if linked {
+            let nonce: [u8; 32] = [0; 32]
+            try { key_shares.fill_bytes(mut nonce)? } catch { _ => { fail no("no randomness") } }
+            h.nonce = nonce.to_vec()
+            o.text("run", run)
+            o.bytes("nonce", nonce)
+        }
+        h.run = run.clone()
+        h.id = id.to_u8()
+        h.seed = seed.clone()
+        return Helped { say: .Some(o) }
+    }
+    if h.id == 0 || h.run != run { fail no(t) }
+    match t {
+        "cosign_key" => {
+            let key = m.bytes("key")?
+            let pin = m.bytes("pin")?
+            if !h.key.is_empty() || key.len() != 65 || pin.len() != app.adding.WHOLE { fail no("cosign_key") }
+            if linked {
+                let proof = m.bytes("proof")?
+                let over = proof_of(h.nonce, h.id, h.host, h.seed, key, pin)
+                defer over.zeroize()
+                let open = h.unlocked
+                if app.call.flag(|mut out| mac.opening.vb_mac_unlocked_vault_cosign_proof_ok(open, over.view_of(), proof, mut out))? != 1 { fail no("co-signer proof") }
+            }
+            let part = sealed_part(h.share, h.me, h.host, h.id, h.seed, key)?
+            h.key = key
+            h.pin = pin
+            let o = app.link.message("cosign_part")
+            if linked { o.text("run", run) }
+            o.bytes("part", part)
+            Helped { say: .Some(o) }
+        },
+        "cosign_done" => {
+            let raw = m.raw("cosigner") ?? []
+            let .Some(e) = app.cosigners.one(std.text.from_utf8_slice(raw) ?? "") else { fail no("co-signer") }
+            if e.id != h.id || h.key.is_empty() || !std.bytes.eq(e.key, h.key) || !std.bytes.eq(e.pin, h.pin) { fail no("co-signer") }
+            h.forget()
+            Helped { kept: .Some(e), over: true }
+        },
+        "cosign_end" => { h.forget(); Helped { over: true } }
+        _ => { fail no(t) }
+    }
+}
+
+/// `kept` with a co-signer just added (`CosignerBook.adding`): the same device under an earlier id, left out by a key change and then added again,
+/// counts no more.
+pub fn added(new: app.cosigners.Entry, kept: [app.cosigners.Entry]) -> Vec<app.cosigners.Entry> {
+    let older: Vec<app.cosigners.Entry> = []
+    for k in kept {
+        let e = k.clone()
+        // One device: the same signing key, the first 65 bytes of an identity (`Pin.same`).
+        if e.id != new.id && !e.gone && e.pin.len() >= 65 && new.pin.len() >= 65 && std.bytes.eq(e.pin[0..65], new.pin[0..65]) { e.gone = true; e.at = std.num.max(new.at, k.at + 1) }
+        older.push(e)
+    }
+    let one: Vec<app.cosigners.Entry> = [new.clone()]
+    app.cosigners.merge(older, one) ?? older
+}

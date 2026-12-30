@@ -1,8 +1,8 @@
 // The phone's engine (blood/watch_phone) through C, for checks/watch/phone alone: one phone, and one call that takes a
 // command. What the app gives it, its device's keys, are software keys here (test keys, made by the caller).
-namespace mac.wrist_test
+namespace mac.wrist_calls
 
-struct Held { phone: app.wrist.Phone, secret: Vec<u8>, point: Vec<u8>, seed: Vec<u8> }
+struct Held { phone: app.wrist.Phone, asking: Vec<app.wrist.Asking> = [], helper: Vec<app.wrist.Helper> = [], secret: Vec<u8>, point: Vec<u8>, seed: Vec<u8> }
 
 layer Soft(secret: Vec<u8>, point: Vec<u8>, seed: Vec<u8>): app.wrist.Own {
     fn identity_key() -> Vec<u8> { point.clone() }
@@ -39,20 +39,23 @@ pub fn vb_mac_test_wrist_end(h: u64, mut out: [u8]) -> i32 {
 
 fn ids(mut i: mac.wire.In) -> Vec<(u8, Vec<u8>)> { let all: Vec<(u8, Vec<u8>)> = []; for _ in 0..(i.u32() ?? 0).to_u64() { let id = i.byte() ?? 0; all.push((id, i.bytes() ?? [])) }; all }
 
-/// `op`: what to do; `a`: its arguments, framed as the core's. u8 0 and an answer: of `take`, the next message or the next news.
+/// `op`: what to do; `a`: its arguments, framed as the core's. The answer is what `run` writes.
 @export("vb_mac_test_wrist")
 pub fn vb_mac_test_wrist(h: u64, op: u64, a: [u8], now: u64, mut out: [u8]) -> i32 {
     let b = std.bytes.Bytes.with_capacity(65536)
     defer b.zeroize()
-    b.push_byte(0)
     let there = std.hot.try_with_box_mut<Held, bool>(h, |mut x| {
-        provide { Soft(x.secret.clone(), x.point.clone(), x.seed.clone()), key_shares.System } { run(mut x.phone, op, a, now, mut b) }
+        provide { Soft(x.secret.clone(), x.point.clone(), x.seed.clone()), key_shares.System } { if op < 19 { run(mut x.phone, op, a, now, mut b) } else { help(mut x.asking, mut x.helper, op, a, mut b) } }
         true
     })
     if there.is_none() { return mac.held.CLOSED }
-    if out.len() < b.len() { return -2 }
-    let _ = std.slice.copy_bytes(mut out, b.view_of())
-    b.len().to_i32()
+    // The caller gives room for any answer: a second call would do the thing twice.
+    let n = b.len()
+    if out.len() < n + 5 { return -1 }
+    out[0] = 0
+    for k in 0..4 { out[1 + k] = ((n >> (8 * k)) & 0xff).to_u8() }
+    let _ = std.slice.copy_bytes(mut out[5..], b.view_of())
+    (n + 5).to_i32()
 }
 
 fn run(mut p: app.wrist.Phone, op: u64, a: [u8], now: u64, mut b: std.bytes.Bytes) needs { app.wrist.Own, key_shares.Vc } {
@@ -114,5 +117,53 @@ fn put(mut b: std.bytes.Bytes, move n: app.wrist.News) {
         .Part { id, seed, key, pin, name } => { b.push_byte(10); b.push_byte(id); mac.wire.put_bytes(mut b, seed); mac.wire.put_bytes(mut b, key); mac.wire.put_bytes(mut b, pin); mac.wire.put_text(mut b, name) }
         .Added { id, pin, key, name, epoch } => { b.push_byte(11); b.push_byte(id); mac.wire.put_bytes(mut b, pin); mac.wire.put_bytes(mut b, key); mac.wire.put_text(mut b, name); b.push_u32_le(epoch) }
         .NotAdded { why } => { b.push_byte(12); mac.wire.put_text(mut b, why) }
+    }
+}
+
+fn message(b: [u8]) -> app.link.In { try { app.link.read(b)? } catch { _ => app.link.In {} } }
+fn say(mut b: std.bytes.Bytes, move o: Result<app.link.Out, app.call.Fault>) { if move o is .Ok(m) { b.push_bytes(app.pieces.whole(move m)) } }
+
+/// The other device's side and its asker (helper.blood).
+fn help(mut asking: Vec<app.wrist.Asking>, mut helper: Vec<app.wrist.Helper>, op: u64, a: [u8], mut b: std.bytes.Bytes) needs { key_shares.Vc } {
+    let i = mac.wire.In.new(a)
+    match op {
+        19 => {
+            let (linked, id, host, seed, open) = (i.byte() ?? 0, i.byte() ?? 0, i.byte() ?? 0, i.bytes() ?? [], i.u64() ?? 0)
+            asking = [if linked == 1 { app.wrist.Asking.linked(id, host, seed) } else { app.wrist.Asking.scanned(id, host, seed) }]
+            say(mut b, try { asking[0].request(open)? })
+        },
+        20 => match asking[0].heard(message(a)) {
+            .Nothing => b.push_byte(0)
+            .Ready => b.push_byte(1)
+            .Part { sealed } => { b.push_byte(2); b.push_bytes(sealed) }
+            .No => b.push_byte(3)
+        },
+        21 => { let (open, key, pin) = (i.u64() ?? 0, i.bytes() ?? [], i.bytes() ?? []); let name = i.text() ?? ""; say(mut b, try { asking[0].key(open, key, pin, name)? }) }
+        22 => if app.cosigners.one(std.text.from_utf8_lossy(a)) is .Some(e) { say(mut b, .Ok(asking[0].done(e))) }
+        23 => { say(mut b, .Ok(asking[0].end())); asking[0].wipe() }
+        24 => {
+            let (linked, share, open, me, host, members, decoy) = (i.byte() ?? 0, i.u64() ?? 0, i.u64() ?? 0, i.byte() ?? 0, i.byte() ?? 0, i.bytes() ?? [], i.byte() ?? 0)
+            for h in mut helper { h.wipe() }
+            helper = []
+            if linked != 1 { helper.push(app.wrist.Helper.scanned(share, me, host)) }
+            else if app.wrist.Helper.linked(share, open, me, host, members, decoy == 1) is .Some(h) { helper.push(h) }
+            b.push_byte(helper.len().to_u8())
+        },
+        25 => {
+            let got = helper[0].answer(message(a))
+            b.push_byte(if got.over { 1 } else { 0 })
+            let (text, record): (Vec<u8>, Vec<u8>) = ([], [])
+            if move got.say is .Some(o) { text = app.pieces.whole(move o) }
+            if got.kept is .Some(e) { record = e.json() }
+            mac.wire.put_bytes(mut b, text)
+            mac.wire.put_bytes(mut b, record)
+        },
+        26 => {
+            let new = i.text() ?? ""
+            let kept: Vec<app.cosigners.Entry> = []
+            for _ in 0..(i.u32() ?? 0).to_u64() { if app.cosigners.one(i.text() ?? "") is .Some(e) { kept.push(e) } }
+            if app.cosigners.one(new) is .Some(n) { b.push_bytes(app.cosigners.list(app.wrist.added(n, kept))) }
+        },
+        _ => ()
     }
 }

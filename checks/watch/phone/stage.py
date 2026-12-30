@@ -7,16 +7,18 @@ of core/pieces.blood for a code. The parts are taken by the lines that begin and
 import sys
 from pathlib import Path
 root = Path(__file__).resolve().parents[3]; to = Path(sys.argv[1]); core = root / "blood/ui_app/core"
-def cut(name, start, end):
+def cut(name, start, end, first=False):
     s = (core / name).read_text()
-    if s.count(start) != 1 or s.count(end) != 1: sys.exit(f"stage: {name} is not cut as it was: {start!r} {s.count(start)}, {end!r} {s.count(end)}")
-    return s[s.index(start):s.index(end)]
+    if s.count(start) != 1 or (s.count(end) != 1 and not first): sys.exit(f"stage: {name} is not cut as it was: {start!r} {s.count(start)}, {end!r} {s.count(end)}")
+    return s[s.index(start):s.index(end, s.index(start) if first else 0)]
 for f in (root / "blood/watch_phone").glob("*.blood"): (to / f"wrist_{f.name}").write_text(f.read_text())
 (to / "app_call.blood").write_text((core / "call.blood").read_text())
 (to / "app_messages.blood").write_text("namespace app.link\n\n" + cut("link.blood", "// ------------------------------------------------------------- messages\n", "// -------------------------------------------------------------- the channel\n"))
 (to / "app_codes.blood").write_text("namespace app.pieces\n\n" + cut("pieces.blood", "pub fn whole(move o: app.link.Out)", "fn digits_of(code: str)"))
 (to / "app_beside.blood").write_text("namespace app.beside\n\npub " + cut("beside.blood", "fn number(m: app.link.In, k: str)", "/// The kept roster, or none.\n"))
-for f in ("wrist_test.blood", "wrist_test.toml"): (to / f).write_text((Path(__file__).parent / f).read_text())
+(to / "app_cosigners.blood").write_text(cut("cosigners.blood", "namespace app.cosigners\n", "// ------------------------------------------------------- the parts that wait\n"))
+(to / "app_adding.blood").write_text("namespace app.adding\n\n" + cut("adding.blood", "pub const WHOLE: u64", "\n", True) + "\n")
+for f in ("wrist_calls.blood", "wrist_calls.toml"): (to / f).write_text((Path(__file__).parent / f).read_text())
 
 # The engine calls the core as the app does: as Blood functions (direct.py). An exported function is a root that Blood may not
 # call, so the library's C functions stand here as calls of those. The library is whole for the Swift around it, then.

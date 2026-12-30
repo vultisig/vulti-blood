@@ -13,4 +13,5 @@ result = "bool"
 [[functions]]
 name = "test_wrist"
 params = [{ name = "wrist", type = "u64" }, { name = "op", type = "u64" }, { name = "arguments", type = "bytes" }, { name = "now", type = "u64" }]
-result = "rest_bytes"
+result = "bytes"
+throws = "MacError"
