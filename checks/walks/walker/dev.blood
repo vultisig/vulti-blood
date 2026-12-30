@@ -198,7 +198,7 @@ fn paste(mut w: app.walk.Walk, at: str, text: str) -> str {
 /// `press` by the first of these texts that is there.
 fn first(mut w: app.walk.Walk, texts: [str]) -> bool { for t in texts { if press(mut w, t, 0).is_empty() { return true } }; false }
 
-/// The vault's own way in for a device that has its emergency code: Lost your key or Scan, the code, passphrase and name, Open.
+/// The vault's own way in for a device that has its emergency code: Have a code? or Scan, the code, passphrase and name, Open.
 fn open_by_code(mut w: app.walk.Walk, code: str, name: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     if w.s.open.there() { return "open already" }
     if w.s.screen != .Locked { return "not at home" }

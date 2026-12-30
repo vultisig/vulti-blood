@@ -70,7 +70,7 @@ test "a vault whose first backup is owed opens on its page, and Lock is the way 
         w.s.proof = strange()?
         assert w.press("Lock") == ""
         w.settle()
-        assert w.s.screen == .Locked && w.s.proof == 0 && w.s.came_from == .None && !w.s.main_code
+        assert w.s.screen == .Locked && w.s.proof == 0 && w.s.came_from == .None
         w.s.key = picture
         w.s.screen = .EmergencyOpen { code: false }
         assert w.type_into("Vault name", NAME) == ""
@@ -165,6 +165,29 @@ test "the app asks for the picture after a month: Later is a week, a copy shown 
         assert w.s.screen is .Finished { .. } && w.s.open.there() && !w.s.open.stored.asks_picture(now + 29 * DAY) && w.s.open.stored.asks_picture(now + 31 * DAY)
         w.send(.Done)
         assert w.s.screen == .Unlocked
+        w.s.end_app()
+    }
+}
+
+test "a vault that an older version wrote says before the list that its backups are lost; Later comes back at the next opening, and no other line asks for a backup" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.filer.Clerk(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, picture) = made()?
+        defer app.call.end(picture)
+        w.s.open.stored.others.retain { x => x.0 != "alone" }
+        w.s.open.stored.boxes_lost = true
+        let t = seen(mut w)
+        assert t.contains("AXHeading Make a new key") && t.contains("This vault's backups no longer open with your picture.") && !t.contains("Back up automatically") && app.layout.everywhere(mut w) == ""
+        assert w.press("Later") == "" && w.s.screen == .Unlocked && !w.s.backup_due() && !w.s.asks_copy()
+        // The backup is refused with its reason, and the pages do not speak of a code.
+        w.send(.Sharing { msg: .Backup })
+        w.settle()
+        assert w.s.error == "The picture no longer opens this vault's backups: make a new key."
+        w.s.error = ""
+        w.send(.Settings)
+        w.send(.Sharing { msg: .Page { page: .Backup } })
+        assert !seen(mut w).contains("Your code stops working")
         w.s.end_app()
     }
 }

@@ -22,6 +22,7 @@
   "Gold": "金色",
   "Green": "绿色",
   "Grey": "灰色",
+  "Have a code? Use it": "有二维码？使用它",
   "If this device is lost, the backup and your picture bring the vault back.": "如果此设备丢失，备份和你的图片可以恢复保险库。",
   "Import backup": "导入备份",
   "Import from another app": "从其他 App 导入",
@@ -75,6 +76,7 @@
   "This device's keys can't be written now. Try again.": "目前无法写入此设备的密钥。请重试。",
   "This is the vault's only device. Only a backup and your picture bring it back.": "这是保险库所在的唯一设备。只有备份和你的图片才能恢复它。",
   "This picture opens your vault. Save it in two places, away from this device.": "此图片可打开你的保险库。请将它存储在两个地方，不要放在此设备上。",
+  "This vault's backups no longer open with your picture. An older version of Vulti changed the vault. Make a new key now, then a new backup.": "此保险库的备份无法再用你的图片打开。旧版本的 Vulti 更改了保险库。请立即创建新的密钥，然后创建新的备份。",
   "Use an original device": "使用原设备",
   "Use recovery keys": "使用恢复密钥",
   "Use the picture each time you open the vault": "每次打开保险库时使用此图片",
@@ -90,5 +92,6 @@
   "Your code stops working on this device.": "你的二维码将在此设备上失效。",
   "Your key": "你的密钥",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "旧图片仍可打开旧备份以及之后创建的任何备份。请删除旧备份，并销毁旧图片。",
-  "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "你的保险库现在位于两台设备上，旧图片不再能打开它。请删除旧备份。"
+  "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "你的保险库现在位于两台设备上，旧图片不再能打开它。请删除旧备份。",
+  "the picture no longer opens this vault's backups: make a new key": "你的图片无法再打开此保险库的备份：请创建新的密钥"
 }

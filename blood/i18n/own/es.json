@@ -22,6 +22,7 @@
   "Gold": "Dorado",
   "Green": "Verde",
   "Grey": "Gris",
+  "Have a code? Use it": "¿Tienes un código? Úsalo",
   "If this device is lost, the backup and your picture bring the vault back.": "Si pierdes este dispositivo, la copia de seguridad y tu imagen recuperan la bóveda.",
   "Import backup": "Importar copia de seguridad",
   "Import from another app": "Importar desde otra app",
@@ -75,6 +76,7 @@
   "This device's keys can't be written now. Try again.": "Ahora no se pueden escribir las claves de este dispositivo. Vuelve a intentarlo.",
   "This is the vault's only device. Only a backup and your picture bring it back.": "Este es el único dispositivo de la bóveda. Solo una copia de seguridad y tu imagen la recuperan.",
   "This picture opens your vault. Save it in two places, away from this device.": "Esta imagen abre tu bóveda. Guárdala en dos lugares, fuera de este dispositivo.",
+  "This vault's backups no longer open with your picture. An older version of Vulti changed the vault. Make a new key now, then a new backup.": "Las copias de seguridad de esta bóveda ya no se abren con tu imagen. Una versión anterior de Vulti modificó la bóveda. Crea ahora una llave nueva y luego una copia de seguridad nueva.",
   "Use an original device": "Usar un dispositivo original",
   "Use recovery keys": "Usar llaves de recuperación",
   "Use the picture each time you open the vault": "Usa la imagen cada vez que abras la bóveda",
@@ -90,5 +92,6 @@
   "Your code stops working on this device.": "Tu código deja de funcionar en este dispositivo.",
   "Your key": "Tu llave",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "Tu imagen anterior sigue abriendo tus copias de seguridad anteriores y cualquiera que se haga después. Elimina las copias anteriores. Destruye la imagen anterior.",
-  "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "Tu bóveda está ahora en dos dispositivos y tu imagen anterior ya no la abre. Elimina las copias de seguridad anteriores."
+  "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "Tu bóveda está ahora en dos dispositivos y tu imagen anterior ya no la abre. Elimina las copias de seguridad anteriores.",
+  "the picture no longer opens this vault's backups: make a new key": "Tu imagen ya no abre las copias de seguridad de esta bóveda: crea una llave nueva"
 }

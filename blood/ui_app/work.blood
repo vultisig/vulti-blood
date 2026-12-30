@@ -13,7 +13,7 @@ fn App.said(s: App, e: app.call.Fault) -> str {
         "no key in this picture" => return s.t("This picture doesn't open a vault")
         "this picture can't hold a key" => return s.t("This picture can't hold the key. Try another, or pick one below")
         "Not a site" => return s.t("Not a site")
-        BACKUP_FIRST => return s.t(BACKUP_FIRST)
+        x if x == BACKUP_FIRST => return s.t(BACKUP_FIRST)
         "unknown device" => return s.t("Not one of your devices")
         "No host" => return s.t("Other device not found")
         "Connection closed" => return s.t("Connection lost")
@@ -36,7 +36,6 @@ pub fn App.load(mut s: App) needs { app.device.Disk } {
     if s.unread { s.error = s.t(app.places.UNREAD_SAID) }
     s.has_main = app.stored.has_main()
     s.main_one = app.stored.main_one_device()
-    s.main_code = app.beside.main_has_code()
     s.rest()
     s.look_back = true
     s.own.wait = true
@@ -382,7 +381,6 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
                 // It is no vault any more, whatever of it could not be taken away: Get finds nothing of it.
                 if had && !s.has_main { app.quick.erase() }
                 s.main_one = app.stored.main_one_device()
-                s.main_code = app.beside.main_has_code()
                 s.rest()
                 fail e.clone()
             }
@@ -391,7 +389,6 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             if main { app.quick.erase(); app.system.forget_list(s, mark); s.ask(.App, .ListClear, .System { wanted: .Nothing }) }
             s.has_main = app.stored.has_main()
             s.main_one = app.stored.main_one_device()
-            s.main_code = app.beside.main_has_code()
             s.rest()
         }
         .CopyPlain { text } => { let t = move text; app.device.Board.copy(t, false); std.text.zeroize(mut s.plain); s.plain = vault.text.own(t); std.text.zeroize(mut t) }
@@ -471,7 +468,6 @@ fn commit(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys,
     s.stop()
     s.has_main = true
     s.main_one = true
-    s.main_code = false
     s.by_key = true
     s.fill()
     // An empty one too: without a backup a lost device is a lost vault, and what comes later is easy to forget (decision 83).
@@ -555,7 +551,8 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     if how is .Other { s.items.noted = s.open.unlocked }
     s.fill()
     s.screen = .Unlocked
-    if s.open.stored.owes_backup() {
+    if s.open.stored.boxes_lost { s.screen = .KeepBackup }
+    else if s.open.stored.owes_backup() {
         // With a folder of its own the backup is written by itself; what is to be said of the old picture is said all the same.
         if app.backup.kept(s.open.stored).auto.is_none() { s.screen = .KeepBackup }
         else if s.came_from == .Renewed { s.came_from = .None; s.screen = .Finished { title: s.t("New key checked"), hint: s.t(OLD_PICTURE) } }

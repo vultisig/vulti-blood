@@ -22,6 +22,7 @@
   "Gold": "Złoty",
   "Green": "Zielony",
   "Grey": "Szary",
+  "Have a code? Use it": "Masz kod? Użyj go",
   "If this device is lost, the backup and your picture bring the vault back.": "Jeśli stracisz to urządzenie, sejf przywrócą kopia zapasowa i twój obrazek.",
   "Import backup": "Importuj kopię zapasową",
   "Import from another app": "Importuj z innej aplikacji",
@@ -75,6 +76,7 @@
   "This device's keys can't be written now. Try again.": "Teraz nie można zapisać kluczy tego urządzenia. Spróbuj ponownie.",
   "This is the vault's only device. Only a backup and your picture bring it back.": "To jedyne urządzenie z tym sejfem. Przywrócić go można tylko kopią zapasową i twoim obrazkiem.",
   "This picture opens your vault. Save it in two places, away from this device.": "Ten obrazek otwiera twój sejf. Zapisz go w dwóch miejscach, poza tym urządzeniem.",
+  "This vault's backups no longer open with your picture. An older version of Vulti changed the vault. Make a new key now, then a new backup.": "Kopie zapasowe tego sejfu nie otwierają się już twoim obrazkiem. Starsza wersja Vulti zmieniła sejf. Utwórz teraz nowy klucz, a potem nową kopię zapasową.",
   "Use an original device": "Użyj pierwotnego urządzenia",
   "Use recovery keys": "Użyj kluczy odzyskiwania",
   "Use the picture each time you open the vault": "Używaj obrazka przy każdym otwarciu sejfu",
@@ -90,5 +92,6 @@
   "Your code stops working on this device.": "Twój kod przestanie działać na tym urządzeniu.",
   "Your key": "Twój klucz",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "Stary obrazek nadal otwiera stare kopie zapasowe i każdą utworzoną później. Usuń stare kopie. Zniszcz stary obrazek.",
-  "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "Twój sejf jest teraz na dwóch urządzeniach, a stary obrazek już go nie otwiera. Usuń stare kopie zapasowe."
+  "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "Twój sejf jest teraz na dwóch urządzeniach, a stary obrazek już go nie otwiera. Usuń stare kopie zapasowe.",
+  "the picture no longer opens this vault's backups: make a new key": "Twój obrazek nie otwiera już kopii zapasowych tego sejfu: utwórz nowy klucz"
 }

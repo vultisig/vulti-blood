@@ -22,6 +22,7 @@
   "Gold": "Goud",
   "Green": "Groen",
   "Grey": "Grijs",
+  "Have a code? Use it": "Heb je een code? Gebruik hem",
   "If this device is lost, the backup and your picture bring the vault back.": "Raakt dit apparaat kwijt, dan brengen de reservekopie en je afbeelding de kluis terug.",
   "Import backup": "Importeer reservekopie",
   "Import from another app": "Importeer uit een andere app",
@@ -75,6 +76,7 @@
   "This device's keys can't be written now. Try again.": "De sleutels van dit apparaat kunnen nu niet worden geschreven. Probeer het opnieuw.",
   "This is the vault's only device. Only a backup and your picture bring it back.": "Dit is het enige apparaat van de kluis. Alleen een reservekopie en je afbeelding brengen de kluis terug.",
   "This picture opens your vault. Save it in two places, away from this device.": "Deze afbeelding opent je kluis. Bewaar haar op twee plekken, niet op dit apparaat.",
+  "This vault's backups no longer open with your picture. An older version of Vulti changed the vault. Make a new key now, then a new backup.": "De reservekopieën van deze kluis gaan niet meer open met je afbeelding. Een oudere versie van Vulti heeft de kluis gewijzigd. Maak nu een nieuwe sleutel en daarna een nieuwe reservekopie.",
   "Use an original device": "Gebruik een oorspronkelijk apparaat",
   "Use recovery keys": "Gebruik herstelsleutels",
   "Use the picture each time you open the vault": "Gebruik de afbeelding telkens als je de kluis opent",
@@ -90,5 +92,6 @@
   "Your code stops working on this device.": "Je code werkt daarna niet meer op dit apparaat.",
   "Your key": "Je sleutel",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "Je oude afbeelding opent nog steeds je oude reservekopieën, en elke die later wordt gemaakt. Verwijder de oude reservekopieën. Vernietig de oude afbeelding.",
-  "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "Je kluis staat nu op twee apparaten en je oude afbeelding opent haar niet meer. Verwijder de oude reservekopieën."
+  "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "Je kluis staat nu op twee apparaten en je oude afbeelding opent haar niet meer. Verwijder de oude reservekopieën.",
+  "the picture no longer opens this vault's backups: make a new key": "Je afbeelding opent de reservekopieën van deze kluis niet meer: maak een nieuwe sleutel"
 }

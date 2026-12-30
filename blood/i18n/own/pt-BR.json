@@ -22,6 +22,7 @@
   "Gold": "Dourado",
   "Green": "Verde",
   "Grey": "Cinza",
+  "Have a code? Use it": "Tem um código? Use-o",
   "If this device is lost, the backup and your picture bring the vault back.": "Se este dispositivo for perdido, o backup e a sua imagem trazem o cofre de volta.",
   "Import backup": "Importar backup",
   "Import from another app": "Importar de outro app",
@@ -75,6 +76,7 @@
   "This device's keys can't be written now. Try again.": "Não é possível gravar as chaves deste dispositivo agora. Tente de novo.",
   "This is the vault's only device. Only a backup and your picture bring it back.": "Este é o único dispositivo do cofre. Só um backup e a sua imagem o trazem de volta.",
   "This picture opens your vault. Save it in two places, away from this device.": "Esta imagem abre o seu cofre. Salve-a em dois lugares, fora deste dispositivo.",
+  "This vault's backups no longer open with your picture. An older version of Vulti changed the vault. Make a new key now, then a new backup.": "Os backups deste cofre não abrem mais com a sua imagem. Uma versão antiga do Vulti alterou o cofre. Crie agora uma nova chave e depois um novo backup.",
   "Use an original device": "Usar um dispositivo original",
   "Use recovery keys": "Usar chaves de recuperação",
   "Use the picture each time you open the vault": "Use a imagem sempre que abrir o cofre",
@@ -90,5 +92,6 @@
   "Your code stops working on this device.": "O seu código para de funcionar neste dispositivo.",
   "Your key": "Sua chave",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "A sua imagem antiga ainda abre os backups antigos e qualquer backup feito depois. Apague os backups antigos. Destrua a imagem antiga.",
-  "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "O seu cofre está agora em dois dispositivos, e a imagem antiga não o abre mais. Apague os backups antigos."
+  "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "O seu cofre está agora em dois dispositivos, e a imagem antiga não o abre mais. Apague os backups antigos.",
+  "the picture no longer opens this vault's backups: make a new key": "A sua imagem não abre mais os backups deste cofre: crie uma nova chave"
 }

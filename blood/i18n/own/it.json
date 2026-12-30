@@ -22,6 +22,7 @@
   "Gold": "Oro",
   "Green": "Verde",
   "Grey": "Grigio",
+  "Have a code? Use it": "Hai un codice? Usalo",
   "If this device is lost, the backup and your picture bring the vault back.": "Se perdi questo dispositivo, il backup e la tua immagine recuperano la cassaforte.",
   "Import backup": "Importa backup",
   "Import from another app": "Importa da un’altra app",
@@ -75,6 +76,7 @@
   "This device's keys can't be written now. Try again.": "Al momento non si possono scrivere le chiavi di questo dispositivo. Riprova.",
   "This is the vault's only device. Only a backup and your picture bring it back.": "Questo è l’unico dispositivo della cassaforte. Solo un backup e la tua immagine possono recuperarla.",
   "This picture opens your vault. Save it in two places, away from this device.": "Questa immagine apre la tua cassaforte. Salvala in due posti, lontano da questo dispositivo.",
+  "This vault's backups no longer open with your picture. An older version of Vulti changed the vault. Make a new key now, then a new backup.": "I backup di questa cassaforte non si aprono più con la tua immagine. Una versione precedente di Vulti ha modificato la cassaforte. Crea ora una nuova chiave, poi un nuovo backup.",
   "Use an original device": "Usa un dispositivo originale",
   "Use recovery keys": "Usa le chiavi di recupero",
   "Use the picture each time you open the vault": "Usa l’immagine ogni volta che apri la cassaforte",
@@ -90,5 +92,6 @@
   "Your code stops working on this device.": "Il tuo codice smette di funzionare su questo dispositivo.",
   "Your key": "La tua chiave",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "La vecchia immagine apre ancora i vecchi backup e quelli fatti in seguito. Elimina i vecchi backup. Distruggi la vecchia immagine.",
-  "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "La cassaforte è ora su due dispositivi e la vecchia immagine non la apre più. Elimina i vecchi backup."
+  "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "La cassaforte è ora su due dispositivi e la vecchia immagine non la apre più. Elimina i vecchi backup.",
+  "the picture no longer opens this vault's backups: make a new key": "La tua immagine non apre più i backup di questa cassaforte: crea una nuova chiave"
 }

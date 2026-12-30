@@ -282,7 +282,8 @@ fn App.backup_said(s: App, e: app.call.Fault) -> str {
 pub fn App.alone_here(s: App) -> bool { s.open.there() && s.open.stored.one_device() }
 
 pub fn App.backup_due(s: App) -> bool {
-    if s.sharing.not_now || !s.alone_here() { return false }
+    // One whose key opens no backup needs a new key first, and is told so at each opening.
+    if s.sharing.not_now || !s.alone_here() || s.open.stored.boxes_lost { return false }
     let k = app.backup.kept(s.open.stored)
     // An automatic backup that cannot be written is said at once.
     if s.sharing.auto_failed && k.auto.is_some() { return true }
@@ -291,7 +292,9 @@ pub fn App.backup_due(s: App) -> bool {
 
 /// The backup's files are read: it is sealed, and the person is asked where to save it.
 fn App.save_backup(mut s: App, move read: app.backup.Read) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let m = app.backup.seal(s.open, move read, s.sharing.with_files && s.sharing.file_count > 0, s.now)?
+    // The page of the first backup has counted no files: what was read says whether there are any.
+    let files = s.sharing.with_files && (s.sharing.file_count > 0 || !read.blobs.is_empty() || read.missing > 0)
+    let m = app.backup.seal(s.open, move read, files, s.now)?
     if !s.proves(m.data) { fail app.call.Fault { tag: app.call.OTHER, why: NOT_PROVEN } }
     let more = if m.missing > 0 { s.words.count(m.missing, "{0} files are not on this device yet and not in the backup.", []) } else { "" }
     s.sharing.busy = true
@@ -347,7 +350,7 @@ fn App.backed_up(mut s: App, mark: app.backup.Mark) needs { app.device.Disk, key
 
 pub const NOT_PROVEN: str = "This backup does not open with your picture. Save it again."
 /// Whether the picture that was just checked opens this backup, as it would on a new device. With no such picture at hand nothing is said against it.
-pub fn App.proves(s: App, file: [u8]) -> bool needs { key_shares.Vc } { s.proof == 0 || app.backup.opens_with(file, s.proof) }
+pub fn App.proves(s: App, file: [u8]) -> bool needs { key_shares.Vc } { s.proof == 0 || app.backup.proven(s.open, file, s.proof) }
 
 /// It lies where the person wanted it.
 pub fn App.backup_saved(mut s: App, path: str, mark: app.backup.Mark, more: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {

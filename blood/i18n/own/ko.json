@@ -22,6 +22,7 @@
   "Gold": "금색",
   "Green": "초록색",
   "Grey": "회색",
+  "Have a code? Use it": "코드가 있나요? 사용하기",
   "If this device is lost, the backup and your picture bring the vault back.": "이 기기를 잃어버려도 백업과 이미지로 보관함을 되찾을 수 있습니다.",
   "Import backup": "백업 가져오기",
   "Import from another app": "다른 앱에서 불러오기",
@@ -75,6 +76,7 @@
   "This device's keys can't be written now. Try again.": "지금은 이 기기의 키를 쓸 수 없습니다. 다시 시도하세요.",
   "This is the vault's only device. Only a backup and your picture bring it back.": "이 보관함의 유일한 기기입니다. 백업과 이미지가 모두 있어야만 되찾을 수 있습니다.",
   "This picture opens your vault. Save it in two places, away from this device.": "이 이미지로 보관함이 열립니다. 이 기기가 아닌 두 곳에 저장하세요.",
+  "This vault's backups no longer open with your picture. An older version of Vulti changed the vault. Make a new key now, then a new backup.": "이 보관함의 백업은 더 이상 내 이미지로 열리지 않습니다. 이전 버전의 Vulti가 보관함을 변경했습니다. 지금 새 키를 만든 다음 새 백업을 만드세요.",
   "Use an original device": "원래 기기 사용",
   "Use recovery keys": "복구 키 사용",
   "Use the picture each time you open the vault": "보관함을 열 때마다 이 이미지를 사용합니다",
@@ -90,5 +92,6 @@
   "Your code stops working on this device.": "내 코드는 이 기기에서 더 이상 작동하지 않습니다.",
   "Your key": "내 키",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "이전 이미지로 이전 백업과 앞으로 만드는 백업을 여전히 열 수 있습니다. 이전 백업을 삭제하고 이전 이미지를 폐기하세요.",
-  "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "이제 보관함이 두 기기에 있으며 이전 이미지로는 열리지 않습니다. 이전 백업을 삭제하세요."
+  "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "이제 보관함이 두 기기에 있으며 이전 이미지로는 열리지 않습니다. 이전 백업을 삭제하세요.",
+  "the picture no longer opens this vault's backups: make a new key": "이미지로 이 보관함의 백업을 더 이상 열 수 없습니다. 새 키를 만드세요"
 }

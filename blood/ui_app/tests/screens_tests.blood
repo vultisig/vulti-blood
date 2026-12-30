@@ -131,12 +131,9 @@ test "the key's screens: a picture to choose, two copies, the check; no code and
     assert w.s.screen == .Locked && w.s.picture.is_none() && w.s.step == .None && w.s.proof == 0
 }
 
-test "Lost your key? is offered where the vault has a code, and nowhere else" {
-    for code in [true, false] {
-        let w = at(.KeyOpen)
-        w.s.main_code = code
-        assert has(seen(mut w), "AXButton Lost your key? Use your code") == code && has(seen(mut w), "AXButton Cancel")
-    }
+test "Open with your key offers the way of a code always: a line that went away would tell the vault from its decoy" {
+    let w = at(.KeyOpen)
+    assert has(seen(mut w), "AXButton Have a code? Use it") && has(seen(mut w), "AXButton Cancel")
 }
 
 test "a key that was read asks for the vault's name, a code for its passphrase too; a failure says why" {

@@ -165,6 +165,10 @@ fn by_the_screens(had: Kept) needs { std.sys.Stdio, key_shares.Vc, std.sys.Rando
     assert t.w.press("Save a backup…") == ""
     t.turn(102)
     assert t.w.s.screen == .Unlocked && !t.w.s.open.stored.owes_backup() && t.w.s.error.is_empty()
+    // The files came in before it, so it has them.
+    let made = provide { app.device.Memory(t.f) } { let out: Vec<u8> = []; for n in app.device.Disk.names("files") { if n.contains("ackup") { out = app.device.Disk.read("files/$n") ?? [] } }; out }
+    let has = try { let m = app.backup.merged(t.w.s.open.unlocked, t.w.s.open.stored.vault, t.w.s.open.stored.log, made)?; m.with_files && m.blobs.len() == 1 && m.blobs[0].0 == had.blob } catch { _ => false }
+    assert has
     assert provide { app.device.Memory(t.f) } { app.device.Disk.read("blobs/${had.blob}").is_some() }
     assert t.w.s.key_share != 0
     // A login is saved in this first session too, under the check that was given for the restore.
@@ -223,7 +227,7 @@ fn by_the_picture(had: Kept, other: Kept) needs { std.sys.Stdio, key_shares.Vc, 
     assert t.w.s.screen == .EmergencyPicture && t.w.s.step == .Picture && t.w.s.alone.there()
     t.w.s.todo.push(.Commit)
     t.turn(102)
-    assert t.w.s.screen == .KeepBackup && t.w.s.open.contents.entries.len() == 3 && !t.w.s.main_code
+    assert t.w.s.screen == .KeepBackup && t.w.s.open.contents.entries.len() == 3
     t.end()
 }
 

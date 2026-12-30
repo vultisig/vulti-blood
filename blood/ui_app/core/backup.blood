@@ -221,6 +221,10 @@ pub fn opens_with(file: [u8], picture: u64) -> bool needs { key_shares.Vc } {
     } catch { app.call.Fault { .. } => false }
 }
 
+/// The same, asked of a backup of the open vault that was just saved. A decoy's says yes: after its "Make a new key" the picture shown opens nothing,
+/// as ever, and to say so would tell it.
+pub fn proven(o: app.session.Open, file: [u8], picture: u64) -> bool needs { key_shares.Vc } { let opens = opens_with(file, picture); opens || o.stored.decoy }
+
 /// What a restore did. `cut`: its files are damaged or missing; its logins are in.
 pub struct Restored { created_at: u64, with_files: bool, added: u64, files: u64 = 0, cut: bool = false }
 

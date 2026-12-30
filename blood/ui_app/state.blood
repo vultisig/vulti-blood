@@ -351,8 +351,8 @@ pub struct App {
     wants_third: bool = false
     route: VaultRoute = VaultRoute {}
     main_one: bool = false
-    /// The main vault has a code beside its picture, or it is not known (`app.beside.main_has_code`).
-    main_code: bool = true
+    /// The vault that another device is being added to had a code.
+    had_code: bool = false
     open: app.session.Open
     error: str = ""
 
@@ -695,7 +695,7 @@ pub fn App.rest(mut s: App) { s.screen = if s.open.there() { .Unlocked } else { 
 
 /// The setup's page of the backup is done with (`backupStepDone`).
 pub fn App.backup_step_done(mut s: App) {
-    if s.screen != .KeepBackup || s.open.stored.owes_backup() { return }
+    if s.screen != .KeepBackup || s.open.stored.owes_backup() || s.open.stored.boxes_lost { return }
     s.screen = if s.came_from == .New { .SecondDevice } else { .Unlocked }
     s.came_from = .None
     // What was saved while it was locked could not join it until now.
@@ -1229,7 +1229,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
             else if s.key_ends_checked() && (s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some() && !s.key_waits()) || (s.screen is .Sharing { screen: .PictureMadeOn { .. } } && !s.sharing.pics.receiving)) { s.check_error = ""; s.screen = .CheckKey { code: false } },
         .SaveKey => if s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some()) { s.todo.push(.SaveKey) },
-        .NotNow => { if s.screen == .SecondDevice { s.wants_third = false; s.screen = .Unlocked } }
+        .NotNow => { if s.screen == .KeepBackup && s.open.stored.boxes_lost { s.screen = .Unlocked } else if s.screen == .SecondDevice { s.wants_third = false; s.screen = .Unlocked } }
         .Image { bytes } => {
             if s.screen == .CheckScan { s.screen = .CheckKey { code: false } }
             if s.screen is .Scanning || s.screen is .KeyOpen || s.screen is .CheckKey { .. } || s.screen == .EmergencyPicture || s.screen == .Locked {

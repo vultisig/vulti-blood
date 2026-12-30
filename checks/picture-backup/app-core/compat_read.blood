@@ -30,6 +30,10 @@ fn r() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random, std.sys.Fs, std.s
             }
         }
     }
+    let all = std.sync.Shared.with_mutex<app.device.Files, Vec<(str, Vec<u8>)>>(d, |mut f: app.device.Files| -> Vec<(str, Vec<u8>)> { let x: Vec<(str, Vec<u8>)> = []; f.at.for_each { (k: str, v: Vec<u8>) -> () => x.push((k.clone(), v.clone())) }; x })
+    let list = ""
+    for i in 0..all.len() { list.push("${all[i].0}\n"); put("back-f$i", all[i].1) }
+    put("back-list", std.bytes.of_str(list))
     let k2 = app.core_tests.soft_of(2)?
     let e = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move e)
@@ -42,3 +46,4 @@ fn r() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random, std.sys.Fs, std.s
     }
     std.sys.Stdio.eprintln("read: $i files, both slots with both keys, and the backup with the code and the picture")
 }
+fn put(n: str, b: [u8]) needs { std.sys.Fs } { try { std.sys.Fs.write("$DIR/$n", b.to_vec())? } catch { _ => assert false } }

@@ -22,6 +22,7 @@
   "Gold": "Gold",
   "Green": "Grün",
   "Grey": "Grau",
+  "Have a code? Use it": "Hast du einen Code? Verwende ihn",
   "If this device is lost, the backup and your picture bring the vault back.": "Geht dieses Gerät verloren, bringen das Backup und dein Bild den Tresor zurück.",
   "Import backup": "Backup importieren",
   "Import from another app": "Aus einer anderen App importieren",
@@ -75,6 +76,7 @@
   "This device's keys can't be written now. Try again.": "Die Schlüssel dieses Geräts können gerade nicht geschrieben werden. Versuche es erneut.",
   "This is the vault's only device. Only a backup and your picture bring it back.": "Das ist das einzige Gerät des Tresors. Nur ein Backup und dein Bild bringen ihn zurück.",
   "This picture opens your vault. Save it in two places, away from this device.": "Dieses Bild öffnet deinen Tresor. Sichere es an zwei Orten, nicht auf diesem Gerät.",
+  "This vault's backups no longer open with your picture. An older version of Vulti changed the vault. Make a new key now, then a new backup.": "Die Backups dieses Tresors lassen sich nicht mehr mit deinem Bild öffnen. Eine ältere Version von Vulti hat den Tresor geändert. Erstelle jetzt einen neuen Schlüssel und danach ein neues Backup.",
   "Use an original device": "Ein ursprüngliches Gerät verwenden",
   "Use recovery keys": "Wiederherstellungsschlüssel verwenden",
   "Use the picture each time you open the vault": "Verwende das Bild jedes Mal, wenn du den Tresor öffnest",
@@ -90,5 +92,6 @@
   "Your code stops working on this device.": "Dein Code funktioniert auf diesem Gerät dann nicht mehr.",
   "Your key": "Dein Schlüssel",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "Dein altes Bild öffnet weiterhin deine alten Backups und jedes später erstellte. Lösche die alten Backups. Vernichte das alte Bild.",
-  "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "Dein Tresor ist jetzt auf zwei Geräten, und dein altes Bild öffnet ihn nicht mehr. Lösche die alten Backups."
+  "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "Dein Tresor ist jetzt auf zwei Geräten, und dein altes Bild öffnet ihn nicht mehr. Lösche die alten Backups.",
+  "the picture no longer opens this vault's backups: make a new key": "Dein Bild öffnet die Backups dieses Tresors nicht mehr: Erstelle einen neuen Schlüssel"
 }

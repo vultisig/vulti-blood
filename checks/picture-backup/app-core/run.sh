@@ -27,6 +27,8 @@ for w in old new; do
 done
 for w in old new; do go $w app.compat_write_tests "$w-writes"; done
 for w in old new; do go $w app.compat_read_tests "$w-reads"; done
+sed "s#@DIR@#$out/x/new#" "$here/compat_back.blood" > "$out/new/app/tests/compat_back_tests.blood"
+go new app.compat_back_tests new-after-old
 rm "$out"/new/app/tests/compat_*; cp "$tests/alone_key_tests.blood" "$out/new/app/tests/"
 go new "" tests
 [ "${2:-}" != broken ] || python3 "$here/broken.py" "$out" || red "broken copies"

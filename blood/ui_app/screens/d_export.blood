@@ -167,7 +167,7 @@ pub fn commit_new_keys(mut s: app.App) needs { app.device.Disk, app.device.Keys,
     defer std.text.zeroize(mut was.name)
     defer app.call.end(was.key)
     let v = s.held(was.name)?
-    let kept: Result<(), app.call.Fault> = try { if v.decoy { v.forget_backup(); v.save()? } else { v.new_keys_boxed(app.stored.copy_share(s.alone.stored.share)?, v.roster.clone(), [], false, s.alone.sealed_code, s.now)? } }
+    let kept: Result<(), app.call.Fault> = try { if v.decoy { v.new_key_in_decoy(s.now)? } else { v.new_keys_boxed(app.stored.copy_share(s.alone.stored.share)?, v.roster.clone(), [], false, s.alone.sealed_code, s.now)? } }
     if kept is .Err(_) {
         v.end()
         s.system.keys.renew = .Some(Renew { name: vault.text.own(was.name), key: std.mem.replace(mut was.key, 0) })
@@ -177,7 +177,6 @@ pub fn commit_new_keys(mut s: app.App) needs { app.device.Disk, app.device.Keys,
         return
     }
     let decoy = v.decoy
-    if !decoy { s.main_code = false }
     let removing = s.system.keys.removing
     if removing != 0 { cosigner_gone(mut s, removing, decoy) }
     let share = if decoy { std.mem.replace(mut was.key, 0) } else { std.mem.replace(mut s.alone.code, 0) }
@@ -390,7 +389,7 @@ pub fn keys_section(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         if one { app.row_button(s, mut v, "new", "Make a new key", .Link, can_change(s), c, .System { msg: .NewKeys }) }
         else { app.row_button(s, mut v, "export", "Export emergency key", .Link, can_change(s), c, .System { msg: .KeyForm }) }
     }
-    app.footer(mut v, "keys why", if one { s.t(if s.open.stored.picture_only() { "For when a copy of your picture is lost. The new one replaces it." } else { "Your code stops working on this device." }) } else { s.t(if s.open.stored.roster.len() == 2 { "For when one of your devices is lost. Needs both devices." }
+    app.footer(mut v, "keys why", if one { s.t(if s.open.stored.no_code() { "For when a copy of your picture is lost. The new one replaces it." } else { "Your code stops working on this device." }) } else { s.t(if s.open.stored.roster.len() == 2 { "For when one of your devices is lost. Needs both devices." }
         else { "For when two of your devices are lost. Needs all three devices." }) }, c)
 }
 

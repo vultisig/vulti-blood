@@ -885,7 +885,7 @@ pub fn drop_answer(move a: Answer) {
 
 /// The vault was opened, or its entries changed: automatic backup waits a moment, so that a run of changes is one write.
 pub fn filled(mut s: app.App) {
-    if !s.alone_here() || s.sharing.auto_on { return }
+    if !s.alone_here() || s.sharing.auto_on || s.open.stored.boxes_lost { return }
     let k = app.backup.kept(s.open.stored)
     if k.auto.is_some() && (s.sharing.auto_failed || app.backup.changed(k, s.open.contents.entries)) { s.sharing.auto_at = .Some(s.now + AUTO_AFTER) }
 }

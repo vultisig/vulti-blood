@@ -876,12 +876,12 @@ fn key_open_actions(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if !s.incoming.file.is_empty() && s.incoming.devices > 1 {
         say_button(s, mut v, "owner", "Use an original device", .Quiet, !s.is_reading(), c, .BackupAction { action: .Owner })
     }
-    let lost = "Lost your key? Use your code"
+    let lost = "Have a code? Use it"
     if phone && (scaled || width < app.look.WIDE || v.measure_text(s.t("Cancel"), app.look.font(15.0, ui.FACE_MEDIUM)) > width) {
         v.col("back", ui.Box { w: .Fixed { pt: width } }) { mut v => scan_action(s, mut v, c, "cancel", "Cancel", true, .Done) }
     } else { say_button(s, mut v, "cancel", "Cancel", .Secondary, true, c, .Done) }
-    // A vault without a code has nothing else to open it with.
-    if !s.incoming.file.is_empty() || !s.main_code { return }
+    // Always, also for a vault that has no code: a line that went away would tell the vault from its decoy.
+    if !s.incoming.file.is_empty() { return }
     if phone && (s.words.os == .Android || scaled || width < app.look.WIDE || v.measure_text(s.t(lost), app.look.font(app.look.BODY, ui.FACE_MEDIUM)) > width) {
         v.col("recovery", ui.Box { w: .Fixed { pt: width } }) { mut v => scan_action(s, mut v, c, "lost", lost, true, .Scan) }
     } else { say_button(s, mut v, "lost", lost, .Quiet, true, c, .Scan) }
@@ -937,6 +937,14 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         .EmergencyKey => draw_code(s, mut v, c),
         .EmergencyPicture => draw_picture(s, mut v, c),
         .CheckKey { code } => if s.sharing.restoring is .Some(r) { draw_other_key(s, mut v, r, code, c) } else if s.sharing.replacing is .Some(name) { draw_replace_key(s, mut v, name, code, c) } else { draw_check(s, mut v, code, c) },
+        .KeepBackup if s.open.stored.boxes_lost => page(s, mut v, 28.0) { mut v =>
+            // An older version has written the slot. No backup is made until there is a new key.
+            app.look.badged(mut v, "key.fill", s.t("Make a new key"), s.t("This vault's backups no longer open with your picture. An older version of Vulti changed the vault. Make a new key now, then a new backup."), c)
+            v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                say_button(s, mut v, "new", "Make a new key", .Primary, app.system.can_change(s), c, .System { msg: .NewKeys })
+                say_button(s, mut v, "later", "Later", .Quiet, true, c, .NotNow)
+            }
+        },
         .KeepBackup => page(s, mut v, 20.0) { mut v =>
             let writing = s.sharing.auto_on || s.sharing.auto_at.is_some()
             let on = !s.sharing.busy && !writing && !s.saving()
