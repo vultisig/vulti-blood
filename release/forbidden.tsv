@@ -48,4 +48,7 @@ windows	drop.png	a file in the app's folder taken as dropped (the secure session
 all	Vulti Blood Lab	a lab's name	session A
 all	Lab  \xc2\xb7	the lab label	ios/ui_shell/main.m:359
 all	com.vulti.blood.screens	a lab's browser host	blood/ui_app/core/own_name.blood:15
+all	org.vulti.blood.try	the second trial set's identifier (VB_TRIAL=try)	release/names.py
+all	com.vulti.blood.try	the second trial set's browser host	release/names.py
+all	Vulti Blood Try	the second trial set's name	release/names.py
 reviewed	Blood experiment	the helpers' word for themselves	blood/helpers/mcp/main.blood:14; blood/helpers/native_host/main.blood:14
