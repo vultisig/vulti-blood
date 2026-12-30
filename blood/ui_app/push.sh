@@ -83,6 +83,12 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     "$here/../../checks/walks/gate.sh" "$ws.steps" > "$out.steps" 2>&1 & steps=$!
     good=1
     (cd "$ws" && env ${db_app:+BLOOD_DB="$db_app"} blood build app.main -o "$ws/built") || { echo "push: it does not build; nothing is pushed" >&2; good=0; }
+    # What compiles beside the debug build is waited for BEFORE the tests begin: tests that wait on clocks ran out of time with four compilers beside them
+    # (one of 27 s under a limit of 30, in 3 of 4 runs on 2026-12-30). On cores that are busy either way it costs nothing; with everything cached, a minute.
+    wait $mac || { cat "$out" >&2; echo "push: the Mac's part does not compile; nothing is pushed" >&2; good=0; }
+    wait $steps || { cat "$out.steps" >&2; echo "push: the walks (checks/walks/gate.sh); nothing is pushed" >&2; good=0; }
+    wait $autofill || { cat "$out.fill" >&2; echo "push: AutoFill's library ($fill) fails; nothing is pushed" >&2; good=0; }
+    if [ -n "$next" ]; then wait $next || { good=0; echo "push: Blood 0.0.25 (next.sh); nothing is pushed" >&2; }; cat "$out.next" >&2; fi
     # Two and three devices, as programs of their own: on 2026-12-27 a fault of theirs that no test here has was pushed. Then on their folder, whether the disk
     # tells a session of the vault from one of its decoy (ui_secure/app/onlooker.py; with one device, a minute and a half: slow.sh has both).
     rm -rf "$ws.devices"; walks=
@@ -90,10 +96,6 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     if [ $good = 1 ] && [ -z "$short" ]; then (cd "$ws" && env ${db_app:+BLOOD_DB="$db_app"} blood test app --skip-tag slow --slowest 6 < /dev/null) || { echo "push: not all green; nothing is pushed" >&2; good=0; }; fi
     if [ $good = 1 ] && [ -n "$short" ]; then some || { echo "push: the two together are not green; nothing is pushed" >&2; good=0; }; fi
     if [ -n "$walks" ]; then wait $walks || { cat "$out.devices" >&2; echo "push: two or three devices fail (devices.sh), or the disk tells the vault from its decoy (onlooker.py); nothing is pushed" >&2; good=0; }; fi
-    wait $mac || { cat "$out" >&2; echo "push: the Mac's part does not compile; nothing is pushed" >&2; good=0; }
-    wait $steps || { cat "$out.steps" >&2; echo "push: the walks (checks/walks/gate.sh); nothing is pushed" >&2; good=0; }
-    wait $autofill || { cat "$out.fill" >&2; echo "push: AutoFill's library ($fill) fails; nothing is pushed" >&2; good=0; }
-    if [ -n "$next" ]; then wait $next || { good=0; echo "push: Blood 0.0.25 (next.sh); nothing is pushed" >&2; }; cat "$out.next" >&2; fi
     rm -rf "$ws.mac" "$ws.steps" "$ws.fill" "$ws.next" "$ws.next.said"
     [ $good = 1 ] || exit 1
     tested=$now; commit=$(git -C "$root" rev-parse HEAD)
