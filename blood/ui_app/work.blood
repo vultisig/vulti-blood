@@ -352,7 +352,10 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             if went is .Err(e) {
                 // Some of it may be gone: the locked home says what is still here, and the alert that it failed.
                 s.close()
+                let had = s.has_main
                 s.has_main = app.stored.has_main()
+                // It is no vault any more, whatever of it could not be taken away: Get finds nothing of it.
+                if had && !s.has_main { app.quick.erase() }
                 s.main_one = app.stored.main_one_device()
                 s.rest()
                 fail e.clone()

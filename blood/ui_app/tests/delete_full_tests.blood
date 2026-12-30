@@ -1,0 +1,26 @@
+/// Delete vault while the disk takes nothing more: removing still goes, writing does not.
+namespace app.delete_full_tests
+const T0: u64 = 1766700000
+layer Brim(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Disk {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(files) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(files) } { app.device.Disk.checked_remove(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(files) } { app.device.Disk.read(name) } }
+    fn write(_name: str, _bytes: [u8]) -> bool { false }
+    fn remove(name: str) { provide { app.device.Memory(files) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn changed(name: str) -> u64 { provide { app.device.Memory(files) } { app.device.Disk.changed(name) } }
+}
+test "Delete vault on a full disk: what the person deleted cannot be opened, and is not offered either" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, code) = provide { app.Inline(b.waiting) } { app.saves_tests.vault()? }
+        let slot = app.stored.file_of(w.s.open.stored.slot)?
+        app.call.end(code)
+        provide { Brim(b.files) } { provide { app.Inline(b.waiting) } { w.s.todo.push(.DeleteVault); w.settle() } }
+        let (key, main) = (app.device.Disk.read(slot).is_some(), app.device.Disk.read(app.stored.MAIN).is_some())
+        std.sys.Stdio.eprintln("the key's file there: $key; the vault there: $main; Get's store there: ${app.device.Disk.read(app.quick.STORE).is_some()}; open ${w.s.open.there()}; offered: ${w.s.has_main}; said: '${w.s.error}'")
+        w.s.close()
+        assert key == main
+    }
+}

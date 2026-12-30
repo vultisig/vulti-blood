@@ -46,6 +46,8 @@ struct Ended { end: app.fill.End, coded: Option<(str, str)> }
 
 /// The files that the app and this share, by the app's own disk, of which this has the group's side alone. A piece of a code that is left is told to the app at once.
 layer Files(move folder: app.places.Home): app.device.Disk needs { Mac, std.sys.Fs, std.os.Libc, ui_shell.times.Times } {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.places.Selected(folder.clone()) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.places.Selected(folder.clone()) } { app.device.Disk.checked_remove(name) } }
     fn read(name: str) -> Option<Vec<u8>> { provide { app.places.Selected(folder.clone()) } { app.device.Disk.read(name) } }
     fn write(name: str, bytes: [u8]) -> bool {
         let ok = provide { app.places.Selected(folder.clone()) } { app.device.Disk.write(name, bytes) }
