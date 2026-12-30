@@ -265,8 +265,8 @@ fn World.look(mut w: World, i: u64, step: [str]) -> Option<str> {
     // The rules of forms, Copy, lists and files. Not where a write was refused and the person was told.
     if !w.devs[i].loose {
         let last = w.devs[i].last.clone()
-        // An import of codes says how many logins it changed or made.
-        if a_codes(step) && w.single() && !opened && !w.devs[i].noted { if w.devs[i].w.s.items.codes.done is .Some(n) { let k: u64 = 0; for f in now { if has(last, f.id) is .Some(j) { if last[j].sum != f.sum { k += 1 } } else { k += 1 } }; if k != n { return .Some("${letter(i)}: Import codes says $n, and $k came in") } } }
+        // An import of codes says how many logins it changed or made. What the other of two people saved can come in with the same reading: that is not its doing.
+        if a_codes(step) && w.single() && !opened && !w.devs[i].noted { if w.devs[i].w.s.items.codes.done is .Some(n) { let k: u64 = 0; for f in now { if has(last, f.id) is .Some(j) { if last[j].sum != f.sum { k += 1 } } else if !(w.apart && w.knows(1 - i, f.password)) { k += 1 } }; if k != n { return .Some("${letter(i)}: Import codes says $n, and $k came in") } } }
         for x in [if !w.single() { Option<str>.None } else { w.devs[i].placed() }, if opened || !w.single() || w.devs[i].noted { Option<str>.None } else { w.devs[i].saved_as_typed(w.devs[i].form, last) }, w.devs[i].shown_wrong(step), w.devs[i].list_wrong(), if w.single() { w.devs[i].blobs_wrong() } else { .None }] { if x is .Some(t) { return .Some("${letter(i)}: $t") } }
     }
     w.devs[i].form = Form {}
@@ -368,11 +368,12 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
         "open" => { if w.devs[i].holds() { return "the worker is held" }; w.devs[i].act(step, if i < w.codes.len() { w.codes[i].clone() } else { "" }, w.net, w.dice) }
         "add" => {
             let locked = !w.devs[i].w.s.open.there()
-            let well = w.devs[i].trouble().0 == GOOD
+            // One write that is to fail may be another one: whether it is kept is looked at after.
+            let well = w.devs[i].trouble().0 != DEAD
             let member = w.devs[i].w.s.sharing.ship.is_some()
             if w.apart && !at(step, 3).is_empty() { w.knew.push((i, at(step, 3))) }
             let r = w.devs[i].act(step, "", w.net, w.dice)
-            if w.apart && locked && well && w.devs[i].trouble().0 == GOOD && w.devs[i].keeps(at(step, 1), at(step, 3)) { w.typed.push((i, at(step, 1), at(step, 2), at(step, 3))) }
+            if w.apart && locked && well && w.devs[i].trouble().0 != DEAD && w.devs[i].keeps(at(step, 1), at(step, 3)) { w.typed.push((i, at(step, 1), at(step, 2), at(step, 3))) }
             // Told in the same moment that it is a member no more: what it kept for them is gone from it, this one too.
             let out = w.apart && member && w.devs[i].w.s.sharing.ship.is_none()
             // Said to be saved: from then on it is owed.
