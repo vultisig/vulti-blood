@@ -192,6 +192,10 @@ fn menu_row(s: App, mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.loo
         v.button_box("do", said, .Fill, .Fill, st, msg.clone())
         row_commands(mut v, s.words.os, of, s.w / 2.0, s.h / 3.0)
         if s.words.os.desktop() { v.on_input { move e => file_event(move e, of, s.items.file_revision) } }
+        else if s.words.os == .Android {
+            // Keep touch, scrolling and drag on their original mobile paths.
+            v.on_input { move e => if e.kind is .Key { .. } { file_event(move e, of, s.items.file_revision) } else { .Pass } }
+        }
         if of is .Entry { id } {
             v.on_drag { e => match e.kind {
                 .Move => if pulled(e) { .Some(Msg.Items { msg: .Row { msg: .Carry { id: id.clone(), x: e.x, y: e.y } } }) } else { .None }

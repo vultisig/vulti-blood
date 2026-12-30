@@ -168,7 +168,7 @@ fn keyboard_add(mut w: app.walk.Walk, first: str) {
 
 fn keyboard_files(mut w: app.walk.Walk) {
     let original = w.s.words.os
-    for os in [app.os.Os.Linux, .Windows] {
+    for os in [app.os.Os.Linux, .Windows, .Android] {
         w.s.words.os = os
         w.draw()
         let folder = ui.Id.none()
