@@ -9,7 +9,7 @@ for x in "$O/Vulti.exe" "$D/vulti.exe"; do powershell -NoProfile -c "New-NetFire
 msi() { msiexec "$1" "$(cygpath -w "$2")" /qn /norestart; }
 hosts() { for b in 'Google\Chrome' 'Microsoft\Edge' 'BraveSoftware\Brave-Browser' Mozilla; do reg query "HKCU\\Software\\$b\\NativeMessagingHosts" /s 2>/dev/null; done; }
 # All that is the released app's: its files, its store, its entries in the registry, its shortcuts.
-theirs() { (cd "$L" && find ProgramsVulti Vulti -type f -print0 | sort -z | xargs -0 sha256sum); hosts | grep -v blood; reg query 'HKCU\Software\Classes\vulti' /s 2>/dev/null; reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall' /s 2>/dev/null | tr -d '\r' | grep -iE 'Vulti' | grep -v Blood
+theirs() { (cd "$L" && find ProgramsVulti Vulti -type f -print0 | sort -z | xargs -0 sha256sum); hosts | grep -v blood; reg query 'HKCU\Software\Classes\vulti' /s 2>/dev/null; reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall' /s 2>/dev/null | tr -d '\r' | awk '/^HKEY/ { ours = tolower($0) ~ /blood/ } !ours' | grep -i vulti
     find "$APPDATA/Microsoft/Windows/Start Menu" "$USERPROFILE/Desktop" -name '*Vulti*' ! -name '*Blood*' | sort; }
 ours_off() { if [ "$1" = exe ]; then "$D/uninstall.exe" /S; for _ in $(seq 20); do reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\org.vulti.blood' > /dev/null 2>&1 || break; sleep 1; done; else msi /x "$p/release-setup.msi"; fi; }
 ours_on() { if [ "$1" = exe ]; then "$p/release-setup.exe" /S; else msi /i "$p/release-setup.msi"; fi; }
@@ -25,7 +25,7 @@ ours_on exe; echo "| | Released 26.9 | Blood |"; echo "|---|--:|--:|"
 echo "| Installer (EXE), bytes | $(stat -c %s "${old%.msi}.exe" 2>/dev/null || echo -) | $(stat -c %s "$p/release-setup.exe") |"; echo "| Installer (MSI), bytes | $(stat -c %s "$old") | $(stat -c %s "$p/release-setup.msi") |"
 echo "| Installed, MB | $(du -sb "$O" | awk '{printf "%.1f", $1 / 1048576}') | $(du -sb "$D" | awk '{printf "%.1f", $1 / 1048576}') |"
 for i in 1 2 3 4 5; do for w in old new; do if [ $w = old ]; then rm -rf "${L:?}/Vulti"; "$p/begin.exe" 125,90,27 "$(cygpath -w "$O/Vulti.exe")"; else rm -rf "${L:?}/$N"; "$p/begin.exe" red "$(cygpath -w "$D/vulti.exe")"; fi | tr -d '\r' >> "$t/$w"; done; done
-python3 - "$t/old" "$t/new" <<'P'
+python3 - "$(cygpath -m "$t/old")" "$(cygpath -m "$t/new")" <<'P'
 import statistics as st, sys
 a, b = [[[float(x) for x in l.split()] for l in open(f)] for f in sys.argv[1:]]
 for i, what in enumerate(["Until the first screen's button is painted, ms", "Processor time in the first 8 s, ms", "Processor time in 5 s at rest, ms", "Private memory, MB", "Private working set, MB", "Threads woken in 5 s at rest, locked"]):
