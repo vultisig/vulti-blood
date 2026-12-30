@@ -4,6 +4,7 @@
     walk.py [-p PACKAGE] [-d DEVICE] [--shots FOLDER] SCRIPT | -      one step a line, `#` begins a remark
 
     tap TEXT            presses the first enabled element of that text; `tap TEXT ~2` the second
+    tap TEX*            one whose text begins so
     hold TEXT           presses it for 700 ms
     at X Y              presses there, for what is not the app's own (Android's choosers)
     field TEXT = VALUE  puts the keys into a field, empties it and types (letters, digits and space; nothing secret but test data)
@@ -28,6 +29,7 @@ ap.add_argument("-d", default=os.environ.get("ANDROID_SERIAL", ""))
 ap.add_argument("--shots", default="")
 ap.add_argument("--online", action="store_true", help="another app than ours: no local-only is looked for")
 ap.add_argument("--activity", default="com.vulti.blood.Main")
+ap.add_argument("-v", action="store_true", help="says each step as it is done")
 ap.add_argument("script")
 o = ap.parse_args()
 ADB = [os.environ.get("ADB", "adb")] + (["-s", o.d] if o.d else [])
@@ -44,7 +46,7 @@ class Seen:
         g = lambda k: html.unescape((re.search(rf' {k}="([^"]*)"', node) or [0, ""])[1])
         s.text, s.name, s.kind, s.on, s.focused = g("text"), g("content-desc"), g("class").split(".")[-1], g("enabled") == "true", g("focused") == "true"
         s.box = tuple(map(int, re.findall(r"\d+", g("bounds")))) or (0, 0, 0, 0)
-    def says(s, t): return t in (s.name, s.text)
+    def says(s, t): return t in (s.name, s.text) if not t.endswith("*") else s.name.startswith(t[:-1]) or s.text.startswith(t[:-1])
     def mid(s): return (s.box[0] + s.box[2]) // 2, (s.box[1] + s.box[3]) // 2
 
 
@@ -79,7 +81,7 @@ def press(n, ms=0):
     time.sleep(1)
 
 
-done = 0
+done, began = 0, time.time()
 for line_no, line in enumerate((sys.stdin if o.script == "-" else open(o.script)).read().splitlines(), 1):
     line = line.split("#")[0].strip()
     if not line: continue
@@ -125,4 +127,5 @@ for line_no, line in enumerate((sys.stdin if o.script == "-" else open(o.script)
         continue
     else: fail("no such step")
     done += 1
+    if o.v: print(f"{time.time() - began:6.0f} {line}", flush=True)
 print(f"walk: {done} steps, every one as asked")
