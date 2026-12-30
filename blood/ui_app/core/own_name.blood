@@ -38,6 +38,10 @@ pub fn group(named: Option<str>) -> str {
 /// above: in another app's bundle it would change that app's.
 pub fn may_start(id: Option<str>) -> bool { if id is .Some(i) { i == ID } else { false } }
 
+/// The Lab's identity on a Mac, whose app must have its group and moves its earlier folder into it at the start (mac/ui-shell/keys/TestGroup.h).
+/// A release build has none (release/names.py): its group is used when the bundle names one, as for every other identity.
+pub const LAB: str = "org.vulti.blood.lab"
+
 /// The one identity whose windows may be pictured: the isolated Mac restore rehearsal's. A release build has none (release/names.py).
 pub const PICTURED: str = "org.vulti.blood.restoremac"
 

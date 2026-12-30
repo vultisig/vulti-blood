@@ -26,7 +26,7 @@ name, ident, host = env("VULTI_APP_NAME", "the name people see"), env("VULTI_BUN
 for v in (name, ident, host):
     if re.search(r'["\\$\n]', v): sys.exit(f"release: {v!r} cannot be a name")
 team = env("VULTI_TEAM", "the Apple team") if "TEAM" in re.findall(r'(?m)^pub const (\w+): str', (app / "core/own_name.blood").read_text()) and (os.environ.get("VB_FOR") or os.uname().sysname) in ("ios", "macos", "Darwin") else ""
-want = {"TEAM": team, "NAME": name, "ID": ident, "SHARED": f"{ident}.shared", "SAFARI": f"{ident}.safari", "ACCOUNTS": f"/Users/Shared/{name}", "HOST": host, "PICTURED": "",
+want = {"TEAM": team, "NAME": name, "ID": ident, "SHARED": f"{ident}.shared", "SAFARI": f"{ident}.safari", "ACCOUNTS": f"/Users/Shared/{name}", "HOST": host, "PICTURED": "", "LAB": "",
         "PHONE_ID": ident, "PHONE_GROUP": f"group.{ident}.shared", "PHONE_SHARED": f"{ident}.shared"}
 p = app / "core/own_name.blood"; t = p.read_text()
 for k, v in want.items():

@@ -105,7 +105,7 @@ fn on_threads(mut r: ui.app.Runner<Win, Msg>, own: str, bell: Option<ui_shell.be
 // Render the first page in the same window as the vault. No device, host,
 // network or worker providers exist until the person chooses Continue.
 fn ready_home(own: str, group: str) -> Option<app.places.Home> needs { objc.Runtime, ui_shell.app.Mac, std.sys.Fs } {
-    if app.own_name.ID == "org.vulti.blood.lab" && (group.is_empty() || !ui_shell.app.prepare_group()) { return .None }
+    if app.own_name.ID == app.own_name.LAB && (group.is_empty() || !ui_shell.app.prepare_group()) { return .None }
     if group.is_empty() { return .Some(app.places.Home { own: own.clone(), group: "" }) }
     app.places.select_home(own, group)
 }
