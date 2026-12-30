@@ -5,6 +5,16 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..
 . "$here/toolkit.sh"
+# BSD sed requires a suffix. BSD patch rejects some exact hunks that
+# have context only at the end. Apply these overlays with Git on macOS.
+edit() { sed -i.was "$1" "$2" && rm "$2.was"; }
+overlay() {
+    if [ "$(uname -s)" = Darwin ]; then
+        (cd "$1" && GIT_CEILING_DIRECTORIES="$(dirname "$PWD")" git apply --unidiff-zero -p1 "$2")
+    else
+        patch -d "$1" -p1 -s -F0 < "$2"
+    fi
+}
 VB_FOR=android "$root/blood/ui_app/workspace.sh" "$to"; to=$(cd "$to" && pwd); ui=$to/pkg/ui
 if [ -n "${UI_TREE:-}" ]; then
     rm -rf "$ui"
@@ -13,7 +23,7 @@ if [ -n "${UI_TREE:-}" ]; then
         patch -s -d "$ui" -p1 < "$root/blood/ui_app/origin.patch"
     fi
 fi
-sed -i 's#"pkg/ui/app",#"pkg/ui/app", "pkg/ui/android",#' "$to/workspace.blood"
+edit 's#"pkg/ui/app",#"pkg/ui/app", "pkg/ui/android",#' "$to/workspace.blood"
 python3 - "$to/app/package.blood" "$here/package.blood" <<'P'
 import re, sys
 had = open(sys.argv[1]).read(); mine = open(sys.argv[2]).read()
@@ -23,10 +33,10 @@ open(sys.argv[1], "w").write(mine.replace("@DEPS@", deps).replace("@SYMBOLS@", s
 P
 # Shared screens with Android layout, touch targets and Back (decision 61).
 patch -d "$to/app" -p1 -s < "$here/phone.patch"
-patch -d "$to/app" -p1 -s -F0 < "$here/preview.patch"
-patch -d "$to/app" -p1 -s -F0 < "$here/preview-crawl.patch"
-patch -d "$to/app" -p1 -s -F0 < "$here/scan-paste.patch"
-patch -d "$to/app" -p1 -s -F0 < "$here/licence.patch"
+overlay "$to/app" "$here/preview.patch"
+overlay "$to/app" "$here/preview-crawl.patch"
+overlay "$to/app" "$here/scan-paste.patch"
+overlay "$to/app" "$here/licence.patch"
 cp "$here/preview.blood" "$here/paste.blood" "$here/licence.blood" "$to/app/screens/"
 # Keep the desktop menu and bundle language tests when replacing main. Their
 # declarations stay in a test file, outside Android's library.
@@ -34,18 +44,19 @@ cp "$here/preview.blood" "$here/paste.blood" "$here/licence.blood" "$to/app/scre
   sed -n '/^@derive.*pub enum Win /p; /^fn words()/,/^}/p; /^fn menus(/,/^}/p' "$to/app/main.blood"
 } > "$to/app/tests/desktop_main_tests.blood"
 cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/sheet_host.blood" "$to/app/"; cp "$here/phone.blood" "$here/this_os.blood" "$here/sheet.blood" "$here/sheet_scale.blood" "$here/passkeys.blood" "$to/app/core/"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
+# The scaled sheet controls apply after the other shared screen overlays.
+overlay "$to/app" "$here/sheet-actions.patch"
 # Android carries its own request ticket, never a macOS address.
-patch -d "$to" -p1 -s -F0 < "$here/page.patch"
-patch -d "$to" -p1 -s -F0 < "$here/photo.patch"
-patch -d "$to/app" -p1 -s -F0 < "$here/sheet-actions.patch"
-patch -d "$to/app" -p1 -s -F0 < "$here/file-actions.patch"
-patch -d "$to/app" -p1 -s -F0 < "$here/file-menu.patch"
-patch -d "$to/app" -p1 -s -F0 < "$here/folder-actions.patch"
-patch -d "$to/app" -p1 -s -F0 < "$here/item-camera.patch"
+overlay "$to" "$here/page.patch"
+overlay "$to" "$here/photo.patch"
+overlay "$to/app" "$here/file-actions.patch"
+overlay "$to/app" "$here/file-menu.patch"
+overlay "$to/app" "$here/folder-actions.patch"
+overlay "$to/app" "$here/item-camera.patch"
 cp "$here/item_camera.blood" "$here/photo.blood" "$here/file_actions.blood" "$to/app/screens/"
 cp "$here/tests/phone_actions_tests.blood" "$to/app/tests/"
 shell=$to/shell/ui_shell
-sed -i '/^pub struct Running { priv session:/s/ }$/, priv phone_ticket: u64 = 0 }/' "$shell/camera.blood"
+edit '/^pub struct Running { priv session:/s/ }$/, priv phone_ticket: u64 = 0 }/' "$shell/camera.blood"
 grep -q 'priv phone_ticket: u64' "$shell/camera.blood"
 cp "$here/camera_phone.blood" "$shell/"
 # These files contain only the inert handles used by the camera. Give them
@@ -59,5 +70,5 @@ cp "$here/phone.c" "$to/app/android/"
 # EMULATOR=1: also what an x86-64 emulator needs that translates arm64 code; emulator/f16.py puts it to use in the finished library.
 if [ "${EMULATOR:-0}" = 1 ]; then
     cp "$here/uname.c" "$here/emulator/f16.c" "$here/emulator/f16.S" "$to/app/android/"
-    sed -i 's#"android/phone.c"\]#"android/phone.c", "android/uname.c", "android/f16.c", "android/f16.S"]#' "$to/app/package.blood"
+    edit 's#"android/phone.c"\]#"android/phone.c", "android/uname.c", "android/f16.c", "android/f16.S"]#' "$to/app/package.blood"
 fi
