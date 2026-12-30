@@ -1,7 +1,8 @@
 """two.py <vulti-ui with apple.patch> <work folder> <version> <new folder>: two vaults, both on a released device (26.7 and later, its two homes) and both in the
 Blood app. Runs as move.py does. The released device makes both; the app is added to one, then to the other with "Add another vault", Scan. Then for each vault, by
 codes that either side shows: unlock, a login made on each side arrives on the other. Then one vault open on one side, the other on the other side: neither gets
-anything of the other's, and what was made meanwhile comes with that vault's next unlock. Then a code of the vault that is not in front is scanned.
+anything of the other's, and what was made meanwhile comes with that vault's next unlock. Then a code of the vault that is
+not in front is scanned: that one comes to the front and opens.
 At the end every login of each vault, both sides, is exactly what it must be."""
 import atexit, json, os, pathlib, re, subprocess, sys, time
 
@@ -113,13 +114,17 @@ for n in (0, 1):
     done(p, f"apart{n}")
     two("lock", m)
 
-# ---- a code of the vault that is not in front
-front(0)
-shown(1, "hostUnlock", "wrong")
-text = blood("b", ["wait\tlocked\t8", "press\tScan", "drop\twrong.png", "sleep\t12", "state", "tree", "lock", "sleep\t1"], "a code of the other vault")
-check("Not your vault" in text, "it says: Not your vault. (A released device looks in both of its vaults, and opens the one the code is for.)")
-print("      the released one:", two("end", 1))
-two("lock", 1)
+# ---- a code of the vault that is not in front: the app brings that one to the front and opens it, as a released device does
+for n in (1, 0):
+    front(1 - n)
+    shown(n, "hostUnlock", f"across{n}")
+    p = blood("b", ["wait\tlocked\t8", "press\tScan", f"drop\tacross{n}.png", "wait\tunlocked\t60"] + there(n) + login(n, f"app-across{n}") + LOCK, f"across{n}", wait=False)
+    check(two("end", n).startswith("Unlocked"), f"across{n}: the released device unlocked")
+    check(two("has", n, 40, made[n][-1][1]).startswith("yes"), f"across{n}: the app's login is on the released device")
+    done(p, f"across{n}")
+    right(n, f"across{n}")
+    check((home / "group/active-vault").read_text() == str(n), f"across{n}: the {NAMES[n]} is in front now")
+    two("lock", n)
 
 # ---- and all of it once more, with what was made apart
 unlock(0, "z0", True)

@@ -35,6 +35,12 @@ pub fn kept() -> Option<app.link.In> needs { app.device.Disk } {
     if number(m, "v") == 1 { .Some(m) } else { .None }
 }
 
+/// The kept roster has a device of this identity.
+pub fn knows(pin: [u8]) -> bool needs { app.device.Disk } {
+    let m = kept() ?? return false
+    try { for p in m.map("roster")? { if app.pair.same(p.1, pin) { return true } }; false } catch { app.call.Fault { .. } => false }
+}
+
 fn put(m: app.link.In) needs { app.device.Disk } { let _ = app.device.Disk.write(ROSTER, m.whole()) }
 
 /// The kept roster read, changed and written with nobody else between: AutoFill's extension writes it too. `f` says whether

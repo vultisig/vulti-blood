@@ -349,7 +349,8 @@ pub enum Then {
     /// Unlock: this device shows the code.
     ShowCode { name: str }
     /// Another device's code was scanned: its offer, where it is on the relay, the vault's name.
-    Answer { qr: str, route: str, name: str }
+    /// `sought`: how far the vault it is for was looked for (`App.answer_offer`).
+    Answer { qr: str, route: str, name: str, sought: app.Sought }
     /// "Get shared logins?"
     Shared { qr: str, route: str }
     System { then: app.system.Then }
@@ -362,7 +363,7 @@ pub fn drop_then(move t: Then) {
         .AddWithKey { key } => app.call.end(key),
         .System { then } => app.system.drop_then(move then),
         .Shared { qr, route } => { let (q, r) = (move qr, move route); std.text.zeroize(mut q); std.text.zeroize(mut r) }
-        .Answer { qr, route, name } => { let (q, r, n) = (move qr, move route, move name); std.text.zeroize(mut q); std.text.zeroize(mut r); std.text.zeroize(mut n) }
+        .Answer { qr, route, name, .. } => { let (q, r, n) = (move qr, move route, move name); std.text.zeroize(mut q); std.text.zeroize(mut r); std.text.zeroize(mut n) }
     }
 }
 

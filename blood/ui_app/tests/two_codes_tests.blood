@@ -1,0 +1,86 @@
+/// Two vaults on this device: a scanned code is for one of them, whichever is in front (`App.answer_offer`, `App.cross`).
+namespace app.places_tests
+
+const ONE: str = "first code test"
+const TWO: str = "other code test"
+const AT: u64 = 1766700000
+
+/// Both, in a flat home and one beside it. Each knows the device `friend` as its second one, but for those of `strange`, whose rosters have another.
+fn both_known(friend: [u8], strange: str) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    for name in [ONE, TWO] {
+        if name == TWO { assert app.device.Disk.vaults(.Begin { colour: 4 }).is_some() }
+        let f = app.stored.find(name)?
+        let a = app.keys.alone(name, f.slot, f.decoy_slot, AT)?
+        let made = a.commit(AT)?
+        a.end()
+        let who = friend.to_vec()
+        if name == strange { who[5] ^= 1 }
+        made.stored.roster.push((2, who.clone()))
+        made.stored.save()?
+        // The kept roster, which needs no key.
+        let m = app.beside.kept() ?? { assert false; return }
+        m.set("roster", std.bytes.of_str("{\"2\":\"${std.enc.base64_str(who, .Standard)}\"}"))
+        assert app.device.Disk.write(app.beside.ROSTER, m.whole())
+        made.end()
+    }
+    assert app.device.Disk.vaults(.Finish) is .Some(_) && app.device.Disk.vaults(.Status) == .Some(app.device.VaultInfo { active: 4, other: 1 })
+}
+
+test "a code of the vault that is not in front brings that one to the front and goes on there; the name says which, then the roster; none is brought for a stranger's" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
+        let other = app.core_tests.soft_of(9)?
+        let friend = provide { app.device.Software(other) } { app.device.Keys.identity() }
+        // Whose roster does not know the device; the name in the code; the vault in front by its colour at the end (4: the second); whether it goes there before the person is asked; the device it finds.
+        for (strange, name, front, at_once, peer) in [
+            ("", ONE, 1u8, false, 2u8), ("", TWO, 4, false, 2),
+            // No vault's name: a decoy, of the one in front, for both know the device.
+            ("", "a name of none", 4, false, 0),
+            // Only the other one knows it: there at once, and asked there alone.
+            (TWO, ONE, 1, true, 2), (TWO, "a name of none", 1, true, 0),
+            // The name goes before the roster.
+            (ONE, ONE, 1, false, 0), (ONE, TWO, 4, false, 2)
+        ] {
+            let b = app.items_tests.bench()?
+            defer b.end()
+            two() { own, group => provide { app.device.Guarded(b.keys), app.host.Quiet } {
+                let base = app.places.select_home(own, group) ?? { assert false; return }
+                let routes = std.sync.Shared.new_mutex<app.places.Mount>(app.places.Mount { active: base })
+                defer std.sync.Shared.release_mutex<app.places.Mount>(move routes)
+                provide { app.places.Mounted(routes) } {
+                    both_known(friend, strange)?
+                    let host = provide { app.device.Software(other), app.link.Wire(b.wire, "H") } { app.pair.offer(app.pair.UNLOCK, name)? }
+                    defer host.end()
+                    provide { app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(AT + 50), app.Inline(b.waiting) } {
+                        let s = app.App.new(app.words.Words.english())
+                        s.load()
+                        for _ in 0..4 { app.work(mut s) }
+                        assert s.screen == .Locked && s.vaults == (app.device.VaultInfo { active: 4, other: 1 })
+                        s.screen = .Scanning
+                        s.answer_code(host.qr)?
+                        assert (s.picker.request == .Switch) == at_once && (s.screen is .Working { .. }) != at_once
+                        for _ in 0..16 { app.work(mut s) }
+                        if s.vaults.active != front || s.flow.peer != peer { std.sys.Stdio.eprintln("$strange, $name: in front ${s.vaults.active}, found ${s.flow.peer}, ${s.screen.kind()}") }
+                        assert s.vaults.active == front && app.device.Disk.vaults(.Status) == .Some(s.vaults)
+                        assert s.flow.peer == peer && (s.screen is .Working { .. }) == (peer != 0)
+                        assert !s.picker.code.there() && s.picker.request == .Status && s.error.is_empty()
+                        s.end_app()
+                    }
+                }
+            } }?
+        }
+    } }
+}
+
+test "a code on its way to the other vault is let go, and that is said, where something holds this one in front" {
+    let s = app.App.new(app.words.Words.english())
+    s.has_main = true
+    s.vaults = app.device.VaultInfo { active: 1, other: 2 }
+    s.cross(app.Carried { qr: "a code", route: "a way", name: "a name", sought: .Named })
+    assert s.screen == .Locked && s.picker.request == .Switch && s.picker.code.there()
+    s.stay()
+    assert !s.picker.code.there() && s.picker.code.name.is_empty() && s.picker.request == .Status && s.error == app.NOT_CHANGED
+    // Never from "Add another vault", over an open vault, or for a code that sets up a new one.
+    assert s.may_cross(app.pair.UNLOCK) && s.may_cross(app.pair.ADD) && !s.may_cross(app.pair.PAIR)
+    s.vaults.pending = true
+    assert !s.may_cross(app.pair.UNLOCK)
+}

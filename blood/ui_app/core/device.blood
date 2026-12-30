@@ -13,6 +13,8 @@ pub struct Kept { home: u64, colour: str, mark: str, active: bool }
 pub service Disk {
     /// Supported by the app only. Extensions always keep their original binding.
     fn vaults(_action: VaultAction) -> Option<VaultInfo> { .None }
+    /// `read` in the vault that is not in front. None where there is none, or no such file.
+    fn read_other(_name: str) -> Option<Vec<u8>> { .None }
     fn read(name: str) -> Option<Vec<u8>>;
     /// Outer None is an I/O failure. Only a confirmed missing file is Some(None).
     fn checked_read(name: str) -> Option<Option<Vec<u8>>>;
@@ -279,6 +281,18 @@ pub fn Files.take(mut f: Files, name: str) -> Option<Vec<u8>> { let b = f.at.get
 /// Memory has no clock: a test says when a file was written.
 pub fn Files.written(mut f: Files, name: str, at: u64) { f.times.retain { x => x.0 != name }; f.times.push((name.clone(), at)) }
 pub fn Files.get(f: Files, name: str) -> Option<Vec<u8>> { f.at.get_cloned(name) }
+
+/// The other vault of this device, to look a scanned code's name up in it (`App.answer_offer`): nothing is written there.
+pub layer Other: Disk needs { Disk } {
+    fn read(name: str) -> Option<Vec<u8>> { Disk.read_other(name) }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { .Some(Disk.read_other(name)) }
+    fn checked_remove(_name: str) -> Option<bool> { .None }
+    fn write(_name: str, _bytes: [u8]) -> bool { false }
+    fn soon(_name: str, _bytes: [u8]) -> Option<bool> { .Some(false) }
+    fn remove(_name: str) { }
+    fn names(_folder: str) -> Vec<str> { [] }
+    fn changed(_name: str) -> u64 { 0 }
+}
 
 pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {
     fn checked_read(name: str) -> Option<Option<Vec<u8>>> {
