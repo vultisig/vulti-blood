@@ -25,4 +25,7 @@ mkdir -p "$out/xcode/words"
 cp "$here"/*.plist "$here"/*.entitlements "$here/project.yml" "$out/xcode/"
 python3 "$root/blood/i18n/pack.py" "$words" "$out/xcode/words.pack"
 cp "$words/en.json" "$out/xcode/words/"
+for f in "$root"/ios/ui_shell/watch/usage/*.strings; do
+    l=$out/xcode/usage/$(basename "$f" .strings).lproj; mkdir -p "$l"; cp "$f" "$l/InfoPlist.strings"
+done
 (cd "$out/xcode" && xcodegen generate)

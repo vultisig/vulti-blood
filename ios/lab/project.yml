@@ -19,9 +19,13 @@ targets:
       - path: ../source/mac/ui-shell/AppIcon.icon
       - path: ../source/mac/ui-shell/keys/DeviceKeys.swift
       - path: ../source/ios/ui_shell/main.m
+      - path: ../source/ios/ui_shell/WatchSeam.m
       - path: ../phone/pkg/ui/ios/BloodView.m
       - path: ../phone/pkg/ui/mac/metal_mac.m
       - path: ../source/ios/ui_shell/voice
+        buildPhase: resources
+      # Why it asks for the two radios of the watch, by language (project.sh).
+      - path: usage
         buildPhase: resources
     settings:
       base:
@@ -39,7 +43,7 @@ targets:
         GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) __STDC_WANT_LIB_EXT1__=1"
         CLANG_ENABLE_OBJC_ARC: YES
         HEADER_SEARCH_PATHS: "$(SRCROOT)/../phone $(SRCROOT)/../phone/pkg/ui/ios $(SRCROOT)/../phone/pkg/ui/mac $(SRCROOT)/../phone/pkg/ui"
-        OTHER_LDFLAGS: "$(SRCROOT)/../phone/libapp.a -framework Security -framework LocalAuthentication -framework CryptoKit -framework UIKit -framework Foundation -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics -framework QuickLook -framework PhotosUI -framework AuthenticationServices -framework PDFKit -framework Vision -framework UserNotifications -framework AVFoundation -framework CoreMedia -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface"
+        OTHER_LDFLAGS: "$(SRCROOT)/../phone/libapp.a -framework Security -framework LocalAuthentication -framework CryptoKit -framework UIKit -framework Foundation -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics -framework QuickLook -framework PhotosUI -framework AuthenticationServices -framework PDFKit -framework Vision -framework UserNotifications -framework AVFoundation -framework CoreMedia -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -framework WatchConnectivity -framework CoreBluetooth -framework NearbyInteraction"
       # Both extensions use the embedded framework. The host links libapp.a.
     dependencies:
       - framework: ../ioext/Frameworks/VultiFill.framework

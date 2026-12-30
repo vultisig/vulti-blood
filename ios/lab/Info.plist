@@ -55,6 +55,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>MinimumOSVersion</key>
 	<string>17.4</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Vulti checks that your watch is near when it helps you unlock.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_vultiblood._tcp</string>
@@ -65,6 +67,8 @@
 	<string>Confirm your identity to unlock your test vault and approve protected actions.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Find other Vulti Blood devices on this Wi-Fi network for pairing and vault sync.</string>
+	<key>NSNearbyInteractionUsageDescription</key>
+	<string>Vulti measures how near your watch is, so it helps you unlock only when it's with you.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
