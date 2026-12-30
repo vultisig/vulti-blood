@@ -62,6 +62,25 @@ All are back at the relay after 15.5 s. The rest is QUIC's: after such a time it
 
 A silent relay connection is found by the ping after 15 s, as iroh does it; the app can shorten that with `changed`. TCP's own losses are made as stalls, for this machine's kernel cannot drop packets.
 
+**The app itself** (Linux, 0.0.23, no window, by `blood/ui_app/walk`; four real iroh-relays on this machine under the names of iroh's own, `pair.sh`):
+
+| | |
+|---|---|
+| fast tests of the app with iroh in it | 748 of 748 |
+| two of ours, iroh the only way | 185 of 185 lines |
+| the same with no way at all | 133 went well, 52 not |
+
+**The app and the released app's engine** (`released/pair.py`; vultisig/vulti at tag v26.9: its core, its Kotlin engine in a JVM with its own test's files and keys, its `vulti-net` with the change of `released.sh`). One is added to the other's vault, then two unlocks, each showing the code once, and in both a login made and changed on each side. The code goes over as the picture a person would scan.
+
+| ways | runs | checks | carried by |
+|---|---|---|---|
+| iroh; tailcat's relay is gone | 24, half with the vault made by each | 360 of 360 | iroh, all 48 unlocks |
+| both | 12, the same | 180 of 180 | iroh 11, tailcat 13 |
+| tailcat; ours has no iroh | 8, the vault theirs | 112 of 112 | tailcat, all 16 |
+| control: iroh wanted, ours has none | 1 | 12 fail | |
+
+With one relay process under all four names, about half of the runs over iroh failed: a connection came about and nothing followed. With four, as in the world, none in 24. The likely reason (READ, not traced) is that a relay gives a device's packets to its newest connection, and one device was there twice under two names. So earlier checks that used one relay under several names say less than they seem to. The released app's screens, its Swift engine, automatic sync between the two and any phone: not run.
+
 **The private key** (`secrets.py`): 3 copies in memory while a node runs, whatever was dialled or lost; none after it has ended, in 3 of 3 runs. Before, 2 stayed. An array given to a call leaves a copy on the caller's stack, so `iroh_app.start` takes a slice. So does `Second.start`; the road itself was not measured.
 
 ## Not as iroh
