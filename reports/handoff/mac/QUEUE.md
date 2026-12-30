@@ -1223,6 +1223,11 @@ signed app, unlocked: a site with a code; then the switch, Save, Lock, the same 
 look for it in the app. e) `reports/ext/mac.md`, rows 8 to 14. Writing the host file into Chrome's folder in the
 owner's real home is the owner's yes to you.
 
+**126. Release builds and the toolkit's test switches (2026-12-30).** For a release build only: a release build passes `-DUI_RELEASE` to the toolkit's hosts (toolkit `vulti/ui-0.0.27` from 263af0cc; wired on
+`vulti-wip/release-all` 3dbfcd13; it compiles the test switches and the hosts' test command line out):
+on the Mac `sh pkg/ui/release.sh set <the workspace's pkg/ui>` before the build and `sh pkg/ui/release.sh check <the program>`
+after; report both outputs. Goes with 124 and 112; after the pins move.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
