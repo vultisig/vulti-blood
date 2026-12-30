@@ -12,3 +12,5 @@ pub fn words() -> Option<str> needs { std.sys.Env } { std.sys.Env.var("VULTI_WOR
 pub fn language() -> Option<str> needs { std.sys.Env } { std.sys.Env.var("VULTI_LANGUAGE") }
 /// VULTI_DARK: the dark look whatever the system's is.
 pub fn dark() -> bool needs { std.sys.Env } { std.sys.Env.var("VULTI_DARK").is_some() }
+/// What builds of ours call their folder, the trials among them: a vault may lie in one that this build does not call its own (`app.places.strays_in`).
+pub fn folders() -> Vec<str> { ["Vulti Blood", "Vulti Blood Screens", "Vulti Blood Lab"] }
