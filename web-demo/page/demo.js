@@ -1,7 +1,7 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=3f9b461b'
-import { samples } from './samples.js?v=3f9b461b'
-import { programs } from './programs.js?v=3f9b461b'
+import { around } from './around.js?v=34a8d53d'
+import { samples } from './samples.js?v=34a8d53d'
+import { programs } from './programs.js?v=34a8d53d'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12 }
 
 const $ = id => document.getElementById(id)
@@ -53,7 +53,7 @@ function fresh(id) {
 async function open() {
   const mine = ++run
   try {
-    worker ||= new Worker('worker.js?v=3f9b461b', { type: 'module' })
+    worker ||= new Worker('worker.js?v=34a8d53d', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -820,6 +820,20 @@ function part(d, n) {
   if (e.tagName !== 'BUTTON') { if (n.role !== 5) e.removeAttribute('tabindex'); return e }
   const on = String(!!(n.flags & 5))
   e.type = 'button'; e.disabled = !!(n.flags & 8)
+  // The watch has no typing surface to receive Tab. Let its existing
+  // accessible buttons handle keys and outline the corresponding Blood box.
+  if (d.key === 'watch') {
+    e.tabIndex = 0
+    e.onfocus = () => {
+      const at = d.tree().nodes.find(x => x.id === n.id)
+      if (!at) return
+      const style = d.screen.style
+      style.setProperty('--watch-x', 100 * at.x / d.width + '%')
+      style.setProperty('--watch-y', 100 * at.y / d.height + '%')
+      style.setProperty('--watch-w', 100 * at.w / d.width + '%')
+      style.setProperty('--watch-h', 100 * at.h / d.height + '%')
+    }
+  }
   if (n.role === 9 || n.role === 65) { e.setAttribute('role', n.role === 9 ? 'switch' : 'checkbox'); e.setAttribute('aria-checked', String(!!(n.flags & 1))) }
   else if (n.role === 12) { e.setAttribute('role', 'radio'); e.setAttribute('aria-checked', on) }
   else if (n.role === 66 || n.flags & 16) e.setAttribute('aria-pressed', on)

@@ -109,6 +109,46 @@ async function byWatch(t) {
   check('confirmation, both results, cancel and explicit stop', true)
 }
 
+async function byWatchKeys({ p, until }) {
+  const group = p.locator('#watch .reader')
+  const tab = async (name, key = 'Tab') => {
+    await p.keyboard.press(key)
+    const focused = await group.evaluate(box => box.contains(document.activeElement) && document.activeElement.textContent)
+    check(key + ' reaches ' + name, focused === name, String(focused))
+    if (focused !== name) throw Error('Watch control unreachable by keyboard')
+    const outlined = await p.evaluate(() => {
+      const screen = document.querySelector('#watch .screen')
+      const ring = getComputedStyle(screen, '::after')
+      const node = demo.all.watch.tree().nodes.find(n => 'watch' + n.id === document.activeElement.dataset.node)
+      const z = screen.clientWidth / 198
+      return node && ring.content !== 'none' && parseFloat(ring.outlineWidth) >= 2 &&
+        [['left', node.x], ['top', node.y], ['width', node.w], ['height', node.h]].every(
+          ([field, value]) => Math.abs(parseFloat(ring[field]) - value * z) < 1)
+    })
+    check('focus follows the Blood control ' + name, !!outlined)
+  }
+  const press = async (key, next) => {
+    await p.keyboard.press(key)
+    await until('watch', next)
+    await p.waitForFunction(text => document.querySelector('#watch .reader').textContent.includes(text), next)
+  }
+  await p.evaluate(() => demo.all.watch.told(1))
+  await until('watch', 'Be a co-signer')
+  await group.getByRole('button', { name: 'Be a co-signer' }).waitFor({ state: 'attached' })
+  await group.focus()
+  await tab('Be a co-signer')
+  await press('Enter', 'Ready')
+  await tab('Stop being a co-signer')
+  await press('Space', 'Cancel')
+  await tab('Cancel')
+  await tab('Stop')
+  await tab('Cancel', 'Shift+Tab')
+  await press('Enter', 'Stop being a co-signer')
+  await tab('Stop being a co-signer')
+  await p.keyboard.press('Tab')
+  check('Tab leaves the watch', await group.evaluate(box => !box.contains(document.activeElement)))
+}
+
 async function byHand(t) {
   const { p, click, type, until, dev, shot } = t
   await shot('start')
@@ -429,6 +469,7 @@ const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('
   const all = [
     // The checked-in demo predates the single centered confirmation.
     ...process.env.WASM ? [() => visit(browser, base, 'watch', { ...wide, reducedMotion: 'reduce' }, byWatch)] : [],
+    ...process.env.WASM ? [() => visit(browser, base, 'watch-keys', { ...wide, reducedMotion: 'reduce' }, byWatchKeys)] : [],
     () => visit(browser, base, 'hand', { ...wide, colorScheme: 'light' }, byHand),
     () => visit(browser, base, 'guide-dark', { ...wide, colorScheme: 'dark', reducedMotion: 'reduce' }, guided),
     () => visit(browser, base, 'reader', { ...wide, reducedMotion: 'reduce' }, byReader),
