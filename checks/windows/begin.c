@@ -43,6 +43,8 @@ int main(int n, char **a) {
     int r = -1, g = 0, b = 0; if (strcmp(a[1], "red")) sscanf(a[1], "%d,%d,%d", &r, &g, &b);
     SetProcessDPIAware(); HDC s = GetDC(NULL), m = CreateCompatibleDC(s); int w = GetSystemMetrics(SM_CXSCREEN), h = GetSystemMetrics(SM_CYSCREEN); void *bits = NULL;
     BITMAPINFO i = { .bmiHeader = { sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB } }; HBITMAP d = CreateDIBSection(s, &i, DIB_RGB_COLORS, &bits, NULL, 0); if (!d) return 3; SelectObject(m, d);
+    // The window that this runs in goes down: it would lie over the app's.
+    HWND term = FindWindowW(L"CASCADIA_HOSTING_WINDOW_CLASS", NULL); if (term) ShowWindow(term, SW_MINIMIZE); if (GetConsoleWindow()) ShowWindow(GetConsoleWindow(), SW_MINIMIZE); Sleep(1000);
     HANDLE job = CreateJobObjectW(NULL, NULL); STARTUPINFOA si = { sizeof(si) }; PROCESS_INFORMATION p; char line[1024]; snprintf(line, sizeof line, "\"%s\"", a[2]);
     double t0 = now(), shown = -1; if (!CreateProcessA(NULL, line, NULL, NULL, FALSE, CREATE_SUSPENDED, NULL, NULL, &si, &p)) return 4;
     AssignProcessToJobObject(job, p.hProcess); ResumeThread(p.hThread);

@@ -10,7 +10,11 @@ Add-Type 'using System; using System.Runtime.InteropServices; public class U { [
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, System.Text.StringBuilder s, int n); delegate bool Each(IntPtr h, IntPtr l); [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, Each f, IntPtr l);
     static string Kind(IntPtr h) { var s = new System.Text.StringBuilder(64); GetClassNameW(h, s, 64); return s.ToString(); }
     // The field for a name in the window for a file is the one Edit that lies in a ComboBox and is seen; 1 is the button that goes on.
-    public static bool Name(IntPtr d, string path) { IntPtr f = IntPtr.Zero; EnumChildWindows(d, (h, l) => { if (f == IntPtr.Zero && Kind(h) == "Edit" && IsWindowVisible(h) && Kind(GetParent(h)) == "ComboBox") f = h; return true; }, IntPtr.Zero); if (f == IntPtr.Zero) return false; SendMessageW(f, 0x0C, IntPtr.Zero, path); return true; }
+    public static bool Name(IntPtr d, string path) { IntPtr f = IntPtr.Zero; EnumChildWindows(d, (h, l) => { if (f == IntPtr.Zero && Kind(h) == "Edit" && IsWindowVisible(h) && Kind(GetParent(h)) == "ComboBox") f = h; return true; }, IntPtr.Zero); if (f == IntPtr.Zero) return false; SendMessageW(f, 0xB1, IntPtr.Zero, (IntPtr)(-1)); SendMessageW(f, 0xC2, (IntPtr)1, path); return true; }
+    [DllImport("user32.dll")] static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, IntPtr l); [StructLayout(LayoutKind.Sequential)] public struct At { public int x, y; } [StructLayout(LayoutKind.Sequential)] public struct Box { public int l, t, r, b; }
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(At p); [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f); [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Box b);
+    // Whether nothing lies over the middle of the window; else the kind of what does.
+    public static string Over(IntPtr h) { Box b; GetWindowRect(h, out b); var o = GetAncestor(WindowFromPoint(new At { x = (b.l + b.r) / 2, y = (b.t + b.b) / 2 }), 2); return o == h ? "" : Kind(o); }
     public static void Go(IntPtr d) { PostMessageW(d, 0x111, (IntPtr)1, IntPtr.Zero); } }'
 $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.ControlType]; $all = [System.Windows.Automation.Condition]::TrueCondition; $below = [System.Windows.Automation.TreeScope]::Descendants
 $arm = (Get-CimInstance Win32_Processor | Select-Object -First 1).Architecture -eq 12   # the variable says what this shell is, not the machine
@@ -51,14 +55,18 @@ try {
     if ($kind -eq 'release') {
         $d = Dialog 20; if (-not $d) { Bad 'it does not say that Windows Hello is wanted' }
         $s = @($d.FindAll($below, $all) | ForEach-Object { $_.Current.Name }) -join ' '; if ($s -notmatch 'Windows Hello') { Bad "it says something else: $s" }; Ok 'with no Windows Hello it says how to set it up'
-        $script:p.Kill(); [void]$script:p.WaitForExit(5000); $n = @(Get-ChildItem "$env:LOCALAPPDATA\$((Get-Item (Split-Path $exe)).Name)" -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.DirectoryName -match 'slots' }).Count; if ($n) { Bad 'and yet it has made a vault' }; Ok 'and has made no vault'; "$script:good good, 0 bad"; exit 0
+        $script:p.Kill(); [void]$script:p.WaitForExit(5000); $n = @(Get-ChildItem "$env:LOCALAPPDATA\$((Get-Item (Split-Path $exe)).Name)" -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.DirectoryName -match 'slots' }).Count; if ($n) { Bad 'and yet it has made a vault' }; Ok 'and has made no vault'
+        # As a person starts it, by Explorer: its window comes to the front.
+        & explorer.exe $exe; $script:p = $null; for ($i = 0; $i -lt 60 -and -not $script:p; $i++) { Start-Sleep -Milliseconds 300; $script:p = Get-Process vulti -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1 }
+        if (-not $script:p) { "FAIL started by Explorer it has no window"; "$script:good good, 1 bad"; exit 1 }; Start-Sleep -Seconds 4; $o = [U]::Over($script:p.MainWindowHandle); if ($o -and -not $arm) { Bad "started by Explorer, something lies over it: $o" }; Ok "started by Explorer it is in front$(if ($o) { ', but for ' + $o })"; $script:p.Kill()
+        "$script:good good, 0 bad"; exit 0
     }
     Field 'Passphrase' $phrase; Field 'Repeat passphrase' $phrase; Press 'Make code'
     Press 'Save to Files' 60; File "$folder\code.png" 'the code is saved'; Press 'Next'
     $g = $null; for ($i = 0; $i -lt 50 -and -not $g; $i++) { Start-Sleep -Milliseconds 300; $g = @(All | Where-Object { $_.type -eq 'Button' -and $_.name -match ' picture 3$' })[0] }
     if (-not $g) { Bad 'no pictures to choose from' }; $g.e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Ok 'a picture is chosen'
     Press 'Save to Files' 60; File "$folder\picture.png" 'the picture key is saved'
-    foreach ($f in 'code', 'picture') { if ((Get-Item "$folder\$f.png").Length -gt 1000) { Ok "$f.png is a file" } else { Bad "$f.png is empty" } }
+    foreach ($f in 'code', 'picture') { if ((Test-Path "$folder\$f.png") -and (Get-Item "$folder\$f.png").Length -gt 1000) { Ok "$f.png is a file" } else { Bad "$f.png is not there, or empty" } }
     Press 'Create vault'; Press 'Not now' 40
     if (-not (Find 'Lock' 'Button' 30)) { Bad 'the new vault is not open' }; Ok 'the new vault is open'
     Press 'Add'; $m = Find 'Login' 'MenuItem' 5; if (-not $m) { $m = Find 'Login' 'Button' 2 }; if (-not $m) { Bad 'no menu of what can be added' }
