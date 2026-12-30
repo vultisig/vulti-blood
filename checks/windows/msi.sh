@@ -8,7 +8,7 @@ D="$L/Programs/$N" U=$(dirname "$(dirname "$L")"); menu="$U/AppData/Roaming/Micr
 [ ! -e "$D" ] && [ ! -e "$L/$N" ] || { echo "the app is here already: this test would take it off"; exit 2; }
 msi() { wine msiexec "$1" "$(at "$2")" /qn /norestart; }
 hosts() { local n=0; for b in 'Google\Chrome' 'BraveSoftware\Brave-Browser' 'Microsoft\Edge' Chromium Mozilla; do wine reg query "HKCU\\Software\\$b\\NativeMessagingHosts\\com.vulti.blood.screens.host" /ve > /dev/null && n=$((n + 1)); done; echo $n; }
-files="vulti.exe vulti-native-host.exe vulti-mcp.exe symbols.otf vulti.ico LICENSE.txt extension/manifest.json"
+files="vulti.exe vulti-native-host.exe vulti-mcp.exe symbols.otf vulti.ico LICENSE.txt NOTICE THIRD-PARTY-NOTICES.md extension/manifest.json"
 ok "a silent install ends well" msi /i "$old"
 for f in $files; do ok "$f is there" test -s "$D/$f"; done; ok "the Start menu has it" test -s "$menu"; ok "the desktop has it" test -s "$U/Desktop/$N.lnk"
 ok "the program runs from there: a walk with no script" wine "$(at "$D/vulti.exe")" walk "$(at "$P/w")"
