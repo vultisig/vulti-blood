@@ -1,0 +1,25 @@
+namespace app.ring_tests
+
+fn at(w: app.walk.Walk) -> str { if w.s.items.typing is .Some(n) { "$n" } else { "-" } }
+
+test "the field that has the keys is the one that is marked, whichever way they came to it" {
+    for os in [app.os.Os.Mac, .Android] {
+        let s = app.App.new(app.words.Words.english())
+        s.words.os = os
+        s.screen = .EmergencyOpen { code: true }
+        let w = app.walk.Walk.new(move s, "")
+        w.resize(400.0, 700.0)
+        w.send(.Now { at: 1 })
+        w.draw()
+        let said = at(w)
+        for field in [app.NAME, app.PHRASE, app.NAME] {
+            let r = w.scene.rect_of(w.s.field_id(field)) ?? ui.Rect.zero()
+            w.scene.input_with(mut w.s, .Down { x: r.x + 20.0, y: r.y + r.h / 2.0 }, app.draw, app.walk.on)
+            w.scene.input_with(mut w.s, .Up { x: r.x + 20.0, y: r.y + r.h / 2.0 }, app.draw, app.walk.on)
+            w.draw()
+            assert w.scene.focused() == w.s.field_id(field)
+            said.push(" ${at(w)}")
+        }
+        assert said == "${app.PHRASE} ${app.NAME} ${app.PHRASE} ${app.NAME}"
+    }
+}

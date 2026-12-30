@@ -28,7 +28,7 @@ ws = Path(sys.argv[1])
 system = "std.sys.Host, std.os.Libc, ui_shell.times.Times.Plain, StandIn, ListStandIn" if sys.argv[2] == "stand" else """std.os.Libc, std.sys.SystemFs, std.sys.Random.Live, objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool,
         ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.app.Mac, ui_shell.auth.La, ui_shell.notice.Sys, ui_shell.times.Sys, ui_shell.times.Times.Live, ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.listed.Kit, ui_shell.listed.List.Live,
         ui_keys.Swift, ui_keys.Keys.Live, Clock, Live"""
-for f, n in [("fill_ext", 5), ("fill_stock_mac", 2)]:
+for f, n in [("fill_ext", 7), ("fill_stock_mac", 2)]:
     f = ws / "app" / (f + ".blood")
     if not f.exists(): continue
     t = f.read_text()

@@ -177,10 +177,32 @@ address after 5 s: announced and found again on the new one.
 | Names for `IP_MULTICAST_IF`, `IP_MULTICAST_TTL` | constants of our own; macOS's are read, not run |
 | IPv6 multicast join; IPv6 in `local_addrs` | not done |
 
+## With the released app (2026-12-30)
+
+Our Linux app, no window, and the released engine of tag v26.9 with the released desktop app's own `Mdns.kt` over JmDNS 3.6.5, on two network
+namespaces with a cable between them (`checks/net/iroh/app/released/near.sh` and `pair.py`, on `vulti-wip/iroh-on`). One device added to the other's vault, then two
+unlocks, each showing the code once, with a login made and changed on each side; all over the local network.
+
+| | runs | checks |
+|---|---|---|
+| 47823 free on both | 6, half with the vault made by each | 84 of 84 |
+| 47823 taken on both | 6, the same | 96 of 96; nobody went to 47823 |
+| taken, our next code scanned 1 s and 10 s after it is up | 6 | 102 of 102 |
+| taken, scanned at once (some 0.1 s) after our last one closed | 3 | fails: refused at the last code's port |
+
+**The released engine follows the port that is announced, with one catch, which cost every second code of ours before.** JmDNS keeps a name for up to 10 s after
+its goodbye (its reaper's round). A name that comes back in that time with another port is written into its cache, but its `list()`, which the released finder asks, goes on
+giving the old port: for all the 30 s that were tried, where a person's next scan is refused. A released desktop host does not run into it, by luck: it holds its own old name for taken and
+becomes "Name (2)". So on another port than 47823 ours is announced as "Name (port)" (`road.blood`, `known_as`). With 47823 free nothing changes. The last row of the table
+is left, and a released host has it too (0.3 s after its next code: the old port; after 1 s the new one).
+
+A released person may see the port behind our device's name for the moment of connecting. Not run: Apple's and Android's finders (READ: they ask the system for the port at
+each connection), our app as built for them and for Windows, automatic sync between the two by this way.
+
 ## Seen in JmDNS
 
 - It reports an automatic-sync host as resolved once before its TXT record is in, so for a moment as a code host. `Mdns.kt` is not harmed: its sync browser
-  waits for `auto=1`. Its code finder uses `list()`, which was right in every run.
+  waits for `auto=1`. Its code finder uses `list()`, which was right in every run then; not when a name comes back with another port (above).
 - On loopback one JmDNS does not tell of another JmDNS's goodbye, with no Blood running either. The Blood heard the same goodbyes. Cause not looked for.
 
 ## Downloads

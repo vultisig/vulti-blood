@@ -24,6 +24,11 @@ if [ -n "${UI_TREE:-}" ]; then
     fi
 fi
 edit 's#"pkg/ui/app",#"pkg/ui/app", "pkg/ui/android",#' "$to/workspace.blood"
+# From 0.0.27 on the Android toolkit's tests read XML.
+if grep -Fq 'Dep { name: "xml" }' "$ui/android/package.blood"; then
+    git -C "$BLOOD_SRC" archive "$UI_REV" pkg/xml | tar -xf - -C "$to"
+    edit 's#"pkg/ui/android",#"pkg/ui/android", "pkg/xml",#' "$to/workspace.blood"
+fi
 python3 - "$to/app/package.blood" "$here/package.blood" <<'P'
 import re, sys
 had = open(sys.argv[1]).read(); mine = open(sys.argv[2]).read()
@@ -41,9 +46,9 @@ cp "$here/preview.blood" "$here/paste.blood" "$here/licence.blood" "$to/app/scre
 # Keep the desktop menu and bundle language tests when replacing main. Their
 # declarations stay in a test file, outside Android's library.
 { echo 'namespace app'
-  sed -n '/^@derive.*pub enum Win /p; /^fn words()/,/^}/p; /^fn menus(/,/^}/p' "$to/app/main.blood"
+  sed -n '/^@derive.*pub enum Win /p; /^const LEAST_[WH]: /p; /^fn main_window_kind(/,/^}/p; /^fn words()/,/^}/p; /^fn menus(/,/^}/p' "$to/app/main.blood"
 } > "$to/app/tests/desktop_main_tests.blood"
-cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/sheet_host.blood" "$to/app/"; cp "$here/phone.blood" "$here/this_os.blood" "$here/sheet.blood" "$here/sheet_scale.blood" "$here/passkeys.blood" "$to/app/core/"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
+cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/sheet_host.blood" "$here/reader.blood" "$to/app/"; cp "$here/phone.blood" "$here/this_os.blood" "$here/sheet.blood" "$here/sheet_scale.blood" "$here/passkeys.blood" "$to/app/core/"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 # The scaled sheet controls apply after the other shared screen overlays.
 overlay "$to/app" "$here/sheet-actions.patch"
 # Android carries its own request ticket, never a macOS address.

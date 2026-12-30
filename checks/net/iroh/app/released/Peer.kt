@@ -6,11 +6,11 @@ import java.util.concurrent.LinkedBlockingQueue
 object Peer {
     @JvmStatic fun main(args: Array<String>) {
         // The relay of tailcat that it would have measured as the nearest.
-        val region = Json.parse(java.io.File(args[0]).readText()) as Map<*, *>
-        for ((n, v) in listOf("relay" to region, "relayAt" to System.currentTimeMillis())) Tailcat::class.java.getDeclaredField(n).also { it.isAccessible = true }.set(Tailcat, v)
+        if (!NEAR) { val region = Json.parse(java.io.File(args[0]).readText()) as Map<*, *>
+        for ((n, v) in listOf("relay" to region, "relayAt" to System.currentTimeMillis())) Tailcat::class.java.getDeclaredField(n).also { it.isAccessible = true }.set(Tailcat, v) }
         Tailnet.testAddresses = emptyList()
         Iroh.off = false
-        val d = Device("Released", LocalNet(), 60_000, EngineConfig(bindAddress = java.net.InetAddress.getLoopbackAddress()))
+        val d = Device("Released", LocalNet(), 60_000, if (NEAR) EngineConfig(tailcat = false) else EngineConfig(bindAddress = java.net.InetAddress.getLoopbackAddress()))
         println("open tailcat=${Tailcat.available} iroh=${Iroh.available}")
         var out = LinkedBlockingQueue<Outcome>()
         while (true) {
@@ -33,6 +33,8 @@ object Peer {
                 "count" -> "${d.entries().size}"
                 "linked" -> "${d.link?.linked}"
                 "lock" -> { d.lock(); "locked" }
+                // What its own search finds now.
+                "look" -> com.vulti.desktop.core.JmdnsHubFinder(300, 300).find().joinToString(" ") { "${it.name}@${it.address}" }
                 "counts" -> NetTrial.line(NetTrial.Way.IROH) + "; " + NetTrial.line(NetTrial.Way.TAILCAT)
                 else -> "?"
             } } catch (e: Throwable) { "threw $e" })

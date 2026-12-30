@@ -98,7 +98,9 @@ enum Span { App }
 enum Job { AutofillSettings }
 @derive(Eq) enum OS { Android, Ios, Mac, Linux, Windows }
 @derive(Eq) enum Screen { Locked, Unlocked }
-@derive(Eq) enum Page { Settings, Other }
+@derive(Eq) enum Section { Fill, Other }
+@derive(Eq) enum Sub { Preferences { section: Section } }
+@derive(Eq) enum Page { System { page: Sub }, Other }
 @derive(Eq) enum Sheet { None, Other }
 struct Words { os: OS = .Android }
 struct System { browsers: app.system.Browsers = app.system.Browsers {} }
@@ -109,7 +111,7 @@ struct Eye {}
 fn Eye.sheet(_e: Eye) -> Option<u64> { .None }
 struct Items { rows: Rows = Rows {}, eye: Eye = Eye {} }
 pub struct App {
-    screen: Screen = .Unlocked, path: Vec<Page> = [.Settings], sheet: Sheet = .None
+    screen: Screen = .Unlocked, path: Vec<Page> = [.System { page: .Preferences { section: .Fill } }], sheet: Sheet = .None
     window: bool = true, big: bool = false, menu: u8 = 0, error: str = ""
     system: System = System {}, words: Words = Words {}, open: Open = Open {}, items: Items = Items {}
     last_ask: u64 = 2, opened_n: u64 = 8, sent: Wanted = .System { wanted: .Nothing }

@@ -1,0 +1,49 @@
+/// The cases of the released app's PlatformConstructionTest and NativeHostTest, with our names.
+namespace app.browsers_linux_tests
+
+const HELPER: str = "/opt/vulti-blood/bin/vulti-native-host"
+const MANIFEST: str = r#"{"manifest_version": 3, "name": "Vulti", "key": "AAECAwQFBgcICQoLDA0ODw==", "background": {"service_worker": "background.js"}}"#
+
+fn text(path: str) -> str needs { std.sys.Fs } { try { std.sys.Fs.read_text(path)? } catch { _ => "" } }
+
+test "the extension's host is told to the browsers that are here, and to no other" { provide { std.sys.Host, std.os.Libc } {
+    let dir = std.r#test.TempDir.with_prefix("browsers")?
+    defer dir.close_quiet()
+    let home = "${dir.path()}/it's home"
+    let (own, from) = ("$home/.local/share/vulti-blood", "${dir.path()}/extension")
+    let w = app.browsers_linux.Where { home: home.clone(), config: "$home/.config" }
+    let host = "${app.own_name.HOST}.json"
+    for d in [own.clone(), from.clone()] { std.sys.Fs.make_dir_all(d)? }
+    std.sys.Fs.write("$from/manifest.json", std.bytes.of_str(MANIFEST))?
+    std.sys.Fs.write("$from/background.js", std.bytes.of_str("one"))?
+    // Nothing has run here: the extension is there to be loaded, and no browser's folder is made.
+    assert !app.browsers_linux.install(w, from, own, HELPER) && std.sys.Fs.exists("$own/Vulti Extension/manifest.json")? && std.sys.Fs.exists("$own/Vulti Extension (Firefox)/manifest.json")?
+    assert !std.sys.Fs.exists("$home/.config")? && !std.sys.Fs.exists("$home/.mozilla")? && !std.sys.Fs.exists("$home/.var")?
+    for b in ui_shell.open.BROWSERS { assert !app.browsers_linux.has(w, b.id) }
+    // Chrome and a Flatpak's Edge. A link to a folder is none.
+    for d in ["$home/.config/google-chrome", "$home/.var/app/com.microsoft.Edge/config/microsoft-edge", "$home/.config/BraveSoftware"] { std.sys.Fs.make_dir_all(d)? }
+    std.sys.Fs.symlink("$home/.config/google-chrome", "$home/.config/BraveSoftware/Brave-Browser")?
+    let _ = app.browsers_linux.install(w, from, own, HELPER)
+    let id = app.extension.chrome_id(std.bytes.of_str(MANIFEST)) ?? ""
+    let c = text("$home/.config/google-chrome/NativeMessagingHosts/$host")
+    assert c.contains("\"allowed_origins\": [\"chrome-extension://$id/\"]") && c.contains("\"path\": \"$HELPER\"") && c.contains("\"name\": \"${app.own_name.HOST}\"")
+    let flat = "$home/.var/app/com.microsoft.Edge/data/vulti-blood/vulti-native-host"
+    assert text("$home/.var/app/com.microsoft.Edge/config/microsoft-edge/NativeMessagingHosts/$host").contains("\"path\": \"$flat\"")
+    assert text(flat).ends_with("\nexec flatpak-spawn --host '$HELPER' \"$$@\"\n") && std.sys.Fs.lstat(flat)?.mode & 0o777 == 0o700
+    assert std.sys.Fs.list("$home/.config/google-chrome")?.len() == 1
+    for (b, here) in [("com.google.Chrome", true), ("com.microsoft.edgemac", true), ("com.brave.Browser", false), ("org.chromium.Chromium", false), ("org.mozilla.firefox", false), ("company.thebrowser.Browser", false)] { assert app.browsers_linux.has(w, b) == here }
+    // Firefox with its profiles in the configuration alone is left: ~/.mozilla would make it look there.
+    std.sys.Fs.make_dir_all("$home/.config/mozilla/firefox")?
+    std.sys.Fs.make_dir_all("$home/snap/firefox/common")?
+    let _ = app.browsers_linux.install(w, from, own, HELPER)
+    assert !app.browsers_linux.has(w, "org.mozilla.firefox") && !std.sys.Fs.exists("$home/.mozilla")?
+    std.sys.Fs.make_dir_all("$home/.mozilla/firefox")?
+    // An older extension is replaced, and an older program in a manifest too.
+    std.sys.Fs.write("$from/background.js", std.bytes.of_str("two"))?
+    assert app.browsers_linux.install(w, from, own, "/opt/it's/vulti-native-host") && !app.browsers_linux.install(w, from, own, "/opt/it's/vulti-native-host")
+    let f = text("$home/.mozilla/native-messaging-hosts/$host")
+    assert app.browsers_linux.has(w, "org.mozilla.firefox") && f.contains("\"allowed_extensions\": [\"vulti-blood@vulti.app\"]") && f.contains("\"path\": \"/opt/it's/vulti-native-host\"")
+    assert text("$home/.config/google-chrome/NativeMessagingHosts/$host").contains("/opt/it's/") && text(flat).contains("--host '/opt/it'\\''s/vulti-native-host' ")
+    // Without a home, a program or the extension: nothing.
+    assert !app.browsers_linux.install(app.browsers_linux.Where { home: "", config: "/.config" }, from, own, HELPER) && !app.browsers_linux.install(w, from, own, "") && !app.browsers_linux.install(w, "${dir.path()}/none", own, HELPER)
+} }

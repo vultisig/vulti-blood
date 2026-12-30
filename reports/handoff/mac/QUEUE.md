@@ -1193,6 +1193,49 @@ folder, app group, keychain service and access group names, extension ids, host 
 names only, no contents), and the same list for a build of main; and the names the earlier agent's packaging
 patch sets (its diff of names only: no keys, no profiles). Putting 4420 back on a device is the owner's word to you.
 
+**main is green 658cd59e (2026-12-30, the gate session; Linux x86-64, Blood 0.0.23, libLLVM 20.1; no Mac, iPhone,
+Android or Windows was run by it).** Fast 787 of 787; slow 14 of 14; onlooker 0 of 7,720 values; files_tell 0;
+walk 489 lines, 0 wrong; steps 114, 0 places; never.py good; release gate 0 of 40 marks. Known red on it:
+`verification/check-evidence.py` (old pins; mended by the next batch). Commits on main after it (the iPhone
+packaging 4bccc3d4 among them) are not covered by this line. "pins moved" is still to come.
+
+**124. A release program reads no switch that writes out (2026-12-30; the secure session).** After 115 and 117.
+Branch `vulti-wip/review-secure` at 64b42c742 or later (a small start-up routine in every release build of the app
+and both helpers removes the runtime's profile and debug variables before the runtime looks; proven on Linux
+alone). On a RELEASE build of the Mac app from that commit: `python3 release/switches.py <the program that ships> x`,
+and the same for `vulti-mcp` and `vulti-native-host`: each must say 0 bytes. On a TEST build, with `--must-write`:
+more than 0. Report the three lines of each, and the tools as entry 119 asks. Trial names; nothing installed over
+`org.vulti.blood`.
+
+**125. Brave again, after your 115 (2026-12-30; the extensions session's answers and text).** Of your five: (1) no
+host file with no vault: a real fault, mended. (2) Brave's folder: 26.9 writes Chrome's folder always and Brave's
+own when Brave is there; so do we, and Brave finds it in Chrome's: nothing to mend (your hand-placed file in
+Brave's folder alone was why the helper did not start). (3) The code: locked, a code is filled only for a login
+with "Code on one device" on, as the released app; the switch counts only after Save. (4) "ok":false there reads
+what the test's own app writes down, and the signed app writes nothing: look in the app. (5) The 16 agent and
+sign-up failures were the check's mode without messages (now says "not judged"); s050 s053 s062 s075 signed in
+and were miscounted (rule mended). Now, at `vulti-wip/ext-brave` 50d77dc56 or later, trial names (nothing over
+`org.vulti.blood`): a) `bundle.sh` with `--extension blood/ext/browser`. Start it once with NO vault, in a made-up
+home: both extension folders and the host files in Chrome's and Brave's folders must be there. b)
+`checks/ext/chrome/build.sh`, then `run.py` in Brave WITHOUT `--direct`, all 174 sites with `--jobs 2`, then
+`--locked`; it needs a clone of vultisig/vulti at v26.9. Shields on, then off for whatever failed. c) With the
+signed app, unlocked: a site with a code; then the switch, Save, Lock, the same site. d) Save a typed login, then
+look for it in the app. e) `reports/ext/mac.md`, rows 8 to 14. Writing the host file into Chrome's folder in the
+owner's real home is the owner's yes to you.
+
+**126. Release builds and the toolkit's test switches (2026-12-30).** For a release build only: a release build passes `-DUI_RELEASE` to the toolkit's hosts (toolkit `vulti/ui-0.0.27` from 263af0cc; wired on
+`vulti-wip/release-all` 3dbfcd13; it compiles the test switches and the hosts' test command line out):
+on the Mac `sh pkg/ui/release.sh set <the workspace's pkg/ui>` before the build and `sh pkg/ui/release.sh check <the program>`
+after; report both outputs. Goes with 124 and 112; after the pins move.
+
+**117, APK ready (2026-12-30).** Not in the repository (the push of packages was refused; nobody goes round that):
+the owner has `vulti-blood-arm64.apk` and its README as files in the Android session's conversation and hands them
+to you. SHA-256 2c101cc7b3574247941f00573d4e79b182a6abd9c6bec3fbdd1babfa18cf9dba, 14,989,687 bytes; check it before
+`adb install`. Id `org.vulti.blood.try`, "Vulti Blood Try", debuggable, throwaway key: it installs BESIDE
+`org.vulti.blood` and replaces nothing. Never started on arm64 by us. Look at: open, close Help: the rings make a
+quarter turn over about two and a half seconds, then rest; another app and back: again. Record the screen
+(`adb shell screenrecord`), and `dumpsys gfxinfo org.vulti.blood.try` after; then a new test vault as far as it goes.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

@@ -57,7 +57,12 @@ enum { NSUTF8StringEncoding = 4 };
 typedef NSObject *dispatch_queue_t; enum { QOS_CLASS_USER_INITIATED = 0x19 };
 dispatch_queue_t dispatch_get_global_queue(long, unsigned long); dispatch_queue_t dispatch_get_main_queue(void); void dispatch_async(dispatch_queue_t, void (^)(void));
 
+typedef NSString *NSAppearanceName;
+extern NSAppearanceName const NSAppearanceNameAqua, NSAppearanceNameDarkAqua;
+@interface NSAppearance : NSObject - (NSAppearanceName)bestMatchFromAppearancesWithNames:(NSArray<NSAppearanceName> *)n; @end
 @interface NSColor : NSObject
++ (NSColor *)colorWithSRGBRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a;
++ (NSColor *)colorWithName:(NSString *)n dynamicProvider:(NSColor * (^)(NSAppearance *))p;
 @property (class, readonly) NSColor *labelColor, *secondaryLabelColor, *systemOrangeColor, *systemRedColor, *systemBlueColor, *controlAccentColor;
 @end
 typedef NSString *NSFontTextStyle; extern NSFontTextStyle const NSFontTextStyleCaption1, NSFontTextStyleCallout, NSFontTextStyleTitle3, NSFontTextStyleBody, NSFontTextStyleHeadline;

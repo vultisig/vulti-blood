@@ -38,7 +38,8 @@ const HERE: i64 = 8
 const GONE: i64 = -1
 
 /// `folder`: the group's, where the app keeps what it shares.
-struct Panel { flow: app.fill.Flow, folder: app.places.Home }
+/// `hold`: while it is up the app brings no other vault forward (`FrontHolds`).
+struct Panel { flow: app.fill.Flow, folder: app.places.Home, hold: str }
 struct Work { task: app.fill.Task, words: app.words.Words, folder: app.places.Home }
 struct Ended { end: app.fill.End, coded: Option<(str, str)> }
 
@@ -132,18 +133,21 @@ pub fn vulti_fill_open(kind: i32, site: [u8], rp_id: [u8], user_name: [u8], user
     }
     let table = app.words.Words.read(text(language), words) ?? app.words.Words.english()
     let f = app.fill.Flow.open(move ask, move table)
-    let (key, selected) = provide { SYSTEM } { (Mac.public(), app.places.select_home("", text(folder))) }
+    let (key, selected, hold) = provide { SYSTEM } { let h = app.places.select_home("", text(folder)); let mark = provide { key_shares.Os, key_shares.System } { held(h) }; (Mac.public(), h, mark) }
     // Without the key or the group's folder there is nothing to look in, and the panel says that there is no vault: as the Swift, whose `quick` is nil then.
     if key.is_empty() || selected.is_none() { f.begun = true }
-    match move std.hot.try_box_new_shared<Panel>(Panel { flow: move f, folder: selected ?? app.places.Home { own: "", group: "" } }) { .Ok(h) => h, .Err(_) => 0 }
+    match move std.hot.try_box_new_shared<Panel>(Panel { flow: move f, folder: selected ?? app.places.Home { own: "", group: "" }, hold }) { .Ok(h) => h, .Err(_) => 0 }
 }
+/// "": this device never had two vaults.
+fn held(h: Option<app.places.Home>) -> str needs { std.sys.Fs, std.os.Libc, key_shares.Vc } { if h is .Some(x) { x.hold(app.ssh.uuid()) } else { "" } }
 
-/// `what`: `app.fill.TYPE` (`text` is all that stands in the field), another message, or 0: a turn, right after `open` and every 400 ms while it WAITS.
+/// `what`: `app.fill.TYPE` (`text` is all that stands in the field), another message, or 0: a turn, right after `open` and every 400 ms while it WAITS;
+/// and twice a minute while the person is asked, which keeps the app from bringing the other vault forward.
 @export("vulti_fill_tell")
 pub fn vulti_fill_tell(h: u64, what: i32, i: u64, typed: [u8]) -> i64 {
     let .Some(p) = std.hot.try_box_take<Panel>(h) else { return GONE }
     let now = provide { std.sys.Clock.Live } { seconds() }
-    provide { SYSTEM } { provide { Files(p.folder.clone()), Shown, Limit, key_shares.Os, key_shares.System } {
+    provide { SYSTEM } { app.places.hold_on(p.hold, now.to_i64()); provide { Files(p.folder.clone()), Shown, Limit, key_shares.Os, key_shares.System } {
         if what == app.fill.TYPE { if p.flow.end.is_none() { p.flow.typed.set(text(typed)) } }
         else if app.fill.msg_of(what, i) is .Some(m) { app.fill.on(mut p.flow, move m, now) }
         app.fill.turn(mut p.flow, now)
@@ -188,6 +192,9 @@ pub fn vulti_fill_run(work: u64) -> u64 {
     let check = std.sync.Shared.new_mutex<u64>(0)
     defer std.sync.Shared.release_mutex<u64>(move check)
     let got = provide { SYSTEM } {
+        // One of the check's own: the panel's may be older than a hold counts.
+        let hold = provide { key_shares.Os, key_shares.System } { held(.Some(folder.clone())) }
+        defer app.places.let_go(hold)
         let got = provide { Files(folder), Quick(check), key_shares.Os, key_shares.System } { app.fill.run(move task, words, now) }
         // The check ends with the lookup it was for.
         let under = std.sync.Shared.with_mutex<u64, u64>(check, |mut c: u64| -> u64 { c })
@@ -266,7 +273,7 @@ pub fn vulti_fill_forget(n: u64) -> i64 {
 
 @export("vulti_fill_close")
 pub fn vulti_fill_close(h: u64) -> i64 {
-    if std.hot.try_box_into_inner<Panel>(h) is .Some(p) { let x = p; x.flow.wipe(); HERE } else { GONE }
+    if std.hot.try_box_into_inner<Panel>(h) is .Some(p) { let x = p; x.flow.wipe(); provide { SYSTEM } { app.places.let_go(x.hold) }; HERE } else { GONE }
 }
 
 /// Which of the app's languages the person has: `preferred` is macOS's list, best first, a line for each (`Words.pick`, Words.swift:62). Into `out`,
@@ -276,6 +283,19 @@ pub fn vulti_fill_language(preferred: [u8], mut out: [u8]) -> i64 {
     let l = std.bytes.of_str(app.words.pick(text(preferred)))
     if l.len() > out.len() { return GONE }
     std.slice.copy_bytes(mut out, l).to_i64()
+}
+
+/// The colour of the vault in front, on light and on dark (`HomeColour.accent`, HomeMark.swift): the light one's red, green and blue in the bits from 24 up, the
+/// dark one's under them. Bit 48: a warning is in it too, since orange would read as the gold vault's. GONE: there is no vault, and the system's own colour stays.
+@export("vulti_fill_tint")
+pub fn vulti_fill_tint(folder: [u8]) -> i64 {
+    let name = provide { SYSTEM } { let h = app.places.select_home("", text(folder)) ?? { return GONE }; if Mac.public().is_empty() { return GONE }; h.colour_name() }
+    let colours: Vec<(str, i64, i64)> = [("gold", 0x7D581D, 0xE9C088), ("teal", 0x206967, 0x69D8D4), ("blue", 0x2A5FA5, 0xADC9EE), ("violet", 0x753EC9, 0xD2BEF0)
+        ("magenta", 0xA13183, 0xECB7DE), ("red", 0xA93830, 0xEEBAB7), ("green", 0x246C33, 0x80DA92), ("grey", 0x5C5F66, 0xC5C7CB)]
+    for (n, light, dark) in colours {
+        if n == name { let both: i64 = light * 0x1000000 + dark; return if n == "gold" { both } else { both + 0x1000000000000 } }
+    }
+    GONE
 }
 fn seconds() -> u64 needs { std.sys.Clock } { (std.sys.Clock.wall().ns / 1000000000).to_u64() }
 fn text(b: [u8]) -> str { std.text.from_utf8_lossy(b) }
