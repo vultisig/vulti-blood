@@ -97,9 +97,9 @@ vb_built_with() {
     echo "commit=$(git -C "$vb_root" rev-parse HEAD)"
     echo "version=$VB_VERSION build=$VB_BUILD kind=$VB_KIND"
     [ -z "$b" ] || echo "blood=$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 "$b" --version) sha256=$(sha256sum < "$(readlink -f "$b")" | cut -c1-64)"
-    echo "libllvm=${BLOOD_LIBLLVM:-the machine's newest} sha256=$([ -f "${BLOOD_LIBLLVM:-/nonexistent}" ] && sha256sum < "$BLOOD_LIBLLVM" | cut -c1-64)"
-    echo "release_cc=${BLOOD_RELEASE_CC:-the compiler's own choice}"
-    echo "cc=${BLOOD_CC:-the machine's} $( (${BLOOD_CC:-cc} --version 2> /dev/null || true) | head -1)"
+    echo "libllvm=${BLOOD_LIBLLVM:-the newest of this machine} sha256=$([ -f "${BLOOD_LIBLLVM:-/nonexistent}" ] && sha256sum < "$BLOOD_LIBLLVM" | cut -c1-64)"
+    echo "release_cc=${BLOOD_RELEASE_CC:-what the compiler chooses}"
+    echo "cc=${BLOOD_CC:-what this machine has} $( (${BLOOD_CC:-cc} --version 2> /dev/null || true) | head -1)"
     echo "clang=$( ($VB_PIN_CLANG --version 2> /dev/null || true) | head -1)"
     echo "lld=$( ($VB_PIN_LLD --version 2> /dev/null || true) | head -1)"
 }
