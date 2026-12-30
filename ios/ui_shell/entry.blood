@@ -56,7 +56,7 @@ struct Drive { routes: std.sync.Shared<std.sync.Mutex<app.places.Mount>>, desk: 
 
 /// Jobs till there will be none. As on the desktop, a job asks nothing of the system. The disk has a thread of its own (`app.patient`): a task beside this
 /// one, as in `serve_with`, puts the wait for a job into a scope, and in a library that a host calls such a wait wakes fifty times a second.
-fn hand(move a: Hand) needs { std.sys.Fs, std.sys.Random, std.sys.Threads, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os } {
+fn hand(move a: Hand) needs { std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Threads, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os } {
     let Hand { routes, late, keys, jobs, answers, bell } = move a
     let desk = std.sync.Shared.new<app.patient.Desk>(app.patient.Desk.new())
     match move std.sys.Thread.spawn(Drive { routes: routes.share(), desk: desk.share(), late: late.share() }, std.sys.Thread.Options { name: .Some("vulti-disk") }, { move d => drive(move d) }) {
@@ -74,7 +74,7 @@ fn hand(move a: Hand) needs { std.sys.Fs, std.sys.Random, std.sys.Threads, std.o
     std.sync.Shared.release_mutex<app.patient.Late>(move late); std.sync.Shared.release_mutex<app.device.Soft>(move keys)
     let_go(move jobs, move answers)
 }
-fn drive(move a: Drive) needs { std.sys.Fs, std.os.Libc } {
+fn drive(move a: Drive) needs { std.sys.Fs, std.sys.Clock, std.os.Libc } {
     provide { ui_shell.times.Times.Plain, app.places.Mounted(a.routes) } { a.desk.with({ d => app.patient.serve(d, a.late) }) }
     driven(move a)
 }
