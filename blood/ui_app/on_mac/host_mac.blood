@@ -31,6 +31,7 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
     std.sys.Fs, std.os.Libc, ui_shell.jobs.Entry, ui_shell.wait.Dispatch, ui_shell.cf.Sys, ui_shell.auth.La, ui_shell.camera.Av, ui.MacUnsafeHost, ui_shell.iphone.Kit, ui_shell.show.Kit, objc.Runtime, objc.ClassRuntime, std.Unsafe, ui_shell.open.Elsewhere, ui_shell.words.Words, ui_shell.words.Calendar, ui_shell.reminder.Notices,
     ui_shell.settings.Sys, ui_shell.login_item.Sm, ui_shell.app.Mac, ui_shell.exchange.Kit, ui_shell.keychain.Items, Clock
 } {
+    fn pairing_display(on: bool) { ui_shell.app.pairing_display(on) }
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         // None: macOS has no memory for it, and its bytes are wiped there.
         let .Some(t) = ui_shell.jobs.start_with(move job, bell) else { return 0 }

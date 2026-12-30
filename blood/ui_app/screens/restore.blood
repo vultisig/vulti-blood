@@ -97,6 +97,7 @@ fn App.pair_recovered(mut s: App, move alone: app.keys.Alone, move file: Vec<u8>
     let key = std.mem.replace(mut x.code, 0)
     let a = app.adding.host_with_key(move stored, key, decoy, app.link.Link.name())?
     a.recovering = true
+    a.continue_three = s.incoming.devices == 3
     s.incoming.file = move file
     s.wants_third = s.incoming.devices == 3
     s.sharing.adding = move a

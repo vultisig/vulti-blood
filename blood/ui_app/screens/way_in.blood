@@ -60,6 +60,7 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("mid", s.home_box()) { mut v =>
         brand(s, mut v, c)
         v.spacer("top", .Fixed { pt: 1.0 }, .Fill)
+        if gets { sync_files_line(s, mut v, c) }
         if gets { v.col("block", ui.Box { gap: 12.0, align: .Center }) { mut v => get_field(s, mut v, c) } }
         v.spacer("under", .Fixed { pt: 1.0 }, .Fill)
         app.system.taken_line(s, mut v, c)

@@ -1539,6 +1539,24 @@ pub fn App.check_idle(mut s: App, idle: u64) {
 }
 
 /// A pair, a share or a sync that is not over: it ends by itself.
+// Keep visible pairing sessions awake, even before the first connection.
+// A linked vault doing ordinary background sync is not a pairing session.
+fn App.pairing_display(s: App) -> bool {
+    s.in_flow() || s.incoming.pairing || transfer_screen(s.screen) || s.transferring()
+}
+
+fn transfer_screen(screen: Screen) -> bool {
+    match screen {
+        .Scanning | .Hosting | .Sharing { screen: .SetupCode { .. } } |
+        .Sharing { screen: .Joining { .. } } | .Sharing { screen: .AddCode } |
+        .Sharing { screen: .Adding } | .Sharing { screen: .RootAsk } |
+        .Sharing { screen: .RefreshAsk { .. } } | .Sharing { screen: .ShareCode } |
+        .Sharing { screen: .ShareAsk { .. } } | .Sharing { screen: .Share } |
+        .Sharing { screen: .ShareFiles { .. } } | .System { screen: .KeyCode } => true
+        _ => false
+    }
+}
+
 fn App.in_flow(s: App) -> bool { (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.system.export.on() || s.sharing.share.on() || s.sharing.joining.on() }
 
 /// Nothing is revealed any more.
