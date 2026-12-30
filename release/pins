@@ -14,13 +14,11 @@ BLOOD_REPO=https://github.com/vultisig/blood
 # Empty, a release build that is not a rehearsal stops.
 BLOOD_COMPILER=565f42c7b3009970a736a6168a2c240641a4c5e0
 # vulti/ui-0.0.27: the toolkit, one for every platform
-# HELD, SUPERSEDED SOON (the coordinator, 2026-12-30 20:45): one more commit comes onto vulti/ui-0.0.27 (a memory mend), and it changes EVERY
-# platform's code: every platform rebuilds on the new head; no release is built twice on this one. Below: the last proposal.
-# Has UI_RELEASE (from 263af0cc) and both X11 mends; the suite on 2579547b was 2,479 of
-# 2,480 (the known #embed). Since 2579547b: one commit for Android alone (d8f45f35), then the X11 late-click mend and a README line (83bd1933).
-# For Windows, Apple and wasm the IR is identical all along (the hashes: reports/fork/move-0.0.27/toolkit.md), so what was built and tested on
-# 2579547b or d8f45f35 for those stays valid as evidence; Android counts from d8f45f35, Linux rebuilds on 83bd1933.
-BLOOD_UI=83bd1933d897c1dc4a97bee1396fb72a8d340b04
+# ANNOUNCED BY THE TOOLKIT SESSION (2026-12-30 21:26), AWAITING THE COORDINATOR'S WORD: 7877893d, two commits on 83bd1933 (the memory mend: a short
+# text that comes in one piece stays in no slot of the scene; pkg/ui/step.blood, slab/field.blood, view.blood, android/view.blood, ios/surface.blood,
+# and tests). Shared code: EVERY platform rebuilds on it; nothing built on 83bd1933 or before counts for the toolkit's part. Has UI_RELEASE (from
+# 263af0cc) and both X11 mends; the branch is closed. No suite count for this head is known to this file yet.
+BLOOD_UI=7877893dc797fd17790989e0188a7ae305290cde
 # upstream's release that builds the compiler (reports/fork/move-0.0.27/compiler.md)
 BLOOD_SEED_URL=https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
 BLOOD_SEED_SHA256=cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a
