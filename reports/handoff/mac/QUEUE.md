@@ -1255,6 +1255,14 @@ material); for the Mac app (`codesign -d --entitlements - <app>`, `defaults read
 128 first). On main now: the three sets of names, build 4421, the host file at every start (your 125 may run
 from main instead of the branch), the road that waits ("road-idle on main": your 127 may start).
 
+**130. Old and new together, on real devices (2026-12-30; from the upgrade session, after everything above).**
+`reports/upgrade/for-devices.md` on main has the steps: U1 (the Swift app's own folder opened by the Blood app), U2 (old and new on one network), U3 (two vaults and the
+extensions), U7 (the move into the app group), and U5 for the Pixel (the released app built under another id).
+Test vaults only; a scratch copy of the released app under its own id, never the released app itself; nothing over
+`org.vulti.blood` (the hold stands); the section "Taking over the real ids" is NOT for now. Linux showed: a 4420
+vault opens in place 24 of 24, across and back 27 of 27 for 26.6 to 26.9; none of it was run on a device. One
+report per entry.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
