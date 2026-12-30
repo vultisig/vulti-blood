@@ -28,7 +28,7 @@ for i in 1 2 3 4 5; do for w in old new; do if [ $w = old ]; then rm -rf "${L:?}
 python3 - "$t/old" "$t/new" <<'P'
 import statistics as st, sys
 a, b = [[[float(x) for x in l.split()] for l in open(f)] for f in sys.argv[1:]]
-for i, what in enumerate(["Until the first screen's button is painted, ms", "Processor time in the first 8 s, ms", "Processor time in 5 s at rest, ms", "Private memory, MB", "Private working set, MB"]):
+for i, what in enumerate(["Until the first screen's button is painted, ms", "Processor time in the first 8 s, ms", "Processor time in 5 s at rest, ms", "Private memory, MB", "Private working set, MB", "Threads woken in 5 s at rest, locked"]):
     f = lambda r: f"{st.median(x[i] for x in r):.0f} ({min(x[i] for x in r):.0f} to {max(x[i] for x in r):.0f})"
     print(f"| {what} | {f(a)} | {f(b)} |")
 P

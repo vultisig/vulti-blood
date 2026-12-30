@@ -1,5 +1,5 @@
 // begin.exe R,G,B|red APP.EXE      starts an app as Explorer would and says, on one line: ms until the first screen's button is painted (told by its colour: that one, or
-// this app's red), processor ms in the first 8 s, processor ms in 5 s at rest, private memory in MB, private working set in MB. All of its processes, by a job; then ends them.
+// this app's red), processor ms in the first 8 s, processor ms in 5 s at rest, private memory in MB, private working set in MB, how often its threads were woken in those 5 s. All of its processes, by a job; then ends them.
 #include <windows.h>
 #include <psapi.h>
 #include <stdio.h>
@@ -7,6 +7,15 @@
 #include <string.h>
 static double now(void) { LARGE_INTEGER t, f; QueryPerformanceCounter(&t); QueryPerformanceFrequency(&f); return 1000.0 * (double)t.QuadPart / (double)f.QuadPart; }
 static double busy(HANDLE job) { JOBOBJECT_BASIC_ACCOUNTING_INFORMATION a; if (!QueryInformationJobObject(job, JobObjectBasicAccountingInformation, &a, sizeof(a), NULL)) return -1; return (double)(a.TotalUserTime.QuadPart + a.TotalKernelTime.QuadPart) / 10000.0; }
+// How often the job's threads have begun to run: Windows counts it for each thread.
+typedef LONG (NTAPI *Ask)(ULONG, void *, ULONG, ULONG *);
+static double woken(HANDLE job) {
+    static Ask ask; if (!ask) ask = (Ask)(void *)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQuerySystemInformation"); static char room[1 << 23]; char ids[4096]; JOBOBJECT_BASIC_PROCESS_ID_LIST *l = (void *)ids; double all = 0;
+    if (!ask || !QueryInformationJobObject(job, JobObjectBasicProcessIdList, l, sizeof ids, NULL) || ask(5, room, sizeof room, NULL)) return -1;
+    // SYSTEM_PROCESS_INFORMATION: next at 0, threads at 4, id at 80; the threads from 256 on, 80 each, their switches at 64.
+    for (char *q = room;; q += *(ULONG *)q) { ULONG_PTR id = *(ULONG_PTR *)(q + 80); for (DWORD k = 0; k < l->NumberOfProcessIdsInList; k++) if (l->ProcessIdList[k] == id) for (ULONG i = 0; i < *(ULONG *)(q + 4); i++) all += *(ULONG *)(q + 256 + 80 * i + 64); if (!*(ULONG *)q) break; }
+    return all;
+}
 int main(int n, char **a) {
     if (n != 3) return 2;
     int r = -1, g = 0, b = 0; if (strcmp(a[1], "red")) sscanf(a[1], "%d,%d,%d", &r, &g, &b);
@@ -23,8 +32,8 @@ int main(int n, char **a) {
         Sleep(5);
     }
     if (now() - t0 < 8000) Sleep((DWORD)(8000 - (now() - t0)));
-    double c0 = busy(job); Sleep(5000); double rest = busy(job) - c0, own = 0, set = 0; char room[4096]; JOBOBJECT_BASIC_PROCESS_ID_LIST *l = (void *)room;
+    double c0 = busy(job), k0 = woken(job); Sleep(5000); double wakes = woken(job) - k0, rest = busy(job) - c0, own = 0, set = 0; char room[4096]; JOBOBJECT_BASIC_PROCESS_ID_LIST *l = (void *)room;
     if (QueryInformationJobObject(job, JobObjectBasicProcessIdList, l, sizeof room, NULL)) for (DWORD k = 0; k < l->NumberOfProcessIdsInList; k++) {
         HANDLE q = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, FALSE, (DWORD)l->ProcessIdList[k]); struct { PROCESS_MEMORY_COUNTERS_EX c; SIZE_T private_set; ULONG64 shared; } x = { 0 };
         if (q && GetProcessMemoryInfo(q, (void *)&x, sizeof x)) { own += (double)x.c.PrivateUsage; set += (double)x.private_set; } if (q) CloseHandle(q); }
-    printf("%.0f %.0f %.0f %.1f %.1f\n", shown, c0, rest, own / 1048576, set / 1048576); TerminateJobObject(job, 0); return shown < 0; }
+    printf("%.0f %.0f %.0f %.1f %.1f %.0f\n", shown, c0, rest, own / 1048576, set / 1048576, wakes); TerminateJobObject(job, 0); return shown < 0; }
