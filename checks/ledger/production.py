@@ -102,7 +102,7 @@ for i, title in ITEMS.items():
         md.append(f"- ❔ {', '.join(bare)}: nobody has shown it")
     md.append("")
 if stale:
-    md += ["## Citations that no longer hold", ""] + [f"- {p} {i}: `{f}`" for p, i, f in stale]
+    md += ["## Citations not on main (not counted)", ""] + [f"- {p} {i}: `{f}`" for p, i, f in stale]
 (ROOT / "reports/production/ledger.md").write_text("\n".join(md).rstrip() + "\n")
 print(n, "stale:", len(stale))
 for s in stale:

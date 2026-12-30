@@ -57,3 +57,12 @@ windows	R	red	reports/production/store-rules.md	| Windows | n/a | n/a | no evide
 linux	R	red	reports/production/store-rules.md	| Linux | n/a | n/a | part | part |	notices part; no screen reader heard (AT-SPI 25/25 scripted)
 safari,chrome,edge,firefox	R	unknown	reports/production/store-rules.md	| Extensions | part (released answers) | part (justifications not here) | no evidence | yes (none inside) |	licences fine; data form and texts part; popup never tried with a reader
 wasm	R	red	reports/production/store-rules.md	| Web demo | n/a | n/a | part | part |	licence file has one licence only
+wear	F	unknown	reports/production/watch-wear.md	| Features | **all of 26.9**	released 26.9 program untouched on the Blood core, own screens; never used by hand on a watch
+wear	U	unknown	reports/production/watch-wear.md	## A watch that already helps a vault	released phone, released and Blood watch apps side by side: 24 of 24 in each of 3 mixes, broken core caught; over pipes, not Bluetooth
+wear	I	unknown	reports/production/watch-wear.md	| Upgrade and back |	26.6/26.9 over one another both ways in an emulator, on 0.0.25; not a watch that already helps
+wear	S	unknown	reports/production/watch-wear.md	## Memory (	core memory search finds nothing, constant-time look nothing unexplained, 0.0.27 arm64; Kotlin's copies as released
+wear	T	unknown	reports/production/watch-wear.md	| No test door |	library exports exactly the app's 701 names, checked at each build
+wear	C	unknown	reports/production/watch-wear.md	## On 0.0.27	arm64: 503,836 cases 0 wrong; armeabi-v7a not built
+wear	P	red	reports/production/watch-wear.md	| Speed |	0.47 of the Rust's instructions in all, but 5 small calls over it; no time from a watch
+wear	E	unknown	reports/wear/release.md	# The Wear OS app built from source	one command, same bytes twice (0.0.25); id, name, key are the owner's; no THIRD-PARTY-NOTICES yet; not installed
+wear	V	unknown	reports/production/watch-wear.md	## On 0.0.27	core, engine tests, memory, constant time redone; emulator upgrade and the C layer's wipes not yet

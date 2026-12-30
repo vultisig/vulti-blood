@@ -1,6 +1,6 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main daf01f99 (2026-12-30T09:14:01+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main 55191fde (2026-12-30T13:25:27+04:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. ❔ nobody has shown it. A red from the reviews of 30 December was seen at `c513f7a1`; main has moved since and nobody has reviewed or rerun it.
 
@@ -150,3 +150,15 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 ### V: Re-proved on Blood 0.0.27
 
 - ❔ Mac, iPhone, Apple Watch, Android, Wear, Windows, Linux, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app: nobody has shown it
+
+## Citations not on main (not counted)
+
+- wear F: `reports/production/watch-wear.md`
+- wear U: `reports/production/watch-wear.md`
+- wear I: `reports/production/watch-wear.md`
+- wear S: `reports/production/watch-wear.md`
+- wear T: `reports/production/watch-wear.md`
+- wear C: `reports/production/watch-wear.md`
+- wear P: `reports/production/watch-wear.md`
+- wear E: `reports/wear/release.md`
+- wear V: `reports/production/watch-wear.md`
