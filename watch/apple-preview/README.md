@@ -17,8 +17,7 @@ rectangles, lines, quadratic curves, arcs and text, forwards completed
 taps and VoiceOver activation, and discards the question when the app
 leaves the foreground. The host should create a new `WatchPreview` per
 fixture, using a new view identity each time. Modes 1–4 are Ready, Help
-Test Phone unlock?, Unlocked, and Code sent. The watch version is the
-literal word Preview.
+Test Phone unlock?, Unlocked, and Code sent. The fixed fixtures use the version caption Preview.
 
 ## Checks
 
@@ -32,7 +31,7 @@ sh watch/apple-preview/check.sh "$work"
 ```
 
 Linux exercises the Blood scene and a C consumer of its generated header.
-The C test checks 220 fixed and 110 localized synthetic frames across
+The C test checks 220 fixed and 330 localized synthetic frames across
 eleven viewport sizes and five text scales. It matches the spoken label and
 button position to the painted scene, including scrolled content.
 These are Blood layout checks with deterministic font metrics. Crown
@@ -72,8 +71,29 @@ mode, safe-area width and height, and text scale as for the fixed fixtures.
 * The check is stateless. Discard the frame on suspension and consume
   each request at most once in the host. Any paired host must separately
   verify the current invitation, foreground, wrist, lock and proximity.
-  These exports do not connect to a paired session. The included SwiftUI
-  simulator adapter still uses the fixed fixtures.
+  These exports do not connect to a paired session.
+
+The Canvas adapter accepts either `WatchPreview(fixture: 2)` or the same
+fixture with public labels. Use a fresh view identity for each presentation.
+For example, this synthetic German question uses a revision above 32 bits.
+
+```swift
+let labels = WatchCaptions(revision: 4_294_967_297,
+                           title: "Testgerät entsperren?", detail: "Bestätigen")
+WatchPreview(fixture: 2, captions: labels).id(labels.revision)
+```
+
+The adapter passes the UTF-8 byte counts to Blood and reserves 1,024 bytes
+for the painted text, spoken label and action. Both physical taps and
+VoiceOver use the displayed frame. A changed size, text scale or caption
+invalidates the old target. A rejected presentation has no visible frame
+or action. A successful fixture tap returns to the fixed Ready screen.
+
+On watchOS, compare the German question with the fixed English one. Use
+the crown to reach the check at the largest text size and confirm that
+VoiceOver announces the action in the supplied language. Replace the
+question while scrolling and verify that a previous tap cannot advance
+the replacement. Check a status with no action and a blank caption too.
 
 ## Frame contract
 
@@ -89,8 +109,8 @@ on status screens. Build the adapter and library from the same revision.
 
 The spoken label excludes the decorative checkmark. The action name comes
 from the Blood model. Blood resolves the current control and checks that
-its center hits that control before returning the frame. VoiceOver still
-goes through the tap export. Each following 16-float record starts with a
+its center hits that control before returning the frame. VoiceOver uses
+the same Blood hit test as a tap. Each following 16-float record starts with a
 type and has straight sRGB RGBA at 8–11.
 
 * 1 is a rounded rectangle, with x, y, width, height and radius at 1–5.

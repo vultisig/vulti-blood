@@ -89,6 +89,37 @@ static void check_local(float width, float height, float scale) {
         ready, sizeof ready - 1, version, sizeof version - 1, x, y));
 }
 
+// Exercise both copies of a maximum-size localized label. Paint and
+// VoiceOver share the buffer. Only the question has a request target.
+static void check_full_labels(float width, float height, float scale) {
+    uint8_t title[256], detail[128], text[1024];
+    float frame[512];
+    for (size_t j = 0; j < sizeof title; j += 2) {
+        title[j] = 0xc3;
+        title[j+1] = 0xa9;
+    }
+    memset(detail, 'A', sizeof detail);
+    for (uint32_t mode = 1; mode <= 4; ++mode) {
+        uint64_t rev = UINT64_C(0x100000000) + mode;
+        assert(!vulti_watch_preview_present(mode, rev, width, height, scale,
+            title, sizeof title, detail, sizeof detail, frame, 512, text, 256));
+        uint32_t n = vulti_watch_preview_present(mode, rev, width, height, scale,
+            title, sizeof title, detail, sizeof detail, frame, 512, text, sizeof text);
+        assert(n && n <= 31 && frame[1] > 256 && frame[1] <= sizeof text);
+        size_t start = (size_t)frame[2];
+        assert(start + sizeof title + sizeof detail + (mode != 2) == (size_t)frame[1]);
+        assert(!memcmp(text + start, title, sizeof title));
+        if (mode != 2) assert(text[start + sizeof title] == ' ');
+        assert(!memcmp(text + start + sizeof title + (mode != 2), detail, sizeof detail));
+        assert(frame[5] == (mode == 2 ? sizeof detail : 0));
+        float x = frame[6], y = frame[7];
+        assert(!vulti_watch_preview_request(rev, rev+1, mode, width, height, scale,
+            title, sizeof title, detail, sizeof detail, x, y));
+        assert(vulti_watch_preview_request(rev, rev, mode, width, height, scale,
+            title, sizeof title, detail, sizeof detail, x, y) == (mode == 2));
+    }
+}
+
 int main(void) {
     const float sizes[][2] = {
         {56, 56}, {100, 96}, {120, 100}, {136, 140}, {156, 164}, {162, 176},
@@ -100,7 +131,8 @@ int main(void) {
         for (size_t j = 0; j < sizeof scales / sizeof *scales; j++) {
             check_size(sizes[i][0], sizes[i][1], scales[j]);
             check_local(sizes[i][0], sizes[i][1], scales[j]);
-            count += 6;
+            check_full_labels(sizes[i][0], sizes[i][1], scales[j]);
+            count += 10;
         }
     }
     printf("%zu synthetic watch frames and hit tests passed\n", count);
