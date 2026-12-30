@@ -56,6 +56,8 @@ fn search_motion(mut v: ui.View<Msg>, native: bool) -> ui.StyleId {
 
 // Seconds that the rings of the opening illustration take to come to rest.
 const SETTLE: f32 = 2.4
+// How much faster than their old steady pace they set off: a quarter turn of the inner ring in all, which a person sees.
+const LIVELY: f32 = 5.0
 
 // The rings turn as a page is arrived at, slower and slower, and then stand: nothing moves by itself at rest.
 struct Orbit {
@@ -74,7 +76,7 @@ fn Orbit.step(mut o: Orbit, now: u64) {
     let took = frame_time(o.last, now)
     if took > 0 {
         let d = std.num.min(took.to_f32() / 1000000000.0, o.left)
-        o.seconds = (o.seconds + d * o.left / SETTLE) % 120.0
+        o.seconds = (o.seconds + d * LIVELY * o.left / SETTLE) % 120.0
         o.left = if o.left - d < 0.02 { 0.0 } else { o.left - d }
     }
     o.last = now

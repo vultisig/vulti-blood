@@ -34,3 +34,22 @@ test "the pages' drawings and Help run also on slow frames" {
     for _ in 0..80 { p.advance(now); now += 400000000 }
     assert !p.running()
 }
+
+fn inner_ring(t: f32) -> f32 { let all = app.sketch.planets(t); all[0].3 }
+
+test "coming to Home the inner ring makes a quarter turn that a person sees, and ends slowly" {
+    let s = App.new(app.words.Words.english())
+    s.screen = .Locked
+    let (now, from) = (1000000000u64, inner_ring(s.orbit.seconds))
+    let half = 0.0f32
+    for i in 0..400 {
+        if !s.motion_active() { break }
+        s.advance_motion(now)
+        now += 8333333
+        if i == 144 { half = inner_ring(s.orbit.seconds) - from }
+    }
+    let turned = inner_ring(s.orbit.seconds) - from
+    assert !s.motion_active() && turned > 1.5 && turned < 1.65
+    // Three quarters of it in the first half of the time.
+    assert half > turned * 0.7 && half < turned * 0.8
+}
