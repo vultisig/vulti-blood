@@ -1,0 +1,14 @@
+rust_visibility.verified
+blood_visibility.verified
+same_visibility.verified
+rust_boxed.verified
+blood_boxed.verified
+same_boxed.verified
+rust_copies.verified
+blood_copies.verified
+same_copies.verified
+rust_back.verified
+blood_back.verified
+same_back.verified
+never_echo.verified
+hidden_lookup.verified

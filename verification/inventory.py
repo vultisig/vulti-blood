@@ -68,7 +68,13 @@ def report(check_readme=False):
                f"The {sum(totals.values())} contract checks include {totals['I']} extracted functions, "
                f"{totals['P']} projections, {totals['R']} reference targets, {totals['M']} models and "
                f"{totals['S']} standard library checks.")
-    answer[2:2] = [summary, '']
+    uncovered = sorted(p for p in packages if not (counts[p]['I'] or counts[p]['P']))
+    answer[2:2] = [summary, '',
+        'See [remaining proof gaps](README.md#remaining-security-work) for missing end-to-end comparisons and trusted assumptions.', '',
+        f'## {len(uncovered)} packages without a function or projection check', '',
+        'These packages may have models, reference checks or runtime tests. Shared implementations are counted at their primary location.', '',
+        ', '.join(f'[`{pkg}`](../blood/{pkg}/)' for pkg in uncovered), '',
+        '## Reading the inventory', '']
     if check_readme and summary not in (root/'README.md').read_text():
         raise ValueError('Update README.md coverage summary to match COVERAGE.md')
     print(len(packages),'packages,',reached,'with function or projection checks.',dict(totals))

@@ -1,6 +1,6 @@
 namespace app.motion_tests
 
-test "screen motion: orbit pauses without jumping, wraps continuously and respects Reduce Motion" {
+test "screen motion: orbit pauses without jumping, comes to rest, wraps continuously and respects Reduce Motion" {
     let s = app.App.new(app.words.Words.english())
     s.screen = .Locked
     assert s.home_moves()
@@ -12,6 +12,21 @@ test "screen motion: orbit pauses without jumping, wraps continuously and respec
     s.orbit.seconds = 119.99
     s.orbit.step(9050000000)
     assert s.orbit.seconds > 0.03 && s.orbit.seconds < 0.05
+    // Slower and slower, and then nothing asks for a frame.
+    let (now, last, frames) = (9050000000u64, s.orbit.seconds, 0u64)
+    let step = 1.0f32
+    while s.motion_active() && frames < 1000 {
+        now += 16666667
+        s.advance_motion(now)
+        assert s.orbit.seconds - last <= step + 0.0001
+        step = s.orbit.seconds - last
+        last = s.orbit.seconds
+        frames += 1
+    }
+    assert frames > 100 && frames < 200 && !s.home_moves() && step < 0.002
+    // Come back to, they turn again.
+    s.focus_changed(.Unlock, .Other, false, .None)
+    assert s.home_moves()
     s.still = true
     assert !s.home_moves()
     s.still = false

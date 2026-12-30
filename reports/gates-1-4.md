@@ -3,7 +3,7 @@
 2026-12-24. Blood 0.0.22. Mac arm64 only. Each module is compared with
 the Rust at its own hardened pin (`reports/loc.md` names every revision).
 
-Sources: `reports/verify.md` (an independent re-run of 14 modules,
+Sources: `reports/archive/early/verify.md` (an independent re-run of 14 modules,
 18:15 to 19:10, one-minute load under 8), `reports/loc.md`,
 `reports/phase-5/slice.md`, and each module's `HARDENING.md`. The two
 picture modules hardened after the verification (`picture_gallery`,

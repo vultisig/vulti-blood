@@ -87,6 +87,22 @@ profiles, the `otpauth:` claim, TestFlight or any upload. Entry 7 and the watch'
 commits here (`vulti/all-0.0.27`, `vulti/targets-0.0.27`, `vulti/ui-0.0.27`), rebuild the iOS and watch libraries and
 apps on them and repeat your runs, with sizes and speed against the Rust for the same target.
 
+**11. The watch: entry W (2026-12-30).** The watch session's page `reports/production/watch-apple.md` (branch
+`vulti-wip/watch-26.9`, 92012a79, until A lands it) holds entry W, which takes the place of A3 to A6: build the
+watch app of 26.9 over the Blood core with `watch/drop-in.sh`, the quiet speed run, the paired run to its end,
+upgrade and back in the simulator, the device library. `watch/view`, `watch/layout` and `watch/apple-preview` are
+drawings with fixed examples, not the app: build nothing from them. No arm64_32 slice exists yet (the targets session
+works on it), so a real Series 6 to 8 or SE 2 cannot run it; the simulator and an arm64 watch can.
+
+**12. Blood 0.0.27: the commits (2026-12-30).** vultisig/blood: compiler `vulti/all-0.0.27` 907a23072 (seed: upstream's
+official 0.0.27; `blood 0.0.27 (#df019716)`), toolkit `vulti/ui-0.0.27` 943b88c1 (all platforms in one branch; text
+parity, the colour texture's first clearing and the Windows wipe mend are in it); targets `vulti/targets-0.0.27` is
+not pushed yet. NOT final: one std addition (`std.mem.wiping`) is still to come into the compiler branch, and main's
+pins have not moved. But a first Mac build is wanted now, as a report under `reports/handoff/ios/move-0.0.27/`: build
+the compiler; FIRST rebuild the shaders (`sh pkg/ui/mac/build-metallib.sh`: the metallib in the branch is upstream's);
+note `ui.Alert` is now `ui.AppAlert`, EV_SYSTEM and EV_DROP are 64 and 65; build the app from main with these two;
+then the simulator run of the app and the toolkit's iOS tests; sizes. Say what does not compile, with its output.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

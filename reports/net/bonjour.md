@@ -75,7 +75,7 @@ reach Apple's responder instead, or ours in its place. Neither can be helped by 
 
 ## Beside macOS's own responder: what the Mac found
 
-`../handoff/mac/bonjour-mac.md`, twice: 7 of 8. Each finds the other, reads address and port, hears the goodbye. **But Blood took a name Apple's responder
+`../archive/mac/bonjour-mac.md`, twice: 7 of 8. Each finds the other, reads address and port, hears the goodbye. **But Blood took a name Apple's responder
 held.** What the logs and Apple's own source say (read only, nothing taken over; `apple-oss-distributions/mDNSResponder`, tag mDNSResponder-2881.0.25; the Mac's
 macOS 26.6 may have another version, and the part for macOS alone is not published there):
 

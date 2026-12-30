@@ -1,6 +1,6 @@
 # A relay that will not talk to us: what the app can say
 
-2026-12-27, after the Mac's run (`../handoff/mac/relay-again-3.md`, 2). Linux x86-64, Blood 0.0.23; not run on a Mac.
+2026-12-27, after the Mac's run (`../archive/mac/relay-again-3.md`, 2). Linux x86-64, Blood 0.0.23; not run on a Mac.
 
 **The library now names both cases, and the road hands it on. The app still has to show it: `blood/ui_app`, not mine.**
 

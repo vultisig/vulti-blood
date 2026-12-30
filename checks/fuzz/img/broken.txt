@@ -1,0 +1,7 @@
+# target|file in the stage|edit (sed): as ../broken.txt
+photo|img_fuzz/desktop.blood|s/if table + 2 + entries \* 12 > t.len() { return 1 }//
+photo|img_fuzz/desktop.blood|s/if n < 2 || end > bytes.len() { break }/if n < 2 { break }/
+photo|img_fuzz/desktop.blood|s/let width = if swap { h } else { w }/let width = w/
+board|img_fuzz/board.blood|s/^    if at >= b.len() { return false }//
+board|img_fuzz/board.blood|s/if n == 0 || n > b.len() - at { return .None }/if n > b.len() - at { return .None }/
+image|image/probe.blood|s/if h.to_u64() > caps.max_pixels \/ w.to_u64() { fail Error.PixelLimit { w, h } }//

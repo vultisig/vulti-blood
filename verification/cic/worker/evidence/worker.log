@@ -1,0 +1,23 @@
+K2 direct-lib [pCIC]: 10 target(s), 469 linked fn(s) (admit=2750ms select=9ms inspect=461ms link=126ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (3 goal(s), 0 lemma(s), 3 theorem(s), 0 loop(s))
+PROVED vproof.account [pCIC total]: goals=5/5 paths=3 traps=0 safety=2 steps=14115 taint=public time=103442us
+PROVED vproof.admit [pCIC total]: goals=4/4 paths=2 traps=0 safety=0 steps=9646 taint=public time=92085us
+PROVED vproof.complete [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=349 taint=public time=1661us
+PROVED vproof.begin_job [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=22627 taint=public time=138086us
+PROVED vproof.dispatch [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=1611 taint=public time=4276us
+PROVED vproof.abandon [pCIC total]: goals=6/6 paths=6 traps=0 safety=0 steps=17087 taint=public time=99715us
+PROVED vproof.claim [pCIC total]: goals=24/24 paths=16 traps=0 safety=8 steps=44332 taint=public time=377376us
+PROVED vproof.race [pCIC total]: goals=6/6 paths=2 traps=0 safety=0 steps=83563 taint=public time=886706us
+PROVED vproof.tally [pCIC total]: goals=9/9 paths=5 traps=0 safety=0 steps=532502 taint=public time=3579759us
+PROVED vproof.twice [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=38499 taint=public time=199370us
+THEOREM vproof.tally.conserved: steps=592 axioms=0
+THEOREM vproof.admit.quiet: steps=21481 axioms=3
+THEOREM vproof.race.satisfiable: steps=4187 axioms=3
+MODULAR_CLOSURE ok (5 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=76 spec_consts=30 contract_consts=76 axioms=[Classical.choice, Quot.sound, propext] time=9ms
+VC_LOCK root=9331ce1d3808a631919a689d7c51b73b22cdcf80a1b37e638f2d3a79550eeeb7 receipts=66 theorems=3 prove_total=9820ms
+SPEC_LOCK root=36a6495d923b40502bef39e801f297f2b35beeff58124c150572f5b953f1bf21 spec_consts=30
+  wrote spec lock -> worker.spec.lock
+  wrote .bproof (1558238 B) -> worker.bproof

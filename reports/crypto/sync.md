@@ -665,7 +665,7 @@ harness test should be that.
   code. A differential must expect it: have Blood count such ties and, on a
   mismatch with a tie, rerun the Rust side with a new session.
 - The date guess in `reconcile` (a deletion one second after the version it
-  beat is taken for a join's or a fold's) is as `reports/integration.md` R2
+  beat is taken for a join's or a fold's) is as `reports/archive/early/integration.md` R2
   describes; it is to be ported as it is. `joined_into` (D11) is not in the
   Rust and must not be added.
 

@@ -1,0 +1,17 @@
+goal vproof.compare.returns {
+    intros; cases pre { intro bounds sign => cases sign {
+        inl pos => { have same : (quot_0 = quot_5) := { omega }; unfold [Specs.vproof.compare.post]; omega },
+        inr neg => { have same : (quot_0 = quot_5) := { omega }; unfold [Specs.vproof.compare.post]; omega }
+    } }
+}
+
+theorem vproof.canon.satisfiable :
+    ((Specs.vproof.canon.pre (Int.negSucc 3327)) &&
+     (Specs.vproof.canon.pre (Int.ofNat 0)) &&
+     (Specs.vproof.canon.pre (Int.ofNat 3328)) &&
+     (Specs.vproof.rust_lane.pre (Int.negSucc 3327)) &&
+     (Specs.vproof.rust_lane.pre (Int.ofNat 3328)) &&
+     (Specs.vproof.compare.pre (Int.negSucc 3327)) &&
+     (Specs.vproof.compare.pre (Int.ofNat 3328))) := {
+    auto
+}

@@ -5,10 +5,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define ALL(X) X(dns) X(bonjour) X(derp) X(node) X(disco) X(wireguard) X(tcp) X(tcaddr) X(relaymap) X(fetch) X(cert) X(tls) X(frames) X(hello) X(proxy) X(dbus)
+#define ALL(X) X(dns) X(bonjour) X(derp) X(node) X(disco) X(wireguard) X(tcp) X(tcaddr) X(relaymap) X(fetch) X(cert) X(tls) X(frames) X(hello) X(proxy) X(dbus) X(relayurl) X(irohrelay) X(quicframes) X(quicpackets) X(quic)
 #ifdef APP
 #undef ALL
-#define ALL(X) X(browser)
+#define ALL(X) X(browser) X(places) X(slottext) X(message) X(backupid) X(scanned) X(notetext)
 #endif
 #define DECLARE(n) int32_t fz_##n(const uint8_t *, size_t);
 ALL(DECLARE)

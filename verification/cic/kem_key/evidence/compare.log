@@ -1,0 +1,5 @@
+blood 0.0.22 (#609f4152, store vintage #97d9c993)
+ok: built mlkem -> SCRATCH/libvb_mlkem.a
+Both native validators matched the expected result for 3145728 keys (4096 values at each of 768 lanes, partner 3328).
+Both matched for 16384 seed-byte cases with accepted and rejected prefixes, plus an all-ones prefix.
+Blood length check matched for 2369 all-zero lengths (0 through 2368).

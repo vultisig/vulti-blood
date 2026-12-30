@@ -452,7 +452,7 @@ anywhere.
 47. **Speed again with the quick store's rebuild** (main `728d9799` or
     later; do entry 38 at this commit): the cloud measures rebuild at
     0.60 of the Rust's time and key_operations at 0.78 to 0.81 at 10,000
-    logins. Your full table (`reports/handoff/mac/speed-mac.md` way).
+    logins. Your full table (`reports/archive/mac/speed-mac.md` way).
 48. **Notes, files, rows and dates in the real app** (main `5aee4744`
     or later, toolkit as `PIN` in blood/ui_app/workspace.sh says; the app
     of entry 40, a throw-away TEST vault, made-up files only). What
@@ -886,7 +886,7 @@ for the Swift app: bytes by part (the core's ports each, `blood/net` with tailca
 `pkg/ui` with its Metal host and text, the screens, Blood's runtime and std, generic copies made more than once), the
 20 largest symbols, `__TEXT` against `__DATA` and what is tables (curve tables, word lists, translations, fonts). The
 same one line each for `vulti-mcp` and `vulti-native-host` (355,040 and 338,160 against the Swift's 96,040 and
-76,400). Page `reports/handoff/mac/size-mac.md`.
+76,400). Page `reports/archive/mac/size-mac.md`.
 
 **94. Lost pulls and lost clicks: a likely cause, to settle (2026-12-27).** Toolkit `vulti/ui-system` **e7ba34a6**
 (one commit on ui-all 93b6799b; not merged). Likely cause of both your open points in system-mac-9 (pulls inside
@@ -1029,6 +1029,16 @@ signing, notarization, any upload (`reports/download-packages.md` describes them
 needed").** `reports/fork/move-0.0.27-BRIEF.md`. Nothing for you yet: when I write the compiler and toolkit commits
 here, build the Mac compiler from `vulti/all-0.0.27`, the app with `vulti/ui-0.0.27`, and repeat: same.py, the
 constant-time reading (new machine code), speed against Rust, first frame, memory, size, the two-device run.
+
+**110. Blood 0.0.27: the commits (2026-12-30).** vultisig/blood: compiler `vulti/all-0.0.27` 907a23072 (seed: upstream's
+official 0.0.27; `blood 0.0.27 (#df019716)`), toolkit `vulti/ui-0.0.27` 943b88c1 (all platforms in one branch; text
+parity, the colour texture's first clearing and the Windows wipe mend are in it); targets `vulti/targets-0.0.27` is
+not pushed yet. NOT final: one std addition (`std.mem.wiping`) is still to come into the compiler branch, and main's
+pins have not moved. But a first Mac build is wanted now, as a report under `reports/handoff/mac/move-0.0.27/`: build
+the compiler; FIRST rebuild the shaders (`sh pkg/ui/mac/build-metallib.sh`: the metallib in the branch is upstream's);
+note `ui.Alert` is now `ui.AppAlert`, EV_SYSTEM and EV_DROP are 64 and 65; build the app from main with these two;
+then the toolkit's own suite on the Mac, your usual run (first frame against 7.68 ms, memory, bundle size), and whether
+words are as thick as Swift's again. Say what does not compile, with its output.
 
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for

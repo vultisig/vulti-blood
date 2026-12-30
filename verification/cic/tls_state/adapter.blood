@@ -1,0 +1,21 @@
+// The message's framing, parser and authentication checks must all succeed.
+// 0 EE, 1 Certificate, 2 Certificate after request, 3 CV, 4 Finished,
+// 5 peer verified, 6 failure. Terminal values stop this flight.
+priv fn step(stage: u8, ty: u8, valid: bool, move leaf: Leaf) -> u8 {
+    match stage {
+        0 => if hs_takes(.EncryptedExtensions, false, ty) && valid { 1 } else { 6 }
+        1 => if hs_takes(.Certificate, false, ty) && valid { if ty == HS_CERTIFICATE_REQUEST { 2 } else { 3 } } else { 6 }
+        2 => if hs_takes(.Certificate, true, ty) && valid { 3 } else { 6 }
+        3 => if hs_takes(.CertificateVerify { leaf }, false, ty) && valid { 4 } else { 6 }
+        4 => if hs_takes(.Finished { leaf }, false, ty) && valid { 5 } else { 6 }
+        5 => 5
+        6 => 6
+        _ => stage
+    }
+}
+
+// Observe only the fields used after CertificateVerify.
+priv fn split_verify(buf: u64, key: u64, expiry: i64, count: u8, scheme: SigScheme) -> HsWait {
+    let w = HsWait.CertificateVerify { leaf: Leaf { key_buf: buf, key, not_after: expiry, chain_len: count, scheme: Option.None } }
+    hs_verified(move w, scheme)
+}

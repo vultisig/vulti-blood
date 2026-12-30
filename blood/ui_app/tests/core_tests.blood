@@ -169,6 +169,7 @@ test "Delete vault in the decoy that the disk refuses is told, and never said to
 }
 /// A disk that reads, and removes and writes nothing.
 layer Stuck(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Disk {
+    fn checked_remove(_name: str) -> Option<bool> { .None }
     fn changed(_name: str) -> u64 { 0 }
     fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(files) } { app.device.Disk.checked_read(name) } }
     fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(files) } { app.device.Disk.read(name) } }
