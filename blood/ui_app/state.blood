@@ -180,7 +180,7 @@ pub enum Msg {
     Menu { which: u8 }
     MenuClosed
     RowShortcut { of: RowOf, source: ui.Id, x: f32, y: f32 }
-    RowPicked { of: RowOf, n: u64, name: str }
+    RowPicked { of: RowOf, n: u64, name: str, origin: Option<ui.Id> = .None }
     ListShortcut { source: ui.Id, files: bool, which: u8, turn: u64 }
     ListMenuFocus { n: u64, key: str, to: app.Hop, turn: u64 }
     ListMenuPick { n: u64, key: str, turn: u64, back: ui.Id }
@@ -1255,7 +1255,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             let all = row_flat(s)
             for i in 0..all.len() {
                 if all[i].on && all[i].msg.is_some() {
-                    c.focus(s.row_choice_id(i))
+                    c.focus(s.row_choice_id(i, all[i].msg))
                     break
                 }
             }
@@ -1264,20 +1264,21 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if !s.row_keys() || s.items.rows.menu != .Some(of) || s.row_menu_blocked() { return }
             let all = row_flat(s)
             if !row_enabled(all, n, name) { return }
-            if s.words.os == .Android {
-                let .Some((back, source)) = origin else { return }
-                if back != s.items.rows.back || source != s.row_choice_id(n, all[n].msg) { return }
-            }
+            let .Some((back, source)) = origin else { return }
+            if back != s.items.rows.back || source != s.row_choice_id(n, all[n].msg) { return }
             let next = row_choice_after(all, n, to)
             c.focus(s.row_choice_id(next, all[next].msg))
         }
-        .RowPicked { of, n, name } => {
+        .RowPicked { of, n, name, origin } => {
             if s.items.rows.menu != .Some(of) { return }
             s.items.rows.back = ui.Id.none()
             if s.words.os.desktop() && s.row_menu_blocked() { s.items.rows.menu = .None; return }
             let all = row_flat(s)
             s.items.rows.menu = .None
-            if row_enabled(all, n, name) { if all[n].msg is .Some(m) { turned(mut s, m.clone(), mut c) } }
+            if !row_enabled(all, n, name) { return }
+            // A translated root label can match a real folder at the same index.
+            if s.words.os.desktop() && origin != .Some(s.row_choice_id(n, all[n].msg)) { return }
+            if all[n].msg is .Some(m) { turned(mut s, m.clone(), mut c) }
         }
         .MenuAt { x, y, which, at } => s.menu_at = app.MenuPlace { x, y, which, at },
         .UploadPhoto => { s.menu = 0; if s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && s.asks.is_empty() { s.ask(.Run, .Photos { most: 1 }, .Way { wanted: .Photo }) } }

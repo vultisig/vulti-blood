@@ -69,7 +69,7 @@ ROWS
     sed -n '/^fn App.dismiss_menu(/,/^}/p' "$(dirname "$list")/d_rowmenu.blood"
     echo 'fn route(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) { match move msg {'
     sed -n '/^        \.RowMenuFocus { of, n, name, to, origin } => {/,/^        }/p' "$state"
-    sed -n '/^        \.RowPicked { of, n, name } => {/,/^        }/p' "$state"
+    sed -n '/^        \.RowPicked { of, n, name, origin } => {/,/^        }/p' "$state"
     echo '    .MenuClosed => s.dismiss_menu(mut c)'
     echo '    .Items { msg: .Row { msg: opening } } => match move opening {'
     sed -n '/^        \.Open { of, x, y } => {/,/^        }/p' "$(dirname "$list")/d_rowmenu.blood"

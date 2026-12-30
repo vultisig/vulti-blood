@@ -5,7 +5,7 @@ namespace app
 enum RowMsg { Open { of: RowOf, x: f32, y: f32 } }
 enum ItemMsg { Row { msg: RowMsg }, MoveTo { id: str, folder: str } }
 enum Msg { RowMenuFocus { of: RowOf, n: u64, name: str, to: app.Hop, origin: Option<(ui.Id, ui.Id)> = .None }
-    Items { msg: ItemMsg }, RowPicked { of: RowOf, n: u64, name: str }, MenuClosed }
+    Items { msg: ItemMsg }, RowPicked { of: RowOf, n: u64, name: str, origin: Option<ui.Id> = .None }, MenuClosed }
 struct Choice { name: str, on: bool = true, msg: Option<Msg> = .None, more: Vec<Choice> = [] }
 struct Rows { menu: Option<RowOf> = .None, back: ui.Id = ui.Id.none(), x: f32 = 0.0, y: f32 = 0.0 }
 struct Eye {}
@@ -75,11 +75,14 @@ test "Shift F10 focuses the first enabled destination and returns to its own row
     }
 }
 
-test "desktop row shortcuts still use index keys" {
+test "desktop Move to shortcuts keep the destination except on native Mac menus" {
     for os in [app.os.Os.Mac, .Linux, .Windows] {
         let s = App {}
         s.words.os = os
-        assert s.row_choice_id(2) == s.row_choice_id(2, .Some(target("next")))
+        let next = s.row_choice_id(2, .Some(target("next")))
+        assert (s.row_choice_id(2) == next) == (os == .Mac)
+        assert (s.row_choice_id(2, .Some(target("other"))) == next) == (os == .Mac)
+        assert s.row_choice_id(2, .Some(.MenuClosed)) == s.row_choice_id(2)
     }
 }
 
@@ -99,7 +102,7 @@ test "keyboard navigation skips headings and disabled destinations and dismisses
         assert f.s.row_keys()
         let all = row_flat(f.s)
         let v = ui.View<Msg> { id: f.s.row_choice_id(start, all[start].msg) }
-        row_choice_keys(mut v, true, row, .Entry { id: "entry" }, start, all[start].name)
+        row_choice_keys(mut v, row, .Entry { id: "entry" }, start, all[start].name)
         assert v.keys.len() == 4
         for (key, m) in v.keys {
             let next = match key { .Up | .Down => 4u64 - start, .Home => 1u64, .End => 3u64, _ => 0u64 }
@@ -133,5 +136,20 @@ test "keyboard navigation skips headings and disabled destinations and dismisses
         assert !f.s.row_keys()
         let _ = open_row(mut f, ui.Id.none())
         assert !f.s.row_keys()
+    }
+}
+
+test "queued desktop moves distinguish the translated root from a folder with the same name" {
+    for os in [app.os.Os.Linux, .Windows] {
+        for stale in [true, false] {
+            let f = Front {}
+            f.s.words.os = os
+            f.s.items.rows.menu = .Some(.Entry { id: "entry" })
+            f.s.choices = [Choice { name: "Files", msg: .Some(target("")) }]
+            let from = f.s.row_choice_id(0, .Some(target(if stale { "Files" } else { "" })))
+            let c = heard(mut f, .RowPicked { of: .Entry { id: "entry" }, n: 0, name: "Files", origin: .Some(from) }, ui.Cmds<Msg> {})
+            assert f.s.items.rows.menu.is_none()
+            assert c.sent.len() == (if stale { 0u64 } else { 1u64 })
+        }
     }
 }
