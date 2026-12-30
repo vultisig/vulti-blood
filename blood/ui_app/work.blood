@@ -31,6 +31,8 @@ fn App.said(s: App, e: app.call.Fault) -> str {
 /// At launch.
 pub fn App.load(mut s: App) needs { app.device.Disk } {
     s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}
+    s.unread = app.device.Disk.read(app.places.UNREAD).is_some()
+    if s.unread { s.error = s.t(app.places.UNREAD_SAID) }
     s.has_main = app.stored.has_main()
     s.main_one = app.stored.main_one_device()
     s.rest()
@@ -384,10 +386,13 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             }
             let main = went is .Ok(true)
             s.close()
+            let named = main && !app.ssh.clear()
             if main { app.quick.erase(); app.system.forget_list(s, mark); s.ask(.App, .ListClear, .System { wanted: .Nothing }) }
             s.has_main = app.stored.has_main()
             s.main_one = app.stored.main_one_device()
             s.rest()
+            // The vault is gone, its SSH keys' names are not.
+            if named { fail app.stored.unwritten() }
         }
         .CopyPlain { text } => { let t = move text; app.device.Board.copy(t, false); std.text.zeroize(mut s.plain); s.plain = vault.text.own(t); std.text.zeroize(mut t) }
         .Generate => {
@@ -407,6 +412,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             app.items.work(mut s, .OpenSite { id })?
         }
         .Lock => s.lock(),
+        .Afresh => { s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}; s.has_main = app.stored.has_main(); s.main_one = app.stored.main_one_device(); s.system.ssh.none = false; app.quick.erase(); s.rest() }
         .Health => ask_report(mut s),
         .NewKey => if s.own.lost { s.look_for_keys(true) }
         // One pressed twice, or settled on another device meanwhile, is not there any more.

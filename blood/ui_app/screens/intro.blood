@@ -10,8 +10,9 @@ namespace app
 pub struct IntroClock { part: Intro = .None, last: u64 = 0, seconds: f32 = 0.0, turn: f32 = 0.0 }
 fn IntroClock.advance(mut clock: IntroClock, part: Intro, now: u64) {
     if clock.part != part { clock = IntroClock { part } }
-    if clock.last != 0 && now > clock.last && now-clock.last < 150000000 {
-        let delta = (now-clock.last).to_f32()*0.000000001
+    let took = frame_time(clock.last, now)
+    if took > 0 {
+        let delta = took.to_f32()*0.000000001
         clock.seconds = std.num.min(1.25,clock.seconds+delta)
         if part == .Choose { clock.turn = (clock.turn+delta)%40.0 }
     }

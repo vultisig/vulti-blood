@@ -87,6 +87,7 @@ test "three devices: each opens the vault at once, any two open it later, and ea
         defer a.end()
         defer b.end()
         defer c.end()
+        for n in ["Mac A", "Phone B", "Phone C"] { std.sync.Shared.with_mutex<app.device.Files, ()>(wire, |mut f: app.device.Files| f.set("address.$n", std.bytes.of_str("tc-$n"))) }
         a.host(false)?
         assert a.s.step == (app.setup.Step.Code { n: 2 }) && a.s.joined.len() == 1
         b.scan(a.s.code(), wire)?
@@ -100,6 +101,9 @@ test "three devices: each opens the vault at once, any two open it later, and ea
         let (x, y, z) = (a.keep()?, b.keep()?, c.keep()?)
         assert x.stored.device == 1 && y.stored.device == 2 && z.stored.device == 3 && x.stored.roster == y.stored.roster && y.stored.roster == z.stored.roster && x.stored.roster.len() == 3
         assert !x.stored.one_device() && x.stored.key_unchecked.is_none() && x.stored.names == [(2, "Phone B"), (3, "Phone C")] && z.stored.names == [(1, "Mac A"), (2, "Phone B")]
+        // Each can reach the two others over the relay before it has unlocked with them once.
+        let all: Vec<(u8, str)> = [(1, "tc-Mac A"), (2, "tc-Phone B"), (3, "tc-Phone C")]
+        for (me, has) in [(1u8, app.addresses.of_vault(x.stored).tcs), (2, app.addresses.of_vault(y.stored).tcs), (3, app.addresses.of_vault(z.stored).tcs)] { let rest = all.clone(); rest.retain { t => t.0 != me }; assert has == rest }
         // One vault: its public part is the same everywhere.
         assert app.stored.blob_of_vault(x.stored.vault)? == app.stored.blob_of_vault(z.stored.vault)?
         x.end()

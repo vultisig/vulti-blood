@@ -962,3 +962,17 @@ Told that without the code a lost picture is a lost vault, and offered the code 
 - Unchanged for now: a phone with a watch (the code is its required key today) and the emergency key of two- and
   three-device vaults; vaults that already have a code keep it until their next "Make a new key".
 - The page for the cryptographer stays owed before a release.
+
+## 84. Build 4421, a trial id for iPhone test builds, the watch (2026-12-30)
+
+The owner, to four questions of the coordinator: the APK is handed to Blood Port and the Pixel unlocked: "ok".
+Build number 46 or 4421: "ok 4421". May the iOS agent register a trial app id (`org.vulti.blood.screens`) for
+iPhone test builds: "ok". Which Apple Watch, and may the iOS agent register `org.vulti.blood.watch`: "32bit".
+
+- The version is 26.46, build 4421: one above the 4420 on the owner's devices; never lowered.
+- The iOS agent may register `org.vulti.blood.screens`, with its extensions and group, in the owner's team, and a
+  development profile for it. iPhone test builds use it; they never meet the installed app's data.
+- The watch: the owner's word is "32bit". The coordinator reads it as a watch whose programs are arm64_32 (or
+  older armv7k); the iOS agent reads the exact model off the paired watch. `org.vulti.blood.watch` is a name
+  derived from `org.vulti.blood`, which decision 82 gave to the agents; the agent may register it for development.
+  No upload, no publication.

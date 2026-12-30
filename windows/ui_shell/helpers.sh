@@ -7,7 +7,7 @@ set -eu; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." &
 cp -R "$root"/blood/helpers/{relay,mcp,native_host} "$s/"; echo 'Workspace { members: ["relay", "mcp", "native_host"] }' > "$s/workspace.blood"; rm "$s"/*/*_tests.blood "$s/mcp/probe.blood"
 sed "s/^const IN_THE_APP: bool = false\$/const IN_THE_APP: bool = ${IN_THE_APP:-true}/" "$here/helpers/place.blood" > "$s/relay/place.blood"; cp "$here/helpers/"{line.c,plain.blood} "$s/relay/"; { echo "#define HELPER"; cat "$here/c/no_dumps.c"; } > "$s/relay/no_dumps.c"
 vb_root=$root; . "$root/release/lib.sh"
-name=$(vb_id VULTI_APP_NAME "$(sed -n 's/^pub const NAME: str = "\(.*\)"$/\1/p' "$root/blood/ui_app/core/own_name.blood")" "the name people see")
+name=$(vb_name NAME)
 case $name in ''|*[\"\\\$]*) vb_die "the app's name cannot be '$name'" ;; esac
 printf '// Made by windows/ui_shell/helpers.sh: the folder of the app whose helpers these are.\nnamespace relay\n\nconst APP: str = "%s"\n' "$name" > "$s/relay/own_name.blood"
 if vb_release; then how=--release; [ "${IN_THE_APP:-true}" = true ] || vb_die "a release build has no helpers for a test"; else how=; fi
@@ -33,5 +33,6 @@ change("mcp/main.blood", ("provide { Own } { before() }", "before()"))
 change("mcp/package.blood", (', "getenv", "unsetenv", "strlen", "write", "memset_s", "explicit_bzero"', ""))
 change("relay/package.blood", ('ffi: Ffi { symbols: ["usleep", "fork", "_exit", "waitpid", "open", "dup2"] }', 'ffi: Ffi { symbols: ["vl_*"], windows: Link { c_sources: ["line.c", "no_dumps.c"], libs: ["ws2_32"] } }'))
 P
+if vb_release; then cat "$root/blood/ui_app/in_release/no_switches.c" >> "$s/relay/no_dumps.c"; fi
 cp "$here/helpers/update.blood" "$s/mcp/"; cd "$s"
 for x in mcp:vulti-mcp native_host:vulti-native-host; do blood build $how ${x%:*}.main --target "windows-${ARCH:-x64}" -o "$out/${x#*:}.exe" > "$s/log" 2>&1 || { grep -v '^warning' "$s/log" | head -${N:-40}; exit 1; }; done

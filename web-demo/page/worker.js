@@ -1,11 +1,21 @@
 // The module lives here, beside the page: whatever it computes, the page goes on. All devices are in one instance, for they share
 // its memory and speak to one another in it. A key is hidden in a picture by workers of their own (hiding.js).
-import { start, speak } from './machine.js?v=7f53da37'
-import { keepHelp, keepText, work } from './jobs.js?v=7f53da37'
-import { gather, hide } from './hiding.js?v=7f53da37'
+import { start, speak } from './machine.js?v=c74a554e'
+import { keepHelp, keepText, work } from './jobs.js?v=c74a554e'
+import { gather, hide } from './hiding.js?v=c74a554e'
+import { store } from './keep.js?v=c74a554e'
 
 const say = (what, more, move) => postMessage({ what, ...more }, move || [])
 const devs = {}
+/// Where the devices' disks are kept, in the app's page alone; null: nowhere.
+let disks = null
+async function save(d) {
+  if (!disks || d.id >= 100 || devs[d.key] !== d) return
+  const b = d.keep()
+  if (!b) return
+  say('keeping', { on: true })
+  try { await disks.put(d.key, b); say('keeping', { on: false }) } catch (e) { say('keeping', { on: false, why: String(e?.message || e) }) }
+}
 let machine = null, module = null, team = null
 
 const STATE = ['flags', 'open', 'entries', 'code', 'vault', 'focus', 'hiding', 'frames', 'ms', 'width', 'height', 'wants', 'ticket', 'more']
@@ -35,6 +45,7 @@ function add(key, name, size, canvas, account) {
     onclip: (text, ms) => say('clip', { key, text, ms }), ontouch: () => say('touch', { key }), onout: (name, bytes, how) => say('out', { key, name, how, bytes: bytes.buffer }, [bytes.buffer]), onaway: job => away(d, job),
     onjob: work,
     onstep: () => {
+      save(d)
       // The panel of AutoFill is over: what came of it is the website's.
       if (key === 'fill' && d.open && devs.fill === d) { const text = machine.filled(); delete devs.fill; delete pushed.fill; d.stop(); clearTimeout(d.soon); say('filled', { key, text }); return }
       d.soon ||= setTimeout(() => { push(d); if (key === 'laptop' && devs.help && devs.help.seen !== d.frames) { devs.help.seen = d.frames; devs.help.step() } }, 60)
@@ -68,33 +79,51 @@ async function table(to) {
   return out
 }
 async function texts() {
-  const get = async f => { const r = await fetch(f + '?v=7f53da37'); if (!r.ok) throw Error(f); return r.arrayBuffer() }
+  const get = async f => { const r = await fetch(f + '?v=c74a554e'); if (!r.ok) throw Error(f); return r.arrayBuffer() }
   const [pack, help] = await Promise.all([get('words.pack'), get('help.json')])
   words = pack
   keepHelp(help)
 }
 
+/// A server that does not call it application/wasm is good enough too.
+const compiled = async f => { const r = await fetch(f); if (!r.ok) throw Error(f); return /^application\/wasm/.test(r.headers.get('content-type') || '') ? WebAssembly.compileStreaming(r) : WebAssembly.compile(await r.arrayBuffer()) }
+/// The disks of the devices that are there are given back; the names of those that hold a vault, or are not there yet.
+async function recall() {
+  let s
+  try { s = await store() } catch (e) { say('keeping', { on: false, none: String(e?.message || e) }); return [] }
+  const names = await s.names()
+  for (const k of names) if (devs[k]) await bring(s, devs[k])
+  disks = s
+  return names.filter(k => !devs[k] || devs[k].vault)
+}
+async function bring(s, d) { const b = await s.get(d.key); if (b && !d.kept(b)) throw Error('what this browser kept cannot be read') }
+
 const DO = {
   /// A second time: what was there is closed, and the module begins anew with a memory of its own.
-  async open({ dark, still, few, sizes, canvases }) {
+  async open({ dark, still, few, sizes, canvases, keeps }) {
     for (const key in devs) { devs[key].stop(); clearTimeout(devs[key].soon); delete devs[key]; delete pushed[key] }
-    machine?.close(); machine = null
-    module ||= await WebAssembly.compileStreaming(fetch('demo.wasm?v=7f53da37'))
+    machine?.close(); machine = null; disks = null
+    module ||= await compiled('demo.wasm?v=c74a554e')
     machine = await start(module)
     looks = { dark, still }; language = null
     for (const [key, name] of [['laptop', 'Laptop'], ['phone', 'Phone'], ['watch', '']]) add(key, name, sizes[key], canvases[key])
+    const had = keeps ? await recall() : []
     texting ||= texts().catch(e => { console.warn('words:', e.message); texting = null })
     // The helpers come after the first picture, and are all there from then on: nothing is asked of the network later.
-    team ||= WebAssembly.compileStreaming(fetch('hide.wasm?v=7f53da37')).then(m => gather(m, few)).catch(e => { console.warn('helpers:', e.message); team = null; return 0 })
+    team ||= compiled('hide.wasm?v=c74a554e').then(m => gather(m, few)).catch(e => { console.warn('helpers:', e.message); team = null; return 0 })
+    return had
   },
   /// One more app beside the others, on the same bus.
-  add({ key, name, size, canvas, account }) { if (devs[key]) throw Error('it is there already'); add(key, name, size, canvas, account) },
+  async add({ key, name, size, canvas, account }) { if (devs[key]) throw Error('it is there already'); const s = disks; disks = null; try { add(key, name, size, canvas, account); if (s) await bring(s, devs[key]) } finally { disks = s } },
+  /// Everything this browser keeps is gone, and the devices with it: `open` comes next.
+  async forget() { const s = disks; disks = null; for (const k in devs) devs[k].stop(); if (s) await s.wipe() },
   /// Locked first, and its last jobs done, so that its sessions end as the app ends them.
   async remove({ key }) {
     const d = devs[key]
     d.lock()
     for (let i = 0; i < 40 && d.flags & 16; i++) d.step()
     d.remove(); clearTimeout(d.soon); delete devs[key]; delete pushed[key]
+    await disks?.drop(key)
   },
   async helpers() { await Promise.all([team, texting]); if (words) await DO.speak({ to: 'en' }) },
   /// All devices in another language; what the page needs of the table is given back.

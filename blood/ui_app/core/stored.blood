@@ -146,7 +146,7 @@ fn filler() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     if !app.device.Disk.write("slots/$tag", blob) { fail unwritten() }
 }
 
-fn unwritten() -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+pub fn unwritten() -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
 
 /// Whether a save of the open vault writes the file of this name, which has no folder: a slot, or one that goes with them.
 pub fn of_a_save(leaf: str) -> bool {
@@ -498,8 +498,10 @@ pub fn main_one_device() -> bool needs { app.device.Disk } {
     if app.device.Disk.read(app.beside.ROSTER) is .Some(raw) {
         return try {
             let m = app.link.read(raw)?
-            let id = m.num("device")?
             let members = m.map("roster")?
+            // The released apps for Android, Windows and Linux do not say which device this is.
+            if !m.has("device") { return m.num("v")? == 1 && members.len() == 1 }
+            let id = m.num("device")?
             m.num("v")? == 1 && id >= 1 && id <= 3 && members.len() == 1 && members[0].0.to_u64() == id
         } catch { app.call.Fault { .. } => false }
     }
@@ -507,6 +509,8 @@ pub fn main_one_device() -> bool needs { app.device.Disk } {
 }
 
 pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fault } {
+    // Before anything asks which of the two was opened.
+    if app.device.Disk.read(app.places.UNOPENED).is_some() { app.device.Disk.remove(app.places.UNOPENED) }
     if s.decoy { return }
     let blob = blob_of_vault(s.vault)?
     // Another vault than before: what lay beside that one was its own (`setMain`).
@@ -592,6 +596,7 @@ fn all_held() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } 
     for n in before { if now.contains(n) { still = true } }
     if still { fail unwritten() }
     let _ = app.device.Disk.write(NO_VAULT, [])
+    app.device.Disk.moved()
     // Without room for them the vaults are gone all the same.
     try { prepare()? } catch { _ => () }
     app.places.even()
@@ -616,6 +621,7 @@ fn Stored.remove_held(s: Stored) -> bool needs { app.device.Disk, key_shares.Vc 
         }
         app.beside.clear()
         let _ = app.device.Disk.write(NO_VAULT, [])
+        app.device.Disk.moved()
     }
     let all = true
     for h in [s.slot, s.decoy_slot] {
