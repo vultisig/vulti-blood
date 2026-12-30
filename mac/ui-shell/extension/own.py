@@ -9,13 +9,16 @@ never written down: it would only be needed to publish the extension, which is n
 Where the source comes from: blood/ext/browser.md.
 The host is named in blood/ui_app/core/own_name.blood, and blood/ui_app/core/extension.blood takes the id from the manifest that is made here.
 """
-import base64, hashlib, json, re, shutil, subprocess, sys
+import base64, hashlib, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "blood/ext/browser"
-# From the one place that knows them, also in a release build.
-HOST, NAME = [subprocess.run(["sh", str(ROOT / "mac/ui-shell/own-name.sh"), n], capture_output=True, text=True, check=True).stdout.strip() for n in ("HOST", "NAME")]
+# From the one place that knows them; a release build takes them from the environment, as the app beside it does (release/names.py).
+if os.environ.get("VB_KIND") == "release":
+    HOST, NAME = [os.environ.get(n) or sys.exit(f"extension: {n} is not set: release/README.md") for n in ("VULTI_HOST_NAME", "VULTI_APP_NAME")]
+else:
+    HOST, NAME = [subprocess.run(["sh", str(ROOT / "mac/ui-shell/own-name.sh"), n], capture_output=True, text=True, check=True).stdout.strip() for n in ("HOST", "NAME")]
 KEY = (Path(__file__).parent / "key.pub").read_text().strip()
 # The real app's, at 3f6bfc16: BrowserService.swift 13 to 25, extension/manifest.json and background.js.
 REAL_HOST = "com.vulti.host"

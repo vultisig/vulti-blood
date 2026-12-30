@@ -27,6 +27,7 @@ else
     git -C "$BLOOD_SRC" cat-file -e "$UI_REV:$services" 2>/dev/null || { echo "UI_REV $UI_REV lacks linux services" >&2; exit 1; }
 fi
 export UI_REV
+if [ "${VB_LINUX_TPM:-0}" = 1 ] && [ "${VB_KIND:-test}" = release ]; then echo "VB_LINUX_TPM=1 is for a test build: nobody has read those keys yet (reports/linux/tpm.md)" >&2; exit 1; fi
 VB_FOR=linux sh "$root/blood/ui_app/workspace.sh" "$to"; to=$(cd "$to" && pwd)
 if [ -n "${UI_TREE:-}" ]; then
     rm -rf "$to/pkg/ui"
@@ -87,6 +88,8 @@ for f in ("beside", "go"):
 # The layer of this system's answers calls the toolkit's opener, a function in C, and the keys' the kernel's: Blood 0.0.27 wants such handed on from `main`, beside the other that is.
 C, O = "app.leave.C, ", "app.leave.C, app.host_linux.Opener, app.tpm_linux.Device, "
 for q in (p, p.replace("main.blood", "core/by_words.blood"), p.replace("main.blood", "core/real_app.blood")):
+    # A release build has no driver for the tests, and nothing to hand on there (blood/ui_app/in_release).
+    if q.endswith("by_words.blood") and open(q.replace("app/core/by_words.blood", "kind")).read().strip() == "release": assert C not in open(q).read(); continue
     w = t if q == p else open(q).read(); assert C in w, q
     if q == p: t = w.replace(C, O)
     else: open(q, "w").write(w.replace(C, O))
@@ -95,7 +98,6 @@ open(p, "w").write(t)
 P
 # The opt-in HTTP client comes from the same fork revision as the toolkit.
 if [ "${VB_LINUX_TPM:-0}" = 1 ]; then
-    [ "${VB_KIND:-test}" != release ] || { echo "VB_LINUX_TPM=1 is for a test build: nobody has read those keys yet (reports/linux/tpm.md)" >&2; exit 1; }
     grep -q '^pub const TPM: bool = false$' "$to/app/core/keys_linux.blood" || { echo "keys_linux.blood is not as expected" >&2; exit 1; }
     sed -i 's/^pub const TPM: bool = false$/pub const TPM: bool = true/' "$to/app/core/keys_linux.blood"
 fi
