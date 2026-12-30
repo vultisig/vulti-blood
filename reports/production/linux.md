@@ -1,6 +1,6 @@
 # Linux: towards production
 
-30 December 2026. Branch `vulti-wip/linux-2`, on main `3dfe4033`: Blood 0.0.27 (`vulti/all-0.0.27` `f26e8fb64`, with clang as the back end: not yet the one compiler that every platform is to have), toolkit `vulti/ui-0.0.27` `2579547b5`. One container: Ubuntu 24.04, x86-64, 4 cores, no graphics card. Not ready: see "Owed".
+30 December 2026. Branch `vulti-wip/linux-2`, on main `9be290b05` when it was measured: Blood 0.0.27 (`vulti/all-0.0.27` `f26e8fb64`, with clang as the back end: not yet the one compiler that every platform is to have), toolkit `vulti/ui-0.0.27` `2579547b5`. One container: Ubuntu 24.04, x86-64, 4 cores, no graphics card. Not ready: see "Owed".
 
 ## Blood 0.0.27 against 0.0.25
 
@@ -17,13 +17,13 @@ Same machine, `checks/linux/compare.py`, medians of 5. The new build also has th
 
 What broke: a layer that needs a raw `extern service` has to be handed it from `main` (the opener); `origin.patch` and some names, mended by the Android session's branch, which is merged here. Nothing else.
 
-Run on a release build (`VB_KIND=release`, names of a trial, packaged) and on a test build: `vault.py` 29 of 29 on X11 and on Wayland, `doors.py` 11, `once.py` 10, `reminder.py` 14, `browser.py` 6, `identity.py` 12, `identity_new.py` 5, `side.py` 8. `release/check.py linux` finds nothing in either package. App 16,182,992 bytes, `.deb` 7,643,328, `.rpm` 8,048,349 without the translators' tables; a test build's app has 17,381,424.
+Run on a release build (`VB_KIND=release`, names of a trial, packaged) and on a test build: `vault.py` 29 of 29 on X11 and on Wayland, `doors.py` 11, `once.py` 10, `reminder.py` 14, `browser.py` 6, `identity.py` 12, `identity_new.py` 5, `side.py` 8. `release/check.py linux` finds nothing in either package. App 16,247,120 bytes, `.deb` 7,668,292, `.rpm` 8,068,981 without the translators' tables; a test build's app has 17,381,424.
 The toolkit's `linux_shell_tests` 81 of 83; the two others (Compose sequences; a probe that clang 18 does not build) fail without the Linux commits too.
 The release build is compiled with `-DUI_RELEASE` whoever starts it, and stops if one of the toolkit's switches is still in the program: `BLOOD_UI_FRAMES`, `BLOOD_UI_HEADLESS_SCRIPT`, `--headless-render` and `--headless-daemon` were.
 **A release build did not go through** before: its workspace stopped at the words of the tests' driver, which a release has not. And the extension in the package had the test build's name and host, so the app would not have answered it; `release/check.py` found that. Both mended. `VB_LINUX_TPM=1` with `VB_KIND=release` stops with an error before anything is made.
-**The workspace's whole suite** (`blood test app --skip-tag slow --timeout=120`): 881 of 881, with main merged in; two tests that fill or hang a disk need more than the 30 seconds that a test has by itself on this machine. The first run ever, 828 of 851, had 23 red: all of them tests that play a Mac (Quick Look, the SSH agent, "this Mac", a PDF's preview, a row's menu while another is open) or that ran out of time. None was a fault of the app. Before those, a passkey code held to the camera was one: it was not told for what it is on Linux and Windows.
+**The workspace's whole suite** (`blood test app --skip-tag slow --timeout=120`): 884 of 884, with main merged in; two tests that fill or hang a disk need more than the 30 seconds that a test has by itself on this machine. The first run ever, 828 of 851, had 23 red: all of them tests that play a Mac (Quick Look, the SSH agent, "this Mac", a PDF's preview, a row's menu while another is open) or that ran out of time. None was a fault of the app. Before those, a passkey code held to the camera was one: it was not told for what it is on Linux and Windows.
 
-**At rest**, locked, in 10 seconds: 131 wakings on X11 and 132 on Wayland (by the kernel's count of switches). 100 of them are the network's thread, which looks around every 100 ms (`road.blood`, shared), 20 the two that listen to the desktop, 4 iroh's, 5 the window's own. On X11 the window's thread had 66: with every frame it asked the desktop some six questions about the display, twice. It asks now when the answer may have changed: the window moved, a monitor came or went, a panel changed, or a minute is over.
+**At rest**, locked, in 10 seconds: 43 wakings on X11 and 44 on Wayland (by the kernel's count of switches), 15 seconds after the start: 12 of the network's thread, which had 100 until it learned to rest (`reports/net/road-idle.md`), 20 of the two that listen to the desktop, 4 iroh's, 5 the window's own. On X11 the window's thread had 66: with every frame it asked the desktop some six questions about the display, twice. It asks now when the answer may have changed: the window moved, a monitor came or went, a panel changed, or a minute is over.
 
 **The window comes at once** also when the keyring is locked: 0.33 s to the window in `checks/linux/identity.py`, where it was 20 s. The keyring's own question stands beside it. A "no" is taken: nothing asks again until the person presses something that needs a key, and then once. What was pressed before waits and is done when the keyring opens. While the question stands open the app uses 310 ms of processor time in 10 s; after a "no" 850 ms, for it is looked at every two seconds and each time drawn, by software here.
 
@@ -67,7 +67,19 @@ With Blood 0.0.25. `checks/linux/compare.py`: the released 26.9, built from sour
 | Installed, MB | 159 | **23** |
 | `.deb`, bytes | 80,153,048 | **7,737,308** |
 
-Only the start and rest were compared. Unlock, Get, save, search and a large vault were not, nor a PC with a graphics card.
+The same on 0.0.27 with all of main, a release build: 852 ms (816 to 954) against 2,571 (2,421 to 2,726); processor time 1,450 against 5,020 ms; memory 162 against 274 MB.
+
+**Get, unlock and save**, `checks/linux/beside.py`, medians of 7 (least to most), the vault made by hand in each app: one device, a picture key, one login. From the key or the click until the window looks as it stays, told from its pixels.
+
+| | Released, ms | Blood, ms | Processor time, ms |
+|---|---|---|---|
+| Get while locked, to the login | 215 (210 to 231) | **52** (49 to 72) | 460; **90** |
+| The picture key chosen, to the page for the name | 1,981 (1,956 to 2,021) | **1,801** (1,617 to 1,911) | **3,020**; 6,450 |
+| The name typed, to the open vault | 459 (423 to 513) | **74** (69 to 86) | **1,210**; 1,950 |
+| A new login saved, to what follows | 471 (443 to 534) | **138** (125 to 193) | 930; **420** |
+
+Reading a picture key costs Blood twice the processor time, spread over more cores: the wait is as long, a battery pays more. Not looked into. In an earlier series, with other programs on the machine, one save of twelve took 2.3 s, with nothing on the screen for 2.2 of them: seen once, cause not known.
+Search, a large vault and a PC with a graphics card were not compared.
 
 ## Mended today
 
