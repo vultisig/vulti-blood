@@ -2,7 +2,7 @@
 
 2026-12-30, for `BRIEF.md`. The Apple rows are the Apple Watch session's (`watch-apple.md`). No cryptographer has read any of it. **No real watch has run any of it: everything below is Linux, qemu or Google's emulator.**
 
-**In short:** on Wear OS a person gets the released app 26.9, its Kotlin screens and engine, with the Blood core in the place of the Rust (decisions 58, 65, 71), as an app of its own or, when the owner says so, in the released one's place (`../wear/release.md`). The Blood screens (`watch/wear-preview`) stay a preview and are not packaged. The figures are of the core on **Blood 0.0.27** (`vulti/all-0.0.27`, `907a2307`) unless a line says 0.0.25. **No row is green.**
+**In short:** on Wear OS a person gets the released app 26.9, its Kotlin screens and engine, with the Blood core in the place of the Rust (decisions 58, 65, 71), as an app of its own or, when the owner says so, in the released one's place (`../wear/release.md`). The Blood screens (`watch/wear-preview`) stay a preview and are not packaged. The figures are of the core on **Blood 0.0.27**, `vulti/targets-0.0.27` `0dda65b3`, compiler SHA-256 `eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f` (proposed, not final), libLLVM 20.1 and clang-18, unless a line names another. **No row is green.**
 
 ## The bar
 
@@ -10,8 +10,8 @@
 |---|---|---|
 | Features | **all of 26.9**: its program is untouched | the released app, rebuilt from `fd40ba83`, one library exchanged |
 | Core against the Rust | arm64-v8a: nothing differs. **armeabi-v7a: not built**, the compiler has no such target yet | "On 0.0.27" below; `../wear/linux.md` |
-| Speed | 17 of the watch's 22 calls at or under the Rust, in instructions; all together 0.47. Over: `deviceId`, `epoch`, `splitQr`, `newPqIdentitySeed`, and `packSummary` when it is a process's first. **No time from a watch** | below |
-| Size | library 1,403,328 bytes against 6,405,728; the app for one arm64 watch 4,138,557 against 9,135,582, both signed | built here |
+| Speed | 19 of the watch's 22 calls at or under the Rust, in instructions; all together 0.47. Over: `deviceId` and `epoch` (2,800 against 100, on purpose), and `packSummary` when it is a process's first. **No time from a watch** | below |
+| Size | library 1,423,856 bytes against 6,405,728; the app for one arm64 watch 4,159,037 against 9,135,582, both signed | built here |
 | Upgrade and back | 0.0.27, the packages of `wear/release.sh`, on one emulator of Wear OS 4: under the released id over one another, 26.6 Rust, Blood, 26.9 Rust, Blood, 26.9 Rust: the identity's file stayed the same and opened each time (the app opens its Bluetooth service only then). Under its own id beside the released app: an identity of its own, the released one's untouched, each opens its service when in front. **A watch that already helps a vault, too:** joined with the released Rust, Blood over it, the Rust, Blood: the vault opened each time ("In two emulators") | emulator; the recorded calls |
 | Pairs and syncs with a released device | the engine's co-signer and watch tests of 26.9 with both cores asked; a released phone whose watch already helps takes the Blood watch app beside it and lets the first go (below); a Rust phone with a Blood watch at the core's interface. **Over Bluetooth between two emulators** ("In two emulators"); never between real devices | below |
 | Secrets | nothing found in the core's memory after the watch's calls; nothing unexplained in the instructions they run (both below, arm64, with what they do not see). The layer in C gives back no block and keeps no buffer unwiped (`checks/wear/wiped.sh`: 2,373 blocks over 1,653 calls; both broken copies caught). The Kotlin's own copies are as in the released app | Linux |
@@ -21,6 +21,8 @@
 | Store rules | the released app's own manifest and texts. Play wants arm64-v8a, there; a 32-bit watch gets nothing until armeabi-v7a is built | |
 
 ## On 0.0.27
+
+First and second row on `0dda65b3`, and the last; the third on `907a2307`.
 
 | | |
 |---|---|
@@ -42,11 +44,15 @@ The Mac's search (`mac/blood-ffi/residue_*.c`) for the parts the watch calls: ke
 | a core without the wipe in `of_key`, both machines | the share's x and k: caught | |
 | a core whose `cover_stack` does nothing, arm64 | | a share's root: caught |
 
-**Not covered: registers.** Pieces of 8 bytes of a secret stay in some after `enrollPart`, `openEnrollPart`, `newPqIdentitySeed` and, on arm64, `KeyShare.fromBytes`, until other code uses them. Nothing here wipes registers. The Rust was not measured. Nor does the search see Java's copies.
+**Registers.** On `907a2307` pieces of 8 bytes of a secret stayed in some after a call. The compiler now clears them when an exported function returns: on `0dda65b3` the search finds none, on either machine.
+
+**The whole core, both machines:** all 15 programs of the search. 14 find nothing; `calls` finds the same seven arguments of six calls left behind on each machine, none of them of a call the watch makes. They are the core session's.
+
+The search does not see Java's copies.
 
 ## Constant time (`checks/wear/ct/run.sh`)
 
-A qemu plugin counts how often each instruction of the arm64 library runs and notes the stack and image addresses it uses; calls that differ only in their secrets must agree. **Nothing unexplained on 0.0.27:**
+A qemu plugin counts how often each instruction of the arm64 library runs and notes the stack and image addresses it uses; calls that differ only in their secrets must agree. **Nothing unexplained on 0.0.27** (`0dda65b3`; the planted leaks were tried on `907a2307`)**:**
 
 - `cosignUnlock`: one challenge, 33 shares: **no difference at all**. `openEnrollPart`, begin: none in 34 calls.
 - `openEnrollPart`, end: two courses, as in the Rust: the device's key gives x alone, so the even point is tried and then the odd one. One bit, known.
@@ -82,7 +88,7 @@ This part was run on 0.0.25 (`f81cf33e`).
 
 ## In two emulators (`checks/wear/pair.sh`)
 
-30 December, packages of `wear/release.sh`, core on Blood 0.0.27 (`abfcd1d6`, libLLVM 20.1): a clean image of Wear OS 4 as the watch, a second one as the phone, joined by the emulator's own virtual Bluetooth.
+30 December, packages of `wear/release.sh`, core on Blood 0.0.27 (`abfcd1d6`, libLLVM 20.1; not repeated on `0dda65b3`): a clean image of Wear OS 4 as the watch, a second one as the phone, joined by the emulator's own virtual Bluetooth.
 
 ![The package for people; the question; the vault opened; after the upgrade from the Rust; stopping](watch-wear-walk.png)
 
@@ -125,4 +131,4 @@ Small: a title with a line break or another control character shows Ready in the
 
 1. armeabi-v7a, when the targets session has a first program running.
 2. A real watch: `../wear/watch-entry.md`.
-3. The small calls over the Rust. `deviceId` and `epoch` **stay over it, on purpose**: the library lends an object by moving it over the stack whole, so without the wipe, 3,600 instructions, the share's x and k are left there (measured, above). `splitQr` and `newPqIdentitySeed` are 1,000 over.
+3. `deviceId` and `epoch` **stay over the Rust, on purpose**: the library lends an object by moving it over the stack whole, so without the wipe the share's x and k are left there (measured, above). `splitQr` (0.93) and `newPqIdentitySeed` (0.79) are now under it.
