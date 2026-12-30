@@ -26,6 +26,7 @@ fn App.using_get(s: App) -> bool { s.get_active }
 fn App.asked_over(s: App) -> bool { s.alert || !s.error.is_empty() || s.system.help.open.is_some() || s.system.ssh.shown.is_some() }
 fn App.in_flow(s: App) -> bool { s.flow }
 fn App.no_panel(s: App) -> bool { !s.panel }
+fn App.exit_detail(_s: App) -> bool { true }
 fn App.search_id(_s: App) -> u64 { 42 }
 struct Cmds { target: u64 = 0, calls: u64 = 0 }
 fn Cmds.focus(mut c: Cmds, id: u64) { c.target = id; c.calls += 1 }

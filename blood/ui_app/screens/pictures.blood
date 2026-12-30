@@ -193,16 +193,17 @@ fn gallery_target(at: u64, count: u64, forth: bool) -> Option<u64> {
     if next < count { .Some(next) } else { .None }
 }
 
-// Touch and keyboard arrows can be queued before the next phone frame.
+// Pointer, touch and keyboard arrows can be queued before the next frame.
 // A reopening has a new sheet number even when the slot is the same.
 fn gallery_arrow(s: App, at: u64, forth: bool) -> Msg {
-    let origin: Option<(u64, u64)> = if s.words.os.phone() { .Some((s.sheet_no, at)) } else { .None }
+    let origin: Option<(u64, u64)> = if s.words.os.phone() || s.words.os.desktop() { .Some((s.sheet_no, at)) } else { .None }
     .Items { msg: .Step { forth, origin } }
 }
 
 fn step_gallery(mut s: App, forth: bool, origin: Option<(u64, u64)>) {
     let .Items { sheet: .Gallery { id, at, .. } } = s.sheet else { return }
     if origin is .Some((sheet, slot)) && (sheet == 0 || sheet != s.sheet_no || slot != at) { return }
+    if origin.is_some() && s.words.os.desktop() && (!s.window || s.screen != .Unlocked || s.menu != 0 || s.asked_over()) { return }
     let .Some(next) = gallery_target(at, s.gallery().len(), forth) else { return }
     let same = id.clone()
     s.items.pictures.zoom = PreviewZoom {}

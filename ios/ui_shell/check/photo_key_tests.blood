@@ -9,6 +9,7 @@ struct Pictures { zoom: PreviewZoom = PreviewZoom {} }
 struct Stream { last: Option<u64> = .None }
 struct OS {}
 fn OS.phone(_o: OS) -> bool { true }
+fn OS.desktop(_o: OS) -> bool { false }
 struct Words { os: OS = OS {} }
 fn App.gallery(_s: App) -> Vec<u64> { [0, 1] }
 fn gallery_zoom(z: PreviewZoom, _image: u64) -> PreviewZoom { z }
