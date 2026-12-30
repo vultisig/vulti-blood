@@ -12,8 +12,8 @@
 | Core against the Rust | arm64-v8a: nothing differs. **armeabi-v7a: not built**, the compiler has no such target yet | "On 0.0.27" below; `../wear/linux.md` |
 | Speed | 17 of the watch's 22 calls at or under the Rust, in instructions; all together 0.47. Over: `deviceId`, `epoch`, `splitQr`, `newPqIdentitySeed`, and `packSummary` when it is a process's first. **No time from a watch** | below |
 | Size | library 1,403,328 bytes against 6,405,728; the app for one arm64 watch 4,138,557 against 9,135,582, both signed | built here |
-| Upgrade and back | 0.0.27, the packages of `wear/release.sh`, on one emulator of Wear OS 4: under the released id over one another, 26.6 Rust, Blood, 26.9 Rust, Blood, 26.9 Rust: the identity's file stayed the same and opened each time (the app opens its Bluetooth service only then). Under its own id beside the released app: an identity of its own, the released one's untouched, each opens its service when in front. **Not: a watch that already helps a vault, upgraded over itself** (no phone there) | emulator; the recorded calls |
-| Pairs and syncs with a released device | the engine's co-signer and watch tests of 26.9 with both cores asked; a released phone whose watch already helps takes the Blood watch app beside it and lets the first go (below); a Rust phone with a Blood watch at the core's interface. **Not over Bluetooth** | below |
+| Upgrade and back | 0.0.27, the packages of `wear/release.sh`, on one emulator of Wear OS 4: under the released id over one another, 26.6 Rust, Blood, 26.9 Rust, Blood, 26.9 Rust: the identity's file stayed the same and opened each time (the app opens its Bluetooth service only then). Under its own id beside the released app: an identity of its own, the released one's untouched, each opens its service when in front. **A watch that already helps a vault, too:** joined with the released Rust, Blood over it, the Rust, Blood: the vault opened each time ("In two emulators") | emulator; the recorded calls |
+| Pairs and syncs with a released device | the engine's co-signer and watch tests of 26.9 with both cores asked; a released phone whose watch already helps takes the Blood watch app beside it and lets the first go (below); a Rust phone with a Blood watch at the core's interface. **Over Bluetooth between two emulators** ("In two emulators"); never between real devices | below |
 | Secrets | nothing found in the core's memory after the watch's calls; nothing unexplained in the instructions they run (both below, arm64, with what they do not see). The layer in C gives back no block and keeps no buffer unwiped (`checks/wear/wiped.sh`: 2,373 blocks over 1,653 calls; both broken copies caught). The Kotlin's own copies are as in the released app | Linux |
 | No test door | the library exports the 701 names of the app's Kotlin and nothing else (held against it at each build). The preview is another package | `wear/lib.sh` |
 | Look | the app: the released one. Blood screens: below | |
@@ -79,6 +79,20 @@ All before today was held against 3f6bfc16. Decision 67 asks for 26.9 (`fd40ba83
 - The same calls played to the arm64 library under Android 13's own C library: 1,190, 0 wrong. `cosignUnlock` 0.35 of the Rust's instructions, `enrollCosigner` 0.38.
 
 This part was run on 0.0.25 (`f81cf33e`).
+
+## In two emulators (`checks/wear/pair.sh`)
+
+30 December, packages of `wear/release.sh`, core on Blood 0.0.27 (`abfcd1d6`, libLLVM 20.1): a clean image of Wear OS 4 as the watch, a second one as the phone, joined by the emulator's own virtual Bluetooth.
+
+![The package for people; the question; the vault opened; after the upgrade from the Rust; stopping](watch-wear-walk.png)
+
+- **The package for people** installs, starts, and says "No wrist sensor": the released app helps no vault without that sensor, and an emulator has none. What follows is its twin, `WEAR_FOR_EMULATOR=yes` (debuggable: the released app then takes the watch as worn).
+- **First walk, 6 of 6:** joined after Yes on the watch, a one-time code with the watch's half, the vault opened (2.96 s) and the decoy (1.45 s), the nearby check passing over Bluetooth LE within its released 2.2 s.
+- **Upgrade of a watch that helps, 15 of 15 and then 16 of 16:** joined with the released Rust library in the same app; Blood installed over it; the Rust; Blood. Each time a session, the vault at the first try, a code. No crash.
+- **Stopping from the watch:** the phone heard it in 4 of 5 runs: twice after a restart of the watch app (Blood, the Rust), once after a fresh join, once after the upgrades. **In one, the first upgrade run, it did not**, and the cause was not found; the same run repeated was right.
+- **Idle**, in front and connected: 2 wakings of the app's threads in 20 s or a little more, both Java's cleaners.
+
+**What it is not:** no phone app. The phone is a test app: the released 26.9 engine, the Rust, the released Bluetooth code, no screens. It waits longer than the released one, as the emulators have no hardware help: with the released 15 s for the watch's first word the join failed 4 of 4 times, since the emulated watch needs about 16. The watch app has every released limit. Android's pairing dialog did not come up; a helper said yes in its place. The images' setup wizard was switched off.
 
 ## The Blood screens (`watch/view`, `watch/layout`, `watch/wear-preview`)
 
