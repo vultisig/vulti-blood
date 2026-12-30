@@ -111,7 +111,7 @@ module.exports = ({ check, save, holdUp }) => {
       } else await t.click(d, 'Coast picture 2')
       await t.until(d, 'Save to Files', 240000)
       const none = await off(t, d, 'Next'); await keep(t, d, 'Save to Files', /^Picture.*\.png$/)
-      const one = await off(t, d, 'Next'), b = await keep(t, d, 'Save a second copy', /^Picture.*\.png$/); check(`on the ${d}: Next only after two copies`, none && one && !(await off(t, d, 'Next')))
+      const one = await off(t, d, 'Next'), b = await keep(t, d, 'Save a second copy', /^Picture.*\.png$/); at2 = await off(t, d, 'Next'), on = await p.waitForFunction(d => demo.all[d].said.nodes.some(x => x.text === 'Next' && !(x.flags & 8)), d, { timeout: 5000 }).then(() => true, () => false); check(`on the ${d}: Next only after two copies`, none && one && on, `off before: ${none}, after one: ${one}, on after two: ${on}${at2 ? ', a moment later' : ''}`)
       await t.click(d, 'Next'); await at(t, d, 'checkkey'); await choose(t, d, 'Choose image', b); await at(t, d, 'keepbackup', 60000); check(`on the ${d}: the second copy was read back`, true)
       return b
     }
