@@ -1,13 +1,11 @@
 #!/bin/sh
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/../env.sh"
 root=${VULTI_ROOT:-"$here/../.."}
 : "${BLOOD_SRC:?Set BLOOD_SRC to a Blood clone with feat/formal-verify}"
 rev=fe71aaefeb53982af2dd4b32ceaf81782250203c
-case "$(blood --version)" in
-  "blood 0.0.22 (#609f4152,"*) ;;
-  *) echo "Use Blood 0.0.22 #609f4152 to bootstrap" >&2; exit 1 ;;
-esac
+vt_core
 dir=$(mktemp -d)
 echo "Proof build $dir"
 git -C "$BLOOD_SRC" archive "$rev" > "$dir/source.tar"

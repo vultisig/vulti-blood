@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/../../env.sh"
 d=$(cd "$1" && pwd)
 root=$(cd "$2" && pwd)
 out=$(mktemp -d)
@@ -10,7 +11,7 @@ ulimit -s 65520
 cert="$here/pair_port.bproof"
 case ${3:-prove} in
     prove)
-        python3 "$here/audit.py" "${VULTI_RUST:-$HOME/Dev/Vulti/vulti}"
+        python3 "$here/audit.py" "${VULTI_RUST:?Set VULTI_RUST to a clone of vultisig/vulti}"
         cd "$out"
         mkdir -p pkg apps/vproof/specs apps/vproof/proofs
         cp -R "$d/std" .

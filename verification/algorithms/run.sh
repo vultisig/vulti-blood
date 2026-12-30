@@ -2,12 +2,10 @@
 # Blood finite conformance models for complete production-source operations.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/../env.sh"
 root=${VULTI_ROOT:-"$here/../.."}
 root=$(cd "$root" && pwd)
-case "$(blood --version)" in
-  "blood 0.0.22 (#609f4152,"*) ;;
-  *) echo 'Use the Vulti Blood 0.0.22 #609f4152 pin' >&2; exit 1 ;;
-esac
+vt_core
 blood --version
 echo "Vulti $(git -C "$root" rev-parse HEAD) plus working tree"
 work=$(mktemp -d)

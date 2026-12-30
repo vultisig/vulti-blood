@@ -1,10 +1,12 @@
 #!/bin/sh
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/../env.sh"
 root=${VULTI_ROOT:-"$here/../.."}
-src=${BLOOD_SRC:-"$HOME/Dev/Vulti/blood-fork"}
-b=${BLOOD_NET:-"$HOME/Dev/Vulti/blood-out/upstream-0.0.23/blood"}
-case "$("$b" --version)" in "blood 0.0.23 (#219fa5d2,"*) ;; *) echo 'Expected Blood 0.0.23 #219fa5d2' >&2; exit 2;; esac
+vt_src
+src=$BLOOD_SRC
+vt_net
+b=$BLOOD_NET
 export BLOOD_NO_VERDICT_CACHE=1
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

@@ -1,15 +1,14 @@
 #!/bin/sh
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/../env.sh"
 root=${1:-${VULTI_ROOT:-"$here/../.."}}
 root=$(cd "$root" && pwd)
-case "$(blood --version)" in
-    "blood 0.0.22 (#609f4152,"*) ;;
-    *) echo "Expected Blood 0.0.22 #609f4152" >&2; exit 1 ;;
-esac
+vt_core
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-src=${BLOOD_SRC:-"$HOME/Dev/Vulti/blood-fork"}
+vt_src
+src=$BLOOD_SRC
 git -C "$src" archive 0d07ddcf89721ce27cff19f8a346029fc0f28937 pkg/verify > "$work/verify.tar"
 tar -xf "$work/verify.tar" -C "$work"
 mkdir "$work/actlog" "$work/vault" "$work/seal" "$work/recovery"
