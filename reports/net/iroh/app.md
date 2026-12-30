@@ -23,7 +23,7 @@ Against **the released app's own library**, `crates/vulti-net` at 3f6bfc16 with 
 
 138 of 138, each on both compilers. `broken.py`: 15 of 15 planted faults seen. Unit tests: app 4, relay 37, node 43, stream 42, datagram 5, all pass.
 
-**In the road** (`checks/net/iroh/road/run.sh`): `road.py`'s part `second` with the port in the stand-in's place, 25 of 25 on both compilers. When both ways answer, the first to connect carries the session and the other is counted beside it, as in the released apps. On one machine that is mostly tailcat, by milliseconds, so there the check "iroh first, tailcat too" takes either order; with the stand-in it still wants iroh first.
+**In the road** (`checks/net/iroh/road/run.sh`): `road.py`'s part `second` with the port in the stand-in's place, 25 of 25 on both compilers. When both ways answer, the first to connect carries the session and the other is counted beside it, as in the released apps. "iroh first, tailcat too" was a race that tailcat won 7 times of 7 with the stand-in too; now tailcat's relay is 0.1 s further away in that check, and iroh is first every time (3 runs with the stand-in, 3 with the port).
 
 **Fuzzing** (`checks/fuzz/net`, 2026-12-30): two targets, about a minute each without and with AddressSanitizer, nothing found. `irohrelay`, what a relay sends, whole and cut in two, 277,000 and 187,000 inputs; `irohaddress`, a device's address, a relay's URL and the answer to a ping, 1.7 million and 610,000. An address cannot add a line to our requests. 7 of 7 planted faults caught; 1 MB of the smallest frames takes under 0.5 s.
 

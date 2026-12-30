@@ -2,10 +2,12 @@
 A session is played, not sealed: `hello` and `finish` have nothing of the core in them."""
 import base64
 import pathlib
+import queue
 import signal
 import socket
 import subprocess
 import sys
+import threading
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "../libtailcat"))
 import live
@@ -150,12 +152,46 @@ def counts(r):
     return tuple(map(int, t[1:5])), tuple(map(int, t[6:10]))
 
 
+def far_away(port, delay):
+    """A port that is that one, with everything `delay` seconds later in each direction."""
+    def carry(a, b):
+        q = queue.Queue()
+        def out():
+            while True:
+                due, d = q.get()
+                time.sleep(max(0, due - time.monotonic()))
+                try:
+                    b.sendall(d) if d else b.shutdown(socket.SHUT_WR)
+                except OSError:
+                    return
+                if not d:
+                    return
+        threading.Thread(target=out, daemon=True).start()
+        while True:
+            try:
+                d = a.recv(65536)
+            except OSError:
+                d = b""
+            q.put((time.monotonic() + delay, d))
+            if not d:
+                return
+    def serve():
+        while True:
+            a = l.accept()[0]
+            b = socket.create_connection(("127.0.0.1", port))
+            for x in ((a, b), (b, a)):
+                threading.Thread(target=carry, args=x, daemon=True).start()
+    l = socket.create_server(("127.0.0.1", 0))
+    threading.Thread(target=serve, daemon=True).start()
+    return l.getsockname()[1]
+
+
 def second():
     """Iroh beside tailcat, by a stand-in (stand.blood): the race, its counts and its times, as the released apps have them."""
     none = (0, 0, 0, 0)
 
-    def go_(name, sid, host, guest, want_t, want_i, low=0, high=6, wait=1.0, address=None, either=False, **env):
-        h, g = Road(host, **env.pop("h", {})), Road(guest, "Phone", **env.pop("g", {}))
+    def go_(name, sid, host, guest, want_t, want_i, low=0, high=6, wait=1.0, address=None, area="area.json", **env):
+        h, g = Road(host, area=area, **env.pop("h", {})), Road(guest, "Phone", area=area, **env.pop("g", {}))
         h.address()
         h(f"keep {sid}:1")
         time.sleep(0.5)
@@ -163,14 +199,14 @@ def second():
         good = took is not None and low <= took < high and talk(h, g, sid, (50, 300_000))
         time.sleep(wait)
         c = counts(g)
-        # REAL_IROH (../iroh/road/run.sh): on one machine either may be the first to connect. As in the released apps that one carries it, and
-        # the other is counted beside it.
-        ok(name, good and (c == (want_t, want_i) or either and "REAL_IROH" in os.environ and c == (want_i, want_t)), f"{why} after {took and round(took, 2)} s, {c}")
+        ok(name, good and c == (want_t, want_i), f"{why} after {took and round(took, 2)} s, {c}")
         ends = h.end(), g.end()
         ok("  both close, and leave nothing open", all(e[0] == 0 and "LEFT" not in e[1] for e in ends), ends)
 
     go_("tailcat first, iroh a second later", "b101", "ti", "ti", (1, 0, 0, 0), (0, 1, 0, 0), g=dict(STAND_DIAL=1000), wait=1.5)
-    go_("iroh first, tailcat too", "b102", "tri", "tri", (0, 1, 0, 0), (1, 0, 0, 0), high=3, either=True)
+    # Tailcat's relay is 0.1 s away, or else tailcat wins on one machine.
+    open("slow.json", "w").write(json.dumps(region(far_away(relay["derp_tls_port"], 0.1))))
+    go_("iroh first, tailcat too", "b102", "tri", "tri", (0, 1, 0, 0), (1, 0, 0, 0), high=3, wait=2, area="slow.json")
     go_("tailcat first, iroh too slow: 4 s and no more", "b103", "ti", "ti", (1, 0, 0, 0), (0, 0, 1, 0), g=dict(STAND_DEAD="mute"), wait=4.5)
     go_("tailcat first, iroh fails", "b104", "ti", "ti", (1, 0, 0, 0), (0, 0, 0, 1), g=dict(STAND_DEAD="1"))
     go_("the guest's switch is off: tailcat alone, nothing counted", "b105", "ti", "t", none, none)
