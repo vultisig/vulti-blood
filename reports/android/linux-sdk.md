@@ -486,6 +486,37 @@ including virtual nodes and events, and keep hidden fields out of the projection
 
 Two synthetic NDK JNI fixtures at API 28 and 31 passed this ELF check. It rejected four separate invalid samples with a missing JNI entry, wrong architecture, 4 KiB load alignment or extra direct library. The patched Blood compiler linked a separate synthetic arm64 test library. Its target list rejected `android-armv7` before compilation, so this pin does not cover 32-bit Wear devices.
 
+### Unsigned phone package with Android Files navigation
+
+On December 30, Linux built the phone from `a627a5b0` with the Files
+keyboard changes and Android toolkit `70cbb1b1`. Across 914 staged files,
+only the Android README and the pin test differed from `a9883e66`.
+Checksums of the assembled sources matched before and after compilation.
+The build used patched Blood 0.0.25 at `f81cf33e`, store `e480e909`, NDK
+r29 and SDK 36. The package test used synthetic English and German
+Sample tables. Subsequent app changes require a fresh build.
+
+| Check | Result |
+| --- | --- |
+| ARM64 library | 14,056,312 bytes |
+| Raw DEFLATE level 9, library alone | 7,745,137 bytes |
+| ELF load alignment | 16 KiB on all three segments |
+| Strong imports resolved against API 31 | 157, including 120 versioned |
+| Phone DEX | 223,728 bytes |
+| Phone resources and manifest | 102,132 bytes |
+| Temporary unsigned ZIP | 160 entries, 16 KiB alignment passed |
+
+The Java host passed 45 form cases. Nine JNI registrations and six
+static callbacks matched the classes. All 145 Android symbol names and
+compiled paths passed. The five direct imports were libandroid, libc,
+libdl, liblog and libm. This check cannot rule out statically linked
+code. The app reader symbol remained weak and undefined, so these
+results do not establish TalkBack support. The Wear host check produced
+a 103,248-byte DEX and 983 bytes of resources and manifest.
+
+The temporary ZIP was discarded. These component sizes exclude store
+processing. No signing, installation or device execution was involved.
+
 ### Unsigned phone package at b9377ed2
 
 The December 30 Linux build paired the app at `b9377ed2` with Android
