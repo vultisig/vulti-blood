@@ -3,6 +3,7 @@
 #   build.sh APP HELPERS RESOURCES WGPU OUT
 # APP: the program (linux/ui_shell). HELPERS: the folder of vulti-mcp and vulti-native-host (linux/ui_shell/helpers.sh). RESOURCES: words/, optional words.pack, symbols.otf, version.
 # WGPU: libwgpu_native.so, stripped here. Needs dpkg-dev, rpm, patchelf, fakeroot. An experiment for test vaults: names of its own, beside the released app.
+# EXTENSION, in the environment: the folder extension/ of the released app, which goes in as the experiment's own.
 # The staged font check needs fontTools, as does font generation.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); app=$1 helpers=$2 res=$3 wgpu=$4; mkdir -p "$5"; out=$(cd "$5" && pwd)
@@ -29,12 +30,13 @@ if [ -e "$res/words.pack" ] || [ -L "$res/words.pack" ]; then
     install -m 0644 "$res/words.pack" "$o/share/$name/words.pack"
 fi
 python3 -B "$here/../../blood/i18n/pack.py" --check "$o/share/$name"
+sh "$here/../../windows/pkg/extension.sh" "${EXTENSION:?the folder extension/ of the released app}" "$o/share/$name/extension"
 f=$here/files
 install -D -m 0644 "$f/$name.desktop" "$r/usr/share/applications/$name.desktop"
 install -D -m 0644 "$f/$name.png" "$r/usr/share/icons/hicolor/512x512/apps/$name.png"
 install -D -m 0644 "$f/org.vulti.blood.desktop.policy" "$r/usr/share/polkit-1/actions/org.vulti.blood.desktop.policy"
 install -D -m 0644 "$f/$name-remind.service" "$r/usr/lib/systemd/user/$name-remind.service"; install -D -m 0644 "$f/$name-remind.timer" "$r/usr/lib/systemd/user/$name-remind.timer"
-install -D -m 0644 "$f/copyright" "$r/usr/share/doc/$name/copyright"
+install -D -m 0644 "$f/copyright" "$r/usr/share/doc/$name/copyright"; install -m 0644 "$here/../../THIRD-PARTY-NOTICES.md" "$r/usr/share/doc/$name/"
 find "$r" -type d -exec chmod 0755 {} +; find "$o/share" -type f -exec chmod 0644 {} +
 desktop-file-validate "$r/usr/share/applications/$name.desktop"
 says="Password manager kept across your devices (an experiment, for test vaults)"
@@ -91,10 +93,13 @@ The Vulti desktop app on the Blood core. For test vaults alone: nobody has read 
 /usr/lib/systemd/user/$name-remind.service
 /usr/lib/systemd/user/$name-remind.timer
 %doc /usr/share/doc/$name/copyright
+%doc /usr/share/doc/$name/THIRD-PARTY-NOTICES.md
 %post
 $(tail -n +2 "$f/after-install")
 %preun
 $(tail -n +2 "$f/before-remove")
+%postun
+$(tail -n +2 "$f/after-remove")
 S
 # Only the staged files are packaged. Keep RPM's scratch database and
 # temporary scripts in the same private build directory.
