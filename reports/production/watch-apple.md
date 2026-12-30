@@ -69,7 +69,7 @@
    - session A: the screens, and the other device's side of adding, which no Blood app has: a Blood Mac cannot help add a watch. It has the list.
    After a key change the released 26.9 app leaves the watch out until it is added again, so there is nothing to port for that.
 
-**Floors:** the simulator 10.4, the arm64 slice 26.0, `arm64_32` 10.0 as released. `project.py` sets one figure, 10.4, for the target: right for the simulator; for a device build it has to be 10.0 with the arm64 slice marked 26.0, to be tried on the Mac.
+**Floors:** **watchOS 10.4 is the lowest, where the released app has 10.0: a difference from the release** (the coordinator, 30 December, as decision 30 has the iPhone's at 17.4). Blood waits for a lock with `os_sync_wait_on_address`, which comes with that version; to be confirmed in the SDK's header by the Mac's agent. Watches that stop at watchOS 10 can take 10.4; one still on 10.0 to 10.3 has to update first. The simulator and `arm64_32` 10.4, the arm64 slice 26.0. `project.py` sets 10.4 for the target; for a device build the arm64 slice has to be marked 26.0, to be tried on the Mac.
 
 ## Entry W, for `reports/handoff/ios/QUEUE.md`
 
