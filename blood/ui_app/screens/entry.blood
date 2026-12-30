@@ -716,7 +716,7 @@ fn draw_content(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
         v.key(.Escape, ui.Mods {}, .Escape)
         if s.path.is_empty() || s.sheet_page().is_some() { draw_list(s, mut v, c, native) }
         if s.sheet_page().is_some() {
-            let dim = shade(mut v, c)
+            let dim = shade(mut v, c, s.path[0] == .Settings)
             v.col("pages", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
                 let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: ROUND, clip_children: true })
                 v.col("panel", ui.Box { style: st, w: .Fixed { pt: s.page_wide() }, h: .Fixed { pt: s.page_high() } }) { mut v =>

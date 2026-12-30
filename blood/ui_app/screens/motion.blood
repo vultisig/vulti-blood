@@ -23,11 +23,15 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
     draw_content(s, mut v, c, native)
 }
 
-fn shade(mut v: ui.View<Msg>, c: app.look.Ink) -> ui.StyleId {
-    v.style(ui.Style {
-        overlay: true, blocks_input: true, bg: .Some(app.look.mixed(c.surface, c.primary, 0.055))
-        enter_scale: 1.025
-    })
+// Desktop Settings sits over the current list, including when navigating
+// within Settings. Other sheets keep the opaque background.
+fn shade_style(c: app.look.Ink, settings: bool) -> ui.Style {
+    let bg = if settings { ui.Color.from_rgb(0, 0.35) } else { app.look.mixed(c.surface, c.primary, 0.055) }
+    ui.Style { overlay: true, blocks_input: true, bg: .Some(bg), enter_scale: 1.025 }
+}
+
+fn shade(mut v: ui.View<Msg>, c: app.look.Ink, settings: bool = false) -> ui.StyleId {
+    v.style(shade_style(c, settings))
 }
 
 // Only the leading edge animates. Never leave a copy of a dismissed field.
