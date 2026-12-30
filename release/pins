@@ -32,6 +32,8 @@ WGPU_ARM64_SHA256=015fcdf1dbae82e614a783cc38017e5399ae0927a889fe9b69c9b664bc61b4
 # The symbols' font is made with these (PyPI, x86-64 wheels for Python 3.13 and abi3)
 FONTTOOLS=4.61.1
 FONTTOOLS_SHA256=64102ca87e84261419c3747a0d20f396eb024bdbeb04c2bfb37e2891f5fadcb5
+# The same version's wheel for Python 3.12 (Ubuntu 24.04, the workflows' machine); the one above is for 3.13.
+FONTTOOLS_312_SHA256=10d88e55330e092940584774ee5e8a6971b01fc2f4d3466a1d6c158230880796
 SKIA_PATHOPS=0.9.0
 SKIA_PATHOPS_SHA256=6a844c95984b60bc4c24de5a4c6eac51a040403e2f0ca42330695f9b1352e6ed
 
