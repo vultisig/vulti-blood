@@ -48,8 +48,8 @@ pub enum Msg {
     Over { on: bool }
     Dropped { paths: Vec<str> }
     // The two sides of the list, and the folders.
-    Files { on: bool }
     MoveFolder { request: app.FolderMove }
+    Files { on: bool }
     FileTurn { revision: u64, forward: bool }
     FileHop { revision: u64, of: app.RowOf, to: app.Hop }
     Folder { path: str }
