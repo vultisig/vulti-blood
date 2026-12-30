@@ -52,6 +52,8 @@ look() { # what it is called, then the command: its last line, or all of it when
 }
 if look "the program" blood build app.main --release --symbols -o "$ws.eye"; then
     if look "devices.sh" "$here/devices.sh" "$ws.eye" "$ws.eye.devices"; then look "onlooker.py" python3 "$here/../ui_secure/app/onlooker.py" "$ws.eye" "$ws.eye.devices" || :; fi
+    # Nothing of a test in a release build of the same app, and the check that says so can still fail (release/gate.sh; some four minutes).
+    look "release gate" sh "$here/../../release/gate.sh" "$ws.eye" "$ws.eye.release" || :
     if look "walk.sh" "$here/walk.sh" "$ws.eye" "$ws.eye.walk"; then look "steps.py" python3 "$here/../ui_secure/app/steps.py" "$ws.eye" "$ws.eye.walk" || :; look "never.py" python3 "$here/never.py" "$ws.eye" "$ws.eye.walk" || :; fi
 fi
 rm -rf "$ws.eye" "$ws.eye.devices" "$ws.eye.walk"
