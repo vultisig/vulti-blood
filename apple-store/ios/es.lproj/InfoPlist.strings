@@ -1,0 +1,5 @@
+/* From the released app's apple/Phone/es.lproj, by apple-store/make.py. */
+NSCameraUsageDescription = "Vulti escanea el código de tu otro dispositivo, lee una tarjeta o un documento que añades desde una foto y toma fotos que añades a la bóveda.";
+NSFaceIDUsageDescription = "Vulti comprueba que eres tú antes de desbloquear o mostrar un acceso.";
+NSLocalNetworkUsageDescription = "Vulti se comunica con tus otros dispositivos en esta red.";
+NSPhotoLibraryAddUsageDescription = "Vulti guarda la imagen de tu llave de emergencia en Fotos cuando eliges Guardar imagen.";

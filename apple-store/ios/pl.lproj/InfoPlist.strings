@@ -1,0 +1,5 @@
+/* From the released app's apple/Phone/pl.lproj, by apple-store/make.py. */
+NSCameraUsageDescription = "Vulti skanuje kod na drugim urządzeniu, odczytuje kartę lub dokument dodawane ze zdjęcia i robi zdjęcia dodawane do sejfu.";
+NSFaceIDUsageDescription = "Vulti sprawdza przed odblokowaniem lub pokazaniem konta, czy to Ty.";
+NSLocalNetworkUsageDescription = "Vulti komunikuje się z innymi urządzeniami w tej sieci.";
+NSPhotoLibraryAddUsageDescription = "Vulti zapisuje obrazek klucza awaryjnego w Zdjęciach, gdy wybierzesz Zachowaj obrazek.";
