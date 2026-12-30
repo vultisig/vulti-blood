@@ -67,7 +67,7 @@ cryptography is unaudited, in these ports and in Blood itself.
 
 The backup pairing UI introduced in [1dc1bff6](https://github.com/vultisig/vulti-blood/commit/1dc1bff6baf18b52859fe37df9f83c0f2d7160cf) is outside these checks.
 
-**31 of 95 Blood packages** have at least one function or projection check. The 564 contract checks include 119 extracted functions, 245 projections, 93 reference targets, 102 models and 5 standard library checks. These counts include repeated checks. Two DERP byte classifiers alone account for 1,671 of 5,896 verification conditions. Neither count measures the fraction of a library proved equivalent.
+**31 of 96 Blood packages** have at least one function or projection check. The 564 contract checks include 119 extracted functions, 245 projections, 93 reference targets, 102 models and 5 standard library checks. These counts include repeated checks. Two DERP byte classifiers alone account for 1,671 of 5,896 verification conditions. Neither count measures the fraction of a library proved equivalent.
 
 The [UI toolchain guide](verification/cic/concurrent/README.md#reproducing-the-ui-regression-suite) lists the separate compiler and standard library pins used for the 0.0.25 tests.
 

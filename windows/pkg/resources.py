@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """resources.py PROGRAM.exe ICON.ico NAME VERSION      gives a linked program its sign and what Windows says of it in a file's properties. Blood's linker lays its own
-version there ("Blood"), and takes no resource of an app's: so the tables are made anew, with the manifest that is there, in a section of their own at the end."""
+version there ("Blood"), and takes no resource of an app's: so the tables are made anew, with our manifest (vulti.manifest), in a section of their own at the end."""
 import struct, sys
+from pathlib import Path
 exe, ico, name, version = sys.argv[1:]; b = bytearray(open(exe, "rb").read()); u16 = lambda o: struct.unpack_from("<H", b, o)[0]; u32 = lambda o: struct.unpack_from("<I", b, o)[0]
 pe = u32(60); assert b[pe:pe + 4] == b"PE\0\0"; count, opt, size = u16(pe + 6), pe + 24, u16(pe + 20); assert u16(opt) == 0x20B
 align, falign, table, rsrc = u32(opt + 32), u32(opt + 36), opt + size, opt + 112 + 16; up = lambda n, a: (n + a - 1) // a * a
@@ -26,7 +27,7 @@ strings = block("StringFileInfo", inner=block("040904b0", inner=row(block(k, (v 
 info = block("VS_VERSION_INFO", struct.pack("<13I", 0xFEEF04BD, 0x10000, hi, lo, hi, lo, 0x3F, 0, 0x40004, 1, 0, 0, 0), 0, row([strings, block("VarFileInfo", inner=block("Translation", struct.pack("<HH", 0x409, 1200), 0))]))
 i = open(ico, "rb").read(); k = struct.unpack_from("<H", i, 4)[0]; entries = [struct.unpack_from("<BBBBHHII", i, 6 + 16 * j) for j in range(k)]
 new = {(3, j + 1, 0): i[e[7]:e[7] + e[6]] for j, e in enumerate(entries)}
-new[(14, 1, 0)] = struct.pack("<HHH", 0, 1, k) + b"".join(struct.pack("<BBBBHHIH", *e[:7], j + 1) for j, e in enumerate(entries)); new[(16, 1, 0x409)] = info; new[(24, 1, 0x409)] = manifest[0]
+new[(14, 1, 0)] = struct.pack("<HHH", 0, 1, k) + b"".join(struct.pack("<BBBBHHIH", *e[:7], j + 1) for j, e in enumerate(entries)); new[(16, 1, 0x409)] = info; new[(24, 1, 0x409)] = Path(__file__).with_name("vulti.manifest").read_bytes()   # ours, not the linker's
 # Three levels of tables, then where each lies, then what it is.
 va = up(max(v + s for v, s, _, _ in sections), align); tree = {}
 for (t, i_, l), d in sorted(new.items()): tree.setdefault(t, {}).setdefault(i_, {})[l] = d

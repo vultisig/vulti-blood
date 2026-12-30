@@ -1,3 +1,10 @@
 # target|file in the package|edit (sed): as ../broken.txt
 browser|app/d_browser.blood|s/if c == '"' || c == '\\\\' { o.b.push_byte/if c == '"' { o.b.push_byte/
 browser|app/d_browser.blood|s/"agent-fill" => if from_browser {/"agent-fill" => if host.len() == 7 || from_browser {/
+places|app/places.blood|s/ || part == ".." / /
+places|app/places.blood|s/for n in IN_GROUP { if n == rest { return .None } }//
+slottext|app/stored.blood|s/if id == 0 || id > 255 { fail bad() }/if id == 0 { fail bad() }/
+message|app/link.blood|s/std.json.push_str(mut b, m.fields\[i\].0)/b.push_byte('"'); b.push_str(m.fields[i].0); b.push_byte('"')/
+message|app/link.blood|s/while at < t.len() \&\& n < 64 {/while n < 64 {/
+backupid|app/backup.blood|s/if rest > file.len() - start { fail other(NOT_BACKUP) }//
+notetext|app/note_text.blood|s/fn skip(t: \[u16\], i: u64, to: u64) -> u64 { let k = i; while k < to \&\& /fn skip(t: [u16], i: u64, to: u64) -> u64 { let k = i; while k <= to \&\& /

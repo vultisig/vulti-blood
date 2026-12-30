@@ -33,8 +33,11 @@ final class Nearby {
     private static final byte UP = 1, FOUND = 2, LOST = 3, FAILED = 4;
     private static final HashMap<Long, Nearby> all = new HashMap<>();
     private static long last;
-    /** One at a time: older versions of Android refuse a second. */
-    private static final ExecutorService resolver = Executors.newSingleThreadExecutor();
+    // On Android 14+ a stale service must not consume the whole local
+    // dial window before the intended peer can even start resolving.
+    // Older resolveService implementations allow only one request.
+    private static final int RESOLVERS = Build.VERSION.SDK_INT >= 34 ? 4 : 1;
+    private static final ExecutorService resolver = Executors.newFixedThreadPool(RESOLVERS);
 
     private final NsdManager nsd;
     private final ArrayDeque<byte[]> events = new ArrayDeque<>();

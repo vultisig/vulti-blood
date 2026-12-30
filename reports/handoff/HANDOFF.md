@@ -133,7 +133,7 @@ unlock, cosign, emergency; sync last.
 Branches with a `HANDOFF-*.md`, `WIP-HANDOFF-*.md` or `wip-*/` folder carry
 notes that must be removed before any upstream use.
 
-Why these features, with evidence, is in `reports/fork-targets.md`. The
+Why these features, with evidence, is in `reports/archive/early/fork-targets.md`. The
 strongest cases: the optimiser turned a branch-free compare on a P-256 secret
 key into a branch (`p256.md`); default overflow checks put trap branches on a
 secret sum in ML-DSA signing (`mldsa.md`); moved linear values leave copies on
@@ -187,7 +187,7 @@ Items 1–3 were also sent to the "Blood Port" session.
   reading one build's machine code for one target, wipes are not guaranteed,
   and libcrux's formal verification does not carry over.
 - Whether the fork carries arm64_32 (older Apple Watches) or those keep a Rust
-  slice. See `reports/fork-targets.md`.
+  slice. See `reports/archive/early/fork-targets.md`.
 
 ## What could not be checked on the original machine
 

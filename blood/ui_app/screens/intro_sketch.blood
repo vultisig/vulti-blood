@@ -1,0 +1,120 @@
+namespace app.sketch
+
+fn Sketch.orbit_ring(mut art: Sketch,c: app.look.Ink,x: f32,y: f32,r: f32,a: f32) {
+    art.card(box(x-r,y-r,2.0*r,2.0*r),r,ui.Color.clear(),c.primary.with_alpha(a),1.0)
+}
+
+/// The three parts correspond to the selected row. Stay upright as they travel.
+pub fn Sketch.configuration(mut art: Sketch,c: app.look.Ink,parts: [str; 3],time: f32,turn: f32) {
+    art.phase = std.num.min(1.0,time/0.29)
+    let p = art.part(0.0,1.0)
+    for radius in [62.0f32,82.0] { art.orbit_ring(c,100.0,100.0,radius,0.16) }
+    art.emblem(c,100.0,100.0,0.70)
+    for i in 0..3 {
+        let angle = 0.49 + 2.0943951*i.to_f32() + 0.15707963*turn + 0.16*(p-1.0)
+        let r = 55.0+19.0*p
+        art.badge(c,parts[i],100.0+r*std.f32.cos(angle),100.0+r*std.f32.sin(angle),20.0,19.0)
+    }
+}
+
+/// Each connection reflects the actual membership. The next device has a
+/// dashed track. Nothing becomes checked just because time has elapsed.
+fn Sketch.pairing(mut art: Sketch, c: app.look.Ink, count: u8, joined: u8, phone: bool) {
+    let dx: f32 = if count == 2 { 116.0 } else { 88.0 }
+    let start = 140.0-dx*(count.to_f32()-1.0)*0.5
+    for i in 0..count.to_u64() {
+        let x = start + i.to_f32()*dx
+        let live = i < joined.to_u64()
+        if i > 0 {
+            if live { art.together(x-dx+25.0,50.0,x-25.0,50.0) }
+            else { art.linked(x-dx+25.0,50.0,x-25.0,50.0) }
+        }
+        let muting = if live { c.primary } else { c.soft }
+        let glyph = if (i == 0 && !phone) || (i == 1 && phone) { "laptopcomputer" } else { "iphone" }
+        art.orbit_ring(c,x,50.0,29.0,if live { 0.28 } else { 0.10 })
+        art.medallion(c,x,50.0,24.0)
+        art.symbol(glyph,box(x-13.0,37.0,26.0,26.0),muting)
+        if live {
+            let k = 0.78+0.22*art.part(0.06,0.41)
+            art.disc(x+18.0,31.0,12.0*k,c.primary)
+            art.symbol("checkmark",box(x+18.0-6.0*k,31.0-6.0*k,12.0*k,12.0*k),c.on_primary)
+        } else if i == joined.to_u64() {
+            if i > 0 { art.send_dot(x-dx+26.0,50.0,x-26.0,50.0,0.12,0.73) }
+            art.pulse(x,50.0,32.0,0.0,0.98)
+        }
+    }
+}
+
+/// One short sequence per step. The real QR or picture is never part of it.
+pub fn Sketch.onboarding(mut art: Sketch,c: app.look.Ink,part: app.Intro,time: f32,phone: bool) {
+    art.phase = std.num.clamp(time/1.15,0.0,1.0)
+    if part is .Pair { total,joined } { art.pairing(c,total,joined,phone);return }
+    if part == .Second { art.pairing(c,2,1,phone);return }
+    // A picture key is concealed inside the picture. During checking the
+    // motion reverses. No image, key or typed character is read by the art.
+    if part == .Picture || part == .CheckPicture {
+        let p = art.part(0.10,0.88)
+        let k = if part == .Picture { p } else { 1.0-p }
+        let x = 170.0-30.0*k
+        art.orbit_ring(c,x,50.0,45.0,0.14)
+        art.medallion(c,x,50.0,38.0)
+        art.symbol("photo.fill",box(x-22.0,28.0,44.0,44.0),c.primary)
+        let scale = 1.0-0.55*k
+        let cx = x-84.0+103.0*k
+        let cy = 50.0+19.0*k-30.0*std.f32.sin(k*3.14159265)
+        art.badge(c,"key.horizontal.fill",cx,cy,23.0*scale,27.0*scale)
+        art.pulse(cx,cy,23.0*scale,0.80,1.0)
+        return
+    }
+    if part == .Passphrase || part == .Name {
+        let code = part == .Passphrase
+        let x = 92.0
+        art.medallion(c,x,50.0,32.0)
+        art.symbol(if code { "lock.fill" } else { "key.fill" },box(x-15.0,35.0,30.0,30.0),c.primary)
+        art.orbit_ring(c,x,50.0,39.0,0.16)
+        art.card(box(132.0,31.0,88.0,38.0),19.0,c.raised,c.primary.with_alpha(0.28),1.0)
+        for i in 0..5 {
+            let start = i.to_f32()*0.11
+            let p = art.part(start,start+0.28)
+            if p > 0.0 { art.disc(152.0+12.0*i.to_f32(),50.0-5.0*std.f32.sin(p*3.14159265),3.4*p,c.primary) }
+        }
+        if code {
+            let p = art.part(0.54,0.95)
+            if p > 0.01 { art.badge(c,"qrcode",210.0,68.0,16.0*p,17.0*p) }
+        }
+        return
+    }
+    let (from,to) = match part {
+        .Code => ("qrcode","printer.fill")
+        .CheckCode => ("qrcode","viewfinder")
+        .Open => ("key.fill","lock.open.fill")
+        .Backup => ("doc.fill","externaldrive.fill")
+        .Restore => ("externaldrive.fill","doc.fill")
+        .Complete => ("lock.fill","checkmark")
+        _ => ("key.fill","lock.fill")
+    }
+    let spread = 65.0+18.0*art.part(0.0,0.44)
+    let p = art.part(0.10,0.88)
+    let x = 140.0-spread
+    let y = 140.0+spread
+    art.linked(x+21.0,50.0,y-21.0,50.0)
+    art.orbit_ring(c,140.0,50.0,43.0,0.15)
+    art.emblem(c,140.0,50.0,0.59)
+    art.badge(c,from,x,50.0,22.0,21.0)
+    art.badge(c,to,y,50.0,22.0,21.0)
+    // Travel around the shield rather than across the keyhole.
+    if p > 0.0 && p < 1.0 {
+        let a = p*3.14159265
+        let (cx,cy) = (140.0-spread*std.f32.cos(a),50.0-41.0*std.f32.sin(a))
+        if part == .Backup || part == .Restore {
+            art.badge(c,"doc.fill",cx,cy+4.0,11.0,11.0)
+        } else {
+            art.disc(cx,cy,5.0,c.raised)
+            art.disc(cx,cy,3.5,c.primary)
+        }
+    }
+    if part == .CheckCode && p > 0.0 && p < 1.0 {
+        art.rect(box(x-14.0,38.0+24.0*p,28.0,2.0),1.0,c.primary)
+    }
+    art.pulse(y,50.0,25.0,0.78,1.0)
+}

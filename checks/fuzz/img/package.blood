@@ -1,0 +1,8 @@
+/// Hostile pictures for the decoders of Linux and Windows (checks/fuzz/README.md).
+Package {
+    name: "img_fuzz"
+    version: "0.1.0"
+    caps: []
+    ffi: Ffi { symbols: ["fz_*"] }
+    deps: [Dep { name: "image", source: .Path { path: "../image" }, caps: [] }]
+}

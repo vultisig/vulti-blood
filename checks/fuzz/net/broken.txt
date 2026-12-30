@@ -7,3 +7,18 @@ tcp|blood/net/tcp6/wire.blood|s/if head < 20 || head > len { return .None }/if h
 twin:proxy|net_fuzz/proxy.blood|s/if a.len() != b.len() || bits > a.len() \* 8 { return false }//
 dbus|net_fuzz/wire.blood|s/^    if d.len() - r.at < size { fail Bad {} }$//
 cert|blood/net/tls/x509/verify.blood|s/if !(std.crypto.ed25519_verify_bytes(array32(key), msg, sig) is std.crypto.SignatureCheck.Valid) { fail BadSignature {} }/let _ = sig.len/
+quicframes|blood/net/bquic/frame.blood|s/if len > largest { return .None }//
+quicframes|blood/net/bquic/frame.blood|s/if offset > MAX_VARINT || len > MAX_VARINT - offset { fail .FrameEncodingError }//
+quic|blood/net/bquic/streams.blood|s/if index >= st.kinds\[kind\].limit { fail .StreamLimitError }//
+quic|blood/net/bquic/peer_ids.blood|s/if p.retiring.len() == MAX_RETIRING { fail .ConnectionIdLimitError }//
+quic|blood/net/bquic/received.blood|s/if r.ranges.len() > MAX_RECEIVED_RANGES {/if r.ranges.len() > 4000 {/
+quic|blood/net/bquic/connection_receive.blood|s/let is_flood = c.challenges.len() == MAX_CHALLENGES ||/let is_flood = c.challenges.len() == 4000 ||/
+quic|blood/net/bquic/packet_reader.blood|s/^    open_payload(key, h.number, .*$/    try { open_payload(key, h.number, bytes[p.start..h.payload_at], bytes[h.payload_at..p.end], mut payload)? } catch { _ => { payload.clear(); payload.push_bytes(bytes[h.payload_at..std.num.max(h.payload_at, p.end - 16)]) } }/
+irohrelay|blood/net/iroh_relay/frames.blood|s/if body.len() < 35 { fail BadFrame {} }/if body.len() < 33 { fail BadFrame {} }/
+irohrelay|blood/net/iroh_relay/websocket.blood|s/if rx.len() - at < len { return .None }/if rx.len() < len { return .None }/
+relayurl|blood/net/iroh_relay/ping.blood|s/let start = before.saturating_sub(3)/let start = before/
+relayurl|blood/net/iroh_relay/url.blood|s/let end = (if u.tls { 8 } else { 7 }) + u.host.len()/let end = 8 + u.host.len()/
+irohrelay|blood/net/iroh_relay/client.blood|s/_ if !is_up => fail .BadFrame/_ if false => fail .BadFrame/
+irohrelay|blood/net/iroh_relay/client.blood|s/if at < message.len() {/if true {/
+irohaddress|net_fuzz/irohaddress.blood|s/ || (!url.tls \&\& !url.is_local())//
+irohaddress|blood/net/iroh_relay/url.blood|s/    if !u.dot { return text }/    if true { return text }/

@@ -1,13 +1,11 @@
-diff --git a/blood/ui_app/screens/codes.blood b/blood/ui_app/screens/codes.blood
-index 3971f466..cdd14865 100644
 --- a/blood/ui_app/screens/codes.blood
 +++ b/blood/ui_app/screens/codes.blood
-@@ -9,7 +9,7 @@ fn code_row(s: App, mut v: ui.View<Msg>, id: str, t: vault.entry.Totp, c: app.lo
-         // Its name stands where every row's does, not in the middle of this higher one.
-         v.col("name", ui.Box { w: .Hug, h: .Fill, pad: ui.Insets { left: 0.0, top: 10.0, right: 0.0, bottom: 0.0 } }) { mut v => app.look.say(mut v, "label", s.t("One-time code"), app.look.BODY, ui.FACE_REGULAR, c.text) }
-         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+@@ -30,7 +30,7 @@
+ 
+ fn code_row(s: App, mut v: ui.View<Msg>, id: str, t: vault.entry.Totp, c: app.look.Ink) {
+     code_layout(s, mut v, !id.is_empty(), c) { mut v, touch =>
 -        if code_now(t, s.now) is .Some(k) {
 +        if code_now(t, s.now - s.now % 60) is .Some(k) {
-             app.look.say(mut v, "value", grouped(k.text), 15.0, ui.FACE_TABULAR_MONO, c.text)
+             app.look.say(mut v, "value", grouped(k.text), 15.0, ui.FACE_MONO, c.word)
              app.look.ring(mut v, k.left, k.period, s.now, s.words.count(k.left.to_u64(), "{0} seconds left", []), c)
-             if !id.is_empty() { app.look.copy(mut v, s.t("Copy code"), false, c, .Copy { id: id.clone(), key: "code" }) }
+             if !id.is_empty() { app.look.copy(mut v, s.t("Copy code"), false, c, .Copy { id: id.clone(), key: "code" }, touch) }

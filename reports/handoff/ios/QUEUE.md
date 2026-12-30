@@ -87,6 +87,72 @@ profiles, the `otpauth:` claim, TestFlight or any upload. Entry 7 and the watch'
 commits here (`vulti/all-0.0.27`, `vulti/targets-0.0.27`, `vulti/ui-0.0.27`), rebuild the iOS and watch libraries and
 apps on them and repeat your runs, with sizes and speed against the Rust for the same target.
 
+**11. The watch: entry W (2026-12-30).** The watch session's page `reports/production/watch-apple.md` (branch
+`vulti-wip/watch-26.9`, 92012a79, until A lands it) holds entry W, which takes the place of A3 to A6: build the
+watch app of 26.9 over the Blood core with `watch/drop-in.sh`, the quiet speed run, the paired run to its end,
+upgrade and back in the simulator, the device library. `watch/view`, `watch/layout` and `watch/apple-preview` are
+drawings with fixed examples, not the app: build nothing from them. No arm64_32 slice exists yet (the targets session
+works on it), so a real Series 6 to 8 or SE 2 cannot run it; the simulator and an arm64 watch can.
+
+**12. Blood 0.0.27: the commits (2026-12-30).** vultisig/blood: compiler `vulti/all-0.0.27` 907a23072 (seed: upstream's
+official 0.0.27; `blood 0.0.27 (#df019716)`), toolkit `vulti/ui-0.0.27` 943b88c1 (all platforms in one branch; text
+parity, the colour texture's first clearing and the Windows wipe mend are in it); targets `vulti/targets-0.0.27` is
+not pushed yet. NOT final: one std addition (`std.mem.wiping`) is still to come into the compiler branch, and main's
+pins have not moved. But a first Mac build is wanted now, as a report under `reports/handoff/ios/move-0.0.27/`: build
+the compiler; FIRST rebuild the shaders (`sh pkg/ui/mac/build-metallib.sh`: the metallib in the branch is upstream's);
+note `ui.Alert` is now `ui.AppAlert`, EV_SYSTEM and EV_DROP are 64 and 65; build the app from main with these two;
+then the simulator run of the app and the toolkit's iOS tests; sizes. Say what does not compile, with its output.
+
+**13. One release build of the iPhone app; the device entry is source now (release session, 2026-12-30).** After 12.
+Branch `vulti-wip/release` (fb45e8f or later); read `release/README.md` first. `ios/ui_shell/enclave.py` is gone:
+`entry.blood` holds the 67 items both builds share, `entry_sim.blood` the simulator's 12 (stand-in keys, the scripted
+phone), `entry_device.blood` the phone's 15 (what enclave.py made); `workspace.sh` copies one of the two beside the
+entry (`VB_ENCLAVE=1`, or a release build). Checked on Linux only as text: the item sets are exactly the old entry's
+and enclave.py's output. NOT compiled: no iOS SDK there.
+(a) Simulator build and your runs, then the device build, on this branch: both must compile and behave as before the
+split. The module tests (`*_tests.blood` but `entry_tests`) now stay in a device workspace: say whether `blood test
+app` runs there and its counts.
+(b) `ios/lab`: `project.yml`, the plists and entitlements name no identifier or team any more (`$(VB_APP_ID)`,
+`$(DEVELOPMENT_TEAM)`, set by `project.sh` from `release/lib.sh`: the lab's in a test build). Generate the project,
+build it as you did: the same bundle ids, groups and keychain groups as before? (`codesign -d --entitlements -` of app
+and both extensions, before and after.)
+(c) `ios/ui_shell/main.m` and `mac/ui-shell/keys/TestGroup.h` still hold lab things nobody could compile there: the
+name literal `Vulti Blood Screens` (take CFBundleName), `org.vulti.blood` / the team in `VBUpgradeGroup` (take the
+bundle's identifier and its `AppIdentifierPrefix`), the "Lab ·" label, `getenv("VB_SCRIPT")` outside `VB_DRIVE`
+(main.m:382), "test vault" in the Face ID text. `ios/ui_shell/build.sh` passes `-DVB_RELEASE` in a release build: put
+the lab-only parts under `#ifndef VB_RELEASE`, keep the app-group folder lookup. (The UIKit first page with "Lab" is
+being taken out by the cloud's iOS shell session: do not duplicate that; say if you already did.)
+(d) Write `release/ios.sh OUT`, called by `release/build.sh ios OUT`: with `VB_KIND=release VB_REHEARSAL=1
+VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood VULTI_HOST_NAME=com.vulti.blood.host VULTI_TEAM=<the
+lab's, for this rehearsal only>` it makes the inputs of an archive: `OUT/xcode` (the generated project with libapp.a,
+the extensions, words) and, if it can be done without a distribution identity, `OUT/VultiBlood.xcarchive` by
+`xcodebuild archive` with development signing. Then `python3 release/check.py ios OUT` (and `--must-find` on a
+simulator build).
+(e) libapp.a twice from two clean checkouts: same bytes?
+(f) The watch app is not in this project (entry 11 stands). Say what embedding it needs once it exists.
+Not to be done: any identifier, group or profile registered beyond what the lab has, distribution signing, upload to
+App Store Connect or TestFlight.
+
+**14. Blood 0.0.27: newer commits (2026-12-30, 10:45 UTC).** Replaces the commits of the entry before: compiler
+`vulti/all-0.0.27` f26e8fb64 (adds `std.mem.wiping`; Linux x86-64 build `blood 0.0.27 (#101b7abd)`), toolkit
+`vulti/ui-0.0.27` 63b83b6f (shaders first, as before; the origin patch is in the toolkit now, the workspace scripts
+skip it by themselves; `v.describe_role_word`; wiped pictures; pictures of up to 268 million points). Still not final:
+the compiler's whole suite is running, and main's pins have not moved. The other agent stopped at `1101dbe5`
+(decision 76); main is being mended forward and is NOT yet called green: wait for the line "main is green".
+
+**15. Two branches from the cloud's iOS shell session that never met Apple's compiler (2026-12-30).** After 12 to 14.
+(a) `vulti-wip/ios-first-page` (3f25767a): the UIKit first page with "Lab" is gone (main.m 595 to 337 lines); the
+Blood app draws the first page. Commands: `reports/ios/first-page.md` on that branch, section "For the iOS queue";
+its check `ios/ui_shell/check/first-page.sh` must say 0. Say what the simulator shows when the shared folder is missing.
+(b) `vulti-wip/watch-phone-ios` (be1f9cec): the iPhone's side of its watch: WCSession, the Bluetooth token, NISession,
+the watch app embedded as `<iPhone id>.watch`, usage texts. Commands: `reports/ios/watch-phone.md` on that branch,
+section "Entry for the iOS queue". Simulators have no radios: build, link, the host tests, and what a paired iPhone
+and watch would need (written, not run, unless the owner has paired them). Confirm against the SDK's headers that
+`os_sync_wait_on_address` is there from watchOS 10.4 and iOS 17.4 (the lowest systems we set).
+(c) The iPhone entry no longer links on Linux (it reaches `dispatch_semaphore_wait`): do `entry_tests.blood` and
+`phone_walk` run on the Mac? Counts.
+Mend on the branches (vulti-admin, the usual trailer); nothing registered, signed for distribution or uploaded.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

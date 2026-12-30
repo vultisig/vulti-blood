@@ -2,7 +2,7 @@
 # Each primitive's harness against the Rust, at its full counts, and std.crypto by itself; what ran is kept.
 #   checks/primitives.sh <folder for the results> [name ...]      VB_BLOOD=<version> for a compiler that is not the pinned one
 # One file for each: the compiler and its commit, the commit of the sources, the Rust crates' versions, the counts, the verdict.
-# A quiet machine: about an hour on 4 cores. The vectors are fetched first (pinned, by SHA-256).
+# A quiet machine: about 20 minutes on 4 cores. The vectors are fetched first (pinned, by SHA-256).
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd); mkdir -p "$1"; to=$(cd "$1" && pwd); shift
 [ $# -gt 0 ] || set -- std-crypto xchacha mlkem mldsa p256 p384 frost keys pqid passkey

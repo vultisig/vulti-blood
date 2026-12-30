@@ -1,0 +1,30 @@
+namespace app.burst_tests
+
+test "pairing burst survives backpressure and partial reads" {
+    provide { std.sys.Host, std.os.Libc } {
+        if !(std.os.target() is .Linux | .MacOs) { return }
+        let (l, r) = std.os.unix_pair_nonblocking() catch { _ => { assert false; return } }
+        let a = road.pipe.Pipe.accepted(move l)
+        let b = road.pipe.Pipe.accepted(move r)
+        let unused = std.VecDeque.new<Vec<u8>>()
+        let got = std.VecDeque.new<Vec<u8>>()
+        let sizes = [6651u64, 83, 8997, 2774, 170, 170, 925341, 902361, 895018, 899999, 900001, 434523, 5327]
+        for i in 0..sizes.len() {
+            let frame = Vec.filled<u8>(sizes[i], (i + 1).to_u8())
+            assert a.send(frame)
+        }
+        let n = 0u64
+        for i in 0..10000 {
+            b.step(mut got, if i < 1 { 1 } else { 64 })
+            a.step(mut unused, 64)
+            while move got.pop_front() is .Some(f) {
+                assert n < sizes.len() && f == Vec.filled<u8>(sizes[n], (n + 1).to_u8())
+                n += 1
+            }
+            if n == sizes.len() { break }
+        }
+        a.close()
+        b.close()
+        assert n == sizes.len()
+    }
+}

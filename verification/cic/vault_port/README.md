@@ -52,7 +52,8 @@ upstream Rust FFI. The normalization inputs use zero for failure and
 positive labels for equal normalized names. Both FFI policies treat two
 normalization failures as equal. Both UI policies require successful
 normalization of both names. UI agreement assumes a common trimmed count.
-Swift uses grapheme clusters, while Blood counts Unicode scalars. The
+Swift uses grapheme clusters, and since ea3c3234 so does the Blood UI
+(`ui_app/core/keys.blood`, `problem`); both cores count Unicode scalars. The
 separate UI result does not imply agreement on arbitrary Unicode strings.
 
 The code-request contract calls the proved policy function and then checks

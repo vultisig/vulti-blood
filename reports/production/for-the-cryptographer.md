@@ -1,6 +1,6 @@
 # For the cryptographer
 
-What you need to review the Blood port of Vulti's core. Written 30 December 2026 on branch `vulti-wip/review-verification`. Nobody with cryptographic training has reviewed any of this. Nothing here ships.
+What you need to review the Blood port of Vulti's core (sections 1 to 10), and what the Blood apps do with keys that the released apps do not (section 11). Written 30 December 2026 on branch `vulti-wip/review-verification`. Nobody with cryptographic training has reviewed any of this. Nothing here ships.
 
 How to read the evidence columns:
 
@@ -112,7 +112,7 @@ Differences since the first port:
 | ML-DSA's eta sampler has no rejection branch | `mldsa/poly.blood` | libcrux | no |
 | No randomness is an error, not a panic | section 4 | `rng.rs:27-29` | yes |
 | FROST takes its 64 random bytes from the caller | `frost/frost.blood:124-131` | drawn inside | yes |
-| The Blood UI counts code points for the emergency passphrase minimum, as both cores do | `ui_app/core/keys.blood:117` | `emergency.rs:100-102` | yes |
+| The emergency passphrase minimum: the cores count code points; the Blood UI counted them too and now counts what a person sees as one character, as the Swift UI does (`ea3c3234`) | `ui_app/core/keys.blood:114-123` | `emergency.rs:100-102` | yes |
 | Device identity, quick key and SSH keys are software keys in the Blood app, marked as stand-ins | `ui_app/core/device.blood:300-347` | hardware keys | yes |
 
 Changes made on 28 to 30 December by another agent, the least reviewed part:
@@ -156,6 +156,38 @@ Blood has no way to share a file between packages, so each dependent package car
 5. The differences of section 6, most of all the narrower input domains in ML-DSA (`harness-mldsa/guards.sh` and `tests/domain.rs` now test that no public input leaves them; counts in `reports/review-2026-12-30/core.md`).
 6. Whether secret pieces left in registers, and shares that cross the stack when lent, are acceptable (section 5).
 7. What evidence you would want rerun on the compiler that builds the app before you read further.
+
+## 11. What the Blood apps do with keys that the released apps do not
+
+Written by the sessions that made these changes, kept here as they wrote it.
+
+What the Blood apps do with keys that the released apps do not. Each is to be read by a person who does this for a living before a build goes to people;
+nobody has yet. Nothing here changes a primitive, a format or a derivation that a released version reads.
+
+### 11.1 The network's identity on Android: a new wrapping key
+
+- **What it guards:** `tailcat.identity`, a node's private key and a pre-shared key (JSON, about 1 KB). Whoever has it is this device on the relay. It opens
+  nothing of a vault.
+- **The key:** `vulti-network` in AndroidKeyStore: AES, 256 bits, GCM, no padding, encrypt and decrypt, `randomizedEncryptionRequired` left on. No question
+  to the person: the network runs before the vault is open. In the TEE, not asked for in a StrongBox, since it is read as the app starts.
+- **The file:** `network.bin` in the no-backup folder: the keystore's own 12 random bytes of IV, the ciphertext, 16 bytes of tag. No additional data: the key
+  has this one use. Written to `network.bin.tmp`, synced, renamed.
+- **How often it seals:** when the network makes or changes the identity: a handful of times in a device's life, far from any limit of random IVs.
+- **Where it fails:** a keystore that throws, or a file that does not open: this run has a new identity, or the old plain file's, and nothing is written over the old. The key gone from
+  the keystore: the file can never be opened, and a new identity takes its place.
+- **As the seed is kept:** the same construction as `identity-pq.bin` (`DeviceKeys.java`, `made` and `opened`), which came from the released app.
+- **Code:** `android/ui_shell/java/com/vulti/blood/DeviceKeys.java`, `network` (twice). **Test:** `android/ui_shell/tests/network.sh`, with a keystore made up
+  on JDK 17. Not seen on a phone.
+
+**Asked:** is additional data wanted (the alias, a version)? Is a level below the TEE (`SECURITY_LEVEL_SOFTWARE`) to be refused here, where the app now
+only says so for its own keys?
+
+### 11.2 The same on Windows and Linux: no new key
+
+- **Windows:** DPAPI for this account, as the ML-DSA seed is (`windows/ui_shell/keys_win.blood`, on the Windows session's branch), with its own entropy text
+  (`vulti/secret/v1\0tailcat.identity`). Whatever runs as this person can open it.
+- **Linux:** an item of the system's keyring (Secret Service), beside the seed (`linux/ui_shell/on_linux/identity_linux.blood`). Whatever runs as this person can
+  read it while the keyring is open.
 
 ## Where to read
 

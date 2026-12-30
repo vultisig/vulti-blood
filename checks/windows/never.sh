@@ -4,16 +4,18 @@
 # to, the next start must say once that the vault was not saved, and the half-made file must be gone.
 set -u; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd) p=$(cd "$1" && pwd) t=$(mktemp -d); W="Test-1!amber lamp"
 is() { if [ "$3" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1: \"${3:0:300}\", not \"$2\""; fi | tee -a "$t/lines"; }
-mkdir "$t/made"; m=$(cygpath -m "$t/made"); cd "$t/made"; "$p/vulti.exe" plain "$m/42-totp.png"; for s in "$root/reports/handoff/mac/first-build-probe-3/scripts/create.txt" "$here/fill-login.txt"; do "$p/vulti.exe" walk "$m" "$(cygpath -m "$s")"; done > "$t/make" 2>&1
+mkdir "$t/made"; m=$(cygpath -m "$t/made"); cd "$t/made"; "$p/vulti.exe" plain "$m/42-totp.png"; for s in "$root/blood/ui_app/scripts/create.txt" "$here/fill-login.txt"; do "$p/vulti.exe" walk "$m" "$(cygpath -m "$s")"; done > "$t/make" 2>&1
 is "a vault with one login" "0 yes" "$(grep -c '^FAIL' "$t/make") $(grep -q 'waitentries 1  1 entries' "$t/make" && echo yes)"
 sed -n '1,/^wait	unlocked/p' "$here/fill-login.txt" > "$t/open.txt"
 half() { find "$1" -name '*.blood-tmp-*' | wc -l | tr -d ' '; }
 held() { for _ in $(seq 900); do [ -e "$1/held" ] && { sleep 0.4; return 0; }; kill -0 $app 2> /dev/null || return 1; sleep 0.1; done; return 1; }
+# The log is held where it is replaced, and its half-made file lies there. The roster and the slots are held where they are opened, before anything is written.
 for where in main/roster.json main/main.log 'slots/*'; do
+    case $where in main/main.log) made=1;; *) made=0;; esac
     v="$t/v${where//[^a-z]/}"; cp -r "$t/made" "$v"; w=$(cygpath -m "$v"); { cat "$t/open.txt"; printf 'openentry\tlocalhost\npress\tEdit\ntype\t#1\tbob\nhold\t5\nlockover\tSave\nstate\nhold\t8\nend\n'; } > "$v/s.txt"
     VULTI_THREADS=1 "$p/vulti.exe" walk "$w" "$w/s.txt" > "$v/said" 2>&1 & app=$!; held "$v"; pid=$(cat /proc/$app/winpid); open=$("$p/hang.exe" look $pid "$W" | tr -d '\r')
     files=(); for f in "$v"/$where; do [ -f "$f" ] && files+=("$(cygpath -w "$f")"); done; "$p/hang.exe" "${files[@]}" > "$v/hang" 2>&1 & h=$!; sleep 0.5; rm -f "$v/held"; s=$SECONDS; held "$v"; took=$((SECONDS - s)); shut=$("$p/hang.exe" look $pid "$W" | tr -d '\r'); echo "  $where: password $open while open, $shut locked, after $took s; $(tr -d '\r' < "$v/hang" | paste -sd' ')"
-    is "$where: the save came to it and waits in Windows" "1 1" "$(grep -c '^asked' "$v/hang") $(half "$v")"
+    is "$where: the save came to it and waits in Windows" "1 $made" "$(grep -c '^asked' "$v/hang") $(half "$v")"
     is "$where: the password was there, and is gone while the call is out" "yes 0" "$([ "${open%% *}" -gt 0 ] && echo yes) ${shut%% *}"
     for _ in $(seq 300); do kill -0 $app 2> /dev/null || break; sleep 0.1; done; is "$where: the program ends" yes "$(kill -0 $app 2> /dev/null || echo yes)"; kill $app 2> /dev/null
     is "$where: the locked home says it" yes "$(grep -q 'Could not save the vault' "$v/said" && echo yes)"; kill $h; wait $h 2> /dev/null; sleep 6

@@ -66,9 +66,13 @@ pub fn write(id: Ticket, bytes: [u8], ns: u64) -> bool needs { Worker, std.sys.C
     id.writable(false) && Worker.write(id, bytes, ns)
 }
 
-/// The worker owns completion after this call, even on timeout.
-pub fn finish(id: Ticket) -> bool needs { Worker, std.sys.Clock } {
-    id.writable(true) && Worker.finish(id, 5_000_000_000)
+/// As long as the released app's library waits for the other side to have it all (vulti-net, `close_write`).
+pub const FINISH_NS: u64 = 5_000_000_000
+
+/// Comes back when the other side has everything, so that ending the stream right after loses nothing, or after `ns`. The worker owns
+/// completion after this call, even on timeout.
+pub fn finish(id: Ticket, ns: u64 = FINISH_NS) -> bool needs { Worker, std.sys.Clock } {
+    id.writable(true) && Worker.finish(id, ns)
 }
 
 pub fn direct(id: Ticket) -> bool needs { Worker, std.sys.Clock } {

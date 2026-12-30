@@ -34,6 +34,21 @@ pub fn run(what: str, folder: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.
             let (id, own, public) = (app.device.Keys.identity(), app.device.Keys.identity_key(), app.device.Keys.public())
             t.ok("the identity has its 2,017 bytes", id.len() == 2017 && own.len() == 65 && public.len() == 65)
             if what == "make" { let _ = try std.sys.Fs.write("$folder/identity", id) } else { t.ok("it is the one from before", (try { std.sys.Fs.read("$folder/identity")? } catch { _ => [] }) == id) }
+            provide { app.keys_win.Items(folder.clone(), true) } {
+                let (store, name, text) = (app.net_identity.test_store(), app.net_identity.ACCOUNT, r#"{"private_key":"made-up-1","preshared_key":"made-up-2"}"#)
+                let open = "$folder/$name"
+                if what == "make" { let _ = try std.sys.Fs.write(open, std.bytes.of_str(text)) }
+                let held = app.net_identity.read(store)
+                t.ok("who it is on the relay: ${if what == "make" { "the open one is taken in" } else { "it is the one from before" }}", held.text == text && held.may_keep)
+                held.wipe()
+                t.ok("nothing of it lies in the open", (try std.sys.Fs.stat(open)) is .Err(_))
+                let plain = false
+                for f in (try { std.sys.Fs.list("$folder/secrets")? } catch { _ => [] }) {
+                    let b = try { std.sys.Fs.read("$folder/secrets/${f.name}")? } catch { _ => [] }
+                    for i in 0..b.len() { if i + 7 <= b.len() && std.bytes.eq(b[i..i + 7], b"made-up") { plain = true } }
+                }
+                t.ok("nor in the sealed files", !plain)
+            }
             say("     Windows Hello says it can ask here: ${app.keys_win.Cng.person(0, []) == 1}")
             say("     in the TPM: ${app.device.Keys.enclave()}")
             let raw: [u8; 256] = [0; 256]

@@ -8,6 +8,24 @@ top = here.parent
 root = Path(os.environ.get('VULTI_ROOT', top)) / 'blood'
 path = here / 'inputs.json'
 manifest = json.loads(path.read_text())
+
+# --since <commit>: a source that changed since that commit and is pinned whole by a bundle
+# (cic/*/sources.sha256 and the like) gets its new hash there too. The bundle's stager still
+# decides: it stops if a line it reads is gone, and then the proof is to be looked at.
+if sys.argv[1:2] == ['--since']:
+    import subprocess
+    rev = sys.argv[2]; del sys.argv[1:3]
+    names = subprocess.check_output(['git', '-C', str(top), 'diff', '--name-only', rev, '--', 'blood', 'mac', 'android', 'apple', 'ios'], text=True).split()
+    pins = [f for pat in ('*.sha256', '*.json') for f in (here/'cic').rglob(pat)]
+    for name in names:
+        new_file = top/name
+        old = subprocess.run(['git', '-C', str(top), 'show', f'{rev}:{name}'], capture_output=True)
+        if old.returncode or not new_file.is_file(): continue
+        a, b = hashlib.sha256(old.stdout).hexdigest(), hashlib.sha256(new_file.read_bytes()).hexdigest()
+        for f in pins:
+            text = f.read_text()
+            if a in text:
+                f.write_text(text.replace(a, b)); print('bundle pin', f.relative_to(top), '<-', name)
 for new in sys.argv[1:]:
     manifest.setdefault(new if new.startswith('verification/') else 'checkout/' + new, '')
 def file_of(p):

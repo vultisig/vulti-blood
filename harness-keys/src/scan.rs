@@ -11,15 +11,19 @@
 
 use std::ffi::{c_char, c_int, c_void};
 
+#[cfg(target_os = "macos")]
 extern "C" {
     static mach_task_self_: u32;
     fn mach_vm_region(
         task: u32, addr: *mut u64, size: *mut u64, flavor: c_int, info: *mut c_int, count: *mut u32, object: *mut u32,
     ) -> c_int;
+}
+extern "C" {
     fn mincore(addr: *const c_void, len: usize, vec: *mut c_char) -> c_int;
     fn getpagesize() -> c_int;
 }
 
+#[cfg(target_os = "macos")]
 const VM_REGION_BASIC_INFO_64: c_int = 9;
 
 #[derive(Debug, Clone, Copy)]
@@ -62,14 +66,11 @@ fn search(base: usize, len: usize, masked: &[u8], here: usize, hits: &mut Vec<Hi
     }
 }
 
-/// Every place in writable memory where the unmasked needle lies.
-pub fn find(masked: &[u8]) -> Scanned {
-    let marker = 0u8;
-    let here = &marker as *const u8 as usize;
-    let page = unsafe { getpagesize() } as usize;
+/// Every region mapped readable and writable, as (address, size).
+#[cfg(target_os = "macos")]
+fn regions() -> Vec<(usize, usize)> {
     let task = unsafe { mach_task_self_ };
-    let mut out = Scanned { hits: Vec::new(), bytes: 0, regions: 0 };
-    let mut core: Vec<c_char> = Vec::new();
+    let mut out = Vec::new();
     let mut addr: u64 = 0;
     loop {
         let mut size: u64 = 0;
@@ -79,31 +80,59 @@ pub fn find(masked: &[u8]) -> Scanned {
         if unsafe { mach_vm_region(task, &mut addr, &mut size, VM_REGION_BASIC_INFO_64, info.as_mut_ptr(), &mut count, &mut object) } != 0 {
             break;
         }
-        let prot = info[0];
-        if prot & 3 == 3 && size > 0 {
-            let pages = (size as usize).div_ceil(page);
-            core.clear();
-            core.resize(pages, 0);
-            if unsafe { mincore(addr as *const c_void, size as usize, core.as_mut_ptr()) } == 0 {
-                out.regions += 1;
-                // Runs of pages that are in core.
-                let mut p = 0;
-                while p < pages {
-                    if core[p] & 1 == 0 {
-                        p += 1;
-                        continue;
-                    }
-                    let start = p;
-                    while p < pages && core[p] & 1 != 0 {
-                        p += 1;
-                    }
-                    let (base, len) = (addr as usize + start * page, (p - start) * page);
-                    out.bytes += len;
-                    search(base, len, masked, here, &mut out.hits);
-                }
-            }
+        if info[0] & 3 == 3 && size > 0 {
+            out.push((addr as usize, size as usize));
         }
         addr += size;
+    }
+    out
+}
+
+/// The same from /proc/self/maps. The kernel's own [vvar]-like regions are
+/// not rw, so none of them is listed.
+#[cfg(target_os = "linux")]
+fn regions() -> Vec<(usize, usize)> {
+    let maps = std::fs::read_to_string("/proc/self/maps").expect("/proc/self/maps");
+    maps.lines()
+        .filter_map(|l| {
+            let mut w = l.split_whitespace();
+            let (range, perms) = (w.next()?, w.next()?);
+            let (from, to) = range.split_once('-')?;
+            let (from, to) = (usize::from_str_radix(from, 16).ok()?, usize::from_str_radix(to, 16).ok()?);
+            perms.starts_with("rw").then_some((from, to - from))
+        })
+        .collect()
+}
+
+/// Every place in writable memory where the unmasked needle lies.
+pub fn find(masked: &[u8]) -> Scanned {
+    let marker = 0u8;
+    let here = &marker as *const u8 as usize;
+    let page = unsafe { getpagesize() } as usize;
+    let mut out = Scanned { hits: Vec::new(), bytes: 0, regions: 0 };
+    let mut core: Vec<c_char> = Vec::new();
+    for (addr, size) in regions() {
+        let pages = size.div_ceil(page);
+        core.clear();
+        core.resize(pages, 0);
+        if unsafe { mincore(addr as *const c_void, size, core.as_mut_ptr()) } == 0 {
+            out.regions += 1;
+            // Runs of pages that are in core.
+            let mut p = 0;
+            while p < pages {
+                if core[p] & 1 == 0 {
+                    p += 1;
+                    continue;
+                }
+                let start = p;
+                while p < pages && core[p] & 1 != 0 {
+                    p += 1;
+                }
+                let (base, len) = (addr + start * page, (p - start) * page);
+                out.bytes += len;
+                search(base, len, masked, here, &mut out.hits);
+            }
+        }
     }
     out
 }

@@ -36,7 +36,7 @@ fn apple() needs { std.sys.Stdio, Look, objc.Runtime } {
 /// What a job answers, without what is in it.
 fn told(a: ui_shell.jobs.Answer) -> str {
     match a {
-        .Yes => "yes", .No => "no", .Unknown => "unknown", .Cancelled => "cancelled", .Failed => "failed", .TooLarge { path: _ } => "too large", .Saved { path: _ } => "saved"
+        .Yes => "yes", .No => "no", .Unknown => "unknown", .Cancelled => "cancelled", .Failed => "failed", .TooLarge { path: _ } => "too large", .Saved { path: _ } => "saved", .CheckedSave { .. } => "checked"
         .File { path: _, bytes } => "a file of ${bytes.len()} bytes", .Folder { path: _, bookmark } => "a folder, kept in ${bookmark.len()} bytes", .Text { text: _ } => "a text", .Bytes { bytes } => "${bytes.len()} bytes"
         .Pixels { pixels } => "${pixels.width} x ${pixels.height} pixels", .Read { read } => "${read.lines.len()} lines, barcode: ${if read.barcode is .Some(_) { "yes" } else { "no" }}"
         .Photos { photos } => "${photos.files.len()} photos, ${photos.missed} not read", .Allowed { grant: _ } => "allowed", .Camera { camera: _ } => "the camera runs"

@@ -333,3 +333,67 @@ Both on workspaces assembled from `c513f7a1`, compiler 0.0.25, std store of fork
   here. `ios/ui_shell/README.md` gives no duration for it.
 - `blood check app` in the workspace assembled with `VB_ENCLAVE=1` (the device form of finding 2): **ok**, 1 min 52 s, nothing
   rejected. So the device form type-checks on Linux. It was not compiled for `ios-arm64`, linked or run, and it has no tests.
+
+## For the owner to decide (nothing here was changed)
+
+Three things that only the owner can settle. Each is described above; this is the short form.
+
+1. **How the iPhone app for a real phone is made** (finding 2). It is not a file on main: `ios/ui_shell/enclave.py` makes it out of
+   the simulator's `entry.blood` by some 35 text edits when a device build is asked for, and then deletes every test file from that
+   workspace. What it swaps in is the part that matters most on a phone: the Secure Enclave keys, the two keychain stores, the app
+   group, the network identity. It type-checks on Linux; it has no test, and no run on a phone is recorded. The choice: keep it as a
+   rewrite, or have the device form written as source beside the simulator's (a layer chosen at build time) so that the same tests run
+   against both. The second is the larger piece of work and touches the shared entry.
+2. **The names the apps go out under** (finding 3). On main today: the iPhone app and its two extensions as `org.vulti.blood`,
+   `.autofill`, `.share`, with the group `group.org.vulti.blood.shared`, signed automatically on team `243DQ8379V`; a Mac id
+   `org.vulti.blood.lab` that nothing on main produces; the Mac's screens app as `org.vulti.blood.screens`; Android as
+   `com.vulti.blood`, and `com.vulti.blood.preview` for a sideloaded build (`reports/download-packages.md:31`). The iPhone project
+   and the Mac's `lab` build claim `otpauth:` links without being asked, which the released app claims too, so on a device with both
+   the system chooses. One handover says the owner decided `org.vulti.blood` everywhere and the takeover; the other says the
+   takeover waits for the owner. What is needed is one line per platform in `reports/decisions.md`: the id, the group, whether it
+   may claim `otpauth:`, and whether automatic signing may register it.
+3. **`reports/download-packages.md`** (30 December). It describes a release: Developer ID signing with secure timestamps and
+   notarization (`mac/ui-shell/dmg.sh --notarize`), a direct download, a Mac App Store upload with App Sandbox, a signed Android
+   package to sideload, and a folder of checksums. The scripts for the first and the fourth are on main. The README and the rules
+   say nothing ships and that only the owner's personal team signs. Either a decision allows previews to be handed out (to whom,
+   signed by which team, under which name), or the page and `--notarize` go.
+
+## Mended on `vulti-wip/review-docs` (for the gate; nothing of it is on main)
+
+Seven commits, each its own, as `vulti-admin`:
+
+| Commit | What | Red before, and what was run |
+|---|---|---|
+| `8d056a2d` | `ios/ui_shell/check/transport.sh` compiles again (stubs for the live road and the keychain's stand-in) and asks a third case | refused at load before; 3 of 3 in debug and release on 0.0.22 and 0.0.25; a broken copy of `entry.blood` fails it |
+| `37c057b5` | The ledger rebuilt from main; the seven claims whose cited line had moved are cited anew | rebuilt as it stood it dropped 7 cells; now none: Mac built 208 → 209, Windows part +192 → +193. `checks/ledger/seen` not moved |
+| `a61812d5` | `Os.target(pointer)` in `core/os.blood`: 13 places no longer compare the system to choose 44 or 48 points | `blood check app`; 22 of the 23 tests named "target" |
+| `c2925ff5` | `Os.pad()`: 8 places no longer compare with an iPhone to choose 20 or 10 points | `blood check app`; 97 of 99 tests named target, list, inset or field |
+| `3f18bec7` | README "Running it" from a clean checkout: the reference by its public URL in 13 `Cargo.toml` and two locks; `scripts/build-blood.sh` builds what the root harnesses load; `scripts/loc.sh` runs; the order written down | `cargo test` stopped at the first dependency and `loc.sh` at its first line. Now, with 0.0.22: 270 tests passed in 164 suites, 1 failed for want of a Vulti clone beside the checkout (passes with one), and `picture_key`'s differential was still running after more than an hour |
+| `d3347368` | `BUILDING.md` and `scripts/pins.sh`: the page names no version or commit, the script reads them from `BLOOD_VERSION` and each `workspace.sh` | `scripts/pins.sh --check` exit 0 |
+| `634c1e27` | Three patches under `windows/ui_shell/patches` that no script applies are removed (772 lines) | one was in main already, two applied neither way |
+
+`checks/apple-glass/test.sh` needed nothing: main mended it (`7498d137`), 15 of 15.
+
+**Two tests of the shared app are red on main** with the fork's 0.0.25 on Linux, with and without these commits:
+`blood/ui_app/tests/menu_caption_tests.blood:25` ("Fitted menu rows keep their full translated name, role and target") and
+`blood/ui_app/tests/list_keys_tests.blood:66` ("keys in the list: each row in its turn…"). Not mended: they are the screens' own.
+
+**Not done of what was asked**, and why:
+- Of the direct comparisons with one system in shared `blood/ui_app` (about 100 lines on main now, 55 at `c513f7a1`, 2 before the
+  range) 21 are behind the seam. The rest are layout numbers of one screen each (`screens/entry.blood`, `look.blood`, `pills.blood`,
+  `way_in.blood`, `d_docs.blood`), three behaviours (`groups/sharing.blood:1104-1110`, `screens/inbox.blood:60,73`,
+  `state.blood:1078`) and `core/words.blood:148`. Each wants a name in `os.blood` chosen by whoever owns that screen, and the app's
+  whole test run, which did not end in 40 minutes on this machine; main also changed these files 469 times in the hour.
+- The 11 Android and 3 Linux patches are untouched. Each becomes a change of the shared screens for every platform and has to pass
+  `push.sh` and the Android workspace's tests with the SDK; none was attempted without that. Suggested order, smallest first:
+  `preview-crawl.patch` (6 lines, a test), `ui_shell-token.patch` (13), `page.patch` (20, a default of 0), `scan-paste.patch` (26:
+  its field `handset` is `Os.phone()`), then `ui_shell-camera.patch` together with what Windows appends and Android edits for the
+  same struct.
+
+**Under `reports/handoff`, for the tidy-up**: scripts read `mac/first-build-probe-3/scripts` (`blood/ui_app/walk.sh`, `pair.sh`,
+`devices.sh`, `checks/net/road/app-mac.sh`, `checks/windows/fill.sh`, `never.sh`), `mac/ui/reference/frames`
+(`blood/ui_app/frames.py`), `mac/baseline-features.md` (`checks/ledger/build.py`, `web-demo/rows.py`) and
+`ios/stage-2/4-app-own-name.patch` (`ios/ui_shell/workspace.sh`, `ios/ext/lib.sh`); the ledger's `checks/ledger/evidence.tsv` cites files there by
+path (`ios/sim-1.md` 178 times, `mac/ui/` 149, `mac/road-mac*.md` 26, `mac/baseline-mac.md` 9, `ios/watch-1.md` 6), so a move
+needs those rows moved with it or the cells are dropped. Everything else there (`cloud/`, `briefs/`, the rest of `mac/`,
+`ios/` and `ui/`, the handover notes) is finished evidence that only comments and other reports name.

@@ -55,6 +55,9 @@ test "the keys and the bar, by hand: lists go on and end, marks come and go, a l
     assert done("**\u{1F600}**", app.note_text.backspace(u("**\u{1F600}**"), 6)) == "**<>**"
     assert done("a b", .Some(app.note_text.wrap(u("a b"), 2, 1, "**"))) == "a **<b>**" && done("a **b**", .Some(app.note_text.wrap(u("a **b**"), 4, 1, "**"))) == "a <b>" && done("", .Some(app.note_text.wrap(u(""), 0, 0, "~~"))) == "~~<>~~"
     assert done("one\ntwo\n", .Some(app.note_text.line(u("one\ntwo\n"), 1, 5, .Number))) == "1. o<ne\n2. tw>o\n"
+    // Begun in the mark that goes: what is left of it is chosen, and no more.
+    assert done("- [ ] a", .Some(app.note_text.line(u("- [ ] a"), 2, 5, .Check))) == "<a>" && done("- [ ] a\nb", .Some(app.note_text.line(u("- [ ] a\nb"), 3, 4, .Check))) == "<a>\nb"
+    assert done("- a\n- b", .Some(app.note_text.line(u("- a\n- b"), 1, 6, .Bullet))) == "<a\nb>"
     for (t, w) in [("a", "# a<>"), ("# a", "## a<>"), ("### a", "a<>")] { assert done(t, .Some(app.note_text.line(u(t), t.len(), 0, .Heading))) == w }
     assert done("- [ ] a", app.note_text.tick(u("- [ ] a"), 2, 7, 0)) == "- [x] a<>" && done("- [X] a", app.note_text.tick(u("- [X] a"), 2, 0, 0)) == "<>- [ ] a" && app.note_text.tick(u("a"), 9, 0, 0).is_none()
     assert done("see it", .Some(app.note_text.link(u("see it"), 4, 2))) == "see [it](<https://>)" && done("https://a.example", .Some(app.note_text.link(u("https://a.example"), 0, 17))) == "[<>](https://a.example)"
@@ -188,7 +191,7 @@ test "desktop Note More returns Escape to the editor with its selection" {
                 w.scene.input_with(mut w.s, .Focus { id: source }, app.draw, app.walk.on)
                 key(mut w, k, false, false)
                 w.draw()
-                assert w.s.menu == app.MENU_NOTE && w.scene.focused() == menu.child("move")
+                assert w.s.menu == app.MENU_NOTE && w.scene.focused() == menu.child("move").child("do")
                 let old = w.s.list_turn
                 key(mut w, .End, false, false)
                 w.draw()
@@ -485,5 +488,17 @@ test "a note's page at every size of the window: eleven buttons in a row of 34, 
             if ww >= 560.0 { assert one.w == 40.0 && app.items_tests.frame(w, ["note", "tools", "Bold"]).x == 58.0 }
         }
         w.s.close()
+    }
+}
+
+test "a long line full of marks without their other half is shown at once" {
+    provide { std.sys.Host } {
+        for one in ["_a ", "*a ", "**a* ", "~~a ", "[a](b", "![a](b", "[", "e\u{301}\u{301}"] {
+            let t = u(std.text.repeat(one, 200_000 / one.len()))
+            let from = std.sys.Clock.now()
+            let n = app.note_text.looks(t).len()
+            // Some 10 ms, with room for a slow machine.
+            assert std.sys.Clock.now() - from < 1_000_000_000 && n <= t.len()
+        }
     }
 }

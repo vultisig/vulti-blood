@@ -21,10 +21,10 @@ test "Fitted menu rows keep their full translated name, role and target" {
         let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_menu_captions)
         let all = ui.key("menu").child("place").child("items").child("all")
         let heading = all.child("heading")
-        let item = all.child("Name")
+        let item = all.child("Name").child("do")
         assert scene.control(heading).is_none() && scene.control(item).is_some()
         let r = scene.rect_of(item) ?? ui.Rect.zero()
-        assert r.h == (if os.phone() { 48.0 } else { 28.0 })
+        assert r.h == (if os.phone() { 48.0 } else { 32.0 })
         let nodes: Vec<ui.engine.A11yNode> = []
         let gone: Vec<u64> = []
         let bytes: Vec<u8> = []

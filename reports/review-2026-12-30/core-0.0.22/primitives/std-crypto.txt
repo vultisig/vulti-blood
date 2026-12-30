@@ -1,0 +1,33 @@
+std-crypto
+compiler  blood 0.0.22 (#22a8a91f, store vintage #97d9c993), sha256 00ef5d447d5caaf6ee633e00cf645aeb4904c7fd9f0e381145721d99067bfc88
+sources   4d8d31ec1677906e7e489b86d40847b47dc4a223
+machine   Linux x86_64
+   316  ChaCha20-Poly1305 open
+   256  ChaCha20-Poly1305 seal
+     9  ChaCha20-Poly1305, a nonce that is not 12 bytes: the type refuses it
+   133  AES-GCM open
+    79  AES-GCM seal
+   183  AES-GCM, 192-bit key or another nonce: refused open
+   170  HMAC-SHA1
+   174  HMAC-SHA256
+   174  HMAC-SHA384
+   174  HMAC-SHA512
+    86  HKDF-SHA256
+    60  PBKDF2-HMAC-SHA256
+   518  X25519
+   210  Ed25519 verify
+   750  SHA1
+   750  SHA256
+   750  SHA384
+   750  SHA512
+   750  SHA3_256
+   750  SHA3_512
+   750  SHAKE_128
+   750  SHAKE_256
+   300  HMAC-SHA1, keys of 0 to 299 bytes
+   300  HMAC-SHA256, keys of 0 to 299 bytes
+   300  HMAC-SHA384, keys of 0 to 299 bytes
+   300  HMAC-SHA512, keys of 0 to 299 bytes
+   300  PBKDF2, against hashlib
+10042 cases, 0 wrong
+pass

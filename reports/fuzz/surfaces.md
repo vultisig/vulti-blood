@@ -60,7 +60,10 @@
 | Emergency key: typed text, and hidden in a picture | `blood/emergency`, `picture_key` | **Rust** |
 | QR codes and licences' barcodes in a camera's picture (Android, desktop) | `blood/pkg_zxing` | ZXing 3.5.3 |
 | A photo of a card (Android) | `blood/pkg_ocr` | ONNX Runtime |
-| Pictures and QR codes themselves (PNG, JPEG, HEIC, video) | **no Blood on Apple**: ImageIO and Vision. Linux and Windows: to be seen | |
+| Pictures themselves | Linux and Windows: the toolkit's `pkg/image` (PNG, JPEG, WebP, GIF, BMP, QOI, PPM), then `desktop/ui_shell`; Windows gives what is no WebP to its own decoder. Apple: ImageIO and Vision, no Blood | Pillow |
+| Notes, someone else's in a share | `blood/ui_app/core/note_text` | the Swift, not run here |
+| iroh: a relay's words and address, QUIC from anyone who reaches the port or relays to it | `blood/net/iroh/relay`, `quic`. **No app uses them yet** (`reports/review-2026-12-30/net.md`) | the real iroh by `checks/net/iroh`, not on this corpus |
+| Messages between paired devices, `main/roster.json`, a slot's text, a scanned `VULTI-RESTORE-1:` | `blood/ui_app/core`: `link`, `beside`, `stored`, `adding`, `backup`, `places` | |
 
 ## 6. Our own files
 

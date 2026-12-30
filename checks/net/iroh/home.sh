@@ -14,7 +14,7 @@ for mode in debug release; do
     flags=()
     if [[ $mode = release ]]; then flags=(--release); fi
     blood test relay -k 'home report:' "${flags[@]}" </dev/null 2>&1 | tee "$mode.log"
-    grep -q 'picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0' "$mode.log"
+    grep -q 'picked=6 executed=6 passed=6 failed=0 skipped=0 refused=0' "$mode.log"
 done
 
 # The same URL, slot and timestamp can recur on a different network.

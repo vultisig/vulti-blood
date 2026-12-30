@@ -116,6 +116,31 @@ test "without a main vault, or one that nobody noted a time for, another vault's
     }
 }
 
+test "a help sheet that was read is kept the same way in the vault and in its decoy" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        for decoy in [false, true] {
+            let b = app.items_tests.bench()?
+            defer b.end()
+            provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("/x"), app.device.Wall } {
+                assert app.device.Disk.write(app.stored.MAIN, [1])
+                let s = app.App.new(app.words.Words.english())
+                s.has_main = true
+                s.screen = .Unlocked
+                s.open.stored.decoy = decoy
+                app.system.seen_help(mut s)
+                let w = app.walk.Walk.new(move s, "")
+                app.work(mut w.s)
+                w.settle()
+                assert w.s.system.help.main_help && w.s.open.stored.decoy == decoy
+                w.send(.System { msg: .Help { topic: .Vault } })
+                assert w.press("Got it") == ""
+                w.settle()
+                assert app.device.Disk.read("main/help-done.json").is_some() && !app.system.has_help(w.s, .Vault)
+            }
+        }
+    }
+}
+
 fn events(o: app.session.Open) -> str { let out: Vec<str> = []; for e in o.contents.activity { out.push("${e.kind} ${e.site}") }; std.slice.sort_by(mut out, |a, b| std.text.cmp(a, b)); std.text.join(out, "; ") }
 
 /// An event that the decoy may see, in the vault; and a save of both, refused first or not.

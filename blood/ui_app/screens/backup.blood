@@ -99,14 +99,6 @@ fn apart(mut v: ui.View<Msg>, key: str) { v.spacer(key, .Fixed { pt: 1.0 }, .Fix
 /// A line of words that is a row of its box.
 fn words_row(mut v: ui.View<Msg>, key: str, text: str, color: ui.Color) { v.col(key, ui.Box { pad: ui.Insets.xy(0.0, 10.0) }) { mut v => app.look.wrap(mut v, "t", text, app.look.BODY, color) } }
 
-/// Settings' row for the page.
-pub fn settings_backup(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    apart(mut v, "before backup")
-    app.look.section(mut v, "backup", "", c) { mut v =>
-        opens(mut v, "open", "externaldrive", s.t("Backup and export"), s.t("Encrypted backup, CSV, emergency key"), c, .Sharing { msg: .Page { page: .Backup } })
-    }
-}
-
 /// A day and the time: "28 Nov 2025, 14:05". In UTC, as `Words.day`.
 pub fn App.moment(s: App, seconds: u64) -> str { app.dates.said(s.words.book, seconds, .DayTime, 0) ?? "${s.words.day(seconds)}, ${clock(seconds)}" }
 

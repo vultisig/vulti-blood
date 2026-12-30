@@ -336,8 +336,11 @@ fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
                     ios_move_row(mut v, path, name, on, c.primary, .Items { msg: .MoveTo { id: id.clone(), folder: path.clone(), sheet_no: s.sheet_no } })
                     continue
                 }
-                v.row_ix(n, ui.Box { h: .Fixed { pt: 36.0 }, align: .Center }) { mut v =>
-                    app.look.button(mut v, "to", name, .Link, here != .Some(path.clone()), c, .Items { msg: .MoveTo { id: id.clone(), folder: path } })
+                v.row_ix(n, ui.Box { h: .Fixed { pt: 36.0 }, gap: 8.0, align: .Center }) { mut v =>
+                    let enabled = here != .Some(path.clone())
+                    app.look.symbol(mut v, "folder", if n == 0 { "folder.fill" } else { "folder" }, app.look.BODY, if enabled { c.primary } else { c.dim })
+                    v.decorative()
+                    app.look.button(mut v, "to", name, .Link, enabled, c, .Items { msg: .MoveTo { id: id.clone(), folder: path } })
                     v.describe_role(.MenuItem)
                 }
             }

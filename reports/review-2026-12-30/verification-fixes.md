@@ -116,3 +116,12 @@ Two things follow for the move:
 - A correction to the review: it cited the Rust `seal` as `pairing.rs:672-685`. That is the line in a later revision. At the pinned `3f6bfc16` it is `pairing.rs:713-727`.
 - Two stored "before" runs are not red runs. `cic/store_port/evidence/pre-fix.log` and `cic/storage/evidence/adapters-before.log` were made with a test that asserts the old, faulty outcome, so they pass on the older source. The READMEs now say so. `red-before.sh` does not yet cover these two mends (the filler retry of 61852d39 and the forwarded disk calls), nor the worker change of c66496ca, whose new test would pass on the older code by reading.
 - Four test disk layers still take the failing defaults of `checked_read` or `checked_remove`: `Held`, `Told`, and for `checked_remove` `Stuck` (`core_tests.blood`) and `Full` (`screens_tests.blood`). No test runs the mended platform layers (`Lent`, `Files`, `Disks`) themselves.
+
+## After main moved again (merge at `efc0f2f7`)
+
+- The core, network and transport reviews are on main and merged here. Every bundle's stager was run on the tree before and after: all stage the same text as before, so no certificate was regenerated. Whole-file pins were updated for `stored.blood`, `keys.blood`, `device.blood`, `places.blood`, `work.blood`, `jobs.blood` and seven relay files.
+- One stager stopped: `cic/vault_port` looked for the line that counted code points in the UI's passphrase rule. Main now counts what a person sees as one character, as the Swift app does (`ea3c3234`). The stager reads the new line; what it stages is unchanged, and the READMEs say so.
+- One test changed: main's slot removal (`cb07527c`) removes the main vault's files first, tries every slot and reports a failure at the end. `cic/storage/fixtures/cuts_tests.blood` expected the earlier order and is brought in line; it is still red on the source before `cd545c3b` (`red-before.sh`).
+- Delete vault in the decoy now takes the slots' lock (`6272c856`); the lines here that said it did not are corrected.
+- `pin-inputs.py --since <commit>` updates the bundles' whole-file pins for sources changed since that commit. After any later change to a pinned source: run it, then the stagers; a stager that stops names the line that moved.
+- `blood/net/iroh/server` is gone; `network/README.md` no longer points into it, and its recorded count of 907 network tests is of the older tree.

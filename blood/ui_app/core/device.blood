@@ -4,12 +4,17 @@
 namespace app.device
 
 /// The app's folder. A name is `slots/<tag>`, `main/vault.bin` and the like.
+@derive(Copy, Eq) pub struct VaultInfo { active: u8 = 0, other: u8 = 0, pending: bool = false }
+@derive(Copy, Eq) pub enum VaultAction { Status, Begin { colour: u8 }, Finish, Cancel, Switch }
+
 pub service Disk {
+    /// Supported by the app only. Extensions always keep their original binding.
+    fn vaults(_action: VaultAction) -> Option<VaultInfo> { .None }
     fn read(name: str) -> Option<Vec<u8>>;
     /// Outer None is an I/O failure. Only a confirmed missing file is Some(None).
-    fn checked_read(_name: str) -> Option<Option<Vec<u8>>> { .None }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>>;
     /// Some(true) removed a file, Some(false) found none. None is a failure.
-    fn checked_remove(_name: str) -> Option<bool> { .None }
+    fn checked_remove(name: str) -> Option<bool>;
     /// Whole, or as it was.
     fn write(name: str, bytes: [u8]) -> bool;
     /// The same for bytes that lie elsewhere too, so that nobody waits until they are on the medium: after a power cut the file is whole, as it was
@@ -51,6 +56,9 @@ fn beside(dir: str, leaf: str) -> Option<(str, std.os.Fd)> needs { std.os.Libc }
     }
     .None
 }
+
+/// As a save that was cut short leaves it, and empty.
+pub fn leave_half(dir: str, leaf: str) needs { std.os.Libc } { if (try { beside(dir, leaf)? } catch { _ => .None }) is .Some((_, fd)) { std.os.close_quiet(move fd) } }
 
 /// `Disk.half_made` in these folders. What another program may be writing in this moment stays, such as the AutoFill extension.
 pub fn half_made_in(folders: [str], now: u64) -> Vec<str> needs { std.sys.Fs, std.os.Libc } {

@@ -30,5 +30,4 @@ pub fn group(named: Option<str>) -> str {
 pub fn may_start(id: Option<str>) -> bool { if id is .Some(i) { i == ID } else { false } }
 
 /// Only the isolated Mac restore rehearsal allows screenshots and screen sharing.
-/// Both welcome and main use the same compiled identity checked by may_start.
 pub fn private_window() -> bool { ID != "org.vulti.blood.restoremac" }
