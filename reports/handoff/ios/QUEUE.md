@@ -357,6 +357,11 @@ picture nobody can open this vault, not even on this device. Keep it in two plac
 before still open. Mac and iPhone compiled to IR only, never linked or run: your build of d8705d51 and a walk of "new vault,
 picture saved, backup, new device from backup + picture" is the first on Apple. Say what you see.
 
+**37. A pasted password after Lock (our toolkit's fault, being mended; test values only).** As Mac entry 138, in
+the iPhone Simulator: `xcrun simctl pbcopy booted` with `Quill-7? heron gate`, Paste from the menu in a new
+login's Password, Save, Lock, 3 s, then `blood/ui_secure/left.c` on the app's process; and once a fill from the
+Passwords bar. Expected by reading: 1 or more with today's toolkit, 0 with `vulti/ui-0.0.27` 7877893dc. Say the counts.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

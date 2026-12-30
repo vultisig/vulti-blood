@@ -3,7 +3,7 @@
   pasted.py <vulti-ui, built with --release> <folder walk.sh made>
 A new login gets a name and a password with `pastefile`, is saved or given up, the vault is locked, and the whole process is searched for each text, in UTF-8 and UTF-16.
 Test values only; prints counts and places, never what lies there.
-Ends with 1 if a password is there after Lock, or if the search does not find it before."""
+Ends with 1 if a password is there after Lock, or is not in exactly one place before it."""
 import os, re, shutil, signal, subprocess, sys, tempfile, time
 from pathlib import Path
 app, base = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve() / "wrong"
@@ -47,6 +47,8 @@ bad = 0
 f = run("in the form", PASTE)
 print("in the form: " + ", ".join(f"{k} {len(v)}" for k, v in f.items()))
 if not all(f.values()): sys.exit("the search does not find what is there")
+# The field's own, and no second one. (A second one may be written over by the time of Lock, on one machine and not on another.)
+if len(f["password"]) != 1: print("FAIL  in the form: the password is in more than one place"); bad = 1
 for name, script in [("saved, and locked", PASTE + "press\tSave\n" + LOCK), ("given up, and locked", PASTE + "press\tCancel\n" + LOCK)]:
     f = run(name, script); left = f["password"]; bad |= bool(left)
     print(("FAIL  " if left else "ok    ") + name + ": " + ", ".join(f"{k} {len(v)}" for k, v in f.items()) + "".join("\n      " + w for w in left))
