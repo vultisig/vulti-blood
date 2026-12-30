@@ -49,7 +49,8 @@ class Phone : Activity() {
         lateinit var phone: CosignPhone
         lateinit var bt: BluetoothLink
         bt = BluetoothLink(this, watch = false) { phone.setActive(bt.reachable) }
-        phone = CosignPhone(bt.link, { m.identity }, m.vaults, DeviceRadio(applicationContext), { m.name })
+        phone = CosignPhone(bt.link, { m.identity }, m.vaults, DeviceRadio(applicationContext), { m.name }, {
+            say("session: ${phone.connected}; helpers: ${m.vaults.mainRoster()?.cosigners?.map { "${it.id}${if (it.gone) " gone" else ""}" }}") })
         bt.setOn(true)
         check(within(300) { bt.reachable }, "Bluetooth: the watch app takes the connection")
         val added = m.async { it.hostWatch(s, phone, setup.qrKey, emptyList()) }.poll(600, TimeUnit.SECONDS)
