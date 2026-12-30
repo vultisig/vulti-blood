@@ -1,0 +1,13 @@
+/// Memory that is given back is zeroed first, where the compiler can (from Blood 0.0.27 on: on_27/given_back.blood stands here then, laid by workspace.sh).
+/// On an older one it is given back as it is.
+///
+/// Why, though each secret text is wiped by whoever has it: a value with a part that is not there, an entry without a passkey, has in the bytes of that part
+/// what lay on the stack when it was made, a piece of the secret before it among other things. No wipe of the value reaches those.
+namespace app.given_back
+
+/// Runs `f`, which waits for nothing and has nobody else work for it: what counts is what this thread gives back meanwhile.
+@inline
+pub fn zeroed<T>(f: || -> T) -> T { f() }
+
+/// The list goes, and is empty then.
+pub fn list<T>(mut all: Vec<T>) { all = [] }

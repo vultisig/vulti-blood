@@ -47,4 +47,34 @@ stack (`core/note_text.blood`), and `opening` wipes the title it compares. It wa
 - A block that was given back unwiped and is used again before the search. Two broken copies stayed green for that (the replaced record's wipe, the saved note's), and were changed for ones that
   keep the secret. `freed.c` looks at each block as it is given back and does see them; it found the note's.
 - A copy on the stack that nothing picks up. The title's old code, put back one function further in, stayed green.
-- A Mac, Windows, or the toolkit for 0.0.27, whose styles are other ones: these tests have to run there again.
+- A Mac or Windows: these tests have not run there.
+
+## On Blood 0.0.27
+
+The proposed pins: compiler `vulti/targets-0.0.27` 0dda65b32, built here (SHA-256 `eb60a19b…538f`, as published), toolkit `vulti/ui-0.0.27` 2579547b5. Main as of 15:26 UTC with this branch.
+
+**A third leak, seen on this version alone.** The decoy test failed in 12 of 40 runs: 8 bytes of a password, from its 9th on, in a list of the vault's entries that had been given back.
+For the system's list of passkeys the core reads all entries into a list, wipes each one's texts and gives the list back. An entry without a passkey, a file or an item has in the bytes of that part
+what lay on the stack when it was made, there a piece of the password read just before. No wipe of a text reaches that.
+
+Mended with 0.0.27's `std.mem.wiping`, which zeroes what is given back: around each call of the core that goes through `app.call.answer`, and the end of an object (`app.call.end`), and where the app's own
+lists of entries go. `core/given_back.blood` is that; on an older compiler, which cannot, it gives back as before, and `on_27/given_back.blood` stands in its place from 0.0.27 on.
+The test's program, run by itself: something left in **31 of 100 runs before, 0 of 120 after**.
+
+What ran on 0.0.27 with the mend, on Linux only:
+
+| Check | Result |
+|---|---|
+| Fast tests | 814 of 814 with main as of 942288ecf; on 0.0.23, where the mend does nothing, 811 of 811 with the earlier main |
+| The five memory tests, optimised build | passed, run twice with the mend, the second time with main as of 942288ecf |
+| The five memory tests, ordinary build | before the mend 28 of 40 runs passed; with it 40 of 40, and 20 of 20 more with main as of 942288ecf |
+| The walk through the app | 489 passed, 0 failed, with main as of 942288ecf |
+| `steps.py` (114 steps, 12 secrets) | 0 left, with main as of 942288ecf |
+
+**What it costs**, release builds, 10,000 logins, medians of 6 runs each, a shared machine: the first step of an unlock 148 ms before and 191 ms after; a cleared search 1.4 and 2.7 ms to the drawing;
+saving a new login 769 and 843 ms until all is done; locking 139 and 152 ms. The second step of an unlock (1,229 and 1,180 ms) and opening a login did not get slower. Nothing else moved by more than 1 ms.
+
+Not run: a Mac, Windows, a phone.
+
+- The broken copy "the page's title is made of the whole item" stays green there: the piece it leaves is not picked up by this toolkit's styles. The other nine turn their test red.
+- Still open: a short user name, 1 to 4 places, after a browser's request to a locked app (`leftovers.py`). Giving the list of jobs back zeroed did not change it, and is not in.

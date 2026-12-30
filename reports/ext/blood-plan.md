@@ -68,3 +68,34 @@ host and a Blood vault, medians of the two runs in milliseconds.
 ## Needed
 - From the owner: `archive.mozilla.org` allowed, for a real Firefox; whether an older Safari may keep the JavaScript one if wasm does not run there.
 - From the release session: one place for the extension's source. Mine to propose: `blood/ext/browser`, the released files at one commit with our changes in, in place of a patch over a clone.
+
+## Step 1, done and measured (30 December, Linux, compiler 0.0.23, branch `vulti-wip/ext-boxes` e60fc6566): which box is which, which hosts belong together
+The JavaScript extension stays the one that ships. `blood/ext/boxes` has the rules; `build.sh EXTENSION TO` puts them into a copy. A page function lists what a frame has (no value of a box; the
+user name and the code only as a length), the worker asks the wasm, a second page function looks at the boxes again and types. Pressing the button stays the released JavaScript, cut from the same file.
+
+| Bar | Result |
+|---|---|
+| Against the released functions on the same live page, Chromium | 174 sites with their steps and frames: 205,600 answers, **0 differences**. 8,000 made-up forms: 400,000 answers, **0** |
+| Host rules | 4,278 answers on 46 hosts, **0 differences** |
+| Copies with one fault | **17 of 17** noticed. At first 15: one needed a list of months written 01 to 12, which the made-up forms now have; one was no fault and another took its place |
+| 174 sites, extension and app | Chromium **174** at once, Edge **174**, Firefox **173** and `s099` in three tries of three by itself |
+| Vault locked | 131, in Chromium and Firefox; the other 43 are the same that today's extension fails (they need an open vault) |
+| Two vaults; the worker's own checks | 12 of 12 in Chromium and Firefox; 98 of 98 (the four functions that fill are stand-ins there) |
+| Zip as the stores get it, at most 150,000 | **137,088** (today about 92,000). Without comments 116,484 (today 74,020). The wasm: 103,848, compressed 43,049 |
+
+Milliseconds, medians of each run, today's and then this one:
+
+| | Chromium, today | with Blood | Firefox, today | with Blood |
+|---|---|---|---|---|
+| The popup's first question to the worker | 15.6, 12.8, 16.1, 15.8 | 12.9, 19.7, 14.8 | 36, 36 | 36, 42, 33 |
+| The same, the worker asleep | 22.6, 20.2, 23.6, 22.0 | 21.7, 27.0, 20.9 | 49, 57 | 57, 61, 51 |
+| A login into the page | 19.2, 19.6, 19.6, 18.5 | 20.1, 24.4, 20.0 | 39, 42 | 44, 44, 37 |
+
+- Within the spread of the runs, but a fill is likely 1 to 2 ms slower: it goes into the page twice. Chromium's fourth run with Blood gave no worker times: the page's script had woken the worker
+  before the question; the measure now ends it again. Firefox was measured before one last change (the wasm is loaded while the app is asked).
+- **One source is not reached by this step.** Nothing else uses these rules today: on the Mac and the iPhone the system says which box is which; Android has rules of its own (`Form.java`), as the
+  released app has, and they differ (a row of code boxes is 4 to 8 there, as many as the code has digits here). Which hosts are one site is already the app's answer, asked over the pipe.
+  So the rules are written twice until the JavaScript goes, and once after it.
+- JavaScript went from 59,178 to 54,151 bytes in `background.js`; the content script still has its own signs for a CVV and a sign-in.
+- Differs by intent: a box that the page hid between the two looks is not typed into, and one that it added in between counts as left for the user, so the form is not sent.
+- Not measured: Safari, memory, Edge's times.
