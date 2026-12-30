@@ -1124,6 +1124,38 @@ the orbit again; frame times with `adb shell dumpsys gfxinfo`; start time; insta
 `reports/handoff/mac/android-device.md`; the try-it row (who, device, date, SHA-256, what failed).
 Never a real vault; never the released Vulti app's data.
 
+**118. Iroh on the Mac (2026-12-30; the owner: "connect iroh back in to all apps").** After 117 and 112. Branch
+`vulti-wip/iroh-mac` at 65bd2fb7 or later. Test vaults and test folders only; relays: iroh's public ones, one run of
+(b), no repeats. (a) Build the app as usual; say whether it links, and its size beside a build of main. (b) walk.sh
+into a new folder, then `VULTI_NET=i blood/ui_app/pair.sh APP FOLDER NEW`: two of ours by iroh alone. Expected: 185
+lines went well, 0 did not (that is Linux's count). (c) The bundle over a test vault: Settings shows "On trial" with
+the switch on and two lines of counts; a picture, light and dark. Turn it off, quit, open: it is still off. (d)
+Wi-Fi off and on with two linked test devices, or sleep and wake: how long until both say linked again. (e) Whether
+macOS asks for anything new at the first start, in words. Report counts and FAIL lines as they are.
+
+**119. Which tools made the code (2026-12-30).** Blood takes the newest libLLVM a machine has as its back end, and
+other ones give other machine code. For every build you report from now on, give: `blood --version`; the path and
+`shasum -a 256` of the libLLVM that Blood loaded (and how you know: `BLOOD_LIBLLVM` if set, else
+`DYLD_PRINT_LIBRARIES=1 blood --version 2>&1 | grep -i llvm`); `clang --version` and `ld -v` (Apple's);
+`xcodebuild -version`; the values of BLOOD_CC, BLOOD_RELEASE_CC, BLOOD_LIBLLVM. Keep them the same for every build
+of one release, write them into the report beside each hash, and make the constant-time reading of the "Needs a
+Mac" list on exactly those. If a newer LLVM gets installed on the Mac (Homebrew, an Xcode update), say so before the
+next build: results before and after are not comparable. (Which LLVM the release uses, 20.1 or 23, is being measured
+today; do not install or remove one for this: report what is there.)
+
+**115 ready (2026-12-30).** Cause of the missing host file: on main the Mac app writes the browsers' host files only
+when a person presses "Show Folder" or "Show File" in the browser steps, nothing at start. Mended on branch
+`vulti-wip/ext-hosts-at-start` at 541e879c7 (one commit on main; not yet through the gate, not run on a Mac): the
+files are written at each start, as 26.9 does, under this app's own name (`com.vulti.blood.screens.host` on main),
+never `com.vulti.host`. Build the bundle FROM THAT BRANCH with the extension in it (`bundle.sh --extension
+<vulti 3f6bfc16>/extension`; without it the app writes nothing). Then: start the app once over a test vault; say
+which host files it wrote and that the released app's two are untouched (bytes before and after). In Brave:
+`brave://extensions`, Developer mode on, Load unpacked, Command-Shift-G, the folder
+`~/Library/Application Support/<the app's own name>/Vulti Extension` ("Vulti Blood Screens" on main). Pin it; on a
+login page of a test site click the button (not Command-Shift-L if the released extension is also on: both have
+it). Report: does the app ask for Touch ID and fill; "app isn't reachable" (then quit and open the app, restart
+Brave, say whether that cured it); the lines of `chrome-try.md` as in 115. Test vault only.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

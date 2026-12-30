@@ -4,8 +4,7 @@ namespace relay
 
 /// False in every test: such a helper goes only where a test's variable says.
 const IN_THE_APP: bool = false
-/// The app's folder: app.own_name.NAME.
-const APP: str = "Vulti Blood Screens"
+// APP, the app's folder (app.own_name.NAME), is own_name.blood's here: ../helpers.sh writes that file, in a release build from the environment.
 
 pub fn socket(file: str, variable: str) -> Option<str> needs { std.sys.Env } {
     if !IN_THE_APP { return test_socket(variable) }
@@ -54,7 +53,7 @@ pub fn hear_frame(a: App, mut out: std.bytes.Bytes) -> Got needs { Line } {
 }
 
 test "the app's socket is where the app opens it" {
-    assert (app_socket("C:\\Users\\a\\AppData\\Local", "agent.sock") ?? "") == "C:\\Users\\a\\AppData\\Local\\Vulti Blood Screens\\agent.sock"
+    assert (app_socket("C:\\Users\\a\\AppData\\Local", "agent.sock") ?? "") == "C:\\Users\\a\\AppData\\Local\\$APP\\agent.sock"
     assert app_socket("", "agent.sock").is_none() && app_socket("C:", "agent.sock").is_none() && app_socket("\\\\server\\x", "agent.sock").is_none()
     assert (enclosing_app("C:\\P\\Vulti\\vulti-mcp.exe") ?? "") == "C:\\P\\Vulti\\vulti.exe" && enclosing_app("vulti-mcp.exe").is_none()
 }

@@ -1,6 +1,6 @@
 # The compiler on 0.0.27
 
-2026-12-30, on Linux x86-64. Branch `vulti/all-0.0.27` of `vultisig/blood`, **head abfcd1d6**. Nothing ships; no cryptographer has reviewed it.
+2026-12-30, on Linux x86-64. Branch `vulti/all-0.0.27` of `vultisig/blood`, **head 84a96f9c**. Nothing ships; no cryptographer has reviewed it.
 **The compiler builds, and the tests of everything we carry pass. Nothing of the app or the core is re-proved on it, so no pin may move yet.** What we carry: `../carried-0.0.27.md`.
 
 ## How it was built
@@ -8,33 +8,34 @@
 - Merge b44d6799: parents 4b2da821f (ours) and the tag `v0.0.27` (635fdfc3). Upstream's two release tags do not descend from each other, so the tree of `v0.0.25` was taken as the common base; git's own choice gives 171 conflicts in place of 37. 907a2307 after it changes tests only.
 - Seed: upstream's `blood-0.0.27-linux-x86_64.tar.gz`, SHA-256 `cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a`, the same as in the release's `SHA256SUMS.txt`.
 - `blood build blood.drive.main` (Release) with that seed, 8 minutes and about 7.7 GB of memory. Then its own std store.
-- **The compiler to use, from abfcd1d6:** 51,363,808 bytes, SHA-256 `a74e793878986398ff0df51862175ade960b4c284ccc881a3efe3bc2554085f6`, `blood 0.0.27 (#3f410313)`. It takes the place of `ac131dc7…baf4` (f26e8fb6) and `8f7c8837…e49d9` (b44d6799).
-- That compiler builds the same tree again: 50,915,936 bytes, `45906c8b…35ad`. The two differ, since the first is upstream's machine code for our source and the second is ours. Whether a third build equals the second was not tried.
+- **The compiler to use, from 84a96f9c:** 51,363,680 bytes, SHA-256 `cef42de1d259ad7e0f0ea1307dfbc2cf66125f96c1ca9426fe3ea2e7a12ca923`, `blood 0.0.27 (#57eae7df)`. It takes the place of `a74e7938…85f6` (abfcd1d6), `ac131dc7…baf4` (f26e8fb6) and `8f7c8837…e49d9` (b44d6799).
+- It builds its own tree again: 50,915,808 bytes, `55c0016b…9086`. The two differ, since the first is upstream's machine code for our source and the second is ours. Whether a third build equals the second was not tried.
 
 ## The recipe that gives this compiler on every machine
 
 Ubuntu 24.04, x86-64, with `clang-18` and `lld-18` 1:18.1.3-1ubuntu1 and `libllvm20` 1:20.1.2-0ubuntu1~24.04.3 (`libLLVM.so.20.1`, SHA-256 `4b93481bd1c9d42c0951275dd275d4a9d30db78c309ae2cc0405669bc6dbbf8a`). clang 23, lld 23 and libllvm23 may be installed beside them.
 
 ```sh
-git worktree add --detach FRESH abfcd1d60     # a new checkout, never one that was built in
+git worktree add --detach FRESH 84a96f9c9     # a new checkout, never one that was built in
 cd FRESH
 unset BLOOD_STD_STORE BLOOD_DB BLOOD_CPU BLOOD_LTO
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_CACHE_DIR=EMPTY \
   BLOOD_CC=/usr/bin/clang-18 BLOOD_RELEASE_CC=libllvm \
   BLOOD_LIBLLVM=/usr/lib/x86_64-linux-gnu/libLLVM.so.20.1
 SEED/blood build --release blood.drive.main -o OUT   # SEED: upstream's own 0.0.27
-sha256sum OUT     # a74e793878986398ff0df51862175ade960b4c284ccc881a3efe3bc2554085f6
+sha256sum OUT     # cef42de1d259ad7e0f0ea1307dfbc2cf66125f96c1ca9426fe3ea2e7a12ca923
 ```
 
-Run so with clang 23 and lld 23 first in `PATH`: that hash. Without the three names and without LLVM 23 on the machine it comes out too, in four builds by three sessions.
+Tried on abfcd1d6 with clang 23 and lld 23 first in `PATH`: its hash, `a74e7938…85f6`. Without the three names and without LLVM 23 on the machine it comes out too, in four builds by three sessions.
 
-What moves the bytes, each seen:
+What moves the bytes, each seen on abfcd1d6:
 
 | What differs | Code (`.text`) | `#` of `--version` | SHA-256 |
 |---|---|---|---|
 | nothing | `78b5c2cb` | `3f410313` | `a74e7938` |
 | lld 23.1.8 in place of 18.1.3 | the same | the same | `0285ca63` |
 | lld 23.1.8 and libLLVM 18.1.3 in place of 20.1.2 | **another** (`1acba7cf`) | `2f535f3a` | `cfcfd93a` |
+| `BLOOD_RELEASE_CC=clang`, clang 18.1.3 in place of libLLVM (the wasm session, on f26e8fb6, where the recipe gives `ac131dc7` and `101b7abd`) | not compared | `c799d64d` | `b53437c7` |
 | a used cache and an old store in the tree (the toolkit session's) | the same | `423322bb` | `4824c93f` |
 
 - Blood takes the newest libLLVM and lld it finds, 23 before all others. `BLOOD_LD` and `COMPILER_PATH` did not change that here; with clang 23 first in `PATH` it drives the link, and an older lld is then refused. So the C compiler is named.
@@ -72,6 +73,21 @@ It is not in `__blood_export_leave`, since leaf entries never call that and a re
 
 Its wrapper zeroed `xmm6` to `xmm15` and did not save them, but on Windows they belong to the caller: a caller with a number in one across a `@scrub` call got zero back. It has been so on every branch of ours with `@scrub`. Found by reading, seen in the machine code. Now only their upper halves are cleared; a test runs it. Whether anything of ours was hit was not looked into.
 
+## A waiting thread of a library sleeps
+
+84a96f9c. The Android session found that a thread which waits on a channel in a `scope` is woken every 20 ms for ever when it runs in a library. It is upstream's, on its plain 0.0.27 too, and it was not channels alone. Voluntary context switches of the whole process in 2 s, a `cdylib` on Linux x86-64:
+
+| one task waits on | plain 0.0.27 | ours now |
+|---|---|---|
+| nothing (the sleep alone) | 6 | 6 |
+| a channel | 107 | 7 |
+| a channel, with a limit of time | 106 | 7 |
+| a flag | 106 | 6 |
+| a poll queue | 106 | 8 |
+
+These waits went in slices because a trap would skip the `defer` that unlinks the wait node. Upstream has since built that unlinking into the trap path, and `CancelToken.wait` uses it; these three do now as well. Two new tests count the wakings (15 in 300 ms before, fewer than 6 now), and two old ones that asked for the slices were changed. 152 tests of channels, flags and poll queues pass.
+**Still sliced:** a socket wait in a scope inside a library looks at its scope every 20 to 250 ms (rising), and io_uring; both keep a wake channel per thread that a trap could leave open. Not run on arm64, macOS or Windows. Draft for upstream: `../upstream-issues-0.0.23/20-export-frame-wait-slices.md`.
+
 ## android-arm64 is built for API 31
 
 abfcd1d6. Below API 29 clang reads each thread-local through a call (checked: 2 calls for 2 variables at 28, none at 31). `android28` to `android30` are refused as names now.
@@ -82,6 +98,6 @@ All of std's test files on f26e8fb6, compiled by the compiler from b44d6799: **5
 
 ## The whole suite
 
-The 1,296 test files under `compiler`, on abfcd1d6 with its own compiler, are running as this is written. Counts follow here. Before it, the 24 test files the last two commits touch: 739 tests, 736 passed, 1 skipped (Windows only), 3 failed, of which one was an old expectation, mended and run again, and two fail on plain 0.0.27 too (`emit/cc_tests`: "C23 #embed guards…", "external allow_ffi c_sources confinement…").
+The 1,296 test files under `compiler`, on 84a96f9c with its own compiler, are running as this is written, and all of std after them. Counts follow here. On abfcd1d6 25 batches of 84 had run when the commit changed, with one failure, the umask test below. The 24 test files that 249d5dfa and abfcd1d6 touch: 739 tests, 736 passed, 1 skipped (Windows only), 3 failed, of which one was an old expectation, mended and run again, and two fail on plain 0.0.27 too (`emit/cc_tests`: "C23 #embed guards…", "external allow_ffi c_sources confinement…").
 An earlier run on f26e8fb6 was stopped at batch 25 of 84 when the commit changed. It saw `drive/build/multi_target_tests`, "blood run under any umask", fail, as it does on plain 0.0.27 (the machine runs as root, a likely reason, not looked into), and one test pass its time limit of 300 s.
 clang 23 here needs Ubuntu's `libz3-4` 4.8.12-3.1build1, SHA-256 `67ceb432593fe62afbaf3bd85c73d46c66fa19433a6b58326a3248162f139b19`.

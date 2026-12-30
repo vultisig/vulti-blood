@@ -1,6 +1,15 @@
-# QUIC packet number recovery
+# QUIC packet numbers: the decoder's adjustment branches on an arithmetic candidate, and the sender's width choice
 
-The five complete source files in [bquic.json](bquic.json) match [deepso7/bquic at fe89e484](https://github.com/deepso7/bquic/tree/fe89e48440800beaf375b17074bf560dd1ab2761/pkg/bquic). During a build, stage.py checks the attributed revision and SHA-256 of each Vulti file. Set BQUIC_SRC to an absolute path to a checkout of that revision to check the originals too. Both trees were checked when producing this evidence. The digest comparison establishes byte identity for those files only.
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** `recover1..4`: the last eleven lines of `decode_packet_number`, with its first lines replaced by an arithmetic candidate (the length check, the derivation of `expected`, the shift, the range check and the mask line are dropped). And `packet_number_len`, cut whole, against a hand-written contract. The original is upstream bquic; five files are pinned by SHA-256 and compared with a checkout only when `BQUIC_SRC` is set.
+- **Shows:** Within the receiver's window the adjustment branches return the number. The sender's width has a half-window larger than the unacknowledged gap. Under the stated bounds the chosen width puts the number in the receiver's window.
+- **Assumes:** `fitsN`: the number within half a window of `expected`. `matched`: `expected <= number` and the acknowledged number below `expected`; that is an assumption about the receiver's state, proved of no code. That the rewritten first lines equal the shipped ones (`../quic_align`, by reading).
+- **Does not show:** `decode_packet_number` itself for any input, a round trip in one statement, behaviour under loss or reordering, byte encoding, header protection or the AEAD.
+<!-- scope:end -->
+
+The five complete source files in [bquic.json](bquic.json) match [deepso7/bquic at fe89e484](https://github.com/deepso7/bquic/tree/fe89e48440800beaf375b17074bf560dd1ab2761/pkg/bquic). During a build, stage.py checks the attributed revision and SHA-256 of each Vulti file. Set BQUIC_SRC to an absolute path to a checkout of that revision to check the originals too. The author reports that both trees were checked when producing this evidence; nothing stored records the comparison with upstream. The digest comparison establishes byte identity for those files only.
 
 ## Blood pCIC results
 

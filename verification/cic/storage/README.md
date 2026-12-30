@@ -1,4 +1,13 @@
-# Persistent slot decisions and crash assumptions
+# Slot saving: five extracted expressions and an epoch model
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Five Boolean expressions cut from `again`, `moved_in`, `newer_in_slot` and `round` in `blood/ui_app/core`. And `recover`, `ack_implies_recovery`, `epoch_step`: models written in `stage.py`. Four functions of `stored.blood` are pinned by SHA-256; `mark_of`, `round`, `write_held`, `load_from` and the lock are not.
+- **Shows:** The five expressions are the stated conjunctions. In the epoch model, the stored epoch does not go down across any sequence of steps.
+- **Assumes:** For a save that finds its own mark on disk, precondition `marked == false || disk <= local` and the same as hypothesis `sound`: the disk is not ahead. That is the property; it is assumed there. The model also reads the slot under the lock, which the decoy's `sealed()` and `write_at` do not.
+- **Does not show:** That the program refines the model, durability on a real file system, or the lock. `test.sh` runs the shipped `round`, `saved_with`, `newer_in_slot` and `remove` over a fixture disk; `../../red-before.sh` shows three of its six tests fail on the source before cd545c3b.
+<!-- scope:end -->
 
 Run from the repository root with the experimental prover and checker described in the parent suite, plus Blood on PATH for the fixtures.
 
@@ -53,4 +62,4 @@ Removal can make partial progress before a later error. Nothing here proves roll
 
 The [review](../../../reports/review-2026-12-30/verification.md) found that Android Lent, Mac AutoFill Files, web Disks and the Bad disk used by the walk tests inherited the I/O-error defaults of checked_read and checked_remove. Each now forwards both operations. The walk disk still rejects removal in its simulated dead state.
 
-Run `python3 -B verification/cic/storage/adapters.py --before` to extract the defaults used at 83943d23 and reproduce the [refused healthy save](evidence/adapters-before.log) in each case. Run without the flag for [six cases per adapter](evidence/adapters.log). Both runs use current save control flow. The harness extracts only the checked methods, substitutes the deterministic memory provider for the platform disk and exercises the walk disk in its live state. The other operations come from the fixture. This establishes behavior under the synthetic faults above. Platform integration and dead-process execution remain outside this test.
+Run `python3 -B verification/cic/storage/adapters.py --before` to extract the defaults used at 83943d23 and reproduce the [refused healthy save](evidence/adapters-before.log) in each case. Run without the flag for [six cases per adapter](evidence/adapters.log). Both runs use current save control flow. The harness extracts only the checked methods, substitutes the deterministic memory provider for the platform disk and exercises the walk disk in its live state. The other operations come from the fixture. This establishes behavior under the synthetic faults above. Platform integration and dead-process execution remain outside this test. What this runs is the two method texts cut from each layer, over a memory disk in place of the platform's; no test runs `Lent`, `Files` or `Disks` themselves. The run on the older defaults is one test that asserts the refusal and passes; it is not the six cases going red. Four test layers still take the defaults: `Held` (`android/ui_shell/tests/worker_tests.blood`), `Told` (`blood/ui_app/tests/d_drops_tests.blood`), and for `checked_remove` `Stuck` (`core_tests.blood`) and `Full` (`screens_tests.blood`).

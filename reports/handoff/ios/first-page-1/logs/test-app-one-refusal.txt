@@ -1,0 +1,15 @@
+refused app.entry_tests.a fresh install, and a vault's name typed as the keyboard does: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o9b57d841249f4ee7f389ef20afc9b66ef5f6a1766318a8e9ef83ccb6d6c56db0.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in od4e78f88167306287d134a46d20ab896ede8221de9b8672ff4f8233672a6669b.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in o4c7a6aeff4a8895febcfe199df2d6a0d64da496ce048e7aacb8831a62bb997ab.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in o955cb658a39fa6c9eb6c090177673f71b9f5c83708ddd9f52f583a92ddc43c23.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o9b57d841249f4ee7f389ef20afc9b66ef5f6a1766318a8e9ef83ccb6d6c56db0.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o0a8cb5325f0772b17b867e455e3f3c108c8953eef63d6d50da31ac8288a21e23.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-59651-18435163401658625490/selected.bin)

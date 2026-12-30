@@ -1,5 +1,14 @@
 # ML-DSA rounding on canonical residues
 
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Six unsigned one-line functions written in `stage.py`. Neither the shipped `power2round` and `decompose` nor libcrux's are the proof's object; both are pinned by SHA-256 (six Blood copies, libcrux `arithmetic.rs`).
+- **Shows:** The six arithmetic identities hold for every canonical residue.
+- **Assumes:** That the unsigned restatement matches the signed shipped code (shifts as divisions, the bias). The README calls this manual. Inputs below the modulus.
+- **Does not show:** The 95,232 branch of `decompose`, non-canonical inputs, or agreement with libcrux by proof. `compare.py` is the evidence for that: all 8,380,417 residues, both functions, against libcrux-ml-dsa 0.0.12, through a copy of the shipped package.
+<!-- scope:end -->
+
 The six Blood contracts check a shared arithmetic projection of the portable
 libcrux-ml-dsa 0.0.12 and Blood routines for every integer input from 0 through
 8,380,416. The separate native test calls both implementations directly.
@@ -7,7 +16,7 @@ libcrux-ml-dsa 0.0.12 and Blood routines for every integer input from 0 through
 * `power_high` and `power_low` identify the quotient and remainder of
   `a + 4095` divided by 8192. The low output is biased by 4096, so its encoded
   value is the remainder plus one, in 1 through 8192.
-* `rounded` proves that the actual multiply and shift sequence computes
+* `rounded` shows that an unsigned restatement of the multiply and shift sequence computes
   `floor((a + 261887) / 523776)`. Two arithmetic lemmas factor this through
   `t = ceil(a / 128)`, bounded by 65472.
 * `mask` proves the bitwise mask equals reduction modulo 16. The `high`
