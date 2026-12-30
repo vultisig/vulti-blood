@@ -88,14 +88,15 @@ This part was run on 0.0.25 (`f81cf33e`).
 
 ## In two emulators (`checks/wear/pair.sh`)
 
-30 December, packages of `wear/release.sh`, core on Blood 0.0.27 (`abfcd1d6`, libLLVM 20.1; not repeated on `0dda65b3`): a clean image of Wear OS 4 as the watch, a second one as the phone, joined by the emulator's own virtual Bluetooth.
+30 December, packages of `wear/release.sh`, core on Blood 0.0.27 (`abfcd1d6`, libLLVM 20.1; the upgrade was repeated on `0dda65b3`): a clean image of Wear OS 4 as the watch, a second one as the phone, joined by the emulator's own virtual Bluetooth.
 
 ![The package for people; the question; the vault opened; after the upgrade from the Rust; stopping](watch-wear-walk.png)
 
 - **The package for people** installs, starts, and says "No wrist sensor": the released app helps no vault without that sensor, and an emulator has none. What follows is its twin, `WEAR_FOR_EMULATOR=yes` (debuggable: the released app then takes the watch as worn).
 - **First walk, 6 of 6:** joined after Yes on the watch, a one-time code with the watch's half, the vault opened (2.96 s) and the decoy (1.45 s), the nearby check passing over Bluetooth LE within its released 2.2 s.
 - **Upgrade of a watch that helps, 15 of 15 and then 16 of 16:** joined with the released Rust library in the same app; Blood installed over it; the Rust; Blood. Each time a session, the vault at the first try, a code. No crash.
-- **Stopping from the watch:** the phone heard it in 4 of 5 runs: twice after a restart of the watch app (Blood, the Rust), once after a fresh join, once after the upgrades. **In one, the first upgrade run, it did not**, and the cause was not found; the same run repeated was right.
+- **The same upgrade on `0dda65b3`, 16 of 16**, the stop at the end heard: the join with the Rust, then Blood, the Rust, Blood, by the packages of that compiler. The package for people installs and starts there. For this run the watch image's Bluetooth profiles for sound, calls and messages were switched off, and four of Google's own apps: with them its Bluetooth missed Android's 4 s limit and did not come on.
+- **Stopping from the watch:** the phone heard it in 5 of 6 runs: twice after a restart of the watch app (Blood, the Rust), once after a fresh join, twice after the upgrades. **In one, the first upgrade run, it did not**, and the cause was not found; the same run repeated was right.
 - **Idle**, in front and connected: 2 wakings of the app's threads in 20 s or a little more, both Java's cleaners.
 
 **What it is not:** no phone app. The phone is a test app: the released 26.9 engine, the Rust, the released Bluetooth code, no screens. It waits longer than the released one, as the emulators have no hardware help: with the released 15 s for the watch's first word the join failed 4 of 4 times, since the emulated watch needs about 16. The watch app has every released limit. Android's pairing dialog did not come up; a helper said yes in its place. The images' setup wizard was switched off.
