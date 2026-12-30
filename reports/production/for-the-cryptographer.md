@@ -186,6 +186,7 @@ only says so for its own keys?
 
 - **Windows:** DPAPI for this account, as the ML-DSA seed is (`windows/ui_shell/keys_win.blood`, on the Windows session's branch), with its own entropy text
   (`vulti/secret/v1\0tailcat.identity`). Whatever runs as this person can open it.
+- **Windows, names alone (30 December):** the two keys in Windows' own store are named by the app's id, so that no two of our apps on one account share or remove them; provider, type, protection and use are as they were.
 - **Linux:** an item of the system's keyring (Secret Service), beside the seed (`linux/ui_shell/on_linux/identity_linux.blood`). Whatever runs as this person can
   read it while the keyring is open.
 
