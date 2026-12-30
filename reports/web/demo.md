@@ -260,7 +260,11 @@ If it says "This browser could not start the demo", send the console's line.
 
 ## Blood 0.0.27
 
-Tried on December 30, not in use: compiler `f26e8fb6` (built here from upstream's release, whose SHA-256 is the recorded one; the compiler's own bytes differ from those in `move-0.0.27/compiler.md`, not looked into), toolkit `c37e8d0a`, the app at `7d3c5bb1` with the Linux session's `names-27.sed` and `origin-27.patch`. Nothing of the page's own had to change. `demo.wasm` is **8,712,080 bytes** (5 % less), 2,530,598 with brotli; `hide.wasm` 419,501. The walks `hand` and `homes`: 42 checks, 0 bad. Speed is much the same. The full run waits for the final commits.
+**December 30, on the pair that is proposed, not yet final, for every platform:** compiler `0dda65b32` of `vulti/targets-0.0.27`, built here by the recipe of `reports/fork/move-0.0.27/compiler.md`, SHA-256 `eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f`, as announced; toolkit `2579547b5` (`UI_REV`; `workspace.sh` still names `63b83b6f`); clang 18, libLLVM 20.1. No change of ours was needed.
+
+- `release/build.sh wasm`, a rehearsal, commit `503f45c97`: **twice with empty caches the same bytes**, 4,504,432, SHA-256 `d9ec3773e61d0290cf5625809d443b0ffcd477c18708ace49ee6831b73847753`; `demo.wasm` 9,627,887 bytes, 5 % less than by 0.0.23, SHA-256 `747bacdb98941868802e17ec2a491d5dc7ba3d5681fc780570bdf8a551e36d99`.
+- On that archive: the app's page 515 checks in 33 walks and 21 with one device, `host.cjs` 22 in Chromium and 21 in Firefox: 0 bad.
+- Not run on it: the page with all devices, `drops.cjs`, pairing, Firefox beyond `host.cjs`, speed. The compiler's own suite is the fork session's and was not reported when this was written. The committed module and the artifact are still by 0.0.23.
 
 ## Build it
 
