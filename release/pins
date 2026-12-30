@@ -7,14 +7,16 @@
 BLOOD=0.0.27
 BLOOD_REPO=https://github.com/vultisig/blood
 # The ONE compiler for every platform: the head of vulti/targets-0.0.27 once it has vulti/all-0.0.27's 84a96f9c9 merged in.
-# PROPOSED, the hash CONFIRMED by three builds by the recipe (the fork, wasm and release sessions, 2026-12-30); not final: the compiler's suite and
+# HELD (the coordinator, 2026-12-30 19:21): one more commit comes onto vulti/targets-0.0.27 and the fork session announces the new hash; nothing is
+# final and no release is built twice until then. Below: the last proposal, its hash confirmed by four builds by the recipe; not final: the compiler's suite and
 # the core re-proof have not reported on it. Empty, a release build that is not a rehearsal stops.
 BLOOD_COMPILER=0dda65b329878f505922c087e0cc1ca4cb9c0161
 # vulti/ui-0.0.27: the toolkit, one for every platform
-# PROPOSED (the coordinator, 2026-12-30): has UI_RELEASE (from 263af0cc) and the X11 mend; the suite on 2579547b was 2,479 of 2,480 (the known #embed).
-# It is 2579547b with ONE commit for Android alone: for Linux, Windows, Apple and wasm the program or IR is byte-identical (the hashes:
-# reports/fork/move-0.0.27/toolkit.md), so builds and tests already made on 2579547b for those stay valid as evidence.
-BLOOD_UI=d8f45f3591a5a737156be7fe68e4ecd69b32b94c
+# PROPOSED (the coordinator, 2026-12-30); the branch is closed. Has UI_RELEASE (from 263af0cc) and both X11 mends; the suite on 2579547b was 2,479 of
+# 2,480 (the known #embed). Since 2579547b: one commit for Android alone (d8f45f35), then the X11 late-click mend and a README line (83bd1933).
+# For Windows, Apple and wasm the IR is identical all along (the hashes: reports/fork/move-0.0.27/toolkit.md), so what was built and tested on
+# 2579547b or d8f45f35 for those stays valid as evidence; Android counts from d8f45f35, Linux rebuilds on 83bd1933.
+BLOOD_UI=83bd1933d897c1dc4a97bee1396fb72a8d340b04
 # upstream's release that builds the compiler (reports/fork/move-0.0.27/compiler.md)
 BLOOD_SEED_URL=https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
 BLOOD_SEED_SHA256=cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a
@@ -85,8 +87,7 @@ ANDROID_BUILD_TOOLS_SHA256=5d9ac77fb6ff43d9da518a337b4fcf8f9097113df531d99ccefe8
 ANDROID_NDK_URL=https://dl.google.com/android/repository/android-ndk-r29-linux.zip
 ANDROID_NDK_SHA256=4abbbcdc842f3d4879206e9695d52709603e52dd68d3c1fff04b3b5e7a308ecf
 # The C compiler for Android IS the NDK's own clang (decided by the coordinator, 2026-12-30): BLOOD_CC is unset there, not clang-18; the Blood code is by
-# libLLVM 20.1 as everywhere. release/android.sh refuses another NDK or another clang. Expected core objects with it: android-x64 b334a87c206cd99e,
-# android-arm64 4c430d8e53ee0e55 (the targets session's report). The clang is toolchains/llvm/prebuilt/linux-x86_64/bin/clang-21, 21.0.0, build 13989888.
+# libLLVM 20.1 as everywhere. release/android.sh refuses another NDK or another clang. The clang is toolchains/llvm/prebuilt/linux-x86_64/bin/clang-21, 21.0.0, build 13989888.
 ANDROID_NDK_VERSION=29.0.14206865
 ANDROID_NDK_CLANG=toolchains/llvm/prebuilt/linux-x86_64/bin/clang-21
 ANDROID_NDK_CLANG_SHA256=d326ed4fc4f71e5315b9ce388fc23ec792f81652ca7b29e66294de6ed2520844

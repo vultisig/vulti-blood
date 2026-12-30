@@ -187,12 +187,14 @@ pub struct Open {
     /// What the decoy's activity was last kept for, and whether the box of locked events was told the same.
     activity_for: str = ""
     box_told: bool = false
+    /// Room for what the vault holds, by the last reading: too small a one is zeroed, wiped and asked for again four times as large.
+    room: u64 = 65536
 }
 
 /// What an open vault remembers of its last write, for the next one (`Open.lend`).
-pub struct Kept { on_disk: Option<app.stored.OnDisk> = .None, activity_for: str = "", box_told: bool = false }
-pub fn Open.kept(mut o: Open) -> Kept { Kept { on_disk: std.mem.replace(mut o.stored.on_disk, .None), activity_for: std.mem.replace(mut o.activity_for, ""), box_told: o.box_told } }
-pub fn Open.keep_kept(mut o: Open, move k: Kept) { let x = move k; o.stored.on_disk = std.mem.replace(mut x.on_disk, .None); o.activity_for = std.mem.replace(mut x.activity_for, ""); o.box_told = x.box_told }
+pub struct Kept { on_disk: Option<app.stored.OnDisk> = .None, activity_for: str = "", box_told: bool = false, room: u64 = 65536 }
+pub fn Open.kept(mut o: Open) -> Kept { Kept { on_disk: std.mem.replace(mut o.stored.on_disk, .None), activity_for: std.mem.replace(mut o.activity_for, ""), box_told: o.box_told, room: o.room } }
+pub fn Open.keep_kept(mut o: Open, move k: Kept) { let x = move k; o.stored.on_disk = std.mem.replace(mut x.on_disk, .None); o.activity_for = std.mem.replace(mut x.activity_for, ""); o.box_told = x.box_told; o.room = x.room }
 
 pub fn Open.none() -> Open { Open { stored: app.stored.Stored.empty() } }
 pub fn Open.there(o: Open) -> bool { o.unlocked != 0 }
@@ -275,8 +277,9 @@ fn Open.write(mut o: Open, move decoy: Option<app.stored.Sealed>, now: u64) need
 
 fn Open.read(mut o: Open, now: u64) needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
     let c = Contents {}
-    let b = app.call.checked(65536, |mut out| mac.reconcile.vb_mac_unlocked_vault_reconcile(o.unlocked, o.stored.vault, o.stored.log, now, mut out))?
+    let b = app.call.checked(o.room, |mut out| mac.reconcile.vb_mac_unlocked_vault_reconcile(o.unlocked, o.stored.vault, o.stored.log, now, mut out))?
     defer b.zeroize()
+    o.room = b.len() + b.len() / 16 + 65536
     // The list is made in the same call: an object in use is waited for there, and nothing comes half.
     if read_contents(b.view_of()[1..], mut c).is_none() || c.list == 0 {
         c.wipe()
@@ -302,7 +305,7 @@ fn Open.read(mut o: Open, now: u64) needs { std.tasks.Tasks, key_shares.Vc } fai
 }
 
 /// The same vault for a job: the core's numbers, which stay the owner's, and copies of the rest. `give_back` it.
-pub fn Open.lend(o: Open) -> Open { Open { stored: o.stored.clone(), unlocked: o.unlocked, activity_for: o.activity_for.clone(), box_told: o.box_told } }
+pub fn Open.lend(o: Open) -> Open { Open { stored: o.stored.clone(), unlocked: o.unlocked, activity_for: o.activity_for.clone(), box_told: o.box_told, room: o.room } }
 
 /// Ends nothing: what was lent is another's. Its copies are wiped.
 pub fn Open.give_back(mut o: Open) {

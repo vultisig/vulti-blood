@@ -258,3 +258,4 @@ picture alone: a folder that refuses the first backup brings no page~app/screens
 picture alone: the page of a refused backup waits for something else to do~app/work.blood~s/ || s.first_backup_due() || / || /~refuses the first backup brings its page
 picture alone: an old code refuses the right picture~app/screens/restore.blood~s/^    if picture \&\& (try { !app.backup.needs_code/    if false \&\& (try { !app.backup.needs_code/~a code of an older key came first
 picture alone: the vault's first mark is its own alone~app/core/alone_key.blood~s/if !s.decoy \&\& s.decoy_slot != 0 \&\& s.picture_only() {/if false {/~owe the first backup together
+picture alone: a decoy that is made anew owes a backup alone~app/core/stored.blood~s/^    if real.picture_only() { if app.backup.kept(real).mark is .Some(m) {.*$//~a decoy whose slot is made anew

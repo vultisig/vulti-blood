@@ -16,3 +16,6 @@ PHONE_ID=org.vulti.blood
 PHONE_GROUP=group.org.vulti.blood.shared
 PHONE_SHARED=org.vulti.blood.shared
 PHONE_KEYS=org.vulti.blood
+# The two keys in Windows' own store. No Windows build is installed at anybody's yet: these are what the first one will have.
+WINDOWS_DEVICE_KEY=org.vulti.blood device key v1
+WINDOWS_IDENTITY_KEY=org.vulti.blood identity key v1

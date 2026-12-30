@@ -28,13 +28,13 @@ Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-
 
 **Checked, on the published files** (`PAGE=<folder> APP=1 node web-demo/test.cjs`, Chromium 159, headless, Linux; app `ad9ec761`, module 9,216,130 bytes, SHA-256 `ad823770d89c7b154b86e0d912f2805ef5d1af9f5b4075fe058955d6b1668203`): **515 checks in 33 walks, and 21 in the walk with one device (`KEYS=only`), 0 bad**, after mends of the walks alone.
 - `stays`: login, 2FA code, card, note and file made on two devices, the page loaded again, all there after an unlock; two vaults, loaded again; what lies in the browser is sealed, no word of it to be read; everything deleted; a second tab refused; resized while it starts.
-- `kept`: one device and its two keys, no phone at all: both keys saved, loaded again, opened by each as a file, a backup, everything deleted, had back from the backup (in its ZIP) and the keys, loaded again.
+- `kept`: one device and its two keys, no phone at all: the picture saved twice, loaded again before the first backup, which is then asked for again; opened by the picture as a file, a backup, everything deleted, had back from the backup (in its ZIP) and the picture alone, loaded again. (On `ad9ec761` it walked the code and the picture, as the app then had them.)
 - In the host's own viewer, run on this machine: starts, a vault with a login, a backup offered for download, loaded again, unlocked; no error. That viewer found a real fault that nothing else had: a frame resized while the page starts stopped the app. Mended.
 - Not tried: the page as the owner sees it on claude.ai, a person's hand, Safari, Firefox and phones with this page. 13 walks do not apply, since they press what this page does not have (AutoFill, extension, agents, ssh, the system's buttons, watch, guide).
 
 **For a host of our own** (`python3 web-demo/out.py --host <folder>`; decision 79: none is chosen). The same page and module, with a manifest, icons and a service worker (`web-demo/host/`): it installs as an app and opens without a network. The worker holds exactly the page's own files and asks for nothing else; it takes a build whole or not at all, and a newer one only when no page of the old one is open. An artifact's host refuses service workers, so there it does not install.
 `node web-demo/host.cjs <folder> <folder of a newer build>`: Chromium 159: 14 checks, Firefox 162.0.2: 13, 0 bad: opened once, the tab closed, the server stopped, opened again, the vault unlocked with its login, another language, a newer build taken with the vault as it was, no request but to its own host. Chromium names nothing that keeps it from installing; **nobody has installed it**. Not tried: Safari, a phone, https.
-The release archive (`sh release/build.sh wasm OUT`) is this build. On the unpacked archive, app `ebddf5951`, Blood 0.0.23 with libLLVM 20.1, module 9,241,109 bytes: the same two runs, `stays` (30) and `kept` (21): 0 bad; not the other walks. Built twice with empty caches: the same bytes.
+The release archive (`sh release/build.sh wasm OUT`) is this build. On the unpacked archive, app `ebddf5951`, Blood 0.0.23, module 9,241,109 bytes: the same two runs, `stays` (30) and `kept` (21): 0 bad; not the other walks. Built twice with empty caches: the same bytes.
 
 **Linking with devices elsewhere** ("Link devices (on trial)"), by iroh's relays alone: off at first, and only in the build for a host of our own. On claude.ai the setting is there, greyed, with the reason: that host lets a page reach no other. No artifact has it yet.
 - Off is `index.html`, whose policy names no other host; on is `link.html`, whose policy names four relays. **A page's policy in its own text does not bind its worker,** and the worker is what would call: so the service worker gives `worker.js` the policy as a header. **On the very first visit, before the service worker is at work, only our own code keeps it from calling, no policy of the browser.**
@@ -46,8 +46,14 @@ The release archive (`sh release/build.sh wasm OUT`) is this build. On the unpac
 
 **Both pages on that module**, Chromium 159: `index.html` 736 checks in 45 walks, 71 with keys, 23 long, `drops.cjs` 383 of 383; the app's page (the artifact's form of it) 515 in 33 walks and 21 with one device; 0 bad.
 
-**The release archive with main of the afternoon merged in** (`release/build.sh wasm`, commit `2756ffc55`, Blood 0.0.23 with libLLVM 20.1, a rehearsal: 4,628,109 bytes, SHA-256 `7723fa1a66f89c073d0671e04de099eacf194aa78c46384a770d5d066c8caeb7`; module 10,140,576 bytes, `f2eff020712c9896021da26ae7e0255c6a90524bc2975016576d549eab73448d`): `host.cjs` 22 in Chromium and 21 in Firefox, the app's page 515 in 33 walks and 21 with one device, 0 bad. Built once. The module in `web-demo/page` is the one before that merge; `index.html` was not walked on the newer one.
+**The release archive with main of the afternoon merged in** (`release/build.sh wasm`, commit `2756ffc55`, Blood 0.0.23, a rehearsal: 4,628,109 bytes, SHA-256 `7723fa1a66f89c073d0671e04de099eacf194aa78c46384a770d5d066c8caeb7`; module 10,140,576 bytes, `f2eff020712c9896021da26ae7e0255c6a90524bc2975016576d549eab73448d`): `host.cjs` 22 in Chromium and 21 in Firefox, the app's page 515 in 33 walks and 21 with one device, 0 bad. Built once. The module in `web-demo/page` is the one before that merge; `index.html` was not walked on the newer one.
 A release build takes the runtime's switches out of the environment by a C file (`in_release/no_switches.c`). wasm goes without it: no C library, and none of the module's 23 imports gives an environment. `web-demo/build.sh` fails if the module names a switch or asks for one.
+
+**A vault on one device has a picture as its only key** (decisions 81, 83; merged from the branch that brings it, app `fd72073f1`). Nothing of the page's own had to change but one line of its text. Walked on the laptop and on the phone: Next is off until two copies are saved; the second is read back; the first backup is not passed by, and is asked for again after a Lock; restored on the other device from the backup and the picture alone. A browser does not say where a download went, so the app counts two saves, not two places. `web-demo/older.cjs <build before> <this build>`: a vault made with a code by an older build opens here by its picture and by its code, with its login.
+
+**The committed module now:** 10,180,137 bytes, SHA-256 `7710dbc16a5d12166f7d6103c9773ba55ef0e47e5a783c25124416294567e360`, Blood 0.0.23, with the picture as the only key and the iroh that sleeps. `index.html` 736 checks in 45 walks, 80 with keys, 23 long, `drops.cjs` 383 of 383; the app's page 515 in 33 walks and 23 with one device; `host.cjs` 22 in Chromium, 21 in Firefox: 0 bad.
+- Hiding the key in a picture takes 31 s here, 66 to 82 s with four pages at it at once; one walk passed the test's limit of 118 s with more running beside it. The limit is 240 s now.
+- With linking on the page's iroh woke for nothing (found by the fuzzer, mended by the iroh session). Timers a second in the worker, before and after: no relay answers, 213 and 0.9; a code on the screen, 26 and 0.7. Not measured: a code while automatic sync is on.
 
 **A fault of the page, found by these runs and mended:** with a newer build waiting, a page that was loaded again no longer said so (`install.js` told only of one that came while it looked). It was taken all the same once every tab was closed. The new check was red before, in Chromium. **Seen once and not explained:** in one Firefox run of 21 with a newer build, the old build's store was still there right after the new one had opened. It did not come again; the check now waits up to 10 s for it and names what it finds.
 
@@ -149,9 +155,9 @@ Walked by mouse and keys (`web-demo/vaults.cjs`), from the first page to a first
 
 | Way | Laptop | Phone |
 |---|---|---|
-| This device alone: a code with a passphrase, and a picture key; both saved, given back, checked | PASS | PASS, with a picture of the visitor's own by Photos |
-| ... opened with the code, then with the picture | PASS | PASS |
-| ... with a backup at the end of set-up | PASS, saved | PASS, automatic |
+| This device alone: a picture as the only key, saved twice, one copy given back and checked | PASS | PASS, with a picture of the visitor's own by Photos |
+| ... opened with the picture | PASS | PASS |
+| ... with a backup at the end of set-up, which is not passed by | PASS, asked for again after a Lock | PASS |
 | A phone and an emergency key as a QR code | PASS | PASS |
 | ... as a picture | PASS | PASS |
 | ... the other device alone opens the vault with it | PASS, code by a drag, picture by its button | PASS, the same |
@@ -159,7 +165,7 @@ Walked by mouse and keys (`web-demo/vaults.cjs`), from the first page to a first
 | Three devices | PASS | PASS |
 | A new phone joins the vault that is there | PASS | PASS |
 | A backup read back into the open vault | PASS | PASS |
-| Restored on a new device from a backup and both keys | PASS | PASS |
+| Restored on a new device from a backup and the picture alone | PASS | PASS |
 | A key as a file other than a picture, or as words; a decoy at set-up; a restore from the backup alone | NOT OFFERED | NOT OFFERED |
 
 The restore ended in "Error: device key" until the app's `eb226c6e`: the person's check was asked for and not kept. Found here, mended there.
@@ -204,7 +210,7 @@ xchacha and p256 alone, in node and Chromium: 74 checks each, 0 wrong.
 
 | | |
 |---|---|
-| `demo.wasm` | **10,109,440 bytes with linking; 9,216,130 without, as in the artifact (the two before it: 9,181,105, or 2,552,182 with brotli)** (8,803,086 on December 27) |
+| `demo.wasm` | **10,180,137 bytes; 10,109,440 when linking came; 9,216,130 without, as in the artifact (the two before it: 9,181,105, or 2,552,182 with brotli)** (8,803,086 on December 27) |
 | `hide.wasm` | 466,084; 172,260; 134,959 |
 | the eleven languages, one pack | 219,898, packed already; 33 texts more that the released app lacks |
 | the whole page | 10,153,905 bytes; 4.15 MB with gzip, about 2.98 MB with brotli |
@@ -260,7 +266,15 @@ If it says "This browser could not start the demo", send the console's line.
 
 ## Blood 0.0.27
 
-Tried on December 30, not in use: compiler `f26e8fb6` (built here from upstream's release, whose SHA-256 is the recorded one; the compiler's own bytes differ from those in `move-0.0.27/compiler.md`, not looked into), toolkit `c37e8d0a`, the app at `7d3c5bb1` with the Linux session's `names-27.sed` and `origin-27.patch`. Nothing of the page's own had to change. `demo.wasm` is **8,712,080 bytes** (5 % less), 2,530,598 with brotli; `hide.wasm` 419,501. The walks `hand` and `homes`: 42 checks, 0 bad. Speed is much the same. The full run waits for the final commits.
+**December 30, on the pair that is proposed, not yet final, for every platform:** compiler `0dda65b32` of `vulti/targets-0.0.27`, built here by the recipe of `reports/fork/move-0.0.27/compiler.md`, SHA-256 `eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f`, as announced; toolkit `2579547b5`, and then `d8f45f359`, which differs in Android's files alone and gives the same archive, byte for byte (`UI_REV`; `workspace.sh` still names `63b83b6f`). No change of ours was needed.
+
+**The later candidates give the same archive and modules, byte for byte,** so the counts below hold for them: compiler `565f42c7b`, built here by the same recipe, SHA-256 `f77f9ca7f8b27d60757b2b9268a34e229b819e658cc873dbdb2f5792b49b712b`, with toolkit `83bd1933d`.
+
+**The module's code is made by LLVM 18.1, not by libLLVM 20.1,** whatever `BLOOD_RELEASE_CC` says (seen with `strace` over a whole release build): clang 18.1.3 compiles 1,429 files of LLVM's own language, `wasm-ld` 18.1.3 optimizes and links them; libLLVM 20.1 is opened for the std store only. No C goes into the module.
+
+- `release/build.sh wasm`, a rehearsal, commit `503f45c97`: **twice with empty caches the same bytes**, 4,504,432, SHA-256 `d9ec3773e61d0290cf5625809d443b0ffcd477c18708ace49ee6831b73847753`; `demo.wasm` 9,627,887 bytes, 5 % less than by 0.0.23, SHA-256 `747bacdb98941868802e17ec2a491d5dc7ba3d5681fc780570bdf8a551e36d99`.
+- On that archive: the app's page 515 checks in 33 walks and 21 with one device, `host.cjs` 22 in Chromium and 21 in Firefox: 0 bad.
+- Not run on it: the page with all devices, `drops.cjs`, pairing, Firefox beyond `host.cjs`, speed. The compiler's own suite is the fork session's and was not reported when this was written. The committed module and the artifact are still by 0.0.23.
 
 ## Build it
 
@@ -334,7 +348,7 @@ Against `reports/handoff/mac/baseline-features.md`. "Works": the app's own code,
 | 12 | "Software key" mark when the Mac has no Secure Enclave key | works | the demo's keys are software keys: the mark is always there |
 | 13 | Unlock with another device: this Mac shows the code | works | hand, three |
 | 14 | Unlock with another device: this Mac scans the code | works | three: each of the devices scans |
-| 15 | Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key | works | alone (KEYS) |
+| 15 | Unlock a one-device vault with its picture key; one made before December 30 with its code too | works | alone (KEYS), older.cjs |
 | 16 | Unlock by a co-signer (Apple Watch) near by | not in the app |  |
 | 17 | A code read from a picture or a dropped image instead of the camera | works | drops, code, two |
 | 18 | "Not a Vulti code" for any other code; a note for a passkey sign-in code | stand-in, not walked | the camera's example of a passkey code |

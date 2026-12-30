@@ -230,9 +230,9 @@ locked activity: a filled login is not in Recent~app/core/lockbox.blood~s/if use
 locked activity: it shows the kinds nobody should see~app/core/lockbox.blood~s/if e.kind == ALT_SITE {/if e.kind == "none" {/~AutoFill: a site's one
 saves: a save beside a locked app without a check~app/core/browse.blood~s/^    if !app.device.Keys.person(l.reason) { return Seen {} }$//~the browser saves, edits
 saves: an edit that does not reach the vault~app/core/browse.blood~s/^                let _ = app.inbox.add(e, app.device.Keys.public(), now)?$//~the browser saves, edits
-saves: a code is no change of its login~app/core/browse.blood~s/^            e.edit_of = .Some(all\[k\].username.clone())$//~the browser saves, edits
+saves: a code is no change of its login~app/core/browse.blood~s/^            e.edit_of = .Some(vault.text.own(all\[k\].username))$//~the browser saves, edits
 saves: a code goes on whichever login is first~app/core/browse.blood~s/if names.len() > 1 { return .Pick/if false { return .Pick/~the browser saves, edits
-saves: Get does not know the edit~app/core/browse.blood~s/^                app.fill.put_in(s, host, .Some(before.clone()).*$//~the browser saves, edits
+saves: Get does not know the edit~app/core/browse.blood~s/^                app.fill.put_in(s, host, .Some(vault.text.own(before)).*$//~the browser saves, edits
 codes out: the app and AutoFill write at once~app/core/device.blood~s/^        let held = try std.sys.Fs.lock_path.*$/        let held: Result<(), ()> = .Err(())/; s/^        match move held .*$/        if held is .Ok(_) { return }/~two that write the codes
 roster: a save is noted without the lock~app/core/beside.blood~s/{ app.device.Disk.alone(ROSTER) { put_mine(ids) } }/{ put_mine(ids) }/~two that note their saves
 uses: one is added without the lock~app/core/relay.blood~s/{ app.device.Disk.alone(OWN_USES) { put_own(sealed) } }/{ put_own(sealed) }/~two that note their saves
@@ -475,6 +475,17 @@ rest: what another clock counts is left to this one~app/screens/look.blood~s/{ p
 drag: the key's file stays when it is let go~app/screens/key_drag.blood~/^    if !held {/,/^    }/s/^        s.sharing.key_drag.file.zeroize()$//; /^    if !held {/,/^    }/s/^        s.sharing.key_drag.file = \[\]$//~a key's file for a drag that is over
 drag: the key goes out though its page is gone~app/screens/key_drag.blood~s/if !there { p.forget(); s.sharing.key_drag.out = .None }; return/return/~a key's file for a drag that is over
 drag: a picture dropped on the key's page is kept as a file~app/screens/d_drops.blood~s/ || (s.screen == .EmergencyPicture \&\& s.picture.is_none() \&\& !s.hiding) }/ }/~a picture dropped where one is chosen
+damaged decoy: the vault does not open~app/core/stored.blood~s/ catch { e => if is_damaged(real.decoy_slot, blob) { .None } else { fail e } }$/ catch { e => fail e }/~the vault opens and is saved, and its decoy
+damaged decoy: it is not written over~app/core/stored.blood~s/ catch { e => if s.anew \&\& is_damaged(s.slot, blob) { return .None } else { fail e } }$/ catch { e => fail e }/~the vault opens and is saved, and its decoy
+damaged: what is open writes over its own slot~app/core/stored.blood~s/if s.anew \&\& is_damaged(s.slot, blob)/if is_damaged(s.slot, blob)/~the slot of what is open
+later version: a decoy is taken for damaged~app/core/stored.blood~s/if is_damaged(real.decoy_slot, blob) { .None }/if true { .None }/~a decoy that a later version wrote
+later version: any slot is taken for damaged~app/core/stored.blood~s/catch { e => e.tag == app.call.OTHER \&\& e.why == "decryption failed" }/catch { _ => true }/; s/^    try { let p = opened_of(slot, blob)?; p.zeroize(); false }/    try { let p = opened_of(slot, blob)?; p.zeroize(); true }/~a decoy that a later version wrote
+later version: its number is not looked at~app/core/stored.blood~s/^    if d.root().get("v") is .Some(v) { if v.as_u64() != .Some(1) { fail bad() } }$//~a decoy that a later version wrote
+later version: not said~app/core/stored.blood~s/{ fail app.call.Fault { tag: app.call.OTHER, why: NEWER } }/{ fail e }/~a decoy that a later version wrote
+later version: written over by what is open~app/core/stored.blood~s/ catch { e => if s.anew \&\& is_damaged(s.slot, blob) { return .None } else { fail e } }$/ catch { _ => return .None }/~the slot of what is open
+damaged decoy: no new keys~app/core/keychange.blood~0,/^    let held = held_decoy(s)?$/s//    let held = load(s.decoy_slot, s.name)?/~new keys, their confirmation
+damaged decoy: no confirmation~app/core/keychange.blood~/^pub fn Stored.confirmed/,/^}/s/held_decoy(s)?/load(s.decoy_slot, s.name)?/~new keys, their confirmation
+damaged decoy: no device pinned again~app/core/keychange.blood~/^pub fn Stored.repin_decoy/,/^}/s/held_decoy(s)?/load(s.decoy_slot, s.name)?/~new keys, their confirmation
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

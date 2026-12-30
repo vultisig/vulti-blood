@@ -28,7 +28,7 @@ fn list() -> Vec<(str, str, str)> { [
     (r#"{"type":"code-ask-status","id":"i-dave"}"#, r#"{"ok":true,"state":"declined"}"#, "code-ask-status i-dave")
     (r#"{"type":"code-ask","host":"shop.example","username":"erin","mark":"m1"}"#, r#"{"ok":true,"id":"i-erin"}"#, "code-ask shop.example erin | m1")
     (r#"{"type":"code-ask-status","id":"i-erin"}"#, r#"{"ok":true,"state":"ended"}"#, "code-ask-status i-erin")
-    (r#"{"type":"code-ask-status","id":"i-bob"}"#, r#"{"ok":true,"state":"given","code":"123456","remaining":9,"next":"654321","period":30}"#, "code-ask-status i-bob")
+    (r#"{"type":"code-ask-status","id":"i-bob"}"#, r#"{"ok":true,"state":"given","code":"123456","remaining":9,"next":"654321","period":60}"#, "code-ask-status i-bob")
     (r#"{"type":"agent-sites","hosts":["shop.example","www.shop.example"]}"#, r#"{"ok":true,"sites":["shop.example","shop.example"]}"#, "")
     (r#"{"type":"agent-fill","host":"shop.example"}"#, r#"{"ok":true,"fill":{"rotation":"r1","form":"login","username":"alice","current":"pw-a","code":"123456"}}"#, "agent-fill shop.example")
     (r#"{"type":"agent-fill","host":"change.example"}"#, r#"{"ok":true,"fill":{"rotation":"r1","form":"change","username":"alice","current":"pw-a","new":"pw-n"}}"#, "agent-fill change.example")
@@ -86,7 +86,7 @@ fn act(w: app.browser.Want, mark: str, mut said: str) -> app.browser.Answer {
         .CodeAsk { host, username } => { said = "code-ask $host $username$of"; if mark == "m9" { .Failed { why: app.browser.GONE } } else { .Asked { id: "i-$username" } } }
         .CodeState { id } => {
             said = "code-ask-status $id$of"
-            .State { state: match id { "i-carol" => .Asking, "i-dave" => .Declined, "i-erin" => .Ended, _ => .Given { code: "123456", left: 9, next: "654321", period: 30 } } }
+            .State { state: match id { "i-carol" => .Asking, "i-dave" => .Declined, "i-erin" => .Ended, _ => .Given { code: "123456", left: 9, next: "654321", period: 60 } } }
         }
         .AgentFill { host } => {
             said = "agent-fill $host$of"

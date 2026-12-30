@@ -85,7 +85,7 @@ python3 "$here/direct.py" "$to/app/mac"
 # The engine for a watch, and the side of the device that helps to add one.
 for f in wrist helper; do cp "$here/../watch_phone/$f.blood" "$to/app/core/watch_$f.blood"; done
 # What only a newer compiler has.
-case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in 'blood 0.0.2'[3-6]' '*) ;; *) cp "$here"/on_27/*.blood "$to/app/core/" ;; esac
+case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in 'blood 0.0.2'[3-6]' '*) ;; *) cp "$here"/on_27/*.blood "$to/app/core/"; python3 "$here/on_27/lists.py" "$to/app" ;; esac
 # What only a Mac can link, in the place of its stand-in. VB_FOR=macos on another system: to compile it alone.
 case ${VB_FOR:-$(uname -s)} in macos|Darwin) cp "$here"/on_mac/*.blood "$to/app/core/" ;; esac
 # Both Apple hosts use Blood's Objective-C bindings. Leave other assemblies alone.
@@ -166,6 +166,8 @@ echo "$VB_KIND" > "$to/kind"
 echo "${VB_FOR:-$(uname -s)}" > "$to/for"
 # Whether it was made, on purpose, with the installed app's names though it is a test build (VB_OVER_INSTALLED=yes; release/names.py).
 echo "${VB_OVER_INSTALLED:-no}" > "$to/over-installed"
+# Which trial set a test build was made as (VB_TRIAL: screens, or try for a build a person installs beside the installed app; release/names.py).
+echo "${VB_TRIAL:-screens}" > "$to/trial"
 # One small sort in the place of std's, which is made anew for each of the app's 125 calls: half a megabyte.
 python3 "$here/tidy.py" "$to/app"
 if grep -q 'fn dispatch_enqueue<' "$to/pkg/ui/step.blood"; then

@@ -919,7 +919,8 @@ fn Adding.save_decoy(a: Adding, h: u64) needs { app.device.Disk, key_shares.Vc }
     let d = app.stored.decoy_of(a.stored, h)?
     defer d.end_keeping_vault()
     // One that is there stays as it is.
-    if !a.exists || !app.stored.in_slot(d)? { d.save()? }
+    let there = a.exists && a.stored.has_decoy()?
+    if !there { d.save()? }
 }
 
 fn Adding.keep_new(mut a: Adding, v: u64, decoy: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
