@@ -1194,14 +1194,14 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.fill()
         }
         .Site { name } => { s.path.push(.Site { name }) }
-        .Settings => { s.menu = 0; s.path = [.Settings] }
+        .Settings => { s.exit_detail(); s.menu = 0; s.path = [.Settings] }
         .Health => { s.path = [.Health]; s.todo.push(.Health) }
         .NewKey => s.todo.push(.NewKey)
         .Held => if !s.open.contents.pending.is_empty() { s.path = [.Held] }
         .Settle { record, how } => s.todo.push(.Settle { record: move record, how: move how })
         .Up => { s.up() }
         .PageDone => { while !s.path.is_empty() { s.up() } }
-        .Find => { s.path = []; s.finding = true; c.focus(s.search_id()) }
+        .Find => { s.exit_detail(); s.path = []; s.finding = true; c.focus(s.search_id()) }
         .Escape => {
             if s.menu != 0 || s.items.rows.menu.is_some() { s.dismiss_menu(mut c) }
             else if s.sheet != .None { cancel(mut s) }
@@ -1449,6 +1449,14 @@ fn App.in_flow(s: App) -> bool { (s.flow.on() && s.flow.turn != .Linked) || s.sh
 
 /// Nothing is revealed any more.
 pub fn App.hide(mut s: App) { leave_file(mut s); s.reveal = ""; s.unfit = ""; if s.seen is .Some(cell) { cell.clear() } }
+
+// Search and Settings replace the stack directly, bypassing Back.
+// Retire the desktop file preview before a late read can refill it.
+fn App.exit_detail(mut s: App) {
+    if s.words.os.desktop() && !s.path.is_empty() && s.path[s.path.len() - 1] is .Entry { .. } {
+        leave_file(mut s)
+    }
+}
 
 fn App.up(mut s: App) {
     if !s.path.is_empty() { s.path.truncate(s.path.len() - 1) }

@@ -614,3 +614,31 @@ test "a file's first lines in rows: broken at a space, a long word anywhere, at 
     assert app.b.wrapped("", 0, 0).is_empty() && app.b.wrapped("abc def", 0, 1).len() == 1
     assert app.b.mime_of("A.PDF") == "application/pdf" && app.b.mime_of("x") == "" && app.b.mime_of(".txt") == ""
 }
+
+test "desktop search and Settings shortcuts retire the file preview before late text arrives" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        for os in [app.os.Os.Linux, .Windows] {
+            for ch in [102u32, 44u32] {
+                w.s.words.os = os
+                w.s.path = [.Entry { id: "0b0b0b02" }]
+                w.draw()
+                assert w.s.file_page().is_some()
+                w.s.items.here = "test"
+                w.s.items.no_preview = true
+                w.s.items.peek_of = "test"
+                w.s.items.peek = "a made-up example"
+                w.scene.input_with(mut w.s, .Key { key: .Char { ch }, mods: ui.Mods { cmd: true } }, app.draw, app.walk.on)
+                if ch == 102 { assert w.s.path.is_empty() && w.s.finding } else { assert w.s.path == [app.Page.Settings] }
+                app.items.land(mut w.s, .Peek { blob: "test", text: "late" })?
+                assert w.s.items.peek.is_empty() && w.s.items.peek_of.is_empty()
+                assert w.s.items.here.is_empty() && !w.s.items.no_preview
+                w.send(.Escape)
+                w.draw()
+            }
+        }
+        w.s.close()
+    }
+}
