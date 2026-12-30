@@ -13,7 +13,7 @@ timer() { ! command -v systemctl || [ -L /etc/systemd/user/timers.target.wants/v
 untimed() { [ ! -e /etc/systemd/user/timers.target.wants/vulti-blood-remind.timer ]; }
 mine() { ! find /opt/vulti-blood $files \( ! -user root -o -perm /022 \) ! -type l | grep .; }
 apt-get update -qq; apt-get install -y -qq "$pkg" >/tmp/install.log 2>&1 || { tail -20 /tmp/install.log; exit 1; }
-ok "installed: its files" all; ok "installed: every library is found, its own by its own path" links; ok "installed: the shared folder" shared; ok "installed: the timer is on for every account" timer; ok "installed: root's alone to change" mine
+ok "installed: its files" all; ok "installed: every library is found, its own by its own path" links; ok "installed: the shared folder" shared; ok "installed: the notices of others' work" test -s /usr/share/doc/vulti-blood/THIRD-PARTY-NOTICES.md; ok "installed: the timer is on for every account" timer; ok "installed: root's alone to change" mine
 touch /var/lib/vulti-blood/shared/kept; dpkg -i "$pkg" >/dev/null 2>&1; ok "again: its files" all; ok "again: the timer" timer; ok "again: what accounts share is kept" test -f /var/lib/vulti-blood/shared/kept
 [ -z "${KEEP:-}" ] || exit $bad
 apt-get remove -y -qq vulti-blood >/dev/null 2>&1; ok "removed: nothing of it is left" none; ok "removed: the timer is off" untimed; ok "removed: what accounts share is kept" test -f /var/lib/vulti-blood/shared/kept
