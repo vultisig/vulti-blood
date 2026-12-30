@@ -171,7 +171,10 @@ pub fn seal(o: app.session.Open, move r: Read, with_files: bool, now: u64) -> Ma
     let list = std.bytes.Bytes.new()
     list.push_u32_le(held.blobs.len().to_u32())
     for i in 0..held.blobs.len() { size += held.blobs[i].1.len(); mac.wire.put_text(mut list, held.blobs[i].0); list.push_u64_le(held.blobs[i].1.len()) }
-    let head = app.call.bytes(65536, |mut out| mac.activity.vb_mac_unlocked_vault_backup_header(o.unlocked, o.stored.vault, o.stored.share, o.stored.log, list, if with_files { 1 } else { 0 }, now, mut out))?
+    let boxes = o.stored.boxes()?
+    let files: u64 = if with_files { 1 } else { 0 }
+    let head = app.call.bytes(65536, |mut out| if boxes.is_empty() { mac.activity.vb_mac_unlocked_vault_backup_header(o.unlocked, o.stored.vault, o.stored.share, o.stored.log, list, files, now, mut out) }
+        else { mac.activity.vb_mac_unlocked_vault_backup_header_with_keys(o.unlocked, o.stored.vault, o.stored.share, o.stored.log, list, files, now, boxes, mut out) })?
     let data = std.bytes.Bytes.with_capacity(head.len() + size)
     data.push_bytes(head)
     for i in 0..held.blobs.len() { data.push_bytes(held.blobs[i].1) }
@@ -198,6 +201,29 @@ fn head_length(file: [u8]) -> u64 fails { app.call.Fault } {
 
 /// The file's preamble and head, as opening it takes them (`VaultBackup.head`).
 pub fn head(file: [u8]) -> Vec<u8> fails { app.call.Fault } { file[0..head_length(file)?].to_vec() }
+
+/// Whether the backup opens only with a code beside its picture, as those of released versions do. Refuses what is no backup.
+pub fn needs_code(file: [u8]) -> bool fails { app.call.Fault } {
+    let h = head(file)?
+    app.call.bytes(1024, |mut out| mac.opening.vb_mac_backup_key_boxes(h, mut out))?.is_empty()
+}
+
+/// Whether `picture`, a key read back out of its picture (`app.keys.find`), alone opens the backup `file`, as on a new device: all of its head is read,
+/// nothing is written. For the file just saved, with the key that the check has just read.
+pub fn opens_with(file: [u8], picture: u64) -> bool needs { key_shares.Vc } {
+    try {
+        let h = head(file)?
+        let r = app.call.checked(256, |mut out| mac.opening.vb_mac_restore_with_picture(h, picture, mut out))?
+        if r.len() != 33 { return false }
+        defer for i in 0..4 { app.call.end(std.bytes.load_u64_le(r, 1 + 8 * i)) }
+        app.call.end(log_of(std.bytes.load_u64_le(r, 25), std.bytes.load_u64_le(r, 17), h)?)
+        true
+    } catch { app.call.Fault { .. } => false }
+}
+
+/// The same, asked of a backup of the open vault that was just saved. A decoy's says yes: after its "Make a new key" the picture shown opens nothing,
+/// as ever, and to say so would tell it.
+pub fn proven(o: app.session.Open, file: [u8], picture: u64) -> bool needs { key_shares.Vc } { let opens = opens_with(file, picture); opens || o.stored.decoy }
 
 /// What a restore did. `cut`: its files are damaged or missing; its logins are in.
 pub struct Restored { created_at: u64, with_files: bool, added: u64, files: u64 = 0, cut: bool = false }

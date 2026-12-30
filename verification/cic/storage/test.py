@@ -10,6 +10,8 @@ def select(file,*prefixes):
     for prefix in prefixes:
         # A name ending in '?' may be absent: the source from before a mend has no such function.
         found=[i for i,s in enumerate(lines) if s.startswith(prefix.rstrip('?'))]
+        # A function the app has since made public is the same function.
+        if not found: found=[i for i,s in enumerate(lines) if s.startswith('pub '+prefix.rstrip('?'))]
         if not found and prefix.endswith('?'): continue
         prefix=prefix.rstrip('?')
         i,=found

@@ -1,0 +1,29 @@
+The library as a shared one: its calls alone, unused parts left out, stripped. 2026-12-30, Linux x86-64, vulti-blood 9c4ad59d.
+  cc -shared -o lib.so -Wl,--gc-sections $(sed 's/^/-Wl,-u,/' <folder>/exported) <folder>/libvulti_blood.a -lm -lpthread -ldl; strip lib.so
+
+== 22-own: /usr/local/bin/blood, blood 0.0.22 (#22a8a91f, store vintage #97d9c993); archive 17473254 bytes, sha256 260e631dcec2f9b1; shared, stripped: 6205240 bytes
+   .rela.dyn              23976
+   .text                4861184
+   .rodata               553720
+   .blood_blame          588044
+   .data.rel.ro          137992
+== 27-own: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a); archive 14128950 bytes, sha256 338f6cceab2924e9; shared, stripped: 5355856 bytes
+   .rela.dyn              25368
+   .text                4456192
+   .rodata               419832
+   .blood_loc            129409
+   .blood_blame          260480
+   .data.rel.ro           25560
+== 22-clang: /usr/local/bin/blood, blood 0.0.22 (#22a8a91f, store vintage #97d9c993); archive 17572294 bytes, sha256 f9d776e64a1dbce8; shared, stripped: 6250296 bytes
+   .rela.dyn              23976
+   .text                4915904
+   .rodata               655192
+   .blood_blame          588044
+   .data.rel.ro           25560
+== 27-clang: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a); archive 14284174 bytes, sha256 ba221f2d064d4bec; shared, stripped: 5392712 bytes
+   .rela.dyn              25392
+   .text                4508352
+   .rodata               408212
+   .blood_loc            131010
+   .blood_blame          261188
+   .data.rel.ro           25560

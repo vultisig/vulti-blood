@@ -109,7 +109,7 @@ fn code_picked(mut s: App) needs { app.device.Disk, key_shares.Vc } {
 /// A browser's Get while locked: each login's half waits until it is filled (BrowserService.swift 256).
 pub fn hold_codes(mut s: App, page: str, all: [app.browser.Login]) {
     let halves: Vec<app.pieces.Piece> = []
-    for l in all { if l.totp is .Some(t) { if t.piece != 0 { halves.push(app.pieces.Piece { host: if l.home.is_empty() { page.clone() } else { l.home.clone() }, username: l.username.clone(), totp: t.clone(), at: s.now }) } } }
+    for l in all { if l.totp is .Some(t) { if t.piece != 0 { halves.push(app.pieces.Piece { host: if l.home.is_empty() { page.clone() } else { l.home.clone() }, username: vault.text.own(l.username), totp: t.twin(), at: s.now }) } } }
     s.items.split.hold(page, move halves, s.now)
 }
 /// It was filled there: the ask to send its code back, by its id; "": none.

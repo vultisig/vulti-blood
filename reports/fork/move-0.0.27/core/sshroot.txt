@@ -1,0 +1,53 @@
+harness-sshroot on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-sshroot/build-blood.sh     # its sync-copies.sh --check passed
+  (cd harness-sshroot && cargo test --release --locked -- --nocapture)   # reference: vultisig/vulti at 3f6bfc16
+  (cd blood/sshroot && blood test && blood test --release)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  ccc7b5f6941d3c35 1214230 target/m-sshroot/blood/libvr_sshroot.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/signing.rs: test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/ssh.rs: test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/vectors.rs: test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (2 more binaries with 0 tests: ok)
+counts printed:
+  public_keys_and_contexts: cases=40000 compared=80000 mismatches=0 seed=0x56522d5353480000 first=0
+  key_e2=12025 key_e3=5437 key_ok=22538
+  roots_of_the_core_and_reshares: cases=1000 compared=8000 mismatches=0 seed=0x56522d5353480000 first=0
+  refusals: cases=40000 compared=200000 mismatches=0 seed=0x56522d5353480000 first=0
+  refused_aggregate=28080 refused_commit=5759 refused_cosign=19353 refused_public_key=3090 refused_sign_share=25744 scenes_with_a_refusal=37376
+  signings: cases=25000 compared=225000 mismatches=0 seed=0x56522d5353480000 first=0
+  sign_in=16726 signature=8274
+  every_character: cases=1114112 compared=3336192 mismatches=0 seed=0x56522d5353480000 first=0
+  no_character=2048 shown_e5=4261 shown_ok=1107803 split_e7=1112039 split_ok=25
+  agent: cases=200000 compared=800001 mismatches=0 seed=0x56522d5353480000 first=0
+  identities=23321 length_ok=94013 length_refused=105987 other=75311 sign=101368
+  signable_parses: cases=300000 compared=600000 mismatches=0 seed=0x56522d5353480000 first=0
+  00:ok=15282 01:ok=14951 02:ok=14870 03:e5=13154 03:ok=1879 04:e5=14856 04:ok=198 05:e5=1389 05:e7=12638 05:ok=1003 06:e5=9991 06:ok=5044 07:e5=15190 08:e5=4256 08:ok=10672 09:e5=4216 09:ok=10751 10:e5=6779 10:ok=8180 11:e5=6672 11:ok=83
+  signature_blobs: cases=150000 compared=300000 mismatches=0 seed=0x56522d5353480000 first=0
+  der_e6=53545 der_ok=96455
+  keys_and_lines: cases=150000 compared=1063601 mismatches=0 seed=0x56522d5353480000 first=0
+  ecdsa_e7=48323 ecdsa_ok=101677 line_e7=43622 line_ok=106378 near_e7=66294 near_ok=34551
+
+Blood tests (blood/sshroot):
+  blood test:           ok listed=0 picked=17 executed=17 passed=17 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=17 executed=17 passed=17 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sum: seed 0x56522d5353480000, 6,612,794 comparisons, 0 mismatches (signing.rs 4 tests, ssh.rs 5 tests); vectors 2 of 2
+  (the core's pins ssh::fingerprint and `ssh key` reproduced by Blood).
+0.0.22 (reports/crypto/sshroot.md; harness-sshroot/results/seed1.txt): every count line of this run, the per-kind
+  breakdowns under each test included, equals the stored seed-1 file (22 lines, 0 differ; timings left out);
+  Blood tests 17 of 17 dev and release. Here: same.
+  Not run here: the report's second seed (13,225,066 over the two seeds there) and harness-seal's kept_* tests
+  (those are in seal.txt).
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/sshroot/ (not in the repository)

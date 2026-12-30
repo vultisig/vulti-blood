@@ -1,5 +1,5 @@
 # by_hand.ps1 VULTI.EXE FOLDER [release]     an installed app as a person uses it: by its window alone, through what a screen reader is told (UI Automation) and the
-# keyboard. A new vault with made-up names, its two keys saved to FOLDER, a login, the lock, the way back in, a new start. Says ok or FAIL a line; at the
+# keyboard. A new vault with made-up names, its key saved twice and its backup to FOLDER, a login, the lock, the way back in, a new start. Says ok or FAIL a line; at the
 # first FAIL what the window then says. For a machine whose account has no such app and no vault of its own, and for the test build with VULTI_TEST_KEYS=1:
 # a release build makes no vault on a PC without Windows Hello. `release`: that it says so, and has made none.
 param([string]$exe, [string]$folder, [string]$kind = '')
@@ -18,7 +18,7 @@ Add-Type 'using System; using System.Runtime.InteropServices; public class U { [
     public static void Go(IntPtr d) { PostMessageW(d, 0x111, (IntPtr)1, IntPtr.Zero); } }'
 $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.ControlType]; $all = [System.Windows.Automation.Condition]::TrueCondition; $below = [System.Windows.Automation.TreeScope]::Descendants
 $arm = (Get-CimInstance Win32_Processor | Select-Object -First 1).Architecture -eq 12   # the variable says what this shell is, not the machine
-$name = 'blood test one'; $phrase = 'test phrase nine lamps'
+$name = 'blood test one'
 function Window { $script:p.Refresh(); if ($script:p.HasExited) { throw "the app has ended, with $($script:p.ExitCode)" }; if ($script:p.MainWindowHandle -eq 0) { return $null }; $A::FromHandle($script:p.MainWindowHandle) }
 # Its window and what stands beside it, as a menu does.
 function All { $w = Window; if ($w) { $mine = New-Object System.Windows.Automation.PropertyCondition $A::ProcessIdProperty, $script:p.Id
@@ -54,7 +54,7 @@ New-Item -ItemType Directory -Force $folder | Out-Null
 try {
     Start-App; Ok 'it starts and shows a window'
     if (Find 'Got it' 'Button' 5) { Press 'Got it' }   # what a first start tells
-    Press 'Add vault'; Press 'This computer, a picture key and a QR code'; Press 'Continue'
+    Press 'Add vault'; Press 'This computer and a picture key'; Press 'Continue'
     Field 'Vault name' $name; Field 'Vault name again' $name; Press 'Create vault'
     if ($kind -eq 'release') {
         $d = Dialog 20; if (-not $d) { Bad 'it does not say that Windows Hello is wanted' }
@@ -65,15 +65,17 @@ try {
         if (-not $script:p) { "FAIL started by Explorer it has no window"; "$script:good good, 1 bad"; exit 1 }; Start-Sleep -Seconds 4; $o = [U]::Over($script:p.MainWindowHandle); if ($o -and -not $arm) { Bad "started by Explorer, something lies over it: $o" }; Ok "started by Explorer it is in front$(if ($o) { ', but for ' + $o })"; $script:p.Kill()
         "$script:good good, 0 bad"; exit 0
     }
-    Field 'Passphrase' $phrase; Field 'Repeat passphrase' $phrase; Press 'Make code'
-    Press 'Save to Files' 60; File "$folder\code.png" 'the code is saved'; Press 'Next'
+    # Its one key is a picture, saved in two places and looked at again; then its backup, without which nobody goes on (decisions 81 and 83).
     $g = $null; for ($i = 0; $i -lt 50 -and -not $g; $i++) { Start-Sleep -Milliseconds 300; $g = @(All | Where-Object { $_.type -eq 'Button' -and $_.name -match ' picture 3$' })[0] }
     if (-not $g) { Bad 'no pictures to choose from' }; $g.e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Ok 'a picture is chosen'
     $since = Get-Date; [void](Find 'Save to Files' 'Button' 300); "      the key was hidden in the picture in $([int]((Get-Date) - $since).TotalSeconds) s"
+    if (Find 'Next' 'Button' 0) { Bad 'it goes on with no copy of the key saved' }
     Press 'Save to Files'; File "$folder\picture.png" 'the picture key is saved'
-    foreach ($f in 'code', 'picture') { if ((Test-Path "$folder\$f.png") -and (Get-Item "$folder\$f.png").Length -gt 1000) { Ok "$f.png is a file" } else { Bad "$f.png is not there, or empty" } }
-    Press 'Check both'; Press 'Choose image'; File "$folder\code.png" 'the code is chosen'; Field 'Passphrase' $phrase; Press 'Check'
-    Press 'Choose image' 30; File "$folder\picture.png" 'the picture is chosen'; Press 'Not now' 40
+    [void](Find 'Save a second copy' 'Button' 15); if (Find 'Next' 'Button' 0) { Bad 'it goes on with one copy of the key' }; Ok 'one copy is not enough'
+    Press 'Save a second copy'; File "$folder\second.png" 'a second copy is saved'; Press 'Next'
+    Press 'Choose image' 30; File "$folder\second.png" 'the picture is chosen'
+    Press 'Save a backup' 40; File "$folder\backup.vultibackup" 'the backup is saved'; Press 'Not now' 40
+    foreach ($f in 'picture.png', 'second.png', 'backup.vultibackup') { if ((Test-Path "$folder\$f") -and (Get-Item "$folder\$f").Length -gt 500) { Ok "$f is a file" } else { Bad "$f is not there, or empty" } }
     if (-not (Find 'Lock' 'Button' 30)) { Bad 'the new vault is not open' }; Ok 'the new vault is open'
     Press 'Add'; $m = Find 'Login' 'MenuItem' 5; if (-not $m) { $m = Find 'Login' 'Button' 2 }; if (-not $m) { Bad 'no menu of what can be added' }
     $m.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 700

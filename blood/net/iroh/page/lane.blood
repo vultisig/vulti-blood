@@ -211,7 +211,8 @@ pub fn Lane.keep(mut l: Lane, all: [(str, bool)]) {
 fn Lane.part(mut l: Lane, i: u64) {
     let c = l.sessions[i].conn
     if c != 0 { l.node.leave(c, !l.sessions[i].joined, l.now) }
-    if l.sessions[i].device != 0 { for d in mut l.dials { if d.id == l.sessions[i].device { d.busy = false } } }
+    // Unless it is being dialled again already.
+    if l.sessions[i].device != 0 { for d in mut l.dials { if d.id == l.sessions[i].device && d.conn == 0 { d.busy = false } } }
     let x = l.sessions.remove(i) ?? return
     while x.got.pop_front() is .Some(f) { let g = f; g.zeroize() }
     x.hello.zeroize()
@@ -313,10 +314,12 @@ fn Lane.ask(mut l: Lane, i: u64) {
     if l.sessions[i].over { l.node.leave(c, true, l.now) }
 }
 
+/// Whether the devices are dialled now: not while a code is shown here that they could come to.
+fn Lane.dials_now(l: Lane) -> bool { l.guest && !(l.host && l.sessions.any({ x => x.waits })) }
+
 fn Lane.reach(mut l: Lane) needs { std.sys.Random } {
-    let shows = l.sessions.any({ x => x.waits })
     let hurry = l.hurry && l.now >= l.hurried + HURRY
-    if l.guest && (!shows || !l.host) && (l.now >= l.next_round || hurry) {
+    if l.dials_now() && (l.now >= l.next_round || hurry) {
         if hurry { l.hurried = l.now }
         if l.now >= l.next_round { l.next_round = l.now + ROUND }
         for i in 0..l.dials.len() {
@@ -352,8 +355,9 @@ fn Lane.reach(mut l: Lane) needs { std.sys.Random } {
 /// When `turn` has something to do even if nothing comes. While a session waits for something that is soon.
 pub fn Lane.next_at(l: Lane) -> u64 {
     let t = l.node.next_at()
-    if l.guest && !l.dials.is_empty() { t = std.num.min(t, l.next_round) }
-    if l.asked != 0 { t = std.num.min(t, l.asked + HOST_WAIT) }
+    if l.dials_now() && !l.dials.is_empty() { t = std.num.min(t, l.next_round) }
+    // Once it is over, `address` alone has something to say, whenever it is asked again.
+    if l.asked != 0 && l.now < l.asked + HOST_WAIT { t = std.num.min(t, l.asked + HOST_WAIT) }
     for d in l.doors { t = std.num.min(t, d.since + ANSWER) }
     for x in l.sessions {
         if x.asked != 0 && !x.joined && !x.over { t = std.num.min(t, x.asked + ANSWER) }

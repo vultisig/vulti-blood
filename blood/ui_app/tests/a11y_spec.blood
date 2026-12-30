@@ -27,7 +27,7 @@ pub const SPEC: [Want; 150] = [
     Want { screen: "Get, one login", role: BUTTON, name: "Copy password", at: "RootView 1662" },
     Want { screen: "Get, one card", role: BUTTON, name: "Copy number", at: "RootView 1385" },
     Want { screen: "Get, one card", role: TEXT, name: "•••• 1111", at: "RootView 1381" },
-    Want { screen: "Choose your setup", role: BUTTON, name: "This computer, a picture key and a QR code. {}", at: "RootView 432" },
+    Want { screen: "Choose your setup", role: BUTTON, name: "This computer and a picture key. {}", at: "RootView 432" },
     Want { screen: "Choose your setup", role: BUTTON, name: "This computer, a phone and an emergency key. {}", at: "RootView 432" },
     Want { screen: "Choose your setup", role: BUTTON, name: "This computer and two phones. {}", at: "RootView 432" },
     Want { screen: "Add vault", role: SECURE, name: "Vault name", at: "Common 543" },

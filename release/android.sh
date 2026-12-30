@@ -12,8 +12,13 @@ id=$(vb_id VULTI_ANDROID_ID "" "the application id") || exit 64; name=$(vb_id VU
 VULTI_BUNDLE_ID=${VULTI_BUNDLE_ID:-$id} VULTI_HOST_NAME=${VULTI_HOST_NAME:-$id.host}; export VULTI_BUNDLE_ID VULTI_HOST_NAME
 case $(javac -version 2>&1 | tail -n 1) in "javac $VB_PIN_JDK."*) ;; *) vb_die "javac is not JDK $VB_PIN_JDK (release/pins): $(javac -version 2>&1 | tail -n 1)" ;; esac
 vb_android
+# The C compiler here is the NDK's own clang and no other (release/pins): build.sh's vb_llvm named clang-18 for the other platforms.
+unset BLOOD_CC
+grep -q "^Pkg.Revision = $VB_PIN_ANDROID_NDK_VERSION\$" "$ANDROID_NDK_HOME/source.properties" || vb_die "$ANDROID_NDK_HOME is not NDK $VB_PIN_ANDROID_NDK_VERSION (release/pins)"
+[ "$(sha256sum < "$ANDROID_NDK_HOME/$VB_PIN_ANDROID_NDK_CLANG" | cut -c1-64)" = "$VB_PIN_ANDROID_NDK_CLANG_SHA256" ] || vb_die "the NDK's clang is not the pinned one's bytes (release/pins: ANDROID_NDK_CLANG)"
+[ "$(readlink -f "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang")" = "$(readlink -f "$ANDROID_NDK_HOME/$VB_PIN_ANDROID_NDK_CLANG")" ] || vb_die "the NDK's clang does not lead to $VB_PIN_ANDROID_NDK_CLANG"
 w=$out/work; rm -rf "$w"; mkdir -p "$w"
-{ javac -version 2>&1 | tail -n 1; blood --version; echo "ANDROID_HOME=$ANDROID_HOME ANDROID_NDK_HOME=$ANDROID_NDK_HOME VB_BUNDLETOOL=$VB_BUNDLETOOL"; } > "$w/tools.txt"
+{ javac -version 2>&1 | tail -n 1; blood --version; echo "ANDROID_HOME=$ANDROID_HOME ANDROID_NDK_HOME=$ANDROID_NDK_HOME VB_BUNDLETOOL=$VB_BUNDLETOOL"; echo "c compiler: the NDK's $VB_PIN_ANDROID_NDK_CLANG $VB_PIN_ANDROID_NDK_CLANG_SHA256; BLOOD_CC unset"; } > "$w/tools.txt"
 # The words: the translators' tables of the released app, at the pinned commit.
 words=$(vb_repo VULTI "$VB_PIN_VULTI_SRC")
 mkdir -p "$w/words"; git -C "$words" archive "$VB_PIN_VULTI_SRC" i18n/words | tar -xf - -C "$w/words"

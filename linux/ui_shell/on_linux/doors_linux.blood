@@ -108,14 +108,11 @@ pub fn places(folder: str, programs: str) -> Vec<app.doors.Place> {
     ]
 }
 
-/// `browsers`: what is told to them before the first can ask (app.browsers_linux.register).
-pub struct Browsers { from: str, helper: str, home: str, config: str }
-pub struct Post { browsers: Browsers, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, places: Vec<app.doors.Place>, ended: std.sync.Shared<std.sync.Mutex<bool>> }
+pub struct Post { d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, places: Vec<app.doors.Place>, ended: std.sync.Shared<std.sync.Mutex<bool>> }
 
 /// Until `app.doors.stop`: on a thread of its own, since it waits.
 pub fn run(move p: Post) needs { std.sys.Fs, std.os.Libc, std.sys.Poll, Kernel } {
-    let Post { browsers, d, places, ended } = move p
-    let _ = app.browsers_linux.register(browsers.from, browsers.helper, browsers.home, browsers.config)
+    let Post { d, places, ended } = move p
     provide { Code, Processes, Account } { let _ = app.doors.run(d, places) }
     std.sync.Shared.with_mutex<bool, ()>(ended, |mut e: bool| { e = true })
     let_go(move d, move ended)

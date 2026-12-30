@@ -6,16 +6,24 @@
 # Blood: github.com/vultisig/blood
 BLOOD=0.0.27
 BLOOD_REPO=https://github.com/vultisig/blood
-# vulti/all-0.0.27: compiler and std
+# The ONE compiler for every platform: the head of vulti/targets-0.0.27 once it has vulti/all-0.0.27's 84a96f9c9 merged in.
+# HELD-CANDIDATE (the coordinator, 2026-12-30 19:26): vulti/targets-0.0.27 at 565f42c7, one commit on 0dda65b3 (a constant in a comptime question
+# about the target; compiler/comptime/nondet.blood, compiler/llvm/unit/prune.blood), the recipe unchanged. Its hash is the fork session's, to be
+# confirmed by three builds by the recipe; nothing is final and no release is built twice until the coordinator says. Before it: 0dda65b3,
+# eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f (four builds agreed); each platform shows its bytes against that one's.
+# Empty, a release build that is not a rehearsal stops.
 BLOOD_COMPILER=565f42c7b3009970a736a6168a2c240641a4c5e0
-# vulti/targets-0.0.27: iOS, watchOS, Android armv7 and x86-64, Windows, wasm. Not on the remote yet.
-BLOOD_TARGETS=
 # vulti/ui-0.0.27: the toolkit, one for every platform
+# PROPOSED (the coordinator, 2026-12-30 21:27; its suite 2,483 of 2,484, the known one): 7877893d, two commits on 83bd1933 (the memory mend: a short
+# text that comes in one piece stays in no slot of the scene; pkg/ui/step.blood, slab/field.blood, view.blood, android/view.blood, ios/surface.blood,
+# and tests). Shared code: EVERY platform rebuilds on it; nothing built on 83bd1933 or before counts for the toolkit's part. Has UI_RELEASE (from
+# 263af0cc) and both X11 mends; the branch is closed.
 BLOOD_UI=7877893dc797fd17790989e0188a7ae305290cde
 # upstream's release that builds the compiler (reports/fork/move-0.0.27/compiler.md)
 BLOOD_SEED_URL=https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
 BLOOD_SEED_SHA256=cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a
 # the compiler that comes out, Linux x86-64 (the same bytes wherever it is built)
+# 51,366,240 bytes, `blood 0.0.27 (#a0f86f39 …)`; by libLLVM 20.1 and clang-18
 BLOOD_COMPILER_SHA256=f77f9ca7f8b27d60757b2b9268a34e229b819e658cc873dbdb2f5792b49b712b
 
 # The released app's repository: the translators' words and the browser extension's source come from it.
@@ -32,8 +40,6 @@ WGPU_ARM64_SHA256=015fcdf1dbae82e614a783cc38017e5399ae0927a889fe9b69c9b664bc61b4
 # The symbols' font is made with these (PyPI, x86-64 wheels for Python 3.13 and abi3)
 FONTTOOLS=4.61.1
 FONTTOOLS_SHA256=64102ca87e84261419c3747a0d20f396eb024bdbeb04c2bfb37e2891f5fadcb5
-# The same version's wheel for Python 3.12 (Ubuntu 24.04, the workflows' machine); the one above is for 3.13.
-FONTTOOLS_312_SHA256=10d88e55330e092940584774ee5e8a6971b01fc2f4d3466a1d6c158230880796
 SKIA_PATHOPS=0.9.0
 SKIA_PATHOPS_SHA256=6a844c95984b60bc4c24de5a4c6eac51a040403e2f0ca42330695f9b1352e6ed
 
@@ -90,8 +96,9 @@ JDK=17
 # What makes the machine code (the fork session, 2026-12-30): Blood's back end is the libLLVM it loads, and clang for the C and the ThinLTO libraries;
 # with another of either the same source gives other code, not only another layout. The compiler pinned above is built with
 #   BLOOD_CC=/usr/bin/clang-18 BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=<LIBLLVM> BLOOD_TOOLCHAIN_AUTO=0, an empty BLOOD_CACHE_DIR
-# NOT DECIDED for the apps: the counts and the constant-time reading must be made with the same two; the toolkit's C needs clang 19 or later (CLANG above).
-# Until the coordinating session says which, release builds do not set these and take what the machine has: say so in every report.
+# DECIDED for this pin (the coordinator, 2026-12-30; LLVM 23 was measured and gave no gain): the apps' Blood code by libLLVM 20.1 and clang-18, exactly as the
+# compiler's recipe and the proofs; clang 23 (CLANG above) only for a toolkit's host C, through a BLOOD_CC wrapper. release/lib.sh vb_llvm sets and checks them.
+# PROPOSED VALUES until the fork's suite and the core re-proof have reported on this compiler commit.
 LIBLLVM=/usr/lib/x86_64-linux-gnu/libLLVM.so.20.1
 LIBLLVM_PACKAGE=libllvm20_1:20.1.2-0ubuntu1
 LIBLLVM_SHA256=4b93481bd1c9d42c0951275dd275d4a9d30db78c309ae2cc0405669bc6dbbf8a

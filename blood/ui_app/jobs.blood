@@ -267,6 +267,11 @@ pub fn App.old_waits(s: App) -> bool { !(s.old.opens.is_empty() && s.old.alones.
 fn App.hand_out(mut s: App) needs { Worker } {
     // Not while a save is out: it has the vault on loan, and would find it ended in the middle of its work. What opens the vault stays in the core until then.
     if s.old_waits() && !s.saving() { let _ = s.start(.App, .End { old: std.mem.replace(mut s.old, Old {}) }) }
+    // A job that was taken out leaves its short texts in the list, a file's name for one: that goes back zeroed.
+    if !s.jobs.is_empty() { app.given_back.zeroed(|| s.handed_out()) }
+}
+@inline(never)
+fn App.handed_out(mut s: App) needs { Worker } {
     let stuck = Worker.stuck()
     for j in move std.mem.replace(mut s.jobs, []) {
         let (id, job) = move j
@@ -307,7 +312,7 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
 fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move a {
         .Hidden { picture } => s.hidden(move picture),
-        .Sealed { text } => { s.code_saved = false; s.code = text; s.typed[PHRASE].wipe(); s.typed[PHRASE_AGAIN].wipe(); s.screen = .EmergencyKey }
+        .Sealed { text } => { s.code = text; s.typed[PHRASE].wipe(); s.typed[PHRASE_AGAIN].wipe(); s.screen = .EmergencyKey }
         .Key { key, picture } => key_read(mut s, key, picture)?,
         .File { name, bytes } => s.ask(.Run, .Save { name, bytes: move bytes }, .Sharing { wanted: .KeySaved }),
         .Entered { open, came, then } => entered(mut s, move open, move came, then)?,

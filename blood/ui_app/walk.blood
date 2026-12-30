@@ -127,7 +127,7 @@ pub fn Walk.settle(mut w: Walk) needs { app.device.Disk, app.device.Keys, app.de
     for _ in 0..16 {
         w.draw()
         if w.once { return }
-        if w.s.todo.is_empty() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
+        if w.s.todo.is_empty() && !w.s.first_backup_due() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
         app.work(mut w.s)
         w.forget_drawn()
         // As the window does after it (`main.window`).
@@ -148,7 +148,7 @@ fn Walk.settle_beside(mut w: Walk) needs { app.device.Disk, app.device.Keys, app
         if now - from > w.longest { w.longest = now - from }
         if now - from >= FELT { w.held = now }
         if w.once || now - began > 60000000000 { return }
-        if w.s.todo.is_empty() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
+        if w.s.todo.is_empty() && !w.s.first_backup_due() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
         // Nothing but jobs that are out: the window sleeps till one rings.
         if w.s.waits() && !w.s.polls() { try { std.tasks.sleep(std.time.Duration { ns: 1000000 })? } catch { std.tasks.Cancelled { .. } => () } }
         from = std.perf.now_ns()
@@ -353,6 +353,16 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
             let why = w.type_into(part(a, 1), t)
             w.settle()
             (why.is_empty(), why)
+        }
+        // A vault as the versions before this one made it, with a code beside its picture: `withcode <passphrase> <file>`, while the picture is up.
+        "withcode" => {
+            if !w.s.alone.there() || w.s.screen != .EmergencyPicture { return (false, "no new vault") }
+            let code = try { w.s.alone.seal_code(part(a, 1))? } catch { e => return (false, e.why) }
+            defer std.text.zeroize(mut code)
+            w.s.alone.with_code = true
+            let .Some(b) = app.device.code_png(code) else { return (false, "no picture of it") }
+            let ok = try { std.sys.Fs.write("${w.dir}/${last(part(a, 2))}", b)?; true } catch { _ => false }
+            (ok, if ok { "saved" } else { "not written" })
         }
         "savekey" => {
             let png = if w.s.screen == .EmergencyKey { app.device.code_png(w.s.code) } else if !w.s.shown_code().is_empty() { app.device.code_png(w.s.shown_code()) } else if w.s.picture is .Some(p) { app.device.png_of(p) } else { Option<Vec<u8>>.None }

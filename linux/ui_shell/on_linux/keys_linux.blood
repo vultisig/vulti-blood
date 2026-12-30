@@ -170,7 +170,9 @@ fn from_tpm(mut r: linux_shell.keyring.Ring, vault_here: bool) -> Option<Result<
     let names = [T_QUICK, T_IDENTITY, T_SEED]
     defer { had[0].zeroize(); had[1].zeroize(); had[2].zeroize() }
     for i in 0u64..3 { match move r.read(names[i]) { .There { bytes } => had[i] = move bytes, .Missing => missing.push(names[i].clone()), .Unavailable => return if mine { .Some(.Err(.Unavailable { status: 0 })) } else { .None } } }
-    if vault_here && (missing.contains(T_IDENTITY) || missing.contains(T_SEED)) { missing.retain { m => m != T_QUICK }; return .Some(.Err(.Lost { missing: move missing })) }
+    // Nor is the quick key made anew over a vault, as in `load`.
+    let quick_gone = missing.contains(T_QUICK)
+    if vault_here && !missing.is_empty() { missing.retain { m => m != T_QUICK }; if quick_gone { missing.push(app.device.QUICK_LOST.clone()) }; return .Some(.Err(.Lost { missing: move missing })) }
     match move try held(mut r, had) {
         .Ok(k) => {
             let x = move k

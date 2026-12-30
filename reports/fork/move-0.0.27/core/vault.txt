@@ -1,0 +1,58 @@
+harness-vault on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-vault/build-blood.sh       # sync-copies.sh --check and check-clones.py passed
+  (cd harness-vault && cargo test --release --locked -- --nocapture)   # reference: vultisig/vulti at 3f6bfc16 (the report used --profile diff: release without LTO)
+  (cd blood/vault && blood test && blood test --release)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  63dcd66173897ef7 2896862 target/m-vault/blood/libvv_vault.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/names.rs: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out
+  tests/names.rs: test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out
+  tests/pins.rs: test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/pure.rs: test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/session.rs: test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/vaults.rs: test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (3 more binaries with 0 tests: ok)
+counts printed:
+  names_in_the_cache: cases=1 compared=5 mismatches=0
+  entries_alone: cases=200000 compared=600000 mismatches=0 seed=0x56562d564c540000 first=0
+  json_read_and_written: cases=200000 compared=600000 mismatches=0 seed=0x56562d564c540000 first=0
+  sites_notes_and_labels: cases=200000 compared=800000 mismatches=0 seed=0x56562d564c540000 first=0
+  pieces_of_codes: cases=60000 compared=120000 mismatches=0 seed=0x56562d564c540000 first=0
+  authored: cases=10000 compared=60000 mismatches=0 seed=0x56562d564c540000 first=0
+  retirements: cases=1500 compared=4500 mismatches=0 seed=0x56562d564c540000 first=0
+  saves_after_reading: cases=8000 compared=39522 mismatches=0 seed=0x56562d564c540000 first=0
+  this_disk_and_proofs: cases=60000 compared=360000 mismatches=0 seed=0x56562d564c540000 first=0
+  versions_of_one_date: cases=4000 compared=8000 mismatches=0 seed=0x56562d564c540000 first=0
+  records: cases=40000 compared=436112 mismatches=0 seed=0x56562d564c540000 first=0
+  restore: cases=3000 compared=3502 mismatches=0 seed=0x56562d564c540000 first=0
+  create_and_decoys: cases=4000 compared=26288 mismatches=0 seed=0x56562d564c540000 first=0
+  unlock: cases=6000 compared=24907 mismatches=0 seed=0x56562d564c540000 first=0
+
+Blood tests (blood/vault):
+  blood test:           ok listed=0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sum: seed 0x56562d564c540000: names 1 (and 1 ignored, run as its child), pins 2, pure 3, session 7, vaults 3 = 16
+  tests pass; 3,082,836 comparisons, 0 mismatches. (The "seconds=" each line prints is a timing and is left out.)
+0.0.22 (reports/crypto/vault.md; harness-vault/results/seed1.txt, 2026-12-25): first seed 3,082,831 comparisons, 0
+  mismatches; 6,165,526 over two seeds; Blood tests 9 of 9 dev and release.
+  Here: Blood tests the same; all 13 counted tests of the stored file have the same cases and comparisons, and
+  all per-kind breakdowns are the same but one. Two differences, neither a mismatch:
+  1. versions_of_one_date (cases=4000 compared=8000 in both): as_blood=3258 not_as_blood=742 here, 3284 and 716
+     stored. The test's own comment says which version Rust's save is stamped against "hangs on the order of the
+     Rust session's hash map"; it_matters=1347 and no_matter_which=2653 are the same in both.
+  2. names_in_the_cache (cases=1 compared=5) is a test added after the stored file; it passes. Without it the
+     sum is the stored 3,082,831.
+  Not run here: the report's second seed.
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/vault/ (not in the repository)

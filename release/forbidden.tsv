@@ -46,9 +46,20 @@ reviewed	test vault	the lab's word for what it opens	ios/ui_shell/build.sh:88; l
 all	get-task-allow	a program a debugger may attach to	(signing)
 separate	6f3b1d2e-5a41-4c8e-9b77-2f0e8d1c4a90	the released Windows app's upgrade code	(decision 73)
 separate	com.vulti.host"	the released app's browser host	mac/ui-shell/extension/own.py:18
+mac,ios,watch,android,wear,windows,linux,ext,web	BLOOD_UI_FRAMES	the toolkit's count of frames	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc; not the gate, whose IR folder holds the toolkit's C as text)
+mac,ios,watch,android,wear,windows,linux,ext,web	BLOOD_UI_METAL_TRACE	the toolkit's trace of its drawing on a Mac	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc; not the gate, whose IR folder holds the toolkit's C as text)
+mac,ios,watch,android,wear,windows,linux,ext,web	BLOOD_UI_START	the toolkit's measurement of the start	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc; not the gate, whose IR folder holds the toolkit's C as text)
+mac,ios,watch,android,wear,windows,linux,ext,web	BLOOD_UI_D3D12_DEBUG	the toolkit's debug layer on Windows	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc; not the gate, whose IR folder holds the toolkit's C as text)
+mac,ios,watch,android,wear,windows,linux,ext,web	--headless-render	the toolkit's drawing without a window	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc; not the gate, whose IR folder holds the toolkit's C as text)
+mac,ios,watch,android,wear,windows,linux,ext,web	--headless-daemon	the toolkit's service without a window	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc; not the gate, whose IR folder holds the toolkit's C as text)
 all	walk FOLDER	the tests' driver, by its usage text (the secure session's mark)	blood/ui_app/core/real_app.blood:4
 windows	drop.png	a file in the app's folder taken as dropped (the secure session's mark)	reports/production/doors.md on vulti-wip/review-secure
 all	Vulti Blood Lab	a lab's name	session A
 all	Lab  \xc2\xb7	the lab label	ios/ui_shell/main.m:359
 all	com.vulti.blood.screens	a lab's browser host	blood/ui_app/core/own_name.blood:15
+all	org.vulti.blood.try	the second trial set's identifier (VB_TRIAL=try)	release/names.py
+all	com.vulti.blood.try	the second trial set's browser host	release/names.py
+all	Vulti Blood Try	the second trial set's name	release/names.py
 reviewed	Blood experiment	the helpers' word for themselves	blood/helpers/mcp/main.blood:14; blood/helpers/native_host/main.blood:14
+separate	org.vulti.app"	the released app's identifier, as a whole name (decision 82: only with REPLACES_RELEASED=yes)	reports/production/identifiers.md
+separate	org.vulti.app<	the released app's identifier in a property list or manifest	reports/production/identifiers.md

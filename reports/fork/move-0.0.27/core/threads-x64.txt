@@ -1,0 +1,35 @@
+== reconcile, own
+reconcile, its list and an index of it, beside a thread that seals: 400 rounds, -3 told 111059 times, the other thread answered 536 times, 0 wrong
+right
+== quick, own
+a save into the quick store, beside a thread that reads it: 400 rounds, -3 told 51 times, the other thread answered 3911 times, 0 wrong
+a rebuild, beside a thread that seals its memo: 400 rounds, -3 told 54 times, the other thread answered 55380 times, 0 wrong
+right
+== pairing, own
+SessionResponder.init, beside a thread in a hurry: 400 rounds, -3 told 385 times, the other thread answered 132071 times, 0 wrong
+SessionInitiator.finish, beside a thread in a hurry: 400 rounds, -3 told 337 times, the other thread answered 181829 times, 0 wrong
+right
+== reconcile, clang
+reconcile, its list and an index of it, beside a thread that seals: 400 rounds, -3 told 108462 times, the other thread answered 520 times, 0 wrong
+right
+== quick, clang
+a save into the quick store, beside a thread that reads it: 400 rounds, -3 told 46 times, the other thread answered 4090 times, 0 wrong
+a rebuild, beside a thread that seals its memo: 400 rounds, -3 told 101 times, the other thread answered 56608 times, 0 wrong
+right
+== pairing, clang
+SessionResponder.init, beside a thread in a hurry: 400 rounds, -3 told 372 times, the other thread answered 134851 times, 0 wrong
+SessionInitiator.finish, beside a thread in a hurry: 400 rounds, -3 told 377 times, the other thread answered 186958 times, 0 wrong
+right
+NOT BUILT s/rest.push_u64_le(u.lists.hold(key, mut rows))/rest.push_u64_le(0)/
+NOT BUILT /match e {/,/failed(x, a, mut out)/s/        .None => mac.held.CLOSED,/        .None => { let _ = std.hot.try_with_box_mut<Save, bool>(h, |mut w| { w.done = true; true }); mac.held.CLOSED },/
+NOT BUILT s/let _ = mac.held.lend<Memo, bool>(w.memo/let _ = std.hot.try_with_box_mut<Memo, bool>(w.memo/
+NOT BUILT s/let kept = mac.held.lend<Finishing/let kept = std.hot.try_with_box_mut<Finishing/
+NOT BUILT s/let kept = mac.held.lend<Answering/let kept = std.hot.try_with_box_mut<Answering/
+0 of 5 caught
+NOT as expected
+caught reconcile, 1 rows: 400 wrong 
+caught quick, 2 rows: 35 wrong 0 wrong 
+caught quick, 2 rows: 0 wrong 8 wrong 
+caught pairing, 2 rows: 0 wrong 8 wrong 
+caught pairing, 2 rows: 7 wrong 0 wrong 
+5 of 5 caught
