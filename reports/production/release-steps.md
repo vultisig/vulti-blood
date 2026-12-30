@@ -22,8 +22,8 @@ Every package comes from one command, on a clean checkout of the release commit,
 5. Put the names in a file of your own, outside the repository, and read it before each build:
 
        export VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood VULTI_HOST_NAME=com.vulti.blood.host
-       export VULTI_TEAM=<team id> VULTI_ANDROID_ID=org.vulti.blood VULTI_FIREFOX_ID=vulti-blood@vulti.app
-       export VULTI_CHROME_ID=<from step B2> VULTI_EDGE_ID=<from step B2> VULTI_WINDOWS_UPGRADE_CODE=<a GUID, made once: uuidgen>
+       export VULTI_TEAM=<team id> VULTI_ANDROID_ID=org.vulti.blood
+       export VULTI_CHROME_ID=<from step B2, or - > VULTI_EDGE_ID=<from step B2, or - > VULTI_WINDOWS_UPGRADE_CODE=<a GUID, made once: uuidgen>
 
 No key, password or profile is ever given to a build; signing takes the finished, unsigned package.
 
@@ -38,8 +38,8 @@ Have: accounts at the Chrome Web Store, Microsoft Partner Center (Edge Add-ons),
    from the Vulti app on this computer"; permissions `nativeMessaging`, `activeTab`, `scripting`, `storage`, each
    used; the `https://*/*` host permission needs the written justification from the released extension's store
    notes; remote code: none; data collected: none.
-4. Publish only after the desktop apps that name these ids are out. *Open: the app's host file allows only the id of
-   the copy in its bundle today (`blood/ui_app/core/extension.blood:89`); the store ids must be added there.*
+4. Publish only after the desktop apps built with these ids are out: the app's host file allows the copy in its
+   bundle and these two ids, no other. The Firefox id is the app's own constant (`vulti-blood@vulti.app`).
 
 ## L. Linux (.deb and .rpm, as the released app offers; no store)
 
