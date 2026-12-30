@@ -15,8 +15,9 @@ ROOT = HERE.parent.parent
 REF = sys.argv[sys.argv.index("--ref") + 1] if "--ref" in sys.argv else "origin/main"
 PLATFORMS = {"mac": "Mac", "ios": "iPhone", "watch": "Apple Watch", "android": "Android", "wear": "Wear", "windows": "Windows",
              "linux": "Linux", "safari": "Safari ext.", "chrome": "Chrome ext.", "edge": "Edge ext.", "firefox": "Firefox ext.",
-             "web": "Web demo"}
-ITEMS = {"F": "Features of the releases to 26.9", "U": "Vault moves across and back, mixed devices sync, side by side nothing fights (decision 73)", "S": "Secrets, Lock, decoy, no dumps",
+             "wasm": "Wasm app"}
+ITEMS = {"F": "Features of the releases to 26.9", "U": "Moves across and back, mixed devices sync, side by side nothing fights (decision 73; ships first)",
+         "I": "Upgrade in place of the released app, its store read where it lies (decision 74)", "S": "Secrets, Lock, decoy, no dumps",
          "T": "No stand-in or test door", "C": "Core = Rust, building compiler", "P": "Speed and size", "L": "Look as the Mac app",
          "M": "Massive testing", "H": "Real hardware", "R": "Store rules", "D": "Docs, clean build",
          "E": "Release build: one command, reproducible, no test door, one file of versions, owner's steps written",

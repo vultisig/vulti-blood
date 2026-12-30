@@ -23,7 +23,7 @@ COLS = ["built", "linux", "mac", "looks", "faster"]
 HEAD = {"built": "Built", "linux": "Tested on Linux", "mac": "Run on a Mac / device", "looks": "Looks right (see key)",
         "faster": "Faster than the released app"}
 PLATFORMS = {"mac": "Mac app", "ios": "iOS app", "android": "Android app", "watch": "Apple Watch app", "wear": "Wear OS app",
-             "safari": "Safari extension", "autofill": "AutoFill", "chrome": "Chrome extension", "web": "Web demo",
+             "safari": "Safari extension", "autofill": "AutoFill", "chrome": "Chrome extension", "wasm": "Wasm app",
              "linux": "Linux desktop", "windows": "Windows desktop"}
 RANK = {"no": 0, "part": 1, "yes": 2}
 # Rows of the Mac's list that are not owed on the Mac.
@@ -104,15 +104,16 @@ for i, l in enumerate(lines(PLAN)):
         n = int(m[1] or m[2])
         claims.setdefault(("mac", str(n), "built"), []).append((part, PLAN, *commit(PLAN, i), ""))
 
-# The web demo's own table of the 221 (made by web-demo/rows.py): its built and tested-on-Linux columns.
-DEMO = "reports/web/demo.md"
+# The wasm app's own table of the 221 (made by web-demo/rows.py): its built and tested-on-Linux columns.
+# Decision 75 renames web to wasm; the page is read under either name.
+DEMO = "reports/wasm/demo.md" if lines("reports/wasm/demo.md") else "reports/web/demo.md"
 for i, l in enumerate(lines(DEMO)):
     if m := re.match(r"^\| (\d+) \| .*? \| (works|works, not walked|stand-in|stand-in, not walked|not possible|not in the app) \| ", l):
         state, at = m[2], commit(DEMO, i)
         built = "yes" if state.startswith("works") else "part" if state.startswith("stand-in") else "no"
-        claims.setdefault(("web", m[1], "built"), []).append((built, DEMO, *at, state))
+        claims.setdefault(("wasm", m[1], "built"), []).append((built, DEMO, *at, state))
         if state in ("works", "stand-in"):
-            claims.setdefault(("web", m[1], "linux"), []).append(("yes" if state == "works" else "part", DEMO, *at, "walked"))
+            claims.setdefault(("wasm", m[1], "linux"), []).append(("yes" if state == "works" else "part", DEMO, *at, "walked"))
 
 for plat, row, col, value, path, anchor, note in (r[:7] for r in inputs("evidence.tsv", 7)):
     assert plat in PLATFORMS and col in COLS and value in RANK, (plat, row, col, value)
@@ -158,8 +159,8 @@ def rows_of(plat):
             yield str(n), name, "n/a: " + MAC_NA[n] if n in MAC_NA else "yes"
     else:
         for n, (name, _) in features.items():
-            # The web demo is ours, no released app: it is held against the whole list.
-            if plat == "web":
+            # The wasm app is ours, no released app: it is held against the whole list.
+            if plat == "wasm":
                 yield str(n), name, "demo"
             elif (plat, n) in presence:
                 yield str(n), name, presence[(plat, n)][0]
@@ -200,7 +201,7 @@ with old.open("w") as f:
 
 main = git("log", "-1", "--format=%h (%cI)", REF, "--", ".", *OWN).strip()
 seen = (HERE / "seen").read_text().strip() if (HERE / "seen").exists() else ""
-unread = git("diff", "--name-only", f"{seen}..{REF}", "--", "reports", "blood/ui_app/tests", "android", "web-demo", *OWN).split() if seen else []
+unread = git("diff", "--name-only", f"{seen}..{REF}", "--", "reports", "blood/ui_app/tests", "android", "web-demo", "wasm", *OWN).split() if seen else []
 
 md = ["# The ledger: how far each platform is", "",
       f"Built by `checks/ledger/build.py` from main {main}; do not edit. Released app: vultisig/vulti `3f6bfc16`. "
@@ -224,7 +225,7 @@ for p, title in PLATFORMS.items():
         q = sum(r[3][c][0] == "part" for r in rows)
         cells.append(f"{y}" + (f" (+{q})" if q else ""))
     md.append(f"| {title} | {len(rows)} | " + " | ".join(cells) + f" | {sum(map(full, rows))} |")
-md += ["", "The web demo is held against the whole list (it is no released app).", "", "## The ten rows furthest from done", ""]
+md += ["", "The wasm app is held against the whole list (it is no released app).", "", "## The ten rows furthest from done", ""]
 for p, title in PLATFORMS.items():
     rows = sorted(scoped(p), key=score)
     if not rows:

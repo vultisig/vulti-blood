@@ -1544,7 +1544,7 @@ linux	140	built	part	reports/review-2026-12-30/ui-app.md	**The disk tells the va
 linux	215	built	part	reports/review-2026-12-30/ui-app.md	`screens/d_help.blood`, `has_help`: the decoy shows again every (?) that the locked home no longer has. The new `main/help-done.js	decoy shows again the (?) that the home no longer has
 linux	53	built	part	reports/review-2026-12-30/ui-app.md	`list_keys_tests`: Shift+F10 on the last visible row opens no menu. A new test that does not pass where it was written for.	Shift+F10 on the last visible row opens no menu
 linux	11	built	part	reports/review-2026-12-30/ui-app.md	`own_keys_tests`: under the line on a lost key the home's last line is out of sight, 757 of 700 points down.	under the lost-key line the home's last line is out of sight
-web	215	built	part	reports/review-2026-12-30/ui-app.md	`screens/d_help.blood`, `has_help`: the decoy shows again every (?) that the locked home no longer has. The new `main/help-done.js	shared screens: decoy shows the (?) again; not tried in the demo
+wasm	215	built	part	reports/review-2026-12-30/ui-app.md	`screens/d_help.blood`, `has_help`: the decoy shows again every (?) that the locked home no longer has. The new `main/help-done.js	shared screens: decoy shows the (?) again; not tried in the demo
 mac	11	linux	part	reports/review-2026-12-30/ui-app.md	`own_keys_tests`: under the line on a lost key the home's last line is out of sight, 757 of 700 points down.	the cited test fails
 mac	37	linux	part	reports/review-2026-12-30/ui-app.md	Five name "Clear" lying 44 points over the Get field: `fits_tests` part 1, two in `locked_tests`, two in `with_me_tests`. The text	both with_me tests fail: "Clear" lies over the Get field
 mac	43	linux	part	reports/review-2026-12-30/ui-app.md	Five name "Clear" lying 44 points over the Get field: `fits_tests` part 1, two in `locked_tests`, two in `with_me_tests`. The text	both with_me tests fail: "Clear" lies over the Get field
@@ -1556,7 +1556,7 @@ mac	171	linux	part	reports/review-2026-12-30/ui-app.md	Five name "Clear" lying 4
 ios	214	built	no	reports/review-2026-12-30/net.md	**1. The app has no iroh, and the new layers do not join up to one.** READ, by search over the whole tree.	no iroh in any app
 linux	214	built	no	reports/review-2026-12-30/net.md	**1. The app has no iroh, and the new layers do not join up to one.** READ, by search over the whole tree.	no iroh in any app
 windows	214	built	no	reports/review-2026-12-30/net.md	**1. The app has no iroh, and the new layers do not join up to one.** READ, by search over the whole tree.	no iroh in any app
-web	214	built	no	reports/review-2026-12-30/net.md	**1. The app has no iroh, and the new layers do not join up to one.** READ, by search over the whole tree.	no iroh in any app
+wasm	214	built	no	reports/review-2026-12-30/net.md	**1. The app has no iroh, and the new layers do not join up to one.** READ, by search over the whole tree.	no iroh in any app
 ios	23	linux	part	ios/ui_shell/entry_tests.blood	test "in the background a job goes on and the vault's lock is asked for once" {	background lock only, stood-in host; idle time not asserted
 ios	99	linux	part	ios/ui_shell/check/document_tests.blood	test "the document worker reads only a regular file within the supplied limit" {	file reader only; Files sheet stood in
 ios	105	linux	part	ios/ui_shell/check/photos_tests.blood	test "photo load preserves asynchronous arrival and ignores duplicate completion" {	provider results only; native picker stood in

@@ -8,7 +8,7 @@ android	F	red	reports/android/ui-plan.md	| Passkeys for browsers (Credential Man
 windows	F	red	reports/windows/needs-windows.md	#	rows owed; see reports/ledger.md
 linux	F	red	reports/linux/plan.md	**Owed in the app:** TPM keys	owed: TPM keys, identity in the keyring, photos of codes, camera, PDF, browser registration
 safari,chrome,edge,firefox	F	red	reports/ext/report.md	#	extension rows are part, none fully evidenced (reports/ledger.md)
-web	F	red	reports/web/demo.md	| works: **110** | works, not walked: **48** | stand-in: **37**	110 work, 48 unwalked, 63 stand-in or missing of 221
+wasm	F	red	reports/web/demo.md	| works: **110** | works, not walked: **48** | stand-in: **37**	110 work, 48 unwalked, 63 stand-in or missing of 221
 all	U	unknown	reports/decisions.md	## 67. The bar is the released apps, not the pin alone	STALE: the upgrade session's runs of 28 December (470,819 values, per the coordinator) are on no branch here; it reruns them now
 mac,ios	U	unknown	reports/review-2026-12-30/ui-app.md	whether a released device still pairs	the reviewer did not check that a released device still pairs
 mac,ios,android,windows,linux	S	red	reports/review-2026-12-30/secure.md	**S1. The disk says which vault was open, twice. Regression, shown, mended on a branch.**	the disk tells the vault from its decoy; mend on vulti-wip/review-secure
@@ -18,11 +18,11 @@ windows	S	red	reports/review-2026-12-30/secure.md	**S3. Windows: a picture with 
 ios	S	red	reports/review-2026-12-30/secure.md	**S4. iPhone: what is exported lies in `tmp` in the clear	exports lie in tmp in the clear while Files is open
 android	S	red	reports/review-2026-12-30/secure.md	**S6. Android: with a system picker open the vault is not locked.	not locked while a system picker is open
 linux	S	red	reports/review-2026-12-30/secure.md	**S7. A crash can write the open vault to disk on Linux.	a crash can write the open vault to disk
-web	S	red	reports/web/demo.md	nothing is claimed for constant time or for wiping in a browser	no wiping or constant time claimed in a browser
+wasm	S	red	reports/web/demo.md	nothing is claimed for constant time or for wiping in a browser	no wiping or constant time claimed in a browser
 android,linux,windows	T	red	reports/review-2026-12-30/secure.md	**S8. The network identity is a plain file on Android, Linux and Windows.	network identity is a stand-in plain file
 ios	T	red	reports/review-2026-12-30/apple-docs.md	### 2. The app for a physical iPhone is not source on main	main builds with stand-in software keys; scripted mode in entry.blood
 mac	T	unknown	reports/review-2026-12-30/secure.md	**S11. The build that may be photographed is told by its name alone.	a screenshot build is told by its name; no sweep of a shipped build for test doors
-mac,ios,watch,android,wear,windows,linux,safari,chrome,edge,firefox,web	C	unknown	reports/review-2026-12-30/core.md	**The apps ship by 0.0.25; nothing here was tested on it.**	7,120,312 cases 0 wrong, but on 0.0.22; the apps build with 0.0.25 (0.0.27 ordered)
+mac,ios,watch,android,wear,windows,linux,safari,chrome,edge,firefox,wasm	C	unknown	reports/review-2026-12-30/core.md	**The apps ship by 0.0.25; nothing here was tested on it.**	7,120,312 cases 0 wrong, but on 0.0.22; the apps build with 0.0.25 (0.0.27 ordered)
 mac	P	red	reports/review-2026-12-30/core.md	| `HiddenPicture.hide` | 1.14 | 1.18 |	two calls slower than the Rust (measured on Linux); draw 0.1 to 0.2 ms slower; app not beside the released one
 windows	P	red	reports/windows/speed.md	**89 rows. Blood is faster in 83, the same in 1, slower in 5.	5 of 89 core calls slower than the Rust; app not timed on a PC
 linux	P	unknown	reports/linux/plan.md	the comparison with the released app in time, memory and disk	against the released app nothing measured; packages 7.6 MB against 80.2 MB
@@ -56,4 +56,4 @@ wear	R	red	reports/production/store-rules.md	| Wear OS | part | yes (released) |
 windows	R	red	reports/production/store-rules.md	| Windows | n/a | n/a | no evidence | no |	no third-party notices; Narrator never tried
 linux	R	red	reports/production/store-rules.md	| Linux | n/a | n/a | part | part |	notices part; no screen reader heard (AT-SPI 25/25 scripted)
 safari,chrome,edge,firefox	R	unknown	reports/production/store-rules.md	| Extensions | part (released answers) | part (justifications not here) | no evidence | yes (none inside) |	licences fine; data form and texts part; popup never tried with a reader
-web	R	red	reports/production/store-rules.md	| Web demo | n/a | n/a | part | part |	licence file has one licence only
+wasm	R	red	reports/production/store-rules.md	| Web demo | n/a | n/a | part | part |	licence file has one licence only
