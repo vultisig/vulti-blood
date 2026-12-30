@@ -456,7 +456,8 @@ test "an edit keeps what we do not know and drops an old name; a network shows i
         w.s.path = []
         w.send(.Open { id: "0c05" })
         let preview = seen(mut w)
-        assert w.s.sheet == .None && has(preview, "AXImage Vulti code") && has(preview, "AXStaticText Scan with the camera to join")
+        // Its code, which any camera reads the password from, is not there before it is asked for.
+        assert w.s.sheet == .None && !has(preview, "AXImage Vulti code") && has(preview, "AXButton Show QR")
         assert !preview.contains("made up") && !preview.contains("WIFI:")
         assert w.press("Copy password") == "" && app.screens_tests.holds(w.s.clip,"made up; words")
         assert w.press("Reveal") == "" && app.screens_tests.holds(w.s.seen,"made up; words")
