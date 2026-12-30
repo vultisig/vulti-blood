@@ -2,7 +2,7 @@
 mac,ios,android,windows,linux	F	red	reports/review-2026-12-30/ui-app.md	**New messages between devices and a new QR prefix, `VULTI-RESTORE-1:`**	new messages no release has; nothing new is switched on without the coordinator
 mac	F	red	reports/ui/screens-b.md	| 82, both sides |	behaviour of v26.9 owed (rows 82, 86, 87)
 ios	F	red	reports/review-2026-12-30/apple-docs.md	### 2. The app for a physical iPhone is not source on main	the device app is made by text edits; it is not source on main
-watch	F	red	reports/review-2026-12-30/apple-docs.md	**The watch does not wrap the Blood core in this work.**	the new watch views are fixtures; the core watch is earlier work, unproven on a device
+watch	F	unknown	reports/review-2026-12-30/apple-docs.md	**The watch does not wrap the Blood core in this work.**	the new watch views are fixtures; the core watch is earlier work, unproven on a device
 wear	F	unknown	reports/wear/linux.md	# The watch's core calls on arm64-v8a, on Linux	core calls run; the features row by row are part (reports/ledger.md)
 android	F	red	reports/android/ui-plan.md	| Passkeys for browsers (Credential Manager, Android 14) | **seen**	most rows only part (reports/ledger.md)
 windows	F	red	reports/windows/needs-windows.md	#	rows owed; see reports/ledger.md
@@ -66,3 +66,12 @@ wear	C	unknown	reports/production/watch-wear.md	## On 0.0.27	arm64: 503,836 case
 wear	P	red	reports/production/watch-wear.md	| Speed |	0.47 of the Rust's instructions in all, but 5 small calls over it; no time from a watch
 wear	E	unknown	reports/wear/release.md	# The Wear OS app built from source	one command, same bytes twice (0.0.25); id, name, key are the owner's; no THIRD-PARTY-NOTICES yet; not installed
 wear	V	unknown	reports/production/watch-wear.md	## On 0.0.27	core, engine tests, memory, constant time redone; emulator upgrade and the C layer's wipes not yet
+watch	F	unknown	reports/production/watch-apple.md	| Features of 26.9 |	26.9 engine on Blood: 645 checks 0 wrong on Linux; released SwiftUI; 26.9 never built on a Mac
+watch	U	unknown	reports/production/watch-apple.md	| Upgrade and back |	stored state only, on Linux
+watch	I	unknown	reports/production/watch-apple.md	| Upgrade and back |	on a watch it needs the released app's id and team: the owner's
+watch	S	unknown	reports/production/watch-apple.md	| Secrets |	core searches are the Mac library's; nothing looked for on a watch
+watch	T	unknown	reports/production/watch-apple.md	| No test door in a build for people |	none found by reading; radio stand-in in simulator builds only
+watch	C	unknown	reports/production/watch-apple.md	| Core against the Rust, on the compiler that builds the app |	502,857 cases 0 wrong on 0.0.22; 0.0.27 owed
+watch	P	red	reports/production/watch-apple.md	Over 1.00, three of 16	three of 16 Swift-side calls slower than the Rust; the rest faster; Linux
+watch	H	red	reports/production/watch-apple.md	| Real hardware | **none** |	no real watch has run it
+watch	V	unknown	reports/production/watch-apple.md	| Core against the Rust, on the compiler that builds the app |	0.0.27 owed
