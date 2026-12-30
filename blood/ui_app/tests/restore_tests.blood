@@ -451,6 +451,7 @@ test "backup first: two and three devices scan once each and complete the select
                 assert t.w.s.screen == .Locked && !t.w.s.has_main && t.w.s.incoming.file.is_empty() && !t.w.s.sharing.adding.on()
                 assert provide { app.device.Memory(t.f) } { !app.stored.has_main() && app.device.Disk.names("slots").is_empty() }
             } else if devices == 3 {
+                app.setup_screens_tests.late(t.k)
                 phone.scan(qr, t.f)
                 for _ in 0..24 { t.turn(104); phone.turn(t.f) }
                 // Both devices continue without a second approval or scan.

@@ -120,9 +120,12 @@ test "a new key that the disk refuses: its picture stays up, both are to be kept
             let new = mac.emergency.read_back_for_tests(w.s.alone.picture)?
             w.s.show_picture(app.key_pictures_tests.grey(24))
             for _ in 0..2 { w.s.copy_saved("") }
+            // Two copies were saved meanwhile.
+            app.setup_screens_tests.late(b.keys)
             let left = std.sync.Shared.new_mutex<u64>(0)
             defer std.sync.Shared.release_mutex<u64>(move left)
             provide { app.alone_key_tests.Fills(b.files, left) } { app.system.commit_new_keys(mut w.s)? }
+            app.setup_screens_tests.asked_again(b.keys)
             assert w.s.screen == .EmergencyPicture && w.s.picture.is_some() && app.system.renewing(w.s) && !w.s.open.there()
             assert seen(mut w).contains("Could not save the new key. Keep both pictures.") && w.press("Next") == ""
             assert w.s.screen == (app.Screen.CheckKey { code: false })
