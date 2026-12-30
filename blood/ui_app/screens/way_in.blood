@@ -366,10 +366,7 @@ fn found_card(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink) 
         if f.kind == item.WIFI {
             app.look.card_rule(mut v, "qrline", c)
             v.col("qrbox", ui.Box { pad: ui.Insets.xy(18.0, 0.0) }) { mut v =>
-                if s.wifi_of("") is .Some(it) {
-                    inline_wifi(s,mut v,it,"",s.wide(480.0)-36.0,c)
-                    wipe_item(move it)
-                }
+                do_row(s, mut v, "qr", "qrcode", s.t("Show QR"), app.look.BODY, c, .Items { msg: .ShowFound })
                 draw_join(s,mut v,"",c)
             }
         }
@@ -378,10 +375,11 @@ fn found_card(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink) 
 
 /// `Items.lastFour`: "" for a number too short to be a card's.
 fn last_four(number: str) -> str {
-    let d = ""
-    defer std.text.zeroize(mut d)
-    for i in 0..number.len() { if number.byte(i) >= '0' && number.byte(i) <= '9' { d.push(number[i..i + 1]) } }
-    if d.len() < 8 { "" } else { d[d.len() - 4..].clone() }
+    // No copy of the others: a text that grows leaves its old block behind.
+    let (last, n): ([u8; 4], u64) = ([0; 4], 0)
+    defer std.mem.volatile_zero_slice(mut last)
+    for i in 0..number.len() { let b = number.byte(i); if b >= '0' && b <= '9' { last = [last[1], last[2], last[3], b]; n += 1 } }
+    if n < 8 { "" } else { std.text.from_utf8_lossy(last) }
 }
 
 /// What an item's form calls a field.

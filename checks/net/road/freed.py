@@ -3,6 +3,7 @@ ROAD: build.sh with ROAD_SYMBOLS=1. A wipe that overwrites a silent copy leaves 
 buffers for packets are freed as they are, and what the app sends is sealed by itself before it comes here. The looking is done by the secure session's
 blood/ui_secure/freed.c and freed.py. A host and a guest, by tailcat; the host is watched, then the guest. What the program around the road frees itself (`road_check`) is told apart.
 Test keys, made here. Not seen: registers, stacks, blocks that are never freed, and what the C library of the system frees."""
+import base64
 import json
 import os
 import pathlib
@@ -26,6 +27,7 @@ open("freed-here.c", "w").write(src)
 subprocess.run(["clang", "-std=c2x", "-O2", "-shared", "-fPIC", "freed-here.c", "-o", "freed.so", "-ldl"], check=True)
 FRAME = "a-frame-that-nobody-may-find-7Q"
 KEY, PSK = bytes(range(0x40, 0x5f)) + b"\x41", bytes(range(0xa1, 0xc1))
+FAR = bytes(range(0x21, 0x41))
 KEY = bytes([KEY[0] & 248]) + KEY[1:31] + bytes([(KEY[31] & 127) | 64])
 json.dump({"private_key": "privkey:" + KEY.hex(), "preshared_key": "psk:" + PSK.hex()}, open("identity", "w"))
 port = relay["derp_tls_port"]
@@ -35,7 +37,7 @@ roots = os.environ["SSL_CERT_FILE"]
 
 class One:
     def __init__(self, name, identity, more):
-        self.p = subprocess.Popen([road, name, "_vbfreed._tcp", "0", identity, "area.json", roots, "t"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={**os.environ, **more})
+        self.p = subprocess.Popen([road, name, "_vbfreed._tcp", "0", identity, "area.json", roots, "ti"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={**os.environ, "ROAD_IROH_KEY": base64.b64encode(FAR).decode(), **more})
         self.p.stdout.readline()
 
     def __call__(self, line):
@@ -66,7 +68,7 @@ def play(host, guest):
 
 
 address, bad = play({}, {})
-WORDS = {"the private key": KEY, "its hex": KEY.hex().encode(), "the shared key": PSK, "its hex, too": PSK.hex().encode(), "the address": address.encode()[-40:], "a frame": FRAME.encode()}
+WORDS = {"the private key": KEY, "its hex": KEY.hex().encode(), "the shared key": PSK, "its hex, too": PSK.hex().encode(), "iroh's key": FAR, "iroh's key as text": base64.b64encode(FAR), "the address": address.encode()[-40:], "a frame": FRAME.encode()}
 total = 0
 for what in sys.argv[3:] or WORDS:
     for who in ("host", "guest"):

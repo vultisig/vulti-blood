@@ -98,6 +98,8 @@ test "linked attachment repair via Inbox with one or both vaults locked" {
         assert has_blob(t.b, id) && !has_blob(t.b, unrelated)
         assert read(t.a, "blobs/$id") == read(t.b, "blobs/$id")
         assert !t.b.w.s.open.there() && t.b.w.s.file_progress().is_none()
+        // Which files the vault has is told by nothing on the disk: it would tell a decoy.
+        for o in ["main/file-ids"] { assert provide { app.device.Memory(t.a.f) } { app.device.Disk.read(o) }.is_none() && provide { app.device.Memory(t.b.f) } { app.device.Disk.read(o) }.is_none() }
         app.adding_tests.lock(mut t.a, t.wire)
         t.pass(2)
         t.meet("Mac A", "Phone C")
@@ -106,6 +108,36 @@ test "linked attachment repair via Inbox with one or both vaults locked" {
         assert has_blob(t.c, id) && !has_blob(t.c, unrelated)
         assert read(t.c, "blobs/$id") == read(t.a, "blobs/$id")
         assert !t.c.w.s.pairing_display() && !t.a.w.s.pairing_display()
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
+}
+
+@timeout(ms: 120000)
+test "an open decoy says nothing of the files that the vault's devices send one another" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.made()?
+        provide { app.device.Memory(t.a.f) } {
+            for i in 0..2 {
+                let e = login("", "")?
+                e.password = ""
+                e.file = .Some(app.blobs.seal(Vec.filled<u8>(1400000, 42 + i.to_u8()), "f$i.bin", "application/octet-stream")?)
+                t.a.w.s.open.save(e, T0 + 1 + i)?
+            }
+        }
+        t.a.w.s.fill()
+        app.adding_tests.lock(mut t.b, t.wire)
+        app.adding_tests.lock(mut t.c, t.wire)
+        assert app.refresh_tests.unlock_as("some other name", mut t.b, mut t.c, true, t.wire) == "unlocked unlocked"
+        assert t.b.w.s.open.stored.decoy
+        t.meet("Mac A", "Phone B")
+        let moved = false
+        for _ in 0..30 {
+            t.pass(1)
+            moved = moved || t.b.w.s.sharing.auto.runs.any({ r => !r.files.settled() || !r.going.is_empty() })
+            assert t.b.w.s.file_progress().is_none() && !app.auto.moving_files(t.b.w.s)
+        }
+        // They came all the same: else the test shows nothing.
+        assert moved
         t.end()
     } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
 }

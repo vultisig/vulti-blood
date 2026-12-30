@@ -59,13 +59,13 @@ test "app handles exchange synthetic messages through UDP loopback and server ow
             assert sender != 0 && iroh_node.app_is_direct(left, sender)
             iroh_node.app_end(left, token)
             assert iroh_node.app_write(left, sender, [1u8, 2, 3])
-            iroh_node.app_finish(left, sender)
+            iroh_node.app_finish(left, sender, 0)
             assert source.output(mut client, ap.next_work(8, 0)) == .Progress
             assert source.output(mut client, ap.next_work(8, 0)) == .Finished
             let request = tx.client(mut client, 0)?
-            assert request.woke && request.sent == 1 && !request.socket_error && request.fault.is_none()
+            assert request.woke && request.sent == 1 && !request.socket_error && request.lost == 0
             let incoming = rx.server(mut server, 2_000_000_000)?
-            assert incoming.received == 1 && incoming.events && incoming.fault.is_none()
+            assert incoming.received == 1 && incoming.events && incoming.lost == 0
             let .Some((id, open)) = server.event() else { assert false; return }
             assert sink.opened(mut server, b, .Sync, id, open, true).is_some()
             let recipient = iroh_node.app_accept(right, bh, 1)
@@ -78,13 +78,13 @@ test "app handles exchange synthetic messages through UDP loopback and server ow
             assert iroh_node.app_read(right, recipient, mut data) == 0
 
             assert iroh_node.app_write(right, recipient, [4u8, 5])
-            iroh_node.app_finish(right, recipient)
+            iroh_node.app_finish(right, recipient, 0)
             assert sink.dispatch(mut server, bp.next_work(8, 0)) == .Some(.Progress)
             assert sink.dispatch(mut server, bp.next_work(8, 0)) == .Some(.Finished)
             let response = rx.server(mut server, 0)?
-            assert response.woke && response.sent == 1 && !response.socket_error && response.fault.is_none()
+            assert response.woke && response.sent == 1 && !response.socket_error && response.lost == 0
             let incoming_reply = tx.client(mut client, 2_000_000_000)?
-            assert incoming_reply.received == 1 && incoming_reply.events && incoming_reply.fault.is_none()
+            assert incoming_reply.received == 1 && incoming_reply.events && incoming_reply.lost == 0
             let .Some(reply) = client.event() else { assert false; return }
             assert source.event(mut client, reply) && source.input(mut client, 8) == .Finished
             assert iroh_node.app_read(left, sender, mut data) == 2 && data[0] == 4 && data[1] == 5

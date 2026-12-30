@@ -83,7 +83,7 @@ public final class Main extends Activity {
 
     @Override protected void onStart() { super.onStart(); shown = true; Phone.tell(Phone.SHOWN); deliver(); }
 
-    /** Leaving the app locks the vault, as the app does; Blood knows what it is in the middle of. */
+    /** Leaving the app locks the vault, as the app does; Blood knows what it is in the middle of. Under a picker or a question of Android's that the app itself opened it does not, but the idle timer runs on. */
     @Override protected void onStop() {
         shown = false;
         displayTurn++;

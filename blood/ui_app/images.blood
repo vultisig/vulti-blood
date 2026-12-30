@@ -10,7 +10,14 @@ pub enum Seeking { Code, Pixels, Own, Png { name: str }, Photo }
 const PICTURE_SIDE: u64 = 4096
 const NO_KEY: str = "no key in this picture"
 
-fn App.forget_image(mut s: App) { s.looked.zeroize(); s.looked = [] }
+/// What the system is still asked of it goes too: a late answer would be heard for an image that is not there.
+fn App.forget_image(mut s: App) {
+    s.looked.zeroize()
+    s.looked = []
+    let late: Vec<u64> = []
+    for a in s.asks { if a.wanted is .Some(w) { if w is .Way { wanted } { if wanted is .Code || wanted is .Pixels || wanted is .Own { late.push(a.n) } } } }
+    for n in late { s.unask(n) }
+}
 
 fn look_at(mut s: App, move bytes: Vec<u8>) {
     s.forget_image()

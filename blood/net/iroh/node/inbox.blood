@@ -35,3 +35,5 @@ pub fn Inbox.poll_read(mut inbox: Inbox, id: Ticket, limit: u64) -> Received {
     }
     if inbox.queue.room(id).is_some() { .Pending } else { .Closed }
 }
+
+fn Inbox.cut(mut inbox: Inbox, id: Ticket) -> bool { inbox.queue.sever(id, true) }

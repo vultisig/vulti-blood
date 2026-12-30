@@ -12,7 +12,7 @@ pub linear struct Driver {
 }
 
 /// Several causes can coincide. Always drain owner events and check
-/// application work after a turn. A fault or socket error is terminal.
+/// application work after a turn. A socket error is terminal; `lost` datagrams are not.
 /// An idle timeout returns control to the caller without closing the port.
 pub struct Turn {
     pub sent: u64 = 0
@@ -23,12 +23,14 @@ pub struct Turn {
     pub writable: bool = false
     pub interrupted: bool = false
     pub socket_error: bool = false
-    pub fault: Option<Status> = .None
+    /// Datagrams the system would not send or give, and the last reason, for a log.
+    pub lost: u64 = 0
+    pub why: Option<std.sys.IoError> = .None
 }
 
 pub fn Turn.idle(t: Turn) -> bool {
     t.sent == 0 && t.received == 0 && !t.events && !t.woke && !t.expired &&
-        !t.writable && !t.interrupted && !t.socket_error && t.fault.is_none()
+        !t.writable && !t.interrupted && !t.socket_error && t.lost == 0
 }
 
 pub fn Driver.bind(address: std.sys.SocketAddr) -> Driver needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
@@ -68,13 +70,18 @@ priv fn Driver.watch_write(mut d: Driver, blocked: bool) needs { std.sys.Poll } 
 fn Driver.after_send(mut d: Driver, mut turn: Turn, move result: Transfer) needs { std.sys.Poll } fails { std.sys.IoError } {
     turn.sent = result.count
     if result.count > 0 { d.serviced = .None }
+    turn.note(result)
     if result.status is .WouldBlock { d.watch_write(true)? }
-    else if result.status is .Failed { .. } || result.status is .ShortWrite { turn.fault = .Some(result.status) }
 }
 
 priv fn Turn.after_read(mut turn: Turn, move result: Transfer) {
     turn.received = result.count
-    if result.status is .Failed { .. } { turn.fault = .Some(result.status) }
+    turn.note(result)
+}
+
+priv fn Turn.note(mut turn: Turn, result: Transfer) {
+    turn.lost += result.lost
+    if result.why is .Some(_) { turn.why = result.why.clone() }
 }
 
 priv fn Driver.alarm(mut d: Driver, deadline: Option<std.time.Instant>) -> Option<u64> {
@@ -106,7 +113,7 @@ priv fn Driver.wait(mut d: Driver, mut turn: Turn, deadline: Option<std.time.Ins
 
 priv fn Driver.expiry(mut d: Driver, mut turn: Turn, deadline: Option<std.time.Instant>) -> Option<std.time.Instant> needs { std.sys.Clock } {
     if turn.received > 0 { d.serviced = .None }
-    if turn.events || turn.socket_error || turn.fault.is_some() { return .None }
+    if turn.events || turn.socket_error { return .None }
     let .Some(due) = d.alarm(deadline) else { return .None }
     let at = std.time.Instant { ns: std.sys.Clock.now() }
     if due > at.ns { return .None }
@@ -125,7 +132,7 @@ pub fn Driver.client(mut d: Driver, mut owner: bquic.Connection, timeout_ns: u64
         d.after_send(mut turn, move result)?
     }
     turn.events = owner.has_events()
-    if turn.events || turn.fault.is_some() { return turn }
+    if turn.events { return turn }
     if d.wait(mut turn, owner.deadline(), start, timeout_ns)? {
         turn.after_read(d.port.receive_client(mut owner))
     }
@@ -147,7 +154,7 @@ pub fn Driver.server(mut d: Driver, mut owner: bquic.Endpoint, timeout_ns: u64) 
         d.after_send(mut turn, move result)?
     }
     turn.events = owner.has_events()
-    if turn.events || turn.fault.is_some() { return turn }
+    if turn.events { return turn }
     if d.wait(mut turn, owner.deadline(), start, timeout_ns)? {
         turn.after_read(d.port.receive_server(mut owner))
     }

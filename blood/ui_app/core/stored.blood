@@ -570,7 +570,14 @@ pub fn Stored.is_main(s: Stored) -> bool needs { app.device.Disk } fails { app.c
 /// without its name, so EVERY slot goes, whichever vault's, with the main vault's files, what waits for it, what Get finds and
 /// all files. New fillers are made, as on a device that never had a vault. The device's keys stay. It fails when a vault is still
 /// there afterwards, so that nobody is told it is gone.
+/// In the slots' lock: a round of another program's (AutoFill's save) that has read them already would put one back.
 pub fn remove_all() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let done: Result<(), app.call.Fault> = .Err(unwritten())
+    app.device.Disk.alone(WRITING) { done = try all_held() }
+    if move done is .Err(e) { fail move e }
+}
+
+fn all_held() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let before = app.device.Disk.names("slots")
     // What needs no name and shows a vault first: a disk that fails half way has less of it left.
     for n in before { app.device.Disk.remove("slots/$n") }

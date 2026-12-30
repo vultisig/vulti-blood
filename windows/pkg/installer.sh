@@ -19,5 +19,6 @@ if [ -n "${WORDS:-}" ]; then
     python3 "$here/../../blood/i18n/pack.py" "$WORDS" "$w/words.pack"
     tables=-DPACKED_WORDS
 fi
+notices=$here/../../THIRD-PARTY-NOTICES.md; if [ -s "$notices" ]; then cp "$notices" "$w/"; tables="$tables -DNOTICES"; else echo "no THIRD-PARTY-NOTICES.md: this installer is not for people" >&2; fi
 arm=$(python3 "$here/machines.py" "$w")
 makensis -V2 -NOCD $arm $tables "-DFROM=$w" "-DICON=$w/vulti.ico" "-DOUT=$out" "-DVERSION=$v" "$here/installer.nsi"; ls -l "$out"

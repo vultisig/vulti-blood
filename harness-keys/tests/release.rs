@@ -15,6 +15,9 @@ fn nm(path: &PathBuf, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
+/// Mach-O symbols carry a leading underscore, ELF ones do not.
+const U: &str = if cfg!(target_os = "macos") { "_" } else { "" };
+
 fn contains(hay: &[u8], needle: &[u8]) -> bool {
     hay.windows(needle.len()).any(|w| w == needle)
 }
@@ -27,8 +30,8 @@ fn the_release_library_has_no_test_mode() {
         let mut v: Vec<String> = nm(p, &["-g"])
             .lines()
             .filter_map(|l| l.split_whitespace().collect::<Vec<_>>().try_into().ok())
-            .filter(|[_, kind, name]: &[&str; 3]| *kind == "T" && name.starts_with("_vk"))
-            .map(|[_, _, name]| name[1..].to_string())
+            .filter(|[_, kind, name]: &[&str; 3]| *kind == "T" && name.starts_with(&format!("{U}vk")))
+            .map(|[_, _, name]| name[U.len()..].to_string())
             .collect();
         v.sort();
         v
@@ -52,10 +55,20 @@ fn the_release_library_has_no_test_mode() {
     assert!(contains(&std::fs::read(&test).unwrap(), b"vkt_"), "the search finds it where it is");
     // Random bytes: getentropy, and no other generator of the C library.
     let undefined = nm(&release, &["-u"]);
-    let names: Vec<&str> = undefined.lines().map(str::trim).collect();
-    assert!(names.contains(&"_getentropy"));
-    for other in ["_arc4random", "_arc4random_buf", "_rand", "_random", "_srand", "_srandom", "_drand48", "_SecRandomCopyBytes", "_CCRandomGenerateBytes", "_open", "_read"] {
-        assert!(!names.contains(&other), "the release library imports {other}");
+    let names: Vec<&str> = undefined.lines().map(|l| l.trim().trim_start_matches("U ")).collect();
+    assert!(names.contains(&&*format!("{U}getentropy")));
+    for other in ["arc4random", "arc4random_buf", "rand", "random", "srand", "srandom", "drand48", "SecRandomCopyBytes", "CCRandomGenerateBytes", "getrandom"] {
+        assert!(!names.contains(&&*format!("{U}{other}")), "the release library imports {other}");
+    }
+    // On Linux Blood's runtime itself imports open and read (it reads
+    // /proc/self/maps, exe and environ), so there the check is that no
+    // device is named; on the Mac, that neither is imported at all.
+    if cfg!(target_os = "macos") {
+        for other in ["_open", "_read"] {
+            assert!(!names.contains(&other), "the release library imports {other}");
+        }
+    } else {
+        assert!(!contains(&std::fs::read(&release).unwrap(), b"/dev/"), "the release library names a device");
     }
     println!("release library: {} exports, none of test mode; imports getentropy and no other random source", r.len());
 }

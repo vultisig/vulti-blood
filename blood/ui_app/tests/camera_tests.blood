@@ -178,6 +178,8 @@ test "the camera's sheet lies well in every window, with its picture, without on
             w.s.items.eye.passkey = false
             app.layout.size(mut w, 1000.0, 700.0)
             let (big, _) = slot(w)
+            // A screen reader has the sheet and nothing of the form under it.
+            if form < 2 { assert w.find("Choose image").is_some() && w.find("Save").is_none() }
             // The Mac's view may lie over all that is drawn: the note is beside it, and it is away while a member's ask is up.
             w.s.items.eye.passkey = true
             app.layout.size(mut w, 1000.0, 700.0)

@@ -17,14 +17,31 @@ pub fn Canvas.new() -> Canvas needs { page.Page } {
     c
 }
 
+/// The answer to the app's own `v.measure_text` (blood/ui/demo_measure.blood): the width the canvas has for it. The toolkit keeps what it was told.
+layer PageWidths: ui.CanvasWidths needs { page.Page } {
+    fn width(text: [u8], size_pt: f32, face: u8) -> f32 {
+        let (w, i) = (0.0f32, 0u64)
+        let f = if face.to_u64() < FACES { face.to_u32() } else { 0 }
+        while i < text.len() {
+            let (c, n) = scalar_at(text, i)
+            w += ems(c, |x: u64| page.Page.advance(f, x.to_u32()))
+            i += n
+        }
+        w * size_pt
+    }
+}
+
 /// A character that was not asked for: as wide as the font is high where it is written so (from Hangul on), else as an "n".
 fn Canvas.wide(c: Canvas, font: ui.Font, scalar: u32) -> f32 {
     let f = if font.face.to_u64() < FACES { font.face.to_u64() } else { 0 }
-    let one = if scalar.to_u64() < KNOWN { c.at[f * KNOWN + scalar.to_u64()] }
-        else if scalar == 0x2019 || scalar == 0x2018 { c.at[f * KNOWN + 39] }
-        else if scalar == 0x2026 || (scalar >= 0x1100 && scalar < 0x1200) || scalar >= 0x2E80 || scalar == 0x2014 { 1.0 }
-        else { c.at[f * KNOWN + 110] }
-    one * font.effective_scale() * 13.0 + font.letter_spacing
+    ems(scalar, |x: u64| c.at[f * KNOWN + x]) * font.effective_scale() * 13.0 + font.letter_spacing
+}
+
+fn ems(scalar: u32, known: |u64| -> f32) -> f32 {
+    if scalar.to_u64() < KNOWN { known(scalar.to_u64()) }
+    else if scalar == 0x2019 || scalar == 0x2018 { known(39) }
+    else if scalar == 0x2026 || (scalar >= 0x1100 && scalar < 0x1200) || scalar >= 0x2E80 || scalar == 0x2014 { 1.0 }
+    else { known(110) }
 }
 
 fn line_width(m: Canvas, font: ui.Font, bytes: [u8]) -> f32 {

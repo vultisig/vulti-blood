@@ -34,7 +34,6 @@ static JNIEnv *env_of(void) {
 
 // From Phone.java to Blood (sheet_host.blood), on a thread that is not the main one. The copy of `a` here is wiped.
 extern int32_t blood_last_trap_code(void);
-extern const char *blood_last_trap_msg(void);
 extern uint64_t vulti_phone_call(uint32_t what, uint64_t n, const uint8_t *a, uint64_t an);
 static jlong blood(JNIEnv *env, jclass unused, jint what, jlong n, jbyteArray a) {
     (void)unused;
@@ -45,8 +44,10 @@ static jlong blood(JNIEnv *env, jclass unused, jint what, jlong n, jbyteArray a)
     uint64_t r = vulti_phone_call((uint32_t)what, (uint64_t)n, b, (uint64_t)len);
     wipe(b, (uint64_t)len);
     free(b);
-    // A trap ends the call and not the app: 0 is its answer, and what it was is said as the toolkit's host says it.
-    if (blood_last_trap_code()) { const char *m = blood_last_trap_msg(); __android_log_print(ANDROID_LOG_ERROR, "Vulti", "%s", m ? m : "trap"); }
+    // A trap ends the call and not the app: 0 is its answer. Its kind alone goes to the log (decision 63): its text has values in it, such as an index
+    // that was made from a secret.
+    int32_t kind = blood_last_trap_code();
+    if (kind) __android_log_print(ANDROID_LOG_ERROR, "Vulti", "trap %d", (int)kind);
     return (jlong)r;
 }
 

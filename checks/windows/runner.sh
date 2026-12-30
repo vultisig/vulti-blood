@@ -27,7 +27,15 @@ fault) bad=0; D=$(cygpath -u "$LOCALAPPDATA")/CrashDumps Q=$(cygpath -u "$ALLUSE
     # This machine is told to keep a dump of every program that fails; the control shows that it does.
     MSYS2_ARG_CONV_EXCL='*' reg add "$k" /v DumpType /t REG_DWORD /d 2 /f > /dev/null; there() { find "$D" "$Q" "$U" -iname "*$1.exe*" 2>/dev/null | wc -l; }
     for x in n u a; do for e in fault-control fault; do b=$(there $e); r=$("$p/$e.exe" "!$x" 2>&1 | tr -d "\r"); for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do [ "$(there $e)" = "$b" ] || break; sleep 1; done; n=$(($(there $e) - b)); say "fault $x, $e: exit $r, $n new files of Windows' error reporting"
-        if [ $e = fault ]; then [ $n = 0 ] || bad=1; elif [ $n = 0 ]; then say "  the control left nothing: this fault proves nothing"; [ $x = a ] || bad=1; fi; done; done; MSYS2_ARG_CONV_EXCL='*' reg delete "$k" /f > /dev/null; exit $bad ;;
+        if [ $e = fault ]; then [ $n = 0 ] || bad=1; elif [ $n = 0 ]; then say "  the control left nothing: this fault proves nothing"; [ $x = a ] || bad=1; fi; done; done
+    # What a trap says does not reach whoever keeps standard error.
+    "$p/fault-control.exe" q 2> "$t/loud" > /dev/null; "$p/fault.exe" q 2> "$t/still" > /dev/null; say "last words: the control's $(wc -c < "$t/loud") bytes, ours $(wc -c < "$t/still")"; [ -s "$t/loud" ] && [ ! -s "$t/still" ] || bad=1
+    # The programs that ship, struck from outside while they run.
+    mkdir "$t/w"; printf 'hold\t60\nend\n' > "$t/w/s.txt"
+    for e in fault-control vulti-mcp vulti-native-host vulti; do
+        case $e in fault-control) set -- "$p/$e.exe" w;; vulti) set -- "$p/$e.exe" walk "$(cygpath -m "$t/w")" "$(cygpath -m "$t/w/s.txt")";; *) set -- "$p/helpers/$e.exe";; esac
+        b=$(there $e); r=$("$p/strike.exe" "$@" 2>&1 | tr -d '\r'); for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do [ "$(there $e)" = "$b" ] || break; sleep 1; done; n=$(($(there $e) - b)); say "struck, $e: exit $r, $n new files of Windows' error reporting"
+        [ "$r" = c0000005 ] || bad=1; if [ $e = fault-control ]; then [ $n != 0 ] || bad=1; else [ $n = 0 ] || bad=1; fi; done; MSYS2_ARG_CONV_EXCL='*' reg delete "$k" /f > /dev/null; exit $bad ;;
 window) (cd "$t" && "$p/vulti.exe" plain x.png; "$p/vulti.exe" window w > w.txt 2>&1 & echo $! > pid; sleep 15; powershell -NoProfile -File "$(cygpath -w "$here/picture.ps1")" "$(cygpath -w "$t/window.png")" | tr -d '\r' | tee colours; kill "$(cat pid)"; head -20 w.txt); mkdir -p "$p/pictures"; cp "$t/window.png" "$p/pictures/"; say "window: $(cat "$t/colours")"; [ "$(cut -d' ' -f1 "$t/colours")" -gt 200 ] ;;
 rust) rust build --release --locked ;;
 cases) gen=$R/release/vb-mac-cases.exe; export gen p

@@ -15,7 +15,7 @@ pub enum Event {
 
 /// What ends the waiting: the token while it dials, then the connection.
 /// `said`: why the dial failed, where the library knows more than that time was up.
-struct Stop { token: u64, conn: u64, asked: bool, now: bool, said: str }
+struct Stop { token: u64, far: u64, conn: u64, asked: bool, now: bool, said: str }
 
 pub linear struct Way {
     events: std.sync.Channel<Event>,
@@ -24,24 +24,33 @@ pub linear struct Way {
     runner: Vec<std.sys.Thread<()>>,
 }
 
+/// Where a way goes: tailcat's address and port, or, with `far` and `node`, iroh's and the kind. `far` is `Second.open`'s, 0 for tailcat.
+struct To { address: str, port: u16, node: u64, conn: u64, far: u64, limit: u64 }
+
 /// What the threads get.
-linear struct Ends { net: libtailcat.Net, events: std.sync.Sink<Event>, out: std.sync.Receiver<Vec<u8>>, shut: std.sync.Sink<Vec<u8>>, stop: std.sync.Shared<std.sync.Mutex<Stop>>, address: str, port: u16, limit: u64 }
+linear struct Ends { net: libtailcat.Net, far: u64, node: u64, events: std.sync.Sink<Event>, out: std.sync.Receiver<Vec<u8>>, shut: std.sync.Sink<Vec<u8>>, stop: std.sync.Shared<std.sync.Mutex<Stop>>, address: str, port: u16, limit: u64 }
 
 /// Dials; `Open` or `Over` comes later. SECRET: the address.
-pub fn Way.call(net: libtailcat.Net, address: str, port: u16) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } { begun(net, address, port, 0, 25_000) }
+pub fn Way.call(net: libtailcat.Net, address: str, port: u16) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { begun(net, To { address: address.clone(), port, node: 0, conn: 0, far: 0, limit: 25_000 }) }
 
 /// The same with less patience: given up after `limit` ms.
-pub fn Way.call_within(net: libtailcat.Net, address: str, port: u16, limit: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } { begun(net, address, port, 0, limit) }
+pub fn Way.call_within(net: libtailcat.Net, address: str, port: u16, limit: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { begun(net, To { address: address.clone(), port, node: 0, conn: 0, far: 0, limit }) }
 
 /// The same over a connection that was accepted. It is this way's to close.
-pub fn Way.answer(net: libtailcat.Net, conn: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } { begun(net, "", 0, conn, 0) }
+pub fn Way.answer(net: libtailcat.Net, conn: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { begun(net, To { address: "", port: 0, node: 0, conn, far: 0, limit: 0 }) }
 
-fn begun(net: libtailcat.Net, address: str, port: u16, conn: u64, limit: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+/// By iroh, from this node: `kind` is `second.QR` or `SYNC`. SECRET: the address, `vn...`.
+pub fn Way.far(net: libtailcat.Net, b: u64, node: u64, address: str, kind: u8, limit: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { begun(net, To { address: address.clone(), port: kind.to_u16(), node, conn: 0, far: b, limit }) }
+
+/// The same over one of iroh's that was accepted.
+pub fn Way.far_answer(net: libtailcat.Net, b: u64, conn: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { begun(net, To { address: "", port: 0, node: 0, conn, far: b, limit: 0 }) }
+
+fn begun(net: libtailcat.Net, move to: To) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     let events = std.sync.Channel.new<Event>(0)
     let out = std.sync.Channel.new<Vec<u8>>(0)
-    let stop = std.sync.Shared.new_mutex<Stop>(Stop { token: 0, conn, asked: false, now: false, said: "" })
+    let stop = std.sync.Shared.new_mutex<Stop>(Stop { token: 0, far: to.far, conn: to.conn, asked: false, now: false, said: "" })
     let runner = Vec.new_linear<std.sys.Thread<()>>()
-    let e = Ends { net, events: events.sink(), out: out.with_receiver({ r => r.share() }), shut: out.sink(), stop: stop.share(), address: address.clone(), port, limit }
+    let e = Ends { net, far: to.far, node: to.node, events: events.sink(), out: out.with_receiver({ r => r.share() }), shut: out.sink(), stop: stop.share(), address: to.address, port: to.port, limit: to.limit }
     match move std.sys.Thread.spawn(move e, std.sys.Thread.Options { name: .Some("way") }, { move e => run(move e) }) {
         .Ok(t) => runner.push_linear(t),
         .Err(bad) => {
@@ -60,22 +69,24 @@ pub fn Way.send(w: Way, move frame: Vec<u8>) -> bool { w.out.try_send(move frame
 pub fn Way.next(w: Way) -> Option<Event> { match move w.events.try_recv() { .Ok(e) => .Some(move e), .Err(_) => .None } }
 
 /// Never waits. What was given to `send` still goes out unless `now`; `Over` comes when it is done.
-pub fn Way.hang_up(w: Way, net: libtailcat.Net, now: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+pub fn Way.hang_up(w: Way, net: libtailcat.Net, now: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     w.out.close()
-    let (token, conn) = w.stop.with_mutex({ mut s =>
+    let (token, conn, far) = w.stop.with_mutex({ mut s =>
         s.asked = true
         s.now = s.now || now
-        (s.token, s.conn)
+        (s.token, s.conn, s.far)
     })
-    if token != 0 { net.cancel(token) }
-    if now && conn != 0 { net.end(conn) }
+    if token != 0 { if far != 0 { road.second.Second.cancel(far, token) } else { net.cancel(token) } }
+    if now && conn != 0 { ended(net, far, conn) }
 }
 
 /// Whether it goes straight to the other device now; never waits.
-pub fn Way.is_direct(w: Way, net: libtailcat.Net) -> bool needs { std.sys.Clock } {
-    let conn = w.stop.with_mutex({ mut s => s.conn })
-    conn != 0 && net.is_direct(conn)
+pub fn Way.is_direct(w: Way, net: libtailcat.Net) -> bool needs { std.sys.Clock, road.second.Second } {
+    let (conn, far) = w.stop.with_mutex({ mut s => (s.conn, s.far) })
+    conn != 0 && if far != 0 { road.second.Second.is_direct(far, conn) } else { net.is_direct(conn) }
 }
+
+fn ended(net: libtailcat.Net, far: u64, h: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { if far != 0 { road.second.Second.end(far, h) } else { net.end(h) } }
 
 /// Once it is over: what the library says is wrong at the relay, "" for nothing.
 pub fn Way.said(w: Way) -> str { w.stop.with_mutex({ mut s => s.said.clone() }) }
@@ -109,11 +120,13 @@ fn Ends.gone(move e: Ends) {
     stop.release_mutex()
 }
 
-fn run(move e: Ends) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+fn run(move e: Ends) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     let client: u64 = 0
     let why = try {
         let conn = e.stop.with_mutex({ mut s => s.conn })
-        if conn == 0 {
+        if conn == 0 && e.far != 0 {
+            conn = called(e)?
+        } else if conn == 0 {
             client = e.net.client(e.address)?
             // 25 s is the app's patience with a scanned code; 10 s for a known device.
             let token = e.net.token(e.limit)?
@@ -142,23 +155,45 @@ fn run(move e: Ends) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.R
         b.code
     } }
     let conn = e.stop.with_mutex({ mut s => std.mem.replace(mut s.conn, 0) })
-    if conn != 0 { e.net.end(conn) }
+    if conn != 0 { ended(e.net, e.far, conn) }
     if client != 0 { e.net.end(client) }
     let _ = e.events.try_send(.Over { why })
     e.gone()
 }
 
+/// By iroh.
+fn called(e: Ends) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } fails { libtailcat.Bad } {
+    let stop = road.second.Second.stopper(e.far)
+    let asked = e.stop.with_mutex({ mut s =>
+        s.token = stop
+        s.asked
+    })
+    defer {
+        e.stop.with_mutex({ mut s => s.token = 0 })
+        road.second.Second.end(e.far, stop)
+    }
+    if asked { fail libtailcat.cancelled() }
+    let conn = road.second.Second.dial(e.far, e.node, e.address, e.port.to_u8(), e.limit, stop)
+    if conn == 0 { fail libtailcat.Bad { code: libtailcat.TIMEOUT, text: "" } }
+    let late = e.stop.with_mutex({ mut s =>
+        s.conn = conn
+        s.now
+    })
+    if late { fail libtailcat.cancelled() }
+    conn
+}
+
 /// Reads until the end, while another thread writes. Why it ended.
-fn talk(e: Ends, conn: u64) -> i32 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
-    let writer = match move std.sys.Thread.spawn((e.net, e.out.share(), conn), std.sys.Thread.Options { name: .Some("way-out") }, { move a =>
-        let (net, out, c) = move a
-        write_all(net, out, c)
+fn talk(e: Ends, conn: u64) -> i32 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
+    let writer = match move std.sys.Thread.spawn((e.net, e.far, e.out.share(), conn), std.sys.Thread.Options { name: .Some("way-out") }, { move a =>
+        let (net, far, out, c) = move a
+        write_all(net, far, out, c)
         out.release()
         }) {
         .Ok(t) => t,
         .Err(bad) => {
             let std.sys.Thread.SpawnError { arg, .. } = move bad
-            let (_, out, _) = move arg
+            let (_, _, out, _) = move arg
             out.release()
                     return libtailcat.FAILURE
         },
@@ -166,19 +201,19 @@ fn talk(e: Ends, conn: u64) -> i32 needs { std.sys.Net, std.sys.Poll, std.sys.Cl
     let why = try { read_all(e, conn)? } catch { b => b.code }
     e.shut.close()
     // Whatever still waits in a write returns.
-    e.net.end(conn)
+    ended(e.net, e.far, conn)
     std.sys.Thread.join(move writer)
     why
 }
 
-fn read_all(e: Ends, conn: u64) -> i32 needs { std.sys.Clock, std.sys.Random } fails { libtailcat.Bad } {
+fn read_all(e: Ends, conn: u64) -> i32 needs { std.sys.Clock, std.sys.Random, road.second.Second } fails { libtailcat.Bad } {
     while true {
         let head: [u8; 4] = [0; 4]
-        fill(e.net, conn, mut head)?
+        fill(e.net, e.far, conn, mut head)?
         let n = std.bytes.load_u32_be(head, 0).to_u64()
         if n > MAX_FRAME { return libtailcat.FAILURE }
         let b: Vec<u8> = Vec.filled<u8>(n, 0)
-        fill(e.net, conn, mut b) catch { why => {
+        fill(e.net, e.far, conn, mut b) catch { why => {
             b.zeroize()
             fail why
         } }
@@ -194,26 +229,31 @@ fn read_all(e: Ends, conn: u64) -> i32 needs { std.sys.Clock, std.sys.Random } f
     libtailcat.OK
 }
 
-fn fill(net: libtailcat.Net, conn: u64, mut into: [u8]) needs { std.sys.Clock, std.sys.Random } fails { libtailcat.Bad } {
+fn fill(net: libtailcat.Net, far: u64, conn: u64, mut into: [u8]) needs { std.sys.Clock, std.sys.Random, road.second.Second } fails { libtailcat.Bad } {
     let at: u64 = 0
-    while at < into.len() { at = at + net.read(conn, 0, mut into[at..])? }
+    while at < into.len() {
+        if far == 0 { at = at + net.read(conn, 0, mut into[at..])?; continue }
+        let n = road.second.Second.read(far, conn, mut into[at..])
+        if n <= 0 { fail libtailcat.Bad { code: if n == 0 { libtailcat.EOF } else { libtailcat.CLOSED }, text: "" } }
+        at = at + n.cast_unsigned()
+    }
 }
 
 /// Until the queue is closed and empty, or nothing can be written.
-fn write_all(net: libtailcat.Net, out: std.sync.Receiver<Vec<u8>>, conn: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+fn write_all(net: libtailcat.Net, far: u64, out: std.sync.Receiver<Vec<u8>>, conn: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     while true {
         let b = out.recv() catch { _ => break }
         let whole: Vec<u8> = Vec.with_capacity(4 + b.len())
         whole.push_u32_be(b.len().to_u32())
         whole.push_bytes(b)
         b.zeroize()
-        let good = whole.len() <= 4 + MAX_FRAME && try { net.write(conn, 0, whole)?; true } catch { _ => false }
+        let good = whole.len() <= 4 + MAX_FRAME && if far != 0 { road.second.Second.write(far, conn, whole) } else { try { net.write(conn, 0, whole)?; true } catch { _ => false } }
         whole.zeroize()
         if !good {
             // Of no use for reading either.
-            net.end(conn)
+            ended(net, far, conn)
             return
         }
     }
-    let _ = try net.finish(conn)
+    if far != 0 { road.second.Second.finish(far, conn) } else { let _ = try net.finish(conn) }
 }
