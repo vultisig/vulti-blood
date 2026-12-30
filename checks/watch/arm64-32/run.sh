@@ -28,7 +28,7 @@ if [ ! -e "$w/host" ]; then
     aarch64-linux-gnu-gcc -O2 -static -no-pie -Wl,-Ttext-segment=0x60000000 -I"$w/h" "$here/trap.c" "$here/loader.c" -o "$w/trap" -lm -lpthread; mv "$w/host.new" "$w/host"
     set -- $parts
 fi
-echo "$(llvm-otool-18 -hv "$w/program" | tail -1 | awk '{ print $1, $2, $5 }'), $(wc -c < "$w/program") bytes, $(wc -l < "$w/binds") names of Apple's to put in"
+echo "$(llvm-otool-18 -hv "$w/program" | tail -1 | awk '{ print $1, $2, $5 }'), $(wc -c < "$w/program") bytes, $(wc -l < "$w/binds") names of Apple's to put in; $(llvm-objdump-18 -d --no-show-raw-insn --mcpu=apple-m1 "$w/program" | awk '{ i = $2 } i ~ /^(aes|pmull)/ { a++ } i ~ /^sha(1|256)/ { s++ } i ~ /^(sdot|udot|eor3|rax1|xar|bcax|sha512)/ { n++ } END { printf "%d AES, %d SHA-1 or SHA-2, %d instructions that a Series 4 has not", a, s, n }')"
 W32="$w" qemu-aarch64-static "$w/trap" 2> "$w/trap.told" || { bad=1; tail -3 "$w/trap.told"; }
 [ $# -gt 0 ] || set -- slice entries files items folders imports key codes ssh sessions emergency cosign opening pairing slots passkeys quick sharing list hold log reconcile activity
 k=0; for p in "$@"; do k=$((k + 1))

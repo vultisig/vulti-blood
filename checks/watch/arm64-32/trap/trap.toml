@@ -3,3 +3,8 @@
 name = "test_trap"
 params = [{ name = "how", type = "u64" }]
 result = "u8"
+
+[[functions]]
+name = "test_scrub"
+params = [{ name = "how", type = "u64" }, { name = "seed", type = "u64" }]
+result = "u64"
