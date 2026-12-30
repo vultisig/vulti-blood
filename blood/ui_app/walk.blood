@@ -211,7 +211,9 @@ pub fn Walk.press(mut w: Walk, text: str) -> str {
     ""
 }
 
-pub fn Walk.type_into(mut w: Walk, name: str, text: str) -> str {
+pub fn Walk.type_into(mut w: Walk, name: str, text: str) -> str { w.put_into(name, text, false) }
+/// `whole`: in one piece.
+fn Walk.put_into(mut w: Walk, name: str, text: str, whole: bool) -> str {
     w.draw()
     let all = w.fields()
     let at: Option<u64> = .None
@@ -235,6 +237,7 @@ pub fn Walk.type_into(mut w: Walk, name: str, text: str) -> str {
     if w.scene.focused() != id { return "no focus" }
     // Everything that is there is replaced, a character at a time, as keys do it.
     w.scene.input_with(mut w.s, .Key { key: .Char { ch: 97 }, mods: ui.Mods { cmd: true } }, app.draw, on)
+    if whole { w.scene.input_with(mut w.s, .Commit { text: text.clone() }, app.draw, on); return "" }
     let k: u64 = 0
     while k < text.len() {
         let d = std.text.decode_char(text, k)
@@ -346,11 +349,11 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
             w.settle()
             (why.is_empty(), why)
         }
-        // typefile FIELD FILE: as `type`, from a file, so that no script and no log has a secret in it.
-        "typefile" => {
+        // typefile FIELD FILE: as `type`, from a file, so that no script and no log has a secret in it. pastefile: the same in one piece.
+        "typefile" | "pastefile" => {
             let t = try { std.sys.Fs.read_text("${w.dir}/${last(part(a, 2))}")? } catch { _ => return (false, "no file") }
             defer std.text.zeroize(mut t)
-            let why = w.type_into(part(a, 1), t)
+            let why = w.put_into(part(a, 1), t, a[0] == "pastefile")
             w.settle()
             (why.is_empty(), why)
         }

@@ -63,7 +63,7 @@ if look "the program" env -u BLOOD_JOBS blood build app.main --release --symbols
     if look "devices.sh" "$here/devices.sh" "$ws.eye" "$ws.eye.devices"; then look "onlooker.py" python3 "$here/../ui_secure/app/onlooker.py" "$ws.eye" "$ws.eye.devices" || :; fi
     # Nothing of a test in a release build of the same app, and the check that says so can still fail (release/gate.sh; some four minutes).
     look "release gate" sh "$here/../../release/gate.sh" "$ws.eye" "$ws.eye.release" || :
-    if look "walk.sh" "$here/walk.sh" "$ws.eye" "$ws.eye.walk"; then look "steps.py" python3 "$here/../ui_secure/app/steps.py" "$ws.eye" "$ws.eye.walk" || :; look "never.py" python3 "$here/never.py" "$ws.eye" "$ws.eye.walk" || :; look "files_tell.py" python3 "$here/../ui_secure/app/files_tell.py" "$ws.eye" "$ws.eye.walk" || :; fi
+    if look "walk.sh" "$here/walk.sh" "$ws.eye" "$ws.eye.walk"; then look "steps.py" python3 "$here/../ui_secure/app/steps.py" "$ws.eye" "$ws.eye.walk" || :; look "pasted.py" python3 "$here/pasted.py" "$ws.eye" "$ws.eye.walk" || :; look "never.py" python3 "$here/never.py" "$ws.eye" "$ws.eye.walk" || :; look "files_tell.py" python3 "$here/../ui_secure/app/files_tell.py" "$ws.eye" "$ws.eye.walk" || :; fi
 fi
 rm -rf "$ws.eye" "$ws.eye.devices" "$ws.eye.walk"
 exit $end
