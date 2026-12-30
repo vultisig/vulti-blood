@@ -26,7 +26,7 @@ Run 52204769884, commit `0dd370c0`, on `windows-2025` (x64) and `windows-11-arm`
 Next, in this order:
 1. The held `roster.json`; then never.sh's own expectations.
 2. web.sh's server and fill.sh's firewall rule; the toolkit's test on arm64.
-3. **The patch for the shared screens** (`windows/ui_shell/patches/`): Join, Paste on the Scan page, Take Photo, Ctrl+N, L and comma, for Linux and Windows. 571 of 571 of the app's fast tests pass with it, and 14 broken copies of 14 are caught. The Windows build applies it already. It waits for a turn of screens A.
+3. **The patch for the shared screens** (`windows/ui_shell/patches/`): Join, Paste on the Scan page, Take Photo, Ctrl+N, L and comma, for Linux and Windows. 571 of 571 of the app's fast tests pass with it, and 14 broken copies of 14 are caught. Since then the shared screens have these themselves (`windows/ui_shell/workspace.sh`: "now come from the shared workspace"), no script applied the three files, and on 30 December they were removed: `ui_shell-join.patch` was in main already, the other two applied neither way. The folder keeps `pdf.patch`, which the workspace does apply.
 4. Written after that run, built, **and run nowhere**: the Windows half of Join, Paste and Take Photo; choosing several photos.
 5. Search at v2: whether its cost is felt, or a second build for newer PCs is worth it.
 6. The released app's store (decision 67), once `core/homes.blood` is on main.
