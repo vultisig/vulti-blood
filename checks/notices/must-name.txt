@@ -1,0 +1,39 @@
+# One per line: a name that THIRD-PARTY-NOTICES.md must hold, because work of
+# that origin is in a built app (reports/production/store-rules.md says where
+# each was found). A line added here without the notice turns check.sh red.
+Anomaly
+Unicode, Inc.
+Zstandard
+libdeflate
+musl
+FDLIBM
+image-rs
+Zverovich
+Dragonbox
+wayland-protocols
+Drew DeVault
+Deepso
+DwieDave
+N0, INC.
+Tailscale
+WireGuard
+gVisor
+The Go Authors
+Public Suffix List
+Let's Encrypt
+RustCrypto
+Cryspen
+isis agora lovecruft
+ZcashFoundation
+ZXing
+PaddlePaddle
+ONNX Runtime
+bitcoin/bips
+jmdns
+dbus-java
+wgpu-native
+NSIS
+Material Icons
+Purism SPC
+Kenny Levinsen
+Collabora
