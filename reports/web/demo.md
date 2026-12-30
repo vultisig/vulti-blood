@@ -45,6 +45,9 @@ The release archive (`sh release/build.sh wasm OUT`) is this build. On the unpac
 
 **Both pages on that module**, Chromium 159: `index.html` 736 checks in 45 walks, 71 with keys, 23 long, `drops.cjs` 383 of 383; the app's page (the artifact's form of it) 515 in 33 walks and 21 with one device; 0 bad.
 
+**The release archive with main of the afternoon merged in** (`release/build.sh wasm`, commit `2756ffc55`, Blood 0.0.23 with libLLVM 20.1, a rehearsal: 4,628,109 bytes, SHA-256 `7723fa1a66f89c073d0671e04de099eacf194aa78c46384a770d5d066c8caeb7`; module 10,140,576 bytes, `f2eff020712c9896021da26ae7e0255c6a90524bc2975016576d549eab73448d`): `host.cjs` 22 in Chromium and 21 in Firefox, the app's page 515 in 33 walks and 21 with one device, 0 bad. Built once. The module in `web-demo/page` is the one before that merge; `index.html` was not walked on the newer one.
+A release build takes the runtime's switches out of the environment by a C file (`in_release/no_switches.c`). wasm goes without it: no C library, and none of the module's 23 imports gives an environment. `web-demo/build.sh` fails if the module names a switch or asks for one.
+
 **A fault of the page, found by these runs and mended:** with a newer build waiting, a page that was loaded again no longer said so (`install.js` told only of one that came while it looked). It was taken all the same once every tab was closed. The new check was red before, in Chromium. **Seen once and not explained:** in one Firefox run of 21 with a newer build, the old build's store was still there right after the new one had opened. It did not come again; the check now waits up to 10 s for it and names what it finds.
 
 It is an artifact on claude.ai, private to its owner, who alone can share it. Not on GitHub Pages.
