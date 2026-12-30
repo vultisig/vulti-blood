@@ -45,3 +45,44 @@ test "phone label input fits above the keyboard and keeps both edge taps" {
         }
     }
 }
+
+fn phone_dialog_frame(s: App, mut v: ui.View<Msg>, inbox: bool) {
+    let full = v.vp()
+    v.within(ui.Size { w: s.w, h: s.h + 64.0 })
+    let c = app.look.ink(s.dark)
+    v.stack("room", ui.Box { w: .Fill, h: .Fixed { pt: s.h } }) { mut v =>
+        if inbox {
+            panel(s, mut v, "Inbox", 200.0, c) { mut v =>
+                v.spacer("content", .Fill, .Fixed { pt: 140.0 })
+            }
+        } else {
+            sheet_at(s, mut v, "Label", 300.0, true, c, { mut v =>
+                v.spacer("action", .Fixed { pt: 48.0 }, .Fixed { pt: 48.0 })
+            }) { mut v => v.spacer("content", .Fill, .Fixed { pt: 60.0 }) }
+        }
+    }
+    v.within(full)
+}
+
+test "status strips leave the phone form and Inbox panel centered in the available room" {
+    for os in [app.os.Os.Android, .Ios] {
+        for inbox in [false, true] {
+            let s = App.new(app.words.Words.english())
+            s.words.os = os
+            s.w = 320.0
+            s.h = 260.0
+            let scene = ui.Scene.open<Msg>(96, s.w, 620.0)
+            scene.prefer(.Instant)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(s, mut sh, ui.OutlineText {}, { state, mut view => phone_dialog_frame(state, mut view, inbox) })
+            let key = ui.key("room").child("sheet").child("in").child("mid").child("panel")
+            let r = scene.rect_of(key) ?? ui.Rect.zero()
+            assert r.h > 0.0 && r.y >= 0.0 && r.y + r.h <= s.h
+            assert std.f32.abs(r.y * 2.0 + r.h - s.h) <= 2.0
+            if !inbox {
+                let action = scene.rect_of(key.child("end").child("action")) ?? ui.Rect.zero()
+                assert action.h == 48.0 && action.y >= r.y && action.y + action.h <= s.h
+            }
+        }
+    }
+}

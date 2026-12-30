@@ -323,7 +323,10 @@ fn App.sheet_wide(s: App) -> f32 {
 
 /// What lies over the window and dims it, with `body` in the middle: a sheet, an alert.
 @inline
-fn over_all(mut v: ui.View<Msg>, c: app.look.Ink, body: |mut ui.View<Msg>| -> (), room: f32 = 0.0) {
+fn over_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
+    // The host already subtracts the keyboard. Center the sheet in the
+    // space left after status strips above or below the phone content.
+    let room = if s.words.os.phone() { s.h } else { 0.0 }
     let dim = shade(mut v, c)
     v.stack("sheet", ui.Box { style: dim, w: .Fill, h: .Fill }) { mut v => scroll_middle(mut v, "in", 0.0, 0.0, { mut v => body(mut v) }, room) }
 }
@@ -339,7 +342,7 @@ fn sheet_at(s: App, mut v: ui.View<Msg>, title: str, high: f32, bar: bool, c: ap
     let full = s.words.os == .Android || phone
     let most = std.num.max(if full { s.h } else { s.h - 16.0 }, 200.0)
     let height = if full { most } else { std.num.min(high, most) }
-    over_all(mut v, c) { mut v =>
+    over_all(s, mut v, c) { mut v =>
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: if phone { 32.0 } else if full { 0.0 } else { ROUND } })
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: s.sheet_wide() }, h: if height > 0.0 { .Fixed { pt: height } } else { .Hug } }) { mut v =>
             v.describe_dialog()
@@ -388,8 +391,8 @@ fn word_field(s: App, mut v: ui.View<Msg>, hint: str, c: app.look.Ink) {
 
 /// A panel of its own look, no more than a title and what is in it (`InboxView`).
 @inline
-fn panel(mut v: ui.View<Msg>, name: str, w: f32, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
-    over_all(mut v, c) { mut v =>
+fn panel(s: App, mut v: ui.View<Msg>, name: str, w: f32, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
+    over_all(s, mut v, c) { mut v =>
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: ROUND, pad: ui.Insets.all(20.0) })
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: w }, gap: 14.0 }) { mut v =>
             v.describe_dialog()
@@ -487,9 +490,7 @@ pub fn ask_shell<Win>(s: App, mut sh: ui.app.Shell<Win, Msg>) {
 /// The same where there is no such window.
 fn draw_asked(s: App, mut v: ui.View<Msg>, q: AskBox, c: app.look.Ink) {
     if s.real { return }
-    // The phone viewport excludes the keyboard. Status strips take
-    // additional height above or below the panel's scroll area.
-    over_all(mut v, c, { mut v =>
+    over_all(s, mut v, c) { mut v =>
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.raised), radius: ROUND, border_w: 1.0, border: .Some(c.rule), pad: ui.Insets { left: 15.0, top: 19.0, right: 15.0, bottom: 15.0 } })
         let width = std.num.min(260.0, std.num.max(s.w - 16.0, 200.0))
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: width }, gap: 10.0 }) { mut v =>
@@ -524,7 +525,7 @@ fn draw_asked(s: App, mut v: ui.View<Msg>, q: AskBox, c: app.look.Ink) {
                 }
             }
         }
-    }, if s.words.os.phone() { s.h } else { 0.0 })
+    }
 }
 
 fn draw_sheet(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
