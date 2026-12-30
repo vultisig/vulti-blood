@@ -6,8 +6,9 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../../.." && pwd); out=${FZ_OUT:-$root/target/fuzz}; name=net san=
 [ "${1:-}" != --asan ] || { name=net-asan; san=address,; }
 export PATH="$PATH:$HOME/.blood/bin" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_CC="$here/../fzclang" BLOOD_CACHE_DIR=${BLOOD_CACHE_DIR:-$HOME/.cache/vb-fuzz-net}
-case "$(blood --version)" in "blood 0.0.23"*) ;; *) echo "net/build: needs blood 0.0.23, not $(blood --version)" >&2; exit 1 ;; esac
-stage=$out/$name-stage; mkdir -p "$out"; "$root/checks/net/tailcat/stage.sh" "$stage"
+# Another Blood (0.0.27): FZ_CBOR=<its pkg/cbor> beside the packages, as blood/ui_app/workspace.sh has it, for the lock is 0.0.23's.
+[ -n "${FZ_CBOR:-}" ] || case "$(blood --version)" in "blood 0.0.23"*) ;; *) echo "net/build: needs blood 0.0.23, not $(blood --version)" >&2; exit 1 ;; esac
+stage=$out/$name-stage; rm -rf "${stage:?}/cbor"; mkdir -p "$out"; "$root/checks/net/tailcat/stage.sh" "$stage"
 rm -rf "${stage:?}/net_fuzz"; mkdir "$stage/net_fuzz"; rm "$stage"/blood/net/bonjour/tool.blood "$stage"/blood/net/derp/tool.blood "$stage"/blood/net/tcp6/tool.blood; cp "$here/package.blood" "$here/net_fuzz.blood" "$stage/net_fuzz/"
 # Files of packages that would bring sockets or a window with them: their own text, under another name.
 as() { sed -E "s/^namespace .*/namespace net_fuzz.$1/; s/dbus\.wire\./net_fuzz.wire./g; s/key_shares\.sjson\./net_fuzz.sjson./g; s/^sjson\./net_fuzz.sjson./" > "$stage/net_fuzz/$1.blood"; }
@@ -28,8 +29,9 @@ cp "$here/iroh/engine_door.blood" "$stage/blood/net/iroh_app/door.blood"
 sed -i 's/limits: bquic.Limits { bidi_streams: \([01]\), uni_streams: 0 }/limits: bquic.Limits { bidi_streams: \1, uni_streams: 0, stream_window: 4000, connection_window: 8000, send_buffer: 2000, max_window: 0 }/' "$stage/blood/net/iroh_app/engine.blood"
 [ "$(grep -c 'send_buffer: 2000' "$stage/blood/net/iroh_app/engine.blood")" = 2 ] || { echo "net/build: the node's limits are written otherwise now"; exit 1; }
 echo 'Workspace { members: ["blood/xchacha", "blood/mlkem", "blood/net/*", "net_fuzz"] }' > "$stage/workspace.blood"
+[ -z "${FZ_CBOR:-}" ] || { cp -r "$FZ_CBOR" "$stage/cbor"; rm -f "$stage/package.lock" "$stage/blood/net/tcaddr/package.lock"; sed -i 's#name: "cbor", source: .Blood#name: "cbor"#' "$stage/blood/net/tcaddr/package.blood"; sed -i 's#"net_fuzz"#"cbor", "net_fuzz"#' "$stage/workspace.blood"; }
 if [ -n "${FZ_EDIT:-}" ]; then cp "$stage/$FZ_FILE" "$stage/before"; sed -i "$FZ_EDIT" "$stage/$FZ_FILE"; ! cmp -s "$stage/before" "$stage/$FZ_FILE" || { echo "the edit changed nothing"; exit 1; }; fi
-cd "$stage/net_fuzz"; (cd "$stage" && blood pkg fetch > "$out/$name.log" 2>&1) || { cat "$out/$name.log"; exit 1; }
+cd "$stage/net_fuzz"; [ -n "${FZ_CBOR:-}" ] || (cd "$stage" && blood pkg fetch > "$out/$name.log" 2>&1) || { cat "$out/$name.log"; exit 1; }
 blood build net_fuzz --release --emit staticlib ${san:+--asan} -o "$out/$name.a" >> "$out/$name.log" 2>&1 || { head -60 "$out/$name.log"; exit 1; }
 clang -O2 -g -fsanitize=${san}fuzzer "$here/net.c" "$out/$name.a" -o "$out/$name" -lm -lpthread -ldl
 echo "built $out/$name"
