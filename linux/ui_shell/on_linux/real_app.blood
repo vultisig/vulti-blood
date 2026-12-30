@@ -7,7 +7,7 @@ const USAGE: str = "vulti-blood [otpauth link] | walk FOLDER SCRIPT... | window 
 
 shareable extern service Journal { priv fn none() = "vulti_linux_no_journal" }
 
-fn real_app() -> u8 needs { std.sys.Process, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
+fn real_app() -> u8 needs { app.tpm_linux.Device, std.sys.Process, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
     provide { Journal } { Journal.none() }
     let at = app.host_linux.places()
     if !at.own.starts_with("/") || at.home.is_empty() { say("no home folder"); return 3 }
