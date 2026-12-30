@@ -5,12 +5,17 @@ registered. The Blood apps take nothing from the released app. Every name below 
 register**; the right column is a proposal. A release build takes each from the environment (variable in
 brackets) and stops when one is missing, is a lab's, or is the released app's (`release/lib.sh`).
 
-## One question first
+## Decided (decision 82, 2026-12-30)
 
-The tree's names are `org.vulti.blood…`, registered so far under the personal team `243DQ8379V` (profiles for
-`.autofill` and `.share` exist there). An Apple bundle id belongs to one team. For a store release under another
-team either (a) remove `org.vulti.blood*` from the personal team and register them under the release team, or
-(b) take new ones, e.g. `org.vulti.blood.app…`. The proposals below assume (a).
+The owner: "tell them org.vulti.blood is their's, they own it". **`org.vulti.blood` is the Blood apps' identifier on
+Mac, iPhone and Android.** What follows from it, in the rows below: the extensions `org.vulti.blood.autofill`,
+`.share`, `.safari`, the watch `.watch`; the groups `group.org.vulti.blood.shared` (iPhone, watch) and
+`<team>.org.vulti.blood.shared` (Mac, keychain); Android's application id `org.vulti.blood`, the Wear app's the same.
+The lab's other names go: "Vulti Blood Screens", `org.vulti.blood.screens`, `com.vulti.blood.preview`, `.lab`.
+An Apple bundle id belongs to one team: the release team must be the one that holds `org.vulti.blood`, or it is
+moved there first. **Still proposals, the coordinator's to confirm:** the name people see ("Vulti Blood"), the
+browsers' host `com.vulti.blood.host`, Windows' id `org.vulti.blood` and a new upgrade code, Linux's `vulti-blood`
+and desktop id `vultiblood`, the Firefox id `vulti-blood@vulti.app`.
 
 ## What a separate app needs
 
@@ -34,7 +39,8 @@ team either (a) remove `org.vulti.blood*` from the personal team and register th
 | Windows | MSI upgrade code [`VULTI_WINDOWS_UPGRADE_CODE`] | `6f3b1d2e-…` | none (NSIS only) | a new GUID, made once by the owner, kept for good |
 | Windows | folders, publisher | `%LOCALAPPDATA%\Programs\Vulti`, `%LOCALAPPDATA%\Vulti`, "Vulti" | `…\Vulti Blood Screens`, "The Vulti contributors" | `…\<name>`; publisher = the certificate's subject |
 | Windows | CNG key names | (none: software) | "Vulti Blood device key v1", "… identity key v1" | as today |
-| Linux | package, `/opt` folder, program, desktop file, icon, units [`VULTI_LINUX_NAME`] | `vulti`, `/opt/vulti`, `vulti.desktop` | `vulti-blood` everywhere | `vulti-blood` |
+| Linux | package, `/opt` folder, program, units | `vulti`, `/opt/vulti` | `vulti-blood` | `vulti-blood` (constants in the tree; no variable yet) |
+| Linux | desktop id: desktop file, icon, window class | `vulti.desktop` | `vultiblood` on `vulti-wip/linux-2` (was `vulti-blood`) | `vultiblood`, **for the owner to confirm**: `vulti-blood.desktop` sorts before `vulti.desktop` and took the released app's `otpauth:` links |
 | Linux | polkit action; shared folder; keyring attribute | `org.vulti.desktop.verify`; `/var/lib/vulti/shared` | `org.vulti.blood.desktop.verify`; `/var/lib/vulti-blood/shared` | as today |
 | Browsers | native messaging host [`VULTI_HOST_NAME`] | `com.vulti.host` | `com.vulti.blood.screens.host` | `com.vulti.blood.host` |
 | Chrome, Edge | extension id [`VULTI_CHROME_ID`, `VULTI_EDGE_ID`] | two store ids | `giombcne…` from a key whose private half was never kept | **given by each store at the first upload**; the app's host file must then name them, so: upload a draft, read the id, build the app |

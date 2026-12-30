@@ -1,0 +1,11 @@
+query-v2 test scope=workspace
+refused request: [load] rejected unbound_name: app.device.Png is not bound; did you mean ui_shell.picture.png? (app/media_queue.blood) at app/media_queue.blood:148:26
+   --> app/media_queue.blood:148:26
+    |
+148 |     let text = provide { app.device.Png } { app.device.Pictures.code_in(image) } ?? return .None
+[load] rejected unbound_name: app.device.code_png (app/media_queue_tests.blood) at app/media_queue_tests.blood:104:19
+   --> app/media_queue_tests.blood:104:19
+    |
+104 |         let png = app.device.code_png("test code, no key") ?? []
+
+listed=0 picked=0 executed=0 passed=0 failed=0 skipped=0 refused=1

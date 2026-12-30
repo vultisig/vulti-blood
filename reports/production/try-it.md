@@ -3,7 +3,7 @@
 2026-12-30, first version, with holes (decision 78). Kept by the release session from what each platform session
 sends. **Test vaults only**; these are separate apps (decision 73) that call themselves an experiment; nothing is
 signed for distribution. **A row is filled only when somebody installed that very build and opened a test vault
-with it**: who, where, when. Today no row is filled: the commands below make the packages (those marked *built*
+with it**: who, where, when. Today one row is filled, by a script (the wasm app); for the others: the commands below make the packages (those marked *built*
 were made here, twice, with the same bytes), but nobody has installed one of them and opened a vault.
 
 Before any command, once (the names of the test builds; none is the released app's):
@@ -17,14 +17,14 @@ in a plain file, which does not stop a try with a test vault.
 
 | What | The command, and what comes out | Installed and a test vault opened? | Missing |
 |---|---|---|---|
-| Linux .deb, .rpm, amd64 | `sh release/build.sh linux-amd64 OUT` → `OUT/*.deb`, `OUT/*.rpm`. *Built.* | no | an install in a clean Ubuntu and Fedora and a walk with a test vault (the Linux session has the rig; its four package checks are listed, not run) |
-| Linux arm64 | none yet (app and helpers cross-build; no package) | no | the packaging (Linux session); an arm64 machine: **the owner's, or a rented one** |
+| Linux .deb, .rpm, amd64 | `sh release/build.sh linux-amd64 OUT` → `OUT/*.deb`, `OUT/*.rpm`. *Built.* | no | an install in a clean Ubuntu and Fedora and a walk with a test vault: installing in a clean system was refused to the Linux session's sandbox and **waits for the owner's leave**; its four package checks are written, not run |
+| Linux arm64 | on `vulti-wip/linux-2`: `linux/pkg/arm64.sh`, then `ARCH=arm64` builds (`linux/README.md`); not yet behind `release/build.sh linux-arm64` | no | an arm64 machine: **the owner's, or a rented one**; nothing arm64 has been started anywhere |
 | Windows EXE, x64 and arm64 | `sh release/build.sh windows-x64 OUT`, `windows-arm64` → `OUT/*-setup.exe`. *Built.* | no | a run on Windows: the workflow's runners can install and walk (Windows session); TPM and Windows Hello need **a real PC, the owner's** |
-| Windows MSI | none yet | no | `windows/pkg/msi.sh` (Windows session) |
-| Android APK, arm64 | `sh release/build.sh android OUT` (in work) | no | the script (a worker is on it); an arm64 phone: **the owner's**; the emulator here is x86-64 |
+| Windows MSI, x64 and arm64 | the same command makes it beside the EXE, with `VULTI_WINDOWS_UPGRADE_CODE=<a GUID>` (branch `vulti-wip/windows-release`, 6a6fb8bf; the Windows session: same bytes twice, per user, EXE and MSI refuse beside each other) | no | the Windows session's check that installs EXE then MSI on the workflow's runners and makes, locks and opens a test vault: written, not run yet; an update of the MSI could not be shown under Wine |
+| Android APK, arm64 | `sh release/build.sh android OUT` → `OUT/*.apk` (unsigned: sign with a test key, `apksigner sign --ks …`, then `adb install`). *Built* (branch `vulti-wip/release-android-2`) | no | an arm64 phone: **the owner's**; the emulator here is x86-64 |
 | Android APK, x86-64 | none | no | a Blood target for Android x86-64 (targets session) |
 | Wear OS | `sh release/build.sh wear OUT` → `watch-unsigned.apk` (Wear session's script; needs its branch) | no | a Wear watch or emulator run; **a watch is the owner's** |
-| Web (wasm) app | `sh release/build.sh web OUT` → one zip of the page; open `index.html` from any web server. *Built.* | no | someone to open it in a browser and open an example vault (the web session has the tests) |
+| The wasm app | `sh release/build.sh wasm OUT` (`web` until the rename lands) → one zip of the page; unpack and serve with any web server (`python3 -m http.server`). *Built.* | **yes, by a script, not a person**: the wasm session, 2026-12-30 11:45 to 11:50 UTC, Linux x86-64, Playwright driving headless Chromium 159.0.8154.112 and Firefox 162.0.2: a new test vault on laptop and phone, a login added, lock, unlock, the login found, then the whole guided path. Package SHA-256 `e84c6e8e…fbb81`, of a merge in that session's container (42b449d8: `release-2` + `wasm-next`), on no branch; built once | a person; Safari, Edge, a phone's browser; the same from main. By design nothing is kept after a reload, so step 4's "close and open, find the login again" does not hold here |
 | Chrome, Edge, Firefox extensions | `sh release/build.sh extensions OUT` → two zips and an .xpi. *Built.* Load unpacked (Chrome, Edge) or as a temporary add-on (Firefox) | no | a desktop app built with the same host name beside it; the extensions session |
 | Safari extension | inside the Mac app | no | the Mac row |
 | Mac app (.app, .dmg) | on a Mac: `sh release/build.sh mac OUT` (asked of the Mac agent: queue 112) | no | the script and a run, on the Mac; a provisioning profile for AutoFill: **the owner's** |
@@ -43,6 +43,20 @@ in a plain file, which does not stop a try with a test vault.
    Never a real vault: no cryptographer has reviewed this.
 4. Lock, unlock, add a login, close and open the app, find the login again.
 5. Write into this page's row: who, which machine, the date, the package's SHA-256 from `OUT/SHA256SUMS`.
+
+## Seeing iroh work (the iroh session; done by nobody with an installed package yet)
+
+It is in a build only where the app has it: Linux once `vulti-wip/iroh-on` is on main; Mac with `vulti-wip/iroh-mac`
+(never run on a Mac); not yet in Android, Windows, iPhone or AutoFill; never in the watches.
+
+1. Settings, "On trial": the switch "Use iroh as well as tailcat" is on; under it two lines, "iroh: first 0, also
+   connected 0, too slow 0, failed 0" and the same for tailcat.
+2. Two devices with one test vault on two networks (one on Wi-Fi, one on a phone's hotspot). Unlock one with the
+   other's code.
+3. On the device that scanned, "first" has gone up by one for iroh or for tailcat; either is right. iroh only ever
+   saying "failed" or "too slow" is worth a report.
+4. Turn the switch off, close and open the app, repeat step 2: it works by tailcat and the counts stay.
+iroh goes by its public relays only so far, so a large file may be slower than with the released app.
 
 ## Rows that cannot be filled without the owner
 

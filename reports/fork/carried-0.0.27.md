@@ -22,6 +22,7 @@ The first merge differs from upstream's tag in 101 files, 4,324 lines more and 3
 | `std.mem.wiping`: every heap block freed while a closure runs is zeroed | 9862eec8, c4eab259 (merged in f26e8fb6) | **new, kept** | Upstream has only a debugging fill for the whole process. For codecs, whose own buffers a caller cannot reach. To offer upstream later as a feature issue |
 | Registers cleared when a call leaves a library | 249d5dfa | **new, kept** | Upstream has nothing like it. A secret left in a register reaches the stack through the next C function |
 | `@scrub` on Windows x64 keeps the caller's `xmm6` to `xmm15` | 249d5dfa | **mended** | A fault of our own `@scrub`, on every branch of ours that has it |
+| Waits of a library's thread sleep: channels, flags, poll queues | 84a96f9c | **new, kept** | A fault of upstream's, on its plain 0.0.27 too: 50 wakings a second per waiting thread. Draft 20 |
 | `android-arm64` for API 31 | abfcd1d6 | **new, kept** | Upstream: 28, where each thread-local is a call |
 | Our expectations in upstream's tests | 3b7956420, f81cf33ec | **changed** | Wire version, two golden hashes, sizes, 94 diagnostic codes |
 

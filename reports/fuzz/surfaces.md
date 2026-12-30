@@ -64,6 +64,7 @@
 | Notes, someone else's in a share | `blood/ui_app/core/note_text` | the Swift, not run here |
 | iroh: a relay's words and address, QUIC from anyone who reaches the port or relays to it | `blood/net/iroh/relay`, `quic`. **No app uses them yet** (`reports/review-2026-12-30/net.md`) | the real iroh by `checks/net/iroh`, not on this corpus |
 | Messages between paired devices, `main/roster.json`, a slot's text, a scanned `VULTI-RESTORE-1:` | `blood/ui_app/core`: `link`, `beside`, `stored`, `adding`, `backup`, `places` | |
+| The watch: messages over WatchConnectivity, its hello, and what it says in the session; the other device that helps to add one | `blood/watch_phone/wrist`, `helper` | the Swift, not run here (`checks/watch/phone.sh` lays them side by side) |
 
 ## 6. Our own files
 

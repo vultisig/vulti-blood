@@ -1,5 +1,14 @@
 # P-384 sign selection and share JSON hex digits
 
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** `sign_mask`, cut from `blood/p384/mont.blood` (the shares copy must be the same text), and `digit`, cut from `blood/shares/json.blood`.
+- **Shows:** `sign_mask` is all ones for inputs with the top bit set and zero otherwise, for every 64-bit input. `digit` gives the ASCII hex digit for every nibble in both cases.
+- **Assumes:** `digit`: a nibble and one of the two step values its callers pass.
+- **Does not show:** Anything else about P-384 arithmetic or the share JSON; constant time.
+<!-- scope:end -->
+
 Blood checked two total [contracts](specs/hex_spec.blood) against the production functions. [Staging](stage.py) copies each complete declaration, including its wrapping arithmetic annotation, into a small package. It also checks that the second copy of the sign function remains identical.
 
 | Function | Domain | Result |

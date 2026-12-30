@@ -51,7 +51,9 @@ for n, where in enumerate(("roster.json", "main.log", "/slots/")):
     if left: wrong("still there: " + ", ".join(left))
     if ended not in (0, 6): wrong("the program does not end")
     if "Could not save the vault" not in out: wrong("the locked home does not say it"); print(out[-600:])
-    if len(half) != 1: wrong("there is no half-made file, or more than one")
+    # The save's own, and the empty one that the program leaves as it ends (`leave_trace`, jobs.blood), which says it also where a save had written nothing yet.
+    full = [f for f in half if (at / f).stat().st_size]; empty = [f for f in half if f not in full]
+    if len(full) != 1 or len(empty) != 1 or not empty[0].startswith("main/"): wrong(f"half made: {len(full)} with something in it and {len(empty)} empty, for one of each")
     flag.unlink(); time.sleep(6)
     for start in (1, 2):
         (at / "n.txt").write_text("sleep\t1\nstate\nend\n")

@@ -67,7 +67,7 @@ static NSString *VBUpgradeGroup(NSString *home) {
     NSString *identifier = @"org.vulti.blood.lab", *service = identifier;
     NSString *main = home;
 #else
-    NSString *identifier = @"org.vulti.blood", *service = @"org.vulti.blood.enclave";
+    NSString *identifier = @"org.vulti.blood", *service = @"org.vulti.blood";
     NSString *main = [home stringByAppendingPathComponent:@"main"];
 #endif
     if (![NSBundle.mainBundle.bundleIdentifier isEqual:identifier]) return nil;

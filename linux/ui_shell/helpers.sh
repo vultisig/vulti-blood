@@ -26,6 +26,8 @@ grep -q '^fn bundle_around(' "$src/relay/app.blood" || { echo "helpers: app.bloo
 cd "$src"; (unset BLOOD_CC; blood check; blood test)     # On this machine, whatever it builds for.
 [ -z "${HELPERS_CHECK:-}" ] || exit 0
 target=; [ "${ARCH:-amd64}" != arm64 ] || target="--target linux-arm64"
+vb_root=$root; . "$root/release/lib.sh"
+if vb_release; then cat "$root/blood/ui_app/in_release/no_switches.c" >> "$src/relay/no_dumps_linux.c"; fi
 # Small rather than fast: they pass messages on.
 blood build mcp.main $target --release --opt z -o "$out/vulti-mcp"
 blood build native_host.main $target --release --opt z -o "$out/vulti-native-host"

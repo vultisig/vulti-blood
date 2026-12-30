@@ -1,0 +1,12 @@
+gathered 168 files, 239 copies left out
+331 functions of the core, called as Blood; 172 wait for an object in use
+122 sorts by tidy.by
+[access] rejected block_expand: a callee uses its block formal, or a place parameter inside a closure, as a value (vulti_app:app.turn) at app/main.blood:670:9 (expr 656)
+   --> app/main.blood:670:9
+    |
+670 |         d.view.frame_with(d.front, h) { f, mut v =>
+671 |             let native = BarMaterial.apply(f, mut v)
+672 |             paint_phone(f, mut v, native)
+673 |         }
+error: 1 definition(s) refused
+nice -n 15 ios/ui_shell/build.sh sim $S/vp-b403  31.62s user 1.78s system 310% cpu 10.767 total
