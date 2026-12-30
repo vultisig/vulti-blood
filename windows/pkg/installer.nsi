@@ -134,9 +134,8 @@ Section
     File /r "${FROM}/extension"
 !endif
     File "${FROM}/LICENSE.txt"
-!ifdef NOTICES
+    File "${FROM}/NOTICE"
     File "${FROM}/THIRD-PARTY-NOTICES.md"
-!endif
     File "${ICON}"
     WriteUninstaller "$INSTDIR\uninstall.exe"
     CreateShortcut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\vulti.exe" "" "$INSTDIR\vulti.ico"
@@ -171,6 +170,7 @@ Section "Uninstall"
     DeleteRegKey HKCU "Software\Chromium\NativeMessagingHosts\${HOST}"
     DeleteRegKey HKCU "Software\Mozilla\NativeMessagingHosts\${HOST}"
     Delete "$INSTDIR\LICENSE.txt"
+    Delete "$INSTDIR\NOTICE"
     Delete "$INSTDIR\THIRD-PARTY-NOTICES.md"
     Delete "$INSTDIR\vulti.ico"
     Delete "$INSTDIR\uninstall.exe"

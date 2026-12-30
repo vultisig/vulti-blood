@@ -1,6 +1,6 @@
 #!/bin/sh
 # release/build.sh PLATFORM OUT      ONE release build of a platform, from a clean checkout, and the check that nothing of a test is in it.
-#   PLATFORM   linux-amd64 | linux-arm64 | windows-x64 | windows-arm64 | extensions | web | wear          (the others as they are added: release/README.md)
+#   PLATFORM   linux-amd64 | linux-arm64 | windows-x64 | windows-arm64 | extensions | wasm | wear          (the others as they are added: release/README.md)
 #   OUT        a new folder outside the checkout: the packages, SHA256SUMS, and work/ (which is not for keeping)
 # The names come from the environment and have no default (release/README.md). Nothing is signed for distribution, notarized or uploaded here:
 # those are the owner's steps, reports/production/release-steps.md.
@@ -12,6 +12,8 @@ platform=${1:?the platform}; out=${2:?the folder to make}
 case $(realpath -m "$out")/ in "$(realpath "$vb_root")"/*) vb_die "OUT is inside the checkout" ;; esac
 [ ! -e "$out" ] || [ -z "$(ls -A "$out")" ] || vb_die "$out is not empty"
 vb_clean; named=
+# The notices name what is in the tree and what the apps are made from; every package carries them (release/check.py looks).
+sh "$vb_root/checks/notices/check.sh" > /dev/null || vb_die "checks/notices/check.sh fails: the notices are not true to the tree"
 case $platform in
     linux-amd64|linux-arm64) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/linux.sh" "${platform#linux-}" "$out"; kind=linux ;;
     windows-x64|windows-arm64) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/windows.sh" "${platform#windows-}" "$out"; kind=windows ;;
@@ -22,7 +24,7 @@ case $platform in
             VB_GECKO=$(sed -n 's/^pub const FIREFOX_ID: str = "\(.*\)"$/\1/p' "$vb_root/blood/ui_app/core/extension.blood") VB_EXT_VERSION=$VB_VERSION.$VB_BUILD SOURCE_DATE_EPOCH=$(vb_epoch) \
             python3 -I "$here/extensions.py" "$out/work/src/extension" "$out"; kind=ext ;;
     wear) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; notfor=0; sh "$here/wear.sh" "$out" || notfor=$?; [ "$notfor" = 0 ] || [ "$notfor" = 3 ] || exit "$notfor"; kind=wear ;;
-    web) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/web.sh" "$out"; kind=web ;;
+    wasm) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/wasm.sh" "$out"; kind=web ;;
     *) vb_die "no release build for $platform yet" ;;
 esac
 out=$(cd "$out" && pwd)
