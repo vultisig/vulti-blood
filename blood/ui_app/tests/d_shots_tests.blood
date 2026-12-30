@@ -14,8 +14,8 @@ const HELP: str = r#"{"v":1,"updated":"x","docs":{"title":"Docs","intro":"i","to
  "privacy":{"title":"Privacy","intro":[],"updated":"","note":null,"body":[]},
  "terms":{"title":"Terms","intro":[],"updated":"","note":null,"body":[]}}"#
 
-test "a screenshot's address: beside the help's file, or https; nothing else" {
-    for (path, want) in [("img/a.png", "https://vulti.org/img/a.png"), ("/img/a.png", "https://vulti.org/img/a.png"), ("https://x.example/a.png", "https://x.example/a.png"), ("http://x.example/a.png", ""), ("file:///etc/passwd", ""), ("//x.example/a.png", ""), ("", "")] {
+test "a screenshot's address: on the help's own site; nothing else" {
+    for (path, want) in [("img/a.png", "https://vulti.org/img/a.png"), ("/img/a.png", "https://vulti.org/img/a.png"), ("https://vulti.org/img/a.png", "https://vulti.org/img/a.png"), ("https://x.example/a.png", ""), ("https://vulti.org.x.example/a.png", ""), ("https://vulti.org@x.example/a.png", ""), ("https://vulti.org", ""), ("http://x.example/a.png", ""), ("file:///etc/passwd", ""), ("//x.example/a.png", ""), ("", "")] {
         assert (app.help.address(path) ?? "") == want
     }
     let d = app.help.read(std.bytes.of_str(HELP)) ?? { assert false; return }
