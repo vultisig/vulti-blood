@@ -5,12 +5,12 @@ Ends with 1 if one passes that should not, or if the app as it is does not pass.
 import os, subprocess, sys
 from pathlib import Path
 ws = Path(sys.argv[1]).resolve() / "app"
-JOIN, NOTE, WIFI, DECOY, WIPES = "leave no copy in memory", "leaves none of its text in memory", "nothing of the password stays in memory", "leaves no copy of a password in memory", "leaves nothing of what it was given"
+JOIN, TITLE, NOTE, WIFI, DECOY, WIPES = "leave no copy in memory", "on the stack either", "leaves none of its text in memory", "nothing of the password stays in memory", "leaves no copy of a password in memory", "leaves nothing of what it was given"
 LEFT = [("core/session.blood", "for e in mut all { wipe_entry(mut e) }; mac.wire.wipe_all(mut all)", "all.clear()")]
 B = {  # name: (test, [(file, what is there, what is put there)])
-    # In the place where it was: elsewhere the piece it leaves on the stack may lie where nothing picks it up.
-    "the page's title is made of the whole item": (JOIN, [("core/listing.blood", "    let t = title_of(it)\n", "    let b = std.bytes.Bytes.with_capacity(mac.wire.room_of_item(it))\n    defer b.zeroize()\n"
-        "    mac.wire.put_item(mut b, it)\n    let t = try { let v = app.call.plain(1024, |mut out| mac.items.vb_mac_item_title(b, mut out))?; std.text.from_utf8_slice(v)? } catch { _ => \"\" }\n")]),
+    "the page's title is made of the whole item": (TITLE, [("core/listing.blood", "    let own = vault.text.trim(it.title)\n    if !own.is_empty() { return own.to_owned() }\n", "    let b = std.bytes.Bytes.with_capacity(mac.wire.room_of_item(it))\n"
+        "    defer b.zeroize()\n    mac.wire.put_item(mut b, it)\n    return try { let v = app.call.plain(1024, |mut out| mac.items.vb_mac_item_title(b, mut out))?; std.text.from_utf8_slice(v)? } catch { _ => \"\" }\n"
+        "}\nfn title_as_it_is(it: vault.entry.Item) -> str {\n")]),
     "the stack that made the code is left": (JOIN, [("core/qr.blood", "    unlock.cover_stack()\n", ""), ("screens/items.blood", "    let q = wifi_modules(it)\n    unlock.cover_stack()\n", "    let q = wifi_modules(it)\n")]),
     "the item that was saved is left": (JOIN, [("work_items.blood", "is .Some(x) { let y = move x; std.text.zeroize(mut y) }", "is .Some(x) { let y = move x; let _ = y.len() }")]),
     "the record that the save replaced is left": (JOIN, [("vault/session.blood", "    if staying == u.kept.len() { return }\n", "    if staying <= u.kept.len() { return }\n")]),

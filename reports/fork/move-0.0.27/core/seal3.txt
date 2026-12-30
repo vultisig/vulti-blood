@@ -1,0 +1,39 @@
+harness-seal3 on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-seal3/build-blood.sh       # its sync-copies.sh --check passed
+  (cd harness-seal3 && cargo test --release --locked -- --nocapture)   # reference: vultisig/vulti at 3f6bfc16
+  (cd blood/seal3 && blood test && blood test --release)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  25113233cfaf215e 2328870 target/m-seal3/blood/libvs3_seal3.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/differential.rs: test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/vectors.rs: test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (4 more binaries with 0 tests: ok)
+counts printed:
+  made_by_hand: cases 42000 comparisons 84000 refused by both 26990 mismatches 0 seed 0x5653335345414c33
+  public_keys: cases 40000 comparisons 40000 refused by both 4952 mismatches 0 seed 0x5653335345414c33
+  public_keys_read: cases 90000 comparisons 190238 refused by both 49595 mismatches 0 seed 0x5653335345414c33
+  random_secrets: cases 20000 comparisons 75966 refused by both 2017 mismatches 0 seed 0x5653335345414c33
+  mutated_blobs: cases 104000 comparisons 104000 refused by both 95966 mismatches 0 seed 0x5653335345414c33
+  seal_open_round_trips: cases 50000 comparisons 299259 refused by both 1692 mismatches 0 seed 0x5653335345414c33
+
+Blood tests (blood/seal3):
+  blood test:           ok listed=0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sum: seed 0x5653335345414c33, 346,000 cases, 75,966 + 40,000 + 190,238 + 299,259 + 104,000 + 84,000 = 793,463
+  comparisons, 0 mismatches; fixtures (vectors) 3 of 3.
+0.0.22 (reports/crypto/seal3.md): this seed 346,000 cases, 793,463 comparisons with the same six per-test figures
+  and the same "refused by both" counts, 0 mismatches; fixtures 3 of 3; Blood tests 9 of 9 dev and release.
+  Here: same in every figure. Not run here: the report's second seed 0x2 (793,559 there).
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/seal3/ (not in the repository)

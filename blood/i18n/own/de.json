@@ -86,6 +86,7 @@
   "This device's keys can't be written now. Try again.": "Die Schlüssel dieses Geräts können gerade nicht geschrieben werden. Versuche es erneut.",
   "This is the vault's only device. Only a backup and your picture bring it back.": "Das ist das einzige Gerät des Tresors. Nur ein Backup und dein Bild bringen ihn zurück.",
   "This picture opens your vault. Save it in two places, away from this device.": "Dieses Bild öffnet deinen Tresor. Sichere es an zwei Orten, nicht auf diesem Gerät.",
+  "This vault was written by a newer version of Vulti. Update Vulti on this device.": "Dieser Tresor wurde von einer neueren Version von Vulti geschrieben. Aktualisiere Vulti auf diesem Gerät.",
   "This vault's backups no longer open with your picture. An older version of Vulti changed the vault. Make a new key now, then a new backup.": "Die Backups dieses Tresors lassen sich nicht mehr mit deinem Bild öffnen. Eine ältere Version von Vulti hat den Tresor geändert. Erstelle jetzt einen neuen Schlüssel und danach ein neues Backup.",
   "Type START": "START eingeben",
   "Use an original device": "Ein ursprüngliches Gerät verwenden",

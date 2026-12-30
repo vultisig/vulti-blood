@@ -1,0 +1,83 @@
+harness-p384 on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-p384/build-blood.sh
+  (cd harness-p384 && cargo test --release --locked -- --nocapture)
+  (cd blood/p384 && blood test && blood test --release)
+  (cd harness-p384 && VQ_SEED=2 cargo test --release --locked --test differential -- --nocapture)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  531991f5dd6d175c 226960 target/m-p384/blood/dylib/libvq_p384.dylib
+  0534a402eca4561f 992068 target/m-p384/blood/libvq_p384.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/differential.rs: test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/vectors.rs: test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (7 more binaries with 0 tests: ok)
+counts printed:
+  field: seed 0x56512d5033383401, cases 0..1000000
+  comparisons 1000005, refused by both 77869, mismatches 0
+  mul: seed 0x56512d5033383404, cases 0..100000
+  comparisons 100000, refused by both 3863, mismatches 0
+  ecdh: seed 0x56512d5033383405, cases 0..100000
+  comparisons 120793, refused by both 13048, mismatches 0
+  point-eq: seed 0x56512d503338340a, cases 0..100000
+  comparisons 100000, refused by both 0, mismatches 0
+  random scalar: seed 0x56512d5033383408, cases 0..100000
+  comparisons 100000, refused by both 9116, mismatches 0
+  points: seed 0x56512d5033383403, cases 0..100000
+  comparisons 300000, refused by both 56601, mismatches 0
+  scalar: seed 0x56512d5033383402, cases 0..1000000
+  comparisons 1000005, refused by both 36836, mismatches 0
+  scalar-type: seed 0x56512d5033383409, cases 0..1000000
+  comparisons 999456, refused by both 71046, mismatches 0
+  sign: seed 0x56512d5033383406, cases 0..50000
+  comparisons 98131, refused by both 1869, mismatches 0
+  verify: seed 0x56512d5033383407, cases 0..100000
+  comparisons 199840, refused by both 98594, mismatches 0
+  RFC 6979 A.2.6: 2 vectors, and 1 of a shorter digest
+  FIPS 186-4 SigGen: 15 vectors
+  k G: 52 vectors
+  Wycheproof: 407 vectors: 168 valid, 20 not valid, 219 refused as not DER or out of range
+
+extra run VQ_SEED=2:
+  tests/differential.rs: test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  field: seed 0x3, cases 0..1000000
+  comparisons 1000005, refused by both 77707, mismatches 0
+  mul: seed 0x6, cases 0..100000
+  comparisons 100000, refused by both 3940, mismatches 0
+  ecdh: seed 0x7, cases 0..100000
+  comparisons 120926, refused by both 13204, mismatches 0
+  points: seed 0x1, cases 0..100000
+  comparisons 300000, refused by both 56532, mismatches 0
+  random scalar: seed 0xa, cases 0..100000
+  comparisons 100000, refused by both 9097, mismatches 0
+  scalar: seed 0x0, cases 0..1000000
+  comparisons 1000005, refused by both 36759, mismatches 0
+  point-eq: seed 0x8, cases 0..100000
+  comparisons 100000, refused by both 0, mismatches 0
+  scalar-type: seed 0xb, cases 0..1000000
+  comparisons 999460, refused by both 71068, mismatches 0
+  sign: seed 0x4, cases 0..50000
+  comparisons 98185, refused by both 1815, mismatches 0
+  verify: seed 0x5, cases 0..100000
+  comparisons 200340, refused by both 98770, mismatches 0
+
+Blood tests (blood/p384):
+  blood test:           ok listed=0 picked=29 executed=29 passed=29 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=29 executed=29 passed=29 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sums: default seed 4,018,230 comparisons, 0 mismatches; VQ_SEED=2 4,018,921 comparisons, 0 mismatches.
+  Vectors 6 of 6 tests; Wycheproof ecdsa_secp384r1_sha384 (in tree): 407 vectors, 168 valid, 20 not valid,
+  219 refused as not DER or out of range.
+0.0.22 (reports/crypto/p384.md): Blood tests 29 of 29 dev and release; 4,018,230 (default seed) and 4,018,921
+  (seed 2), 0 mismatches; vectors 6 of 6; 16 harness tests; 407 Wycheproof vectors.
+  Here: same in every figure (10 differential + 6 vectors = 16 tests).
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/p384/ (not in the repository)

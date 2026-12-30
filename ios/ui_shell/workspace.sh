@@ -136,6 +136,16 @@ cp "$here/this_os.blood" "$to/app/core/"     # whose words and steps the screens
 cp "$here/entry.blood" "$to/app/main.blood"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 rm -rf "$to/app/tests"     # they ask for the desktop's main.blood, and run with it
 cp "$here/hold.blood" "$here/pinch.blood" "$here/frame_clock.blood" "$here/save_stage.blood" "$here/picker.blood" "$here/picker_tickets.blood" "$here/selection.blood" "$here/media_queue.blood" "$here/idle.blood" "$here/format.blood" "$here/links.blood" "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"
+# Apple judges a relay here, and nobody in Apple's place (decisions 29 and 33). An iPhone is a macOS to Blood, but tells no roots: `Trust.System`, which
+# counts where a program provides nothing, would go by the built-in ones. Here it refuses every relay, tailcat's and iroh's.
+python3 - "$to/blood/net/libtailcat/direct.blood" "$to/app/main.blood" <<'PYJUDGE'
+import sys
+from pathlib import Path
+f = Path(sys.argv[1]); t = f.read_text(); old = "    fn who() -> Who { .System }\n"
+if t.count(old) != 1: sys.exit("workspace: libtailcat's Trust.System is not as it was")
+f.write_text(t.replace(old, "    fn who() -> Who { .Nobody }\n"))
+if "Trust.System" in Path(sys.argv[2]).read_text(): sys.exit("workspace: the iPhone's entry goes by Trust.System and not by Apple")
+PYJUDGE
 if [ "${VB_ENCLAVE:-0}" = 1 ]; then
     python3 "$here/enclave.py" "$to"
     sh "$here/check-device.sh" "$to"

@@ -4,7 +4,8 @@
 Every file of every PATH is searched, packages inside packages too (zip, apk, aab, jar, deb, rpm, tar, gz, xz, an NSIS
 installer's LZMA, and zlib streams of 1 KiB or more), for each needle of release/forbidden.tsv that is for PLATFORM, as ASCII and as UTF-16LE.
 Then what only the package's own form can say: an Android manifest that can be debugged or is a test's, a version that
-is not release/version's (a Windows program's in its version resource), an Apple bundle with get-task-allow.
+is not release/version's or an application id that is a test build's (an APK through aapt2 of ANDROID_HOME, a bundle through VB_BUNDLETOOL), an Apple
+bundle with get-task-allow.
 
 Exit 0: none found. 1: something found, each printed with the file it is in. 2: it could not look.
 --must-find N: the other way round, for the check of this check: exit 0 only if at least N different needles ARE found
@@ -162,26 +163,49 @@ class Look:
 
     def archive(self, name, z):
         names = z.namelist(); v, n = version()
-        if "AndroidManifest.xml" in names or "base/manifest/AndroidManifest.xml" in names:
+        top = "!" not in name and Path(name).is_file()
+        if "AndroidManifest.xml" in names and top:
             said = None
             for tool in sorted(Path(os.environ.get("ANDROID_HOME", "/nonexistent")).glob("build-tools/*/aapt2")):
-                if "AndroidManifest.xml" in names and Path(name.split("!")[0]).is_file() and "!" not in name:
-                    said = subprocess.run([str(tool), "dump", "badging", name], capture_output=True, text=True).stdout
-            if said is None:
-                if "!" not in name and "AndroidManifest.xml" in names: self.faults.append(f"{name}: no aapt2 (ANDROID_HOME) to read its manifest with")
-                return
-            if "application-debuggable" in said: self.faults.append(f"{name}: can be debugged")
-            if "testOnly='-1'" in said or "testOnly" in said.split("\n")[0]: self.faults.append(f"{name}: is marked a test's")
-            m = re.search(r"versionCode='(\d+)' versionName='([^']*)'", said)
-            if self.platform == "wear": n = str(1000000000 + int(n))     # as the released watch app counts
-            if not m or (m[2], m[1]) != (v, n): self.faults.append(f"{name}: version {m and (m[2], m[1])} is not release/version's {(v, n)}")
+                said = subprocess.run([str(tool), "dump", "badging", name], capture_output=True, text=True).stdout
+            if said is None: self.faults.append(f"{name}: no aapt2 (ANDROID_HOME) to read its manifest with"); return
+            m = re.search(r"package: name='([^']*)' versionCode='(\d*)' versionName='([^']*)'", said)
+            self.android(name, m and m[1], m and m[2], m and m[3], "application-debuggable" in said, "testOnly='-1'" in said or "testOnly" in said.split("\n")[0])
+        if "base/manifest/AndroidManifest.xml" in names and top:
+            # A bundle's manifest is a protocol buffer: bundletool reads it back as XML.
+            tool = os.environ.get("VB_BUNDLETOOL", "")
+            if not Path(tool).is_file(): self.faults.append(f"{name}: no bundletool (VB_BUNDLETOOL) to read its manifest with"); return
+            said = subprocess.run(["java", "-jar", tool, "dump", "manifest", "--bundle", name], capture_output=True, text=True).stdout
+            def of(attr): m = re.search(rf'\b{attr}="([^"]*)"', said); return m and m[1]
+            self.android(name, of("package"), of("android:versionCode"), of("android:versionName"), of("android:debuggable") == "true", of("android:testOnly") == "true")
         if "manifest.json" in names:
             import json
             j = json.loads(z.read("manifest.json"))
             if j.get("version") != f"{v}.{n}": self.faults.append(f"{name}: extension version {j.get('version')} is not {v}.{n}")
 
+    def android(self, name, package, code, named, debuggable, test_only):
+        v, n = version()
+        if self.platform == "wear": n = str(1000000000 + int(n))     # as the released watch app counts
+        if debuggable: self.faults.append(f"{name}: can be debugged")
+        if test_only: self.faults.append(f"{name}: is marked a test's")
+        if (named, code) != (v, n): self.faults.append(f"{name}: version {(named, code)} is not release/version's {(v, n)}")
+        if package in (None, "com.vulti.blood") or re.search(r"preview|screens|\.lab\b|\.test\b", package): self.faults.append(f"{name}: its application id {package} is a test build's")
+
+    def built_with(self, p):
+        """BUILT-WITH, which release/build.sh writes beside the packages, against release/pins: the tools that make the machine code."""
+        pins = dict(l.split("=", 1) for l in (here / "pins").read_text().splitlines() if re.match(r"[A-Z0-9_]+=", l))
+        said = dict(l.split("=", 1) for l in p.read_text().splitlines() if "=" in l)
+        v, n = version()
+        if not said.get("version", "").startswith(f"{v} build={n} kind=release"): self.faults.append(f"{p}: it is of {said.get('version')}, not release/version's release build")
+        if "blood" in said:
+            if pins["BLOOD_COMPILER_SHA256"] not in said["blood"]: self.faults.append(f"{p}: the compiler is not the pinned one ({said['blood'][:60]})")
+            if pins["LIBLLVM_SHA256"] not in said.get("libllvm", ""): self.faults.append(f"{p}: libLLVM is not the pinned one ({said.get('libllvm', '')[:80]})")
+            if said.get("release_cc") != "libllvm": self.faults.append(f"{p}: BLOOD_RELEASE_CC was {said.get('release_cc')}")
+        if os.environ.get("VB_REHEARSAL"): self.faults = [f for f in self.faults if not (str(p) in f and "the compiler is not the pinned one" in f)]
+
     def path(self, p):
         p = Path(p)
+        if p.name == "BUILT-WITH" and p.is_file(): return self.built_with(p)
         if p.is_dir():
             for f in sorted(p.rglob("*")):
                 if f.is_file() and not f.is_symlink(): self.data(str(f), f.read_bytes())
@@ -233,6 +257,10 @@ def main(a):
         for key in CARRIED[a[0]]:
             said = subprocess.run([sys.executable, str(here / "names.py"), "--say", key], capture_output=True, text=True, env=dict(os.environ, VB_KIND="release"))
             if said.returncode: look.faults.append(f"names.py --say {key}: {said.stderr.strip()[:120]}"); continue
+            # Android's id comes from the environment (VULTI_ANDROID_ID, android/ui_shell/apk.sh): another one is another app to Android. Said, not refused.
+            asked = os.environ.get("VULTI_ANDROID_ID", "")
+            if a[0] == "android" and asked and asked != said.stdout.strip():
+                print(f"check: THE PACKAGE WAS ASKED FOR AS {asked}, NOT THE INSTALLED APP'S {said.stdout.strip()}: to Android it is another app, with no vault and no keys of that one"); continue
             if said.stdout.strip() not in look.names_seen: look.faults.append(f"the release name {key} = {said.stdout.strip()} is in nothing that was built")
     # Every package carries the notices of what it is made from. A lone program or a folder of work is no package.
     if not must and a[0] != "gate":

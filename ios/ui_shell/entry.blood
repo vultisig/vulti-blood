@@ -32,6 +32,12 @@ struct Kept {
     /// What iOS told since the last frame.
     told: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>
 }
+/// A relay's certificates are judged by Apple, tailcat's and iroh's: an iPhone tells no roots. No state, and called on threads of its own.
+layer AskApple: libtailcat.Trust needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec } {
+    fn who() -> libtailcat.Who { .App }
+    fn trusts(chain: Vec<Vec<u8>>, host: str) -> bool { ui_shell.judge.trusts(chain, host) }
+}
+
 layer Told(told: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>): app.notices.Notices {
     fn next() -> Option<ui_shell.lock_on.Event> {
         std.sync.Shared.with_mutex<Vec<ui_shell.lock_on.Event>, Option<ui_shell.lock_on.Event>>(told, |mut t: Vec<ui_shell.lock_on.Event>| -> Option<ui_shell.lock_on.Event> { if t.is_empty() { return .None }; let e = t.remove(0) ?? return .None; .Some(e) })
@@ -253,7 +259,7 @@ fn clear_temporary(startup: bool = false) needs { PhoneSheets, std.sys.Fs, std.o
 }
 
 fn start_phone(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, resume: Option<app.places.Mount> = .None) -> u64 needs { std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
-    provide { objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } {
+    provide { objc.Runtime, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } {
         let h = opened(begun, previous, wake, resume)
         if h != 0 {
             let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
@@ -262,7 +268,8 @@ fn start_phone(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, res
                     app.phone_media.install(mut k.media, k.bell, mut k.threads)
                     if !k.scripted {
                         let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")
-                        provide { libtailcat.Trust.System } {
+                        app.with_iroh(mut o, k.identity, app.host.stored(k.folder, .Flag { key: app.system.IROH_OFF }).yes())
+                        provide { AskApple } {
                             match move (try open_road(move o)) {
                                 .Ok(w) => k.way.push_linear(move w),
                                 .Err(_) => std.sys.Stdio.eprintln("Pairing network unavailable"),
@@ -305,7 +312,7 @@ fn opened(begun: [u8], previous: u64 = 0, wake: Option<ui_shell.bell.Bell> = .No
         folder: folder.clone()
         way: Vec.new_linear<road.Road>()
         logged: std.sync.Shared.new_mutex<str>("")
-        identity: app.net_identity.Held { may_keep: false }
+        identity: app.net_identity.Held { may_keep: false, may_keep_iroh: false }
         scripted: scripted
         version: if line.len() >= 5 { line[4].clone() } else { "" }
         keys: move keys

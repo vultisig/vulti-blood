@@ -86,6 +86,7 @@
   "This device's keys can't be written now. Try again.": "目前无法写入此设备的密钥。请重试。",
   "This is the vault's only device. Only a backup and your picture bring it back.": "这是保险库所在的唯一设备。只有备份和你的图片才能恢复它。",
   "This picture opens your vault. Save it in two places, away from this device.": "此图片可打开你的保险库。请将它存储在两个地方，不要放在此设备上。",
+  "This vault was written by a newer version of Vulti. Update Vulti on this device.": "此保险库由较新版本的 Vulti 写入。请在此设备上更新 Vulti。",
   "This vault's backups no longer open with your picture. An older version of Vulti changed the vault. Make a new key now, then a new backup.": "此保险库的备份无法再用你的图片打开。旧版本的 Vulti 更改了保险库。请立即创建新的密钥，然后创建新的备份。",
   "Type START": "输入 START",
   "Use an original device": "使用原设备",

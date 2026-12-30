@@ -86,6 +86,7 @@
   "This device's keys can't be written now. Try again.": "Impossible d’écrire les clés de cet appareil pour le moment. Réessayez.",
   "This is the vault's only device. Only a backup and your picture bring it back.": "C’est le seul appareil du coffre. Seules une sauvegarde et votre image permettent de le récupérer.",
   "This picture opens your vault. Save it in two places, away from this device.": "Cette image ouvre votre coffre. Enregistrez-la à deux endroits, ailleurs que sur cet appareil.",
+  "This vault was written by a newer version of Vulti. Update Vulti on this device.": "Ce coffre a été écrit par une version plus récente de Vulti. Mettez Vulti à jour sur cet appareil.",
   "This vault's backups no longer open with your picture. An older version of Vulti changed the vault. Make a new key now, then a new backup.": "Les sauvegardes de ce coffre ne s’ouvrent plus avec votre image. Une ancienne version de Vulti a modifié le coffre. Créez maintenant une nouvelle clé, puis une nouvelle sauvegarde.",
   "Type START": "Saisissez START",
   "Use an original device": "Utiliser un appareil d’origine",

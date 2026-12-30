@@ -61,8 +61,11 @@ check('ack_implies_recovery','old: u64, fresh: u64, prefix: bool, accepted: bool
 # Pin complete functions used by the following control-flow projections.
 pins={
     'Stored.saved_with': 'deba04b1661603ba60acc7fbe7ac2ec78c7f15774ca1e968c98731b147cedc2f',
-    'newer_in_slot': '32c1043f7793344579e6f5fc779b7cfc257874b9eb22baf2ce9c89b254f15471',
-    'Stored.sealed': 'de9b2cbeb5b867fec62f12b656959458db1508ce2c7e4cdb02df3e01788c74c7',
+    # Since b3ae493f a damaged slot is as none to a decoy made anew, and to nothing else.
+    'newer_in_slot': '353636550b47aa5d9db081259510caba3e2c6350e8f4786445645a943cf7db23',
+    # Since the secure session's change the room for the log's bytes is s.log_room(), not 65536: the
+    # order of the read, the seal and the mark, which the model follows, is as it was.
+    'Stored.sealed': '993e65b1820f591a063c8864eeb3a1e5cbe4323f40b773d78a5ed3d462bb9441',
     'Stored.sealed_in': 'f570545f7c6a922f2f1487edc1e3d590bceaca7df1b7672feadc428d7732d415',
 }
 for name,expected in pins.items():
@@ -74,6 +77,9 @@ for name,expected in pins.items():
 # Existing slot, same vault. A sound cache hit means no more recent
 # disk share. All other successful reads take the original comparison.
 # survives accounts for all remaining operations as one outcome.
+# readable is false when the disk gives no answer or the slot does not load: then nothing is
+# written. One case is no step of this model: a decoy made anew (`anew`) writes over a slot that
+# its seal does not open (b3ae493f). Such a slot has no epoch to compare.
 check('epoch_step',
     'disk: u32, local: u32, held: bool, readable: bool, marked: bool, survives: bool',
     """if !held { return disk }
