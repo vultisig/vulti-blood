@@ -1,7 +1,7 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=34a8d53d'
-import { samples } from './samples.js?v=34a8d53d'
-import { programs } from './programs.js?v=34a8d53d'
+import { around } from './around.js?v=1ce8eb9c'
+import { samples } from './samples.js?v=1ce8eb9c'
+import { programs } from './programs.js?v=1ce8eb9c'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12 }
 
 const $ = id => document.getElementById(id)
@@ -45,6 +45,9 @@ function stopped(e) {
 /// A canvas is given to a worker once: each run, and each phone that is added, has a new one.
 function fresh(id) {
   const c = document.createElement('canvas'), [width, height] = SIZE[id](small.matches)
+  // The worker can paint at scale 1 before fit() sends the first resize.
+  c.width = width
+  c.height = height
   $(id).querySelector('canvas').replaceWith(c)
   all[id] = Object.assign(remote(id), { width, height })
   return c.transferControlToOffscreen()
@@ -53,7 +56,7 @@ function fresh(id) {
 async function open() {
   const mine = ++run
   try {
-    worker ||= new Worker('worker.js?v=34a8d53d', { type: 'module' })
+    worker ||= new Worker('worker.js?v=1ce8eb9c', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
