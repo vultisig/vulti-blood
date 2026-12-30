@@ -43,6 +43,8 @@ case ${WINDOWS_BLOOD_25:-0} in
 *) echo "WINDOWS_BLOOD_25 must be 0 or 1" >&2; exit 1 ;;
 esac
 mkdir -p "$t/bin"; ln -s "$core_bin" "$t/bin/blood"
+# What needs no Windows: our C beside a made-up one, and the installer's guards.
+for x in activation browser-path camera-preview extension session; do bash "$here/$x.sh"; done; python3 "$here/machines.py"
 # The app.
 (export PATH=$app_bin:$PATH BLOOD_STD_STORE=$app_store BLOOD_CACHE_DIR=$app_cache
  if [ "${WINDOWS_BLOOD_25:-0}" = 0 ]; then
@@ -77,5 +79,6 @@ link "$t"/smoke/*.o -o "$out/smoke.exe" -ld3d12 -ldxgi -ldwrite -ldcomp -ldwmapi
 cp "$root/windows/ui_shell/c/system.c" "$t/"
 c -I"$t" -c "$here/reminder.c" -o "$t/r.o"; link "$t/r.o" -o "$out/reminder.exe"
 c -c "$here/fault.c" -o "$t/f.o"; link "$t/f.o" -o "$out/fault-control.exe"; c -DWITH -c "$here/fault.c" -o "$t/f.o"; link "$t/f.o" -o "$out/fault.exe"
+c -c "$here/strike.c" -o "$t/k.o"; link "$t/k.o" -o "$out/strike.exe"
 c -c "$here/cng.c" -o "$t/k.o"; link "$t/k.o" -o "$out/cng.exe"; c -c "$here/caller.c" -o "$t/c.o"; link "$t/c.o" -o "$out/caller.exe" -lws2_32; c -c "$here/as.c" -o "$t/as.o"; link "$t/as.o" -o "$out/as.exe"; c -c "$here/signs.c" -o "$t/signs.o"; link "$t/signs.o" -o "$out/signs.exe" -lversion; c -c "$here/hang.c" -o "$t/h.o"; link "$t/h.o" -o "$out/hang.exe"
 ls -l "$out"

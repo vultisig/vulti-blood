@@ -6,7 +6,7 @@ set -u; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." &&
 D="$(cygpath -u "$LOCALAPPDATA")/Vulti Blood Screens"; [ ! -e "$D" ] || { echo "the app's folder is here, and this test would take it away: $(ls -A "$D" | paste -sd' ')"; exit 2; }
 is() { if [ "$3" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1: \"${3:0:300}\", not \"$2\""; fi | tee -a "$t/lines"; }
 A="$t/app"; mkdir -p "$A"; cp "$p/vulti.exe" "$p/helpers/"*.exe "$p/symbols.otf" "$A/"; cp -r "$p/extension" "$A/extension"
-powershell -NoProfile -c "New-NetFirewallRule -DisplayName vulti-fill-test -Direction Outbound -Action Block -Program '$(cygpath -w "$A/vulti.exe")' | Out-Null" || { echo "no rule of the firewall's: the app is not started"; exit 2; }
+powershell -NoProfile -c "New-NetFirewallRule -DisplayName vulti-fill-test -Direction Outbound -Action Block -Program '$(cygpath -wl "$A/vulti.exe")' | Out-Null" || { echo "no rule of the firewall's: the app is not started"; exit 2; }
 # The vault, by the app's own scripts.
 mkdir "$t/make"; cd "$t/make"; "$A/vulti.exe" plain "$(cygpath -m "$t/make")/42-totp.png"; "$A/vulti.exe" walk "$(cygpath -m "$t/make")" "$(cygpath -m "$root/reports/handoff/mac/first-build-probe-3/scripts/create.txt")" > "$t/create" 2>&1; "$A/vulti.exe" walk "$(cygpath -m "$t/make")" "$(cygpath -m "$here/fill-login.txt")" > "$t/login" 2>&1
 is "a vault with one login" "0 yes" "$(cat "$t/create" "$t/login" | grep -c '^FAIL') $(grep -q 'waitentries 1  1 entries' "$t/login" && echo yes)"

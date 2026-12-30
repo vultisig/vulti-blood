@@ -30,7 +30,7 @@ fn told(a: ui_shell.jobs.Answer) -> str {
     }
 }
 
-pub fn run(words: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio, app.device.Codecs, app.camera_win.Mf, app.wifi_win.Wlan, std.sys.Threads, std.os.Libc, std.sys.Clock, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+pub fn run(words: [str]) -> u8 needs { app.host.Win32, std.sys.Fs, std.sys.Stdio, app.device.Codecs, app.camera_win.Mf, app.wifi_win.Wlan, std.sys.Threads, std.os.Libc, std.sys.Clock, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     provide { app.device.Wic, app.device.Http } {
         let i: u64 = 0
         while i < words.len() {
