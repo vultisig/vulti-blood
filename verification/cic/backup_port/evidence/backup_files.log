@@ -1,0 +1,24 @@
+K2 direct-lib [pCIC]: 15 target(s), 474 linked fn(s) (admit=2090ms select=10ms inspect=414ms link=114ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+PROVED vproof.blood_added [pCIC total]: goals=3/3 paths=2 traps=0 safety=1 steps=23650 taint=public time=98912us
+PROVED vproof.blood_check_file [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=27141 taint=public time=138133us
+PROVED vproof.blood_collect [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=34705 taint=public time=188921us
+PROVED vproof.blood_total [pCIC total]: goals=4/4 paths=2 traps=0 safety=2 steps=34743 taint=public time=134091us
+PROVED vproof.blood_write [pCIC total]: goals=6/6 paths=6 traps=0 safety=0 steps=39713 taint=public time=197323us
+PROVED vproof.same_added [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=19897 taint=public time=83234us
+PROVED vproof.same_check_file [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=16343 taint=public time=71698us
+PROVED vproof.same_collect [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=23205 taint=public time=101336us
+PROVED vproof.same_total [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=15091 taint=public time=59863us
+PROVED vproof.same_write [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=34900 taint=public time=714796us
+PROVED vproof.swift_added [pCIC total]: goals=3/3 paths=2 traps=0 safety=1 steps=22971 taint=public time=96460us
+PROVED vproof.swift_check_file [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=27927 taint=public time=141841us
+PROVED vproof.swift_collect [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=35492 taint=public time=187428us
+PROVED vproof.swift_total [pCIC total]: goals=2/2 paths=1 traps=0 safety=1 steps=14703 taint=public time=56534us
+PROVED vproof.swift_write [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=39365 taint=public time=229425us
+MODULAR_CLOSURE ok (10 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=63 spec_consts=45 contract_consts=63 axioms=[Classical.choice, Quot.sound, propext] time=8ms
+VC_LOCK root=e7cb77aa0feb7e9b20fa2af1e2d0c8edb63a7d29b2727a6ffefde3394b7d7418 receipts=48 theorems=0 prove_total=6687ms
+SPEC_LOCK root=ac5f2976cf30273760bbf7ec206149284f67c372c133483aba98e32babf4903e spec_consts=45
+  wrote spec lock -> backup_files.spec.lock
+  wrote .bproof (1484487 B) -> backup_files.bproof

@@ -1,0 +1,67 @@
+--- a/compiler/proof/cic/lower.blood
++++ b/compiler/proof/cic/lower.blood
+@@ -581,0 +582,13 @@
++// Write x = sign * radix + payload, where radix = 2^(w-1).
++// For w-bit operands sign is -1 or 0 and 0 <= payload < radix.
++priv fn signed_parts(mut env: proof.Env, mut tc: proof.Checker, mut binders: Vec<u32>, label: str, x: proof.ExprId, radix: proof.ExprId) -> (proof.ExprId, proof.ExprId) fails { LowerErr } {
++    let ie = req_const(mut env, "Int", [])?
++    let sign = add_var(mut env, mut tc, mut binders, "sign_$label", ie)?
++    let base = mk_nat_bin(mut env, "Int.mul", sign, radix)?
++    let end = mk_nat_bin(mut env, "Int.add", base, radix)?
++    add_hyp(mut env, mut tc, mut binders, "bottom_$label", mk_nat_bin(mut env, "Int.le", base, x)?)?
++    add_hyp(mut env, mut tc, mut binders, "top_$label", mk_nat_bin(mut env, "Int.lt", x, end)?)?
++    (sign, mk_nat_bin(mut env, "Int.sub", x, base)?)
++}
++
++
+@@ -1098,0 +1112,50 @@
++                        let minus = mk_int_lit(mut env, std.bigint.BigInt.one().neg()) catch { e => fail lk(e) }
++                        let and_masks = op is .BitAnd && !(match_const_app(env, b) is .Some((nm, _, _)) && env.format_name(nm) == "Int.ofNat")
++                        if and_masks || op is .BitXor {
++                            let ie = req_const(mut env, "Int", [])?
++                            if op is .BitXor {
++                                let eq = mk_eq(mut env, proof.LEVEL_ONE, ie, b, minus) catch { e => fail lk(e) }
++                                emit_ob(mut env, tc, mut obs, "xor_ones_$seq", "complement requires -1", binders.view_of(), eq, def, orig)?
++                                regs[dst.to_u64()] = .Some(mk_nat_bin(mut env, "Int.sub", minus, a)?)
++                                seq += 1; safety_obs += 1
++                                continue
++                            }
++                            // AND on 0 and -1 masks equals their maximum.
++                            let sum = mk_nat_bin(mut env, "Int.add", a, b)?
++                            let cap = mk_nat_bin(mut env, "Int.add", sum, one)?
++                            let r = add_var(mut env, mut tc, mut binders, "and_$seq", ie)?
++                            for x in [a,b] {
++                                let lo = mk_nat_bin(mut env, "Int.le", minus, x)?
++                                let hi = mk_nat_bin(mut env, "Int.le", x, zero)?
++                                emit_ob(mut env, tc, mut obs, "mask_lower_$seq", "mask >= -1", binders.view_of(), lo, def, orig)?
++                                emit_ob(mut env, tc, mut obs, "mask_upper_$seq", "mask <= 0", binders.view_of(), hi, def, orig)?
++                                add_hyp(mut env, mut tc, mut binders, "and_lower_$seq", mk_nat_bin(mut env, "Int.le", x, r)?)?
++                                seq += 1; safety_obs += 2
++                            }
++                            add_hyp(mut env, mut tc, mut binders, "and_zero_$seq", mk_nat_bin(mut env, "Int.le", r, zero)?)?
++                            add_hyp(mut env, mut tc, mut binders, "and_upper_$seq", mk_nat_bin(mut env, "Int.le", r, cap)?)?
++                            regs[dst.to_u64()] = .Some(r)
++                            continue
++                        }
++                        if op is .BitOr {
++                            // Exact sign bit. Conservatively bound payload OR by
++                            // max(x,y) <= x OR y <= x+y, retaining all real outcomes.
++                            let ie = req_const(mut env, "Int", [])?
++                            let radix = mk_int_lit(mut env, std.bigint.BigInt.one().shl(sw.to_u64()-1)) catch { e => fail lk(e) }
++                            let (sa,pa) = signed_parts(mut env, mut tc, mut binders, "a_$seq", a, radix)?
++                            let (sb,pb) = signed_parts(mut env, mut tc, mut binders, "b_$seq", b, radix)?
++                            let r = add_var(mut env, mut tc, mut binders, "or_$seq", ie)?
++                            let (sr,pr) = signed_parts(mut env, mut tc, mut binders, "r_$seq", r, radix)?
++                            let ss = mk_nat_bin(mut env, "Int.add", sa, sb)?
++                            let ps = mk_nat_bin(mut env, "Int.add", pa, pb)?
++                            add_hyp(mut env, mut tc, mut binders, "or_min_$seq", mk_nat_bin(mut env, "Int.le", minus, sr)?)?
++                            add_hyp(mut env, mut tc, mut binders, "or_sum_$seq", mk_nat_bin(mut env, "Int.le", ss, sr)?)?
++                            add_hyp(mut env, mut tc, mut binders, "or_left_$seq", mk_nat_bin(mut env, "Int.le", sr, sa)?)?
++                            add_hyp(mut env, mut tc, mut binders, "or_right_$seq", mk_nat_bin(mut env, "Int.le", sr, sb)?)?
++                            add_hyp(mut env, mut tc, mut binders, "or_low_$seq", mk_nat_bin(mut env, "Int.le", pa, pr)?)?
++                            add_hyp(mut env, mut tc, mut binders, "or_more_$seq", mk_nat_bin(mut env, "Int.le", pb, pr)?)?
++                            add_hyp(mut env, mut tc, mut binders, "or_cap_$seq", mk_nat_bin(mut env, "Int.le", pr, ps)?)?
++                            regs[dst.to_u64()] = .Some(r)
++                            seq += 1
++                            continue
++                        }

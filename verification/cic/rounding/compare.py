@@ -1,4 +1,4 @@
-"""Pin and call the three original private Rust operations, then compare both limbs."""
+"""Pin and call the four original private Rust operations, then compare both limbs."""
 import hashlib, os, shutil, subprocess, tempfile, tomllib
 from pathlib import Path
 
@@ -19,6 +19,9 @@ with tempfile.TemporaryDirectory() as tmp:
     print('arithmetic.rs',hashlib.sha256(src.read_bytes()).hexdigest(),flush=True)
     with src.open('a') as f:
         f.write("""
+pub fn hint(low:i32, high:i32) -> u8 {
+    compute_one_hint(low,high,GAMMA2_V261_888) as u8
+}
 /// Test bridge with returned limbs reordered to the Blood convention.
 pub fn original(a:i32) -> [i32;6] {
     let (l1,h1) = power2round_element(a);
@@ -28,7 +31,7 @@ pub fn original(a:i32) -> [i32;6] {
 """)
     for mod,path in [('simd/portable.rs','arithmetic'),('lib.rs','simd::portable')]:
         with (crate/'src'/mod).open('a') as f:
-            f.write('\n#[doc(hidden)] pub use '+path+'::original;\n')
+            f.write('\n#[doc(hidden)] pub use '+path+'::{original,hint};\n')
     shutil.copyfile(harness/'Cargo.lock',w/'Cargo.lock')
     (w/'Cargo.toml').write_text((harness/'Cargo.toml').read_text()+
         '\n[patch.crates-io]\n'+lib+' = { path = "'+crate.name+'" }\n')
@@ -40,6 +43,9 @@ fn main() {
     for a in 0..8380417 {
         for x in libcrux_ml_dsa::original(a) {out.write_all(&x.to_le_bytes()).unwrap();}
     }
+    for low in (-523776..=523776).chain([-2147221759,2147221759]) {
+        for high in 0..16 { out.write_all(&[libcrux_ml_dsa::hint(low,high)]).unwrap(); }
+    }
 }
 """)
     package=w/'mldsa'
@@ -47,7 +53,7 @@ fn main() {
     out=package/'limbs.bin'
     with out.open('wb') as f:
         subprocess.run([shutil.which('cargo') or cargo/'bin/cargo','run','--offline','--quiet','--release'],cwd=w,stdout=f,check=True)
-    if out.stat().st_size!=24*8380417: raise ValueError('Missing limbs')
+    if out.stat().st_size!=24*8380417+16*1047555: raise ValueError('Missing limbs')
     print('Rust limbs',hashlib.sha256(out.read_bytes()).hexdigest(),flush=True)
     (package/'workspace.blood').write_text('Workspace { members: ["."] }\n')
     (package/'oracle_tests.blood').write_text(f'''namespace mldsa
@@ -64,6 +70,15 @@ test "portable libcrux rounding" {{
                use_hint(a,0) != std.bytes.load_u32_le(raw, i+16).to_i32() ||
                use_hint(a,1) != std.bytes.load_u32_le(raw, i+20).to_i32() {{ bad += 1 }}
         }}
+        let index: u64 = 24 * 8380417
+        for j in 0..1047555i32 {{
+            let low = if j == 1047553 {{ -2147221759i32 }} else if j == 1047554 {{ 2147221759i32 }} else {{ j - 523776 }}
+            for high in 0..16i32 {{
+                if make_hint(low,high) != raw[index].to_i32() {{ bad += 1 }}
+                index += 1
+            }}
+        }}
+        assert index == raw.len()
         assert bad == 0
     }}
 }}
@@ -75,3 +90,4 @@ test "portable libcrux rounding" {{
     if 'executed=1 passed=1 failed=0' not in proc.stdout: raise ValueError('Test not run')
     print('Both output limbs agree for power2round and decompose on 8380417 residues each')
     print('UseHint agrees on 16760834 input and hint pairs')
+    print('MakeHint agrees on 16760880 low and high pairs')

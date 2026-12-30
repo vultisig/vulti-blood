@@ -1,0 +1,20 @@
+K2 direct-lib [pCIC]: 7 target(s), 466 linked fn(s) (admit=2183ms select=9ms inspect=460ms link=136ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (8 goal(s), 0 lemma(s), 3 theorem(s), 0 loop(s))
+PROVED vproof.send_gate [pCIC total]: goals=12/12 paths=12 traps=0 safety=0 steps=22148 taint=public time=120557us
+PROVED vproof.blood_action [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=57928 taint=public time=367164us
+PROVED vproof.agrees [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=27465 taint=public time=134568us
+PROVED vproof.rust_action [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=81775 taint=public time=522756us
+PROVED vproof.same_scope [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=14791 taint=public time=57974us
+PROVED vproof.step [pCIC total]: goals=24/24 paths=21 traps=0 safety=0 steps=344982 taint=public time=3616026us
+PROVED vproof.Client.is_up [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=970 taint=public time=2159us
+THEOREM vproof.step.closed: steps=703 axioms=0
+THEOREM vproof.step.unconfirmed: steps=589 axioms=0
+THEOREM vproof.step.once: steps=704 axioms=0
+MODULAR_CLOSURE ok (3 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=67 spec_consts=21 contract_consts=67 axioms=[Classical.choice, Quot.sound, propext] time=9ms
+VC_LOCK root=c0443a698a138dd652bd65609d1b2b33404f88632d920e073dfcef8fbb1b875c receipts=60 theorems=3 prove_total=8604ms
+SPEC_LOCK root=cdd9d83bd9ebcb76b75a9a837a042a5eaf1235734ab5221412f2a4489e393fb8 spec_consts=21
+  wrote spec lock -> iroh_port.spec.lock
+  wrote .bproof (1549103 B) -> iroh_port.bproof

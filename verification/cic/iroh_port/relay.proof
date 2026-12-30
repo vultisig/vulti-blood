@@ -1,0 +1,62 @@
+goal vproof.Client.is_up.returns { intros; unfold [Specs.vproof.Client.is_up.post]; rw [sw_bb0_v0]; auto }
+goal vproof.Client.is_up.returns_1 { intros; unfold [Specs.vproof.Client.is_up.post]; rw [sw_bb0_v1]; auto }
+goal vproof.Client.is_up.returns_2 { intros; unfold [Specs.vproof.Client.is_up.post]; rw [sw_bb0_v2]; auto }
+goal vproof.Client.is_up.returns_3 { intros; unfold [Specs.vproof.Client.is_up.post]; rw [sw_bb0_v3]; auto }
+goal vproof.send_gate.returns { intros; unfold [Specs.vproof.send_gate.post]; rw [sw_bb0_v0]; auto }
+goal vproof.send_gate.returns_2 { intros; unfold [Specs.vproof.send_gate.post]; rw [sw_bb0_v1]; auto }
+goal vproof.send_gate.returns_9 { intros; unfold [Specs.vproof.send_gate.post]; rw [sw_bb0_v2]; auto }
+goal vproof.send_gate.returns_10 { intros; unfold [Specs.vproof.send_gate.post]; rw [sw_bb0_v3]; auto }
+
+theorem vproof.step.closed :
+    (forall state : (forall i : Nat, Nat),
+     forall tag : (forall i : Nat, Nat),
+     forall move : (forall i : Nat, (Specs.vproof.step.post (state i) (tag i) (state (Nat.succ i)))),
+     forall start : Nat, forall closed : ((state start) = 2),
+     forall distance : Nat, ((state (Nat.add start distance)) = 2)) := {
+    intro state tag move start closed distance;
+    induction distance {
+        zero => exact closed,
+        succ k ih => {
+            have tr : (Specs.vproof.step.post (state (Nat.add start k)) (tag (Nat.add start k)) (state (Nat.succ (Nat.add start k)))) := { exact (move (Nat.add start k)) };
+            cases tr { intro safety detail => cases safety { intro terminal login => cases terminal {
+                inl other => contradiction, inr stopped => exact stopped
+            } } }
+        }
+    }
+}
+
+theorem vproof.step.unconfirmed :
+    (forall state : (forall i : Nat, Nat),
+     forall tag : (forall i : Nat, Nat),
+     forall move : (forall i : Nat, (Specs.vproof.step.post (state i) (tag i) (state (Nat.succ i)))),
+     forall initial : (Not ((state 0) = 1)), forall blocked : (forall i : Nat, (Not ((tag i) = 2))),
+     forall n : Nat, (Not ((state n) = 1))) := {
+    intro state tag move initial blocked n;
+    induction n {
+        zero => exact initial,
+        succ k ih => {
+            have tr : (Specs.vproof.step.post (state k) (tag k) (state (Nat.succ k))) := { exact (move k) };
+            have deny : (Not ((tag k) = 2)) := { exact (blocked k) };
+            cases tr { intro safety detail => cases safety { intro terminal login => cases login {
+                inl prior => cases prior { inl up => contradiction, inr confirmed => contradiction },
+                inr pending => exact pending
+            } } }
+        }
+    }
+}
+
+// No challenge can be answered beyond the first decoded login frame.
+theorem vproof.step.once :
+    (forall state : (forall i : Nat, Nat),
+     forall tag : (forall i : Nat, Nat),
+     forall move : (forall i : Nat, (Specs.vproof.step.post (state i) (tag i) (state (Nat.succ i)))),
+     forall i : Nat, (Not ((state (Nat.succ (Nat.succ i))) = 3))) := {
+    intro state tag move i;
+    have first : (Specs.vproof.step.post (state i) (tag i) (state (Nat.succ i))) := { exact (move i) };
+    have second : (Specs.vproof.step.post (state (Nat.succ i)) (tag (Nat.succ i)) (state (Nat.succ (Nat.succ i)))) := { exact (move (Nat.succ i)) };
+    cases first { intro _ d => cases d { intro facts _ => cases facts { intro spent _ =>
+        cases second { intro _ d2 => cases d2 { intro facts2 _ => cases facts2 { intro _ choice =>
+            cases choice { inl fresh => contradiction, inr done => exact done }
+        } } }
+    } } }
+}

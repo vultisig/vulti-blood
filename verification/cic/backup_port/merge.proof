@@ -1,0 +1,65 @@
+theorem vproof.same_merge.history :
+    (forall a : (forall i : Nat, Nat),
+     forall b : (forall i : Nat, Nat),
+     forall proposal : (forall i : Nat, Nat),
+     forall sa : (forall i : Nat, (Specs.vproof.rust_merge.post (a i) (proposal i) (a (Nat.succ i)))),
+     forall sb : (forall i : Nat, (Specs.vproof.blood_merge.post (b i) (proposal i) (b (Nat.succ i)))),
+     forall first : Nat, forall equal : ((a first) = (b first)), forall distance : Nat,
+     ((a (Nat.add first distance)) = (b (Nat.add first distance)))) := {
+    intro a b proposal sa sb first equal distance;
+    induction distance {
+        zero => exact equal,
+        succ k ih => {
+            have leftstep : (Specs.vproof.rust_merge.post (a (Nat.add first k)) (proposal (Nat.add first k)) (a (Nat.succ (Nat.add first k)))) := { exact (sa (Nat.add first k)) };
+            have rightstep : (Specs.vproof.blood_merge.post (b (Nat.add first k)) (proposal (Nat.add first k)) (b (Nat.succ (Nat.add first k)))) := { exact (sb (Nat.add first k)) };
+            rw [ih] at leftstep;
+            cases leftstep {
+                inl old => cases old { intro cond same =>
+                    cases rightstep {
+                        inl other => cases other { intro ok eq => rw [same, eq]; rfl },
+                        inr other => cases other { intro bad eq => contradiction }
+                    }
+                },
+                inr fresh => cases fresh { intro cond same =>
+                    cases rightstep {
+                        inl other => cases other { intro bad eq => contradiction },
+                        inr other => cases other { intro ok eq => rw [same, eq]; rfl }
+                    }
+                }
+            }
+        }
+    }
+}
+
+theorem vproof.blood_merge.monotone :
+    (forall disk : (forall i : Nat, Nat),
+     forall input : (forall i : Nat, Nat),
+     forall step : (forall i : Nat, (Specs.vproof.blood_merge.post (disk i) (input i) (disk (Nat.succ i)))),
+     forall start : Nat, forall distance : Nat,
+     (Nat.le (disk start) (disk (Nat.add start distance)))) := {
+    intro disk input step start distance;
+    induction distance {
+        zero => exact (Nat.le_refl (disk start)),
+        succ k ih => {
+            have tr : (Specs.vproof.blood_merge.post (disk (Nat.add start k)) (input (Nat.add start k)) (disk (Nat.succ (Nat.add start k)))) := { exact (step (Nat.add start k)) };
+            have next : (Nat.le (disk start) (disk (Nat.succ (Nat.add start k)))) := {
+            cases tr {
+                inl newer => cases newer { intro gt chosen => omega },
+                inr kept => cases kept { intro le chosen => omega }
+            } };
+            exact next
+        }
+    }
+}
+theorem vproof.blood_merge.retired :
+    (forall disk : (forall i : Nat, Nat),
+     forall input : (forall i : Nat, Nat),
+     forall step : (forall i : Nat, (Specs.vproof.blood_merge.post (disk i) (input i) (disk (Nat.succ i)))),
+     forall bounded : (forall i : Nat, (Nat.le (disk i) 2)),
+     forall start : Nat, forall retired : ((disk start) = 2), forall distance : Nat,
+     ((disk (Nat.add start distance)) = 2)) := {
+    intro disk input step bounded start retired distance;
+    have floor : (Nat.le (disk start) (disk (Nat.add start distance))) := { exact (Proofs.vproof.blood_merge.monotone disk input step start distance) };
+    have cap : (Nat.le (disk (Nat.add start distance)) 2) := { exact (bounded (Nat.add start distance)) };
+    omega
+}

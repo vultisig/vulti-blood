@@ -1,0 +1,13 @@
+K2 direct-lib [pCIC]: 3 target(s), 462 linked fn(s) (admit=2594ms select=8ms inspect=574ms link=124ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (1 goal(s), 0 lemma(s), 0 theorem(s), 0 loop(s))
+PROVED vproof.make_hint [pCIC total]: goals=26/26 paths=1 traps=0 safety=25 steps=1596782 taint=public time=9911544us
+PROVED vproof.same_hint [pCIC total]: goals=5/5 paths=1 traps=0 safety=2 steps=41193 taint=public time=190861us
+PROVED vproof.compute_one_hint [pCIC total]: goals=9/9 paths=5 traps=0 safety=4 steps=51518 taint=public time=224960us
+MODULAR_CLOSURE ok (2 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=43 spec_consts=9 contract_consts=43 axioms=[Classical.choice, Quot.sound, propext] time=8ms
+VC_LOCK root=63563833aa269cec11ae5520d78f52c1f978e586444e58f9e2ae07b5616c19fc receipts=40 theorems=0 prove_total=13950ms
+SPEC_LOCK root=467760775a3599befb826d3ba2fb71e0ef1bb91794db7ec7681e925779612fa1 spec_consts=9
+  wrote spec lock -> make_hint_inside.spec.lock
+  wrote .bproof (1651965 B) -> make_hint_inside.bproof

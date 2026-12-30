@@ -1,0 +1,24 @@
+K2 direct-lib [pCIC]: 11 target(s), 470 linked fn(s) (admit=2056ms select=9ms inspect=414ms link=115ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (0 goal(s), 0 lemma(s), 3 theorem(s), 0 loop(s))
+PROVED vproof.blood_apply [pCIC total]: goals=9/9 paths=9 traps=0 safety=0 steps=103038 taint=public time=562159us
+PROVED vproof.blood_merge [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=47713 taint=public time=212183us
+PROVED vproof.blood_send [pCIC total]: goals=9/9 paths=9 traps=0 safety=0 steps=103039 taint=public time=596532us
+PROVED vproof.order [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=37267 taint=public time=270555us
+PROVED vproof.repeated [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=55413 taint=public time=269972us
+PROVED vproof.rust_apply [pCIC total]: goals=6/6 paths=6 traps=0 safety=0 steps=103086 taint=public time=629418us
+PROVED vproof.rust_merge [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=47713 taint=public time=227978us
+PROVED vproof.rust_send [pCIC total]: goals=15/15 paths=15 traps=0 safety=0 steps=130465 taint=public time=654178us
+PROVED vproof.same_apply [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=20810 taint=public time=86978us
+PROVED vproof.same_merge [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=20810 taint=public time=85712us
+PROVED vproof.same_send [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=19648 taint=public time=81251us
+THEOREM vproof.same_merge.history: steps=1144 axioms=0
+THEOREM vproof.blood_merge.monotone: steps=20178 axioms=3
+THEOREM vproof.blood_merge.retired: steps=14083 axioms=3
+MODULAR_CLOSURE ok (13 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=74 spec_consts=33 contract_consts=74 axioms=[Classical.choice, Quot.sound, propext] time=8ms
+VC_LOCK root=825ed6c12874929730d8b038e99810f0a795c1b8ac1c1b4a4774aa6588d5ceb3 receipts=63 theorems=3 prove_total=7265ms
+SPEC_LOCK root=439bc42c6afff29be3a1163f876f9f50b5bf1a93f923f032dd5ae05d60bc1a3b spec_consts=33
+  wrote spec lock -> backup_merge.spec.lock
+  wrote .bproof (1489919 B) -> backup_merge.bproof
