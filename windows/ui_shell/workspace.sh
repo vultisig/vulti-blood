@@ -37,6 +37,11 @@ cp "$here"/*.blood "$to/app/core/"
 vb_root=$root; . "$root/release/lib.sh"
 if vb_release; then for f in "$here"/in_release/*.blood; do test -f "$to/app/core/$(basename "$f")" || vb_die "$f stands in no file's place"; cp "$f" "$to/app/core/"; done; fi
 cp "$root"/desktop/ui_shell/*.blood "$to/app/core/"
+# The toolkit for 0.0.23 reads no picture smaller than it is: there one of 50 megapixels and more stays shut, as it did. From 0.0.27 on all have it.
+if ! grep -rq 'fn decode_reduced_secret' "$to/pkg/image"; then
+    sed -i -e 's/image\.decode_reduced_secret(bytes, .*, true)?/image.decode(bytes, image.Caps.default())?/' -e 's/image\.resize_secret(/image.resize(/' "$to/app/core/decode_desktop.blood"
+    if grep -q '_secret(' "$to/app/core/decode_desktop.blood"; then echo "decode_desktop.blood calls what this toolkit has not" >&2; exit 1; fi
+fi
 # Three calls of POSIX in core/ that std has not on Windows (win.blood says what stands in; reports/windows/plan.md asks core/'s owner for a seam).
 sed -i 's/std\.os\.save_atomic(/app.win.save_atomic(/g; s/std\.os\.rmdir(/app.win.rmdir(/g; s/if mode != 384 { std\.os\.fchmod(fd\.borrow()\.raw_fd(), mode)? }; /let _ = mode; /' "$to"/app/core/*.blood
 # app.win's writes by the files' own service, which this one caller does not hold.

@@ -6,6 +6,8 @@ In a real Brave (159, the owner's Mac, 30 December) the Mac session's script fil
 
 | What was tried | By whom, when, where | Result |
 |---|---|---|
+| **the release session's zip** of main 2743efe2, `vulti-blood-try-26.46.4421.zip`, SHA-256 `1c3873e9d208ac81fe58efb2ba1e2ff0fa00d92b0196e09b48b0183cedec2d10`, built again here with the same bytes | **scripts, no person**; the extensions session, 30 December, about 19:00 UTC; Linux x86-64 in the cloud; beside the test app of `checks/ext/chrome` of the same commit, not an installed package; made-up vaults | 26.9's sites: Chromium 174 of 174, Edge 159 174 of 174, all at once; locked, Chromium, 122 of 122; two vaults 12 of 12 |
+| its `.xpi` for Firefox | nobody | not loaded; the add-on that the app itself makes has been (below) |
 | `vulti-blood-try-26.46.4421.zip`, SHA-256 `fac04cc8ada682ad6af24ebcb96c80550483b34350f36a8368517a85655d3bf9`, built at 032d295f8 (another commit gives other bytes) | **scripts, no person**; the extensions session, 30 December, 17:30 to 17:50 UTC; Linux x86-64 in the cloud; beside the test app of `checks/ext/chrome`, not an installed package; made-up vaults | 26.9's sites: Chromium 174 of 174, Edge 159 174 of 174; locked 121 of 122 at once and `s148` in three tries of three; two vaults 12 of 12 |
 | the add-on as the app makes it, same sources | the same | Firefox 162.0.2: 173 of 174 at once, `s099` in three tries of three |
 
