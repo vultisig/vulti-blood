@@ -2028,6 +2028,40 @@ the three agents go on where they stopped, then the queue in order.
 - **112** is being started now by the relay's word (branch `vulti-wip/release-apple` `8a4197db`), although this file's
   order puts it after 110: cold build, time to be given.
 
+**112, a rehearsal** (Mac, 30 Dec; branch `vulti-wip/release-apple`, seven commits over `8a4197db`, tip `67961c11`,
+PUSHED): `release-1.md`. Blood 0.0.23 and toolkit `e83a66ea` (**nothing with 0.0.27: compiler `f26e8fb6`, toolkit
+`c17aed84` and `63b83b6f` are not in the Mac's clone**). No built app was started; nothing registered, signed with a
+certificate, notarized, installed.
+SIZES, bytes: release .app **18,734,908** (37 files; the test build in the same form 18,622,639; the test build as
+one program 16,525,060); its program `vulti-blood` **51,952**, because the app is a library there (15,988,816) that
+AutoFill loads too (`mac/ext/one`); as ONE release program 13,926,848, about 2.1 MB less in all: the form is to be
+confirmed. Helpers 185,808 and 169,200; Safari 366,777; AutoFill 112,317; .dmg 11,767,091.
+COLD: release 123 s (app 96, helpers 10, extensions 5, bundle 4, image 6; load 29 to 54) and 102 s; test with the
+driver 84 s; the standard library 7 s.
+(a) broke, mended: `app.sh --driver` exit 1 (`NOT THE SAME no_driver.o +[VBAwake vbPairingDisplay:] 1 bodies, 0 in the
+one with the driver`: named as never walked; 18,110 others match); `screens-test.sh` `KeyError: 'VultiAppGroup'`; the
+library form lacked `VBAwake` (the display could sleep while two devices pair).
+(b) `release/mac.sh OUT` and `release/build.sh mac OUT`: .app, `REHEARSAL-...-local.dmg`, `sign/` (3 entitlements
+files and `ORDER`). Also needed: `VULTI_CHROME_ID=-`, `VULTI_EDGE_ID=-`. Mended: `own.py` gave the extension the lab's
+host in a release build; `realpath -m` is not on a Mac; AutoFill dropped without a profile; the library's identifier.
+(c) `check.py`: 0 of 47 needles, exit 0; `--must-find 10`: 27 and 11 found, exit 0. **Two toolkit test doors were
+open in the release build** (`BLOOD_UI_TEST_PASTEBOARD`, `BLOOD_UI_HEADLESS_SCRIPT`): `workspace.sh` takes both out of a
+release copy now. `forbidden.tsv`: 7 needles more. `-DVB_RELEASE` reaches `Awake.m`, `main.c`, `AutoFill.m`,
+`Safari.m` through `vb_cflags` in `lib.sh`; the toolkit's C gets none. **To look at before it lands: with
+`VB_REHEARSAL=1` `lib.sh` takes team `243DQ8379V` and `check.py` names it without counting it; without, the check
+ends 1.** The shared `lib.sh`, `build.sh`, `check.py`, `workspace.sh` have not run on Linux since.
+(d) two clean checkouts: program before signing, both helpers, Safari's and AutoFill's programs THE SAME; 4 of 37
+files differ: the library (Apple's linker: the same link 8 times gave 4 outputs; two outside functions with two equal
+slots each), `Assets.car` (`actool`'s random names), `CodeResources` and the signed program after them. As one program
+the release is the same in both.
+(e) `sh release/owner/mac-sign.sh OUT "Developer ID Application: ..." vulti-notary APP.provisionprofile
+AUTOFILL.provisionprofile`: written, run by nobody. **114 cannot use this build as it lies:** the library loads only
+into a program of the same team, so it needs a team signature and two profiles.
+Not run: walks, `blood test app`, `slow.sh`, `release/gate.sh`. Open: pins for Xcode, node, LLVM's library; on a Mac
+the compiler is checked by version only.
+**Seen on the way: `/Applications/Vulti Blood.app` ran at 16:24 (pid 32932) and was no longer running at about 16:53**;
+no crash report of today found; the Mac session's agents say they sent it no signal. Cause not known.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
