@@ -382,6 +382,15 @@ test "the watch opens a one-device vault by its name; silent or away, the code; 
         watch(mut t, .Picture)
         assert t.a.screen == .KeyOpen
         do(mut t, .Done)
+        // Another name opens the decoy, and the watch is asked for it the same way.
+        w.mute = false
+        do(mut t, .AskUnlock)
+        t.a.typed[app.NAME].set("some other name")
+        do(mut t, .Submit)
+        go(mut t, mut w, 5, 400)?
+        assert t.a.open.there() && t.a.open.stored.decoy && t.a.open.contents.entries.is_empty() && t.a.system.cosign.rows.len() == 1
+        assert w.last("cosign_unlock").maybe("mark") == .Some(t.a.system.watch.mark.clone()) && has(seen(mut t.a), "AXStaticText Opened with your watch") && w.asked("cosign_pieces") == 1
+        locked(mut t, mut w)?
         // Not in reach: it is not asked.
         state(mut t, PAIRED | APP_)
         let asked = w.asked("cosign_unlock")
@@ -437,6 +446,8 @@ fn get(mut t: app.two_tests.Two, site: str) { t.a.drop_found(); t.a.fields[app.G
 fn totp_of(s: app.App) -> vault.entry.Totp { if s.got is .Some(all) { for f in all { if f.totp is .Some(c) { return c.twin() } } }; vault.entry.Totp { secret: "", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false } }
 fn want(at: u64) -> str { let t = vault.entry.Totp { secret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false }; if app.code_now(t, at) is .Some(k) { k.text.clone() } else { "" } }
 
+/// A alone goes on.
+fn alone(mut t: app.two_tests.Two) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { for _ in 0..2 { app.two_tests.turn(mut t.a, t.da, t.ka, t.wire, "Mac A") } }
 /// Two devices of one vault, both open and linked.
 fn linked(mut t: app.two_tests.Two) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     t.add()
@@ -457,12 +468,28 @@ test "with an open link the other device gives its part and is asked nothing; on
         state(mut t, REACH | PAIRED | APP_)
         go(mut t, mut w, 1)?
         let was = t.b.screen.clone()
+        // B says nothing: it is asked for three seconds.
+        do(mut t, .AddDevice)
+        watch(mut t, .Add)
+        alone(mut t)
+        assert t.a.screen == (app.Screen.Working { title: "" }) && app.system.adding_watch(t.a)
+        t.a.system.watch.now += 2900
+        alone(mut t)
+        assert t.a.screen == (app.Screen.Working { title: "" })
+        t.a.system.watch.now += 200
+        alone(mut t)
+        assert t.a.screen == (app.Screen.System { screen: .WatchScan }) && !t.a.shown_code().is_empty()
+        do(mut t, .Done)
+        go(mut t, mut w, 4)?
+        assert t.a.screen == .Unlocked && t.a.flow.turn == .Linked && t.b.system.cosign.rows.is_empty() && w.offers == 0
         do(mut t, .AddDevice)
         watch(mut t, .Add)
         go(mut t, mut w, 10)?
         assert t.a.screen == (app.Screen.Finished { title: "Ada's Watch added", hint: "It helps you unlock while it's near and showing Vulti" })
         assert t.b.screen == was && t.b.system.cosign.rows.len() == 1 && t.b.system.cosign.rows[0].name == "Ada's Watch" && t.a.flow.turn == .Linked && t.b.flow.turn == .Linked
         do(mut t, .Done)
+        // B's part of it is over: it keeps nothing of the run.
+        assert t.b.system.cosign.helping.len() == 1 && t.b.system.cosign.helping[0].id == 0 && t.b.system.cosign.helping[0].seed.is_empty()
         // An unlock of a vault on two devices: the watch, with nothing to scan; and with a no, the code to scan.
         t.lock()
         go(mut t, mut w, 2)?
@@ -482,7 +509,7 @@ test "with an open link the other device gives its part and is asked nothing; on
     } catch { e => app.devices_tests.told(e) } }
 }
 
-test "without a link the other device scans, which is its yes, and gives its part; a stranger's scan and a Cancel end it on both" {
+test "without a link the other device scans, which is its yes, and gives its part; Cancel ends it on both" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.two_tests.two()?
         errdefer app.two_tests.Two.end(move t)

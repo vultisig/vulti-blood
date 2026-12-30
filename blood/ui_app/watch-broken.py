@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """watch-broken.py ASSEMBLED     tests/d_watch_tests.blood against screens/d_watch.blood (and what calls it) broken in one place at a time. ASSEMBLED: a
-workspace of workspace.sh; its app is changed for the run and put back. All the faults are built into one program and one of them is switched on for each
-run, for a build of the whole app takes minutes. Every one has to fail a test, and with none on all have to pass."""
+workspace of workspace.sh; its app is changed for the run and put back. All the faults are built into one program, which has every test once for each of them
+with that one switched on: a build of the whole app takes minutes. Every one has to fail a test, and with none on all have to pass."""
 import os, re, subprocess, sys
 from pathlib import Path
 at = Path(sys.argv[1]); only = sys.argv[2:]
@@ -62,22 +62,28 @@ for n, c in enumerate(COPIES, 1):
     if c[0] == "a second watch is offered": put(c[1], c[2], f"if !{on} && !r.left_out", c[0]); continue
     for a, b in [(c[2], c[3])] + ([(c[5], c[6])] if len(c) > 5 else []): put(c[1], a, b.replace("BROKEN", on), c[0])
 put(W, "pub struct Wrist {\n", "pub struct Wrist {\n    broken: u64 = 0\n", "the switch")
-put("tests/d_watch_tests.blood", "    assert false\n}\nfn heard(", "    assert false\n}\nfn heard(", "the switch")
-n = now["tests/d_watch_tests.blood"].count("let t = app.two_tests.two()?\n")
-now["tests/d_watch_tests.blood"] = now["tests/d_watch_tests.blood"].replace("let t = app.two_tests.two()?\n", 'let t = app.two_tests.two()?\n        let broken = std.num.parse_u64(std.sys.Env.get("WATCH_BROKEN") ?? "0") ?? 0\n        t.a.system.wrist.broken = broken\n        t.b.system.wrist.broken = broken\n')
-def run(k):
-    r = subprocess.run(["blood", "test", "app.d_watch_tests"], cwd=at, capture_output=True, text=True, env={**os.environ, "WATCH_BROKEN": str(k)}, stdin=subprocess.DEVNULL)
-    return re.search(r"passed=(\d+) failed=(\d+) skipped=\d+ refused=(\d+)", r.stdout + r.stderr), r.stdout + r.stderr
-missed = 0
+# Each test a function of the fault that is on, and a test of it for each fault.
+NEEDS = "key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc"
+whole = now["tests/d_watch_tests.blood"].replace("let t = app.two_tests.two()?\n", "let t = app.two_tests.two()?\n        t.a.system.wrist.broken = broken\n        t.b.system.wrist.broken = broken\n")
+parts = re.findall(r'(?ms)^test "([^"]*)" \{\n    provide \{([^}]*)\} \{ try \{\n(.*?)^    \} catch \{ e => app\.devices_tests\.told\(e\) \} \}\n\}\n', whole)
+if len(parts) != len(re.findall(r'(?m)^test "', whole)): sys.exit("a test is not of the form this reads")
+rest = re.sub(r'(?ms)^test "[^"]*" \{\n.*?^\}\n', "", whole)
+for i, (_, _, body) in enumerate(parts): rest += f"fn part{i}(broken: u64) needs {{ {NEEDS} }} fails {{ app.call.Fault }} {{\n{body}}}\n"
+wanted = [k for k in range(1, len(COPIES) + 1) if not only or any(o in COPIES[k - 1][0] for o in only)]
+for k in [0] + wanted:
+    for i, (_, gives, _) in enumerate(parts): rest += f'test "fault {k} part {i}" {{ provide {{{gives}}} {{ try {{ part{i}({k})? }} catch {{ e => app.devices_tests.told(e) }} }} }}\n'
+now["tests/d_watch_tests.blood"] = rest
 try:
     for f, t in now.items(): (app / f).write_text(t)
-    m, out = run(0)
-    if not m or m[2] != "0" or m[3] != "0": sys.exit("the whole one fails:\n" + out[-3000:])
-    print("whole:", m[0], flush=True)
-    for k, c in enumerate(COPIES, 1):
-        if only and not any(o in c[0] for o in only): continue
-        m, out = run(k); ok = bool(m) and int(m[2]) > 0 and m[3] == "0"; missed += not ok
-        print(f"{'caught' if ok else 'NOT CAUGHT'}: {c[0]} ({m[0] if m else out[-300:]})", flush=True)
+    r = subprocess.run(["blood", "test", "app.d_watch_tests"], cwd=at, capture_output=True, text=True, stdin=subprocess.DEVNULL); out = r.stdout + r.stderr
 finally:
     for f, t in before.items(): (app / f).write_text(t)
-print(f"{missed} of {len(COPIES)} not caught"); sys.exit(missed > 0)
+m = re.search(r"passed=(\d+) failed=(\d+) skipped=\d+ refused=(\d+)", out)
+if not m or m[3] != "0" or int(m[1]) + int(m[2]) != (len(wanted) + 1) * len(parts): sys.exit("it does not run:\n" + out[-3000:])
+fell = {}
+for k, i in re.findall(r"(?m)^app\.d_watch_tests\.fault (\d+) part (\d+) .*\n  fail", out): fell.setdefault(int(k), []).append(int(i) + 1)
+if 0 in fell: sys.exit(f"the whole one fails: {fell[0]}")
+print(f"with none on: {len(parts)} of {len(parts)} tests pass")
+missed = 0
+for k in wanted: missed += k not in fell; print(f"{'caught' if k in fell else 'NOT CAUGHT'}: {COPIES[k - 1][0]}" + (f" (test {', '.join(map(str, fell[k]))})" if k in fell else ""))
+print(f"{missed} of {len(wanted)} not caught"); sys.exit(missed > 0)

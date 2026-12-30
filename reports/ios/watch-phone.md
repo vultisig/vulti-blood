@@ -7,7 +7,7 @@
 | File | What |
 |---|---|
 | `ios/ui_shell/WatchSeam.m` | WCSession, one message at a time (10 s for the answer); the 16-byte token by Bluetooth for 2.7 s, a later one stays on; a UWB session for 2.7 s, again after a timeout; the time of the next step. All on the main thread |
-| `ios/ui_shell/watch_host.blood` | between that and the engine: both apps in front, the vault in front and its live co-signers, `app.wrist.Own` over `app.device.Keys` (no new key), what leaves the roster when a watch stops helping |
+| `blood/ui_app/core/watch_host.blood` | between that and the engine: both apps in front, the vault in front and its live co-signers, `app.wrist.Own` over `app.device.Keys` (no new key), what leaves the roster when a watch stops helping |
 | `entry.blood`, `main.m` | six hooks and two. `enclave.py`'s edits for a phone still apply |
 | `ios/ui_shell/watch/embed.py` | puts a built watch app in as `<the iPhone app's id>.watch`, the release session's rule, with that app as its companion. No id is written in it. Refuses the released app's id, what is no watch app, and one without the usage texts |
 | `ios/lab` | the Xcode project for a phone has the new file, the frameworks and the texts too. With `VULTI_WATCH` the watch app is a target of it, below |
@@ -17,8 +17,8 @@ As released, and worth knowing: the simulators have no radios, so there a watch 
 
 ## Not there
 
-1. **The screens**: add a watch, ask it at an unlock and for a code, the parts after a key change, Remove with a watch. They are in `blood/ui_app`, under its turn rule. The engine's news for them waits in `Watch.news` and is wiped at the end. **Until then no watch can be added on the Blood iPhone app, and none unlocks it.** A co-signer that came by sync gets its session, its nearby checks and its leaving.
-2. The pieces for codes (`give_pieces`) go out with those screens.
+1. The screens: they are on `vulti-wip/watch-screens` (`watch-screens.md`), with the pieces for codes. **Without that branch no watch can be added on the Blood iPhone app, and none unlocks it.**
+2. The parts for a watch after a key change (`CosignAfterKeyChange`): not in this app on any platform. A watch that a key change left out is added again.
 3. A watch that left with no vault named (a watch app older than 26.9) is taken out only where this phone has one vault: 26.9 counts the vaults it helps, and this app has the files of the vault in front alone. One that named another vault goes when that vault is in front.
 
 
