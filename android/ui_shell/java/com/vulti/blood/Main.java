@@ -32,6 +32,7 @@ public final class Main extends Activity {
         Phone.begin(this);
         System.loadLibrary("app");
         BloodView view = new BloodView(this, BloodView.Blending.SRGB);
+        Phone.protectReader(view);
         view.setId(1);
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         view.setInitialSnapshot((getNoBackupFilesDir().getPath() + "\n" + getResources().getConfiguration().getLocales().toLanguageTags()

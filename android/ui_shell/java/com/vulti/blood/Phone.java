@@ -76,6 +76,15 @@ final class Phone {
 
     /** Before the view is made: Blood asks for its words as it begins. */
     static void begin(Main a) { app = a.getApplicationContext(); front = a; }
+    // Android 14 can limit accessibility data to declared tools. Protect
+    // the surface and editor too. This does not enable virtual vault rows.
+    static void protectReader(BloodView v) {
+        if (Build.VERSION.SDK_INT < 34) return;
+        v.setAccessibilityDataSensitive(BloodView.ACCESSIBILITY_DATA_SENSITIVE_YES);
+        for (int i = 0; i < v.getChildCount(); i++)
+            v.getChildAt(i).setAccessibilityDataSensitive(BloodView.ACCESSIBILITY_DATA_SENSITIVE_YES);
+    }
+
     static void appearance(BloodView v, boolean dark) {
         if (v == null) return;
         v.setDarkStatusBarIcons(!dark);

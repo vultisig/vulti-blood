@@ -470,6 +470,14 @@ with the Linux NDK to check each omission and reject weak and data
 substitutes. This checks the symbol table only. Calling conventions and
 runtime dispatch still need a device test.
 
+On Android 14 and later both phone activities mark the Blood host, editor
+and surface as sensitive before the initial snapshot. Run
+`sh android/ui_shell/tests/reader-host.sh` to check the call order and
+API 31 through 36 against a recording view. On older versions the
+setter is unavailable. The phone still publishes no virtual reader tree.
+Before enabling it, verify declared-tool access on device, including
+virtual nodes and events, and keep hidden fields out of the projection.
+
 Two synthetic NDK JNI fixtures at API 28 and 31 passed this ELF check. It rejected four separate invalid samples with a missing JNI entry, wrong architecture, 4 KiB load alignment or extra direct library. The patched Blood compiler linked a separate synthetic arm64 test library. Its target list rejected `android-armv7` before compilation, so this pin does not cover 32-bit Wear devices.
 
 ### Phone arm64 result at bf22d1c9
