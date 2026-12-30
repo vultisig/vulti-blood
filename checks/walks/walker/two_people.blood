@@ -178,6 +178,10 @@ fn Dev.own(d: Dev) -> Vec<Fact> { let given = d.gives(); let marked = d.marked()
 /// Another login has the same site and user name: an edit names neither of them, and this rule holds for those that are alone.
 fn Dev.twin(d: Dev, f: Fact) -> bool { for g in d.facts() { if g.id != f.id && same_login(g.login, f.login) { return true } }; false }
 
+/// The passwords of the saves that wait for this one's word.
+fn Dev.asked_about(d: Dev) -> Vec<str> { let out: Vec<str> = []; if d.up { for p in d.w.s.open.contents.pending { out.push(p.password.clone()) } }; out }
+/// The question is open whether what was sent goes from here.
+fn app.walk.Walk.sheet_is_drop(w: app.walk.Walk) -> bool { if w.s.sheet is .Sharing { sheet } { sheet is .AskDropSent { .. } } else { false } }
 /// How many have not gone yet.
 fn sent(d: Dev) -> u64 { provide { app.device.Memory(d.files) } { app.member.queued().len() } }
 /// Whether this device keeps that very password for the owner of the shared logins.

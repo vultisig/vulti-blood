@@ -64,6 +64,8 @@ pub fn World.choose(mut w: World) -> str {
             if w.lot.once(3) { let what = w.one_of(["label", "labelled", "same", "retire"]); w.stock.push("W\tforge\t$me\t$what\t${w.lot.below(20)}") }
             if w.lot.once(4) { w.stock.push("$me\tkill"); w.stock.push("$me\tstart") }
             if !w.lot.once(4) { w.stock.push("W\tshare\t${letter(1 - i)}") }
+            // Over a month later the Inbox asks whether it is wanted still.
+            if w.lot.once(6) { for l in ["home", "clock\t2600000", "press\tInbox\t0", "press\t${w.one_of(["Remove", "Remove", "Keep it"])}\t0", "press\t${w.one_of(["Remove", "Remove", "Cancel"])}\t0"] { w.stock.push("$me\t$l") } }
             return "$me\tlock"
         }
         if w.harsh && w.lot.once(25) { return "W\till\t${w.one_of(["drop", "double", "swap", "break", "vanish"])}\t${w.lot.below(12)}" }

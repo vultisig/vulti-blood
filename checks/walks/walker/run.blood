@@ -330,7 +330,8 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     w.devs[i].copies = w.devs[i].w.s.copies
     // What a person typed is theirs to know, whenever it is saved.
     if w.apart && (a[1] == "type" || a[1] == "paste") && !at(a, 3).is_empty() { w.knew.push((i, at(a, 3))) }
-    let gave_up = w.apart && w.devs[i].up && a[1] == "press" && at(a, 2) == "Remove" && w.devs[i].w.s.sheet == (app.Sheet.Sharing { sheet: .Inbox })
+    let gave_up = w.apart && w.devs[i].up && (a[1] == "press" || a[1] == "key") && w.devs[i].w.sheet_is_drop()
+    let waited = w.devs[i].asked_about()
     w.model.asked = false
     let doomed = ""
     let turned = if w.devs[i].up { if w.devs[i].w.s.page_entry() is .Some(k) { w.devs[i].w.s.open.contents.entries[k].id.clone() } else { "" } } else { "" }
@@ -422,6 +423,8 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     // Edited by hand, a note says something else.
     if w.devs[i].noted && (a[1] == "type" || a[1] == "paste" || a[1] == "key" || a[1] == "press") { w.model.written = [] }
     if may_delete(step) || a[1] == "kill" || a[1] == "row" || a[1] == "free" { w.model.written = [] }
+    // What the owner said Discard to is settled.
+    if a[1] == "press" && at(a, 2) == "Discard" { let still = w.devs[i].asked_about(); for x in waited { if !still.contains(x) { w.binned.push(x.clone()) } } }
     // In the Inbox the person said that what they had sent is not wanted any more: it is theirs to find no longer.
     if gave_up { let still: Vec<(u64, str, str, str)> = []; for x in std.mem.replace(mut w.typed, []) { if x.0 != i || w.devs[i].keeps(x.1, x.3) { still.push((x.0, x.1.clone(), x.2.clone(), x.3.clone())) } else { w.knew.push((i, x.3.clone())) } }; w.typed = still }
     if a[1] == "restore" {
