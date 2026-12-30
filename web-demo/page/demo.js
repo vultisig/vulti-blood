@@ -1,8 +1,9 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=1ce8eb9c'
-import { samples } from './samples.js?v=1ce8eb9c'
-import { programs } from './programs.js?v=1ce8eb9c'
-const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12 }
+import { around } from './around.js?v=71a6a323'
+import { samples } from './samples.js?v=71a6a323'
+import { programs } from './programs.js?v=71a6a323'
+const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12, action: 17 }
+const SHOW_MENU = 6
 
 const $ = id => document.getElementById(id)
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -56,7 +57,7 @@ function fresh(id) {
 async function open() {
   const mine = ++run
   try {
-    worker ||= new Worker('worker.js?v=1ce8eb9c', { type: 'module' })
+    worker ||= new Worker('worker.js?v=71a6a323', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -329,6 +330,15 @@ function hands(d) {
     if (e.key === 'Tab' && pen.dataset.out) { delete pen.dataset.out; return }
     if (e.key === 'Escape') pen.dataset.out = '1'; else if (e.key !== 'Shift') delete pen.dataset.out
     if (cmd && ['?', '/'].includes(e.key) && ['laptop', 'help'].includes(d.key)) { e.preventDefault(); all.laptop.sys(10, 1); return }
+    // Pass the exact 64-bit focus ID to Blood. A pointer location may
+    // belong to a different row, especially after keyboard scrolling.
+    if (APPS[d.key] !== undefined && d.open && !down && !d.has?.menu && d.focus && !d.focus.field &&
+        ((e.key === 'F10' && mods === 2) || (e.key === 'ContextMenu' && mods === 0))) {
+      e.preventDefault()
+      const id = d.focus.id
+      if (!e.repeat) d.step(EV.action, SHOW_MENU, Number(BigInt.asIntN(32, id)), Number(id >> 32n)).then(look)
+      return
+    }
     if (KEYS[e.key]) { e.preventDefault(); send(KEYS[e.key], mods); return }
     if (cmd && !e.altKey && ['a', 'c', 'x', 'z', 'f', 'n', 'l'].includes(e.key.toLowerCase())) { e.preventDefault(); send(e.key.toLowerCase().charCodeAt(0), mods) }
   }

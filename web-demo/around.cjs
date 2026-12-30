@@ -75,6 +75,34 @@ module.exports = ({ check, save, holdUp }) => {
     async rows(t) {
       const { p, until, shot } = t, { go, put, sees } = more(t)
       await vault(t); await save(t, 'laptop', 'cedar.example'); await until('laptop', 'cedar.example'); await p.waitForTimeout(400)
+      if (process.env.WASM) {
+        const row = await p.evaluate(async () => {
+          const d = demo.all.laptop
+          const control = d.tree().nodes.find(n => n.role === 7 && n.text.includes('cedar.example') && !(n.flags & 8))
+          if (!control) return null
+          d.pen.focus({ preventScroll: true })
+          await d.act(control.id, true)
+          return d.focus?.id === control.id
+        })
+        check('a row can receive keyboard focus', row)
+        const quiet = await p.evaluate(() => {
+          const d = demo.all.laptop
+          return [{}, { shiftKey: true, ctrlKey: true }, { shiftKey: true, isComposing: true }].every(extra =>
+            d.pen.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', bubbles: true, cancelable: true, ...extra })))
+        })
+        check('ordinary F10, other shortcuts and composition stay with the browser', quiet)
+        await p.keyboard.press('Shift+F10')
+        await p.waitForSelector('#laptop .rowmenu', { timeout: 4000 })
+        check('Shift+F10 opens the focused row menu', (await lines(p)).join() === 'Share,Add to decoy')
+        await p.keyboard.press('Escape')
+        await p.waitForSelector('#laptop .rowmenu', { state: 'detached' })
+        check('Escape returns to input in the same device', await p.evaluate(() => document.activeElement === demo.all.laptop.pen))
+        await p.keyboard.press('ContextMenu')
+        await p.waitForSelector('#laptop .rowmenu', { timeout: 4000 })
+        check('the Menu key returns to the same row', (await lines(p)).join() === 'Share,Add to decoy')
+        await p.keyboard.press('Escape')
+        await p.waitForSelector('#laptop .rowmenu', { state: 'detached' })
+      }
       await right(t, 'laptop', 'cedar.example'); check('the right button opens a row\'s menu', (await lines(p)).join() === 'Share,Add to decoy', (await lines(p)).join(', ')); await shot('menu')
       await p.keyboard.press('Escape'); await p.waitForTimeout(400); check('Escape closes it', await p.locator('.rowmenu').count() === 0)
       await right(t, 'laptop', 'cedar.example'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await sees('what was chosen by the keyboard was done', 'laptop', /In decoy/); await p.waitForTimeout(900)
