@@ -120,7 +120,7 @@ fn welcome(mut r: ui.app.Runner<Win, Msg>, failed: bool) -> bool needs { objc.Ru
     while r.next(mut s, { s, mut sh =>
         sh.window_with(Win.Main, "Vulti", ui.app.WindowSpec {
             kind: .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(320.0, 600.0)), toolbar: .Unified {} }
-            theme: app.look.theme(s.dark), motion: if s.still { .Reduced } else { .Full }, capacity: 4096, screen_share_private: true
+            theme: app.look.theme(s.dark), motion: if s.still { .Reduced } else { .Full }, capacity: 4096, screen_share_private: app.own_name.private_window()
         })
         sh.remember_frame("main")
         sh.on_system { ev => .Sys { ev: ev.clone() } }

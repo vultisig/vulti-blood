@@ -28,3 +28,7 @@ pub fn group(named: Option<str>) -> str {
 /// Whether a program in a bundle of the identifier `id` may start. macOS keeps the settings and the login item by the bundle's identifier, whatever stands
 /// above: in another app's bundle it would change that app's.
 pub fn may_start(id: Option<str>) -> bool { if id is .Some(i) { i == ID } else { false } }
+
+/// Only the isolated Mac restore rehearsal allows screenshots and screen sharing.
+/// Both welcome and main use the same compiled identity checked by may_start.
+pub fn private_window() -> bool { ID != "org.vulti.blood.restoremac" }
