@@ -1,0 +1,33 @@
+namespace knob
+extern service Own { priv fn cleared() -> u64 = "env_cleared" }
+fn fill(n: u64, tag: u8) -> Vec<u8> { let v: Vec<u8> = Vec.with_capacity(n); for i in 0u64..n { v.push(if i % 8 == 0 { tag } else { (0xA0u64 + i % 8).to_u8() }) }; v }
+fn sum(v: [u8]) -> u64 { let s = 0u64; for b in v { s += b.to_u64() }; s }
+fn say(t: str) needs { std.sys.Stdio } { let _ = try std.sys.Stdio.write_out("$t\n") }
+@inline(never) fn plain(n: u64) -> u64 { let v = fill(n, 0x51); sum(v) }
+@inline(never) fn grown(n: u64) -> u64 { let v = fill(n, 0x52); let w: Vec<u8> = []; for b in v { w.push(b) }; sum(w) }
+@inline(never) fn trap(t: u64) -> u64 {
+    let k: [u8; 64] = [0; 64]
+    for i in 0u64..64 { k[i] = if i % 8 == 0 { 0x53 } else { (0xA0u64 + i % 8).to_u8() } }
+    let s = std.crypto.Secret.from_mut(mut k)
+    let a: Vec<u64> = [t]
+    let x = a[t + 7]
+    s.wipe()
+    x
+}
+@inline(never) fn bare(t: u64) -> u64 {
+    let v = fill(64, 0x53)
+    let a: Vec<u64> = [t]
+    let x = a[t + 7]
+    x + sum(v)
+}
+pub fn main() -> u8 {
+    provide { std.sys.SystemStdio, std.sys.SystemEnv, Own } {
+        let _ = Own.cleared()
+        let t = 0u64
+        for n in [48u64, 200, 3000, 200000] { t += std.mem.wiping(|| grown(n)) }
+        for n in [48u64, 200, 3000, 200000] { t += plain(n) }
+        if std.os.args().len() > 0 { t += if std.os.args().len() > 1 { bare(t) } else { trap(t) } }
+        say("ready $t")
+    }
+    0
+}
