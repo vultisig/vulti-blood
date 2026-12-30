@@ -48,7 +48,6 @@ mac	56	linux	part	blood/ui_app/tests/ways_tests.blood	test "a store that takes l
 mac	57	linux	yes	blood/ui_app/tests/link_code_tests.blood	test "the foot's line: one way said once, else each its own, and none where it is not known"	
 mac	58	linux	yes	blood/ui_app/tests/screens_tests.blood	test "a save that is refused says so in the form, which keeps what was typed; a row out of view is reached"	
 mac	61	linux	part	blood/ui_app/walk.sh	run main "$R/login.txt" "$R/items.txt" "$R/get.txt" "$here/scripts/got.txt" "$R/edit.txt" "$R/look.txt" "$R/decoy.txt"	edit.txt presses Delete twice; nothing asserts the login is gone
-mac	63	linux	yes	blood/ui_app/walk.sh	run reopen first.txt "$R/again.txt" "$R/delete.txt"	again.txt compares the notes after reopening
 mac	64	linux	part	blood/ui_app/tests/whole_tests.blood	test "a login, opened in its form and saved as it is: every field is byte for byte what was stored"	addresses kept through the form; typing one and Get by it not tested
 mac	65	linux	part	blood/list_model/list_model_tests.blood	assert grouped(v, LABEL) == "finance: x b | work: j | travel: t | Boat: bo	grouping by label only; choosing or typing a label not tested
 mac	66	linux	part	blood/ui_app/tests/quick_sites_tests.blood	test "the places of the locked store are counted without a point, as many as a rebuild asks for"	only the store's count without it; the switch and Get not tested
@@ -466,7 +465,6 @@ linux	55	linux	part	blood/ui_app/tests/screens_tests.blood	test "adding: nothing
 linux	56	linux	part	blood/ui_app/tests/ways_tests.blood	test "a store that takes longer than a moment is told over the list, and no more when it is made"	shared screens' test; Linux host and services stood in
 linux	57	linux	part	blood/ui_app/tests/link_code_tests.blood	test "the foot's line: one way said once, else each its own, and none where it is not known"	shared screens' test; Linux host and services stood in
 linux	61	linux	part	blood/ui_app/walk.sh	run main "$R/login.txt" "$R/items.txt" "$R/get.txt" "$here/scripts/got.txt" "$R/edit.txt" "$R/look.txt" "$R/decoy.txt"	shared screens' test; Linux host and services stood in
-linux	63	linux	part	blood/ui_app/walk.sh	run reopen first.txt "$R/again.txt" "$R/delete.txt"	shared screens' test; Linux host and services stood in
 linux	64	linux	part	blood/ui_app/tests/whole_tests.blood	test "a login, opened in its form and saved as it is: every field is byte for byte what was stored"	shared screens' test; Linux host and services stood in
 linux	65	linux	part	blood/list_model/list_model_tests.blood	assert grouped(v, LABEL) == "finance: x b | work: j | travel: t | Boat: bo	shared screens' test; Linux host and services stood in
 linux	66	linux	part	blood/ui_app/tests/quick_sites_tests.blood	test "the places of the locked store are counted without a point, as many as a rebuild asks for"	shared screens' test; Linux host and services stood in
@@ -578,170 +576,10 @@ linux	219	linux	part	blood/ui_app/tests/d_settings_tests.blood	the menu bar in e
 linux	220	linux	part	blood/ui_app/tests/d_settings_tests.blood	the menu bar in every language: no New, no item without words	shared screens' test; Linux host and services stood in
 linux	221	linux	part	blood/ui_app/tests/return_tests.blood	Return: Save from a form's field, but a line in notes	shared screens' test; Linux host and services stood in
 linux	40	linux	part	checks/linux/host.py	ok("the files of this computer, decoded, and no others"	toolkit's drop by a probe, not the app
-windows	1	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	2	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	3	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	4	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	5	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	6	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	7	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	8	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	9	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	10	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	11	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	12	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	13	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	15	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	17	built	part	reports/windows/plan.md	| Windows' file dialogs, links, the Recycle Bin, dates, sizes, names	picture chosen in the dialog under Wine; no drop
-windows	18	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	21	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	22	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	23	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	24	built	part	reports/windows/plan.md	| Windows' file dialogs, links, the Recycle Bin, dates, sizes, names	written; Win+L message seen locking under Wine only
-windows	25	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	26	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	27	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	29	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	30	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	31	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	32	built	part	reports/windows/plan.md	another program reads the password with the three marks beside it	seen under Wine; timed clear not seen in the app
-windows	33	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	34	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	35	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	36	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	37	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	38	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	39	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	41	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	43	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	44	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	45	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	46	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	47	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	48	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	50	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	51	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	52	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	53	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	54	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	55	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	56	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	57	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	58	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	59	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	60	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	61	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	62	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	63	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	64	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	65	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	66	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	67	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	68	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	69	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	70	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	71	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	72	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	73	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	74	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	75	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	76	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	77	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	78	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	79	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	80	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	81	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	82	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	83	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	84	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	85	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	88	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	89	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	91	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	93	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	94	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	95	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	96	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	97	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	98	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	99	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	100	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	102	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	103	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	105	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	106	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	107	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	108	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	109	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	110	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	111	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	112	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	113	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	114	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	115	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	117	built	part	reports/windows/plan.md	| Windows' file dialogs, links, the Recycle Bin, dates, sizes, names	Recycle Bin written, not seen
-windows	119	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	120	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	121	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	122	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	123	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	124	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	125	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	126	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	128	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	129	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	130	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	131	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	132	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	133	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	134	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	135	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	136	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	137	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	138	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	139	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	140	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	141	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	142	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	143	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	144	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	145	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	146	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	147	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	148	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	150	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	151	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	152	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	153	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	154	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	155	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	156	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	158	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	159	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	161	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	162	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	163	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	164	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	165	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	166	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	167	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	168	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	169	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	171	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	179	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	208	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	209	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	210	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	211	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	212	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	213	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	215	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	216	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	217	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	218	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	219	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	220	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	221	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	4	linux	part	reports/windows/plan.md	**489 lines went well, 0 did not**	walk.sh on the windows-x64 build under Wine; not Windows
 windows	15	linux	part	reports/windows/plan.md	**489 lines went well, 0 did not**	walk.sh on the windows-x64 build under Wine; not Windows
 windows	22	linux	part	reports/windows/plan.md	**489 lines went well, 0 did not**	walk.sh on the windows-x64 build under Wine; not Windows
@@ -930,9 +768,7 @@ ios	218	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds
 ios	219	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	1	linux	yes	ios/ui_shell/entry_tests.blood	test "a fresh install, and a vault's name typed as the keyboard does"	
 ios	3	linux	part	ios/ui_shell/scripts/first.txt	# From a fresh install to a saved login. A TEST vault: its name and passphrase are these.	phone_walk script: name typed twice
-ios	15	linux	part	ios/ui_shell/scripts/again.txt	# The app started again after first.txt: the vault opens with the picture key and its name.	phone_walk: picture key only
 ios	58	linux	yes	ios/ui_shell/scripts/first.txt	# From a fresh install to a saved login. A TEST vault: its name and passphrase are these.	phone_walk: login saved
-ios	59	linux	part	ios/ui_shell/scripts/again.txt	# The app started again after first.txt: the vault opens with the picture key and its name.	phone_walk: login opened; fields not asserted
 ios	24	linux	part	ios/ui_shell/entry_tests.blood	test "in the background a job goes on and the vault's lock is asked for once"	going to the background only
 watch	16	built	part	reports/handoff/ios/watch-1.md	**The watch app builds on the Blood core with 0 errors**	unlock: core under Swift screens; app only started in simulator
 watch	16	linux	part	checks/watch/swift.sh	# The watch's Swift, compiled and run on Linux: its nine engine files as they are	unlock: engine over Blood; link, keychain, radios stood in
@@ -1169,22 +1005,6 @@ windows	104	linux	part	reports/windows/plan.md	the folder came into the vault wi
 windows	170	linux	part	checks/windows/reminder.sh	# reminder.sh VULTI N      when the daily reminder is shown	rule against Reminder.kt under Wine; not Windows
 windows	24	linux	part	reports/windows/plan.md	and the message that Win+L sends locks it	Wine; lock message only, not Windows
 windows	32	linux	part	reports/windows/plan.md	another program reads the password with the three marks beside it	Wine: gone at close; timed clearing not seen in the app
-chrome	183	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	
-chrome	183	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	real Chromium, Blood app, made-up sites; run used patches not on main
-chrome	186	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	
-chrome	186	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	real Chromium, Blood app, made-up sites; run used patches not on main
-chrome	187	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	
-chrome	187	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	real Chromium, Blood app, made-up sites; run used patches not on main
-chrome	188	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	
-chrome	188	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	real Chromium, Blood app, made-up sites; run used patches not on main
-chrome	191	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	
-chrome	191	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	real Chromium, Blood app, made-up sites; run used patches not on main
-chrome	185	built	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	edit driven; adding in the popup not shown
-chrome	185	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	edit driven; adding in the popup not shown
-chrome	189	built	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	owner's code needs a patch not on main
-chrome	189	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	owner's code needs a patch not on main
-chrome	190	built	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	QR on a page needs a patch not on main
-chrome	190	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	QR on a page needs a patch not on main
 chrome	201	linux	part	checks/ext/chrome/blood_app.mjs	const got = await this.tool("check_signin", { login_id:	agent asks, fills and checks in real Chromium
 chrome	202	linux	part	checks/ext/chrome/blood_app.mjs	const got = await this.tool("check_signin", { login_id:	agent asks, fills and checks in real Chromium
 safari	192	linux	part	blood/ext/safari/safari_tests.blood	test "a message goes out whole and its answer comes back	socket framing only; no Safari, no popup
@@ -1528,8 +1348,6 @@ mac	192	mac	part	reports/handoff/mac/ui/system-mac-12.md	With a stand-in program
 mac	193	mac	part	reports/handoff/mac/ui/system-mac-12.md	The same program under another identifier and path got no answer.	Safari socket only, stand-in caller
 safari	192	built	part	reports/ext/report.md	| The app opened no socket for Safari's extension (row 192) | it does |	class and app socket on main; never run in Safari
 mac	190	linux	part	blood/ui_app/tests/core_tests.blood	test "a code on a page is read at any place and size, beside other things; no code is found where there is none"	page QR decoded from made pictures; not taken from a browser
-mac	65	built	part	blood/ui_app/screens/menus.blood	line_of_menu("none", s.t("No label"), .Label { label: "" }, label_symbol(""), now.is_empty())]	no label of one's own can be given
-ios	4	linux	yes	ios/ui_shell/scripts/first.txt	press This device, a picture key and a QR code. Use the code or the key each time you open the vault	phone_walk: both checked; pictures chosen, no camera
 windows	14	built	part	reports/windows/plan.md	Media Foundation, `camera_win.blood`, `c/camera.c`; its picture is a surface of the toolkit's. **Seen under Wine with a picture pl	camera seen under Wine only; no real camera
 windows	19	built	part	reports/windows/plan.md	Media Foundation, `camera_win.blood`, `c/camera.c`; its picture is a surface of the toolkit's. **Seen under Wine with a picture pl	camera seen under Wine only; no real camera
 windows	92	built	part	reports/windows/plan.md	by Windows' own codecs and PDF reader, the codes by the ZXing port: `pictures_win.blood`, `hands_win.blood`, `c/pictures.c`; `chec	codes from pictures; no reader of words
@@ -1603,3 +1421,212 @@ android	AND-12	linux	part	reports/android/linux-sdk.md	`sh android/ui_shell/test
 android	170	linux	part	reports/android/ui-plan.md	dispatches it. `android/ui_shell/tests/notify.sh` covers 22 synthetic dispatch cases, including a replaced Activity, failed post,	request dispatch only
 windows	101	linux	part	windows/ui_shell/pdf_win_tests.blood	test "PDF turns stop at the first and last pages and reject old or pending requests" {	PDF page turns only
 windows	105	linux	part	windows/ui_shell/hands_win_tests.blood	test "Windows panel workers preserve file limits and the multi-photo missed count" {	picker worker only, stood in
+mac	63	linux	yes	blood/ui_app/walk.sh	run reopen first.txt "$R/again.txt" delete.txt & b=$!	again.txt compares the notes after reopening
+linux	63	linux	part	blood/ui_app/walk.sh	run reopen first.txt "$R/again.txt" delete.txt & b=$!	shared screens' test; Linux host and services stood in
+windows	1	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	2	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	3	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	4	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	5	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	6	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	7	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	8	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	9	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	10	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	11	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	12	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	13	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	15	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	18	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	21	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	22	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	23	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	25	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	26	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	27	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	29	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	30	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	31	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	33	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	34	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	35	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	36	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	37	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	38	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	39	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	41	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	43	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	44	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	45	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	46	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	47	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	48	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	50	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	51	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	52	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	53	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	54	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	55	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	56	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	57	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	58	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	59	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	60	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	61	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	62	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	63	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	64	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	65	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	66	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	67	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	68	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	69	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	70	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	71	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	72	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	73	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	74	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	75	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	76	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	77	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	78	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	79	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	80	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	81	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	82	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	83	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	84	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	85	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	88	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	89	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	91	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	93	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	94	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	95	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	96	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	97	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	98	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	99	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	100	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	102	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	103	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	105	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	106	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	107	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	108	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	109	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	110	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	111	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	112	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	113	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	114	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	115	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	119	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	120	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	121	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	122	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	123	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	124	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	125	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	126	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	128	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	129	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	130	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	131	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	132	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	133	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	134	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	135	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	136	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	137	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	138	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	139	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	140	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	141	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	142	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	143	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	144	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	145	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	146	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	147	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	148	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	150	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	151	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	152	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	153	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	154	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	155	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	156	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	158	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	159	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	161	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	162	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	163	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	164	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	165	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	166	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	167	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	168	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	169	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	171	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	179	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	208	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	209	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	210	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	211	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	212	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	213	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	215	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	216	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	217	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	218	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	219	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	220	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+windows	221	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
+ios	4	linux	yes	ios/ui_shell/scripts/first.txt	press This device, a picture key and a QR code. Use the code or the key each time you open the vault	phone_walk: both checked; pictures chosen, no camera
+ios	15	linux	part	ios/ui_shell/scripts/again.txt	# Reopen the disposable vault with each saved export independently.	phone_walk: picture key only
+ios	59	linux	part	ios/ui_shell/scripts/again.txt	# Reopen the disposable vault with each saved export independently.	phone_walk: login opened; fields not asserted
+chrome	183	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	
+chrome	183	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	real Chromium, Blood app, made-up sites
+chrome	186	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	
+chrome	186	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	real Chromium, Blood app, made-up sites
+chrome	187	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	
+chrome	187	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	real Chromium, Blood app, made-up sites
+chrome	188	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	
+chrome	188	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	real Chromium, Blood app, made-up sites
+chrome	191	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	
+chrome	191	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	real Chromium, Blood app, made-up sites
+chrome	185	built	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	edit driven; adding in the popup not shown
+chrome	185	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	edit driven; adding in the popup not shown
+chrome	189	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	
+chrome	189	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	real Chromium, Blood app, made-up sites
+chrome	190	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	
+chrome	190	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	real Chromium, Blood app, made-up sites
+mac	65	built	yes	blood/ui_app/screens/menus.blood	out.push(line_of_menu("own", s.t("Your own…"), .OwnLabel, "plus.circle", false, true))	list or your own
+chrome	183	mac	part	reports/handoff/mac/chrome-try.md	| All but agent and sign-up, Shields on | 143 | 139 | 2 (s053, s063) | s050 s062 |	Brave on a Mac, not Chrome; made-up sites; 2 of 143 failed (kinds of several rows)
+chrome	185	mac	part	reports/handoff/mac/chrome-try.md	| All but agent and sign-up, Shields on | 143 | 139 | 2 (s053, s063) | s050 s062 |	Brave on a Mac, tests' app; edits only as the sites drive them
+chrome	186	mac	part	reports/handoff/mac/chrome-try.md	| All but agent and sign-up, Shields on | 143 | 139 | 2 (s053, s063) | s050 s062 |	Brave on a Mac, tests' app; made-up sites
+chrome	188	mac	part	reports/handoff/mac/chrome-try.md	| All but agent and sign-up, Shields on | 143 | 139 | 2 (s053, s063) | s050 s062 |	Brave on a Mac; one card site failed under load, passed with Shields on
+chrome	189	mac	part	reports/handoff/mac/chrome-try.md	| All but agent and sign-up, Shields on | 143 | 139 | 2 (s053, s063) | s050 s062 |	Brave on a Mac; signed bundle left a code unfilled; 2FA sites partly failed
+chrome	190	mac	part	reports/handoff/mac/chrome-try.md	| All but agent and sign-up, Shields on | 143 | 139 | 2 (s053, s063) | s050 s062 |	Brave on a Mac, tests' app; made-up sites
+chrome	191	mac	part	reports/handoff/mac/chrome-try.md	| All but agent and sign-up, Shields on | 143 | 139 | 2 (s053, s063) | s050 s062 |	Brave on a Mac, tests' app; made-up sites
+safari	192	mac	part	reports/ext/report.md	Safari's extension compiles and signs (355,245 bytes), its 3 tests pass, its socket is made and refuses a stranger.	compiled, signed, socket made on a Mac; not run in Safari by anyone
+windows	92	mac	part	reports/windows/plan.md	`checks/windows/pictures.sh`, **17 of 17 on a real Windows, x64 and arm64**. A key hidden in a picture is found again in the JPEG	codes from pictures on a real Windows; screens not driven, no reader of words
+windows	101	mac	part	reports/windows/plan.md	`checks/windows/pictures.sh`, **17 of 17 on a real Windows, x64 and arm64**. A key hidden in a picture is found again in the JPEG	a PDF page on a real Windows; preview screen and export not driven
+windows	183	mac	part	reports/windows/plan.md	**A login filled by the app itself**, Chrome and Edge | 8 of 8: the fields are filled, another site gets none, without the app not	filled in Chrome and Edge on a real Windows; popup and shortcut not shown
+windows	211	mac	part	reports/windows/plan.md	`checks/windows/web.sh` is to ask a server on the same machine, **16 of 16 on a real Windows** |	web calls on a real Windows, local server; breach screen not driven
+linux	LIN-6	built	part	linux/ui_shell/on_linux/browsers_linux_tests.blood	test "the extension's host is told to the browsers that are here, and to no other" { provide { std.sys.Host, std.os.Libc } {	made-up home; a Flatpak Edge in the test; no Flatpak browser run
+linux	LIN-6	linux	part	linux/ui_shell/on_linux/browsers_linux_tests.blood	test "the extension's host is told to the browsers that are here, and to no other" { provide { std.sys.Host, std.os.Libc } {	made-up home; a Flatpak Edge in the test; no Flatpak browser run
+ios	22	linux	part	ios/ui_shell/scripts/again.txt	# Reopen the disposable vault with each saved export independently.	phone_walk presses Lock and waits for Unlock
+ios	16	built	part	reports/watch/phone.md	The engine is `blood/watch_phone/`, for `blood/ui_app` (package `app`, beside `core/`). It is not in the app yet, and has not run	engine only; not in the app yet, never on an iPhone
+ios	174	built	part	reports/watch/phone.md	The engine is `blood/watch_phone/`, for `blood/ui_app` (package `app`, beside `core/`). It is not in the app yet, and has not run	engine only; not in the app yet, never on an iPhone
+ios	16	linux	part	reports/watch/phone.md	| With the watch on Blood | 12 rounds, 1,098 checks, 0 wrong |	unlock: engine with released watch Swift; link and radios are memory
+ios	80	linux	part	reports/watch/phone.md	| With the watch on Blood | 12 rounds, 1,098 checks, 0 wrong |	code piece: engine with released watch Swift; link and radios are memory
+ios	173	linux	part	reports/watch/phone.md	| With the watch on Blood | 12 rounds, 1,098 checks, 0 wrong |	stopping: engine with released watch Swift; link and radios are memory
+ios	174	linux	part	reports/watch/phone.md	| With the watch on Blood | 12 rounds, 1,098 checks, 0 wrong |	adding: engine with released watch Swift; link and radios are memory
+ios	16	faster	part	reports/watch/phone.md	an unlock 0.56 to 0.57 of the time, a code 0.71 to 0.73, a session 0.76 to 0.91 (medians of 20) |	unlock: engine on Linux against released asking code; not on a phone
+ios	80	faster	part	reports/watch/phone.md	an unlock 0.56 to 0.57 of the time, a code 0.71 to 0.73, a session 0.76 to 0.91 (medians of 20) |	code: engine on Linux against released asking code; not on a phone
+watch	219	built	part	reports/production/watch-apple.md	49 texts kept in each language, 32,683 bytes |	word lists cut for the watch; Apple tools stood in; not seen on a watch
+watch	219	linux	part	reports/production/watch-apple.md	49 texts kept in each language, 32,683 bytes |	word lists cut for the watch; Apple tools stood in; not seen on a watch
+wear	80	linux	part	reports/production/watch-wear.md	both open the vault and the decoy and give the code's piece; 6 is let go and opens nothing, 7 still does; after a key change 7 is	two watch apps over pipes; no Bluetooth, no watch
+wear	174	faster	part	reports/production/watch-wear.md	`cosignUnlock` 0.35 of the Rust's instructions, `enrollCosigner` 0.38.	core instructions under qemu, not time

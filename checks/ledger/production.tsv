@@ -72,7 +72,6 @@ watch	P	red	reports/production/watch-apple.md	Over 1.00, three of 16	three of 16
 watch	H	red	reports/production/watch-apple.md	| Real hardware | **none** |	no real watch has run it
 watch	V	unknown	reports/production/watch-apple.md	| Core against the Rust, on the compiler that builds the app |	0.0.27 owed
 mac,ios,android,windows,linux	S	unknown	reports/review-2026-12-30/secure.md	**S1. The disk says which vault was open, twice.	decoy told from vault at c513f7a1 (disk and screen); mended in aca0f510, onlooker 0 of 7,811 per that commit; not re-reviewed
-mac,ios,android,windows,linux	M	unknown	reports/decisions.md	after the last green commit `eb9bd2f7` (150 files outside `reports/`)	gate last green at eb9bd2f7; 1101dbe5 landed 150 files after it, not yet mended or rerun
 linux	T	red	reports/production/release.md	| Linux app, release build |	release/check.py: 1 of 38 needles left in the packages (network identity in a plain file); 17 in a test build; branch vulti-wip/release, 0.0.23
 mac	T	unknown	reports/production/release.md	| `release/gate.sh` |	release-kind IR on Linux: 0 of 38 needles (test kind 21); no built Mac bundle swept; lab names in TestGroup.h are outside the IR
 ios	T	red	reports/production/release.md	| iPhone entry |	device entry is source on vulti-wip/release, not compiled; main.m and TestGroup.h still hold lab names and a scripted read
@@ -81,8 +80,9 @@ linux	E	red	reports/production/release.md	| `release/build.sh linux-amd64` |	one
 chrome,edge,firefox	E	unknown	reports/production/release.md	| `release/build.sh extensions` |	one command, same bytes twice; a rehearsal on the branch; a store copy cannot yet reach the app
 mac,ios	E	unknown	reports/production/release.md	| Apple scripts |	scripts written, run on no Mac
 all	D	red	reports/production/release.md	| One pin file |	only release/ reads the pin file; ten toolkit pins and three compilers remain in platform scripts
-watch	F	unknown	reports/production/watch-apple.md	**watchOS 10.4 is the lowest, where the released app has 10.0: a difference from the release**	needs watchOS 10.4, released 10.0 (coordinator's decision); SDK header not yet checked
 linux	U	red	reports/upgrade/report.md	| 10,000, with 26.9 |	across and back 27 of 27 per release, 26.6 to 26.9; red on main: files over the unlock link, vaults above ~8,700 logins (mend on review-upgrade); side by side not run
 linux	I	unknown	reports/upgrade/report.md	| The released desktop app	part: released store opened in place and back, 43 of 43, by code no build calls; keyring not in it
 windows	I	unknown	reports/upgrade/report.md	| The released desktop app	part: desktop store layout only, on Linux; DPAPI and installer not in it
 mac,ios	I	unknown	reports/upgrade/report.md	| Apple's names, app folder and app group	part at most: released homes laid out on Linux, 148 of 148; no Swift file, keychain or device
+all	G	green	reports/handoff/mac/QUEUE.md	**main is green 658cd59e	gate green, Linux only: fast 787/787, slow 14/14, onlooker 0 of 7,720, walk 489/0, release gate 0 of 40, at 658cd59e
+mac,ios,android,windows,linux	M	unknown	reports/handoff/mac/QUEUE.md	**main is green 658cd59e	gate green on Linux at 658cd59e (787/787, slow 14/14); later commits and other platforms not covered; walks, fuzzing, bad networks not re-reported together
