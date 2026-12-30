@@ -11,7 +11,7 @@ LIBS="-luser32 -lole32 -loleaut32 -lshell32 -lshlwapi -lsecur32 -lwtsapi32 -luui
 link() { "$BLOOD_CC" --target=$T -fms-runtime-lib=dll -fuse-ld=lld -Wl,/NODEFAULTLIB:libcmt "$@" $LIBS; }
 vb_root=$root; . "$root/release/lib.sh"
 # One compiler for the app, its helpers and the core, with its std and the toolkit: get.sh's.
-export VB_BLOOD=$VB_PIN_BLOOD PATH=$W/fork:$PATH BLOOD_STD_STORE=$W/fork/std-store BLOOD_SRC=$W/src-ui BLOOD_CACHE_DIR=$W/cache/fork UI_REV=$(git -C "$W/src-ui" rev-parse HEAD) ui=$W/src-ui/pkg/ui
+export BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=$VB_PIN_LIBLLVM VB_BLOOD=$VB_PIN_BLOOD PATH=$W/fork:$PATH BLOOD_STD_STORE=$W/fork/std-store BLOOD_SRC=$W/src-ui BLOOD_CACHE_DIR=$W/cache/fork UI_REV=$(git -C "$W/src-ui" rev-parse HEAD) ui=$W/src-ui/pkg/ui
 # What needs no Windows: our C beside a made-up one, and the installer's guards.
 for x in activation browser-path camera-preview extension session; do bash "$here/$x.sh"; done; python3 "$here/machines.py"
 # The app.
@@ -54,4 +54,4 @@ c -c "$here/fault.c" -o "$t/f.o"; link "$t/f.o" -o "$out/fault-control.exe"; c -
 c -c "$here/begin.c" -o "$t/b.o"; link "$t/b.o" -o "$out/begin.exe" -lgdi32
 c -c "$here/strike.c" -o "$t/k.o"; link "$t/k.o" -o "$out/strike.exe"
 c -c "$here/cng.c" -o "$t/k.o"; link "$t/k.o" -o "$out/cng.exe"; c -c "$here/caller.c" -o "$t/c.o"; link "$t/c.o" -o "$out/caller.exe" -lws2_32; c -c "$here/as.c" -o "$t/as.o"; link "$t/as.o" -o "$out/as.exe"; c -c "$here/signs.c" -o "$t/signs.o"; link "$t/signs.o" -o "$out/signs.exe" -lversion; c -c "$here/hang.c" -o "$t/h.o"; link "$t/h.o" -o "$out/hang.exe"
-ls -l "$out"
+ls -l "$out"; vb_built_with; "$W/mingw/bin/ld.lld" --version

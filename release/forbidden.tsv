@@ -30,7 +30,10 @@ all	VULTI_ARGS	words handed to the driver through the library	mac/ext/one/main.c
 all	VB_SCRIPT	the scripted phone	ios/ui_shell/main.m:382
 all	VB_NO_COVER	the scripted phone	ios/ui_shell/main.m:425
 all	vulti_app_driver	the tests' driver, by its C name	blood/ui_app/on_mac/by_words.blood
-android	local-only	a file that moves the phone to the tests' network	android/ui_shell/phone.blood:684
+android	local-only	a file that moves the phone to the tests' network	android/ui_shell/tests_road.blood:8
+android	U\x04\x03\x13\x04test	the key apk.sh makes to sign a test build (CN=test)	android/ui_shell/apk.sh
+android,wear	Android Debug	the SDK's debug key (CN=Android Debug)	(signing)
+all	Vulti Blood Preview	the sideloaded preview's name	android/ui_shell/apk.sh
 all	Vulti Blood Screens	a lab's name	blood/ui_app/core/own_name.blood:9
 all	org.vulti.blood.screens	a lab's identifier	blood/ui_app/core/own_name.blood:10
 all	org.vulti.blood.lab	a lab's identifier	mac/ui-shell/keys/TestGroup.h:67
