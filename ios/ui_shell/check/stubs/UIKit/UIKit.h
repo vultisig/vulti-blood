@@ -22,7 +22,11 @@ typedef NS_OPTIONS(NSInteger, UIKeyModifierFlags) { UIKeyModifierShift = 1 << 17
 @interface UIPress : NSObject @property(readonly) UIKey *key; @end
 @interface UIEvent : NSObject @end
 @interface UIPressesEvent : UIEvent @end
+@interface UIKeyCommand : NSObject
++ (instancetype)keyCommandWithInput:(NSString *)input modifierFlags:(UIKeyModifierFlags)flags action:(SEL)action;
+@end
 @interface UIResponder : NSObject
+- (NSArray<UIKeyCommand *> *)keyCommands;
 @property(readonly) BOOL canBecomeFirstResponder, isFirstResponder;
 - (BOOL)becomeFirstResponder; - (BOOL)resignFirstResponder; - (void)reloadInputViews;
 - (void)touchesBegan:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e; - (void)touchesMoved:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e;
@@ -92,7 +96,10 @@ typedef NS_OPTIONS(NSUInteger, UIRectEdge) { UIRectEdgeLeft = 2 };
 @interface UIScreen : NSObject @property(readonly) CGFloat scale, nativeScale; @end
 @class UIWindowScene, UIViewController;
 typedef CGFloat UIWindowLevel; extern const UIWindowLevel UIWindowLevelAlert;
-@interface UIWindow : UIView @property(strong) UIScreen *screen; - (instancetype)initWithWindowScene:(UIWindowScene *)s; @property(strong) UIViewController *rootViewController; - (void)makeKeyAndVisible; @property UIWindowLevel windowLevel; @end
+@interface UIWindow : UIView
+@property(readonly) BOOL isKeyWindow;
+@property(readonly) UIWindowScene *windowScene;
+@property(strong) UIScreen *screen; - (instancetype)initWithWindowScene:(UIWindowScene *)s; @property(strong) UIViewController *rootViewController; - (void)makeKeyAndVisible; @property UIWindowLevel windowLevel; @end
 @class UIScrollView;
 @protocol UIScrollViewDelegate <NSObject> @optional
 - (void)scrollViewDidScroll:(UIScrollView *)s; - (void)scrollViewWillBeginDragging:(UIScrollView *)s; - (void)scrollViewDidEndDragging:(UIScrollView *)s willDecelerate:(BOOL)d; - (void)scrollViewDidEndDecelerating:(UIScrollView *)s;
@@ -166,6 +173,7 @@ typedef NS_OPTIONS(NSUInteger, UIInterfaceOrientationMask) { UIInterfaceOrientat
 @protocol UITraitEnvironment <NSObject> @property(nonatomic, readonly) UITraitCollection *traitCollection; @end
 @interface UITraitUserInterfaceStyle : NSObject @end
 @interface UIViewController : UIResponder <UITraitEnvironment>
+@property(readonly) UIViewController *presentedViewController;
 @property(strong) UIView *view; - (void)viewDidLoad; - (void)loadView; @property(readonly) UITraitCollection *traitCollection; @property(readonly) UIInterfaceOrientationMask supportedInterfaceOrientations;
 - (void)traitCollectionDidChange:(UITraitCollection *)t;
 - (id)registerForTraitChanges:(NSArray<Class> *)t withHandler:(void (^)(__kindof id<UITraitEnvironment> e, UITraitCollection *was))h;
@@ -178,7 +186,8 @@ typedef NSUInteger UIBackgroundTaskIdentifier; extern const UIBackgroundTaskIden
 @interface UIApplication : UIResponder @property(class, readonly) UIApplication *sharedApplication; @property(getter=isIdleTimerDisabled) BOOL idleTimerDisabled;
 - (UIBackgroundTaskIdentifier)beginBackgroundTaskWithName:(NSString *)n expirationHandler:(void (^)(void))h; - (void)endBackgroundTask:(UIBackgroundTaskIdentifier)t;
 @end
-@interface UIScene : UIResponder @end
+typedef NS_ENUM(NSInteger, UISceneActivationState) { UISceneActivationStateForegroundActive = 0 };
+@interface UIScene : UIResponder @property(readonly) UISceneActivationState activationState; @end
 @interface UIWindowScene : UIScene @end
 @protocol UISceneDelegate <NSObject> @optional
 - (void)scene:(UIScene *)s willConnectToSession:(UISceneSession *)x options:(UISceneConnectionOptions *)o; - (void)sceneDidEnterBackground:(UIScene *)s; - (void)sceneWillEnterForeground:(UIScene *)s; - (void)sceneDidDisconnect:(UIScene *)s;

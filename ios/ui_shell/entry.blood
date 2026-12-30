@@ -458,6 +458,28 @@ fn phone_input(mut d: Phone, ev: ui.engine.HostEvent, text: [u8]) {
     }
 }
 
+// Cmd+F is the list's own search action. It clears the path, so it must
+// never replace a detail or a covered list. Validate again at delivery.
+fn phone_find_ready(d: Phone) -> bool {
+    row_available(d.front) && d.front.s.window && !d.front.sized && !d.front.s.finding &&
+        d.front.s.open.there() && !d.front.s.big && !d.front.s.in_flow() && d.front.s.no_panel() &&
+        d.front.s.items.eye.to == .Nothing && d.front.s.items.typing.is_none() &&
+        d.view.typing() == 0 && !d.view.window.needs_routes_step() &&
+        d.view.window.pressed().is_none() && d.hold.pending.is_none() && !d.hold.consumed
+}
+
+@export("vulti_ios_can_find")
+pub fn phone_can_find(h: u64) -> bool {
+    std.hot.try_with_box<Phone, bool>(h, |d: Phone| -> bool { phone_find_ready(d) }) ?? false
+}
+
+fn phone_find(mut d: Phone, text: [u8]) {
+    if text.is_empty() && phone_find_ready(d) {
+        say_to(mut d, .Find)
+        d.front.said = true
+    }
+}
+
 // The delegate can decline a pinch without cancelling the underlying
 // one-finger interaction. The view may have changed before the first post.
 @export("vulti_ios_gallery_hit")
@@ -486,7 +508,9 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
     if ev.kind == END { d.selection.clear(); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
     phone_motion(mut d.view.window, still)
     d.front.s.still = still
-    if ev.kind == ui.ios.EV_EXTERNAL {
+    if ev.kind == ui.ios.EV_EXTERNAL && ev.a == FIND_LIST {
+        phone_find(mut d, text)
+    } else if ev.kind == ui.ios.EV_EXTERNAL {
         d.hold.cancel()
         match ev.a {
             PINCH_BEGIN | PINCH_MOVE | PINCH_END => phone_pinch(mut d, ev.a, text),
@@ -814,6 +838,7 @@ const END: u32 = 0
 const DARK: i32 = 1
 const LIGHT: i32 = 2
 const TRANSPARENCY: i32 = 12
+const FIND_LIST: i32 = 13
 const FOREGROUND: i32 = 5
 /// STAND-INS for the photo picker and for Files, for scripts: a picture is chosen, or the file of that name that the app has saved.
 const PICTURE: i32 = 3

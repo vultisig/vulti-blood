@@ -11,7 +11,7 @@ void vb_drive(BloodView *view);     // drive.m: works the app by a script, in th
 #endif
 
 // entry.blood's numbers for BloodView.post.
-enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12 };
+enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12, FindList = 13 };
 
 static NSString *const Name = @"Vulti Blood Screens";     // blood/ui_app/core/own_name.blood; build.sh refuses another
 
@@ -425,6 +425,33 @@ static NSString *VBReadyFolder(NSString *home) {
         (void)was;
         [page.blood post:now.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? Dark : Light bytes:nil];
     }];
+}
+
+// Keep the responder chain's existing commands. UIKit can validate one
+// before the scene resigns active or a text field takes focus.
+- (NSArray<UIKeyCommand *> *)keyCommands {
+    NSArray<UIKeyCommand *> *other = [super keyCommands];
+    if (_blood.isFirstResponder || self.presentedViewController) return other;
+    UIKeyCommand *find = [UIKeyCommand keyCommandWithInput:@"f" modifierFlags:UIKeyModifierCommand action:@selector(findInList:)];
+    return other ? [other arrayByAddingObject:find] : @[find];
+}
+- (BOOL)canFindInList {
+#ifdef VB_DRIVE
+    if (getenv("VB_SCRIPT")) return NO;
+#endif
+    UIWindow *window = _blood.window;
+    return window.isKeyWindow && !window.hidden && window.windowScene &&
+        window.windowScene.activationState == UISceneActivationStateForegroundActive &&
+        !self.view.hidden && !_blood.hidden && !_blood.away && !_blood.isFirstResponder && !self.presentedViewController &&
+        _blood.handle && vulti_ios_can_find(_blood.handle);
+}
+- (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
+    if (action == @selector(findInList:)) return [self canFindInList];
+    return [super canPerformAction:action withSender:sender];
+}
+- (void)findInList:(UIKeyCommand *)sender {
+    (void)sender;
+    if ([self canFindInList]) [_blood post:FindList bytes:nil];
 }
 
 // Defer delivery until after any in-flight frame. A covered view
