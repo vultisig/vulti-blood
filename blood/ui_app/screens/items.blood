@@ -341,6 +341,7 @@ fn App.wifi_of(s: App, id: str) -> Option<vault.entry.Item> {
 /// into a node name, a memo key or a long-lived image cache.
 fn wifi_stamp(s: App, mut v: ui.View<Msg>, text: str, side: f32, c: app.look.Ink) {
     let .Some(q) = app.qr.encode(text) else { return }
+    defer q.wipe()
     let u = side / (q.n + 8).to_f32()
     let style = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xFFFFFF,1.0)), radius: 18.0, border_w: 1.0, border: .Some(c.primary.with_alpha(0.22)) })
     v.stack("stamp", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, style }) { mut v =>
