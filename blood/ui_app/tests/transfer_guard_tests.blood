@@ -52,6 +52,15 @@ test "pairing blocks reject duplicates, gaps, forged progress and early saved" {
             host.parts = [b"test".to_vec()]
             assert (try host.new_saved(ack, 6)) is .Err(_)
             assert (try host.new_saved(saved, 7)) is .Err(_)
+            host.sequence = WINDOW * 2
+            host.part_at = host.parts.len()
+            let first_ack = app.link.read(b"{\"t\":\"log_more\",\"blocks\":4}")?
+            let skipped = app.link.read(b"{\"t\":\"log_more\",\"blocks\":8}")?
+            assert (try host.new_saved(skipped, 8)) is .Err(_)
+            host.new_saved(first_ack, 9)?
+            assert host.acked == WINDOW && !host.parts.is_empty()
+            assert (try host.new_saved(first_ack, 10)) is .Err(_)
+            assert (try host.new_saved(saved, 11)) is .Err(_)
             assert !host.committed && !app.stored.has_main()
         }
     } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }

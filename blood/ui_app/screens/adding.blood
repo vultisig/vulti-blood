@@ -28,7 +28,7 @@ pub fn draw_add_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 pub fn draw_adding(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let a = s.sharing.adding
     let host = if a.host_called.is_empty() || a.host_called == app.setup.FALLBACK { s.t("Other device") } else { a.host_called.clone() }
-    let (title, hint) = if a.step == .Ready && a.continue_three { (s.t("Waiting for approval"), s.t("Approve the third device on your phone.")) }
+    let (title, hint) = if a.step == .Ready && a.continue_three { (s.t("Preparing to pair"), "") }
         else if a.step == .ThirdWait { (s.t("Waiting for your third device"), "") }
         else { match a.role {
         .Host | .Keyed => (s.t("Adding the new device"), "")
@@ -43,15 +43,6 @@ pub fn draw_adding(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 pub fn draw_root_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    if s.sharing.adding.step == .ThirdAsk {
-        page(s, mut v, 24.0) { mut v =>
-            app.look.badge(mut v, "iphone", c)
-            app.look.guide(mut v, s.t("Add a third device?"), s.t("Any two devices can open this vault."), c)
-            say_button(s, mut v, "go", "Continue", .Primary, true, c, .Sharing { msg: .GoOn })
-            say_button(s, mut v, "cancel", "Not now", .Quiet, true, c, .Done)
-        }
-        return
-    }
     page(s, mut v, 24.0) { mut v =>
         app.look.badge(mut v, "exclamationmark.triangle.fill", c)
         app.look.guide(mut v, s.t("SSH keys for two devices will stop working"), s.t("One of your devices has an old version of Vulti. If you continue, SSH keys that two devices sign with stop working for good. Everything else keeps working. To make new ones later, update Vulti on every device, then make a new emergency key."), c)
@@ -191,7 +182,7 @@ fn App.asked(mut s: App, m: app.link.In) needs { app.link.Link } fails { app.cal
 fn App.add_screen(mut s: App) {
     let to: app.sharing.Screen = match s.sharing.adding.step {
         .First | .Ready | .Second | .Confirmed | .Invite => .AddCode
-        .Ask | .ThirdAsk => .RootAsk
+        .Ask => .RootAsk
         _ => .Adding
     }
     s.screen = .Sharing { screen: if s.sharing.adding.step == .Ready && s.sharing.adding.continue_three { .Adding } else { to } }

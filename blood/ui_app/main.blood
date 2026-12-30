@@ -203,6 +203,8 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         s.incoming.same = s.has_main
         s.screen = if s.has_main { .RestoreOffer } else { .VaultName { create: true } }
     }
+    let held_display = false
+    defer { if held_display { app.host.Host.pairing_display(false) } }
     s.real = s.words.os.menus()
     while r.next(mut s, { s, mut sh =>
         if s.window {
@@ -255,6 +257,11 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         if !s.todo.is_empty() || s.heeding || std.mem.replace(mut s.rang, false) { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.looks() { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.ticks() && app.device.Now.seconds() != s.now { let _ = r.send(mut s, .Main, .Now { at: app.device.Now.seconds() }, on) }
+        let display = s.window && s.pairing_display()
+        if display != held_display {
+            app.host.Host.pairing_display(display)
+            held_display = display
+        }
         let _ = r.with_window(.Main) { mut w => put_plain(mut s, w); app.items.window(mut s, mut w); app.sharing.window(mut s, mut w); app.system.window(mut s, mut w) }
         let more = false
         // Closed, the help window took its picture with it.

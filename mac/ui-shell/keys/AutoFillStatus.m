@@ -13,6 +13,18 @@
 static int state;
 static BOOL pending;
 static NSTimeInterval next;
++ (void)vbPairingDisplay:(BOOL)on {
+    static id lease;
+    NSProcessInfo *process = NSProcessInfo.processInfo;
+    if (on && !lease) {
+        lease = [process beginActivityWithOptions:(NSActivityIdleDisplaySleepDisabled |
+                                                   NSActivityIdleSystemSleepDisabled)
+                                           reason:@"Pairing Vulti devices"];
+    } else if (!on && lease) {
+        [process endActivity:lease];
+        lease = nil;
+    }
+}
 + (int)vbProviderState {
     NSBundle *app = NSBundle.mainBundle;
     NSURL *url = [app.builtInPlugInsURL URLByAppendingPathComponent:@"VultiAutoFill.appex"];

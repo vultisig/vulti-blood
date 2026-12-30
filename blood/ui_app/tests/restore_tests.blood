@@ -378,10 +378,9 @@ test "backup first: two and three devices scan once each and complete the select
             } else if devices == 3 {
                 phone.scan(qr, t.f)
                 for _ in 0..24 { t.turn(104); phone.turn(t.f) }
-                assert t.w.s.sharing.adding.step == .Ready && phone.w.s.sharing.adding.step == .ThirdAsk
-                assert t.w.s.shown_code().is_empty()
+                // Both devices continue without a second approval or scan.
+                assert t.w.s.pairing_display() && phone.w.s.pairing_display()
                 assert provide { app.device.Memory(t.f) } { app.device.Disk.read("blobs/${had.blob}").is_some() }
-                assert phone.w.press("Continue") == ""
                 for _ in 0..4 { phone.turn(t.f); t.turn(105) }
                 let offered = t.w.s.shown_code()
                 defer std.text.zeroize(mut offered)

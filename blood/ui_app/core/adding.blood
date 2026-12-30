@@ -26,7 +26,7 @@ namespace app.adding
     First, Ready, Second, Confirmed
     // Backup import reverses the transport, never who authorizes an addition.
     Invite, InviteName, ScanBackup, InviteFinish, InviteCheck
-    ThirdFiles, ThirdReady, ThirdAsk, ThirdWait
+    ThirdFiles, ThirdReady, ThirdWait
     /// The pieces go round.
     Making
     /// "SSH keys for two devices will stop working": the person is asked, here or on the other device.
@@ -90,6 +90,7 @@ pub struct Adding {
     part_at: u64 = 0
     offset: u64 = 0
     sequence: u64 = 0
+    acked: u64 = 0
     partial: Vec<u8> = []
     part_size: u64 = 0
     total_bytes: u64 = 0
@@ -426,7 +427,10 @@ fn Adding.hand_over(mut a: Adding) needs { app.device.Disk, app.device.Keys, app
     if a.blocks && !parts.is_empty() {
         a.parts = move parts
         a.step = .NewSaves
-        a.send_blocks()?
+        for _ in 0..PIPELINE {
+            if a.part_at == a.parts.len() { break }
+            a.send_blocks()?
+        }
         return
     }
     for p in parts {
@@ -439,10 +443,12 @@ fn Adding.hand_over(mut a: Adding) needs { app.device.Disk, app.device.Keys, app
 }
 
 // A 16 KiB slice stays below 32 KiB even after both base64 envelopes.
-// Only one window of sealed messages may be outstanding. The final vault
+// Bound the pipeline to 512 KiB of payload. Each ordered acknowledgement
+// frees one window, including on older block receivers. The final vault
 // waits for the receiver to acknowledge reassembly of the last part.
 const BLOCK: u64 = 16384
 const WINDOW: u64 = 4
+const PIPELINE: u64 = 8
 const MAX_TRANSFER: u64 = 1 << 30
 
 fn Adding.send_blocks(mut a: Adding) needs { app.link.Link } fails { app.call.Fault } {
@@ -498,8 +504,11 @@ fn Adding.reload(mut a: Adding) needs { app.device.Disk, app.device.Keys } fails
 fn Adding.new_saved(mut a: Adding, m: app.link.In, now: u64) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if a.blocks && !a.parts.is_empty() {
         want(m, "log_more")?
-        if m.num("blocks")? != a.sequence { fail say("Incomplete vault transfer") }
+        let next = std.num.min(a.acked + WINDOW, a.sequence)
+        if next <= a.acked || m.num("blocks")? != next { fail say("Incomplete vault transfer") }
+        a.acked = next
         if a.part_at < a.parts.len() { a.send_blocks()?; return }
+        if a.acked != a.sequence { return }
         a.parts = []
         a.send_vault()?
         return
@@ -867,7 +876,8 @@ fn Adding.read_block(mut a: Adding, m: app.link.In) needs { app.link.Link } fail
     a.partial.push_bytes(bytes)
     a.sequence += 1
     if a.partial.len() == size { a.parts.push(std.mem.replace(mut a.partial, [])) }
-    a.received = .Some((a.parts.len(), of))
+    let current = if a.partial.is_empty() { a.parts.len() } else { a.parts.len() + 1 }
+    a.received = .Some((current, of))
     if a.sequence % WINDOW == 0 || a.parts.len() == of {
         let ack = app.link.message("log_more")
         ack.num("blocks", a.sequence)
@@ -919,12 +929,12 @@ fn Adding.keep_new(mut a: Adding, v: u64, decoy: u64) needs { app.device.Disk, k
 fn Adding.last(mut a: Adding, m: app.link.In) needs { key_shares.Vc } fails { app.call.Fault } {
     want(m, "done")?
     if a.one && a.role == .New && !a.exists && a.stored.roster.len() == 2 && m.yes("restore_three_v1") {
-        // The first pairing is durable. The next addition needs explicit
-        // approval from this phone before it sends add_ready.
+        // Stay on the authenticated import connection. ThirdWait checks the
+        // host pin and other() checks the vault challenge before replying.
         a.continue_three = true
         a.until = .None
         a.committed = false
-        a.step = .ThirdAsk
+        a.step = .ThirdWait
         return
     }
     a.keep_part(m)
@@ -945,14 +955,13 @@ fn Adding.last(mut a: Adding, m: app.link.In) needs { key_shares.Vc } fails { ap
 
 /// The answer to `Ask`: go on, though SSH keys of two devices stop working.
 pub fn Adding.go_on(mut a: Adding) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
-    if a.step == .ThirdAsk { a.step = .ThirdWait; return }
     if a.step != .Ask { return }
     if a.role == .Host { a.hand_over()? } else { a.say_ready()? }
 }
 
 /// Takes what has come, one message. False: none has.
 pub fn Adding.take(mut a: Adding, now: u64) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
-    if a.step == .Done || a.step == .Off || a.step == .ThirdFiles || a.step == .ThirdAsk { return false }
+    if a.step == .Done || a.step == .Off || a.step == .ThirdFiles { return false }
     if a.step == .OtherSaves { return a.wait_for_other(now)? }
     for i in 0..a.sides.len() {
         if a.step == .ScanBackup && i + 1 == a.sides.len() { continue }
