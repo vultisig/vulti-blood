@@ -47,6 +47,10 @@ fn mark_of(blob: [u8]) -> Vec<u8> {
     b.into_vec()
 }
 
+/// Room for the log's bytes: what a slot of this length can have in it (its length begins the mark; the log is in there in base64), and a save more. A room that is
+/// too small is asked for again four times as large, and is zeroed and wiped as a whole: of a big vault's log that was most of a tenth of a second.
+fn Stored.log_room(s: Stored) -> u64 { if s.on_disk is .Some(d) { std.bytes.load_u64_le(d.mark, 0) / 4 * 3 + 65536 } else { 65536 } }
+
 /// Whether Recent is in the slot as it is here: for that alone it is written at Lock (`saveRecent`, Storage.swift:542).
 pub fn Stored.recent_is_kept(s: Stored) -> bool {
     let .Some(d) = s.on_disk else { return false }
@@ -372,7 +376,7 @@ pub struct Sealed { file: str, bytes: std.bytes.Bytes, log: Vec<u8> = [], on_dis
 
 /// Nothing is written yet. SECRET is nothing of it.
 pub fn Stored.sealed(s: Stored) -> Sealed needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
+    let log = app.call.bytes(s.log_room(), |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
     if move newer_in_slot(s)? is .Some(n) {
         let at = move n
         defer at.end()
@@ -401,7 +405,7 @@ fn Stored.write_at(keys: Stored, s: Stored, slot: u64) needs { app.device.Disk, 
     let done: Result<(), app.call.Fault> = .Err(unwritten())
     app.device.Disk.alone(WRITING) {
         done = try {
-            let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
+            let log = app.call.bytes(s.log_room(), |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
             if !app.device.Disk.write(file_of(slot)?, body(keys.sealed_in(s, slot, log)?)) { fail unwritten() }
         }
     }
