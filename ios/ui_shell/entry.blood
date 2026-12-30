@@ -2,44 +2,19 @@
 // place of blood/ui_app/main.blood, whose loop is a desktop window's; workspace.sh puts it there. As android/ui_shell/entry.blood, from which it comes.
 //
 // EXPERIMENT, for TEST VAULTS ALONE. Nothing ships; no cryptographer has read any of it.
-// Simulator keys are file-backed. The physical build selects Apple device keys in enclave.py.
+// What differs between the simulator's stand-in keys and a phone's own is not here: entry_sim.blood (keys in a file, the scripted phone: tests alone)
+// or entry_device.blood (the Secure Enclave, the keychain, the app group) stands beside this file, chosen by workspace.sh. Both are source; nothing is edited.
 namespace app
 
 /// What a person sees and does.
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
 struct Front { s: App, feedback: bool = false, background: PhoneBackground = .Visible, said: bool = false, sized: bool = false, edge: ui.Insets = ui.Insets {}, w: f32 = 0.0, h: f32 = 0.0 }
 struct Phone { pinch: PinchStream = PinchStream {}, hold: RowHold = RowHold {}, label_clock: LabelClock = LabelClock {}, scan_clock: ScanClock = ScanClock {}, selection: Selection = Selection {}, display: DisplayLease = DisplayLease {}, front: Front, view: ui.ios.Surface<Msg>, kept: u64 }
-/// What the layers hold from one event to the next.
-struct Kept {
-    routes: std.sync.Shared<std.sync.Mutex<app.places.Mount>>
-    /// Local discovery for the interactive test build only. Scripts use Shelf.
-    way: Vec<road.Road>
-    logged: std.sync.Shared<std.sync.Mutex<str>>
-    identity: app.net_identity.Held
-    media: Option<app.phone_media.Queue> = .None
-    scripted: bool = false
-    folder: str
-    /// "26.6 (1)", out of the bundle; empty: not said.
-    version: str
-    keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>
-    table: std.sync.Shared<std.sync.Mutex<app.host.Table>>
-    jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>
-    answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>
-    late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>
-    threads: Vec<std.sys.Thread<()>>
-    /// Rung for each answer, and never closed. main.m waits on it (`vulti_ios_bell`).
-    bell: Option<ui_shell.bell.Bell>
-    /// What iOS told since the last frame.
-    told: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>
-}
 layer Told(told: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>): app.notices.Notices {
     fn next() -> Option<ui_shell.lock_on.Event> {
         std.sync.Shared.with_mutex<Vec<ui_shell.lock_on.Event>, Option<ui_shell.lock_on.Event>>(told, |mut t: Vec<ui_shell.lock_on.Event>| -> Option<ui_shell.lock_on.Event> { if t.is_empty() { return .None }; let e = t.remove(0) ?? return .None; .Some(e) })
     }
 }
-/// What a thread for jobs is given, and lets go of.
-struct Hand { routes: std.sync.Shared<std.sync.Mutex<app.places.Mount>>, late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>, keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>, bell: Option<ui_shell.bell.Bell> }
-
 /// `app.Threads`, over channels that the threads hold too.
 layer Lanes(jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>, late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>): Worker {
     fn start(id: u64, move job: Job) {
@@ -51,16 +26,6 @@ layer Lanes(jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, answers: std.sy
     fn take() -> Option<(u64, Answer)> { answers.with({ c => match move c.try_recv() { .Ok(a) => .Some(move a), .Err(_) => .None } }) }
 }
 
-/// Jobs till there will be none. As on the desktop, a job asks nothing of the system.
-fn hand(move a: Hand) needs { std.sys.Fs, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os } {
-    let Hand { routes, late, keys, jobs, answers, bell } = move a
-    defer std.sync.Shared.release_mutex<app.places.Mount>(move routes)
-    provide { key_shares.System, ui_shell.times.Times.Plain, app.places.Mounted(routes), app.device.Guarded(keys), app.host.Quiet } {
-        jobs.with({ j => answers.with({ a => serve_with(j, a, bell, late) }) })
-    }
-    std.sync.Shared.release_mutex<app.patient.Late>(move late); std.sync.Shared.release_mutex<app.device.Soft>(move keys)
-    let_go(move jobs, move answers)
-}
 fn let_go(move jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, move answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>) {
     std.sync.Shared.release_with<std.sync.Channel<(u64, Job)>>(move jobs, |move c| std.sync.Channel.release(move c))
     std.sync.Shared.release_with<std.sync.Channel<(u64, Answer)>>(move answers, |move c| std.sync.Channel.release(move c))
@@ -75,27 +40,6 @@ fn App.ticks(s: App) -> bool {
     }
     if s.sheet is .Login { .. } && s.totp.is_some() { return true }
     if s.page_entry() is .Some(i) { s.open.contents.entries[i].totp.is_some() } else { false }
-}
-
-/// STAND-IN: the folder's own software keys, made when there are none. As main.blood's `soft`.
-fn soft(folder: str) -> Option<app.device.Soft> needs { std.sys.Fs, key_shares.Vc } {
-    let at = "$folder/test-key"
-    let d: [u8; 96] = [0; 96]
-    defer std.mem.volatile_zero(mut d)
-    let had = try { std.sys.Fs.read(at)? } catch { _ => [] }
-    if had.len() == 96 { for i in 0..96 { d[i] = had[i] } }
-    else {
-        try { key_shares.fill_bytes(mut d)? } catch { _ => return .None }
-        d[0] = d[0] & 0x7F
-        d[32] = d[32] & 0x7F
-        try { std.sys.Fs.make_dir_all(folder)?; std.sys.Fs.write(at, d.to_vec())? } catch { _ => return .None }
-    }
-    let q: [u8; 32] = [0; 32]
-    defer std.mem.volatile_zero(mut q)
-    for i in 0..32 { q[i] = d[i] }
-    let k = try { app.device.Soft.of(q, d[32..64], d[64..96])? } catch { _ => return .None }
-    k.strict = true
-    .Some(move k)
 }
 
 /// Like the desktop bundle, prefer the small English plural table or
@@ -217,91 +161,6 @@ fn clear_temporary(startup: bool = false) needs { PhoneSheets, std.sys.Fs, std.o
     provide { std.Unsafe, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { start_phone(begun, 0, .None) }
 }
 
-fn start_phone(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, resume: Option<app.places.Mount> = .None) -> u64 needs { std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
-    provide { objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } {
-        let h = opened(begun, previous, wake, resume)
-        if h != 0 {
-            let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
-            std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
-                provide { std.sys.Threads.Live, ui_shell.jobs.AppleDecoder } {
-                    app.phone_media.install(mut k.media, k.bell, mut k.threads)
-                    if !k.scripted {
-                        let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")
-                        o.port = 0
-                        provide { libtailcat.Trust.System } {
-                            match move (try open_road(move o)) {
-                                .Ok(w) => k.way.push_linear(move w),
-                                .Err(_) => std.sys.Stdio.eprintln("Pairing network unavailable"),
-                            }
-                        }
-                    }
-                }
-            })
-        }
-        h
-    }
-}
-/// Each export is these three lines, so that a test can have what is below.
-fn opened(begun: [u8], previous: u64 = 0, wake: Option<ui_shell.bell.Bell> = .None, resume: Option<app.places.Mount> = .None) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Fs, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
-    let told = std.text.from_utf8_slice(begun) ?? return 0
-    let line = told.split("\n")
-    let scripted = line.len() == 6 && line[5] == "script"
-    if (!scripted && line.len() != 4 && line.len() != 5) || !line[0].starts_with("/") { return 0 }
-    let folder: str = line[0].clone()
-    let group = app.places.select_home(folder,"$folder/main") ?? return 0
-    let routes = std.sync.Shared.new_mutex<app.places.Mount>(resume.clone() ?? app.places.Mount { active: group.clone() })
-    defer std.sync.Shared.release_mutex<app.places.Mount>(move routes)
-    let .Some(k) = move soft(folder) else { return 0 }
-    let keys = std.sync.Shared.new_mutex<app.device.Soft>(move k)
-    let jobs = std.sync.Shared.new<std.sync.Channel<(u64, Job)>>(std.sync.Channel.new<(u64, Job)>(0))
-    let answers = std.sync.Shared.new<std.sync.Channel<(u64, Answer)>>(std.sync.Channel.new<(u64, Answer)>(0))
-    let late = app.patient.late()
-    let bell = if previous == 0 { ui_shell.bell.Bell.new() } else { wake }
-    let threads = Vec.new_linear<std.sys.Thread<()>>()
-    provide { std.sys.Threads.Live } {
-        for _ in 0..THREADS {
-            match move std.sys.Thread.spawn(Hand { routes: routes.share(), late: late.share(), keys: keys.share(), jobs: jobs.share(), answers: answers.share(), bell }, std.sys.Thread.Options { name: .Some("vulti-job") }, { move a => hand(move a) }) {
-                .Ok(t) => threads.push_linear(move t),
-                .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Hand { routes, keys, late, jobs, answers, .. } = move arg; std.sync.Shared.release_mutex<app.places.Mount>(move routes); std.sync.Shared.release_mutex<app.patient.Late>(move late); std.sync.Shared.release_mutex<app.device.Soft>(move keys); let_go(move jobs, move answers) },
-            }
-        }
-    }
-    let kept = match std.hot.try_box_new_shared<Kept>(Kept {
-        routes: routes.share()
-        folder: folder.clone()
-        way: Vec.new_linear<road.Road>()
-        logged: std.sync.Shared.new_mutex<str>("")
-        identity: app.net_identity.Held { may_keep: false }
-        scripted: scripted
-        version: if line.len() >= 5 { line[4].clone() } else { "" }
-        keys: move keys
-        table: std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
-        jobs: move jobs, answers: move answers, late: move late, threads: move threads, bell
-        told: std.sync.Shared.new_mutex<Vec<ui_shell.lock_on.Event>>([])
-    }) { .Ok(at) => at, .Err(back) => { ended(move back); return 0 } }
-    let s = App.new(words(line[1], line[2]))
-    if !scripted { s.words.book = app.dates.open() }
-    s.view_root = ui.key("phone").child("in").child("root")
-    s.dark = line[3] == "dark"
-    provide { ui_shell.times.Times.Plain, app.places.Mounted(routes) } { s.load() }
-    if previous != 0 {
-        let old = std.hot.with_box_mut<Phone, u64>(previous, |mut d: Phone| -> u64 {
-            let at = d.kept
-            s.dark = d.front.s.dark
-            d.front.s = std.mem.replace(mut s, App.new(app.words.Words.english()))
-            d.front.sized = true
-            d.front.said = true
-            d.kept = kept
-            d.hold.cancel()
-            at
-        })
-        let _ = retire_phone(old)
-        return previous
-    }
-    let theme = app.look.theme(s.dark)
-    std.hot.box_new<Phone>(Phone { front: Front { s: move s }, view: ui.ios.Surface.new<Msg>(4096, theme), kept })
-}
-
 /// What main.m waits on, and calls `wake` for; -1 when too many files are open: then the app looks at each frame.
 @export("vulti_ios_bell") pub fn phone_bell(h: u64) -> i32 {
     if h == 0 { return -1 }
@@ -326,73 +185,6 @@ layer PhoneBar: BarMaterial needs { std.os.Libc, std.Unsafe } {
 }
 layer PlainBar: BarMaterial {
     fn apply(_f: Front, mut _v: ui.View<Msg>) -> bool { false }
-}
-
-@export("blood_ios_event")
-pub fn phone_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 {
-    provide { std.Unsafe, ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
-        let flags = provide { PhoneBar, LiveActions, LiveSheets } { event_drawing(h, kind, mods, a, b, now, still, text) }
-        phone_display(h, false)
-        flags
-    }
-}
-fn event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { std.sys.Net, std.sys.Stdio, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
-    provide { PlainBar, WalkActions, WalkSheets } { event_drawing(h, kind, mods, a, b, now, still, text) }
-}
-
-fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { std.sys.Net, std.sys.Stdio, BarMaterial, PhoneSheets, PhoneActions, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
-    let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now }
-    let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
-    std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
-        let (folder, bell) = (k.folder.clone(), k.bell)
-        let notices = k.told.share()
-        defer std.sync.Shared.release_mutex<Vec<ui_shell.lock_on.Event>>(move notices)
-        if kind == ui.ios.EV_EXTERNAL && (a == PICTURE || a == CHOSEN) {
-            let picked = move chosen(folder, a, text)
-            std.hot.with_box_mut<Phone, ()>(h, |mut d: Phone| {
-                d.selection.receive(std.mem.replace(mut picked, .None), d.front.background == .Visible)
-            })
-        }
-        provide { ui_shell.times.Times.Plain, app.places.Mounted(k.routes), app.device.Guarded(k.keys), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, OnPhone(folder.clone(), k.table, k.version.clone(), k.media, k.scripted) } {
-        provide { Lanes(k.jobs, k.answers, k.late), Told(k.told) } {
-            std.hot.with_box_mut<Phone, u32>(h, |mut d: Phone| -> u32 {
-                // Only the explicit simulator script and the headless rig
-                // exchange frames through their disposable fixture folder.
-                let held = d.hold.consumed
-                d.front.feedback = false
-                let flags = if k.scripted {
-                    provide { app.link.Shelf("$folder/link", "This device") } { turn(mut d, h, ev, text, still, bell, notices) }
-                } else if !k.way.is_empty() {
-                    provide { app.net_identity.Paper(folder.clone()) } {
-                        provide { app.link.Real(k.way[0], k.identity, app.net_identity.test_store(), k.logged) } {
-                            turn(mut d, h, ev, text, still, bell, notices)
-                        }
-                    }
-                } else {
-                    provide { app.link.Offline("This device") } { turn(mut d, h, ev, text, still, bell, notices) }
-                }
-                if !k.scripted && ((!held && d.hold.consumed) || (d.front.feedback && (ev.kind == ui.engine.EV_UP || ev.kind == ui.engine.EV_A11Y_ACTION))) && d.front.background == .Visible {
-                    let _ = PhoneActions.menu_feedback()
-                }
-                if k.media is .Some(q) && ev.kind == ui.engine.EV_TICK {
-                    if app.phone_media.preview_layer(q) is .Some(layer) {
-                        if d.front.background == .Visible && d.view.window.surface(app.host.CAMERA_SLOT) is .Some(p) && p.visible && !p.leaving {
-                            let r = p.rect
-                            let c = p.clip
-                            PhoneSheets.place(layer, ui_shell.show.ScanFrame {
-                                mode: if d.front.s.screen == .CheckScan { 2 } else if d.front.s.items.eye.scans(.Transfer) { 3 } else { 1 }
-                                rect: ui_shell.show.ScanRect { x: r.x, y: r.y, w: r.w, h: r.h }
-                                clip: ui_shell.show.ScanRect { x: c.x, y: c.y, w: c.w, h: c.h }
-                                alpha: p.alpha, radius: p.radii.tl
-                            })
-                        } else { PhoneSheets.place(layer, ui_shell.show.ScanFrame {}) }
-                    }
-                    if d.front.s.items.eye.camera.is_some() && d.front.background == .Visible { return flags | ui.ios.REQ_WANTS_FRAME }
-                }
-                flags
-            })
-        } }
-    })
 }
 
 /// One message from outside the tree, and those it sends on.
@@ -833,26 +625,6 @@ fn phone_display(h: u64, closing: bool) needs { std.Unsafe, std.os.Libc } {
     })
 }
 
-@export("blood_ios_close")
-pub fn phone_close(h: u64) -> bool {
-    if h == 0 { return false }
-    provide { std.Unsafe, std.os.Libc, std.sys.Host } {
-        phone_display(h, true)
-        let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
-        std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
-            if k.media is .Some(q) { provide { LiveSheets } { stop_phone_scan(h, q); app.phone_media.stop_downloads(q); app.phone_media.stop_sheet(q) } }
-        })
-    }
-    provide { std.Unsafe, std.sys.Host, std.os.Libc } { provide { LiveSheets } { clear_temporary() } }
-    provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { closed(h) }
-}
-fn closed(h: u64) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Stdio, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
-    let _ = event(h, END, 0, 0, 0, 0, false, [])
-    let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
-    std.hot.box_drop<Phone>(h)
-    retire_phone(at)
-}
-
 fn retire_phone(at: u64) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
     match std.hot.try_box_lease<Kept>(at, std.hot.box_key<Kept>()) {
         .Claimed { value } => {
@@ -941,22 +713,4 @@ fn left(h: u64) {
 fn busy(h: u64) -> bool {
     if h == 0 { return false }
     std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool { d.front.s.in_flow() })
-}
-
-fn ended(move k: Kept) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
-    let Kept { routes, way, logged, identity, media, scripted: _, folder: _, version: _, keys, table, jobs, answers, late, threads, bell: _, told } = move k
-    Vec.drain_with(move way) { move w => road.Road.close(move w) }
-    identity.wipe()
-    std.sync.Shared.release_mutex<app.places.Mount>(move routes)
-    std.sync.Shared.release_mutex<str>(move logged)
-    // The threads end what they are at, and then find nothing more.
-    if media is .Some(q) { app.phone_media.close(q) }
-    jobs.with({ j => std.sync.Channel.close(j) })
-    Vec.drain_with(move threads) { move t => std.sys.Thread.join(move t) }
-    if move media is .Some(q) { app.phone_media.release(move q) }
-    std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
-    std.sync.Shared.release_mutex<app.patient.Late>(move late); std.sync.Shared.release_mutex<app.device.Soft>(move keys)
-    std.sync.Shared.release_mutex<app.host.Table>(move table)
-    std.sync.Shared.release_mutex<Vec<ui_shell.lock_on.Event>>(move told)
-    let_go(move jobs, move answers)
 }

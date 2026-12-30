@@ -4,8 +4,12 @@ options:
     iOS: "17.4"
 settings:
   base:
-    CURRENT_PROJECT_VERSION: 42
-    MARKETING_VERSION: "26.6"
+    # release/version, by project.sh
+    CURRENT_PROJECT_VERSION: ${VB_BUILD}
+    MARKETING_VERSION: "${VB_VERSION}"
+    # The app's identifier and team: the lab's in a test build; VULTI_BUNDLE_ID and VULTI_TEAM in a release build (project.sh)
+    VB_APP_ID: ${VB_APP_ID}
+    DEVELOPMENT_TEAM: ${VB_TEAM}
 targets:
   VultiBlood:
     type: application
@@ -25,8 +29,7 @@ targets:
         buildPhase: resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood
-        DEVELOPMENT_TEAM: 243DQ8379V
+        PRODUCT_BUNDLE_IDENTIFIER: ${VB_APP_ID}
         CODE_SIGN_STYLE: Automatic
         INFOPLIST_FILE: Info.plist
         GENERATE_INFOPLIST_FILE: NO
@@ -64,9 +67,8 @@ targets:
     settings:
       base:
         INFOPLIST_FILE: VultiAutoFill.plist
-        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.autofill
+        PRODUCT_BUNDLE_IDENTIFIER: ${VB_APP_ID}.autofill
         CODE_SIGN_ENTITLEMENTS: VultiAutoFill.entitlements
-        DEVELOPMENT_TEAM: 243DQ8379V
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "1"
         CLANG_ENABLE_OBJC_ARC: YES
@@ -90,9 +92,8 @@ targets:
     settings:
       base:
         INFOPLIST_FILE: VultiShare.plist
-        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.share
+        PRODUCT_BUNDLE_IDENTIFIER: ${VB_APP_ID}.share
         CODE_SIGN_ENTITLEMENTS: VultiShare.entitlements
-        DEVELOPMENT_TEAM: 243DQ8379V
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "1"
         CLANG_ENABLE_OBJC_ARC: YES

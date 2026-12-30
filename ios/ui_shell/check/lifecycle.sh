@@ -21,7 +21,7 @@ fn stop_phone_scan(_h: u64, _q: app.phone_media.Queue) needs { PhoneSheets } {}
 BLOOD
 # Only the interactive phone starts discovery. The synthetic workspace
 # has no network provider. Keep the media install and cleanup in scope.
-sed -n '/^fn clear_temporary(/,/^}/p; /^@export("blood_ios_open") /,/^}/p; /^@export("blood_ios_close")$/,/^}/p; /^@export("vulti_ios_left") /,/^}/p' "$here/../entry.blood" |
+sed -n '/^fn clear_temporary(/,/^}/p; /^@export("blood_ios_open") /,/^}/p; /^@export("blood_ios_close")$/,/^}/p; /^@export("vulti_ios_left") /,/^}/p' "$here/../entry.blood" "$here/../entry_sim.blood" |
     sed '/^@export("blood_ios_open") /,/^}/ {
         /^                    if !k\.scripted {$/,/^                    }$/d
     }' |
