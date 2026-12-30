@@ -73,9 +73,11 @@ cp "$root"/mac/blood-ffi/*.blood "$to/app/mac/"
 # They name those copies too.
 sed -i.was -e 's/\([^a-z_.]\)item\.text\./\1vault.text./g' "$to"/app/mac/*.blood; rm "$to"/app/mac/*.was
 python3 "$here/direct.py" "$to/app/mac"
-(cd "$here" && find . -name '*.blood' ! -path './on_mac/*' ! -path './in_release/*' | tar -cf - -T -) | tar -xf - -C "$to/app"
+(cd "$here" && find . -name '*.blood' ! -path './on_mac/*' ! -path './in_release/*' ! -path './on_27/*' | tar -cf - -T -) | tar -xf - -C "$to/app"
 # The engine for a watch, and the side of the device that helps to add one.
 for f in wrist helper; do cp "$here/../watch_phone/$f.blood" "$to/app/core/watch_$f.blood"; done
+# What only a newer compiler has.
+case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in 'blood 0.0.2'[3-6]' '*) ;; *) cp "$here"/on_27/*.blood "$to/app/core/" ;; esac
 # What only a Mac can link, in the place of its stand-in. VB_FOR=macos on another system: to compile it alone.
 case ${VB_FOR:-$(uname -s)} in macos|Darwin) cp "$here"/on_mac/*.blood "$to/app/core/" ;; esac
 # Both Apple hosts use Blood's Objective-C bindings. Leave other assemblies alone.
