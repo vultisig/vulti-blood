@@ -270,6 +270,7 @@ fn opened(begun: [u8]) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, 
         told: std.sync.Shared.new_mutex<Vec<ui_shell.lock_on.Event>>([])
     }) { .Ok(at) => at, .Err(back) => { ended(move back); return 0 } }
     let s = App.new(words(line[1], line[2]))
+    if !scripted { s.words.book = app.dates.open() }
     s.view_root = ui.key("phone").child("in").child("root")
     s.dark = line[3] == "dark"
     provide { app.device.Folder(folder.clone()) } { s.load() }
@@ -482,7 +483,7 @@ fn phone_pinch(mut d: Phone, kind: i32, data: [u8]) {
 
 fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, bell: Option<ui_shell.bell.Bell>, notices: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>) -> u32 needs { BarMaterial, ui.WindowHost, app.notices.Notices, std.os.Libc, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
-    if ev.kind == END { d.selection.clear(); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); return 0 }
+    if ev.kind == END { d.selection.clear(); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
     phone_motion(mut d.view.window, still)
     d.front.s.still = still
     if ev.kind == ui.ios.EV_EXTERNAL {
@@ -513,6 +514,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
                 }
             }
             FOREGROUND => {
+                d.front.s.refresh_phone_dates()
                 d.front.s.system.about.site_hidden = false
                 d.front.s.items.scans.suspended = false
                 if d.front.s.screen == .Scanning && d.front.s.items.scans.waits.is_some() { d.front.s.rest() }
@@ -580,7 +582,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
     }
     let r = d.view.requests(d.view.typing(), false)
     // Clock labels need ticks only on a visible screen. Workers ring the bell.
-    if d.hold.pending.is_some() || d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.heeding || d.front.s.polls() || (bell is .None && (d.front.s.waits() || (d.front.background == .Visible && d.front.s.has_main))) || (d.front.background == .Visible && (d.front.s.ticks() || d.front.s.motion_active())) { r = r | ui.ios.REQ_WANTS_FRAME }
+    if d.hold.pending.is_some() || d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.heeding || d.front.s.polls() || (bell is .None && (d.front.s.waits() || (d.front.background == .Visible && d.front.s.has_main))) || (d.front.background == .Visible && (d.front.s.ticks() || d.front.s.motion_active() || app.dates.wants(d.front.s.words.book))) { r = r | ui.ios.REQ_WANTS_FRAME }
     if d.front.s.menu != 0 || d.front.s.items.rows.menu.is_some() || d.front.s.sheet != .None ||
         (d.front.s.screen == .Locked && d.front.s.using_get()) ||
         (d.front.s.screen != .Locked && (d.front.s.screen != .Unlocked || !d.front.s.path.is_empty() || d.front.s.finding)) { r = r | ui.ios.REQ_BACK }

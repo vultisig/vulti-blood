@@ -41,6 +41,13 @@ relative time, counts and file sizes. The local calendar determines Today
 and Yesterday. Headless walks keep their deterministic values. Verify an
 overnight date change and the preferred number format on a test phone.
 
+Run `sh checks/phone-dates/test.sh` from the repository root with Blood
+0.0.25. It checks both phone entry points with a stand-in formatter. On a
+test phone, open a generated entry and a backup with timestamps near local
+midnight. Background the app, change the time zone and return. Check the
+day, last use and backup time against the system calendar. The original
+timestamps must stay unchanged.
+
 When backgrounding interrupts a pairing or sharing flow, the scene records
 a deferred lock. A worker tick that finishes the flow while hidden delivers
 the normal screen lock before drawing again. Returning during the flow

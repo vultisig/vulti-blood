@@ -2,6 +2,13 @@
 
 EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any of it. What is there and what is missing: `reports/android/ui-plan.md`.
 
+Run `sh checks/phone-dates/test.sh` from the repository root with Blood
+0.0.25. It checks both phone entry points with a stand-in formatter. On a
+test phone, open a generated entry and a backup with timestamps near local
+midnight. Background the app, change the time zone and return. Check the
+day, last use and backup time against the system calendar. The original
+timestamps must stay unchanged.
+
 | | |
 |---|---|
 | `entry.blood` | in the place of `blood/ui_app/main.blood`: the four functions the toolkit's View calls |
