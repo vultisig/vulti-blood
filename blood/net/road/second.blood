@@ -16,8 +16,9 @@ pub shareable service Second {
     fn close(b: u64);
     /// 32 new secret bytes.
     fn key() -> [u8; 32];
-    /// Begins; does not wait for a relay. 0: it cannot. SECRET: `key`.
-    fn start(b: u64, key: [u8; 32], relay_only: bool) -> u64;
+    /// Begins; does not wait for a relay. 0: it cannot. SECRET: `key`, 32 bytes. A slice, because an array given to a call leaves a copy on the
+    /// caller's stack.
+    fn start(b: u64, key: [u8], relay_only: bool) -> u64;
     /// `vn` and what is needed to dial it, as it is now; "" while no relay has answered. It changes with the relay.
     fn address(b: u64, node: u64) -> str;
     /// The network may be another.
@@ -46,7 +47,7 @@ pub layer None: Second {
     fn open() -> u64 { 0 }
     fn close(_b: u64) {}
     fn key() -> [u8; 32] { [0; 32] }
-    fn start(_b: u64, key: [u8; 32], _relay_only: bool) -> u64 { 0 }
+    fn start(_b: u64, key: [u8], _relay_only: bool) -> u64 { 0 }
     fn address(_b: u64, node: u64) -> str { "" }
     fn changed(_b: u64, node: u64) {}
     fn dial(_b: u64, node: u64, _address: str, _kind: u8, _limit: u64, _stop: u64) -> u64 { 0 }

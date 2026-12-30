@@ -154,7 +154,7 @@ def second():
     """Iroh beside tailcat, by a stand-in (stand.blood): the race, its counts and its times, as the released apps have them."""
     none = (0, 0, 0, 0)
 
-    def go_(name, sid, host, guest, want_t, want_i, low=0, high=6, wait=1.0, address=None, **env):
+    def go_(name, sid, host, guest, want_t, want_i, low=0, high=6, wait=1.0, address=None, either=False, **env):
         h, g = Road(host, **env.pop("h", {})), Road(guest, "Phone", **env.pop("g", {}))
         h.address()
         h(f"keep {sid}:1")
@@ -163,12 +163,14 @@ def second():
         good = took is not None and low <= took < high and talk(h, g, sid, (50, 300_000))
         time.sleep(wait)
         c = counts(g)
-        ok(name, good and c == (want_t, want_i), f"{why} after {took and round(took, 2)} s, {c}")
+        # REAL_IROH (../iroh/road/run.sh): on one machine either may be the first to connect. As in the released apps that one carries it, and
+        # the other is counted beside it.
+        ok(name, good and (c == (want_t, want_i) or either and "REAL_IROH" in os.environ and c == (want_i, want_t)), f"{why} after {took and round(took, 2)} s, {c}")
         ends = h.end(), g.end()
         ok("  both close, and leave nothing open", all(e[0] == 0 and "LEFT" not in e[1] for e in ends), ends)
 
     go_("tailcat first, iroh a second later", "b101", "ti", "ti", (1, 0, 0, 0), (0, 1, 0, 0), g=dict(STAND_DIAL=1000), wait=1.5)
-    go_("iroh first, tailcat too", "b102", "tri", "tri", (0, 1, 0, 0), (1, 0, 0, 0), high=3)
+    go_("iroh first, tailcat too", "b102", "tri", "tri", (0, 1, 0, 0), (1, 0, 0, 0), high=3, either=True)
     go_("tailcat first, iroh too slow: 4 s and no more", "b103", "ti", "ti", (1, 0, 0, 0), (0, 0, 1, 0), g=dict(STAND_DEAD="mute"), wait=4.5)
     go_("tailcat first, iroh fails", "b104", "ti", "ti", (1, 0, 0, 0), (0, 0, 0, 1), g=dict(STAND_DEAD="1"))
     go_("the guest's switch is off: tailcat alone, nothing counted", "b105", "ti", "t", none, none)

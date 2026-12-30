@@ -22,7 +22,7 @@ pub layer Stand: road.second.Second needs { std.sys.Net, std.sys.Poll, std.sys.C
     }
     fn close(b: u64) { iroh_app.close(b) }
     fn key() -> [u8; 32] { iroh_app.new_key() }
-    fn start(b: u64, key: [u8; 32], _relay_only: bool) -> u64 {
+    fn start(b: u64, key: [u8], _relay_only: bool) -> u64 {
         let n = iroh_app.start(b, key)
         let _ = try std.sys.Fs.write("up-${me()}-$n", std.bytes.of_str("${ms()}"))
         n

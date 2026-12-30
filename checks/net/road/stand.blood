@@ -158,7 +158,7 @@ pub layer Stand: road.second.Second needs { std.sys.Net, std.sys.Clock, std.sys.
         let _ = std.slice.copy_bytes(mut k, r)
         k
     }
-    fn start(b: u64, key: [u8; 32], _relay_only: bool) -> u64 {
+    fn start(b: u64, key: [u8], _relay_only: bool) -> u64 {
         let l = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions { reuse_addr: false }) catch { _ => return 0 }
         let _ = try std.sys.Net.set_nonblocking(l, true)
         let port = std.sys.Net.local_port(l) catch { _ => 0 }
