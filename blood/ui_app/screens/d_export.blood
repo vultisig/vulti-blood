@@ -24,11 +24,11 @@ pub struct Keys {
     renew: Option<Renew> = .None
 }
 /// The vault's name, and in the decoy the share it was opened with. SECRET.
-pub struct Renew { name: str, key: u64 }
+pub struct Renew { at: app.stored.Stored, key: u64 }
 
 fn Keys.end(mut k: Keys) {
     if move std.mem.replace(mut k.locked, .None) is .Some(v) { let x = v; x.end() }
-    if move std.mem.replace(mut k.renew, .None) is .Some(r) { let x = r; std.text.zeroize(mut x.name); app.call.end(x.key) }
+    if move std.mem.replace(mut k.renew, .None) is .Some(r) { let x = r; x.at.end(); app.call.end(x.key) }
     k = Keys {}
 }
 
@@ -125,7 +125,7 @@ pub fn go_on(mut s: app.App, move t: Then) needs { app.device.Disk, app.device.K
             let v = s.held(n)?
             defer v.end()
             s.system.keys.removing = removing
-            s.system.keys.renew = .Some(Renew { name: vault.text.own(n), key: if v.decoy { app.stored.copy_share(k)? } else { 0 } })
+            s.system.keys.renew = .Some(Renew { at: v.place(), key: if v.decoy { app.stored.copy_share(k)? } else { 0 } })
             if v.decoy {
                 // Keys of the same look, that open nothing.
                 s.system.keys.decoy_epoch = v.epoch()? + 1
@@ -146,7 +146,7 @@ fn show_new_keys(mut s: app.App, move m: app.renew.Made) {
     let x = move m
     s.let_go_alone(std.mem.replace(mut s.alone, app.keys.Alone.none()))
     s.alone.stored.share = std.mem.replace(mut x.share, 0)
-    s.alone.stored.name = if s.system.keys.renew is .Some(r) { vault.text.own(r.name) } else { "" }
+    s.alone.stored.name = if s.system.keys.renew is .Some(r) { vault.text.own(r.at.name) } else { "" }
     s.alone.code = std.mem.replace(mut x.code, 0)
     s.alone.picture = std.mem.replace(mut x.picture, 0)
     s.alone.sealed_spare = x.sealed_spare.clone()
@@ -164,13 +164,14 @@ pub fn renewing(s: app.App) -> bool { s.system.keys.renew.is_some() }
 pub fn commit_new_keys(mut s: app.App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let .Some(r) = std.mem.replace(mut s.system.keys.renew, .None) else { return }
     let was = r
-    defer std.text.zeroize(mut was.name)
+    defer was.at.end()
     defer app.call.end(was.key)
-    let v = s.held(was.name)?
+    let v = was.at.reread()?
     let kept: Result<(), app.call.Fault> = try { if v.decoy { v.new_key_in_decoy(s.now)? } else { v.new_keys_boxed(app.stored.copy_share(s.alone.stored.share)?, v.roster.clone(), [], false, s.alone.sealed_code, s.now)? } }
     if kept is .Err(_) {
+        let at = v.place()
         v.end()
-        s.system.keys.renew = .Some(Renew { name: vault.text.own(was.name), key: std.mem.replace(mut was.key, 0) })
+        s.system.keys.renew = .Some(Renew { at: move at, key: std.mem.replace(mut was.key, 0) })
         s.step = .Picture
         s.screen = .EmergencyPicture
         s.picture_error = "Could not save the new key. Keep both pictures."

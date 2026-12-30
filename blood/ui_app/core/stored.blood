@@ -318,6 +318,29 @@ pub fn find(name: str) -> Found needs { app.device.Disk, app.device.Keys } fails
     Found { slot, decoy_slot, vault: .None }
 }
 
+/// The vault as its slot has it now, by the slots that `s` holds already: the device's key is not asked. A phone's answers for seconds after the person's
+/// check, and a run with another device, or two copies of a picture, take longer. The slots go over to it; `s` is to be ended. Where it fails `s` has them still.
+pub fn Stored.reread(mut s: Stored) -> Stored needs { app.device.Disk } fails { app.call.Fault } {
+    if s.slot == 0 { fail bad() }
+    let there = load(s.slot, s.name)?
+    let .Some(found) = move there else { fail app.call.Fault { tag: app.call.OTHER, why: "no vault" } }
+    let v = found
+    v.decoy = s.decoy
+    v.decoy_slot = std.mem.replace(mut s.decoy_slot, 0)
+    s.slot = 0
+    v
+}
+
+/// `s` without all but its name and its slots, which go over to it, for `reread` later. SECRET.
+pub fn Stored.place(mut s: Stored) -> Stored {
+    let v = Stored.empty()
+    v.name = s.name.clone()
+    v.decoy = s.decoy
+    v.slot = std.mem.replace(mut s.slot, 0)
+    v.decoy_slot = std.mem.replace(mut s.decoy_slot, 0)
+    v
+}
+
 // ---------------------------------------------------------------- writing
 
 fn field(mut b: std.bytes.Bytes, key: str) {

@@ -503,9 +503,7 @@ fn Adding.reload(mut a: Adding) needs { app.device.Disk, app.device.Keys } fails
         if !a.one || !(app.device.Disk.checked_read(app.stored.MAIN) is .Some(.None)) || app.stored.in_slot(a.stored)? { fail say(ALREADY) }
         return
     }
-    let f = app.stored.find(a.stored.name)?
-    let .Some(v) = move f.vault else { app.call.end(f.slot); app.call.end(f.decoy_slot); fail say("no vault") }
-    let fresh = v
+    let fresh = a.stored.reread()?
     if fresh.decoy || app.stored.blob_of_vault(fresh.vault)? != app.stored.blob_of_vault(a.stored.vault)? || fresh.epoch()? != a.stored.epoch()? { fresh.end(); fail no("the vault changed") }
     a.stored.end()
     a.stored = move fresh

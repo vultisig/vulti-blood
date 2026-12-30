@@ -254,13 +254,13 @@ fn App.add_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, ap
         // Only continue after the imported records and attachments are durable.
         if !s.open.there() || s.open.stored.roster.len() != 2 { fail app.call.Fault { tag: app.call.OTHER, why: "No vault" } }
         let decoy: Vec<u8> = if s.open.contents.decoy is .Some(d) { d.vault.clone() } else { [] }
-        let v = s.held(s.open.stored.name)?
-        let side = s.sharing.adding.sides.remove(0) ?? { let old = move v; old.end(); fail app.call.Fault { tag: app.call.OTHER, why: "Connection closed" } }
-        let next = app.adding.resume_three(move v, move side, move decoy, app.link.Link.name())?
+        if s.sharing.adding.sides.is_empty() { fail app.call.Fault { tag: app.call.OTHER, why: "Connection closed" } }
+        let v = s.open.stored.reread()?
+        let side = s.sharing.adding.sides.remove(0) ?? app.pair.Side { ch: app.link.Channel {}, pin: [] }
         s.sharing.adding.end()
         s.stop()
         s.close()
-        s.sharing.adding = move next
+        s.sharing.adding = app.adding.resume_three(move v, move side, move decoy, app.link.Link.name())?
         s.add_screen()
         return true
     }
