@@ -862,3 +862,16 @@ The owner: "ok go with your recommended order, keep going". The order:
 
 Also the owner, the same morning: "port the chrome and safari extensions to blood too (if possible)": the extensions
 themselves, as Blood compiled to wasm behind a thin seam of JavaScript where the browsers' rules demand it.
+
+## 78. Firefox's host allowed; everything ready for testing (2026-12-30)
+
+The owner: "allow archive.mozilla.org, keep going, get this done, all apps and extensions ready for testing, CI
+optimised for faster builds, binary, speeds etc optimised".
+
+- `archive.mozilla.org` is in the environment's allowed hosts, for a pinned Firefox to test the extension in
+  (decision 59's rules: official source, pinned version, SHA-256 in the report).
+- "Ready for testing": for every app and every extension one build a person can install and try with test vaults,
+  with half a page of steps, listed on one page: `reports/production/try-it.md`. It is not "ready to ship": the
+  ledger still decides that.
+- The speed-of-work session's order stands; and after the pins move, one more pass on each platform for size,
+  start, memory and speed against the released app (decisions 13, 40, 56).
