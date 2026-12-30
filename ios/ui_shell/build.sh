@@ -26,8 +26,9 @@ app="$out/$name.app"
 if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
 (cd "$w" && blood build app --target "$blood" --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
 cc() { xcrun -sdk "$sdk" clang -target "$target" "$@"; }
+if vb_release; then more="$more $w/app/no_switches.c"; fi
 for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" $more; do
-    cc -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra -I"$o" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$f" -o "$o/$(basename "$f" .m).o"
+    cc -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra -I"$o" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$f" -o "$o/$(basename "${f%.*}").o"
 done
 rm -rf "$app"; mkdir -p "$app"
 swiftflags=

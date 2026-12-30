@@ -4,7 +4,8 @@
 Windows was at hand, so every line about those is by reading. The app's own variables (`VULTI_*`) are in `reports/production/doors.md`.
 
 **The rule**: a release program reads none that can write something out or weaken a protection.
-**It does not hold today** for eight variables, marked OUT below, and one more on Windows. None was found that weakens a wipe.
+**It does not hold for a test build**: eight variables, marked OUT below, and one more on Windows. None was found that weakens a wipe. A release build takes them away
+before anything looks (the last section), which has run on Linux alone.
 
 Who can use one: whoever sets the environment of the program, which is mostly whoever can start it as this person. On Linux and Windows such a one has other
 ways already (on Linux, `LD_PRELOAD`). It matters most on a Mac, where a hardened app refuses foreign libraries but still reads its environment. On Android and
@@ -58,15 +59,29 @@ Linux x86-64. Sources in `environment/`.
    `LOCKDEP`; 10 with `THREADS=1` and with `BACKTRACE=0`, both after a browser's request to a locked app, where the count differs from run to run (up to 20 were seen before). This program was built with 0.0.23,
    which has the same variables; not repeated on 0.0.27.
 3. **The profile**, from the same program: 312 lines, 305 of them places that allocate, `ui.Secrets.text` among them with its sizes. No content.
-4. **`environment/clear.c`**, below.
+4. **What takes them out**, below.
 
 Not run: the toolkit's variables, and anything on a Mac, Windows, Android or iPhone. The app was built without the runtime's switch, as there is none.
 
-## How to take them out
+## How they are taken out
 
-- **Now, without a new compiler**: `environment/clear.c`, a constructor in the app's own C that removes the runtime's names before the runtime looks. Run on Linux in the small
-  program: with it the profile wrote 0 bytes (921 without), and `GUARD`, `SCRUB` and `BACKTRACE=0` had no effect. A Mac needs the same tried; Windows needs its own form.
-  `BLOOD_THREADS` can still be read from the system's copy. The names stay in the program as text, so the release check cannot look for them; it has to run the program and see that nothing is written.
-- **Properly**: one build constant in the runtime that cuts the readers themselves, not only `rt_knob_env`, which `lockdep_probe_env`, `pool_env_limit_mt` and the backtrace's check go past
-  (the fork session's reading). Then the names leave the program and can be marks. It changes compiler and std: a new commit, a new hash, the suite again.
-- **The toolkit**: `#ifndef` around its readers and around the headless window. That is C of the toolkit, not the compiler.
+**Now: `blood/ui_app/in_release/no_switches.c`**, in every release build of the app and of its two helpers, and in no test build. A constructor takes every `BLOOD_RT_*`,
+`BLOOD_PROFILE_*` and `BLOOD_UI_*` out of the environment before `main`, but for the toolkit's `CLIP_GUARD`, `FORCE_WARP`, `PREFER_WARP` and `CLEARTYPE`. `METAL_EARLY` goes
+too when it comes from outside; the iPhone's app sets it later, itself. A program that the app starts does not get them either.
+The names stay in the program, so `release/switches.py` runs it: started with `BLOOD_PROFILE_STATS_FD`, a release build has to write 0 bytes, and a test build some.
+
+| Linux, 0.0.23 | release | test build |
+|---|---|---|
+| the shared app's program (without a window) | 0 bytes; 250 when built once more without the file | 1,695 to 2,199 |
+| `vulti-mcp` | 0 | 1,044 |
+| `vulti-native-host` | 0 | 904 |
+
+The Linux app with its window was not linked here, for want of its headers; `release/linux.sh` runs the check on it.
+Mac, iPhone, Android and Windows: the file compiles for each (Windows against a stand-in for its header), and each one's workspace takes it in. **Nothing ran there.** Windows' runtime has no
+profile, so the check there has to be another.
+
+Phones, from what is known of the systems and not tried: on an iPhone Xcode or `devicectl` can start an app with an environment when the app is signed for development; on Android
+only a debuggable app or a developer's system takes one (`wrap.sh`, the `wrap.` property). A person's launcher hands none over on either. The file is in both all the same.
+
+**With the next compiler**: one build constant in the runtime that cuts the readers themselves, not only `rt_knob_env`, which `lockdep_probe_env`, `pool_env_limit_mt` and the
+backtrace's check go past (the fork session's reading). In the toolkit, `#ifndef` around its readers and the headless window. Then the names leave the program, they can be marks, and this file goes.
