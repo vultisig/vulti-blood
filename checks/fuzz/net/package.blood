@@ -2,7 +2,7 @@
 Package {
     name: "net_fuzz"
     version: "0.1.0"
-    caps: [.Random, .Net, .Env, .Fs, .Stdio, .Clock]
+    caps: [.Random, .Net, .Env, .Fs, .Stdio, .Clock, .Scheduler]
     ffi: Ffi { symbols: ["fz_*"] }
     deps: [
         Dep { name: "bonjour", source: .Path { path: "../blood/net/bonjour" }, caps: [.Clock, .Env, .Net, .Random, .Stdio], allow_ffi: true }
@@ -16,6 +16,7 @@ Package {
         Dep { name: "tls", source: .Path { path: "../blood/net/tls" }, caps: [.Fs] }
         Dep { name: "iroh_relay", source: .Path { path: "../blood/net/iroh_relay" }, caps: [] }
         Dep { name: "bquic", source: .Path { path: "../blood/net/bquic" }, caps: [.Fs], allow_ffi: true }
+        Dep { name: "iroh_app", source: .Path { path: "../blood/net/iroh_app" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
         Dep { name: "tailcat", source: .Path { path: "../blood/net/tailcat" }, caps: [.Random, .Net, .Env, .Fs, .Stdio, .Clock], allow_ffi: true }
     ]
 }
