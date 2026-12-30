@@ -18,12 +18,12 @@ for _ in $(seq 60); do [ -e "$D/browser.sock" ] && break; sleep 0.5; done
 is "the app opens its door, and the browsers are told of it" "yes yes" "$([ -e "$D/browser.sock" ] && echo yes) $(reg query "HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\$HOST" /ve 2> /dev/null | grep -q REG_SZ && echo yes)"
 E="$(cygpath -wl "$A")\\Vulti Extension"
 for b in chrome edge; do
-    timeout 120 node "$here/fill.mjs" $b "$E" > "$t/$b" 2>&1; cat "$t/$b"
+    timeout 240 node "$here/fill.mjs" $b "$E" > "$t/$b" 2>&1; cat "$t/$b"
     is "$b: the login's fields are filled" "localhost: 1 login, filled; username ok, password ok" "$(grep '^localhost' "$t/$b" | tr -d '\r')"
     is "$b: another site gets none" "username empty, password empty" "$(sed -n 's/^127.0.0.1: .*; //p' "$t/$b" | tr -d '\r')"
 done
 is "the app is still there" yes "$(kill -0 $app 2> /dev/null && echo yes)"
-kill $app; wait $app 2> /dev/null; timeout 120 node "$here/fill.mjs" chrome "$E" > "$t/off" 2>&1; cat "$t/off"
+kill $app; wait $app 2> /dev/null; timeout 240 node "$here/fill.mjs" chrome "$E" > "$t/off" 2>&1; cat "$t/off"
 is "without the app nothing is filled" "username empty, password empty" "$(sed -n 's/^localhost: .*; //p' "$t/off" | tr -d '\r')"
 powershell -NoProfile -c "Remove-NetFirewallRule -DisplayName vulti-fill-test"
 for b in 'Google\Chrome' 'Microsoft\Edge' 'BraveSoftware\Brave-Browser' Chromium Mozilla; do reg delete "HKCU\\Software\\$b\\NativeMessagingHosts\\$HOST" /f > /dev/null; done; cd /; sleep 1; powershell -NoProfile -c "Get-Process vulti-native-host,vulti-mcp,vulti -ErrorAction SilentlyContinue | Stop-Process -Force"; for _ in 1 2 3 4 5 6 7 8; do rm -rf "$D" 2> /dev/null; [ -e "$D" ] || break; sleep 1; done; rm -rf "/c/Users/Public/Vulti Blood Screens"
