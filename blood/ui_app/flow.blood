@@ -8,7 +8,7 @@
 // that is not the one waited for ends the run.
 //
 // A device whose ML-DSA key changed is taken at an unlock, and pinned again (core/refresh.blood).
-// Not here: files over the link, sketches.
+// File sync is negotiated separately from the log.
 namespace app
 
 @derive(Copy, Eq) pub enum Turn {
@@ -65,6 +65,7 @@ pub struct Flow {
     told: u64 = 0
     /// A first sync over this link: how much of it has come.
     fetch: app.fetching.Fetch = app.fetching.Fetch {}
+    files: LinkedFiles = LinkedFiles {}
 }
 
 /// An `unlock_request` whose challenge is this vault's: the share it is at (none: it did not say) and where the device is.
@@ -475,6 +476,7 @@ fn App.version_up(mut s: App) { s.version += 1 }
 /// One message. False: none has come.
 fn App.step(mut s: App) -> bool needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if s.flow.turn == .Entering { return false }
+    if s.flow.turn == .Linked { s.file_turn()? }
     let came = s.flow.ch.next()?
     let .Some(got) = move came else { return false }
     let m = move got
@@ -782,6 +784,7 @@ fn App.log_version(s: App) -> u64 { try { let b = app.call.answer(256, |mut out|
 fn App.send_summary(mut s: App) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     let b = app.call.bytes(16384, |mut out| mac.log.vb_mac_vault_log_summary(s.open.stored.log, mut out))?
     let m = app.link.message("summary")
+    if s.is_own_device() { m.yes("files_v1") }
     m.bytes("summary", b)
     if std.mem.replace(mut s.flow.says_where, false) { app.addresses.say(s, mut m, s.flow.peer) }
     s.flow.ch.send(move m)?
@@ -803,7 +806,9 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
     let t = m.t()
     s.synced_at = s.now
     if t == "changed" { s.send_summary()? }
+    else if t == "blob_have" || t == "blob_want" || t == "blob" || t == "blob_none" { s.file_message(m)? }
     else if t == "summary" {
+        if m.yes("files_v1") && s.is_own_device() { s.flow.files.enabled = true; s.file_turn()? }
         if m.has("tc") || m.has("tcs") { app.addresses.heard(mut s, s.flow.peer, m)? }
         let theirs = m.bytes("summary")?
         // One that counts goes on: what this says is what comes in any case.
@@ -833,4 +838,137 @@ pub fn App.shown_code(s: App) -> str {
     if !s.flow.qr.is_empty() { return s.flow.qr.clone() }
     for c in [s.sharing.setup.code(), s.sharing.adding.code(), s.sharing.renaming.code(), s.sharing.share.code(), s.system.export.qr()] { if !c.is_empty() { return c.clone() } }
     ""
+}
+
+// Unlocked links can have identical logs and still lack the files named by
+// those logs (after pairing, for example). Advertise only this vault's files
+// and only on an authenticated link to a current roster device.
+const FILE_BLOCK: u64 = 16384
+const FILE_WINDOW: u64 = 16
+const FILE_LIMIT: u64 = (1 << 24) + 4096
+
+struct LinkedFiles {
+    enabled: bool = false
+    listed: bool = false
+    checked: u64 = 0
+    local: Vec<str> = []
+    remote: Vec<str> = []
+    wanted: str = ""
+    seq: u64 = 0
+    partial: Vec<u8> = []
+    progress: u64 = 0
+    retry: u64 = 0
+}
+
+fn LinkedFiles.reset(mut f: LinkedFiles, retry: u64) {
+    f.wanted = ""
+    f.seq = 0
+    f.partial = []
+    f.retry = retry
+}
+
+fn App.file_request(mut s: App) needs { app.link.Link } fails { app.call.Fault } {
+    let m = app.link.message("blob_want")
+    m.text("id", s.flow.files.wanted)
+    m.num("seq", s.flow.files.seq)
+    s.flow.ch.send(move m)?
+    s.flow.files.progress = s.now
+}
+
+// One outstanding window per link. Recheck on a long-lived link too, since
+// the log and file store can finish independently, in either order.
+fn App.file_turn(mut s: App) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    if !s.flow.files.enabled || !s.is_own_device() { return }
+    if !s.flow.files.wanted.is_empty() && s.now >= s.flow.files.progress + 30 {
+        s.flow.files.reset(s.now + 2)
+    }
+    if !s.flow.files.listed || s.now >= s.flow.files.checked + 5 {
+        let here = app.device.Disk.names("blobs")
+        let have: Vec<str> = []
+        for id in s.open.contents.blobs {
+            if here.contains(id) && app.blobs.is_id(id) { have.push(id.clone()) }
+        }
+        if !s.flow.files.listed || have != s.flow.files.local {
+            let m = app.link.message("blob_have")
+            m.raw("ids", app.link.texts_json(have))
+            s.flow.ch.send(move m)?
+            s.flow.files.local = move have
+        }
+        s.flow.files.listed = true
+        s.flow.files.checked = s.now
+    }
+    if !s.flow.files.wanted.is_empty() || s.now < s.flow.files.retry { return }
+    for id in s.open.contents.blobs {
+        if !s.flow.files.local.contains(id) && s.flow.files.remote.contains(id) && app.blobs.is_id(id) {
+            s.flow.files.wanted = id.clone()
+            break
+        }
+    }
+    if !s.flow.files.wanted.is_empty() { s.file_request()? }
+}
+
+// Never use a peer-supplied name for a file outside the current vault.
+// Small frames fit the relay too. Wait for the receiver before sending more.
+fn App.file_window(mut s: App, id: str, seq: u64) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    if !app.blobs.is_id(id) || seq > FILE_LIMIT / FILE_BLOCK || seq % FILE_WINDOW != 0 { return }
+    let b = if s.open.contents.blobs.contains(id) { app.blobs.read(id) ?? [] } else { [] }
+    let at = seq * FILE_BLOCK
+    if at >= b.len() || b.len() > FILE_LIMIT {
+        let m = app.link.message("blob_none")
+        m.text("id", id)
+        s.flow.ch.send(move m)?
+        return
+    }
+    for i in 0..FILE_WINDOW {
+        let to = std.num.min(at + FILE_BLOCK, b.len())
+        let m = app.link.message("blob")
+        m.text("id", id)
+        m.num("seq", seq + i)
+        if to == b.len() { m.yes("last") }
+        m.bytes("data", b[at..to])
+        s.flow.ch.send(move m)?
+        if to == b.len() { break }
+        at = to
+    }
+}
+
+fn App.file_message(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    if !s.flow.files.enabled || !s.is_own_device() { return }
+    if m.t() == "blob_have" {
+        s.flow.files.remote = m.texts("ids")
+        s.file_turn()?
+        return
+    }
+    let id = m.maybe("id") ?? ""
+    if m.t() == "blob_want" { s.file_window(id, m.num("seq")?)?; return }
+    if id.is_empty() || id != s.flow.files.wanted { return }
+    if m.t() == "blob_none" || !s.open.contents.blobs.contains(id) || m.num("seq")? != s.flow.files.seq {
+        s.flow.files.reset(s.now + 5)
+        return
+    }
+    let piece = m.bytes("data")?
+    let last = m.yes("last")
+    if piece.is_empty() || piece.len() > FILE_BLOCK || (!last && piece.len() != FILE_BLOCK) ||
+        s.flow.files.partial.len() + piece.len() > FILE_LIMIT {
+        s.flow.files.reset(s.now + 5)
+        return
+    }
+    s.flow.files.partial.push_bytes(piece)
+    s.flow.files.seq += 1
+    s.flow.files.progress = s.now
+    if !last {
+        if s.flow.files.seq % FILE_WINDOW == 0 { s.file_request()? }
+        return
+    }
+    let data = std.mem.replace(mut s.flow.files.partial, [])
+    s.flow.files.reset(s.now + 5)
+    if std.enc.hex_str(std.crypto.sha256(data)) != id { return }
+    if !app.device.Disk.write("blobs/$id", data) { return }
+    let .Some(saved) = app.blobs.read(id) else { return }
+    if saved != data { return }
+    s.flow.files.retry = 0
+    s.flow.files.listed = false
+    s.version_up()
+    app.items.blob_came(mut s, id)
+    s.file_turn()?
 }

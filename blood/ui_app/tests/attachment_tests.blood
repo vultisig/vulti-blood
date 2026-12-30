@@ -1,0 +1,66 @@
+namespace app.auto_tests
+
+@timeout(ms: 120000)
+test "linked attachment sync repairs missing files on both phones from real log entries" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.made()?
+        let ids: Vec<str> = []
+        provide { app.device.Memory(t.a.f) } {
+            for i in 0..15 {
+                let data = Vec.filled<u8>(if i == 1 { 900001 } else { 16384 + i }, i.to_u8())
+                let file = app.blobs.seal(data, "note$i.bin", "application/octet-stream")?
+                ids.push(file.blob.clone())
+                let e = login("", "")?
+                e.password = ""
+                e.file = .Some(move file)
+                t.a.w.s.open.save(e, T0 + i)?
+            }
+        }
+        t.a.w.s.fill()
+        assert t.a.w.s.open.contents.blobs.len() == 15
+        let unrelated = std.enc.hex_str(std.crypto.sha256(b"unrelated"))
+        put(t.a, "blobs/$unrelated", b"unrelated")
+        t.meet("Mac A", "Phone B")
+        t.pass(5)
+        t.meet("Mac A", "Phone C")
+        t.pass(60)
+        assert t.b.w.s.open.contents.blobs.len() == 15 && t.c.w.s.open.contents.blobs.len() == 15
+        assert t.a.w.s.linked_to(2) && t.a.w.s.linked_to(3)
+        for id in ids {
+            let file = "blobs/$id"
+            assert read(t.a, file) == read(t.b, file) && read(t.a, file) == read(t.c, file)
+        }
+        assert !has_blob(t.b, unrelated) && !has_blob(t.c, unrelated)
+        // The logs now agree. Losing the cached file alone must trigger repair.
+        let large = ids[1].clone()
+        provide { app.device.Memory(t.b.f) } { app.blobs.remove(large) }
+        assert !has_blob(t.b, large)
+        t.pass(14)
+        assert read(t.b, "blobs/$large") == read(t.a, "blobs/$large")
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
+}
+
+test "linked attachment sync rejects a corrupt source and retries after repair" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.made()?
+        let file = provide { app.device.Memory(t.a.f) } { app.blobs.seal(b"whole", "test.bin", "application/octet-stream")? }
+        let id = file.blob.clone()
+        let data = read(t.a, "blobs/$id")
+        provide { app.device.Memory(t.a.f) } {
+            let e = login("", "")?
+            e.password = ""
+            e.file = .Some(move file)
+            t.a.w.s.open.save(e, T0 + 1)?
+        }
+        t.a.w.s.fill()
+        put(t.a, "blobs/$id", b"wrong")
+        t.meet("Mac A", "Phone B")
+        t.pass(12)
+        assert t.a.w.s.linked_to(2) && !has_blob(t.b, id)
+        put(t.a, "blobs/$id", data)
+        t.pass(12)
+        assert read(t.b, "blobs/$id") == data
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
+}
