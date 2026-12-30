@@ -164,11 +164,12 @@ pub struct Appearance {
     preferred: Option<bool> = .None
     gnome: Option<bool> = .None
     gtk: bool = false
-    still: bool = false
+    still: Option<bool> = .None
+    gnome_still: bool = false
 }
 pub fn Appearance.bits(a: Appearance) -> u64 {
     let dark = a.preferred ?? (a.gnome ?? a.gtk)
-    (if dark { DARK } else { 0u64 }) | (if a.still { STILL } else { 0u64 })
+    (if dark { DARK } else { 0u64 }) | (if a.still ?? a.gnome_still { STILL } else { 0u64 })
 }
 
 fn dark_theme(name: str) -> bool {
@@ -185,9 +186,12 @@ fn update(prior: Appearance, group: str, key: str, value: dbus.wire.Value) -> Op
         let .U32 { v } = value.plain() else { return .None }
         match key {
             "color-scheme" => a.preferred = match v { 1 => .Some(true), 2 => .Some(false), _ => .None }
-            "reduced-motion" => a.still = v == 1
+            "reduced-motion" => a.still = if v <= 1 { .Some(v == 1) } else { .None }
             _ => return .None
         }
+    } else if group == GNOME && key == "enable-animations" {
+        let .Bool { v } = value.plain() else { return .None }
+        a.gnome_still = !v
     } else if group == GNOME {
         let .Text { t } = value.plain() else { return .None }
         match key {
@@ -204,7 +208,7 @@ fn settings(r: dbus.wire.Message, prior: Appearance) -> Option<Appearance> {
     let next: Option<Appearance> = .None
     for group in [APPEARANCE, GNOME] {
         let .Some(values) = groups.at(group) else { continue }
-        for key in ["color-scheme", if group == APPEARANCE { "reduced-motion" } else { "gtk-theme" }] {
+        for key in ["color-scheme", "reduced-motion", "gtk-theme", "enable-animations"] {
             if values.at(key) is .Some(v) {
                 if update(next ?? prior, group, key, v) is .Some(n) { next = .Some(n) }
             }

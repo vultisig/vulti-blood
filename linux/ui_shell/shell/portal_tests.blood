@@ -74,7 +74,7 @@ test "Linux accepts mixed-case local file schemes and localhost without folding 
 fn shown(look: Option<Appearance>) -> Option<u64> { .Some(look?.bits()) }
 
 fn prefs(bits: u64) -> Appearance {
-    Appearance { preferred: if bits & 1 != 0 { .Some(true) } else { .None }, still: bits & 2 != 0 }
+    Appearance { preferred: if bits & 1 != 0 { .Some(true) } else { .None }, still: if bits & 2 != 0 { .Some(true) } else { .None } }
 }
 
 fn appearance_packet(move prefs: Vec<(str, dbus.wire.Value)>) -> dbus.wire.Message {
@@ -156,4 +156,29 @@ test "GTK and GNOME live changes remember preferences masked by desktop settings
     let wrong = setting("gtk-theme", 1)
     wrong.body[0] = dbus.wire.text(GNOME)
     assert changed(wrong, a).is_none()
+}
+
+fn gnome_animations(on: bool) -> dbus.wire.Message {
+    let m = gnome_change("enable-animations", "")
+    m.body[2] = dbus.wire.variant(.Bool { v: on })
+    m
+}
+
+test "Linux honors disabled GNOME animations without clearing a portal reduction request" {
+    let pair: Vec<dbus.wire.Value> = [dbus.wire.text(GNOME), dbus.wire.table([("enable-animations", .Bool { v: false })])]
+    let packet = dbus.wire.Message { kind: .Return, serial: 3, reply_to: 1, body: [.Array { of: "{sa{sv}}", items: [.Entry { pair: move pair }] }] }
+    let bytes = dbus.wire.pack(packet)
+    let .Some(a) = settings(dbus.wire.unpack(bytes.view_of())?, prefs(1)) else { assert false; return }
+    assert a.bits() == 3
+    assert shown(changed(gnome_animations(true), a)) == .Some(1)
+    assert changed(gnome_change("enable-animations", "false"), a).is_none()
+    let .Some(b) = changed(setting("reduced-motion", 1), a) else { assert false; return }
+    let .Some(c) = changed(gnome_animations(true), b) else { assert false; return }
+    assert c.bits() == 3
+    assert shown(changed(setting("reduced-motion", 0), c)) == .Some(1)
+    assert shown(changed(gnome_animations(false), c)) == .Some(3)
+    let .Some(d) = changed(setting("reduced-motion", 0), a) else { assert false; return }
+    assert d.bits() == 1
+    assert shown(changed(gnome_animations(false), d)) == .Some(1)
+    assert shown(changed(setting("reduced-motion", 99), d)) == .Some(3)
 }
