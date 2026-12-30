@@ -217,6 +217,29 @@ folder, app group, keychain service and access group names, extension ids, host 
 names only, no contents), and the same list for a build of main; and the names the earlier agent's packaging
 patch sets (its diff of names only: no keys, no profiles). Putting 4420 back on a device is the owner's word to you.
 
+**main is green 658cd59e (2026-12-30, the gate session; Linux x86-64, Blood 0.0.23, libLLVM 20.1; no Mac, iPhone,
+Android or Windows was run by it).** Fast 787 of 787; slow 14 of 14; onlooker 0 of 7,720 values; files_tell 0;
+walk 489 lines, 0 wrong; steps 114, 0 places; never.py good; release gate 0 of 40 marks. Known red on it:
+`verification/check-evidence.py` (old pins; mended by the next batch). Commits on main after it (the iPhone
+packaging 4bccc3d4 among them) are not covered by this line. "pins moved" is still to come.
+
+**23. The iPhone's names: the two halves made one (2026-12-30; release session's text, with 4bccc3d4 added).**
+Branch `vulti-wip/names-4420` (68076b64 or later; the release session rebases it over main's 4bccc3d4, which did
+the Objective-C half). `blood/ui_app/core/own_name.blood` holds the release names, which are build 4420's; a device
+build (`VB_ENCLAVE=1`) gets them through `release/names.py`, the simulator's build gets the derived trial names;
+`entry_device.blood` takes its two keychain stores from `PHONE_KEYS`, `PHONE_SHARED`, `TEAM`;
+`ios/ui_shell/check-device.sh` stops EVERY device build whose `main.m` and `TestGroup.h` do not say 4420's names.
+Yours, once the release session says the branch is rebased: (a) check that `main.m` (name and data folder
+`Application Support/Vulti Blood`, no `enclave` folder beneath) and `mac/ui-shell/keys/TestGroup.h` (identifier
+and service `org.vulti.blood`) say what check-device.sh spells; better from the bundle (CFBundleName, the bundle's
+identifier) than a literal. (b) Build the device app from the branch; `codesign -d --entitlements -`. (c) ONLY on a
+simulator or a test phone with a copy of a 4420 layout, never the owner's phone until the coordinator writes
+"names ready": install 4420, make a test vault, install this build over it: the vault opens, the device key is
+the same, AutoFill still fills. Report folder listing and keychain item names before and after (names only). (d)
+The data the earlier build of main wrote on the owner's phone under "Vulti Blood Screens/enclave" and
+`org.vulti.blood.enclave` is moved by no build: by hand, on the owner's word. Version: 26.46 (4421). Code goes to
+a `vulti-wip/` branch and through the gate session, not straight to main.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
@@ -587,3 +610,28 @@ took it OVER the installed 26.45 (4420) without removing the app, though it is t
 reports `org.vulti.blood 26.6 42`. Launched once: the process is alive 8 s later. NOT known yet: what the screen
 shows (I have no way to see or touch a real phone's screen: the owner's eyes and hands are asked for), whether the
 old app's vault is found, and all of the walk, times, memory, pacing and size: `device.md` follows them.
+
+**17, the phone, corrected (2026-12-30).** What happened, in order, each install by the owner's "Install it" in my session:
+1. 26.6 (42) from main at a3e0b89e went on in place over 26.45 (4420). The owner then saw "device key changed". Cause:
+   the signatures were the same, but main's build named its data folder "Vulti Blood Screens" and its key service
+   `org.vulti.blood.enclave` where the installed build used "Vulti Blood" and `org.vulti.blood`. It found no key and
+   made one. My fault in part: I said the vault might not be found, and installed without knowing which source had
+   made the app on the phone.
+2. The owner mended main (4bccc3d4). I built `ios/lab` from it (compiler 0.0.25, std of cab85ffb9): `project.sh` exit
+   0 with `check-package.py` inside it; BUILD SUCCEEDED; `test-update.py`: "Verified device profile and rejected 9
+   incompatible updates". Against the previous build: signed entitlements the same for the app and both extensions;
+   the names in the program and in `VultiFill` the same ("Vulti Blood", `org.vulti.blood`, `org.vulti.blood.safari`,
+   `.shared`); only the version differs.
+3. That build, 27.0 build 1 (27,192,790 bytes), is now on the iPhone Air in place; the phone reports `org.vulti.blood
+   27.0 1`; launched, alive 10 s later. The build number 1 is below 4420 (`release/version`, not mine to raise): a
+   development install took it.
+NOT known: what the screen shows and whether the earlier vault and key are found again: asked of the owner, since
+I cannot see or touch a real phone's screen. Left on the phone by step 1: a key under the `.enclave` name and a
+"Vulti Blood Screens" folder, unused now. The walk, times, memory, pacing and size are still to come.
+
+**The version, by the owner (2026-12-30).** `release/version` said 27.0 build 1 (a748b343); the owner: "it's not 2027 yet",
+and set it: **26.46 build 46** (9168d0fd). In between I pushed 26.46 build 4421 (4b159e37), my own guess and wrong:
+nothing was built for a person or installed with it. On the owner's iPhone Air now, in place, by "Set it and
+reinstall": `org.vulti.blood 26.46 46`, built from main at 9168d0fd (`ios/lab`, compiler 0.0.25), entitlements and
+stored names the same as the build that was there before today, `test-update.py` passing; launched, alive 10 s
+later. The earlier 27.0 (1) install of today is replaced by it. Still not known: what the screen shows.

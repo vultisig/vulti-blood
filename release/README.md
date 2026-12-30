@@ -63,7 +63,7 @@ is in `reports/production/release.md`, with what is not reproducible and why.
 account, UNSIGNED, with the app, its two helpers, the font, the words and the licence. On Linux, with the tools of
 `windows/pkg/toolchain/get.sh` (each download in `pins`), `makensis`, and `blood` on the path with `BLOOD_SRC` and `BLOOD_STD_STORE`.
 
-- **Version**: `VERSION.BUILD` (27.0.1) in the installer, in Windows' list of programs and in the program's version resource (27.0.1.0); the
+- **Version**: `VERSION.BUILD` (26.46.46) in the installer, in Windows' list of programs and in the program's version resource (26.46.46.0); the
   app reads it from that resource, and from `app.build_kind` when no installer stamped it.
 - **Names**: `VULTI_APP_NAME` (the folder in `%LOCALAPPDATA%`, the shortcuts, the helpers' way to the app), `VULTI_BUNDLE_ID` (the uninstall key
   and `Local\<id>`, the mutex of the one running app, which the installer looks for) and `VULTI_HOST_NAME`. `installer.nsi` holds no name.
