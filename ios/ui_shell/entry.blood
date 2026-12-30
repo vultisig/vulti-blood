@@ -227,7 +227,6 @@ fn start_phone(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, res
                     app.phone_media.install(mut k.media, k.bell, mut k.threads)
                     if !k.scripted {
                         let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")
-                        o.port = 0
                         provide { libtailcat.Trust.System } {
                             match move (try open_road(move o)) {
                                 .Ok(w) => k.way.push_linear(move w),
