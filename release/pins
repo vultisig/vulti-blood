@@ -14,10 +14,10 @@ BLOOD_REPO=https://github.com/vultisig/blood
 # Empty, a release build that is not a rehearsal stops.
 BLOOD_COMPILER=565f42c7b3009970a736a6168a2c240641a4c5e0
 # vulti/ui-0.0.27: the toolkit, one for every platform
-# ANNOUNCED BY THE TOOLKIT SESSION (2026-12-30 21:26), AWAITING THE COORDINATOR'S WORD: 7877893d, two commits on 83bd1933 (the memory mend: a short
+# PROPOSED (the coordinator, 2026-12-30 21:27; its suite 2,483 of 2,484, the known one): 7877893d, two commits on 83bd1933 (the memory mend: a short
 # text that comes in one piece stays in no slot of the scene; pkg/ui/step.blood, slab/field.blood, view.blood, android/view.blood, ios/surface.blood,
 # and tests). Shared code: EVERY platform rebuilds on it; nothing built on 83bd1933 or before counts for the toolkit's part. Has UI_RELEASE (from
-# 263af0cc) and both X11 mends; the branch is closed. No suite count for this head is known to this file yet.
+# 263af0cc) and both X11 mends; the branch is closed.
 BLOOD_UI=7877893dc797fd17790989e0188a7ae305290cde
 # upstream's release that builds the compiler (reports/fork/move-0.0.27/compiler.md)
 BLOOD_SEED_URL=https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
