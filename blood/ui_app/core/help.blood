@@ -79,9 +79,19 @@ pub fn read(b: [u8]) -> Option<Doc> {
     if !list.is_array() { return .None }
     let subjects: Vec<Subject> = []
     let it = list.elems()
+    // The site's page of open-source components is the released app's. This program's own stands in its place, or last.
+    let (own, last) = (false, "")
     while it.next(list) is .Some(t) {
+        let group = t.get("group")?.own()?
+        if t.get("id")?.own()? == app.components.ID {
+            if !own { subjects.push(app.components.subject(group)) }
+            own = true
+            continue
+        }
         subjects.push(Subject { id: t.get("id")?.own()?, group: t.get("group")?.own()?, title: t.get("title")?.own()?, desc: t.get("desc")?.own()?, use_: blocks(t.get("use")?)?, image: screenshot(t.get("image"))?, tech: blocks(t.get("tech")?)? })
+        last = group
     }
+    if !own { subjects.push(app.components.subject(last)) }
     .Some(Doc { intro: docs.get("intro")?.own()?, subjects, privacy: leaf(r.get("privacy")?)?, terms: leaf(r.get("terms")?)? })
 }
 
