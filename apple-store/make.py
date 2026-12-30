@@ -3,13 +3,15 @@
 
 VULTI: a checkout of github.com/vultisig/vulti (read only). Writes, or with --check compares, ios/<lang>.lproj/InfoPlist.strings
 and mac/<lang>.lproj/InfoPlist.strings beside this file, and the English of keys.plist: only the keys whose API the Blood app
-calls (KEYS below; the released iPhone app also has Bluetooth and Nearby Interaction, for a watch link the Blood app lacks).
+calls (KEYS below). Bluetooth and Nearby Interaction, for the watch, are added once ios/ui_shell/watch is in the tree: run this
+again then, and --check says so until it is.
 Nothing is signed, registered or built here; the build scripts do not read these files yet."""
 import plistlib, re, sys
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
-KEYS = {"ios": ("Phone", ["NSCameraUsageDescription", "NSFaceIDUsageDescription", "NSLocalNetworkUsageDescription", "NSPhotoLibraryAddUsageDescription"]),
+WATCH = ["NSBluetoothAlwaysUsageDescription", "NSNearbyInteractionUsageDescription"] if (here.parent / "ios/ui_shell/watch").is_dir() else []
+KEYS = {"ios": ("Phone", WATCH + ["NSCameraUsageDescription", "NSFaceIDUsageDescription", "NSLocalNetworkUsageDescription", "NSPhotoLibraryAddUsageDescription"]),
         "mac": ("Mac", ["NSCameraUsageDescription", "NSLocalNetworkUsageDescription"])}
 LINE = re.compile(r'^(\w+) = "((?:[^"\\]|\\.)*)";$')
 

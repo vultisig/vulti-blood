@@ -5,7 +5,7 @@
 	<!-- The Blood apps collect nothing and track nothing (reports/production/store-rules.md, section 4).
 	     The entries are the required-reason APIs that the app, its extensions, Blood's std and its toolkit
 	     really call; apple-store/check.sh names a call site for each and fails if one is called and not here.
-	       UserDefaults: ios/ui_shell/main.m (the welcome page's flag), blood/ui_shell/settings.blood
+	       UserDefaults: on the iPhone ios/ui_shell/main.m (the welcome page's flag) alone; on the Mac blood/ui_shell/settings.blood
 	         (CFPreferences), the toolkit's system_mac.inc. The app's own settings only: CA92.1.
 	       File timestamps: std's stat and fstat; blood/ui_app/core/device.blood, places.blood,
 	         blood/ui_shell/door.blood (the app's own files and its group's): C617.1.

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The Blood apps collect nothing and track nothing (reports/production/store-rules.md, section 4).
+	     The entries are the required-reason APIs that the app, its extensions, Blood's std and its toolkit
+	     really call; apple-store/check.sh names a call site for each and fails if one is called and not here.
+	       UserDefaults: on the iPhone ios/ui_shell/main.m (the welcome page's flag) alone; on the Mac blood/ui_shell/settings.blood
+	         (CFPreferences), the toolkit's system_mac.inc. The app's own settings only: CA92.1.
+	       File timestamps: std's stat and fstat; blood/ui_app/core/device.blood, places.blood,
+	         blood/ui_shell/door.blood (the app's own files and its group's): C617.1.
+	       Boot time: mach_absolute_time in the toolkit's metal_mac.m, clock_gettime in std/rt/libc.blood
+	         (elapsed time between events in the app): 35F9.1.
+	     Not called, so not declared: disk space, active keyboards.
+	     The same three reasons as the released app's apple/Privacy/PrivacyInfo.xcprivacy. -->
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
