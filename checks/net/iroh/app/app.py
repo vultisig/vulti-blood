@@ -216,7 +216,43 @@ def given_up():
         ok(f"  a good one stays until the app ends it", c and early is None and got.startswith("ended closed by peer: 0"), (c, early, got)); a.close()
     r.down()
 
-parts = dict(plain=plain, tls=tls, far=far, ends=ends, nobody=nobody, relay_lost=relay_lost, home=home, changed=changed, many=many, strangers=strangers, together=together, given_up=given_up)
+def crowd():
+    """Strangers (the real iroh, PEER) hold every place there is for them; a device of the vault gets in all the same."""
+    peer = os.environ.get("PEER")
+    if not peer: return print("NOT RUN: PEER is not named", flush=True)
+    r = Relay(4210); time.sleep(0.4)
+    def memory(b): return int(next(l for l in open(f"/proc/{b.p.pid}/smaps_rollup") if l.startswith("Private_Dirty")).split()[1])
+    for how, most in (("silent", 128), ("first", 32), ("sync", 16)):
+        kind = 1 if how == "sync" else 0
+        b, own, other = Blood([r.url]), Released([r.url]), Released([r.url]); to = b.address(); mine = own.address(); other.address()
+        b(f"known {b.node} {mine}"); before = memory(b)
+        took = []
+        def serve():
+            while True:
+                c = b.accept(kind)
+                if not c: return
+                took.append(c)
+        if how != "silent": threading.Thread(target=serve, daemon=True).start()
+        p = subprocess.Popen([peer, "crowd", to, "140", how], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True); held = p.stdout.readline().strip(); after = memory(b)
+        ok(f"{how}: {most} strangers get in, of 140", held == f"held {most}", held)
+        if how == "silent": print(f"    {(after - before) / most:.1f} KB of memory for each", flush=True)
+        n = len(took); x = other.dial(to, kind, 3000); time.sleep(0.3); seen = other.eof(x) if x else "refused"
+        ok("  no other stranger", seen in ("refused", "broken") and len(took) == n, (x, seen))
+        t = time.time(); c = own.dial(to, kind, 5000); t = time.time() - t
+        if how == "silent": d = b.accept(kind)
+        else:
+            end = time.time() + 3
+            while len(took) == n and time.time() < end: time.sleep(0.01)
+            d = took[-1] if len(took) > n else 0
+        g = both(lambda: own.write(c, 1000, 1), lambda: b.read(d, 1000, 1)) if c and d else None
+        ok(f"  a device of the vault: at once ({t * 1000:.0f} ms)", g and g[0] and g[1].startswith("right") and t < 1, (c, d, t, g))
+        # No longer of the vault: a stranger as any other.
+        b(f"known {b.node}"); own.end(c); c = own.dial(to, kind, 3000); time.sleep(0.3); seen = own.eof(c) if c else "refused"
+        ok("  and once it has left the vault it is a stranger", seen in ("refused", "broken"), (c, seen))
+        p.stdin.write("\n"); p.stdin.flush(); print("   ", p.stdout.readline().strip(), "at the end", flush=True); p.wait(); own.close(); other.close(); b.close()
+    r.down()
+
+parts = dict(plain=plain, tls=tls, far=far, ends=ends, nobody=nobody, relay_lost=relay_lost, home=home, changed=changed, many=many, strangers=strangers, together=together, given_up=given_up, crowd=crowd)
 for p in sys.argv[4:] or parts:
     print(f"-- {p}", flush=True)
     try: parts[p]()

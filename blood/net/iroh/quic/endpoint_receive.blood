@@ -59,6 +59,25 @@ pub fn Endpoint.receive(mut e: Endpoint, mut batch: Batch, now: std.time.Instant
     batch.clear()
 }
 
+/// VULTI: how many connections one friend may have.
+pub const MOST_OF_A_FRIEND: u64 = 32
+
+/// VULTI: the same for datagrams that all come from friends: peers whose keys the application knows, and of whom its transport has said that it is they
+/// (iroh's relay names the sender of each packet; the handshake then proves it). A friend's connection counts for none of the limits of the server, and
+/// they never refuse it, however many places strangers hold: it has `MOST_OF_A_FRIEND` of its own, by its address.
+pub fn Endpoint.receive_friends(mut e: Endpoint, mut batch: Batch, now: std.time.Instant) {
+    e.is_friendly = true
+    e.receive(mut batch, now)
+    e.is_friendly = false
+}
+
+/// VULTI
+priv fn friends_at(e: Endpoint, from: std.sys.SocketAddr) -> u64 {
+    let n: u64 = 0
+    for i in 0..e.slots.len() { if !e.slots[i].connection.is_empty() && e.slots[i].friend == .Some(from) { n += 1 } }
+    n
+}
+
 /// The slot of the connection that a datagram is for, which can be a new one. If it is for none, answers
 /// it where the RFC says so.
 priv fn find_receiver(mut e: Endpoint, batch: Batch, d: u64, now: std.time.Instant) -> Option<u64> {
@@ -96,7 +115,9 @@ priv fn accept_client(mut e: Endpoint, p: ProtectedPacket, datagram: [u8], from:
     if datagram.len() < MIN_INITIAL_DATAGRAM || p.dcid.len() < 8 { return .None }
     // Read once, or other parts could fill the server in between, and the client would be sent a Retry in vain.
     let taken = taken_places(e.places)
-    if !e.is_accepting || taken.connections >= e.max_connections {
+    // VULTI: a friend has places of its own.
+    let is_friend = e.is_friendly
+    if !e.is_accepting || (if is_friend { friends_at(e, from) >= MOST_OF_A_FRIEND } else { taken.connections >= e.max_connections }) {
         refuse_client(mut e, p, from, .ConnectionRefused)
         return .None
     }
@@ -106,7 +127,7 @@ priv fn accept_client(mut e: Endpoint, p: ProtectedPacket, datagram: [u8], from:
     let is_proven = claim is .Some(c) && c.is_good
     let origin = origin_of(from)
     // In a flood of forged addresses nearly all are sent a Retry whatever their address has.
-    let obstacle: Option<Obstacle> = if !is_proven && asks_everyone(e, taken) { .Some(.Unproven) } else { look_for_place(e, origin, is_proven) }
+    let obstacle: Option<Obstacle> = if is_friend { .None } else if !is_proven && asks_everyone(e, taken) { .Some(.Unproven) } else { look_for_place(e, origin, is_proven) }
     if obstacle is .Some(why) {
         turn_away(mut e, p, from, why, claim is .Some(_), now)
         return .None
@@ -120,7 +141,8 @@ priv fn accept_client(mut e: Endpoint, p: ProtectedPacket, datagram: [u8], from:
     }
     // Only now, so that what isn't a client never has a place. Another part of the server may have taken the last one
     // since we looked.
-    if take_place(e, origin, is_proven) is .Some(why) {
+    let late: Option<Obstacle> = if is_friend { .None } else { take_place(e, origin, is_proven) }
+    if late is .Some(why) {
         wipe_first_keys(move keys)
         turn_away(mut e, p, from, why, claim is .Some(_), now)
         return .None
@@ -130,7 +152,7 @@ priv fn accept_client(mut e: Endpoint, p: ProtectedPacket, datagram: [u8], from:
     let is_raw = bquic.tls.has_raw_keys(e.tls)
     let secrets = ServerSecrets { id, reset_token: reset_token(e, id), seed: [0; 32], fresh: if is_raw { Vec.filled(32, 0u8) } else { [] } }
     if !is_raw { secrets.seed = make_secret(mut e) } else if !(take_random(mut e, mut secrets.seed) && take_random(mut e, mut secrets.fresh)) {
-        leave_place(e, origin, is_proven, true)
+        if !is_friend { leave_place(e, origin, is_proven, true) }
         wipe_first_keys(move keys)
         return .None
     }
@@ -139,10 +161,12 @@ priv fn accept_client(mut e: Endpoint, p: ProtectedPacket, datagram: [u8], from:
     // `Endpoint.new` has checked all that this could refuse.
     let made: Option<Connection> = try server_connection(e.tls, e.parameters, e.limits, e.max_datagram, connect_by, first, secrets, move keys, now)
     let .Some(c) = made else {
-        leave_place(e, origin, is_proven, true)
+        if !is_friend { leave_place(e, origin, is_proven, true) }
         return .None
     }
-    .Some(add_connection(mut e, move c, origin, is_proven))
+    let i = add_connection(mut e, move c, origin, is_proven)
+    if is_friend { e.slots[i].friend = .Some(from) }
+    .Some(i)
 }
 
 /// Answers a client that gets no place, where that is of use to it.

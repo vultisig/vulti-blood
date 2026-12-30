@@ -26,6 +26,9 @@ const MOST_WAITING: u64 = 4_194_304
 const GOODBYE_NS: u64 = 1_000_000_000
 const ROOTS_NS: u64 = 300_000_000_000
 const MOST_PEERS: u64 = 1024
+/// The most strangers with an open stream, of 64 in all: what is left is for the vault's own devices and for our dials. Of automatic sync the road takes 32.
+const MOST_STRANGE_SYNC: u64 = 16
+const MOST_STRANGE_QR: u64 = 32
 const PIECE: u64 = 65_536
 
 linear struct Relay {
@@ -494,14 +497,28 @@ fn Engine.tell(e: Engine, i: u64) {
     e.told.with_mutex({ mut t => t.address = text })
 }
 
+/// The keys of the vault's own devices.
+fn Engine.known(e: Engine) -> Vec<[u8; 32]> { e.told.with_mutex({ mut t => t.known.clone() }) }
+
+/// Whether one more stranger may open a stream of this kind.
+fn Engine.has_room(e: Engine, i: u64) -> bool {
+    let known = e.known()
+    if known.contains(e.peers[e.guests[i].peer].id) { return true }
+    let kind = e.guests[i].kind
+    let n: u64 = 0
+    for g in e.guests { if g.open && !g.over && g.kind == kind && !known.contains(e.peers[g.peer].id) { n += 1 } }
+    n < if kind == .Sync { MOST_STRANGE_SYNC } else { MOST_STRANGE_QR }
+}
+
 /// The place of an endpoint behind a relay. Strangers can make many: then the oldest that no connection uses goes.
 fn Engine.place_for(mut e: Engine, relay: u64, id: [u8; 32]) -> u64 {
     for k in 0..e.peers.len() { if e.peers[k].relay == relay && e.peers[k].id == id { return k } }
+    let known = e.known()
     if e.peers.len() < MOST_PEERS { e.peers.push(Peer { relay, id }); return e.peers.len() - 1 }
     for _ in 0..MOST_PEERS {
         let k = e.next_peer
         e.next_peer = (k + 1) % MOST_PEERS
-        let used = false
+        let used = known.contains(e.peers[k].id)
         for d in e.dials { if d.peer == k { used = true } }
         for g in e.guests { if g.peer == k { used = true } }
         if !used { e.peers[k] = Peer { relay, id }; return k }
@@ -689,9 +706,20 @@ fn Engine.hear(mut e: Engine) needs { std.sys.Clock, std.sys.Random } {
         }
     }
     if e.heard.items.is_empty() { return }
+    // The vault's own devices first, and outside of the places that strangers have.
+    let known = e.known()
+    let friends = bquic.Batch.new()
+    if !known.is_empty() {
+        let all = std.mem.replace(mut e.heard, bquic.Batch.new())
+        for item in all.items {
+            let bytes = all.bytes.view_of()[item.at..item.at + item.len]
+            if known.contains(e.peers[place_of(item.peer)].id) { friends.push(bytes, item.peer) } else { e.heard.push(bytes, item.peer) }
+        }
+    }
     let wants = e.endpoint.wants_random()
     if wants > 0 { if (try std.sys.Random.bytes(wants)) is .Ok(r) { e.endpoint.add_random(r.view_of()); let own = move r; std.Vec.zeroize(mut own) } }
-    e.endpoint.receive(mut e.heard, t)
+    if !friends.items.is_empty() { e.endpoint.receive_friends(mut friends, t) }
+    if !e.heard.items.is_empty() { e.endpoint.receive(mut e.heard, t) }
     e.heard.clear()
 }
 
@@ -762,7 +790,7 @@ fn Engine.first_byte(mut e: Engine, i: u64) needs { std.sys.Clock } {
     let .Some(got) = read else { return }
     if got.len == 0 && !got.fin { return }
     // A full queue (nobody accepts this kind) ends it, as there.
-    if got.len == 1 && first.byte(0) == FIRST && e.guests[i].routes.incoming(mut e.endpoint, e.node, kind, stream, false) is .Some(_) {
+    if got.len == 1 && first.byte(0) == FIRST && e.has_room(i) && e.guests[i].routes.incoming(mut e.endpoint, e.node, kind, stream, false) is .Some(_) {
         e.guests[i].open = true
         // More may have come with it, or its end, and QUIC says so only once.
         let _ = e.guests[i].routes.event(mut e.endpoint, id, .Readable { stream })
