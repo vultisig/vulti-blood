@@ -79,6 +79,10 @@ Run `sh android/ui_shell/tests/launch.sh` for the recording Android host
 and `sh android/ui_shell/tests/back.sh "$W"` for Blood routing and Back.
 On the locked home screen, Back should dismiss an active Get panel
 before Android takes over.
+In Files, enter two synthetic nested folders and filter the list.
+Back should close the keyboard, clear the filter, climb one folder at a
+time and return to Android at the root. A menu, page or dialog must
+dismiss without moving the list behind it.
 
 With a hardware keyboard, focus a list row and try Home, End, Page Up
 and Page Down. Press Shift+F10 to open that row’s menu. Holding the keys

@@ -96,11 +96,20 @@ fn App.files_exposed(s: App) -> bool {
     (s.words.os.desktop() || s.words.os == .Android) && s.files_in_front()
 }
 
-// The iOS folder menu needs this visibility check without enabling keyboard navigation.
+// The iOS folder menu and Back path also need this check without enabling keyboard navigation.
 fn App.files_in_front(s: App) -> bool {
     !s.big && !s.in_flow() && s.no_panel() &&
         s.window && s.open.there() && s.items.files && !s.sharing.with_me_on && !s.center_search() &&
         s.row_accessible()
+}
+
+// Escape dismisses the filter first, even after its keyboard closes.
+// At the Files root Back belongs to the system. The normal Folder action
+// validates the destination and owns the list refresh and focus behavior.
+fn App.phone_folder_back(s: App) -> bool {
+    !s.items.folder.is_empty() && !s.items.tree.found && !s.finding &&
+        s.fields.len() > SEARCH && s.fields[SEARCH].value.is_empty() &&
+        s.items.typing.is_none() && s.items.rows.carry.is_empty() && s.files_in_front()
 }
 
 fn App.file_button(s: App, p: FileSlice, name: str) -> ui.Id {

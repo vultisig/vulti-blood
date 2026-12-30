@@ -469,7 +469,7 @@ fn phone_wants_back(f: Front) -> bool {
     if f.background != .Visible || !f.s.window || !f.s.open.there() || f.s.big || f.s.in_flow() ||
         !f.s.no_panel() || f.s.items.eye.to != .Nothing || f.s.system.ssh.shown.is_some() { return false }
     if !f.s.error.is_empty() || f.s.system.help.open.is_some() { return true }
-    !f.s.asked_over() && f.s.fields.len() > SEARCH && !f.s.fields[SEARCH].value.is_empty()
+    f.s.phone_folder_back() || (!f.s.asked_over() && f.s.fields.len() > SEARCH && !f.s.fields[SEARCH].value.is_empty())
 }
 
 fn phone_shortcut_ready(d: Phone) -> bool {
@@ -683,7 +683,12 @@ fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> { let 
         .Type { .. } | .Edit { .. } | .Secret { .. } | .Wheel { .. } | .Now { .. } | .MenuAt { .. } | .RevealRow { .. } => ()
         _ => f.feedback = true
     }
-    on(mut f.s, move m, mut k)
+    if m is .Escape && f.s.phone_folder_back() {
+        if f.background == .Visible && f.s.items.eye.to == .Nothing {
+            let path = app.b.parent(f.s.items.folder)
+            on(mut f.s, .Items { msg: .Folder { path } }, mut k)
+        }
+    } else { on(mut f.s, move m, mut k) }
     move k }
 
 /// The app inside the bars, the cutout and the keyboard; behind them its colour, a sheet's dim, or the home screen's grid.

@@ -42,9 +42,9 @@ const GET: u64 = 1
 const PLAIN: u64 = 2
 @derive(Copy, Eq) enum Screen { Locked, Unlocked, Setup }
 @derive(Copy, Eq) enum Sheet { None, Form }
-@derive(Copy, Eq) enum ItemMsg { Gallery { at: u64 }, Step { forth: bool, origin: Option<(u64, u64)> }, FileHop { revision: u64 }, NoSearch, PreviewTurn { forward: bool, arrow: bool = false }, PreviewRetry { key: u64 }, PasteCode, TakePhoto, Shutter, StartItemCamera { owner: u64 }, ItemShutter { owner: u64 } }
+@derive(Eq) enum ItemMsg { Folder { path: str }, Gallery { at: u64 }, Step { forth: bool, origin: Option<(u64, u64)> }, FileHop { revision: u64 }, NoSearch, PreviewTurn { forward: bool, arrow: bool = false }, PreviewRetry { key: u64 }, PasteCode, TakePhoto, Shutter, StartItemCamera { owner: u64 }, ItemShutter { owner: u64 } }
 @derive(Copy, Eq) enum Presence { Visible, Hidden, Deferred }
-@derive(Copy, Eq) enum Msg { Escape, Cancel, PhonePaste, RowMenuFocus { n: u64 }, Items { msg: ItemMsg } }
+@derive(Eq) enum Msg { Escape, Cancel, PhonePaste, RowMenuFocus { n: u64 }, Items { msg: ItemMsg } }
 struct Field { value: str = "" }
 fn Field.set(mut v: Field, text: str) { v.value = text.clone() }
 struct Eye { opened: bool = false }
@@ -54,8 +54,9 @@ fn Os.desktop(_os: Os) -> bool { false }
 fn Os.phone(_os: Os) -> bool { true }
 enum Page { Settings, Site { name: str } }
 struct Words { os: Os = .Android }
-struct Rows { menu: Option<u64> = .None, back: ui.Id = ui.Id.none() }
-struct Items { typing: Option<u64> = .None, eye: Eye = Eye {}, rows: Rows = Rows {} }
+struct Rows { carry: Vec<u64> = [], menu: Option<u64> = .None, back: ui.Id = ui.Id.none() }
+struct Tree { found: bool = false }
+struct Items { files: bool = false, folder: str = "", tree: Tree = Tree {}, typing: Option<u64> = .None, eye: Eye = Eye {}, rows: Rows = Rows {} }
 struct Open { live: bool = true }
 fn Open.there(o: Open) -> bool { o.live }
 struct Sharing { with_me_on: bool = false }
@@ -63,7 +64,9 @@ fn fit_with_me(mut _s: App) {}
 fn empty(mut f: Field) { f.set("") }
 fn App.drop_found(mut s: App) { s.got = .None }
 fn App.in_flow(s: App) -> bool { s.flow }
+fn App.no_panel(s: App) -> bool { !s.panel }
 struct App {
+    panel: bool = false
     list_back: ui.Id = ui.Id.none()
     window: bool = true, big: bool = false, flow: bool = false
     open: Open = Open {}, sharing: Sharing = Sharing {}, got: Option<u64> = .None
@@ -87,8 +90,10 @@ struct Front {
 fn dismiss_paste(mut f: Front) { f.paste = .None }
 fn cancel(mut s: App) { s.sheet = .None }
 fn on(mut s: App, move m: Msg, mut c: ui.Cmds<Msg>) {
-    c.actions.push(m)
+    c.actions.push(m.clone())
     match m {
+        .Items { msg: .Folder { path } } => s.items.folder = path.clone(),
+        .Items { msg: .NoSearch } => s.end_search(mut c),
 BLOOD
 sed -n '/^        \.Escape => {/,/^        }/p' "$ws/app/state.blood" >>app/back.blood
 cat >>app/back.blood <<'BLOOD'
@@ -100,6 +105,12 @@ sed -n '/^fn App.phone_hold(/,/^}/p; /^fn App.row_menu_blocked(/,/^}/p; /^fn App
 sed -n '/^fn App.using_get(/,/^}/p; /^fn App.end_get(/,/^}/p; /^fn App.end_search(/,/^}/p' "$ws/app/screens/motion.blood" >>app/back.blood
 sed -n '/^fn App.up(/,/^}/p' "$ws/app/state.blood" >>app/back.blood
 sed -n '/^fn phone_edges</,/^}/p; /^@derive(Copy, Eq) enum PhoneBack /p; /^fn App.phone_back(/,/^}/p; /^fn row_action(/,/^}/p; /^fn phone_menu_event(/,/^}/p; /^fn phone_shortcut_ready(/,/^}/p; /^fn phone_find(/,/^}/p; /^fn heard(/,/^}/p' "$ws/app/main.blood" >>app/back.blood
+sed -n '/^fn App.files_in_front(/,/^}/p; /^fn App.phone_folder_back(/,/^}/p' "$ws/app/screens/folders.blood" >>app/back.blood
+sed -n '/^fn App.row_accessible(/,/^}/p; /^fn App.center_search(/,/^}/p' "$ws/app/screens/list.blood" >>app/back.blood
+{
+    echo 'namespace app.b'
+    sed -n '/^fn last(t: str,/p; /^pub fn parent(path:/p' "$ws/app/screens/b_model.blood"
+} >app/parent.blood
 cat >app/back_tests.blood <<'BLOOD'
 namespace app
 
@@ -110,7 +121,7 @@ test "Scan Paste is consumed locally and a hidden screen cannot ask for a photo"
     for presence in [Presence.Hidden, .Deferred] {
         f.presence = presence
         for msg in [ItemMsg.PreviewTurn { forward: true }, .PreviewRetry { key: 3 }, .TakePhoto, .Shutter, .StartItemCamera { owner: 1 }, .ItemShutter { owner: 1 }] {
-            let c = heard(mut f, .Items { msg }, ui.Cmds<Msg> {})
+            let c = heard(mut f, .Items { msg: msg.clone() }, ui.Cmds<Msg> {})
             assert c.actions.is_empty()
         }
     }
@@ -135,21 +146,21 @@ test "a covered preview cannot change pages or dismiss Paste" {
     let f = Front {}
     for turn in [Msg.Items { msg: .PreviewTurn { forward: true } }, .Items { msg: .PreviewRetry { key: 3 } }] {
         f.paste = .Some(PasteOffer {})
-        let hidden = heard(mut f, turn, ui.Cmds<Msg> {})
+        let hidden = heard(mut f, turn.clone(), ui.Cmds<Msg> {})
         assert hidden.actions.is_empty() && f.paste.is_some()
         f.paste = .None
         f.s.alert = true
-        let alert = heard(mut f, turn, ui.Cmds<Msg> {})
+        let alert = heard(mut f, turn.clone(), ui.Cmds<Msg> {})
         assert alert.actions.is_empty()
         f.s.alert = false
-        let active = heard(mut f, turn, ui.Cmds<Msg> {})
-        assert active.actions == [turn]
+        let active = heard(mut f, turn.clone(), ui.Cmds<Msg> {})
+        assert active.actions == [turn.clone()]
     }
 }
 
 test "queued gallery taps and arrows leave covered and background views alone" {
     for msg in [ItemMsg.Gallery { at: 2 }, .Step { forth: true, origin: .Some((1, 2)) }, .Step { forth: false, origin: .Some((1, 2)) }] {
-        let turn = Msg.Items { msg }
+        let turn = Msg.Items { msg: msg.clone() }
         for n in 0..9 {
             let f = Front {}
             match n {
@@ -163,12 +174,12 @@ test "queued gallery taps and arrows leave covered and background views alone" {
                 7 => f.s.items.rows.menu = .Some(1),
                 _ => f.s.items.eye.opened = true
             }
-            let blocked = heard(mut f, turn, ui.Cmds<Msg> {})
+            let blocked = heard(mut f, turn.clone(), ui.Cmds<Msg> {})
             assert blocked.actions.is_empty()
             if n == 2 { assert f.paste.is_some() }
         }
         let f = Front {}
-        let shown = heard(mut f, turn, ui.Cmds<Msg> {})
+        let shown = heard(mut f, turn.clone(), ui.Cmds<Msg> {})
         assert shown.actions == [turn]
     }
 }
@@ -188,6 +199,55 @@ test "Back pops one Settings page at a time before closing search" {
     let c = heard(mut f, .Escape, ui.Cmds<Msg> {})
     assert c.cleared && f.had.is_none() && f.back.is_none()
     assert c.actions == [Msg.Items { msg: .NoSearch }]
+}
+
+test "Back clears a filter before climbing one Files folder per press" {
+    let f = Front {}
+    f.s.items.files = true
+    f.s.items.folder = "Trips/Åland"
+    f.s.fields[SEARCH].set("item")
+    assert f.s.phone_back() == .Search
+    let filter = heard(mut f, .Escape, ui.Cmds<Msg> {})
+    assert filter.actions == [Msg.Items { msg: .NoSearch }] && f.s.items.folder == "Trips/Åland"
+    for path in ["Trips", ""] {
+        assert f.s.phone_back() == .Folder && phone_find(f, ui.android.TYPING_NONE)
+        let c = heard(mut f, .Escape, ui.Cmds<Msg> {})
+        assert c.actions == [Msg.Items { msg: .Folder { path: path.clone() } }]
+        assert f.s.items.folder == path && !c.cleared
+    }
+    assert f.s.phone_back() == .System
+}
+
+test "Back never climbs a covered, inactive or stale Files folder" {
+    for n in 0..18 {
+        let f = Front {}
+        f.s.items.files = true
+        f.s.items.folder = "A/B"
+        assert f.s.phone_back() == .Folder
+        match n {
+            0 => f.s.window = false,
+            1 => f.s.items.files = false,
+            2 => f.s.items.tree.found = true,
+            3 => f.s.items.typing = .Some(1),
+            4 => f.s.items.rows.carry.push(3),
+            5 => f.s.panel = true,
+            6 => f.s.sharing.with_me_on = true,
+            7 => f.s.screen = .Locked,
+            8 => f.s.path = [.Settings],
+            9 => f.s.sheet = .Form,
+            10 => f.s.menu = 1,
+            11 => f.s.alert = true,
+            12 => f.s.open.live = false,
+            13 => f.s.items.eye.opened = true,
+            14 => f.s.items.rows.menu = .Some(3),
+            15 => f.presence = .Hidden,
+            16 => f.finger = .Some(1),
+            _ => f.paste = .Some(PasteOffer {})
+        }
+        if n < 15 { assert f.s.phone_back() != .Folder }
+        let _ = heard(mut f, .Escape, ui.Cmds<Msg> {})
+        assert f.s.items.folder == "A/B" && f.paste.is_none()
+    }
 }
 
 test "search never takes the dismissal from a camera, modal, alert or menu" {
@@ -297,7 +357,7 @@ test "menu and file navigation wait for the active list with no press, editing o
         if n == 4 { f.paste = .Some(PasteOffer {}) }
         if n == 5 { f.s.items.typing = .Some(1) }
         for m in [Msg.RowMenuFocus { n: 0 }, .Items { msg: .FileHop { revision: 1 } }] {
-            let c = heard(mut f, m, ui.Cmds<Msg> {})
+            let c = heard(mut f, m.clone(), ui.Cmds<Msg> {})
             assert c.actions.is_empty() == (n != 0)
         }
         assert f.paste.is_some() == (n == 4)

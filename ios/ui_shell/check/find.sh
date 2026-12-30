@@ -42,7 +42,8 @@ echo 'Package { name: "app", src: ".", caps: [] }' >package.blood
 cp "$here/find_tests.blood" "$here/photo_key_tests.blood" "$here/../hold.blood" .
 {
     echo 'namespace app'
-    sed -n '/^fn App.row_accessible(/,/^}/p' "$here/../../../blood/ui_app/screens/list.blood"
+    sed -n '/^fn App.files_in_front(/,/^}/p; /^fn App.phone_folder_back(/,/^}/p' "$here/../../../blood/ui_app/screens/folders.blood"
+    sed -n '/^fn App.row_accessible(/,/^}/p; /^fn App.center_search(/,/^}/p' "$here/../../../blood/ui_app/screens/list.blood"
     sed -n '/^pub const SEARCH: /p' "$here/../../../blood/ui_app/state.blood"
     sed -n '/^fn phone_wants_back(/,/^}/p; /^fn phone_find_ready(/,/^}/p; /^pub fn phone_can_find(/,/^}/p; /^fn phone_find(/,/^}/p' "$here/../entry.blood"
     sed -n '/^fn phone_shortcut_ready(/,/^}/p; /^fn phone_photo_slot(/,/^}/p; /^pub fn phone_can_step_photo(/,/^}/p; /^fn phone_step_photo(/,/^}/p' "$here/../entry.blood"

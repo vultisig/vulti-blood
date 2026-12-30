@@ -676,13 +676,14 @@ fn sized(mut d: Droid) {
 
 // Android gives the keyboard first refusal. A delivered Back is Escape.
 // Leave the focused dialog, scanner or page in charge of that Escape.
-@derive(Copy, Eq) enum PhoneBack { System, Layer, Search }
+@derive(Copy, Eq) enum PhoneBack { System, Layer, Search, Folder }
 
 fn App.phone_back(s: App) -> PhoneBack {
     if s.menu != 0 || s.items.rows.menu.is_some() || s.asked_over() || s.items.eye.sheet().is_some() || s.sheet != .None { return .Layer }
     if s.screen == .Locked { return if s.using_get() { .Layer } else { .System } }
     if s.screen != .Unlocked || !s.path.is_empty() { return .Layer }
     if s.finding || !s.fields[SEARCH].value.is_empty() { return .Search }
+    if s.phone_folder_back() { return .Folder }
     .System
 }
 
@@ -713,6 +714,14 @@ fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
         (f.presence != .Visible || f.paste.is_some() ||
         !f.s.window || f.s.screen != .Unlocked || f.s.asked_over() || f.s.menu != 0 ||
         f.s.items.rows.menu.is_some() || f.s.items.eye.sheet().is_some()) { return move c }
+    if m is .Escape && f.s.phone_back() == .Folder {
+        if f.paste.is_some() { dismiss_paste(mut f); return move c }
+        if f.presence != .Visible || f.finger.is_some() { return move c }
+        let path = app.b.parent(f.s.items.folder)
+        let k = move c
+        on(mut f.s, .Items { msg: .Folder { path } }, mut k)
+        return move k
+    }
     dismiss_paste(mut f)
     if f.presence != .Visible && (m is .Items { msg: .TakePhoto } || m is .Items { msg: .Shutter } ||
         m is .Items { msg: .StartItemCamera { .. } } || m is .Items { msg: .ItemShutter { .. } }) { return move c }
