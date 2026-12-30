@@ -1207,6 +1207,22 @@ and the same for `vulti-mcp` and `vulti-native-host`: each must say 0 bytes. On 
 more than 0. Report the three lines of each, and the tools as entry 119 asks. Trial names; nothing installed over
 `org.vulti.blood`.
 
+**125. Brave again, after your 115 (2026-12-30; the extensions session's answers and text).** Of your five: (1) no
+host file with no vault: a real fault, mended. (2) Brave's folder: 26.9 writes Chrome's folder always and Brave's
+own when Brave is there; so do we, and Brave finds it in Chrome's: nothing to mend (your hand-placed file in
+Brave's folder alone was why the helper did not start). (3) The code: locked, a code is filled only for a login
+with "Code on one device" on, as the released app; the switch counts only after Save. (4) "ok":false there reads
+what the test's own app writes down, and the signed app writes nothing: look in the app. (5) The 16 agent and
+sign-up failures were the check's mode without messages (now says "not judged"); s050 s053 s062 s075 signed in
+and were miscounted (rule mended). Now, at `vulti-wip/ext-brave` 50d77dc56 or later, trial names (nothing over
+`org.vulti.blood`): a) `bundle.sh` with `--extension blood/ext/browser`. Start it once with NO vault, in a made-up
+home: both extension folders and the host files in Chrome's and Brave's folders must be there. b)
+`checks/ext/chrome/build.sh`, then `run.py` in Brave WITHOUT `--direct`, all 174 sites with `--jobs 2`, then
+`--locked`; it needs a clone of vultisig/vulti at v26.9. Shields on, then off for whatever failed. c) With the
+signed app, unlocked: a site with a code; then the switch, Save, Lock, the same site. d) Save a typed login, then
+look for it in the app. e) `reports/ext/mac.md`, rows 8 to 14. Writing the host file into Chrome's folder in the
+owner's real home is the owner's yes to you.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
