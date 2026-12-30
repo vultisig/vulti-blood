@@ -19,7 +19,7 @@ struct Items { rows: Rows = Rows {}, eye: Eye = Eye {} }
 struct Front { s: App = App {} }
 fn App.list_menu_ready(_s: App, _menu: u8) -> bool { false }
 fn App.sheet_page(_s: App) -> Option<u64> { .None }
-fn phone_find(f: Front, typing: u32) -> bool { typing == 0 && f.s.items.rows.menu.is_none() }
+fn phone_shortcut_ready(_f: Front, typing: u32) -> bool { typing == 0 }
 fn row_choices(s: App) -> Vec<Choice> { s.choices.clone() }
 fn turned(mut _s: App, move m: Msg, mut c: ui.Cmds<Msg>) { c.sent.push(move m) }
 fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
@@ -220,5 +220,36 @@ test "a hold and a queued choice belong to one Accounts page even before redraw"
             let picked = heard(mut f, .RowPicked { of: now, n: 0, name: "Next" }, ui.Cmds<Msg> {})
             assert picked.sent.len() == 1 && f.s.items.rows.menu.is_none()
         }
+    }
+}
+
+test "Accounts Shift F10 returns to its own row and declines focus after navigation" {
+    for mode in 0..3 {
+        let f = Front {}
+        android(mut f.s)
+        f.s.path = [.Site { name: "a.invalid" }]
+        f.s.choices = [Choice { name: "First", msg: .Some(target("one")) },
+            Choice { name: "Disabled", on: false, msg: .Some(target("two")) },
+            Choice { name: "Last", msg: .Some(target("three")) }]
+        let of = RowOf.Entry { id: "sample", site: f.s.row_site() }
+        let row = ui.key("focus").child(list_press(.Android, .Some(of.clone())))
+        let key = ui.engine.HostEvent { kind: ui.engine.EV_KEY, mods: 2, a: ui.engine.HOST_KEY_F10, b: 140, t_ns: 432 }
+        let .Some(show) = phone_menu_event(f, 0, row, false, key) else { assert false; return }
+        assert ui.engine.a11y_event_id(show) == row
+        assert phone_menu_target(f.s, true) && !phone_menu_target(f.s, false)
+        let open = Msg.Items { msg: .Row { msg: .Open { of: of.clone(), x: 0.0, y: 0.0 } } }
+        let reply = phone_menu_heard(mut f, move open, ui.Cmds<Msg> {}, row)
+        let first = f.s.row_choice_id(0, .Some(target("one")))
+        assert f.s.row_keys() && reply.at == first
+        assert !phone_menu_target(f.s, true) && !phone_menu_target(f.s, false)
+        if mode == 1 { f.s.path = [] }
+        if mode == 2 { f.s.path = [.Site { name: "b.invalid" }] }
+        let down = Msg.RowMenuFocus { of, n: 0, name: "First", to: .Down, origin: .Some((row, first)) }
+        let next = heard(mut f, move down, ui.Cmds<Msg> {})
+        let back = heard(mut f, .MenuClosed, ui.Cmds<Msg> {})
+        if mode == 0 {
+            assert next.at == f.s.row_choice_id(2, .Some(target("three"))) && back.at == row
+        } else { assert next.at.is_none() && back.at.is_none() }
+        assert f.s.items.rows.menu.is_none() && phone_menu_target(f.s, false) == (mode == 1)
     }
 }

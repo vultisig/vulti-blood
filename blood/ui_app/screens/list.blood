@@ -642,7 +642,7 @@ fn App.row_accessible(s: App, menu_open: bool = false) -> bool {
 // Android keeps touch and reader menus independent of keyboard focus.
 fn App.row_keys(s: App) -> bool {
     s.words.os.desktop() || (s.words.os == .Android && !s.items.rows.back.is_none() &&
-        s.window && !s.big && !s.in_flow() && s.open.there() && s.row_accessible(true))
+        s.items.rows.menu.is_some() && !s.row_menu_blocked())
 }
 
 /// A held row's menu, the places of "Move to" in the menu itself under its name.
