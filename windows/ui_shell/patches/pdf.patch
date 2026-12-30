@@ -32,11 +32,11 @@
 +++ b/app/groups/items.blood
 @@ -51,2 +51,3 @@
      Files { on: bool }
-+    PdfTurn { source: str, revision: u64, forward: bool }
++    PdfTurn { source: str, revision: u64, forward: bool, opening: Option<u64> = .None }
      FileTurn { revision: u64, forward: bool }
 @@ -433,2 +434,3 @@
          .OpenFile => app.look_file(mut s),
-+        .PdfTurn { source, revision, forward } => app.pdf_turn(mut s, source, revision, forward),
++        .PdfTurn { source, revision, forward, opening } => app.pdf_turn(mut s, source, revision, forward, opening),
          .Export => app.export_file(mut s),
 --- a/app/screens/files.blood
 +++ b/app/screens/files.blood

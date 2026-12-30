@@ -48,3 +48,21 @@ test "a late PDF count does not replace another cached document's controls" {
     assert s.items.pictures.pdf_at("peek/A").is_none()
     assert s.items.pictures.books.len() == 1 && s.items.pictures.books[0].page == 2
 }
+
+test "PDF arrow commands expire on reopening and leave text editing or another picker alone" {
+    let s = App.new(app.words.Words.english())
+    s.words.os = .Windows
+    s.opened_n = 7
+    assert s.pdf_key_scope(7) && !s.pdf_key_scope(6)
+    s.items.typing = .Some(0)
+    assert !s.pdf_key_scope(7)
+    s.items.typing = .None
+    s.items.picking = true
+    assert !s.pdf_key_scope(7)
+    s.items.picking = false
+    s.items.looking = true
+    assert !s.pdf_key_scope(7)
+    s.items.looking = false
+    s.opened_n += 1
+    assert !s.pdf_key_scope(7) && s.pdf_key_scope(8)
+}
