@@ -24,6 +24,11 @@ from pathlib import Path
 w = Path(sys.argv[1])
 f = w / "app/package.blood"
 t = f.read_text()
+# A release build takes the runtime's switches out of the environment (in_release/no_switches.c). A page gives a module no environment, and there is no C
+# library here to compile that with; what was built is looked at below.
+t = t.replace('common: Link { c_sources: ["no_switches.c"] }, ', '')
+assert "no_switches" not in t
+f.write_text(t)
 if '"page"' not in t:
     t = t.replace('        Dep { name: "image" }\n', '        Dep { name: "image" }\n        Dep { name: "page", allow_ffi: true }\n', 1)
     t = t.replace('symbols: ["vc_*"', 'symbols: ["vd_*", "vc_*"', 1)
@@ -47,6 +52,12 @@ P
 cd "$W"
 case $how in --dev) set -- --dev ;; *) set -- --release --opt "${OPT:-z}" ;; esac
 blood build app.web --target wasm32-unknown-unknown --emit cdylib "$@" -o "$W/demo.wasm"
+python3 - "$W/demo.wasm" "$how" <<'P'
+import re, sys
+b = open(sys.argv[1], "rb").read()
+found = sorted(set(re.findall(rb"BLOOD_(?:RT|PROFILE|UI)_[A-Z_]+|getenv|environ_(?:sizes_)?get", b)))
+if found and sys.argv[2] != "--dev": sys.exit(f"demo.wasm asks for an environment: {found}")
+P
 # The small module that hides a key in a picture (blood/hide): the port's own files beside it, built for speed.
 rm -rf "$W/hiding"; mkdir -p "$W/hiding/hide"; cp "$here"/blood/hide/*.blood "$W/hiding/hide/"
 (cd "$here/../blood/picture_key" && cp -R base gallery mod.blood embed.blood read.blood "$W/hiding/hide/")
