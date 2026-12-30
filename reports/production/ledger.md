@@ -1,6 +1,6 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main f9bcb754 (2026-12-30T13:57:04+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main 25c4849d (2026-12-30T15:00:13+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. ❔ nobody has shown it. A red from the reviews of 30 December was seen at `c513f7a1`; main has moved since and nobody has reviewed or rerun it.
 
@@ -10,7 +10,7 @@ Built by `checks/ledger/production.py` from main f9bcb754 (2026-12-30T13:57:04+0
 
 | Step | Cells | 🟢 | 🔴 | ❔ |
 |---|---|--:|--:|--:|
-| 1. Main green | gate | met at `658cd59e`; 43 commits outside reports and checks since | | |
+| 1. Main green | gate | met at `658cd59e`; 75 commits outside reports and checks since | | |
 | 2. Pins to Blood 0.0.27 (compiler suite, core re-proof) | C, V | 0 | 0 | 24 |
 | 3. Upgrade and mixed-fleet runs committed | U, I | 0 | 1 | 23 |
 | 4. Release check green per platform | E, T | 0 | 5 | 19 |
@@ -83,7 +83,7 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 
 - ❔ Mac, iPhone: the reviewer did not check that a released device still pairs (`reports/review-2026-12-30/ui-app.md` d1963867)
 - ❔ Apple Watch: stored state only, on Linux (`reports/production/watch-apple.md` 92012a79)
-- ❔ Wear: released phone, released and Blood watch apps side by side: 24 of 24 in each of 3 mixes, broken core caught; over pipes, not Bluetooth (`reports/production/watch-wear.md` b4992378)
+- ❔ Wear: released engine as the phone with the Blood watch app over Bluetooth between two emulators: joined, vault, decoy, code; never between real devices (`reports/production/watch-wear.md` b4992378)
 - 🔴 Linux: across and back 27 of 27 per release, 26.6 to 26.9; red on main: files over the unlock link, vaults above ~8,700 logins (mend on review-upgrade); side by side not run (`reports/upgrade/report.md` 5772deb9)
 - ❔ Android, Windows, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
 
@@ -91,7 +91,7 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 
 - ❔ Mac, iPhone: part at most: released homes laid out on Linux, 148 of 148; no Swift file, keychain or device (`reports/upgrade/report.md` 5772deb9)
 - ❔ Apple Watch: on a watch it needs the released app's id and team: the owner's (`reports/production/watch-apple.md` 92012a79)
-- ❔ Wear: 0.0.27 packages over the released 26.6/26.9 and back in an emulator, identity kept and opened each time; not a watch that already helps a vault (`reports/production/watch-wear.md` 0ebe0501)
+- ❔ Wear: upgraded over the released app's library and back in an emulator, a watch that already helps a vault included (16/16, over the emulators' Bluetooth); the package's twin for emulators, a test app as the phone (`reports/production/watch-wear.md` 0ebe0501)
 - ❔ Windows: part: desktop store layout only, on Linux; DPAPI and installer not in it (`reports/upgrade/report.md` 5772deb9)
 - ❔ Linux: part: released store opened in place and back, 43 of 43, by code no build calls; keyring not in it (`reports/upgrade/report.md` 5772deb9)
 - ❔ Android, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
