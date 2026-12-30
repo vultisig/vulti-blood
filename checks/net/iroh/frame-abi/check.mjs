@@ -13,12 +13,14 @@ const src = e.blood_alloc(size, 16) >>> 0;
 const dst = e.blood_alloc(size, 16) >>> 0;
 assert(src && dst);
 
-function wasm(encode, input, capacity) {
+function wasm(mode, input, capacity) {
     new Uint8Array(e.memory.buffer, src, input.length).set(input);
     new Uint8Array(e.memory.buffer, dst, capacity + 1).fill(0xa5);
-    const n = encode === 'error'
-        ? e.iroh_error_reason(src, input.length, dst, capacity)
-        : e.iroh_frame(+encode, src, input.length, dst, capacity);
+    const args = [src, input.length, dst, capacity];
+    let n;
+    if (mode === 'send') n = e.iroh_error_frame(...args);
+    else if (mode === 'error') n = e.iroh_error_reason(...args);
+    else n = e.iroh_frame(+(mode === 'encode'), ...args);
     assert(n <= capacity);
     const data = new Uint8Array(e.memory.buffer, dst, capacity + 1);
     const used = Math.max(0, n);
@@ -26,8 +28,8 @@ function wasm(encode, input, capacity) {
     return [n, Buffer.from(data.subarray(0, used))];
 }
 
-function native(encode, input, capacity) {
-    const args = [encode === 'error' ? 'error' : encode ? 'encode' : 'decode', String(capacity)];
+function native(mode, input, capacity) {
+    const args = [mode, String(capacity)];
     const p = spawnSync('./native', args, { input, maxBuffer: 2 * max, timeout: 15000 });
     assert.equal(p.status, 0, String(p.error ?? p.stderr));
     const i = p.stdout.indexOf(10);
@@ -36,8 +38,8 @@ function native(encode, input, capacity) {
 }
 
 let calls = 0;
-function check(target, encode, data, capacity, expected) {
-    const [n, bytes] = target(encode, data, capacity);
+function check(target, mode, data, capacity, expected) {
+    const [n, bytes] = target(mode, data, capacity);
     assert.equal(n, typeof expected === 'number' ? expected : expected.length);
     assert(bytes.equals(n < 0 ? Buffer.alloc(0) : expected));
     calls++;
@@ -55,29 +57,45 @@ for (const [send, read] of [[native, wasm], [wasm, native]]) {
         const wire = Buffer.alloc(data.length + 4);
         wire.writeUInt32BE(data.length);
         data.copy(wire, 4);
-        const frame = check(send, true, data, wire.length, wire);
-        check(read, false, frame, data.length, data);
+        const frame = check(send, 'encode', data, wire.length, wire);
+        check(read, 'decode', frame, data.length, data);
     }
     // Reject partial, over-limit, duplicate and trailing frames without output.
     for (const hex of ['', '000000', '0000000201', '00100001', '0000000000000000', '0000000000']) {
-        check(read, false, Buffer.from(hex, 'hex'), 16, -1);
+        check(read, 'decode', Buffer.from(hex, 'hex'), 16, -1);
     }
-    check(send, true, Buffer.alloc(max + 1), 16, -1);
-    check(read, false, Buffer.alloc(max + 5), 16, -1);
-    check(send, true, Buffer.of(7), 4, -2);
-    check(read, false, Buffer.of(0, 0, 0, 1, 7), 0, -2);
-    const final = check(send, true, Buffer.of(7), 5, Buffer.of(0, 0, 0, 1, 7));
-    check(read, false, final, 1, Buffer.of(7));
+    check(send, 'encode', Buffer.alloc(max + 1), 16, -1);
+    check(read, 'decode', Buffer.alloc(max + 5), 16, -1);
+    check(send, 'encode', Buffer.of(7), 4, -2);
+    check(read, 'decode', Buffer.of(0, 0, 0, 1, 7), 0, -2);
+    const final = check(send, 'encode', Buffer.of(7), 5, Buffer.of(0, 0, 0, 1, 7));
+    check(read, 'decode', final, 1, Buffer.of(7));
 }
 if (process.argv[2] === '--consumer') {
+    assert.equal(typeof e.iroh_error_frame, 'function');
     assert.equal(typeof e.iroh_error_reason, 'function');
     for (const [send, read] of [[native, wasm], [wasm, native]]) {
+        // The caller supplies only the reason. The Blood app serializes it,
+        // including quotes and escapes, before it reaches the queue writer.
+        check(send, 'send', Buffer.from([255]), 128, -4);
+        check(send, 'send', Buffer.from('short'), 8, -2);
+        check(send, 'send', Buffer.alloc(max + 1), 8, -1);
+        check(send, 'send', Buffer.alloc(max, 65), 8, -1);
+        for (const reason of ['', 'reply sync', 'λ\n"☂"\\', 'x'.repeat(16384)]) {
+            const bytes = Buffer.from(reason);
+            const json = Buffer.from(JSON.stringify({ t: 'error', reason }));
+            const expected = Buffer.alloc(json.length + 4);
+            expected.writeUInt32BE(json.length);
+            json.copy(expected, 4);
+            const produced = check(send, 'send', bytes, expected.length, expected);
+            check(read, 'error', produced, bytes.length, bytes);
+        }
         const message = (text) => {
             const data = Buffer.from(text);
             const wire = Buffer.alloc(data.length + 4);
             wire.writeUInt32BE(data.length);
             data.copy(wire, 4);
-            return check(send, true, data, wire.length, wire);
+            return check(send, 'encode', data, wire.length, wire);
         };
         const sync = message('{"t":"error","reason":"reply sync"}');
         check(read, 'error', sync, 10, Buffer.from('reply sync'));

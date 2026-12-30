@@ -2527,7 +2527,9 @@ processing and the rest of the app. Production activation is unchanged.
 
 ### App reader across the two framing libraries
 
-Add `--consumer` to both commands above, using a fresh output path.
+The reader-only result below is from 64b5f1df. Use `--consumer` on both
+commands above with that revision to reproduce it. Current builds of
+this option also exercise the app writer as described below.
 The optional export `iroh_error_reason` first runs the same queue and
 frame decoder. It then calls the unchanged `app.link.read`, `In.t` and
 `In.maybe` methods from the existing open-message consumer slice.
@@ -2553,3 +2555,38 @@ The reader builds measured 338,096 bytes on Linux (+24,576) and
 system libraries, and WebAssembly still had no imports. These are
 isolated test adapters. The sender receives JSON bytes from test code.
 This run covers neither device deployment nor live protocol negotiation.
+
+### App writer and reader across the two framing libraries
+
+Pass `--consumer` after a fresh output path to both build.sh and
+check.sh. The test now also exports `iroh_error_frame`. For these
+additional cases the caller supplies only a synthetic UTF-8 reason.
+The unmodified app methods `message`, `Out.text` and `Channel.send_open`
+create the JSON. A test-only Link layer captures the first send for
+the designated local channel. It requires frame index zero and the
+guest side. No session or transport is started by this layer.
+
+The existing queue writer frames the captured bytes. The caller checks
+the entire emitted frame against the length and JSON produced separately
+in JavaScript. The peer build decodes the actual output with the app
+reader and checks the original reason byte for byte. This passed both
+ways for an empty reason, the sync reply, Unicode with quotes, newline
+and backslash, and 16 KiB of text forcing the writer to grow its buffer.
+Invalid UTF-8, insufficient capacity and both input and serialized
+message size limits failed without writing caller output.
+
+Patched Blood 0.0.25 release passed 100 calls including the 76 earlier
+checks. The default framing test passed all 40 checks again. The syscall
+trace showed no IP traffic. Linux x86-64 measured 350,384 bytes with
+libc.so.6 and ld-linux-x86-64.so.2. WebAssembly measured 150,666 bytes
+with no imports.
+
+Cross-building the reader alone with Android NDK r29 produced a
+293,664-byte ARM64 library. The combined build measured 302,304
+bytes and exported iroh_frame, iroh_error_frame and iroh_error_reason.
+Both required libdl.so and libc.so. Both generated headers matched
+their respective Linux versions after normalizing the include guards.
+The ELF inspection does not establish Android execution. These sizes
+cover the isolated adapters only and say nothing about the complete
+transport. QUIC, peer discovery, pairing and live activation remain
+outside this check.

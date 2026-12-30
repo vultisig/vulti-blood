@@ -20,9 +20,9 @@ cp "$here/stream-package.blood" stream/package.blood
 printf '%s\n' 'Workspace { toolchain: "0.0.25", members: ["adapter", "node", "stream"] }' >workspace.blood
 if [ "${2:-}" = --consumer ]; then
     bash "$here/../server/consumer.sh" "$root" --packages
-    cp "$here/receiver.blood" adapter/
+    cp "$here"/{receiver,sender}.blood adapter/
     sed -i '/^    deps:/a\        Dep { name: "app", source: .Path { path: "../app" }, caps: [] }' adapter/package.blood
-    sed -i 's/"iroh_frame"/"iroh_frame", "iroh_error_reason"/' adapter/package.blood
+    sed -i 's/"iroh_frame"/"iroh_frame", "iroh_error_reason", "iroh_error_frame"/' adapter/package.blood
     sed -i 's/"stream"/"stream", "app", "key_shares"/' workspace.blood
 fi
 export BLOOD_JOBS=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1

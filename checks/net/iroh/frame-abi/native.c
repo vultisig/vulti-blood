@@ -19,7 +19,9 @@ int main(int argc, char **argv) {
     (void)blood_thread_enter();
     int32_t result;
 #ifdef CHECK_CONSUMER
-    if (!strcmp(argv[1], "error")) {
+    if (!strcmp(argv[1], "send")) {
+        result = iroh_error_frame(input, n, output, capacity);
+    } else if (!strcmp(argv[1], "error")) {
         result = iroh_error_reason(input, n, output, capacity);
     } else
 #endif
