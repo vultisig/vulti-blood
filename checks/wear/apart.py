@@ -5,9 +5,11 @@
     apart.py patch IN.c OUT.c                   the program's search told where that stack and the registers are
 
 Those programs open /proc/self/maps on the stack that the call just left, and so may write over what they look for. A wrapper changes to `vb_deep`,
-calls, puts the registers down in `vb_regs` as the call left them, and changes back: nothing but the next call uses that stack. What lies there
-counts as "on the stack"; registers are said beside it, for pieces of 8 bytes, by the programs whose patterns allow it. Of two calls at once the
-second stays on its own thread's stack. TESTS ONLY.
+calls, puts the registers down in `vb_regs` as the call left them, clears the vector ones, and changes back: nothing but the next call uses that
+stack. What lies there counts as "on the stack". Registers are said beside it, for pieces of 8 bytes (residue.c: of 16), by the programs whose
+patterns allow it. They are cleared because the next C function with a variable number of arguments, sscanf in the search itself, puts them on the
+stack: a secret that a call leaves in one does get into memory, by another way than this looks for. Of two calls at once the second stays on its
+own thread's stack. TESTS ONLY.
 """
 import re, subprocess, sys
 
@@ -17,20 +19,22 @@ DEEP, ARGS = 1 << 19, 16      # words copied for a call with more arguments than
 def arm(n):
     q = "".join(f" stp q{i}, q{i + 1}, [x16, {16 * i}]\n" for i in range(0, 32, 2))
     x = "".join(f" stp x{i}, x{i + 1}, [x16, {8 * i}]\n" for i in range(0, 16, 2))
+    z = "".join(f" movi v{i}.2d, 0\n" for i in (*range(8), *range(16, 32)))
     c = "".join(f" ldr x9, [x17, {8 * i}]\n str x9, [sp, {8 * i}]\n" for i in range(ARGS))
     at = lambda s: f" adrp x16, {s}\n add x16, x16, :lo12:{s}\n"
     return (f" .globl __wrap_{n}\n .type __wrap_{n}, %function\n__wrap_{n}:\n{at('vb_busy')} mov w17, 1\n1: ldaxr w9, [x16]\n cbnz w9, 2f\n stlxr w9, w17, [x16]\n cbnz w9, 1b\n b 3f\n"
             f"2: clrex\n b __real_{n}\n3:\n{at('vb_save')} mov x17, sp\n stp x17, x30, [x16]\n{at('vb_top')} mov sp, x16\n{c}"
-            f" bl __real_{n}\n{at('vb_regs')}{q} add x16, x16, 512\n{x}{at('vb_save')} ldp x17, x30, [x16]\n mov sp, x17\n{at('vb_busy')} stlr wzr, [x16]\n ret\n")
+            f" bl __real_{n}\n{at('vb_regs')}{q}{z} add x16, x16, 512\n{x}{at('vb_save')} ldp x17, x30, [x16]\n mov sp, x17\n{at('vb_busy')} stlr wzr, [x16]\n ret\n")
 
 
 def intel(n):
     c = "".join(f" movq {8 + 8 * i}(%rsp), %r10\n movq %r10, {8 * i}(%r11)\n" for i in range(ARGS))
     v = "".join(f" movdqu %xmm{i}, {16 * i}+vb_regs(%rip)\n" for i in range(16))
+    z = "".join(f" pxor %xmm{i}, %xmm{i}\n" for i in range(16))
     g = "".join(f" movq %{r}, {512 + 8 * i}+vb_regs(%rip)\n" for i, r in enumerate("rcx rdx rsi rdi r8 r9 r10 r11".split()))
     return (f" .globl __wrap_{n}\n .type __wrap_{n}, @function\n__wrap_{n}:\n movl $1, %r10d\n xchgl %r10d, vb_busy(%rip)\n testl %r10d, %r10d\n jnz __real_{n}\n"
             f" movq %rsp, vb_save(%rip)\n leaq vb_top(%rip), %r11\n{c} movq %r11, %rsp\n"
-            f" call __real_{n}\n{v}{g} movq vb_save(%rip), %rsp\n movl $0, vb_busy(%rip)\n ret\n")
+            f" call __real_{n}\n{v}{z}{g} movq vb_save(%rip), %rsp\n movl $0, vb_busy(%rip)\n ret\n")
 
 
 if sys.argv[1] == "patch":
@@ -52,6 +56,10 @@ if sys.argv[1] == "patch":
         put('puts(all ? "" : " nothing");', """for (int k = 0; k < kinds; k++) { int c = 0; for (int i = 0; i + 8 <= 640; i++) for (int half = 0; half < 16; half += 8) { int j = 0; while (j < 8 && (vb_regs[i + j] ^ MASK) == want[k][half + j]) j++; c += j == 8; }
         if (c) printf(" {%s: %d in registers}", what[k], c); }
     puts(all ? "" : " nothing");""")
+    if "secret(s, at + i)" in s:                                                        # residue.c
+        put('printf("  %-44s %3d off the stack, %3d on it\\n", when, heap, stack);', """int q = 0;
+    for (int i = 0; i + 16 <= 512; i += 16) for (int at = 0; at + 16 <= LEN; at += 8) { int j = 0; while (j < 16 && vb_regs[i + j] == secret(s, at + j)) j++; q += j == 16; }
+    printf("  %-44s %3d off the stack, %3d on it", when, heap, stack); if (q) printf(" {%d in registers}", q); puts("");""")
     s = f"""#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
