@@ -79,7 +79,7 @@ fn opened(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, r
 fn on_road(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, real: bool) -> u8 needs { app.leave.C, app.device.Disk, app.device.Board, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, std.sys.Threads, ui_shell.keychain.Items, libtailcat.Trust, app.device.Keys, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe, app.keys_win.Cng } {
     let bell = ui_shell.bell.Bell.new()
     let called = std.sys.Env.var("COMPUTERNAME") ?? "PC"
-    let store = app.net_identity.test_store()
+    let store = ui_shell.keychain.Store { service: app.own_name.ID }
     let held = app.net_identity.read(store)
     defer held.wipe()
     let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)

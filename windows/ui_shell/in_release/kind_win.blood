@@ -6,6 +6,8 @@ namespace app
 /// What the app says its version is.
 pub fn version_said(version: str) -> str { "$version${app.build_kind.SAID}" }
 
+const STAND_INS: bool = false
+
 /// Never: the keys are Windows' own.
 fn stand_in(_folder: str) -> Option<u8> { .None }
 
