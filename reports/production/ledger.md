@@ -1,16 +1,16 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main 55191fde (2026-12-30T13:25:27+04:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main 34712ee5 (2026-12-30T09:33:22+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. ❔ nobody has shown it. A red from the reviews of 30 December was seen at `c513f7a1`; main has moved since and nobody has reviewed or rerun it.
 
-**0 green, 55 red, 113 unknown.**
+**0 green, 54 red, 114 unknown.**
 
 | Platform | F | U | I | S | T | C | P | L | M | H | R | D | E | V | Rows built / fully evidenced |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Mac | 🔴 | ❔ | ❔ | 🔴 | ❔ | ❔ | 🔴 | 🔴 | 🔴 | ❔ | 🔴 | 🔴 | ❔ | ❔ | 204 / 0 of 219 |
 | iPhone | 🔴 | ❔ | ❔ | 🔴 | 🔴 | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 6 / 0 of 201 |
-| Apple Watch | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | ❔ | ❔ | 0 / 0 of 10 |
+| Apple Watch | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | ❔ | ❔ | 0 / 0 of 10 |
 | Android | 🔴 | ❔ | ❔ | 🔴 | 🔴 | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 7 / 0 of 196 |
 | Wear | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 0 / 0 of 10 |
 | Windows | 🔴 | ❔ | ❔ | 🔴 | 🔴 | ❔ | 🔴 | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 2 / 0 of 204 |
@@ -48,7 +48,7 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 - 🔴 Mac: behaviour of v26.9 owed (rows 82, 86, 87) (`reports/ui/screens-b.md` c0194985)
 - 🔴 Mac, iPhone, Android, Windows, Linux: iroh off in every app (decision 66); iroh session 30 Dec: relay 138/138 on Linux at c1138587 on vulti-wip/review-net, direct paths not begun, unreviewed (`reports/review-2026-12-30/net.md` 6a1aaa6f)
 - 🔴 iPhone: the device app is made by text edits; it is not source on main (`reports/review-2026-12-30/apple-docs.md` 07f56fdb)
-- 🔴 Apple Watch: the new watch views are fixtures; the core watch is earlier work, unproven on a device (`reports/review-2026-12-30/apple-docs.md` 07f56fdb)
+- ❔ Apple Watch: the new watch views are fixtures; the core watch is earlier work, unproven on a device (`reports/review-2026-12-30/apple-docs.md` 07f56fdb)
 - 🔴 Android: most rows only part (reports/ledger.md) (`reports/android/ui-plan.md` f60491f4)
 - ❔ Wear: core calls run; the features row by row are part (reports/ledger.md) (`reports/wear/linux.md` 07df62ec)
 - 🔴 Windows: rows owed; see reports/ledger.md (`reports/windows/needs-windows.md` d663e17b)
@@ -162,3 +162,12 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 - wear P: `reports/production/watch-wear.md`
 - wear E: `reports/wear/release.md`
 - wear V: `reports/production/watch-wear.md`
+- watch F: `reports/production/watch-apple.md`
+- watch U: `reports/production/watch-apple.md`
+- watch I: `reports/production/watch-apple.md`
+- watch S: `reports/production/watch-apple.md`
+- watch T: `reports/production/watch-apple.md`
+- watch C: `reports/production/watch-apple.md`
+- watch P: `reports/production/watch-apple.md`
+- watch H: `reports/production/watch-apple.md`
+- watch V: `reports/production/watch-apple.md`
