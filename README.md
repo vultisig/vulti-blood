@@ -107,7 +107,9 @@ Most Vulti comparisons here use [3f6bfc16](https://github.com/vultisig/vulti/tre
 | `scripts/` | Builds and measurements across modules: `build-blood.sh`, `loc.sh`, `sizes.sh`, `broken.py`. |
 | `crypto-seam/` | The Rust cryptography as a C library, for the Blood packages that still call it. |
 | `bindgen/` | A prototype generator of Swift and Kotlin wrappers from one schema per module. |
+| `release/` | One command a platform that makes, from a clean checkout, the package the owner signs and uploads. Nothing there signs or publishes. |
 | `tools/` | One-off programs kept with their inputs (`tools/site-readers`). |
+| `apps/` | Programs of our own beside the product (`apps/vproof`). |
 
 **Words**
 
