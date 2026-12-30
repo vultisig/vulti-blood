@@ -11,7 +11,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$1"; core="$2"
-clone="${VULTI_CLONE:-/Users/dev/Dev/Vulti/vulti}"
+clone="${VULTI_CLONE:-${VULTI_REPO:-$(git -C "$(dirname "$0")" rev-parse --show-toplevel)/../vulti}}"
 src="$out/src"
 rm -rf "$src"
 mkdir -p "$src"
@@ -79,7 +79,7 @@ cut_out() {
   echo "}"
 } > "$out/gen/Core.swift"
 
-jna="${VB_PI_JNA:-/Users/dev/Dev/Vulti/vulti/bindings/kotlin-smoke/lib/jna-5.17.0.jar}"
+jna="${VB_PI_JNA:-${VULTI_REPO:-$(git -C "$(dirname "$0")" rev-parse --show-toplevel)/../vulti}/bindings/kotlin-smoke/lib/jna-5.17.0.jar}"
 kotlinc -nowarn -jvm-target 17 -include-runtime -cp "$jna" -d "$out/kotlin.jar" \
   "$kt/PasswordImport.kt" "$out/gen/Engine.kt" "$here/kotlin/ffi.kt" "$here/kotlin/Main.kt" &
 a=$!

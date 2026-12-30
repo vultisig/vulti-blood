@@ -20,4 +20,4 @@ serde_json = "1"
 # The reference before the hardening (blood/usage/HARDENING.md), for
 # tests/compat.rs: a device on the old version and a hardened one must
 # read each other's records the same.
-vulti-core-old = { package = "vulti-core", git = "file:///Users/dev/Dev/Vulti/vulti", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
+vulti-core-old = { package = "vulti-core", git = "https://github.com/vultisig/vulti", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }

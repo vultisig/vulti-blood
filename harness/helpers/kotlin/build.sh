@@ -9,7 +9,7 @@ out="$1"
 src="$out/kotlin-src"
 rm -rf "$src"
 mkdir -p "$src/gen"
-clone="${VULTI_CLONE:-/Users/dev/Dev/Vulti/vulti}"
+clone="${VULTI_CLONE:-${VULTI_REPO:-$(git -C "$(dirname "$0")" rev-parse --show-toplevel)/../vulti}}"
 engine=android/vault/src/main/java/com/vulti/engine
 agent=desktop/src/main/kotlin/com/vulti/desktop/agent
 fs=desktop/src/main/kotlin/com/vulti/desktop/core/Fs.kt

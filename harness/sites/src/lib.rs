@@ -129,7 +129,7 @@ impl Runners {
         let f = |n: &str| self.dir.join(n);
         write_texts(&f("texts"), texts);
         let clone = std::env::var("VULTI_CLONE")
-            .unwrap_or_else(|_| "/Users/dev/Dev/Vulti/vulti".into());
+            .or_else(|_| std::env::var("VULTI_REPO")).unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../vulti").into());
         let jna = std::env::var("VB_SITES_JNA")
             .unwrap_or_else(|_| format!("{clone}/bindings/kotlin-smoke/lib/jna-5.17.0.jar"));
         let mut kotlin = Command::new("java");

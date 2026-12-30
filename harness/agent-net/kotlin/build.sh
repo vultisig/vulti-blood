@@ -13,7 +13,7 @@ core="$(cd "$2" && pwd)"
 src="$out/kotlin-src"
 rm -rf "$src"
 mkdir -p "$src/gen" "$out/res"
-clone="${VULTI_CLONE:-/Users/dev/Dev/Vulti/vulti}"
+clone="${VULTI_CLONE:-${VULTI_REPO:-$(git -C "$(dirname "$0")" rev-parse --show-toplevel)/../vulti}}"
 engine=android/vault/src/main/java/com/vulti/engine
 desktop=desktop/src/main/kotlin/com/vulti/desktop
 git -C "$clone" archive "$(cat "$here/../AGENT_COMMIT")" $engine android/vault/src/rust bindings/kotlin $desktop | tar -x -C "$src"

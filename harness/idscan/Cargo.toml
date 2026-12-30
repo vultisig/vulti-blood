@@ -11,6 +11,6 @@ crate-type = ["lib", "cdylib"]
 
 [dependencies]
 # THE PIN (PORTING.md).
-vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "76ab7eabb42cf56411ba63b2a9ec10b9e59d7842" }
+vulti-core = { git = "https://github.com/vultisig/vulti", rev = "76ab7eabb42cf56411ba63b2a9ec10b9e59d7842" }
 vb-kit = { path = "../kit" }
 serde_json = "1"

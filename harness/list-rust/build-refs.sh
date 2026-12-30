@@ -8,7 +8,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$(dirname "$here")")
-REPO=${VULTI_REPO:-/Users/dev/Dev/Vulti/vulti}
+REPO=${VULTI_REPO:-$(git -C "$(dirname "$0")" rev-parse --show-toplevel)/../vulti}
 JNA=${VB_JNA:-$REPO/bindings/kotlin-smoke/lib/jna-5.17.0.jar}
 apps=${VB_APPS_COMMIT:-$(cat "$here/APPS_COMMIT")}
 R=${1:-$root/target/m-listmodel/refs-$(printf %.8s "$apps")}

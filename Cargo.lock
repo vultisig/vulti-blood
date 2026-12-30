@@ -2015,8 +2015,8 @@ dependencies = [
  "p256",
  "serde_json",
  "sha2 0.11.3",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8)",
- "vulti-ffi 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8)",
+ "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8)",
+ "vulti-ffi 0.1.0 (git+https://github.com/vultisig/vulti?rev=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8)",
  "zeroize",
 ]
 
@@ -2036,7 +2036,7 @@ dependencies = [
  "serde",
  "serde_json",
  "vb-kit",
- "vulti-ffi 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=eabe8e011b5953bd74496f5d89c9617f8c4a6a88)",
+ "vulti-ffi 0.1.0 (git+https://github.com/vultisig/vulti?rev=eabe8e011b5953bd74496f5d89c9617f8c4a6a88)",
 ]
 
 [[package]]
@@ -2046,7 +2046,7 @@ dependencies = [
  "vb-kit",
  "vc-crypto",
  "vc-kit",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=11be36880d641294fcc551c5f0a9710c4d901ddf)",
+ "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=11be36880d641294fcc551c5f0a9710c4d901ddf)",
 ]
 
 [[package]]
@@ -2078,7 +2078,7 @@ dependencies = [
  "vb-merge",
  "vc-crypto",
  "vc-kit",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8)",
+ "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8)",
 ]
 
 [[package]]
@@ -2087,8 +2087,8 @@ version = "0.0.0"
 dependencies = [
  "rand_core 0.10.1",
  "vb-kit",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=65ca4bde63a0a988f7227667aed2b6cf0ac6b8aa)",
+ "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
+ "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=65ca4bde63a0a988f7227667aed2b6cf0ac6b8aa)",
  "zeroize",
 ]
 
@@ -2097,7 +2097,7 @@ name = "vb-harness"
 version = "0.0.0"
 dependencies = [
  "serde_json",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
+ "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
  "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8)",
 ]
 
@@ -2123,7 +2123,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "vb-kit",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=fac1e20a65c6e7a2d14db4208e043deb25352c65)",
+ "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=fac1e20a65c6e7a2d14db4208e043deb25352c65)",
 ]
 
 [[package]]
@@ -2132,7 +2132,7 @@ version = "0.0.0"
 dependencies = [
  "serde_json",
  "vb-kit",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=76ab7eabb42cf56411ba63b2a9ec10b9e59d7842)",
+ "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=76ab7eabb42cf56411ba63b2a9ec10b9e59d7842)",
 ]
 
 [[package]]
@@ -2222,7 +2222,7 @@ version = "0.0.0"
 dependencies = [
  "sha2 0.10.9",
  "vb-kit",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
+ "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
  "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8)",
 ]
 
@@ -2258,7 +2258,7 @@ dependencies = [
  "vb-kit",
  "vc-crypto",
  "vc-kit",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=11be36880d641294fcc551c5f0a9710c4d901ddf)",
+ "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=11be36880d641294fcc551c5f0a9710c4d901ddf)",
 ]
 
 [[package]]
@@ -2266,9 +2266,9 @@ name = "vb-sites"
 version = "0.0.0"
 dependencies = [
  "vb-kit",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8)",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=a7ca1a97b93688b1f6fb58f0555b00f96259a6dc)",
+ "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
+ "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8)",
+ "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=a7ca1a97b93688b1f6fb58f0555b00f96259a6dc)",
 ]
 
 [[package]]
@@ -2300,7 +2300,7 @@ dependencies = [
  "vb-kit",
  "vc-crypto",
  "vc-kit",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=11be36880d641294fcc551c5f0a9710c4d901ddf)",
+ "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=11be36880d641294fcc551c5f0a9710c4d901ddf)",
 ]
 
 [[package]]
@@ -2316,7 +2316,7 @@ dependencies = [
  "rand_core 0.10.1",
  "serde_json",
  "sha2 0.10.9",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
+ "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
  "zeroize",
 ]
 
@@ -2351,7 +2351,7 @@ dependencies = [
 [[package]]
 name = "vulti-core"
 version = "0.1.0"
-source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=11be36880d641294fcc551c5f0a9710c4d901ddf#11be36880d641294fcc551c5f0a9710c4d901ddf"
+source = "git+https://github.com/vultisig/vulti?rev=11be36880d641294fcc551c5f0a9710c4d901ddf#11be36880d641294fcc551c5f0a9710c4d901ddf"
 dependencies = [
  "base32",
  "chacha20poly1305",
@@ -2378,7 +2378,7 @@ dependencies = [
 [[package]]
 name = "vulti-core"
 version = "0.1.0"
-source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf#336499a3f89d4d6bc3a84789e0e01a0dee2b19cf"
+source = "git+https://github.com/vultisig/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf#336499a3f89d4d6bc3a84789e0e01a0dee2b19cf"
 dependencies = [
  "base32",
  "chacha20poly1305",
@@ -2398,33 +2398,6 @@ dependencies = [
  "serde_json",
  "sha1 0.10.7",
  "sha2 0.10.9",
- "thiserror 1.0.69",
- "zeroize",
-]
-
-[[package]]
-name = "vulti-core"
-version = "0.1.0"
-source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8#3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8"
-dependencies = [
- "base32",
- "chacha20poly1305",
- "curve25519-dalek 5.1.0",
- "frost-ed25519",
- "getrandom 0.4.3",
- "hex",
- "hkdf 0.13.0",
- "hmac 0.13.0",
- "libcrux-ml-dsa",
- "libcrux-ml-kem",
- "p256",
- "p384",
- "psl",
- "rand_core 0.10.1",
- "serde",
- "serde_json",
- "sha1 0.11.0",
- "sha2 0.11.3",
  "thiserror 1.0.69",
  "zeroize",
 ]
@@ -2459,7 +2432,7 @@ dependencies = [
 [[package]]
 name = "vulti-core"
 version = "0.1.0"
-source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=65ca4bde63a0a988f7227667aed2b6cf0ac6b8aa#65ca4bde63a0a988f7227667aed2b6cf0ac6b8aa"
+source = "git+https://github.com/vultisig/vulti?rev=65ca4bde63a0a988f7227667aed2b6cf0ac6b8aa#65ca4bde63a0a988f7227667aed2b6cf0ac6b8aa"
 dependencies = [
  "base32",
  "chacha20poly1305",
@@ -2513,7 +2486,7 @@ dependencies = [
 [[package]]
 name = "vulti-core"
 version = "0.1.0"
-source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=76ab7eabb42cf56411ba63b2a9ec10b9e59d7842#76ab7eabb42cf56411ba63b2a9ec10b9e59d7842"
+source = "git+https://github.com/vultisig/vulti?rev=76ab7eabb42cf56411ba63b2a9ec10b9e59d7842#76ab7eabb42cf56411ba63b2a9ec10b9e59d7842"
 dependencies = [
  "base32",
  "chacha20poly1305",
@@ -2567,7 +2540,7 @@ dependencies = [
 [[package]]
 name = "vulti-core"
 version = "0.1.0"
-source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=a7ca1a97b93688b1f6fb58f0555b00f96259a6dc#a7ca1a97b93688b1f6fb58f0555b00f96259a6dc"
+source = "git+https://github.com/vultisig/vulti?rev=a7ca1a97b93688b1f6fb58f0555b00f96259a6dc#a7ca1a97b93688b1f6fb58f0555b00f96259a6dc"
 dependencies = [
  "base32",
  "chacha20poly1305",
@@ -2594,7 +2567,7 @@ dependencies = [
 [[package]]
 name = "vulti-core"
 version = "0.1.0"
-source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=eabe8e011b5953bd74496f5d89c9617f8c4a6a88#eabe8e011b5953bd74496f5d89c9617f8c4a6a88"
+source = "git+https://github.com/vultisig/vulti?rev=eabe8e011b5953bd74496f5d89c9617f8c4a6a88#eabe8e011b5953bd74496f5d89c9617f8c4a6a88"
 dependencies = [
  "base32",
  "chacha20poly1305",
@@ -2621,7 +2594,7 @@ dependencies = [
 [[package]]
 name = "vulti-core"
 version = "0.1.0"
-source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=fac1e20a65c6e7a2d14db4208e043deb25352c65#fac1e20a65c6e7a2d14db4208e043deb25352c65"
+source = "git+https://github.com/vultisig/vulti?rev=fac1e20a65c6e7a2d14db4208e043deb25352c65#fac1e20a65c6e7a2d14db4208e043deb25352c65"
 dependencies = [
  "base32",
  "chacha20poly1305",
@@ -2648,7 +2621,7 @@ dependencies = [
 [[package]]
 name = "vulti-ffi"
 version = "0.1.0"
-source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8#3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8"
+source = "git+https://github.com/vultisig/vulti?rev=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8#3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8"
 dependencies = [
  "p256",
  "p384",
@@ -2657,14 +2630,14 @@ dependencies = [
  "serde_json",
  "thiserror 1.0.69",
  "uniffi",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8)",
+ "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8)",
  "zeroize",
 ]
 
 [[package]]
 name = "vulti-ffi"
 version = "0.1.0"
-source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=eabe8e011b5953bd74496f5d89c9617f8c4a6a88#eabe8e011b5953bd74496f5d89c9617f8c4a6a88"
+source = "git+https://github.com/vultisig/vulti?rev=eabe8e011b5953bd74496f5d89c9617f8c4a6a88#eabe8e011b5953bd74496f5d89c9617f8c4a6a88"
 dependencies = [
  "p256",
  "p384",
@@ -2673,7 +2646,7 @@ dependencies = [
  "serde_json",
  "thiserror 1.0.69",
  "uniffi",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=eabe8e011b5953bd74496f5d89c9617f8c4a6a88)",
+ "vulti-core 0.1.0 (git+https://github.com/vultisig/vulti?rev=eabe8e011b5953bd74496f5d89c9617f8c4a6a88)",
  "zeroize",
 ]
 

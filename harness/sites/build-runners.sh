@@ -13,7 +13,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 out="$1"; core="$2"; released="${3:-}"
 commit="$here/APPS_COMMIT"; main=Main.kt; flag=()
 if [ -n "$released" ]; then commit="$here/RELEASED_COMMIT"; main=Released.kt; flag=(-D RELEASED); fi
-clone="${VULTI_CLONE:-/Users/dev/Dev/Vulti/vulti}"
+clone="${VULTI_CLONE:-${VULTI_REPO:-$(git -C "$(dirname "$0")" rev-parse --show-toplevel)/../vulti}}"
 src="$out/src"
 rm -rf "$src"
 mkdir -p "$src" "$out/gen"

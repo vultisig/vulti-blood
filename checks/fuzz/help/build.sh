@@ -28,7 +28,6 @@ pub fn fz_member(key: [u8], b: [u8], mut out: [u64]) -> i32 {
 P
 (cd "$stage/help_fuzz" && blood build help_fuzz --release --emit staticlib --rt-prefix fzr -o "$out/help-relay.a") > "$out/help.log" 2>&1 || { tail -20 "$out/help.log"; exit 1; }
 (cd "$stage/agent" && blood build agent --release --emit staticlib -o "$out/help-agent.a") >> "$out/help.log" 2>&1 || { tail -20 "$out/help.log"; exit 1; }
-CARGO_NET_GIT_FETCH_WITH_CLI=true GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.https://github.com/vultisig/vulti.insteadOf" GIT_CONFIG_VALUE_0="file:///Users/dev/Dev/Vulti/vulti" \
     CARGO_TARGET_DIR=$root/target/fuzz-help cargo build --release --manifest-path "$here/Cargo.toml" > "$out/help-rust.log" 2>&1 || { grep -A8 '^error' "$out/help-rust.log"; exit 1; }
 clang++ -fsanitize=fuzzer "$root/target/fuzz-help/release/libvb_fuzz_help.a" "$out/help-agent.a" "$out/help-relay.a" -o "$out/help" -lm -lpthread -ldl
 echo "built $out/help"

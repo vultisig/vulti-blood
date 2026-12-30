@@ -14,8 +14,8 @@ path = "src/bin/compare.rs"
 
 [dependencies]
 # What the original's core is built from (kotlin/build.sh): the same functions.
-vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
-vulti-ffi = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
+vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
+vulti-ffi = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
 p256 = { version = "=0.14.0", features = ["ecdsa", "pkcs8"] }
 sha2 = "0.11"
 getrandom = "0.4"
