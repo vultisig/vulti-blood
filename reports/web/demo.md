@@ -6,7 +6,36 @@ Open `web-demo/page/` from any web server (not as a file). **Is it the latest?**
 
 Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`, `picture-hiding.png`, `three-second-code.png`, `three-login-on-all.png`, `files-carry.png`, `agent-filled.png`, `autofill-passkey.png`, `ssh-two.png`, `small-phone-2.png`, `shelf.png`, `shelf-small.png`, `two-vaults.png`. `picture-hiding`, `small-phone-2`, `shelf` and `shelf-small` are of December 27 and show the app's older look.
 
-**Built from** main at `7d3c5bb1` (the app) and the toolkit at `e83a66ea`, by Blood 0.0.23. No patch of the app is in it. **All 221 features of the released Mac app are in the table at the end:** what works, what is a named stand-in, what a page cannot do.
+**Built from** main at `ad9ec761` (the app) and the toolkit at `e83a66ea`, by Blood 0.0.23. No patch of the app is in it. **All 221 features of the released Mac app are in the table at the end:** what works, what is a named stand-in, what a page cannot do.
+
+## The app's own page (decision 79)
+
+`web-demo/page/app.html`: the real app (`blood/ui_app` over the Blood core) fills the page as one device. A phone, and a second one, are put beside it only when somebody asks for them. The warning "An experiment, for test vaults only: do not put real passwords here" stands at the top all the time.
+
+**What is kept.** After each write the device's files and the bytes its keys are made of go into the browser's IndexedDB (`vd_keep`, `kept.blood`; `keep.js`), sealed with AES-GCM under a key the browser makes and gives to no script (`extractable: false`). **The browser stores that key unsealed beside it:** in Chromium its bytes can be read in the profile's files (seen by the secure session), so a copied profile gives the key, and with it these files and the device's keys. The vaults' files are sealed by the app inside that. When the page is loaded again the vault is there, locked, and opens with its key as before. What does not decrypt is not written over: the page says so. One tab at a time (`navigator.locks`). "Delete everything" empties it.
+**What that is not:** a Mac keeps the device's keys in its Secure Enclave; here whoever can use the browser, or copy its profile, has them, and a script of the same address could use them. No cryptographer has looked at this either. Clearing the browser's data deletes the vault.
+
+| What a browser cannot do | Here |
+|---|---|
+| Pair with real devices, Bluetooth, the network, sync | absent. The phones on the page are the same app and talk inside the page alone |
+| Touch ID, Secure Enclave | STAND-IN: the check always says yes; keys as above |
+| AutoFill, the browser extension, ssh agent, AI agents, menu bar, Quick Look | absent; Settings shows some of them and they have nothing to work with. The page with all the stand-ins (`index.html`) still has them |
+| Camera | a code is read from a picture, or off the other device on the page |
+| Breached passwords | STAND-IN: a list of 20. Text in photos: only the page's own examples |
+| Saving a file | the browser's download. Where the page lies inside another (an artifact) that one asks first, and takes known kinds of files only: the backup goes there in a ZIP (`zip.js`), and is taken back as it is or in the ZIP |
+
+**What is published:** `python3 web-demo/out.py <folder>`: `app.html` as `index.html`, without its own content policy (the host sends one and adds a script of its own), and the languages as JSON. Everything else is `page/`'s, byte for byte.
+
+**Checked, on the published files** (`PAGE=<folder> APP=1 node web-demo/test.cjs`, Chromium 159, headless, Linux; app `ad9ec761`, module 9,216,130 bytes, SHA-256 `ad823770d89c7b154b86e0d912f2805ef5d1af9f5b4075fe058955d6b1668203`): **515 checks in 33 walks, and 21 in the walk with one device (`KEYS=only`), 0 bad**, after mends of the walks alone.
+- `stays`: login, 2FA code, card, note and file made on two devices, the page loaded again, all there after an unlock; two vaults, loaded again; what lies in the browser is sealed, no word of it to be read; everything deleted; a second tab refused; resized while it starts.
+- `kept`: one device and its two keys, no phone at all: both keys saved, loaded again, opened by each as a file, a backup, everything deleted, had back from the backup (in its ZIP) and the keys, loaded again.
+- In the host's own viewer, run on this machine: starts, a vault with a login, a backup offered for download, loaded again, unlocked; no error. That viewer found a real fault that nothing else had: a frame resized while the page starts stopped the app. Mended.
+- Not tried: the page as the owner sees it on claude.ai, a person's hand, Safari, Firefox and phones with this page. 13 walks do not apply, since they press what this page does not have (AutoFill, extension, agents, ssh, the system's buttons, watch, guide).
+
+**For a host of our own** (`python3 web-demo/out.py --host <folder>`; decision 79: none is chosen). The same page and module, with a manifest, icons and a service worker (`web-demo/host/`): it installs as an app and opens without a network. The worker holds exactly the page's own files and asks for nothing else; it takes a build whole or not at all, and a newer one only when no page of the old one is open. An artifact's host refuses service workers, so there it does not install.
+`node web-demo/host.cjs <folder> <folder of a newer build>`: Chromium 159: 14 checks, Firefox 162.0.2: 13, 0 bad: opened once, the tab closed, the server stopped, opened again, the vault unlocked with its login, another language, a newer build taken with the vault as it was, no request but to its own host. Chromium names nothing that keeps it from installing; **nobody has installed it**. Not tried: Safari, a phone, https.
+
+It is an artifact on claude.ai, private to its owner, who alone can share it. Not on GitHub Pages.
 
 ## What changed on December 30
 
@@ -136,9 +165,9 @@ It refused nothing else of what was asked for.
 
 ## Checked
 
-`web-demo/test.cjs`, Chromium 159, headless, on Linux, the committed module: **736 checks in 45 walks, 0 bad** (each by `ONLY=<name>`, two at a time, one pass); `KEYS=only` 71 more, `LONG=only` 23, `drops.cjs` 383 of 383, `signs.cjs`, `triangles.cjs`, `menu.cjs`, `fit.cjs`: 0 bad, all on this module. The walk `again` (a vault, a login, lock, unlock, find it, load the page again) came after it: 13, 0 bad.
+`web-demo/test.cjs`, Chromium 159, headless, on Linux, the committed module: the page with all devices (`index.html`), app `ad9ec761`: **736 checks in 45 walks, 0 bad** (each by `ONLY=<name>`, two at a time; `help` checked a moment too early once, mended and run again); `KEYS=only` 71 more, `LONG=only` 23, `drops.cjs` 383 of 383, `signs.cjs`, `triangles.cjs`, `menu.cjs`, `fit.cjs`: 0 bad. After that the page's script got one line more (a frame folded away), and `stays`, `logins`, `help`, `hand`, `fit` ran again.
 
-**In Mozilla's own Firefox 162.0.2** (`archive.mozilla.org`, linux-x86_64, SHA-256 `3d49013a713e8b3d17782bfc691fc1990f8a29b95c6548b6916b9c7a15106a31`, as in its `SHA256SUMS`), headless, the same module: **708 checks in 44 walks, 0 bad** (`BROWSER=firefox CHANNEL=moz-firefox BROWSER_PATH=<firefox>`); 8 of the walks only after the tests were mended for Playwright's driver, none after a change of the page. What that driver cannot do there: drop what it drags (on any page), press the Menu key, take pictures under the page's policy; so a drag from the shelf, `finger`, `guide-phone`, the picture keys and `drops.cjs` are **not tried in Firefox**. It also freezes the page's worker now and then as it attaches; a Firefox that nothing drives was ready 200 times of 200 (`plain.cjs`).
+**In Mozilla's own Firefox 162.0.2** (`archive.mozilla.org`, linux-x86_64, SHA-256 `3d49013a713e8b3d17782bfc691fc1990f8a29b95c6548b6916b9c7a15106a31`, as in its `SHA256SUMS`), headless, the module of app `7d3c5bb1`, before the app's own page was made: **708 checks in 44 walks, 0 bad** (`BROWSER=firefox CHANNEL=moz-firefox BROWSER_PATH=<firefox>`); 8 of the walks only after the tests were mended for Playwright's driver, none after a change of the page. What that driver cannot do there: drop what it drags (on any page), press the Menu key, take pictures under the page's policy; so a drag from the shelf, `finger`, `guide-phone`, the picture keys and `drops.cjs` are **not tried in Firefox**. It also freezes the page's worker now and then as it attaches; a Firefox that nothing drives was ready 200 times of 200 (`plain.cjs`).
 
 The features one after another are `web-demo/around.cjs`; which walk shows what is in the table at the end. The visits, beside those of "Every way to a vault":
 
@@ -159,7 +188,7 @@ xchacha and p256 alone, in node and Chromium: 74 checks each, 0 wrong.
 
 | | |
 |---|---|
-| `demo.wasm` | **9,181,105 bytes; 3,678,971 with gzip, 2,552,182 with brotli** (8,803,086 on December 27) |
+| `demo.wasm` | **9,216,130 bytes (the two before it: 9,181,105, or 2,552,182 with brotli)** (8,803,086 on December 27) |
 | `hide.wasm` | 466,084; 172,260; 134,959 |
 | the eleven languages, one pack | 219,898, packed already; 33 texts more that the released app lacks |
 | the whole page | 10,153,905 bytes; 4.15 MB with gzip, about 2.98 MB with brotli |
