@@ -5,37 +5,45 @@
 **What ran on a real Windows, and what did not: `needs-windows.md`.** The core's cases, the app's scripts, the installer and the toolkit's test have, on GitHub's runner. All else below was seen under Wine alone. This machine is Linux. "Under Wine" means Wine 9.0 from Ubuntu, which is another program's idea of Windows: it says that our code links, starts and calls what it should; it says nothing about Windows Hello, a TPM, the clipboard history, real drawing or speed. What needs a real machine: `needs-windows.md`.
 The released app says the same of itself: "nothing in platform/windows has run on Windows yet" (`WindowsPlatform.kt`), and its checklist for a real machine (`desktop/PLATFORM-TESTING.md`) has no results in it.
 
-## Stopped on 2026-12-28; goes on on Wednesday, 30 December
+## Now, 2026-12-30
 
-Run 52204769884, commit `0dd370c0`, on `windows-2025` (x64) and `windows-11-arm` (arm64). It ended red.
+Branch `vulti-wip/windows-production`, built with 0.0.23. Run 52728814827 on `windows-2025` (x64), every step but the core's cases and the speed: **green, for the first time whole.**
 
-| | x64 | arm64 |
-|---|---|---|
-| Keys (calls, port), helpers' door 27, accounts 23, pictures and PDF 17, app's scripts, installer, browsers 14, dumps, window step | pass | pass |
-| The core's cases against the Rust | 3,560,991, 706,267 damaged, **0 traps, 0 wrong** | the same |
-| The core's speed beside the Rust, 89 rows | faster in 82, middle 0.55 | faster in 84, middle 0.46 |
-| The toolkit's own test | 14 groups of 14 | **no word in five minutes, then ended**: not looked into |
-| A page of the web | **fails**: neither our program (12029) nor curl reached the test's own server, so nothing is shown about ours | the same |
-| A login filled by the app itself | **never began**: no firewall rule could be made, and without one the app is not started | the same |
-| A disk that never answers | **12 checks good, 7 bad** | the same 7 |
+| | x64 |
+|---|---|
+| Keys, and the port of them with the relay's identity | 27; 33 |
+| Helpers' door; accounts of one PC; pictures and PDF; a page of the web | 27; 23; 17; 16 |
+| App scripts | 489 lines, 0 bad |
+| Installer; browsers | 37; 14 |
+| **A login filled by the app itself**, Chrome and Edge | 8 of 8: the fields are filled, another site gets none, without the app nothing |
+| **A disk that never answers** | 19 of 19 |
+| No dump: three faults of a test program, and `vulti.exe` and both helpers struck while they run | none; each control leaves one |
+| The toolkit's own test | 14 of 14 |
 
-**What x86-64-v2 costs** (the same machine and run, v2 beside v3): 1.06 in the middle row; at worst 2.5 for typing in the search field, 1.75 for a session's large frames, about 1.5 for opening and sealing a slot. Against the Rust: v3 is faster in 84 rows, middle 0.44.
+arm64: ARMNOTE The core's cases (3,560,991, 0 wrong) and the speed are of the morning's `c513f7a1`: `reports/review-2026-12-30/windows.md`.
 
-**Open, and it may be a real fault:** with `roster.json` held, the app did not lock and did not end: the password was still in memory after 107 seconds. With `main.log` and the slots held it was gone after 14. No half-made file was there for the roster or the slots, so the call that waits is perhaps not the replacing one but an opening, on the window's own thread. Not known yet.
+What was wrong and is mended there:
+- **The app that a person starts never opened its doors**: it took its own folder for empty (`std.path.parent` knows `/` alone), so its helpers for missing. AutoFill and the agents' tools reached
+  nothing. No check had started the app that way.
+- Who this device is on the relay lay in an open file; it is sealed for the Windows account, and an open one is taken in.
+- The helpers had no answer to a fault, and passed a trap's words on to whoever keeps standard error.
+- A save that was given up before it wrote anything was not told at the next start.
+- A picture that was forgotten stopped Paste on the Scan page.
+
+**Blood 0.0.27** (compiler `907a2307`, toolkit `75d21a8f`): the toolkit's 18 groups pass on real x64, and on arm64 all but the drops, for which that machine has no pointer. The core builds
+(16.7 MB, 19.8 with 0.0.23); its cases have not run. The app does not build: the shared screens' `origin.patch` fits that toolkit no more, and they have not been moved to it yet.
 
 Next, in this order:
-1. The held `roster.json`; then never.sh's own expectations.
-2. web.sh's server and fill.sh's firewall rule; the toolkit's test on arm64.
-3. **The patch for the shared screens** (`windows/ui_shell/patches/`): Join, Paste on the Scan page, Take Photo, Ctrl+N, L and comma, for Linux and Windows. 571 of 571 of the app's fast tests pass with it, and 14 broken copies of 14 are caught. The Windows build applies it already. It waits for a turn of screens A.
-4. Written after that run, built, **and run nowhere**: the Windows half of Join, Paste and Take Photo; choosing several photos.
-5. Search at v2: whether its cost is felt, or a second build for newer PCs is worth it.
-6. The released app's store (decision 67), once `core/homes.blood` is on main.
+1. The app on 0.0.27, once the shared screens are.
+2. The released app's store, behind its switch (decision 74): the shared layer is the upgrade session's; the sealed secrets and the key names are to be written here.
+3. A real PC: `on-a-pc.md`. The app's own speed beside the released one with it.
+4. An MSI: the released app has one beside its EXE; ours is the EXE alone. For the coordinator.
 
 ## Where it stands
 
 | | |
 |---|---|
-| The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | **links**, the screens unchanged; 15.2 MB, not yet made small |
+| The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. Nearly all of the growth is the shared app: `reports/review-2026-12-30/windows.md` |
 | The app's own scripts without a window (`walk.sh`), under Wine | **489 lines went well, 0 did not** |
 | The window under Wine | **drawn**, by Direct3D 12 and DirectWrite, and driven by clicks and keys: first page, scan, passphrase and name typed into secret fields, the vault's list. `screens/` |
 | The core's cases against the Rust, under Wine | **3,559,236 cases, 0 wrong, 0 traps**: `core.md` |
@@ -45,16 +53,16 @@ Next, in this order:
 | Copying a password | by the toolkit. **Seen under Wine:** another program reads the password with the three marks beside it, and nothing once the app is closed. That it goes after its time: the toolkit's own test, not seen in the app |
 | Files dropped on the window | **seen under Wine**: a file and a folder dragged by OLE from another program; the folder came into the vault with the one inside it (`screens/dropped-wine.png`). An unlocked vault and its files' list alone; the other screens that take a drop were not tried |
 | The daily reminder | the tray message, once a day after 10:00. **When it shows: 120,000 made-up times in six time zones as the released app's own `Reminder.kt`, 0 wrong; 6 broken copies of 6 caught** (`checks/windows/reminder.sh`). Seen under Wine from the app itself (`screens/reminder-wine.png`), and in a program of its own that a click on the message brings the window back. |
-| The helpers' door, and the helpers for browsers and agents | **on a real Windows, 27 checks of 27** (`checks/windows/door.sh`), by themselves and not yet with the app's window or a real browser: the browser's and the agents' helper are heard, another program and one of the same name elsewhere are not; a browser under Program Files is known by the pipe it made, one in the account's folder is not; 1 MiB and more; 80 strangers; 20 at once. In the installer |
+| The helpers' door, and the helpers for browsers and agents | **on a real Windows, 27 checks of 27** (`checks/windows/door.sh`), by themselves; with the app and real browsers in `fill.sh`: the browser's and the agents' helper are heard, another program and one of the same name elsewhere are not; a browser under Program Files is known by the pipe it made, one in the account's folder is not; 1 MiB and more; 80 strangers; 20 at once. In the installer |
 | The browsers: the extension's folders, the manifests, the registry; which are here, their extensions page | **on a real Windows (run 52189459499), 14 checks of 14** (`checks/windows/browsers.sh`): real Chrome, Edge and Firefox each loaded the extension, and its word on a page with a password field came to the app's socket as a browser's. The app behind the socket was a test's, not the window. Opening the extensions page, and Brave and Vivaldi, were not tried: neither is there |
 | Accounts of one PC that share | **on a real Windows, 23 checks of 23, with two real accounts** (`checks/windows/accounts.sh`): `accounts_win.blood`, `c/shared.c`. The folder is the experiment's own (`C:\Users\Public\Vulti Blood Screens`), its rights are the released app's; who owns a file is asked of the opened file, no link on the way is followed, and neither the app nor the commands of Windows let one account change, rename or remove what is another's. The vault's owner makes its inbox, so that they may take the saves away. The screens over it were not driven by two accounts |
 | Pictures, codes in photos, a PDF's page | by Windows' own codecs and PDF reader, the codes by the ZXing port: `pictures_win.blood`, `hands_win.blood`, `c/pictures.c`; `checks/windows/pictures.sh`, **17 of 17 on a real Windows, x64 and arm64**. A key hidden in a picture is found again in the JPEG and the PNG that Windows writes. No reader of words: a card's photo is not read, as in the released app |
-| Help pages, the breach check | WinHTTP: https alone, no cookie, nothing kept, no longer than a minute; `checks/windows/web.sh` is to ask a server on the same machine, **and has not yet reached it** |
+| Help pages, the breach check | WinHTTP: https alone, no cookie, nothing kept, no longer than a minute; `checks/windows/web.sh` is to ask a server on the same machine, **16 of 16 on a real Windows** |
 | Camera | Media Foundation, `camera_win.blood`, `c/camera.c`; its picture is a surface of the toolkit's. **Seen under Wine with a picture played to it** (with test keys alone): the live view, mirrored, and a code read from it by the app. **No real camera was ever opened** |
 | Wi-Fi Join | the calls and the network's profile, `wifi_win.blood`, `c/wifi.c`: the released app's own profile for 20,000 made-up networks, 0 wrong, 3 broken copies of 3 caught. **No adapter was ever asked.** The button is a patch for the shared screens |
-| A disk that never answers | the shared screens' answer to it is in `real_app.blood`; `checks/windows/never.sh` holds a save's file by an oplock. **It fails in part**: see above |
+| A disk that never answers | the shared screens' answer to it is in `real_app.blood`; `checks/windows/never.sh` holds a save's file by an oplock. 19 checks of 19 on a real Windows |
 | Any PC | Blood builds for processors with AVX2 by itself; many cheaper PCs have none, and the released app runs there. Built for x86-64-v2 since 2026-12-28, and the build stops if an AVX instruction is in the app or a helper |
-| Installer, by NSIS, 5.5 MB, unsigned | `windows/pkg/`; 33 checks of 33, under Wine and on a real Windows: on, over itself, over an older one, off, the vault's folder untouched; it does not replace an app that runs |
+| Installer, by NSIS, 7.6 MB, unsigned | `windows/pkg/`; 37 checks of 37 on a real Windows, 40 under Wine with the released app's files beside it: on, over itself, over an older one, off, the vault's folder untouched; it does not replace an app that runs |
 | arm64 | the app, the helpers, the installer and all checks link and **ran on GitHub's `windows-11-arm`**: all but what is named above |
 
 ## The bar: the released Windows app against the 221 rows
