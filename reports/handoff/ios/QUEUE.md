@@ -247,6 +247,16 @@ are as 4bccc3d4 left them. Please build simulator and device from this branch, r
 70a55b4f (the only intended difference: `release/names.py` is one function, `own_name.blood` holds the names).
 Still not on the owner's phone until "names ready".
 
+**23, once more (2026-12-30): no test build meets the installed app by default.** `vulti-wip/names-on-main` is
+at 0dc2ad9e. A device build (`ios/ui_shell/build.sh device`, `ios/lab/project.sh`, `ios/ext`) no longer gets the
+installed app's names by being for a phone: it must be `VB_KIND=release`, or say `VB_OVER_INSTALLED=yes`, which
+may be set ONLY when a queue entry says the owner asked for a build over the installed app; without it
+`check-device.sh` stops the build with a line saying so. The simulator's build has the trial names
+(`org.vulti.blood.screens`): check that `ios/ext` and `ios/lab`'s plists and entitlements follow the workspace's
+names in the simulator, and that 4bccc3d4's `test-update.py` and `check-package.py` still pass when the switch is
+set. A trial on a real phone needs an app id `org.vulti.blood.screens` with its extensions and group and a
+profile in the owner's team: the owner's yes; until then device test builds are simulator only.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
