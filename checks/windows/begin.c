@@ -40,7 +40,7 @@ int main(int n, char **a) {
         if (c0 < 0 && now() - t0 >= 8000) c0 = busy(job);
         BitBlt(m, 0, 0, w, h, s, 0, 0, SRCCOPY); GdiFlush(); double t = now(); int k = 0;
         for (int y = 0; y < h; y += 4) for (int x = 0; x < w; x += 4) { const unsigned char *q = (unsigned char *)bits + 4 * ((size_t)y * w + x); int R = q[2], G = q[1], B = q[0];
-            if (r < 0 ? R > 150 && G < 40 && B < 70 : abs(R - r) < 6 && abs(G - g) < 6 && abs(B - b) < 6) k++; }
+            if (r < 0 ? R > 150 && G < 90 && B < 100 && R - G > 110 : abs(R - r) < 6 && abs(G - g) < 6 && abs(B - b) < 6) k++; }
         if (k > 100) { shown = t - t0; break; }
         Sleep(5);
     }

@@ -164,6 +164,8 @@ fn load(n: Names, which: str, name: str, signing: bool, make: bool) -> Got needs
 /// The three of them.
 fn whole(n: Names, vault_here: bool) -> Result<Whole, app.device.Loaded> needs { std.sys.Fs, std.os.Libc, Cng, key_shares.Vc } {
     let missing: Vec<str> = []
+    // By the quick key a vault's slot is found: where a vault is and the key is not, none is made, for no name would find the vault with a new one.
+    if vault_here { match move load(n, DEVICE_STORE, n.device, false, false) { .Key { k } => Cng.end(k.key, 0), .Missing => missing.push(app.device.QUICK_LOST.clone()), .Silent { status } => return .Err(.Unavailable { status }) } }
     let seed = std.Vec.zeroed_u8(0)
     defer seed.zeroize()
     match move unsealed(n.folder, SEED) { .There { b } => { let x = move b; if x.len() == 32 { seed = x.clone() }; x.zeroize(); if seed.is_empty() { return .Err(.Unavailable { status: 4 }) } }, .Missing => missing.push(SEED.clone()), .Broken => return .Err(.Unavailable { status: 5 }) }
@@ -180,7 +182,7 @@ fn whole(n: Names, vault_here: bool) -> Result<Whole, app.device.Loaded> needs {
         match move load(n, IDENTITY_STORE, n.identity, true, true) { .Key { k } => own = .Some(move k), .Missing => (), .Silent { status } => return .Err(.Unavailable { status }) }
     }
     let .Some(o) = move own else { return .Err(.Unavailable { status: 8 }) }
-    let quick: Kept = match move load(n, DEVICE_STORE, n.device, false, true) {
+    let quick: Kept = match move load(n, DEVICE_STORE, n.device, false, !vault_here) {
         .Key { k } => move k
         .Missing => { Cng.end(o.key, 0); return .Err(.Unavailable { status: 9 }) }
         .Silent { status } => { Cng.end(o.key, 0); return .Err(.Unavailable { status }) }
