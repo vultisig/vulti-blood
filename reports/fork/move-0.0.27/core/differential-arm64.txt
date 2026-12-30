@@ -1,0 +1,30 @@
+reports/fork/move-0.0.27/core/arm64-diff.sh, seed 1: the library for aarch64-unknown-linux-gnu under qemu-aarch64 8.2.2, the Rust's answers from the x86-64 case program (vulti 3f6bfc16). 2026-12-30
+compiler vulti/all-0.0.27 907a23072, blood 0.0.27 (#df019716); vulti-blood 9c4ad59d
+own:   built 335 functions, 13879832 bytes, sha256 e39885434534c3bd
+clang: built 335 functions, 14113976 bytes, sha256 96e7b53c9706bbdd
+
+part                own      clang  traps+wrong (both)
+activity          16839      16839  0
+codes             30104      30104  0
+cosign           102646     102646  0
+emergency         58865      58865  0
+entries          120116     120116  0
+files            282500     282500  0
+folders           70400      70400  0
+hold               6638       6638  0
+imports          124674     124674  0
+items            226116     226116  0
+key               65525      65525  0
+list              25639      25639  0
+log               42414      42414  0
+opening           24837      24837  0
+pairing           42077      42077  0
+passkeys           6409       6409  0
+pictures           1684       1684  0
+quick             40480      40480  0
+reconcile         22977      22977  0
+sessions          43956      43956  0
+sharing           66971      66971  0
+slice            261219     261219  0
+slots             25764      25764  0
+ssh               71968      71968  0
