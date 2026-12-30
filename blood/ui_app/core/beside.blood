@@ -92,8 +92,6 @@ pub fn note_seen(s: app.stored.Stored, now: u64) needs { app.device.Disk } {
     // The vault's addresses. (Those learned while it was locked are in it since the unlock.)
     for k in ["tcs", "tcs_at"] { for o in s.others { if o.0 == k && o.1 != "{}" { m.set(k, std.bytes.of_str(o.1)) } } }
     m.set_num("seen", now)
-    // For the locked screen, which cannot read the slot.
-    if s.picture_only() { m.set_num(PICTURE_ONLY, 1) }
     app.device.Disk.alone(ROSTER) {
         if kept() is .Some(old) {
             for k in ["have", "from", "members", "codeLogins", "cosigners", "cosign_parts", "cosign_codes", "cosign_used"] { if old.raw(k) is .Some(v) { m.set(k, v) } }
@@ -105,14 +103,9 @@ pub fn note_seen(s: app.stored.Stored, now: u64) needs { app.device.Disk } {
     app.device.Disk.alone(app.relay.OWN_USES) { app.device.Disk.remove(app.relay.OWN_USES) }
 }
 
-/// In the roster: the main vault is on this device alone and has no code. Not a secret, and an older version passes over it.
-const PICTURE_ONLY: str = "picture_only"
-/// Whether the main vault may be opened with a code: said of every one that is not known to have none.
-pub fn main_has_code() -> bool needs { app.device.Disk } { if kept() is .Some(m) { number(m, PICTURE_ONLY) != 1 } else { true } }
-
 /// The files of a main vault that is not it any more (`clearSyncFiles`).
 pub fn clear() needs { app.device.Disk } {
-    for f in ["main/help-done.json", ROSTER, LOG, INBOX_LOG, PACKAGE, PACKAGE_OF, NEWS, app.inbox.PEERS, app.relay.FILE, app.relay.TOLD, app.relay.OWN_USES, app.boxes.FILE, app.lockbox.BOX] { app.device.Disk.remove(f) }
+    for f in ["main/help-done.json", ROSTER, LOG, INBOX_LOG, PACKAGE, PACKAGE_OF, NEWS, app.stored.PICTURE_ONLY, app.inbox.PEERS, app.relay.FILE, app.relay.TOLD, app.relay.OWN_USES, app.boxes.FILE, app.lockbox.BOX] { app.device.Disk.remove(f) }
 }
 
 /// A vault that is new here holds nothing yet: said so, the other devices send it what it lacks (`keepEmptyLogCopy`).

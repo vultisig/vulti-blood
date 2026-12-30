@@ -23,7 +23,12 @@ fn lost(name: str, old: bool) -> Lost needs { std.tasks.Tasks, app.device.Disk, 
     let o = a.commit(T0)?
     let picture = mac.emergency.read_back_for_tests(a.picture)?
     a.end()
-    if old { o.stored.others.retain { x => x.0 != "alone" } }
+    if old {
+        // As one of today's: no box in either slot, and no file.
+        o.stored.others.retain { x => x.0 != "alone" }
+        drop_box("some other name")?
+        app.device.Disk.remove(app.stored.PICTURE_ONLY)
+    }
     assert o.stored.picture_only() == !old
     o.save_all([app.core_tests.login("amber.example", "ada", "Test-1!amber lamp", "", T0 + 1)?, app.core_tests.login("copper.example", "bob", "other pass 99", "", T0 + 2)?], T0 + 3)?
     let m = app.backup.make(o, true, T0 + 10)?
@@ -33,10 +38,48 @@ fn lost(name: str, old: bool) -> Lost needs { std.tasks.Tasks, app.device.Disk, 
     // The decoy, which any other name opens.
     let d = opened("some other name", picture, T0 + 11)?
     assert d.stored.decoy
-    if old { d.stored.others.retain { x => x.0 != "alone" } }
+    assert d.stored.picture_only() == !old
     let c = app.backup.make(d, true, T0 + 10)?
     d.end()
     Lost { backup: m.data, decoy: c.data, picture, code }
+}
+
+fn marked() -> bool needs { app.device.Disk } { let (a, b) = (app.device.Disk.read(app.stored.PICTURE_ONLY), app.device.Disk.read(app.stored.MAIN)); a.is_some() && a == b }
+
+/// The slot written again by a build that does not know the box.
+fn drop_box(name: str) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let g = app.stored.find(name)?
+    let .Some(v) = move g.vault else { fail app.call.Fault { tag: app.call.OTHER, why: "no vault" } }
+    defer v.end()
+    v.others.retain { x => x.0 != "alone" }
+    v.save()?
+}
+
+fn backup_of(name: str, key: u64, now: u64) -> Vec<u8> needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let o = opened(name, key, now)?
+    defer o.end()
+    app.backup.make(o, false, now + 1)?.data
+}
+/// Why there is none; "" if there is.
+fn no_backup(name: str, key: u64, now: u64) -> str needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } { try { let _ = backup_of(name, key, now)?; "" } catch { e => e.why } }
+
+/// "Make a new key" of the vault, as the screens do it: the new picture's key.
+fn new_key(old: u64, now: u64) -> u64 needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let g = app.stored.find(NAME)?
+    let .Some(v) = move g.vault else { fail app.call.Fault { tag: app.call.OTHER, why: "no vault" } }
+    defer v.end()
+    let share = app.call.made(|mut out| mac.emergency.vb_mac_emergency_key_share_for(old, v.share, mut out))?
+    defer app.call.end(share)
+    let m = app.renew.reshare(v.share, share)?
+    defer m.end()
+    v.new_keys_boxed(app.stored.copy_share(m.share)?, v.roster.clone(), [], false, m.sealed_code, now)?
+    mac.emergency.read_back_for_tests(m.picture)?
+}
+fn new_key_in_decoy(now: u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let g = app.stored.find("some other name")?
+    let .Some(v) = move g.vault else { fail app.call.Fault { tag: app.call.OTHER, why: "no vault" } }
+    defer v.end()
+    v.new_key_in_decoy(now)?
 }
 
 fn opened(name: str, key: u64, now: u64) -> app.session.Open needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
@@ -65,16 +108,15 @@ fn shape(file: [u8]) -> (str, u64) fails { app.call.Fault } {
     (names, end)
 }
 
-test "a new vault and its decoy keep the box, locked and unlocked; the locked device says that there is no code" { provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { t1()? }) } }
+test "a new vault and its decoy keep the box, locked and unlocked; a file beside them says that there is no code" { provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { t1()? }) } }
 fn t1() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let k1 = app.core_tests.soft_of(1)?
     let p1 = files()
     defer std.sync.Shared.release_mutex<app.device.Files>(move p1)
     provide { app.device.Memory(p1), app.device.Software(k1) } {
-        assert app.beside.main_has_code()
         let l = lost(NAME, false)?
         defer l.end()
-        assert !app.beside.main_has_code()
+        assert marked()
         for name in [NAME, "some other name"] {
             let o = opened(name, l.picture, T0 + 20)?
             assert o.stored.decoy == (name != NAME)
@@ -218,7 +260,7 @@ fn t5() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.cal
         let l = lost(NAME, true)?
         defer l.end()
         assert shape(l.backup)?.0 == "p3 wrapped_m " && app.backup.needs_code(l.backup)? && !app.backup.opens_with(l.backup, l.picture)
-        assert app.beside.main_has_code()
+        assert !marked()
         let o = opened(NAME, l.code, T0 + 20)?
         assert !o.stored.picture_only() && o.stored.boxes()?.is_empty() && !o.stored.owes_backup() && !o.stored.asks_picture(T0 + 400 * DAY)
         o.stored.picture_seen(T0 + 21)
@@ -240,7 +282,7 @@ fn t5() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.cal
     }
 }
 
-test "a new key: the code and the old picture stop here, the slot and its decoy get the new box, a backup is owed again; a second device ends it all" { provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { t6()? }) } }
+test "a new key: the code and the old picture stop here, the slot and its decoy get the new box, a backup is owed again; the box does not outlive its key" { provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { t6()? }) } }
 fn t6() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let k1 = app.core_tests.soft_of(1)?
     let p1 = files()
@@ -258,7 +300,8 @@ fn t6() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.cal
         defer app.call.end(picture)
         v.new_keys_boxed(app.stored.copy_share(m.share)?, v.roster.clone(), [], false, m.sealed_code, T0 + 50)?
         v.end()
-        for name in [NAME, "some other name"] {
+        // The decoy first: the vault would give it the box.
+        for name in ["some other name", NAME] {
             for old in [l.code, l.picture] { assert try { let x = opened(name, old, T0 + 60)?; x.end(); false } catch { _ => true } }
             let o = opened(name, picture, T0 + 60)?
             assert o.stored.decoy == (name != NAME) && o.stored.picture_only() && o.stored.owes_backup() && !o.stored.asks_picture(T0 + 51) && o.stored.asks_picture(T0 + 50 + 30 * DAY)
@@ -266,11 +309,10 @@ fn t6() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.cal
             let b = app.backup.make(o, false, T0 + 61)?
             assert app.backup.opens_with(b.data, picture) && !app.backup.opens_with(b.data, l.picture)
             o.stored.save()?
-            app.beside.note_seen(o.stored, T0 + 62)
             o.end()
         }
-        assert !app.beside.main_has_code()
-        // Another key change, which is another device's coming: the box is of the picture before and goes, here and in the decoy.
+        assert marked()
+        // New keys by a build that knows no box: it is of the picture before, goes from both slots, and is missed.
         let h = app.stored.find(NAME)?
         let .Some(w) = move h.vault else { assert false; return }
         let again = app.renew.reshare(m.share, m.code)?
@@ -280,8 +322,8 @@ fn t6() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.cal
         w.end()
         for name in [NAME, "some other name"] {
             let o = opened(name, third, T0 + 70)?
-            assert !o.stored.picture_only() && o.stored.boxes()?.is_empty()
-            assert shape(app.backup.make(o, false, T0 + 71)?.data)?.0 == "p3 wrapped_m "
+            assert !o.stored.picture_only() && o.stored.boxes_lost
+            assert try { let _ = app.backup.make(o, false, T0 + 71)?; false } catch { e => e.why == app.stored.LOST }
             o.end()
         }
         m.end()
@@ -339,6 +381,7 @@ fn whose(name: str, one: u64, two: u64) -> u64 needs { std.tasks.Tasks, app.devi
     0
 }
 
+@tag("slow") @timeout(ms: 180000)
 test "the disk is full at any write of a new key: the vault opens with the old picture or with the new one, and its backup with the same" { provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { t8()? }) } }
 fn t8() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random, std.sys.Stdio } fails { app.call.Fault } {
     let (olds, news, n) = (0u64, 0u64, 0u64)
@@ -407,4 +450,84 @@ fn t9() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.cal
         if done || n == 200 { break }
     }
     assert whole > 0 && n > 5 && n < 200
+}
+
+const OTHER_NAME: str = "some other name"
+
+test "an older build dropped the box: no backup is made in silence, in the vault or in its decoy, and a new key mends both" { provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { t10()? }) } }
+fn t10() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let l = lost(NAME, false)?
+        defer l.end()
+        // One of the two alone: the vault's next opening mends either.
+        for name in [NAME, OTHER_NAME] {
+            drop_box(name)?
+            if name == OTHER_NAME { assert no_backup(name, l.picture, T0 + 20) == app.stored.LOST }
+            let o = opened(NAME, l.picture, T0 + 21)?
+            assert !o.stored.boxes_lost && o.stored.picture_only()
+            o.end()
+            for n in [NAME, OTHER_NAME] { assert app.backup.opens_with(backup_of(n, l.picture, T0 + 22)?, l.picture) }
+        }
+        for name in [NAME, OTHER_NAME] { drop_box(name)? }
+        for name in [NAME, OTHER_NAME, NAME] {
+            let o = opened(name, l.picture, T0 + 30)?
+            assert o.stored.boxes_lost && !o.stored.picture_only()
+            o.end()
+            assert no_backup(name, l.picture, T0 + 31) == app.stored.LOST
+        }
+        // In the decoy a new key takes the notice away, and the vault still has its own.
+        new_key_in_decoy(T0 + 40)?
+        assert no_backup(OTHER_NAME, l.picture, T0 + 41) == "" && no_backup(NAME, l.picture, T0 + 42) == app.stored.LOST
+        let picture = new_key(l.picture, T0 + 50)?
+        defer app.call.end(picture)
+        for name in [NAME, OTHER_NAME] { assert app.backup.opens_with(backup_of(name, picture, T0 + 51)?, picture) }
+        // A copy of the disk of another vault says nothing of this one.
+        assert app.device.Disk.write(app.stored.PICTURE_ONLY, [1, 2, 3])
+        let o = opened(NAME, picture, T0 + 52)?
+        assert !o.stored.boxes_lost && marked()
+        o.end()
+    }
+}
+
+/// The names of the files there and how long each is, and what the one in the clear says. Without the slots' own names, which are anew in each run.
+fn seen_on_disk() -> str needs { app.device.Disk } {
+    let out = ""
+    for n in app.device.Disk.names("main") { out.push("$n ${(app.device.Disk.read("main/$n") ?? []).len()}\n") }
+    out.push("${marked()}")
+    out
+}
+
+test "a new key in the decoy and one in the vault leave the same beside the slots, and look the same inside; a code stays the vault's" { provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { t11()? }) } }
+fn t11() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    for old in [false, true] {
+        let said: Vec<str> = []
+        for in_decoy in [false, true] {
+            let k = app.core_tests.soft_of(1)?
+            let d = files()
+            defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+            provide { app.device.Memory(d), app.device.Software(k) } {
+                let l = lost(NAME, old)?
+                defer l.end()
+                let picture = if in_decoy { new_key_in_decoy(T0 + 50)?; 0 } else { new_key(l.picture, T0 + 50)? }
+                defer app.call.end(picture)
+                let name = if in_decoy { OTHER_NAME } else { NAME }
+                let o = opened(name, if in_decoy { l.picture } else { picture }, T0 + 51)?
+                let b = app.backup.make(o, false, T0 + 52)?.data
+                said.push("${o.stored.picture_only()} ${o.stored.boxes_lost} ${o.stored.owes_backup()} ${o.stored.asks_picture(T0 + 49 + 30 * DAY)} ${o.stored.asks_picture(T0 + 50 + 30 * DAY)} ${app.backup.needs_code(b)?} ${app.backup.proven(o, b, l.picture) || app.backup.proven(o, b, picture)} ${shape(b)?.0}${shape(b)?.1}\n${seen_on_disk()}")
+                o.end()
+                if in_decoy {
+                    // The vault itself is as it was: with a code it has its code, and is not told that anything is lost.
+                    let r = opened(NAME, l.picture, T0 + 60)?
+                    assert !r.stored.boxes_lost && r.stored.picture_only() == !old
+                    let c = app.backup.make(r, false, T0 + 61)?.data
+                    assert app.backup.needs_code(c)? == old && app.backup.opens_with(c, l.picture) == !old
+                    r.end()
+                }
+            }
+        }
+        assert said[0] == said[1]
+    }
 }

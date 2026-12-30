@@ -1,0 +1,28 @@
+/// What the older version wrote again, of a vault that this one made: both slots without their box.
+namespace app.compat_back_tests
+const DIR: str = "@DIR@"
+const T0: u64 = 1766700000
+test "comes back" { provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { try { r()? } catch { app.call.Fault { tag, why } => { std.sys.Stdio.eprintln("$tag $why"); assert false } } } }
+fn get(n: str) -> Vec<u8> needs { std.sys.Fs } { try { std.sys.Fs.read("$DIR/$n")? } catch { _ => { assert false; [] } } }
+fn r() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random, std.sys.Fs, std.sys.Stdio } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    let i = 0u64
+    for l in (std.text.from_utf8_slice(get("back-list")) ?? "").split("\n") { if !l.is_empty() { let (n, b) = (l.clone(), get("back-f$i")); std.sync.Shared.with_mutex<app.device.Files, ()>(d, |mut f: app.device.Files| f.set(n, b)); i += 1 } }
+    let hidden = app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_from_bytes(get("picture"), mut out))?
+    let picture = mac.emergency.read_back_for_tests(hidden)?
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        for name in ["blood test one", "some other name"] {
+            let g = app.stored.find(name)?
+            let .Some(v) = move g.vault else { assert false; return }
+            let (u, share) = app.keys.unlock_with(v, picture)?
+            app.call.end(share)
+            let o = app.keys.enter(move v, u, T0 + 60)?
+            assert o.stored.boxes_lost && !o.stored.picture_only()
+            assert (try { let _ = app.backup.make(o, false, T0 + 61)?; "" } catch { e => e.why }) == app.stored.LOST
+            o.end()
+        }
+    }
+    std.sys.Stdio.eprintln("read: $i files come back, the loss is noticed in both slots, no backup is made")
+}

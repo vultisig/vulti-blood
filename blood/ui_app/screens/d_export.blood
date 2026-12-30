@@ -166,7 +166,7 @@ pub fn commit_new_keys(mut s: app.App) needs { app.device.Disk, app.device.Keys,
     defer std.text.zeroize(mut was.name)
     defer app.call.end(was.key)
     let v = s.held(was.name)?
-    let kept: Result<(), app.call.Fault> = try { if v.decoy { v.forget_backup(); v.save()? } else { v.new_keys_boxed(app.stored.copy_share(s.alone.stored.share)?, v.roster.clone(), [], false, s.alone.sealed_code, s.now)? } }
+    let kept: Result<(), app.call.Fault> = try { if v.decoy { v.new_key_in_decoy(s.now)? } else { v.new_keys_boxed(app.stored.copy_share(s.alone.stored.share)?, v.roster.clone(), [], false, s.alone.sealed_code, s.now)? } }
     if kept is .Err(e) { v.end(); fail e }
     let decoy = v.decoy
     let removing = s.system.keys.removing

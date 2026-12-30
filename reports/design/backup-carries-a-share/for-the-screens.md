@@ -14,11 +14,12 @@ disk after a refusal.
 | New vault | `app.keys.alone(name, slot, decoy_slot, now)`, as before; now also fills `sealed_code` | as before: `BROKEN "no random bytes"`; nothing written |
 | | `Alone.commit(now)`, after the picture was read back | `BROKEN "not written"`: the disk. No vault, or a whole one with its box (tried at every write) |
 | New key | `app.renew.reshare(a, b)`, now also `Made.sealed_code`, which goes into `s.alone.sealed_code` (done) | `OTHER "same share"`, `OTHER "vault key"`; nothing written |
-| | `Stored.new_keys_boxed(share, roster, [], false, s.alone.sealed_code, s.now)` (done in `commit_new_keys`; in a decoy `forget_backup` and a save) | `BROKEN "not written"`: the old picture still opens the vault, or the new one does, and then it is the decoy alone that may still have the old one. **Keep the new picture on the screen until this has succeeded; after a refusal say to keep both pictures** |
-| Which way in | `app.beside.main_has_code()`: the locked screen. True also when it is not known | never |
+| | `Stored.new_keys_boxed(share, roster, [], false, s.alone.sealed_code, s.now)` (done in `commit_new_keys`; in a decoy `new_key_in_decoy`) | `BROKEN "not written"`: the old picture still opens the vault, or the new one does, and then it is the decoy alone that may still have the old one. **Keep the new picture on the screen until this has succeeded; after a refusal say to keep both pictures** |
+| Which way in | the locked screen of a one-device vault: **always the same page**, see "What tells a decoy" | |
 | | `Stored.picture_only()`: the open vault, or one found by name | never |
-| Backup | `app.backup.seal` and `make`, as before: both boxes go in by themselves | new: `MALFORMED "the slot does not read"`. The slot's box is damaged. Rather no backup than one that opens for nobody. Say: make a new key |
-| | `app.backup.opens_with(file, key)`: does this picture alone open these bytes? `key` is one read out of a picture (`app.keys.find`), not `alone.picture` | false for any reason. Then the backup is not done: `mark` is not kept |
+| Backup | `app.backup.seal` and `make`, as before: both boxes go in by themselves | new: `OTHER app.stored.LOST`, "the picture no longer opens this vault's backups: make a new key". Rather no backup than one that opens for nobody. Automatic backup fails with it too: show the page below, not "Choose the folder again" |
+| Lost boxes | `Stored.boxes_lost`: known from the opening on (`settle_boxes`, in `enter`, `enter_shown` and `commit`). An older build has written the slot | never. If only one of the vault and its decoy has lost it, the vault's opening mends it by itself |
+| | `app.backup.proven(open, file, key)`: does this picture alone open these bytes? In a decoy always yes: after its new key the picture shown opens nothing, and a page that says so would tell it. `key` is one read out of a picture (`app.keys.find`), not `alone.picture` | false for any reason. Then the backup is not done: `mark` is not kept |
 | First backup | `Stored.owes_backup()`: true until a `mark` is kept (`App.backed_up`); after a new key again; for an empty vault too | never |
 | Restore | `app.backup.needs_code(file)`: ask for the code and the picture (released backups), or for the picture alone | `OTHER NOT_BACKUP`, `OTHER "this backup is from a version of Vulti this one can't read"`, `MALFORMED` |
 | | `app.renew.restore(file, picture, 0, name, now)`; with a code as before, in either order | `OTHER "these keys weren't made together"`: another picture, or a code where the picture belongs. `OTHER "this backup needs its code"`. `OTHER "this backup is from another vault, or it was changed"`. `OTHER "A vault with this name is already on this device"`. `MALFORMED`: cut or changed. Nothing written in any |
@@ -27,6 +28,20 @@ disk after a refusal.
 
 A stand-in that refuses: `Fills(files, left)` in `tests/alone_key_tests.blood` takes `left` writes and refuses each after them; with
 `left` 0, 1, 2 .. until the thing succeeds, every write is refused once.
+
+## What tells a decoy
+
+Whoever forces a decoy open may see the pages and the disk, before and after. So:
+
+- The locked screen does not depend on whether the vault has a code. It keeps one quiet line for one, always ("Have a code? Use it"). If it
+  went away after "Make a new key" in the vault and stayed after the same in the decoy, it would tell the two apart; if it went away after
+  both, someone with a code would find no way in.
+- "Make a new key" in a decoy (`new_key_in_decoy`) leaves the same files, the same fields and the same pages as in the vault (test). The decoy
+  gets a box that opens for nobody. The vault keeps its keys, and its code if it has one.
+- `main/alone.bin` says in the clear that this device has a one-device vault without a code; it is a copy of `main/vault.bin`. It is the same
+  whichever of the two is opened. It is written, too, when a decoy beside a vault **with** a code makes a new key; so it does not prove that the
+  vault has none.
+- Any page for `boxes_lost` and `owes_backup` comes in the decoy by the same calls.
 
 ## Secrets
 
@@ -78,7 +93,10 @@ A stand-in that refuses: `Fills(files, left)` in `tests/alone_key_tests.blood` t
 | Restore | Restore it from a backup and your picture |
 | | (after it) SSH keys that Vulti signs with are not in a backup. Make new ones. |
 | the reminder | Do you still have both copies of your picture? / Without one of them this vault cannot be opened again. / Check a copy / Later |
+| boxes lost, a page before the list | This vault's backups no longer open with your picture. An older version of Vulti changed the vault. Make a new key now, then a new backup. |
+| its buttons | Make a new key / Later (no backup is made until then; it comes again at the next opening) |
+| locked, one device, under Open with your key | Have a code? Use it |
 | none left | Make a new key now, while the vault is open. |
 
-"Your QR code" and what goes with it, "Lost your key? Use your code", "Make a new code and key" and "Only a backup and the code and the
-key bring it back" stay for vaults that have a code (`main_has_code`, `picture_only`).
+"Your QR code" and what goes with it, "Make a new code and key" and "Only a backup and the code and the key bring it back" stay for vaults that
+have a code (`picture_only` is false and `boxes_lost` is false).

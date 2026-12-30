@@ -228,14 +228,24 @@ later backup of the vault too (run). In the released apps the same holds for an 
 |---|---|---|
 | a backup's public part | `p3`, `wrapped_m` | and `keys`: both boxes. Version 2 as before; released readers pass over it |
 | the vault's slot and its decoy's, inside their seal | share 5's box, with the device's key share | and `"alone":{"four":"<share 4's box>","seen":<time>}`, the same in both. Gone at the next key change |
-| `main/roster.json`, in the clear | | and `"picture_only":1`: this device's vault has no code. The locked screen needs it. It says so to whoever reads the disk |
+| `main/alone.bin`, in the clear | | a copy of `main/vault.bin`: a vault here has no code. A decoy's "Make a new key" writes it too, so that it does not tell which of the two did |
 | share 4 | shown once as a code under a passphrase | never shown or written, but in its box; in memory while the vault is open, as before |
 | a new device | code and picture | the picture opens both boxes, and shares 4 and 5 open the vault and deal new ones at the next epoch |
 | the picture's key as read back | ended after the check | is to be held until the first backup is saved, to prove that it opens (screens: not built yet) |
 
-A slot and a backup of before open here, and one of these opens in the core of before, with the code and the picture (run, both ways). That core
-drops `alone` when it writes the slot again; such a vault has no code, and its later backups open for nobody. A released app beside this one
-on one Mac would do the same.
+A slot and a backup of before open here, and one of these opens in the core of before, with the code and the picture (run, both ways).
+
+**An older build drops the box.** It writes the slot without the fields it does not know (run with the core of before; read, not run, in the
+released Mac app's `Storage.swift`, `save`). The vault has no code, so its later backups would open for nobody. What the app does without a change of format: it
+finds at the next opening that `alone.bin` is there and the box is not, refuses to make a backup, says why, and asks for a new key. The
+picture shown again cannot mend it: device and picture give shares 1 and 5, and sealing share 4 needs share 4. Backups that the
+older build itself writes meanwhile are not stopped by anything.
+
+**The proper mend is a mark that older builds cannot pass over**, and it is not made. A new `"v"` in the slot is not one: neither the
+released Mac app (`Storage.swift`, `load`) nor the core here (`load_from`) reads it. What stops both is a field they
+need: the key share under another name (`"share2"` in the place of `"share"`) for such a vault. They then refuse to open it, and so never
+write it. The price: whoever goes back to an older build cannot open that vault there at all. It changes the slot's
+format, so it waits for this reader and the owner. Read, not run.
 
 **We ask:**
 
@@ -251,8 +261,8 @@ on one Mac would do the same.
 **Run** (Linux x86-64, compiler 0.0.22, both back ends): `checks/picture-backup/run.py`, 20 checks, and ten broken copies of
 the library, each caught; the unchanged cores of 26.6 to 26.9 open such a backup with the code and the picture; the search
 of memory, after each call and with freed blocks held, finds nothing that is not allowed. **Not run:** the compiler the apps
-ship with, arm64, the apps' screens (not built when this was written). The app's storage half: `checks/picture-backup/app-core/run.sh`, ten tests, the
-disk refusing at each write of a new key and of a first vault among them, and 16 broken copies. Nobody outside has read it.
+ship with, arm64, the apps' screens (not built when this was written). The app's storage half: `checks/picture-backup/app-core/run.sh`, twelve tests, the
+disk refusing at each write of a new key and of a first vault among them, and 24 broken copies. Nobody outside has read it.
 
 ## Where to read
 

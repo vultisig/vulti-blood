@@ -106,6 +106,7 @@ pub fn Alone.commit(mut a: Alone, now: u64) -> app.session.Open needs { std.task
     let o = app.session.Open { stored: std.mem.replace(mut a.stored, app.stored.Stored.empty()), unlocked: a.unlocked }
     a.unlocked = 0
     errdefer o.end()
+    o.stored.settle_boxes()
     o.reconcile(now)?
     o
 }
@@ -230,6 +231,7 @@ pub fn enter_shown(move s: app.stored.Stored, unlocked: u64, now: u64) -> (app.s
     let o = app.session.Open { stored: move s, unlocked }
     errdefer o.end()
     o.stored.set_main()?
+    o.stored.settle_boxes()
     // What the other devices sent while it was locked, before the first reading.
     let came = app.beside.merge_inbox_log(o.stored) ?? []
     app.addresses.take_locked(mut o.stored)
@@ -242,6 +244,7 @@ pub fn enter(move s: app.stored.Stored, unlocked: u64, now: u64) -> app.session.
     let o = app.session.Open { stored: move s, unlocked }
     errdefer o.end()
     o.stored.set_main()?
+    o.stored.settle_boxes()
     // What the other devices sent while it was locked, before the first reading.
     let came = app.beside.merge_inbox_log(o.stored)
     app.addresses.take_locked(mut o.stored)
