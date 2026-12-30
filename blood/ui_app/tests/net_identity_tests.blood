@@ -71,9 +71,9 @@ test "the relay's identity: kept in the device's own store, back at the next sta
     }
 }
 
-test "the app's network: both ways, the relay map read by the app, and a service of its own" {
+test "the app's network: both ways, the relay map read by the app, and the released app's service" {
     let o = app.way_out("A Mac", 7, "kept")
-    assert o.local && o.tailcat && !o.relay_only && o.reads_map && o.kind == "_vultiblood._tcp" && o.port == 47823
+    assert o.local && o.tailcat && !o.relay_only && o.reads_map && o.kind == "_vulti._tcp" && o.port == 47823
     assert o.name == "A Mac" && o.bell == 7 && o.identity == "kept" && o.area.is_empty() && o.roots.is_empty()
 }
 
@@ -86,8 +86,8 @@ test "a program over a test folder is not met by the apps that a person runs, un
     }
     // A service's name has at most 15 letters between the underscore and the dot (RFC 6763, 7).
     assert app.TESTS.starts_with("_") && app.TESTS.ends_with("._tcp") && app.TESTS.len() <= 21
-    app.for_tests(mut o, .Some("_vultiblood._tcp"), .Some("47833"))
-    assert o.kind == "_vultiblood._tcp" && o.port == 47833 && o.local && o.tailcat && o.name == "A Mac"
+    app.for_tests(mut o, .Some("_vbother._tcp"), .Some("47833"))
+    assert o.kind == "_vbother._tcp" && o.port == 47833 && o.local && o.tailcat && o.name == "A Mac"
 }
 
 fn is_there(at: str) -> bool needs { std.sys.Fs } { (try std.sys.Fs.stat(at)) is .Ok(_) }

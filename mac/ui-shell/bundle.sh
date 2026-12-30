@@ -143,7 +143,7 @@ cat > "$c/Info.plist" <<P
     <key>CFBundleVersion</key><string>$build</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
-    <key>NSBonjourServices</key><array><string>_vultiblood._tcp</string><string>_vbuitest._tcp</string></array>
+    <key>NSBonjourServices</key><array><string>_vulti._tcp</string><string>_vbuitest._tcp</string></array>
     <key>NSCameraUsageDescription</key><string>Scan a pairing code or take a photo to add to Files.</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSLocalNetworkUsageDescription</key><string>Vulti Blood talks to your phones on this network.</string>
