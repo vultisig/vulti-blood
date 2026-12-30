@@ -332,7 +332,7 @@ layer PlainBar: BarMaterial {
 pub fn phone_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 {
     provide { std.Unsafe, ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         let flags = provide { PhoneBar, LiveActions, LiveSheets } { event_drawing(h, kind, mods, a, b, now, still, text) }
-        if kind == ui.engine.EV_TICK { phone_display(h, false) }
+        phone_display(h, false)
         flags
     }
 }
@@ -828,7 +828,7 @@ fn stop_phone_scan(h: u64, q: app.phone_media.Queue) needs { PhoneSheets } {
 fn phone_display(h: u64, closing: bool) needs { std.Unsafe, std.os.Libc } {
     if h == 0 { return }
     std.hot.with_box_mut<Phone, ()>(h, |mut d: Phone| {
-        let show = !closing && d.front.background == .Visible && transfer_screen(d.front.s.screen)
+        let show = !closing && d.front.background == .Visible && d.front.s.pairing_display()
         provide { DisplayKit, LinkKit, objc.Runtime } { d.display.sync(show) }
     })
 }

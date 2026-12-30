@@ -136,6 +136,22 @@ fn inbox_corner(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 /// While the way does not say how it goes nothing is said of it: no empty brackets.
 fn bracketed(t: str) -> str { t.replace(" ()", "").replace("()", "").replace("（）", "") }
 
+/// Only show active transfers on the locked home screen.
+fn sync_files_line(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.file_progress() is .Some(p) {
+        let arrow = if p.receiving { "↓" } else { "↑" }
+        let label = "$arrow ${s.t("Files")}  ${p.done}/${p.total}"
+        v.col("sync-files", ui.Box { h: .Fixed { pt: 32.0 }, gap: 5.0, align: .Center }) { mut v =>
+            app.look.say(mut v, "count", label, app.look.SMALL, ui.FACE_MEDIUM, c.text)
+            v.stack("progress", ui.Box { w: .Fixed { pt: 160.0 }, h: .Fixed { pt: 3.0 } }) { mut v =>
+                v.rect("rail", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.line), radius: 1.5 }) })
+                v.rect("done", ui.Box { w: .Fixed { pt: 160.0 * p.fraction }, h: .Fill, style: v.style(ui.Style { bg: .Some(c.primary), radius: 1.5 }) })
+                v.decorative()
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------- the page
 
 const ACTIVITY_SHOWN: u64 = 5

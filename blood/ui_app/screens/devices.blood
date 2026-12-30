@@ -157,6 +157,13 @@ fn link_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink, room: f32, balance:
     let line = s.link_line()
     let to = if line.is_empty() { s.t("Not linked") } else { s.words.with("Linked to {0}", [line]) }
     let at = if s.sharing.linked_said.is_empty() { "" } else { s.words.with("Synced {0}", [s.sharing.linked_said.clone()]) }
+    let progress = s.file_progress()
+    if progress is .Some(p) {
+        let arrow = if p.receiving { "↓" } else { "↑" }
+        let peer = s.device_name(s.open.stored, p.peer)
+        to = "$arrow ${s.t("Files")}  ${p.done}/${p.total}  ·  $peer"
+        at = ""
+    } else if s.transferring() { at = s.t("Syncing…") }
     let font = app.look.font(app.look.SMALL, ui.FACE_REGULAR)
     let right = if std.num.max(v.measure_text(to, font) + 14.0, v.measure_text(at, font)) <= room - balance - 8.0 { balance } else { 0.0 }
     let wide = std.num.max(24.0, room - right - 8.0)
@@ -178,6 +185,14 @@ fn link_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink, room: f32, balance:
                 }
                 app.look.say(mut v, "t", app.look.fit(mut v, to, font, wide - 14.0), app.look.SMALL, ui.FACE_REGULAR, c.text)
                 v.decorative()
+            }
+            if progress is .Some(p) {
+                let track = std.num.min(wide, 224.0)
+                v.stack("transfer", ui.Box { w: .Fixed { pt: track }, h: .Fixed { pt: 3.0 } }) { mut v =>
+                    v.rect("rail", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.line.with_alpha(0.5)), radius: 1.5 }) })
+                    v.rect("done", ui.Box { w: .Fixed { pt: track * p.fraction }, h: .Fill, style: v.style(ui.Style { bg: .Some(c.primary), radius: 1.5 }) })
+                    v.decorative()
+                }
             }
             if !at.is_empty() { app.look.say(mut v, "at", app.look.fit(mut v, at, font, wide), app.look.SMALL, ui.FACE_REGULAR, c.soft); v.decorative() }
         }
