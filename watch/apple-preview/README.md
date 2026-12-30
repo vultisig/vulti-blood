@@ -46,9 +46,14 @@ device=$(mktemp -d "${TMPDIR:-/tmp}/watch-device.XXXXXXXX")
 sh watch/apple-preview/check.sh "$device" --device
 ```
 
-Each Apple check builds an unsigned static library and type-checks the
-Canvas adapter against its generated header. Neither links, signs,
-installs or launches an app.
+Each Apple check builds a Blood static library, type-checks the Canvas
+adapter against its generated header and links them together as a scratch
+dynamic library. The linker must resolve all symbols with ad hoc signing
+disabled. The check verifies the arm64 slice, the expected watchOS platform,
+the absence of a code signature and all four public Blood entry points.
+The workspace keeps the load commands and symbol list in
+`watch-link.commands` and `watch-link.symbols`. The check does not build
+an app bundle, install it or launch it.
 
 ## Localized presentation
 

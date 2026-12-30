@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run on the build host. The Apple steps type-check the drawing bridge
+# Run on the build host. The Apple steps check and link the drawing bridge
 # against Blood's actual generated header and produce no signed bundle.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -43,6 +43,7 @@ case "$host" in
             --rt-prefix vulti_watch_preview --emit-header watch.h -o libwatch.a
         xcrun --sdk "$platform" swiftc -target "$triple" \
             -sdk "$sdk" -import-objc-header watch.h -parse-as-library -typecheck "$here/Canvas.swift"
+        sh "$here/link.sh" "$platform"
         ;;
     Linux)
         blood build watch_apple_preview --emit staticlib --rt-prefix vulti_watch_preview \
