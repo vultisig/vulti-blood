@@ -1228,6 +1228,14 @@ owner's real home is the owner's yes to you.
 on the Mac `sh pkg/ui/release.sh set <the workspace's pkg/ui>` before the build and `sh pkg/ui/release.sh check <the program>`
 after; report both outputs. Goes with 124 and 112; after the pins move.
 
+**117, APK ready (2026-12-30).** Not in the repository (the push of packages was refused; nobody goes round that):
+the owner has `vulti-blood-arm64.apk` and its README as files in the Android session's conversation and hands them
+to you. SHA-256 2c101cc7b3574247941f00573d4e79b182a6abd9c6bec3fbdd1babfa18cf9dba, 14,989,687 bytes; check it before
+`adb install`. Id `org.vulti.blood.try`, "Vulti Blood Try", debuggable, throwaway key: it installs BESIDE
+`org.vulti.blood` and replaces nothing. Never started on arm64 by us. Look at: open, close Help: the rings make a
+quarter turn over about two and a half seconds, then rest; another app and back: again. Record the screen
+(`adb shell screenrecord`), and `dumpsys gfxinfo org.vulti.blood.try` after; then a new test vault as far as it goes.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
