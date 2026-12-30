@@ -228,3 +228,25 @@ test "Android shared cards keep Save available without offering an unsupported p
         } else { assert v.disabled == 1 && v.actions.is_empty() }
     }
 }
+
+test "shared Move to checks the current sheet and destination before dismissing" {
+    let s = App { sheet_no: 3, sheet: .Items { sheet: .Move { id: "synthetic" } } }
+    dispatch_sheet_move(mut s, .MoveTo { id: "synthetic", folder: "Other", sheet_no: 2 })
+    dispatch_sheet_move(mut s, .MoveTo { id: "other", folder: "Other", sheet_no: 3 })
+    dispatch_sheet_move(mut s, .MoveTo { id: "synthetic", folder: "Removed", sheet_no: 3 })
+    dispatch_sheet_move(mut s, .MoveTo { id: "synthetic", folder: "Current", sheet_no: 3 })
+    s.active = false
+    dispatch_sheet_move(mut s, .MoveTo { id: "synthetic", folder: "Other", sheet_no: 3 })
+    s.active = true
+    assert s.sheet != .None && s.todo.is_empty()
+    s.sheet = .Items { sheet: .Rename { path: "Current" } }
+    dispatch_sheet_move(mut s, .MoveTo { id: "synthetic", folder: "Other", sheet_no: 3 })
+    assert s.sheet == (Sheet.Items { sheet: .Rename { path: "Current" } }) && s.todo.is_empty()
+    s.sheet = .Items { sheet: .Move { id: "synthetic" } }
+    dispatch_sheet_move(mut s, .MoveTo { id: "synthetic", folder: "Other", sheet_no: 3 })
+    dispatch_sheet_move(mut s, .MoveTo { id: "synthetic", folder: "Other", sheet_no: 3 })
+    assert s.sheet == .None && s.todo == [Task.Items { work: .Place { id: "synthetic", folder: "Other" } }]
+    let direct = App {}
+    dispatch_sheet_move(mut direct, .MoveTo { id: "synthetic", folder: "" })
+    assert direct.todo == [Task.Items { work: .Place { id: "synthetic", folder: "" } }]
+}

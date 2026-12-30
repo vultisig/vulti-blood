@@ -285,6 +285,27 @@ fn ask_folder(s: App, path: str) -> AskBox {
 }
 
 /// Move to: the top, then every folder by its path; the one it is in cannot be picked.
+fn phone_folder_ready(s: App) -> bool {
+    s.open.there() && !s.items.picking && !s.items.busy && !s.keeping() && !s.saving()
+}
+
+// Direct row-menu moves have no sheet. A destination from Move to must
+// still belong to that opening, even if the item was opened again.
+fn phone_move_allowed(s: App, id: str, folder: str, sheet_no: u64) -> bool {
+    if !phone_folder_ready(s) { return false }
+    if sheet_no == 0 {
+        if s.sheet != .None { return false }
+    } else {
+        if sheet_no != s.sheet_no { return false }
+        let .Items { sheet: .Move { id: shown } } = s.sheet else { return false }
+        if shown != id { return false }
+    }
+    if !folder.is_empty() && !s.items.tree.all.contains(folder) { return false }
+    let .Some(i) = s.entry(id) else { return false }
+    let .Some(here) = folder_of(s.open.contents.entries[i]) else { return false }
+    here != folder
+}
+
 fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     let here: Option<str> = if s.entry(id) is .Some(i) { folder_of(s.open.contents.entries[i]) } else { .None }
     // A folder is pressed and that is all: there is no other button than Cancel.
@@ -293,8 +314,8 @@ fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
                 let path = if n == 0 { "" } else { s.items.tree.all[n - 1].clone() }
                 let name = if n == 0 { s.t("Files") } else { path.clone() }
                 if s.words.os == .Ios {
-                    let on = here.is_some() && here != .Some(path.clone())
-                    ios_move_row(mut v, path, name, on, c.primary, .Items { msg: .MoveTo { id: id.clone(), folder: path.clone() } })
+                    let on = phone_folder_ready(s) && s.sheet_no != 0 && here.is_some() && here != .Some(path.clone())
+                    ios_move_row(mut v, path, name, on, c.primary, .Items { msg: .MoveTo { id: id.clone(), folder: path.clone(), sheet_no: s.sheet_no } })
                     continue
                 }
                 v.row_ix(n, ui.Box { h: .Fixed { pt: 36.0 }, align: .Center }) { mut v =>

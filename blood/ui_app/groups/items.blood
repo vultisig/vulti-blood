@@ -56,7 +56,7 @@ pub enum Msg {
     Name { change: ui.FieldChange }
     /// The sheet's button.
     Go
-    MoveTo { id: str, folder: str }
+    MoveTo { id: str, folder: str, sheet_no: u64 = 0 }
     // Health.
     Page { page: Page }
     Retire { id: str }
@@ -412,7 +412,11 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .Dropped { paths } => app.files_given(mut s, paths),
         .Name { change } => if s.items.name.apply_change(change) is .Changed { s.items.taken = false },
         .Go => app.items_go(mut s),
-        .MoveTo { id, folder } => { s.close_form(); s.todo.push(.Items { work: .Place { id, folder } }) }
+        .MoveTo { id, folder, sheet_no } => {
+            if sheet_no != 0 && !app.phone_move_allowed(s, id, folder, sheet_no) { return }
+            s.close_form()
+            s.todo.push(.Items { work: .Place { id, folder } })
+        }
         .Page { page } => {
             s.hide()
             s.path.push(.Items { page })
