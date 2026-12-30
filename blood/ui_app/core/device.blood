@@ -48,6 +48,13 @@ pub service Disk {
     fn half_made(_now: u64) -> Vec<str> { [] }
     /// A vault was opened from here and written again, or is deleted: a copy that a move of the app's files left where they lay before goes too.
     fn moved() { }
+    /// Folders beside this disk's that hold a vault an app of ours left under another name (`app.places.strays_in`): asked where this one has no vault.
+    fn strays() -> Vec<str> { [] }
+    /// The system says that this start follows an update, not a first install. False where it does not say.
+    fn updated() -> bool { false }
+    /// The vault's files, all of them, into a folder of their own beside where they were, named `to` or the next that is free: its name. Nothing is deleted.
+    /// None: not all went; those that are left keep the vault shut as before.
+    fn set_aside(_to: str) -> Option<str> { .None }
     /// The folder that the accounts of this Mac share (`app.accounts`). Without one there are no other accounts.
     fn others(_ask: app.accounts.Ask) -> app.accounts.Told { .Nothing }
 }
@@ -167,11 +174,15 @@ pub service Keys {
     fn let_go() { }
 }
 
+/// In `Lost`: the quick key. Where a vault is here none is made in its place, unlike in the released app: with a new one the vault would seem never to have been.
+pub const QUICK_LOST: str = "quick key"
+
 /// What `begin` found (`IdentityLoad`, Identity.swift:214).
 @derive(Eq, Show) pub enum Loaded {
     Ready
     /// The keychain answered, and part of the identity is not there, though this device holds a vault whose other devices know it by that key.
     /// NOTHING was made: a new key would be a stranger to them. The person is told, and may ask for one: `begin(false)`.
+    /// With `QUICK_LOST` among them no name finds the vault's slot any more: nothing here opens it.
     Lost { missing: Vec<str> }
     /// The keychain could not be read or written, as on a locked Mac. NOTHING was made. Asked again every two seconds (AppModel.swift:1172).
     Unavailable { status: i32 }
@@ -226,6 +237,7 @@ pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
     /// flushes. On Linux those had each file's bytes on the medium, and this has their names there.
     fn settled(folder: str) -> bool { try { std.os.sync_dir("$root/$folder")?; true } catch { _ => false } }
     fn remove(name: str) { try { std.os.unlink("$root/$name")? } catch { _ => () } }
+    fn set_aside(to: str) -> Option<str> { app.places.aside([(root.clone(), app.places.ALL.to_vec())], to) }
     fn names(folder: str) -> Vec<str> {
         let out: Vec<str> = []
         try { for e in std.sys.Fs.list("$root/$folder")? { out.push(e.name.clone()) } } catch { _ => () }

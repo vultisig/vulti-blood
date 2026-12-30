@@ -19,6 +19,17 @@ L=[("no files the released way","flow.blood","s.file_turn()?; s.files_as_release
 ("the flat second vault forgotten","core/places.blood",'preferred.is_empty() && text("$group/$ACTIVE") == "1"','false',"places_tests"),
 ("released: the waiting saves' names","core/released.blood",'"$n.bin"','n.clone()',"released_tests"),
 ("released: a cut move not seen","core/released.blood","if app.places.unmoved(root, true, PER_HOME.to_vec()) { return .None }","","released_tests"),
+("a new quick key over a vault","core/device_keys.blood","vault_here && !(said is .Unavailable { .. }) && gone(shared)","false","device_keys_tests"),
+("a store that could not be told is none","core/device_keys.blood","    if app.device.Disk.read(app.places.UNREAD).is_some() { return true }\n","","device_keys_tests"),
+("a store under another name not looked for","own_keys.blood","if !folders.is_empty() { return","if false { return","own_keys_tests"),
+("an update without files and keys is a new device","own_keys.blood","app.device.Disk.updated() && ","false && ","own_keys_tests"),
+("the page that stops is not drawn","screens/entry.blood","if s.own.stop != .No { draw_stopped(s, mut v, c); if s.sheet == .AskAnew { draw_asked_now(s, mut v, c) }; return }","","own_keys_tests"),
+("what waits goes on under the page","own_keys.blood","    if stop != .No { s.own.stop","    if stop != .No { s.own.wait = false; s.own.stop","own_keys_tests"),
+("anew without the word","state.blood",'        .AskAnew => s.fields[WORD].value == "START"\n',"        .AskAnew => true\n","own_keys_tests"),
+("anew without moving the old files","own_keys.blood","app.device_keys.vault_here() && app.device.Disk.set_aside(aside).is_none()","false","own_keys_tests"),
+("another app's folder taken for ours","core/places.blood",'const OURS: [str; 3] = ["Vulti Blood", ','const OURS: [str; 4] = ["Another app", "Vulti Blood", ',"places_tests"),
+("what is no vault's goes too","core/places.blood",'const ALL: [str; 18] = ["main", ','const ALL: [str; 19] = ["help.json", "main", ',"places_tests"),
+("Delete vault says nothing of names left","work.blood","            if named { fail app.stored.unwritten() }\n","","delete_full"),
 ]
 seen=0
 for name,f,a,b,k in L:
