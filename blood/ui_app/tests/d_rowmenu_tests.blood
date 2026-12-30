@@ -81,6 +81,71 @@ fn keyboard_more(mut w: app.walk.Walk) {
     w.resize(width, height)
 }
 
+fn check_picker(mut w: app.walk.Walk, which: u8) {
+    w.draw()
+    let key = if which == app.MENU_SORT { "sort" } else { "kind" }
+    let tool = w.s.base().child("list").child("top").child("set").child("tools").child(key).child("do")
+    let source = w.scene.rect_of(tool) ?? ui.Rect.zero()
+    let panel = w.scene.rect_of(w.s.base().child("menu").child("place").child("items")) ?? ui.Rect.zero()
+    assert source.w > 0.0 && panel.w == 296.0
+    assert source.x - 1.0 <= panel.x && panel.x <= source.x + 1.0
+    assert panel.x + panel.w <= w.s.w && panel.y >= source.y + source.h
+}
+
+fn click_picker(mut w: app.walk.Walk, id: ui.Id) {
+    let r = w.scene.rect_of(id) ?? ui.Rect.zero()
+    assert r.w > 0.0 && r.h > 0.0
+    let (x, y) = (r.x + r.w / 2.0, r.y + r.h / 2.0)
+    input(mut w, .Down { x, y })
+    input(mut w, .Up { x, y })
+}
+
+fn picker_placement(mut w: app.walk.Walk) {
+    let original = w.s.words.os
+    let filter = w.s.shown.filter
+    let (width, height) = (w.width, w.height)
+    for os in [app.os.Os.Linux, .Windows] {
+        w.s.words.os = os
+        w.s.shown.filter = true
+        for (which, key) in [(app.MENU_SORT, "sort"), (app.MENU_KIND, "kind")] {
+            for keys in [true, false] {
+                w.resize(900.0, 600.0)
+                let top = w.s.base().child("list").child("top")
+                let source = top.child("set").child("tools").child(key).child("do")
+                if keys {
+                    input(mut w, .Focus { id: source })
+                    input(mut w, .Key { key: .Enter })
+                } else { click_picker(mut w, source) }
+                assert w.s.menu == which
+                check_picker(mut w, which)
+                w.resize(390.0, 600.0)
+                let menu = w.s.base().child("menu").child("place").child("items")
+                let panel = w.scene.rect_of(menu) ?? ui.Rect.zero()
+                assert panel.w > 0.0 && panel.x >= 0.0 && panel.x + panel.w <= w.s.w
+                input(mut w, .Key { key: .Escape })
+                let more = top.child("more").child("do")
+                if keys {
+                    input(mut w, .Focus { id: more })
+                    input(mut w, .Key { key: .Space })
+                    if which == app.MENU_KIND { input(mut w, .Key { key: .Down }) }
+                    input(mut w, .Key { key: .Enter })
+                } else {
+                    click_picker(mut w, more)
+                    click_picker(mut w, menu.child("all").child(key).child("do"))
+                }
+                assert w.s.menu == which
+                w.resize(1200.0, 600.0)
+                check_picker(mut w, which)
+                input(mut w, .Key { key: .Escape })
+                assert w.s.menu == 0
+            }
+        }
+    }
+    w.s.words.os = original
+    w.s.shown.filter = filter
+    w.resize(width, height)
+}
+
 fn keyboard_tools(mut w: app.walk.Walk) {
     let original = w.s.words.os
     let filter = w.s.shown.filter
@@ -287,6 +352,7 @@ test "a row's menu: Move to with the folder it is in shut, Share when others may
         let w = app.items_tests.opened()?
         keyboard_more(mut w)
         keyboard_tools(mut w)
+        picker_placement(mut w)
         keyboard_add(mut w, "Login")
         assert w.press("Files") == ""
         w.settle()

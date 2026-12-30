@@ -17,6 +17,9 @@ fn lock_width(s: App, mut v: ui.View<Msg>) -> f32 {
 }
 
 // Keep the grouped material at the same height as Lock and Search.
+const LIST_TRAIL: f32 = 8.0
+const TOOL_TRAIL: f32 = 6.0
+
 // On wide phones and tablets, each control owns a full touch target.
 @derive(Copy)
 struct ListTools {
@@ -62,7 +65,7 @@ fn list_tools(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool, filter
         t.settings = unit
     }
     let pt = if phone { 20.0f32 } else { 17.0 }
-    v.row("set", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 0.0, right: if phone { 0.0 } else { 6.0 }, bottom: 0.0 } }) { mut v =>
+    v.row("set", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 0.0, right: if phone { 0.0 } else { TOOL_TRAIL }, bottom: 0.0 } }) { mut v =>
         v.row("tools", ui.Box { style: v.style(bar_style(c, native)), w: .Hug, h: .Fixed { pt: if phone { 44.0 } else { 36.0 } }, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: t.end, bottom: 0.0 } }) { mut v =>
             if t.sort > 0.0 {
                 let keys = list_keys(s, v.scope_id().child("sort").child("do"), MENU_SORT)
@@ -93,7 +96,7 @@ fn list_bar(s: App, mut v: ui.View<Msg>) -> ListBar {
 fn measured_bar(s: App, lock: f32, title: f32) -> ListBar {
     let filter = s.shown.filter && s.sort != list_model.RETIRED
     let full = list_tool_sizes(s.words.os, s.items.files, filter).width()
-    let room = s.w - s.bar_left() - lock - 8.0
+    let room = s.w - s.bar_left() - lock - LIST_TRAIL
     if s.iphone_list() {
         let available = s.w - 40.0 - lock
         let name = if available >= full + title + 36.0 { title } else { 0.0 }
@@ -105,7 +108,7 @@ fn measured_bar(s: App, lock: f32, title: f32) -> ListBar {
         return ListBar { lock, title: if room >= title + 36.0 + 36.0 { title } else { 0.0 }, tools: 36.0, search: 0.0, compact: true, alone: false }
     }
     if s.finding { return ListBar { lock, title: 0.0, tools: 0.0, search: std.num.max(room - 12.0, 80.0), compact: false, alone: true } }
-    let spare = room - title - 48.0 - full - 6.0
+    let spare = room - title - 48.0 - full - TOOL_TRAIL
     if spare >= 150.0 {
         let cap: f32 = if s.items.files || !filter { 325.0 } else { 301.0 }
         return ListBar { lock, title, tools: full, search: std.num.min(spare, cap), compact: false, alone: false }
@@ -144,7 +147,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
         let tight = phone || s.w < 400.0
         let bar = list_bar(s, mut v)
         let filter = s.shown.filter && s.sort != list_model.RETIRED
-        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: if phone { 12.0 } else { bar_gap(s, native, bar.compact) }, align: .Center, pad: ui.Insets { left: if phone { 20.0 } else { s.bar_left() }, top: 0.0, right: if phone { 20.0 } else { 8.0 }, bottom: if phone { 8.0 } else { 0.0 } } }) { mut v =>
+        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: if phone { 12.0 } else { bar_gap(s, native, bar.compact) }, align: .Center, pad: ui.Insets { left: if phone { 20.0 } else { s.bar_left() }, top: 0.0, right: if phone { 20.0 } else { LIST_TRAIL }, bottom: if phone { 8.0 } else { 0.0 } } }) { mut v =>
             lock_button(s, mut v, tight, c, native, bar.lock)
             if s.finding && s.bottom_search() { return }
             if bar.alone { search_field(s, mut v, bar.search, c, native); return }
@@ -745,6 +748,19 @@ fn menu_anchor(x: f32, y: f32, width: f32, height: f32, wide: f32) -> (f32, f32,
     (left, at, down, std.num.max(room, 1.0))
 }
 
+// Match the toolbar's trailing layout even on keyboard opens and after a
+// resize. A prior hover position can belong to another desktop width.
+fn picker_right(s: App, mut v: ui.View<Msg>, wide: f32) -> f32 {
+    if !s.words.os.desktop() || (s.menu != MENU_SORT && s.menu != MENU_KIND) || s.items.files { return 16.0 }
+    let bar = list_bar(s, mut v)
+    if bar.compact || bar.alone { return 16.0 }
+    let tools = list_tool_sizes(s.words.os, false, s.shown.filter && s.sort != list_model.RETIRED)
+    if s.menu == MENU_KIND && tools.show == 0.0 { return 16.0 }
+    let end = LIST_TRAIL + bar.search + bar_gap(s, false, false) + TOOL_TRAIL + bar.tools
+    let left = s.w - end + if s.menu == MENU_KIND { tools.sort } else { 0.0 }
+    std.num.clamp(s.w - wide - left, 16.0, std.num.max(16.0, s.w - wide - 8.0))
+}
+
 /// The menus where there is no window of the system's to show them (`menu_shell`).
 fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let phone = s.words.os.phone()
@@ -771,7 +787,7 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let align = if adding { ui.Align.Center } else if anchored { ui.Align.Start } else { ui.Align.End }
         let justify = if adding { ui.Justify.Center } else if anchored && !down { ui.Justify.End } else { ui.Justify.Start }
         let pad = if adding { ui.Insets.all(8.0) }
-            else if !anchored { ui.Insets { left: 0.0, top: 48.0, right: 16.0, bottom: 0.0 } }
+            else if !anchored { ui.Insets { left: 0.0, top: 48.0, right: picker_right(s, mut v, wide), bottom: 0.0 } }
             else if down { ui.Insets { left, top: at + 16.0, right: 0.0, bottom: 0.0 } }
             else { ui.Insets { left, top: 0.0, right: 0.0, bottom: s.h - at + 16.0 } }
         v.col("place", ui.Box { h: .Fill, align, justify, pad }) { mut v =>
