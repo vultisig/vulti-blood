@@ -2282,3 +2282,36 @@ The traces showed a single reservation on a separate file descriptor,
 no datagrams on that socket, and no non-loopback traffic. Matching
 verified inputs here does not provide the missing peer negotiation
 or authenticate an app session.
+
+## Missing reply and scheduled retry without an app round change
+
+The extended --consumer-drivers test makes one Link.auto call. The
+original two native processes first exchange distinct open messages
+on streams 0 and 4. On stream 8 the host reads a third request and
+stops servicing the connection without sending a reply or FIN. It
+keeps its socket bound until the guest closes the old driver. No
+datagrams are addressed to an unowned port during the interruption.
+
+The fixture uses a private file to mark that the host has read the
+request. That marker controls when the test advances app time. It
+is never passed to the app or its scheduler. Only app deadlines are
+simulated. Native sockets, QUIC timers and driver calls use the real
+monotonic clock. The guest's original direct path must be visible at
+9,999 ms, then over without a reply at 10,000. The guest calls done
+and keep and checks that the ticket, handle and route have retired.
+A regular dial must be unavailable at 59,999 ms from the initial poll.
+The test checks a remaining one millisecond wait, then takes the exact
+attempt issued at 60,000 ms into the replacement native connection.
+
+No new Link.auto or urgent request starts the reconnect. The same
+app registry and SyncGuest admit the scheduled attempt, reject the
+old sid, and require two distinct replies on the replacement socket.
+The owner still selects the supplied synthetic peer and replaces the
+drivers. This tests a silent peer and app deadlines. It does not test
+a production discovery provider, authenticated session or live service.
+
+Patched Linux Blood 0.0.25 passed once per mode. In debug the client
+sent and received 2,708 and 1,654 bytes on the first connection and
+2,675 and 1,588 on the second. In release those totals were 2,737
+and 1,619 followed by 2,678 and 1,620. Both traces showed matching
+server totals, only localhost UDP and no reservation socket traffic.
