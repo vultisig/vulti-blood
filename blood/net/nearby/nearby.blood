@@ -34,6 +34,9 @@ pub shareable service Nearby {
     fn look(kind: str) -> u64;
     /// What has happened. `None`: nothing more by now, or no such handle.
     fn next(h: u64) -> Option<Event>;
+    /// So that nobody has to ask for nothing: `next` has something to do once one of the descriptors that are put into `fds` can be read, or after so many
+    /// milliseconds. A layer that says nothing of it is asked every 100 ms.
+    fn rests(_h: u64, mut _fds: Vec<i32>) -> u64 { 100 }
     /// Over. An announced service is taken back, so that others see it go at once.
     fn end(h: u64);
 }
