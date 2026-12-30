@@ -121,10 +121,38 @@ fn preview_hint(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     app.look.say(mut v, "hint", hint, 10.0, ui.FACE_REGULAR, c.dim)
 }
 
+fn App.file_image(s: App, f: vault.entry.FileRef) -> Option<Shown> {
+    if !s.words.os.desktop() || s.items.here != f.blob || app.b.peek_of(f.name, f.mime) != .Image { return .None }
+    let p = s.picture(.Peek, f.blob)?
+    if p.id.is_none() || p.w <= 0.0 || p.h <= 0.0 { return .None }
+    .Some(p)
+}
+
+// Recheck both the page and the exact upload when the action arrives
+// and while it is displayed. Never request another copy or open a file.
+fn App.displayed_file(s: App, id: str, image: ui.ImageId, key: str) -> Option<Shown> {
+    if !s.words.os.desktop() || !s.window || s.screen != .Unlocked || !s.open.there() ||
+        s.menu != 0 || s.big || s.items.rows.menu.is_some() || s.items.eye.sheet().is_some() ||
+        s.items.looking || s.items.busy || s.in_flow() || s.asked_over() || !s.no_panel() { return .None }
+    let i = s.file_page()?
+    let e = s.open.contents.entries[i]
+    if e.id != id || e.item.is_some() { return .None }
+    let .Some(f) = e.file else { return .None }
+    let shown = s.file_image(f)?
+    if shown.id == image && shown.key == key { .Some(shown) } else { .None }
+}
+
+fn enlarge_file(mut s: App, id: str, image: ui.ImageId, key: str) {
+    if s.sheet != .None || s.displayed_file(id, image, key).is_none() { return }
+    s.sheet = .Items { sheet: .Gallery { id: id.clone(), at: 0, file: .Some((image, key.clone())) } }
+}
+
 @inline
 fn peek_box(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, tall: f32, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
-    // On Linux and Windows the preview is inline only. A reader still hears its title, never the file contents.
-    let opens = !s.words.os.desktop()
+    // Linux and Windows can enlarge the image already in the window.
+    // A reader still hears the title, never the file contents.
+    let image = s.file_image(f)
+    let opens = !s.words.os.desktop() || image.is_some()
     let title = s.words.with("Preview of {0}", [if f.label.is_empty() { f.name.clone() } else { f.label.clone() }])
     // A panoramic image may be only a few points high. Keep its size
     // while giving the whole preview the usual phone action height.
@@ -132,7 +160,13 @@ fn peek_box(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, tall: f32, c: a
     v.stack("peek", ui.Box { h: .Fixed { pt: height } }) { mut v =>
         if opens {
             let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
-            v.button_box("do", title, .Fill, .Fill, st, .Items { msg: .OpenFile })
+            if image is .Some(p) {
+                let .Some(i) = s.file_page() else { return }
+                let id = s.open.contents.entries[i].id.clone()
+                v.button_box("do-${p.id.raw}-${p.key}", title, .Fill, .Fill, st, .Items { msg: .Ask { sheet: .Gallery { id, at: 0, file: .Some((p.id, p.key.clone())) } } })
+            } else {
+                v.button_box("do", title, .Fill, .Fill, st, .Items { msg: .OpenFile })
+            }
         }
         v.col("face", ui.Box { h: .Fill, gap: 6.0, align: .Center }) { mut v =>
             body(mut v)

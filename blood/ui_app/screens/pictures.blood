@@ -161,7 +161,7 @@ fn want_pictures(mut s: App) {
 
 /// The photos of the item whose gallery is open.
 fn App.gallery(s: App) -> Vec<u64> {
-    let .Items { sheet: .Gallery { id, .. } } = s.sheet else { return [] }
+    let .Items { sheet: .Gallery { id, file: .None, .. } } = s.sheet else { return [] }
     let .Some(i) = s.entry(id) else { return [] }
     if s.open.contents.entries[i].item is .Some(it) { s.photos_of(it) } else { [] }
 }
@@ -201,7 +201,7 @@ fn gallery_arrow(s: App, at: u64, forth: bool) -> Msg {
 }
 
 fn step_gallery(mut s: App, forth: bool, origin: Option<(u64, u64)>) {
-    let .Items { sheet: .Gallery { id, at } } = s.sheet else { return }
+    let .Items { sheet: .Gallery { id, at, .. } } = s.sheet else { return }
     if origin is .Some((sheet, slot)) && (sheet == 0 || sheet != s.sheet_no || slot != at) { return }
     let .Some(next) = gallery_target(at, s.gallery().len(), forth) else { return }
     let same = id.clone()
@@ -217,6 +217,21 @@ fn fitted(p: Shown, w: f32, h: f32) -> ui.Size {
 }
 
 fn draw_gallery(s: App, mut v: ui.View<Msg>, at: u64) {
+    if s.sheet is .Items { sheet: .Gallery { id, file: .Some((image, key)), .. } } {
+        let back = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 1.0)) })
+        v.col("file-image", ui.Box { style: back, w: .Fill, h: .Fill }) { mut v =>
+            v.describe_dialog()
+            v.describe_name(s.t("Photo"))
+            v.key(.Escape, ui.Mods {}, .Cancel)
+            gallery_frame(s, mut v, s.w, s.h, 0, 0) { mut v, w, h =>
+                if s.displayed_file(id, image, key) is .Some(p) {
+                    v.image("image", fitted(p, w, h), p.id)
+                    v.describe_image(s.t("Photo"))
+                } else { gallery_unavailable(s, mut v) }
+            }
+        }
+        return
+    }
     let all = s.gallery()
     gallery_panel(s, mut v, at, all.len()) { mut v, w, h =>
         let .Some(f) = s.open.contents.entries[all[at]].file else { gallery_unavailable(s, mut v); return }
