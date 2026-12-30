@@ -1,0 +1,69 @@
+// The second way between networks, beside tailcat: iroh. What this needs of it, and no more; the calls are those of the released app's
+// library (vulti_net.h) in the shape of `libtailcat.Net`. A handle is never given twice, 0 is none, and `end` of one that is gone does nothing.
+// The road calls it from its threads, and a thread may reach no layer with state: so all state is behind `b`, which `open` gives.
+namespace road.second
+
+/// The kind of a connection, where tailcat has a port: a code's session, or automatic sync.
+pub const QR: u8 = 0
+pub const SYNC: u8 = 1
+
+/// Calls may come from any thread. Only `dial`, `accept`, `read` and `write` wait.
+pub shareable service Second {
+    /// Whether this build has it.
+    fn there() -> bool;
+    /// All that the rest needs, 0 for none; `close` it last. Any call with one that is closed does nothing.
+    fn open() -> u64;
+    fn close(b: u64);
+    /// 32 new secret bytes.
+    fn key() -> [u8; 32];
+    /// Begins; does not wait for a relay. 0: it cannot. SECRET: `key`.
+    fn start(b: u64, key: [u8; 32], relay_only: bool) -> u64;
+    /// `vn` and what is needed to dial it, as it is now; "" while no relay has answered. It changes with the relay.
+    fn address(b: u64, node: u64) -> str;
+    /// The network may be another.
+    fn changed(b: u64, node: u64);
+    /// 0: nobody, `limit` ms are over, or `stop` was cancelled.
+    fn dial(b: u64, node: u64, address: str, kind: u8, limit: u64, stop: u64) -> u64;
+    /// The next connection of this kind that another made; 0 once the node has ended.
+    fn accept(b: u64, node: u64, kind: u8) -> u64;
+    /// How many bytes came; 0: the other side ended it; less: it is broken.
+    fn read(b: u64, conn: u64, mut into: [u8]) -> i64;
+    /// All of it. False: it is broken.
+    fn write(b: u64, conn: u64, data: [u8]) -> bool;
+    /// Nothing more to write; what was written goes out.
+    fn finish(b: u64, conn: u64);
+    fn is_direct(b: u64, conn: u64) -> bool;
+    /// What `dial` is stopped by.
+    fn stopper(b: u64) -> u64;
+    fn cancel(b: u64, stop: u64);
+    /// Of a node, all its connections too; whoever waits in one of them comes back.
+    fn end(b: u64, h: u64);
+}
+
+/// For a build without it: everything goes by the local network and tailcat.
+pub layer None: Second {
+    fn there() -> bool { false }
+    fn open() -> u64 { 0 }
+    fn close(_b: u64) {}
+    fn key() -> [u8; 32] { [0; 32] }
+    fn start(_b: u64, key: [u8; 32], _relay_only: bool) -> u64 { 0 }
+    fn address(_b: u64, node: u64) -> str { "" }
+    fn changed(_b: u64, node: u64) {}
+    fn dial(_b: u64, node: u64, _address: str, _kind: u8, _limit: u64, _stop: u64) -> u64 { 0 }
+    fn accept(_b: u64, node: u64, _kind: u8) -> u64 { 0 }
+    fn read(_b: u64, conn: u64, mut _into: [u8]) -> i64 { -1 }
+    fn write(_b: u64, conn: u64, _data: [u8]) -> bool { false }
+    fn finish(_b: u64, conn: u64) {}
+    fn is_direct(_b: u64, conn: u64) -> bool { false }
+    fn stopper(_b: u64) -> u64 { 0 }
+    fn cancel(_b: u64, stop: u64) {}
+    fn end(_b: u64, h: u64) {}
+}
+
+/// Which of the two ways, for the counts.
+pub enum Which { Tailcat, Iroh }
+
+/// What became of the ways of one dial that went both (NetTrial, Iroh.swift): the first to connect, and of the other whether it connected
+/// too, was too slow, or failed. A dial that got through by neither counts nothing.
+@derive(Eq)
+pub struct Counts { pub first: u64 = 0, pub also: u64 = 0, pub late: u64 = 0, pub failed: u64 = 0 }

@@ -1,7 +1,7 @@
 namespace road
 
 test "a dial that begins is told, each time: it rings, and tried says so" {
-    let d = Dialled { id: 2, address: "tcMadeUp", busy: false, state: 2 }
+    let d = Dialled { id: 2, address: "tcMadeUp", busy: false, state: 2, race: Race {} }
     let news = false
     under_way(mut d, mut news)
     assert news && d.busy && d.state == 1
