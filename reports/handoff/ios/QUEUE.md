@@ -333,6 +333,11 @@ first build is a result. The slow gate is running; "main is green" follows. Pict
 and 33 say; without it an iPhone got no iroh address). The shell session sends the steps for the judge itself
 (a relay with a good chain connects, one with a self-made chain does not): Apple's judge has never run.
 
+**main is green: 2743efe2 (2026-12-30 19:16 UTC), on Linux x86-64 only.** Fast 817/817, slow 14/14, onlooker 0
+of 7,440, release gate 0 of 40, walk 489/0, steps 114/0. The Mac's part: compiled to IR only, never linked or
+run. NOT covered and known: the Windows app does not compile on it; on Android a tap on Home's search ends the
+app (both mends follow in the next push). Picture alone is not on it. Work from this main or later.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
