@@ -21,7 +21,8 @@ fn Open.there(o: Open) -> bool { o.unlocked }
 @derive(Copy, Eq) enum Screen { List, Scanning, CheckScan, KeyOpen, EmergencyPicture, CheckKey { code: bool } }
 @derive(Copy, Eq) enum For { Nothing, Form { what: u8 }, Way, Shot }
 struct Eye { to: For = .Nothing }
-struct Items { here: str = "local", looking: bool = false, eye: Eye = Eye {}, tree: Tree = Tree {}, busy: bool = false, picking: bool = false, files: bool = true, raw: Vec<u8> = [], plain: Vec<u8> = [] }
+struct Rows { menu: Option<u64> = .None }
+struct Items { rows: Rows = Rows {}, here: str = "local", looking: bool = false, eye: Eye = Eye {}, tree: Tree = Tree {}, busy: bool = false, picking: bool = false, files: bool = true, raw: Vec<u8> = [], plain: Vec<u8> = [] }
 @derive(Eq) enum Placement { Place { id: str, folder: str } }
 @derive(Eq) enum Task { Items { work: Placement } }
 fn App.close_form(mut s: App) { s.sheet = .None }
@@ -174,6 +175,18 @@ test "Move dispatch ignores stale taps and preserves direct menu moves" {
     let direct = App {}
     dispatch_move(mut direct, .MoveTo { id: "synthetic", folder: "" })
     assert direct.todo == [Task.Items { work: .Place { id: "synthetic", folder: "" } }]
+}
+
+test "Text changes retire touches on a visible Android menu" {
+    let s = App { active: false }
+    assert !phone_text_reflows(s)
+    s.menu = 1
+    assert phone_text_reflows(s)
+    s.menu = 0
+    s.items.rows.menu = .Some(1)
+    assert phone_text_reflows(s)
+    s.items.rows.menu = .None
+    assert !phone_text_reflows(s)
 }
 
 test "Text changes cancel gestures on errors, camera surfaces and file previews" {
