@@ -210,6 +210,7 @@ PEERS
             cp "$here/reply_probe.blood" "$q/app_reply_probe_tests.blood"
             if [ "$drivers" = 1 ]; then
                 case_name="native drivers retry a silent app request on localhost without changing rounds"
+                bash "$here/../server/inbox.sh" "$root"
                 cp "$here/native_drivers.blood" "$q/app_native_drivers_tests.blood"
                 for file in "$root"/blood/net/iroh/server/{client,server,sync_driver}.blood "$root"/blood/net/iroh/datagram/{io,driver}.blood; do
                     name=$(basename "$file" .blood)
