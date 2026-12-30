@@ -1,5 +1,7 @@
 # The watch: text for `reports/handoff/ios/QUEUE.md`
 
+**30 December: the bar is release 26.9 now. Use entry W of `../production/watch-apple.md` in place of A3 to A6.**
+
 Written by the watch session, 2026-12-27, without a Mac: **no command here was run.** The Swift itself was compiled and run on Linux (`linux.md`), not `drop-in.sh` and `speed.sh`; `project.py` was run on a copy of `apple/`. What they do is in `plan.md`. Where one stops, send its output whole and mend nothing in `mac/` or `bindgen/`.
 
 ## Entry A. The Blood core in the watch app, on the simulator

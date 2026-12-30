@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns a checkout of vultisig/vulti (3f6bfc16, for this alone) into one whose WATCH app has the
+"""Turns a checkout of vultisig/vulti (v26.9 or 3f6bfc16, for this alone) into one whose WATCH app has the
 Blood core, under the experiment's own names. The iPhone app keeps the Rust core: the two cores
 then talk to each other. Called by drop-in.sh; changes text only and stops when a place is not as it knows it.
 
