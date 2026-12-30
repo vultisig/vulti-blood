@@ -105,9 +105,28 @@ The fuzzer found it: the other side reset its stream and kept the connection. Th
 
 **Tailcat has not this fault.** There the connection is the stream, and the app keeps its handle until it ends it, whatever the other side does; one that nobody has accepted yet goes by itself. RAN (`parity.py reset`): 300 connections broken off over what they were sent, at a server with room for 256, then a good one: good with Go and Blood on either side.
 
+## Strangers and the vault's own devices
+
+Whoever knows a device's address can connect to it. 128 such strangers who said nothing kept every other out for 15 s, and could begin again.
+
+**Now** the app says which devices are the vault's (those it would dial by itself), and their connections count for none of the strangers' limits. The key is known early enough: the relay names the sender of each packet, before any handshake, and QUIC's handshake then proves that key. So it holds for the places for handshakes too. Each device has 32 places of its own, so a faulty one takes none of another's. Strangers have at most 32 open streams for a code and 16 for automatic sync, of the 64 and the 32 that there are.
+
+| `app.py crowd`: the real iroh as 140 strangers, the released library as the vault's device | strangers let in | another stranger | the vault's device |
+|---|---|---|---|
+| they say nothing | 128 | refused | in, 2 to 4 ms |
+| they open a stream for a code | 32 | refused | in, 2 ms |
+| they open one for automatic sync | 16 | refused | in, 2 ms |
+| the first, before this | 128 | refused | refused |
+
+- **Memory** for each stranger who says nothing: about 12 KB (private pages of the process, 128 at once), 1.5 MB for all.
+- **The whole app** (`CROWD=... released/pair.py`): 128 strangers at our app's address while the released engine, a device of the vault, scans its code. Both open and sync, in 2 of 2 runs; with the app before this neither, in 2 of 2.
+- A device that has left the vault is a stranger again. Four planted faults, all seen; `app.py` 176 of 176; bquic's own tests with one more 592 of 592.
+
+**Not solved**: a new device that is just being added is a stranger, for nobody knows its key yet. Strangers can still keep it out by iroh, though not by the local network. The page (`iroh/page`) has no such rule.
+
 ## Not as iroh
 
-- 128 connections at once from others, where iroh has no limit. Strangers who know the address and say nothing hold a place for 15 s each, so 128 of them at a time keep others out by this way (READ, not run).
+- 128 connections at once from strangers, where iroh has no limit, and 15 s for one that says nothing, as in vulti-net. The vault's own devices stand outside of that (below).
 
 - A lost relay that waits for its next attempt is dialled at once on `changed`; iroh waits, up to half a minute (READ, `sleep_backoff`).
 - On `changed` iroh drops a relay connection at once if this device has lost the address it was made from. Ours asks, and notices within 0.5 to 5 s.
