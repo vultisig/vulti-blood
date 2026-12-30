@@ -5,11 +5,20 @@
 param([string]$exe, [string]$folder, [string]$kind = '')
 $ErrorActionPreference = 'Stop'; $script:good = 0
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
-Add-Type 'using System; using System.Runtime.InteropServices; public class U { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l); }'
+Add-Type 'using System; using System.Runtime.InteropServices; public class U { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, string l); [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, System.Text.StringBuilder s, int n); delegate bool Each(IntPtr h, IntPtr l); [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, Each f, IntPtr l);
+    static string Kind(IntPtr h) { var s = new System.Text.StringBuilder(64); GetClassNameW(h, s, 64); return s.ToString(); }
+    // The field for a name in Windows' window for a file is the one Edit that lies in a ComboBox and is seen; 1 is the button that goes on.
+    public static bool Name(IntPtr d, string path) { IntPtr f = IntPtr.Zero; EnumChildWindows(d, (h, l) => { if (f == IntPtr.Zero && Kind(h) == "Edit" && IsWindowVisible(h) && Kind(GetParent(h)) == "ComboBox") f = h; return true; }, IntPtr.Zero); if (f == IntPtr.Zero) return false; SendMessageW(f, 0x0C, IntPtr.Zero, path); return true; }
+    public static void Go(IntPtr d) { PostMessageW(d, 0x111, (IntPtr)1, IntPtr.Zero); } }'
 $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.ControlType]; $all = [System.Windows.Automation.Condition]::TrueCondition; $below = [System.Windows.Automation.TreeScope]::Descendants
+$arm = (Get-CimInstance Win32_Processor | Select-Object -First 1).Architecture -eq 12   # the variable says what this shell is, not the machine
 $name = 'blood test one'; $phrase = 'test phrase nine lamps'
 function Window { $script:p.Refresh(); if ($script:p.HasExited) { throw "the app has ended, with $($script:p.ExitCode)" }; if ($script:p.MainWindowHandle -eq 0) { return $null }; $A::FromHandle($script:p.MainWindowHandle) }
-function All { $w = Window; if ($w) { @($w.FindAll($below, $all) | ForEach-Object { try { [pscustomobject]@{ e = $_; name = $_.Current.Name; type = $_.Current.ControlType.ProgrammaticName -replace 'ControlType\.', ''; on = $_.Current.IsEnabled } } catch {} }) } else { @() } }
+# Its window and what stands beside it, as a menu does.
+function All { $w = Window; if ($w) { $mine = New-Object System.Windows.Automation.PropertyCondition $A::ProcessIdProperty, $script:p.Id
+    @(@($w) + @($A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $mine) | Where-Object { $_.Current.NativeWindowHandle -ne $script:p.MainWindowHandle }) | ForEach-Object { $_.FindAll($below, $all) } | ForEach-Object { try { [pscustomobject]@{ e = $_; name = $_.Current.Name; type = $_.Current.ControlType.ProgrammaticName -replace 'ControlType\.', ''; on = $_.Current.IsEnabled } } catch {} }) } else { @() } }
 function Said { All | ForEach-Object { "      $($_.type) '$($_.name)'$(if (-not $_.on) { ' (off)' })" } }
 function Ok($what) { $script:good++; "ok   $what" }
 function Bad($what) { "FAIL $what"; Said
@@ -20,18 +29,16 @@ function Press($what, $seconds = 15) { $e = Find $what 'Button' $seconds; if (-n
 function Front { [void][U]::SetForegroundWindow($script:p.MainWindowHandle); Start-Sleep -Milliseconds 200 }
 function Put($e, $what, $text) { if (-not $e) { Bad "no field '$what'" }; Front; $e.SetFocus(); Start-Sleep -Milliseconds 500
     # GitHub's ARM machine passes no keys on: there the window is given the letters, as Windows gives them after a key.
-    if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { foreach ($c in $text.ToCharArray()) { [void][U]::PostMessageW($script:p.MainWindowHandle, 0x102, [IntPtr][int]$c, [IntPtr]1); Start-Sleep -Milliseconds 15 } } else { [System.Windows.Forms.SendKeys]::SendWait($text) } Start-Sleep -Milliseconds 300; Ok "typed into '$what'" }
+    if ($arm) { foreach ($c in $text.ToCharArray()) { [void][U]::PostMessageW($script:p.MainWindowHandle, 0x102, [IntPtr][int]$c, [IntPtr]1); Start-Sleep -Milliseconds 15 } } else { [System.Windows.Forms.SendKeys]::SendWait($text) } Start-Sleep -Milliseconds 300; Ok "typed into '$what'" }
 function Field($what, $text) { Put (Find $what 'Edit' 15) $what $text }
 # Windows' own window: a message's words, or, for a file, its field and its button.
 $of = New-Object System.Windows.Automation.PropertyCondition $A::ClassNameProperty, '#32770'
 function Dialog($seconds) { $end = (Get-Date).AddSeconds($seconds); do { $w = Window; if ($w) { $d = $w.FindFirst([System.Windows.Automation.TreeScope]::Children, $of); if ($d) { return $d } }
         $d = $A::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.AndCondition $of, (New-Object System.Windows.Automation.PropertyCondition $A::ProcessIdProperty, $script:p.Id))); if ($d) { return $d }; Start-Sleep -Milliseconds 300 } while ((Get-Date) -lt $end); $null }
-function In($d, $id, $type) { $d.FindFirst($below, (New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition $A::AutomationIdProperty, $id), (New-Object System.Windows.Automation.PropertyCondition $A::ControlTypeProperty, $type))) }
 function File($path, $what) {
     $d = Dialog 20; if (-not $d) { Bad "no window for a file, $what" }; Start-Sleep -Milliseconds 1000
-    $f = In $d '1001' $T::Edit; if (-not $f) { $f = In $d '1148' $T::Edit }; if (-not $f) { Bad "the window for a file has no field, $what" }
-    $f.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($path); Start-Sleep -Milliseconds 500; $g = In $d '1' $T::Button; if (-not $g) { $g = In $d '1' $T::SplitButton }; if (-not $g) { Bad "the window for a file has no button, $what" }
-    $g.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); for ($i = 0; $i -lt 40; $i++) { Start-Sleep -Milliseconds 300; try { [void]$d.Current.Name; if (-not (Dialog 0)) { Ok $what; return } } catch { Ok $what; return } }; Bad "the window for a file stays, $what"
+    $h = [IntPtr]$d.Current.NativeWindowHandle; if (-not [U]::Name($h, $path)) { Bad "the window for a file has no field, $what" }; Start-Sleep -Milliseconds 500; [U]::Go($h)
+    for ($i = 0; $i -lt 40; $i++) { Start-Sleep -Milliseconds 300; try { [void]$d.Current.Name; if (-not (Dialog 0)) { Ok $what; return } } catch { Ok $what; return } }; Bad "the window for a file stays, $what"
 }
 function Start-App { $script:p = Start-Process -FilePath $exe -PassThru; for ($i = 0; $i -lt 100; $i++) { Start-Sleep -Milliseconds 200; if (Window) { return } }; Bad 'no window' }
 function Into { Press 'Unlock'; Press 'Choose your key'; File "$folder\picture.png" 'the picture key is chosen'; Field 'Vault name' $name; Press 'Open'; if (-not (Find 'Lock' 'Button' 40)) { Bad 'the vault does not open' }; Ok 'the vault is open' }
@@ -54,7 +61,8 @@ try {
     foreach ($f in 'code', 'picture') { if ((Get-Item "$folder\$f.png").Length -gt 1000) { Ok "$f.png is a file" } else { Bad "$f.png is empty" } }
     Press 'Create vault'; Press 'Not now' 40
     if (-not (Find 'Lock' 'Button' 30)) { Bad 'the new vault is not open' }; Ok 'the new vault is open'
-    Press 'Add'; if (Find 'Login' 'MenuItem' 2) { (Find 'Login' 'MenuItem' 2).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 500 }
+    Press 'Add'; $m = Find 'Login' 'MenuItem' 5; if (-not $m) { $m = Find 'Login' 'Button' 2 }; if (-not $m) { Bad 'no menu of what can be added' }
+    $m.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 700
     $u = Find 'Username' 'Edit' 10; if (-not $u) { Bad 'no form for a login' }
     $edits = @(All | Where-Object { $_.type -eq 'Edit' }); "      fields: $(($edits | ForEach-Object { $_.name }) -join ', ')"
     Field 'Site' 'lamp.example'; Field 'Username' 'ada@mail.example'; Field 'Password' 'Test-1!amber lamp'; Press 'Save'
