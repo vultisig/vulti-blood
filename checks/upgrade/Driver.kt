@@ -329,6 +329,8 @@ class Driver : Side {
                 fun there(n: String) = java.io.File(base, n).list().orEmpty().filter { x -> x.all { it in "0123456789abcdef" } }
                 copy(s, new.store, there("slots"), there("blobs")); new }
             "addLogin" -> { (a[0] as VaultSession).addAll(listOf(login(a[1] as String, a[2] as String, a[3] as String, true, nowSeconds()))); null }
+            // One login more or less in the decoy: this writes the decoy's slot as well.
+            "inDecoy" -> { val s = a[0] as VaultSession; val had = s.decoySlot != null; s.setInDecoy(s.contents.entries.first { !it.deleted && it.file == null && it.item == null }, true); had }
             "saveLocked" -> { d!!.biometrics(); d.quick.saveLocked(a[1] as String, a[2] as String, a[3] as String, null).id }
             "saveLockedItem" -> { d!!.biometrics(); d.quick.saveLockedItem("card", a[1] as String, mapOf("number" to "378282246310005"), "locked").id }
             "unsynced" -> d!!.vaults.unsyncedCount()
