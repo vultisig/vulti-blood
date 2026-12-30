@@ -7,7 +7,7 @@
 BLOOD=0.0.27
 BLOOD_REPO=https://github.com/vultisig/blood
 # vulti/all-0.0.27: compiler and std
-BLOOD_COMPILER=f26e8fb64d94a9c4f68500bafd2aaa888641f381
+BLOOD_COMPILER=84a96f9c9fdcc7e5c7affea5489ce4c15ed145a3
 # vulti/targets-0.0.27: iOS, watchOS, Android armv7 and x86-64, Windows, wasm. Not on the remote yet.
 BLOOD_TARGETS=
 # vulti/ui-0.0.27: the toolkit, one for every platform
@@ -16,7 +16,7 @@ BLOOD_UI=c17aed840e7642dd893fe755c8a62b8bc0629593
 BLOOD_SEED_URL=https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
 BLOOD_SEED_SHA256=cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a
 # the compiler that comes out, Linux x86-64 (the same bytes wherever it is built)
-BLOOD_COMPILER_SHA256=ac131dc785dd3676c907c3597297b7383aa8f086d9dbef1becd260f29cffbaf4
+BLOOD_COMPILER_SHA256=cef42de1d259ad7e0f0ea1307dfbc2cf66125f96c1ca9426fe3ea2e7a12ca923
 
 # The released app's repository: the translators' words and the browser extension's source come from it.
 VULTI_REPO=https://github.com/vultisig/vulti
@@ -88,8 +88,9 @@ JDK=17
 # What makes the machine code (the fork session, 2026-12-30): Blood's back end is the libLLVM it loads, and clang for the C and the ThinLTO libraries;
 # with another of either the same source gives other code, not only another layout. The compiler pinned above is built with
 #   BLOOD_CC=/usr/bin/clang-18 BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=<LIBLLVM> BLOOD_TOOLCHAIN_AUTO=0, an empty BLOOD_CACHE_DIR
-# NOT DECIDED for the apps: the counts and the constant-time reading must be made with the same two; the toolkit's C needs clang 19 or later (CLANG above).
-# Until the coordinating session says which, release builds do not set these and take what the machine has: say so in every report.
+# DECIDED for this pin (the coordinator, 2026-12-30; LLVM 23 was measured and gave no gain): the apps' Blood code by libLLVM 20.1 and clang-18, exactly as the
+# compiler's recipe and the proofs; clang 23 (CLANG above) only for a toolkit's host C, through a BLOOD_CC wrapper. release/lib.sh vb_llvm sets and checks them.
+# PROPOSED VALUES until the fork's suite and the core re-proof have reported on this compiler commit.
 LIBLLVM=/usr/lib/x86_64-linux-gnu/libLLVM.so.20.1
 LIBLLVM_PACKAGE=libllvm20_1:20.1.2-0ubuntu1
 LIBLLVM_SHA256=4b93481bd1c9d42c0951275dd275d4a9d30db78c309ae2cc0405669bc6dbbf8a
