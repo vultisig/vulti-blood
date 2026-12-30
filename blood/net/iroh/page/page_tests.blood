@@ -220,3 +220,32 @@ test "all relays are away: no address after 4 seconds, and one as soon as there 
         assert x.until(40_000, { mut n => n.devs[0].is_up() })
     }
 }
+
+test "what is said while the relay is just coming back is not lost: the dial is there in no time" {
+    provide { std.sys.Random.Live } {
+        let x = net(2)
+        defer x.close()
+        assert x.pair("ab08")
+        let home = x.devs[0].node.home.clone()
+        let a = x.devs[0].address() ?? ""
+        x.cut(home)
+        x.down = []
+        x.devs[0].keep([("ab08", false), ("ab09", true)])
+        assert x.devs[1].dial("ab09", a) && x.devs[1].send("ab09", false, 0, hello("ab09"))
+        // QUIC's own next try would come after a second: the packet is kept, and QUIC is told that the relay is back. Either is enough.
+        assert x.until(400, { mut n => n.devs[0].next("ab09", true, 0) is .Some(_) })
+    }
+}
+
+test "a device whose first byte is another is no device of ours" {
+    provide { std.sys.Random.Live } {
+        let x = net(2)
+        defer x.close()
+        assert x.until(2000, { mut n => n.devs[0].is_up() && n.devs[1].is_up() })
+        x.devs[1].node.first = FIRST + 1
+        x.devs[0].keep([("ab10", true)])
+        let a = x.devs[0].address() ?? ""
+        assert x.devs[1].dial("ab10", a) && x.devs[1].send("ab10", false, 0, hello("ab10"))
+        assert x.until(5000, { mut n => n.devs[1].over("ab10") }) && x.devs[0].next("ab10", true, 0) is .None && x.devs[0].node.conns.is_empty_linear()
+    }
+}

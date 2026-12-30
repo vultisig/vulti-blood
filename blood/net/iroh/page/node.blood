@@ -104,6 +104,8 @@ pub linear struct Node {
     heard: bquic.Batch,
     out: bquic.Batch,
     acts: Vec<Act>,
+    /// What this side says first; another only in a test.
+    first: u8,
 }
 
 fn at(ns: u64) -> std.time.Instant { std.time.Instant { ns } }
@@ -169,7 +171,7 @@ pub fn Node.new(key: str, urls: [str], now: u64) -> Option<Node> needs { std.sys
     .Some(Node {
         key: std.crypto.Secret.init_with<[u8; 32]>([0; 32]) { mut x => let _ = std.slice.copy_bytes(mut x, k) }, id: std.crypto.ed25519_public(k), urls: all,
         relays: Vec.new_linear<Relay>(), home: "", seek_at: now, seek_end: 0, seek_wait: SECOND, peers: [], next_peer: 0, endpoint: move endpoint,
-        conns: Vec.new_linear<Conn>(), last: 0, last_socket: 0, heard: bquic.Batch.new(), out: bquic.Batch.new(), acts: [],
+        conns: Vec.new_linear<Conn>(), last: 0, last_socket: 0, heard: bquic.Batch.new(), out: bquic.Batch.new(), acts: [], first: FIRST,
     })
 }
 
@@ -514,7 +516,7 @@ fn Node.serve(mut e: Node, now: u64) {
             match event {
                 .Connected => {
                     let s: Option<bquic.Stream> = try e.conns[i].own[0].open(.Bidi)
-                    if s is .Some(x) && (e.conns[i].own[0].write(x, [FIRST]) catch { _ => 0 }) == 1 { e.conns[i].stream = s; e.conns[i].open = true } else { e.conns[i].until = now; e.conns[i].left = true }
+                    if s is .Some(x) && (e.conns[i].own[0].write(x, [e.first]) catch { _ => 0 }) == 1 { e.conns[i].stream = s; e.conns[i].open = true } else { e.conns[i].until = now; e.conns[i].left = true }
                 }
                 .Closed { .. } => { e.last_words(i); e.conns[i].ended = true }
                 _ => {}

@@ -369,3 +369,6 @@ pub fn Lane.close(move l: Lane) {
     node.close()
 }
 pub fn Lane.goodbye(mut l: Lane) { l.node.goodbye(l.now) }
+
+/// It goes by this lane: this side dialled it here, or somebody from here answered it. A code that still waits may also be answered elsewhere.
+pub fn Lane.carries(l: Lane, sid: str) -> bool { l.sessions.any({ x => x.sid == sid && !x.waits }) }
