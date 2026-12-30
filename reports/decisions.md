@@ -955,8 +955,10 @@ Told that without the code a lost picture is a lost vault, and offered the code 
   passphrase, and no optional spare in Settings.
 - Coordinator's safeguards (the owner takes the recommendations): setup asks for the picture to be saved in two
   places and checks it; setup does not end without a saved backup or the automatic folder; while the vault is
-  open the app asks for the picture now and then (a new key can still be made then) and says plainly, once, that a
-  lost picture with a lost device is a lost vault; a second device is offered at the end of setup.
+  open the app asks for the picture now and then (a new key can still be made then) and says plainly that a
+  lost picture ALONE is a lost vault, with the device in hand (only Get still finds passwords; corrected the
+  same day, by the core session): "Without this picture nobody can open this vault, not even on this device.
+  Keep it in two places."; a second device is offered at the end of setup.
 - Unchanged for now: a phone with a watch (the code is its required key today) and the emergency key of two- and
   three-device vaults; vaults that already have a code keep it until their next "Make a new key".
 - The page for the cryptographer stays owed before a release.
