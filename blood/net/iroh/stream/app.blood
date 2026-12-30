@@ -28,7 +28,7 @@ pub layer PumpWorker: iroh_node.Worker needs { Owner, std.sys.Clock } {
         if into.len == 0 { return .Some(0) }
         match p.read(id, into.len, ns) {
             .Data { bytes } => {
-                for i in 0..bytes.len() { into[i] = bytes[i] }
+                let _ = std.slice.copy_bytes(mut into, bytes)
                 .Some(bytes.len())
             },
             .End => .Some(0),
