@@ -85,3 +85,30 @@ test "Note tools keep More inside the phone and give long titles the space betwe
         }
     }
 }
+
+test "desktop note photos belong to one visit even between untitled notes" {
+    for os in [app.os.Os.Linux, .Windows, .Mac, .Ios, .Android] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.items.note.text = .Some(ui.RichText.new("", |_t, mut _f, mut _out| ()))
+        pick_note_picture(mut s)
+        pick_note_picture(mut s)
+        assert s.asks.len() == 1 && s.items.note.picking
+        s.asks[0].ticket = 15
+        let c = ui.Cmds.new<Msg>()
+        tend_note(mut s, mut c)
+        assert !s.items.note.on() && s.asks.is_empty() == os.desktop()
+        if os.desktop() { assert s.left_asks.len() == 1 && s.left_asks[0] == 15 }
+        else { assert s.left_asks.is_empty(); s.unask(s.asks[0].n) }
+        for d in move std.mem.replace(mut s.todo, []) {
+            if move d is .Items { work } {
+                if move work is .LeaveNote { note } { let n = move note; n.wipe() }
+            }
+        }
+        let result = Answer.Items { answer: .NotePictureSealed { files: [], fault: .None } }
+        s.items.note.picture_job = 19
+        assert s.left_note_picture(18, result) == os.desktop()
+        assert !s.left_note_picture(19, result)
+        assert !s.left_note_picture(18, .Done)
+    }
+}
