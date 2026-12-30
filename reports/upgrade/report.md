@@ -1,7 +1,7 @@
 # Released versions and Blood: across, together, in place
 
 2026-12-30. The owner's rule: "Nothing a released version stored may become unreadable." Linux, test vaults only; no Mac, phone or watch, nothing over the public relay. An experiment: no cryptographer has read the ports.
-The runs marked * are of the branch, with main 6b5499ef and later in it. Released 26.6, 26.7, 26.8 and 26.9 ran as themselves: their Rust core and Kotlin engine, built from their tags, unchanged. "The app" is `blood/ui_app`, a process of its own. How to run it again: `checks/upgrade/README.md` on `vulti-wip/review-upgrade` (00925261a), where the mends below are too. **Without that branch the rows marked * are red on main.**
+The runs marked * are of the branch, with main 6b5499ef and later in it. Released 26.6, 26.7, 26.8 and 26.9 ran as themselves: their Rust core and Kotlin engine, built from their tags, unchanged. "The app" is `blood/ui_app`, a process of its own. How to run it again: `checks/upgrade/README.md` on `vulti-wip/review-upgrade` (00925261a), where the mends below are too. **Before its merge (daacd1f75) the rows marked * were red on main.**
 
 ## (a) The separate apps (decision 73)
 
@@ -75,7 +75,7 @@ The core of main 6b5499ef: 50 vaults of each version, seeds 401 to 450: 236,926 
 
 ## Open
 
-1. The branch is not on main yet. Its whole fast suite at f6c53d1f: 808 of 808. The slow part was not run here.
+1. The branch is on main up to f6c53d1f (merge daacd1f75); "with the branch" above is main from there on. Its whole fast suite at f6c53d1f: 808 of 808. The slow part was not run here.
 2. The time a silent connection takes to come back in a mixed pair (the iroh session saw 24 to 26 s against 18.5 to 19.5 s): not measured here.
 3. Automatic sync of a large vault with a released device; `VULTI-RESTORE-1` shown to one: not run.
 4. Files that today's app adds beside a released store (`slots.lock`, `.<name>.lock`, `ssh-device`): the released version opens the vault with them there; whether its own Delete vault takes them away was not looked at.
