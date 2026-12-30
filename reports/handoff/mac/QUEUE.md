@@ -1289,6 +1289,11 @@ With the owner (a yes first; it changes Safari's settings): (d) Safari, Settings
 Send back: Safari's and macOS's versions, the commit, one line for each letter with what was SEEN, the exact words of any error in the popup and in Safari's extension console, and `log show --last 10m --predicate 'process == "VultiSafari"'` with no secret in it. Afterwards switch it off, take the trial app away and say what is left.
 (Written by the extensions session from the scripts; nothing in it was run. 2026-12-30.)
 
+**127 and 131(a), a caution (2026-12-30 18:15 UTC).** Main has a fault in the road's idle sleep: with a code on
+the screen and tailcat off, not begun or failed, the network thread wakes about 380 times a second in place of 1.
+The mend is with the gate (`vulti-wip/road-spin-2`). Until I write that it landed: measure "at rest" and "locked"
+as asked, but mark any "with a code" number as taken before the mend, or wait for it.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
