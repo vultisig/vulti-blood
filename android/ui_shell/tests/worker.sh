@@ -37,11 +37,9 @@ disk = declaration((src / "core/device.blood").read_text(), "pub service Disk")
 # Only the fixture's run and ring replace app services. Keep the worker body.
 worker = declaration((src / "jobs.blood").read_text(), "pub service Worker")
 if platform == "ios":
-    if "serve_with(j, a, bell, late)" not in entry:
-        raise SystemExit("iOS needs the shared cancellable worker")
-    jobs = declaration((src / "jobs.blood").read_text(), "pub fn serve_with")
-    jobs = jobs.replace("pub fn serve_with", "fn phone_jobs").replace("bell: Option<ui_shell.bell.Bell>, ", "")
-    jobs = jobs.replace("ui_shell.bell.ring(bell)", "app.phone.ring()")
+    # The entry's own loop, whose disk is another thread's; here a task's, as the test has a scope anyway. check/idle.sh has the threads.
+    jobs = declaration(entry, "fn phone_jobs")
+    jobs = jobs.replace("bell: Option<ui_shell.bell.Bell>, ", "").replace("ui_shell.bell.ring(bell)", "app.phone.ring()")
 else:
     jobs = declaration(entry, "fn phone_jobs")
     # A wait inside a scope wakes fifty times a second in a library: the app's own threads have none.
@@ -49,7 +47,7 @@ else:
         if re.search(r"\b(scope|fork)\b", declaration(entry, header)): raise SystemExit(f"{header} waits in a scope")
 jobs = re.sub(r"needs .*? \{\n", "needs { app.device.Disk, std.tasks.Tasks } {\n", jobs, count=1)
 beside = """fn beside(jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Channel<(u64, Answer)>, late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>) needs { app.device.Disk, std.tasks.Tasks } {
-""" + ("    phone_jobs(jobs, answers, late)\n}" if platform == "ios" else """    let d = app.patient.Desk.new()
+    let d = app.patient.Desk.new()
     scope {
         let disk = fork { app.patient.serve(d, late) }
         phone_jobs(d, jobs, answers, late)
@@ -57,7 +55,7 @@ beside = """fn beside(jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Chan
         std.tasks.Task.join_ok(move disk)
     }
     d.release()
-}""")
+}"""
 parts = ["namespace app", beside, worker, declaration(entry, "layer Lanes"), jobs, declaration(entry, "fn let_go")]
 (ws / "worker.blood").write_text("\n".join(parts) + """
 pub enum Job { Read, End { id: u64 } }
