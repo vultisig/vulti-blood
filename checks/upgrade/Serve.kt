@@ -22,7 +22,7 @@ fun serve(dir: File, n: String, at: File) {
             // <device> <backup> <code picture> <passphrase> <key picture> <name>
             "restore" -> { v.call("restoreNew", dev(a[1]), File(at, a[2]).readBytes(), v.call("key", read(File(at, a[3])), a[4]), v.call("keyOfPicture", File(at, a[5]).readBytes()), a[6], "another passphrase 7"); "restored" }
             // The code to scan goes into <file>.txt, and `end` waits for how it went. <device> <name> <file>
-            "addkey" -> { val d = dev(a[1]); v.call("lock", d); val s = v.map("openWithShare", d, keys[a[1]], a[2]); waits[a[1]] = v.call("hostAddWithKey", d, a[2], s["share"]); out(a[3], v.call("code", d, "add") as String); "shows the code" }
+            "addkey" -> { val d = dev(a[1]); v.call("lock", d); val s = v.map("openWithShare", d, keys[a[1]], a[2]); waits[a[1]] = v.call("hostAddWithKey", d, a[2], s["share"]); out(a[3], (1..10).firstNotNullOf { v.call("code", d, "add") as String? }); "shows the code" }
             "host" -> { val d = dev(a[1]); v.call("lock", d); waits[a[1]] = v.call("hostUnlock", d, a[2]); out(a[3], (1..10).firstNotNullOf { v.call("code", d, "unlock") as String? }); "shows the code" }
             "scan" -> { val d = dev(a[1]); waits[a[1]] = v.call("scan", d, read(File(at, a[2]))); "scans" }
             "end" -> { val d = dev(a[1]); val o = v.map("outcome", waits.remove(a[1])); if (o["kind"] == "Unlocked") v.call("adopt", d, o); said(o) }
