@@ -36,7 +36,7 @@ def change(f, was, now, n=1):
     if t.count(was) != n: sys.exit(f"lib: {was!r} is not {n} times in {f.name}")
     f.write_text(t.replace(was, now))
 stand, apple = re.search(r'system = "(.*?)" if sys\.argv\[2\] == "stand" else """(.*?)"""', lib, re.S).groups()
-for f, n in [("fill_ext", 5), ("sheet_ext", 5)]: change(ws / f"app/{f}.blood", "provide { SYSTEM }", "provide { " + (stand if which == "stand" else apple) + " }", n)
+for f, n in [("fill_ext", 7), ("sheet_ext", 6)]: change(ws / f"app/{f}.blood", "provide { SYSTEM }", "provide { " + (stand if which == "stand" else apple) + " }", n)
 # The iPhone's words and order.
 change(ws / "app/fill_ext.blood", "app.fill.panel(p.flow)", "app.fill.phone_panel(p.flow)")
 own = ws / "app/core/own_name.blood"; t = own.read_text()

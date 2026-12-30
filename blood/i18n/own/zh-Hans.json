@@ -52,5 +52,7 @@
   "Vault unavailable. Check storage and try again.": "保险库不可用。请检查存储空间后重试。",
   "Violet": "紫色",
   "Waiting for this device's disk to finish saving…": "正在等待此设备的磁盘完成存储…",
-  "Waiting for your third device": "正在等待你的第三台设备"
+  "Waiting for your third device": "正在等待你的第三台设备",
+  "You sign in to {0} with Face ID, no password.": "你使用面容 ID 登录 {0}，无需密码。",
+  "You sign in to {0} with Touch ID, no password.": "你使用触控 ID 登录 {0}，无需密码。"
 }

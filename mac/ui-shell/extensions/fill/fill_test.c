@@ -1,10 +1,13 @@
 // The library of the AutoFill extension, called as AutoFill.m calls it, on Linux over fill_stand.blood: main thread and work thread, every end, and what
 // must be refused. Prints what went wrong; the last line counts.
 #include "vulti_fill.h"
+#include <dirent.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -51,6 +54,9 @@ static const char *part(uint64_t e, int k) {
 }
 static int64_t kind(uint64_t e) { return vulti_fill_part(e, 0, 0, 0); }
 static int says(uint64_t h, const char *t) { return strstr(panel(h), t) != 0; }
+
+/// How many files lie in a folder; -1: there is none.
+static int count(const char *p) { DIR *d = opendir(p); if (!d) return -1; int n = 0; for (struct dirent *e; (e = readdir(d));) n += e->d_name[0] != '.'; closedir(d); return n; }
 
 int main(void) {
     alarm(60); snprintf(at, sizeof at, "%s", getenv("VULTI_STAND") ? getenv("VULTI_STAND") : "/nowhere");
@@ -146,6 +152,31 @@ int main(void) {
     // The language.
     const char *lists[][2] = {{"", "en"}, {"de-CH\nen", "de"}, {"en-GB\nde", "en"}, {"pt-PT", "pt-BR"}, {"zh-Hant-TW\nja-JP", "ja"}, {"zh-TW", "en"}, {"zh-Hans-HK", "zh-Hans"}, {"zh-CN", "zh-Hans"}, {"zh", "zh-Hans"}, {"tlh\nsv\nfr_CA", "fr"}};
     for (size_t k = 0; k < sizeof lists / sizeof *lists; k++) { char l[16] = {0}; int64_t m = vulti_fill_language(S(lists[k][0]), (uint8_t *)l, 16); CHECK(m == (int64_t)strlen(l) && !strcmp(l, lists[k][1])); }
+
+    // A device with two vaults: while a panel is up, a file says so to the app; with it closed there is none. With one vault none is made.
+    char beside[400], holds[420]; snprintf(beside, sizeof beside, "%s/group/second-vault", at); snprintf(holds, sizeof holds, "%s/holds", beside);
+    h = open_as(1, "only.example", "", 0, 0); CHECK(count(beside) == -1); vulti_fill_close(h);
+    mkdir(beside, 0700); h = open_as(1, "only.example", "", 0, 0); CHECK(count(holds) == 1);
+    // And one of its own for as long as the person is asked.
+    vulti_fill_tell(h, 0, 0, S("")); vulti_fill_forget(vulti_fill_run(vulti_fill_work(h))); CHECK(count(holds) == 1);
+    // A panel that stays up dates its file again, so that it is not taken for a dead one's.
+    DIR *d = opendir(holds); struct dirent *x; char one[700] = {0}; while (d && (x = readdir(d))) if (x->d_name[0] != '.') snprintf(one, sizeof one, "%s/%s", holds, x->d_name);
+    if (d) closedir(d);
+    const struct timeval old[2] = {{time(0) - 40, 0}, {time(0) - 40, 0}}; struct stat st;
+    CHECK(utimes(one, old) == 0); vulti_fill_tell(h, 0, 0, S("")); CHECK(stat(one, &st) == 0 && time(0) - st.st_mtime < 5);
+    vulti_fill_close(h); CHECK(count(holds) == 0);
+
+    // The panel's colour is the vault's as the app shows it: red for the first, or what the person chose; it is a warning's too, but for gold. With no vault, none.
+    char group[400], home[440], bin[440]; snprintf(group, sizeof group, "%s/coloured", at); mkdir(group, 0700); snprintf(home, sizeof home, "%s/homes", group); mkdir(home, 0700);
+    snprintf(home, sizeof home, "%s/homes/0", group); mkdir(home, 0700); snprintf(bin, sizeof bin, "%s/homes/0/vault.bin", group); FILE *v = fopen(bin, "w"); fputs("x", v); fclose(v);
+    snprintf(home, sizeof home, "%s/homes/0/home.json", group);
+    const struct { const char *said; int64_t want; } tints[] = {{0, 0x1A93830EEBAB7}, {"{\"colour\":\"violet\"}", 0x1753EC9D2BEF0}, {"{\"colour\":\"gold\"}", 0x7D581DE9C088}, {"{\"colour\":\"mauve\"}", 0x1A93830EEBAB7}, {"[]", 0x1A93830EEBAB7}};
+    for (size_t k = 0; k < sizeof tints / sizeof *tints; k++) {
+        if (tints[k].said) { FILE *f = fopen(home, "w"); fputs(tints[k].said, f); fclose(f); }
+        CHECK(vulti_fill_tint(S(group)) == tints[k].want);
+    }
+    remove(home);
+    CHECK(vulti_fill_tint(0, 0) == -1); put("nokey", ""); CHECK(vulti_fill_tint(S(group)) == -1); gone("nokey");
 
     printf("%d of %d checks\n", checks - wrong, checks);
     return wrong != 0;

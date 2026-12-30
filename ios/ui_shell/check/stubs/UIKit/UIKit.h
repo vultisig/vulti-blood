@@ -85,7 +85,7 @@ typedef NS_OPTIONS(NSUInteger, UIRectEdge) { UIRectEdgeLeft = 2 };
 @property(readonly) UITraitCollection *traitCollection;
 @property(class, readonly) Class layerClass;
 - (instancetype)initWithFrame:(CGRect)f;
-@property(nonatomic) CGRect frame, bounds; @property(readonly) CALayer *layer; @property(readonly) UIWindow *window; @property(copy) UIColor *backgroundColor;
+@property(nonatomic) CGRect frame, bounds; @property(readonly) CALayer *layer; @property(readonly) UIWindow *window; @property(copy) UIColor *backgroundColor; @property(strong) UIColor *tintColor;
 @property(getter=isHidden) BOOL hidden; @property(getter=isMultipleTouchEnabled) BOOL multipleTouchEnabled; @property BOOL translatesAutoresizingMaskIntoConstraints;
 @property(readonly) UIEdgeInsets safeAreaInsets; - (void)safeAreaInsetsDidChange;
 @property(readonly) NSArray<__kindof UIView *> *subviews; - (void)addSubview:(UIView *)v; - (void)addGestureRecognizer:(UIGestureRecognizer *)g; - (void)didMoveToWindow; - (void)setNeedsLayout; - (void)layoutSubviews; - (void)layoutIfNeeded;
