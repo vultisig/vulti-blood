@@ -438,7 +438,7 @@ test "the device's own names stay at the root in a home, and the list of SSH key
                 assert app.device.Disk.write(app.ssh.LIST, app.ssh.encode([listed(0, "00ff"), listed(0, ""), listed(1, mine), listed(1, "aaaa")])) && there("$own/ssh-keys.json")
                 let l = app.ssh.load()
                 assert l.len() == 1 && l[0].mark == mine
-                app.ssh.clear()
+                assert app.ssh.clear()
                 assert app.ssh.decode(app.device.Disk.read(app.ssh.LIST) ?? []).len() == 2
                 // Delete vault knows 26.9's files too.
                 for f in app.places.LATER { assert app.device.Disk.write(f, b"x") }
