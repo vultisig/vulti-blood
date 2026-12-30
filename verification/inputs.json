@@ -1352,7 +1352,7 @@
   "verification/reference/vulti.json": "d517b970c4a2db1ec360c00a21a4db3b34dc7082191e0b81eec39618294ebcea",
   "verification/regressions.json": "3227788099a3fd72d5a250d3679eefe437798fd2cf7ceeaee16217b8e8ec798f",
   "verification/run.sh": "748aec95b93d9c2f214cfb138b6913a6dc3c3a2fd4061b0291f0ded9649efcc3",
-  "verification/stagers.py": "9774d627cdf8189a361f054d97d6d8d00e333dff8f932dec770fddc63ce09ced",
+  "verification/stagers.py": "1d2f40142d9f83be645bcfbf52badaaf09719313ee568cc6a9861a64f745ce87",
   "verification/state/package.blood": "48a5cefcf78d5fd6d399aeae3128c45e46efd274801ef8413eb7aa024a439a34",
   "verification/state/stage.sh": "ca28c870498ec446ec13f8d8538b23a208113bbd6815318181e13f5ccc3ced2d",
   "verification/state/state_tests.blood": "dc8b7878e164ce774dad91432b031a5abbf71f9d108b61dd509dd7bd03df2abc",
