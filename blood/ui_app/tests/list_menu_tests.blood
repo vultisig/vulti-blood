@@ -153,3 +153,30 @@ test "in-app move choices keep their press with the original source and destinat
     assert row_choice_press(false, 1, files) == "h1"
     assert row_choice_press(false, 1, other) == "h1"
 }
+
+test "desktop row actions require an open window without a covering flow" {
+    for os in [app.os.Os.Linux, .Windows] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.screen = .Unlocked
+        assert s.window && !s.row_menu_blocked()
+        for cover in 0..3 {
+            if cover == 0 { s.window = false }
+            if cover == 1 { s.big = true }
+            if cover == 2 { s.flow.turn = .Hello }
+            assert s.row_menu_blocked()
+            on_row(mut s, .Open { of: .Folder { path: "Reports" }, x: 1.0, y: 1.0 })
+            assert s.items.rows.menu.is_none()
+            s.window = true
+            s.big = false
+            s.flow.turn = .None
+            assert !s.row_menu_blocked()
+            on_row(mut s, .Open { of: .Folder { path: "Reports" }, x: 1.0, y: 1.0 })
+            assert s.items.rows.menu.is_some()
+            on_row(mut s, .Gone)
+        }
+        // The Accounts page also owns rows with context actions.
+        s.path.push(.Site { name: "example.invalid" })
+        assert !s.row_menu_blocked()
+    }
+}
