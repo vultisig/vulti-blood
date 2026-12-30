@@ -2712,3 +2712,32 @@ Patched Linux Blood 0.0.25 passed all six selected consumer tests in
 debug and release. Both traces showed no IP traffic. The adapter
 lives under the offline server package. Only test code binds it to
 the original app methods. No shipped provider or UI thread uses it.
+
+### Avoid copying refused frames
+
+The offline FramePort records its channel capacity. After rejecting
+oversized frames, the sole app sender checks for a closed or full
+channel before copying the borrowed payload. A full snapshot checks
+closure again so a stopped writer is not treated as retryable. The
+actual try_send still decides success. If the channel closes during
+the copy or the final offer fails, the rejected copy is wiped.
+
+The frame-port case uses a fixed 1 MiB synthetic buffer with the
+writer deliberately idle and the queue at capacity. It measures the
+calling thread's heap allocation counter before and after 32 Full
+returns, then closes the output and repeats for 32 Closed returns.
+The worker race case retains a single app owner. Across 24 generations
+the app sends while the independent writer drains or releases the port.
+The test checks the permitted results for each race and the entire
+drained byte stream and FIN. A cancelled writer must leave no bytes
+in the transport pump.
+
+Patched Linux Blood 0.0.25 ran the six open-app tests and three
+frame-port tests together with `checks/net/iroh/stream/run.sh
+--consumer -k "frame port"`. All nine passed in both debug and
+release. Both measured zero additional heap allocations across the
+two loops. In a separate debug control using the previous FramePort
+from f31708f4 with only the expected counts changed, the same test
+passed with 32 allocations per loop. The traces contained no IP
+activity. These per-thread counts describe known full and closed
+ports. A close racing an otherwise admissible copy can still allocate.
