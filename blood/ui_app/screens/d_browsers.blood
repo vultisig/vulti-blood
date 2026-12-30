@@ -198,8 +198,10 @@ fn steps(s: app.App, n: u64) -> Vec<(str, StepDo)> {
             (s.t("Firefox removes a temporary add-on when it quits: load it again after a restart."), .Nothing)
         ]
     }
+    let page = s.words.with("Open {0}'s extensions page.", [b.name.clone()])
     [
-        (s.words.with("Open {0}'s extensions page.", [b.name.clone()]), .Page { label: s.t("Open Extensions") }), (s.t("Turn on Developer mode (top right of that page)."), .Nothing)
+        // On Linux a browser of Chromium's opens its new-tab page when another program gives it this address: the person types it.
+        if s.words.os == .Linux { ("$page ${b.page}", .Nothing) } else { (page, .Page { label: s.t("Open Extensions") }) }, (s.t("Turn on Developer mode (top right of that page)."), .Nothing)
         (s.t("Drag the Vulti Extension folder onto the page, or click Load unpacked and choose it."), .Folder { label: s.t("Show Folder") })
         (s.t("Pin Vulti: click the puzzle piece in the toolbar, then the pin beside Vulti."), .Nothing)
     ]
