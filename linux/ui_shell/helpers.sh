@@ -15,6 +15,8 @@ sed -i '/^    priv fn dup2/a\    priv fn setsid() -> i32 = "setsid"\n    priv fn
 sed -i 's/"dup2"/"dup2", "setsid", "close"/' "$src/relay/package.blood"
 # Their memory has the passwords that they pass on: no core dump of it, as of the app's.
 cp "$here/no_dumps_linux.c" "$src/relay/"
+# Nor what a trap says, which has values in it: whoever starts a helper may keep its standard error. That it was a trap its exit code says, 101.
+echo '__attribute__((constructor)) static void quiet(void) { vulti_linux_no_journal(); }' >> "$src/relay/no_dumps_linux.c"
 sed -i 's/ffi: Ffi { symbols: \[/ffi: Ffi { linux: Link { c_sources: ["no_dumps_linux.c"] }, symbols: [/' "$src/relay/package.blood"
 grep -q 'no_dumps_linux.c' "$src/relay/package.blood" || { echo "helpers: relay/package.blood is not as expected" >&2; exit 1; }
 # Where the app is: beside the helper (place.blood), not around it as in a Mac's bundle.

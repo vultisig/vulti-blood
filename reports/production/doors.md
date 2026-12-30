@@ -65,9 +65,10 @@ A gate should look for `VULTI_HELPER_OPEN`.
 ## A trap's text
 
 It has values in it (an index, a length). Hosts say its kind alone since `e3221d05` on `vulti-wip/review-secure` (Android, iOS);
-`checks/crash/no-messages.py` looks for it. The toolkit's own hosts said it in 9 places (branch `vulti/trap-kind-0.0.25`).
+`checks/crash/no-messages.py` looks for it. The toolkit's own hosts said it in 9 places (mended on branch `vulti/trap-kind-0.0.25`).
 A program (Linux, Windows) prints it itself to standard error, and `blood trap: ` is in every one: no mark for a gate. The Linux app sends its
-standard error nowhere unless a terminal shows it. **Open**: the helpers' standard error, which an MCP client may keep.
+standard error nowhere unless a terminal shows it. So do its two helpers, whose exit
+code 101 says that it was a trap (`checks/linux/dumps.py --quiet`). **Open: Windows**, the app's and the helpers' standard error.
 
 ## The network's identity
 
