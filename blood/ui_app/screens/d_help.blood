@@ -259,11 +259,30 @@ fn explain(s: app.App, mut v: ui.View<app.Msg>, t: Topic, width: f32, c: app.loo
     }
 }
 
+fn help_done(s: app.App, mut v: ui.View<app.Msg>, wide: f32, short: bool, c: app.look.Ink) {
+    let name = s.t("Got it")
+    let close = app.Msg.System { msg: .HelpClose { got: true } }
+    if !s.words.os.phone() { app.look.button(mut v, "got", name, .Primary, true, c, move close); return }
+    let w = std.num.min(app.look.WIDE, wide - 24.0)
+    let pt = std.num.max(15.0, s.system.settings_text.title)
+    let font = app.look.font_at(pt, ui.FACE_SEMIBOLD, .Center)
+    let h: f32 = if short { 48.0 } else { 56.0 }
+    let st = v.style(ui.Style {
+        corners: .Capsule, radius: 6.0, font, color: .Some(c.on_primary)
+        bg: .Some(c.primary), hover_bg: .Some(c.primary), pressed_bg: .Some(c.primary.with_alpha(0.85))
+        press: app.look.press_of(true), pad: ui.Insets.xy(0.0, std.num.max(0.0, (h - app.look.line_of(pt)) / 2.0))
+    })
+    let label = app.look.fit(mut v, name, font, w - 16.0)
+    v.button_box("got", label, .Fixed { pt: w }, .Fixed { pt: h }, st, move close)
+    v.describe_name(name)
+}
+
 /// `HelpSheet`: 400 by 560 (HelpViews.swift:214), lower where the window is; its button stays in sight.
 fn draw_help(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let t = s.system.help.open ?? { return }
     let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
-    let (w, h) = (std.num.min(400.0, s.w - 24.0), std.num.min(560.0, s.h - 24.0))
+    let short = s.words.os.phone() && s.h < 240.0
+    let (w, h) = (std.num.min(400.0, s.w - 24.0), std.num.min(560.0, s.h - (if short { 8.0 } else { 24.0 })))
     // At full desktop width, enlarging the drawings beyond their grid
     // pushes the second caption under the fixed button on first open.
     let art = if s.words.os.desktop() && t == .HowItWorks { std.num.min(w - 40.0, app.sketch.WIDTH) } else { w - 40.0 }
@@ -274,12 +293,12 @@ fn draw_help(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             v.describe_name(t.title(s.words))
             v.key(.Escape, ui.Mods {}, .System { msg: .HelpClose { got: false } })
             v.key(.Enter, ui.Mods {}, .System { msg: .HelpClose { got: true } })
-            v.scroll("in", ui.Box { w: .Fill, h: .Fill, gap: 18.0, align: .Center, pad: ui.Insets.xy(20.0, 24.0) }) { mut v =>
+            v.scroll("in", ui.Box { w: .Fill, h: .Fill, gap: 18.0, align: .Center, pad: ui.Insets.xy(20.0, if short { 8.0 } else { 24.0 }) }) { mut v =>
                 app.look.middle(mut v, "title", t.title(s.words), app.look.TITLE, ui.FACE_SEMIBOLD, c.text)
                 v.describe_heading()
                 explain(s, mut v, t, art, c)
             }
-            v.row("foot", ui.Box { pad: ui.Insets.xy(0.0, 16.0), justify: .Center }) { mut v => app.look.button(mut v, "got", s.t("Got it"), .Primary, true, c, .System { msg: .HelpClose { got: true } }) }
+            v.row("foot", ui.Box { pad: ui.Insets.xy(0.0, if short { 4.0 } else { 16.0 }), justify: .Center }) { mut v => help_done(s, mut v, w, short, c) }
         }
     }
 }
