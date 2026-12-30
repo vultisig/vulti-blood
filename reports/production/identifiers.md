@@ -39,7 +39,7 @@ team either (a) remove `org.vulti.blood*` from the personal team and register th
 | Browsers | native messaging host [`VULTI_HOST_NAME`] | `com.vulti.host` | `com.vulti.blood.screens.host` | `com.vulti.blood.host` |
 | Chrome, Edge | extension id [`VULTI_CHROME_ID`, `VULTI_EDGE_ID`] | two store ids | `giombcne…` from a key whose private half was never kept | **given by each store at the first upload**; the app's host file must then name them, so: upload a draft, read the id, build the app |
 | Firefox | gecko id [`VULTI_FIREFOX_ID`] | `vulti@vulti.app` | `vulti-blood@vulti.app` | as today |
-| Nearby | Bonjour service, port | `_vulti._tcp`, 47823 | `_vultiblood._tcp`, 47823 | see "must not fight" 4 |
+| Nearby | Bonjour service, port | `_vulti._tcp`, 47823 | the same; another port when 47823 is taken | see "must not fight" 4 |
 
 ## Side by side with the released app: what must not fight
 
@@ -52,10 +52,9 @@ team either (a) remove `org.vulti.blood*` from the personal team and register th
    choice. `https://vulti.org/c` (a Vulti code read by the camera; a verified link on Android, a universal link on
    Apple): the site's `assetlinks.json` and `apple-app-site-association` list the released app only; the Blood app must not claim it as verified until the owner adds its certificate there (today the
    manifest does: `AndroidManifest.xml:22`). No file type is owned by either.
-4. **Nearby**: with `_vultiblood._tcp` a Blood device never finds a released one on the local network, yet the bar
-   asks that they pair and sync. With `_vulti._tcp` they do, and on one computer the two apps then want the same
-   port 47823: the second to start must take another port. Recommended: the released service name, a free port
-   when 47823 is taken. This is a change of behaviour, so the coordinator's word first.
+4. **Nearby**: the released service name, so the two find each other. On one computer both want port 47823: the
+   second to start takes a free one, says which, and puts it behind its name. The released engine follows it
+   (Linux, `reports/net/bonjour.md`, "With the released app"). Mac, iPhone, Android, Windows: not run.
 5. **Data**: no shared folder, group, keychain item or registry key; an import from the released app is by the
    person's export or backup, never by reading its store.
 
