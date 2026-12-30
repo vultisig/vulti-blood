@@ -14,6 +14,7 @@ shown to have. Linux, no window. Test vaults alone.
 | `walker/helpers.blood` | the browser, an agent, a bot and a link at the app's door |
 | `walker/run.blood`, `main.blood` | the walk, and the program |
 | `gate.sh` | for `blood/ui_app/push.sh`: the walks build, and four short ones are well |
+| `mixed/` | the released app beside this one: `run.sh` runs a released owner with a Blood member, a Blood owner with a released member, and one vault on both, and holds each step against the same step between released devices alone |
 | `walks.py` | many walks on all cores, the tally, and the shrinking of a fault to its shortest walk |
 | `broken.py`, `broken/` | copies of the app with one thing broken in each: the walks must notice them, on walks where the unbroken app is quiet |
 | `memory.py`, `cycle.py` | the real program: its memory after Lock on random walks, and over many cycles of one vault |
