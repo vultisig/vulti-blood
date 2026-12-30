@@ -42,6 +42,13 @@ pub layer Bad(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, t: std.s
         let dead = std.sync.Shared.with_mutex<Trouble, bool>(t, |mut x: Trouble| -> bool { x.mode == DEAD && x.left == 0 })
         if !dead { provide { app.device.Memory(files) } { app.device.Disk.remove(name) } }
     }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { .Some(provide { app.device.Memory(files) } { app.device.Disk.read(name) }) }
+    fn checked_remove(name: str) -> Option<bool> {
+        let there = provide { app.device.Memory(files) } { app.device.Disk.read(name) }.is_some()
+        let dead = std.sync.Shared.with_mutex<Trouble, bool>(t, |mut x: Trouble| -> bool { x.mode == DEAD && x.left == 0 })
+        if !dead { provide { app.device.Memory(files) } { app.device.Disk.remove(name) } }
+        .Some(there)
+    }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
     fn changed(name: str) -> u64 { provide { app.device.Memory(files) } { app.device.Disk.changed(name) } }
     fn given(path: str) -> app.device.Given { provide { app.device.Memory(files) } { app.device.Disk.given(path) } }
