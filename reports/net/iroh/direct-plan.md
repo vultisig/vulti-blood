@@ -33,4 +33,4 @@ Each can go to main by itself, and iroh stays as it is until step 4.
 4. **Through the routers, and the choice.** Tests: `netlab.py`'s homes (one router, hard routers, no UDP, a path that dies, another network), ours with the real one, each as dialler and accepter, and beside the real one with itself. Public relays: a few runs with test keys at the end.
 5. **The app**: `is_direct`, so that the Inbox says "direct"; the wake-ups of an idle connection counted; battery on a phone.
 
-A device with a direct path tells its addresses, those of the local network too, to the device it is connected with, as the released app does today. That device has proved its key by then, but it may be a stranger who knows ours. The released app does the same; ours could wait until the device is known to be the vault's. That is a choice for the owner, at step 4.
+Step 4 has a choice for the owner: from when on ours tells another device its addresses.
