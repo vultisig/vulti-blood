@@ -9,10 +9,13 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd); ws=${1:?the workspace}
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED
 if [ -z "${VB_MADE:-}" ]; then
     echo "slow: at $(git -C "$here" rev-parse --short HEAD)$([ -z "$(git -C "$here" status --porcelain --untracked-files=no)" ] || echo ', with changes that are not committed')"
     rm -rf "$ws"; sh "$here/workspace.sh" "$ws" > /dev/null || exit 2
 fi
+# As in push.sh: never the installed app's names in a test.
+python3 "$here/../../release/names.py" --check "$ws" || { echo "slow: $ws has not the names of a test build" >&2; exit 2; }
 cd "$ws" || exit 2
 # The verdicts on what stays in memory hold for the machine code of this compiler and this LLVM: both are said.
 echo "slow: $(blood --version), SHA-256 $(sha256sum < "$(command -v blood)" | cut -c1-16); libLLVM: ${BLOOD_LIBLLVM:-not named, so the newest of $(ls /usr/lib/*/libLLVM.so.* 2> /dev/null | tr '\n' ' ')}; C: ${BLOOD_CC:-not named}; back end: ${BLOOD_RELEASE_CC:-not named}"
