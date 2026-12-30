@@ -1044,6 +1044,35 @@ words are as thick as Swift's again. Say what does not compile, with its output.
 on main: run the keys harness on the Mac once (it now links on Linux too, 22 of 22 there; its macOS side was not
 run after the patch). Count and output under `reports/handoff/mac/keys-harness/`.
 
+**112. One release build of the Mac app (release session, 2026-12-30).** After 110. Branch `vulti-wip/release`
+(fb45e8f or later), not main; read `release/README.md` first. There is one build switch now, `VB_KIND=release`, one
+version file `release/version`, one pin file `release/pins`; `blood/ui_app/workspace.sh` lays `blood/ui_app/in_release/`
+over the app in a release build (no driver, no test variables), `release/names.py` writes the names from the
+environment into the workspace's `own_name.blood`, and `mac/ui-shell/own-name.sh` gives the Mac scripts the same names
+and the team. `own-name.sh`, `bundle.sh`, `mac/ext/plugins.sh` were changed by reading only (shell syntax checked on
+Linux): they ran on no Mac.
+(a) Test build first, nothing set: your usual chain on this branch. Say what broke; mend it on the branch (commits as
+vulti-admin, the usual trailer).
+(b) Write `release/mac.sh OUT`, called by `release/build.sh mac OUT` (add the case): YOUR proven chain joined into one
+script: the program without the driver, the two helpers, the Safari and AutoFill extensions, `bundle.sh --screens`,
+then the .dmg, all with `VB_KIND=release` and these, which have no default: `VULTI_APP_NAME="Vulti Blood"
+VULTI_BUNDLE_ID=org.vulti.blood VULTI_HOST_NAME=com.vulti.blood.host VULTI_TEAM=<the team you sign the lab with: for
+this rehearsal only>` and `VB_REHEARSAL=1` (the compiler is not the pinned 0.0.27 yet). Signed for this Mac only
+(`--sign -`), no profile, no Developer ID, no notarization, nothing submitted: the owner's step signs. Beside the app
+write `OUT/sign/`: every entitlements file and the order to sign in, so that the owner's one command can sign inside
+out without building.
+(c) `python3 release/check.py mac OUT/*.app OUT/*.dmg` must end 0; send what it finds. `python3 release/check.py
+--must-find 10 mac <a test-build app>` must end 0 too (the check can fail). Add to `release/forbidden.tsv` what a Mac
+build holds that the list lacks (`TestGroup.h`'s Lab ids are compiled into `AutoFillStatus.m`: in a release build they
+must not be: `#ifndef VB_RELEASE`, and say how the flag reaches the C).
+(d) Build (b) twice from two clean checkouts into two folders; `shasum -a 256` of the program, each helper, each
+appex's program, the .app as a tar of sorted names, the .dmg. Say what differs and why (ad-hoc signatures and the .dmg
+are expected to; the program and helpers should not).
+(e) The exact command by which the owner would then sign, notarize and staple from `OUT` (written into
+`reports/handoff/mac/release-1.md`, run by nobody).
+Not to be done: any identifier registered, any Developer ID signature, notarization, upload. The other agent stopped at
+`1101dbe5` (decision 76); main is being mended to green, the branch is rebased after.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
