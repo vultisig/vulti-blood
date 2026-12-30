@@ -1,7 +1,7 @@
 #!/bin/sh
 # The core's arm64_32 machine code, run over the cases that vulti-ffi answered, with no watch and no Mac: loader.c says how, and what it does not show.
 #
-#   checks/watch/arm64-32/run.sh <folder for the work> [part ...]        SEED=1 JOBS=4 ARCH=arm64_32
+#   checks/watch/arm64-32/run.sh <folder for the work> [part ...]        SEED=1 JOBS=4; EDIT and FILE: a broken copy (build.sh --edit)
 #
 # Needs the compiler of vulti/targets-watch as `blood` with its std store (VB_BLOOD=0.0.27), clang-18, ld64.lld-18 and llvm's tools, aarch64-linux-gnu-gcc,
 # qemu-aarch64-static, and the case program (../run.sh).
@@ -11,6 +11,7 @@ mkdir -p "$1"; w=$(cd "$1" && pwd); shift; T=arm64_32-apple-watchos10.4; bad=0
 if [ ! -e "$w/host" ]; then
     mkdir -p "$w/sdk" "$w/o"; export BLOOD_WATCHOS_SDK="$w/sdk"
     set -- "$@" --; for x in "$ffi"/for-tests/*/ "$here/trap"; do set -- "$@" --with "$x"; done
+    [ -z "${EDIT:-}" ] || set -- "$@" --edit "$EDIT" "$FILE"
     parts=; while [ "$1" != -- ]; do parts="$parts $1"; shift; done; shift
     # The package is put together, and the header made, by a build for this machine; the target's own archive would need Apple's linker.
     "$ffi/build.sh" "$@" -o "$w/b" > "$w/build.log" 2>&1 || { tail -5 "$w/build.log"; exit 1; }

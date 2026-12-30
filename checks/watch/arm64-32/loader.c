@@ -38,6 +38,7 @@ static u32 s_memcpy(u32 a, u32 b, u32 n) { memcpy(P(a), P(b), n); return a; }
 static u32 s_memmove(u32 a, u32 b, u32 n) { memmove(P(a), P(b), n); return a; }
 static u32 s_memset(u32 a, int c, u32 n) { memset(P(a), c, n); return a; }
 static void s_bzero(u32 a, u32 n) { memset(P(a), 0, n); }
+static void s_pattern(u32 a, u32 from, u32 n) { uint8_t *to = P(a), *p = P(from); for (u32 i = 0; i < n; i++) to[i] = p[i & 15]; }
 static int s_memcmp(u32 a, u32 b, u32 n) { return memcmp(P(a), P(b), n); }
 static u32 s_memchr(u32 a, int c, u32 n) { return low(memchr(P(a), c, n)); }
 static u32 s_strlen(u32 a) { return (u32)strlen(P(a)); }
@@ -87,7 +88,7 @@ __asm__(".text\n.globl s_setjmp\ns_setjmp:\n mov w0, w0\n stp x19, x20, [x0]\n s
 
 static const struct { const char *name; void *to; } HAVE[] = {
     {"___error", s_errno}, {"__NSGetEnviron", s_environ}, {"_malloc", s_malloc}, {"_calloc", s_calloc}, {"_realloc", s_realloc}, {"_free", s_free}, {"_posix_memalign", s_posix_memalign},
-    {"_memcpy", s_memcpy}, {"_memmove", s_memmove}, {"_memset", s_memset}, {"_bzero", s_bzero}, {"_memcmp", s_memcmp}, {"_memchr", s_memchr}, {"_strlen", s_strlen}, {"_getentropy", s_getentropy},
+    {"_memcpy", s_memcpy}, {"_memmove", s_memmove}, {"_memset", s_memset}, {"_bzero", s_bzero}, {"_memset_pattern16", s_pattern}, {"_memcmp", s_memcmp}, {"_memchr", s_memchr}, {"_strlen", s_strlen}, {"_getentropy", s_getentropy},
     {"_mmap", s_mmap}, {"_munmap", s_munmap}, {"_madvise", s_madvise}, {"_mprotect", s_mprotect}, {"_clock_gettime", s_clock_gettime}, {"_clock_gettime_nsec_np", s_nsec},
     {"_dlsym", s_zero}, {"_dlerror", s_zero}, {"_issetugid", s_zero}, {"_getpagesize", s_page}, {"_sysconf", s_sysconf}, {"_getrlimit", s_minus}, {"_sysctl", s_minus}, {"_sysctlbyname", s_minus}, {"_pthread_atfork", s_zero}, {"_atexit", s_zero}, {"__tlv_atexit", s_zero},
     {"_pthread_key_create", s_key_create}, {"_pthread_setspecific", s_zero}, {"_pthread_self", s_self}, {"_pthread_main_np", s_zero}, {"_pthread_is_threaded_np", s_one}, {"_getpid", s_one}, {"_getppid", s_one}, {"_sched_yield", s_zero},
