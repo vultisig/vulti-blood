@@ -32,6 +32,9 @@ Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-
 - In the host's own viewer, run on this machine: starts, a vault with a login, a backup offered for download, loaded again, unlocked; no error. That viewer found a real fault that nothing else had: a frame resized while the page starts stopped the app. Mended.
 - Not tried: the page as the owner sees it on claude.ai, a person's hand, Safari, Firefox and phones with this page. 13 walks do not apply, since they press what this page does not have (AutoFill, extension, agents, ssh, the system's buttons, watch, guide).
 
+**For a host of our own** (`python3 web-demo/out.py --host <folder>`; decision 79: none is chosen). The same page and module, with a manifest, icons and a service worker (`web-demo/host/`): it installs as an app and opens without a network. The worker holds exactly the page's own files and asks for nothing else; it takes a build whole or not at all, and a newer one only when no page of the old one is open. An artifact's host refuses service workers, so there it does not install.
+`node web-demo/host.cjs <folder> <folder of a newer build>`: Chromium 159: 14 checks, Firefox 162.0.2: 13, 0 bad: opened once, the tab closed, the server stopped, opened again, the vault unlocked with its login, another language, a newer build taken with the vault as it was, no request but to its own host. Chromium names nothing that keeps it from installing; **nobody has installed it**. Not tried: Safari, a phone, https.
+
 It is an artifact on claude.ai, private to its owner, who alone can share it. Not on GitHub Pages.
 
 ## What changed on December 30
