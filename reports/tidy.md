@@ -14,7 +14,7 @@ Top level before: 88 entries, 55 of them `harness-<name>/`. Now 32 (22 folders, 
 | | `mac/` `ios/` `watch/` `apple-store/` | the Apple apps; what the App Store asks of their bundles, as files |
 | | `android/` `wear/` | the Android app; the scripts that put the Blood core into the released Wear OS app |
 | | `linux/` `windows/` `desktop/` | the desktop apps; `desktop/` is shell code both share |
-| | `web-demo/` | the app in a browser page |
+| | `wasm/` (was `web-demo/`) | the app in a browser page |
 | **Checks** | `harness/<module>/` | one Rust crate a module: the Rust reference and the differential tests against the Blood port. `harness/kit` shared; `harness/usage` the first |
 | | `seam/` `vectors/` | the C headers both sides export; the golden answers |
 | | `checks/` | fuzzing, walks, crash reports, each platform's own checks |
@@ -326,6 +326,24 @@ Three ways, in order of preference:
 Recommended: 1, one leaf at a time, `sjson` first (21 copies, no secret arithmetic, the smallest proof), after the move to
 0.0.27 is done, and each step only with the differential counts, the speed table and the size table unchanged or better.
 Not now: it would move every measured figure while the review's mends are still landing.
+
+## `web-demo/` is `wasm/` (decision 75)
+
+The owner: "don't call it web-demo, it's just wasm". Two more commits after the series above, made the same way by
+`scripts/tidy-wasm-rename.py`: `git mv web-demo wasm` and `git mv reports/web reports/wasm` (79 renames, no line), then
+every reference (43 files).
+
+- Not touched: the built page `wasm/page/` (its files are stamped, and the wasm session builds it again), the words "web
+  demo" in prose and the page's title (the wasm session's or the owner's), `reports/archive/`, the owner's decisions, and
+  `reports/ledger.md` / `.tsv`, which `checks/ledger/build.py` writes again from main (its `DEMO` path is rewritten).
+- One line of product text changes: `THIRD-PARTY-NOTICES.md` names `wasm/page/draw.js`, so the app's page of it,
+  `blood/ui_app/core/components.blood`, was written again by `blood/ui_app/components.py`. That file is under the turn
+  rule: the gate takes it with the rest or asks for it apart. The built `demo.wasm` still carries the old path in that
+  text until it is built again.
+- Before and after: `node wasm/test.cjs` (Chromium) 658 good, 0 bad, the same checks by name; `stamp.py --check`,
+  `checks/notices/check.sh`, `verification/check-evidence.py` exit 0 (`reports/tidy/wasm-suite.txt`). Not run: the wasm
+  build itself, `release/wasm.sh`, the other browsers, the ledger's build (it reads main).
+- A branch made before it: the script with no argument does both steps on that branch; then merge.
 
 ## Personal paths and pinned revisions (a proposal; nothing changed)
 
