@@ -1,5 +1,6 @@
 // The wasm module and its devices: events in, frames out. What the module asks of a system is given here, and nothing leaves
 // the page: random bytes are crypto.getRandomValues, the clock is Date, files and messages stay in the module's memory.
+import { link } from './link.js?v=c74a554e'
 import { advance, drawFrame, missing } from './draw.js?v=c74a554e'
 
 const enc = new TextEncoder(), dec = new TextDecoder()
@@ -97,7 +98,7 @@ export async function start(module) {
   function device(id, canvas, width, height, dark) {
     const c = canvas.getContext('2d')
     const pictures = new Map()
-    const d = { id, width, height, scale: 1, flags: 0, due: 0, open: false, entries: 0, code: false, vault: false, focus: null, frames: 0, ms: 0, last: 0, onclip: null, onstep: null, ontouch: null, onaway: null, onout: null, away: false, wants: 0, ticket: 0, more: '', job: 0, onjob: null }
+    const d = { id, width, height, scale: 1, flags: 0, due: 0, open: false, entries: 0, code: false, vault: false, focus: null, frames: 0, ms: 0, last: 0, onclip: null, onstep: null, ontouch: null, onaway: null, onout: null, away: false, wants: 0, ticket: 0, more: '', job: 0, onjob: null, far: null, linked: '' }
     let alive = true, timer = 0, raf = 0, shown = ''
     const f = { back: dark ? '#120D08' : '#FFF8F4', text: null }
 
@@ -144,6 +145,7 @@ export async function start(module) {
       if (id < 100) d.more = tell()
       d.last = performance.now() - t0
       d.ms += d.last
+      d.far?.turn()
       d.onstep?.()
       plan()
     }
@@ -216,9 +218,18 @@ export async function start(module) {
       const now = performance.now(), at = Math.min(d.flags & 2 ? Math.max(0, d.due - now) : Infinity, d.flags & 4 ? 60 : Infinity, d.flags & 32 ? 200 : Infinity, d.flags & 8 ? 1000 - Date.now() % 1000 + 5 : Infinity, d.open ? 5000 : Infinity)
       if (at < Infinity) timer = setTimeout(step, at)
     }
+    /// Devices elsewhere (link.js). `urls`: iroh's relays; none: no more. True: it is as was asked.
+    async function reach(urls) {
+      d.far ||= link(e, world, id, block, () => step(), up => { d.linked = up ? 'up' : d.far?.on ? 'on' : ''; d.onstep?.() })
+      const ok = await d.far.to(urls)
+      d.linked = d.far.on ? 'on' : ''
+      step()
+      return ok
+    }
     return Object.assign(d, {
       planes: f,
       step,
+      link: reach,
       /// What the helpers made of the job; `h` 0: no picture can hold the key; `rgba` null as well: they failed, and it is done here after all.
       hidden(id, w, h, rgba) { const n = rgba ? rgba.byteLength : 0, p = block('pixels', n || 1); if (n) mem().set(new Uint8Array(rgba), p); d.away = false; e.vd_hidden(world, d.id, id, w, h, p, n); mem().fill(0, p, p + n); step() },
       told(what) { e.vd_watch(world, what); step() },
@@ -276,7 +287,7 @@ export async function start(module) {
       },
       /// It is taken away: the caller has locked it and let it finish.
       remove() { d.stop(); if (!e.vd_remove(world, id)) throw Error('that device cannot be taken away') },
-      stop() { alive = false; clearTimeout(timer); cancelAnimationFrame(raf); pictures.clear(); c.clearRect(0, 0, canvas.width, canvas.height) },
+      stop() { d.far?.to([]); alive = false; clearTimeout(timer); cancelAnimationFrame(raf); pictures.clear(); c.clearRect(0, 0, canvas.width, canvas.height) },
     })
   }
 }

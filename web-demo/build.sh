@@ -14,6 +14,8 @@ mkdir -p "$W/watch/layout" "$W/watch/view"
 cp "$here"/../watch/layout/*.blood "$W/watch/layout/"
 cp "$here"/../watch/view/*.blood "$W/watch/view/"
 cp "$here"/blood/shell/*.blood "$W/shell/ui_shell/"
+# The way to devices elsewhere, for a program with one thread. The other apps have the road's.
+mkdir -p "$W/blood/net/iroh/page"; cp "$here"/../blood/net/iroh/page/*.blood "$W/blood/net/iroh/page/"; rm "$W"/blood/net/iroh/page/*_tests.blood
 # One file more in the workspace's copy of the toolkit: the app's own text measuring answered by the canvas.
 cp "$here"/blood/ui/*.blood "$W/pkg/ui/"
 python3 - "$W" <<'P'
@@ -30,6 +32,10 @@ if '"page"' not in t:
 if '"watch_view"' not in t:
     t = t.replace('        Dep { name: "page", allow_ffi: true }', '        Dep { name: "page", allow_ffi: true }\n        Dep { name: "watch_layout" }\n        Dep { name: "watch_view" }', 1)
     assert '"watch_view"' in t
+    f.write_text(t)
+if '"iroh_page"' not in t:
+    t = t.replace('        Dep { name: "page", allow_ffi: true }', '        Dep { name: "page", allow_ffi: true }\n        Dep { name: "iroh_page", caps: [.Fs, .Random], allow_ffi: true }', 1)
+    assert '"iroh_page"' in t
     f.write_text(t)
 f = w / "workspace.blood"
 t = f.read_text()

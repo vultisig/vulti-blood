@@ -1,0 +1,140 @@
+// How a device of the page reaches devices elsewhere: by iroh's relays (blood/net/iroh/page), over WebSockets that the page opens (page/link.js). Off until the
+// person turns it on; until then nothing here exists and the page asks nobody. The key is made then and is gone with the page, or when it is turned off: it is
+// kept nowhere (the secrets session's word, 2026-12-30). Between the page's own devices it stays `Bus`.
+namespace app.web
+
+/// None or one, and what the page has to do for it.
+pub linear struct Far { lane: Vec<iroh_page.Lane>, acts: Vec<iroh_page.Act> = [] }
+pub fn Far.new() -> Far { Far { lane: Vec.new_linear<iroh_page.Lane>() } }
+
+/// A clock that never goes back, from the page's `performance.now()`.
+fn far_ns(ms: f64) -> u64 { (std.num.max(ms, 0.0) * 1000.0).to_u64() * 1000 + 1_000_000_000 }
+
+/// Turns it on, with these relays, or off, with none. True: it is as was asked.
+fn Far.turn_to(mut f: Far, urls: str, now: u64) -> bool needs { std.sys.Random } {
+    let old = std.mem.replace(mut f.lane, Vec.new_linear<iroh_page.Lane>())
+    Vec.drain_with(move old) { move l => {
+        let x = move l
+        x.goodbye()
+        for a in move x.take() { f.acts.push(move a) }
+        x.close()
+    } }
+    let all: Vec<str> = []
+    for u in urls.split("\n") { if !u.is_empty() { all.push(u.clone()) } }
+    if all.is_empty() { return true }
+    let key = iroh_page.new_key()
+    let made = iroh_page.Lane.new(key, all, now)
+    std.text.zeroize(mut key)
+    let .Some(l) = move made else { return false }
+    f.lane.push_linear(move l)
+    true
+}
+
+fn Far.close(move f: Far) { let Far { lane, .. } = move f; Vec.drain_with(move lane) { move l => l.close() } }
+
+/// The session goes by the relay: one that this device dialled there, or a code of its own that was answered from there.
+fn Far.has(f: Far, sid: str) -> bool { for l in f.lane { return l.carries(sid) }; false }
+
+/// `Bus` for the devices of the page, the relay for all others.
+pub layer Ways(air: std.sync.Shared<std.sync.Mutex<Air>>, me: u64, move called: str, far: std.sync.Shared<std.sync.Mutex<Far>>): app.link.Link needs { page.Page, std.sys.Random } {
+    fn name() -> str { called.clone() }
+    fn send(sid: str, host: bool, n: u64, bytes: [u8]) -> bool {
+        if far.with_mutex({ mut f => f.has(sid) }) { return far.with_mutex({ mut f => f.lane[0].send(sid, host, n, bytes) }) }
+        provide { Bus(air, me, called.clone()) } { app.link.Link.send(sid, host, n, bytes) }
+    }
+    fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
+        if far.with_mutex({ mut f => f.has(sid) }) { return far.with_mutex({ mut f => f.lane[0].next(sid, host, n) }) }
+        provide { Bus(air, me, called.clone()) } { app.link.Link.next(sid, host, n) }
+    }
+    fn address() -> Option<str> { far.with_mutex({ mut f => if f.lane.is_empty_linear() { .Some("") } else { f.lane[0].address() } }) }
+    fn dial(sid: str, address: str) { far.with_mutex({ mut f => if !f.lane.is_empty_linear() { let _ = f.lane[0].dial(sid, address) } }) }
+    fn over(sid: str) -> bool {
+        if far.with_mutex({ mut f => f.has(sid) }) { return far.with_mutex({ mut f => f.lane[0].over(sid) }) }
+        provide { Bus(air, me, called.clone()) } { app.link.Link.over(sid) }
+    }
+    fn not_found(sid: str) -> bool { far.with_mutex({ mut f => f.has(sid) && f.lane[0].not_found(sid) }) }
+    fn way(sid: str) -> str { if far.with_mutex({ mut f => f.has(sid) }) { "relay" } else { "local" } }
+    fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) {
+        provide { Bus(air, me, called.clone()) } { app.link.Link.auto(host, guest, round, hurry, dial) }
+        far.with_mutex({ mut f => if !f.lane.is_empty_linear() { f.lane[0].auto(host, guest, round, hurry, dial) } })
+    }
+    fn met() -> Option<(str, bool, u8)> {
+        let near = provide { Bus(air, me, called.clone()) } { app.link.Link.met() }
+        if near is .Some(_) { return near }
+        far.with_mutex({ mut f => if f.lane.is_empty_linear() { .None } else { f.lane[0].met() } })
+    }
+    fn done(sid: str, again: Option<u64>) { provide { Bus(air, me, called.clone()) } { app.link.Link.done(sid, again) } }
+    fn tried(id: u8) -> str { far.with_mutex({ mut f => if f.lane.is_empty_linear() { "" } else { f.lane[0].tried(id) } }) }
+    fn map_wanted() -> Option<str> { .None }
+    fn map_read(_text: str) { }
+    fn keep(all: [(str, bool)]) {
+        provide { Bus(air, me, called.clone()) } { app.link.Link.keep(all) }
+        far.with_mutex({ mut f => if !f.lane.is_empty_linear() { f.lane[0].keep(all) } })
+    }
+}
+
+fn on_far<R>(w: u64, dev: u32, move none: R, f: |mut Far| -> R from { f }) -> R {
+    let .Some(x) = move std.hot.try_box_take<World>(w) else { return none }
+    let i = dev.to_u64()
+    let r = if i < x.kits.len() { x.kits[i].far.with_mutex(f) } else { none }
+    std.hot.box_put<World>(w, move x)
+    r
+}
+
+/// Links with devices elsewhere by these relays, a URL in each line; none: no more. `ms`: `performance.now()`. 1: so it is.
+@export("vd_link")
+pub fn vd_link(w: u64, dev: u32, urls: [u8], ms: f64) -> u32 {
+    provide { std.sys.Random.Live } { on_far(w, dev, 0u32) { mut f => if f.turn_to(std.text.from_utf8_lossy(urls), far_ns(ms)) { 1 } else { 0 } } }
+}
+
+/// Of WebSocket `n`: 0 it is open, `bytes` the subprotocol; 1 a message; 2 it is closed; 3 so many bytes wait in it, `n2`. 4: the network is another one, or the page slept.
+@export("vd_link_in")
+pub fn vd_link_in(w: u64, dev: u32, n: u32, what: u32, n2: u32, bytes: [u8], ms: f64) {
+    let now = far_ns(ms)
+    on_far(w, dev, ()) { mut f =>
+        if f.lane.is_empty_linear() { return }
+        match what {
+            0 => f.lane[0].opened(n, std.text.from_utf8_lossy(bytes), now)
+            1 => f.lane[0].message(n, bytes, now)
+            2 => f.lane[0].closed(n, now)
+            3 => f.lane[0].waiting(n, n2.to_u64())
+            4 => f.lane[0].changed(now)
+            _ => {}
+        }
+    }
+}
+
+/// Does what is due. `out`: how many things the page has to do (`vd_link_act`), whether a relay is there, in how many milliseconds something is due.
+@export("vd_link_turn")
+pub fn vd_link_turn(w: u64, dev: u32, ms: f64, mut out: [u32]) {
+    let now = far_ns(ms)
+    let (acts, up, wait) = provide { std.sys.Random.Live } { on_far(w, dev, (0u64, false, 60_000u64)) { mut f =>
+        let (up, wait) = (false, 60_000u64)
+        if !f.lane.is_empty_linear() {
+            f.lane[0].turn(now)
+            for a in move f.lane[0].take() { f.acts.push(move a) }
+            up = f.lane[0].is_up()
+            wait = std.num.min(f.lane[0].next_at().saturating_sub(now) / 1_000_000 + 1, 60_000)
+        }
+        (f.acts.len(), up, wait)
+    } }
+    if out.len() >= 3 { out[0] = acts.to_u32(); out[1] = if up { 1 } else { 0 }; out[2] = wait.to_u32() }
+}
+
+/// The next of them: `head` gets its kind (1 open `out`'s URL, 2 send, 3 close), the WebSocket's number and the length of `out`. 1: it is given and gone; 0: there
+/// is none, or no room for it, and it stays. What is to be sent: messages, each after its length in four bytes, the highest first.
+@export("vd_link_act")
+pub fn vd_link_act(w: u64, dev: u32, mut head: [u32], mut out: [u8]) -> u32 {
+    if head.len() < 3 { return 0 }
+    on_far(w, dev, 0u32) { mut f =>
+        if f.acts.is_empty() { head[0] = 0; return 0 }
+        let (kind, n, bytes) = match f.acts[0] { .Open { n, url } => (1u32, n, std.bytes.of_str(url)), .Send { n, bytes } => (2u32, n, bytes.clone()), .Close { n } => (3u32, n, Vec.new<u8>()) }
+        head[0] = kind
+        head[1] = n
+        head[2] = bytes.len().to_u32()
+        if out.len() < bytes.len() { return 0 }
+        let _ = std.slice.copy_bytes(mut out, bytes)
+        let _ = try f.acts.remove(0)
+        1
+    }
+}
