@@ -79,7 +79,9 @@ must open it only once. Check that plain F10, extra modifiers, an open
 sheet, an editor and a finger still on the list cannot open it. Try a
 button without a menu too. The Blood host uses the same row action as
 long press without publishing a reader tree.
-The first enabled choice should take keyboard focus. Dismiss the menu
+The first enabled choice should take keyboard focus. Use Up and Down
+to cycle through the enabled choices, skipping headings and disabled
+destinations. Home and End jump to the first and last. Dismiss the menu
 with Back and check that focus returns to the row. A renamed destination
 or a replacement entry must not receive the old choice. Run
 `sh android/ui_shell/tests/focus.sh "$W"` for the key and focus checks.

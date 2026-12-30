@@ -185,7 +185,7 @@ pub enum Msg {
     ListMenuFocus { n: u64, key: str, to: app.Hop, turn: u64 }
     ListMenuPick { n: u64, key: str, turn: u64, back: ui.Id }
     ListMenuReturn { turn: u64, back: ui.Id }
-    RowMenuFocus { of: RowOf, n: u64, name: str, to: app.Hop }
+    RowMenuFocus { of: RowOf, n: u64, name: str, to: app.Hop, origin: Option<(ui.Id, ui.Id)> = .None }
     /// The pointer came to a button that opens a menu: where that would be; of a field with choices, that of field `at`.
     MenuAt { x: f32, y: f32, which: u8, at: u64 = 0 }
     // Forms.
@@ -1260,11 +1260,16 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
                 }
             }
         }
-        .RowMenuFocus { of, n, name, to } => {
-            if !s.words.os.desktop() || s.items.rows.menu != .Some(of) || s.row_menu_blocked() { return }
+        .RowMenuFocus { of, n, name, to, origin } => {
+            if !s.row_keys() || s.items.rows.menu != .Some(of) || s.row_menu_blocked() { return }
             let all = row_flat(s)
             if !row_enabled(all, n, name) { return }
-            c.focus(s.row_choice_id(row_choice_after(all, n, to)))
+            if s.words.os == .Android {
+                let .Some((back, source)) = origin else { return }
+                if back != s.items.rows.back || source != s.row_choice_id(n, all[n].msg) { return }
+            }
+            let next = row_choice_after(all, n, to)
+            c.focus(s.row_choice_id(next, all[next].msg))
         }
         .RowPicked { of, n, name } => {
             if s.items.rows.menu != .Some(of) { return }
