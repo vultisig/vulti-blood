@@ -219,3 +219,13 @@ test "a photo of more than 32 million points becomes one of 4,096 a side, and a 
     assert p.width == 700 && p.height == 500
     assert run(.Read { image: move file, barcodes: true }) is .No
 }
+
+test "a photo whose data breaks off opens as far as it goes, as the released app has it" {
+    let .Bytes { bytes: whole } = move run(.Jpeg { pixels: raster(1280, 720) }) else { assert false; return }
+    defer whole.zeroize()
+    let .Some(p) = move decoded(whole[0..whole.len() / 2], 640) else { assert false; return }
+    defer p.wipe()
+    assert p.width == 640 && p.height == 360
+    // Nothing of a row is there.
+    assert decoded(whole[0..200], 640).is_none()
+}
