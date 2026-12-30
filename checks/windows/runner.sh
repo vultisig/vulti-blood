@@ -36,6 +36,9 @@ hand) export MSYS2_ARG_CONV_EXCL='*'; bad=0; L=$(cygpath -u "${LOCALAPPDATA:?}")
     hand "Vulti Blood" "$p/release-setup.exe" release heard || bad=1; hand "Vulti Blood" "$p/release-setup.msi" release || bad=1
     export VULTI_TEST_KEYS=1; hand "Vulti Blood Screens" "$p/setup-0.0.1.exe" "" || bad=1; hand "Vulti Blood Screens" "$p/setup-0.0.1.msi" "" || bad=1
     powershell -NoProfile -c "Remove-NetFirewallRule -DisplayName vulti-hand-test"; exit $bad ;;
+relay) # Whom the network's code trusts, against this machine alone; `public`, by hand, once: two throw-away devices by one public relay (decision 25), and no second try.
+    if [ -e "$p/iroh_check.exe" ]; then mkdir "$t/c"; export MSYS2_ARG_CONV_EXCL='*'; bash "$root/checks/net/iroh/relay/certs.sh" "$t/c" && python3 "$(cygpath -m "$here/relay.py")" "$(cygpath -w "$p/iroh_check.exe")" "$(cygpath -w "$t/c")" 2>&1 | tr -d '\r' | tee "$t/said"; r=$?; say "whom it trusts: $(tail -1 "$t/said")"; exit $r; else echo "not built"; fi ;;
+public) python3 "$(cygpath -m "$root/checks/net/iroh/app/once.py")" public "$(cygpath -w "$p/iroh_check.exe")" 2>&1 | tr -d '\r' | tee "$t/said"; r=$?; say "two devices by one public relay: $(tail -1 "$t/said")"; exit $r ;;
 browsers) bash "$here/browsers.sh" "$p" | tee "$t/said"; r=$?; say "the browsers: $(tail -1 "$t/said")"; exit $r ;;
 fill) bash "$here/fill.sh" "$p" | tee "$t/said"; r=$?; say "a login filled by the app itself: $(tail -1 "$t/said")"; exit $r ;;
 never) bash "$here/never.sh" "$p" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "a disk that never answers: $(tail -1 "$t/said")"; exit $r ;;

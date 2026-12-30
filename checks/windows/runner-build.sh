@@ -37,6 +37,7 @@ for v in 0.0.1 0.0.2; do MSI=$out/setup-$v.msi HELPERS=$out/helpers "$root/windo
  sh "$root/release/windows.sh" "$ARCH" "$t/release" > "$t/release.log" 2>&1 || { tail -30 "$t/release.log"; exit 1; }
  python3 "$root/release/check.py" windows "$t/release"/*-setup.exe "$t/release"/*.msi || true)   # said here; release/build.sh is where it stops
 cp "$t/release"/*-setup.exe "$out/release-setup.exe"; cp "$t/release"/*.msi "$out/release-setup.msi"; rm -rf "$t/release"
+case " ${ONLY:-} " in *" relay "*|*" public "*) bash "$here/iroh_check.sh" "$t/iroh" "$out/iroh_check.exe" || exit 1;; esac
 case " ${ONLY:-cases speed} " in *" cases "*|*" speed "*)
 # The core, its test, and what the speed table links: the library, the calls by name, the names of the C library that Windows' has not.
 ("$here/core.sh" build "$t/core" > "$t/core.log" 2>&1 || { tail -30 "$t/core.log"; exit 1; })
