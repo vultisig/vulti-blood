@@ -140,6 +140,25 @@ fn never(hub: iroh_stream.Hub, node: iroh_node.Node, move key: std.crypto.Secret
     provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.shut(node) }
 }
 
+/// The endpoint for those who dial us. Apart from `run`, because an array given to a call leaves a copy in the caller's frame, and that of
+/// `run` lasts as long as the node.
+@cold
+fn listening(key: std.crypto.Secret<[u8; 32]>) -> Option<bquic.Endpoint> needs { std.sys.Random } {
+    try {
+        let seed = random32()?
+        defer std.mem.volatile_zero(mut seed)
+        let raw_key = copied(key)
+        defer std.mem.volatile_zero(mut raw_key)
+        let config = bquic.ServerConfig {
+            identities: [bquic.tls.raw_identity(raw_key)], alpn: [ALPN_QR, ALPN_SYNC], raw_keys: true,
+            limits: bquic.Limits { bidi_streams: 1, uni_streams: 0 }, max_connections: 128, max_handshakes: 32,
+            // Everyone comes by a relay, which has checked their keys, and all have the same made-up network.
+            retry: .Never,
+        }
+        bquic.Endpoint.new(move config, seed)?
+    }
+}
+
 fn run(hub: iroh_stream.Hub, node: iroh_node.Node, move key: std.crypto.Secret<[u8; 32]>, o: Options, told: std.sync.Shared<std.sync.Mutex<Told>>)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     let poller = std.sys.Poll.open() catch { _ => return never(hub, node, move key) }
@@ -153,20 +172,8 @@ fn run(hub: iroh_stream.Hub, node: iroh_node.Node, move key: std.crypto.Secret<[
         std.sys.Poll.close(mut poller) ?? ()
         return never(hub, node, move key)
     }
-    let raw_key = copied(key)
-    defer std.mem.volatile_zero(mut raw_key)
-    let id = std.crypto.ed25519_public(raw_key)
-    let made: Option<bquic.Endpoint> = try {
-        let seed = random32()?
-        defer std.mem.volatile_zero(mut seed)
-        let config = bquic.ServerConfig {
-            identities: [bquic.tls.raw_identity(raw_key)], alpn: [ALPN_QR, ALPN_SYNC], raw_keys: true,
-            limits: bquic.Limits { bidi_streams: 1, uni_streams: 0 }, max_connections: 128, max_handshakes: 32,
-            // Everyone comes by a relay, which has checked their keys, and all have the same made-up network.
-            retry: .Never,
-        }
-        bquic.Endpoint.new(move config, seed)?
-    }
+    let id = key.ed25519_public()
+    let made = listening(key)
     let .Some(endpoint) = move made else {
         owner.close()
         wake.release()
@@ -742,7 +749,7 @@ fn Engine.first_byte(mut e: Engine, i: u64) needs { std.sys.Clock } {
     // A full queue (nobody accepts this kind) ends it, as there.
     if got.len == 1 && first.byte(0) == FIRST && e.guests[i].routes.incoming(mut e.endpoint, e.node, kind, stream, false) is .Some(_) {
         e.guests[i].open = true
-        // More may have come with it, or its end.
+        // More may have come with it, or its end, and QUIC says so only once.
         let _ = e.guests[i].routes.event(mut e.endpoint, id, .Readable { stream })
     } else { e.dismiss(i) }
 }

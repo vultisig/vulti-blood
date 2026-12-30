@@ -41,8 +41,15 @@ fn one(b: u64, w: [str]) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     let n = if w.len() > 2 { num(w[2]) } else { 0 }
     if w[1] == "start" {
         let key: [u8; 32] = [0; 32]
-        if w[2] == "new" { key = iroh_app.new_key() } else { let _ = std.slice.copy_bytes(mut key, std.enc.hex_decode_vec(w[2]) ?? []) }
-        return "${iroh_app.start(b, key)}"
+        if w[2] == "new" { key = iroh_app.new_key() } else {
+            let raw = std.enc.hex_decode_vec(w[2]) ?? []
+            let _ = std.slice.copy_bytes(mut key, raw)
+            std.Vec.zeroize(mut raw)
+        }
+        let n = iroh_app.start(b, key)
+        // secrets.py looks for what is left.
+        std.mem.volatile_zero(mut key)
+        return "$n"
     }
     if w[1] == "address" {
         let not = if w.len() > 4 { w[4].clone() } else { "" }

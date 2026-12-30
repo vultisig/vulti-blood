@@ -61,7 +61,9 @@ def far():
     for A, B in PAIRS:
         a, b = A([x.url]), B([y.url])
         ok(f"{names(A, B)} at another relay: the addresses", x.url in a.address() and y.url in b.address(), (a.address(), b.address()))
-        c, d = joined(a, b)
+        to = b.address(); t = time.time(); c, d = joined(a, b, 0, to); t = time.time() - t
+        # QUIC would say it again after a second.
+        ok(f"{names(A, B)} at another relay: connected in {t * 1000:.0f} ms", c and d and t < 0.8)
         r = both(lambda: a.write(c, 100_000, 1), lambda: b.read(d, 100_000, 1), lambda: b.write(d, 100_000, 2), lambda: a.read(c, 100_000, 2)) if c and d else (c, d)
         ok(f"{names(A, B)} at another relay: 100 KB each way", len(r) == 4 and r[1].startswith("right") and r[3].startswith("right"), r)
         a.close(); b.close()
@@ -77,10 +79,27 @@ def ends():
         ok(f"{n}: finish is back once all has arrived", time.time() - t < 1, time.time() - t)
         t = time.time(); r1 = both(lambda: a.eof(c), lambda: (time.sleep(0.2), b.end(d)))
         ok(f"{n}: a read that waits ends when the other hangs up", r1[0] == "broken" and time.time() - t < 1.5, (r1, time.time() - t))
+        c, d = joined(a, b); t = time.time(); r1 = both(lambda: b.eof(d), lambda: (time.sleep(0.2), a.end(c)))
+        ok(f"{n}: and the other way round", r1[0] == "broken" and time.time() - t < 1.5, (r1, time.time() - t))
         c, d = joined(a, b)
         t = time.time(); r1 = both(lambda: b.eof(d), lambda: (time.sleep(0.2), a.close()))
         ok(f"{n}: and when the other's node closes", r1[0] == "broken" and time.time() - t < 2.5, (r1, time.time() - t))
         b.close()
+    r.down()
+
+def together():
+    """The first bytes come with or right after the one that opens the stream, and nothing after them."""
+    r = Relay(4200); time.sleep(0.4)
+    for A, B in PAIRS:
+        a, b = on([r.url], A, B); to = b.address(); a.address()
+        for n in (1, 700):
+            c = a.dial(to); a.write(c, n, 5); time.sleep(0.3); d = b.accept(0); x = both(lambda: b.read(d, n, 5), lambda: (time.sleep(3), a.end(c)))[0]
+            ok(f"{names(A, B)}: {n} bytes at once after the first", x.startswith("right"), x)
+        a.close(); b.close()
+    for B in (Blood, Released):
+        b = B([r.url]); to = b.address(); a = other("eager", r); c = a.dial(to); d = b.accept(0); x = both(lambda: b.read(d, 3, 5), lambda: (time.sleep(2), a.end(c)))[0]
+        ok(f"to {B.__name__}: 3 bytes in one piece with the first", x.startswith("right"), x)
+        a.close(); b.close()
     r.down()
 
 def nobody():
@@ -103,14 +122,18 @@ def nobody():
     t, code = b.close(); ok("closed", code == 0 and t < 3, (t, code))
     x.close(); y.close(); r.down()
 
+def other(what, relay):
+    """A node of IROH_CHECK-WHAT, a copy that does something else (stage.py)."""
+    real = Blood.program; Blood.program = f"{real}-{what}"
+    try: return Blood([relay.url])
+    finally: Blood.program = real
+
 def strangers():
-    """What connects and says nothing, or begins with another byte, is not handed on, and is dropped: the first after 15 s, as by the released app.
-    IROH_CHECK-silent and -wrong: copies that do so (strangers.sh)."""
-    r = Relay(4190); time.sleep(0.4); real = Blood.program
+    """What connects and says nothing, or begins with another byte, is not handed on, and is dropped: the first after 15 s, as by the released app."""
+    r = Relay(4190); time.sleep(0.4)
     def one(what, B):
-        Blood.program = f"{real}-{what}"; a = Blood([r.url]); Blood.program = real
-        b = B([r.url]); to = b.address(); c = a.dial(to); x = a.send(f"eof {c}"); y = b.accept(0)
-        end, _, t = a.wait(x, 20).partition(" "); t = int(t or 99000) / 1000; a.close(); b.close()
+        a = other(what, r); b = B([r.url]); to = b.address(); c = a.dial(to); x = a.send(f"eof {c}"); y = b.accept(0)
+        end, _, t = a.wait(x, 20).partition(" "); t = int(t) / 1000 if t.isdigit() else 99; a.close(); b.close()
         return (c != 0, y, end, t)
     for what, low, high in (("silent", 14, 17), ("wrong", 0, 1)):
         for B in (Blood, Released):
@@ -154,7 +177,10 @@ def many():
     more = b.send(f"accept {b.node} 0"); ok("  and no more", b.wait(more, 1) == "NO ANSWER")
     t, code = b.close(); ok("  closed", code == 0 and t < 3, (t, code)); a.close(); r.down()
 
-parts = dict(plain=plain, tls=tls, far=far, ends=ends, nobody=nobody, relay_lost=relay_lost, home=home, changed=changed, many=many, strangers=strangers)
-for p in sys.argv[4:] or parts: print(f"-- {p}"); parts[p]()
+parts = dict(plain=plain, tls=tls, far=far, ends=ends, nobody=nobody, relay_lost=relay_lost, home=home, changed=changed, many=many, strangers=strangers, together=together)
+for p in sys.argv[4:] or parts:
+    print(f"-- {p}", flush=True)
+    try: parts[p]()
+    except Exception as e: ok(f"{p}: came to its end", False, repr(e))
 print(f"{len(bad)} bad")
 os._exit(min(len(bad), 99))

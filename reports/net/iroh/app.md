@@ -1,0 +1,53 @@
+# iroh behind the road's 15 calls
+
+2026-12-30, Linux x86-64, one machine, a network of loopback alone, Blood 0.0.23 and 0.0.25, release. **Unaudited; no app provides it: they have `road.second.None`.** By a relay alone; direct paths are stage 2. RAN = run here, READ = read in source.
+
+`blood/net/iroh/app` (`iroh_app.Iroh`, a `road.second.Second`) is what vulti-net is to the released app: its protocol names, first byte, address, 15 s for a silent stranger, 16 waiting for each kind, 5 s for `finish`, close code 0. One thread for a node; name lookups, TCP connections and iOS's word on a certificate have threads of their own.
+
+## RAN
+
+Against **the released app's own library**, `crates/vulti-net` at 3f6bfc16 with iroh 1.7.0, through the real iroh-relay 1.7.0. `released.sh` builds it with one change: relays and roots come from the environment.
+
+| `app.py`, part | Checks | |
+|---|---:|---|
+| `plain`, `tls` | 36, 36 | Blood to Blood, Blood to released, released to Blood; both kinds; the accepter speaks first; 3 MB and 2 MB at once; the last 200 KB, the end and hanging up at once |
+| `far` | 9 | each at a relay of its own, 100 KB each way; the first packet waits for the relay and is not lost |
+| `ends` | 15 | half-closed, hung up from either side, node closed |
+| `together` | 8 | bytes with and right after the first one |
+| `nobody` | 16 | nobody there, no address, cancelled during and before, a node that ends; the same key gives the released app's address |
+| `strangers` | 4 | silent: dropped after 15 s by both; another first byte: at once by both |
+| `many` | 4 | 20 dials and nobody accepting: 16 wait |
+| `relay_lost` | 3 | killed for 2 s: goes on |
+| `home` | 6 | the home relay is gone for good: the address names the other after 20 s, the released app's after 47 to 50 s |
+| `changed` | 1 | the relay is back but the next attempt is seconds off: `changed` tries at once |
+
+138 of 138, each on both compilers. `broken.py`: 15 of 15 planted faults seen. Unit tests: app 4, relay 37, node 43, stream 42, datagram 5, all pass.
+
+**In the road** (`checks/net/iroh/road/run.sh`): `road.py`'s part `second` with the port in the stand-in's place, 25 checks. 24 pass every time. "iroh first, tailcat too" passed in 1 of 5 runs: it expects iroh to win a race that the stand-in always won, and here tailcat mostly does, by milliseconds. Its frames and its counts are right.
+
+**Speed** (`speed.py`, 7 rounds, medians, relay alone), 16 MiB one way, ms:
+
+| | HTTP | HTTPS |
+|---|---:|---:|
+| Blood to Blood | 73 | 100 |
+| Blood to released | 66 | 82 |
+| released to Blood | 84 | 110 |
+| released to released | 87 | 111 |
+
+**Size**: the road's test program with and without it, stripped: 1,065,728 bytes more by libllvm, 1,113,408 by clang.
+
+**The private key** (`secrets.py`): 3 copies in memory while a node runs, whatever was dialled or lost; none after it has ended, in 3 of 3 runs. Before, 3 stayed. An array given to a call leaves a copy on the caller's stack, so `iroh_app.start` takes a slice. `Second.start` still takes an array, and so its caller in the road may keep a copy on its stack: not measured.
+
+## Not as iroh
+
+- A lost relay that waits for its next attempt is dialled at once on `changed`; iroh waits, up to half a minute (READ, `sleep_backoff`).
+- On `changed` iroh drops a relay connection at once if this device has lost the address it was made from. Ours asks, and notices within 0.5 to 5 s.
+- No home answers: it is looked for again every 20 s, and at once when one is lost.
+- The app's roots are the system's and Let's Encrypt's four, as for tailcat; iroh has Mozilla's built in. iOS: the system judges. **iOS, macOS, Windows, Android: not run.**
+
+## Open
+
+- No public relay, no bad network, no phone. No proxy, as in the released app: the road goes by tailcat there.
+- `close` waits for a lookup or a connection that is under way: 1.5 s for each address, and as long as the resolver takes.
+- `stream/runner.blood`, `source.blood` and `worker.blood`, 472 lines, and some 28 of the stream's tests, are used by nothing any more.
+- The relay's and the address's parsers have no fuzz target yet.

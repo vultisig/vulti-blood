@@ -72,10 +72,10 @@ pub fn close(b: u64) needs { std.sys.Clock } {
     let _ = hub.close()
 }
 
-/// SECRET: `key`, whose copy the caller wipes.
-pub fn start(b: u64, key: [u8; 32]) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+/// SECRET: `key`, 32 bytes, whose copy the caller wipes. A slice, because an array given to a call leaves a copy on the caller's stack.
+pub fn start(b: u64, key: [u8]) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     // What `new_key` gives when the system has no random bytes.
-    if std.crypto.ct_eq(key, [0u8; 32]) { return 0 }
+    if key.len() != 32 || std.crypto.ct_eq(key, [0u8; 32]) { return 0 }
     let .Some((lease, a)) = claim(b) else { return 0 }
     let (registry, hub, o) = (a.registry, a.hub, a.o.clone())
     std.hot.box_restore(move lease, move a)
@@ -83,7 +83,10 @@ pub fn start(b: u64, key: [u8; 32]) -> u64 needs { std.sys.Net, std.sys.Poll, st
     let h = iroh_node.app_attach(registry, node)
     if h == 0 { return 0 }
     let told = std.sync.Shared.new_mutex<Told>(Told {})
-    let secret = std.crypto.Secret.new(key)
+    // Moved out and wiped: what `Secret.new` is given stays behind on the stack.
+    let copy: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut copy, key)
+    let secret = std.crypto.Secret.from_mut<[u8; 32]>(mut copy)
     match move std.sys.Thread.spawn((hub, node, move secret, o, told.share()), std.sys.Thread.Options { name: .Some("iroh") }, { move x =>
         let (its_hub, n, k, options, to) = move x
         run(its_hub, n, move k, options, to)
