@@ -11,7 +11,21 @@
 
 A job is answered before and after the rest, and at the end every thread leaves. Also run: `android/ui_shell/tests/worker.sh` for both phones (a disk that does not answer), 1 of 1 each; the whole app to a static library for `ios-sim-arm64` and `ios-arm64`, not linked.
 
-**What this does not say.** Jobs, disk and keys are stand-ins in that check, and Linux's waits are not iOS's. The whole app cannot be counted here: its entry does not link on Linux. The network's threads and the picture queue were not counted. iOS suspends an app soon after it leaves the screen, so the cost was mostly with the app in front, and in the seconds before it is suspended.
+**What this does not say.** Jobs, disk and keys are stand-ins in that check, and Linux's waits are not iOS's. The whole app cannot be counted here: its entry does not link on Linux. iOS suspends an app soon after it leaves the screen, so the cost was mostly with the app in front, and in the seconds before it is suspended.
+
+## The network's threads and the picture queue
+
+Read on main, and counted by `check/idle-net.sh` (Linux, `road` and `libtailcat` in a static library under a C program, ten seconds each, relay a dead port of the same computer):
+
+| Thread | At rest | Automatic sync on | A code on the screen |
+|---|---|---|---|
+| `road` | **10.0** a second | **10.0** | **49.6** |
+| `road-tailcat`, `road-sync` | 2.3, 2.1 | 1.4, 1.5 | 1.3, 1.4 |
+| `tailcat` | 1.4 | 1.2 | 1.4 |
+
+- **The fault of the job threads is not there.** Neither `blood/net/{road,libtailcat,nearby_apple}` nor `media_queue.blood` has a `scope` or a `fork`; every thread is a `std.sys.Thread`. `vulti-images` waits in a plain `recv` of a channel, as `vulti-job` does now, which woke 0 times; it was not counted itself.
+- **`road` wakes by its own design:** it sleeps a fixed time and looks (`pause_of`, `blood/net/road/road.blood`): 100 ms at rest, 20 ms while it hosts a code and 5 s after, 10 ms while it looks for a host, 5 ms for 2 s after anything moved and while a connection is being made. It does so whenever the app is open, locked too. It has the descriptors and a pipe of its own could wake it for calls, so it could wait in one poll until something comes or its next time is due. That is the network session's file; not begun.
+- The others wait for a flag or a socket with the time of what is due next; with no relay they try again, which is what was counted. With a relay that answers they were not counted.
 
 ## For the iOS queue
 
@@ -21,6 +35,6 @@ On a real iPhone, once one may be used; else in a simulator, where the numbers s
 2. `xcrun xctrace record --template 'Time Profiler' --device <UDID> --attach <pid> --time-limit 60s --output idle.trace`; also the template `System Trace`, for the wakings of each thread.
 3. In a simulator: `top -l 7 -s 10 -pid <pid> -stats pid,cpu,idlew,power,threads`; the last six lines.
 
-Report CPU % and wakings a second, for the app and for each thread by its name. The app's own are `vulti-job` and `vulti-disk`: near 0 a second here, about 50 each on main. **Any other thread above 5 a second is a find: its name and its stack** (`sample <pid> 10` in a simulator).
+Report CPU % and wakings a second, for the app and for each thread by its name. The app's own are `vulti-job` and `vulti-disk`: near 0 a second here, about 50 each on main. `road` is known: about 10 at rest, 50 with a code on the screen. **Any other thread above 5 a second is a find: its name and its stack** (`sample <pid> 10` in a simulator).
 
 `vulti-wip/release` has `hand` in both of its entry files: the same change goes into each.
