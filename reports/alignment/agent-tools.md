@@ -92,7 +92,7 @@ Prompt (English; the ten other languages are machine-made and **need a native ch
 
 ## Two calls at once
 
-Reported by the Blood port (`reports/helpers-2-agent-tools.md`), from the core driven by hand and from reading. **Confirmed in the real paths, and worse than reported.**
+Reported by the Blood port (`reports/archive/early/helpers-2-agent-tools.md`), from the core driven by hand and from reading. **Confirmed in the real paths, and worse than reported.**
 
 - *Reachable*: each agent's connection has its own thread (`AgentServer.serve`, `BrowserBridge.acceptOne`), all share one access, and nothing held a call together. The Mac's actor lets the next call in at each `await`. One agent alone cannot do it: its connection is answered one message at a time.
 - *Worse*: a label, a note and a second factor may be set **while a rotation is open**. Over a commit, such an edit wrote back the whole login with the old password, after the pending save was gone. The site had the new password and Vulti no longer did.

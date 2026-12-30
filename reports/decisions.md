@@ -2,7 +2,7 @@
 
 2026-12-24, late: "for your questions to me - i will go with your
 recommendations". The recommendations were the ones in
-`reports/rust-core-alignment.md` and in the coordinator's messages:
+`reports/archive/early/rust-core-alignment.md` and in the coordinator's messages:
 
 1. **File and folder order:** one fixed order on every platform (no
    collation crate).
@@ -22,7 +22,7 @@ recommendations". The recommendations were the ones in
     only (agreed earlier; the owner knows it discloses the extension fix).
 
 Not covered by this, still open: everything listed as "needs the owner
-and a cryptographer" in `reports/hardening/*.md` and `reports/phase-7/*`.
+and a cryptographer" in `reports/hardening/*.md` and `reports/archive/early/phase-7/*`.
 Those were reports, not recommendations to change code, and no
 cryptographic behaviour, format or parameter is to be changed on the
 strength of this message.

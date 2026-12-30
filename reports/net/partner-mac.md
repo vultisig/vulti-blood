@@ -42,6 +42,6 @@
 
 ## If the partner's dial is refused
 
-Not seen, only possible (the Mac's note, `../handoff/mac/partner-mac.md`): `isolate.sb` lets nothing out but to `localhost`, and Bonjour gives the Mac's address on the network. The two Swift apps of attempt 3 found
+Not seen, only possible (the Mac's note, `../archive/mac/partner-mac.md`): `isolate.sb` lets nothing out but to `localhost`, and Bonjour gives the Mac's address on the network. The two Swift apps of attempt 3 found
 each other under it, with both sandboxed. If `join.log` ends in `failed` here: a copy of `isolate.sb` in scratch with one more line at its end, `(allow network-outbound (remote ip "<this Mac's address>:*"))`,
 by the address `ipconfig getifaddr en0` gives. If sandbox-exec refuses that line (it may take `*` and `localhost` alone; not known here), stop and say so; do not run the partner without the sandbox.

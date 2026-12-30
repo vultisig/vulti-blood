@@ -267,7 +267,7 @@ let modules share one.
 Tier 4 as it is: 4,735 lines (vault 932, emergency 759, pairing 747, sharing 463,
 frost 325, cosign 287, group 235, seal3 230, vault3 207, pq_share 156, unlock 124,
 pq_identity 121, seal 118, rng 31), but for 153 in vault.rs (labels, note lines,
-alternate sites) that reports/phase-7/vault-side.md finds could.
+alternate sites) that reports/archive/early/phase-7/vault-side.md finds could.
 
 From tier 3, by estimate, 60 to 90 lines: batch verification and signing in sync, the
 sealed halves in activity, the two sealed ends of backup. They stay because they are
@@ -275,7 +275,7 @@ calls of tier 4, not because Blood lacks something. So nearly all of the 6,033 l
 tier 3 can be Blood in phase 6, and 673 are. The session handle adds Rust of its own to
 the seam, not estimated.
 
-`reports/phase-7/` advises that tier 4 does not move at 0.0.22 at all. Then this
+`reports/archive/early/phase-7/` advises that tier 4 does not move at 0.0.22 at all. Then this
 seam is not a step on the way but the final boundary, and is built to be one.
 
 ## 5. Needs the owner and a cryptographer

@@ -452,7 +452,7 @@ anywhere.
 47. **Speed again with the quick store's rebuild** (main `728d9799` or
     later; do entry 38 at this commit): the cloud measures rebuild at
     0.60 of the Rust's time and key_operations at 0.78 to 0.81 at 10,000
-    logins. Your full table (`reports/handoff/mac/speed-mac.md` way).
+    logins. Your full table (`reports/archive/mac/speed-mac.md` way).
 48. **Notes, files, rows and dates in the real app** (main `5aee4744`
     or later, toolkit as `PIN` in blood/ui_app/workspace.sh says; the app
     of entry 40, a throw-away TEST vault, made-up files only). What
@@ -886,7 +886,7 @@ for the Swift app: bytes by part (the core's ports each, `blood/net` with tailca
 `pkg/ui` with its Metal host and text, the screens, Blood's runtime and std, generic copies made more than once), the
 20 largest symbols, `__TEXT` against `__DATA` and what is tables (curve tables, word lists, translations, fonts). The
 same one line each for `vulti-mcp` and `vulti-native-host` (355,040 and 338,160 against the Swift's 96,040 and
-76,400). Page `reports/handoff/mac/size-mac.md`.
+76,400). Page `reports/archive/mac/size-mac.md`.
 
 **94. Lost pulls and lost clicks: a likely cause, to settle (2026-12-27).** Toolkit `vulti/ui-system` **e7ba34a6**
 (one commit on ui-all 93b6799b; not merged). Likely cause of both your open points in system-mac-9 (pulls inside

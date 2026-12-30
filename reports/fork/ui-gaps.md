@@ -22,7 +22,7 @@ The evidence still missing is a person using Blood-drawn screens with
 VoiceOver, TalkBack and a Japanese keyboard. That should be gathered on three
 screens before anything larger is ported.
 
-## Correction to `reports/fork-targets.md`
+## Correction to `reports/archive/early/fork-targets.md`
 
 That list says Blood has no UI surface for Android. It has one, and the
 released 0.0.22 already includes it; the release's guide (`docs/guide/ui.md`)

@@ -4,7 +4,7 @@ Branch `harden-cproto` (local, not pushed), worktree
 `/Users/dev/Dev/Vulti/worktrees/harden-cproto`, from `336499a`. Files:
 `crates/vulti-core/src/{pairing,sharing,frost,cosign,group,pq_share,pq_identity}.rs`,
 their tests, and one sentence of `docs/SPEC.md`. The inventory and the
-Blood boundary are in `reports/phase-7/protocol-side.md`.
+Blood boundary are in `reports/archive/early/phase-7/protocol-side.md`.
 
 Under RULES.md's cryptography rule nothing here changes a primitive, a
 message, a format, a derivation, a nonce, a transcript or a parameter. Every
