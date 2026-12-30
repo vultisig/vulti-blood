@@ -1,6 +1,6 @@
 # Linux: towards production
 
-30 December 2026. Branch `vulti-wip/linux-3`: Blood 0.0.27, the one compiler for every platform. Two commits of it were tried, both built here by the recipe with the announced hashes: `0dda65b32` (`eb60a19b…`) and the candidate `565f42c7` (`f77f9ca7…`); from the same source they give the same app and helpers, byte for byte. Back end libLLVM 20.1.2; the toolkit's own C and the link by clang and lld 23.1.8, since clang 18 has no `#embed` (`linux/pkg/cc.sh` holds both to `release/pins`). Toolkit `vulti/ui-0.0.27` `83bd1933`. One container: Ubuntu 24.04, x86-64, 4 cores, no graphics card. Not ready: see "Owed".
+30 December 2026. Branch `vulti-wip/linux-3`: Blood 0.0.27, the one compiler for every platform. Two commits of it were tried, both built here by the recipe with the announced hashes: `0dda65b32` (`eb60a19b…`) and the candidate `565f42c7` (`f77f9ca7…`); from the same source they give the same app and helpers, byte for byte. Back end libLLVM 20.1.2; the toolkit's own C and the link by clang and lld 23.1.8, since clang 18 has no `#embed` (`linux/pkg/cc.sh` holds both to `release/pins`). That byte for byte was seen with the toolkit at `83bd1933`; the figures of the next section but the speeds are of `565f42c7` and the toolkit `vulti/ui-0.0.27` `7877893d`. One container: Ubuntu 24.04, x86-64, 4 cores, no graphics card. Not ready: see "Owed".
 
 ## Blood 0.0.27 against 0.0.25
 
@@ -17,11 +17,11 @@ Same machine, `checks/linux/compare.py`, medians of 5. The new build also has th
 
 What broke: a layer that needs a raw `extern service` has to be handed it from `main` (the opener); `origin.patch` and some names, mended by the Android session's branch, which is merged here. Nothing else.
 
-Run on a release build (`VB_KIND=release`, names of a trial, packaged) and on a test build: `vault.py` 29 of 29 on X11 and on Wayland, `doors.py` 11, `once.py` 10, `reminder.py` 14, `browser.py` 6, `identity.py` 12, `identity_new.py` 5, `side.py` 8. `release/check.py linux` finds nothing in either package. App 16,202,880 bytes, `.deb` 7,645,244, `.rpm` 8,043,925 without the translators' tables; a test build's app has 17,381,424.
+Run on `0a6c614e` as a release build (`VB_KIND=release`, names of a trial, packaged): `vault.py` 39 of 39 on X11 and on Wayland (a vault with a picture key alone, its backup, and its return on a new computer), `doors.py` 11, `once.py` 10, `reminder.py` 14, `browser.py` 6, `identity.py` 12, `identity_new.py` 5, `side.py` 8, `key_lost.py` 4. `release/check.py linux` finds nothing in either package. App 16,247,936 bytes (SHA-256 `cc5d91ba…`), `.deb` 7,657,488, `.rpm` 8,057,189 without the translators' tables.
 The toolkit's `linux_shell_tests` 83 of 85; the two others (Compose sequences; a probe that clang 18 does not build) fail without the Linux commits too.
 The release build is compiled with `-DUI_RELEASE` whoever starts it, and stops if one of the toolkit's switches is still in the program: `BLOOD_UI_FRAMES`, `BLOOD_UI_HEADLESS_SCRIPT`, `--headless-render` and `--headless-daemon` were.
 **A release build did not go through** before: its workspace stopped at the words of the tests' driver, which a release has not. And the extension in the package had the test build's name and host, so the app would not have answered it; `release/check.py` found that. Both mended. `VB_LINUX_TPM=1` with `VB_KIND=release` stops with an error before anything is made.
-**The workspace's whole suite** (`blood test app --skip-tag slow --timeout=120`): 884 of 884, with main merged in; two tests that fill or hang a disk need more than the 30 seconds that a test has by itself on this machine. The first run ever, 828 of 851, had 23 red: all of them tests that play a Mac (Quick Look, the SSH agent, "this Mac", a PDF's preview, a row's menu while another is open) or that ran out of time. None was a fault of the app. Before those, a passkey code held to the camera was one: it was not told for what it is on Linux and Windows.
+**The workspace's whole suite** (`blood test app --skip-tag slow --timeout=120`): 907 of 907, with main merged in; two tests that fill or hang a disk need more than the 30 seconds that a test has by itself on this machine. The first run ever, 828 of 851, had 23 red: all of them tests that play a Mac (Quick Look, the SSH agent, "this Mac", a PDF's preview, a row's menu while another is open) or that ran out of time. None was a fault of the app. Before those, a passkey code held to the camera was one: it was not told for what it is on Linux and Windows.
 
 **At rest**, locked, in 10 seconds: 43 wakings on X11 and 44 on Wayland (by the kernel's count of switches), 15 seconds after the start: 12 of the network's thread, which had 100 until it learned to rest (`reports/net/road-idle.md`), 20 of the two that listen to the desktop, 4 iroh's, 5 the window's own. On X11 the window's thread had 66: with every frame it asked the desktop some six questions about the display, twice. It asks now when the answer may have changed: the window moved, a monitor came or went, a panel changed, or a minute is over.
 
@@ -110,7 +110,7 @@ Of the Linux workspace's tests picked by name, 120 of 122 pass. The two others f
 
 ## Owed
 
-- The `.rpm` on a Fedora: here it went into Ubuntu with rpm and without asking for what it needs (`--nodeps`). Graphics by a computer's own driver.
+- The `.rpm` on a Fedora (its servers are refused by the network here): here it went into Ubuntu with rpm and without asking for what it needs (`--nodeps`). Graphics by a computer's own driver.
 - TPM keys: written, off, not read by a cryptographer, no real TPM asked.
 - arm64 on a real machine.
 - Upgrade from a released version and back: nothing run on Linux.
