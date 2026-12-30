@@ -1156,6 +1156,12 @@ login page of a test site click the button (not Command-Shift-L if the released 
 it). Report: does the app ask for Touch ID and fill; "app isn't reachable" (then quit and open the app, restart
 Brave, say whether that cured it); the lines of `chrome-try.md` as in 115. Test vault only.
 
+**120. `org.vulti.blood` is yours (2026-12-30; decision 82; the owner: "tell them org.vulti.blood is their's, they
+own it").** Build, development-sign, install and replace under `org.vulti.blood` on the owner's Mac, iPhone and
+Android phone without asking each time. Test vaults only. Set the build's version above the one it replaces (the
+iPhone has 26.45 (4420)) rather than removing the app; before any app data is deleted, write what was there into
+your report. Never the released app's identifier or files. No upload, notarization or publication.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
