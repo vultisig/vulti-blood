@@ -62,7 +62,9 @@ check('ack_implies_recovery','old: u64, fresh: u64, prefix: bool, accepted: bool
 pins={
     'Stored.saved_with': 'deba04b1661603ba60acc7fbe7ac2ec78c7f15774ca1e968c98731b147cedc2f',
     'newer_in_slot': '32c1043f7793344579e6f5fc779b7cfc257874b9eb22baf2ce9c89b254f15471',
-    'Stored.sealed': 'de9b2cbeb5b867fec62f12b656959458db1508ce2c7e4cdb02df3e01788c74c7',
+    # Since the secure session's change the room for the log's bytes is s.log_room(), not 65536: the
+    # order of the read, the seal and the mark, which the model follows, is as it was.
+    'Stored.sealed': '993e65b1820f591a063c8864eeb3a1e5cbe4323f40b773d78a5ed3d462bb9441',
     'Stored.sealed_in': 'f570545f7c6a922f2f1487edc1e3d590bceaca7df1b7672feadc428d7732d415',
 }
 for name,expected in pins.items():
