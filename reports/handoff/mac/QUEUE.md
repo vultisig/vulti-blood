@@ -1124,6 +1124,25 @@ the orbit again; frame times with `adb shell dumpsys gfxinfo`; start time; insta
 `reports/handoff/mac/android-device.md`; the try-it row (who, device, date, SHA-256, what failed).
 Never a real vault; never the released Vulti app's data.
 
+**118. Iroh on the Mac (2026-12-30; the owner: "connect iroh back in to all apps").** After 117 and 112. Branch
+`vulti-wip/iroh-mac` at 65bd2fb7 or later. Test vaults and test folders only; relays: iroh's public ones, one run of
+(b), no repeats. (a) Build the app as usual; say whether it links, and its size beside a build of main. (b) walk.sh
+into a new folder, then `VULTI_NET=i blood/ui_app/pair.sh APP FOLDER NEW`: two of ours by iroh alone. Expected: 185
+lines went well, 0 did not (that is Linux's count). (c) The bundle over a test vault: Settings shows "On trial" with
+the switch on and two lines of counts; a picture, light and dark. Turn it off, quit, open: it is still off. (d)
+Wi-Fi off and on with two linked test devices, or sleep and wake: how long until both say linked again. (e) Whether
+macOS asks for anything new at the first start, in words. Report counts and FAIL lines as they are.
+
+**119. Which tools made the code (2026-12-30).** Blood takes the newest libLLVM a machine has as its back end, and
+other ones give other machine code. For every build you report from now on, give: `blood --version`; the path and
+`shasum -a 256` of the libLLVM that Blood loaded (and how you know: `BLOOD_LIBLLVM` if set, else
+`DYLD_PRINT_LIBRARIES=1 blood --version 2>&1 | grep -i llvm`); `clang --version` and `ld -v` (Apple's);
+`xcodebuild -version`; the values of BLOOD_CC, BLOOD_RELEASE_CC, BLOOD_LIBLLVM. Keep them the same for every build
+of one release, write them into the report beside each hash, and make the constant-time reading of the "Needs a
+Mac" list on exactly those. If a newer LLVM gets installed on the Mac (Homebrew, an Xcode update), say so before the
+next build: results before and after are not comparable. (Which LLVM the release uses, 20.1 or 23, is being measured
+today; do not install or remove one for this: report what is there.)
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
@@ -2003,6 +2022,30 @@ last lines and their scratch, not checked by the lead:
   seen on the way: **Blood's Sort menu lacks the Swift's "Sort" heading line.**
 The three test programs the agents left running were stopped by pid; the owner's app was not touched. On Wednesday
 the three agents go on where they stopped, then the queue in order.
+
+**The Mac is back (30 Dec, 16:30 +04), main `a3e0b89e`; read-only answers, nothing built yet:**
+- **117, first part: NOT DONE: `adb devices` lists nothing** (adb is here; no Android device is seen on USB at all).
+  Needs the owner: the phone plugged in, unlocked, USB debugging allowed.
+- **115, the first question:** no host file of the Blood app in Brave or in Chrome
+  (`.../NativeMessagingHosts/` of both hold only the released app's `com.vulti.host.json` of 22 Dec and
+  `com.vulti.host.dev.json` of 28 Nov: left untouched), although `/Applications/Vulti Blood.app` is running (2 h 36
+  min; whose build and which commit: not known to the Mac session). **Google Chrome is not installed on this Mac**
+  (only Brave, and the two folders). The rest of 115 is not begun: main is not yet called green, an app with the id
+  `org.vulti.blood` is already running from /Applications, and a host file placed by hand or an extension loaded in
+  the owner's own Brave profile waits for the owner's yes.
+- **Work on this Mac that is on no remote** (read only; by date, what is newer than 28 Dec): in the `vulti` checkout
+  the branch `vulti-wip/legacy-recovery-kit` `87ef1ecc` (2 commits, 30 Dec) and uncommitted site work of 29 and 30 Dec
+  (`site/index.html`, `site/pages.css`, new `landing/`, `site/demo/`, `site/diagrams.css`, `site/diagrams.js`,
+  `site/landing.wasm`, `site/mark.svg`, `site/orbit.css`, `site/orbit.js`, and `VultiWatch.xcscheme`); in this
+  checkout ONE STASH of 30 Dec 12:00 +04, "Paused proof experiments after c66496ca" (not opened), no local-only branch,
+  nothing uncommitted. Older, from before 28 Dec and not the other agent's: 15 local-only branches in `vulti` (the
+  first-mac-build ones, align-*, release-26.7 and others), 6 in the backup checkout, uncommitted files in the watch
+  checkouts and in four toolkit worktrees (`size-climb-cc` 7 files: the compiler's C1/C2 size diffs; `ui-render`,
+  `ui-system`, `ui-text-21d2`).
+- **The Mac session's scratch (`mac3`) is gone**: the briefs and half-made runs of 105, 106 and the new Swift pictures
+  with it, and the bundles the owner's old test app ran from. Those three start anew when ordered.
+- **112** is being started now by the relay's word (branch `vulti-wip/release-apple` `8a4197db`), although this file's
+  order puts it after 110: cold build, time to be given.
 
 ## Needs the owner
 
