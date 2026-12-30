@@ -4,10 +4,10 @@
 //! The first test makes its own. The second reads Google's Wycheproof vectors
 //! and is ignored until they are fetched:
 //!   vectors/wycheproof/fetch.sh
-//!   cd harness-mldsa && cargo test --release --test refused -- --ignored --nocapture
+//!   cd harness/mldsa && cargo test --release --test refused -- --ignored --nocapture
 //! WYCHEPROOF_DIR names another folder.
 
-#[path = "../../vectors/acvp/acvp.rs"]
+#[path = "../../../vectors/acvp/acvp.rs"]
 mod acvp;
 
 use acvp::Json;
@@ -69,7 +69,7 @@ fn wycheproof() {
         println!("the vectors are those of ML-DSA-65; built for {}", p.name());
         return;
     }
-    let dir = std::env::var("WYCHEPROOF_DIR").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../target/wycheproof").into());
+    let dir = std::env::var("WYCHEPROOF_DIR").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/wycheproof").into());
     let text = std::fs::read(format!("{dir}/mldsa_65_verify_test.json")).expect("vectors/wycheproof/fetch.sh first");
     let file = acvp::parse(&text);
     assert_eq!(file.str("algorithm"), "ML-DSA-65");

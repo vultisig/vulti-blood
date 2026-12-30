@@ -1,5 +1,5 @@
 /* The seam of blood/sjson, the JSON reader the other Blood modules have
- * copies of. For harness-sjson alone, which compares it with serde_json; no
+ * copies of. For harness/sjson alone, which compares it with serde_json; no
  * app calls it. The rules are PORTING.md's, "The seam".
  *
  * Integers are little-endian; `text` is a u32 length, then UTF-8.
@@ -22,7 +22,7 @@
  *        written, a name given twice too */
 int32_t vb_sjson_value(const uint8_t *json, size_t json_len, uint8_t *out, size_t out_cap);
 
-/* serde_json::from_slice of harness-sjson's `Shape`, a struct with a member
+/* serde_json::from_slice of harness/sjson's `Shape`, a struct with a member
  * of each sort the modules read. VB_NONE where that is an error. Writes:
  *   text a; u64 b; u8 1 and list of text c, or u8 0;
  *   list of (text, text) d, by name; u8 1 and text e.a, u8 e.n, or u8 0;

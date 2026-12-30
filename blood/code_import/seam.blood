@@ -1,7 +1,7 @@
 // The seam (../../seam/code_import.h): the three operations of `code_import`
 // as C functions, framed as that header says. The glue between the port
 // (code_import.blood) and whatever calls it; the Rust side's twin is
-// harness-code_import/src/lib.rs.
+// harness/code_import/src/lib.rs.
 namespace code_import.seam
 
 const NONE: i32 = -1

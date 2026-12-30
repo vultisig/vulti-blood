@@ -32,7 +32,7 @@ parameter.
 
 `group` is a private module of the core. The harness compiles **the file
 itself**, unchanged, from the pinned git checkout into its own crate
-(`harness-shares/build.rs`), with the crates of the core's lock.
+(`harness/shares/build.rs`), with the crates of the core's lock.
 
 | Part (first seed) | Comparisons, all curves | What is in it |
 |---|---|---|

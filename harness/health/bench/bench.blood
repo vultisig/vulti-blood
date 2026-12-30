@@ -1,5 +1,5 @@
 // The operations of `health` in loops of their own, on inputs read once, for
-// harness-health's bin/health-speed.rs. scripts/bench-lib.sh puts it beside a
+// harness/health's bin/health-speed.rs. scripts/bench-lib.sh puts it beside a
 // copy of the package. In the seam's namespace for its readers.
 namespace health.seam
 

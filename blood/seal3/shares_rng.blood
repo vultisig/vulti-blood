@@ -1,4 +1,4 @@
-// A COPY of blood/shares/rng.blood (harness-seal3/sync-copies.sh): edit there.
+// A COPY of blood/shares/rng.blood (harness/seal3/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped (reports/crypto/rng.md).
 //
 // vulti-core's rng.rs: the system's random generator behind the trait a

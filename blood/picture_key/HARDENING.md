@@ -16,7 +16,7 @@ not come out as a right one; no key may linger.
 | 5 | `VULTI_DEBUG` made a shipped app print where in a picture the key is | the variable set: 1,989 bytes printed | compiled into the crate's own tests only | 827627a1 | tests/picture_key_quiet.rs (Rust only: Blood never had it) |
 | 6 | a made picture kept `find` busy | a perfect pilot over no key: 15.2 s | a read has a budget (below) | e1836349 | a_picture_made_to_be_slow_is_given_up_on; a_picture_on_a_page_of_text_reads |
 | 7 | nothing said that the picture's check is no proof | a picture made with any key in it | the specification says a key from a picture is confirmed by the vault's sealed share before use; every caller already did | b548ef30 | words only |
-| 8 | the message bits, coded bits, tile, soft values, decoded bits and readings were freed as they were; `{:?}` of a `Reading` printed the key | hide and find: 9 blocks with the key, 15 bits, 12 coded bits, 3 tiles, 252 soft values | each is wiped when done with; a reading prints its strength only (here: a linear struct with no `Show`) | 1b34077a | tests/picture_key_wipe.rs and a_reading_prints_without_its_key; here harness-picture_key/tests/wipe.rs |
+| 8 | the message bits, coded bits, tile, soft values, decoded bits and readings were freed as they were; `{:?}` of a `Reading` printed the key | hide and find: 9 blocks with the key, 15 bits, 12 coded bits, 3 tiles, 252 soft values | each is wiped when done with; a reading prints its strength only (here: a linear struct with no `Show`) | 1b34077a | tests/picture_key_wipe.rs and a_reading_prints_without_its_key; here harness/picture_key/tests/wipe.rs |
 
 Every test but those said below was run before its fix, in release, and
 failed. The test of 2 took 31 s, that of 1 was stopped after 7 minutes. The
@@ -82,7 +82,7 @@ The 66 pictures the vectors read directly (`read_gray`) give what they gave:
 
 The payload and the mark are unchanged: old pictures read, and pictures made
 now read on old devices. Of the 1,025 answers recorded before
-(`vectors/picture_key.before.txt`; `harness-picture_key/tests/before.rs`):
+(`vectors/picture_key.before.txt`; `harness/picture_key/tests/before.rs`):
 
 - 986 are the same, all reads, finds and hides of a whole picture among them;
 - 34 lists of the ways round a tile may lie (`orient`, an inner step) have

@@ -24,7 +24,7 @@ Vectors 33 of 2,811: `normalize` 10, `open` 23. Differential, default size, seed
 - `blood/login_page/login_page.blood` (`ends_in_number`, `number`, comments), `quick_host.blood` (one dot), `health_url.blood` (the current `change_password_url`), both test files,
   `HARDENING.md` (the pin).
 - `seam/login_page.h`, `bindgen/schema/login_page.toml`: the text on `site`. No signature changed.
-- `harness-login_page`: `reference/login_page.rs` copied again, `reference/sites.rs` new (three functions private in Vulti), `lib.rs` (`site_of_login`), `gen.rs` (`changed_case`, every eighth random
+- `harness/login_page`: `reference/login_page.rs` copied again, `reference/sites.rs` new (three functions private in Vulti), `lib.rs` (`site_of_login`), `gen.rs` (`changed_case`, every eighth random
   case), `broken.txt` new, `Cargo.toml` (comment).
 - `vectors/login_page.tsv`: 2,379 to 2,811. Of the old ones 15 changed, all `of_proposal`, and only the input `site`: a host of numbers is an address or whole now (`127.1` is `127.0.0.1`, `1.2.3.4.5` was `4.5`).
   No old answer changed.
@@ -42,7 +42,7 @@ Vectors 33 of 2,811: `normalize` 10, `open` 23. Differential, default size, seed
 
 Libraries, sha256: clang `23b920a6d619a210…`, Blood's own `2642266305c16354…`; the old port `08f6c37afe02d004…`.
 
-**Expected:** `harness-sync/sync-copies.sh --check` now says that `blood/sync/lp_quick_host.blood` and `blood/sync/login_page.blood` are no copies. Not touched: `blood/sync` is frozen.
+**Expected:** `harness/sync/sync-copies.sh --check` now says that `blood/sync/lp_quick_host.blood` and `blood/sync/login_page.blood` are no copies. Not touched: `blood/sync` is frozen.
 
 ## Not checked
 

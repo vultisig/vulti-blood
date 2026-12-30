@@ -29,7 +29,7 @@ An error of the provider's is made in Swift: `deviceKey(reason: "device key: …
 36 of 36 broken copies caught, each function at least once. Deepest stack 174 KiB of 512. A whole handshake, both ends: 1.8 ms of processor time, 0.4 of it for checking the response a second time (below).
 
 - **Which errors were reached** was counted from the answers of the Rust: every one that these functions can give, a zero drawn for each kind of key and an ML-KEM key that is none in a response that is otherwise right among them.
-  **Not reached:** the last counter of a session (2^64 messages; harness-pairing has it), ML-DSA refusing to sign, no random bytes, no slot left.
+  **Not reached:** the last counter of a session (2^64 messages; harness/pairing has it), ML-DSA refusing to sign, no random bytes, no slot left.
 - **One use:** after each step the same step is asked again and says what the Rust says of a used one; also after a refused response or finish message, a bad seed, and a key that refuses. Pins that do not read leave the initiator as it was, as in the Rust.
 - **Counters:** messages both ways, lost, twice, out of order, damaged, cut, one's own; one of 932,000 bytes. After half of all `seal`s the call is made again with a byte too little: the next message is still the Rust's.
   A copy that asks for room after the counter moved, one that never counts and one that counts a message that does not open are all caught.

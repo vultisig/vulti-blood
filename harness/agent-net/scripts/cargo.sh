@@ -5,12 +5,12 @@
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$1/ws"; dir=$(cd "$1" && pwd); shift
-ln -sfn "$here" "$dir/ws/harness-agent-net"
+ln -sfn "$here" "$dir/ws/agent-net"
 [ -e "$dir/ws/Cargo.lock" ] || cp "$here/notes/workspace.Cargo.lock" "$dir/ws/Cargo.lock"
 cat > "$dir/ws/Cargo.toml" <<'T'
 [workspace]
 resolver = "2"
-members = ["harness-agent-net"]
+members = ["agent-net"]
 [profile.release]
 lto = true
 [profile.dev.package."*"]

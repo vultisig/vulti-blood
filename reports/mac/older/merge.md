@@ -19,7 +19,7 @@ In rows three and four the old port gave what the caller's list said: a caller t
 **Changed.**
 - `blood/merge/quick.blood`: the rules, from `blood/sites/rules.blood`; `merge.blood` is untouched. The new functions stand above "IP addresses", so the frozen copy in blood/passkey is still the same.
 - `seam/merge.h`: words only. A domain may be what the public suffix list says or what `normalize_host` gives; both are tested. Names that end in a number need not be there.
-- `harness-merge`: gives the list's own answers (the crate psl), cases, 9 broken copies; `Item` built field by field (it has a `Drop` now).
+- `harness/merge`: gives the list's own answers (the crate psl), cases, 9 broken copies; `Item` built field by field (it has a `Drop` now).
 - `vectors/merge.jsonl`: 1,000 to 1,212 cases. Of the old ones 53 changed by the reference alone. In the 30 whose answer changed, only `alt_hosts` did: 41 names such as `4.5`, `3.4`, `2.3`, `1.1` became the whole address or
   name, and `foo.org...` went. The rest differ in the domains passed in. More lines changed their domains again when the harness began to give the list's own answers.
 

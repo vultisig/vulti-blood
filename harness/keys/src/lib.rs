@@ -508,7 +508,7 @@ pub mod seam {
     impl Seam {
         pub fn path() -> std::path::PathBuf {
             std::env::var("VK_SEAM_LIB").map(Into::into).unwrap_or_else(|_| {
-                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/crypto/libvulti_crypto.dylib")
+                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/crypto/libvulti_crypto.dylib")
             })
         }
 

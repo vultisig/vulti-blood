@@ -1,5 +1,5 @@
 // EXPERIMENT, not shipped: this package as C functions, for the
-// differential harness (../../harness-frost) and nothing else.
+// differential harness (../../harness/frost) and nothing else.
 //
 // Every function gives a number above zero, or a code below zero. A trap
 // gives 0 (and blood_last_trap_code() says which): the harness reads the

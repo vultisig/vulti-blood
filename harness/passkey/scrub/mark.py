@@ -84,7 +84,7 @@ def main():
         never = set(args[i + 1].split(","))
         del args[i:i + 2]
     out, level = args[0], args[1]
-    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     os.makedirs(out)  # a new folder, never one that is there
     for f in os.listdir(os.path.join(root, "blood/passkey")):
         if f.endswith(".blood") and f != ".blood": shutil.copy(os.path.join(root, "blood/passkey", f), out)

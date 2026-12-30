@@ -36,9 +36,9 @@ public things (below).
 No division in any function of the port, in any build. The differential,
 rerun by the reviewer: 3,978,311 comparisons (default seed) and 3,978,106
 (seed 2), 0 mismatches, 10 of 10 tests, the vectors 7 of 7.
-`harness-ct/check.sh p256`, rerun by the reviewer: "7 functions, 72 places in
-four builds, all accepted" (`harness-ct/accepted/p256.txt`: 18 places a
-build, all accept-or-refuse). `harness-ct/tools/branch_budget.py p256` on the
+`harness/ct/check.sh p256`, rerun by the reviewer: "7 functions, 72 places in
+four builds, all accepted" (`harness/ct/accepted/p256.txt`: 18 places a
+build, all accept-or-refuse). `harness/ct/tools/branch_budget.py p256` on the
 four libraries: passes.
 
 **The extra branches of clang**, read one by one: in `sign_prehash` nine
@@ -59,7 +59,7 @@ parts, update_de_62, update_fg_62, normalize_62):
 - `divsteps`: the same masks (`neg`, `odd`, `swap`), the matrix started at 4
   for 60 steps (scaled by 2^62), g updated before f takes it. The masks are
   `black_box`ed; the optimiser turned two of them into branches before
-  (7f6c246), and harness-ct's leaky copy keeps that form.
+  (7f6c246), and harness/ct's leaky copy keeps that form.
 - The low 64 bits of f and g it looks at (`f[0] | f[1] << 62`) are enough
   for 60 steps.
 - `update_de`: the multiple of m that clears the low 62 bits taken from
@@ -95,7 +95,7 @@ its inputs (key, digest, signature) are public anyway.
 
 Asked of both reviewers: after the speed work the key's residue after k G
 and k P went up (P-256 24 to 32 of 32 bytes, P-384 24 to 32 of 48, in runs
-of 8). Measured here with `harness-ct/run.sh` (default build, built-in back
+of 8). Measured here with `harness/ct/run.sh` (default build, built-in back
 end), as whole copies / longest run / bytes in runs of 8 or more:
 
 | After | P-256 at 205e282, key as limbs | P-384 at 06de23b, key as limbs | Rust, P-256 / P-384 |

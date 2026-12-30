@@ -69,7 +69,7 @@ code, all caught. Built with clang: 1,000,000 comparisons, 0 mismatches.
 three builds: the default one, plain x86-64, and clang's for the default
 processor. One branch in the rounds, their count. The only vectors stored on
 the stack are zeros and the result, which the caller wipes: the state stays in
-registers. `harness-ct` runs this file's copy in `blood/keys` under valgrind
+registers. `harness/ct` runs this file's copy in `blood/keys` under valgrind
 and looks for what it leaves: `keys.md`.
 
 The signature of `hchacha20` did not change.
@@ -82,7 +82,7 @@ The signature of `hchacha20` did not change.
 | `blood/xchacha/seam.blood` | 72 | the same as C functions: `vx_hchacha20`, `vx_seal`, `vx_open`, `vx_hkdf` |
 | `blood/xchacha/xchacha_tests.blood` | 266 | 12 Blood tests |
 | `blood/xchacha/package.blood` | 12 | the package |
-| `harness-xchacha/` (Rust, its own crate with an empty `[workspace]`) | 695 | reference, differential test, vector tests, benchmark, size programs, `build-blood.sh` |
+| `harness/xchacha/` (Rust, its own crate with an empty `[workspace]`) | 695 | reference, differential test, vector tests, benchmark, size programs, `build-blood.sh` |
 
 Shapes, taken from Vulti's core (`blob.rs`, `vaults.rs`, `vault.rs`
 `seal_local`, and `crypto-seam`'s `vc_xchacha_seal/open`):
@@ -116,7 +116,7 @@ source on the Blood side; this experiment did not add one.
 - Too-short input and too-small room are refused before anything is written.
 
 The vectors were typed from memory. Each is also checked against the Rust
-crates in `harness-xchacha/tests/vectors.rs`, where the Rust side must
+crates in `harness/xchacha/tests/vectors.rs`, where the Rust side must
 produce the same bytes; all match.
 
 Under the VM engine (`blood test --engine vm`) 8 pass and 4 are refused with
@@ -312,8 +312,8 @@ language is pre-alpha, and wipes are not guaranteed on a trap.
 cd /Users/dev/Dev/Vulti/vulti-blood
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 (cd blood/xchacha && blood test && blood test --release)
-harness-xchacha/build-blood.sh
-cd harness-xchacha
+harness/xchacha/build-blood.sh
+cd harness/xchacha
 export CARGO_TARGET_DIR=/Users/dev/Dev/Vulti/vulti-blood/target/m-xchacha
 cargo test --offline --release -j 6 -- --nocapture
 VX_SEED=0x2 VX_CASES=300000 cargo test --offline --release --test differential -- --nocapture

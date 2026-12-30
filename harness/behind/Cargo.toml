@@ -10,7 +10,7 @@ publish = false
 crate-type = ["lib", "cdylib"]
 
 [dependencies]
-vb-kit = { path = "../harness-kit" }
+vb-kit = { path = "../kit" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

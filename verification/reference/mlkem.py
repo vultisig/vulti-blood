@@ -5,7 +5,7 @@ from pathlib import Path
 root=Path(os.environ.get("VULTI_ROOT",Path(__file__).resolve().parents[2]))
 cargo=Path(os.environ.get('CARGO_HOME',Path.home()/'.cargo'))
 lib='libcrux-ml-kem'
-harness=root/'harness-mlkem'
+harness=root/'harness/mlkem'
 lock=tomllib.loads((harness/'Cargo.lock').read_text())
 dep,=[p for p in lock['package'] if p['name']==lib]
 version=dep['version']

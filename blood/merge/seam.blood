@@ -1,7 +1,7 @@
 // The seam (../../seam/merge.h): the operations of `merge` as C functions,
 // entries in and out as the JSON Vulti stores them in. The glue between
 // the port (merge.blood) and whatever calls it; the Rust side's twin is
-// harness-merge/src/seam_c.rs.
+// harness/merge/src/seam_c.rs.
 namespace merge.seam
 
 const NONE: i32 = -1

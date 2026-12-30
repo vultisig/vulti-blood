@@ -1,6 +1,6 @@
 # EXPERIMENT (reports/crypto/sync.md): blood/sync against vulti-core's
 # sync.rs itself. A crate of its own, outside the repo's workspace; its
-# Cargo.lock began as harness-vault's.
+# Cargo.lock began as harness/vault's.
 [package]
 name = "vy-sync"
 version = "0.0.0"

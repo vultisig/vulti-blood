@@ -51,7 +51,7 @@ the median of their medians. libcrux runs its AVX2 code here.
 The table above repeats one key, seed and nonce, which the processor can learn
 if code branches on them (it did so for ML-DSA, `mldsa.md`). Measured again
 with 64 sets of keys, seeds and nonces used in turn, the same on both sides
-(`harness-ct`: `vct speed`; the last column is `vct speed-one-input`). Median
+(`harness/ct`: `vct speed`; the last column is `vct speed-one-input`). Median
 of 10 passes of 101 runs, with nothing else of this session running, Blood's
 built-in LLVM; the machine changes speed, so the ranges are wide. No ratio
 moves by more than 0.02, and no range leaves the other: nothing to correct.
@@ -96,7 +96,7 @@ is now always written and only counted if it is below q, so the place it is
 written to depends on the earlier ones. Same data, same standing. The
 four-state Keccak, the noise, both transforms, the packing and the comparison
 have no branch but loops with fixed counts. No division. With clang, both
-processors: the same two functions (`harness-ct/accepted/mlkem.txt`); its code
+processors: the same two functions (`harness/ct/accepted/mlkem.txt`); its code
 was not read.
 
 **Residue:** the same whole copies as before (z and 24 bytes of s after key
@@ -133,7 +133,7 @@ decapsulation.
 | `blood/mlkem/seam.blood` | 61 | seven C functions (`vb_mlkem_*`) |
 | `blood/mlkem/mlkem_tests.blood` | 433 | 16 Blood tests |
 | `blood/mlkem/package.blood`, `.gitignore` | 15, 2 | the package |
-| `harness-mlkem/` (Rust, its own crate with an empty `[workspace]`) | 940 | the two implementations side by side, the differential test, the benchmark and timing test, the size programs, `build-blood.sh` |
+| `harness/mlkem/` (Rust, its own crate with an empty `[workspace]`) | 940 | the two implementations side by side, the differential test, the benchmark and timing test, the size programs, `build-blood.sh` |
 
 Blood: 692 lines of implementation and seam, 433 of tests. SHA3-256,
 SHA3-512, SHAKE128, SHAKE256 and `ct_copy_if`, `ct_is_zero_u64` are Blood's
@@ -192,7 +192,7 @@ implementation that passes them, which is the nearest thing available offline.
 
 ## Differential harness: 0 mismatches
 
-`harness-mlkem` links the Blood static library into a Rust test binary and
+`harness/mlkem` links the Blood static library into a Rust test binary and
 calls libcrux at the pinned version through the same entry points Vulti uses.
 Inputs come from a seeded generator, so any failure names an iteration that
 replays; a mismatch is recorded by iteration and field, never by bytes.
@@ -395,8 +395,8 @@ first complete run. Gaps and surprises:
 
 ```
 cd blood/mlkem && blood test                  # 16 tests
-harness-mlkem/build-blood.sh                  # the Blood libraries
-cd harness-mlkem
+harness/mlkem/build-blood.sh                  # the Blood libraries
+cd harness/mlkem
 export CARGO_TARGET_DIR=$PWD/../target/m-mlkem
 cargo test --offline --release -- --nocapture # 7 tests, 100,000 iterations each
 MLKEM_N=1000000 cargo test --offline --release -- --nocapture

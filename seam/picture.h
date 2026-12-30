@@ -3,7 +3,7 @@
  * {image,fft,conv,par}.rs.
  *
  * Both sides export exactly these symbols: the Rust reference
- * (harness-picture/src/seam_c.rs, over a copy of the Rust files, which are
+ * (harness/picture/src/seam_c.rs, over a copy of the Rust files, which are
  * private in vulti-core) and the Blood port (blood/picture/seam.blood).
  *
  * Results: the bytes written (at least 1), VB_NONE for invalid input, or

@@ -7,4 +7,4 @@ publish = false
 [dependencies]
 # The reference, at the pin (PORTING.md).
 vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
-vb-kit = { path = "../harness-kit" }
+vb-kit = { path = "../kit" }

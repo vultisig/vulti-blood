@@ -5,7 +5,7 @@ Blood code that accepts the same. The working copy is `json.blood` here
 (`Item`: three strings and a map of strings).
 
 The reader is `blood/sjson/sjson.blood`, copied into each package by
-`scripts/sync-sjson.sh`. `harness-sjson` checks it against serde_json. It holds
+`scripts/sync-sjson.sh`. `harness/sjson` checks it against serde_json. It holds
 no text of the document, so it is the one to use where a secret can be; it
 replaced `std.json` here on 2026-12-24.
 

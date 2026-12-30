@@ -12,7 +12,7 @@ then set against two dynamic runs over all operations of the port:
 What was executed and not reported did not depend on a marked secret in those
 runs. What was NOT executed has to be read; it is printed.
 
-    python3 -I harness-ct/tools/static_x86.py <binary> <package> <taint.txt> [--unread]"""
+    python3 -I harness/ct/tools/static_x86.py <binary> <package> <taint.txt> [--unread]"""
 import collections, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 

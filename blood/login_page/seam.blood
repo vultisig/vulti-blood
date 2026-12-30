@@ -1,6 +1,6 @@
 // The seam (../../seam/login_page.h): the operations of `login_page` as C
 // functions. The glue between the port (login_page.blood) and whatever
-// calls it; the Rust side's twin is harness-login_page/src/seam_c.rs.
+// calls it; the Rust side's twin is harness/login_page/src/seam_c.rs.
 namespace login_page.seam
 
 const NONE: i32 = -1

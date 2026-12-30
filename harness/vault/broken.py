@@ -2,7 +2,7 @@
 """Shows the harness can fail: builds copies of blood/vault with one deliberate
 fault each, outside the repo, and runs the test that should catch it.
 
-    python3 -I harness-vault/broken.py <scratch folder> [name...]
+    python3 -I harness/vault/broken.py <scratch folder> [name...]
 
 Needs blood on the PATH's usual place and the crates fetched. Runs at 5% of the
 counts (VV_PERCENT). Prints a table; a copy nobody catches is said so."""
@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(HERE)
+REPO = os.path.dirname(os.path.dirname(HERE))
 # name: file, what is there, what is put there, the test file and test
 FAULTS = {
     'label-one-longer': ('labels.blood', 'if n > LABEL_MAX { return .None }', 'if n > LABEL_MAX + 1 { return .None }', 'pure', 'sites_notes_and_labels'),

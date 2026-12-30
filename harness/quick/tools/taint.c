@@ -1,6 +1,6 @@
 /* Which branches and addresses of blood/quick depend on the device key: every
  * operation that is given one, with its 32 bytes marked as never written, under
- * valgrind (harness-quick/tools/taint.sh). What a call gives back is marked as
+ * valgrind (harness/quick/tools/taint.sh). What a call gives back is marked as
  * known again, as its caller may use it. */
 #include <stdint.h>
 #include <stdio.h>

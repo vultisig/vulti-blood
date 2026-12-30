@@ -2,7 +2,7 @@ Package {
     name: "sync"
     version: "0.1.0"
     // EXPERIMENT (reports/crypto/sync.md): vulti-core's sync.rs in Blood,
-    // exported for the differential harness (../../harness-sync). Not
+    // exported for the differential harness (../../harness/sync). Not
     // shipped.
     ffi: Ffi { symbols: ["vy_*", "getentropy"] }
 }

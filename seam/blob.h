@@ -1,7 +1,7 @@
 /* The seam for vulti-core's `blob` module: files, each under a key of its own.
  *
  * Both sides export exactly these symbols: the Rust reference
- * (harness-blob/src/lib.rs) and the Blood port (blood/blob), which has its
+ * (harness/blob/src/lib.rs) and the Blood port (blood/blob), which has its
  * cryptography from seam/crypto.h. Buffers are the caller's; nothing is
  * allocated across the boundary and no pointer is kept after a call returns.
  *

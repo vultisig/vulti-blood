@@ -2,10 +2,10 @@
 # Can the harness fail? Builds deliberately broken copies of blood/emergency
 # in a scratch folder (never in the repo) and runs the test that should catch
 # each.
-#   python3 -I harness-emergency/broken.py <scratch folder> [name ...]
+#   python3 -I harness/emergency/broken.py <scratch folder> [name ...]
 # A copy that is NOT caught, or an edit that no longer applies, is an error.
 import os, re, shutil, subprocess, sys
-root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # name: (from, to, test file, test)
 BROKEN = {
     "nonce-before-salt": ("    random_bytes(mut salt)?\n    random_bytes(mut nonce)?\n", "    random_bytes(mut nonce)?\n    random_bytes(mut salt)?\n", "texts", "sealed"),
@@ -48,14 +48,14 @@ for name in names:
     shutil.copytree(f"{root}/blood/emergency", pkg, ignore=shutil.ignore_patterns(".blood"))
     open(f"{pkg}/emergency.blood", "w").write(source.replace(old, new))
     env = dict(os.environ, VE_PKG=pkg, VE_OUT=out, VE_BLOOD_LIB_DIR=out)
-    b = subprocess.run([f"{root}/harness-emergency/build-blood.sh"], env=env, capture_output=True, text=True)
+    b = subprocess.run([f"{root}/harness/emergency/build-blood.sh"], env=env, capture_output=True, text=True)
     if b.returncode:
         print(f"{name}: DOES NOT BUILD\n{b.stdout[-1500:]}{b.stderr[-1500:]}", flush=True)
         bad = 1
         continue
     env.setdefault("VE_PERCENT", "1" if test == "every_character" else "5")
     r = subprocess.run(["cargo", "test", "--offline", "--profile", "diff", "--test", tests, test, "--", "--exact", "--nocapture"],
-                       cwd=f"{root}/harness-emergency", env=env, capture_output=True, text=True)
+                       cwd=f"{root}/harness/emergency", env=env, capture_output=True, text=True)
     m = re.search(r"cases=(\d+) compared=(\d+) mismatches=(\d+)", r.stdout)
     caught = r.returncode != 0 and m and int(m[3]) > 0
     bad |= not caught

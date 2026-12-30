@@ -1,5 +1,5 @@
 //! The small operations of group.rs, timed inside each language
-//! (harness-shares/loops.sh builds and runs it). 4,096 different inputs a
+//! (harness/shares/loops.sh builds and runs it). 4,096 different inputs a
 //! batch, the same for both; the answers must agree.
 use std::hint::black_box;
 use std::time::Instant;

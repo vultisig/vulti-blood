@@ -468,7 +468,7 @@ fn draw(mut out: [u8]) needs { pairing.shares.Vc } fails { Error } {
 /// Writes over the stack that the call before it used, and gives 0, which must
 /// be used: the compiler drops the call of a function that only wipes its own
 /// array. Deeper than what is done here with the ephemeral scalar (P-384's
-/// multiplication, 7 to 10 KiB: harness-ct, `vct stack`).
+/// multiplication, 7 to 10 KiB: harness/ct, `vct stack`).
 @inline(never)
 fn cover() -> u64 {
     let a: [u64; 1536] = [0; 1536]

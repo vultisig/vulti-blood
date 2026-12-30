@@ -2,7 +2,7 @@
 //! blood/sync stand on: [`blood`], the one function it exports; [`up`], what
 //! that asks its host for; [`Vault`], a real vault of vulti-core with the
 //! secrets the harness gave it; [`logs`], logs and what is sent between them;
-//! [`Rng`], from which every case comes. Most of it is harness-vault's.
+//! [`Rng`], from which every case comes. Most of it is harness/vault's.
 //!
 //! Nothing here prints a key, a password or a plaintext: a failing case is
 //! named by its seed and number, which replay it.

@@ -33,7 +33,7 @@ pub const CURVE_B: [u64; 6] = [0x081188719d412dcc, 0xf729add87a4c32ec, 0x77f2209
 pub const GX: [u64; 6] = [0x3dd0756649c0b528, 0x20e378e2a0d6ce38, 0x879c3afc541b4d6e, 0x6454868459a30eff, 0x812ff723614ede2b, 0x4d3aadc2299e1513]
 pub const GY: [u64; 6] = [0x23043dad4b03a4fe, 0xa1bfa8bf7bb4a9ac, 0x8bade7562e83b050, 0xc6c3521968f4ffd9, 0xdd8002263969a840, 0x2b78abc25a15c5e9]
 
-/// Multiples of G, written by harness-p384/gen-base.py: do not edit.
+/// Multiples of G, written by harness/p384/gen-base.py: do not edit.
 /// BASE[i][j] is the point (j + 1) 2^(16 i) G, for i in 0..25 and j in 0..8:
 /// x, then y, six limbs each in Montgomery form. `mul_base` (point.blood)
 /// says how they are read.

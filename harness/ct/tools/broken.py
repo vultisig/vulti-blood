@@ -2,7 +2,7 @@
 """Deliberately broken copies of the primitive ports, built outside the
 repository: each must be caught by the port's own harness. The changes are
 those described in reports/crypto/<port>.md, kept in step with the source.
-    python3 -I harness-ct/tools/broken.py <repo root> <output dir> [name part]
+    python3 -I harness/ct/tools/broken.py <repo root> <output dir> [name part]
 Library of each: <output dir>/<name>/lib (for V?_BLOOD_LIB_DIR).
 BROKEN_TARGET=aarch64-unknown-linux-gnu builds them for that target."""
 import os, subprocess, sys
@@ -63,11 +63,11 @@ for name, (pkg, file, changes) in COPIES.items():
                     t = t.replace(a, b)
             open(f"{d}/src/{f}", "w").write(t)
     out = f"{d}/lib/lib{LIB[pkg]}_{pkg}.a"
-    if pkg == "keys":  # the test mode of harness-keys/build-blood.sh
+    if pkg == "keys":  # the test mode of harness/keys/build-blood.sh
         out = f"{d}/lib/libvk_keys_test.a"
         os.replace(f"{d}/src/stream_tests.blood", f"{d}/src/stream.blood")
         for f in ["testseam.blood", "package.blood"]:
-            open(f"{d}/src/{f}", "w").write(open(f"{root}/harness-keys/testmode/{f}").read())
+            open(f"{d}/src/{f}", "w").write(open(f"{root}/harness/keys/testmode/{f}").read())
         os.remove(f"{d}/src/keys_tests.blood")
     r = subprocess.run(["blood", "build", pkg, "--release", "--emit", "staticlib", "-o", out] + (["--target", os.environ["BROKEN_TARGET"]] if os.environ.get("BROKEN_TARGET") else []), cwd=f"{d}/src", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if r.returncode: bad = 1

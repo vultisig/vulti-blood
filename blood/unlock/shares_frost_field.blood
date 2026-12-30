@@ -1,5 +1,5 @@
-// A COPY of blood/shares/frost_field.blood (harness-unlock/sync-copies.sh): edit there.
-// A COPY of blood/frost/field.blood (harness-shares/sync-copies.sh): edit there.
+// A COPY of blood/shares/frost_field.blood (harness/unlock/sync-copies.sh): edit there.
+// A COPY of blood/frost/field.blood (harness/shares/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped (reports/crypto/frost.md).
 //
 // The field of integers mod p = 2^255 - 19, as four words of 64 bits.

@@ -4,7 +4,7 @@
 //!     VK_SEED=<seed> VK_FIRST=<case> VK_CASES=1 cargo test --offline --release --test differential <test>
 //!
 //! Random bytes are the stream of a seed on every side (Blood's test mode,
-//! harness-keys/src/lib.rs's copy of crypto-seam's `Stream`, and crypto-seam's
+//! harness/keys/src/lib.rs's copy of crypto-seam's `Stream`, and crypto-seam's
 //! own vc_test_seed), so the nonces a seal draws and the keys a call makes
 //! are compared too, not only what follows from them.
 //!

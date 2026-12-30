@@ -1,7 +1,7 @@
 # idscan, hardened
 
 The Rust is fixed on Vulti's branch `harden-idscan` (from 336499a, last
-commit `76ab7eabb42cf56411ba63b2a9ec10b9e59d7842`, which `harness-idscan` is
+commit `76ab7eabb42cf56411ba63b2a9ec10b9e59d7842`, which `harness/idscan` is
 pinned to); the Blood here does the same. Each issue's tests were seen
 failing on the code before its fix (8 is speed only, checked by its answers).
 
@@ -25,7 +25,7 @@ passport, second line `L898902C36UTO7408122F1204159ZE184226B<<<<<10`.
 | 6 | A marker's letters inside a value started the data; the last of a repeated element won; a licence with one name had none | `DCSDAVIDDEAN`, `DCSSUKARNO` + `DACNONE` | Below, "Barcodes" | 865cbcf | `a_barcode_s_header_starts_the_first_element_only`, `a_barcode_with_one_name_or_a_letter_at_the_header_s_end`, `more_text_than_a_barcode_holds_is_refused` | Such licences read right |
 | 7 | With no birth date found, a licence's issue date was taken for it | `01/02/2015` and `EXPIRY 01/02/2030` | The earliest date is the birth date only when more than 15 years before the latest | 81a6068 | `an_issue_date_is_not_a_birth_date` | The field is left empty |
 | 8 | Printed text was copied for each label looked for | 1 MB of short lines: 2.5 s | Read in place, as the Blood did. Same answer on 5,954,464 made-up inputs | 689c582 | the tests there were | None |
-| 9 | Copies of the holder's data were left in freed memory | any ID | Wiped: below | 76ab7ea | `tests/idscan_wipe.rs`; here `harness-idscan/tests/wipe.rs` | None |
+| 9 | Copies of the holder's data were left in freed memory | any ID | Wiped: below | 76ab7ea | `tests/idscan_wipe.rs`; here `harness/idscan/tests/wipe.rs` | None |
 | 10 | Blood only: `Item` and `Field` could be printed | `"${item}"` | They have no `Show` | here | does not compile | None |
 
 `docs/SPEC.md` and `docs/APP-UI.md` say the new rules where they said the old.
@@ -65,7 +65,7 @@ The vectors have every two-digit year as both, and both sides of midnight.
 - The first of a repeated element counts.
 - Over 8,192 bytes is refused: a PDF417 holds 2,710 characters at most.
 
-`harness-idscan/tests/hostile.rs` gives every operation 1 MB made to be slow.
+`harness/idscan/tests/hostile.rs` gives every operation 1 MB made to be slow.
 Time grows with length, not its square. Worst on a busy machine: 0.7 s in
 Rust and 0.2 s in Blood, for printed text; 0.1 ms for a barcode.
 

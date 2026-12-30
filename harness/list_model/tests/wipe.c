@@ -1,5 +1,5 @@
 /* For wipe.rs: a list with a made-up secret in what the Rust wipes of it,
- * through the calls of ../../seam/list_model.h that take a list, each case in a
+ * through the calls of ../../../seam/list_model.h that take a list, each case in a
  * run of its own; then this program wipes its buffers and looks through all the
  * memory it can write. argv: the library; the case, or "control" (one copy left
  * on purpose); the letters in the secret. Prints the call's result, then the

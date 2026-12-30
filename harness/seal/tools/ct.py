@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Constant-time review helper (NOT YET RUN, see reports/crypto/seal.md):
 #   otool -tV target/m-seal/blood/libvs_seal.a > dis.txt
-#   python3 harness-seal/tools/ct.py dis.txt            counts per function
-#   python3 harness-seal/tools/ct.py dis.txt times eval each branch, division
+#   python3 harness/seal/tools/ct.py dis.txt            counts per function
+#   python3 harness/seal/tools/ct.py dis.txt times eval each branch, division
 #                                                       and indexed load listed
 import re, sys, collections
 fn = None

@@ -1,5 +1,5 @@
 // EXPERIMENT, not shipped: the C functions of the ML-DSA experiment, for
-// the Rust differential harness (../../harness-mldsa) and nothing else.
+// the Rust differential harness (../../harness/mldsa) and nothing else.
 //
 // The scheme functions return 1 on success and a code below zero otherwise
 // (verification: 2, 3, 4 for the three ways a signature is refused). 0 is

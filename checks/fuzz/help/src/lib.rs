@@ -112,7 +112,7 @@ fn member(b: &[u8]) {
     }
 }
 
-/// `FZ_SEEDS=<folder>:<how many>`: lines as harness-helpers makes them.
+/// `FZ_SEEDS=<folder>:<how many>`: lines as harness/helpers makes them.
 ///
 /// # Safety
 /// libFuzzer's.

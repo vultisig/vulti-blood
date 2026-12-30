@@ -1,9 +1,9 @@
-// A COPY of blood/login_page/login_page.blood (harness-sync/sync-copies.sh): edit the source.
+// A COPY of blood/login_page/login_page.blood (harness/sync/sync-copies.sh): edit the source.
 // A login's optional login page: the true sign-in address, kept beside
 // the site (the vault entry's `login_url`).
 //
 // A port of vulti-core's login_page.rs as hardened (HARDENING.md; the pin
-// is in ../../harness-login_page/Cargo.toml), kept in its order and its words so the two can be read side by side.
+// is in ../../harness/login_page/Cargo.toml), kept in its order and its words so the two can be read side by side.
 //
 // Only what the user gives is ever stored: typed, shared from a browser,
 // a CSV row's URL, or the address a browser hands over with a save. It is

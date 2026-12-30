@@ -76,7 +76,7 @@ UTF-8 for each text by `std.bytes.is_valid_utf8_range`, which made 200 texts of 
 
 **Checks**, on the final source:
 
-- `blood test` 10 of 10. `harness-sjson` with seeds 1 and 20261225, on the clang and the built-in library, and
+- `blood test` 10 of 10. `harness/sjson` with seeds 1 and 20261225, on the clang and the built-in library, and
   on one that takes *every* document for a long one (`AT_ONCE` 0): 0 differences.
 - New tests: every escape, sound or not, after 0 to 135 bytes and before 0 to 200 (3,540,896 documents);
   1,000,000 texts of runs of escapes and backslashes; 50,000 documents of 270 KB. The search for secrets left
@@ -87,7 +87,7 @@ UTF-8 for each text by `std.bytes.is_valid_utf8_range`, which made 200 texts of 
   seeds, 0 mismatches; `share` and `device` on both back ends.
 
 **To resync by their owners** (the last change is that of 16:00 UTC; it is speed alone):
-`actlog` (`harness-actlog/sync-copies.sh`), `passkey`, `shares`, `sync`, `vault` and any
+`actlog` (`harness/actlog/sync-copies.sh`), `passkey`, `shares`, `sync`, `vault` and any
 other package with a copy (their harness's `sync-copies.sh`). Done here: `merge`, `health`, `item`,
 `csv`, `totp`, `code_import`, `helpers/agent`, `share`, `device`, `quick`.
 
@@ -147,10 +147,10 @@ optimisation, so compare the Blood columns only.
 
 ## Checked after the last change
 
-- `harness-sjson`, seeds 1 and 20261225: 7 tests pass each, 0 differences. Two tests are
+- `harness/sjson`, seeds 1 and 20261225: 7 tests pass each, 0 differences. Two tests are
   new: numbers of up to 340 digits (1,000,000), and every byte at every place of texts of
   up to 40 bytes, plain, after a backslash and in `\\u` (1,334,784 comparisons).
-- `harness-sjson/tools/broken.py`: 21 copies with one thing wrong, all caught; the
+- `harness/sjson/tools/broken.py`: 21 copies with one thing wrong, all caught; the
   control passes. The second new test was written because two of them were not.
 - The search of memory for escaped secrets passes, `Room` included. What it cannot see:
   whether the room is wiped between two texts of one call.
@@ -162,4 +162,4 @@ Not checked: arm64 and a Mac; constant time, which the reader never had (nor has
     scripts/build-blood.sh sjson
     cargo test --offline --locked --release -p vb-sjson
     cargo run --offline --locked --release -p vb-sjson --bin bench
-    harness-sjson/tools/broken.py OUT
+    harness/sjson/tools/broken.py OUT

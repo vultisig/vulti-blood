@@ -2,10 +2,10 @@
 # Copies the Blood sources blood/quick stands on into it, each in a namespace
 # of its own (as scripts/sync-cryp.sh does). The sources are read-only here:
 # edit there, then run this.
-#   harness-quick/sync-copies.sh           write the copies
-#   harness-quick/sync-copies.sh --check   say which differ, and fail
+#   harness/quick/sync-copies.sh           write the copies
+#   harness/quick/sync-copies.sh --check   say which differ, and fail
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 bad=0
 put() {
     if [ "${check:-}" = --check ]; then
@@ -16,7 +16,7 @@ put() {
     fi
 }
 check=${1:-}
-head() { printf '// A COPY of %s (harness-quick/sync-copies.sh): edit the source.\n' "$1"; }
+head() { printf '// A COPY of %s (harness/quick/sync-copies.sh): edit the source.\n' "$1"; }
 # P-256: field, points, ECDH, hash to curve. Not ecdsa.blood: nothing here signs.
 for f in mont params point h2c; do
     { head blood/p256/$f.blood; sed -e 's/^namespace p256$/namespace quick.p256/' blood/p256/$f.blood; } > blood/quick/p256_$f.blood.new

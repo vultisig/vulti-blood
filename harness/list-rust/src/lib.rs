@@ -1,9 +1,9 @@
 //! The list rule in Vulti's core (`vulti_core::list_model`, branch
 //! align-core) against the apps' own Kotlin and Swift as they were before it
 //! (APPS_COMMIT, unmodified; build-refs.sh builds them into programs), on
-//! harness-list_model's cases and on nastier ones (`nasty`).
+//! harness/list_model's cases and on nastier ones (`nasty`).
 
-/// Its nastier cases, which harness-list_model runs against the Blood port too.
+/// Its nastier cases, which harness/list_model runs against the Blood port too.
 pub use vb_list_model::nasty;
 
 use new_core::list_model::{self as list, Ask as CoreAsk, Factor as Way, Index, Rows, Sort, KINDS};
@@ -13,13 +13,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use vb_list_model::model::*;
 
-/// Points harness-list_model's runners at this harness's.
+/// Points harness/list_model's runners at this harness's.
 pub fn refs() {
     let dir = std::env::var_os("VB_LR_REFS").map_or_else(
         || vb_kit::repo_root().join("target/m-listmodel").join(format!("refs-{}", &include_str!("../APPS_COMMIT")[..8])),
         PathBuf::from,
     );
-    assert!(dir.join("runner-swift").exists(), "run harness-list-rust/build-refs.sh first");
+    assert!(dir.join("runner-swift").exists(), "run harness/list-rust/build-refs.sh first");
     std::env::set_var("VB_LM_REFS", dir);
 }
 

@@ -1,6 +1,6 @@
 # EXPERIMENT (reports/crypto/vault3.md): blood/vault3 against the real module
 # vault3.rs of vulti-core. A crate of its own, outside the repo's workspace;
-# its Cargo.lock is a copy of harness-shares' (itself a copy of the core's).
+# its Cargo.lock is a copy of harness/shares' (itself a copy of the core's).
 [package]
 name = "vk3-vault3"
 version = "0.0.0"

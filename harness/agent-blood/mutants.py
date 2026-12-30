@@ -4,7 +4,7 @@ in DIR and runs its tests. Each must make the test named with it fail."""
 import os, re, shutil, subprocess, sys
 
 here = os.path.dirname(os.path.abspath(__file__))
-src = os.path.join(here, "../blood/helpers/agent")
+src = os.path.join(here, "../../blood/helpers/agent")
 work = os.path.join(os.path.abspath(sys.argv[1]), "mutants")
 
 M = [

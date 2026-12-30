@@ -3,7 +3,7 @@
 //! VULTI is a checkout of 8261e5a with `cargo build -p vulti-relay` done, and `vulti` beside this file links to it:
 //!   ln -s $VULTI vulti && cp $VULTI/Cargo.lock . && cargo run --release
 #![allow(dead_code)]
-#[path="../../../../../harness-helpers/src/gen.rs"] mod gen;
+#[path="../../../../../harness/helpers/src/gen.rs"] mod gen;
 #[path="../vulti/crates/vulti-relay/src/json.rs"] mod json;
 use vb_kit::Rng; use std::io::Write;
 const MAX: usize = 1<<20;

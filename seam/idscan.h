@@ -2,7 +2,7 @@
  * ID, turned into the fields of an identity item.
  *
  * Both sides export exactly these symbols: the Rust reference
- * (harness-idscan/src/seam_c.rs) and the Blood port (blood/idscan).
+ * (harness/idscan/src/seam_c.rs) and the Blood port (blood/idscan).
  * Caller-owned buffers; nothing is allocated across the boundary and no
  * pointer is kept after a call returns.
  *

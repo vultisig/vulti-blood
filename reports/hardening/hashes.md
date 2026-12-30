@@ -145,7 +145,7 @@ passphrase costs an attacker the same. The app now spends 56 ms where it spent
 252 ms on this Mac, which leaves room to raise the count: the count is stored
 in the key, and readers accept up to 2^24. I did not change it.
 
-## Blood against Rust, `harness-totp`
+## Blood against Rust, `harness/totp`
 
 In a scratch copy, with this upgrade applied to `harden-totp`'s tree. The
 committed harness is untouched. Best "fastest" value of 3 runs, in ns:

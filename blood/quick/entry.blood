@@ -1,4 +1,4 @@
-// A COPY of blood/merge/entry.blood (harness-quick/sync-copies.sh): edit the source.
+// A COPY of blood/merge/entry.blood (harness/quick/sync-copies.sh): edit the source.
 // The vault entry of vulti-core's vault.rs and the types inside it, with
 // their serde form (ENTRY.md): what `serde_json::from_str::<Entry>` takes
 // and `serde_json::to_string(&entry)` writes, byte for byte.

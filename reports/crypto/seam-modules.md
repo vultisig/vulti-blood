@@ -14,7 +14,7 @@ for a mark and released what was made since around every single call, and did
 none of that for Rust: about 3 us. The ratios of 13 and 6 were that. Now both
 sides are called alike, in turn, and handles are checked once a row. What is
 under a microsecond is looped inside a library of its own
-(`crypto-seam/bench-small.sh`, `harness-{vaults,blob}/bench/bench.blood`), so the
+(`crypto-seam/bench-small.sh`, `harness/{vaults,blob}/bench/bench.blood`), so the
 library that is searched for secrets has no benchmark in it.
 
 ## Speed against Rust

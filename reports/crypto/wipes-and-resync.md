@@ -9,10 +9,10 @@
 | `blood/item/item.blood`, `search_text` | the joined text is wiped, and has room for all of it from the start |
 | `blood/merge/entry.blood`, `wipe_item` | an item's kind, title, folder and field names are wiped too |
 | `blood/picture/conv.blood`, `decode` | its two rows of sums are wiped |
-| `harness-sync/login_page_patch.py` | it left a doc comment of a function it had removed, and the copy did not parse |
+| `harness/sync/login_page_patch.py` | it left a doc comment of a function it had removed, and the copy did not parse |
 | copies, by their own scripts | vault, sync (also newer totp and `quick_host`), actlog, passkey, quick |
 
-No answer changes. New searches of memory show the first two: `harness-item/tests/wiped.rs` and `harness-merge/tests/wipe.c` fail on the ports as they were and pass now. The third lies on the stack and cannot be shown.
+No answer changes. New searches of memory show the first two: `harness/item/tests/wiped.rs` and `harness/merge/tests/wipe.c` fail on the ports as they were and pass now. The third lies on the stack and cannot be shown.
 
 **Runs.** Each harness whole, 0 mismatches in every row. For 0.0.23, upstream's own binary.
 

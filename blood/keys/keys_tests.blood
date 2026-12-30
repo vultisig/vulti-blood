@@ -1,6 +1,6 @@
 // What each operation gives and refuses, on published vectors and at the
 // edges. Vectors typed here are also checked against the Rust crates by
-// harness-keys (tests/vectors.rs), so a typing error in one cannot agree with
+// harness/keys (tests/vectors.rs), so a typing error in one cannot agree with
 // a bug in the other. No test prints a key.
 namespace keys.tests
 
@@ -430,7 +430,7 @@ test "pbkdf2: a count of 0 and a logarithm past 31 are refused, the key untouche
 }
 
 // 2^20: what an emergency key costs. Its bytes are compared with Rust's in
-// harness-keys; here only that it runs, and differs from 2^19.
+// harness/keys; here only that it runs, and differs from 2^19.
 test "pbkdf2: the emergency key's real count, 2^20" {
     let salt = counting(0x10, 16)
     let a = st("correct horse battery staple", salt, keys.pbkdf2.LOG2_ITERATIONS)

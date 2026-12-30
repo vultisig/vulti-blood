@@ -16,7 +16,7 @@ int32_t vb_agent_serve(const uint8_t *dir, uint64_t dir_len, const uint8_t *name
                        const uint8_t *version, uint64_t version_len, int32_t input, int32_t output);
 
 // ---- The harness gives these: every call of the engine and core. The calls
-// and their answers: harness-helpers/src/core.rs.
+// and their answers: harness/helpers/src/core.rs.
 
 // Runs a call; its answer's length.
 int64_t vh_agent_call(const uint8_t *request, uint64_t len);

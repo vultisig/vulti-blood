@@ -1,7 +1,7 @@
 Package {
     name: "sjson"
     version: "0.1.0"
-    // The operations of ../../seam/sjson.h, for harness-sjson alone.
+    // The operations of ../../seam/sjson.h, for harness/sjson alone.
     ffi: Ffi {
         symbols: [
             "vb_sjson_value", "vb_sjson_value_once",

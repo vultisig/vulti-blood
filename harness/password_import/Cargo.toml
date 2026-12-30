@@ -15,5 +15,5 @@ vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f85
 rand_core = "0.10"
 zeroize = "1"
 # Its odd addresses (src/odd.rs).
-vb-sites = { path = "../harness-sites" }
-vb-kit = { path = "../harness-kit" }
+vb-sites = { path = "../sites" }
+vb-kit = { path = "../kit" }

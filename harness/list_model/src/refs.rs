@@ -33,11 +33,11 @@ pub fn ready() -> bool {
         if made >= from || std::env::var_os("VB_LM_REFS").is_some() {
             return true;
         }
-        println!("building the apps' runners (harness-list_model/build-refs.sh), about a minute");
+        println!("building the apps' runners (harness/list_model/build-refs.sh), about a minute");
         if Command::new("sh").arg(here.join("build-refs.sh")).arg(dir()).status().is_ok_and(|s| s.success()) {
             return true;
         }
-        let why = "harness-list_model/build-refs.sh failed (it needs kotlinc, swiftc, cargo and Vulti's clone): not compared with the apps";
+        let why = "harness/list_model/build-refs.sh failed (it needs kotlinc, swiftc, cargo and Vulti's clone): not compared with the apps";
         panic!("{why}");
     })
 }

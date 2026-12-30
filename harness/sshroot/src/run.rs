@@ -1,5 +1,5 @@
 //! What every test here counts and prints, and the cases' generator. (The
-//! frame and the generator are harness-seal's.)
+//! frame and the generator are harness/seal's.)
 use crate::*;
 
 pub fn env(name: &str, default: u64) -> u64 {

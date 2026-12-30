@@ -4,7 +4,7 @@ import sys, shutil, os, subprocess, re, hashlib
 root, out = map(Path, sys.argv[1:])
 here = Path(__file__).resolve().parent
 revision = '3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8'
-manifest = (root/'harness-shares/Cargo.toml').read_text()
+manifest = (root/'harness/shares/Cargo.toml').read_text()
 if not re.search(r'^vulti-core = .*rev = "'+revision+'"', manifest, re.M):
     raise ValueError('shares reference revision changed')
 rust = Path(os.environ.get('VULTI_RUST', Path.home()/'Dev/Vulti/vulti'))

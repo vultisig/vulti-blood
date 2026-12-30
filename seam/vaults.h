@@ -1,7 +1,7 @@
 /* The seam for vulti-core's `vaults` module: blind vault slots, and vault names in QR codes.
  *
  * Both sides export exactly these symbols: the Rust reference
- * (harness-vaults/src/lib.rs) and the Blood port (blood/vaults), which has its
+ * (harness/vaults/src/lib.rs) and the Blood port (blood/vaults), which has its
  * cryptography from seam/crypto.h. Buffers are the caller's; nothing is
  * allocated across the boundary and no pointer is kept after a call returns.
  *

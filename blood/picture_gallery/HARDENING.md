@@ -15,7 +15,7 @@ b373506d43521263cec6e7f9e4013fa96e070d77) and then here.
 | 6 | whether one tree was drawn moved all after it, so a picture was not its thumbnail's | farmland at 96 x 72 and 200 x 150 | each place takes the same numbers, drawn or not | 86df0fd9 | a scene draws as many numbers at any size |
 | 7 | a very wide picture's screenshot had no picture in it (it panicked, before the base's own hardening) | 4681 x 2 | at least one line, unless the picture is empty | 2985fa64 | a screenshot of any shape has a result |
 | 8 | `print_photo` panicked on a span under 1 or NaN, had no limit on a large one, and read past the print where a steep lean brings the horizon into the photo | span 0.5, NaN; tilt 2 | span is held to 1..8192 (NaN: 1), tilt to -1..1 (NaN: 0) | 44cd2bdc | a photo from any distance and lean has a result |
-| 9 | the turn's sine and cosine were one call or two by the build, for about one angle in 6,500 another last place | (by the sweep) | two calls | b373506d | harness-picture_gallery/tests/math.rs, functions 15 and 16; no test in Vulti |
+| 9 | the turn's sine and cosine were one call or two by the build, for about one angle in 6,500 another last place | (by the sweep) | two calls | b373506d | harness/picture_gallery/tests/math.rs, functions 15 and 16; no test in Vulti |
 | 10 | `shrink`, `screenshot`, `print_photo` panicked on a picture 1 pixel wide or high | 1 x 9 | fixed in the base's `resize` (blood/picture/HARDENING.md, 2); here every damage takes any picture | 50c7385f | every damage takes any picture |
 | 11 | Blood's row work used the whole machine | 18 threads | at most 8 | 39642ca (base) | BLOOD_THREADS 1, 8 and 18 give the same bits |
 | 12 | the comparison said SKIPPED, and passed, in a debug build or without the library | `cargo test` | a debug build runs it all; what cannot run fails unless `VB_ALLOW_SKIP=1` | (harness) | src/lib.rs `may_skip` |
@@ -44,7 +44,7 @@ ways to take a sine and a cosine agree, once rounded, for all 2^32 f32.
 
 By the bindings, yes; from the apps, no. Before, `HiddenKey.hide` panicked
 on 21846 x 16 and longer. Both apps shrink a picture to 4096 on its long
-side first. It answers now (harness-picture_gallery/tests/vulti.rs). The
+side first. It answers now (harness/picture_gallery/tests/vulti.rs). The
 spans, tilts and 4681 x 2 of 7 and 8 cannot come from `hide`, which works
 on sides of 16 and more and has its own fixed photos.
 

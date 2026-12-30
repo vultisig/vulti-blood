@@ -17,7 +17,7 @@ The [stager](stage.py) also checks code excerpts from the Blood length gate and 
 
 ## Source binding and limits
 
-The reference is the [harness](../../../harness-mlkem/Cargo.toml) dependency libcrux-ml-kem 0.0.12 with the mlkem768 feature. The Cargo archive SHA-256 is `2ed5284aca0564023fd37205b1becb103bfcd37ef6f6a220192d1b075a8e19b3`. Staging checks the dependency lock, portable arithmetic, decoding, encoding, validation and unchanged seed copy. The [shared source audit](../kem_port/stage.py) pins the Blood scanner in mlkem, pairing, seal3, sync, vault and vault3.
+The reference is the [harness](../../../harness/mlkem/Cargo.toml) dependency libcrux-ml-kem 0.0.12 with the mlkem768 feature. The Cargo archive SHA-256 is `2ed5284aca0564023fd37205b1becb103bfcd37ef6f6a220192d1b075a8e19b3`. Staging checks the dependency lock, portable arithmetic, decoding, encoding, validation and unchanged seed copy. The [shared source audit](../kem_port/stage.py) pins the Blood scanner in mlkem, pairing, seal3, sync, vault and vault3.
 
 The translation from the source loops to mathematical folds is trusted. In particular it assumes the indicated contiguous traversal, common byte order and Rust serialization of blocks in their original order. The wire lemmas, source excerpts and fold proof are separately checked. This bundle does not verify extraction from Rust, compiler output, other vector backends or any secret-key operations.
 

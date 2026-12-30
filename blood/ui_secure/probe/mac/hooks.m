@@ -3,7 +3,7 @@
 // sent to another program. UISEC_LIMIT ends the program after so many seconds in any case.
 #import <Cocoa/Cocoa.h>
 #import <Carbon/Carbon.h>
-#include "vb_scan.h" // harness-kit/wipe, put beside this file by ../../workspace.sh
+#include "vb_scan.h" // harness/kit/wipe, put beside this file by ../../workspace.sh
 
 static uint8_t g_masked[64];
 static size_t g_masked_len;

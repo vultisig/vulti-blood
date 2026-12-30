@@ -1,4 +1,4 @@
-// A COPY of blood/p256/h2c.blood (harness-quick/sync-copies.sh): edit the source.
+// A COPY of blood/p256/h2c.blood (harness/quick/sync-copies.sh): edit the source.
 // EXPERIMENT, not shipped (reports/crypto/p256.md).
 //
 // Hashing to the curve, RFC 9380: the suite P256_XMD:SHA-256_SSWU_RO_

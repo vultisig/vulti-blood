@@ -13,7 +13,7 @@ if hashlib.sha256(ref).hexdigest() != '39c14eefcd20d1d99166428c9d7190fb00cba36ed
 info=json.loads(ref)
 r=info['declarations']
 for harness in ('pairing','unlock'):
-    if info['revision'] not in (root/f'harness-{harness}/Cargo.toml').read_text():
+    if info['revision'] not in (root/f'harness/{harness}/Cargo.toml').read_text():
         sys.exit('Harness no longer points at the pinned original')
 
 files=['pairing/pairing','unlock/shares_error'] + [

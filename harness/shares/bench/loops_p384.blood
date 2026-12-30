@@ -1,6 +1,6 @@
 // The small operations of group.rs and rng.rs, many times inside Blood, so
 // that the harness's wrappers are not in the time. Only in the library that
-// harness-shares/loops.sh builds, never in the measured or tested one.
+// harness/shares/loops.sh builds, never in the measured or tested one.
 // THE SOURCE for the three curves (loops.sh makes the other two).
 namespace shares.loops384
 

@@ -1,5 +1,5 @@
 // The operations of `merge` in loops of their own, on entries read once, for
-// harness-merge's bin/merge-speed.rs. scripts/bench-lib.sh puts it beside a copy
+// harness/merge's bin/merge-speed.rs. scripts/bench-lib.sh puts it beside a copy
 // of the package. In the seam's namespace for its readers.
 namespace merge.seam
 

@@ -1,5 +1,5 @@
 // Small checks of the gallery on its own; that every picture is the Rust's
-// bit for bit is shown by harness-picture_gallery.
+// bit for bit is shown by harness/picture_gallery.
 namespace picture.gallery
 
 test "names, scenes and variants" {

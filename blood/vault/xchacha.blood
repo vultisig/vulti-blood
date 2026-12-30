@@ -1,4 +1,4 @@
-// A COPY of blood/xchacha/xchacha.blood (harness-vault/sync-copies.sh): edit the source.
+// A COPY of blood/xchacha/xchacha.blood (harness/vault/sync-copies.sh): edit the source.
 // EXPERIMENT, not shipped (reports/crypto/xchacha.md).
 //
 // XChaCha20-Poly1305 (draft-irtf-cfrg-xchacha-03) and HKDF-SHA256 in the

@@ -4,6 +4,6 @@ Package {
     // EXPERIMENT (reports/crypto/seal.md): vulti-core's seal.rs and
     // pq_share.rs in Blood on the Blood primitives (copies of blood/p256 and
     // blood/xchacha), exported for the differential harness
-    // (../../harness-seal). Not shipped.
+    // (../../harness/seal). Not shipped.
     ffi: Ffi { symbols: ["vs_*"] }
 }

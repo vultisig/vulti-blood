@@ -1,4 +1,4 @@
-// cosign's operations: harness-cosign's `residue` for a C host, all six rows. Test keys only; prints counts, never a secret.
+// cosign's operations: harness/cosign's `residue` for a C host, all six rows. Test keys only; prints counts, never a secret.
 // cs2 DIR OP out FILE     the operation alone, its answer into FILE
 // cs2 DIR OP find FILE    one line per needle of FILE: name whole longest different
 // cs2 DIR OP time         fastest call in microseconds

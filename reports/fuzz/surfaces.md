@@ -45,8 +45,8 @@
 | SSH agent's socket: frames, requests, what may be signed | `blood/sshroot`, `helpers/ssh_agent`, `ui_shell/account_door` | **any program of this account** | **Rust** |
 | The browser's and helpers' sockets: frames, JSON | `blood/ui_shell/door`, `ui_app/screens/d_browser` | a caller that the signature check let in; what is in the message comes from a web page | Swift |
 | D-Bus messages on Linux | `linux/ui_shell/dbus/wire` | a program on the user's session bus | none here |
-| Native host, `vulti-mcp`, relay: stdin frames and lines | `blood/helpers/native_host`, `mcp`, `relay` | the browser; an AI program | Rust and Swift (`harness-helpers`) |
-| The agent: MCP lines, its owner's messages | `blood/helpers/agent`, `agent_net` | an AI program; the owner's device | Rust (`harness-agent-*`) |
+| Native host, `vulti-mcp`, relay: stdin frames and lines | `blood/helpers/native_host`, `mcp`, `relay` | the browser; an AI program | Rust and Swift (`harness/helpers`) |
+| The agent: MCP lines, its owner's messages | `blood/helpers/agent`, `agent_net` | an AI program; the owner's device | Rust (`harness/agent-*`) |
 
 ## 5. What the person scans, pastes or opens
 

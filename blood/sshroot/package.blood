@@ -4,6 +4,6 @@ Package {
     // EXPERIMENT (reports/crypto/sshroot.md): vulti-core's ssh.rs and
     // frost.rs (the signing root) in Blood on the Blood primitives (copies
     // of blood/p256 and blood/frost), exported for the differential harness
-    // (../../harness-sshroot). Not shipped.
+    // (../../harness/sshroot). Not shipped.
     ffi: Ffi { symbols: ["vr_*"] }
 }

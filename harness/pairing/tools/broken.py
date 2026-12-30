@@ -3,7 +3,7 @@
 blood/pairing (outside the repo) and runs the differential and pin tests, and
 Blood's own tests, on each.
 
-    python3 -I harness-pairing/tools/broken.py <scratch dir> [percent of the cases, 5] [names...]
+    python3 -I harness/pairing/tools/broken.py <scratch dir> [percent of the cases, 5] [names...]
 
 The crate is built without LTO, which is quicker; the answers are the same.
 `intact` is the unbroken package built the same way: it must pass. Exit 1 if
@@ -12,7 +12,7 @@ import os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROOT = os.path.dirname(HERE)
+ROOT = os.path.dirname(os.path.dirname(HERE))
 P = "pairing.blood"
 
 # name, what is broken, [(old, new)]: each old text is there once.

@@ -19,7 +19,7 @@ any of it. No port and no Rust was changed.
 
 **Open**
 
-- Three `harness-keys` test files (`random`, `release`, `wipe`) use macOS
+- Three `harness/keys` test files (`random`, `release`, `wipe`) use macOS
   calls. They pass here only with `linux-keys-harness.patch` (beside this
   file), which is not applied: see "For the owner".
 - `--asan` and `--ubsan` did not run: Clang's runtime for them is not installed.
@@ -109,7 +109,7 @@ Source: `usnistgov/ACVP-Server`, `gen-val/json-files`, commit
 they are not committed. `vectors/acvp/fetch.sh` fetches them and checks each
 against `vectors/acvp/SHA256SUMS`, which holds the 14 hashes.
 
-The runners are `harness-mlkem/tests/acvp.rs` and `harness-mldsa/tests/acvp.rs`,
+The runners are `harness/mlkem/tests/acvp.rs` and `harness/mldsa/tests/acvp.rs`,
 over a small JSON reader in `vectors/acvp/acvp.rs`. No crate was added. They
 are ignored by default, so a run without the files is unchanged, and they
 assert how many cases ran.
@@ -254,7 +254,7 @@ of random, fastest batches up to 8% apart in noisy rounds. That is weak evidence
 
 ## Changes made, each its own commit
 
-- `harness-mlkem/src/bin/bench.rs`: three benchmark rows that name NEON are
+- `harness/mlkem/src/bin/bench.rs`: three benchmark rows that name NEON are
   compiled on arm64 only. Without it no test of that harness built on x86-64.
   The Mac's build is unchanged by construction; it was not rebuilt there.
 - The ACVP script, reader and two test files.
@@ -283,12 +283,12 @@ of random, fastest batches up to 8% apart in noisy rounds. That is weak evidence
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 R=$PWD                                   # the root of vulti-blood
 for p in keys mlkem mldsa frost p256 p384; do
-  (cd harness-$p && cargo fetch --locked) # first time only
-  harness-$p/build-blood.sh
+  (cd harness/$p && cargo fetch --locked) # first time only
+  harness/$p/build-blood.sh
   (cd blood/$p && blood test && blood test --release)
 done
-harness-keys/nocompile.sh; harness-keys/switch-blob.sh
-t() { p=$1; shift; (cd harness-$p && CARGO_TARGET_DIR=$R/target/m-$p cargo test --offline --release "$@"); }
+harness/keys/nocompile.sh; harness/keys/switch-blob.sh
+t() { p=$1; shift; (cd harness/$p && CARGO_TARGET_DIR=$R/target/m-$p cargo test --offline --release "$@"); }
 t mlkem -- --nocapture;  MLKEM_N=1000000 t mlkem --test differential -- --nocapture
 t mldsa -- --nocapture
 t frost -- --nocapture --test-threads 1  # 8 minutes here
@@ -301,11 +301,11 @@ vectors/acvp/fetch.sh
 t mlkem --test acvp -- --ignored --nocapture
 t mldsa --test acvp -- --ignored --nocapture
 # libcrux without AVX2, in a target folder of its own
-(cd harness-mldsa && LIBCRUX_DISABLE_SIMD256=1 CARGO_TARGET_DIR=$R/target/m-mldsa-portable \
+(cd harness/mldsa && LIBCRUX_DISABLE_SIMD256=1 CARGO_TARGET_DIR=$R/target/m-mldsa-portable \
   cargo test --offline --release --test acvp -- --ignored --nocapture)
 # speed
 for p in xchacha keys mlkem mldsa frost p256 p384; do
-  (cd harness-$p && CARGO_TARGET_DIR=$R/target/m-$p cargo run --offline --release --bin bench); done
+  (cd harness/$p && CARGO_TARGET_DIR=$R/target/m-$p cargo run --offline --release --bin bench); done
 # linux-arm64, build only
 (cd blood/p256 && blood build p256 --release --emit staticlib --target aarch64-unknown-linux-gnu -o /tmp/libp256-arm64.a)
 ```

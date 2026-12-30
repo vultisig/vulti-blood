@@ -2,7 +2,7 @@
  * the wording of their strength. Rules common to every seam: PORTING.md.
  *
  * Both sides export exactly these symbols: the Rust reference
- * (harness-genpass/src/lib.rs) and the Blood port (blood/genpass).
+ * (harness/genpass/src/lib.rs) and the Blood port (blood/genpass).
  *
  * Return value: the bytes written to `out`, VB_NONE or VB_TOO_SMALL
  * (nothing written). VB_NONE wins over VB_TOO_SMALL.

@@ -1,4 +1,4 @@
-// A COPY of blood/p256/ecdsa.blood (harness-passkey/sync-copies.sh): do not edit.
+// A COPY of blood/p256/ecdsa.blood (harness/passkey/sync-copies.sh): do not edit.
 // EXPERIMENT, not shipped (reports/crypto/p256.md).
 //
 // ECDSA over P-256 with SHA-256 (FIPS 186-5 §6.4), as the `p256` crate's

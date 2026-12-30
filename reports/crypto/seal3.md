@@ -88,7 +88,7 @@ blood/mlkem and blood/xchacha as on main; `sync-copies.sh --check` passes.
   runs of 40 bytes, and runs that give all 48 bytes of its limbs and 40 of
   its Montgomery form** (whole copies alone said 1). Rust's wrapper calls
   `public` right after, so its side shows none.
-- `harness-ct/tools/branch_budget.py seal3`: passes, both back ends.
+- `harness/ct/tools/branch_budget.py seal3`: passes, both back ends.
 - Speed, **inputs that change every call** (64 sets, gone round), Rust with
   `lto = true` and opt-level 3 as vultisig/vulti's workspace release
   profile; Blood time / Rust time, fastest and median:
@@ -136,7 +136,7 @@ with the check skipped (`VS3_PKG`).
   still caught.
 - Taint: 19 places, 0 addresses, as before.
 - Residue: `random` 1 whole copy (was 2); `public`, `seal`, `open` none.
-- `harness-ct/tools/branch_budget.py seal3`: passes, both back ends.
+- `harness/ct/tools/branch_budget.py seal3`: passes, both back ends.
   `mul` is inlined into `shared` here; its branches there were read: 3
   loop counters, 2 accept-or-refuse answers.
 - Speed (load 2.6; Rust with `lto = true`, opt-level 3, as vultisig/vulti's
@@ -156,8 +156,8 @@ with the check skipped (`VS3_PKG`).
 | `blood/seal3/seal3.blood` | 336 | `HybridPublic` (`to_bytes`, `from_bytes`, `same` for `==`, `show` for `Debug`), `HybridSecret` (`random`, `from_parts`, `duplicate` for `Clone`, `public`, `release` for `Drop`), `seal`, `open` |
 | `blood/seal3/seam.blood` | 146 | six C functions `vs3_*` for the harness |
 | `blood/seal3/seal3_tests.blood` | 247 | 9 tests |
-| `blood/seal3/shares_*`, `mlkem_*`, `xchacha.blood` | | copies, by `harness-seal3/sync-copies.sh`: all of `blood/shares` as `sharing.md` says, `blood/mlkem` (all but its seam and tests), `blood/xchacha` (only `hkdf32` is used) |
-| `harness-seal3/` | | the two sides, 6 differential tests, 3 fixture tests, `bench`, `secrets`, `tools/` |
+| `blood/seal3/shares_*`, `mlkem_*`, `xchacha.blood` | | copies, by `harness/seal3/sync-copies.sh`: all of `blood/shares` as `sharing.md` says, `blood/mlkem` (all but its seam and tests), `blood/xchacha` (only `hkdf32` is used) |
+| `harness/seal3/` | | the two sides, 6 differential tests, 3 fixture tests, `bench`, `secrets`, `tools/` |
 
 No primitive was written. The cipher (ChaCha20-Poly1305, RFC 8439, zero nonce) and SHA-256 are `std.crypto`'s.
 
@@ -215,7 +215,7 @@ This is Rust's own behaviour, not a reshaping of the port, so it does not go aga
 - `made_by_hand`: seals put together in the harness from libcrux, `p384` and `chacha20poly1305`, whose tag is right although a part is not. **This closes a gap:** in `mutated_blobs` every damaged ML-KEM ciphertext is refused whatever the port makes of it, so a port without implicit rejection passed. Here such a ciphertext is sealed under the very secret libcrux gives for it, and must open.
 - Blood cannot be skipped: the library is linked statically, and `build.rs` fails without it.
 
-**Broken copies** (`harness-seal3/tools/broken.py`; 5% of the cases; raw: `results/broken-linux-x86_64.txt`):
+**Broken copies** (`harness/seal3/tools/broken.py`; 5% of the cases; raw: `results/broken-linux-x86_64.txt`):
 
 | copy | what is broken | mismatches of 39,693 | fixtures failed, of 3 | Blood's tests failed, of 9 |
 |---|---|---|---|---|
@@ -243,7 +243,7 @@ This is Rust's own behaviour, not a reshaping of the port, so it does not go aga
 
 ## Constant time on x86-64
 
-**Read** (`objdump`, `harness-shares/tools/ct_x86.py`, raw `results/ct-linux-x86_64.txt`): every conditional branch of `draw`, `half`, `shared`, `cipher`, `seal_one`, `open_one`, `public_one`, the P-384 multiplication, the seam's functions that hold a secret, and ML-KEM's transforms, sampling of noise, encoding, comparison and encryption. They test loop counters, lengths, whether a step failed, runtime flags, and:
+**Read** (`objdump`, `harness/shares/tools/ct_x86.py`, raw `results/ct-linux-x86_64.txt`): every conditional branch of `draw`, `half`, `shared`, `cipher`, `seal_one`, `open_one`, `public_one`, the P-384 multiplication, the seam's functions that hold a secret, and ML-KEM's transforms, sampling of noise, encoding, comparison and encryption. They test loop counters, lengths, whether a step failed, runtime flags, and:
 
 - whether a drawn scalar is below n and not zero (thrown away otherwise),
 - whether a secret's scalar is in range (refused otherwise),
@@ -290,9 +290,9 @@ Times are the fastest batch of the first run; the range is over three runs, fast
 ## Rerun
 
 ```sh
-harness-seal3/build-blood.sh
+harness/seal3/build-blood.sh
 (cd blood/seal3 && blood test && blood test --release)
-cd harness-seal3 && export CARGO_TARGET_DIR=$PWD/../target/m-seal3
+cd harness/seal3 && export CARGO_TARGET_DIR=$PWD/../target/m-seal3
 python3 -I tools/run.py            # all cases, first seed
 python3 -I tools/run.py 0x2        # second seed
 cargo build --offline --release --bins

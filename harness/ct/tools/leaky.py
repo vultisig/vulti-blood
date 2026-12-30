@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Copies of the ports with one leak put in, built outside the repository, to
 show that the check sees one.
-    python3 -I harness-ct/tools/leaky.py <repo root> <output dir>"""
+    python3 -I harness/ct/tools/leaky.py <repo root> <output dir>"""
 import os, re, subprocess, sys
 root, dst = map(os.path.abspath, sys.argv[1:3])
 LT = ("@inline(never)\npub fn lt(", "pub fn lt("), ("sub_limbs(a, b, mut r).black_box()", "sub_limbs(a, b, mut r)")

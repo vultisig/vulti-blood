@@ -14,7 +14,7 @@ SMALL = {"seal.blood": ["times", "PublicKey.from_bytes", "PublicKey.put"], "rng.
          "p256_mont.blood": ["from_mont", "to_mont", "limbs_of", "bytes_of"], "p256_point.blood": ["scalar_into", "secret_into", "decode", "decode_key", "fsqrt"],
          "pq_share.blood": ["coeff", "eval", "Poly.new", "Poly.share_for", "set_coeff", "lagrange_at_zero"]}
 out, level = sys.argv[1:]
-root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 os.makedirs(out)
 for f in os.listdir(os.path.join(root, "blood/seal")):
     if f.endswith(".blood") and f != ".blood": shutil.copy(os.path.join(root, "blood/seal", f), out)

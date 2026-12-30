@@ -183,7 +183,7 @@ With the switch on the core gets `s.unlock`, not the address, so it should not b
 
 - **By hand, in the app** (needs a launched app; not allowed here): the agent sheets (two questions in a row, a double click on Allow, Return, a press held over the grey second, Escape), access gone after a relaunch,
   the `agent-grant` keychain item deleted after an update, `used` from a shell, and the locked-code reading (`locked-code.md`).
-- `harness-rules`' comparison with the old Swift: `rules.md` says once at `48ca43b`, not at a newer tip.
+- `harness/rules`' comparison with the old Swift: `rules.md` says once at `48ca43b`, not at a newer tip.
 - `align-rules-delete-2`: not this branch.
 - Workspace tests in dev and convergence (`--ignored`): not in the task; both ran on Linux.
 - Signing, a simulator, a device, tailcat and iroh tests, Intel, and the older watches (arm64_32).

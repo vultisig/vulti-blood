@@ -1,4 +1,4 @@
-// TEST MODE: only in the library harness-keys/build-blood.sh makes from the
+// TEST MODE: only in the library harness/keys/build-blood.sh makes from the
 // package it assembles under target/m-keys/pkg-testmode, never in a build of
 // blood/keys. The operations that draw random bytes, over the stream of a
 // seed (stream_tests.blood) instead of the system: crypto-seam's
@@ -53,7 +53,7 @@ pub fn vkt_no_random(which: u64, key_hex: [u8], mut out: [u8]) -> i64 {
 
 // ------------------------------------------- controls of the memory check
 //
-// harness-keys/tests/wipe.rs searches the whole process for the bytes of a
+// harness/keys/tests/wipe.rs searches the whole process for the bytes of a
 // key after the call that used it. These two leave bytes behind on purpose,
 // as a missing wipe would, so that the search is known to find them.
 

@@ -2,7 +2,7 @@
 
 2026-12-26, Linux x86-64, Blood 0.0.22. An experiment; nothing ships.
 
-**The reference** is a copy of Vulti's `picture/` in `harness-picture_key/src/reference/`; its commit stood in `tests/reference.rs`, not in Cargo.toml: `1b34077a`. **Of 11 files 7 were the same as at 3f6bfc16 and 4 were not:**
+**The reference** is a copy of Vulti's `picture/` in `harness/picture_key/src/reference/`; its commit stood in `tests/reference.rs`, not in Cargo.toml: `1b34077a`. **Of 11 files 7 were the same as at 3f6bfc16 and 4 were not:**
 
 | File | What differed |
 |---|---|
@@ -18,7 +18,7 @@ damages such a shape, span or tilt. On a Mac the sine and cosine could differ in
 - `src/reference/hidden/{attack,gallery,read,tests}.rs`: the files at 3f6bfc16. `tests/reference.rs` checks all 11 against that commit. `build.rs`: one line, for a crate the new `tests.rs` uses.
 - `blood/picture_key/gallery/`: the three files of blood/picture_gallery as they are now. README.md has their hashes, which a test checks. `package.blood`: the C functions they call.
 - `linux/sincos.c` is deleted: nothing calls Apple's two functions any more.
-- `harness-picture_key/broken.txt` (new).
+- `harness/picture_key/broken.txt` (new).
 - `tests/before.rs`: see below.
 
 | Run | Result |

@@ -52,7 +52,7 @@ cache at `blood/helpers/.blood` that shows as modified.
   per platform. Outputs keep their `.dylib` names there; they are ELF files.
 - **Each harness is its own cargo workspace** and is listed in `exclude` in the
   root `Cargo.toml`. Add any new harness there.
-- **Build order for a port:** `harness-<name>/build-blood.sh` builds the Blood
+- **Build order for a port:** `harness/<name>/build-blood.sh` builds the Blood
   static library into `target/m-<name>`, then `cargo test --release` in the
   harness. Rerun commands are at the end of each report.
 - **Copies.** Blood has no cross-package reuse that fits here, so a module

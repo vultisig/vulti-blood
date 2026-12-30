@@ -6,7 +6,7 @@ here = Path(__file__).resolve().parent
 rev = '3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8'
 repo = Path(os.environ.get('VULTI_RUST', Path.home()/'Dev/Vulti/vulti'))
 for package in ('vault','emergency'):
-    if not re.search('^vulti-core = .*rev = "'+rev+'"', (root/f'harness-{package}/Cargo.toml').read_text(), re.M):
+    if not re.search('^vulti-core = .*rev = "'+rev+'"', (root/f'harness/{package}/Cargo.toml').read_text(), re.M):
         raise ValueError(package)
 files = {}
 for row in (here/'sources.sha256').read_text().splitlines():

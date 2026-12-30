@@ -21,7 +21,7 @@ without bound.
 | 8a | rows of width 0 panicked | rows(data, 0, f) | no rows | 490e6794 | rows of no width are none |
 | 8b | a thread the system would not start panicked the work | a stack of 2^60 bytes | the calling thread works too, and does what no other can | 62990018 | work_is_done_when_no_thread_starts (Rust only: Blood's pool runs the work inline) |
 | 9 | `Rng::below(0)` divided by zero | below(0) | 0, one number drawn | ba506058 | below nothing is zero and still draws |
-| 10 | the decoder freed its path table, from which the key can be read, as it was | any decode: 10,194 of 10,624 bytes left | wiped first | 3cb7aaeb | harness-picture/tests/wipe.rs (Rust only: Blood's allocator cannot be watched) |
+| 10 | the decoder freed its path table, from which the key can be read, as it was | any decode: 10,194 of 10,624 bytes left | wiped first | 3cb7aaeb | harness/picture/tests/wipe.rs (Rust only: Blood's allocator cannot be watched) |
 
 Each test but those of 6c, 8b and 10 was run before its fix, in debug and
 release, and failed. 8b's calls a function the fix made, so it could not

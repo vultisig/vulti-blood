@@ -6,7 +6,7 @@ answer; exits 1 where the library and the header disagree.
     python3 blood/usage/tools/edges.py [LIB]
 
 The vectors and the random comparison with the reference are the Rust
-harness's (harness/tests); this only covers what a safe caller cannot ask.
+harness's (harness/usage/tests); this only covers what a safe caller cannot ask.
 """
 import ctypes
 import json

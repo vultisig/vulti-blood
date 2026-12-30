@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Constant-time review helper for x86-64, over objdump's output:
 #   objdump -dr --no-show-raw-insn target/m-emergency/blood/libvem_emergency.a > dis.txt
-#   python3 -I harness-emergency/tools/ct.py dis.txt                 counts per function
-#   python3 -I harness-emergency/tools/ct.py dis.txt stretch opened_of   those listed: each conditional
+#   python3 -I harness/emergency/tools/ct.py dis.txt                 counts per function
+#   python3 -I harness/emergency/tools/ct.py dis.txt stretch opened_of   those listed: each conditional
 #                      branch with the comparison before it, division, indexed access, call
 # It only finds the places; whether a value there is secret is for a reader.
 import re, sys

@@ -1,5 +1,5 @@
 """What a call leaves at the very instruction it returns to: the registers and
-the dead stack (after harness-passkey/notes/at_return.py). `residue` looks a
+the dead stack (after harness/passkey/notes/at_return.py). `residue` looks a
 little later, after some of the harness's own code, and at no register.
     vct needles <operation> >FILE
     NEEDLES=FILE FN=<export, or any symbol> OP=<operation> [SIDE=rust] gdb -batch -x at_return.py vct

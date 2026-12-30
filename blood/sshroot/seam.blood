@@ -1,5 +1,5 @@
 // EXPERIMENT, not shipped: this package as C functions, for the
-// differential harness (../../harness-sshroot) and nothing else.
+// differential harness (../../harness/sshroot) and nothing else.
 //
 // Every function gives a number above zero, or a code below zero (the
 // kind of `sshroot.Error`, as `code` numbers them). A trap gives 0: the

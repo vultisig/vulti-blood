@@ -2,8 +2,8 @@
 """Constant-time review helper for x86-64 (reports/crypto/sshroot.md):
 
   objdump -d -r --no-show-raw-insn target/m-sshroot/blood/libvr_sshroot.a > dis.txt
-  python3 -I harness-sshroot/tools/ct.py dis.txt            counts per function
-  python3 -I harness-sshroot/tools/ct.py dis.txt NAME...    each conditional jump
+  python3 -I harness/sshroot/tools/ct.py dis.txt            counts per function
+  python3 -I harness/sshroot/tools/ct.py dis.txt NAME...    each conditional jump
         (with what set its flags), division, and load by a register index, of
         the functions whose name holds NAME
 

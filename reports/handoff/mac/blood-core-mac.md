@@ -26,7 +26,7 @@ Two versions were tested. The repository moved while I worked: most was first ru
 
 ## Files changed in vulti-blood (not committed)
 
-- `vectors/picture_key.txt`: written again, as `status.md` asks (it names `harness-picture_key/vectors/`; the file is in `vectors/`). 1,062 cases: 954 as before, 108 with other inputs, **no case with the same input and another answer**. With it all of
+- `vectors/picture_key.txt`: written again, as `status.md` asks (it names `harness/picture_key/vectors/`; the file is in `vectors/`). 1,062 cases: 954 as before, 108 with other inputs, **no case with the same input and another answer**. With it all of
   `cargo test --release -p vb-picture_key` passes on this Mac (478 s).
 - This report. **No wrapper file was changed:** none needed it.
 
@@ -143,7 +143,7 @@ Scratch worktree of `3f6bfc16`, removed since; nothing committed. The tests are 
 | All of vulti-core, release | not run | 647 passed, 0 failed, 8 ignored (Linux 643, 0, 8) |
 
 - The test's own control (`it_would_be_seen`) fails in dev builds on arm64, with and without the patch. It passes in release. The failures without the patch show that the search works.
-- `harness-nonce-residue`: `SigningKey::sign` leaves the whole nonce for P-256 and P-384; after `zeroize_stack` of 16 KiB none. The one leftover is row 4 of "Decide or mend".
+- `harness/nonce-residue`: `SigningKey::sign` leaves the whole nonce for P-256 and P-384; after `zeroize_stack` of 16 KiB none. The one leftover is row 4 of "Decide or mend".
 
 ## 5. Speed, a first sample
 

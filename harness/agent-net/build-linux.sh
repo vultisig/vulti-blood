@@ -5,7 +5,7 @@
 # made by `cargo zigbuild --release -p vb-agent-net --lib --target <arch>-unknown-linux-gnu.2.28`.
 # Never run here: this Mac has no Linux.
 set -euo pipefail
-here="$(cd "$(dirname "$0")/.." && pwd)"
+here="$(cd "$(dirname "$0")/../.." && pwd)"
 out="$1" rust="$2"
 mkdir -p "$out"
 export PATH="$PATH:$HOME/.blood/bin" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_CPU=generic

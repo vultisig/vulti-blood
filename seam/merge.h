@@ -1,6 +1,6 @@
 /* The seam of `merge` (vulti-core's merge.rs, SPEC.md 6.34): field-by-field
  * merge of an entry's versions. Exported by the Rust reference
- * (harness-merge) and by the Blood library (target/blood/libvb_merge.dylib).
+ * (harness/merge) and by the Blood library (target/blood/libvb_merge.dylib).
  * See PORTING.md, "The seam", for the rules every function here keeps.
  *
  * Returns: the bytes written (at least 1); -1 (VB_NONE) invalid input;

@@ -1,6 +1,6 @@
 // The vault as the agent's tools see it (`agent.desk.Host`, seam/helpers_agent_desk.h): the tools and all their rules are
 // blood/helpers/agent/desk*.blood, and here is only what they ask of the app: read, save, hold, settle, and the core's
-// rules of sites and texts. What harness-agent-blood/src/core.rs does over the Rust core.
+// rules of sites and texts. What harness/agent-blood/src/core.rs does over the Rust core.
 //
 // The open vault is lent to the tools for one step (`Lent`), and comes back changed. No password leaves by itself: the
 // tools ask for one by its login, and none of them gives it to an agent.

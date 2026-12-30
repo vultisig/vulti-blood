@@ -4,10 +4,10 @@
 //!
 //! Ignored by default because the vectors have to be fetched first:
 //!   vectors/acvp/fetch.sh
-//!   cd harness-mldsa && cargo test --release --test acvp -- --ignored --nocapture
+//!   cd harness/mldsa && cargo test --release --test acvp -- --ignored --nocapture
 //! What does not apply is printed and counted, never dropped silently.
 
-#[path = "../../vectors/acvp/acvp.rs"]
+#[path = "../../../vectors/acvp/acvp.rs"]
 mod acvp;
 
 use acvp::{groups, Group, Json, Side, Table};

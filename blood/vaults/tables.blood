@@ -1,7 +1,7 @@
 // Which characters `str::to_lowercase` looks past and which it takes for
 // letters around a capital sigma: Unicode 18.0.0, from Rust's std. A copy of
-// the two tables of blood/list_model/tables.blood, which harness-list_model
-// writes; harness-vaults checks every character against Rust.
+// the two tables of blood/list_model/tables.blood, which harness/list_model
+// writes; harness/vaults checks every character against Rust.
 namespace vaults.tables
 
 /// Case_Ignorable, but for ASCII. First and last of each run.

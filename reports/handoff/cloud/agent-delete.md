@@ -85,7 +85,7 @@ Core as pinned (`5438597`; `6505d9a` differs from it only in one test file). Swi
   site's password".
 - Fuzz and model are the core alone.
 
-The harness needed three changes for this, committed in `harness-agent-tools`: `build-runners.sh` works on Linux and has a mode `off` (the wrappers with
+The harness needed three changes for this, committed in `harness/agent-tools`: `build-runners.sh` works on Linux and has a mode `off` (the wrappers with
 the switch off: its `rule` mode fits only commits from before the wrappers, and does not compile at `6505d9a`); `attacks` takes `kotlin`; the Kotlin runner
 is told UTF-8, as in a container without a locale it read ASCII and stopped with `MalformedInputException`.
 
@@ -124,13 +124,13 @@ bash $J/delete-check.sh $V $B HEAD_OF_IT      # no leftovers, Xcode project whol
 # 2. the suites; a second worktree lets on and off run side by side
 bash $J/suite.sh $V-del on  rust release native bindings desktop-on android-on engine-on
 bash $J/suite.sh $V-del off desktop-off android-off engine-off
-# 3. the differential, from vulti-blood. When the core changed, set `rev` in harness-agent-tools/Cargo.toml to $B first
+# 3. the differential, from vulti-blood. When the core changed, set `rev` in harness/agent-tools/Cargo.toml to $B first
 #    and build once without --offline, or the old core is compared.
 cargo build --locked --release -p vb-agent-tools
 export VULTI_CLONE=$V VB_JNA=/opt/vt/jna-5.17.0.jar VB_TARGET=/tmp/rt
-bash harness-agent-tools/build-runners.sh /tmp/r/wrap $B wrap      # these two must give the same numbers
-bash harness-agent-tools/build-runners.sh /tmp/r/del  $D wrap
-bash harness-agent-tools/build-runners.sh /tmp/r/off  $B off       # the old Kotlin, on the base only
+bash harness/agent-tools/build-runners.sh /tmp/r/wrap $B wrap      # these two must give the same numbers
+bash harness/agent-tools/build-runners.sh /tmp/r/del  $D wrap
+bash harness/agent-tools/build-runners.sh /tmp/r/off  $B off       # the old Kotlin, on the base only
 for r in wrap del; do target/release/threeway /tmp/r/$r 20000 41 kotlin; target/release/attacks /tmp/r/$r kotlin; done
 target/release/threeway /tmp/r/off 20000 42 kotlin; target/release/attacks /tmp/r/off kotlin
 target/release/fuzz 2000000 44; STATES=20000 target/release/model
@@ -146,7 +146,7 @@ target/release/fuzz 2000000 44; STATES=20000 target/release/model
 Exactly what this machine could not do, on `adb9b1e` (worktree `W`, clean, screen unlocked; `VB_IOS` = a `bindings/ios` with CTailcat and CVultiNet):
 
 ```
-cd vulti-blood/harness-agent-tools/suites
+cd vulti-blood/harness/agent-tools/suites
 bash core.sh $W /tmp/core                     # also builds the debug library the harness links
 bash apple.sh $W /tmp/ap-off off              # six typechecks, the harness on a scratch copy
 bash apple.sh $W /tmp/ap-on on
@@ -157,7 +157,7 @@ bash real.sh $W /tmp/real-on on
 - The typechecks first: `filled` and `grant` in `AgentRotation.swift` changed from async to plain actor members, which only a compiler proves.
 - `--agent` prints fewer checks than on `6505d9a`, as `listing()` is gone. Release build of the Xcode project, once: `VULTI_RUST=NO` is its default.
 - The Swift side of the differential harness against the deletion:
-  `bash harness-agent-tools/build-runners.sh OUT adb9b1e wrap`, then `threeway OUT 20000 41 both` and `attacks OUT both`.
+  `bash harness/agent-tools/build-runners.sh OUT adb9b1e wrap`, then `threeway OUT 20000 41 both` and `attacks OUT both`.
 
 ---
 
@@ -258,7 +258,7 @@ As in "To do this again on a new tip", with `c937ee3` in place of `adb9b1e`: its
 1. `git cherry-pick c937ee3` on the new tip; `git rm` the four `Before` files; in the wrappers take the side without `before`.
 2. For each new fix to the old code, name the core's test, as in the table above.
 3. `delete-check.sh` before anything else: tests that name the deleted classes merge without a conflict.
-4. If the core changed, move `rev` in `harness-agent-tools/Cargo.toml`.
+4. If the core changed, move `rev` in `harness/agent-tools/Cargo.toml`.
 
 One at a time all of it took 2 hours 40 minutes: engine 18 minutes a time, desktop 23 to 25, release about 40.
 
@@ -335,7 +335,7 @@ What r3 taught:
 - Ask for the tip again just before the queue starts.
 - Expect the defect's fix to touch `Allowed` in the core and `AgentAllowed` in both old copies. If it adds a field there, it goes with the others.
 
-The harness's `rev` in `harness-agent-tools/Cargo.toml` must be the core of the tip.
+The harness's `rev` in `harness/agent-tools/Cargo.toml` must be the core of the tip.
 
 ## Needs a Mac
 
@@ -423,7 +423,7 @@ error: cannot update the lock file /home/user/vulti-blood/Cargo.lock because --l
 ```
 
 `delete-suites.sh` went on with the binary of an older core (23 attacks, "stopped at a difference: [10256]"). It stops there now. The numbers above are from a worktree at `aea15660`, the last commit with a
-lock that fits and with the same `harness-agent-tools`. I did not change the lock: it is every harness's.
+lock that fits and with the same `harness/agent-tools`. I did not change the lock: it is every harness's.
 
 ## Again on another tip
 

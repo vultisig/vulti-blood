@@ -8,5 +8,5 @@ publish = false
 # The rule under test: branch align-core.
 new-core = { package = "vulti-core", git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
 # Its cases, answers and the reasons two answers differ.
-vb-list-model = { path = "../harness-list_model" }
-vb-kit = { path = "../harness-kit" }
+vb-list-model = { path = "../list_model" }
+vb-kit = { path = "../kit" }

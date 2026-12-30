@@ -26,7 +26,7 @@ Vectors 114 of 1,057: `analyze` 4, `analyze_with_usage` 87, `change_password_url
 
 - `blood/health/genpass.blood`, `health.blood`: the two patches of `mac/blood-ffi/offers`, as they are, and a comment. `usage.blood`: from `blood/usage`.
 - Tests: `helpers_tests.blood` (three behaviours), `health_tests.blood`. `HARDENING.md`: the pin, two items that are done.
-- `harness-health`: `gen.rs` (`changed_case`, in the differential too), `reference/mod.rs` (`exp2` is `pub`), `broken.txt` (15 more), `Cargo.toml` (comment).
+- `harness/health`: `gen.rs` (`changed_case`, in the differential too), `reference/mod.rs` (`exp2` is `pub`), `broken.txt` (15 more), `Cargo.toml` (comment).
 - `vectors/health.jsonl`: 802 to 1,057. Of the old 802, 17 changed, only the answer and only `analyze_with_usage`: use records that are damaged or have a last use from
   the future. The records of the 17 were looked at; the cause was not separated case by case.
 

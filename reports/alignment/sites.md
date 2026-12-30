@@ -1,7 +1,7 @@
 # Sites: one rule, in the Rust core
 
 2026-12-25. Branch `align-sites` from `a7ca1a97b93688b1f6fb58f0555b00f96259a6dc`, not pushed. The code is
-`crates/vulti-core/src/sites.rs`, exported by `crates/vulti-ffi/src/sites.rs`; the comparison is `harness-sites/` here.
+`crates/vulti-core/src/sites.rs`, exported by `crates/vulti-ffi/src/sites.rs`; the comparison is `harness/sites/` here.
 
 ## State
 
@@ -222,4 +222,4 @@ Kotlin −108 +9. In Rust, `align-sites` adds 330 lines of `sites.rs` (about 150
 takes 183 out of `quick.rs` and `login_page.rs`.
 
 Local changes outside the branches: the worktree `worktrees/align-sites-delete`; `Cargo.lock` here gained `vb-sites`; the
-cargo git cache was fetched from the local clone. In `harness-sites`, the first run builds the runners into `target/sites-runners`.
+cargo git cache was fetched from the local clone. In `harness/sites`, the first run builds the runners into `target/sites-runners`.

@@ -1,4 +1,4 @@
-// A COPY of blood/mlkem/mlkem.blood (harness-pairing/sync-copies.sh): edit there.
+// A COPY of blood/mlkem/mlkem.blood (harness/pairing/sync-copies.sh): edit there.
 // ML-KEM (FIPS 203 sections 6 and 7): the internal, deterministic algorithms
 // and the input checks. EXPERIMENT: not reviewed, not for production.
 //

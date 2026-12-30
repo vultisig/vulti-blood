@@ -4,9 +4,9 @@ use std::path::PathBuf;
 
 fn main() {
     let here = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let dir = std::env::var("VS_BLOOD_LIB_DIR").map_or_else(|_| here.join("../target/m-siterules/blood"), PathBuf::from);
+    let dir = std::env::var("VS_BLOOD_LIB_DIR").map_or_else(|_| here.join("../../target/m-siterules/blood"), PathBuf::from);
     let lib = dir.join("libvs_sites.a");
-    assert!(lib.exists(), "{} is missing: run harness-siterules/build-blood.sh first", lib.display());
+    assert!(lib.exists(), "{} is missing: run harness/siterules/build-blood.sh first", lib.display());
     println!("cargo:rustc-link-search=native={}", dir.display());
     println!("cargo:rustc-link-lib=static=vs_sites");
     println!("cargo:rerun-if-changed={}", lib.display());

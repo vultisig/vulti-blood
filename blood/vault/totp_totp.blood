@@ -1,4 +1,4 @@
-// A COPY of blood/totp/totp.blood (harness-vault/sync-copies.sh): edit the source.
+// A COPY of blood/totp/totp.blood (harness/vault/sync-copies.sh): edit the source.
 // TOTP (RFC 6238) one-time codes, carried as a field on a vault entry.
 //
 // A port of vulti-core's totp.rs (see ../../README.md for the pin), kept

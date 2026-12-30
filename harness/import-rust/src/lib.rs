@@ -1,7 +1,7 @@
 //! The password importer four ways: the Kotlin and the Swift that the apps
 //! have at APPS_COMMIT (`Apps`, unmodified: build-runners.sh), the core's
 //! (`rust`), and the Blood port. The cases, their framing and the core's side are
-//! those of harness-password_import.
+//! those of harness/password_import.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -29,7 +29,7 @@ impl Apps {
     /// In target/import-runners/`name`, built when they are not there.
     pub fn of(name: &str, commit: &str) -> Apps {
         let here = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let dir = here.parent().unwrap().join("target/import-runners").join(name);
+        let dir = here.parent().unwrap().parent().unwrap().join("target/import-runners").join(name);
         let built = dir.join("BUILT");
         if std::fs::read_to_string(&built).ok().as_deref() != Some(commit) {
             println!("building the runners of {commit}: some minutes");

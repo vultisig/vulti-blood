@@ -1,4 +1,4 @@
-// Notes and fingerprints by hand; harness-share compares with Rust, and has
+// Notes and fingerprints by hand; harness/share compares with Rust, and has
 // the device keys. Run with
 //   BLOOD_TEST_VM=1 DYLD_LIBRARY_PATH=../../target/crypto blood test
 namespace share.tests

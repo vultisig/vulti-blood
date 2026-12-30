@@ -1,4 +1,4 @@
-// A COPY of blood/mldsa/field.blood (harness-sync/sync-copies.sh): edit the source.
+// A COPY of blood/mldsa/field.blood (harness/sync/sync-copies.sh): edit the source.
 // Arithmetic modulo q = 8380417 = 2^23 - 2^13 + 1, the number-theoretic
 // transform, and the rounding functions of FIPS 204 section 7.4.
 //

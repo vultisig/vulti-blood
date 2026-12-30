@@ -7,7 +7,7 @@ Found by the new cases, run against the old port before it was changed. Mismatch
 | cases | files | differ |
 |---|---|---|
 | random exports, seed 53759 | 5,000 | 473 |
-| odd addresses (from `harness-import-rust`) | 5,000 | 748 |
+| odd addresses (from `harness/import-rust`) | 5,000 | 748 |
 | hosts near the rule (new) | 5,000 | 3,465 |
 | letters whose case is hard | 5,000 | 16 |
 | every address the rule turns on, as URL, title and vault host (new) | 2,550 | 744 |
@@ -42,14 +42,14 @@ Also missing, by reading: ids from random bytes, dates (`new_id`, `NewLogin::ent
 | harness tests | 11 passed |
 | differential, seeds 11 and 12, `VB_DIFF_CASES=40000` | clang 292,110 and 291,777; built-in 292,110 and 291,777: **0 mismatches, 0 traps** |
 | damaged frames | 23,009 refused, 191 answered, 0 traps |
-| `importspeed check 5000 3` (`harness-import-rust`) | 16,075 files, 0 not as the core |
+| `importspeed check 5000 3` (`harness/import-rust`) | 16,075 files, 0 not as the core |
 | broken copies | 27 of 27 caught |
 
 clang `97b2ba5c…8fa9f3`, built-in `61a2c8d7…79b7e` (sha256, first and last digits). `sync-sjson.sh --check` is clean.
 
 ## The apps' runners
 - No test compares with the apps now: the core differs from them on purpose. `src/bin/apps.rs` counts it. Kotlin at `0b6c407f`, run here: 184 of 1,075 kept cases, 537 of 5,000 random, 13 casing, 3,510 hosts. **Swift not run: it needs a Mac.**
-- `harness-import-rust` compiles. `importways` (four ways) was **not run**: its script builds Mac libraries.
+- `harness/import-rust` compiles. `importways` (four ways) was **not run**: its script builds Mac libraries.
 - Removed tests, by name: `vectors_are_the_references`, `all_three_on_the_vectors`, `all_three_on_random_cases`, `all_three_on_every_character` (Kotlin, Swift and the port held to one
   another). Their successors have the core as the reference.
 - Removed too: `broken.py` (now `broken.txt`) and `witness.rs` (now `apps.rs`).

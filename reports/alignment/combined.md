@@ -80,7 +80,7 @@ Neither is fixed, and I do not know the cause of either.
 
 ### Differential harnesses at 3f6bfc1
 
-The pins of `harness-sites`, `harness-import-rust` and `harness-list-rust` in vulti-blood now name 3f6bfc1 (all as git revs; the list one was a path), and `Cargo.lock` follows. Not committed. Run in a scratch copy with the same manifests, so `vulti-core` is that commit.
+The pins of `harness/sites`, `harness/import-rust` and `harness/list-rust` in vulti-blood now name 3f6bfc1 (all as git revs; the list one was a path), and `Cargo.lock` follows. Not committed. Run in a scratch copy with the same manifests, so `vulti-core` is that commit.
 
 | Harness | Cases | Undecided |
 |---|---|---|

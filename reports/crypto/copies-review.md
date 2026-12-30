@@ -8,7 +8,7 @@ cryptographer has reviewed it. No port and no copy was changed.
 - **Every `--check` can fail, and does.** In a scratch worktree every copy, and
   every source, was changed one at a time: 18 scripts, none passed a changed
   copy. One changed source goes unseen, by design (below).
-- **`quick` never runs its check:** `harness-quick/build-blood.sh` builds a
+- **`quick` never runs its check:** `harness/quick/build-blood.sh` builds a
   stale copy without a word. The other 15 harnesses with copies refuse one.
 - **No caller breaks the new number forms.** `seal` and `cosign` have a `Scalar`
   of their own in Montgomery form, where P-256's is now plain. The field is
@@ -46,7 +46,7 @@ two agree. The build would then fail, so it cannot go unseen for long.
 Only `sync` reports a copy that no rule makes any more. No such copy was looked
 for in the others.
 
-## Branches, by `harness-ct/tools/branch_budget.py`
+## Branches, by `harness/ct/tools/branch_budget.py`
 
 Added: P-256 in `shares`, and `vault` and `quick`. A function that is inlined was
 followed to its caller and read there: `quick`'s `mul_base` is inside the
@@ -57,7 +57,7 @@ theirs after their resync.
 
 ## For the owners of the copies
 
-- `quick`: run `harness-quick/sync-copies.sh --check` in `build-blood.sh`, as the
+- `quick`: run `harness/quick/sync-copies.sh --check` in `build-blood.sh`, as the
   others do. And `quick.blood` 109, 117 and 132 take the key from `scalar_of` and
   `secret_of`, which return it: a copy can stay where no wipe reaches
   (decision 11).

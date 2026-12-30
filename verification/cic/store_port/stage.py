@@ -6,10 +6,10 @@ here = Path(__file__).resolve().parent
 rev = '3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8'
 repo = Path(os.environ.get('VULTI_RUST', Path.home()/'Dev/Vulti/vulti'))
 for package in ('vault',):
-    if not re.search('^vulti-core = .*rev = "'+rev+'"', (root/f'harness-{package}/Cargo.toml').read_text(), re.M):
+    if not re.search('^vulti-core = .*rev = "'+rev+'"', (root/f'harness/{package}/Cargo.toml').read_text(), re.M):
         raise ValueError(package)
 original='11be36880d641294fcc551c5f0a9710c4d901ddf'
-if ('rev = "'+original+'"') not in (root/'harness-vaults/Cargo.toml').read_text():
+if ('rev = "'+original+'"') not in (root/'harness/vaults/Cargo.toml').read_text():
     raise ValueError('Review vaults pin')
 files = {}
 for row in (here/'sources.sha256').read_text().splitlines():

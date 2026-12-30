@@ -17,7 +17,7 @@ four counts of what the file could not carry (`LoginsCsv`).
 | 5 | Odd digits, or a period of 0, were written as stored. Vulti itself uses 6 to 8 digits and 30 s, so the other app made other codes or refused. | digits 0, period 0 | Written as `code_at` uses them. | `689eb79b` | `a_code_is_exported_as_vulti_makes_it` | Normal codes unchanged. |
 | 6 | An issuer or account with a colon read back as another issuer and account. | no issuer, account `a:b` gave `a` and `b` | In the label a colon of the issuer is a space, and an account with a colon always follows a `:`. The `issuer` parameter has the issuer exactly. | `4c4db3a4` | `every_issuer_and_account_reads_back` (Blood: the exact text; the harness reads it back) | Names without a colon unchanged. |
 | 7 | Passkeys were left out without a word. | a login with a passkey | Counted (`passkeys_left_out`). | `25b552c9` | `the_export_says_how_many_passkeys_it_left_out` | New number only. |
-| 8 | Copies of the passwords stayed in freed memory: outgrown buffers, one string per field. | 300 logins left 7,123 freed blocks with a secret | One buffer, written straight into, wiped when it grows. `LoginsCsv` wipes its text when dropped, and its `Debug` shows none of it. | `856c831f` | `tests/csv_wipe.rs`; Blood: `harness-csv/tests/wipe.rs` | None. |
+| 8 | Copies of the passwords stayed in freed memory: outgrown buffers, one string per field. | 300 logins left 7,123 freed blocks with a secret | One buffer, written straight into, wiped when it grows. `LoginsCsv` wipes its text when dropped, and its `Debug` shows none of it. | `856c831f` | `tests/csv_wipe.rs`; Blood: `harness/csv/tests/wipe.rs` | None. |
 | 9 | The documents did not say that retired logins are in the file. | an entry with `retired_at` | They stay in: retiring deletes nothing (SPEC 6.28), and who leaves with this file must not lose old accounts. The documents were wrong, not the code. | `3a7e3be2` | `a_retired_login_is_exported` passes before too: it pins the rule. Blood does not read `retired_at`; vectors cover it. | None. |
 
 Blood and harness only:
@@ -25,7 +25,7 @@ Blood and harness only:
 | # | What was wrong | The rule now | Test |
 |---|---|---|---|
 | 10 | Malformed entries: Blood took documents serde refuses and the other way round (275 and 9 in the damaged-document test). | The whole entry is checked as serde checks it: every field, defaults, `null`, doubled members, arrays as structs, `{"Sha1":null}`, hex, lone surrogates only where serde decodes, any depth in a value passed over. | `checked` vectors (each also states whether serde takes it); `damaged_documents` now demands equality |
-| 11 | Short texts lie inside the `Entry`, so a growing list, and taking the code out of its `Option`, left passwords behind. | Room for the whole list at once; those places are written over. | `harness-csv/tests/wipe.rs` |
+| 11 | Short texts lie inside the `Entry`, so a growing list, and taking the code out of its `Option`, left passwords behind. | Room for the whole list at once; those places are written over. | `harness/csv/tests/wipe.rs` |
 | 12 | `std.json.Doc` cannot be wiped. | `sjson.blood` reads the entries and holds no text of theirs. (Before 2026-12-24: one `Doc` for all, made large enough first and written over after. That left nothing either, but hung on how std grows a buffer.) | as 11, and `tests/escaped.rs` |
 
 `wipe.rs` exports 500 logins and then looks for their texts in all the memory

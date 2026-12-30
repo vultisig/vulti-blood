@@ -3,7 +3,7 @@
 blood/seal (outside the repo) and runs the differential and fixture tests,
 and Blood's own tests, on each.
 
-    python3 harness-seal/tools/broken.py <scratch dir> [percent of the cases, 2] [names...]
+    python3 harness/seal/tools/broken.py <scratch dir> [percent of the cases, 2] [names...]
 
 `intact` is the unbroken package copied and built the same way: it must
 pass. Exit 1 if it does not, or if a broken copy marked `caught` passes."""
@@ -11,7 +11,7 @@ import os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROOT = os.path.dirname(HERE)
+ROOT = os.path.dirname(os.path.dirname(HERE))
 S, P, R, M = "seal.blood", "pq_share.blood", "rng.blood", "p256_mont.blood"
 
 # name, what is broken, [(file, old, new)]

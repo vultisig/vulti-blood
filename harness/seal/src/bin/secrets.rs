@@ -17,7 +17,7 @@ use sha2::{Digest, Sha256};
 use std::hint::black_box;
 use vs_seal::*;
 
-#[path = "../../../harness-ct/heap.rs"]
+#[path = "../../../ct/heap.rs"]
 mod heap;
 
 const AAD: &[u8] = b"vulti/share/v1";

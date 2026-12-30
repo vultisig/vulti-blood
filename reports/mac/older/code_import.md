@@ -18,7 +18,7 @@ numbers as IPv4 addresses, `f6c5906` shared hosting). What `plan` does with a ro
 
 **Changed.**
 - `seam/code_import.h`, and comments in the port: which rule for which root. The layout is the same, so `bindgen/schema/code_import.toml` is too (`vbgen check`: the same 3 functions).
-- `harness-code_import`: the two rules, cases, the test above. `tests/secrets.rs` compares with totp.rs at 3f6bfc16.
+- `harness/code_import`: the two rules, cases, the test above. `tests/secrets.rs` compares with totp.rs at 3f6bfc16.
 - `vectors/code_import.jsonl`: 1,392 to 1,616 cases. None of the old ones changed.
 - `code_import.blood`: the loop bodies of `read_aegis` and `read_two_fas` are functions of their own (`reports/fork/upstream-0.0.23/code_import-borrow.patch`, from origin/main): Blood 0.0.23 refuses them as they were. Read: the
   same steps in the same order, each code's texts wiped at the end of its turn as before. **Not tried with 0.0.23**, which is not here. Before this the library was byte for byte the old one.
@@ -69,7 +69,7 @@ Lines are the Rust's `code_import.rs` at 3f6bfc16. The Rust wipes by dropping; B
 
 The seam is not in the Rust: a list of codes refused half-way was left there, and is wiped now. The kind and the algorithm are compared where they lie, as in the Rust; the port made a copy.
 
-**The test,** `harness-code_import/tests/wipe_all.rs` with `wipe/all.c`: 22 cases, secrets of 16 and of 40 letters, in every place an export can have one, 60 codes in most, refused calls among them. It finds a copy planted on purpose. The port before: 19 of 44 left something off the stack, on both back ends. Now 0 on both. The older `wipe.rs` saw none of it: it has one code at a time and 32 letters.
+**The test,** `harness/code_import/tests/wipe_all.rs` with `wipe/all.c`: 22 cases, secrets of 16 and of 40 letters, in every place an export can have one, 60 codes in most, refused calls among them. It finds a copy planted on purpose. The port before: 19 of 44 left something off the stack, on both back ends. Now 0 on both. The older `wipe.rs` saw none of it: it has one code at a time and 32 letters.
 
 **Runs, on the port with the wipes** (clang `a51a8be0a53b0e7f`, Blood's own back end `00f28536f7c3cb65`): all harness tests and 1,000,000 cases for each of seeds 1 and 20261226, both back ends, 0 mismatches; every character in lower case, 695,040, clang only; `blood test` 22 of 22; broken copies 28 of 28, 9 of them for wipes. The hashes in the table further up are the port's before this.
 

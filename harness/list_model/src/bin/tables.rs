@@ -30,7 +30,7 @@ fn ranges(name: &str, doc: &str, of: impl Fn(char) -> bool) -> String {
 fn main() {
     let (a, b, c) = char::UNICODE_VERSION;
     let mut s = format!(
-        "// Unicode {a}.{b}.{c}, from Rust's std: written by harness-list_model's\n// `tables` binary, never by hand.\nnamespace list_model.tables\n"
+        "// Unicode {a}.{b}.{c}, from Rust's std: written by harness/list_model's\n// `tables` binary, never by hand.\nnamespace list_model.tables\n"
     );
     let upper: Vec<String> = (0x80..=0x10FFFF)
         .filter_map(char::from_u32)

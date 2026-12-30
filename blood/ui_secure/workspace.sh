@@ -7,7 +7,7 @@ probe_workspace() {
         f=$1/pkg/$p/package.blood
         grep -vE 'test_deps:|name: "tests"' "$f" > "$f.new" && mv "$f.new" "$f"
     done
-    cp -R "$here/probe" "$1/uisec"; cp "$here/../../harness-kit/wipe/vb_scan.h" "$1/uisec/mac/"
+    cp -R "$here/probe" "$1/uisec"; cp "$here/../../harness/kit/wipe/vb_scan.h" "$1/uisec/mac/"
     cp -R "$here/cost" "$1/cost"
     # A toolkit without the secure pieces, to compare with: only the plain half of `cost`.
     if [ ! -f "$1/pkg/ui/secret.blood" ]; then

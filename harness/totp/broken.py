@@ -2,7 +2,7 @@
 """Shows the harness can fail: builds copies of blood/totp with one
 deliberate fault each, outside the repo, and runs the parity tests on them.
 
-    python3 -I harness-totp/broken.py <scratch folder> <workspace> [name...]
+    python3 -I harness/totp/broken.py <scratch folder> <workspace> [name...]
 
 <workspace>: where `cargo test -p vb-totp` works (the repo's root on the Mac
 its Cargo.toml names)."""
@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import sys
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FAULTS = {
     'gf-polynomial': ('((a >> 7) & ONES) * 0x1b)', '((a >> 7) & ONES) * 0x1d)'),
     'gf-seven-bits': ('for bit in 0..8u64 {', 'for bit in 0..7u64 {'),

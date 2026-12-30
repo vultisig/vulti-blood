@@ -47,7 +47,7 @@ what Rust does)
 | `shares_*.blood` | | the copy of `blood/shares` |
 | `seal_*.blood` | | copies of `blood/seal` (seal, rng, xchacha), using the P-256 inside the copy of shares |
 
-`harness-cosign/sync-copies.sh --check` tells a stale copy.
+`harness/cosign/sync-copies.sh --check` tells a stale copy.
 
 **To build on it:** copy `cosign.blood`, turn `cosign.shares.` and
 `cosign.seal.` into your own names for those copies. `EnrollPart` is linear
@@ -68,7 +68,7 @@ needs no vault. No test can be skipped for want of the Blood library: it is
 linked statically (`build.rs`), and the older kit's `VB_REQUIRE_BLOOD` is not
 used.
 
-Differential (`harness-cosign/results/`), first seed:
+Differential (`harness/cosign/results/`), first seed:
 
 | Part | Comparisons |
 |---|---|
@@ -100,7 +100,7 @@ opened. All 10 errors these functions can give came up.
 | epoch of a proof not checked | 1 | tampered 81/6271 |
 | another label on a sealed part | 0 | tampered 431/6271 |
 
-7 of the 14 pass all of Blood's own tests. `harness-cosign/tools/broken.py` makes them.
+7 of the 14 pass all of Blood's own tests. `harness/cosign/tools/broken.py` makes them.
 
 **A fault of the harness, found and mended.** The first full run read its
 slice from the wrong variable, so each of 12 slices ran all the cases: it
@@ -250,10 +250,10 @@ residue and the watching on both.
 ```sh
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 (cd blood/cosign && blood test && blood test --release)
-harness-cosign/build-blood.sh
-harness-cosign/run-full.sh <folder> [seed] [percent]     # about 15 minutes on 4 cores
-python3 -I harness-cosign/tools/broken.py <scratch folder> 0/1
-cd harness-cosign && export CARGO_TARGET_DIR=$PWD/../target/m-cosign
+harness/cosign/build-blood.sh
+harness/cosign/run-full.sh <folder> [seed] [percent]     # about 15 minutes on 4 cores
+python3 -I harness/cosign/tools/broken.py <scratch folder> 0/1
+cd harness/cosign && export CARGO_TARGET_DIR=$PWD/../target/m-cosign
 cargo build --offline --release --bins
 $CARGO_TARGET_DIR/release/bench
 $CARGO_TARGET_DIR/release/secrets residue

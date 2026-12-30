@@ -7,7 +7,7 @@ The old port against the core, on what its five exports could say (27,419 and 27
 | texts | view | site | files | text |
 |---|---|---|---|---|
 | usual | 3 of 17,431 | 0 of 2,440 | 0 of 5,054 | 0 of 2,494 |
-| nasty (`harness-list-rust`'s) | 52 of 17,404 | 0 of 2,545 | 0 of 5,010 | 6 of 2,529 |
+| nasty (`harness/list-rust`'s) | 52 of 17,404 | 0 of 2,545 | 0 of 5,010 | 6 of 2,529 |
 
 | point | input | old port | Rust |
 |---|---|---|---|
@@ -43,9 +43,9 @@ clang `ceabb3d3…6c77dd`, built-in `937b96b5…04be68` (sha256, first and last 
 - Removed tests, by name: `blood_matches_the_rule_on_random_cases`, `blood_matches_the_rule_on_five_thousand_entries`, `vectors`, `labels_with_a_sigma_are_the_cores`,
   `the_examples_in_differences_md` (held to the old rule: the core itself is the reference in their successors); `blood_answers_as_the_apps_where_they_agree`,
   `every_character_as_the_apps_where_they_agree`, `folders_alike_but_for_case_as_the_apps_where_they_agree`, `apps_depart_from_the_rule_only_as_documented`,
-  `what_changed_since_the_first_rule` (compared with the apps or the first rule: nothing does that now but `harness-list-rust`, which needs a Mac).
+  `what_changed_since_the_first_rule` (compared with the apps or the first rule: nothing does that now but `harness/list-rust`, which needs a Mac).
 - Removed too: the programs `agree` and `differences` that held the port to the apps or to the old rule. The core differs from them on purpose, as `reports/alignment/list.md` has it. `vectors/list_model.before.bin` is left; nothing reads it.
-- `harness-list-rust` still compares the apps with the core. It compiles; `threeway`, `big`, `letters` were **not run**: they need the Swift runner, so a Mac.
+- `harness/list-rust` still compares the apps with the core. It compiles; `threeway`, `big`, `letters` were **not run**: they need the Swift runner, so a Mac.
 - `used` is compared with `rule.rs`, not with the apps.
 
 ## Beside the port

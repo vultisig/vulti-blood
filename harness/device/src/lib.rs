@@ -1,6 +1,6 @@
 //! The harness for `device` (seam/device.h): the Rust reference, its C
 //! exports and the cases. What runs them is vc-kit's; the entries are
-//! harness-merge's, made more like what a package is cut from.
+//! harness/merge's, made more like what a package is cut from.
 
 use p256::elliptic_curve::sec1::ToSec1Point;
 use vb_kit::{Frame, Reader, Rng};
@@ -150,7 +150,7 @@ fn an_item(r: &mut Rng) -> Item {
     it
 }
 
-/// An entry of harness-merge's, with the parts a package looks at more often.
+/// An entry of harness/merge's, with the parts a package looks at more often.
 fn an_entry(r: &mut Rng) -> Entry {
     let id = *r.pick(&["a", "b", "c", "d", ""]);
     let mut e: Entry = serde_json::from_value(serde_json::to_value(entry(r, id)).unwrap()).unwrap();

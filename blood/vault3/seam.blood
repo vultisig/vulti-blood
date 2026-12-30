@@ -1,5 +1,5 @@
 // EXPERIMENT, not shipped: this package as C functions, for the differential
-// harness (../../harness-vault3) and nothing else.
+// harness (../../harness/vault3) and nothing else.
 //
 // Every function gives the count of bytes it wrote into `out`, or a code
 // below zero. A trap gives 0 (and blood_last_trap_code() says which).

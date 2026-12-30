@@ -1,4 +1,4 @@
-// A COPY of blood/mlkem/field.blood (harness-vault3/sync-copies.sh): edit there.
+// A COPY of blood/mlkem/field.blood (harness/vault3/sync-copies.sh): edit there.
 // Arithmetic modulo q = 3329 and the number-theoretic transform.
 //
 // Constant time: every function here is straight-line integer arithmetic on

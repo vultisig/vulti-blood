@@ -4,10 +4,10 @@ use std::path::PathBuf;
 
 fn main() {
     let dir = std::env::var("VR_BLOOD_LIB_DIR").map(PathBuf::from).unwrap_or_else(|_| {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/m-sshroot/blood")
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/m-sshroot/blood")
     });
     let lib = dir.join("libvr_sshroot.a");
-    assert!(lib.exists(), "{} is missing: run harness-sshroot/build-blood.sh first", lib.display());
+    assert!(lib.exists(), "{} is missing: run harness/sshroot/build-blood.sh first", lib.display());
     println!("cargo:rustc-link-search=native={}", dir.display());
     println!("cargo:rustc-link-lib=static=vr_sshroot");
     println!("cargo:rerun-if-changed={}", lib.display());

@@ -8,4 +8,4 @@ publish = false
 
 [dependencies]
 psl = "=2.1.265"
-vb-kit = { path = "../harness-kit" }
+vb-kit = { path = "../kit" }

@@ -12,6 +12,6 @@ crate-type = ["lib", "cdylib"]
 # No vulti-core here: what this module compares against is private in it,
 # so src/reference/ holds a copy of the files (PORTING.md, "The reference").
 [dependencies]
-vb-kit = { path = "../harness-kit" }
+vb-kit = { path = "../kit" }
 # What reference/hidden/conv.rs wipes with.
 zeroize = "1"

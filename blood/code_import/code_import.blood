@@ -1,6 +1,6 @@
 // Importing one-time codes from authenticator apps (docs/APP-UI.md
 // "Importing one-time codes"). A port of vulti-core's code_import.rs (see
-// ../../harness-code_import/Cargo.toml for the commit), kept in its order and
+// ../../harness/code_import/Cargo.toml for the commit), kept in its order and
 // its words:
 //
 // * Google Authenticator's transfer codes: one or more QR codes of

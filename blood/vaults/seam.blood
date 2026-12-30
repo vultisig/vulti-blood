@@ -1,6 +1,6 @@
 // The seam (../../seam/vaults.h): the operations of `vaults` as C functions.
 // The glue between the port (vaults.blood) and whatever calls it; the Rust
-// side's twin is harness-vaults/src/lib.rs.
+// side's twin is harness/vaults/src/lib.rs.
 namespace vaults.seam
 
 const NONE: i32 = -1

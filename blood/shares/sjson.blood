@@ -1,4 +1,4 @@
-// A COPY of blood/sjson/sjson.blood (harness-shares/sync-copies.sh): edit there.
+// A COPY of blood/sjson/sjson.blood (harness/shares/sync-copies.sh): edit there.
 // A JSON reader for documents with secrets in them. `std.json.Doc` unescapes
 // a text into a buffer of its own that it frees unwiped, and nothing outside
 // std can reach it. This one never holds a text: a document is a list of

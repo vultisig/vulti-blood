@@ -1,7 +1,7 @@
 // The seam (../../seam/device.h): the operations of `device` as C functions,
 // entries in and out as the JSON Vulti stores them in. The glue between the
 // port (device.blood) and whatever calls it; the Rust side's twin is
-// harness-device/src/lib.rs.
+// harness/device/src/lib.rs.
 namespace device.seam
 
 const NONE: i32 = -1

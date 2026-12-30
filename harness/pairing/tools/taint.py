@@ -3,7 +3,7 @@
 operation, the secrets marked undefined, and lists each place where a branch
 or an address depended on one: the function, its offset, and its callers.
 
-    python3 harness-pairing/tools/taint.py <secrets binary> [blood|rust|both] [operations...]"""
+    python3 harness/pairing/tools/taint.py <secrets binary> [blood|rust|both] [operations...]"""
 import bisect, os, re, subprocess, sys, tempfile, time, types
 from concurrent.futures import ThreadPoolExecutor
 

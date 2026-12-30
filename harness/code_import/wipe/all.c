@@ -1,5 +1,5 @@
 /* For ../tests/wipe_all.rs: files of many codes, links and vaults with a made-up
- * secret wherever one can stand, through the calls of ../../seam/code_import.h,
+ * secret wherever one can stand, through the calls of ../../../seam/code_import.h,
  * each case in a run of its own; then this program wipes its buffers and looks
  * through all the memory it can write. argv: the library; the case, or "control"
  * (one copy left on purpose); the letters in the secret, 16 (such a text lies in

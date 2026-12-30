@@ -1,6 +1,6 @@
 // The rules of the desktop tools, a test for each: every one fails when its rule
 // is taken out. The vault and the core's rules of sites are made up here; the
-// real ones are behind the harness (harness-agent-blood).
+// real ones are behind the harness (harness/agent-blood).
 namespace agent.desk
 
 struct Kin { id: str, host: str, password: str }

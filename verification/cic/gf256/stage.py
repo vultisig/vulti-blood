@@ -47,7 +47,7 @@ shutil.copyfile(here / "package.blood", package / "package.blood")
 for name in ("proofs", "specs"):
     shutil.copytree(here / name, package / name, dirs_exist_ok=True)
 
-if f'rev = "{PIN}"' not in (root / "harness-totp/Cargo.toml").read_text():
+if f'rev = "{PIN}"' not in (root / "harness/totp/Cargo.toml").read_text():
     raise ValueError("TOTP harness pin changed")
 repo = Path(os.environ.get("VULTI_RUST", Path.home() / "Dev/Vulti/vulti"))
 source = subprocess.check_output(["git", "-C", repo, "show", f"{PIN}:{PATH}"])

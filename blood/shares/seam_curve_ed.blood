@@ -1,7 +1,7 @@
-// A COPY of blood/shares/seam_curve_p384.blood (harness-shares/sync-copies.sh): edit there.
+// A COPY of blood/shares/seam_curve_p384.blood (harness/shares/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped: the part of seam.blood each curve has its own of.
 // THE SOURCE is seam_curve_p384.blood; the other two are made by
-// harness-shares/sync-copies.sh.
+// harness/shares/sync-copies.sh.
 namespace shares.seamed
 
 const TOO_SMALL: i64 = -2

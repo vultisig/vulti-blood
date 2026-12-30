@@ -5,7 +5,7 @@
 //! library asks (seam/helpers_ssh.h).
 #[cfg(not(blood_ssh))]
 fn main() {
-    panic!("built without the Blood library: harness-helpers/build.sh");
+    panic!("built without the Blood library: harness/helpers/build.sh");
 }
 #[cfg(blood_ssh)]
 fn main() {
@@ -284,7 +284,7 @@ mod run {
 
     #[cfg(not(ssh_bench))]
     fn speed() {
-        panic!("built without the loops: harness-helpers/bench-ssh.sh");
+        panic!("built without the loops: harness/helpers/bench-ssh.sh");
     }
 
     /// Each function beside vulti-core's, in turn: 61 runs of about a
@@ -644,7 +644,7 @@ mod run {
     }
 
     /// The cases with keys that never change, and what vulti-core says of each:
-    /// ../vectors/helpers_ssh.json, for a harness without vulti-core.
+    /// ../../vectors/helpers_ssh.json, for a harness without vulti-core.
     fn vectors(write: bool) -> Count {
         let path = vb_kit::repo_root().join("vectors/helpers_ssh.json");
         let hex = |b: &[u8]| b.iter().map(|b| format!("{b:02x}")).collect::<String>();

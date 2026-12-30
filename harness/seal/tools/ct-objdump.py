@@ -3,8 +3,8 @@
 # lists the same three things in the same functions; only the reading of the
 # disassembly and the instruction names differ.
 #   objdump -dr --no-show-raw-insn -M intel target/m-seal/blood/libvs_seal.a > dis.txt
-#   python3 harness-seal/tools/ct-objdump.py dis.txt            counts per function
-#   python3 harness-seal/tools/ct-objdump.py dis.txt times eval each branch, division
+#   python3 harness/seal/tools/ct-objdump.py dis.txt            counts per function
+#   python3 harness/seal/tools/ct-objdump.py dis.txt times eval each branch, division
 #                                                               and indexed load or store listed
 import re, sys, collections
 fn = None

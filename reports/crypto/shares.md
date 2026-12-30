@@ -6,7 +6,7 @@ follows is the design as it was written before, kept as it is.**
 ## HANDOFF (work in progress)
 
 **State: nothing is written. Only reading and design were done before the
-wind-down.** There is no `blood/shares/`, no `harness-shares/`, no test, no
+wind-down.** There is no `blood/shares/`, no `harness/shares/`, no test, no
 number. Everything below is a plan, from reading the sources; none of it was
 compiled or run.
 
@@ -28,7 +28,7 @@ constant-time review, the speed table.
 Reference: `crates/vulti-core/src/{group,rng,sharing,error}.rs` of Vulti's
 branch `align-core` (read in a local worktree of the Vulti repository).
 Primitives: `blood/p256`, `blood/p384`, `blood/frost`, `blood/seal` (in
-progress, another agent's) and `harness-seal/` in this repository.
+progress, another agent's) and `harness/seal/` in this repository.
 
 1. **The cycle with `vault.rs` is not real for these three files.**
    `sharing.rs` names `crate::vault`, `crate::frost` and `crate::pq_share`
@@ -74,7 +74,7 @@ abstraction is by namespace and generated copies, as `blood/p384` is of
 | Namespace | What | How made |
 |---|---|---|
 | `shares` | `Error`, `DeviceId` helpers (`check_ids`), the service `Vc` (random bytes, as `blood/seal/rng.blood`), `rng.blood` | written once |
-| `shares.p256`, `shares.p384` | copies of `blood/p256/{mont,params,point}.blood`, `blood/p384/{mont,params,point}.blood` | a `sync-copies.sh` like `harness-seal/sync-copies.sh` |
+| `shares.p256`, `shares.p384` | copies of `blood/p256/{mont,params,point}.blood`, `blood/p384/{mont,params,point}.blood` | a `sync-copies.sh` like `harness/seal/sync-copies.sh` |
 | `shares.frost.field`, `.scalar`, `.edwards` | copies of `blood/frost/{field,scalar,edwards}.blood` | same script, `frost.` to `shares.frost.` |
 | `shares.c256`, `shares.c384` | the `VaultCurve` of each NIST curve: `Scalar`, `Point`, `Public`, `public`, `point`, `encode`, `decode`, `hash_to_scalar`, `Scalar.random` | one template, the second made by substitution (p256 to p384, 4 to 6 limbs, 32 to 48 bytes, 33 to 49, SHA-256 to SHA-384) |
 | `shares.ced` | the same interface on Ed25519 (`EdPublic`: canonical, not the identity, torsion free) | written by hand |
@@ -143,7 +143,7 @@ whether Blood can express the recursive type was not tried.
    write `ced`.
 3. The sharing template and its three copies; port the Rust tests
    (`tests/flow.rs`, `tests/curve_p384.rs`, `tests/frost.rs` in vulti-core).
-4. `harness-shares/` modelled on `harness-seal/` (own `[workspace]`, own
+4. `harness/shares/` modelled on `harness/seal/` (own `[workspace]`, own
    copy of align-core's `Cargo.lock`, `cargo --offline`, build output in
    `target/m-shares`), added to `exclude` in the root `Cargo.toml`.
 5. Differential runs the task asks for: 50,000 dealings per curve; 50,000
@@ -166,7 +166,7 @@ None exist.
 
 None yet. The toolchain setting used here is
 `PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1`
-(Blood 0.0.22, `BLOOD_VERSION`), and `harness-seal/build-blood.sh` shows the
+(Blood 0.0.22, `BLOOD_VERSION`), and `harness/seal/build-blood.sh` shows the
 build line to copy.
 
 ### Scratch files

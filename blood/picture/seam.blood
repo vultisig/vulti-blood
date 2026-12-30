@@ -1,7 +1,7 @@
 // The seam (../../seam/picture.h): each ported operation as a C function,
 // images and float arrays framed in the caller's buffers. The glue between
 // the port and whatever calls it; the Rust side's twin is
-// harness-picture/src/seam_c.rs.
+// harness/picture/src/seam_c.rs.
 //
 // Every export provides the task pool and the C library itself: a library
 // has no `main` to do it.

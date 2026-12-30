@@ -39,10 +39,10 @@ ready, and no cryptographer has read it.
 |---|---|
 | `blood/actlog`, written | `activity.blood` (1066), `backup.blood` (466), `seam.blood` (514), `error.blood` (16) |
 | `blood/actlog`, tests | `activity_tests.blood` (289), `backup_tests.blood` (181) |
-| `harness-actlog` | both sides, the tests, `broken.py`, `tools/{ct,taint}.py`, the bench, about 2,500 lines |
-| `harness-actlog/results` | `differential-full.txt`: the output of the final runs |
+| `harness/actlog` | both sides, the tests, `broken.py`, `tools/{ct,taint}.py`, the bench, about 2,500 lines |
+| `harness/actlog/results` | `differential-full.txt`: the output of the final runs |
 
-Copies (`harness-actlog/sync-copies.sh`; `--check` compares, and the build
+Copies (`harness/actlog/sync-copies.sh`; `--check` compares, and the build
 runs it): `sjson` from `blood/sjson` (`5ef0227`), `entry` from `blood/merge`
 (`a1c96fa`), `text` and `casing` from `blood/item` (`4549046`, `fb6745d`), `sites`
 from `blood/quick` (`3a6ade5`), `p384_{mont,params,point}` from `blood/p384`
@@ -69,7 +69,7 @@ by the harness (a change from the first design).
 ## Against the Rust
 
 Every case comes from a seed and its number alone, and replays from them
-(`harness-actlog/src/run.rs`). Two seeds, the same counts each:
+(`harness/actlog/src/run.rs`). Two seeds, the same counts each:
 
 | Test | Cases a seed | Comparisons, both seeds | Mismatches | What |
 |---|---|---|---|---|
@@ -107,7 +107,7 @@ How the private steps are done without touching the Rust:
 - One in the harness: comparing the decoy's log after a reconcile, where two
   versions dated the same are settled by hash. It now compares the logs' bytes.
 
-**Can the harness fail?** `harness-actlog/broken.py` builds deliberately broken
+**Can the harness fail?** `harness/actlog/broken.py` builds deliberately broken
 copies outside the repo and runs the test that should catch each, at 5 % of
 the counts:
 
@@ -174,7 +174,7 @@ generators' ranges, more than one thread in one call.
 
 ## Constant time (x86-64 machine code, `objdump`)
 
-Read with `harness-actlog/tools/ct.py`, which lists each conditional branch
+Read with `harness/actlog/tools/ct.py`, which lists each conditional branch
 with its comparison, division, indexed access and call; a person decides what
 is secret. Secrets here: the logins' passwords (`mark`), the filler seed
 (`set_decoy_with`), the key of the copies' ids (`copy_tag`, `copy_id`,
@@ -231,7 +231,7 @@ One thread, a shared cloud machine (Intel Xeon 2.30 GHz, 4 cores), load 1 to
 1.7, nothing else of mine running. Blood and Rust alternate, 31 of each; the
 ratio is the median of the 31. Three such runs: the middle one, and the range.
 
-`harness-actlog/src/bin/bench.rs` compiles the core's own `activity.rs` and
+`harness/actlog/src/bin/bench.rs` compiles the core's own `activity.rs` and
 `backup.rs` as they are, with stand-ins for what Blood leaves to its caller (no
 seal, no key derived, no reconcile), so both sides do the same work. Inputs are
 read once, outside the loop: eight sets of them, one a round in turn. The ratios
@@ -289,7 +289,7 @@ same loop on Rust's side, they come out as in the table.
 each one's SHA-256): built-in LLVM `a65964140bc9d12c`, clang 18.1.3 (`BLOOD_RELEASE_CC=clang`)
 `4048dbaebc1b892c`; with the bench's loops, for the timing alone, `12fb3e2f81071d0f` and
 `046e6fbdefd97aa8`. The loops are not in the checked libraries any more
-(`harness-actlog/bench/bench.blood`).
+(`harness/actlog/bench/bench.blood`).
 
 **The final run**, on the copies above: both seeds, 4,952,190 comparisons, 0
 mismatches; clang, one seed, 2,476,151, 0 mismatches; both pins; 35 of 35 broken copies
@@ -310,11 +310,11 @@ what a program links of it was not measured.
 ```
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 (cd blood/actlog && blood check && blood test)
-harness-actlog/build-blood.sh
-cd harness-actlog
+harness/actlog/build-blood.sh
+cd harness/actlog
 cargo test --profile diff -- --nocapture --test-threads=1          # VA_SEED, VA_PERCENT, VA_FIRST, VA_CASES
 python3 -I broken.py <scratch folder outside the repo>
-VA_BENCH=1 ../harness-actlog/build-blood.sh     # the library with the bench's loops, apart
+VA_BENCH=1 ../harness/actlog/build-blood.sh     # the library with the bench's loops, apart
 VA_BLOOD_LIB_DIR=$PWD/../target/m-actlog/blood-bench cargo run --release --features bench --bin bench
 objdump -dr --no-show-raw-insn ../target/m-actlog/blood/libva_actlog.a > dis.txt
 python3 -I tools/ct.py dis.txt mark copy_tag

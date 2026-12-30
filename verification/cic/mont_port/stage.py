@@ -12,7 +12,7 @@ import mldsa
 rust=mldsa.load(root)
 crate='libcrux-ml-dsa-0.0.12'
 cargo=Path(os.environ.get('CARGO_HOME',Path.home()/'.cargo'))
-dep,=[p for p in tomllib.loads((root/'harness-mldsa/Cargo.lock').read_text())['package'] if p['name']=='libcrux-ml-dsa']
+dep,=[p for p in tomllib.loads((root/'harness/mldsa/Cargo.lock').read_text())['package'] if p['name']=='libcrux-ml-dsa']
 archive=next(p for p in (cargo/'registry/cache').glob('*/'+crate+'.crate') if sha256(p.read_bytes()).hexdigest()==dep['checksum'])
 with tarfile.open(archive) as f:
     traits=f.extractfile(crate+'/src/simd/traits.rs').read().decode()

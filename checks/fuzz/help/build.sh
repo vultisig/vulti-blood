@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the helpers' fuzzer: checks/fuzz/help/build.sh -> target/fuzz/help. Blood 0.0.22. harness-helpers
+# Builds the helpers' fuzzer: checks/fuzz/help/build.sh -> target/fuzz/help. Blood 0.0.22. harness/helpers
 # names vultisig/vulti by a path of the Mac: here it is taken from where it is published, read only.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../../.." && pwd); out=${FZ_OUT:-$root/target/fuzz}

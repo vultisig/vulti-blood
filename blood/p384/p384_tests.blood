@@ -1,6 +1,6 @@
 // Known answers and edges. The published vectors are in vectors_tests.blood,
 // generated from the vector files of the cached crate sources by
-// harness-p384/gen-vectors.py; the helpers they call are here. Nothing in
+// harness/p384/gen-vectors.py; the helpers they call are here. Nothing in
 // this file is a vector typed from memory: where a value is written out, the
 // harness checks the same value against the Rust crate (tests/vectors.rs).
 namespace p384.tests

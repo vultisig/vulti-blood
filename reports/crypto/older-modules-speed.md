@@ -15,8 +15,8 @@ while timing. **Nothing was run on a Mac.**
   two builds. "clang" is `--emit cdylib`, which on Linux is always compiled by
   clang 18.1.3 with thin LTO. "Built-in" is Blood's own LLVM, which only
   `--emit staticlib` uses, linked into a shared library (`scripts/builtin-lib.sh`).
-- `harness-<module>/src/bin/<module>-speed.rs` and
-  `harness-<module>/bench/bench.blood`: each operation in a small loop of its
+- `harness/<module>/src/bin/<module>-speed.rs` and
+  `harness/<module>/bench/bench.blood`: each operation in a small loop of its
   own on both sides, on inputs read once, each side timing its own loop. The
   Blood loops are in a library of their own (`scripts/bench-lib.sh`), so the one
   that is checked does not have them.
@@ -53,7 +53,7 @@ the bench's loops beside them):
 | picture_key | `0759749c96128908` | `e0748b0b4ab70d7c` |
 | picture_gallery | `17dafbfb2d99474f` | `6570beec626855e6` |
 
-Broken copies: `scripts/broken.py` with `harness-<module>/broken.txt`, on the clang
+Broken copies: `scripts/broken.py` with `harness/<module>/broken.txt`, on the clang
 build only.
 
 ```
@@ -66,7 +66,7 @@ VB_BACK_END=builtin scripts/bench-lib.sh health /tmp/b-builtin
 scripts/broken.py health /tmp/broken <the built test programs>
 ```
 
-**Two commits of Vulti that `harness-agent-blood` and `harness-agent-tools` pin
+**Two commits of Vulti that `harness/agent-blood` and `harness/agent-tools` pin
 (`7d46538e`, `c21eef67`) cannot be fetched from GitHub any more**, so cargo could
 not resolve the workspace here. I built the harnesses in a workspace of links
 without those two; the crates' versions are those of `Cargo.lock`.
@@ -422,7 +422,7 @@ it, the harness could not have; `blood_reads_written_and_damaged_codes` can.
 **Rerun after the last change:** 24,012,532 comparisons over two seeds, 0
 mismatches; on the built-in back end one seed, 12,006,266, 0 mismatches; the vectors (2,068, in
 each run); the two memory checks; 23 of 23 broken copies caught (the 8 of
-`harness-totp/broken.py` are among them); 39 Blood tests. One test is new: every character of a
+`harness/totp/broken.py` are among them); 39 Blood tests. One test is new: every character of a
 link's start changed to every other of ASCII, in both cases, and links cut short.
 
 **Copies elsewhere** to resync: `totp.blood`, `totp_json.blood`, `text.blood` in `vault`.
@@ -431,7 +431,7 @@ link's start changed to every other of ASCII, in both cases, and links cut short
 
 **Nothing is over 1.00 with clang.** On the built-in back end `of_devices` with
 logins is at 1.12 to 1.14, and was at 0.87 to 0.89: the loop without a branch gains from
-clang's vector code (0.93 to 0.59) and loses without it. The Rust is Vulti's own code as `harness-behind/src/reference`
+clang's vector code (0.93 to 0.59) and loses without it. The Rust is Vulti's own code as `harness/behind/src/reference`
 has it. `written_over` 1.20 to 1.44 is 0.51 to 0.81, a vault with nothing but its
 devices' records 1.52 is 0.57.
 

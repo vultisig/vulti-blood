@@ -137,7 +137,7 @@ has no branch. (Some helpers called by `invert` are refused in all three copies 
 unmarked functions, and carry flags in `if`.)
 
 What does catch it is the machine code of the build that ships: count the conditional jumps
-(harness-ct's static listing found this one), or memcheck with the secret marked undefined. Nothing in the fork does that by
+(harness/ct's static listing found this one), or memcheck with the secret marked undefined. Nothing in the fork does that by
 itself. `emit-ir` gives the listing to read. It is LLVM's choice, so a check in Blood's own
 passes cannot see it.
 

@@ -1,6 +1,6 @@
 # Pairing and threshold unlock against Vulti Rust
 
-The [pairing harness](../../../harness-pairing/Cargo.toml) and [unlock harness](../../../harness-unlock/Cargo.toml) both target Vulti Rust [3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8](https://github.com/vultisig/vulti/tree/3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8/crates/vulti-core/src). The suite checks pairing and threshold-unlock decisions against that revision. It covers **33 total contracts, 224 verification conditions and 19 additional theorems**.
+The [pairing harness](../../../harness/pairing/Cargo.toml) and [unlock harness](../../../harness/unlock/Cargo.toml) both target Vulti Rust [3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8](https://github.com/vultisig/vulti/tree/3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8/crates/vulti-core/src). The suite checks pairing and threshold-unlock decisions against that revision. It covers **33 total contracts, 224 verification conditions and 19 additional theorems**.
 
 [Staging](stage.py) checks the hashes of eight Blood files and the revision in both harnesses. [Source audit](audit.py) reads four original files at that Git revision and compares their hashes and 31 selected declarations with [rust.json](rust.json). The stager extracts purpose arms, key assignments, numeric constants, frame boundaries and the code modulus. It checks relevant calls and guards in source order. [Scalar projections](projections.blood) express their observable results. The translation is manually reviewed and outside the kernel.
 

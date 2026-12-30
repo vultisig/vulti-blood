@@ -7,7 +7,7 @@ here=Path(__file__).resolve().parent
 root=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else here.parents[2]
 repo=Path(os.environ.get('VULTI_RUST',Path.home()/'Dev/Vulti/vulti'))
 rev='3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8'
-if rev not in (root/'harness-emergency/Cargo.toml').read_text(): raise ValueError('wrong revision')
+if rev not in (root/'harness/emergency/Cargo.toml').read_text(): raise ValueError('wrong revision')
 pins={p:h for h,p in (row.split() for row in (here/'sources.sha256').read_text().splitlines())}
 rust='crates/vulti-core/src/emergency.rs'
 blood='blood/emergency/emergency.blood'

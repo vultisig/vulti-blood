@@ -3,16 +3,16 @@
 # and blood/pqid (with its ML-DSA) as COPIES in namespaces of its own (Blood
 # takes no path out of a package): edit the sources there, then run this.
 #
-#   harness-vault3/sync-copies.sh           write the copies
-#   harness-vault3/sync-copies.sh --check   say which differ, and fail
+#   harness/vault3/sync-copies.sh           write the copies
+#   harness/vault3/sync-copies.sh --check   say which differ, and fail
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 check=${1:-}
 bad=0
 copy() {
     # $1 source, $2 copy, then sed arguments
     src=$1; dst=blood/vault3/$2; shift 2
-    { echo "// A COPY of $src (harness-vault3/sync-copies.sh): edit there."
+    { echo "// A COPY of $src (harness/vault3/sync-copies.sh): edit there."
       sed "$@" "$src"; } > "$dst.new"
     if [ "$check" = --check ]; then
         cmp -s "$dst.new" "$dst" || { echo "sync-copies: $dst is not a copy of $src" >&2; bad=1; }

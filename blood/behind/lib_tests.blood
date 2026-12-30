@@ -1,5 +1,5 @@
 // What lib.blood takes from lib.rs, read as Rust and serde_json read it.
-// (Checked against the Rust itself by harness-behind.)
+// (Checked against the Rust itself by harness/behind.)
 namespace behind
 
 test "a device record's id" {

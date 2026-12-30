@@ -53,7 +53,7 @@ built-in `84b2676afbf0d019c0848927e4e7a4a23bfd617ea4ccc8d2cb8ccd79ef6ee2e7`, cla
   `vs_reshare_part` and `reshare_part` were marked too; marked, nothing was
   left. `random_scalar` must keep its mark: without it a whole polynomial
   coefficient stays after `deal` and `reshare_part`. The list is
-  `harness-passkey/scrub/mark_seal.py` (the passkey session's); stock
+  `harness/passkey/scrub/mark_seal.py` (the passkey session's); stock
   0.0.22 does not know `@scrub`, so the port itself carries no marks.
   **Done.**
 
@@ -175,7 +175,7 @@ that is a change of representation, left to the owner.
 
 ## Broken copies: the harness can fail
 
-`harness-seal/tools/broken.py` copies the package out of the repo, makes one change, builds it, and runs 2% of the differential cases (11,500), the fixtures and Blood's own tests. Raw: `harness-seal/results/broken-linux-x86_64.txt`. A case can count a mismatch without a comparison (the number of random bytes taken), so mismatches may exceed comparisons.
+`harness/seal/tools/broken.py` copies the package out of the repo, makes one change, builds it, and runs 2% of the differential cases (11,500), the fixtures and Blood's own tests. Raw: `harness/seal/results/broken-linux-x86_64.txt`. A case can count a mismatch without a comparison (the number of random bytes taken), so mismatches may exceed comparisons.
 
 | copy | what is broken | mismatches | differential tests failed, of 10 | fixtures failed, of 4 | Blood's tests failed, of 16 |
 |---|---|---|---|---|---|
@@ -202,7 +202,7 @@ Two copies pass all of Blood's own tests; only the comparison with Rust catches 
 
 Two methods, on the release library.
 
-**Reading the code.** `harness-seal/tools/ct-objdump.py` is `ct.py` for objdump: the same three counts (conditional branches, divisions, loads and stores with an index register) in the same functions. Raw: `harness-seal/results/ct-linux-x86_64.txt`. There is no division. These functions were read, and each conditional branch in them traced to what it tests:
+**Reading the code.** `harness/seal/tools/ct-objdump.py` is `ct.py` for objdump: the same three counts (conditional branches, divisions, loads and stores with an index register) in the same functions. Raw: `harness/seal/results/ct-linux-x86_64.txt`. There is no division. These functions were read, and each conditional branch in them traced to what it tests:
 
 | function | instructions | branches | on what |
 |---|---|---|---|
@@ -222,7 +222,7 @@ Two methods, on the release library.
 
 The table of sixteen multiples is read in full with masks (`times`, one loop of 16). The indexed loads and stores are by loop counter.
 
-**Watching it run.** `harness-seal/src/bin/secrets.rs` marks the secret inputs as undefined for valgrind's memcheck, which then reports every branch on, and every address made from, anything computed from them, `std.crypto` included. 12 operations, the ones with a cipher at plaintext lengths 0, 32, 200, 1,024 and 5,000: 32 runs. In Blood it reports 8 places and no address (raw: `harness-seal/results/taint-linux-x86_64.txt`):
+**Watching it run.** `harness/seal/src/bin/secrets.rs` marks the secret inputs as undefined for valgrind's memcheck, which then reports every branch on, and every address made from, anything computed from them, `std.crypto` included. 12 operations, the ones with a cipher at plaintext lengths 0, 32, 200, 1,024 and 5,000: 32 runs. In Blood it reports 8 places and no address (raw: `harness/seal/results/taint-linux-x86_64.txt`):
 
 | place | what is tested | why it may be seen |
 |---|---|---|
@@ -233,7 +233,7 @@ The table of sixteen multiples is read in full with masks (`times`, one loop of 
 | `std.crypto` `chacha20_poly1305_open_into` +0x124 | the tag is right, all 16 bytes at once | the answer; in `open_with_x` it is the parity bit |
 | `PublicKey.from_bytes` +0x2c, +0x320 | the form byte (02, 03, 04 or 05) | only when the harness passes the shared point as bytes |
 
-**That check can fail.** `harness-seal/tools/leaky.py` builds copies that give right answers (Blood's 14 tests pass) but leak. Raw: `harness-seal/results/leaky-linux-x86_64.txt`.
+**That check can fail.** `harness/seal/tools/leaky.py` builds copies that give right answers (Blood's 14 tests pass) but leak. Raw: `harness/seal/results/leaky-linux-x86_64.txt`.
 
 | copy | places reported for `seal` and `open_with_secret` |
 |---|---|
@@ -270,7 +270,7 @@ From the machine code:
 | the 33 bytes in `open_with_x`, the device's x in `open_with_device` | the running point and the affine result inside `times` |
 | all of `out` on a failed open | |
 
-**Checked by looking at the stack.** `secrets residue` fills 256 KB of stack with a pattern, runs one operation, and searches it for the secrets. Whole 32-byte copies / 8-byte words found (controls: a scalar left there is found, a wiped one is not). Raw: `harness-seal/results/residue-linux-x86_64.txt`.
+**Checked by looking at the stack.** `secrets residue` fills 256 KB of stack with a pattern, runs one operation, and searches it for the secrets. Whole 32-byte copies / 8-byte words found (controls: a scalar left there is found, a wiped one is not). Raw: `harness/seal/results/residue-linux-x86_64.txt`.
 
 | operation | secret | Blood: whole copies / words | Rust: whole copies / words |
 |---|---|---|---|
@@ -320,7 +320,7 @@ Nothing was changed in the port for this: a source that happens to compile well 
 
 ## Speed against Rust
 
-Shared cloud machine (Xeon, 4 virtual cores), load 3.97 at the start, release, Rust with LTO, 41 batches of each side in turns, three runs. Times are the median of the first run; ratios are the range over the runs, fastest and median. Raw: `harness-seal/results/bench-linux-x86_64.txt`.
+Shared cloud machine (Xeon, 4 virtual cores), load 3.97 at the start, release, Rust with LTO, 41 batches of each side in turns, three runs. Times are the median of the first run; ratios are the range over the runs, fastest and median. Raw: `harness/seal/results/bench-linux-x86_64.txt`.
 
 | operation | Rust | Blood | Blood / Rust now | before |
 |---|---|---|---|---|
@@ -361,8 +361,8 @@ After the last change everything was run again: both seeds, the fixtures, all br
 ## Rerun on Linux
 
 ```
-harness-seal/build-blood.sh
-cd harness-seal && export CARGO_TARGET_DIR=../target/m-seal
+harness/seal/build-blood.sh
+cd harness/seal && export CARGO_TARGET_DIR=../target/m-seal
 cargo test --offline --release --no-run                                  # names the two test binaries
 python3 tools/split.py <differential binary> <vectors binary>            # all cases, 4 at a time: under 3 minutes
 python3 tools/broken.py <scratch dir>
@@ -382,7 +382,7 @@ What the session that wrote the port did and reported there. Its numbers are its
 
 - **The port**: `blood/seal/` holds `seal.rs` (all five public functions), `pq_share.rs` (all public functions and `Poly`), the part of `rng.rs` they use (`Scalar::random`: 32 bytes at a time, rejection, never reduction, zero accepted), and share.rs's `open_with_key` as `open_with_device`. No new primitive was written.
 - **Blood tests**: 14 tests pass, in the dev build and in `--release` (`ok listed=0 picked=14 executed=14 passed=14 failed=0`). They include pq_share.rs's own unit test, the pinned seal of `hash_pins.rs` reproduced byte for byte, and `known_answers.json` `sealed1` opened three ways.
-- **Differential against the real vulti-core modules**: 10 tests, 0 mismatches, one full run (406 s). The raw output is `harness-seal/results/differential-full.txt`.
+- **Differential against the real vulti-core modules**: 10 tests, 0 mismatches, one full run (406 s). The raw output is `harness/seal/results/differential-full.txt`.
 
 | test | cases | comparisons | mismatches |
 |---|---|---|---|
@@ -417,17 +417,17 @@ What the session that wrote the port did and reported there. Its numbers are its
 | blood/seal/seal_tests.blood | 434 | 14 tests and their test-only layers |
 | blood/seal/p256_mont.blood, p256_params.blood, p256_point.blood | 595 | copies of blood/p256 at commit 3cac255, namespace `seal.p256` |
 | blood/seal/xchacha.blood | 162 | copy of blood/xchacha at commit 6117630, namespace `seal.xchacha` (only `hkdf32` is used) |
-| harness-seal/src/lib.rs | 583 | both sides of every operation, and the host's device keys |
-| harness-seal/tests/differential.rs | 857 | the 10 differential tests |
-| harness-seal/tests/vectors.rs | 156 | the fixtures |
-| harness-seal/src/bin/bench.rs | 68 | the speed table |
-| harness-seal/src/bin/secrets.rs | 328 | the taint and stack checks |
-| harness-seal/tools/ | | `split.py`, `broken.py`, `leaky.py`, `taint.py`, `ct-objdump.py`; `ct.py` (otool) has never been run |
+| harness/seal/src/lib.rs | 583 | both sides of every operation, and the host's device keys |
+| harness/seal/tests/differential.rs | 857 | the 10 differential tests |
+| harness/seal/tests/vectors.rs | 156 | the fixtures |
+| harness/seal/src/bin/bench.rs | 68 | the speed table |
+| harness/seal/src/bin/secrets.rs | 328 | the taint and stack checks |
+| harness/seal/tools/ | | `split.py`, `broken.py`, `leaky.py`, `taint.py`, `ct-objdump.py`; `ct.py` (otool) has never been run |
 
 Other changes:
 
-- The copies are made by `harness-seal/sync-copies.sh`, which only changes the namespace line.
-- `"harness-seal"` was added to `exclude` in the root `Cargo.toml`, the one edit to an existing file.
+- The copies are made by `harness/seal/sync-copies.sh`, which only changes the namespace line.
+- `"harness/seal"` was added to `exclude` in the root `Cargo.toml`, the one edit to an existing file.
 - `blood/seal/.gitignore` ignores `.blood/`.
 
 ## How it differs from the task as given, and from Rust

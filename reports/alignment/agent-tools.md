@@ -137,7 +137,7 @@ One thing is as each app had it: which vault this is. The Mac goes by the public
 
 ## Harness
 
-`vulti-blood/harness-agent-tools`: the core against the apps' own files, read from the commits in `APPS_COMMIT` and compiled unmodified, over a made-up vault in memory. It compares the reply, the whole vault, pending saves, the access and what the user was asked. A separate monitor, written from the rule and not from the code, looks for passwords in replies and fills on sites nobody allowed.
+`vulti-blood/harness/agent-tools`: the core against the apps' own files, read from the commits in `APPS_COMMIT` and compiled unmodified, over a made-up vault in memory. It compares the reply, the whole vault, pending saves, the access and what the user was asked. A separate monitor, written from the rule and not from the code, looks for passwords in replies and fills on sites nobody allowed.
 
 | Run | Against | Sessions, ops | Not decided | Fills | Monitor |
 |---|---|---|---|---|---|
@@ -216,7 +216,7 @@ Against `3f6bfc1`, added and removed.
 **How to run.** `W` is the worktree; jna-5.17.0.jar must be in `$W/bindings/kotlin-smoke/lib/`.
 
 ```
-cd vulti-blood/harness-agent-tools/suites
+cd vulti-blood/harness/agent-tools/suites
 VB_OUT=/tmp/logs bash core.sh   $W /tmp/logs            # workspace, clippy, fmt, the debug library the apps link
 VB_OUT=/tmp/logs bash gradle.sh c $W off                # and on: Android, desktop (10 minutes each)
 MODES="on off"   bash apps.sh   $W /tmp/logs            # engine-test, and Gradle again
@@ -229,7 +229,7 @@ The differential harness needs `swiftc` for its Swift side; elsewhere give `kotl
 ```
 cd vulti-blood && cargo build --offline --release -p vb-agent-tools
 export VULTI_CLONE=<vulti clone> VB_JNA=<jna-5.17.0.jar>
-bash harness-agent-tools/build-runners.sh OUT <commit> base|rule|wrap     # commits: APPS_COMMIT
+bash harness/agent-tools/build-runners.sh OUT <commit> base|rule|wrap     # commits: APPS_COMMIT
 target/release/threeway OUT 20000 SEED both ; target/release/attacks OUT ; target/release/fuzz 2000000 SEED ; STATES=20000 target/release/model
 ```
 

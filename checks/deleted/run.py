@@ -44,7 +44,7 @@ def run(m,mu,lane,env2={},tests=None):
     e.update({h['lib']:lib,'CARGO_TARGET_DIR':f'{d}/t-{m}'}); e.update(h['env']); e.update(env2)
     e['CARGO_PROFILE_RELEASE_LTO']='off'; e['CARGO_PROFILE_TEST_LTO']='off'
     # A session of its own: a copy that never ends is stopped with its test program.
-    t=subprocess.Popen(['cargo','test','--release','--offline','--locked','--no-fail-fast']+(tests or []),cwd=f'{R}/harness-{m}',env=e,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,start_new_session=True)
+    t=subprocess.Popen(['cargo','test','--release','--offline','--locked','--no-fail-fast']+(tests or []),cwd=f'{R}/harness/{m}',env=e,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,start_new_session=True)
     try: o,_=t.communicate(timeout=1500)
     except subprocess.TimeoutExpired:
         os.killpg(t.pid,signal.SIGKILL); t.communicate(); return 'TIMEOUT'

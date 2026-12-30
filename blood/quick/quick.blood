@@ -8,7 +8,7 @@
 // its logins, padded to 256-byte buckets.
 //
 // On the Blood primitives, copied into this package (p256_*.blood,
-// xchacha.blood: harness-quick/sync-copies.sh). No byte format, label,
+// xchacha.blood: harness/quick/sync-copies.sh). No byte format, label,
 // padding rule or order of checks differs from the Rust.
 //
 // What Rust has and this has another way:

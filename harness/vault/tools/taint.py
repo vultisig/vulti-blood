@@ -5,7 +5,7 @@ BLOOD CODE where a branch or an address depended on them. What the harness
 does for the modules without a port (Rust, which looks a session's keys up in
 a map by m) is counted apart.
 
-    python3 -I harness-vault/tools/taint.py <secrets binary> [operations...]"""
+    python3 -I harness/vault/tools/taint.py <secrets binary> [operations...]"""
 import re
 import subprocess
 import sys

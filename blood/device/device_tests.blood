@@ -1,4 +1,4 @@
-// Views by hand; harness-device compares with Rust, and has the device keys.
+// Views by hand; harness/device compares with Rust, and has the device keys.
 // Run with
 //   BLOOD_TEST_VM=1 DYLD_LIBRARY_PATH=../../target/crypto blood test
 namespace device.tests

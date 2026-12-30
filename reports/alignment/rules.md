@@ -23,15 +23,15 @@ Beside them: `ssh.rs` `unbase64` no longer takes text of length 1 mod 4.
 
 ## How they were compared
 
-`vulti-blood/harness-rules/`: one Rust crate, a generator a rule (weighted to the edges), and two runners that answer the
+`vulti-blood/harness/rules/`: one Rust crate, a generator a rule (weighted to the edges), and two runners that answer the
 same cases: one Kotlin (the whole engine and `CardScan.kt`), one Swift (all of `Shared/Core`, with `addImportCode`,
 `applyCodeImport`, `CodeImportState` and `CodeMatch` cut out of `AppModel.swift` and `CodeLinkViews.swift` unchanged). Each is
 built from the untouched base (`3f6bfc16`) and from the new tree, the new one with the switch off and on.
 200,000 cases a rule, 1,400,000 in all.
 
     git -C /Users/dev/Dev/Vulti/vulti archive COMMIT | tar -x -C OUT/base/src      (and OUT/new/src)
-    harness-rules/build-runners.sh OUT/base OUT/base/src 0;  … OUT/new OUT/new/src 1
-    harness-rules/run.sh OUT 200000          SHOW=n prints examples
+    harness/rules/build-runners.sh OUT/base OUT/base/src 0;  … OUT/new OUT/new/src 1
+    harness/rules/run.sh OUT 200000          SHOW=n prints examples
 
 | Rule | Kotlin and Swift before | Kotlin before and now | Swift before and now | Kotlin and Swift now |
 |---|---|---|---|---|
@@ -230,7 +230,7 @@ Every Linux suite was run on both, on and off (counts, and the tests that ran ou
     VULTI_RUST=on sh android/engine-test/run.sh          (then: retireddecoy, item)
 
 The comparison is above, under "How they were compared"; `VB_JNA` and `VB_IOS` name the jar and the iOS frameworks.
-`harness-rules/tools/` has the scripts used here (`suites.sh`, `types.sh`, `real.sh`, `apple.sh`, `del-go.sh`, commit messages in
+`harness/rules/tools/` has the scripts used here (`suites.sh`, `types.sh`, `real.sh`, `apple.sh`, `del-go.sh`, commit messages in
 `dmsg/`). They are a record: they hold this Mac's paths, some to scratch folders that are gone, so edit those first. Swift
 typechecks and the Apple harness need a Mac.
 

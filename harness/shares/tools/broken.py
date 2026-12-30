@@ -2,9 +2,9 @@
 """Proof that the harness can fail: copies blood/shares out of the repo, makes
 one change, builds it, and runs Blood's tests and 2% of every differential.
 
-    python3 -I harness-shares/tools/broken.py <scratch folder> <k>/<n>   the copies whose number is k mod n"""
+    python3 -I harness/shares/tools/broken.py <scratch folder> <k>/<n>   the copies whose number is k mod n"""
 import os,re,shutil,subprocess,sys,glob
-S=os.path.abspath(sys.argv[1]); R=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+S=os.path.abspath(sys.argv[1]); R=os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 C='(shares\\.c(?:384|256|ed))'
 M=[ # name, file glob, regex, replacement
 ('share not checked','sharing_*',r'if !'+C+r'\.same\('+C+r'\.times_base\(share\), want\)','if false'),
@@ -35,10 +35,10 @@ for j,(name,g,a,b) in enumerate(M):
     if not hits: print(name,'NOTHING CHANGED'); continue
     t=subprocess.run(['blood','test'],cwd=d,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True).stdout.strip().split('\n')[-1]
     o=f'{S}/broken/shout{j}'
-    r=subprocess.run([R+'/harness-shares/build-blood.sh'],env=dict(env,VSH_PKG=d,VSH_OUT=o),capture_output=True,text=True)
+    r=subprocess.run([R+'/harness/shares/build-blood.sh'],env=dict(env,VSH_PKG=d,VSH_OUT=o),capture_output=True,text=True)
     if r.returncode: print(name,'BUILD',r.stderr[-600:],r.stdout[-600:]); continue
     e=dict(env,VSH_BLOOD_LIB_DIR=o,VSH_PERCENT='2')
-    r=subprocess.run('cargo test --offline --locked --release -j 2 --no-fail-fast -- --nocapture --test-threads 1',shell=True,cwd=R+'/harness-shares',env=e,capture_output=True,text=True)
+    r=subprocess.run('cargo test --offline --locked --release -j 2 --no-fail-fast -- --nocapture --test-threads 1',shell=True,cwd=R+'/harness/shares',env=e,capture_output=True,text=True)
     parts=re.findall(r'(\S+): seed.*?comparisons (\d+), refused by both \d+, mismatches (\d+)',r.stdout,re.S|re.M)
     tests=re.findall(r'^test (\S+) \.\.\. FAILED|FAILED',r.stdout,re.M)
     print(f"{j} {name} | places {hits} | blood {re.findall(r'passed=.*?failed=[0-9]+',t)} | "+', '.join(f'{p} {m}/{c}' for p,c,m in parts if m!='0')+f' | parts seen {len(parts)}, tests failed {len(re.findall(chr(94)+chr(32)*4+r"\w+$",r.stdout[r.stdout.find(chr(10)+chr(102)+"ailures:"):],re.M))}',flush=True)
