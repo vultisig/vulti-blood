@@ -1218,6 +1218,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .ListShortcut { source, files, which, turn } => {
             if turn != s.list_turn || source.is_none() || s.menu != 0 || files != s.items.files { return }
             if which == MENU_WAYS || !s.list_menu_ready(which) { return }
+            if which == MENU_NOTE && source != s.note_more_id() { return }
             turned(mut s, .Menu { which }, mut c)
             s.list_back = source
             s.focus_list_choice(mut c)
