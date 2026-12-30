@@ -17,9 +17,11 @@ export GIT_COMMITTER_NAME=vulti-admin GIT_COMMITTER_EMAIL=32980929+vulti-admin@u
 tested= commit= short=
 # No screen names another system's settings, keys or lock.
 python3 "$here/names.py" || { echo "push: a text that names something of a Mac's has no row in core/os.blood" >&2; exit 1; }
+# A disk that lacks a function of the app's compiles where that has a default, and saves nothing; Android's and the web demo's are built by nobody here.
+python3 "$here/disks.py" || { echo "push: a disk lacks what app.device.Disk asks" >&2; exit 1; }
 # The AutoFill extension's library is made of this folder's core too, and nothing of the app calls it: a new need of app.fill's shows there alone.
 fill=$root/mac/ui-shell/extensions/fill
-out=$(mktemp); trap 'rm -f "$out" "$out.fill" "$out.devices" "$out.next"' EXIT
+out=$(mktemp); trap 'rm -f "$out" "$out.fill" "$out.devices" "$out.next" "$out.steps"' EXIT
 # The files of both workspaces, this system's and a Mac's, as one number.
 files() { (cd "$ws" && find . -type f ! -path './.blood/*' ! -name built; cd "$here" && find on_mac -type f) | LC_ALL=C sort | (cd "$ws"; while IFS= read -r f; do case $f in on_mac/*) sha256sum "$here/$f";; *) sha256sum "$f";; esac; done; find "$fill" -type f -exec cat {} +) | sha256sum; }
 # The tests in the files that changed on either side since both began, by their names.
@@ -68,6 +70,8 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     "$fill/test.sh" "$ws.fill" > "$out.fill" 2>&1 & autofill=$!
     # Once: when main moved, what came was looked at by whoever pushed it.
     next=; if [ -z "$short" ]; then "$here/next.sh" "$ws.next" > "$out.next" 2>&1 & next=$!; fi
+    # The walks of checks/walks still build, and a few go.
+    "$here/../../checks/walks/gate.sh" "$ws.steps" > "$out.steps" 2>&1 & steps=$!
     good=1
     (cd "$ws" && blood build app.main -o "$ws/built") || { echo "push: it does not build; nothing is pushed" >&2; good=0; }
     # Two and three devices, as programs of their own: on 2026-12-27 a fault of theirs that no test here has was pushed. Then on their folder, whether the disk
@@ -78,9 +82,10 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     if [ $good = 1 ] && [ -n "$short" ]; then some || { echo "push: the two together are not green; nothing is pushed" >&2; good=0; }; fi
     if [ -n "$walks" ]; then wait $walks || { cat "$out.devices" >&2; echo "push: two or three devices fail (devices.sh), or the disk tells the vault from its decoy (onlooker.py); nothing is pushed" >&2; good=0; }; fi
     wait $mac || { cat "$out" >&2; echo "push: the Mac's part does not compile; nothing is pushed" >&2; good=0; }
+    wait $steps || { cat "$out.steps" >&2; echo "push: the walks (checks/walks/gate.sh); nothing is pushed" >&2; good=0; }
     wait $autofill || { cat "$out.fill" >&2; echo "push: AutoFill's library ($fill) fails; nothing is pushed" >&2; good=0; }
     if [ -n "$next" ]; then wait $next || { good=0; echo "push: Blood 0.0.25 (next.sh); nothing is pushed" >&2; }; cat "$out.next" >&2; fi
-    rm -rf "$ws.mac" "$ws.fill" "$ws.next" "$ws.next.said"
+    rm -rf "$ws.mac" "$ws.steps" "$ws.fill" "$ws.next" "$ws.next.said"
     [ $good = 1 ] || exit 1
     tested=$now; commit=$(git -C "$root" rev-parse HEAD)
     if git -C "$root" push -q origin HEAD:main; then
