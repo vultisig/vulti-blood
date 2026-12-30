@@ -7,9 +7,9 @@ namespace app.device
 pub service Disk {
     fn read(name: str) -> Option<Vec<u8>>;
     /// Outer None is an I/O failure. Only a confirmed missing file is Some(None).
-    fn checked_read(_name: str) -> Option<Option<Vec<u8>>> { .None }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>>;
     /// Some(true) removed a file, Some(false) found none. None is a failure.
-    fn checked_remove(_name: str) -> Option<bool> { .None }
+    fn checked_remove(name: str) -> Option<bool>;
     /// Whole, or as it was.
     fn write(name: str, bytes: [u8]) -> bool;
     /// The same for bytes that lie elsewhere too, so that nobody waits until they are on the medium: after a power cut the file is whole, as it was
