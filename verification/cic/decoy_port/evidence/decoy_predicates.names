@@ -1,0 +1,12 @@
+rust_retain.verified
+blood_retain.verified
+same_retain.verified
+rust_device.verified
+blood_device.verified
+same_device.verified
+rust_copy.verified
+blood_copy.verified
+same_copy.verified
+rust_tombstone.verified
+blood_tombstone.verified
+same_tombstone.verified

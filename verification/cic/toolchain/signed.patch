@@ -1,0 +1,123 @@
+--- a/compiler/proof/cic/lower.blood
++++ b/compiler/proof/cic/lower.blood
+@@ -1062,6 +1062,89 @@
+                         regs[dst.to_u64()] = .Some(rv)
+                         continue
+                     }
++                    // Signed operations use mathematical Int only after proving
++                    // that machine wrap is unreachable. Reject unsupported forms.
++                    if m.types[operand_ty.to_u64()] is .Scalar { scalar: sc } && sint_bits(sc) is .Some(sw) {
++                        let zero = mk_int_lit(mut env, std.bigint.BigInt.zero()) catch { e => fail lk(e) }
++                        let one = mk_int_lit(mut env, std.bigint.BigInt.one()) catch { e => fail lk(e) }
++                        let v = match op {
++                            .IntAddChecked | .IntAddNoWrap | .IntAddWrap => mk_nat_bin(mut env, "Int.add", a, b)?
++                            .IntSubChecked | .IntSubNoWrap | .IntSubWrap => mk_nat_bin(mut env, "Int.sub", a, b)?
++                            .IntMulChecked | .IntMulNoWrap | .IntMulWrap => mk_nat_bin(mut env, "Int.mul", a, b)?
++                            .IntDivChecked | .IntDivNonZero => {
++                                // Truncating division coincides with floor for these operands.
++                                let valid_a = mk_nat_bin(mut env, "Int.le", zero, a)?
++                                let valid_b = mk_nat_bin(mut env, "Int.lt", zero, b)?
++                                emit_ob(mut env, tc, mut obs, "div_lhs_$seq", "nonnegative dividend", binders.view_of(), valid_a, def, orig)?
++                                emit_ob(mut env, tc, mut obs, "div_rhs_$seq", "positive divisor", binders.view_of(), valid_b, def, orig)?
++                                let ie = req_const(mut env, "Int", [])?
++                                let q = add_var(mut env, mut tc, mut binders, "div_$seq", ie)?
++                                let base = mk_nat_bin(mut env, "Int.mul", q, b)?
++                                let end = mk_nat_bin(mut env, "Int.add", base, b)?
++                                let low = mk_nat_bin(mut env, "Int.le", base, a)?
++                                let high = mk_nat_bin(mut env, "Int.lt", a, end)?
++                                add_hyp(mut env, mut tc, mut binders, "divide_low_$seq", low)?
++                                add_hyp(mut env, mut tc, mut binders, "divide_high_$seq", high)?
++                                seq += 1; safety_obs += 2; q
++                            }
++                            .ShlChecked | .ShlInRange | .ShlWrap | .ShrChecked | .ShrInRange | .ShrWrap | .BitAnd => {
++                                let lit = if match_const_app(env, b) is .Some((nm, _, args)) && env.format_name(nm) == "Int.ofNat" && args.len() == 1 {
++                                    extract_nat_const(env, args[0])
++                                } else { extract_nat_const(env, b) }
++                                let .Some(k) = lit else { fail .Unsupported { fn_name, detail: "signed shift or mask requires a nonnegative literal" } }
++                                let n = k.to_u64_checked() catch { std.Overflow => fail .Unsupported { fn_name, detail: "large shift or mask" } }
++                                if !(op is .BitAnd) && n >= sw.to_u64() {
++                                    fail .Unsupported { fn_name, detail: "signed shift outside width" }
++                                }
++                                if op is .BitAnd && n >= (1u64 << (sw.to_u64() - 1)) {
++                                    fail .Unsupported { fn_name, detail: "signed mask outside positive range" }
++                                }
++                                if op is .BitAnd && (n & (n + 1)) != 0 {
++                                    // Only sign masks (-1 or 0) admit AND by arbitrary positive constants.
++                                    let minus = mk_nat_bin(mut env, "Int.sub", zero, one)?
++                                    let lo = mk_nat_bin(mut env, "Int.le", minus, a)?
++                                    let hi = mk_nat_bin(mut env, "Int.le", a, zero)?
++                                    emit_ob(mut env, tc, mut obs, "mask_low_$seq", "signed mask >= -1", binders.view_of(), lo, def, orig)?
++                                    emit_ob(mut env, tc, mut obs, "mask_high_$seq", "signed mask <= 0", binders.view_of(), hi, def, orig)?
++                                    seq += 1; safety_obs += 2
++                                    let neg = mk_nat_bin(mut env, "Int.sub", zero, a)?
++                                    mk_nat_bin(mut env, "Int.mul", neg, b)?
++                                } else {
++                                    let factor = if op is .BitAnd { k.add(std.bigint.BigInt.one()) } else { std.bigint.BigInt.one().shl(n) }
++                                    let d = mk_int_lit(mut env, factor) catch { e => fail lk(e) }
++                                    if op is .ShlChecked | .ShlInRange | .ShlWrap {
++                                        mk_nat_bin(mut env, "Int.mul", a, d)?
++                                    } else {
++                                        // Arithmetic right shift is floor division. Quantify
++                                        // over every q with q*d <= a < q*d+d (positive d).
++                                        let ie = req_const(mut env, "Int", [])?
++                                        let q = add_var(mut env, mut tc, mut binders, "quot_$seq", ie)?
++                                        let base = mk_nat_bin(mut env, "Int.mul", q, d)?
++                                        let end = mk_nat_bin(mut env, "Int.add", base, d)?
++                                        let low = mk_nat_bin(mut env, "Int.le", base, a)?
++                                        let high = mk_nat_bin(mut env, "Int.lt", a, end)?
++                                        add_hyp(mut env, mut tc, mut binders, "floor_low_$seq", low)?
++                                        add_hyp(mut env, mut tc, mut binders, "floor_high_$seq", high)?
++                                        seq += 1
++                                        if op is .BitAnd { mk_nat_bin(mut env, "Int.sub", a, base)? } else { q }
++                                    }
++                                }
++                            }
++                            _ => fail .Unsupported { fn_name, detail: "unsupported signed binary op in BIR->pCIC" }
++                        }
++                        let (lo_b, hi_b) = sint_range_big(sw)
++                        let lo = mk_int_lit(mut env, lo_b) catch { e => fail lk(e) }
++                        let hi = mk_int_lit(mut env, hi_b) catch { e => fail lk(e) }
++                        let low = mk_nat_bin(mut env, "Int.le", lo, v)?
++                        let high = mk_nat_bin(mut env, "Int.le", v, hi)?
++                        emit_ob(mut env, tc, mut obs, "signed_low_$seq", "signed lower bound", binders.view_of(), low, def, orig)?
++                        emit_ob(mut env, tc, mut obs, "signed_high_$seq", "signed upper bound", binders.view_of(), high, def, orig)?
++                        add_hyp(mut env, mut tc, mut binders, "signed_min_$seq", low)?
++                        add_hyp(mut env, mut tc, mut binders, "signed_max_$seq", high)?
++                        seq += 1; safety_obs += 2
++                        regs[dst.to_u64()] = .Some(v)
++                        continue
++                    }
+                     let uw_opt: Option<u8> = match m.types[operand_ty.to_u64()] { .Scalar { scalar } => uint_bits(scalar), _ => .None }
+                     let .Some(w) = uw_opt else {
+                         fail .Unsupported { fn_name, detail: "non-uint binary op in BIR->pCIC" }
+@@ -1352,6 +1435,16 @@
+                 let .Some(tp) = find_bb(f, then_bb) else { fail .Unsupported { fn_name, detail: "missing bb$then_bb" } }
+                 let .Some(ep) = find_bb(f, else_bb) else { fail .Unsupported { fn_name, detail: "missing bb$else_bb" } }
+                 let cv = get_reg(fn_name, regs.view_of(), cond)?
++                // Specialize a reflexive unsigned equality only with a separate
++                // checked proof of the branch condition.
++                if match_const_app(env, cv) is .Some((nm, _, args)) && env.format_name(nm) == "Nat.beq" && args.len() == 2 && args[0].raw == args[1].raw {
++                    let ok = mk_bool_eq(mut env, cv, true)?
++                    emit_ob(mut env, tc, mut obs, "branch_true_$seq", "constant branch", binders.view_of(), ok, def, blk.loop_origin)?
++                    seq += 1
++                    let nl = prune_loops(loops.view_of(), active_loops.view_of(), tp)
++                    work.push(LFrame { bb_pos: tp, slots: move slots, regs: move regs, binders: move binders, active_loops: move nl, tag_of: move tag_of, known_enum: move known_enum, ranged: move ranged, steps })
++                    continue
++                }
+                 let bt = binders.clone(); add_hyp(mut env, mut tc, mut bt, "br_bb${blk.id}_t", mk_bool_eq(mut env, cv, true)?)?
+                 let be = move binders; add_hyp(mut env, mut tc, mut be, "br_bb${blk.id}_f", mk_bool_eq(mut env, cv, false)?)?
+                 let nlt = prune_loops(loops.view_of(), active_loops.view_of(), tp)
+--- a/compiler/proof/cic/reflect.blood
++++ b/compiler/proof/cic/reflect.blood
+@@ -246,9 +246,10 @@
+     mut rf: Reifier,
+     mut env: proof.Env,
+     ctx: [Hyp],
+-    e: proof.ExprId,
++    e0: proof.ExprId,
+     mut kb: blood.proof.kernel.Budget,
+ ) -> Option<(proof.ExprId, blood.proof.kernel.Poly)> {
++    let e = reduce_proj_ctor(env, e0)
+     if match_const_app(env, e) is .Some((nm, _, args)) {
+         let s = env.format_name(nm)
+         if s == "Int.ofNat" && args.len() == 1 {

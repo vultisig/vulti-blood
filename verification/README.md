@@ -1,6 +1,6 @@
 # Vulti Blood verification results
 
-**Partial coverage.** Blood discharged **3,320 verification conditions across 234 contract checks** in 45 proof bundles. The checker also accepted 66 derived theorems. Counts include two standard library contracts, projections and a repeated proof of the cosigner predicate required by a caller. The [workflow run](end-to-end.log) passed 21 tests, including 17 finite models with 1,524 transitions in total. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
+**Partial coverage.** Blood discharged **3,766 verification conditions across 290 contract checks** in 52 proof bundles. The checker also accepted 68 derived theorems. Counts include two standard library contracts, projections and a repeated proof of the cosigner predicate required by a caller. The [workflow run](end-to-end.log) passed 21 tests, including 17 finite models with 1,524 transitions in total. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
 
 [Package fingerprints](regressions.json) and [source hashes](inputs.json) identify the checked inputs. The original suites were developed in the build43 working tree. Historical logs refer to that checkout. Test data comes from public vectors and synthetic fixtures.
 
@@ -11,6 +11,8 @@ Start with the [comparison table](../README.md#port-verification) and [package i
 - [Vulti reference extraction](reference/) derives twelve contracts. [ID admission](cic/ids/) covers addressing and modeled membership.
 - [TOTP arithmetic](cic/gf256/) compares two production loops with translated Rust loops. [HChaCha20](cic/chacha_port/) compares RustCrypto and Blood at word level. [Truncation](cic/truncation/) and [ML-DSA rounding](cic/rounding/) use projections.
 - [Network handshakes](cic/handshake/), [pairing and unlock](cic/pair_port/) and [vault decisions](cic/vaultlife/) document which inputs and primitive results must correspond. The vault notes include known differences from Swift.
+- [Signed Power2Round](cic/signed/) checks the implementation and both output components against translated Rust. [Packed TOTP](cic/bulk_port/) checks the inner production loop. Separate Lean bit-vector checks use Lean.ofReduceBool and are excluded from the Blood totals.
+- [QUIC wire](cic/quic_wire/) checks cursor movement, reserved bits, decoder range and a scalar varint round trip. [Decoy comparisons](cic/decoy_port/) establish 13 agreements and three exact conditions for disagreement in the modeled decisions.
 
 ## Additional proofs and fixes
 
@@ -108,6 +110,8 @@ PATH="$HOME/.cargo/bin:$PATH" ./verification/build-seam.sh
 The [transport audit](reference/transport/) compares certified declarations with upstream. Full generation reads the original TLS Git revision and cached bquic declaration hashes. Set `BQUIC_SRC` to a checkout at fe89e484 for a fresh bquic comparison. Set `UPSTREAM_TREES` to the [five original trees](cic/handshake/README.md#reproduce) to recompute the handshake manifest and supply bquic together. Run `./verification/reference/transport.sh` to repeat just this audit.
 
 Full generation requires Python 3.11+, Rust, Vulti Git objects at the harness pin and a populated offline Cargo cache for the locked Rust dependencies. Replay uses only the pinned Blood toolchain and stored bundles. After rebuilding, run [test-reference.sh](cic/toolchain/test-reference.sh) with the printed build directory. It requires rejection of a widened bitmap offset and a cosigner predicate that incorrectly excludes the upper endpoint from the Rust reference.
+
+The signed producer regression runs with `./verification/cic/toolchain/test-signed.sh "$build"` after a full build. The two independent additional checks are `./verification/cic/quic_wire/test.sh .` with Blood 0.0.23 and `./verification/cic/bulk_port/check-lean.sh .` with Lean 4.21.
 
 The [UI suite](cic/concurrent/README.md) uses the matching toolkit compiler and standard library store. Run `./verification/ui.sh` with that environment. The [tactic regression](cic/toolchain/test-contradiction.sh) takes the full proof build directory as its argument. It checks both the valid decoy theorem and the rejection of an invalid ordinary-session variant.
 

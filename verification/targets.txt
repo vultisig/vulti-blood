@@ -91,3 +91,21 @@ pair_port R pairing rust_purpose rust_role rust_code rust_seal rust_open rust_ne
 pair_port P unlock port_begin port_partial port_final port_contribute
 pair_port R unlock rust_begin rust_partial rust_final rust_contribute
 rounding P mldsa power_high power_low rounded mask high low
+bulk_port P totp packed
+quic_wire I net/iroh/quic check_reserved_bits take_chunk decode_packet_number
+quic_wire P net/iroh/quic roundtrip
+signed I mldsa power2round
+signed R mldsa rust_power
+signed M mldsa delta
+decoy_mirror P ui_app blood_keep blood_show blood_stamp blood_toggle
+decoy_mirror M ui_app same_keep same_show same_stamp same_toggle
+decoy_mirror R ui_app swift_keep swift_show swift_stamp swift_toggle
+decoy_predicates P mac/blood-ffi blood_copy blood_device blood_retain blood_tombstone
+decoy_predicates M mac/blood-ffi same_copy same_device same_retain same_tombstone
+decoy_predicates R mac/blood-ffi rust_copy rust_device rust_retain rust_tombstone
+decoy_restore P ui_app blood_mirror_reuse blood_prepare blood_publish blood_reuse
+decoy_restore M ui_app same_mirror_reuse same_prepare same_publish same_reuse
+decoy_restore R ui_app swift_mirror_reuse swift_prepare swift_publish swift_reuse
+decoy_selection P ui_app blood_admit blood_clear blood_find blood_switch
+decoy_selection M ui_app same_admit same_clear same_find same_switch
+decoy_selection R ui_app swift_admit swift_clear swift_find swift_switch

@@ -1,0 +1,40 @@
+theorem vproof.extract :
+    (forall w : Nat, forall k : Nat,
+        ((Nat.land (Nat.shiftRight w k) 255) = (Nat.mod (Nat.div w (Nat.pow 2 k)) 256))) := {
+    intro w k;
+    have mask : ((Nat.land (Nat.shiftRight w k) 255) = (Nat.mod (Nat.shiftRight w k) 256)) := {
+        exact (Blood.Arith.nat_land_mask (Nat.shiftRight w k) 8)
+    };
+    have divide : ((Nat.shiftRight w k) = (Nat.div w (Nat.pow 2 k))) := { exact (Blood.Arith.nat_shiftRight_eq w k) };
+    rw [mask, divide]; rfl
+}
+
+theorem vproof.lane :
+    (forall low : Nat, forall byte : Nat, forall high : Nat, forall k : Nat,
+        (Nat.lt low (Nat.pow 2 k)) -> (Nat.lt byte 256) ->
+        ((Nat.land (Nat.shiftRight (Nat.lor (Nat.mul (Nat.add byte (Nat.mul high 256)) (Nat.pow 2 k)) low) k) 255) = byte)) := {
+    intro low byte high k fits hb;
+    have pos : (Nat.lt 0 (Nat.pow 2 k)) := { omega };
+    have join : ((Nat.lor (Nat.mul (Nat.add byte (Nat.mul high 256)) (Nat.pow 2 k)) low) =
+        (Nat.add (Nat.mul (Nat.add byte (Nat.mul high 256)) (Nat.pow 2 k)) low)) := {
+        exact (Blood.Arith.nat_lor_add_of_lt (Nat.add byte (Nat.mul high 256)) low k fits)
+    };
+    have swap : ((Nat.add (Nat.mul (Nat.add byte (Nat.mul high 256)) (Nat.pow 2 k)) low) =
+        (Nat.add low (Nat.mul (Nat.add byte (Nat.mul high 256)) (Nat.pow 2 k)))) := {
+        exact (Nat.add_comm (Nat.mul (Nat.add byte (Nat.mul high 256)) (Nat.pow 2 k)) low)
+    };
+    have div : ((Nat.div (Nat.add low (Nat.mul (Nat.add byte (Nat.mul high 256)) (Nat.pow 2 k))) (Nat.pow 2 k)) =
+        (Nat.add (Nat.div low (Nat.pow 2 k)) (Nat.add byte (Nat.mul high 256)))) := {
+        exact (Nat.add_mul_div_right low (Nat.add byte (Nat.mul high 256)) (Nat.pow 2 k) pos)
+    };
+    have q : ((Nat.div low (Nat.pow 2 k)) = 0) := { exact (Nat.div_eq_of_lt low (Nat.pow 2 k) fits) };
+    have z : ((Nat.add 0 (Nat.add byte (Nat.mul high 256))) = (Nat.add byte (Nat.mul high 256))) := {
+        exact (Nat.zero_add (Nat.add byte (Nat.mul high 256)))
+    };
+    have r : ((Nat.mod (Nat.add byte (Nat.mul high 256)) 256) = (Nat.mod byte 256)) := {
+        exact (Nat.add_mul_mod_self_right byte high 256)
+    };
+    rw [(Proofs.vproof.extract (Nat.lor (Nat.mul (Nat.add byte (Nat.mul high 256)) (Nat.pow 2 k)) low) k),
+        join, swap, div, q, z, r];
+    exact (Blood.Arith.nat_mod_eq_of_lt byte 256 hb)
+}

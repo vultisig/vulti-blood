@@ -1,0 +1,42 @@
+namespace vproof
+
+priv fn taken(src: [u8], at: u64, len: u64, after: u64, ret: Option<Chunk>) -> bool {
+    match ret { .Some(c) => at <= src.len && len <= src.len - at && c.at == at && c.len == len && after == at + len,
+                .None => after == at && (at > src.len || len > src.len - at) }
+}
+@derive(Copy)
+@verify.Contract(target: take_chunk, post: taken, total: true)
+priv struct Taken {}
+
+priv fn reserved(first: u8, ret: Result<(), TransportError>) -> bool {
+    match ret {
+        .Ok(_) => if first & 128 != 0 { first & 12 == 0 } else { first & 24 == 0 }
+        .Err(e) => e is .ProtocolViolation && (if first & 128 != 0 { first & 12 != 0 } else { first & 24 != 0 })
+    }
+}
+@derive(Copy)
+@verify.Contract(target: check_reserved_bits, post: reserved, total: true)
+priv struct Reserved {}
+
+priv fn room(truncated: u64, len: u64, largest: Option<u64>) -> bool {
+    len >= 1 && len <= 4 && (1u64 << (8 * len)) < 18446744073709551615 && (
+        match largest {
+            .None => ((0u64 & ~((1u64 << (8 * len)) - 1)) | truncated) <= 9223372036854775807
+            .Some(n) => if n > 4611686018427387903 { true } else { (((n + 1) & ~((1u64 << (8 * len)) - 1)) | truncated) <= 9223372036854775807 }
+        }
+    )
+}
+
+priv fn valid(truncated: u64, len: u64, largest: Option<u64>, ret: Option<u64>) -> bool {
+    match ret { .Some(n) => n <= 4611686018427387903 && len >= 1 && len <= 4, .None => true }
+}
+@derive(Copy)
+@verify.Contract(target: decode_packet_number, pre: room, post: valid, total: true)
+priv struct Valid {}
+
+
+priv fn fits(value: u64) -> bool { value <= 4611686018427387903 }
+priv fn recovered(value: u64, ret: u64) -> bool { value == ret }
+@derive(Copy)
+@verify.Contract(target: roundtrip, pre: fits, post: recovered, total: true)
+priv struct Roundtrip {}

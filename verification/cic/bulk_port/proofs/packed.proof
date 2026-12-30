@@ -1,0 +1,52 @@
+loop vproof.packed 1 [2,3,6]
+inv (fun w : Nat => fun x : Nat => fun a : Nat => fun p : Nat => fun i : Nat =>
+    ((Nat.le i 8) && (forall k : Nat, ((Nat.add i k) = 8) ->
+        (Specs.vproof.packed.post w x
+            (Nat.rec.{1}
+                (fun n : Nat => (forall u : Nat, forall v : Nat, forall j : Nat, Nat))
+                (fun u : Nat => fun v : Nat => fun j : Nat => v)
+                (fun n : Nat => fun f : (forall u : Nat, forall v : Nat, forall j : Nat, Nat) =>
+                 fun u : Nat => fun v : Nat => fun j : Nat =>
+                    (f (Nat.xor (Nat.mod (Nat.mul (Nat.land u 9187201950435737471) 2) 18446744073709551616)
+                                (Nat.mul (Nat.land (Nat.shiftRight u 7) 72340172838076673) 27))
+                       (Nat.xor v (Nat.land u (Nat.mod (Nat.sub (Nat.add 0 18446744073709551616)
+                           (Nat.mod (Nat.land (Nat.shiftRight x j) 1) 18446744073709551616)) 18446744073709551616)))
+                       (Nat.add j 1)))
+                k a p i)))))
+decreases (fun w : Nat => fun x : Nat => fun a : Nat => fun p : Nat => fun i : Nat => (Nat.sub 8 i))
+
+goal vproof.packed.loop_bb1_init_0 {
+    intro w hw x hx pre;
+    split { omega; intro k eq; have steps : (k = 8) := { omega }; rw [steps]; rfl }
+}
+
+goal vproof.packed.loop_bb1_preserved_3 {
+    intro w hw x hx pre s7 h7 s9 h9 s8 h8 i hi p hp a ha inv br add mul;
+    cases inv { intro bound later =>
+        split { omega; intro k eq;
+            have more : ((Nat.add i (Nat.succ k)) = 8) := { omega };
+            have small : (Nat.lt i 64) := { omega };
+            have dbl : ((Nat.shiftLeft (Nat.land a 9187201950435737471) (Nat.mod 1 64)) = (Nat.mul (Nat.land a 9187201950435737471) 2)) := { exact (Blood.Arith.nat_shiftLeft_eq (Nat.land a 9187201950435737471) 1) };
+            rw [(Blood.Arith.nat_mod_eq_of_lt i 64 small), dbl];
+            exact (later (Nat.succ k) more)
+        }
+    }
+}
+goal vproof.packed.loop_bb1_smaller_3 {
+    intro w hw x hx pre s7 h7 s9 h9 s8 h8 i hi p hp a ha inv br add mul;
+    have allow : (Nat.lt i 8) := { omega };
+    have finite : ((Blood.Arith.natForallLt 8 (fun n : Nat => (Nat.ble (Nat.succ (Nat.sub 8 (Nat.add n 1))) (Nat.sub 8 n)))) = Bool.true) := { rfl };
+    have smaller : ((Nat.ble (Nat.succ (Nat.sub 8 (Nat.add i 1))) (Nat.sub 8 i)) = Bool.true) := {
+        exact (Blood.Arith.natForallLt_sound 8 (fun n : Nat => (Nat.ble (Nat.succ (Nat.sub 8 (Nat.add n 1))) (Nat.sub 8 n))) finite i allow)
+    };
+    have decrease : (Nat.lt (Nat.sub 8 (Nat.add i 1)) (Nat.sub 8 i)) := { omega };
+    exact decrease
+}
+
+goal vproof.packed.returns {
+    intro w hw x hx pre s7 h7 s9 h9 s8 h8 i hi p hp a ha inv br;
+    cases inv { intro bound later =>
+        have done : ((Nat.add i 0) = 8) := { omega };
+        exact (later 0 done)
+    }
+}
