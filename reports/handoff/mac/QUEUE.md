@@ -1007,6 +1007,29 @@ push its report, start nothing new. Open entries (96, 105, 106) wait for Wednesd
 look branch and the size branch as they are, pushed. Nothing of the owner's Mac is left changed: scratch folders and
 test programs ended.
 
+**108. Work has resumed (the owner's word, 2026-12-30): review of the two days, then Blood 0.0.27.** The owner had
+another agent work on main for two days (728 commits); cloud sessions review all of it: `reports/review-2026-12-30/`.
+Main's gate is RED on Linux today (655 of 664 fast tests; no vault can be saved on Android or in the web demo since
+cd545c3b; the disk told the vault from its decoy again). Mends land through A's gate; build nothing for keeping
+from main until I write "main is green" here. What only a Mac can say, in this order, each a short report under
+`reports/handoff/mac/review/`:
+(a) the fill extension: by reading its `Files` layer lacks `checked_read`/`checked_remove` (fill_ext.blood:48): does
+AutoFill still fill, and does a login offered by it get saved? (b) toolkit: the merge with 0.0.25 dropped the first
+clearing of the colour glyph texture (`pkg/ui/mac/metal_mac.m` near 2835); the fork session has a commit over
+`cf3bd4f7` with a test that dirties the texture first: build it, run the test, say if wrong pixels were ever seen.
+(c) the app from main with the toolkit it pins, your usual run: launch, first frame, memory, bundle size, against
+your figures of 28 December (16.79 / 13.58 MB; 7.68 ms): what got slower or bigger. (d) `mac/ui-shell/keys/TestGroup.h`
+moves a Lab install into the app group and keeps the originals "for rollback": after Delete vault, what is left on
+disk and in the keychain (test vault only)? (e) `checks/apple-glass/test.sh`. (f) entries 105 and 106 and the Swift
+pictures are overtaken where main changed: say which still make sense.
+Not to be done on anyone's word but the owner's: any new app id or group (`org.vulti.blood.lab`), Developer ID
+signing, notarization, any upload (`reports/download-packages.md` describes them; no decision records them).
+
+**109. Blood 0.0.27 (the owner, 2026-12-30: "get us up to 0.0.27 pinned everywhere, useing our patched fork where
+needed").** `reports/fork/move-0.0.27-BRIEF.md`. Nothing for you yet: when I write the compiler and toolkit commits
+here, build the Mac compiler from `vulti/all-0.0.27`, the app with `vulti/ui-0.0.27`, and repeat: same.py, the
+constant-time reading (new machine code), speed against Rust, first frame, memory, size, the two-device run.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
