@@ -31,7 +31,7 @@
 | **26.9's own engine files on Blood, phone on 26.9's Rust** (`checks/watch/swift.sh`) | 15 rounds, 645 checks, 0 wrong |
 | of it, new: a phone in two vaults | unlocks, codes, pieces and stopping go to the vault they name; one's challenge under the other's mark is refused |
 | of it, new: **upgrade and back** | a share stored by the Rust core is read and helps; what Blood writes has every field the released app reads, the share byte for byte, and the Rust core answers with it |
-| Broken copies on today's main | running when this was written; 36 of 36 on 27 December |
+| Broken copies on today's main | 36 of 36 caught (30 December; the library cases see all of them, `talk` 19) |
 | `drop-in.sh`'s text steps on a 26.9 checkout (Apple's tools replaced by stand-ins) | pass; 49 texts kept in each language, 32,683 bytes |
 
 `drop-in.sh` now cuts the word lists too, as the owner asked on 27 December.
