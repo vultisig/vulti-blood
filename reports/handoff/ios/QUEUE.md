@@ -555,3 +555,10 @@ first page in red, no crash; the log has `watch: 20, 14 bytes, first 0` once.
   with and without. `WatchSeam.o` is 32,736 bytes.
 - The branch's report says "std of f29d7ce1", a toolkit commit; the std that works is the fork's cab85ffb9.
 - NOT done: the paired simulators (step 5), a device watch app, anything signed or on a device.
+
+**17, installed (2026-12-30).** The owner said "Install it" in my session. The build of `device-build-1.md` (26.6 build 42,
+`org.vulti.blood`, main at a3e0b89e, `ios/lab`, compiler 0.0.25) is on the owner's iPhone Air: `devicectl device install`
+took it OVER the installed 26.45 (4420) without removing the app, though it is the lower version. The phone now
+reports `org.vulti.blood 26.6 42`. Launched once: the process is alive 8 s later. NOT known yet: what the screen
+shows (I have no way to see or touch a real phone's screen: the owner's eyes and hands are asked for), whether the
+old app's vault is found, and all of the walk, times, memory, pacing and size: `device.md` follows them.
