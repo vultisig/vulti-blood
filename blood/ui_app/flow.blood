@@ -135,6 +135,7 @@ pub fn App.dress(mut s: App) needs { app.link.Link } {
         for x in mut s.sharing.adding.sides { if x.dress()? { new = true } }
         for x in mut s.sharing.renaming.sides { if x.dress()? { new = true } }
         for x in mut s.system.export.sides { if x.dress()? { new = true } }
+        if app.system.wrist_dress(mut s)? { new = true }
         new
     }
     match done { .Ok(new) => if new { s.version += 1 }, .Err(e) => { let why = s.said(e); s.stop(); s.fail(why) } }
@@ -156,6 +157,7 @@ pub fn App.sessions(s: App) -> Vec<(str, bool)> {
     for r in s.sharing.unrenamed { for x in r.sides { one_session(mut all, x.ch) } }
     for x in s.system.export.sides { one_session(mut all, x.ch) }
     for r in s.system.exports_left { for x in r.sides { one_session(mut all, x.ch) } }
+    app.system.wrist_sessions(s, mut all)
     one_session(mut all, s.sharing.share.side.ch)
     one_session(mut all, s.sharing.joining.side.ch)
     for g in s.sharing.unjoined { one_session(mut all, g.side.ch) }
@@ -266,6 +268,7 @@ fn App.show_code_of(mut s: App, n: str) needs { app.device.Disk, app.device.Keys
         return
     }
     s.flow.stored = v
+    if app.system.ask_watch(mut s, n)? { return }
     s.offer(app.pair.UNLOCK)?
     s.screen = .Hosting
 }
@@ -501,7 +504,7 @@ fn App.step(mut s: App) -> bool needs { std.tasks.Tasks, app.device.Disk, app.de
             s.let_in(m)?
         }
         // One whose key changed is taken for an unlock alone.
-        .Request => if s.flow.changed && m.t() != "unlock_request" { fail stranger() } else if m.t() == "add_request" { s.asked(m)? } else if m.t() == "rename_request" { s.asked_to_rename(m)? } else if m.t() == "emergency_request" { app.system.asked_for_key(mut s, m)? } else { want(m, "unlock_request")?; s.approve(m)? },
+        .Request => if s.flow.changed && m.t() != "unlock_request" { fail stranger() } else if m.t() == "add_request" { s.asked(m)? } else if m.t() == "rename_request" { s.asked_to_rename(m)? } else if m.t() == "emergency_request" { app.system.asked_for_key(mut s, m)? } else if m.t() == "cosign_request" { app.system.asked_to_cosign(mut s, m)? } else { want(m, "unlock_request")?; s.approve(m)? },
         .Theirs => { want(m, "partial")?; s.came_in(m)? }
         // The other device waits: anything it says ends it.
         .Ask => want(m, "never")?
@@ -918,7 +921,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
 /// The code on screen for another device, "" for none. SECRET until it was answered.
 pub fn App.shown_code(s: App) -> str {
     if !s.flow.qr.is_empty() { return s.flow.qr.clone() }
-    for c in [s.sharing.setup.code(), s.sharing.adding.code(), s.sharing.renaming.code(), s.sharing.share.code(), s.system.export.qr()] { if !c.is_empty() { return c.clone() } }
+    for c in [s.sharing.setup.code(), s.sharing.adding.code(), s.sharing.renaming.code(), s.sharing.share.code(), s.system.export.qr(), app.system.wrist_code(s)] { if !c.is_empty() { return c.clone() } }
     ""
 }
 

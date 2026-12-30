@@ -373,6 +373,7 @@ layer PlainBar: BarMaterial {
 pub fn phone_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 {
     provide { std.Unsafe, ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         let flags = provide { PhoneBar, LiveActions, LiveSheets } { event_drawing(h, kind, mods, a, b, now, still, text) }
+        if kind != END { provide { WatchKit } { watch_out(h, kind == ui.ios.EV_EXTERNAL && is_watch(a)) } }
         phone_display(h, false)
         flags
     }
@@ -614,13 +615,17 @@ fn phone_pinch(mut d: Phone, kind: i32, data: [u8]) {
 
 fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, bell: Option<ui_shell.bell.Bell>, notices: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>) -> u32 needs { BarMaterial, ui.WindowHost, app.notices.Notices, std.os.Libc, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
-    if ev.kind == END { d.selection.clear(); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
+    if ev.kind == END { d.selection.clear(); app.system.wrist_ends(mut d.front.s); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
     phone_motion(mut d.view.window, still)
     d.front.s.still = still
     if ev.kind == ui.ios.EV_EXTERNAL && ev.a == FIND_LIST {
         phone_find(mut d, text)
     } else if ev.kind == ui.ios.EV_EXTERNAL && (ev.a == PHOTO_LEFT || ev.a == PHOTO_RIGHT) {
         phone_step_photo(mut d, ev.a == PHOTO_RIGHT, text)
+    } else if ev.kind == ui.ios.EV_EXTERNAL && is_watch(ev.a) {
+        // Not a person's: a held row stays held.
+        d.front.s.system.watch.heard(ev.a, text, d.front.background == .Visible, ev.t_ns / 1000000)
+        watch_turn(mut d, ev.t_ns, false)
     } else if ev.kind == ui.ios.EV_EXTERNAL {
         d.hold.cancel()
         match ev.a {
@@ -689,7 +694,8 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
         }
         let label_due = d.label_clock.due(visible, d.front.s.ticks(), d.front.s.now)
         let scan_due = d.scan_clock.due(visible, d.front.s.items.eye.camera.is_some(), ev.t_ns)
-        let work_due = std.mem.replace(mut d.front.said, false) || !d.front.s.todo.is_empty() || d.front.s.heeding || std.mem.replace(mut d.front.s.rang, false) || d.front.s.looks() || scan_due
+        d.front.s.system.watch.now = ev.t_ns / 1000000
+        let work_due = std.mem.replace(mut d.front.said, false) || !d.front.s.todo.is_empty() || d.front.s.heeding || std.mem.replace(mut d.front.s.rang, false) || d.front.s.looks() || scan_due || d.front.s.system.watch.calls()
         if work_due { work(mut d.front.s) }
         if work_due || label_due {
             let at = d.front.s.now
@@ -701,6 +707,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
             queue_lock(notices)
             d.front.s.heed()
         }
+        watch_turn(mut d, ev.t_ns, work_due)
         pictures(mut d.front.s, h)
         d.view.frame_with(d.front, h) { f, mut v =>
             let native = BarMaterial.apply(f, mut v)
@@ -720,6 +727,17 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
     if d.hold.pending.is_some() || d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.heeding || d.front.s.polls() || (bell is .None && (d.front.s.waits() || (d.front.background == .Visible && d.front.s.has_main))) || (d.front.background == .Visible && (d.front.s.ticks() || d.front.s.motion_active() || app.dates.wants(d.front.s.words.book))) { r = r | ui.ios.REQ_WANTS_FRAME }
     if phone_wants_back(d.front) { r = r | ui.ios.REQ_BACK }
     r
+}
+
+/// The watch's round. One that is a co-signer no more leaves the page that lists them, and the linked devices hear of it.
+fn watch_turn(mut d: Phone, t_ns: u64, worked: bool) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    if d.front.s.system.watch.settle(d.front.background == .Visible, worked, d.front.s.route.other, t_ns / 1000000, d.front.s.now) {
+        d.front.s.system.cosign.of = 0
+        d.front.s.system.cosign.say = true
+        d.front.said = true
+    }
+    // The screens take what came in the next frame.
+    if d.front.s.system.watch.calls() { d.front.said = true }
 }
 
 /// The pictures that the next frame shows, from their bytes: `app.items.window` of the desktop's loop.

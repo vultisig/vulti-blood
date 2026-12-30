@@ -8,7 +8,7 @@ fn App.shows_for(s: App) -> str {
     if !s.items.scans.ahead.is_empty() && s.screen is .Working { .. } && s.is_running("sharing") { return s.items.scans.ahead.clone() }
     if s.flow.turn == .Hello && s.screen == .Hosting { return "unlock" }
     // The first code alone: the second is the new device's to scan. Not with the emergency key.
-    if s.sharing.adding.role == .Host && s.sharing.adding.step == .First { return "add" }
+    if (s.sharing.adding.role == .Host && s.sharing.adding.step == .First) || app.system.wrist_shows(s) { return "add" }
     // Between two devices' codes the run goes on, and so does its ask.
     if s.sharing.renaming.step == .Code || s.sharing.renaming.step == .Ready { return "rename" }
     if s.system.export.step == .Code || s.system.export.step == .Ready { return "export" }

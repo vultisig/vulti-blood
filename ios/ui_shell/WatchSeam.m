@@ -1,0 +1,232 @@
+// The iPhone's link with its Apple Watch and the two radios of the nearby check, for watch_host.blood: SystemLink.swift and the phone's half of
+// DeviceRadio.swift of the released app 26.9, with their times. It decides nothing and opens nothing: the messages are sealed by Blood, and that one
+// arrives says nothing about being near.
+//
+// Everything here is on the main thread. Blood is never called while it is at work: what it asks for is done after its event, and what comes while the
+// view is at another event waits here in its order.
+#import "WatchSeam.h"
+#import <WatchConnectivity/WatchConnectivity.h>
+#import "BloodApp.h"
+#if !TARGET_OS_SIMULATOR
+#import <CoreBluetooth/CoreBluetooth.h>
+#import <NearbyInteraction/NearbyInteraction.h>
+/// `NearCheck.limit` and half a second: how long this side keeps up a check.
+static const double NearTime = 2.7;
+#endif
+
+// watch_host.blood's numbers.
+enum { WatchState = 20, WatchHeard = 21, WatchSent = 22, WatchRanged = 23, WatchTime = 24 };
+/// `SystemLink.send` waits so long for the other app's answer.
+static const double AnswerWait = 10;
+
+static void after(double seconds, void (^then)(void)) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), then); }
+
+@interface VBWatch : NSObject <WCSessionDelegate
+#if !TARGET_OS_SIMULATOR
+    , CBPeripheralManagerDelegate, NISessionDelegate
+#endif
+>
+@end
+
+@implementation VBWatch {
+    __weak BloodView *_view;
+    BOOL _started;
+    /// What waits for the view: a number and its bytes.
+    NSMutableArray<NSNumber *> *_what;
+    NSMutableArray<NSData *> *_bytes;
+    BOOL _took, _resting;
+    /// The message under way, by its number; 0: none.
+    uint64_t _sent, _open;
+    uint64_t _wait;
+#if !TARGET_OS_SIMULATOR
+    CBPeripheralManager *_peripheral;
+    CBUUID *_onAir;
+    uint64_t _advertising;
+    /// The user said no to Nearby Interactions: Bluetooth is left.
+    BOOL _refused;
+#endif
+}
+
++ (VBWatch *)one {
+    static VBWatch *it;
+    if (!it) it = [VBWatch new];
+    return it;
+}
+
+// ------------------------------------------------------------------ to Blood
+
+- (void)begin:(BloodView *)view {
+    _view = view;
+    _what = [NSMutableArray arrayWithCapacity:8];
+    _bytes = [NSMutableArray arrayWithCapacity:8];
+    _open = 0;
+    ++_wait;
+    if (!WCSession.isSupported) return;
+    if (!_started) {
+        _started = YES;
+        WCSession.defaultSession.delegate = self;
+        [WCSession.defaultSession activateSession];
+    }
+    [self state];
+}
+
+- (void)end { _view = nil; [_what removeAllObjects]; [_bytes removeAllObjects]; }
+- (void)taken { _took = YES; }
+
+- (void)put:(int32_t)what bytes:(NSData *)bytes {
+    if (!_view) return;
+#ifdef VB_DRIVE
+    // The simulator's builds alone, for whoever checks the link there: numbers and sizes, never what is in a message.
+    const uint8_t *b = bytes.bytes;
+    NSLog(@"watch: %d, %lu bytes, first %d", (int)what, (unsigned long)bytes.length, bytes.length ? (int)b[0] : -1);
+#endif
+    [_what addObject:@(what)];
+    [_bytes addObject:bytes];
+    if (!_resting) [self give];
+}
+
+/// The view drops what comes while it is at an event (a system panel can run the loop inside one): the same again a moment later.
+- (void)give {
+    _resting = NO;
+    while (_what.count) {
+        BloodView *view = _view;
+        if (!view.handle) { [self end]; return; }
+        _took = NO;
+        [view post:_what[0].intValue bytes:_bytes[0]];
+        if (!_took) {
+            _resting = YES;
+            after(0.05, ^{ [self give]; });
+            return;
+        }
+        [_what removeObjectAtIndex:0];
+        [_bytes removeObjectAtIndex:0];
+    }
+}
+
+// ------------------------------------------------------------------ the link
+
+/// The other app is running and takes messages now.
+- (BOOL)reachable { return WCSession.defaultSession.activationState == WCSessionActivationStateActivated && WCSession.defaultSession.isReachable; }
+
+- (void)state {
+    WCSession *s = WCSession.defaultSession;
+    BOOL on = s.activationState == WCSessionActivationStateActivated;
+    uint8_t bits = (uint8_t)((self.reachable ? 1 : 0) | (on && s.isPaired ? 2 : 0) | (on && s.isPaired && s.isWatchAppInstalled ? 4 : 0));
+    NSMutableData *all = [NSMutableData dataWithBytes:&bits length:1];
+    [all appendData:[UIDevice.currentDevice.name dataUsingEncoding:NSUTF8StringEncoding]];
+    [self put:WatchState bytes:all];
+}
+- (void)changed { dispatch_async(dispatch_get_main_queue(), ^{ [self state]; }); }
+
+/// One at a time: Blood gives the next one after the answer to this. One answer to each: the reply, an error, or none in ten seconds.
+- (void)say:(NSData *)message {
+    uint64_t n = _open = ++_sent;
+    void (^done)(BOOL) = ^(BOOL ok) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self->_open != n) return;
+            self->_open = 0;
+            uint8_t b = ok;
+            [self put:WatchSent bytes:[NSData dataWithBytes:&b length:1]];
+        });
+    };
+    if (!self.reachable) { done(NO); return; }
+    [WCSession.defaultSession sendMessageData:message replyHandler:^(NSData *reply) { (void)reply; done(YES); } errorHandler:^(NSError *error) { (void)error; done(NO); }];
+    after(AnswerWait, ^{ done(NO); });
+}
+
+- (void)wait:(uint64_t)ms {
+    uint64_t n = ++_wait;
+    after((double)ms / 1000, ^{ if (self->_wait == n) [self put:WatchTime bytes:NSData.data]; });
+}
+
+// iOS calls these on a queue of its own, one at a time: the order holds on the main thread.
+- (void)session:(WCSession *)session activationDidCompleteWithState:(WCSessionActivationState)state error:(NSError *)error {
+    (void)session; (void)state;
+    if (error) NSLog(@"Vulti Blood: watch link: %ld", (long)error.code);
+    [self changed];
+}
+- (void)sessionReachabilityDidChange:(WCSession *)session { (void)session; [self changed]; }
+- (void)sessionWatchStateDidChange:(WCSession *)session { (void)session; [self changed]; }
+- (void)sessionDidBecomeInactive:(WCSession *)session { (void)session; [self changed]; }
+/// Another watch was switched to.
+- (void)sessionDidDeactivate:(WCSession *)session { (void)session; [WCSession.defaultSession activateSession]; }
+- (void)session:(WCSession *)session didReceiveMessageData:(NSData *)data replyHandler:(void (^)(NSData *))reply {
+    (void)session;
+    dispatch_async(dispatch_get_main_queue(), ^{ [self put:WatchHeard bytes:data]; reply(NSData.data); });
+}
+
+// ---------------------------------------------------------------- the radios
+
+- (void)token:(NSData *)token of:(uint32_t)ask {
+    uint8_t n[4] = { (uint8_t)ask, (uint8_t)(ask >> 8), (uint8_t)(ask >> 16), (uint8_t)(ask >> 24) };
+    NSMutableData *all = [NSMutableData dataWithBytes:n length:4];
+    [all appendData:token];
+    [self put:WatchRanged bytes:all];
+}
+
+#if TARGET_OS_SIMULATOR
+// The simulators have no radios. Only a simulator build has these.
+- (void)advertise:(NSData *)token { (void)token; }
+- (void)range:(NSData *)theirs of:(uint32_t)ask { (void)theirs; [self token:NSData.data of:ask]; }
+#else
+/// A token as the one service of an advertisement, no connection. The manager is made at its first use: that is when iOS asks for Bluetooth.
+- (void)advertise:(NSData *)token {
+    uint64_t n = ++_advertising;
+    _onAir = [CBUUID UUIDWithData:token];
+    if (_peripheral) [self startAdvertising];
+    else _peripheral = [[CBPeripheralManager alloc] initWithDelegate:self queue:dispatch_get_main_queue()];
+    after(NearTime, ^{
+        // A later check's token stays on the air.
+        if (self->_advertising != n || self->_peripheral.state != CBManagerStatePoweredOn) return;
+        [self->_peripheral stopAdvertising];
+        self->_onAir = nil;
+    });
+}
+- (void)startAdvertising {
+    if (!_onAir || _peripheral.state != CBManagerStatePoweredOn) return;
+    [_peripheral stopAdvertising];
+    [_peripheral startAdvertising:@{ CBAdvertisementDataServiceUUIDsKey: @[ _onAir ] }];
+}
+- (void)peripheralManagerDidUpdateState:(CBPeripheralManager *)peripheral { (void)peripheral; [self startAdvertising]; }
+
+/// Ranges with the watch for as long as its check lasts, whatever this side measures. No token of its own although it has UWB: no answer, and
+/// the watch says "not near". Never Bluetooth then: a relay can pass that.
+- (void)range:(NSData *)theirs of:(uint32_t)ask {
+    if (!NISession.deviceCapabilities.supportsPreciseDistanceMeasurement || _refused) { [self token:NSData.data of:ask]; return; }
+    NISession *session = [NISession new];
+    session.delegate = self;
+    NSData *mine = session.discoveryToken ? [NSKeyedArchiver archivedDataWithRootObject:session.discoveryToken requiringSecureCoding:YES error:NULL] : nil;
+    if (!mine.length) { [session invalidate]; return; }
+    [self token:mine of:ask];
+    NIDiscoveryToken *peer = [NSKeyedUnarchiver unarchivedObjectOfClass:NIDiscoveryToken.class fromData:theirs error:NULL];
+    if (!peer) { [session invalidate]; return; }
+    [session runWithConfiguration:[[NINearbyPeerConfiguration alloc] initWithPeerToken:peer]];
+    after(NearTime, ^{ [session invalidate]; });
+}
+- (void)session:(NISession *)session didRemoveNearbyObjects:(NSArray<NINearbyObject *> *)objects withReason:(NINearbyObjectRemovalReason)reason {
+    (void)objects;
+    // Lost for a moment: ranging starts again while the check lasts.
+    if (reason == NINearbyObjectRemovalReasonTimeout && session.configuration) [session runWithConfiguration:session.configuration];
+}
+- (void)session:(NISession *)session didInvalidateWithError:(NSError *)error {
+    (void)session;
+    if (error.code == NIErrorCodeUserDidNotAllow) _refused = YES;
+}
+#endif
+@end
+
+void vb_watch_begin(BloodView *view) { [VBWatch.one begin:view]; }
+void vb_watch_end(void) { [VBWatch.one end]; }
+
+// ---------------------------------------------------------------- from Blood
+// Inside an event of the view: the bytes are Blood's until it returns, and nothing else is done before it has.
+
+void vulti_ios_watch_took(void) { [VBWatch.one taken]; }
+static void later(const uint8_t *bytes, size_t n, void (^then)(NSData *)) {
+    NSData *all = [NSData dataWithBytes:bytes length:n];
+    dispatch_async(dispatch_get_main_queue(), ^{ then(all); });
+}
+void vulti_ios_watch_say(const uint8_t *bytes, size_t n) { later(bytes, n, ^(NSData *m) { [VBWatch.one say:m]; }); }
+void vulti_ios_watch_advertise(const uint8_t *token, size_t n) { if (n == 16) later(token, n, ^(NSData *t) { [VBWatch.one advertise:t]; }); }
+void vulti_ios_watch_range(uint32_t ask, const uint8_t *theirs, size_t n) { later(theirs, n, ^(NSData *t) { [VBWatch.one range:t of:ask]; }); }
+void vulti_ios_watch_wait(uint64_t ms) { dispatch_async(dispatch_get_main_queue(), ^{ [VBWatch.one wait:ms]; }); }

@@ -92,8 +92,10 @@ pub enum Entering {
     Made { key: u64 }
     /// An emergency key was exported: its screens come over the list (`app.system.show_key`).
     Shown
+    /// By its watch.
+    Watch
 }
-fn Entering.end(e: Entering) { match e { .Key { share } => app.call.end(share), .Made { key } => app.call.end(key), .Other | .Shown => () } }
+fn Entering.end(e: Entering) { match e { .Key { share } => app.call.end(share), .Made { key } => app.call.end(key), .Other | .Shown | .Watch => () } }
 
 /// `App`: it belongs to neither, and always lands: a helper waits for what comes of it.
 @derive(Copy, Eq) pub enum Span { Run, Vault, App }
