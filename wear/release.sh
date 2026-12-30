@@ -36,16 +36,18 @@ if [ "$id" = org.vulti.app ]; then
 fi
 w=$out/work; [ ! -e "$w" ] || no "$w is there already: another folder, or remove it"
 mkdir -p "$w/notices"; git clone -q --no-hardlinks "$app" "$w/app"; git -C "$w/app" checkout -q "$src"
-abis=
+abis= people=yes; : > "$w/built-with"
 for c in $cores; do
-    abi=${c%%=*}; core=${c#*=}; case $abi in arm64-v8a|armeabi-v7a) ;; *) no "$abi: arm64-v8a or armeabi-v7a" ;; esac
+    abi=${c%%=*}; core=${c#*=}
+    # Which back end made the core decides the machine code: `<core>/built-with`, written by who built it, goes into built.txt.
+    if [ -s "$core/built-with" ]; then sed "s/^/core $abi: /" "$core/built-with" >> "$w/built-with"; else echo "release: NOT FOR PEOPLE: $core/built-with is missing: what built the core is not known" >&2; people=no; fi
+    case $abi in arm64-v8a|armeabi-v7a) ;; *) no "$abi: arm64-v8a or armeabi-v7a" ;; esac
     APP=$app "$here/lib.sh" "$pin" "$core" "$w/lib/$abi/libvulti_ffi.so" "$abi" "$here/calls.txt" > "$w/lib-$abi.log" 2>&1 || { tail -5 "$w/lib-$abi.log"; no "the library for $abi"; }
     mkdir -p "$w/app/bindings/android/jniLibs/$abi"; cp "$w/lib/$abi/libvulti_ffi.so" "$w/app/bindings/android/jniLibs/$abi/"; abis="$abis $abi"
 done
 # Every library and plugin that Gradle takes, by SHA-256: one that is not in the list, or is another, stops the build.
 cp "$here/verification-metadata.xml" "$w/app/android/gradle/"
 # The notices the app carries, in its assets.
-people=yes
 for f in LICENSE NOTICE THIRD-PARTY-NOTICES.md; do if [ -f "$root/$f" ]; then cp "$root/$f" "$w/notices/"; else echo "release: NOT FOR PEOPLE: $f is not in this repository, so the app does not carry it" >&2; people=no; fi; done
 cat > "$w/label.xml" <<X
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"><application android:label="$label" tools:replace="android:label" /></manifest>
@@ -87,6 +89,7 @@ if any(re.search(r"libtailcat|libvulti_net|ondevice|preview", n) for n in names)
 text = lambda f: hashlib.sha256(Path(f"{out}/{f}").read_bytes()).hexdigest()
 lines = [f"{f}  {Path(f'{out}/{f}').stat().st_size:,} bytes  sha256 {text(f)}" for f in ("watch-unsigned.apk", "watch-unsigned.aab")]
 lines += [f"notices: {', '.join(n[7:] for n in names if n.startswith('assets/') and n[7:] in ('LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.md')) or 'NONE'}", f"{label}, id {id}, version {version} ({code}), {' '.join(abis)}"]
+lines += Path(f"{w}/built-with").read_text().splitlines()
 Path(f"{out}/built.txt").write_text("\n".join(lines) + "\n"); print("\n".join(lines))
 P
 if [ "${WEAR_FOR_EMULATOR:-}" = yes ]; then echo "release: NOT FOR PEOPLE: debuggable, for an emulator (WEAR_FOR_EMULATOR)" >&2; people=no; fi
