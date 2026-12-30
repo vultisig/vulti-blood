@@ -20,8 +20,14 @@ accepted it".
   build, tried on no Mac.
 - A page of the app's own, "Open-source components", made from `THIRD-PARTY-NOTICES.md`
   (`blood/ui_app/components.py`, `core/components.blood`) and put in the place of the site's in `app.help.read`,
-  with a test. Its state is in the branch's last commit message; one existing assertion changes with it
-  (`tests/d_settings_tests.blood:18`, three subjects become four) and is named there.
+  with a test. Run here with Blood 0.0.22 and the toolkit pin `e83a66ea` (`blood test app -k ...` in a workspace of
+  `blood/ui_app/workspace.sh`): the new test and the changed one, `tests/d_settings_tests.blood:18` (three subjects
+  become four), **fail with main's `help.blood` (2 of 2, `3 != 4`) and pass with the branch's (2 of 2)**. Of the 64
+  tests whose names hold help, Help, Docs, Settings or components, 29 ran and passed and **35 were refused by this
+  compiler** in files the branch does not touch (`screens/look.blood:383`, `screens/way_in.blood:690`,
+  `core/cosigners.blood:117`, `pkg/ui/rich.blood:922`); they were not run on main for comparison, nor with 0.0.25.
+  Not looked at on any screen: how its long tables draw on a phone. With no network and no kept `help.json` there
+  is no Docs list, so no page either.
 
 ## The worst gaps
 
