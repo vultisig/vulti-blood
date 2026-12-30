@@ -117,17 +117,17 @@ reports/fork/build-macos/build.sh SEED/blood BLOOD_CHECKOUT $W/fork && . $W/fork
 mac/blood-ffi/build.sh --target android-arm64 -o $W/core                                           # 330 functions, 4.5 minutes
 B=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin
 BLOOD_OFFLINE=0 BLOOD_CACHE_DIR=$W/cache-tc CC=$B/aarch64-linux-android31-clang AR=$B/llvm-ar checks/net/libtailcat/build.sh $T $W/tc --target android-arm64
-android-blood/link.sh libvulti_blood.so "$(cat $W/core/exported) vulti_blood_thread_enter vulti_blood_thread_leave vulti_blood_last_trap_code" $W/core/libvulti_blood.a
-android-blood/link.sh libtailcat.so "$(cat $W/tc/exported)" $W/tc/libtailcat.a
-android-blood/size.sh *.so $V/bindings/android/jniLibs/arm64-v8a/*.so
-python3 android-blood/surface.py $V $W/core/exported surface.tsv
+android/link/link.sh libvulti_blood.so "$(cat $W/core/exported) vulti_blood_thread_enter vulti_blood_thread_leave vulti_blood_last_trap_code" $W/core/libvulti_blood.a
+android/link/link.sh libtailcat.so "$(cat $W/tc/exported)" $W/tc/libtailcat.a
+android/link/size.sh *.so $V/bindings/android/jniLibs/arm64-v8a/*.so
+python3 android/link/surface.py $V $W/core/exported surface.tsv
 # running them: ROOT/system/{bin/linker64,lib64/lib{c,m,dl,log,c++}.so} from the image's /system/{bin,lib64}/bootstrap and lib64, with debugfs
-python3 -I android-blood/super.py system.img system.ext4
+python3 -I android/link/super.py system.img system.ext4
 (cd mac/differential && cargo build --release --locked)                                            # vb-mac-cases: the Rust's answers
 $B/aarch64-linux-android31-clang -O2 -I$W/core mac/blood-ffi/test.c -Llib -lvulti_blood -rdynamic -o test
 vb-mac-cases 1 1 PART | qemu-aarch64 -L ROOT -E LD_LIBRARY_PATH=lib:/system/lib64 ./test
-$B/aarch64-linux-android31-clang -O2 -I$T android-blood/tc_live.c -Llib -ltailcat -o tc_live
-checks/net/tailcat-peer/loopback.sh android-blood/live.sh qemu-aarch64 ROOT tailcat-peer tc_live BLOOD_LIB_DIR GO_LIB_DIR SCRATCH
+$B/aarch64-linux-android31-clang -O2 -I$T android/link/tc_live.c -Llib -ltailcat -o tc_live
+checks/net/tailcat-peer/loopback.sh android/link/live.sh qemu-aarch64 ROOT tailcat-peer tc_live BLOOD_LIB_DIR GO_LIB_DIR SCRATCH
 ```
 
 ## Downloaded
