@@ -87,3 +87,30 @@ test "a Files action queued before Find cannot page the hidden list or take its 
         }
     }
 }
+
+test "Files pager uses the activating event, even after holding the pointer" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(0) { mut w =>
+            w.s.words.os = .Linux
+            w.send(.Items { msg: .Files { on: true } })
+            for i in 0..501 { w.s.items.tree.folders.push(("Folder-$i", 0u64)) }
+            w.draw()
+            let next = file_pager_id(w.s.base(), w.s.items, true)
+            let r = w.scene.rect_of(next) ?? ui.Rect.zero()
+            assert r.w > 0.0 && r.h > 0.0
+            let (x, y) = (r.x + r.w * 0.5, r.y + r.h * 0.5)
+            w.scene.input_with(mut w.s, .Down { x, y }, app.draw, app.walk.on)
+            w.scene.input_with(mut w.s, .Tick { now_ns: 1700000000 }, app.draw, app.walk.on)
+            w.scene.input_with(mut w.s, .Up { x, y }, app.draw, app.walk.on)
+            w.draw()
+            let back = file_pager_id(w.s.base(), w.s.items, true)
+            assert w.s.items.file_batch == 1 && w.scene.focused() != back
+            w.scene.input_with(mut w.s, .Activate { id: back }, app.draw, app.walk.on)
+            w.draw()
+            assert w.s.items.file_batch == 0 && w.scene.focused() == file_pager_id(w.s.base(), w.s.items, false)
+        }
+    }
+}
