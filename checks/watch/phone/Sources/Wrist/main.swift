@@ -321,6 +321,6 @@ await withTaskGroup(of: Void.self) { g in
         g.addTask { do { try await whole(n); try await two(n); try await refused(n) } catch { check(false, "round \(n) stopped: \(error)") } }
     }
 }
-if looking { let (n, all) = found(); check(n == 0, "blocks freed by the library with a secret in them: \(n)"); print("freed: \(all) blocks looked at, \(n) with a secret; the stack after \(onStack().times) calls, \(onStack().deep) bytes deep in the mean: \(onStack().found)"); check(onStack().found == 0 && onStack().deep > 1000, "secrets on the stack") }
+if looking { let (n, all) = found(); check(n == 0, "blocks freed by the library with a secret in them: \(n)"); print("freed: \(all) blocks looked at, \(n) with a secret; the stack after \(onStack().times) calls, \(onStack().deep) bytes deep in the mean: \(onStack().found). In registers after a call, which is said and not counted as wrong: \(onStack().registers)"); check(onStack().found == 0 && onStack().deep > 1000, "secrets on the stack") }
 print("phone: \(rounds) rounds, \(good + bad) checks, \(bad) wrong; \(String(format: "%.1f", Date().timeIntervalSince(from))) s")
 exit(bad == 0 ? 0 : 1)

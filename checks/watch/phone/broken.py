@@ -46,7 +46,7 @@ ALL = [
     (W, "    defer both.zeroize()\n", "", "the two partials are not wiped"),
     # For the search of the stack.
     (W, "    if move whole is .Some(t) { p.stop_code(); p.news.push(.Code { frame: move t, id, name }) } else { p.no_code() }\n}",
-        "    if move whole is .Some(t) { left(t); p.stop_code(); p.news.push(.Code { frame: move t, id, name }) } else { p.no_code() }\n}\n@inline(never) fn left(t: [u8]) { let a: [u8; 32768] = [0; 32768]; for i in 0..64 { if i < t.len() { a[i] = t[i] } }; let at: u64 = t.len(); let _ = a[at.black_box() % 32768].black_box() }", "a code is left 32 KB down the stack"),
+        "    if move whole is .Some(t) { left(t); p.stop_code(); p.news.push(.Code { frame: move t, id, name }) } else { p.no_code() }\n}\n@inline(never) fn left(t: [u8]) { let a: [u8; 4096] = [0; 4096]; for i in 0..64 { if i < t.len() { a[i] = t[i] } }; let at: u64 = t.len(); let _ = a[at.black_box() % 4096].black_box() }", "a code is left 4 KB down the stack"),
 ]
 def one(n):
     f, old, new, what = ALL[n]; d = root / f"target/watch-phone-broken/{n}"

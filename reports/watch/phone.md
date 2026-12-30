@@ -54,7 +54,7 @@ Blood. The link and the radios are memory; the identities are software keys.
 | With the watch on Blood | 12 rounds, 1,098 checks, 0 wrong |
 | Broken copies (`phone/broken.py`) | 37 of 37 caught, the watch on Rust; 9 of them by the searches below alone |
 | Every block the library frees, searched (`phone/freed.c`) | about 105,000 blocks in 2 rounds, 0 with a secret |
-| The stack after each call, 160 KiB deep | about 10,000 calls, 0 with a secret |
+| The stack after each call, on a stack of its own (`phone/freed.c`, as `checks/wear/apart.py`) | 10,329 calls, 0 with a secret |
 | On the fork's Blood 0.0.27 (f26e8fb6, compiler `ac131dc7…`), no line changed | 1,098 checks with the watch on Rust, 0 wrong; an unlock 0.55 to 0.56, a code 0.70 to 0.72, a session 0.81 to 0.86; both searches 0 |
 | Speed (`Wrist.. <n> --speed`; the released asking code and session on Rust, the same watch; medians of 100, 3 runs) | an unlock 0.56 to 0.57 of the time, a code 0.71 to 0.73, a session 0.76 to 0.91 (medians of 20) |
 
@@ -71,7 +71,10 @@ in any order, wrong ones too, got the same answers.
 Looked for, as bytes, reversed and as base64 or text: the whole code, the phone's and the watch's piece of it, the enrolment's seed, the secret numbers of
 all three devices' shares, and what is constant in their partials. The search of freed blocks was blind at first, since Blood keeps small blocks for
 itself; seeing, it found two places in the engine, both mended: a code taken out of a list stayed in the list's block (a short text lies in its
-value), and the entries when no id was left. The search of the stack sees what a call leaves deep down (a planted code is found); what the next
-small call writes over is gone before it looks. Memory that is still in use is not searched: there the engine keeps what it needs.
+value), and the entries when no id was left. Each call runs on a stack
+of its own that nothing else writes to, with the vector registers empty before it. A planted code 4 KB down is found; one right below is gone, because the
+engine's own next steps in the same call write over it. **In registers something is left:** in 446 of the 10,329 calls 8 bytes or more of the enrolment's
+seed, from copying it and from reading its base64. The next code that uses those registers writes over them. The compiler of the app cannot clear them;
+the fork's `@scrub` can. Memory that is still in use is not searched: there the engine keeps what it needs.
 
 Not tested: a real WatchConnectivity, UWB or Bluetooth; Secure Enclave keys; the app around the engine; an emergency key as the second member.
