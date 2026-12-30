@@ -157,11 +157,38 @@ func round(_ id: UInt8, raw: Bool) async throws {
     check(try await withTimeout(5) { try await s.box.next("cosign_left") }.t == "cosign_left" && store.all().isEmpty, "stopped: the share is gone and the phone told")
 }
 
+/// The released watch app's keychain read by this one, and this one's by the released app.
+func upgrade(_ id: UInt8) async throws {
+    let toWatch = MemoryLink(), toPhone = MemoryLink(), phoneLink = WatchLink(toWatch), watchLink = WatchLink(toPhone)
+    toWatch.to = watchLink; toPhone.to = phoneLink
+    let room = Room(), secrets = MemorySecrets(), store = CosignerStore(secrets: secrets), me = SoftwareIdentity(), vault = try RustVault(), phone = Phone(phoneLink)
+    let part = P256.KeyAgreement.PrivateKey()
+    // Word for word what CosignerState.json writes there (3f6bfc16; 26.7 adds "marks", which may be missing).
+    let old: JSON = ["v": 1, "share": Wire.b64(try vault.shareMadeByRust(id)), "part_key": Wire.b64(part.rawRepresentation), "owners": Wire.idMap([1: phone.core.identity]),
+                     "names": ["1": "Al's iPhone"], "challenges": [Wire.b64(vault.challenge)], "pieces": ["bank": code(id, "JBSWY3DP")] as JSON, "vault_key": Wire.b64(vault.vaultKey), "tcs": [String: String]()]
+    let account = CosignerState.account(vault.vaultKey)
+    try secrets.set(account, try Wire.json(old)); try secrets.set("cosigner.index", try JSONSerialization.data(withJSONObject: [account]))
+    check(store.all().count == 1 && store.find(vaultKey: vault.vaultKey)?.id == id, "upgrade: the released watch app's share is read")
+    let watch = CosignWatch(link: watchLink, identity: { me }, store: store, radio: Radio(room: room), hooks: .init(
+        ask: { _ in nil }, joined: { _ in }, changed: {}, event: { room.event($0) }, foreground: { true }))
+    guard let s = try await phone.session(cosign: false, allowed: [try ownIdentity(identity: me)], raw: true) else { check(false, "upgrade: a session"); return }
+    let a = try await s.ask(["t": "cosign_unlock", "challenge": Wire.b64(vault.challenge), "epoch": 0])
+    check(try a.t == "cosign_partial" && vault.opens(id, with: a.bytes("partial")), "upgrade: and helps the phone")
+    // Back: what this app writes, the Rust core reads, byte for byte, and answers with.
+    try s.send(["t": "cosign_pieces", "pieces": [["entry": "shop", "totp": code(id, "MFRGGZDF")] as JSON]])
+    check(await eventually { store.find(vaultKey: vault.vaultKey)?.pieces.keys.sorted() == ["shop"] }, "upgrade: the state is written again")
+    let j = try Wire.parse(secrets.get(account) ?? Data())
+    check(Set(old.keys).isSubset(of: Set(j.keys)) && (j["v"] as? NSNumber)?.intValue == 1, "back: every field the released app reads is there")
+    check(j["share"] as? String == old["share"] as? String, "back: the share's bytes are the ones the Rust wrote")
+    check(try vault.opens(id, with: vault.rustAnswers(try j.bytes("share"), allowed: [vault.challenge])), "back: the Rust core answers with it")
+    watch.close()
+}
+
 let rounds = CommandLine.arguments.dropFirst().compactMap { Int($0) }.first ?? 10
 Log.enabled = CommandLine.arguments.contains("--log")
 let from = Date()
 for n in 0..<rounds {
-    do { try await round(UInt8(6 + n % 10), raw: n % 2 == 1) } catch { check(false, "round \(n) stopped: \(error)") }
+    do { try await round(UInt8(6 + n % 10), raw: n % 2 == 1); try await upgrade(UInt8(6 + n % 10)); try await released(UInt8(6 + n % 10)) } catch { check(false, "round \(n) stopped: \(error)") }
 }
 print("swift: \(rounds) rounds, \(good + bad) checks, \(bad) wrong; \(String(format: "%.1f", Date().timeIntervalSince(from))) s")
 exit(bad == 0 ? 0 : 1)

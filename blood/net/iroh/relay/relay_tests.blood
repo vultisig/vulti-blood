@@ -296,3 +296,9 @@ test "with what TLS exports the request has the login, as iroh writes it" {
     let _ = std.slice.copy_bytes(mut signature, login.view_of()[33..97])
     assert std.crypto.ed25519_verify_bytes(id_42(), both[..16], signature) is .Valid
 }
+
+test "a status that ends in the middle of a character is a relay's mistake and no trap" {
+    for first in ["HTTP/1.0 2\u{bba6}", "HTTP/1.1 \u{bba6}", "HTTP/1.1 20\u{e9}x", "HTTP/1.1 2 0 x", "HTTP/1.1 +20 x"] {
+        assert (try read_upgrade(std.bytes.of_str("$first\r\nUpgrade: websocket"), "x")) == .Err(.NotARelay)
+    }
+}

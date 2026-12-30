@@ -1,0 +1,7 @@
+gathered 168 files, 239 copies left out
+331 functions of the core, called as Blood; 172 wait for an object in use
+122 sorts by tidy.by
+nice: ios/ui_shell/check/watch.sh: Permission denied
+nice -n 15 ios/ui_shell/check/watch.sh $S/vws-$n $S/vwt-$n  0.00s user 0.00s system 40% cpu 0.004 total
+ok listed=0 picked=4 executed=4 passed=4 failed=0 skipped=0 refused=0
+nice -n 15 sh ios/ui_shell/check/watch.sh $S/vws-$n $S/vwt-$n  35.79s user 1.67s system 436% cpu 8.576 total

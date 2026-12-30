@@ -1,8 +1,0 @@
-/// Offline framing subset. No QUIC or socket owner.
-Package {
-    name: "iroh_stream"
-    caps: [.Clock]
-    deps: [
-        Dep { name: "iroh_node", source: .Path { path: "../node" }, caps: [.Clock] }
-    ]
-}

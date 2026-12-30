@@ -1,0 +1,229 @@
+// STAND-IN for iroh, for these checks alone: the calls of `road.second.Second` over plain TCP on this machine. No secrecy, no relay; what it
+// proves is the road's part. An address: `vn`, the key's SHA-256 in hex, and where it listens. The environment makes it slow or dead:
+//   STAND_UP ms until the address is known    STAND_DIAL ms until a dial connects    STAND_DEAD: every dial fails, or, `mute`, waits in vain
+namespace road_check.stand
+
+/// `what`: 1 a node, 2 a connection of `node`'s, 3 a stopper. `kind`: 255 until its first byte has come.
+linear struct Item { id: u64, what: u8, node: u64, kind: u8, fd: Vec<std.os.Fd>, given: bool, name: str, born: u64 }
+@derive(Copy)
+struct Knobs { up: u64, dial: u64, dead: bool, mute: bool }
+linear struct Table { last: u64, items: Vec<Item>, k: Knobs }
+
+const KEY: std.hot.BoxKey<std.sync.Shared<std.sync.Mutex<Table>>> = std.hot.box_key<std.sync.Shared<std.sync.Mutex<Table>>>()
+
+/// Another reference to it, or, `last`, the one it had.
+fn table(b: u64, last: bool) -> Option<std.sync.Shared<std.sync.Mutex<Table>>> needs { std.sys.Clock } {
+    while b != 0 {
+        match std.hot.try_box_lease<std.sync.Shared<std.sync.Mutex<Table>>>(b, KEY) {
+            .Claimed { value: pair } => {
+                let (lease, v) = move pair
+                if last {
+                    std.hot.box_retire(move lease)
+                    return .Some(move v)
+                }
+                let copy = v.share()
+                std.hot.box_restore(move lease, move v)
+                return .Some(move copy)
+            },
+            .Invalid => break,
+            .Busy => nap(),
+        }
+    }
+    .None
+}
+fn drop(move t: std.sync.Shared<std.sync.Mutex<Table>>) needs { std.sys.Net } {
+    t.release_mutex_with({ move x => { let Table { items, .. } = move x; Vec.drain_with(move items) { move i => shut(move i) } } })
+}
+fn shut(move i: Item) needs { std.sys.Net } { let Item { fd, .. } = move i; Vec.drain_with(move fd) { move f => std.sys.Net.close_quiet(move f) } }
+
+fn ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
+fn nap() needs { std.sys.Clock } { std.sys.Clock.sleep(std.time.nanos(1_000_000)) }
+
+/// Linux: a thread may not ask for the environment.
+fn var(name: str) -> str needs { std.sys.Fs } {
+    let all = std.sys.Fs.read("/proc/self/environ") catch { _ => return "" }
+    for l in std.text.from_utf8_lossy(all).split("\0") { if l.starts_with("$name=") { return l.replace("$name=", "") } }
+    ""
+}
+fn num(s: str) -> u64 { std.num.parse_u64(s) catch { _ => 0 } }
+
+fn add(mut t: Table, what: u8, node: u64, kind: u8, move fd: Vec<std.os.Fd>, given: bool, name: str, now: u64) -> u64 {
+    t.last = t.last + 1
+    t.items.push_linear(Item { id: t.last, what, node, kind, fd, given, name: name.clone(), born: now })
+    t.last
+}
+fn there_is(t: Table, id: u64) -> bool { for i in t.items { if i.id == id { return true } }; false }
+fn one(move f: std.os.Fd) -> Vec<std.os.Fd> { let v = Vec.new_linear<std.os.Fd>(); v.push_linear(move f); v }
+
+fn put(b: u64, what: u8, node: u64, kind: u8, move fd: Vec<std.os.Fd>, name: str) -> u64 needs { std.sys.Net, std.sys.Clock } {
+    let .Some(w) = table(b, false) else { Vec.drain_with(move fd) { move f => std.sys.Net.close_quiet(move f) }; return 0 }
+    let now = ms()
+    let n = w.with_mutex({ mut t => add(mut t, what, node, kind, move fd, true, name, now) })
+    drop(move w)
+    n
+}
+fn has(b: u64, x: u64, y: u64) -> bool needs { std.sys.Net, std.sys.Clock } {
+    let .Some(w) = table(b, false) else { return false }
+    let r = w.with_mutex({ mut t => there_is(t, x) && there_is(t, y) })
+    drop(move w)
+    r
+}
+fn take_out(b: u64, h: u64) needs { std.sys.Net, std.sys.Clock } {
+    let .Some(w) = table(b, false) else { return }
+    w.with_mutex({ mut t =>
+        let old = std.mem.replace(mut t.items, Vec.new_linear<Item>())
+        Vec.drain_with(move old) { move i => if i.id == h || i.node == h && h != 0 { shut(move i) } else { t.items.push_linear(move i) } }
+    })
+    drop(move w)
+}
+
+/// One look for a connection of this kind; `None`: the node is gone.
+fn came(b: u64, node: u64, kind: u8) -> Option<u64> needs { std.sys.Net, std.sys.Clock } {
+    let .Some(w) = table(b, false) else { return .None }
+    let now = ms()
+    let (here, out) = w.with_mutex({ mut t =>
+        let new = Vec.new_linear<std.os.Fd>()
+        let here = false
+        for i in t.items { if i.id == node { here = true; for l in i.fd { match move try std.sys.Net.accept_nonblocking(l) { .Ok(c) => new.push_linear(move c), .Err(_) => {} } } } }
+        Vec.drain_with(move new) { move c =>
+            let _ = try std.sys.Net.set_nonblocking(c, true)
+            let _ = add(mut t, 2, node, 255, one(move c), false, "", now)
+        }
+        let out: u64 = 0
+        let old = std.mem.replace(mut t.items, Vec.new_linear<Item>())
+        Vec.drain_with(move old) { move x =>
+            let i = move x
+            if i.what == 2 && i.node == node && !i.given && out == 0 {
+                if i.kind == 255 {
+                    let first = std.bytes.Bytes.new()
+                    for c in i.fd { let _ = try std.sys.Net.recv_upto(c, mut first, 1) }
+                    if first.len() == 1 { i.kind = first.view_of()[0] }
+                }
+                if i.kind == kind { i.given = true; out = i.id }
+            }
+            t.items.push_linear(move i)
+        }
+        (here, out)
+    })
+    drop(move w)
+    if here { .Some(out) } else { .None }
+}
+
+/// -2: nothing now.
+fn some(b: u64, conn: u64, mut into: std.bytes.Bytes, most: u64) -> i64 needs { std.sys.Net, std.sys.Clock } {
+    let .Some(w) = table(b, false) else { return -1 }
+    let r: i64 = w.with_mutex({ mut t =>
+        let r: i64 = -1
+        for i in t.items { if i.id == conn { for c in i.fd {
+            r = try { std.sys.Net.recv_upto(c, mut into, most)?.cast_signed() } catch { std.sys.IoError { kind, .. } => if kind is .WouldBlock { -2 } else { -1 } }
+        } } }
+        r
+    })
+    drop(move w)
+    r
+}
+fn sent(b: u64, conn: u64, mut out: std.bytes.Bytes) -> bool needs { std.sys.Net, std.sys.Clock } {
+    let .Some(w) = table(b, false) else { return false }
+    let r = w.with_mutex({ mut t =>
+        let r = false
+        for i in t.items { if i.id == conn { for c in i.fd {
+            r = try { let n = std.sys.Net.send_from(c, out, 0)?; out.consume(n); true } catch { std.sys.IoError { kind, .. } => kind is .WouldBlock }
+        } } }
+        r
+    })
+    drop(move w)
+    r
+}
+
+pub layer Stand: road.second.Second needs { std.sys.Net, std.sys.Clock, std.sys.Random, std.sys.Fs, std.sys.Stdio } {
+    fn there() -> bool { true }
+    fn open() -> u64 {
+        let d = var("STAND_DEAD")
+        let k = Knobs { up: num(var("STAND_UP")), dial: num(var("STAND_DIAL")), dead: !d.is_empty(), mute: d == "mute" }
+        match move std.hot.try_box_new_shared<std.sync.Shared<std.sync.Mutex<Table>>>(std.sync.Shared.new_mutex<Table>(Table { last: 0, items: Vec.new_linear<Item>(), k })) {
+            .Ok(n) => n,
+            .Err(back) => { drop(move back); 0 },
+        }
+    }
+    fn close(b: u64) {
+        let .Some(w) = table(b, true) else { return }
+        // The road has ended them all.
+        let n = w.with_mutex({ mut t => t.items.len() })
+        if n != 0 { let _ = try std.sys.Stdio.write_out("LEFT $n of the second way\n") }
+        drop(move w)
+    }
+    fn key() -> [u8; 32] {
+        let k: [u8; 32] = [0; 32]
+        let r = std.sys.Random.bytes(32) catch { _ => return k }
+        let _ = std.slice.copy_bytes(mut k, r)
+        k
+    }
+    fn start(b: u64, key: [u8], _relay_only: bool) -> u64 {
+        let l = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions { reuse_addr: false }) catch { _ => return 0 }
+        let _ = try std.sys.Net.set_nonblocking(l, true)
+        let port = std.sys.Net.local_port(l) catch { _ => 0 }
+        put(b, 1, 0, 0, one(move l), "vn${std.enc.hex_str(std.crypto.sha256(key))},http://127.0.0.1:$port/")
+    }
+    fn address(b: u64, node: u64) -> str {
+        let .Some(w) = table(b, false) else { return "" }
+        let now = ms()
+        let a = w.with_mutex({ mut t =>
+            let a = ""
+            for i in t.items { if i.id == node && now >= i.born + t.k.up { a = i.name.clone() } }
+            a
+        })
+        drop(move w)
+        a
+    }
+    fn changed(_b: u64, _node: u64) {}
+    fn dial(b: u64, node: u64, address: str, kind: u8, limit: u64, stop: u64) -> u64 {
+        let .Some(w) = table(b, false) else { return 0 }
+        let k = w.with_mutex({ mut t => t.k })
+        drop(move w)
+        let began = ms()
+        if k.dead && !k.mute { return 0 }
+        while k.mute || ms() < began + k.dial {
+            if ms() >= began + limit || !has(b, node, stop) { return 0 }
+            nap()
+        }
+        let p = address.split("127.0.0.1:")
+        if p.len() != 2 { return 0 }
+        let c = std.sys.Net.connect(std.sys.SocketAddr.localhost(num(p[1].split("/")[0]).to_u16()), .None) catch { _ => return 0 }
+        let first = std.bytes.Bytes.new()
+        first.push_byte(kind)
+        let _ = try std.sys.Net.send_from(c, first, 0)
+        let _ = try std.sys.Net.set_nonblocking(c, true)
+        put(b, 2, node, kind, one(move c), "")
+    }
+    fn accept(b: u64, node: u64, kind: u8) -> u64 {
+        while came(b, node, kind) is .Some(n) { if n != 0 { return n }; nap() }
+        0
+    }
+    fn read(b: u64, conn: u64, mut into: [u8]) -> i64 {
+        loop {
+            let got = std.bytes.Bytes.new()
+            let n = some(b, conn, mut got, std.num.min(into.len(), 65536))
+            if n > 0 { let _ = std.slice.copy_bytes(mut into[0..got.len()], got.view_of()) }
+            if n != -2 { return n }
+            nap()
+        }
+    }
+    fn write(b: u64, conn: u64, data: [u8]) -> bool {
+        let out = std.bytes.Bytes.new()
+        out.push_bytes(data)
+        while out.len() > 0 {
+            if !sent(b, conn, mut out) { return false }
+            if out.len() > 0 { nap() }
+        }
+        true
+    }
+    fn finish(b: u64, conn: u64) {
+        let .Some(w) = table(b, false) else { return }
+        w.with_mutex({ mut t => for i in t.items { if i.id == conn { for c in i.fd { let _ = try std.sys.Net.shutdown_write(c) } } } })
+        drop(move w)
+    }
+    fn is_direct(_b: u64, _conn: u64) -> bool { true }
+    fn stopper(b: u64) -> u64 { put(b, 3, 0, 0, Vec.new_linear<std.os.Fd>(), "") }
+    fn cancel(b: u64, stop: u64) { take_out(b, stop) }
+    fn end(b: u64, h: u64) { take_out(b, h) }
+}

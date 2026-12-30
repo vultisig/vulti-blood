@@ -13,7 +13,9 @@ pub struct Dispatch {
 
 priv struct Lane {
     id: Ticket
-    bytes: std.VecDeque<u8> = std.VecDeque.new()
+    bytes: std.bytes.Bytes = std.bytes.Bytes.new()
+    /// Where in `bytes` the first is that isn't gone. Taking them off the front each time would move all the rest.
+    from: u64 = 0
     serial: u64 = 0
     in_flight: u64 = 0
     sealed: bool = false
@@ -22,6 +24,18 @@ priv struct Lane {
     direct: bool = false
     writing: bool = false
     closing: bool = false
+    arrived: bool = false
+    /// The connection is gone: nothing more goes in, and there is no proper end.
+    severed: bool = false
+}
+
+priv fn Lane.len(lane: Lane) -> u64 { lane.bytes.len() - lane.from }
+
+priv fn Lane.drop_front(mut lane: Lane, n: u64) {
+    lane.from += n
+    // An idle stream keeps no buffer.
+    if lane.from == lane.bytes.len() { lane.bytes = std.bytes.Bytes.new(); lane.from = 0 }
+    else if lane.from > lane.bytes.len() / 2 { lane.bytes.consume(lane.from); lane.from = 0 }
 }
 
 pub struct Outbox {
@@ -56,8 +70,8 @@ pub fn Outbox.offer(mut q: Outbox, id: Ticket, data: [u8]) -> Admission {
         if lane.id == id {
             if lane.sealed { return .Closed }
             if data.len > q.per_stream || data.len > q.total { return .TooLarge }
-            if data.len > q.per_stream - lane.bytes.len() || data.len > q.total - q.used { return .Full }
-            for byte in data { lane.bytes.push_back(byte) }
+            if data.len > q.per_stream - lane.len() || data.len > q.total - q.used { return .Full }
+            lane.bytes.push_bytes(data)
             q.used += data.len
             return .Accepted
         }
@@ -70,13 +84,9 @@ pub fn Outbox.offer(mut q: Outbox, id: Ticket, data: [u8]) -> Admission {
 pub fn Outbox.dispatch(mut q: Outbox, id: Ticket, limit: u64) -> Option<Dispatch> {
     if limit == 0 || q.serial == std.u64.MAX { return .None }
     for lane in mut q.lanes {
-        if lane.id == id && !lane.paused && lane.in_flight == 0 && lane.bytes.len() != 0 {
-            let n = std.num.min(limit, lane.bytes.len())
-            let data: Vec<u8> = []
-            for i in 0..n {
-                let .Some(byte) = lane.bytes.get(i) else { return .None }
-                data.push(byte.to_owned())
-            }
+        if lane.id == id && !lane.paused && lane.in_flight == 0 && lane.len() != 0 {
+            let n = std.num.min(limit, lane.len())
+            let data = lane.bytes.view_of()[lane.from..lane.from + n].to_vec()
             q.serial += 1
             lane.serial = q.serial
             lane.in_flight = n
@@ -92,10 +102,9 @@ pub fn Outbox.complete(mut q: Outbox, batch: Dispatch, sent: u64) -> bool {
     for lane in mut q.lanes {
         if lane.id == batch.id && lane.serial == batch.serial && lane.in_flight != 0 {
             if sent > lane.in_flight { return false }
-            for i in 0..sent { let _ = lane.bytes.pop_front() ?? break }
+            lane.drop_front(sent)
             lane.in_flight = 0
             q.used -= sent
-            if lane.bytes.len() == 0 { lane.bytes = std.VecDeque.new() }
             return true
         }
     }
@@ -112,7 +121,7 @@ pub fn Outbox.seal(mut q: Outbox, id: Ticket) -> bool {
 
 pub fn Outbox.take_finish(mut q: Outbox, id: Ticket) -> bool {
     for lane in mut q.lanes {
-        if lane.id == id && lane.sealed && !lane.sent_finish && lane.bytes.len() == 0 {
+        if lane.id == id && lane.sealed && !lane.sent_finish && lane.len() == 0 {
             lane.sent_finish = true
             return true
         }
@@ -126,7 +135,7 @@ pub fn Outbox.discard(mut q: Outbox, id: Ticket) -> bool {
             let lane = q.lanes.swap_remove(i) ?? return false
             // swap_remove moved the old last lane into this slot.
             if q.cursor == q.lanes.len() { q.cursor = if i < q.lanes.len() { i } else { 0 } }
-            q.used -= lane.bytes.len()
+            q.used -= lane.len()
             return true
         }
     }
@@ -134,7 +143,7 @@ pub fn Outbox.discard(mut q: Outbox, id: Ticket) -> bool {
 }
 
 pub fn Outbox.drained(q: Outbox, id: Ticket) -> bool {
-    for lane in q.lanes { if lane.id == id { return lane.sealed && lane.bytes.len() == 0 } }
+    for lane in q.lanes { if lane.id == id { return lane.sealed && !lane.severed && lane.len() == 0 } }
     false
 }
 
@@ -157,7 +166,7 @@ pub fn Outbox.next_batch(mut q: Outbox, quantum: u64) -> Option<Dispatch> {
     for step in 0..count {
         let i = q.cursor
         q.cursor = if i + 1 == count { 0u64 } else { i + 1 }
-        if !q.lanes[i].paused && q.lanes[i].in_flight == 0 && q.lanes[i].bytes.len() != 0 {
+        if !q.lanes[i].paused && q.lanes[i].in_flight == 0 && q.lanes[i].len() != 0 {
             let id = q.lanes[i].id
             return q.dispatch(id, quantum)
         }
@@ -170,7 +179,7 @@ pub fn Outbox.next_batch(mut q: Outbox, quantum: u64) -> Option<Dispatch> {
 fn Outbox.room(q: Outbox, id: Ticket) -> Option<u64> {
     for lane in q.lanes {
         if lane.id == id && !lane.sealed {
-            return .Some(std.num.min(q.total - q.used, q.per_stream - lane.bytes.len()))
+            return .Some(std.num.min(q.total - q.used, q.per_stream - lane.len()))
         }
     }
     .None
@@ -218,7 +227,7 @@ fn Outbox.request_finish(mut q: Outbox, id: Ticket) -> bool {
 
 fn Outbox.next_finish(mut q: Outbox) -> Option<Ticket> {
     for lane in mut q.lanes {
-        if lane.sealed && !lane.sent_finish && lane.bytes.len() == 0 {
+        if lane.sealed && !lane.sent_finish && lane.len() == 0 {
             lane.sent_finish = true
             return .Some(lane.id)
         }
@@ -245,5 +254,35 @@ fn Outbox.set_direct(mut q: Outbox, id: Ticket, direct: bool) -> bool {
 
 fn Outbox.is_direct(q: Outbox, id: Ticket) -> bool {
     for lane in q.lanes { if lane.id == id { return lane.direct } }
+    false
+}
+
+/// The other side has all that was written, and the end.
+fn Outbox.arrive(mut q: Outbox, id: Ticket) -> bool {
+    for lane in mut q.lanes { if lane.id == id && lane.sent_finish { lane.arrived = true; return true } }
+    false
+}
+
+/// None: there is no such stream any more.
+fn Outbox.has_arrived(q: Outbox, id: Ticket) -> Option<bool> {
+    for lane in q.lanes { if lane.id == id { return if lane.severed && !lane.arrived { .None } else { .Some(lane.arrived) } } }
+    .None
+}
+
+/// Nothing more goes in. `keep`: what is there may still be taken out, and only then is it known that there is no end.
+fn Outbox.sever(mut q: Outbox, id: Ticket, keep: bool) -> bool {
+    for lane in mut q.lanes {
+        if lane.id != id { continue }
+        lane.severed = true
+        lane.sealed = true
+        lane.sent_finish = true
+        if !keep {
+            lane.direct = false
+            q.used -= lane.len()
+            lane.drop_front(lane.len())
+            lane.in_flight = 0
+        }
+        return true
+    }
     false
 }

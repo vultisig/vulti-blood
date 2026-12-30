@@ -783,3 +783,77 @@ fn frost_corrupted() {
     println!("  by kind: {:?}", kinds.iter().map(|k| k.load(Ordering::Relaxed)).collect::<Vec<_>>());
     assert!(n >= scale(20_000));
 }
+
+/// Inputs that one check alone refuses: a signer twice, a signer 0, a share of
+/// l or more, a signer whose verifying share is not known though every signature
+/// share is good, and moved keys that end at the identity.
+#[test]
+fn frost_refuses_what_one_check_refuses() {
+    // l, little-endian: s + l is the same scalar, written otherwise.
+    const L: [u8; 32] = [
+        0xed, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12, 0x58, 0xd6, 0x9c, 0xf7, 0xa2, 0xde, 0xf9, 0xde, 0x14, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0x10,
+    ];
+    let plus_l = |s: &[u8; 32]| {
+        let (mut o, mut c) = ([0u8; 32], 0u16);
+        for i in 0..32 {
+            c += s[i] as u16 + L[i] as u16;
+            o[i] = c as u8;
+            c >>= 8;
+        }
+        o
+    };
+    run("frost: what one check refuses", scale(2_000), 10, |rng, _| {
+        let d = deal(rng);
+        let (key, msg) = (&d.key, &d.msg[..]);
+        let (a, b) = (&d.members[d.a], &d.members[d.b]);
+        let vs = entries(&d);
+        let (ra, rb): ([u8; 64], [u8; 64]) = (rng.bytes(), rng.bytes());
+        let (na, ca) = ok("commit", rust::commit(&a.secret, &ra))?;
+        let (nb, cb) = ok("commit", rust::commit(&b.secret, &rb))?;
+        let signers = [(a.id, ca), (b.id, cb)];
+        let refused = |what: &str, got: Result<(), i64>, want: i64| {
+            if got == Err(want) { Ok(()) } else { Err(format!("{what}: {got:?}, not {want}")) }
+        };
+        let sign = |m: &Member, list: &[Signer]| {
+            same("share", blood::sign(&na, &ca, m, key, 2, list, msg), rust::sign(&na, &ca, m, key, 2, list, msg))
+        };
+        let aggregate = |list: &[Signer], shares: &[Entry], vs: &[Entry]| {
+            same("aggregate", blood::aggregate(list, msg, shares, key, vs, 2), rust::aggregate(list, msg, shares, key, vs, 2))
+        };
+        let za = ok("share", sign(a, &signers)?)?;
+        let zb = ok("share", rust::sign(&nb, &cb, b, key, 2, &signers, msg))?;
+        let good = [(a.id, za), (b.id, zb)];
+        ok("aggregate", aggregate(&signers, &good, &vs)?)?;
+
+        for list in [vec![(a.id, ca), (a.id, ca)], vec![(a.id, ca), (b.id, cb), (b.id, ca)]] {
+            refused("a signer twice", sign(a, &list)?.map(drop), DUPLICATE)?;
+            let shares: Vec<Entry> = list.iter().map(|(id, _)| (*id, za)).collect();
+            refused("a signer twice", aggregate(&list, &shares, &vs)?.map(drop), DUPLICATE)?;
+        }
+        refused("a signer 0", sign(a, &[(a.id, ca), (0, cb)])?.map(drop), BAD_IDENTIFIER)?;
+        let over = Member { secret: plus_l(&a.secret), ..a.clone() };
+        refused("a share of l or more", sign(&over, &signers)?.map(drop), BAD_SCALAR)?;
+        let without: Vec<Entry> = vs.iter().filter(|(id, _)| *id != b.id).cloned().collect();
+        refused("no verifying share for a signer", aggregate(&signers, &good, &without)?.map(drop), UNKNOWN_IDENTIFIER)?;
+        let stranger = [(a.id, za), (if a.id.max(b.id) < 65535 { a.id.max(b.id) + 1 } else { a.id.min(b.id) - 1 }, zb)];
+        refused("a share of nobody's", aggregate(&signers, &stranger, &vs)?.map(drop), UNKNOWN_IDENTIFIER)?;
+
+        // The core's moved keys.
+        let key_id: [u8; 16] = rng.bytes();
+        let package = |id: u16, share: &[u8; 32], verifying: &[u8; 32]| {
+            same(
+                "key package",
+                blood::key_package(id, share, key, verifying, &key_id),
+                rust::key_package(id, share, key, verifying, &key_id),
+            )
+        };
+        ok("key package", package(a.id, &a.secret, &a.verifying_share)?)?;
+        refused("identifier 0", package(0, &a.secret, &a.verifying_share)?.map(drop), BAD_IDENTIFIER)?;
+        refused("a root share of l or more", package(a.id, &plus_l(&a.secret), &a.verifying_share)?.map(drop), BAD_SCALAR)?;
+        // -t B, which the move takes to the identity.
+        let tb = rust::pt(5, &[0; 32], &[0; 32], &rust::tweak(key, &key_id)).1;
+        let minus = rust::pt(3, &tb, &[0; 32], &[0; 32]).1;
+        refused("moved to the identity", package(a.id, &a.secret, &minus)?.map(drop), BAD_POINT)
+    });
+}

@@ -1,10 +1,10 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main 616dfbf1 (2026-12-30T10:16:14+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main 51489b99 (2026-12-30T11:08:39+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. ❔ nobody has shown it. A red from the reviews of 30 December was seen at `c513f7a1`; main has moved since and nobody has reviewed or rerun it.
 
-**0 green, 52 red, 130 unknown.**
+**0 green, 53 red, 129 unknown.**
 
 ## Where we stand on the six steps (decision 77)
 
@@ -13,8 +13,8 @@ Built by `checks/ledger/production.py` from main 616dfbf1 (2026-12-30T10:16:14+0
 | 1. Main green | M | 0 | 2 | 10 |
 | 2. Pins to Blood 0.0.27 (compiler suite, core re-proof) | C, V | 0 | 0 | 24 |
 | 3. Upgrade and mixed-fleet runs committed | U, I | 0 | 0 | 24 |
-| 4. Release check green per platform | E, T | 0 | 4 | 20 |
-| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, E, V | 0 | 51 | 105 |
+| 4. Release check green per platform | E, T | 0 | 5 | 19 |
+| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, E, V | 0 | 52 | 104 |
 | 6. Upgrade in place | I, H | 0 | 5 | 19 |
 
 **Current step: 1. Main green** (the first whose cells are not all green).
@@ -33,7 +33,7 @@ Built by `checks/ledger/production.py` from main 616dfbf1 (2026-12-30T10:16:14+0
 | Android | 🔴 | ❔ | ❔ | 🔴 heap | 🔴 | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 7 / 0 of 196 |
 | Wear | ❔ | ❔ | ❔ | ❔ heap | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 0 / 0 of 10 |
 | Windows | 🔴 | ❔ | ❔ | 🔴 heap | 🔴 | ❔ | 🔴 | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 2 / 0 of 204 |
-| Linux | 🔴 | ❔ | ❔ | 🔴 heap | 🔴 | ❔ | 🔴 | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 10 / 0 of 203 |
+| Linux | 🔴 | ❔ | ❔ | 🔴 heap | 🔴 | ❔ | 🔴 | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | 🔴 | ❔ | 10 / 0 of 203 |
 | Safari ext. | 🔴 | ❔ | ❔ | ❔ heap | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | ❔ | ❔ | 0 / 0 of 30 |
 | Chrome ext. | 🔴 | ❔ | ❔ | ❔ heap | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | ❔ | ❔ | 5 / 0 of 29 |
 | Edge ext. | 🔴 | ❔ | ❔ | ❔ heap | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | ❔ | ❔ |  |
@@ -101,9 +101,13 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 ### T: No stand-in or test door
 
 - ❔ Mac: a screenshot build is told by its name; no sweep of a shipped build for test doors (`reports/review-2026-12-30/secure.md` 4d36532d)
+- ❔ Mac: release-kind IR on Linux: 0 of 38 needles (test kind 21); no built Mac bundle swept; lab names in TestGroup.h are outside the IR (`reports/production/release.md` bb28eeec)
 - 🔴 iPhone: main builds with stand-in software keys; scripted mode in entry.blood (`reports/review-2026-12-30/apple-docs.md` 07f56fdb)
+- 🔴 iPhone: device entry is source on vulti-wip/release, not compiled; main.m and TestGroup.h still hold lab names and a scripted read (`reports/production/release.md` bb28eeec)
 - 🔴 Android, Windows, Linux: network identity is a stand-in plain file (`reports/review-2026-12-30/secure.md` 4d36532d)
-- ❔ Apple Watch, Wear, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
+- 🔴 Linux: release/check.py: 1 of 38 needles left in the packages (network identity in a plain file); 17 in a test build; branch vulti-wip/release, 0.0.23 (`reports/production/release.md` bb28eeec)
+- ❔ Chrome ext., Edge ext., Firefox ext.: store packages: 0 of 38 needles, same bytes twice; on vulti-wip/release only (`reports/production/release.md` bb28eeec)
+- ❔ Apple Watch, Wear, Safari ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
 
 ### C: Core = Rust, building compiler
 
@@ -162,11 +166,15 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 ### D: Docs, clean build
 
 - 🔴 Mac, iPhone, Apple Watch, Android, Wear, Windows, Linux, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app, Extensions in Blood (Chrome, Safari): README build steps fail; compiler named three ways; no document says how to build 0.0.25 (`reports/review-2026-12-30/apple-docs.md` 07f56fdb)
+- 🔴 Mac, iPhone, Apple Watch, Android, Wear, Windows, Linux, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app, Extensions in Blood (Chrome, Safari): only release/ reads the pin file; ten toolkit pins and three compilers remain in platform scripts (`reports/production/release.md` bb28eeec)
 - 🔴 Linux: no clean package from main at c513f7a1 (symbol font) (`reports/review-2026-12-30/linux.md` a51bb258)
 
 ### E: Release build: one command, reproducible, no test door, one file of versions, owner's steps written
 
-- ❔ Mac, iPhone, Apple Watch, Android, Wear, Windows, Linux, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
+- ❔ Mac, iPhone: scripts written, run on no Mac (`reports/production/release.md` bb28eeec)
+- 🔴 Linux: one command, same bytes in two checkouts, but ends red on the check; 0.0.23; not on main (`reports/production/release.md` bb28eeec)
+- ❔ Chrome ext., Edge ext., Firefox ext.: one command, same bytes twice; a rehearsal on the branch; a store copy cannot yet reach the app (`reports/production/release.md` bb28eeec)
+- ❔ Apple Watch, Android, Wear, Windows, Safari ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
 
 ### V: Re-proved on Blood 0.0.27
 
@@ -201,3 +209,4 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 - android M: `reports/decisions.md`
 - windows M: `reports/decisions.md`
 - linux M: `reports/decisions.md`
+- watch F: `reports/production/watch-apple.md`

@@ -708,4 +708,4 @@ pub fn open_road(folder: str, called: str, identity: str, mut changes: Changes) 
     o.changes = changes.watch()
     match move (try opened(move o)) { .Ok(r) => .Some(move r), .Err(_) => .None }
 }
-fn opened(move o: road.Options) -> road.Road needs { Java, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } fails { libtailcat.Bad } { provide { Nsd, Ring } { road.Road.open_ringing(move o)? } }
+fn opened(move o: road.Options) -> road.Road needs { Java, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } fails { libtailcat.Bad } { provide { Nsd, Ring, road.second.None } { road.Road.open_ringing(move o)? } }

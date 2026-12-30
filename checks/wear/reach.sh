@@ -1,12 +1,12 @@
 #!/bin/sh
 # reach.sh VULTI WORK: which of the core's calls the released watch app can reach, by R8's own account.
-# VULTI: a checkout of the app at 3f6bfc16 WITH both libraries built (scripts/build-android.sh), read only; WORK: a folder for a copy.
+# VULTI: a checkout of the app at 3f6bfc16, or at REV (v26.9: fd40ba83), WITH both libraries built (scripts/build-android.sh), read only; WORK: a folder for a copy.
 # The one change in the copy: the rule that keeps all of the bindings' Kotlin gives way to one that keeps only the names JNA needs.
 # Held against wear/calls.txt: a call that is there and not in the list, or the other way round, ends with 1.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); v=$(cd "$1" && pwd); mkdir -p "$2"; w=$(cd "$2" && pwd); app=$w/reach
 [ -d "$app" ] || git clone -q "$v" "$app"
-git -C "$app" checkout -q 3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8
+git -C "$app" checkout -q "${REV:-3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8}"
 mkdir -p "$app/bindings/android"; [ -d "$app/bindings/android/jniLibs" ] || cp -r "$v/bindings/android/jniLibs" "$app/bindings/android/"
 python3 - "$app/android/watch/proguard-rules.pro" <<'P'
 import sys

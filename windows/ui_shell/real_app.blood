@@ -14,6 +14,7 @@ pub shareable extern service One {
     fn show(window: u64, how: i32) -> i32 = "ShowWindow"
     fn front(window: u64) -> i32 = "SetForegroundWindow"
     fn iconic(window: u64) -> i32 = "IsIconic"
+    fn quiet() = "vw_quiet"
 }
 const ALREADY_EXISTS: u32 = 183
 const RESTORE: i32 = 9
@@ -26,6 +27,7 @@ fn instance(mutex: u64, error: u32) -> Instance {
 }
 
 fn real_app() -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
+    provide { One } { One.quiet() }
     let local = std.sys.Env.var("LOCALAPPDATA") ?? ""
     if local.is_empty() { return 3 }
     // Held until the program ends, and never closed: the installer looks for it too (windows/pkg/installer.nsi).
@@ -70,7 +72,7 @@ fn opened(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, r
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
     let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
     defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
-    provide { app.device.Folder(folder.clone()), app.device.Scrap(paper), app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System, app.net_identity.Paper(folder.clone()) } {
+    provide { app.device.Folder(folder.clone()), app.device.Scrap(paper), app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System, app.keys_win.Items(folder.clone(), real) } {
         // The other accounts of this PC, where Windows tells which one this is; else the app is as with one account.
         provide { app.accounts_win.Shared, app.device.Codecs } { provide { app.device.Shown } { if app.accounts_win.begin(app.own_name.NAME) { provide { app.accounts_win.Live } { provide { app.accounts.Beside } { on_road(folder, all, real) } } } else { on_road(folder, all, real) } } }
     }
@@ -103,7 +105,7 @@ fn on_road(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, 
 }
 
 /// `beside`, with this device's keys: each thread has the person's checks of its own.
-fn on_threads(folder: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>) -> u8 needs { app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.keys_win.Cng, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn on_threads(folder: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>) -> u8 needs { std.sys.Threads, app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.keys_win.Cng, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let jobs = std.sync.Channel.new<(u64, Job)>(0)
     let answers = std.sync.Channel.new<(u64, Answer)>(0)
     let late = app.patient.late()
@@ -115,7 +117,7 @@ fn on_threads(folder: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Share
         // The native window takes FilesDropped and writes the clipboard.
         // Only the test path through beside() may poll drop.png or record copies.
         code = provide { app.Bounded(jobs, answers, late), app.device.Nowhere, app.device.Untouched } { watched(bell, folder) }
-        end_now(late, code)
+        end_now(late, code, folder)
         std.sync.Channel.close(jobs)
         std.tasks.Task.join_ok(move one)
         std.tasks.Task.join_ok(move two)

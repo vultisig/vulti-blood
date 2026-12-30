@@ -1,0 +1,35 @@
+frost
+compiler  blood 0.0.22 (#22a8a91f, store vintage #97d9c993), sha256 00ef5d447d5caaf6ee633e00cf645aeb4904c7fd9f0e381145721d99067bfc88
+sources   4d8d31ec1677906e7e489b86d40847b47dc4a223
+machine   Linux x86_64
+rust      curve25519-dalek 4.1.3
+rust      curve25519-dalek 5.1.0
+rust      ed25519-dalek 3.0.0
+rust      frost-ed25519 3.0.0
+rust      sha2 0.10.9
+rust      sha2 0.11.3
+field: 1000000 cases, 0 mismatches
+test field ... ok
+ed25519 verify: 100000 cases, 0 mismatches
+test ed25519_verify ... ok
+frost: what one check refuses: 2000 cases, 0 mismatches
+test frost_refuses_what_one_check_refuses ... ok
+points: scalar multiplications: 100000 cases, 0 mismatches
+points: add, double, negate, subtract, equal: 100000 cases, 0 mismatches
+test points_arithmetic ... ok
+frost: one thing wrong: 20000 cases, 0 mismatches
+test frost_corrupted ... ok
+scalars: 1000000 cases, 0 mismatches
+test scalars ... ok
+points: decompress, compress, the order checks: 200000 cases, 0 mismatches
+test points_decompress ... ok
+frost: the core's moved keys: 10000 cases, 0 mismatches
+test frost_moved_keys ... ok
+frost: whole two-signer signings: 50000 cases, 0 mismatches
+test frost_signing ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 145.68s
+test wrong_lengths_are_refused ... ok
+test rfc8032_vectors ... ok
+test rfc9591_ed25519_vector ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+pass

@@ -5,6 +5,7 @@ Package {
     version: "0.1.0"
     caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler]
     deps: [
+        Dep { name: "tcaddr", source: .Path { path: "../tcaddr" }, caps: [], allow_ffi: true }
         Dep { name: "nearby", source: .Path { path: "../nearby" }, caps: [.Net] }
         Dep { name: "libtailcat", source: .Path { path: "../libtailcat" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
     ]

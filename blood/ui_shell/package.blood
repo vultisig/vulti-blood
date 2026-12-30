@@ -3,7 +3,7 @@ Package {
     entry: "ui_shell.main"
     deps: [Dep { name: "objc", allow_ffi: true }]
     ffi: Ffi {
-        symbols: ["vbPrepareGroup", "vbProviderState", "vbPairingDisplay:", "vbEnableProvider",
+        symbols: ["vbPairingDisplay:",
             "@indirect",
             "ASCredentialExchangeActivity",
             "ASCredentialIdentityStore",

@@ -174,8 +174,9 @@ pub fn stretch(passphrase: [u8], salt: [u8], log2_iterations: u8, mut key: [u8; 
 
 @inline(never)
 fn pbkdf2(passphrase: [u8], salt: [u8], iterations: u32, mut key: [u8; 32]) {
-    // It fails only for a count of 0 and for a length past its limit.
-    try { std.crypto.pbkdf2_hmac_sha256_into(passphrase, salt, iterations, mut key)? } catch { _ => {} }
+    // It fails only for a count of 0 and for a length past its limit, neither of
+    // which is here. Were it to, the key would be zeros: stop.
+    try { std.crypto.pbkdf2_hmac_sha256_into(passphrase, salt, iterations, mut key)? } catch { _ => { assert false } }
 }
 
 // ------------------------------------------------------------------- the text
@@ -546,8 +547,8 @@ fn HiddenKey.aead(h: HiddenKey, mut key: [u8; 32]) {
     let prk: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut prk)
     std.crypto.hkdf_sha256_extract_into(none, h.k, mut prk)
-    // 32 bytes is a length it gives.
-    try { std.crypto.hkdf_sha256_expand_into(prk, SEALED_LABEL, mut key)? } catch { _ => {} }
+    // 32 bytes is a length it gives. Were it to fail, stop, as the Rust does (`expect`).
+    try { std.crypto.hkdf_sha256_expand_into(prk, SEALED_LABEL, mut key)? } catch { _ => { assert false } }
 }
 
 fn sealed_aad(id: u8, format: u8) -> std.bytes.Bytes {

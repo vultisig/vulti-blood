@@ -1,0 +1,19 @@
+namespace capr;
+
+service Put {
+    fn put(raw: i32, bytes: [u8]) fails { std.os.Errno };
+}
+
+layer PutFile: Put needs { std.os.Libc } {
+    fn put(raw: i32, bytes: [u8]) fails { std.os.Errno } { std.os.write_raw_all(raw, bytes)? }
+}
+
+fn save(raw: i32) needs { std.os.Libc, std.sys.Fs } fails { std.os.Errno } {
+    provide { PutFile } { Put.put(raw, b"x")? }
+}
+
+fn main() -> u8 {
+    provide { std.os.Libc, std.sys.SystemFs } {
+        try { save(7i32)?; 0u8 } catch { std.os.Errno { .. } => 1u8 }
+    }
+}
