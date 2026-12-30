@@ -9,6 +9,8 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); program=${1:?the test build}; work=${2:?a folder to make}
 python3 "$here/check.py" --must-find 10 gate "$program" > "$work.blind" 2>&1 || { tail -3 "$work.blind"; echo "release gate: the check finds too little in a test build: it has gone blind"; exit 1; }
 rm -rf "$work"
+# The names a release build has are those the installed app is found by (release/installed).
+python3 "$here/names.py" --installed || { echo "release gate: a name in own_name.blood is not the installed app's"; exit 1; }
 # The Mac app, as push.sh compiles it on any system (its IR): on_mac/real_app.blood reaches every screen, which the stand-in app of other systems does not.
 VB_FOR=macos VB_KIND=release VB_GATE=1 VULTI_TEAM=GATE000000 VULTI_CHROME_ID=- VULTI_EDGE_ID=- \
     sh "$here/../blood/ui_app/workspace.sh" "$work" > "$work.log" 2>&1 || { tail -5 "$work.log"; exit 1; }

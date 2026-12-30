@@ -4,6 +4,7 @@
   names.py APP-FOLDER     writes them into a workspace's app/core/own_name.blood, and app/core/build_version.blood from release/version
   names.py --say KEY      prints one (NAME ID SHARED SAFARI ACCOUNTS HOST TEAM PHONE_ID PHONE_GROUP PHONE_SHARED PHONE_KEYS STORE_IDS PICTURED)
   names.py --all          prints all of them, KEY=value
+  names.py --installed    holds the tree's names against release/installed, the record of the installed app's: exit 1 when one differs
   names.py --check WS     holds a workspace's names against its kind: exit 1 when a test build has a real name or a release build a trial one
 
 The release names are the constants of blood/ui_app/core/own_name.blood, and nowhere else. Which a build gets:
@@ -66,6 +67,14 @@ SIX = ("NAME", "ID", "SHARED", "SAFARI", "ACCOUNTS", "HOST")
 PHONE = ("PHONE_ID", "PHONE_GROUP", "PHONE_SHARED", "PHONE_KEYS")
 
 
+def installed():
+    """--installed: the tree's names against release/installed, the record of the installed app's. The lines that differ; none when they agree."""
+    rec = dict(l.split("=", 1) for l in (root / "release/installed").read_text().splitlines() if re.match(r"[A-Z_]+=", l))
+    real = dict(re.findall(LINE, TREE.read_text()))
+    bad = [f"{k} is {real.get(k)!r} in own_name.blood and {v!r} in the installed app (release/installed)" for k, v in rec.items() if real.get(k) != v]
+    return bad + [f"release/installed has no {k}" for k in SIX + PHONE if k not in rec]
+
+
 def check(ws):
     """--check WORKSPACE: the names in the workspace's own app/core/own_name.blood against its kind (the file `kind`). 1: a test workspace has a
     real name, or a release one a trial name, or a line is missing or there twice. 2: it cannot be read. A test workspace with the installed app's
@@ -81,7 +90,7 @@ def check(ws):
     for k, v in saved.items():
         if v is not None: os.environ[k] = v
     keys = [k for k in SIX + PHONE if k in real]
-    got, bad = {}, []
+    got, bad = {}, installed()
     for k in keys:
         lines = re.findall(rf'(?m)^pub const {k}: str = "(.*)"$', t)
         if len(lines) != 1: bad.append(f"{k} is there {len(lines)} times")
@@ -105,6 +114,10 @@ def main(a):
         if a[1] not in n: sys.exit(f"names: own_name.blood does not say {a[1]}")
         print(n[a[1]]); return
     if a[:1] == ["--check"] and len(a) == 2: sys.exit(check(Path(a[1])))
+    if a == ["--installed"]:
+        bad = installed()
+        for b in bad: print(f"names: {b}")
+        sys.exit(1 if bad else 0)
     if a == ["--all"]:
         for k, v in names().items(): print(f"{k}={v}")
         return

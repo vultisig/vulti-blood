@@ -34,11 +34,14 @@ def version():
     return v["VERSION"], v["BUILD"]
 
 
+CARRIED = {"mac": ("NAME", "ID", "SHARED", "HOST"), "ios": ("NAME", "PHONE_ID", "PHONE_KEYS", "PHONE_SHARED", "PHONE_GROUP"), "android": ("ID",), "windows": ("ID", "HOST"), "gate": ("NAME", "ID", "SHARED", "HOST")}
+
+
 class Look:
     def __init__(self, platform):
         self.names_seen, self.wanted = set(), []
-        if platform in ("mac", "ios", "windows", "gate"):
-            for key in ("ID", "HOST", "PHONE_ID", "PHONE_KEYS"):
+        if platform in CARRIED:
+            for key in CARRIED[platform]:
                 r = subprocess.run([sys.executable, str(here / "names.py"), "--say", key], capture_output=True, text=True, env=dict(os.environ, VB_KIND="release"))
                 if not r.returncode: self.wanted.append(r.stdout.strip())
         self.noticed, self.tops = set(), []; self.platform, self.needles, self.found, self.named, self.files, self.bytes, self.faults = platform, needles(platform), {}, {}, 0, 0, []
@@ -213,8 +216,9 @@ def main(a):
     for p in a[1:]: look.path(p)
     # A release build carries exactly the release names (blood/ui_app/core/own_name.blood; release/names.py): the app's id and the browsers' host must
     # be in what was built for a platform whose app has them compiled in. The trial names derived from them are marks (…screens…).
-    if not must and a[0] in ("mac", "ios", "windows", "gate"):
-        for key in ("ID", "HOST") if a[0] != "ios" else ("PHONE_ID", "PHONE_KEYS"):
+    # What the installed app is found by (release/installed): folder, key service, key group and app group, where the platform's program spells them.
+    if not must and a[0] in CARRIED:
+        for key in CARRIED[a[0]]:
             said = subprocess.run([sys.executable, str(here / "names.py"), "--say", key], capture_output=True, text=True, env=dict(os.environ, VB_KIND="release"))
             if said.returncode: look.faults.append(f"names.py --say {key}: {said.stderr.strip()[:120]}"); continue
             if said.stdout.strip() not in look.names_seen: look.faults.append(f"the release name {key} = {said.stdout.strip()} is in nothing that was built")
