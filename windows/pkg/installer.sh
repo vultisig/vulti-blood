@@ -20,7 +20,7 @@ python3 -B "$here/../../linux/ui_shell/symbols.py" "$here/../../android/ui_shell
 # The extension that a test build carries has the experiment's key, name and host (mac/ui-shell/extension/own.py). A release build's comes from the
 # browsers' stores (release/extensions.py) and is not in the installer.
 tables=; ext=
-if ! vb_release; then sh "$here/extension.sh" "${EXTENSION:?the folder extension/ of the released app}" "$w/extension"; ext=-DEXTENSION; fi
+if ! vb_release; then sh "$here/extension.sh" "${EXTENSION:-$vb_root/blood/ext/browser}" "$w/extension"; ext=-DEXTENSION; fi
 if [ -n "${WORDS:-}" ]; then
     # The shared Blood reader checks an individual file first, then the
     # pack. Keep the English plural forms beside the pack as on macOS.

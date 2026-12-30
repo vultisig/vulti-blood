@@ -257,6 +257,11 @@ names in the simulator, and that 4bccc3d4's `test-update.py` and `check-package.
 set. A trial on a real phone needs an app id `org.vulti.blood.screens` with its extensions and group and a
 profile in the owner's team: the owner's yes; until then device test builds are simulator only.
 
+**24. Release builds and the toolkit's test switches (2026-12-30).** For a release build only: a release build passes `-DUI_RELEASE` to the toolkit's hosts (toolkit `vulti/ui-0.0.27` from 263af0cc; wired on
+`vulti-wip/release-all` 3dbfcd13; it compiles the test switches and the hosts' test command line out):
+in the iPhone's Xcode build add `-DUI_RELEASE` beside `-DVB_RELEASE`, then `strings` of the built app must hold none
+of `BLOOD_UI_FRAMES`, `BLOOD_UI_TEST_PASTEBOARD`, `--headless-render`. After the pins move.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

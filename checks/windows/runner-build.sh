@@ -1,8 +1,8 @@
 #!/bin/bash
 # runner-build.sh OUT   ARCH=x64 or arm64.       on Linux: every program that checks/windows/runner.sh starts on a real Windows, into OUT. After windows/pkg/toolchain/get.sh. WIN: the tools.
-# LICENSE: the text for the installer. EXTENSION: the released app's folder extension/. SYMBOLS: windows/ui_shell/symbols.py's font.
+# LICENSE: the text for the installer. EXTENSION: blood/ext/browser, also when it is not said. SYMBOLS: windows/ui_shell/symbols.py's font.
 # WORDS: optional translations for both the loose program and the installers.
-set -eu; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd); export WIN=${WIN:-/opt/win}; mkdir -p "$1"; out=$(cd "$1" && pwd) W=$WIN
+set -eu; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd); export WIN=${WIN:-/opt/win}; export EXTENSION=${EXTENSION:-$root/blood/ext/browser}; mkdir -p "$1"; out=$(cd "$1" && pwd) W=$WIN
 export BLOOD_CC=$root/windows/pkg/toolchain/cc.sh BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_JOBS=${BLOOD_JOBS:-4}; t=$(mktemp -d)
 # For any PC that Windows 10 and 11 run on: what Blood builds for by itself needs AVX2, which many a cheaper one has not.
 export ARCH=${ARCH:-x64}; if [ $ARCH = x64 ]; then T=x86_64-pc-windows-msvc crt=crt; export BLOOD_CPU=${BLOOD_CPU:-x86-64-v2}; else T=aarch64-pc-windows-msvc crt=crt-arm64; unset BLOOD_CPU; fi
