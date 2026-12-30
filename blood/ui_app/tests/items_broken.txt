@@ -257,3 +257,4 @@ picture alone: the old picture is to be destroyed too early~app/screens/way_in.b
 picture alone: a folder that refuses the first backup brings no page~app/screens/backup.blood~s/{ s.sharing.auto_failed } else { s.came_from/{ false } else { s.came_from/~refuses the first backup brings its page
 picture alone: the page of a refused backup waits for something else to do~app/work.blood~s/ || s.first_backup_due() || / || /~refuses the first backup brings its page
 picture alone: an old code refuses the right picture~app/screens/restore.blood~s/^    if picture \&\& (try { !app.backup.needs_code/    if false \&\& (try { !app.backup.needs_code/~a code of an older key came first
+picture alone: a decoy asks for a first backup~app/core/alone_key.blood~s/^    !s.decoy || b.own != 0$/    b.own < 9/~a new vault and its decoy keep the box

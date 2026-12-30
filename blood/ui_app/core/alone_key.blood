@@ -74,7 +74,13 @@ pub fn Stored.boxes(s: Stored) -> Vec<u8> fails { app.call.Fault } {
 }
 
 /// Whether the vault's first backup is owed: without one, a lost device is a lost vault. Also after a new key, and for a vault with nothing in it.
-pub fn Stored.owes_backup(s: Stored) -> bool { s.picture_only() && app.backup.kept(s).mark.is_none() }
+/// A decoy owes none before it made a new key of its own: a vault in use has its backup, since nothing goes into it before, so a page that asks a used
+/// device for its first one would tell the decoy. After a new key the vault asks, and so does the decoy that made one.
+pub fn Stored.owes_backup(s: Stored) -> bool {
+    if !s.one_device() || app.backup.kept(s).mark.is_some() { return false }
+    let .Some(b) = s.boxed() else { return false }
+    !s.decoy || b.own != 0
+}
 
 /// Whether it takes nothing in yet: its first backup is owed, and no folder is set where one is written by itself.
 pub fn Stored.holds_out(s: Stored) -> bool { s.owes_backup() && app.backup.kept(s).auto.is_none() }

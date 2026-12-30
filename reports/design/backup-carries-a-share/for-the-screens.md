@@ -41,7 +41,8 @@ Whoever forces a decoy open may see the pages and the disk, before and after. So
 - `main/alone.bin` says in the clear that this device has a one-device vault without a code; it is a copy of `main/vault.bin`. It is the same
   whichever of the two is opened. It is written, too, when a decoy beside a vault **with** a code makes a new key; so it does not prove that the
   vault has none.
-- Any page for `boxes_lost` and `owes_backup` comes in the decoy by the same calls.
+- Any page for `boxes_lost` and `owes_backup` comes in the decoy by the same calls. `owes_backup` is false in a decoy that made no new key of its own: a
+  vault in use has had its first backup, so a decoy that asked for one would be known by it (found by the walk of a decoy, 30 December).
 
 ## Secrets
 
@@ -59,7 +60,7 @@ Whoever forces a decoy open may see the pages and the disk, before and after. So
 1. **Saved in two places.** Count the saves that succeeded; "Next" at two. Then the check, which reads one of them. The app cannot
    see where they went, so the text asks.
 2. **The vault is written after the check**, then the backup page, without "Not now". An app closed there finds `owes_backup()` at the
-   next opening and shows that page before the list. In the decoy too, by the same call.
+   next opening and shows that page before the list. In a decoy only after a new key that was made there.
 3. **The proof.** After the backup is saved read the file back from where it went, if the system lets the app, and ask `opens_with`.
    With the bytes in memory alone it proves the sealing and not the disk.
 4. **The reminder** comes over the open list, at most once in a session, never on the locked screen. The vault is opened with the picture each

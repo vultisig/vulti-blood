@@ -120,7 +120,9 @@ fn t1() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.cal
         for name in [NAME, "some other name"] {
             let o = opened(name, l.picture, T0 + 20)?
             assert o.stored.decoy == (name != NAME)
-            assert o.stored.picture_only() && o.stored.boxes()?.len() == 290 && o.stored.owes_backup()
+            assert o.stored.picture_only() && o.stored.boxes()?.len() == 290
+            // Asked for the first backup of a device in use, whoever forces it open would know the decoy.
+            assert o.stored.owes_backup() == (name == NAME)
             assert !o.stored.asks_picture(T0 + 30 * DAY - 1) && o.stored.asks_picture(T0 + 30 * DAY)
             // A clock far ahead or behind asks for nothing.
             assert !o.stored.asks_picture(0) && !o.stored.asks_picture(T0 - 1)
@@ -304,7 +306,7 @@ fn t6() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.cal
         for name in ["some other name", NAME] {
             for old in [l.code, l.picture] { assert try { let x = opened(name, old, T0 + 60)?; x.end(); false } catch { _ => true } }
             let o = opened(name, picture, T0 + 60)?
-            assert o.stored.decoy == (name != NAME) && o.stored.picture_only() && o.stored.owes_backup() && !o.stored.asks_picture(T0 + 51) && o.stored.asks_picture(T0 + 50 + 30 * DAY)
+            assert o.stored.decoy == (name != NAME) && o.stored.picture_only() && o.stored.owes_backup() == (name == NAME) && !o.stored.asks_picture(T0 + 51) && o.stored.asks_picture(T0 + 50 + 30 * DAY)
             if name == NAME { assert app.backup.kept(o.stored).auto.is_some() }
             let b = app.backup.make(o, false, T0 + 61)?
             assert app.backup.opens_with(b.data, picture) && !app.backup.opens_with(b.data, l.picture)
