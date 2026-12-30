@@ -4,7 +4,7 @@ namespace app.stored
 // the caller does not have a cached disk image.
 pub struct Stored {
     slot: u64 = 1, decoy_slot: u64 = 2, vault: u64 = 1, name: str = "example",
-    decoy: bool = false, age: u8 = 7, recent: std.Map<str,u64>, on_disk: Option<OnDisk> = .None
+    decoy: bool = false, anew: bool = false, age: u8 = 7, recent: std.Map<str,u64>, on_disk: Option<OnDisk> = .None
 }
 fn file_of(slot: u64) -> str fails { app.call.Fault } { "slots/$slot" }
 fn blob_of_vault(h: u64) -> Vec<u8> fails { app.call.Fault } { [h.to_u8()] }
@@ -14,6 +14,8 @@ fn load_from(slot: u64, blob: [u8], name: str, log: bool) -> Stored fails { app.
     Stored { age: blob[0], recent: std.Map.new() }
 }
 fn filler() fails { app.call.Fault } {}
+// The source's is_damaged asks the seal (b3ae493f). No slot of this disk is damaged, and no vault here is a decoy made anew.
+fn is_damaged(slot: u64, blob: [u8]) -> bool { false }
 fn bad() -> app.call.Fault { unwritten() }
 fn Stored.sealed_in(keys: Stored, s: Stored, slot: u64, log: [u8]) -> std.bytes.Bytes fails { app.call.Fault } {
     packet(keys.age)
