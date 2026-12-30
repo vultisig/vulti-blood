@@ -9,7 +9,6 @@ windows	F	red	reports/windows/needs-windows.md	#	rows owed; see reports/ledger.m
 linux	F	red	reports/linux/plan.md	**Owed in the app:** TPM keys	owed: TPM keys, identity in the keyring, photos of codes, camera, PDF, browser registration
 safari,chrome,edge,firefox	F	red	reports/ext/report.md	#	extension rows are part, none fully evidenced (reports/ledger.md)
 wasm	F	red	reports/web/demo.md	| works: **110** | works, not walked: **48** | stand-in: **37**	110 work, 48 unwalked, 63 stand-in or missing of 221
-all	U	unknown	reports/decisions.md	## 67. The bar is the released apps, not the pin alone	STALE: the upgrade session's runs of 28 December (470,819 values, per the coordinator) are on no branch here; it reruns them now
 mac,ios	U	unknown	reports/review-2026-12-30/ui-app.md	whether a released device still pairs	the reviewer did not check that a released device still pairs
 mac,ios	S	red	reports/review-2026-12-30/secure.md	**S2. "Delete vault" does not reach an older whole copy.	Delete vault leaves the older copy (by reading)
 windows	S	red	reports/review-2026-12-30/secure.md	**S3. Windows: a picture with the emergency key in it is encoded without a wipe.	picture with the emergency key encoded without a wipe
@@ -83,3 +82,7 @@ chrome,edge,firefox	E	unknown	reports/production/release.md	| `release/build.sh 
 mac,ios	E	unknown	reports/production/release.md	| Apple scripts |	scripts written, run on no Mac
 all	D	red	reports/production/release.md	| One pin file |	only release/ reads the pin file; ten toolkit pins and three compilers remain in platform scripts
 watch	F	unknown	reports/production/watch-apple.md	**watchOS 10.4 is the lowest, where the released app has 10.0: a difference from the release**	needs watchOS 10.4, released 10.0 (coordinator's decision); SDK header not yet checked
+linux	U	red	reports/upgrade/report.md	| 10,000, with 26.9 |	across and back 27 of 27 per release, 26.6 to 26.9; red on main: files over the unlock link, vaults above ~8,700 logins (mend on review-upgrade); side by side not run
+linux	I	unknown	reports/upgrade/report.md	| The released desktop app	part: released store opened in place and back, 43 of 43, by code no build calls; keyring not in it
+windows	I	unknown	reports/upgrade/report.md	| The released desktop app	part: desktop store layout only, on Linux; DPAPI and installer not in it
+mac,ios	I	unknown	reports/upgrade/report.md	| Apple's names, app folder and app group	part at most: released homes laid out on Linux, 148 of 148; no Swift file, keychain or device

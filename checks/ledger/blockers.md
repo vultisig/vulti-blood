@@ -4,7 +4,7 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 
 | # | Cell | Why it blocks | What turns it green |
 |---|---|---|---|
-| 1 | Moves across and back, all platforms (❔) | The hard rule, nothing a released version stored may become unreadable, rests only on runs of 28 December that are not on main | From 26.6 to 26.9 to Blood and back by pairing, backup and emergency kit; mixed devices sync; side by side nothing fights |
+| 1 | Moves across and back (🔴 Linux, ❔ the rest) | Backup and Add device work both ways on Linux, but main fails on large vaults and files over the link; no other platform run; side by side never run | `vulti-wip/review-upgrade` on main; the same runs per platform; side by side on one device |
 | 2 | Secrets: every app (🔴/❔, heap only) | Delete vault leaves a copy, pictures and exports unwiped or in the clear; the decoy mend is on main but not re-reviewed; no stack search | Each platform's finding mended; `onlooker.py` rerun on current main; stacks searched |
 | 3 | Massive testing: the five shared-screen apps (❔/🔴) | 150 files landed after the last green gate (eb9bd2f7) | `push.sh` and `slow.sh` green on current main, and reported |
 | 4 | Core = Rust, all platforms (❔) | No run of the differential on the compiler that builds the apps | The 25 parts, `residue.sh`, `threads.sh` on 0.0.27, 0 wrong (column V too) |
