@@ -74,6 +74,14 @@ fn World.share(mut w: World, i: u64) -> str needs { std.sys.Fs, std.os.Libc, std
     if !w.devs[i].w.s.open.there() { let _ = w.devs[i].act(["open"], w.codes[i], w.net, w.dice) }
     if !w.devs[i].w.s.open.there() || w.devs[i].w.s.open.stored.decoy || w.devs[i].w.s.screen != .Unlocked { return "no vault to share" }
     if w.devs[j].w.s.open.there() { let _ = w.devs[j].act(["lock"], "", w.net, w.dice) }
+    // Who was removed leaves at the next scan, and what it saved for them goes from it, sent or not (as in the released app).
+    if !w.devs[i].shares_with(w.devs[j]) {
+        w.turn_to(j)
+        for o in std.mem.replace(mut w.model.owed, []) { if !w.typed.contains((j, o.site.clone(), o.user.clone(), o.password.clone())) { w.model.owed.push(o.clone()) } }
+        for x in std.mem.replace(mut w.typed, []) { if x.0 == j { w.knew.push((j, x.3.clone())) } else { w.typed.push((x.0, x.1.clone(), x.2.clone(), x.3.clone())) } }
+        w.turn_to(i)
+    }
+    let marked = w.devs[i].marked()
     w.devs[i].w.s.path = [.Settings, .Sharing { page: .Share }]
     let r = w.devs[i].act(["button", "Show share code"], "", w.net, w.dice)
     if !r.is_empty() { return "share code: $r" }
@@ -90,6 +98,12 @@ fn World.share(mut w: World, i: u64) -> str needs { std.sys.Fs, std.os.Libc, std
     let ends = "${w.devs[i].state()}, ${w.devs[j].state()}"
     let well = !(w.devs[j].w.s.screen is .Failed { .. }) && !(w.devs[i].w.s.screen is .Failed { .. }) && app.shares.state(w.devs[i].w.s.open).members.len() > 0
     for k in [i, j] { w.devs[k].w.send(.Done); let _ = w.devs[k].act(["turn"], "", w.net, w.dice) }
+    // A scan shares nothing that was not shared, but what the other saved for this one.
+    for id in w.devs[i].marked() { if !marked.contains(id) { for f in w.devs[i].facts() { if f.id == id && !w.knows(j, f.password) { return "FAULT LEAK: ${letter(i)} shares ${flat(f.login)} since ${letter(j)} was there, and nobody said so" } } } }
+    // Saved anew by the other after it was deleted here: the core gives it the id it had, and it is wanted again.
+    w.turn_to(i)
+    let anew = w.devs[i].facts()
+    for f in anew { if !f.password.is_empty() && w.knows(j, f.password) { for n in 0..w.model.lives.len() { if w.model.lives[n].id == f.id { w.model.lives[n].gone = false } } } }
     for k in [i, j] { if w.look(k, []) is .Some(x) { return "FAULT $x" } }
     if !well || w.devs[i].trouble().0 != GOOD || w.devs[j].trouble().0 != GOOD { return "it did not come to an end: $ends" }
     // What the other saved for this one is here now; whoever saved it knows it.
@@ -97,7 +111,10 @@ fn World.share(mut w: World, i: u64) -> str needs { std.sys.Fs, std.os.Libc, std
     let left: Vec<Owed> = []
     for o in std.mem.replace(mut w.model.owed, []) {
         // In the vault, or it waits there for the owner (decision 72): then it is seen, whatever they do with it.
-        if w.devs[i].turned_up(o.password) { if w.waits(i, o.password) { w.model.count("waits for the owner") } } else { left.push(o.clone()) }
+        if w.devs[i].turned_up(o.password) { if w.waits(i, o.password) { w.model.count("waits for the owner") } }
+        // It went with this scan, and the owner's vault says nothing of it: nobody but who typed it knows.
+        else if !ill && !w.net_ill() && w.typed_for(j, o.password) && w.devs[i].w.s.open.contents.pending.len() < 20 && sent(w.devs[j]) == 0 { return "FAULT LOST: ${letter(j)} saved ${flat(o.site)} for ${letter(i)}, who neither has it nor is asked about it: ${flat(o.password)}" }
+        else { left.push(o.clone()) }
     }
     w.model.owed = left
     if w.leaks(i, !ill && !w.net_ill()) is .Some(x) { return "FAULT $x" }
@@ -118,8 +135,15 @@ fn World.net_ill(w: World) -> bool { std.sync.Shared.with_mutex<Net, bool>(w.net
 
 /// Whether it waits for `i` to say yes or no.
 fn World.waits(w: World, i: u64, password: str) -> bool { for p in w.devs[i].w.s.open.contents.pending { if p.password == password { return true } }; false }
+fn World.typed_for(w: World, j: u64, password: str) -> bool { for x in w.typed { if x.0 == j && x.3 == password { return true } }; false }
 fn World.knows(w: World, j: u64, password: str) -> bool { for x in w.typed { if x.0 == j && x.3 == password { return true } }; w.knew.contains((j, password.clone())) }
 /// As a login's password, or one of its past ones.
 fn World.has_login(w: World, i: u64, password: str) -> bool { for e in w.devs[i].w.s.open.contents.entries { if e.password == password { return true }; for h in e.password_history { if h.password == password { return true } } }; false }
+/// Whether the other one is a member still, by the open vault of this one.
+fn Dev.shares_with(d: Dev, other: Dev) -> bool { let .Some(p) = other.w.s.sharing.ship else { return false }; for m in app.shares.state(d.w.s.open).members { if m.id == p.member { return true } }; false }
+/// The logins that the vault's record says are shared, one by one, with everyone or with one.
+fn Dev.marked(d: Dev) -> Vec<str> { let s = app.shares.state(d.w.s.open); let out = s.ids.clone(); for m in s.members { for id in m.own_ids { out.push(id.clone()) } }; out }
+/// How many have not gone yet.
+fn sent(d: Dev) -> u64 { provide { app.device.Memory(d.files) } { app.member.queued().len() } }
 /// How many logins this device keeps for the owner of the shared ones.
 fn Dev.keeps(d: Dev) -> u64 { provide { app.device.Memory(d.files) } { app.member.mine().len() + app.member.queued().len() } }

@@ -264,6 +264,8 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
                 w.send(.Add)
                 w.draw()
                 if !(w.s.sheet is .Login { .. }) { "no form" } else {
+                    // For the owner of what is shared with it, and not for its own vault: that is on the form where it has both.
+                    if at(a, 5) == "theirs" { for p in pressables(w) { if p.0.starts_with("Shared by ") { let _ = press(mut w, p.0, p.1); break } } }
                     field(mut w, 0, at(a, 1)); field(mut w, 1, at(a, 2)); field(mut w, 2, at(a, 3)); field(mut w, 3, at(a, 4))
                     form = Form.of(w.s)
                     let r = press(mut w, "Save", 0)

@@ -58,6 +58,13 @@ pub fn World.choose(mut w: World) -> str {
     if w.apart {
         if w.lot.once(8) { return "W\tpass\t${1 + w.lot.below(9)}" }
         if w.lot.once(18) { return "W\tshare\t$me" }
+        if w.devs[i].up && w.devs[i].w.s.sharing.ship.is_some() && w.lot.once(16) {
+            w.stock.push("$me\thome")
+            for _ in 0..1 + w.lot.below(3) { let l = w.for_owner(i); w.stock.push(l) }
+            if w.lot.once(4) { w.stock.push("$me\tkill"); w.stock.push("$me\tstart") }
+            if !w.lot.once(4) { w.stock.push("W\tshare\t${letter(1 - i)}") }
+            return "$me\tlock"
+        }
         if w.harsh && w.lot.once(25) { return "W\till\t${w.one_of(["drop", "double", "swap", "break", "vanish"])}\t${w.lot.below(12)}" }
         // What is shared, by kind and one by one.
         let t = w.devs[i].w.s
@@ -175,6 +182,16 @@ fn is_secret(w: app.walk.Walk, k: u64) -> bool {
     false
 }
 
+/// A login for the owner of what is shared with `i`, saved while it is locked: often one of theirs that is not shared, which the owner is asked about then
+/// (decision 72). By chance alone it hardly ever comes.
+fn World.for_owner(mut w: World, i: u64) -> str {
+    let given = w.devs[1 - i].last.clone()
+    let some: Vec<str> = []
+    for f in given { if f.login.contains("|") && !f.password.is_empty() && f.login.is_ascii() { some.push(f.login.clone()) } }
+    let l = if some.is_empty() || w.lot.once(4) { "${w.one_of(SITES)}|${w.one_of(USERS)}" } else { some[w.lot.below(some.len())].clone() }
+    let k = l.find("|") ?? 0
+    "${letter(i)}\tadd\t${l[..k]}\t${l[k + 1..]}\t${w.secret()}\tnote ${w.lot.below(100)}\ttheirs"
+}
 fn World.add_line(mut w: World, me: str) -> str { "$me\tadd\t${w.one_of(SITES)}\t${w.one_of(USERS)}\t${w.secret()}\tnote ${w.lot.below(100)}" }
 
 const PAGES: [str; 8] = ["amber.example", "bridge.example", "copper.example", "www.amber.example", "delta.example", "none.example", "ember.co.uk", "garnet"]

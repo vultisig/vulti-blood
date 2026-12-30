@@ -202,6 +202,8 @@ fn World.close_all(mut w: World) -> str needs { std.sys.Fs, std.os.Libc, std.tas
     w.rounds(4, 1)
 }
 
+/// Without what the other of two people typed: that may come at any moment, by automatic sync.
+fn World.not_theirs(w: World, i: u64, all: [Fact]) -> Vec<Fact> { let out: Vec<Fact> = []; for f in all { if !w.apart || f.password.is_empty() || !w.knows(1 - i, f.password) { out.push(f.clone()) } }; out }
 fn differ(a: [Fact], b: [Fact]) -> Option<str> {
     for x in a { let .Some(i) = has(b, x.id) else { return .Some("${x.what} is on one alone") }; if b[i].sum != x.sum { return .Some("${x.what} is not the same") } }
     for x in b { if has(a, x.id).is_none() { return .Some("${x.what} is on one alone") } }
@@ -316,6 +318,8 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     // Left with no words in it a note goes, and by Lock too: nobody looks between.
     if w.devs[i].noted && !w.devs[i].w.s.items.note.id.is_empty() { if w.devs[i].w.s.items.note.text is .Some(x) { if (x.with_bytes(|b| std.text.from_utf8_lossy(b).trim().is_empty()) ?? false) { let id = w.devs[i].w.s.items.note.id.clone(); w.model.meant.push(id) } } }
     w.devs[i].copies = w.devs[i].w.s.copies
+    // What a person typed is theirs to know, whenever it is saved.
+    if w.apart && (a[1] == "type" || a[1] == "paste") && !at(a, 3).is_empty() { w.knew.push((i, at(a, 3))) }
     w.model.asked = false
     let doomed = ""
     let turned = if w.devs[i].up { if w.devs[i].w.s.page_entry() is .Some(k) { w.devs[i].w.s.open.contents.entries[k].id.clone() } else { "" } } else { "" }
@@ -351,8 +355,9 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
         "add" => {
             let locked = !w.devs[i].w.s.open.there()
             let had = w.devs[i].keeps()
+            if w.apart && !at(step, 3).is_empty() { w.knew.push((i, at(step, 3))) }
             let r = w.devs[i].act(step, "", w.net, w.dice)
-            if w.apart && locked && w.devs[i].keeps() > had { w.typed.push((i, at(step, 1), at(step, 2), at(step, 3))) }
+            if w.apart && locked && w.devs[i].trouble().0 == GOOD && w.devs[i].keeps() > had { w.typed.push((i, at(step, 1), at(step, 2), at(step, 3))) }
             // Said to be saved: from then on it is owed.
             if locked && r.is_empty() && w.devs[i].at_rest() && w.devs[i].w.s.sheet == .None && w.devs[i].w.s.error.is_empty() && w.devs[i].trouble().0 != DEAD && !at(step, 3).is_empty() { w.model.owed.push(Owed { password: at(step, 3), on: w.devs[i].n, site: at(step, 1), user: at(step, 2) }) }
             r
@@ -403,7 +408,7 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     if may_delete(step) || a[1] == "kill" || a[1] == "row" || a[1] == "free" { w.model.written = [] }
     if a[1] == "restore" {
         w.model.count(if said.is_empty() { "a backup restored" } else if said.starts_with("another") { "another vault's backup" } else { "a backup not taken" })
-        if !said.is_empty() && !said.starts_with("no ") && w.devs[i].w.s.open.there() && w.single() { if differ(before, w.devs[i].facts()) is .Some(x) { return "FAULT ${letter(i)}: a backup that was not restored ($said) has changed the vault: $x" } }
+        if !said.is_empty() && !said.starts_with("no ") && w.devs[i].w.s.open.there() && w.single() { if differ(w.not_theirs(i, before), w.not_theirs(i, w.devs[i].facts())) is .Some(x) { return "FAULT ${letter(i)}: a backup that was not restored ($said) has changed the vault: $x" } }
     }
     let saved: Vec<str> = []
     w.devs[i].news = []
