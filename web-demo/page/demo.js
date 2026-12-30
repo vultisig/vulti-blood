@@ -1,7 +1,7 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=b33ebc7b'
-import { samples } from './samples.js?v=b33ebc7b'
-import { programs } from './programs.js?v=b33ebc7b'
+import { around } from './around.js?v=a8beca62'
+import { samples } from './samples.js?v=a8beca62'
+import { programs } from './programs.js?v=a8beca62'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12, action: 17 }
 const SHOW_MENU = 6
 
@@ -57,7 +57,7 @@ function fresh(id) {
 async function open() {
   const mine = ++run
   try {
-    worker ||= new Worker('worker.js?v=b33ebc7b', { type: 'module' })
+    worker ||= new Worker('worker.js?v=a8beca62', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -209,9 +209,11 @@ async function autofill(ask1) {
 }
 async function endFill() { filled?.('cancel'); filled = null; if (all.fill) { const d = all.fill; delete all.fill; clear(d); await ask(null, 'fill', {}) } }
 
+/// The name of one Settings page, which the app has in its own code and not in its words (`preference_name`).
+const DEVICES = { de: 'Geräte und Aktivitäten', es: 'Dispositivos y actividad', fr: 'Appareils et activité', it: 'Dispositivi e attività', ja: 'デバイスとアクティビティ', ko: '기기 및 활동', nl: 'Apparaten en activiteit', pl: 'Urządzenia i aktywność', 'pt-BR': 'Dispositivos e atividade', 'zh-Hans': '设备与活动' }
 /// The app's words in the language chosen; the page itself is English.
 let table = {}
-async function speak(to) { const t = await ask(null, 'speak', { to }); if (t) { table = to === 'en' ? {} : t; drawn = ''; look() } }
+async function speak(to) { const t = await ask(null, 'speak', { to }); if (t) { table = to === 'en' ? {} : { ...t, ['Devices and activity']: DEVICES[to] }; drawn = ''; look() } }
 $('tongue').onchange = () => { if (window.demo.ready) speak($('tongue').value).catch(stopped) }
 /// What the app says for an English text, or for the first of its texts that begins so.
 function tr(text) {
@@ -718,7 +720,7 @@ const STEPS = [
       if (f && !named(l, 'Unlock', PRESS)) { await l.act(f.id, true); await l.step(EV.key, 1, 97); await l.step(EV.key, 0, 127) }
       await press(l, 'Unlock'); await write(l, 'Vault name', 'Demo'); await press(l, 'Unlock'); await until(() => l.code); await sleep(600); await hold([l, p]); await until(() => l.open)
     } },
-  { title: 'Add a third device', optional: true, at: 'laptop', say: 'If you like: press <b>Add a phone</b>, at the top. On the laptop: the gear, <b>Settings</b>, then <b>Add device</b>. Hold up the first phone to its code, then Phone 2 to the next one. After that any two open the vault.',
+  { title: 'Add a third device', optional: true, at: 'laptop', say: 'If you like: press <b>Add a phone</b>, at the top. On the laptop: the gear, <b>Settings</b>, <b>Devices and activity</b>, then <b>Add device</b>. Hold up the first phone to its code, then Phone 2 to the next one. After that any two open the vault.',
     done: s => s.third,
     async show(l, p) {
       if (!all.phone2) await second(true)
@@ -729,6 +731,7 @@ const STEPS = [
         await press(l, 'Settings')
         // Older demo modules leave the compact menu above Settings.
         if (named(l, 'Settings', PRESS)?.role === 69) await l.step(EV.key, 0, 27)
+        await press(l, 'Devices and activity')
       }
       await press(l, 'Add device'); await until(() => l.code && has(l, 'Scan with your other device'))
       if (p.open) { await p.lock(); await until(() => ready(p)) }

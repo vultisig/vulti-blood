@@ -157,7 +157,7 @@ async function byWatchKeys({ p, until }) {
 async function byHand(t) {
   const { p, click, type, until, dev, shot } = t
   await shot('start')
-  await click('laptop', 'Add vault'); await click('laptop', 'This computer, a phone')
+  await click('laptop', 'Add vault'); await click('laptop', 'This computer, a phone'); await click('laptop', 'Continue')
   await click('laptop', 'Vault name'); await type('Demo One'); await click('laptop', 'Vault name again'); await type('Demo One')
   await click('laptop', 'Create vault'); await p.waitForFunction(() => demo.all.laptop.code)
   check('the laptop shows a code', await dev('laptop', 'code'))
@@ -233,16 +233,16 @@ async function byFinger(t) {
   const to = d => p.tap(`#tabs [data-to=${d}]`)
   const focused = () => p.evaluate(() => document.activeElement?.tagName === 'INPUT')
   await click('laptop', 'Add vault'); check('no keyboard for a button', !await focused())
-  await click('laptop', 'This computer, a phone'); await click('laptop', 'Vault name'); check('the keyboard for a field', await focused())
+  await click('laptop', 'This computer, a phone'); await click('laptop', 'Continue'); await click('laptop', 'Vault name'); check('the keyboard for a field', await focused())
   await type('Tap'); await click('laptop', 'Vault name again'); await type('Tap'); await click('laptop', 'Create vault')
   await p.waitForFunction(() => demo.all.laptop.code); await to('phone'); await p.tap('#phone .under button'); await until('phone', 'emergency key')
   check('the button under the phone holds it up to the code', true)
   await click('phone', 'Saved on my other device'); await until('phone', 'Nothing here yet'); await to('laptop'); await click('laptop', 'Saved on my other device'); await until('laptop', 'Nothing here yet')
   await to('phone')
-  await t.settings('phone'); await until('phone', 'SSH agent'); await until('phone', 'AutoFill')
+  await t.settings('phone'); await until('phone', 'SSH agent'); await until('phone', 'AutoFill'); await click('phone', 'Privacy'); await p.waitForTimeout(800) // a page longer than the phone
   await p.evaluate(() => scrollTo(0, 1e5))
   if ((process.env.BROWSER || 'chromium') !== 'chromium') return
-  const s = await p.locator('#phone .screen').boundingBox(), c = await p.context().newCDPSession(p), y = Math.min(s.y + s.height, 844) - 130, top = () => p.evaluate(() => demo.all.phone.said.nodes.find(n => n.text.startsWith('AutoFill')).y)
+  const s = await p.locator('#phone .screen').boundingBox(), c = await p.context().newCDPSession(p), y = Math.min(s.y + s.height, 844) - 130, last = await p.evaluate(() => demo.all.phone.said.nodes.filter(n => n.text.length > 60).at(-1).text), top = () => p.evaluate(l => demo.all.phone.said.nodes.find(n => n.text === l)?.y ?? -1e4, last)
   const was = await top()
   await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: s.x + 100, y }] })
   for (let i = 1; i <= 10; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: s.x + 100, y: y - 20 * i }] }); await p.waitForTimeout(16) }
@@ -271,7 +271,7 @@ async function byReader(t) {
     await p.waitForFunction(id => !demo.all[id].pressed, d, { timeout: 60000 })
     if ((await where()).body) lost.push(text)
   }
-  await press('laptop', 'Add vault'); await press('laptop', 'This computer, a phone')
+  await press('laptop', 'Add vault'); await press('laptop', 'This computer, a phone'); await press('laptop', 'Continue')
   await press('laptop', 'Vault name'); let at = await where()
   check('the box has the field\'s name', at.tag === 'INPUT' && at.name === 'Vault name, laptop', at.name); check('and is one for a secret', at.type === 'password')
   await p.keyboard.type('Read'); await p.waitForTimeout(400); at = await where(); check('which holds dots alone', /^•*$/.test(at.value), at.value)
@@ -355,7 +355,7 @@ async function three(t) {
   check('Add a phone: a second one, with the app\'s first page', (await dev('phone2', 'text')).includes('Add vault') && await p.textContent('#more') === 'Remove Phone 2')
   await p.waitForTimeout(300); check('it is told', /Phone 2 is there/.test(await p.textContent('#news')), await p.textContent('#news'))
   check('all are whole in the window\'s width', await p.evaluate(() => [...document.querySelectorAll('.device:not([hidden])')].every(d => { const r = d.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth })))
-  await click('laptop', 'Add vault'); await click('laptop', 'This computer and two phones')
+  await click('laptop', 'Add vault'); await click('laptop', 'This computer and two phones'); await click('laptop', 'Continue')
   await click('laptop', 'Vault name'); await type('Trio'); await click('laptop', 'Vault name again'); await type('Trio'); await click('laptop', 'Create vault')
   await until('laptop', 'setup2 | '); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone2 .under button'); await holdUp(p, 'phone')
   await until('laptop', 'setup3 | '); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForTimeout(400)
@@ -390,7 +390,7 @@ async function three(t) {
 /// A vault on two devices gets its third, by Settings, from who has the buttons and the keyboard alone.
 async function later(t) {
   const { p, click, type, until, dev, shot } = t
-  await click('laptop', 'Add vault'); await click('laptop', 'This computer, a phone'); await click('laptop', 'Vault name'); await type('Duo'); await click('laptop', 'Vault name again'); await type('Duo'); await click('laptop', 'Create vault')
+  await click('laptop', 'Add vault'); await click('laptop', 'This computer, a phone'); await click('laptop', 'Continue'); await click('laptop', 'Vault name'); await type('Duo'); await click('laptop', 'Vault name again'); await type('Duo'); await click('laptop', 'Create vault')
   await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('phone', 'emergency key')
   for (const d of ['phone', 'laptop']) { await click(d, 'Saved on my other device'); await until(d, 'Nothing here yet') }
   await save(t, 'laptop', 'ember.example'); await until('phone', 'ember.example')
@@ -399,7 +399,7 @@ async function later(t) {
   await p.waitForTimeout(400)
   const names = await p.evaluate(() => [document.getElementById('phone2').getAttribute('aria-label'), document.querySelector('#phone2 .reader').getAttribute('aria-label'), document.querySelector('#phone2 input').getAttribute('aria-label')])
   check('its names, for a screen reader', names.join() === 'Phone 2,phone 2 screen,Keys for Phone 2' || /^Phone 2,phone 2 screen,.*phone 2$/.test(names.join()), names.join(' / '))
-  await click('laptop', 'Settings'); await click('laptop', 'Add device'); await until('laptop', 'Scan with your other device'); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForTimeout(500)
+  await click('laptop', 'Settings'); await click('laptop', 'Devices and activity'); await click('laptop', 'Add device'); await until('laptop', 'Scan with your other device'); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForTimeout(500)
   check('the phone of the vault is asked, not the new one', await p.evaluate(() => /old up to/.test(document.querySelector('#phone .under button')?.textContent) && !document.querySelector('#phone2 .under button')))
   await holdUp(p, 'phone'); await until('laptop', 'Now scan with the new device'); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForTimeout(500)
   check('then the new one', await p.evaluate(() => !document.querySelector('#phone .under button') && !!document.querySelector('#phone2 .under button'))); await shot('new-device')
@@ -411,7 +411,7 @@ async function later(t) {
   await p.click('#more'); await p.waitForFunction(() => !demo.all.phone2); await p.click('#more'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
   await click('phone', 'Lock'); await until('phone', 'locked | '); await p.waitForTimeout(1300); await click('laptop', 'Unlock'); if (!(await dev('laptop', 'code'))) { await click('laptop', 'Vault name'); await type('Duo'); await click('laptop', 'Unlock') }
   await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('laptop', 'unlocked | ')
-  await click('laptop', 'Settings'); await until('laptop', 'Replaces a lost device'); await click('laptop', 'Add device'); await p.waitForTimeout(800); console.log('     replace:', (await dev('laptop', 'text')).slice(0, 400))
+  await click('laptop', 'Settings'); await click('laptop', 'Devices and activity'); await until('laptop', 'Replaces a lost device'); await click('laptop', 'Add device'); await p.waitForTimeout(800); console.log('     replace:', (await dev('laptop', 'text')).slice(0, 400))
   if (!(await dev('laptop', 'code'))) await click('laptop', 'Phone 2')
   await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone .under button'); await p.waitForTimeout(500); await holdUp(p, 'phone')
   await until('laptop', 'Now scan with the new device'); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone2 .under button'); await p.waitForTimeout(500); await holdUp(p, 'phone2')
@@ -422,7 +422,7 @@ async function later(t) {
 /// The long one: a key hidden in a picture. The page and the app go on meanwhile.
 async function picture(t) {
   const { p, click, until, dev, shot } = t
-  await click('laptop', 'Add vault'); await click('laptop', 'This computer, a phone'); await click('laptop', 'Vault name'); await t.type('Pic'); await click('laptop', 'Vault name again'); await t.type('Pic'); await click('laptop', 'Create vault')
+  await click('laptop', 'Add vault'); await click('laptop', 'This computer, a phone'); await click('laptop', 'Continue'); await click('laptop', 'Vault name'); await t.type('Pic'); await click('laptop', 'Vault name again'); await t.type('Pic'); await click('laptop', 'Create vault')
   await p.waitForFunction(() => demo.all.laptop.code); await p.click('#phone .under button'); await until('laptop', 'emergency key'); await click('laptop', 'Make key'); await click('laptop', 'Coast picture 2')
   await p.evaluate(() => { window.gap = 0; let l = performance.now(); setInterval(() => { const n = performance.now(); gap = Math.max(gap, n - l); l = n }, 10) })
   await p.waitForFunction(() => demo.all.laptop.hiding); await p.waitForTimeout(3000)

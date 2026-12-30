@@ -1,8 +1,8 @@
 // The module lives here, beside the page: whatever it computes, the page goes on. All devices are in one instance, for they share
 // its memory and speak to one another in it. A key is hidden in a picture by workers of their own (hiding.js).
-import { start, speak } from './machine.js?v=b33ebc7b'
-import { keepHelp, keepText, work } from './jobs.js?v=b33ebc7b'
-import { gather, hide } from './hiding.js?v=b33ebc7b'
+import { start, speak } from './machine.js?v=a8beca62'
+import { keepHelp, keepText, work } from './jobs.js?v=a8beca62'
+import { gather, hide } from './hiding.js?v=a8beca62'
 
 const say = (what, more, move) => postMessage({ what, ...more }, move || [])
 const devs = {}
@@ -68,7 +68,7 @@ async function table(to) {
   return out
 }
 async function texts() {
-  const get = async f => { const r = await fetch(f + '?v=b33ebc7b'); if (!r.ok) throw Error(f); return r.arrayBuffer() }
+  const get = async f => { const r = await fetch(f + '?v=a8beca62'); if (!r.ok) throw Error(f); return r.arrayBuffer() }
   const [pack, help] = await Promise.all([get('words.pack'), get('help.json')])
   words = pack
   keepHelp(help)
@@ -79,13 +79,13 @@ const DO = {
   async open({ dark, still, few, sizes, canvases }) {
     for (const key in devs) { devs[key].stop(); clearTimeout(devs[key].soon); delete devs[key]; delete pushed[key] }
     machine?.close(); machine = null
-    module ||= await WebAssembly.compileStreaming(fetch('demo.wasm?v=b33ebc7b'))
+    module ||= await WebAssembly.compileStreaming(fetch('demo.wasm?v=a8beca62'))
     machine = await start(module)
     looks = { dark, still }; language = null
     for (const [key, name] of [['laptop', 'Laptop'], ['phone', 'Phone'], ['watch', '']]) add(key, name, sizes[key], canvases[key])
     texting ||= texts().catch(e => { console.warn('words:', e.message); texting = null })
     // The helpers come after the first picture, and are all there from then on: nothing is asked of the network later.
-    team ||= WebAssembly.compileStreaming(fetch('hide.wasm?v=b33ebc7b')).then(m => gather(m, few)).catch(e => { console.warn('helpers:', e.message); team = null; return 0 })
+    team ||= WebAssembly.compileStreaming(fetch('hide.wasm?v=a8beca62')).then(m => gather(m, few)).catch(e => { console.warn('helpers:', e.message); team = null; return 0 })
   },
   /// One more app beside the others, on the same bus.
   add({ key, name, size, canvas, account }) { if (devs[key]) throw Error('it is there already'); add(key, name, size, canvas, account) },
