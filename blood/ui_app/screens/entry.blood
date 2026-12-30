@@ -491,17 +491,18 @@ fn draw_asked(s: App, mut v: ui.View<Msg>, q: AskBox, c: app.look.Ink) {
             v.describe_dialog()
             v.describe_name(q.title)
             v.key(.Escape, ui.Mods {}, .Cancel)
+            let pt = if s.words.os == .Android { s.system.settings_text.title } else { app.look.BODY }
             v.col("words", ui.Box { gap: 10.0, pad: ui.Insets.xy(6.0, 0.0) }) { mut v =>
-                v.text_box("title", q.title, .Fill, .Hug, v.style(ui.Style { font: app.look.font_at(app.look.BODY, ui.FACE_BOLD, if q.text.is_empty() { .Center } else { .Left }), color: .Some(c.word) }))
+                v.text_box("title", q.title, .Fill, .Hug, v.style(ui.Style { font: app.look.font_at(pt, ui.FACE_BOLD, if q.text.is_empty() { .Center } else { .Left }), color: .Some(c.word) }))
                 v.describe_heading()
-                if !q.text.is_empty() { app.look.wrap(mut v, "text", q.text, app.look.BODY, c.word) }
+                if !q.text.is_empty() { app.look.wrap(mut v, "text", q.text, pt, c.word) }
                 if !q.field.is_empty() { word_field(s, mut v, s.t(q.field), c) }
             }
             let (keep, does) = (s.t(q.keep().0), s.t(q.go))
             let no = q.keep().1
             if s.words.os.phone() {
                 let side: f32 = if s.words.os == .Ios { 44.0 } else { 48.0 }
-                app.look.phone_alert(mut v, width - 30.0, side, keep, does, q.on, !q.harmless, c, move no, q.msg.clone())
+                app.look.phone_alert(mut v, width - 30.0, side, pt, keep, does, q.on, !q.harmless, c, move no, q.msg.clone())
                 return
             }
             let f = app.look.font(app.look.BODY, ui.FACE_REGULAR)

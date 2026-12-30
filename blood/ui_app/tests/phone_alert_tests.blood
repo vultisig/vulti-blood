@@ -1,13 +1,13 @@
 namespace app
 
 struct AlertSample {
-    width: f32, side: f32, dark: bool, on: bool, label: str
+    width: f32, side: f32, pt: f32, dark: bool, on: bool, label: str
     selected: Vec<u64> = []
 }
 
 fn alert_sample(a: AlertSample, mut v: ui.View<u64>) {
     v.col("panel", ui.Box { w: .Fixed { pt: a.width } }) { mut v =>
-        app.look.phone_alert(mut v, a.width, a.side, "Cancel", a.label, a.on, true, app.look.ink(a.dark), 1u64, 2u64)
+        app.look.phone_alert(mut v, a.width, a.side, a.pt, "Cancel", a.label, a.on, true, app.look.ink(a.dark), 1u64, 2u64)
     }
 }
 
@@ -17,10 +17,10 @@ fn alert_select(mut a: AlertSample, move m: u64, move c: ui.Cmds<u64>) -> ui.Cmd
 }
 
 test "phone alert capsules wrap translations and keep disabled actions inert" {
-    for side in [44.0f32, 48.0] { for width in [170.0f32, 194.0, 230.0] {
+    for pt in [app.look.BODY, 26.0] { for side in [44.0f32, 48.0] { for width in [170.0f32, 194.0, 230.0] {
         for dark in [false, true] { for on in [true, false] {
             for label in ["Use", "Alle ausgewählten Einträge auf diesem Gerät entfernen", std.text.repeat("M", 60)] {
-                let a = AlertSample { width, side, dark, on, label: label.clone() }
+                let a = AlertSample { width, side, pt, dark, on, label: label.clone() }
                 let w = ui.Scene.open<u64>(64, width, 640.0)
                 let shell = ui.FakeShell {}
                 let _ = w.step_with(a, mut shell, ui.OutlineText {}, alert_sample)
@@ -31,9 +31,13 @@ test "phone alert capsules wrap translations and keep disabled actions inert" {
                     // Two Android text lines can fit in the minimum target.
                     // Measure the wrapped words and their actual containment.
                     let words = w.rect_of(root.child("go").child("label")) ?? ui.Rect.zero()
-                    assert words.h > app.look.line_of(app.look.BODY)
+                    assert words.h > app.look.line_of(pt)
                     assert words.y >= go.y && words.y + words.h <= go.y + go.h + 0.01
                     assert words.x >= go.x && words.x + words.w <= go.x + go.w + 0.01
+                    assert go.y + go.h + 6.0 <= keep.y
+                } else if pt == 26.0 {
+                    let words = w.rect_of(root.child("go").child("label")) ?? ui.Rect.zero()
+                    assert words.h >= app.look.line_of(pt)
                     assert go.y + go.h + 6.0 <= keep.y
                 } else if width == 230.0 {
                     assert keep.x + keep.w + 6.0 <= go.x && go.y == keep.y
@@ -47,5 +51,5 @@ test "phone alert capsules wrap translations and keep disabled actions inert" {
                 if on { assert a.selected == [1u64, 2] } else { assert a.selected == [1u64] }
             }
         } }
-    } }
+    } } }
 }
