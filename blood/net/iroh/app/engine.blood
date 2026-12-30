@@ -266,7 +266,7 @@ enum Judge { Blood, App, Nobody }
 fn judge(o: Options) -> Judge needs { libtailcat.Trust } {
     if !o.roots.is_empty() { return .Blood }
     match libtailcat.Trust.who() {
-        .System => if std.os.target() is .Linux | .MacOs { .Blood } else { .Nobody },
+        .System => if std.os.target() is .Linux | .MacOs | .Windows { .Blood } else { .Nobody },
         .App => .App,
         .Nobody => .Nobody,
     }
