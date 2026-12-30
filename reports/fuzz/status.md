@@ -27,6 +27,8 @@ This page is about the port. What concerns the released app goes to the coordina
 
 `irohnode` is some 110 inputs a second. Buffers are made small in the copy, so that a few KB fill them. The 17 faults planted for these are caught.
 
+The address sanitizer has nothing to say of the kept inputs of the app's 13 targets and iroh's 7: 92,401, at most 6,000 a target by lot (`irohnode` with the open fault mended in the copy).
+
 **30 December, evening, main at `1cbf1eb41`:** `core`, `net`, `help`, `app` and `pkg` built anew and the 105,154 kept inputs of their 80 targets given to them: no trap, no difference from the Rust; and the three inputs in `found/` are green. A note's selections are now asked to end inside the text in every case.
 Three new targets, for what came to main that day. In all three the other side holds true keys, so that what it says is opened:
 
