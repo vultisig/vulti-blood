@@ -3,7 +3,8 @@
 // alone: "username ok, password ok". Then the same for another name of this machine, for which there is no login.
 import { spawn } from "node:child_process"; import http from "node:http"; import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 const [which, ext] = process.argv.slice(2), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), PF = process.env.ProgramFiles, PF86 = process.env["ProgramFiles(x86)"], USER = "ada@mail.example", PASS = "Test-1!amber lamp";
-const answer = (q, r) => { r.setHeader("content-type", "text/html"); r.end("<!doctype html><title>t</title><form><input id=u name=username autocomplete=username><input id=p type=password name=password autocomplete=current-password><button>Sign in</button></form>"); };
+// The extension fills and then presses the form's button: a page that went on would have two empty fields again.
+const answer = (q, r) => { r.setHeader("content-type", "text/html"); r.end("<!doctype html><title>t</title><form onsubmit='return false'><input id=u name=username autocomplete=username><input id=p type=password name=password autocomplete=current-password><button>Sign in</button></form>"); };
 const page = http.createServer(answer), v6 = http.createServer(answer); await new Promise((r) => page.listen(0, "127.0.0.1", r)); const port = page.address().port; await new Promise((r) => { v6.on("error", r); v6.listen(port, "::1", r); });
 const exe = (which === "chrome" ? [PF, PF86].map((d) => path.join(d, "Google/Chrome/Application/chrome.exe")) : [PF86, PF].map((d) => path.join(d, "Microsoft/Edge/Application/msedge.exe"))).find((f) => fs.existsSync(f));
 const child = spawn(exe, ["--headless=new", "--remote-debugging-pipe", "--enable-unsafe-extension-debugging", "--no-first-run", `--user-data-dir=${fs.mkdtempSync(path.join(os.tmpdir(), "p-"))}`, "about:blank"], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
