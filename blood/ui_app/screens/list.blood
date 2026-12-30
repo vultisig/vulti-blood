@@ -279,7 +279,7 @@ fn search_field(s: App, mut v: ui.View<Msg>, wide: f32, c: app.look.Ink, native:
         let idle = !s.finding && empty
         v.on_input { move e => match e.kind {
             .Down { button, .. } => if idle && button == .Left { ui.Reply.Send(.Find) } else { .Pass }
-            .Focus => ui.Reply.Send(.Items { msg: .Typing { at: .Some(SEARCH) } })
+            .Focus => ui.Reply.Send(.Items { msg: .Typing { at: .Some(PLAIN + SEARCH) } })
             .Blur => ui.Reply.Send(.Items { msg: .Typing { at: .None } })
             _ => .Pass
         } }
