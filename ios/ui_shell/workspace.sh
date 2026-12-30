@@ -36,7 +36,10 @@ mkdir -p "$to"
 if [ "$look" = none ]; then set --; else sed 's#\([ab]\)/blood/ui_app/#\1/#' "$look" > "$to/look.patch"; set -- "$to/look.patch"; fi
 # What a phone needs of blood/ui_app and is not there yet: patches for the coordinating session, written against the repository's root, in their order, onto
 # the workspace's copy alone. Of stage-2 the first three are in blood/ui_app; the fourth, the id, is not. VB_APP_PATCHES=<a folder of N-app-*.patch> for others.
-if [ -n "${VB_APP_PATCHES:-}" ]; then patches=$VB_APP_PATCHES/[0-9]*-app-*.patch; else patches=$root/reports/handoff/ios/stage-2/4-app-own-name.patch; fi
+if [ -n "${VB_APP_PATCHES:-}" ]; then patches=$VB_APP_PATCHES/[0-9]*-app-*.patch; else patches=; fi     # the phone's names are in blood/ui_app/core/own_name.blood
+# A phone runs the app under its own id (a trial has no profile of another), over the vault and keys that are there: a device build has the RELEASE
+# names (release/names.py), whatever kind of build it is. The simulator's has the trial names.
+if [ "${VB_ENCLAVE:-0}" = 1 ]; then VB_NAMES=release; export VB_NAMES; fi
 for p in $patches; do
     [ -f "$p" ] || continue
     sed 's#\([ab]\)/blood/ui_app/#\1/#' "$p" > "$to/$(basename "$p")"; set -- "$@" "$to/$(basename "$p")"

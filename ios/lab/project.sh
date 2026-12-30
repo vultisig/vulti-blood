@@ -14,7 +14,7 @@ export VB_ENCLAVE=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 # The version, the identifier and the team that project.yml asks the environment for: release/version; the lab's names, or in a release build the
 # owner's (VULTI_BUNDLE_ID, VULTI_TEAM), with no default.
 vb_root=$root; . "$root/release/lib.sh"
-VB_APP_ID=$(vb_id VULTI_BUNDLE_ID org.vulti.blood "the app's identifier"); VB_TEAM=$(vb_id VULTI_TEAM 243DQ8379V "the Apple team"); export VB_APP_ID VB_TEAM
+VB_NAMES=release; export VB_NAMES; VB_APP_ID=$(vb_name PHONE_ID); VB_TEAM=$(vb_id VULTI_TEAM 243DQ8379V "the Apple team"); export VB_APP_ID VB_TEAM
 unset SIGN PROFILES
 case "$(blood --version)" in
     'blood 0.0.25 '*) ;;

@@ -70,6 +70,9 @@ vb_id() { # NAME LAB-VALUE [what it is]
 }
 # For every C and Objective-C compiler that a packaging script starts: what is a lab's or a test's stands in `#ifndef VB_RELEASE`.
 vb_cflags() { ! vb_release || echo -DVB_RELEASE; }
+# vb_name KEY: a name an installed app is found by (NAME ID SHARED SAFARI ACCOUNTS HOST TEAM PHONE_ID …), for this kind of build. The release names are
+# the constants of blood/ui_app/core/own_name.blood; a test build gets trial names derived from them. release/names.py is the one function; ask it.
+vb_name() { python3 "$vb_root/release/names.py" --say "$1" || exit 64; }
 # The same commit, the same time in every file a package holds.
 vb_epoch() { git -C "$vb_root" log -1 --format=%ct "${VB_REV:-HEAD}"; }
 # A release build is of a commit, not of what lies in the folder.

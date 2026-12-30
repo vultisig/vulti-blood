@@ -37,7 +37,13 @@ def version():
 
 class Look:
     def __init__(self, platform):
-        self.noticed, self.tops = set(), []; self.platform, self.needles, self.found, self.named, self.files, self.bytes, self.faults = platform, needles(platform), {}, {}, 0, 0, []
+        self.noticed, self.tops = set(), []; self.inner_names = set()
+        self.wanted = []
+        if platform in ("mac", "ios", "windows", "gate"):
+            for key in ("ID", "HOST", "PHONE_ID", "PHONE_KEYS"):
+                r = subprocess.run([sys.executable, str(here / "names.py"), "--say", key], capture_output=True, text=True, env=dict(os.environ, VB_KIND="release"))
+                if not r.returncode: self.wanted.append(r.stdout.strip())
+        self.platform, self.needles, self.found, self.named, self.files, self.bytes, self.faults = platform, needles(platform), {}, {}, 0, 0, []
 
     def data(self, name, b, depth=0):
         """Returns the needles in `b`. One that a package holds only because a file inside it does is told once, for that file."""
@@ -45,6 +51,8 @@ class Look:
         last = re.split(r"[/!]", name)[-1]
         if last == "THIRD-PARTY-NOTICES.md" and len(b) > 1000: self.noticed.add(name.split("!")[0])
         here = {needle for needle, what, forms, only in self.needles if any(f in b for f in forms)}
+        for v in self.wanted:
+            if v.encode() in b or v.encode("utf-16-le") in b: self.inner_names.add(v)
         inside = self.open(name, b, depth) if depth <= 6 else set()
         for needle, what, forms, only in self.needles:
             if needle in here - inside: (self.named if last in only else self.found).setdefault(needle, (what, []))[1].append(name)
@@ -221,7 +229,18 @@ class Look:
                 else: whole[at:at + len(d)] = bytes(len(d))
         self.data(name + ("!(what is not the app's files)" if self.apps else "!(the image)"), bytes(whole))
 
+    def names_seen(self, v):
+        """Whether `v` stood in any file looked at (ASCII or UTF-16): asked after the look, so the files are read once more, the given paths only."""
+        forms = (v.encode(), v.encode("utf-16-le"))
+        for top in self.tops:
+            files = [f for f in sorted(Path(top).rglob("*")) if f.is_file()] if Path(top).is_dir() else [Path(top)]
+            for f in files:
+                b = f.read_bytes()
+                if any(x in b for x in forms): return {v}
+        return {v} if v in self.inner_names else set()
+
     def path(self, p):
+        self.tops.append(str(p))
         p = Path(p)
         if p.name == "BUILT-WITH" and p.is_file(): return self.built_with(p)
         if p.is_dir():
@@ -261,6 +280,15 @@ def main(a):
     if not look.needles: print("check: no needles", file=sys.stderr); return 2
     look.apps = [Path(p) for p in a[1:] if p.endswith(".app") and Path(p).is_dir()]
     for p in a[1:]: look.path(p)
+    # A release build carries exactly the release names (blood/ui_app/core/own_name.blood; release/names.py): the app's id and the browsers' host must
+    # be in what was built for a platform whose app has them compiled in. The trial names derived from them are marks above (…screens…).
+    if not must and a[0] in ("mac", "ios", "windows", "gate"):
+        env = dict(os.environ, VB_KIND="release")
+        for key in ("ID", "HOST") if a[0] != "ios" else ("PHONE_ID", "PHONE_KEYS"):
+            said = subprocess.run([sys.executable, str(here / "names.py"), "--say", key], capture_output=True, text=True, env=env)
+            if said.returncode: look.faults.append(f"names.py --say {key}: {said.stderr.strip()[:120]}"); continue
+            v = said.stdout.strip()
+            if v not in look.names_seen(v): look.faults.append(f"the release name {key} = {v} is in nothing that was built")
     # Every package carries the notices of what it is made from. A lone program or a folder of work is no package.
     if not must and a[0] != "gate":
         for p in a[1:]:

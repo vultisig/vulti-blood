@@ -257,11 +257,11 @@ pub fn storage_ready(own: [u8], shared: [u8]) -> bool {
 }
 
 fn phone_shared() -> ui_shell.keychain.Store {
-    ui_shell.keychain.Store { service: "org.vulti.blood.shared", group: "243DQ8379V.org.vulti.blood.shared" }
+    ui_shell.keychain.Store { service: app.own_name.PHONE_SHARED.clone(), group: "${app.own_name.TEAM}.${app.own_name.PHONE_SHARED}" }
 }
 
 fn phone_store() -> ui_shell.keychain.Store {
-    ui_shell.keychain.Store { service: "org.vulti.blood.enclave" }
+    ui_shell.keychain.Store { service: app.own_name.PHONE_KEYS.clone() }
 }
 
 layer PhoneTouch: app.device_keys.Check needs { ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } {

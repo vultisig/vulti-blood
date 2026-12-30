@@ -4,5 +4,6 @@
 #   BUILD    a whole number, raised by one for every package handed to a store or put up for download;
 #            never lowered, never reused: Play's versionCode, Apple's CFBundleVersion, the fourth field on Windows,
 #            the Debian revision and the RPM release are all this number.
+# The Blood apps on the owner's devices are 26.45 (4420), the earlier agent's build: everything from here is above both numbers.
 VERSION=27.0
-BUILD=1
+BUILD=4421
