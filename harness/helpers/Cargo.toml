@@ -12,7 +12,7 @@ libc = "0.2"
 serde = "1"
 serde_json = { version = "1", features = ["raw_value"] }
 # The SSH reference: vulti-core as hardened on Vulti's branch harden-quick.
-vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "fac1e20a65c6e7a2d14db4208e043deb25352c65" }
+vulti-core = { git = "https://github.com/vultisig/vulti", rev = "fac1e20a65c6e7a2d14db4208e043deb25352c65" }
 # The test agent's throwaway keys, by the crates Vulti itself uses.
 p256 = { version = "=0.14.0", features = ["ecdsa"] }
 ed25519-dalek = "=3.0.0"

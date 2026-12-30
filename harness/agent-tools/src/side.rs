@@ -30,7 +30,7 @@ impl Side {
 
     pub fn kotlin(runners: &str) -> Self {
         let java = std::env::var("JAVA_HOME").unwrap_or("/opt/homebrew/opt/openjdk@17".into());
-        let jna = std::env::var("VB_JNA").unwrap_or("/Users/dev/Dev/Vulti/vulti/bindings/kotlin-smoke/lib/jna-5.17.0.jar".into());
+        let jna = std::env::var("VB_JNA").unwrap_or_else(|_| format!("{}/bindings/kotlin-smoke/lib/jna-5.17.0.jar", std::env::var("VULTI_REPO").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../vulti").into())));
         let mut c = Command::new(format!("{java}/bin/java"));
         c.arg(format!("-Djna.library.path={runners}"));
         // Without a locale (a container) Java 17 reads and writes ASCII.

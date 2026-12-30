@@ -46,7 +46,7 @@ impl Apps {
         match app {
             App::Swift => Command::new(self.0.join(format!("swift-{m}"))),
             App::Kotlin => {
-                let jna = std::env::var("VB_JNA").unwrap_or("/Users/dev/Dev/Vulti/vulti/bindings/kotlin-smoke/lib/jna-5.17.0.jar".into());
+                let jna = std::env::var("VB_JNA").unwrap_or_else(|_| format!("{}/bindings/kotlin-smoke/lib/jna-5.17.0.jar", std::env::var("VULTI_REPO").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../vulti").into())));
                 // 17 is the runtime the desktop app ships.
                 let mut c = Command::new("/opt/homebrew/opt/openjdk@17/bin/java");
                 c.arg(format!("-Djna.library.path={}", self.0.display()));

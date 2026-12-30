@@ -19,6 +19,6 @@ vb-kit = { path = "../kit" }
 [dev-dependencies]
 vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
 # As it was before the hardening: what the pictures changed by.
-vulti-core-before = { package = "vulti-core", git = "file:///Users/dev/Dev/Vulti/vulti", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
+vulti-core-before = { package = "vulti-core", git = "https://github.com/vultisig/vulti", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
 # For the tests inside the copied gallery.rs.
 sha2 = { version = "0.10", features = ["compress"] }

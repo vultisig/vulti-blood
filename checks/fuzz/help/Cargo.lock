@@ -1533,7 +1533,7 @@ dependencies = [
 [[package]]
 name = "vulti-core"
 version = "0.1.0"
-source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=fac1e20a65c6e7a2d14db4208e043deb25352c65#fac1e20a65c6e7a2d14db4208e043deb25352c65"
+source = "git+https://github.com/vultisig/vulti?rev=fac1e20a65c6e7a2d14db4208e043deb25352c65#fac1e20a65c6e7a2d14db4208e043deb25352c65"
 dependencies = [
  "base32",
  "chacha20poly1305",

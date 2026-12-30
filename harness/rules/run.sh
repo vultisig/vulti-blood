@@ -2,7 +2,7 @@
 # run.sh OUT EACH: EACH cases a rule through the six runners that
 # build-runners.sh made in OUT/base and OUT/new, and where they differ.
 set -euo pipefail
-o="$1"; rules="$o/release/rules"; jna="${VB_JNA:-/Users/dev/Dev/Vulti/vulti/bindings/kotlin-smoke/lib/jna-5.17.0.jar}"
+o="$1"; rules="$o/release/rules"; jna="${VB_JNA:-${VULTI_REPO:-$(git -C "$(dirname "$0")" rev-parse --show-toplevel)/../vulti}/bindings/kotlin-smoke/lib/jna-5.17.0.jar}"
 (cd "$o/base/src" && . scripts/env.sh && command -v java > "$o/java")
 java="$(cat "$o/java")"
 "$rules" gen "$o/cases" "$2"

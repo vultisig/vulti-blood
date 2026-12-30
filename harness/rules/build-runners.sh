@@ -34,7 +34,7 @@ ui="$src/apple/Shared/UI"
 } > "$out/gen/Model.swift"
 
 kt="$src/android/vault/src"
-jna="${VB_JNA:-/Users/dev/Dev/Vulti/vulti/bindings/kotlin-smoke/lib/jna-5.17.0.jar}"
+jna="${VB_JNA:-${VULTI_REPO:-$(git -C "$(dirname "$0")" rev-parse --show-toplevel)/../vulti}/bindings/kotlin-smoke/lib/jna-5.17.0.jar}"
 kotlinc -nowarn -jvm-target 17 -include-runtime -cp "$jna" -d "$out/rules.jar" \
   "$src/bindings/kotlin/uniffi/vulti_ffi/vulti_ffi.kt" "$kt"/main/java/com/vulti/engine/*.kt "$kt/main/java/com/vulti/app/CardScan.kt" "$kt"/rust/off/*.kt "$here/kotlin/Main.kt" &
 a=$!

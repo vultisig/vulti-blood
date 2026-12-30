@@ -18,7 +18,7 @@ mkdir -p "$1"
 out="$(cd "$1" && pwd)"
 shift
 parts=" ${*:-relays agents} "
-clone="${VULTI_CLONE:-/Users/dev/Dev/Vulti/vulti}"
+clone="${VULTI_CLONE:-${VULTI_REPO:-$(git -C "$(dirname "$0")" rev-parse --show-toplevel)/../vulti}}"
 jobs="${JOBS:-4}"
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 MACOSX_DEPLOYMENT_TARGET=14.0
 export VB_HELPERS_LIBS="$out" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$here/../../target/m-helpers}"

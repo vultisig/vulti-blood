@@ -13,7 +13,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$1"; commit="$2"; when="$3"
-clone="${VULTI_CLONE:-/Users/dev/Dev/Vulti/vulti}"
+clone="${VULTI_CLONE:-${VULTI_REPO:-$(git -C "$(dirname "$0")" rev-parse --show-toplevel)/../vulti}}"
 src="$out/src"
 rm -rf "$src" "$out/gen"
 mkdir -p "$src" "$out/gen"

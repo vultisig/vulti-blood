@@ -41,7 +41,7 @@
 set -eu
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
-repo="${VULTI_REPO:-/Users/dev/Dev/Vulti/vulti}"
+repo="${VULTI_REPO:-$(git -C "$(dirname "$0")" rev-parse --show-toplevel)/../vulti}"
 core=crates/vulti-core/src
 
 # The commit one module's Rust is read at.

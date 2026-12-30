@@ -212,7 +212,7 @@ pub struct Ran {
     pub made: Vec<(String, u64, u64)>,
 }
 
-const JNA: &str = "/Users/dev/Dev/Vulti/vulti/bindings/kotlin-smoke/lib/jna-5.17.0.jar";
+const JNA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../vulti/bindings/kotlin-smoke/lib/jna-5.17.0.jar");
 
 const CORE: &str = if cfg!(target_os = "macos") { "libvb_password_import.dylib" } else { "libvb_password_import.so" };
 /// The same beside the runners.
