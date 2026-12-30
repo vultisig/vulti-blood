@@ -1,4 +1,13 @@
-# Signed ML-DSA Decompose equivalence
+# ML-DSA Decompose: equal outputs for canonical inputs, gamma2 = 261,888
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** `decompose`, cut from `blood/mldsa/field.blood`. The Rust side is the right-hand sides of libcrux `decompose_element` for that gamma2, read by regular expression from the checksum-pinned crate and written into Blood functions.
+- **Shows:** For every `a` with 0 <= a < 8,380,417 (three certificates over three intervals) the two return the same pair.
+- **Assumes:** A canonical input. For a negative input the Rust first adds the modulus and the port does not, and the low parts differ (at a = -300000: -8156640 against 223777, by calculation); the precondition leaves those out. That the three intervals cover the range is the reader's arithmetic.
+- **Does not show:** That every caller passes canonical values; gamma2 = 95,232.
+<!-- scope:end -->
 
 The [production function](../../../blood/mldsa/field.blood#L225) and the staged portable libcrux-ml-dsa 0.0.12 reference agree on both signed output components for every canonical residue with γ₂ = 261,888. The comparison accounts for Rust returning the low part first. This result is limited to the parameter value selected by the port.
 

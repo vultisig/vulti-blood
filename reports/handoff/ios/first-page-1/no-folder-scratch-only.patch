@@ -1,0 +1,13 @@
+--- ios/ui_shell/main.m	2026-12-30 16:23:03
++++ ios/ui_shell/main.m (scratch copy)	2026-12-30 16:48:04
+@@ -116,8 +116,8 @@
+ #endif
+     NSString *home = [NSString stringWithFormat:@"%@/Library/Application Support/%@/%@", NSHomeDirectory(), Name, storage];
+     NSString *mode = @"";
+-#if !TARGET_OS_SIMULATOR
+-    NSString *dest = VBReadyFolder(home);
++#if 1     /* SCRATCH ONLY: the shared folder is said to be missing, to see the page in a simulator */
++    NSString *dest = nil;
+     if (!dest) {
+         self.view = [UIView new];
+         UIContentUnavailableConfiguration *no = UIContentUnavailableConfiguration.emptyConfiguration;

@@ -70,3 +70,56 @@ So: the public part's JSON, version 2 as it is. The header's seal covers it, so 
 ## What was run, and what not
 
 The program and the patch of the writer are in `backup-carries-a-share/`: a one-device vault, its code and a real picture (hidden and read back), seven files, a decoy's and one made after new keys, read by each release's own core. From the file alone, A (with passphrase and picture) and D (with the picture) each opened the vault, using only functions 26.9 has. The apps' screens were not run: `Backup.swift` and `Backup.kt`, the same in all four releases, read the head and then the listed files, and the program does the same. Not run: iOS and Android themselves, vaults on two and three devices (by reading), the cost of guessing.
+
+---
+
+# As decided: the backup and the picture, no code (decisions 80 and 81)
+
+For NEW one-device vaults in the Blood apps, and for older ones from their next new key on. Written before any code; read against 26.9's sources and SPEC, APP-UI and APP-PROTOCOL.
+
+## Say this to the owner first: a lost picture is a lost vault
+
+| What is lost | Released, with a code | Decided |
+|---|---|---|
+| the device | backup + code + picture | backup + picture |
+| the picture | **device + code** | **nothing opens it.** The device has one share; the boxes in the backup need the picture |
+| the code | device + picture | (none) |
+
+"They still need two things" is right for getting in. But today any one of three can go; then the picture never can. What still works on the device without it is Get: passwords, while locked. Notes, files, codes and cards are gone. It is also the thing that is easiest to spoil: cropped, shrunk by a messenger, deleted as "some picture". Three helps, none of which brings the code back:
+
+1. Setup asks for the picture **in two places** and says why ("Without this picture, nobody can open the vault. Not even you.").
+2. While the vault is open the second share is in memory: "Make a new key" works then, even when the picture has just been lost. The app can ask now and then, with the vault open: "Do you still have your picture?", and read it.
+3. A second device ends the danger. It stays the last step of setup.
+
+## 1. Setup and "Make a new key", screen by screen
+
+| Released | Then |
+|---|---|
+| Your QR code: passphrase twice, Make code | none |
+| Your QR code: save, Next | none |
+| Your picture key: choose, then "Your spare, for when the QR code is lost" | **Your key**: choose, then "This picture opens your vault. Save it in two places, away from this device." |
+| Check your QR code, and its passphrase | none |
+| Check your picture key | **Check your key** |
+| Back up your vault: automatically, save, **Not now** | **Back up your vault**: automatically (first), save. No "Not now". The price: "This backup and your picture open the vault. Never keep both in one place or one account." |
+| Add a second device, Not now | as it is |
+
+- *Make a new code and key* becomes **Make a new key**: choose, save, check, then a new backup at once, since the one there is has the old boxes. With automatic backup it is written without a question. It must say: "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture." On a vault that had a code: "Your code stops working on this device."
+- *Opening:* "Open with your key" alone. "Lost your key? Use your code" and Scan's code stay for a vault that has a code. The device knows by whether it keeps the box of share 4.
+- *Restore on a new device:* "Restore from a backup": the backup, then the picture, then the approval, then a new key as above. If the backup has no boxes: the released way, code and picture. The backup says which before anything is asked.
+- *A vault with a watch* ("Phone + watch + code"): the code is its required key there and the picture the spare. The same change makes the picture required. Phone + watch then open the vault when the picture is lost, but cannot make a new key: the released core lets only the device and a key deal. **To be decided:** I would leave this kind as it is until the plain one stands.
+
+## 2. Without a backup
+
+The device lost, and everything is lost; as today. So yes: **setup does not end without a saved backup or an automatic folder.** But the vault itself is written right after the key's check, as today: if the app is closed on the backup page, the vault must not be gone, and that page comes first at the next opening. While the picture's key is still in memory the app can prove the backup: read the file back and open it with the key, without a question to the person. A first backup is empty: without the automatic folder the reminder (7 days, SPEC 6.27) is what stands between the person and a loss, so the folder comes first.
+
+## 3. Add device, from one to two
+
+The two-device vault's emergency key is **one share, 4, shown in the form the person picks: picture first, or a code under a passphrase.** Never both. It is made new when the device joins, so the one-device picture is spent. Nothing changes there. The boxes leave the device's slot, and later backups have none. Old backups with the old picture still open, with what they held and any later backup of the vault: the page after "Device added" should say to delete them.
+
+## 4. The decoy
+
+The decoy's slot and backups get the same two boxes as the real vault, always in the same write; the member has the same name, order and length. "Make a new key" in the decoy shows a picture that opens nothing and saves nothing, as today, so its backup keeps the boxes of the real keys. A person made to open the decoy's backup must use the real picture, and whoever has that and the real backup has the real vault: true today of the pair of keys, and now with one thing less.
+
+## 5. What in the core expects a code
+
+`restore_pair` does not: it takes any two opened shares, finds which is 4 and which 5 by the arithmetic, and asks only for one epoch. `HiddenKey::open` opens a box of either number (run, D). What does is one step above: `restore_unlock` (FFI) takes share 5 from the code and refuses two pictures ("not a pair"). So the library needs **one new call beside it**, the backup's head and one picture, made of the same functions; and `backup_header` needs the member. No port is edited, no primitive, derivation or version is new. As today, a restored vault has no share of the signing root: SSH keys that Vulti signs with are gone, and the person must be told.
