@@ -9,7 +9,6 @@ mac	7	linux	yes	blood/ui_app/tests/setup_screens_tests.blood	test "three devices
 mac	8	linux	part	blood/ui_app/tests/setup_screens_tests.blood	test "three devices by their screens: the codes, the steps, every size; each ends on its list, open"	joins by a code handed in; no camera
 mac	9	linux	yes	blood/ui_app/tests/setup_screens_tests.blood	test "a setup that is left: the others are told, nothing is on any disk, and it can be begun again"	
 mac	10	linux	yes	blood/ui_app/tests/no_vault_tests.blood	test "Unlock finds no vault here: one is made of the name just typed, typed once more"	
-mac	11	linux	yes	blood/ui_app/tests/own_keys_tests.blood	test "a lost key is said over every screen; the new one is made only when asked for, a refusal is told, and then the vault does no	keychain faked
 mac	12	linux	part	blood/ui_app/tests/list_keys_tests.blood	test "the search has the cursor on Cmd-F also while the foot says who may sign, and under a line on this device's keys"	only the layout with the mark on; not that it shows without an Enclave key
 mac	13	linux	yes	blood/ui_app/pair.sh	both "$R/unlockA.txt" "$R/unlockB.txt"	unlockA shows the code, unlockB takes it; link is a folder
 mac	14	linux	part	blood/ui_app/pair.sh	both "$R/unlockA.txt" "$R/unlockB.txt"	code image dropped, no camera
@@ -23,22 +22,17 @@ mac	23	linux	yes	blood/ui_app/tests/jobs_tests.blood	test "the idle lock: after 
 mac	24	linux	part	blood/ui_app/tests/jobs_tests.blood	test "the Mac sleeps, its screen locks or another account comes: the vault is locked before macOS is asked again"	sleep, screen lock and account events faked
 mac	25	linux	yes	blood/ui_app/tests/jobs_tests.blood	test "the window closes: the vault locks and the app ends, but for the SSH agent; a disk that refuses does not hold it open"	window-close message sent; no real window
 mac	27	linux	yes	blood/ui_app/tests/checks_tests.blood	test "the user check of Add device, Rename, Unlock and a scan: the window goes on, Cancel and no change nothing, yes goes on"	
-mac	28	linux	yes	blood/ui_app/tests/locked_tests.blood	test "Get runs beside the window: it says so, is asked once, counts, and what came too late is not shown"	Get pressed, one check; fields of the card in screens_tests
-mac	29	linux	yes	blood/ui_app/tests/locked_tests.blood	test "None found: Add starts with the site; what is no site is refused with the form as it was"	"Try the full site" hint asserted in screens_tests
 mac	30	linux	yes	blood/ui_app/tests/get_held_tests.blood	test "Get held finds what the decoy shows alone, a retired login too; let go it finds the vault's own; let go beside it, nothing"	
 mac	31	linux	part	blood/ui_app/tests/screens_tests.blood	test "Get while locked: one login's card, masked; several as rows; none, and what to try"	Reveal pressed on a found card; copy from it not pressed
 mac	32	linux	part	blood/ui_app/tests/jobs_tests.blood	test "the window closes: the vault locks and the app ends, but for the SSH agent; a disk that refuses does not hold it open"	clipboard forgotten at quit; the 60 s timer is not tested
 mac	33	linux	yes	blood/ui_app/tests/throttle_tests.blood	test "throttle: five misses, then one every ten minutes; a find gives none back; a restart refills nothing; thirty finds"	
-mac	34	linux	yes	blood/ui_app/tests/locked_tests.blood	test "Edit of a found login: its site stays, only what changed is taken, and it waits to be approved"	
 mac	35	linux	part	blood/ui_app/tests/get_held_tests.blood	test "Show QR of a network that Get found: its sheet, that closes, and goes with what was found"	Wi-Fi on screen, card by got.txt; ID and secret key not got on screen
 mac	36	linux	yes	blood/ui_app/tests/get_held_tests.blood	test "Show QR of a network that Get found: its sheet, that closes, and goes with what was found"	
-mac	37	linux	yes	blood/ui_app/tests/with_me_tests.blood	test "only shared logins here: Get, the marks, who shares them; a save goes to them; a file opened and saved; Leave"	shared file Open and Save; own file's "Unlock to open" only in a11y_spec
 mac	38	linux	part	blood/ui_app/tests/pieces_tests.blood	test "two devices, both locked: Get on one shows an ask on the other, which shows the code on both; the store holds no whole code"	split code on a found card; whole code's countdown and copy not asserted
 mac	39	linux	part	blood/ui_app/tests/locked_tests.blood	test "an item, a card with its photo and a file, each while locked: all are in the vault after the next unlock"	note, card, file, Wi-Fi saved (login in locked_tests:43); ID, secret key not saved
 mac	40	linux	yes	blood/ui_app/tests/d_drops_tests.blood	test "dropped on the locked home: the window says so while they are over it; one check for all; no is no; the next unlock has them	
 mac	41	linux	part	blood/ui_app/tests/screens_tests.blood	test "home: with no vault Scan and Add vault; with one Unlock, and no Add vault"	Scan, Unlock, Add vault; version only listed in a11y_spec
 mac	42	linux	part	blood/ui_app/tests/core_tests.blood	test "Delete vault: that vault goes, and another of the device stays"	two vaults each open by name; no screen test of several
-mac	43	linux	yes	blood/ui_app/tests/with_me_tests.blood	test "only shared logins here: Get, the marks, who shares them; a save goes to them; a file opened and saved; Leave"	
 mac	44	linux	yes	blood/ui_app/tests/screens_tests.blood	test "a long list: letters as tiles, only what is in view drawn, a letter opened, fifty rows of a search"	
 mac	45	linux	yes	blood/ui_app/tests/screens_tests.blood	test "the list: recent, letters, one row for a site's logins; search, sort, and no password"	
 mac	46	linux	part	blood/list_model/list_model_tests.blood	test "a segment: files and notes are on the other side"	model; the switch is only pressed in d_rowmenu and a11y tests
@@ -135,7 +129,6 @@ mac	149	linux	yes	blood/ui_app/tests/d_accounts_tests.blood	an account of this M
 mac	150	linux	yes	blood/ui_app/tests/share_tests.blood	a member: its line and page, a choice of its own	
 mac	151	linux	yes	blood/ui_app/tests/share_tests.blood	a member: its line and page, a choice of its own	Loss at the member in joined_tests
 mac	152	linux	part	blood/ui_app/tests/share_host_tests.blood	a member again: no question, its saves join and are its own	New logins come back; an edit of a shared login not tested
-mac	153	linux	yes	blood/ui_app/tests/with_me_tests.blood	only shared logins here: Get, the marks, who shares them	
 mac	154	linux	yes	blood/ui_app/tests/devices_tests.blood	Settings: the devices, one lost, I still have it	
 mac	155	linux	yes	blood/ui_app/tests/adding_tests.blood	a vault on two devices gets its third: who scans when	Replacing in the lost-device test
 mac	156	linux	yes	blood/ui_app/tests/adding_tests.blood	a vault on two devices gets its third: who scans when	Code handed over, no camera in this test
@@ -152,7 +145,6 @@ mac	166	linux	yes	blood/ui_app/tests/two_tests.blood	a second device: added, bot
 mac	167	linux	part	blood/ui_app/tests/auto_tests.blood	files: of a save on a locked device, to an open one and to a locked one	Files follow; the progress shown for a file not asserted
 mac	169	linux	yes	blood/ui_app/tests/inbox_screens_tests.blood	the Inbox of an open vault: what the other devices used	Waiting rows in the locked test, tries in tries_tests
 mac	170	linux	yes	blood/ui_app/tests/inbox_screens_tests.blood	the reminder: asked once, from the oldest save	10:00 rule in ui_shell/reminder_tests; no real notification
-mac	171	linux	yes	blood/ui_app/tests/locked_tests.blood	a login added while locked: Get finds it at once	Waiting rows in inbox_screens_tests
 mac	172	linux	yes	blood/ui_app/tests/d_cosign_tests.blood	Settings lists them under the devices; one that an earlier key change left out	
 mac	173	linux	yes	blood/ui_app/tests/d_export_tests.blood	new keys on one device: nothing changes until both are checked	Starts from Remove on the co-signer
 mac	175	linux	yes	blood/ui_app/tests/d_ssh_tests.blood	the ask, the foot, the settings and the form at every size of the window	Config line and Copy; socket in d_doors_tests
@@ -415,7 +407,6 @@ android	44	built	part	reports/android/ui-plan.md	unlocking with the emergency co
 android	44	linux	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	list seen and scrolled; letter grid not named on the emulator
 android	59	built	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	a login's page seen on the emulator
 android	59	linux	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	a login's page seen on the emulator
-mac	65	built	part	blood/ui_app/screens/list.blood	menu_item(mut v, "none", s.t("No label"), s.label.is_empty()	no label of one's own can be given
 mac	62	built	part	blood/ui_app/screens/list.blood	if e.retired_at != 0 { said.push(	the list row says 'Retired' to a screen reader, shows no tag
 mac	20	built	yes	blood/ui_app/tests/camera_tests.blood	test "why there is no picture: not allowed, with the way to the settings	camera stubbed on Linux
 mac	4	built	yes	blood/ui_app/tests/camera_tests.blood	test "a key's check has the camera on a page of its own	camera stubbed on Linux
@@ -910,7 +901,6 @@ ios	158	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds
 ios	159	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	160	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	161	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
-ios	162	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	163	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	164	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	165	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
@@ -940,7 +930,6 @@ ios	218	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds
 ios	219	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	1	linux	yes	ios/ui_shell/entry_tests.blood	test "a fresh install, and a vault's name typed as the keyboard does"	
 ios	3	linux	part	ios/ui_shell/scripts/first.txt	# From a fresh install to a saved login. A TEST vault: its name and passphrase are these.	phone_walk script: name typed twice
-ios	4	linux	yes	ios/ui_shell/scripts/first.txt	press This computer, a picture key and a QR code. Use the code or the key each time	phone_walk: both checked; pictures chosen, no camera
 ios	15	linux	part	ios/ui_shell/scripts/again.txt	# The app started again after first.txt: the vault opens with the picture key and its name.	phone_walk: picture key only
 ios	58	linux	yes	ios/ui_shell/scripts/first.txt	# From a fresh install to a saved login. A TEST vault: its name and passphrase are these.	phone_walk: login saved
 ios	59	linux	part	ios/ui_shell/scripts/again.txt	# The app started again after first.txt: the vault opens with the picture key and its name.	phone_walk: login opened; fields not asserted
@@ -1018,7 +1007,6 @@ linux	7	built	part	reports/linux/plan.md	The other rows are the shared screens' 
 linux	8	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	no camera
 linux	9	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
 linux	10	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
-linux	11	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
 linux	12	built	part	reports/linux/rows.tsv	Software key mark when the Mac has no Secure Enclave key	run in the Linux app
 linux	13	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
 linux	14	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	no camera: a picture or dropped image only
@@ -1053,7 +1041,6 @@ linux	48	built	part	reports/linux/plan.md	The other rows are the shared screens'
 linux	50	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
 linux	51	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
 linux	52	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
-linux	53	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
 linux	54	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
 linux	55	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
 linux	56	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
@@ -1132,7 +1119,6 @@ linux	136	built	part	reports/linux/plan.md	The other rows are the shared screens
 linux	137	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
 linux	138	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
 linux	139	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
-linux	140	built	yes	reports/linux/rows.tsv	Any other valid name opens the decoy vault; it looks like a real one	run in the Linux app
 linux	141	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
 linux	142	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
 linux	143	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
@@ -1169,7 +1155,6 @@ linux	210	built	part	reports/linux/plan.md	The other rows are the shared screens
 linux	211	built	no	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	breach check (web) not in yet
 linux	212	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
 linux	213	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
-linux	215	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
 linux	216	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
 linux	217	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	help pages (web) not in yet
 linux	218	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
@@ -1368,7 +1353,6 @@ android	99	built	part	reports/android/ui-plan.md	built, on Android's own pickers
 android	122	built	part	reports/android/ui-plan.md	built, on Android's own pickers	pickers built; not seen for this row
 android	105	built	part	reports/android/ui-plan.md	built, on Android's own pickers	file and Photos pickers; a phone's camera: none
 android	101	built	part	reports/android/ui-plan.md	| Previews of files, PDF | PDF's first page: built. A file shown large: not begun |	PDF first page only; large preview not begun
-android	106	built	no	reports/android/ui-plan.md	| Previews of files, PDF | PDF's first page: built. A file shown large: not begun |	a file shown large: not begun
 android	119	built	part	reports/android/ui-plan.md	built, on Android's own pickers	save-as seen on emulator; this flow not seen
 android	120	built	part	reports/android/ui-plan.md	built, on Android's own pickers	save-as seen on emulator; this flow not seen
 android	121	built	part	reports/android/ui-plan.md	built, on Android's own pickers	save-as seen on emulator; this flow not seen
@@ -1427,8 +1411,6 @@ android	179	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` buil
 android	210	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
 android	170	built	part	reports/android/ui-plan.md	| Reminder at 10:00 for saves that wait | built, not seen	built in Java, never seen
 android	211	built	part	reports/android/ui-plan.md	| Breach check, help pages from the web | built, not run	built, not run
-android	90	built	no	reports/android/ui-plan.md	| Reading a card or an ID by camera (PaddleOCR on ONNX Runtime)	card/ID/licence reading not begun
-android	92	built	no	reports/android/ui-plan.md	| Reading a card or an ID by camera (PaddleOCR on ONNX Runtime)	card/ID/licence reading not begun
 android	16	built	no	reports/android/ui-plan.md	| The watch (Wear OS), and it helping to unlock over Bluetooth	not begun
 android	174	built	no	reports/android/ui-plan.md	| The watch (Wear OS), and it helping to unlock over Bluetooth	not begun
 android	214	built	no	reports/decisions.md	skip iroh for now and just focus on tailcat parity (direct and	iroh is parked
@@ -1436,8 +1418,6 @@ android	15	built	part	reports/android/ui-plan.md	| Picture key: drawn pictures, 
 android	126	built	part	reports/android/ui-plan.md	| Picture key: drawn pictures, or a picture of one	both only begin on the emulator
 android	AND-3	built	no	reports/android/ui-plan.md	| The watch (Wear OS), and it helping to unlock over Bluetooth	watch not begun
 android	AND-8	built	no	reports/android/ui-plan.md	| The watch (Wear OS), and it helping to unlock over Bluetooth	watch not begun
-android	AND-5	built	no	reports/android/ui-plan.md	| Reading a card or an ID by camera (PaddleOCR on ONNX Runtime)	card/ID reading not begun
-android	AND-9	built	no	android/ui_shell/phone.blood	.Finder { .. } | .SiteIn { .. } | .OpenAtLogin { .. } | .InstallExtension	PhonePhoto answers No
 android	AND-11	built	yes	android/ui_shell/java/com/vulti/blood/Main.java	getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);	not in debuggable builds; not seen on a phone
 android	AND-12	built	part	android/ui_shell/java/com/vulti/blood/Main.java	if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);	door built; not seen
 windows	185	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
@@ -1511,11 +1491,6 @@ mac	51	looks	no	reports/handoff/mac/ui/system-mac-11.md	The page is still two pl
 mac	59	linux	part	reports/walks/README.md	| 4 | 2026-12-27, seeds 21015 (two devices) and 21020 (three) |	open fault: revealed value stays old after password changes; mend not applied
 linux	59	linux	part	reports/walks/README.md	| 4 | 2026-12-27, seeds 21015 (two devices) and 21020 (three) |	open fault: revealed value stays old after password changes; mend not applied
 mac	59	built	yes	reports/walks/README.md	| `blood/ui_app/tests/reveal_tests.blood` | mended, `adc5f94` |	the stale revealed value is mended
-windows	14	built	part	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	no camera on Windows yet
-windows	19	built	part	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	no camera on Windows yet
-windows	92	built	part	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	no codes/text from photos yet
-windows	101	built	part	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	no PDF preview
-windows	149	built	no	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	accounts of one PC not begun on Windows
 android	83	built	yes	reports/android/ui-plan.md	| `otpauth:` links | **seen**, waiting for the unlock.	link seen on emulator, waiting for the unlock
 android	86	built	yes	reports/android/ui-plan.md	| Passkeys for browsers (Credential Manager, Android 14) | **seen** on an Android 14 emulator	made and signed in with on an emulator
 android	87	built	yes	reports/android/ui-plan.md	| Passkeys for browsers (Credential Manager, Android 14) | **seen** on an Android 14 emulator	made and signed in with on an emulator
@@ -1553,3 +1528,78 @@ mac	192	mac	part	reports/handoff/mac/ui/system-mac-12.md	With a stand-in program
 mac	193	mac	part	reports/handoff/mac/ui/system-mac-12.md	The same program under another identifier and path got no answer.	Safari socket only, stand-in caller
 safari	192	built	part	reports/ext/report.md	| The app opened no socket for Safari's extension (row 192) | it does |	class and app socket on main; never run in Safari
 mac	190	linux	part	blood/ui_app/tests/core_tests.blood	test "a code on a page is read at any place and size, beside other things; no code is found where there is none"	page QR decoded from made pictures; not taken from a browser
+mac	65	built	part	blood/ui_app/screens/menus.blood	line_of_menu("none", s.t("No label"), .Label { label: "" }, label_symbol(""), now.is_empty())]	no label of one's own can be given
+ios	4	linux	yes	ios/ui_shell/scripts/first.txt	press This device, a picture key and a QR code. Use the code or the key each time you open the vault	phone_walk: both checked; pictures chosen, no camera
+windows	14	built	part	reports/windows/plan.md	Media Foundation, `camera_win.blood`, `c/camera.c`; its picture is a surface of the toolkit's. **Seen under Wine with a picture pl	camera seen under Wine only; no real camera
+windows	19	built	part	reports/windows/plan.md	Media Foundation, `camera_win.blood`, `c/camera.c`; its picture is a surface of the toolkit's. **Seen under Wine with a picture pl	camera seen under Wine only; no real camera
+windows	92	built	part	reports/windows/plan.md	by Windows' own codecs and PDF reader, the codes by the ZXing port: `pictures_win.blood`, `hands_win.blood`, `c/pictures.c`; `chec	codes from pictures; no reader of words
+windows	101	built	part	reports/windows/plan.md	by Windows' own codecs and PDF reader, the codes by the ZXing port: `pictures_win.blood`, `hands_win.blood`, `c/pictures.c`; `chec	a PDF page is shown; not Quick Look; screens not seen on Windows
+windows	149	built	part	reports/windows/plan.md	**on a real Windows, 23 checks of 23, with two real accounts** (`checks/windows/accounts.sh`): `accounts_win.blood`, `c/shared.c`.	accounts layer written; screens not driven by two accounts
+windows	149	mac	part	reports/windows/plan.md	**on a real Windows, 23 checks of 23, with two real accounts** (`checks/windows/accounts.sh`): `accounts_win.blood`, `c/shared.c`.	file rights with two accounts; app screens not driven
+mac	140	built	part	reports/review-2026-12-30/ui-app.md	**The disk tells the vault from its decoy.** `blood/ui_app/core/stored.blood`, `main_one_device`: the device list answers first, s	file access times tell which vault was open
+mac	215	built	part	reports/review-2026-12-30/ui-app.md	`screens/d_help.blood`, `has_help`: the decoy shows again every (?) that the locked home no longer has. The new `main/help-done.js	decoy shows again the (?) that the home no longer has
+mac	53	built	part	reports/review-2026-12-30/ui-app.md	`list_keys_tests`: Shift+F10 on the last visible row opens no menu. A new test that does not pass where it was written for.	Shift+F10 on the last visible row opens no menu
+mac	11	built	part	reports/review-2026-12-30/ui-app.md	`own_keys_tests`: under the line on a lost key the home's last line is out of sight, 757 of 700 points down.	under the lost-key line the home's last line is out of sight
+linux	140	built	part	reports/review-2026-12-30/ui-app.md	**The disk tells the vault from its decoy.** `blood/ui_app/core/stored.blood`, `main_one_device`: the device list answers first, s	file access times tell which vault was open
+linux	215	built	part	reports/review-2026-12-30/ui-app.md	`screens/d_help.blood`, `has_help`: the decoy shows again every (?) that the locked home no longer has. The new `main/help-done.js	decoy shows again the (?) that the home no longer has
+linux	53	built	part	reports/review-2026-12-30/ui-app.md	`list_keys_tests`: Shift+F10 on the last visible row opens no menu. A new test that does not pass where it was written for.	Shift+F10 on the last visible row opens no menu
+linux	11	built	part	reports/review-2026-12-30/ui-app.md	`own_keys_tests`: under the line on a lost key the home's last line is out of sight, 757 of 700 points down.	under the lost-key line the home's last line is out of sight
+web	215	built	part	reports/review-2026-12-30/ui-app.md	`screens/d_help.blood`, `has_help`: the decoy shows again every (?) that the locked home no longer has. The new `main/help-done.js	shared screens: decoy shows the (?) again; not tried in the demo
+mac	11	linux	part	reports/review-2026-12-30/ui-app.md	`own_keys_tests`: under the line on a lost key the home's last line is out of sight, 757 of 700 points down.	the cited test fails
+mac	37	linux	part	reports/review-2026-12-30/ui-app.md	Five name "Clear" lying 44 points over the Get field: `fits_tests` part 1, two in `locked_tests`, two in `with_me_tests`. The text	both with_me tests fail: "Clear" lies over the Get field
+mac	43	linux	part	reports/review-2026-12-30/ui-app.md	Five name "Clear" lying 44 points over the Get field: `fits_tests` part 1, two in `locked_tests`, two in `with_me_tests`. The text	both with_me tests fail: "Clear" lies over the Get field
+mac	153	linux	part	reports/review-2026-12-30/ui-app.md	Five name "Clear" lying 44 points over the Get field: `fits_tests` part 1, two in `locked_tests`, two in `with_me_tests`. The text	both with_me tests fail: "Clear" lies over the Get field
+mac	28	linux	part	reports/review-2026-12-30/ui-app.md	Five name "Clear" lying 44 points over the Get field: `fits_tests` part 1, two in `locked_tests`, two in `with_me_tests`. The text	two tests of locked_tests fail; the report does not name them
+mac	29	linux	part	reports/review-2026-12-30/ui-app.md	Five name "Clear" lying 44 points over the Get field: `fits_tests` part 1, two in `locked_tests`, two in `with_me_tests`. The text	two tests of locked_tests fail; the report does not name them
+mac	34	linux	part	reports/review-2026-12-30/ui-app.md	Five name "Clear" lying 44 points over the Get field: `fits_tests` part 1, two in `locked_tests`, two in `with_me_tests`. The text	two tests of locked_tests fail; the report does not name them
+mac	171	linux	part	reports/review-2026-12-30/ui-app.md	Five name "Clear" lying 44 points over the Get field: `fits_tests` part 1, two in `locked_tests`, two in `with_me_tests`. The text	two tests of locked_tests fail; the report does not name them
+ios	214	built	no	reports/review-2026-12-30/net.md	**1. The app has no iroh, and the new layers do not join up to one.** READ, by search over the whole tree.	no iroh in any app
+linux	214	built	no	reports/review-2026-12-30/net.md	**1. The app has no iroh, and the new layers do not join up to one.** READ, by search over the whole tree.	no iroh in any app
+windows	214	built	no	reports/review-2026-12-30/net.md	**1. The app has no iroh, and the new layers do not join up to one.** READ, by search over the whole tree.	no iroh in any app
+web	214	built	no	reports/review-2026-12-30/net.md	**1. The app has no iroh, and the new layers do not join up to one.** READ, by search over the whole tree.	no iroh in any app
+ios	23	linux	part	ios/ui_shell/entry_tests.blood	test "in the background a job goes on and the vault's lock is asked for once" {	background lock only, stood-in host; idle time not asserted
+ios	99	linux	part	ios/ui_shell/check/document_tests.blood	test "the document worker reads only a regular file within the supplied limit" {	file reader only; Files sheet stood in
+ios	105	linux	part	ios/ui_shell/check/photos_tests.blood	test "photo load preserves asynchronous arrival and ignores duplicate completion" {	provider results only; native picker stood in
+ios	170	linux	part	ios/ui_shell/check/reminders.sh	test "reminder authorization completion can be consumed only once" {	permission callbacks and rules; no notification
+ios	20	linux	part	ios/ui_shell/check/scan_worker_tests.blood	test "a cancelled queued worker skips the system prompt" {	camera worker only; no camera
+ios	219	linux	part	ios/ui_shell/check/theme.sh	test "iOS appearance updates the existing view once per change" {	light and dark only; languages not here
+ios	53	linux	part	ios/ui_shell/check/hold_router_tests.blood	test "the row action opens once across frames without tapping through" {	holding a row opens its menu; actions not run
+ios	106	linux	part	ios/ui_shell/check/photo_key_tests.blood	test "solo arrows navigate only from a rendered slot and stop at each end" {	arrow keys only
+ios	122	linux	part	ios/ui_shell/check/backup_tests.blood	test "iPhone automatic backups never write outside the chosen directory" {	folder writes only; picker stood in
+ios	90	linux	part	ios/ui_shell/check/item_still_tests.blood	test "one iOS still reaches the current form and only IDs ask for barcodes" {	still reaches the form; reading stood in
+ios	92	linux	part	ios/ui_shell/check/item_still_tests.blood	test "one iOS still reaches the current form and only IDs ask for barcodes" {	still reaches the form; reading stood in
+ios	IOS-5	built	part	ios/ui_shell/check/item_still_tests.blood	test "one iOS still reaches the current form and only IDs ask for barcodes" {	code exists; no real camera
+ios	IOS-5	linux	part	ios/ui_shell/check/item_still_tests.blood	test "one iOS still reaches the current form and only IDs ask for barcodes" {	stood-in camera and reader
+ios	IOS-10	built	part	ios/ui_shell/photos_ios.blood	@objc_class("UIImagePickerController") fn camera_class() -> objc.ObjcClass	code exists; not seen on iOS
+ios	IOS-11	built	part	ios/ui_shell/check/pinch_router_tests.blood	test "iOS gallery zoom requires an active touch on the current visible image" {	not tried on a device
+ios	IOS-11	linux	part	ios/ui_shell/check/pinch_router_tests.blood	test "iOS gallery zoom requires an active touch on the current visible image" {	routing on Linux only
+ios	IOS-12	built	part	ios/ui_shell/main.m	The broken copy, for the check of what iOS keeps (run.sh, NO_COVER=1): without the cover the kept picture must show the app.	cover written; no run since
+ios	IOS-13	built	part	ios/ui_shell/idle.blood	@objc("setIdleTimerDisabled:") fn change(app: LinkObject, on: bool)	transfer screens; not seen on a device
+ios	IOS-13	linux	part	ios/ui_shell/idle_tests.blood	test "iOS stays awake only for transfer screens" {	transfer screens only; key work not asserted
+ios	IOS-14	built	part	ios/ui_shell/links.blood	UIKit may ignore the request when haptics are unavailable. This runs	code exists; not felt on a device
+ios	162	built	part	reports/review-2026-12-30/secure.md	**S5. iPhone: Delete vault cannot clear the system's AutoFill list. New, read.** `.ListClear` has no case in `OnPhone.start` (`ios	AutoFill suggestions stay after Delete vault
+android	23	linux	part	android/ui_shell/tests/idle_tests.blood	test "host updates cannot postpone an idle lock" {	Android input and lock rules, stood-in host
+android	37	built	part	android/ui_shell/tests/file_actions_tests.blood	test "Android shared cards keep Save available without offering an unsupported preview" {	Save only; no preview
+android	37	linux	part	android/ui_shell/tests/file_actions_tests.blood	test "Android shared cards keep Save available without offering an unsupported preview" {	Save button only
+android	53	linux	part	android/ui_shell/tests/row_focus_tests.blood	test "phone menus refuse covered opens, choices and focus returns and resume on the list" {	menu routing; actions not all run
+android	114	linux	part	android/ui_shell/tests/row_focus_tests.blood	test "a phone folder move uses the rendered destination and Files revision" {	menu move; no dragging
+android	101	linux	part	android/ui_shell/tests/preview_tests.blood	test "Open is limited to supported files on an unlocked device" {	preview with stood-in decoders; export not here
+android	105	linux	part	android/ui_shell/tests/replies_tests.blood	test "an incomplete Android photo batch cannot import the first images" {	picker replies only, stood in
+android	219	linux	part	android/ui_shell/tests/locales.sh	test "Android starts and restarts with the selected language" {', file=f)	language choice at start; stood-in assets
+android	90	built	part	android/ui_shell/tests/item_camera_tests.blood	test "Manual card stores one explicit shutter picture and never asks for OCR" { provide { Recording } {	camera picture kept; card is not read
+android	90	linux	part	android/ui_shell/tests/item_camera_tests.blood	test "Manual card stores one explicit shutter picture and never asks for OCR" { provide { Recording } {	stood-in camera; no reading
+android	92	built	part	android/ui_shell/tests/licence_tests.blood	test "the selected licence reaches the ID form upright or sideways" {	barcode from a picture; no device run
+android	106	built	part	android/ui_shell/tests/preview_tests.blood	test "pinching keeps a point under the midpoint and pans within both edges" {	zoom and pan; arrows and Esc not shown
+android	AND-5	built	part	android/ui_shell/tests/item_camera_tests.blood	test "ID retains the original slot through JPEG, pixels and barcode worker" { provide { Recording } {	shutter picture, not a live frame read
+android	AND-5	linux	part	android/ui_shell/tests/item_camera_tests.blood	test "ID retains the original slot through JPEG, pixels and barcode worker" { provide { Recording } {	stood-in camera and worker
+android	AND-9	built	part	android/ui_shell/tests/photo_tests.blood	test "Open does not shoot or scan, only the explicit shutter requests bytes" {	code and fixtures; no real camera
+android	AND-9	linux	part	android/ui_shell/tests/photo_tests.blood	test "Open does not shoot or scan, only the explicit shutter requests bytes" {	stood-in camera
+android	AND-10	built	part	android/ui_shell/tests/preview_tests.blood	test "a fresh two-finger gesture inside the image is required" {	no device run
+android	AND-10	linux	part	android/ui_shell/tests/preview_tests.blood	test "a fresh two-finger gesture inside the image is required" {	headless gesture only
+android	AND-13	built	part	android/ui_shell/java/com/vulti/blood/Phone.java	target.performHapticFeedback(effect);	not felt on a phone
+android	AND-14	built	part	reports/android/linux-sdk.md	All eight Back and visibility cases passed, alongside the API 31, 33	no device run
+android	AND-14	linux	part	reports/android/linux-sdk.md	All eight Back and visibility cases passed, alongside the API 31, 33	synthetic host
+android	AND-12	linux	part	reports/android/linux-sdk.md	`sh android/ui_shell/tests/awake.sh [scratch-parent]` passed two Blood	recording Java host
+android	170	linux	part	reports/android/ui-plan.md	dispatches it. `android/ui_shell/tests/notify.sh` covers 22 synthetic dispatch cases, including a replaced Activity, failed post,	request dispatch only
+windows	101	linux	part	windows/ui_shell/pdf_win_tests.blood	test "PDF turns stop at the first and last pages and reject old or pending requests" {	PDF page turns only
+windows	105	linux	part	windows/ui_shell/hands_win_tests.blood	test "Windows panel workers preserve file limits and the multi-photo missed count" {	picker worker only, stood in

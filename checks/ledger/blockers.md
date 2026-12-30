@@ -1,0 +1,16 @@
+## The ten cells that block most, ranked
+
+By what a person could lose or leak first, then by what keeps a platform from shipping at all.
+
+| # | Cell | Why it blocks | What turns it green |
+|---|---|---|---|
+| 1 | Upgrade, all platforms (❔) | The hard rule, nothing a released version stored may become unreadable, has no report behind it | From each released version to Blood and back, every vault read; Blood pairs and syncs with released |
+| 2 | Secrets: Mac, iPhone, Android, Windows, Linux (🔴) | Disk and screen tell the decoy from the vault | Mends of `vulti-wip/review-secure` and `review-ui-app` on main, `onlooker.py` 0 with one and two devices |
+| 3 | Massive testing: the same five (🔴) | The gate was red and was pushed past; nothing since is reviewed | `push.sh` and `slow.sh` green on current main; the 30 December commits reviewed |
+| 4 | Core = Rust, all platforms (❔) | No run of the differential on the compiler that builds the apps | The 25 parts, `residue.sh`, `threads.sh` on 0.0.27, 0 wrong |
+| 5 | No stand-in: iPhone (🔴), with its Features | The device build is text edits over a software-key app | The device app as source on main, with tests of its key path |
+| 6 | Secrets: Delete vault, Mac and iPhone (🔴) | A deleted vault stays on disk | The originals removed; a test that looks in both places |
+| 7 | No stand-in: Android, Linux, Windows (🔴) | The network identity is a plain file | Each platform's key store |
+| 8 | Real hardware: iPhone (🔴), Mac (❔) | Nothing of the newest toolkit or compiler has run on either | The review's Mac list, counts written down |
+| 9 | Features: Android, Linux, Windows, extensions (🔴) | Most rows are only part, or owed | `reports/ledger.md` rows to yes |
+| 10 | Store rules: Mac, iPhone, watch (🔴) | No privacy manifest; iPhone names a private function | The manifests tracked; the toolkit without `__getdirentries64` |

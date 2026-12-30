@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Builds reports/production/ledger.md from production.tsv and reports/ledger.tsv.
+
+    git fetch origin main && python3 -I checks/ledger/build.py && python3 -I checks/ledger/production.py
+
+production.tsv: platforms (comma list or "all")  item  colour  file  anchor  note.
+A cell is kept only while `anchor` is in `file` at the ref (file "absent": red while no tracked file has `anchor` in its
+name). A cell without a line is unknown. Red outweighs green, green outweighs unknown. The ten blockers are in blockers.md.
+"""
+import csv, subprocess, sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+REF = sys.argv[sys.argv.index("--ref") + 1] if "--ref" in sys.argv else "origin/main"
+PLATFORMS = {"mac": "Mac", "ios": "iPhone", "watch": "Apple Watch", "android": "Android", "wear": "Wear", "windows": "Windows",
+             "linux": "Linux", "safari": "Safari ext.", "chrome": "Chrome ext.", "edge": "Edge ext.", "firefox": "Firefox ext.",
+             "web": "Web demo"}
+ITEMS = {"F": "Features of the releases to 26.9", "U": "Upgrade, going back, pairing with released", "S": "Secrets, Lock, decoy, no dumps",
+         "T": "No stand-in or test door", "C": "Core = Rust, building compiler", "P": "Speed and size", "L": "Look as the Mac app",
+         "M": "Massive testing", "H": "Real hardware", "R": "Store rules", "D": "Docs, clean build"}
+MARK = {"green": "🟢", "red": "🔴", "unknown": "❔"}
+RANK = {"red": 2, "green": 1, "unknown": 0}
+
+
+def git(*a):
+    return subprocess.run(["git", "-C", str(ROOT), *a], check=True, capture_output=True, text=True, errors="replace").stdout
+
+
+tracked = git("ls-tree", "-r", "--name-only", REF).splitlines()
+_text, _sha = {}, {}
+
+
+def cite(path, anchor):
+    if path == "absent":
+        return None if any(anchor in f for f in tracked) else ("no file `" + anchor + "`", "")
+    if path not in _text:
+        _text[path] = git("show", f"{REF}:{path}").splitlines() if path in tracked else []
+    for i, line in enumerate(_text[path]):
+        if anchor in line:
+            sha = git("blame", "-L", f"{i + 1},{i + 1}", "--porcelain", REF, "--", path).split()[0][:8]
+            return f"`{path}`", sha
+    return None
+
+
+cells, stale = {}, []
+for line in (HERE / "production.tsv").read_text().splitlines():
+    if not line.strip() or line.startswith("#"):
+        continue
+    plats, item, colour, path, anchor, note = (line.split("\t") + [""] * 6)[:6]
+    assert item in ITEMS and colour in MARK, line
+    where = cite(path, anchor)
+    for p in PLATFORMS if plats == "all" else plats.split(","):
+        assert p in PLATFORMS, line
+        if where is None:
+            stale.append((p, item, path))
+        else:
+            cells.setdefault((p, item), []).append((colour, *where, note))
+
+# The feature ledger's own counts stand beside column F.
+counts = {}
+for d in csv.DictReader((ROOT / "reports/ledger.tsv").open(), delimiter="\t", quoting=csv.QUOTE_NONE):
+    if not d["released"].startswith("n/a"):
+        c = counts.setdefault(d["platform"], [0, 0, 0])
+        c[0] += 1
+        c[1] += d["built"] == "yes"
+        c[2] += all(d[x] == "yes" for x in ("built", "linux", "mac", "looks", "faster"))
+
+colour = {(p, i): max((c[0] for c in cells.get((p, i), [])), key=RANK.get, default="unknown") for p in PLATFORMS for i in ITEMS}
+main = git("log", "-1", "--format=%h (%cI)", REF, "--", ".", ":!reports/ledger.md", ":!reports/ledger.tsv", ":!checks/ledger",
+           ":!reports/production/ledger.md").strip()
+n = {k: sum(v == k for v in colour.values()) for k in MARK}
+md = ["# Towards production: the bar, platform by item", "",
+      f"Built by `checks/ledger/production.py` from main {main}; do not edit. The bar is point 4 of `BRIEF.md`. Nothing here says "
+      "ready, secure, verified or equivalent.", "",
+      "🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. ❔ nobody has shown it. "
+      "A red from the reviews of 30 December was seen at `c513f7a1`; main has moved since and nobody has reviewed or rerun it.", "",
+      f"**{n['green']} green, {n['red']} red, {n['unknown']} unknown.**", "",
+      "| Platform | " + " | ".join(ITEMS) + " | Rows built / fully evidenced |", "|---|" + "---|" * len(ITEMS) + "---|"]
+for p, title in PLATFORMS.items():
+    key = "chrome" if p in ("edge", "firefox") else p
+    c = counts.get(key)
+    tail = "" if p in ("edge", "firefox") else f"{c[1]} / {c[2]} of {c[0]}" if c else ""
+    md.append(f"| {title} | " + " | ".join(MARK[colour[(p, i)]] for i in ITEMS) + f" | {tail} |")
+md += ["", "Columns: " + "; ".join(f"**{k}** {v.lower()}" for k, v in ITEMS.items()) + ".", ""]
+blockers = HERE / "blockers.md"
+if blockers.exists():
+    md += [blockers.read_text().rstrip(), ""]
+md += ["## What each cell rests on", ""]
+for i, title in ITEMS.items():
+    md += [f"### {i}: {title}", ""]
+    seen = {}
+    for p in PLATFORMS:
+        for col, path, sha, note in cells.get((p, i), []):
+            seen.setdefault((col, path, sha, note), []).append(PLATFORMS[p])
+    md += [f"- {MARK[col]} {', '.join(ps)}: {note} ({path}{' ' + sha if sha else ''})" for (col, path, sha, note), ps in seen.items()]
+    bare = [PLATFORMS[p] for p in PLATFORMS if (p, i) not in cells]
+    if bare:
+        md.append(f"- ❔ {', '.join(bare)}: nobody has shown it")
+    md.append("")
+if stale:
+    md += ["## Citations that no longer hold", ""] + [f"- {p} {i}: `{f}`" for p, i, f in stale]
+(ROOT / "reports/production/ledger.md").write_text("\n".join(md).rstrip() + "\n")
+print(n, "stale:", len(stale))
+for s in stale:
+    print("  ", *s)

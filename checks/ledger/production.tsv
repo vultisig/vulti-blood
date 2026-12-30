@@ -1,0 +1,45 @@
+# platforms	item	colour	file	anchor	note
+mac,ios,android,windows,linux	F	red	reports/review-2026-12-30/ui-app.md	**New messages between devices and a new QR prefix, `VULTI-RESTORE-1:`**	new messages no release has; nothing new is switched on without the coordinator
+mac	F	red	reports/ui/screens-b.md	| 82, both sides |	behaviour of v26.9 owed (rows 82, 86, 87)
+ios	F	red	reports/review-2026-12-30/apple-docs.md	### 2. The app for a physical iPhone is not source on main	the device app is made by text edits; it is not source on main
+watch	F	red	reports/review-2026-12-30/apple-docs.md	**The watch does not wrap the Blood core in this work.**	the new watch views are fixtures; the core watch is earlier work, unproven on a device
+wear	F	unknown	reports/wear/linux.md	# The watch's core calls on arm64-v8a, on Linux	core calls run; the features row by row are part (reports/ledger.md)
+android	F	red	reports/android/ui-plan.md	| Passkeys for browsers (Credential Manager, Android 14) | **seen**	most rows only part (reports/ledger.md)
+windows	F	red	reports/windows/needs-windows.md	#	rows owed; see reports/ledger.md
+linux	F	red	reports/linux/plan.md	**Owed in the app:** TPM keys	owed: TPM keys, identity in the keyring, photos of codes, camera, PDF, browser registration
+safari,chrome,edge,firefox	F	red	reports/ext/report.md	#	extension rows are part, none fully evidenced (reports/ledger.md)
+web	F	red	reports/web/demo.md	| works: **110** | works, not walked: **48** | stand-in: **37**	110 work, 48 unwalked, 63 stand-in or missing of 221
+all	U	unknown	reports/decisions.md	## 67. The bar is the released apps, not the pin alone	decision 67 cites reports/upgrade/pin-to-released.md, which is not on main
+mac,ios	U	unknown	reports/review-2026-12-30/ui-app.md	whether a released device still pairs	the reviewer did not check that a released device still pairs
+mac,ios,android,windows,linux	S	red	reports/review-2026-12-30/secure.md	**S1. The disk says which vault was open, twice. Regression, shown, mended on a branch.**	the disk tells the vault from its decoy; mend on vulti-wip/review-secure
+mac,ios,android,windows,linux	S	red	reports/review-2026-12-30/ui-app.md	2. **The screen tells them apart too.**	the screen tells them apart too
+mac,ios	S	red	reports/review-2026-12-30/secure.md	**S2. "Delete vault" does not reach an older whole copy.	Delete vault leaves the older copy (by reading)
+windows	S	red	reports/review-2026-12-30/secure.md	**S3. Windows: a picture with the emergency key in it is encoded without a wipe.	picture with the emergency key encoded without a wipe
+ios	S	red	reports/review-2026-12-30/secure.md	**S4. iPhone: what is exported lies in `tmp` in the clear	exports lie in tmp in the clear while Files is open
+android	S	red	reports/review-2026-12-30/secure.md	**S6. Android: with a system picker open the vault is not locked.	not locked while a system picker is open
+linux	S	red	reports/review-2026-12-30/secure.md	**S7. A crash can write the open vault to disk on Linux.	a crash can write the open vault to disk
+web	S	red	reports/web/demo.md	nothing is claimed for constant time or for wiping in a browser	no wiping or constant time claimed in a browser
+android,linux,windows	T	red	reports/review-2026-12-30/secure.md	**S8. The network identity is a plain file on Android, Linux and Windows.	network identity is a stand-in plain file
+ios	T	red	reports/review-2026-12-30/apple-docs.md	### 2. The app for a physical iPhone is not source on main	main builds with stand-in software keys; scripted mode in entry.blood
+mac	T	unknown	reports/review-2026-12-30/secure.md	**S11. The build that may be photographed is told by its name alone.	a screenshot build is told by its name; no sweep of a shipped build for test doors
+mac,ios,watch,android,wear,windows,linux,safari,chrome,edge,firefox,web	C	unknown	reports/review-2026-12-30/core.md	**The apps ship by 0.0.25; nothing here was tested on it.**	7,120,312 cases 0 wrong, but on 0.0.22; the apps build with 0.0.25 (0.0.27 ordered)
+mac	P	red	reports/review-2026-12-30/core.md	| `HiddenPicture.hide` | 1.14 | 1.18 |	two calls slower than the Rust (measured on Linux); draw 0.1 to 0.2 ms slower; app not beside the released one
+windows	P	red	reports/windows/speed.md	**89 rows. Blood is faster in 83, the same in 1, slower in 5.	5 of 89 core calls slower than the Rust; app not timed on a PC
+linux	P	unknown	reports/linux/plan.md	the comparison with the released app in time, memory and disk	against the released app nothing measured; packages 7.6 MB against 80.2 MB
+mac	L	red	reports/review-2026-12-30/toolkit.md	On the Mac words are thin again	pinned toolkit draws words thin; glass, pitch, resizing never pictured on a Mac
+mac,ios,android,windows,linux	M	red	reports/review-2026-12-30/ui-app.md	**The gate is red and was pushed past.**	gate red: 9 of 664 tests; onlooker red
+ios	M	unknown	reports/review-2026-12-30/apple-docs.md	**no result**	the iPhone workspace tests did not finish in 40 minutes
+mac	H	unknown	reports/review-2026-12-30/toolkit.md	I found no report, picture or figure from a Mac for any of it	no Mac run of the pinned toolkit or of the two days of work
+ios	H	red	reports/review-2026-12-30/apple-docs.md	No report, log or picture of a run on a phone is committed.	never run on an iPhone
+watch	H	unknown	reports/review-2026-12-30/apple-docs.md	anything on a watch or a simulator	the new views were not run on a watch or simulator
+android	H	red	reports/android/ui-plan.md	There is no phone and no hardware virtualisation	emulator only
+wear	H	red	reports/wear/linux.md	# The watch's core calls on arm64-v8a, on Linux	Linux and an emulator only
+windows	H	red	reports/decisions.md	and Windows Hello still need a real PC.	TPM and Windows Hello need a real PC
+linux	H	red	reports/linux/plan.md	a real polkit question, real logind, a real portal dialog, a real graphics card	stand-ins for polkit, logind, portal, graphics card
+chrome,edge,firefox	H	unknown	reports/windows/plan.md	real Chrome, Edge and Firefox each loaded the extension	browsers on a Windows runner reached a test app, not the window; no Mac or Linux browser
+mac,ios,watch	R	red	absent	PrivacyInfo.xcprivacy	no privacy manifest is tracked
+linux	R	red	reports/review-2026-12-30/fork.md	`THIRD-PARTY-NOTICES.md` does not name them	notices do not name two Wayland protocols
+ios	R	red	reports/review-2026-12-30/fork.md	**An iOS app with these toolkits still names the private `__getdirentries64`	names a private function; App Review refuses it
+all	D	red	reports/review-2026-12-30/apple-docs.md	**`README.md` "Running it" does not run.**	README build steps fail; compiler named three ways; no document says how to build 0.0.25
+chrome	M	unknown	reports/ext/report.md	The released app's own browser test passes on all 172 of its made-up sites	172 of 172 sites on Linux, at 3f6bfc16 on 0.0.23; not rerun on current main or compiler
+safari	H	unknown	reports/ext/report.md	**AutoFill** passes its 60 checks through C	AutoFill and Safari have not run on a Mac
