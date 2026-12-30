@@ -1,6 +1,6 @@
 // begin.exe R,G,B|own|both APP.EXE [ARGUMENTS]     starts an app as Explorer would and says, on one line: ms until its first screen is there (told by the colour of its button; `own`: this
-// app lets no program picture its window, and Windows keeps that window back, cloaked, until its first frame is drawn: when it is let go; `both`: a build whose window can be pictured: the button's
-// red, and on standard error when it was let go), processor ms in the first 8 s, processor ms in 5 s at rest, private memory in MB, private working set in MB, how often its threads were woken in those 5 s. All of its processes, by a job; then ends them.
+// app lets no program picture its window, and Windows keeps that window back, cloaked, until its first frame is drawn: when it is let go; `both`: a build whose window can be pictured: when a page
+// is seen in it, one ground and many colours on it; and on standard error when it was let go), processor ms in the first 8 s, processor ms in 5 s at rest, private memory in MB, private working set in MB, how often its threads were woken in those 5 s. All of its processes, by a job; then ends them.
 #include <windows.h>
 #include <psapi.h>
 #include <stdio.h>
@@ -40,12 +40,12 @@ static BOOL CALLBACK window(HWND h, LPARAM job) {
     RECT r; GetWindowRect(h, &r); POINT m = { (r.left + r.right) / 2, (r.top + r.bottom) / 2 }; HWND over = GetAncestor(WindowFromPoint(m), GA_ROOT); char mine[64] = "", its[64] = ""; GetClassNameA(h, mine, 64); if (over) GetClassNameA(over, its, 64);
     fprintf(stderr, "window %s, %ld,%ld to %ld,%ld, cloaked %lu, %s\n", mine, r.left, r.top, r.right, r.bottom, cloaked, over == h ? "on top" : its); return TRUE;
 }
-static bool g_up;
+static bool g_up; static RECT g_at;
 static BOOL CALLBACK up(HWND h, LPARAM job) { DWORD id = 0, cloaked = 1; BOOL in = FALSE; RECT r; if (!IsWindowVisible(h) || !GetWindowRect(h, &r) || r.right - r.left < 200 || r.bottom - r.top < 200) return TRUE; GetWindowThreadProcessId(h, &id); HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, id); if (p) { IsProcessInJob(p, (HANDLE)job, &in); CloseHandle(p); }
-    typedef HRESULT (WINAPI *Dwm)(HWND, DWORD, void *, DWORD); static Dwm dwm; if (!dwm) dwm = (Dwm)(void *)GetProcAddress(LoadLibraryW(L"dwmapi.dll"), "DwmGetWindowAttribute"); if (in && !dwm(h, 14, &cloaked, sizeof cloaked) && !cloaked) g_up = true; return TRUE; }
+    typedef HRESULT (WINAPI *Dwm)(HWND, DWORD, void *, DWORD); static Dwm dwm; if (!dwm) dwm = (Dwm)(void *)GetProcAddress(LoadLibraryW(L"dwmapi.dll"), "DwmGetWindowAttribute"); if (in && !dwm(h, 14, &cloaked, sizeof cloaked) && !cloaked) g_up = true, g_at = r; return TRUE; }
 int main(int n, char **a) {
     if (n < 3) return 2;
-    int r = -1, g = 0, b = 0; bool both = !strcmp(a[1], "both"); if (both) r = 0xB3, g = 0x12, b = 0x2A; else if (strcmp(a[1], "own")) sscanf(a[1], "%d,%d,%d", &r, &g, &b);
+    int r = -1, g = 0, b = 0; bool both = !strcmp(a[1], "both"); if (both) r = 0; else if (strcmp(a[1], "own")) sscanf(a[1], "%d,%d,%d", &r, &g, &b);
     SetProcessDPIAware(); HDC s = GetDC(NULL), m = CreateCompatibleDC(s); int w = GetSystemMetrics(SM_CXSCREEN), h = GetSystemMetrics(SM_CYSCREEN); void *bits = NULL;
     BITMAPINFO i = { .bmiHeader = { sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB } }; HBITMAP d = CreateDIBSection(s, &i, DIB_RGB_COLORS, &bits, NULL, 0); if (!d) return 3; SelectObject(m, d);
     // The window that this runs in goes down: it would lie over the app's.
@@ -59,6 +59,10 @@ int main(int n, char **a) {
         if (r < 0) { EnumWindows(up, (LPARAM)job); if (g_up) { shown = now() - t0; break; } Sleep(2); continue; }
         if (both && !g_up) { EnumWindows(up, (LPARAM)job); if (g_up) fprintf(stderr, "let go after %.0f ms\n", now() - t0); }
         BitBlt(m, 0, 0, w, h, s, 0, 0, SRCCOPY); GdiFlush(); double t = now(); int k = 0;
+        if (both) {
+            if (!g_up) { Sleep(1); continue; }
+            static unsigned c[4096]; static int many[4096]; int m2 = 0, all2 = 0, top = 0; for (int y = max(g_at.top, 0); y < min(g_at.bottom, h); y += 4) for (int x = max(g_at.left, 0); x < min(g_at.right, w); x += 4) { unsigned v = ((unsigned *)bits)[(size_t)y * w + x] & 0xFFFFFF; int j = 0; while (j < m2 && c[j] != v) j++; if (j == m2 && m2 < 4096) c[m2] = v, many[m2++] = 0; if (j < m2 && ++many[j] > top) top = many[j]; all2++; }
+            if (all2 && top * 10 > all2 * 3 && m2 >= 40) { shown = t - t0; fprintf(stderr, "ground %d of %d, %d colours; ", top, all2, m2); break; } continue; }
         for (int y = 0; y < h; y += 4) for (int x = 0; x < w; x += 4) { const unsigned char *q = (unsigned char *)bits + 4 * ((size_t)y * w + x); int R = q[2], G = q[1], B = q[0];
             if (abs(R - r) < 6 && abs(G - g) < 6 && abs(B - b) < 6) k++; }
         if (k > 100) { shown = t - t0; break; }
