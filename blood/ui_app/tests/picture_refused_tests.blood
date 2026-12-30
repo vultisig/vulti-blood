@@ -1,0 +1,20 @@
+namespace app.picture_refused_tests
+
+test "a picture that Android itself could not read is not unpacked a second time here, on the thread that draws" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        for os in [app.os.Os.Android, .Linux] {
+            let b = app.items_tests.bench()?
+            defer b.end()
+            provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+                let s = app.App.new(app.words.Words.english())
+                s.words.os = os
+                s.screen = .KeyOpen
+                s.looked = app.device.png_of(app.keys.Pixels { width: 8, height: 8, rgba: Vec.filled(256, 200u8) }) ?? []
+                assert !s.looked.is_empty()
+                let r = try app.heard_image(mut s, .Pixels, .No)
+                if os == .Android { assert (r is .Err(e) && e.why == app.NO_KEY) && s.looked.is_empty() && s.screen == .KeyOpen }
+                else { assert r is .Ok(_) && s.screen is .Working { .. } }
+            }
+        }
+    }
+}

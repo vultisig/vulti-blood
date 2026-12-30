@@ -10,8 +10,10 @@ cd "$d"
 echo 'Package { name: "app", src: ".", caps: [] }' >package.blood
 {
     echo 'namespace app.look'
-    sed -n '/^pub const \(TITLE\|BODY\|CALLOUT\|SMALL\):/p; /^pub fn line_of(/,/^}/p' "$ws/app/screens/look.blood"
+    sed -n '/^pub const \(TITLE\|BODY\|CALLOUT\|SMALL\):/p; /^pub fn phone_point(/,/^}/p; /^pub fn line_of(/,/^}/p' "$ws/app/screens/look.blood"
 } >look.blood
+cp "$ws/app/core/this_os.blood" .
+{ echo 'namespace app.os'; sed -n '/enum Os /p' "$ws/app/core/os.blood"; } >os.blood
 {
     echo 'namespace app.android'
     sed -n '/^pub fn scaled_size(/,/^}/p' "$ws/pkg/ui/android/view.blood"

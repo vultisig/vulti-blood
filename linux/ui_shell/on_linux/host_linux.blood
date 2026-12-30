@@ -84,11 +84,18 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.S
             .CameraSees { camera, on } => sees(desk, camera.number(), on)
             // Without a viewer, never create a decrypted Quick Look copy.
             // Keep LookGone below for cleanup after earlier versions.
-            .LookCopy { .. } | .SiteIn { .. } | .Has { .. } => .No
+            .LookCopy { .. } | .SiteIn { .. } => .No
+            .Has { app: which } => yes(app.browsers_linux.has(app.browsers_linux.places(at.home), which))
+            // An app that is not installed (no helper beside it) tells no browser of itself.
+            .InstallExtension => {
+                let programs = std.path.parent(try { std.os.self_path()? } catch { _ => "" }) ?? ""
+                let helper = "$programs/vulti-native-host"
+                yes(!at.res.is_empty() && (try { std.sys.Fs.exists(helper)? } catch { _ => false }) && app.browsers_linux.install(app.browsers_linux.places(at.home), "${at.res}/extension", at.own, helper))
+            }
             .Exchange | .CameraSettings | .SafariSettings { .. } | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraView { .. } => .No
             .Remind { oldest, now, body } => yes(app.remind_linux.schedule(at.own, at.buses, shown, now, oldest, body)),
             // Files in the app's own folder: nothing secret, and a link in it is not followed out of it.
-            .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } | .Boot | .LookGone | .InstallExtension =>
+            .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } | .Boot | .LookGone =>
                 provide { app.host.Desk(at.own.clone(), table) } { app.host.Host.now(ask) }
         }
     }

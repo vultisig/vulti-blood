@@ -138,7 +138,7 @@ fn orbit_action(m: Msg) -> Focus {
         .Menu { which } | .ListShortcut { which, .. } => if which == MENU_ADD { .Add } else { .Other }
         .Add => .Add
         .Sharing { msg: .Inbox } => .Inbox
-        .Items { msg: .Typing { at: .Some(n) } } => if n == PLAIN + GET { .Get } else if n == SEARCH { .Search } else { .Other }
+        .Items { msg: .Typing { at: .Some(n) } } => if n == PLAIN + GET { .Get } else if n == PLAIN + SEARCH { .Search } else { .Other }
         .Edit { at, .. } => if at == GET { .Get } else if at == SEARCH { .Search } else { .Other }
         _ => .Other
     }

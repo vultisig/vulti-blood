@@ -66,13 +66,13 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
                 if mount.route(route.transition.action).is_none() {
                     route.transition = VaultTransition {}
                     route.failed = true
-                }
+                } else { route.came = true }
                 continue
             }
             let create = !route.next.file.is_empty()
             let id = if create { app.backup.identifier(route.next.file) ?? "" } else { "" }
             let next: Option<app.places.Home> = if create && id.is_empty() { .None } else { mount.active.other(create, id) }
-            if move next is .Some(target) { mount = app.places.Mount { active: move target } } else {
+            if move next is .Some(target) { mount = app.places.Mount { active: move target }; route.came = true } else {
                 route.next.file.zeroize()
                 route.next = IncomingBackup {}
                 route.failed = true
