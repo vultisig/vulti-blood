@@ -96,8 +96,8 @@ for node in labels:
 import os
 if os.environ.get('VB_KIND') == 'release' and os.environ.get('REPLACES_RELEASED') != 'yes':
     verified = [node for node in doc.iter('intent-filter') if node.get('{' + android + '}autoVerify') is not None]
-    if len(verified) != 1: sys.exit('the manifest has %d verified links, not the one this script knows' % len(verified))
-    del verified[0].attrib['{' + android + '}autoVerify']
+    if len(verified) > 1: sys.exit('the manifest has %d verified links, more than the one this script knows' % len(verified))
+    for node in verified: del node.attrib['{' + android + '}autoVerify']     # none: the manifest claims no verified link any more
 doc.write(path, encoding='utf-8')
 PYTHON
 # From their folder: a bundle's resource table names each file as aapt2 was given it, and the folder this was built in is nobody's business.
