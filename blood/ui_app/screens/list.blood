@@ -99,7 +99,7 @@ fn measured_bar(s: App, lock: f32, title: f32) -> ListBar {
         let name = if available >= full + title + 36.0 { title } else { 0.0 }
         let room_for_tools = available - if name > 0.0 { name + 36.0 } else { 24.0 }
         let compact = room_for_tools < full
-        return ListBar { lock, title: name, tools: if compact { 36.0 } else { std.num.min(room_for_tools, full * 60.0 / 44.0) }, search: 0.0, compact, alone: false }
+        return ListBar { lock, title: name, tools: if compact { 44.0 } else { std.num.min(room_for_tools, full * 60.0 / 44.0) }, search: 0.0, compact, alone: false }
     }
     if s.bottom_search() {
         return ListBar { lock, title: if room >= title + 36.0 + 36.0 { title } else { 0.0 }, tools: 36.0, search: 0.0, compact: true, alone: false }
@@ -154,7 +154,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
             }
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             if bar.compact {
-                bar_button(s, mut v, "more", s.t("More"), "chevron.right.2", app.look.plain(s.dark, c.raised, 0.51), c, .Menu { which: MENU_MORE }, true, true, native)
+                bar_button(s, mut v, "more", s.t("More"), "chevron.right.2", app.look.plain(s.dark, c.raised, 0.51), c, .Menu { which: MENU_MORE }, true, true, native, bar.tools)
                 menu_hears(s, mut v, MENU_MORE)
             } else {
                 list_tools(s, mut v, c, native, filter, bar.tools)
