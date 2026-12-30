@@ -1272,7 +1272,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .RowPicked { of, n, name, origin } => {
             if s.items.rows.menu != .Some(of) { return }
             s.items.rows.back = ui.Id.none()
-            if s.words.os.desktop() && s.row_menu_blocked() { s.items.rows.menu = .None; return }
+            if (s.words.os.desktop() || s.words.os.phone()) && s.row_menu_blocked() { s.items.rows.menu = .None; return }
             let all = row_flat(s)
             s.items.rows.menu = .None
             if !row_enabled(all, n, name) { return }

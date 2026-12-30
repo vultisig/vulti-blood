@@ -51,6 +51,8 @@ struct Eye { opened: bool = false }
 fn Eye.sheet(e: Eye) -> Option<u64> { if e.opened { .Some(1) } else { .None } }
 enum Os { Android }
 fn Os.desktop(_os: Os) -> bool { false }
+fn Os.phone(_os: Os) -> bool { true }
+enum Page { Settings, Site { name: str } }
 struct Words { os: Os = .Android }
 struct Rows { menu: Option<u64> = .None, back: ui.Id = ui.Id.none() }
 struct Items { typing: Option<u64> = .None, eye: Eye = Eye {}, rows: Rows = Rows {} }
@@ -67,7 +69,7 @@ struct App {
     open: Open = Open {}, sharing: Sharing = Sharing {}, got: Option<u64> = .None
     words: Words = Words {}
     screen: Screen = .Unlocked, fields: Vec<Field> = [Field {}, Field {}], finding: bool = false
-    menu: u8 = 0, path: Vec<u64> = [], sheet: Sheet = .None, items: Items = Items {}, alert: bool = false
+    menu: u8 = 0, path: Vec<Page> = [], sheet: Sheet = .None, items: Items = Items {}, alert: bool = false
 }
 // The shared toolbar restores desktop focus only. Android row focus is separate.
 fn App.list_menu_ready(s: App, _menu: u8) -> bool { s.words.os.desktop() }
@@ -134,7 +136,7 @@ test "a covered preview cannot change pages or dismiss Paste" {
 
 test "Back pops one Settings page at a time before closing search" {
     let f = Front {}
-    f.s.path = [1, 2]
+    f.s.path = [.Settings, .Site { name: "example.invalid" }]
     f.s.finding = true
     f.s.fields[SEARCH].set("example")
     for n in [1u64, 0u64] {
@@ -211,7 +213,7 @@ test "Find and row menus preserve editors, modal layers and pending gestures" {
         if n == 10 { f.s.items.rows.menu = .Some(1) }
         if n == 11 { f.s.alert = true }
         if n == 12 { f.s.items.eye.opened = true }
-        if n == 13 { f.s.path = [1] }
+        if n == 13 { f.s.path = [.Settings] }
         if n == 14 { f.paste = .Some(PasteOffer {}) }
         if n == 15 { f.finger = .Some(1) }
         if n == 16 { f.s.fields[SEARCH].set("sample") }

@@ -38,17 +38,18 @@ KEYS
     echo 'namespace app'
     sed -n '/pub enum RowOf {/p' "$here/../../../blood/ui_app/screens/d_rowmenu.blood"
     cat <<'ROWS'
+enum Page { Settings, Site { name: str } }
 struct Words { os: app.os.Os = .Android }
 struct Entry { id: str }
 struct Contents { entries: Vec<Entry> = [] }
-struct Open { contents: Contents = Contents {} }
+struct Open { live: bool = true, contents: Contents = Contents {} }
 enum Line { Entry { row: u64, recent: bool = false }, Other }
 pub struct App {
     open: Open = Open {}
     lines: Vec<Line> = []
     items: Items = Items {}, menu: u8 = 0, list_back: ui.Id = ui.Id.none()
     choices: Vec<Choice> = []
-    window: bool = true, screen: Screen = .Unlocked, path: Vec<u64> = []
+    flow: bool = false, window: bool = true, screen: Screen = .Unlocked, path: Vec<Page> = []
     big: bool = false, sheet: Sheet = .None, alert: bool = false
     words: Words = Words {}
     w: f32 = 640.0
@@ -66,7 +67,7 @@ ROWS
     sed -n '/pub enum Hop {/p; /^const KEYS:/p; /^fn App.row_keys(/,/^}/p; /^fn App.row_accessible(/,/^}/p; /^fn row_choice_keys(/,/^}/p; /^fn row_choice_after(/,/^}/p' "$list"
     sed -n '/^fn row_choice_press(/,/^}/p; /^fn App.row_choice_id(/,/^}/p; /^fn row_flat(/,/^}/p; /^fn row_enabled(/,/^}/p' "$list"
     sed -n '/^fn row_action(/,/^}/p; /^fn phone_menu_event(/,/^}/p; /^fn phone_menu_heard(/,/^}/p' "$here/../entry.blood"
-    sed -n '/^fn App.dismiss_menu(/,/^}/p' "$(dirname "$list")/d_rowmenu.blood"
+    sed -n '/^fn App.row_menu_blocked(/,/^}/p; /^fn App.dismiss_menu(/,/^}/p' "$(dirname "$list")/d_rowmenu.blood"
     echo 'fn route(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) { match move msg {'
     sed -n '/^        \.RowMenuFocus { of, n, name, to, origin } => {/,/^        }/p' "$state"
     sed -n '/^        \.RowPicked { of, n, name, origin } => {/,/^        }/p' "$state"
