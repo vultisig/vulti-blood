@@ -136,6 +136,7 @@ final class Pair: @unchecked Sendable {
 func whole(_ n: Int) async throws {
     let p = try Pair(most: n % 2 == 0 ? 1500 : 60_000), v = try BloodVault()
     defer { p.end() }
+    try secrets(v)
     p.phone.home("home", []); p.phone.active(true); p.watchLink.here()
     try await Task.sleep(nanoseconds: 20_000_000)
     check(p.phone.connected == nil && p.phone.sent == 0 && p.room.asked.isEmpty, "with no co-signer the phone says nothing")
@@ -165,13 +166,18 @@ func whole(_ n: Int) async throws {
 
     // A code.
     got = await p.code(v); check(got == .code(secret: BloodVault.secret, whole: true, id: k.id, name: "Al's watch"), "a code: \(got as Any)")
+    /// All that is on its way has gone.
+    func settled() async -> Int { var n = -1; while n != p.phone.sent { n = p.phone.sent; try? await Task.sleep(nanoseconds: 60_000_000) }; return n }
+    let had = await settled()
     p.phone.givePieces(v, mark: "home")
-    let had = p.phone.sent; try await Task.sleep(nanoseconds: 10_000_000)
-    let first2 = p.phone.sent; p.phone.givePieces(v, mark: "home"); try await Task.sleep(nanoseconds: 10_000_000)
-    check(p.phone.sent == first2 && first2 >= had, "the same pieces are not sent again")
+    let sent = await settled()
+    check(sent > had, "the pieces are sent"); p.phone.givePieces(v, mark: "home")
+    let again = await settled()
+    check(again == sent, "the same pieces are not sent again")
     let more = try BloodVault(codes: 3)
-    p.phone.givePieces(more, mark: "work"); try await Task.sleep(nanoseconds: 10_000_000)
-    check(p.phone.sent == first2, "nor those of a vault that is not in front")
+    p.phone.givePieces(more, mark: "work")
+    let other = await settled()
+    check(other == sent, "nor those of a vault that is not in front")
     check(await p.code(v) == .code(secret: BloodVault.secret, whole: true, id: k.id, name: "Al's watch"), "the code again, from the pieces sent since")
     p.room.near = false; got = await p.code(v); p.room.near = true
     check(got == .noCode, "too far: no code")
@@ -315,6 +321,6 @@ await withTaskGroup(of: Void.self) { g in
         g.addTask { do { try await whole(n); try await two(n); try await refused(n) } catch { check(false, "round \(n) stopped: \(error)") } }
     }
 }
-if looking { let (n, all) = found(); check(n == 0, "blocks freed by the library with a secret in them: \(n)"); print("freed: \(all) blocks looked at, \(n) with a secret") }
+if looking { let (n, all) = found(); check(n == 0, "blocks freed by the library with a secret in them: \(n)"); print("freed: \(all) blocks looked at, \(n) with a secret; the stack after \(onStack().times) calls, \(onStack().deep) bytes deep in the mean: \(onStack().found)"); check(onStack().found == 0 && onStack().deep > 1000, "secrets on the stack") }
 print("phone: \(rounds) rounds, \(good + bad) checks, \(bad) wrong; \(String(format: "%.1f", Date().timeIntervalSince(from))) s")
 exit(bad == 0 ? 0 : 1)

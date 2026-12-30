@@ -59,3 +59,22 @@ void *realloc(void *p, size_t n) {
     void *q = real_malloc(n); if (!q) return 0; memset(q, 0xA7, malloc_usable_size(q));
     memcpy(q, p, old); look(p, from); real_free(p); return q;
 }
+
+// The stack below a call of the library: cleared before it, searched after it, as deep as DEEP.
+enum { DEEP = 160 << 10 };
+static long on_stack, scans, used;
+__attribute__((noinline)) void wrist_clear(void) { volatile unsigned char *b = __builtin_alloca(DEEP); for (size_t i = 0; i < DEEP; i++) b[i] = 0xA7; }
+__attribute__((noinline)) void wrist_stack(long op) {
+    if (inside || !count) return;
+    inside = 1;
+    // Below this frame: nothing of its own is written there before memmem has looked at a copy.
+    static __thread unsigned char copy[DEEP]; volatile unsigned char *top = __builtin_frame_address(0);
+    for (size_t i = 0; i < DEEP; i++) copy[i] = top[(long)i - DEEP];
+    size_t deep = 0; while (deep < DEEP && copy[deep] == 0xA7) deep++;
+    __sync_fetch_and_add(&scans, 1); __sync_fetch_and_add(&used, DEEP - deep);
+    for (int i = 0; i < count; i++) { unsigned char *at = memmem(copy, DEEP, words[i].b, words[i].n);
+        if (at && __sync_add_and_fetch(&on_stack, 1) <= 40) fprintf(stderr, "ON THE STACK: %s, %ld below, after call %ld\n", words[i].what, (long)(copy + DEEP - at), op); }
+    inside = 0;
+}
+/// How often it looked, and how deep the calls went by their mean: 0 would mean that it saw nothing.
+long wrist_on_stack(long *times, long *deep) { *times = scans; *deep = scans ? used / scans : 0; return on_stack; }

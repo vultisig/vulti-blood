@@ -42,6 +42,11 @@ ALL = [
     (W, "{ a.seed.zeroize(); a.vault.entries.zeroize() }", "{ a.seed.zeroize() }", "the entries are not wiped"),
     (W, "else { v.entries.zeroize(); return .None }", "else { return .None }", "the entries are not wiped when no id is left"),
     (H, "pub fn Asking.wipe(mut a: Asking) { a.seed.zeroize() }", "pub fn Asking.wipe(mut a: Asking) { a.ready = false }", "the asker's seed is not wiped"),
+    (W, "{ u.mine.zeroize() }", "{ u.id = 0 }", "this device's partial is not wiped"),
+    (W, "    defer both.zeroize()\n", "", "the two partials are not wiped"),
+    # For the search of the stack.
+    (W, "    if move whole is .Some(t) { p.stop_code(); p.news.push(.Code { frame: move t, id, name }) } else { p.no_code() }\n}",
+        "    if move whole is .Some(t) { left(t); p.stop_code(); p.news.push(.Code { frame: move t, id, name }) } else { p.no_code() }\n}\n@inline(never) fn left(t: [u8]) { let a: [u8; 32768] = [0; 32768]; for i in 0..64 { if i < t.len() { a[i] = t[i] } }; let at: u64 = t.len(); let _ = a[at.black_box() % 32768].black_box() }", "a code is left 32 KB down the stack"),
 ]
 def one(n):
     f, old, new, what = ALL[n]; d = root / f"target/watch-phone-broken/{n}"
@@ -53,7 +58,7 @@ def one(n):
     if r.returncode: return False, f"NOT MADE {what}: {(r.stdout + r.stderr)[-400:]}"
     subprocess.run(["sh", str(here / "shared.sh"), str(d / "lib")], check=True)
     try:
-        r = subprocess.run([str(base / ".build/release/WristRust"), "2"], capture_output=True, text=True, timeout=90, env=dict(os.environ, LD_LIBRARY_PATH=str(d / "lib/so"), LD_PRELOAD=str(base / "freed.so")))
+        r = subprocess.run([str(base / ".build/release/WristRust"), "2"], capture_output=True, text=True, timeout=180, env=dict(os.environ, LD_LIBRARY_PATH=str(d / "lib/so"), LD_PRELOAD=str(base / "freed.so")))
         wrong, code = [l for l in r.stdout.splitlines() if l.startswith("WRONG")], r.returncode
     except subprocess.TimeoutExpired: wrong, code = ["it hung"], 1
     shutil.rmtree(d, ignore_errors=True)

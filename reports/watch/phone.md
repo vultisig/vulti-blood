@@ -50,10 +50,12 @@ Blood. The link and the radios are memory; the identities are software keys.
 
 | Check | Result (30 December) |
 | --- | --- |
-| With the watch on Rust | 12 rounds, 1,086 checks, 0 wrong |
-| With the watch on Blood | 12 rounds, 1,086 checks, 0 wrong |
-| Broken copies (`phone/broken.py`) | 34 of 34 caught, the watch on Rust; 6 of them by the search below alone |
-| Every block the library frees, searched (`phone/freed.c`) | 3 runs of 4 rounds, about 176,000 blocks each, 0 with a secret |
+| With the watch on Rust | 12 rounds, 1,098 checks, 0 wrong |
+| With the watch on Blood | 12 rounds, 1,098 checks, 0 wrong |
+| Broken copies (`phone/broken.py`) | 37 of 37 caught, the watch on Rust; 9 of them by the searches below alone |
+| Every block the library frees, searched (`phone/freed.c`) | about 105,000 blocks in 2 rounds, 0 with a secret |
+| The stack after each call, 160 KiB deep | about 10,000 calls, 0 with a secret |
+| On the fork's Blood 0.0.27 (f26e8fb6, compiler `ac131dc7…`), no line changed | 1,098 checks with the watch on Rust, 0 wrong; an unlock 0.52 to 0.57, a code 0.93 to 0.95, a session 0.68 to 0.83; both searches 0 |
 | Speed (`Wrist.. <n> --speed`; the released asking code and session on Rust, the same watch; medians of 100, 3 runs) | an unlock 0.56 to 0.57 of the time, a code 0.71 to 0.73, a session 0.76 to 0.91 (medians of 20) |
 
 A round: joining; unlocks by Bluetooth, by UWB, and where one side has no UWB; the second vault; too far, not in front, another vault's
@@ -66,8 +68,10 @@ Each message is compared with what the released functions make of the same vault
 is that of a Swift dictionary, another at each start. The other device's side was run against the released one both ways, and 1,000 messages
 in any order, wrong ones too, got the same answers.
 
-The search looks for the whole code, the phone's and the watch's piece of it, and the enrolment's seed, as text or bytes and as base64. It was blind
-at first, since Blood keeps small blocks for itself; seeing, it found two places in the engine, both mended: a code taken out of a list stayed in the
-list's block (a short text lies in its value), and the entries when no id was left. Partials, shares and the stack are not searched for.
+Looked for, as bytes, reversed and as base64 or text: the whole code, the phone's and the watch's piece of it, the enrolment's seed, the secret numbers of
+all three devices' shares, and what is constant in their partials. The search of freed blocks was blind at first, since Blood keeps small blocks for
+itself; seeing, it found two places in the engine, both mended: a code taken out of a list stayed in the list's block (a short text lies in its
+value), and the entries when no id was left. The search of the stack sees what a call leaves deep down (a planted code is found); what the next
+small call writes over is gone before it looks. Memory that is still in use is not searched: there the engine keeps what it needs.
 
 Not tested: a real WatchConnectivity, UWB or Bluetooth; Secure Enclave keys; the app around the engine; an emergency key as the second member.

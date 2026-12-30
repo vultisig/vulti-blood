@@ -92,12 +92,23 @@ public final class BloodPhone: @unchecked Sendable {
             return try read(&r)
         }
     }
+    /// Under freed.c: the stack is cleared before a call and searched after it.
+    private static let clear = dlsym(nil, "wrist_clear").map { unsafeBitCast($0, to: (@convention(c) () -> Void).self) }
+    private static let stack = dlsym(nil, "wrist_stack").map { unsafeBitCast($0, to: (@convention(c) (Int) -> Void).self) }
     private var now: UInt64 { UInt64(Date().timeIntervalSince1970 * 1000) + skip }
     @discardableResult private func op(_ n: UInt64, _ a: (VBFrame) throws -> Void = { _ in }) -> Data {
         let f = VBFrame()
         do {
             try a(f)
-            return try Self.call { out, room in vb_mac_test_wrist(h, n, f.bytes, f.count, now, out, room) } read: { try $0.bytes() }
+            return try Self.call { out, room in
+                let at = now
+                // Not for the two that are asked all the time and compute nothing: the next message, and who is connected.
+                let look = n != 14 && n != 16
+                if look { Self.clear?() }
+                let got = vb_mac_test_wrist(h, n, f.bytes, f.count, at, out, room)
+                if look { Self.stack?(Int(n)) }
+                return got
+            } read: { try $0.bytes() }
         } catch { fatalError("the engine's call \(n): \(error)") }
     }
     /// One thing done, then what came of it: its messages go, one at a time, and its news are kept.
