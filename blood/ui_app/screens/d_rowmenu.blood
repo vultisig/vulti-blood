@@ -139,6 +139,49 @@ fn on_row(mut s: App, move msg: RowMsg) {
     }
 }
 
+pub struct FolderMove { path: str, parent: str, revision: u64, opening: u64, version: u64 }
+
+fn App.visible_folder(s: App, path: str) -> bool {
+    if path.is_empty() || !s.items.files || s.items.tree.found { return false }
+    let t = s.items.tree
+    let p = file_slice(t.folders.len(), t.files.len(), s.items.file_batch)
+    for i in p.folder_start..p.folder_end { if t.folders[i].0 == path { return true } }
+    false
+}
+
+// A folder cannot be placed inside itself or any of its descendants.
+fn folder_parent(path: str, parent: str) -> bool {
+    parent != path && !parent.starts_with("$path/") && parent != app.b.parent(path)
+}
+
+fn App.folder_move_ready(s: App, r: FolderMove) -> bool {
+    if !s.words.os.desktop() || !s.file_keyboard() || s.items.busy || s.items.picking ||
+        s.items.file_revision != r.revision || s.opened_n != r.opening || s.open.version != r.version ||
+        !s.visible_folder(r.path) || !folder_parent(r.path, r.parent) { return false }
+    let all = s.items.tree.all
+    all.contains(r.path) && (r.parent.is_empty() || all.contains(r.parent)) &&
+        !all.contains(app.b.under(r.parent, app.b.leaf(r.path)))
+}
+
+fn folder_targets(s: App, path: str) -> Vec<Choice> {
+    if !s.words.os.desktop() || !s.visible_folder(path) { return [] }
+    let taken: std.Set<str> = std.Set.new()
+    for p in s.items.tree.all { let _ = taken.insert(p.clone()) }
+    if !taken.contains(path) { return [] }
+    let out: Vec<Choice> = []
+    let any = false
+    let leaf = app.b.leaf(path)
+    // Root first, then the same order as Move to for files.
+    for i in 0..(s.items.tree.all.len() + 1) {
+        let parent = if i == 0 { "" } else { s.items.tree.all[i - 1].clone() }
+        let on = folder_parent(path, parent) && !taken.contains(app.b.under(parent, leaf))
+        if on { any = true }
+        let request = FolderMove { path: path.clone(), parent: parent.clone(), revision: s.items.file_revision, opening: s.opened_n, version: s.open.version }
+        out.push(Choice { name: if i == 0 { s.t("Files") } else { parent.clone() }, on, msg: .Some(.Items { msg: .MoveFolder { request } }) })
+    }
+    if any { out } else { [] }
+}
+
 /// What the open menu has.
 pub fn row_choices(s: App) -> Vec<Choice> {
     let out: Vec<Choice> = []
@@ -147,6 +190,8 @@ pub fn row_choices(s: App) -> Vec<Choice> {
         .Folder { path } => {
             out.push(Choice { name: s.t("Rename…"), msg: .Some(.Items { msg: .Ask { sheet: .Rename { path: path.clone() } } }) })
             out.push(Choice { name: s.t("Delete"), msg: .Some(.Items { msg: .Ask { sheet: .AskFolder { path: path.clone() } } }) })
+            let to = folder_targets(s, path)
+            if !to.is_empty() { out.push(Choice { name: s.t("Move to"), more: to }) }
         }
         .Entry { id, .. } => {
             let .Some(i) = s.entry(id) else { return out }
