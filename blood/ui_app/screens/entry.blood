@@ -85,7 +85,7 @@ fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui
             if !sheet && !settings { bar_button(s, mut v, "back", s.t("Back"), "chevron.left", bar_ink(s, c), c, .Up) } else if s.path.len() > 1 { v.row("up", ui.Box { w: .Hug, h: .Hug, pad: ui.Insets { left: 0.0, top: 1.0, right: 0.0, bottom: 0.0 } }) { mut v => app.look.round(mut v, "back", s.t("Back"), "chevron.left", c, .Up) } }
             let pt: f32 = if sheet { app.look.BODY } else { 15.0 }
             // Phones reserve Back, the three row gaps, the right inset and only the tools shown.
-            let reserve: f32 = if settings { 64.0 + std.num.max(64.0, v.measure_text(s.t("Done"), app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)) + 32.0) } else if sheet { 110.0 } else if s.words.os.phone() { s.bar_left() + 80.0 + trailing } else { 270.0 }
+            let reserve: f32 = if settings { settings_reserve(s, mut v) } else if sheet { 110.0 } else if s.words.os.phone() { s.bar_left() + 80.0 + trailing } else { 270.0 }
             if c.page_glass && !s.words.os.phone() && s.page_entry().is_some() {
                 // Back, three gaps, the right inset, Open site and a translated Edit.
                 reserve = std.num.max(reserve, s.bar_left() + 124.0 + edit_width(s, mut v))
@@ -93,6 +93,7 @@ fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui
             let short = app.look.fit(mut v, title, app.look.font(pt, if sheet { ui.FACE_BOLD } else { ui.FACE_SEMIBOLD }), std.num.max(s.page_wide() - reserve, 14.0))
             app.look.say(mut v, "name", short, pt, if sheet { ui.FACE_BOLD } else { ui.FACE_SEMIBOLD }, if sheet { sheet_ink(s, c) } else { bar_ink(s, c) })
             v.describe_heading()
+            if settings && s.words.os == .Android && short != title { v.describe_name(title) }
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             v.row("tools", ui.Box { w: .Hug, gap: action_gap(s, c.page_glass), align: .Center }) { mut v => tools(mut v) }
         }
@@ -447,19 +448,32 @@ fn App.phone_form(s: App) -> bool {
     app.this_os.OS == .Ios && (s.sheet is .Login { .. } || s.sheet is .Item { .. } || (s.sheet == .AskLabel && s.under is .Login { .. }))
 }
 
-fn form_action(mut v: ui.View<Msg>, key: str, label: str, limit: f32, confirm: bool, on: bool, c: app.look.Ink, move msg: Msg) {
-    let font = app.look.font_at(app.look.BODY, if confirm { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
-    let w = std.num.min(limit, v.measure_text(label, font) + 32.0)
+// Keep the full Android Settings action and its measured space in sync.
+fn App.form_action_pt(s: App) -> f32 {
+    if s.words.os == .Android { std.num.min(s.system.settings_text.title, 35.0) } else { app.look.BODY }
+}
+
+fn settings_reserve(s: App, mut v: ui.View<Msg>) -> f32 {
+    let w = std.num.max(64.0, v.measure_text(s.t("Done"), app.look.font(s.form_action_pt(), ui.FACE_SEMIBOLD)) + 32.0)
+    64.0 + if s.words.os == .Android { std.num.min(w, s.page_wide() * 0.5) } else { w }
+}
+
+fn form_action(s: App, mut v: ui.View<Msg>, key: str, label: str, limit: f32, confirm: bool, on: bool, c: app.look.Ink, move msg: Msg) {
+    let pt = s.form_action_pt()
+    let high = if s.words.os == .Android { 48.0 } else { 44.0 }
+    let font = app.look.font_at(pt, if confirm { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
+    let label_w = v.measure_text(label, font) + 32.0
+    let w = std.num.min(limit, if s.words.os == .Android { std.num.max(label_w, high) } else { label_w })
     let title = app.look.fit(mut v, label, font, w - 20.0)
     let bg = if confirm && on { c.primary } else { c.box }
     let base = ui.Style { corners: .Capsule, bg: .Some(bg), border: .Some(app.look.mixed(bg, c.primary, 0.22)), border_w: 1.0 }
-    let words = ui.Style { font, color: .Some(if !on { app.look.mixed(bg, c.word, 0.38) } else if confirm { c.on_primary } else { c.primary }), pad: ui.Insets.xy(0.0, (44.0 - app.look.line_of(app.look.BODY)) / 2.0) }
+    let words = ui.Style { font, color: .Some(if !on { app.look.mixed(bg, c.word, 0.38) } else if confirm { c.on_primary } else { c.primary }), pad: ui.Insets.xy(0.0, (high - app.look.line_of(pt)) / 2.0) }
     if on {
-        v.button_box(key, title, .Fixed { pt: w }, .Fixed { pt: 44.0 }, v.style(ui.Style { font, pad: words.pad, color: words.color, pressed_bg: .Some(app.look.mixed(bg, c.word, 0.12)), ..base }), move msg)
+        v.button_box(key, title, .Fixed { pt: w }, .Fixed { pt: high }, v.style(ui.Style { font, pad: words.pad, color: words.color, pressed_bg: .Some(app.look.mixed(bg, c.word, 0.12)), ..base }), move msg)
     } else {
-        v.stack(key, ui.Box.fixed(w, 44.0)) { mut v =>
+        v.stack(key, ui.Box.fixed(w, high)) { mut v =>
             v.rect("bg", ui.Box { style: v.style(base), w: .Fill, h: .Fill })
-            v.text_box("t", title, .Fill, .Fixed { pt: 44.0 }, v.style(words))
+            v.text_box("t", title, .Fill, .Fixed { pt: high }, v.style(words))
             v.decorative()
         }
         v.describe(ui.DISABLED, "")
@@ -473,9 +487,9 @@ fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, on: bool, c: app.look.Ink
     if on { v.key(.Enter, ui.Mods {}, msg.clone()) }
     if s.phone_form() {
         let limit = (s.sheet_wide() - 52.0) / 2.0
-        form_action(mut v, "cancel", s.t("Cancel"), limit, false, true, c, .Cancel)
+        form_action(s, mut v, "cancel", s.t("Cancel"), limit, false, true, c, .Cancel)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-        form_action(mut v, "go", s.t(go), limit, true, on, c, move msg)
+        form_action(s, mut v, "go", s.t(go), limit, true, on, c, move msg)
         return
     } else if s.words.os == .Ios {
         ios_sheet_pair(mut v, s.sheet_wide(), s.t("Cancel"), s.t(go), on, c, move msg)
