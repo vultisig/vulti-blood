@@ -292,6 +292,7 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
                 return ""
             }
             "share" => { let .Some(x) = w.by(at(a, 2)) else { return "no such device" }; w.share(x) }
+            "forge" => { let .Some(x) = w.by(at(a, 2)) else { return "no such device" }; w.forge(x, at(a, 3), std.num.parse_u64(at(a, 4)) ?? 0) }
             "ill" => {
                 let ill: Ill = match at(a, 2) { "drop" => .Drop, "double" => .Double, "swap" => .Swap, "break" => .Break, "vanish" => .Vanish, _ => return "no such illness" }
                 let k = std.num.parse_u64(at(a, 3)) ?? 0
@@ -355,9 +356,10 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
         "add" => {
             let locked = !w.devs[i].w.s.open.there()
             let had = w.devs[i].keeps()
+            let well = w.devs[i].trouble().0 == GOOD
             if w.apart && !at(step, 3).is_empty() { w.knew.push((i, at(step, 3))) }
             let r = w.devs[i].act(step, "", w.net, w.dice)
-            if w.apart && locked && w.devs[i].trouble().0 == GOOD && w.devs[i].keeps() > had { w.typed.push((i, at(step, 1), at(step, 2), at(step, 3))) }
+            if w.apart && locked && well && w.devs[i].trouble().0 == GOOD && w.devs[i].keeps() > had { w.typed.push((i, at(step, 1), at(step, 2), at(step, 3))) }
             // Said to be saved: from then on it is owed.
             if locked && r.is_empty() && w.devs[i].at_rest() && w.devs[i].w.s.sheet == .None && w.devs[i].w.s.error.is_empty() && w.devs[i].trouble().0 != DEAD && !at(step, 3).is_empty() { w.model.owed.push(Owed { password: at(step, 3), on: w.devs[i].n, site: at(step, 1), user: at(step, 2) }) }
             r

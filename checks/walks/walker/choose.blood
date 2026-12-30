@@ -61,6 +61,7 @@ pub fn World.choose(mut w: World) -> str {
         if w.devs[i].up && w.devs[i].w.s.sharing.ship.is_some() && w.lot.once(16) {
             w.stock.push("$me\thome")
             for _ in 0..1 + w.lot.below(3) { let l = w.for_owner(i); w.stock.push(l) }
+            if w.lot.once(3) { let what = w.one_of(["label", "labelled", "same", "retire"]); w.stock.push("W\tforge\t$me\t$what\t${w.lot.below(20)}") }
             if w.lot.once(4) { w.stock.push("$me\tkill"); w.stock.push("$me\tstart") }
             if !w.lot.once(4) { w.stock.push("W\tshare\t${letter(1 - i)}") }
             return "$me\tlock"

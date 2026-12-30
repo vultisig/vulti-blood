@@ -82,6 +82,8 @@ fn World.share(mut w: World, i: u64) -> str needs { std.sys.Fs, std.os.Libc, std
         w.turn_to(i)
     }
     let marked = w.devs[i].marked()
+    let own = w.devs[i].own()
+    let had = w.devs[i].facts()
     w.devs[i].w.s.path = [.Settings, .Sharing { page: .Share }]
     let r = w.devs[i].act(["button", "Show share code"], "", w.net, w.dice)
     if !r.is_empty() { return "share code: $r" }
@@ -98,8 +100,10 @@ fn World.share(mut w: World, i: u64) -> str needs { std.sys.Fs, std.os.Libc, std
     let ends = "${w.devs[i].state()}, ${w.devs[j].state()}"
     let well = !(w.devs[j].w.s.screen is .Failed { .. }) && !(w.devs[i].w.s.screen is .Failed { .. }) && app.shares.state(w.devs[i].w.s.open).members.len() > 0
     for k in [i, j] { w.devs[k].w.send(.Done); let _ = w.devs[k].act(["turn"], "", w.net, w.dice) }
-    // A scan shares nothing that was not shared, but what the other saved for this one.
-    for id in w.devs[i].marked() { if !marked.contains(id) { for f in w.devs[i].facts() { if f.id == id && !w.knows(j, f.password) { return "FAULT LEAK: ${letter(i)} shares ${flat(f.login)} since ${letter(j)} was there, and nobody said so" } } } }
+    let now = w.devs[i].facts()
+    for f in own { if has(now, f.id) is .Some(k) { if now[k].sum != f.sum && !w.knows(j, now[k].password) { return "FAULT ${letter(j)} was there, and changed ${flat(f.login)} of ${letter(i)}, which is not shared" } } }
+    // A scan shares nothing that was there and not shared. What is new came from the other.
+    for id in w.devs[i].marked() { if !marked.contains(id) { for f in w.devs[i].facts() { if f.id == id && has(had, id).is_some() && !w.knows(j, f.password) { return "FAULT LEAK: ${letter(i)} shares ${flat(f.login)} since ${letter(j)} was there, and nobody said so" } } } }
     // Saved anew by the other after it was deleted here: the core gives it the id it had, and it is wanted again.
     w.turn_to(i)
     let anew = w.devs[i].facts()
@@ -143,6 +147,33 @@ fn World.has_login(w: World, i: u64, password: str) -> bool { for e in w.devs[i]
 fn Dev.shares_with(d: Dev, other: Dev) -> bool { let .Some(p) = other.w.s.sharing.ship else { return false }; for m in app.shares.state(d.w.s.open).members { if m.id == p.member { return true } }; false }
 /// The logins that the vault's record says are shared, one by one, with everyone or with one.
 fn Dev.marked(d: Dev) -> Vec<str> { let s = app.shares.state(d.w.s.open); let out = s.ids.clone(); for m in s.members { for id in m.own_ids { out.push(id.clone()) } }; out }
+/// The device of `j` sends an edit of a login of the other's that is not shared with it, as an old one or somebody's own program could: `what` is all that is
+/// changed in it. It lies with what that device saved itself, and goes with its next scan.
+fn World.forge(mut w: World, j: u64, what: str, n: u64) -> str {
+    let i = 1 - j
+    if !w.apart || !w.devs[i].up || !w.devs[j].up || !w.devs[i].w.s.open.there() || w.devs[i].w.s.open.stored.decoy || w.devs[j].w.s.sharing.ship.is_none() || w.devs[j].trouble().0 != GOOD { return "nobody to send to" }
+    let given = w.devs[i].gives()
+    let all: Vec<vault.entry.Entry> = []
+    defer app.session.wipe_entries(mut all)
+    for e in w.devs[i].w.s.open.contents.entries { if e.item.is_none() && e.file.is_none() && !e.deleted && e.retired_at == 0 && !e.password.is_empty() && !given.contains(e.id) { all.push(vault.entry.Entry { id: "", host: e.host.clone(), username: e.username.clone(), password: e.password.clone(), edit_of: .Some(e.username.clone()), quick: true }) } }
+    if all.is_empty() { return "all is shared" }
+    let e = all[n % all.len()].twin()
+    defer e.wipe()
+    e.created_at = w.devs[j].w.s.now
+    e.updated_at = w.devs[j].w.s.now
+    match what {
+        "label" => { std.text.zeroize(mut e.password); e.keeps_password = true; e.label = "Hers" }
+        "labelled" => e.label = "Hers"
+        "same" => ()
+        "retire" => e.retired_at = w.devs[j].w.s.now
+        _ => return "no such edit"
+    }
+    let went: Result<str, app.call.Fault> = try { provide { Lot(w.dice), Lots(w.dice), app.device.Memory(w.devs[j].files), app.device.Guarded(w.devs[j].keys) } { e.id = app.fill.new_id()?; app.inbox.add_in(app.inbox.MEMBER, e, app.device.Keys.public(), w.devs[j].w.s.now)? } }
+    match went { .Ok(_) => { w.model.count("forged $what"); "" }, .Err(f) => "not laid: ${f.why}" }
+}
+/// The logins that are not shared, as they are: no scan of the other changes one.
+fn Dev.own(d: Dev) -> Vec<Fact> { let given = d.gives(); let marked = d.marked(); let out: Vec<Fact> = []; for f in d.facts() { if !f.password.is_empty() && !given.contains(f.id) && !marked.contains(f.id) { out.push(f.clone()) } }; out }
+
 /// How many have not gone yet.
 fn sent(d: Dev) -> u64 { provide { app.device.Memory(d.files) } { app.member.queued().len() } }
 /// How many logins this device keeps for the owner of the shared ones.
