@@ -19,6 +19,8 @@ import java.io.PrintStream
 import java.util.concurrent.TimeUnit
 
 class Phone : Activity() {
+    private val again = java.util.concurrent.LinkedBlockingQueue<String>()
+    override fun onNewIntent(i: android.content.Intent) { super.onNewIntent(i); i.getStringExtra("again")?.let { again.put(it) } }
     private fun say(s: String) { Log.i("pair", s) }
 
     override fun onCreate(state: Bundle?) {
@@ -70,7 +72,22 @@ class Phone : Activity() {
         tries = 0; v = null
         while (v == null && tries++ < 10) v = unlock("another name")
         check(v != null && v.isDecoy, "another name opens the decoy, at try $tries"); v?.lock()
-        if (intent.getBooleanExtra("keep", false)) { say("$n checks, $failed failed; the watch is kept"); while (true) Thread.sleep(1_000) }
+        // --ez keep true: stays, and asks the watch again at each further `am start ... --es again WHY`, as after another build was installed there.
+        if (intent.getBooleanExtra("keep", false)) {
+            say("$n checks, $failed failed; the watch is kept")
+            while (true) {
+                val why = again.poll(1, TimeUnit.SECONDS)
+                val live = m.vaults.mainRoster()!!.cosigners.filter { !it.gone }.map { it.id }
+                if (why == null && live.isNotEmpty()) continue
+                if (live.isEmpty()) { check(unlock("wrist") == null, "the watch said that it stopped: it is asked no more"); say("$n checks, $failed failed"); return }
+                check(within(300) { phone.connect(); phone.connected == added.entry.id }, "$why: a session with $live")
+                tries = 0; v = null
+                while (v == null && tries++ < 10) v = unlock("wrist")
+                check(v != null && !v.isDecoy && v.entry(e.id)?.password == "pw-solo", "$why: the vault opens, at try $tries"); v?.lock()
+                check(within(60) { phone.code(mine)?.secret == "JBSWY3DPEHPK3PXP" }, "$why: a one-time code with the watch's piece")
+                say("$n checks, $failed failed; asked again")
+            }
+        }
         m.vaults.changeCosigners { CosignerEntry.removing(added.entry.id, it) }; phone.removed(added.entry.id)
         check(unlock("wrist") == null, "removed on the phone, it opens nothing")
         bt.setOn(false)
