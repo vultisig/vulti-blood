@@ -24,7 +24,7 @@ pub fn vd_add(w: u64, name: [u8], width: f32, height: f32, dark: u32, still: u32
     let .Some(x) = move std.hot.try_box_take<World>(w) else { return -1 }
     let ok = provide { key_shares.Os, key_shares.System } { x.add(std.text.from_utf8_lossy(name), width, height, dark != 0, still != 0) }
     if ok { let last = x.kits.len() - 1; x.kits[last].account = account }
-    if ok { let i = x.devs.len() - 1; provide { app.device.Memory(x.kits[i].files) } { x.devs[i].s.load() } }
+    if ok { let i = x.devs.len() - 1; provide { app.device.Memory(x.kits[i].files) } { provide { Disks(x.common, x.kits[i].account, x.kits[i].homes) } { x.devs[i].s.load() } } }
     let n = x.devs.len()
     std.hot.box_put<World>(w, move x)
     if ok { (n - 1).to_i32() } else { -1 }
@@ -56,7 +56,7 @@ pub fn vd_step(w: u64, dev: u32, now_ns: u64, kind: u32, mods: u32, a: i32, b: i
         if std.mem.replace(mut x.fill, .None) is .Some(s0) {
             let s = move s0
             provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), app.device.Scrap(x.kits[i].paper), app.device.Png, app.device.Untouched, Clock, Desktop(x.kits[i].table, x.kits[i].panel, x.kits[i].files), Bus(x.air, i, x.kits[i].name.clone()) } {
-                provide { Disks(x.common, x.kits[i].account) } { provide { OneByOne(x.kits[i].waiting) } { s = step_fill(move s, x.canvas, now_ns, kind, mods, a, b) } }
+                provide { Disks(x.common, x.kits[i].account, x.kits[i].homes) } { provide { OneByOne(x.kits[i].waiting) } { s = step_fill(move s, x.canvas, now_ns, kind, mods, a, b) } }
             }
             frame_head(s.shell.core.fb, s.text.len(), mut head)
             if s.win.wants_frame_now() { head[7] = 1 }
@@ -89,7 +89,7 @@ pub fn vd_step(w: u64, dev: u32, now_ns: u64, kind: u32, mods: u32, a: i32, b: i
         // A job runs in a turn of its own, after the frame that says so.
         std.sync.Shared.with_mutex<Queue, ()>(x.kits[i].waiting, |mut q: Queue| { q.open = true; q.shut = 0 })
         provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), app.device.Scrap(x.kits[i].paper), app.device.Png, app.device.Untouched, Clock, Desktop(x.kits[i].table, x.kits[i].panel, x.kits[i].files), Bus(x.air, i, x.kits[i].name.clone()), News(x.kits[i].panel) } {
-            provide { Disks(x.common, x.kits[i].account) } { provide { OneByOne(x.kits[i].waiting) } { x.devs[i].step(x.canvas, now_ns, kind, mods, a, b) } }
+            provide { Disks(x.common, x.kits[i].account, x.kits[i].homes) } { provide { OneByOne(x.kits[i].waiting) } { x.devs[i].step(x.canvas, now_ns, kind, mods, a, b) } }
         }
         x.devs[i].head(mut head)
         if std.sync.Shared.with_mutex<Queue, bool>(x.kits[i].waiting, |mut q: Queue| -> bool { q.next().is_some() || !q.done.is_empty() }) { head[7] = head[7] | 16 }
@@ -524,7 +524,7 @@ pub fn vd_sys(w: u64, dev: u32, what: u32, a: i32, b: i32, c: i32, text: [u8]) -
         if what == 6 {
             if x.devs[i].quit {
                 provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), app.device.Scrap(x.kits[i].paper), app.device.Png, app.device.Untouched, Clock, Desktop(x.kits[i].table, x.kits[i].panel, x.kits[i].files), Bus(x.air, i, x.kits[i].name.clone()) } {
-                    provide { Disks(x.common, x.kits[i].account) } { provide { OneByOne(x.kits[i].waiting) } { x.devs[i].again(x.kits[i].desk) } }
+                    provide { Disks(x.common, x.kits[i].account, x.kits[i].homes) } { provide { OneByOne(x.kits[i].waiting) } { x.devs[i].again(x.kits[i].desk) } }
                 }
             } else { x.devs[i].send(.Sys { ev: .Reopen { visible: false } }) }
         }

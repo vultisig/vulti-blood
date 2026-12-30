@@ -216,6 +216,9 @@ module.exports = ({ check, save, holdUp }) => {
       await press('.website', 'Generate a password'); await wait('a password made by Vulti', s, /made by Vulti/); await press('.website', 'Sign in'); await wait('after signing in with it: Save?', () => p.textContent('.bar'), /Save ada/); await press('.bar', 'Save'); await wait('saved', s, /Saved/)
       await p.selectOption('.address select', 'bridge.example'); await p.waitForTimeout(700); await press('.popup', 'Add a login'); await p.fill('.out input >> nth=0', 'eve'); await press('.out', 'Generate'); await p.waitForTimeout(700); await press('.out', 'Save'); await until('laptop', 'bridge.example, eve'); check('a login added in the popup', true)
       await press('.popup', 'Logins for this site'); await wait('found', out, /eve/); await press('.out', 'Edit'); await p.fill('.out input >> nth=0', 'eva'); await press('.out', 'Save'); await until('laptop', 'bridge.example, eva'); check('and edited', true)
+      // The answer to a Save comes late: it may empty its own form, not the one opened meanwhile.
+      await p.waitForTimeout(700); await press('.popup', 'Logins for this site'); await wait('found again', out, /eva/); await press('.out', 'Edit')
+      await p.evaluate(() => { const b = n => [...document.querySelectorAll('.popup button')].find(x => x.textContent === n); b('Save').click(); b('Save a 2FA code').click() }); await p.waitForTimeout(2000); check('a form opened while another is saved stays', await p.locator('.out input').count() === 1)
       await press('.popup', 'Save a 2FA code'); await p.fill('.out input', 'JBSWY3DPEHPK3PXP'); await press('.out', 'Save'); await wait('a 2FA code of the site', s, /Code saved/); await p.fill('.popup > .line input', 'amber'); await p.keyboard.press('Enter'); await wait('its search', out, /amber\.example/)
       await p.evaluate(() => demo.all.laptop.lock()); await until('laptop', 'locked | '); await p.selectOption('.address select', 'amber.example'); await p.waitForTimeout(700); await press('.popup', 'Logins for this site'); await wait('while Vulti is locked too', out, /ada/)
     },
@@ -260,6 +263,25 @@ module.exports = ({ check, save, holdUp }) => {
       await put('laptop', 'Site, App or File', 'amber.example'); await go('laptop', 'Get'); await sees('Get finds the login', 'laptop', /Copy password/); await talk(); await shot('found'); await act('laptop', 'Edit'); await put('laptop', 'Username', '.new'); await go('laptop', 'Save'); await p.waitForTimeout(900); await talk()
       await sees('a change while locked waits for a yes', 'laptop', /Approve it at next unlock/); await go('laptop', 'Add', 'Login'); await put('laptop', 'Site', 'later.example'); await put('laptop', 'Username', 'eve'); await put('laptop', 'Password', 'Made-up 9!'); await go('laptop', 'Save'); await sees('saved while locked', 'laptop', /Joins the vault at next unlock/); await talk()
       await unlock(t); await sees('at the next unlock it is in the vault', 'laptop', /later\.example/); await talk(); await go('laptop', 'Inbox'); await talk()
+    },
+    /// Two vaults on one device, each with a home of its own (`Homes`, account.blood).
+    async homes(t) {
+      const { p, click, type, until, dev, shot } = t, { go, sees, talk } = more(t), both = async f => { for (const d of ['laptop', 'phone']) await f(d) }
+      const lock = () => both(async d => { if (await dev(d, 'open')) { await click(d, 'Lock'); await until(d, 'locked | ') } }), open = async name => { await p.waitForTimeout(1300); await unlock(t, name); await until('phone', 'unlocked | ') }
+      await vault(t, 'First'); await save(t, 'laptop', 'amber.example'); await until('phone', 'amber.example'); await lock(); await p.waitForTimeout(1500)
+      // Begun and left again: the first is there as it was.
+      await go('laptop', 'Add another vault', 'Add vault', 'Teal', 'Done'); await until('laptop', 'Choose your setup'); await shot('begun'); await talk(); await go('laptop', 'Cancel'); await sees('left half way, the first vault is back', 'laptop', /^locked.*Unlock/s); await sees('and another can still be added', 'laptop', /Add another vault/)
+      await go('phone', 'Add another vault', 'Scan', 'Gold', 'Done'); await until('phone', 'scanning | ')
+      await go('laptop', 'Add another vault', 'Add vault', 'Teal', 'Done', 'This computer, a phone', 'Continue', 'Vault name'); await type('Second'); await click('laptop', 'Vault name again'); await type('Second'); await click('laptop', 'Create vault')
+      await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('phone', 'emergency key')
+      await click('phone', 'Saved on my other device'); await until('phone', 'Nothing here yet'); await click('laptop', 'Saved on my other device'); await until('laptop', 'Nothing here yet')
+      check('the second vault is empty: nothing of the first in it', await dev('laptop', 'entries') === 0 && await dev('phone', 'entries') === 0)
+      await save(t, 'laptop', 'birch.example'); await until('phone', 'birch.example'); await lock(); await p.waitForTimeout(1500)
+      await sees('locked, the laptop offers the other one', 'laptop', /Switch to \w+ vault/); await sees('the phone too', 'phone', /Switch to \w+ vault/); await shot('two')
+      await both(d => click(d, 'Switch to')); await p.waitForTimeout(1500)
+      await open('First'); check('the first, with its own login alone', /amber\.example/.test(await dev('laptop', 'text')) && !/birch/.test(await dev('laptop', 'text')) && !/birch/.test(await dev('phone', 'text')))
+      await lock(); await p.waitForTimeout(1500); await both(d => click(d, 'Switch to')); await p.waitForTimeout(1500)
+      await open('Second'); check('and back: the second, with its own', /birch\.example/.test(await dev('laptop', 'text')) && !/amber/.test(await dev('laptop', 'text')) && !/amber/.test(await dev('phone', 'text'))); await shot('second')
     },
     /// The vault's own files: a backup, saved and given back; everything as CSV.
     async backup(t) {

@@ -1,12 +1,12 @@
-# The demo in the browser
+# The app built for wasm, in a page
 
 2026-12-30, decisions 49 and 58. A page with a laptop, a phone and a watch, and a second phone if the visitor presses **Add a phone**. The laptop and each phone run the Blood app's own code (`blood/ui_app`), built to WebAssembly; the watch is a sketch. **A demo, not the product. No cryptographer has reviewed it, and nothing is claimed for constant time or for wiping in a browser:** a browser compiles wasm as it likes and may copy its memory.
 
 Open `web-demo/page/` from any web server (not as a file). **Is it the latest?** The last line of the page says it: "Build <hash of the page's files>, app <commit>, <time> UTC". Every file is asked for by that hash (`?v=`), so a browser cannot mix in an old one; `stamp.py` writes it, and the test fails when a file was changed without it. `index.html` itself has no such name: if the line is old, reload.
 
-Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`, `picture-hiding.png`, `three-second-code.png`, `three-login-on-all.png`, `files-carry.png`, `agent-filled.png`, `autofill-passkey.png`, `ssh-two.png`, `small-phone-2.png`, `shelf.png`, `shelf-small.png`. `picture-hiding`, `small-phone-2`, `shelf` and `shelf-small` are of December 27 and show the app's older look.
+Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`, `picture-hiding.png`, `three-second-code.png`, `three-login-on-all.png`, `files-carry.png`, `agent-filled.png`, `autofill-passkey.png`, `ssh-two.png`, `small-phone-2.png`, `shelf.png`, `shelf-small.png`, `two-vaults.png`. `picture-hiding`, `small-phone-2`, `shelf` and `shelf-small` are of December 27 and show the app's older look.
 
-**Built from** main at `55191fde` (the app, with the new onboarding, Settings and cards) and the toolkit at `e83a66ea`, by Blood 0.0.23. No patch of the app is in it. **All 221 features of the released Mac app are in the table at the end:** what works, what is a named stand-in, what a page cannot do.
+**Built from** main at `f23f4254` (the app) and the toolkit at `e83a66ea`, by Blood 0.0.23. No patch of the app is in it. **All 221 features of the released Mac app are in the table at the end:** what works, what is a named stand-in, what a page cannot do.
 
 ## What changed on December 30
 
@@ -14,7 +14,8 @@ Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-
 - **Nothing of the page before stays under the next.** The app moves from page to page, and its first page moves as one arrives, by a message for each frame. The demo's loop never sent it, so the logo and "VULTI" stayed over what Get found. Mended (`Dev.step`); the test in `hand` is red without it.
 - **The app's own measuring of texts is answered by the canvas.** The toolkit's test loop, which the demo used, guesses 0.6 of the font's size for each letter. `blood/ui/demo_measure.blood`, a file more in the demo's copy of the toolkit, does what a real window does. So names are no longer cut too early, and buttons are as wide as their words. The test in `hand` is red without it ("Edit": 33 points for 25).
 - **The new onboarding and Settings are followed.** The setup comes before the vault's name, and Settings has pages of its own ("Devices and activity"): the guide's last step and the walks go that way. Eleven new signs are drawn, the marks of the cards' networks among them. An empty vault is not asked for a backup any more; the walk makes it in Settings.
-- **Not in the demo yet:** the second vault on one device (`Disk.vaults` answers "none" here, so its button is not shown).
+- **A second vault on one device,** as the app offers it on its locked page: another home in the page's memory, by the rules of the app's `Mount` (`Homes`, `account.blood`). Walked on laptop and phone: begun and left, made, switched there and back; neither shows the other's logins.
+- **A fault of the page, mended:** the popup of the browser extension emptied a form that was opened while the one before was still being saved. The test in `extension` is red without the mend; it was why that walk failed now and then.
 - Written by another session since December 27 and read again here, no fault found: the watch's signs, layout and keyboard, the row menu's keys, triangles, the canvas's size before the first picture, reopening after Quit.
 
 ## Can the compiler do it
@@ -135,7 +136,7 @@ It refused nothing else of what was asked for.
 
 ## Checked
 
-`web-demo/test.cjs`, Chromium 159, headless, on Linux, the committed module: **717 checks in 44 walks, 0 bad** (each by `ONLY=<name>`, two at a time); with `KEYS=only` 71 more, 0 bad; with `LONG=only` 23 more, 0 bad; `drops.cjs` 383 of 383; `signs.cjs`, `triangles.cjs`, `menu.cjs` and `fit.cjs` pass. The last run was not clean at first: `files` pressed Save again when it was saved already, and a sign had no drawing (an outside drive). Both are mended; `files`, `hand`, `signs` and the picture keys then ran again, not all 44. Two more walks were wrong earlier that day and are mended: `forms` pressed a login just as "Password health" came in above it and moved it down; `reader` gave a code 3 seconds to tick, which the stand-still below can take beside other work (6 of 6 since). `extension` ran out of time once, then passed 6 of 6. The features one after another are `web-demo/around.cjs`; which walk shows what is in the table at the end. The visits, beside those of "Every way to a vault":
+`web-demo/test.cjs`, Chromium 159, headless, on Linux, the committed module: **736 checks in 45 walks, 0 bad** (each by `ONLY=<name>`, two at a time, one pass on the final files); with `LONG=only` 23 more, 0 bad. With `KEYS=only` 71 more, 0 bad, and `drops.cjs` 383 of 383, `signs.cjs`, `triangles.cjs`, `menu.cjs` and `fit.cjs`: on the same module, before the last mend in `programs.js`, which they do not use. The features one after another are `web-demo/around.cjs`; which walk shows what is in the table at the end. The visits, beside those of "Every way to a vault":
 
 - **By mouse and keyboard** on the canvases: a vault on two devices, the phone dragged over the code, an emergency code made, saved and checked, two logins typed, there on the phone, search, lock, Get, the 2FA code joined from both halves (the same as RFC 6238 by the browser's own HMAC), the laptop unlocked by the phone, Restart demo.
 - **Made on three devices at once** ("This computer and two phones"): the first phone by its button, the second dragged; each linked to both others; a login of the laptop on both phones, one of Phone 2 on the others; then laptop and Phone, laptop and Phone 2, Phone and Phone 2, and Phone 2 and laptop open it, the third staying locked each time. Remove; the two left open it; added again, it knows nothing of the vault.
@@ -154,22 +155,22 @@ xchacha and p256 alone, in node and Chromium: 74 checks each, 0 wrong.
 
 | | |
 |---|---|
-| `demo.wasm` | **9,086,131 bytes; 3,642,838 with gzip, 2,525,642 with brotli** (8,803,086 on December 27) |
+| `demo.wasm` | **9,137,547 bytes; 3,663,191 with gzip, 2,541,690 with brotli** (8,803,086 on December 27) |
 | `hide.wasm` | 466,084; 172,260; 134,959 |
 | the eleven languages, one pack | 219,898, packed already; 33 texts more that the released app lacks |
-| the whole page | 10,056,652 bytes; 4.11 MB with gzip, about 2.95 MB with brotli |
-| page start to first picture of all three | 217 to 325 ms, 5 visits (no network in it); 153 to 177 on December 27, not looked into |
-| all three made and drawn anew | median 3.3 ms, 95 % 4.8, worst 8.5 (2.1, 2.7, 3.4 on December 27) |
-| **with the second phone**, one vault on three | median 4.8 ms, 95 % 7.3, worst 942: I take the slow ones for the stand-still below; not profiled |
-| that at each refresh, 3 s | 59 frames a second; with the second phone 57 |
+| the whole page | 10,108,212 bytes; 4.13 MB with gzip, about 2.97 MB with brotli |
+| page start to first picture of all three | 241 to 340 ms, 5 visits (no network in it); 153 to 177 on December 27, not looked into |
+| all three made and drawn anew | median 3.4 ms, 95 % 5.9, worst 7.7 (2.1, 2.7, 3.4 on December 27) |
+| **with the second phone**, one vault on three | median 4.7 ms, 95 % 9.1, worst 1702: I take the slow ones for the stand-still below; not profiled |
+| that at each refresh, 3 s | 51 frames a second; with the second phone 48 (59 and 57 an hour before; the machine is shared) |
 | the first page at rest | 0 frames, 0 %: its planets turn for 2.4 seconds and then stand; with "reduce motion" they do not turn |
-| at rest, a vault open | 0 frames; 3.9 to 4.3 % of one core, 5.7 with the second phone, from looking for the other device 5 times a second |
+| at rest, a vault open | 0 frames; 4.5 % of one core, 5.8 with the second phone, from looking for the other device 5 times a second |
 | memory of the module | 72 MiB after five steps; **88 MiB with the second phone** after all ten; 241 MiB after a picture key |
 
 `--opt 3` is 12.4 MB raw. From Create vault to the code: 45 to 48 ms at `z`, 34 to 37 at 3; from the scan to both devices ready: 299 to 306 against 281 to 285 (5 runs each). Nobody feels that, so `z` it is. The stand-stills below are about 15 % shorter at 3.
 
 **What takes long.** The page itself never waits: longest gap 14 ms, measured while a key was hidden.
-- A key in a picture: 19, 23, 24 and 41 s for four pictures, by three helpers on this machine; on one thread the port takes 34, 50, 76 and 91. In the page 21 to 23 s against 43 before the helpers, one after the other; with other walks beside it 32 s. The app draws its progress at 60 frames a second, but for about a second soon after the start, the stand-still below: 35, 4, 24, then 60 each second; beside another visit 48, 0, 0, 30, then 60. The build before has the same. The Mac needed 5 s (`screens-mac.md`). A machine with more cores should do better; not measured. Each helper takes up to 280 MiB while it works.
+- A key in a picture: 19, 23, 24 and 41 s for four pictures, by three helpers on this machine; on one thread the port takes 34, 50, 76 and 91. In the page 21 to 23 s against 43 before the helpers, one after the other; with other walks beside it 32 s. The app draws its progress at 60 frames a second, but for about a second soon after the start, the stand-still below: 35, 4, 24, then 60 each second (on December 30 it stood for 3 to 5 seconds, with the build before as well: the machine was slower); beside another visit 48, 0, 0, 30, then 60. The build before has the same. The Mac needed 5 s (`screens-mac.md`). A machine with more cores should do better; not measured. Each helper takes up to 280 MiB while it works.
 - The three devices, not the page, stand still for about 0.95 s each after the first login and about 0.5 s after an unlock: one thread. I take it for the store that Get uses, by when it comes; not profiled.
 
 ## The clipboard
