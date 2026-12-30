@@ -71,7 +71,8 @@ A search that runs on the stack it looks at writes over what lies just below its
 
 - **Everyday use, 6 places:** in the toolkit's tables of the last two frames, inside `Style`. What lay on the stack where a style was made stays in the bytes of
   its parts that are not there, and goes along with each copy; rows behind those of now keep it. Mended on vultisig/blood
-  `vulti/forget-styles-0.0.27`: at a lock those tables get new blocks and the old ones are zeroed. Red before (3 of 3 planted copies), 115 toolkit tests green. In the app on
+  `vulti/forget-styles-0.0.27`: at a lock those tables get new blocks and the old ones are zeroed. Red before (3 of 3 planted copies), 115 toolkit tests green. The first version trapped as a window closed
+  (`pkg/ui/app`, 51 tests, not run by me); the toolkit's session mended that, and what counts is in `vulti/ui-0.0.27` 518400d1d. In the app on
   Blood 0.0.27: 6 places before, none after, in all everyday cases.
 - **After a browser's request to a locked app, 1 to 10 places:** the emptied places of the lists of jobs (`hand_out`, `system.begin`). Not mended. With 0.0.27: those
   lists made anew under `std.mem.wiping` once the app is locked and idle. It costs a few small allocations at a lock, nothing while the app is used.
