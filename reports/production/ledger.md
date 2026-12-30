@@ -1,27 +1,27 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main 85b7c870 (2026-12-30T08:42:18+00:00); do not edit. The bar is point 4 of `BRIEF.md`. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main 43e7deda (2026-12-30T08:49:47+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. ❔ nobody has shown it. A red from the reviews of 30 December was seen at `c513f7a1`; main has moved since and nobody has reviewed or rerun it.
 
-**0 green, 55 red, 77 unknown.**
+**0 green, 55 red, 101 unknown.**
 
-| Platform | F | U | S | T | C | P | L | M | H | R | D | Rows built / fully evidenced |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Mac | 🔴 | ❔ | 🔴 | ❔ | ❔ | 🔴 | 🔴 | 🔴 | ❔ | 🔴 | 🔴 | 204 / 0 of 219 |
-| iPhone | 🔴 | ❔ | 🔴 | 🔴 | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | 6 / 0 of 201 |
-| Apple Watch | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | 0 / 0 of 10 |
-| Android | 🔴 | ❔ | 🔴 | 🔴 | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | 7 / 0 of 196 |
-| Wear | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | 0 / 0 of 10 |
-| Windows | 🔴 | ❔ | 🔴 | 🔴 | ❔ | 🔴 | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | 2 / 0 of 204 |
-| Linux | 🔴 | ❔ | 🔴 | 🔴 | ❔ | 🔴 | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | 10 / 0 of 203 |
-| Safari ext. | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 0 / 0 of 30 |
-| Chrome ext. | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 5 / 0 of 29 |
-| Edge ext. | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 |  |
-| Firefox ext. | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 |  |
-| Web demo | 🔴 | ❔ | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | 157 / 0 of 221 |
+| Platform | F | U | S | T | C | P | L | M | H | R | D | E | V | Rows built / fully evidenced |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Mac | 🔴 | ❔ | 🔴 | ❔ | ❔ | 🔴 | 🔴 | 🔴 | ❔ | 🔴 | 🔴 | ❔ | ❔ | 204 / 0 of 219 |
+| iPhone | 🔴 | ❔ | 🔴 | 🔴 | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 6 / 0 of 201 |
+| Apple Watch | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | ❔ | ❔ | 0 / 0 of 10 |
+| Android | 🔴 | ❔ | 🔴 | 🔴 | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 7 / 0 of 196 |
+| Wear | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 0 / 0 of 10 |
+| Windows | 🔴 | ❔ | 🔴 | 🔴 | ❔ | 🔴 | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 2 / 0 of 204 |
+| Linux | 🔴 | ❔ | 🔴 | 🔴 | ❔ | 🔴 | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 10 / 0 of 203 |
+| Safari ext. | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | ❔ | ❔ | 0 / 0 of 30 |
+| Chrome ext. | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | ❔ | ❔ | 5 / 0 of 29 |
+| Edge ext. | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | ❔ | ❔ |  |
+| Firefox ext. | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | ❔ | ❔ |  |
+| Web demo | 🔴 | ❔ | 🔴 | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | ❔ | ❔ | 157 / 0 of 221 |
 
-Columns: **F** features of the releases to 26.9; **U** upgrade, going back, pairing with released; **S** secrets, lock, decoy, no dumps; **T** no stand-in or test door; **C** core = rust, building compiler; **P** speed and size; **L** look as the mac app; **M** massive testing; **H** real hardware; **R** store rules; **D** docs, clean build.
+Columns: **F** features of the releases to 26.9; **U** vault moves across and back, mixed devices sync, side by side nothing fights (decision 73); **S** secrets, lock, decoy, no dumps; **T** no stand-in or test door; **C** core = rust, building compiler; **P** speed and size; **L** look as the mac app; **M** massive testing; **H** real hardware; **R** store rules; **D** docs, clean build; **E** release build: one command, reproducible, no test door, one file of versions, owner's steps written; **V** re-proved on blood 0.0.27.
 
 ## The ten cells that block most, ranked
 
@@ -29,10 +29,10 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 
 | # | Cell | Why it blocks | What turns it green |
 |---|---|---|---|
-| 1 | Upgrade, all platforms (❔) | The hard rule, nothing a released version stored may become unreadable, rests only on runs of 28 December that are not on main | From each released version to Blood and back, every vault read; Blood pairs and syncs with released |
+| 1 | Moves across and back, all platforms (❔) | The hard rule, nothing a released version stored may become unreadable, rests only on runs of 28 December that are not on main | From 26.6 to 26.9 to Blood and back by pairing, backup and emergency kit; mixed devices sync; side by side nothing fights |
 | 2 | Secrets: Mac, iPhone, Android, Windows, Linux (🔴) | Disk and screen tell the decoy from the vault | Mends of `vulti-wip/review-secure` and `review-ui-app` on main, `onlooker.py` 0 with one and two devices |
 | 3 | Massive testing: the same five (🔴) | The gate was red and was pushed past; nothing since is reviewed | `push.sh` and `slow.sh` green on current main; the 30 December commits reviewed |
-| 4 | Core = Rust, all platforms (❔) | No run of the differential on the compiler that builds the apps | The 25 parts, `residue.sh`, `threads.sh` on 0.0.27, 0 wrong |
+| 4 | Core = Rust, all platforms (❔) | No run of the differential on the compiler that builds the apps | The 25 parts, `residue.sh`, `threads.sh` on 0.0.27, 0 wrong (column V too) |
 | 5 | No stand-in: iPhone (🔴), with its Features | The device build is text edits over a software-key app | The device app as source on main, with tests of its key path |
 | 6 | Secrets: Delete vault, Mac and iPhone (🔴) | A deleted vault stays on disk | The originals removed; a test that looks in both places |
 | 7 | No stand-in: Android, Linux, Windows (🔴) | The network identity is a plain file | Each platform's key store |
@@ -56,7 +56,7 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 - 🔴 Safari ext., Chrome ext., Edge ext., Firefox ext.: extension rows are part, none fully evidenced (reports/ledger.md) (`reports/ext/report.md` 8820301d)
 - 🔴 Web demo: 110 work, 48 unwalked, 63 stand-in or missing of 221 (`reports/web/demo.md` dc780b5b)
 
-### U: Upgrade, going back, pairing with released
+### U: Vault moves across and back, mixed devices sync, side by side nothing fights (decision 73)
 
 - ❔ Mac, iPhone, Apple Watch, Android, Wear, Windows, Linux, Safari ext., Chrome ext., Edge ext., Firefox ext., Web demo: STALE: the upgrade session's runs of 28 December (470,819 values, per the coordinator) are on no branch here; it reruns them now (`reports/decisions.md` 2e7d5d6a)
 - ❔ Mac, iPhone: the reviewer did not check that a released device still pairs (`reports/review-2026-12-30/ui-app.md` d1963867)
@@ -138,3 +138,11 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 
 - 🔴 Mac, iPhone, Apple Watch, Android, Wear, Windows, Linux, Safari ext., Chrome ext., Edge ext., Firefox ext., Web demo: README build steps fail; compiler named three ways; no document says how to build 0.0.25 (`reports/review-2026-12-30/apple-docs.md` 07f56fdb)
 - 🔴 Linux: no clean package from main at c513f7a1 (symbol font) (`reports/review-2026-12-30/linux.md` a51bb258)
+
+### E: Release build: one command, reproducible, no test door, one file of versions, owner's steps written
+
+- ❔ Mac, iPhone, Apple Watch, Android, Wear, Windows, Linux, Safari ext., Chrome ext., Edge ext., Firefox ext., Web demo: nobody has shown it
+
+### V: Re-proved on Blood 0.0.27
+
+- ❔ Mac, iPhone, Apple Watch, Android, Wear, Windows, Linux, Safari ext., Chrome ext., Edge ext., Firefox ext., Web demo: nobody has shown it
