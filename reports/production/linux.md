@@ -12,13 +12,15 @@ Same machine, `checks/linux/compare.py`, medians of 5. The new build also has th
 | Processor time in the first 8 s, ms | 1,150 | 1,090 to 1,200 |
 | At rest, 5 s | 0 | 0 |
 | Memory (PSS), MB | 159.0 | 153 in the later runs, 159.5 in the first |
-| App, bytes | 16,082,880 | 16,145,136 |
-| `.deb`, bytes | 7,737,308 | 7,526,096, with xz's filter for x86 code, which alone saves about 476,000 |
+| App, bytes | 16,082,880 | 16,145,136; 17,321,696 with iroh, which main has since |
+| `.deb`, bytes | 7,737,308 | 7,526,096 (7,923,904 with iroh), with xz's filter for x86 code, which alone saves about 476,000 |
 
 What broke: a layer that needs a raw `extern service` has to be handed it from `main` (the opener); `origin.patch` and some names, mended by the Android session's branch, which is merged here. Nothing else.
 
 Run on the packaged build: `vault.py` 29 of 29 on X11 and on Wayland, `doors.py` 11, `once.py` 10, `reminder.py` 14, `browser.py` 6, `identity.py` 6, `dumps.py --quiet` on the app and both helpers. The toolkit's `linux_shell_tests` 83 of 85; the two others (Compose sequences; a probe that clang 18 does not build) fail on `vulti/ui-0.0.27` without these commits too.
-**The workspace's whole suite** (`blood test app --skip-tag slow`), run for the first time here: 828 of 851. The 23 reds are not looked into; of the 20 that were named, 10 are `files_tests` (Quick Look and Export of a PDF), 3 `inbox_screens_tests`, the rest one each. `camera_tests`, `pictures_tests` and `d_settings_tests`, red before, are green: one was a fault (a passkey code before the camera was not told for what it is, on Linux and Windows), the others expected a Mac.
+**The workspace's whole suite** (`blood test app --skip-tag slow --timeout=120`): 856 of 856, with main merged in; two tests that fill or hang a disk need more than the 30 seconds that a test has by itself on this machine. The first run ever, 828 of 851, had 23 red: all of them tests that play a Mac (Quick Look, the SSH agent, "this Mac", a PDF's preview, a row's menu while another is open) or that ran out of time. None was a fault of the app. Before those, a passkey code held to the camera was one: it was not told for what it is on Linux and Windows.
+
+**At rest**, locked, in 10 seconds: 131 wakings on Wayland and 192 on X11 (by the kernel's count of switches), 0 ms of processor time in 5 s. 100 of them are the network's thread, which looks around every 100 ms (`road.blood`, shared), 20 the two that listen to the desktop, 4 iroh's; the window's own thread has 5 on Wayland and 66 on X11, not looked into.
 
 - **The network's identity** is an item of the keyring (the secrets review's design). One that lay in a file goes in, and the file goes once the keyring gives it back. No keyring, a refusal, or one that nobody unlocks: the file stays. Seen with a stand-in, and with GNOME's own keyring for the first case. A new one: `checks/linux/identity_new.py`, 5 of 5, with a relay in a network that has nothing but itself: made when the first code is shown, in the keyring and in no file, the same at the next start, another where it was taken away.
 - **A missing header of the desktop** stops the build and is named: tried without Wayland's, wgpu's, D-Bus's, RandR's and HarfBuzz's. Before, the same build said "ok" and gave a program without a window.
