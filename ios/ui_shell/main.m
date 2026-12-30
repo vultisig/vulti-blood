@@ -11,7 +11,7 @@ void vb_drive(BloodView *view);     // drive.m: works the app by a script, in th
 #endif
 
 // entry.blood's numbers for BloodView.post.
-enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12, FindList = 13 };
+enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12, FindList = 13, PhotoLeft = 14, PhotoRight = 15 };
 
 static NSString *const Name = @"Vulti Blood Screens";     // blood/ui_app/core/own_name.blood; build.sh refuses another
 
@@ -435,7 +435,7 @@ static NSString *VBReadyFolder(NSString *home) {
     UIKeyCommand *find = [UIKeyCommand keyCommandWithInput:@"f" modifierFlags:UIKeyModifierCommand action:@selector(findInList:)];
     return other ? [other arrayByAddingObject:find] : @[find];
 }
-- (BOOL)canFindInList {
+- (BOOL)canUseShortcut {
 #ifdef VB_DRIVE
     if (getenv("VB_SCRIPT")) return NO;
 #endif
@@ -443,7 +443,10 @@ static NSString *VBReadyFolder(NSString *home) {
     return window.isKeyWindow && !window.hidden && window.windowScene &&
         window.windowScene.activationState == UISceneActivationStateForegroundActive &&
         !self.view.hidden && !_blood.hidden && !_blood.away && !_blood.isFirstResponder && !self.presentedViewController &&
-        _blood.handle && vulti_ios_can_find(_blood.handle);
+        _blood.handle;
+}
+- (BOOL)canFindInList {
+    return [self canUseShortcut] && vulti_ios_can_find(_blood.handle);
 }
 - (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
     if (action == @selector(findInList:)) return [self canFindInList];
@@ -452,6 +455,17 @@ static NSString *VBReadyFolder(NSString *home) {
 - (void)findInList:(UIKeyCommand *)sender {
     (void)sender;
     if ([self canFindInList]) [_blood post:FindList bytes:nil];
+}
+
+- (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    UIKey *key = presses.count == 1 ? presses.anyObject.key : nil;
+    BOOL right = key.keyCode == UIKeyboardHIDUsageKeyboardRightArrow;
+    if ((right || key.keyCode == UIKeyboardHIDUsageKeyboardLeftArrow) && !key.modifierFlags &&
+        [self canUseShortcut] && vulti_ios_can_step_photo(_blood.handle, right)) {
+        [_blood post:right ? PhotoRight : PhotoLeft bytes:nil];
+        return;
+    }
+    [super pressesBegan:presses withEvent:event];
 }
 
 // Defer delivery until after any in-flight frame. A covered view

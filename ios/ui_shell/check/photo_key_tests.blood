@@ -1,0 +1,79 @@
+namespace app
+
+// A recording surface stands in for the frame hit test exercised against
+// the real Blood scene by pinch.sh. Messages and slot changes are shared.
+@derive(Copy, Eq) enum PictureMsg { Step { forth: bool, origin: Option<(u64, u64)> } }
+@derive(Copy, Eq) enum Page { Gallery { id: u64, at: u64 } }
+@derive(Copy) struct PreviewZoom { armed: bool = false, scale: f32 = 1.0 }
+struct Pictures { zoom: PreviewZoom = PreviewZoom {} }
+struct Stream { last: Option<u64> = .None }
+struct OS {}
+fn OS.phone(_o: OS) -> bool { true }
+struct Words { os: OS = OS {} }
+fn App.gallery(_s: App) -> Vec<u64> { [0, 1] }
+fn gallery_zoom(z: PreviewZoom, _image: u64) -> PreviewZoom { z }
+fn gallery_bounds(s: App, scene: Scene) -> Option<(u64, u64)> {
+    let .Items { sheet: .Gallery { at, .. } } = s.sheet else { return .None }
+    if s.asked_over() || s.menu != 0 || scene.visible_sheet != s.sheet_no || scene.visible_slot != at { return .None }
+    .Some((1, 1))
+}
+fn want_gallery(mut s: App, at: u64) { s.requests.push(at) }
+
+test "solo arrows navigate only from a rendered slot and stop at each end" {
+    let d = Phone {}
+    assert phone_photo_slot(d, true).is_none()
+    d.front.s.sheet = .Items { sheet: .Gallery { id: 3, at: 0 } }
+    assert !phone_find_ready(d)
+    phone_step_photo(mut d, true, [1])
+    phone_step_photo(mut d, false, [])
+    assert d.front.s.requests.is_empty()
+    phone_step_photo(mut d, true, [])
+    assert d.front.said && d.front.s.requests == [1]
+    phone_step_photo(mut d, false, [])
+    assert d.front.s.requests == [1]
+    d.view.window.visible_slot = 1
+    phone_step_photo(mut d, true, [])
+    assert d.front.s.requests == [1]
+    phone_step_photo(mut d, false, [])
+    assert d.front.s.requests == [1, 0]
+}
+
+test "stale sheet, pinch, typing and native overlay consume no arrow" {
+    for n in 0..14 {
+        let d = Phone {}
+        d.front.s.sheet = .Items { sheet: .Gallery { id: 3, at: 0 } }
+        assert phone_photo_slot(d, true) == .Some(0)
+        match n {
+            0 => d.front.s.sheet_no = 2,
+            1 => d.front.s.sheet = .None,
+            2 => d.front.s.sheet_no = 0,
+            3 => d.front.s.items.pictures.zoom.armed = true,
+            4 => d.front.s.items.pictures.zoom.scale = 2.0,
+            5 => d.pinch.last = .Some(1),
+            6 => d.front.s.alert = true,
+            7 => d.view.ime = 1,
+            8 => d.front.s.panel = true,
+            9 => d.front.background = .Waiting,
+            10 => d.front.s.screen = .Locked,
+            11 => d.front.s.menu = 1,
+            12 => d.view.window.press = .Some(1),
+            _ => d.front.sized = true
+        }
+        phone_step_photo(mut d, true, [])
+        assert !d.front.said && d.front.s.requests.is_empty()
+    }
+}
+
+test "native photo validation declines a missing or busy view and a replaced sheet" {
+    assert !phone_can_step_photo(0, true)
+    let d = Phone {}
+    d.front.s.sheet = .Items { sheet: .Gallery { id: 3, at: 0 } }
+    let h = std.hot.box_new<Phone>(move d)
+    assert phone_can_step_photo(h, true) && !phone_can_step_photo(h, false)
+    std.hot.with_box_mut<Phone, ()>(h, |mut p: Phone| {
+        assert !phone_can_step_photo(h, true)
+        p.front.s.sheet_no = 2
+    })
+    assert !phone_can_step_photo(h, true)
+    std.hot.box_drop<Phone>(h)
+}

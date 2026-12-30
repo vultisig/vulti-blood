@@ -113,6 +113,7 @@ typedef NSString *NSAttributedStringKey;
 - (void)setObject:(V)o forKeyedSubscript:(K)k;
 @end
 @interface NSSet<__covariant T> : NSObject
+@property(readonly) NSUInteger count;
 @property(readonly) T anyObject;
 - (BOOL)containsObject:(T)o;
 @end
