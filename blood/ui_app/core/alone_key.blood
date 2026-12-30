@@ -84,8 +84,7 @@ pub fn Stored.backed_up(mut s: Stored, mark: app.backup.Mark) needs { app.device
     s.put_mark(mark)
     if !s.decoy && s.decoy_slot != 0 && s.picture_only() {
         // One that does not read takes nothing from the vault: its own backup was saved.
-        let held: Option<Stored> = try { load(s.decoy_slot, s.name)? } catch { app.call.Fault { .. } => .None }
-        if move held is .Some(h) {
+        if move held_decoy(s) is .Some(h) {
             let d = move h
             defer d.end_keeping_slot()
             d.decoy = true

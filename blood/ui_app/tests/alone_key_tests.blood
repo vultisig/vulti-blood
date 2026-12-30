@@ -677,11 +677,14 @@ fn t15() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.ca
         defer l.end()
         let o = opened(NAME, l.picture, T0 + 30)?
         defer o.end()
+        o.stored.backed_up(app.backup.Mark { at: T0 + 30, newest: T0, count: 2 })?
         app.device.Disk.remove("slots/${std.text.from_utf8_slice(app.call.plain(256, |mut out| mac.slots.vb_mac_vault_slot_tag(o.stored.decoy_slot, mut out))?) ?? ""}")
         let v = app.stored.vault_from(app.stored.blob_of_vault(o.stored.vault)?)?
         defer app.call.end(v)
         let x = app.stored.decoy_of(o.stored, v)?
         defer x.end_keeping_vault()
         assert x.decoy && x.picture_only() && x.boxes()? == o.stored.boxes()?
+        // Nor does it owe a first backup alone.
+        assert !x.owes_backup() && app.backup.kept(x).mark is .Some(m) && m.at == T0 + 30
     }
 }
