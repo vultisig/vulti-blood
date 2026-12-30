@@ -12,7 +12,7 @@
      /// A network's join code (`WifiQRSheet`).
 @@ -74,2 +75,4 @@
      OpenFile
-+    PreviewTurn { key: str, forward: bool, arrow: bool }
++    PreviewTurn { key: str, forward: bool, arrow: bool, edge: bool = false }
 +    PreviewRetry { key: str }
      Export
 @@ -317,2 +320,3 @@
@@ -23,7 +23,7 @@
          .EditFile => app.edit_file(mut s),
 -        .OpenFile => app.look_file(mut s),
 +        .OpenFile => app.phone_file(mut s),
-+        .PreviewTurn { key, forward, arrow } => app.preview_turn(mut s, key, forward, arrow),
++        .PreviewTurn { key, forward, arrow, edge } => app.preview_turn(mut s, key, forward, arrow, edge),
 +        .PreviewRetry { key } => app.preview_retry(mut s, key),
          .Export => app.export_file(mut s),
 @@ -648,2 +654,3 @@

@@ -42,7 +42,7 @@ const GET: u64 = 1
 const PLAIN: u64 = 2
 @derive(Copy, Eq) enum Screen { Locked, Unlocked, Setup }
 @derive(Copy, Eq) enum Sheet { None, Form }
-@derive(Copy, Eq) enum ItemMsg { Gallery { at: u64 }, Step { forth: bool, origin: Option<(u64, u64)> }, FileHop { revision: u64 }, NoSearch, PreviewTurn { forward: bool }, PreviewRetry { key: u64 }, PasteCode, TakePhoto, Shutter, StartItemCamera { owner: u64 }, ItemShutter { owner: u64 } }
+@derive(Copy, Eq) enum ItemMsg { Gallery { at: u64 }, Step { forth: bool, origin: Option<(u64, u64)> }, FileHop { revision: u64 }, NoSearch, PreviewTurn { forward: bool, arrow: bool = false }, PreviewRetry { key: u64 }, PasteCode, TakePhoto, Shutter, StartItemCamera { owner: u64 }, ItemShutter { owner: u64 } }
 @derive(Copy, Eq) enum Presence { Visible, Hidden, Deferred }
 @derive(Copy, Eq) enum Msg { Escape, Cancel, PhonePaste, RowMenuFocus { n: u64 }, Items { msg: ItemMsg } }
 struct Field { value: str = "" }
@@ -117,6 +117,18 @@ test "Scan Paste is consumed locally and a hidden screen cannot ask for a photo"
     f.presence = .Visible
     let c = heard(mut f, .Items { msg: .Shutter }, ui.Cmds<Msg> {})
     assert c.actions == [Msg.Items { msg: .Shutter }]
+}
+
+test "PDF keyboard actions wait until touch and typing release the view" {
+    let f = Front {}
+    let turn = Msg.Items { msg: .PreviewTurn { forward: true, arrow: true } }
+    f.finger = .Some(1)
+    assert heard(mut f, turn.clone(), ui.Cmds<Msg> {}).actions.is_empty()
+    f.finger = .None
+    f.s.items.typing = .Some(1)
+    assert heard(mut f, turn.clone(), ui.Cmds<Msg> {}).actions.is_empty()
+    f.s.items.typing = .None
+    assert heard(mut f, turn.clone(), ui.Cmds<Msg> {}).actions == [turn]
 }
 
 test "a covered preview cannot change pages or dismiss Paste" {

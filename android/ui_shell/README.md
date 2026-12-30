@@ -206,11 +206,14 @@ the previous page again. It stays unavailable during a pending turn.
 After an image or PDF page fails, Try again requests that same page
 with a fresh identifier. It is unavailable during a read, decode or upload.
 Turning a page releases the previous image and resets zoom.
-On a PDF at its original scale, Left and Right on a hardware keyboard
-follow Back and Next. They leave text previews and zoomed images alone.
+On a PDF at its original scale, Left and Page Up follow Back. Right
+and Page Down follow Next. Keyboard Home and End jump to the first and
+last pages once the page count is known. Android's system Home button
+keeps its usual behavior. These keys leave text previews, active editors
+and zoomed images alone.
 A key already bound by the last frame also checks the current zoom before
 turning the page. On device, check both ends of a multipage PDF and try
-the arrows while the page loads, immediately after zooming and with an
+the keys while the page loads, immediately after zooming and with an
 alert open. The visible Back and Next buttons still work while zoomed.
 A two-finger pinch zooms the existing image
 up to 6×. Drag with both fingers to pan and pinch back to fit. The

@@ -16,6 +16,7 @@ struct Contents { entries: Vec<Entry> }
 struct Open { live: bool = true, contents: Contents }
 fn Open.there(o: Open) -> bool { o.live }
 struct Items {
+    typing: Option<u64> = .None
     eye: Eye = Eye {}
     rows: Rows = Rows {}
     preview: PhonePreview = PhonePreview {}
@@ -226,7 +227,7 @@ test "a fresh two-finger gesture inside the image is required" {
 
 @derive(Copy, Eq) enum Presence { Visible, Away }
 enum Msg { Unused, Items { msg: ItemMsg } }
-enum ItemMsg { PreviewTurn { key: str, forward: bool, arrow: bool } }
+enum ItemMsg { PreviewTurn { key: str, forward: bool, arrow: bool, edge: bool = false } }
 struct Rows { menu: Option<u64> = .None }
 struct Eye {}
 fn Eye.sheet(e: Eye) -> Option<u64> { .None }
@@ -542,9 +543,9 @@ fn preview_keyboard(s: App, mut v: ui.View<Msg>) {
 }
 
 fn preview_message(mut s: App, move message: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
-    if message is .Items { msg: .PreviewTurn { key, forward, arrow } } {
+    if message is .Items { msg: .PreviewTurn { key, forward, arrow, edge } } {
         s.sent += 1
-        preview_turn(mut s, key, forward, arrow)
+        preview_turn(mut s, key, forward, arrow, edge)
     }
     move c
 }
@@ -752,4 +753,39 @@ test "retry requires a current visible failed sheet with no upload" {
     close_preview(mut s)
     preview_retry(mut s, key)
     assert s.last_job == 1 && s.sheet == .None
+}
+
+test "Android PDF navigation keys move one page or directly to an endpoint" {
+    for (symbol, code, expected) in [(63273i32, 122i32, 0u64), (63275, 123, 11), (63276, 92, 3), (63277, 93, 5)] {
+        let s = model("sample.pdf")
+        phone_file(mut s)
+        let key = s.items.preview.key.clone()
+        s.items.preview.part = 4
+        preview_read(mut s, key.clone(), [1])
+        preview_pages(mut s, key, 12)
+        s.items.pictures.have = [Shown { key: key.clone(), id: 5 }]
+        let scene = ui.Scene.open<Msg>(64, 320.0, 400.0)
+        let host = ui.FakeShell {}
+        let ev = ui.engine.HostEvent { kind: ui.engine.EV_KEY, mods: 0, a: symbol, b: code, t_ns: 1 }
+        for i in 0..6 {
+            s.items.typing = if i == 0 { .Some(1) } else { .None }
+            s.items.preview.zoom.scale = if i == 1 { 2.0 } else { 1.0 }
+            s.window = i != 2
+            s.covered = i == 3
+            s.items.preview.kind = if i == 4 { .Text } else { .Pdf }
+            scene.invalidate()
+            let _ = scene.step_with(s, mut host, ui.OutlineText {}, preview_keyboard)
+            for mods in [1u32, 2, 4, 8] {
+                ui.android.route_text_with(mut scene, mut s, ui.engine.HostEvent { mods, ..ev }, [], preview_keyboard, preview_message)
+            }
+            assert s.sent == 0 && s.items.preview.part == 4
+            ui.android.route_text_with(mut scene, mut s, ev, [], preview_keyboard, preview_message)
+            if i < 5 { assert s.sent == 0 }
+        }
+        assert s.sent == 1 && s.items.preview.part == expected
+        let current = s.items.preview.key.clone()
+        assert current != key
+        preview_turn(mut s, key, true, true, true)
+        assert s.items.preview.key == current && s.items.preview.part == expected
+    }
 }

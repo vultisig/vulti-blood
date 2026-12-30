@@ -112,12 +112,20 @@ fn preview_navigation(s: App) -> (bool, bool) {
     (p.part > 0 && (ready || failed), ready && p.more)
 }
 
-fn preview_turn(mut s: App, key: str, forward: bool, arrow: bool = false) {
+fn preview_turn(mut s: App, key: str, forward: bool, arrow: bool = false, edge: bool = false) {
     // A pinch can change the scale after the key was bound but before
     // the next frame. Footer taps still turn a zoomed page.
     if key != s.items.preview.key || (arrow && !preview_arrows(s)) { return }
     let (back, next) = preview_navigation(s)
     let part = s.items.preview.part
+    if edge {
+        // A failed later page may allow Back without a trusted page count.
+        let pages = s.items.preview.pages
+        if !arrow || pages == 0 || part >= pages || !preview_ready(s) { return }
+        if forward && next && part + 1 < pages { request_preview(mut s, pages - 1) }
+        else if !forward && back { request_preview(mut s, 0) }
+        return
+    }
     if forward && next { request_preview(mut s, part + 1) }
     else if !forward && back { request_preview(mut s, part - 1) }
 }
@@ -223,15 +231,22 @@ fn preview_button_size(wide: f32, measured: f32, line: f32) -> (f32, f32) {
 // Like the photo gallery, while this PDF alone has the keyboard.
 // Text previews keep their selection and cursor keys.
 fn preview_arrows(s: App) -> bool {
-    s.items.preview.kind == .Pdf && s.items.preview.zoom.scale == 1.0 && s.window && s.screen == .Unlocked &&
+    s.items.typing.is_none() && s.items.preview.kind == .Pdf && s.items.preview.zoom.scale == 1.0 && s.window && s.screen == .Unlocked &&
         !s.asked_over() && s.menu == 0 && s.items.rows.menu.is_none() && s.items.eye.sheet().is_none()
 }
 
 fn preview_keys(s: App, mut v: ui.View<Msg>, back: bool, next: bool) {
     if !preview_arrows(s) { return }
     let p = s.items.preview
-    if back { v.key(.Left, ui.Mods {}, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: false, arrow: true } }) }
-    if next { v.key(.Right, ui.Mods {}, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: true, arrow: true } }) }
+    for forward in [false, true] {
+        if (forward && !next) || (!forward && !back) { continue }
+        let turn = Msg.Items { msg: .PreviewTurn { key: p.key.clone(), forward, arrow: true } }
+        v.key(if forward { .Right } else { .Left }, ui.Mods {}, turn.clone())
+        v.key(if forward { .PageDown } else { .PageUp }, ui.Mods {}, move turn)
+        if p.pages > 0 && preview_ready(s) {
+            v.key(if forward { .End } else { .Home }, ui.Mods {}, .Items { msg: .PreviewTurn { key: p.key.clone(), forward, arrow: true, edge: true } })
+        }
+    }
 }
 
 // A missing texture can also mean an upload is pending. Retry only

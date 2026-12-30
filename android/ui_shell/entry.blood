@@ -703,7 +703,8 @@ fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
         if f.paste is .Some(p) { f.paste = .Some(PasteOffer { chosen: true, ..p }) }
         return move c
     }
-    if (m is .RowMenuFocus { .. } || m is .Items { msg: .FileHop { .. } }) &&
+    if (m is .RowMenuFocus { .. } || m is .Items { msg: .FileHop { .. } } ||
+        m is .Items { msg: .PreviewTurn { arrow: true, .. } }) &&
         (f.presence != .Visible || f.paste.is_some() || f.finger.is_some() || f.s.items.typing.is_some()) { return move c }
     // A tile or gallery slot can remain current under another layer or
     // while the activity is away. Check before dismissing Paste.
