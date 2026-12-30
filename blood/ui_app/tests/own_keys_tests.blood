@@ -7,9 +7,10 @@ fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
 fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
 
 /// What the keychain says next, one after another and the last for good; and how it was asked.
-struct Chain { says: Vec<app.device.Loaded> = [], asked: Vec<bool> = [] }
+struct Chain { says: Vec<app.device.Loaded> = [], asked: Vec<bool> = [], wanted: u64 = 0 }
 layer Soon(c: std.sync.Shared<std.sync.Mutex<Chain>>, soft: std.sync.Shared<std.sync.Mutex<app.device.Soft>>): app.device.Keys {
     fn begin(vault_here: bool) -> app.device.Loaded { c.with_mutex { mut x => x.asked.push(vault_here); let one = if x.says.is_empty() { app.device.Loaded.Ready } else { x.says[0].clone() }; if x.says.len() > 1 { x.says = x.says[1..].to_vec() }; one } }
+    fn wanted() { c.with_mutex { mut x => x.wanted += 1 } }
     fn person(reason: str) -> bool { provide { app.device.Guarded(soft) } { app.device.Keys.person(reason) } }
     fn ecdh(peer: [u8], mut out: [u8]) -> bool { provide { app.device.Guarded(soft) } { app.device.Keys.ecdh(peer, mut out) } }
     fn identity() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.identity() } }
@@ -36,7 +37,9 @@ test "a locked keychain is asked again after two seconds, what needs a key waits
             assert s.screen == .Locked
             s.todo.push(.Generate)
             for _ in 0..3 { app.work(mut s) }
-            assert chain.with_mutex { mut c => c.asked.len() } == 1 && s.own.wait && !s.generated && s.own.trouble.is_empty() && s.waits() && s.polls()
+            assert chain.with_mutex { mut c => c.asked.len() } == 1 && s.own.wait && !s.generated && s.own.trouble.is_empty() && s.waits()
+            // Looked at with the clock, not with every frame: the keychain's own question may stand open for minutes.
+            assert !s.has_todo() && !s.polls()
         }
         provide { app.device.Fixed(T0 + 1), app.Inline(b.waiting) } { app.work(mut s) }
         assert chain.with_mutex { mut c => c.asked.len() } == 1
@@ -45,6 +48,28 @@ test "a locked keychain is asked again after two seconds, what needs a key waits
         assert chain.with_mutex { mut c => c.asked.clone() } == [false, false, false]
         assert !s.own.wait && s.generated && s.own.trouble.is_empty() && !s.own.software && s.todo.is_empty() && !s.polls()
         provide { app.device.Fixed(T0 + 5), app.Inline(b.waiting) } { s.end_app() }
+    }
+}
+
+test "what is pressed while a keychain is locked asks it again at once, and once" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let chain = std.sync.Shared.new_mutex<Chain>(Chain { says: [.Unavailable { status: -25308 }, .Unavailable { status: -25308 }, .Ready] })
+    defer std.sync.Shared.release_mutex<Chain>(move chain)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), Soon(chain, b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+        let s = app.App.new(app.words.Words.english())
+        provide { app.device.Fixed(T0), app.Inline(b.waiting) } {
+            s.load()
+            for _ in 0..3 { app.work(mut s) }
+            assert chain.with_mutex { mut c => c.asked.len() } == 1 && !s.has_todo()
+            s.todo.push(.Generate)
+            assert s.has_todo() && s.polls()
+            for _ in 0..3 { app.work(mut s) }
+            assert chain.with_mutex { mut c => c.asked.len() == 2 && c.wanted == 1 } && !s.generated && !s.has_todo() && !s.polls()
+        }
+        provide { app.device.Fixed(T0 + 2), app.Inline(b.waiting) } { app.work(mut s); app.work(mut s) }
+        assert chain.with_mutex { mut c => c.asked.len() == 3 && c.wanted == 1 } && s.generated && s.todo.is_empty()
+        provide { app.device.Fixed(T0 + 3), app.Inline(b.waiting) } { s.end_app() }
     }
 }
 
