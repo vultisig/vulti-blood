@@ -117,6 +117,8 @@ fn qr_with_tailcat_(qr: [u8], vault_name: [u8], tailcat: [u8], mut out: [u8]) ->
 /// u8 0, the code, the vault's name, the tailcat address or an empty text.
 @export("vb_mac_split_qr")
 pub fn vb_mac_split_qr(scanned: [u8], mut out: [u8]) -> i32 {
+    // A code without a vault's name, as a phone offers its watch: `split_qr_route` refuses it for the same reason. No copy is made to be wiped.
+    if std.bytes.find_byte(scanned, 0, scanned.len(), '.') == scanned.len() && std.bytes.is_valid_utf8(scanned) { return of_vaults(vaults.cryp.Error.Malformed, mut out) }
     let .Some(t) = text(scanned) else { return NONE }
     defer std.text.zeroize(mut t)
     match move try vaults.split_qr_route(t) {
@@ -623,7 +625,8 @@ fn put_identity(ec: key_shares.c256.Public, pq: vault.pqid.PqPublic, mut to: [u8
 /// SECRET: 32 random bytes.
 @export("vb_mac_new_pq_identity_seed")
 pub fn vb_mac_new_pq_identity_seed(mut out: [u8]) -> i32 {
-    defer unlock.cover_stack()
+    // 32 bytes drawn, held and copied, 880 bytes deep with this call's own frame; each copy is wiped where it was, so this is for what a compiler spills.
+    defer mac.wire.cover_little()
     provide { key_shares.System } { new_pq_identity_seed_(mut out) }
 }
 

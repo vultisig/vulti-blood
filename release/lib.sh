@@ -1,0 +1,85 @@
+# release/lib.sh: sourced by every build and packaging script. It gives them
+#   the version and build number          release/version   VB_VERSION VB_BUILD
+#   the compiler, toolkit and tool pins   release/pins      VB_PIN_<NAME>
+#   the build switch                      VB_KIND=test (default) | release
+#   what an app is called                 from the environment in a release build, with no default
+# A release build is for people. It stops, with a message that names what is missing, when
+#   an identifier, team or name is not set, or is a lab's, or is the released app's (decision 73: separate apps);
+#   the checkout is not clean, or the compiler is not the pinned one.
+# It never signs for distribution, notarizes or uploads: those are the owner's steps (reports/production/release-steps.md).
+#
+#   vb_root=<the checkout>; . "$vb_root/release/lib.sh"
+#   vb_release && ...            true in a release build
+#   vb_id VULTI_BUNDLE_ID org.vulti.blood.screens     the value: the environment's, or in a test build the lab's
+#   vb_epoch                     SOURCE_DATE_EPOCH: the commit's time, so that the same commit gives the same bytes
+: "${vb_root:?the caller sets vb_root to the checkout before it reads release/lib.sh}"
+vb_die() { echo "release: $*" >&2; exit 64; }
+vb_read() { # FILE PREFIX: NAME=value lines alone; nothing is run
+    while IFS= read -r l; do
+        case $l in [A-Z]*=*) n=${l%%=*} v=${l#*=}
+            case $n in *[!A-Z0-9_]*) vb_die "$1: bad name $n" ;; esac
+            case $v in *[!A-Za-z0-9._:/+-]*) vb_die "$1: bad value for $n" ;; esac
+            eval "$2$n=\$v" ;;
+        esac
+    done < "$1"
+}
+vb_read "$vb_root/release/version" VB_
+vb_read "$vb_root/release/pins" VB_PIN_
+case $VB_VERSION in [1-9][0-9].[0-9]|[1-9][0-9].[1-9][0-9]) ;; *) vb_die "release/version: VERSION is $VB_VERSION, not year.release" ;; esac
+case $VB_BUILD in ''|0*|*[!0-9]*) vb_die "release/version: BUILD is $VB_BUILD, not a whole number from 1" ;; esac
+VB_KIND=${VB_KIND:-test}
+case $VB_KIND in test|release) ;; *) vb_die "VB_KIND is $VB_KIND: test or release" ;; esac
+export VB_KIND VB_VERSION VB_BUILD
+vb_release() { [ "$VB_KIND" = release ]; }
+
+# Names a release build may not carry: the labs' and the released app's.
+# REPLACES_RELEASED=yes, set by the owner alone (decision 74): this build takes the released app's place, so the released app's names are the ones
+# wanted and are let through. Without it they are refused (decision 73: separate apps). A lab's name is refused always.
+vb_replaces() { [ "${REPLACES_RELEASED:-}" = yes ]; }
+# VULTI_REVIEWED=yes, set by the owner alone, after a cryptographer's sign-off: the words "an experiment, for test vaults" leave a release build's
+# package texts. Without it they stay.
+vb_reviewed() { vb_release && [ "${VULTI_REVIEWED:-}" = yes ]; }
+vb_lab() { # VALUE: true if it is a lab's or (unless this build replaces it) the released app's
+    case $1 in
+        *[Ss]creens*|*.lab|*.lab.*|*[Pp]review*|*.probe*|*.test|*.test.*|*ondevice*|*restoremac*|*243DQ8379V*) return 0 ;;
+    esac
+    ! vb_replaces || return 1
+    case $1 in
+        org.vulti.app|org.vulti.app.*|org.vulti.mac|org.vulti.mac.*|group.org.vulti.app.*|*.org.vulti.shared|com.vulti.app|com.vulti.host|vulti@vulti.app|vulti|Vulti|org.vulti.desktop*) return 0 ;;
+        lpoabbcehnneneflmhfkmfahdhieedgm|cdjidhmjomifpbpcpkfaafcplpjeffge|6[fF]3[bB]1[dD]2[eE]-*) return 0 ;;
+    esac
+    return 1
+}
+vb_id() { # NAME LAB-VALUE [what it is]
+    eval "v=\${$1:-}"
+    if vb_release; then
+        [ -n "$v" ] || vb_die "$1 is not set${3:+ ($3)}. A release build takes every name from the environment: release/README.md"
+        vb_lab "$v" && vb_die "$1=$v is a lab's name or the released app's; a release build has its own (decision 73), or says REPLACES_RELEASED=yes (decision 74)"
+    else
+        [ -n "$v" ] || v=$2
+    fi
+    printf '%s\n' "$v"
+}
+# vb_name KEY: a name an installed app is found by (NAME ID SHARED SAFARI ACCOUNTS HOST TEAM PHONE_ID …), for this kind of build. The release names are
+# the constants of blood/ui_app/core/own_name.blood; a test build gets trial names derived from them. release/names.py is the one function; ask it.
+vb_name() { python3 "$vb_root/release/names.py" --say "$1" || exit 64; }
+# The same commit, the same time in every file a package holds.
+vb_epoch() { git -C "$vb_root" log -1 --format=%ct "${VB_REV:-HEAD}"; }
+# A release build is of a commit, not of what lies in the folder.
+vb_clean() {
+    vb_release || return 0
+    [ -z "${VB_GATE:-}" ] || return 0     # release/gate.sh: a check of the switch, not a build for anyone
+    [ -z "$(git -C "$vb_root" status --porcelain)" ] || vb_die "the checkout has changes; a release build is of a commit"
+}
+# The compiler on the path is the pinned one: by version always, by SHA-256 where the pin has one for this machine.
+vb_compiler() {
+    b=$(command -v blood) || vb_die "no blood on the path; release/tools.sh blood makes the pinned one"
+    said=$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 "$b" --version)
+    case $said in "blood $VB_PIN_BLOOD "*) ;; *)
+        if vb_release && [ -z "${VB_REHEARSAL:-}" ]; then vb_die "$b is '$said'; the pin is $VB_PIN_BLOOD (release/pins)"; fi
+        echo "release: $b is '$said', the pin is $VB_PIN_BLOOD: a test build only" >&2 ;;
+    esac
+    if vb_release && [ -z "${VB_REHEARSAL:-}" ] && [ "$(uname -sm)" = "Linux x86_64" ] && [ -n "${VB_PIN_BLOOD_COMPILER_SHA256:-}" ]; then
+        [ "$(sha256sum < "$(readlink -f "$b")" | cut -c1-64)" = "$VB_PIN_BLOOD_COMPILER_SHA256" ] || vb_die "$b is not the pinned compiler's bytes (release/pins)"
+    fi
+}

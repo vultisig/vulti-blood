@@ -1,0 +1,189 @@
+namespace app.places_tests
+
+test "orbit store hands off two disposable vaults, keeping open panels pinned" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        two() { own, group => provide { app.device.Guarded(b.keys), app.host.Quiet } {
+            let codes: Vec<u64> = []
+            for (n,name,host) in [("0","blood test one","red.example"),("1","blood test two","teal.example")] {
+                provide { app.places.Two("$own/homes/$n","$group/homes/$n") } {
+                    let f = app.stored.find(name)?
+                    let a = app.keys.alone(name, f.slot, f.decoy_slot, 1766700000)?
+                    let phrase = "test phrase nine lamps $n"
+                    let code = app.keys.open_code(a.seal_code(phrase)?,phrase)?
+                    codes.push(code)
+                    let made = a.commit(1766700000)?
+                    a.end()
+                    made.end()
+                    let o = app.core_tests.opens(name,code)?
+                    o.save(app.core_tests.login(host,"local-test","disposable","",1766700005)?,1766700006)?
+                    o.end()
+                    assert app.device.Disk.write("main/inbox/test",std.bytes.of_str(n))
+                }
+            }
+            let (red,teal) = (codes[0],codes[1])
+            defer app.call.end(red)
+            defer app.call.end(teal)
+            let h = app.places.select_home(own,group) ?? { assert false; return }
+            let panel = app.places.select_home("",group) ?? { assert false; return }
+            assert panel.plan_switch().is_none()
+            for i in [1u64,0u64,1u64] {
+                let change = h.plan_switch() ?? { assert false; return }
+                h = change.commit_locked() ?? { assert false; return }
+                let from_disk = app.places.select_home(own,group) ?? { assert false; return }
+                let extension = app.places.select_home("",group) ?? { assert false; return }
+                provide { app.places.Selected(from_disk) } {
+                    let name = if i == 0 { "blood test one" } else { "blood test two" }
+                    let host = if i == 0 { "red.example" } else { "teal.example" }
+                    let o = app.core_tests.opens(name,codes[i])?
+                    assert !o.stored.decoy && o.contents.entries.len() == 1 && o.contents.entries[0].host == host
+                    o.end()
+                }
+                provide { app.places.Selected(extension) } {
+                    assert app.device.Disk.read("main/inbox/test") == .Some(std.bytes.of_str("$i"))
+                }
+                provide { app.places.Selected(panel.clone()) } {
+                    assert app.device.Disk.read("main/inbox/test") == .Some(b"0".to_vec())
+                }
+            }
+        } }?
+    } }
+}
+
+test "orbit store refuses partial setup, a live hold, simultaneous changes and a recycled slot" {
+    provide { std.sys.Host, std.os.Libc } {
+        two() { own, group =>
+            let flat = app.places.select_home(own,group) ?? { assert false; return }
+            assert flat.plan_switch().is_none()
+            for n in ["0","1"] {
+                std.sys.Fs.make_dir_all("$own/homes/$n/slots")?
+                std.sys.Fs.make_dir_all("$group/homes/$n")?
+                std.sys.Fs.write("$group/homes/$n/vault.bin",std.bytes.of_str(n))?
+            }
+            let first = app.places.select_home(own,group) ?? { assert false; return }
+            // Begun and with nothing in it; being removed; held by an extension.
+            for (edge, says) in [("$group/homes/1/new", ""), ("$group/homes/1/removing", "id-1"), ("$group/homes/holds/extension", "")] {
+                let plan = first.plan_switch() ?? { assert false; return }
+                std.sys.Fs.make_dir_all("$group/homes/holds")?
+                std.sys.Fs.write(edge,std.bytes.of_str(says))?
+                if edge.ends_with("new") { std.sys.Fs.write("$group/homes/1/vault.bin",b"")? }
+                if edge.ends_with("removing") { std.sys.Fs.write("$group/homes/removing",b"1 id-1")? }
+                assert plan.commit_locked().is_none()
+                assert !there("$group/front")
+                std.sys.Fs.remove(edge)?
+                if edge.ends_with("new") { std.sys.Fs.write("$group/homes/1/vault.bin",b"1")? }
+                if edge.ends_with("removing") { std.sys.Fs.remove("$group/homes/removing")? }
+            }
+            let next = first.plan_switch() ?? { assert false; return }
+            let old = first.plan_switch() ?? { assert false; return }
+            let second = next.commit_locked() ?? { assert false; return }
+            assert old.commit_locked().is_none()
+            let plan = second.plan_switch() ?? { assert false; return }
+            std.sys.Fs.rename("$group/homes/0","$group/retired")?
+            std.sys.Fs.make_dir_all("$group/homes/0")?
+            std.sys.Fs.write("$group/homes/0/vault.bin",b"replacement")?
+            assert plan.commit_locked().is_none()
+            assert std.sys.Fs.read_text("$group/front")? == "1"
+        }?
+    }
+}
+
+test "orbit store stages creation and cancellation, reopens each vault and pins AutoFill" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        two() { own, group => provide { app.device.Guarded(b.keys), app.host.Quiet } {
+            let base = app.places.select_home(own,group) ?? { assert false; return }
+            let routes = std.sync.Shared.new_mutex<app.places.Mount>(app.places.Mount { active: base })
+            defer std.sync.Shared.release_mutex<app.places.Mount>(move routes)
+            provide { app.places.Mounted(routes) } {
+                let codes: Vec<u64> = []
+                for (n,name,host) in [("0","first orbit test","one.example"),("1","other orbit test","two.example")] {
+                    if n == "1" {
+                        assert app.device.Disk.vaults(.Begin { colour: 1 }).is_none()
+                        assert app.device.Disk.vaults(.Begin { colour: 2 }) == .Some(app.device.VaultInfo { active: 2, pending: true })
+                        assert !app.stored.has_main()
+                        assert app.device.Disk.vaults(.Switch).is_none() && app.device.Disk.vaults(.Finish).is_none()
+                        assert app.device.Disk.vaults(.Cancel) == .Some(app.device.VaultInfo { active: 1 })
+                        assert app.stored.has_main()
+                        assert app.device.Disk.vaults(.Begin { colour: 4 }) == .Some(app.device.VaultInfo { active: 4, pending: true })
+                        assert !app.stored.has_main()
+                        assert app.device.Disk.read("quick.bin").is_none()
+                    }
+                    let f = app.stored.find(name)?
+                    let a = app.keys.alone(name,f.slot,f.decoy_slot,1766700000)?
+                    let phrase = "test phrase nine lamps $n"
+                    let code = app.keys.open_code(a.seal_code(phrase)?,phrase)?
+                    codes.push(code)
+                    let made = a.commit(1766700000)?
+                    a.end()
+                    made.end()
+                    let o = app.core_tests.opens(name,code)?
+                    o.save(app.core_tests.login(host,"local-test","disposable","",1766700005)?,1766700006)?
+                    o.end()
+                    assert app.device.Disk.write("main/inbox/test",std.bytes.of_str(n))
+                    assert app.device.Disk.write("quick.bin",std.bytes.of_str(n))
+                }
+                let (red,violet) = (codes[0],codes[1])
+                defer app.call.end(red)
+                defer app.call.end(violet)
+                let panel = app.places.select_home("",group) ?? { assert false; return }
+                assert panel.suffix == "" && !there("$group/active-vault")
+                assert app.device.Disk.vaults(.Finish) == .Some(app.device.VaultInfo { active: 4, other: 1 })
+                assert app.device.Disk.vaults(.Begin { colour: 6 }).is_none()
+                for i in [1u64,0u64,1u64,0u64] {
+                    let h = app.places.select_home(own,group) ?? { assert false; return }
+                    let ext = app.places.select_home("",group) ?? { assert false; return }
+                    provide { app.places.Selected(h) } {
+                        let name = if i == 0 { "first orbit test" } else { "other orbit test" }
+                        let host = if i == 0 { "one.example" } else { "two.example" }
+                        let o = app.core_tests.opens(name,codes[i])?
+                        assert o.contents.entries.len() == 1 && o.contents.entries[0].host == host
+                        o.end()
+                    }
+                    provide { app.places.Selected(ext) } {
+                        assert app.device.Disk.read("quick.bin") == .Some(std.bytes.of_str("$i"))
+                        assert app.device.Disk.read("main/inbox/test") == .Some(std.bytes.of_str("$i"))
+                    }
+                    provide { app.places.Selected(panel.clone()) } {
+                        assert app.device.Disk.read("quick.bin") == .Some(b"0".to_vec())
+                    }
+                    assert app.device.Disk.vaults(.Switch).is_some()
+                }
+            }
+        } }?
+    } }
+}
+
+test "orbit store pins checked slot operations across a native session change and cancellation" {
+    provide { std.sys.Host, std.os.Libc } { provide { ui_shell.times.Times.Plain } {
+        two() { own, group =>
+            std.sys.Fs.make_dir_all("$own/slots")?
+            std.sys.Fs.make_dir_all(group)?
+            std.sys.Fs.write("$group/vault.bin", b"original")?
+            let first = app.places.select_home(own, group) ?? { assert false; return }
+            let old = std.sync.Shared.new_mutex<app.places.Mount>(app.places.Mount { active: first })
+            defer std.sync.Shared.release_mutex<app.places.Mount>(move old)
+            provide { app.places.Mounted(old) } {
+                assert app.device.Disk.write("slots/one", [1])
+                assert app.device.Disk.checked_read("slots/one") == .Some(.Some([1u8]))
+            }
+            let next = app.places.mounted_state(old)
+            assert next.route(.Begin { colour: 2 }) == .Some(app.device.VaultInfo { active: 2, pending: true })
+            let fresh = std.sync.Shared.new_mutex<app.places.Mount>(next.clone())
+            defer std.sync.Shared.release_mutex<app.places.Mount>(move fresh)
+            provide { app.places.Mounted(fresh) } {
+                assert app.device.Disk.checked_read("slots/one") == .Some(.None)
+                assert app.device.Disk.checked_remove("slots/one") == .Some(false)
+                assert app.device.Disk.checked_read("main/active-vault").is_none()
+                assert app.device.Disk.checked_remove("second-vault/slots/one").is_none()
+            }
+            assert next.route(.Cancel) == .Some(app.device.VaultInfo { active: 1 })
+            assert next.active.suffix.is_empty() && !there("$group/active-vault")
+            provide { app.places.Mounted(old) } {
+                assert app.device.Disk.checked_read("slots/one") == .Some(.Some([1u8]))
+            }
+        }?
+    } }
+}

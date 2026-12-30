@@ -60,7 +60,12 @@
 | Emergency key: typed text, and hidden in a picture | `blood/emergency`, `picture_key` | **Rust** |
 | QR codes and licences' barcodes in a camera's picture (Android, desktop) | `blood/pkg_zxing` | ZXing 3.5.3 |
 | A photo of a card (Android) | `blood/pkg_ocr` | ONNX Runtime |
-| Pictures and QR codes themselves (PNG, JPEG, HEIC, video) | **no Blood on Apple**: ImageIO and Vision. Linux and Windows: to be seen | |
+| Pictures themselves | Linux and Windows: the toolkit's `pkg/image` (PNG, JPEG, WebP, GIF, BMP, QOI, PPM), then `desktop/ui_shell`; Windows gives what is no WebP to its own decoder. Apple: ImageIO and Vision, no Blood | Pillow |
+| Notes, someone else's in a share | `blood/ui_app/core/note_text` | the Swift, not run here |
+| iroh: a relay's words and address, QUIC from anyone who reaches the node through a relay, a stream's first byte, its end, its reset | `blood/net/iroh/relay`, `quic`, `node`, `stream`, `app`. In the app beside tailcat, on unless switched off (`net.iroh.off`) | the real iroh by `checks/net/iroh`, not on this corpus |
+| A released device: files in pieces, the others' addresses, sketches in place of summaries | `blood/ui_app/core/auto` (`Pieces`), `addresses`, `flow`; the sketches themselves in `blood/sync` | the sketches **Rust** (`sync`); the rest by hand-made rules |
+| Messages between paired devices, `main/roster.json`, a slot's text, a scanned `VULTI-RESTORE-1:` | `blood/ui_app/core`: `link`, `beside`, `stored`, `adding`, `backup`, `places` | |
+| The watch: messages over WatchConnectivity, its hello, and what it says in the session; the other device that helps to add one | `blood/watch_phone/wrist`, `helper` | the Swift, not run here (`checks/watch/phone.sh` lays them side by side) |
 
 ## 6. Our own files
 
@@ -70,10 +75,11 @@ Somebody who can write them has the disk; a damaged one must not crash the app.
 |---|---|---|
 | Vault, key share, log, quick store, activity box, hidden picture, vault slots | `blood/vault`, `shares`, `sync`, `quick`, `actlog`, `emergency`, `vaults` | **Rust** |
 | The app's own notes: outbox, looks, throttle, devices, bots | `blood/ui_app/core/*` | none |
+| The SSH agent's list, a vault's parked passkey list, the saves taken in, as this app or a released one wrote them | `blood/ui_app/core/ssh`, `fill`, `released`, `inbox` | none |
 | The packed translations | `reports/i18n/app.patch` (not applied) | the JSON they are made from |
 
 ## Under all of it
 
 `blood/sjson` (JSON; the Rust is serde_json) and Blood's own `std`: base64, hex, inflate, UTF-8, CBOR.
 
-The card reader's models come from the app itself. More `blood/pkg_*` get a row when they come. **Not Blood:** the apps' Swift and Kotlin, the system's HTTP and picture readers. iroh in Blood is being written (decision 64): it gets rows of rank 1 and 2 when it is there.
+The card reader's models come from the app itself. More `blood/pkg_*` get a row when they come. **Not Blood:** the apps' Swift and Kotlin, the system's HTTP and picture readers.

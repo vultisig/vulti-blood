@@ -1,6 +1,7 @@
 wait	locked	8
 press	Add vault
 press	This computer, a phone
+press	Continue
 type	Vault name	blood test four
 type	Vault name again	blood test four
 press	Create vault

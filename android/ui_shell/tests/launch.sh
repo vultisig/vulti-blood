@@ -17,7 +17,7 @@ class View {
 class BloodView extends View {
     private OnAttachStateChangeListener listener;
     private boolean attached;
-    int hands, finds;
+    int hands, finds, last;
     void addOnAttachStateChangeListener(OnAttachStateChangeListener l) { listener = l; }
     void attach() {
         attached = true;
@@ -29,13 +29,15 @@ class BloodView extends View {
     }
     boolean postEvent(int code, byte[] data) {
         if (!attached) return false;
+        last = code;
         if (code == Phone.HANDS) hands++;
         if (code == Phone.FIND) finds++;
         return true;
     }
 }
 class Phone {
-    static boolean picking(Main m) { return false; }
+    static boolean picks;
+    static boolean picking(Main m) { return picks; }
     static BloodView view;
     static Main front;
     static void hand(String... parts) { throw new AssertionError(); }
@@ -103,6 +105,18 @@ class Launch {
         a.onNewIntent(next);
         assert cold.hands == 2;
         a.onStop();
+        assert cold.last == 3 : "leaving the app was not told";
+        // Blood hears of a picker of the app's own too: no frame comes under it, and the idle timer has to go on.
+        Phone.picks = true;
+        a.onStart();
+        a.onStop();
+        assert cold.last == 11 : "a picker over the app was not told: " + cold.last;
+        Phone.picks = false;
+        a.leave = () -> {};
+        a.onStart();
+        a.onStop();
+        assert cold.last == 11 : "a question of Android's was not told: " + cold.last;
+        a.leave = null;
         BloodView early = new BloodView();
         Main b = new Main(early);
         early.attach();

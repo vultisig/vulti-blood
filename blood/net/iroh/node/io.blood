@@ -17,8 +17,9 @@ pub fn app_write(b: u64, conn: u64, data: [u8]) -> bool needs { Worker, std.sys.
     write(id, data, std.u64.MAX)
 }
 
-pub fn app_finish(b: u64, conn: u64) needs { Worker, std.sys.Clock } {
-    if app_stream(b, conn) is .Some(id) { let _ = finish(id) }
+/// See `finish`.
+pub fn app_finish(b: u64, conn: u64, ns: u64 = FINISH_NS) needs { Worker, std.sys.Clock } {
+    if app_stream(b, conn) is .Some(id) { let _ = finish(id, ns) }
 }
 
 pub fn app_is_direct(b: u64, conn: u64) -> bool needs { Worker, std.sys.Clock } {

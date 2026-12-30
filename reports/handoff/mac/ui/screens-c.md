@@ -47,7 +47,7 @@ Each must end with 0, as without the patch. `setup` (three devices) runs at the 
 
 ## Report
 
-`reports/handoff/mac/screens-c/` with `swift.txt`, what `compare.py` printed, the exit codes, and any change to the patch.
+`reports/archive/mac/screens-c/` with `swift.txt`, what `compare.py` printed, the exit codes, and any change to the patch.
 
 **What this does not show:** the frames around the messages (`hello`, `finish`, raw and packed frames), and a Swift and a Blood device in one
 run. That comes with the real transport.

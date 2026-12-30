@@ -135,5 +135,6 @@ pub layer Sd.Live: Sd needs { Calls, std.os.Libc } {
         }
         0
     }
+    fn socket(op: Op) -> i32 { Calls.socket(op) }
     fn close(op: Op) { Calls.close(op) }
 }

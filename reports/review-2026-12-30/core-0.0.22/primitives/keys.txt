@@ -1,0 +1,44 @@
+keys
+compiler  blood 0.0.22 (#22a8a91f, store vintage #97d9c993), sha256 00ef5d447d5caaf6ee633e00cf645aeb4904c7fd9f0e381145721d99067bfc88
+sources   53d8d8dae36f6c7ce961cc9ccd5c5ae8a6094430
+machine   Linux x86_64
+note      with reports/crypto/linux-keys-harness.patch, on a copy
+rust      chacha20poly1305 0.10.1
+rust      hkdf 0.13.0
+rust      sha2 0.11.3
+hex: seed 0x564b2d4b65797331, cases 0..200000 and 16384 more (every byte value at every place): accepted 58662, refused 157722; also against crypto-seam: 0; mismatches 0
+test hex ... ok
+stream_file_key_sha_same: seed 0x564b2d4b65797331, cases 0..50000: stream draws 50000, new file keys 50000, sha-256 50000, keys compared 50000; stream and file key also against crypto-seam: 0; mismatches 0
+test stream_file_key_sha_same ... ok
+hmac_hkdf: seed 0x564b2d4b65797331, cases 0..200000: hmac 200000, verify of the right tag 200000, of a wrong tag 200000, hkdf tag 200000, hkdf key (by its hmac) 200000, hkdf key opens rust's seal 25000, derived key refused as hex 3125; shared secrets not of 32 bytes 24608; also against crypto-seam: 0; mismatches 0
+test hmac_hkdf ... ok
+seal_open: seed 0x564b2d4b65797331, cases 0..200000: seal 200000, open 200000, refuse 200000 (bit in nonce 6526, ciphertext 140010, tag 4208, key 24933, aad 24323), new key + seal 25000; also against crypto-seam: 0; 458002258 plaintext bytes, 849 empty, seed shorter than a nonce 95920, stream read from an offset 99003; mismatches 0
+test seal_open ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.44s
+test refusals ... ok
+pbkdf2 random: seed 0x564b2d50424b4446, cases 0..2000: any count 1..300 1011, 2^0..2^10 989, passphrases over 64 bytes 664, 340780 iterations in all; mismatches 0
+test random_at_reduced_counts ... ok
+test the_named_counts ... ok
+pbkdf2 at 2^20: 20 random passphrases, 16-byte salts; mismatches 0
+test random_at_the_real_count ... ok
+test vectors ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.68s
+test no_random_is_an_error ... ok
+getentropy is `getentropy` of /lib/x86_64-linux-gnu/libc.so.6; 256 bytes answers 0; 257 bytes answers -1 (errno 5)
+test the_system_call ... ok
+test every_length_is_filled ... ok
+test threads_draw_their_own ... ok
+test file_keys_and_nonces_do_not_repeat ... ok
+test a_million_draws_of_32_bytes ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+test the_release_library_has_no_test_mode ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+test hkdf_vector ... ok
+test the_stream ... ok
+test hmac_vectors ... ok
+test the_drafts_vector_with_a_drawn_nonce ... ok
+test wrong_arguments_get_the_seams_codes ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test nothing_of_a_key_is_left_in_memory ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+pass

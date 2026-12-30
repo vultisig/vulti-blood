@@ -367,7 +367,7 @@ const KEY_STAYS: str = "The keychain did not delete the SSH key from this Mac."
 /// The agent's list and this device's share, whenever the main vault changed; and gone with it.
 fn keep_ssh(mut s: app.App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
     if !s.open.there() {
-        if s.has_main { s.system.ssh.none = false } else if !s.system.ssh.none { s.system.ssh.none = true; app.ssh.clear() }
+        if s.has_main { s.system.ssh.none = false } else if !s.system.ssh.none { s.system.ssh.none = true; let _ = app.ssh.clear() }
         return
     }
     if s.system.ssh.of == s.open.version { return }
@@ -545,7 +545,7 @@ fn config_lines(s: app.App) -> str { "Host *\n  IdentityAgent \"${s.system.ssh.p
 /// Settings, SSH agent (VaultViews.swift 2115 to 2143).
 pub fn draw_ssh_settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     if !s.words.os.agent() { return }
-    app.look.section_at(mut v, "ssh", s.t("SSH agent"), 20.0, c, "", 0.0) { mut v =>
+    app.look.section_at(mut v, "ssh", "", 20.0, c, "", 0.0) { mut v =>
         told_press(mut v, "on", "", s.t("SSH agent"), s.t("ssh and git sign with your SSH keys through Vulti. Vulti stays in the menu bar and opens at login."), c.word, .Some(s.system.ssh.on), c, .System { msg: .SshAgent { on: !s.system.ssh.on } })
         if !s.system.ssh.on { return }
         taken_line(s, mut v, c)
@@ -608,10 +608,10 @@ pub fn draw_allowed(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
 pub fn draw_status<Win>(s: app.App, mut sh: ui.app.Shell<Win, app.Msg>, move open: app.Msg, move quit: app.Msg) {
     if !s.system.ssh.on { return }
     sh.status_item("key.horizontal", "Vulti")
-    sh.item_with(s.t("SSH agent is on"), ui.MenuItem { enabled: false }, .Tick)
-    sh.item(s.t("Open Vulti"), move open)
+    sh.item_with(s.t("SSH agent is on"), ui.MenuItem { enabled: false, symbol: "terminal" }, .Tick)
+    sh.item_with(s.t("Open Vulti"), ui.MenuItem { symbol: "lock.shield" }, move open)
     sh.separator()
-    sh.item(s.t("Quit Vulti"), move quit)
+    sh.item_with(s.t("Quit Vulti"), ui.MenuItem { symbol: "power" }, move quit)
 }
 /// Whether the app goes on when its window closes (VultiMacApp.swift 129); the vault locks all the same.
 pub fn stays(s: app.App) -> bool { s.system.ssh.on }

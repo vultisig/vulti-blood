@@ -13,9 +13,10 @@ pub fn fz_browser(d: [u8]) -> i32 {
     if d.len() == 0 { return 1 }
     let from_browser = d[0] & 1 != 0
     provide { NoPictures } {
-        match move app.browser.read(d[1..], from_browser) {
+        match move app.browser.heard(d[1..], from_browser) {
             .Err(b) => if json(b) { 1 } else { 2 },
-            .Ok(w) => {
+            .Ok(both) => {
+                let (w, mark) = move both
                 if w is .AgentFill { .. } { if !from_browser { return 3 } }
                 // The page's own texts, put into every kind of answer: it stays JSON.
                 let t = match w {
@@ -25,6 +26,7 @@ pub fn fz_browser(d: [u8]) -> i32 {
                     .Edit { site, .. } => site.clone(),
                     .CodeState { id } => id.clone(),
                     .AgentFilled { rotation, .. } => rotation.clone(),
+                    .Front { mark } => mark.clone(),
                     _ => "a",
                 }
                 let code: Option<vault.entry.Totp> = if w is .AddCode { code, .. } { .Some(code.clone()) } else { .None }
@@ -38,13 +40,154 @@ pub fn fz_browser(d: [u8]) -> i32 {
                     .Cards { all: [app.browser.Card { title: t.clone(), holder: t.clone(), number: t.clone(), expiry: t.clone(), cvv: t.clone() }] }
                     .Used { code: t.clone(), added: true }
                     .Asked { id: t.clone() }
+                    .Homes { locked: false, all: [app.device.Kept { home: 1, colour: t.clone(), mark: t.clone(), active: true }, app.device.Kept { home: 0, colour: "", mark: "", active: false }] }
                     .State { state: .Given { code: t.clone(), left: 3, next: t.clone(), period: 30 } }
                     .Fill { fill: .Some(app.browser.Fill { rotation: t.clone(), form: t.clone(), username: t.clone(), current: t.clone(), new: .Some(t.clone()), code: .Some(t.clone()) }) }
                 ]
                 w.wipe()
-                for a in move all { if !json(app.browser.reply(move a)) { return 4 } }
+                for a in move all { if !json(app.browser.served(move a, mark)) { return 4 } }
                 1
             },
         }
     }
+}
+
+/// A name of the app's files, as the two folders of the app group's move take it. Two names never lie on one place, and none leaves its folder.
+@export("fz_places")
+pub fn fz_places(d: [u8]) -> i32 {
+    let name = std.text.from_utf8_lossy(d)
+    let _ = app.stored.of_a_save(name)
+    let .Some((side, at)) = app.places.of(name) else { return 1 }
+    if at.starts_with("/") || at.contains("\0") || "/$at/".contains("/../") || "/$at/".contains("/./") || (at.contains("//")) || at.ends_with("/") { return 2 }
+    let root = at == "quick.bin" || at == "quick-memo.bin" || at == "quick-decoy.bin" || at == "ssh-root.bin"
+    let back = if side == .Own { at.clone() } else if at.is_empty() { "main" } else if root { at.clone() } else { "main/$at" }
+    if back != name { return 3 }
+    1
+}
+
+/// A slot's text once it is open: what an older or another app wrote, or a disk that failed.
+@export("fz_slottext")
+pub fn fz_slottext(d: [u8]) -> i32 {
+    let s = try { app.stored.read_slot(d)? } catch { _ => return 1 }
+    // Each device by its own number, as it is written there.
+    let i: u64 = 0
+    if key_shares.sjson.Doc.parse_text(d, key_shares.sjson.Limits {}) is .Some(j) { if j.root().get("roster") is .Some(all) {
+        let it = all.members()
+        while it.next(all) is .Some(m) { if i >= s.roster.len() || (std.num.parse_u64(m.name.own() ?? "") ?? 0) != s.roster[i].0.to_u64() || s.roster[i].0 == 0 { return 2 }; i += 1 }
+    } }
+    if i != s.roster.len() { return 5 }
+    for o in s.others { if !json(std.bytes.of_str(o.1)) { return 3 } }
+    if s.names.len() > d.len() || s.roster.len() > d.len() { return 4 }
+    1
+}
+
+/// `main/roster.json`, `main/news.json` and each message between devices: every way the app reads a field.
+@export("fz_message")
+pub fn fz_message(d: [u8]) -> i32 {
+    let m = try { app.link.read(d)? } catch { _ => return 1 }
+    let whole = m.whole()
+    let n = try { app.link.read(whole)? } catch { _ => return 2 }
+    if n.whole() != whole { return 3 }
+    let again = app.link.In {}
+    for f in m.fields {
+        let k = f.0
+        if m.raw(k).is_none() || !m.has(k) { return 4 }
+        let _ = m.yes(k)
+        let texts = m.texts(k)
+        if m.list(k).len() < texts.len() || m.raws(k).len() < texts.len() { return 5 }
+        for r in m.raws(k) { if !json(std.bytes.of_str(r)) { return 6 } }
+        let j = app.link.In {}
+        j.set("x", app.link.texts_json(texts))
+        if j.texts("x") != texts { return 7 }
+        for x in m.names(k) { if x.0 == 0 || x.0 > 3 || x.1.is_empty() || x.1.len() > 256 { return 8 } }
+        let map: Option<Vec<(u8, Vec<u8>)>> = try m.map(k)
+        if map is .Some(all) {
+            let o = app.link.message("t")
+            o.map("m", all)
+            o.b.push_byte('}')
+            let p = try { app.link.read(o.b)? } catch { _ => return 9 }
+            let q = try { p.map("m")? } catch { _ => return 10 }
+            if q.len() != all.len() { return 11 }
+            for i in 0..q.len() { if q[i].0 != all[i].0 || q[i].1 != all[i].1 { return 12 } }
+        }
+        let number: Option<u64> = try m.num(k)
+        if number is .Some(v) { again.set_num(k, v) }
+        if m.numbers(k) is .Some(all) { if all.len() > d.len() { return 13 } }
+        if m.maybe(k) is .Some(t) {
+            let o = app.link.message("t")
+            o.text(k, t)
+            o.b.push_byte('}')
+            let p = try { app.link.read(o.b)? } catch { _ => return 14 }
+            if k != "t" && p.maybe(k) != .Some(t.clone()) { return 15 }
+        }
+        let _ = try { let _ = m.bytes(k)?; true } catch { _ => false }
+        again.set(k, f.1)
+        if again.raw(k) != .Some(f.1.clone()) { return 16 }
+        again.drop(k)
+        if again.has(k) { return 17 }
+    }
+    1
+}
+
+/// A backup file's public head, before anyone gave its password: which vault it is of. And the numbered folders' `vault.bin` beside it.
+@export("fz_backupid")
+pub fn fz_backupid(d: [u8]) -> i32 {
+    let _ = app.backup.belongs("00", d)
+    let id = app.backup.identifier(d)
+    if app.backup.pairing_key(d).is_some() != id.is_some() { return 2 }
+    let .Some(id) = id else { return 1 }
+    if id.is_empty() || !app.backup.belongs(id, std.bytes.of_str("{\"wrapped_m\":\"$id\"}")) || app.backup.belongs("${id}0", std.bytes.of_str("{\"wrapped_m\":\"$id\"}")) { return 3 }
+    1
+}
+
+/// A scanned text, the new envelope too, as `App.answer_code` takes it apart (blood/ui_app/flow.blood) before anything is dialled.
+@export("fz_scanned")
+pub fn fz_scanned(d: [u8]) -> i32 {
+    let text = std.text.from_utf8_lossy(d)
+    let invite = text.starts_with(app.adding.RESTORE_PREFIX)
+    let body = if invite { text[app.adding.RESTORE_PREFIX.len()..].clone() } else { text.clone() }
+    let b = try { app.call.checked(4096, |mut out| mac.pairing.vb_mac_split_qr(body, mut out))? } catch { _ => return 1 }
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let (.Some(qr), .Some(name), .Some(_)) = (i.secret(), i.text(), i.secret()) else { return 1 }
+    let o = try { app.call.checked(512, |mut out| mac.pairing.vb_mac_read_offer(qr, mut out))? } catch { _ => return 1 }
+    let r = mac.wire.In.new(o.view_of()[1..])
+    let (.Some(purpose), .Some(pin), .Some(sid)) = (r.byte(), r.bytes(), r.bytes()) else { return 2 }
+    if purpose == 0 || pin.is_empty() || sid.is_empty() { return 3 }
+    // An envelope inside an envelope is none.
+    if invite && body.starts_with(app.adding.RESTORE_PREFIX) { return 4 }
+    let _ = name.len()
+    1
+}
+
+/// A note's text, someone else's in a share: how it is shown, and what the keys do at any place. The text itself never changes by being shown.
+@export("fz_notetext")
+pub fn fz_notetext(d: [u8]) -> i32 {
+    if d.len() < 3 { return 1 }
+    let s = std.text.from_utf8_lossy(d[3..])
+    let t = app.note_text.units(s)
+    let n = t.len()
+    for l in app.note_text.looks(t) { if l.at.to_u64() + l.len.to_u64() > n || l.len == 0 { return 2 } }
+    let p = std.bytes.load_u16_le(d, 0).to_u64() % (n + 1)
+    let len = std.num.min(d[2].to_u64() % 32, n - p)
+    if app.note_text.caret(t, p, 0) > n || app.note_text.caret(t, p, n) > n { return 3 }
+    let line = app.note_text.line_at(t, p)
+    if line.from > p || line.to > n || line.next > n || line.from > line.to { return 4 }
+    let _ = app.note_text.openable(t)
+    let _ = app.note_text.title(s)
+    let _ = app.note_text.title_of(d[3..])
+    let _ = app.note_text.under(app.note_text.opening("a", s), s)
+    for id in app.note_text.pictures(s) { if id.is_empty() || !s.contains(id) { return 5 } }
+    let edits: Vec<app.note_text.Edit> = [app.note_text.wrap(t, p, len, "**"), app.note_text.link(t, p, len), app.note_text.table(t, p, len), app.note_text.code(t, p, len), app.note_text.picture(t, p, len, "ab12")]
+    for k in [app.note_text.Kind.Heading, app.note_text.Kind.Bullet, app.note_text.Kind.Number, app.note_text.Kind.Check, app.note_text.Kind.Quote] { edits.push(app.note_text.line(t, p, len, k)) }
+    if app.note_text.newline(t, p) is .Some(e) { edits.push(e) }
+    if app.note_text.backspace(t, p) is .Some(e) { edits.push(e) }
+    if app.note_text.tick(t, p, p, len) is .Some(e) { edits.push(e) }
+    for i in 0..edits.len() {
+        let e = edits[i]
+        if e.at + e.len > n { return 100 + i.to_i32() }
+        let u = e.on(t)
+        if u.len() != n - e.len + e.with.len() || e.sel + e.sel_len > u.len() { return 200 + i.to_i32() }
+    }
+    let _ = app.note_text.paste_link(d[3..], std.num.min(p, d.len() - 3), std.num.min(p + len, d.len() - 3), "https://a.example")
+    1
 }

@@ -8,7 +8,7 @@ with tempfile.TemporaryDirectory() as tmp:
 pin='3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8'
 if f'rev = "{pin}"' not in (root/'harness-unlock/Cargo.toml').read_text():
     raise ValueError('unlock pin changed')
-rust=Path(os.environ.get('VULTI_RUST',Path.home()/'Dev/Vulti/vulti'))
+rust=Path(os.environ.get("VULTI_RUST") or sys.exit("Set VULTI_RUST to a clone of github.com/vultisig/vulti that holds 3f6bfc16"))
 raw=subprocess.check_output(['git','-C',rust,'show',pin+':crates/vulti-core/src/unlock.rs'])
 if hashlib.sha256(raw).hexdigest()!='e0f62d5e86c0e03a0ef4db3298b2a4297940bf91571f9ab6497cbe8e6dfa54f4':
     raise ValueError('review Rust unlock.rs')

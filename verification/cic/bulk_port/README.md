@@ -1,6 +1,15 @@
-# Packed TOTP share multiplication
+# Packed TOTP multiply: the inner loop equals its eight rounds written out
 
-The [production implementation](../../../blood/totp/totp.blood#L296) multiplies up to eight bytes by a single multiplier at once. Two proof systems check different parts of this correspondence.
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** `packed`: the eight-round inner loop cut from `gf_mul_all` in `blood/totp/totp.blood` (vault and sync copies the same text). Its postcondition is the eight rounds written out by hand. The Rust enters only in `Bulk.lean`, as a hand-typed unrolling of `gf_mul`.
+- **Shows:** The loop returns the written-out expression for every word and byte. Separately, and not in any Blood certificate, Lean shows that a hand-typed `packed` equals eight hand-typed scalar lanes.
+- **Assumes:** That the Lean `packed` is the Blood postcondition and the Lean `rust` is the Rust `gf_mul`: by reading only, checked by no tool. The Lean checks use `Lean.ofReduceBool`, so they trust Lean's compiled evaluator as well as its kernel.
+- **Does not show:** That `gf_mul_all` equals bytewise `gf_mul`: the outer loop, loads, stores and the partial tail are outside.
+<!-- scope:end -->
+
+The [production implementation](../../../blood/totp/totp.blood#L296) multiplies up to eight bytes by a single multiplier at once. Two proof systems check two separate statements; the step that joins them (the Lean `packed` is the Blood postcondition, the Lean `rust` is the Rust `gf_mul`) is by reading.
 
 ## Blood pCIC
 
@@ -22,7 +31,7 @@ These results leave the outer slice traversal, arbitrary buffer lengths, partial
 
 ## Run
 
-Use the [parent proof tools](../run.sh) with the mask-bound producer and unmodified checker. The pinned Git object must exist under `VULTI_RUST` (default `$HOME/Dev/Vulti/vulti`) for rebuild and the separate Lean check.
+Use the [parent proof tools](../run.sh) with the mask-bound producer and unmodified checker. The pinned Git object must exist under `VULTI_RUST` for rebuild and the separate Lean check.
 
 ```sh
 verification/cic/bulk_port/run.sh "$BLOOD_BUILD_ROOT" .

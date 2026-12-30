@@ -18,6 +18,10 @@ pub struct Options {
     pub reads_map: bool = false,
     pub local: bool = true,
     pub tailcat: bool = true,
+    /// Iroh beside tailcat, if this build has it (`second.Second`): the device's own switch, "Use iroh as well as tailcat".
+    pub iroh: bool = false,
+    /// SECRET: what `iroh_key` gave last. Empty: a new one is made.
+    pub iroh_key: str = "",
     /// For tests: a region instead of a choice by the map, a PEM file instead of the system's roots, no direct paths.
     pub area: str = "",
     pub roots: str = "",
@@ -81,11 +85,23 @@ pub layer Bell.Pipe: Bell needs { std.os.Libc } {
     }
 }
 
+/// Frames of a session that wait for the caller; more are left with the sender.
+const MOST_GOT: u64 = 64
+/// How long the thread waits at most when it knows of nothing that is due. All it waits for ends the wait; should anything ever not, it is late by this and
+/// not lost.
+const REST: u64 = 10_000
+/// The same while something is on its way: a dial, a door, a goodbye.
+const REST_BUSY: u64 = 50
+/// How often iroh's own address is looked at when nobody wants it.
+const FAR_IDLE: u64 = 10_000
+/// So long after iroh began its address is looked for closely.
+const FAR_SOON: u64 = 10_000
+
 const QR_PORT: u16 = 47823
 
 linear struct Door { pipe: road.pipe.Pipe, since: u64 }
 
-/// One way the guest of session `id` tries. `spot`: which address of its `spots`, or -1 for tailcat.
+/// One way the guest of session `id` tries. `spot`: which address of its `spots`, or -1 for tailcat, -2 for iroh.
 linear struct Try { id: u64, pipe: road.pipe.Pipe, spot: i64, since: u64, asked: u64 }
 
 /// An address of a host that was seen. `after`: not before that. `done`: it was asked, and is not again. `refused`: and it does not
@@ -110,6 +126,10 @@ struct Session {
     spots: Vec<Spot>,
     /// When tailcat is dialled (again); 0: it is under way, or not wanted.
     dial_at: u64,
+    /// The same of iroh, at `vn`, which is dialled once. SECRET.
+    vn: str,
+    far_at: u64,
+    race: Race,
     /// What a way was refused with.
     refusal: Vec<u8>,
     /// It has its connection, and that goes this way, as of `looked`.
@@ -143,9 +163,13 @@ linear struct State {
     address: str,
     failed: bool,
     want_server: bool,
-    calls: Vec<u64>,
+    calls: Vec<Call>,
     /// The same on automatic sync's port.
-    sync_calls: Vec<u64>,
+    sync_calls: Vec<Call>,
+    /// Since when `address` is there.
+    since: u64,
+    far: Far,
+    graces: Vec<Grace>,
     auto: Auto,
     sync_tcp: Vec<std.os.Fd>,
     knocks: Vec<Knock>,
@@ -187,32 +211,42 @@ linear struct State {
     /// Something for the caller to look at.
     news: bool,
     closing: bool,
+    /// Ends the thread's wait, for whoever changes something that it has to look at; none before the thread runs, which looks at everything first.
+    wake: Vec<std.sys.Waker>,
 }
+
+fn State.rouse(s: State) { for w in s.wake { w.wake() } }
+/// For a way, which says by it that a frame has come.
+fn State.wakes(s: State) -> Vec<std.sys.Waker> { let out = Vec.new_linear<std.sys.Waker>(); for w in s.wake { out.push_linear(w.share()) }; out }
 
 pub linear struct Road { all: std.sync.Shared<std.sync.Mutex<State>>, net: libtailcat.Net, runner: Vec<std.sys.Thread<()>> }
 
 fn ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
 
 /// Begins at once: tailcat's server starts, so that a code has its address. `close` it. For a caller that looks by itself.
-pub fn Road.open(move o: Options) -> Road needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, nearby.Nearby } fails { libtailcat.Bad } {
+pub fn Road.open(move o: Options) -> Road needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second, nearby.Nearby } fails { libtailcat.Bad } {
     provide { Bell.Silent } { Road.open_ringing(move o)? }
 }
 
 /// The same, and `Bell.ring(o.bell)` whenever there is something to look at.
-pub fn Road.open_ringing(move o: Options) -> Road needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, nearby.Nearby, Bell } fails { libtailcat.Bad } {
+pub fn Road.open_ringing(move o: Options) -> Road needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second, nearby.Nearby, Bell } fails { libtailcat.Bad } {
     let net = libtailcat.Net.new(libtailcat.Options { roots: o.roots.clone(), relay_only: o.relay_only, proxy: o.proxy.clone(), no_proxy: o.no_proxy.clone() })?
     let identity = o.identity.clone()
     let want_server = o.tailcat
+    let b = if o.iroh && road.second.Second.there() { road.second.Second.open() } else { 0 }
+    let on = b != 0
+    let far = Far { there: road.second.Second.there(), on, b, want: on, key: std.text.concat(o.iroh_key, "") }
     let all = std.sync.Shared.new_mutex<State>(State {
-        o, net, server: 0, listener: 0, token: 0, address: "", failed: false, want_server, calls: [], sync_calls: [], auto: Auto {}, sync_tcp: Vec.new_linear<std.os.Fd>(), knocks: Vec.new_linear<Knock>(), asked: 0, late: false, identity, fresh: false, wanted_map: "", map: .None,
+        o, net, server: 0, listener: 0, token: 0, address: "", failed: false, want_server, calls: [], sync_calls: [], since: 0, far, graces: Vec.new_linear<Grace>(), auto: Auto {}, sync_tcp: Vec.new_linear<std.os.Fd>(), knocks: Vec.new_linear<Knock>(), asked: 0, late: false, identity, fresh: false, wanted_map: "", map: .None,
         last: 0, sessions: [], held: Vec.new_linear<Held>(), tries: Vec.new_linear<Try>(), doors: Vec.new_linear<Door>(), leaving: Vec.new_linear<Leaving>(), tcp: Vec.new_linear<std.os.Fd>(),
-        announced: 0, announce_at: 0, look_at: 0, looking: 0, found: [], port: 0, waited: 0, moved: 0, wanted: [], trouble: "", dial_trouble: "", heard: 0, changed: false, news: false, closing: false,
+        announced: 0, announce_at: 0, look_at: 0, looking: 0, found: [], port: 0, waited: 0, moved: 0, wanted: [], trouble: "", dial_trouble: "", heard: 0, changed: false, news: false, closing: false, wake: Vec.new_linear<std.sys.Waker>(),
     })
     let runner = Vec.new_linear<std.sys.Thread<()>>()
     match move std.sys.Thread.spawn(all.share(), std.sys.Thread.Options { name: .Some("road") }, { move s => run(move s) }) {
         .Ok(t) => runner.push_linear(t),
         .Err(bad) => {
             let std.sys.Thread.SpawnError { arg, .. } = move bad
+            if b != 0 { road.second.Second.close(b) }
             let_go_of(move arg)
         },
     }
@@ -222,7 +256,7 @@ pub fn Road.open_ringing(move o: Options) -> Road needs { std.sys.Net, std.sys.P
 /// Ends every session: what was sent has a second to leave. Waits for that.
 pub fn Road.close(move r: Road) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
     let Road { all, net, runner } = move r
-    all.with_mutex({ mut s => s.closing = true })
+    all.with_mutex({ mut s => { s.closing = true; s.rouse() } })
     Vec.drain_with(move runner) { move t => std.sys.Thread.join(move t) }
     let_go_of(move all)
     net.close()
@@ -255,10 +289,13 @@ pub fn Road.send(r: Road, sid: str, host: bool, n: u64, frame: [u8]) -> bool nee
                 if h.id == id { good = h.pipe.send(frame) }
                 s.held.push_linear(move h)
             }
+            // What the socket did not take is the thread's to send.
+            s.rouse()
             return good
         }
         if host || n != 0 || s.sessions[i].over || s.sessions[i].hello.len() > 0 || frame.len() > road.pipe.MAX_FRAME { return false }
         s.sessions[i].hello = frame.to_vec()
+        s.rouse()
         true
     })
 }
@@ -272,37 +309,49 @@ fn place_of(s: State, sid: str, host: bool) -> Option<u64> {
 pub fn Road.next(r: Road, sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
     r.all.with_mutex({ mut s =>
         let out: Option<Vec<u8>> = .None
+        let full = false
         for x in mut s.sessions {
             if x.sid == sid && x.host == host && x.taken == n && move x.got.pop_front() is .Some(f) {
+                // It was full, and what is still at the other side can come.
+                if x.got.len() + 1 == MOST_GOT { full = true }
                 x.taken = x.taken + 1
                 out = .Some(f)
             }
         }
+        if full { s.rouse() }
         out
     })
 }
 
-/// This device's address for a code. `None`: not known yet, ask again; "": there is none, and the code is for the local network alone. SECRET.
+/// This device's address for a code. `None`: not known yet, ask again; "": there is none, and the code is for the local network alone.
+/// With iroh it is tailcat's with iroh's inside, which is waited for 1.5 s longer and joins it when it is there. SECRET.
 pub fn Road.address(r: Road) -> Option<str> needs { std.sys.Clock } {
     let now = ms()
     r.all.with_mutex({ mut s =>
-        if !s.o.tailcat { return .Some("") }
-        if !s.address.is_empty() {
+        if !s.o.tailcat && !s.far.on { return .Some("") }
+        let whole = !s.address.is_empty() && (!s.far.waits() || now >= s.since + EXTRA_WAIT)
+        let alone = s.address.is_empty() && !s.o.tailcat && !s.far.vn.is_empty()
+        if whole || alone {
             s.asked = 0
-            return .Some(s.address.clone())
+            return .Some(outward(s))
         }
         if s.asked == 0 {
             s.asked = now
             s.late = false
+            s.rouse()
             // A server that did not start is started again for each code (HostServer.swift 85).
             if s.failed {
                 s.failed = false
                 s.want_server = true
             }
+            if s.far.failed {
+                s.far.failed = false
+                s.far.want = true
+            }
         }
-        if s.failed || now >= s.asked + HOST_WAIT {
+        if (s.failed || !s.o.tailcat) && !s.far.waits() || now >= s.asked + HOST_WAIT {
             s.asked = 0
-            return .Some("")
+            return .Some(outward(s))
         }
         .None
     })
@@ -317,14 +366,15 @@ pub fn Road.dial(r: Road, sid: str, address: str) needs { std.sys.Clock } {
         s.last = s.last + 1
         let x = session(s.last, sid, false, now)
         s.dial_trouble = ""
-        // A released Apple device whose tailcat has not started gives out its iroh address alone, `vn...`: nothing here can dial that.
-        if s.o.tailcat && address.starts_with("tc") {
-            x.address = std.text.concat(address, "")
-            x.dial_at = now
-        }
+        // A released Apple device whose tailcat has not started gives out its iroh address alone, `vn...`.
+        let parts = tcaddr.split(address)
+        if s.o.tailcat && move parts.tailcat is .Some(a) { x.address = a; x.dial_at = now }
+        if s.far.on && move parts.iroh is .Some(a) { x.vn = a; x.far_at = now }
+        x.race.both = x.dial_at != 0 && x.far_at != 0
         s.sessions.push(x)
         // A `keep` from before this is still to be carried out, perhaps.
         s.wanted.push((sid.clone(), false))
+        s.rouse()
     })
 }
 
@@ -369,6 +419,7 @@ pub fn Road.keep(r: Road, all: [(str, bool)]) needs { std.sys.Clock } {
         s.changed = true
         s.wanted = []
         for a in all { s.wanted.push((a.0.clone(), a.1)) }
+        s.rouse()
     })
 }
 
@@ -381,10 +432,27 @@ pub fn Road.identity(r: Road) -> Option<str> {
     })
 }
 
+/// SECRET: this device's iroh key in base64, once when a new one was made. It goes back in as `Options.iroh_key`.
+pub fn Road.iroh_key(r: Road) -> Option<str> {
+    r.all.with_mutex({ mut s =>
+        if !s.far.fresh { return .None }
+        s.far.fresh = false
+        .Some(s.far.key.clone())
+    })
+}
+
+/// Whether this build has iroh, switched on or not: Settings shows its section then.
+pub fn Road.has_iroh(r: Road) -> bool { r.all.with_mutex({ mut s => s.far.there }) }
+
+/// What was counted since the last time, tailcat's and iroh's, for the lines in Settings: the caller adds it to what it keeps.
+pub fn Road.counted(r: Road) -> (road.second.Counts, road.second.Counts) {
+    r.all.with_mutex({ mut s => (std.mem.replace(mut s.far.tailcat, road.second.Counts {}), std.mem.replace(mut s.far.iroh, road.second.Counts {})) })
+}
+
 // ---- one session
 
 /// What `keep` said.
-fn settle(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+fn settle(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     let all = s.wanted.clone()
     let gone: Vec<u64> = []
     for x in s.sessions {
@@ -411,15 +479,15 @@ fn settle(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
 
 fn session(id: u64, sid: str, host: bool, now: u64) -> Session {
     Session {
-        id, sid: sid.clone(), host, waits: host, hello: [], address: "", began: now, spots: [], dial_at: 0, refusal: [],
+        id, sid: sid.clone(), host, waits: host, hello: [], address: "", began: now, spots: [], dial_at: 0, vn: "", far_at: 0, race: Race {}, refusal: [],
         joined: false, way: "", looked: 0, got: std.VecDeque.new<Vec<u8>>(), taken: 0, over: false,
         auto: false, instance: [], device: 0, first_by: 0, given: true, said: 0, again: 0,
     }
 }
 
 /// The caller is done with it.
-fn part(mut s: State, id: u64, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
-    for i in 0..s.sessions.len() { if s.sessions[i].id == id { std.text.zeroize(mut s.sessions[i].address); if s.sessions[i].auto { parted(mut s, i, now) }; forget(mut s.sessions[i]) } }
+fn part(mut s: State, id: u64, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
+    for i in 0..s.sessions.len() { if s.sessions[i].id == id { std.text.zeroize(mut s.sessions[i].address); std.text.zeroize(mut s.sessions[i].vn); if s.sessions[i].auto { parted(mut s, i, now) }; forget(mut s.sessions[i]) } }
     s.sessions.retain { x => x.id != id }
     let tries = std.mem.replace(mut s.tries, Vec.new_linear<Try>())
     Vec.drain_with(move tries) { move t => if t.id != id { s.tries.push_linear(move t) } else { let Try { pipe, .. } = move t; leave(mut s, move pipe, now, true) } }
@@ -434,7 +502,7 @@ fn forget(mut x: Session) {
     x.refusal.zeroize()
 }
 
-fn leave(mut s: State, move p: road.pipe.Pipe, now: u64, cut: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+fn leave(mut s: State, move p: road.pipe.Pipe, now: u64, cut: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     let q = move p
     q.hang_up(s.net, cut)
     s.leaving.push_linear(Leaving { pipe: q, until: now + LEAVE })
@@ -456,7 +524,7 @@ fn said(f: [u8]) -> (str, str) {
 const UNKNOWN: str = "{\"t\":\"error\",\"reason\":\"unknown session\"}"
 
 /// What stands at the door: its `hello` says for which session, else it goes.
-fn doors(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+fn doors(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     let old = std.mem.replace(mut s.doors, Vec.new_linear<Door>())
     Vec.drain_with(move old) { move door =>
         let d = move door
@@ -490,7 +558,7 @@ fn doors(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
 }
 
 /// The guest at `k`, which has no answer yet: what is to be tried now.
-fn seek(mut s: State, k: u64, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+fn seek(mut s: State, k: u64, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     let id = s.sessions[k].id
     let looks = s.o.local && now < s.sessions[k].began + SEARCH
     if looks {
@@ -509,11 +577,21 @@ fn seek(mut s: State, k: u64, now: u64) needs { std.sys.Net, std.sys.Poll, std.s
     }
     if s.sessions[k].dial_at != 0 && now >= s.sessions[k].dial_at {
         s.sessions[k].dial_at = 0
-        s.tries.push_linear(Try { id, pipe: road.pipe.Pipe.over_tailcat(road.way.Way.call(s.net, s.sessions[k].address, QR_PORT)), spot: -1, since: now, asked: 0 })
+        s.tries.push_linear(Try { id, pipe: road.pipe.Pipe.over_tailcat(road.way.Way.call(s.net, s.sessions[k].address, QR_PORT, s.wakes())), spot: -1, since: now, asked: 0 })
+    }
+    if s.sessions[k].far_at != 0 {
+        // Its node is there in a moment, or was not to be had.
+        if s.far.node != 0 {
+            s.sessions[k].far_at = 0
+            s.tries.push_linear(Try { id, pipe: road.pipe.Pipe.over_tailcat(road.way.Way.far(s.net, s.far.b, s.far.node, s.sessions[k].vn, road.second.QR, DIAL, s.wakes())), spot: -2, since: now, asked: 0 })
+        } else if s.far.failed {
+            s.sessions[k].far_at = 0
+            s.sessions[k].race.fell = true
+        }
     }
     let under_way = false
     for t in s.tries { if t.id == id { under_way = true } }
-    if !looks && !under_way && s.sessions[k].dial_at == 0 {
+    if !looks && !under_way && s.sessions[k].dial_at == 0 && s.sessions[k].far_at == 0 {
         // Every way has failed: a host's own word on it, if there was one.
         if s.sessions[k].refusal.len() > 0 { let f = s.sessions[k].refusal.clone(); s.sessions[k].got.push_back(f) }
         s.sessions[k].over = true
@@ -522,7 +600,7 @@ fn seek(mut s: State, k: u64, now: u64) needs { std.sys.Net, std.sys.Poll, std.s
 }
 
 /// The ways that are being tried.
-fn try_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+fn try_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     let old = std.mem.replace(mut s.tries, Vec.new_linear<Try>())
     Vec.drain_with(move old) { move one =>
         let t = move one
@@ -531,6 +609,14 @@ fn try_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
         let got = std.VecDeque.new<Vec<u8>>()
         t.pipe.step(mut got, 1)
         let near = t.spot >= 0
+        let far = t.spot == -2
+        if !near && t.pipe.open && s.sessions[k].race.won == 0 && !s.sessions[k].joined {
+            // The first to connect is the connection; the other is not dialled again.
+            s.sessions[k].race = begun_first(mut s, s.sessions[k].race, far, now)
+            s.sessions[k].dial_at = 0
+            s.sessions[k].far_at = 0
+        }
+        if !near && s.sessions[k].race.beaten(far) { grace(mut s, move t, far, now) } else {
         let i = if near { t.spot.cast_unsigned() } else { 0 }
         let looks = s.o.local && now < s.sessions[k].began + SEARCH
         let won = s.sessions[k].joined
@@ -548,7 +634,7 @@ fn try_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
         let gone = won || late || t.pipe.over || t.asked != 0 && now >= t.asked + ANSWER || near && !t.pipe.open && now >= t.since + CONNECT
         if answer is .None && !gone { s.tries.push_linear(move t) } else {
             s.moved = now
-            if !near && t.asked == 0 && !won && t.pipe.over { s.dial_trouble = t.pipe.said() }
+            if !near && !far && t.asked == 0 && !won && t.pipe.over { s.dial_trouble = t.pipe.said() }
             let Try { id, pipe, asked, .. } = move t
             let p = move pipe
             let wins = false
@@ -571,8 +657,16 @@ fn try_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
                     s.sessions[k].spots[i].trying = false
                     // One that never got through: its host has not seen the `hello`.
                     s.sessions[k].spots[i].after = now + AGAIN
-                } else if asked == 0 && !won && now + 2000 < s.sessions[k].began + DIAL { s.sessions[k].dial_at = now + AGAIN }
+                } else if asked == 0 && !won {
+                    let again = now + 2000 < s.sessions[k].began + DIAL
+                    if far && s.sessions[k].race.won == 2 {
+                        // It was first, and broke before anything was said on it: tailcat after all.
+                        s.sessions[k].race = Race {}
+                        if again && !s.sessions[k].address.is_empty() { s.sessions[k].dial_at = now + AGAIN }
+                    } else if !far && again { s.sessions[k].dial_at = now + AGAIN } else { s.sessions[k].race.fell = true }
+                }
             }
+        }
         }
     }
 }
@@ -600,22 +694,33 @@ fn note(mut x: Session, found: [nearby.Found], now: u64) {
 
 // ---- the thread
 
-fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, nearby.Nearby, Bell } {
+fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second, nearby.Nearby, Bell } {
     let server = Vec.new_linear<std.sys.Thread<()>>()
+    let other = Vec.new_linear<std.sys.Thread<()>>()
     let (net, changes) = all.with_mutex({ mut s => (s.net, s.o.changes) })
+    let polls = Vec.new<std.sys.Poller>()
+    if (try std.sys.Poll.open()) is .Ok(p) { polls.push(p) }
+    for p in mut polls { if move (try p.waker(std.sys.WAKE_TOKEN)) is .Ok(w) { all.with_mutex({ mut s => s.wake.push_linear(move w) }) } }
     loop {
         let now = ms()
-        let (over, want, pause, news, bell) = all.with_mutex({ mut s =>
-            if s.closing { (true, false, 0u64, false, -1i32) } else {
+        let fds: Vec<(i32, bool, bool)> = []
+        let (over, want, want_far, (b, node), until, news, bell) = all.with_mutex({ mut s =>
+            if s.closing { (true, false, false, (0u64, 0u64), 0u64, false, -1i32) } else {
                 turn(mut s, now)
                 let want = s.want_server
                 s.want_server = false
-                (false, want, pause_of(s, now), std.mem.replace(mut s.news, false), s.o.bell)
+                let want_far = s.far.want
+                s.far.want = false
+                (false, want, want_far, (s.far.b, s.far.node), rests(s, now, mut fds), std.mem.replace(mut s.news, false), s.o.bell)
             }
         })
         if over { break }
         if news { Bell.ring(bell) }
-        if changes >= 0 { if Bell.came(changes) { net.network_changed() } }
+        if changes >= 0 { if Bell.came(changes) {
+            net.network_changed()
+            if node != 0 { road.second.Second.changed(b, node) }
+        } }
+        if want_far { begin_far(all, mut other) }
         if want {
             let old = std.mem.replace(mut server, Vec.new_linear<std.sys.Thread<()>>())
             Vec.drain_with(move old) { move t => std.sys.Thread.join(move t) }
@@ -623,13 +728,22 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
                 .Ok(t) => server.push_linear(t),
                 .Err(bad) => {
                     let std.sys.Thread.SpawnError { arg, .. } = move bad
-                    arg.with_mutex({ mut s => s.failed = true })
+                    arg.with_mutex({ mut s => { s.failed = true; s.rouse() } })
                     let_go_of(move arg)
                 },
             }
         }
-        std.sys.Clock.sleep(std.time.nanos(pause * 1_000_000))
+        if changes >= 0 { fds.push((changes, true, false)) }
+        // Never in a circle: what is due and stays due is looked at 200 times a second at most.
+        let t = ms()
+        let left = std.num.max(until.saturating_sub(t), 1)
+        if until <= t { std.sys.Clock.sleep(std.time.nanos(4_000_000)) }
+        // Without a waker nobody could end a long wait.
+        let deaf = polls.is_empty() || all.with_mutex({ mut s => s.wake.len() == 0 })
+        for p in mut polls { wait(mut p, fds, if deaf { std.num.min(left, 20) } else { left }) }
+        if polls.is_empty() { std.sys.Clock.sleep(std.time.nanos(20_000_000)) }
     }
+    for p in mut polls { let _ = try std.sys.Poll.close(mut p) }
     let (net, token, listener) = all.with_mutex({ mut s =>
         let now = ms()
         while s.sessions.len() > 0 { part(mut s, s.sessions[0].id, now) }
@@ -649,23 +763,34 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
             depart(mut s, now, now >= end)
             s.leaving.len()
         })
-        if left == 0 { break }
+        let waiting = all.with_mutex({ mut s => { end_graces(mut s, now, true); 0u64 } })
+        if left + waiting == 0 { break }
         std.sys.Clock.sleep(std.time.nanos(5_000_000))
     }
     // Only now: with its listener tailcat's server ends, and with that every connection to it.
     if listener != 0 { net.end(listener) }
     Vec.drain_with(move server) { move t => std.sys.Thread.join(move t) }
+    // With its node every connection of iroh's ends, and the threads that take them.
+    let (b, node) = all.with_mutex({ mut s => (s.far.b, std.mem.replace(mut s.far.node, 0)) })
+    if node != 0 { road.second.Second.end(b, node) }
+    Vec.drain_with(move other) { move t => std.sys.Thread.join(move t) }
+    if b != 0 { road.second.Second.close(b) }
     let_go_of(move all)
 }
 
 fn let_go_of(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, std.sys.Poll } {
     // Runs for the last reference alone, when nothing is left in it but what a thread that never ran would have ended.
     all.release_mutex_with({ move x =>
-        let State { o, address, identity, held, tries, doors, leaving, tcp, sync_tcp, knocks, auto, .. } = move x
+        let State { o, address, identity, far, graces, held, tries, doors, leaving, tcp, sync_tcp, knocks, auto, wake, .. } = move x
+        Vec.drain_with(move wake) { move w => w.release() }
         std.text.zeroize(mut address)
         std.text.zeroize(mut identity)
-        let Options { identity: old, proxy: by, .. } = o
+        let Options { identity: old, iroh_key: key, proxy: by, .. } = o
         std.text.zeroize(mut old)
+        std.text.zeroize(mut key)
+        std.text.zeroize(mut far.key)
+        std.text.zeroize(mut far.vn)
+        Vec.drain_with(move graces) { move g => { let Grace { pipe, .. } = move g; pipe.close() } }
         std.text.zeroize(mut by)
         Vec.drain_with(move held) { move h => { let Held { pipe, .. } = move h; pipe.close() } }
         Vec.drain_with(move tries) { move t => { let Try { pipe, .. } = move t; pipe.close() } }
@@ -678,15 +803,63 @@ fn let_go_of(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.N
     })
 }
 
-/// How long nothing has to be looked at, in ms.
-fn pause_of(s: State, now: u64) -> u64 {
-    if s.leaving.len() > 0 || s.doors.len() > 0 || s.knocks.len() > 0 || now < s.moved + 2000 { return 5 }
-    for x in s.sessions { if !x.host && !x.joined && !x.over { return 10 } }
-    // A device that hosts automatic sync may do so for hours.
-    if s.announced != 0 { 20 } else if s.sessions.len() > 0 && now < s.moved + 30_000 { 40 } else { 100 }
+/// How the session goes is looked at often after something moved, and seldom on a quiet link.
+fn way_every(moved: u64, now: u64) -> u64 { if now < moved + 10_000 { 250 } else { 1000 } }
+
+/// Until when nothing has to be looked at, unless something comes: what is due, and what the thread waits for, `fds` (reading, writing).
+fn rests(s: State, now: u64, mut fds: Vec<(i32, bool, bool)>) -> u64 needs { nearby.Nearby } {
+    let t = now + REST
+    let busy = s.graces.len() > 0 || s.leaving.len() > 0 || s.doors.len() > 0 || s.knocks.len() > 0 || s.tries.len() > 0
+    for l in s.tcp { if s.doors.len() < MOST_DOORS { fds.push((l.borrow().raw_fd(), true, false)) } else { busy = true } }
+    for l in s.sync_tcp { fds.push((l.borrow().raw_fd(), true, false)) }
+    for d in s.doors { d.pipe.rests(true, mut fds) }
+    for x in s.tries { x.pipe.rests(true, mut fds) }
+    for k in s.knocks { k.pipe.rests(true, mut fds) }
+    for g in s.graces { g.pipe.rests(true, mut fds) }
+    for l in s.leaving { l.pipe.rests(true, mut fds) }
+    for h in s.held {
+        let room = false
+        for x in s.sessions { if x.id == h.id && x.got.len() < MOST_GOT { room = true } }
+        h.pipe.rests(room, mut fds)
+        if h.pipe.is_far() { for x in s.sessions { if x.id == h.id && !x.over { t = std.num.min(t, x.looked + way_every(s.moved, now)) } } }
+    }
+    for x in s.sessions {
+        if !x.host && !x.joined && !x.over { busy = true }
+        // What is wrong at the relay is asked for; and a code's hosting ends by the clock.
+        if x.waits { t = std.num.min(t, s.heard + 1000) }
+        if x.auto && !x.over { if x.first_by != 0 { t = std.num.min(t, x.first_by) }; if !x.given { t = std.num.min(t, x.began + UNMET) } }
+    }
+    if s.waited != 0 && now < s.waited + LINGER { t = std.num.min(t, s.waited + LINGER) }
+    if s.asked != 0 && !s.late { t = std.num.min(t, s.asked + HOST_WAIT) }
+    if s.far.node != 0 { t = std.num.min(t, s.far.looked + far_every(s, now)) }
+    for a in [s.announce_at, s.look_at, s.auto.again_at] { if a > now { t = std.num.min(t, a) } }
+    if s.auto.guest {
+        t = std.num.min(t, s.auto.next_round)
+        if s.auto.hurry && s.auto.dials.len() > 0 { t = std.num.min(t, s.auto.hurried + HURRY) }
+        for h in s.auto.seen { if h.busy { if h.next < h.at.len() { t = std.num.min(t, h.next_at) } else { busy = true } } else { t = std.num.min(t, h.due) } }
+    }
+    let near: Vec<i32> = []
+    for h in [s.announced, s.looking, s.auto.announced] { if h != 0 { t = std.num.min(t, now + nearby.Nearby.rests(h, mut near)) } }
+    for f in near { fds.push((f, true, false)) }
+    if busy { t = std.num.min(t, now + REST_BUSY) }
+    t
 }
 
-fn turn(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, nearby.Nearby } {
+/// Waits until then, or until one of these is ready or somebody calls. Registered for this wait alone: a descriptor's number may be another's by the next.
+fn wait(mut p: std.sys.Poller, fds: [(i32, bool, bool)], ms_: u64) needs { std.sys.Poll } {
+    let left = ms_
+    for f in fds {
+        if !f.1 && !f.2 { continue }
+        let want = if f.1 && f.2 { std.sys.Interest.of(.Readable).with(.Writable) } else if f.1 { std.sys.Interest.of(.Readable) } else { std.sys.Interest.of(.Writable) }
+        // One that can't be waited for is looked at.
+        if (try std.sys.Poll.register(mut p, f.0, std.sys.Token { raw: 1 }, want)) is .Err(_) { left = std.num.min(left, REST_BUSY) }
+    }
+    let ready: Vec<std.sys.PollEvent> = []
+    let _ = try std.sys.Poll.wait(mut p, mut ready, .Some(left * 1_000_000))
+    for f in fds { if f.1 || f.2 { let _ = try std.sys.Poll.deregister(mut p, f.0) } }
+}
+
+fn turn(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second, nearby.Nearby } {
     if s.changed {
         s.changed = false
         settle(mut s, now)
@@ -707,13 +880,14 @@ fn turn(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     }
     if hosts { host(mut s, now) } else { stop_hosting(mut s) }
     if (seeks || s.auto.guest) && s.o.local { look(mut s, now) } else { stop_looking(mut s) }
-    for conn in std.mem.replace(mut s.calls, []) {
-        if hosts && s.doors.len() < MOST_DOORS { s.doors.push_linear(Door { pipe: road.pipe.Pipe.over_tailcat(road.way.Way.answer(s.net, conn)), since: now }) } else { s.net.end(conn) }
-    }
+    look_far(mut s, now)
+    end_graces(mut s, now, false)
+    for c in std.mem.replace(mut s.calls, []) { if hosts && s.doors.len() < MOST_DOORS { s.doors.push_linear(Door { pipe: c.pipe(s.net, s.wakes()), since: now }) } else { c.end(s.net) } }
     doors(mut s, now)
     sync(mut s, now)
     for k in 0..s.sessions.len() { if !s.sessions[k].host && !s.sessions[k].joined && !s.sessions[k].over { seek(mut s, k, now) } }
     try_on(mut s, now)
+    let s_moved = s.moved
     let old = std.mem.replace(mut s.held, Vec.new_linear<Held>())
     Vec.drain_with(move old) { move one =>
         let h = move one
@@ -721,11 +895,11 @@ fn turn(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
             if x.id != h.id { continue }
             let had = x.got.len()
             // What the caller does not take is left with the sender.
-            h.pipe.step(mut x.got, 64)
+            h.pipe.step(mut x.got, MOST_GOT)
             if h.pipe.over {
                 if !x.over { s.news = true }
                 x.over = true
-            } else if x.looked == 0 || now >= x.looked + 250 {
+            } else if x.looked == 0 || now >= x.looked + way_every(s_moved, now) {
                 let way = h.pipe.route(s.net)
                 if way != x.way { s.news = true }
                 x.way = way
@@ -750,7 +924,7 @@ fn listen_for_trouble(mut s: State) needs { std.sys.Clock } {
 }
 
 /// Those that were hung up, until they are gone. `cut`: no more time for them.
-fn depart(mut s: State, now: u64, cut: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+fn depart(mut s: State, now: u64, cut: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     let old = std.mem.replace(mut s.leaving, Vec.new_linear<Leaving>())
     Vec.drain_with(move old) { move one =>
         let l = move one
@@ -778,7 +952,7 @@ fn host(mut s: State, now: u64) needs { std.sys.Net, nearby.Nearby } {
         }
     }
     if s.tcp.len() > 0 && s.announced == 0 && now >= s.announce_at {
-        s.announced = nearby.Nearby.announce(s.o.name, s.o.kind, s.port, [])
+        s.announced = nearby.Nearby.announce(known_as(s.o.name, s.port, s.o.port), s.o.kind, s.port, [])
         if s.announced == 0 { s.announce_at = now + 5000 }
     }
     while s.announced != 0 && move nearby.Nearby.next(s.announced) is .Some(e) {
@@ -799,6 +973,15 @@ fn host(mut s: State, now: u64) needs { std.sys.Net, nearby.Nearby } {
         }
     }
     Vec.drain_with(move came) { move d => s.doors.push_linear(move d) }
+}
+
+/// The name to be found by. Where the wanted port was not to be had, the one there is goes behind the name: a released app on Windows or Linux keeps the
+/// port that it once saw under a name, also when that name comes back with another within some seconds (JmDNS 3.6.5), and is refused there from then on.
+fn known_as(name: str, port: u16, wanted: u16) -> str {
+    if wanted == 0 || port == wanted { return name.clone() }
+    let tail = " ($port)"
+    // A name has 63 bytes in DNS.
+    std.text.concat(name[0..name.floor_char_boundary(std.num.min(name.len(), 63 - tail.len()))], tail)
 }
 
 /// The wanted port, bound without reuse, so that two programs never share it; else any. IPv6 and IPv4 at once where the system has both.
@@ -863,7 +1046,7 @@ fn stop_looking(mut s: State) needs { nearby.Nearby } {
 
 // ---- tailcat's server, on its own thread
 
-fn serve(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+fn serve(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     let (net, o, kept) = all.with_mutex({ mut s => (s.net, s.o.clone(), s.identity.clone()) })
     let (server, listener, token, sync) = (0u64, 0u64, 0u64, 0u64)
     let other = Vec.new_linear<std.sys.Thread<()>>()
@@ -878,6 +1061,7 @@ fn serve(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, 
             s.identity = std.text.concat(text, "")
             s.fresh = true
             s.news = true
+            s.rouse()
         }) }
         std.text.zeroize(mut text)
         listener = net.listen(server, QR_PORT)?
@@ -889,7 +1073,9 @@ fn serve(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, 
             s.server = server
             s.listener = listener
             s.address = std.text.concat(address, "")
+            s.since = ms()
             s.news = true
+            s.rouse()
             s.closing
         })
         std.text.zeroize(mut address)
@@ -907,23 +1093,25 @@ fn serve(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, 
         }
         while !stop {
             let conn = net.accept(listener, 0)?
-            let late = all.with_mutex({ mut s => if s.closing { true } else { s.calls.push(conn); false } })
+            let late = all.with_mutex({ mut s => if s.closing { true } else { s.calls.push(Call { far: 0, conn }); s.rouse(); false } })
             if late { net.end(conn); break }
         }
     } catch { libtailcat.Bad { .. } => {} }
     std.text.zeroize(mut kept)
     std.text.zeroize(mut o.identity)
+    std.text.zeroize(mut o.iroh_key)
     let calls = all.with_mutex({ mut s =>
         std.text.zeroize(mut s.address)
         s.address = ""
         s.news = true
+        s.rouse()
         s.server = 0
         s.listener = 0
         s.token = 0
         s.failed = true
         if s.closing { let old = std.mem.replace(mut s.calls, []); for c in std.mem.replace(mut s.sync_calls, []) { old.push(c) }; old } else { [] }
     })
-    for c in calls { net.end(c) }
+    for c in calls { c.end(net) }
     if listener != 0 { net.end(listener) }
     if sync != 0 { net.end(sync) }
     Vec.drain_with(move other) { move t => std.sys.Thread.join(move t) }
@@ -934,7 +1122,7 @@ fn serve(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, 
 
 /// A server on the relay kept, or on a new one, and what is to be kept now, if that is something new. The form is the Swift app's
 /// (Tailcat.swift 487-508): `private_key`, `preshared_key`, and `region` with `region_map` where the relay was chosen by a map.
-fn started(net: libtailcat.Net, o: Options, kept: str, token: u64, all: std.sync.Shared<std.sync.Mutex<State>>) -> (u64, str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } fails { libtailcat.Bad } {
+fn started(net: libtailcat.Net, o: Options, kept: str, token: u64, all: std.sync.Shared<std.sync.Mutex<State>>) -> (u64, str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } fails { libtailcat.Bad } {
     let (key, psk) = keys_in(kept)
     let relay = ""
     let made = key.is_empty() || psk.is_empty()
@@ -982,6 +1170,7 @@ fn read_by_caller(all: std.sync.Shared<std.sync.Mutex<State>>, url: str) -> str 
         s.map = .None
         s.wanted_map = url.clone()
         s.news = true
+        s.rouse()
     })
     let end = ms() + MAP_WAIT
     loop {

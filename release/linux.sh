@@ -1,0 +1,29 @@
+#!/bin/sh
+# release/linux.sh ARCH OUT      the Linux app as .deb and .rpm (what the released app offers), ARCH amd64 or arm64. Called by release/build.sh.
+# Needs: the pinned blood on the path with BLOOD_SRC and BLOOD_STD_STORE (release/README.md), clang, dpkg-dev, rpm, fakeroot, patchelf, desktop-file-utils,
+# Wayland, xcb and xkbcommon headers; for arm64 also an aarch64 sysroot and binutils.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; . "$here/lib.sh"; . "$here/tools.sh"
+arch=${1:?amd64 or arm64}; mkdir -p "${2:?the folder for the packages}"; out=$(cd "$2" && pwd)
+case $arch in amd64) wgpu=AMD64 ;; arm64) wgpu=ARM64; vb_die "arm64: the Linux scripts build for x86-64 alone so far (linux/ui_shell/build.sh: BLOOD_CPU, host strip and objdump)" ;; *) vb_die "ARCH is $arch" ;; esac
+w=$out/work; rm -rf "$w"; mkdir -p "$w/res" "$w/wgpu"
+# The renderer's headers and library, from the pinned archive and from nowhere else on this machine.
+unzip -q -o "$(vb_fetch WGPU_$wgpu)" 'include/*' lib/libwgpu_native.so -d "$w/wgpu"
+# Blood hands the C compiler no search path of ours: a wrapper, as pkg/ui/README.md says.
+cc=$(command -v "$VB_PIN_CLANG") || vb_die "no $VB_PIN_CLANG (release/pins)"
+case $("$cc" --version | head -1) in *" $VB_PIN_CLANG_VERSION "*) ;; *) vb_die "$cc is not $VB_PIN_CLANG_VERSION (release/pins)" ;; esac
+printf '#!/bin/sh\nexec %s -I"%s" -Wno-unused-command-line-argument -L"%s" "$@"\n' "$cc" "$w/wgpu/include" "$w/wgpu/lib" > "$w/cc"; chmod +x "$w/cc"
+BLOOD_CC=$w/cc sh "$vb_root/linux/ui_shell/build.sh" "$w/app"
+# None of them hears the runtime's switches. The app ends by itself when it is told words it does not know, the helpers when nobody speaks to them.
+python3 "$here/switches.py" "$w/app/vulti-blood" no such words
+for h in vulti-mcp vulti-native-host; do python3 "$here/switches.py" "$w/app/helpers/$h"; done
+# The toolkit builds a program without a window when a header is missing, and says nothing: stop here, not at the package.
+sh "$vb_root/linux/pkg/window.sh" "$w/app/vulti-blood"
+# The words: the translators' tables of the released app, at the pinned commit.
+words=$(vb_repo VULTI "$VB_PIN_VULTI_SRC")
+mkdir -p "$w/words"; git -C "$words" archive "$VB_PIN_VULTI_SRC" i18n/words | tar -xf - -C "$w/words"
+mkdir "$w/res/words"; cp "$w/words/i18n/words/en.json" "$w/res/words/"
+python3 -B "$vb_root/blood/i18n/pack.py" "$w/words/i18n/words" "$w/res/words.pack"
+"$(vb_python)" -B "$vb_root/linux/ui_shell/symbols.py" "$vb_root/android/ui_shell/res/drawable" "$w/res/symbols.otf"
+printf '%s (%s)\n' "$VB_VERSION" "$VB_BUILD" > "$w/res/version"
+PATH=$(dirname "$(vb_python)"):$PATH ARCH=$arch sh "$vb_root/linux/pkg/build.sh" "$w/app/vulti-blood" "$w/app/helpers" "$w/res" "$w/wgpu/lib/libwgpu_native.so" "$out" > "$w/pkg.log" 2>&1 || { tail -20 "$w/pkg.log" >&2; exit 1; }

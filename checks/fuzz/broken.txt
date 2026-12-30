@@ -13,3 +13,8 @@ note|share/share.blood|s/if !m\[0\]?.is(UNSYNCED_TAG) ||/if/
 handshake|pairing/pairing.blood|s/s.send.counter = s.send.counter + 1//
 barcode|idscan/idscan.blood|s/std.num.min(txt.len(), 40)/std.num.min(txt.len(), 41)/
 zone|idscan/idscan.blood|s/if !contradicted(printed, it.field("number")) {/if true {/
+merging|vault/merge.blood|s/let count: u64 = 0$/let count: u64 = 100000/; s/if a.at != b.at { b.at.cmp(a.at) } else/if a.at != b.at { a.at.cmp(b.at) } else/
+merging|vault/merge.blood|s/once.truncate(vault.entry.PASSWORD_HISTORY + if password.is_empty() { 1 } else { 0 })/once.truncate(vault.entry.PASSWORD_HISTORY)/
+folders|list_model/file_tree.blood|s/if o == .Equal { o = list_model.text.small_first(name(paths\[a.at\]), name(paths\[b.at\])) }//
+folders|list_model/file_tree.blood|s/list_model.text.upper(name\[dot + 1..\])/list_model.text.upper(name[dot + (if dot + 1 < name.len() \&\& name.byte(dot + 1) >= 0xC0 { 2u64 } else { 1u64 })..])/
+health|health/health.blood|s/reused: if n > 1 { n } else { 0 },/reused: if n > 1 \&\& n != 3 { n } else { 0 },/

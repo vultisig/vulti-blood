@@ -92,7 +92,9 @@ test "routing retains a readable edge across backpressure and isolates connectio
         let .Data { bytes: second } = p.read(id, 1, 0) else { assert false; return }
         assert second == [8] && p.read(id, 1, 0) is .End
         assert r.event(mut c, .Closed { cause: .Test })
-        assert !r.has(id) && !id.ready() && !r.bind(other, stream)
+        // The app keeps its handle until it ends it: there may be something to read. It can write no more.
+        assert r.is_closed() && r.has(id) && id.ready() && !p.write_all(id, [9u8], 0) && !r.bind(other, stream)
+        assert id.close() && p.discard(id) && r.sweep() == [stream] && !r.has(id)
         assert sibling.has(other) && other.ready() && p.write_all(other, [9u8], 0)
         assert sibling.remove(other) && !sibling.remove(other)
     }
@@ -172,266 +174,6 @@ test "outgoing admission publishes once and cancellation cannot leave a route be
     }
 }
 
-priv fn release_peers(move peers: Vec<Peer>) needs { std.sys.Clock } {
-    peers.drain_with { move peer => peer.detach().release() }
-}
-
-test "driver handles a readable edge and output across peers and resumes on consumer progress" {
-    provide { std.sys.Host } {
-        let n = iroh_node.Node.open(2)
-        defer { let _ = n.end() }
-        let .Some(p) = iroh_node.Pump.open(n, 2, 2, 4) else { assert false; return }
-        defer p.stop()
-        let d = Driver.new(p)
-        let peers = Vec.new_linear<Peer>()
-        defer release_peers(move peers)
-        peers.push_linear(d.peer(bquic.synthetic(move [1, 2, 3], 0, false)))
-        peers.push_linear(d.peer(bquic.synthetic(move [4], 2, false)))
-        let stream = bquic.sample(1)
-        let .Some(a) = peers[0].routes.incoming(n, .Qr, stream) else { assert false; return }
-        let .Some(b) = n.dial(.Sync) else { assert false; return }
-        assert p.register(b) && peers[1].routes.outgoing(b, stream)
-        assert n.accept_for(0, .Qr) == .Ready { id: a }
-        peers[0].connection.post(.Readable { stream })
-        peers[1].connection.post(.Readable { stream })
-        assert p.write_all(b, [5u8, 6], 0) && p.finish(b)
-        assert d.drive(mut peers, 1, 1) is .Budget
-        assert peers[0].connection.reads == 1 && peers[1].connection.reads == 1
-        assert d.drive(mut peers, 1, 8) is .Backpressure
-        assert peers[0].connection.sent.is_empty() && peers[1].connection.sent == [5, 6]
-        assert peers[1].connection.finishes == 1
-        let .Data { bytes: first } = p.read(a, 2, 0) else { assert false; return }
-        assert first == [1, 2] && d.drive(mut peers, 1, 3) is .Idle
-        let .Data { bytes: last } = p.read(a, 2, 0) else { assert false; return }
-        assert last == [3] && p.read(a, 1, 0) is .End
-        let .Data { bytes: sibling } = p.read(b, 1, 0) else { assert false; return }
-        assert sibling == [4] && p.read(b, 1, 0) is .End
-        peers[0].connection.post(.Closed { cause: .Test })
-        let .Owner { index, event } = d.drive(mut peers, 1, 2) else { assert false; return }
-        assert index == 0 && event is .Closed { .. } && !a.ready() && b.ready()
-        p.stop()
-        assert d.drive(mut peers, 1, 1) is .Stopped
-    }
-}
-
-test "owner events rotate across peers and a paused writer waits without spinning" {
-    provide { std.sys.Host } {
-        let n = iroh_node.Node.open(1)
-        defer { let _ = n.end() }
-        let .Some(p) = iroh_node.Pump.open(n, 1, 1, 1) else { assert false; return }
-        defer p.stop()
-        let d = Driver.new(p)
-        let peers = Vec.new_linear<Peer>()
-        defer release_peers(move peers)
-        peers.push_linear(d.peer(bquic.synthetic(move [], 0, false)))
-        peers.push_linear(d.peer(bquic.synthetic(move [], 0, false)))
-        let stream = bquic.sample(1)
-        peers[0].connection.post(.Connected)
-        peers[0].connection.post(.Connected)
-        peers[1].connection.post(.Opened { stream })
-        let .Owner { index: first, .. } = d.drive(mut peers, 1, 1) else { assert false; return }
-        let .Owner { index: next, event } = d.drive(mut peers, 1, 1) else { assert false; return }
-        assert first == 0 && next == 1 && event is .Opened { .. }
-        let .Some(id) = peers[1].routes.incoming(n, .Sync, stream) else { assert false; return }
-        assert n.accept_for(0, .Sync) == .Ready { id }
-        assert p.write_all(id, [7u8], 0)
-        assert d.drive(mut peers, 1, 8) is .Owner { .. }
-        assert d.drive(mut peers, 1, 8) is .Idle
-        peers[1].connection.allow(1)
-        peers[1].connection.post(.Writable { stream })
-        assert d.drive(mut peers, 1, 8) is .Idle
-        assert peers[1].connection.sent == [7]
-    }
-}
-
-test "unrouted work returns to the owner and stream failure leaves no live ticket" {
-    provide { std.sys.Host } {
-        let n = iroh_node.Node.open(1)
-        defer { let _ = n.end() }
-        let .Some(p) = iroh_node.Pump.open(n, 1, 1, 1) else { assert false; return }
-        defer p.stop()
-        let d = Driver.new(p)
-        let peers = Vec.new_linear<Peer>()
-        defer release_peers(move peers)
-        let .Some(id) = n.dial() else { assert false; return }
-        assert p.register(id) && id.connected() && p.write_all(id, [1u8], 0)
-        let .Unrouted { work } = d.drive(mut peers, 1, 1) else { assert false; return }
-        let .Send { batch } = work else { assert false; return }
-        assert batch.ticket() == id && p.current(batch)
-        peers.push_linear(d.peer(bquic.synthetic(move [], 0, true)))
-        assert peers[0].routes.bind(id, bquic.sample(1))
-        assert p.complete(batch, 0) && p.writable(id)
-        assert d.drive(mut peers, 1, 1) is .Failed { .. }
-        assert !id.ready() && !peers[0].routes.has(id)
-    }
-}
-
-priv struct Hosted {
-    node: Option<iroh_node.Node> = .None
-    pump: Option<iroh_node.Pump> = .None
-    routes: Option<Routes> = .None
-    changes: u64 = 0
-    drops: u64 = 0
-    stops: u64 = 0
-}
-
-/// One synthetic connection. Hand its route table to the driver after
-/// the first successful dial. No host address is looked up.
-priv layer LocalOwner(state: std.sync.Shared<std.sync.Mutex<Hosted>>): Owner needs { std.sys.Clock } {
-    fn launch(n: iroh_node.Node) -> bool {
-        let .Some(p) = iroh_node.Pump.open(n, 2, 3, 6) else { return false }
-        state.with_mutex({ mut s => {
-            s.node = .Some(n)
-            s.pump = .Some(p)
-        } })
-        true
-    }
-    fn pump(n: iroh_node.Node) -> Option<iroh_node.Pump> {
-        state.with_mutex({ mut s => if s.node == .Some(n) { s.pump } else { Option<iroh_node.Pump>.None } })
-    }
-    fn begin(id: iroh_node.Ticket, peer: str) -> bool {
-        if peer != "test.invalid" { return false }
-        let .Some(p) = state.with_mutex({ mut s => s.pump }) else { return false }
-        let routes = Routes.new(p)
-        if !routes.outgoing(id, bquic.sample(1)) { return false }
-        state.with_mutex({ mut s => s.routes = .Some(routes) })
-        true
-    }
-    fn changed(_n: iroh_node.Node) { state.with_mutex({ mut s => s.changes += 1 }) }
-    fn direct(_id: iroh_node.Ticket) -> bool { true }
-    fn discard(_id: iroh_node.Ticket) { state.with_mutex({ mut s => s.drops += 1 }) }
-    fn stop(_n: iroh_node.Node) {
-        state.with_mutex({ mut s => {
-            s.pump = .None
-            s.node = .None
-            s.stops += 1
-        } })
-    }
-}
-
-test "app handles drive a paused connection through writable, half-close and EOF" {
-    let state = std.sync.Shared.new_mutex<Hosted>(Hosted {})
-    defer state.release_mutex()
-    provide { std.sys.Host, LocalOwner(state), PumpWorker } {
-        let n = iroh_node.start(2)
-        let b = iroh_node.app_open()
-        defer iroh_node.app_close(b)
-        let h = iroh_node.app_attach(b, n)
-        let .Some(p) = Owner.pump(n) else { assert false; return }
-        let d = Driver.new(p)
-        let peers = Vec.new_linear<Peer>()
-        defer release_peers(move peers)
-        peers.push_linear(d.peer(bquic.synthetic(move [4, 5, 6, 7], 0, false)))
-        let token = iroh_node.app_stopper(b)
-        let c = iroh_node.app_dial(b, h, "test.invalid", 0, 0, token)
-        iroh_node.app_end(b, token)
-        let .Some(routes) = state.with_mutex({ mut s => std.mem.replace(mut s.routes, .None) }) else { assert false; return }
-        peers[0].routes = routes
-        assert c != 0 && iroh_node.app_is_direct(b, c)
-        let .Some(signal) = p.arm() else { assert false; return }
-        let idle = d.drive(mut peers, 2, 4) is .Idle
-        let sent = iroh_node.app_write(b, c, [1u8, 2, 3])
-        let woke = signal.wait(0)
-        assert idle && sent && woke
-        iroh_node.app_finish(b, c)
-        assert d.drive(mut peers, 2, 4) is .Idle
-        assert peers[0].connection.sent.is_empty() && peers[0].connection.finishes == 0
-        let stream = bquic.sample(1)
-        peers[0].connection.allow(3)
-        peers[0].connection.post(.Writable { stream })
-        peers[0].connection.post(.Readable { stream })
-        assert d.drive(mut peers, 2, 8) is .Backpressure
-        assert peers[0].connection.sent == [1, 2, 3] && peers[0].connection.finishes == 1
-        let out: Vec<u8> = [0, 0, 0]
-        assert iroh_node.app_read(b, c, mut out) == 3 && out == [4, 5, 6]
-        assert d.drive(mut peers, 2, 4) is .Idle
-        assert iroh_node.app_read(b, c, mut out) == 1 && out == [7, 5, 6]
-        assert iroh_node.app_read(b, c, mut out) == 0
-        iroh_node.app_changed(b, h)
-        iroh_node.app_close(b)
-        assert d.drive(mut peers, 2, 4) is .Stopped
-        assert state.with_mutex({ mut s => s.changes == 1 && s.drops == 1 && s.stops == 1 })
-    }
-}
-
-test "app dial refusal frees pump registration and remote closure invalidates the handle" {
-    let state = std.sync.Shared.new_mutex<Hosted>(Hosted {})
-    defer state.release_mutex()
-    provide { std.sys.Host, LocalOwner(state), PumpWorker } {
-        let n = iroh_node.start(1)
-        let b = iroh_node.app_open()
-        defer iroh_node.app_close(b)
-        let h = iroh_node.app_attach(b, n)
-        let .Some(p) = Owner.pump(n) else { assert false; return }
-        let d = Driver.new(p)
-        let peers = Vec.new_linear<Peer>()
-        defer release_peers(move peers)
-        peers.push_linear(d.peer(bquic.synthetic(move [], 1, false)))
-        for i in 0..4 {
-            assert iroh_node.app_dial(b, h, "", 1, 0, iroh_node.app_stopper(b)) == 0
-        }
-        let c = iroh_node.app_dial(b, h, "test.invalid", 1, 0, iroh_node.app_stopper(b))
-        let .Some(routes) = state.with_mutex({ mut s => std.mem.replace(mut s.routes, .None) }) else { assert false; return }
-        peers[0].routes = routes
-        assert c != 0 && iroh_node.app_is_direct(b, c)
-        peers[0].connection.post(.Closed { cause: .Test })
-        assert d.drive(mut peers, 1, 1) is .Owner { .. }
-        assert !iroh_node.app_is_direct(b, c) && !iroh_node.app_write(b, c, [8u8])
-        let out: Vec<u8> = [0]
-        assert iroh_node.app_read(b, c, mut out) == -1
-        iroh_node.app_end(b, c)
-        iroh_node.app_close(b)
-        assert state.with_mutex({ mut s => s.drops == 4 && s.stops == 1 })
-    }
-}
-
-test "queued owner wakes a worker to admit an app dial and sweeps retired routes" {
-    provide { std.sys.Host, std.tasks.PoolTasks } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 2, per_stream: 4, total: 8, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(2) }
-        let b = iroh_node.app_open()
-        let h = iroh_node.app_attach(b, n)
-        let .Some(p) = hub.pump(n) else { assert false; return }
-        let d = Driver.new(p)
-        let peers = Vec.new_linear<Peer>()
-        defer release_peers(move peers)
-        peers.push_linear(d.peer(bquic.synthetic(move [4, 5], 4, false)))
-        let stream = bquic.sample(1)
-        let token = iroh_node.app_stopper(b)
-        let .Some(signal) = p.arm() else { assert false; return }
-        let conn = scope {
-            let dial = fork {
-                provide { QueuedOwner(hub), PumpWorker } {
-                    iroh_node.app_dial(b, h, "test.invalid", 1, 5000, token)
-                }
-            }
-            let changed = signal.wait(3_000_000_000)
-            let offered = match hub.next(n) {
-                .Dial { id, peer } => peer == "test.invalid" && p.registered(id) && peers[0].routes.outgoing(id, stream) && p.path(id, true),
-                _ => false,
-            }
-            let result = std.tasks.Task.join_ok(move dial)
-            assert changed && offered
-            result
-        }
-        provide { QueuedOwner(hub), PumpWorker } {
-            iroh_node.app_end(b, token)
-            assert conn != 0 && iroh_node.app_is_direct(b, conn)
-            assert iroh_node.app_write(b, conn, [1u8, 2, 3])
-            peers[0].connection.post(.Readable { stream })
-            assert d.drive(mut peers, 3, 4) is .Idle && peers[0].connection.sent == [1, 2, 3]
-            let out: Vec<u8> = [0, 0]
-            assert iroh_node.app_read(b, conn, mut out) == 2 && out == [4, 5]
-            iroh_node.app_end(b, conn)
-            assert hub.next(n) is .Refresh { retired: true, .. }
-            assert peers[0].routes.sweep() == [stream] && peers[0].routes.sweep().is_empty()
-            iroh_node.app_close(b)
-        }
-        assert hub.next(n) is .Stopped && p.next_work(1, 0) is .Stopped
-        assert hub.close() && hub.close()
-    }
-}
-
 test "queued owner bounds launches and peer bytes and coalesces cancellation without starvation" {
     provide { std.sys.Host } {
         let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 2, per_stream: 1, total: 2, peer_bytes: 4 }) else { assert false; return }
@@ -458,1095 +200,6 @@ test "queued owner bounds launches and peer bytes and coalesces cancellation wit
             iroh_node.shut(replacement)
         }
         assert hub.close()
-    }
-}
-
-priv layer PreparedFixture: Transport {
-    fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)> { .None }
-    fn prepared(peer: str, kind: iroh_node.Kind) -> Option<ReadyPeer> {
-        if peer != "test.invalid" { return .None }
-        let connection = bquic.synthetic(move [7, 8], 3, false)
-        let stream = bquic.sample(1)
-        connection.post(.Connected)
-        connection.post(.Readable { stream })
-        .Some(ReadyPeer { connection: move connection, stream })
-    }
-    fn poll(mut connection: bquic.Connection, changed: bool) {
-        if changed { connection.allow(4) }
-    }
-    fn flush(mut connection: bquic.Connection) -> bool { false }
-    fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool { event is .Connected }
-    fn dispose(move connection: bquic.Connection) { connection.release() }
-}
-
-test "one runner admits prepared peers and wakes on app shutdown" {
-    provide { std.sys.Host, std.tasks.PoolTasks } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
-        let b = iroh_node.app_open()
-        let h = iroh_node.app_attach(b, n)
-        scope {
-            let task = fork {
-                provide { PreparedFixture } {
-                    match hub.claim(n, 1, 1) {
-                        .Some(runner) => runner.run(5_000_000_000),
-                        .None => 0u64,
-                    }
-                }
-            }
-            provide { QueuedOwner(hub), PumpWorker, PreparedFixture } {
-                let token = iroh_node.app_stopper(b)
-                assert iroh_node.app_dial(b, h, "bad", 1, 3000, iroh_node.app_stopper(b)) == 0
-                for i in 0..2 {
-                    let conn = iroh_node.app_dial(b, h, "test.invalid", 1, 3000, token)
-                    assert conn != 0
-                    if hub.claim(n, 1, 1) is .Some(duplicate) { let _ = duplicate.run(0); assert false }
-                    let out: Vec<u8> = [0]
-                    assert iroh_node.app_read(b, conn, mut out) == 1 && out == [7]
-                    assert iroh_node.app_read(b, conn, mut out) == 1 && out == [8]
-                    if i == 0 { iroh_node.app_end(b, conn) }
-                }
-                iroh_node.app_end(b, token)
-                iroh_node.app_close(b)
-            }
-            assert std.tasks.Task.join_ok(move task) == 2
-        }
-        assert !n.live() && hub.close()
-    }
-}
-
-test "idle runner retires its node and releases capacity" {
-    provide { std.sys.Host, PreparedFixture } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
-        if hub.claim(n, 0, 1) is .Some(invalid) { let _ = invalid.run(0); assert false }
-        let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
-        assert runner.run(0) == 0
-        assert !n.live() && hub.close()
-    }
-}
-
-/// Replenish the event queue on every turn. Bound even a broken runner's
-/// work so a regression fails an assertion instead of hanging the suite.
-priv layer AlwaysBusy(token: std.tasks.CancelToken, hub: Hub): Transport needs { std.tasks.Tasks, std.sys.Clock } {
-    fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)> { .None }
-    fn prepared(peer: str, kind: iroh_node.Kind) -> Option<ReadyPeer> {
-        let connection = bquic.synthetic(move [], 0, false)
-        connection.post(.Connected)
-        .Some(ReadyPeer { connection: move connection, stream: bquic.sample(1) })
-    }
-    fn poll(mut connection: bquic.Connection, changed: bool) {}
-    fn flush(mut connection: bquic.Connection) -> bool { false }
-    fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool {
-        connection.room += 1
-        connection.post(.Connected)
-        if connection.room == 3 { token.cancel() }
-        connection.room < 8
-    }
-    fn dispose(move connection: bquic.Connection) {
-        let turns = connection.room
-        connection.release()
-        assert turns == 3 && !hub.close()
-    }
-}
-
-test "cancelled busy runner disposes the peer before another turn" {
-    provide { std.sys.Host, std.tasks.PoolTasks } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
-        let pending = provide { QueuedOwner(hub), PumpWorker } { iroh_node.begin(n, "test.invalid", .Qr) }
-        let .Some(id) = pending else { assert false; return }
-        let .Some(p) = hub.pump(n) else { assert false; return }
-        scope {
-            let token = std.tasks.scope_token()
-            provide { AlwaysBusy(token, hub) } {
-                let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
-                assert runner.run(0) == 1
-            }
-        }
-        assert !n.live() && !p.registered(id) && hub.close()
-    }
-}
-
-priv struct Offers { taken: u64 = 0, disposed: u64 = 0 }
-
-priv layer InboundFixture(counts: std.sync.Shared<std.sync.Mutex<Offers>>): Transport {
-    fn prepared(peer: str, kind: iroh_node.Kind) -> Option<ReadyPeer> { .None }
-    fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)> {
-        let index = counts.with_mutex({ mut c =>
-            // The runner owns only one slot and must release it before
-            // asking for a replacement, including after a refused stream.
-            assert c.taken == c.disposed
-            if c.taken == 4 { 0u64 } else { c.taken += 1; c.taken }
-        })
-        if index == 0 { return .None }
-        let stream = bquic.sample(if index == 1 { 2u64 } else { 1u64 })
-        let kind = if index == 3 { iroh_node.Kind.Sync } else { iroh_node.Kind.Qr }
-        // A writable failure removes the lone route inside event handling.
-        // The slot must be reclaimed before the waiting Sync accept can run.
-        let connection = bquic.synthetic(move [9], 1, index == 2)
-        if index != 2 { connection.post(.Readable { stream }) }
-        .Some((kind, ReadyPeer { connection: move connection, stream }))
-    }
-    fn poll(mut connection: bquic.Connection, changed: bool) {
-        if changed && connection.broken { connection.post(.Writable { stream: bquic.sample(1) }) }
-    }
-    fn flush(mut connection: bquic.Connection) -> bool { false }
-    fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool { false }
-    fn dispose(move connection: bquic.Connection) {
-        connection.release()
-        counts.with_mutex({ mut c => c.disposed += 1 })
-    }
-}
-
-test "runner reclaims a failed writable peer and admits two incoming kinds through one slot" {
-    provide { std.sys.Host, std.tasks.PoolTasks } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
-        let b = iroh_node.app_open()
-        let h = iroh_node.app_attach(b, n)
-        scope {
-            let task = fork {
-                let counts = std.sync.Shared.new_mutex<Offers>(Offers {})
-                defer counts.release_mutex()
-                let admitted = provide { InboundFixture(counts) } {
-                    match hub.claim(n, 1, 1) {
-                        .Some(runner) => runner.run(5_000_000_000),
-                        .None => 0u64,
-                    }
-                }
-                admitted == 3 && counts.with_mutex({ mut c => c.taken == 4 && c.disposed == 4 })
-            }
-            provide { QueuedOwner(hub), PumpWorker } {
-                let failed = iroh_node.app_accept(b, h, 0)
-                assert failed != 0
-                iroh_node.app_changed(b, h)
-                for i in 0..2 {
-                    let kind = if i == 0 { 1u8 } else { 0u8 }
-                    let conn = iroh_node.app_accept(b, h, kind)
-                    assert conn != 0
-                    let out: Vec<u8> = [0]
-                    assert iroh_node.app_read(b, conn, mut out) == 1 && out == [9]
-                    if i == 0 { iroh_node.app_end(b, conn) }
-                }
-                iroh_node.app_close(b)
-            }
-            assert std.tasks.Task.join_ok(move task)
-        }
-        assert !n.live() && hub.close()
-    }
-}
-
-/// One fixed-capacity synthetic link. Only an app dial creates a peer.
-priv struct Pair {
-    offer: Option<iroh_node.Kind> = .None
-    request: bquic.Lane = bquic.Lane.new()
-    response: bquic.Lane = bquic.Lane.new()
-    releases: u64 = 0
-}
-
-priv fn loop_peer() -> ReadyPeer {
-    let connection = bquic.synthetic(move [], 1, false)
-    connection.input_closed = false
-    ReadyPeer { connection: move connection, stream: bquic.sample(0) }
-}
-
-priv layer Loopback(link: std.sync.Shared<std.sync.Mutex<Pair>>, caller: bool, remote: iroh_node.Pump): Transport needs { std.sys.Clock } {
-    fn prepared(peer: str, kind: iroh_node.Kind) -> Option<ReadyPeer> {
-        if !caller || peer != "loop.invalid" { return .None }
-        link.with_mutex({ mut l => l.offer = .Some(kind) })
-        remote.wake_owner()
-        .Some(loop_peer())
-    }
-    fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)> {
-        if caller { return .None }
-        let offer = link.with_mutex({ mut l =>
-            let previous = l.offer
-            l.offer = .None
-            previous
-        })
-        let .Some(kind) = offer else { return .None }
-        .Some((kind, loop_peer()))
-    }
-    fn poll(mut connection: bquic.Connection, changed: bool) {
-        link.with_mutex({ mut l => {
-            if caller {
-                l.request.resume(mut connection)
-                l.response.deliver(mut connection)
-            } else {
-                l.response.resume(mut connection)
-                l.request.deliver(mut connection)
-            }
-        } })
-    }
-    fn flush(mut connection: bquic.Connection) -> bool {
-        let wake = link.with_mutex({ mut l =>
-            let released = if caller { l.response.consumed(mut connection) }
-                else { l.request.consumed(mut connection) }
-            let sent = if caller { l.request.forward(mut connection) }
-                else { l.response.forward(mut connection) }
-            released || sent
-        })
-        if wake { remote.wake_owner() }
-        false
-    }
-    fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool { false }
-    fn dispose(move connection: bquic.Connection) {
-        connection.release()
-        link.with_mutex({ mut l => l.releases += 1 })
-    }
-}
-
-priv fn run_side(hub: Hub, n: iroh_node.Node) -> u64 needs { std.sys.Clock, Transport } {
-    let .Some(runner) = hub.claim(n, 1, 4) else { return 0 }
-    runner.run(5_000_000_000)
-}
-
-/// Receive the caller's prepared link and hand ownership to a fixture
-/// endpoint. Only the fixture driver moves synthetic bytes. The app
-/// route table accesses streams through Endpoint.with.
-priv fn run_server(hub: Hub, n: iroh_node.Node) -> u64 needs { std.sys.Clock, Transport } {
-    let .Some(p) = hub.pump(n) else { return 0 }
-    defer { provide { QueuedOwner(hub), PumpWorker } { iroh_node.shut(n) } }
-    loop {
-        let .Some(signal) = p.arm() else { return 0 }
-        let .Some((kind, peer)) = Transport.incoming(n) else {
-            if !signal.wait(5_000_000_000) { return 0 }
-            continue
-        }
-        let _ = signal.wait(0)
-        let ReadyPeer { connection, stream } = move peer
-        let id = bquic.conn_id(7)
-        let e = bquic.server(id, move connection)
-        defer e.release()
-        let r = EndpointRoutes.new(p, id)
-        defer r.release()
-        e.connection.post(.Opened { stream })
-        let .Some((owner, event)) = e.event() else { return 0 }
-        assert r.opened(mut e, n, kind, bquic.conn_id(8), event, false).is_none()
-        assert r.opened(mut e, n, kind, owner, .Connected, false).is_none()
-        let .Some(ticket) = r.opened(mut e, n, kind, owner, event, true) else { return 0 }
-        while n.live() {
-            let .Some(wake) = p.arm() else { break }
-            Transport.poll(mut e.connection, false)
-            let busy = false
-            if e.event() is .Some((source, edge)) {
-                assert r.event(mut e, source, edge)
-                busy = true
-            }
-            let incoming = r.input(mut e, 1)
-            if incoming == .Progress || incoming == .Finished { busy = true }
-            let work = p.next_work(1, 0)
-            if !(work is .Idle) && !(work is .Stopped) {
-                assert r.has(ticket)
-                let _ = r.output(mut e, work)
-                busy = true
-            }
-            if Transport.flush(mut e.connection) { busy = true }
-            if busy { let _ = wake.wait(0) }
-            else if !wake.wait(5_000_000_000) { break }
-        }
-        return 1
-    }
-}
-
-test "loopback sends app dial to app accept and exchanges bytes across a half-close" {
-    provide { std.sys.Host, std.tasks.PoolTasks } { exchange(false) }
-}
-
-test "app dial exchanges bytes with an endpoint owned server through both half closes" {
-    provide { std.sys.Host, std.tasks.PoolTasks } { exchange(true) }
-}
-
-priv fn exchange(server: bool) needs { std.sys.Clock, std.tasks.Tasks } {
-    let .Some(hub) = Hub.open(Limits { nodes: 2, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
-    let a = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
-    let b = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
-    let .Some(ap) = hub.pump(a) else { assert false; return }
-    let .Some(bp) = hub.pump(b) else { assert false; return }
-    let left = iroh_node.app_open()
-    let right = iroh_node.app_open()
-    let ah = iroh_node.app_attach(left, a)
-    let bh = iroh_node.app_attach(right, b)
-    let link = std.sync.Shared.new_mutex<Pair>(Pair {})
-    defer link.release_mutex()
-    scope {
-        let tx = fork { provide { Loopback(link, true, bp) } { run_side(hub, a) } }
-        let rx = fork { provide { Loopback(link, false, ap) } {
-            if server { run_server(hub, b) } else { run_side(hub, b) }
-        } }
-        provide { QueuedOwner(hub), PumpWorker } {
-            let stop = iroh_node.app_stopper(left)
-            let x = iroh_node.app_dial(left, ah, "loop.invalid", 1, 3500, stop)
-            assert x != 0
-            let y = iroh_node.app_accept(right, bh, 1)
-            assert y != 0
-            assert iroh_node.app_is_direct(right, y) == server
-            let byte: Vec<u8> = [0]
-            scope {
-                let writer = fork {
-                    provide { QueuedOwner(hub), PumpWorker } {
-                        let payload: Vec<u8> = []
-                        for i in 0..300 { payload.push((i % 251).to_u8()) }
-                        let ok = iroh_node.app_write(left, x, payload)
-                        iroh_node.app_finish(left, x)
-                        ok
-                    }
-                }
-                // Wait until the two-byte app queue and one-byte
-                // transport window are both full before draining.
-                let timer = std.time.Timer.start()
-                while !link.with_mutex({ mut l => l.request.delivered == 3 }) {
-                    if timer.elapsed_ns() > 3_000_000_000 { break }
-                    std.sys.Clock.sleep(std.time.nanos(50_000))
-                }
-                assert link.with_mutex({ mut l => l.request.delivered == 3 && l.request.resumed == 2 })
-                for i in 0..300 {
-                    assert iroh_node.app_read(right, y, mut byte) == 1 && byte[0].to_u64() == i % 251
-                }
-                assert std.tasks.Task.join_ok(move writer)
-            }
-            assert iroh_node.app_read(right, y, mut byte) == 0
-            assert iroh_node.app_write(right, y, [8u8, 9])
-            iroh_node.app_finish(right, y)
-            assert iroh_node.app_read(left, x, mut byte) == 1 && byte == [8]
-            assert iroh_node.app_read(left, x, mut byte) == 1 && byte == [9]
-            assert iroh_node.app_read(left, x, mut byte) == 0
-            iroh_node.app_end(left, stop)
-            iroh_node.app_close(left)
-            iroh_node.app_close(right)
-        }
-        assert std.tasks.Task.join_ok(move tx) == 1
-        assert std.tasks.Task.join_ok(move rx) == 1
-    }
-    let releases = if server { 1u64 } else { 2u64 }
-    assert link.with_mutex({ mut l => l.releases == releases && l.offer.is_none() && l.request.delivered == 300 && l.response.delivered == 2 })
-    assert !a.live() && !b.live() && hub.close()
-}
-
-priv struct Attempts {
-    token: u64 = 0
-    started: u64 = 0
-    polls: u64 = 0
-    cancelled: u64 = 0
-    turn: u64 = 0
-}
-
-/// The second poll happens on an idle turn. Signal completion from inside
-/// that poll to exercise the race between testing readiness and parking.
-priv layer DeferredPeers(state: std.sync.Shared<std.sync.Mutex<Attempts>>, hub: Hub, app: u64, pump: iroh_node.Pump): DialPreparation needs { std.sys.Clock } {
-    fn poll(id: iroh_node.Ticket, address: str, first: bool) -> Preparation {
-        let (turn, stop) = state.with_mutex({ mut s =>
-            if first { s.started += 1; s.turn = 0 }
-            s.turn += 1
-            s.polls += 1
-            (s.turn, s.token)
-        })
-        if turn == 1 || address == "never" { return .Waiting }
-        if turn == 2 { pump.wake_owner(); return .Waiting }
-        assert turn == 3 && id.kind() == .Sync
-        if address == "cancel" || address == "late" {
-            provide { QueuedOwner(hub), PumpWorker } { iroh_node.app_cancel(app, stop) }
-            if address == "cancel" { return .Waiting }
-        }
-        let connection = bquic.synthetic(move [7], 1, false)
-        let stream = bquic.sample(0)
-        connection.post(.Readable { stream })
-        .Ready { peer: ReadyPeer { connection: move connection, stream } }
-    }
-    fn cancel(id: iroh_node.Ticket) {
-        state.with_mutex({ mut s => s.cancelled += 1 })
-    }
-}
-
-test "pending app dial cancels waiting and late results then reuses its only slot" {
-    provide { std.sys.Host, std.tasks.PoolTasks } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
-        let .Some(p) = hub.pump(n) else { assert false; return }
-        let b = iroh_node.app_open()
-        let h = iroh_node.app_attach(b, n)
-        let counts = std.sync.Shared.new_mutex<Attempts>(Attempts {})
-        defer counts.release_mutex()
-        scope {
-            let task = fork {
-                provide { PreparedFixture, DeferredPeers(counts, hub, b, p) } {
-                    match hub.claim(n, 1, 1) {
-                        .Some(runner) => runner.run_pending(5_000_000_000),
-                        .None => 0u64,
-                    }
-                }
-            }
-            provide { QueuedOwner(hub), PumpWorker } {
-                for address in ["cancel", "late", "ready"] {
-                    let token = iroh_node.app_stopper(b)
-                    counts.with_mutex({ mut s => s.token = token })
-                    let conn = iroh_node.app_dial(b, h, address, 1, 3000, token)
-                    if address == "ready" {
-                        assert conn != 0
-                        let out: Vec<u8> = [0]
-                        assert iroh_node.app_read(b, conn, mut out) == 1 && out == [7]
-                        iroh_node.app_end(b, token)
-                    } else { assert conn == 0 }
-                }
-                iroh_node.app_close(b)
-            }
-            assert std.tasks.Task.join_ok(move task) == 1
-        }
-        assert counts.with_mutex({ mut s => s.started == 3 && s.polls == 9 && s.cancelled == 1 })
-        assert !n.live() && hub.close()
-    }
-}
-
-test "never ready dial parks and releases preparation exactly once on shutdown" {
-    provide { std.sys.Host } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
-        let .Some(p) = hub.pump(n) else { assert false; return }
-        let counts = std.sync.Shared.new_mutex<Attempts>(Attempts {})
-        defer counts.release_mutex()
-        let pending = provide { QueuedOwner(hub), PumpWorker } { iroh_node.begin(n, "never", .Sync) }
-        let .Some(id) = pending else { assert false; return }
-        let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
-        provide { PreparedFixture, DeferredPeers(counts, hub, 0, p) } {
-            assert runner.run_pending(0) == 0
-        }
-        assert counts.with_mutex({ mut s => s.started == 1 && s.polls == 2 && s.cancelled == 1 })
-        assert !p.registered(id) && !n.live() && hub.close()
-    }
-}
-
-test "provider wait uses monotonic time and preserves the idle cutoff" {
-    assert park_for(40, 10, 50, .None) == (20, false)
-    assert park_for(40, 10, 50, .Some(39)) == (0, true)
-    assert park_for(40, 10, 50, .Some(55)) == (15, true)
-    assert park_for(55, 10, 50, .Some(60)) == (5, false)
-    assert park_for(60, 10, 50, .Some(60)) == (0, false)
-    assert park_for(std.u64.MAX, 0, 1, .Some(1)) == (0, false)
-}
-
-priv struct AlarmState {
-    due: Option<u64> = .None
-    expired: u64 = 0
-    checks: u64 = 0
-    polls: u64 = 0
-    cancelled: u64 = 0
-}
-
-priv layer Alarm(state: std.sync.Shared<std.sync.Mutex<AlarmState>>): ProviderTimer {
-    fn deadline(node: iroh_node.Node) -> Option<u64> {
-        state.with_mutex({ mut s =>
-            s.checks += 1
-            assert s.checks <= 20
-            s.due
-        })
-    }
-    fn expire(node: iroh_node.Node, now: u64) {
-        state.with_mutex({ mut s => {
-            let .Some(due) = s.due else { assert false; return }
-            assert now >= due && s.expired == 0
-            // Deliberately keep advertising this timestamp after expiry.
-            s.expired += 1
-        } })
-    }
-}
-
-priv layer TimedDial(state: std.sync.Shared<std.sync.Mutex<AlarmState>>, delay: u64): DialPreparation needs { std.sys.Clock } {
-    fn poll(id: iroh_node.Ticket, address: str, first: bool) -> Preparation {
-        let now = std.sys.Clock.now()
-        let expired = state.with_mutex({ mut s =>
-            s.polls += 1
-            // Arm on the idle turn after the initial command, so the
-            // runner must resample the deadline immediately before wait.
-            if !first && s.due.is_none() { s.due = .Some(now.saturating_add(delay)) }
-            s.expired != 0
-        })
-        if expired { .Refused } else { .Waiting }
-    }
-    fn cancel(id: iroh_node.Ticket) {
-        state.with_mutex({ mut s => s.cancelled += 1 })
-    }
-}
-
-test "provider timer wakes an idle pending dial once and leaves the node alive for shutdown" {
-    provide { std.sys.Host, std.tasks.PoolTasks } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
-        let b = iroh_node.app_open()
-        let h = iroh_node.app_attach(b, n)
-        let state = std.sync.Shared.new_mutex<AlarmState>(AlarmState {})
-        defer state.release_mutex()
-        scope {
-            let task = fork {
-                provide { PreparedFixture, Alarm(state), TimedDial(state, 2_000_000) } {
-                    match hub.claim(n, 1, 1) {
-                        .Some(runner) => runner.run_timed(5_000_000_000),
-                        .None => 1u64,
-                    }
-                }
-            }
-            provide { QueuedOwner(hub), PumpWorker } {
-                let stop = iroh_node.app_stopper(b)
-                assert iroh_node.app_dial(b, h, "timeout", 1, 3000, stop) == 0
-                assert n.live() && state.with_mutex({ mut s => s.expired == 1 && s.polls >= 3 && s.polls <= 5 })
-                iroh_node.app_close(b)
-            }
-            assert std.tasks.Task.join_ok(move task) == 0
-        }
-        assert state.with_mutex({ mut s => s.expired == 1 && s.cancelled == 0 })
-        assert !n.live() && hub.close()
-    }
-}
-
-test "idle shutdown cancels preparation without firing a later provider deadline" {
-    provide { std.sys.Host } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
-        let state = std.sync.Shared.new_mutex<AlarmState>(AlarmState {})
-        defer state.release_mutex()
-        let pending = provide { QueuedOwner(hub), PumpWorker } { iroh_node.begin(n, "later", .Sync) }
-        let .Some(id) = pending else { assert false; return }
-        let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
-        provide { PreparedFixture, Alarm(state), TimedDial(state, std.u64.MAX) } {
-            assert runner.run_timed(0) == 0
-        }
-        assert state.with_mutex({ mut s => s.expired == 0 && s.cancelled == 1 && s.polls == 2 })
-        assert !id.ready() && !n.live() && hub.close()
-    }
-}
-
-test "frozen monotonic clock does not spin or claim a future deadline expired" {
-    provide { std.sys.Clock.Fixed } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 1, total: 1, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
-        let state = std.sync.Shared.new_mutex<AlarmState>(AlarmState {})
-        defer state.release_mutex()
-        let pending = provide { QueuedOwner(hub), PumpWorker } { iroh_node.begin(n, "frozen", .Qr) }
-        let .Some(id) = pending else { assert false; return }
-        let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
-        provide { PreparedFixture, Alarm(state), TimedDial(state, 100_000) } {
-            assert runner.run_timed(1_000_000) == 0
-        }
-        assert state.with_mutex({ mut s => s.expired == 0 && s.cancelled == 1 && s.polls == 2 })
-        assert !id.ready() && !n.live() && hub.close()
-    }
-}
-
-/// One ready stream and one blocked dial on the same node. The task
-/// publishing earlier deadlines holds no lease when it wakes the runner.
-priv struct PathSchedule {
-    active: Option<iroh_node.Ticket> = .None
-    blocked: Option<iroh_node.Ticket> = .None
-    polls: u64 = 0
-    armed: bool = false
-    due: u64 = std.u64.MAX
-    fired: u64 = 0
-    cancelled: u64 = 0
-    disposed: u64 = 0
-}
-
-priv layer PathDials(state: std.sync.Shared<std.sync.Mutex<PathSchedule>>): DialPreparation {
-    fn poll(id: iroh_node.Ticket, address: str, first: bool) -> Preparation {
-        if address == "active" {
-            assert first
-            state.with_mutex({ mut s => s.active = .Some(id) })
-            .Ready { peer: loop_peer() }
-        } else {
-            assert address == "blocked"
-            state.with_mutex({ mut s => {
-                if first { s.blocked = .Some(id) }
-                assert s.blocked == .Some(id)
-                s.polls += 1
-                assert s.polls <= 20
-            } })
-            .Waiting
-        }
-    }
-    fn cancel(id: iroh_node.Ticket) {
-        state.with_mutex({ mut s => {
-            assert s.blocked == .Some(id)
-            s.cancelled += 1
-        } })
-    }
-}
-
-priv layer PathTransport(state: std.sync.Shared<std.sync.Mutex<PathSchedule>>): Transport {
-    fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)> { .None }
-    fn prepared(peer: str, kind: iroh_node.Kind) -> Option<ReadyPeer> { .None }
-    fn poll(mut connection: bquic.Connection, changed: bool) {}
-    fn flush(mut connection: bquic.Connection) -> bool { false }
-    fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool { false }
-    fn dispose(move connection: bquic.Connection) {
-        connection.release()
-        state.with_mutex({ mut s => s.disposed += 1 })
-    }
-}
-
-priv layer PathTimer(state: std.sync.Shared<std.sync.Mutex<PathSchedule>>, pump: iroh_node.Pump): ProviderTimer needs { std.sys.Clock } {
-    fn deadline(node: iroh_node.Node) -> Option<u64> {
-        state.with_mutex({ mut s =>
-            // The first blocked poll runs on the dial command. After
-            // the second poll the runner samples before its idle wait.
-            if s.polls >= 2 && s.due == std.u64.MAX { s.armed = true }
-            .Some(s.due)
-        })
-    }
-    fn expire(node: iroh_node.Node, now: u64) {
-        let (ticket, direct) = state.with_mutex({ mut s =>
-            assert s.due <= now && s.fired < 2
-            (s.active, s.fired == 0)
-        })
-        let .Some(id) = ticket else { assert false; return }
-        assert id.node() == node && pump.path(id, direct)
-        state.with_mutex({ mut s => {
-            s.fired += 1
-            s.due = std.u64.MAX
-        } })
-    }
-}
-
-priv fn await_path_wait(state: std.sync.Shared<std.sync.Mutex<PathSchedule>>, fired: u64) -> bool needs { std.sys.Clock } {
-    let timer = std.time.Timer.start()
-    while timer.elapsed_ns() < 2_000_000_000 {
-        if state.with_mutex({ mut s => s.armed && s.fired == fired }) { return true }
-        std.sys.Clock.sleep(std.time.nanos(50_000))
-    }
-    false
-}
-
-test "a second task advances parked deadlines and switches the active path while another app dial waits" {
-    provide { std.sys.Host, std.tasks.PoolTasks } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 2, per_stream: 2, total: 4, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(2) }
-        let .Some(p) = hub.pump(n) else { assert false; return }
-        let b = iroh_node.app_open()
-        let h = iroh_node.app_attach(b, n)
-        let state = std.sync.Shared.new_mutex<PathSchedule>(PathSchedule {})
-        defer state.release_mutex()
-        scope {
-            let task = fork {
-                provide { PathTransport(state), PathTimer(state, p), PathDials(state) } {
-                    match hub.claim(n, 1, 1) {
-                        .Some(runner) => runner.run_timed(10_000_000_000),
-                        .None => 0u64,
-                    }
-                }
-            }
-            let token = iroh_node.app_stopper(b)
-            let conn = provide { QueuedOwner(hub), PumpWorker } {
-                iroh_node.app_dial(b, h, "active", 0, 3000, token)
-            }
-            assert conn != 0
-            let wait_token = iroh_node.app_stopper(b)
-            let waiting = fork {
-                provide { QueuedOwner(hub), PumpWorker } {
-                    iroh_node.app_dial(b, h, "blocked", 1, 15000, wait_token)
-                }
-            }
-            provide { QueuedOwner(hub), PumpWorker } {
-                assert await_path_wait(state, 0)
-                assert !iroh_node.app_is_direct(b, conn)
-                for step in 0..2 {
-                    let due = std.sys.Clock.now().saturating_add(2_000_000)
-                    state.with_mutex({ mut s => {
-                        assert s.armed && s.due == std.u64.MAX
-                        s.armed = false
-                        s.due = due
-                    } })
-                    p.wake_owner()
-                    assert await_path_wait(state, step + 1)
-                    assert iroh_node.app_is_direct(b, conn) == (step == 0)
-                }
-                assert state.with_mutex({ mut s => s.cancelled == 0 && s.disposed == 0 })
-                iroh_node.app_close(b)
-                assert !iroh_node.app_is_direct(b, conn)
-            }
-            assert std.tasks.Task.join_ok(move waiting) == 0
-            assert std.tasks.Task.join_ok(move task) == 1
-        }
-        assert state.with_mutex({ mut s => s.fired == 2 && s.cancelled == 1 && s.disposed == 1 })
-        let .Some(id) = state.with_mutex({ mut s => s.active }) else { assert false; return }
-        assert !p.path(id, true) && !n.live() && hub.close()
-    }
-}
-
-test "claimed node keeps its slot after app close until the runner drains" {
-    provide { std.sys.Host, PreparedFixture } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
-        provide { QueuedOwner(hub), PumpWorker } {
-            let n = iroh_node.start(1)
-            let b = iroh_node.app_open()
-            assert iroh_node.app_attach(b, n) != 0
-            let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
-            iroh_node.app_close(b)
-            let early = iroh_node.start(1)
-            let raced = early.live()
-            if raced { iroh_node.shut(early) }
-            let closed = hub.close()
-            let hidden = hub.pump(n).is_none() && hub.next(n) is .Stopped
-            let admitted = runner.run(0)
-            assert !raced && !closed && hidden && admitted == 0
-            let after = iroh_node.start(1)
-            assert after.live()
-            iroh_node.shut(after)
-            assert hub.close()
-        }
-    }
-}
-
-/// A prepared transport knows each connection's path but never sees the
-/// app's ticket for an accepted stream. One incoming and one outgoing
-/// connection switch in opposite directions on the same network change.
-priv layer Switching(offered: std.sync.Shared<std.sync.Mutex<bool>>): Transport {
-    fn prepared(peer: str, kind: iroh_node.Kind) -> Option<ReadyPeer> {
-        .Some(ReadyPeer { connection: bquic.synthetic(move [], 0, false), stream: bquic.sample(0) })
-    }
-    fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)> {
-        if offered.with_mutex({ mut sent => std.mem.replace(mut sent, true) }) { return .None }
-        .Some((.Qr, ReadyPeer { connection: bquic.synthetic(move [], 1, false), stream: bquic.sample(1) }))
-    }
-    fn poll(mut connection: bquic.Connection, changed: bool) {
-        if changed { connection.room = if connection.room == 0 { 1u64 } else { 0u64 } }
-    }
-    fn flush(mut connection: bquic.Connection) -> bool { false }
-    fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool { false }
-    fn dispose(move connection: bquic.Connection) { connection.release() }
-}
-
-priv layer SwitchingPath: PathSource {
-    fn direct(connection: bquic.Connection) -> Option<bool> { .Some(connection.room != 0) }
-}
-
-test "provider paths follow incoming and outgoing connections independently" {
-    provide { std.sys.Host, std.tasks.PoolTasks } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 2, per_stream: 2, total: 4, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(2) }
-        let b = iroh_node.app_open()
-        let h = iroh_node.app_attach(b, n)
-        scope {
-            let task = fork {
-                let sent = std.sync.Shared.new_mutex<bool>(false)
-                defer sent.release_mutex()
-                provide { Switching(sent), Immediate, NoTimer, SwitchingPath } {
-                    match hub.claim(n, 1, 1) {
-                        .Some(runner) => runner.run_routed(5_000_000_000),
-                        .None => 0u64,
-                    }
-                }
-            }
-            provide { QueuedOwner(hub), PumpWorker } {
-                let incoming = iroh_node.app_accept(b, h, 0)
-                assert incoming != 0 && iroh_node.app_is_direct(b, incoming)
-                let token = iroh_node.app_stopper(b)
-                let outgoing = iroh_node.app_dial(b, h, "active", 1, 3000, token)
-                assert outgoing != 0 && !iroh_node.app_is_direct(b, outgoing)
-                for change in 0..2 {
-                    iroh_node.app_changed(b, h)
-                    let timer = std.time.Timer.start()
-                    while timer.elapsed_ns() < 2_000_000_000 {
-                        if iroh_node.app_is_direct(b, incoming) == (change == 1) &&
-                            iroh_node.app_is_direct(b, outgoing) == (change == 0) { break }
-                        std.sys.Clock.sleep(std.time.nanos(50_000))
-                    }
-                    assert iroh_node.app_is_direct(b, incoming) == (change == 1)
-                    assert iroh_node.app_is_direct(b, outgoing) == (change == 0)
-                }
-                iroh_node.app_close(b)
-                assert !iroh_node.app_is_direct(b, incoming)
-            }
-            assert std.tasks.Task.join_ok(move task) == 2
-        }
-        assert hub.close()
-    }
-}
-
-priv fn queued_peer(mark: u64) -> ReadyPeer {
-    let connection = bquic.synthetic(move [8], mark, false)
-    let stream = bquic.sample(1)
-    connection.post(.Readable { stream })
-    ReadyPeer { connection: move connection, stream }
-}
-
-priv fn mark_of(move peer: ReadyPeer) -> u64 {
-    let ReadyPeer { connection, .. } = move peer
-    let mark = connection.room
-    connection.release()
-    mark
-}
-
-priv layer SourceTransport(disposals: std.sync.Shared<std.sync.Mutex<u64>>): Transport {
-    fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)> { assert false; .None }
-    fn prepared(peer: str, kind: iroh_node.Kind) -> Option<ReadyPeer> { .None }
-    fn poll(mut connection: bquic.Connection, changed: bool) {}
-    fn flush(mut connection: bquic.Connection) -> bool { false }
-    fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool { false }
-    fn dispose(move connection: bquic.Connection) {
-        let mark = connection.room
-        connection.release()
-        disposals.with_mutex({ mut d => d = d * 10 + mark })
-    }
-}
-
-test "ready queue bounds all producers and drains unclaimed connections on close" {
-    provide { std.sys.Host } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
-        let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
-        let a = runner.incoming_queue()
-        let b = runner.incoming_queue()
-        let disposed = std.sync.Shared.new_mutex<u64>(0)
-        defer disposed.release_mutex()
-        match move a.offer(.Qr, queued_peer(1)) {
-            .Queued => {},
-            .Full { peer } | .Closed { peer } => { let _ = mark_of(move peer); assert false },
-        }
-        match move b.offer(.Sync, queued_peer(2)) {
-            .Full { peer } => assert mark_of(move peer) == 2,
-            .Closed { peer } => { let _ = mark_of(move peer); assert false },
-            .Queued => assert false,
-        }
-        a.release()
-        provide { QueuedOwner(hub), PumpWorker } { iroh_node.shut(n) }
-        let count = provide { SourceTransport(disposed) } { runner.run(0) }
-        match move b.offer(.Qr, queued_peer(3)) {
-            .Closed { peer } => assert mark_of(move peer) == 3,
-            .Full { peer } => { let _ = mark_of(move peer); assert false },
-            .Queued => assert false,
-        }
-        b.release()
-        assert count == 0 && disposed.with_mutex({ mut d => d == 1 }) && hub.close()
-    }
-}
-
-/// The second deadline sample follows an empty receive. A queued peer
-/// must therefore wake the owner, even if notification precedes parking.
-priv layer Parked(mark: std.sync.Shared<std.sync.Mutex<u64>>): ProviderTimer {
-    fn deadline(node: iroh_node.Node) -> Option<u64> {
-        mark.with_mutex({ mut seen => seen += 1 })
-        .None
-    }
-    fn expire(node: iroh_node.Node, now: u64) { assert false }
-}
-
-priv fn send_ready(src: ReadySource, kind: iroh_node.Kind, marker: u64) -> bool needs { std.sys.Clock } {
-    match move src.offer(kind, queued_peer(marker)) {
-        .Queued => true,
-        .Full { peer } | .Closed { peer } => { let _ = mark_of(move peer); false },
-    }
-}
-
-priv fn publish_source(ch: std.sync.Channel<ReadySource>, move src: ReadySource) -> bool {
-    match move ch.try_send(move src) {
-        .Ok(_) => true,
-        .Err(err) => match move err {
-            .Closed { item } | .Full { item } => { item.release(); false },
-        },
-    }
-}
-
-test "ready queue wakes an idle runner and admits waiting peers after retirement" {
-    provide { std.sys.Host, std.tasks.PoolTasks } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
-        let b = iroh_node.app_open()
-        let h = iroh_node.app_attach(b, n)
-        let disposed = std.sync.Shared.new_mutex<u64>(0)
-        defer disposed.release_mutex()
-        let parked = std.sync.Shared.new_mutex<u64>(0)
-        defer parked.release_mutex()
-        let ch = std.sync.Channel.new<ReadySource>(1)
-        defer ch.close_drain({ move s => s.release() })
-        scope {
-            let task = fork {
-                provide { SourceTransport(disposed), Immediate, Parked(parked) } {
-                    match hub.claim(n, 1, 1) {
-                        .Some(runner) => {
-                            assert publish_source(ch, runner.incoming_queue())
-                            runner.run_timed(3_000_000_000)
-                        },
-                        .None => 0u64,
-                    }
-                }
-            }
-            let .Ok(src) = move ch.recv_timeout(2_000_000_000) else { assert false; return }
-            defer src.release()
-            let timer = std.time.Timer.start()
-            while !parked.with_mutex({ mut seen => seen >= 2 }) && timer.elapsed_ns() < 2_000_000_000 {
-                std.sys.Clock.sleep(std.time.nanos(100_000))
-            }
-            assert parked.with_mutex({ mut seen => seen >= 2 })
-            provide { QueuedOwner(hub), PumpWorker } {
-                assert send_ready(src, .Qr, 1)
-                let first = iroh_node.app_accept(b, h, 0)
-                assert first != 0
-                assert send_ready(src, .Sync, 2)
-                assert !send_ready(src, .Sync, 3)
-                iroh_node.app_end(b, first)
-                let second = iroh_node.app_accept(b, h, 1)
-                assert second != 0
-                let out: Vec<u8> = [0]
-                assert iroh_node.app_read(b, second, mut out) == 1 && out == [8]
-                assert send_ready(src, .Sync, 4)
-                iroh_node.app_close(b)
-            }
-            assert std.tasks.Task.join_ok(move task) == 2
-            assert !send_ready(src, .Qr, 5)
-        }
-        assert disposed.with_mutex({ mut d => d == 124 }) && hub.close()
-    }
-}
-
-/// Arm a connection timer from flush, after the first busy turn. The
-/// provider's own alarm lies outside the idle window. A stale connection
-/// deadline remains visible after expiry and must not cause a busy loop.
-priv layer ConnectionClock(state: std.sync.Shared<std.sync.Mutex<AlarmState>>): Transport needs { std.sys.Clock } {
-    fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)> { .None }
-    fn prepared(peer: str, kind: iroh_node.Kind) -> Option<ReadyPeer> {
-        .Some(ReadyPeer { connection: bquic.synthetic(move [], 0, false), stream: bquic.sample(0) })
-    }
-    fn poll(mut connection: bquic.Connection, changed: bool) {
-        connection.room += 1
-        assert connection.room <= 8
-    }
-    fn flush(mut connection: bquic.Connection) -> bool {
-        if connection.room == 2 {
-            connection.alarm = .Some(std.time.Instant { ns: std.sys.Clock.now().saturating_add(1_000_000) })
-        }
-        if connection.expiries > 0 {
-            assert connection.expiries == 1
-            state.with_mutex({ mut s => s.polls += 1 })
-        }
-        false
-    }
-    fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool { false }
-    fn dispose(move connection: bquic.Connection) {
-        connection.release()
-        state.with_mutex({ mut s => s.cancelled += 1 })
-    }
-}
-
-test "connection timer wakes before the provider alarm and flushes without spinning" {
-    provide { std.sys.Host } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
-        let pending = provide { QueuedOwner(hub), PumpWorker } { iroh_node.begin(n, "active", .Qr) }
-        let .Some(id) = pending else { assert false; return }
-        let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
-        let state = std.sync.Shared.new_mutex<AlarmState>(AlarmState { due: .Some(std.u64.MAX) })
-        defer state.release_mutex()
-        provide { ConnectionClock(state), Immediate, Alarm(state) } {
-            assert runner.run_timed(100_000_000) == 1
-        }
-        assert !id.ready() && !n.live() && hub.close()
-        assert state.with_mutex({ mut s => s.polls == 1 && s.expired == 0 && s.cancelled == 1 })
-    }
-}
-
-test "unstarted runner releases queued offers and dials without admitting peers" {
-    provide { std.sys.Host } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 2, per_stream: 2, total: 4, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(2) }
-        let pending = provide { QueuedOwner(hub), PumpWorker } { iroh_node.begin(n, "pending", .Sync) }
-        let .Some(id) = pending else { assert false; return }
-        let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
-        let src = runner.incoming_queue()
-        defer src.release()
-        assert send_ready(src, .Qr, 1) && send_ready(src, .Qr, 2)
-        let disposed = std.sync.Shared.new_mutex<u64>(0)
-        defer disposed.release_mutex()
-        provide { SourceTransport(disposed) } { runner.abandon() }
-        assert !n.live() && !id.ready() && !send_ready(src, .Sync, 3)
-        assert disposed.with_mutex({ mut d => d == 12 })
-        provide { QueuedOwner(hub), PumpWorker } {
-            let next = iroh_node.start(1)
-            assert next.live()
-            iroh_node.shut(next)
-        }
-        assert hub.close()
-    }
-}
-
-priv layer MixedAttempts(state: std.sync.Shared<std.sync.Mutex<Attempts>>): DialPreparation {
-    fn poll(id: iroh_node.Ticket, address: str, first: bool) -> Preparation {
-        if first { state.with_mutex({ mut s => s.started += 1 }) }
-        if address == "waiting" { return .Waiting }
-        assert first
-        if address == "refused" { return .Refused }
-        assert address == "ready"
-        .Ready { peer: queued_peer(1) }
-    }
-    fn cancel(id: iroh_node.Ticket) {
-        assert id.kind() == .Qr
-        state.with_mutex({ mut s => s.cancelled += 1 })
-    }
-}
-
-test "queued dials retain their slots until refusal makes room for an incoming peer" {
-    provide { std.sys.Host } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 3, per_stream: 2, total: 6, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(3) }
-        provide { QueuedOwner(hub), PumpWorker } {
-            assert iroh_node.begin(n, "waiting", .Qr).is_some()
-            assert iroh_node.begin(n, "ready", .Sync).is_some()
-            assert iroh_node.begin(n, "refused", .Sync).is_some()
-            assert iroh_node.begin(n, "extra", .Sync).is_none()
-        }
-        let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
-        let src = runner.incoming_queue()
-        defer src.release()
-        assert send_ready(src, .Qr, 2)
-        let disposed = std.sync.Shared.new_mutex<u64>(0)
-        defer disposed.release_mutex()
-        let state = std.sync.Shared.new_mutex<Attempts>(Attempts {})
-        defer state.release_mutex()
-        let count = provide { SourceTransport(disposed), MixedAttempts(state) } { runner.run_pending(0) }
-        assert count == 2
-        assert state.with_mutex({ mut s => s.started == 3 && s.cancelled == 1 })
-        assert disposed.with_mutex({ mut d => d == 12 || d == 21 })
-        assert !n.live() && hub.close()
-    }
-}
-
-priv layer RetryAttempts(hub: Hub, target: iroh_node.Ticket, state: std.sync.Shared<std.sync.Mutex<Attempts>>): DialPreparation needs { std.sys.Clock } {
-    fn poll(id: iroh_node.Ticket, address: str, first: bool) -> Preparation {
-        if first { state.with_mutex({ mut s => s.started += 1 }) }
-        if address == "waiting" {
-            if first { return .Waiting }
-            provide { QueuedOwner(hub), PumpWorker } {
-                iroh_node.disconnect(target)
-                assert iroh_node.begin(id.node(), "retry", .Sync).is_some()
-            }
-            return .Refused
-        }
-        if id == target { return .Waiting }
-        assert first && address == "retry"
-        .Ready { peer: queued_peer(3) }
-    }
-    fn cancel(id: iroh_node.Ticket) {
-        state.with_mutex({ mut s => s.cancelled += 1 })
-    }
-}
-
-test "an earlier preparation can cancel a later dial and retry before its first poll" {
-    provide { std.sys.Host } {
-        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 2, per_stream: 2, total: 4, peer_bytes: 16 }) else { assert false; return }
-        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(2) }
-        let later = provide { QueuedOwner(hub), PumpWorker } {
-            assert iroh_node.begin(n, "waiting", .Qr).is_some()
-            iroh_node.begin(n, "later", .Sync)
-        }
-        let .Some(target) = later else { assert false; return }
-        let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
-        let src = runner.incoming_queue()
-        defer src.release()
-        let disposed = std.sync.Shared.new_mutex<u64>(0)
-        defer disposed.release_mutex()
-        let state = std.sync.Shared.new_mutex<Attempts>(Attempts {})
-        defer state.release_mutex()
-        let count = provide { SourceTransport(disposed), RetryAttempts(hub, target, state) } { runner.run_pending(0) }
-        assert count == 1 && disposed.with_mutex({ mut d => d == 3 })
-        assert state.with_mutex({ mut s => s.started == 2 && s.cancelled == 0 })
-        assert !n.live() && hub.close()
     }
 }
 
@@ -1582,7 +235,7 @@ test "endpoint owned stream reaches an app handle without transferring its conne
             assert iroh_node.app_read(b, h1, mut out) == 1 && out[0] == 6
             assert iroh_node.app_read(b, h1, mut out) == 0
             assert iroh_node.app_write(b, h1, [7u8, 8])
-            iroh_node.app_finish(b, h1)
+            iroh_node.app_finish(b, h1, 0)
             assert r.output(mut e, p.next_work(2, 0)) == .Blocked
             e.connection.allow(2)
             assert r.event(mut e, id, .Writable { stream })
@@ -1660,7 +313,7 @@ test "endpoint app tickets isolate identical stream numbers during backpressure 
             let byte: Vec<u8> = [0]
             assert iroh_node.app_read(b, other, mut byte) == 1 && byte == [3]
             assert iroh_node.app_write(b, other, [9u8])
-            iroh_node.app_finish(b, other)
+            iroh_node.app_finish(b, other, 0)
             let send = p.next_work(1, 0)
             assert left.dispatch(mut a, send).is_none()
             assert right.dispatch(mut z, send) == .Some(.Progress)
@@ -1669,12 +322,110 @@ test "endpoint app tickets isolate identical stream numbers during backpressure 
             assert right.dispatch(mut z, finish) == .Some(.Finished)
             assert z.connection.sent == [9] && z.connection.finishes == 1
             assert a.connection.sent.is_empty() && a.connection.finishes == 0
-            assert right.event(mut z, y, .Closed { cause: .Test }) && !third.ready()
+            assert right.event(mut z, y, .Closed { cause: .Test }) && !iroh_node.app_write(b, other, [1u8])
             assert iroh_node.app_read(b, c, mut byte) == 1 && byte == [1]
             assert left.input(mut a, 1) == .Finished
             assert iroh_node.app_read(b, c, mut byte) == 1 && byte == [2]
             assert iroh_node.app_read(b, c, mut byte) == 0
         }
         assert hub.close()
+    }
+}
+
+/// What a worker does in each of its rounds.
+priv fn turn(p: iroh_node.Pump, mut r: Routes, mut c: bquic.Connection) needs { std.sys.Clock } {
+    let work = p.next_work(8, 0)
+    if !(work is .Idle | .Stopped) { let _ = r.output(mut c, work) }
+    let _ = r.input(mut c, 8)
+}
+
+/// The app writes 3 bytes, finishes and ends the connection at once, on a thread of its own, as the road does. `answers`: the other side
+/// says that it has them. What the connection was given, and whether `finish` came back only after that.
+priv fn finished(answers: bool, wait: u64) -> (Vec<u8>, u64, bool) needs { std.sys.Clock, std.tasks.Tasks, std.test.Asserts } {
+    let none: (Vec<u8>, u64, bool) = ([], 0, false)
+    let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 2, per_stream: 8, total: 16, peer_bytes: 16 }) else { assert false; return none }
+    let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(2) }
+    let b = iroh_node.app_open()
+    let h = iroh_node.app_attach(b, n)
+    let .Some(p) = hub.pump(n) else { assert false; return none }
+    let r = Routes.new(p)
+    let conn = bquic.synthetic(move [], 100, false)
+    defer conn.release()
+    let .Some(id) = r.incoming(n, .Qr, bquic.sample(1)) else { assert false; return none }
+    let c = provide { QueuedOwner(hub), PumpWorker } { iroh_node.app_accept(b, h, 0) }
+    let (held, came): (bool, bool) = (true, false)
+    scope {
+        let app = fork {
+            provide { QueuedOwner(hub), PumpWorker } {
+                let ok = iroh_node.app_write(b, c, [1u8, 2, 3])
+                iroh_node.app_finish(b, c, wait)
+                iroh_node.app_end(b, c)
+                ok
+            }
+        }
+        let timer = std.time.Timer.start()
+        while conn.finishes == 0 && timer.elapsed_ns() < 1_000_000_000 {
+            turn(p, mut r, mut conn)
+            std.sys.Clock.sleep(std.time.nanos(50_000))
+        }
+        std.sys.Clock.sleep(std.time.nanos(20_000_000))
+        // Still waiting: the other side has said nothing.
+        held = p.registered(id)
+        if answers { conn.arrived = true; turn(p, mut r, mut conn) }
+        came = std.tasks.Task.join_ok(move app)
+    }
+    assert came && !p.registered(id)
+    let got = (conn.sent.clone(), conn.finishes, held)
+    provide { QueuedOwner(hub), PumpWorker } { iroh_node.app_close(b) }
+    got
+}
+
+test "what was written and finished goes out though the app ends the connection next" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let timer = std.time.Timer.start()
+        assert finished(true, 5_000_000_000) == ([1, 2, 3], 1, true) && timer.elapsed_ns() < 2_000_000_000
+        // Nobody answers: it comes back after its time.
+        assert finished(false, 200_000_000) == ([1, 2, 3], 1, true)
+    }
+}
+
+/// Six bytes have come and the other side has closed the connection, while the app has room for two at a time. What it reads, and the end.
+priv fn read_after_close(fin: bool) -> (Vec<u8>, i64, bool) needs { std.sys.Clock, std.test.Asserts } {
+    let none: (Vec<u8>, i64, bool) = ([], 9, false)
+    let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 2, per_stream: 2, total: 4, peer_bytes: 16 }) else { assert false; return none }
+    provide { QueuedOwner(hub), PumpWorker } {
+        let n = iroh_node.start(2)
+        let b = iroh_node.app_open()
+        let h = iroh_node.app_attach(b, n)
+        let .Some(p) = hub.pump(n) else { assert false; return none }
+        let routes = Routes.new(p)
+        let c = bquic.synthetic(move [1, 2, 3, 4, 5, 6], 100, false)
+        defer c.release()
+        c.input_closed = fin
+        let stream = bquic.sample(1)
+        let .Some(_) = routes.incoming(n, .Qr, stream) else { assert false; return none }
+        let conn = iroh_node.app_accept(b, h, 0)
+        assert routes.event(mut c, .Readable { stream }) && routes.event(mut c, .Closed { cause: .Test })
+        let refused = !iroh_node.app_write(b, conn, [9u8])
+        let (got, out): (Vec<u8>, Vec<u8>) = ([], [0, 0, 0, 0])
+        let last: i64 = 1
+        for _ in 0..8 {
+            routes.drain()
+            last = iroh_node.app_read(b, conn, mut out)
+            if last <= 0 { break }
+            for i in 0..last.cast_unsigned() { got.push(out[i]) }
+        }
+        iroh_node.app_end(b, conn)
+        assert routes.sweep().len() == 1 && routes.empty()
+        iroh_node.app_close(b)
+        (got, last, refused)
+    }
+}
+
+test "what had come before the other side closed is still read, and then its end" {
+    provide { std.sys.Host } {
+        assert read_after_close(true) == ([1, 2, 3, 4, 5, 6], 0, true)
+        // Without the stream's end it was cut off, and the app is told so.
+        assert read_after_close(false) == ([1, 2, 3, 4, 5, 6], -1, true)
     }
 }

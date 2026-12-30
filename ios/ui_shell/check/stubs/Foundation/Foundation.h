@@ -86,7 +86,7 @@ typedef NSString *NSAttributedStringKey;
 + (instancetype)dataWithBytes:(const void *)b length:(NSUInteger)n;
 @end
 @interface NSMutableData : NSData
-@property(readonly) void *mutableBytes;
+@property(readonly) void *mutableBytes; - (void)resetBytesInRange:(NSRange)r; + (instancetype)dataWithLength:(NSUInteger)n;
 @end
 @interface NSNumber : NSObject <NSCopying>
 @property(readonly) double doubleValue;
@@ -113,6 +113,7 @@ typedef NSString *NSAttributedStringKey;
 - (void)setObject:(V)o forKeyedSubscript:(K)k;
 @end
 @interface NSSet<__covariant T> : NSObject
+- (NSUInteger)countByEnumeratingWithState:(NSFastEnumerationState *)s objects:(id __unsafe_unretained [])b count:(NSUInteger)n;
 @property(readonly) NSUInteger count;
 @property(readonly) T anyObject;
 - (BOOL)containsObject:(T)o;
@@ -149,4 +150,7 @@ typedef uint64_t dispatch_time_t;
 #define DISPATCH_TIME_NOW 0ull
 #define NSEC_PER_SEC 1000000000ull
 dispatch_time_t dispatch_time(dispatch_time_t t, int64_t d);
+void dispatch_async(dispatch_queue_t q, void (^b)(void));
 void dispatch_after(dispatch_time_t t, dispatch_queue_t q, void (^b)(void));
+@interface NSString (Main) - (NSString *)stringByAppendingString:(NSString *)s; @property(readonly, copy) NSString *lowercaseString; @end
+@interface NSURL : NSObject @property(readonly) NSString *scheme, *absoluteString; @end

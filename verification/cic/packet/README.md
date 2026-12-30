@@ -1,5 +1,14 @@
 # QUIC packet number length
 
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** `packet_number_len`, cut from `blood/net/iroh/quic/packet_number.blood` (byte-identical to upstream bquic).
+- **Shows:** The encoded width, or refusal, for every packet number and optional acknowledged number.
+- **Assumes:** Nothing beyond the argument types.
+- **Does not show:** Decoding, or that replayed packets are refused.
+<!-- scope:end -->
+
 Blood verified all 22 obligations on 12 paths, including 10 arithmetic safety obligations, for the extracted [packet_number_len](../../../blood/net/iroh/quic/packet_number.blood) from build43 at b992abfd. The [specification](packet_number_len_spec.blood) leaves both inputs unrestricted. It handles the initial packet number space and a supplied acknowledgement separately, retaining the original optional input and optional result.
 
 The result must be absent for a packet number above the 62-bit maximum or one no greater than the largest acknowledgement. For the remaining cases the gap is one plus the number before any acknowledgement, or the difference from the largest acknowledged number thereafter.

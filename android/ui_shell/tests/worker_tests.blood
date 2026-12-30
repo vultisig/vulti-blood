@@ -3,6 +3,8 @@ namespace app
 struct Gate { arrived: bool = false, released: bool = false }
 fn nap() needs { std.tasks.Tasks } { try { std.tasks.sleep(std.time.Duration { ns: 1000000 })? } catch { std.tasks.Cancelled { .. } => () } }
 layer Held(gate: std.sync.Shared<std.sync.Mutex<Gate>>): app.device.Disk needs { std.tasks.Tasks } {
+    fn checked_read(_name: str) -> Option<Option<Vec<u8>>> { .None }
+    fn checked_remove(_name: str) -> Option<bool> { .None }
     fn read(_name: str) -> Option<Vec<u8>> {
         gate.with_mutex { mut g => g.arrived = true }
         for _ in 0..10000 {
@@ -34,7 +36,7 @@ test "phone worker can refuse a stalled disk and finish a dry job" {
         let answers = std.sync.Shared.new<std.sync.Channel<(u64, Answer)>>(std.sync.Channel.new<(u64, Answer)>(0))
         provide { Held(gate) } {
             scope {
-                let one = fork { jobs.with({ j => answers.with({ a => phone_jobs(j, a, late) }) }) }
+                let one = fork { jobs.with({ j => answers.with({ a => beside(j, a, late) }) }) }
                 provide { Lanes(jobs, answers, late) } {
                     Worker.start(1, .Read)
                     for _ in 0..2000 {

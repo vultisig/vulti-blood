@@ -6,18 +6,64 @@ namespace app.net_identity
 
 /// Tailcat.swift:338. The store is the device's own (`store.secrets`, AppModel.swift:1115): the caller's to name.
 pub const ACCOUNT: str = "tailcat.identity"
+/// The same for iroh, beside it (`irohAccount`, Tailcat.swift:394): `{"key": ...}`, 32 bytes in base64.
+pub const IROH: str = "tailcat.identity.iroh"
 
 /// SECRET: `text` is for `road.Options.identity`, "" for a new one. `wipe` it.
 pub struct Held {
     text: str = ""
     /// False when the keychain did not answer: an identity may be there, and the one of this run must not take its place.
     may_keep: bool = true
+    /// SECRET: iroh's key in base64, for `road.Options.iroh_key`, "" for a new one; and the same of it.
+    iroh: str = ""
+    may_keep_iroh: bool = true
 }
 
-pub fn Held.wipe(mut h: Held) { std.text.zeroize(mut h.text); h.text = "" }
+pub fn Held.wipe(mut h: Held) { std.text.zeroize(mut h.text); h.text = ""; std.text.zeroize(mut h.iroh); h.iroh = "" }
 
 /// `identity()`: what was kept, if it reads and has both keys.
 pub fn read(s: ui_shell.keychain.Store) -> Held needs { ui_shell.keychain.Items } {
+    let h = read_tailcat(s)
+    let b = std.bytes.Bytes.with_capacity(4096)
+    defer b.zeroize()
+    match s.read(IROH, mut b) {
+        .Unavailable { .. } => h.may_keep_iroh = false
+        .Missing => {}
+        .Found => h.iroh = iroh_of(b.view_of())
+    }
+    h
+}
+
+/// "" if it is not one.
+fn iroh_of(b: [u8]) -> str {
+    let .Some(d) = key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {}) else { return "" }
+    let .Some(v) = d.root().get("key") else { return "" }
+    let t = v.own() ?? ""
+    if is_key(t) { return t }
+    std.text.zeroize(mut t)
+    ""
+}
+
+/// 32 bytes in base64: 43 letters and one `=`.
+fn is_key(t: str) -> bool {
+    if t.len() != 44 || t.byte(43) != '=' { return false }
+    for i in 0..43 { let c = t.byte(i); if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '+' || c == '/') { return false } }
+    true
+}
+
+/// Keeps iroh's key, which the road has just given. The same as `keep`.
+pub fn keep_iroh(s: ui_shell.keychain.Store, h: Held, key: str) -> Option<str> needs { ui_shell.keychain.Items } {
+    if !h.may_keep_iroh || !is_key(key) { return .None }
+    // Written once and at its full length, for a buffer that grows leaves a copy behind.
+    let b = std.bytes.Bytes.with_capacity(64)
+    defer b.zeroize()
+    b.push_str("{\"key\":\"")
+    b.push_str(key)
+    b.push_str("\"}")
+    s.set(IROH, b.view_of()).error()
+}
+
+fn read_tailcat(s: ui_shell.keychain.Store) -> Held needs { ui_shell.keychain.Items } {
     let b = std.bytes.Bytes.with_capacity(4096)
     defer b.zeroize()
     match s.read(ACCOUNT, mut b) {
@@ -48,6 +94,26 @@ pub fn keep(s: ui_shell.keychain.Store, h: Held, text: str) -> Option<str> needs
     defer b.zeroize()
     if !is_whole(b) { return .None }
     s.set(ACCOUNT, b).error()
+}
+
+/// `read`, where the platform's store took the place of `Paper`: what still lies in the open in `folder` goes into the store, and its file only once the store
+/// gives the same back. Where the store does not take it or does not answer, this run has the file's, so that the device keeps its address. The store is asked
+/// once: a locked one may ask the person, and there is no window yet.
+pub fn begin(s: ui_shell.keychain.Store, folder: str) -> Held needs { ui_shell.keychain.Items, std.sys.Fs, std.os.Libc } {
+    let h = read(s)
+    let at = "$folder/$ACCOUNT"
+    let open = try { std.sys.Fs.read(at)? } catch { _ => return h }
+    defer open.zeroize()
+    // The store's own is the later one.
+    if h.text.is_empty() && is_whole(open) {
+        h.text = vault.text.own(std.text.from_utf8_slice(open) ?? "")
+        if !h.may_keep || s.set(ACCOUNT, open).error().is_some() { return h }
+        let back = std.bytes.Bytes.with_capacity(4096)
+        defer back.zeroize()
+        if s.read(ACCOUNT, mut back) != .Found || !std.bytes.eq(back.view_of(), open) { return h }
+    }
+    if h.may_keep { try { std.os.unlink(at)? } catch { _ => () } }
+    h
 }
 
 /// STAND-IN for the keychain, for a program of test vaults: a file in its folder, as its other keys are. Never a real vault's.

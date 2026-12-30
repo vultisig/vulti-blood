@@ -17,9 +17,9 @@ sub('    version: str\n    keys:', '    version: str\n    drawn: std.sync.Shared
 sub('keys: move keys\n','keys: move keys\n        drawn: std.sync.Shared.new_mutex<u64>(0)\n')
 sub('version: _, keys,','version: _, drawn, keys,')
 sub('std.sync.Shared.with_mutex<app.device_keys.All, ()>', 'std.sync.Shared.release_mutex<u64>(move drawn)\n    std.sync.Shared.with_mutex<app.device_keys.All, ()>')
-sub('    provide { key_shares.System, app.device.Folder(folder)', '''    let mine = std.sync.Shared.new_mutex<u64>(0)
+sub('    provide { key_shares.System, ui_shell.times.Times.Plain, app.places.Mounted(routes)', '''    let mine = std.sync.Shared.new_mutex<u64>(0)
     defer std.sync.Shared.release_mutex<u64>(move mine)
-    provide { key_shares.System, app.device.Folder(folder)''')
+    provide { key_shares.System, ui_shell.times.Times.Plain, app.places.Mounted(routes)''')
 # Worker threads inherit only shareable selectors. Each has a separate
 # authorization slot. Never pass std.Unsafe or an LAContext into spawn.
 services = 'ui_shell.times.Sys, objc.Runtime, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.keychain.Sec, ui_keys.Swift'
@@ -31,13 +31,13 @@ for state, auth in [('keys','mine'),('k.keys','k.drawn')]:
         'ui_keys.Swift, ui_keys.Keys.Live, PhoneTouch, ')
     sub('app.device.Guarded('+state+')', providers+
         'app.device_keys.Real('+state+', '+auth+', phone_store(), phone_store())')
-for fn in ['hand','opened']:
+for fn in ['hand','drive','opened']:
     i=s.index('needs { ',s.index('fn '+fn+'('))+8
     s=s[:i]+services+', '+s[i:]
 for fn in ['event','closed','event_drawing']:
     i=s.index('needs { ',s.index('fn '+fn+'('))+8
     s=s[:i]+'std.Unsafe, '+s[i:]
-sub('let h = opened(begun, previous, wake)', 'let h = provide { ui_shell.times.Sys, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.keychain.Sec, ui_keys.Swift } { opened(begun, previous, wake) }')
+sub('let h = opened(begun, previous, wake, resume)', 'let h = provide { ui_shell.times.Sys, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.keychain.Sec, ui_keys.Swift } { opened(begun, previous, wake, resume) }')
 sub('provide { ui.WindowHost, std.sys.Host','provide { std.Unsafe, ui.WindowHost, std.sys.Host')
 sub('let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")', """provide { ui_shell.keychain.Sec, ui_shell.keychain.Items.Live } { k.identity = app.net_identity.read(phone_store()) }
                         let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, k.identity.text)""")
@@ -45,26 +45,18 @@ sub('provide { app.net_identity.Paper(folder.clone()) }', 'provide { ui_shell.ke
 sub('app.net_identity.test_store()', 'phone_store()')
 # The native host resolves the entitled app group before opening any vault.
 sub('let scripted = line.len() == 6 && line[5] == "script"', '''let scripted = false
-    if line.len() != 6 || !line[5].starts_with("/") { return 0 }
-    let group = app.places.select_home(line[0], line[5]) ?? return 0''')
+    if line.len() != 6 || !line[5].starts_with("/") { return 0 }''')
 sub('(!scripted && line.len() != 4 && line.len() != 5) || ', '')
-sub('struct Hand { folder:', 'struct Hand { group: app.places.Home, folder:')
-sub('let Hand { folder,', 'let Hand { group, folder,')
-sub('Hand { folder: folder.clone()', 'Hand { group: group.clone(), folder: folder.clone()')
-sub('struct Kept {','struct Kept {\n    group: app.places.Home')
-sub('shared<Kept>(Kept {','shared<Kept>(Kept {\n        group: group.clone()')
-sub('let Kept { way,', 'let Kept { group: _, way,')
-sub('app.device.Folder(folder), objc.DarwinBlockRuntime', 'ui_shell.times.Sys, ui_shell.times.Times.Live, app.places.Selected(group), objc.DarwinBlockRuntime')
-sub('app.device.Folder(folder.clone()) } { s.load()', 'ui_shell.times.Sys, ui_shell.times.Times.Live, app.places.Selected(group) } { s.load()')
-sub('app.device.Folder(folder.clone()), objc.Runtime', 'ui_shell.times.Sys, ui_shell.times.Times.Live, app.places.Selected(k.group.clone()), objc.Runtime')
-sub('    group: app.places.Home\n', '    group: app.places.Home\n    launch: Vec<u8>\n')
-sub('        group: group.clone()\n', '        group: group.clone()\n        launch: begun.to_vec()\n')
-sub('let Kept { group: _, way,', 'let Kept { group: _, launch: _, way,')
-sub('app.places.Selected(group) } { s.load() }', '''app.places.Selected(group.clone()) } { s.load() }
+sub('let group = app.places.select_home(folder,"$folder/main") ?? return 0', 'let group = app.places.select_home(line[0], line[5]) ?? return 0')
+s=s.replace('ui_shell.times.Times.Plain, app.places.Mounted(', 'ui_shell.times.Sys, ui_shell.times.Times.Live, app.places.Mounted(')
+sub('struct Kept {', 'struct Kept {\n    launch: Vec<u8>')
+sub('shared<Kept>(Kept {', 'shared<Kept>(Kept {\n        launch: begun.to_vec()')
+sub('let Kept { routes, way,', 'let Kept { launch: _, routes, way,')
+sub('app.places.Mounted(routes) } { s.load() }', '''app.places.Mounted(routes) } { s.load() }
     s.route.enabled = true
     s.route.other = group.has_other()''')
-sub('if kind == ui.engine.EV_TICK { phone_display(h, false) }', '''if kind == ui.engine.EV_TICK {
-            phone_display(h, false)
+sub('        phone_display(h, false)', '''        phone_display(h, false)
+        if kind == ui.engine.EV_TICK {
             if switch_phone(h) { return flags | ui.ios.REQ_WANTS_FRAME }
         }''')
 (entry.parent / 'vault_route.blood').write_text(Path(__file__).with_name('vault_route.blood').read_text())
@@ -88,7 +80,7 @@ for f in [*entry.parent.glob('*_tests.blood'),entry.parent/'phone_walk.blood']:
     f.unlink()
 entry.write_text(s+'''
 fn phone_store() -> ui_shell.keychain.Store {
-    ui_shell.keychain.Store { service: "org.vulti.blood.enclave" }
+    ui_shell.keychain.Store { service: "org.vulti.blood" }
 }
 
 layer PhoneTouch: app.device_keys.Check needs { ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } {

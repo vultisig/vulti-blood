@@ -15,7 +15,7 @@ fn none() -> app.help.Leaf { app.help.Leaf { title: "", intro: [], updated: "", 
 
 test "help.json is read whole or not at all; a kind of block that is new is left out" {
     let d = doc()
-    assert d.subjects.len() == 3 && d.subjects[0].use_.len() == 3 && d.subjects[0].tech.len() == 2 && d.privacy.note == "A **note**." && d.terms.note.is_empty()
+    assert d.subjects.len() == 4 && d.subjects[3].id == app.components.ID && d.subjects[0].use_.len() == 3 && d.subjects[0].tech.len() == 2 && d.privacy.note == "A **note**." && d.terms.note.is_empty()
     assert d.subjects[0].use_[0] is .List { items, numbered } && numbered && items.len() == 2
     assert d.subjects[0].use_[2] is .Table { head, rows } && head.len() == 3 && rows[1].len() == 2
     for wrong in ["", "[]", "{}", HELP.replace("\"v\":1", "\"v\":2"), HELP.replace("\"title\":\"Names\",", ""), HELP.replace("\"intro\":[\"Terms.\"]", "\"intro\":\"Terms.\""), HELP[0..HELP.len() - 1].clone(), HELP.replace("\"ul\":[\"a\",\"b\"]", "\"ul\":[\"a\",1]")] {
@@ -151,13 +151,27 @@ test "Settings and the steps for each browser at every size of the window; a bro
         let w = app.walk.Walk.new(move s, "")
         w.resize(size.0, size.1)
         w.draw()
-        for t in ["Safari and apps", "Turn on Vulti in System Settings › General › AutoFill & Passwords.", "On. Click Vulti in Safari's toolbar on a login page.", "Firefox", "SSH agent", "Check for breached passwords", "Activity", "Unlocks, Gets and changes, on each device", "Delete vault", "Docs", "Privacy", "Terms", "Version", "? (?)"] {
-            if !shown(mut w, t) { wrong.push("${size.0}: no $t") }
+        assert !shown(mut w, "Delete vault") && !shown(mut w, "Check for breached passwords")
+        for label in ["Docs", "Privacy", "Terms", "Source", "Version", "? (?)"] { assert shown(mut w, label) }
+        let pages: Vec<(str, Vec<str>)> = [
+            ("Devices and activity", ["Activity", "Unlocks, Gets and changes, on each device", "Delete vault", "Remind me about unsynced passwords"]),
+            ("Password health", ["Check for breached passwords"]),
+            ("Decoy", ["Use retired logins as decoy"]),
+            ("SSH agent", ["ssh and git sign"]),
+            ("AutoFill", ["Safari and apps", "Turn on Vulti in System Settings › General › AutoFill & Passwords.", "On. Click Vulti in Safari's toolbar on a login page.", "Firefox"])
+        ]
+        for (title, lines) in pages {
+            assert w.press(title) == "" && w.s.path.len() == 2
+            for t in lines {
+                if !shown(mut w, t) { wrong.push("${size.0}: no $t") }
+            }
+            for n in w.tree() {
+                let r = w.scene.rect_of(ui.Id { bits: n.id }) ?? continue
+                if n.role == 7 && r.w > 0.0 && (r.x < -0.5 || r.x + r.w > size.0 + 0.5) { wrong.push("${size.0}: ${n.text} at ${r.x}, ${r.w} wide") }
+            }
+            assert w.press("Back") == "" && w.s.path == [app.Page.Settings]
         }
-        for n in w.tree() {
-            let r = w.scene.rect_of(ui.Id { bits: n.id }) ?? continue
-            if n.role == 7 && r.w > 0.0 && (r.x < -0.5 || r.x + r.w > size.0 + 0.5) { wrong.push("${size.0}: ${n.text} at ${r.x}, ${r.w} wide") }
-        }
+        assert w.press("AutoFill") == ""
         for n in [0u64, 6, app.system.SAFARI, 7, 1 << 63] {
             w.s.sheet = .System { sheet: .Steps { browser: n } }
             w.s.system.browsers.updated = true
@@ -182,7 +196,7 @@ test "what Settings asks of the Mac, the steps' buttons and the notice of a newe
         provide { app.host.Desk(dir.path().clone(), table) } {
             let s = app.App.new(app.words.Words.english())
             s.screen = .Unlocked
-            s.path = [.Settings]
+            s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
             s.system.ssh.path = "/Users/a/Vulti Blood/ssh-agent.sock"
             assert app.system.browsers_wait(s)
             app.system.browsers_turn(mut s)
@@ -247,6 +261,33 @@ test "the extension's two copies are exactly the bundle's, written when they dif
     // The real extension's key gives the id that the Swift has written down (BrowserService.swift:16).
     let key = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAp3pSMNr34gj/KXDooaegTHB/KKDmZTVZPioMTzfml2plxl21kk9TMKlJdf5hp2eHzJ2M9eAVamKH9KHgO58ksWBBt5rpjsLVQrv+1NRW+lw/tGxvxqdtOVoXNNbDSSkXtc0ea4vIbucnMNkdVGsWR4RttAeXvFDCNZLQe9FuMf0WPGWtr+5EeMYqlzMpxfYj1RjkDw8S0aMRmWbOf0yufQeRfoUWa6+dwuFnBAo0HjLtF+NPtMVH0cbOKgFB9UkWhn++U2BQ8LqPsqASoJ4zQvE06eVQFPrnyDjC1QlVFRjFK44AB8Ban70HG7a93kxynrlDE3n7nuWLVaPtXOpKnwIDAQAB"
     assert (app.extension.chrome_id(std.bytes.of_str("{\"key\":\"$key\"}")) ?? "") == "lpoabbcehnneneflmhfkmfahdhieedgm"
+}
+
+test "an older copy of the extension is renewed once at each start, and the steps say so; a phone has none" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("renew")?
+        defer dir.close_quiet()
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        let from = "${dir.path()}/bundle/BrowserExtension"
+        std.sys.Fs.make_dir_all(from)?
+        std.sys.Fs.write("$from/manifest.json", std.bytes.of_str(MANIFEST))?
+        provide { app.host.Desk(dir.path().clone(), table) } {
+            for (js, there, os) in [("one", "", app.os.Os.Android), ("one", "one", app.os.Os.Mac), ("two", "two", app.os.Os.Mac), ("two", "two", app.os.Os.Mac), ("three", "two", app.os.Os.Ios), ("three", "three", app.os.Os.Linux)] {
+                std.sys.Fs.write("$from/background.js", std.bytes.of_str(js))?
+                let had = try { std.sys.Fs.read_text("${dir.path()}/Vulti Extension/background.js")? } catch { _ => "" }
+                let s = app.App.new(app.words.Words { os, ..app.words.Words.english() })
+                // A start with no vault, on which nothing waits; and the first turn after it does nothing more.
+                assert !s.has_main && !s.looks()
+                app.system.at_start(mut s)
+                app.system.read_help(mut s)
+                let now = try { std.sys.Fs.read_text("${dir.path()}/Vulti Extension/background.js")? } catch { _ => "" }
+                assert now == there
+                assert app.host.Host.now(.Flag { key: "extensionUpdated" }).yes() == (!had.is_empty() && had != now)
+                let _ = app.host.Host.now(.SetFlag { key: "extensionUpdated", on: false })
+            }
+        }
+    }
 }
 
 test "the menu bar in every language: no New, no item without words, Command-? for the help; its window comes and goes" {
@@ -333,4 +374,13 @@ test "desktop Help links stay in the window and visit that requested them" {
             assert s.system.about.browser_failed == (n == 0) && s.error.is_empty()
         }
     }
+}
+
+test "Settings Source opens the public repository without loading the docs" {
+    let s = app.App.new(app.words.Words.english())
+    s.screen = .Unlocked
+    s.path = [.Settings]
+    let w = app.walk.Walk.new(move s, "")
+    assert w.press("Source") == ""
+    assert w.s.todo.len() == 1 && w.s.todo[0] is .System { work: .Site { url, window: false, source: .Some(_) } } && url == "https://github.com/vultisig/vulti"
 }

@@ -4,12 +4,20 @@
 namespace app.device
 
 /// The app's folder. A name is `slots/<tag>`, `main/vault.bin` and the like.
+@derive(Copy, Eq) pub struct VaultInfo { active: u8 = 0, other: u8 = 0, pending: bool = false }
+@derive(Copy, Eq) pub enum VaultAction { Status, Begin { colour: u8 }, Finish, Cancel, Switch }
+/// A vault of this device, as the browser is told of one (`BrowserVault`): its number, its colour's name, the mark of its public bytes, and whether it is the one
+/// in front. Nothing in it is secret, and no name.
+pub struct Kept { home: u64, colour: str, mark: str, active: bool }
+
 pub service Disk {
+    /// Supported by the app only. Extensions always keep their original binding.
+    fn vaults(_action: VaultAction) -> Option<VaultInfo> { .None }
     fn read(name: str) -> Option<Vec<u8>>;
     /// Outer None is an I/O failure. Only a confirmed missing file is Some(None).
-    fn checked_read(_name: str) -> Option<Option<Vec<u8>>> { .None }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>>;
     /// Some(true) removed a file, Some(false) found none. None is a failure.
-    fn checked_remove(_name: str) -> Option<bool> { .None }
+    fn checked_remove(name: str) -> Option<bool>;
     /// Whole, or as it was.
     fn write(name: str, bytes: [u8]) -> bool;
     /// The same for bytes that lie elsewhere too, so that nobody waits until they are on the medium: after a power cut the file is whole, as it was
@@ -24,6 +32,10 @@ pub service Disk {
     /// `f` while nobody else, in this process or another, is in an `alone` of the same `name`: to read a file and write it again. Only this
     /// waits; `read` and `write` do not. Slot writes skip `f` when locking fails. In memory there is nobody else.
     fn alone(_name: str, f: || -> ()) { f() }
+    /// This device's vaults, the one in front first (`browserHomes`); none where it has one, or can have no more.
+    fn kept() -> Vec<Kept> { [] }
+    /// A check of a person's that is not the app's own (AutoFill's) holds the vault in front (`FrontHolds`).
+    fn held(_now: u64) -> bool { false }
     /// Gives these files and folders, of those that are there, one time: what was written last is not to be seen (`app.places.even`). On a real disk alone.
     fn one_time(_names: [str]) { }
     /// A file or folder of the person's own that they gave the app by its whole path (a drop, Open With): what is there; and a file, whole, if it
@@ -34,6 +46,15 @@ pub service Disk {
     fn package(_path: str) -> Option<bool> { .None }
     /// Takes away what a program that has ended left half written beside a file of the app's, and says which files those were, without their folder.
     fn half_made(_now: u64) -> Vec<str> { [] }
+    /// A vault was opened from here and written again, or is deleted: a copy that a move of the app's files left where they lay before goes too.
+    fn moved() { }
+    /// Folders beside this disk's that hold a vault an app of ours left under another name (`app.places.strays_in`): asked where this one has no vault.
+    fn strays() -> Vec<str> { [] }
+    /// The system says that this start follows an update, not a first install. False where it does not say.
+    fn updated() -> bool { false }
+    /// The vault's files, all of them, into a folder of their own beside where they were, named `to` or the next that is free: its name. Nothing is deleted.
+    /// None: not all went; those that are left keep the vault shut as before.
+    fn set_aside(_to: str) -> Option<str> { .None }
     /// The folder that the accounts of this Mac share (`app.accounts`). Without one there are no other accounts.
     fn others(_ask: app.accounts.Ask) -> app.accounts.Told { .Nothing }
 }
@@ -51,6 +72,9 @@ fn beside(dir: str, leaf: str) -> Option<(str, std.os.Fd)> needs { std.os.Libc }
     }
     .None
 }
+
+/// As a save that was cut short leaves it, and empty.
+pub fn leave_half(dir: str, leaf: str) needs { std.os.Libc } { if (try { beside(dir, leaf)? } catch { _ => .None }) is .Some((_, fd)) { std.os.close_quiet(move fd) } }
 
 /// `Disk.half_made` in these folders. What another program may be writing in this moment stays, such as the AutoFill extension.
 pub fn half_made_in(folders: [str], now: u64) -> Vec<str> needs { std.sys.Fs, std.os.Libc } {
@@ -150,11 +174,15 @@ pub service Keys {
     fn let_go() { }
 }
 
+/// In `Lost`: the quick key. Where a vault is here none is made in its place, unlike in the released app: with a new one the vault would seem never to have been.
+pub const QUICK_LOST: str = "quick key"
+
 /// What `begin` found (`IdentityLoad`, Identity.swift:214).
 @derive(Eq, Show) pub enum Loaded {
     Ready
     /// The keychain answered, and part of the identity is not there, though this device holds a vault whose other devices know it by that key.
     /// NOTHING was made: a new key would be a stranger to them. The person is told, and may ask for one: `begin(false)`.
+    /// With `QUICK_LOST` among them no name finds the vault's slot any more: nothing here opens it.
     Lost { missing: Vec<str> }
     /// The keychain could not be read or written, as on a locked Mac. NOTHING was made. Asked again every two seconds (AppModel.swift:1172).
     Unavailable { status: i32 }
@@ -209,6 +237,7 @@ pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
     /// flushes. On Linux those had each file's bytes on the medium, and this has their names there.
     fn settled(folder: str) -> bool { try { std.os.sync_dir("$root/$folder")?; true } catch { _ => false } }
     fn remove(name: str) { try { std.os.unlink("$root/$name")? } catch { _ => () } }
+    fn set_aside(to: str) -> Option<str> { app.places.aside([(root.clone(), app.places.ALL.to_vec())], to) }
     fn names(folder: str) -> Vec<str> {
         let out: Vec<str> = []
         try { for e in std.sys.Fs.list("$root/$folder")? { out.push(e.name.clone()) } } catch { _ => () }

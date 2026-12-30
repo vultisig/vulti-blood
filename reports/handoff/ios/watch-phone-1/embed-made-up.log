@@ -1,0 +1,7 @@
+ok  taken: rc=0 embed: W.app is org.vulti.blood.watch, for org.vulti.blood
+ok  released id refused: rc=1 embed: those are the released app's
+ok  no watch app refused: rc=1 embed: not a watch app (WKApplication)
+ok  watch without usage texts refused: rc=1 embed: the watch app has no NSNearbyInteractionUsageDescription
+ok  released id's child refused: rc=1 embed: those are the released app's
+embedded: org.vulti.blood.watch companion org.vulti.blood version 26.6 41
+5 of 5 as they should be

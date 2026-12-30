@@ -102,8 +102,9 @@ pub fn Playback.running(p: Playback) -> bool { p.panel < p.count && p.elapsed < 
 
 pub fn Playback.advance(mut p: Playback, now: u64) {
     if !p.running() { return }
-    if p.last != 0 && now > p.last && now - p.last < 150000000 {
-        p.elapsed = std.num.min(STEP_NS, p.elapsed + now - p.last)
+    let took = app.frame_time(p.last, now)
+    if took > 0 {
+        p.elapsed = std.num.min(STEP_NS, p.elapsed + took)
         if p.elapsed == STEP_NS && !p.single && p.panel + 1 < p.count {
             p.panel += 1
             p.elapsed = 0
@@ -120,11 +121,16 @@ fn Help.show_topic(mut h: Help, t: Topic, w: app.words.Words) {
 fn done_key(t: Topic) -> str { "help.done.${t.name()}" }
 fn seen_key(t: Topic) -> str { "help.seen.${t.name()}" }
 
+/// Once at each start, with a vault here or none (`BrowserService.start`).
+pub fn at_start(mut s: app.App) needs { app.host.Host } { read_help(mut s) }
+
 fn read_help(mut s: app.App) needs { app.host.Host } {
     if s.system.help.known { return }
     s.system.help.known = true
     let version = app.host.Host.now(.Version).text()
     if !version.is_empty() { s.system.about.version = version }
+    // The browser extension's copies and the browsers' word of who may answer it, at each start (`BrowserService.start`).
+    if !s.words.os.phone() && app.host.Host.now(.InstallExtension).yes() { let _ = app.host.Host.now(.SetFlag { key: UPDATED.clone(), on: true }) }
     for t in TOPICS {
         if app.host.Host.now(.Flag { key: done_key(t) }).yes() { s.system.help.done.push(t) }
         if app.host.Host.now(.Flag { key: seen_key(t) }).yes() { s.system.help.seen.push(t) }
@@ -147,12 +153,13 @@ pub fn seen_help(mut s: app.App) { s.system.help.seen = [.HowItWorks, .Autofill]
 
 /// Whether the (?) of `t` is still there. Until the settings are read, in the first turn, it is.
 pub fn has_help(s: app.App, t: Topic) -> bool {
-    if s.system.help.main_help && !s.open.stored.decoy { return !s.system.help.paired.contains(t) }
+    if s.system.help.main_help { return !s.system.help.paired.contains(t) }
     !s.system.help.done.contains(t)
 }
 
 // A grow-only set. Only the ten known topic names can be stored or forwarded.
 // The main vault's side files are removed on replacement, never shared with members.
+// Kept, told and heard the same way whichever vault is open: a file, or a sheet that comes again, would say which one it was.
 const ACKS: str = "main/help-done.json"
 fn help_scope(mut s: app.App) needs { app.device.Disk } {
     if s.system.help.known && s.system.help.main_help == s.has_main && s.system.help.help_version == s.open.version { return }
@@ -168,7 +175,7 @@ fn help_scope(mut s: app.App) needs { app.device.Disk } {
     s.system.help.pending_help = !s.system.help.paired.is_empty()
 }
 pub fn help_message(s: app.App) -> Option<Vec<u8>> {
-    if !s.system.help.main_help || s.open.stored.decoy || s.system.help.paired.is_empty() { return .None }
+    if !s.system.help.main_help || s.system.help.paired.is_empty() { return .None }
     let names: Vec<str> = []
     for t in s.system.help.paired { names.push(t.name()) }
     let m = app.link.message("help_done")
@@ -179,12 +186,13 @@ fn keep_help(mut s: app.App) needs { app.device.Disk } {
     if help_message(s) is .Some(data) {
         s.system.help.pending_help = true
         if !app.places.put_new(ACKS, data) { s.error = s.t("Failed") }
+        app.places.even()
     }
 }
 pub fn heard_help(mut s: app.App, m: app.link.In) -> bool needs { app.device.Disk } {
     if m.t() != "help_done" { return false }
     help_scope(mut s)
-    if !s.system.help.main_help || s.open.stored.decoy { return true }
+    if !s.system.help.main_help { return true }
     let names = m.texts("topics")
     let before = s.system.help.paired.len()
     for t in TOPICS {

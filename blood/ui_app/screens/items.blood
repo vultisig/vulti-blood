@@ -28,23 +28,29 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
     let kinds = item.KINDS
     let known = item.kind(kinds, it.kind)
     let trailing = if s.words.os.phone() && known.is_some() { edit_width(s, mut v) } else { 0.0 }
-    over(s, mut v, title, c, { mut v => if known.is_some() { bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .EditEntry) } }, trailing) { mut v =>
-        app.look.section(mut v, "head", "", c) { mut v =>
-            v.row("t", ui.Box { min_h: 51.0, align: .Start, pad: ui.Insets.xy(0.0, 10.0) }) { mut v =>
-                v.row("signs", ui.Box { w: .Hug, h: .Fixed { pt: 16.0 }, align: .Center }) { mut v => app.look.row_sign(mut v, item_symbol(it.kind), app.look.BODY, c.primary) }
-                v.col("text", ui.Box { gap: 2.0 }) { mut v =>
-                    v.text_box("one", title, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_BOLD), color: .Some(c.word) }))
-                    app.look.say(mut v, "two", name, app.look.SMALL, ui.FACE_REGULAR, c.dim)
+    let card = it.kind == item.CARD
+    let wifi = it.kind == item.WIFI && !field_of(it,"ssid").is_empty()
+    over(s, mut v, if card { name.clone() } else { title.clone() }, c, { mut v => if known.is_some() { bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .EditEntry) } }, trailing) { mut v =>
+        if card { saved_card(s,mut v,e.id,it) }
+        else {
+            app.look.section(mut v, "head", "", c) { mut v =>
+                v.row("t", ui.Box { min_h: 51.0, align: .Start, pad: ui.Insets.xy(0.0, 10.0) }) { mut v =>
+                    v.row("signs", ui.Box { w: .Hug, h: .Fixed { pt: 16.0 }, align: .Center }) { mut v => app.look.row_sign(mut v, item_symbol(it.kind), app.look.BODY, c.primary) }
+                    v.col("text", ui.Box { gap: 2.0 }) { mut v =>
+                        v.text_box("one", title, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_BOLD), color: .Some(c.word) }))
+                        app.look.say(mut v, "two", name, app.look.SMALL, ui.FACE_REGULAR, c.dim)
+                    }
                 }
             }
         }
         if known is .Some(k) {
             let some = false
-            for f in k.fields { if it.fields.get_view(f.key).is_some() { some = true } }
+            for f in k.fields { if (!card || !on_card_face(it,f.key)) && it.fields.get_view(f.key).is_some() { some = true } }
             if some {
                 titled(mut v, "kind", "", app.system.ssh_says(s, it), c) { mut v =>
                     let first = true
                     for f in k.fields {
+                        if card && on_card_face(it,f.key) { continue }
                         let x = field_of(it, f.key)
                         defer std.text.zeroize(mut x)
                         if x.is_empty() { continue }
@@ -52,7 +58,14 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
                         defer std.text.zeroize(mut shown)
                         if !first { row_rule(mut v, "r-${f.key}", c) }
                         first = false
-                        if f.multiline { lines_row(s, mut v, e.id, f.key, s.t(f.label), shown, f.secret, c) } else { copy_row(s, mut v, e.id, f.key, s.t(f.label), shown, f.secret, c) }
+                        if f.multiline {
+                            lines_row(s, mut v, e.id, f.key, s.t(f.label), shown, f.secret, c)
+                        } else {
+                            // Keep the PIN mask independent of its length.
+                            let mask = if card || (wifi && s.column() < 330.0) { "••••" } else { "••••••••••" }
+                            let glyph = if !f.choices.is_empty() && !f.secret { choice_symbol(f.key, x) } else { "" }
+                            copy_row(s, mut v, e.id, f.key, s.t(f.label), shown, f.secret, c, mask, glyph)
+                        }
                     }
                 }
             }
@@ -76,7 +89,8 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
                 }
             }
         }
-        if it.kind == item.WIFI && !(it.fields.get_cloned("ssid") ?? "").is_empty() {
+        // The code holds the password in clear, which the row above hides: it is shown when it is asked for, as in the released app.
+        if wifi {
             titled(mut v, "wifi", "", s.t("Another device joins the network by scanning it with its camera."), c) { mut v =>
                 do_row(s, mut v, "show", "qrcode", s.t("Show QR"), app.look.BODY, c, .Items { msg: .Ask { sheet: .WifiCode { id: e.id.clone() } } })
                 draw_join(s, mut v, e.id, c)
@@ -150,7 +164,7 @@ fn item_rows(s: App, mut v: ui.View<Msg>, kind: str, c: app.look.Ink) {
     let kinds = item.KINDS
     let .Some(k) = item.kind(kinds, kind) else { return }
     return_key(mut v, s.can_save(), .Save)
-    if kind == item.CARD { scan_box(s, mut v, .Card, "", c) }
+    if kind == item.CARD { draft_card(s,mut v); scan_box(s, mut v, .Card, "", c) }
     if kind == item.IDENTITY { scan_box(s, mut v, .Id, "", c) }
     if kind == item.WIFI { scan_box(s, mut v, .Wifi, s.t("The code another phone shows to share its Wi-Fi, or the one on a router."), c) }
     if keeps_photos(kind) { photo_form(s, mut v, c) }
@@ -202,7 +216,8 @@ fn field_line(s: App, mut v: ui.View<Msg>, f: u64, x: item.Field, c: app.look.In
     // One of a few: a menu.
     v.row("choice$f", ui.Box { h: .Fixed { pt: VALUE_ROW }, align: .Center }) { mut v =>
         let y = s.typed[at].text()
-        pop_up(s, mut v, "pick", label, if y.is_empty() { "—" } else { s.t(y) }, c, .Choose { at })
+        let room = s.sheet_wide() - (if s.phone_form() { 80.0 } else { 60.0 }) - v.measure_text(label, app.look.font(app.look.BODY, ui.FACE_REGULAR)) - 8.0
+        pop_up(s, mut v, "pick", label, if y.is_empty() { "—" } else { s.t(y) }, c, .Choose { at }, choice_symbol(x.key, y), std.num.max(room, 1.0))
         menu_hears(s, mut v, MENU_CHOICE, true, at)
     }
 }
@@ -324,16 +339,51 @@ fn App.wifi_of(s: App, id: str) -> Option<vault.entry.Item> {
     .Some(move it)
 }
 
+/// Paint one group of dark runs with a white, four-module quiet zone.
+/// Only the image label enters the accessibility tree. No credential goes
+/// into a node name, a memo key or a long-lived image cache.
+@inline(never)
+fn wifi_modules(it: vault.entry.Item) -> Option<app.qr.Code> {
+    let text = wifi_text(it)?
+    defer std.text.zeroize(mut text)
+    if text.is_empty() { .None } else { app.qr.encode(text) }
+}
+/// SECRET, `wipe` it. The stack that made it is written over: a style that is made there next would keep pieces of the password in the bytes of its parts
+/// that are not there, and those go along with each copy of the style until the vault locks.
+fn wifi_code(it: vault.entry.Item) -> Option<app.qr.Code> {
+    let q = wifi_modules(it)
+    unlock.cover_stack()
+    q
+}
+
+fn wifi_stamp(s: App, mut v: ui.View<Msg>, q: app.qr.Code, side: f32, c: app.look.Ink) {
+    let u = side / (q.n + 8).to_f32()
+    let style = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xFFFFFF,1.0)), radius: 18.0, border_w: 1.0, border: .Some(c.primary.with_alpha(0.22)) })
+    v.stack("stamp", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, style }) { mut v =>
+        let ink = ui.Color.from_rgb(0x1F1810,1.0)
+        for y in 0..q.n {
+            let x: u64 = 0
+            while x < q.n {
+                if !q.at(x,y) { x += 1; continue }
+                let start = x
+                while x < q.n && q.at(x,y) { x += 1 }
+                let at = ui.Rect { x: (start+4).to_f32()*u, y: (y+4).to_f32()*u, w: (x-start).to_f32()*u, h: u }
+                let _ = v.paint_rect(ui.PaintRect { at, fill: ink })
+            }
+        }
+    }
+    v.describe_image(s.t("Vulti code"))
+}
+
 /// `WifiQRSheet`: the standard join code, which carries the password in the clear to
 /// whoever sees the screen. A reader is told the network's name alone.
 fn draw_wifi_code(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     let .Some(it) = s.wifi_of(id) else { return }
-    let text = wifi_text(it) ?? ""
-    defer std.text.zeroize(mut text)
+    let code = wifi_code(it)
     let wide = s.sheet_wide()
     sheet(s, mut v, "", 0.0, c, { mut v => return_key(mut v, true, .Cancel); say_button(s, mut v, "go", "Done", .Filled, true, c, .Cancel) }) { mut v =>
         v.col("code", ui.Box { gap: 16.0, align: .Center, pad: ui.Insets.all(4.0) }) { mut v =>
-            if !text.is_empty() { app.look.code(mut v, text, s.t("Vulti code"), std.num.max(std.num.min(296.0, s.h - 280.0), 120.0), c) }
+            if code is .Some(q) { wifi_stamp(s,mut v,q,std.num.min(wide-48.0,std.num.clamp(s.h-244.0,156.0,332.0)),c) }
             let name = it.fields.get_cloned("ssid") ?? ""
             let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), wide - 48.0)
             app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_SEMIBOLD, c.word)
@@ -341,6 +391,7 @@ fn draw_wifi_code(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
             app.look.hint(mut v, "how", s.t("Scan with the camera to join"), c)
         }
     }
+    if move code is .Some(q) { let x = q; x.wipe() }
     wipe_item(move it)
 }
 

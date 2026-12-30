@@ -13,17 +13,17 @@
     <package android:name="app.vanadium.browser"/><package android:name="com.android.chrome"/><package android:name="com.chrome.beta"/><package android:name="org.mozilla.firefox"/><package android:name="com.brave.browser"/>
     <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
   </queries>
-  <application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:label="Vulti Blood" android:allowBackup="false" android:fullBackupContent="false" android:extractNativeLibs="false" android:theme="@android:style/Theme.Material.NoActionBar">
+  <application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:label="Vulti Blood" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:supportsRtl="true" android:extractNativeLibs="false" android:theme="@android:style/Theme.Material.NoActionBar">
     <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize"
         android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|fontScale|density">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-      <!-- A site's set-up link for one-time codes; and a code of Vulti's that the camera app read. -->
-      <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="otpauth"/></intent-filter>
-      <intent-filter android:autoVerify="true"><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="vulti.org" android:path="/c"/></intent-filter>
+      <!-- A code of Vulti's that the camera app read. Not verified: the site names the released app alone, until the owner adds this one (decision 73).
+           `otpauth` links are the released app's (decisions 42 and 73). -->
+      <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="vulti.org" android:path="/c"/></intent-filter>
     </activity>
     <activity android:name=".FillActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@style/Over" android:windowSoftInputMode="adjustResize"
         android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|fontScale|density"/>
-    <activity android:name=".ShareActivity" android:exported="true" android:label="Vulti" android:excludeFromRecents="true" android:noHistory="true" android:theme="@style/Over" android:windowSoftInputMode="adjustResize"
+    <activity android:name=".ShareActivity" android:exported="true" android:label="Vulti Blood" android:excludeFromRecents="true" android:noHistory="true" android:theme="@style/Over" android:windowSoftInputMode="adjustResize"
         android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|fontScale|density">
       <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
       <intent-filter><action android:name="android.intent.action.SEND"/><action android:name="android.intent.action.SEND_MULTIPLE"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="*/*"/></intent-filter>
@@ -32,11 +32,11 @@
     <!-- Passkeys, from Android 14 on. -->
     <activity android:name=".PasskeyActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@style/Over" android:windowSoftInputMode="adjustResize"
         android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|fontScale|density"/>
-    <service android:name=".Passkeys" android:exported="true" android:label="Vulti" android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE">
+    <service android:name=".Passkeys" android:exported="true" android:label="Vulti Blood" android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE">
       <intent-filter><action android:name="android.service.credentials.CredentialProviderService"/></intent-filter>
       <meta-data android:name="android.credentials.provider" android:resource="@xml/passkeys"/>
     </service>
-    <service android:name=".Fill" android:exported="true" android:label="Vulti" android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+    <service android:name=".Fill" android:exported="true" android:label="Vulti Blood" android:permission="android.permission.BIND_AUTOFILL_SERVICE">
       <intent-filter><action android:name="android.service.autofill.AutofillService"/></intent-filter>
       <meta-data android:name="android.autofill" android:resource="@xml/autofill"/>
     </service>

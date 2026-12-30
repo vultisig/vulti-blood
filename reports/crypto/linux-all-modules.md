@@ -40,7 +40,7 @@ cargo test --offline --locked --release -p vb-list-model -p vb-password-import -
 # 5. The rest of the workspace.
 cargo test --offline --locked --release --workspace
 
-# 6. The helpers with the Swift originals (then the runs of reports/helpers.md),
+# 6. The helpers with the Swift originals (then the runs of reports/archive/early/helpers.md),
 #    the agent's tools, the networked agent. OUT, OUT2: empty folders.
 harness-helpers/build.sh OUT relays test agents
 export VB_HELPERS_BIN=$PWD/OUT VB_HELPERS_KT=$PWD/OUT/kt VB_HELPERS_TMP=/tmp/vh; mkdir -p /tmp/vh
@@ -48,7 +48,7 @@ target/m-helpers/release/mcp directed && target/m-helpers/release/mcp sessions 3
 target/m-helpers/release/host sessions 300 1 && target/m-helpers/release/host sizes
 target/m-helpers/release/relay_wipe && target/m-helpers/release/ssh e2e
 harness-agent-blood/build.sh OUT2 && target/m-agentblood/release/diff 300000 4 301 && OUT2/wipe
-# harness-agent-net: steps 1 to 4 of "Rebuild and rerun" in reports/helpers-2-agent-program.md
+# harness-agent-net: steps 1 to 4 of "Rebuild and rerun" in reports/archive/early/helpers-2-agent-program.md
 #    expected: 45 scenarios, 42 lines differ
 
 # 7. Since then, for speed: blood/sjson and its copies, blood/quick.

@@ -47,6 +47,8 @@ pub fn wrong(w: app.walk.Walk) -> str {
         let text = if label.is_empty() { std.text.from_utf8_slice(bytes[n.value_at.to_u64()..(n.value_at + n.value_len).to_u64()]) ?? "" } else { label }
         if text.is_empty() { continue }
         let .Some(r) = w.scene.rect_of(ui.Id { bits: n.id }) else { return "no place: $text" }
+        // The Get field owns its whole capsule, and its text ends before the sign in it.
+        if w.s.screen == .Locked && w.s.using_get() && n.id == w.s.get_id().bits { r.w -= w.s.get_clear() }
         if r.w < 1.0 || r.h < 1.0 { return "no size: $text" }
         if r.x < -slack || r.x + r.w > across + slack { return "outside, ${r.x} to ${r.x + r.w} of $across: $text" }
         let up = n.parent

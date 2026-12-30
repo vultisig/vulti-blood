@@ -17,9 +17,22 @@ const NOW: u64 = 1_800_000_000;
 
 /// What a target keeps between inputs, on both sides.
 #[derive(Default)]
-struct Fixed { slot: Option<(Arc<VaultSlot>, Vec<u8>)>, v: Option<log::V>, logs: Vec<Vec<u8>>, w: Option<activity::World>, u: Option<Arc<UnlockedVault>>, shares: Vec<Arc<KeyShare>>, key: Option<([u8; 32], Vec<u8>)>, soft: Option<Arc<SoftwareDeviceKey>>, author: Vec<u8>, head: Vec<u8> }
+struct Fixed { stranger: Option<log::V>, sharing: Option<vulti_ffi::NewVault>, slot: Option<(Arc<VaultSlot>, Vec<u8>)>, v: Option<log::V>, logs: Vec<Vec<u8>>, w: Option<activity::World>, u: Option<Arc<UnlockedVault>>, shares: Vec<Arc<KeyShare>>, key: Option<([u8; 32], Vec<u8>)>, soft: Option<Arc<SoftwareDeviceKey>>, author: Vec<u8>, head: Vec<u8> }
 
 thread_local! { static FIXED: RefCell<Fixed> = RefCell::default(); }
+
+// What a generator of the differential draws (common.rs `Rng`), while a target of `drawing` runs: the input's bytes, and at its end the generator's own numbers.
+thread_local! { static TAPE: RefCell<Option<(Vec<u8>, usize)>> = const { RefCell::new(None) }; }
+pub fn drawn(bytes: usize) -> Option<u64> {
+    TAPE.with_borrow_mut(|t| { let (b, at) = t.as_mut()?; if *at + bytes > b.len() { return None; } let n = b[*at..*at + bytes].iter().fold(0, |n, x| n << 8 | *x as u64); *at += bytes; Some(n) })
+}
+/// A text of the input's own in the place of one from the generator's list: about one in eight.
+pub fn typed() -> Option<String> {
+    TAPE.with_borrow_mut(|t| { let (b, at) = t.as_mut()?; if b.get(*at)? & 7 != 7 { return None; } let n = (b[*at] >> 3) as usize; let from = *at + 1; *at = (from + n).min(b.len()); Some(utf(&b[from..*at])) })
+}
+fn drawing(b: &[u8], f: impl FnOnce(&mut Rng)) { TAPE.set(Some((b.to_vec(), 0))); f(&mut Rng(1)); TAPE.set(None); fresh(); }
+fn few_draws(r: &mut Rng) -> Vec<u8> { let n = 20 + r.below(700); (0..n).map(|_| r.next() as u8).collect() }
+fn draws(r: &mut Rng) -> Vec<u8> { let n = 50 + r.below(3000); (0..n).map(|_| r.next() as u8).collect() }
 
 /// The next piece of an input that has several: two bytes of length, then it; the last takes the rest.
 struct Cut<'a>(&'a [u8]);
@@ -195,6 +208,114 @@ const TARGETS: &[Target] = &[
     }, |r| { let s = sessions::set(2, b"x", 200); CASES.lock().unwrap().clear();
         let put = |o: &mut Vec<u8>, b: &[u8]| { o.extend((b.len() as u16).to_be_bytes()); o.extend(b); };
         let mut o = vec![r.below(4) as u8, 1, 2]; put(&mut o, &[]); put(&mut o, &[1, 2, 3]); put(&mut o, &s.dealings[0]); put(&mut o, s.parts[0].values().next().map_or(&[][..], |v| v)); o.extend(&s.dealings[1]); o }),
+    // -------------------------------------------- what devices and people say of one another, made by the differential's own generators out of the input
+    ("merging", |f| { f.v = Some(log::a_vault(20)); f.stranger = Some(log::a_vault(22)); }, |f, b| drawing(b, |r| {
+        use reconcile::*;
+        let (v, stranger) = (f.v.as_ref().unwrap(), f.stranger.as_ref().unwrap());
+        // Two devices, each a session and a log of its own; what they write meets.
+        fresh();
+        let u = [v.session(60), v.session(61)];
+        let on = [On { u: (60, &u[0]), v: (v.at, &v.v) }, On { u: (61, &u[1]), v: (v.at, &v.v) }];
+        let logs: Vec<Arc<VaultLog>> = (0..2).map(|i| { case("vault_log_new", &[], &[], makes(62 + i)); VaultLog::new() }).collect();
+        let l = [(62, &*logs[0]), (63, &*logs[1])];
+        let (mut known, mut ties) = (Vec::new(), [Ties::new(), Ties::new()]);
+        for _ in 0..1 + r.below(8) / 5 {
+            let i = r.below(2) as usize;
+            write_some(r, v, &on, &ties, stranger, l[i], &mut known);
+            let now = if r.chance(20) { date(r) } else { B + r.below(20) };
+            if !steady_reconcile(v, l[i].1, now) { break; }
+            ties[i] = v.ties(l[i].1);
+            let Ok(c) = reconcile(on[i], l[i], now) else { break };
+            known.extend(c.entries.iter().map(|e| e.clone().into()));
+            answer_some(r, v, on[i], &mut ties[i], l[i], &c, now.min(u64::MAX - 1));
+            if !steady_reconcile(v, l[i].1, now) { break; }
+            ties[i] = v.ties(l[i].1);
+            if reconcile(on[i], l[i], now).is_err() { break; }
+            let d = l[i].1.delta_for(l[1 - i].1.summary().unwrap()).unwrap();
+            common::changes("vault_log_apply", &[&d], &[object(l[1 - i].0), object(v.at)], l[1 - i].1.apply(&v.v, d.clone()).ok().map(|g| F::default().u8(0).u32(g.records_added).u32(g.records_retired).0));
+            if !steady_reconcile(v, l[1 - i].1, now) { break; }
+            ties[1 - i] = v.ties(l[1 - i].1);
+            if reconcile(on[1 - i], l[1 - i], now).is_err() { break; }
+        }
+    }), few_draws),
+    ("mirroring", |f| f.v = Some(log::a_vault(20)), |f, b| drawing(b, |r| { fresh(); reconcile::mirrors(r, f.v.as_ref().unwrap(), 1) }), few_draws),
+    ("sharing", |f| f.sharing = Some(sharing::a_vault()), |f, b| drawing(b, |r| {
+        use sharing::*;
+        match r.below(4) {
+            0 => choices(r, 1),
+            1 => { let n = 1 + r.below(3); merges(r, f.sharing.as_ref().unwrap(), n) }
+            _ => {
+                let (s, all) = (sharing(r), entries(r, 14)); fresh();
+                shares(&s, &all);
+                if let Some(e) = all.first() { grants_of(e); }
+                let id = s.members.first().map_or("m1".to_string(), |m| m.id.clone());
+                let id = if r.chance(9) { r.pick(&MEMBERS).to_string() } else { id };
+                logins_of(r, &s, &all, &id); running(r, &s, &all, &id);
+            }
+        }
+    }), draws),
+    ("listing", nothing, |_, b| drawing(b, |r| {
+        use list::*;
+        let (n, nasty) = (r.below(24), r.below(9)); let ids = if r.chance(5) { n / 2 + 1 } else { 1 << 40 };
+        let all = if n == 0 { vec![] } else { vault_of(r, n, nasty, ids) };
+        let w = app_words(r);
+        let ix = made(&all, &w, 50);
+        questions(r, 50, &ix, &all, 2);
+    }), draws),
+    ("health", nothing, |_, b| drawing(b, |r| slice::health(r, 24)), draws),
+    ("folders", nothing, |_, b| drawing(b, |r| folders::cases(r, 1)), draws),
+    ("entries", nothing, |_, b| drawing(b, |r| entries::cases(r, 1)), draws),
+    ("codeplan", nothing, |_, b| drawing(b, |r| {
+        let mut all: Vec<Entry> = (0..r.below(6)).map(|_| entries::entry(r)).collect();
+        let mut some: Vec<Totp> = (0..r.below(5)).map(|_| slice::totp(r)).collect();
+        for t in &mut some {
+            if r.chance(2) { t.issuer = r.pick(&slice::HOSTS).into(); }
+            if !all.is_empty() && r.chance(2) { let e = r.pick_of(&all); t.issuer = match r.below(3) { 0 => e.host.clone(), 1 => e.host.split('.').next().unwrap().to_uppercase(), _ => format!("www.{}", e.host) }; if r.chance(2) { t.account = e.username.clone(); } }
+        }
+        if let (Some(e), Some(t)) = (all.last_mut(), some.first()) { if r.chance(4) { e.totp = Some(t.clone()); e.item = None; e.file = None; e.deleted = false; } }
+        codes::plan(all.clone(), some);
+        for e in &mut all { if r.chance(2) { e.item = None; e.file = None; e.deleted = false; } if r.chance(5) { e.notes = entries::some_text(r).repeat(3); } }
+        codes::csv(all);
+    }), draws),
+    ("getstore", nothing, |_, b| drawing(b, |r| {
+        use quick::*;
+        let mut key = [7; 32]; key[0] = 1 + r.below(3) as u8;
+        let entries: Vec<Entry> = (0..r.below(12) as usize).map(|i| login(r, i)).collect();
+        let recent: Vec<String> = (0..r.below(6)).map(|_| format!("e{}", r.below(12))).collect();
+        let (frame, marked) = (F::default().entries(&entries).0, F::default().texts(&recent).0);
+        for _ in 0..3 { let q = query(r); case("quick_find_in_entries_ranked", &[&frame, &marked, q.as_bytes()], &[], many(quick_find_in_entries_ranked(entries.clone(), recent.clone(), q.clone()), found)); }
+        case("quick_key_operations", &[&frame], &[], Some(F::default().u32(quick_key_operations(entries.clone())).0));
+        case("quick_key_memo_new", &[], &[], makes(50));
+        let m = Memo { at: 50, memo: QuickKeyMemo::new() };
+        let which = 1 + r.below(2) as usize; let decoys = *r.pick_of(&[0u32, 0, 1, 7]);
+        let Some(o) = rebuild(r, key, which, &m, &entries, &recent, decoys, &[], 42) else { return };
+        for _ in 0..6 { let q = query(r); let which = r.below(3) as usize; o.look(which, &q, &[], &[]); }
+        let (h, c) = (site(r), credentials(r)); let was = r.pick(&["ann", "", "Ann", "me@x.y"]);
+        o.save(&h, r.chance(2).then_some(was), &c, &[]);
+        o.look(2, &h, &[], &[]);
+    }), draws),
+    ("passkey", nothing, |_, b| drawing(b, |r| {
+        use passkeys::*;
+        let (rp, name, shown, now) = (site(r), entries::some_text(r), entries::some_text(r), slice::when(r));
+        let long = 1 + r.below(66); let handle = bytes(r, long);
+        fresh();
+        let got = passkey_create(rp.clone(), handle.clone(), name.clone(), shown.clone(), now);
+        let p = got.as_ref().ok().cloned();
+        case("passkey_create", &[rp.as_bytes(), &handle, name.as_bytes(), shown.as_bytes()], &[now], or_error(got, |f, p| f.passkey(p)));
+        let hash = bytes(r, 32);
+        if let Some(mut p) = p { register(&p, &hash); if r.chance(2) { p.rp_id = entries::some_text(r); let n = r.below(100); p.user_handle = bytes(r, n); } assert(&p, &hash); }
+        let all: Vec<Entry> = (0..r.below(8)).map(|i| { let mut e = entries::entry(r); if r.chance(2) { e.id = format!("e{i}"); e.host = site(r); (e.item, e.file, e.deleted) = (None, None, false); } e }).collect();
+        lists(&all);
+    }), draws),
+    ("things", |f| drop(item_kinds()), |_, b| drawing(b, |r| {
+        let kinds = item_kinds();
+        let i = if r.chance(4) { entries::item(r) } else { items::typed(r, &kinds) };
+        items::on_item(r, &i);
+        items::code_case(&items::code(r));
+        let (lines, now) = items::random_zone(r); items::zone_case(&lines, now as i64);
+        items::barcode_case(&items::random_barcode(r));
+        let (front, back) = items::random_printed(r); items::printed_case(front, back);
+    }), draws),
 ];
 
 fn fresh() { GIVEN.lock().unwrap().1.clear(); }
@@ -238,7 +359,7 @@ pub unsafe extern "C" fn fz_run(target: *const std::ffi::c_char, data: *const u8
     if data.is_null() {
         let _ = std::collections::HashMap::<u8, u8>::new();
         fresh();
-        FIXED.with_borrow_mut(|f| t.1(f));
+        FIXED.with_borrow_mut(|f| t.1(f)); TAPE.set(None);
         let kept = CASES.lock().unwrap().clone();
         if let Some((dir, n)) = std::env::var("FZ_SEEDS").ok().as_deref().and_then(|s| s.rsplit_once(':')) {
             let mut r = Rng(9);

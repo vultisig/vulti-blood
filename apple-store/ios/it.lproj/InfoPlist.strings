@@ -1,0 +1,5 @@
+/* From the released app's apple/Phone/it.lproj, by apple-store/make.py. */
+NSCameraUsageDescription = "Vulti scansiona il codice sull’altro dispositivo, legge una carta o un documento che aggiungi da una foto e scatta le foto che aggiungi alla cassaforte.";
+NSFaceIDUsageDescription = "Vulti verifica che sia tu prima di sbloccare o mostrare un accesso.";
+NSLocalNetworkUsageDescription = "Vulti comunica con gli altri tuoi dispositivi su questa rete.";
+NSPhotoLibraryAddUsageDescription = "Vulti salva l’immagine della chiave di emergenza in Foto quando scegli Salva immagine.";

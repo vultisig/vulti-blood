@@ -146,7 +146,7 @@ fn filler() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     if !app.device.Disk.write("slots/$tag", blob) { fail unwritten() }
 }
 
-fn unwritten() -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+pub fn unwritten() -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
 
 /// Whether a save of the open vault writes the file of this name, which has no folder: a slot, or one that goes with them.
 pub fn of_a_save(leaf: str) -> bool {
@@ -492,19 +492,25 @@ pub fn has_no_vault() -> bool needs { app.device.Disk } { app.device.Disk.read(N
 
 pub fn has_main() -> bool needs { app.device.Disk } { app.device.Disk.read(MAIN).is_some() }
 pub fn main_one_device() -> bool needs { app.device.Disk } {
+    // Read whether it counts or not: a session of the vault reads it too, and when it was last read is on the disk.
+    let count = app.device.Disk.read(ROSTER)
     // Apple records the device list in roster.json. Prefer it over a stale count.
     if app.device.Disk.read(app.beside.ROSTER) is .Some(raw) {
         return try {
             let m = app.link.read(raw)?
-            let id = m.num("device")?
             let members = m.map("roster")?
+            // The released apps for Android, Windows and Linux do not say which device this is.
+            if !m.has("device") { return m.num("v")? == 1 && members.len() == 1 }
+            let id = m.num("device")?
             m.num("v")? == 1 && id >= 1 && id <= 3 && members.len() == 1 && members[0].0.to_u64() == id
         } catch { app.call.Fault { .. } => false }
     }
-    match app.device.Disk.read(ROSTER) { .Some(b) => b.len() == 1 && b[0] == '1', .None => false }
+    match count { .Some(b) => b.len() == 1 && b[0] == '1', .None => false }
 }
 
 pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fault } {
+    // Before anything asks which of the two was opened.
+    if app.device.Disk.read(app.places.UNOPENED).is_some() { app.device.Disk.remove(app.places.UNOPENED) }
     if s.decoy { return }
     let blob = blob_of_vault(s.vault)?
     // Another vault than before: what lay beside that one was its own (`setMain`).
@@ -568,7 +574,14 @@ pub fn Stored.is_main(s: Stored) -> bool needs { app.device.Disk } fails { app.c
 /// without its name, so EVERY slot goes, whichever vault's, with the main vault's files, what waits for it, what Get finds and
 /// all files. New fillers are made, as on a device that never had a vault. The device's keys stay. It fails when a vault is still
 /// there afterwards, so that nobody is told it is gone.
+/// In the slots' lock: a round of another program's (AutoFill's save) that has read them already would put one back.
 pub fn remove_all() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let done: Result<(), app.call.Fault> = .Err(unwritten())
+    app.device.Disk.alone(WRITING) { done = try all_held() }
+    if move done is .Err(e) { fail move e }
+}
+
+fn all_held() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let before = app.device.Disk.names("slots")
     // What needs no name and shows a vault first: a disk that fails half way has less of it left.
     for n in before { app.device.Disk.remove("slots/$n") }
@@ -583,6 +596,7 @@ pub fn remove_all() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fa
     for n in before { if now.contains(n) { still = true } }
     if still { fail unwritten() }
     let _ = app.device.Disk.write(NO_VAULT, [])
+    app.device.Disk.moved()
     // Without room for them the vaults are gone all the same.
     try { prepare()? } catch { _ => () }
     app.places.even()
@@ -597,21 +611,28 @@ pub fn Stored.remove(s: Stored) -> bool needs { app.device.Disk, key_shares.Vc }
     match move done { .Ok(main) => main, .Err(e) => fail move e }
 }
 
+/// Main first, as the released app does (`delete`, Storage.swift:612): whatever is refused after it, no vault is offered whose key is gone, and Get finds nothing
+/// in it. A filler that a full disk refuses holds nothing back. What could not be taken away is told at the end.
 fn Stored.remove_held(s: Stored) -> bool needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let main = s.is_main()?
-    for h in [s.slot, s.decoy_slot] {
-        if h == 0 { continue }
-        let .Some(removed) = app.device.Disk.checked_remove(file_of(h)?) else { fail unwritten() }
-        // No previous slot means no replacement filler.
-        if removed { filler()? }
-    }
     if main {
         for f in [MAIN, ROSTER] {
             if app.device.Disk.checked_remove(f).is_none() { fail unwritten() }
         }
         app.beside.clear()
         let _ = app.device.Disk.write(NO_VAULT, [])
+        app.device.Disk.moved()
     }
-    if !round([]) { fail unwritten() }
+    let all = true
+    for h in [s.slot, s.decoy_slot] {
+        if h == 0 { continue }
+        match app.device.Disk.checked_remove(file_of(h)?) {
+            // None there: a filler for it would be one more than before.
+            .Some(there) => if there { let _ = try filler() }
+            .None => { all = false }
+        }
+    }
+    let _ = round([])
+    if !all { fail unwritten() }
     main
 }

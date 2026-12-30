@@ -74,6 +74,7 @@ test "Settings lists them under the devices; one that an earlier key change left
         let r = t.w.s.system.cosign.rows
         assert r[0].dead && r[0].left_out && !r[1].left_out && r[3].left_out && !r[3].dead
         t.w.send(.Settings)
+        assert t.w.press("Devices and activity") == ""
         let x = seen(mut t.w)
         for l in ["AXStaticText Watch 6, Left out by a key change", "AXStaticText Watch 7, Helped 2 hours ago", "AXStaticText Watch 8, Not used yet", "AXStaticText Watch 9, Left out by a key change"] { assert has(x, l) }
         // CosignerModel.swift 95 to 98, VaultViews.swift 1883: none is added again, for `platform.watch` is nil on a Mac.
@@ -164,6 +165,72 @@ test "two open devices tell each other, one that says it without the open vault'
         app.two_tests.do(mut t.b, .System { msg: .RemoveCosigner { id: 6 } })
         t.both(4)
         provide { app.device.Memory(t.da) } { assert app.cosigners.read(app.beside.kept() ?? app.link.In {})[0].gone && t.a.system.cosign.rows.len() == 1 && t.a.flow.turn == .Linked }
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+/// What A's side of the open link says, played by the test as a phone that adds its watch; and B's answer to it, if there is one.
+fn asked(mut t: app.two_tests.Two, move o: app.link.Out) -> Option<app.link.In> needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    provide { app.link.Wire(t.wire, "Mac A") } { t.a.flow.ch.send(move o)? }
+    app.two_tests.turn(mut t.b, t.db, t.kb, t.wire, "Mac B")
+    app.two_tests.turn(mut t.b, t.db, t.kb, t.wire, "Mac B")
+    // B's other messages are passed over.
+    loop {
+        let got = provide { app.link.Wire(t.wire, "Mac A") } { t.a.flow.ch.next()? }
+        let .Some(m) = move got else { return .None }
+        if app.wrist.for_host(m.t()) { return .Some(m) }
+    }
+}
+
+test "an open device gives its part when the other one adds a watch: with nothing asked, only for the open vault's proof, once for a request, and it keeps the watch" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        t.add()
+        t.lock()
+        t.show()
+        app.two_tests.scan(mut t.b, t.a.flow.qr)
+        t.both(8)
+        assert t.a.flow.turn == .Linked && t.b.flow.turn == .Linked
+        let (me, open, vault_) = (t.a.open.stored.device, t.a.open.unlocked, t.a.open.stored.vault)
+        let seed = app.call.plain(256, |mut out| mac.cosign.vb_mac_new_enroll_seed(mut out))?
+        // The core seals to a key that is on the curve: this device's own will do.
+        let to = t.a.open.stored.roster[0].1[0..65].to_vec()
+        let was = t.b.screen.clone()
+        let a = app.wrist.Asking.linked(6, me, seed)
+        let ready = asked(mut t, a.request(vault_)?)?
+        assert ready.is_some() && a.heard(ready ?? app.link.In {}) is .Ready
+        let part = asked(mut t, a.key(open, to, pin(6), "Al's watch")?)?
+        let sealed: Vec<u8> = if move a.heard(part ?? app.link.In {}) is .Part { sealed } { sealed } else { [] }
+        assert sealed.len() > 65
+        // A second one for the same request is refused, and ends it.
+        assert (asked(mut t, a.key(open, to, pin(6), "Al's watch")?)? ?? app.link.In {}).t() == "cosign_none"
+        assert (asked(mut t, a.done(one(6, T0, 0)))? ?? app.link.In {}).t() == "cosign_none"
+        provide { app.device.Memory(t.db) } { assert app.cosigners.read(app.beside.kept() ?? app.link.In {}).is_empty() }
+        // From the start again, to its end.
+        let b = app.wrist.Asking.linked(6, me, seed)
+        let _ = b.heard(asked(mut t, b.request(vault_)?)? ?? app.link.In {})
+        assert (asked(mut t, b.key(open, to, pin(6), "Al's watch")?)? ?? app.link.In {}).t() == "cosign_part"
+        let new = app.cosigners.Entry { id: 6, pin: pin(6), key: to.clone(), name: "Al's watch", at: T0, epoch: 0 }
+        assert asked(mut t, b.done(new))? is .None
+        provide { app.device.Memory(t.db) } { assert said(app.cosigners.read(app.beside.kept() ?? app.link.In {})) == "6@$T0/0" }
+        t.b.system.cosign.of = 0
+        app.two_tests.turn(mut t.b, t.db, t.kb, t.wire, "Mac B")
+        assert t.b.system.cosign.rows.len() == 1 && t.b.system.cosign.rows[0].name == "Al's watch"
+        // A proof over another request: the part is not given.
+        let c = app.wrist.Asking.linked(7, me, seed)
+        let _ = c.heard(asked(mut t, c.request(vault_)?)? ?? app.link.In {})
+        for i in 0..c.nonce.len() { c.nonce[i] = 0 }
+        assert (asked(mut t, c.key(open, to, pin(7), "x")?)? ?? app.link.In {}).t() == "cosign_none"
+        // Nothing was shown, and the link stays.
+        assert t.b.screen == was && t.b.flow.turn == .Linked && t.a.flow.turn == .Linked
+        // Locked: what it kept of a run is gone.
+        let d = app.wrist.Asking.linked(8, me, seed)
+        assert asked(mut t, d.request(vault_)?)? is .Some(_)
+        assert t.b.system.cosign.helping.len() == 1
+        app.two_tests.do(mut t.b, .Lock)
+        t.both(2)
+        assert t.b.system.cosign.helping.is_empty()
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }

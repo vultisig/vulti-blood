@@ -121,7 +121,7 @@ fn draw_save(f: Flow, mut v: ui.View<Msg>, rp_id: str, user_name: str, c: app.lo
                 app.look.wrap(mut v, "v", value, app.look.BODY, c.soft)
             }
         }
-        app.look.wrap(mut v, "what", f.words.with("You sign in to {0} with Touch ID, no password. The passkey joins your vault at its next unlock and works on your other devices then.", [rp_id.clone()]), app.look.SMALL, c.soft)
+        app.look.wrap(mut v, "what", f.words.with("You sign in to {0} with Touch ID, no password.", [rp_id.clone()]), app.look.SMALL, c.soft)
         if !f.failed.is_empty() { app.look.wrap(mut v, "failed", f.failed, app.look.BODY, c.error) }
     }
     if !f.busy { v.key(.Enter, ui.Mods {}, .Save) }

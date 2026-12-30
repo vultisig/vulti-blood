@@ -35,7 +35,7 @@ static const CGFloat Wide = 380, High = 320, Margin = 16;
 @interface VultiAutoFill : ASCredentialProviderViewController <NSTextFieldDelegate>
 @property (nonatomic) uint64_t flow;
 @property (nonatomic) BOOL over;
-@property (nonatomic, strong) NSTimer *timer;
+@property (nonatomic, strong) NSTimer *timer, *beat;
 @property (nonatomic, strong) NSData *shown;
 @property (nonatomic, strong) NSTextField *field;
 @property (nonatomic, strong) VultiFillButton *get;
@@ -52,13 +52,13 @@ static const CGFloat Wide = 380, High = 320, Margin = 16;
 }
 
 - (void)dealloc {
-    [_timer invalidate];
+    [_timer invalidate]; [_beat invalidate];
     if (_flow != 0) vulti_fill_close(_flow);
 }
 
 - (void)refuse:(ASExtensionErrorCode)code {
     self.over = YES;
-    [self.timer invalidate];
+    [self.timer invalidate]; [self.beat invalidate]; self.beat = nil;
     [self.extensionContext cancelRequestWithError:[NSError errorWithDomain:ASExtensionErrorDomain code:code userInfo:nil]];
 }
 
@@ -103,10 +103,23 @@ static const CGFloat Wide = 380, High = 320, Margin = 16;
 
 static const uint8_t *bytes(NSData *d) { return d.bytes; }
 static NSData *utf8(NSString *s) { return [s dataUsingEncoding:NSUTF8StringEncoding] ?: [NSData data]; }
+/// The colour of the vault in front, and what a warning is in; nil: macOS's own (`open`).
+static NSColor *tint, *caution;
+static NSColor *rgb(int64_t v) { return [NSColor colorWithSRGBRed:(CGFloat)(v >> 16 & 255) / 255 green:(CGFloat)(v >> 8 & 255) / 255 blue:(CGFloat)(v & 255) / 255 alpha:1]; }
+static void tinted(NSData *folder) {
+    int64_t both = vulti_fill_tint(folder.bytes, folder.length);
+    tint = nil; caution = nil;
+    if (both < 0) return;
+    NSColor *light = rgb(both >> 24), *dark = rgb(both);
+    tint = [NSColor colorWithName:nil dynamicProvider:^NSColor *(NSAppearance *a) {
+        return [[a bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]] isEqual:NSAppearanceNameDarkAqua] ? dark : light;
+    }];
+    if (both >> 48 & 1) caution = tint;
+}
 
 - (void)open:(int32_t)kind site:(NSString *)site rpId:(NSString *)rpId user:(NSString *)user handle:(NSData *)handle hash:(NSData *)hash keys:(NSArray<NSData *> *)keys {
     if (self.flow != 0) { vulti_fill_close(self.flow); self.flow = 0; }
-    [self.timer invalidate];
+    [self.timer invalidate]; [self.beat invalidate]; self.beat = nil;
     self.over = NO;
     self.rpId = rpId; self.clientHash = hash; self.shown = nil;
     NSMutableData *list = [NSMutableData data];
@@ -124,6 +137,7 @@ static NSData *utf8(NSString *s) { return [s dataUsingEncoding:NSUTF8StringEncod
     for (NSString *at in words != nil ? @[] : @[ [NSString stringWithFormat:@"Resources/words/%s.json", tongue], @"Resources/words.pack" ])
         if (words == nil) words = [NSData dataWithContentsOfURL:[NSBundle.mainBundle.bundleURL.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent URLByAppendingPathComponent:at]];
     NSData *s = utf8(site), *r = utf8(rpId), *u = utf8(user), *f = utf8(folder);
+    tinted(f);
     self.flow = vulti_fill_open(kind, bytes(s), s.length, bytes(r), r.length, bytes(u), u.length, bytes(handle), handle.length, bytes(hash), hash.length, bytes(list), list.length,
                                 bytes(f), f.length, (const uint8_t *)tongue, strlen(tongue), bytes(words), words.length);
     if (self.flow == 0) { [self refuse:ASExtensionErrorCodeFailed]; return; }
@@ -145,11 +159,15 @@ static NSData *utf8(NSString *s) { return [s dataUsingEncoding:NSUTF8StringEncod
     if (state & FillWork) {
         uint64_t work = vulti_fill_work(self.flow), flow = self.flow;
         // The person is asked in there, and it waits for them. This class stays for as long.
+        __weak VultiAutoFill *me = self;
+        [self.beat invalidate];
+        self.beat = [NSTimer scheduledTimerWithTimeInterval:30 repeats:YES block:^(NSTimer *t) { if (me == nil) [t invalidate]; else [me tell:0 index:0 text:nil]; }];
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
             uint64_t got = vulti_fill_run(work);
             dispatch_async(dispatch_get_main_queue(), ^{
                 // Over, or another question meanwhile: nobody's.
                 if (self.over || self.flow != flow) { vulti_fill_forget(got); return; }
+                [self.beat invalidate]; self.beat = nil;
                 [self went:vulti_fill_land(flow, got)];
             });
         });
@@ -179,7 +197,7 @@ static NSString *words(uint64_t end, uint64_t n) {
 
 - (void)give {
     self.over = YES;
-    [self.timer invalidate];
+    [self.timer invalidate]; [self.beat invalidate]; self.beat = nil;
     uint64_t end = vulti_fill_end(self.flow);
     ASCredentialProviderExtensionContext *context = self.extensionContext;
     NSString *rpId = self.rpId; NSData *hash = self.clientHash;
@@ -234,7 +252,7 @@ static NSString *words(uint64_t end, uint64_t n) {
 
 static NSColor *tone(NSDictionary *p) {
     NSString *t = p[@"tone"];
-    return [t isEqual:@"soft"] ? NSColor.secondaryLabelColor : [t isEqual:@"review"] ? NSColor.systemOrangeColor : [t isEqual:@"error"] ? NSColor.systemRedColor : NSColor.labelColor;
+    return [t isEqual:@"soft"] ? NSColor.secondaryLabelColor : [t isEqual:@"review"] ? caution ?: NSColor.systemOrangeColor : [t isEqual:@"error"] ? NSColor.systemRedColor : NSColor.labelColor;
 }
 static NSFont *font(NSDictionary *p) {
     NSString *s = p[@"size"];
@@ -286,7 +304,7 @@ static void across(NSView *v, NSView *in) { [v.widthAnchor constraintEqualToAnch
     b.bordered = NO; b.imagePosition = NSNoImage;
     NSFont *small = [NSFont preferredFontForTextStyle:NSFontTextStyleCaption1 options:@{}];
     NSMutableArray<NSView *> *first = [NSMutableArray arrayWithObject:line(p[@"text"], font(p), NSColor.labelColor)];
-    if ([p[@"clock"] boolValue]) [first addObject:sign(@"clock.arrow.circlepath", small, NSColor.controlAccentColor, nil)];
+    if ([p[@"clock"] boolValue]) [first addObject:sign(@"clock.arrow.circlepath", small, tint ?: NSColor.controlAccentColor, nil)];
     NSStackView *both = [NSStackView stackViewWithViews:@[ row(first, 6), line(p[@"two"], small, NSColor.secondaryLabelColor) ]];
     both.orientation = NSUserInterfaceLayoutOrientationVertical; both.alignment = NSLayoutAttributeLeading; both.spacing = 1;
     both.translatesAutoresizingMaskIntoConstraints = NO; both.accessibilityElement = NO;
@@ -305,7 +323,7 @@ static void across(NSView *v, NSView *in) { [v.widthAnchor constraintEqualToAnch
     if ([shape isEqual:@"head"]) {
         NSFont *f = p[@"size"] != nil ? font(p) : [NSFont preferredFontForTextStyle:NSFontTextStyleHeadline options:@{}];
         NSTextField *t = p[@"sign"] != nil ? line(text, f, NSColor.labelColor) : block(text, f, NSColor.labelColor, width);
-        return p[@"sign"] != nil ? row(@[ sign(p[@"sign"], f, NSColor.systemBlueColor, nil), t ], 8) : t;
+        return p[@"sign"] != nil ? row(@[ sign(p[@"sign"], f, tint ?: NSColor.systemBlueColor, nil), t ], 8) : t;
     }
     if ([shape isEqual:@"field"]) {
         // Kept from one turn to the next, or typing would lose its place.

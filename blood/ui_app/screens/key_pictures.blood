@@ -93,6 +93,7 @@ fn App.can_change_picture(s: App) -> bool {
 /// The picture for the window. Its number is new, so that the one before is not taken for it.
 fn App.show_picture(mut s: App, move p: app.keys.Pixels) {
     s.drop_picture()
+    s.picture_saved = false
     s.sharing.pics.seen += 1
     s.items.pictures.fresh.push(Fresh { key: s.key_shot(), w: p.width, h: p.height, rgba: p.rgba.clone() })
     s.picture = .Some(move p)
@@ -256,7 +257,7 @@ const KEY_WARNING: str = "With one of your devices, this picture opens the vault
 
 /// The form while a picture is chosen in it.
 fn draw_picture_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    app.look.badged(mut v, "key.fill", s.t("Make an emergency key"), s.t("If you lose a device, it gets you back in"), c)
+    intro_guide(s, mut v, s.t("Make an emergency key"), s.t("If you lose a device, it gets you back in"), c)
     v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v =>
         draw_forms(s, mut v, c)
         app.look.warning(mut v, "warn", s.t(KEY_WARNING), c)

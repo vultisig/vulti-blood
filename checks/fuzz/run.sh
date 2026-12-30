@@ -10,15 +10,15 @@ set -u
 work=$(mkdir -p "$1" && cd "$1" && pwd); shift
 here=$(cd "$(dirname "$0")" && pwd); progs=() jobs=3 secs=300 rounds=1000000
 while getopts j:s:r:b: o; do case $o in j) jobs=$OPTARG ;; s) secs=$OPTARG ;; r) rounds=$OPTARG ;; b) progs+=("$OPTARG") ;; *) exit 2 ;; esac; done; shift $((OPTIND - 1))
-[ ${#progs[@]} -gt 0 ] || progs=("$here"/../../target/fuzz/{core,net,help,app,pkg,twin})
+[ ${#progs[@]} -gt 0 ] || progs=("$here"/../../target/fuzz/{core,net,help,app,pkg,img,twin})
 turn() {
     prog=$1 name=$(basename "$1" .running) t=$2; d=$work/corpus/$t; f=$work/found/$t; mkdir -p "$d" "$f"; log=$work/$t.$name.log; from=$(date +%s)
     dict=; [ ! -f "$here/dict/$t" ] || dict=-dict=$here/dict/$t
     # Longer where each input costs a key or much lies behind it; short where a few bytes are all there is.
-    # `zone` sets the clock that libFuzzer looks at: its alarm must not ring.
-    late=30; [ "$t" != zone ] || late=1000000
-    case $t in record|sync|handshake|dealing|backup|node|tls|mcp|unlock) long=$((secs * 4)) ;; activitybox|hidden|backuphead) long=$((secs / 6 + 1)) ;; *) long=$secs ;; esac
-    mkdir -p "$work/differences/$t"; FZ_COLLECT=$work/differences/$t FZ=$t "$prog" $dict -max_total_time=$long -timeout=$late -rss_limit_mb=2500 -max_len=${FZ_LEN:-20000} -use_value_profile=$((RANDOM % 2)) -print_final_stats=1 -artifact_prefix="$f/" "$d" > "$log" 2>&1
+    # `zone` and `things` set the clock that libFuzzer looks at: its alarm must not ring.
+    late=30; case $t in zone|things) late=0 ;; esac
+    case $t in record|sync|handshake|dealing|backup|node|tls|mcp|unlock|quic|irohnode|merging|mirroring) long=$((secs * 4)) ;; activitybox|hidden|backuphead) long=$((secs / 6 + 1)) ;; *) long=$secs ;; esac
+    mkdir -p "$work/differences/$t"; FZ_COLLECT=$work/differences/$t FZ=$t timeout -k 5 $((long * 3 + 600)) "$prog" $dict -max_total_time=$long -timeout=$late -rss_limit_mb=2500 -max_len=${FZ_LEN:-20000} -use_value_profile=$((RANDOM % 2)) -print_final_stats=1 -artifact_prefix="$f/" "$d" > "$log" 2>&1
     rc=$?; end=$(date +%s); hit=; [ $rc = 0 ] || { hit=found; cp "$log" "$f/$(date +%m%d-%H%M%S).log"; }
     n=$(grep -a 'number_of_executed_units' "$log" | grep -oE '[0-9]+$'); last=$(grep -aE '^#[0-9]+.* cov: ' "$log" | tail -1)
     [ -n "$n" ] || n=$(echo "$last" | grep -oE '^#[0-9]+' | tr -d '#')

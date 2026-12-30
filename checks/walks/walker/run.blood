@@ -102,7 +102,7 @@ fn World.setup(mut w: World) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.T
         return w.rounds(2, 0)
     }
     let n = w.devs.len()
-    for a in [["button", "Add vault"].to_vec(), ["button", if n == 3 { "This computer and two phones" } else { "This computer, a phone" }].to_vec(), ["type", "0", NAME].to_vec(), ["type", "1", NAME].to_vec(), ["button", "Create vault"].to_vec()] {
+    for a in [["button", "Add vault"].to_vec(), ["button", if n == 3 { "This computer and two phones" } else { "This computer, a phone" }].to_vec(), ["button", "Continue"].to_vec(), ["type", "0", NAME].to_vec(), ["type", "1", NAME].to_vec(), ["button", "Create vault"].to_vec()] {
         let r = w.devs[0].act(a, "", w.net, w.dice)
         if !r.is_empty() { return "FAULT setup: ${a[1]}: $r" }
     }
@@ -300,6 +300,8 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     w.turn_to(i)
     if w.devs[i].up { if w.devs[i].w.s.sheet is .Item { .. } { for p in w.devs[i].w.s.items.photos_gone { w.model.meant.push(p.clone()) } } }
     w.devs[i].noted = w.devs[i].w.s.items.note.on()
+    // Left with no words in it a note goes, and by Lock too: nobody looks between.
+    if w.devs[i].noted && !w.devs[i].w.s.items.note.id.is_empty() { if w.devs[i].w.s.items.note.text is .Some(x) { if (x.with_bytes(|b| std.text.from_utf8_lossy(b).trim().is_empty()) ?? false) { let id = w.devs[i].w.s.items.note.id.clone(); w.model.meant.push(id) } } }
     w.devs[i].copies = w.devs[i].w.s.copies
     w.model.asked = false
     let doomed = ""
@@ -312,7 +314,8 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     if w.devs[i].up { w.note_yes(i, step) }
     if w.allowed.len() > had_yes.0 { w.model.count("allowed to a bot") }
     if w.devs[i].granted.len() > had_yes.1 { w.model.count("allowed to an agent") }
-    let before = w.devs[i].last.clone()
+    // Just before the step, and not as at the last look: over a dead disk nobody looks.
+    let before = if a[1] == "agent" && w.devs[i].up && w.devs[i].w.s.open.there() { w.devs[i].facts() } else { [] }
     let said = match a[1] {
         "kill" => { if !w.devs[i].up { return "it is down" }; w.devs[i].kill(w.net, w.dice); w.devs[i].held_there = false; return "" }
         "quit" => { if !w.devs[i].up { return "it is down" }; w.devs[i].quit(w.net, w.dice); w.devs[i].held_there = false; return "" }

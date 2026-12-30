@@ -9,6 +9,7 @@ import android.security.keystore.UserNotAuthenticatedException;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -43,7 +44,7 @@ import javax.crypto.spec.GCMParameterSpec;
  * NOT YET HERE: the app's second agreement key for the vault slots (SlotKey, StrongBox); Blood's `Keys` knows one alone.
  */
 final class DeviceKeys {
-    private static final String STORE = "AndroidKeyStore", IDENTITY = "vulti-identity", IDENTITY_PQ = "vulti-identity-pq", QUICK = "vulti-quick-tee", PQ_FILE = "identity-pq.bin";
+    private static final String STORE = "AndroidKeyStore", IDENTITY = "vulti-identity", IDENTITY_PQ = "vulti-identity-pq", QUICK = "vulti-quick-tee", PQ_FILE = "identity-pq.bin", NETWORK = "vulti-network", NETWORK_FILE = "network.bin";
     static final int WINDOW_S = 15;
     /** What {@link #begin} answers with first. */
     static final byte READY = 0, LOST = 1;
@@ -169,6 +170,40 @@ final class DeviceKeys {
         Files.write(part.toPath(), sealed);
         if (!part.renameTo(file)) { part.delete(); throw new java.io.IOException(); }
         return fresh.clone();
+    }
+
+    /**
+     * The network's identity (a node's private key and a pre-shared key), which core/net_identity.blood keeps: sealed by an AES key of the keystore that asks
+     * nobody, since the network runs before anyone opens the vault. The file: 12 bytes of IV, then the ciphertext and its tag. New here: the released app has
+     * no such key or file. Nothing: there is none, or its key is gone and it can never be opened. Throws: it could not be read now.
+     */
+    static synchronized byte[] network(Context c) throws Exception {
+        File file = new File(c.getNoBackupFilesDir(), NETWORK_FILE);
+        if (!file.isFile()) return new byte[0];
+        Key key = store().getKey(NETWORK, null);
+        if (key == null) return new byte[0];
+        byte[] sealed = Files.readAllBytes(file.toPath());
+        Cipher open = Cipher.getInstance("AES/GCM/NoPadding");
+        open.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, sealed, 0, 12));
+        return open.doFinal(sealed, 12, sealed.length - 12);
+    }
+
+    /** Over what is there; one that fails leaves the old one. In the TEE, not a StrongBox: it is read as the app starts. The keystore draws each IV itself. */
+    static synchronized void network(Context c, byte[] plain) throws Exception {
+        Key key = store().getKey(NETWORK, null);
+        if (key == null) {
+            KeyGenerator g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, STORE);
+            g.init(new KeyGenParameterSpec.Builder(NETWORK, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT).setKeySize(256)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
+            key = g.generateKey();
+        }
+        Cipher seal = Cipher.getInstance("AES/GCM/NoPadding");
+        seal.init(Cipher.ENCRYPT_MODE, key);
+        byte[] iv = seal.getIV(), body = seal.doFinal(plain);
+        if (iv.length != 12) throw new IllegalStateException();
+        File file = new File(c.getNoBackupFilesDir(), NETWORK_FILE), part = new File(file.getPath() + ".tmp");
+        try (FileOutputStream out = new FileOutputStream(part)) { out.write(iv); out.write(body); out.getFD().sync(); }
+        if (!part.renameTo(file)) { part.delete(); throw new java.io.IOException(); }
     }
 
     private static boolean software(KeyStore ks) throws Exception {

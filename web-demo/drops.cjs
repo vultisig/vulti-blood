@@ -60,7 +60,7 @@ let bad = 0
     async scan() {
       const t = await page(); await t.key()
       await t.p.click('#restart'); await t.p.waitForFunction(() => demo.ready && demo.all.phone.said.screen)
-      await t.p.click('#more'); await t.p.waitForFunction(() => demo.all.phone2?.said.screen)
+      await t.p.click('#morephone'); await t.p.waitForFunction(() => demo.all.phone2?.said.screen)
       for (const d of ['laptop', 'phone', 'phone2']) await times(`a key's picture on the Scan page, ${d}`, N, async () => { await t.act(d, 'Scan'); await t.until(d, '^scanning'); await t.drop(KEY, await t.place(d)); return await t.until(d, '^emergencyopen') || 'nothing' }, async () => { await t.act(d, 'Cancel'); await t.until(d, '^locked') })
       await times('... with the panel of Choose image open', N, async () => { await t.act('phone', 'Scan'); await t.act('phone', 'Choose image'); await t.p.waitForFunction(() => demo.all.phone.wants); await t.drop(KEY, await t.place('phone')); return await t.until('phone', '^emergencyopen') || 'nothing' }, async () => { await t.act('phone', 'Cancel'); await t.until('phone', '^locked') })
     },
@@ -75,7 +75,7 @@ let bad = 0
       }, async () => { await t.act('phone', 'Cancel'); await t.until('phone', '^locked') })
     },
     async lift() {
-      const t = await page(), begin = async () => { await t.act('laptop', 'Add vault'); await t.act('laptop', 'This computer, a phone'); await t.type('laptop', 'Vault name', 'Lift'); await t.type('laptop', 'Vault name again', 'Lift'); await t.act('laptop', 'Create vault'); await t.p.waitForFunction(() => demo.all.laptop.code && document.querySelector('#phone.lift, #phone .under button')) }
+      const t = await page(), begin = async () => { await t.act('laptop', 'Add vault'); await t.act('laptop', 'This computer, a phone'); await t.act('laptop', 'Continue'); await t.type('laptop', 'Vault name', 'Lift'); await t.type('laptop', 'Vault name again', 'Lift'); await t.act('laptop', 'Create vault'); await t.p.waitForFunction(() => demo.all.laptop.code && document.querySelector('#phone.lift, #phone .under button')) }
       const again = async () => { await t.p.click('#restart'); await t.p.waitForFunction(() => demo.ready && demo.all.phone.said.screen); await t.p.waitForTimeout(200) }
       for (const [name, how] of [['by its edge', { frame: 3 }], ['by its screen', [.5, .4]], ['by its name', null]]) await times(`the phone dragged onto the laptop's code ${name}`, Math.ceil(N / 3), async () => {
         await begin(); const [x, y] = how ? await t.place('phone', how) : await t.p.locator('#phone figcaption').boundingBox().then(b => [b.x + b.width / 2, b.y + 8]), l = await t.p.locator('#laptop').boundingBox()
@@ -84,7 +84,7 @@ let bad = 0
     },
     async early() {
       for (const [name, d] of [['right after load', 'phone'], ['right after Add a phone', 'phone2']]) await times(`a file ${name}`, 10, async () => {
-        const t = await page(); try { if (d === 'phone2') { await t.p.click('#more'); await t.p.waitForFunction(() => demo.all.phone2?.said.screen) } await t.drop(text, await t.place(d)); return await t.until(d, 'Unlock to add the file') || 'nothing' } finally { await t.p.context().close() }
+        const t = await page(); try { if (d === 'phone2') { await t.p.click('#morephone'); await t.p.waitForFunction(() => demo.all.phone2?.said.screen) } await t.drop(text, await t.place(d)); return await t.until(d, 'Unlock to add the file') || 'nothing' } finally { await t.p.context().close() }
       })
     },
     async busy() {

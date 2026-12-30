@@ -2,7 +2,7 @@
 
 2026-12-24, late: "for your questions to me - i will go with your
 recommendations". The recommendations were the ones in
-`reports/rust-core-alignment.md` and in the coordinator's messages:
+`reports/archive/early/rust-core-alignment.md` and in the coordinator's messages:
 
 1. **File and folder order:** one fixed order on every platform (no
    collation crate).
@@ -22,7 +22,7 @@ recommendations". The recommendations were the ones in
     only (agreed earlier; the owner knows it discloses the extension fix).
 
 Not covered by this, still open: everything listed as "needs the owner
-and a cryptographer" in `reports/hardening/*.md` and `reports/phase-7/*`.
+and a cryptographer" in `reports/hardening/*.md` and `reports/archive/early/phase-7/*`.
 Those were reports, not recommendations to change code, and no
 cryptographic behaviour, format or parameter is to be changed on the
 strength of this message.
@@ -761,3 +761,218 @@ in `blood/pairing/pairing.blood` before the encryption, where the Rust
 (`pairing.rs`) encrypts and then refuses. The answers were the same; the
 port does what the Rust does, so the Rust's order comes back. The
 difference is written up for the cryptographer, not made.
+
+## 70. The other agent has finished; the goal is production (2026-12-30)
+
+The owner: "finished codex, continue, keep going, you are in charge,
+spool up more agents to get this production ready". The other agent's
+last commit on main is `e1ff0590`; from there main moves only through the
+gate's push turn. The bar and the order are in
+`reports/production/BRIEF.md`. This replaces "nothing here ships" as the
+goal, not as a description: nothing is called ready until its row of the
+bar is green with evidence, and no cryptographer has reviewed it yet.
+Still the owner's alone: app identifiers, signing, notarization, any
+upload or publication, words to upstream, a cryptographer.
+
+## 71. The coordinator's recommendations stand (2026-12-30)
+
+The owner: "yes go ahead, I'll take your recommendations in everything". Taken so, as recommended to the owner
+on 30 December:
+
+- The eight toolkit branches of 0.0.25 that do not build with their own std are left as they are; the one joined
+  toolkit branch takes their place.
+- The toolkit is joined first into one branch and one pin, then everything moves to Blood 0.0.27.
+- `verification/` stays as extra checks, worded as what was shown; its proof files move off main; a vacuity check
+  is added; nothing cites it as proof of equivalence or of the decoy's isolation.
+- `iroh/server` (a second set of sync rules) is dropped; iroh runs behind the road's 15 calls.
+- The `harness-*` folders move under `harness/`, every harness rerun before and after.
+- Store rules: privacy manifests, Info.plist keys, notices and an in-app notices page are written as files.
+- Lab identities, test doors and stand-in keys are taken out of any build meant for people, behind one build
+  switch.
+
+Not changed by this, still the owner's own act each time: registering app identifiers, groups or profiles;
+signing for distribution, notarization, any upload or publication; a cryptographer; counsel's questions
+(export compliance); words to upstream; allowing network hosts when a session's prompt asks.
+
+## 72. Open questions from before the break (2026-12-30)
+
+The owner: "I'll go with your recommendations". So:
+
+- A member's save that the owner's device does not take is no longer dropped in silence in the Blood apps: it is
+  kept and shown to the vault's owner for review, and the member is not told it was taken until it is.
+- Mends for faults of the released core are prepared as patches with a test red before, and handed to the owner
+  privately; none is pushed to a public repository or written into this one.
+- Devices we lack (an arm64 Android phone, a Wear OS watch, a Windows 11 PC) stay listed with exact steps in each
+  platform's report until the owner has them.
+
+## 73. The Blood apps ship as separate apps (2026-12-30)
+
+The owner, asked whether the Blood apps ship as updates of the released apps or beside them: "Separate apps".
+Also: "get this thing production ready on 0.0.27, ready to ship to app/play stores and release binaries".
+
+What follows:
+
+- Each Blood app has identifiers of its own (bundle id, application id, groups, keychain groups, Windows upgrade
+  code, Linux package name, extension ids) and takes nothing from the released app on the same device. Which
+  identifiers, and registering them, is the owner's.
+- A person moves a vault across by what the released app already offers: pairing a new device, a backup, the
+  emergency kit. So these must work between a released app (26.6 to 26.9) and a Blood app, both ways, on the same
+  device and across devices; that replaces "upgrade in place" on the bar. The hard rule stays: whatever a released
+  version wrote (a backup, a share, a pairing message, a synced vault) the Blood app reads, and what the Blood app
+  writes to a released device the released app reads.
+- Both apps may be installed side by side: AutoFill, passkeys, the browser's native host, the URL schemes and
+  file associations must not fight (`otpauth:` is not claimed: decision 42).
+
+## 74. Store answers come from the released app; the Blood apps replace it later (2026-12-30)
+
+The owner, on the store questions still open: "look for vulti legacy for those answers, it will replace it when
+we are ready". So:
+
+- Store, licence and identity answers are taken from the released app's repository as it has them: copyright
+  "© 2026 The Vulti contributors" (its NOTICE, Apache 2.0), `ITSAppUsesNonExemptEncryption` false, and the same
+  for whatever else a store form asks. Where the released app itself left a point open (the word list's licence),
+  it stays an open point in `reports/production/release-steps.md`.
+- The Blood apps ship as separate apps (decision 73) until the owner says they are ready; then they take the
+  released app's place. So the move to the released app's identifiers is kept prepared and tested (same
+  identifiers and groups, the released store read in place), switched by the release environment, not built by
+  default. When, is the owner's word.
+
+## 75. It is the wasm app, not a "web demo" (2026-12-30)
+
+The owner: "don't call it web-demo, it's just wasm". The browser build is the wasm target of the same app: named
+`wasm` in folders, scripts, reports and the ledger from here on. Decision 52 stands: it is not published.
+
+## 76. The other agent has stopped (2026-12-30, 09:49 UTC)
+
+The owner: "i stopped codex, keep going". Its last commit on main is `1101dbe5` (09:47 UTC). From here main moves
+only through the gate's push turn (reports and `checks/fuzz/` excepted), as decision 70 says. What it landed after
+the last green commit `eb9bd2f7` (150 files outside `reports/`) is reviewed and mended forward, not reverted.
+
+## 77. The order to the in-place upgrade (2026-12-30)
+
+The owner: "ok go with your recommended order, keep going". The order:
+
+1. Main green (the other agent's last commits mended forward).
+2. Pins to Blood 0.0.27 in one step, after the compiler suite and the core's re-proof.
+3. The upgrade and mixed-fleet runs committed: from 26.6 to 26.9 and back, a Blood device beside a released one.
+4. The release check green on each platform (no test door; one command; same bytes twice).
+5. The separate apps first (decision 73).
+6. The upgrade in place (decision 74) only after those have run on real devices for a while, staged, with a tested
+   way back; when, is the owner's word.
+
+Also the owner, the same morning: "port the chrome and safari extensions to blood too (if possible)": the extensions
+themselves, as Blood compiled to wasm behind a thin seam of JavaScript where the browsers' rules demand it.
+
+## 78. Firefox's host allowed; everything ready for testing (2026-12-30)
+
+The owner: "allow archive.mozilla.org, keep going, get this done, all apps and extensions ready for testing, CI
+optimised for faster builds, binary, speeds etc optimised".
+
+- `archive.mozilla.org` is in the environment's allowed hosts, for a pinned Firefox to test the extension in
+  (decision 59's rules: official source, pinned version, SHA-256 in the report).
+- "Ready for testing": for every app and every extension one build a person can install and try with test vaults,
+  with half a page of steps, listed on one page: `reports/production/try-it.md`. It is not "ready to ship": the
+  ledger still decides that.
+- The speed-of-work session's order stands; and after the pins move, one more pass on each platform for size,
+  start, memory and speed against the released app (decisions 13, 40, 56).
+
+## 79. The wasm app is published (2026-12-30)
+
+The owner: "publish wasm, make sure it can run a full app in the browser". This lifts "not published" of decisions
+52 and 75 for the wasm app alone.
+
+- What is published is the real app over the real Blood core in the browser, not a guided walk with stand-ins: a new
+  vault, logins, codes, notes, cards, files, search, Get, lock and unlock, Settings, a second vault, backup out and
+  in, and the vault still there after a reload. What a browser cannot do is named on the page and in the report.
+- It goes out as a page private to the owner; sharing it further is the owner's own click. No other host.
+- "An experiment, for test vaults only" stays on the page (the release rule, until the owner sets otherwise).
+
+## 80. A backup that opens with the picture alone: choice D (2026-12-30)
+
+The owner: "btw make sure that vultibackups incorporate the code + passphrase so a user only needs a backup and a
+key, or vice versa", and, on the design `reports/design/backup-carries-a-share.md`: "go with D".
+
+- For one-device vaults the backup also carries both key shares, each sealed under the picture's key, in the
+  sealed-share form the released core already makes. Backup and picture then open the vault. No new primitive;
+  the backup stays version 2, and the released versions 26.6 to 26.9 read it and ignore the extra member (run).
+- The price, accepted by the owner's choice and said on the screen in plain words: whoever has the backup and the
+  picture has the vault, for good; a picture kept in the same cloud account as the backup gives that account all.
+- Coordinator's conditions (decisions 55, 71): offered at the backup step, not on by default; built behind a switch
+  that is off in every build handed out until a cryptographer has read it; the decoy's backup carries the same
+  boxes; a vault that exists gets it only at its next "Make a new code and key"; vaults on two or three devices
+  unchanged. Not A, never B.
+- "Vice versa" (backup, code and passphrase, no picture) needs a new printed code: later, after a cryptographer.
+- The released app does not have it: whether it gets it too is the owner's, with the private mends.
+
+## 81. One-device vaults: the backup and the picture key, no code and passphrase (2026-12-30)
+
+The owner, told that D adds a second way beside the code: "so we are retiring the code+passphrase? we will just use
+a key?", and then: "I think that's fine, the backup can be saved somewhere, the key can be saved elsewhere / why
+give the user *another* thing to use / they still need two things (backup and key) / simplifies things".
+
+- A NEW one-device vault in the Blood apps is set up with the picture key alone: no QR code, no passphrase. Its
+  backup always carries both shares sealed under the picture's key (choice D of decision 80, now not an option but
+  the way). Restore: the backup and the picture.
+- This replaces two conditions of decision 80: "offered, not on by default" and "off in every build handed out".
+  The page for the cryptographer stays owed before a release (decision 70), with the price in plain words.
+- Nothing of the arithmetic changes: the shares are those the released core makes; only what is shown and where
+  the two are kept. No primitive, derivation or format version changes; if building it needs one, it stops and
+  comes to the coordinator.
+- What existed stays readable: a vault made with a code and passphrase (released app or earlier Blood build) keeps
+  them and restores by them as before, and "Make a new code and key" on it gives, from now on, a key alone and a
+  backup of the new kind. A restore from a released backup with code and picture still works.
+- Known cost, told to the owner: a vault made this way cannot be restored INTO the released app (26.6 to 26.9 need
+  the code); the two apps still exchange vaults by Add device. The setup screens differ from the released ones here
+  on purpose: a row for `reports/ui/visual-differences.md`.
+- Vaults on two or three devices and their emergency key: unchanged.
+
+## 82. `org.vulti.blood` belongs to the Blood apps (2026-12-30)
+
+Asked whether the iPhone build should go beside the app that is on the owner's phone as `org.vulti.blood`, the
+owner: "no tell them org.vulti.blood is their's, they own it".
+
+- `org.vulti.blood` is the Blood apps' own identifier on the owner's Mac, iPhone and Android phone (decision 73's
+  "own identifiers" is thereby named). The two local agents build, sign for development, install and replace under
+  it on those devices without asking each time. This is not the released app's identifier, which stays untouched.
+- Coordinator's conditions: test vaults only; a build's version is set above the one it replaces rather than the
+  app being removed; before an app's data is deleted, what is there is written into the report; nothing is
+  uploaded, notarized or published (decision 70: the owner's alone).
+- The trial names made today to stay out of its way ("Vulti Blood Try", `com.vulti.blood.screens.*`) are no longer
+  needed for new work; names come from one place (`own_name`), and the release session sets them.
+
+**82, added (2026-12-30).** The owner: "it should be org.vulti.app for production and org.vulti.blood for this".
+So: `org.vulti.app` is the production identifier (the released app's today); a Blood build carries it only as the
+in-place replacement of decision 74 (`REPLACES_RELEASED=yes`), on the owner's word. `org.vulti.blood` is the Blood
+app as it is built, tested and handed out until then, on every platform (Android's package included). Trial builds
+derive their names from `org.vulti.blood`. No build takes `org.vulti.app` by default.
+
+## 83. No code at all for one-device vaults (2026-12-30)
+
+Told that without the code a lost picture is a lost vault, and offered the code as an optional spare, the owner:
+"remove code, not needed, will take your recommendation son the rest".
+
+- Decision 81 stands as written: a new one-device vault has the picture key and the backup, no QR code and no
+  passphrase, and no optional spare in Settings.
+- Coordinator's safeguards (the owner takes the recommendations): setup asks for the picture to be saved in two
+  places and checks it; setup does not end without a saved backup or the automatic folder; while the vault is
+  open the app asks for the picture now and then (a new key can still be made then) and says plainly that a
+  lost picture ALONE is a lost vault, with the device in hand (only Get still finds passwords; corrected the
+  same day, by the core session): "Without this picture nobody can open this vault, not even on this device.
+  Keep it in two places."; a second device is offered at the end of setup.
+- Unchanged for now: a phone with a watch (the code is its required key today) and the emergency key of two- and
+  three-device vaults; vaults that already have a code keep it until their next "Make a new key".
+- The page for the cryptographer stays owed before a release.
+
+## 84. Build 4421, a trial id for iPhone test builds, the watch (2026-12-30)
+
+The owner, to four questions of the coordinator: the APK is handed to Blood Port and the Pixel unlocked: "ok".
+Build number 46 or 4421: "ok 4421". May the iOS agent register a trial app id (`org.vulti.blood.screens`) for
+iPhone test builds: "ok". Which Apple Watch, and may the iOS agent register `org.vulti.blood.watch`: "32bit".
+
+- The version is 26.46, build 4421: one above the 4420 on the owner's devices; never lowered.
+- The iOS agent may register `org.vulti.blood.screens`, with its extensions and group, in the owner's team, and a
+  development profile for it. iPhone test builds use it; they never meet the installed app's data.
+- The watch: the owner's word is "32bit". The coordinator reads it as a watch whose programs are arm64_32 (or
+  older armv7k); the iOS agent reads the exact model off the paired watch. `org.vulti.blood.watch` is a name
+  derived from `org.vulti.blood`, which decision 82 gave to the agents; the agent may register it for development.
+  No upload, no publication.

@@ -108,13 +108,13 @@ merge into `align-core`. New limit to note in release notes: an id longer
 than 64 KiB on an oversized line comes back as `null`.
 
 ### Blood helpers (experiment; none can ship)
-- `vulti-mcp` + browser host: `reports/helpers-2-mcp.md`. 0 mismatches
+- `vulti-mcp` + browser host: `reports/archive/early/helpers-2-mcp.md`. 0 mismatches
   against the originals at `3f6bfc16`. Following `harden-mcp-hang`: see the
   table at the end.
-- Desktop agent's 20 tools: `reports/helpers-2-agent-tools.md`,
+- Desktop agent's 20 tools: `reports/archive/early/helpers-2-agent-tools.md`,
   `harness-agent-blood/`. 0 mismatches over 500,000 sessions against the
   core at `7d46538`. Does not yet have the lost-edit fix of `6c6d2f9`.
-- `vulti-agent` program: `reports/helpers-2-agent-program.md`,
+- `vulti-agent` program: `reports/archive/early/helpers-2-agent-program.md`,
   `blood/helpers/agent_net`, `harness-agent-net/`. Runs start to exit; mDNS
   is a stand-in, tailcat and iroh not done, tool replies follow `336499a`.
   Linux programs link but were never run.
@@ -131,7 +131,7 @@ than 64 KiB on an oversized line comes back as `null`.
    mixed-fleet model reaches equal seconds. `reports/crypto/sync.md`.
 2. **Remote agent:** a `name.txt` that is not UTF-8 crashes `status` and
    `mcp` (Java exception); damaged key files likewise.
-   `reports/helpers-2-agent-program.md`.
+   `reports/archive/early/helpers-2-agent-program.md`.
 3. **Remote agent / sync:** with an acknowledgement held back, the agent's
    next save did not reach the owner in time, 6 of 6 (not investigated).
 4. **Watch session:** Apple harness check "a session that ends while both
@@ -149,7 +149,7 @@ than 64 KiB on an oversized line comes back as `null`.
    importer silent-loss behaviours (written up, `reports/alignment/import.md`);
    Android passkey `okta.com` on `acme.okta.com`; decoy distinguishable by
    raw records; D11 `joined_into` format field (owner's decision);
-   `reports/integration.md` D0–D10.
+   `reports/archive/early/integration.md` D0–D10.
 
 ## Owner's standing decisions
 `reports/decisions.md` (ten decisions of 2026-12-24) and:
@@ -233,7 +233,7 @@ and `mcp swap 60 92` on a quiet Mac, plus `relay_wipe ssh` and the `agents`
 part of `build.sh`. If the pin moves to the tip `8261e5a`, run `mcp long`,
 `mcp rust` and `helpers-test` (the 64 KiB id limit and `dda31b4` are newer
 than the pin). Two differences left on purpose, both about which messages
-start the app: `reports/helpers-2-mcp.md`.
+start the app: `reports/archive/early/helpers-2-mcp.md`.
 
 ## Late leads from the side chat (unverified; from porting `passkey.rs` at `3f6bfc1`)
 Details and replay commands: `reports/crypto/passkey.md`.

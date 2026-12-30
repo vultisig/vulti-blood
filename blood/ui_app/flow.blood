@@ -8,7 +8,7 @@
 // that is not the one waited for ends the run.
 //
 // A device whose ML-DSA key changed is taken at an unlock, and pinned again (core/refresh.blood).
-// Not here: files over the link, sketches.
+// File sync is negotiated separately from the log.
 namespace app
 
 @derive(Copy, Eq) pub enum Turn {
@@ -65,6 +65,10 @@ pub struct Flow {
     told: u64 = 0
     /// A first sync over this link: how much of it has come.
     fetch: app.fetching.Fetch = app.fetching.Fetch {}
+    sketches: Sketches = Sketches {}
+    files: LinkedFiles = LinkedFiles {}
+    old_files: OldFiles = OldFiles {}
+    sync_until: u64 = 0
 }
 
 /// An `unlock_request` whose challenge is this vault's: the share it is at (none: it did not say) and where the device is.
@@ -194,6 +198,8 @@ fn App.hello(mut s: App, m: app.link.In) needs { app.device.Keys, app.link.Link,
     }
     let o = app.link.message("finish")
     o.bytes("finish", finish)
+    o.num("sketch", 1)
+    s.flow.ch.heard(m)
     let sent: Result<(), app.call.Fault> = try s.flow.ch.send_open(move o)
     s.flow.ch.session = session
     sent?
@@ -220,6 +226,7 @@ fn App.dial(mut s: App, qr: str, o: Offer) needs { app.device.Keys, app.link.Lin
     let m = app.link.message("hello")
     m.text("sid", s.flow.ch.sid)
     m.bytes("response", response)
+    m.num("sketch", 1)
     s.flow.ch.send_open(move m)?
     s.flow.turn = .Finish
 }
@@ -227,6 +234,7 @@ fn App.dial(mut s: App, qr: str, o: Offer) needs { app.device.Keys, app.link.Lin
 fn App.finish(mut s: App, m: app.link.In) needs { app.link.Link } fails { app.call.Fault } {
     if m.t() != "finish" { fail no("finish") }
     let f = m.bytes("finish")?
+    s.flow.ch.heard(m)
     s.flow.ch.session = app.call.made(|mut out| mac.pairing.vb_mac_session_responder_complete(s.flow.half, f, mut out))?
     let pin = s.flow.ch.peer()?
     if !is_same(pin, s.flow.pin) { fail no("host identity") }
@@ -406,7 +414,7 @@ fn App.keep_link(mut s: App) needs { app.link.Link } {
 }
 
 /// Two open devices of one vault found each other (automatic sync): the session goes on as a link, beside those there are.
-fn App.attach(mut s: App, move ch: app.link.Channel, peer: u8, pin: [u8]) needs { app.device.Disk, app.link.Link } {
+fn App.attach(mut s: App, move ch: app.link.Channel, peer: u8, pin: [u8]) needs { app.device.Disk, app.link.Link, key_shares.Vc } {
     let was = std.mem.replace(mut s.flow, Flow { stored: app.stored.Stored.empty(), turn: .Linked, ch: move ch, peer, pin: pin.to_vec() })
     s.flow.told = s.log_version()
     s.flow.says_where = s.flow.ch.host
@@ -475,8 +483,9 @@ fn App.version_up(mut s: App) { s.version += 1 }
 /// One message. False: none has come.
 fn App.step(mut s: App) -> bool needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if s.flow.turn == .Entering { return false }
+    if s.flow.turn == .Linked { s.file_turn()?; s.files_as_released()? }
     let came = s.flow.ch.next()?
-    let .Some(got) = move came else { return false }
+    let .Some(got) = move came else { if s.flow.turn == .Linked { s.fingerprints()? }; return false }
     let m = move got
     defer m.wipe()
     match s.flow.turn {
@@ -506,7 +515,12 @@ fn want(m: app.link.In, t: str) fails { app.call.Fault } { if m.t() != t { fail 
 
 /// A log's records the other side lacks, in parts that fit a frame.
 fn parts_for(log: u64, summary: [u8]) -> Vec<Vec<u8>> fails { app.call.Fault } {
-    let b = app.call.checked(65536, |mut out| mac.log.vb_mac_vault_log_delta_parts_for(log, summary, 1 << 19, mut out))?
+    listed(app.call.checked(65536, |mut out| mac.log.vb_mac_vault_log_delta_parts_for(log, summary, 1 << 19, mut out))?)?
+}
+fn parts_for_sketch(log: u64, sketch: [u8]) -> Vec<Vec<u8>> fails { app.call.Fault } {
+    listed(app.call.checked(65536, |mut out| mac.log.vb_mac_vault_log_delta_parts_for_sketch(log, sketch, 1 << 19, mut out))?)?
+}
+fn listed(move b: std.bytes.Bytes) -> Vec<Vec<u8>> fails { app.call.Fault } {
     let i = mac.wire.In.new(b.view_of()[1..])
     let n = i.count(4) ?? { fail no("parts") }
     let out: Vec<Vec<u8>> = []
@@ -779,12 +793,71 @@ pub fn App.say_bye(mut s: App) needs { app.link.Link } {
 
 fn App.log_version(s: App) -> u64 { try { let b = app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_version(s.open.stored.log, mut out))?; if b.len() >= 8 { std.bytes.load_u64_le(b, b.len() - 8) } else { 0 } } catch { _ => 0 } }
 
-fn App.send_summary(mut s: App) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
-    let b = app.call.bytes(16384, |mut out| mac.log.vb_mac_vault_log_summary(s.open.stored.log, mut out))?
-    let m = app.link.message("summary")
-    m.bytes("summary", b)
+fn App.send_summary(mut s: App) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let short = s.flow.ch.sketches
+    let log = s.open.stored.log
+    let b = if short { app.call.plain(16384, |mut out| mac.log.vb_mac_vault_log_sketch(log, mut out))? } else { app.call.bytes(16384, |mut out| mac.log.vb_mac_vault_log_summary(log, mut out))? }
+    if short { s.flow.sketches.told = fingerprint_in(b)? }
+    s.flow.sync_until = s.now + 30
+    let m = app.link.message(if short { "sketch" } else { "summary" })
+    if s.is_own_device() { m.yes("files_v1") }
+    m.bytes(if short { "sketch" } else { "summary" }, b)
     if std.mem.replace(mut s.flow.says_where, false) { app.addresses.say(s, mut m, s.flow.peer) }
     s.flow.ch.send(move m)?
+}
+
+// ---------------------------------------------------------------- sketches
+
+/// APP-PROTOCOL.md, "Sketches", which every released version since 26.6 speaks: in place of a summary, which names every record and in a vault of ten thousand
+/// logins is longer than a frame may be, about 14 bits for each. `theirs`, `told`: the fingerprint of the whole log that the other side said last, and this
+/// one. `mine`: this log's, at version `at`. `sent_for`: the two for which a sketch went a second time.
+struct Sketches { told: Vec<u8> = [], theirs: Vec<u8> = [], mine: Vec<u8> = [], at: Option<u64> = .None, sent_for: Vec<u8> = [], moved: u64 = 0 }
+
+fn fingerprint_in(sketch: [u8]) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(64, |mut out| mac.log.vb_mac_sketch_fingerprint(sketch, mut out))? }
+
+/// What this side has and the sketch surely lacks, the first part with the number of all changes; then the fingerprint, by which the two see whether that was all.
+fn App.answer_sketch(mut s: App, theirs: [u8]) needs { app.link.Link } fails { app.call.Fault } {
+    s.flow.sketches.theirs = fingerprint_in(theirs)?
+    let parts = parts_for_sketch(s.open.stored.log, theirs)?
+    let n: u64 = 0
+    for p in parts { n += app.fetching.changes(p)? }
+    for i in 0..parts.len() {
+        let d = app.link.message("delta")
+        d.bytes("delta", parts[i])
+        if i == 0 { d.num("n", n) }
+        s.flow.ch.send(move d)?
+    }
+    if n > 0 { s.flow.sketches.moved = s.now }
+    s.tell_fingerprint()?
+}
+
+fn App.tell_fingerprint(mut s: App) needs { app.link.Link } fails { app.call.Fault } {
+    let m = app.link.message("fp")
+    m.bytes("fp", s.my_fingerprint()?)
+    s.flow.sketches.told = s.flow.sketches.mine.clone()
+    s.flow.ch.send(move m)?
+}
+fn App.my_fingerprint(mut s: App) -> Vec<u8> fails { app.call.Fault } {
+    let v = s.log_version()
+    if s.flow.sketches.at != .Some(v) {
+        s.flow.sketches.mine = app.call.plain(32, |mut out| mac.log.vb_mac_vault_log_fingerprint(s.open.stored.log, mut out))?
+        s.flow.sketches.at = .Some(v)
+    }
+    s.flow.sketches.mine.clone()
+}
+
+/// With nothing waiting: the other side is told of a log that changed; and when the two still differ and nothing moved for a second, one more sketch, under a new
+/// salt, finds what the last one hid. Once for each pair, so that two devices never go on for ever (`checkFingerprints`).
+fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if !s.flow.ch.sketches || !s.open.there() { return }
+    let mine = s.my_fingerprint()?
+    if s.flow.sketches.told != mine { s.tell_fingerprint()? }
+    if s.flow.sketches.theirs.is_empty() || s.flow.sketches.theirs == mine || s.now < s.flow.sketches.moved + 2 { return }
+    let both = mine.clone()
+    both.push_bytes(s.flow.sketches.theirs)
+    if s.flow.sketches.sent_for == both { return }
+    s.flow.sketches.sent_for = move both
+    s.send_summary()?
 }
 
 /// After a change here: the other devices are told, and ask for it.
@@ -803,8 +876,18 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
     let t = m.t()
     s.synced_at = s.now
     if t == "changed" { s.send_summary()? }
-    else if t == "summary" {
+    else if t == "blob_have" || t == "blob_want" || t == "blob" || t == "blob_none" { s.file_message(m)? }
+    else if t == "fp" {
+        s.flow.sketches.theirs = m.bytes("fp")?
+        // It stands behind the last part of an answer: some of what was counted may have been here already.
+        if s.flow.fetch.counted { s.flow.fetch = app.fetching.Fetch {}; s.flow.sync_until = 0; s.version_up() }
+    }
+    else if t == "summary" || t == "sketch" {
+        // A released device says nothing of files: they go its way.
+        if !m.yes("files_v1") { s.flow.files.enabled = false; s.flow.old_files.on = true }
+        if m.yes("files_v1") && s.is_own_device() { s.flow.files.enabled = true; s.file_turn()? }
         if m.has("tc") || m.has("tcs") { app.addresses.heard(mut s, s.flow.peer, m)? }
+        if t == "sketch" { s.answer_sketch(m.bytes("sketch")?)?; return }
         let theirs = m.bytes("summary")?
         // One that counts goes on: what this says is what comes in any case.
         if !s.flow.fetch.on() { s.flow.fetch = app.fetching.begin(s.open.stored.log, theirs)?; if s.flow.fetch.on() { s.version_up() } }
@@ -816,9 +899,13 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
     }
     else if t == "delta" {
         let d = m.bytes("delta")?
+        s.flow.sync_until = s.now + 30
         let all_told = s.flow.told == s.log_version()
         let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(s.open.stored.log, s.open.stored.vault, d, mut out))?
-        if s.flow.fetch.on() { s.flow.fetch.step(s.open.stored.log)?; s.version_up() }
+        s.flow.sketches.moved = s.now
+        if m.has("n") && !s.flow.fetch.on() { s.flow.fetch = app.fetching.counted(m.num("n")?) }
+        if s.flow.fetch.on() { if s.flow.fetch.counted { s.flow.fetch.part(d)? } else { s.flow.fetch.step(s.open.stored.log)? }; s.version_up() }
+        if !s.flow.fetch.on() { s.flow.sync_until = 0 }
         // What came is the other side's own: it is not told of it, unless a change here waits to be told.
         if all_told { s.flow.told = s.log_version() }
         // Settings shows it as this device's last sync.
@@ -833,4 +920,233 @@ pub fn App.shown_code(s: App) -> str {
     if !s.flow.qr.is_empty() { return s.flow.qr.clone() }
     for c in [s.sharing.setup.code(), s.sharing.adding.code(), s.sharing.renaming.code(), s.sharing.share.code(), s.system.export.qr()] { if !c.is_empty() { return c.clone() } }
     ""
+}
+
+// Unlocked links can have identical logs and still lack the files named by
+// those logs (after pairing, for example). Advertise only this vault's files
+// and only on an authenticated link to a current roster device.
+const FILE_BLOCK: u64 = 16384
+const FILE_WINDOW: u64 = 16
+const FILE_LIMIT: u64 = (1 << 24) + 4096
+
+struct LinkedFiles {
+    enabled: bool = false
+    listed: bool = false
+    checked: u64 = 0
+    local: Vec<str> = []
+    remote: Vec<str> = []
+    outgoing: str = ""
+    sent_bytes: u64 = 0
+    sent_size: u64 = 0
+    sent_at: u64 = 0
+    incoming_size: u64 = 0
+    wanted: str = ""
+    seq: u64 = 0
+    partial: Vec<u8> = []
+    progress: u64 = 0
+    retry: u64 = 0
+}
+
+fn LinkedFiles.reset(mut f: LinkedFiles, retry: u64) {
+    f.incoming_size = 0
+    f.wanted = ""
+    f.seq = 0
+    f.partial = []
+    f.retry = retry
+}
+
+fn App.file_request(mut s: App) needs { app.link.Link } fails { app.call.Fault } {
+    let m = app.link.message("blob_want")
+    m.text("id", s.flow.files.wanted)
+    m.num("seq", s.flow.files.seq)
+    s.flow.ch.send(move m)?
+    s.flow.files.progress = s.now
+}
+
+// One outstanding window per link. Recheck on a long-lived link too, since
+// the log and file store can finish independently, in either order.
+fn App.file_turn(mut s: App) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    if !s.flow.files.enabled || !s.is_own_device() { return }
+    if !s.flow.files.wanted.is_empty() && s.now >= s.flow.files.progress + 30 {
+        s.flow.files.reset(s.now + 2)
+    }
+    if !s.flow.files.listed || s.now >= s.flow.files.checked + 5 {
+        let here = app.device.Disk.names("blobs")
+        let have: Vec<str> = []
+        for id in s.open.contents.blobs {
+            if here.contains(id) && app.blobs.is_id(id) { have.push(id.clone()) }
+        }
+        if !s.flow.files.listed || have != s.flow.files.local {
+            let m = app.link.message("blob_have")
+            m.raw("ids", app.link.texts_json(have))
+            s.flow.ch.send(move m)?
+            s.flow.files.local = move have
+        }
+        s.flow.files.listed = true
+        s.flow.files.checked = s.now
+    }
+    if !s.flow.files.wanted.is_empty() || s.now < s.flow.files.retry { return }
+    for id in s.open.contents.blobs {
+        if !s.flow.files.local.contains(id) && s.flow.files.remote.contains(id) && app.blobs.is_id(id) {
+            s.flow.files.wanted = id.clone()
+            s.version_up()
+            break
+        }
+    }
+    if !s.flow.files.wanted.is_empty() { s.file_request()? }
+}
+
+// Never use a peer-supplied name for a file outside the current vault.
+// Small frames fit the relay too. Wait for the receiver before sending more.
+fn App.file_window(mut s: App, id: str, seq: u64) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    if !app.blobs.is_id(id) || seq > FILE_LIMIT / FILE_BLOCK || seq % FILE_WINDOW != 0 { return }
+    let b = if s.open.contents.blobs.contains(id) { app.blobs.read(id) ?? [] } else { [] }
+    let at = seq * FILE_BLOCK
+    if at >= b.len() || b.len() > FILE_LIMIT {
+        let m = app.link.message("blob_none")
+        m.text("id", id)
+        s.flow.ch.send(move m)?
+        return
+    }
+    for i in 0..FILE_WINDOW {
+        let to = std.num.min(at + FILE_BLOCK, b.len())
+        let m = app.link.message("blob")
+        m.num("size", b.len())
+        m.text("id", id)
+        m.num("seq", seq + i)
+        if to == b.len() { m.yes("last") }
+        m.bytes("data", b[at..to])
+        s.flow.ch.send(move m)?
+        if i == 0 {
+            s.flow.files.outgoing = id.clone()
+            s.flow.files.sent_at = s.now
+            s.flow.files.sent_size = b.len()
+            // Only earlier windows have been acknowledged by the receiver.
+            s.flow.files.sent_bytes = at
+            s.version_up()
+        }
+        if to == b.len() { break }
+        at = to
+    }
+}
+
+// With a released device ("Blobs over the link", docs/APP-PROTOCOL.md): it sends no `files_v1` and no `blob_have`,
+// and asks for ids, several at once. Each is asked for once on a link and answered whole, a piece in a turn.
+struct OldFiles { on: bool = false, came: app.auto.Pieces = app.auto.Pieces.new(), going: Vec<(str, u64, u64)> = [], looked: Option<u64> = .None }
+
+fn App.files_as_released(mut s: App) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    if !s.flow.old_files.on || s.flow.files.enabled || !s.open.there() || s.flow.fetch.on() { return }
+    let own = s.is_own_device()
+    if own && s.flow.old_files.looked != .Some(s.open.version) {
+        s.flow.old_files.looked = .Some(s.open.version)
+        s.flow.old_files.came.want(mut s.flow.ch, app.auto.missing(s))?
+    }
+    if !s.flow.old_files.going.is_empty() {
+        let id = s.flow.old_files.going[0].0.clone()
+        let _ = app.auto.send_piece(mut s.flow.ch, mut s.flow.old_files.going, own && s.open.contents.blobs.contains(id))?
+        s.flow.sync_until = s.now + 30
+    }
+}
+
+fn App.old_file_message(mut s: App, m: app.link.In) needs { app.device.Disk } {
+    if m.t() == "blob_want" { for id in m.texts("ids") { if s.flow.old_files.going.len() < 4096 { s.flow.old_files.going.push((id.clone(), 0, 0)) } }; return }
+    if m.t() == "blob_have" || !s.is_own_device() { return }
+    s.flow.sync_until = s.now + 30
+    let .Some(f) = s.flow.old_files.came.came(m) else { return }
+    if !s.open.contents.blobs.contains(f.0) || !app.device.Disk.write("blobs/${f.0}", f.1) || app.blobs.read(f.0) != .Some(f.1.clone()) { return }
+    s.version_up()
+    app.items.blob_came(mut s, f.0)
+}
+
+fn App.file_message(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    if !s.flow.files.enabled { s.old_file_message(m); return }
+    if !s.is_own_device() { return }
+    if m.t() == "blob_have" {
+        s.flow.files.remote = m.texts("ids")
+        if !s.flow.fetch.on() { s.flow.sync_until = 0 }
+        if s.flow.files.remote.contains(s.flow.files.outgoing) { s.flow.files.outgoing = "" }
+        s.version_up()
+        s.file_turn()?
+        return
+    }
+    let id = m.maybe("id") ?? ""
+    if m.t() == "blob_want" { s.file_window(id, m.num("seq")?)?; return }
+    if id.is_empty() || id != s.flow.files.wanted { return }
+    if m.t() == "blob_none" || !s.open.contents.blobs.contains(id) || m.num("seq")? != s.flow.files.seq {
+        s.flow.files.reset(s.now + 5)
+        return
+    }
+    let piece = m.bytes("data")?
+    let last = m.yes("last")
+    if piece.is_empty() || piece.len() > FILE_BLOCK || (!last && piece.len() != FILE_BLOCK) ||
+        s.flow.files.partial.len() + piece.len() > FILE_LIMIT {
+        s.flow.files.reset(s.now + 5)
+        return
+    }
+    // Optional display hint only. Never allocate or accept a file by this length.
+    if s.flow.files.seq == 0 && m.has("size") {
+        let size = m.num("size")?
+        if size <= FILE_LIMIT { s.flow.files.incoming_size = size }
+    }
+    s.flow.files.partial.push_bytes(piece)
+    if s.flow.files.seq % 4 == 0 { s.version_up() }
+    s.flow.files.seq += 1
+    s.flow.files.progress = s.now
+    if !last {
+        if s.flow.files.seq % FILE_WINDOW == 0 { s.file_request()? }
+        return
+    }
+    let data = std.mem.replace(mut s.flow.files.partial, [])
+    s.flow.files.reset(s.now + 5)
+    if std.enc.hex_str(std.crypto.sha256(data)) != id { return }
+    if !app.device.Disk.write("blobs/$id", data) { return }
+    let .Some(saved) = app.blobs.read(id) else { return }
+    if saved != data { return }
+    s.flow.files.retry = 0
+    s.flow.files.listed = false
+    s.version_up()
+    app.items.blob_came(mut s, id)
+    s.file_turn()?
+}
+
+// A short lease covers the summary exchange and in-flight windows, never
+// pings. The shell owns visibility. The vault lock policy is unchanged.
+fn Flow.receiving(f: Flow, now: u64) -> bool {
+    f.turn == .Linked && !f.files.wanted.is_empty() && now < f.files.progress + 30
+}
+fn Flow.sending(f: Flow, now: u64) -> bool {
+    f.turn == .Linked && !f.files.outgoing.is_empty() && now < f.files.sent_at + 30
+}
+fn Flow.transferring(f: Flow, now: u64) -> bool {
+    f.turn == .Linked && (now < f.sync_until || f.receiving(now) || f.sending(now))
+}
+fn App.transferring(s: App) -> bool {
+    if app.auto.moving_files(s) { return true }
+    if !s.open.there() { return false }
+    if s.flow.transferring(s.now) { return true }
+    for f in s.sharing.links { if f.transferring(s.now) { return true } }
+    false
+}
+
+pub struct FileProgress { peer: u8, receiving: bool, done: u64, total: u64, fraction: f32 }
+fn Flow.file_progress(f: Flow, ids: [str], now: u64) -> Option<FileProgress> {
+    let incoming = f.receiving(now)
+    if ids.is_empty() || (!incoming && !f.sending(now)) { return .None }
+    let done: u64 = 0
+    for id in ids {
+        if (incoming && f.files.local.contains(id)) || (!incoming && f.files.remote.contains(id)) { done += 1 }
+    }
+    let bytes = if incoming { f.files.partial.len() } else { f.files.sent_bytes }
+    let size = if incoming { f.files.incoming_size } else { f.files.sent_size }
+    let part = if size == 0 || bytes >= size { 0.0 } else { bytes.to_f32() / size.to_f32() }
+    .Some(FileProgress { peer: f.peer, receiving: incoming, done, total: ids.len(), fraction: (done.to_f32() + part) / ids.len().to_f32() })
+}
+fn App.file_progress(s: App) -> Option<FileProgress> {
+    if app.auto.file_progress(s) is .Some(p) { return .Some(p) }
+    if !s.open.there() { return .None }
+    if s.flow.file_progress(s.open.contents.blobs, s.now) is .Some(p) { return .Some(p) }
+    for f in s.sharing.links {
+        if f.file_progress(s.open.contents.blobs, s.now) is .Some(p) { return .Some(p) }
+    }
+    .None
 }

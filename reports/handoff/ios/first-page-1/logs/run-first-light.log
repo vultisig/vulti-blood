@@ -1,0 +1,69 @@
+org.vulti.blood: 31390
+drive: press Got it: done
+drive: press Add vault: done
+drive: press This device, a picture key and a QR code. Use the code or the key each time you open the vault: done
+drive: press Continue: done
+drive: press Vault name: done
+drive: type: done
+drive: press Vault name again: done
+drive: type: done
+drive: press Create vault: done
+drive: until Passphrase: done
+drive: press Passphrase: done
+drive: type: done
+drive: press Repeat passphrase: done
+drive: type: done
+drive: press Make code: done
+drive: until Next: done
+drive: press Save to Files: done
+drive: wait 500: done
+drive: press Next: done
+drive: picture: done
+drive: until Check key: done
+drive: press Save to Files: done
+drive: until Create vault: done
+drive: press Create vault: done
+drive: until Add a second device: done
+drive: press Not now: done
+drive: until Filling in browsers: done
+drive: press Got it: done
+drive: until Lock: done
+drive: press Add: done
+drive: press Login: done
+drive: press Site: done
+drive: type: done
+drive: press Username: done
+drive: type: done
+drive: press Password: done
+drive: type: done
+drive: press Save: done
+drive: until amber.example, lamp: done
+drive:   room 402 by 874 in a window of 402 by 874, at 3x; inside 0 62 0 34 (left top right bottom)
+drive:   20 62 44 44 "Lock" button
+drive:   76 74 36 20 "Vulti"
+drive:   262 62 60 44 "Sort" button
+drive:   322 62 60 44 "Settings" button
+drive:   40 162 56 44 "phone one" button
+drive:   97 162 55 44 "shared" button
+drive:   153 162 55 44 "decoy" button
+drive:   214 162 44 44 "Help: Your vault" button
+drive:   272 162 45 44 "Passwords" button
+drive:   318 162 44 44 "Files" button
+drive:   58 261 314 41 "No backup yet. Your keys don't hold your passwords; a backup does."
+drive:   30 312 85 24 "Back up" button
+drive:   131 312 87 24 "Not now" button
+drive:   20 347 362 52 "Password health" button
+drive:   77 431 56 20 "Recent"
+drive:   20 464 362 64 "amber.example, lamp" button
+drive:   40 561 12 20 "A"
+drive:   20 594 362 64 "amber.example, lamp" button
+drive:   326 648 56 56 "Add" button
+drive:   8 732 44 44 "Inbox" button
+drive:   106 746 132 16 "Opened with your key"
+drive:   246 746 67 16 "Add device" button
+drive:   67 778 297 44 "Search"
+drive:   163 826 77 14 "software key"
+drive: tree: done
+drive: out away: done
+drive: until Unlock: done
+drive: end

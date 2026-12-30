@@ -1,3 +1,31 @@
 # target|file in the package|edit (sed): as ../broken.txt
 browser|app/d_browser.blood|s/if c == '"' || c == '\\\\' { o.b.push_byte/if c == '"' { o.b.push_byte/
 browser|app/d_browser.blood|s/"agent-fill" => if from_browser {/"agent-fill" => if host.len() == 7 || from_browser {/
+places|app/places.blood|s/ || part == ".." / /
+places|app/places.blood|s/for n in IN_GROUP { if n == rest { return .None } }//
+slottext|app/stored.blood|s/if id == 0 || id > 255 { fail bad() }/if id == 0 { fail bad() }/
+message|app/link.blood|s/std.json.push_str(mut b, m.fields\[i\].0)/b.push_byte('"'); b.push_str(m.fields[i].0); b.push_byte('"')/
+message|app/link.blood|s/while at < t.len() \&\& n < 64 {/while n < 64 {/
+backupid|app/backup.blood|s/if rest > file.len() - start { fail other(NOT_BACKUP) }//
+notetext|app/note_text.blood|s/fn skip(t: \[u16\], i: u64, to: u64) -> u64 { let k = i; while k < to \&\& /fn skip(t: [u16], i: u64, to: u64) -> u64 { let k = i; while k <= to \&\& /
+wrist|app/watch_wrist.blood|s/if n > plain.len() - 4 { fail no("frame") }//
+wrist|app/watch_wrist.blood|s/    for k in p.known { mac.wire.put_bytes(mut who, k.pin) }/    who.zeroize(); who = std.bytes.Bytes.new(); who.push_byte(0)/;s/if std.bytes.eq(k.pin, pin) { who = /if true { who = /
+wrist|app/watch_wrist.blood|s/    if body.len() < 4 { return }//
+wrist|app/watch_wrist.blood|s/p.connect_at = 0; p.connect(now)/p.connect(now)/
+wrist|app/watch_wrist.blood|s/        if p.adding.is_empty() { return }\n        if p.adding\[0\].step != .Part { return }//;s/(.Saved, "cosign_saved")/(_, "cosign_saved")/
+helper|app/watch_helper.blood|s/proof, mut out))? != 1 { fail no("co-signer proof") }/proof, mut out))? > 1 { fail no("co-signer proof") }/
+helper|app/watch_helper.blood|s/^    b.push_bytes(pin)$//
+helper|app/watch_helper.blood|s/|| !std.bytes.eq(e.pin, h.pin) { fail/{ fail/
+pieces|app/link.blood|s/|| (at != 0 \&\& total != c.expected) { fail/ { fail/
+pieces|app/link.blood|s/if b.len() != std.num.min(PIECE, total - at) { fail/if b.len() > std.num.min(PIECE, total - at) { fail/
+pieces|app/link.blood|s/        } else if c.expected != 0 { fail bad("incomplete message") }/        }/
+browser|app/d_browser.blood|s/if !mark.is_empty() { o.text("mark", mark) }/if !mark.is_empty() { o.name("mark"); o.raw("\\"$mark\\"") }/
+fileparts|app/parts.blood|s/app.beside.number(m, "seq") != c.next || //
+fileparts|app/parts.blood|s/if std.enc.hex_str(std.crypto.sha256(c.data)) != id { return .None }//
+fileparts|app/parts.blood|s/if x.id == id { move x } else { let _ = p.awaited.remove(x.id); Coming/if x.id == id { move x } else { Coming/
+addresses|app/addresses.blood|s/if t.0 != me { b.put/if true { b.put/
+addresses|app/addresses.blood|s/if p.0 <= 3 \&\& is_address/if is_address/
+addresses|app/addresses.blood|s/if r.0 == t.0 \&\& r.0 != s.device { all.put/if r.0 != s.device { all.put/
+kept|app/sshlist.blood|s/std.json.push_str(mut b, all\[i\].mark)/b.push_str("\\"${all[i].mark}\\"")/
+kept|app/listed.blood|s/list_put(mut b, ",\\"label\\":", logins\[i\].label)/list_put(mut b, ",\\"label\\":", logins[i].site)/
+kept|app/saves.blood|s/if is_hash(l) { all.push/if !l.is_empty() { all.push/
