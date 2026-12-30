@@ -122,7 +122,7 @@ export async function firefox(bin, dir, add, home, on, show) {
     "Page.createIsolatedWorld": async (p) => ({ executionContextId: Number(p.frameId) + 1 }),
     "Runtime.evaluate": async (p, t) => { try { return { result: { value: await inside(t, { what: "eval", frame: (p.contextId || 1) - 1, expression: p.expression }) } }; } catch (e) { return { exceptionDetails: { text: e.message } }; } },
     "Input.dispatchMouseEvent": (p, t) => inside(t, { what: "mouse", type: p.type, x: p.x, y: p.y }),
-    "Input.insertText": (p, t) => inside(t, { what: "text", text: p.text }),
+    "Input.insertText": async (p, t) => { await new Promise((r) => setTimeout(r, Number(process.env.VB_THINK || 0))); return inside(t, { what: "text", text: p.text }); },
     "Input.dispatchKeyEvent": async (p, t) => { if (p.type === "rawKeyDown") await inside(t, { what: "enter" }); },
   };
   const cdp = { send: async (name, p = {}, t) => { if (!on_[name]) throw new Error(`${name}: not in firefox.mjs`); return (await on_[name](p, t)) ?? {}; }, close: () => m.s.destroy() };

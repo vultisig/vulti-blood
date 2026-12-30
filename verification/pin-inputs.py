@@ -27,6 +27,8 @@ if sys.argv[1:2] == ['--since']:
             if a in text:
                 f.write_text(text.replace(a, b)); print('bundle pin', f.relative_to(top), '<-', name)
 for new in sys.argv[1:]:
+    if new.startswith('-') or not (top/new).is_file():
+        sys.exit(f'{new}: not a file from the repository\'s root. Usage: pin-inputs.py [--since <commit>] [new file ...]')
     manifest.setdefault(new if new.startswith('verification/') else 'checkout/' + new, '')
 def file_of(p):
     if p.startswith('verification/'): return top / p

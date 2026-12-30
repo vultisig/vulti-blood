@@ -7,16 +7,16 @@
 BLOOD=0.0.27
 BLOOD_REPO=https://github.com/vultisig/blood
 # vulti/all-0.0.27: compiler and std
-BLOOD_COMPILER=abfcd1d6072d1f942ba0868fc9e87fe82be02527
+BLOOD_COMPILER=0dda65b329878f505922c087e0cc1ca4cb9c0161
 # vulti/targets-0.0.27: iOS, watchOS, Android armv7 and x86-64, Windows, wasm. Not on the remote yet.
 BLOOD_TARGETS=
 # vulti/ui-0.0.27: the toolkit, one for every platform
-BLOOD_UI=c37e8d0acebd9c3599dc56013e8376fe23a4151d
+BLOOD_UI=2579547b59aae8aa497e64111da0df1e452a9729
 # upstream's release that builds the compiler (reports/fork/move-0.0.27/compiler.md)
 BLOOD_SEED_URL=https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
 BLOOD_SEED_SHA256=cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a
 # the compiler that comes out, Linux x86-64 (the same bytes wherever it is built)
-BLOOD_COMPILER_SHA256=ac131dc785dd3676c907c3597297b7383aa8f086d9dbef1becd260f29cffbaf4
+BLOOD_COMPILER_SHA256=eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f
 
 # The released app's repository: the translators' words and the browser extension's source come from it.
 VULTI_REPO=https://github.com/vultisig/vulti
