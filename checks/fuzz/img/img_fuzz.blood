@@ -79,3 +79,7 @@ pub fn fz_board(d: [u8]) -> i32 {
     }
     1
 }
+
+/// Made smaller while it is read (reduce_door.blood), of any bytes and of a PNG whose checksums are right. LARGE.
+@export("fz_rows")
+pub fn fz_rows(d: [u8]) -> i32 { let r = image.fuzz_reduced(d); if r != 1 { r } else { image.fuzz_large(d) } }
