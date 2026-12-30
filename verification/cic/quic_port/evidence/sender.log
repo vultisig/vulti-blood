@@ -1,0 +1,12 @@
+K2 direct-lib [pCIC]: 2 target(s), 461 linked fn(s) (admit=2404ms select=11ms inspect=727ms link=139ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (5 goal(s), 0 lemma(s), 0 theorem(s), 0 loop(s))
+PROVED vproof.ready [pCIC total]: goals=69/69 paths=43 traps=0 safety=25 steps=456586 taint=public time=12178241us
+PROVED vproof.packet_number_len [pCIC total]: goals=22/22 paths=12 traps=0 safety=10 steps=628707 taint=public time=2978441us
+MODULAR_CLOSURE ok (1 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=93 spec_consts=6 contract_consts=93 axioms=[Classical.choice, Quot.sound, propext] time=9ms
+VC_LOCK root=aaf7aca965651db5adec7fdab7ebf8ced5e7f43037b26e5c06fb1c76d1ba0040 receipts=91 theorems=0 prove_total=19004ms
+SPEC_LOCK root=5d3584b1860d4e7d967c4999e858cd1a9ee21b63871665e095ec6058027427a1 spec_consts=6
+  wrote spec lock -> sender.spec.lock
+  wrote .bproof (1557238 B) -> sender.bproof

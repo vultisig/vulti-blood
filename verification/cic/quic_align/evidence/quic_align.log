@@ -1,0 +1,15 @@
+K2 direct-lib [pCIC]: 4 target(s), 463 linked fn(s) (admit=2599ms select=9ms inspect=569ms link=133ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (4 goal(s), 2 lemma(s), 0 theorem(s), 0 loop(s))
+LEMMA vproof.select_bit: steps=1221 axioms=0
+LEMMA vproof.select_high: steps=7899 axioms=2
+PROVED vproof.near16 [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=82956 taint=public time=416534us
+PROVED vproof.near24 [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=84178 taint=public time=451543us
+PROVED vproof.near32 [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=82957 taint=public time=411981us
+PROVED vproof.near8 [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=82956 taint=public time=420730us
+BOUNDARY ok=true headlines=8 spec_consts=12 contract_consts=8 axioms=[Classical.choice, Quot.sound, propext] time=8ms
+VC_LOCK root=8cd4fc541e57697c74747c5fea141bc51efef733fa4332293324b6cbf3c2f9df receipts=6 theorems=0 prove_total=6366ms
+SPEC_LOCK root=71d44aeec7eff67ad87c96569a8ff8137bfb9c9919d705d4b86c864a48147c6e spec_consts=12
+  wrote spec lock -> quic_align.spec.lock
+  wrote .bproof (1477407 B) -> quic_align.bproof

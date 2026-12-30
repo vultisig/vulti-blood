@@ -48,7 +48,7 @@ tests when the selected toolkit lacks it. Existing implementations remain
 unchanged. The legacy toolkit still uses the [editor navigation
 backport](../../../blood/ui_app/field-tabs.patch) from cf3bd4f7.
 
-[Blood 0.0.25 results](ui25.log) cover 104 passing tests in one run,
+[Blood 0.0.25 results](ui25.log) cover 106 passing tests in one run,
 including three phone layout tests. The sweep covered 123 screens with
 zero reported faults.
 

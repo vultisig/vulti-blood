@@ -57,3 +57,9 @@ The old source under these assumptions allowed a single unavailable read to repl
 * Production `Disk.checked_read` and `checked_remove` default to failure. The folder backend distinguishes the filesystem's missing-file result from other errors. Forwarders carry the result through the worker and disk layers. These methods are simulated in the fixtures. Neither their OS behavior nor the worker protocol is covered by the pCIC proofs.
 
 Removal can make partial progress before a later error. Nothing here proves rollback, secure erasure, crash durability of main metadata, success of auxiliary cleanup or the absence of concurrent re-creation. The separate decoy `remove_all` path still uses best-effort listing and post-checks and is outside these tests. The save guard covers the read in `newer_in_slot` only. Other writes, mark reuse, lifetime of stale objects and recovery from stale backups are outside this result.
+
+## Disk adapters
+
+The [review](../../../reports/review-2026-12-30/verification.md) found that Android Lent, Mac AutoFill Files, web Disks and the Bad disk used by the walk tests inherited the I/O-error defaults of checked_read and checked_remove. Each now forwards both operations. The walk disk still rejects removal in its simulated dead state.
+
+Run `python3 -B verification/cic/storage/adapters.py --before` to extract the defaults used at 83943d23 and reproduce the [refused healthy save](evidence/adapters-before.log) in each case. Run without the flag for [six cases per adapter](evidence/adapters.log). Both runs use current save control flow. The harness extracts only the checked methods, substitutes the deterministic memory provider for the platform disk and exercises the walk disk in its live state. The other operations come from the fixture. This establishes behavior under the synthetic faults above. Platform integration and dead-process execution remain outside this test.

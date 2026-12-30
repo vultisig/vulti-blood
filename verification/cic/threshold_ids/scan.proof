@@ -1,0 +1,197 @@
+
+theorem vproof.insert :
+    (forall w : Nat, forall a : Nat, forall x : Nat,
+      (Iff ((Nat.testBit (Bool.rec.{1} (fun b : Bool => Nat) w (Nat.lor w (Nat.pow 2 (Nat.mod a 64)))
+         (Nat.beq (Nat.div a 64) (Nat.div x 64))) (Nat.mod x 64)) = Bool.false)
+         (((Nat.testBit w (Nat.mod x 64)) = Bool.false) && (Not (a = x))))) := {
+    intro w a x;
+    rw [(Proofs.vproof.write w a x)];
+    split {
+        intro empty;
+        split {
+            cases old : (Nat.testBit w (Nat.mod x 64)) {
+                true => { rw [old] at empty; rw [old]; exact empty },
+                false => { exact old }
+            };
+            intro eq;
+            have same : ((Nat.beq a x) = Bool.true) := { omega };
+            rw [same] at empty;
+            cases old : (Nat.testBit w (Nat.mod x 64)) {
+                true => { rw [old] at empty; contradiction },
+                false => { rw [old] at empty; contradiction }
+            }
+        };
+        intro both;
+        cases both { intro old ne => { rw [old, (Blood.Arith.nat_beq_false_of_ne a x ne)]; rfl } }
+    }
+}
+
+theorem vproof.free :
+    (forall ids : (forall i : Nat, Nat), forall x : Nat, forall n : Nat,
+        (Iff ((Nat.testBit (Nat.rec.{1} (fun i : Nat => Nat) (Bool.rec.{1} (fun b : Bool => Nat) 0 (Nat.lor 0 (Nat.pow 2 (Nat.mod 0 64)))
+         (Nat.beq (Nat.div 0 64) (Nat.div x 64)))
+            (fun index : Nat => fun acc : Nat => (Bool.rec.{1} (fun b : Bool => Nat) acc (Nat.lor acc (Nat.pow 2 (Nat.mod (ids index) 64)))
+         (Nat.beq (Nat.div (ids index) 64) (Nat.div x 64)))) n) (Nat.mod x 64)) = Bool.false) ((Not (0 = x)) && (forall earlierIndex : Nat, (Nat.lt earlierIndex n) -> (Not ((ids earlierIndex) = x)))))) := {
+    intro ids x n;
+    induction n {
+        zero => {
+            have init : (Iff ((Nat.testBit (Bool.rec.{1} (fun b : Bool => Nat) 0 (Nat.lor 0 (Nat.pow 2 (Nat.mod 0 64)))
+         (Nat.beq (Nat.div 0 64) (Nat.div x 64))) (Nat.mod x 64)) = Bool.false)
+              (((Nat.testBit 0 (Nat.mod x 64)) = Bool.false) && (Not (0 = x)))) := { exact (Proofs.vproof.insert 0 0 x) };
+            cases init { intro forward back => split {
+                intro start;
+                have old : (((Nat.testBit 0 (Nat.mod x 64)) = Bool.false) && (Not (0 = x))) := { exact (forward start) };
+                cases old { intro no valid => split { exact valid; intro i lt; omega } };
+                intro ok;
+                cases ok { intro valid none => {
+                    have both : (((Nat.testBit 0 (Nat.mod x 64)) = Bool.false) && (Not (0 = x))) := {
+                        split { exact (Nat.zero_testBit (Nat.mod x 64)); exact valid }
+                    };
+                    exact (back both)
+                } }
+            } }
+        },
+        succ k ih => {
+            have step : (Iff ((Nat.testBit (Nat.rec.{1} (fun i : Nat => Nat) (Bool.rec.{1} (fun b : Bool => Nat) 0 (Nat.lor 0 (Nat.pow 2 (Nat.mod 0 64)))
+         (Nat.beq (Nat.div 0 64) (Nat.div x 64)))
+            (fun index : Nat => fun acc : Nat => (Bool.rec.{1} (fun b : Bool => Nat) acc (Nat.lor acc (Nat.pow 2 (Nat.mod (ids index) 64)))
+         (Nat.beq (Nat.div (ids index) 64) (Nat.div x 64)))) (Nat.succ k)) (Nat.mod x 64)) = Bool.false)
+              (((Nat.testBit (Nat.rec.{1} (fun i : Nat => Nat) (Bool.rec.{1} (fun b : Bool => Nat) 0 (Nat.lor 0 (Nat.pow 2 (Nat.mod 0 64)))
+         (Nat.beq (Nat.div 0 64) (Nat.div x 64)))
+            (fun index : Nat => fun acc : Nat => (Bool.rec.{1} (fun b : Bool => Nat) acc (Nat.lor acc (Nat.pow 2 (Nat.mod (ids index) 64)))
+         (Nat.beq (Nat.div (ids index) 64) (Nat.div x 64)))) k) (Nat.mod x 64)) = Bool.false) && (Not ((ids k) = x)))) := {
+                exact (Proofs.vproof.insert (Nat.rec.{1} (fun i : Nat => Nat) (Bool.rec.{1} (fun b : Bool => Nat) 0 (Nat.lor 0 (Nat.pow 2 (Nat.mod 0 64)))
+         (Nat.beq (Nat.div 0 64) (Nat.div x 64)))
+            (fun index : Nat => fun acc : Nat => (Bool.rec.{1} (fun b : Bool => Nat) acc (Nat.lor acc (Nat.pow 2 (Nat.mod (ids index) 64)))
+         (Nat.beq (Nat.div (ids index) 64) (Nat.div x 64)))) k) (ids k) x)
+            };
+            cases step { intro take give => cases ih { intro old prev => split {
+                intro yes;
+                have both : (((Nat.testBit (Nat.rec.{1} (fun i : Nat => Nat) (Bool.rec.{1} (fun b : Bool => Nat) 0 (Nat.lor 0 (Nat.pow 2 (Nat.mod 0 64)))
+         (Nat.beq (Nat.div 0 64) (Nat.div x 64)))
+            (fun index : Nat => fun acc : Nat => (Bool.rec.{1} (fun b : Bool => Nat) acc (Nat.lor acc (Nat.pow 2 (Nat.mod (ids index) 64)))
+         (Nat.beq (Nat.div (ids index) 64) (Nat.div x 64)))) k) (Nat.mod x 64)) = Bool.false) && (Not ((ids k) = x))) := { exact (take yes) };
+                cases both { intro earlier last => {
+                    have ok : ((Not (0 = x)) && (forall earlierIndex : Nat, (Nat.lt earlierIndex k) -> (Not ((ids earlierIndex) = x)))) := { exact (old earlier) };
+                    cases ok { intro valid none => split {
+                        exact valid;
+                        intro i lt;
+                        cases test : (Nat.beq i k) {
+                            true => { have eq : (i = k) := { omega }; rw [eq]; exact last },
+                            false => {
+                                have ord : ((Nat.lt i k) || (Nat.lt k i)) := { exact (Blood.Arith.nat_of_beq_false_or i k test) };
+                                have small : (Nat.lt i k) := { cases ord { inl l => exact l, inr r => omega } };
+                                exact (none i small)
+                            }
+                        }
+                    } }
+                } };
+                intro good;
+                cases good { intro valid none => {
+                    have oldgood : ((Not (0 = x)) && (forall earlierIndex : Nat, (Nat.lt earlierIndex k) -> (Not ((ids earlierIndex) = x)))) := {
+                        split { exact valid; intro i lt; have bound : (Nat.lt i (Nat.succ k)) := { omega }; exact (none i bound) }
+                    };
+                    have last : (Nat.lt k (Nat.succ k)) := { omega };
+                    have both : (((Nat.testBit (Nat.rec.{1} (fun i : Nat => Nat) (Bool.rec.{1} (fun b : Bool => Nat) 0 (Nat.lor 0 (Nat.pow 2 (Nat.mod 0 64)))
+         (Nat.beq (Nat.div 0 64) (Nat.div x 64)))
+            (fun index : Nat => fun acc : Nat => (Bool.rec.{1} (fun b : Bool => Nat) acc (Nat.lor acc (Nat.pow 2 (Nat.mod (ids index) 64)))
+         (Nat.beq (Nat.div (ids index) 64) (Nat.div x 64)))) k) (Nat.mod x 64)) = Bool.false) && (Not ((ids k) = x))) := {
+                        split { exact (prev oldgood); exact (none k last) }
+                    };
+                    exact (give both)
+                } }
+            } } }
+        }
+    }
+}
+
+theorem vproof.fresh :
+    (forall ids : (forall i : Nat, Nat), forall i : Nat,
+       (Iff ((Nat.land (Nat.rec.{1} (fun i : Nat => Nat) (Bool.rec.{1} (fun b : Bool => Nat) 0 (Nat.lor 0 (Nat.pow 2 (Nat.mod 0 64)))
+         (Nat.beq (Nat.div 0 64) (Nat.div (ids i) 64)))
+            (fun index : Nat => fun acc : Nat => (Bool.rec.{1} (fun b : Bool => Nat) acc (Nat.lor acc (Nat.pow 2 (Nat.mod (ids index) 64)))
+         (Nat.beq (Nat.div (ids index) 64) (Nat.div (ids i) 64)))) i) (Nat.pow 2 (Nat.mod (ids i) 64))) = 0) ((Not (0 = (ids i))) && (forall earlierIndex : Nat, (Nat.lt earlierIndex i) -> (Not ((ids earlierIndex) = (ids i))))))) := {
+    intro ids i;
+    have read : (Iff ((Nat.land (Nat.rec.{1} (fun i : Nat => Nat) (Bool.rec.{1} (fun b : Bool => Nat) 0 (Nat.lor 0 (Nat.pow 2 (Nat.mod 0 64)))
+         (Nat.beq (Nat.div 0 64) (Nat.div (ids i) 64)))
+            (fun index : Nat => fun acc : Nat => (Bool.rec.{1} (fun b : Bool => Nat) acc (Nat.lor acc (Nat.pow 2 (Nat.mod (ids index) 64)))
+         (Nat.beq (Nat.div (ids index) 64) (Nat.div (ids i) 64)))) i) (Nat.pow 2 (Nat.mod (ids i) 64))) = 0) ((Nat.testBit (Nat.rec.{1} (fun i : Nat => Nat) (Bool.rec.{1} (fun b : Bool => Nat) 0 (Nat.lor 0 (Nat.pow 2 (Nat.mod 0 64)))
+         (Nat.beq (Nat.div 0 64) (Nat.div (ids i) 64)))
+            (fun index : Nat => fun acc : Nat => (Bool.rec.{1} (fun b : Bool => Nat) acc (Nat.lor acc (Nat.pow 2 (Nat.mod (ids index) 64)))
+         (Nat.beq (Nat.div (ids index) 64) (Nat.div (ids i) 64)))) i) (Nat.mod (ids i) 64)) = Bool.false)) := {
+        exact (Proofs.vproof.read_clear (Nat.rec.{1} (fun i : Nat => Nat) (Bool.rec.{1} (fun b : Bool => Nat) 0 (Nat.lor 0 (Nat.pow 2 (Nat.mod 0 64)))
+         (Nat.beq (Nat.div 0 64) (Nat.div (ids i) 64)))
+            (fun index : Nat => fun acc : Nat => (Bool.rec.{1} (fun b : Bool => Nat) acc (Nat.lor acc (Nat.pow 2 (Nat.mod (ids index) 64)))
+         (Nat.beq (Nat.div (ids index) 64) (Nat.div (ids i) 64)))) i) (Nat.mod (ids i) 64))
+    };
+    have free : (Iff ((Nat.testBit (Nat.rec.{1} (fun i : Nat => Nat) (Bool.rec.{1} (fun b : Bool => Nat) 0 (Nat.lor 0 (Nat.pow 2 (Nat.mod 0 64)))
+         (Nat.beq (Nat.div 0 64) (Nat.div (ids i) 64)))
+            (fun index : Nat => fun acc : Nat => (Bool.rec.{1} (fun b : Bool => Nat) acc (Nat.lor acc (Nat.pow 2 (Nat.mod (ids index) 64)))
+         (Nat.beq (Nat.div (ids index) 64) (Nat.div (ids i) 64)))) i) (Nat.mod (ids i) 64)) = Bool.false) ((Not (0 = (ids i))) && (forall earlierIndex : Nat, (Nat.lt earlierIndex i) -> (Not ((ids earlierIndex) = (ids i)))))) := { exact (Proofs.vproof.free ids (ids i) i) };
+    cases read { intro rf rb => cases free { intro ff fb => split {
+        intro h; exact (ff (rf h));
+        intro h; exact (rb (fb h))
+    } } }
+}
+
+theorem vproof.equivalence :
+    (forall ids : (forall i : Nat, Nat), forall need : Nat, forall haveCount : Nat,
+     (Iff ((Nat.le need haveCount) && (forall i : Nat, (Nat.lt i need) -> ((Nat.land (Nat.rec.{1} (fun i : Nat => Nat) (Bool.rec.{1} (fun b : Bool => Nat) 0 (Nat.lor 0 (Nat.pow 2 (Nat.mod 0 64)))
+         (Nat.beq (Nat.div 0 64) (Nat.div (ids i) 64)))
+            (fun index : Nat => fun acc : Nat => (Bool.rec.{1} (fun b : Bool => Nat) acc (Nat.lor acc (Nat.pow 2 (Nat.mod (ids index) 64)))
+         (Nat.beq (Nat.div (ids index) 64) (Nat.div (ids i) 64)))) i) (Nat.pow 2 (Nat.mod (ids i) 64))) = 0)))
+          ((Nat.le need haveCount) && (forall j : Nat, (Nat.lt j need) ->
+      ((Not (0 = (ids j))) &&
+        (forall i : Nat, (Nat.lt j i) -> (Nat.lt i need) -> (Not ((ids j) = (ids i))))) )))) := {
+    intro ids need haveCount;
+    split {
+        intro blood;
+        cases blood { intro count each => split {
+            exact count;
+            intro j used;
+            have jstep : (Iff ((Nat.land (Nat.rec.{1} (fun i : Nat => Nat) (Bool.rec.{1} (fun b : Bool => Nat) 0 (Nat.lor 0 (Nat.pow 2 (Nat.mod 0 64)))
+         (Nat.beq (Nat.div 0 64) (Nat.div (ids j) 64)))
+            (fun index : Nat => fun acc : Nat => (Bool.rec.{1} (fun b : Bool => Nat) acc (Nat.lor acc (Nat.pow 2 (Nat.mod (ids index) 64)))
+         (Nat.beq (Nat.div (ids index) 64) (Nat.div (ids j) 64)))) j) (Nat.pow 2 (Nat.mod (ids j) 64))) = 0) ((Not (0 = (ids j))) && (forall earlierIndex : Nat, (Nat.lt earlierIndex j) -> (Not ((ids earlierIndex) = (ids j)))))) := { exact (Proofs.vproof.fresh ids j) };
+            cases jstep { intro valid backward => {
+                have fresh : ((Not (0 = (ids j))) && (forall earlierIndex : Nat, (Nat.lt earlierIndex j) -> (Not ((ids earlierIndex) = (ids j))))) := { exact (valid (each j used)) };
+                cases fresh { intro nz absent => split {
+                    exact nz;
+                    intro i earlier later;
+                    have istep : (Iff ((Nat.land (Nat.rec.{1} (fun i : Nat => Nat) (Bool.rec.{1} (fun b : Bool => Nat) 0 (Nat.lor 0 (Nat.pow 2 (Nat.mod 0 64)))
+         (Nat.beq (Nat.div 0 64) (Nat.div (ids i) 64)))
+            (fun index : Nat => fun acc : Nat => (Bool.rec.{1} (fun b : Bool => Nat) acc (Nat.lor acc (Nat.pow 2 (Nat.mod (ids index) 64)))
+         (Nat.beq (Nat.div (ids index) 64) (Nat.div (ids i) 64)))) i) (Nat.pow 2 (Nat.mod (ids i) 64))) = 0) ((Not (0 = (ids i))) && (forall earlierIndex : Nat, (Nat.lt earlierIndex i) -> (Not ((ids earlierIndex) = (ids i)))))) := { exact (Proofs.vproof.fresh ids i) };
+                    cases istep { intro forward rev => {
+                        have rest : ((Not (0 = (ids i))) && (forall earlierIndex : Nat, (Nat.lt earlierIndex i) -> (Not ((ids earlierIndex) = (ids i))))) := { exact (forward (each i later)) };
+                        cases rest { intro nonzero before => exact (before j earlier) }
+                    } }
+                } }
+            } }
+        } };
+        intro rust;
+        cases rust { intro count each => split {
+            exact count;
+            intro i used;
+            have istep : (Iff ((Nat.land (Nat.rec.{1} (fun i : Nat => Nat) (Bool.rec.{1} (fun b : Bool => Nat) 0 (Nat.lor 0 (Nat.pow 2 (Nat.mod 0 64)))
+         (Nat.beq (Nat.div 0 64) (Nat.div (ids i) 64)))
+            (fun index : Nat => fun acc : Nat => (Bool.rec.{1} (fun b : Bool => Nat) acc (Nat.lor acc (Nat.pow 2 (Nat.mod (ids index) 64)))
+         (Nat.beq (Nat.div (ids index) 64) (Nat.div (ids i) 64)))) i) (Nat.pow 2 (Nat.mod (ids i) 64))) = 0) ((Not (0 = (ids i))) && (forall earlierIndex : Nat, (Nat.lt earlierIndex i) -> (Not ((ids earlierIndex) = (ids i)))))) := { exact (Proofs.vproof.fresh ids i) };
+            cases istep { intro forward rev => {
+                have all : ((Not (0 = (ids i))) && (forall earlierIndex : Nat, (Nat.lt earlierIndex i) -> (Not ((ids earlierIndex) = (ids i))))) := {
+                    split {
+                        have current : ((Not (0 = (ids i))) &&
+                            (forall j : Nat, (Nat.lt i j) -> (Nat.lt j need) -> (Not ((ids i) = (ids j))))) := { exact (each i used) };
+                        cases current { intro nonzero tail => exact nonzero };
+                        intro j earlier;
+                        have usedj : (Nat.lt j need) := { omega };
+                        have old : ((Not (0 = (ids j))) &&
+                            (forall k : Nat, (Nat.lt j k) -> (Nat.lt k need) -> (Not ((ids j) = (ids k))))) := { exact (each j usedj) };
+                        cases old { intro nz tail => exact (tail i earlier used) }
+                    }
+                };
+                exact (rev all)
+            } }
+        } }
+    }
+}

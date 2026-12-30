@@ -1,0 +1,22 @@
+--- a/compiler/proof/cic/lower.blood
++++ b/compiler/proof/cic/lower.blood
+@@ -1061,2 +1061,19 @@
+                     let ds: Option<u8> = match m.types[dst_ty.to_u64()] { .Scalar { scalar } => sint_bits(scalar), _ => .None }
++                    // Crossing to Nat is exact only after the input is proved
++                    // nonnegative. Widening then preserves every source bit.
++                    if ss is .Some(sw) && du is .Some(dw) && dw > sw && kind is .IntExtendSigned {
++                        let zero = mk_int_lit(mut env, std.bigint.BigInt.zero()) catch { e => fail lk(e) }
++                        let ok = mk_nat_bin(mut env, "Int.le", zero, sv)?
++                        emit_ob(mut env, tc, mut obs, "unsigned_input_$seq", "nonnegative signed cast", binders.view_of(), ok, def, orig)?
++                        let ne = req_const(mut env, "Nat", [])?
++                        let ie = req_const(mut env, "Int", [])?
++                        let n = add_var(mut env, mut tc, mut binders, "unsigned_$seq", ne)?
++                        let of_nat = req_const(mut env, "Int.ofNat", [])?
++                        let lift = env.mk_app(of_nat, n) catch { e => fail lk(e) }
++                        let eq = mk_eq(mut env, proof.LEVEL_ONE, ie, lift, sv) catch { e => fail lk(e) }
++                        add_hyp(mut env, mut tc, mut binders, "unsigned_value_$seq", eq)?
++                        regs[dst.to_u64()] = .Some(n)
++                        seq += 1
++                        continue
++                    }
+                     if ss is .Some(sw) && ds is .Some(dw) {

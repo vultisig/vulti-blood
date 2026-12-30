@@ -414,3 +414,57 @@ test "what a program left half written is taken away at the next start; of a sav
         }
     }
 }
+
+// The two desks share Late, but each completion clears only its own debt.
+fn delayed_write(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, gate: std.sync.Shared<std.sync.Mutex<Gate>>, late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>, id: u64) -> bool needs { std.tasks.Tasks } {
+    let d = app.patient.Desk.new()
+    defer d.release()
+    let refused = false
+    provide { Stuck(files, gate) } {
+        scope {
+            let disk = fork { app.patient.serve(d, late) }
+            provide { app.patient.Asked(d, late) } {
+                d.begins(id, false)
+                refused = !app.device.Disk.write("delayed/$id", [7])
+            }
+            d.close()
+            std.tasks.Task.join_ok(move disk)
+        }
+    }
+    refused
+}
+
+test "two abandoned disk calls block new dispatch until both replies arrive" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let first = std.sync.Shared.new_mutex<Gate>(Gate { at: "delayed/" })
+    let second = std.sync.Shared.new_mutex<Gate>(Gate { at: "delayed/" })
+    defer std.sync.Shared.release_mutex<Gate>(move first)
+    defer std.sync.Shared.release_mutex<Gate>(move second)
+    let late = app.patient.late()
+    defer std.sync.Shared.release_mutex<app.patient.Late>(move late)
+    provide { std.tasks.PoolTasks } {
+        scope {
+            let files = b.files
+            let a = fork { delayed_write(files, first, late, 11) }
+            let c = fork { delayed_write(files, second, late, 12) }
+            for _ in 0..10000 {
+                if first.with_mutex({ mut g => g.reached }) && second.with_mutex({ mut g => g.reached }) { break }
+                nap()
+            }
+            app.patient.give_up(late, 11)
+            app.patient.give_up(late, 12)
+            for _ in 0..10000 { if late.with_mutex({ mut l => l.out == 2 }) { break }; nap() }
+            let both = late.with_mutex { mut l => l.out }
+            first.with_mutex { mut g => g.held = false }
+            let one = std.tasks.Task.join_ok(move a)
+            let remaining = late.with_mutex { mut l => l.out }
+            let stuck = app.patient.is_out(late)
+            second.with_mutex { mut g => g.held = false }
+            let two = std.tasks.Task.join_ok(move c)
+            assert one && two && both == 2 && remaining == 1
+            assert stuck && !app.patient.dispatch(stuck, false) && app.patient.dispatch(stuck, true)
+            assert !app.patient.is_out(late) && app.patient.dispatch(app.patient.is_out(late), false)
+        }
+    }
+}

@@ -27,7 +27,7 @@
 
 ## The toolkit's tests
 
-Being run as this is written: `cloud-ui`'s own files under `pkg/ui` and `pkg/motion`. The other branches need finding 2's std laid in first. Counts follow here.
+**Not finished: no counts.** The runs of `pkg/ui` and `pkg/motion` (`cloud-ui`, then the joined `vulti/ui-one-0.0.25`) were each stopped after 10 to 20 minutes with no result, to give the memory to the 0.0.27 compiler. Known is only that the joined toolkit checks clean with its own std. The tests are owed on the toolkit's 0.0.27 branch, which takes its place.
 
 ## The proof tools (`verification/cic/toolchain`)
 

@@ -188,3 +188,34 @@ vault_phrase R emergency char_step
 vault_seal P emergency code_request policy
 vault_seal P ui_app ui_check
 vault_opening P emergency body_part hidden_error open_error spare_bytes
+canon_port I mlkem canon
+canon_port R mlkem rust_lane
+canon_port M mlkem compare
+kem_key P mlkem length position
+tls_state I net/tls hs_idle hs_once
+tls_state P net/tls hs_phase hs_takes hs_verified hs_waiting joined_verify split_verify
+tls_state M net/tls step
+store_filler P vaults decoy_size
+store_filler M vaults frame_room tag_pair
+store_init P ui_app target retry blood_visible
+store_init R ui_app swift_visible
+store_init M ui_app early recover same_visible
+store_layout P vaults sealed_len ffi_size
+store_layout M vaults fits_result parts same_bytes write_room
+store_read P vaults blood_opened read_guard
+store_read R vaults rust_opened
+store_read M vaults read_room same_opened
+worker I ui_app claim abandon complete begin_job account dispatch
+worker M ui_app twice race tally admit
+threshold_ids P shares probe
+threshold_ids P unlock enough take_id
+sender I net/iroh/quic packet_number_len
+sender M net/iroh/quic ready
+quic_port P net/iroh/quic recover1 recover2 recover3 recover4
+decoy_state_exchange P actlog blood_back blood_boxed blood_copies blood_visibility
+decoy_state_exchange R actlog rust_back rust_boxed rust_copies rust_visibility
+decoy_state_exchange M actlog same_back same_boxed same_copies same_visibility hidden_lookup never_echo
+decoy_state_held P ui_app blood_feed blood_recent blood_route deliver home
+decoy_state_held R ui_app swift_feed swift_recent swift_route
+decoy_state_held M ui_app same_feed same_recent same_route held_private held_step
+quic_align P net/iroh/quic near8 near16 near24 near32

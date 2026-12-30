@@ -4,11 +4,13 @@ Branch `vulti-wip/review-verification`, from main `e341af2a`. Follows [verificat
 
 Main moved while the review was written: `verification/` went from 45 bundles (3,320 obligations, 234 contracts) to 82 (5,290, 479). The review covered the first 45. The 37 added since were read for this branch, by their stagers, specifications and READMEs; none of their proofs was regenerated.
 
+Main moved again while this branch was written, to 96 bundles (5,896 obligations, 564 contracts), and it was merged in at `e1ff0590` with a merge commit. Nine folders came with that merge and have **not** been read: `canon_port`, `decoy_state`, `kem_key`, `quic_align`, `quic_port`, `store_port`, `threshold_ids`, `tls_state`, `worker`. Their README lines are kept as the author wrote them under a heading that says so, and `cic/README.md` lists them as not yet read. Their scripts were put under the same rule for paths. The same author also began accepting the Linux build hashes in the scripts on main; the merge keeps this branch's version, which compares no hash. While the other author keeps pushing to `verification/`, every merge of this branch will meet the same three files: `README.md`, `inputs.json` (run `pin-inputs.py` after), and the first lines of the run scripts.
+
 ## Done on the branch
 
 ### 1. READMEs say what was shown
 
-- `verification/README.md`: the headline is a statement of scope. The counts and their make-up are written by `makeup.py` between two markers, and `check-evidence.py` fails when they are stale. Today: 5,290 obligations, of which four contracts (`token_byte`, `host_byte`, `decode_packet_number`, `is_white_space`) are 1,914; 109 contracts are of functions cut from the shipped source, 209 of projections, 83 of transcribed references, 73 of models, 5 of the standard library.
+- `verification/README.md`: the headline is a statement of scope. The counts and their make-up are written by `makeup.py` between two markers, and `check-evidence.py` fails when they are stale. The figures are in the README and follow the tree.
 - "Port equivalence" is now "Comparisons with the originals", and says that no bundle proves a shipped function equal to its original. "Decoy isolation" is "Decoy guards". "Mutual exclusion" is gone from the slot-lock line, which now says exclusion is assumed.
 - Every bundle README begins with four lines: what the proof is of, what it shows, what it assumes, what it does not show. `verification/cic/README.md` is the same as one table, and covers the bundles that have no README of their own.
 - The three changes to product code that came with the proofs are described as changes, with how each is tested.

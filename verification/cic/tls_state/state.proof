@@ -1,0 +1,160 @@
+goal vproof.split_verify.returns {
+    intro buf hb key hk expiry lo hi count hc scheme pre w;
+    cases w {
+        EncryptedExtensions => intros; auto,
+        Certificate => intros; auto,
+        CertificateVerify leaf => intros; auto,
+        Finished leaf => intros; auto
+    }
+}
+
+// Histories are arbitrary functions obeying the checked one-message relation.
+
+theorem vproof.step.closed :
+    (forall state : (forall i : Nat, Nat), forall ty : (forall i : Nat, Nat),
+     forall valid : (forall i : Nat, Bool), forall leaf : (forall i : Nat, Types.vproof.Leaf),
+     forall step : (forall i : Nat, (Specs.vproof.step.post (state i) (ty i) (valid i) (leaf i) (state (Nat.succ i)))),
+     forall start : Nat, forall begin : ((state start) = 6),
+     forall distance : Nat, ((state (Nat.add start distance)) = 6)) := {
+    intro state ty valid leaf step start begin distance;
+    induction distance {
+        zero => exact begin,
+        succ k ih => {
+            have tr : (Specs.vproof.step.post (state (Nat.add start k)) (ty (Nat.add start k)) (valid (Nat.add start k)) (leaf (Nat.add start k)) (state (Nat.succ (Nat.add start k)))) := { exact (step (Nat.add start k)) };
+            cases tr { intro facts detail => cases facts { intro stable order => cases stable { intro active fail =>
+                cases active { intro monotone peer => cases fail { inl other => contradiction, inr same => exact same } }
+            } } }
+        }
+    }
+}
+
+theorem vproof.step.established :
+    (forall state : (forall i : Nat, Nat), forall ty : (forall i : Nat, Nat),
+     forall valid : (forall i : Nat, Bool), forall leaf : (forall i : Nat, Types.vproof.Leaf),
+     forall step : (forall i : Nat, (Specs.vproof.step.post (state i) (ty i) (valid i) (leaf i) (state (Nat.succ i)))),
+     forall start : Nat, forall begin : ((state start) = 5),
+     forall distance : Nat, ((state (Nat.add start distance)) = 5)) := {
+    intro state ty valid leaf step start begin distance;
+    induction distance {
+        zero => exact begin,
+        succ k ih => {
+            have tr : (Specs.vproof.step.post (state (Nat.add start k)) (ty (Nat.add start k)) (valid (Nat.add start k)) (leaf (Nat.add start k)) (state (Nat.succ (Nat.add start k)))) := { exact (step (Nat.add start k)) };
+            cases tr { intro facts detail => cases facts { intro stable order => cases stable { intro active fail =>
+                cases active { intro monotone peer => cases peer { inl other => contradiction, inr same => exact same } }
+            } } }
+        }
+    }
+}
+
+theorem vproof.step.monotone :
+    (forall state : (forall i : Nat, Nat), forall ty : (forall i : Nat, Nat),
+     forall valid : (forall i : Nat, Bool), forall leaf : (forall i : Nat, Types.vproof.Leaf),
+     forall step : (forall i : Nat, (Specs.vproof.step.post (state i) (ty i) (valid i) (leaf i) (state (Nat.succ i)))),
+     forall start : Nat, forall distance : Nat, (Nat.le (state start) (state (Nat.add start distance)))) := {
+    intro state ty valid leaf step start distance;
+    induction distance {
+        zero => { have same : (Nat.le (state start) (state start)) := { omega }; exact same },
+        succ k ih => {
+            have tr : (Specs.vproof.step.post (state (Nat.add start k)) (ty (Nat.add start k)) (valid (Nat.add start k)) (leaf (Nat.add start k)) (state (Nat.succ (Nat.add start k)))) := { exact (step (Nat.add start k)) };
+            cases tr { intro facts detail => cases facts { intro stable order => cases stable { intro active fail =>
+                cases active { intro monotone peer => {
+                    have bound : (Nat.le (state start) (state (Nat.succ (Nat.add start k)))) := { omega };
+                    exact bound
+                } }
+            } } }
+        }
+    }
+}
+
+theorem vproof.step.request_once :
+    (forall state : (forall i : Nat, Nat), forall ty : (forall i : Nat, Nat),
+     forall valid : (forall i : Nat, Bool), forall leaf : (forall i : Nat, Types.vproof.Leaf),
+     forall step : (forall i : Nat, (Specs.vproof.step.post (state i) (ty i) (valid i) (leaf i) (state (Nat.succ i)))),
+     forall start : Nat, forall asked : ((state start) = 2), forall distance : Nat,
+     forall request : ((ty (Nat.add start distance)) = 13),
+     forall again : ((state (Nat.succ (Nat.add start distance))) = 2), False) := {
+    intro state ty valid leaf step start asked distance request again;
+    have bound : (Nat.le (state start) (state (Nat.add start distance))) := { exact (Proofs.vproof.step.monotone state ty valid leaf step start distance) };
+            have tr : (Specs.vproof.step.post (state (Nat.add start distance)) (ty (Nat.add start distance)) (valid (Nat.add start distance)) (leaf (Nat.add start distance)) (state (Nat.succ (Nat.add start distance)))) := { exact (step (Nat.add start distance)) };
+    cases tr { intro facts detail => cases facts { intro stable order =>
+        cases order { intro last ee => cases last { intro until cr => cases cr {
+            inl other => contradiction,
+            inr new => cases new { intro msg ok => cases msg { intro first code => omega } }
+        } } }
+    } }
+}
+
+theorem vproof.step.no_unverified_peer :
+    (forall state : (forall i : Nat, Nat), forall ty : (forall i : Nat, Nat),
+     forall valid : (forall i : Nat, Bool), forall leaf : (forall i : Nat, Types.vproof.Leaf),
+     forall step : (forall i : Nat, (Specs.vproof.step.post (state i) (ty i) (valid i) (leaf i) (state (Nat.succ i)))),
+     forall fresh : ((Not ((state 0) = 4)) && (Not ((state 0) = 5))), forall n : Nat,
+     forall absent : (forall i : Nat, (Nat.lt i n) -> (Not ((((state i) = 3) && ((ty i) = 15)) && ((valid i) = Bool.true)))),
+     ((Not ((state n) = 4)) && (Not ((state n) = 5)))) := {
+    intro state ty valid leaf step fresh n;
+    induction n {
+        zero => {
+            intro absent;
+            exact fresh
+        },
+        succ k ih => {
+            intro absent;
+            have prefix : (forall j : Nat, (Nat.lt j k) -> (Not ((((state j) = 3) && ((ty j) = 15)) && ((valid j) = Bool.true)))) := {
+                intro j less;
+                have lt : (Nat.lt j (Nat.succ k)) := { omega };
+                exact (absent j lt)
+            };
+            have prior : ((Not ((state k) = 4)) && (Not ((state k) = 5))) := { exact (ih prefix) };
+            have self : (Nat.lt k (Nat.succ k)) := { omega };
+            have blocked : (Not ((((state k) = 3) && ((ty k) = 15)) && ((valid k) = Bool.true))) := { exact (absent k self) };
+            have tr : (Specs.vproof.step.post (state k) (ty k) (valid k) (leaf k) (state (Nat.succ k))) := { exact (step k) };
+            cases prior { intro unsigned unproven => cases tr { intro facts detail => cases facts { intro stable order =>
+                cases order { intro last ee => cases last { intro until cr => cases until { intro path cert => cases path { intro final cv => split {
+                    cases cv {
+                        inl no => exact no,
+                        inr yes => cases yes { intro msg ok => cases msg { intro waiting code => {
+                            have signed : ((((state k) = 3) && ((ty k) = 15)) && ((valid k) = Bool.true)) := { split { split { exact waiting; exact code }; exact ok } };
+                            contradiction
+                        } } }
+                    };
+                    cases final {
+                        inl no => cases no { inl pending => exact pending, inr established => contradiction },
+                        inr yes => cases yes { intro msg ok => cases msg { intro waiting code => contradiction } }
+                    }
+                } } } } }
+            } } }
+        }
+    }
+}
+
+theorem vproof.step.no_unfinished_peer :
+    (forall state : (forall i : Nat, Nat), forall ty : (forall i : Nat, Nat),
+     forall valid : (forall i : Nat, Bool), forall leaf : (forall i : Nat, Types.vproof.Leaf),
+     forall step : (forall i : Nat, (Specs.vproof.step.post (state i) (ty i) (valid i) (leaf i) (state (Nat.succ i)))),
+     forall initial : (Not ((state 0) = 5)), forall n : Nat,
+     forall blocked : (forall i : Nat, (Nat.lt i n) -> (Not ((((state i) = 4) && ((ty i) = 20)) && ((valid i) = Bool.true)))),
+     (Not ((state n) = 5))) := {
+    intro state ty valid leaf step initial n;
+    induction n {
+        zero => { intro blocked; exact initial },
+        succ k ih => {
+            intro blocked;
+            have prefix : (forall j : Nat, (Nat.lt j k) -> (Not ((((state j) = 4) && ((ty j) = 20)) && ((valid j) = Bool.true)))) := {
+                intro j less;
+                have lt : (Nat.lt j (Nat.succ k)) := { omega };
+                exact (blocked j lt)
+            };
+            have prior : (Not ((state k) = 5)) := { exact (ih prefix) };
+            have self : (Nat.lt k (Nat.succ k)) := { omega };
+            have tr : (Specs.vproof.step.post (state k) (ty k) (valid k) (leaf k) (state (Nat.succ k))) := { exact (step k) };
+            cases tr { intro facts detail => cases facts { intro stable order =>
+                cases order { intro last ee => cases last { intro until cr => cases until { intro path cert => cases path { intro final cv =>
+                    cases final {
+                        inl no => cases no { inl pending => exact pending, inr established => contradiction },
+                        inr yes => { intro accepted; exact (blocked k self yes) }
+                    }
+                } } } }
+            } }
+        }
+    }
+}

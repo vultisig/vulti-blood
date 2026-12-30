@@ -27,7 +27,7 @@ areas() {
 if [ "${1:-}" = "--replay" ]; then
     areas --replay
     for area in gf256 truncation handshake vaultlife chacha_port pair_port; do sh "$here/$area/run.sh" "$dir" "$root" --replay; done
-    for area in rounding bulk_port quic_wire decoy_port signed decompose share_port slot_port tls_wire hint make_hint iroh_port backup_port key_port vault_port tailcat_port barrett_port mont_port kem_port; do
+    for area in rounding bulk_port quic_wire decoy_port signed decompose share_port slot_port tls_wire hint make_hint iroh_port backup_port key_port vault_port tailcat_port barrett_port mont_port kem_port kem_key store_port tls_state canon_port worker threshold_ids quic_port quic_align decoy_state; do
         sh "$here/$area/run.sh" "$dir" "$root" --replay
     done
     for cert in "$here"/evidence/*.bproof; do
@@ -137,6 +137,13 @@ for area in vault_port tailcat_port barrett_port; do
 done
 patch -s -p1 <"$here/toolchain/signed-trunc.patch"
 blood build --dev blood.drive.main -o "$dir/prover"
-for area in mont_port kem_port; do
+for area in mont_port kem_port kem_key store_port tls_state; do
+    sh "$here/$area/run.sh" "$dir" "$root"
+done
+patch -s -p1 <"$here/toolchain/elab-signed.patch"
+patch -s -p1 <"$here/toolchain/lower-signed.patch"
+blood build --dev blood.drive.main -o "$dir/prover"
+sh "$here/canon_port/run.sh" "$dir" "$root"
+for area in worker threshold_ids quic_port quic_align decoy_state; do
     sh "$here/$area/run.sh" "$dir" "$root"
 done

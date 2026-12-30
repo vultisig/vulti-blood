@@ -1,0 +1,93 @@
+// The initial sum is required only once. Later sums follow from the
+// single-writer transition and the implementation's checked update.
+theorem vproof.tally.conserved :
+    (forall count : (forall i : Nat, Nat),
+     forall a : (forall i : Nat, Nat),
+     forall b : (forall i : Nat, Nat),
+     forall initial : (((Nat.le (a 0) 1) && (Nat.le (b 0) 1)) && ((count 0) = (Nat.add (a 0) (b 0)))),
+     forall serial : (forall i : Nat, (((Nat.le (a (Nat.succ i)) 1) && (Nat.le (b (Nat.succ i)) 1)) &&
+         (((a i) = (a (Nat.succ i))) || ((b i) = (b (Nat.succ i)))))),
+     forall step : (forall i : Nat,
+         (Specs.vproof.tally.pre (count i) (a i) (b i) (a (Nat.succ i)) (b (Nat.succ i))) ->
+         (Specs.vproof.tally.post (count i) (a i) (b i) (a (Nat.succ i)) (b (Nat.succ i)) (count (Nat.succ i)))),
+     forall n : Nat, (((Nat.le (a n) 1) && (Nat.le (b n) 1)) && ((count n) = (Nat.add (a n) (b n))))) := {
+    intro count a b initial serial step n;
+    induction n {
+        zero => exact initial,
+        succ k ih => {
+            have ok : (Specs.vproof.tally.pre (count k) (a k) (b k) (a (Nat.succ k)) (b (Nat.succ k))) := {
+                unfold [Specs.vproof.tally.pre]; split { exact ih; exact (serial k) }
+            };
+            have tr : (Specs.vproof.tally.post (count k) (a k) (b k) (a (Nat.succ k)) (b (Nat.succ k)) (count (Nat.succ k))) := { exact (step k ok) };
+            cases tr { intro exact_count bound => exact exact_count }
+        }
+    }
+}
+
+theorem vproof.admit.quiet :
+    (forall count : Nat, forall a : Nat, forall b : Nat,
+     forall total : (count = (Nat.add a b)),
+     forall allowed : (Specs.vproof.admit.post count Bool.false Bool.true),
+     ((a = 0) && (b = 0))) := {
+    intro count a b total allowed;
+    cases allowed { intro gate rest =>
+        cases gate {
+            inl denied => cases denied { inl never => contradiction, inr ending => contradiction },
+            inr zero => split { omega; omega }
+        }
+    }
+}
+
+// A second claim without an intervening completion or job change is refused.
+goal vproof.twice.returns {
+    intros;
+    cases call_1_post { intro preserved next => cases next {
+        inl no => cases no { intro outcome reason => cases outcome { intro flag result => cases flag { intro refused zero => exact zero } } },
+        inr yes => cases yes { intro rest bound => cases rest { intro more matched => cases more { intro detail active =>
+            cases call_0_post { intro before first => cases first {
+                inl denied => cases denied { intro data reason => cases data { intro both unchanged => cases both { intro stopped zero => rw [stopped] at active; contradiction } } },
+                inr issued => auto
+            } }
+        } } }
+    } }
+}
+
+goal vproof.race.returns {
+    intros;
+    cases pre { intro valid clear =>
+    cases call_0_post { intro before result =>
+    cases before { intro kept back => cases kept { intro first asked => cases first { intro over job =>
+    cases call_1_post { intro a next_asked => cases a { intro b next_job => cases b { intro c next_over => cases c { intro d away => cases d { intro done removed =>
+        cases result {
+            inl timeout => cases timeout { intro pair pending => cases pair { intro both absent => cases both { intro added marked => {
+                rw [marked] at removed; rw [over] at next_over; auto
+            } } } },
+            inr missed => cases missed { intro info cond => cases cond {
+                inl early => auto,
+                inr set => { rw [clear] at set; contradiction }
+            } }
+        }
+    } } } } } } } } } }
+}
+
+goal vproof.race.returns_1 {
+    intros;
+    cases pre { intro valid clear =>
+    cases call_2_post { intro a next_asked => cases a { intro b next_job => cases b { intro c next_over => cases c { intro d away => cases d { intro done removed => {
+        rw [clear] at removed;
+        cases call_3_post { intro before result =>
+            cases result {
+                inl timeout => auto,
+                inr missed => cases missed { intro info cond => cases info { intro no still => { rw [away] at still; auto } } }
+            }
+        }
+    } } } } } } }
+}
+
+theorem vproof.race.satisfiable :
+    ((Specs.vproof.race.pre (Types.vproof.State.mk 7 1 0 Bool.false Bool.false) 1 Bool.true) &&
+     (Specs.vproof.race.pre (Types.vproof.State.mk 7 1 0 Bool.false Bool.false) 1 Bool.false) &&
+     (Specs.vproof.tally.pre 0 0 0 1 0) && (Specs.vproof.tally.pre 1 1 0 1 1) &&
+     (Specs.vproof.tally.pre 2 1 1 0 1) && (Specs.vproof.tally.pre 1 0 1 0 0)) := {
+    auto
+}

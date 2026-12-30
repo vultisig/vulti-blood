@@ -1,0 +1,48 @@
+// hi has no low bits, lo has only low bits. The masks are disjoint
+// and their union contains all of hi.
+lemma vproof.select_bit :
+    (forall hi : Bool, forall lo : Bool, forall h : Bool, forall l : Bool,
+     forall clear : ((Bool.and hi l) = Bool.false),
+     forall low : ((Bool.and lo l) = lo),
+     forall covers : ((Bool.and hi (Bool.or h l)) = hi),
+     forall disjoint : ((Bool.and h l) = Bool.false),
+     ((Bool.and (Bool.or hi lo) h) = hi)) := {
+    intro hi lo h l;
+    cases h {
+        true => cases l {
+            true => { intros; contradiction },
+            false => cases lo {
+                true => { intros; contradiction },
+                false => cases hi { true => { intros; rfl }, false => { intros; rfl } }
+            }
+        },
+        false => cases hi {
+            true => cases l { true => { intros; contradiction }, false => { intros; contradiction } },
+            false => cases lo { true => { intros; rfl }, false => { intros; rfl } }
+        }
+    }
+}
+
+lemma vproof.select_high :
+    (forall hi : Nat, forall lo : Nat, forall h : Nat, forall l : Nat,
+     forall clear : ((Nat.land hi l) = 0),
+     forall low : ((Nat.land lo l) = lo),
+     forall covers : ((Nat.land hi (Nat.lor h l)) = hi),
+     forall disjoint : ((Nat.land h l) = 0),
+     ((Nat.land (Nat.lor hi lo) h) = hi)) := {
+    intro hi lo h l clear low covers disjoint;
+    have eq : (forall i : Nat, ((Nat.testBit (Nat.land (Nat.lor hi lo) h) i) = (Nat.testBit hi i))) := {
+        intro i;
+        have c : ((Nat.testBit (Nat.land hi l) i) = Bool.false) := { rw [clear]; exact (Nat.zero_testBit i) };
+        have d : ((Nat.testBit (Nat.land h l) i) = Bool.false) := { rw [disjoint]; exact (Nat.zero_testBit i) };
+        have b : ((Nat.testBit (Nat.land lo l) i) = (Nat.testBit lo i)) := { rw [low]; rfl };
+        have a : ((Nat.testBit (Nat.land hi (Nat.lor h l)) i) = (Nat.testBit hi i)) := { rw [covers]; rfl };
+        rw [(Nat.testBit_and hi l i)] at c;
+        rw [(Nat.testBit_and h l i)] at d;
+        rw [(Nat.testBit_and lo l i)] at b;
+        rw [(Nat.testBit_and hi (Nat.lor h l) i), (Nat.testBit_or h l i)] at a;
+        rw [(Nat.testBit_and (Nat.lor hi lo) h i), (Nat.testBit_or hi lo i)];
+        exact (Proofs.vproof.select_bit (Nat.testBit hi i) (Nat.testBit lo i) (Nat.testBit h i) (Nat.testBit l i) c b a d)
+    };
+    exact (Nat.eq_of_testBit_eq (Nat.land (Nat.lor hi lo) h) hi eq)
+}

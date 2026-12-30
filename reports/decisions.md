@@ -746,3 +746,18 @@ this repository. The owner: "yes". Limits set by the coordinator: this
 repository only; no secrets, signing, publishing or release; actions
 pinned by commit id; read-only permissions; test vaults only. The TPM
 and Windows Hello still need a real PC.
+
+## 69. Review of two days of another agent's work; tidy; Blood 0.0.27; the pairing line (2026-12-30)
+
+The owner: "check all their work, prioritising correctness, efficiency,
+re-useability, docs, optimisations for speed and binary size"; "Apply
+tidy plan" (moves under `reports/` into an archive, nothing deleted; the
+`harness-*` folders are left where they are); "get us up to 0.0.27
+pinned everywhere, useing our patched fork where needed"; "start fixing
+the other issues you found".
+
+"Revert pairing line": commit cd545c3b moved the session's counter check
+in `blood/pairing/pairing.blood` before the encryption, where the Rust
+(`pairing.rs`) encrypts and then refuses. The answers were the same; the
+port does what the Rust does, so the Rust's order comes back. The
+difference is written up for the cryptographer, not made.

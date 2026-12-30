@@ -1,0 +1,48 @@
+namespace bquic
+
+priv fn round(number: u64, expected: u64, width: u64, kind: PacketKind) needs { std.test.Asserts } fails { bquic.tls.ConnectionIdTooLong } {
+    let id = bquic.tls.ConnectionId.from_bytes(b"")?
+    let data = std.bytes.Bytes.new()
+    data.push_byte(0xde)
+    data.push_byte((if kind is .OneRtt { 0x64u8 } else { 0xe0u8 }) | (width - 1).to_u8())
+    push_packet_number(mut data, number, width)
+    let after = data.len()
+    data.push_byte(0xaf)
+    let p = ProtectedPacket { kind, start: 1, dcid: id, scid: id, token: Chunk {}, number_at: 2, end: after }
+    let largest: Option<u64> = if expected == 0 { .None } else { .Some(expected - 1) }
+    let got = read_header(data.view_of(), p, largest)
+    let short = kind is .OneRtt
+    assert got == .Some(UncoveredHeader { number, payload_at: after, spin: short, key_phase: short })
+    p.end = after - 1
+    assert read_header(data.view_of(), p, largest) is .None
+}
+
+test "all low byte values and every 16 bit residue across a packet number rollover" {
+    for width in [1u64, 2] {
+        let w = 1u64 << (8 * width)
+        for i in 0..w {
+            let n = w + i
+            round(n, n + w / 2 - 1, width, .Handshake)?
+            round(n, n - w / 2, width, .OneRtt)?
+        }
+    }
+}
+
+test "initial and terminal receiver windows with exact half-window boundaries" {
+    for width in [1u64, 2, 3, 4] {
+        let w = 1u64 << (8 * width)
+        let h = w / 2
+        for n in [0u64, 1, h - 1, h] { round(n, 0, width, .Initial)? }
+        for i in [0u64, 1, h - 2] { round(MAX_VARINT - i, MAX_VARINT + 1, width, .Handshake)? }
+        for base in [w, w * 3, MAX_VARINT + 1 - w] {
+            for n in [base - h + 1, base - 1, base, base + 1, base + h] {
+                round(n, base, width, .OneRtt)?
+            }
+            assert decode_packet_number(h, width, .Some(base - 1)) == .Some(base + h)
+        }
+        assert decode_packet_number(w, width, .None) is .None
+        assert decode_packet_number(0, width, .Some(MAX_VARINT + 1)) is .None
+        assert decode_packet_number(0, width, .Some(MAX_VARINT)) is .None
+    }
+    for width in [0u64, 5, 255] { assert decode_packet_number(0, width, .None) is .None }
+}

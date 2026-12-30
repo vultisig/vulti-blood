@@ -32,6 +32,8 @@ pub layer Together(common: std.sync.Shared<std.sync.Mutex<Common>>, mine: u32): 
 
 /// The device's disk, with that folder when it is an account of the laptop: `app.accounts.Beside` for one who may have none.
 pub layer Disks(common: std.sync.Shared<std.sync.Mutex<Common>>, account: u32): app.device.Disk needs { app.device.Disk } {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { app.device.Disk.checked_read(name) }
+    fn checked_remove(name: str) -> Option<bool> { app.device.Disk.checked_remove(name) }
     fn read(name: str) -> Option<Vec<u8>> { app.device.Disk.read(name) }
     fn write(name: str, bytes: [u8]) -> bool { app.device.Disk.write(name, bytes) }
     fn soon(name: str, bytes: [u8]) -> Option<bool> { app.device.Disk.soon(name, bytes) }

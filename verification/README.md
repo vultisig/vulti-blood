@@ -3,14 +3,14 @@
 **Partial coverage, of small things.** The proofs here are of single functions or fragments of functions, many one line long, and of models written for the purpose. The largest are field reductions and rounding steps of ML-DSA and ML-KEM on stated ranges of input. None is of a whole algorithm, a key derivation, a MAC or an AEAD computation, and none shows that the port behaves as the Rust or Swift original does. The [workflow run](end-to-end.log) passed 23 tests, including 17 finite models with 1,524 transitions in total and the 210 Wycheproof verification cases of ML-DSA-65. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
 
 <!-- makeup:begin (written by makeup.py) -->
-**What the counts are.** 5,290 path obligations in 479 contract checks and 82 bundles, and 94 derived theorems. An obligation is one branch path of one function; the count grows with the number of branches, not with what is shown. The four largest contracts, `token_byte` (1,443), `host_byte` (228), `decode_packet_number` (165), `is_white_space` (78), are 1,914 of them (36%).
+**What the counts are.** 5,896 path obligations in 564 contract checks and 96 bundles, and 127 derived theorems. An obligation is one branch path of one function; the count grows with the number of branches, not with what is shown. The four largest contracts, `token_byte` (1,443), `host_byte` (228), `decode_packet_number` (165), `is_white_space` (78), are 1,914 of them (32%).
 
 | The contract is about | Contracts | Obligations |
 | --- | ---: | ---: |
-| functions cut from the shipped source at staging time | 109 | 2,870 |
-| projections (a copy that keeps selected inputs or branches, written or assembled for the proof) | 209 | 1,410 |
-| reference targets (the original's behaviour, transcribed) | 83 | 641 |
-| models | 73 | 346 |
+| functions cut from the shipped source at staging time | 119 | 2,948 |
+| projections (a copy that keeps selected inputs or branches, written or assembled for the proof) | 245 | 1,660 |
+| reference targets (the original's behaviour, transcribed) | 93 | 683 |
+| models | 102 | 582 |
 | standard library functions | 5 | 23 |
 
 A contract is as strong as its precondition and postcondition: the prover does not check that a precondition can hold. Each bundle's README says what it assumes.
@@ -40,6 +40,16 @@ Start with the [comparison table](../README.md#port-verification) and [package i
 - [MakeHint](cic/make_hint/) shows that the Blood function and a hand translation of the libcrux decision return the same constant on each of five regions of the low limb. The [signed mask patch](cic/toolchain/signed-mask.patch) adds OR bounds and checked restrictions for AND and XOR.
 - [iroh relay login](cic/iroh_port/) compares two generated decision tables with iroh-relay 1.7.0. The client answered a repeated challenge; it now refuses that message before signing again, as upstream does. A theorem about a hand-written step model allows an answer only as the first step; that the client follows the model is tested, not proved.
 - [Emergency keys](cic/key_port/) covers four frame guards cut from the source and four hand-written models of recovery decisions. [Backup restore](cic/backup_port/) compares hand projections of per-record merge and selected file operations, including the difference between checking existence and checking readability.
+
+### Added since, not yet read
+
+These bundles came to main after the reading that the lines above rest on. Their lines are the author's own, unchanged, and their READMEs have no statement of scope yet. Read them as claims.
+
+- [QUIC recovery](cic/quic_port/) checks the sender and decoder interval with a separate [Blood mask proof](cic/quic_align/).
+- [Device IDs](cic/threshold_ids/) relates the bitmap scan to Rust for arbitrary lists. [Decoy state](cic/decoy_state/) compares activity and held Get decisions. [Disk workers](cic/worker/) covers timeout ordering and serialized accounting.
+- [Key admission](cic/kem_key/) proves agreement of the two translated folds over the entire ML-KEM key. [Canonical coefficients](cic/canon_port/) covers the final cast and includes explicit precondition witnesses. The producer previously interpreted a literal signed difference as natural subtraction. The [controls](cic/toolchain/signed-controls.log) check rejection of the resulting false claim.
+- [TLS protected flight](cic/tls_state/) checks message order and projected state updates. The full comparison runs 84 upstream tests per package.
+- [Persistent storage](cic/store_port/) covers retry after interrupted setup, slot lengths and opening checks. [Disk adapters](cic/storage/#disk-adapters) have separate execution tests.
 
 ## Further proofs, and the changes to the code that came with them
 
@@ -169,7 +179,17 @@ The hash check detects changed inputs relative to this snapshot. It is not a sig
 
 ## Remaining security work
 
-1. **Vault and state.** Prove sync evidence validation through cache reload, multi-record convergence and proposal approval. Extend the four recovery fixtures to general thresholds and app-level recovery, setup interruption, revocation, rotation, device-backed slot persistence, decoy isolation and locked retrieval authorization. [State inventory](state/README.md)
-2. **Networking.** Establish peer identity binding through TLS verification, QUIC handshake and key changes, iroh and Tailcat transport selection, reconnect, cancellation and relay handling. Replay and framing are only parts of these protocols. [Network inventory](network/README.md)
-3. **Crypto.** Prove whole implementations against reviewed reference specifications, then verify all copies and callers. Separate the work on randomness, side channels, nonce lifetime and erasure. [Crypto inventory](crypto/README.md)
-4. **Integration.** Bind each result to the sources assembled into each release, including native services, UI, persistence and compiler versions. Keep independent security review. Do not describe the release as formally verified.
+The target is agreement between each production Blood port and its pinned reference for every supported input or history, including failures and observable state changes. The [inventory](COVERAGE.md) counts individual contracts. A package with a checked helper can still have most of its behavior outside the proof.
+
+| Area | What remains to prove |
+| --- | --- |
+| [Cryptographic implementations](crypto/) | Connect the word, lane and coefficient proofs to production loops, SIMD, buffers, serialization and error paths. Compare complete outputs against each pinned library across all supported inputs and copies. Randomness, nonce lifetime, erasure and side channels require separate evidence. |
+| [Threshold recovery](cic/threshold_ids/) | Connect the bitmap proof to mutable storage and iteration. Prove share validation, interpolation and reconstructed key equality for arbitrary valid thresholds and subsets, plus agreement on rejected inputs through app recovery. |
+| [TLS](cic/tls_state/) and [QUIC](cic/quic_port/) | Compose width selection, mask arithmetic and decoder rollover in one checked round trip. Establish receiver assumptions under reordering. Carry peer identity, transcript validation and key changes through successful handshakes and rejection paths. |
+| [iroh and Tailcat](network/) | Prove identity continuity and delivery rules through transport selection, relay fallback, cancellation, reconnect and replay across arbitrary histories. |
+| [Vault lifecycle](state/) | Compare create, merge, key and code changes, backup pairing and restoration, revocation and rotation through the actual callers. Include pending edits, evidence validation after cache reload, proposal approval and multi-record convergence. |
+| [Workers](cic/worker/) and [storage](cic/store_port/) | Cover jobs queued before a timeout, real scheduling and cross-process writes. Prove durable slot updates and recovery after interruption on device-backed storage. The two-worker invariant assumes serialized updates. |
+| [Decoy isolation](cic/decoy_state/) | Resolve whether the deleted-entry and private Recent differences are reachable. Prove authorization and freshness when a callback returns to the same screen and site after a session change. Include storage, errors and timing observations. |
+| [Verification boundary](cic/) | Check that source translations, projections and assumptions match deployed callers. Bind proofs to each release’s compiler, standard library, native services and platform adapters. Kernel replay alone checks the encoded statements. |
+
+Keep independent security review. No release-wide equivalence or security claim follows from the current checks.

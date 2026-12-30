@@ -1,6 +1,6 @@
 device.blood selected declarations SHA256 1cf55df1ef88ba6c9eb2d873bebe7260cc421ef4c39f9dd514fb42d61e911c7e
 places.blood selected declarations SHA256 c933d3c7e0d94c31f510c63303fbab938d35afcc0a6caf8b7f3298412c23a138
 beside.blood selected declarations SHA256 9cc6161592598ea624fbc952ee42c8f3f40b62e25729035d2568a4bd193b1372
-stored.blood selected declarations SHA256 f8839f53f3a99817f74d0ff2fc377be7190dc16791861f5515702f3c47992d8f
+stored.blood selected declarations SHA256 4298a736a3ba9b9bc1f5984ebb298a22366ac71062473338a5c8c0bbd6364ffc
 ok: check
 ok listed=0 picked=6 executed=6 passed=6 failed=0 skipped=0 refused=0

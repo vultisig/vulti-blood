@@ -1,0 +1,11 @@
+priv fn ready(number: u64, ack: Option<u64>, expected: u64) -> bool {
+    let .Some(width) = packet_number_len(number, ack) else { return true }
+    if number > MAX_VARINT || expected > MAX_VARINT + 1 { return false }
+    match width {
+        1 => expected < number + 128 && number <= expected + 128
+        2 => expected < number + 32768 && number <= expected + 32768
+        3 => expected < number + 8388608 && number <= expected + 8388608
+        4 => expected < number + 2147483648 && number <= expected + 2147483648
+        _ => false
+    }
+}

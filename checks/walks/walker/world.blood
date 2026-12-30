@@ -25,6 +25,11 @@ fn Trouble.takes(mut t: Trouble) -> u8 {
 }
 
 pub layer Bad(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, t: std.sync.Shared<std.sync.Mutex<Trouble>>): app.device.Disk {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(files) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(name: str) -> Option<bool> {
+        if is_dead(t) { return .None }
+        provide { app.device.Memory(files) } { app.device.Disk.checked_remove(name) }
+    }
     fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(files) } { app.device.Disk.read(name) } }
     fn write(name: str, bytes: [u8]) -> bool {
         let (how, now) = std.sync.Shared.with_mutex<Trouble, (u8, u64)>(t, |mut x: Trouble| -> (u8, u64) { (x.takes(), x.now) })

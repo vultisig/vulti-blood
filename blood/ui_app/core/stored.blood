@@ -129,10 +129,13 @@ fn file_of(slot: u64) -> str fails { app.call.Fault } {
 
 /// The first slot brings five to eleven others of filler, so that their number says nothing.
 fn prepare() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    if app.device.Disk.names("slots").len() > 0 { return }
+    // Each filler is written separately. A failed first save may have left
+    // only a prefix. Resume without removing any existing slot.
+    let present = app.device.Disk.names("slots").len()
+    if present >= 5 { return }
     let n: [u8; 1] = [0]
     try { key_shares.fill_bytes(mut n)? } catch { _ => { fail bad() } }
-    for _ in 0..5 + (n[0] % 7).to_u64() { filler()? }
+    for _ in present..5 + (n[0] % 7).to_u64() { filler()? }
 }
 
 fn filler() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {

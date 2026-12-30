@@ -1,0 +1,126 @@
+theorem vproof.repack :
+    (forall x : Nat, forall y : Nat,
+        ((Nat.add (Nat.mod x 256)
+            (Nat.add (Nat.mul 256 (Nat.add (Nat.div x 256) (Nat.mul (Nat.mod y 16) 16)))
+                     (Nat.mul 65536 (Nat.div y 16)))) =
+        (Nat.add x (Nat.mul 4096 y)))) := {
+    intro x y;
+    have a : ((Nat.add (Nat.mod x 256) (Nat.mul 256 (Nat.div x 256))) = x) := {
+        exact (Nat.mod_add_div x 256)
+    };
+    have b : ((Nat.add (Nat.mod y 16) (Nat.mul 16 (Nat.div y 16))) = y) := {
+        exact (Nat.mod_add_div y 16)
+    };
+    omega
+}
+
+theorem vproof.injective :
+    (forall a : Nat, forall b : Nat, forall c : Nat,
+     forall d : Nat, forall e : Nat, forall f : Nat,
+     (Nat.lt a 256) -> (Nat.lt b 256) -> (Nat.lt c 256) ->
+     (Nat.lt d 256) -> (Nat.lt e 256) -> (Nat.lt f 256) ->
+     ((Nat.add a (Nat.add (Nat.mul 256 b) (Nat.mul 65536 c))) =
+      (Nat.add d (Nat.add (Nat.mul 256 e) (Nat.mul 65536 f)))) ->
+     (And (a = d) (And (b = e) (c = f)))) := {
+    intro a b c d e f ha hb hc hd he hf eq;
+    have top : (c = f) := { omega };
+    have middle : (b = e) := { omega };
+    split { omega; split { exact middle; exact top } }
+}
+
+theorem vproof.unpack_bounds :
+    (forall a : Nat, forall b : Nat, forall c : Nat,
+     (Nat.lt a 256) -> (Nat.lt b 256) -> (Nat.lt c 256) ->
+     (And (Nat.lt (Nat.add a (Nat.mul 256 (Nat.mod b 16))) 4096)
+          (Nat.lt (Nat.add (Nat.div b 16) (Nat.mul 16 c)) 4096))) := {
+    intro a b c ha hb hc;
+    have pos : (Nat.lt 0 16) := { omega };
+    have low : (Nat.lt (Nat.mod b 16) 16) := { exact (Nat.mod_lt b 16 pos) };
+    have high : (Nat.lt (Nat.div b 16) 16) := { omega };
+    split { omega; omega }
+}
+
+theorem vproof.pack_bounds :
+    (forall x : Nat, forall y : Nat,
+     (Nat.lt x 4096) -> (Nat.lt y 4096) ->
+     (And (Nat.lt (Nat.mod x 256) 256)
+          (And (Nat.lt (Nat.add (Nat.div x 256) (Nat.mul (Nat.mod y 16) 16)) 256)
+               (Nat.lt (Nat.div y 16) 256)))) := {
+    intro x y hx hy;
+    have pos : (Nat.lt 0 16) := { omega };
+    have positive : (Nat.lt 0 256) := { omega };
+    have low : (Nat.lt (Nat.mod y 16) 16) := { exact (Nat.mod_lt y 16 pos) };
+    have high : (Nat.lt (Nat.div x 256) 16) := { omega };
+    split { exact (Nat.mod_lt x 256 positive); split { omega; omega } }
+}
+
+theorem vproof.decode_wire :
+    (forall a : Nat, forall b : Nat, forall c : Nat,
+     (Nat.lt a 256) -> (Nat.lt b 256) -> (Nat.lt c 256) ->
+     (And ((Nat.lor (Nat.shiftLeft (Nat.land b 15) 8) (Nat.land a 255)) =
+           (Nat.add a (Nat.mul 256 (Nat.mod b 16))))
+          ((Nat.lor (Nat.shiftLeft c 4) (Nat.land (Nat.shiftRight b 4) 15)) =
+           (Nat.add (Nat.div b 16) (Nat.mul 16 c))))) := {
+    intro a b c ha hb hc;
+    have upper : (Nat.lt (Nat.shiftRight b 4) 16) := {
+        rw [(Blood.Arith.nat_shiftRight_eq b 4)]; omega
+    };
+    have mask : ((Nat.land b 15) = (Nat.mod b 16)) := { exact (Blood.Arith.nat_land_mask b 4) };
+    have div : ((Nat.shiftRight b 4) = (Nat.div b 16)) := { exact (Blood.Arith.nat_shiftRight_eq b 4) };
+    have left : ((Nat.add (Nat.mul (Nat.mod b 16) 256) a) = (Nat.add a (Nat.mul 256 (Nat.mod b 16)))) := { omega };
+    have right : ((Nat.add (Nat.mul c 16) (Nat.div b 16)) = (Nat.add (Nat.div b 16) (Nat.mul 16 c))) := { omega };
+    split {
+        rw [(Blood.Arith.nat_land_all_ones a 8 ha),
+            (Blood.Arith.nat_shiftLeft_eq (Nat.land b 15) 8),
+            (Blood.Arith.nat_lor_add_of_lt (Nat.land b 15) a 8 ha), mask]; exact left;
+        rw [(Blood.Arith.nat_land_all_ones (Nat.shiftRight b 4) 4 upper),
+            (Blood.Arith.nat_shiftLeft_eq c 4),
+            (Blood.Arith.nat_lor_add_of_lt c (Nat.shiftRight b 4) 4 upper), div]; exact right
+    }
+}
+
+theorem vproof.encode_wire :
+    (forall x : Nat, forall y : Nat,
+     (Nat.lt x 4096) -> (Nat.lt y 4096) ->
+     (And ((Nat.land x 255) = (Nat.mod x 256))
+          (And ((Nat.lor (Nat.shiftRight x 8) (Nat.shiftLeft (Nat.land y 15) 4)) =
+                (Nat.add (Nat.div x 256) (Nat.mul (Nat.mod y 16) 16)))
+               ((Nat.land (Nat.shiftRight y 4) 255) = (Nat.div y 16))))) := {
+    intro x y hx hy;
+    have upper : (Nat.lt (Nat.shiftRight x 8) 16) := {
+        rw [(Blood.Arith.nat_shiftRight_eq x 8)]; omega
+    };
+    have top : (Nat.lt (Nat.shiftRight y 4) 256) := {
+        rw [(Blood.Arith.nat_shiftRight_eq y 4)]; omega
+    };
+    have mask : ((Nat.land y 15) = (Nat.mod y 16)) := { exact (Blood.Arith.nat_land_mask y 4) };
+    have div : ((Nat.shiftRight x 8) = (Nat.div x 256)) := { exact (Blood.Arith.nat_shiftRight_eq x 8) };
+    have fit : (Nat.lt (Nat.land y 15) 256) := {
+        have bound : (Nat.le (Nat.land y 15) 15) := { exact (Blood.Arith.nat_land_le_right y 15) }; omega
+    };
+    split { exact (Blood.Arith.nat_land_mask x 8); split {
+        rw [(Proofs.vproof.swap4 (Nat.shiftRight x 8) (Nat.land y 15) upper fit),
+            (Blood.Arith.nat_shiftLeft_eq (Nat.land y 15) 4),
+            (Blood.Arith.nat_lor_add_of_lt (Nat.land y 15) (Nat.shiftRight x 8) 4 upper), mask, div]; omega;
+        rw [(Blood.Arith.nat_land_all_ones (Nat.shiftRight y 4) 8 top)];
+        exact (Blood.Arith.nat_shiftRight_eq y 4)
+    } }
+}
+
+theorem vproof.reduced_bound :
+    (forall x : Nat, (Nat.lt x 4096) ->
+     (Nat.lt (Bool.rec.{1} (fun flag : Bool => Nat) x (Nat.sub x 3329) (Nat.ble 3329 x)) 3329)) := {
+    intro x hx;
+    cases ge : (Nat.ble 3329 x) {
+        true => {
+            have lo : (Nat.le 3329 x) := { omega };
+            have eq : ((Nat.add (Nat.sub x 3329) 3329) = x) := { exact (Nat.sub_add_cancel x 3329 lo) };
+            have fit : (Nat.lt (Nat.sub x 3329) 3329) := { omega };
+            rw [ge]; exact fit
+        },
+        false => {
+            have fit : (Nat.lt x 3329) := { omega };
+            rw [ge]; exact fit
+        }
+    }
+}

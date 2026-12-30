@@ -1,0 +1,79 @@
+namespace vproof
+priv fn issued(s: State, gone: bool, t: State, ret: u64) -> bool {
+    t.job == s.job && t.back == s.back && t.away == s.away &&
+    ((t.over && ret == 0 && t.asked == s.asked && (gone || s.over || s.asked != s.back || s.asked == 18446744073709551615)) ||
+     (t.over == false && ret == s.asked + 1 && ret == t.asked && ret > 0 && gone == false && s.over == false && s.asked == s.back && s.asked < 18446744073709551615))
+}
+@derive(Copy)
+@verify.Contract(target: claim, post: issued, total: true)
+priv struct Issued {}
+priv fn given_up(s: State, n: u64, t: State, ret: bool) -> bool {
+    t.over && t.job == s.job && t.asked == s.asked && t.back == s.back &&
+    ((ret && t.away && s.away == false && s.back < n) ||
+     (ret == false && t.away == s.away && (s.back >= n || s.away)))
+}
+@derive(Copy)
+@verify.Contract(target: abandon, post: given_up, total: true)
+priv struct GivenUp {}
+priv fn answered(s: State, n: u64, t: State, ret: bool) -> bool {
+    t.back == n && ret == s.away && t.away == false && t.over == s.over && t.job == s.job && t.asked == s.asked
+}
+@derive(Copy)
+@verify.Contract(target: complete, post: answered, total: true)
+priv struct Answered {}
+
+priv fn begun(s: State, id: u64, t: State) -> bool {
+    t.job == id && t.back == s.back && t.asked == s.asked && t.away == s.away &&
+    (if s.back == s.asked { !t.over } else { t.over })
+}
+@derive(Copy)
+@verify.Contract(target: begin_job, post: begun, total: true)
+priv struct Begin {}
+priv fn count_ok(count: u64, before: bool, after: bool) -> bool {
+    (before || count < 18446744073709551615) && (!before || count > 0)
+}
+priv fn counted(count: u64, before: bool, after: bool, ret: u64) -> bool {
+    if before == after { ret == count } else if after { ret == count + 1 } else { ret + 1 == count }
+}
+@derive(Copy)
+@verify.Contract(target: account, pre: count_ok, post: counted, total: true)
+priv struct Account {}
+priv fn allowed(stuck: bool, ending: bool, ret: bool) -> bool {
+    if stuck { ret == ending } else { ret }
+}
+@derive(Copy)
+@verify.Contract(target: dispatch, post: allowed, total: true)
+priv struct Dispatch {}
+
+priv fn single(count: u64, left: u64, right: u64, next_left: u64, next_right: u64) -> bool {
+    (left <= 1 && right <= 1 && count == left + right) &&
+    (next_left <= 1 && next_right <= 1 && (left == next_left || right == next_right))
+}
+priv fn balanced(count: u64, left: u64, right: u64, next_left: u64, next_right: u64, ret: u64) -> bool {
+    (next_left <= 1 && next_right <= 1 && ret == next_left + next_right) && ret <= 2
+}
+@derive(Copy)
+@verify.Contract(target: tally, pre: single, post: balanced, total: true)
+priv struct Tally {}
+priv fn released(count: u64, ending: bool, ret: bool) -> bool {
+    (ret == false || ending || count == 0) && (ret || (ending == false && count > 0))
+}
+@derive(Copy)
+@verify.Contract(target: admit, post: released, total: true)
+priv struct Admit {}
+
+priv fn at_most_one(s: State, gone: bool, later: bool, t: State, ret: (u64,u64)) -> bool {
+    ret.1 == 0
+}
+@derive(Copy)
+@verify.Contract(target: twice, post: at_most_one, total: true)
+priv struct Twice {}
+priv fn pending(s: State, n: u64, timeout_first: bool) -> bool {
+    s.asked == n && s.back < n && s.away == false
+}
+priv fn settled(s: State, n: u64, timeout_first: bool, t: State, ret: (bool,bool)) -> bool {
+    t.back == n && t.asked == n && t.away == false && t.over && ret.0 == timeout_first && ret.1 == timeout_first
+}
+@derive(Copy)
+@verify.Contract(target: race, pre: pending, post: settled, total: true)
+priv struct Race {}

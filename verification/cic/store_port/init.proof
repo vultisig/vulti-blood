@@ -1,0 +1,19 @@
+theorem vproof.retry.persistent :
+    (forall count : (forall i : Nat, Nat),
+     forall target : (forall i : Nat, Nat),
+     forall step : (forall i : Nat, (Specs.vproof.retry.post (count i) (target i) (count (Nat.succ i)))),
+     forall start : Nat, forall present : (Nat.le 5 (count start)), forall distance : Nat,
+     ((count (Nat.add start distance)) = (count start))) := {
+    intro count target step start present distance;
+    induction distance {
+        zero => rfl,
+        succ k ih => {
+            have tr : (Specs.vproof.retry.post (count (Nat.add start k)) (target (Nat.add start k)) (count (Nat.succ (Nat.add start k)))) := { exact (step (Nat.add start k)) };
+            rw [ih] at tr;
+            cases tr {
+                inl stay => cases stay { intro nonempty eq => exact eq },
+                inr fill => cases fill { intro empty eq => contradiction }
+            }
+        }
+    }
+}
