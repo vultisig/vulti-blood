@@ -23,3 +23,11 @@ test "a session that ends wipes its frames themselves: a wipe that needs new mem
     forget(mut x)
     assert std.perf.heap_allocs() == before && x.got.len() == 0
 }
+
+test "on the wanted port the name is the name; on another the port goes with it, within 63 bytes and at a character's edge" {
+    assert known_as("Ana's Mac", 47823, 47823) == "Ana's Mac" && known_as("Ana's Mac", 5, 0) == "Ana's Mac"
+    assert known_as("Ana's Mac", 38215, 47823) == "Ana's Mac (38215)" && known_as("Ana's Mac", 38216, 47823) != known_as("Ana's Mac", 38215, 47823)
+    let long = "é".repeat(31)
+    let k = known_as(long, 38215, 47823)
+    assert k.len() == 62 && k == "${"é".repeat(27)} (38215)" && known_as(long, 47823, 47823) == long
+}
