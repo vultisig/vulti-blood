@@ -81,6 +81,6 @@ core is. **In the iPhone app the engine is Blood called by Blood, with no export
 
 **Changed on 30 December, evening** (Blood 0.0.27, abfcd1d6): a watch that is added again while its session is open (the screens' session found it): the session is the
 new number's from then on, and gets its pieces (`Phone.home`); while its own number is still a live one it keeps that, or two records of one watch take turns. With the
-released watch's Swift, on Rust and on Blood: **12 rounds, 1,170 checks each, 0 wrong**; both searches 0 secrets, registers 0.
+released watch's Swift, on Rust and on Blood: **12 rounds, 1,170 checks each, 0 wrong**; both searches 0 secrets, registers 0. Broken copies: 39 of 39 caught, two of them new.
 
 Not tested: a real WatchConnectivity, UWB or Bluetooth; Secure Enclave keys; the app around the engine; an emergency key as the second member.
