@@ -107,7 +107,7 @@ The fuzzer found it: the other side reset its stream and kept the connection. Th
 
 ## Not as iroh
 
-- 128 connections at once from others, where iroh has no limit. Strangers who know the address and say nothing hold a place for 15 s each, so 128 of them at a time keep others out by this way (READ, not run). Tailcat asks for its shared key first.
+- 128 connections at once from others, where iroh has no limit. Strangers who know the address and say nothing hold a place for 15 s each, so 128 of them at a time keep others out by this way (READ, not run).
 
 - A lost relay that waits for its next attempt is dialled at once on `changed`; iroh waits, up to half a minute (READ, `sleep_backoff`).
 - On `changed` iroh drops a relay connection at once if this device has lost the address it was made from. Ours asks, and notices within 0.5 to 5 s.
