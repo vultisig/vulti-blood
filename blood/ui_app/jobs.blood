@@ -267,6 +267,11 @@ pub fn App.old_waits(s: App) -> bool { !(s.old.opens.is_empty() && s.old.alones.
 fn App.hand_out(mut s: App) needs { Worker } {
     // Not while a save is out: it has the vault on loan, and would find it ended in the middle of its work. What opens the vault stays in the core until then.
     if s.old_waits() && !s.saving() { let _ = s.start(.App, .End { old: std.mem.replace(mut s.old, Old {}) }) }
+    // A job that was taken out leaves its short texts in the list, a file's name for one: that goes back zeroed.
+    if !s.jobs.is_empty() { app.given_back.zeroed(|| s.handed_out()) }
+}
+@inline(never)
+fn App.handed_out(mut s: App) needs { Worker } {
     let stuck = Worker.stuck()
     for j in move std.mem.replace(mut s.jobs, []) {
         let (id, job) = move j
