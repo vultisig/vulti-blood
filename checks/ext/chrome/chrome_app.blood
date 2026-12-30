@@ -22,7 +22,7 @@ namespace app.chrome_app
 struct Caller { program: Option<str>, pid: i32 }
 
 /// Linux in macOS's place: who is on a socket is told by the kernel, its program and its parents by /proc. There are no signatures: a browser is a program
-/// whose file is called chrome.
+/// whose file is called chrome, or msedge.
 layer ByPath(box: u64): ui_shell.peer.Code needs { std.os.Libc, std.sys.Fs } {
     fn token(fd: i32) -> Option<ui_shell.peer.Token> {
         let f = std.os.from_raw(fd)
@@ -40,7 +40,7 @@ layer ByPath(box: u64): ui_shell.peer.Code needs { std.os.Libc, std.sys.Fs } {
         let at = pid
         for _ in 0..4 {
             if at <= 1 { return false }
-            if file_of(at) is .Some(f) { if f.ends_with("/chrome") { return true } }
+            if file_of(at) is .Some(f) { if f.ends_with("/chrome") || f.ends_with("/msedge") { return true } }
             at = parent_of(at) ?? 0
         }
         false
@@ -61,13 +61,14 @@ fn yes(v: key_shares.sjson.Val, key: str) -> bool { let x = v.get(key) ?? { retu
 /// The files that are there, and beside them the other vault of a device with two, as `app.places.Selected` has it on a real disk. `held`: AutoFill asks the person.
 struct Second { files: app.device.Files, there: bool = false, first: bool = true, held: bool = false }
 layer Both(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, other: std.sync.Shared<std.sync.Mutex<Second>>): app.device.Disk needs { app.device.Disk } {
-    fn vaults() -> Vec<app.device.Kept> {
+    fn kept() -> Vec<app.device.Kept> {
         let (there, first, theirs) = other.with_mutex { mut o => (o.there, o.first, o.files.get(app.stored.MAIN)) }
         let mine = files.with_mutex { mut f => f.get(app.stored.MAIN) }
         let (.Some(a), .Some(b)) = (mine, theirs) else { return [] }
         if !there { return [] }
         [app.device.Kept { home: if first { 0 } else { 1 }, colour: if first { "gold" } else { "teal" }, mark: app.auto.mark_of(a), active: true }, app.device.Kept { home: if first { 1 } else { 0 }, colour: if first { "teal" } else { "gold" }, mark: app.auto.mark_of(b), active: false }]
     }
+    fn vaults(_action: app.device.VaultAction) -> Option<app.device.VaultInfo> { .Some(if other.with_mutex({ mut o => o.there }) { app.device.VaultInfo { active: 1, other: 2 } } else { app.device.VaultInfo {} }) }
     fn held(_now: u64) -> bool { other.with_mutex { mut o => o.held } }
     fn checked_read(name: str) -> Option<Option<Vec<u8>>> { app.device.Disk.checked_read(name) }
     fn checked_remove(name: str) -> Option<bool> { app.device.Disk.checked_remove(name) }

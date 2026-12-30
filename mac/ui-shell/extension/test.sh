@@ -11,7 +11,9 @@ app="$w/good/Vulti Blood.app"; e=Contents/Resources/BrowserExtension
 bad=0
 ok() { if eval "$2" > /dev/null 2>&1; then echo "$1: yes"; else echo "$1: NO"; bad=1; fi; }
 ok "the copy is the experiment's" 'python3 "$here/own.py" check "$app"'
-ok "only the manifest and one line differ" '[ "$(diff -rq "$src" "$app/$e" | wc -l)" -eq 2 ] && [ "$(diff "$src/background.js" "$app/$e/background.js" | grep -c "^>")" -eq 1 ]'
+cp -R "$src" "$w/theirs"; (cd "$w/theirs" && GIT_DIR="$w/none" GIT_CEILING_DIRECTORIES="$w" git apply -p1 "$here/26.9.patch")
+ok "the released changes of 26.7 to 26.9 are in it" 'grep -q "\"version\": \"26.9\"" "$app/$e/manifest.json" && ! diff -q "$src/popup.js" "$app/$e/popup.js"'
+ok "beside them only the manifest and one line differ" '[ "$(diff -rq "$w/theirs" "$app/$e" | wc -l)" -eq 2 ] && [ "$(diff "$w/theirs/background.js" "$app/$e/background.js" | grep -c "^>")" -eq 1 ]'
 host=$("$here/../own-name.sh" HOST)
 ok "it asks for the host that the app installs" 'grep -qx "const NATIVE_HOST = \"$host\";" "$app/$e/background.js"'
 broken() {
@@ -41,4 +43,5 @@ if bundle worse "$src" "$w/vulti-native-host" > "$w/said" 2>&1; then echo "a hel
 # An extension that names its host elsewhere is not copied half changed.
 cp -R "$src" "$w/moved"; sed 's/const NATIVE_HOST/let NATIVE_HOST/' "$src/background.js" > "$w/moved/background.js"
 if bundle moved-out "$w/moved" > "$w/said" 2>&1; then echo "an extension that changed: NOT CAUGHT"; bad=1; else echo "an extension that changed: caught"; fi
+if bundle twice "$w/theirs" > "$w/said" 2>&1; then echo "an extension of another version: NOT CAUGHT"; bad=1; else echo "an extension of another version: caught"; fi
 exit $bad

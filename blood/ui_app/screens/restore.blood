@@ -179,6 +179,8 @@ pub struct VaultRoute {
     other: bool = false
     switch: bool = false
     transition: VaultTransition = VaultTransition {}
+    /// The window opened over another vault than the one before it: the system's list of passkeys and codes is still that one's.
+    came: bool = false
     next: IncomingBackup = IncomingBackup {}
 }
 

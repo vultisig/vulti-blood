@@ -90,7 +90,7 @@ fn save_parts(f: Flow, rp_id: str, user_name: str, mut out: Vec<Part>) {
     out.push(Part { shape: .Head, text: f.words.t("Save a passkey"), sign: "person.badge.key.fill" })
     out.push(Part { shape: .Pair, text: f.words.t("Site"), two: rp_id.clone() })
     out.push(Part { shape: .Pair, text: f.words.t("Account"), two: if user_name.is_empty() { "—" } else { user_name.clone() } })
-    out.push(Part { shape: .Text, text: f.words.with("You sign in to {0} with Touch ID, no password. The passkey joins your vault at its next unlock and works on your other devices then.", [rp_id.clone()]), tone: .Soft, size: .Caption })
+    out.push(Part { shape: .Text, text: f.words.with("You sign in to {0} with Touch ID, no password.", [rp_id.clone()]), tone: .Soft, size: .Caption })
     if !f.failed.is_empty() { out.push(Part { shape: .Text, text: f.failed.clone(), tone: .Error }) }
     out.push(foot_cancel(f))
     out.push(Part { shape: .Foot, text: f.words.t("Save"), what: SAVE, off: f.busy })

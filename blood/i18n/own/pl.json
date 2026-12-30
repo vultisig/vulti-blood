@@ -52,5 +52,7 @@
   "Vault unavailable. Check storage and try again.": "Sejf niedostępny. Sprawdź pamięć masową i spróbuj ponownie.",
   "Violet": "Fioletowy",
   "Waiting for this device's disk to finish saving…": "Oczekiwanie, aż dysk tego urządzenia skończy zapisywać…",
-  "Waiting for your third device": "Oczekiwanie na trzecie urządzenie"
+  "Waiting for your third device": "Oczekiwanie na trzecie urządzenie",
+  "You sign in to {0} with Face ID, no password.": "Logujesz się do {0} przez Face ID, bez hasła.",
+  "You sign in to {0} with Touch ID, no password.": "Logujesz się do {0} przez Touch ID, bez hasła."
 }

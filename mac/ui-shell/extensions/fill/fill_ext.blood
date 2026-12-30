@@ -141,12 +141,13 @@ pub fn vulti_fill_open(kind: i32, site: [u8], rp_id: [u8], user_name: [u8], user
 /// "": this device never had two vaults.
 fn held(h: Option<app.places.Home>) -> str needs { std.sys.Fs, std.os.Libc, key_shares.Vc } { if h is .Some(x) { x.hold(app.ssh.uuid()) } else { "" } }
 
-/// `what`: `app.fill.TYPE` (`text` is all that stands in the field), another message, or 0: a turn, right after `open` and every 400 ms while it WAITS.
+/// `what`: `app.fill.TYPE` (`text` is all that stands in the field), another message, or 0: a turn, right after `open` and every 400 ms while it WAITS;
+/// and twice a minute while the person is asked, which keeps the app from bringing the other vault forward.
 @export("vulti_fill_tell")
 pub fn vulti_fill_tell(h: u64, what: i32, i: u64, typed: [u8]) -> i64 {
     let .Some(p) = std.hot.try_box_take<Panel>(h) else { return GONE }
     let now = provide { std.sys.Clock.Live } { seconds() }
-    provide { SYSTEM } { provide { Files(p.folder.clone()), Shown, Limit, key_shares.Os, key_shares.System } {
+    provide { SYSTEM } { app.places.hold_on(p.hold, now.to_i64()); provide { Files(p.folder.clone()), Shown, Limit, key_shares.Os, key_shares.System } {
         if what == app.fill.TYPE { if p.flow.end.is_none() { p.flow.typed.set(text(typed)) } }
         else if app.fill.msg_of(what, i) is .Some(m) { app.fill.on(mut p.flow, move m, now) }
         app.fill.turn(mut p.flow, now)
@@ -282,6 +283,19 @@ pub fn vulti_fill_language(preferred: [u8], mut out: [u8]) -> i64 {
     let l = std.bytes.of_str(app.words.pick(text(preferred)))
     if l.len() > out.len() { return GONE }
     std.slice.copy_bytes(mut out, l).to_i64()
+}
+
+/// The colour of the vault in front, on light and on dark (`HomeColour.accent`, HomeMark.swift): the light one's red, green and blue in the bits from 24 up, the
+/// dark one's under them. Bit 48: a warning is in it too, since orange would read as the gold vault's. GONE: there is no vault, and the system's own colour stays.
+@export("vulti_fill_tint")
+pub fn vulti_fill_tint(folder: [u8]) -> i64 {
+    let name = provide { SYSTEM } { let h = app.places.select_home("", text(folder)) ?? { return GONE }; if Mac.public().is_empty() { return GONE }; h.colour_name() }
+    let colours: Vec<(str, i64, i64)> = [("gold", 0x7D581D, 0xE9C088), ("teal", 0x206967, 0x69D8D4), ("blue", 0x2A5FA5, 0xADC9EE), ("violet", 0x753EC9, 0xD2BEF0)
+        ("magenta", 0xA13183, 0xECB7DE), ("red", 0xA93830, 0xEEBAB7), ("green", 0x246C33, 0x80DA92), ("grey", 0x5C5F66, 0xC5C7CB)]
+    for (n, light, dark) in colours {
+        if n == name { let both: i64 = light * 0x1000000 + dark; return if n == "gold" { both } else { both + 0x1000000000000 } }
+    }
+    GONE
 }
 fn seconds() -> u64 needs { std.sys.Clock } { (std.sys.Clock.wall().ns / 1000000000).to_u64() }
 fn text(b: [u8]) -> str { std.text.from_utf8_lossy(b) }

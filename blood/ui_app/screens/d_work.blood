@@ -32,6 +32,31 @@ fn give(s: app.App, n: u64, move reply: std.bytes.Bytes) {
 const TAKEN: str = "Another app already answers your browser, agents or ssh. Quit it, then open this one again."
 pub fn taken_line(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { if s.system.taken { app.look.hint(mut v, "taken", TAKEN, c) } }
 
+/// In a keychain alone: the other systems have none that is asked here, and a file would tell the user names of a locked vault.
+fn keeps_lists(s: app.App) -> bool { s.words.os == .Mac && s.route.enabled && s.route.other }
+/// What the system is told to list for the vault in front, kept for when it comes back (`PasskeyList.parked`).
+pub fn keep_list(s: app.App, list: ui_shell.jobs.Job) needs { app.device.Disk, app.host.Host } {
+    if !keeps_lists(s) { return }
+    if list is .List { passkeys, logins } {
+        let mark = app.brought.mark()
+        if mark.is_empty() { return }
+        let _ = app.host.Host.now(.SetItem { account: app.fill.list_account(mark), text: app.fill.list_text(passkeys, logins) })
+    }
+}
+/// The window came over to this vault: the system lists its passkeys and codes again (`PasskeyList.activate`). With nothing kept its list stays until the next rebuild.
+fn list_again(mut s: app.App) needs { app.device.Disk, app.host.Host } {
+    if !keeps_lists(s) { return }
+    let mark = app.brought.mark()
+    if mark.is_empty() { return }
+    if move app.host.Host.now(.Item { account: app.fill.list_account(mark) }) is .Text { text } {
+        let t = move text
+        if move app.fill.listed_before(t) is .Some(job) { s.ask(.App, move job, .System { wanted: .Nothing }) }
+        std.text.zeroize(mut t)
+    }
+}
+/// That vault is no longer on this device.
+pub fn forget_list(s: app.App, mark: str) needs { app.host.Host } { if s.words.os == .Mac && !mark.is_empty() { let _ = app.host.Host.now(.SetItem { account: app.fill.list_account(mark), text: "" }) } }
+
 /// Every answer is with the thread that sends it: the doors may close.
 fn told_all(s: app.App) -> bool { s.system.front == 0 || std.hot.with_box<std.sync.Shared<std.sync.Mutex<app.doors.Table>>, bool>(s.system.front) { d => app.doors.none_left(d) } }
 
@@ -44,7 +69,10 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
         let taken = std.hot.with_box<std.sync.Shared<std.sync.Mutex<app.doors.Table>>, bool>(s.system.front) { d => app.doors.was_taken(d) }
         if taken { s.system.taken = true }
     }
-    if s.system.switches && told_all(s) { s.system.switches = false; s.route.switch = !app.device.Disk.held(s.now) }
+    if s.system.switches && told_all(s) { s.system.switches = false
+        if !app.device.Disk.held(s.now) { if s.vaults.other != 0 { s.picker.request = .Switch } else { s.route.switch = true } }
+    }
+    if std.mem.replace(mut s.route.came, false) { list_again(mut s) }
     help_scope(mut s)
     read_help(mut s)
     help_once(mut s)
@@ -201,7 +229,7 @@ fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.bro
         // `begin` has it.
         .Used { .. } => .Err(.Done)
         .CodeAsk { host, username } => { let id = app.ask_owner_for_browser(mut s, host, username); .Err(if id.is_empty() { fail_with("not a login whose code the owner keeps") } else { .Asked { id } }) }
-        .CodeState { id } => .Err(if app.code_for_browser_now(s, id) is .Some(x) { .State { state: x.clone() } } else if app.owner_code_for_browser(s, id) is .Some(x) { .State { state: x.clone() } } else { fail_with(if s.route.other && !app.device.Disk.vaults().is_empty() { app.browser.GONE } else { "unknown ask" }) })
+        .CodeState { id } => .Err(if app.code_for_browser_now(s, id) is .Some(x) { .State { state: x.clone() } } else if app.owner_code_for_browser(s, id) is .Some(x) { .State { state: x.clone() } } else { fail_with(if s.route.other && !app.device.Disk.kept().is_empty() { app.browser.GONE } else { "unknown ask" }) })
         .AgentFill { host } => {
             if s.system.desk == 0 { return .Err(.Fill { fill: .None }) }
             let fill = match move with_desk(mut s, .Page { host: host.clone() }) { .Page(b) => { let x = b; let f = fill_of(x); x.zeroize(); f }, .Reply(b) => { let x = b; x.zeroize(); Option<app.browser.Fill>.None }, .Waits(c) => { c.wipe(); Option<app.browser.Fill>.None }, .Ended => Option<app.browser.Fill>.None }
@@ -228,6 +256,13 @@ fn putting(reason: str, move p: app.browse.Put) -> app.browse.Look { app.browse.
 /// comes forward meanwhile, so that what the person says yes to is done in the vault it was asked of.
 pub fn asks_open(s: app.App) -> bool { !s.system.held.is_empty() || s.system.looking != 0 || !s.system.telling.is_empty() }
 
+/// The other vault is on its way to the front: nothing more is begun in this one.
+fn leaving(s: app.App) -> bool { s.system.switches || s.route.switch || s.picker.request != .Status }
+
+/// Whether a change of vaults that the person asked for here has to wait, or is refused (`frontBusy`).
+pub enum Front { Free, Wait, Busy }
+pub fn front_of(s: app.App) -> Front needs { app.device.Disk } { if asks_open(s) || app.device.Disk.held(s.now) { .Busy } else if told_all(s) { .Free } else { .Wait } }
+
 /// The mark of the vault in front; "": it has none here.
 fn own_mark(all: [app.device.Kept]) -> str needs { app.device.Disk } { if all.is_empty() { app.brought.mark() } else { all[0].mark.clone() } }
 
@@ -238,7 +273,7 @@ fn to_front(mut s: app.App, move all: Vec<app.device.Kept>, mark: str) -> app.br
     if mark == all[0].mark { return .Homes { locked: !open, all } }
     if mark != all[1].mark { return fail_with(app.browser.GONE) }
     if open { return fail_with("open") }
-    if !s.route.enabled || s.screen != .Locked || s.sheet != .None || s.saving() || s.halfway() || s.unsaved || s.route.switch || s.system.switches || asks_open(s) || app.device.Disk.held(s.now) { return fail_with("busy") }
+    if !s.route.enabled || s.screen != .Locked || s.sheet != .None || s.saving() || s.halfway() || s.unsaved || leaving(s) || asks_open(s) || app.device.Disk.held(s.now) { return fail_with("busy") }
     // What is told is how it will be; the window goes over to it once the answer is out (`turn`).
     s.system.switches = true
     let after: Vec<app.device.Kept> = []
@@ -251,13 +286,13 @@ fn begin(mut s: app.App, n: u64, move w: app.browser.Want, mark: str) needs { st
     let want = w
     // With two vaults a request about a row that names no vault is no vault's: a row always carried its mark. With one, an older extension's has none.
     let row = match want { .Used { .. } => true, .CodeAsk { .. } => true, .Edit { .. } => true, .AddCode { .. } => true, _ => false }
-    if s.system.switches || (row && (!mark.is_empty() || s.route.other)) {
-        let all = app.device.Disk.vaults()
-        if s.system.switches || (if mark.is_empty() { !all.is_empty() } else { mark != own_mark(all) }) { want.wipe(); give(s, n, app.browser.reply(fail_with(if row { app.browser.GONE } else { "busy" }))); return }
+    if leaving(s) || (row && (!mark.is_empty() || s.route.other)) {
+        let all = app.device.Disk.kept()
+        if leaving(s) || (if mark.is_empty() { !all.is_empty() } else { mark != own_mark(all) }) { want.wipe(); give(s, n, app.browser.reply(fail_with(if row { app.browser.GONE } else { "busy" }))); return }
     }
     match want {
-        .Status => if s.route.other { let all = app.device.Disk.vaults(); if !all.is_empty() { give(s, n, app.browser.reply(.Homes { locked: !s.open.there(), all })); return } }
-        .Front { mark: to } => { let all = app.device.Disk.vaults(); let a = to_front(mut s, move all, to); give(s, n, app.browser.reply(move a)); return }
+        .Status => if s.route.other { let all = app.device.Disk.kept(); if !all.is_empty() { give(s, n, app.browser.reply(.Homes { locked: !s.open.there(), all })); return } }
+        .Front { mark: to } => { let all = app.device.Disk.kept(); let a = to_front(mut s, move all, to); give(s, n, app.browser.reply(move a)); return }
         _ => ()
     }
     if want is .Used { host, username, on } { used(mut s, n, host, username, on); return }
@@ -292,7 +327,7 @@ pub fn looked(mut s: app.App, n: u64, move seen: app.browse.Seen, why: str) need
         try { settled(mut s, n, h.want, mut x)? } catch { e => fail_with(if e.why.is_empty() { "Failed" } else { e.why }) }
     }
     // Which vault a row is of goes with it; nothing brought the other one forward meanwhile (`asks_open`).
-    let of = match a { .Logins { .. } => own_mark(app.device.Disk.vaults()), .Found { .. } => own_mark(app.device.Disk.vaults()), .Cards { .. } => own_mark(app.device.Disk.vaults()), _ => "" }
+    let of = match a { .Logins { .. } => own_mark(app.device.Disk.kept()), .Found { .. } => own_mark(app.device.Disk.kept()), .Cards { .. } => own_mark(app.device.Disk.kept()), _ => "" }
     tell(mut s, n, app.browser.served(move a, of))
 }
 

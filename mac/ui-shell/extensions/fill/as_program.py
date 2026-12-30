@@ -28,7 +28,7 @@ fn calls() -> u8 needs { %s } {
     let h = app.fill_ext.vulti_fill_open(0, [], [], [], [], [], [], [], [], [])
     let n = app.fill_ext.vulti_fill_tell(h, 0, 0, []) + app.fill_ext.vulti_fill_panel(h, mut b) + app.fill_ext.vulti_fill_land(h, app.fill_ext.vulti_fill_run(app.fill_ext.vulti_fill_work(h)))
     let e = app.fill_ext.vulti_fill_end(h)
-    n += app.fill_ext.vulti_fill_listed(e) + app.fill_ext.vulti_fill_part(e, 0, mut b) + app.fill_ext.vulti_fill_forget(e) + app.fill_ext.vulti_fill_close(h) + app.fill_ext.vulti_fill_language([], mut b) + app.fill_ext.vulti_fill_stock([]) + app.fill_ext.vulti_fill_unstock([])
+    n += app.fill_ext.vulti_fill_listed(e) + app.fill_ext.vulti_fill_part(e, 0, mut b) + app.fill_ext.vulti_fill_forget(e) + app.fill_ext.vulti_fill_close(h) + app.fill_ext.vulti_fill_language([], mut b) + app.fill_ext.vulti_fill_tint([]) + app.fill_ext.vulti_fill_stock([]) + app.fill_ext.vulti_fill_unstock([])
     if n == 0 { 1 } else { 0 }
 }
 """ % (", ".join(map(outside, layers)), ", ".join(map(outside, needs))))

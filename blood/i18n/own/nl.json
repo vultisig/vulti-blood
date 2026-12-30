@@ -52,5 +52,7 @@
   "Vault unavailable. Check storage and try again.": "Kluis niet beschikbaar. Controleer de opslag en probeer het opnieuw.",
   "Violet": "Violet",
   "Waiting for this device's disk to finish saving…": "Wachten tot de schijf van dit apparaat klaar is met bewaren…",
-  "Waiting for your third device": "Wachten op je derde apparaat"
+  "Waiting for your third device": "Wachten op je derde apparaat",
+  "You sign in to {0} with Face ID, no password.": "Je logt in bij {0} met Face ID, zonder wachtwoord.",
+  "You sign in to {0} with Touch ID, no password.": "Je logt in bij {0} met Touch ID, zonder wachtwoord."
 }

@@ -41,7 +41,7 @@ pub fn vulti_sheet_tell(h: u64, what: i32, i: u64, typed: [u8]) -> i64 {
     let .Some(p) = std.hot.try_box_take<Open>(h) else { return GONE }
     let now = provide { std.sys.Clock.Live } { seconds() }
     if what == app.fill.TYPE { let t = text(typed); app.fill.typed(mut p.sheet, i, t); std.text.zeroize(mut t); return sheet_back(h, move p) }
-    provide { SYSTEM } { provide { Files(p.folder.clone()), Shown, Limit, key_shares.Os, key_shares.System } {
+    provide { SYSTEM } { app.places.hold_on(p.hold, now.to_i64()); provide { Files(p.folder.clone()), Shown, Limit, key_shares.Os, key_shares.System } {
         if what != 0 { app.fill.on_sheet(mut p.sheet, what, i, now) }
         app.fill.turn_sheet(mut p.sheet, now)
     } }

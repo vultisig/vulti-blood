@@ -23,7 +23,7 @@ app, lib, which = Path(sys.argv[1]), Path(sys.argv[2]).read_text(), sys.argv[3]
 # What each of AutoFill's calls has of its system, as lib.sh has it for its own library.
 stand, mac = re.search(r'system = "(.*?)" if sys\.argv\[2\] == "stand" else """(.*?)"""', lib, re.S).groups()
 f = app / "fill_ext.blood"; t = f.read_text()
-if t.count("provide { SYSTEM }") != 6: sys.exit("one: the calls into the system are not the 6 there were")
+if t.count("provide { SYSTEM }") != 7: sys.exit("one: the calls into the system are not the 7 there were")
 f.write_text(t.replace("provide { SYSTEM }", "provide { " + (stand if which == "linux" else mac) + " }"))
 f = app / "package.blood"; t = f.read_text(); n = t.replace('symbols: ["vc_*"', 'symbols: ["vc_*", "vulti_fill_*", "vulti_app_main"')
 if n == t: sys.exit("one: the app's package.blood is not as expected")

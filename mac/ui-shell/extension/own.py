@@ -9,7 +9,7 @@ never written down: it would only be needed to publish the extension, which is n
 26.9.patch is what the released versions 26.7 to 26.9 brought to it (two vaults on a device, cards, a form that is gone), merged onto 3f6bfc16's files, which are theirs otherwise.
 The host is named in blood/ui_app/core/own_name.blood, and blood/ui_app/core/extension.blood takes the id from the manifest that is made here.
 """
-import base64, hashlib, json, re, shutil, subprocess, sys
+import base64, hashlib, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 OWN = Path(__file__).parents[3] / "blood/ui_app/core/own_name.blood"
@@ -44,11 +44,14 @@ def make(src, to):
     if json.loads((src / "manifest.json").read_text()).get("version") != "26.6":
         die("it is not the extension of 3f6bfc16, which 26.9.patch is for")
     shutil.copytree(src, to, ignore=shutil.ignore_patterns(".DS_Store"))
-    patch = subprocess.run(["patch", "-s", "--no-backup-if-mismatch", "-F0", "-p1", "-d", str(to), "-i", str(Path(__file__).resolve().parent / "26.9.patch")], capture_output=True, text=True)
+    # git, for the patch of a Mac is another program than Linux's; told of no repository around it, in which it would pass over every file in silence.
+    patch = subprocess.run(["git", "apply", "-p1", str(Path(__file__).resolve().parent / "26.9.patch")], cwd=to, capture_output=True, text=True, env={**os.environ, "GIT_CEILING_DIRECTORIES": str(to.resolve().parent), "GIT_DIR": str(to.resolve() / "none")})
     if patch.returncode != 0:
         shutil.rmtree(to)
-        die(f"26.9.patch does not fit: {patch.stdout.strip()}")
+        die(f"26.9.patch does not fit: {patch.stderr.strip()}")
     m = json.loads((to / "manifest.json").read_text())
+    if m.get("version") != "26.9":
+        die("26.9.patch was passed over")
     js = (to / "background.js").read_text()
     if js.count(REAL_LINE) != 1 or js.count(REAL_HOST) != 1:
         die("background.js does not name its host where this expects it: look at it, and mend this script")
