@@ -18,7 +18,7 @@ Against **the released app's own library**, `crates/vulti-net` at 3f6bfc16 with 
 | `strangers` | 4 | silent: dropped after 15 s by both; another first byte: at once by both |
 | `many` | 4 | 20 dials and nobody accepting: 16 wait |
 | `relay_lost` | 3 | killed for 2 s: goes on |
-| `home` | 6 | the home relay is gone for good: the address names the other after 20 s, the released app's after 47 to 50 s |
+| `home` | 6 | the home relay is gone for good: the address names the other after 20 s, the released app's after 47 to 51 s |
 | `changed` | 1 | the relay is back but the next attempt is seconds off: `changed` tries at once |
 
 138 of 138, each on both compilers. `broken.py`: 15 of 15 planted faults seen. Unit tests: app 4, relay 37, node 43, stream 42, datagram 5, all pass.
@@ -36,7 +36,7 @@ Against **the released app's own library**, `crates/vulti-net` at 3f6bfc16 with 
 
 **Size**: the road's test program with and without it, stripped: 1,065,728 bytes more by libllvm, 1,113,408 by clang.
 
-**The private key** (`secrets.py`): 3 copies in memory while a node runs, whatever was dialled or lost; none after it has ended, in 3 of 3 runs. Before, 3 stayed. An array given to a call leaves a copy on the caller's stack, so `iroh_app.start` takes a slice. `Second.start` still takes an array, and so its caller in the road may keep a copy on its stack: not measured.
+**The private key** (`secrets.py`): 3 copies in memory while a node runs, whatever was dialled or lost; none after it has ended, in 3 of 3 runs. Before, 2 stayed. An array given to a call leaves a copy on the caller's stack, so `iroh_app.start` takes a slice. `Second.start` still takes an array, and so its caller in the road may keep a copy on its stack: not measured.
 
 ## Not as iroh
 
