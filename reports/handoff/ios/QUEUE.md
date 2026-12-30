@@ -182,6 +182,15 @@ Mac" list on exactly those. If a newer LLVM gets installed on the Mac (Homebrew,
 next build: results before and after are not comparable. (Which LLVM the release uses, 20.1 or 23, is being measured
 today; do not install or remove one for this: report what is there.)
 
+**19. Idle CPU and wakings on the iPhone (2026-12-30; a battery fault found on Android, the iPhone had it too).**
+With 17, on the same device build. main against `vulti-wip/ios-idle` (17a07617 or later), release build, test
+vault. App in front and locked 60 s; unlocked on the list 60 s; ten seconds after Home. iPhone:
+`xcrun xctrace record --template 'Time Profiler' --device <UDID> --attach <pid> --time-limit 60s --output idle.trace`,
+and the template 'System Trace' for wakings by thread. Simulator:
+`top -l 7 -s 10 -pid <pid> -stats pid,cpu,idlew,power,threads`. Report CPU % and wakings a second, for the app and
+each thread by name. vulti-job and vulti-disk: near 0 a second on the branch, about 50 each on main. Any other
+thread above 5 a second is a find: name and stack. More in `reports/ios/idle.md` once that branch has landed.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
