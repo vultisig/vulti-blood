@@ -162,7 +162,14 @@ def portal():
     answers(0, ["file:///home/a/x.csv"]); ok("where to save", p("save", "x.csv") == "path /home/a/x.csv")
     ok("with the name it begins with", str([x for x in m.GetCalls() if x[1] == "SaveFile"][-1][2][2]["current_name"]) == "x.csv")
     m.AddMethod("org.freedesktop.portal.Settings", "Read", "ss", "v", "ret = dbus.UInt32(1, variant_level=1)"); ok("dark, by an old portal", p("dark") == "dark", p("dark"))
+    ok("appearance falls back to Read", p("appearance") == "1")
     m.AddMethod("org.freedesktop.portal.Settings", "ReadOne", "ss", "v", "ret = dbus.UInt32(2)"); ok("light, by a new one", p("dark") == "light", p("dark"))
+    ok("appearance falls back to ReadOne", p("appearance") == "0")
+    m.AddMethod("org.freedesktop.portal.Settings", "ReadAll", "as", "a{sa{sv}}",
+                "ret = {'org.freedesktop.appearance': {'color-scheme': dbus.UInt32(1), 'reduced-motion': dbus.UInt32(1)}}")
+    ok("dark and reduced motion together", p("appearance") == "3")
+    keys = [x for x in m.GetCalls() if x[1] == "ReadAll"][-1][2][0]
+    ok("only appearance was requested", list(keys) == ["org.freedesktop.appearance"])
 
     # Open dialogs outlive the method call. If the desktop portal itself
     # goes away, it can no longer send the signal that normally ends them.
