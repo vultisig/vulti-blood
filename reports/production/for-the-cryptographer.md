@@ -222,6 +222,21 @@ later backup of the vault too (run). In the released apps the same holds for an 
 
 **A lost picture is a lost vault, with the device in hand.** No second share is left. The owner knows it (decision 83).
 
+**What changes in a file or in the handling of a key** (all of decisions 81 and 83; the app's half: `blood/ui_app/core/alone_key.blood`):
+
+| Where | Before | Now |
+|---|---|---|
+| a backup's public part | `p3`, `wrapped_m` | and `keys`: both boxes. Version 2 as before; released readers pass over it |
+| the vault's slot and its decoy's, inside their seal | share 5's box, with the device's key share | and `"alone":{"four":"<share 4's box>","seen":<time>}`, the same in both. Gone at the next key change |
+| `main/roster.json`, in the clear | | and `"picture_only":1`: this device's vault has no code. The locked screen needs it. It says so to whoever reads the disk |
+| share 4 | shown once as a code under a passphrase | never shown or written, but in its box; in memory while the vault is open, as before |
+| a new device | code and picture | the picture opens both boxes, and shares 4 and 5 open the vault and deal new ones at the next epoch |
+| the picture's key as read back | ended after the check | is to be held until the first backup is saved, to prove that it opens (screens: not built yet) |
+
+A slot and a backup of before open here, and one of these opens in the core of before, with the code and the picture (run, both ways). That core
+drops `alone` when it writes the slot again; such a vault has no code, and its later backups open for nobody. A released app beside this one
+on one Mac would do the same.
+
 **We ask:**
 
 1. Is 128 bits in a picture, beside a file meant for a cloud folder, enough as the only thing between them and the vault?
@@ -236,7 +251,8 @@ later backup of the vault too (run). In the released apps the same holds for an 
 **Run** (Linux x86-64, compiler 0.0.22, both back ends): `checks/picture-backup/run.py`, 20 checks, and ten broken copies of
 the library, each caught; the unchanged cores of 26.6 to 26.9 open such a backup with the code and the picture; the search
 of memory, after each call and with freed blocks held, finds nothing that is not allowed. **Not run:** the compiler the apps
-ship with, arm64, the apps' screens (not built when this was written). Nobody outside has read it.
+ship with, arm64, the apps' screens (not built when this was written). The app's storage half: `checks/picture-backup/app-core/run.sh`, ten tests, the
+disk refusing at each write of a new key and of a first vault among them, and 16 broken copies. Nobody outside has read it.
 
 ## Where to read
 

@@ -150,6 +150,7 @@ fn show_new_keys(mut s: app.App, move m: app.renew.Made) {
     s.alone.code = std.mem.replace(mut x.code, 0)
     s.alone.picture = std.mem.replace(mut x.picture, 0)
     s.alone.sealed_spare = x.sealed_spare.clone()
+    s.alone.sealed_code = x.sealed_code.clone()
     x.end()
     s.clear_fields()
     s.step = .Code
@@ -165,7 +166,7 @@ pub fn commit_new_keys(mut s: app.App) needs { app.device.Disk, app.device.Keys,
     defer std.text.zeroize(mut was.name)
     defer app.call.end(was.key)
     let v = s.held(was.name)?
-    let kept: Result<(), app.call.Fault> = try { if !v.decoy { v.new_keys(app.stored.copy_share(s.alone.stored.share)?, v.roster.clone(), [], false)? } }
+    let kept: Result<(), app.call.Fault> = try { if v.decoy { v.forget_backup(); v.save()? } else { v.new_keys_boxed(app.stored.copy_share(s.alone.stored.share)?, v.roster.clone(), [], false, s.alone.sealed_code, s.now)? } }
     if kept is .Err(e) { v.end(); fail e }
     let decoy = v.decoy
     let removing = s.system.keys.removing
