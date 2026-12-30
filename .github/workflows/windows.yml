@@ -51,14 +51,9 @@ jobs:
           printf '%s\n' 'fonttools==4.61.1 --hash=sha256:10d88e55330e092940584774ee5e8a6971b01fc2f4d3466a1d6c158230880796' 'skia-pathops==0.9.0 --hash=sha256:6a844c95984b60bc4c24de5a4c6eac51a040403e2f0ca42330695f9b1352e6ed' > /tmp/r.txt
           /opt/win/py/bin/pip install -q --require-hashes --only-binary :all: -r /tmp/r.txt
           PATH=/opt/win/py/bin:$PATH python windows/ui_shell/symbols.py android/ui_shell/res/drawable /opt/win/symbols.otf
-      - name: The released app's browser extension
-        run: |
-          git init -q /tmp/vulti && cd /tmp/vulti && git remote add origin https://github.com/vultisig/vulti
-          for i in 1 2 3 4; do git fetch -q --depth 1 --filter=blob:none origin 3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8 && break; sleep 15; done
-          git checkout -q FETCH_HEAD -- extension
       - name: The programs
         run: PATH=/opt/win/py/bin:$PATH checks/windows/runner-build.sh "$RUNNER_TEMP/out"   # the installer reads the font: fontTools
-        env: { LICENSE: "${{ github.workspace }}/LICENSE", EXTENSION: /tmp/vulti/extension, SYMBOLS: /opt/win/symbols.otf }
+        env: { LICENSE: "${{ github.workspace }}/LICENSE", SYMBOLS: /opt/win/symbols.otf }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with: { name: "programs-${{ matrix.arch }}", path: "${{ runner.temp }}/out", retention-days: 1, if-no-files-found: error }
   windows:
