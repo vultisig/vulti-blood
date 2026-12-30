@@ -22,7 +22,7 @@ fn probe() -> bool needs { app.link.Link } {
 }
 fn route(k: Mode, folder: str) -> bool needs { std.sys.Fs, std.os.Libc } {
 BLOOD
-sed -n '/^                let flags = if k.scripted {/,/^                }$/p' "$here/../entry.blood" |
+sed -n '/^                let flags = if k.scripted {/,/^                }$/p' "$here/../entry_sim.blood" |
     sed 's/turn(mut d, h, ev, text, still, bell, notices)/probe()/g' >>"$d/phone_tests.blood"
 cat >>"$d/phone_tests.blood" <<'BLOOD'
     flags
