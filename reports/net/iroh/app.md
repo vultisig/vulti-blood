@@ -66,7 +66,7 @@ A silent relay connection is found by the ping after 15 s, as iroh does it; the 
 
 | | |
 |---|---|
-| fast tests of the app with iroh in it | 748 of 748 |
+| fast tests of the app with iroh in it, since main's cf20c3c7 is in | 785 of 785 |
 | two of ours, iroh the only way | 185 of 185 lines |
 | the same with no way at all | 133 went well, 52 not |
 
@@ -78,6 +78,8 @@ A silent relay connection is found by the ping after 15 s, as iroh does it; the 
 | both | 12, the same | 180 of 180 | iroh 11, tailcat 13 |
 | tailcat; ours has no iroh | 8, the vault theirs | 112 of 112 | tailcat, all 16 |
 | control: iroh wanted, ours has none | 1 | 12 fail | |
+
+With main merged in, one run more of each of the first two rows for each vault: 60 of 60, and two of ours 185 of 185. The switch, turned off in a session that iroh carries (`switch`): the session goes on and what is changed on each side still comes over; the next start has no iroh. 13 of 13, one run.
 
 With one relay process under all four names, about half of the runs over iroh failed: a connection came about and nothing followed. With four, as in the world, none in 24. The likely reason (READ, not traced) is that a relay gives a device's packets to its newest connection, and one device was there twice under two names. So earlier checks that used one relay under several names say less than they seem to. The released app's screens, its Swift engine, automatic sync between the two and any phone: not run.
 

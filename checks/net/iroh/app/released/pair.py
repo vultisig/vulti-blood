@@ -1,9 +1,10 @@
 """An app of ours and the released app's engine as two devices of one vault, over iroh and tailcat alone:
-../pair.sh IROH_RELAY python3 pair.py VULTI_UI WALK_FOLDER PEER_JAR JNA_JAR LIBS GO_PEER NEW_FOLDER iroh|both|tailcat ours|theirs
+../pair.sh IROH_RELAY python3 pair.py VULTI_UI WALK_FOLDER PEER_JAR JNA_JAR LIBS GO_PEER NEW_FOLDER iroh|both|tailcat|switch ours|theirs
 LIBS: folders with the released libvulti_ffi, libvulti_net (../released.sh) and libtailcat, with colons. A code goes from one to the other as
 the picture that a person would scan (zxing-cpp). `iroh`: tailcat's relay goes away once the released engine has its address, so every session
 after that is iroh's. `both`: it stays, and whichever is first carries it. `tailcat`: our app
-has no iroh. `ours`: our app made the vault and
+has no iroh. `switch`: as `iroh`, and our app's switch is turned off in the first session, which goes on; the next start has no iroh, so it opens
+nothing. `ours`: our app made the vault and
 the released one is added; `theirs`: the other way round."""
 import json
 import os
@@ -97,7 +98,7 @@ class App:
 
 def by(answer):
     a = answer.split()
-    return a[:1] == ["unlocked"] and (a[1] == mode if mode != "both" else a[1] in ("iroh", "tailcat"))
+    return a[:1] == ["unlocked"] and (a[1] == ("iroh" if mode == "switch" else mode) if mode != "both" else a[1] in ("iroh", "tailcat"))
 
 
 def together(app, tag, start):
@@ -144,6 +145,13 @@ sleep	3
 press	Lock
 wait	locked	5
 """
+    if mode == "switch":
+        turn = """nav	settings
+expect	iroh: first 0, also connected 0, too slow 0, failed 0	3
+press	Use iroh as well as tailcat
+nav	back
+"""
+        host = host.replace("nav	add\n", turn + "nav	add\n")
     n = start
     for who, script in (("h", host), ("g", guest)):
         t = tag + who
@@ -153,6 +161,12 @@ wait	locked	5
         else:
             app.show(f"{t}.png", r("host", V))
         a = r("unlocked")
+        if mode == "switch" and who == "g":
+            ok("the switch is kept", (app.dir / "settings/net.iroh.off").exists())
+            app.p.wait()
+            t = app.log.read_text(errors="replace")
+            ok("the next start has no iroh: neither opens", a.startswith("no: ") and "FAIL wait unlocked" in t, a)
+            continue
         ok(f"{'the released one scans ours' if who == 'h' else 'ours scans the released one'}: both open", by(a), a)
         r("add", f"{t}-theirs.example", "kim", "Theirs é 1", "a note ✓")
         ok("  ours comes there", r("has", f"{t}-ours.example", "ada", "Ours é 1", "typed here ✓") == "true")
@@ -168,7 +182,7 @@ try:
     ok("the released engine is up with both ways", first == "open tailcat=true iroh=true", first)
     a = r("address")
     ok("it has an address with both in it", a == "true true", a)
-    if mode == "iroh":
+    if mode in ("iroh", "switch"):
         relay.terminate()
         relay.wait()
         print("      tailcat's relay is gone", flush=True)
