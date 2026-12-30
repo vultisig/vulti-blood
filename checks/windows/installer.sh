@@ -21,6 +21,7 @@ tables() {
 ok "a silent install ends well" wine "$old" /S
 for f in vulti.exe vulti-native-host.exe vulti-mcp.exe symbols.otf vulti.ico LICENSE.txt uninstall.exe; do ok "$f is there" test -s "$D/$f"; done
 tables "$old" "install"
+if [ -s "$(dirname "$0")/../../THIRD-PARTY-NOTICES.md" ]; then ok "the notices are there" test -s "$D/THIRD-PARTY-NOTICES.md"; fi
 ok "the Start menu has it" test -s "$menu"
 ok "the desktop has it" test -s "$U/Desktop/$N.lnk"
 ok "Windows' list of programs has its version" test "$(reg DisplayVersion)" = 0.0.1
@@ -41,6 +42,7 @@ ok "off again" wine "$D/uninstall.exe" /S; for _ in 1 2 3 4 5 6 7 8 9 10; do [ -
 for f in vulti.exe vulti-native-host.exe vulti-mcp.exe symbols.otf vulti.ico LICENSE.txt uninstall.exe; do ok "$f is gone" no test -e "$D/$f"; done
 ok "the translation pack is gone" no test -e "$D/words.pack"
 ok "English plurals are gone" no test -e "$D/words/en.json"
+ok "the notices are gone" no test -e "$D/THIRD-PARTY-NOTICES.md"
 ok "the extension is gone" no test -e "$D/extension"
 ok "the shortcuts are gone" no test -e "$menu"; ok "and the desktop's" no test -e "$U/Desktop/$N.lnk"
 ok "Windows' list has it no more" test -z "$(reg DisplayVersion)"
