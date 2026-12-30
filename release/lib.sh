@@ -56,6 +56,7 @@ vb_epoch() { git -C "$vb_root" log -1 --format=%ct "${VB_REV:-HEAD}"; }
 # A release build is of a commit, not of what lies in the folder.
 vb_clean() {
     vb_release || return 0
+    [ -z "${VB_GATE:-}" ] || return 0     # release/gate.sh: a check of the switch, not a build for anyone
     [ -z "$(git -C "$vb_root" status --porcelain)" ] || vb_die "the checkout has changes; a release build is of a commit"
 }
 # The compiler on the path is the pinned one: by version always, by SHA-256 where the pin has one for this machine.
