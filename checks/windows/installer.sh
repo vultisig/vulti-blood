@@ -2,7 +2,7 @@
 # installer.sh OLD-SETUP.exe NEW-SETUP.exe     puts the app on, over itself, over an older one, and off again, in a new Wine prefix. WINE IS NOT WINDOWS.
 # WIN: the tools. NATIVE=1, in Git Bash on a real Windows: with no Wine, in the account's own folders, for a machine that has no such app. The setups: windows/pkg/installer.sh's, versions 0.0.1 and 0.0.2.
 set -u; W=${WIN:-/opt/win} old=$(realpath "$1") new=$(realpath "$2"); P=$(mktemp -d); export WINEPREFIX=$P/prefix; good=0 bad=0; N="Vulti Blood Screens"
-if [ -n "${NATIVE:-}" ]; then export MSYS2_ARG_CONV_EXCL='/S;/v;HKCU'; wine() { [ "$1" != wineboot ] || return 0; timeout 100 "$@" 2>/dev/null; }
+if [ -n "${NATIVE:-}" ]; then export MSYS2_ARG_CONV_EXCL='/S;/v;/ve;/d;/f;HKCU'; wine() { [ "$1" != wineboot ] || return 0; timeout 100 "$@" 2>/dev/null; }
 else wine() { timeout 100 "$W/wine.sh" "$@" 2>/dev/null; }; fi
 ok() { if "${@:2}"; then good=$((good + 1)); echo "ok   $1"; else bad=$((bad + 1)); echo "FAIL $1"; fi; }
 no() { ! "$@"; }
