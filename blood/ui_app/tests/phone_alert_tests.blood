@@ -1,0 +1,51 @@
+namespace app
+
+struct AlertSample {
+    width: f32, side: f32, dark: bool, on: bool, label: str
+    selected: Vec<u64> = []
+}
+
+fn alert_sample(a: AlertSample, mut v: ui.View<u64>) {
+    v.col("panel", ui.Box { w: .Fixed { pt: a.width } }) { mut v =>
+        app.look.phone_alert(mut v, a.width, a.side, "Cancel", a.label, a.on, true, app.look.ink(a.dark), 1u64, 2u64)
+    }
+}
+
+fn alert_select(mut a: AlertSample, move m: u64, move c: ui.Cmds<u64>) -> ui.Cmds<u64> {
+    a.selected.push(m)
+    move c
+}
+
+test "phone alert capsules wrap translations and keep disabled actions inert" {
+    for side in [44.0f32, 48.0] { for width in [170.0f32, 194.0, 230.0] {
+        for dark in [false, true] { for on in [true, false] {
+            for label in ["Use", "Alle ausgewählten Einträge auf diesem Gerät entfernen", std.text.repeat("M", 60)] {
+                let a = AlertSample { width, side, dark, on, label: label.clone() }
+                let w = ui.Scene.open<u64>(64, width, 640.0)
+                let shell = ui.FakeShell {}
+                let _ = w.step_with(a, mut shell, ui.OutlineText {}, alert_sample)
+                let root = ui.key("panel").child("buttons")
+                let keep = w.rect_of(root.child("cancel")) ?? ui.Rect.zero()
+                let go = w.rect_of(root.child("go")) ?? ui.Rect.zero()
+                if label != "Use" {
+                    // Two Android text lines can fit in the minimum target.
+                    // Measure the wrapped words and their actual containment.
+                    let words = w.rect_of(root.child("go").child("label")) ?? ui.Rect.zero()
+                    assert words.h > app.look.line_of(app.look.BODY)
+                    assert words.y >= go.y && words.y + words.h <= go.y + go.h + 0.01
+                    assert words.x >= go.x && words.x + words.w <= go.x + go.w + 0.01
+                    assert go.y + go.h + 6.0 <= keep.y
+                } else if width == 230.0 {
+                    assert keep.x + keep.w + 6.0 <= go.x && go.y == keep.y
+                }
+                for r in [keep, go] {
+                    assert r.h >= side && r.w >= side && r.x >= 0.0 && r.x + r.w <= width + 0.01
+                    let (x, y) = (r.x + r.w - 2.0, r.y + r.h / 2.0)
+                    w.input_with(mut a, .Down { x, y }, alert_sample, alert_select)
+                    w.input_with(mut a, .Up { x, y }, alert_sample, alert_select)
+                }
+                if on { assert a.selected == [1u64, 2] } else { assert a.selected == [1u64] }
+            }
+        } }
+    } }
+}

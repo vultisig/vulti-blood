@@ -305,6 +305,40 @@ pub fn mark<Msg>(mut v: ui.View<Msg>, key: str, text: str, said: str, pt: f32, f
     v.row(key, ui.Box { style: v.style(ui.Style { corners: .Capsule, bg: .Some(bg), pad }), w: .Hug, h: .Hug }) { mut v => say(mut v, "t", text, pt, face, fg); if !said.is_empty() { v.describe_name(said) } }
 }
 
+/// A translated phone alert can need more than one line. Keep the
+/// whole capsule as one accessible control, including when disabled.
+fn alert_action<M>(mut v: ui.View<M>, key: str, label: str, side: f32, deletes: bool, on: bool, c: Ink, move msg: M) {
+    let (bg, fg) = if deletes { (ui.Color.over_srgb(c.raised, c.error, 0.16), c.error) } else { (ui.Color.over_srgb(c.raised, c.text, 0.1), c.text) }
+    let st = v.style(ui.Style {
+        corners: .Capsule, bg: .Some(if on { bg } else { mixed(c.surface, bg, 0.4) })
+        pressed_bg: if on { .Some(ui.Color.over_srgb(bg, fg, 0.16)) } else { .None }
+    })
+    let word = v.style(ui.Style { font: font_at(BODY, ui.FACE_REGULAR, .Center), color: .Some(if on { fg } else { mixed(c.surface, fg, 0.4) }) })
+    v.col(key, ui.Box { w: .Fill, min_h: side, style: st, justify: .Center, pad: ui.Insets.xy(12.0, 8.0) }) { mut v =>
+        v.text_box("label", label, .Fill, .Hug, word)
+        v.decorative()
+    }
+    if on { v.on_click(move msg) } else { v.describe(ui.DISABLED, "") }
+    v.describe_role(.Button)
+    v.describe_name(label)
+}
+
+pub fn phone_alert<M>(mut v: ui.View<M>, width: f32, side: f32, keep: str, does: str, on: bool, deletes: bool, c: Ink, move cancel: M, move confirm: M) {
+    let f = font(BODY, ui.FACE_REGULAR)
+    let half = (width - 6.0) / 2.0
+    if half < side || std.num.max(v.measure_text(keep, f), v.measure_text(does, f)) + 24.0 > half {
+        v.col("buttons", ui.Box { gap: 6.0 }) { mut v =>
+            alert_action(mut v, "go", does, side, deletes, on, c, move confirm)
+            alert_action(mut v, "cancel", keep, side, false, true, c, move cancel)
+        }
+    } else {
+        v.row("buttons", ui.Box { gap: 6.0 }) { mut v =>
+            alert_action(mut v, "cancel", keep, side, false, true, c, move cancel)
+            alert_action(mut v, "go", does, side, deletes, on, c, move confirm)
+        }
+    }
+}
+
 /// A button of an alert: 30 high, as wide as its share. One that deletes has red words on a red ground.
 pub fn capsule<Msg>(mut v: ui.View<Msg>, key: str, label: str, deletes: bool, on: bool, c: Ink, move msg: Msg) {
     let (bg, fg) = if deletes { (ui.Color.over_srgb(c.raised, c.error, 0.16), c.error) } else { (ui.Color.over_srgb(c.raised, c.text, 0.1), c.text) }

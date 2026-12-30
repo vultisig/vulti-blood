@@ -478,7 +478,8 @@ fn draw_asked(s: App, mut v: ui.View<Msg>, q: AskBox, c: app.look.Ink) {
     if s.real { return }
     over_all(mut v, c) { mut v =>
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.raised), radius: ROUND, border_w: 1.0, border: .Some(c.rule), pad: ui.Insets { left: 15.0, top: 19.0, right: 15.0, bottom: 15.0 } })
-        v.col("panel", ui.Box { style: st, w: .Fixed { pt: std.num.min(260.0, std.num.max(s.w - 16.0, 200.0)) }, gap: 10.0 }) { mut v =>
+        let width = std.num.min(260.0, std.num.max(s.w - 16.0, 200.0))
+        v.col("panel", ui.Box { style: st, w: .Fixed { pt: width }, gap: 10.0 }) { mut v =>
             v.describe_dialog()
             v.describe_name(q.title)
             v.key(.Escape, ui.Mods {}, .Cancel)
@@ -488,10 +489,15 @@ fn draw_asked(s: App, mut v: ui.View<Msg>, q: AskBox, c: app.look.Ink) {
                 if !q.text.is_empty() { app.look.wrap(mut v, "text", q.text, app.look.BODY, c.word) }
                 if !q.field.is_empty() { word_field(s, mut v, s.t(q.field), c) }
             }
-            let f = app.look.font(app.look.BODY, ui.FACE_REGULAR)
-            let apart = v.measure_text(s.t(q.go), f) > 100.0 || v.measure_text(s.t(q.keep().0), f) > 100.0
             let (keep, does) = (s.t(q.keep().0), s.t(q.go))
             let no = q.keep().1
+            if s.words.os.phone() {
+                let side: f32 = if s.words.os == .Ios { 44.0 } else { 48.0 }
+                app.look.phone_alert(mut v, width - 30.0, side, keep, does, q.on, !q.harmless, c, move no, q.msg.clone())
+                return
+            }
+            let f = app.look.font(app.look.BODY, ui.FACE_REGULAR)
+            let apart = v.measure_text(does, f) > 100.0 || v.measure_text(keep, f) > 100.0
             if apart {
                 v.col("buttons", ui.Box { gap: 6.0 }) { mut v =>
                     app.look.capsule(mut v, "go", does, true, q.on, c, q.msg.clone())
