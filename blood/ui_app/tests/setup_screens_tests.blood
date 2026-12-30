@@ -40,7 +40,7 @@ fn One.kind(o: One) -> str { o.w.s.screen.kind() }
 
 /// Add vault, the setup of `devices`, the name twice.
 fn One.create(mut o: One, setup: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
-    assert o.w.press("Add vault") == "" && o.w.press(app.this_os.OS.says(if setup == "This computer, a phone" { "This computer, a phone and an emergency key" } else { setup })) == ""
+    assert o.w.press("Add vault") == "" && o.w.press(app.this_os.OS.says(if setup == "This computer, a phone" { "This computer, a phone and an emergency key" } else { setup })) == "" && o.w.press("Continue") == ""
     assert o.w.type_into("Vault name", NAME) == "" && o.w.type_into("Vault name again", NAME) == "" && o.w.press("Create vault") == ""
     o.turn(wire)
 }
@@ -76,6 +76,7 @@ test "three devices by their screens: the codes, the steps, every size; each end
         assert a.w.s.has_main && c.w.s.has_main && !a.w.s.main_one && a.w.s.open.stored.roster.len() == 3 && !a.w.s.sharing.setup.on() && a.w.s.key_share == 0
         assert c.seen().contains("AXStaticText Nothing here yet") && !c.seen().contains("Your emergency key is not saved")
         c.w.send(.Settings)
+        assert c.w.press("Devices and activity") == ""
         let z = c.seen()
         assert z.contains("AXStaticText Mac A, Not synced yet") && z.contains("AXStaticText Phone B, Not synced yet") && z.contains("AXStaticText Phone C, This device") && z.contains("Replaces a lost device.")
         a.end()

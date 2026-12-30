@@ -836,3 +836,14 @@ we are ready". So:
   released app's place. So the move to the released app's identifiers is kept prepared and tested (same
   identifiers and groups, the released store read in place), switched by the release environment, not built by
   default. When, is the owner's word.
+
+## 75. It is the wasm app, not a "web demo" (2026-12-30)
+
+The owner: "don't call it web-demo, it's just wasm". The browser build is the wasm target of the same app: named
+`wasm` in folders, scripts, reports and the ledger from here on. Decision 52 stands: it is not published.
+
+## 76. The other agent has stopped (2026-12-30, 09:49 UTC)
+
+The owner: "i stopped codex, keep going". Its last commit on main is `1101dbe5` (09:47 UTC). From here main moves
+only through the gate's push turn (reports and `checks/fuzz/` excepted), as decision 70 says. What it landed after
+the last green commit `eb9bd2f7` (150 files outside `reports/`) is reviewed and mended forward, not reverted.

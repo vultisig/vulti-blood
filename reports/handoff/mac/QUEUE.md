@@ -1040,6 +1040,10 @@ note `ui.Alert` is now `ui.AppAlert`, EV_SYSTEM and EV_DROP are 64 and 65; build
 then the toolkit's own suite on the Mac, your usual run (first frame against 7.68 ms, memory, bundle size), and whether
 words are as thick as Swift's again. Say what does not compile, with its output.
 
+**111. The keys harness after a tests-only patch (2026-12-30).** When branch `vulti-wip/review-core` (efeb9684) is
+on main: run the keys harness on the Mac once (it now links on Linux too, 22 of 22 there; its macOS side was not
+run after the patch). Count and output under `reports/handoff/mac/keys-harness/`.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

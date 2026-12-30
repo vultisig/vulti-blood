@@ -129,10 +129,6 @@ fn App.share_summary(s: App) -> str {
     s.words.count(n, "{0} people · {1} shared", ["${if s.sharing.given is .Some(g) { g.all.len() } else { 0 }}"])
 }
 
-pub fn settings_share(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    app.look.section(mut v, "share", "", c) { mut v => opens(mut v, "open", "person.2", s.t("Sharing"), s.share_summary(), c, .Sharing { msg: .Page { page: .Share } }) }
-}
-
 // ------------------------------------------------------------- the pages
 
 /// "What they get": Everything, and a switch for each kind with "<n> of <m> shared", each row opening that kind's list.

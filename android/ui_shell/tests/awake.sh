@@ -96,7 +96,7 @@ namespace app
 @derive(Copy, Eq) enum Screen { Locked, Unlocked, Setup }
 @derive(Copy, Eq) enum Presence { Visible, Hidden, Deferred }
 struct App { window: bool = true, flow: bool = false, screen: Screen = .Locked }
-fn App.in_flow(s: App) -> bool { s.flow }
+fn App.pairing_display(s: App) -> bool { s.flow }
 struct Front { s: App = App {}, lit: bool = false, presence: Presence = .Visible, allow: bool = true, calls: Vec<bool> = [] }
 const AWAKE: u64 = 23
 fn asked(mut f: Front, op: u64, a: [u8], b: [u8]) -> Option<Vec<u8>> {

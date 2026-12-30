@@ -273,3 +273,32 @@ test "what two devices of the vault ask each other for an SSH key goes over thei
         c.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
+
+test "linked attachment transport carries a large summary within Road frames" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut a, mut b, mut c, 2, wire)
+        for _ in 0..1 { app.adding_tests.lock(mut a, wire); app.adding_tests.lock(mut b, wire) }
+        assert app.adding_tests.unlock(mut a, mut b, wire) == "unlocked unlocked"
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        let payload = Vec.filled<u8>(967371, 42)
+        let summary = app.link.message("summary")
+        summary.bytes("summary", payload)
+        let first = a.w.s.flow.ch.sent
+        let side = if a.w.s.flow.ch.host { "host" } else { "guest" }
+        provide { app.link.Wire(wire, "Mac A") } { a.w.s.flow.ch.send(move summary)? }
+        assert a.w.s.flow.ch.sent > first + 1
+        for n in first..a.w.s.flow.ch.sent {
+            let frame = read(wire, "${a.w.s.flow.ch.sid}.$side.$n")
+            assert !frame.is_empty() && frame.len() <= 1 << 20
+        }
+        let got = provide { app.link.Wire(wire, "Phone B") } { b.w.s.flow.ch.next()? }
+        let .Some(m) = move got else { assert false; return }
+        assert m.t() == "summary" && m.bytes("summary")? == payload
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
+}

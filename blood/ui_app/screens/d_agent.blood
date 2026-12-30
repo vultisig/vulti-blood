@@ -380,11 +380,12 @@ fn draw_access(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             app.look.say(mut v, "for", s.t("For"), app.look.BODY, ui.FACE_REGULAR, c.text)
             // `Picker`: a pop-up button.
             let name = minutes_name(s)
-            v.stack("pick", ui.Box { w: .Fixed { pt: v.measure_text(name, app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 40.0 }, h: .Fixed { pt: 26.0 } }) { mut v =>
+            v.stack("pick", ui.Box { w: .Fixed { pt: v.measure_text(name, app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 54.0 }, h: .Fixed { pt: 26.0 } }) { mut v =>
                 let st = v.style(ui.Style { radius: 6.0, bg: .Some(c.high), color: .Some(ui.Color.clear()), border_w: 1.0, border: .Some(c.line.with_alpha(0.6)), hover_bg: .Some(c.primary.with_alpha(0.12)) })
                 v.button_box("do", "${s.t("For")}, $name", .Fill, .Fill, st, .System { msg: .PickMinutes { open: true } })
                 v.describe_role(.PopUpButton)
                 v.row("face", ui.Box { w: .Fill, h: .Fill, gap: 6.0, align: .Center, justify: .Center }) { mut v =>
+                    app.look.symbol(mut v, "duration", minutes_icon(s.system.minutes), 12.0, c.primary)
                     app.look.say(mut v, "t", name, app.look.BODY, ui.FACE_REGULAR, c.text)
                     v.decorative()
                     app.look.symbol(mut v, "sign", "chevron.up.chevron.down", 9.0, c.primary)
@@ -400,6 +401,7 @@ fn draw_access(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     }
 }
 
+fn minutes_icon(m: u64) -> str { if m == 60 { "clock" } else if m == 1440 { "sun.max" } else { "calendar" } }
 fn minutes_name(s: app.App) -> str { for (m, t) in TIMES { if s.system.minutes == m { return s.t(t) } }; "" }
 
 /// The times to choose from, over the button that opens them: 120 of buttons lie under its row.
@@ -414,7 +416,10 @@ fn draw_minutes(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             let st = v.style(ui.Style { overlay: true, bg: .Some(c.card), radius: 10.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(6.0) })
             v.col("items", ui.Box { style: st, w: .Fixed { pt: 160.0 } }) { mut v =>
                 v.key(.Escape, ui.Mods {}, .System { msg: .PickMinutes { open: false } })
-                for (m, t) in TIMES { app.menu_item(mut v, "for$m", s.t(t), s.system.minutes == m, c, .System { msg: .Minutes { n: m } }) }
+                for (m, t) in TIMES {
+                    let choice = app.Choice { name: s.t(t), sign: minutes_icon(m), ticked: s.system.minutes == m }
+                    app.symbol_menu_row(mut v, "for$m", choice, choice.name, 32.0, c, .System { msg: .Minutes { n: m } }, false, 0, 0, app.look.BODY)
+                }
             }
         }
     }
