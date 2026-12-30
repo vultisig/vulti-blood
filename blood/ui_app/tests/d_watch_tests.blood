@@ -663,3 +663,36 @@ test "one that a key change left out is added again under another id; Cancel on 
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }
+
+test "the decoy vault gives no part after a scan" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        linked(mut t)
+        t.lock()
+        app.two_tests.do(mut t.b, .Lock)
+        t.both(4)
+        // Both open the decoy, by a name that is no vault's.
+        do(mut t, .AskUnlock)
+        t.a.typed[app.NAME].set("some other name")
+        do(mut t, .Submit)
+        t.both(2)
+        app.two_tests.scan(mut t.b, t.a.flow.qr)
+        t.both(8)
+        assert t.a.open.there() && t.a.open.stored.decoy
+        app.two_tests.do(mut t.b, .Lock)
+        t.both(4)
+        state(mut t, REACH | PAIRED | APP_)
+        do(mut t, .AddDevice)
+        watch(mut t, .Add)
+        go(mut t, mut w, 2)?
+        assert t.a.screen == (app.Screen.System { screen: .WatchScan }) && !t.a.shown_code().is_empty()
+        app.two_tests.scan(mut t.b, t.a.shown_code())
+        go(mut t, mut w, 10)?
+        let n: u64 = provide { app.device.Memory(t.db) } { app.cosigners.read(app.beside.kept() ?? app.link.In {}).len() }
+        assert n == 0 && w.asked("cosign_enroll") == 0 && t.b.screen is .Failed { .. }
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}

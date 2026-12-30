@@ -488,6 +488,8 @@ pub fn asked_to_cosign(mut s: app.App, m: app.link.In) needs { app.link.Link, ke
     if app.who(s.flow.stored, s.flow.pin) != from { fail say_no("unknown device") }
     let mine = app.call.bytes(256, |mut out| mac.opening.vb_mac_vault_unlock_challenge(s.flow.stored.vault, mut out))?
     if m.bytes("challenge")? != mine { fail say_no(s.t("Not your vault")) }
+    // Never the decoy vault: its share is no part of a co-signer's, and the record would go beside the real one.
+    if s.flow.stored.decoy { fail say_no("Unexpected: co-signer") }
     let stored = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty())
     let side = app.pair.Side { ch: std.mem.replace(mut s.flow.ch, app.link.Channel {}), pin: s.flow.pin.clone() }
     s.flow.end()
