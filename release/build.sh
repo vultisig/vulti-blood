@@ -14,6 +14,7 @@ case $(realpath -m "$out")/ in "$(realpath "$vb_root")"/*) vb_die "OUT is inside
 vb_clean; named=
 # The notices name what is in the tree and what the apps are made from; every package carries them (release/check.py looks).
 sh "$vb_root/checks/notices/check.sh" > /dev/null || vb_die "checks/notices/check.sh fails: the notices are not true to the tree"
+vb_llvm
 case $platform in
     linux-amd64|linux-arm64) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/linux.sh" "${platform#linux-}" "$out"; kind=linux ;;
     windows-x64|windows-arm64) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/windows.sh" "${platform#windows-}" "$out"; kind=windows ;;
@@ -31,9 +32,10 @@ case $platform in
 esac
 out=$(cd "$out" && pwd)
 if [ -n "$named" ]; then for f in "$out"/*; do [ -f "$f" ] && mv "$f" "$(dirname "$f")/REHEARSAL-$(basename "$f")"; done; fi
+vb_built_with > "$out/BUILT-WITH"
 (cd "$out" && find . -maxdepth 1 -type f ! -name SHA256SUMS | LC_ALL=C sort | xargs sha256sum > SHA256SUMS)
 echo "release: $platform at $(git -C "$vb_root" rev-parse HEAD), version $VB_VERSION build $VB_BUILD"; cat "$out/SHA256SUMS"
 # The gate: nothing of a test in what was built.
-found=0; python3 "$here/check.py" "$kind" $(find "$out" -maxdepth 1 -type f ! -name SHA256SUMS) || found=$?
+found=0; python3 "$here/check.py" "$kind" $(find "$out" -maxdepth 1 -type f ! -name SHA256SUMS ! -name BUILT-WITH) "$out/BUILT-WITH" || found=$?
 [ "${notfor:-0}" = 0 ] || found=1
 [ "$found" = 0 ] || { echo "release: NOT A RELEASE: the check found what a release may not hold" >&2; exit 1; }

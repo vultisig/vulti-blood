@@ -181,8 +181,21 @@ class Look:
         if (named, code) != (v, n): self.faults.append(f"{name}: version {(named, code)} is not release/version's {(v, n)}")
         if package in (None, "com.vulti.blood") or re.search(r"preview|screens|\.lab\b|\.test\b", package): self.faults.append(f"{name}: its application id {package} is a test build's")
 
+    def built_with(self, p):
+        """BUILT-WITH, which release/build.sh writes beside the packages, against release/pins: the tools that make the machine code."""
+        pins = dict(l.split("=", 1) for l in (here / "pins").read_text().splitlines() if re.match(r"[A-Z0-9_]+=", l))
+        said = dict(l.split("=", 1) for l in p.read_text().splitlines() if "=" in l)
+        v, n = version()
+        if not said.get("version", "").startswith(f"{v} build={n} kind=release"): self.faults.append(f"{p}: it is of {said.get('version')}, not release/version's release build")
+        if "blood" in said:
+            if pins["BLOOD_COMPILER_SHA256"] not in said["blood"]: self.faults.append(f"{p}: the compiler is not the pinned one ({said['blood'][:60]})")
+            if pins["LIBLLVM_SHA256"] not in said.get("libllvm", ""): self.faults.append(f"{p}: libLLVM is not the pinned one ({said.get('libllvm', '')[:80]})")
+            if said.get("release_cc") != "libllvm": self.faults.append(f"{p}: BLOOD_RELEASE_CC was {said.get('release_cc')}")
+        if os.environ.get("VB_REHEARSAL"): self.faults = [f for f in self.faults if not (str(p) in f and "the compiler is not the pinned one" in f)]
+
     def path(self, p):
         p = Path(p)
+        if p.name == "BUILT-WITH" and p.is_file(): return self.built_with(p)
         if p.is_dir():
             for f in sorted(p.rglob("*")):
                 if f.is_file() and not f.is_symlink(): self.data(str(f), f.read_bytes())
