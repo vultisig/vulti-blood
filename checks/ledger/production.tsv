@@ -56,13 +56,13 @@ safari,chrome,edge,firefox	R	unknown	reports/production/store-rules.md	| Extensi
 wasm	R	red	reports/production/store-rules.md	| Web demo | n/a | n/a | part | part |	licence file has one licence only
 wear	F	unknown	reports/production/watch-wear.md	| Features | **all of 26.9**	released 26.9 program untouched on the Blood core, own screens; never used by hand on a watch
 wear	U	unknown	reports/production/watch-wear.md	## A watch that already helps a vault	released phone, released and Blood watch apps side by side: 24 of 24 in each of 3 mixes, broken core caught; over pipes, not Bluetooth
-wear	I	unknown	reports/production/watch-wear.md	| Upgrade and back |	26.6/26.9 over one another both ways in an emulator, on 0.0.25; not a watch that already helps
+wear	I	unknown	reports/production/watch-wear.md	| Upgrade and back |	0.0.27 packages over the released 26.6/26.9 and back in an emulator, identity kept and opened each time; not a watch that already helps a vault
 wear	S	unknown	reports/production/watch-wear.md	## Memory (	core memory search finds nothing, constant-time look nothing unexplained, 0.0.27 arm64; Kotlin's copies as released
 wear	T	unknown	reports/production/watch-wear.md	| No test door |	library exports exactly the app's 701 names, checked at each build
 wear	C	unknown	reports/production/watch-wear.md	## On 0.0.27	arm64: 503,836 cases 0 wrong; armeabi-v7a not built
 wear	P	red	reports/production/watch-wear.md	| Speed |	0.47 of the Rust's instructions in all, but 5 small calls over it; no time from a watch
-wear	E	unknown	reports/wear/release.md	# The Wear OS app built from source	one command, same bytes twice (0.0.25); id, name, key are the owner's; no THIRD-PARTY-NOTICES yet; not installed
-wear	V	unknown	reports/production/watch-wear.md	## On 0.0.27	core, engine tests, memory, constant time redone; emulator upgrade and the C layer's wipes not yet
+wear	E	unknown	reports/wear/release.md	# The Wear OS app built from source	one command, same bytes twice (0.0.25); 0.0.27 packages installed and started in an emulator; id, name, key are the owner's; no THIRD-PARTY-NOTICES yet
+wear	V	unknown	reports/production/watch-wear.md	## On 0.0.27	core, engine tests, memory, constant time, the C layer's wipes, emulator upgrade all redone on 0.0.27, arm64 only; armeabi-v7a not built
 watch	F	unknown	reports/production/watch-apple.md	| Features of 26.9 |	26.9 engine on Blood: 645 checks 0 wrong on Linux; released SwiftUI; 26.9 never built on a Mac
 watch	U	unknown	reports/production/watch-apple.md	| Upgrade and back |	stored state only, on Linux
 watch	I	unknown	reports/production/watch-apple.md	| Upgrade and back |	on a watch it needs the released app's id and team: the owner's
