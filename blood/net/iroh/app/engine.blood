@@ -309,6 +309,14 @@ fn Engine.tend(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, 
         }
         i += 1
     }
+    for i in 0..e.pings.len_linear() {
+        if e.pings[i].mark == 0 || e.pings[i].asked || e.pings[i].cover.is_empty_linear() { continue }
+        if e.pings[i].cover[0].question() is .Some(chain) {
+            e.pings[i].asked = true
+            let (mark, host) = (e.pings[i].mark, e.pings[i].url.name())
+            if !e.desk.judge(mark, chain, host) { e.end_ping(i, .Failed) }
+        }
+    }
 }
 
 /// The relay's connection has broken: `stay` says when to dial again.
