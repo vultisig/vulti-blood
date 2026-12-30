@@ -1,10 +1,19 @@
-# Pairing and threshold unlock against Vulti Rust
+# Pairing and threshold unlock: hand-written summaries of the Blood and the Rust
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Seven table-like pairs (purpose, role, code, three wire layouts, DER width) generated from constants and match arms read from `pairing.blood` and from excerpts of the Rust at 3f6bfc16 (`audit.py` re-reads them from Git). Ten decision pairs (seal, open, next, response, auth, complete, begin, partial, final, contribute) written by hand in `projections.blood`, both the `rust_` and the `port_` side. Eight Blood files and four Rust files are pinned whole by SHA-256; substrings must occur in order.
+- **Shows:** The constants, tables and field offsets of the two sources are equal. For the ten decisions: the two hand-written summaries return the same status code.
+- **Assumes:** For the ten decisions, that each summary says what its source does, and that every primitive gives the same result on both sides: each signature check, key agreement, ID check and AEAD result is one Boolean passed to both. Five pairs, `seal` among them, are the same text on both sides.
+- **Does not show:** That the Blood pairing or unlock behaves as the Rust does. No differential run belongs to this bundle; `harness-pairing` is the test of that. Recorded differences: Blood truncates DER to 256 bytes, and checks a 16-byte minimum in `open`.
+<!-- scope:end -->
 
 The [pairing harness](../../../harness-pairing/Cargo.toml) and [unlock harness](../../../harness-unlock/Cargo.toml) both target Vulti Rust [3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8](https://github.com/vultisig/vulti/tree/3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8/crates/vulti-core/src). The suite checks pairing and threshold-unlock decisions against that revision. It covers **33 total contracts, 224 verification conditions and 19 additional theorems**.
 
 [Staging](stage.py) checks the hashes of eight Blood files and the revision in both harnesses. [Source audit](audit.py) reads four original files at that Git revision and compares their hashes and 31 selected declarations with [rust.json](rust.json). The stager extracts purpose arms, key assignments, numeric constants, frame boundaries and the code modulus. It checks relevant calls and guards in source order. [Scalar projections](projections.blood) express their observable results. The translation is manually reviewed and outside the kernel.
 
-For each of 16 pairs the prover checks each implementation against an [exact postcondition](pair_spec.blood), then [proves equality](pair.proof) of the two outputs for common inputs. The 33rd contract describes a length difference. Three additional induction theorems extend equality to histories.
+For each of 16 pairs the prover checks each implementation against an [exact postcondition](pair_spec.blood), then [shows](pair.proof) that the two give the same output when every primitive result is passed to both as the same input. The 33rd contract describes a length difference. Three additional induction theorems extend equality to histories.
 
 ## Pairing
 
@@ -14,7 +23,7 @@ For each of 16 pairs the prover checks each implementation against an [exact pos
 - `role` proves the send and receive selection for both endpoints using arbitrary key labels. `code` proves equality of the numeric six-digit code for every common big-endian 32-bit word. Formatting, key derivation and equality of the underlying words or secrets remain assumptions.
 - `open.history` and `seal.history` prove equality of statuses and directional counters at every step, starting with equal counters and using common operation outcomes and lengths. Rust’s AEAD is assumed to reject ciphertext shorter than 16 bytes. This covers arbitrary sequential calls on a live direction with no external counter writes.
 
-**Two boundaries matter for compatibility.** Rust encrypts before attempting the checked increment. Blood now rejects LAST before encryption. Both preserve the counter and return Malformed at LAST. This deliberate hardening changes the call sequence. Rust appends the returned DER vector, while the Blood callback uses a 256-byte buffer and caps nonnegative reported lengths. The cap preserves widths through 256 and shortens larger reported lengths. Equality of complete wire layouts requires equal effective widths.
+**One boundary matters for compatibility.** Rust encrypts before attempting the checked increment, and so does Blood; both keep the counter and return Malformed at LAST, and the two `seal` projections are the same text. Rust appends the returned DER vector, while the Blood callback uses a 256-byte buffer and caps nonnegative reported lengths. The cap preserves widths through 256 and shortens larger reported lengths. Equality of complete wire layouts requires equal effective widths.
 
 ## Partial unlock and combine
 
@@ -27,7 +36,7 @@ The proof assumes equal ID-check results, membership, both proof-verification ou
 From this directory use the [proof toolchain](../run.sh) and a Git clone containing the pinned Vulti revision.
 
 ```sh
-export VULTI_RUST="$HOME/Dev/Vulti/vulti"
+export VULTI_RUST=/path/to/clone/of/vultisig/vulti
 ./run.sh "$PROVER_ROOT" ../../..
 ./run.sh "$PROVER_ROOT" ../../.. --replay
 ```

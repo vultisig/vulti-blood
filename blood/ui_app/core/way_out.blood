@@ -2,8 +2,9 @@
 // here and change only what they say they change, or the one forgets what the other has (the relay map, on 2026-12-27: no way to a device but the local one).
 namespace app
 
-/// The experiment's own service, which the bundle names in NSBonjourServices (reports/handoff/mac/APP-IDENTITY.md): it never meets a released app.
-pub const NEARBY: str = "_vultiblood._tcp"
+/// The released app's service, so that the two find each other on one network; Apple's bundles name it in NSBonjourServices, or the system refuses. Its port
+/// 47823 is one program's at a time: who comes second takes another and says which (road.blood, `known_as`).
+pub const NEARBY: str = "_vulti._tcp"
 
 /// Of a program over a test folder (walks, pair.sh, trio.sh, `window FOLDER`): the apps that a person runs on this network neither see it nor are looked for by it.
 /// The bundle names it too, for a test folder's window in a bundle.
@@ -21,6 +22,13 @@ pub fn by_proxy(mut o: road.Options) needs { std.sys.Env } {
     let (by, past) = libtailcat.proxy_from_environment()
     o.proxy = by
     o.no_proxy = past
+}
+
+/// Iroh beside tailcat, on trial, as in the released app: on unless this device's switch says otherwise. What the switch says counts from the next
+/// start on. `off`: what `net.iroh.off` (screens/d_trial.blood) was when the app started. A build without iroh takes no notice.
+pub fn with_iroh(mut o: road.Options, held: app.net_identity.Held, off: bool) {
+    o.iroh = !off
+    if o.iroh { o.iroh_key = vault.text.own(held.iroh) }
 }
 
 /// Both ways, by the local network and by tailcat, directly or by a relay. `identity`: SECRET, "" for a new one.

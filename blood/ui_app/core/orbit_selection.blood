@@ -5,20 +5,18 @@ fn same_home(a: Home, b: Home) -> bool {
     a.suffix == b.suffix && a.own == b.own && a.group == b.group &&
     a.shared_id == b.shared_id && a.private_id == b.private_id
 }
-fn unheld(group: str) -> bool needs { std.sys.Fs } {
-    let dir = "$group/homes/holds"
-    if absent(dir) { return true }
-    if inode(dir) == 0 { return false }
-    try { std.sys.Fs.list(dir)?.is_empty() } catch { _ => false }
-}
+/// No check outside the app holds the vault in front. The file of a panel that died is taken away once it is old, or no vault could ever change again (`Home.held`).
+fn Home.unheld(h: Home) -> bool needs { std.sys.Fs, std.sys.Clock } { !h.held(std.sys.Clock.wall().ns / 1000000000) }
 
 // An extension can keep a pinned view but cannot initiate a home change.
-pub fn Home.plan_switch(h: Home) -> Option<Switch> needs { std.sys.Fs } {
+pub fn Home.plan_switch(h: Home) -> Option<Switch> needs { std.sys.Fs, std.sys.Clock } { if h.unheld() { h.across() } else { .None } }
+/// The same whether or not something holds it: that the other vault is there at all.
+fn Home.across(h: Home) -> Option<Switch> needs { std.sys.Fs } {
     if h.own.is_empty() || h.group.is_empty() || !h.live() { return .None }
     // The one after it: a second vault may lie beside homes since the released app moved the flat one into its first.
     let number = match h.other_suffix() { "" | "/homes/0" => "0", "/homes/1" => "1", _ => if clear(h.group) && clear(h.own) { "1" } else { SECOND.clone() } }
     let current = select_home(h.own,h.group)?
-    if !same_home(h,current) || !unheld(h.group) { return .None }
+    if !same_home(h,current) { return .None }
     let next = choose_home(h.own,h.group,number)?
     if !next.complete() || next.suffix == h.suffix { return .None }
     .Some(Switch { before: h.clone(), after: next })
@@ -26,7 +24,7 @@ pub fn Home.plan_switch(h: Home) -> Option<Switch> needs { std.sys.Fs } {
 
 // New panels see the changed front. An operation already started keeps its own
 // Home value. Never redirect an existing Disk provider by changing its paths.
-pub fn Switch.commit_locked(move change: Switch) -> Option<Home> needs { std.sys.Fs, std.os.Libc } {
+pub fn Switch.commit_locked(move change: Switch) -> Option<Home> needs { std.sys.Fs, std.os.Libc, std.sys.Clock } {
     let group = change.before.group
     let marker = change.before.marker()
     let guard = try { std.sys.Fs.try_lock_path("$group/$marker")? } catch { _ => return .None }
@@ -73,8 +71,8 @@ fn Home.colour(h: Home) -> u8 needs { std.sys.Fs } {
 
 /// Set up a sibling without publishing it. A cancelled setup may reuse only
 /// its own empty slot directory. Never replace a prior vault or its slots.
-fn Home.prepare(h: Home, colour: u8) -> Option<Home> needs { std.sys.Fs, std.os.Libc } {
-    if colour < 1 || colour > 8 || colour == h.colour() || !h.complete() || !unheld(h.group) { return .None }
+fn Home.prepare(h: Home, colour: u8) -> Option<Home> needs { std.sys.Fs, std.os.Libc, std.sys.Clock } {
+    if colour < 1 || colour > 8 || colour == h.colour() || !h.complete() || !h.unheld() { return .None }
     let suffix = match h.suffix { "" => SECOND.clone(), "/homes/0" => "/homes/1", "/homes/1" => "/homes/0", _ => return .None }
     let (a,g) = ("${h.own}$suffix","${h.group}$suffix")
     let marker = h.marker()
@@ -105,10 +103,10 @@ pub struct Mount { active: Home, previous: Option<Home> = .None }
 fn Mount.info(m: Mount) -> app.device.VaultInfo needs { std.sys.Fs } {
     let active = m.active.colour()
     if m.previous.is_some() { return app.device.VaultInfo { active, pending: true } }
-    let other = if m.active.plan_switch() is .Some(change) { change.after.colour() } else { 0 }
+    let other = if m.active.across() is .Some(change) { change.after.colour() } else { 0 }
     app.device.VaultInfo { active, other }
 }
-pub fn Mount.route(mut m: Mount, action: app.device.VaultAction) -> Option<app.device.VaultInfo> needs { std.sys.Fs, std.os.Libc } {
+pub fn Mount.route(mut m: Mount, action: app.device.VaultAction) -> Option<app.device.VaultInfo> needs { std.sys.Fs, std.os.Libc, std.sys.Clock } {
     if m.active.own.is_empty() || m.active.group.is_empty() || !m.active.live() { return .None }
     match action {
         .Status => ()
@@ -145,7 +143,9 @@ pub fn mounted_state(routes: std.sync.Shared<std.sync.Mutex<Mount>>) -> Mount {
 fn snapshot(routes: std.sync.Shared<std.sync.Mutex<Mount>>) -> Home {
     std.sync.Shared.with_mutex<Mount, Home>(routes, |mut m: Mount| -> Home { m.active.clone() })
 }
-pub layer Mounted(routes: std.sync.Shared<std.sync.Mutex<Mount>>): app.device.Disk needs { std.sys.Fs, std.os.Libc, ui_shell.times.Times } {
+pub layer Mounted(routes: std.sync.Shared<std.sync.Mutex<Mount>>): app.device.Disk needs { std.sys.Fs, std.os.Libc, std.sys.Clock, ui_shell.times.Times } {
+    fn kept() -> Vec<app.device.Kept> { snapshot(routes).kept() }
+    fn held(now: u64) -> bool { snapshot(routes).held(now.to_i64()) }
     fn vaults(action: app.device.VaultAction) -> Option<app.device.VaultInfo> {
         std.sync.Shared.with_mutex<Mount, Option<app.device.VaultInfo>>(routes, |mut m: Mount| -> Option<app.device.VaultInfo> { m.route(action) })
     }

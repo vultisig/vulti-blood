@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Whether the plain files of the folder say more of the vault's files than `blobs/` does, to somebody who has opened a vault and wonders whether it is the decoy. Linux.
+"""Whether a plain file of the folder tells of the vault's files, to somebody who has opened a vault and wonders whether it is the decoy. Linux.
   files_tell.py <vulti-ui> <folder walk.sh made>
-Four vaults, with a file in the main one or not and in the decoy or not, each opened by the vault's name and by another. Prints what the screen lists and what
-lies on the disk. `blobs/` with more files than the screen lies in the format, and is only shown here. What no other file may do is say
-how many the MAIN one has, or which: with one in the decoy alone "none" beside a file on the screen would be a proof. Ends with 1 if one does."""
+Four vaults, with a file in the main one or not and in the decoy or not, each opened by the vault's name and by another. Prints what the screen lists and which plain
+files outside of `blobs/` say how many files the MAIN vault has, or which: with one in the decoy alone, "none" beside a file on the screen would be a proof. Ends with 1 if one does."""
 import itertools, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 app, base = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve() / "wrong"

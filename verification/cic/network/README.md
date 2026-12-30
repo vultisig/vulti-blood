@@ -1,4 +1,13 @@
-# Blood pCIC network contracts
+# Network one-liners: twenty size, range and character checks
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Twenty functions cut from the shipped source at staging time. Thirteen are declarations byte-identical to upstream bquic. `relay_limit` runs against a stand-in `Node` rebuilt from five field lines.
+- **Shows:** Each function returns what its postcondition says. For most the postcondition is the body written again (`left`: `ret == r.end - r.at`).
+- **Assumes:** `left`: `r.at <= r.end`. `body_of`: `msg.len >= 4`. Both remove the input where the function would go wrong, and no caller is shown to respect them. `relay_limit`: timestamps below the overflow bound. `min_window`, `initial_window`, `smaller_size`: datagram sizes in the QUIC range.
+- **Does not show:** Frame parsing, replay protection, packet authentication, or that a wipe runs.
+<!-- scope:end -->
 
 Blood discharged 202 proof obligations across [20 contracts](stage.py). Nineteen use extracted declarations directly and one uses a reduced Tailcat type. This supplements [network state and implementation tests](../../network/README.md). The target is build43 at b992abfd. Functions are staged in a separate namespace with their referenced constants and types. The proof is against Blood's intermediate representation in the experimental [verification branch](https://github.com/anomalyco/blood/blob/fe71aaefeb53982af2dd4b32ceaf81782250203c/docs/features/proof-spec.md).
 

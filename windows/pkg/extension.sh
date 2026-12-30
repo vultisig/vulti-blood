@@ -4,7 +4,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 tool=$here/../../mac/ui-shell/extension/own.py
-src=${1:?extension source} dest=${2:?destination}
+src=${1:?extension source: blood/ext/browser} dest=${2:?destination}
 if [ -e "$dest" ] || [ -L "$dest" ]; then echo "extension destination exists" >&2; exit 1; fi
 tmp=$(mktemp -d "$(dirname "$dest")/.extension.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT

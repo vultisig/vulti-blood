@@ -1,4 +1,13 @@
-# Decoy activity and held Get
+# Decoy activity and held Get: hand projections of Rust, Swift and Blood decisions
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Scalar functions emitted by `stage.py`. For visibility and the locked box the Rust and the Blood projection are one text, emitted for both after the stager's own check of the kind lists. `copies` has a condition cut from each source; the return path and all Swift sides are written by hand. Several Blood held-Get functions contain expressions cut from the UI sources with flags substituted. Ten files are pinned by SHA-256.
+- **Shows:** The four exchange pairs return equal values. For held Get the two projections agree on the route, and differ on the feed when an entry is shown and deleted, and on Recent for a hit that is not shared.
+- **Assumes:** That each projection says what its program does; membership, copy recognition, host match and name folding are shared inputs. The history theorem takes two runs that both obey the Blood step rule with the same inputs: it compares Blood with Blood, and its conclusion is that rule for one step.
+- **Does not show:** That nothing of the real vault reaches the decoy's display, that Swift and Blood show the same results, or that a late answer from an earlier session is refused.
+<!-- scope:end -->
 
 [Staging](stage.py) reads the original Vulti Git objects at
 `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8`, checks the vault and actlog
@@ -10,7 +19,7 @@ and the mapping from application values to scalar inputs require review.
 ## Exchange of activity between sessions
 
 Four comparison contracts agree for all inputs. Each calls projections
-of Rust activity.rs and Blood activity.blood with separate specifications.
+of Rust activity.rs and Blood activity.blood, with one postcondition used for both sides. For visibility and the locked box the two projections are the same text; for the return path both are written by hand.
 The stager extracts the kind lists from both sources and checks their
 string constants. Staging checks the two exact lists before grouping
 kinds by action for each predicate. The kernel sees the grouped codes.
@@ -41,7 +50,7 @@ allowed event is harmless or that an older copy is erased.
 
 ## Held Get and changes of screen or session
 
-The Swift comparison covers three decisions from QuickTier and AppModel.
+The Swift comparison covers three decisions; the Swift side of each is written by hand in stage.py after substring checks on QuickTier and AppModel.
 
 * Both paths select the decoy lookup for held Get and normal lookup for
   ordinary Get. Shared logins are deliberately included. Blood reads both
@@ -70,7 +79,7 @@ even for arbitrary candidate matches and rankings. This assumes a
 freshly rebuilt store, no duplicate identity or shared copy of the row,
 and a lookup that returns no hit for a row absent from the index.
 
-[Induction](held.proof) establishes equality at every finite prefix of
+[Induction](held.proof) takes two runs that both obey the Blood held_step rule with the same flags and companion result, and shows equality at every finite prefix of
 held completion steps starting from equal displays, even when ordinary
 results and rankings differ arbitrarily between runs. Availability,
 companion and shared results, sites, current access, screen and open status

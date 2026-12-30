@@ -269,6 +269,57 @@ pub layer Shut: app.device.Disk {
 pub const UNOPENED: str = "unopened"
 /// The vault's, made by 26.9 alone: logins sealed to the device for a bot's asks, and what was allowed while locked.
 pub const LATER: [str; 2] = ["main/locked-bots.bin", "main/locked-grants.json"]
+fn mark_at(root: str) -> Option<str> needs { std.sys.Fs } { .Some(app.auto.mark_of(app.device.given_whole("$root/vault.bin", 65536)?)) }
+
+/// Its colour's name, as the app shows it: a sheet outside the app is tinted so (`activeTint`), and a browser told.
+pub fn Home.colour_name(h: Home) -> str needs { std.sys.Fs } { COLOURS[h.colour().to_u64() - 1].clone() }
+
+/// Both vaults of this device, this one first. One of which there are no public bytes yet has no mark, and is not said (`browserHomes`).
+pub fn Home.kept(h: Home) -> Vec<app.device.Kept> needs { std.sys.Fs } {
+    if !h.live() || !h.has_other() { return [] }
+    let other = Home { own: h.own.clone(), group: h.group.clone(), suffix: h.other_suffix(), private_id: 0, shared_id: 0 }
+    let out: Vec<app.device.Kept> = []
+    for (x, active) in [(h.clone(), true), (other, false)] {
+        if mark_at("${x.group}${x.suffix}") is .Some(mark) { out.push(app.device.Kept { home: if x.second() { 1 } else { 0 }, colour: x.colour_name(), mark, active }) }
+    }
+    if out.len() < 2 { [] } else { out }
+}
+
+// A person's check outside the app holds the vault in front while it is up (`FrontHolds`): an empty file for each, `homes/holds/<id>` in the group's folder, as the
+// released app and its extensions have them. One older than two minutes is of a process that died. A device whose second vault lies beside the first keeps them there.
+const HOLD_LIFE: i64 = 120
+fn Home.holds(h: Home) -> Option<str> needs { std.sys.Fs } {
+    if h.group.is_empty() { return .None }
+    for at in ["${h.group}/homes", "${h.group}$SECOND"] { if inode(at) != 0 { return .Some("$at/holds") } }
+    .None
+}
+/// "": none is kept, since this device never had two.
+pub fn Home.hold(h: Home, id: str) -> str needs { std.sys.Fs, std.os.Libc } {
+    let at = h.holds() ?? { return "" }
+    if id.is_empty() { return "" }
+    try { if absent(at) { std.sys.Fs.make_dir_all(at)? }; std.sys.Fs.write("$at/$id", [])?; "$at/$id" } catch { _ => "" }
+}
+pub fn let_go(hold: str) needs { std.sys.Fs } { if !hold.is_empty() { let _ = try std.sys.Fs.remove(hold) } }
+/// One that is still up says so again twice a minute, or it would be taken for a dead one (`FrontHoldingAuthenticator`). One that is gone stays gone.
+pub fn hold_on(hold: str, now: i64) needs { std.sys.Fs } {
+    if hold.is_empty() { return }
+    let was = try { std.sys.Fs.lstat(hold)?.modified.ns / 1000000000 } catch { _ => return }
+    if now - was >= 30 { let _ = try std.sys.Fs.write(hold, []) }
+}
+/// `now`: the clock's seconds, as the files' times are.
+pub fn Home.held(h: Home, now: i64) -> bool needs { std.sys.Fs } {
+    let at = h.holds() ?? { return false }
+    let any = false
+    let names: Vec<str> = []
+    try { for e in std.sys.Fs.list(at)? { names.push(e.name.clone()) } } catch { _ => () }
+    for name in names {
+        let p = "$at/$name"
+        let was = try { std.sys.Fs.lstat(p)?.modified.ns / 1000000000 } catch { _ => continue }
+        // One dated ahead of now is as stale as an old one: the clock was set back since.
+        if now - was < HOLD_LIFE && was - now < 5 { any = true } else { let _ = try std.sys.Fs.remove(p) }
+    }
+    any
+}
 
 /// Only vault-owned paths move. App preferences and device identity stay at the roots.
 fn Home.roots(h: Home, name: str) -> Option<(str, str)> needs { std.sys.Fs } {
@@ -324,6 +375,8 @@ pub layer Selected(move home: Home): app.device.Disk needs { std.sys.Fs, std.os.
         provide { Two(a, g) } { app.device.Disk.alone(name) { f() } }
     }
     fn moved() { if home.suffix.is_empty() { drop_moved(home.own, home.group) } }
+    fn kept() -> Vec<app.device.Kept> { home.kept() }
+    fn held(now: u64) -> bool { home.held(now.to_i64()) }
     fn half_made(now: u64) -> Vec<str> {
         let (a, g) = home.roots("slots") ?? return []
         provide { Two(a, g) } { app.device.Disk.half_made(now) }
@@ -376,7 +429,7 @@ pub fn Home.has_other(h: Home) -> bool needs { std.sys.Fs } {
 
 /// Called only once the old window's workers and links have stopped. The
 /// selection is changed atomically, never by moving either vault's files.
-pub fn Home.other(h: Home, create: bool, expected: str) -> Option<Home> needs { std.sys.Fs, std.os.Libc } {
+pub fn Home.other(h: Home, create: bool, expected: str) -> Option<Home> needs { std.sys.Fs, std.os.Libc, std.sys.Clock } {
     if !h.live() || h.own.is_empty() || h.group.is_empty() { return .None }
     let own = h.own
     let group = h.group
@@ -384,7 +437,7 @@ pub fn Home.other(h: Home, create: bool, expected: str) -> Option<Home> needs { 
     let guard = try { std.sys.Fs.try_lock_path("$group/$marker")? } catch { _ => return .None }
     let .Some(lock) = move guard else { return .None }
     defer std.sys.Fs.Lock.release(move lock)
-    if !unheld(group) || !same_home(select_home(own, group)?, h) { return .None }
+    if !h.unheld() || !same_home(select_home(own, group)?, h) { return .None }
     let tail = h.other_suffix()
     let a = "$own$tail"
     let g = "$group$tail"

@@ -4,7 +4,7 @@ set -eu
 src=$(cd "$(dirname "$0")/../java/com/vulti/blood" && pwd)/Phone.java
 here=$(cd "$(dirname "$0")/.." && pwd)
 op=$(sed -n 's/^const KEYBOARD: i32 = //p' "$here/phone.blood")
-test -n "$op" && grep -q "KEYBOARD = $op;" "$src" || { echo 'Keyboard bridge opcode mismatch' >&2; exit 1; }
+test -n "$op" && grep -q "KEYBOARD = $op[,;]" "$src" || { echo 'Keyboard bridge opcode mismatch' >&2; exit 1; }
 ws=$(cd "${1:?workspace made by android/ui_shell/workspace.sh}" && pwd)
 tmp=$(mktemp -d "${2:-${TMPDIR:-/tmp}}/keyboard.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
