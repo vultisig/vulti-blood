@@ -7,3 +7,5 @@ pub const RELEASE: bool = true
 pub fn words() -> Option<str> needs { std.sys.Env } { .None }
 pub fn language() -> Option<str> needs { std.sys.Env } { .None }
 pub fn dark() -> bool needs { std.sys.Env } { false }
+/// People have had no other: a trial's folder is no matter of a program for them, and it does not hold its name (release/check.py).
+pub fn folders() -> Vec<str> { [app.own_name.NAME.clone()] }

@@ -9,10 +9,13 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd); ws=${1:?the workspace}
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED
 if [ -z "${VB_MADE:-}" ]; then
     echo "slow: at $(git -C "$here" rev-parse --short HEAD)$([ -z "$(git -C "$here" status --porcelain --untracked-files=no)" ] || echo ', with changes that are not committed')"
     rm -rf "$ws"; sh "$here/workspace.sh" "$ws" > /dev/null || exit 2
 fi
+# As in push.sh: never the installed app's names in a test.
+python3 "$here/../../release/names.py" --check "$ws" || { echo "slow: $ws has not the names of a test build" >&2; exit 2; }
 cd "$ws" || exit 2
 export BLOOD_JOBS=1
 four=; [ "$(getconf _NPROCESSORS_ONLN)" -gt 4 ] && command -v taskset > /dev/null && four='taskset -c 0-3'

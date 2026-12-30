@@ -11,7 +11,7 @@ priv layer Set(t: std.sync.Shared<std.sync.Mutex<u64>>): std.sys.Clock {
 }
 
 /// What two sides said on one connection. A byte is its place in the stream and the connection's number.
-priv struct Said { kind: iroh_node.Kind = .Qr, first: Option<u8> = .None, sent: u64 = 0, fin: bool = false, got: u64 = 0, begun: bool = false, answered: u64 = 0, app_sent: u64 = 0, app_fin: bool = false, honest: bool = true, whole: bool = true }
+priv struct Said { kind: iroh_node.Kind = .Qr, first: Option<u8> = .None, sent: u64 = 0, fin: bool = false, got: u64 = 0, begun: bool = false, answered: u64 = 0, app_sent: u64 = 0, app_fin: bool = false, honest: bool = true, whole: bool = true, back: bool = true }
 priv linear struct Far { seed: [u8; 32], id: [u8; 32], place: u64, guest: Vec<bquic.Connection>, stream: Option<bquic.Stream> = .None, dialled: bool = false, server: bquic.Endpoint, at: Option<(bquic.ConnId, bquic.Stream)> = .None, called: bool = false }
 priv struct Has { id: iroh_node.Ticket, of: Option<u64>, open: bool = true }
 priv const FARS: u64 = 3
@@ -89,12 +89,14 @@ priv fn World.carry(mut w: World, out: bquic.Batch) needs { std.sys.Clock } {
     }
 }
 
+/// It wants to hear no more, and may still speak: nothing ends the connection for that.
+priv fn World.stopped_only(w: World, s: u64) -> bool { w.said[s].honest && w.said[s].whole && !w.said[s].back }
 /// What the others got, and whether it is what the app said.
 priv fn World.look(mut w: World) -> i32 needs { std.sys.Clock } {
     let b = std.bytes.Bytes.new()
     for k in 0..FARS {
         if !w.fars[k].guest.is_empty_linear() {
-            while w.fars[k].guest[0].event() is .Some(e) { if e is .Closed { .. } { w.said[k].whole = false } }
+            while w.fars[k].guest[0].event() is .Some(e) { if e is .Closed { .. } { if w.stopped_only(k) && w.said[k].first == .Some(FIRST) { return 36 }; w.said[k].whole = false } }
             if w.fars[k].stream is .Some(s) {
                 b.clear()
                 let _: Option<bquic.Read> = try w.fars[k].guest[0].read(s, mut b, 100_000)
@@ -104,7 +106,7 @@ priv fn World.look(mut w: World) -> i32 needs { std.sys.Clock } {
         }
         while w.fars[k].server.event() is .Some((id, e)) {
             if e is .Opened { stream } && w.fars[k].at is .None { w.fars[k].at = .Some((id, stream)) }
-            if e is .Closed { .. } { w.said[3 + k].whole = false }
+            if e is .Closed { .. } { if w.stopped_only(3 + k) { return 36 }; w.said[3 + k].whole = false }
         }
         if w.fars[k].at is .Some((id, s)) {
             b.clear()
@@ -180,7 +182,7 @@ priv fn World.ends(mut w: World, s: u64, how: u8) needs { std.sys.Clock } {
     let did = false
     if s < FARS { if w.fars[k].stream is .Some(to) { if !w.fars[k].guest.is_empty_linear() { ended(mut w.fars[k].guest[0], to, how, t); did = true } } }
     else if w.fars[k].at is .Some((id, to)) { did = w.fars[k].server.with(id) { mut c => { ended(mut c, to, how, t); true } } is .Some(_) }
-    if did { if how == 0 { w.said[s].fin = true } else { w.said[s].whole = false; if how != 2 { w.said[s].fin = true } } }
+    if did { if how == 0 { w.said[s].fin = true } else if how == 2 { w.said[s].back = false } else { w.said[s].whole = false; w.said[s].fin = true } }
 }
 
 priv fn World.step(mut w: World, kind: u8, b: [u8], owner: iroh_stream.EndpointOwner) -> i32 needs { iroh_node.Worker, std.sys.Clock, std.sys.Random } {
@@ -277,7 +279,7 @@ priv fn World.rest(mut w: World, owner: iroh_stream.EndpointOwner) -> i32 needs 
     }
     for h in w.has { if h.of is .Some(s) { if h.open && w.said[s].honest && w.said[s].whole && h.id.ready() {
         if w.said[s].got != w.said[s].sent { return 27 }
-        if w.said[s].answered != w.said[s].app_sent { return 28 }
+        if w.said[s].back && w.said[s].answered != w.said[s].app_sent { return 28 }
         if w.said[s].fin && !(w.e.pump.read(h.id, 9, 0) is .End) { return 29 }
     } } }
     1
@@ -285,6 +287,7 @@ priv fn World.rest(mut w: World, owner: iroh_stream.EndpointOwner) -> i32 needs 
 
 /// All go. Nothing of them is left after the times that QUIC waits.
 priv fn World.leave(mut w: World, owner: iroh_stream.EndpointOwner) -> i32 needs { iroh_node.Worker, std.sys.Clock, std.sys.Random } {
+    for i in 0..2 * FARS { w.said[i].whole = false }
     for h in w.has { iroh_node.disconnect(h.id) }
     for k in 0..FARS { if !w.fars[k].guest.is_empty_linear() { w.fars[k].guest[0].disconnect(0, "", now()) } }
     for _ in 0..12 { if !w.talk(owner) { return 30 }; std.sys.Clock.sleep(std.time.nanos(15_000_000_000)) }
