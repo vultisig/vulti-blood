@@ -15,7 +15,7 @@ Test vaults only. What would help somebody against a vault is not in this file; 
 | `onlooker.py`, one and two devices | 0 of 7,378 values | **red: 27 of 7,070**, one cause |
 | tests without the tag `slow` | 559 of 559 (27 December, 139c4ff6) | **655 of 664, 9 fail** |
 | tests with the tag `slow` | 12 of 12 | 12 of 12 |
-| `tests_freed.py` | 0 places | running when this was written |
+| `tests_freed.py` | 0 places | 0 places for all four words, over 664 tests; what the 9 failing ones do after they fail is not looked at |
 
 The nine are of layout and of the keys of the list, none of a secret: `Clear` lies over the Get field at small windows (six of them), a menu's caption
 (`menu_caption_tests.blood:25`), the keys in the list (`list_keys_tests.blood:66`), a height (`own_keys_tests`). They fail with THIS compiler and pin; with 0.0.25
@@ -84,7 +84,7 @@ None in this area was weakened, skipped or taken out. The changed expectations a
 The eight broken copies of `onlooker_broken.py` still find their places; they were not built again. `tests_freed.py` and `steps.py` do not look into `pkg/image`: a check for S3 is missing.
 
 ## Documents
-- `docs/APP-PROTOCOL.md`, where the comments of the code point, does not have the three new messages `help_done`, `restore_request` and `restore_vault`, nor the envelope `VULTI-RESTORE-1:`.
+- `docs/APP-PROTOCOL.md`, where the comments of the code point, lies with the released app, not here. No document of this repository describes the three new messages `help_done`, `restore_request` and `restore_vault`, or the envelope `VULTI-RESTORE-1:`.
 - The comment "isolated Restore build" (33f5e371) names a build that the tree cannot make (S11).
 
 ## Re-use
