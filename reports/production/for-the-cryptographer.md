@@ -270,11 +270,7 @@ ask for their first backup, or neither: a page that a device in use shows in one
 **Run** (Linux x86-64, compiler 0.0.22, both back ends): `checks/picture-backup/run.py`, 20 checks, and ten broken copies of
 the library, each caught; the unchanged cores of 26.6 to 26.9 open such a backup with the code and the picture; the search
 of memory, after each call and with freed blocks held, finds nothing that is not allowed. **Not run:** the compiler the apps
-<<<<<<< HEAD
-ship with, arm64, the apps' screens on a device. The app's storage half: `checks/picture-backup/app-core/run.sh`, fifteen tests, the
-=======
-ship with, arm64, the apps' screens (not built when this was written). The app's storage half: `checks/picture-backup/app-core/run.sh`, sixteen tests, the
->>>>>>> 7cbcdb92
+ship with, arm64, the apps' screens on a device. The app's storage half: `checks/picture-backup/app-core/run.sh`, sixteen tests, the
 disk refusing at each write of a new key and of a first vault among them, and 30 broken copies. Nobody outside has read it.
 
 ### 11.4 This device's keys in a TPM, on Linux: written, and OFF
