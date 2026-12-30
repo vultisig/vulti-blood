@@ -1,6 +1,6 @@
 # iroh behind the road's 15 calls
 
-2026-12-30, Linux x86-64, one machine, a network of loopback alone, Blood 0.0.23 and 0.0.25, release. **Unaudited; no app provides it: they have `road.second.None`.** By a relay alone; direct paths are stage 2. RAN = run here, READ = read in source.
+2026-12-30, Linux x86-64, one machine, a network of loopback alone but where it says otherwise, Blood 0.0.23 and 0.0.25, release. **Unaudited; no app provides it: they have `road.second.None`.** By a relay alone; direct paths are stage 2. RAN = run here, READ = read in source.
 
 `blood/net/iroh/app` (`iroh_app.Iroh`, a `road.second.Second`) is what vulti-net is to the released app: its protocol names, first byte, address, 15 s for a silent stranger, 16 waiting for each kind, 5 s for `finish`, close code 0. One thread for a node; name lookups, TCP connections and iOS's word on a certificate have threads of their own.
 
@@ -27,6 +27,8 @@ Against **the released app's own library**, `crates/vulti-net` at 3f6bfc16 with 
 
 **Fuzzing** (`checks/fuzz/net`, 2026-12-30): two targets, about a minute each without and with AddressSanitizer, nothing found. `irohrelay`, what a relay sends, whole and cut in two, 277,000 and 187,000 inputs; `irohaddress`, a device's address, a relay's URL and the answer to a ping, 1.7 million and 610,000. An address cannot add a line to our requests. 7 of 7 planted faults caught; 1 MB of the smallest frames takes under 0.5 s.
 
+**By iroh's own public relays** (`public.py`, two runs, keys made for them, 50 KB each way for each connection): the port with itself and with the released app's library, each dialling the other, both kinds. 21 of 21 on 0.0.23; on 0.0.25 28 of 28, 7 of them the released library with itself, to compare. The four relays of the app, the usual roots, the relay's own certificate (Let's Encrypt). An address after 0.8 to 1.4 s, all at use1-1; connected in 106 to 188 ms; the 50 KB each way take 1.0 to 1.2 s for every pairing, the released library with itself too. From a cloud machine through its proxy, which passes TLS on unopened: names were not looked up by DNS, and the time of a ping has the proxy's in it.
+
 **Speed** (`speed.py`, 7 rounds, medians, relay alone), 16 MiB one way, ms:
 
 | | HTTP | HTTPS |
@@ -49,7 +51,7 @@ Against **the released app's own library**, `crates/vulti-net` at 3f6bfc16 with 
 
 ## Open
 
-- No public relay: this session's network refuses them. No bad network, no phone. No proxy, as in the released app: the road goes by tailcat there.
+- No bad network, no phone. No proxy, as in the released app: the road goes by tailcat there.
 - `close` waits for a lookup or a connection that is under way: 1.5 s for each address, and as long as the resolver takes.
 - `stream/runner.blood`, `source.blood` and `worker.blood`, 472 lines, and some 28 of the stream's tests, are used by nothing any more.
 
