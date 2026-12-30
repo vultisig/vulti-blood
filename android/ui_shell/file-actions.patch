@@ -1,13 +1,15 @@
 --- a/screens/files.blood
 +++ b/screens/files.blood
-@@ -30,3 +30,7 @@
+@@ -30,4 +30,8 @@
      let here = s.items.here == f.blob
--    over(s, mut v, f.label, c, { mut v => bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .Items { msg: .EditFile }) }) { mut v =>
+-    let trailing = if s.words.os.phone() { edit_width(s, mut v) } else { 0.0 }
+-    over(s, mut v, f.label, c, { mut v => bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .Items { msg: .EditFile }) }, trailing) { mut v =>
++    let trailing = if s.handset { phone_edit_width(s, mut v) } else if s.words.os.phone() { edit_width(s, mut v) } else { 0.0 }
 +    let live = phone_file_live(s)
 +    over(s, mut v, f.label, c, { mut v =>
 +        if s.handset { phone_file_action(s, mut v, c, "edit", "Edit", live, .Items { msg: .EditFile }) }
 +        else { bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .Items { msg: .EditFile }) }
-+    }) { mut v =>
++    }, trailing) { mut v =>
          app.look.section(mut v, "head", "", c) { mut v =>
 @@ -50,3 +54,7 @@
          app.look.section(mut v, "do", "", c) { mut v =>

@@ -28,7 +28,8 @@ fn draw_file_form(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
 /// `FileDetail`.
 fn draw_file(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, f: vault.entry.FileRef, c: app.look.Ink) {
     let here = s.items.here == f.blob
-    over(s, mut v, f.label, c, { mut v => bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .Items { msg: .EditFile }) }) { mut v =>
+    let trailing = if s.words.os.phone() { edit_width(s, mut v) } else { 0.0 }
+    over(s, mut v, f.label, c, { mut v => bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .Items { msg: .EditFile }) }, trailing) { mut v =>
         app.look.section(mut v, "head", "", c) { mut v =>
             if here { file_peek(s, mut v, f, c) }
             v.row("label", ui.Box { min_h: PLAIN_ROW, align: .Center }) { mut v => v.text_box("t", f.label, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_BOLD), color: .Some(c.word) })) }

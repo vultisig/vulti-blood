@@ -74,7 +74,7 @@ fn bar_button(s: App, mut v: ui.View<Msg>, key: str, name: str, sign: str, ink: 
 
 /// A page over the list: its name, and the way back.
 @inline
-fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui.View<Msg>| -> (), body: |mut ui.View<Msg>| -> ()) {
+fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui.View<Msg>| -> (), trailing: f32 = 0.0, body: |mut ui.View<Msg>| -> ()) {
     let sheet = s.sheet_page().is_some()
     let settings = s.path.len() == 1 && s.path[0] == .Settings
     v.col("over", ui.Box { style: arrival(mut v, !c.page_glass), w: .Fill, h: .Fill }) { mut v =>
@@ -84,9 +84,9 @@ fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui
         v.row("top", ui.Box { style: bar, h: .Fixed { pt: if sheet { SHEET_TOP } else { 52.0 } }, gap: if sheet { 8.0 } else { 12.0 }, align: .Center, pad: ui.Insets { left: if settings { 16.0 } else if sheet { if s.path.len() > 1 { 10.0 } else { 48.0 } } else { s.bar_left() }, top: if sheet { 1.5 } else { 0.0 }, right: if sheet { 16.0 } else { 8.0 }, bottom: 0.0 } }) { mut v =>
             if !sheet && !settings { bar_button(s, mut v, "back", s.t("Back"), "chevron.left", bar_ink(s, c), c, .Up) } else if s.path.len() > 1 { v.row("up", ui.Box { w: .Hug, h: .Hug, pad: ui.Insets { left: 0.0, top: 1.0, right: 0.0, bottom: 0.0 } }) { mut v => app.look.round(mut v, "back", s.t("Back"), "chevron.left", c, .Up) } }
             let pt: f32 = if sheet { app.look.BODY } else { 15.0 }
-            // Beside the name a computer's page has its tools in words; a phone's has the way back and two signs.
-            let reserve: f32 = if settings { 64.0 + std.num.max(64.0, v.measure_text(s.t("Done"), app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)) + 32.0) } else if sheet { 110.0 } else if s.words.os.phone() { 190.0 } else { 270.0 }
-            if c.page_glass && s.page_entry().is_some() {
+            // Phones reserve Back, the three row gaps, the right inset and only the tools shown.
+            let reserve: f32 = if settings { 64.0 + std.num.max(64.0, v.measure_text(s.t("Done"), app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)) + 32.0) } else if sheet { 110.0 } else if s.words.os.phone() { s.bar_left() + 80.0 + trailing } else { 270.0 }
+            if c.page_glass && !s.words.os.phone() && s.page_entry().is_some() {
                 // Back, three gaps, the right inset, Open site and a translated Edit.
                 reserve = std.num.max(reserve, s.bar_left() + 124.0 + edit_width(s, mut v))
             }
@@ -194,15 +194,21 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     let e = s.open.contents.entries[i]
     if e.item is .Some(it) { draw_item(s, mut v, e, it, c); return }
     if e.file is .Some(f) { draw_file(s, mut v, e, f, c); return }
+    let site = can_open_site(e)
+    let edit = e.passkey.is_none()
+    let trailing = if s.words.os.phone() {
+        (if site { 36.0 } else { 0.0 }) + (if edit { edit_width(s, mut v) } else { 0.0 }) +
+            (if site && edit { action_gap(s, c.page_glass) } else { 0.0 })
+    } else { 0.0 }
     over(s, mut v, app.listing.site_name(e.host), c, { mut v =>
-        if can_open_site(e) {
+        if site {
             let desktop = s.words.os.desktop()
             let key = if desktop { "site-${s.opened_n}-${e.updated_at}" } else { "site" }
             let request = if desktop { Msg.DesktopSite { id: e.id.clone(), opening: s.opened_n, changed: e.updated_at } } else { Msg.OpenSite }
             bar_button(s, mut v, key, s.t("Open site"), "safari", c.primary, c, move request)
         }
-        if e.passkey.is_none() { bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .EditEntry) }
-    }) { mut v =>
+        if edit { bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .EditEntry) }
+    }, trailing) { mut v =>
         if e.retired_at > 0 {
             app.look.section(mut v, "retired", "", c) { mut v =>
                 v.row("when", ui.Box { h: .Fixed { pt: 44.0 }, align: .Center }) { mut v =>

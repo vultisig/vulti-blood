@@ -34,7 +34,7 @@ fn phone_file_action(s: App, mut v: ui.View<Msg>, c: app.look.Ink, key: str, en:
         press: ui.Press { scale: 0.95, opacity: 0.7 }
     }
     if !edit { app.look.wrapped_action(mut v, key, name, on, st, move msg, menu); return }
-    let width = std.num.clamp(v.measure_text(name, font) + 16.0, 48.0, 76.0)
+    let width = phone_edit_width(s, mut v)
     let label = app.look.fit(mut v, name, font, width - 8.0)
     if on { v.button_box(key, label, .Fixed { pt: width }, .Fixed { pt: 48.0 }, v.style(st), move msg) }
     else {
@@ -43,4 +43,9 @@ fn phone_file_action(s: App, mut v: ui.View<Msg>, c: app.look.Ink, key: str, en:
         v.describe_role(.Button)
     }
     v.describe_name(name)
+}
+
+fn phone_edit_width(s: App, mut v: ui.View<Msg>) -> f32 {
+    let font = app.look.font_at(s.phone_action_pt, ui.FACE_SEMIBOLD, .Center)
+    std.num.clamp(v.measure_text(s.t("Edit"), font) + 16.0, 48.0, 76.0)
 }
