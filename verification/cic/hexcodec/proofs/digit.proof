@@ -1,0 +1,25 @@
+goal vproof.digit.returns {
+    intro n hn step hs pre;
+    have shift : ((Nat.mod 7 8) = 7) := { rfl };
+    have scale : ((Nat.pow 2 7) = 128) := { rfl };
+    rw [shift, (Blood.Arith.nat_shiftRight_eq (Nat.mod (Nat.sub (Nat.add 9 256) (Nat.mod n 256)) 256) 7), scale];
+    have fit : (Nat.lt n 256) := { omega };
+    rw [(Blood.Arith.nat_mod_eq_of_lt n 256 fit)];
+    cases pre { intro nums steps => cases nums {
+        inl low => {
+            have finite : ((Blood.Arith.natForallLt 10 (fun m : Nat => (Nat.beq (Nat.div (Nat.mod (Nat.sub (Nat.add 9 256) m) 256) 128) 0))) = Bool.true) := { rfl };
+            have b : (Nat.lt n 10) := { omega };
+            have ok : ((Nat.beq (Nat.div (Nat.mod (Nat.sub (Nat.add 9 256) n) 256) 128) 0) = Bool.true) := { exact (Blood.Arith.natForallLt_sound 10 (fun m : Nat => (Nat.beq (Nat.div (Nat.mod (Nat.sub (Nat.add 9 256) m) 256) 128) 0)) finite n b) };
+            have z : ((Nat.div (Nat.mod (Nat.sub (Nat.add 9 256) n) 256) 128) = 0) := { omega };
+            rw [z]; cases steps { inl s => { rw [s]; left; split { omega; omega } }, inr s => { rw [s]; left; split { omega; omega } } }
+        },
+        inr high => cases high { intro h1 h2 => {
+            have finite : ((Blood.Arith.natForallLt 6 (fun m : Nat => (Nat.beq (Nat.div (Nat.mod (Nat.sub (Nat.add 9 256) (Nat.add m 10)) 256) 128) 1))) = Bool.true) := { rfl };
+            have b : (Nat.lt (Nat.sub n 10) 6) := { omega };
+            have ok : ((Nat.beq (Nat.div (Nat.mod (Nat.sub (Nat.add 9 256) (Nat.add (Nat.sub n 10) 10)) 256) 128) 1) = Bool.true) := { exact (Blood.Arith.natForallLt_sound 6 (fun m : Nat => (Nat.beq (Nat.div (Nat.mod (Nat.sub (Nat.add 9 256) (Nat.add m 10)) 256) 128) 1)) finite (Nat.sub n 10) b) };
+            have add : ((Nat.add (Nat.sub n 10) 10) = n) := { omega }; rw [add] at ok;
+            have z : ((Nat.div (Nat.mod (Nat.sub (Nat.add 9 256) n) 256) 128) = 1) := { omega };
+            rw [z]; cases steps { inl s => { rw [s]; right; split { assumption; left; split { rfl; omega } } }, inr s => { rw [s]; right; split { assumption; right; split { rfl; omega } } } }
+        } }
+    } }
+}

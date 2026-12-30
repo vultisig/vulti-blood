@@ -27,6 +27,11 @@ mkdir -p "$to"; to=$(cd "$to" && pwd)
 rm -rf "$to/pkg" "$to/app" "$to/ports" "$to/shell" "$to/blood"
 mkdir -p "$to/ports" "$to/app/mac"
 git -C "$BLOOD_SRC" archive "$ui_rev" pkg/abi pkg/ui pkg/verify pkg/image pkg/objc pkg/cbor | tar -xf - -C "$to"
+# Backport editor-only Tab navigation from vultisig/blood cf3bd4f7 for the
+# legacy pin. The newer toolkit and explicit custom revisions stay untouched.
+if [ "$ui_rev" = e83a66ea0eaf7f01b1d46e62380453bf30aa2dd6 ]; then
+    patch -s -d "$to" -p1 < "$here/field-tabs.patch"
+fi
 # Keep the pointer origin in the command sink, including a field's Focus message.
 if ! grep -q 'fn Cmds.tap_origin' "$to/pkg/ui/app.blood"; then
     patch -s -d "$to/pkg/ui" -p1 < "$here/origin.patch"

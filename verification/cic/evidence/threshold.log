@@ -1,0 +1,15 @@
+K2 direct-lib [pCIC]: 3 target(s), 462 linked fn(s) (admit=4555ms select=15ms inspect=939ms link=173ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: BLOOD_SOURCE/tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (0 goal(s), 0 lemma(s), 3 theorem(s), 0 loop(s))
+PROVED vproof.valid_partial [pCIC total]: goals=8/8 paths=8 traps=0 safety=0 steps=24057 taint=public time=196873us
+PROVED vproof.advance [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=1077 taint=public time=4291us
+PROVED vproof.sufficient [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=15761 taint=public time=108777us
+THEOREM vproof.advance.backward: steps=524 axioms=0
+THEOREM vproof.advance.required: steps=341 axioms=0
+THEOREM vproof.advance.quorum: steps=187 axioms=0
+BOUNDARY ok=true headlines=18 spec_consts=9 contract_consts=18 axioms=[Classical.choice, Quot.sound, propext] time=11ms
+VC_LOCK root=645bc7e1a227863d861b2e27497a63717b346c31ac90fb8586860d96514aa874 receipts=15 theorems=3 prove_total=8309ms
+SPEC_LOCK root=ca11df2bb9ab98953a93cc7e337678186d361e83dde5fa7b14cca40331785bb5 spec_consts=9
+  wrote spec lock -> threshold.spec.lock
+  wrote .bproof (1449872 B) -> threshold.bproof

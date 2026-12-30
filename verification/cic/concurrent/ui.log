@@ -1,2 +1,9 @@
 ok: check
-ok listed=0 picked=82 executed=82 passed=82 failed=0 skipped=0 refused=0
+query-v2 test scope=reaching
+app.core_tests.the picture's key is hidden, found again and opens; another picture holds none (depth 0, Direct) native
+  timeout cases=1: case timed out after 180000 ms
+  rerun: blood test 'app.core_tests.the picture'\''s key is hidden, found again and opens; another picture holds none' --engine native --timeout='app.core_tests.the picture'\''s key is hidden, found again and opens; another picture holds none=360'
+listed=0 picked=99 executed=99 passed=98 failed=1 skipped=0 refused=0
+Picture-key retry with a 900-second case timeout
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+123 screens, 0 faults

@@ -19,3 +19,25 @@ test "last permitted message advances both counters and exhaustion rejects every
     assert opens(mut m, other, "reply")
     assert p.send.counter == 1 && m.recv.counter == 1
 }
+
+test "out of order delivery and replays preserve a receiver's position until its next valid message" {
+    let (m, p) = connect(.Sync, me(1), me(2), .None, .None, 31)?
+    defer m.release()
+    defer p.release()
+    for batch in 0..8u64 {
+        let count = 2 * batch
+        let a = m.seal("first $batch")?
+        let b = m.seal("second $batch")?
+        assert m.send.counter == count + 2
+        assert fails_with(mut p, b, .Decrypt)
+        assert fails_with(mut p, "short", .Decrypt)
+        assert p.recv.counter == count
+        assert opens(mut p, a, "first $batch")
+        assert fails_with(mut p, a, .Decrypt)
+        assert p.recv.counter == count + 1
+        assert opens(mut p, b, "second $batch")
+        assert fails_with(mut p, a, .Decrypt)
+        assert fails_with(mut p, b, .Decrypt)
+        assert p.recv.counter == count + 2 && p.recv.counter == m.send.counter
+    }
+}

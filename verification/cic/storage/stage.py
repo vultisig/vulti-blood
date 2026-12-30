@@ -1,6 +1,6 @@
 """Source projections and a separate per-slot crash semantics."""
 from pathlib import Path
-import sys,shutil
+import sys,shutil,hashlib
 src,out=map(Path,sys.argv[1:])
 base=src/'blood/ui_app/core'
 dst=out/'apps/vproof'
@@ -16,12 +16,15 @@ def inside(text,a,b):
     if text.count(a)!=1: raise ValueError(a)
     return text.split(a,1)[1].split(b,1)[0]
 body=['namespace vproof']
-def check(name,args,impl,post,ret='bool'):
+def check(name,args,impl,post,ret='bool',pre=None):
+    condition=f'priv fn pre_{name}({args}) -> bool {{ {pre} }}' if pre else ''
+    guard=f'pre: pre_{name}, ' if pre else ''
     body.append('fn '+name+'('+args+') -> '+ret+' {\n    '+impl+'\n}')
     (spec/(name+'_spec.blood')).write_text(f'''namespace vproof
+{condition}
 priv fn post_{name}({args}, ret: {ret}) -> bool {{ {post} }}
 @derive(Copy)
-@verify.Contract(target: {name}, post: post_{name}, total: true)
+@verify.Contract(target: {name}, {guard}post: post_{name}, total: true)
 priv struct {name.title().replace('_','')}Spec {{}}
 ''')
 again=one(device,'pub fn again(').split('needs { Disk } { ')[1][:-2]
@@ -31,7 +34,7 @@ check('saved', 'soon: Option<bool>, fallback: bool',
 newer=one(stored,'let later = there.epoch()').split(' = ',1)[1]
 check('prefer_disk','disk: u32, local: u32, same: bool',
     newer.replace('there.epoch()?','disk').replace('s.epoch()?','local').replace('blob_of_vault(there.vault)? == blob_of_vault(s.vault)?','same'),
-    'ret == (same && local < disk)')
+    'if same { if ret { local < disk } else { disk <= local } } else { ret == false }')
 rename=one(device,'let moved = done &&').split(' = ',1)[1]
 check('installed','done: bool, renamed: bool',
     rename.replace('(try { std.os.rename(temp, path)?; true } catch { _ => false })','renamed'),
@@ -55,4 +58,30 @@ check('recover','old: u64, fresh: u64, accepted: bool, settled: bool, survives: 
     'if !accepted { ret == old } else { if settled { ret == fresh } else { ret == old || ret == fresh } }','u64')
 check('ack_implies_recovery','old: u64, fresh: u64, prefix: bool, accepted: bool, settled: bool, survives: bool',
     'if ack(prefix, accepted, settled) { recover(old, fresh, accepted, settled, survives) == fresh } else { true }','ret == true')
+# Pin complete functions used by the following control-flow projections.
+pins={
+    'Stored.saved_with': 'deba04b1661603ba60acc7fbe7ac2ec78c7f15774ca1e968c98731b147cedc2f',
+    'newer_in_slot': '32c1043f7793344579e6f5fc779b7cfc257874b9eb22baf2ce9c89b254f15471',
+    'Stored.sealed': 'de9b2cbeb5b867fec62f12b656959458db1508ce2c7e4cdb02df3e01788c74c7',
+    'Stored.sealed_in': 'f570545f7c6a922f2f1487edc1e3d590bceaca7df1b7672feadc428d7732d415',
+}
+for name,expected in pins.items():
+    i=stored.index('fn '+name+'(')
+    text=stored[i:stored.index('\n}',i)+2]
+    if hashlib.sha256(text.encode()).hexdigest()!=expected:
+        raise ValueError(name+' changed. Review the storage projection.')
+
+# Existing slot, same vault. A sound cache hit means no more recent
+# disk share. All other successful reads take the original comparison.
+# survives accounts for all remaining operations as one outcome.
+check('epoch_step',
+    'disk: u32, local: u32, held: bool, readable: bool, marked: bool, survives: bool',
+    """if !held { return disk }
+    if !readable { return disk }
+    let next = if marked { local } else if prefer_disk(disk, local, true) { disk } else { local }
+    if survives { next } else { disk }""",
+    'ret >= disk && (if held && readable && survives { ret >= local && (ret == local || ret == disk) } else { ret == disk })',
+    'u32', 'marked == false || disk <= local')
+(dst/'proofs').mkdir()
+shutil.copyfile(Path(__file__).with_name('epochs.proof'),dst/'proofs/epochs.proof')
 (dst/'body.blood').write_text('\n'.join(body)+'\n')

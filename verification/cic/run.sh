@@ -18,7 +18,7 @@ export BLOOD_STD_STORE=0
 ulimit -s 65520 || true
 blood build --dev blood_check_proof.main -o "$dir/recheck"
 areas() {
-    for area in crypto network state expiry packet history universal_crypto storage; do
+    for area in crypto network state expiry packet history universal_crypto storage hexcodec; do
         sh "$here/$area/run.sh" "$dir" "$root" "$@"
     done
 }
@@ -71,14 +71,16 @@ for sym in no_room sealed_len; do
     cp "$sym.pending" "extra/$spec"
     (cd extra && prove "$sym" "$spec")
 done
-for suite in time access framing decode pairtext mirror concurrent; do
+staged() {
+    suite=$1
     mkdir -p "$suite/pkg"
     cp -R std "$suite/"
     cp -R pkg/verify "$suite/pkg/"
     cp vulti/workspace.blood "$suite/"
     python3 "$here/$suite/stage.py" "$root" "$dir/$suite"
     (cd "$suite" && prove "$suite" apps/vproof/specs)
-done
+}
+for suite in time access framing decode pairtext mirror; do staged "$suite"; done
 for suite in host_byte token_byte; do
     mkdir -p "$suite/pkg"
     cp -R std "$suite/"
@@ -88,3 +90,8 @@ for suite in host_byte token_byte; do
     (cd "$suite" && prove "$suite" apps/vproof/specs)
 done
 areas
+# A tactic can change term selection even for already closed goals.
+# Preserve the producer for the earlier bundles and their exact replay receipts.
+patch -s -p1 <"$here/toolchain/contradiction.patch"
+blood build --dev blood.drive.main -o "$dir/prover"
+for suite in concurrent isolation threshold; do staged "$suite"; done

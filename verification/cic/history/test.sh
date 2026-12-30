@@ -14,4 +14,4 @@ echo 'Workspace { members: ["pairing"] }' >workspace.blood
 "$b" --version
 "$b" test pairing/exhaustion_tests.blood >test.log 2>&1 || { cat test.log; exit 1; }
 cat test.log
-grep -q '^ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0$' test.log
+grep -q '^ok listed=0 picked=2 executed=2 passed=2 failed=0 skipped=0 refused=0$' test.log

@@ -1,17 +1,21 @@
-K2 direct-lib [pCIC]: 2 target(s), 461 linked fn(s) (admit=2123ms select=9ms inspect=492ms link=111ms)
+K2 direct-lib [pCIC]: 2 target(s), 461 linked fn(s) (admit=5824ms select=79ms inspect=2967ms link=358ms)
   tier: L2-BIR (interim M2 VCG, llvm-unverified)
-  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
-  proofs: 1 file(s) (0 goal(s), 0 lemma(s), 6 theorem(s), 0 loop(s))
-PROVED vproof.receive_step [pCIC total]: goals=5/5 paths=4 traps=0 safety=1 steps=39171 taint=public time=214090us
-PROVED vproof.send_step [pCIC total]: goals=4/4 paths=3 traps=0 safety=1 steps=23237 taint=public time=114066us
+  prelude: BLOOD_SOURCE/tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (0 goal(s), 0 lemma(s), 10 theorem(s), 0 loop(s))
+PROVED vproof.receive_step [pCIC total]: goals=5/5 paths=4 traps=0 safety=1 steps=39171 taint=public time=1211793us
+PROVED vproof.send_step [pCIC total]: goals=4/4 paths=3 traps=0 safety=1 steps=23237 taint=public time=845044us
 THEOREM vproof.receive_step.monotone: steps=605 axioms=0
 THEOREM vproof.receive_step.success: steps=7988 axioms=3
 THEOREM vproof.receive_step.no_reuse: steps=242 axioms=3
 THEOREM vproof.receive_step.exhaustion: steps=699 axioms=0
 THEOREM vproof.send_step.no_reuse: steps=322 axioms=3
 THEOREM vproof.send_step.exhaustion: steps=208 axioms=0
-BOUNDARY ok=true headlines=17 spec_consts=6 contract_consts=17 axioms=[Classical.choice, Quot.sound, propext] time=7ms
-VC_LOCK root=bea06b3821488b1d5f77318e23c65fd69908ebd91add99b04c904e96ada023b8 receipts=15 theorems=6 prove_total=4001ms
+THEOREM vproof.receive_step.exact_count: steps=1383 axioms=0
+THEOREM vproof.send_step.exact_count: steps=793 axioms=0
+THEOREM vproof.receive_step.causality: steps=1375 axioms=3
+THEOREM vproof.receive_step.ordered: steps=690 axioms=3
+BOUNDARY ok=true headlines=21 spec_consts=6 contract_consts=21 axioms=[Classical.choice, Quot.sound, propext] time=12ms
+VC_LOCK root=925cb9b1942628bb0f5b585ac7643c1f4eeb5a827d023d44ff86c0a6b70af126 receipts=19 theorems=10 prove_total=32676ms
 SPEC_LOCK root=cf84cd03b01dd8d21bbf00334838cf03665fe603a1e10d7714b3f96bdb87288a spec_consts=6
-  wrote spec lock -> history.spec.lock
-  wrote .bproof (1450361 B) -> history.bproof
+  spec lock matches ../history.spec.lock
+  wrote .bproof (1459798 B) -> history.bproof

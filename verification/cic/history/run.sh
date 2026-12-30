@@ -24,20 +24,21 @@ case ${3:-prove} in
             --prelude "$d/tools/verify/kernel-lean/reflect.bproof" \
             --check-lock "$here/history.spec.lock" --bproof "$cert" >history.log || { cat history.log; exit 1; }
         cat history.log
-        grep -q '^BOUNDARY ok=true headlines=17 ' history.log
+        grep -q '^BOUNDARY ok=true headlines=21 ' history.log
         grep -q '^PROVED vproof.receive_step .*goals=5/5 paths=4 ' history.log
         grep -q '^PROVED vproof.send_step .*goals=4/4 paths=3 ' history.log
-        grep -q '^VC_LOCK root=bea06b3821488b1d5f77318e23c65fd69908ebd91add99b04c904e96ada023b8 receipts=15 theorems=6 ' history.log
+        grep -q '^VC_LOCK root=925cb9b1942628bb0f5b585ac7643c1f4eeb5a827d023d44ff86c0a6b70af126 receipts=19 theorems=10 ' history.log
         ;;
     --replay) ;;
     *) echo 'Expected prove or --replay' >&2; exit 2 ;;
 esac
 set -- --spec-prefix Specs --contract-prefix Contracts
 for name in receive_step.verified send_step.verified receive_step.monotone receive_step.success \
-            receive_step.no_reuse receive_step.exhaustion send_step.no_reuse send_step.exhaustion
+            receive_step.no_reuse receive_step.exhaustion send_step.no_reuse send_step.exhaustion \
+            receive_step.exact_count send_step.exact_count receive_step.causality receive_step.ordered
 do
     set -- "$@" --headline "Contracts.vproof.$name:Proofs.vproof.$name"
 done
 "$d/recheck" "$@" "$cert" >recheck.log || { cat recheck.log; exit 1; }
 cat recheck.log
-grep -q '^PROOF_OK format=bproof.v1 strict=true .* spec_lock=2c58ea2161c4787da96f677bd674531cddcfef4f907955cb8f3a3c8aca33e9e0$' recheck.log
+grep -q '^PROOF_OK format=bproof.v1 strict=true .* spec_lock=77c023eb7650c5a9d079d8561cd399da9e4050102cfdaa538ce4952ecf297606$' recheck.log

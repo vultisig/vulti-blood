@@ -5,10 +5,23 @@ checker=$1
 dir=$2
 suite=$3
 case "$suite" in
+    threshold)
+        set -- --spec-prefix Specs --contract-prefix Contracts
+        for name in sufficient.verified valid_partial.verified advance.verified advance.backward advance.required advance.quorum; do
+            set -- "$@" --headline "Contracts.vproof.$name:Proofs.vproof.$name"
+        done
+        "$checker" "$@" "$dir/$suite.bproof"
+        exit ;;
+    isolation)
+        "$checker" --spec-prefix Specs --contract-prefix Contracts \
+            --headline Contracts.vproof.protected_step.verified:Proofs.vproof.protected_step.verified \
+            --headline Contracts.vproof.protected_step.preserved:Proofs.vproof.protected_step.preserved "$dir/$suite.bproof"
+        exit ;;
     concurrent)
         "$checker" --spec-prefix Specs --contract-prefix Contracts \
             --headline Contracts.vproof.may_run.verified:Proofs.vproof.may_run.verified \
             --headline Contracts.vproof.occupancy.verified:Proofs.vproof.occupancy.verified \
+            --headline Contracts.vproof.occupancy.held:Proofs.vproof.occupancy.held \
             --headline Contracts.vproof.occupancy.exclusive:Proofs.vproof.occupancy.exclusive "$dir/$suite.bproof"
         exit ;;
     host_byte|token_byte) names="vproof.$suite" ;;
