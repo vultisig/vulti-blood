@@ -143,7 +143,7 @@ shows it; NOTICE files of ZXing, PaddleOCR and gVisor; copyright lines read from
 | GREEN | Permissions, each used: INTERNET (`Phone.java:1011`), ACCESS_NETWORK_STATE (`Nearby.java:228`), CAMERA (`Eye.java:91`), USE_BIOMETRIC (`Phone.java:253`), POST_NOTIFICATIONS (`Reminder.java:58`), RECEIVE_BOOT_COMPLETED (`AndroidManifest.xml:43-46`). No foreground service, exact alarm, VPN, install packages | `AndroidManifest.xml:4-10` |
 | RED, small | No `dataExtractionRules` (released has); `allowBackup=false` is there; `supportsRtl` absent | `AndroidManifest.xml:16` |
 | GREEN | No cleartext; exported components by need, services behind BIND permissions; FLAG_SECURE; `extractNativeLibs=false` | `AndroidManifest.xml:16-46`, `Main.java:27-28` |
-| GREEN | 16 KB: `-z max-page-size=16384` where we link (`android-blood/link.sh:10`, `wear/lib.sh:22`), `zipalign -P 16` (`apk.sh:74,85`, `wear/app.sh:13`) | as cited |
+| GREEN | 16 KB: `-z max-page-size=16384` where we link (`android/link/link.sh:10`, `wear/lib.sh:22`), `zipalign -P 16` (`apk.sh:74,85`, `wear/app.sh:13`) | as cited |
 | UNKNOWN | `libapp.so` is linked by the compiler, not by us; no library was here to measure with `readelf`; NDK not pinned | `apk.sh:29` |
 | GREEN | 64-bit: arm64-v8a (released also x86_64) | `apk.sh:14` |
 | RED | Wear: no 32-bit Blood slice, and `app.sh` deletes the ABI it is not given; the Wear app is the released APK with one library exchanged; `watch/wear-preview` is a fixture with no launcher | `wear/app.sh:10-12`, `reports/wear/plan.md`, `watch/wear-preview/AndroidManifest.xml:7-8` |
@@ -213,7 +213,7 @@ does not block; Microsoft's kit checks only the Store package; browser stores ch
 ## 4. No crash reports, no analytics (decision 63); every host name
 
 **What ran.** A search of everything compiled or packed into an app (`git ls-files` of `blood/ ios/ mac/ watch/ wear/
-android/ android-blood/ linux/ windows/ desktop/ web-demo/`: 2,888 files; tests, 525 files, searched apart), of the
+android/ android/link/ linux/ windows/ desktop/ web-demo/`: 2,888 files; tests, 525 files, searched apart), of the
 released extension's JavaScript at `3f6bfc16`, and of these programs: the Linux app and its two helpers, **built
 here** by `linux/ui_shell/build.sh` (9.5 min; fork compiler `f81cf33e`, toolkit `bb982646`, std of `f29d7ce1` because
 the pin's own std is refused, as `reports/review-2026-12-30/fork.md:10` records); the core library by

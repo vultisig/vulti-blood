@@ -85,6 +85,7 @@ Most Vulti comparisons here use [3f6bfc16](https://github.com/vultisig/vulti/tre
 |---|---|
 | `blood/` | The Blood code shared by every platform: one folder per ported module of the Rust core, named as in `vulti-core/src` (`blood/vault`, `blood/sync`, …), the network stack (`blood/net`), and the app itself (`blood/ui_app`, `blood/ui_shell`). |
 | `mac/` `ios/` `watch/` | The Apple apps: the shells around `blood/ui_app`, the extensions, the Swift bindings. |
+| `apple-store/` | What the App Store asks of the Apple bundles, as files (privacy manifests and their check). Prepared; wired into no build. |
 | `android/` `wear/` | The Android app (`android/link`: its native libraries linked and measured) and the scripts that put the Blood core into the released Wear OS watch app. |
 | `linux/` `windows/` `desktop/` | The two desktop apps and their packaging; `desktop/` is the shell code both share. |
 | `web-demo/` | The app in a browser page (`web-demo/page/demo.wasm`), for showing only. |
@@ -114,6 +115,7 @@ Most Vulti comparisons here use [3f6bfc16](https://github.com/vultisig/vulti/tre
 |---|---|
 | `reports/` | Decisions, the production bar and its ledger, reviews, and one folder per area. Start at `reports/README.md`. |
 | `PHASES.md`, `PORTING.md` | The original plan and its gates; how a module is ported. |
+| `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES.md` | The licence, and what comes from other projects. |
 
 ## Running it
 
