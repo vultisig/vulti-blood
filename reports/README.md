@@ -10,6 +10,7 @@
 | `handoff/RULES.md`, `handoff/child-rules.md` | rules for every session |
 | `handoff/mac/QUEUE.md`, `handoff/ios/QUEUE.md` | work for the two agents on the owner's Mac |
 | `ledger.md`, `ledger.tsv` | features, screen by screen |
+| `tidy.md` | the layout of the repository since 30 December (`harness/<name>/` is now `harness/<name>/`), and the one line that brings an older branch over |
 
 By area: `android/ crash/ crypto/ ext/ fuzz/ hardening/ i18n/ ios/ linux/ mac/ net/ packages/ site/ ui/ upstream/
 walks/ watch/ wear/ web/ windows/`. The Mac agent's own reports are in `handoff/mac/ui/` and the folders beside it
