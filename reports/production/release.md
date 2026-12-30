@@ -57,6 +57,18 @@ named constant that a release build empties), and a release Mac build did not co
 7. What a platform still holds in a release build is that platform's to mend; the check names it each time:
    the plain-file network identity (Linux, Windows, Android), and what the Mac and iPhone agents report.
 
+## Since the first version of this page
+
+- Pins: compiler `f26e8fb6`, toolkit `c17aed84` (the coordinator's, not final); `vulti/targets-0.0.27` is not pushed.
+- Decision 74: `REPLACES_RELEASED=yes` lets the released app's names into a release build; without it they are
+  refused. What an update must carry: `as-update.md`.
+- "An experiment, for test vaults" stays in a release build's package texts until the owner sets `VULTI_REVIEWED=yes`.
+- The app's browser host allows the extension's store ids (`own_name.STORE_IDS`; test 1/1, `-k extension` 6/6).
+- Linux arm64: the app (15.5 MB, with its window host) and a helper cross-build on this machine (`--target
+  linux-arm64`, clang 23 for aarch64, Ubuntu's arm64 -dev packages unpacked into a folder, wgpu's aarch64 archive).
+  Not packaged, not started (no arm64 machine or emulator here).
+- `release/build.sh web`: written, not run yet.
+
 ## Did not do
 
 Linux arm64; MSI; the notices and privacy manifests of `vulti-wip/review-store` in the packages; a run of any
