@@ -293,6 +293,14 @@ Test vaults only; a scratch copy of the released app under its own id, never the
 vault opens in place 24 of 24, across and back 27 of 27 for 26.6 to 26.9; none of it was run on a device. One
 report per entry.
 
+**29. The 32-bit watch target, three sittings (2026-12-30; after 25, which reads the watch's model).**
+`reports/fork/move-0.0.27/targets.md`, last section, has them written as entries with commands and what to send
+back: (1) a C file clang turns into facts for arm64_32 (sizes, offsets, declarations, from which watchOS
+`os_sync_wait_on_address` exists): 15 minutes, no Blood; (2) build the fork's branch `vulti/targets-watch`, the
+core for `watchos-arm64_32`, `lipo`/`otool`/`nm` and a link; (3) the owner's watch, by the watch session's
+procedure, test vault only, development build, no upload. Do (1) first and commit its output; (2) and (3) when
+the targets session says the branch is ready for them.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
