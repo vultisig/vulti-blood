@@ -6,7 +6,7 @@
 
 - **The watch app wraps the Blood core as the owner asked, but in `watch/drop-in.sh`, not in the last two days' work.** The released app's SwiftUI and engine stay; the core below them is Blood. It is built and drawn by hand steps on a Mac, not by a gate.
 - **The bar moved: decision 67 makes 26.9 the bar, and all my earlier proof was of 3f6bfc16.** Four of the watch's nine engine files differ (two vaults on one phone; sessions ended on both sides). **Mended today:** the 26.9 watch app makes the same 23 calls, all there, and its engine runs on Blood (below).
-- **What keeps the row from green:** no real watch has run it; the older watches' target does not exist, and the store wants it; the paired run was stopped before the first unlock.
+- **What keeps the row from green:** no real watch has run it; the older watches' target does not exist, and the store wants it; the Blood iPhone app has no phone half for it; the paired run was stopped before the first unlock.
 
 ## The new folders, by what they are
 
@@ -62,6 +62,10 @@
 3. **Fork session:** 0.0.27; then `checks/watch/run.sh` and `swift.sh` again on it.
 4. **Owner:** pair the older watch with Xcode; the identifiers.
 
+5. **The iPhone session: the phone's half of the watch is not in the Blood iPhone app.** Found by the store-rules session and looked up on main: no `WatchConnectivity`, no `cosign_hello`, `cosign_unlock` or `near_start` anywhere in `ios/` or `blood/`; `blood/ui_app/screens/d_cosign.blood` says it adds and asks no watch, as on a Mac; `ios/lab/project.yml` has no watch target. So the watch app works with the released iPhone app under the experiment's name, and **with the Blood iPhone app not at all**. Wanted there: adding a watch, offers over the system's link, the ask at an unlock and for a code, the nearby check (UWB, Bluetooth), the parts after a key change, removing; and the watch app embedded. In the released app: `CosignPhone.swift`, `CosignOwner.swift`, `CosignHost` and `apple/PhoneWatch`. The phone test for it is `checks/watch/linux`'s watch, turned round.
+
+**Floors:** the simulator 10.4, the arm64 slice 26.0, `arm64_32` 10.0 as released. `project.py` sets one figure, 10.4, for the target: right for the simulator; for a device build it has to be 10.0 with the arm64 slice marked 26.0, to be tried on the Mac.
+
 ## Entry W, for `reports/handoff/ios/QUEUE.md`
 
 Not run by anybody in this form. Simulators of your own; test vaults; nothing signed but ad hoc.
@@ -76,7 +80,7 @@ watch/drop-in.sh $V watchos-sim-arm64
 
 1. Build `VultiWatch`, Release, as in `watch-2.md`. Report the sizes, and `nm`: 27 or so `vb_mac_`, no `uniffi_vulti`.
 2. `watch/speed.sh $V <UDID>` three times **on a quiet Mac** (load under 2). Report every row over 1.00.
-3. The harness of 26.9 (`Harness/CosignerTest.swift` has the cases with marks) on Blood: `--watch` and `--cosigner`, ten times each on a quiet Mac, beside the Rust.
+3. The harness of 26.9 (`CosignerTest.swift` and `CoupleTest.swift` have the cases with marks) on Blood: `--watch` and `--cosigner`, ten times each on a quiet Mac, beside the Rust.
 4. The paired run to its end, from `watch-5.md` section 3, steps 10 to 13: lock, unlock by the watch (three times, seconds from tap to open), a code, stop. Then a second vault on the same phone, helped by the same watch.
 5. **Upgrade in the simulator:** in one checkout with `project.py --rust` install the Rust watch app and join it; install Blood's over it, same id; unlock. Then the Rust one over that; unlock.
 6. The device library: `mac/blood-ffi/build.sh --target watchos-arm64`, trial link, unsigned.
