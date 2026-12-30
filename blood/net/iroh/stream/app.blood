@@ -39,9 +39,11 @@ pub layer PumpWorker: iroh_node.Worker needs { Owner, std.sys.Clock } {
         let .Some(p) = Owner.pump(id.node()) else { return false }
         p.write_all(id, bytes, ns)
     }
-    fn finish(id: iroh_node.Ticket, _ns: u64) -> bool {
+    fn finish(id: iroh_node.Ticket, ns: u64) -> bool {
         let .Some(p) = Owner.pump(id.node()) else { return false }
-        p.finish(id)
+        if !p.finish(id) { return false }
+        let _ = p.wait_arrived(id, ns)
+        true
     }
     fn direct(id: iroh_node.Ticket) -> bool { Owner.direct(id) }
     fn discard(id: iroh_node.Ticket) {

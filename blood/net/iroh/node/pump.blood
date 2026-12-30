@@ -287,6 +287,24 @@ pub fn Pump.finish(p: Pump, id: Ticket) -> bool needs { std.sys.Clock } {
     ok
 }
 
+/// The transport's word that the other side has all of this stream, and its end.
+pub fn Pump.arrived(p: Pump, id: Ticket) needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return }
+    let ok = q.outgoing.arrive(id)
+    release_queue(move lease, move q, ok, false)
+}
+
+/// Waits after `finish` until the other side has everything. False: not within `ns`, or the stream is gone.
+pub fn Pump.wait_arrived(p: Pump, id: Ticket, ns: u64) -> bool needs { std.sys.Clock } {
+    let timer = std.time.Timer.start()
+    loop {
+        let .Some((lease, q)) = p.take() else { return false }
+        let state = q.outgoing.has_arrived(id)
+        if state != .Some(false) { std.hot.box_restore(move lease, move q); return state == .Some(true) }
+        if !p.park(move lease, move q, timer, ns) { return false }
+    }
+}
+
 pub enum TransportWork { Send { batch: Dispatch }, Finish { id: Ticket }, Idle, Stopped }
 
 /// Observe finish and data in one wait so a final half-close can wake

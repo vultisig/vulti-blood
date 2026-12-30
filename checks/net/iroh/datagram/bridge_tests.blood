@@ -59,7 +59,7 @@ test "app handles exchange synthetic messages through UDP loopback and server ow
             assert sender != 0 && iroh_node.app_is_direct(left, sender)
             iroh_node.app_end(left, token)
             assert iroh_node.app_write(left, sender, [1u8, 2, 3])
-            iroh_node.app_finish(left, sender)
+            iroh_node.app_finish(left, sender, 0)
             assert source.output(mut client, ap.next_work(8, 0)) == .Progress
             assert source.output(mut client, ap.next_work(8, 0)) == .Finished
             let request = tx.client(mut client, 0)?
@@ -78,7 +78,7 @@ test "app handles exchange synthetic messages through UDP loopback and server ow
             assert iroh_node.app_read(right, recipient, mut data) == 0
 
             assert iroh_node.app_write(right, recipient, [4u8, 5])
-            iroh_node.app_finish(right, recipient)
+            iroh_node.app_finish(right, recipient, 0)
             assert sink.dispatch(mut server, bp.next_work(8, 0)) == .Some(.Progress)
             assert sink.dispatch(mut server, bp.next_work(8, 0)) == .Some(.Finished)
             let response = rx.server(mut server, 0)?

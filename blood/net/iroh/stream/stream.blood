@@ -9,6 +9,8 @@ pub struct Binding {
     priv stream: bquic.Stream
     priv finished: bool = false
     priv ended: bool = false
+    /// The other side has all, and the app was told.
+    priv arrived: bool = false
 }
 
 @derive(Copy, Eq)
@@ -148,9 +150,19 @@ pub fn Routes.event(mut r: Routes, mut c: bquic.Connection, event: bquic.Event) 
     false
 }
 
+/// Tells whoever waits in `finish` that the other side has everything. An acknowledgment makes no event, so each turn looks.
+priv fn Routes.settle(mut r: Routes, c: bquic.Connection) needs { std.sys.Clock } {
+    for entry in mut r.entries {
+        if !entry.binding.finished || entry.binding.arrived || !c.has_arrived(entry.binding.stream) { continue }
+        entry.binding.arrived = true
+        r.pump.arrived(entry.binding.id)
+    }
+}
+
 /// Advance at most one quantum per call. A full lane stays eligible for
 /// the next consumer wake while other readable streams still get a turn.
 pub fn Routes.input(mut r: Routes, mut c: bquic.Connection, quantum: u64) -> Step needs { std.sys.Clock } {
+    r.settle(c)
     let count = r.entries.len()
     let result = Step.Blocked
     for turn in 0..count {

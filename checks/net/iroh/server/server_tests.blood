@@ -48,7 +48,7 @@ test "server drives an app handle from loopback readiness through reply and reti
             assert iroh_node.app_read(app, recipient, mut bytes) == 3 && bytes == [6, 7, 8]
             assert iroh_node.app_read(app, recipient, mut bytes) == 0
             assert iroh_node.app_write(app, recipient, [3u8, 4])
-            iroh_node.app_finish(app, recipient)
+            iroh_node.app_finish(app, recipient, 0)
             let .Io { output, .. } = rx.step(mut e, 0)? else { assert false; return }
             assert output == .Some(.Progress)
             let .Io { output: end, result: flushed, .. } = rx.step(mut e, 0)? else { assert false; return }
@@ -216,7 +216,7 @@ priv fn run_once(threaded: bool, hub: iroh_stream.Hub, left: u64, right: u64, mu
             assert !iroh_node.app_is_direct(left, sender)
             assert iroh_stream.send_frame(left, sender, [1u8, 2, 3])
             assert iroh_stream.send_frame(left, sender, [])
-            iroh_node.app_finish(left, sender)
+            iroh_node.app_finish(left, sender, 0)
             let .Io { output: write, .. } = tx.step(mut c, 0)? else { assert false; return }
             let .Io { result: sent, output: finish, .. } = tx.step(mut c, 0)? else { assert false; return }
             assert write == .Some(.Progress) && finish == .Some(.Finished) && sent.sent == 1
@@ -241,7 +241,7 @@ priv fn run_once(threaded: bool, hub: iroh_stream.Hub, left: u64, right: u64, mu
             assert input && bytes == first && empty == second
             assert iroh_stream.receive_frame(right, recipient) is .End
             assert iroh_stream.send_frame(right, recipient, [4u8, 5])
-            iroh_node.app_finish(right, recipient)
+            iroh_node.app_finish(right, recipient, 0)
             let .Io { output: reply, .. } = rx.step(mut e, 0)? else { assert false; return }
             let .Io { result: flushed, .. } = rx.step(mut e, 0)? else { assert false; return }
             assert reply == .Some(.Progress) && flushed.sent == 1

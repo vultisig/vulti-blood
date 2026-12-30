@@ -333,7 +333,7 @@ test "app handles drive a paused connection through writable, half-close and EOF
         let sent = iroh_node.app_write(b, c, [1u8, 2, 3])
         let woke = signal.wait(0)
         assert idle && sent && woke
-        iroh_node.app_finish(b, c)
+        iroh_node.app_finish(b, c, 0)
         assert d.drive(mut peers, 2, 4) is .Idle
         assert peers[0].connection.sent.is_empty() && peers[0].connection.finishes == 0
         let stream = bquic.sample(1)
@@ -789,7 +789,7 @@ priv fn exchange(server: bool) needs { std.sys.Clock, std.tasks.Tasks } {
                         let payload: Vec<u8> = []
                         for i in 0..300 { payload.push((i % 251).to_u8()) }
                         let ok = iroh_node.app_write(left, x, payload)
-                        iroh_node.app_finish(left, x)
+                        iroh_node.app_finish(left, x, 0)
                         ok
                     }
                 }
@@ -808,7 +808,7 @@ priv fn exchange(server: bool) needs { std.sys.Clock, std.tasks.Tasks } {
             }
             assert iroh_node.app_read(right, y, mut byte) == 0
             assert iroh_node.app_write(right, y, [8u8, 9])
-            iroh_node.app_finish(right, y)
+            iroh_node.app_finish(right, y, 0)
             assert iroh_node.app_read(left, x, mut byte) == 1 && byte == [8]
             assert iroh_node.app_read(left, x, mut byte) == 1 && byte == [9]
             assert iroh_node.app_read(left, x, mut byte) == 0
@@ -1582,7 +1582,7 @@ test "endpoint owned stream reaches an app handle without transferring its conne
             assert iroh_node.app_read(b, h1, mut out) == 1 && out[0] == 6
             assert iroh_node.app_read(b, h1, mut out) == 0
             assert iroh_node.app_write(b, h1, [7u8, 8])
-            iroh_node.app_finish(b, h1)
+            iroh_node.app_finish(b, h1, 0)
             assert r.output(mut e, p.next_work(2, 0)) == .Blocked
             e.connection.allow(2)
             assert r.event(mut e, id, .Writable { stream })
@@ -1660,7 +1660,7 @@ test "endpoint app tickets isolate identical stream numbers during backpressure 
             let byte: Vec<u8> = [0]
             assert iroh_node.app_read(b, other, mut byte) == 1 && byte == [3]
             assert iroh_node.app_write(b, other, [9u8])
-            iroh_node.app_finish(b, other)
+            iroh_node.app_finish(b, other, 0)
             let send = p.next_work(1, 0)
             assert left.dispatch(mut a, send).is_none()
             assert right.dispatch(mut z, send) == .Some(.Progress)
@@ -1676,5 +1676,56 @@ test "endpoint app tickets isolate identical stream numbers during backpressure 
             assert iroh_node.app_read(b, c, mut byte) == 0
         }
         assert hub.close()
+    }
+}
+
+/// The app writes 3 bytes, finishes and ends the connection at once, on a thread of its own, as the road does. `answers`: the other side
+/// says that it has them. What the connection was given, and whether `finish` came back only after that.
+priv fn finished(answers: bool, wait: u64) -> (Vec<u8>, u64, bool) needs { std.sys.Clock, std.tasks.Tasks, std.test.Asserts } {
+    let none: (Vec<u8>, u64, bool) = ([], 0, false)
+    let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 2, per_stream: 8, total: 16, peer_bytes: 16 }) else { assert false; return none }
+    let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(2) }
+    let b = iroh_node.app_open()
+    let h = iroh_node.app_attach(b, n)
+    let .Some(p) = hub.pump(n) else { assert false; return none }
+    let d = Driver.new(p)
+    let peers = Vec.new_linear<Peer>()
+    defer release_peers(move peers)
+    peers.push_linear(d.peer(bquic.synthetic(move [], 100, false)))
+    let .Some(id) = peers[0].routes.incoming(n, .Qr, bquic.sample(1)) else { assert false; return none }
+    let c = provide { QueuedOwner(hub), PumpWorker } { iroh_node.app_accept(b, h, 0) }
+    let (held, came): (bool, bool) = (true, false)
+    scope {
+        let app = fork {
+            provide { QueuedOwner(hub), PumpWorker } {
+                let ok = iroh_node.app_write(b, c, [1u8, 2, 3])
+                iroh_node.app_finish(b, c, wait)
+                iroh_node.app_end(b, c)
+                ok
+            }
+        }
+        let timer = std.time.Timer.start()
+        while peers[0].connection.finishes == 0 && timer.elapsed_ns() < 1_000_000_000 {
+            let _ = d.drive(mut peers, 8, 8)
+            std.sys.Clock.sleep(std.time.nanos(50_000))
+        }
+        std.sys.Clock.sleep(std.time.nanos(20_000_000))
+        // Still waiting: the other side has said nothing.
+        held = p.registered(id)
+        if answers { peers[0].connection.arrived = true; let _ = d.drive(mut peers, 8, 8) }
+        came = std.tasks.Task.join_ok(move app)
+    }
+    assert came && !p.registered(id)
+    let got = (peers[0].connection.sent.clone(), peers[0].connection.finishes, held)
+    provide { QueuedOwner(hub), PumpWorker } { iroh_node.app_close(b) }
+    got
+}
+
+test "what was written and finished goes out though the app ends the connection next" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let timer = std.time.Timer.start()
+        assert finished(true, 5_000_000_000) == ([1, 2, 3], 1, true) && timer.elapsed_ns() < 2_000_000_000
+        // Nobody answers: it comes back after its time.
+        assert finished(false, 200_000_000) == ([1, 2, 3], 1, true)
     }
 }

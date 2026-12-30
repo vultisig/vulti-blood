@@ -24,6 +24,7 @@ priv struct Lane {
     direct: bool = false
     writing: bool = false
     closing: bool = false
+    arrived: bool = false
 }
 
 priv fn Lane.len(lane: Lane) -> u64 { lane.bytes.len() - lane.from }
@@ -252,4 +253,16 @@ fn Outbox.set_direct(mut q: Outbox, id: Ticket, direct: bool) -> bool {
 fn Outbox.is_direct(q: Outbox, id: Ticket) -> bool {
     for lane in q.lanes { if lane.id == id { return lane.direct } }
     false
+}
+
+/// The other side has all that was written, and the end.
+fn Outbox.arrive(mut q: Outbox, id: Ticket) -> bool {
+    for lane in mut q.lanes { if lane.id == id && lane.sent_finish { lane.arrived = true; return true } }
+    false
+}
+
+/// None: there is no such stream any more.
+fn Outbox.has_arrived(q: Outbox, id: Ticket) -> Option<bool> {
+    for lane in q.lanes { if lane.id == id { return .Some(lane.arrived) } }
+    .None
 }
