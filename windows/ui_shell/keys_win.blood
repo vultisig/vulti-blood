@@ -29,9 +29,11 @@ pub layer Hello: Check needs { Cng } {
     }
 }
 
-/// The names a key has in the store, and the folder of what is sealed: the experiment's own. What the released app keeps is neither read nor written.
+/// The names a key has in the store, and the folder of what is sealed. The names are made of the app's id (core/own_name.blood, release/names.py): Windows' store is one
+/// for all apps of an account, and a trial beside the app for people, or the released app ("Vulti device key v1"), must neither see nor take away the other's.
 pub struct Names { device: str, identity: str, folder: str }
-pub fn Names.own(folder: str) -> Names { Names { device: "Vulti Blood device key v1", identity: "Vulti Blood identity key v1", folder: "$folder/secrets" } }
+pub fn Names.of(id: str, folder: str) -> Names { Names { device: "$id device key v1", identity: "$id identity key v1", folder: "$folder/secrets" } }
+pub fn Names.own(folder: str) -> Names { Names.of(app.own_name.ID, folder) }
 
 const SEED: str = "identity.pq.v1"
 const DEVICE_STORE: str = "devicekey.provider"
