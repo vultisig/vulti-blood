@@ -27,6 +27,22 @@ for f in [*here.glob("*.blood"), *here.glob("core/*.blood"), *here.glob("screens
         m = re.search(r'say_button\(s, mut v, "[^"]*", (.*?), \.(?:Primary|Quiet|Word|Link|Danger|Secondary)', line)
         if m: found += re.findall(STR, m[1])
         for t in found: used.setdefault(t, f"{f.relative_to(here)}:{n}")
+# A text with a name: t(app.places.UNREAD_SAID). One that is a constant nowhere here is told, for it cannot be looked up.
+src = {f: f.read_text() for f in sorted(here.rglob("*.blood")) if "tests" not in f.parts and ".blood" not in f.parts}
+named = {}
+space = lambda f: m[1].split('.')[-1] if (m := re.search(r'(?m)^namespace ([\w.]+)', src[f])) else f.stem
+for f, text in src.items():
+    for m in re.finditer(rf'(?m)^\s*(?:pub )?const (\w+): str = {STR}\s*(?://.*)?$', text): named.setdefault(m[1], {})[space(f)] = m[2]
+unnamed = []
+for f, text in src.items():
+    for n, line in enumerate(text.splitlines(), 1):
+        if line.lstrip().startswith("//"): continue
+        for of, name in re.findall(r'\.(?:t|with)\(((?:\w+\.)*)([A-Z][A-Z0-9_]+)[,)]', line):
+            # The namespace's own, or that of the one it names; else every one of this name.
+            all_of = named.get(name, {})
+            one = all_of.get(of.rstrip(".").split(".")[-1] if of else space(f))
+            if not all_of: unnamed.append(f"{f.relative_to(here)}:{n}: {name}: no text has this name")
+            for x in [one] if one is not None else all_of.values(): used.setdefault(x, f"{f.relative_to(here)}:{n}")
 # The colours of a vault, looked up by their number.
 for t in re.findall(STR, re.search(r"fn vault_name\(.*?\n\}", (here / "screens/orbit_art.blood").read_text(), re.S)[0]): used.setdefault(t, "screens/orbit_art.blood")
 # What another system says instead (core/os.blood).
@@ -36,6 +52,7 @@ for n, line in enumerate(seam.read_text().splitlines(), 1):
 missing = {t: w for t, w in used.items() if t and t not in known}
 for t, w in sorted(missing.items(), key=lambda x: x[1]): print(f"{w}: {t}")
 bad = [f"{l}: not in every language of ours: {t}" for l, d in own.items() for t in set().union(*map(set, own.values())) - set(d)]
+bad += unnamed
 bad += [f"{l}: other places than in the English: {t}" for l, d in own.items() for t, x in d.items() if sorted(re.findall(r"\{\d\}", t)) != sorted(re.findall(r"\{\d\}", x))]
 bad += [f"{l}: the released app has it by now: {t}" for l, d in own.items() for t in d if t in theirs]
 bad += [f"{l}: no screen asks for it: {t}" for l, d in own.items() for t in d if t not in used]
