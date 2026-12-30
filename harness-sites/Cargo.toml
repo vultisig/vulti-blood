@@ -10,9 +10,9 @@ crate-type = ["lib", "cdylib"]
 
 [dependencies]
 # The core the apps' sources (APPS_COMMIT) go with.
-apps-core = { package = "vulti-core", git = "file:///Users/dev/Dev/Vulti/vulti", rev = "a7ca1a97b93688b1f6fb58f0555b00f96259a6dc" }
+apps-core = { package = "vulti-core", git = "https://github.com/vultisig/vulti", rev = "a7ca1a97b93688b1f6fb58f0555b00f96259a6dc" }
 # The core of the released apps (RELEASED_COMMIT).
-released-core = { package = "vulti-core", git = "file:///Users/dev/Dev/Vulti/vulti", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
+released-core = { package = "vulti-core", git = "https://github.com/vultisig/vulti", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
 # The rule under test: the tip of branch align-core.
-vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
+vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
 vb-kit = { path = "../harness-kit" }

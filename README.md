@@ -80,7 +80,15 @@ Most Vulti comparisons here use [3f6bfc16](https://github.com/vultisig/vulti/tre
 
 ## Running it
 
+From a clean checkout, with Rust, the Blood release named in [BLOOD_VERSION](BLOOD_VERSION) on `PATH`, and the network
+for the first build (the Rust reference is fetched from `github.com/vultisig/vulti` at the commit each `Cargo.toml` pins).
+[BUILDING.md](BUILDING.md) has the rest: the fork's compiler, the toolkit, each platform's app, and what to run before a push.
+
 ```bash
+git clone https://github.com/vultisig/vulti ../vulti    # once: two checks read the Rust at its pins from it (or VULTI_CLONE, VULTI_REPO)
+cargo fetch
+sh crypto-seam/build.sh        # the Rust behind the reverse seam, which four Blood libraries link
+scripts/build-blood.sh         # the Blood libraries the harnesses load; a harness panics without its own
 cargo test
 ```
 
@@ -103,14 +111,15 @@ scripts/sizes.sh
 `cargo test` checks the Rust reference against the vectors, and the Blood
 modules against both. `vectors` regenerates the golden
 answers, `baseline` times the reference, `loc.sh` counts lines per module
-at the pin and `sizes.sh` reports library sizes.
+at the pin and `sizes.sh` reports the sizes of the libraries that are built (it says "not built" for one that is not: `cargo build --release`, `scripts/build-blood.sh`).
 
 ## Blood itself
 
 This repo does not install Blood. Install it yourself, from its own
 instructions. The version is pinned in [BLOOD_VERSION](BLOOD_VERSION):
-Blood makes no compatibility promise before 1.0. Some work needs
-[our fork of the compiler](https://github.com/vultisig/blood).
+Blood makes no compatibility promise before 1.0. The apps need
+[our fork of the compiler](https://github.com/vultisig/blood); [BUILDING.md](BUILDING.md) says how it is built, and
+`scripts/pins.sh` prints which compiler and toolkit commit each platform uses today.
 
 ## Licence
 

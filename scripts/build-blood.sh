@@ -21,9 +21,16 @@ fi
 out=$(pwd)/target/blood
 mkdir -p "$out"
 root=$(pwd)
-# The modules named, or every package under blood/.
+# The modules named, or every one that a harness of the root workspace loads by this script's name for it: `usage` (harness/) and each
+# blood/<m> with a harness-<m> that is a member of the root Cargo.toml and has no build script of its own. Those that link the crypto seam (blob, device, share, vaults) need crypto-seam/build.sh first. The others link against
+# their harness (harness-<m>/build-blood.sh) or are no library at all, and are not built from here.
 if [ $# -eq 0 ]; then
-    set -- $(for d in blood/*/package.blood; do basename "$(dirname "$d")"; done)
+    own=$(sed -n 's/^exclude = \[\(.*\)\]/\1/p' Cargo.toml | tr -d '",')
+    set -- usage $(for d in harness-*/; do
+        m=${d#harness-}; m=${m%/}
+        case " $own " in *" harness-$m "*) continue ;; esac
+        [ -f "blood/$m/package.blood" ] && ! ls "harness-$m"/build-*.sh >/dev/null 2>&1 && echo "$m"
+    done)
 fi
 # The name vb_kit::Lib looks for.
 ext=so

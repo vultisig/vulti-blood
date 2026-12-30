@@ -3,7 +3,7 @@
 # Blood beside the Rust it ports. Markdown on stdout.
 #
 #   scripts/loc.sh > reports/loc.md
-#   VULTI_REPO=/path/to/vulti scripts/loc.sh
+#   VULTI_REPO=/path/to/vulti scripts/loc.sh     (default: a clone named vulti beside this checkout)
 #
 # Reads the pinned commits straight from the Vulti clone's object store
 # (git show), so the clone's working tree and branch do not matter and
@@ -41,7 +41,9 @@
 set -eu
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
-repo="${VULTI_REPO:-/Users/dev/Dev/Vulti/vulti}"
+repo="${VULTI_REPO:-$here/../vulti}"
+git -C "$repo" rev-parse --git-dir >/dev/null 2>&1 || {
+  echo "loc.sh: no clone of Vulti at $repo: git clone https://github.com/vultisig/vulti \"$repo\", or set VULTI_REPO" >&2; exit 1; }
 core=crates/vulti-core/src
 
 # The commit one module's Rust is read at.
@@ -69,6 +71,8 @@ rust_files() {
     picture_gallery) echo "$core/picture/hidden/gallery.rs $core/picture/hidden/attack.rs" ;;
     picture_key) for f in embed read mod; do echo "$core/picture/hidden/$f.rs"; done ;;
     list_model|password_import|sjson) ;;
+    # Not ports of a Rust file: drawn with the platform's own views.
+    apple_glass) ;;
     *) echo "$core/$1.rs" ;;
   esac
 }
@@ -214,15 +218,20 @@ echo "## Ported modules: Blood beside Rust"
 echo
 echo "| Module | Rust rev | Rust code | Blood code | Blood / Rust | Extract | Copied | Data | Rust tests | Blood tests | Rust glue | Blood glue |"
 echo "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"
-tc=0; te=0; tp=0; td=0
+tc=0; te=0; tp=0; td=0; alone=""
 for d in "$here"/blood/*/; do
   m="$(basename "$d")"
   [ -n "$(blood_files "$m")" ] && [ -f "${d}package.blood" ] || continue
   rc=0; rx=0; at="-"; ratio="n/a"; r=""
   files="$(rust_files "$m")"
+  # A package with no pin of its own, or whose `<module>.rs` is not in the Rust at its pin, has no single Rust file beside
+  # it (the cryptography, the screens, what ports part of another file): listed with its Blood alone, and named below.
   if [ -n "$files" ]; then
     r="$(pin_of "$m")"
-    need_commit "$r" "$m"
+    if [ -n "$r" ]; then need_commit "$r" "$m"; for f in $files; do git -C "$repo" cat-file -e "$r:$f" 2>/dev/null || r=""; done; fi
+    [ -n "$r" ] || { files=""; alone="$alone $m"; }
+  fi
+  if [ -n "$files" ]; then
     at="\`$(echo "$r" | cut -c1-8)\`"
     for f in $files; do
       set -- $(count "$f" "$r")
@@ -239,6 +248,7 @@ echo "| **Total** | | | **$tc** | | **$te** | **$tp** | **$td** | | | | |"
 echo
 echo "- Rust code: the files the package ports, at that revision: \`<module>.rs\`; for behind, vulti-ffi's \`behind.rs\`; for picture, \`picture/hidden/{conv,fft,image,par}.rs\`; for picture_gallery, \`gallery.rs\` and \`attack.rs\`; for picture_key, \`embed.rs\`, \`read.rs\` and \`hidden/mod.rs\`."
 echo "- list_model and password_import port the apps' Kotlin and Swift, not Rust: no ratio."
+[ -z "$alone" ] || echo "- No one Rust file at a pin of their own, so no ratio:$alone."
 echo "- Extract: ports of parts of other Rust files, not in the ratio. Copied: counted where its owner is. Data: generated tables."
 echo "- Helpers standing in for Rust's std and serde are in Blood code."
 echo
