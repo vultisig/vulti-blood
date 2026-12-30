@@ -1,10 +1,10 @@
-// A COPY of blood/shares/lagrange_p256.blood (harness-pairing/sync-copies.sh): edit there.
-// A COPY of blood/shares/lagrange_p384.blood (harness-shares/sync-copies.sh): edit there.
+// A COPY of blood/shares/lagrange_p256.blood (harness/pairing/sync-copies.sh): edit there.
+// A COPY of blood/shares/lagrange_p384.blood (harness/shares/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped (reports/crypto/group.md).
 //
 // group.rs's helpers over any curve: device ids as scalars, and Lagrange
 // coefficients. THE SOURCE is lagrange_p384.blood; the copies for the other
-// two curves are made by harness-shares/sync-copies.sh.
+// two curves are made by harness/shares/sync-copies.sh.
 //
 // Everything here is public: ids are.
 namespace pairing.shares.c256

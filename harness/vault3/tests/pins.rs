@@ -41,7 +41,7 @@ fn the_blood_tests_pin_what_the_core_gives() {
         }
         return;
     }
-    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../blood/vault3/vault3_tests.blood")).unwrap();
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../blood/vault3/vault3_tests.blood")).unwrap();
     for (n, b) in &pins {
         assert!(text.contains(&fnv(b)), "{n}");
     }

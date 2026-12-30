@@ -35,10 +35,10 @@ Over 1.00 but not 1.05: `emergencyGalleryPicture` 1.04, `planPasswordImport` 1.0
 | no memo yet, 1,000 | 25.7 | 18.2 | **0.71** | 0.71, 0.70, 0.71 | 0.88 |
 | a memo of all, 1,000 | 25.4 | 13.1 | **0.52** | 0.52, 0.51, 0.52 | 0.64 |
 
-**The full table has no row for `key_operations`.** The cloud's 0.60 and 0.78 to 0.81 come from another program, `harness-quick`'s `bench` (`reports/crypto/quick-rebuild.md`), so that was
+**The full table has no row for `key_operations`.** The cloud's 0.60 and 0.78 to 0.81 come from another program, `harness/quick`'s `bench` (`reports/crypto/quick-rebuild.md`), so that was
 run too, three times (load 2.0, 1.7, 1.6):
 
-| Row of `harness-quick` | Rust, ms | Blood, ms | **Mac** | Cloud, built-in | Cloud, clang |
+| Row of `harness/quick` | Rust, ms | Blood, ms | **Mac** | Cloud, built-in | Cloud, clang |
 |---|--:|--:|---|---|---|
 | `key_operations`, 10,000 | 11.1 | 8.1 | **0.74, 0.73, 0.72** | 0.77, 0.78 | 0.82, 0.80 |
 | `key_operations`, 100 | 0.084 | 0.062 | **0.73, 0.73, 0.73** | 0.64, 0.64 | 0.66, 0.66 |

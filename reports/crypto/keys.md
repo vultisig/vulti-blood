@@ -55,7 +55,7 @@ median of their medians. "Rust" is the crates called directly.
 The table above repeats one key, which the processor can learn
 if code branches on them (it did so for ML-DSA, `mldsa.md`). Measured again
 with 64 sets of keys, seeds and nonces used in turn, the same on both sides
-(`harness-ct`: `vct speed`; the last column is `vct speed-one-input`). Median
+(`harness/ct`: `vct speed`; the last column is `vct speed-one-input`). Median
 of 10 passes of 101 runs, with nothing else of this session running, Blood's
 built-in LLVM; the machine changes speed, so the ranges are wide. No row moves
 beyond the spread between passes: nothing to correct. Rows not in the table above: SHA-256.
@@ -117,7 +117,7 @@ and PBKDF2 test files, 0 mismatches.
 **Constant time**, both x86-64 builds: valgrind reports three functions: is the
 text 64 hex digits at all, is the tag right, twice (`Key.from_hex`,
 `vk_hmac_verify` and std's opening). No division but in the runtime, on sizes.
-With clang, both processors: the same three (`harness-ct/accepted/keys.txt`);
+With clang, both processors: the same three (`harness/ct/accepted/keys.txt`);
 its code was not read.
 
 **Residue:** unchanged, by the same count as before the change (whole copies
@@ -141,13 +141,13 @@ All files are new. Nothing existing was edited; `blood/xchacha/` was only read.
 | `blood/keys/keys_tests.blood` | 439 | 20 Blood tests |
 | `blood/keys/stream_tests.blood` | 76 | Deterministic stream and failing generators (test builds only) |
 | `blood/keys/package.blood` | 9 | Package file |
-| `harness-keys/src/lib.rs`, `src/scan.rs` | 788, 117 | Bindings, the Rust reference, the memory scan |
-| `harness-keys/tests/*.rs` (6 files) | 1,202 | differential, pbkdf2, random, release, vectors, wipe |
-| `harness-keys/src/bin/*.rs` (5 files) | 201 | Speed and size programs |
-| `harness-keys/testmode/` | 158 | Test-mode exports (`vkt_*`) |
-| `harness-keys/nocompile/` (14 files) | 118 | Programs that must not compile |
-| `harness-keys/switch/` | 43 | The blob switch test |
-| `harness-keys/*.sh`, `build.rs` | 133 | Build, sync, nocompile and switch scripts |
+| `harness/keys/src/lib.rs`, `src/scan.rs` | 788, 117 | Bindings, the Rust reference, the memory scan |
+| `harness/keys/tests/*.rs` (6 files) | 1,202 | differential, pbkdf2, random, release, vectors, wipe |
+| `harness/keys/src/bin/*.rs` (5 files) | 201 | Speed and size programs |
+| `harness/keys/testmode/` | 158 | Test-mode exports (`vkt_*`) |
+| `harness/keys/nocompile/` (14 files) | 118 | Programs that must not compile |
+| `harness/keys/switch/` | 43 | The blob switch test |
+| `harness/keys/*.sh`, `build.rs` | 133 | Build, sync, nocompile and switch scripts |
 
 The Blood package is 1,349 lines, of which 834 are source and 515 are tests.
 
@@ -175,7 +175,7 @@ The Blood package is 1,349 lines, of which 834 are source and 515 are tests.
 
 The operations mirror `blood/cryp/cryp.blood` with the same error values: `random`, `Key.random_file_key`, `Key.from_hex`, `KeyRef.put_hex`, `KeyRef.hmac`, `KeyRef.verify`, `Shared.tag`, `Shared.key`, `KeyRef.seal` (draws its own 24-byte nonce), `KeyRef.open`, `sha256` and `Hash`.
 
-**What does not compile** (`harness-keys/nocompile.sh`, 14 of 14 as expected; one control compiles):
+**What does not compile** (`harness/keys/nocompile.sh`, 14 of 14 as expected; one control compiles):
 
 | Mistake | Compiler's refusal |
 |---|---|
@@ -341,11 +341,11 @@ One leftover: `target/m-keys/pkg-testmode/seam_test.blood` is a stale build file
 ## How to run
 
 ```sh
-harness-keys/build-blood.sh
+harness/keys/build-blood.sh
 cd blood/keys && blood test && blood test --release
-harness-keys/nocompile.sh
-harness-keys/switch-blob.sh
-cd harness-keys && CARGO_TARGET_DIR=../target/m-keys cargo test --offline --release -j 6 -- --nocapture
+harness/keys/nocompile.sh
+harness/keys/switch-blob.sh
+cd harness/keys && CARGO_TARGET_DIR=../target/m-keys cargo test --offline --release -j 6 -- --nocapture
 ../target/m-keys/release/bench
 ```
 

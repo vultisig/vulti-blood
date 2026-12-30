@@ -1,5 +1,5 @@
-// A COPY of blood/shares/p384_scalar.blood (harness-pairing/sync-copies.sh): edit there.
-// A COPY of blood/p384/scalar.blood (harness-shares/sync-copies.sh): edit there.
+// A COPY of blood/shares/p384_scalar.blood (harness/pairing/sync-copies.sh): edit there.
+// A COPY of blood/p384/scalar.blood (harness/shares/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped (reports/crypto/p384.md, "Added for the shares").
 // A copy of blood/p256/scalar.blood at six limbs: edit there.
 //

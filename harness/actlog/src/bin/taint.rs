@@ -1,5 +1,5 @@
 //! Which branches and addresses depend on a secret, looked at while it runs:
-//! the shares harness's check (harness-shares/src/bin/secrets.rs) on
+//! the shares harness's check (harness/shares/src/bin/secrets.rs) on
 //! blood/actlog. Run by tools/taint.py under valgrind.
 //!   taint taint blood <operation> 0
 //! The keys, and the passwords of the logins, are marked "undefined" for

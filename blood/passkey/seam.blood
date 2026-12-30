@@ -1,5 +1,5 @@
 // EXPERIMENT, not shipped: this package as C functions, for the differential
-// harness (../../harness-passkey) and nothing else.
+// harness (../../harness/passkey) and nothing else.
 //
 // A passkey and a vault entry cross as the JSON Vulti stores them in. Lists
 // and results of several parts are framed: a count (u32, little-endian)

@@ -1,4 +1,4 @@
-// The operations of `genpass` in loops of their own, for harness-genpass's
+// The operations of `genpass` in loops of their own, for harness/genpass's
 // bin/genpass-speed.rs. scripts/bench-lib.sh puts it beside a copy of the
 // package.
 namespace genpass.bench

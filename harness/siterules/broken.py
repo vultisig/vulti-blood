@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Proves that the harness can fail: broken copies of blood/sites, built outside
 the repository's sources. Every one must be caught, and `none` must pass.
-    python3 -I harness-siterules/broken.py <scratch folder> [copy ...]"""
+    python3 -I harness/siterules/broken.py <scratch folder> [copy ...]"""
 import os, re, shutil, subprocess, sys
 from pathlib import Path
 
@@ -37,7 +37,7 @@ for name in sys.argv[2:] or COPIES:
     edit, src = COPIES[name], out / name / "sites"
     if src.exists(): shutil.rmtree(src)
     src.mkdir(parents=True)
-    for f in (HERE.parent / "blood/sites").glob("[a-z]*.blood"): shutil.copy(f, src)
+    for f in (HERE.parent.parent / "blood/sites").glob("[a-z]*.blood"): shutil.copy(f, src)
     if edit:
         text = (src / edit[0]).read_text()
         assert text.count(edit[1]) == 1, (name, text.count(edit[1]))

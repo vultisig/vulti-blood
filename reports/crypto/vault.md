@@ -70,16 +70,16 @@ but where 1 says so)
 | `blood/vault/public.blood` | 281 | `VaultPublic`: JSON, `create`, `unlock`, `restore`, `seal_entry`, `matches` |
 | `blood/vault/session.blood` | 490 | `UnlockedVault`: records and their cache, pieces of codes, the decoy, this disk, proofs, retirements |
 | `blood/vault/upstream.blood` | 80 | the service `Up`, the stack overwrite |
-| `blood/vault/error.blood`, `seam.blood`; `harness-vault/bench/seam_bench.blood` | 66, 374; 434 | errors as numbers; the C function of the tests, that of the benchmark |
+| `blood/vault/error.blood`, `seam.blood`; `harness/vault/bench/seam_bench.blood` | 66, 374; 434 | errors as numbers; the C function of the tests, that of the benchmark |
 | `blood/vault/vault_tests.blood` | 216 | 9 tests |
-| `harness-vault` | 2,600 or so | `tests/`, generator, `src/up.rs`, `broken.py`, `tools/` |
+| `harness/vault` | 2,600 or so | `tests/`, generator, `src/up.rs`, `broken.py`, `tools/` |
 
 Everything else in `blood/vault` is a copy made by
-`harness-vault/sync-copies.sh` (the build runs its `--check`, which until 2026-12-25 printed a stale copy but
+`harness/vault/sync-copies.sh` (the build runs its `--check`, which until 2026-12-25 printed a stale copy but
 could not fail; the full runs here are of a tree that passes the repaired one): `blood/shares`
 whole, with P-384 and the JSON reader inside it; ECDSA P-384; `entry`,
 `activity`, `merge`; `sites`; `text`, `casing`; `totp`; `xchacha`; `mldsa`;
-`pqid`; `mlkem`, `seal3`, `vault3` and `unlock`, all on that one P-384. `merge.combine` is changed as `harness-sync` changes it.
+`pqid`; `mlkem`, `seal3`, `vault3` and `unlock`, all on that one P-384. `merge.combine` is changed as `harness/sync` changes it.
 
 | Done in Blood | Answered by the harness in Rust |
 |---|---|
@@ -124,7 +124,7 @@ What the cases hold: vaults of three devices, two of them needed; entries of eve
 ones, with past passwords, cards and codes; JSON damaged by bytes and by
 type; records with no tag, a bad one, a short one, another vault's; partials
 of other vaults and of one device twice; labels, requests and proofs of any
-length. How many of each were made is in `harness-vault/results/seed1.txt`
+length. How many of each were made is in `harness/vault/results/seed1.txt`
 and `seed2.txt`.
 
 Pins (`tests/pins.rs` looks each up in the core's own file): `vault`, `cosign
@@ -224,8 +224,8 @@ the faster copies: `eta_block` (which half-bytes of ML-DSA's secret stream were
 refused, and so how many, not a kept value; libcrux's lookups show it too:
 `mldsa.md`), `sample_uniform4` and `sample_ntt4` (public).
 
-**`harness-ct`'s check and the jumps again, 2026-12-25.** `check.sh` there knows
-six ports and not this one; `harness-vault/ct-check.sh` does the same with its
+**`harness/ct`'s check and the jumps again, 2026-12-25.** `check.sh` there knows
+six ports and not this one; `harness/vault/ct-check.sh` does the same with its
 tools. Four builds (the default processor and plain x86-64, each with both back
 ends): 108 kinds of place (branch or address, by function), 2,385 places, the numbers the same as `ct-accepted.txt`. Of
 the places outside `open_record` I read the jumps of `sign_retirement`,
@@ -371,8 +371,8 @@ pieces eight bytes at a time.
 
 ## Run it again
 
-    harness-vault/build-blood.sh
-    export CARGO_TARGET_DIR=$PWD/target/m-vault; cd harness-vault
+    harness/vault/build-blood.sh
+    export CARGO_TARGET_DIR=$PWD/target/m-vault; cd harness/vault
     cargo test --offline --profile diff -- --nocapture --test-threads 1
     VV_SEED=0x2025122500000002 cargo test ...        # the second seed; VV_PERCENT for less
     python3 -I broken.py <scratch folder>

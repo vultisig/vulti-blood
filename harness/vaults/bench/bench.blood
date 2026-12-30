@@ -1,5 +1,5 @@
 // What of `vaults` is over in under a microsecond, in loops of their own for
-// harness-vaults's bin/small.rs: not in blood/vaults, so that no measuring
+// harness/vaults's bin/small.rs: not in blood/vaults, so that no measuring
 // changes the library (crypto-seam/bench-small.sh puts it beside a copy).
 namespace vaults.bench
 

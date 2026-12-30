@@ -1,5 +1,5 @@
 // Small checks of the attacks on their own; that each is the Rust's bit for
-// bit is shown by harness-picture_gallery.
+// bit is shown by harness/picture_gallery.
 namespace picture.attack
 
 fn ramp(w: u64, h: u64) -> picture.image.Gray {

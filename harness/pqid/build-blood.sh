@@ -2,9 +2,9 @@
 # Builds a Blood pqid package (release) as the static library this crate
 # links, and as a cdylib for its size.
 #   build-blood.sh [package dir] [output dir]
-# Defaults: ../blood/pqid and ../target/m-pqid/blood.
+# Defaults: ../../blood/pqid and ../../target/m-pqid/blood.
 set -eu
-root=$(cd "$(dirname "$0")/.." && pwd)
+root=$(cd "$(dirname "$0")/../.." && pwd)
 PATH="$PATH:$HOME/.blood/bin"
 export PATH BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else the installed one; the hash tells the fork from upstream's

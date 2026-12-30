@@ -42,7 +42,7 @@ as 0.80 to 0.94. Those figures repeated one seed, key and message. With inputs
 that change every call, that code was at **0.95 to 0.96 for key generation and 0.92 to
 1.01 for signing** (medians 0.95 and 0.97 to 0.99). A real key is made from a
 seed seen once, so these are the figures that count. (The quick/pqid session
-found it, and measured 1.03 with `harness-mldsa`'s own benchmark.) In key
+found it, and measured 1.03 with `harness/mldsa`'s own benchmark.) In key
 generation the processor had learned the branches the seed decides; they have
 since been removed (next section). Now:
 
@@ -57,7 +57,7 @@ since been removed (next section). Now:
 | verify refused | 76.5 µs | 51.0 µs | **0.68** (0.67–0.77) | 0.66 |
 
 64 sets of seeds, keys, messages and random bytes in turn, the same on both
-sides (`harness-ct`: `vct speed`; the last column is `vct speed-one-input`);
+sides (`harness/ct`: `vct speed`; the last column is `vct speed-one-input`);
 median of 5 passes of 101 runs, nothing else of this session running, Blood's
 built-in LLVM. Signing moved mostly for another reason than key generation: each
 row now averages 64 signatures of different numbers of attempts, and the more
@@ -114,7 +114,7 @@ clang: 2,466,994 comparisons, 0 mismatches.
 **A hole in the check, closed.** `check.sh` failed only on *more* places than
 accepted. A copy in which a kept half-byte decides a branch had fewer, and
 passed. The numbers must now be the same; that copy is in
-`harness-ct/tools/leaky.py` and is caught, and the recorded runs of all six
+`harness/ct/tools/leaky.py` and is caught, and the recorded runs of all six
 ports still pass.
 
 ### What was done, measured with one input repeated
@@ -142,7 +142,7 @@ loop needs.
 | verify refused | 75.6 µs | 81.8 µs | 50.4 µs | 1.09 | **0.66** (0.66–0.67) |
 
 Stack used, KiB, before, after and Rust: key generation 84.3, 34.8, 77.6;
-signature 134.5, 132.9, 125.0; verification 91.7, 42.1, 68.2 (`harness-ct`'s
+signature 134.5, 132.9, 125.0; verification 91.7, 42.1, 68.2 (`harness/ct`'s
 new `stack` command; the 208 and 117 named in the brief are another session's
 measurement and are not what this one gives). The signature's 8 KiB over Rust
 are the matrix, sized for ML-DSA-87 because a Blood array length must be a
@@ -191,7 +191,7 @@ depends on the earlier ones: public data. No division. The four-state Keccak,
 the masks, both transforms, `row_times` and the packing have only loops with
 fixed counts; the packing widths of the other parameter sets do not run and
 were read. With clang, both processors: the same functions
-(`harness-ct/accepted/mldsa.txt`); its code was not read.
+(`harness/ct/accepted/mldsa.txt`); its code was not read.
 
 **Residue:** none of the secrets looked for is found after any operation
 (before, 8 bytes of s1 after a signature; Rust leaves 20 to 32 bytes of it, and
@@ -232,7 +232,7 @@ The Blood functions have these shapes; `rnd` is always an input.
 | `seam.blood` | 85 | C exports for the harness |
 | `mldsa_tests.blood` | 528 | 16 tests |
 
-`harness-mldsa/` (standalone crate, own `[workspace]`, `cargo --offline`,
+`harness/mldsa/` (standalone crate, own `[workspace]`, `cargo --offline`,
 lock file cut from align-core's `Cargo.lock`: every crate at Vulti's
 version): `src/lib.rs` 466, `tests/differential.rs` 614, `tests/vectors.rs`
 140, `src/bin/bench.rs` 88, three size programs, `build-blood.sh`,
@@ -265,14 +265,14 @@ libcrux-ml-dsa's `tests/kats` are excluded from the published crate and its
 `tests/acvp.rs` needs a `libcrux-kats` crate that is not cached. The one
 published vector found is the IETF LAMPS example key in the cached
 `ml-dsa-0.1.2` sources (seed 00..1f and its public key); it is copied to
-`harness-mldsa/vectors/` and both Blood and libcrux reproduce the public key
+`harness/mldsa/vectors/` and both Blood and libcrux reproduce the public key
 byte for byte. Beyond that, four fixed inputs in the core's shapes (contexts
 `vulti/id/v3`, `vulti/retire/v3`, empty; rnd zero and non-zero; messages of
 0, 64, 97 and 2000 bytes) are pinned by SHA3-256 digests of pk, sk and
 signature: the harness asserts the digests against libcrux, the Blood
 package asserts the same digests on its own.
 
-Differential harness, `cargo test --offline` in `harness-mldsa` (9 tests,
+Differential harness, `cargo test --offline` in `harness/mldsa` (9 tests,
 all pass, 32 s): the table at the top. Seeds are fixed and every case has
 its own generator, so a failing case replays alone. Every Blood call is
 followed by a read of `blood_last_trap_code()`; no call trapped.
@@ -430,9 +430,9 @@ No compiler bug was hit. Things worth knowing:
 ## Reproduce
 
 ```
-harness-mldsa/build-blood.sh
+harness/mldsa/build-blood.sh
 cd blood/mldsa && blood test
-cd harness-mldsa && CARGO_TARGET_DIR=../target/m-mldsa cargo test --offline -- --nocapture
+cd harness/mldsa && CARGO_TARGET_DIR=../target/m-mldsa cargo test --offline -- --nocapture
 CARGO_TARGET_DIR=../target/m-mldsa cargo build --offline --release && ../target/m-mldsa/release/bench
 ```
 

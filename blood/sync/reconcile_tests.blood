@@ -1,7 +1,7 @@
 // Tests of rules and reconcile.blood. FOR TESTS ONLY: the keys are the real
 // ones, from fixed random bytes that are nobody's. The first two are sync.rs's
 // own; the others are the shortest of the core's tests/sync.rs and
-// sync_hardening.rs. (All of those run against Blood in ../../harness-sync.)
+// sync_hardening.rs. (All of those run against Blood in ../../harness/sync.)
 namespace sync
 
 /// Sites as they are written, but for `www.`.

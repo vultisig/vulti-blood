@@ -16,7 +16,7 @@ APPLE = 'apple/Shared/Core/'
 
 def originals(root):
     for package in ('vault', 'merge', 'actlog', 'emergency'):
-        cargo = (root/f'harness-{package}/Cargo.toml').read_text()
+        cargo = (root/f'harness/{package}/Cargo.toml').read_text()
         if not re.search(r'^vulti-core = .*rev = "' + REV + '"', cargo, re.M):
             raise ValueError('Check upstream version for '+package)
     files = {}

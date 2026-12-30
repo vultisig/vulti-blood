@@ -1,4 +1,4 @@
-// A COPY of blood/frost/frost.blood (harness-sshroot/sync-copies.sh): edit there.
+// A COPY of blood/frost/frost.blood (harness/sshroot/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped (reports/crypto/frost.md).
 //
 // FROST(Ed25519, SHA-512), RFC 9591, in the shapes of frost-ed25519 3.0.0

@@ -1,4 +1,4 @@
-// A COPY of blood/item/text.blood (harness-actlog/sync-copies.sh): edit the source.
+// A COPY of blood/item/text.blood (harness/actlog/sync-copies.sh): edit the source.
 // Text as Rust's `str` and `char` treat it, where Blood's std differs: its
 // `trim` knows ASCII whitespace only (and not U+000B), and its `lower`
 // maps one character to one (Rust: "İ" to "i̇", a "Σ" that ends a word to

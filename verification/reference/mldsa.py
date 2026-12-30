@@ -9,7 +9,7 @@ import tomllib
 
 def load(root):
     cargo = Path(os.environ.get('CARGO_HOME', Path.home()/'.cargo'))
-    harness = root/'harness-mldsa'
+    harness = root/'harness/mldsa'
     lib = 'libcrux-ml-dsa'
     dep, = [p for p in tomllib.loads((harness/'Cargo.lock').read_text())['package'] if p['name']==lib]
     if dep['version']!='0.0.12' or tomllib.loads((harness/'Cargo.toml').read_text())['dependencies'][lib]['version']!='=0.0.12':

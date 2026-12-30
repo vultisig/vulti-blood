@@ -1,5 +1,5 @@
-//! Reads NIST's ACVP vector files for the tests acvp.rs of harness-mlkem and
-//! harness-mldsa (`#[path]`), with a JSON reader of its own so that neither
+//! Reads NIST's ACVP vector files for the tests acvp.rs of harness/mlkem and
+//! harness/mldsa (`#[path]`), with a JSON reader of its own so that neither
 //! harness gains a crate. The files come from fetch.sh, which checks their
 //! SHA-256; ACVP_DIR names another folder (altered copies, to show that the
 //! tests can fail).

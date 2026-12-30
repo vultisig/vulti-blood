@@ -12,7 +12,7 @@ cargo = shutil.which("cargo") or str(Path.home() / ".cargo/bin/cargo")
 with tempfile.TemporaryDirectory() as folder:
     work = Path(folder)
     subprocess.run([sys.executable, here / "stage.py", root, work], check=True)
-    harness = root / "harness-xchacha"
+    harness = root / "harness/xchacha"
     for name in ("Cargo.toml", "Cargo.lock"):
         shutil.copyfile(harness / name, work / name)
     src = (harness / "src/lib.rs").read_text().split("pub mod rust {", 1)[1]

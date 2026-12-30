@@ -15,7 +15,7 @@
 
 **The cases reach it.** The old port on them: 187 of 1,024 vectors, 4,268 of 5,000 exports of the new test `login_pages`, 277 of 5,000 of the older random cases, 14 of 5,000 damaged ones.
 
-**Changed.** `blood/csv/login_page.blood` and `quick.blood` (`url_host`; the number rules from `blood/sites/rules.blood`), their tests, HARDENING.md's note on `mailto:`. `harness-csv`: cases, `broken.txt` (new).
+**Changed.** `blood/csv/login_page.blood` and `quick.blood` (`url_host`; the number rules from `blood/sites/rules.blood`), their tests, HARDENING.md's note on `mailto:`. `harness/csv`: cases, `broken.txt` (new).
 `vectors/csv.jsonl`: 760 to 1,024 cases; of the old ones 15 changed, each in the URL column alone and each by a row above (all looked at).
 
 | Run | Result |

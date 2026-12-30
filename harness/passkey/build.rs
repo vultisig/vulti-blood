@@ -4,14 +4,14 @@ use std::path::PathBuf;
 
 fn main() {
     let dir = std::env::var("VPK_BLOOD_LIB_DIR").map(PathBuf::from).unwrap_or_else(|_| {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/m-passkey/blood")
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/m-passkey/blood")
     });
     // VPK_BLOOD_KIND=dylib: a shared library, which the compiler makes another
     // way (reports/crypto/passkey-scrub.md).
     println!("cargo:rerun-if-env-changed=VPK_BLOOD_KIND");
     let shared = std::env::var("VPK_BLOOD_KIND").is_ok_and(|v| v == "dylib");
     let lib = dir.join(if shared { "libvpk_passkey.so" } else { "libvpk_passkey.a" });
-    assert!(lib.exists(), "{} is missing: run harness-passkey/build-blood.sh first", lib.display());
+    assert!(lib.exists(), "{} is missing: run harness/passkey/build-blood.sh first", lib.display());
     println!("cargo:rustc-link-search=native={}", dir.display());
     if shared {
         println!("cargo:rustc-link-lib=dylib=vpk_passkey");

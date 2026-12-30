@@ -23,7 +23,7 @@ merge, the old one and newest-wins (an app from before change times).
 | 5 | `combine` with no logins ended the app | `combine(&[])` | `None`. Its one caller has two logins or more, and passes over a `None` | 0b2a8aa | `combining_no_logins_gives_none` |
 | 6 | Members this version does not know are dropped | an entry with `"of_tomorrow":1` | Not changed: for the owner, below | | |
 | 7 | What the merge replaced, and its work copies, stayed in freed memory | 13 freed blocks with a secret in one merge | Replaced secrets are wiped, nothing is copied when nothing is written, texts are made at their full length | 4e58bf5 | `a_merge_leaves_no_secret_in_freed_memory` |
-| 8 | The harness had `psl` 2.1.284, Vulti 2.1.265 | | `psl = "=2.1.265"` in `harness-merge`; the workspace's `Cargo.lock` has it for every harness | (this repo) | `vectors.rs` |
+| 8 | The harness had `psl` 2.1.284, Vulti 2.1.265 | | `psl = "=2.1.265"` in `harness/merge`; the workspace's `Cargo.lock` has it for every harness | (this repo) | `vectors.rs` |
 | 9 | A version dated at the end of the clock's range made the unlock fail (a panic in a debug build; dated 0 or 1 in a release one) | versions at `u64::MAX` and one second before | The date stops at the last there is | 44c8ea5 | `versions_dated_at_the_end_of_time_still_merge` |
 
 ## The order (issue 4)
@@ -148,7 +148,7 @@ Rust: tested with an allocator that looks into each freed block. Blood:
 `Entry.wipe`, and the seam wipes the entries it read, those it made and
 their JSON. Rust wipes a passkey's key when it is dropped; Blood has no
 such hook, so whoever is done with an entry calls `wipe`.
-`harness-merge/tests/wipe.rs` looks through memory after every call.
+`harness/merge/tests/wipe.rs` looks through memory after every call.
 
 Until 2026-12-24 `std.json.Doc` read the entries. It unescapes a text into a
 buffer it frees unwiped, so every secret written with an escape stayed: 260 of

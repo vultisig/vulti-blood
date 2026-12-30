@@ -1,5 +1,5 @@
 // The operations of `code_import` in loops of their own, on inputs read once,
-// for harness-code_import's bin/code_import-speed.rs. scripts/bench-lib.sh puts
+// for harness/code_import's bin/code_import-speed.rs. scripts/bench-lib.sh puts
 // it beside a copy of the package. In the seam's namespace for its readers.
 namespace code_import.seam
 

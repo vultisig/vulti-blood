@@ -1,6 +1,6 @@
 // The seam (../../seam/item.h): item's operations as C functions, an item
 // in its stored JSON, framed or plain text written back. The glue between
-// the port and whatever calls it; its Rust twin is harness-item/src/seam_c.rs.
+// the port and whatever calls it; its Rust twin is harness/item/src/seam_c.rs.
 // What it allocates of an item is wiped; `out` is the caller's to wipe.
 namespace item.seam
 

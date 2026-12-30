@@ -51,7 +51,7 @@ Recomputed from the 45 `.log` files: 45 bundles, 234 `PROVED` lines, 3,320 goals
 - Change: `blood/pairing/pairing.blood:952-953`. `if s.send.counter == LAST { fail .Malformed }` moved from after the AEAD call to before it.
 - Against the Rust (`crates/vulti-core/src/pairing.rs:713-727` at `3f6bfc16`): Rust encrypts and then fails on `checked_add`. The Blood order now differs from the original. The caller sees the same result either way: `Malformed`, no ciphertext returned, counter unchanged. So this is hygiene, not a nonce-reuse fix.
 - Test: `verification/cic/history/exhaustion_tests.blood` passes 2 of 2 on the pre-fix `pairing.blood` (I ran it with `cd545c3b^`'s file). There is no test that is red before.
-- Differential: `harness-pairing` against the Rust is green after the change (10 tests, including `counters`, 374 s).
+- Differential: `harness/pairing` against the Rust is green after the change (10 tests, including `counters`, 374 s).
 - This is a change to nonce-counter handling in a cryptographic module. I found no write-up for a cryptographer.
 
 ### 5. The prover certifies anything under an unsatisfiable precondition
@@ -83,7 +83,7 @@ Recomputed from the 45 `.log` files: 45 bundles, 234 `PROVED` lines, 3,320 goals
 | `cic/history/test.sh`, `cic/storage/test.sh` | 2 of 2, 6 of 6 | 4 s, 3 s | Blood 0.0.23 |
 | `toolchain/test-*.sh` | both pass | about 2 m | the full build tree |
 
-- Every script compares `blood --version` with the macOS build hash (`#609f4152`, `#219fa5d2`), for example `cic/run.sh:8`, `run.sh:6`, `handshake/run.sh:7`. The older harness scripts strip the hash because it differs per platform (`harness-pairing/build-blood.sh`). I had to edit eleven pins to run anything. Since `inputs.json` hashes those scripts, an edited copy then fails `check-evidence.py`; I used an unedited checkout for that step.
+- Every script compares `blood --version` with the macOS build hash (`#609f4152`, `#219fa5d2`), for example `cic/run.sh:8`, `run.sh:6`, `handshake/run.sh:7`. The older harness scripts strip the hash because it differs per platform (`harness/pairing/build-blood.sh`). I had to edit eleven pins to run anything. Since `inputs.json` hashes those scripts, an edited copy then fails `check-evidence.py`; I used an unedited checkout for that step.
 - Defaults point at `~/Dev/Vulti/...` (`end-to-end.sh:5`, `reference/oracle.py:7`, `handshake/run.sh:5-6`).
 - "build43 working tree at b992abfd" in several READMEs is not a commit of this repository. The recorded logs come from it. The results reproduce on main regardless.
 - No gate calls anything in `verification/` (`push.sh`, `slow.sh`: no reference).
@@ -110,7 +110,7 @@ Recomputed from the 45 `.log` files: 45 bundles, 234 `PROVED` lines, 3,320 goals
 | `totp.blood:336`: `& 0x7f` to `& 0xff` | fails |
 | `mldsa.blood:332`: z-norm bound check removed | **passes, 3 of 3** |
 
-- The last row is a gap in the vectors: none of the 30 ACVP sigVer cases isolates the norm bound. Wycheproof's ML-DSA verification vectors would. I did not check whether `blood/mldsa`'s own tests or `harness-mldsa` catch it.
+- The last row is a gap in the vectors: none of the 30 ACVP sigVer cases isolates the norm bound. Wycheproof's ML-DSA verification vectors would. I did not check whether `blood/mldsa`'s own tests or `harness/mldsa` catch it.
 - The negative cases do fail for the right reason: the model requires `Decrypt` and a cleared buffer for the 60 invalid rows and 30,906 modified inputs, and a length or context error is not counted as a rejection for ML-DSA.
 - These runs test `split` plus `std.crypto.chacha20_poly1305_*` for XChaCha. The AEAD itself is the standard library's.
 

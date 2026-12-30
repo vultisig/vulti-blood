@@ -1,5 +1,5 @@
 // The seam (../../seam/genpass.h): genpass's functions as C functions.
-// The Rust side's twin is harness-genpass/src/lib.rs.
+// The Rust side's twin is harness/genpass/src/lib.rs.
 namespace genpass.seam
 
 const NONE: i32 = -1

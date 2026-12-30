@@ -2,7 +2,7 @@
 
 What `serde_json` 1.0.157 reads and writes for `vulti_core::vault::Entry` at
 the pin (PORTING.md), worked out from vault.rs, blob.rs, totp.rs, passkey.rs
-and item.rs, and checked against the reference by `harness-merge` (vectors
+and item.rs, and checked against the reference by `harness/merge` (vectors
 and random cases, both directions). `entry.blood` is this in Blood.
 
 ## Entry

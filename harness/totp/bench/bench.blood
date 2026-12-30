@@ -1,5 +1,5 @@
 // The operations of `totp` in loops of their own, on inputs read once, for
-// harness-totp's bin/totp-speed.rs. scripts/bench-lib.sh puts it beside a copy
+// harness/totp's bin/totp-speed.rs. scripts/bench-lib.sh puts it beside a copy
 // of the package.
 namespace totp.bench
 

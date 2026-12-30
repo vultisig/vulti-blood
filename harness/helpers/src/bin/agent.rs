@@ -1,5 +1,5 @@
 //! The Blood vulti-agent against the Kotlin, over one fake core (../core.rs):
-//!   agent words              ../blood/helpers/agent/words.blood, from the Kotlin's replies
+//!   agent words              ../../blood/helpers/agent/words.blood, from the Kotlin's replies
 //!   agent steps SESSIONS SEED
 //!   agent serve CORE DIR     the Blood agent as a program, on stdin and stdout
 //!   agent bench              start-up and memory of both, median of 9
@@ -85,7 +85,7 @@ fn words(kt: &mut agent::Kotlin) -> String {
     let list = list.split_once("\"tools\":[").unwrap().1.strip_suffix("]}}").unwrap();
     let lit = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('$', "\\$"));
     let mut out = String::from(
-        "// The server's instructions and its tools, word for word as AgentMcp.kt has\n// them: written by `agent words` (harness-helpers) from its replies.\nnamespace agent\n\n",
+        "// The server's instructions and its tools, word for word as AgentMcp.kt has\n// them: written by `agent words` (harness/helpers) from its replies.\nnamespace agent\n\n",
     );
     out += "const VERSIONS: [str; 3] = [\"2025-06-18\", \"2025-03-26\", \"2024-11-05\"]\n\n";
     out += &format!("const INSTRUCTIONS: str = {}\n\n", lit(hello["result"]["instructions"].as_str().unwrap()));

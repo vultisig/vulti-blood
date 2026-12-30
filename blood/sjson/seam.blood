@@ -1,5 +1,5 @@
 // The seam (../../seam/sjson.h): the reader behind two C functions, for
-// harness-sjson to compare with serde_json. Not copied to the other modules.
+// harness/sjson to compare with serde_json. Not copied to the other modules.
 namespace sjson.seam
 
 const NONE: i32 = -1

@@ -20,7 +20,7 @@ reference is the real `vulti-core` at `vultisig/vulti` `3f6bfc16`.
   too, are gone: `blood/frost` overwrites its own stack now (decision 14).
 - **Constant time:** `ct-check.sh` passes in four builds.
 
-The table is of the two seeds. `kept_*`, which is `harness-seal`'s, was not
+The table is of the two seeds. `kept_*`, which is `harness/seal`'s, was not
 touched and has one seed.
 
 | Differential test (Blood against the real module) | Cases a seed | Comparisons, both seeds | Mismatches |
@@ -34,8 +34,8 @@ touched and has one seed.
 | signings (whole two-device signatures, also Blood with Rust) | 25,000 | 450,000 | 0 |
 | refusals (27 kinds of damage, five operations each) | 40,000 | 400,000 | 0 |
 | roots_of_the_core_and_reshares | 1,000 | 16,000 | 0 |
-| kept_round_trips (harness-seal) | 50,000 | 329,047 | 0 |
-| kept_refusals (harness-seal) | 50,000 | 100,000 | 0 |
+| kept_round_trips (harness/seal) | 50,000 | 329,047 | 0 |
+| kept_refusals (harness/seal) | 50,000 | 100,000 | 0 |
 
 - Blood tests: 17 pass in `blood/sshroot` (dev and `--release`); 16 in
   `blood/seal` (same), 2 of them new for `seal_kept` / `open_kept`.
@@ -72,7 +72,7 @@ touched and has one seed.
 
 ## The harness can fail
 
-`harness-sshroot/broken.py`, at 20% of the cases.
+`harness/sshroot/broken.py`, at 20% of the cases.
 
 | Fault | Caught by (mismatches / comparisons) |
 |---|---|
@@ -96,7 +96,7 @@ touched and has one seed.
 | commitments-after-all | refusals 6 / 40000 |
 | share-not-moved | refusals 13794 / 40000, roots_of_the_core_and_reshares 400 / 1600, signings 15000 / 15000 |
 
-Of `seal_kept` / `open_kept` (`harness-seal`, at 4%, from before the speed
+Of `seal_kept` / `open_kept` (`harness/seal`, at 4%, from before the speed
 work, which did not touch them):
 
 | Broken copy | Caught by (mismatches) |
@@ -108,7 +108,7 @@ work, which did not touch them):
 
 The last cannot show here: `open_with_x` turns every failure into `Decrypt`,
 so `open_kept` answers the same with or without the change. It is not
-evidence about harness-seal's own tests, which were not run on it.
+evidence about harness/seal's own tests, which were not run on it.
 
 Refused by the compiler, with a control that compiles: bytes where a
 `Signable` is wanted; nonces used twice; nonces dropped; a `Signable` literal
@@ -116,7 +116,7 @@ outside its namespace.
 
 ## Constant time (x86-64, `--release`)
 
-`harness-sshroot/tools/ct.py` lists every conditional jump, division and
+`harness/sshroot/tools/ct.py` lists every conditional jump, division and
 register-indexed load in `objdump` output. Secret: the root share, the key
 share, the 64 random bytes, the nonces.
 
@@ -155,8 +155,8 @@ The other places are all on the signer's own commitment, which is made from its
 nonces and is public: `frost.sign_frame` compares it, and in `cosign` it goes through
 the variable-time reading of commitments.
 
-**`harness-ct`'s check, 2026-12-25.** `check.sh` there knows six ports and not
-this one; `harness-sshroot/ct-check.sh` does the same with its tools. Four builds
+**`harness/ct`'s check, 2026-12-25.** `check.sh` there knows six ports and not
+this one; `harness/sshroot/ct-check.sh` does the same with its tools. Four builds
 (the default processor and plain x86-64, each with both back ends): 8 kinds of
 place, 66 places, each read, the numbers the same as `ct-accepted.txt`. A copy with a
 branch on a random byte put into `root.commit` fails in all four.
@@ -276,7 +276,7 @@ linked program was not measured.
 ## Rerun
 
 ```
-harness-sshroot/build-blood.sh && cd harness-sshroot   # inside it: .cargo/config.toml matters
+harness/sshroot/build-blood.sh && cd harness/sshroot   # inside it: .cargo/config.toml matters
 export CARGO_TARGET_DIR=../target/m-sshroot
 cargo test --offline --release -- --nocapture --test-threads 1     # about 8 minutes on 4 cores
 python3 -I broken.py <scratch folder>
@@ -285,7 +285,7 @@ python3 -I tools/taint.py $CARGO_TARGET_DIR/release/stackscan
 ./ct-check.sh <scratch folder>
 ./build-blood.sh bench
 VR_BLOOD_LIB_DIR=$PWD/../target/m-sshroot/blood-bench cargo run --offline --release --bin bench --features bench
-../harness-seal/build-blood.sh && cd ../harness-seal
+../harness/seal/build-blood.sh && cd ../harness/seal
 CARGO_TARGET_DIR=../target/m-seal cargo test --offline --release --test kept -- --nocapture
 ```
 
@@ -301,7 +301,7 @@ with `VR_BLOOD_LIB_DIR=<dir>`. `VR_PERCENT`, `VR_SEED`, `VR_FIRST` and
 
 ## What was copied, and from where
 
-`harness-sshroot/sync-copies.sh` writes these; repository head was `a2de57e`.
+`harness/sshroot/sync-copies.sh` writes these; repository head was `a2de57e`.
 
 | Copy in `blood/sshroot/` | Source | Source's last commit | Change |
 |---|---|---|---|

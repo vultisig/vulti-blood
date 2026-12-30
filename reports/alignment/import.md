@@ -2,7 +2,7 @@
 
 2026-12-25. Branch `align-import` from `6bf6508e0c89b8612d4f04b6509dc084c312478d`, not pushed. The code is
 `crates/vulti-core/src/password_import.rs`, exported by `crates/vulti-ffi/src/password_import.rs`; the comparison is
-`harness-import-rust/` here.
+`harness/import-rust/` here.
 
 ## State
 
@@ -52,7 +52,7 @@ The switch does bring the site differences decided in `sites.md`, as an import c
 
 `importways 400000 11` before the apps were changed, and `importways 400000 23 690cd38…` after. Each is 1,200,710 files: random
 exports in the 13 layouts (columns moved, missing, short and long rows, quotes, all line ends), letters whose case is hard, and
-new here: headers with a name twice, the odd addresses of `harness-sites` as URL and as title, usernames that only look alike (ς/σ/Σ,
+new here: headers with a name twice, the odd addresses of `harness/sites` as URL and as title, usernames that only look alike (ς/σ/Σ,
 Ǆ/ǅ/ǆ, é composed or not, the Kelvin sign), quotes in odd places; and the Blood port's 710 vectors. Every file is also planned
 against a vault, and its plan against a second one (`notIn`). Compared: counts, order, every field, the code, the login page.
 
@@ -217,5 +217,5 @@ The deletion commit alone removes 290 lines of Swift and 259 of Kotlin app code 
 - `7b394ee6924d4d1b71b84e9fb71b6dee133cf750` Import: the Swift and Kotlin importers go, the core's stays
 
 Local changes outside the branches: the worktree `worktrees/align-import-delete`; `Cargo.lock` here gained `vb-import-rust` and one
-more pin of `vulti-core`; the cargo git cache was fetched from the local clone. `harness-import-rust` builds its runners into
+more pin of `vulti-core`; the cargo git cache was fetched from the local clone. `harness/import-rust` builds its runners into
 `target/import-runners` on first use.

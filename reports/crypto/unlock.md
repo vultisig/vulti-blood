@@ -41,7 +41,7 @@ Ed25519 scalar takes a time that depends on it (here `s`, which is public).
 | `blood/unlock/stack.blood` | 20 | `BadPartial`; `overwrite_stack`, the second half of seal3.rs `off_the_stack` |
 | `seam.blood`, `seam_curve_p384.blood` | | 3 C functions for the harness |
 | `unlock_tests.blood` | | 4 tests |
-| `shares_*.blood` | | the copy of `blood/shares` (`harness-unlock/sync-copies.sh --check`) |
+| `shares_*.blood` | | the copy of `blood/shares` (`harness/unlock/sync-copies.sh --check`) |
 
 **To build on it:** copy `unlock*.blood` (not the tests) and `stack.blood`
 beside your copy of `blood/shares`, with `unlock.shares.` turned into your
@@ -62,7 +62,7 @@ Blood: 4 of 4, dev and `--release`. No test can be skipped for want of the
 Blood library: it is linked statically (`build.rs`), and the older kit's
 `VB_REQUIRE_BLOOD` is not used.
 
-Differential (`harness-unlock/results/`), first seed:
+Differential (`harness/unlock/results/`), first seed:
 
 | Part | P-384 | P-256 | Ed25519 |
 |---|---|---|---|
@@ -91,7 +91,7 @@ ten is checked against x·R worked out by the curve's crate.
 | nonce drawn first | 0 | tampered-25519 50/2000, tampered-256 66/2000, tampered-384 42/2000 |
 | co-signers not known | 0 | tampered-25519 199/2000, tampered-256 151/2000, tampered-384 159/2000, unlock-25519 133/1575, unlock-256 62/1500, unlock-384 237/1525 |
 
-5 of the 12 pass all of Blood's own tests. `harness-unlock/tools/broken.py` makes them.
+5 of the 12 pass all of Blood's own tests. `harness/unlock/tools/broken.py` makes them.
 
 **Two of them passed at first.** With either of the proof's two equations
 left out, nothing differed: every forgery tried broke both, as the challenge
@@ -189,10 +189,10 @@ residue and the watching on both.
 ```sh
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 (cd blood/unlock && blood test && blood test --release)
-harness-unlock/build-blood.sh
-harness-unlock/run-full.sh <folder> [seed] [percent]     # about 15 minutes on 4 cores
-python3 -I harness-unlock/tools/broken.py <scratch folder> 0/1
-cd harness-unlock && export CARGO_TARGET_DIR=$PWD/../target/m-unlock
+harness/unlock/build-blood.sh
+harness/unlock/run-full.sh <folder> [seed] [percent]     # about 15 minutes on 4 cores
+python3 -I harness/unlock/tools/broken.py <scratch folder> 0/1
+cd harness/unlock && export CARGO_TARGET_DIR=$PWD/../target/m-unlock
 cargo build --offline --release --bins
 $CARGO_TARGET_DIR/release/bench
 $CARGO_TARGET_DIR/release/secrets residue

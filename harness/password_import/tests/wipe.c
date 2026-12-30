@@ -1,5 +1,5 @@
 /* For wipe.rs: imports with a made-up secret in every text that can hold one,
- * through the calls of ../../seam/password_import.h, each case in a run of its
+ * through the calls of ../../../seam/password_import.h, each case in a run of its
  * own; then this program wipes its buffers and looks through all the memory it
  * can write. argv: the library; the case, or "control" (one copy left on
  * purpose); the letters in the secret. Prints the call's result, then the

@@ -130,7 +130,7 @@ impl BloodSeam {
         match std::env::var_os("VB_BLOOD_LIB") {
             Some(p) if !p.is_empty() => PathBuf::from(p),
             _ => Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../target/blood")
+                .join("../../target/blood")
                 .join(LIB_NAME),
         }
     }

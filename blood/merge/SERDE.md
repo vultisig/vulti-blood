@@ -1,11 +1,11 @@
 # Reading what serde reads
 
 How `entry.blood` takes exactly the JSON `serde_json::from_str::<Entry>` takes;
-`harness-merge` checks it in both directions. The rules of serde and the calls
+`harness/merge` checks it in both directions. The rules of serde and the calls
 that follow them are in `blood/item/SERDE.md`; this is what an entry has more.
 
 The reader is `blood/sjson/sjson.blood`, copied into each package by
-`scripts/sync-sjson.sh`. `harness-sjson` checks it against serde_json. It holds
+`scripts/sync-sjson.sh`. `harness/sjson` checks it against serde_json. It holds
 no text of the document, so it is the one to use where a secret can be; it
 replaced `std.json` here on 2026-12-24.
 

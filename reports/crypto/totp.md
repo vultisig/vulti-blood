@@ -10,7 +10,7 @@ harness's: `vultisig/vulti` `5c9db35`.
 **Later the same day** `join`'s row was settled and nothing is over 1.00 any more:
 `older-modules-speed.md`, "totp". What follows is the state before that.
 
-**2026-12-25, which back end this was.** `harness-totp` loads a cdylib, which
+**2026-12-25, which back end this was.** `harness/totp` loads a cdylib, which
 0.0.22 always compiles with clang (`BLOOD-SPEED.md`): every number here is the
 clang build's, whatever its label says. The older-modules session has since run
 Blood's own back end from a static archive: 12,002,068 comparisons, 0 mismatches;
@@ -47,7 +47,7 @@ Same bytes, refusals and derivations.
 
 ## Speed against Rust
 
-`harness-totp`'s `baseline`, both sides through the C seam, so with a code's
+`harness/totp`'s `baseline`, both sides through the C seam, so with a code's
 JSON read and written on both. Medians, two runs after. The machine was running
 other tests: compare ratios, not times.
 
@@ -81,5 +81,5 @@ On the Mac the harness's `Cargo.toml` names: `scripts/build-blood.sh totp`,
 then `cargo test --release -p vb-totp`, with `VB_DIFF_SEED` and
 `VB_DIFF_CASES`; `broken.py` as it says. Elsewhere the repo's workspace does
 not resolve (a sibling harness is pinned to a commit that is not on GitHub):
-these runs used a workspace of `harness-kit` and `harness-totp` alone, with the
+these runs used a workspace of `harness/kit` and `harness/totp` alone, with the
 repo's `Cargo.lock`, and git's `url.<clone>.insteadOf` for the Mac's path.

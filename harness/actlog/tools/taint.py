@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The tool of harness-seal, for these operations. Runs src/bin/taint.rs under valgrind's memcheck for every
+"""The tool of harness/seal, for these operations. Runs src/bin/taint.rs under valgrind's memcheck for every
 operation, the secrets marked undefined, and lists each place where a branch
 or an address depended on one: the function, its offset, and its callers.
 
-    python3 harness-actlog/tools/taint.py <taint binary> [operations...]
+    python3 harness/actlog/tools/taint.py <taint binary> [operations...]
 
 Only Blood is run: taint.rs has no Rust side."""
 import bisect, re, subprocess, sys

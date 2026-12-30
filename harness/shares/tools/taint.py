@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The tool of harness-seal, for these operations. Runs src/bin/secrets.rs `taint` under valgrind's memcheck for every
+"""The tool of harness/seal, for these operations. Runs src/bin/secrets.rs `taint` under valgrind's memcheck for every
 operation, the secrets marked undefined, and lists each place where a branch
 or an address depended on one: the function, its offset, and its callers.
 
-    python3 harness-shares/tools/taint.py <secrets binary> [blood|rust|both] [operations...]"""
+    python3 harness/shares/tools/taint.py <secrets binary> [blood|rust|both] [operations...]"""
 import bisect, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 

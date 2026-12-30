@@ -7,7 +7,7 @@
 # sync-copies.sh of their harnesses.
 #
 #   scripts/sync-sjson.sh           write the copies
-#   scripts/sync-sjson.sh --check   say which differ, and fail (harness-sjson's
+#   scripts/sync-sjson.sh --check   say which differ, and fail (harness/sjson's
 #                                   tests/copies.rs runs it)
 set -eu
 cd "$(dirname "$0")/.."

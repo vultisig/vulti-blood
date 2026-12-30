@@ -752,7 +752,7 @@ and Windows Hello still need a real PC.
 The owner: "check all their work, prioritising correctness, efficiency,
 re-useability, docs, optimisations for speed and binary size"; "Apply
 tidy plan" (moves under `reports/` into an archive, nothing deleted; the
-`harness-*` folders are left where they are); "get us up to 0.0.27
+`harness/*` folders are left where they are); "get us up to 0.0.27
 pinned everywhere, useing our patched fork where needed"; "start fixing
 the other issues you found".
 
@@ -785,7 +785,7 @@ on 30 December:
 - `verification/` stays as extra checks, worded as what was shown; its proof files move off main; a vacuity check
   is added; nothing cites it as proof of equivalence or of the decoy's isolation.
 - `iroh/server` (a second set of sync rules) is dropped; iroh runs behind the road's 15 calls.
-- The `harness-*` folders move under `harness/`, every harness rerun before and after.
+- The `harness/*` folders move under `harness/`, every harness rerun before and after.
 - Store rules: privacy manifests, Info.plist keys, notices and an in-app notices page are written as files.
 - Lab identities, test doors and stand-in keys are taken out of any build meant for people, behind one build
   switch.

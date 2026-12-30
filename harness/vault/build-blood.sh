@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds blood/vault (release) as the static library this crate links.
-# Blood must be installed already (../BLOOD_VERSION).
+# Blood must be installed already (../../BLOOD_VERSION).
 #
 #   target/m-vault/blood/libvv_vault.a
 #
@@ -10,7 +10,7 @@
 # With the word `bench`: the package and bench/seam_bench.blood, into
 # target/m-vault/blood-bench, for the benchmark only.
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 PATH="$PATH:$HOME/.blood/bin"
 export PATH BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else the installed one; the hash tells the fork from upstream's
@@ -21,7 +21,7 @@ have=$(blood --version | sed 's/(#[0-9a-f]*, /(/')
     "blood ${VB_BLOOD:-none} "*) ;;
     *) echo "this is '$have', pinned is '$want': VB_BLOOD=<version> to build with it" >&2; exit 1 ;;
 esac
-if [ -z "${VV_PKG:-}" ]; then harness-vault/sync-copies.sh --check; fi
+if [ -z "${VV_PKG:-}" ]; then harness/vault/sync-copies.sh --check; fi
 # No secret text copied by `.clone()` (blood/merge/entry.blood, "copying").
 [ -n "${VV_PKG:-}" ] || python3 -I scripts/check-clones.py merge vault
 if [ "${1:-}" = bench ]; then
@@ -29,7 +29,7 @@ if [ "${1:-}" = bench ]; then
     mkdir -p "$VV_PKG"
     # Copies of files that are gone from the package would be built too.
     find "$VV_PKG" -maxdepth 1 -name "*.blood" -type f -delete
-    cp blood/vault/*.blood harness-vault/bench/seam_bench.blood "$VV_PKG/"
+    cp blood/vault/*.blood harness/vault/bench/seam_bench.blood "$VV_PKG/"
 fi
 out=${VV_OUT:-$(pwd)/target/m-vault/blood}
 mkdir -p "$out"

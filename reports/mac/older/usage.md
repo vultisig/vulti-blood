@@ -9,8 +9,8 @@ None: the old port is the port.
 
 ## Changed
 
-- `harness/broken.txt`, new: 18 broken copies. `scripts/broken.py` looks for `harness-usage`, so it was run from a scratch copy with links, and with `VB_BLOOD_LIB` set.
-- `harness/src/gen.rs`: 9 fixed cases of an id written twice in a record. The broken copy that keeps the first of the two passed without them. Not a fault of the port.
+- `harness/usage/broken.txt`, new: 18 broken copies. `scripts/broken.py` looks for `harness-usage`, so it was run from a scratch copy with links, and with `VB_BLOOD_LIB` set.
+- `harness/usage/src/gen.rs`: 9 fixed cases of an id written twice in a record. The broken copy that keeps the first of the two passed without them. Not a fault of the port.
 - `vectors/usage.jsonl`: 619 to 628. None of the old ones changed.
 - `blood/usage/HARDENING.md`: the pin.
 

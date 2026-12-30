@@ -25,7 +25,7 @@ cases = sorted(set((tuple(ids), tuple(args)) for ids, args in cases))
 with tempfile.TemporaryDirectory() as folder:
     work = Path(folder)
     subprocess.run([sys.executable, here / "stage.py", root, work], check=True)
-    harness = root / "harness-shares"
+    harness = root / "harness/shares"
     deps = (harness / "Cargo.toml").read_text()
     deps = deps[deps.index("p256 = "):deps.index("rand_core = ")]
     (work / "Cargo.toml").write_text("""[package]

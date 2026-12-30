@@ -35,7 +35,7 @@ Commits after the first WIP commit (fa39c17): 4cb6e22 tests check and pass; e9ef
 
 ## Does it remove the copies?
 
-Method: that of `harness-seal/src/bin/secrets.rs residue` (paint 256 KiB of stack, run, search), rewritten as a C host, because the Rust harness needs vulti-core, which is not on this machine. Scripts and raw results: `scrub-demo/`. The controls pass. Absolute "before" counts therefore differ a little from seal.md. The runs were made by the main session with these scripts. Outputs are identical in every build. Cells are whole 32-byte copies / 8-byte words, added up over the secrets and their forms (bytes, limbs, Montgomery).
+Method: that of `harness/seal/src/bin/secrets.rs residue` (paint 256 KiB of stack, run, search), rewritten as a C host, because the Rust harness needs vulti-core, which is not on this machine. Scripts and raw results: `scrub-demo/`. The controls pass. Absolute "before" counts therefore differ a little from seal.md. The runs were made by the main session with these scripts. Outputs are identical in every build. Cells are whole 32-byte copies / 8-byte words, added up over the secrets and their forms (bytes, limbs, Montgomery).
 
 blood/seal:
 
@@ -121,7 +121,7 @@ there. Marks on the functions of the P-384 path: 0 whole copies, 1 word. With th
 ### cosign's `prove_holds` (reports/crypto/cosign.md, "The nonce that `prove_holds` leaves")
 
 The nonce with the public proof gives the key share. Whole copies / longest run / different bytes
-of 48, over 10 sets of secrets (a C rewrite of harness-cosign's `residue`; its three controls pass). The unmarked
+of 48, over 10 sets of secrets (a C rewrite of harness/cosign's `residue`; its three controls pass). The unmarked
 column is what `residue-linux-x86_64.txt` has for Blood, so the search is the same one.
 
 | Secret | no mark | returners and `prove_holds` | all holders | **and the middle layer** | Rust (their file) |
@@ -226,7 +226,7 @@ picks its `memcpy` by the CPU it runs on, and with AVX-512 that is `ymm16` to `y
 
 **The masks: my reason for leaving them was wrong.** "A bit for each byte compared, never the bytes" is the trouble:
 after a marked function that compares a secret `str` with a guess, glibc's `memcmp` leaves in `k1` which bytes of the guess
-were right. The passkey session found it; reproduced with its `harness-passkey/scrub/probe`: 200 of 200 secrets
+were right. The passkey session found it; reproduced with its `harness/passkey/scrub/probe`: 200 of 200 secrets
 at all six lengths on 6a1067b6, **0 of 200 now**, static and shared library.
 
 **The wipe below the frame.** The 64-byte loop could write up to 56 bytes below the body's stack pointer, which

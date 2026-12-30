@@ -58,7 +58,7 @@ Turning passes off removes the causes that are known. It is no promise about the
 combine three things, in this order of worth:
 
 1. **A check on the finished machine code, part of the build.** The only thing that sees every cause.
-   Today: `harness-ct/check.sh` (valgrind) and `branch_budget.py`.
+   Today: `harness/ct/check.sh` (valgrind) and `branch_budget.py`.
 2. **The two passes off** (this branch). Costs nothing and needs nobody to remember `black_box`.
 3. **`@constant_time` in the source** (`vulti/secret-lint`), so the check knows which functions it is about.
 

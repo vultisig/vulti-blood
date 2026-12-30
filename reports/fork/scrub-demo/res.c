@@ -1,4 +1,4 @@
-// The method of harness-seal/src/bin/secrets.rs `residue`, for a C caller: paint 256 KiB of stack, run one
+// The method of harness/seal/src/bin/secrets.rs `residue`, for a C caller: paint 256 KiB of stack, run one
 // operation 8 KiB further down, copy the painted area out, count whole copies and 8-byte words of each needle.
 // With "time" as 5th argument it times the operation instead. Test keys only; nothing here prints one.
 #include <stdint.h>

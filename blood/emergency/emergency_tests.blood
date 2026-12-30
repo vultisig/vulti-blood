@@ -1,7 +1,7 @@
 // EXPERIMENT, not shipped (reports/crypto/emergency.md). The package's own
 // tests: the unit tests of vulti-core's emergency.rs, those of
 // tests/emergency.rs that need no vault, and the edges. The proof that it
-// does what the Rust does is ../../harness-emergency.
+// does what the Rust does is ../../harness/emergency.
 namespace emergency
 
 @derive(Copy) priv struct Turn { priv at: u64 }

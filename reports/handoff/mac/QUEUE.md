@@ -1486,8 +1486,8 @@ ticking code drawn by the CPU 0.5 MB.
 47, three runs: 76 of 86 rows at or under 1.00 each run. Over 1.05: `Vault.fromBytes` 2.00, 1.93, 1.93; `loginsCsv`
 1.25, 1.23, 1.23 (new on the list); `HiddenPicture.hide` 1.10; `EmergencyKey.fromPicture` 1.09, 1.08, 1.08.
 `QuickStore.rebuildWith` at 10,000: 0.74, 0.74, 0.75 with no memo; 0.54, 0.54, 0.55 with a memo of all.
-`harness-quick`'s bench: `key_operations` at 10,000 0.74, 0.73, 0.72; rebuild 0.46, 0.47, 0.47.
-`harness-quick/build-blood.sh` puts `~/.blood/bin` first in the path and so starts the installed 0.0.22.
+`harness/quick`'s bench: `key_operations` at 10,000 0.74, 0.73, 0.72; rebuild 0.46, 0.47, 0.47.
+`harness/quick/build-blood.sh` puts `~/.blood/bin` first in the path and so starts the installed 0.0.22.
 Running now: 50 with 52. Then 55, 53, 54, 39, 48, 31, 32, 56, 43(b, c).
 
 **40, the owner's part** (Mac, 27 Dec about 12:05 +04, the bundle of entry 37 built from `93d9c4cf`, no argument): the owner

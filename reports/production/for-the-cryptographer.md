@@ -27,11 +27,11 @@ The original primitives are RustCrypto (`chacha20poly1305 0.10.1`, `chacha20 0.9
 
 | Primitive | Blood code | Vectors | Differential against the Rust | Constant-time evidence |
 | --- | --- | --- | --- | --- |
-| XChaCha20-Poly1305, HChaCha20 | `blood/xchacha/xchacha.blood` (164 lines). Hand-written: HChaCha20 on 4-word SIMD rows, the nonce split. The rest is std. | Wycheproof, 280 cases (220 valid, 60 invalid), from the file inside the RustCrypto crate; plaintext 0 to 128 bytes: `verification/aead/evidence.log` (file). Draft and RFC 5869 vectors in `xchacha_tests.blood`, "typed from memory" and cross-checked. | 2,500,000 comparisons (reported, `reports/crypto/xchacha.md`) | arm64 disassembly read; valgrind taint on the copy in `blood/keys` (`harness-ct/results/`, file). std's ChaCha20 and Poly1305 watched, not read. |
+| XChaCha20-Poly1305, HChaCha20 | `blood/xchacha/xchacha.blood` (164 lines). Hand-written: HChaCha20 on 4-word SIMD rows, the nonce split. The rest is std. | Wycheproof, 280 cases (220 valid, 60 invalid), from the file inside the RustCrypto crate; plaintext 0 to 128 bytes: `verification/aead/evidence.log` (file). Draft and RFC 5869 vectors in `xchacha_tests.blood`, "typed from memory" and cross-checked. | 2,500,000 comparisons (reported, `reports/crypto/xchacha.md`) | arm64 disassembly read; valgrind taint on the copy in `blood/keys` (`harness/ct/results/`, file). std's ChaCha20 and Poly1305 watched, not read. |
 | ChaCha20-Poly1305, 12-byte nonce | std only | none of its own | through the constructions only | not read |
 | HKDF, HMAC, SHA-2, SHA-3, SHAKE | std only | RFC 5869 cases 1 to 3; RFC 6238 | HKDF 500,000; HMAC and HKDF 200,000 each (reported) | SHA-256 hardware path and Keccak permutation read; absorb and squeeze not |
-| TOTP, GF(2^8) splitting | `blood/totp/totp.blood` | RFC 6238; 432 settings against Python's HMAC, every pair of pieces: `verification/algorithms/evidence.log` (file) | 5,000,000 cases a seed: `harness-totp/results/two-seeds.txt` (file) | source comments only; no taint run found |
-| ML-KEM-768 | `blood/mlkem/` (written from scratch, not a transliteration of libcrux) | NIST ACVP: 25 key generations, 50 encapsulations, 52 decapsulations, 40 key checks (`verification/algorithms/evidence.log`, file); 167 of 167 in `harness-mlkem` (reported) | 18,560,000 comparisons (reported) | arm64 disassembly; valgrind taint (`harness-ct/results/*/mlkem-taint.txt`, file; 3 accepted); one Welch-t timing run (reported) |
+| TOTP, GF(2^8) splitting | `blood/totp/totp.blood` | RFC 6238; 432 settings against Python's HMAC, every pair of pieces: `verification/algorithms/evidence.log` (file) | 5,000,000 cases a seed: `harness/totp/results/two-seeds.txt` (file) | source comments only; no taint run found |
+| ML-KEM-768 | `blood/mlkem/` (written from scratch, not a transliteration of libcrux) | NIST ACVP: 25 key generations, 50 encapsulations, 52 decapsulations, 40 key checks (`verification/algorithms/evidence.log`, file); 167 of 167 in `harness/mlkem` (reported) | 18,560,000 comparisons (reported) | arm64 disassembly; valgrind taint (`harness/ct/results/*/mlkem-taint.txt`, file; 3 accepted); one Welch-t timing run (reported) |
 | ML-DSA-65 | `blood/mldsa/`; wrapper `blood/pqid` | NIST ACVP: 25 key generations, 180 signatures, 30 verdicts; pre-hash and external-mu (105 each) excluded, the port has no such entry point. Wycheproof verification, 210 cases, 52 of them for the size of z (`evidence.log`, file) | key generation 50,000; signing 50,000; altered verifications 100,000; field 1,914,494 (reported) | arm64 disassembly; taint (file; 8 accepted). Verification is variable time. |
 | P-256: ECDSA, ECDH, hash-to-curve | `blood/p256/` | FIPS 186-4 15; RFC 6979 2; RFC 9380 25; Wycheproof ECDSA 386, taken from the crate's files (reported). No Wycheproof ECDH set. | about 3,978,000 per back end (reported) | taint (file; 7 accepted) |
 | P-384 | `blood/p384/` (a hand copy of P-256 with 6 limbs, then optimised) | FIPS 186-4 15; RFC 6979 2; Wycheproof ECDSA 407 (reported) | about 4,018,000 per back end (reported) | taint (file; 8 accepted) |
@@ -40,7 +40,7 @@ The original primitives are RustCrypto (`chacha20poly1305 0.10.1`, `chacha20 0.9
 
 Not present in the core: Argon2, scrypt, X25519, AES, plain Ed25519 signing.
 
-The primitive harnesses (`harness-{xchacha,mlkem,mldsa,p256,p384,frost,keys,pqid,passkey}`) have no stored results; their counts are in `reports/crypto/*.md` only. The construction harnesses (`harness-{seal,seal3,vault3,vault,shares,unlock,cosign,emergency,pairing,sshroot,quick,sync,actlog}`) have `results/` files.
+The primitive harnesses (`harness/{xchacha,mlkem,mldsa,p256,p384,frost,keys,pqid,passkey}`) have no stored results; their counts are in `reports/crypto/*.md` only. The construction harnesses (`harness/{seal,seal3,vault3,vault,shares,unlock,cosign,emergency,pairing,sshroot,quick,sync,actlog}`) have `results/` files.
 
 What the vectors cannot see, by the repository's own tests: three faults were found that a differential or a vector set passes. The SSWU exceptional case in P-256 hash-to-curve, a second carry in the FROST field, and (found in this review) removing the bound check on z in ML-DSA verification, which the 402 NIST cases pass and the Wycheproof cases now catch.
 
@@ -82,7 +82,7 @@ In `blood/net` (not used by the core's vault): TLS 1.3 with X25519MLKEM768, QUIC
 
 Evidence:
 
-- `harness-ct/`: valgrind taint, a static listing and a residue search for six primitive ports on two x86-64 baselines, results and accepted lists stored. The same for most constructions (`harness-*/results/taint-*.txt`).
+- `harness/ct/`: valgrind taint, a static listing and a residue search for six primitive ports on two x86-64 baselines, results and accepted lists stored. The same for most constructions (`harness/*/results/taint-*.txt`).
 - arm64: disassembly read by hand, one build each. No tool run. Nothing on real phone hardware.
 - One statistical timing run, for ML-KEM.
 
@@ -119,7 +119,7 @@ Changes made on 28 to 30 December by another agent, the least reviewed part:
 
 | Commit | Change | State |
 | --- | --- | --- |
-| `cd545c3b` | `Session.seal`: the check for an exhausted counter was moved before the AEAD call. The Rust encrypts, then fails on `checked_add` (`pairing.rs:713-727`). The caller sees the same result either way. | **Taken back** on the owner's word: `blood/pairing/pairing.blood` is again byte for byte the file of 28 December (`vulti-wip/review-core`, `1eccce94`); `harness-pairing` 10 of 10. The proofs that pinned the other order were regenerated. |
+| `cd545c3b` | `Session.seal`: the check for an exhausted counter was moved before the AEAD call. The Rust encrypts, then fails on `checked_add` (`pairing.rs:713-727`). The caller sees the same result either way. | **Taken back** on the owner's word: `blood/pairing/pairing.blood` is again byte for byte the file of 28 December (`vulti-wip/review-core`, `1eccce94`); `harness/pairing` 10 of 10. The proofs that pinned the other order were regenerated. |
 | `c00ddcc0` | The iroh relay client refuses a second login challenge before signing (`blood/net/iroh/relay/client.blood:163-166`) | Kept. In line with iroh-relay 1.7.0 as read by the author; a test exists (`relay_tests.blood:233`), no recorded run on the older source. On a signing path. |
 | `cd545c3b`, `61852d39`, `c66496ca` | Slot storage: a read failure no longer counts as absent, a failed unlink is reported, a save is refused without the lock, fillers are topped up after an interrupted first save, the disk worker's accounting | No primitive or format. They change when key-share files are written and removed. Three of them have tests shown red before (`verification/red-before.sh`). |
 | `83943d23` | A comment and a test bound for `reduce32` in ML-DSA | No code changed |
@@ -145,7 +145,7 @@ One run on 27 and 28 December: 64 targets, 1,276,516,154 inputs, 29.9 core hours
 
 ## 9. Copies
 
-Blood has no way to share a file between packages, so each dependent package carries textual copies of the primitives: ML-KEM in five packages, ML-DSA in five, the P-256 files in up to fourteen, XChaCha in seven. Scripts keep them the same (`harness-*/sync-copies.sh --check`, `scripts/sync-cryp.sh`); a diff of the ML-KEM, ML-DSA, XChaCha, P-256, P-384 and FROST field files against their copies shows no differing code line today. Not covered by any script: P-384 against P-256, which are kept alike by hand, and the separate curves inside `blood/net/tls`.
+Blood has no way to share a file between packages, so each dependent package carries textual copies of the primitives: ML-KEM in five packages, ML-DSA in five, the P-256 files in up to fourteen, XChaCha in seven. Scripts keep them the same (`harness/*/sync-copies.sh --check`, `scripts/sync-cryp.sh`); a diff of the ML-KEM, ML-DSA, XChaCha, P-256, P-384 and FROST field files against their copies shows no differing code line today. Not covered by any script: P-384 against P-256, which are kept alike by hand, and the separate curves inside `blood/net/tls`.
 
 ## 10. What we would ask you first
 
@@ -153,7 +153,7 @@ Blood has no way to share a file between packages, so each dependent package car
 2. The standard library's symmetric primitives and hashes: nothing here vouches for them.
 3. The constant-time position of section 5: source that the compiler may undo, held in place by `black_box`, checked per build.
 4. The zero-nonce constructions and the single-use of their keys, given where the randomness comes from (section 4).
-5. The differences of section 6, most of all the narrower input domains in ML-DSA (`harness-mldsa/guards.sh` and `tests/domain.rs` now test that no public input leaves them; counts in `reports/review-2026-12-30/core.md`).
+5. The differences of section 6, most of all the narrower input domains in ML-DSA (`harness/mldsa/guards.sh` and `tests/domain.rs` now test that no public input leaves them; counts in `reports/review-2026-12-30/core.md`).
 6. Whether secret pieces left in registers, and shares that cross the stack when lent, are acceptable (section 5).
 7. What evidence you would want rerun on the compiler that builds the app before you read further.
 
@@ -191,7 +191,7 @@ only says so for its own keys?
 
 ## Where to read
 
-`reports/crypto/CLOSING.md`; `reports/crypto/{xchacha,mlkem,mldsa,p256,p384,frost,keys,pairing,seal}.md`; `reports/crypto/linux-ct-primitives.md`, `linux-and-acvp.md`, `copies-review.md`; `reports/fork/{black-box-list,mask-branches,dropped-wipe}.md`; `reports/fuzz/status.md`; `reports/review-2026-12-30/{core,secure,net,verification,verification-fixes}.md`; `verification/README.md`, `verification/cic/README.md`, `verification/{algorithms,aead}/README.md` with their `evidence.log`; `seam/crypto.h`; `harness-ct/`.
+`reports/crypto/CLOSING.md`; `reports/crypto/{xchacha,mlkem,mldsa,p256,p384,frost,keys,pairing,seal}.md`; `reports/crypto/linux-ct-primitives.md`, `linux-and-acvp.md`, `copies-review.md`; `reports/fork/{black-box-list,mask-branches,dropped-wipe}.md`; `reports/fuzz/status.md`; `reports/review-2026-12-30/{core,secure,net,verification,verification-fixes}.md`; `verification/README.md`, `verification/cic/README.md`, `verification/{algorithms,aead}/README.md` with their `evidence.log`; `seam/crypto.h`; `harness/ct/`.
 
 ## Not checked for this document
 

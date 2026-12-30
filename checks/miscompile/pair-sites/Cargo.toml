@@ -1,7 +1,7 @@
 # The three loops of the ports with the shape of the "triangular pair loop" pass
 # (upstream blood 4872), all in blood/picture_key/read.blood, against the Rust.
 # A crate of its own: no download. The Rust reference and the generator of the
-# homography cases are harness-picture_key's; sha2 and zeroize, which it names
+# homography cases are harness/picture_key's; sha2 and zeroize, which it names
 # but this path does not need, are stand-ins.
 [package]
 name = "pair-sites"
@@ -12,8 +12,8 @@ publish = false
 [workspace]
 
 [dev-dependencies]
-vb-kit = { path = "../../../harness-kit" }
-vb-picture_key = { path = "../../../harness-picture_key" }
+vb-kit = { path = "../../../harness/kit" }
+vb-picture_key = { path = "../../../harness/picture_key" }
 
 [patch.crates-io]
 sha2 = { path = "stand-ins/sha2" }

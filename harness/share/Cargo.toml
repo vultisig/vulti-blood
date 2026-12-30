@@ -11,7 +11,7 @@ crate-type = ["lib", "cdylib"]
 [dependencies]
 # The pin: Vulti's branch harden-small3 (blood/share/HARDENING.md).
 vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "11be36880d641294fcc551c5f0a9710c4d901ddf" }
-vb-kit = { path = "../harness-kit" }
-vc-kit = { path = "../crypto-seam/kit" }
-vc-crypto = { path = "../crypto-seam", features = ["test-mode"] }
+vb-kit = { path = "../kit" }
+vc-kit = { path = "../../crypto-seam/kit" }
+vc-crypto = { path = "../../crypto-seam", features = ["test-mode"] }
 p256 = { version = "=0.14.0", features = ["arithmetic"] }

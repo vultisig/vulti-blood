@@ -14,7 +14,7 @@ PORTING.md, "Hardening: issues are fixed, not carried over".
 - Each fix has a test in `usage.rs` that fails on the commit before it
   (run against the old code each time), the same test in
   `usage_tests.blood`, and cases in `vectors/usage.jsonl`
-  (`hardening_cases` in `harness/src/gen.rs`).
+  (`hardening_cases` in `harness/usage/src/gen.rs`).
 
 ## The issues
 
@@ -34,7 +34,7 @@ Blood mirrors all seven in `usage.blood`. It never had issue 6: its
 ## Compatibility, fix by fix
 
 A device rewrites only its own record; every device reads all of them.
-`harness/tests/compat.rs` builds both versions of the reference (336499a
+`harness/usage/tests/compat.rs` builds both versions of the reference (336499a
 and the pin) into one test and runs vaults of three devices (one old, one
 hardened, one that moves from old to new half way) for 30 rounds: after
 every round both versions parse every record to the same value and give

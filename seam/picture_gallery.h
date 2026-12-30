@@ -3,7 +3,7 @@
  * survive): module `picture_gallery`, on top of the base (picture.h).
  *
  * Both sides export exactly these symbols: the Rust reference
- * (harness-picture_gallery/src/seam_c.rs, over a copy of the Rust files,
+ * (harness/picture_gallery/src/seam_c.rs, over a copy of the Rust files,
  * which are private in vulti-core) and the Blood port
  * (blood/picture_gallery/seam.blood).
  *

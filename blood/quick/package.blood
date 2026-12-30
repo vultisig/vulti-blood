@@ -3,6 +3,6 @@ Package {
     version: "0.1.0"
     // EXPERIMENT (reports/crypto/quick.md): vulti-core's quick.rs in Blood on
     // the Blood primitives, exported for the differential harness
-    // (../../harness-quick). Not shipped.
+    // (../../harness/quick). Not shipped.
     ffi: Ffi { symbols: ["vq_*"] }
 }

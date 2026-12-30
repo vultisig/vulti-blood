@@ -1,7 +1,7 @@
 # Hardening of `device`
 
 Fixed first in the Rust, on Vulti's branch `harden-small3` (from 336499a, last
-commit `11be36880d641294fcc551c5f0a9710c4d901ddf`). `harness-device` compares
+commit `11be36880d641294fcc551c5f0a9710c4d901ddf`). `harness/device` compares
 with `3f6bfc16`, as the other harnesses do. Tests are in `crates/vulti-core/tests/device.rs`; each failed before
 its commit.
 

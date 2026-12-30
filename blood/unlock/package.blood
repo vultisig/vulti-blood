@@ -3,7 +3,7 @@ Package {
     version: "0.1.0"
     // EXPERIMENT (reports/crypto/unlock.md): vulti-core's unlock.rs in Blood
     // on a copy of blood/shares, exported for the differential harness
-    // (../../harness-unlock). Not shipped. `getentropy` is the one C function
+    // (../../harness/unlock). Not shipped. `getentropy` is the one C function
     // it calls (through the copy of rng.blood).
     ffi: Ffi { symbols: ["getentropy", "vun_*"] }
 }

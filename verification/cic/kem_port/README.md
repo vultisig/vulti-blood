@@ -22,7 +22,7 @@
 
 ## Source binding and trust
 
-[Staging](stage.py) checks [Cargo.toml](../../../harness-mlkem/Cargo.toml), [Cargo.lock](../../../harness-mlkem/Cargo.lock), the cached crate checksum and four Rust file digests. It reads the Rust wire expressions, field modulus and sign shift from that archive. It checks declaration hashes in `mlkem`, `seal3`, `vault`, `vault3`, `sync` and `pairing`. One copy supplies the staged expressions.
+[Staging](stage.py) checks [Cargo.toml](../../../harness/mlkem/Cargo.toml), [Cargo.lock](../../../harness/mlkem/Cargo.lock), the cached crate checksum and four Rust file digests. It reads the Rust wire expressions, field modulus and sign shift from that archive. It checks declaration hashes in `mlkem`, `seal3`, `vault`, `vault3`, `sync` and `pairing`. One copy supplies the staged expressions.
 
 The projection and Rust translation remain trusted. In particular, the Rust wire operations are translated to unsigned expressions over nonnegative values. The removed Rust i16 conversions apply to bytes and 12-bit results, which fit. The nibble pack omits two Rust u8 input conversions under its explicit bounds. The sign correction uses one lane of the vector operations. Blood's kernel checks the resulting statements at the BIR boundary. This leaves allocation, full buffers, other backends, compiled code, timing and complete KEM operations unverified here.
 

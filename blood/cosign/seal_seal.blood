@@ -1,4 +1,4 @@
-// A COPY of blood/seal/seal.blood (harness-cosign/sync-copies.sh): edit there.
+// A COPY of blood/seal/seal.blood (harness/cosign/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped (reports/crypto/seal.md).
 //
 // vulti-core's seal.rs: public-key sealing (ECIES over P-256 with

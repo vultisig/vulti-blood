@@ -88,8 +88,8 @@ cd "$W/apple" && xcodebuild -project Vulti.xcodeproj -scheme VultiHarness -confi
 build/Build/Products/Debug/VultiHarness --tailcat     # first part "what may be dialed" is offline; the rest needs the internet
 build/Build/Products/Debug/VultiHarness --iroh        # also e38a5ca's check
 xcodebuild -project Vulti.xcodeproj -scheme Vulti -configuration Debug -derivedDataPath build build
-bash harness-agent-tools/suites/apple.sh "$W" /tmp/ap on    # in vulti-blood: the typechecks; and off
-bash harness-agent-tools/suites/real.sh "$W" /tmp/real on   # and off; leaves TailcatTest out
+bash harness/agent-tools/suites/apple.sh "$W" /tmp/ap on    # in vulti-blood: the typechecks; and off
+bash harness/agent-tools/suites/real.sh "$W" /tmp/real on   # and off; leaves TailcatTest out
 ```
 
 Run `--tailcat` once more with the two refusals in `dialTailcat` taken out: "a refused address's relay hears nothing" must FAIL.

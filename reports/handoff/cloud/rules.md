@@ -61,7 +61,7 @@ The failures, and why none is taken for a defect of these commits:
 
 ## 3. `align-rules-delete`
 
-A commit a rule, made by `harness-rules/tools/del.py`, unchanged: it takes the root as an argument, so only `del-go.sh` needed replacing. 26 files, 70 lines
+A commit a rule, made by `harness/rules/tools/del.py`, unchanged: it takes the root as an argument, so only `del-go.sh` needed replacing. 26 files, 70 lines
 added, 805 removed (Kotlin 29 and 414, Swift 41 and 391). After each commit the desktop and Android code and tests compiled, on and off.
 
 - **"Off" still means something here.** The branch comes from `align-core`, so the old sites, importer and list are still there behind the switch; only the six small
@@ -169,14 +169,14 @@ The two debug failures are the `protocol_wipes.rs` pair of section 1.
 and has none of the five fixes, nor the CSV export. Then:
 
 1. A new branch, **`align-rules-delete-2`**, from the tip of `align-rules` (`a0d58af`, or what the Mac's fixes make of it). Never force the old name.
-2. Correct `harness-rules/tools/del.py`, rule `codes`, before running it. `1cc7274` removed `guess` from `codeImportActions` but not from `codeSite`, so:
+2. Correct `harness/rules/tools/del.py`, rule `codes`, before running it. `1cc7274` removed `guess` from `codeImportActions` but not from `codeSite`, so:
    - Kotlin, the `codeImportActions(…, guess = false)` pair (lines 184 and 185): the argument is gone from the tip's text, so take it out of both.
    - Swift, the `codeSite(issuer: issuer, guess: true)` pair (line 193): the tip says `guess: guess`, and `CodeImportBefore.site(issuer, guess: guess)`.
    - `codeSite("GitHub", true)` in the test it writes (line 218) still compiles, but its words, "guessed on Apple's only", are no longer true. So does line 3 of `dmsg/codes`.
 3. Run it, a commit a rule. Expect texts that no longer match in `CodeImport.kt`, `PasswordImport.swift`, `SmallRulesTest.kt` and `ImportTest.swift`. Keep the new
    tests for one code a login and for no guessed site; `offered` stays in both languages, and so does the importer's own old code.
 4. Compile each commit, then every Linux suite, on and off, one at a time; then "Needs a Mac" for the new branch.
-5. `harness-rules/`'s runners call the apps' own functions and pass no `guess`, so by reading they need no change (not built against the new tip). The `codes`
+5. `harness/rules/`'s runners call the apps' own functions and pass no `guess`, so by reading they need no change (not built against the new tip). The `codes`
    rule will now differ from the base on purpose, in the guessed site and in two codes for one login: the counts in `reports/alignment/rules.md` are from before.
 
 ## The machine and the script
@@ -196,7 +196,7 @@ and has none of the five fixes, nor the CSV export. Then:
 `align-rules-delete-2` (section 5), each in its own worktree `W`:
 
 ```
-cd vulti-blood/harness-agent-tools/suites
+cd vulti-blood/harness/agent-tools/suites
 bash core.sh $W /tmp/core                     # builds the debug library the harness links
 bash apple.sh $W /tmp/ap-on on                # six typechecks, the harness on a scratch copy
 bash apple.sh $W /tmp/ap-off off
@@ -209,5 +209,5 @@ bash real.sh $W /tmp/real-off off
 - `align-rules`: the six typechecks, on and off, first: new Swift in `PasswordImport.swift`, `ImportViews.swift`, `CodeLinkViews.swift` and `ImportTest.swift`. Then
   `--import` above all, and `--backup` (its check of a note alone in the CSV was reversed, and `bindings/` changed by a comment and its checksum: build
   the library first, `core.sh`), on and off. The unmodified harness has never run on the pins and the codes; the whole run never with the switch on since the first rule.
-- The comparison with the old Swift (`harness-rules/build-runners.sh`, `run.sh OUT 200000`), once at `48ca43b`, not at the new tip (section 5): its content was compared before the split only.
+- The comparison with the old Swift (`harness/rules/build-runners.sh`, `run.sh OUT 200000`), once at `48ca43b`, not at the new tip (section 5): its content was compared before the split only.
 - The Xcode project in Release, once each.

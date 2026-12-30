@@ -12,12 +12,12 @@ export ZIG_GLOBAL_CACHE_DIR="$out/zig" ZIG_LOCAL_CACHE_DIR="$out/zig"
 # As build.sh does: the relays in a workspace of their own.
 relays="$out/blood-src"
 mkdir -p "$relays"
-rsync -a --delete "$here"/../blood/helpers/{relay,mcp,native_host} "$relays/"
+rsync -a --delete "$here"/../../blood/helpers/{relay,mcp,native_host} "$relays/"
 echo 'Workspace { members: ["relay", "mcp", "native_host"] }' > "$relays/workspace.blood"
 for p in "$@"; do
   for t in x64:x86_64 arm64:aarch64; do
     a="$out/$p-${t%%:*}.a"
-    workspace="$here/../blood/helpers"
+    workspace="$here/../../blood/helpers"
     case $p in
       ssh_agent) unit=ssh_agent; main="-DSSH $here/stubs.c" ;;
       agent) unit=agent; main="-DAGENT $here/stubs.c" ;;

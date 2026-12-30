@@ -78,7 +78,7 @@ reviewed it.
 | `long.blood` | 20 | one more form of a P-256 key, and whether two are the same |
 | `seam.blood`, `seam_state.blood` | 466 | 11 C functions for the harness; the state of a handshake as bytes, which only the harness needs |
 | `pairing_tests.blood` | 332 | 10 tests: the Rust tests of `pairing.rs`, `tests/pairing.rs` and `tests/pairing_v3.rs` that need no other module |
-| `harness-pairing/` | about 2,100 | reference, tests, tools |
+| `harness/pairing/` | about 2,100 | reference, tests, tools |
 
 Not carried over: `vault_setup_over_paired_sessions` (it is sharing's flow
 inside sessions) and the check of libcrux against a second ML-DSA.
@@ -94,7 +94,7 @@ that the last count is reached; `open` refuses the last count first.
 
 ## Tests against the Rust
 
-`harness-pairing` links the Blood library statically, so it cannot skip Blood
+`harness/pairing` links the Blood library statically, so it cannot skip Blood
 (`VB_REQUIRE_BLOOD=1` was set too; nothing here reads it). Each case makes
 its input from its seed and number.
 
@@ -118,7 +118,7 @@ needs a vault key dealt by `sharing.rs`; the Rust does that.
 
 ## Broken copies
 
-`harness-pairing/tools/broken.py <folder>`, each on 4% of the cases:
+`harness/pairing/tools/broken.py <folder>`, each on 4% of the cases:
 
 | The one change | Mismatches of comparisons | Blood tests that fail, of 10 |
 |---|---|---|
@@ -186,7 +186,7 @@ transcript's hash. Both back ends ask the same questions. **No address depends o
 | `to_qr`, `from_qr`, `unlink_qr` | whether the QR's text is ASCII, whether its last character is white space, whether all of it is hex |
 | `Initiator.of_state` | only in the harness's seam |
 
-**Read** (objdump, `harness-passkey/notes/ct_x86.py`): the tag compares and
+**Read** (objdump, `harness/passkey/notes/ct_x86.py`): the tag compares and
 the hex check named above.
 
 **Not checked:** arm64 and other builds; the ML-DSA and ECDSA signing inside a
@@ -295,10 +295,10 @@ tool stopping early, not the port.
 
 ```sh
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-harness-pairing/sync-copies.sh --check
+harness/pairing/sync-copies.sh --check
 (cd blood/pairing && blood test && blood test --release)
-harness-pairing/build-blood.sh
-cd harness-pairing && export CARGO_TARGET_DIR=$PWD/../target/m-pairing
+harness/pairing/build-blood.sh
+cd harness/pairing && export CARGO_TARGET_DIR=$PWD/../target/m-pairing
 cargo test --offline --release -- --nocapture --test-threads=1     # about 5 minutes; VPR_SEED, VPR_PERCENT
 cargo build --offline --release --bins
 $CARGO_TARGET_DIR/release/bench

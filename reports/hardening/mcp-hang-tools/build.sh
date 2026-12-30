@@ -3,7 +3,7 @@
 #   the Swift helpers with DEBUG (test sockets), Vulti's own HelpersTest, the id finder's fuzz, vulti-relay
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; W="$(cd "$1" && pwd)"; mkdir -p "$2"; O="$(cd "$2" && pwd)"
-own="$here/../../../harness-helpers/swift/own"; A="$W/apple"
+own="$here/../../../harness/helpers/swift/own"; A="$W/apple"
 export MACOSX_DEPLOYMENT_TARGET=14.0
 shared=("$A/Helpers/Relay.swift" "$A/Shared/Core/RawJSON.swift")
 swiftc -O -D DEBUG -swift-version 5 -o "$O/mcp" "$A/MCP/main.swift" "${shared[@]}"

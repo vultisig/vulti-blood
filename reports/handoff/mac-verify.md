@@ -39,7 +39,7 @@ this file. Every result below was run to its end unless it says otherwise.
 
 ## 1 and 2. `apple.sh`: typechecks, and the harness on a scratch copy
 
-`cd vulti-blood/harness-agent-tools/suites && VB_IOS=… bash apple.sh W S/ap on` (then `off`), commit `6505d9a`.
+`cd vulti-blood/harness/agent-tools/suites && VB_IOS=… bash apple.sh W S/ap on` (then `off`), commit `6505d9a`.
 
 | Typecheck | on | off |
 |---|---|---|
@@ -166,7 +166,7 @@ Worktree `/Users/dev/Dev/Vulti/worktrees/mcp-hang-verify`, detached at
 |---|---|
 | `reports/hardening/mcp-hang-tools/build.sh <worktree> S/OUT` | exit 0. `HelpersTest`: 14 ok, `all checks passed`. Fuzz: `1000000 messages: 0 differ; 427159 with an id; 333334 damaged, 271201 of them no JSON` |
 | `python3 reports/hardening/mcp-hang-tools/pair.py 11 S/OUT` | exit 0. `random lines, a third damaged, some not UTF-8: 109512 lines; 36525 answers; same: True`; `long lines in pieces: 400 same: 400 {'null too large': 114, 'id too large': 70, 'id no app': 69}`; `browser host, 60 frames, no app: same: True 29 too large` |
-| `harness-helpers/build.sh S/OUT2 relays` (for the sessions) | exit 0 |
+| `harness/helpers/build.sh S/OUT2 relays` (for the sessions) | exit 0 |
 | `mcp update 25 23` | **exit 1: `6 mismatches`** — see below |
 | `relay_wipe` (memory scan) | exit 0, `0 wrong`, every case `0 after` |
 
@@ -175,7 +175,7 @@ For the last two, as `mcp-hang.md` says under "Sessions": `OUT/mcp` and
 `OUT/vulti-relay` over its own; `VB_HELPERS_BIN=S/OUT2 VB_HELPERS_TMP=/tmp/vbh`.
 So in these two runs the programs labelled "blood" are the **final Swift
 helpers of `8261e5a`**, and `swift-mcp` is the Swift of
-`harness-helpers/APPS_COMMIT` = `22917303` (it was `3f6bfc16` when
+`harness/helpers/APPS_COMMIT` = `22917303` (it was `3f6bfc16` when
 `mcp-hang.md` was written; the pin moved at hand-off). The memory scan
 therefore covers the final Swift `vulti-mcp` and host: 0 left in all cases,
 including `id of a line too long`, `late id of a line too long`,
@@ -216,14 +216,14 @@ blank lines it took to wake them: Swift 0, the other 0
 
 ## 6. Blood `vulti-mcp` (Mac quiet, load 1.5 to 4)
 
-With the Blood programs as built by `harness-helpers/build.sh` (a copy of
+With the Blood programs as built by `harness/helpers/build.sh` (a copy of
 `OUT2` taken before the Swift helpers were put in), `APPS_COMMIT` = `22917303`.
 
 | Command | Result |
 |---|---|
 | `mcp update 150 82` | exit 0. `150 sessions, 10667 lines and the syncs: 2229 connections, 7288 frames, 3283 errors, 189 too large, 1303 list_changed, 781 updates in a burst`; `blank lines it took to wake them: Swift 0, the other 0`; `0 mismatches` |
 | `mcp swap 60 92` | exit 0. `60 sessions, 4152 lines and the syncs: 1006 connections, 3322 frames, 1031 errors, 75 too large, 574 list_changed, 380 updates in a burst`; `0 mismatches` |
-| `harness-helpers/build.sh S/OUT3 agents` | exit 0 (`built ssh_agent`, `built agent`). Built only: the `ssh` and `agent` comparison programs were not run |
+| `harness/helpers/build.sh S/OUT3 agents` | exit 0 (`built ssh_agent`, `built agent`). Built only: the `ssh` and `agent` comparison programs were not run |
 | `relay_wipe ssh` | exit 0. `a private key sent to the SSH agent: 0 after`; `0 wrong` |
 
 ## Did not run

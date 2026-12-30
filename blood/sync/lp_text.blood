@@ -1,4 +1,4 @@
-// A COPY of blood/login_page/text.blood (harness-sync/sync-copies.sh): edit the source.
+// A COPY of blood/login_page/text.blood (harness/sync/sync-copies.sh): edit the source.
 // Rust's text functions where Blood's differ. Not part of the port of
 // login_page.rs: Rust gets these from its standard library.
 namespace sync.login_page.text

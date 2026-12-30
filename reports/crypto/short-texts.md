@@ -22,9 +22,9 @@ No answer changes.
 
 | Search of memory | Before | Now |
 |---|---|---|
-| `harness-sync/tests/short.rs`, 150 logins with one password and one code | 764 copies | 0 |
-| `harness-quick/tests/wipes.rs`, 40 logins with one password | fails | nothing on heap or stack |
-| `harness-merge/tests/wipe.c`, names of an item's fields | fails | nothing |
+| `harness/sync/tests/short.rs`, 150 logins with one password and one code | 764 copies | 0 |
+| `harness/quick/tests/wipes.rs`, 40 logins with one password | fails | nothing on heap or stack |
+| `harness/merge/tests/wipe.c`, names of an item's fields | fails | nothing |
 | `mac/blood-ffi/residue_log.c`, `MANY=1` (on 6bd3b0f5, before the last change of `twin`) | 2 copies | 0 |
 
 `vault`'s session is searched only as `sync`'s copy of it. `actlog` has no such test: only the guard covers its one change.
@@ -76,8 +76,8 @@ cloned: Rust does not wipe it there either.
 
 | Search of memory, 0.0.22 | Before | Now |
 |---|---|---|
-| `harness-device/tests/device.rs`, 60 items with one 16 letter title, both back ends | 540 places | 0 |
-| `harness-quick/tests/wipes.rs`, `shared_item`, a card with a 16 letter title, built-in | whole copies on the stack | 0 |
+| `harness/device/tests/device.rs`, 60 items with one 16 letter title, both back ends | 540 places | 0 |
+| `harness/quick/tests/wipes.rs`, `shared_item`, a card with a 16 letter title, built-in | whole copies on the stack | 0 |
 
 | Port | Runs, 0.0.22 and 0.0.23, 0 mismatches | Library, 0.0.22 | 0.0.23 |
 |---|---|---|---|
@@ -96,7 +96,7 @@ With clang `quick` failed its memory test, before this change too: part of the E
 `merge`'s entry file, which `vault`, `sync`, `actlog`, `passkey`, `quick` and `device` have copies of, had put only an entry's secrets in blocks of their own. The rest (id, host, username, label) was cloned, and a text of up to 23 bytes was left behind in freed memory.
 Rust's `Zeroizing<Entry>` in the session's cache leaves none of them. Now a copy of an entry gives every text a block of its own, which the entry's wipe reaches.
 
-| Search of memory after a session whose cache held 150 records (`harness-vault/tests/names.rs`), 0.0.22, both back ends | Before | Now |
+| Search of memory after a session whose cache held 150 records (`harness/vault/tests/names.rs`), 0.0.22, both back ends | Before | Now |
 |---|---|---|
 | ids | 23 | 0 |
 | hosts, usernames, labels | 22 each | 0 |

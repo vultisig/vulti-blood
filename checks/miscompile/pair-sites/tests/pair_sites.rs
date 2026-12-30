@@ -20,7 +20,7 @@ fn check(blood: &Blood, t: &mut Tally, name: &str, c: &Case) -> u32 {
 
 fn f32s(v: &[f32]) -> Vec<u8> { v.iter().flat_map(|x| x.to_bits().to_le_bytes()).collect() }
 
-/// `homog_case` of harness-picture_key/src/gen.rs, which is private there: points of a
+/// `homog_case` of harness/picture_key/src/gen.rs, which is private there: points of a
 /// perspective map, some off it, one time in eight all in a line, one in ten all one point.
 fn homog_case(r: &mut Rng) -> Case {
     let n = r.range(1, 60) as usize;

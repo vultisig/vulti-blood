@@ -2,7 +2,7 @@
  * networks, notes, secret keys, SSH keys).
  *
  * Both sides export these: the Blood library built from blood/item and the
- * Rust reference in harness-item. Conventions: PORTING.md, "The seam".
+ * Rust reference in harness/item. Conventions: PORTING.md, "The seam".
  *
  * Every function returns the number of bytes written to `out` (at least 1),
  * -1 for no result (an input that does not parse, or the operation's own

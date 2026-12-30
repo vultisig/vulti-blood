@@ -1,13 +1,13 @@
 # What may differ between calls that differ in the values given, for the 22 calls of the watch: "function (a pattern)  why". Read on arm64-v8a,
-# 2026-12-30, by one reader. The six ports' own list, by watching the secrets themselves on x86-64: harness-ct/accepted/.
+# 2026-12-30, by one reader. The six ports' own list, by watching the secrets themselves on x86-64: harness/ct/accepted/.
 std\.rt\..*                                  the allocator and the table of objects: what is free, not what is in it
 __blood_drop_t_.*                            the same
 qfnthunk_.*                                  a jump to the C library's allocator
 __aarch64_(cas|ldset|ldadd|swp).*            the counts of the same
 __CortexA53843419_.*                         the linker's own detour for a fault of the Cortex-A53, inside functions of this list
 vb_mac_secure_session_(seal|open)            whether the caller's buffers overlap: their addresses
-vulti_mac_vault\.seal3\.mlkem\.(sample_ntt4?|keccak4|gen_matrix)   the public matrix, from a public seed (harness-ct/accepted/mlkem.txt)
-vulti_mac_vault\.pqid\.mldsa\..*             signing tries until the signature may be shown, and the sampling of the key throws numbers away: how often, and where the kept ones go (harness-ct/accepted/mldsa.txt); reading the other side's signature
+vulti_mac_vault\.seal3\.mlkem\.(sample_ntt4?|keccak4|gen_matrix)   the public matrix, from a public seed (harness/ct/accepted/mlkem.txt)
+vulti_mac_vault\.pqid\.mldsa\..*             signing tries until the signature may be shown, and the sampling of the key throws numbers away: how often, and where the kept ones go (harness/ct/accepted/mldsa.txt); reading the other side's signature
 std\.crypto\.(keccak.*|Keccak.*|Shake.*)     the hashing of those tries
 vulti_mac_pairing\.find_pin                  at which place of the pinned phones this one stands
 vulti_mac_key_shares\.p256\.(der_get_int|sig_of_der)    the other side's signature

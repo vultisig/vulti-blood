@@ -530,7 +530,7 @@ test "wrong lengths are refused by key generation and signing" {
 // ---- known answers ----------------------------------------------------------
 //
 // The digests are those of libcrux-ml-dsa 0.0.12 for the same inputs:
-// harness-mldsa/tests/vectors.rs holds the same table and asserts it against
+// harness/mldsa/tests/vectors.rs holds the same table and asserts it against
 // libcrux. Row 0's public key is also the published one of the IETF LAMPS
 // example key (seed 00..1f), which the harness checks against the file.
 

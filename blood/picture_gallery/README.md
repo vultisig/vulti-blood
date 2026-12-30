@@ -5,7 +5,7 @@
 vulti-core at b373506d43521263cec6e7f9e4013fa96e070d77 (Vulti branch
 `harden-picture_gallery`), ported from the Rust. What was wrong before that
 and what the rule is now is in HARDENING.md. The seam is `seam/picture_gallery.h`; the comparison is
-`harness-picture_gallery`.
+`harness/picture_gallery`.
 
 | File | What |
 |---|---|

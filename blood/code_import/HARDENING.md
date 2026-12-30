@@ -38,7 +38,7 @@ let in).
 **a**: a code saved wrong by an older version stays as it is stored: nothing
 says which were. Importing the file again lists it as not imported.
 
-**b**: `harness-code_import/tests/secrets.rs` compares the rule with
+**b**: `harness/code_import/tests/secrets.rs` compares the rule with
 `harden-totp`'s `canonical_secret` (5c9db35, through its `parse_otpauth`):
 1,001,826 keys, in a link and in JSON, Rust and Blood, 0 differences. Known
 limits: more than 1,024 letters are refused here and not there; and FreeOTP,
@@ -121,7 +121,7 @@ What std would need for the rest:
 - The caller wipes the file or link it passes in, the `Codes` it gets
   (`Zeroize`; Blood `Codes.zeroize`) and, at the C seam, `out`.
 - Rust: an allocator that looks at every freed block finds none with the
-  secret. Blood: `harness-code_import/wipe` (from harness-totp) looks at all
+  secret. Blood: `harness/code_import/wipe` (from harness/totp) looks at all
   writable memory after each of 22 calls and at every block freed: none.
 - Not covered: the stack, on either side (a Blood `str` of up to 23 bytes is
   held inline). In Rust, a secret written in JSON with an escape passes through

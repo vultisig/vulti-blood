@@ -1,5 +1,5 @@
 //! The module reads its entries from text: a list with a byte that is no
-//! UTF-8 anywhere is refused, whole, by both sides (harness-sjson has the
+//! UTF-8 anywhere is refused, whole, by both sides (harness/sjson has the
 //! reader's own tests).
 
 use vb_health::{CSeam, Health, RustRef};

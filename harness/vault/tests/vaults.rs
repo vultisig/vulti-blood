@@ -119,7 +119,7 @@ fn spoil(r: &mut Rng, v: &mut serde_json::Value, other: &Vault) {
 
 /// A partial of a device that cheats, its challenge right: with s made of its
 /// real share but the point another's (only sG = A1 + cV holds), or with
-/// another share throughout (only sR = A2 + cP holds). As harness-unlock's.
+/// another share throughout (only sR = A2 + cP holds). As harness/unlock's.
 fn forged(share: &KeyShare, e: &p384::PublicKey, first: bool, r: &mut Rng) -> PartialUnlock {
     let v = serde_json::to_value(share).unwrap();
     let real: p384::Scalar = serde_json::from_value(v["secret"].clone()).unwrap();

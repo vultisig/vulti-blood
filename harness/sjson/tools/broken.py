@@ -9,7 +9,7 @@ slower reader behind it then looks again.) Build the tests first
 (`cargo test --release -p vb-sjson --no-run`); CARGO_TARGET_DIR as for that."""
 import concurrent.futures, contextlib, glob, os, re, shutil, subprocess, sys, threading
 
-root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.."))
+root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../.."))
 work = os.path.abspath(sys.argv[1])
 target = os.environ.get("CARGO_TARGET_DIR", root + "/target")
 M = [
@@ -77,14 +77,14 @@ def run(i):
     b = subprocess.run(["blood", "build", "sjson", "--release", "--emit", "cdylib", "-o", lib], cwd=d + "/sjson", env=env, capture_output=True, text=True)
     if b.returncode:
         return name, "NOT BUILT " + (b.stdout + b.stderr)[-300:], False
-    e = dict(env, VB_BLOOD_LIB_SJSON=lib, CARGO_MANIFEST_DIR=root + "/harness-sjson")
+    e = dict(env, VB_BLOOD_LIB_SJSON=lib, CARGO_MANIFEST_DIR=root + "/harness/sjson")
     e.setdefault("VB_DIFF_CASES", "100000")
     said, failed = [], False
     # The modules' own libraries are not these copies: their test is left out.
     for t, more in (("fuzz", ["--skip", "the_modules"]), ("escaped", [])):
         # Every run of `escaped` builds its program in one place.
         with one_at_a_time if t == "escaped" else contextlib.nullcontext():
-            o = subprocess.run([test(t), "--nocapture", "--test-threads=1", *more], cwd=root + "/harness-sjson", env=e, capture_output=True, text=True, errors="replace")
+            o = subprocess.run([test(t), "--nocapture", "--test-threads=1", *more], cwd=root + "/harness/sjson", env=e, capture_output=True, text=True, errors="replace")
         failed |= o.returncode != 0
         n = [(int(a) + int(b), int(c), w) for w, a, b, c in re.findall(r"^(.*?): (\d+) accepted, (\d+) refused, (\d+) differ", o.stdout, re.M)]
         said += [f"{w} {c} of {n}" for n, c, w in n if c] or ([f"{t} fails"] if o.returncode else [])

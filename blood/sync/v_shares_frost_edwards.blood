@@ -1,5 +1,5 @@
-// A COPY of blood/shares/frost_edwards.blood (harness-sync/sync-copies.sh): edit the source.
-// A COPY of blood/frost/edwards.blood (harness-shares/sync-copies.sh): edit there.
+// A COPY of blood/shares/frost_edwards.blood (harness/sync/sync-copies.sh): edit the source.
+// A COPY of blood/frost/edwards.blood (harness/shares/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped (reports/crypto/frost.md).
 //
 // The Edwards curve of Ed25519, -x^2 + y^2 = 1 + d x^2 y^2, in extended
@@ -371,7 +371,7 @@ pub fn is_small_order(p: Point) -> bool {
 // ----------------------------------------------------------------- tables
 //
 // Multiples of B, public, each as y + x, y - x and 2 d x y in four words
-// below p. Written by harness-frost/gen-base.py, worked out again in
+// below p. Written by harness/frost/gen-base.py, worked out again in
 // frost_tests.blood.
 
 /// (j + 1) 256^i B at 8 i + j, for i from 0 to 31 and j from 0 to 7.

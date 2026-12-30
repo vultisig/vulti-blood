@@ -1,4 +1,4 @@
-//! Random entries and damaged JSON: harness-vault's, with what a sync needs
+//! Random entries and damaged JSON: harness/vault's, with what a sync needs
 //! added at the end.
 
 use crate::Rng;

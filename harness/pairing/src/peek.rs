@@ -1,5 +1,5 @@
 
-// ---- What follows is not the core's: harness-pairing/src/peek.rs, added by
+// ---- What follows is not the core's: harness/pairing/src/peek.rs, added by
 // ---- its build.rs to a copy of pairing.rs.
 
 impl Initiator {

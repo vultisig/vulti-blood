@@ -1,4 +1,4 @@
-// A COPY of blood/unlock/stack.blood (harness-sync/sync-copies.sh): edit the source.
+// A COPY of blood/unlock/stack.blood (harness/sync/sync-copies.sh): edit the source.
 // EXPERIMENT, not shipped (reports/crypto/unlock.md).
 //
 // The second half of seal3.rs `off_the_stack`: after a call that had secrets
@@ -18,7 +18,7 @@ namespace sync.vault.unlock
 /// It gives a byte read back at a place the compiler cannot know, and
 /// `cover_stack` keeps it: when it gave nothing, the optimiser saw a function
 /// without an effect and left the CALL out, on Ed25519 and not on the other
-/// two curves. harness-unlock/tools/overwrite.py looks for the calls.
+/// two curves. harness/unlock/tools/overwrite.py looks for the calls.
 @inline(never)
 fn overwrite_stack() -> u64 {
     let below: [u8; 98304] = [0; 98304]

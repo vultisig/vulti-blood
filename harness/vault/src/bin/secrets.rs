@@ -1,5 +1,5 @@
 //! What the compiled code does with secrets, looked at while it runs (the
-//! checks of harness-seal and harness-shares, for a session):
+//! checks of harness/seal and harness/shares, for a session):
 //!
 //!   secrets taint <operation>   under valgrind (tools/taint.py)
 //!       The session's m and k are marked "undefined" for memcheck, which
@@ -20,7 +20,7 @@ use vulti_core::sharing::PublicShares;
 use vulti_core::vault::Entry;
 use vv_vault::*;
 
-#[path = "../../../harness-ct/heap.rs"]
+#[path = "../../../ct/heap.rs"]
 mod heap;
 
 struct Case {
@@ -402,7 +402,7 @@ fn residue() {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        // As harness-ct/tools/taint.py asks (ct-check.sh).
+        // As harness/ct/tools/taint.py asks (ct-check.sh).
         ["taint", op] | ["taint", "blood", op] => taint(op),
         ["residue"] => residue(),
         ["list"] => println!("{}", OPS.join(" ")),

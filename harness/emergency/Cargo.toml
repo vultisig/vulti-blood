@@ -10,7 +10,7 @@ publish = false
 [workspace]
 
 [dependencies]
-# The real module. Cargo.lock began as a copy of harness-actlog's: no crate
+# The real module. Cargo.lock began as a copy of harness/actlog's: no crate
 # the locks of this repo do not already have.
 vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
 serde_json = "=1.0.157"

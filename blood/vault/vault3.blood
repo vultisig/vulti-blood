@@ -1,4 +1,4 @@
-// A COPY of blood/vault3/vault3.blood (harness-vault/sync-copies.sh): edit the source.
+// A COPY of blood/vault3/vault3.blood (harness/vault/sync-copies.sh): edit the source.
 // EXPERIMENT, not shipped (reports/crypto/vault3.md).
 //
 // vulti-core's vault3.rs: the keys of a vault (docs/PQ-HYBRID.md 5.2, 5.3).

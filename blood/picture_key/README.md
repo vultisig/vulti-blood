@@ -3,7 +3,7 @@
 The hidden picture key itself: ports of `picture/hidden/{embed,read,mod}.rs`
 (namespaces `picture.embed`, `picture.read`, `picture.hidden`), on the base
 layer of `blood/picture`. Compared bit for bit with the Rust, at every stage
-of a read (`harness-picture_key/`, `seam/picture_key.h`).
+of a read (`harness/picture_key/`, `seam/picture_key.h`).
 
 ## base/
 
@@ -64,7 +64,7 @@ of `blood/picture/README.md`.
 `Reading` is a linear struct: whoever is given one must `wipe` it. The
 caller wipes the key it gives `hide`, the key `find` gives it, and both
 pictures. Left behind: copies on stacks, which Blood cannot wipe
-(`harness-picture_key/tests/wipe.rs` counts both), and pixels of a marked
+(`harness/picture_key/tests/wipe.rs` counts both), and pixels of a marked
 picture in the base's working planes.
 
 A key that `find` gives is what the picture says, checked for errors with an

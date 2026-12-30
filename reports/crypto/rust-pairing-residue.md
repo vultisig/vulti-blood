@@ -2,7 +2,7 @@
 
 2026-12-26, for the cryptographer, beside `rust-nonce-residue.md`. Linux x86-64 only, vulti-core at 3f6bfc16, opt-level 3 with link-time optimisation as Vulti's release profile. **Nothing was changed in the Rust, and nothing is proposed for this branch.**
 
-`harness-pairing`'s `secrets residue`: a child process does one side of a handshake through vulti-core's `pairing.rs`, wipes what it was given and got, and stops; its parent searches all its writable memory. Three handshakes with made-up keys, the same each time. All of it on the stack, nothing on the heap.
+`harness/pairing`'s `secrets residue`: a child process does one side of a handshake through vulti-core's `pairing.rs`, wipes what it was given and got, and stops; its parent searches all its writable memory. Three handshakes with made-up keys, the same each time. All of it on the stack, nothing on the heap.
 
 | Side | Left whole, on the stack | Places |
 |---|---|---:|

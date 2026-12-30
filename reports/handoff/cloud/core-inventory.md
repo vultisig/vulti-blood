@@ -55,7 +55,7 @@ constant-time read on x86-64 in this run.
 | Rust module (lines) | State |
 |---|---|
 | `sync` (2,475) | `blood/sync` is a skeleton and copies; no line ported, no harness (`reports/crypto/sync.md`). Needs `vault`'s internal parts, which now exist in Blood |
-| `sites` (357) | No Blood package of its own found (a copy `sites.blood` lies in `blood/sync`; `harness-sites` compares Rust with the apps). To be confirmed |
+| `sites` (357) | No Blood package of its own found (a copy `sites.blood` lies in `blood/sync`; `harness/sites` compares Rust with the apps). To be confirmed |
 | `error` (79), `lib` (76) | glue; each port has its own errors |
 
 (`picture/hidden/tests.rs`, 705 lines, is tests only.)
@@ -64,7 +64,7 @@ constant-time read on x86-64 in this run.
 
 `agent_tools` (2,277 lines on `vulti-wip/align-agent`, and changing under the
 review fixes): a Blood port of the agent exists under `blood/helpers/agent`
-with `harness-agent-blood`, made against an older commit; it has not been
+with `harness/agent-blood`, made against an older commit; it has not been
 compared with the fixed Rust.
 
 ## The other crates
@@ -72,7 +72,7 @@ compared with the fixed Rust.
 | Crate (lines) | What it is | Blood |
 |---|---|---|
 | `vulti-ffi` (13,676; about 270 UniFFI items) | Everything the Swift and Kotlin apps call: sessions, the vault session, cosigner, list model, import, health, sites | **Nothing.** A Blood core needs its own interface to Swift and Kotlin and a comparison against this one. The largest missing piece |
-| `vulti-relay` (500), `vulti-host` (255) | MCP relay, browser native host | `blood/helpers/{mcp,native_host,relay,ssh_agent,agent_net}` exist; the Mac compared Blood `vulti-mcp` with Swift (0 mismatches in 210 sessions). `harness-helpers` does not compile on Linux |
+| `vulti-relay` (500), `vulti-host` (255) | MCP relay, browser native host | `blood/helpers/{mcp,native_host,relay,ssh_agent,agent_net}` exist; the Mac compared Blood `vulti-mcp` with Swift (0 mismatches in 210 sessions). `harness/helpers` does not compile on Linux |
 | `vulti-net` (577) | iroh networking, Android glue | Nothing; rests on a large Rust dependency |
 
 ## What is left, in order of size

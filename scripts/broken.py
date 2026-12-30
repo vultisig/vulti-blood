@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Can a module's harness fail? Builds copies of blood/<module>, each with one
-line changed (harness-<module>/broken.txt), and runs the harness's test
+line changed (harness/<module>/broken.txt), and runs the harness's test
 programs against each. One that passes them all is not caught.
 
     scripts/broken.py <module> <folder outside the repo> <test program>... [-- names]
@@ -17,7 +17,7 @@ module, scratch, rest = sys.argv[1], os.path.abspath(sys.argv[2]), sys.argv[3:]
 names = rest[rest.index("--") + 1:] if "--" in rest else []
 tests = rest[:rest.index("--")] if "--" in rest else rest
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-harness = f"{root}/harness-{module}"
+harness = f"{root}/harness/{module}"
 blocks = [b.split("\n") for b in open(f"{harness}/broken.txt").read().strip().split("\n\n")]
 assert all(len(b) == 4 for b in blocks), "blocks of four lines"
 

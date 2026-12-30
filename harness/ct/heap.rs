@@ -46,7 +46,7 @@ pub fn instead(copy: &mut [u8]) -> bool {
     use std::io::Write;
     if !ON.load(std::sync::atomic::Ordering::SeqCst) { return false }
     for (name, want) in [("MALLOC_ARENA_MAX", "1"), ("MALLOC_MMAP_THRESHOLD_", "1073741824")] {
-        assert_eq!(std::env::var(name).as_deref(), Ok(want), "see harness-ct/heap.rs");
+        assert_eq!(std::env::var(name).as_deref(), Ok(want), "see harness/ct/heap.rs");
     }
     let here = std::ptr::addr_of!(copy) as usize;
     let maps = std::fs::read_to_string("/proc/self/maps").unwrap();

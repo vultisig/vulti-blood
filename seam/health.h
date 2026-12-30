@@ -1,7 +1,7 @@
 /* The seam for vulti-core's `health` module (password health).
  *
  * Both sides export exactly these symbols: the Rust reference
- * (harness-health/src/seam_c.rs) and the Blood port (blood/health).
+ * (harness/health/src/seam_c.rs) and the Blood port (blood/health).
  * PORTING.md, "The seam", has the rules every module shares; in short: the
  * result is the number of bytes written to `out` (never 0: 0 means a
  * trap), VB_NONE for no result, VB_TOO_SMALL when `out_cap` is too small

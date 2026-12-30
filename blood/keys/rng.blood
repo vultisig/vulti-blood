@@ -17,7 +17,7 @@
 // A deterministic stream for tests is NOT in this file and not in a build of
 // this package: it is the layer `keys.stream.Stream` of stream_tests.blood,
 // which only `blood test` and the harness's test-mode library compile
-// (harness-keys/build-blood.sh; tests/release.rs checks the release library
+// (harness/keys/build-blood.sh; tests/release.rs checks the release library
 // has none of it). `Os` itself cannot be replaced by a layer at all: Blood
 // refuses a layer for an `extern service`.
 namespace keys

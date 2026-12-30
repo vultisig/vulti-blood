@@ -1,7 +1,7 @@
 // EXPERIMENT, not shipped (reports/crypto/actlog.md). backup.blood's own
 // tests: backup.rs's one unit test and what the module's limits, orders and
 // errors say. The proof that it does what the Rust does is
-// ../../harness-actlog.
+// ../../harness/actlog.
 namespace actlog.backup
 
 /// G of P-384, compressed: a public key to write.

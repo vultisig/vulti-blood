@@ -1,6 +1,6 @@
 // EXPERIMENT, not shipped: the part of seam.blood each curve has its own of.
 // THE SOURCE is seam_curve_p384.blood; the other two are made by
-// harness-shares/sync-copies.sh.
+// harness/shares/sync-copies.sh.
 namespace shares.seam384
 
 const TOO_SMALL: i64 = -2

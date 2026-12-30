@@ -1,5 +1,5 @@
 // The C functions of the ML-KEM experiment, for the Rust differential
-// harness (../../harness-mlkem). Every function returns 1 on success,
+// harness (../../harness/mlkem). Every function returns 1 on success,
 // -1 for a wrong length, -2 for a refused encapsulation key, -3 for a
 // refused decapsulation key; the checks return 1 (accepted) or 2 (refused).
 // 0 is never returned on purpose: it is what a Blood export returns when it

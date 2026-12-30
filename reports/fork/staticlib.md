@@ -41,7 +41,7 @@ ML-KEM (`blood/mlkem`, scratch copy, `--release`), built by the fork's compiler:
 | windows-x64 | 872,190 | 29 | yes |
 | windows-arm64 | 842,146 | 29 | yes |
 
-- **linux-x64 against Rust:** `harness-mlkem`'s differential test linked to this archive: 7 / 7 tests,
+- **linux-x64 against Rust:** `harness/mlkem`'s differential test linked to this archive: 7 / 7 tests,
   1,856,000 comparisons, 0 mismatches. The stock 0.0.22 archive gives the same counts here.
   A small C program links with both `lld`/`ld` through clang and GNU `ld.bfd`, and runs.
 - **Windows:** `lld-link` resolves the exported function through the archive's index. The names left
@@ -83,5 +83,5 @@ BLOOD_CACHE_DIR=$O/cache BLOOD_DB=$O/store $O/blood-dev build --std-store $O/std
 unset BLOOD_DB; export BLOOD_CACHE_DIR=$O/cache BLOOD_STD_STORE=$O/std-store
 cd <copy of blood/mlkem>
 $O/blood-dev build mlkem --release --emit staticlib --target linux-x64 -o <dir>/libvb_mlkem.a
-cd <harness-mlkem>; VB_MLKEM_LIB_DIR=<dir> cargo test --release --locked --test differential -- --nocapture
+cd <harness/mlkem>; VB_MLKEM_LIB_DIR=<dir> cargo test --release --locked --test differential -- --nocapture
 ```

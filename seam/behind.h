@@ -2,7 +2,7 @@
  * devices of a vault have fallen behind, and which the others ask about.
  *
  * Both sides export exactly these symbols: the Rust reference
- * (harness-behind/src/seam_c.rs) and the Blood port (blood/behind).
+ * (harness/behind/src/seam_c.rs) and the Blood port (blood/behind).
  * Buffers are the caller's; nothing is allocated across the boundary and
  * no pointer is kept after a call returns.
  *

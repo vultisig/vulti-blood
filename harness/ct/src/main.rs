@@ -1,5 +1,5 @@
 //! What the compiled primitives do with secrets, looked at while they run.
-//! The method, `paint`, `left_by` and `request` are harness-shares's
+//! The method, `paint`, `left_by` and `request` are harness/shares's
 //! (src/bin/secrets.rs); the operations are those of one port, chosen by the
 //! feature.
 //!
@@ -559,7 +559,7 @@ fn left_by(f: &mut dyn FnMut(), copy: &mut [u8]) {
 
 /// Whole copies; the longest run of its bytes, of 8 or more; and how many of
 /// its bytes can be put together from all such runs, which is what tells how
-/// bad it is (as harness-passkey counts).
+/// bad it is (as harness/passkey counts).
 fn find(hay: &[u8], needle: &[u8]) -> (usize, usize, usize) {
     let whole = hay.windows(needle.len()).filter(|w| *w == needle).count();
     let (mut longest, mut seen, mut i) = (0, vec![false; needle.len()], 0);

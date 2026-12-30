@@ -3,11 +3,11 @@
 blood/helpers/ssh_agent, built outside the repository's sources, each run
 through `ssh cases`, `chars` and a short `fuzz`. Every one must be caught, and
 `none` must pass.
-    python3 -I harness-helpers/ssh-broken.py <scratch folder> [copy ...]"""
+    python3 -I harness/helpers/ssh-broken.py <scratch folder> [copy ...]"""
 import os, shutil, subprocess, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 COPIES = {
     "none": None,
     "trim_end": ("key.blood", "while to > from && bytes[to - 1] == ' ' { to = to - 1 }", ""),

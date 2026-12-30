@@ -4,7 +4,7 @@
 
 use vb_kit::Rng;
 
-#[path = "../../harness-sites/src/gen.rs"]
+#[path = "../../sites/src/gen.rs"]
 pub mod gen;
 
 /// vulti-core's sites.rs once more, for what of it is `pub(crate)`.

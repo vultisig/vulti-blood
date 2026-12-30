@@ -1,4 +1,4 @@
-// cosign prove_holds: harness-cosign's `residue` for a C host. Test keys only; prints counts, never a secret.
+// cosign prove_holds: harness/cosign's `residue` for a C host. Test keys only; prints counts, never a secret.
 // cs share.json random.bin out.json              the operation alone
 // cs share.json random.bin needles               one line per needle: name whole longest different
 // cs share.json random.bin - time

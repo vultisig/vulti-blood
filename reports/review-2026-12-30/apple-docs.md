@@ -195,7 +195,7 @@ Spot checks were run in a clean clone with 0.0.22. Full detail per claim is in t
 7. **`reports/handoff/HANDOFF.md`** (25 Dec): "private" (`:24`; it is public); `:111` and `:114` give `group`/`rng`/`sharing`
    as "none yet" and "Done" in one table; quick, sshroot, actlog, sync are described as unstarted and have harnesses now;
    `:148` "No UI work has been started". True in it: the four briefs, the 22 packages, the fork branches.
-   `harness-xchacha` was run: 6 tests, 1,000,000 comparisons, 0 mismatches.
+   `harness/xchacha` was run: 6 tests, 1,000,000 comparisons, 0 mismatches.
 8. **Rules disagree** on downloads (`child-rules.md:10-12` and decision 59 allow; `mac/HANDOVER.md:33`, `RULES.md:5`,
    `ios/setup.md:93` forbid) and on ids (`ios/handover.md:28`: `org.vulti.blood` for all; code: `org.vulti.blood.screens`,
    `com.vulti.blood` on Android, `com.vulti.blood.preview` in `download-packages.md:30`).
@@ -228,7 +228,7 @@ copy kept).
 | 7 | Blood copied between the app shells | below | 622 |
 | 8 | `put_part`, `want`, `offer_of` three times | `blood/ui_app/core/adding`, `export`, `renaming`, `pair`, `flow` | 383 |
 | 9 | iPhone first page in UIKit beside the Mac's in Blood | `ios/ui_shell/main.m:86-203,244-375` | about 250, Objective-C |
-| 10 | Version-pin preamble | 28 `harness-*/*.sh` | 176 |
+| 10 | Version-pin preamble | 28 `harness/*/*.sh` | 176 |
 | 11 | AutoFill extension, iPhone and Mac | `ios/ext/AutoFill.m:23-50,96-131` ~ `mac/ui-shell/extensions/AutoFill.m:67-100,185-220`; `sheet_ext.blood:77-90` = `fill_ext.blood:182-196` | 162. Old |
 | 12 | Test shell boilerplate | 41 `android/ui_shell/tests/*.sh` | 157. New |
 | 13 | `workspace.sh`: the `origin.patch` block five times, pin choice five times, the `@DEPS@` heredoc twice | `blood/ui_app`, `android`, `ios`, `linux`, `windows` | about 55 |
@@ -321,7 +321,7 @@ start-up time; that no crash report is written (decision 63) by a forced trap.
 - Whether the released app behaves as the lock deferral, the `otpauth:` claim and the first page do: no reference checkout here.
 - The fork branches `vulti/apple-*-0.0.25`, `vulti/ios-paste-0.0.25`: only that the pinned commits exist and which std they need.
 - Docs: `reports/handoff/main-session.md` (1,030 lines), `reports/handoff/cloud/*`, `briefs/*` beyond path existence; kernel
-  replay of the proofs; `cargo test` beyond `harness-xchacha`; any speed or size figure.
+  replay of the proofs; `cargo test` beyond `harness/xchacha`; any speed or size figure.
 - Re-use: duplicates below 30 tokens or across languages; `reports/` and `vectors/` were left out of the scans.
 
 ## Run after this file was first written

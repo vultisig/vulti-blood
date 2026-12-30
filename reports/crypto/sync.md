@@ -60,11 +60,11 @@ own LLVM.
 | `blood/sync/reconcile.blood` | 996 | `scan`, `reconcile`, `reconcile_merging`, `reconcile_copies`, `resolve`, folds and joins |
 | `blood/sync/error.blood`, `seam.blood` | 26, 372 | errors; the C function of the tests |
 | `blood/sync/log_tests.blood`, `reconcile_tests.blood` | 124, 160 | 12 tests |
-| `harness-sync` | about 3,300 | generators, tests, `broken.py`, `core-tests`, benchmark, `tools/` |
+| `harness/sync` | about 3,300 | generators, tests, `broken.py`, `core-tests`, benchmark, `tools/` |
 
 Every function of `sync.rs` is ported, private ones too; the `Debug` forms are
 not (Blood prints none of these types). Every other file in `blood/sync` is a
-copy (`harness-sync/sync-copies.sh`, `--check` run by the build):
+copy (`harness/sync/sync-copies.sh`, `--check` run by the build):
 
 - `v_*.blood`, under `sync.vault`: `blood/vault`'s own files, and what
   `blood/vault` copies, made from the same sources by its own script, which
@@ -295,7 +295,7 @@ version reads as two; a Retire of a login retired already. One was no fault:
 ## Constant time (x86-64, `--release`)
 
 `tools/run-ct.sh`, once with Blood's own LLVM (the release default) and once
-with `BLOOD_RELEASE_CC=clang`, using harness-ct's tools unchanged.
+with `BLOOD_RELEASE_CC=clang`, using harness/ct's tools unchanged.
 
 **No function of `sync.rs`'s part has a key.** The session's keys are in
 `UnlockedVault`, which these files never look into (`grep '\.keys'` finds none).
@@ -333,7 +333,7 @@ identity, whether a tag was right, ML-KEM's and ML-DSA's rejection sampling, ML-
 the hint and the DER form of a finished signature, lengths of what is sealed.
 No other branch or address on a key was found.
 
-`harness-ct/tools/branch_budget.py sync`: all 18 functions of P-384 in this
+`harness/ct/tools/branch_budget.py sync`: all 18 functions of P-384 in this
 library are within their budget with both back ends. Not in its list, because
 they are not in the library: `point_eq`, `Scalar.sub`, `Scalar.eq` (nothing in
 a sync calls them).
@@ -531,15 +531,15 @@ message). Blood leaves none of either form: the vault overwrites its stack.
 
 ## Run it again
 
-    harness-sync/build-blood.sh
-    python3 -I harness-sync/run-tests.py                                # the first seed
-    VY_SEED=0x2025122500000002 python3 -I harness-sync/run-tests.py     # the second
+    harness/sync/build-blood.sh
+    python3 -I harness/sync/run-tests.py                                # the first seed
+    VY_SEED=0x2025122500000002 python3 -I harness/sync/run-tests.py     # the second
     VY_BLOOD_LIB_DIR=<folder>/lib CARGO_TARGET_DIR=<another> VY_SEED=0x2025122500000003 \
-        python3 -I harness-sync/run-tests.py                            # the third, on run-ct.sh's clang library
-    python3 -I harness-sync/core-tests.py
-    python3 -I harness-sync/broken.py <scratch folder>
-    harness-sync/tools/run-ct.sh llvm <folder>; harness-sync/tools/run-ct.sh clang <folder>
-    harness-sync/run-bench.sh
+        python3 -I harness/sync/run-tests.py                            # the third, on run-ct.sh's clang library
+    python3 -I harness/sync/core-tests.py
+    python3 -I harness/sync/broken.py <scratch folder>
+    harness/sync/tools/run-ct.sh llvm <folder>; harness/sync/tools/run-ct.sh clang <folder>
+    harness/sync/run-bench.sh
     (cd blood/sync && blood test && blood test --release)
 
 One case alone: `VY_FIRST=<case> VY_CASES=1` and the test's name.
@@ -571,16 +571,16 @@ was committed.
 | Path | What | State |
 |---|---|---|
 | `blood/sync/package.blood`, `.gitignore`, `AGENTS.md` | package `sync`, FFI symbols `vy_*` | written |
-| `blood/sync/*.blood` (20 files) | COPIES made by `harness-sync/sync-copies.sh`, namespace `sync.*` | `blood check` says `ok: check`; no test run |
-| `harness-sync/sync-copies.sh` | writes the copies; `--check` says which differ | run once, works |
-| `harness-sync/login_page_patch.py` | the three changes that make the `login_page` copy align-core's | run once, output read, untested |
-| `harness-sync/src`, `harness-sync/tests` | empty | not started |
+| `blood/sync/*.blood` (20 files) | COPIES made by `harness/sync/sync-copies.sh`, namespace `sync.*` | `blood check` says `ok: check`; no test run |
+| `harness/sync/sync-copies.sh` | writes the copies; `--check` says which differ | run once, works |
+| `harness/sync/login_page_patch.py` | the three changes that make the `login_page` copy align-core's | run once, output read, untested |
+| `harness/sync/src`, `harness/sync/tests` | empty | not started |
 
 Not written: `sync.blood` (the port), the vault.rs extracts, `seam.blood`, any
 Blood test, the Rust harness crate, the differential, the fleet model, the
-released-core mix, the constant-time review, speed and size. `harness-sync` is
+released-core mix, the constant-time review, speed and size. `harness/sync` is
 not yet in the `exclude` list of the root `Cargo.toml` (it must be added when
-its `Cargo.toml` is written, or the workspace glob `harness-*` picks it up).
+its `Cargo.toml` is written, or the workspace glob `harness/*` picks it up).
 
 ### The copies, and where they came from
 
@@ -683,11 +683,11 @@ harness test should be that.
   partly changed log behind.
 - Host externs: the three `Session` calls, `psl::domain_str`, the `Merge`
   callback.
-- Harness `harness-sync`: own `[workspace]`, `Cargo.lock` copied from
+- Harness `harness/sync`: own `[workspace]`, `Cargo.lock` copied from
   align-core, `vulti-core` by path to the align-core worktree, and the
   released core as `vulti-core-old = { package = "vulti-core", git = <the
   local Vulti repository>, rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }`
-  as `harness/Cargo.toml` does. Devices open the vault through a 2-of-3 DKG
+  as `harness/usage/Cargo.toml` does. Devices open the vault through a 2-of-3 DKG
   and `VaultPublic::unlock`, which both cores read as JSON (the hardening's
   scratch fleet program did this; it was outside the repository and is not
   needed: its shape is described here).
@@ -701,10 +701,10 @@ harness test should be that.
 
 ### Next steps, in order
 
-1. `harness-sync/Cargo.toml`, `build-blood.sh`, `build.rs` after
-   `harness-seal`'s; add `"harness-sync"` to the root `exclude`.
+1. `harness/sync/Cargo.toml`, `build-blood.sh`, `build.rs` after
+   `harness/seal`'s; add `"harness/sync"` to the root `exclude`.
 2. Entry JSON differential against align-core (generators in
-   `harness-merge/src/gen.rs`).
+   `harness/merge/src/gen.rs`).
 3. `blood/sync/vault.blood`: `clean_label`, `with_note_line`,
    `carry_password_history`, `seal_exact`'s rules, `marker`.
 4. `blood/sync/log.blood`: `Batch`, `VaultLog`, `Summary`, `Delta`, `Sketch`,
@@ -721,7 +721,7 @@ harness test should be that.
 
 ```
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-harness-sync/sync-copies.sh --check      # from the repository root
+harness/sync/sync-copies.sh --check      # from the repository root
 cd blood/sync && blood check             # last result: ok: check
 ```
 

@@ -5,16 +5,16 @@
 # also makes the P-256 and Ed25519 versions of the files written for P-384
 # (Blood has no array sizes as parameters).
 #
-#   harness-shares/sync-copies.sh           write the copies
-#   harness-shares/sync-copies.sh --check   say which differ, and fail
+#   harness/shares/sync-copies.sh           write the copies
+#   harness/shares/sync-copies.sh --check   say which differ, and fail
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 check=${1:-}
 bad=0
 copy() {
     # $1 source, $2 copy, then sed arguments
     src=$1; dst=blood/shares/$2; shift 2
-    { echo "// A COPY of $src (harness-shares/sync-copies.sh): edit there."
+    { echo "// A COPY of $src (harness/shares/sync-copies.sh): edit there."
       sed "$@" "$src"; } > "$dst.new"
     if [ "$check" = --check ]; then
         cmp -s "$dst.new" "$dst" || { echo "sync-copies: $dst is not a copy of $src" >&2; bad=1; }

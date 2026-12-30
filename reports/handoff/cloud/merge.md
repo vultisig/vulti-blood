@@ -70,7 +70,7 @@ The third review's two patches, in scratch trees on merge-3 and on `dd7f64f0`. T
 sh $W/scripts/build-bindings.sh && git -C $W diff --exit-code -- bindings
 
 # 2. The typechecks: this Swift has never been compiled together.
-cd vulti-blood/harness-agent-tools/suites
+cd vulti-blood/harness/agent-tools/suites
 bash core.sh $W /tmp/core
 VB_IOS=... bash apple.sh $W /tmp/ap-off off
 VB_IOS=... bash apple.sh $W /tmp/ap-on on
@@ -171,7 +171,7 @@ The third review's `core-00e9cef.patch` and `desktop-00e9cef.patch`, in scratch 
 sh $W/scripts/build-bindings.sh && git -C $W diff --exit-code -- bindings
 
 # 2. The typechecks: this Swift has never been compiled together.
-cd vulti-blood/harness-agent-tools/suites
+cd vulti-blood/harness/agent-tools/suites
 bash core.sh $W /tmp/core
 VB_IOS=... bash apple.sh $W /tmp/ap-off off
 VB_IOS=... bash apple.sh $W /tmp/ap-on on
@@ -332,7 +332,7 @@ a name the agent gave, a page asking while armed again (0 of 1,500 lost, on and 
 
 - Anything of Apple's; `stack_wipe.rs` (4 tests, arm64 only); tailcat, iroh and `netlab` (libtailcat was not built); the apps, the extension in a browser, a device or emulator; Windows.
 - Android's unit tests used `onnx-stub.sh`'s stand-in and left out `checkNativeLibs`.
-- The differential harnesses (`harness-agent-tools`, `harness-rules`), the fuzz and model runs, and checks taken out, on the merge.
+- The differential harnesses (`harness/agent-tools`, `harness/rules`), the fuzz and model runs, and checks taken out, on the merge.
 - Not merged, as not in the task: `vulti-wip/harden-iroh-split`, `align-agent-round3`, the deletion branches.
 
 ## Needs a Mac
@@ -344,7 +344,7 @@ a name the agent gave, a page asking while armed again (0 of 1,500 lost, on and 
 sh $W/scripts/build-bindings.sh && git -C $W diff --exit-code -- bindings
 
 # 2. The typechecks first: this Swift has never been compiled together, much of it not at all.
-cd vulti-blood/harness-agent-tools/suites
+cd vulti-blood/harness/agent-tools/suites
 bash core.sh $W /tmp/core
 VB_IOS=... bash apple.sh $W /tmp/ap-off off
 VB_IOS=... bash apple.sh $W /tmp/ap-on on

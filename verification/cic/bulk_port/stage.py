@@ -42,7 +42,7 @@ fn packed(word: u64, x: u8) -> u64 {{
 # Bind both model inputs to the reviewed sources and executable bit-vector file.
 pin = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8"
 rust = Path(os.environ.get("VULTI_RUST") or sys.exit("Set VULTI_RUST to a clone of github.com/vultisig/vulti that holds 3f6bfc16"))
-if f'rev = "{pin}"' not in (root / "harness-totp/Cargo.toml").read_text():
+if f'rev = "{pin}"' not in (root / "harness/totp/Cargo.toml").read_text():
     raise ValueError("Unexpected TOTP reference revision")
 text = subprocess.check_output(
     ["git", "-C", rust, "show", f"{pin}:crates/vulti-core/src/totp.rs"], text=True)

@@ -2,7 +2,7 @@
 """Fails if one side of a handshake leaves a secret in the memory of the Blood
 side (`secrets residue`, whose controls must find what they plant).
 
-    python3 -I harness-pairing/tools/residue.py <the secrets program>"""
+    python3 -I harness/pairing/tools/residue.py <the secrets program>"""
 import re, subprocess, sys
 said = subprocess.run([sys.argv[1], "residue"], capture_output=True, text=True, check=True).stdout
 parts = dict(re.findall(r"^(\w+, \w+):(.*(?:\n    .*)*)", said, re.M))

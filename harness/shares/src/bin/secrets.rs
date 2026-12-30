@@ -1,5 +1,5 @@
 //! What the compiled code does with secrets, looked at while it runs: the
-//! seal harness's check (harness-seal/src/bin/secrets.rs) on these modules.
+//! seal harness's check (harness/seal/src/bin/secrets.rs) on these modules.
 //!
 //!   secrets taint <blood|rust> <operation>-<curve> <n>   under valgrind (tools/taint.py)
 //!       The secret inputs are marked "undefined" for memcheck, which then
@@ -14,7 +14,7 @@
 use std::hint::black_box;
 use vsh_shares::*;
 
-#[path = "../../../harness-ct/heap.rs"]
+#[path = "../../../ct/heap.rs"]
 mod heap;
 
 const M: [u8; 3] = [1, 2, 3];

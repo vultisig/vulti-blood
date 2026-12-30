@@ -1,8 +1,8 @@
 //! Speed of the two sides on the same work, one thread.
 //!
-//!     harness-vault/build-blood.sh bench
-//!     cd harness-vault
-//!     VV_BLOOD_LIB_DIR=$PWD/../target/m-vault/blood-bench \\
+//!     harness/vault/build-blood.sh bench
+//!     cd harness/vault
+//!     VV_BLOOD_LIB_DIR=$PWD/../../target/m-vault/blood-bench \\
 //!         cargo run --offline --release --bin bench --features bench [part of a name]...
 //!
 //! The library is one of its own (bench/seam_bench.blood in the package makes

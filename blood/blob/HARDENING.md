@@ -1,7 +1,7 @@
 # Hardening of `blob`
 
 Fixed first in the Rust, on Vulti's branch `harden-small3` (from 336499a, last
-commit `11be36880d641294fcc551c5f0a9710c4d901ddf`, which `harness-blob` is
+commit `11be36880d641294fcc551c5f0a9710c4d901ddf`, which `harness/blob` is
 pinned to). Each test failed before its commit.
 
 | # | What was wrong | Showed it | Rule now | Commit | Test |

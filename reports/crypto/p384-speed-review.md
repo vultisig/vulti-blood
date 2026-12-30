@@ -29,11 +29,11 @@ full for every digit. One remark on fragility and one piece offered, below.
 | `fsqrt`, `root_power` | yes | 3, 3, 3, 3: fixed loops | none | good |
 | `encode` | the branches | 5 each | 1: the identity is refused | accepted |
 | `sign_prehash` | the branches | 12, 12, 14, 14 | 5: is the nonce candidate usable, is r or s zero | accepted |
-| `Scalar.eq`, `mneg` | yes | 0, 0, 0, 0 | not run by `harness-ct` | good by reading alone |
+| `Scalar.eq`, `mneg` | yes | 0, 0, 0, 0 | not run by `harness/ct` | good by reading alone |
 
 No division instruction in any function of the port, in any build. The
 places on a secret are the same in the four builds, 19 each with those of the
-seam (`harness-ct/accepted/p384.txt`).
+seam (`harness/ct/accepted/p384.txt`).
 
 **e9f45fc** writes `wide_mul` out as one body. Read limb by limb: the six rows
 are those of `row`, each added one limb higher than the one before, every
@@ -167,7 +167,7 @@ word, not only that of the folder's owner.
 
 Its two masks (`zeta` below zero, g odd) are made of secrets and not hidden
 from the optimiser, as the last sign is. No build makes a branch of them
-today; blood/p256 hides both. The owner of the folder may want the same; `harness-ct/check.sh p384 <dir>` and
+today; blood/p256 hides both. The owner of the folder may want the same; `harness/ct/check.sh p384 <dir>` and
 `branch_budget.py` fail if a branch appears.
 
 ## Offered: signed windows for k P
@@ -187,7 +187,7 @@ Rust, three passes with the machine to itself, main and the patch:
 
 Blood tests 30 of 30 with one added (k P against bit-by-bit multiplication for
 476 scalars at the edges of digits and limbs, and for the identity);
-`harness-ct/check.sh`: the same 76 places in four builds, all accepted.
+`harness/ct/check.sh`: the same 76 places in four builds, all accepted.
 The differential against Rust: 4,018,230 comparisons, 0 mismatches, 16 of 16
 tests (all this on 030956a with the patch; it applies to e9f45fc unchanged). Not
 run on it: the broken copies. The patch is the other session's to take
@@ -195,5 +195,5 @@ or refuse; blood/p384 is under Rust's time without it.
 
 ## How to rerun
 
-    harness-ct/check.sh p384 <work dir>
-    harness-ct/run.sh p384 <output dir> [library dir]
+    harness/ct/check.sh p384 <work dir>
+    harness/ct/run.sh p384 <output dir> [library dir]

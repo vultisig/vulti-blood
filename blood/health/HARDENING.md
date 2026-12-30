@@ -43,7 +43,7 @@ quarter of all pairs of words before `4!` (1,047,552), 2,867 came out weak
 
 Until 2026-12-24 `std.json.Doc` read the entries here. It unescapes a text into
 a buffer it frees unwiped, so a password with an escape stayed in memory: 106
-of 130 calls in `harness-health/tests/escaped.rs` left one. The entries are now
+of 130 calls in `harness/health/tests/escaped.rs` left one. The entries are now
 read with `sjson.blood`, which keeps no text: none is left, on the stack
 neither. `usage.blood` still uses `Doc`: it reads times and counts, no secret.
 

@@ -4,10 +4,10 @@ use std::path::PathBuf;
 
 fn main() {
     let dir = std::env::var("VCO_BLOOD_LIB_DIR").map(PathBuf::from).unwrap_or_else(|_| {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/m-cosign/blood")
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/m-cosign/blood")
     });
     let lib = dir.join("libvco_cosign.a");
-    assert!(lib.exists(), "{} is missing: run harness-cosign/build-blood.sh first", lib.display());
+    assert!(lib.exists(), "{} is missing: run harness/cosign/build-blood.sh first", lib.display());
     println!("cargo:rustc-link-search=native={}", dir.display());
     println!("cargo:rustc-link-lib=static=vco_cosign");
     println!("cargo:rerun-if-changed={}", lib.display());

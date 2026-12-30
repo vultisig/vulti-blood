@@ -1,5 +1,5 @@
 // EXPERIMENT, not shipped: kept.blood as C functions, for the differential
-// harness (../../harness-seal, tests/kept.rs) and nothing else. In the
+// harness (../../harness/seal, tests/kept.rs) and nothing else. In the
 // namespace of seam.blood, whose layers (`Given`, `HostKey`), codes and
 // conventions these use.
 namespace seal.seam

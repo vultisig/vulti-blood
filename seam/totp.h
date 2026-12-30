@@ -1,7 +1,7 @@
 /* The seam for vulti-core's `totp` module.
  *
  * Both sides export exactly these symbols: the Rust reference
- * (harness-totp/src/seam_c.rs) and the Blood port (blood/totp). Buffers
+ * (harness/totp/src/seam_c.rs) and the Blood port (blood/totp). Buffers
  * are the caller's; nothing is allocated across the boundary and no
  * pointer is kept after a call returns. Inputs hold one-time-code
  * secrets: neither side prints or logs them, and what a call allocates is

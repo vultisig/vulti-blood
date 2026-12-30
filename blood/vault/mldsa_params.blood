@@ -1,4 +1,4 @@
-// A COPY of blood/mldsa/params.blood (harness-vault/sync-copies.sh): edit the source.
+// A COPY of blood/mldsa/params.blood (harness/vault/sync-copies.sh): edit the source.
 // ML-DSA (FIPS 204) parameters. EXPERIMENT: not reviewed, not for production.
 //
 // The parameter set is chosen here and nowhere else. ML-DSA-65 is what

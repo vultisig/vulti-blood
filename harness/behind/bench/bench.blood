@@ -1,5 +1,5 @@
 // The operations of `behind` in loops of their own, on inputs read once, for
-// harness-behind's bin/behind-speed.rs. scripts/bench-lib.sh puts it beside a
+// harness/behind's bin/behind-speed.rs. scripts/bench-lib.sh puts it beside a
 // copy of the package. In the seam's namespace for its readers.
 namespace behind.seam
 

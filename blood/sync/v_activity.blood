@@ -1,4 +1,4 @@
-// A COPY of blood/merge/activity.blood (harness-sync/sync-copies.sh): edit the source.
+// A COPY of blood/merge/activity.blood (harness/sync/sync-copies.sh): edit the source.
 // From vulti-core's activity.rs: whether an entry is an activity record,
 // told by its id alone.
 namespace sync.vault.activity

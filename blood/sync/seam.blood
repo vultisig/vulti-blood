@@ -1,5 +1,5 @@
 // EXPERIMENT, not shipped: this package as one C function, for the
-// differential harness (../../harness-sync) and nothing else.
+// differential harness (../../harness/sync) and nothing else.
 //
 // `vy_call` gives the count of bytes it wrote into `out`, never 0; a trap
 // gives 0, and the harness reads blood_last_trap_code() after every call. What

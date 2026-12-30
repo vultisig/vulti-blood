@@ -11,9 +11,9 @@
 #
 # The test-mode package is assembled under target/, so no source of it lies
 # in blood/keys where a build could pick it up. Blood must be installed
-# already (../BLOOD_VERSION).
+# already (../../BLOOD_VERSION).
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 PATH="$PATH:$HOME/.blood/bin"
 export PATH BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else the installed one; the hash tells the fork from upstream's
@@ -24,7 +24,7 @@ have=$(blood --version | sed 's/(#[0-9a-f]*, /(/')
     "blood ${VB_BLOOD:-none} "*) ;;
     *) echo "this is '$have', pinned is '$want': VB_BLOOD=<version> to build with it" >&2; exit 1 ;;
 esac
-harness-keys/sync-xchacha.sh --check
+harness/keys/sync-xchacha.sh --check
 root=$(pwd)
 out=$root/target/m-keys/blood
 mkdir -p "$out/dylib" "$root/target/m-keys/blood-test"
@@ -37,7 +37,7 @@ pkg=$root/target/m-keys/pkg-testmode
 mkdir -p "$pkg"
 for f in keys rng xchacha pbkdf2 seam; do cp "blood/keys/$f.blood" "$pkg/$f.blood"; done
 cp blood/keys/stream_tests.blood "$pkg/stream.blood"
-cp harness-keys/testmode/testseam.blood harness-keys/testmode/package.blood "$pkg/"
+cp harness/keys/testmode/testseam.blood harness/keys/testmode/package.blood "$pkg/"
 cd "$pkg"
 blood build keys --release --emit staticlib --emit-header "$root/target/m-keys/blood-test/vkt.h" -o "$root/target/m-keys/blood-test/libvk_keys_test.a"
 ls -l "$out" "$out/dylib" "$root/target/m-keys/blood-test"

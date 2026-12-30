@@ -2,7 +2,7 @@
 
 2026-12-26, Linux x86-64. An experiment; no cryptographer has reviewed it. Blood 0.0.22 and 0.0.23 (upstream's own binary), each with the built-in back end and with clang: four rounds.
 
-Ten of these twelve programs looked at the stack only, so nobody had searched the heap of their ports. `harness-ct/heap.rs` does: with `VC_HEAP=1` and glibc's settings named there, all that Rust allocates lies in one region, and what stands in every other nameless one
+Ten of these twelve programs looked at the stack only, so nobody had searched the heap of their ports. `harness/ct/heap.rs` does: with `VC_HEAP=1` and glibc's settings named there, all that Rust allocates lies in one region, and what stands in every other nameless one
 is searched for the program's own secrets, in runs of 8 bytes or more. Each run first plants a secret and finds it. `pairing` and `passkey` always searched the whole memory of a child process.
 
 | Port | Heap searched before | Heap now, all four rounds |

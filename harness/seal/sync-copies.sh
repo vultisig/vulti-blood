@@ -3,15 +3,15 @@
 # a namespace of its own (Blood takes no path out of a package): edit the
 # sources there, then run this.
 #
-#   harness-seal/sync-copies.sh           write the copies
-#   harness-seal/sync-copies.sh --check   say which differ, and fail
+#   harness/seal/sync-copies.sh           write the copies
+#   harness/seal/sync-copies.sh --check   say which differ, and fail
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 bad=0
 copy() {
     # $1 source, $2 copy, $3 its namespace there, $4 its namespace here
     {
-        echo "// A COPY of $1 (harness-seal/sync-copies.sh): edit there."
+        echo "// A COPY of $1 (harness/seal/sync-copies.sh): edit there."
         sed "s/^namespace $3\$/namespace $4/" "$1"
     } > "$2.new"
     if [ "${5:-}" = --check ]; then

@@ -2,7 +2,7 @@
 """Shows the harness can fail: builds copies of blood/sync with one deliberate
 fault each, outside the repo, and runs the test that should catch it.
 
-    python3 -I harness-sync/broken.py <scratch folder> [name...]
+    python3 -I harness/sync/broken.py <scratch folder> [name...]
 
 Runs the tests at 5% of their counts (VY_PERCENT), four copies at a time
 (VY_JOBS). The tests are linked with each copy's library, so nothing of one
@@ -17,7 +17,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(HERE)
+REPO = os.path.dirname(os.path.dirname(HERE))
 # name: file, what is there, what is put there, the test
 FAULTS = {
     # v_entry.blood: a copy whose short secret texts lie in it, so that a move leaves them behind
@@ -196,8 +196,8 @@ def main():
     shutil.rmtree(os.path.join(scratch, 'harness'), ignore_errors=True)
     shutil.copytree(HERE, os.path.join(scratch, 'harness'), ignore=shutil.ignore_patterns('core-tests', 'results', 'target'))
     # What src/bin/secrets.rs takes from beside it.
-    os.makedirs(os.path.join(scratch, 'harness-ct'), exist_ok=True)
-    shutil.copy(os.path.join(REPO, 'harness-ct/heap.rs'), os.path.join(scratch, 'harness-ct'))
+    os.makedirs(os.path.join(scratch, 'harness/ct'), exist_ok=True)
+    shutil.copy(os.path.join(REPO, 'harness/ct/heap.rs'), os.path.join(scratch, 'harness/ct'))
     shutil.rmtree(os.path.join(scratch, 'sync'), ignore_errors=True)
     shutil.copytree(os.path.join(REPO, 'blood/sync'), os.path.join(scratch, 'sync'), ignore=shutil.ignore_patterns('.blood'))
     # Each lane starts from what run-tests.py built, not from nothing.

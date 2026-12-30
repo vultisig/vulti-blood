@@ -3,7 +3,7 @@
 share and the random bytes marked undefined, and lists each place in Blood code
 where a branch or an address depended on them.
 
-    python3 -I harness-sshroot/tools/taint.py <stackscan binary>"""
+    python3 -I harness/sshroot/tools/taint.py <stackscan binary>"""
 import re
 import subprocess
 import sys

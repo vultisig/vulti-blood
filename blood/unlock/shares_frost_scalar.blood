@@ -1,5 +1,5 @@
-// A COPY of blood/shares/frost_scalar.blood (harness-unlock/sync-copies.sh): edit there.
-// A COPY of blood/frost/scalar.blood (harness-shares/sync-copies.sh): edit there.
+// A COPY of blood/shares/frost_scalar.blood (harness/unlock/sync-copies.sh): edit there.
+// A COPY of blood/frost/scalar.blood (harness/shares/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped (reports/crypto/frost.md).
 //
 // Integers mod l = 2^252 + 27742317777372353535851937790883648493, the order

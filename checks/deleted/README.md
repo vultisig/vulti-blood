@@ -10,4 +10,4 @@ harness against the Rust on the rest. A check whose deletion no test notices is 
 * A check that survives is not always a gap: many are made twice, or cannot be reached. The list with the reason for each is in
   `reports/review-2026-12-30/core.md`.
 
-`harness-mldsa/guards.sh` is the other way round: the rounding functions stop outside their domain, and every test must pass.
+`harness/mldsa/guards.sh` is the other way round: the rounding functions stop outside their domain, and every test must pass.

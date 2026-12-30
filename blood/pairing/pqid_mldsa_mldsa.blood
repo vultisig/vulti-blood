@@ -1,4 +1,4 @@
-// A COPY of blood/mldsa/mldsa.blood (harness-pairing/sync-copies.sh): edit there.
+// A COPY of blood/mldsa/mldsa.blood (harness/pairing/sync-copies.sh): edit there.
 // ML-DSA (FIPS 204 sections 5 and 6): key generation, signing, verification.
 // EXPERIMENT: not reviewed, not for production.
 //

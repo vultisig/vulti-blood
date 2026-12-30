@@ -1,7 +1,7 @@
 /* The seam for vulti-core's `usage` module.
  *
  * Both sides export exactly these symbols: the Rust reference
- * (harness/src/seam_c.rs) and the Blood port (blood/usage/seam.blood).
+ * (harness/usage/src/seam_c.rs) and the Blood port (blood/usage/seam.blood).
  * Everything crosses in caller-owned buffers; nothing is allocated across
  * the boundary and no pointer is kept after a call returns.
  *
@@ -19,7 +19,7 @@
  *   VB_NONE       no result (invalid input, or nothing to report)
  *   VB_TOO_SMALL  `out_cap` is too small; nothing was written
  *
- * Rules both sides keep (harness/tests):
+ * Rules both sides keep (harness/usage/tests):
  *   - A null pointer with length 0 is an empty input. A null pointer
  *     with any other length is the caller's error: the Rust reference
  *     returns VB_NONE, a Blood library traps (see below).

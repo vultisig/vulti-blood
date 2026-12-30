@@ -1,5 +1,5 @@
 // The server's instructions and its tools, word for word as AgentMcp.kt has
-// them: written by `agent words` (harness-helpers) from its replies.
+// them: written by `agent words` (harness/helpers) from its replies.
 namespace agent
 
 const VERSIONS: [str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"]

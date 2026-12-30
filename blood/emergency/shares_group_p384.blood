@@ -1,8 +1,8 @@
-// A COPY of blood/shares/group_p384.blood (harness-emergency/sync-copies.sh): edit there.
+// A COPY of blood/shares/group_p384.blood (harness/emergency/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped (reports/crypto/group.md).
 //
 // group.rs's `VaultCurve` for P-384, the curve of the vault's threshold key.
-// THE SOURCE for P-256 too: harness-shares/sync-copies.sh makes
+// THE SOURCE for P-256 too: harness/shares/sync-copies.sh makes
 // group_p256.blood of it (six limbs to four, SHA-384 to SHA-256). Ed25519 is
 // group_ed.blood, by hand, with the same names.
 //

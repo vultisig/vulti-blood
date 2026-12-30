@@ -1,7 +1,7 @@
 // The seam (../../seam/idscan.h): the three operations of `idscan` as C
 // functions, framed bytes in the caller's buffers. The glue between the
 // port (idscan.blood) and whatever calls it; the Rust side's twin is
-// harness-idscan/src/lib.rs.
+// harness/idscan/src/lib.rs.
 namespace idscan.seam
 
 const NONE: i32 = -1

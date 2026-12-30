@@ -1,9 +1,9 @@
-//! What the compiled pq_identity port does with its secrets: harness-ct's
+//! What the compiled pq_identity port does with its secrets: harness/ct's
 //! program (src/main.rs there, whose text this mostly is) for this package.
-//! Not a feature of harness-ct, whose lock would then need all of the core.
+//! Not a feature of harness/ct, whose lock would then need all of the core.
 //!
 //!   secrets list
-//!   secrets taint|plain <blood|rust> <operation>   under valgrind (harness-ct/tools/taint.py)
+//!   secrets taint|plain <blood|rust> <operation>   under valgrind (harness/ct/tools/taint.py)
 //!   secrets residue
 //!
 //! Prints names, counts and offsets, never a secret.
@@ -11,7 +11,7 @@
 use std::hint::black_box;
 use std::ops::Range;
 
-#[path = "../../../harness-ct/heap.rs"]
+#[path = "../../../ct/heap.rs"]
 mod heap;
 
 type Bufs = [Vec<u8>];
@@ -166,7 +166,7 @@ fn left_by(f: &mut dyn FnMut(), copy: &mut [u8]) {
 
 /// Whole copies; the longest run of its bytes, of 8 or more; and how many of
 /// its bytes can be put together from all such runs, which is what tells how
-/// bad it is (as harness-passkey counts).
+/// bad it is (as harness/passkey counts).
 fn find(hay: &[u8], needle: &[u8]) -> (usize, usize, usize) {
     let whole = hay.windows(needle.len()).filter(|w| *w == needle).count();
     let (mut longest, mut seen, mut i) = (0, vec![false; needle.len()], 0);

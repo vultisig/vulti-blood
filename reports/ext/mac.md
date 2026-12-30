@@ -43,7 +43,7 @@ loads a library only into a program of the same team. Send the linker's words if
 | 1 | sizes: `find OUT/*.app -type f -exec stat -f '%z %N' {} + \| sort -rn` | the whole, the library, both `.appex`, both helpers |
 | 2 | the same app the plain way (`bundle.sh --exe <blood build app.main>`): its start to the first frame, five times each, at a load under 2 | both medians. **If the library's start is slower by more than 10 ms the plain way stays** |
 | 3 | `otool -L` of `VultiAutoFill`; `codesign --verify --deep --strict` | the library by `@rpath`, no Swift library of ours; whole |
-| 4 | `harness-helpers/build.sh OUT2 relays`, then `mcp pending`, `mcp twice`, `mcp late`, `mcp update 50 1`, `host sizes`, `host sessions 300 1`, `mcp sessions 300 1` | mismatches: 0 each. The helpers changed (`helpers.patch`) and the Swift ones cannot be built on Linux |
+| 4 | `harness/helpers/build.sh OUT2 relays`, then `mcp pending`, `mcp twice`, `mcp late`, `mcp update 50 1`, `host sizes`, `host sessions 300 1`, `mcp sessions 300 1` | mismatches: 0 each. The helpers changed (`helpers.patch`) and the Swift ones cannot be built on Linux |
 | 5 | `mac/ui-shell/helpers-check.py` as before | the same as before |
 | 6 | `ls` of `~/Library/Group Containers/243DQ8379V.org.vulti.blood.screens.shared` while the app runs | `safari.sock` is there, mode 0600; a script that connects to it gets nothing |
 

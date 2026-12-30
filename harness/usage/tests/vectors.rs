@@ -12,7 +12,7 @@ use vb_harness::usage::{frame, RustRef, Usage};
 
 /// (case number, the case, its golden answer).
 fn cases() -> Vec<(usize, Case, Option<Vec<u8>>)> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../vectors/usage.jsonl");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/usage.jsonl");
     let text = std::fs::read_to_string(path).expect("vectors/usage.jsonl is there");
     text.lines()
         .enumerate()

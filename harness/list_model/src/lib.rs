@@ -4,7 +4,7 @@
 //!
 //! `model`, `gen` and `nasty` make the vaults and asks. Before the core had the
 //! list the references were the apps' own Kotlin and Swift, run as programs
-//! (`refs`), and `rule` was the behaviour the port was held to: harness-list-rust
+//! (`refs`), and `rule` was the behaviour the port was held to: harness/list-rust
 //! compares the apps with the core by them, and by `compare`. Of `rule` the
 //! port still answers to the Recent record, which the core has no part in.
 

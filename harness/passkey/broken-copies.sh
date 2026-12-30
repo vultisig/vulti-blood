@@ -2,9 +2,9 @@
 # Shows that the harness can fail: builds copies of blood/passkey that are
 # each broken in one place, outside the repo, and runs the differential tests
 # on each at VPK_PERCENT (10 unless given). Every line must end in CAUGHT.
-#     harness-passkey/broken-copies.sh <an empty folder>
+#     harness/passkey/broken-copies.sh <an empty folder>
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 repo=$(pwd)
 work=${1:?a folder for the copies}
 mkdir -p "$work"
@@ -16,7 +16,7 @@ missed=0
 # (scrub/build.sh's, reports/crypto/passkey-scrub.md).
 from=${BROKEN_FROM:-blood/passkey}
 build() {
-    if [ -z "${BLOOD_DEV:-}" ]; then VPK_SRC=$work/$1 VPK_OUT=$work/$1.out harness-passkey/build-blood.sh; return; fi
+    if [ -z "${BLOOD_DEV:-}" ]; then VPK_SRC=$work/$1 VPK_OUT=$work/$1.out harness/passkey/build-blood.sh; return; fi
     mkdir -p "$work/$1.out"
     (cd "$work/$1" && "$BLOOD_DEV" build passkey --release --emit staticlib -o "$work/$1.out/libvpk_passkey.a")
 }
@@ -32,7 +32,7 @@ assert s.count(old) == 1, (path, old, s.count(old))
 open(path, 'w').write(s.replace(old, new))
 P
     build "$1" > "$work/$1.build" 2>&1 || { tail "$work/$1.build"; echo "$1: does not build"; exit 1; }
-    (cd "$repo/harness-passkey" && VPK_BLOOD_LIB_DIR=$work/$1.out cargo test --offline --release --test differential -- --nocapture) > "$work/$1.txt" 2>&1 || true
+    (cd "$repo/harness/passkey" && VPK_BLOOD_LIB_DIR=$work/$1.out cargo test --offline --release --test differential -- --nocapture) > "$work/$1.txt" 2>&1 || true
     [ "$(grep -c 'comparisons,' "$work/$1.txt")" = 8 ] || { echo "$1: not all tests ran"; exit 1; }
     by=$(sed -nE 's/^([a-z ]+): [0-9]+ cases.* ([0-9]+) comparisons.* ([1-9][0-9]*) mismatches$/\1 \3 of \2;/p' "$work/$1.txt" | tr '\n' ' ')
     [ -n "$by" ] && echo "$1: $by CAUGHT" || { echo "$1: NOT CAUGHT"; missed=1; }

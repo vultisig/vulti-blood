@@ -1,6 +1,6 @@
 #!/bin/sh
 # Speed of what a module over the seam does in under a microsecond, beside the
-# Rust: looped inside a library of its own, harness-<module>/bench/bench.blood
+# Rust: looped inside a library of its own, harness/<module>/bench/bench.blood
 # beside a copy of the package. VB_BACK_END=builtin: Blood's own LLVM, not clang.
 #   crypto-seam/bench-small.sh <module> <scratch folder>
 set -eu
@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 PATH="$HOME/.blood/bin:$PATH"; export PATH
 m=$1; mkdir -p "$2/$m"; out=$(cd "$2" && pwd)
 rm -f "$out/$m"/*.blood
-cp -R "blood/$m/." "harness-$m/bench/bench.blood" "$out/$m/"
+cp -R "blood/$m/." "harness/$m/bench/bench.blood" "$out/$m/"
 sed -i.old 's/symbols: \[/symbols: ["vbb_*", /' "$out/$m/package.blood"; rm "$out/$m/package.blood.old"
 ext=so; [ "$(uname -s)" != Darwin ] || ext=dylib
 if [ "${VB_BACK_END:-clang}" = builtin ]; then

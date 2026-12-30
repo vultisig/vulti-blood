@@ -1,5 +1,5 @@
 // EXPERIMENT, not shipped: this package as one C function, for the
-// differential harness (../../harness-actlog) and nothing else.
+// differential harness (../../harness/actlog) and nothing else.
 //
 // `va_call` gives the count of bytes it wrote into `out`, never 0, or a code
 // below zero. A trap gives 0: the harness reads blood_last_trap_code() after

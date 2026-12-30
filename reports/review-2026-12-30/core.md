@@ -23,10 +23,10 @@
 | The library against the Rust, all 24 parts (the 25th list, `threads`, has no cases), two seeds, both back ends | **7,120,312 cases, 0 wrong**, 0 traps |
 | The new suffix table against the old one: every rule, each with labels before it, letters cut, added and changed, capitals, and 200,000 made-up texts, through `normalizeHost`, `siteOfLogin`, `siteLabels` | **693,298 names, three calls each, the same bytes** |
 | `table.py` over `list.blood`, which did not change | `table.blood` byte for byte |
-| `harness-pairing`, with the counters set near their end (20,000 cases) | 10 tests, all pass |
+| `harness/pairing`, with the counters set near their end (20,000 cases) | 10 tests, all pass |
 | Broken copies: `seal` (2), `open` (1), the new suffix table (2 made for this) | 5 of 5 caught |
 | `residue.sh`: the memory searched after each kind of call, and the search over all 335 calls with freed blocks held | nothing left that is not allowed |
-| Every `harness-*/sync-copies.sh --check` | clean |
+| Every `harness/*/sync-copies.sh --check` | clean |
 | Files that `gather.py --app` takes for one another | the same code but for the namespace; it leaves out only a file whose code is equal, and the library is not built so |
 
 **Red now and green before: nothing.** The one test changed (`blood/psl/psl_tests.blood:27`) follows the table's new form and still asks for all 10,502 names. None was deleted, skipped or weakened in the area.
@@ -86,7 +86,7 @@ On `vulti-wip/review-core`, compiler 0.0.22, Linux x86-64. Finding 2 is settled 
 
 The caller sees the same in both: `Malformed`, the counter where it was, the same again on each later call. No ciphertext under that number ever leaves. **The earlier refusal is the safer order:** in the other, each further call encrypts another plaintext under the one nonce, and only the drop of the result keeps the two apart. It needs 2^64 messages in one session. The port does what the Rust does, by the owner's word; to change it, change both.
 
-`blood/pairing/pairing.blood` is byte for byte that of 7ce496e4; `harness-pairing` 10 of 10, counters at their end among them. What stated the other order, for the verification session to reword: `README.md:42`, `verification/README.md:37`, `verification/cic/history` (`README.md:23,37`, `stage.py`), `verification/cic/pair_port` (`README.md:17`, `blood.json`, `projections.blood`), the hashes in `inputs.json`. `exhaustion_tests.blood` passes in both orders.
+`blood/pairing/pairing.blood` is byte for byte that of 7ce496e4; `harness/pairing` 10 of 10, counters at their end among them. What stated the other order, for the verification session to reword: `README.md:42`, `verification/README.md:37`, `verification/cic/history` (`README.md:23,37`, `stage.py`), `verification/cic/pair_port` (`README.md:17`, `blood.json`, `projections.blood`), the hashes in `inputs.json`. `exhaustion_tests.blood` passes in both orders.
 
 ## Would a test miss a deleted check?
 
@@ -124,13 +124,13 @@ The proofs of `power2round`, `decompose`, `use_hint` and `check_ek` leave out in
 | `use_hint` | hint 0 or 1 | the only writer of the hint sets 1, or clears | the same, both hints |
 | `check_ek` | all | compares each coefficient with q; libcrux decodes, reduces and encodes again: the same for all 4,096 values | every value at every one of 768 places, 3,148,032 keys, both of libcrux's back ends |
 
-Against the Rust, 0 differences: 100,000 verifications with keys and signatures of any bytes (3,322 accepted, 16,605 malformed hints, 6,340 beyond the z bound, 73,733 mismatches), 20,000 signatures by signing keys of any bytes (s1, s2 outside eta, any t0: the same bytes), ML-KEM as before with 100,000 malformed encapsulation keys, 100,000 damaged ciphertexts and 10,000 random decapsulation keys. `harness-mldsa/guards.sh` runs all of ML-DSA's tests on a copy that stops when one of the three is called outside its domain: 16 of 16 pass; four copies that do leave it are caught.
+Against the Rust, 0 differences: 100,000 verifications with keys and signatures of any bytes (3,322 accepted, 16,605 malformed hints, 6,340 beyond the z bound, 73,733 mismatches), 20,000 signatures by signing keys of any bytes (s1, s2 outside eta, any t0: the same bytes), ML-KEM as before with 100,000 malformed encapsulation keys, 100,000 damaged ciphertexts and 10,000 random decapsulation keys. `harness/mldsa/guards.sh` runs all of ML-DSA's tests on a copy that stops when one of the three is called outside its domain: 16 of 16 pass; four copies that do leave it are caught.
 
 ## Swallowed errors
 
 Eleven calls of PBKDF2 and HKDF had `catch { _ => {} }`: two in `blood/emergency`, one in `xchacha.blood` and its eight copies. The Rust has `expect` for HKDF, and its PBKDF2 has no error. **None can fail:** 32 bytes is within both limits, and the count is 1 to 2^24. Had one failed, the key would have been zeros. All stop now. `mac/blood-ffi/keys_stop.sh` puts a failing call in each place: before, 11 of 11 went on; now 11 of 11 stop. `mac/blood-ffi/parts_c384.blood:8` has the same form for a public point that is always valid; left.
 
-The library with these changes and decision 69 (b5f57927): 24 parts, two seeds, both back ends, **7,120,312 cases, 0 wrong**; `residue.sh` clean; `harness-xchacha` 6 of 6, `harness-emergency` 9 of 9; 6,205,240 bytes, as before. Speed not measured again.
+The library with these changes and decision 69 (b5f57927): 24 parts, two seeds, both back ends, **7,120,312 cases, 0 wrong**; `residue.sh` clean; `harness/xchacha` 6 of 6, `harness/emergency` 9 of 9; 6,205,240 bytes, as before. Speed not measured again.
 
 ## std.crypto by itself
 

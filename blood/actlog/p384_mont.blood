@@ -1,4 +1,4 @@
-// A COPY of blood/p384/mont.blood (harness-actlog/sync-copies.sh): edit the source.
+// A COPY of blood/p384/mont.blood (harness/actlog/sync-copies.sh): edit the source.
 // EXPERIMENT, not shipped (reports/crypto/p384.md). Copied from
 // blood/p256/mont.blood of commit 3cac255 (limbs 4 to 6, bytes 32 to 48,
 // SHA-256 to SHA-384) so that the two can be made one: see the report.

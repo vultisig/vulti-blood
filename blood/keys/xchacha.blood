@@ -1,4 +1,4 @@
-// A COPY of blood/xchacha/xchacha.blood (harness-keys/sync-xchacha.sh): edit there.
+// A COPY of blood/xchacha/xchacha.blood (harness/keys/sync-xchacha.sh): edit there.
 //
 // XChaCha20-Poly1305 (draft-irtf-cfrg-xchacha-03) and HKDF-SHA256 in the
 // shapes Vulti's core uses them:

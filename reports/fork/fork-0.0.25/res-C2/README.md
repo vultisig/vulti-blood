@@ -20,5 +20,5 @@ Trees: `90b61cd` (main), and `11e2873` (`vulti-wip/b25-sources`, the sources men
 - **At 90b61cd actlog, vault, sync, merge and device do not build:** `refused.txt`, one function in all five.
 - Not run: `sites` (its harness calls no Blood and needs swiftc; blood/sites is siterules). vault and sync with clang at 90b61cd. The broken copies were built by one back end each: static archives by the built-in one, the shared libraries of vaults, merge, device and totp by clang.
 - The broken copies of siterules, vaults, merge, device and totp ran beside an unbroken one that passed; the others' lists have none.
-- sync's list by itself (`harness-sync/broken.py`) does not run: its copy of the harness lacks `../harness-ct/heap.rs`. `broken.sh` puts it there.
-- sync's `together-line-twice` and `resolve-retires-again` were NOT caught at the script's 5 % of the cases, as `reports/crypto/short-texts.md` already says of them. At `VY_PERCENT=25` both are, with the counts on record in `harness-sync/results/broken.txt` (3 / 12,484 and 4 / 9,288).
+- sync's list by itself (`harness/sync/broken.py`) does not run: its copy of the harness lacks `../harness/ct/heap.rs`. `broken.sh` puts it there.
+- sync's `together-line-twice` and `resolve-retires-again` were NOT caught at the script's 5 % of the cases, as `reports/crypto/short-texts.md` already says of them. At `VY_PERCENT=25` both are, with the counts on record in `harness/sync/results/broken.txt` (3 / 12,484 and 4 / 9,288).

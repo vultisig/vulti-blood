@@ -34,7 +34,7 @@ cargo test --offline --locked --release -p vb-genpass -p vb-csv -p vb-health -p 
 cargo test --offline --locked --release -p vb-picture -p vb-picture_gallery -p vb-picture_key -- --nocapture
 
 # 4. Both apps compared; nothing ignored for want of Swift.
-harness-list_model/build-refs.sh
+harness/list_model/build-refs.sh
 cargo test --offline --locked --release -p vb-list-model -p vb-password-import -- --nocapture
 
 # 5. The rest of the workspace.
@@ -42,18 +42,18 @@ cargo test --offline --locked --release --workspace
 
 # 6. The helpers with the Swift originals (then the runs of reports/archive/early/helpers.md),
 #    the agent's tools, the networked agent. OUT, OUT2: empty folders.
-harness-helpers/build.sh OUT relays test agents
+harness/helpers/build.sh OUT relays test agents
 export VB_HELPERS_BIN=$PWD/OUT VB_HELPERS_KT=$PWD/OUT/kt VB_HELPERS_TMP=/tmp/vh; mkdir -p /tmp/vh
 target/m-helpers/release/mcp directed && target/m-helpers/release/mcp sessions 300 1
 target/m-helpers/release/host sessions 300 1 && target/m-helpers/release/host sizes
 target/m-helpers/release/relay_wipe && target/m-helpers/release/ssh e2e
-harness-agent-blood/build.sh OUT2 && target/m-agentblood/release/diff 300000 4 301 && OUT2/wipe
-# harness-agent-net: steps 1 to 4 of "Rebuild and rerun" in reports/archive/early/helpers-2-agent-program.md
+harness/agent-blood/build.sh OUT2 && target/m-agentblood/release/diff 300000 4 301 && OUT2/wipe
+# harness/agent-net: steps 1 to 4 of "Rebuild and rerun" in reports/archive/early/helpers-2-agent-program.md
 #    expected: 45 scenarios, 42 lines differ
 
 # 7. Since then, for speed: blood/sjson and its copies, blood/quick.
-harness-quick/build-blood.sh && (cd harness-quick && cargo test --offline --locked -- --nocapture)
-harness-quick/bench-hosts.sh OUT3 && cargo run --offline --locked --release -p vb-sjson --bin bench
+harness/quick/build-blood.sh && (cd harness/quick && cargo test --offline --locked -- --nocapture)
+harness/quick/bench-hosts.sh OUT3 && cargo run --offline --locked --release -p vb-sjson --bin bench
 ```
 
 ## State
@@ -168,7 +168,7 @@ of the crypto seam pass, `release` among them, which was macOS only.
 looked for `libvb_<m>.so` where `scripts/build-blood.sh` wrote `.dylib`. So on
 Linux whole runs passed with the Blood side never called.
 
-- `harness-kit` and the `usage` harness now panic when the library is missing or
+- `harness/kit` and the `usage` harness now panic when the library is missing or
   does not load, on every platform and with no variable to turn it off. The
   script writes `.so` off macOS.
 - The apps' runners of `list_model` and `password_import` are the same: missing
@@ -179,7 +179,7 @@ Linux whole runs passed with the Blood side never called.
   "Blood library for ... not built". Those that passed call only the Rust
   (`usage` compat and seam, `sjson` copies, `picture` wipe, `picture_key` before),
   but for `picture_key` findings, whose one Blood test is `ignored` unless asked for.
-- `VB_ALLOW_SKIP=1` in `harness-picture_gallery` now only passes over the check of
+- `VB_ALLOW_SKIP=1` in `harness/picture_gallery` now only passes over the check of
   the reference's source against a clone of Vulti.
 
 ## Can the harnesses fail here? Broken copies
@@ -259,7 +259,7 @@ hidden on one system and read on the other was not tested here.
 |---|---|
 | `ui_proto`, `ui_scout/ui_probe`, `ui_scout/native_in_blood` as programs | their windows are AppKit in Objective-C (`mac/*.m`) and their drive scripts are Swift. `blood check` and their Blood tests pass here after `blood pkg fetch`; `ui_proto` compiles and stops at the link, at the missing `up_*` functions. A Linux shell would be a new port |
 | `ui_scout/native_shell`, `rust_core` | Swift; and a `.dylib` made with `install_name_tool`. No tests in either |
-| `sync` | not a port yet: 20 copied files and no tests, `harness-sync` has no harness (`sync.md`). `blood check` passes |
+| `sync` | not a port yet: 20 copied files and no tests, `harness/sync` has no harness (`sync.md`). `blood check` passes |
 | Swift originals: the `list_model` and `password_import` runners, `swift-mcp`, `swift-host`, `swift-rawjson`, `helpers-test` | Apple's Foundation is what they are compared for. So `mcp` probe, ids, directed, sessions and the rest, and `host` sessions and sizes, need a Mac |
 | `ssh e2e` | needs `ssh-add` and `ssh-keygen`, which are not on this machine. Not a platform limit |
 | Two of the Rust's own tests in `vb-picture_key` (`every_gallery_picture_holds_a_key`, `hide_returns_only_pictures_the_key_reads_from`) | started, and stopped unfinished: too slow on this machine. No Blood in them |
@@ -287,9 +287,9 @@ hidden on one system and read on the other was not tested here.
      not read it at all: it has no such case.
    - *How likely:* the variable is written only by the Swift helper of 0.1.12 and
      before, which exists on a Mac alone. On Linux nothing sets it.
-   - *To see it:* `harness-helpers/build.sh OUT relays`, then
-     `harness-helpers/wipe/pending.py OUT`. The port was not changed.
-2. **`build-linux.sh` of `harness-agent-net` makes a program without arguments.** Its
+   - *To see it:* `harness/helpers/build.sh OUT relays`, then
+     `harness/helpers/wipe/pending.py OUT`. The port was not changed.
+2. **`build-linux.sh` of `harness/agent-net` makes a program without arguments.** Its
    C `main` does not set `__blood_argc` and `__blood_argv`, which Blood's own `main`
    does, so the program only prints its usage. I met the same in the native build
    and fixed it there (`build.sh`); the zig script I could not run, and left.
@@ -304,12 +304,12 @@ package of its own and is ported in part**, in `blood/quick/sites.blood`; `blood
 
 | Function of sites.rs | In Blood | Compared with the Rust |
 |---|---|---|
-| `normalize_host`, `released_site`, `SHARED_HOSTING` | yes | yes: `harness-quick`, test `hosts`, 500,000 hosts a seed, two seeds, 0 mismatches |
+| `normalize_host`, `released_site`, `SHARED_HOSTING` | yes | yes: `harness/quick`, test `hosts`, 500,000 hosts a seed, two seeds, 0 mismatches |
 | `site_of_login`, `site_name`, `ends_in_number`, `ipv4` | yes | through what calls them (`find`, `rebuild`, `name_key`): not one by one |
 | `is_space`, `trim`, `lower`, `fold`, `clean`, `typed_host`, `lookup`, `without_www`, `to_store`, `key`, `labels`, `query`, `from_text` | **no**, not in this file | no |
 
 `blood/login_page` and `blood/list_model` have address and label rules of their own,
-ports of other Rust or of the apps, compared by their own harnesses. `harness-sites`
+ports of other Rust or of the apps, compared by their own harnesses. `harness/sites`
 compares the Rust with the apps and runs no Blood.
 
 ## Not in this piece
@@ -317,7 +317,7 @@ compares the Rust with the apps and runs no Blood.
 `actlog`, `passkey`, `seal`, `seal3`, `vault`, `vault3`, `unlock`, `cosign`,
 `emergency`, `pairing`, `shares`, `sshroot`, `keys`, `mlkem`, `mldsa`, `frost`,
 `p256`, `p384`: other sessions'. Their own reports have the Linux numbers;
-`linux-and-acvp.md` has the primitives. `harness-sites`, `-rules`, `-import-rust`,
+`linux-and-acvp.md` has the primitives. `harness/sites`, `-rules`, `-import-rust`,
 `-list-rust` and `-agent-tools` compare Rust with the apps and test no Blood module.
 
 Not checked: constant time of any code on Linux, glibc other than
@@ -331,10 +331,10 @@ of Vulti, which the manifests name as `file:///Users/dev/Dev/Vulti/vulti`
 
 ```sh
 crypto-seam/build.sh                       # and scripts/build-blood.sh for each module
-VULTI_REPO=$V VB_JNA=$J harness-list_model/build-refs.sh
+VULTI_REPO=$V VB_JNA=$J harness/list_model/build-refs.sh
 export VB_JAVA=$JAVA_HOME/bin/java VB_PI_JAVA=$JAVA_HOME/bin/java VB_JNA=$J VB_PI_JNA=$J VULTI_CLONE=$V VULTI_REPO=$V
 CARGO_PROFILE_RELEASE_LTO=off cargo test --offline --locked --release --workspace
-VULTI_CLONE=$V VB_JNA=$J harness-helpers/build.sh OUT relays agents
+VULTI_CLONE=$V VB_JNA=$J harness/helpers/build.sh OUT relays agents
 ```
 
 I built with link-time optimisation off, which the workspace has on: a build with it was

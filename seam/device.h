@@ -1,7 +1,7 @@
 /* The seam for vulti-core's `device` module: packages between the devices of one vault.
  *
  * Both sides export exactly these symbols: the Rust reference
- * (harness-device/src/lib.rs) and the Blood port (blood/device), which has its
+ * (harness/device/src/lib.rs) and the Blood port (blood/device), which has its
  * cryptography from seam/crypto.h. Buffers are the caller's; nothing is
  * allocated across the boundary and no pointer is kept after a call returns.
  *

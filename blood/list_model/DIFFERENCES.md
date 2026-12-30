@@ -2,11 +2,11 @@
 
 vulti-core's `list_model.rs` at `3f6bfc16`, asked as vulti-ffi's `EntryIndex`
 is: one export for each of its questions and for each of its functions without an
-index. `harness-list_model` compares the two directly.
+index. `harness/list_model` compares the two directly.
 
 It was first a port of the apps' own Kotlin and Swift, held to a rule written
 here because the two parted. The core has the rule now; on what the apps part
-from it is in `reports/alignment/list.md`, counted by `harness-list-rust`. The
+from it is in `reports/alignment/list.md`, counted by `harness/list-rust`. The
 examples and counts that stood here are in git, before this file's last change.
 `vectors/list_model.before.bin` belongs to that time and no program reads it.
 
@@ -29,4 +29,4 @@ and `passkey::folds`. Whether an item's title is only the word for its kind
 
 `used` (`used.blood`): the record of what was opened, which the apps keep
 themselves. The core has no part in it. It is a port of `noting`, `mergeRecent`
-and `byRecent`, checked against `harness-list_model/src/rule.rs`.
+and `byRecent`, checked against `harness/list_model/src/rule.rs`.

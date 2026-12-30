@@ -26,7 +26,7 @@ With `145d845` (static archives; built-in `452a75d9580d`, clang `1052a5550f67`),
 | `sign`, 64-byte message | 268 to 282 | 246 to 267 | 0.91 to 0.95 | 234 to 313 | 0.84 to 0.88 |
 | `verify` | 77.3 to 82.8 | 53.3 to 56.0 | 0.68 to 0.69 | 51.5 to 74.7 | 0.67 to 0.72 |
 
-**Why `public()` was 1.06 before.** On this machine `harness-mldsa`'s own
+**Why `public()` was 1.06 before.** On this machine `harness/mldsa`'s own
 benchmark gives key generation alone 84.3 against 81.5 us, 1.03, where
 `reports/crypto/mldsa.md` has 0.68. Called from C with the same seed every time
 it takes 58-59 us, with another seed each time 82: `eta_block` has a branch for
@@ -45,9 +45,9 @@ Reruns on the copy of `145d845`:
 - Differential, 748,298 comparisons each: seed 0, seed 20261225 (`VQ_SEED`, new:
   other cases in every test) and the clang build with seed 0: 0 mismatches.
   Known answers pass. `blood test` 9 of 9.
-- Broken copies A to E, now a script (`harness-pqid/broken.sh`) at 5% of the
+- Broken copies A to E, now a script (`harness/pqid/broken.sh`) at 5% of the
   counts: all five caught, and the unchanged control passes.
-- Taint, `harness-pqid/src/bin/secrets.rs` under valgrind, both back ends: the
+- Taint, `harness/pqid/src/bin/secrets.rs` under valgrind, both back ends: the
   places are in `eta_block` and `expand_s`, `sample_uniform4` (public rho), `sample_in_ball`
   (the challenge) and the signing loop, which is inlined into
   `PqIdentity.sign_in`: 26 places there. These are the places
@@ -115,14 +115,14 @@ Callers read for the shapes: `pairing.rs` (`generate`, `pq()?.public()`,
 
 blood/mldsa was not edited. Its four source files (not its tests or seam)
 are copied with one header line added and `namespace mldsa` rewritten; to
-re-sync run `blood/pqid/sync-mldsa.sh`. `harness-pqid/build-blood.sh` runs
+re-sync run `blood/pqid/sync-mldsa.sh`. `harness/pqid/build-blood.sh` runs
 the `--check` and refuses a stale copy.
 
-`harness-pqid/` (standalone crate, own `[workspace]`, `cargo --offline`,
+`harness/pqid/` (standalone crate, own `[workspace]`, `cargo --offline`,
 lock file cut from align-core's `Cargo.lock`, every crate at Vulti's
 version): `src/lib.rs` 368, `tests/differential.rs` 398, `tests/vectors.rs`
 49, `src/bin/bench.rs` 95, three size programs, `build-blood.sh`, `build.rs`.
-`"harness-pqid"` was added to the `exclude` list of the root `Cargo.toml`
+`"harness/pqid"` was added to the `exclude` list of the root `Cargo.toml`
 (the one allowed edit to an existing file).
 
 ### How each Rust item is carried
@@ -164,10 +164,10 @@ context of 255 bytes works and 256 is `.DeviceKey` / `.BadRetirement`, with
 the randomness wiped on that way out; randomness zero after `generate` and
 `sign`, a duplicate outlives its original; the debug text; three known
 answers (SHA3-256 digests of key and signature, which
-`harness-pqid/tests/vectors.rs` asserts against the Rust module itself; row
+`harness/pqid/tests/vectors.rs` asserts against the Rust module itself; row
 0's key is the IETF LAMPS example key).
 
-Differential harness, `cargo test --offline` in `harness-pqid`: 8 tests, all
+Differential harness, `cargo test --offline` in `harness/pqid`: 8 tests, all
 pass, 37 to 49 s. The table at the top. Seeds are fixed and every case has
 its own generator, so a failing case replays alone. The Rust side is called
 with an `rng` that hands out exactly the supplied bytes and counts them: it
@@ -303,13 +303,13 @@ No compiler bug was hit; the port compiled on the second try.
 
 ```
 blood/pqid/sync-mldsa.sh --check
-harness-pqid/build-blood.sh
+harness/pqid/build-blood.sh
 cd blood/pqid && blood test
-cd harness-pqid && CARGO_TARGET_DIR=../target/m-pqid cargo test --offline -- --nocapture
+cd harness/pqid && CARGO_TARGET_DIR=../target/m-pqid cargo test --offline -- --nocapture
 CARGO_TARGET_DIR=../target/m-pqid cargo build --offline --release && ../target/m-pqid/release/bench
 ```
 
 `VQ_SCALE=10` runs a tenth of the counts; `VQ_BLOOD_LIB_DIR` points the
 harness at another build of the Blood library; `VQ_SEED` gives other cases.
-`harness-pqid/broken.sh <folder>`; `secrets residue`; `harness-ct/tools/taint.py
+`harness/pqid/broken.sh <folder>`; `secrets residue`; `harness/ct/tools/taint.py
 <secrets> blood`.

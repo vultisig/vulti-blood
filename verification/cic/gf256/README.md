@@ -18,7 +18,7 @@ The [Blood proof](gf256.log) covers both scalar loops in [totp.blood](../../../b
 
 ## Reference and trust boundary
 
-[Staging](stage.py) reads [crates/vulti-core/src/totp.rs, lines 337–361](https://github.com/vultisig/vulti/blob/3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8/crates/vulti-core/src/totp.rs#L337-L361) from Git at the [TOTP harness pin](../../../harness-totp/Cargo.toml), commit `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8`. The required SHA-256 of the entire upstream file is `f6dc8461f14cf4b3f7a19bf1d08bf66627345a89419a2a7670928bbac8ed99c0`.
+[Staging](stage.py) reads [crates/vulti-core/src/totp.rs, lines 337–361](https://github.com/vultisig/vulti/blob/3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8/crates/vulti-core/src/totp.rs#L337-L361) from Git at the [TOTP harness pin](../../../harness/totp/Cargo.toml), commit `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8`. The required SHA-256 of the entire upstream file is `f6dc8461f14cf4b3f7a19bf1d08bf66627345a89419a2a7670928bbac8ed99c0`.
 
 The translation is trusted and specific to those two functions. It renames the functions and calls, introduces mutable local copies of Rust's two mutable parameters, spells out byte widths and compound assignment, and removes semicolons. Loop bounds, operand order, byte shifts, wrapping subtraction, constants and branch conditions come directly from Rust. Both the translation and actual Blood bodies are checked separately at L2-BIR. The proof kernel does not parse Rust or verify either compiler.
 

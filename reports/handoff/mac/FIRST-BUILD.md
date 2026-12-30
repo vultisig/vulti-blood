@@ -126,7 +126,7 @@ Mac, a simulator or a phone.
 The cloud session reproduced it under emulation with code built for
 Apple's CPU: the 8-byte pieces found are two limbs of the **scanner's own
 copy** of the key, held in registers before the call; the core's key is
-gone. Mended in `harness-nonce-residue/core` (5c8e3db0). On the Mac this
+gone. Mended in `harness/nonce-residue/core` (5c8e3db0). On the Mac this
 is still an inference: **re-run** as `reports/crypto/rust-nonce-residue.md`
 section 8 says (expect "nothing" in the last three blocks; `nonce_wipe`
 in dev and release) and write the result beside row 4. New and real, from
@@ -140,7 +140,7 @@ written, for the owner and a cryptographer.
 commands. On a scratch worktree of vulti at 3f6bfc16 (never a branch that
 is pushed): apply `vulti-stack.patch`, then `vulti-stack-keys.patch`, and
 run `nonce_wipe` and `key_wipe` in dev and release, with and without the
-second patch; and `harness-nonce-residue/core` again (row 4). Offsets,
+second patch; and `harness/nonce-residue/core` again (row 4). Offsets,
 lengths and yes or no only; never the bytes.
 
 ## Update, 15:55 UTC: decision 31, the branch's own app may be launched

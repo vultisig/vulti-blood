@@ -75,7 +75,7 @@ at 30ac985, blood/mlkem, blood/mldsa and blood/xchacha as on main;
   its y twice whole; the retire key's limbs give 24 of 48 bytes in runs
   (Rust: 16, and a whole Montgomery copy), `k` 16 of 32 (Rust: 16), r 24 of
   48 (Rust: a whole copy). Nothing found more than 96 KiB down.
-- `harness-ct/tools/branch_budget.py vault3`: passes, both back ends.
+- `harness/ct/tools/branch_budget.py vault3`: passes, both back ends.
 - Speed, **inputs that change every call** (64 sets), Rust with LTO as
   vultisig/vulti's workspace release profile; Blood time / Rust time,
   fastest and median:
@@ -120,7 +120,7 @@ built with the check skipped (`VK3_PKG`).
 - Residue: no row with more whole copies than before; the whole copies of
   the retire key's limbs (after making keys, and in `decoy`) and of r's
   limbs (after `wrap`) are gone.
-- `harness-ct/tools/branch_budget.py vault3`: passes, both back ends.
+- `harness/ct/tools/branch_budget.py vault3`: passes, both back ends.
   `mul` is inlined into the harness's `vk3_wrap` (`wrap`'s x·R); its 27
   branches (30 with clang: three more tests of the runtime's flag word)
   were read.
@@ -142,8 +142,8 @@ built with the check skipped (`VK3_PKG`).
 | `blood/vault3/vault3.blood` | 264 | `Keys` (`from_m`, `random`, `decoy`, `with_k`, `public`, `release` for `Drop`, and a reader for each field), `PublicParts` (`same` for `==`), `wrap`, `challenge`, `unwrap`, `RETIRE_CONTEXT` |
 | `blood/vault3/seam.blood` | 180 | five C functions `vk3_*` for the harness |
 | `blood/vault3/vault3_tests.blood` | 171 | 5 tests |
-| the other files there | | copies, by `harness-vault3/sync-copies.sh`: all of `blood/shares`, `blood/seal3` standing on that same copy, `blood/mlkem`, `blood/xchacha` (only HKDF is used), `blood/pqid`, `blood/mldsa` |
-| `harness-vault3/` | | the two sides, 3 differential tests, 2 tests through the core, the pins of the Blood tests, `bench`, `secrets`, `tools/` |
+| the other files there | | copies, by `harness/vault3/sync-copies.sh`: all of `blood/shares`, `blood/seal3` standing on that same copy, `blood/mlkem`, `blood/xchacha` (only HKDF is used), `blood/pqid`, `blood/mldsa` |
+| `harness/vault3/` | | the two sides, 3 differential tests, 2 tests through the core, the pins of the Blood tests, `bench`, `secrets`, `tools/` |
 
 No primitive was written.
 
@@ -158,7 +158,7 @@ Different from Rust:
 
 `vault3.rs` is `pub(crate)` inside, so the harness cannot call it in the core. Two ways round, both used:
 
-- The FILE of the pinned checkout is compiled into the harness unchanged, with `group.rs` (as `harness-shares` does); `error`, `pq_identity` and `seal3` are the core's own.
+- The FILE of the pinned checkout is compiled into the harness unchanged, with `group.rs` (as `harness/shares` does); `error`, `pq_identity` and `seal3` are the core's own.
 - `tests/vectors.rs` goes through the core itself: it tapes the random bytes `VaultPublic::create` and `create_decoy` take, gives them to Blood, and compares the stored JSON. The core also unlocks a vault that Blood wrapped.
 
 Blood cannot be skipped: the library is linked statically, and `build.rs` fails without it.
@@ -175,7 +175,7 @@ Blood cannot be skipped: the library is linked statically, and `build.rs` fails 
 - `wrap_and_unwrap`: each side unwraps the other's, with x·R worked out from the challenge and x, as devices do, not from r.
 - `changed_wraps`: 24 kinds of change to the blob, the points, `k` or the group's key, through `challenge` and `unwrap`.
 
-**Broken copies** (`harness-vault3/tools/broken.py`; 5% of the cases; raw: `results/broken-linux-x86_64.txt`):
+**Broken copies** (`harness/vault3/tools/broken.py`; 5% of the cases; raw: `results/broken-linux-x86_64.txt`):
 
 | copy | what is broken | mismatches of 38,166 | tests through the core failed, of 2 | Blood's tests failed, of 5 |
 |---|---|---|---|---|
@@ -204,7 +204,7 @@ Blood cannot be skipped: the library is linked statically, and `build.rs` fails 
 
 ## Constant time on x86-64
 
-**Read** (`objdump`, `harness-shares/tools/ct_x86.py`, raw `results/ct-linux-x86_64.txt`): every conditional branch of `p384_scalar`, `hkdf`, `Keys.from_m`, `Keys.public`, `Keys.release`, `wrap_key`, `wrap` and `unwrap` (the last two inlined in the seam). They test lengths, counters, whether a step failed, runtime flags, and the answers below. No division anywhere in the library.
+**Read** (`objdump`, `harness/shares/tools/ct_x86.py`, raw `results/ct-linux-x86_64.txt`): every conditional branch of `p384_scalar`, `hkdf`, `Keys.from_m`, `Keys.public`, `Keys.release`, `wrap_key`, `wrap` and `unwrap` (the last two inlined in the seam). They test lengths, counters, whether a step failed, runtime flags, and the answers below. No division anywhere in the library.
 
 **Watched** (valgrind, `tools/taint.py`, raw `results/taint-linux-x86_64.txt`): `m`, `k`, the random bytes and x·R marked secret, 5 operations. Blood makes no address from one, and branches on one in 32 places:
 
@@ -288,9 +288,9 @@ Shared cloud machine (Xeon, 4 virtual cores), release, Rust with LTO, both sides
 ## Rerun
 
 ```sh
-harness-vault3/build-blood.sh
+harness/vault3/build-blood.sh
 (cd blood/vault3 && blood test && blood test --release)
-cd harness-vault3 && export CARGO_TARGET_DIR=$PWD/../target/m-vault3
+cd harness/vault3 && export CARGO_TARGET_DIR=$PWD/../target/m-vault3
 python3 -I tools/run.py            # all cases, first seed
 python3 -I tools/run.py 0x2        # second seed
 cargo test --offline --release --test pins

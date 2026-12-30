@@ -1,5 +1,5 @@
 // A COPY of blood/merge/quick.blood from its part "IP addresses" on
-// (harness-passkey/sync-copies.sh): do not edit. Rust's core::net::parser
+// (harness/passkey/sync-copies.sh): do not edit. Rust's core::net::parser
 // (`IpAddr::from_str`) and `Display`, step for step.
 namespace passkey.sites
 

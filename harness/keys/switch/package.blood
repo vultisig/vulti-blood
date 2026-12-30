@@ -1,7 +1,7 @@
 Package {
     name: "blob"
     version: "0.1.0"
-    // harness-keys/switch-blob.sh: blood/blob's module over blood/keys
+    // harness/keys/switch-blob.sh: blood/blob's module over blood/keys
     // instead of the Rust seam. No Rust library is linked.
     ffi: Ffi { symbols: ["getentropy"] }
 }

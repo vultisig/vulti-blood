@@ -23,7 +23,7 @@ Main moved again while this branch was written, to 96 bundles (5,896 obligations
   - `blood` on PATH for the core suites: the version in `BLOOD_VERSION`.
   - `BLOOD_NET` for the network packages: 0.0.23.
   - `blood` on PATH for `cic/run.sh`, which builds the proof tools: 0.0.22, whatever `BLOOD_VERSION` says.
-- Each has an override (`VB_BLOOD`, `VB_BLOOD_NET`, `VB_BLOOD_PROOF`), as `harness-*/build-blood.sh` has.
+- Each has an override (`VB_BLOOD`, `VB_BLOOD_NET`, `VB_BLOOD_PROOF`), as `harness/*/build-blood.sh` has.
 - `pin-inputs.py` rewrites the hashes in `inputs.json` after a deliberate change. There was no tool for that in the repository.
 - Run unedited here: `end-to-end.sh` (23 tests), `run.sh`, `red-before.sh`, `cic/history/test.sh`, `cic/storage/test.sh`, `check-evidence.py` with the new workflow log. `cic/run.sh` was not run again after the change of its first lines; the replay and the regeneration of the first 45 bundles were run before it, with the pin edited by hand.
 - The prover patches are now ten, not three: `path-budget`, `contradiction`, `mask-bound`, `signed`, `signed-trunc`, `signed-compare`, `signed-mask`, `swap`, `lower-signed`, `elab-signed`. The README names each and says which change the statement being proved (see "Open" below).
@@ -39,7 +39,7 @@ Main moved again while this branch was written, to 96 bundles (5,896 obligations
 | An unreadable main file stops a delete | "deletion rejects an unavailable writer lock or unreadable main metadata" | fails | passes |
 
 - `storage/test.py` could not stage the older source; it can now.
-- The pairing change of `cd545c3b` is taken back on the owner's word: `blood/pairing/pairing.blood` is again the file of 28 December, with the Rust's order (the AEAD call, then the refusal; `pairing.rs:713-727` at `3f6bfc16`), on `vulti-wip/review-core` at `1eccce94`, which this branch has merged. `harness-pairing` there is 10 of 10. The two certificates that pinned the other order (`cic/history`, `cic/pair_port`) were staged and proved again against that file and pass the unpatched checker; `history/stage.py` now stops if either method's order changes. The reading check `order.py` that this branch had added is removed with the change it guarded.
+- The pairing change of `cd545c3b` is taken back on the owner's word: `blood/pairing/pairing.blood` is again the file of 28 December, with the Rust's order (the AEAD call, then the refusal; `pairing.rs:713-727` at `3f6bfc16`), on `vulti-wip/review-core` at `1eccce94`, which this branch has merged. `harness/pairing` there is 10 of 10. The two certificates that pinned the other order (`cic/history`, `cic/pair_port`) were staged and proved again against that file and pass the unpatched checker; `history/stage.py` now stops if either method's order changes. The reading check `order.py` that this branch had added is removed with the change it guarded.
 - Not covered: the slot lock tests (`blood/ui_app/tests/slot_lock_tests.blood`). They need the UI toolkit and its standard library store, which this machine does not have. By reading, tests 1 and 2 fail on the older source.
 
 ### 4. ML-DSA signatures whose z is too large

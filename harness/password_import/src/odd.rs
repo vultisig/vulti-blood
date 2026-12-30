@@ -1,5 +1,5 @@
 //! Exports weighted to what the other harness has few of: the odd addresses of
-//! harness-sites, as URL or as title, headers with a name twice, usernames that
+//! harness/sites, as URL or as title, headers with a name twice, usernames that
 //! only look the same, letters with three cases, and quotes in odd places.
 
 use vb_kit::Rng;

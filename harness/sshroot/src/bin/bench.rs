@@ -1,7 +1,7 @@
 //! Speed of blood/sshroot against vulti-core, one thread:
-//!     harness-sshroot/build-blood.sh bench
-//!     cd harness-sshroot
-//!     VR_BLOOD_LIB_DIR=$PWD/../target/m-sshroot/blood-bench \
+//!     harness/sshroot/build-blood.sh bench
+//!     cd harness/sshroot
+//!     VR_BLOOD_LIB_DIR=$PWD/../../target/m-sshroot/blood-bench \
 //!         cargo run --offline --release --bin bench --features bench [part of a name]...
 //!
 //! It has a library of its own: with bench/seam_bench.blood in the package,

@@ -9,7 +9,7 @@
 - **Does not show:** Anything about `share_for`, `restore_pair` or `HiddenKey.open` beyond the order of quoted fragments; decoding, the AEAD, or the key material returned.
 <!-- scope:end -->
 
-Eight total Blood contracts discharge 119 goals across 100 paths, including 19 safety checks. The reference is [Vulti emergency.rs](https://github.com/vultisig/vulti/blob/3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8/crates/vulti-core/src/emergency.rs) at the [emergency harness](../../../harness-emergency/Cargo.toml) pin. [Staging](stage.py) reads that Git object and the [Blood module](../../../blood/emergency/emergency.blood) and checks [both file hashes](sources.sha256). It reads the Rust ID order, format constants, size formulas and work bounds independently of Blood's constants.
+Eight total Blood contracts discharge 119 goals across 100 paths, including 19 safety checks. The reference is [Vulti emergency.rs](https://github.com/vultisig/vulti/blob/3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8/crates/vulti-core/src/emergency.rs) at the [emergency harness](../../../harness/emergency/Cargo.toml) pin. [Staging](stage.py) reads that Git object and the [Blood module](../../../blood/emergency/emergency.blood) and checks [both file hashes](sources.sha256). It reads the Rust ID order, format constants, size formulas and work bounds independently of Blood's constants.
 
 ## Frame admission
 

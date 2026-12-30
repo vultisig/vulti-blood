@@ -30,7 +30,7 @@ pub fn main() -> u8 {
     0
 }
 
-/// `main` for a link that Blood cannot make itself (harness-helpers/build-linux.sh):
+/// `main` for a link that Blood cannot make itself (harness/helpers/build-linux.sh):
 /// one more than the exit code; 0 is a trap's.
 @export("vb_helpers_mcp")
 pub fn vb_helpers_mcp() -> i32 { main().to_i32() + 1 }

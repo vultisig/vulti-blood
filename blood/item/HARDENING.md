@@ -1,7 +1,7 @@
 # item, hardened
 
 The Rust is fixed on Vulti's branch `harden-item` (from 336499a, last commit
-`778e8406bad6ac835f19d2dc7fba30b56223d99e`, which `harness-item` is pinned
+`778e8406bad6ac835f19d2dc7fba30b56223d99e`, which `harness/item` is pinned
 to); the Blood here does the same. "Fails before" is measured: the tests of 1
 to 6 were run together on the code of 336499a, where each failed; those of 7
 on the code before each of its commits.
@@ -19,7 +19,7 @@ has 2 to 6 in words.
 | 4 | Two ranges had no network | `8100…`, `3095…` | 8100 to 8171 UnionPay, 3095 Diners Club | a912711 | `a_card_number_names_its_network` | As 3 |
 | 5 | A pasted key became the name in the list | A private key, or a key of unknown type, in the public key field; a secret key with no type showed its whole public key | Named only by a line that starts with a key type; a field of several lines never names an item. Security keys and certificates are named by type ("ed25519 key") | c19f001 | `a_key_is_never_its_own_name` | As 3 |
 | 6 | A row was not found by the name it shows | "ANZ Visa •• 4242" by "visa", network not picked; an "API key" by "api key" | Both are searched. Never the number or its last digits | b6691e1 | `a_row_is_found_by_the_name_it_shows` | Search text is made for each search: no index is stored in either app |
-| 7 | Card numbers, passwords and keys stayed in freed memory | Any item dropped; an item refused half-way; a key given twice | Wiped, below | c051c71, 778e840 | `tests/item_wipe.rs`; here `harness-item/tests/wiped.rs` | No change: the JSON is the same |
+| 7 | Card numbers, passwords and keys stayed in freed memory | Any item dropped; an item refused half-way; a key given twice | Wiped, below | c051c71, 778e840 | `tests/item_wipe.rs`; here `harness/item/tests/wiped.rs` | No change: the JSON is the same |
 | 8 | The module and `APP-PROTOCOL.md` said items are never in a locked Get and never shared, and left out `SECRET` | | They follow SPEC 6.16, 6.24, 6.25 and 6.33. The code was right | 3af3a54 | documentation | |
 | 9 | This harness printed up to 80 bytes of a result that differed | | Its own tally: the case, the place and the lengths | here | `a_difference_is_told_without_its_bytes` | |
 
@@ -128,4 +128,4 @@ the title: a change in `vulti-ffi`.
   they are.
 - Android `CardFill.kt`, `label()`: a titled card with a four-digit number
   shows it whole ("ending 4242"), issue 3 again.
-- `harness-kit`'s `Tally` prints up to 80 bytes of a result, for every module.
+- `harness/kit`'s `Tally` prints up to 80 bytes of a result, for every module.

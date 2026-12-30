@@ -3,7 +3,7 @@
 The base of Vulti's hidden picture key: ports of `picture/mod.rs` (the
 `Rng`) and `picture/hidden/{image,fft,conv,par}.rs`. The rest of
 `picture/hidden/` goes into this package on top of these. Tested bit for
-bit against the Rust (`harness-picture/`, `seam/picture.h`). Hardened
+bit against the Rust (`harness/picture/`, `seam/picture.h`). Hardened
 since: HARDENING.md. No size or pixel value makes these trap, but for an
 index out of range in `Gray.get`, or a `Gray` built with fewer pixels than
 its sides say.

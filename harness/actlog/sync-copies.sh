@@ -2,10 +2,10 @@
 # Copies the Blood sources blood/actlog stands on into it, each in a namespace
 # of its own (as scripts/sync-cryp.sh does). The sources are read-only here:
 # edit there, then run this.
-#   harness-actlog/sync-copies.sh           write the copies
-#   harness-actlog/sync-copies.sh --check   say which differ, and fail
+#   harness/actlog/sync-copies.sh           write the copies
+#   harness/actlog/sync-copies.sh --check   say which differ, and fail
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 bad=0
 check=${1:-}
 put() {
@@ -16,7 +16,7 @@ put() {
         mv "$1.new" "$1"
     fi
 }
-head() { printf '// A COPY of %s (harness-actlog/sync-copies.sh): edit the source.\n' "$1"; }
+head() { printf '// A COPY of %s (harness/actlog/sync-copies.sh): edit the source.\n' "$1"; }
 { head blood/sjson/sjson.blood; sed -e 's/^namespace sjson$/namespace actlog.sjson/' blood/sjson/sjson.blood; } > blood/actlog/sjson.blood.new
 put blood/actlog/sjson.blood
 { head blood/merge/entry.blood; sed -e 's/^namespace merge\.entry$/namespace actlog.entry/' -e 's/merge\.sjson\./actlog.sjson./g; s/merge\.entry\./actlog.entry./g; s/merge\.seam\.put_entry/actlog.seam/g' blood/merge/entry.blood; } > blood/actlog/entry.blood.new

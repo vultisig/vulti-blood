@@ -107,7 +107,7 @@ Core at `c21eef6` (the tip differs from it only in tests). 20,000 sessions each.
 - Model: "20000 states (stopped at the most), 440000 acts tried, at most 8 in a row; the site has a new password in 6389; in all of them Vulti has the site's password".
 - It found a real difference on the way: the core and the old Kotlin kept different finished sign-in checks (5 of 20,000 sessions). Mended in `9dc08b8` before it was pushed.
 
-The harness (`harness-agent-tools`) was changed: its vault in memory compares at a save, as the engine now does; and its monitor follows a rotation by its id.
+The harness (`harness/agent-tools`) was changed: its vault in memory compares at a save, as the engine now does; and its monitor follows a rotation by its id.
 Before, it went by username, and flagged one right fill because the agent had renamed the login after arming. It now also fails when a new password is filled for another login
 than the one it was made for (finding 1). Its Swift side was edited and not compiled.
 
@@ -167,14 +167,14 @@ Desktop at the tip, `044750d`, on and off at once in two checkouts. The rest at 
 `W` is a clean worktree of `vulti-wip/align-agent`, `VB_IOS` a `bindings/ios` with CTailcat and CVultiNet, screen unlocked.
 
 ```
-cd vulti-blood/harness-agent-tools/suites
+cd vulti-blood/harness/agent-tools/suites
 bash core.sh $W /tmp/core                          # the library the harness links
 VB_IOS=... bash apple.sh $W /tmp/ap-off off        # first: six typechecks, then the harness on a copy
 VB_IOS=... bash apple.sh $W /tmp/ap-on on
 bash real.sh $W /tmp/real-off off                  # the harness itself
 bash real.sh $W /tmp/real-on on
 cd ../.. && export VULTI_CLONE=<clone> VB_JNA=<jna-5.17.0.jar>
-bash harness-agent-tools/build-runners.sh OUT <tip> wrap && target/release/threeway OUT 20000 61 both && target/release/attacks OUT both
+bash harness/agent-tools/build-runners.sh OUT <tip> wrap && target/release/threeway OUT 20000 61 both && target/release/attacks OUT both
 ```
 
 **The whole run**, on and off, is what failed before. `real.sh` runs it last, as `whole`; again by itself, with the helpers it built, in `W`:
@@ -290,7 +290,7 @@ renamed. Method: the check is taken out and the tests are run; in the old Kotlin
 
 ## Differential
 
-`harness-agent-tools`, core at `70b5772`, 20,000 sessions each, new seeds. Its sessions now change one login up to 27 times over, hold edits and full histories, and the user moves and renames logins in them. Its monitor
+`harness/agent-tools`, core at `70b5772`, 20,000 sessions each, new seeds. Its sessions now change one login up to 27 times over, hold edits and full histories, and the user moves and renames logins in them. Its monitor
 has two more rules: no change of the agent's pushes out a password the login had since the user last set one, and none that a page may have had is thrown away. **It does see them:** held against a core with
 the checks taken out it reports 160 and 15 in 20,000 sessions, and 14 in 40,000 with only the part over several accesses taken out. On the core as it is: none in 40,000.
 
@@ -345,7 +345,7 @@ After a restart of the app the link from a new password to its login is gone (th
    "browser:" and "three changes, then refused". `twoAtOnce` and `run` ask for access more often now, because of the three changes.
 2. By hand: with the app behind another window, let an agent call `vulti_request_access` and press Return: nothing may be given. Then hold the mouse down on the grey Allow, let go after a second: nothing,
    on both sheets. If something is, give the button an `.id` that changes when it goes live, as on the desktop.
-3. The harness's Swift side was edited again (`harness-agent-tools/swift`), not compiled.
+3. The harness's Swift side was edited again (`harness/agent-tools/swift`), not compiled.
 
 ### Summary of the second round
 
@@ -404,7 +404,7 @@ Core: 106 of 118 noticed. Three of the other twelve have a test since, on the ro
 
 ## Differential
 
-`harness-agent-tools` at `6d59c64` (`aea15660`), 20,000 sessions each, new seeds. Its vault in memory now does what the engine does: it drops an agent's save that no login has the site and username of, counts retired logins as logins, and an
+`harness/agent-tools` at `6d59c64` (`aea15660`), 20,000 sessions each, new seeds. Its vault in memory now does what the engine does: it drops an agent's save that no login has the site and username of, counts retired logins as logins, and an
 Edit that is kept changes the site and username it names. Its monitor has new rules: no tool makes a login like another one, none discards an Edit, and the history rule as it holds after a lock. **It sees the old holes:** against the core at `7dd0fcf`
 it reports 431 and 691 in 20,000 sessions, and 5 of its attacks work; with the history guard taken out of `6d59c64`, 6 and 7; with the count of ten taken out, a scripted attack works.
 
@@ -676,7 +676,7 @@ Kotlin and Swift, each with tests. **The Swift is not compiled.** Alternate site
 ## Needs a Mac
 
 ```
-W=<a clean worktree of vulti-wip/align-agent-round4>; cd vulti-blood/harness-agent-tools/suites
+W=<a clean worktree of vulti-wip/align-agent-round4>; cd vulti-blood/harness/agent-tools/suites
 bash core.sh $W /tmp/core
 VB_IOS=<bindings/ios with CTailcat and CVultiNet> bash apple.sh $W /tmp/ap-off off      # the typechecks first
 VB_IOS=... bash apple.sh $W /tmp/ap-on on

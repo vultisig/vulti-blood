@@ -1,10 +1,10 @@
 #!/bin/sh
 # Builds blood/quick (release) as the static library this crate links, and as
-# a cdylib for its size. Blood must be installed already (../BLOOD_VERSION).
+# a cdylib for its size. Blood must be installed already (../../BLOOD_VERSION).
 # VQ_SRC names another copy of the package (the broken copies of the
 # harness's self-test), VQ_OUT where its library goes.
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 # The caller's Blood first (the fork's env.sh puts it there), then the
 # installed one. Which one it is, is printed: the fork calls itself 0.0.23 as
 # upstream's does, and only the hash tells them apart.
@@ -22,7 +22,7 @@ esac
 out=${VQ_OUT:-$(pwd)/target/m-quick/blood}
 src=${VQ_SRC:-$(pwd)/blood/quick}
 # The package stands on copies: refuse stale ones.
-[ -n "${VQ_SRC:-}" ] || harness-quick/sync-copies.sh --check
+[ -n "${VQ_SRC:-}" ] || harness/quick/sync-copies.sh --check
 # No secret text copied by `.clone()` (blood/merge/entry.blood, "copying").
 [ -n "${VQ_SRC:-}" ] || python3 -I scripts/check-clones.py merge quick
 mkdir -p "$out"

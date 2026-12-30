@@ -1,4 +1,4 @@
-// A COPY of blood/p256/mont.blood (harness-seal/sync-copies.sh): edit there.
+// A COPY of blood/p256/mont.blood (harness/seal/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped (reports/crypto/p256.md).
 //
 // Integers modulo an odd prime of N 64-bit limbs, in Montgomery form. One

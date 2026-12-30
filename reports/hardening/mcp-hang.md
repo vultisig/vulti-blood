@@ -78,14 +78,14 @@ reports/hardening/mcp-hang-tools/build.sh VULTI_CHECKOUT OUT
 python3 reports/hardening/mcp-hang-tools/pair.py 11 OUT
 ```
 
-Sessions: `harness-helpers/build.sh OUT2 relays`, put `OUT/mcp` and `OUT/host` in `OUT2` as `blood-mcp` and `blood-native_host`, and
+Sessions: `harness/helpers/build.sh OUT2 relays`, put `OUT/mcp` and `OUT/host` in `OUT2` as `blood-mcp` and `blood-native_host`, and
 `OUT/vulti-relay` over its own. Then with `VB_HELPERS_BIN=OUT2` and `VB_HELPERS_TMP=<short path>`: `mcp rust 300 21`, `host rust 300 22`,
 `mcp update 25 23`, `relay_wipe`.
 
 ## Known traps
 
 - **The Blood `vulti-mcp` no longer matches.** It gives `null` for an id at the end of a line too long; `mcp late` and
-  `mcp directed` expect that, and the new `HelpersTest` fails on it. `harness-helpers/APPS_COMMIT` still names `3f6bfc16`.
+  `mcp directed` expect that, and the new `HelpersTest` fails on it. `harness/helpers/APPS_COMMIT` still names `3f6bfc16`.
 - `relay_wipe` runs programs without an argument, so the relay as `mcp` needs a small program in front that adds it. Its last two
   cases ("handed over", "pending") are for the Mac's helper only and do not end well on the relay.
 - `tests/host.rs` runs only on Unix and in debug builds, where the relay takes the test socket.

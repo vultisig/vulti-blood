@@ -9,7 +9,7 @@ EXPERIMENT, Linux x86-64, Blood 0.0.22; not run on a Mac.
 - **Tried:** 20 rounds of 16 MiB drawn by four threads together, 256 bytes a call: 10,485,760 pieces of 32 bytes, none twice, none zero. That shows no shared buffer; it is no test of the generator.
 - **Other externs in the Mac library:** `Vc` in `blob`, `share`, `vaults` and `device` (`cryp.blood`: the seam to Rust's primitives) has not the word; no export calls it, and it should not get it unasked. `Libm` and `Libmf` have it.
 
-Run again with the word: `harness-shares/run-full.sh`, seed 11: 4,857,965 comparisons, 0 mismatches. `harness-shares` rng, 5 of 5. `harness-keys` differential, vectors, pbkdf2: 14 of 14.
-Not run: `harness-keys` `random` and `wipe` do not link on Linux (they call macOS), and `release` fails there with and without the word (it reads the macOS symbol table). `sync-copies.sh --check` of all harnesses agrees.
+Run again with the word: `harness/shares/run-full.sh`, seed 11: 4,857,965 comparisons, 0 mismatches. `harness/shares` rng, 5 of 5. `harness/keys` differential, vectors, pbkdf2: 14 of 14.
+Not run: `harness/keys` `random` and `wipe` do not link on Linux (they call macOS), and `release` fails there with and without the word (it reads the macOS symbol table). `sync-copies.sh --check` of all harnesses agrees.
 
 Taken over with the last lines of `blood/ui_app/direct.py`; by the 0.0.23 session's word its libraries are byte for byte the same with and without it too.

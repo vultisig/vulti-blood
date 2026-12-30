@@ -46,8 +46,8 @@ cryptographer has read it.
 | `parts_p384.blood` | 22 | see below |
 | `seam.blood` | 364 | two C functions, 16 operations |
 | `emergency_tests.blood` | 185 | 6 tests |
-| `shares_*.blood` | | copies of `blood/shares` (`da995c2`), by `harness-emergency/sync-copies.sh`; the build runs its `--check` |
-| `harness-emergency/` | about 1,700 | both sides, tests, `broken.py`, residue, taint, bench |
+| `shares_*.blood` | | copies of `blood/shares` (`da995c2`), by `harness/emergency/sync-copies.sh`; the build runs its `--check` |
+| `harness/emergency/` | about 1,700 | both sides, tests, `broken.py`, residue, taint, bench |
 
 No new primitive: PBKDF2, HKDF and ChaCha20-Poly1305 are `std.crypto`'s, the
 curves are in `blood/shares`.
@@ -65,7 +65,7 @@ for it.
 
 Both sides get the same inputs and random bytes; key shares cross as serde's
 JSON. Every case replays from its seed and number
-(`harness-emergency/src/run.rs`).
+(`harness/emergency/src/run.rs`).
 
 | Test | Cases a seed | Comparisons, both seeds | Mismatches | What |
 |---|---|---|---|---|
@@ -86,7 +86,7 @@ device writes are made by the harness (`craft`, the same crates).
 `VB_REQUIRE_BLOOD=1` was set, though it changes nothing: the library is linked
 statically, so no test can skip Blood.
 
-**Broken copies** (`harness-emergency/broken.py`):
+**Broken copies** (`harness/emergency/broken.py`):
 
 | Broken | Caught by | Mismatches / cases |
 |---|---|---|
@@ -249,7 +249,7 @@ the faster P-384 of `blood/shares`.
 each one's SHA-256): built-in LLVM `7f61a66595907e45`, clang 18.1.3 (`BLOOD_RELEASE_CC=clang`)
 `4abe31841cab8559`; with the bench's loops, for the timing alone, `b703e17a35376c67` and
 `a4687b54a23b0ddf`. The loops are not in the checked libraries any more
-(`harness-emergency/bench/bench.blood`).
+(`harness/emergency/bench/bench.blood`).
 
 **The 2.08 reported before was not `HiddenKey::seal`.** That bench read a key
 share's JSON at every call. Reading one with a signing root takes about 280 µs,
@@ -276,13 +276,13 @@ The static library is 2,520,436 bytes with its runtime and all copies.
 ```
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 (cd blood/emergency && blood check && blood test)
-harness-emergency/build-blood.sh
-cd harness-emergency
+harness/emergency/build-blood.sh
+cd harness/emergency
 cargo test --profile diff -- --nocapture --test-threads=1     # VE_SEED, VE_PERCENT, VE_FIRST, VE_CASES; about 4 minutes on 4 cores
 python3 -I broken.py <scratch folder outside the repo>
 cargo build --release --bins
 target/release/secrets residue
 python3 -I tools/taint.py target/release/secrets blood
-VE_BENCH=1 ../harness-emergency/build-blood.sh     # the library with the bench's loops, apart
+VE_BENCH=1 ../harness/emergency/build-blood.sh     # the library with the bench's loops, apart
 VE_BLOOD_LIB_DIR=$PWD/../target/m-emergency/blood-bench cargo run --release --features bench --bin bench
 ```

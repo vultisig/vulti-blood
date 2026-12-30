@@ -1,6 +1,6 @@
 # The Public Suffix List in Blood
 
-2026-12-26, Linux x86-64, Blood 0.0.22. New: `blood/psl`, `harness-psl`, `seam/psl.h`. An experiment; nothing ships.
+2026-12-26, Linux x86-64, Blood 0.0.22. New: `blood/psl`, `harness/psl`, `seam/psl.h`. An experiment; nothing ships.
 
 **What it is.** `psl.domain_str`, the one function of the `psl` crate that Vulti's `sites.rs` calls. The rules are data, taken from the table compiled into the crate (`src/list.rs` of 2.1.265, the
 version Vulti locks, already on this machine: no download). `blood/psl/tools/extract.py` writes them. They were checked against the crate's own `data/rules.txt`: the same rules.

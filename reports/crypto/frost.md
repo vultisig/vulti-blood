@@ -46,7 +46,7 @@ in two of the four builds, which waits for the compiler's `@scrub`. Rust's side 
 the nonces, d + rho e, lambda s and lambda c s whole (`sign-patch-or-scrub.md`).
 
 Not covered: `commit`, and the frames of a package that calls `sign`.
-`harness-ct/residue.sh frost <check.sh's work dir>` fails if any of it comes back; it
+`harness/ct/residue.sh frost <check.sh's work dir>` fails if any of it comes back; it
 failed in all 24 runs on a copy where the writing over is lost.
 
 Gate, on 6648ead: Blood's tests 17 of 17, debug and release; 2,580,000
@@ -104,7 +104,7 @@ variable-base multiplications here.
 The table above repeats one key, seed and nonce, which the processor can learn
 if code branches on them (it did so for ML-DSA, `mldsa.md`). Measured again
 with 64 sets of keys, seeds and nonces used in turn, the same on both sides
-(`harness-ct`: `vct speed`; the last column is `vct speed-one-input`). Median
+(`harness/ct`: `vct speed`; the last column is `vct speed-one-input`). Median
 of 10 passes of 101 runs, with nothing else of this session running, Blood's
 built-in LLVM; the machine changes speed, so the ranges are wide. No ratio of
 an operation of the protocol moves by more than 0.02. The scalar operations of
@@ -142,7 +142,7 @@ What was done, a commit each:
    a square of its own; four exponent bits at a time for the inverse.
 3. **Points**: s P with 64 digits from -8 to 8 and a table of eight, read in
    full; **s B from a fixed table** (256 multiples of B, 24 KiB of public
-   data, written by `harness-frost/gen-base.py` and worked out again by a
+   data, written by `harness/frost/gen-base.py` and worked out again by a
    Blood test), the digit's row read in full; doublings without the
    coordinate they do not need.
 4. **Public scalars** (verification, the order check): signed digits that are
@@ -156,9 +156,9 @@ Nothing is over 1.00.
 
 **A finding on the way.** The optimiser made branches of ten carries in the
 doublings of a secret multiple, in the default x86-64 build, not in the plain
-one (clang does the same). Every test passed; the taint run of `harness-ct`
+one (clang does the same). Every test passed; the taint run of `harness/ct`
 reported it. The carry is now hidden from the optimiser (`back` in
-field.blood), and `harness-ct/tools/leaky.py` keeps the leaking form as a copy
+field.blood), and `harness/ct/tools/leaky.py` keeps the leaking form as a copy
 the check must report.
 
 **Reruns after the last change:** Blood tests 17 of 17, dev and release, among
@@ -176,7 +176,7 @@ accepted before: whether a share is a number below l, in `sign` and
 fixed counts. The two tables are read in full for a secret digit; `ODD` and the
 table of `sum_vartime` are read by index, for public scalars only. No division
 outside the runtime's allocator. With clang, both processors: the same two
-places (`harness-ct/accepted/frost.txt`); its code was not read.
+places (`harness/ct/accepted/frost.txt`); its code was not read.
 
 **Residue:** the same whole copies as before after every operation. Rust leaves
 as many or more, but for the 64 random bytes of `commit`: one copy in Blood,
@@ -198,10 +198,10 @@ from field.blood, and a `Point`'s coordinates must come from `mul`, `square`,
 | `blood/frost/frost.blood` | 489 | FROST: H1 to H5, commit, binding factors, group commitment, Lagrange coefficients, challenge, sign, share verification, aggregation with the cheater named, verification, the core's tweak and moved keys, the linear `Nonces` |
 | `blood/frost/seam.blood` | 312 | C exports for the harness only |
 | `blood/frost/frost_tests.blood` | 440 | 14 tests |
-| `harness-frost/src/lib.rs` | 730 | both sides behind the same function shapes |
-| `harness-frost/tests/differential.rs` | 785 | the differential tests |
-| `harness-frost/tests/vectors.rs` | 152 | known answers on both sides |
-| `harness-frost/src/bin/bench.rs` | 166 | speed, and the timing probe |
+| `harness/frost/src/lib.rs` | 730 | both sides behind the same function shapes |
+| `harness/frost/tests/differential.rs` | 785 | the differential tests |
+| `harness/frost/tests/vectors.rs` | 152 | known answers on both sides |
+| `harness/frost/src/bin/bench.rs` | 166 | speed, and the timing probe |
 
 Design choices worth knowing:
 
@@ -244,13 +244,13 @@ of the field and of l; constant-time and variable-time multiplications
 agreeing.
 
 The RFC 8032 vectors were typed from memory. They are cross-checked in
-`harness-frost/tests/vectors.rs` against ed25519-dalek signing from the seed.
+`harness/frost/tests/vectors.rs` against ed25519-dalek signing from the seed.
 The RFC 9591 vector is read from frost-ed25519 3.0.0's own
 `tests/helpers/vectors.json` in the local cargo registry.
 
 ## Differential results
 
-`cargo test --offline` in `harness-frost`, seeded (seed `0x5eedf05720261225`,
+`cargo test --offline` in `harness/frost`, seeded (seed `0x5eedf05720261225`,
 eight threads, each case replayable from seed, thread and number). Final run,
 against the library as it now stands:
 
@@ -568,9 +568,9 @@ slower than it needs to be.
 ## How to rerun
 
 ```
-harness-frost/build-blood.sh
+harness/frost/build-blood.sh
 cd blood/frost && blood test
-cd harness-frost && CARGO_TARGET_DIR=../target/m-frost cargo test --offline -- --nocapture --test-threads 1
+cd harness/frost && CARGO_TARGET_DIR=../target/m-frost cargo test --offline -- --nocapture --test-threads 1
 CARGO_TARGET_DIR=../target/m-frost cargo run --offline --release --bin bench            # speed
 CARGO_TARGET_DIR=../target/m-frost cargo run --offline --release --bin bench timing     # timing probe
 ```

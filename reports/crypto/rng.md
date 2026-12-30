@@ -15,7 +15,7 @@ Open: `System` on any other platform. Nothing for the owner.
 ## How it was compared
 
 `OsRng` reads `getrandom`. The harness is built with getrandom's own hook for
-a custom source (`harness-shares/.cargo/config.toml`), so the core's
+a custom source (`harness/shares/.cargo/config.toml`), so the core's
 **real, unchanged `OsRng`** is fed the bytes of the case.
 
 | Part (first seed) | Comparisons |

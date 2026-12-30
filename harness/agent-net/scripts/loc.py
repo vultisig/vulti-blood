@@ -1,7 +1,7 @@
 import glob
 # The Kotlin that the Blood package replaces, and the Blood. loc.py <Vulti checked out at AGENT_COMMIT>
 import sys, os
-W=sys.argv[1]+'/'; R0=os.path.dirname(os.path.abspath(__file__))+'/../../'
+W=sys.argv[1]+'/'; R0=os.path.dirname(os.path.abspath(__file__))+'/../../../'
 E='android/vault/src/main/java/com/vulti/engine/'; T='desktop/src/main/kotlin/com/vulti/desktop/'
 R=[(T+'agent/AgentMain.kt','command line, join with retries',[(1,123)]),
 (T+'agent/AgentMcp.kt','the MCP loop',[(44,94)]),
@@ -39,4 +39,4 @@ for f in sorted(glob.glob(R0+'blood/helpers/agent_net/*.blood')):
     ls=open(f).read().split('\n'); a+=len(ls)-1; b+=code(ls); print(f.split('/')[-1],len(ls)-1,code(ls))
 print('blood',a,b)
 for f in ['keys.rs','seam.rs','lib.rs']:
-    ls=open(R0+'harness-agent-net/src/'+f).read().split('\n'); print(f,len(ls)-1,code(ls))
+    ls=open(R0+'harness/agent-net/src/'+f).read().split('\n'); print(f,len(ls)-1,code(ls))

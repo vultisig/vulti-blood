@@ -14,7 +14,7 @@
 //! number, which replay it.
 
 #[cfg(not(getrandom_backend = "custom"))]
-compile_error!("run cargo inside harness-sshroot: .cargo/config.toml sets the getrandom backend");
+compile_error!("run cargo inside harness/sshroot: .cargo/config.toml sets the getrandom backend");
 
 pub mod cases;
 pub mod run;

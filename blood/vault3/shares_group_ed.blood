@@ -1,4 +1,4 @@
-// A COPY of blood/shares/group_ed.blood (harness-vault3/sync-copies.sh): edit there.
+// A COPY of blood/shares/group_ed.blood (harness/vault3/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped (reports/crypto/group.md).
 //
 // group.rs's `VaultCurve` for Ed25519, the curve of the signing root, with

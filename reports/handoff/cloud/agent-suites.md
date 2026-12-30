@@ -52,8 +52,8 @@ The independent review (`agent-review.md`) found this commit **not fit to merge*
 ## Needs a Mac
 
 ```
-bash harness-agent-tools/suites/apple.sh $W /tmp/ap on     # typechecks and the harness on a copy; and off
-bash harness-agent-tools/suites/real.sh  $W /tmp/real on   # the unmodified Apple harness, screen unlocked; and off
+bash harness/agent-tools/suites/apple.sh $W /tmp/ap on     # typechecks and the harness on a copy; and off
+bash harness/agent-tools/suites/real.sh  $W /tmp/real on   # the unmodified Apple harness, screen unlocked; and off
 cargo test --locked --release -p vulti-core --test stack_wipe   # ARM64 only: any Apple silicon Mac
 ```
 

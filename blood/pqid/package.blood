@@ -4,7 +4,7 @@ Package {
     // EXPERIMENT (reports/crypto/pqid.md): the port of the Rust core's
     // pq_identity.rs, on a copy of blood/mldsa (sync-mldsa.sh). The C
     // functions of seam.blood are for the differential harness
-    // (../../harness-pqid) and nothing else.
+    // (../../harness/pqid) and nothing else.
     ffi: Ffi { symbols: [
         "vq_generate",
         "vq_public",

@@ -9,12 +9,12 @@ publish = false
 [workspace]
 
 [dependencies]
-# The real module. Cargo.lock began as harness-quick's, of that commit.
+# The real module. Cargo.lock began as harness/quick's, of that commit.
 vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
 psl = "=2.1.265"          # the Public Suffix List the Blood side asks for
 # For the functions sites.rs keeps private: its own text, built here (lib.rs).
 zeroize = "1"
-vb-kit = { path = "../harness-kit" }
+vb-kit = { path = "../kit" }
 
 [features]
 bench = []                # src/bin/bench.rs, with the library bench.sh makes

@@ -1,4 +1,4 @@
-// A COPY of blood/pqid/pqid.blood (harness-sync/sync-copies.sh): edit the source.
+// A COPY of blood/pqid/pqid.blood (harness/sync/sync-copies.sh): edit the source.
 // EXPERIMENT, not shipped. The post-quantum half of a device's identity key:
 // ML-DSA-65 (FIPS 204). A port of crates/vulti-core/src/pq_identity.rs, on
 // the ML-DSA of blood/mldsa (the mldsa_*.blood copies, namespace pqid.mldsa).

@@ -5,7 +5,7 @@ Reference: Vulti branch `harden-genpass`, from `336499a3` to
 `crates/vulti-core/src/genpass.rs` unless another file is named.
 
 **The same random bytes still make the same password.** For the styles that
-worked before (2 to 5 words), `harness-genpass/tests/unchanged.rs` compares
+worked before (2 to 5 words), `harness/genpass/tests/unchanged.rs` compares
 the branch with the old pin over the vectors and 200,000 random cases: the
 only answers that differ are the ones in this table.
 

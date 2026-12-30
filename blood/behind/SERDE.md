@@ -2,8 +2,8 @@
 
 What `serde_json::from_str::<T>` does for a derived struct `T` that does not
 say `deny_unknown_fields`, and the Blood that does the same. Checked against
-serde_json 1 by harness-behind (every line of `NOTES` and `SYNCED` in
-`harness-behind/src/gen.rs`, and random notes).
+serde_json 1 by harness/behind (every line of `NOTES` and `SYNCED` in
+`harness/behind/src/gen.rs`, and random notes).
 
 `std.json` reads the text as a whole document, so it differs from a typed
 read in what the typed read *skips*:

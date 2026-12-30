@@ -1,5 +1,5 @@
-// A COPY of blood/shares/p256_params.blood (harness-sync/sync-copies.sh): edit the source.
-// A COPY of blood/p256/params.blood (harness-shares/sync-copies.sh): edit there.
+// A COPY of blood/shares/p256_params.blood (harness/sync/sync-copies.sh): edit the source.
+// A COPY of blood/p256/params.blood (harness/shares/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped (reports/crypto/p256.md).
 //
 // The numbers of NIST P-256 (SP 800-186 §3.2.1.3): y^2 = x^3 - 3x + b mod p,
@@ -40,7 +40,7 @@ pub const SSWU_Z: [u64; 4] = [0xfffffffffffffff5, 0x0000000affffffff, 0x00000000
 pub const SSWU_C2: [u64; 4] = [0xa1fd38ee98a195fd, 0x78400ad7423dcf70, 0x6913c88f9ea8dfee, 0x9051d26e12a8f304]
 
 /// Multiples of G for `mul_base`: row 8 i + j is (j + 1) 256^i G, x then y,
-/// 4 limbs each in Montgomery form. Made by harness-p256/gen-base.py; a test
+/// 4 limbs each in Montgomery form. Made by harness/p256/gen-base.py; a test
 /// of p256_tests.blood works every row out again.
 pub const BASE: [[u64; 8]; 264] = [
     [0x79e730d418a9143c, 0x75ba95fc5fedb601, 0x79fb732b77622510, 0x18905f76a53755c6, 0xddf25357ce95560a, 0x8b4ab8e4ba19e45c, 0xd2e88688dd21f325, 0x8571ff1825885d85],
