@@ -34,6 +34,8 @@ localization. The package has no storage, radio or key services.
 
 ## Offline Linux tests
 
+**The std store must be built from fork commit `cf3bd4f7`** (branch `vulti/apple-ui-0.0.25`), the compiler from `f81cf33e` or that same commit: the store of `f81cf33e` lacks `std.crypto.wipe_spare` and is refused, though both print `e480e909`.
+
 Use the matching Blood 0.0.25 compiler, std store and local toolkit clone.
 The script copies the watch sources and toolkit into an empty directory.
 The view package depends only on `watch_layout` and `ui`. The test uses no

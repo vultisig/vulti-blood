@@ -153,6 +153,15 @@ and watch would need (written, not run, unless the owner has paired them). Confi
 `phone_walk` run on the Mac? Counts.
 Mend on the branches (vulti-admin, the usual trailer); nothing registered, signed for distribution or uploaded.
 
+**16. Try-it rows (decision 78; the owner: "all apps and extensions ready for testing").** When your build of entry 13
+exists: install that very build (Mac: the .app from the .dmg, in /Applications of a test account; iPhone: Run on the
+phone from the generated project; watch: once it is embedded), start it, make a NEW vault with made-up logins (never
+a real one), lock, unlock, add a login, quit and start again, find the login; on the Mac also switch AutoFill on if a
+profile allows and fill one login in Safari; on the iPhone the same in Safari. Then one line per row for
+`reports/production/try-it.md` in your answer file: who (which agent), which machine and system version, the date,
+the SHA-256 of the package or of the app's program, and what did not work. A row with nothing installed says what is
+missing (a profile, a device).
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
