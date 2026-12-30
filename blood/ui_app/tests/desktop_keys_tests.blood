@@ -8,7 +8,7 @@ test "Ctrl with N, L and a comma, on Linux and Windows alone, and not over a she
     defer b.end()
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         for (os, there) in [(app.os.Os.Mac, false), (.Ios, false), (.Android, false), (.Linux, true), (.Windows, true)] {
             let w = app.items_tests.opened()?
             w.s.words.os = os

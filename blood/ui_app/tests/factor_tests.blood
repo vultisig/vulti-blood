@@ -9,7 +9,7 @@ fn factor(s: app.App, host: str) -> Option<(str, str)> {
 }
 
 test "another two-factor way: chosen, asked where it goes, saved, shown, changed, taken away; what was not touched stays" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         let b = app.items_tests.bench()?
         defer b.end()
         provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
@@ -76,7 +76,7 @@ fn picker_source(mut w: app.walk.Walk, prefix: str) -> ui.Id {
 }
 
 test "desktop form pickers focus the current choice and reject keys from another opening" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         let b = app.items_tests.bench()?
         defer b.end()
         provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {

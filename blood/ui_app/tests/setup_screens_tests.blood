@@ -55,7 +55,7 @@ fn One.scan(mut o: One, from: str, wire: std.sync.Shared<std.sync.Mutex<app.devi
 fn say(t: str) -> bool needs { std.sys.Stdio } { if !t.is_empty() { std.sys.Stdio.eprintln(t) }; t.is_empty() }
 
 test "three devices by their screens: the codes, the steps, every size; each ends on its list, open" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (one(1, "Mac A")?, one(2, "Phone B")?, one(3, "Phone C")?)
@@ -86,7 +86,7 @@ test "three devices by their screens: the codes, the steps, every size; each end
 }
 
 test "two devices by their screens: both come to the emergency key's" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b) = (one(1, "Mac A")?, one(2, "Phone B")?)
@@ -106,7 +106,7 @@ test "two devices by their screens: both come to the emergency key's" {
 }
 
 test "a setup that is left: the others are told, nothing is on any disk, and it can be begun again" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (one(1, "Mac A")?, one(2, "Phone B")?, one(3, "Phone C")?)

@@ -64,11 +64,11 @@ fn go(way: Way) -> (u64, bool) needs { std.sys.Stdio, key_shares.Vc, std.sys.Ran
 }
 
 test "a disk that refuses: a save is not tried again and again" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { let (jobs, _) = go(.No)?; std.sys.Stdio.eprintln("$jobs jobs in 200 turns"); assert jobs < 20 }
+    provide { app.machine.Real } { let (jobs, _) = go(.No)?; std.sys.Stdio.eprintln("$jobs jobs in 200 turns"); assert jobs < 20 }
 }
 
 test "a disk that refuses: the vault locks and is wiped, by Lock, by time, as the Mac sleeps and as the app quits" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { for way in [Way.Pressed, .Idle, .Sleep, .Quit] { let (_, open) = go(way)?; assert !open } }
+    provide { app.machine.Real } { for way in [Way.Pressed, .Idle, .Sleep, .Quit] { let (_, open) = go(way)?; assert !open } }
 }
 
 /// What the slots' files hold.
@@ -107,11 +107,11 @@ fn hangs(way: Way) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tas
 }
 
 test "a disk that does not answer: Lock comes over the save after three seconds, by hand, by time and as the Mac sleeps; the save ends by itself" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { for way in [Way.Pressed, .Idle, .Sleep] { hangs(way)? } }
+    provide { app.machine.Real } { for way in [Way.Pressed, .Idle, .Sleep] { hangs(way)? } }
 }
 
 test "while a Lock waits for a save no other save begins: it comes in the turn after" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         let b = app.items_tests.bench()?
         defer b.end()
         provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
@@ -240,25 +240,25 @@ fn nap() needs { std.tasks.Tasks } { try { std.tasks.sleep(std.time.Duration { n
 
 // Three tests, for one took 27 of its 30 seconds: each file is a vault of its own and three seconds of waiting.
 test "a save that hangs at any of its files, and Lock over it: the login is on the disk once that answers, part 1" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         for at in ["main/activity.bin", "main/roster.json", "main/main.log"] { assert stuck(at, false)? }
     }
 }
 
 test "a save that hangs at any of its files, and Lock over it: the login is on the disk once that answers, part 2" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         for at in ["main/done.json", "slots/", "ssh-", "quick"] { assert stuck(at, false)? }
     }
 }
 
 test "a save that hangs at any of its files, and Lock over it: a refusal is told on the locked home" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         assert stuck("main/roster.json", true)? && stuck("slots/", true)?
     }
 }
 
 test "a save that the disk refused, and room again before Lock: Lock writes it, and has nothing to say; the app's own small saves are nobody's trouble" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         for person in [true, false] {
             let b = app.items_tests.bench()?
             defer b.end()
@@ -378,7 +378,7 @@ fn never(at: str, way: Way, on_read: bool = false) -> bool needs { std.sys.Stdio
 
 @timeout(ms: 120000)
 test "Lock over a held roster read: the locked window does not reopen it before the disk answers" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         assert never("main/roster.json", .Pressed, true)?
     }
 }
@@ -387,18 +387,18 @@ const WAITS: str = "Waiting for this device's disk to finish saving…"
 
 @timeout(ms: 120000)
 test "a disk that never answers: ten seconds after Lock the save is given up, nothing of the vault is left and the person is told; an unlock waits for the disk" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         for at in ["main/activity.bin", "main/roster.json", "main/main.log", "main/done.json", "slots/"] { assert never(at, .Pressed)? }
     }
 }
 
 @timeout(ms: 120000)
 test "a disk that never answers, as the Mac sleeps or the app quits: the vault is gone before that goes on" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { for way in [Way.Sleep, .Quit] { assert never("slots/", way)? } }
+    provide { app.machine.Real } { for way in [Way.Sleep, .Quit] { assert never("slots/", way)? } }
 }
 
 test "what a program left half written is taken away at the next start; of a save the person is told, once; what is being written now stays" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         let b = app.items_tests.bench()?
         defer b.end()
         let dir = std.r#test.TempDir.with_prefix("half")?

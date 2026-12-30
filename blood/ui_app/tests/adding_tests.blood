@@ -73,7 +73,7 @@ fn unlock(mut x: app.setup_screens_tests.One, mut y: app.setup_screens_tests.One
 }
 
 test "a vault on two devices gets its third: who scans when, every size, and all three end open with its records" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -139,7 +139,7 @@ test "a vault on two devices gets its third: who scans when, every size, and all
 }
 
 test "a lost device's place: it opens nothing any more; one left behind comes back as itself, with what it had" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c, d) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?, app.setup_screens_tests.one(4, "Phone D")?)
@@ -186,7 +186,7 @@ test "a lost device's place: it opens nothing any more; one left behind comes ba
 }
 
 test "the other device does not say it saved: the new one is in, the host says whom to bring back, and the share from before still opens" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -240,7 +240,7 @@ test "the other device does not say it saved: the new one is in, the host says w
 }
 
 test "a run that is left before anyone saved changes nothing; one left after the host saved goes on to its end" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -280,7 +280,7 @@ test "a run that is left before anyone saved changes nothing; one left after the
 }
 
 test "a vault on two devices opened with its key: the new device alone scans, and takes the lost one's place" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, d) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(4, "Phone D")?)
@@ -368,7 +368,7 @@ fn add(mut h: app.setup_screens_tests.One, mut o: app.setup_screens_tests.One, m
 }
 
 test "SSH keys that two devices sign with would stop: asked on each device before anyone saves; Cancel changes nothing" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -405,7 +405,7 @@ test "SSH keys that two devices sign with would stop: asked on each device befor
 }
 
 test "Replace device with the emergency key: read on the check, another vault's refused, Cancel goes back" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, d) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(4, "Phone D")?)
@@ -465,7 +465,7 @@ test "Replace device with the emergency key: read on the check, another vault's 
 }
 
 test "a frame changed on the way, at any point before the host saves, leaves every device as it was" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -515,7 +515,7 @@ fn add_after(mut a: app.setup_screens_tests.One, mut b: app.setup_screens_tests.
 fn for_text(all: Vec<u8>) -> str { let t = ""; for x in all { t.push("$x ") }; t }
 
 test "backup first: only join the matching vault and wait for approval before restoring" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         for matches in [false, true] {
             let wire = files()
             defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
@@ -564,7 +564,7 @@ test "backup first: only join the matching vault and wait for approval before re
 }
 
 test "a record part that does not go in: an ordinary Add device leaves it out, one that restores a backup stops" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         for strict in [false, true] {
             let wire = files()
             defer std.sync.Shared.release_mutex<app.device.Files>(move wire)

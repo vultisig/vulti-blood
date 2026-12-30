@@ -20,7 +20,7 @@ test "a setup code held up to the camera: the picture is taken out, the camera e
     defer b.end()
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         app.work(mut w.s)
         let _ = told(table)
@@ -48,7 +48,7 @@ test "no camera is left running: by Cancel, Escape, Lock, a closed window, and o
     defer b.end()
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         w.send(.Add)
         w.s.fields[app.SITE].set("mine.example")
@@ -102,7 +102,7 @@ test "transfer codes one after another: the sheet stays, a code held still is ta
     defer b.end()
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
         app.work(mut w.s)
@@ -135,7 +135,7 @@ test "why there is no picture: not allowed, with the way to the settings, or no 
     defer b.end()
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         w.send(.AddItem { kind: item.WIFI })
         app.work(mut w.s)
@@ -160,7 +160,7 @@ test "why there is no picture: not allowed, with the way to the settings, or no 
 test "the camera's sheet lies well in every window, with its picture, without one, and with the passkey note" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         for (what, form) in [(app.Scan.Setup, 0u8), (.Wifi, 1), (.Transfer, 2)] {
             match form { 0 => w.send(.Add), 1 => w.send(.AddItem { kind: item.WIFI }), _ => w.send(.Items { msg: .Ask { sheet: .ImportCodes } }) }
@@ -218,7 +218,7 @@ test "a photo from the person's iPhone: taken while the vault is open alone, aft
     defer b.end()
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         w.s.window = true
         for _ in 0..3 { app.work(mut w.s) }
@@ -252,7 +252,7 @@ test "the Scan page has the camera while it is up: a passkey code is only told o
     defer b.end()
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let f = app.stored.find("blood test one")?
         let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
         let code = a.seal_code("amber lamp violet comb harbour")?
@@ -295,7 +295,7 @@ test "a key's check has the camera on a page of its own: Cancel and Escape go ba
     defer b.end()
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let f = app.stored.find("blood test one")?
         let s = app.App.new(app.words.Words.english())
         s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
@@ -349,7 +349,7 @@ test "a Wi-Fi code held up to the camera, and its form given up: nothing of the 
     defer b.end()
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         app.wipe_copies_tests.searches()
         let w = app.items_tests.opened()?
         app.work(mut w.s)

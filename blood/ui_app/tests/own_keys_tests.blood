@@ -28,7 +28,7 @@ test "a locked keychain is asked again after two seconds, what needs a key waits
     defer b.end()
     let chain = std.sync.Shared.new_mutex<Chain>(Chain { says: [.Unavailable { status: -25308 }, .Unavailable { status: -25308 }, .Ready] })
     defer std.sync.Shared.release_mutex<Chain>(move chain)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), Soon(chain, b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+    provide { app.machine.Real, app.host.Quiet, app.device.Memory(b.files), Soon(chain, b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
         let s = app.App.new(app.words.Words.english())
         provide { app.device.Fixed(T0), app.Inline(b.waiting) } {
             s.load()
@@ -53,7 +53,7 @@ test "a lost key is said over every screen; the new one is made only when asked 
     defer b.end()
     let chain = std.sync.Shared.new_mutex<Chain>(Chain { says: [.Lost { missing: ["identity.pq"] }, .Unavailable { status: -25308 }, .Ready] })
     defer std.sync.Shared.release_mutex<Chain>(move chain)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), Soon(chain, b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), Soon(chain, b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         // A vault of this device, which its others know by the key it had then: another now.
         let o = app.keep_tests.open("blood test one")?
         o.end()

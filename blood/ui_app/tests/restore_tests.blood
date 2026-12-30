@@ -172,7 +172,7 @@ fn by_the_screens(had: Kept) needs { std.sys.Stdio, key_shares.Vc, std.sys.Rando
 
 @tag("slow") @timeout(ms: 180000)
 test "a vault restored from its backup, its code and its picture, by the screens" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let had = lost(1, NAME, true)?
         by_the_screens(had)?
         had.end()
@@ -181,7 +181,7 @@ test "a vault restored from its backup, its code and its picture, by the screens
 
 @tag("slow") @timeout(ms: 180000)
 test "a vault restored from its backup, its code and its picture, by the engine" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let had = lost(1, NAME, true)?
         by_the_engine(had)?
         had.end()
@@ -194,7 +194,7 @@ fn scan(mut t: app.backup_tests.Stage, code: str) needs { key_shares.Vc, std.sys
 }
 
 test "a restore that is left forgets the key, the name and the backup" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let had = lost(1, NAME, false)?
         let t = fresh(2, 0)?
         // The code came first: scanned, its passphrase and the vault's name typed.
@@ -252,7 +252,7 @@ test "a restore that is left forgets the key, the name and the backup" {
 }
 
 test "backup first: picker and drop reload setup, cancellation and a separate vault" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let had = lost(1, NAME, false)?
         let t = fresh(2, 0)?
         t.w.s.rest()
@@ -310,7 +310,7 @@ test "backup first: picker and drop reload setup, cancellation and a separate va
 
 @tag("slow") @timeout(ms: 600000)
 test "backup first: recover records and an attachment without choosing the backup again" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let had = lost(1, NAME, true)?
         let t = fresh(4, 0)?
         t.w.s.rest()
@@ -347,7 +347,7 @@ test "backup first: recover records and an attachment without choosing the backu
 
 @tag("slow") @timeout(ms: 600000)
 test "backup first: two and three devices scan once each and complete the selected setup" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let had = lost(1, NAME, true)?
         for devices in [0u8, 2, 3] {
             let cancel = devices == 0

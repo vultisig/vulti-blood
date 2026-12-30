@@ -31,14 +31,14 @@ fn after(key: str, by_form: bool) -> (str, str) needs { key_shares.Vc, std.sys.R
 }
 
 test "a past password that is revealed is the row's own, after the login has a new one" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { let (shown, own) = after("past:0", true)?; assert shown == own }
+    provide { app.machine.Real } { let (shown, own) = after("past:0", true)?; assert shown == own }
 }
 test "a password that is revealed is the login's own, after it was changed beneath the page" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { let (shown, own) = after("password", false)?; assert shown == own }
+    provide { app.machine.Real } { let (shown, own) = after("password", false)?; assert shown == own }
 }
 
 test "a login that is revealed and goes, deleted on another device, leaves nothing revealed" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         let b = app.items_tests.bench()?
         defer b.end()
         provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {

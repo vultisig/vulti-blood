@@ -408,13 +408,13 @@ fn refused(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>) nee
     assert ended(h) == "-" && sees(h, "No vault on this device.") && app.d_work_tests.asked(person) == ""
 }
 
-test "AutoFill: a site's one login after one check; several, a like name and what was typed are the person's to pick" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Logins)? } }
-test "AutoFill: a code's field, and half a code that another device sends" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Codes)? } }
-test "AutoFill: a passkey made while locked, used at once, and in the vault at the next unlock" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Passkeys)? } }
-test "AutoFill: too many lookups are refused before the person is asked" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Limit)? } }
-test "AutoFill: the browser's lookups beside a locked app count with its own, and the next unlock knows them" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Browser)? } }
-test "the browser saves, edits and adds a code beside a locked app: for the next unlock, and in Get at once" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Saves)? } }
-test "AutoFill: a check that was cancelled fills, shows and writes nothing; no vault" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Refused)? } }
+test "AutoFill: a site's one login after one check; several, a like name and what was typed are the person's to pick" { provide { app.machine.Real } { play(.Logins)? } }
+test "AutoFill: a code's field, and half a code that another device sends" { provide { app.machine.Real } { play(.Codes)? } }
+test "AutoFill: a passkey made while locked, used at once, and in the vault at the next unlock" { provide { app.machine.Real } { play(.Passkeys)? } }
+test "AutoFill: too many lookups are refused before the person is asked" { provide { app.machine.Real } { play(.Limit)? } }
+test "AutoFill: the browser's lookups beside a locked app count with its own, and the next unlock knows them" { provide { app.machine.Real } { play(.Browser)? } }
+test "the browser saves, edits and adds a code beside a locked app: for the next unlock, and in Get at once" { provide { app.machine.Real } { play(.Saves)? } }
+test "AutoFill: a check that was cancelled fills, shows and writes nothing; no vault" { provide { app.machine.Real } { play(.Refused)? } }
 
 fn coded(host: str, user: str, t: vault.entry.Totp) -> vault.entry.Entry { vault.entry.Entry { id: "$host$user", host: host.clone(), username: user.clone(), password: "p", quick: true, totp: .Some(t.clone()) } }
 

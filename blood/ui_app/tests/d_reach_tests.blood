@@ -23,7 +23,7 @@ fn all(mut w: app.walk.Walk, names: [str]) -> str { for n in names { let why = w
 test "an agent's two questions are ticked, timed and answered by their own buttons" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+    provide { app.machine.Real, app.host.Quiet, app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
         let w = open_window(move app.a11y_tests.full(0)?)
         assert app.a11y_tests.bring(mut w, "an agent asks for access") == ""
         w.s.now += 60
@@ -74,7 +74,7 @@ fn with_bot(ask: bool) -> app.App needs { std.tasks.Tasks, app.device.Disk, app.
 test "a bot: its ask is ticked, timed and allowed; its page is under Sharing, with what it may open and what is lent" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+    provide { app.machine.Real, app.host.Quiet, app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
         let w = open_window(move with_bot(true)?)
         let n = w.s.system.bots.ticked.len()
         assert w.press("a-rather-long-name-of-a-site-1") == "" && w.s.system.bots.ticked.len() == n + 1

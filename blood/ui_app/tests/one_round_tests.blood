@@ -103,7 +103,7 @@ test "a new login is one round, with its use in it; Lock writes nothing after it
     defer b.end()
     let said: std.sync.Shared<std.sync.Mutex<Vec<str>>> = std.sync.Shared.new_mutex<Vec<str>>([])
     defer std.sync.Shared.release_mutex<Vec<str>>(move said)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), Counted(b.files, said), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Quiet, app.Inline(b.waiting), Counted(b.files, said), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let (w, code) = app.saves_tests.vault()?
         w.settle()
         forget(said)

@@ -83,7 +83,7 @@ test "a store in a home: written under the released names, slots with a slot's r
 test "storage that could not be told: it is said, no vault is offered or taken in, and nothing is written" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.places.Shut, app.Inline(b.waiting), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700000) } {
+    provide { app.machine.Real, app.host.Quiet, app.places.Shut, app.Inline(b.waiting), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700000) } {
         let s = app.App.new(app.words.Words.english())
         defer s.end_app()
         s.load()

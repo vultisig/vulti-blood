@@ -94,7 +94,7 @@ test "an ask waits until nobody is busy, locks an open vault first, and is over 
 }
 
 test "two devices, both locked, with a session: Unlock on one opens Scan on the other, and Cancel closes it; not while something is typed there" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(2, true)?
         t.meet("Mac A", "Phone B")
         t.pass(6)
@@ -128,7 +128,7 @@ fn unlock(mut t: app.auto_tests.Three) needs { key_shares.Vc, std.sys.Random, st
 fn frame(t: app.auto_tests.Three, k: str) -> str { std.sync.Shared.with_mutex<app.device.Files, str>(t.wire, |mut f: app.device.Files| -> str { text(f.get(k) ?? []) }) }
 
 test "two devices with no session: the one with the code on its screen dials the other, says it, and begins no session; its end goes the same way" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(2, true)?
         t.pass(1)
         assert app.auto_tests.steps(t.a) == "" && frame(t, "auto.Mac A").starts_with("host guest ")
@@ -156,7 +156,7 @@ test "two devices with no session: the one with the code on its screen dials the
 }
 
 test "an open vault is locked before Scan opens; no other vault's device and no member is heard" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(2, false)?
         app.adding_tests.lock(mut t.a, t.wire)
         // B was opened a while ago, and lies on its list.
@@ -182,7 +182,7 @@ test "an open vault is locked before Scan opens; no other vault's device and no 
 }
 
 test "Export and Add device say it before they lock: the open vault of the other one is locked and its Scan page comes, though every way closes; a check that is refused ends it" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         for what in ["export", "add"] {
             // A vault on two, both open for a while and linked.
             let t = app.auto_tests.Three.new(2, true)?

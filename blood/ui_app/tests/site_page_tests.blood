@@ -37,5 +37,5 @@ fn opened() needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm
 }
 
 test "a site with two accounts, under its letter, is opened" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { opened()? }
+    provide { app.machine.Real } { opened()? }
 }

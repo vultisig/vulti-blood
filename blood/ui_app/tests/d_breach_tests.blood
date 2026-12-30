@@ -150,5 +150,5 @@ fn play(n: std.sync.Shared<std.sync.Mutex<Net>>) needs { std.sys.Fs, std.os.Libc
 test "the breach check: off until it is turned on; five digits of each password, four at a time; its replies counted here and gone at Lock" {
     let n = std.sync.Shared.new_mutex<Net>(Net {})
     defer std.sync.Shared.release_mutex<Net>(move n)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(n)? }
+    provide { app.machine.Real } { play(n)? }
 }

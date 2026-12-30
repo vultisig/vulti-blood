@@ -124,15 +124,15 @@ fn walked(k: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, pictur
         w.s.end_app()
     }
 }
-test "text of several bytes in every field of every entry, page and form: none is cut inside a character" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { walked(0)? } }
-test "the same, one byte on, in a long list" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { walked(1)? } }
-test "the same, two bytes on" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { walked(2)? } }
+test "text of several bytes in every field of every entry, page and form: none is cut inside a character" { provide { app.machine.Real } { walked(0)? } }
+test "the same, one byte on, in a long list" { provide { app.machine.Real } { walked(1)? } }
+test "the same, two bytes on" { provide { app.machine.Real } { walked(2)? } }
 
 /// What a code or a link begins with, and what follows is odd.
 const HEADS: [str; 17] = ["", "otpauth:", "otpauth://", "otpauth://totp/", "otpauth://totp/x?secret=", "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&issuer=", "otpauth-migration://offline?data=", "WIFI:", "WIFI:T:WPA;S:", "WIFI:S:x;P:", "vulti:", "vulti://", "VULTI", "https://", "http://", "MECARD:N:", "%E6%BC%A2%"]
 
 test "text of several bytes in every code, link and file from outside: none is cut inside a character" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         let b = app.items_tests.bench()?
         defer b.end()
         provide { app.files_tests.Person(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
@@ -202,7 +202,7 @@ fn on_screens(part: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks,
         }
     }
 }
-test "text of several bytes typed into every field of every screen, part 1: none is cut inside a character" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { on_screens(0)? } }
-test "text of several bytes typed into every field of every screen, part 2: none is cut inside a character" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { on_screens(1)? } }
-test "text of several bytes typed into every field of every screen, part 3: none is cut inside a character" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { on_screens(2)? } }
-test "text of several bytes typed into every field of every screen, part 4: none is cut inside a character" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { on_screens(3)? } }
+test "text of several bytes typed into every field of every screen, part 1: none is cut inside a character" { provide { app.machine.Real } { on_screens(0)? } }
+test "text of several bytes typed into every field of every screen, part 2: none is cut inside a character" { provide { app.machine.Real } { on_screens(1)? } }
+test "text of several bytes typed into every field of every screen, part 3: none is cut inside a character" { provide { app.machine.Real } { on_screens(2)? } }
+test "text of several bytes typed into every field of every screen, part 4: none is cut inside a character" { provide { app.machine.Real } { on_screens(3)? } }

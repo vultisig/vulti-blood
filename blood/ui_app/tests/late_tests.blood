@@ -20,7 +20,7 @@ fn waits(t: app.backup_tests.Stage) -> u64 { provide { app.device.Memory(t.f) } 
 fn logins(t: app.backup_tests.Stage, host: str) -> u64 { let n: u64 = 0; for e in t.w.s.open.contents.entries { if e.host == host { n += 1 } }; n }
 
 test "an import that the disk refuses: its sheet is there still, not done, and another try brings each login once" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.backup_tests.stage()?
         app.backup_tests.put(t.f, "files/Passwords.csv", "Title,URL,Username,Password\r\nElm,https://elm.example/in,eve,Fresh-7 word\r\n")
         app.backup_tests.put(t.f, "panel/csv", "Passwords.csv")
@@ -38,7 +38,7 @@ test "an import that the disk refuses: its sheet is there still, not done, and a
 }
 
 test "a refused save at an unlock: what waited in the inbox stays, and joins the vault once at the next try" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.backup_tests.stage()?
         t.turn(100)
         provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { assert try { let _ = app.inbox.add(app.core_tests.login("elm.example", "ada", "Test-1!amber", "", T0)?, app.device.Keys.public(), T0)?; true } catch { app.call.Fault { .. } => false } }
@@ -54,7 +54,7 @@ test "a refused save at an unlock: what waited in the inbox stays, and joins the
 }
 
 test "a restored backup that the disk refuses: the page says why and can be pressed again, and then it is done" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.backup_tests.stage()?
         t.w.s.path = [.Settings]
         t.w.send(.Sharing { msg: .Page { page: .Backup } })
@@ -75,7 +75,7 @@ test "a restored backup that the disk refuses: the page says why and can be pres
 }
 
 test "Choose image: what is chosen is read as a dropped one; closed, nothing happens; from another screen it opens nothing" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let o = app.setup_screens_tests.one(5, "Mac E")?
         let wire = app.setup_screens_tests.files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)

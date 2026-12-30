@@ -19,7 +19,7 @@ fn begin(mut a: app.setup_screens_tests.One, code: bool, wire: std.sync.Shared<s
 }
 
 test "a vault on two devices: a new code by both; both end open on the new keys and show it, the host checks it, and the old code opens nothing" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = app.adding_tests.files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -119,7 +119,7 @@ fn helped(o: app.setup_screens_tests.One, epoch: u32) { provide { app.device.Mem
 fn gone(o: app.setup_screens_tests.One) -> bool { provide { app.device.Memory(o.f) } { let k = app.beside.kept() ?? app.link.In {}; let all = app.cosigners.read(k); all.len() == 1 && all[0].gone } }
 
 test "three devices: a co-signer goes with the new keys; one that never says it saved is named, and keeps a way back; one that is left after it saved goes on to its end" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = app.adding_tests.files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -199,7 +199,7 @@ fn decoys(mut x: app.setup_screens_tests.One, mut y: app.setup_screens_tests.One
 }
 
 test "in the decoy a new key takes the same steps and looks the same; nothing is saved, its check passes with that code alone, and it opens nothing" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = app.adding_tests.files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -258,7 +258,7 @@ fn made(mut s: app.App, name: str) -> str needs { std.tasks.Tasks, app.device.Di
 }
 
 test "new keys on one device: nothing changes until both are checked; then the old code opens nothing, the vault is open by the new one, and a co-signer has gone" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = app.adding_tests.files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (o, old) = alone(NAME)?
@@ -305,7 +305,7 @@ fn png(o: app.setup_screens_tests.One) -> Vec<u8> { if o.w.s.picture is .Some(p)
 
 @tag("slow") @timeout(ms: 600000)
 test "a picture as the new key of two devices, and as the spare of new keys on one: hidden, checked, and the vault opens with it" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = app.adding_tests.files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
