@@ -89,7 +89,7 @@ static const struct { const char *name; void *to; } HAVE[] = {
     {"___error", s_errno}, {"__NSGetEnviron", s_environ}, {"_malloc", s_malloc}, {"_calloc", s_calloc}, {"_realloc", s_realloc}, {"_free", s_free}, {"_posix_memalign", s_posix_memalign},
     {"_memcpy", s_memcpy}, {"_memmove", s_memmove}, {"_memset", s_memset}, {"_bzero", s_bzero}, {"_memcmp", s_memcmp}, {"_memchr", s_memchr}, {"_strlen", s_strlen}, {"_getentropy", s_getentropy},
     {"_mmap", s_mmap}, {"_munmap", s_munmap}, {"_madvise", s_madvise}, {"_mprotect", s_mprotect}, {"_clock_gettime", s_clock_gettime}, {"_clock_gettime_nsec_np", s_nsec},
-    {"_dlsym", s_zero}, {"_dlerror", s_zero}, {"_issetugid", s_zero}, {"_getpagesize", s_page}, {"_sysconf", s_sysconf}, {"_sysctl", s_minus}, {"_sysctlbyname", s_minus}, {"_pthread_atfork", s_zero}, {"_atexit", s_zero}, {"__tlv_atexit", s_zero},
+    {"_dlsym", s_zero}, {"_dlerror", s_zero}, {"_issetugid", s_zero}, {"_getpagesize", s_page}, {"_sysconf", s_sysconf}, {"_getrlimit", s_minus}, {"_sysctl", s_minus}, {"_sysctlbyname", s_minus}, {"_pthread_atfork", s_zero}, {"_atexit", s_zero}, {"__tlv_atexit", s_zero},
     {"_pthread_key_create", s_key_create}, {"_pthread_setspecific", s_zero}, {"_pthread_self", s_self}, {"_pthread_main_np", s_zero}, {"_pthread_is_threaded_np", s_one}, {"_getpid", s_one}, {"_getppid", s_one}, {"_sched_yield", s_zero},
     {"_write", s_write}, {"_snprintf", s_snprintf}, {"_dprintf", s_dprintf}, {"__exit", s_exit}, {"__setjmp", s_setjmp}, {"__longjmp", s_longjmp}, {"__tlv_bootstrap", tlv},
     {"_os_sync_wake_by_address_all", s_wake}, {"_os_sync_wake_by_address_any", s_wake}, {"_mach_thread_self", s_one}, {"_mach_port_deallocate", s_zero}, {"_thread_info", s_one},

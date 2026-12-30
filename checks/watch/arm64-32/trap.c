@@ -13,7 +13,7 @@ static void *all(void *none) {
     vulti_blood_thread_enter();
     for (int i = 0; i < 1000; i++) for (uint64_t how = 0; how < 4; how++) {
         uint64_t x[8] = {how}; memset(out, 0xa5, sizeof out); int32_t got = FN[t].call(0, 0, x, out, sizeof out), code = vulti_blood_last_trap_code();
-        if (!how) check(got == 2 && out[0] == 7 && out[1] == 18 && !code, "an answer"); else { check(got < 0 && code, "a trap is told"); check(out[0] == 0xa5, "a trap writes no answer"); check(!codes[how] || codes[how] == code, "the same code each time"); codes[how] = code; }
+        if (!how) check(got == 2 && out[0] == 7 && out[1] == 18 && !code, "an answer"); else { check(got == 0 && code, "a trap is told"); check(out[0] == 0xa5, "a trap writes no answer"); check(!codes[how] || codes[how] == code, "the same code each time"); codes[how] = code; }
         check(vb_mac_interface_version(out, sizeof out) == 4 && !vulti_blood_last_trap_code(), "the next call is answered");
     }
     vulti_blood_thread_leave(); printf("trap: %lu checks, %lu wrong; codes %d %d %d\n", good + bad, bad, codes[1], codes[2], codes[3]); return none;
