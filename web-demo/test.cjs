@@ -74,7 +74,7 @@ async function visit(browser, base, name, options, walk) {
   check('no request after it was loaded', asked.length === loaded, `${loaded} while loading; ${asked.slice(loaded).join(' ')}`)
   check('only its own folder was asked', asked.every(u => u.startsWith(base + '/')))
   check('every file is asked for by its build', asked.filter(u => !u.endsWith('/' + ENTRY) && !(OWN && PLAIN.test(u))).every(u => /\?v=[0-9a-f]{8}$/.test(u)))
-if (APP) check('in the browser\'s storage: the app\'s own database alone', await p.evaluate(async own => localStorage.length + sessionStorage.length + document.cookie.length + (await caches.keys().catch(() => [])).filter(k => !own || !k.startsWith('vulti-blood ')).length === 0 && ((await indexedDB.databases?.()) || []).every(x => x.name === 'vulti-blood-wasm'), OWN))
+if (APP) check('in the browser\'s storage: the app\'s own database, and a word that there was a vault', await p.evaluate(async own => Object.keys(localStorage).filter(k => k !== 'vulti-blood-wasm-kept' || localStorage[k] !== '1').length + sessionStorage.length + document.cookie.length + (await caches.keys().catch(() => [])).filter(k => !own || !k.startsWith('vulti-blood ')).length === 0 && ((await indexedDB.databases?.()) || []).every(x => x.name === 'vulti-blood-wasm'), OWN))
   else check('nothing in the browser\'s storage', await p.evaluate(async () => localStorage.length + sessionStorage.length + document.cookie.length + ((await indexedDB.databases?.()) || []).length + (await caches.keys().catch(() => [])).length) === 0)
   check('no error, no warning', !wrong.length, wrong.join(' / '))
   check('no call for a system\'s window', (await p.evaluate(() => demo.ask('info'))).reached.length === 0)

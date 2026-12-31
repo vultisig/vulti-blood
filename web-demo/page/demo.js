@@ -1,8 +1,8 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=ef7316dc'
-import { samples } from './samples.js?v=ef7316dc'
-import { programs } from './programs.js?v=ef7316dc'
-import { zip, unzip } from './zip.js?v=ef7316dc'
+import { around } from './around.js?v=0874a810'
+import { samples } from './samples.js?v=0874a810'
+import { programs } from './programs.js?v=0874a810'
+import { zip, unzip } from './zip.js?v=0874a810'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12, action: 17 }
 const SHOW_MENU = 6
 
@@ -67,11 +67,14 @@ function fresh(id) {
   return c.transferControlToOffscreen()
 }
 
+/// What the app needs of a browser: SIMD (a module of one function, v128.const and i8x16.popcnt), and a canvas for a worker.
+const able = () => { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])) && 'transferControlToOffscreen' in HTMLCanvasElement.prototype } catch { return false } }
+
 async function open() {
   const mine = ++run
   opened = false
   try {
-    worker ||= new Worker('worker.js?v=ef7316dc' + (LINKING === 'on' ? '&link' : ''), { type: 'module' })
+    worker ||= new Worker('worker.js?v=0874a810' + (LINKING === 'on' ? '&link' : ''), { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -95,6 +98,7 @@ async function open() {
     const had = await ask(null, 'open', { dark: isDark(), still: still.matches, few: matchMedia('(pointer: coarse)').matches, sizes, canvases, keeps: APP }, Object.values(canvases))
     if (mine !== run) return
     opened = true
+    if (APP && !had.length && marked()) { lost = true; keeping({ on: false }) }
     if (APP && had.some(k => k !== 'laptop')) phones(true)
     marks.started ||= performance.now()
     for (const id in all) { all[id].box.hidden = false; hands(all[id]) }
@@ -116,7 +120,7 @@ async function open() {
     if (mine !== run) return
     console.error(e)
     $('loading').hidden = false
-    $('loading').textContent = /kept cannot be read|decrypt|OperationError/i.test(e.name + e.message) ? 'What this browser kept cannot be read. Nothing was changed. "Delete everything" begins anew.' : 'This browser could not start the app. It needs WebAssembly with SIMD, and a canvas that a worker may draw on.'
+    $('loading').textContent = /kept cannot be read|decrypt|OperationError/i.test(e.name + e.message) ? 'What this browser kept cannot be read. Nothing was changed. "Delete everything" begins anew.' : able() ? 'The app did not arrive whole. Look at the network, then load this page again. What this browser kept is still there.' : 'This browser could not start the app. It needs WebAssembly with SIMD, and a canvas that a worker may draw on.'
   }
 }
 
@@ -135,11 +139,19 @@ function linkState() {
   if (linkSaid) $('linked').textContent = linkSaid === 'up' ? 'On. A relay is there.' : 'On. No relay has answered yet.'
 }
 const alone = () => lone ||= !navigator.locks ? Promise.resolve(true) : new Promise(y => navigator.locks.request('vulti-blood-wasm', { ifAvailable: true }, lock => { y(!!lock); if (!lock) { lone = null; return } return new Promise(() => {}) }).catch(() => y(true)))
-function keeping({ on, why, none }) {
+function keeping({ on, why, none, vault }) {
   if (!$('kept')) return
-  $('kept').textContent = none ? 'This browser keeps nothing: the vault is gone when the page is closed.' : why ? 'NOT kept: the browser did not write it. Save a backup.' : on ? 'Writing…' : 'Kept in this browser.'
-  $('kept').className = none || why ? 'bad' : ''
+  if (!on) unkept = !!why
+  // A word to the next visit: there was a vault here. Without it a browser that lost its store would show an app that never had one.
+  if (vault) { lost = false; mark(true) } else if (vault === false && !lost) mark(false)
+  $('kept').textContent = none ? 'This browser keeps nothing: the vault is gone when the page is closed.' : why ? 'NOT kept: the browser did not write it, and is asked again. Save a backup before you close this page.' : lost ? LOST : on ? 'Writing…' : 'Kept in this browser.'
+  $('kept').className = none || why || lost ? 'bad' : ''
 }
+let unkept = false, lost = false
+const LOST = 'This browser lost the vault that it kept: its disk was full, or something cleared its data. Restore it from your backup.', MARK = 'vulti-blood-wasm-kept'
+const mark = on => { try { on ? localStorage.setItem(MARK, '1') : localStorage.removeItem(MARK) } catch {} }
+const marked = () => { try { return !!localStorage.getItem(MARK) } catch { return false } }
+addEventListener('beforeunload', e => { if (unkept) { e.preventDefault(); e.returnValue = '' } })
 /// The phones are there from the start, but on the page only when they are asked for, or hold a vault.
 function phones(on) {
   two = on; document.body.classList.toggle('two', on)
@@ -962,7 +974,7 @@ const anew = () => {
 $('restart').onclick = APP ? () => $('sure').showModal() : anew
 if (APP) {
   $('surenot').onclick = () => $('sure').close()
-  $('surely').onclick = async () => { $('sure').close(); try { await Promise.race([ask(null, 'forget'), sleep(5000).then(() => { throw Error('no answer') })]) } catch { dead = true; worker?.terminate(); worker = null; await new Promise(y => { const r = indexedDB.deleteDatabase('vulti-blood-wasm'); r.onsuccess = r.onerror = r.onblocked = y }); dead = false }; phones(false); anew(); tell('Everything is deleted') }
+  $('surely').onclick = async () => { $('sure').close(); try { await Promise.race([ask(null, 'forget'), sleep(5000).then(() => { throw Error('no answer') })]) } catch { dead = true; worker?.terminate(); worker = null; await new Promise(y => { const r = indexedDB.deleteDatabase('vulti-blood-wasm'); r.onsuccess = r.onerror = r.onblocked = y }); dead = false }; lost = unkept = false; mark(false); phones(false); anew(); tell('Everything is deleted') }
   $('phones').onclick = () => phones(!two)
 }
 const sys = around({ all: () => all, note, tell, still, look, typed: n => TYPES[n.slice(n.lastIndexOf('.') + 1).toLowerCase()] || 'application/octet-stream', name: d => NAME[d.key], help: helps, second })

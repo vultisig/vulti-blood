@@ -1,9 +1,9 @@
 // The module lives here, beside the page: whatever it computes, the page goes on. All devices are in one instance, for they share
 // its memory and speak to one another in it. A key is hidden in a picture by workers of their own (hiding.js).
-import { start, speak } from './machine.js?v=ef7316dc'
-import { keepHelp, keepText, work } from './jobs.js?v=ef7316dc'
-import { gather, hide } from './hiding.js?v=ef7316dc'
-import { store } from './keep.js?v=ef7316dc'
+import { start, speak } from './machine.js?v=0874a810'
+import { keepHelp, keepText, work } from './jobs.js?v=0874a810'
+import { gather, hide } from './hiding.js?v=0874a810'
+import { store } from './keep.js?v=0874a810'
 
 const say = (what, more, move) => postMessage({ what, ...more }, move || [])
 const devs = {}
@@ -14,7 +14,17 @@ async function save(d) {
   const b = d.keep()
   if (!b) return
   say('keeping', { on: true })
-  try { await disks.put(d.key, b); say('keeping', { on: false }) } catch (e) { say('keeping', { on: false, why: String(e?.message || e) }) }
+  await told(disks, disks.put(d.key, b))
+}
+/// What came of a write. "Kept" is said when nothing is owed, of any device; else it is tried again until the browser takes it.
+let later = 0
+async function told(s, write) {
+  let why = ''
+  try { await write } catch (e) { why = String(e?.message || e) }
+  if (s !== disks) return
+  if (!s.owed) return say('keeping', { on: false, vault: Object.values(devs).some(d => d.vault) })
+  say('keeping', { on: false, why: why || 'not written yet' })
+  later ||= setTimeout(() => { later = 0; if (s === disks) told(s, s.again()) }, 3000)
 }
 let machine = null, module = null, team = null
 
@@ -79,7 +89,7 @@ async function table(to) {
   return out
 }
 async function texts() {
-  const get = async f => { const r = await fetch(f + '?v=ef7316dc'); if (!r.ok) throw Error(f); return r.arrayBuffer() }
+  const get = async f => { const r = await fetch(f + '?v=0874a810'); if (!r.ok) throw Error(f); return r.arrayBuffer() }
   const [pack, help] = await Promise.all([get('words.pack'), get('help.json')])
   words = pack
   keepHelp(help)
@@ -103,14 +113,14 @@ const DO = {
   async open({ dark, still, few, sizes, canvases, keeps }) {
     for (const key in devs) { devs[key].stop(); clearTimeout(devs[key].soon); delete devs[key]; delete pushed[key] }
     machine?.close(); machine = null; disks = null
-    module ||= await compiled('demo.wasm?v=ef7316dc')
+    module ||= await compiled('demo.wasm?v=0874a810')
     machine = await start(module)
     looks = { dark, still }; language = null
     for (const [key, name] of [['laptop', 'Laptop'], ['phone', 'Phone'], ['watch', '']]) add(key, name, sizes[key], canvases[key])
     const had = keeps ? await recall() : []
     texting ||= texts().catch(e => { console.warn('words:', e.message); texting = null })
     // The helpers come after the first picture, and are all there from then on: nothing is asked of the network later.
-    team ||= compiled('hide.wasm?v=ef7316dc').then(m => gather(m, few)).catch(e => { console.warn('helpers:', e.message); team = null; return 0 })
+    team ||= compiled('hide.wasm?v=0874a810').then(m => gather(m, few)).catch(e => { console.warn('helpers:', e.message); team = null; return 0 })
     return had
   },
   /// One more app beside the others, on the same bus.
@@ -123,7 +133,7 @@ const DO = {
     d.lock()
     for (let i = 0; i < 40 && d.flags & 16; i++) d.step()
     d.remove(); clearTimeout(d.soon); delete devs[key]; delete pushed[key]
-    await disks?.drop(key)
+    if (disks) await told(disks, disks.drop(key))
   },
   async helpers() { await Promise.all([team, texting]); if (words) await DO.speak({ to: 'en' }) },
   /// All devices in another language; what the page needs of the table is given back.
