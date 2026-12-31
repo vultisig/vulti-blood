@@ -43,3 +43,28 @@ test "a narrow entry has its value under its name, whole, and a password's signs
         }
     }
 }
+
+fn draw_typed(s: App, mut v: ui.View<Msg>) {
+    v.col("box", ui.Box { w: .Fixed { pt: s.w - 40.0 } }) { mut v => plain(s, mut v, SITE, "Site", app.look.ink(false)) }
+}
+fn typed_hears(mut _s: App, move _m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> { move c }
+
+test "on a phone the caret after the last letter of a form's field stands beside it, and where the name is over it the value begins under the name" {
+    for (w, narrow) in [(360.0f32, false), (195.0, true)] {
+        let s = narrow_app(.Android, w)
+        s.fields[SITE] = ui.TextField { value: "ada", selection: ui.doc.Selection { anchor: 3, caret: 3 } }
+        let scene = ui.Scene.open<Msg>(64, w, 760.0)
+        let sh = ui.FakeShell {}
+        let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_typed)
+        let id = ui.key("box").child("f$SITE").child("in")
+        scene.input_with(mut s, .Focus { id }, draw_typed, typed_hears)
+        scene.input_with(mut s, .Key { key: .End, mods: ui.Mods {} }, draw_typed, typed_hears)
+        let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_typed)
+        assert scene.focused() == id
+        let r = scene.rect_of(id) ?? ui.Rect.zero()
+        let x = scene.slab.shown.ime_cursor.x
+        // The caret is 1.5 wide; pressed against the field's end it lies over the letter.
+        assert x + 1.5 < r.x + r.w
+        if narrow { assert x < r.x + r.w / 2.0 } else { assert x > r.x + r.w / 2.0 }
+    }
+}

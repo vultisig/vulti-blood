@@ -81,9 +81,11 @@ test "the home moves with another program in front and round an alert, and asks 
     assert s.window_frames() == .Steady
     for hz in [60u64, 90, 120] {
         s.orbit.last = 0
+        // Before the first comet, which wants every picture.
+        s.sky = app.sky.Sky {}
         let (now, drawn) = (1000000000u64, 0u64)
-        for _ in 0..hz * 10 { if s.motion_due(now) { s.advance_motion(now); drawn += 1 }; now += 1000000000 / hz }
-        assert drawn >= 290 && drawn <= 310
+        for _ in 0..hz * 4 { if s.motion_due(now) { s.advance_motion(now); drawn += 1 }; now += 1000000000 / hz }
+        assert drawn >= 116 && drawn <= 124
     }
 }
 
@@ -161,4 +163,25 @@ test "coming to Home the inner ring makes a third of a turn that a person sees, 
     assert !s.motion_quick() && turned > 1.85 && turned < 1.95
     // Two thirds of it in the first half of the time.
     assert half > turned * 0.65 && half < turned * 0.75
+}
+
+test "Linux, which does not say that a window is minimised: the home rests after ten minutes untouched, and a press or a change of the window has it go on" {
+    for os in [app.os.Os.Mac, .Windows, .Linux] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.screen = .Locked
+        let now = 1000000000u64
+        for _ in 0..5990 { now += 100000000; s.advance_motion(now) }
+        assert s.window_frames() != .None
+        for _ in 0..20 { now += 100000000; s.advance_motion(now) }
+        assert (s.window_frames() == .None) == (os == .Linux)
+        let at = s.orbit.seconds
+        now += 3600000000000
+        let w = app.walk.Walk.new(move s, "")
+        w.resize(700.0, 800.0)
+        w.send(.Size { info: ui.WindowInfo { w: 700.0, h: 800.0 } })
+        assert w.s.window_frames() != .None
+        w.s.advance_motion(now)
+        assert w.s.orbit.seconds == at
+    }
 }

@@ -526,6 +526,12 @@ light and dark, and the camera page's Done and Other buttons, whose ground is kn
 FIRST the phone's link log and crash logs for the prompt that closed, as asked of the owner at 10:06 UTC; only then install, over whatever is there. 61 to 64 hold word for word
 with this commit. New to look at: the times to linked and of ten asks, with the Mac's agent (Mac queue 176). Known: a share's page may stay "Sending" now and then (2 in 25).
 **READ FIRST (2026-12-31 15:57 UTC): 4436, main `b7af1c731076fc04cfacdfae297b89f819e94c04`, fast gate 981 of 981, takes the place of 4435 in this item, if 4435 is not installed yet. If it is, leave it. All else in the item holds.**
+**READ THIS BEFORE THE LINE ABOVE (2026-12-31 18:55 UTC): 4438, main `7c86390a6fc15bee06f1133dccac39a652b0837b`, fast gate 1004 of 1004, takes the place of 4435, 4436 and 4437 in this item, whichever is installed. The phone's log is still read first. New to look at besides: the home page. KNOWN: now and then two devices opened together stay without a link for a minute, one saying Linked; lock and open one of them, and write down when it happened and which one said it.**
+
+**66. TEXT SIZE ON THE IPHONE, IN THE SIMULATOR (2026-12-31 19:10 UTC). Needs neither the owner nor the phone.** Branch `vulti-wip/ios-text-size` 362478072acfbac0f26175a86ff68834a80687c7, or main once it is there. Build
+ios/ui_shell with Xcode for the simulator; take pictures of the list, a login and Settings at `xcrun simctl ui booted content_size` extra-small, large, extra-extra-extra-large and
+accessibility-extra-extra-extra-large, changing it while the app is open. Right is: sharp, whole to all four edges, a tap lands where it is drawn at the bottom right, the keyboard
+covers no field, VoiceOver's frame lies on its row, and large is as it was before. A compiler error of BloodView.m or main.m whole, please; Apple's compiler has not seen these lines.
 
 ## Done
 

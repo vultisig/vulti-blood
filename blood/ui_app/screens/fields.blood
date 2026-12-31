@@ -91,7 +91,7 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
                 // On a phone the whole height of the row takes the tap; the text and its caret stay as high as a line.
                 let around = if s.words.os.phone() { (high - app.look.line_of(pt)) / 2.0 } else { 0.0 }
                 // The system's own caret in a secure field is its blue, in the light and in the dark.
-                let inner = v.style(ui.Style { caret_ink: .Some(if !hidden || t.shown || at == KEY { c.primary } else { app.look.system_blue() }), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.xy(0.0, around), color: .Some(if t.count() == 0 { if page { app.look.prompt_ink(c) } else { c.dim } } else { c.word }), font: app.look.font(pt, if focus { ui.FACE_MONO } else { ui.FACE_REGULAR }), text_align: if page || leading || over { .None } else { .Some(.Right) } })
+                let inner = v.style(ui.Style { caret_ink: .Some(if !hidden || t.shown || at == KEY { c.primary } else { app.look.system_blue() }), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets { left: 0.0, top: around, right: if page || leading { 0.0 } else { s.caret_room() }, bottom: around }, color: .Some(if t.count() == 0 { if page { app.look.prompt_ink(c) } else { c.dim } } else { c.word }), font: app.look.font(pt, if focus { ui.FACE_MONO } else { ui.FACE_REGULAR }), text_align: if page || leading || over { .None } else { .Some(.Right) } })
                 v.secret_field("in", if page || leading { prompt } else { hint }, cell, !hidden || t.shown || at == KEY, ui.FieldSpec { style: inner, h: .Fixed { pt: app.look.line_of(pt) + 2.0 * around } }) { move change => .Secret { at, change: move change } }
                 if !page { v.describe_name(prompt) }
                 // Here, since a key comes to the field that has the focus and not to what is round it.
@@ -110,7 +110,7 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
             return
         }
         // In a form what is typed stands at the right.
-        if !page && !leading && !lines && !over { v.spacer("before", .Fill, .Fixed { pt: 1.0 }) }
+        if !page && !leading && !over && !lines { v.spacer("before", .Fill, .Fixed { pt: 1.0 }) }
         let room = if page { 300.0 } else { std.num.max(s.sheet_wide() - 60.0 - v.measure_text(prompt, app.look.font(pt, ui.FACE_REGULAR)) - 60.0, 60.0) }
         if t.is_held() {
             let dots = std.text.repeat("•", std.num.min(t.count(), 24))
@@ -201,14 +201,17 @@ fn plain(s: App, mut v: ui.View<Msg>, at: u64, label: str, c: app.look.Ink) {
     if over { name_over(mut v, "f$at", label, c) }
     v.row("f$at", ui.Box { h: .Fixed { pt: LINE }, gap: 8.0, align: .Center }) { mut v =>
         if !leading && !over { row_name(mut v, label, c) }
-        let st = if leading { v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(c.word), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) }) } else { right_text(mut v, c, over) }
+        let st = if leading { v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(c.word), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) }) } else { typed_text(s, mut v, c) }
         v.text_field("in", if leading { label } else { "" }, s.fields[at], ui.FieldSpec { style: st, h: .Fixed { pt: app.look.line_of(app.look.BODY) } }) { move change => .Edit { at, change: move change } }
         v.describe_name(label)
     }
 }
 
-/// What is typed in a form's field, at the right as on a Mac; `left`: under its name, in a narrow window.
-fn right_text(mut v: ui.View<Msg>, c: app.look.Ink, left: bool = false) -> ui.StyleId { v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(c.word), font: app.look.font_at(app.look.BODY, ui.FACE_REGULAR, if left { .Left } else { .Right }) }) }
+/// What a phone's field keeps at its right end for the caret, which is 1.5 wide: pressed against the end it lies over the last letter.
+fn App.caret_room(s: App) -> f32 { if s.words.os.phone() { 2.0 } else { 0.0 } }
+
+/// What is typed in a form's field, at the right as on a Mac; at the left where its name is over it, as on an entry's page.
+fn typed_text(s: App, mut v: ui.View<Msg>, c: app.look.Ink) -> ui.StyleId { v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets { left: 0.0, top: 0.0, right: s.caret_room(), bottom: 0.0 }, color: .Some(c.word), font: app.look.font_at(app.look.BODY, ui.FACE_REGULAR, if s.narrow() { .Left } else { .Right }) }) }
 
 /// The group's own name field (`s.items.name`), in a form.
 fn name_field(s: App, mut v: ui.View<Msg>, label: str, c: app.look.Ink) {
@@ -225,7 +228,7 @@ fn name_field(s: App, mut v: ui.View<Msg>, label: str, c: app.look.Ink) {
             let shown = app.look.fit(mut v, label, app.look.font(app.look.BODY, ui.FACE_REGULAR), room)
             row_name(mut v, shown, c)
         } else { row_name(mut v, label, c) }
-        v.text_field("in", "", s.items.name, ui.FieldSpec { style: right_text(mut v, c, s.narrow()), h: .Fixed { pt: field } }) { move change => .Items { msg: .Name { change: move change } } }
+        v.text_field("in", "", s.items.name, ui.FieldSpec { style: typed_text(s, mut v, c), h: .Fixed { pt: field } }) { move change => .Items { msg: .Name { change: move change } } }
         v.describe_name(label)
     }
 }

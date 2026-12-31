@@ -1,0 +1,58 @@
+/// A vault with many logins is opened in parts: the same as at once.
+namespace app.open_parts_tests
+
+const T0: u64 = 1766700000
+const NAME: str = "blood test one"
+
+/// More than two parts of logins in the vault of `NAME`. Its code's key.
+fn many() -> u64 needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let (key, _) = app.decoy_slot_tests.made()?
+    let o = app.decoy_slot_tests.shown(NAME, key, T0 + 20)?
+    let all: Vec<vault.entry.Entry> = []
+    for i in 0..1100 { all.push(app.core_tests.login("shop$i.example", "ada", "Test-1!amber $i", "", T0 + 21)?) }
+    o.save_all(all, T0 + 22)?
+    app.session.wipe_entries(mut all)
+    o.end()
+    key
+}
+/// Unlocked, and nothing opened yet; each part ends as soon as it may.
+fn begun(key: u64) -> (app.session.Open, Vec<u8>) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let v = app.decoy_slot_tests.found(NAME)?
+    let (u, share) = app.keys.unlock_with(v, key)?
+    app.call.end(share)
+    let (o, came) = app.keys.enter_begun(move v, u)?
+    o.opens_for = 0
+    (move o, came)
+}
+fn hosts(o: app.session.Open) -> Vec<str> { let out: Vec<str> = []; for e in o.contents.entries { out.push("${e.id} ${e.host} ${e.password}") }; out }
+
+@timeout(ms: 90000)
+test "opened in parts: nothing is there before the last, and then it is the vault that opens at once" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { let went: Result<(), app.call.Fault> = try {
+        let k = app.core_tests.soft_of(1)?
+        let d = app.decoy_slot_tests.files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let key = many()?
+            defer app.call.end(key)
+            let whole = app.decoy_slot_tests.shown(NAME, key, T0 + 30)?
+            let (o, _) = begun(key)?
+            let parts: u64 = 0
+            while !o.open_on()? {
+                parts += 1
+                assert parts < 9 && o.contents.entries.is_empty()
+            }
+            assert parts == 2 && o.contents.entries.is_empty()
+            o.read(T0 + 30)?
+            assert hosts(o) == hosts(whole) && hosts(o).len() == 1101
+            // A small one, with the time it has in the app, is one part.
+            let (n, _) = begun(key)?
+            n.opens_for = 60000000000
+            assert n.open_on()?
+            o.end()
+            n.end()
+            whole.end()
+        }
+        k.key.wipe()
+    }; if went is .Err(e) { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } }
+}

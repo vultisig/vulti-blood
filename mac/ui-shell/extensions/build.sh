@@ -28,7 +28,7 @@ case "$fillid" in org.vulti.blood.*autofill) ;; *) echo "build: $fillid is not t
 case "$exports$fillid" in '<'*.probe.*) echo "build: --exports is for the app's extension, not a probe's" >&2; exit 1 ;; esac
 [ -z "$profile" ] || [ -f "$words/de.json" ] || { echo "build: --words FOLDER, or AutoFill speaks English alone" >&2; exit 1; }
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-case "$(blood --version)" in "blood 0.0.27 "*) ;; *) echo "build: needs blood 0.0.27" >&2; exit 1 ;; esac
+"$root/scripts/compiler.sh" build
 mkdir -p "$out"; out=$(cd "$out" && pwd); src=$(mktemp -d "$out/src.XXXXXX"); trap 'rm -rf "$src"' EXIT
 cp -R "$root/blood/helpers/relay" "$root/blood/ui_ext" "$src/"
 echo 'Workspace { members: ["relay", "ui_ext"] }' > "$src/workspace.blood"
