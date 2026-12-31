@@ -23,4 +23,3 @@ checks/net/iroh/stream/run.sh	the same
 checks/net/iroh/wire.sh	the same
 checks/net/libtailcat/build.sh	takes 0.0.23 or, with BLOOD_SRC, 0.0.27. The network's session's
 verification/env.sh	the proofs' tools are built with 0.0.22 and the network's proofs were recorded with 0.0.23: neither is in the app
-mac/blood-ffi/fresh-check.sh	a planted library of another compiler, which has to be refused
