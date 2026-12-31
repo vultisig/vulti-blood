@@ -451,6 +451,19 @@ pub fn Net.is_direct(_n: Net, conn: u64) -> bool needs { std.sys.Clock } {
     r
 }
 
+/// How many bytes of what this side wrote the other device has acknowledged, since the connection began: it only rises. What stands still while something is on its
+/// way tells a dead way from a slow one.
+pub fn Net.acked(_n: Net, conn: u64) -> u64 needs { std.sys.Clock } {
+    let c = begin(conn, 0, [.Conn]) catch { _ => return 0 }
+    let r = c.p.with_mutex({ mut s =>
+        let all = 0u64
+        for i in s.items { if i.serial == c.serial { if i.conn is .Some(id) { for n in s.node { all = n.acked(id) } } } }
+        all
+    })
+    c.done()
+    r
+}
+
 /// Has a client look for a direct way now, and not only at its next turn, up to five seconds later: the disco ping of `route`, whose answer nobody waits for.
 /// Nothing on a server's connection: the one that dialed asks.
 pub fn Net.seek(_n: Net, conn: u64) needs { std.sys.Clock, std.sys.Random } {

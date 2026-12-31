@@ -135,6 +135,8 @@ priv struct Conn {
     edge_at: u32,
     /// And when the peer was told last.
     said: u32,
+    /// Bytes of this side's that the peer has, since the beginning.
+    acked: u64,
     /// The handshake was done once: whoever listens gets it, whatever became of it since.
     stood: bool,
     heard: u64,
@@ -170,7 +172,7 @@ priv fn conn(owner: Owner, phase: Phase, peer: [u8; 16], peer_port: u16, port: u
         // RFC 6582 section 3.2: the first sequence number; here always the one after.
         recover: iss.wrapping_add(1), again: false, sacks: true, sacked: [], high: iss, rescue: iss, mark: iss, sent_at: now, spoke_at: now,
         srtt: 0, rttvar: 0, rto: FIRST_RTO, timed: .None, tries: 0, since: now,
-        rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, wide_in: 0, wide_out: 0, flow: 0, counted: 0, flow_at: now, wants: 0, rest_at: NEVER, edge_at: 0, said: 0, stood: false, heard: now,
+        rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, wide_in: 0, wide_out: 0, flow: 0, counted: 0, flow_at: now, wants: 0, rest_at: NEVER, edge_at: 0, said: 0, acked: 0, stood: false, heard: now,
         ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, end_at: NEVER, burst: 0, burst_at: 0, more_at: NEVER,
         told_at: 0, told: 0,
     }

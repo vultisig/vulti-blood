@@ -716,8 +716,11 @@ fn joined(mut s: app.App, mut r: Run, asked: Option<Vec<u8>>) -> bool needs { ap
 }
 
 /// After each round: when the next one has to come for the links' own sake, and which devices are to be dialled once more beside the connection there is.
-pub fn ways(s: app.App) needs { app.device.Disk, app.link.Link } {
-    let due = std.num.min(app.lanes.due(s.flow.ch), std.u64.MAX)
+pub fn ways(mut s: app.App) needs { app.device.Disk, app.link.Link } {
+    app.lanes.reread(mut s.flow.ch)
+    for l in mut s.sharing.links { app.lanes.reread(mut l.ch) }
+    for r in mut s.sharing.auto.runs { app.lanes.reread(mut r.ch) }
+    let due = app.lanes.due(s.flow.ch)
     for l in s.sharing.links { due = std.num.min(due, app.lanes.due(l.ch)) }
     for r in s.sharing.auto.runs { due = std.num.min(due, app.lanes.due(r.ch)) }
     app.link.Link.ring_at(due)
@@ -1769,6 +1772,7 @@ fn send_file(s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fa
 /// The next piece of the first of `going`: its id, and how far it is. `may`: the other side may have it; else it is not
 /// there. True: that one is answered.
 pub fn send_piece(mut ch: app.link.Channel, mut going: Vec<(str, u64, u64)>, may: bool) -> bool needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    if !app.lanes.room(ch) { return false }
     let (id, at, seq) = going[0].clone()
     let b = if may { app.blobs.read(id) ?? [] } else { [] }
     if b.is_empty() || at >= b.len() {
@@ -1779,16 +1783,22 @@ pub fn send_piece(mut ch: app.link.Channel, mut going: Vec<(str, u64, u64)>, may
         return true
     }
     let to = std.num.min(at + PIECE, b.len())
+    let m = piece_of(id, at, seq, b)
+    let last = to == b.len()
+    if last { let _ = try going.remove(0) } else { going[0] = (id, to, seq + 1) }
+    ch.send_piece(id, at, seq, move m)?
+    last
+}
+/// The piece of file `b` that begins at `at`: the same each time.
+pub fn piece_of(id: str, at: u64, seq: u64, b: [u8]) -> app.link.Out {
+    let to = std.num.min(at + PIECE, b.len())
     let m = app.link.message("blob")
     m.text("id", id)
     m.num("size", b.len())
     m.num("seq", seq)
     m.raw("last", std.bytes.of_str(if to == b.len() { "true" } else { "false" }))
     m.bytes("data", b[at..to])
-    let last = to == b.len()
-    if last { let _ = try going.remove(0) } else { going[0] = (id, to, seq + 1) }
-    ch.send(move m)?
-    last
+    m
 }
 
 fn file_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk } {

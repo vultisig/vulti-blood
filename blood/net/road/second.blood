@@ -36,6 +36,8 @@ pub shareable service Second {
     /// Nothing more to write; what was written goes out.
     fn finish(b: u64, conn: u64);
     fn is_direct(b: u64, conn: u64) -> bool;
+    /// Bytes that the other side has acknowledged, since the connection began. None: it cannot say.
+    fn acked(_b: u64, _conn: u64) -> Option<u64> { .None }
     /// What `dial` is stopped by.
     fn stopper(b: u64) -> u64;
     fn cancel(b: u64, stop: u64);

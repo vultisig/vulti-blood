@@ -53,6 +53,8 @@ pub service Link {
     fn stands_by() -> bool { true }
     /// What carries a session: "near", "tailcat", "iroh"; "" where that is not known.
     fn by(_sid: str) -> str { "" }
+    /// What of this side's the other one has got by that session's connection, bytes since it began; none: nobody can say.
+    fn acked(_sid: str) -> Option<u64> { .None }
     /// A clock of its own, ms, and when this side has something to do that no word from the others tells it: a round has to come then. `u64.MAX`: never.
     fn now() -> u64 { 0 }
     fn ring_at(_at: u64) {}
@@ -98,6 +100,7 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
     fn salt() -> Vec<u8> { try { std.sys.Random.bytes(8)? } catch { _ => [] } }
     fn by(sid: str) -> str { way.by(sid) }
     fn now() -> u64 { way.now() }
+    fn acked(sid: str) -> Option<u64> { way.acked(sid) }
     fn ring_at(at: u64) { way.ring_at(at) }
     fn more(all: [(u8, str, bool, bool)]) { way.more(all) }
     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { way.send(sid, host, n, frame) }
@@ -139,6 +142,7 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
 pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_shell.keychain.Store, root: str, called: str, logged: std.sync.Shared<std.sync.Mutex<str>>): Link needs { std.sys.Net, std.sys.Clock, std.sys.Stdio, std.sys.Random, ui_shell.keychain.Items, std.sys.Fs, std.os.Libc } {
     fn salt() -> Vec<u8> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.salt() } } else { [] } }
     fn by(sid: str) -> str { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.by(sid) } } else { "" } }
+    fn acked(sid: str) -> Option<u64> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.acked(sid) } } else { .None } }
     fn now() -> u64 { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.now() } } else { 0 } }
     fn ring_at(at: u64) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.ring_at(at) } } else {  } }
     fn more(all: [(u8, str, bool, bool)]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.more(all) } } else {  } }
@@ -483,6 +487,15 @@ pub fn Channel.send(mut c: Channel, move o: Out) needs { Link } fails { app.call
     m.b.push_byte('}')
     defer m.b.zeroize()
     c.send_whole(m.b.view_of())?
+}
+
+/// A file's piece (`app.auto.piece_of`), which a link over more than one way reads again instead of keeping it.
+pub fn Channel.send_piece(mut c: Channel, id: str, at: u64, seq: u64, move o: Out) needs { Link } fails { app.call.Fault } {
+    if c.many.is_empty() { c.send(move o)?; return }
+    let m = move o
+    m.b.push_byte('}')
+    defer m.b.zeroize()
+    if !app.lanes.post_piece(mut c, id, at, seq, m.b.view_of()) { fail c.lost() }
 }
 
 /// A message that is whole JSON already. The caller wipes a secret one.

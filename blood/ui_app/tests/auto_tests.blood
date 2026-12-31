@@ -690,7 +690,7 @@ test "a third open device gets a link of its own: a change reaches all, and one 
 }
 
 /// A file saved on a locked device: its blob lies there.
-fn save_file(mut o: app.setup_screens_tests.One, size: u64, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+pub fn save_file(mut o: app.setup_screens_tests.One, size: u64, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     let id = ""
     provide { app.device.Memory(o.f), app.device.Guarded(o.k) } {
         assert try {
@@ -708,7 +708,7 @@ fn save_file(mut o: app.setup_screens_tests.One, size: u64, wire: std.sync.Share
     o.turn(wire)
     id
 }
-fn has_blob(o: app.setup_screens_tests.One, id: str) -> bool { provide { app.device.Memory(o.f) } { app.blobs.has(id) } }
+pub fn has_blob(o: app.setup_screens_tests.One, id: str) -> bool { provide { app.device.Memory(o.f) } { app.blobs.has(id) } }
 fn put(o: app.setup_screens_tests.One, file: str, bytes: [u8]) { std.sync.Shared.with_mutex<app.device.Files, ()>(o.f, |mut f: app.device.Files| f.set(file, bytes)) }
 fn read(o: app.setup_screens_tests.One, file: str) -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(o.f, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(file) }) ?? [] }
 /// How many frames that side of a connection sent and nobody took.

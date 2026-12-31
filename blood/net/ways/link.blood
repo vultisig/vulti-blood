@@ -95,6 +95,11 @@ pub struct Link {
     priv over: bool,
     /// Changes of the way in use, for the counts.
     priv changes: u64,
+    /// Bytes of messages given to a way, and of those the ones that another had already.
+    priv sent: u64,
+    priv twice: u64,
+    /// The highest number that any way was given.
+    priv most: u64,
 }
 
 priv const NEVER: u64 = std.u64.MAX
@@ -110,7 +115,7 @@ priv const ENOUGH: u64 = 3
 pub fn open(id: [u8; 16], peer: [u8], rules: Rules, now: u64) -> Link {
     Link {
         id, peer: peer.to_vec(), rules, ways: [], using: .None, changed: now, alone: now, next: 1, out: [], held: 0, flying: 0, reading: .None, got: 0,
-        inn: std.VecDeque.new<Vec<u8>>(), waiting: 0, questions: 0, acts: [], over: false, changes: 0,
+        inn: std.VecDeque.new<Vec<u8>>(), waiting: 0, questions: 0, acts: [], over: false, changes: 0, sent: 0, twice: 0, most: 0,
     }
 }
 
@@ -142,6 +147,8 @@ pub fn Link.goes(mut l: Link, way: u32, kind: Kind) { if at(l, way) is .Some(i) 
 pub fn Link.is_over(l: Link) -> bool { l.over }
 pub fn Link.way(l: Link) -> Option<u32> { l.using }
 pub fn Link.changes(l: Link) -> u64 { l.changes }
+/// Bytes given to the ways, and how many of them for a second time.
+pub fn Link.cost(l: Link) -> (u64, u64) { (l.sent, l.twice) }
 /// Something is waited for by that way, too long already.
 pub fn Link.is_late(l: Link, way: u32) -> bool { if at(l, way) is .Some(i) { l.ways[i].late != NEVER } else { true } }
 /// Whether one more way should be sought now.
@@ -172,6 +179,8 @@ pub fn Link.post_again(mut l: Link, token: u64, n: u64, now: u64) -> Option<u64>
     if !l.takes(n, false) { return .None }
     enter(mut l, .Again(token), n, now)
 }
+/// Whether what `token` stands for may still be asked for.
+pub fn Link.asks(l: Link, token: u64) -> bool { l.out.any({ k => k.body is .Again(t) && t == token }) }
 /// A message that is not kept and cannot be read again: it goes now, by the way in use. If that one fails before the other side has it, the link ends, and the caller
 /// begins anew, as without this layer. None: there is no way, or too much is under way.
 pub fn Link.post_once(mut l: Link, m: [u8], now: u64) -> Option<u64> {
@@ -397,6 +406,8 @@ priv fn send(mut l: Link, i: u64, k: u64, body: [u8], now: u64) {
     l.acts.push(.Send { way: l.ways[i].name, frame: write(Head { word, link: l.id, no, got: l.got }, body) })
     l.ways[i].owes = false
     l.ways[i].upto = no
+    l.sent += body.len()
+    if no <= l.most { l.twice += body.len() } else { l.most = no }
     if l.ways[i].waits == NEVER { l.ways[i].waits = now }
     if l.out.len() == 1 && body.len() <= 16_384 { l.ways[i].timed = .Some((no, now)) }
 }

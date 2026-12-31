@@ -6,8 +6,11 @@ namespace app.lanes
 /// One connection. `name`: `ways`'s for it.
 pub struct Lane { name: u32, sid: str, host: bool, session: u64, sent: u64 = 0, got: u64 = 0, by: str = "" }
 
+/// A file's piece, which is read again when it has to go by another way: the file, where in it, and which piece.
+pub struct Source { token: u64, id: str, at: u64, seq: u64 }
+
 /// `peer`: who is at the other end of each. `dials`: this side seeks the others.
-pub struct Many { id: [u8; 16], peer: Vec<u8>, link: ways.Link, lanes: Vec<Lane> = [], named: u32 = 0, dials: bool = false, bare: u64 = 0 }
+pub struct Many { id: [u8; 16], peer: Vec<u8>, link: ways.Link, lanes: Vec<Lane> = [], named: u32 = 0, dials: bool = false, bare: u64 = 0, sources: Vec<Source> = [], tokens: u64 = 0, hand: Vec<u8> = [], wanted: Vec<(u64, u64)> = [] }
 
 const VERSION: u64 = 1
 /// Frames of one lane in one turn, so that a long log holds nothing up.
@@ -86,6 +89,46 @@ pub fn post(mut c: app.link.Channel, m: [u8]) -> bool needs { app.link.Link } {
     !over(c)
 }
 
+/// Whether a file's piece can go now; if not, in a later round.
+pub fn room(c: app.link.Channel) -> bool { for x in c.many { return x.link.takes(400_000, false) }; true }
+/// A piece of a file, `m`: it is not kept here, but read again if it has to go by another way. False: as `post`.
+pub fn post_piece(mut c: app.link.Channel, id: str, at: u64, seq: u64, m: [u8]) -> bool needs { app.link.Link } {
+    let now = app.link.Link.now()
+    c.many[0].tokens += 1
+    let token = c.many[0].tokens
+    if c.many[0].link.post_again(token, m.len(), now) is .None { return false }
+    c.many[0].sources.push(Source { token, id: id.clone(), at, seq })
+    // The first time it is here already.
+    c.many[0].hand = m.to_vec()
+    act(mut c)
+    c.many[0].hand.zeroize()
+    c.many[0].hand = []
+    let left: Vec<Source> = []
+    for s in c.many[0].sources { if c.many[0].link.asks(s.token) { left.push(s.clone()) } }
+    c.many[0].sources = left
+    !over(c)
+}
+/// Reads again what a change of way asks for, each round.
+pub fn reread(mut c: app.link.Channel) needs { app.device.Disk, app.link.Link } {
+    if c.many.is_empty() { return }
+    while !c.many[0].wanted.is_empty() {
+        let (no, token) = c.many[0].wanted.remove(0) ?? return
+        let found: Option<Vec<u8>> = .None
+        for s in c.many[0].sources {
+            if s.token != token { continue }
+            let b = app.blobs.read(s.id) ?? []
+            if s.at < b.len() {
+                let o = app.auto.piece_of(s.id, s.at, s.seq, b)
+                o.b.push_byte('}')
+                found = .Some(o.b.view_of().to_vec())
+                o.b.zeroize()
+            }
+        }
+        c.many[0].link.give(no, move found, app.link.Link.now())
+        act(mut c)
+    }
+}
+
 /// The next message, in order and once.
 pub fn take(mut c: app.link.Channel) -> Option<Vec<u8>> {
     if !c.early.is_empty() { return .Some(c.early.remove(0) ?? return .None) }
@@ -100,6 +143,7 @@ pub fn turn(mut c: app.link.Channel) needs { app.link.Link } {
     for i in 0..c.many[0].lanes.len() {
         let name = c.many[0].lanes[i].name
         c.many[0].link.goes(name, kind_of(app.link.Link.way(c.many[0].lanes[i].sid)))
+        if app.link.Link.acked(c.many[0].lanes[i].sid) is .Some(n) { c.many[0].link.moved(name, n, now) }
         for _ in 0..MOST {
             if c.many[0].link.full() { break }
             let (sid, host, at) = (c.many[0].lanes[i].sid.clone(), c.many[0].lanes[i].host, c.many[0].lanes[i].got)
@@ -154,8 +198,10 @@ fn act(mut c: app.link.Channel) needs { app.link.Link } {
                     if !carry(mut c, way, b) { away(mut c, way, now); again = true }
                     b.zeroize()
                 },
-                // Nothing is posted that is read again (yet).
-                .Read { no, .. } => { c.many[0].link.give(no, .None, now); again = true },
+                .Read { no, token } => if token == c.many[0].tokens && !c.many[0].hand.is_empty() {
+                    c.many[0].link.give(no, .Some(std.mem.replace(mut c.many[0].hand, [])), now)
+                    again = true
+                } else { c.many[0].wanted = [(no, token)] },
                 .Drop { way } => away(mut c, way, now),
             }
         }
@@ -200,4 +246,7 @@ pub fn Many.end(mut x: Many) {
     x.link.end()
     for l in x.lanes { app.call.end(l.session) }
     x.lanes = []
+    x.hand.zeroize()
+    x.sources = []
+    x.wanted = []
 }

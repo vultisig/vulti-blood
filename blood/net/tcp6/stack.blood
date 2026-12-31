@@ -348,6 +348,12 @@ pub fn Stack.unsent(s: Stack, id: Id) -> u64 {
     s.conns[i].out.len
 }
 
+/// Bytes that were written and that the peer has acknowledged, since the beginning: it only rises.
+pub fn Stack.acked(s: Stack, id: Id) -> u64 {
+    let .Some(i) = find(s, id) else { return 0 }
+    s.conns[i].acked
+}
+
 /// How much was taken: less than all when the buffer is full, 0 when there is nobody to send to.
 pub fn Stack.write(mut s: Stack, id: Id, data: [u8]) -> u64 {
     if data.len() > s.writable(id) && find(s, id) is .Some(i) {

@@ -192,8 +192,10 @@ priv fn progress(mut c: Conn, l: Limits, ack: u32, now: u64) {
         // What is beyond the data is the FIN.
         c.fin_acked = true
         let all = c.out.len
+        c.acked = c.acked + all
         ring_drop(mut c.out, all)
     } else {
+        c.acked = c.acked + n
         ring_drop(mut c.out, n)
     }
     c.una = ack

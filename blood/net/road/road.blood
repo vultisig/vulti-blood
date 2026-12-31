@@ -142,6 +142,8 @@ struct Session {
     way: str,
     /// `Pipe.by`.
     by: str,
+    /// `Pipe.acked`, as of this thread's last turn; there is one just before `ring_at` rings.
+    acked: Option<u64>,
     looked: u64,
     /// How often a direct way was asked for, and when it is again.
     sought: u64,
@@ -494,6 +496,9 @@ pub fn Road.way(r: Road, sid: str) -> str {
 /// What carries a session: "near", "tailcat" or "iroh"; "" while that is not known.
 pub fn Road.by(r: Road, sid: str) -> str { r.all.with_mutex({ mut s => { for x in s.sessions { if x.sid == sid { return x.by.clone() } }; "" } }) }
 
+/// What of this side's the other one has got by that session's connection, in bytes since it began; none where nobody can say.
+pub fn Road.acked(r: Road, sid: str) -> Option<u64> { r.all.with_mutex({ mut s => { let n: Option<u64> = .None; for x in s.sessions { if x.sid == sid { n = x.acked } }; n } }) }
+
 /// The clock that `ring_at` goes by, ms.
 pub fn Road.now(_r: Road) -> u64 needs { std.sys.Clock } { ms() }
 /// The bell rings then, if not before: the caller has something to do that no word from outside will tell it. Only the last one counts.
@@ -578,7 +583,7 @@ fn settle(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
 fn session(id: u64, sid: str, host: bool, now: u64) -> Session {
     Session {
         id, sid: sid.clone(), host, waits: host, hello: [], address: "", began: now, spots: [], dial_at: 0, vn: "", far_at: 0, race: Race {}, refusal: [],
-        joined: false, way: "", by: "", looked: 0, sought: 0, seek_at: 0, got: std.VecDeque.new<Vec<u8>>(), taken: 0, over: false,
+        joined: false, way: "", by: "", acked: .None, looked: 0, sought: 0, seek_at: 0, got: std.VecDeque.new<Vec<u8>>(), taken: 0, over: false,
         auto: false, instance: [], device: 0, first_by: 0, given: true, said: 0, again: 0, near: .None, seen: false, doubt: 0, lost: false,
     }
 }
@@ -1057,6 +1062,7 @@ fn turn(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
         let h = move one
         for x in mut s.sessions {
             if x.id != h.id { continue }
+            x.acked = h.pipe.acked(s.net)
             let had = x.got.len()
             // What the caller does not take is left with the sender.
             h.pipe.step(mut x.got, MOST_GOT)
