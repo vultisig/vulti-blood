@@ -109,6 +109,7 @@ fi
 # With --screens or --files, the document types of the released app (apple/Mac/Info.plist:9-54 at 3f6bfc16), each as an alternate: macOS then lists the app under "Open With"
 # and its Dock icon takes files. An alternate gives way to every program that owns a type, but a file that no other program opens may then open here
 # by a double click, and the app stands in the person's menus beside the released one.
+capture=$(python3 "$here/../../release/names.py" --say CAPTURE)      # said in the bundle; the program has it compiled in
 activity=
 [ -z "$exports" ] || case "$id" in *.probe|*.probe.*) die "--exports is for the app, not a probe" ;; *) activity='<key>NSUserActivityTypes</key><array><string>ASCredentialExchangeActivity</string></array>' ;; esac
 types=
@@ -148,6 +149,7 @@ cat > "$c/Info.plist" <<P
     <key>NSHighResolutionCapable</key><true/>
     <key>NSLocalNetworkUsageDescription</key><string>Vulti Blood talks to your phones on this network.</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>VultiCapture</key><string>$capture</string>
 $(if [ -n "$profile" ]; then
     echo "    <key>VultiAppGroup</key><string>$group</string>"
     echo "    <key>VultiSharedKeychainGroup</key><string>$group</string>"

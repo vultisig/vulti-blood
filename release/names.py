@@ -2,7 +2,7 @@
 """release/names.py    every name an installed app is found by, for the kind of build this is. THE one function for it.
 
   names.py APP-FOLDER     writes them into a workspace's app/core/own_name.blood, and app/core/build_version.blood from release/version
-  names.py --say KEY      prints one (NAME ID SHARED SAFARI ACCOUNTS HOST TEAM PHONE_ID PHONE_GROUP PHONE_SHARED PHONE_KEYS STORE_IDS PICTURED
+  names.py --say KEY      prints one (NAME ID SHARED SAFARI ACCOUNTS HOST TEAM PHONE_ID PHONE_GROUP PHONE_SHARED PHONE_KEYS STORE_IDS PICTURED CAPTURE
                           WINDOWS_DEVICE_KEY WINDOWS_IDENTITY_KEY)
   names.py --all          prints all of them, KEY=value
   names.py --installed    holds the tree's names against release/installed, the record of the installed app's: exit 1 when one differs
@@ -33,11 +33,19 @@ def env(name, what):
     return r.stdout.strip()
 
 
+def capture():
+    """release/capture: whether the app's screens can be captured. A build that takes the released app's place does not read it: blocked."""
+    said = re.findall(r"(?m)^CAPTURE=(.*)$", (root / "release/capture").read_text())
+    if len(said) != 1 or said[0] not in ("allowed", "blocked"): sys.exit(f"names: release/capture says {said}, not allowed or blocked, once")
+    return "blocked" if os.environ.get("REPLACES_RELEASED") == "yes" else said[0]
+
+
 def names(platform=None, only=None):
     """`only`: the one name asked for; what it does not need of the environment is then not asked."""
     n = dict(re.findall(LINE, TREE.read_text()))
     for k in ("NAME", "ID", "SHARED", "SAFARI", "ACCOUNTS", "HOST"):
         if k not in n: sys.exit(f"names: own_name.blood does not say {k}")
+    n["CAPTURE"] = capture()
     release = os.environ.get("VB_KIND", "test") == "release"
     if not release and os.environ.get("VB_OVER_INSTALLED") != "yes":
         word = os.environ.get("VB_TRIAL") or "screens"
@@ -135,6 +143,8 @@ def check(ws):
             elif v != trial[k]: bad.append(f"a test build's {k} = {v} is not the derived {trial[k]}")
         elif any(v == e[k] for e in every.values()): bad.append(f"a build over the installed app has the trial {k} = {v}" if over_it else f"a release build has the trial {k} = {v}")
         elif over_it and v != real[k]: bad.append(f"a build over the installed app has {k} = {v}, not its {real[k]}")
+    said = re.findall(r'(?m)^pub const CAPTURE: str = "(.*)"$', t)
+    if said != [capture()]: bad.append(f"CAPTURE is {said}, and release/capture says {capture()!r} for this build")
     for b in bad: print(f"names: {ws}: {b}")
     if over_it and not bad: print(f"names: {ws}: A TEST BUILD UNDER THE INSTALLED APP'S NAMES (VB_OVER_INSTALLED=yes): IT GOES OVER THAT APP'S VAULT AND KEYS")
     return 1 if bad else 0
