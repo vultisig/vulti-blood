@@ -77,7 +77,7 @@ pub struct Run {
     sid: str = ""
     pin: Vec<u8> = []
     peer: u8 = 0
-    /// Whether the main vault was open here when it began: a lock or an unlock ends it.
+    /// Whether the main vault was open here when it began, or when an unlock came before that was said: a lock ends it, and any other unlock.
     open: bool = false
     heard: app.Mark = app.Mark {}
     spoke: app.Mark = app.Mark {}
@@ -183,6 +183,8 @@ pub struct Auto {
     /// What it holds of the log while it is locked, as last read; read again when that changed.
     held: Option<Vec<u8>> = .None
     held_open: bool = false
+    /// When the vault was opened here, 0 while it is locked.
+    opened_at: u64 = 0
     /// Another number after each lock and unlock.
     round: u64 = 0
     /// The addresses beside the main vault, as this open decoy (`book_of`) found them.
@@ -402,8 +404,10 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     // A save given up at Lock can still be waiting to open the roster. Do not open it again on
     // the window thread. Close the old sessions as usual and resume once the disk answers.
     let paused = app.Worker.stuck()
-    // Locked or opened meanwhile: each side goes on in its new part, in new sessions.
+    // Locked or opened meanwhile: each side goes on in its new part, in new sessions, but for one that has said nothing of it yet.
+    let us = if !paused && now_open && s.sharing.auto.runs.any({ r => !r.open }) { own(s) } else { Option<Own>.None }
     for r in mut s.sharing.auto.runs { if paused || r.open != now_open {
+        if goes_through(us, r) { r.open = true; continue }
         app.link.Link.done(r.ch.sid, r.again)
         // That is no word on the other device.
         r.dialled = 0
@@ -411,6 +415,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     } }
     if s.sharing.auto.held_open != now_open {
         s.sharing.auto.held_open = now_open
+        s.sharing.auto.opened_at = if now_open { s.now } else { 0 }
         s.sharing.auto.held = .None
         s.sharing.auto.round += 1
         s.sharing.auto.listed_at = 0
@@ -540,6 +545,13 @@ fn bye(mut r: Run) needs { app.link.Link } {
     over(mut r)
 }
 
+/// An unlock does not end a handshake that is under way: neither side has said yet what it is, and this one says it when it comes to that, as it is then. The other
+/// device goes by a number of the vault that is open now, the one it had, or it is over as well.
+fn goes_through(us: Option<Own>, r: Run) -> bool {
+    let .Some(o) = us else { return false }
+    (r.step is .Hello | .SyncHello | .Offer | .Finish | .Yield) && (r.peer == 0 || id_of(o, r.pin) == r.peer)
+}
+
 fn begin(s: app.App, sid: str, host: bool, dialled: u8) -> Run needs { app.device.Keys, app.link.Link, key_shares.Vc } {
     let r = new_run()
     r.ch = app.link.Channel { sid: sid.clone(), host }
@@ -557,6 +569,11 @@ fn begin(s: app.App, sid: str, host: bool, dialled: u8) -> Run needs { app.devic
 
 /// A person waits on something that a session carries: a half of a code, its answer, a code on the screen (`CodePieces.hasWaiting`).
 fn waited_for(s: app.App) -> bool { s.items.split.has_waiting(s.now) || s.items.scans.message(s.now) is .Some(_) }
+
+/// A person opened the vault a moment ago and looks at the list: that is waiting as well. The other device was there before, and what it has came only when it dialled
+/// by its own clock, a second later at best, while a session that was through already was held back for it.
+fn just_opened(s: app.App) -> bool { let at = s.sharing.auto.opened_at; at != 0 && s.now <= at + JUST }
+const JUST: u64 = 5
 
 fn offer(mut r: Run, now: bool) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let (half, qr) = app.pair.initiator(SYNC)?
@@ -667,7 +684,7 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             if r.peer == 0 || stands(s, r.peer) { over(mut r); return }
             // Both may connect to each other at once: the one with the lower number does, the other only if that did not come. Not while a person waits, here or there.
             r.step = .Yield
-            r.until = if o.me > r.peer && !r.urgent && !waited_for(s) { s.now + YIELD } else { s.now }
+            r.until = if o.me > r.peer && !r.urgent && !waited_for(s) && !just_opened(s) { s.now + YIELD } else { s.now }
         }
         .SyncHello => if m.t() == "code_piece" { asker(mut s, mut r, m)? }
             else if m.t() == "scan_ask" || m.t() == "scan_ask_end" {
@@ -753,11 +770,13 @@ fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
 fn yielded(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if stands(s, r.peer) { over(mut r); return }
     // Somebody who asks meanwhile does not wait for the other device to come by itself.
-    if s.now < r.until && !waited_for(s) { return }
+    if s.now < r.until && !waited_for(s) && !just_opened(s) { return }
     // The silent one that this comes in place of.
     for x in mut s.sharing.auto.runs { if x.peer == r.peer && x.step == .Kept { bye(mut x) } }
     let _ = s.end_silent(r.peer, owed_since(s))
     let .Some(o) = main_own() else { over(mut r); return }
+    // Opened meanwhile: by the list of the vault that is open now, before the first word of it.
+    if r.open { if own(s) is .Some(now) { if id_of(now, r.pin) != r.peer { over(mut r); return } } }
     let h = app.link.message("sync_hello")
     h.text("mark", o.mark)
     h.num("device", o.me.to_u64())
