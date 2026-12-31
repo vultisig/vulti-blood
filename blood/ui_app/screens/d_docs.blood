@@ -432,7 +432,8 @@ pub fn draw_about(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
                         _ => .Source
                     }
                     let w = std.num.min(std.num.max(hit, v.measure_text(names[i], font) + 16.0), if per == 2 { s.column()*0.5 } else { s.column() })
-                    let st = v.style(ui.Style { font, color: .Some(c.primary), bg: .Some(ui.Color.clear()), radius: 8.0, pressed_bg: .Some(app.look.row_press(c)) })
+                    let st = v.style(ui.Style { font, color: .Some(c.primary), bg: .Some(ui.Color.clear()), radius: 8.0, pressed_bg: .Some(app.look.row_press(c)), pad: ui.Insets.xy(0.0, 4.0) })
+                    // The toolkit's own 8 at each side would leave the words not a hair: at a scale that rounds they broke in two.
                     let label = app.look.fit(mut v, names[i], font, std.num.max(1.0, w - 8.0))
                     v.button_box("link$i", label, .Fixed { pt: w }, .Fixed { pt: hit }, st, .System { msg: move msg })
                     v.describe_name(names[i])
