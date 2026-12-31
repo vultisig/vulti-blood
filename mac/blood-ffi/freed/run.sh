@@ -8,7 +8,7 @@
 # Fails when a place of the library frees a secret. Names, sites and folders (`names.`, `note.folder`) are no secret and only counted; so are the
 # C programs' own copies. BLOOD_RT_NOCACHE is set, or Blood would keep small blocks for itself.
 set -eu
-here=$(cd "$(dirname "$0")" && pwd); ffi=$here/..; root=$(cd "$here/../../.." && pwd); lib=$(cd "$1" && pwd); mkdir -p "$2"; w=$(cd "$2" && pwd); shift 2
+here=$(cd "$(dirname "$0")" && pwd); ffi=$here/..; root=$(cd "$here/../../.." && pwd); lib=$(cd "$1" && pwd); "$ffi/build.sh" --is-fresh "$lib"; mkdir -p "$2"; w=$(cd "$2" && pwd); shift 2
 clang -std=c2x -O2 -shared -fPIC "$here/freed.c" -o "$w/freed.so" -ldl
 # The marked generator is built from a copy; it reads vectors/ beside mac/.
 if [ ! -x "$w/cases" ]; then
