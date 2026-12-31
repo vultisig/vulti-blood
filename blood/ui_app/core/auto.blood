@@ -352,7 +352,7 @@ fn called(s: app.App, r: Run) -> str { if r.role == .Serving && s.open.there() {
 
 /// Whom this device talks to now, for the Inbox: the name and how it goes (`Connections.now`), one line for each name.
 /// A locked device does not know the name of an open one: it says what it was called before, or its number, as of one that it still tries
-/// (`tried_name`). Left out, the Inbox said "Not connected." with a session there.
+/// (`known_name`). Left out, the Inbox said "Not connected." with a session there.
 pub fn connected(s: app.App) -> Vec<(str, str)> needs { app.link.Link } {
     let out: Vec<(str, str)> = []
     if s.flow.turn == .Linked { out.push((s.device_name(s.open.stored, s.flow.peer), app.link.Link.way(s.flow.ch.sid))) }
@@ -360,8 +360,7 @@ pub fn connected(s: app.App) -> Vec<(str, str)> needs { app.link.Link } {
     for r in s.sharing.auto.runs {
         let name = called(s, r)
         if name.is_empty() && !elsewhere(r) && r.peer != 0 {
-            name = s.sharing.auto.tries.name(r.pin)
-            if name.is_empty() { name = s.words.with("Device {0}", ["${r.peer}"]) }
+            name = s.known_name(r.pin, r.peer.to_u64())
         }
         if r.step == .Kept && !name.is_empty() { out.push((name, app.link.Link.way(r.ch.sid))) }
     }
