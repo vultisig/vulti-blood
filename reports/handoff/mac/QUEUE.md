@@ -1418,6 +1418,18 @@ Chrome's and Edge's program where there (a hidden browser with a profile of its 
 `vulti-wip/release-std-hosts` d3d3bcf29 on the store used: does it give `fab30d41...`? Wanted back: the program's
 SHA-256, the last lines, those answers.
 
+**149. FIRST NOW: THE iPHONE'S LINK (2026-12-31 08:55 UTC).** Before 148. You stay with the phone; the cloud's shell
+session reads the code beside you (branch to come: `vulti-wip/iphone-link`). Three tries that part the likely causes,
+each from "linked and working", on test vaults:
+1. Quit the iPhone app wholly and open it again, unlock, do not lock the phone: does it announce itself, and does the Mac
+   see it within 20 s?
+2. If yes: turn the screen off for a minute, on again, back into the app: does it still? (iOS takes a sleeping app's
+   sockets; the simulator does not.)
+3. The same with the app left for another one for a minute.
+Write into RESULTS, for each: announced yes/no, connected yes/no, by which road. Do not mend it yourself before the
+session's word, so that there are not two mends. 4424 is skipped: the next build is 4426, named here when its gate is
+through; what 148 asks to try holds for it.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
