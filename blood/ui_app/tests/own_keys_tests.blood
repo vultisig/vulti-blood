@@ -263,6 +263,19 @@ test "the vault's file cannot be read: at the first start a message, at the next
                 w.s.end_app()
             }
         }
+        // An app that a phone makes anew by itself, a moment after the first: the message alone still.
+        provide { Soon(chain, b.keys) } {
+            let d = b.files
+            d.with_mutex { mut f => f.written("main/unread", T0 + 60) }
+            for (at, page) in [(T0 + 100, false), (T0 + 180, true)] { provide { AtTimes(d), app.device.Fixed(at) } {
+                let s = app.App.new(app.words.Words.english())
+                s.load()
+                let w = app.screens_tests.walk(move s)
+                w.settle()
+                assert w.s.main_unread == .Again && (w.s.own.stop == .Unread) == page && seen(mut w).contains("can't be read")
+                w.s.end_app()
+            } }
+        }
         // With another vault on this device the page would shut that one off too: the message alone, at any start.
         provide { app.decoy_slot_tests.Mute(b.files, app.stored.MAIN), Soon(chain, b.keys) } {
             let s = app.App.new(app.words.Words.english())
@@ -276,6 +289,18 @@ test "the vault's file cannot be read: at the first start a message, at the next
         }
         assert provide { app.device.Memory(b.files) } { app.device.Disk.read(app.stored.MAIN) } == vault
     }
+}
+
+/// The main vault's file does not read, and the files' times are known.
+layer AtTimes(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Disk {
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { if name == app.stored.MAIN { .None } else { provide { app.device.Memory(d) } { app.device.Disk.checked_read(name) } } }
+    fn read(name: str) -> Option<Vec<u8>> { if name == app.stored.MAIN { .None } else { provide { app.device.Memory(d) } { app.device.Disk.read(name) } } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
+    fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
+    fn names(of: str) -> Vec<str> { provide { app.device.Memory(d) } { app.device.Disk.names(of) } }
+    fn checked_names(of: str) -> Option<Vec<str>> { provide { app.device.Memory(d) } { app.device.Disk.checked_names(of) } }
+    fn changed(name: str) -> u64 { provide { app.device.Memory(d) } { app.device.Disk.changed(name) } }
 }
 
 /// A real folder whose main vault's file does not read, as long as it is there.

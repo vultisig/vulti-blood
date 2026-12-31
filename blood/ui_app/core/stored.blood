@@ -587,6 +587,15 @@ pub fn main_unread(mut noted: bool) -> Unread needs { app.device.Disk } {
     }
 }
 
+/// Whether it is long enough since the first start that could not, by the note's own time, for `Again` to say that the person came back to it: a phone makes
+/// the app anew by itself, at another language or for want of memory. A clock that was set meanwhile counts as time that went by. 0, a time that is not
+/// known, does too.
+pub fn unread_since(now: u64) -> bool needs { app.device.Disk } {
+    let first = app.device.Disk.changed(UNREAD_BEFORE)
+    (if now > first { now - first } else { first - now }) >= UNREAD_APART
+}
+const UNREAD_APART: u64 = 120
+
 /// There is no main vault, for sure: before one is taken in.
 pub fn no_main() -> bool needs { app.device.Disk } { app.device.Disk.checked_read(MAIN) is .Some(.None) }
 pub fn has_main() -> bool needs { app.device.Disk } { app.device.Disk.read(MAIN).is_some() }

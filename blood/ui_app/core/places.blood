@@ -90,6 +90,7 @@ pub layer Two(move own: str, move group: str): app.device.Disk needs { std.sys.F
 
 fn lock_of(own: str, group: str, name: str) -> Option<std.os.Fd> needs { std.sys.Fs } {
     let (root, at) = place(own, group, name)?
+    if !app.device.stands(root) { return .None }
     let _ = try std.sys.Fs.make_dir_all(root)
     let path = "$root/${at[0..at.rfind(".") ?? at.len()]}.lock"
     try {
