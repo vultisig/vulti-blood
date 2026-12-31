@@ -98,6 +98,10 @@ The released app asks one after the other, this one four at once, as the Mac's.
 
 `checks/linux/three.py`, new: a vault of three devices; one is lost and replaced, and the old one is refused by the others. 15 of 15 on both desktops.
 
+`checks/linux/kinds.py`, new: what `daily.py` left: a note's ten formats as Markdown and its menu, a private key, a label of one's own, a reused password, five kinds saved while locked and found after the unlock, four kinds chosen alone. 23 of 23 on both desktops, on `vulti-wip/agent-helper-path`.
+
+**Found by it and mended:** "Let an agent change them" told a person on Linux to add `vulti-mcp` by its bare name, which no shell finds: in the packages up to 4430. Now it is the whole path of this copy's. Claude Code takes the line as it is copied, and what it saved is answered by the app.
+
 `checks/linux/first_run.py`, new: the first run, with no browser, with one and with three on the computer: nothing to set up; the row opens the browser's steps; each by its name. It comes once. 11 of 11 on both desktops, on `vulti-wip/linux-browser-row`; the packages up to 4430 have no such row.
 
 `checks/linux/agent.py`, new: `vulti-mcp` on two pipes, as an agent starts it: refused, allowed one login of two, sorting it, a new password held and given up, ended, locked. No password was in anything it was told. 32 of 32 on both desktops. No real agent and no browser were there.
@@ -202,4 +206,4 @@ Of the Linux workspace's tests picked by name, 120 of 122 pass. The two others f
 - The breach check and Help against the real servers.
 - Firefox and Flatpak browsers: the files are written and tested as files, no such browser has run.
 - Real polkit, logind, NetworkManager, portal, camera, graphics card, a PC without AVX.
-- The features row by row: 143 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 81 of them whole. Most of what is left needs another system's part, or a page not yet walked.
+- The features row by row: 143 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 85 of them whole. Most of what is left needs another system's part, or a page not yet walked.

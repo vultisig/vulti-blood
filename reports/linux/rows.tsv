@@ -26,11 +26,11 @@ row	feature	state	seen by	stand-ins
 34	Edit a login while locked	works	checks/linux/daily.py locked: waits for a yes, then is in the vault	
 35	Get a card, an ID, a Wi-Fi network or a secret key	part	checks/linux/daily.py locked: a card, an ID; the Wi-Fi network by hand. A secret key not run	
 38	See the one-time code of a found login, with its countdown	part	checks/linux/pair.py codes: a split code says where it is to be had. A whole one not run	
-39	Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key	part	checks/linux/daily.py locked: seven kinds offered, a login added. The six others not saved	
+39	Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key	part	checks/linux/daily.py locked: a login; checks/linux/kinds.py locked: note, card, ID, Wi-Fi, secret key, each found after the unlock. A file not saved	
 45	Search	works	checks/linux/daily.py lists	
 46	Passwords or Files	works	checks/linux/daily.py lists, files	
 47	Sort by name, newest, recently changed, label, user name, or retired	works	checks/linux/daily.py lists, retire: name, newest, label, username, retired. Recently changed not looked at	
-48	Show only one kind: passwords, files, 2FA, cards, IDs, Wi-Fi, notes, secrets	part	checks/linux/daily.py items: cards, passwords. The seven others not chosen	
+48	Show only one kind: passwords, files, 2FA, cards, IDs, Wi-Fi, notes, secrets	part	checks/linux/daily.py items: cards, passwords; checks/linux/kinds.py locked: cards, IDs, Wi-Fi, secret keys. Files, 2FA, notes not chosen	
 50	Recently used at the top	works	checks/linux/daily.py lists	
 53	A row's menu: share, decoy, move	part	checks/linux/daily.py lists: the menu. Its three actions not run from there	
 54	The pill: this vault, shared, decoy, and "with me"	works	checks/linux/daily.py decoy; checks/linux/share.py member: "with me"	
@@ -42,7 +42,7 @@ row	feature	state	seen by	stand-ins
 62	Retire a login, and restore it	works	checks/linux/daily.py retire	
 63	Notes on a login	works	checks/linux/daily.py logins	
 64	Other addresses of the same login	works	checks/linux/daily.py logins	
-65	Label, from the list or "Your own"	part	checks/linux/daily.py logins: from the list. "Your own" not run	
+65	Label, from the list or "Your own"	works	checks/linux/daily.py logins: from the list; checks/linux/kinds.py labels: "Your own"	
 67	Password history	works	checks/linux/daily.py logins	
 68	When and where it was used	part	seen on the page in checks/linux/daily.py logins; not held to the released app's numbers	
 69	Open the site	works	checks/linux/vault.py opened	xdg-open is a stand-in that notes the address
@@ -61,7 +61,7 @@ row	feature	state	seen by	stand-ins
 91	Add an ID, with date pickers	works	checks/linux/daily.py items	
 93	Add a Wi-Fi network, by hand or from its code	part	checks/linux/vault.py join: by hand, and Join on its page. From a code's picture not run	NetworkManager is a stand-in
 94	Show a Wi-Fi network's QR code	works	checks/linux/daily.py items: read from the screen by zbar	
-95	Add a private key or an API key	part	checks/linux/daily.py items: an API key. A private key not run	
+95	Add a private key or an API key	works	checks/linux/daily.py items: an API key; checks/linux/kinds.py keys: a private key	
 96	See, reveal and copy an item's fields	works	checks/linux/daily.py items	
 97	Delete an item	works	checks/linux/daily.py items	
 99	Add a file	works	checks/linux/files.py	file dialogs by a stand-in portal
@@ -70,8 +70,8 @@ row	feature	state	seen by	stand-ins
 102	A file not on this Mac yet says so and is fetched from another device	works	checks/linux/pair.py sync	
 103	Rename, edit or delete a file	works	checks/linux/files.py	
 107	New note, saved as you type; an empty one goes	works	checks/linux/daily.py files	
-108	Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table	part	checks/linux/daily.py files: a checklist line, bold. The other nine not pressed	
-111	A note's menu: move, show in decoy, shared, delete	part	checks/linux/daily.py files: Move to	
+108	Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table	works	checks/linux/daily.py files, checks/linux/kinds.py note: ten formats, link is typed	
+111	A note's menu: move, show in decoy, shared, delete	part	checks/linux/daily.py files: Move to; checks/linux/kinds.py note: decoy, delete. Shared not chosen	
 112	Make, rename and delete a folder	works	checks/linux/daily.py files	
 113	Go in and out of folders	works	checks/linux/daily.py files	
 114	Move a file or folder, by menu or by dragging	part	checks/linux/daily.py files: by the menu. By dragging not run	
@@ -126,7 +126,7 @@ row	feature	state	seen by	stand-ins
 189	Fill a one-time code; ask the other device or the owner for it	part	checks/linux/fill.py second: filled, unlocked. Another device or the owner not asked	sites that this computer stands in for
 190	Save a 2FA code from the page's QR or setup key	part	checks/linux/fill.py second: the setup key. The page's QR not run	sites that this computer stands in for
 191	Fill on another address adds it to the login	works	checks/linux/fill.py search	sites that this computer stands in for
-198	Connect Claude Code, Codex or another agent by the bundled helper	part	checks/linux/agent.py connect: the helper on two pipes, as they start it; neither of them has run	
+198	Connect Claude Code, Codex or another agent by the bundled helper	part	checks/linux/agent.py connect: the helper on two pipes; checks/linux/kinds.py reused: Claude Code takes the app's own line, and what it saved is answered. Its own start of it needs a person's yes; Codex not run	
 199	Allow an agent: which logins, for how long	part	checks/linux/agent.py refuse, allow: no, yes for one of two. Another time than an hour not chosen	
 200	Banner while an agent has access; End	works	checks/linux/agent.py allow, over	
 201	An agent changes a password: start, fill, commit or abort	part	checks/linux/agent.py rotate: started, armed, refused before a site had it, given up. No browser's form, so no commit	
@@ -135,7 +135,7 @@ row	feature	state	seen by	stand-ins
 205	An agent lists and settles pending saves	part	checks/linux/agent.py rotate: lists. Settling not run	
 206	A bot asks for logins: allow for a day, week, month or year, or decline	works	checks/linux/bot.py declined, allowed: a week; the three other times offered	a relay on this computer
 207	Each bot's logins: ask first or always available; end access	works	checks/linux/bot.py ended, always	a relay on this computer
-208	Reused, weak and to-change passwords, with counts	part	checks/linux/daily.py pages: weak and to change. Reused not run	
+208	Reused, weak and to-change passwords, with counts	works	checks/linux/daily.py pages: weak and to change; checks/linux/kinds.py reused: reused, with counts	
 210	Change password on the site	part	the button is there; a click not run	
 211	Check passwords against known breaches	works	checks/linux/web.py, against a stand-in server; the real one never asked	a server on this computer
 212	Last 100 events of this vault	works	checks/linux/daily.py pages	
