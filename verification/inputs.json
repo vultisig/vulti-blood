@@ -1044,7 +1044,7 @@
   "verification/cic/state/evidence/wide.recheck": "07cc4088677d5b7502969c60c3a47a34a6445dc7a5824a2530b78f9ef99bebd8",
   "verification/cic/state/evidence/wide.spec.lock": "726394dfc8d74d3f2cdf6cfddfef9eae236881f9fef97a8c3dd0eaa767db9b71",
   "verification/cic/state/run.sh": "c9bf344b5a51ba6550f1284398d449fae559558d3382d40644af2a7b32abbf7a",
-  "verification/cic/state/stage.py": "4d77fa326c0d77e973d7fb0ed47a603319fb69bc670e4afc802b20a956424b69",
+  "verification/cic/state/stage.py": "5c190beb52039a58fd1ae817f86fd66a30f251de527f1d07bdc800e81cdc150b",
   "verification/cic/storage/adapters.py": "567f1793aa909e96ee596bce54b31c404f240cde69f2058469d1957b67063126",
   "verification/cic/storage/epochs.proof": "b06f2646a024a79245844f263056fa843e2d073892c2d91d5d84168131170792",
   "verification/cic/storage/evidence/adapters-before.log": "6b0f61f39a25b3ab8b9cc61ca92de04adf6eda01f62d1fa750b330c7b8e32d89",
