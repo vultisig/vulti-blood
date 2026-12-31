@@ -1557,6 +1557,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if info.focused && !s.frontmost && s.words.book != 0 && s.words.os.desktop() { s.refresh_dates() }
             // Back from the system's settings, on a computer: a phone is told so by its own host (`shown_again`).
             if info.focused && !s.frontmost && !s.words.os.phone() { app.system.look_at_switches(mut s) }
+            // A phone is told by its own host, which begins the network anew (`Road.woke`).
+            if info.focused && !s.frontmost && !s.words.os.phone() { s.sharing.auto.front = true; s.rang = true }
             s.frontmost = info.focused
             if info.w < 1.0 || info.h < 1.0 { return }
             let below = s.bottom_search()

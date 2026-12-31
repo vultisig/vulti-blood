@@ -554,6 +554,30 @@ test "a device whose key does not sign gives no answer without its end, which th
 }
 
 /// Whom the Mac's road was told to dial in the last round, and whether somebody waits.
+fn says(there: bool) -> ui.WindowInfo { ui.WindowInfo { w: 900.0, h: 700.0, scale: 2.0, focused: there } }
+fn fronts(mut t: Three) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    t.a.turn(t.wire)
+    std.sync.Shared.with_mutex<app.device.Files, bool>(t.wire, |mut f: app.device.Files| -> bool { f.take("front.Mac A").is_some() })
+}
+
+test "somebody looks at the window again: the road is told once, and not while the window stays in front" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.made()?
+        t.a.w.s.words.os = .Mac
+        t.a.w.send(.Size { info: says(true) })
+        let _ = fronts(mut t)
+        t.a.w.send(.Size { info: says(true) })
+        let stays = fronts(mut t)
+        t.a.w.send(.Size { info: says(false) })
+        let away = fronts(mut t)
+        t.a.w.send(.Size { info: says(true) })
+        let back = fronts(mut t)
+        let once = fronts(mut t)
+        t.end()
+        assert !stays && !away && back && !once
+    } catch { e => why(e) } }
+}
+
 fn hurried(t: Three) -> bool { let f = frame(t, "auto.Mac A"); f.contains(" now") && f.contains("tcPHONE") }
 
 test "an ask while the phone is away: its silent session counts no more, each round says that somebody waits, and once it is back it has the ask at once" {
