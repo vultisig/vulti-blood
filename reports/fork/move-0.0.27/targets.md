@@ -215,7 +215,7 @@ Wine 9.0 of Ubuntu stops with "free(): invalid pointer" when `/run/user/<uid>` i
 
 ## The watch: `arm64_32` and `armeabi-v7a`
 
-Branch **`vulti/targets-watch`** of `vultisig/blood`, new, on 0dda65b3; **not** part of the pinned compiler. Head a82b9a6309ca673f2cbd8c9c176294fd4935f378, five commits (847194a4a: the target; 7d3aa027c: the system's calls; cfbef15ba: the processor's AES and SHA-2; 81d797d6d: `@scrub`; a82b9a630: no crash trace). It is for the next pin or for a watch compiler of its own, by the rule at the end.
+Branch **`vulti/targets-watch`** of `vultisig/blood`, new, on 0dda65b3; **not** part of the pinned compiler. Head 42ce8ddaa6e2662787958e15e09ffcb910baad03, six commits (847194a4a: the target; 7d3aa027c: the system's calls; cfbef15ba: the processor's AES and SHA-2; 81d797d6d: `@scrub`; a82b9a630: no crash trace; 42ce8ddaa: a failed `mmap`). It is for the next pin or for a watch compiler of its own, by the rule at the end.
 
 ### What 0dda65b3 does for them: nothing
 
@@ -229,6 +229,8 @@ Branch **`vulti/targets-watch`** of `vultisig/blood`, new, on 0dda65b3; **not** 
 - The 5 test files that count targets pass again (3, 7 and 14 tests; in the other two only upstream's clang-23 tests fail, as on 0dda65b3).
 - **The calls to the system (step 1 below) are done.** In the core's IR for it, every C function is now declared as C declares it for `arm64_32`: a pointer where std holds an address in 64 bits, 32 bits for `size_t` and `long`. 17 functions changed (`mmap`, `munmap`, `mprotect`, `madvise`, `dlopen`, `dlsym`, `dlerror`, `pthread_self`, `pthread_setspecific`, `pthread_attr_setstacksize` and `setguardsize`, `sysconf`, `sysctl`, `sysctlbyname`, the `os_sync_*`), by the rule that was there for the C memory calls. The only 64-bit words left toward C are C's own (`off_t`, `uint64_t`, `long long`). 188 of 188 pieces still compile. Read against C's prototypes by me, **not yet against clang's IR with Apple's headers: that is the first Mac sitting.**
 - **The other targets do not move.** With the compiler of the first commit the core comes out byte for byte as with the pinned one for every other target: the six libraries (`linux-x64` `3c6dd0adde16db99`, `linux-arm64` `4f4b3a9cbc8b7ddd`, `android-arm64` `4c430d8e53ee0e55`, `android-x64` `b334a87c206cd99e`, `windows-x64` `815156cbeb28af68`, `windows-arm64` `5baf441ad3c6db79`), and IR and objects of the four Apple targets and of both wasm32 ones. **With the compiler of the head (a82b9a630) the same again, all twelve: the rule holds for the branch as it stands.** (Also for the third commit, all twelve; for the second, the six libraries.) The compared compilers are `--dev` builds of the branch against the pinned compiler's output; the commit that goes into a pin is to be built by the recipe and compared once more.
+- **A failed `mmap` is seen again (42ce8ddaa).** Its answer is narrowed to a 32-bit pointer and was widened back with zeros, so the failure word, all ones, came back as `0x00000000ffffffff` and no comparison with `MAP_FAILED` saw it; the allocator trapped a step later in place of reporting "no memory". That one word now widens to 64-bit all ones, every other address as before (not sign-extended: a 32-bit process maps above 2 GiB). Exactly the 8 `mmap` call sites of the core's IR for `arm64_32` change; 188 of 188 objects (9,252,720 bytes). A test holds it. **The byte rule holds for 42ce8ddaa: all twelve other targets as the pin gives them.** Found on 32-bit ARM under qemu, where it could be run.
+- **Windows library hashes follow `windows/pkg/toolchain/cc.sh`.** The archive's members are named by a key that takes the C compiler wrapper's bytes in. Since vulti-blood 3f69f05f changed that file, the pinned compiler itself gives `windows-x64` `6e0bb75c3231c7c2` and `windows-arm64` `37292b2a0ec56e7b` (17,005,624 and 15,862,760 bytes as before); all 188 objects inside are byte for byte those of `815156cbeb28af68` and `5baf441ad3c6db79`. The comparisons from here on are against the pin rebuilt with today's wrapper.
 - Tests: the files that count targets or pin the runtime's C declarations pass (two expectations moved: the list of declarations that differ on 32 bits, and its fingerprint); in the others only upstream's clang-23 tests fail, the same ones as on 0dda65b3.
 - **Nothing was linked and nothing has run.** A watch of that kind is the only place it can run: the simulator is arm64.
 
@@ -252,17 +254,41 @@ What is left, in the order I would do it. Days are of one session; "Mac" means i
 
 ### `armeabi-v7a` (Wear OS watches that run a 32-bit system): the plan
 
-No longer parked (the coordinator, 30 December: the released watch app ships `arm64-v8a` and `armeabi-v7a`, and the bar is the released apps). A second track, behind `arm64_32`. Branch **`vulti/targets-armv7`**, head 45c43e62382b7def4adeb0bc0282cd3b893b641a, one commit on `vulti/targets-watch` a82b9a630; same byte rule, qemu from the first day.
+No longer parked (the coordinator, 30 December: the released watch app ships `arm64-v8a` and `armeabi-v7a`, and the bar is the released apps). A second track, behind `arm64_32`. Branch **`vulti/targets-armv7`**, head a2eb6e0c74838bc38fbf44b55e383ee6092ae840, on `vulti/targets-watch` 42ce8ddaa: 45c43e623 (the target), 756f8455b (it runs), 80c4c4024 (the clock, sleeps, limits, timed waits, thread entries), a2eb6e0c7 (the one line of std in its compared form). Same byte rule, qemu from the first day.
 
-**The first day (30 December): the target is in and its code compiles; no Blood program runs on ARM yet.**
-- `android-armv7`, `armv7-unknown-linux-androideabi31`: a third processor in the compiler. Its own checker named the 32 places that choose by processor; each now says what ARM gets. The tests that count targets pass.
-- A first program's IR is 33 pieces. The NDK's clang makes an ARM object of each and links them with static Bionic into a 32-bit ARM program. A C program built the same way runs under `qemu-arm`.
-- **The Blood program starts, reaches Blood's runtime and stops in the allocator's first mapping.** Two faults found by the system calls qemu shows, both of step 2:
-  - std passes `mmap` a 64-bit offset; 32-bit Bionic's `mmap` takes 32 bits, so the arguments do not lie where it reads them, and it refuses the call. (`mmap64` is the one with 64.)
-  - std has no fact that says "the processor is ARM" and takes x86-64's futex number, 202, which on ARM is `getegid32`: seen as exactly that call with a futex's arguments.
-- **Blood's own link step refuses the objects:** it reads 64-bit ELF only. The IR and the NDK's clang go round it for now.
-- **A fault that `arm64_32` shares, found here:** when `mmap` fails it answers -1 as a 32-bit pointer; std compares with -1 in 64 bits, does not see the failure, and traps a step later in place of reporting "no memory". It fails closed, but it is wrong, and is to be mended on `vulti/targets-watch` first.
-- The byte comparison for the other targets and the whole core's IR for ARM are running as this is written.
+**State, 30 December, evening: it runs.** All of it under `qemu-arm` 8.2.2 with the static Bionic of the NDK r29 (API 31); no watch and no 32-bit Android system yet.
+
+- **A Blood program runs:** it prints, reads the clock (the host's time to the millisecond) and sleeps 50 ms, measured as 50 to 54.
+- **The core's static library builds the ordinary way** (`mac/blood-ffi/build.sh --target android-armv7`): 335 functions, 14,424,524 bytes, `816c3f3bb11b9d26` (android-arm64: 14,097,456). Its C caller links against it with the NDK's clang; no helper is missing, so the 128-bit and 64-bit arithmetic of step 6 is written out by LLVM or served by the NDK's own runtime (`__aeabi_uldivmod`, `__aeabi_uidivmod`, `__aeabi_ldivmod` and the float conversions are the ones it asks for).
+- **The core's cases against the Rust, seed 1:** **23 of the 24 parts, 1,779,134 cases, 352,887 with damaged arguments, 0 traps, 0 wrong**, the same counts part by part as `linux-x64` (compiler of 80c4c4024). The 24th, `pictures` (1,684 cases, 240 MB of pixels), did not end within the two hours a run may take here: it had not failed, it reads its input at about 35 KB a second under emulation, which is two hours for the part (on x86-64 it takes 2 minutes 40). It is running again alone on the head's library as this is written; its count is owed. On the head's own library (a2eb6e0c7) `key`, `items`, `pairing` and `reconcile` ran again, 0 wrong; `items`, `opening` and `reconcile` are three of the four that failed before the thread entries were mended.
+- **The core's threads check** (`threads.c`: calls beside a thread that holds the same object), 20 rounds each: on the head's library (a2eb6e0c7), 40 rounds each, all three modes "right", 0 wrong (`-3`, the answer for "the other thread has it", told 85,596 times in `reconcile`, 169 and 20 in `quick`, 58 and 19 in `pairing`). A run of 20 rounds while the machine was full said "nothing was tried" for two modes: no call had met the other thread; that is the check's own guard, not a wrong answer.
+- **The clearing of registers on return to C is in the library:** r0 to r3, r12, q0 to q3 and q8 to q15, read in the disassembly, called in 670 places as on arm64. It is written by hand: LLVM's `zero-call-used-regs` clears nothing on 32-bit ARM and says nothing (the function came out as a bare return).
+- **The byte rule.** 45c43e623: all twelve other targets as the pin gives them, and `arm64_32`'s IR as the watch branch's. 756f8455b: ten of twelve identical; the two Windows libraries differed in one object, by one trap-site record that carries a source line: two lines added to `std/rt/futex.blood` had moved a later line. 80c4c4024 mends that (std changes by one line and no line of it moves; `windows-x64` is `6e0bb75c3231c7c2` again, `linux-x64` `3c6dd0adde16db99`). 80c4c4024 wrote the line as an `if` expression; a2eb6e0c7 writes it as an early return on the same line, the form that 756f8455b's comparison had already covered. **For the head, a2eb6e0c7, the rule holds: all twelve other targets come out byte for byte as the pin gives them** (the six libraries; IR and objects of the four Apple targets and of both wasm32 ones), and `arm64_32`'s IR is the watch branch's (`770a2dd2dfa5950e`). One comparison in between was void and is not counted: vulti-blood's main moved while it ran (the core's own sources changed at 22:51), so three libraries differed for that reason. The comparisons are now made from a checkout of the core frozen at vulti-blood 6cee705a.
+
+**What running found. None of these was refused by the compiler; each was wrong at run time, which is why this target is not believed before it has run.**
+
+| Fault | Seen as | Mended in |
+|---|---|---|
+| std passes `mmap` a 64-bit offset; 32-bit Bionic's takes 32 | the allocator's first mapping refused | 756f8455b: `mmap64`, `lseek64`, `pread64`, `pwrite64`, `ftruncate64` by name |
+| the futex number was x86-64's, 202, on ARM `getegid32` | that call with a futex's arguments | 756f8455b: a fact of the target (`TARGET_FACT_ARM32`), number 240 |
+| 64-bit words through `syscall()` take two registers each | every argument after the first one place off | 756f8455b and 80c4c4024 (also behind the `...`, where only declared operands had been cut) |
+| a failed `mmap` not seen (shared with `arm64_32`) | a trap in place of "no memory" | 42ce8ddaa on the watch branch |
+| arm64's register-clearing instructions emitted for ARM | 1 of 188 objects did not assemble | 756f8455b, by hand |
+| Blood's archive step read 64-bit ELF only | "not a relocatable object" | 756f8455b: `pkg/binfmt` reads ELF32 symbols |
+| `time_t`, `long`, `rlim_t` are 4 bytes; std's records hold 64-bit words | the clock read `685708509039555072` for the time and 2,987,227,957,132 ms for a sleep of 50 | 80c4c4024: the runtime's stand-ins for `clock_gettime`, `nanosleep`, `getrlimit` |
+| a futex wait with a timeout reads two 32-bit words | (found by reading; the 64-bit call, 422, is not in every kernel a watch runs) | 80c4c4024: a stand-in for `syscall` converts that one record |
+| `pthread_create` hands a thread's entry one word; std's entries took two | **a segmentation fault in 3 of 24 parts** (`items`, `opening`, `pictures`: the worker pool started on a garbage address) and no line from a fourth (`reconcile`) | 80c4c4024: the five entries the system calls take and answer one word |
+| `getauxval`, `sched_getaffinity`, `pthread_getcpuclockid`, `open` with a path as an address declared with 64-bit words | read in the IR | 80c4c4024 |
+
+**The system's records on 32-bit ARM, measured** (a C file with the NDK's headers, run under qemu, beside arm64's): `long`, `size_t`, `off_t`, `time_t`, `pthread_t`, `rlim_t`, `sigset_t` 4 bytes (8); `struct timespec` 8 with nanoseconds at 4 (16, at 8); `struct rlimit` 8 (16); `struct iovec` 8 (16); `struct stat` 104 with `st_ino` at 96 and the times at 72, 80, 88 (128; 8; 72, 88, 104); `struct sigaction` 16 with the handler first (32, flags first); `stack_t` 12 (24); `ucontext_t` 744 (4,560); `cpu_set_t` 4 (128); `pthread_attr_t` 24 (56); `jmp_buf` 256 (256); `epoll_event` 16 with the data at 8, `pollfd`, `utsname`, `siginfo_t` as on arm64.
+
+**What is left for ARM.**
+- **Records not yet converted:** `fstat` (the library names it; std's shape there is arm64's), `sigaction`, `sigaltstack`, `sigprocmask` and the signal handlers' own arguments. They serve a program's terminal and the crash trace, which is a stub here as on `arm64_32`; the core's cases pass without them. Step 3's rest.
+- **`@scrub` is refused on ARM** ("needs a 64-bit native stack"), not skipped: its frame-wiping lines are to be written for ARM (step 5). The core names no `@scrub` function of its own; std's are behind it.
+- **A C record by value** is refused, as on `arm64_32`.
+- **A program** (not a library) still goes through `--emit ir` and the NDK's clang: Blood's link step for programs reads 64-bit ELF only.
+- **Constant time** (step 7): the machine code is new and unread. The 64-bit division helpers above are calls into the NDK's runtime; where they are reached from is the first thing to read.
+- **A real 32-bit Android** and a watch: the Wear session's.
 
 It is a larger case than `arm64_32`: another instruction set, not only another pointer width. What exists is the owner's patch (`reports/fork/armv7/work-in-progress.patch` on `vulti-wip/targets`, 47 files, 289 lines), with nine faults listed in `../armv7.md`. It applies to 0.0.25 and **not to 0.0.27** (15 places, most where upstream's `TargetSpec` replaced what it edits), and no program was ever made with it. It is read as a list of places, not merged.
 
@@ -270,23 +296,35 @@ It is a larger case than `arm64_32`: another instruction set, not only another p
 
 | | What | Days | Shown by |
 |---|---|---|---|
-| 1 | **The target:** `android-armv7`, `armv7-unknown-linux-androideabi31`. A third processor beside arm64 and x86-64: about 100 places in 23 files of the compiler choose by processor and must each say what ARM gets; the table rows as `android-x64` got them; data layout, errno, the NDK's files for it; C convention `Aapcs32`, a C record by value refused at first | 2 to 3 | the compiler builds; a "hello" runs under `qemu-arm` with the NDK's static Bionic |
-| 2 | **Calls to the system:** 64-bit numbers through `syscall()` take two registers each on ARM, so std's calls there (the futex among them) need 32-bit forms; ARM's own system call numbers; the old futex call's 32-bit time | 2 to 3 | the lock and the wait run under qemu |
-| 3 | **Records the system fills:** `stat`, `dirent`, `epoll_event` (16 bytes on ARM, the data at 8), `timespec`, `sigaction`, by clang's `sizeof` and `offsetof` with the NDK | 2 | a C file, as sitting 1 does for Apple; here it can be run |
+| 1 | **The target. DONE** (45c43e623, 756f8455b): `android-armv7`, `armv7-unknown-linux-androideabi31`. A third processor beside arm64 and x86-64: about 100 places in 23 files of the compiler choose by processor and must each say what ARM gets; the table rows as `android-x64` got them; data layout, errno, the NDK's files for it; C convention `Aapcs32`, a C record by value refused at first | 2 to 3 | the compiler builds; a "hello" runs under `qemu-arm` with the NDK's static Bionic |
+| 2 | **Calls to the system. DONE** (756f8455b, 80c4c4024): 64-bit numbers through `syscall()` take two registers each on ARM, so std's calls there (the futex among them) need 32-bit forms; ARM's own system call numbers; the old futex call's 32-bit time | 2 to 3 | the lock and the wait run under qemu |
+| 3 | **Records the system fills. IN PART** (80c4c4024: the clock, sleep, limits, the futex's time; measured above; `stat` and the signal records are left): `stat`, `dirent`, `epoll_event` (16 bytes on ARM, the data at 8), `timespec`, `sigaction`, by clang's `sizeof` and `offsetof` with the NDK | 2 | a C file, as sitting 1 does for Apple; here it can be run |
 | 4 | **The runtime:** the `_setjmp` buffer, thread-locals, the stack probe, 64-bit atomics (ARMv7 has them; to be seen in the code), the crash trace as a stub | 2 | a trap on purpose comes back as an error under qemu |
-| 5 | **The wipes:** `@scrub` and the clearing of registers on return to C have x86-64 and arm64 lines only. ARM's are to be written by hand (r0 to r3, r12, the vector registers), as the fork session noted: LLVM has nothing for it there and would say nothing. The wipe at a trap works in 64-bit words and should serve | 3 | the fork's scrub tests for ARM, and a search of the stack after a call, under qemu |
-| 6 | **128-bit and 64-bit arithmetic on a 32-bit processor.** The core's own sources name no 128-bit number, but its IR multiplies in 128 bits 43 times (std's wide multiply) and never divides. LLVM must write those out in 32-bit steps; whether it does without a helper that the NDK lacks is the first thing qemu will say | 1, or more if a helper is missing | the core links |
+| 5 | **The wipes. IN PART** (756f8455b: the registers on return to C; `@scrub` is left and refused meanwhile): `@scrub` and the clearing of registers on return to C have x86-64 and arm64 lines only. ARM's are to be written by hand (r0 to r3, r12, the vector registers), as the fork session noted: LLVM has nothing for it there and would say nothing. The wipe at a trap works in 64-bit words and should serve | 3 | the fork's scrub tests for ARM, and a search of the stack after a call, under qemu |
+| 6 | **128-bit and 64-bit arithmetic on a 32-bit processor. ANSWERED: the core links, no helper is missing.** The core's own sources name no 128-bit number, but its IR multiplies in 128 bits 43 times (std's wide multiply) and never divides. LLVM must write those out in 32-bit steps; whether it does without a helper that the NDK lacks is the first thing qemu will say | 1, or more if a helper is missing | the core links |
 | 7 | **Constant time, anew and harder.** Every 64-bit add, compare and select becomes several 32-bit instructions, and LLVM may make a branch of a carry or a compare. The marks in the source (`@constant_time`) still hold; the machine code must be read again for this processor, as rule 5 says for any new code | 3, then the library session's reading | the Wear session's plugin on the armv7 code |
 | 8 | **The core proved:** the Mac library for `android-armv7`, all 24 parts against the Rust under `qemu-arm`, as for the other Androids | 1 | counts, 0 wrong |
 | 9 | **Speed:** field arithmetic in 64-bit limbs on 32 bits is several times slower by its nature; whether any call falls behind the Rust built for the same watch is not known | the Wear session's | its table |
 
-**About three weeks, a guess that step 6 and step 7 can each move.** It runs here from the first day, which `arm64_32` could not.
+**About three weeks was the guess; steps 1, 2 and 6 took a day once it could be run.** What is left is steps 3's rest, 4, 5's `@scrub`, 7, 8 on a real system, 9.
 
 **What the Wear session must supply:**
 - **Which watches:** `adb shell getprop ro.product.cpu.abilist` of a watch people own, and whether NEON may be taken for granted (the NDK's default for `armeabi-v7a` says yes; the processor floor follows it unless a watch says no).
 - **The 32-bit system to run under:** for arm64 it ran the library under emulation with Android 13's own libc; the same for `armeabi-v7a` (the linker and libraries of a 32-bit image), so that the proof is not only the NDK's static Bionic.
 - **Its checks with the ABI as a parameter:** `wear/lib.sh` takes it already; the recorded calls and the Rust's answers for them, built for `armeabi-v7a` too, for the speed table.
 - **The list of C functions its library asks the system for,** as the Apple Watch session gave for its own: it says which of steps 2 and 3 matter first.
+
+**To run it again** (the compiler as under "To do it again", built from `vulti/targets-armv7` a2eb6e0c7; `ANDROID_NDK_HOME` the NDK r29; `qemu-arm` is Ubuntu 24.04's `qemu-user` 8.2.2):
+
+```sh
+w=""; for d in mac/blood-ffi/for-tests/*/; do w="$w --with $d"; done
+sh mac/blood-ffi/build.sh $w --target android-armv7 -o OUT
+N=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin
+$N/armv7a-linux-androideabi31-clang -static -O2 -IOUT mac/blood-ffi/test.c OUT/libvulti_blood.a -o OUT/test -lm -ldl
+vb-mac-cases 1 1 key | qemu-arm OUT/test          # each of the 24 parts; `pictures` takes about two hours
+$N/armv7a-linux-androideabi31-clang -static -O2 -IOUT mac/blood-ffi/threads.c OUT/libvulti_blood.a -o OUT/threads -lm -ldl
+ROUNDS=40 qemu-arm OUT/threads reconcile          # and quick, pairing with their inputs, as threads.sh makes them
+```
 
 ### The rule (accepted by the coordinator)
 
@@ -295,7 +333,7 @@ It is a larger case than `arm64_32`: another instruction set, not only another p
 
 ### Three sittings at a Mac, for the iOS queue
 
-Each stands alone. `B` is a checkout of `vultisig/blood` at `vulti/targets-watch` a82b9a6309ca673f2cbd8c9c176294fd4935f378, `V` this repository.
+Each stands alone. `B` is a checkout of `vultisig/blood` at `vulti/targets-watch` 42ce8ddaa6e2662787958e15e09ffcb910baad03, `V` this repository.
 
 **Sitting 1: what C says for `arm64_32` (15 minutes, no Blood needed).** Nothing runs; clang writes the facts into IR.
 
@@ -359,7 +397,7 @@ This file was written on Linux and **never compiled against Apple's headers.**
 **Sitting 2: the library linked (about 40 minutes, most of it building).**
 
 ```sh
-git -C B fetch origin vulti/targets-watch && git -C B checkout a82b9a6309ca673f2cbd8c9c176294fd4935f378
+git -C B fetch origin vulti/targets-watch && git -C B checkout 42ce8ddaa6e2662787958e15e09ffcb910baad03
 unset BLOOD_STD_STORE BLOOD_DB BLOOD_LTO BLOOD_CC BLOOD_CPU; export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 (cd B && BLOOD_CACHE_DIR=/tmp/a32/cache-seed <upstream's blood 0.0.27> build --dev blood.drive.main -o /tmp/a32/bin/blood)
 (cd B && BLOOD_CACHE_DIR=/tmp/a32/cache /tmp/a32/bin/blood build --std-store /tmp/a32/std-store)
