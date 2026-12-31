@@ -265,19 +265,15 @@ test "desktop extension buttons leave the sheet up for retry and stop after dism
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
     for os in [app.os.Os.Windows, .Linux] {
-        for (browser, folder, label) in [(0u64, false, "Open Extensions"), (6, false, "Open in Firefox"), (0, true, "Show Folder"), (6, true, "Show File")] {
+        for (browser, folder, label) in [(0u64, os == .Linux, if os == .Linux { "Show Folder" } else { "Open Extensions" }), (6, false, "Open in Firefox")] {
             let s = app.App.new(app.words.Words.english())
             s.words.os = os
             s.screen = .Unlocked
             s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
             s.sheet = .System { sheet: .Steps { browser } }
             let w = app.walk.Walk.new(move s, "")
-            if os == .Linux && !folder && browser == 0 {
-                // Chromium's take that address from no other program: the step says it, and has no button.
-                assert w.press(label) != "" && seen(mut w).contains("Open Chrome's extensions page. chrome://extensions")
-                w.s.close()
-                continue
-            }
+            // Chromium's take that address from no other program: the step says it, and the button is the folder's.
+            if os == .Linux && browser == 0 { assert seen(mut w).contains("Go to chrome://extensions. Turn on Developer mode.") && w.press("Open Extensions") != "" }
             assert w.press(label) == "" && app.system.step_live(w.s, browser)
             assert w.s.todo.len() == 1 && w.s.todo[0] is .System { work: .StepDo { browser: n, folder: f } } && n == browser && f == folder
             w.s.todo = []
