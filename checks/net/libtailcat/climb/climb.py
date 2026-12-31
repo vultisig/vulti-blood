@@ -97,6 +97,13 @@ for k in range(rounds):
             r = c("ask")
             for v in r.get("ask", []):
                 note(p, "ask, ms", v * 1000)
+        if "rest" in what:
+            # A message after a silence, there and its word back: over the way's time it is the number of trips.
+            for n in (300, 3000, 12_000, 30_000, 60_000):
+                for w in ("up", "down"):
+                    time.sleep(float(os.environ.get("REST", 3)))
+                    r = c("move", n=n, way=w)
+                    note(p, f"{n} bytes after a rest {w}, ms", r["took"] * 1000) if r.get("whole") else failed[p].append(("rest", str(r)))
         if "bulk" in what:
             move(p, c, 100_000, "100 KB"), move(p, c, 1_000_000, "1 MB")
         if "big" in what:

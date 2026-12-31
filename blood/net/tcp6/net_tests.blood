@@ -252,3 +252,37 @@ fn one_way(widest: u64, together: u64, size: u64) -> (u64, u64) {
         (if got == size { n.now - began } else { 0 }, most)
     }
 }
+
+/// ms from the write to the last byte read, 100 ms there and back, after `rest` ms of quiet; `k`: which message of that size it is on the connection.
+fn after_rest(size: u64, rest: u64, back: bool, k: u64) -> u64 {
+    provide { std.sys.Random.Fixed } {
+        let o = tcp6.Options { widest: 8 << 20, offers: 4 << 20, stamps: true, begins: 55 }
+        let n = tcp6.sim.Net.new(tcp6.sim.Faults { delay_ms: 50 }, 1, o, o) catch { _ => return 0 }
+        n.b.listen(1)
+        let x = n.a.connect(tcp6.sim.B, 1, n.now)
+        let y: Option<tcp6.Id> = .None
+        let b = std.bytes.Bytes.new()
+        let end = n.now + 1000
+        while n.now < end { n.step(); if y is .None { y = n.b.accept(1) }; if !n.advance() { break } }
+        let .Some(e) = y else { return 0 }
+        let last = 0u64
+        for _i in 0..k {
+            n.run(rest)
+            let data: Vec<u8> = Vec.filled<u8>(size, 7)
+            let (sent, got, began) = (0u64, 0u64, n.now)
+            while got < size && n.now < began + 20_000 {
+                if sent < size { sent += if back { n.b.write(e, data[sent..]) } else { n.a.write(x, data[sent..]) } }
+                n.step()
+                b.clear()
+                got += if back { n.a.read(x, mut b, 1 << 20) } else { n.b.read(e, mut b, 1 << 20) }
+                if got < size && !n.advance() { break }
+            }
+            last = n.now - began
+        }
+        last
+    }
+}
+
+test "a message of up to 64 KB goes in one time, first and after each rest, both ways" {
+    for back in [false, true] { for k in [1u64, 2, 5] { for size in [300u64, 12_000, 20_000, 64_000] { assert after_rest(size, 10_000, back, k) <= 60 } } }
+}
