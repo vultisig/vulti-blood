@@ -117,7 +117,7 @@ row	feature	state	seen by	stand-ins
 170	Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old)	part	checks/linux/reminder.py, X11 alone: the rule, the notice, a click; the note it reads is the test's own. Not run by a real systemd timer	the notification service is a stand-in
 171	"Saved. Joins the vault at next unlock." and the row that waits	works	checks/linux/daily.py locked; checks/linux/pair.py locked: the other, locked too, has it in its Inbox	
 182	Steps to add the extension, per browser	part	checks/linux/browser.py: a real Chromium with the packaged extension is answered by the app. checks/linux/first_run.py: the steps are shown, for the one browser or the one chosen; loading the folder by hand is not walked; no Firefox, no Flatpak	
-183	Fill a login from the popup or with Shift-Command-L	part	checks/linux/fill.py popup, keys: from the popup, locked and unlocked, not on a name that only begins so. The shortcut with Alt+Shift+L set in its place; its own keys not passed	sites that this computer stands in for
+183	Fill a login from the popup or with Shift-Command-L	works	checks/linux/fill.py popup, keys: from the popup, locked and unlocked, not on a name that only begins so. The keys are Alt+Shift+L on Linux, the package's own	sites that this computer stands in for
 184	Search and copy in the popup	works	checks/linux/fill.py search	sites that this computer stands in for
 185	Add or edit a login in the popup	works	checks/linux/fill.py adding	sites that this computer stands in for
 186	"Save?" after signing in with a new password	works	checks/linux/fill.py save	sites that this computer stands in for

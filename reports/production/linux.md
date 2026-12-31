@@ -197,6 +197,27 @@ The search's time is until the window stands still, and the list was already sho
 `vault.py` 27 of 27 on X11 and on Wayland, and its new scene `join` 3 of 3 on each. `doors.py` 11, `once.py` 10, `reminder.py` 14, all pass. The toolkit's `linux_shell_tests` 67 of 67, `host.py` 37 of 37 on each desktop with the address sanitizer (before the last toolkit commit), `a11y.py` 40 of 40. App 16,082,880 bytes, no AVX.
 Of the Linux workspace's tests picked by name, 120 of 122 pass. The two others fail on main too: one expects the Mac's rows in Settings, the other is `Paste on the Scan page` (`desktop_tests.blood:71`), which is about Linux and Windows and has to be looked at.
 
+## Build 4435
+
+`6a7a7c4a9`, all six files built from exactly it. Taken back out of the packages, x64 and arm64: 40 pictures with 0 faults, `check.py` 0 of 52 faults, the same programs in the three files.
+
+The x64 program of the `.deb`, in a closed network with test vaults:
+
+| Check | Result | Desktop |
+|---|---|---|
+| `vault.py` | 39 of 39 | X11 and Wayland |
+| `fill.py`, with the extension's own keys | 33 of 33 | X11 |
+| `agent.py` | 32 of 32 | X11 |
+| `share.py` | 36 of 36 | X11 |
+| `kinds.py` | 23 of 23 | X11 |
+| `pair.py` | 34 of 34 | X11 |
+| `three.py` | 15 of 15 | X11 |
+| `bot.py`, against the released `vulti-agent` 26.9 | 22 of 22 | X11 |
+| `first_run.py` | 11 of 11 | X11 |
+| `vault.py`, the AppImage | 39 of 39 | X11 |
+
+The package tests: `.deb` 15 of 15, 4435 over 4430 by apt among them, `.rpm` 13 of 13. Not run: a window on Fedora, a real computer, a graphics card. On arm64 the program was only started, under qemu: no window, no install.
+
 ## Owed
 
 - A running Fedora, with SELinux and its own desktop. Graphics by a computer's own driver.
@@ -206,4 +227,4 @@ Of the Linux workspace's tests picked by name, 120 of 122 pass. The two others f
 - The breach check and Help against the real servers.
 - Firefox and Flatpak browsers: the files are written and tested as files, no such browser has run.
 - Real polkit, logind, NetworkManager, portal, camera, graphics card, a PC without AVX.
-- The features row by row: 143 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 90 of them whole. Most of what is left needs another system's part, or a page not yet walked.
+- The features row by row: 143 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 91 of them whole. Most of what is left needs another system's part, or a page not yet walked.
