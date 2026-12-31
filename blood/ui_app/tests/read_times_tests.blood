@@ -14,6 +14,7 @@ layer Noting(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, seen: std
     fn write(name: str, bytes: [u8]) -> bool { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { f.set(name, bytes) }); true }
     fn remove(name: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { let _ = f.take(name) }) }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { .Some(provide { app.device.Memory(files) } { app.device.Disk.names(folder) }) }
     fn changed(_name: str) -> u64 { 0 }
     fn one_time(names: [str]) {
         // Only what is among the names gets the time.

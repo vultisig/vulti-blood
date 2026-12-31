@@ -315,6 +315,7 @@ pub layer Other: Disk needs { Disk } {
     fn soon(_name: str, _bytes: [u8]) -> Option<bool> { .Some(false) }
     fn remove(_name: str) { }
     fn names(_folder: str) -> Vec<str> { [] }
+    fn checked_names(_folder: str) -> Option<Vec<str>> { .None }
     fn changed(_name: str) -> u64 { 0 }
 }
 
