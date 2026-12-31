@@ -238,7 +238,7 @@ Wine 9.0 of Ubuntu stops with "free(): invalid pointer" when `/run/user/<uid>` i
 
 ## The watch: `arm64_32` and `armeabi-v7a`
 
-Branch **`vulti/targets-watch`** of `vultisig/blood`, new, on 0dda65b3; **not** part of the pinned compiler. Head 42ce8ddaa6e2662787958e15e09ffcb910baad03, six commits (847194a4a: the target; 7d3aa027c: the system's calls; cfbef15ba: the processor's AES and SHA-2; 81d797d6d: `@scrub`; a82b9a630: no crash trace; 42ce8ddaa: a failed `mmap`). It is for the next pin or for a watch compiler of its own, by the rule at the end.
+Branch **`vulti/targets-watch`** of `vultisig/blood`, new; **not** part of the pinned compiler. Head **171d02d9144382e69ccc0230950f68ca53331583**: six commits on 0dda65b3 and then a merge of the candidate 565f42c7b (the branch was pushed, so it is merged, not rebased). **The byte rule holds for that head:** all twelve other targets as the candidate and the pin give them, and its own `arm64_32` IR is 42ce8ddaa's byte for byte (`770a2dd2dfa5950e`), so what ran on 42ce8ddaa stands for it. The six commits (847194a4a: the target; 7d3aa027c: the system's calls; cfbef15ba: the processor's AES and SHA-2; 81d797d6d: `@scrub`; a82b9a630: no crash trace; 42ce8ddaa: a failed `mmap`). It is for the next pin or for a watch compiler of its own, by the rule at the end.
 
 ### What 0dda65b3 does for them: nothing
 
@@ -278,13 +278,13 @@ What is left, in the order I would do it. Days are of one session; "Mac" means i
 
 ### `armeabi-v7a` (Wear OS watches that run a 32-bit system): the plan
 
-No longer parked (the coordinator, 30 December: the released watch app ships `arm64-v8a` and `armeabi-v7a`, and the bar is the released apps). A second track, behind `arm64_32`. Branch **`vulti/targets-armv7`**, head a2eb6e0c74838bc38fbf44b55e383ee6092ae840, on `vulti/targets-watch` 42ce8ddaa: 45c43e623 (the target), 756f8455b (it runs), 80c4c4024 (the clock, sleeps, limits, timed waits, thread entries), a2eb6e0c7 (the one line of std in its compared form). Same byte rule, qemu from the first day.
+No longer parked (the coordinator, 30 December: the released watch app ships `arm64-v8a` and `armeabi-v7a`, and the bar is the released apps). A second track, behind `arm64_32`. Branch **`vulti/targets-armv7`**, head **785be8afa62ba94ac11596b68496d4e95a89ecba**: 45c43e623 (the target), 756f8455b (it runs), 80c4c4024 (the clock, sleeps, limits, timed waits, thread entries), a2eb6e0c7 (the one line of std in its compared form), then a merge of `vulti/targets-watch` 171d02d91, which brings the candidate 565f42c7b. **The byte rule holds for that head:** all twelve other targets as the candidate and the pin give them, `arm64_32`'s IR as the watch branch's, and the ARM library the one that ran. `std/sys/thread_tests` (10) and the candidate's five comptime tests pass on it. Same byte rule, qemu from the first day.
 
 **State, 30 December, evening: it runs.** All of it under `qemu-arm` 8.2.2 with the static Bionic of the NDK r29 (API 31); no watch and no 32-bit Android system yet.
 
 - **A Blood program runs:** it prints, reads the clock (the host's time to the millisecond) and sleeps 50 ms, measured as 50 to 54.
 - **The core's static library builds the ordinary way** (`mac/blood-ffi/build.sh --target android-armv7`): 335 functions, 14,424,524 bytes, `816c3f3bb11b9d26` (android-arm64: 14,097,456). Its C caller links against it with the NDK's clang; no helper is missing, so the 128-bit and 64-bit arithmetic of step 6 is written out by LLVM or served by the NDK's own runtime (`__aeabi_uldivmod`, `__aeabi_uidivmod`, `__aeabi_ldivmod` and the float conversions are the ones it asks for).
-- **The core's cases against the Rust, seed 1:** **23 of the 24 parts, 1,779,134 cases, 352,887 with damaged arguments, 0 traps, 0 wrong**, the same counts part by part as `linux-x64` (compiler of 80c4c4024). The 24th, `pictures` (1,684 cases, 240 MB of pixels), did not end within the two hours a run may take here: it had not failed, it reads its input at about 35 KB a second under emulation, which is two hours for the part (on x86-64 it takes 2 minutes 40). It is running again alone on the head's library as this is written; its count is owed. On the head's own library (a2eb6e0c7) `key`, `items`, `pairing` and `reconcile` ran again, 0 wrong; `items`, `opening` and `reconcile` are three of the four that failed before the thread entries were mended.
+- **The core's cases against the Rust, seed 1:** **all 24 parts, 1,780,818 cases, 353,097 with damaged arguments, 0 traps, 0 wrong**, the same counts part by part as `linux-x64`. 23 parts were run on the library of 80c4c4024's compiler; `pictures` (1,684 cases, 240 MB of pixels: two hours under emulation, 2 minutes 40 on x86-64) and again `key`, `items`, `opening`, `pairing` and `reconcile` on the library of a2eb6e0c7's, `816c3f3bb11b9d26`. The merged head 785be8afa gives that same library byte for byte, so the runs stand for it. `items`, `opening`, `pictures` and `reconcile` are the four parts that failed before the thread entries were mended.
 - **The core's threads check** (`threads.c`: calls beside a thread that holds the same object), 20 rounds each: on the head's library (a2eb6e0c7), 40 rounds each, all three modes "right", 0 wrong (`-3`, the answer for "the other thread has it", told 85,596 times in `reconcile`, 169 and 20 in `quick`, 58 and 19 in `pairing`). A run of 20 rounds while the machine was full said "nothing was tried" for two modes: no call had met the other thread; that is the check's own guard, not a wrong answer.
 - **The clearing of registers on return to C is in the library:** r0 to r3, r12, q0 to q3 and q8 to q15, read in the disassembly, called in 670 places as on arm64. It is written by hand: LLVM's `zero-call-used-regs` clears nothing on 32-bit ARM and says nothing (the function came out as a bare return).
 - **The byte rule.** 45c43e623: all twelve other targets as the pin gives them, and `arm64_32`'s IR as the watch branch's. 756f8455b: ten of twelve identical; the two Windows libraries differed in one object, by one trap-site record that carries a source line: two lines added to `std/rt/futex.blood` had moved a later line. 80c4c4024 mends that (std changes by one line and no line of it moves; `windows-x64` is `6e0bb75c3231c7c2` again, `linux-x64` `3c6dd0adde16db99`). 80c4c4024 wrote the line as an `if` expression; a2eb6e0c7 writes it as an early return on the same line, the form that 756f8455b's comparison had already covered. **For the head, a2eb6e0c7, the rule holds: all twelve other targets come out byte for byte as the pin gives them** (the six libraries; IR and objects of the four Apple targets and of both wasm32 ones), and `arm64_32`'s IR is the watch branch's (`770a2dd2dfa5950e`). One comparison in between was void and is not counted: vulti-blood's main moved while it ran (the core's own sources changed at 22:51), so three libraries differed for that reason. The comparisons are now made from a checkout of the core frozen at vulti-blood 6cee705a.
@@ -340,7 +340,7 @@ It is a larger case than `arm64_32`: another instruction set, not only another p
 - **Its checks with the ABI as a parameter:** `wear/lib.sh` takes it already; the recorded calls and the Rust's answers for them, built for `armeabi-v7a` too, for the speed table.
 - **The list of C functions its library asks the system for,** as the Apple Watch session gave for its own: it says which of steps 2 and 3 matter first.
 
-**To run it again** (the compiler as under "To do it again", built from `vulti/targets-armv7` a2eb6e0c7; `ANDROID_NDK_HOME` the NDK r29; `qemu-arm` is Ubuntu 24.04's `qemu-user` 8.2.2):
+**To run it again** (the compiler as under "To do it again", built from `vulti/targets-armv7` 785be8afa; `ANDROID_NDK_HOME` the NDK r29; `qemu-arm` is Ubuntu 24.04's `qemu-user` 8.2.2):
 
 ```sh
 w=""; for d in mac/blood-ffi/for-tests/*/; do w="$w --with $d"; done
@@ -359,7 +359,7 @@ ROUNDS=40 qemu-arm OUT/threads reconcile          # and quick, pairing with thei
 
 ### Three sittings at a Mac, for the iOS queue
 
-Each stands alone. `B` is a checkout of `vultisig/blood` at `vulti/targets-watch` 42ce8ddaa6e2662787958e15e09ffcb910baad03, `V` this repository.
+Each stands alone. `B` is a checkout of `vultisig/blood` at `vulti/targets-watch` 171d02d9144382e69ccc0230950f68ca53331583, `V` this repository.
 
 **Sitting 1: what C says for `arm64_32` (15 minutes, no Blood needed).** Nothing runs; clang writes the facts into IR.
 
@@ -423,7 +423,7 @@ This file was written on Linux and **never compiled against Apple's headers.**
 **Sitting 2: the library linked (about 40 minutes, most of it building).**
 
 ```sh
-git -C B fetch origin vulti/targets-watch && git -C B checkout 42ce8ddaa6e2662787958e15e09ffcb910baad03
+git -C B fetch origin vulti/targets-watch && git -C B checkout 171d02d9144382e69ccc0230950f68ca53331583
 unset BLOOD_STD_STORE BLOOD_DB BLOOD_LTO BLOOD_CC BLOOD_CPU; export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 (cd B && BLOOD_CACHE_DIR=/tmp/a32/cache-seed <upstream's blood 0.0.27> build --dev blood.drive.main -o /tmp/a32/bin/blood)
 (cd B && BLOOD_CACHE_DIR=/tmp/a32/cache /tmp/a32/bin/blood build --std-store /tmp/a32/std-store)
