@@ -1539,6 +1539,13 @@ not start". That text comes from a poll that never starts the app: browser.sock 
 3. the log after `code_piece_code` at 13:22:10: its last line, and whether that was a code or a "none";
 4. is ~/Library/Application Support/Vulti Blood/browser.sock there, and does the running process hold it (lsof)?
 
+**164. THE RELAY TEST THAT FAILS ON THE MAC: ONE COMMAND (2026-12-31 09:28 UTC)**. After 163. If the iOS agent has the compiler at hand and you are still rebuilding yours, it runs this (its 56).
+Branch `vulti-wip/relay-start` e2bdba9deba2d151ccfc3e6fcfbc9e5d4bad885e, measuring only, never merged; with the `blood` that runs the
+failing test, about two minutes, when the owner is not testing the link:
+`checks/net/start/start.sh /tmp/start public`
+It prints each step of the relay's start with its ms, as a program and inside `blood test`. Commit /tmp/start/start.txt as
+reports/net/start-mac.txt (no key and no address in it; look). First suspect: reading the system's roots.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
