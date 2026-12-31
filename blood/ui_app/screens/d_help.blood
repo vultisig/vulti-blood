@@ -285,17 +285,18 @@ fn help_picture(mut v: ui.View<app.Msg>, art: app.sketch.Sketch, width: f32, bac
     }
 }
 
-fn help_done(s: app.App, mut v: ui.View<app.Msg>, wide: f32, short: bool, c: app.look.Ink) {
+/// `beside`: another button is what the sheet is for, and this one stands back.
+fn help_done(s: app.App, mut v: ui.View<app.Msg>, wide: f32, short: bool, beside: bool, c: app.look.Ink) {
     let name = s.t("Got it")
     let close = app.Msg.System { msg: .HelpClose { got: true } }
-    if !s.words.os.phone() { app.look.button(mut v, "got", name, .Primary, true, c, move close); return }
+    if !s.words.os.phone() { app.look.button(mut v, "got", name, if beside { .Quiet } else { .Primary }, true, c, move close); return }
     let w = std.num.min(app.look.WIDE, wide - 24.0)
     let pt = std.num.max(15.0, s.system.settings_text.title)
     let font = app.look.font_at(pt, ui.FACE_SEMIBOLD, .Center)
     let h: f32 = if short { 48.0 } else { 56.0 }
     let st = v.style(ui.Style {
-        corners: .Capsule, radius: 6.0, font, color: .Some(c.on_primary)
-        bg: .Some(c.primary), hover_bg: .Some(c.primary), pressed_bg: .Some(c.primary.with_alpha(0.85))
+        corners: .Capsule, radius: 6.0, font, color: .Some(if beside { c.primary } else { c.on_primary })
+        bg: .Some(if beside { ui.Color.clear() } else { c.primary }), hover_bg: .Some(if beside { ui.Color.clear() } else { c.primary }), pressed_bg: .Some(c.primary.with_alpha(if beside { 0.16 } else { 0.85 }))
         press: app.look.press_of(true), pad: ui.Insets.xy(0.0, std.num.max(0.0, (h - app.look.line_of(pt)) / 2.0))
     })
     let label = app.look.fit(mut v, name, font, w - 16.0)
@@ -325,8 +326,8 @@ fn draw_help(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
                 explain(s, mut v, t, art, c)
             }
             v.col("foot", ui.Box { pad: ui.Insets.xy(0.0, if short { 4.0 } else { 16.0 }), gap: if short { 4.0 } else { 8.0 }, align: .Center }) { mut v =>
-                if t.door(s.words) is .Some(d) { app.look.button(mut v, "door", d.0, .Secondary, true, c, d.1, "gearshape") }
-                help_done(s, mut v, w, short, c)
+                if t.door(s.words) is .Some(d) { app.look.button(mut v, "door", d.0, .Primary, true, c, d.1, "gearshape") }
+                help_done(s, mut v, w, short, t.door(s.words).is_some(), c)
             }
         }
     }
