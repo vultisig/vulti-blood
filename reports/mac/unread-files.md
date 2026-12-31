@@ -98,3 +98,10 @@ for an app's folder that is not made yet the parent is there.
 
 Not told apart: an app's folder that was deleted by itself, or a drive that is mounted at the app's folder itself, looks like a new device. At its start on
 Linux the app makes the folder above its own, where the account may.
+
+## Found by the walks and in reading after them
+
+The start of the app asks once for the main vault's file, and takes from that answer whether there is a vault and whether it could be read. While it cannot
+be read, the files of the SSH agent stay, a save made while locked is refused with that reason, and it goes nowhere but to this device's own vault unless
+the person chose otherwise. "Get shared logins" is refused while this device's membership cannot be read. The core's part is tried by tests; the rest has
+a test in own_keys_tests, not run here.

@@ -495,7 +495,7 @@ unread slot: the decoy's is as none~app/core/stored.blood~s/slot_file(real\.deco
 taken slot: a vault that is made goes over another~app/core/stored.blood~s/^    if !same \&\& !s\.decoy { fail .*$//~a vault that is made is never
 taken slot: a decoy does not go over another one's~app/core/stored.blood~s/if !same \&\& !s\.decoy {/if !same {/~a vault that is made is never
 unread file: the main vault counts as another~app/core/stored.blood~s/^    let \.Some(was) = app\.device\.Disk\.checked_read(MAIN) else .*$/    let was = app.device.Disk.read(MAIN)/~the main vault's file: an unlock
-unread file: the main vault is said to be gone~app/core/stored.blood~s/{ app\.device\.Disk\.checked_read(MAIN) is \.Some(\.None) }/{ !has_main() }/~the main vault's file: an unlock
+unread file: the main vault is said to be gone~app/core/stored.blood~s/{ main_there() == \.Some(false) }/{ !has_main() }/~the main vault's file: an unlock
 unread file: the roster is written over~app/core/beside.blood~s/^    if !known { return }$//; s/if known { put(m) }/put(m)/~the roster, the log's copy
 unread file: what came goes though the roster was not written~app/core/beside.blood~s/^    if !known { return }$//~the roster, the log's copy
 unread file: an empty log over the copy~app/core/beside.blood~s/if !(app\.device\.Disk\.checked_read(LOG) is \.Some(\.None)) {/if app.device.Disk.read(LOG).is_some() {/~the roster, the log's copy
@@ -562,6 +562,12 @@ the vault's file unread: the page for an app made anew by itself~app/own_keys.bl
 aside: what went is not put back~app/core/places.blood~s/^    for i in 0\.\.went\.len() { .*$//~the old files go aside
 aside: it goes on after one that did not go~app/core/places.blood~s/if !all || absent("${r\.0}\/$n") { continue }/if absent("${r.0}\/$n") { continue }; all = true/~the old files go aside
 aside: an empty folder stays~app/core/places.blood~s/^    for r in from { if !r\.0\.is_empty() { let _ = try std\.sys\.Fs\.remove(.*$//~the old files go aside
+unread file: a save says that there is no vault~app/core/inbox.blood~s/app\.stored\.sure_read("$base\/vault\.bin")? else/app.device.Disk.read("$base\/vault.bin") else/~a save made while locked says
+unread file: a vault that cannot be read is none~app/core/stored.blood~s/let f = app\.device\.Disk\.checked_read(MAIN)?; \.Some(f\.is_some())/.Some(app.device.Disk.read(MAIN).is_some())/~the main vault's file at the starts
+unread file: a start asks twice~app/work.blood~s/^    s\.has_main = there == \.Some(true)$/    s.has_main = app.stored.has_main()/~a start at which the vault's file is read badly
+unread file: a start takes the SSH files away~app/screens/d_ssh.blood~s/ \&\& app\.stored\.no_main() {/ {/~a start at which the vault's file is read badly
+unread file: a save takes another way than its own vault~app/screens/with_me.blood~s/!s\.has_main \&\& !s\.unread \&\&/!s.has_main \&\&/~a start at which the vault's file is read badly
+unread file: a member says that it is new~app/core/joined.blood~s/let was = app\.member\.ship_surely()?$/let was = app.member.ship()/~a start at which the vault's file is read badly
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"
