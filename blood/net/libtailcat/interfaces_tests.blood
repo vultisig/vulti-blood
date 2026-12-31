@@ -60,3 +60,24 @@ test "ZeroTier's and NetBird's interfaces are left out; a friendly name that has
         for n in ["ZeroTier One [8056c2e21c000001]", "My ZeroTier", "ZeroTier"] { assert troubles(std.bytes.of_str(n), windows) == windows }
     }
 }
+
+fn flat(all: [Place]) -> Vec<u8> {
+    let b: Vec<u8> = []
+    for p in all { b.push(if p.up { 1 } else { 0 }); b.push(if p.loops { 1 } else { 0 }); b.push_bytes(p.ip); b.push_bytes(p.mask); b.push(p.name.len().to_u8()); b.push_bytes(p.name) }
+    b
+}
+
+test "a list that a program got in its own way: the same choice, and one that is cut short ends there" {
+    let lo = four("lo", 127, 0, 0, 1)
+    lo.loops = true
+    let down = four("wlan0", 192, 168, 1, 9)
+    down.up = false
+    let all = [lo, down, four("rmnet0", 100, 70, 1, 2), four("", 10, 0, 0, 3), six("rmnet1", HOME, 4, 64), six("rmnet1", LINK, 5, 64)]
+    let b = flat(all)
+    assert listed_ends(b) == chosen(all) && listed_ends(b).len() == 32
+    assert listed_ends([]).is_empty() && listed_ends(b[..34]).is_empty()
+    // Without the last byte the last address is not there, and nothing else changes.
+    assert listed_ends(b[..b.len() - 1]) == listed_ends(b)
+    let one = flat([four("eth0", 10, 0, 0, 7)])
+    assert listed_ends(one).len() == 16 && listed_ends(one[..one.len() - 1]).is_empty()
+}

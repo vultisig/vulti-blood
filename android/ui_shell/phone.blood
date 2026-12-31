@@ -7,6 +7,19 @@ shareable extern service Java {
     priv fn ask(what: i32, a: [u8], b: [u8]) -> i64 = "vulti_phone_ask"
     priv fn take(mut out: [u8]) = "vulti_phone_take"
     priv fn boot() -> u64 = "vulti_phone_boot"
+    priv fn ends(mut out: [u8]) -> u64 = "vulti_phone_ends"
+}
+
+/// A relay's certificates are judged as on the other systems but Apple's; and this phone tells its addresses of IPv6 too, which nobody else finds out here.
+/// No state, and called on threads of its own.
+pub layer Trust: libtailcat.Trust needs { Java } {
+    fn who() -> libtailcat.Who { .System }
+    fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
+    fn ends() -> Vec<u8> {
+        let b: Vec<u8> = Vec.filled<u8>(8192, 0)
+        let n = Java.ends(mut b)
+        libtailcat.listed_ends(b[..std.num.min(n, b.len())])
+    }
 }
 
 // Phone.java has the same numbers.
@@ -55,6 +68,7 @@ const NETWORK: i32 = 51
 const NETWORK_KEEP: i32 = 52
 const UPDATED: i32 = 53
 const BELL: i32 = 54
+const PERMITS: i32 = 55
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front; it is again.
 pub const RANG: i32 = 1
@@ -462,8 +476,8 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
             .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } => app.host.stored(root, ask)
             // Still clean up any temporary preview left by an older build.
             .LookGone => yes(app.looks.clear(root))
-            .Permits => .Text { text: "" }
-            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Joins | .Tongue => .No
+            .Permits => told(PERMITS, [], [])
+            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Joins | .Hidden | .Tongue => .No
         }
     }
 }
@@ -516,6 +530,12 @@ fn started(move job: ui_shell.jobs.Job, root: str) -> u64 needs { Java, std.sys.
         .BreachRange { prefix } => { let b = std.bytes.of_str(prefix); if b.len() != 5 || b.any({ c => !((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)) }) { return 0 }; begin(14, [], move b) }
         .AskToNotify => begin(15, [], [])
         .AutofillSettings => begin(19, [], [])
+        .Allow { what, ask, reason } => match what {
+            .Person => begin(23, [1, if ask { 1 } else { 0 }], std.bytes.of_str(reason))
+            .Fill => begin(23, [2, if ask { 1 } else { 0 }], [])
+            // Android has no row for these: `PERMITS`.
+            .Network | .Passkeys | .Extension | .Browsers => 0
+        }
         .Camera => begin(17, [], [])
         .CameraStop { camera } => begin(18, big(camera.android_ticket()), [])
         .Code { image } => begin(16, big(CODE_SIDE), move image)
