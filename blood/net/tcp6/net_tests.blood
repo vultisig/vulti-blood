@@ -105,3 +105,72 @@ test "1 MiB on a long way: the window doubles each round trip" {
     let o = go(tcp6.sim.Faults { delay_ms: 200 }, 1, 1_048_576)
     assert o.ok && o.ms <= 8600
 }
+
+test "one window a round trip is not all: it opens with use, and closes for nobody who has less" {
+    // 32 MiB at 100 ms there and back. With 1 MiB under way at most that is more than 32 round trips; with 8, some 7 to begin and 5 more.
+    let narrow = one_way(0, 0, 32 << 20)
+    let wide = one_way(8 << 20, 0, 32 << 20)
+    let bounded = one_way(8 << 20, 4 << 20, 32 << 20)
+    assert narrow.0 >= 3300
+    assert wide.0 <= 1700
+    assert wide.1 <= 24 << 20
+    // Where all together may have 4 MiB, one connection does not get 8 each way.
+    assert bounded.1 <= (4 << 20) + (4 << 20)
+    assert bounded.0 < narrow.0
+}
+
+test "what a long transfer took is given back when it is quiet, and the connection goes on" {
+    provide { std.sys.Random.Fixed } {
+        let o = tcp6.Options { widest: 8 << 20, connections: 4 }
+        let n = tcp6.sim.Net.new(tcp6.sim.Faults { delay_ms: 50 }, 1, o, o) catch { _ => { assert false; return } }
+        n.b.listen(1)
+        let x = n.a.connect(tcp6.sim.B, 1, n.now)
+        let y = carried(mut n, x, .None, 16 << 20)
+        assert y.is_some()
+        assert n.a.memory() + n.b.memory() >= 4 << 20
+        let end = n.now + 10_000
+        while n.now < end { n.step(); if !n.advance() { break } }
+        assert n.a.memory() + n.b.memory() <= 2 * 65536
+        assert carried(mut n, x, y, 1 << 20).is_some()
+    }
+}
+
+/// `size` bytes from `a` on `x`, all read by `b`; what `b` has it as.
+fn carried(mut n: tcp6.sim.Net, x: tcp6.Id, as_: Option<tcp6.Id>, size: u64) -> Option<tcp6.Id> {
+    let piece: Vec<u8> = Vec.filled<u8>(65536, 7)
+    let (y, sent, got) = (as_, 0u64, 0u64)
+    let b = std.bytes.Bytes.new()
+    let end = n.now + 60_000
+    while got < size && n.now < end {
+        while sent < size { let k = n.a.write(x, piece[..std.num.min(65536, size - sent)]); if k == 0 { break }; sent += k }
+        if y is .None { y = n.b.accept(1) }
+        if y is .Some(e) { loop { b.clear(); let k = n.b.read(e, mut b, 65536); got += k; if k == 0 { break } } }
+        n.step()
+        if got < size && !n.advance() { break }
+    }
+    if got == size { y } else { .None }
+}
+
+/// How long `size` bytes take one way, and the most that the taker's side kept and promised.
+fn one_way(widest: u64, together: u64, size: u64) -> (u64, u64) {
+    provide { std.sys.Random.Fixed } {
+        let o = tcp6.Options { widest, together, connections: 4 }
+        let n = tcp6.sim.Net.new(tcp6.sim.Faults { delay_ms: 50 }, 1, o, o) catch { _ => return (0, 0) }
+        n.b.listen(1)
+        let x = n.a.connect(tcp6.sim.B, 1, n.now)
+        let y: Option<tcp6.Id> = .None
+        let piece: Vec<u8> = Vec.filled<u8>(65536, 7)
+        let (sent, got, most) = (0u64, 0u64, 0u64)
+        let b = std.bytes.Bytes.new()
+        let began = n.now
+        while got < size && n.now < began + 100_000 {
+            while sent < size { let k = n.a.write(x, piece[..std.num.min(65536, size - sent)]); if k == 0 { break }; sent += k }
+            if y is .None { y = n.b.accept(1) }
+            if y is .Some(e) { loop { b.clear(); let k = n.b.read(e, mut b, 65536); got += k; if k == 0 { break } } }
+            most = std.num.max(most, n.b.memory())
+            n.step()
+            if got < size && !n.advance() { break }
+        }
+        (if got == size { n.now - began } else { 0 }, most)
+    }
+}

@@ -33,6 +33,10 @@ pub struct Options {
     /// Rounded up to a power of two, 4 KiB to 64 MiB.
     receive_buffer: u64 = 1_048_576,
     send_buffer: u64 = 1_048_576,
+    /// Either grows to this while a connection uses it whole, 0 for never: on a long way one window a round trip is all that goes. Go's go to 8 and 6 MiB.
+    widest: u64 = 0,
+    /// The most that all connections may be promised together, 0 for no such bound. Near it a new one gets `NARROW` each way, and none grows.
+    together: u64 = 0,
     /// Connections waiting for `accept` on one port, answered or not.
     backlog: u64 = 64,
     /// More than this and new ones are not answered.
@@ -45,6 +49,10 @@ pub struct Options {
 
 /// Packets of one segment that `receive` makes, kept for `poll`. More are dropped, as a network may.
 priv const MAX_READY: u64 = 4096
+/// What a connection gets each way when there is not enough for all.
+priv const NARROW: u64 = 65_536
+/// A connection that was quiet for so long gives back the memory beyond that, ms.
+priv const REST: u64 = 2_000
 /// RFC 6335 section 6.
 priv const FIRST_PORT: u64 = 49152
 priv const PORTS: u64 = 16384
@@ -69,6 +77,9 @@ priv struct Listener { port: u16, waiting: Vec<u32> }
 pub struct Stack {
     priv l: Limits,
     priv send_buffer: u64,
+    priv together: u64,
+    /// Of `together`: what the connections there are were promised.
+    priv promised: u64,
     priv backlog: u64,
     priv most: u64,
     /// For sequence numbers and ports (RFC 6528, RFC 6056).
@@ -90,10 +101,11 @@ pub fn Stack.new(address: [u8; 16], o: Options) -> Stack needs { std.sys.Random 
     let pairs = std.SecureMap.with_key<Pair, u32>(std.crypto.SipKey.random()?)
     let receive = size(o.receive_buffer)
     let scale = 0u8
-    while (65535u64 << scale.to_u64()) < receive { scale = scale + 1 }
+    let widest = if o.widest == 0 { 0u64 } else { size(o.widest) }
+    while (65535u64 << scale.to_u64()) < std.num.max(receive, widest) { scale = scale + 1 }
     Stack {
-        l: Limits { me: address, receive, scale, time_wait: o.time_wait_ms, give_up: o.give_up_ms },
-        send_buffer: size(o.send_buffer), backlog: o.backlog, most: o.connections, key, dialled: 0,
+        l: Limits { me: address, receive, widest, scale, time_wait: o.time_wait_ms, give_up: o.give_up_ms },
+        send_buffer: size(o.send_buffer), together: o.together, promised: 0, backlog: o.backlog, most: o.connections, key, dialled: 0,
         conns: [], nos: [], live: [], dues: [], free: [], pairs, listeners: [], ready: [],
     }
 }
@@ -134,8 +146,43 @@ priv fn first_number(s: Stack, peer: [u8; 16], peer_port: u16, port: u16, now: u
     now.wrapping_mul(250).wrapping_add(secret_hash(s, 1, peer, peer_port, port)).to_u32()
 }
 
+/// What can still be promised, a narrow one for each that may yet come kept back.
+priv fn left(s: Stack) -> u64 {
+    if s.together == 0 { return NEVER }
+    let more = s.most - std.num.min(s.most, s.conns.len() - s.free.len())
+    s.together - std.num.min(s.together, s.promised + more * 2 * NARROW)
+}
+
+/// Twice as much, or what is asked for, as far as it may.
+priv fn wider(mut s: Stack, now_: u64, asked: u64) -> u64 {
+    let to = now_
+    while to < asked && to < s.l.widest { to = to * 2 }
+    if to == now_ || to - now_ > left(s) { return now_ }
+    s.promised = s.promised + to - now_
+    to
+}
+
+/// Gives back what a quiet connection holds and does not use. What the peer was told it may send stays promised, for that is not taken back (RFC 9293
+/// section 3.8.6): only what this side keeps of its own falls to where it began.
+priv fn rested(mut s: Stack, i: u64, now: u64) {
+    if now >= s.conns[i].heard + REST {
+        if s.conns[i].inn.len == 0 && s.conns[i].pieces.len() == 0 { ring_end(mut s.conns[i].inn) }
+        if s.conns[i].out.len == 0 {
+            ring_end(mut s.conns[i].out)
+            let to = std.num.min(s.conns[i].wide_out, s.send_buffer)
+            s.promised = s.promised - (s.conns[i].wide_out - to)
+            s.conns[i].wide_out = to
+        }
+    }
+    s.conns[i].rest_at = if s.conns[i].inn.buf.len() > NARROW || s.conns[i].out.buf.len() > NARROW { now + REST } else { NEVER }
+}
+
 priv fn enter(mut s: Stack, move c: Conn) -> u32 {
     let mapped = !(c.phase is .Dead)
+    let (inn, out) = if left(s) >= s.l.receive + s.send_buffer { (s.l.receive, s.send_buffer) } else { (std.num.min(NARROW, s.l.receive), std.num.min(NARROW, s.send_buffer)) }
+    c.wide_in = inn
+    c.wide_out = out
+    s.promised = s.promised + inn + out
     let p = pair(c.peer, c.peer_port, c.port)
     let at: u32 = 0
     if s.free.len() > 0 {
@@ -166,6 +213,7 @@ priv fn settle(mut s: Stack, i: u64) {
         for x in mut s.listeners { x.waiting.retain { w => w.to_u64() != i } }
     }
     if s.conns[i].owner is .App { return }
+    s.promised = s.promised - s.conns[i].wide_in - s.conns[i].wide_out
     s.conns[i] = conn(.Nobody, .Dead, s.l.me, 0, 0, 0, 0)
     s.dues[i] = NEVER
     s.live[i] = false
@@ -283,7 +331,7 @@ pub fn Stack.readable(s: Stack, id: Id) -> u64 {
 pub fn Stack.writable(s: Stack, id: Id) -> u64 {
     let .Some(i) = find(s, id) else { return 0 }
     if s.conns[i].fin_wanted || s.conns[i].phase is .Dead | .TimeWait { return 0 }
-    s.send_buffer - std.num.min(s.conns[i].out.len, s.send_buffer)
+    s.conns[i].wide_out - std.num.min(s.conns[i].out.len, s.conns[i].wide_out)
 }
 
 /// What was written and the peer has not acknowledged, its FIN not counted.
@@ -294,12 +342,18 @@ pub fn Stack.unsent(s: Stack, id: Id) -> u64 {
 
 /// How much was taken: less than all when the buffer is full, 0 when there is nobody to send to.
 pub fn Stack.write(mut s: Stack, id: Id, data: [u8]) -> u64 {
+    if data.len() > s.writable(id) && find(s, id) is .Some(i) {
+        // More than half of what is kept could be under way at once: it is this that holds the sender back, and not the network.
+        let c = s.conns[i].wide_out
+        if s.conns[i].phase is .Synced && std.num.min(s.conns[i].cwnd, s.conns[i].window) * 2 > c { s.conns[i].wide_out = wider(mut s, c, c * 2) }
+    }
     let n = std.num.min(s.writable(id), data.len())
     if n == 0 { return 0 }
     let .Some(i) = find(s, id) else { return 0 }
     let at = s.conns[i].out.len
     ring_put(mut s.conns[i].out, at, data[..n])
     s.conns[i].out.len = at + n
+    if s.conns[i].rest_at == NEVER && s.conns[i].out.buf.len() > NARROW { s.conns[i].rest_at = s.conns[i].heard + REST }
     s.conns[i].work = true
     s.dues[i] = 0
     n
@@ -368,6 +422,7 @@ pub fn Stack.poll(mut s: Stack, now_ms: u64) -> Vec<Vec<u8>> {
     for i in 0..s.dues.len() {
         if s.dues[i] > now_ms { continue }
         if !s.live[i] { continue }
+        if s.conns[i].rest_at <= now_ms { rested(mut s, i, now_ms) }
         clock(mut s.conns[i], s.l, now_ms, mut out)
         if s.conns[i].work { transmit(mut s.conns[i], s.l, now_ms, mut out) }
         settle(mut s, i)
@@ -390,6 +445,8 @@ pub fn Stack.receive(mut s: Stack, packet: [u8], now_ms: u64) {
                 dialled(mut s.conns[i], s.l, g, now_ms, mut s.ready)
             } else {
                 input(mut s.conns[i], s.l, g, packet, now_ms, mut s.ready)
+                let more = std.mem.replace(mut s.conns[i].wants, 0)
+                if more > 0 { let c = s.conns[i].wide_in; s.conns[i].wide_in = wider(mut s, c, more) }
             }
             settle(mut s, i)
             s.ready.truncate(MAX_READY)

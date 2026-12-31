@@ -40,7 +40,7 @@ priv enum Owner { App, Queue, Nobody }
 priv struct Piece { from: u32, to: u32, when: u64 }
 
 @derive(Copy)
-priv struct Limits { me: [u8; 16], receive: u64, scale: u8, time_wait: u64, give_up: u64 }
+priv struct Limits { me: [u8; 16], receive: u64, widest: u64, scale: u8, time_wait: u64, give_up: u64 }
 
 priv struct Conn {
     owner: Owner,
@@ -120,11 +120,19 @@ priv struct Conn {
     scales: bool,
     /// Our window scale: 0 unless the peer scales too.
     own_shift: u8,
-    unacked: u64,
+    /// The most kept of what came and was not read, and of what was written and is not acknowledged.
+    wide_in: u64,
+    wide_out: u64,
+    /// What came in order since `flow_at`, for a round trip; and how much would be wanted of `wide_in` after that, for the stack to say.
+    flow: u64,
+    /// Up to where it is counted.
+    counted: u32,
+    flow_at: u64,
+    wants: u64,
+    /// When to look whether the room that much traffic took can be given back.
+    rest_at: u64,
     /// The handshake was done once: whoever listens gets it, whatever became of it since.
     stood: bool,
-    /// The longest segment that came.
-    longest: u64,
     heard: u64,
 
     // What is due, `NEVER` if not.
@@ -158,7 +166,7 @@ priv fn conn(owner: Owner, phase: Phase, peer: [u8; 16], peer_port: u16, port: u
         // RFC 6582 section 3.2: the first sequence number; here always the one after.
         recover: iss.wrapping_add(1), again: false, sacks: true, sacked: [], high: iss, rescue: iss, mark: iss, sent_at: now, spoke_at: now,
         srtt: 0, rttvar: 0, rto: FIRST_RTO, timed: .None, tries: 0, since: now,
-        rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, unacked: 0, stood: false, longest: 0, heard: now,
+        rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, wide_in: 0, wide_out: 0, flow: 0, counted: 0, flow_at: now, wants: 0, rest_at: NEVER, stood: false, heard: now,
         ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, end_at: NEVER, burst: 0, burst_at: 0, more_at: NEVER,
         told_at: 0, told: 0,
     }
@@ -191,7 +199,7 @@ priv fn quiet(mut c: Conn) {
 /// When it wants to be looked at.
 priv fn due(c: Conn) -> u64 {
     if c.work { return 0 }
-    std.num.min(std.num.min(c.resend_at, c.probe_at), std.num.min(c.end_at, c.more_at))
+    std.num.min(std.num.min(c.resend_at, c.probe_at), std.num.min(std.num.min(c.end_at, c.more_at), c.rest_at))
 }
 
 // ---- segments
@@ -201,14 +209,14 @@ priv fn due(c: Conn) -> u64 {
 priv fn window(mut c: Conn, l: Limits) -> u16 {
     if c.pieces.len() == 0 {
         let to = plus(c.rnxt, room(c, l))
-        if gain(c, to) >= std.num.min(l.receive / 2, MSS) { c.edge = to }
+        if gain(c, to) >= std.num.min(c.wide_in / 2, MSS) { c.edge = to }
     }
     std.num.min(past(c.edge, c.rnxt) >> c.own_shift.to_u64(), 65535).to_u16()
 }
 
 /// What could come now.
 priv fn room(c: Conn, l: Limits) -> u64 {
-    std.num.min(l.receive - std.num.min(c.inn.len, l.receive), 65535u64 << c.own_shift.to_u64())
+    std.num.min(c.wide_in - std.num.min(c.inn.len, c.wide_in), 65535u64 << c.own_shift.to_u64())
 }
 
 priv fn gain(c: Conn, to: u32) -> u64 { if before(to, c.edge) { 0 } else { past(to, c.edge) } }
@@ -217,7 +225,7 @@ priv fn gain(c: Conn, to: u32) -> u64 { if before(to, c.edge) { 0 } else { past(
 priv fn opened(mut c: Conn, l: Limits) {
     if !(c.phase is .Synced) || c.peer_fin { return }
     let more = gain(c, plus(c.rnxt, room(c, l)))
-    if more >= l.receive / 4 || (past(c.edge, c.rnxt) < 2 * MSS && more >= std.num.min(l.receive / 2, MSS)) {
+    if more >= c.wide_in / 4 || (past(c.edge, c.rnxt) < 2 * MSS && more >= std.num.min(c.wide_in / 2, MSS)) {
         c.ack_now = true
         c.work = true
     }
@@ -251,7 +259,6 @@ priv fn send(mut c: Conn, l: Limits, now: u64, at: u64, most: u64, mut to: Vec<V
 priv fn header(mut c: Conn, l: Limits, seq: u32, flags: u8) -> Header {
     let w = window(mut c, l)
     c.ack_now = false
-    c.unacked = 0
     Header { src: l.me, dst: c.peer, src_port: c.port, dst_port: c.peer_port, seq, ack: c.rnxt, flags, window: w }
 }
 
@@ -292,7 +299,7 @@ priv fn send_reset(c: Conn, l: Limits, mut to: Vec<Vec<u8>>) {
 /// The SYN, or the SYN and ACK. The peer's options are answered only if it sent them.
 priv fn send_syn(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
     let answer = c.phase is .Answering
-    let window = std.num.min(l.receive, 65535)
+    let window = std.num.min(std.num.min(l.receive, NARROW), 65535)
     let h = Header {
         src: l.me, dst: c.peer, src_port: c.port, dst_port: c.peer_port, seq: c.una, ack: if answer { c.rnxt } else { 0 },
         flags: if answer { SYN | ACK } else { SYN }, window: window.to_u16(),
@@ -490,7 +497,8 @@ priv fn transmit(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
                 c.burst_at = now
                 c.burst = 0
             }
-            if c.burst >= MOST_AT_ONCE {
+            // Or twice what the window is for each ms of a round trip: with a large one 16 would be what holds it back, 150 Mbit/s.
+            if c.burst >= std.num.max(MOST_AT_ONCE, 2 * c.cwnd * 1000 / (c.mss * c.srtt)) {
                 c.more_at = now + 1
                 break
             }
