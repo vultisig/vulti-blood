@@ -141,7 +141,7 @@ C
 core)
     echo "== 4. The library of the watch's calls alone"
     echo "= $(command -v blood), $(blood --version), $(shasum -a 256 "$(command -v blood)" | cut -c1-16)"
-    rm -rf "$w/only"; python3 "$root/checks/watch/only.py" "$w/only" || exit 1
+    rm -rf "${w:?}/only"; python3 "$root/checks/watch/only.py" "$w/only" || exit 1
     for t in watchos-arm64_32 watchos-arm64; do
         # build.sh ends with an error after it has made this library: the C header still has every function.
         VB_BLOOD=0.0.27 "$root/mac/blood-ffi/build.sh" --target $t --with "$w/only" -o "$w/$t" > "$w/$t.log" 2>&1; a=$w/$t/libvulti_blood.a

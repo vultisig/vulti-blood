@@ -37,7 +37,7 @@ git fetch origin vulti-wip/watch-phone; mkdir -p $W/look/watch; git show FETCH_H
 sh $W/look/watch/arm64-32-mac.sh $W/look/out sdk 2>&1 | tee $W/sdk.txt
 
 # W3. The compiler for this target (once; not the app's compiler). One already built from 58cbbf01 (with the perl line) or 7db3d811
-#     does as well for this test: go on with W4. For the next build: git -C $BLOOD worktree remove --force $W/src; rm -rf $W/bin $W/std $W/cache $W/cache-seed $V, then W3 and W4
+#     does as well for this test: go on with W4. For the next build: git -C $BLOOD worktree remove --force ${W:?W0 first}/src; rm -rf ${W:?}/bin ${W:?}/std ${W:?}/cache ${W:?}/cache-seed ${V:?}, then W3 and W4
 curl -fL -o $W/seed.tgz https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-macos-arm64.tar.gz
 echo "cc95dee3f8a31e936fe7514a99278d6b0498cbb72079a117b37cb08515e1ce2a  $W/seed.tgz" | shasum -a 256 -c && tar xzf $W/seed.tgz -C $W/seed
 git -C $BLOOD fetch origin vulti/targets-watch && git -C $BLOOD worktree add --detach $W/src 826127a618393ef7feab27199bdf5f9004081d37
@@ -51,7 +51,7 @@ git clone $VULTI $V && git -C $V checkout --detach fd40ba83ed9e228facafff53b1f6b
 lipo -info $T/target/watch/device/libvulti_blood.a        # arm64_32
 # The red icon and signs, not the released app's gold: a tree from before has it not in its drop-in.sh; done twice it does no harm
 git fetch origin vulti-wip/watch-phone; git show FETCH_HEAD:watch/brand-watch.py > $W/look/brand-watch.py; python3 $W/look/brand-watch.py $V $T
-git fetch origin vulti-wip/brand-check; mkdir -p $W/look/checks; for f in brand.py brand.sh; do git show FETCH_HEAD:checks/$f > $W/look/checks/$f; done
+git fetch origin main; mkdir -p $W/look/checks; for f in brand.py brand.sh; do git show FETCH_HEAD:checks/$f > $W/look/checks/$f; done
 sh $W/look/checks/brand.sh $V/apple/Watch/Assets.xcassets/AppIcon.appiconset/icon-1024.png        # "0 faults". A fault: STOP, the icon is gold
 
 # W5a. With no watch: does it compile and link? Unsigned, for no device. (With a watch, skip it)
@@ -106,6 +106,8 @@ xcrun devicectl device process launch --device $WATCH org.vulti.blood.watch
 - Without the iPhone app of this tree, under `org.vulti.blood`, the watch app shows its first screen and nothing more. The iPhone app now on the owner's phone has no watch part.
   It may be replaced (decision 89, under decision 82's conditions). Until it is, W6 shows checks 1 and 10 alone. W0 to W6 install nothing on the phone.
 - The core is a library for `arm64_32` on the Mac, but no app has been linked with it yet (W5a says), and it has never run on a watch.
+- Blood's own time of day is off by 179 years in what the Mac's present watch compiler makes (58cbbf01, 7db3d811); 826127a6 has it right. The watch app does
+  not use it: all its dates come from the Swift.
 - A processor fault in the core ends the app with no message of ours.
 - After new keys the watch is left out and has to be added again. "This device, a watch and a QR code" at setup is not there.
 - The speed on a watch is not known. The released Vulti app and its watch app are other apps, and are not touched.
