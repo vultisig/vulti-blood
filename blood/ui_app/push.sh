@@ -41,7 +41,7 @@ said=$(VULTI_RUST=${VULTI_RUST:-$vulti} python3 -B "$root/verification/stagers.p
 rm -rf "$ws.release"
 # The AutoFill extension's library is made of this folder's core too, and nothing of the app calls it: a new need of app.fill's shows there alone.
 fill=$root/mac/ui-shell/extensions/fill
-out=$(mktemp); trap 'rm -f "$out" "$out.fill" "$out.devices" "$out.next" "$out.steps" "$out.others"' EXIT
+out=$(mktemp); trap 'rm -f "$out" "$out.fill" "$out.devices" "$out.next" "$out.steps" "$out.others" "$out.core"' EXIT
 # The files of both workspaces, this system's and a Mac's, as one number.
 files() { (cd "$ws" && find . -type f ! -path './.blood/*' ! -name built; cd "$here" && find on_mac -type f) | LC_ALL=C sort | (cd "$ws"; while IFS= read -r f; do case $f in on_mac/*) sha256sum "$here/$f";; *) sha256sum "$f";; esac; done; find "$fill" -type f -exec cat {} +) | sha256sum; }
 # The tests in the files that changed on either side since both began, by their names.
@@ -91,6 +91,9 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     (cd "$ws.mac" && env ${db_mac:+BLOOD_DB="$db_mac"} "$here/kept.sh" push-mac "$ws.mac" blood build app.main --target macos-arm64 --emit ir -o "$ws.mac/ir") > "$out" 2>&1 & mac=$!
     "$fill/test.sh" "$ws.fill" > "$out.fill" 2>&1 & autofill=$!
     "$here/others.sh" "$ws.others" > "$out.others" 2>&1 & others=$!
+    # The core's tests that the files of this push can reach (scripts/check.sh --changed: none for a push of the app alone, all where one file
+    # cannot be placed), on the compiler of BLOOD_VERSION; from an empty target folder, which goes afterwards.
+    (CARGO_TARGET_DIR="$ws.rust" VB_ROOT_BLOOD="${VB_ROOT_BLOOD:-$HOME/.blood/bin/blood}" "$root/scripts/check.sh" --changed origin/main; rc=$?; rm -rf "$ws.rust"; exit $rc) > "$out.core" 2>&1 & core=$!
     # Once: when main moved, what came was looked at by whoever pushed it.
     next=; if [ -z "$short" ]; then "$here/next.sh" "$ws.next" > "$out.next" 2>&1 & next=$!; fi
     # The walks of checks/walks still build, and a few go.
@@ -102,6 +105,7 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     if wait $mac; then grep '^kept:' "$out" || :; else cat "$out" >&2; echo "push: the Mac's part does not compile; nothing is pushed" >&2; good=0; fi
     wait $steps || { cat "$out.steps" >&2; echo "push: the walks (checks/walks/gate.sh); nothing is pushed" >&2; good=0; }
     if wait $others; then grep -E '^(kept|others):' "$out.others"; else cat "$out.others" >&2; echo "push: the Windows, the Android or the iPhone app; nothing is pushed" >&2; good=0; fi
+    if wait $core; then tail -1 "$out.core"; else tail -60 "$out.core" >&2; echo "push: the core's tests (scripts/check.sh --changed origin/main); nothing is pushed" >&2; good=0; fi
     wait $autofill || { cat "$out.fill" >&2; echo "push: AutoFill's library ($fill) fails; nothing is pushed" >&2; good=0; }
     if [ -n "$next" ]; then wait $next || { good=0; echo "push: Blood 0.0.25 (next.sh); nothing is pushed" >&2; }; cat "$out.next" >&2; fi
     # Two and three devices, as programs of their own: on 2026-12-27 a fault of theirs that no test here has was pushed. Then on their folder, whether the disk

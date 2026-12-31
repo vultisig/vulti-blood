@@ -66,4 +66,11 @@ if look "the program" env -u BLOOD_JOBS blood build app.main --release --symbols
     if look "walk.sh" "$here/walk.sh" "$ws.eye" "$ws.eye.walk"; then look "steps.py" python3 "$here/../ui_secure/app/steps.py" "$ws.eye" "$ws.eye.walk" || :; look "never.py" python3 "$here/never.py" "$ws.eye" "$ws.eye.walk" || :; look "files_tell.py" python3 "$here/../ui_secure/app/files_tell.py" "$ws.eye" "$ws.eye.walk" || :; fi
 fi
 rm -rf "$ws.eye" "$ws.eye.devices" "$ws.eye.walk"
+# The core beside the app: the root workspace's tests against the Blood modules, with the ones a plain `cargo test` leaves out (the hide vectors:
+# 23 minutes), on the compiler of BLOOD_VERSION, which is not the app's. VB_SLOW_BASE=<the commit this gate last said green of>: only what the
+# files changed since can reach (scripts/changed.py; what it cannot place runs everything); without it, everything: 32 + 23 minutes on 4 cores.
+# From an empty target folder, which goes afterwards (5 GB at its largest).
+look "the core (scripts/check.sh --slow)" env -u BLOOD_JOBS CARGO_TARGET_DIR="$ws.eye.rust" VB_ROOT_BLOOD="${VB_ROOT_BLOOD:-$HOME/.blood/bin/blood}" \
+    "$here/../../scripts/check.sh" --slow ${VB_SLOW_BASE:+--changed "$VB_SLOW_BASE"} || :
+rm -rf "$ws.eye.rust"
 exit $end

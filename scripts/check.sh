@@ -45,17 +45,25 @@ if [ -n "$base" ]; then
         *) echo "check: scripts/changed.py said nothing that can be read: everything is run" >&2 ;;
     esac
 fi
+# What a caller set for another compiler (the gate's 0.0.23 and its toolkit's std store) is not this one's.
+unset BLOOD_STD_STORE BLOOD_SRC BLOOD_DB BLOOD_JOBS BLOOD_CACHE_DIR
 clone=${VULTI_CLONE:-$(pwd)/../vulti}
 [ -d "$clone" ] || git clone --quiet --no-checkout https://github.com/vultisig/vulti "$clone"
 export VULTI_CLONE="$clone"
 scripts/build-blood.sh
-rc=0
+# The last line says what ran, for a caller that shows one line.
+log=$(mktemp); trap 'rm -f "$log" "$log.rc"' EXIT
+run() { { "$@"; echo $? > "$log.rc"; } 2>&1 | tee -a "$log"; [ "$(cat "$log.rc")" = 0 ]; }
+rc=0; ranslow=
 # shellcheck disable=SC2086
-cargo test $only "$@" || rc=$?
+run cargo test $only "$@" || rc=1
 if [ -n "$slow" ]; then
-    case "$only " in ""|" "|*" -p vb-picture_key "*)
-        cargo test -p vb-picture_key --test vectors -- --ignored --exact every_side_reproduces_the_slow_vectors || rc=$? ;;
-        *) echo "check: the slow vectors are not run: vb-picture_key is not reached by this change" ;;
+    case "$only " in " "|*" -p vb-picture_key "*)
+        run cargo test -p vb-picture_key --test vectors -- --ignored --exact every_side_reproduces_the_slow_vectors || rc=1; ranslow=1 ;;
+        *) echo "check: the slow vectors are not run: vb-picture_key is not reached by this change" | tee -a "$log" ;;
     esac
 fi
-exit "$rc"
+sum=$(awk '/^test result/ { p += $4; f += $6; i += $8 } END { print p + 0 " passed, " f + 0 " failed, " i + 0 " ignored" }' "$log")
+[ $rc = 0 ] && word=green || word=FAILED
+echo "check: $word: $sum${only:+; packages:$only}${ranslow:+; with the slow tests}"
+exit $rc
