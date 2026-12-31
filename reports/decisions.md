@@ -1112,3 +1112,17 @@ the owner: "I'm ok with adding iroh direct. If it means faster sync".
 - So it is built, exactly as the released iroh does it, the nonce with it, and compared with the released library byte for byte.
 - "If it means faster sync" is measured, in the app, before it lands: with it against without it.
 - A cryptographer reads that part before any release. No other primitive, key or format changes.
+
+## 96. One link that always takes the best way, and has another ready (2026-12-31)
+
+The owner: "Since we own the iroh and tailcat blood libraries I expect you to build a highly redundant protocol that switches and uses the
+best automatically. No excuses."
+
+- One layer over both libraries, in Blood, shared by all apps: it holds every way there is to a device (tailcat direct, iroh direct, either
+  relay), measures them while they are used, sends by the best, and goes over to another when one stops or a better one comes, in the middle
+  of a transfer too. The app sees one link and never a change.
+- So iroh's direct way (95) is built whatever tailcat's gives today: it is the second way when the first fails. The measurement stays, to be told.
+- Bounds: nobody's vault on two ways means nothing is taken in twice or out of order; no primitive, key, nonce or format of either library
+  changes beyond 95; a released app on the other side links as before and is asked nothing it does not know; at rest one way is held and the
+  others are known, not kept awake (battery).
+- Shown by a fault run on the rented machines: each way cut, slowed, made lossy, and given back, alone and in pairs, at rest and in mid-transfer.
