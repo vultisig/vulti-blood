@@ -14,7 +14,10 @@ platform; until its row says 4424, a row is of the package before. **Both gates 
 - the eleventh **8d532ab8468bd50af0e0bb28312578735d68d9ed, 4428** (session A, 31 December 09:57 UTC): has the mend for that; fast gate
   916 of 916, no slow gate yet, no package yet.
 
-The next whole round is a later landing, with the guides; the coordinating session names it.
+**The Mac and the iPhone wait for 4429** (one Share button, the extension's mends, the redial of the link, the large vault), so
+that it is installed once; 4428 is skipped on them. The commit comes through the two Mac queues.
+
+The next whole round for the other platforms comes after the guides and the first-run page; the coordinating session names it.
 
 Blood 0.0.27: compiler 565f42c7 `f77f9ca7…b712b`, toolkit 7877893d. A row that names an earlier commit is of a
 package that is being rebuilt.
@@ -329,7 +332,17 @@ in `Google/Chrome/NativeMessagingHosts` (always) and in Brave's, Edge's and Mozi
 this was mended and has not been seen on a Mac). An older Vulti Blood extension loaded for an earlier test has the
 same id: remove it first. The released app's extension has another id and may stay.
 
-The app puts the folder a browser loads into Downloads; the paths above are its own copies. **The links to try on a Mac** (the
+The app puts the folder a browser loads into Downloads; the paths above are its own copies.
+
+**After every new version of the app, 4429 first of all, the extension has to be renewed in the browser as well:**
+1. Start the new app, Settings, AutoFill, Brave (or the browser it is): the folder is copied to Downloads again. Leave it there,
+   the browser runs the extension from it.
+2. In `brave://extensions` press the round arrow (Reload) on Vulti Blood's card. If the card is gone or red: Load unpacked,
+   the folder in Downloads.
+3. Reload the page with the login, then try. Without step 2 Brave goes on running the old one, and its faults look like the new
+   app's.
+
+**The links to try on a Mac** (the
 extensions session; a test vault; an app whose build says "with Safari's extension and AutoFill"; `<app>` is "Vulti Blood"
 or "Vulti Blood Try"). **None of it has been seen on a Mac.** Settings, AutoFill:
 1. Chrome (then Brave, Edge, Arc, Vivaldi, Firefox if there). Wanted: macOS may ask once for Downloads, allow; Finder comes
