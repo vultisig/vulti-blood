@@ -2426,6 +2426,26 @@ replace vulti blood on mac, it's test ony".
   session (last changed 30 Dec 17:04 before the start).
 - "Check first" is the owner's now (what the window shows, Touch ID, the lid, the iPhone beside it).
 
+**The latest build INSTALLED on the Mac** (31 Dec, about 11:45 +04): `c890c5644` (`vulti-wip/landing-6`) and ONE
+commit on it, `2c94b1300` (`vulti-wip/mac-workspace-quote`, pushed): the words of one message in
+`blood/ui_app/workspace.sh`, no code. **`c890c5644` was not on main when it was built, and no gate result for it was
+known to the Mac session.** The number is still 26.46 (4422): tell builds apart by the program's sha256.
+- The first run stopped: `workspace.sh: line 192: unexpected EOF while looking for matching` a quote: apostrophes in
+  the `${BLOOD_STD_STORE:?...}` message, which macOS's bash 3.2 cannot read (from `8c4204f5e`). With the mend the
+  script ends 0.
+- Before the install: Safari's extension and AutoFill inside, missing nothing; `codesign --verify --deep --strict`
+  valid; profile `profiles/app.provisionprofile`, not NONE; `VultiCapture` "allowed"; `icons.py check`: red. Program
+  sha256 `120fea527091ad35ff3262a175ba5dea34de272c24fb2569bf7fd84ead50dc0e`.
+- Replaced: 26.46 (4422) of `cd5f6353c`, program `fc0867ecada7b762...`, moved to `Vulti Blood (before).app` beside the
+  build, not deleted. The new one runs, up 25 s when last looked at, no crash report; both extensions are listed from
+  /Applications; the red icon is in its `Vulti Extension` folder.
+- Links for setting up 2FA codes went to the released `/Applications/Vulti.app` before and still do after.
+- **The std store's name on this Mac is not the pinned one:** `k2-std/c7cfb9f5...7d066`, built by `tools.sh` from the
+  compiler's own tree at `565f42c7b`; `release/pins` has another in `BLOOD_STD_KEY`, `afceeaef...`. A test build
+  takes it; a release build here would be refused. Asked of the cloud.
+- The owner on the Mac build before (`56922ef5b`): "all works". Still to be tried by the owner: the extension in Brave
+  (one-time code, save offer, Shields on and off).
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
