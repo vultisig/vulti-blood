@@ -1,0 +1,70 @@
+/// A phone whose text is set larger gives its window fewer points (fits_tests has the sizes). No word of the list or of an entry is lost there.
+namespace app
+
+fn narrow_app(os: app.os.Os, w: f32) -> App {
+    let s = App.new(app.words.Words.english())
+    s.words.os = os
+    s.w = w
+    s.open.contents.entries.push(vault.entry.Entry { id: "x", host: "amber.example" })
+    s
+}
+
+struct NarrowCase { s: App, value: str }
+fn draw_narrow(k: NarrowCase, mut v: ui.View<Msg>) {
+    let c = app.look.ink(false)
+    let font = app.look.font(app.look.BODY, ui.FACE_REGULAR)
+    // A row's name has room beside its signs.
+    let (has, wants) = (k.s.entry_room(mut v, 0, false), v.measure_text("amber.example", font))
+    assert has >= wants
+    v.col("box", ui.Box { w: .Fixed { pt: k.s.room(0.0) } }) { mut v =>
+        copy_row(k.s, mut v, "x", "username", "Username", k.value, false, c)
+        copy_row(k.s, mut v, "x", "password", "Password", "", true, c)
+    }
+}
+
+test "a narrow entry has its value under its name, whole, and a password's signs keep a finger's size" {
+    for os in [app.os.Os.Ios, .Android] {
+        for w in [195.0f32, 260.0, 300.0] {
+            let heights: [f32; 2] = [0.0, 0.0]
+            for i in 0..2 {
+                let k = NarrowCase { s: narrow_app(os, w), value: if i == 0 { "ada" } else { "a name of many words that is longer than one line of the row" } }
+                let scene = ui.Scene.open<Msg>(64, w, 760.0)
+                let sh = ui.FakeShell {}
+                let _ = scene.step_with(k, mut sh, ui.OutlineText {}, draw_narrow)
+                let box = ui.key("box")
+                let r = scene.rect_of(box.child("username").child("both").child("value")) ?? ui.Rect.zero()
+                assert r.x >= 0.0 && r.x + r.w <= w
+                heights[i] = r.h
+                let side: f32 = if os == .Ios { 44.0 } else { 48.0 }
+                let at = if w == 195.0 { box.child("password-signs") } else { box.child("password") }
+                for key in ["eye", "copy"] { let b = scene.rect_of(at.child(key)) ?? ui.Rect.zero(); assert b.w >= side && b.h >= side && b.x + b.w <= w }
+            }
+            assert heights[1] > heights[0]
+        }
+    }
+}
+
+fn draw_typed(s: App, mut v: ui.View<Msg>) {
+    v.col("box", ui.Box { w: .Fixed { pt: s.w - 40.0 } }) { mut v => plain(s, mut v, SITE, "Site", app.look.ink(false)) }
+}
+fn typed_hears(mut _s: App, move _m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> { move c }
+
+test "on a phone the caret after the last letter of a form's field stands beside it, and where the name is over it the value begins under the name" {
+    for (w, narrow) in [(360.0f32, false), (195.0, true)] {
+        let s = narrow_app(.Android, w)
+        s.fields[SITE] = ui.TextField { value: "ada", selection: ui.doc.Selection { anchor: 3, caret: 3 } }
+        let scene = ui.Scene.open<Msg>(64, w, 760.0)
+        let sh = ui.FakeShell {}
+        let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_typed)
+        let id = ui.key("box").child("f$SITE").child("in")
+        scene.input_with(mut s, .Focus { id }, draw_typed, typed_hears)
+        scene.input_with(mut s, .Key { key: .End, mods: ui.Mods {} }, draw_typed, typed_hears)
+        let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_typed)
+        assert scene.focused() == id
+        let r = scene.rect_of(id) ?? ui.Rect.zero()
+        let x = scene.slab.shown.ime_cursor.x
+        // The caret is 1.5 wide; pressed against the field's end it lies over the letter.
+        assert x + 1.5 < r.x + r.w
+        if narrow { assert x < r.x + r.w / 2.0 } else { assert x > r.x + r.w / 2.0 }
+    }
+}

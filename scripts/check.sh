@@ -12,9 +12,7 @@
 # --changed <base>: only the packages the files changed since <base> can reach (scripts/changed.py says which and why, and what it left
 #   out); everything, where one file cannot be placed; nothing, where no file reaches a test here. For a gate before a push. With --slow
 #   the slow tests run only if their package is among those reached.
-# The compiler is the one of BLOOD_VERSION, which is not the app's: VB_ROOT_BLOOD=<that blood program> names it where `blood` on PATH is
-# another (else PATH, then ~/.blood/bin). Version and store vintage must be BLOOD_VERSION's and, where BLOOD_VERSION.sha256 has a line for
-# this system, its bytes those, or this stops (the build id in BLOOD_VERSION is the Mac's and differs by system).
+# The compiler is release/pins', the one the app is built with (scripts/compiler.sh), and this stops with any other.
 set -eu
 cd "$(dirname "$0")/.."
 slow=; onlyslow=; base=
@@ -25,7 +23,7 @@ while :; do case "${1:-}" in
     *) break ;;
 esac; done
 . scripts/reference.sh
-compiler_is_pinned || exit 2
+compiler_is_pinned check || exit 2; export VB_GATE=1; unset VB_BLOOD
 
 only=; not=
 if [ -n "$base" ]; then
@@ -40,8 +38,8 @@ if [ -n "$base" ]; then
         *) echo "check: scripts/changed.py said nothing that can be read: everything is run" >&2 ;;
     esac
 fi
-# What a caller set for another compiler (the gate's 0.0.23 and its toolkit's std store) is not this one's.
-unset BLOOD_STD_STORE BLOOD_SRC BLOOD_DB BLOOD_JOBS BLOOD_CACHE_DIR
+# BLOOD_STD_STORE stays: it is the pinned compiler's own store (checks/ci/tools.sh), and without it each library compiles std anew.
+unset BLOOD_SRC BLOOD_DB BLOOD_JOBS
 # Vulti's reference, twice needed: the three tests of 1 read its files at the pinned commit, and cargo builds it as a dependency.
 target_is_ours "$(pwd)" || exit 2
 reference_for_cargo || exit 2

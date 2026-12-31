@@ -18,6 +18,13 @@ pub layer Panels(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, table
                 defer b.zeroize()
                 match move provide { app.device.Png } { app.device.Pictures.pixels(b) } { .Some(p) => { let q = move p; .Pixels { pixels: ui_shell.picture.Pixels { width: q.width, height: q.height, rgba: std.mem.replace(mut q.rgba, []) } } }, .None => .No }
             }
+            // A PDF of three pages, or a torn one that has the first alone: no decoder here, so a page is a small picture.
+            .Page { pdf, page, .. } => {
+                let b = move pdf
+                defer b.zeroize()
+                let torn = b.len() > 9 && b[9] == 116
+                if page > 2 || torn && page > 0 { .No } else { .Pixels { pixels: ui_shell.picture.Pixels { width: 8, height: 12, rgba: std.Vec.filled(384, 255u8), pages: 3 } } }
+            }
             .Photo { image, .. } => .Bytes { bytes: move image }
             .Photos { most } => { let all: Vec<Vec<u8>> = []; for n in 0..std.num.min(most, 2) { all.push([0xFF, 0xD8, n.to_u8(), 0xFF, 0xD9]) }; .Photos { photos: ui_shell.show.Photos { files: move all, missed: 0 } } }
             .Jpeg { pixels } => { let p = move pixels; let n = p.width; p.wipe(); .Bytes { bytes: [0xFF, 0xD8, (n & 255).to_u8(), 0xFF, 0xD9] } }
@@ -36,6 +43,9 @@ pub layer Panels(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, table
         match ask {
             .Flag { key } => if kept(files, "set/$key").is_some() { .Yes } else { .No }
             .SetFlag { key, on } => { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { if on { f.set("set/$key", [1]) } else { let _ = f.take("set/$key") } }); .Yes }
+            // The copy for Quick Look: no disk to keep one here, so it is only said to lie there.
+            .LookCopy { name, .. } => .Text { text: "/look/$name" }
+            .LookGone => .Yes
             .Kept { key } => if kept(files, "set/$key.n") is .Some(b) { .Text { text: std.text.from_utf8_lossy(b) } } else { .No }
             .Keep { key, value } => { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("set/$key.n", std.bytes.of_str("$value"))); .Yes }
             .Day { at } | .DayAndTime { at } => .Text { text: "day ${at / 86400}" }
@@ -56,6 +66,8 @@ pub fn Dev.furnish(d: Dev) {
     let code = app.device.code_png("otpauth://totp/Lamp:ada?secret=JBSWY3DPEHPK3PXP&issuer=Lamp") ?? []
     let list = "otpauth://totp/Garnet:bob?secret=JBSWY3DPEHPK3PXP&issuer=Garnet\notpauth://totp/Amber:ada?secret=GEZDGNBVGY3TQOJQ&issuer=Amber\n"
     let csv = "name,url,username,password,note\nIsland,https://island.example/in,ada,Zq7csv1-lamp,from a file\nHarbor,https://harbor.example,bob,Zq7csv2-lamp,\n"
+    // Longer than one part of the page that shows a whole text (`app.PREVIEW_BYTES`), in letters of two and three bytes too.
+    let long = "A made-up line, é and 漢.\n".repeat(40000)
     std.sync.Shared.with_mutex<app.device.Files, ()>(d.files, |mut f: app.device.Files| {
         f.set("files/report.txt", std.bytes.of_str("a made-up report"))
         f.set("files/code.png", code)
@@ -64,5 +76,8 @@ pub fn Dev.furnish(d: Dev) {
         for x in [("any", "report.txt"), ("image", "code.png"), ("codes", "codes.txt"), ("csv", "logins.csv"), ("folder", "kept")] { f.set("panel/${x.0}", std.bytes.of_str(x.1)) }
         f.set("given/tmp/notes.txt", std.bytes.of_str("dropped, made up"))
         f.set("given/tmp/picture.png", code)
+        f.set("given/tmp/long.txt", std.bytes.of_str(long))
+        f.set("given/tmp/paper.pdf", std.bytes.of_str("%PDF-1.4 whole, made up"))
+        f.set("given/tmp/torn.pdf", std.bytes.of_str("%PDF-1.4 torn, made up"))
     })
 }

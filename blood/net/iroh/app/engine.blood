@@ -30,6 +30,13 @@ const MOST_PEERS: u64 = 1024
 const MOST_STRANGE_SYNC: u64 = 16
 const MOST_STRANGE_QR: u64 = 32
 const PIECE: u64 = 65_536
+/// So long without an answer, and a device is looked for at the other relays too.
+const SEEK_NS: u64 = 700_000_000
+/// A relay that is away for so long, though something hangs on it, has the others asked whether they are there, and again after the second.
+const AWAY_NS: u64 = 3_000_000_000
+const AWAY_AGAIN_NS: u64 = 10_000_000_000
+/// How many packets go in one message to the relay. Some 23 KB, of 64 that it takes.
+const MOST_AT_ONCE: u64 = 16
 
 linear struct Relay {
     serial: u64
@@ -49,6 +56,9 @@ linear struct Relay {
     gone: u64
     said: bool
     used: u64
+    /// Since when it is away, and when the others were last asked because of that; 0: it is there, not yet.
+    away: u64 = 0
+    asked_others: u64 = 0
 }
 
 /// One question to a relay, how far it is.
@@ -60,6 +70,8 @@ linear struct Ping {
     cover: Vec<secure.Channel>
     asked: bool
     begun: bool
+    /// When the question went out, all that is before it being done.
+    asked_at: u64
     wire: std.bytes.Bytes
     reply: iroh_relay.PingReply
 }
@@ -67,9 +79,15 @@ linear struct Ping {
 @derive(Copy)
 struct Peer { relay: u64, id: [u8; 32] }
 
-/// A connection that we began.
+/// A connection that we began. `begun`: when. `asks`: it is one more try for a ticket that has one already, at another relay (`seek`); `sought`: such were
+/// begun beside it.
 linear struct Dial {
     ticket: iroh_node.Ticket
+    begun: u64
+    asks: bool
+    sought: bool = false
+    /// A person waits for this device.
+    waits: bool = false
     peer: u64
     conn: bquic.Connection
     routes: iroh_stream.Routes
@@ -90,6 +108,8 @@ linear struct Guest {
 }
 
 linear struct Engine {
+    seeker: Seeker = Seeker {}
+    ends: Ends = Ends {}
     node: iroh_node.Node
     pump: iroh_node.Pump
     key: std.crypto.Secret<[u8; 32]>
@@ -105,6 +125,9 @@ linear struct Engine {
     home: iroh_relay.Home
     choose_at: u64 = 0
     choosing: bool = false
+    choosing_since: u64 = 0
+    /// Where it stays reachable too (`also_at`).
+    also: Vec<str> = []
     pings: Vec<Ping>
     roots: Vec<(std.sync.Shared<tls.TrustStore>, u64)>
     endpoint: bquic.Endpoint
@@ -204,7 +227,7 @@ fn Engine.turn(mut e: Engine, owner: iroh_stream.EndpointOwner) -> bool needs { 
             .Idle => break,
             .Refresh { network, retired } => {
                 if network { e.look_again() }
-                if retired { e.sweep() }
+                if retired { e.sweep(); e.stay_at() }
             },
             .Dial { id, peer } => e.dial(id, peer),
         }
@@ -216,6 +239,7 @@ fn Engine.turn(mut e: Engine, owner: iroh_stream.EndpointOwner) -> bool needs { 
     e.tend()
     if !e.heard.items.is_empty() { e.hear() }
     e.expire()
+    e.seek()
     e.events()
     let busy = e.move_bytes()
     e.send()
@@ -272,18 +296,45 @@ fn judge(o: Options) -> Judge needs { libtailcat.Trust } {
     }
 }
 
+/// Whether a connection goes by this relay, dialled or taken.
+fn Engine.is_wanted(e: Engine, i: u64) -> bool {
+    let serial = e.relays[i].serial
+    for k in 0..e.dials.len_linear() { if !e.dials[k].over && e.peers[e.dials[k].peer].relay == serial { return true } }
+    for k in 0..e.guests.len_linear() { if e.guests[k].open && !e.guests[k].over && e.peers[e.guests[k].peer].relay == serial { return true } }
+    false
+}
+
+/// Whether we stay at this relay though nothing uses it.
+fn Engine.stays(e: Engine, i: u64) -> bool { e.relays[i].home || (!e.also.is_empty() && e.also.contains(e.relays[i].url.text())) }
+
+/// Goes to the relays that `also_at` names, if that is new.
+fn Engine.stay_at(mut e: Engine) needs { std.sys.Clock, std.sys.Random } {
+    let all = e.told.with_mutex({ mut t => t.also.clone() })
+    if all == e.also { return }
+    let t = now().ns
+    for i in 0..e.relays.len_linear() { if e.stays(i) { e.relays[i].used = t } }
+    e.also = all
+    for r in e.also.clone() { if (try iroh_relay.RelayUrl.parse(r)) is .Ok(url) { let _ = e.relay_for(url) } }
+}
+
 /// Does what is due with each relay.
 fn Engine.tend(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     let i = 0u64
     while i < e.relays.len_linear() {
         let t = now()
-        if !e.relays[i].home && t.ns > e.relays[i].used + IDLE_NS {
+        if !e.stays(i) && t.ns > e.relays[i].used + IDLE_NS {
             e.lose(i)
             let old = e.relays.swap_remove(i) ?? break
             close_relay(move old)
             continue
         }
         let (all, gone) = (e.relays[i].gone + e.relays[i].wire.len(), e.relays[i].gone)
+        e.relays[i].stay.wanted = e.is_wanted(i)
+        if e.relays[i].stay.is_up() { e.relays[i].away = 0; e.relays[i].asked_others = 0 } else if e.relays[i].away == 0 { e.relays[i].away = t.ns }
+        else if e.is_away(i, t.ns) && t.ns >= e.relays[i].asked_others + AWAY_AGAIN_NS && !e.choosing {
+            e.relays[i].asked_others = t.ns
+            e.choose_at = t.ns
+        }
         e.relays[i].stay.sending(all, gone, t)
         let since = e.relays[i].stay.dialling_since()
         e.relays[i].held.age(since, t)
@@ -315,6 +366,30 @@ fn Engine.tend(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, 
             e.pings[i].asked = true
             let (mark, host) = (e.pings[i].mark, e.pings[i].url.name())
             if !e.desk.judge(mark, chain, host) { e.end_ping(i, .Failed) }
+        }
+    }
+}
+
+/// Whether something waits for this relay, and it is away for too long.
+fn Engine.is_away(e: Engine, i: u64, t: u64) -> bool { e.relays[i].away != 0 && t >= e.relays[i].away + AWAY_NS && (e.relays[i].home || e.is_wanted(i)) }
+
+/// Other relays have just answered, so the network is there: what goes by one that is away and did not answer is at its end. Else it would be found out after
+/// 30 seconds without a word, and until then nobody would dial by another.
+fn Engine.end_stranded(mut e: Engine) needs { std.sys.Clock } {
+    let t = now()
+    let since = e.choosing_since
+    let there: Vec<str> = e.told.with_mutex({ mut x =>
+        let all: Vec<str> = []
+        for m in x.times { if m.at >= since { all.push(m.relay.clone()) } }
+        all
+    })
+    if there.is_empty() { return }
+    for i in 0..e.relays.len_linear() {
+        if !e.is_away(i, t.ns) || there.contains(e.relays[i].url.text()) { continue }
+        let serial = e.relays[i].serial
+        for k in 0..e.dials.len_linear() { if e.dials[k].up && !e.dials[k].over && e.peers[e.dials[k].peer].relay == serial && e.ends.may(e.peers[e.dials[k].peer].id, t.ns) { e.dials[k].conn.disconnect(0, "", t) } }
+        for k in 0..e.guests.len_linear() {
+            if e.guests[k].open && !e.guests[k].over && e.peers[e.guests[k].peer].relay == serial && e.ends.may(e.peers[e.guests[k].peer].id, t.ns) { let _ = e.endpoint.with(e.guests[k].id) { mut c => c.disconnect(0, "", t) } }
         }
     }
 }
@@ -545,13 +620,14 @@ fn Engine.choose(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
         // No address discovery: that is for direct paths.
         e.choosing = e.home.refresh(urls.view_of(), false, t, std.time.Instant { ns: t.ns + PROBE_NS })
         e.choose_at = t.ns + CHOOSE_NS
+        e.choosing_since = t.ns
         while e.home.next(t) is .Some((probe, target)) {
             // `target` is the relay's URL and "ping".
             let base = target[..target.len() - 4].clone()
             let .Ok(url) = (try iroh_relay.RelayUrl.parse(base)) else { continue }
             let mark = e.mark()
             let begun = e.desk.connect(mark, url.name(), url.port())
-            e.pings.push_linear(Ping { probe, url, mark, fd: Vec.new_linear<std.os.Fd>(), cover: Vec.new_linear<secure.Channel>(), asked: false, begun: false, wire: std.bytes.Bytes.new(), reply: iroh_relay.PingReply.new() })
+            e.pings.push_linear(Ping { probe, url, mark, fd: Vec.new_linear<std.os.Fd>(), cover: Vec.new_linear<secure.Channel>(), asked: false, begun: false, asked_at: 0, wire: std.bytes.Bytes.new(), reply: iroh_relay.PingReply.new() })
             if !begun { let last = e.pings.len_linear() - 1; e.end_ping(last, .Failed) }
         }
     }
@@ -562,6 +638,7 @@ fn Engine.choose(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
         for f in p.fd { let _ = try std.sys.Poll.deregister_fd(mut e.poller, f.borrow()) }
         close_ping(move p)
     }
+    e.end_stranded()
     let .Some(best) = e.home.best() else {
         // None answered. The one we have stays; if we have none, soon again.
         e.choose_at = now().ns + CHOOSE_SOON_NS
@@ -571,6 +648,7 @@ fn Engine.choose(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     let serial = e.relay_for(url)
     for i in 0..e.relays.len_linear() {
         let is_home = e.relays[i].serial == serial
+        if is_home && !e.relays[i].home { e.seeker.begin_anew(now().ns) }
         if e.relays[i].home && !is_home { e.relays[i].used = now().ns }
         e.relays[i].home = is_home
         // The address changes once it can be reached there.
@@ -615,6 +693,7 @@ fn Engine.pump_ping(mut e: Engine, i: u64) needs { std.sys.Net, std.sys.Poll, st
     }
     if !e.pings[i].begun && (e.pings[i].cover.is_empty_linear() || e.pings[i].cover[0].ready()) {
         e.pings[i].begun = true
+        e.pings[i].asked_at = now().ns
         let .Some(ask) = e.pings[i].url.ping_request() else { e.end_ping(i, .Failed); return }
         let words = std.bytes.of_str(ask)
         if e.pings[i].cover.is_empty_linear() { e.pings[i].wire.push_bytes(words.view_of()) } else {
@@ -628,7 +707,15 @@ fn Engine.pump_ping(mut e: Engine, i: u64) needs { std.sys.Net, std.sys.Poll, st
 }
 
 fn Engine.end_ping(mut e: Engine, i: u64, result: iroh_relay.ProbeResult) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
-    let _ = e.home.answer(e.pings[i].probe, result, now())
+    let t = now()
+    let _ = e.home.answer(e.pings[i].probe, result, t)
+    let good = if result is .Http { status } { status >= 200 && status < 300 } else { false }
+    let relay = e.pings[i].url.text()
+    let since = e.pings[i].asked_at
+    e.told.with_mutex({ mut x =>
+        x.times.retain { m => m.relay != relay }
+        if good && since != 0 { x.times.push(RelayTime { relay, took_ns: t.ns.saturating_sub(since), at: t.ns }) }
+    })
     e.pings[i].mark = 0
     let fds = std.mem.replace(mut e.pings[i].fd, Vec.new_linear<std.os.Fd>())
     fds.drain_with { move f =>
@@ -651,6 +738,7 @@ fn Engine.look_again(mut e: Engine) needs { std.sys.Clock } {
         if e.relays[i].stay.check(t) is .Some(data) { e.relays[i].link[0].ping(data) } else { e.relays[i].stay.hurry(t) }
     }
     e.way_is_back(.None)
+    e.seeker.begin_anew(t.ns)
     e.choose_at = t.ns
 }
 
@@ -676,7 +764,62 @@ fn Engine.refuse(mut e: Engine, ticket: iroh_node.Ticket) needs { std.sys.Clock 
 
 fn Engine.dial(mut e: Engine, ticket: iroh_node.Ticket, address: str) needs { std.sys.Clock, std.sys.Random } {
     let .Some((to, url)) = parse(address) else { return e.refuse(ticket) }
-    let random = std.sys.Random.bytes(96) catch { _ => return e.refuse(ticket) }
+    if !e.dial_at(ticket, to, url, false) { return e.refuse(ticket) }
+    // Where it was found the last time, if its address still says otherwise.
+    let last = e.dials.len_linear() - 1
+    // Behind a code that was scanned there is always one.
+    let waits = ticket.kind() == .Qr || e.told.with_mutex({ mut t => let is_waited = t.waited.contains(to); t.waited.retain { x => x != to }; is_waited })
+    e.dials[last].waits = waits
+    if e.seeker.last_place(to) is .Some(f) && f.text() != url.text() && (waits || e.is_ours(to)) { let _ = e.dial_at(ticket, to, f, true) }
+}
+
+/// Looks for devices that do not answer where their address says. An address names one relay, the home of that device when it was told; if it has another
+/// home since, and so have we, nobody would ever find the other. The map of relays is the same for all, so the same key is asked for at each of the others,
+/// and the first answer counts. On the wire it is a dial like any other. How often: `Seeker`. Whoever comes back, or has another home or network, looks once
+/// at once, and so there is always one of the two that looks when both are there.
+fn Engine.seek(mut e: Engine) needs { std.sys.Clock, std.sys.Random } {
+    let t = now().ns
+    for i in 0..e.dials.len_linear() {
+        if e.dials[i].up || e.dials[i].over || e.dials[i].asks || e.dials[i].sought || t < e.dials[i].begun + SEEK_NS { continue }
+        e.dials[i].sought = true
+        let (ticket, p) = (e.dials[i].ticket, e.peers[e.dials[i].peer])
+        let (ours, waits) = (e.is_ours(p.id), e.dials[i].waits)
+        if !e.seeker.may(p.id, ours, waits, t) { continue }
+        let here = if e.relay_at(p.relay) is .Some(r) { e.relays[r].url.text() } else { "" }
+        for text in e.o.relays.clone() {
+            let url = iroh_relay.RelayUrl.parse(text) catch { _ => continue }
+            let is_asked = url.text() == here
+            for d in e.dials { if d.ticket == ticket && d.asks && e.relay_at(e.peers[d.peer].relay) is .Some(r) && e.relays[r].url.text() == url.text() { is_asked = true } }
+            if !is_asked { let _ = e.dial_at(ticket, p.id, url, true) }
+        }
+    }
+}
+
+/// Whether it is a device of this vault, and not another person's.
+fn Engine.is_ours(e: Engine, id: [u8; 32]) -> bool { e.told.with_mutex({ mut t => t.own.contains(id) }) }
+
+/// Another try for the same ticket goes on, or has made it.
+fn Engine.has_kin(e: Engine, i: u64) -> bool {
+    for k in 0..e.dials.len_linear() { if k != i && e.dials[k].ticket == e.dials[i].ticket && (e.dials[k].up || !e.dials[k].over) { return true } }
+    false
+}
+
+/// Try `i` has made it: the others for its ticket end, and where it was is remembered.
+fn Engine.win(mut e: Engine, i: u64) needs { std.sys.Clock } {
+    let t = now()
+    for k in 0..e.dials.len_linear() {
+        if k == i || e.dials[k].ticket != e.dials[i].ticket || e.dials[k].over { continue }
+        e.dials[k].over = true
+        e.dials[k].conn.disconnect(0, "", t)
+    }
+    let p = e.peers[e.dials[i].peer]
+    let at: Option<iroh_relay.RelayUrl> = if e.relay_at(p.relay) is .Some(r) && e.dials[i].asks { .Some(e.relays[r].url.clone()) } else { .None }
+    e.seeker.answered(p.id, at, t.ns)
+}
+
+/// False: it can't be begun.
+fn Engine.dial_at(mut e: Engine, ticket: iroh_node.Ticket, to: [u8; 32], url: iroh_relay.RelayUrl, asks: bool) -> bool needs { std.sys.Clock, std.sys.Random } {
+    let random = std.sys.Random.bytes(96) catch { _ => return false }
     let seed: [u8; 32] = [0; 32]
     let _ = std.slice.copy_bytes(mut seed, random.view_of()[..32])
     let relay = e.relay_for(url)
@@ -690,8 +833,9 @@ fn Engine.dial(mut e: Engine, ticket: iroh_node.Ticket, address: str) needs { st
         .Some(bquic.tls.RawClient.new(raw_key, to, random.view_of()[32..])))
     std.mem.volatile_zero(mut seed)
     std.Vec.zeroize(mut random)
-    let .Some(conn) = move made else { return e.refuse(ticket) }
-    e.dials.push_linear(Dial { ticket, peer, conn: move conn, routes: iroh_stream.Routes.new(e.pump), up: false, over: false })
+    let .Some(conn) = move made else { return false }
+    e.dials.push_linear(Dial { ticket, begun: now().ns, asks, peer, conn: move conn, routes: iroh_stream.Routes.new(e.pump), up: false, over: false })
+    true
 }
 
 /// What came goes to the connection it names, or to those that others begin.
@@ -759,9 +903,12 @@ fn Engine.events(mut e: Engine) needs { std.sys.Clock } {
     for i in 0..e.dials.len_linear() {
         while e.dials[i].conn.event() is .Some(event) {
             match event {
-                .Connected => e.dialled(i)
+                .Connected => if !e.dials[i].over { e.dialled(i) }
                 .Closed { .. } if !e.dials[i].up => {
+                    let lost = e.dials[i].over
                     e.dials[i].over = true
+                    // Only the last try takes the ticket with it.
+                    if lost || e.has_kin(i) { continue }
                     let ticket = e.dials[i].ticket
                     let _ = e.pump.discard(ticket)
                     let _ = ticket.close()
@@ -813,7 +960,7 @@ fn Engine.dialled(mut e: Engine, i: u64) needs { std.sys.Clock } {
         let sent = e.dials[i].conn.write(s, [FIRST]) catch { _ => 0 }
         ok = sent == 1 && e.dials[i].routes.outgoing(ticket, s)
     }
-    if ok { e.dials[i].up = true; return }
+    if ok { e.dials[i].up = true; e.win(i); return }
     // Given up meanwhile.
     e.dials[i].over = true
     e.dials[i].conn.disconnect(0, "", now())
@@ -915,16 +1062,31 @@ fn Engine.send(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
 
 fn Engine.pack(mut e: Engine) needs { std.sys.Clock } {
     let t = now()
-    for d in e.out.items {
+    let next: u64 = 0
+    while next < e.out.items.len() {
+        let d = e.out.items[next]
+        let first = next
+        next += 1
+        // Those that follow it to the same peer, of one size but for the last, go in one message.
+        let end = d.at + d.len
+        while next < e.out.items.len() && next - first < MOST_AT_ONCE {
+            let n = e.out.items[next]
+            if n.peer != d.peer || n.at != end || n.len > d.len || end - d.at != (next - first) * d.len { break }
+            end += n.len
+            next += 1
+        }
         let k = place_of(d.peer)
         if k >= e.peers.len() { continue }
         let to = e.peers[k]
         let .Some(i) = e.relay_at(to.relay) else { continue }
-        let bytes = e.out.bytes.view_of()[d.at..d.at + d.len]
+        let bytes = e.out.bytes.view_of()[d.at..end]
         e.relays[i].used = t.ns
-        if e.relays[i].link.is_empty_linear() || !e.relays[i].link[0].is_up() { e.relays[i].held.put(to.id, bytes); continue }
+        if e.relays[i].link.is_empty_linear() || !e.relays[i].link[0].is_up() {
+            for n in first..next { let one = e.out.items[n]; e.relays[i].held.put(to.id, e.out.bytes.view_of()[one.at..one.at + one.len]) }
+            continue
+        }
         if e.relays[i].wire.len() > MOST_WAITING { continue }
-        let _ = e.relays[i].link[0].send(to.id, bytes)
+        let _ = e.relays[i].link[0].send_many(to.id, bytes, d.len)
         e.relays[i].said = true
     }
 }
@@ -970,12 +1132,14 @@ fn Engine.wait(mut e: Engine, busy: bool) needs { std.sys.Poll, std.sys.Clock } 
     if e.choosing { if e.home.wake() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
     for i in 0..e.relays.len_linear() {
         until = std.num.min<u64>(until, e.relays[i].stay.next().ns)
-        if !e.relays[i].home { until = std.num.min<u64>(until, e.relays[i].used + IDLE_NS + 1) }
+        if !e.choosing && e.relays[i].away != 0 && (e.relays[i].home || e.is_wanted(i)) { until = std.num.min<u64>(until, std.num.max<u64>(e.relays[i].away + AWAY_NS, e.relays[i].asked_others + AWAY_AGAIN_NS)) }
+        if !e.stays(i) { until = std.num.min<u64>(until, e.relays[i].used + IDLE_NS + 1) }
         if e.relays[i].ready { at_once = true }
     }
     if e.endpoint.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) }
     for i in 0..e.dials.len_linear() { if e.dials[i].conn.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
     for i in 0..e.guests.len_linear() { if !e.guests[i].open && !e.guests[i].over { until = std.num.min<u64>(until, e.guests[i].since + SILENT_NS + 1) } }
+    for d in e.dials { if !d.up && !d.over && !d.asks && !d.sought { until = std.num.min<u64>(until, d.begun + SEEK_NS) } }
     let ready: Vec<std.sys.PollEvent> = []
     let _ = try std.sys.Poll.wait(mut e.poller, mut ready, .Some(if at_once { 0 } else { until.saturating_sub(t) }))
     for x in ready {

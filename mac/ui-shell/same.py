@@ -122,6 +122,8 @@ def object_of(name):
 same, bad, apart = 0, [], []
 for k, v in FA.items():
     if k[1] == seam: continue
+    # The program that ships has these besides (no_dumps_apple.c): no crash file. The one with the driver keeps its crash files.
+    if k[1].startswith("_vulti_no_dumps"): continue
     w = FB.get(k, []); o = object_of(k[0])
     if len(v) != len(w): bad.append((k, f"{len(v)} bodies, {len(w)} in the one with the driver")); continue
     for (a, n), (b, m), p in zip(v, w, o.places[k[1]] if o and len(o.places[k[1]]) == len(v) else [None] * len(v)):

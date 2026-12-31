@@ -12,7 +12,7 @@ done
 case "$folder" in "Vulti Blood"|"Vulti Blood "*) ;; *) echo "helpers: the folder must begin with Vulti Blood" >&2; exit 1 ;; esac
 case "$folder" in *[!A-Za-z0-9\ ]*) echo "helpers: only letters, digits and spaces" >&2; exit 1 ;; esac
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-case "$(blood --version)" in "blood 0.0.27 "*) ;; *) echo "helpers: needs blood 0.0.27" >&2; exit 1 ;; esac
+"$root/scripts/compiler.sh" helpers
 mkdir -p "$out"; out=$(cd "$out" && pwd); src=$(mktemp -d "$out/src.XXXXXX"); trap 'rm -rf "$src"' EXIT
 cp -R "$root/blood/helpers/relay" "$root/blood/helpers/mcp" "$root/blood/helpers/native_host" "$src/"
 echo 'Workspace { members: ["relay", "mcp", "native_host"] }' > "$src/workspace.blood"
@@ -24,11 +24,13 @@ cd "$src" && blood check
 [ "$folder" != "Vulti Blood" ] || blood test
 if [ "$(uname -s)" != Darwin ] && [ -z "${HELPERS_HERE:-}" ]; then echo "checked for the folder $folder; the programs need a Mac"; exit 0; fi
 vb_root=$root; . "$root/release/lib.sh"
+# No crash file, and nothing of a trap on standard error (decision 63).
+cp "$here/no_dumps_apple.c" "$src/relay/"; c='"no_dumps_apple.c"'
 if vb_release; then
-    cp "$root/blood/ui_app/in_release/no_switches.c" "$src/relay/"
-    sed -i.was 's/ffi: Ffi { symbols: \[/ffi: Ffi { macos: Link { c_sources: ["no_switches.c"] }, symbols: [/' "$src/relay/package.blood"; rm "$src/relay/package.blood.was"
-    grep -q '"no_switches.c"' "$src/relay/package.blood" || vb_die "relay/package.blood is not as expected"
+    cp "$root/blood/ui_app/in_release/no_switches.c" "$src/relay/"; c="$c, \"no_switches.c\""
 fi
+sed -i.was "s/ffi: Ffi { symbols: \[/ffi: Ffi { macos: Link { c_sources: [$c] }, symbols: [/" "$src/relay/package.blood"; rm "$src/relay/package.blood.was"
+grep -q 'no_dumps_apple.c' "$src/relay/package.blood" || vb_die "relay/package.blood is not as expected"
 # Small rather than fast: they pass messages on, and are in the bundle for that alone (reports/ui/shell-size-start.md).
 # The last link is link/clang's; the compiler's own back end stays the usual one.
 export BLOOD_RELEASE_CC=libllvm BLOOD_CC="$here/link/clang" BLOOD_DIRECT_LD=0

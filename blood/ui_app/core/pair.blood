@@ -171,7 +171,7 @@ pub fn Side.hello(mut s: Side, m: app.link.In, who: [u8]) needs { app.device.Key
     let (session, finish) = let_answer(mut s.ch, s.half, m.bytes("response")?, who)?
     let o = app.link.message("finish")
     o.bytes("finish", finish)
-    o.num("sketch", 1)
+    o.reads()
     s.ch.heard(m)
     // The session is this side's before anything can fail.
     let sent: Result<(), app.call.Fault> = try s.ch.send_open(move o)
@@ -191,7 +191,7 @@ pub fn dial(qr: str, who: [u8]) -> Side needs { app.device.Keys, app.link.Link, 
     let m = app.link.message("hello")
     m.text("sid", s.ch.sid)
     m.bytes("response", response)
-    m.num("sketch", 1)
+    m.reads()
     s.ch.send_open(move m)?
     s
 }

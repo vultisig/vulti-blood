@@ -526,6 +526,17 @@ light and dark, and the camera page's Done and Other buttons, whose ground is kn
 FIRST the phone's link log and crash logs for the prompt that closed, as asked of the owner at 10:06 UTC; only then install, over whatever is there. 61 to 64 hold word for word
 with this commit. New to look at: the times to linked and of ten asks, with the Mac's agent (Mac queue 176). Known: a share's page may stay "Sending" now and then (2 in 25).
 **READ FIRST (2026-12-31 15:57 UTC): 4436, main `b7af1c731076fc04cfacdfae297b89f819e94c04`, fast gate 981 of 981, takes the place of 4435 in this item, if 4435 is not installed yet. If it is, leave it. All else in the item holds.**
+**READ THIS BEFORE THE LINE ABOVE (2026-12-31 21:27 UTC): 4441, main `eda08b32c769eee8846ac60c9918f7251f2a0dbb`, fast gate 1022 of 1022, takes the place of 4435 to 4440 in this item. Apple's compiler has not seen three of its parts (the iPhone's text size, the search for news, no crash file): if it does not build, send the errors whole and install 4439, `516df56c1c7eabb722a6b4b56b8f8d3720c2a9a1`, meanwhile, whichever is installed. The phone's log is still read first. New to look at besides: the home page. Files: 1 MB and 10 MB from one to the other, seconds from Save to open there, and a code asked for while the 10 MB is on its way. A phone that is left finishes sending: save a login on the iPhone, leave the app at once, do not touch the phone: is it on the Mac within 20 s? Once more with the side button pressed right after saving (seconds only, then). KNOWN: on "Back up your vault" a press on Lock can do nothing on a busy machine; press again, and write down when; the same for Done or any other button.**
+
+**66. TEXT SIZE ON THE IPHONE, IN THE SIMULATOR (2026-12-31 19:10 UTC). Needs neither the owner nor the phone.** Branch `vulti-wip/ios-text-size` 362478072acfbac0f26175a86ff68834a80687c7, or main once it is there. Build
+ios/ui_shell with Xcode for the simulator; take pictures of the list, a login and Settings at `xcrun simctl ui booted content_size` extra-small, large, extra-extra-extra-large and
+accessibility-extra-extra-extra-large, changing it while the app is open. Right is: sharp, whole to all four edges, a tap lands where it is drawn at the bottom right, the keyboard
+covers no field, VoiceOver's frame lies on its row, and large is as it was before. A compiler error of BloodView.m or main.m whole, please; Apple's compiler has not seen these lines.
+
+**67. THE LEDGER'S ROWS FOR THE IPHONE THAT NEED NO PHONE (2026-12-31 21:00 UTC). After 66; none needs the owner; in this order, each reported when it is through, a failure with its output.** The row and its reason
+stand in `reports/production/ledger.md` under the letter. On main at 4440 or newer, in a worktree of your own, test vaults alone. (C, V) the core's parts in the simulator on the pin, as the fork's ios-core.md has it.
+(L) pictures in the simulator: light, dark, large text (with 66). (M) `blood test app --release` on current main. (T) the built .app swept by `release/check.py`. (D) `scripts/test-now/iphone.sh` from a clean clone, and
+for the watch W0 to W5a of TEST-NOW. (U) entry W, steps 4 and 5, of `reports/production/watch-apple.md` in paired simulators, but without the released app's own data or accounts.
 
 ## Done
 

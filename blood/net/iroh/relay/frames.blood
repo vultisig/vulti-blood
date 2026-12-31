@@ -146,6 +146,16 @@ priv fn push_packet_head(to: [u8; 32], ecn: u8, mut out: std.bytes.Bytes) {
 
 priv const PACKET_HEAD: u64 = 34
 
+/// ClientToRelayDatagramBatch (iroh-relay 1.7.0, `protos/relay.rs`): several packets to one endpoint, each `segment` bytes long but the last.
+priv fn push_packets_head(to: [u8; 32], ecn: u8, segment: u64, mut out: std.bytes.Bytes) {
+    out.push_byte(5)
+    out.push_bytes(to)
+    out.push_byte(ecn)
+    out.push_u16_be(segment.to_u16())
+}
+
+priv const PACKETS_HEAD: u64 = 36
+
 priv fn push_eight(ty: u8, data: [u8; 8], mut out: std.bytes.Bytes) {
     out.push_byte(ty)
     out.push_bytes(data)

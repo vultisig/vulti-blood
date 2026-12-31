@@ -107,6 +107,7 @@
   "Scan backup QR": "Skanuj kod QR kopii",
   "Sender unknown": "Nieznany nadawca",
   "Sent, waiting for the owner": "Wysłano, czeka na właściciela",
+  "Sent. Not confirmed yet": "Wysłano. Jeszcze niepotwierdzone",
   "Set Up Codes In": "Konfiguruj kody w",
   "Set up this device": "Skonfiguruj to urządzenie",
   "Show QR code": "Pokaż kod QR",
@@ -158,12 +159,14 @@
   "Use the picture each time you open the vault": "Używaj obrazka przy każdym otwarciu sejfu",
   "Vault unavailable. Check storage and try again.": "Sejf niedostępny. Sprawdź pamięć masową i spróbuj ponownie.",
   "Violet": "Fioletowy",
+  "Vulti checks again when both devices are open.": "Vulti sprawdzi ponownie, gdy oba urządzenia będą otwarte.",
   "Vulti could not read its storage. Unlock this device and open Vulti again.": "Vulti nie może odczytać swoich danych. Odblokuj to urządzenie i otwórz Vulti ponownie.",
   "Waiting for this device's disk to finish saving…": "Oczekiwanie, aż dysk tego urządzenia skończy zapisywać…",
   "Waiting for your third device": "Oczekiwanie na trzecie urządzenie",
   "Websites": "Witryny",
   "Welcome to Vulti": "Witamy w Vulti",
   "What Vulti kept on this device is not here": "Tego, co Vulti przechowywał na tym urządzeniu, tu nie ma",
+  "What you saved for them, not taken and gone from here: {0}": "Zapisane przez ciebie dla nich, nieprzyjęte i usunięte stąd: {0}",
   "Without one of them this vault cannot be opened again.": "Bez jednej z nich nie da się ponownie otworzyć tego sejfu.",
   "Without this picture nobody can open this vault, not even on this device.": "Bez tego obrazka nikt nie otworzy tego sejfu, nawet na tym urządzeniu.",
   "You sign in to {0} with Face ID, no password.": "Logujesz się do {0} przez Face ID, bez hasła.",
@@ -176,5 +179,20 @@
   "the picture no longer opens this vault's backups: make a new key": "Twój obrazek nie otwiera już kopii zapasowych tego sejfu: utwórz nowy klucz",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "Folderu {0} nie ma już w Pobranych, więc Vulti przestało działać w {1}. Przywróć go, a potem odśwież Vulti na tamtej stronie.",
   "{0} is no longer in Downloads. Choose your browser here to put it back.": "Folderu {0} nie ma już w Pobranych. Wybierz tutaj przeglądarkę, aby go przywrócić.",
+  "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} hasło zapisane na tym Macu nie zostało jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "few": "{0} hasła zapisane na tym Macu nie zostały jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "many": "{0} haseł zapisanych na tym Macu nie zostało jeszcze zsynchronizowanych. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować."
+  },
+  "{0} passwords saved on this computer haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} hasło zapisane na tym komputerze nie zostało jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "few": "{0} hasła zapisane na tym komputerze nie zostały jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "many": "{0} haseł zapisanych na tym komputerze nie zostało jeszcze zsynchronizowanych. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować."
+  },
+  "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} hasło zapisane na tym telefonie nie zostało jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "few": "{0} hasła zapisane na tym telefonie nie zostały jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "many": "{0} haseł zapisanych na tym telefonie nie zostało jeszcze zsynchronizowanych. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować."
+  },
   "{0}'s saves waiting for review ({1})": "Zapisane przez {0}, czeka na sprawdzenie ({1})"
 }

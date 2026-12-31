@@ -27,5 +27,5 @@ cp "$here/background_tests.blood" "$root/blood/ui_app/core/autolock.blood" .
 # What the phone does with it.
 grep -q 'if d.front.presence != .Visible {.* d.front.idles(app.phone.since_start_ms()); d.front.advance() }' "$here/../entry.blood"
 grep -q 'app.phone.COVERED => {.* d.front.covered() }' "$here/../entry.blood"
-grep -q 'k.away.back(ev.a, app.phone.since_start_ms()) && !k.way.is_empty() { k.way\[0\].woke() }' "$here/../entry.blood"
+grep -q '(k.away.back(ev.a, app.phone.since_start_ms()) || ev.a == app.phone.NEWS) && !k.way.is_empty() { k.way\[0\].woke() }' "$here/../entry.blood"
 blood test

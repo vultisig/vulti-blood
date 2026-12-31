@@ -131,6 +131,19 @@ pub fn World.choose(mut w: World) -> str {
     if s.sheet == (app.Sheet.System { sheet: .BotAsk }) || s.sheet == (app.Sheet.System { sheet: .AgentAccess }) {
         if w.lot.once(2) { return "$me\tpress\t${w.one_of(["All", "Allow", "Allow"])}\t0" }
     }
+    // A file, whole: opened from its page, and its parts turned.
+    if there && !form && s.file_page().is_some() && w.lot.once(3) { return "$me\tview" }
+    if there && !form && screen == "unlocked" && w.lot.once(40) {
+        let of = w.one_of(["text", "picture", "long", "long", "pdf", "torn"])
+        w.stock.push("$me\tlook\tfile")
+        w.stock.push("$me\tview")
+        return "$me\tdropped\t$of"
+    }
+    if s.sheet == (app.Sheet.Items { sheet: .FilePreview }) && !w.lot.once(4) {
+        let all: Vec<(str, u64, u64)> = []
+        for x in pressables(w.devs[i].w) { if x.0 != "Done" { all.push(x.clone()) } }
+        if !all.is_empty() { let x = all[w.lot.below(all.len())].clone(); return "$me\tpress\t${x.0}\t${x.1}" }
+    }
     // The pages of what is shared: into them, and not only past them.
     if there && !form && s.path.len() > 1 && s.path[1] is .Sharing { .. } && w.lot.once(2) {
         let p = pressables(w.devs[i].w)
@@ -167,7 +180,7 @@ pub fn World.choose(mut w: World) -> str {
             let text = "Nb${w.made} ${w.one_of(["slow heron", "é漢 🔑", "**bold** and _it_", "- [ ] a box", "# A heading", "https://example.com/x"])}"
             return match w.lot.below(12) {
                 0 | 1 | 2 => "$me\tnote\t$text", 3 | 4 => "$me\tmore\t${w.lot.below(20)}\t$text", 5 => "$me\tmore\t${w.lot.below(20)}\t"
-                6 => "$me\tdropped\t${w.one_of(["text", "picture"])}", 7 => "$me\tfolder\tBox ${w.lot.below(6)}", 8 => "$me\trow\tfolder\t${w.lot.below(6)}\t${w.lot.below(4)}"
+                6 => "$me\tdropped\t${w.one_of(["text", "picture", "long", "long", "pdf", "torn"])}", 7 => "$me\tfolder\tBox ${w.lot.below(6)}", 8 => "$me\trow\tfolder\t${w.lot.below(6)}\t${w.lot.below(4)}"
                 _ => "$me\trow\tentry\t${w.lot.below(60)}\t${w.lot.below(12)}"
             }
         }

@@ -107,6 +107,7 @@
   "Scan backup QR": "Scan QR van reservekopie",
   "Sender unknown": "Afzender onbekend",
   "Sent, waiting for the owner": "Verstuurd, wacht op de eigenaar",
+  "Sent. Not confirmed yet": "Verzonden. Nog niet bevestigd",
   "Set Up Codes In": "Stel codes in met",
   "Set up this device": "Stel dit apparaat in",
   "Show QR code": "Toon QR-code",
@@ -158,12 +159,14 @@
   "Use the picture each time you open the vault": "Gebruik de afbeelding telkens als je de kluis opent",
   "Vault unavailable. Check storage and try again.": "Kluis niet beschikbaar. Controleer de opslag en probeer het opnieuw.",
   "Violet": "Violet",
+  "Vulti checks again when both devices are open.": "Vulti controleert het opnieuw wanneer beide apparaten open zijn.",
   "Vulti could not read its storage. Unlock this device and open Vulti again.": "Vulti kon zijn opslag niet lezen. Ontgrendel dit apparaat en open Vulti opnieuw.",
   "Waiting for this device's disk to finish saving…": "Wachten tot de schijf van dit apparaat klaar is met bewaren…",
   "Waiting for your third device": "Wachten op je derde apparaat",
   "Websites": "Websites",
   "Welcome to Vulti": "Welkom bij Vulti",
   "What Vulti kept on this device is not here": "Wat Vulti op dit apparaat bewaarde, is hier niet",
+  "What you saved for them, not taken and gone from here: {0}": "Wat je voor hen hebt bewaard, niet overgenomen en hier verdwenen: {0}",
   "Without one of them this vault cannot be opened again.": "Zonder een daarvan kan deze kluis niet meer worden geopend.",
   "Without this picture nobody can open this vault, not even on this device.": "Zonder deze afbeelding kan niemand deze kluis openen, ook niet op dit apparaat.",
   "You sign in to {0} with Face ID, no password.": "Je logt in bij {0} met Face ID, zonder wachtwoord.",
@@ -176,5 +179,17 @@
   "the picture no longer opens this vault's backups: make a new key": "Je afbeelding opent de reservekopieën van deze kluis niet meer: maak een nieuwe sleutel",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0} staat niet meer in Downloads, dus Vulti werkt niet meer in {1}. Zet de map terug en laad Vulti dan opnieuw op die pagina.",
   "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} staat niet meer in Downloads. Kies hier je browser om de map terug te zetten.",
+  "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} wachtwoord dat op deze Mac is bewaard, is nog niet gesynchroniseerd. Open Vulti op je andere apparaten om het te synchroniseren.",
+    "other": "{0} wachtwoorden die op deze Mac zijn bewaard, zijn nog niet gesynchroniseerd. Open Vulti op je andere apparaten om ze te synchroniseren."
+  },
+  "{0} passwords saved on this computer haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} wachtwoord dat op deze computer is bewaard, is nog niet gesynchroniseerd. Open Vulti op je andere apparaten om het te synchroniseren.",
+    "other": "{0} wachtwoorden die op deze computer zijn bewaard, zijn nog niet gesynchroniseerd. Open Vulti op je andere apparaten om ze te synchroniseren."
+  },
+  "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} wachtwoord dat op deze telefoon is bewaard, is nog niet gesynchroniseerd. Open Vulti op je andere apparaten om het te synchroniseren.",
+    "other": "{0} wachtwoorden die op deze telefoon zijn bewaard, zijn nog niet gesynchroniseerd. Open Vulti op je andere apparaten om ze te synchroniseren."
+  },
   "{0}'s saves waiting for review ({1})": "Bewaard door {0}, wacht op controle ({1})"
 }

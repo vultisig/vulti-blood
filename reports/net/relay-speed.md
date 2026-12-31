@@ -109,10 +109,21 @@ So neither a delayed acknowledgement nor Nagle's rule is seen here. Large ones, 
 
 What Go sends is slow, whoever takes it: from a device with the released app nothing here can change that. 
 
-**Ten small writes in 445 ms and not 203**, seen four times at 100 ms, each after 16 MB from a Go client to a Blood server. By reading: after losses Go's window is a few segments, so the
-rest of the ten waits for an acknowledgement, a second round trip (Go to Go showed that once too: 406 ms). Ours comes 40 ms late on top: after long segments it counts bytes and not segments,
-so short ones wait for the clock. `relay-speed/short-segments.patch` acknowledges every second segment however short; its test fails without it. **Not applied:** in 6 more runs without the
-patch and 6 with it (16 MB twice in each, 8 times ten writes after each) all took 202 to 204 ms, so what it gains was never measured. At most 40 ms, now and then, with a released app that sends.
+**An acknowledgement no longer waits.** Ours went out with the second full segment, or 40 ms later; gVisor's after each batch it reads (`connect.go`, "Send an ACK for all processed packets if
+needed"). After a loss or a stall Go's window is one or a few segments, and what is behind them waits for our word. That made ten small writes take 445 ms and not 203, four times, after
+16 MB. Worse, a client that ends itself within those 40 ms never sends the rest, and the server waits for ever. `live.sh ... stalled COUNT WAIT_MS` makes it happen: the relay stands still
+for a second, then five short words, the end of the connection, and WAIT_MS later the end of the client.
+
+| Go's client, the end 20 ms later | all five came |
+|---|---|
+| to Go's server | 200 of 200 |
+| to ours, before | 31 of 40, 69 of 80 |
+| to ours, now | 160 of 160 |
+
+With 5 ms the client itself is too quick for both: 70 of 80 with Go's server, 68 of 80 with ours. The first 100 KB from Go to a Blood client take 3 or 4 round trips by chance, as between two
+of Go's; 4 may come more often than before (medians of 12 at 40 ms: 290 ms, before 248; Go to Go 329).
+
+**A connection reset before it was accepted** is handed out with what it brought, as gVisor's; ours was thrown away with it. By a test on the stack alone; no run between two devices showed it.
 
 ## 1. A server that has just begun
 

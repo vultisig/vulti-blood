@@ -43,7 +43,7 @@ fn words() -> app.words.Words needs { std.sys.Fs, std.sys.Env, app.host.Host } {
 }
 
 /// `threads`: the jobs are run beside this, which waits for them.
-fn walk(folder: str, scripts: [str], threads: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Clock } {
+fn walk(folder: str, scripts: [str], threads: bool, bell: Option<ui_shell.bell.Bell>) -> u8 needs { std.os.Libc, std.sys.Fs, std.sys.Env, std.sys.Stdio, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Clock } {
     let bad = false
     for path in scripts {
         // Each script is a launch of its own.
@@ -58,7 +58,15 @@ fn walk(folder: str, scripts: [str], threads: bool) -> u8 needs { std.sys.Fs, st
         say("== $path")
         // Each line as it is done, with the time of day in ms behind it: for several programs at once, whose logs are read side by side.
         if std.sys.Env.var("VULTI_STAMPS").is_some() {
+            // VULTI_WINDOW: each line waits as the window does (paced.blood).
+            let paced: Vec<Paced> = []
+            if bell is .Some(b) { if std.sys.Env.var("VULTI_WINDOW").is_some() { paced.push(Paced { bell: b, ticks_alone: std.sys.Env.var("VULTI_TICKS").is_some() }) } }
             for raw in text.lines() {
+                let mine = false
+                if !w.done && !raw.is_empty() { for p in mut paced {
+                    if p.line(mut w, raw) is .Some(x) { mine = true; if !x.0 { w.failed = true }; say("${if x.0 { "ok  " } else { "FAIL" }} ${raw.split("\t")[0]}  ${x.1}  @${std.sys.Clock.wall().ns / 1000000}") }
+                } }
+                if mine { continue }
                 let done = w.run(raw)
                 if !done.is_empty() { say("${done.trim()}  @${std.sys.Clock.wall().ns / 1000000}") }
             }
@@ -217,6 +225,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
     s.real = s.words.os.menus()
     // Before the first turn, which a device without a vault may never have: nothing waits there.
     app.system.at_start(mut s)
+    let at_once: u64 = 0
     while r.next(mut s, { s, mut sh =>
         if s.window {
             // VultiMacApp.swift:38; the first size is the system's choice there.
@@ -244,6 +253,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
             .Look => sh.every("sight", std.time.Duration { ns: 500000000 }, .Tick)
         }
         if s.window && s.ticks() { sh.every("second", std.time.Duration { ns: 1000000000 }, .Tick) }
+        if app.system.holds_back(s) { sh.every("told", std.time.Duration { ns: 1000000000 }, .Tick) }
         if s.open.there() { sh.every("idle", std.time.Duration { ns: app.autolock.LOOK.to_i64() * 1000000000 }, .LookIdle) }
         // STAND-IN: the link is looked at, not waited on.
         if bell is .Some(b) { sh.fd(b.fd(), .Rang) }
@@ -279,6 +289,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         if s.has_todo() || s.heeding || std.mem.replace(mut s.rang, false) { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.looks() { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.ticks() && app.device.Now.seconds() != s.now { let _ = r.send(mut s, .Main, .Now { at: app.device.Now.seconds() }, on) }
+        if s.goes_on() && at_once < AT_ONCE { at_once += 1; r.wake_now() } else { at_once = 0 }
         let display = s.window && s.pairing_display()
         if display != held_display {
             app.host.Host.pairing_display(display)
@@ -347,7 +358,7 @@ fn driven(a: [str]) -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.s
                 let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
                 app.by_proxy(mut o)
                 // A walk is asked by its letter, a window's folder has the switch.
-                app.with_iroh(mut o, held, !w.contains("i") || app.host.Host.now(.Flag { key: app.system.IROH_OFF }).yes())
+                if w.contains("i") { app.with_iroh(mut o, held) }
                 o.local = w.contains("l")
                 o.tailcat = w.contains("t")
                 o.relay_only = w.contains("r")
@@ -376,9 +387,9 @@ fn go(walks: bool, folder: str, scripts: [str], given: u64, bell: Option<ui_shel
         let late = app.patient.late()
         let code: u8 = 0
         scope {
-            let one = fork { provide { app.host.Quiet } { serve_with(jobs, answers, .None, late) } }
-            let two = fork { provide { app.host.Quiet } { serve_with(jobs, answers, .None, late) } }
-            code = provide { app.Bounded(jobs, answers, late) } { walk(folder, scripts, true) }
+            let one = fork { provide { app.host.Quiet } { serve_with(jobs, answers, bell, late) } }
+            let two = fork { provide { app.host.Quiet } { serve_with(jobs, answers, bell, late) } }
+            code = provide { app.Bounded(jobs, answers, late) } { walk(folder, scripts, true, bell) }
             end_now(late, code, folder)
             std.sync.Channel.close(jobs)
             std.tasks.Task.join_ok(move one)
@@ -391,6 +402,6 @@ fn go(walks: bool, folder: str, scripts: [str], given: u64, bell: Option<ui_shel
     } else if walks {
         let waiting = std.sync.Shared.new_mutex<Vec<(u64, Job)>>([])
         defer std.sync.Shared.release_mutex<Vec<(u64, Job)>>(move waiting)
-        provide { app.Inline(waiting) } { walk(folder, scripts, false) }
+        provide { app.Inline(waiting) } { walk(folder, scripts, false, bell) }
     } else if given == 2 { beside(folder, bell) } else { 2 }
 }

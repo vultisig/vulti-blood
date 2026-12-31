@@ -1144,3 +1144,19 @@ change location in the world."
   that it has the new address; two that both moved while apart find each other by what each still knows.
 - What stays the person's: the first pairing, each "Share" and "Allow", and Lock.
 - What no protocol can do, told to the owner: a phone's system stops an app that is not in front. It catches up when it is opened, goal: under a second.
+
+Taken by the coordinating session under 97 and 55 (`reports/ui/link-quiet.md`, `reports/net/phone-away.md`), told to the owner, who may turn any of it:
+
+- The switch "On trial" of 66 goes: iroh is one of the link's ways, always on in Vulti Blood.
+- A phone that is left finishes sending what was just saved, some 20 s at the most; the vault itself locks at once as today.
+- Looking for news now and then while the app is away: built, with the vault locked, and measured for a day and a night on a real iPhone and a real Android phone. It
+  lands only if it takes no more than 1 % of the battery a day.
+- Not done: a lasting connection, pushes (they need a server and tell Apple or Google when a vault changes), and device keys that work while an iPhone is locked.
+
+## 98. The app's own sync is what counts, and memory may be spent on it (2026-12-31)
+
+The owner: "Yes but what about the app. Real sync between devices. I'm ok with higher memory if we bear in speed."
+
+- Every speed of the link is told from the app from now on: two real apps on two machines, from a press on one to the picture on the other, beside the released app.
+- Memory may be spent where it is shown to buy time (56 said so of the pictures already): what the other device has, sealed changes ready to go, larger windows. Limits as
+  they are where the system sets them: the AutoFill extension and the watches. No more of the open vault, and for no longer, than the app holds today; all of it gone at a lock.

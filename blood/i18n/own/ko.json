@@ -107,6 +107,7 @@
   "Scan backup QR": "백업 QR 스캔",
   "Sender unknown": "보낸 사람 알 수 없음",
   "Sent, waiting for the owner": "보냄, 소유자 대기 중",
+  "Sent. Not confirmed yet": "보냈습니다. 아직 확인되지 않았습니다",
   "Set Up Codes In": "코드 설정 위치",
   "Set up this device": "이 기기 설정",
   "Show QR code": "QR 코드 보기",
@@ -158,12 +159,14 @@
   "Use the picture each time you open the vault": "보관함을 열 때마다 이 이미지를 사용합니다",
   "Vault unavailable. Check storage and try again.": "보관함을 사용할 수 없습니다. 저장 공간을 확인한 후 다시 시도하세요.",
   "Violet": "보라색",
+  "Vulti checks again when both devices are open.": "두 기기가 모두 열려 있으면 Vulti가 다시 확인합니다.",
   "Vulti could not read its storage. Unlock this device and open Vulti again.": "Vulti가 저장 공간을 읽을 수 없었습니다. 이 기기의 잠금을 해제하고 Vulti를 다시 여세요.",
   "Waiting for this device's disk to finish saving…": "이 기기의 디스크가 저장을 마칠 때까지 기다리는 중…",
   "Waiting for your third device": "세 번째 기기를 기다리는 중",
   "Websites": "웹 사이트",
   "Welcome to Vulti": "Vulti에 오신 것을 환영합니다",
   "What Vulti kept on this device is not here": "Vulti가 이 기기에 보관하던 데이터가 여기에 없습니다",
+  "What you saved for them, not taken and gone from here: {0}": "상대방을 위해 저장했으나 받아들여지지 않고 여기에서 사라진 항목: {0}",
   "Without one of them this vault cannot be opened again.": "둘 중 하나라도 없으면 이 보관함을 다시 열 수 없습니다.",
   "Without this picture nobody can open this vault, not even on this device.": "이 이미지가 없으면 이 기기에서도 아무도 이 보관함을 열 수 없습니다.",
   "You sign in to {0} with Face ID, no password.": "암호 없이 Face ID로 {0}에 로그인합니다.",
@@ -176,5 +179,14 @@
   "the picture no longer opens this vault's backups: make a new key": "이미지로 이 보관함의 백업을 더 이상 열 수 없습니다. 새 키를 만드세요",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0}이(가) 더 이상 다운로드에 없어 {1}에서 Vulti가 중지되었습니다. 다시 넣은 다음 그 페이지에서 Vulti를 새로고침하세요.",
   "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0}이(가) 더 이상 다운로드에 없습니다. 여기서 브라우저를 선택하면 다시 넣을 수 있습니다.",
+  "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "other": "이 Mac에 저장한 암호 {0}개가 아직 동기화되지 않았습니다. 동기화하려면 다른 기기에서 Vulti를 여세요."
+  },
+  "{0} passwords saved on this computer haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "other": "이 컴퓨터에 저장한 암호 {0}개가 아직 동기화되지 않았습니다. 동기화하려면 다른 기기에서 Vulti를 여세요."
+  },
+  "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "other": "이 휴대전화에 저장한 암호 {0}개가 아직 동기화되지 않았습니다. 동기화하려면 다른 기기에서 Vulti를 여세요."
+  },
   "{0}'s saves waiting for review ({1})": "{0}의 저장, 검토 대기 중({1})"
 }

@@ -30,10 +30,8 @@ while [ $# -gt 0 ]; do case $1 in
     -o) out=$2; shift 2 ;;
     *) echo "build: what is $1?" >&2; exit 2 ;;
 esac; done
-# All results so far are of 0.0.22; the first Mac build uses the fork (vulti/all-0.0.23, reports/fork/build-macos.md), which calls itself 0.0.23
-# as stock does: only the hash tells them apart, so it is printed. VB_BLOOD=<version> for another.
-case "$(blood --version)" in "blood ${VB_BLOOD:-0.0.22}"[\ -]*|"blood ${VB_BLOOD:-0.0.23}"[\ -]*) echo "build: $(command -v blood), $(blood --version)" ;;
-    *) echo "build: needs blood 0.0.22 or 0.0.23, or VB_BLOOD=<its version>; this is $(blood --version)" >&2; exit 1 ;; esac
+# The compiler is release/pins'; VB_BLOOD=<version> for a trial with another, which is said.
+"$here/../../scripts/compiler.sh" build
 files="blob/blob blob/cryp xchacha/xchacha
     vaults/vaults vaults/text vaults/tables vaults/cryp vaults/base32"
 mkdir -p "$out"; out=$(cd "$out" && pwd)

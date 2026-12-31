@@ -18,7 +18,7 @@ pub struct Options {
     pub reads_map: bool = false,
     pub local: bool = true,
     pub tailcat: bool = true,
-    /// Iroh beside tailcat, if this build has it (`second.Second`): the device's own switch, "Use iroh as well as tailcat".
+    /// Iroh beside tailcat, if this build has it (`second.Second`).
     pub iroh: bool = false,
     /// SECRET: what `iroh_key` gave last. Empty: a new one is made.
     pub iroh_key: str = "",
@@ -163,6 +163,8 @@ struct Session {
     seen: bool,
     doubt: u64,
     lost: bool,
+    /// `room` said no: the bell rings when there is.
+    full: bool = false,
 }
 
 linear struct Probe { id: u64, pipe: road.pipe.Pipe }
@@ -377,6 +379,15 @@ pub fn Road.send(r: Road, sid: str, host: bool, n: u64, frame: [u8]) -> bool nee
         if host || n != 0 || s.sessions[i].over || s.sessions[i].hello.len() > 0 || frame.len() > road.pipe.MAX_FRAME { return false }
         s.sessions[i].hello = frame.to_vec()
         s.rouse()
+        true
+    })
+}
+
+/// Whether more may be sent of what nobody waits for. False: too much waits for the connection as it is, and the bell rings when that is less.
+pub fn Road.room(r: Road, sid: str, host: bool) -> bool {
+    r.all.with_mutex({ mut s =>
+        let .Some(i) = place_of(s, sid, host) else { return true }
+        for h in s.held { if h.id == s.sessions[i].id && h.pipe.queued() >= road.way.FULL { s.sessions[i].full = true; return false } }
         true
     })
 }
@@ -1040,6 +1051,7 @@ fn turn(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
             let had = x.got.len()
             // What the caller does not take is left with the sender.
             h.pipe.step(mut x.got, MOST_GOT)
+            if x.full && h.pipe.queued() < road.way.LOW { x.full = false; s.news = true }
             if h.pipe.over {
                 if !x.over { s.news = true }
                 x.over = true
