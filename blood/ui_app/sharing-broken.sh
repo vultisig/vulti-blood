@@ -305,7 +305,7 @@ last session: the box is not written again~app/core/places.blood~/^pub const AMO
 last session: the list of taken saves is the newest~app/core/inbox.blood~s/^    app.stored.level()$//~leave the files beside the slots alike
 last session: an unlock writes the main vault's file anew~app/core/places.blood~s/app.device.Disk.read(name) == .Some(bytes.to_vec()) || put/put/~leave the files beside the slots alike
 last session: a refused save counts as told~app/core/session.blood~s/^fn Open.untold(mut o: Open) .*/fn Open.untold(mut _o: Open) { }/~takes nothing from the decoy
-last session: the roster keeps its own time~app/core/places.blood~s/, "main.roster.json", "main.done.json", "main.alone.bin"\]$/, "main\/done.json", "main\/done.json", "main\/alone.bin"]/~have one time
+last session: the roster keeps its own time~app/core/places.blood~s/"main.roster.json", "main.done.json", "main.alone.bin", "passkeys.json"/"main\/done.json", "main\/done.json", "main\/alone.bin", "passkeys.json"/~have one time
 soon: a name that was left stops it~app/core/device.blood~s/if code != std.os.EEXIST { fail/if true { fail/~a file that lies elsewhere too
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi

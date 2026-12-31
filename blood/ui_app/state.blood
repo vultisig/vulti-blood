@@ -505,6 +505,8 @@ pub struct App {
     wave: Wave = Wave {}
     orbit: Orbit = Orbit {}
     frontmost: bool = true
+    /// Somebody can see the window (`App.sighted`), whether or not it is in front.
+    sight: bool = true
     still: bool = false
     /// The window is to ask how long nobody has touched anything.
     look_idle: bool = false
@@ -1122,8 +1124,8 @@ const SECRET_FOR: u64 = 60000
 pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     // What nobody did does not count as being there.
     if !(msg is .Now { .. } || msg is .Tick || msg is .LookIdle || msg is .Rang || msg is .Size { .. } || msg is .CopiedOver { .. } || msg is .Sys { .. }) { s.touched_at = s.now }
-    // Work (including Inbox and Lock) reports its new screen through Now.
-    let before = if msg is .Now { .. } { s.wave.last } else { s.focus_scene() }
+    // Work (including Inbox and Lock) changes the page by itself, and whatever message comes next is the first to see it.
+    let before = if s.wave.known { s.wave.last } else { s.focus_scene() }
     let action = orbit_action(msg)
     let dismiss = orbit_dismiss(msg)
     if msg is .Lock && s.open.there() { s.wave.lock_requested = true }
@@ -1553,6 +1555,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             // A deactivated window can return after a time zone or locale
             // change. Ordinary resizes must keep the cached labels.
             if info.focused && !s.frontmost && s.words.book != 0 && s.words.os.desktop() { s.refresh_dates() }
+            // Back from the system's settings, on a computer: a phone is told so by its own host (`shown_again`).
+            if info.focused && !s.frontmost && !s.words.os.phone() { app.system.look_at_switches(mut s) }
             s.frontmost = info.focused
             if info.w < 1.0 || info.h < 1.0 { return }
             let below = s.bottom_search()

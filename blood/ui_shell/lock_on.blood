@@ -43,6 +43,7 @@ extern service Notes {
     @c_symbol("ui_shell_on_account") priv fn account_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>
     @c_symbol("ui_shell_on_screen") priv fn screen_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>
     @c_symbol("ui_shell_on_front") priv fn front_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>
+    @c_symbol("ui_shell_on_sight") priv fn sight_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>
     @c_symbol("ui_shell_on_power") priv fn power_fn() -> std.ffi.CFn<fn(u64, u32, u32, i64) -> ()>
 }
 
@@ -91,6 +92,19 @@ pub fn on_screen(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _note: u64) { provid
 @c_fn("ui_shell_on_front")
 pub fn on_front(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _note: u64) { provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime, ui_shell.wait.Dispatch, std.os.Libc } { came(ui_shell.show.word_of(this), .Front, 0) } } }
 
+/// A window came in sight or went out of it. That is no event of the vault's: the bell alone, and the window's next turn asks `ui_shell.app.hidden`.
+@target(os: "macos")
+@c_fn("ui_shell_on_sight")
+pub fn on_sight(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _note: u64) {
+    provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime, ui_shell.wait.Dispatch, std.os.Libc } {
+        let box = ui_shell.show.word_of(this)
+        let .Some(h) = taken(box) else { return }
+        let bell = h.bell
+        let _ = std.hot.try_box_put<Heard>(box, move h)
+        bell.ring()
+    } }
+}
+
 /// On a queue of its own, for macOS waits and the main thread may be busy. It first asks whether it may sleep for want of use, which
 /// is answered at once: another program can still say no, and then nothing has happened.
 @target(os: "macos")
@@ -113,8 +127,9 @@ pub fn watch(bell: ui_shell.bell.Bell) -> Option<Watch> needs { Notes, Io, ui_sh
     let .Some(account) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>(Notes.account_fn()) else { return .None }
     let .Some(screen) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>(Notes.screen_fn()) else { return .None }
     let .Some(front) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>(Notes.front_fn()) else { return .None }
+    let .Some(sight) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>(Notes.sight_fn()) else { return .None }
     let box = std.hot.box_new_shared<Heard>(Heard { events: [], given: 0, root: 0, bell })
-    let made = ui_shell.show.helper(Notes.object_class(), "VultiBloodLockWatch", c"VultiBloodLockWatch", [(c"accountLeft:", account, "v@:@"), (c"screenLocked:", screen, "v@:@"), (c"cameToFront:", front, "v@:@")], box)
+    let made = ui_shell.show.helper(Notes.object_class(), "VultiBloodLockWatch", c"VultiBloodLockWatch", [(c"accountLeft:", account, "v@:@"), (c"screenLocked:", screen, "v@:@"), (c"cameToFront:", front, "v@:@"), (c"sightChanged:", sight, "v@:@")], box)
     let .Some(o) = move made else { let _ = std.hot.try_box_into_inner<Heard>(box); return .None }
     let port: u64 = 0
     let notifier: u32 = 0
@@ -152,6 +167,7 @@ fn attach(o: ui_shell.cf.Ref) -> bool needs { Notes, ui_shell.cf.Sys, objc.Runti
     defer screen.drop()
     Notes.observe(far, o, objc.Runtime.sel_register(c"screenLocked:"), screen.lend(), .None)
     Notes.observe(near, o, objc.Runtime.sel_register(c"cameToFront:"), ui_shell.cf.constant(c"NSApplicationDidBecomeActiveNotification")?, .None)
+    Notes.observe(near, o, objc.Runtime.sel_register(c"sightChanged:"), ui_shell.cf.constant(c"NSApplicationDidChangeOcclusionStateNotification")?, .None)
     true
 }
 
