@@ -363,7 +363,7 @@ test "Linux and Windows ask for a PDF page inline and exports only on request" {
     }
 }
 
-test "a desktop file enlarges only its displayed image and releases it on lock" {
+test "a file opens whole in the window, lets go of what it was drawn from when it closes, and of all of it on lock" {
     let b = app.items_tests.bench()?
     defer b.end()
     provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
@@ -377,39 +377,30 @@ test "a desktop file enlarges only its displayed image and releases it on lock" 
         w.send(.Items { msg: .Go })
         g.turn(mut w)
         assert asked() == "pixels 840;" && g.held.len() == 1
-        let .Some(i) = w.s.page_entry() else { assert false; return }
-        let id = w.s.open.contents.entries[i].id.clone()
-        let p = w.s.items.pictures.have[0].clone()
-        for os in [app.os.Os.Linux, .Windows] {
+        for os in [app.os.Os.Linux, .Windows, .Android] {
             w.s.words.os = os
-            app.enlarge_file(mut w.s, "other", p.id, p.key)
-            app.enlarge_file(mut w.s, id, ui.ImageId.none(), p.key)
-            app.enlarge_file(mut w.s, id, p.id, "peek/other")
-            assert w.s.sheet == .None
             assert w.press("Preview of sample") == ""
             g.turn(mut w)
+            assert asked() == "pixels 2048;" && g.held.len() == 2 && w.s.sheet == (app.Sheet.Items { sheet: .FilePreview })
             let t = seen(mut w)
-            assert t.contains("AXImage Photo") && t.contains("AXButton Done")
-            assert !t.contains("Next photo") && !t.contains("Previous photo")
+            assert t.contains("AXImage sample.png") && t.contains("AXButton Done")
+            assert !t.contains("AXButton Next") && !t.contains("AXButton Back")
             for ch in [102u32, 44u32] {
+                if !os.desktop() { break }
                 w.scene.input_with(mut w.s, .Key { key: .Char { ch }, mods: ui.Mods { cmd: true } }, app.draw, app.walk.on)
-                assert w.s.displayed_file(id, p.id, p.key).is_some() && !w.s.finding
                 w.send(if ch == 102 { .Find } else { .Settings })
-                assert w.s.sheet is .Items { sheet: .Gallery { .. } }
-                assert w.s.displayed_file(id, p.id, p.key).is_some() && !w.s.finding
+                assert w.s.sheet == (app.Sheet.Items { sheet: .FilePreview }) && !w.s.finding
             }
-            w.send(.Items { msg: .Step { forth: true } })
-            assert w.s.gallery().is_empty() && w.s.displayed_file(id, p.id, p.key).is_some()
             assert !w.s.items.looking && app.device.Disk.names("looks").is_empty()
-            assert asked() == "" && g.held.len() == 1
             assert w.press("Done") == "" && w.s.sheet == .None
+            g.turn(mut w)
+            assert g.held.len() == 1
         }
         assert w.press("Preview of sample") == ""
+        g.turn(mut w)
         w.s.close()
         g.turn(mut w)
-        assert g.held.is_empty() && w.s.items.pictures.have.is_empty()
-        app.enlarge_file(mut w.s, id, p.id, p.key)
-        assert w.s.sheet == .None
+        assert g.held.is_empty() && w.s.items.pictures.have.is_empty() && w.s.items.preview.key.is_empty()
     }
 }
 

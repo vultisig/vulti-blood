@@ -60,6 +60,7 @@
   "In the original vault, choose Add device, then Scan backup QR.": "En la bóveda original, elige Añadir dispositivo y luego Escanear QR de la copia.",
   "It lies in the folder “{0}”, where another version of Vulti kept it. Nothing was changed. Put that version back to open it.": "Está en la carpeta «{0}», donde la guardaba otra versión de Vulti. No se cambió nada. Vuelve a poner esa versión para abrirla.",
   "It offers to save a new login.": "Ofrece guardar un inicio de sesión nuevo.",
+  "It was sent, but the owner has not shown it since. Remove it, and this device no longer has it.": "Se envió, pero el propietario no lo ha mostrado desde entonces. Si lo eliminas, este dispositivo dejará de tenerlo.",
   "Keep newer changes in this vault.": "Se conservan los cambios más recientes de esta bóveda.",
   "Keep this vault separate.": "Mantén esta bóveda aparte.",
   "Keep two vaults on this device. Each has its own code, decoy and Inbox.": "Ten dos bóvedas en este dispositivo. Cada una tiene su propio código, señuelo y Bandeja de entrada.",
@@ -71,7 +72,9 @@
   "Making a new key": "Creando una llave nueva",
   "Neither its files nor its keys are where this version looks for them. Nothing was changed. If you had a vault on this device, put the version before back: it may still open it.": "Ni sus archivos ni sus claves están donde esta versión los busca. No se cambió nada. Si tenías una bóveda en este dispositivo, vuelve a poner la versión anterior: quizá aún pueda abrirla.",
   "New key checked": "Llave nueva comprobada",
+  "New password, saved {0}": "Contraseña nueva, guardada: {0}",
   "No code came. Open Vulti on your other device, then try again.": "No llegó ningún código. Abre Vulti en tu otro dispositivo e inténtalo de nuevo.",
+  "Not taken in for 30 days. Keep it here?": "No se ha aceptado en 30 días. ¿Conservarlo aquí?",
   "Off. Tap to turn it on in Settings.": "Desactivado. Toca para activarlo en Ajustes.",
   "On a login page, click it or press ⌘⇧L.": "En una página de inicio de sesión, haz clic en él o pulsa ⌘⇧L.",
   "On {0}, click Load Temporary Add-on.": "En {0}, haz clic en Cargar complemento temporal.",
@@ -83,6 +86,7 @@
   "Pairing replaces the original vault’s emergency key.": "El emparejamiento sustituye la llave de emergencia de la bóveda original.",
   "Passkeys": "Llaves de acceso",
   "Passkeys, passwords and codes": "Llaves de acceso, contraseñas y códigos",
+  "Password changed {0}": "Contraseña cambiada: {0}",
   "Pick a colour for this vault": "Elige un color para esta bóveda",
   "Pin {0}.": "Fija {0}.",
   "Preparing to pair": "Preparando el emparejamiento",
@@ -101,6 +105,8 @@
   "Save a backup…": "Guardar una copia de seguridad…",
   "Save a second copy": "Guardar una segunda copia",
   "Scan backup QR": "Escanear QR de la copia",
+  "Sender unknown": "Remitente desconocido",
+  "Sent, waiting for the owner": "Enviado, esperando al propietario",
   "Set Up Codes In": "Configurar códigos en",
   "Set up this device": "Configura este dispositivo",
   "Show QR code": "Mostrar código QR",
@@ -169,5 +175,6 @@
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "Tu bóveda está ahora en dos dispositivos y tu imagen anterior ya no la abre. Elimina las copias de seguridad anteriores.",
   "the picture no longer opens this vault's backups: make a new key": "Tu imagen ya no abre las copias de seguridad de esta bóveda: crea una llave nueva",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0} ya no está en Descargas, así que Vulti ha dejado de funcionar en {1}. Vuelve a ponerla y recarga Vulti en esa página.",
-  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} ya no está en Descargas. Elige aquí tu navegador para volver a ponerla."
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} ya no está en Descargas. Elige aquí tu navegador para volver a ponerla.",
+  "{0}'s saves waiting for review ({1})": "Guardado por {0}, pendiente de revisión ({1})"
 }

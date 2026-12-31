@@ -1,12 +1,12 @@
 namespace app
 
-struct SheetTargets { width: f32, dark: bool, enabled: bool }
+struct SheetTargets { s: App, dark: bool, enabled: bool }
 
-fn draw_sheet_targets(s: SheetTargets, mut v: ui.View<Msg>) {
-    let c = app.look.ink(s.dark)
+fn draw_sheet_targets(k: SheetTargets, mut v: ui.View<Msg>) {
+    let c = app.look.ink(k.dark)
     v.col("test", ui.Box.fill()) { mut v =>
         sheet_end(mut v, c) { mut v =>
-            ios_sheet_pair(mut v, s.width, "Cancel", "Änderungen an diesem Eintrag speichern", s.enabled, c, .Up)
+            sheet_buttons(k.s, mut v, "Änderungen an diesem Eintrag speichern", k.enabled, c, .Up)
         }
     }
 }
@@ -15,9 +15,12 @@ test "iOS sheet actions stay inside the footer with long translations and disabl
     for width in [200.0f32, 320.0, 390.0, 470.0] {
         for dark in [false, true] {
             for enabled in [true, false] {
+                let s = App.new(app.words.Words.english())
+                s.words.os = .Ios
+                s.w = width
                 let scene = ui.Scene.open<Msg>(64, width, SHEET_END)
                 let sh = ui.FakeShell {}
-                let _ = scene.step_with(SheetTargets { width, dark, enabled }, mut sh, ui.OutlineText {}, draw_sheet_targets)
+                let _ = scene.step_with(SheetTargets { s, dark, enabled }, mut sh, ui.OutlineText {}, draw_sheet_targets)
                 let end = ui.key("test").child("end")
                 let left = end.child("cancel")
                 let right = end.child("go")
@@ -51,4 +54,22 @@ test "iOS sheet actions stay inside the footer with long translations and disabl
             }
         }
     }
+}
+
+test "a phone's two sheet buttons share the footer at every width and text size, and keep a finger's height" {
+    for wide in [144.0f32, 176.0, 220.0, 280.0, 360.0, 520.0] {
+        for want in [12.0f32, 35.0, 100.0, 380.0] {
+            for other in [22.0f32, 310.0] {
+                let (a, b) = sheet_two(wide, want, other)
+                assert a >= 48.0 && b >= 48.0 && a + b + 48.0 <= wide
+                assert sheet_one(wide, want) >= 48.0 && sheet_one(wide, want) <= wide - 40.0
+            }
+        }
+    }
+    for pt in [10.0f32, 15.0, 30.0, 35.0] {
+        let (_, _, high) = sheet_letters(false, pt)
+        assert high >= 48.0 && high <= 60.0 && high >= app.look.line_of(pt)
+    }
+    let (_, _, high) = sheet_letters(true, 30.0)
+    assert high == 44.0
 }

@@ -262,6 +262,15 @@ pub fn Model.asked_at(m: Model, now: u64) -> u64 {
     for x in m.made { if now < x.at + BACK_FOR { at = std.num.max(at, x.at) } }
     at
 }
+/// Since when a session has to have said something, or it is doubted; 0: none is. What was asked here is owed a word at once. An answer given here is owed none, and
+/// the ask had just come: it goes by any session that has not missed its `ping` too, as one with nobody at its other end has after so long.
+pub fn Model.owed_since(m: Model, now: u64) -> u64 {
+    let at: u64 = 0
+    for x in m.sent { if x.on(now) && now < x.since + BACK_WAIT && !x.answered { at = std.num.max(at, x.since) } }
+    for x in m.made { if now < x.at + BACK_FOR { at = std.num.max(at, x.at - std.num.min(x.at, app.PING_AFTER + PING_LATE)) } }
+    at
+}
+const PING_LATE: u64 = 5
 /// Whether a device should be looked for because of it: a half that nobody has answered, or an answer that is still good.
 pub fn Model.has_waiting(m: Model, now: u64) -> bool {
     for x in m.sent { if x.on(now) { return true } }

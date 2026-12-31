@@ -1618,6 +1618,24 @@ another program in front; they stand when it is minimised, covered whole, on ano
 there and back: Help, Scan, Add, Unlock, an unlock through another device, a lock by itself. (3) Activity Monitor: processor and energy with the home page seen for two
 minutes, and minimised for two minutes; the memory of both. Numbers, please: the owner is told what it costs.
 
+**175. 4434 IN PLACE OF 4433, IF NONE OF 4430 TO 4433 IS INSTALLED YET (2026-12-31 14:33 UTC): main `7fd06ccdd4f0aa4210edd40486739efd00f28778`, fast gate 960 of 960; slow gate still
+runs.** 172 to 174 hold word for word with this commit. New to look at: the asks and shares have ONE button, "Share" (decision 91): ask from the extension for a login and for
+a code, press Share on the other device; what the asker then sees, and in how many seconds. Known and mended in 4435, which follows today: every second ask takes some 0.7 s
+longer. If the owner is about to install, install 4434 now; do not wait for 4435.
+
+**176. 4435 IN PLACE OF 4434, WHICHEVER IS ON THE MAC (2026-12-31 15:40 UTC): main `6a7a7c4a94bc6cf2e0b112514670d07d927f1d64`, fast gate 980 of 980; slow gate runs on 4436.**
+This one is worth installing over 4430 to 4434: two devices opened together link in seconds (before, over a minute now and then), and no ask drops the link any more. 172
+to 175 hold word for word with this commit. New to look at: (1) ten times: lock both, open both, seconds until linked. (2) ten asks from the extension over the relay,
+seconds from ask to shown, and from Share to seen. (3) `blood/ui_app/compare.sh VULTI_UI NEW 5 "1000 10000"` with a release build and nothing else running. Known: a share's
+page may stay "Sending" now and then (2 in 25); its mend comes in 4437. The iPhone's log (iOS queue 64 and the ask of 10:06 UTC) is read before anything is installed there.
+**READ FIRST (2026-12-31 15:57 UTC): 4436, main `b7af1c731076fc04cfacdfae297b89f819e94c04`, fast gate 981 of 981, takes the place of 4435 in this item, if 4435 is not installed yet. If it is, leave it. All else in the item holds.**
+
+**177. THE PIXEL: WHAT AN UNLOCK WITH MANY LOGINS TAKES IN THE CORE (2026-12-31, core session). One command, no app, nothing installed.** Branch `vulti-wip/phone-unlock`, commit
+`f49551fca4c40f9ff9040e031f963c16abfb93dc`, in a worktree of its own; Blood as for the Android library, `ANDROID_NDK_HOME` set, the Pixel on adb, awake, cool, nothing else running on it:
+`mac/differential/unlock.sh phone`. It builds the core for arm64 (some minutes), puts one program into `/data/local/tmp/vb-unlock`, makes test vaults of 1,000 and 10,000 made-up
+logins there, opens them with 1, 2, 4, 6, all but one and all threads, and takes its folder away again. If `adb` or `taskset` says no, write what it said. Then the same on
+this Mac: `mac/differential/unlock.sh here`. Please put both outputs whole, with the phone's and the Mac's model, into `reports/handoff/mac/unlock-many.md`.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.

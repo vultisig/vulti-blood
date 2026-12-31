@@ -34,7 +34,7 @@ files: the question names no file~app/screens/entry.blood~s/ else if e.file is .
 files: what was read stays after Back~app/state.blood~s/{ leave_file(mut s); s.reveal/{ s.reveal/~files: added from the panel
 files: the folder is forgotten~app/screens/files.blood~s/ else if s.items.files { s.items.folder.clone() }//~files: added from the panel
 files: a refused save loses the file~app/screens/files.blood~s/if s.waits_for_file() { s.items.draft = move d } else { d.zeroize() }/d.zeroize()/~files: a full disk
-files: Export twice at once~app/screens/files.blood~s/here \&\& !s.items.busy/here/~files: Export writes
+files: Export twice at once~app/screens/files.blood~s/here \&\& live \&\& !s.items.busy/here \&\& live/~files: Export writes
 files: a refused Export stays busy~app/groups/items.blood~s/.NotOut { fault } => { s.items.busy = false; /.NotOut { fault } => { /~files: Export writes
 files: here when it is not~app/core/blobs.blood~s/is_id(id) \&\& app.device.Disk.names("blobs").contains(id)/is_id(id)/~files: one that is not on
 files: the preview is as tall as its text~app/screens/files.blood~s/app.b.PEEK_LINES + 1)/99)/~files: the page and the form
@@ -172,7 +172,7 @@ items: a form does not say what it is for~app/screens/items.blood~s/s.words.with
 form: its boxes stand closer~app/screens/entry.blood~s/SHEET_END }, gap: 10.0/SHEET_END }, gap: 8.0/~a form: its boxes 10 apart
 form: a row is higher than the Mac's~app/screens/fields.blood~s/^const LINE: f32 = PLAIN_ROW$/const LINE: f32 = 38.0/~a form: its boxes 10 apart
 form: a field is not found where it lies~app/state.blood~s/.child(s.box_of(at)).child("s")/.child("main").child("s")/~every form of an item says what it is
-form: every field has a caret, or none~app/screens/fields.blood~s/^            .Focus => .*/            .Focus => .Pass/~every form of an item says what it is
+form: every field has a caret, or none~app/screens/fields.blood~s/^        .Focus => .*/        .Focus => ui.Reply.Pass/~every form of an item says what it is
 form: no Generate beside a password that cannot be edited~app/screens/fields.blood~/It takes the value.s place/{n;d}~a password that cannot be edited
 value rows: as high as before~app/screens/entry.blood~s/{ PLAIN_ROW } else { 37.5 }/{ PLAIN_ROW } else { 38.0 }/~rows with values, as on a Mac
 value rows: no line between the fields of a card~app/screens/items.blood~s/if !first { row_rule(mut v, .r-..f.key.., c) }//~rows with values, as on a Mac
@@ -232,8 +232,8 @@ keys: Ctrl with L does not lock~app/screens/entry.blood~s/(108, .Lock), //~Ctrl 
 paste: a Mac has Paste~app/core/os.blood~s/^pub fn Os.desktop(o: Os) -> bool { .* }$/pub fn Os.desktop(o: Os) -> bool { true }/~Paste on the Scan page
 paste: a picture on the clipboard is not looked at~app/screens/desktop.blood~s/^        .Photo { bytes } => look_at(mut s, move bytes),$//~Paste on the Scan page
 photo: a code that is held up closes the camera~app/screens/camera.blood~s/^        .Nothing | .Shot => ()$/        .Nothing => ()\n        .Shot => eye_close(mut s)/~Take Photo:
-photo: a Mac takes one~app/screens/desktop.blood~s/ || !s.words.os.desktop() || / || /~Take Photo:
-rest: the rings of the locked home turn for ever~app/screens/motion.blood~s/^fn Orbit.turns(o: Orbit) -> bool { .* }$/fn Orbit.turns(_: Orbit) -> bool { true }/~every screen fits the smallest window at every zoom, part 1
+photo: a Mac takes one~app/screens/desktop.blood~s/ || s.words.os == .Mac || / || /~Take Photo:
+rest: the rings of the locked home stand once they are steady~app/screens/motion.blood~s/else { .Steady }$/else { .None }/~the home moves with another program in front
 rest: the rings stand when the home is come back to~app/screens/motion.blood~/^fn App.shown_again/!{/s.orbit.left = SETTLE/d;}~screen motion: orbit
 home: the wide gaps in the smallest window~app/screens/way_in.blood~s/{ 550.0f32 } else { 715.0 }/{ 550.0f32 } else { 0.0 }/~a lost key is said over every screen
 a window smaller than any page is tried in~app/main.blood~s/^const LEAST_W: f32 = 460.0/const LEAST_W: f32 = 320.0/~no window gets smaller
@@ -270,3 +270,15 @@ readable: ten points again~app/screens/look.blood~/^pub const SMALL/s/12\.0/10.0
 codes: an answered ask goes out again~app/core/pieces.blood~s/        m.over(id)$//~three devices: an answered ask
 codes: one that answered is asked again~app/core/pieces.blood~s/ \&\& (to == 0 || x.any_ack || x.waiting.contains(to))//~until each other device has shown it
 codes: an ask that another device answered stays up~app/screens/split_codes.blood~s/^    ask_over(mut s, .*//~a second tap where Share
+held: Update stands out for what a member sent~app/screens/held.blood~s/if p.retire { "" } else { "Keep both" }/if p.retire { "" } else { "Update" }/~the owner's page: who sent it
+held: an unknown sender is taken for one's own~app/screens/held.blood~s/ || app.shares.sender(shares, app.shares.from(s.open), p.record) == .Own/ || !(app.shares.sender(shares, app.shares.from(s.open), p.record) is .Member { .. })/~the owner's page: who sent it
+held: the tray counts what has gone~app/screens/inbox.blood~s/let n = s.sharing.unsynced + s.sharing.news$/let n = s.sharing.unsynced + s.sharing.news + s.sharing.sent/~the member's side: what went
+held: a refused Remove is not told~app/groups/sharing.blood~s/if !good { s.error = s.t(s.said(app.stored.unwritten())) }/if !good { }/~the member's side: what went
+held: Remove does not ask~app/screens/inbox.blood~s/if keep { s.todo.push(.Sharing { work: .Sent { name: name.clone(), keep } }) } else {.*/s.todo.push(.Sharing { work: .Sent { name: name.clone(), keep } })/~the member's side: what went
+held: any save that is let in shares its login~app/core/share.blood~s/let none = app.shares.state_frame(mac.sharing.State {})/let none = app.shares.state_frame(app.shares.state(s.open))/~shares a login that is new with them, and no other
+held: what cannot be read is taken for gone~app/core/member.blood~s/let .Some(kept) = app.device.Disk.checked_read("$DIR\/inbox\/$n.mine") else { continue }/let kept = app.device.Disk.read("$DIR\/inbox\/$n.mine")/~not taken for gone
+held: the same saves are taken over again~app/core/accounts.blood~s/ || done < gone.len() { return n }/ || n > 64 { return n }/~is taken to the owner's inbox once
+held: one goes though its place here cannot be told~app/core/member.blood~/\.mine").is_none() { continue }$/d~is taken to the owner's inbox once
+a save that waits, discarded: the other open device is told of it only with the next change~app/core/session.blood~s/return 2 \* now - n/return now/~a save that waits, settled on one of two
+log: how many there are is not asked again~app/core/session.blood~s/if now == was { return/if now >= was { return/~is asked while many records come in
+log: the last count is said where none stood still~app/core/session.blood~s/^    first$/    was/~ends with a number that is too low

@@ -67,7 +67,7 @@ pub struct Contents {
     share_status: Vec<mac.sharing.Status> = []
     /// The core's list of these entries.
     list: u64 = 0
-    /// How many records the log knew when it was read into this (`log_size`).
+    /// How far the log had come when it was read into this (`log_size`).
     log_of: u64 = 0
 }
 
@@ -189,6 +189,8 @@ pub struct Open {
     /// What the decoy's activity was last kept for, and whether the box of locked events was told the same.
     activity_for: str = ""
     box_told: bool = false
+    /// The records whose sender was noted, and the version of `contents` then (`app.shares.note_from`): a reading may not have seen them yet.
+    noted: Vec<(str, u64)> = []
     /// Room for what the vault holds, by the last reading: too small a one is zeroed, wiped and asked for again four times as large.
     room: u64 = 65536
 }
@@ -226,9 +228,27 @@ fn sealed(unlocked: u64, v: u64, e: vault.entry.Entry) -> Vec<u8> needs { key_sh
 
 pub fn add(log: u64, record: [u8]) fails { app.call.Fault } { let _ = app.call.flag(|mut out| mac.log.vb_mac_vault_log_add(log, record, mut out))? }
 
-/// How many records a log knows, those retired too: it only grows (`VaultLog.version`).
+/// How far a log has come: a live record counts one and a retired one two, so that whatever changes it makes this greater. `VaultLog.version` counts both as one:
+/// "Discard" of a save that waits only retires its record, and nobody was told of that.
+/// Another thread may put records in between two questions: `steady`.
 pub fn log_size(log: u64) -> u64 fails { app.call.Fault } {
-    let b = app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_version(log, mut out))?
+    steady(|| number(app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_version(log, mut out))?)?, || number(app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_count(log, mut out))?)?)?
+}
+/// How many there are is asked before and after how many live, until both say the same. Where they never do, all are taken for live, as many as there were at
+/// first: that is less than what the log has come to by then, so whoever compares it looks once more, and misses nothing.
+pub fn steady(all: || -> u64 fails E, live: || -> u64 fails E) -> u64 fails E {
+    let first = all()?
+    let was = first
+    for _ in 0..TRIES {
+        let n = live()?
+        let now = all()?
+        if now == was { return 2 * now - n }
+        was = now
+    }
+    first
+}
+const TRIES: u64 = 100
+fn number(b: std.bytes.Bytes) -> u64 fails { app.call.Fault } {
     if b.len() < 8 { fail app.call.Fault { tag: app.call.BROKEN, why: "log" } }
     std.bytes.load_u64_le(b, b.len() - 8)
 }
@@ -243,6 +263,48 @@ pub fn Open.reconcile(mut o: Open, now: u64) needs { std.tasks.Tasks, app.device
     o.behind = failed.is_some()
     o.write(.None, now)?
     if failed is .Some(e) { fail e }
+}
+
+/// Whether `save`, put into `log` (its bytes), would only wait there for the person: every entry stays as it is, and the save is among those that wait.
+/// Tried on a copy. A reading depends on the log and the time alone, and a log only grows: where one reading leaves the copy as it was but for this record,
+/// each later one says the same. Some: the bytes of the log with it. None: the vault would take something of it by itself, or has nothing to ask.
+/// It speaks of now. If the person sets that very password by hand later, a label that came with it is all that is left of the save, and is taken without a question.
+pub fn Open.only_waits(o: Open, log: [u8], save: [u8], now: u64) -> Option<Vec<u8>> needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+    let copy = app.call.made(|mut out| mac.log.vb_mac_vault_log_from_bytes(log, mut out))?
+    defer app.call.end(copy)
+    // What the log has left for the next reading is not the save's doing: read until it stands still.
+    let entries = std.bytes.Bytes.new()
+    defer entries.zeroize()
+    let waiting: Vec<str> = []
+    for _ in 0..STILL_AFTER {
+        let was = log_size(copy)?
+        let (e, w) = o.looked(copy, now)?
+        entries.zeroize()
+        entries = move e
+        waiting = w
+        if log_size(copy)? == was { break }
+    }
+    let was = log_size(copy)?
+    add(copy, save)?
+    waiting.push(app.beside.record_id(save))
+    waiting.sort()
+    let (after, waits) = o.looked(copy, now)?
+    defer after.zeroize()
+    if log_size(copy)? != was + 1 || after.view_of() != entries.view_of() || waits != waiting { return .None }
+    .Some(app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(copy, mut out))?)
+}
+const STILL_AFTER: u64 = 3
+/// What a log says, for `only_waits`: the frame of its entries (SECRET), and the records that wait, sorted.
+fn Open.looked(o: Open, log: u64, now: u64) -> (std.bytes.Bytes, Vec<str>) needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+    let c = Contents {}
+    defer c.wipe()
+    let b = app.call.checked(65536, |mut out| mac.reconcile.vb_mac_unlocked_vault_reconcile(o.unlocked, o.stored.vault, log, now, mut out))?
+    defer b.zeroize()
+    if read_contents(b.view_of()[1..], mut c).is_none() { fail app.call.Fault { tag: app.call.BROKEN, why: "contents" } }
+    let waits: Vec<str> = []
+    for p in c.pending { waits.push(p.record.clone()) }
+    waits.sort()
+    (app.shares.entries_frame(c.entries), waits)
 }
 
 /// The same, and the decoy vault with it (`keep_decoy`): each is read and settled first, and then both are written in ONE round over the slots. What
@@ -273,8 +335,7 @@ pub fn Open.keep(mut o: Open, now: u64) needs { std.tasks.Tasks, app.device.Disk
 /// To the disk, with the decoy's slot if that changed, and what follows a write.
 fn Open.write(mut o: Open, move decoy: Option<app.stored.Sealed>, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     // First what lies beside the slots, so that the round is the last that writes: it says of no file that it is newer than another.
-    app.beside.note_seen(o.stored, now)
-    if app.beside.is_main(o.stored) { app.beside.note_have(o.contents, now) }
+    app.beside.note_seen(o.stored, now, if o.stored.decoy { .None } else { .Some(app.beside.have(o.contents, now)) })
     let own = try { o.stored.saved_with(move decoy)? } catch { e => {
         // Nobody knows what is there now.
         o.stored.on_disk = .None

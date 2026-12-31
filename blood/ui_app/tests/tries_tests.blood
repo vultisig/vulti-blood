@@ -155,6 +155,30 @@ test "a first sync says how much has come: from whom, a bar and a count over the
     } catch { e => why(e) } }
 }
 
+test "a try that failed as this device was opened is still going on for as long as the next is a matter of seconds; then it says what it was" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, true)?
+        for d in ["Mac A", "Phone B"] { app.auto_tests.at(t, d, "tc$d") }
+        t.open()
+        lay(t, "tried.Mac A.2", "")
+        lay(t, "soon.Mac A.2", "yes")
+        // A session that it got through to, and that ends at its first word.
+        lay(t, "met.Mac A", "one guest 2\n")
+        lay(t, app.link.at("one", true, 0), "{\"t\":\"hello\"}")
+        t.rounds(2)
+        assert t.a.w.press("Inbox") == ""
+        t.a.turn(t.wire)
+        let x = t.a.seen()
+        assert all(t.a) == "2 Failed, "
+        assert x.contains("Phone B, Connecting") && !x.contains("Failed") && !x.contains("Tries again every minute.")
+        std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| { let _ = f.take("soon.Mac A.2") })
+        t.rounds(1)
+        let y = t.a.seen()
+        assert y.contains("Phone B, Failed, ") && has(y, "AXStaticText Tries again every minute.")
+        t.end()
+    } catch { e => why(e) } }
+}
+
 fn word(wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, id: str) -> Option<str> { std.sync.Shared.with_mutex<app.device.Files, Option<str>>(wire, |mut f: app.device.Files| -> Option<str> { if f.take(id) is .Some(x) { .Some(std.text.from_utf8_lossy(x)) } else { .None } }) }
 
 test "the way is told that it may use the local network once the person has a use for it, and not before" {
