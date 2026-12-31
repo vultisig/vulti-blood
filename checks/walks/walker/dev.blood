@@ -111,6 +111,12 @@ pub fn Dev.unread_gone(d: Dev) -> (Vec<str>, Option<str>) {
     let had = std.sync.Shared.with_mutex<Trouble, Vec<(str, u64)>>(d.t, |mut t: Trouble| -> Vec<(str, u64)> { std.mem.replace(mut t.had, []) })
     for h in had {
         let now = std.sync.Shared.with_mutex<app.device.Files, u64>(d.files, |mut f: app.device.Files| -> u64 { if f.get(h.0) is .Some(b) { b.len() + 1 } else { 0 } })
+        // A login saved for the owner goes by two ways at once, and one may fail to read it while the other has sent it: then its mark is there (`.sent`), or
+        // the owner's package has come with it, and its copy is gone too.
+        if now == 0 && h.0.starts_with("main/member/inbox/") && h.0.ends_with(".bin") {
+            let at = h.0[0..h.0.len() - 4].clone()
+            if std.sync.Shared.with_mutex<app.device.Files, bool>(d.files, |mut f: app.device.Files| -> bool { f.get("$at.sent").is_some() || f.get("$at.mine").is_none() }) { continue }
+        }
         if now == 0 { wrong = .Some("${h.0} could not be read, and is gone") } else if 2 * now < h.1 && !h.0.starts_with("slots/") { wrong = .Some("${h.0} could not be read, and has ${now - 1} bytes of ${h.1 - 1}") }
     }
     (names, wrong)
