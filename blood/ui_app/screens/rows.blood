@@ -28,8 +28,7 @@ fn press_row(mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.look.Ink, 
 @inline
 fn press_apart(mut v: ui.View<Msg>, key: str, said: str, h: f32, gap: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> ()) {
     v.stack(key, ui.Box { h: .Fixed { pt: h } }) { mut v =>
-        let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(app.look.row_press(c)) })
-        v.button_box("do", said, .Fill, .Fill, st, move msg)
+        app.look.press(mut v, "do", said, app.look.row_ground(c), move msg)
         v.row("face", ui.Box { h: .Fill, gap: gap, align: .Center }) { mut v => body(mut v) }
     }
 }
@@ -70,8 +69,7 @@ fn login_row(s: App, mut v: ui.View<Msg>, i: u64, line: str, c: app.look.Ink, h:
     // What does not fit on its line goes on under it, and the row is higher.
     if h < app.ROW && v.measure_text(under, app.look.font(app.look.SMALL, ui.FACE_REGULAR)) > room {
         v.stack("open", ui.Box { min_h: h }) { mut v =>
-            let clear = ui.Color.clear()
-            v.button_box("do", said, .Fill, .Fill, v.style(ui.Style { radius: 6.0, bg: .Some(clear), color: .Some(clear), hover_bg: .Some(clear), pressed_bg: .Some(app.look.row_press(c)) }), .Open { id: e.id.clone() })
+            app.look.press(mut v, "do", said, app.look.row_ground(c), .Open { id: e.id.clone() })
             v.row("face", ui.Box { gap: 10.0, align: .Center, pad: ui.Insets.xy(0.0, 4.0) }) { mut v =>
                 v.col("text", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
                     app.look.say(mut v, "one", app.look.fit(mut v, site, app.look.font(app.look.BODY, ui.FACE_REGULAR), room), app.look.BODY, ui.FACE_REGULAR, c.word)

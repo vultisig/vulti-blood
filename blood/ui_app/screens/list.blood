@@ -242,10 +242,9 @@ fn list_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 /// `Button` with `.press` and nothing of its own: its words, as large as they are.
 fn bare_button(s: App, mut v: ui.View<Msg>, key: str, en: str, pt: f32, c: app.look.Ink, move msg: Msg) {
-    let clear = ui.Color.clear()
     let t = s.t(en)
     v.stack(key, ui.Box.fixed(v.measure_text(t, app.look.font(pt, ui.FACE_REGULAR)), app.look.line_of(pt))) { mut v =>
-        v.button_box("do", t, .Fill, .Fill, v.style(ui.Style { color: .Some(clear), bg: .Some(clear), hover_bg: .Some(clear), pressed_bg: .Some(clear) }), move msg)
+        app.look.press(mut v, "do", t, ui.Style {}, move msg)
         v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center }) { mut v => v.decorative(); app.look.say(mut v, "t", t, pt, ui.FACE_REGULAR, c.primary); v.decorative() }
     }
 }
@@ -304,8 +303,7 @@ fn draw_plus(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         // Over the list with its sign: what is not `overlay` is drawn before all that is, so all of it is.
         // Nothing waits for it: a layer that blocks is a dialog to a reader, which then knows of nothing else (Android).
         v.stack("add", ui.Box { style: v.style(ui.Style { overlay: true, blocks_input: false }), w: .Fixed { pt: 56.0 }, h: .Fixed { pt: 56.0 } }) { mut v =>
-            let st = v.style(ui.Style { corners: .Circle, bg: .Some(c.primary), color: .Some(ui.Color.clear()), shadow_blur: 12.0, shadow_dy: 3.0, shadow_alpha: 0.46, hover_bg: .Some(c.primary), pressed_bg: .Some(c.primary.with_alpha(0.55)), press: ui.Press { scale: 0.95, opacity: 1.0 } })
-            v.button_box("do", s.t("Add"), .Fill, .Fill, st, .Menu { which: MENU_ADD })
+            app.look.press(mut v, "do", s.t("Add"), ui.Style { corners: .Circle, bg: .Some(c.primary), shadow_blur: 12.0, shadow_dy: 3.0, shadow_alpha: 0.46, pressed_bg: .Some(c.primary.with_alpha(0.55)), press: ui.Press { scale: 0.95, opacity: 1.0 } }, .Menu { which: MENU_ADD })
             v.describe_role(.PopUpButton)
             let keys = list_keys(s, v.last_id(), MENU_ADD)
             for (key, m) in move keys { v.on_key(key, ui.Mods {}, move m) }
@@ -380,9 +378,8 @@ fn draw_top(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
         if !s.shows_health() { return }
         v.stack("health", ui.Box { h: .Fixed { pt: HEALTH }, pad: ui.Insets.xy(s.list_side(), 0.0) }) { mut v =>
             v.rect("bg", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: list_radius() }), w: .Fill, h: .Fill })
-            let st = v.style(ui.Style { corners: .Squircle, radius: list_radius(), bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(app.look.row_press(c)) })
             let risk = s.at_risk()
-            v.button_box("do", if risk > 0 { "${s.t("Password health")}, $risk" } else { s.t("Password health") }, .Fill, .Fill, st, .Health)
+            app.look.press(mut v, "do", if risk > 0 { "${s.t("Password health")}, $risk" } else { s.t("Password health") }, ui.Style { corners: .Squircle, ..app.look.row_ground(c, list_radius()) }, .Health)
             v.row("face", ui.Box { h: .Fill, align: .Center, pad: ui.Insets.xy(s.list_pad(), 0.0) }) { mut v =>
                 app.look.row_sign(mut v, if risk > 0 { "exclamationmark.shield" } else { "checkmark.shield" }, if s.iphone_list() { 17.0 } else { app.look.BODY }, if s.iphone_list() { app.look.system_blue() } else { c.word })
                 if s.iphone_list() { v.spacer("space", .Fixed { pt: 8.0 }, .Fixed { pt: 1.0 }) }
@@ -475,8 +472,7 @@ fn pressed_row(mut v: ui.View<Msg>, i: u64, of_list: bool, said: str, help: str,
             v.rect("bg", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radii: .Some(round) }), w: .Fill, h: .Fill })
             if !e.last { v.col("rule", ui.Box { h: .Fill, justify: .End, pad: ui.Insets.xy(if app.this_os.OS == .Ios { 20.0 } else { 10.0 }, 0.0) }) { mut v => v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } }) } }
         }
-        let st = v.style(ui.Style { corners: if e.boxed { .Squircle } else { .Rounded }, radii: .Some(round), bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(app.look.row_press(c)) })
-        v.button_box(list_press(os, of), said, .Fill, .Fill, st, move msg)
+        app.look.press(mut v, list_press(os, of), said, ui.Style { corners: if e.boxed { .Squircle } else { .Rounded }, radii: .Some(round), ..app.look.row_ground(c) }, move msg)
         v.describe_help(help)
         if of_list { for (key, to) in KEYS { v.on_key(key, ui.Mods {}, .Row { from: i, to }) } }
         if of is .Some(x) { row_commands(mut v, os, x, 60.0, 160.0) }
@@ -567,9 +563,9 @@ fn draw_tiles(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
                     if k == 0 { for x in s.shown.letter_lines { count += x.to_u64() } } else { count = s.shown.letter_lines[k - 1].to_u64() }
                     let on = s.letter == letter
                     let name = if k == 0 { s.t("All") } else if letter == "#" { s.t("Other") } else { letter.clone() }
-                    let st = v.style(ui.Style { radius: 10.0, bg: .Some(if on { c.primary } else if phone { c.surface } else { c.box }), hover_bg: .Some(c.high), color: .Some(ui.Color.clear()) })
+                    let st = ui.Style { radius: 10.0, bg: .Some(if on { c.primary } else if phone { c.surface } else { c.box }), hover_bg: .Some(c.high) }
                     v.stack_ix(k, ui.Box { w: .Fixed { pt: tile }, h: .Fill }) { mut v =>
-                        v.button_box("do", "$name, $count", .Fill, .Fill, st, .Letter { letter: letter.clone() })
+                        app.look.press(mut v, "do", "$name, $count", st, .Letter { letter: letter.clone() })
                         if on { v.describe(ui.SELECTABLE | ui.SELECTED, "") }
                         v.col("face", ui.Box { h: .Fill, gap: 2.0, align: .Center, justify: .Center }) { mut v =>
                             let ink = if on { c.on_primary } else { c.primary }
@@ -910,8 +906,7 @@ fn menu_item(mut v: ui.View<Msg>, key: str, name: str, on: bool, c: app.look.Ink
 /// Keep one full-width menu target. The glyph and visible label are decorative.
 pub fn symbol_menu_row(mut v: ui.View<Msg>, key: str, x: Choice, fitted: str, height: f32, c: app.look.Ink, move action: Msg, keyboard: bool, n: u64, turn: u64, pt: f32, row: Option<RowOf> = .None, back: ui.Id = ui.Id.none()) {
     v.stack(key, ui.Box { w: .Fill, h: .Fixed { pt: height } }) { mut v =>
-        let st = v.style(ui.Style { radius: 12.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.10)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
-        v.button_box("do", fitted, .Fill, .Fill, st, move action)
+        app.look.press(mut v, "do", fitted, app.look.tint(c.primary, 12.0, 0.10), move action)
         v.describe_role(.MenuItem)
         v.describe_name(x.name)
         if keyboard { list_choice_keys(mut v, n, key, turn) }

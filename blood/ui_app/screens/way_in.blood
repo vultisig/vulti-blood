@@ -51,12 +51,8 @@ fn signed_width(s: App, mut v: ui.View<Msg>, en: str, sign: str) -> f32 {
 fn signed_word(s: App, mut v: ui.View<Msg>, key: str, en: str, sign: str, c: app.look.Ink, move msg: Msg) {
     let wide = std.num.min(signed_width(s, mut v, en, sign), s.w - 48.0)
     v.stack(key, ui.Box.fixed(wide, 48.0)) { mut v =>
-        v.button_box("do", s.t(en), .Fill, .Fill, v.style(ui.Style { color: .Some(ui.Color.clear()), radius: 24.0, bg: .Some(ui.Color.clear()), pressed_bg: .Some(c.high) }), move msg)
-        v.row("face", ui.Box { style: app.look.face_of(mut v), w: .Fill, h: .Fill, gap: 8.0, align: .Center, justify: .Center }) { mut v =>
-            v.decorative()
-            app.look.symbol(mut v, "s", sign, app.look.BODY, c.primary)
-            app.look.say(mut v, "t", s.t(en), app.look.BODY, ui.FACE_SEMIBOLD, c.primary)
-        }
+        app.look.press(mut v, "do", s.t(en), ui.Style { radius: 24.0, pressed_bg: .Some(c.high) }, move msg)
+        app.look.signed(mut v, sign, 0u8, s.t(en), ui.FACE_SEMIBOLD, 8.0, .Center, c.primary)
     }
 }
 
@@ -247,8 +243,7 @@ fn get_width(s: App, mut v: ui.View<Msg>) -> f32 { std.num.max(96.0, v.measure_t
 fn plus(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let w = get_width(s, mut v)
     v.stack("plus", ui.Box.fixed(w, 60.0)) { mut v =>
-        let st = v.style(ui.Style { corners: .Capsule, bg: .Some(c.primary), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary), pressed_bg: .Some(c.primary.with_alpha(0.85)), press: ui.Press { scale: 0.95, opacity: 0.8 } })
-        v.button_box("do", s.t("Add"), .Fill, .Fill, st, .Menu { which: MENU_ADD })
+        app.look.press(mut v, "do", s.t("Add"), ui.Style { corners: .Capsule, bg: .Some(c.primary), pressed_bg: .Some(c.primary.with_alpha(0.85)), press: app.look.press_of(true) }, .Menu { which: MENU_ADD })
         menu_hears(s, mut v, MENU_ADD, false, 0, false)
         v.describe_role(.PopUpButton)
         v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
@@ -365,12 +360,8 @@ fn found_card(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink) 
             }
             app.look.card_rule(mut v, "r", c)
             v.stack("open", ui.Box { h: .Fixed { pt: 48.0 } }) { mut v =>
-                v.button_box("do", s.t("Unlock to open"), .Fill, .Fill, v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()) }), .AskUnlock)
-                v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, gap: app.look.LABEL_GAP, align: .Center, justify: .Center }) { mut v =>
-                    v.decorative()
-                    app.look.symbol_as(mut v, "s", "lock.open", app.look.BODY, 2u8, c.primary)
-                    app.look.say(mut v, "t", s.t("Unlock to open"), app.look.BODY, ui.FACE_SEMIBOLD, c.primary)
-                }
+                app.look.press(mut v, "do", s.t("Unlock to open"), ui.Style {}, .AskUnlock)
+                app.look.signed(mut v, "lock.open", 2u8, s.t("Unlock to open"), ui.FACE_SEMIBOLD, app.look.LABEL_GAP, .Center, c.primary)
             }
         }
         let n: u64 = 0
@@ -484,12 +475,12 @@ fn setup_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             let title = setup_label(s,devices,spoken)
             let icon = match devices { 3 => "laptopcomputer.and.iphone", 2 => "key.horizontal.fill", _ => "key.fill" }
             let height: f32 = if s.words.language != "en" { 72.0 } else if compact { 44.0 } else { 48.0 }
-            let st = v.style(ui.Style {
+            let st = ui.Style {
                 bg: .Some(c.raised), hover_bg: .Some(app.look.mixed(c.raised,c.primary,0.08)), radius: 15.0
-                border_w: if picked { 1.5 } else { 0.75 }, border: .Some(if picked { c.primary } else { app.look.mixed(c.surface, c.line, 0.53) }), color: .Some(ui.Color.clear())
-            })
+                border_w: if picked { 1.5 } else { 0.75 }, border: .Some(if picked { c.primary } else { app.look.mixed(c.surface, c.line, 0.53) })
+            }
             v.stack("s$devices", ui.Box { h: .Fixed { pt: height } }) { mut v =>
-                v.button_box("do", "${s.t(spoken)}. ${s.t(line)}", .Fill, .Fill, st, .PreviewSetup { devices })
+                app.look.press(mut v, "do", "${s.t(spoken)}. ${s.t(line)}", st, .PreviewSetup { devices })
                 v.describe(if picked { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
                 v.row("face",ui.Box { h: .Fill, pad: ui.Insets { left: 15.0, right: 14.0, top: 0.0, bottom: 0.0 }, gap: 10.0, align: .Center }) { mut v =>
                     v.decorative()
@@ -862,7 +853,7 @@ fn choose_image(s: App, mut v: ui.View<Msg>, en: str, on: bool, c: app.look.Ink)
     let words = v.measure_text(s.t(en), app.look.font(app.look.BODY, ui.FACE_REGULAR))
     let height: f32 = if s.words.os == .Ios { 44.0 } else if s.words.os == .Android { 48.0 } else { 16.0 }
     v.stack("choose", ui.Box.fixed(words + 41.0, height)) { mut v =>
-        if on { v.button_box("do", s.t(en), .Fill, .Fill, v.style(ui.Style { color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) }), .Sharing { msg: .ChooseImage }) }
+        if on { app.look.press(mut v, "do", s.t(en), ui.Style {}, .Sharing { msg: .ChooseImage }) }
         v.row("face", ui.Box { style: if on { app.look.face_of(mut v) } else { v.style(ui.Style { opacity: 0.4 }) }, h: .Fill, align: .Center }) { mut v =>
             if on { v.decorative() }
             v.spacer("from", .Fixed { pt: 2.5 }, .Fixed { pt: 1.0 })
@@ -891,12 +882,8 @@ fn upload_word(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
     let height: f32 = if s.words.os == .Ios { 44.0 } else if s.words.os == .Android { 48.0 } else { 18.0 }
     v.col("upload", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 2.0, right: 0.0, bottom: 0.0 } }) { mut v => v.stack("b", ui.Box.fixed(width, height)) { mut v =>
-        v.button_box("do", s.t("Upload a picture"), .Fill, .Fill, v.style(ui.Style { color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) }), .Menu { which: MENU_UPLOAD })
-        v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, gap: 5.0, align: .Center }) { mut v =>
-            v.decorative()
-            app.look.symbol(mut v, "s", "square.and.arrow.up", app.look.BODY, c.primary)
-            app.look.say(mut v, "t", s.t("Upload a picture"), app.look.BODY, ui.FACE_REGULAR, c.primary)
-        }
+        app.look.press(mut v, "do", s.t("Upload a picture"), ui.Style {}, .Menu { which: MENU_UPLOAD })
+        app.look.signed(mut v, "square.and.arrow.up", 0u8, s.t("Upload a picture"), ui.FACE_REGULAR, 5.0, .Start, c.primary)
     }
     menu_hears(s, mut v, MENU_UPLOAD) }
 }

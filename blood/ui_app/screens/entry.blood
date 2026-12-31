@@ -39,9 +39,8 @@ fn bar_action(s: App, mut v: ui.View<Msg>, name: str, wide: f32, c: app.look.Ink
     } else {
         let more = live && menu && (msg is .Menu { which } && which == MENU_MORE)
         let note = live && menu && msg is .Items { msg: .Note { msg: .More } }
-        let st = v.style(bar_control(c, native))
         if !live { v.describe(ui.DISABLED, "") }
-        v.button_box("do", name, .Fill, .Fill, st, if live { move msg } else { .Tick })
+        app.look.press(mut v, "do", name, bar_control(c, native), if live { move msg } else { .Tick })
         if more { mac_list_press(s, mut v, MENU_MORE) }
         if (more || note) && s.words.os.desktop() {
             let keys = list_keys(s, v.scope_id().child("do"), if note { MENU_NOTE } else { MENU_MORE })
@@ -478,19 +477,11 @@ fn form_action(s: App, mut v: ui.View<Msg>, key: str, label: str, limit: f32, co
     let w = std.num.min(limit, if s.words.os == .Android { std.num.max(label_w, high) } else { label_w })
     let title = app.look.fit(mut v, label, font, w - 20.0)
     let bg = if confirm && on { c.primary } else { c.box }
-    let base = ui.Style { corners: .Capsule, bg: .Some(bg), border: .Some(app.look.mixed(bg, c.primary, 0.22)), border_w: 1.0 }
-    let words = ui.Style { font, color: .Some(if !on { app.look.mixed(bg, c.word, 0.38) } else if confirm { c.on_primary } else { c.primary }), pad: ui.Insets.xy(0.0, (high - app.look.line_of(pt)) / 2.0) }
-    if on {
-        v.button_box(key, title, .Fixed { pt: w }, .Fixed { pt: high }, v.style(ui.Style { font, pad: words.pad, color: words.color, pressed_bg: .Some(app.look.mixed(bg, c.word, 0.12)), ..base }), move msg)
-    } else {
-        v.stack(key, ui.Box.fixed(w, high)) { mut v =>
-            v.rect("bg", ui.Box { style: v.style(base), w: .Fill, h: .Fill })
-            v.text_box("t", title, .Fill, .Fixed { pt: high }, v.style(words))
-            v.decorative()
-        }
-        v.describe(ui.DISABLED, "")
-        v.describe_role(.Button)
+    let look = ui.Style {
+        corners: .Capsule, bg: .Some(bg), pressed_bg: .Some(app.look.mixed(bg, c.word, 0.12)), border: .Some(app.look.mixed(bg, c.primary, 0.22)), border_w: 1.0
+        font, color: .Some(if confirm { c.on_primary } else { c.primary }), pad: ui.Insets.xy(0.0, (high - app.look.line_of(pt)) / 2.0)
     }
+    app.look.worded(mut v, key, title, .Fixed { pt: w }, high, on, look, bg, app.look.mixed(bg, c.word, 0.38), move msg)
     v.describe_name(label)
 }
 
