@@ -270,3 +270,4 @@ readable: ten points again~app/screens/look.blood~/^pub const SMALL/s/12\.0/10.0
 codes: an answered ask goes out again~app/core/pieces.blood~s/        m.over(id)$//~three devices: an answered ask
 codes: one that answered is asked again~app/core/pieces.blood~s/ \&\& (to == 0 || x.any_ack || x.waiting.contains(to))//~until each other device has shown it
 codes: an ask that another device answered stays up~app/screens/split_codes.blood~s/^    ask_over(mut s, .*//~a second tap where Share
+a save that waits, discarded: the other open device is told of it only with the next change~app/core/session.blood~s/^    2 \* std.bytes.load_u64_le(all, all.len() - 8) - .*$/    std.bytes.load_u64_le(all, all.len() - 8)/~a save that waits, settled on one of two
