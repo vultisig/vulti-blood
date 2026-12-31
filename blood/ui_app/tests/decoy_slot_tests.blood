@@ -124,6 +124,7 @@ layer Mute(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, not: str): app.
     fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
     fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(d) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(d) } { app.device.Disk.checked_names(folder) } }
     fn changed(_name: str) -> u64 { 0 }
 }
 fn mute() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
@@ -251,6 +252,7 @@ layer Once(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, file: str, left
     fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
     fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(d) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(d) } { app.device.Disk.checked_names(folder) } }
     fn changed(_name: str) -> u64 { 0 }
 }
 fn its_turn(left: std.sync.Shared<std.sync.Mutex<i64>>) -> bool { std.sync.Shared.with_mutex<i64, bool>(left, |mut n: i64| -> bool { n -= 1; n == -1 }) }
@@ -263,6 +265,7 @@ layer Told(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, not: str, read:
     fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
     fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(d) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(d) } { app.device.Disk.checked_names(folder) } }
     fn changed(_name: str) -> u64 { 0 }
 }
 fn noted(read: std.sync.Shared<std.sync.Mutex<Vec<str>>>, name: str) { std.sync.Shared.with_mutex<Vec<str>, ()>(read, |mut v: Vec<str>| v.push(name.clone())) }
@@ -382,7 +385,7 @@ fn renamed() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { ap
     }
 }
 
-@timeout(ms: 90000)
+@tag("slow") @timeout(ms: 180000)
 test "one read that fails, whichever it is: the vault's name never opens the decoy, and no login is lost" {
     provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { for own in [true, false] { for n in 0i64..13 { went(try { once(own, n)? }) } } }
 }

@@ -494,6 +494,7 @@ layer Full(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device
     fn write(_name: str, _bytes: [u8]) -> bool { false }
     fn remove(_name: str) { }
     fn names(_folder: str) -> Vec<str> { ["x"] }
+    fn checked_names(_folder: str) -> Option<Vec<str>> { .Some(["x"]) }
 }
 
 test "a save that is refused says so in the form, which keeps what was typed; a row out of view is reached" {

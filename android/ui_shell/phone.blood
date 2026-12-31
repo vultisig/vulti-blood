@@ -283,6 +283,7 @@ pub layer Lent(move root: str): app.device.Disk needs { Java, std.sys.Fs, std.os
     fn settled(folder: str) -> bool { provide { app.device.Folder(root.clone()) } { app.device.Disk.settled(folder) } }
     fn remove(name: str) { provide { app.device.Folder(root.clone()) } { app.device.Disk.remove(name) } }
     fn names(folder: str) -> Vec<str> { provide { app.device.Folder(root.clone()) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_names(folder) } }
     fn changed(name: str) -> u64 { provide { app.device.Folder(root.clone()) } { app.device.Disk.changed(name) } }
     fn alone(name: str, f: || -> ()) { provide { app.device.Folder(root.clone()) } { app.device.Disk.alone(name) { f() } } }
     fn set_aside(to: str) -> Option<str> { provide { app.device.Folder(root.clone()) } { app.device.Disk.set_aside(to) } }

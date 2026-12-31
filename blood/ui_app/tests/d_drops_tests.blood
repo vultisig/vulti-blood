@@ -60,6 +60,7 @@ layer Told(root: str): app.device.Disk needs { std.sys.Fs } {
     fn write(_name: str, _bytes: [u8]) -> bool { false }
     fn remove(_name: str) { }
     fn names(_folder: str) -> Vec<str> { [] }
+    fn checked_names(_folder: str) -> Option<Vec<str>> { .Some([]) }
     fn changed(_name: str) -> u64 { 0 }
     fn given(path: str) -> app.device.Given { app.device.given_there(path) }
     fn package(path: str) -> Option<bool> { if path == "$root/In/Trip.tour" || path == "$root/Trip.tour" { .Some(true) } else if path == "$root/In/Old.app" { .Some(false) } else { .None } }

@@ -8,6 +8,7 @@ layer Brim(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device
     fn write(_name: str, _bytes: [u8]) -> bool { false }
     fn remove(name: str) { provide { app.device.Memory(files) } { app.device.Disk.remove(name) } }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(files) } { app.device.Disk.checked_names(folder) } }
     fn changed(name: str) -> u64 { provide { app.device.Memory(files) } { app.device.Disk.changed(name) } }
 }
 /// `Brim`, and it does not let go of the list of SSH keys either.
@@ -18,6 +19,7 @@ layer Stubborn(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.de
     fn write(name: str, bytes: [u8]) -> bool { if name == app.ssh.LIST { false } else { provide { app.device.Memory(files) } { app.device.Disk.write(name, bytes) } } }
     fn remove(name: str) { if name != app.ssh.LIST { provide { app.device.Memory(files) } { app.device.Disk.remove(name) } } }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(files) } { app.device.Disk.checked_names(folder) } }
     fn changed(name: str) -> u64 { provide { app.device.Memory(files) } { app.device.Disk.changed(name) } }
 }
 fn key(home: u64, name: str) -> app.ssh.Listed { app.ssh.Listed { blob: std.bytes.of_str(name), name: name.clone(), signer: "two", key_id: [], home, mark: "00ff" } }
@@ -68,6 +70,7 @@ layer Watched(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, l: std.s
     fn write(name: str, bytes: [u8]) -> bool { touched(l, name); provide { app.device.Memory(files) } { app.device.Disk.write(name, bytes) } }
     fn remove(name: str) { touched(l, name); provide { app.device.Memory(files) } { app.device.Disk.remove(name) } }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(files) } { app.device.Disk.checked_names(folder) } }
     fn changed(name: str) -> u64 { provide { app.device.Memory(files) } { app.device.Disk.changed(name) } }
     fn alone(name: str, f: || -> ()) {
         if name != "slots" { f(); return }
