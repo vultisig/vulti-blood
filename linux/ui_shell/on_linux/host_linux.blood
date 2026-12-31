@@ -19,6 +19,8 @@ pub struct Asked { n: u64, job: ui_shell.jobs.Job }
 /// What a thread for them is given. There are a few: a dialog may keep one for as long as it stands open.
 pub struct Hand { live_web: bool, line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, bell: Option<ui_shell.bell.Bell>, root: str, data: str, buses: linux_shell.ask.Buses }
 pub const HANDS: u64 = 3
+/// And as many again for what the web is asked, which may keep them a minute each: a dialog never waits for a page. As many as the breach check asks at once.
+pub const WEB_HANDS: u64 = 4
 
 /// Where things lie. `own`: the app's folder. `res`: the program's resources (words, symbols, the extension); "" outside an installation.
 pub struct Places { english: bool, own: str, res: str, home: str, data: str, buses: linux_shell.ask.Buses }
@@ -50,9 +52,9 @@ pub shareable extern service Opener {
 fn has_extension(res: str) -> bool needs { std.sys.Fs } { !res.is_empty() && (try { std.sys.Fs.exists("$res/extension/manifest.json")? } catch { _ => false }) }
 fn opened(what: str) -> bool needs { Opener } { Opener.open_with(std.bytes.of_str(what)) == 1 }
 
-pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move at: Places, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, shown: std.sync.Shared<std.sync.Mutex<app.remind_linux.Notices>>): app.host.Host needs { std.sys.Fs, std.os.Libc, std.sys.Env, std.sys.Clock, std.sys.Net, Opener, ui.WindowHost } {
+pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, web: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move at: Places, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, shown: std.sync.Shared<std.sync.Mutex<app.remind_linux.Notices>>): app.host.Host needs { std.sys.Fs, std.os.Libc, std.sys.Env, std.sys.Clock, std.sys.Net, Opener, ui.WindowHost } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
-        submit(line, desk, move job)
+        if job is .Fetch { .. } | .BreachRange { .. } { submit(web, desk, move job) } else { submit(line, desk, move job) }
     }
     fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { taken(desk, ticket) }
     fn leave(ticket: u64) {
@@ -261,6 +263,8 @@ fn picked_file(ask: ui_shell.panel.Ask, move path: str, move bytes: Vec<u8>) -> 
     .File { path, bytes: move bytes }
 }
 
+fn bytes_or_failed(move b: Option<Vec<u8>>) -> ui_shell.jobs.Answer { match move b { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed } }
+
 fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.Buses, desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, live_web: bool) -> ui_shell.jobs.Answer needs { app.trash_linux.MoveFile, app.pdf_linux.Tool, std.sys.Poll, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
     match move job {
         .Open { ask, most } => match move picked(at, desk, n, ask) {
@@ -300,9 +304,10 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
         .Page { pdf, side: _, page } => { let b = move pdf; defer b.zeroize(); match move app.pdf_linux.drawn(b, page) { .Some(pixels) => .Pixels { pixels: move pixels }, .None => .No } }
         .Write { bookmark, name, bytes } => app.folder_desktop.run(.Write { bookmark: move bookmark, name, bytes: move bytes })
         .CameraStop { .. } => .Yes
-        // A window over a synthetic folder never reaches the web, even with the .25 experiment enabled.
-        .Fetch { url, accept, most } => if !live_web { .Failed } else { match move app.web_linux.page(url, accept, most) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed } }
-        .Look { .. } | .Camera | .BreachRange { .. } => .Failed
+        // A window over a synthetic folder never reaches the web.
+        .Fetch { url, accept, most } => if !live_web { .Failed } else { provide { app.web_linux.Reader(desk, n) } { bytes_or_failed(ui_shell.fetch.page(url, accept, most, .None)) } }
+        .BreachRange { prefix } => if !live_web { .Failed } else { provide { app.web_linux.Reader(desk, n) } { bytes_or_failed(ui_shell.fetch.breach_range(prefix, .None)) } }
+        .Look { .. } | .Camera => .Failed
         // Not on Linux: the system's AutoFill and its list, Safari, a photo library, Touch ID (`Keys.person` asks polkit), a share menu.
         .List { passkeys, logins } => { app.host.spent(.List { passkeys: move passkeys, logins: move logins }); .Failed }
         .Join { ssid, password } => {

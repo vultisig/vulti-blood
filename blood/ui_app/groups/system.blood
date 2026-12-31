@@ -102,6 +102,8 @@ pub enum Msg {
     Preferences { section: app.Preference }
     /// Settings, "Check for breached passwords".
     Breach { on: bool }
+    /// Password health, "Try again": what never came is asked for once more.
+    BreachAgain
     /// Settings, "Use iroh as well as tailcat".
     Iroh { on: bool }
     Bot { msg: BotMsg }
@@ -240,6 +242,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .AskCosigner { id } => ask_cosigner(mut s, id)
         .RemoveCosigner { id } => if s.sheet == (app.Sheet.System { sheet: .AskCosigner { id } }) { s.sheet = .None; remove_cosigner(mut s, id, mut c) }
         .Breach { on } => s.todo.push(.System { work: .Breach { on } })
+        .BreachAgain => look_anew(mut s)
         .Iroh { on } => s.todo.push(.System { work: .Iroh { on } })
         .KeyForm => key_form(mut s, 0, mut c)
         .ShowCopy { picture } => if s.step == .Made && s.sharing.pics.live.on && !s.code.is_empty() && !s.hiding && !s.big && (s.screen == .EmergencyKey || s.screen == .EmergencyPicture) {

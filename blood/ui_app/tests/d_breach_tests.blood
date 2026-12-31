@@ -99,7 +99,11 @@ fn play(n: std.sync.Shared<std.sync.Mutex<Net>>) needs { std.sys.Fs, std.os.Libc
         assert seen(s, "bob", "bank.com") == 12 && seen(s, "ada", "bank.com") == 0 && s.system.breach.incomplete
         turns(mut s)
         assert asked(n).is_empty()
-        // The next change asks for that one alone.
+        // "Try again" asks for that one alone, and as long as it does not come the check stays incomplete.
+        app.system.on(mut s, .BreachAgain, mut c)
+        turns(mut s)
+        assert asked(n) == [wanted[2].clone()] && s.system.breach.incomplete && seen(s, "bob", "bank.com") == 12
+        // So does the next change.
         n.with_mutex { mut x => x.down = [] }
         let f = app.core_tests.login("seventh.example", "ada", "a fifth password", "", T0 + 4)?
         s.open.save(f, T0 + 103)?

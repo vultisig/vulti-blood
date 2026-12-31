@@ -59,6 +59,25 @@ What the child cannot do, each tried by a stand-in tool that means harm (`checks
 Its pixels are looked at for their size before they are used, and wiped with the page. The kernel's own copies in the pipe and the ended process are not ours to wipe.
 **Less than the released app has:** a text cannot be selected with the pointer (the toolkit has no such text), Copy takes all of it; a PDF's pages are turned, not scrolled, and one opened large is not turned there.
 
+## The web, and the breach check
+
+New on Linux: "Check for breached passwords" works, and with it Help from the web, its pictures and the relay map, which all came to nothing here before. `linux/ui_shell/on_linux/web_linux.blood` asks by the connection that the app has for its relays (`blood/net/secure`, TLS 1.3, checked against the system's own roots), so no HTTP client and no TLS were added to the app. The rules of what may be asked are the shared ones (`ui_shell.fetch`): https alone, five digits of the hash and never more, no redirect for them. As the released app: no proxy, nothing kept, 15 s without a byte and 60 s in all. Four threads of its own, so that no dialog waits for a page.
+
+`checks/linux/web.py`, 35 lines, X11 and Wayland: the running app in an empty network with a stand-in server, which only a hosts file and a root certificate of the test's make the right one; nothing in the app knows of it. Off by default and then silent; five digits, padded, nothing else said; the count shown. A 503, a redirect, more than 1 MiB, a reply cut short: no count, and "incomplete". A certificate of an unknown CA, for another name, out of date, or TLS 1.2 alone: the same, **and the digits were never sent.** A server that says nothing holds up nothing, and Lock closes its connection. The reader of replies has four tests of its own, 26 replies cut four ways each.
+
+**A failed check looked like a good one.** The shared app knew that a check was incomplete and did not say so. The released app says it on a PC and on a phone, with "Try again", and "Turn on the breach check in Settings." while it is off; the shared app does now too, but on the Mac, whose released page has neither. The Linux and the Windows app also have the released desktop app's lists of the breached, the old and those without a one-time code.
+
+**A server that speaks TLS 1.2 alone is not heard**; the released app would hear it. No public server was asked from here: the first real answer of Have I Been Pwned has still to be seen on a PC.
+
+**Time**, `checks/linux/web_beside.py`: the 5,000 logins, 4,991 ranges, from the first asked to the last, both apps asking the same server on this computer, one connection for each range in both.
+
+| The net, there and back | Released, s | Blood, s |
+|---|---|---|
+| 0 ms, medians of 3 | 42.9 | **22.0** |
+| 20 ms, one run | 347.0 | **87.7** |
+
+The released app asks one after the other, this one four at once, as the Mac's.
+
 ## arm64
 
 Built on this x86-64 machine (`linux/pkg/arm64.sh`), on compiler `0dda65b32`: `.deb` 8,040,596 bytes, `.rpm` 8,035,869, a test build. The desktop's libraries are 161 packages of Ubuntu's, each held to its SHA-256 (`linux/pkg/arm64.debs`), from the archive's snapshot of 30 December; before, whatever the archive had on the day. The link is by the same lld as on x86-64; before, by the cross binutils' `ld`, which nothing had pinned. The renderer's library is wgpu-native's own v29.0.1.1 for aarch64 (SHA-256 `015fcdf1…`, `release/pins`).
@@ -134,7 +153,7 @@ Of the Linux workspace's tests picked by name, 120 of 122 pass. The two others f
 - TPM keys: written, off, not read by a cryptographer, no real TPM asked.
 - arm64 on a real machine.
 - Upgrade from a released version and back: nothing run on Linux.
-- The breach check.
+- The breach check and Help against the real servers.
 - Firefox and Flatpak browsers: the files are written and tested as files, no such browser has run.
 - Real polkit, logind, NetworkManager, portal, camera, graphics card, Fedora, a PC without AVX.
 - The features row by row: 26 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 13 of them whole.

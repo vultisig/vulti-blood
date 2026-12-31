@@ -3,7 +3,6 @@
 # desktop's services beside them. blood/ui_app itself is not changed. Needs what blood/ui_app/workspace.sh needs: BLOOD_SRC, a clone of vultisig/blood with
 # vulti/ui-linux (UI_REV names the commit; UI_TREE=1 takes the toolkit as it lies there), and BLOOD_STD_STORE, its own std.
 # VB_LINUX_TPM=1 takes the TPM for this device's keys (keys_linux.blood): for tests alone until that has been read.
-# VB_LINUX_WEB=1 includes the experimental .25 HTTP client for public help, pictures and relay maps.
 # Its TLS package remains the app's unaudited one. Keep it off outside test builds. No network is used during assembly.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..
@@ -102,13 +101,10 @@ for q in (p, p.replace("main.blood", "core/by_words.blood"), p.replace("main.blo
 put('if a.is_empty() { return provide', 'if a.is_empty() || (a.len() == 1 && (a[0] == "--remind" || a[0].lower().starts_with("otpauth:"))) { return provide')
 open(p, "w").write(t)
 P
-# The opt-in HTTP client comes from the same fork revision as the toolkit.
 if [ "${VB_LINUX_TPM:-0}" = 1 ]; then
     grep -q '^pub const TPM: bool = false$' "$to/app/core/keys_linux.blood" || { echo "keys_linux.blood is not as expected" >&2; exit 1; }
     sed -i 's/^pub const TPM: bool = false$/pub const TPM: bool = true/' "$to/app/core/keys_linux.blood"
 fi
-if [ "${VB_LINUX_WEB:-0}" = 1 ]; then
-    sh "$here/web/provider.sh" "$to" "$UI_REV"
-else
-    cp "$here/web/offline.blood" "$to/app/core/web_linux.blood"
-fi
+# The web by the relays' own TLS (web_linux.blood).
+sed -i 's#^        Dep { name: "dbus", #        Dep { name: "secure", caps: [.Fs], allow_ffi: true }\n        Dep { name: "tls", caps: [.Fs], allow_ffi: true }\n        Dep { name: "relaymap", allow_ffi: true }\n&#' "$to/app/package.blood"
+grep -q 'name: "secure"' "$to/app/package.blood" || { echo "app/package.blood is not as expected" >&2; exit 1; }

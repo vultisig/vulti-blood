@@ -417,9 +417,9 @@ fn items_go(mut s: App) {
         .File { id } => { save_file(mut s, id); return }
         .ImportCodes => { place_codes(mut s); return }
         .AddCode => return,
-        .Gallery { .. } | .Text { .. } => return,
+        .Gallery { .. } => return,
         .Move { .. } => return,
-        .WifiCode { .. } | .TakePhoto => return,
+        .WifiCode { .. } | .TakePhoto | .Text { .. } => return,
     }
     s.close_form()
     s.fill()

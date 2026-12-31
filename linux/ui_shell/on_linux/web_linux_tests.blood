@@ -1,0 +1,75 @@
+namespace app.web_linux
+
+/// What is left of a reply that came in pieces of `cut` bytes: "=" and the body, ">" and where it sends to, or "bad", "more".
+fn read_in(reply: str, cut: u64, most: u64 = 100, moves: bool = false, goodbye: bool = true) -> str {
+    let r = Reply.new(most, moves)
+    let b = std.bytes.of_str(reply)
+    let i: u64 = 0
+    while i < b.len() { let e = std.num.min(i + cut, b.len()); r.receive(b[i..e]); i = e }
+    if goodbye { r.ended() }
+    if r.at is .Bad { assert r.body.is_empty() }
+    match r.at { .Done => "=${std.bytes.to_str(r.body) ?? "?"}", .Moved => ">${r.to}", .Bad => "bad", _ => "more" }
+}
+
+test "a reply is read the same however it is cut, and only a whole one of status 200 counts" {
+    let ok = "HTTP/1.1 200 OK\r\n"
+    for (reply, want) in [
+        ("${ok}Content-Length: 5\r\n\r\nabcde", "=abcde"),
+        ("${ok}Content-Length: 5\r\n\r\nabcdefgh", "=abcde"),
+        ("${ok}Content-Length: 0\r\n\r\n", "="),
+        ("${ok}Content-Length: 5\r\n\r\nabcd", "bad"),
+        ("${ok}\r\nabc", "=abc"),
+        ("${ok}transfer-encoding: chunked\r\n\r\n3\r\nabc\r\n2;x=y\r\nde\r\n0\r\n\r\n", "=abcde"),
+        ("${ok}Transfer-Encoding: chunked\r\n\r\nA\r\n0123456789\r\n0\r\nTrailer: x\r\n\r\n", "=0123456789"),
+        ("${ok}Transfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n", "bad"),
+        ("${ok}Transfer-Encoding: chunked\r\n\r\n3\r\nabcX\r\n0\r\n\r\n", "bad"),
+        ("${ok}Transfer-Encoding: chunked\r\n\r\nzz\r\n", "bad"),
+        ("${ok}Transfer-Encoding: chunked\r\n\r\n\r\n", "bad"),
+        ("${ok}Transfer-Encoding: chunked\r\n\r\nFFFFFFFFF\r\n", "bad"),
+        ("${ok}Transfer-Encoding: chunked\r\nContent-Length: 3\r\n\r\nabc", "bad"),
+        ("${ok}Transfer-Encoding: gzip, chunked\r\n\r\n0\r\n\r\n", "bad"),
+        ("${ok}Content-Encoding: br\r\nContent-Length: 1\r\n\r\na", "bad"),
+        ("${ok}Content-Length: 1\r\nContent-Length: 2\r\n\r\nab", "bad"),
+        ("${ok}Content-Length: -1\r\n\r\n", "bad"),
+        ("${ok}Content-Length: 101\r\n\r\n", "bad"),
+        ("${ok}no colon\r\n\r\n", "bad"),
+        ("HTTP/1.1 103 Early Hints\r\nLink: x\r\n\r\n${ok}Content-Length: 1\r\n\r\na", "=a"),
+        ("HTTP/1.1 206 Part\r\nContent-Length: 1\r\n\r\na", "bad"),
+        ("HTTP/1.1 503 Busy\r\nContent-Length: 1\r\n\r\na", "bad"),
+        ("HTTP/1.1 302 Found\r\nLocation: https://b.example/x\r\n\r\n", "bad"),
+        ("HTTP/2 200\r\n\r\n", "bad"), ("SSH-2.0\r\n\r\n", "bad"), ("", "bad"),
+    ] {
+        for cut in [1u64, 2, 7, 1000] { assert "$reply: ${read_in(reply, cut)}" == "$reply: $want" }
+    }
+}
+
+test "a reply is held to its limit in every form, and one cut off without a goodbye is none" {
+    let ok = "HTTP/1.1 200 OK\r\n"
+    for (reply, most, want) in [
+        ("${ok}Content-Length: 5\r\n\r\nabcde", 5u64, "=abcde"), ("${ok}Content-Length: 5\r\n\r\nabcde", 4, "bad"),
+        ("${ok}\r\nabcde", 5, "=abcde"), ("${ok}\r\nabcde", 4, "bad"),
+        ("${ok}Transfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n", 5, "=abcde"),
+        ("${ok}Transfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n", 4, "bad"),
+    ] { for cut in [1u64, 1000] { assert read_in(reply, cut, most) == want } }
+    assert read_in("${ok}\r\nabc", 1, 100, false, false) == "more"
+    // A head without end, and hints without end.
+    assert read_in("${ok}X: ${"a".repeat(MAX_HEAD)}", 1000) == "bad"
+    assert read_in("HTTP/1.1 100 Go on\r\n\r\n".repeat(9), 1000) == "bad"
+}
+
+test "a page sends on only where that is allowed, and to a place that is asked by the same rules" {
+    let moved = "HTTP/1.1 302 Found\r\nLocation: https://b.example/x#y\r\n\r\n"
+    assert read_in(moved, 1, 100, true) == ">https://b.example/x#y"
+    assert read_in("HTTP/1.1 302 Found\r\n\r\n", 1, 100, true) == "bad"
+    assert read_in("HTTP/1.1 304 Same\r\nLocation: https://b.example/\r\n\r\n", 1, 100, true) == "bad"
+    assert next("a.example", 443, "https://b.example/x#y") == "https://b.example/x"
+    assert next("a.example", 443, "/x?q=1") == "https://a.example:443/x?q=1"
+    for to in ["http://b.example/x", "//b.example/x", "x", "https://u@b.example/", "file:///etc/passwd"] { assert !ui_shell.fetch.is_public(next("a.example", 443, to)) }
+}
+
+test "what is asked says no more than it must, and no header can hold another" {
+    let want = "GET /range/21BD1 HTTP/1.1\r\nHost: api.pwnedpasswords.com\r\nConnection: close\r\nAdd-Padding: true\r\nUser-Agent: Vulti\r\n\r\n"
+    assert words("api.pwnedpasswords.com", 443, "/range/21BD1", [("Add-Padding", "true"), ("User-Agent", "Vulti")]) == .Some(want)
+    assert words("a.example", 8443, "/", []) == .Some("GET / HTTP/1.1\r\nHost: a.example:8443\r\nConnection: close\r\n\r\n")
+    for (name, value) in [("A", "b\r\nHost: c"), ("A\r\nB", "c"), ("A", "b\n"), ("A:", "b")] { assert words("a.example", 443, "/", [(name.clone(), value.clone())]).is_none() }
+}
