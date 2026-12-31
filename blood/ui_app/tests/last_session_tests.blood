@@ -24,6 +24,15 @@ fn left_out(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> str needs { app.
     out
 }
 fn forget(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) { std.sync.Shared.with_mutex<Vec<str>, ()>(said, |mut s: Vec<str>| s.clear()) }
+/// Every file that was written, once for each time.
+fn writes(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> str {
+    std.sync.Shared.with_mutex<Vec<str>, str>(said, |mut s: Vec<str>| -> str {
+        let all: Vec<str> = []
+        for x in s { all.push(if x.starts_with("slots/") { "a slot" } else { x.clone() }) }
+        all.sort()
+        std.text.join(all, ", ")
+    })
+}
 fn number(k: str) -> u64 needs { app.device.Disk } { if app.beside.kept() is .Some(m) { app.beside.number(m, k) } else { 0 } }
 
 test "a session of the vault and one of its decoy leave the files beside the slots alike: all are as new as the slots, and the time in the roster is this session's" {
@@ -63,6 +72,9 @@ test "a session of the vault and one of its decoy leave the files beside the slo
         forget(said)
         made.save(shown, T0 + 4)?
         assert left_out(said) == "" && number("seen") == T0 + 4
+        forget(said)
+        made.save(app.core_tests.login("ivy.example", "ada", "Test-1!saved", "", T0 + 4)?, T0 + 4)?
+        let one = writes(said)
         app.call.end(m)
         made.end()
 
@@ -97,6 +109,8 @@ test "a session of the vault and one of its decoy leave the files beside the slo
                 forget(said)
                 o.save(app.core_tests.login("bay.example", "ada", "Test-1!decoy", "", T0 + 20)?, T0 + 20)?
                 assert left_out(said) == "" && number("seen") == T0 + 20
+                // As many files as any save.
+                assert writes(said) == one
                 // No later than what the next session says.
                 app.beside.change() { mut m => m.set_num("seen", T0 + 4); true }
             }
