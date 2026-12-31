@@ -1,0 +1,6 @@
+harness-ct/tools/static_arm64.py xchacha <0.0.22 lib> <0.0.27 lib>: aarch64-unknown-linux-gnu, own back end; left column blood 0.0.22 (#22a8a91f), right column 0.0.27 fork 907a23072 (#df019716); 2026-12-30
+function | lib.a: instructions, branches / divisions / indexed / selects | lib.a: instructions, branches / divisions / indexed / selects
+seam.vx_hchacha20 | 116, 5 / 0 / 0 / 1 | 115, 4 / 0 / 0 / 1
+seam.vx_hkdf | 81, 4 / 0 / 0 / 2 | 58, 1 / 0 / 0 / 2
+seam.vx_open | 215, 12 / 0 / 0 / 2 | 214, 8 / 0 / 0 / 4
+seam.vx_seal | 213, 9 / 0 / 0 / 3 | 188, 6 / 0 / 0 / 2

@@ -62,8 +62,14 @@ for f, text in src.items():
     for m in re.finditer(r"\.t\(|(?<!fn )say_button\(|(?<!fn )asks_banner\(", text):
         got = inside(text, m.end())
         found = re.findall(rf"\{{ {STR} \}}", got) if m[0] != "asks_banner(" else re.findall(rf"\({STR}, ", got)
+        # Those with a name too: t(if gone { LOST_ALL } else { SHUT }).
+        found += [x for n in re.findall(r"\{ ([A-Z][A-Z0-9_]{2,}) \}", got) for x in named.get(n, {}).values()] if m[0] == ".t(" else []
         for x in found:
             if x: used.setdefault(x, f"{f.relative_to(here)}:{text.count(chr(10), 0, m.start()) + 1}")
+# What a question's box says on its button and over its field.
+for f, text in src.items():
+    for x in re.findall(rf"\b(?:go|field): {STR}", text):
+        if x: used.setdefault(x, str(f.relative_to(here)))
 # The colours of a vault, looked up by their number.
 for t in re.findall(STR, re.search(r"fn vault_name\(.*?\n\}", (here / "screens/orbit_art.blood").read_text(), re.S)[0]): used.setdefault(t, "screens/orbit_art.blood")
 # What another system says instead (core/os.blood).

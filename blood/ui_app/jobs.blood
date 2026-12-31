@@ -49,7 +49,7 @@ pub enum Job {
     Sharing { job: app.sharing.Job }
     System { job: app.system.Job }
     /// This device's keys (own_keys.blood).
-    OwnKeys { make: bool }
+    OwnKeys { make: bool, aside: str }
 }
 
 pub enum Answer {
@@ -79,7 +79,7 @@ pub enum Answer {
     Kept { turn: u64, edit: bool, yes: bool, shared: bool }
     Sharing { answer: app.sharing.Answer }
     System { answer: app.system.Answer }
-    OwnKeys { make: bool, found: app.device.Loaded, known: Known, software: bool }
+    OwnKeys { make: bool, found: app.device.Loaded, known: Known, software: bool, stop: Stopped }
 }
 
 /// How a vault was opened, and what is to come of it (`entered`).
@@ -307,7 +307,7 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
 fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move a {
         .Hidden { picture } => s.hidden(move picture),
-        .Sealed { text } => { s.code_saved = false; s.code = text; s.typed[PHRASE].wipe(); s.typed[PHRASE_AGAIN].wipe(); s.screen = .EmergencyKey }
+        .Sealed { text } => { s.code = text; s.typed[PHRASE].wipe(); s.typed[PHRASE_AGAIN].wipe(); s.screen = .EmergencyKey }
         .Key { key, picture } => key_read(mut s, key, picture)?,
         .File { name, bytes } => s.ask(.Run, .Save { name, bytes: move bytes }, .Sharing { wanted: .KeySaved }),
         .Entered { open, came, then } => entered(mut s, move open, move came, then)?,
@@ -323,7 +323,7 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Kept { turn, edit, yes, shared } => { kept_locked(mut s, turn, edit, yes, shared); if yes { app.sharing.work(mut s, .Unsynced)? } }
         .Sharing { answer } => app.sharing.land(mut s, move answer)?,
         .System { answer } => app.system.land(mut s, move answer)?,
-        .OwnKeys { make, found, known, software } => s.keys_found(make, found, known, software),
+        .OwnKeys { make, found, known, software, stop } => s.keys_found(make, found, known, software, stop),
     }
 }
 
@@ -453,7 +453,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
         }
         .Sharing { job } => .Sharing { answer: app.sharing.run(move job)? },
         .System { job } => .System { answer: app.system.run(move job)? },
-        .OwnKeys { make } => run_keys(make),
+        .OwnKeys { make, aside } => run_keys(make, aside),
     }
 }
 

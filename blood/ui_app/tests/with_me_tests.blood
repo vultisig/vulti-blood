@@ -48,6 +48,8 @@ fn get(mut w: app.walk.Walk, site: str) needs { app.device.Disk, app.device.Keys
 test "only shared logins here: Get, the marks, who shares them; a save goes to them; a file opened and saved; Leave" {
     provide { app.machine.Real } { try {
         let t = shared()?
+        // The steps and the words are a Mac's.
+        t.c.w.s.words.os = .Mac
         let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
         defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
         let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])

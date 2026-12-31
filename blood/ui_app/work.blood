@@ -13,6 +13,7 @@ fn App.said(s: App, e: app.call.Fault) -> str {
         "no key in this picture" => return s.t("This picture doesn't open a vault")
         "this picture can't hold a key" => return s.t("This picture can't hold the key. Try another, or pick one below")
         "Not a site" => return s.t("Not a site")
+        x if x == BACKUP_FIRST => return s.t(BACKUP_FIRST)
         "unknown device" => return s.t("Not one of your devices")
         "No host" => return s.t("Other device not found")
         "Connection closed" => return s.t("Connection lost")
@@ -72,7 +73,12 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     for d in move std.mem.replace(mut s.todo, []) { waits.push(move d) }
     s.todo = move waits
     if !s.locks_next() { s.catch_up() }
-    if s.own.wait && s.own.again_at != 0 && s.now >= s.own.again_at { s.look_for_keys(false) }
+    if s.own.wait && s.own.again_at != 0 {
+        // Something was pressed since, which waits for the keys as well.
+        let more = s.todo.len() > s.own.waiting
+        if more { app.device.Keys.wanted() }
+        if more || s.now >= s.own.again_at { s.look_for_keys(false) }
+    }
     if !s.saving() && !s.own.wait && !s.locks_next() { s.poll() }
     if !s.saving() && !s.own.wait && !s.locks_next() { app.system.turn(mut s); app.system.trial_turn(mut s); app.system.cosign_turn(mut s); app.system.accounts_turn(mut s) }
     // Before a job may ask for the next one.
@@ -124,16 +130,20 @@ fn App.trouble(mut s: App, e: app.call.Fault) {
     else { s.fail(why) }
 }
 
+/// Whether there is something to do now. What waits for this device's keys is not: a keyring's question may stand open for minutes. What was pressed
+/// since the keys did not answer is, so that they are asked for again.
+pub fn App.has_todo(s: App) -> bool { !s.todo.is_empty() && (!s.own.wait || (s.own.again_at != 0 && s.todo.len() > s.own.waiting)) }
+
 /// Whether something may come that rings no bell, or the next turn has work: the loop looks often then. Jobs ring (`serve`).
 /// While hiding or preparing a drag, also check for a completed job if its wake-up was missed.
-pub fn App.polls(s: App) -> bool { s.vault_due() || (s.hiding && s.is_running("hide")) || (s.sharing.key_drag.held && s.is_running("sharing")) || s.late_since != 0 || (s.own.wait && s.own.again_at != 0) || !s.todo.is_empty() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.polls(s: App) -> bool { s.vault_due() || (s.hiding && s.is_running("hide")) || (s.sharing.key_drag.held && s.is_running("sharing")) || s.late_since != 0 || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 /// Whether a tick is a turn of `work`: something may come, or the locked device's activity is to be read some seconds after an
 /// unlock (`app.system.box_waits`, whose timer ticks once a second until it is), or the pictures to choose a key from are to be drawn.
 pub fn App.looks(s: App) -> bool { s.waits() || thumbs_due(s) || app.system.box_waits(s) || app.dates.wants(s.words.book) }
 
 /// Whether something may come without a key pressed.
-pub fn App.waits(s: App) -> bool { s.vault_due() || s.late_since != 0 || (s.own.wait && s.own.again_at != 0) || !s.todo.is_empty() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.waits(s: App) -> bool { s.vault_due() || s.first_backup_due() || s.late_since != 0 || (s.own.wait && s.own.again_at != 0) || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 fn App.uses_due(s: App) -> bool { s.open.there() && !s.saving() && (s.own_uses.of != s.open.unlocked || s.own_uses.seen != s.open.version) }
 
@@ -322,8 +332,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
         .Create => create(mut s)?,
         .MakeCode => {
             let p = s.typed[PHRASE].text()
-            let _ = if s.step == .Setup { s.start(.Run, .Seal { share: s.setup_key, spare: [], passphrase: p, name: s.open.stored.name.clone(), decoy: 0 }) }
-                else { s.start(.Run, .Seal { share: s.alone.code, spare: s.alone.sealed_spare.clone(), passphrase: p, name: s.alone.stored.name.clone(), decoy: s.system.keys.decoy_epoch }) }
+            let _ = s.start(.Run, .Seal { share: s.setup_key, spare: [], passphrase: p, name: s.open.stored.name.clone(), decoy: 0 })
         }
         .Hide { picture } => { let _ = s.start(.Run, .Hide { key: s.picture_key(), gallery: picture }) }
         .Image { bytes } => look_at(mut s, move bytes),
@@ -386,10 +395,13 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             }
             let main = went is .Ok(true)
             s.close()
+            let named = main && !app.ssh.clear()
             if main { app.quick.erase(); app.system.forget_list(s, mark); s.ask(.App, .ListClear, .System { wanted: .Nothing }) }
             s.has_main = app.stored.has_main()
             s.main_one = app.stored.main_one_device()
             s.rest()
+            // The vault is gone, its SSH keys' names are not.
+            if named { fail app.stored.unwritten() }
         }
         .CopyPlain { text } => { let t = move text; app.device.Board.copy(t, false); std.text.zeroize(mut s.plain); s.plain = vault.text.own(t); std.text.zeroize(mut t) }
         .Generate => {
@@ -409,6 +421,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             app.items.work(mut s, .OpenSite { id })?
         }
         .Lock => s.lock(),
+        .Afresh => { s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}; s.has_main = app.stored.has_main(); s.main_one = app.stored.main_one_device(); s.system.ssh.none = false; app.quick.erase(); s.rest() }
         .Health => ask_report(mut s),
         .NewKey => if s.own.lost { s.look_for_keys(true) }
         // One pressed twice, or settled on another device meanwhile, is not there any more.
@@ -448,13 +461,13 @@ pub fn App.create_go_on(mut s: App, n: str) needs { app.device.Disk, app.device.
     if s.devices > 1 { s.begin_setup(n, f.slot, f.decoy_slot)?; return }
     s.alone = app.keys.alone(n, f.slot, f.decoy_slot, s.now)?
     s.clear_fields()
-    s.step = .Code
-    s.screen = .EmergencyForm
+    s.step = .Picture
+    s.screen = .EmergencyPicture
 }
 
-/// Both recovery files have been checked, either at export or by the person.
+/// The picture was saved in two places, and one of them read back.
 fn App.finish_creation(mut s: App) {
-    s.screen = .Working { title: s.t(if app.system.renewing(s) { "Making new keys" } else { "Creating vault" }) }
+    s.screen = .Working { title: s.t(if app.system.renewing(s) { "Making a new key" } else { "Creating vault" }) }
     s.todo.push(.Commit)
 }
 
@@ -470,9 +483,9 @@ fn commit(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys,
     s.main_one = true
     s.by_key = true
     s.fill()
-    // A new, empty vault has nothing to export. The list starts reminding
-    // after the first entry. A populated vault keeps its backup offer.
-    s.screen = if s.open.contents.entries.is_empty() { .SecondDevice } else { .KeepBackup }
+    // An empty one too: without a backup a lost device is a lost vault, and what comes later is easy to forget (decision 83).
+    s.came_from = if s.sharing.after.is_empty() { .New } else { .Restored }
+    s.screen = .KeepBackup
 }
 
 /// A key was read, from a code or out of a picture.
@@ -481,6 +494,20 @@ fn key_read(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.de
     s.let_go(s.key)
     s.key = key
     s.screen = .EmergencyOpen { code: false }
+}
+
+/// After a new key, until its first backup is saved: whoever destroys the old picture before that has backups that nothing opens.
+pub const BOTH_PICTURES: str = "First save a new backup. Until then keep both pictures: the old one still opens your old backups."
+/// After that backup: what the old picture still opens.
+pub const OLD_PICTURE: str = "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture."
+
+/// The picture that the app asked for was read, with the vault open: it is this vault's, or a new key can be made now.
+fn App.copy_shown(mut s: App, key: u64, picture: bool) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    if !s.open.there() || !picture || !app.keys.fits(key, s.open.stored.share) { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }
+    s.open.stored.picture_seen(s.now)
+    s.open.stored.save()?
+    s.stop()
+    s.screen = .Finished { title: s.t("Emergency key checked"), hint: "" }
 }
 
 /// The new emergency key is checked, or kept on the other device: the vault says so no more.
@@ -497,7 +524,9 @@ fn checked(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.dev
     // The restore takes the key: its job reads it.
     if s.sharing.restoring.is_some() { s.restore_with(key, picture)?; return }
     if s.sharing.replacing.is_some() { s.replace_with(key)?; return }
-    defer app.call.end(key)
+    let read = key
+    defer app.call.end(read)
+    if s.step == .Copy { s.copy_shown(key, picture)?; return }
     if s.step == .Setup {
         if !app.keys.fits(key, s.open.stored.share) { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }
         // The other devices' vaults say no more that it is not saved, either.
@@ -507,15 +536,11 @@ fn checked(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.dev
     }
     if s.step == .Made { app.system.made_checked(mut s, key, picture)?; return }
     if !app.system.fits_alone(s, key) { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }
-    if picture != (s.step == .CheckPicture) {
-        fail app.call.Fault { tag: app.call.OTHER, why: s.t(if picture { "That's your picture key. Check your QR code here." } else { "That's your QR code. Check your picture key here." }) }
-    }
+    if !picture || s.step != .CheckPicture { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }
     s.check_error = ""
-    if !picture && !s.picture_saved {
-        s.step = .CheckPicture
-        s.screen = .CheckKey { code: false }
-        return
-    }
+    // A decoy's new picture opens nothing: no backup is tried with it.
+    s.end_proof()
+    if s.system.keys.decoy_epoch == 0 { s.proof = read; read = 0 }
     s.finish_creation()
 }
 
@@ -529,7 +554,7 @@ fn open_vault(mut s: App) fails { app.call.Fault } {
 
 fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Entering) needs { std.tasks.Tasks, app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     match how {
-        .Key { share } => { s.stop(); s.let_go(s.key_share); s.key_share = share; s.by_key = true; s.has_main = true }
+        .Key { share } => { let proof = std.mem.replace(mut s.proof, 0); s.stop(); s.proof = proof; s.let_go(s.key_share); s.key_share = share; s.by_key = true; s.has_main = true }
         .Other => { s.by_key = false; s.has_main = s.has_main || !o.stored.decoy }
         .Made { .. } | .Shown => s.by_key = false
     }
@@ -541,6 +566,11 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     if how is .Other { s.items.noted = s.open.unlocked }
     s.fill()
     s.screen = .Unlocked
+    if s.open.stored.boxes_lost { s.screen = .KeepBackup }
+    else if s.open.stored.owes_backup() {
+        // With a folder of its own the backup is written by itself; where that fails the page comes (`first_backup_turn`).
+        if app.backup.kept(s.open.stored).auto.is_none() { s.screen = .KeepBackup }
+    }
     // What another device left for the next Get is older than what this unlock gives (`dropDevicePackage`, AppModel.swift:1894): a Get later would put it over
     // the store that is made now, and find passwords that have changed since. In the decoy too, so that the files say nothing of which it was: it is sent again.
     app.device.Disk.remove(app.beside.PACKAGE)

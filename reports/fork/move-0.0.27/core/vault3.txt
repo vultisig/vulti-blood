@@ -1,0 +1,37 @@
+harness-vault3 on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-vault3/build-blood.sh      # its sync-copies.sh --check passed
+  (cd harness-vault3 && cargo test --release --locked -- --nocapture)   # reference: vultisig/vulti at 3f6bfc16
+  (cd blood/vault3 && blood test && blood test --release)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  21cbedf0264b9d7a 2449556 target/m-vault3/blood/libvk3_vault3.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/differential.rs: test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/pins.rs: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/vectors.rs: test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (4 more binaries with 0 tests: ok)
+counts printed:
+  keys: cases 40000 comparisons 150098 refused by both 5378 mismatches 0 seed 0x564b335641554c54
+  changed_wraps: cases 96000 comparisons 192000 refused by both 115411 mismatches 0 seed 0x564b335641554c54
+  wrap_and_unwrap: cases 60000 comparisons 422559 refused by both 1988 mismatches 0 seed 0x564b335641554c54
+
+Blood tests (blood/vault3):
+  blood test:           ok listed=0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sum: seed 0x564b335641554c54, 196,000 cases, 150,098 + 422,559 + 192,000 = 764,657 comparisons, 0 mismatches;
+  tests through the core (vectors) 2 of 2; pins 1 of 1.
+0.0.22 (reports/crypto/vault3.md): this seed 196,000 cases, 764,657 comparisons with the same three per-test
+  figures and "refused by both" counts, 0 mismatches; Blood tests 5 of 5 dev and release.
+  Here: same in every figure. Not run here: the report's second seed 0x2 (764,495 there).
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/vault3/ (not in the repository)

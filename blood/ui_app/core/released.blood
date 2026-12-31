@@ -73,6 +73,7 @@ pub layer Store(move root: str, move home: str): app.device.Disk needs { std.sys
         // By the home's own folder, so that a slot there has a slot's rights.
         provide { app.device.Folder(base(root, home, name)) } { app.device.Disk.soon(leaf(home, f), bytes) }
     }
+    fn set_aside(to: str) -> Option<str> { let all = PER_HOME.to_vec(); all.retain { n => n != "slots" }; all.push("homes"); all.push("front"); all.push("slots"); app.places.aside([(root.clone(), all)], to) }
     fn settled(folder: str) -> bool { let .Some(f) = under(home, folder) else { return false }; provide { app.device.Folder(root.clone()) } { app.device.Disk.settled(f) } }
     fn remove(name: str) { if under(home, name) is .Some(f) { provide { app.device.Folder(root.clone()) } { app.device.Disk.remove(f) } } }
     fn names(folder: str) -> Vec<str> {

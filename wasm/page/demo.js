@@ -1,8 +1,8 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=c74a554e'
-import { samples } from './samples.js?v=c74a554e'
-import { programs } from './programs.js?v=c74a554e'
-import { zip, unzip } from './zip.js?v=c74a554e'
+import { around } from './around.js?v=7a10f406'
+import { samples } from './samples.js?v=7a10f406'
+import { programs } from './programs.js?v=7a10f406'
+import { zip, unzip } from './zip.js?v=7a10f406'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12, action: 17 }
 const SHOW_MENU = 6
 
@@ -39,7 +39,7 @@ let asks = 0
 function ask(to, call, args, move = []) {
   return new Promise((done, not) => { const n = ++asks; asked.set(n, [done, not]); worker.postMessage({ n, to, call, args }, move) })
 }
-const STEADY = ['step', 'resize', 'point', 'type', 'scan', 'drop', 'files', 'chose', 'lock', 'act', 'told', 'anew', 'pick', 'sys', 'seen', 'photo', 'look', 'lay', 'reply']
+const STEADY = ['step', 'resize', 'point', 'type', 'scan', 'drop', 'files', 'chose', 'lock', 'act', 'told', 'anew', 'pick', 'sys', 'seen', 'photo', 'look', 'lay', 'reply', 'link']
 /// A device as the page knows it: what its screen says was sent by the worker; what is asked of it is done there, in order.
 function remote(key) {
   const box = $(key), d = { key, box, screen: box.querySelector('.screen'), told: null, said: { screen: '', nodes: [], fields: [] }, tree: () => d.said, frames: 0 }
@@ -71,7 +71,7 @@ async function open() {
   const mine = ++run
   opened = false
   try {
-    worker ||= new Worker('worker.js?v=c74a554e', { type: 'module' })
+    worker ||= new Worker('worker.js?v=7a10f406' + (LINKING === 'on' ? '&link' : ''), { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -111,6 +111,7 @@ async function open() {
     window.demo.ready = true; tabs()
     look()
     if (APP && had.includes('phone2')) await second(true)
+    if (APP) linkUp()
   } catch (e) {
     if (mine !== run) return
     console.error(e)
@@ -123,6 +124,16 @@ async function open() {
 
 /// One tab at a time: two would write over each other's vaults.
 let lone = null, opened = false
+/// Linking with devices elsewhere (link.js). Off is index.html, whose policy names no other host; on is link.html, whose policy names these four. 'no': neither.
+const LINKING = document.body.dataset.linking, RELAYS = ['use1-1', 'usw1-1', 'euc1-1', 'aps1-1'].map(n => `https://${n}.relay.n0.iroh.link./`)
+if (LINKING === 'on' || LINKING === 'off') $('link').onchange = () => { location.href = LINKING === 'on' ? './' : 'link.html' }
+async function linkUp() { if (LINKING === 'on' && !await all.laptop.link(RELAYS)) $('linked').textContent = 'It could not be turned on.' }
+let linkSaid = null
+function linkState() {
+  if (LINKING !== 'on' || !all.laptop || all.laptop.linked === linkSaid) return
+  linkSaid = all.laptop.linked
+  if (linkSaid) $('linked').textContent = linkSaid === 'up' ? 'On. A relay is there.' : 'On. No relay has answered yet.'
+}
 const alone = () => lone ||= !navigator.locks ? Promise.resolve(true) : new Promise(y => navigator.locks.request('vulti-blood-wasm', { ifAvailable: true }, lock => { y(!!lock); if (!lock) { lone = null; return } return new Promise(() => {}) }).catch(() => y(true)))
 function keeping({ on, why, none }) {
   if (!$('kept')) return
@@ -831,7 +842,7 @@ const at = () => { const i = STEPS.findIndex(s => !s.done(seen)); return i < 0 ?
 let drawn = ''
 function look() {
   if (!all.watch?.said.nodes.length || !all.phone.said.screen) return
-  learn(); camera(); choosers(); stock(); sys.draw()
+  learn(); camera(); choosers(); stock(); sys.draw(); linkState()
   const i = at(), s = STEPS[i] || DONE
   const key = i + ' ' + busy
   if (key !== drawn) {

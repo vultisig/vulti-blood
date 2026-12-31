@@ -1,0 +1,1 @@
+Package { name: "first", version: "0.1.0", deps: [Dep { name: "sjson" }], ffi: Ffi { symbols: ["vp_*"], common: Link { ld_flags: ["--allow-undefined"] } } }

@@ -70,7 +70,52 @@ way round is `BLOOD_DB`, a store outside the workspace:
 | root folder new, same path | 19.5 | 39 | same bytes |
 | the same files at another path | 19.9 | 40 | same bytes |
 
-So the gate's workspaces can go on being made anew. Each workspace that builds beside another needs a store of its own.
+**A store belongs to one workspace path, and the last row above proves nothing: its files were the same.** Found by the planted faults
+before anything was pushed. On 0.0.23, a store that was made at one path and is given to a workspace at another makes the compiler print one
+warning ("BLOOD_DB ... belongs to workspace ...") and then build the first path's sources: 5 s, exit 0, the old program byte for byte though a
+line of the source had changed, and 787 of 787 tests green where an empty cache gives 786. A changed toolkit pin was missed the same way.
+With the store at its own path and the root made anew each time (0.0.23, tried alone), each equals an empty cache byte for byte: a changed
+source, a changed toolkit pin, back to unchanged; a deleted source file refuses to build. So: the gate's workspaces go on being made anew,
+each path has a store of its own with the path in its name, and no row here counts as proof unless its inputs differed.
+
+## One push on the gate's own compiler (0.0.23, SHA-256 `94a976ef…d654`), main at `658cd59e`
+
+`push.sh` whole, its fetch and push taken out, nothing else on the machine:
+
+| | Wall s | CPU s | Fast tests |
+|---|--:|--:|---|
+| before, cache empty | 1,018 | 3,844 | 787 of 787 |
+| before, the same sources again | 740 | 2,826 | 786 of 787 |
+| after (first design of the stores), stores empty | 774 | 2,968 | 786 of 787 |
+| after, the same sources again | 413 | 1,530 | 786 of 787 |
+
+The one red test is main's own, in the unchanged script too: "a save that hangs at any of its files, and Lock over it" takes 27.4 s of
+its 30 s limit when it passes and runs out of time when four other compiles run beside the tests. Session A splits it into three.
+The two "after" rows above are of the first design, whose stores a workspace at another path could meet.
+
+**The mend as it is on `vulti-wip/speed-of-work` (`4fd118a3`)**: a store for each workspace path (`blood/ui_app/db.sh`), and in `push.sh` the
+Mac's part, AutoFill's library, the next compiler and the walks end before the fast tests begin:
+
+| | Wall s | CPU s | Fast tests |
+|---|--:|--:|---|
+| after, stores empty (objects cached) | 847 | 2,588 | 787 of 787 |
+| after, the same sources again | **447** | 1,584 | 787 of 787 |
+
+**Warm equal to cold**, each case through `checks/ci/fast.sh` (text checks, build, 787 fast tests, two and three devices, onlooker), the workspace
+made anew each time; cold is no store and an empty cache:
+
+| Planted | Warm | Cold |
+|---|---|---|
+| nothing, twice | green, program `9f22612a…` | the same |
+| a changed source (`state.blood`: DELETE in any case) | red on "settings: Delete vault only when DELETE is typed", `dc8e1c87…` | the same test, the same bytes |
+| a changed toolkit pin (the commit before) | 777 passed, 10 refused, exit 1, `47aa7f08…` | the same |
+| a deleted test file (3 tests) | 784 listed; its tests by name: refused | refused |
+| a deleted source file | the build refuses | the build refuses |
+
+The two deletions were run at `blood` itself: through `fast.sh` a text check stops both in half a second. Not shown: `slow.sh` whole after its
+change (its release build no longer runs on one core; its test program still compiles on one); the Mac's IR takes no store (its folder stays
+empty), so that part costs what it did; nothing ran on a Mac. Stores: the app's is 3 GB after two runs and 4.3 GB after seven; over 8 GB one
+begins again, and one that nothing used for 7 days goes.
 
 ## The fast tests, closer (0.0.25)
 
@@ -83,6 +128,36 @@ So the gate's workspaces can go on being made anew. Each workspace that builds b
 
 The profile: three groups of tests; what the compiler does before they run is 17 s, 10 s and 0.4 s. The other 330 s are the 771 tests
 themselves, linked and run six at a time. No verdict is reused ("test verdict cache disabled for app: native link inputs could not be proved").
+
+## The Rust side: the root workspace from a clean checkout (30 Dec, the same machine, Blood 0.0.22 as pinned)
+
+Each alone, clean `target/`. Before: main. After: branch `vulti-wip/speed-of-work` at `86f3eab3` (not on main yet).
+
+| | before | after |
+|---|---|---|
+| `scripts/build-blood.sh`, no arguments | stops at `actlog`: undefined `va_host_psl_domain` | 62 s, 22 libraries, the crypto seam first |
+| `cargo test --no-run` | 506 s wall, 1,945 CPU-s | 373 s, 1,443 CPU-s |
+| `target/` | 24 GB | 9.4 GB compiled, 9.7 GB after the tests |
+| `cargo test --no-fail-fast` | stopped by hand, unfinished, at 3 h 56 min | 51 min (3,045 s, 6,401 CPU-s) |
+| tests | 306 reached: 267 ok, 22 ignored, 17 failed | 370: 346 ok, 23 ignored, 1 failed |
+
+- The change: `build-blood.sh` with no arguments builds the 22 modules the root's tests load, not every package
+  under `blood/`; `opt-level = 3` for `vb-picture`, `vb-picture_gallery`, `vb-picture_key`; `debug = "line-tables-only"`.
+  No test is changed; overflow checks and debug assertions stay on.
+- Why it was slow: the picture harnesses compile Vulti's reference into their own crate, where "dependencies at
+  opt-level 3" does not reach. Three test programs ran 1,912 s, 1,375 s and 1,105 s; a fourth
+  (`picture_key`'s `tests/vectors.rs`) was at 2 h 27 min when the run was stopped.
+- Why 24 GB: about 180 test programs of about 200 MB each; every one links `vulti-core` whole, with full debug info.
+- The same results: of the 306 tests the run before reached, 267 ok and 22 ignored are the same after, 1 fails the
+  same (`vb-picture_gallery` `the_copy_is_the_pinned_source`: "no Vulti clone beside this repository"), and 16
+  that failed with "Blood library not built" pass. None went from ok to anything else. 64 tests were never reached before.
+- A failing test's backtrace with line tables only still names function, file and line.
+- Whose the `actlog` link is: nobody's fault. `actlog`, `quick`, `sites`, `sync` and `vault` call a function of
+  their own harness (`va_`, `vq_`, `vs_`, `vy_`, `vv_host_psl_domain`), all outside the root workspace, and cannot
+  be linked alone; each has its harness's own `build-blood.sh`.
+- Still slow after: `picture_key` `tests/vectors.rs` 1,748 s (57% of the run), its `differential` 271 s,
+  `sjson` fuzz 187 s, `picture_key` `seam` 176 s, `picture_gallery` vectors 117 s.
+- Not run: the 25 harnesses outside the root; a Mac; a planted fault (nothing is remembered between runs here).
 
 ## Not measured yet (this file grows)
 

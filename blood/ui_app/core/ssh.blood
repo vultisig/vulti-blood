@@ -55,10 +55,7 @@ pub fn keys_in(entries: [vault.entry.Entry], me: u8) -> Vec<Listed> {
         let blob = blob_of(it.fields.get_cloned("public_key") ?? "") ?? continue
         let key_id = unhex(it.fields.get_cloned(sshroot.ssh.KEY_ID) ?? "") ?? []
         if two && key_id.len() != 16 { continue }
-        let b = std.bytes.Bytes.with_capacity(mac.wire.room_of_item(it))
-        mac.wire.put_item(mut b, it)
-        let name = try { std.text.from_utf8_slice(app.call.plain(1024, |mut out| mac.items.vb_mac_item_title(b, mut out))?)?.clone() } catch { _ => "" }
-        b.zeroize()
+        let name = app.listing.title_of(it)
         out.push(Listed { blob, name: if name.is_empty() { "SSH key" } else { name }, signer, key_id })
     }
     out
@@ -118,12 +115,16 @@ fn others() -> Vec<Listed> needs { app.device.Disk } {
     all.retain { k => k.home != home }
     all
 }
-/// This device has no main vault any more.
-pub fn clear() needs { app.device.Disk } {
+/// This device has no main vault any more. A disk that takes no write may still let go: then the whole list goes, and another home's keys are in it again at its
+/// next unlock (`keep`). False: something of this vault's is still there.
+pub fn clear() -> bool needs { app.device.Disk } {
     let left = others()
-    if left.is_empty() { app.device.Disk.remove(LIST) } else { let _ = app.places.put(LIST, encode(left)) }
+    if left.is_empty() || !app.places.put(LIST, encode(left)) { app.device.Disk.remove(LIST) }
     app.device.Disk.remove(ROOT)
     app.device.Disk.remove(ME)
+    let now = if app.device.Disk.read(LIST) is .Some(b) { decode(b) } else { [] }
+    let home = number()
+    !now.any { k => k.home == home } && app.device.Disk.read(ROOT).is_none() && app.device.Disk.read(ME).is_none()
 }
 pub fn me() -> u8 needs { app.device.Disk } { let n = std.num.parse_u64(std.text.from_utf8_slice(app.device.Disk.read(ME) ?? []) ?? "") ?? 0; if n > 255 { 0 } else { n.to_u8() } }
 

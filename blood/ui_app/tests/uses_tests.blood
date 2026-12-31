@@ -77,7 +77,7 @@ test "a login's page shows its uses; the menu to add has How to import" {
 test "the key's code fills the window on a click, and goes on a click or Escape, which stays on the screen" {
     let s = app.App.new(app.words.Words.english())
     s.screen = .EmergencyKey
-    s.step = .Code
+    s.step = .Setup
     s.code = "VULTI1:test"
     let w = app.walk.Walk.new(move s, "")
     for size in app.walk.SIZES {
@@ -98,7 +98,7 @@ test "the key's code fills the window on a click, and goes on a click or Escape,
     }
     // It goes with its screen.
     w.send(.Big { on: true })
-    w.send(.ToPicture)
+    w.send(.ToCheck)
     assert !w.s.big
     w.send(.Big { on: true })
     assert !w.s.big
@@ -307,6 +307,8 @@ test "in the decoy what was used is written into the decoy, and the vault it hid
         provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 9000) } {
             let f = app.stored.find("blood test one")?
             let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+            // With a code, as the released app makes one: its backup is not asked for first.
+            a.with_code = true
             let code = app.keys.open_code(a.seal_code("amber lamp violet comb harbour")?, "amber lamp violet comb harbour")?
             defer app.call.end(code)
             let o = a.commit(T0)?

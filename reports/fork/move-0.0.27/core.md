@@ -1,0 +1,197 @@
+# Move to Blood 0.0.27: the core, proved again
+
+2026-12-30, step 3 of `../move-0.0.27-BRIEF.md`. Linux x86-64 (4 cores, 15 GB, one shared cloud machine) and, by emulation, arm64.
+vulti-blood 9c4ad59d; the Rust is vultisig/vulti 3f6bfc16 (each harness: the commit its manifest names). No port, harness or script was changed.
+Nothing here ships; no cryptographer has reviewed it. Files named below are in `core/`.
+
+**The compiler.** `vulti/all-0.0.27` at 907a23072, release-built by upstream's 0.0.27 tarball (`blood-0.0.27-linux-x86_64.tar.gz`, SHA-256 `cf8ed842...0e28878a`, checked): `blood 0.0.27 (#df019716, store vintage #b6a0044a)`, SHA-256 `8f7c88375d6061b23a421abea1cdc0f1afaaf37129958c343f9677c21bee49d9`: **the same file as the fork session's.** Its own std-store built with it. The 0.0.22 beside it in every comparison is the installed stock one (#22a8a91f), whose library is the core report's to the hash (`260e631dcec2f9b1`).
+
+## What is not green
+
+1. **`harness/quick`, `tests/wipes.rs` fails on 0.0.27** (`quick.txt`). After `rebuild` of the large set one whole 32-byte copy of a name's slot key is on the dead stack; the test allows that for the device key only. With stock 0.0.22 on this machine the test passes (0 pieces); with 0.0.27 it fails on both back ends. Nothing on the heap. The library's own memory search finds nothing for the app's calls (point 3), so it is the standalone quick library's `rebuild` frame as the new compiler lays it out. A mend (a wipe of that frame, or `@scrub`) is a change of a port: not made.
+2. **Speed: six rows are over the Rust** on this machine, on 0.0.27 and on 0.0.22 alike (point 4). 0.0.27 puts no further row over. Eleven rows are slower than on 0.0.22 beyond what the runs differ; no cause was proved.
+3. **Three checks fail as written, by their own text and not by the library:**
+   - `mac/blood-ffi/threads.sh` cannot build its broken copies: 0.0.27 refuses a cache inside the checkout (`cache directory ".../target/mac-threads/broken/cache" is inside checkout`). With the same loop and the cache outside: 5 of 5 caught.
+   - `mac/blood-ffi/broken/items.txt` line 20 (`cos` of an `f32` in place of the `f64` one) is no longer broken: upstream's `std/math/trig.blood` now reduces in `f64` (`cos_kernel32(r: f64)`), and the picture is the same. MISSED; it needs another edit.
+   - `harness/ct/check.sh mldsa` says NOT ACCEPTED: the same places under other function names (point 5). `harness/ct/accepted/mldsa.txt` needs the new names.
+4. **Not finished when this was written:** see "Still running" at the end.
+
+## 1. The library against the Rust
+
+`mac/differential/run.sh 1`: 24 parts (the 25th, threads, is `threads.sh`), two seeds, own back end and clang.
+
+| | Cases | Wrong | Traps |
+|---|--:|--:|--:|
+| x86-64, both seeds, both back ends (`differential-x64.txt`) | **7,120,312** | 0 | 0 |
+| the same on 0.0.22 (core report) | 7,120,312 | 0 | 0 |
+| arm64 under qemu, seed 1, both back ends (`differential-arm64.txt`) | **3,561,636** | 0 | 0 |
+
+The arm64 library is cross-built by the fork (`--target aarch64-unknown-linux-gnu`); the cases, with the Rust's answers in them, come from the x86-64 case program (`arm64-diff.sh`). Case counts by part are those of x86-64.
+
+**Broken copies** (594 in `mac/blood-ffi/broken/` without threads; each built and run; `broken-x64.txt`): see "Still running" for the count so far; one miss, item 3 above. The core session had run 5 on 0.0.22.
+
+## 2. The harnesses
+
+All 23 `harness/*` that have a `build-blood.sh`: built, `cargo test --release --locked`, the port's own `blood test` and `blood test --release`. One stored file each (`<name>.txt`: commands, counts, library hashes, compiler commit, date). **Every comparison with the Rust: 0 mismatches**, counts as in the 0.0.22 reports.
+
+| Harness | Rust tests | Comparisons | Vectors | Blood tests |
+|---|--:|--:|---|--:|
+| xchacha | 6 of 6 | 1,000,000 | the draft's | 12 |
+| mlkem | 7, ACVP 1 | 1,856,000; 18,560,000 at `MLKEM_N=1000000` | **NIST ACVP ML-KEM-768: 167 of 167** (libcrux 167, portable 147) | 19 |
+| mldsa | 9, ACVP 2 | 2,466,994 | **ACVP ML-DSA-65: 235 of 235**, 210 do not apply | 18 |
+| p256 | 17 | 3,978,311; seed 2: 3,978,106 | Wycheproof 386 (147 valid, 20 not, 219 refused) | 34 |
+| p384 | 16 | 4,018,230; seed 2: 4,018,921 | Wycheproof 407 (168, 20, 219) | 29 |
+| frost | 11 | 2,580,000 | RFC 9591, RFC 8032 | 17 |
+| keys | 14 (the three files that run on Linux) | both seeds, and against `crypto-seam` | HMAC, HKDF, PBKDF2 | 21 |
+| pqid | 8 | 748,298 | 1 | 9 |
+| passkey | 10 | 1,431,315 | 2 | 22 |
+| seal | 16 | 2,201,576 + 429,047 | 4 | 16 |
+| seal3 | 9 | 793,463 | 3 | 9 |
+| vault3 | 6 | 764,657 | 3 | 5 |
+| sshroot | 11 | 6,612,794 | 2 | 17 |
+| shares | 33 | 4,856,051 | | 10 |
+| cosign | 5 | 1,125,496 | | 5 |
+| emergency | 9 | 7,987,129 | 1 | 6 |
+| unlock | 12 | 1,138,200 | | 4 |
+| pairing | 10 | 3,005,971 | 1 | 10 |
+| quick | **12 of 13** | 11,659,183 | 1 | 9 |
+| sync | 13 | 3,153,050 | 2 | 12 |
+| vault | 16 | 3,082,836 | 2 | 9 |
+| actlog | 16 | 2,476,151 | 1 | 24 |
+| siterules | 4 | 22,967,082; 53,567,082 at `VS_CASES=2000000` | | 3 |
+
+ACVP: `vectors/acvp/fetch.sh`, usnistgov/ACVP-Server at 3adf0837, 14 files, each against `vectors/acvp/SHA256SUMS`.
+Not failures: `keys`' `random`, `release` and `wipe` tests need macOS, as before. `sync`'s `reconcile_and_resolve` compared 132,004 where the stored file has 132,006 (a count that moves from run to run; 0 mismatches). `vault`'s `versions_of_one_date` split differs (the Rust's hash map order). In `actlog`'s residue test (asserts nothing on it) the inner hash state is found less often than on 0.0.22.
+
+## 3. Secrets left in memory
+
+| | x86-64 own | x86-64 clang | arm64 own |
+|---|---|---|---|
+| `residue.sh`, 15 programs (`residue-x64.txt`, `residue-arm64.txt`) | nothing left behind | nothing left behind | nothing left behind |
+| of them the search over all 335 calls | 380 arguments, 17,229 freed blocks held: of what is not allowed, nothing | the same | the same |
+| `freed/run.sh`: 24 parts (1,782,109 cases) and the 12 search programs (`freed-x64-*.txt`) | 0 places free a secret (33 a name) | 0 | not run |
+| `threads.sh`, 6 rows, 400 rounds | right, 0 wrong | right, 0 wrong | not run |
+
+On arm64 `residue.sh` ran as a copy with the cross compiler and the emulator in it (`arm64-residue.sh`); its clang half: "Still running".
+`threads-x64.txt`: `threads.sh` on the loaded machine gave "nothing was tried" in two rows (the threads never met) and missed one broken copy; alone on the machine all rows are right and 5 of 5 copies are caught.
+
+**The wipes, kind by kind** (`wipes.txt`). The source is the same text for both compilers: 322 lines call `std.mem.volatile_zero` (154 of them `defer`), 423 `.wipe(`, 46 `fn wipe`, 53 `black_box`; the library has no `@scrub` and no `@constant_time`. In the code:
+
+| | 0.0.22, handed to LLVM | 0.0.27, handed | 0.0.22, optimised | 0.0.27, optimised |
+|---|--:|--:|--:|--:|
+| volatile wipes (`memset`, volatile) | 830 | **876** | 1,448 | 1,418 |
+| of them: ports and layer / std / runtime | 721 / 109 / 0 | 766 / 109 / 1 | | |
+| calls of the fork's wipe at a trap | 0 | 8 | 0 | 9 |
+
+The count went down in 5 functions and up in 27. Read in one of the five (`emergency.seal_emergency_key`, 3 to 2): the two failing exits now share one wipe, and each of the three exits still passes one. The other four were not read; the memory search covers their calls.
+`store volatile` (1,670, now 1,003) is no wipe: it is the export frame's saved state, five a call before and three now.
+
+## 4. Speed
+
+`mac/differential/speed.sh`'s program, 89 rows; three rounds, the four libraries in turns, the machine doing nothing else; medians (`speed.md`, `speed-summary.txt`, `speed-runs/`).
+
+**Over the Rust, own back end** (median, and the three runs):
+
+| Row | 0.0.27 | 0.0.22, today |
+|---|--:|--:|
+| `newLogin` | 1.74 (1.73 to 1.74) | 1.83 |
+| `totpFromSecret` | 1.16 (1.15 to 1.16) | 1.10 |
+| `planPasswordImport`, 1,000 rows | 1.11 (1.02 to 1.18) | 1.13 |
+| `parseOtpauth` | 1.09 (1.05 to 1.10) | 1.08 |
+| `KeyShare.fromBytes` | 1.01 (0.96 to 1.05) | 1.03 |
+| `HiddenPicture.hide` | 1.01 (0.99 to 1.09) | 1.01 |
+
+The same six on both, and with clang (`newLogin` 1.61). **This machine does not give the core report's "87 of 89" for 0.0.22 itself**: there `newLogin` was 0.77 and only the two picture rows were over. The Rust's `newLogin` takes 1.5 µs here. So the column to compare with is today's 0.0.22, measured in the same minutes, and by it 0.0.27 puts no row over the Rust that 0.0.22 has under it. `EmergencyKey.fromPicture` (1.04 and 1.07 in the core report) is 0.99 here.
+
+**Against 0.0.22:** geometric mean of all rows 1.024. Slower by more than 3 %: 35 rows; faster by more than 3 %: 30. Slower with no overlap of the three runs, 11:
+
+| Row | 0.0.27 / 0.0.22 | of the Rust |
+|---|--:|--:|
+| `EntryIndex.view`, a search, 1,000 logins | 1.22 | 0.73 |
+| `VaultLog.toBytes`, 1,000 | 1.20 | 0.38 |
+| `VaultLog.deltaPartsFor` a new device, 1,000 | 1.16 | 0.35 |
+| `EntryIndex.view`, by date, 1,000 | 1.15 | 0.79 |
+| `EntryIndex.view`, "amber" typed, 1,000 | 1.14 | 0.43 |
+| the same, 10,000 | 1.13 | 0.25 |
+| `EntryIndex.view`, "mail" typed, 10,000 | 1.12 | 0.42 |
+| `VaultLog.fromBytes`, 1,000 | 1.12 | 0.71 |
+| `VaultLog.sketch`, 1,000 | 1.08 | 0.87 |
+| `EntryIndex.view`, "mail" typed, 1,000 | 1.07 | 0.45 |
+| `VaultLog.summary`, 1,000 | 1.07 | 0.41 |
+
+The other 24 are in `speed-summary.txt`; their runs overlap (for example `EntryIndex.view` by name, 10,000: 1.43 by the medians, 0.33 to more than 1 by the runs: one run of three was slow).
+**Cause: not found.** Seen with callgrind on the search row: std's text comparison changed (`std.cmp_long` is gone and `std.text.cmp` does all of it, 59 % more instructions in that function), and the sorted and searched views lean on it. Not shown to be the reason; the `VaultLog` rows were not looked at.
+Faster: reconcile with one login changed 0.82, `VaultSlot.open` at 1,000 0.84, `Vault.fromBytes` 0.88, `newLogin` 0.89, `siteLabels` 0.90.
+Not measured: arm64 (emulation says nothing), a Mac, the primitive harnesses' own speed tables.
+
+## 5. Constant time
+
+A new compiler makes new code, so all of it was traced or read again (`ct/`).
+
+**Traced** (`harness/ct/check.sh`: valgrind with the secrets marked undefined; four builds each: default processor and plain x86-64, own LLVM and clang; `ct/x64-taint.txt`, and the places of the default build in `ct/x64-<port>-default-taint.txt`):
+
+| Port | Places in the four builds | Against the accepted list |
+|---|--:|---|
+| keys | 12 | the same |
+| mlkem | 93 | the same |
+| frost | 8 | the same |
+| p256 | 72 | the same |
+| p384 | 76 | the same; `branch_budget.py`: ok in all four |
+| mldsa | 83 / 68 / 86 / 74 | **the same sums, other names**: `next_entries` is now inside `sample_uniform4` (8 addresses, 2/5/5/5 branches), and `sign_mu`'s 26/14 are `pack_hint` 24/12 and `sign_mu` 2. Read, each line: the rejection sampling of the public matrix, the hint of a finished signature, the accept-or-try-again test |
+
+**Read, arm64** (no tool marks secrets there). `static_arm64.py` on the libraries of both compilers, own back end: instructions, branches, divisions, indexed accesses and selects of every function, 0.0.22 beside 0.0.27 (`ct/arm64-<port>-static.txt`, six ports). No division in either. 0.0.27 inlines less: many helpers are functions of their own now (`digit`, `fold`, `step_p`, FROST's field), and some functions have more branches. Read branch by branch, with the instructions before each (`ct/arm64-read.txt`): FROST `edwards.digit` and P-256 `digit`; ML-KEM `cbd` (1 branch before, 10 now), `encode_poly` (11, 32), `noise4` (3, 13), `decaps_internal` (8, 12); ML-DSA `vec_exceeds` (1, 9); P-384 `minv`, `step_p`. Every branch tests a length, a position, a count, a flag of a hash state or whether two addresses overlap; none tests a value loaded from a secret.
+
+**Not checked:**
+- the other arm64 functions whose counts changed: ML-DSA `pack` (12 to 59), `pack_hint` (85), `absorb4`, `keccak4`, `unpack`, `verify_any`; ML-KEM `absorb4`, `decode_poly`; the `seam.*` exports; P-256 `mul` and `mul_base` (5 to 6 each): the tables say where to look;
+- arm64 built by clang; `std.crypto` branch by branch; `keys` and `xchacha` on arm64 beyond the counts;
+- the ports above the primitives (seal, passkey, cosign, sshroot, unlock and the rest): their readings in `reports/crypto/` were not repeated, only `unlock`'s build-time machine-code check passed again;
+- time by measurement; multiplications whose time depends on operands.
+
+## 6. Size
+
+The library as a shared one, its calls alone, unused parts left out, stripped (`sizes.txt`, with the command):
+
+| | 0.0.22 | 0.0.27 | |
+|---|--:|--:|--:|
+| own back end | 6,205,240 | **5,355,856** | -849,384 (-13.7 %) |
+| clang | 6,250,296 | 5,392,712 | -857,584 |
+| of it code, own | 4,861,184 | 4,456,192 | |
+| the trap's table (`.blood_blame`, and `.blood_loc` in 0.0.27) | 588,044 | 389,889 | |
+| the static archive, own | 17,473,254 | 14,128,950 | |
+
+The 0.0.22 figure is the core report's to the byte. The Rust's (8,447,976) was not built again. The harness libraries' sizes are in each `<name>.txt`.
+
+## Downloads
+
+| From | What | SHA-256 |
+|---|---|---|
+| github.com/anomalyco/blood, release v0.0.27 | `blood-0.0.27-linux-x86_64.tar.gz`, 149,756,344 bytes | `cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a` (its `SHA256SUMS.txt`) |
+| archive.ubuntu.com, noble-updates | `qemu-user_8.2.2+ds-0ubuntu1.20_amd64.deb` | `f55e603fcebde493eab0b54acd1103df038e99399761e5ae1d9fa8f03c0db9ff` |
+| archive.ubuntu.com, noble | `libc6-arm64-cross_2.39-0ubuntu8cross1_all.deb` | `76547cb8a4d7f057e23dcade45a17fc0f3d5c2fa0d3ff125bca56f7c4ecd7a07` |
+| | `libc6-dev-arm64-cross_2.39-0ubuntu8cross1_all.deb` | `04c6956de42669a53e620ad04a32475ea0bd4325808c227bf5ba52498f0d3f90` |
+| | `linux-libc-dev-arm64-cross_6.8.0-25.25cross1_all.deb` | `6a5a00b8ba8de66862e05493def87a5cbbb23b949601e45a5e3cbde56505cb6b` |
+| static.rust-lang.org | `rust-std-1.100.1-aarch64-unknown-linux-gnu.tar.xz` (unpacked, not used: no harness ran on arm64) | `0d3133492cb063e54073458f05dc59d7ec05a944f6942f47854b6aef74b6ec26` |
+| raw.githubusercontent.com/usnistgov/ACVP-Server at 3adf0837 | 14 JSON files | `vectors/acvp/SHA256SUMS` |
+| crates.io, github.com/vultisig/vulti | what the lock files name | by the lock files |
+
+Each Ubuntu package against the archive's own `Packages` index; unpacked with `dpkg-deb -x`, nothing installed. As in `reports/crypto/linux-arm64.md`, GCC's unwinder is `harness/ct/arm64/unwind.c`.
+
+## How it ran, and what went wrong on the way
+
+- The compiler: `blood build blood.drive.main -o blood` in the fork's checkout with the tarball's `blood` first in the path, `BLOOD_TOOLCHAIN_AUTO=0`; then `blood build --std-store`. Scripts take it with `VB_BLOOD=0.0.27`.
+- **The compiler's cache grows by about 110 MB for each broken copy** (11 GB after 88). The run was stopped there and the copies run again one part at a time (`run.sh 1 <part>`, unchanged, from a second checkout), the cache removed after each part.
+- I cleared the shared cache once while harnesses were building; `seal`'s Blood tests ran in that minute and passed twice.
+- Two copies of the arm64 memory search ran into one folder; both were stopped and it was run again alone. The figures are of that run.
+- Harness folders named `file:///Users/dev/...` were pointed at github.com/vultisig/vulti by a git setting in the environment; no manifest was changed.
+
+## Not checked
+
+A Mac, a real arm64 processor, Windows; the harnesses on arm64 and with clang; the freed-block search and threads on arm64; second seeds of the harnesses beyond p256, p384 and keys; the app built from these ports; `--asan`, `--ubsan`, `--guard`; the proofs and finite models of `verification/`.
+
+## Still running
+
+Written into this file when they end:
+
+- broken copies: 356 of 357 caught in 17 of 24 parts (activity, codes, cosign, emergency, entries, files, folders, hold, imports, items, key, list, log, opening, pairing, passkeys, pictures); quick, reconcile, sessions, sharing, slice, slots, ssh to come;
+- arm64, seed 2 of the 24 parts;
+- arm64, the memory search on the clang library (its first three programs, before a time limit cut it: nothing left).

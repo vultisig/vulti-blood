@@ -60,6 +60,20 @@ result = "RestoredPair"
 throws = "MacError"
 
 [[functions]]
+name = "restore_with_picture"
+doc = "Not in vulti-ffi: decision 81."
+params = [{ name = "head", type = "bytes" }, { name = "picture", type = "u64" }]
+result = "RestoredPair"
+throws = "MacError"
+
+[[functions]]
+name = "backup_key_boxes"
+doc = "Not in vulti-ffi: decision 81."
+params = [{ name = "head", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
 name = "unlocked_vault_cosigner_pieces"
 doc = "SECRET."
 params = [{ name = "unlocked", type = "u64" }, { name = "entries", type = "list<Entry>" }, { name = "id", type = "u8" }]

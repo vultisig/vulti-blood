@@ -12,8 +12,8 @@ const NAME: str = "blood test one"
 fn key_lines() -> str { let t = ""; for n in 0..40u64 { t.push("test key line $n of forty, no key at all\n") }; t }
 
 /// The screens, by name: whose they are and in which file.
-pub const SCREENS: [(str, str, str); 85] = [
-    ("home", "A", "way_in"), ("home of a vault", "A", "way_in"), ("a missing key", "A", "own_keys"), ("a changed key, a login", "A", "own_keys"), ("Get, one login", "A", "way_in"), ("Get, one login, revealed", "A", "way_in"), ("Get, several", "A", "way_in"), ("Get, one card", "A", "way_in"), ("Get, one file", "A", "way_in")
+pub const SCREENS: [(str, str, str); 86] = [
+    ("home", "A", "way_in"), ("home of a vault", "A", "way_in"), ("a missing key", "A", "own_keys"), ("a vault that nothing opens", "A", "own_keys"), ("a changed key, a login", "A", "own_keys"), ("Get, one login", "A", "way_in"), ("Get, one login, revealed", "A", "way_in"), ("Get, several", "A", "way_in"), ("Get, one card", "A", "way_in"), ("Get, one file", "A", "way_in")
     ("Choose your setup", "A", "way_in"), ("Add vault", "A", "way_in"), ("Add vault, typed", "A", "way_in"), ("Unlock vault", "A", "way_in"), ("no vault", "A", "way_in"), ("no vault, the name again", "A", "way_in"), ("working", "A", "way_in"), ("scanning", "A", "way_in"), ("Open with your key", "A", "way_in")
     ("a passphrase", "A", "way_in"), ("a passphrase, typed", "A", "way_in"), ("the QR code", "A", "way_in"), ("a picture to choose", "A", "way_in"), ("the picture key", "A", "way_in"), ("check the QR code", "A", "way_in"), ("the check's camera", "A", "way_in"), ("check the QR code's passphrase", "A", "way_in")
     ("Emergency key", "A", "way_in"), ("a second device", "A", "way_in"), ("a backup to keep", "A", "way_in"), ("failed", "A", "way_in"), ("finished", "A", "way_in"), ("a code, joining", "A", "way_in")
@@ -39,6 +39,8 @@ pub fn full(more: u64) -> app.App needs { std.tasks.Tasks, app.device.Disk, app.
     s.now = T0 + 100
     let f = app.stored.find(NAME)?
     s.alone = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+    // With a code, as the released app makes one: its backup is not asked for first.
+    s.alone.with_code = true
     app.commit(mut s)?
     let all: Vec<vault.entry.Entry> = []
     let one = app.core_tests.login("amber.example", "ada@mail.example", PASS, "first note", T0 + 1)?
@@ -73,8 +75,9 @@ pub fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, ap
     match name {
         "home" => { w.s.close(); w.s.has_main = false; w.s.screen = .Locked }
         "home of a vault" => closed(mut w)
-        "a missing key" => { closed(mut w); w.s.keys_found(false, .Lost { missing: [] }, .Same, false) }
-        "a changed key, a login" => { page(mut w, .Entry { id: login }); w.settle(); w.s.keys_found(false, .Ready, .PqChanged, true) }
+        "a missing key" => { closed(mut w); w.s.keys_found(false, .Lost { missing: [] }, .Same, false, .No) }
+        "a vault that nothing opens" => { closed(mut w); w.s.keys_found(false, .Lost { missing: [app.device.QUICK_LOST.clone()] }, .Same, false, .Key) }
+        "a changed key, a login" => { page(mut w, .Entry { id: login }); w.settle(); w.s.keys_found(false, .Ready, .PqChanged, true, .No) }
         "Get, one login" | "Get, one login, revealed" | "Get, several" | "Get, one card" | "Get, one file" => {
             closed(mut w)
             w.s.fields[app.GET].set("amber.example")
@@ -98,15 +101,15 @@ pub fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, ap
         "scanning" => { closed(mut w); w.s.screen = .Scanning }
         "Open with your key" => { closed(mut w); w.s.screen = .KeyOpen }
         "a passphrase" | "a passphrase, typed" => {
-            closed(mut w); w.s.screen = .EmergencyForm; w.s.step = .Code
+            closed(mut w); w.s.screen = .EmergencyForm; w.s.step = .Setup
             if name != "a passphrase" { return "${w.type_into("Passphrase", "test phrase nine lamps")}${w.type_into("Repeat passphrase", "test phrase")}" }
         }
-        "the QR code" => { closed(mut w); w.s.code = "VULTI1:test"; w.s.step = .Code; w.s.screen = .EmergencyKey }
+        "the QR code" => { closed(mut w); w.s.code = "VULTI1:test"; w.s.step = .Setup; w.s.screen = .EmergencyKey }
         "a picture to choose" => { closed(mut w); w.s.step = .Picture; w.s.screen = .EmergencyPicture }
         "the picture key" => { closed(mut w); w.s.step = .Picture; w.s.alone.picture = app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_decoy(mut out)) catch { _ => 0 }; w.s.picture = (try { .Some(app.keys.gallery(0, 280)?) } catch { _ => .None }); w.s.screen = .EmergencyPicture }
-        "check the QR code" => { closed(mut w); w.s.step = .CheckCode; w.s.screen = .CheckKey { code: false } }
-        "the check's camera" => { closed(mut w); w.s.step = .CheckCode; w.s.screen = .CheckScan }
-        "check the QR code's passphrase" => { closed(mut w); w.s.step = .CheckCode; w.s.screen = .CheckKey { code: true } }
+        "check the QR code" => { closed(mut w); w.s.step = .Setup; w.s.screen = .CheckKey { code: false } }
+        "the check's camera" => { closed(mut w); w.s.step = .Setup; w.s.screen = .CheckScan }
+        "check the QR code's passphrase" => { closed(mut w); w.s.step = .Setup; w.s.screen = .CheckKey { code: true } }
         "Emergency key" => { closed(mut w); w.s.screen = .EmergencyOpen { code: true } }
         "a second device" => w.s.screen = .SecondDevice
         "a backup to keep" => w.s.screen = .KeepBackup

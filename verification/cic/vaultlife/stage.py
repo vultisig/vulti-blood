@@ -250,7 +250,8 @@ def credentials():
 
 def rotation():
     keychange = read('ui_app/core/keychange')
-    reshared = method(keychange, 'Stored.new_keys')
+    # Since the picture-alone change the body is Stored.new_keys_boxed; Stored.new_keys is the one call of it.
+    reshared = method(keychange, 'Stored.new_keys_boxed')
     wait = between(reshared, 'for id in pending { if ', ' { waiting.push(id)')
     clear = between(reshared, '    if share_epoch(share)?', ' { waiting = [] }')
     check('pending','id: u8, device: u8, listed: bool, new_epoch: u32, old_epoch: u32',

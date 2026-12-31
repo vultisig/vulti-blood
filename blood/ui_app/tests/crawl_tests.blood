@@ -45,7 +45,7 @@ fn of_page(p: app.Page) -> str {
 fn of_sheet(x: app.Sheet) -> str {
     match x {
         .None => "", .Login { id } => if id.is_empty() { "form login" } else { "form login, edit" }, .Item { id, kind } => "form $kind${if id.is_empty() { "" } else { ", edit" }}"
-        .SetupKey => "sheet setup key", .AskDelete { .. } => "sheet delete", .AskVault => "sheet delete vault", .AskLabel => "sheet own label"
+        .SetupKey => "sheet setup key", .AskDelete { .. } => "sheet delete", .AskVault => "sheet delete vault", .AskAnew => "sheet start anew", .AskLabel => "sheet own label"
         .Items { sheet } => match sheet {
             .NewFolder { .. } => "sheet new folder", .Rename { .. } => "sheet rename folder", .AskFolder { .. } => "sheet delete folder", .AskPasskey { .. } => "sheet remove passkey", .Move { .. } => "sheet move"
             .File { .. } => "form file", .ImportCodes => "sheet import codes", .AddCode => "sheet add code", .Gallery { .. } => "sheet photos", .WifiCode { .. } => "sheet Wi-Fi code"

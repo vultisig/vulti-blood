@@ -481,6 +481,28 @@ app's tests do not pick: put `tests/machine.blood` there and run `python3 report
 `git grep -nE '(^|[^A-Za-z0-9_-])harness-[a-z]' -- ':!reports' ':!*.log'` (it should name only records). The title of
 the second commit is what the one-line recipe above looks for.
 
+## The whole series on main `d8705d51` (31 December, asked by the coordinating session)
+
+Made again by the three scripts on main `d8705d51`, in the order it is to land: the harness move and its rewrite (991
+files, 210 digests, `pin-inputs.py --since`), `.gitignore` and the two deletions, `android/link`, the README, the sync
+test's two lines, `web-demo/` → `wasm/` (46 files), the path change (30 files; three lock files, same packages and
+commits), this report, and the app's tests last (426 places, 107 files, by `fixture.py`).
+
+| | Main `d8705d51`, as it is | The series on it, no `/Users/dev` on the machine |
+|---|---|---|
+| 54 harnesses, `cargo test` at 5% (`picture_gallery`, `picture_key` left out: too slow in debug) | 518 passed, 1 failed, 14 ignored | 519 passed, 0 failed, 14 ignored |
+| the one difference | `sync`: `reconcile_and_resolve` fails (the overflow in a debug build) | passes, by the two-line mend; every other list of tests and every other line identical |
+| Blood packages built by `scripts/build-blood.sh` | 38 of 54 | the same 38 |
+| `check-evidence.py`, `wasm/stamp.py --check`, `checks/notices/check.sh`, `cargo metadata --locked` | exit 0 | exit 0 |
+
+(`reports/tidy/d8705d51-harnesses-before.txt`, `-after.txt`.) Not run again on this base: the app's fast tests with the
+fixtures (811 of 811 on `3dfe4033`; the gate runs them), the page's suite (658 on `3dfe4033`), the harnesses' side scripts.
+The verification session regenerated 95 of 95 proof bundles on the move as made on `3dfe4033`, each to its stored
+digest: the move changes no proof.
+
+The branch's tip is again a merge whose second parent is this linear series. If main has moved when the gate's turn
+comes, the scripts are run again there, as written under "Main moved"; the commits in between are small and picked.
+
 ## Not done, not checked
 
 - The proofs were not regenerated from the rewritten sources (`cic/run.sh --rebuild`).

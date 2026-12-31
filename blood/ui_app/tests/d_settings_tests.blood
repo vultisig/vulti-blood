@@ -158,9 +158,12 @@ test "Settings and the steps for each browser at every size of the window; a bro
             ("Password health", ["Check for breached passwords"]),
             ("Decoy", ["Use retired logins as decoy"]),
             ("SSH agent", ["ssh and git sign"]),
-            ("AutoFill", ["Safari and apps", "Turn on Vulti in System Settings › General › AutoFill & Passwords.", "On. Click Vulti in Safari's toolbar on a login page.", "Firefox"])
+            // Safari and what the system fills in are a Mac's.
+            ("AutoFill", if w.s.words.os == .Linux || w.s.words.os == .Windows { ["Firefox"] } else { ["Safari and apps", "Turn on Vulti in System Settings › General › AutoFill & Passwords.", "On. Click Vulti in Safari's toolbar on a login page.", "Firefox"] })
         ]
         for (title, lines) in pages {
+            // The SSH agent is a Mac's (`Os.agent`): elsewhere Settings has no row for it.
+            if title == "SSH agent" && !w.s.words.os.agent() { assert !shown(mut w, title); continue }
             assert w.press(title) == "" && w.s.path.len() == 2
             for t in lines {
                 if !shown(mut w, t) { wrong.push("${size.0}: no $t") }
@@ -277,7 +280,9 @@ test "an older copy of the extension is renewed once at each start, and the step
                 std.sys.Fs.write("$from/background.js", std.bytes.of_str(js))?
                 let had = try { std.sys.Fs.read_text("${dir.path()}/Vulti Extension/background.js")? } catch { _ => "" }
                 let s = app.App.new(app.words.Words { os, ..app.words.Words.english() })
-                app.system.read_help(mut s)
+                // A start with no vault, on which nothing waits; and the first turn after it does nothing more.
+                assert !s.has_main && !s.looks()
+                app.system.at_start(mut s)
                 app.system.read_help(mut s)
                 let now = try { std.sys.Fs.read_text("${dir.path()}/Vulti Extension/background.js")? } catch { _ => "" }
                 assert now == there

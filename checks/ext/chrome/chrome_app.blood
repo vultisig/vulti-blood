@@ -36,15 +36,9 @@ layer ByPath(box: u64): ui_shell.peer.Code needs { std.os.Libc, std.sys.Fs } {
     fn valid_at(token: ui_shell.peer.Token, requirement: str) -> Option<str> { std.hot.with_box<Caller, Option<str>>(box) { c => c.program.clone() } }
     fn same(path: str, executable: str) -> bool { path == executable }
     fn parent(pid: i32) -> Option<i32> { parent_of(std.hot.with_box<Caller, i32>(box) { c => c.pid }) }
-    /// The recorder of run.py may stand between the browser and the helper.
+    /// The one that started the helper itself, as on every system: the recorder of run.py stands beside the helper, not between.
     fn valid_process(pid: i32, requirement: str) -> bool {
-        let at = pid
-        for _ in 0..4 {
-            if at <= 1 { return false }
-            if file_of(at) is .Some(f) { if f.ends_with("/chrome") || f.ends_with("/msedge") || f.ends_with("/firefox") || f.ends_with("/firefox-bin") { return true } }
-            at = parent_of(at) ?? 0
-        }
-        false
+        if file_of(pid) is .Some(f) { f.ends_with("/chrome") || f.ends_with("/msedge") || f.ends_with("/firefox") || f.ends_with("/firefox-bin") } else { false }
     }
     fn own_team() -> Option<str> { .None }
 }
@@ -93,6 +87,8 @@ fn made(m: key_shares.sjson.Val, d: std.sync.Shared<std.sync.Mutex<app.doors.Tab
     s.now = now
     let f = app.stored.find("blood test one")?
     s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, now - 100)?
+    // With a code, as the released app makes one: its backup is not asked for first.
+    s.alone.with_code = true
     app.commit(mut s)?
     let all: Vec<vault.entry.Entry> = []
     let recent: Vec<str> = []

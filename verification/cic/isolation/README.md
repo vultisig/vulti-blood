@@ -1,15 +1,17 @@
-# Decoy guards: seven functions begin with an early return
+# Decoy guards: nine functions begin with an early return
 
 <!-- scope:begin -->
 **What this is a proof of.**
 
-- **Of:** A model written in `stage.py`. From the shipped source only the first statement of seven functions is read: it must be `if s.decoy { return }` (or with `|| s.decoy_slot == 0`), checked by regular expression.
-- **Shows:** Those seven functions begin with that guard. In the model, a step in decoy mode is defined to leave the value as it was, so any number of such steps leaves it as it was.
+- **Of:** A model written in `stage.py`. From the shipped source only the first statement of nine functions is read (`set_main`, `is_main` twice, `after_unlock`, `new_keys_boxed`, `repin_decoy`, `mirrored`, `share_box`, `decoy_made_own`): it must be `if s.decoy { return }` (or with `|| s.decoy_slot == 0`), checked by regular expression. `new_keys` must be the one call of `new_keys_boxed`. One statement may stand before the guard, in `set_main` alone and word for word: the removal of the home's marker `unopened` (ruling of 30 December).
+- **Shows:** Those nine functions begin with that guard. In the model, a step in decoy mode is defined to leave the value as it was, so any number of such steps leaves it as it was.
 - **Assumes:** That the session is rightly classified as a decoy, and that nothing after the first line and no other function touches the same data. The induction's hypothesis is already its conclusion for one step.
-- **Does not show:** Isolation of the decoy from the real vault: not indistinguishability, not absence of other writes or reads, not information flow.
+- **Does not show:** Isolation of the decoy from the real vault: not indistinguishability, not absence of other writes or reads, not information flow. `settle_boxes` and `new_key_in_decoy` run in a decoy session on purpose and are not under this check; that `main/alone.bin` comes out the same whichever was opened is a test (`alone_key_tests.blood`), not a proof.
 <!-- scope:end -->
 
-[Staging](stage.py) extracts the first branch of seven operations. It rejects a statement before the guard, changes to the expected early return, or divergence within a guard group.
+**One statement stands before a guard, by a ruling of 30 December.** Since 484cc674 `Stored.set_main` first removes the home's marker file `unopened`, for a decoy session as for any other, and then returns for a decoy. It reads nothing of the session, so it does the same whichever vault was opened; if only a real session removed it, the file still being there after an unlock would say that the decoy was opened. The stager accepts that statement word for word, first in `Stored.set_main` and nowhere else, and refuses a source without it, with it behind the guard, or with a statement that reads the session before the guard (`../../stagers.py` tries both copies on every run).
+
+[Staging](stage.py) extracts the first branch of nine operations. It rejects a statement before the guard, changes to the expected early return, or divergence within a guard group.
 
 | Model operation | Protected continuation |
 | --- | --- |

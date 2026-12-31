@@ -7,7 +7,7 @@ set -eu; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." &
 cp -R "$root"/blood/helpers/{relay,mcp,native_host} "$s/"; echo 'Workspace { members: ["relay", "mcp", "native_host"] }' > "$s/workspace.blood"; rm "$s"/*/*_tests.blood "$s/mcp/probe.blood"
 sed "s/^const IN_THE_APP: bool = false\$/const IN_THE_APP: bool = ${IN_THE_APP:-true}/" "$here/helpers/place.blood" > "$s/relay/place.blood"; cp "$here/helpers/"{line.c,plain.blood} "$s/relay/"; { echo "#define HELPER"; cat "$here/c/no_dumps.c"; } > "$s/relay/no_dumps.c"
 vb_root=$root; . "$root/release/lib.sh"
-name=$(vb_id VULTI_APP_NAME "$(sed -n 's/^pub const NAME: str = "\(.*\)"$/\1/p' "$root/blood/ui_app/core/own_name.blood")" "the name people see")
+name=$(vb_name NAME)
 case $name in ''|*[\"\\\$]*) vb_die "the app's name cannot be '$name'" ;; esac
 printf '// Made by windows/ui_shell/helpers.sh: the folder of the app whose helpers these are.\nnamespace relay\n\nconst APP: str = "%s"\n' "$name" > "$s/relay/own_name.blood"
 if vb_release; then how=--release; [ "${IN_THE_APP:-true}" = true ] || vb_die "a release build has no helpers for a test"; else how=; fi

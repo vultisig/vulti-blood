@@ -34,6 +34,8 @@ test "made, saved, locked, opened with the picture's key and with the code" {
         let f = app.stored.find(name)?
         assert f.vault.is_none()
         let a = app.keys.alone(name, f.slot, f.decoy_slot, T0)?
+        // With a code, as the released app makes one: its backup is not asked for first.
+        a.with_code = true
         // Nothing is written before both keys are checked.
         assert app.device.Disk.names("slots").is_empty() && !app.stored.has_main()
         let text = a.seal_code(PHRASE)?
@@ -90,6 +92,8 @@ fn two_vaults() -> (u64, u64) needs { std.tasks.Tasks, app.device.Disk, app.devi
     for name in ["blood test two", NAME] {
         // `find` would give the decoy for a name that no vault here has.
         let a = app.keys.alone(name, app.stored.slot_for(name)?, app.stored.slot_of_decoy()?, T0)?
+        // With a code, as the released app makes one: its backup is not asked for first.
+        a.with_code = true
         codes.push(app.keys.open_code(a.seal_code(PHRASE)?, PHRASE)?)
         let o = a.commit(T0)?
         a.end()
@@ -208,6 +212,8 @@ test "the picture's key is hidden, found again and opens; another picture holds 
     provide { std.sys.Host, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(s) } { try {
         let f = app.stored.find(NAME)?
         let a = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+        // With a code, as the released app makes one: its backup is not asked for first.
+        a.with_code = true
         let plain = app.keys.gallery(2, 1024)?
         assert plain.rgba.len() == 4 * 1024 * 1024 && app.keys.gallery_count() > 10
         assert (try { app.keys.find(plain)?; "" } catch { e => e.why }) == "no key in this picture"

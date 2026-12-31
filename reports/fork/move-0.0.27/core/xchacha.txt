@@ -1,0 +1,33 @@
+harness-xchacha on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-xchacha/build-blood.sh
+  (cd harness-xchacha && cargo test --release --locked -- --nocapture)
+  (cd blood/xchacha && blood test && blood test --release)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  b4de0e0094efcccf 142416 target/m-xchacha/blood/dylib/libvx_xchacha.dylib
+  78a5e58dc38be68b 829374 target/m-xchacha/blood/libvx_xchacha.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/differential.rs: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/vectors.rs: test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (6 more binaries with 0 tests: ok)
+counts printed:
+  seed 0x56582d5843686132, cases 0..200000
+  comparisons 1000000, mismatches 0
+
+Blood tests (blood/xchacha):
+  blood test:           ok listed=0 picked=12 executed=12 passed=12 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=12 executed=12 passed=12 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+0.0.22 (reports/crypto/linux-all-modules.md, xchacha.md): Linux 1,000,000 comparisons, one seed, 0 mismatches;
+  Blood tests 12 of 12 dev and release. Here: same (1,000,000 / 0; 12 of 12 twice; vectors 5 of 5).
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/xchacha/ (not in the repository)

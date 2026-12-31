@@ -1,6 +1,6 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main f9bcb754 (2026-12-30T13:57:04+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main b6605590 (2026-12-30T20:33:44+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. ❔ nobody has shown it. A red from the reviews of 30 December was seen at `c513f7a1`; main has moved since and nobody has reviewed or rerun it.
 
@@ -10,7 +10,7 @@ Built by `checks/ledger/production.py` from main f9bcb754 (2026-12-30T13:57:04+0
 
 | Step | Cells | 🟢 | 🔴 | ❔ |
 |---|---|--:|--:|--:|
-| 1. Main green | gate | met at `658cd59e`; 43 commits outside reports and checks since | | |
+| 1. Main green | gate | met at `658cd59e`; 207 commits outside reports and checks since | | |
 | 2. Pins to Blood 0.0.27 (compiler suite, core re-proof) | C, V | 0 | 0 | 24 |
 | 3. Upgrade and mixed-fleet runs committed | U, I | 0 | 1 | 23 |
 | 4. Release check green per platform | E, T | 0 | 5 | 19 |
@@ -21,9 +21,11 @@ Built by `checks/ledger/production.py` from main f9bcb754 (2026-12-30T13:57:04+0
 
 **The three largest blockers of step 2 (pins to 0.0.27):**
 
-1. The pins are not moved: the gate session reports "pins moved" still to come at `658cd59e`.
-2. No core re-proof on Blood 0.0.27 is reported for the shared apps (columns C and V): only Wear has run it, arm64 alone.
-3. Step 1 does not hold by itself: main has moved past the green commit, and `verification/check-evidence.py` was red on it.
+1. A secret left in memory on 0.0.27 (the secure session) blocks the pin until `vulti-wip/review-secure` `1d34da54c` is on main.
+2. The quick rebuild leaves residue on 0.0.27; its mend `129b83872` is not verified on the pin.
+3. The pins are not moved and no core re-proof on 0.0.27 is reported for the shared apps (columns C and V); only Wear has run it.
+
+Reported 30 December and not on any page read here: the upgrade session ran the slow gate part green on main `1a70d7dc`.
 
 | Platform | F | U | I | S | T | C | P | L | M | H | R | D | E | V | Rows built / fully evidenced |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -60,6 +62,20 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 | 9 | Features: Android, Linux, Windows, extensions (🔴) | Most rows are only part, or owed | `reports/ledger.md` rows to yes |
 | 10 | Store rules: every app (🔴) | No privacy manifest (Mac, iPhone), no licence notices, Android unreadable by screen reader, iPhone names a private function | `vulti-wip/review-store` in; manifests tracked; packages carry and show the notices |
 
+## Proofs (one row, outside the platform table)
+
+
+
+| Row | State | What it rests on |
+
+|---|---|---|
+
+| Proofs are of the present sources | ❔ | The verification session: 96 of 96 at main `9be290b0` with `vulti-wip/review-verification` `1e3bd96e` (95 by one full regeneration, 110 minutes, the decoy-guards one apart). Green only once `1e3bd96e` is on main. |
+
+
+
+What the decoy-guards proof does **not** show (`verification/cic/isolation/README.md`): isolation of the decoy from the real vault. It is a model; from the shipped source only the first statement of seven functions is read. Nothing about indistinguishability, other writes or reads, or information flow.
+
 ## What each cell rests on
 
 ### F: Features of the releases to 26.9
@@ -83,7 +99,7 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 
 - ❔ Mac, iPhone: the reviewer did not check that a released device still pairs (`reports/review-2026-12-30/ui-app.md` d1963867)
 - ❔ Apple Watch: stored state only, on Linux (`reports/production/watch-apple.md` 92012a79)
-- ❔ Wear: released phone, released and Blood watch apps side by side: 24 of 24 in each of 3 mixes, broken core caught; over pipes, not Bluetooth (`reports/production/watch-wear.md` b4992378)
+- ❔ Wear: released engine as the phone with the Blood watch app over Bluetooth between two emulators: joined, vault, decoy, code; never between real devices (`reports/production/watch-wear.md` b4992378)
 - 🔴 Linux: across and back 27 of 27 per release, 26.6 to 26.9; red on main: files over the unlock link, vaults above ~8,700 logins (mend on review-upgrade); side by side not run (`reports/upgrade/report.md` 5772deb9)
 - ❔ Android, Windows, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
 
@@ -91,7 +107,7 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 
 - ❔ Mac, iPhone: part at most: released homes laid out on Linux, 148 of 148; no Swift file, keychain or device (`reports/upgrade/report.md` 5772deb9)
 - ❔ Apple Watch: on a watch it needs the released app's id and team: the owner's (`reports/production/watch-apple.md` 92012a79)
-- ❔ Wear: 0.0.27 packages over the released 26.6/26.9 and back in an emulator, identity kept and opened each time; not a watch that already helps a vault (`reports/production/watch-wear.md` 0ebe0501)
+- ❔ Wear: upgraded over the released app's library and back in an emulator, a watch that already helps a vault included (16/16, over the emulators' Bluetooth); the package's twin for emulators, a test app as the phone (`reports/production/watch-wear.md` 0ebe0501)
 - ❔ Windows: part: desktop store layout only, on Linux; DPAPI and installer not in it (`reports/upgrade/report.md` 5772deb9)
 - ❔ Linux: part: released store opened in place and back, 43 of 43, by code no build calls; keyring not in it (`reports/upgrade/report.md` 5772deb9)
 - ❔ Android, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
@@ -206,3 +222,7 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 ### K: Stack searched with a stack of its own
 
 - ❔ Mac, iPhone, Apple Watch, Android, Wear, Windows, Linux, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
+
+## Citations not on main (not counted)
+
+- wear P: `reports/production/watch-wear.md`

@@ -78,3 +78,24 @@ put("quicpackets", b"\x08" + long_head(0, b"\0\x40\x20" + bytes(32)), b"\x08" + 
 put("quic", b"\0" + step(8, bytes(20)) + step(14) + step(8, bytes(200)) + step(3, b"\0\3") + step(3, b"\0\5\0\x20\1") + step(8, bytes(50)), b"\1" + step(3, b"\0\0\0\x20\1") + step(0) + step(14, bytes(100)) + step(15), *[b"\0" + step(k, f) + step(8, bytes(9)) + step(14, bytes(9)) for f in fs for k in (5, 21)],
     b"\0" + step(10, b"abc") + step(26, b"abcd") + step(11, bytes(900)) + step(12) + step(28) + step(8, bytes(9)) + step(13, b"\0") + step(29, b"\1") + step(14, bytes(50)), b"\0" + step(5, b"\x1a12345678" * 9), b"\0" + step(21, b"".join(b"\x18" + bytes([k, k]) + b"\x08abcdefg" + bytes([k]) + bytes(15) + bytes([k]) for k in range(1, 12))), b"\0" + step(0x85, b"\1") + step(0x95, b"\1") + step(8, bytes(9)), b"\1" + step(7, fs[2]) + step(22, fs[7]) + step(6, fs[29]), b"\0" + step(1, b"\xc0\0\0\0\1" + bytes(1195)) + step(1, bytes(40)) + step(15, bytes(40)))
 print(" ".join(f"{t}:{len(os.listdir(f'{out}/{t}'))}" for t in sorted(os.listdir(out))))
+# iroh's node: a kind (whose and which half in its high bits), a byte of length, what it carries (iroh/engine_door.blood says what each does).
+def nstep(k, *b): return bytes([k, len(b), *b])
+IN = nstep(0, 0) + nstep(1, 0, 1, 2) + nstep(4, 0)
+SYNC = nstep(16, 1) + nstep(17, 0) + nstep(4, 1)
+OUT = nstep(9, 1)
+put("irohnode", IN + nstep(2, *[1] * 90) + nstep(5, 0, *[1] * 80) + nstep(6, 0, *[1] * 40) + nstep(3) + nstep(5, 0, *[1] * 99) + nstep(7, 0), SYNC + nstep(18, *[1] * 200) * 5 + nstep(5, 0, *[1] * 100) * 4,
+    OUT + nstep(6, 0, 1, 1) + nstep(128 + 2, *[1] * 50) + nstep(5, 0, *[1] * 60) + nstep(7, 0) + nstep(128 + 3), IN + SYNC + OUT + nstep(9 + 16) + nstep(8, 1) + nstep(6, 0, *[1] * 80) * 3, nstep(0, 0) + nstep(15, 1, 1, 1, 1), nstep(0, 0) + nstep(1, 9) + nstep(4, 0),
+    nstep(0, 3), nstep(0, 0) + nstep(1, 1), IN + nstep(13, 1, 1, 1) + nstep(2, 1, 1, 1) + nstep(14, *[1] * 100) * 3, *[IN + nstep(2, 1, 1, 1) + nstep(3, h) + nstep(5, 0, *[1] * 90) for h in range(5)], IN + nstep(3) + nstep(6, 0, 1, 1), nstep(10, 1, 2, 3) + nstep(10 + 128, 7, 7, 7), nstep(9, 6),
+    *[IN + nstep(11, *f[:200]) + nstep(12, *f[:200]) for f in fs[:30]], OUT + nstep(128 + 11, *fs[2][:200]), IN + nstep(15, *[1] * 9) + nstep(2, 1, 1))
+FULL = nstep(0, 0) + nstep(1, 0) + nstep(2, *[1] * 100) + nstep(2, *[1] * 60) + nstep(3)
+for i, b in enumerate((FULL + nstep(3, 4) + nstep(4, 0) + nstep(5, 0, *[1] * 100) * 3, FULL + nstep(4, 0) + nstep(5, 0, *[1] * 100) + nstep(3, 4) + nstep(5, 0, *[1] * 50) * 4, IN + nstep(6, 0, *[1] * 80) * 5 + nstep(7, 0), OUT + nstep(6, 0, *[1] * 79) * 5, IN + nstep(3, 2) + nstep(6, 0, 1, 1) + nstep(2, 1, 1) + nstep(5, 0, *[1] * 50), OUT + nstep(6, 0, 1, 1) + nstep(128 + 3, 2) + nstep(6, 0, 1, 1) + nstep(128 + 2, 1, 1))):
+    open(f"{out}/irohnode/full-{i}", "wb").write(b)
+# iroh for the wasm app: the same shape of steps (iroh/page_door.blood says what each does). A high bit: the other honest device.
+O = 128
+P = nstep(0) + nstep(O + 1, 0)
+R = nstep(4, 0, 1, 1) + nstep(O + 4, 0, 1, 1)
+put("irohpage", P + R + nstep(2, 0, 1, 1) * 3 + nstep(O + 3, 0, *[1] * 200) * 3 + nstep(4, 0, *[1] * 9), P + R + nstep(3, 0, *[1] * 250) * 9 + nstep(O + 5, 0), P + nstep(0x10, 0) + nstep(O + 0x11, 0) + R + nstep(4, 1, 1) + nstep(O + 4, 1, 1) + nstep(2, 1) + nstep(2, 0) + nstep(O + 2, 1),
+    nstep(O) + nstep(1, 0) + R + nstep(O + 3, 0, *[1] * 99), nstep(1, 1) + nstep(7, 0) + nstep(0x17, 0) + R, nstep(1, 2) + R, nstep(0) + nstep(6) + nstep(7, 0) + R + nstep(0x47, 0) + nstep(0x27, 0, *b"abc") + nstep(0x19, 0), nstep(0) + nstep(6) + nstep(8, 0, 0, 0xff, 0xff, 0xff, 0xff), nstep(6) + nstep(0x37, 0, *[1] * 230), nstep(0) + nstep(6) + nstep(7, 0) + nstep(4, 0, 1, 1) + nstep(0x37, 0, *[1] * 230) + nstep(15, *[1] * 9) + nstep(4, 0, 1, 1), nstep(0) + nstep(6) + nstep(O + 1, 0) + R, nstep(0x3D, 1) + nstep(15, *[1] * 9), P + R + nstep(2, 0, 1) * 2 + R, nstep(0) + nstep(0x26, 1) + nstep(7, 0) + nstep(0x26, 0x56), nstep(6) * 20,
+    nstep(14, 27) + nstep(O + 14, 11) + nstep(15, 1) + nstep(2, 0) + nstep(O + 2, 0) + R + nstep(4, 1, 1), nstep(14, 19) + nstep(0x16) + nstep(0x7F, *[1] * 40), P + nstep(13, *[1] * 9) + nstep(3, 0, *[1] * 99) + R, P + R + nstep(0x1D) + nstep(3, 0, 1, 1) + nstep(0x1F, *[1] * 9) + nstep(0x2D) + nstep(0x1F, *[1] * 20) + R,
+    P + R + nstep(0x4D, 200) + nstep(3, 0, 1, 1) + nstep(0x5D, 3) + nstep(0x6D) + nstep(0x3D) + nstep(0x7D), P + nstep(11, *b"\x0d\2") + nstep(11, *b"\x0a12345678") + nstep(11, *b"\x0bno") + nstep(12, 1, 2, 3) + nstep(0x2C, 0x40, *range(60)) + nstep(0x4C, 0xC0, 0, 0, 0, 1, *bytes(90)), *[nstep(0) + nstep(6) + nstep(k, 0, *[1] * h) for k in (0x39,) for h in range(4)],
+    *[nstep(6) + nstep(10, *f[:200]) + nstep(0x1A, *f[:200]) for f in fs[:30]], nstep(1, 1) + nstep(10, *fs[2][:200]) + nstep(0x39, 0, 1))

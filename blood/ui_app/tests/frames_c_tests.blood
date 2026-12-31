@@ -19,8 +19,8 @@ fn go(mut w: app.walk.Walk, state: str) -> bool {
         "rename-vault" => { w.send(.Settings); w.send(.Sharing { msg: .Page { page: .Rename } }) }
         "sharing" => { w.send(.Settings); w.send(.Sharing { msg: .Page { page: .Share } }) }
         "sharing-logins" => { w.send(.Settings); w.send(.Sharing { msg: .Page { page: .Share } }); w.send(.Sharing { msg: .Page { page: .ShareKind { kind: "login", member: "" } } }) }
-        "check-key" => { w.s.step = .CheckCode; w.s.screen = .CheckKey { code: false } }
-        "emergency-form" => { w.s.step = .Code; w.s.screen = .EmergencyForm }
+        "check-key" => { w.s.step = .CheckPicture; w.s.screen = .CheckKey { code: false } }
+        "emergency-form" => { w.s.step = .Setup; w.s.screen = .EmergencyForm }
         _ => return false
     }
     true

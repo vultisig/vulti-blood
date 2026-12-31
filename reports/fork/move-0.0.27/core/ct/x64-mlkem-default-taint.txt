@@ -1,0 +1,27 @@
+blood keygen: answer 1; 21 places, 3022 times
+blood encaps: answer 1; 0 places, 0 times
+blood decaps: answer 1; 0 places, 0 times
+blood decaps_rejected: answer 1; 0 places, 0 times
+
+Distinct places (side: what, function+offset, instruction, called from, operations):
+  blood: address mlkem.gen_matrix+0x25f  `mov %r10w,(%rsi,%r11,2)`  < mlkem.kpke_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x295  `mov %r8w,(%rsi,%r10,2)`  < mlkem.kpke_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x2b2  `mov %r8w,(%rsi,%r10,2)`  < mlkem.kpke_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x2e1  `mov %r9w,(%rsi,%r11,2)`  < mlkem.kpke_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x30f  `mov %r10w,(%rsi,%r8,2)`  < mlkem.kpke_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x346  `mov %r11w,(%rsi,%r10,2)`  < mlkem.kpke_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x36e  `mov %r10w,(%rsi,%r9,2)`  < mlkem.kpke_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x38f  `mov %r9w,(%rsi,%r11,2)`  < mlkem.kpke_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x3ac  `mov %r10w,(%rsi,%r9,2)`  < mlkem.kpke_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x3db  `mov %di,(%rsi,%r11,2)`  < mlkem.kpke_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x403  `mov %r9w,(%rsi,%r10,2)`  < mlkem.kpke_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x437  `mov %di,(%rsi,%r9,2)`  < mlkem.kpke_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x45d  `mov %di,(%rsi,%r10,2)`  < mlkem.kpke_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x479  `mov %di,(%rsi,%r10,2)`  < mlkem.kpke_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x4a4  `mov %r9w,(%rsi,%r10,2)`  < mlkem.kpke_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x4c4  `mov %r8w,(%rsi,%rdi,2)`  < mlkem.kpke_keygen  [keygen]
+  blood: branch mlkem.gen_matrix+0x21d  `ja f3700`  < mlkem.kpke_keygen  [keygen]
+  blood: branch mlkem.gen_matrix+0x52c  `jne f36e0`  < mlkem.kpke_keygen  [keygen]
+  blood: branch mlkem.sample_ntt+0x18a  `ja f9014`  < mlkem.gen_matrix  [keygen]
+  blood: branch mlkem.sample_ntt+0x1a2  `ja f9035`  < mlkem.gen_matrix  [keygen]
+  blood: branch mlkem.sample_ntt+0x1ab  `ja f9035`  < mlkem.gen_matrix  [keygen]

@@ -2,11 +2,25 @@
 /// kernel's, which the window waits on beside its own messages (`blood_ui_watch_fd`, branch vulti/ui-windows). **It says nothing**, only that something waits.
 namespace ui_shell.bell
 
-pub shareable extern service Events {
+/// Of our own and no name of Windows', so that whoever holds the file calls of the other systems (`std.os.Libc`) can be given it beside them: since 0.0.27 a layer
+/// that needs both is not to be had where one of them is Windows' own.
+pub shareable service Events {
+    fn make(security: u64, by_hand: i32, on: i32, name: u64) -> u64
+    fn on(event: u64) -> i32
+    fn off(event: u64) -> i32
+    fn wait(event: u64, ms: u32) -> u32
+}
+pub shareable extern service Kernel {
     fn make(security: u64, by_hand: i32, on: i32, name: u64) -> u64 = "CreateEventW"
     fn on(event: u64) -> i32 = "SetEvent"
     fn off(event: u64) -> i32 = "ResetEvent"
     fn wait(event: u64, ms: u32) -> u32 = "WaitForSingleObject"
+}
+pub layer Live: Events needs { Kernel } {
+    fn make(security: u64, by_hand: i32, on: i32, name: u64) -> u64 { Kernel.make(security, by_hand, on, name) }
+    fn on(event: u64) -> i32 { Kernel.on(event) }
+    fn off(event: u64) -> i32 { Kernel.off(event) }
+    fn wait(event: u64, ms: u32) -> u32 { Kernel.wait(event, ms) }
 }
 
 /// It is never closed, so make one for the life of the app. A handle's upper half says nothing (Microsoft: "64-bit versions of Windows use 32-bit handles

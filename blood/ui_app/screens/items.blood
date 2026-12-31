@@ -51,10 +51,12 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
                     let first = true
                     for f in k.fields {
                         if card && on_card_face(it,f.key) { continue }
-                        let x = field_of(it, f.key)
+                        if it.fields.get_view(f.key) is .Some(x) { if x.is_empty() { continue } } else { continue }
+                        // A secret one is not copied: its row draws a mask, or the store that Reveal filled. What a copy leaves on the stack, the styles
+                        // that are made there next keep in the bytes of their parts that are not there, until the vault locks.
+                        let x = if f.secret { "" } else { field_of(it, f.key) }
                         defer std.text.zeroize(mut x)
-                        if x.is_empty() { continue }
-                        let shown = s.item_shown(it.kind, f, x)
+                        let shown = if f.secret { "" } else { s.item_shown(it.kind, f, x) }
                         defer std.text.zeroize(mut shown)
                         if !first { row_rule(mut v, "r-${f.key}", c) }
                         first = false
@@ -83,9 +85,7 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
             app.look.section(mut v, "other", s.t("Other fields"), c) { mut v =>
                 for key in other {
                     if key != other[0] { row_rule(mut v, "r-$key", c) }
-                    let x = field_of(it, key)
-                    copy_row(s, mut v, e.id, key, key, x, true, c)
-                    std.text.zeroize(mut x)
+                    copy_row(s, mut v, e.id, key, key, "", true, c)
                 }
             }
         }

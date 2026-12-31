@@ -165,6 +165,17 @@ fn frames(mut t: Tcp, mut got: std.VecDeque<Vec<u8>>, most: u64) -> bool {
     true
 }
 
+/// What `step` waits for of a socket: its descriptor, and whether for reading (`reads`: the caller would take what comes) and for writing. Tailcat's and iroh's
+/// say so themselves (`way`).
+pub fn Pipe.rests(p: Pipe, reads: bool, mut into: Vec<(i32, bool, bool)>) {
+    if p.over { return }
+    let dials = p.t.dialing.len() > 0
+    for fd in p.fd { into.push((fd.borrow().raw_fd(), reads && !dials, dials || p.t.out.len() > 0)) }
+}
+
+/// Whether the way can change under it.
+pub fn Pipe.is_far(p: Pipe) -> bool { p.cat.len() > 0 }
+
 /// Nothing more to send: what was sent goes out, then the other side is told. `now`: at once, whatever is left.
 pub fn Pipe.hang_up(mut p: Pipe, net: libtailcat.Net, now: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     for w in p.cat { w.hang_up(net, now) }
