@@ -1496,6 +1496,14 @@ phone by the relay either. The cloud tries the same between two copies with no l
 the switch, then the logging build with the relay dials of the locked Mac first: is there a kept address for the phone, is
 it dialled when the code is asked for, and with what end?
 
+**158. ONE COMMIT FOR BOTH DEVICES (2026-12-31 09:35 UTC): 940694800cff9abc901a2f8778b7d28d832562d9, `vulti-wip/link-two`**: main
+with the AutoFill guide, the road begun anew at the front (11c7f2879) and your cc6923863. Its full suite and its landing are
+under way in the cloud; build from it meanwhile, your logging on top. It says build 4426: tell it by the program's SHA-256.
+**The owner's last try:** with no cable nothing came; when the cable was plugged in, "Show code" appeared on the iPhone. So
+from the connection on all is well, and what fails is the locked Mac REACHING the phone without the cable. In your log look
+there first: the dials by Wi-Fi (errno; 156's switch) and by the relay (is the phone's address kept, is it dialled, what
+comes back). Which Mac build was that try on? Write it into RESULTS.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
