@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
-        with: { persist-credentials: false, ref: 4f54ad9975ad27d2369643e0a166e5fa245feb8e }
+        with: { persist-credentials: false, ref: 2bd091883d571ccf948d1838b15b9276f03949ba }
       - run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
