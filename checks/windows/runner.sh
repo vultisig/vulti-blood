@@ -28,6 +28,7 @@ hand) export MSYS2_ARG_CONV_EXCL='*'; bad=0; L=$(cygpath -u "${LOCALAPPDATA:?}")
         powershell -NoProfile -c "New-NetFirewallRule -DisplayName vulti-hand-test -Direction Outbound -Action Block -Program '$(cygpath -w "$L/Programs/$n/vulti.exe")' | Out-Null" || { echo "no rule of the firewall's: the app is not started"; exit 2; }; done
     # A release build makes no vault without Windows Hello, which these machines have not: the whole way is the test build's, with its stand-in keys.
     hand() { local n=$1 f=$2 as=$3 d r; d=$L/Programs/$n; echo "== $n, by $(basename "$f")"; case $f in *.exe) timeout 200 "$f" /S;; *) timeout 200 msiexec /i "$(cygpath -w "$f")" /qn /norestart;; esac || { say "$(basename "$f") does not install"; return 1; }
+        export CAPTURE; CAPTURE=$(VB_KIND=${as:-test} PYTHONUTF8=1 "$(command -v python || command -v python3)" "$root/release/names.py" --say CAPTURE | tr -d '\r')
         timeout 900 powershell -NoProfile -STA -ExecutionPolicy Bypass -File "$(cygpath -w "$here/by_hand.ps1")" "$(cygpath -w "$d/vulti.exe")" "$(cygpath -w "$t/$(basename "$f").d")" $as | tr -d '\r' | tee "$t/said"; r=$?; say "$(basename "$f") ($(sha256sum "$f" | cut -c1-64)), as a person: $(tail -1 "$t/said")"
         if [ -n "${4:-}" ]; then "$4"; fi
         case $f in *.exe) "$d/uninstall.exe" /S; for _ in $(seq 20); do [ -e "$d/uninstall.exe" ] || break; sleep 1; done;; *) msiexec /x "$(cygpath -w "$f")" /qn /norestart;; esac; rm -rf "${L:?}/$n"; return $r; }

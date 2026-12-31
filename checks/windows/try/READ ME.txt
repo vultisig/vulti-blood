@@ -21,7 +21,7 @@ TRY FIRST
 8. A file, a PDF, a note, a photo; copy a password and look at what Win+V shows.
 
 KNOWN
-- The window asks Windows to leave it out of screenshots and screen sharing. That is meant.
+- Screenshots and screen sharing show the window. Take pictures of what is wrong.
 - Windows Hello, camera, Wi-Fi, a graphics card and two real devices have never been tried by a person on Windows.
 - It reaches other devices by public relays, as the released app does.
 - SHA256SUMS has the sums of the two installers.
