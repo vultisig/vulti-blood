@@ -17,7 +17,7 @@ refused() { # <why> <words that have to be said> <command ...>
     elif ! grep -q "NOT FRESH: $2" "$t/said"; then echo "stopped for another reason: $1: $(tail -1 "$t/said" | cut -c1-160)"; bad=1; return 1; fi; }
 ask=("$c/mac/blood-ffi/build.sh" --is-fresh "$t/libs/own" "$t/libs/clang")
 all() {
-    local v f
+    local v f m
     give; n=$((n + 1)); "${ask[@]}" > "$t/said" 2>&1 || { echo "good libraries refused: $(head -1 "$t/said")"; bad=1; return; }
     for v in own clang; do
         give; rm "$t/libs/$v/libvulti_blood.a"; refused "$v, no library" "it has no library" "${ask[@]}"
