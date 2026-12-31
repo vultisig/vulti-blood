@@ -104,7 +104,7 @@ try {
     if (-not [U]::Power($script:p.Id, 18)) { Bad 'the app has no window that Windows tells of a sleep' }; Start-Sleep -Seconds 3; if (-not (Find 'Lock' 'Button' 3)) { Bad 'the vault is locked because the PC woke' }; Ok 'the PC woke: the vault stays open'
     [void][U]::Power($script:p.Id, 4); if (-not (Find 'Unlock' 'Button' 10)) { Bad 'the PC sleeps and the vault stays open' }; if (& $row) { Bad 'the login can be read while the PC sleeps' }; Ok 'the PC sleeps: the vault is locked'
     [void][U]::Power($script:p.Id, 18); Into
-    Choice; $first = $script:choice; Press 'Done'; Choice -turn; if ($script:choice -eq $first) { Bad "pressed, the switch is still $first" }; $chosen = $script:choice; Ok 'a choice in Settings can be changed'; Start-Sleep -Seconds 2
+    Choice; $first = $script:choice; Press 'Back'; Choice -turn; if ($script:choice -eq $first) { Bad "pressed, the switch is still $first" }; $chosen = $script:choice; Ok 'a choice in Settings can be changed'; Start-Sleep -Seconds 2
     [void]$script:p.CloseMainWindow(); if (-not $script:p.WaitForExit(15000)) { '      (it goes on after its window is closed: ended here)'; $script:p.Kill(); $script:p.WaitForExit() }
     Start-App; Ok 'it starts again'; if (Welcomed) { Bad 'the welcome is there again' }; Into; for ($i = 0; $i -lt 20 -and -not (& $row); $i++) { Start-Sleep -Milliseconds 300 }; if (-not (& $row)) { Bad 'the login is gone after a new start' }; Ok 'the login is there after a new start'
     Choice; if ($script:choice -ne $chosen) { Bad "after a new start the choice is $script:choice, not $chosen" }; Ok 'the choice is kept after a new start'
