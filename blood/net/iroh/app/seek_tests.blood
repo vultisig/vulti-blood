@@ -1,0 +1,61 @@
+namespace iroh_app.tests
+
+const MIN: u64 = 60_000_000_000
+fn who(n: u8) -> [u8; 32] { [n; 32] }
+/// It is dialled every minute for so long; the minutes in which it is looked for.
+fn looked(mut s: iroh_app.Seeker, id: [u8; 32], ours: bool, from: u64, to: u64) -> Vec<u64> {
+    let all: Vec<u64> = []
+    for m in from..to { if s.may(id, ours, false, m * MIN) { all.push(m) } }
+    all
+}
+
+test "a device that stays away is looked for less and less, and after a day once a day" {
+    let s = iroh_app.Seeker {}
+    let all = looked(mut s, who(1), true, 10, 10 + 5 * 1440)
+    assert all[..7].to_vec() == [10, 11, 16, 31, 91, 151, 211]
+    // In the first day 4 and 23 hours; then once in each.
+    let later = all.filter({ m => m > 10 + 1440 })
+    assert later.len() <= 4 && all.len() <= 32
+}
+
+test "another home or network begins anew, but not for one that was away for a day" {
+    let s = iroh_app.Seeker {}
+    let _ = looked(mut s, who(1), true, 10, 200)
+    s.begin_anew(200 * MIN)
+    assert looked(mut s, who(1), true, 200, 240) == [200, 201, 206, 221]
+    let _ = looked(mut s, who(1), true, 240, 3000)
+    s.begin_anew(3000 * MIN)
+    assert looked(mut s, who(1), true, 3000, 3600) == [3000]
+}
+
+test "one that answered is looked for at once the next time" {
+    let s = iroh_app.Seeker {}
+    let _ = looked(mut s, who(1), true, 10, 100)
+    s.answered(who(1), .None, 100 * MIN)
+    assert looked(mut s, who(1), true, 101, 110) == [101, 102, 107]
+}
+
+test "another person's device: once from the start, and when somebody waits for it" {
+    let s = iroh_app.Seeker {}
+    assert looked(mut s, who(2), false, 10, 3000) == [10]
+    s.begin_anew(3000 * MIN)
+    assert looked(mut s, who(2), false, 3000, 4000) == []
+    assert s.may(who(2), false, true, 4000 * MIN) && s.may(who(2), false, true, 4000 * MIN + 1) && !s.may(who(2), false, false, 4001 * MIN)
+    s.answered(who(2), .None, 4002 * MIN)
+    assert looked(mut s, who(2), false, 4003, 4100) == []
+}
+
+test "with more devices than there is room for, one that was dropped is not new" {
+    let s = iroh_app.Seeker {}
+    let n = 0u64
+    for m in 0..60u64 { for i in 0..100u8 { if s.may(who(i), true, false, 1000 * MIN + m * MIN) { n += 1 } } }
+    // Each of the first 64 once; not a hundred each minute.
+    assert n <= 70 && s.all.len() == iroh_app.MOST_SOUGHT
+}
+
+test "a relay that comes and goes ends a device's connection once a minute at the most" {
+    let e = iroh_app.Ends {}
+    let n = 0u64
+    for s in 0..600u64 { if e.may(who(1), s * MIN / 60) { n += 1 } }
+    assert n == 10 && e.may(who(2), 599 * MIN / 60)
+}
