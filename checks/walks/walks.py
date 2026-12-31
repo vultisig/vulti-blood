@@ -4,7 +4,7 @@
   walks.py shrink <walker> <file of lines> [<out>]      the shortest walk with the same fault
   walks.py stay <walker> <out.tsv> [--steps N] [--every N] [--devices 1]    one long walk: memory, handles, threads and time per step as it goes
   walks.py table <folder>                               what a run has reached, and every fault by its signature
-A walk is `kind` (devices, 4: two people with a vault each, who share; h: with faults of disk and network) and `seed`. A program that traps, or says nothing for a minute, is a fault too: its
+A walk is `kind` (devices, 4: two people with a vault each, who share; h: with faults of disk and network; r: and with reads that fail) and `seed`. A program that traps, or says nothing for a minute, is a fault too: its
 walk is made again line by line to learn the last one. Faults of one signature are kept once, with how often and the first seeds."""
 import argparse, collections, concurrent.futures as cf, json, os, re, subprocess, sys, tempfile, threading, time
 from pathlib import Path
@@ -63,9 +63,9 @@ class Tally:
 
 def batch(app, kind, seed, count, steps, t, folder):
     """`count` walks from `seed`; one that ends the program is written down, and the next one goes on after it."""
-    devices, harsh = kind[0], kind.endswith("h"); end = seed + count
+    devices, harsh = kind[0], {"h": ["harsh"], "r": ["blind"]}.get(kind[1:], []); end = seed + count
     while seed < end:
-        p = subprocess.Popen([app, "many", str(seed), str(end - seed), str(steps), devices] + (["harsh"] if harsh else []), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        p = subprocess.Popen([app, "many", str(seed), str(end - seed), str(steps), devices] + harsh, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         beat = [time.time()]; hung = [False]
         def watch():
             while p.poll() is None:
@@ -94,7 +94,7 @@ def batch(app, kind, seed, count, steps, t, folder):
         p.wait()
         if p.returncode in (0, 1) and not hung[0]: return
         # It ended in the middle of `at`: the same walk, each line said.
-        r = subprocess.Popen([app, "one", str(at), str(steps), devices] + (["harsh"] if harsh else []), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        r = subprocess.Popen([app, "one", str(at), str(steps), devices] + harsh, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         try: said = r.communicate(timeout=3 * QUIET)[0]
         except subprocess.TimeoutExpired: r.kill(); said = r.communicate()[0]
         said = said.decode(errors="replace")

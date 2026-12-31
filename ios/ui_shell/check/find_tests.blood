@@ -17,7 +17,10 @@ struct Help { open: Option<u64> = .None }
 struct Prompt { shown: Option<u64> = .None }
 struct System { help: Help = Help {}, ssh: Prompt = Prompt {} }
 struct Sharing { with_me_on: bool = false }
+@derive(Copy, Eq) enum VaultPage { None, Another, Palette }
+struct VaultPicker { page: VaultPage = .None }
 struct App {
+    picker: VaultPicker = VaultPicker {}
     sharing: Sharing = Sharing {}
     sheet_no: u64 = 1, words: Words = Words {}, requests: Vec<u64> = []
     error: str = "", system: System = System {}, fields: Vec<Field> = [], get_active: bool = false
@@ -176,6 +179,10 @@ test "locked, menu and page Escape behavior stays unchanged" {
     f.s.get_active = true
     assert phone_wants_back(f)
     f.s.get_active = false
+    f.s.picker.page = .Another
+    assert phone_wants_back(f)
+    f.s.picker.page = .None
+    assert !phone_wants_back(f)
     f.s.menu = 1
     assert phone_wants_back(f)
     f.s.menu = 0

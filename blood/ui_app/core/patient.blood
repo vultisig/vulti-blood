@@ -26,13 +26,14 @@ enum Call {
     Settled { folder: str }
     Remove { name: str }
     Names { folder: str }
+    CheckedNames { folder: str }
     Changed { name: str }
     OneTime { names: Vec<str> }
     /// Until `Free`: what comes between is done inside.
     Alone { name: str }
     Free
 }
-enum Said { Checked { b: Option<Option<Vec<u8>>> }, Removed { result: Option<bool> }, Bytes { b: Option<Vec<u8>> }, Good { yes: bool }, Soon { yes: Option<bool> }, Names { all: Vec<str> }, At { at: u64 }, Held, Done, Never }
+enum Said { Checked { b: Option<Option<Vec<u8>>> }, Removed { result: Option<bool> }, Bytes { b: Option<Vec<u8>> }, Good { yes: bool }, Soon { yes: Option<bool> }, Names { all: Vec<str> }, Listed { all: Option<Vec<str>> }, At { at: u64 }, Held, Done, Never }
 
 /// Between a job's thread and its disk's.
 pub struct Desk { calls: std.sync.Channel<(u64, Call)>, said: std.sync.Channel<(u64, Said)>, state: std.sync.Shared<std.sync.Mutex<State>> }
@@ -143,6 +144,7 @@ pub layer Asked(d: view Desk, l: view std.sync.Shared<std.sync.Mutex<Late>>): ap
     fn settled(folder: str) -> bool { if move ask(d, l, .Settled { folder: folder.clone() }) is .Good { yes } { yes } else { false } }
     fn remove(name: str) { let _ = ask(d, l, .Remove { name: name.clone() }) }
     fn names(folder: str) -> Vec<str> { if move ask(d, l, .Names { folder: folder.clone() }) is .Names { all } { move all } else { [] } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { if move ask(d, l, .CheckedNames { folder: folder.clone() }) is .Listed { all } { move all } else { .None } }
     fn changed(name: str) -> u64 { if move ask(d, l, .Changed { name: name.clone() }) is .At { at } { at } else { 0 } }
     fn one_time(names: [str]) { let _ = ask(d, l, .OneTime { names: names.to_vec() }) }
     fn alone(name: str, f: || -> ()) {
@@ -218,6 +220,7 @@ fn plain(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>, n: u64, move call: C
         .Settled { folder } => .Good { yes: app.device.Disk.settled(folder) }
         .Remove { name } => { app.device.Disk.remove(name); .Done }
         .Names { folder } => .Names { all: app.device.Disk.names(folder) }
+        .CheckedNames { folder } => .Listed { all: app.device.Disk.checked_names(folder) }
         .Changed { name } => .At { at: app.device.Disk.changed(name) }
         .OneTime { names } => { app.device.Disk.one_time(names); .Done }
         .Alone { .. } => .Done

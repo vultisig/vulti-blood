@@ -46,7 +46,7 @@ The Mac's search (`mac/blood-ffi/residue_*.c`) for the parts the watch calls: ke
 
 **Registers.** On `907a2307` pieces of 8 bytes of a secret stayed in some after a call. The compiler now clears them when an exported function returns: on `0dda65b3` the search finds none, on either machine.
 
-**The whole core:** all 15 programs of the search, both machines: 14 find nothing. `calls` found seven arguments of six calls left behind, none of them of a call the watch makes; the core session read each and accepted them as no secret (`mac/blood-ffi/residue_calls_allowed.h`). With them allowed it finds nothing on x86-64; arm64 with that list is still running.
+**The whole core:** all 15 programs of the search, both machines: 14 find nothing. `calls` found seven arguments of six calls left behind, none of them of a call the watch makes; the core session read each and accepted them as no secret (`mac/blood-ffi/residue_calls_allowed.h`). With them allowed it finds nothing on either machine.
 
 The search does not see Java's copies.
 

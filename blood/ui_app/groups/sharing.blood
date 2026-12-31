@@ -42,6 +42,8 @@ pub struct State {
     not_now: bool = false
     copy_later: bool = false
     auto_failed: bool = false
+    /// It was one of the vault's files that could not be read, not the folder.
+    auto_unread: bool = false
     /// Automatic backup: when it writes, after a change; and whether it is writing.
     auto_at: Option<u64> = .None
     auto_on: bool = false
@@ -344,6 +346,8 @@ pub enum Job {
 /// What goes on once the person has said yes (`App.after_check`). SECRET.
 pub enum Then {
     PairBackup
+    /// The name of the vault that this device joins has come, and its place is looked for with the device's key.
+    PairName
     /// Add vault, on `App.devices` devices.
     Create { name: str }
     /// The vault has closed already.
@@ -364,7 +368,7 @@ pub enum Then {
 pub fn drop_then(move t: Then) {
     match move t {
         .Create { name } | .AddDevice { name, .. } | .Rename { name } | .ShowCode { name } => { let n = move name; std.text.zeroize(mut n) }
-        .PairBackup => (),
+        .PairBackup | .PairName => (),
         .AddWithKey { key } => app.call.end(key),
         .System { then } => app.system.drop_then(move then),
         .Shared { qr, route } => { let (q, r) = (move qr, move route); std.text.zeroize(mut q); std.text.zeroize(mut r) }
@@ -1016,7 +1020,7 @@ fn name_folder(mut s: app.App) {
 }
 
 /// Whether the loop has to come back by itself.
-pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setup.on() || s.sharing.pics.live.on || !s.sharing.left.is_empty() || s.sharing.adding.on() || !s.sharing.finishing.is_empty() || s.sharing.renaming.on() || !s.sharing.unrenamed.is_empty() || s.system.export.on() || !s.system.exports_left.is_empty() || s.sharing.share.on() || !s.sharing.unshared.is_empty() || s.sharing.joining.on() || !s.sharing.unjoined.is_empty() || s.fetching().is_some() || s.items.scans.looks(s.now) || app.auto.moves(s) }
+pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setup.on() || s.sharing.pics.live.on || !s.sharing.left.is_empty() || s.sharing.adding.on() || !s.sharing.finishing.is_empty() || s.sharing.renaming.on() || !s.sharing.unrenamed.is_empty() || s.system.export.on() || !s.system.exports_left.is_empty() || app.system.wrist_waits(s) || s.sharing.share.on() || !s.sharing.unshared.is_empty() || s.sharing.joining.on() || !s.sharing.unjoined.is_empty() || s.fetching().is_some() || s.items.scans.looks(s.now) || app.auto.moves(s) }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Backup => app.draw_backup(s, mut v, c), .Rename => app.draw_rename(s, mut v, c), .Share => app.draw_share(s, mut v, c), .ShareKind { kind, member } => app.draw_share_kind(s, mut v, kind, member, c), .Member { id } => app.draw_member(s, mut v, id, c) } }
 pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) {
@@ -1045,7 +1049,7 @@ pub enum Wanted {
     /// The folder of automatic backup, what it is called, and whether the last one was written there.
     Folder, FolderName { folder: Vec<u8> }, AutoWritten { mark: app.backup.Mark }
     /// The emergency key's picture or code as a file; and an image that was chosen.
-    KeySaved, Image
+    KeySaved, KeyInPhotos, Image
     /// The picture key's copy for the other devices; and the pixels of the picture `n` that came from one.
     KeyCopy, KeyCame { n: u64 }
     /// The code was given to the system's share menu.
@@ -1114,7 +1118,7 @@ fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool n
             s.lay_out()
             s.version += 1
         }
-        .Nothing | .Notify | .RelayMap | .RestoreFile | .KeySaved | .Image | .SentCode | .KeyCopy | .Exchanged | .KeyCame { .. } => app.host.wipe(move a)
+        .Nothing | .Notify | .RelayMap | .RestoreFile | .KeySaved | .KeyInPhotos | .Image | .SentCode | .KeyCopy | .Exchanged | .KeyCame { .. } => app.host.wipe(move a)
     }
     false
 }
@@ -1144,6 +1148,12 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
         .KeySaved => {
             s.picture_error = if a is .Failed { "Not saved" } else { "" }
             if a is .CheckedSave { path, .. } { s.copy_saved(path) } else if a is .Saved { path } { s.copy_saved(path) }
+            app.host.wipe(move a)
+        }
+        .KeyInPhotos => {
+            // The gallery is one place, however often it is saved there.
+            if a is .Yes { s.copy_saved("/gallery"); if s.picture_error.is_empty() { s.picture_error = "Saved to your gallery" } }
+            else { s.picture_error = "Couldn't save to your gallery" }
             app.host.wipe(move a)
         }
         .KeyCopy => s.key_copy(move a),

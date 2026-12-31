@@ -15,6 +15,9 @@ fn App.said(s: App, e: app.call.Fault) -> str {
         "Not a site" => return s.t("Not a site")
         x if x == BACKUP_FIRST => return s.t(BACKUP_FIRST)
         x if x == app.stored.NEWER => return s.t(app.stored.NEWER)
+        x if x == app.places.UNREAD_SAID => return s.t(app.places.UNREAD_SAID)
+        x if x == app.stored.TAKEN => return s.t(app.stored.TAKEN)
+        x if x == app.stored.MAIN_UNREAD => return s.t(app.stored.MAIN_UNREAD)
         "unknown device" => return s.t("Not one of your devices")
         "No host" => return s.t("Other device not found")
         "Connection closed" => return s.t("Connection lost")
@@ -33,8 +36,8 @@ fn App.said(s: App, e: app.call.Fault) -> str {
 /// At launch.
 pub fn App.load(mut s: App) needs { app.device.Disk } {
     s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}
-    s.unread = app.device.Disk.read(app.places.UNREAD).is_some()
-    if s.unread { s.error = s.t(app.places.UNREAD_SAID) }
+    s.look_at_main()
+    if s.unread { s.error = s.unread_said() }
     s.has_main = app.stored.has_main()
     s.main_one = app.stored.main_one_device()
     s.rest()
@@ -43,6 +46,14 @@ pub fn App.load(mut s: App) needs { app.device.Disk } {
     s.look_for_keys(false)
     s.todo.push(.Sharing { work: .Unsynced })
 }
+
+/// Whether there may be a vault here that cannot be read: no other is made over it, nor taken in.
+fn App.look_at_main(mut s: App) needs { app.device.Disk } {
+    let shut = app.device.Disk.read(app.places.UNREAD).is_some()
+    s.main_unread = if shut { .No } else { app.stored.main_unread(mut s.main_noted) }
+    s.unread = shut || s.main_unread != .No
+}
+fn App.unread_said(s: App) -> str { s.t(if s.main_unread == .No { app.places.UNREAD_SAID } else { app.stored.MAIN_UNREAD }) }
 
 /// Everything a turn left to do, and what has come from another device.
 /// The person's check that a run was kept for, once that run is over. In the turn that ended it: in the next one the check
@@ -211,13 +222,31 @@ fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
     // The decoy has no such store. It writes the same files again at the same moments, or their numbers would say which of the two was open.
     if s.open.stored.decoy { let _ = s.start(.Vault, .Again); return }
     try {
-        if s.memo == 0 { s.memo = app.quick.memo(s.open.unlocked)? }
-        s.quick_at = s.now
+        // Another key than the one that answered (a phone's lock was removed and set again): its answers are nothing for this one, nor is the store on the disk.
+        let key = app.device.Keys.public()
+        if s.memo != 0 && s.memo_key != key { s.let_go(s.memo); s.memo = 0; s.quick_had.zeroize(); s.quick_had = []; s.quick_part = Turns {} }
+        if s.memo == 0 { s.memo = app.quick.memo(s.open.unlocked)?; s.memo_key = key.clone() }
+        if s.quick_part.total == 0 { s.quick_at = s.now }
+        s.quick_turn = s.now
         let w = app.quick.work_from(s.frame_for(false), s.open, s.memo)
         // One that fails leaves nothing known.
         w.had = std.mem.replace(mut s.quick_had, [])
+        w.most = s.quick_most
+        w.key = move key
         let _ = s.start(.Vault, .Quick { work: move w })
     } catch { e => s.error = s.said(e) }
+}
+
+@derive(Copy, Eq) pub struct Turns { done: u64 = 0, total: u64 = 0 }
+/// How many sites the first turn of the quick store asks the device's key for. A phone's may need a tenth of a second for each.
+pub const QUICK_FIRST: u64 = 32
+/// A turn has ended before the store: the next one begins at once, longer or shorter by how long this one took.
+fn App.quick_goes_on(mut s: App, done: u64, total: u64) {
+    let took = s.now - std.num.min(s.quick_turn, s.now)
+    if took < 2 { s.quick_most = std.num.min(s.quick_most * 2, 4096) } else if took > 5 { s.quick_most = std.num.max(s.quick_most / 2, 8) }
+    s.quick_part = Turns { done, total }
+    s.quick_of = 0
+    s.version += 1
 }
 
 /// Get: the limit on lookups, then the user check and one lookup beside the window (`QuickTier.findWithFiles`).
@@ -351,6 +380,14 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             }
             if app.device.code_png(s.code) is .Some(b) { s.ask(.Run, .Save { name: "Emergency code.png", bytes: b }, .Sharing { wanted: .KeySaved }) }
         }
+        // Save image of the Android app: into the gallery, under its plain names. The pixels go as for a file.
+        .KeyToPhotos => {
+            s.picture_error = ""
+            if s.screen == .EmergencyKey {
+                if app.device.code_png(s.code) is .Some(b) { s.ask(.Run, .ToPhotos { name: "emergency-code.png", bytes: b }, .Sharing { wanted: .KeyInPhotos }) }
+            } else if s.key_file() is .Some(f) { s.ask(.Run, .ToPhotos { name: if f.0.ends_with(".png") { IN_GALLERY } else { "picture.jpg" }, bytes: f.1 }, .Sharing { wanted: .KeyInPhotos }) }
+            else if s.picture is .Some(p) { s.ask(.Run, .Png { pixels: ui_shell.picture.Pixels { width: p.width, height: p.height, rgba: p.rgba.clone() } }, .Way { wanted: .Png { name: IN_GALLERY } }) }
+        }
         .OpenVault => open_vault(mut s)?,
         .SaveLogin => save_login(mut s)?,
         .SaveItem => save_item(mut s)?,
@@ -422,13 +459,13 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             app.items.work(mut s, .OpenSite { id })?
         }
         .Lock => s.lock(),
-        .Afresh => { s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}; s.has_main = app.stored.has_main(); s.main_one = app.stored.main_one_device(); s.system.ssh.none = false; app.quick.erase(); s.rest() }
+        .Afresh => { s.look_at_main(); s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}; s.has_main = app.stored.has_main(); s.main_one = app.stored.main_one_device(); s.system.ssh.none = false; app.quick.erase(); s.rest() }
         .Health => ask_report(mut s),
         .NewKey => if s.own.lost { s.look_for_keys(true) }
         // One pressed twice, or settled on another device meanwhile, is not there any more.
         .Settle { record, how } => for p in s.open.contents.pending { if p.record == record { s.change([], .Held { record: record.clone(), how: how.clone() }); break } }
         .Get => s.look_up(false),
-        .AddDevice => s.add_device()?,
+        .AddDevice => if !app.system.code_first(mut s, .Device) { s.add_device()? },
         .PairBackup => if s.incoming.pairing && !s.has_main && !s.open.there() {
             s.check_person(s.t("Pair this device"), "", .PairBackup)
         },
@@ -477,6 +514,7 @@ fn commit(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys,
     if app.system.renewing(s) { app.system.commit_new_keys(mut s)?; return }
     let o = s.alone.commit(s.now)?
     s.open = move o
+    s.opened_at = s.now
     s.let_go(s.key_share)
     s.key_share = std.mem.replace(mut s.alone.code, 0)
     s.stop()
@@ -556,10 +594,11 @@ fn open_vault(mut s: App) fails { app.call.Fault } {
 fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Entering) needs { std.tasks.Tasks, app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     match how {
         .Key { share } => { let proof = std.mem.replace(mut s.proof, 0); s.stop(); s.proof = proof; s.let_go(s.key_share); s.key_share = share; s.by_key = true; s.has_main = true }
-        .Other => { s.by_key = false; s.has_main = s.has_main || !o.stored.decoy }
+        .Other | .Watch => { s.by_key = false; s.has_main = s.has_main || !o.stored.decoy }
         .Made { .. } | .Shown => s.by_key = false
     }
     s.open = move o
+    s.opened_at = s.now
     // Numbers that no vault opened before it had: what was done for one of them (the Get store, the agent's list) is not done for this one.
     s.openings += 1
     s.open.version += s.openings << 32
@@ -591,6 +630,7 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     // Written beside the window, as any change. Until then what waits for a save waits for this one.
     let notes = if how is .Other { s.unlock_event() } else { [] }
     let _ = s.start(.App, .Save { open: s.open.lend(), all: [], notes: move notes, now: s.now, then: .First { came } })
+    if how is .Key { .. } { app.system.code_opened(mut s) }
     // The roster may be another now, or this device's place in it.
     s.look_for_keys(false)
 }

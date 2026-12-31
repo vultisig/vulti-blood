@@ -176,6 +176,7 @@ fn App.setup_step(mut s: App) -> bool needs { std.tasks.Tasks, app.device.Disk, 
         s.begin_pictures(move sides, p.host, std.mem.replace(mut p.picture, 0), if p.called.is_empty() { app.link.Link.name() } else { p.called.clone() }, theirs, true)
     }
     s.open = app.keys.enter(move stored, u, s.now)?
+    s.opened_at = s.now
     s.by_key = false
     let key = std.mem.replace(mut p.emergency, 0)
     if key != 0 { s.new_key(key) } else { s.fill(); s.screen = .Unlocked }

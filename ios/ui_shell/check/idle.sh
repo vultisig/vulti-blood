@@ -40,6 +40,7 @@ layer Stand: app.device.Disk {
     fn write(_name: str, _bytes: [u8]) -> bool { false }
     fn remove(_name: str) {}
     fn names(_folder: str) -> Vec<str> { [] }
+    fn checked_names(_folder: str) -> Option<Vec<str>> { .Some([]) }
     fn changed(_name: str) -> u64 { 0 }
 }
 struct All { jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>, threads: Vec<std.sys.Thread<()>> }

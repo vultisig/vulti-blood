@@ -44,6 +44,9 @@ final class Nearby {
     private NsdManager.RegistrationListener told;
     private NsdManager.DiscoveryListener seeks;
     private boolean over;
+    // One byte is in it while there is an event, so that Blood sleeps until then. It lasts until `end`, on the thread that waits for it.
+    private ParcelFileDescriptor[] bell;
+    private boolean rung;
     // The latch identifies a particular lookup, even if the same name
     // disappears and is discovered again before Android calls us back.
     private final HashMap<String, CountDownLatch> pending = new HashMap<>();
@@ -51,7 +54,20 @@ final class Nearby {
     private Nearby(Context c) { nsd = c.getSystemService(NsdManager.class); }
     private static synchronized long keep(Nearby n) { all.put(++last, n); return last; }
     private static synchronized Nearby of(long h) { return all.get(h); }
-    private synchronized void say(byte[] e) { if (!over && events.size() < 4096) events.add(e); }
+    private synchronized void say(byte[] e) { if (!over && events.size() < 4096) { events.add(e); ring(); } }
+    private void ring() {
+        if (bell == null || rung) return;
+        try { android.system.Os.write(bell[1].getFileDescriptor(), new byte[1], 0, 1); rung = true; } catch (Exception e) { /* it is asked once a minute */ }
+    }
+    /** The descriptor that can be read while there is an event; -1: none. */
+    static byte[] bell(long h) {
+        Nearby n = of(h);
+        if (n == null) return null;
+        synchronized (n) {
+            if (n.bell == null && !n.over) try { n.bell = ParcelFileDescriptor.createPipe(); if (!n.events.isEmpty()) n.ring(); } catch (IOException e) { /* none */ }
+            return ByteBuffer.allocate(4).putInt(n.bell == null ? -1 : n.bell[0].getFd()).array();
+        }
+    }
     private static byte[] event(byte what, String name) { byte[] n = name.getBytes(StandardCharsets.UTF_8); return ByteBuffer.allocate(1 + n.length).put(what).put(n).array(); }
     private void failed(int code) { say(ByteBuffer.allocate(5).put(FAILED).putInt(code).array()); }
 
@@ -163,7 +179,12 @@ final class Nearby {
         say(e);
     }
 
-    static byte[] next(long h) { Nearby n = of(h); if (n == null) return null; synchronized (n) { return n.events.poll(); } }
+    static byte[] next(long h) { Nearby n = of(h); if (n == null) return null; synchronized (n) { return n.taken(); } }
+    private byte[] taken() {
+        byte[] e = events.poll();
+        if (events.isEmpty() && rung) try { android.system.Os.read(bell[0].getFileDescriptor(), new byte[1], 0, 1); rung = false; } catch (Exception x) { /* it rings on: nothing is missed */ }
+        return e;
+    }
 
     static void end(long h) {
         Nearby n;
@@ -173,6 +194,8 @@ final class Nearby {
             n.over = true;
             if (Build.VERSION.SDK_INT >= 34) for (CountDownLatch done : n.pending.values()) done.countDown();
             n.pending.clear();
+            if (n.bell != null) for (ParcelFileDescriptor f : n.bell) try { f.close(); } catch (IOException e) { /* gone is gone */ }
+            n.bell = null;
         }
         try { if (n.told != null) n.nsd.unregisterService(n.told); if (n.seeks != null) n.nsd.stopServiceDiscovery(n.seeks); } catch (IllegalArgumentException e) { /* it never began */ }
     }

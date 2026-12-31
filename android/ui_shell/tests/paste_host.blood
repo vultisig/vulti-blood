@@ -22,3 +22,12 @@ pub fn Scene.pick(s: Scene, lane: Lane, x: f32, y: f32) -> Option<Hit> {
     let button = if s.popup is .Some(r) { x >= r.0 && x < r.0 + r.2 && y >= r.1 && y < r.1 + r.3 } else { x > 50.0 }
     .Some(Hit { target: Target { owner: Owner { key: if button { 13 } else { s.field }, gen: s.generation } } })
 }
+/// As the phone's: how long it is where there is no room for it.
+pub struct WindowHost {}
+pub fn WindowHost.clipboard_read(host: u64, mut out: [u8]) -> u64 {
+    assert host == 1
+    let all = "synthetic"
+    if out.len() >= all.len() { for i in 0..all.len() { out[i] = all.byte(i) } }
+    all.len()
+}
+pub const SECRET_CAP: u64 = 1048576

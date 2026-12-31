@@ -307,8 +307,10 @@ test "a vault on two devices opened with its key: the new device alone scans, an
         a.w.send(.AddDevice)
         a.turn(wire)
         save(mut a, "delta.example", T0 + 6)?
+        app.setup_screens_tests.late(a.k)
         d.scan(a.w.s.shown_code(), wire)
         for _ in 0..10 { a.turn(wire); d.turn(wire) }
+        app.setup_screens_tests.asked_again(a.k)
         assert a.kind() == "unlocked" && d.kind() == "unlocked" && a.w.s.key_share == 0 && a.w.s.open.contents.entries.len() == 2 && d.w.s.open.contents.entries.len() == 2
         let (p, q) = (slot(a)?, slot(d)?)
         assert p.epoch == before + 1 && q.epoch == p.epoch && p.roster == q.roster && p.roster.len() == 2 && q.device == 2 && p.names == [(2, "Phone D")] && !p.prev
@@ -547,6 +549,8 @@ test "backup first: only join the matching vault and wait for approval before re
             assert a.w.press("Scan backup QR") == "" && a.w.s.screen == .Scanning
             a.w.send(.Image { bytes: app.device.code_png(c.w.s.shown_code()) ?? [] })
             a.turn(wire)
+            // Its code was carried to the other device meanwhile: the person is asked once more, for the name that comes now.
+            app.setup_screens_tests.late(c.k)
             for _ in 0..14 { a.turn(wire); b.turn(wire); c.turn(wire) }
             if matches {
                 assert c.w.s.incoming.same && c.w.s.screen == .RestoreOffer && c.w.s.open.there()

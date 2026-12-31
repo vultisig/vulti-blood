@@ -60,7 +60,9 @@ look() { # what it is called, then the command: its last line, or all of it when
 }
 # With every core: BLOOD_JOBS=1 is for the tests above, which must run one after another, and held this build to one core too (29 minutes on 4).
 if look "the program" env -u BLOOD_JOBS blood build app.main --release --symbols -o "$ws.eye"; then
-    if look "devices.sh" "$here/devices.sh" "$ws.eye" "$ws.eye.devices"; then look "onlooker.py" python3 "$here/../ui_secure/app/onlooker.py" "$ws.eye" "$ws.eye.devices" || :; fi
+    if look "devices.sh" "$here/devices.sh" "$ws.eye" "$ws.eye.devices"; then look "onlooker.py" python3 "$here/../ui_secure/app/onlooker.py" "$ws.eye" "$ws.eye.devices" || {
+        # Red, the devices' folder stays: what it saw may lie in that folder, not in the program. Test vaults only.
+        rm -rf "$ws.onlooker-red"; mv "$ws.eye.devices" "$ws.onlooker-red"; echo "slow: the devices are kept in $ws.onlooker-red"; }; fi
     # Nothing of a test in a release build of the same app, and the check that says so can still fail (release/gate.sh; some four minutes).
     look "release gate" sh "$here/../../release/gate.sh" "$ws.eye" "$ws.eye.release" || :
     if look "walk.sh" "$here/walk.sh" "$ws.eye" "$ws.eye.walk"; then look "steps.py" python3 "$here/../ui_secure/app/steps.py" "$ws.eye" "$ws.eye.walk" || :; look "pasted.py" python3 "$here/pasted.py" "$ws.eye" "$ws.eye.walk" || :; look "never.py" python3 "$here/never.py" "$ws.eye" "$ws.eye.walk" || :; look "files_tell.py" python3 "$here/../ui_secure/app/files_tell.py" "$ws.eye" "$ws.eye.walk" || :; fi
@@ -76,4 +78,11 @@ iphone() {
     echo "made and opened again; no UIKit, no Keychain"
 }
 rm -rf "$ws.iphone" "$ws.iphone.walk"; look "the iPhone's entry" iphone || :; rm -rf "$ws.iphone" "$ws.iphone.walk"
+# The core beside the app: the root workspace's tests against the Blood modules, with the ones a plain `cargo test` leaves out (the hide vectors:
+# 23 minutes), on the compiler of BLOOD_VERSION, which is not the app's. VB_SLOW_BASE=<the commit this gate last said green of>: only what the
+# files changed since can reach (scripts/changed.py; what it cannot place runs everything); without it, everything: 32 + 23 minutes on 4 cores.
+# From an empty target folder, which goes afterwards (5 GB at its largest).
+look "the core (scripts/check.sh --slow)" env -u BLOOD_JOBS CARGO_TARGET_DIR="$ws.eye.rust" VB_ROOT_BLOOD="${VB_ROOT_BLOOD:-$HOME/.blood/bin/blood}" \
+    "$here/../../scripts/check.sh" --slow ${VB_SLOW_BASE:+--changed "$VB_SLOW_BASE"} || :
+rm -rf "$ws.eye.rust"
 exit $end
