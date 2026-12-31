@@ -418,7 +418,6 @@ test "backup first: recover records and an attachment without choosing the backu
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
-@tag("slow") @timeout(ms: 600000)
 test "the run for the third device waits for a save that has the vault on loan: the slot goes over to it" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = fresh(4, 0)?
@@ -443,6 +442,7 @@ test "the run for the third device waits for a save that has the vault on loan: 
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
+@tag("slow") @timeout(ms: 600000)
 test "backup first: two and three devices scan once each and complete the selected setup" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let had = lost(1, NAME, true)?
