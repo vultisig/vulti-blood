@@ -451,6 +451,10 @@ SHA-256). The owner's yes as before. After the install pull the cable and wait t
 (Mac queue 154). Your first-run page: if it opens the road later, keep the one call at FOREGROUND, `k.way[0].woke()`,
 which does nothing while there is no road.
 
+**52. ONE COMMIT FOR BOTH DEVICES (2026-12-31 09:35 UTC): 940694800cff9abc901a2f8778b7d28d832562d9, `vulti-wip/link-two`**, in place of 51's:
+it has the second mend of the link too (Mac queue 158). The owner's yes as before. The phone needs it as much as the Mac:
+its own log is as long.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
