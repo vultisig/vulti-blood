@@ -1,8 +1,8 @@
 /// The system's keyring by the Secret Service (org.freedesktop.secrets, 0.2): GNOME Keyring, KWallet, KeePassXC. In the place of libsecret, which the
 /// released app calls. An item has the label "Vulti" and two attributes: whose it is, and a name that says nothing (the keyring's window shows both).
 ///
-/// The session is libsecret's: a key is agreed on with the service first (`linux_shell.agreed`), and a secret goes over the bus under it. A service that says it
-/// does not know that way is spoken to plainly, as libsecret does; any other refusal is one.
+/// The session is as SecretStorage 3.5.0 opens one (`util.py`, `open_session`): a key is agreed on with the service first (`linux_shell.agreed`), and a
+/// secret goes over the bus under it. A service that says it does not know that way is spoken to plainly, as there; any other refusal is one.
 namespace linux_shell.keyring
 
 const NAME: str = "org.freedesktop.secrets"

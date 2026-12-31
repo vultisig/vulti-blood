@@ -2,7 +2,7 @@
 
 2026-12-27. What a person who decides should know. Nothing here is a finding about the released app.
 
-1. **The session with the keyring is encrypted, in the way the keyring offers** (since 28 December): the Secret Service's `dh-ietf1024-sha256-aes128-cbc-pkcs7`, as libsecret does it. The code (`linux/ui_shell/shell/agreed.blood`) is new and no cryptographer has read it.
+1. **The session with the keyring is encrypted, in the way the keyring offers** (since 28 December): the Secret Service's `dh-ietf1024-sha256-aes128-cbc-pkcs7`. The code (`linux/ui_shell/shell/agreed.blood`; written anew on 31 December after SecretStorage and the RFCs, `reports/production/notices.md`) is new and no cryptographer has read it.
 2. **No TPM yet.** The released app keeps this device's key by the TPM where there is one. The Blood app has the keyring alone, and says "software key" at the top.
 3. **The network's identity lies in a file** of the app's own folder (0700), as APP-PROTOCOL.md has it ("Homes"). This list said before that it belonged in the keyring; that was wrong.
 4. **The app draws through Vulkan alone.** The package asks for Mesa's drivers, one of which needs no graphics card. Without any Vulkan driver no window opens, and a notification says so. Where the processor draws, animations are off.
