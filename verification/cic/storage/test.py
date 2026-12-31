@@ -23,11 +23,11 @@ def select(file,*prefixes):
 def write(file,body):
     (out/'app'/(file+'.blood')).write_text('namespace app.'+file+'\n'+body)
 write('device',select('device','pub fn again('))
-write('places',select('places','pub const AMONG:', 'pub const AFTER:')+'pub fn even() {}\n')
+write('places',select('places','pub const AMONG:', 'pub const AFTER:', 'pub const UNREAD_SAID:?')+'pub fn even() {}\n')
 write('beside',select('beside','pub const LOG:')+'''pub fn clear() {}
 pub fn is_main(s: app.stored.Stored) -> bool { true }
 ''')
-code=select('stored','pub struct OnDisk ', 'fn mark_of(', 'fn prepare(', 'fn unwritten(', 'const WRITING:', 'fn Stored.remove_held(?', 'fn level(?', 'fn round(', 'fn after(', 'fn same_again(', 'pub const TAKEN:?', 'fn newer_in_slot(', 'pub fn Stored.save(', 'pub fn Stored.saved_with(', 'pub struct Sealed ', 'pub fn Stored.sealed(', 'fn write_held(', 'fn body(', 'pub const MAIN:', 'pub const ROSTER:', 'pub const NO_VAULT:', 'pub fn Stored.is_main(', 'pub fn Stored.remove(')
+code=select('stored','pub struct OnDisk ', 'fn mark_of(', 'fn prepare(', 'fn unwritten(', 'fn unread(?', 'const WRITING:', 'fn Stored.remove_held(?', 'fn level(?', 'fn round(', 'fn after(', 'fn same_again(', 'pub const TAKEN:?', 'fn newer_in_slot(', 'pub fn Stored.save(', 'pub fn Stored.saved_with(', 'pub struct Sealed ', 'pub fn Stored.sealed(', 'fn write_held(', 'fn body(', 'pub const MAIN:', 'pub const ROSTER:', 'pub const NO_VAULT:', 'pub fn Stored.is_main(', 'pub fn Stored.remove(')
 code=code.replace('key_shares.', 'app.rng.')
 line,=[x for x in code.splitlines() if 'vb_mac_vault_log_to_bytes' in x]
 code=code.replace(line,'    let log: Vec<u8> = []')
