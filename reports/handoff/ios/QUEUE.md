@@ -412,12 +412,13 @@ session.
 installed. The next one is build 4424; its commit comes here when its gate is through. No iPhone build from main
 until then: main's `workspace.sh` does not parse in macOS's shell.
 
-**47. THE WATCH'S COMPILER CHANGED (2026-12-31 08:00 UTC): 826127a61 (`vulti/targets-watch`), in place of 58cbbf01
-and 7db3d8119.** The ones before read `struct timespec` as 16 bytes; your W2 found 8. With them every wall-clock
-read on a real watch is wrong, and codes go by the clock. If W5a (entry 46) is already running, let it end: as a
-question of linking its answer holds. But nothing built with an earlier compiler goes on a watch: build the compiler
-(W3) and the core (W4) again from 826127a61 before W5. When a watch is there, look first that its codes are the
-phone's. The mend has run under emulation only, not on a watch.
+**47. THE WATCH'S COMPILER FOR THE NEXT BUILD (2026-12-31, corrected 08:02 UTC): 826127a61 (`vulti/targets-watch`).**
+The heads before it read `struct timespec` as 16 bytes; your W2 found 8. This entry first said that codes would be
+wrong with them. That was too much: the core asks nobody for the time and no call of the watch starts the one thread
+that would (the targets and watch sessions), so what you built from 58cbbf01 or 7db3d8119 is not wrong and need not
+be thrown away. Take 826127a61 the next time you build the compiler. The watch shows no
+code, so with a real watch look at the iPhone: Get on the locked iPhone gives a code "from" the watch; is it another
+authenticator's at that moment?
 
 ## Done
 
