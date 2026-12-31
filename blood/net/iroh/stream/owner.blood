@@ -105,7 +105,10 @@ pub fn Hub.next(h: Hub, n: iroh_node.Node) -> Command needs { std.sys.Clock } {
     result
 }
 
-priv fn Hub.update(h: Hub, n: iroh_node.Node, drop_id: Option<iroh_node.Ticket>) needs { std.sys.Clock } {
+/// Has the worker of `n` go round once: something it looks at by itself is new.
+pub fn Hub.nudge(h: Hub, n: iroh_node.Node) needs { std.sys.Clock } { h.update(n, .None, false) }
+
+priv fn Hub.update(h: Hub, n: iroh_node.Node, drop_id: Option<iroh_node.Ticket>, network: bool) needs { std.sys.Clock } {
     let .Some(got) = h.take() else { return }
     let (lease, c) = move got
     let wake: Option<iroh_node.Pump> = .None
@@ -114,7 +117,7 @@ priv fn Hub.update(h: Hub, n: iroh_node.Node, drop_id: Option<iroh_node.Ticket>)
         if drop_id is .Some(id) {
             entry.pending.retain({ item => item.id != id })
             entry.sweep = true
-        } else { entry.changed = true }
+        } else if network { entry.changed = true } else { entry.sweep = true }
         wake = .Some(entry.pump)
         break
     }
@@ -157,12 +160,12 @@ pub layer QueuedOwner(h: Hub): Owner needs { std.sys.Clock } {
         if wake is .Some(p) { p.wake_owner(); return true }
         false
     }
-    fn changed(n: iroh_node.Node) { h.update(n, .None) }
+    fn changed(n: iroh_node.Node) { h.update(n, .None, true) }
     fn direct(id: iroh_node.Ticket) -> bool {
         let .Some(p) = h.pump(id.node()) else { return false }
         p.is_direct(id)
     }
-    fn discard(id: iroh_node.Ticket) { h.update(id.node(), .Some(id)) }
+    fn discard(id: iroh_node.Ticket) { h.update(id.node(), .Some(id), false) }
     fn stop(n: iroh_node.Node) {
         let .Some(got) = h.take() else { return }
         let (lease, c) = move got
