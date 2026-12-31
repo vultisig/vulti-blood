@@ -56,8 +56,8 @@ test "a listening socket that the system closed under a sleeping app is made ane
         r.auto(true, false, 1, false, [])
         let first = announced(r, 0)
         let good = first != 0 && takes(r, first)
-        // An iPhone leaves an app that slept a socket that is none: each call for a caller fails. Here one that never could take any has its place.
-        match move try std.sys.bind_udp(std.sys.SocketAddr.localhost(0)) {
+        // An iPhone leaves an app that slept a socket that is none: each call for a caller fails. Here one that never listened has its place.
+        match move try std.sys.Net.socket(.V4, .Stream) {
             .Ok(fd) => r.all.with_mutex({ mut s =>
                 let old = std.mem.replace(mut s.sync_tcp, Vec.new_linear<std.os.Fd>())
                 Vec.drain_with(move old) { move o => std.sys.Net.close_quiet(move o) }
@@ -236,9 +236,11 @@ test "hurry while a dial is under way: once that ends in nothing the device is d
     }
 }
 
-test "a caller that went away, and too many files, are no reason to give up a listening socket" {
-    for code in [std.os.ECONNABORTED, std.os.EINTR, std.os.EMFILE, std.os.ENFILE] { assert after(.Other { code }) == .Waits }
-    assert after(.WouldBlock) == .Waits
-    // What Apple's systems and Linux say of one that is over.
-    assert after(.Invalid) == .Dead && after(.Other { code: 57 }) == .Dead && after(.BrokenPipe) == .Dead
+test "a listening socket is given up for what one that is over says, and for nothing that may pass" {
+    for code in [std.os.ECONNABORTED, std.os.ECONNRESET, std.os.EINTR, std.os.EMFILE, std.os.ENFILE, std.os.ENOBUFS, std.os.ENOMEM, std.os.ENETUNREACH, std.os.EHOSTUNREACH, std.os.EPROTO, std.os.EPERM, std.os.ETIMEDOUT, std.os.EAGAIN, std.os.ENOTSUP] {
+        assert after(std.sys.io_of(code, "").kind) == .Waits
+    }
+    for code in [std.os.EINVAL, std.os.EBADF, std.os.ENOTSOCK, std.os.ENOTCONN, std.os.EPIPE] {
+        assert after(std.sys.io_of(code, "").kind) == .Dead
+    }
 }

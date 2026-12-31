@@ -11,7 +11,7 @@ iOS takes the sockets of an app that sleeps (screen off, app left). The simulato
 
 Now: `Road.woke`, called at FOREGROUND, ends and begins the local network anew, has tailcat open new UDP sockets and join its relay anew
 (`Net.woke`), tells iroh, and dials each device a second later. Sessions stay; one whose socket is gone ends by itself. A listening socket
-that fails with anything but "nobody there", an aborted caller, a signal or too many files is closed with its announcement, and both are
+that says what only one that is over says (EINVAL, EBADF, ENOTSOCK, ENOTCONN, EPIPE) is closed with its announcement, and both are
 made anew after 200 ms, on every system.
 
 Tests, `blood test road`: 13 of 13 (7 before). Broken copies: without the renewal, without `Net.woke` (the old `network_changed`), without

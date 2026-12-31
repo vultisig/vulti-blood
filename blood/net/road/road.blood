@@ -314,13 +314,13 @@ fn anew(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
 
 /// What is to be done with a listening socket that gave no connection.
 @derive(Copy, Eq) enum Accept { Waits, Dead }
-/// One that the system closed under us says so at each call, for ever: it is of no more use, and neither is what was announced with its port.
+/// One that the system closed under us says so at each call, for ever: it is of no more use, and neither is what was announced with its port. Only what a
+/// socket that is over says counts: Linux hands on the troubles of the connection that was coming, Windows that its caller hung up, and memory or files may be short.
 fn after(kind: std.sys.IoKind) -> Accept {
     match kind {
-        .WouldBlock => .Waits
-        // The caller went away again, a signal, too many files: the socket is good.
-        .Other { code } => if code == std.os.ECONNABORTED || code == std.os.EINTR || code == std.os.EMFILE || code == std.os.ENFILE { .Waits } else { .Dead }
-        _ => .Dead
+        .Invalid | .BrokenPipe => .Dead
+        .Other { code } => if code == std.os.EBADF || code == std.os.ENOTSOCK || code == std.os.ENOTCONN { .Dead } else { .Waits }
+        _ => .Waits
     }
 }
 
