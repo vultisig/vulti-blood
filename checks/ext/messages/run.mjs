@@ -66,7 +66,7 @@ const HOST = "shop.example", AT = `https://${HOST}/login`, M = "m1";
 // What a person or a page does; each in a browser of its own. Together they send every line.
 const WALKS = {
   async state(go) { await go(AT).popup({ type: "state" }); },
-  async locked(go) { await go(AT).popup({ type: "locked?" }); },
+  async locked(go) { await go(AT).popup({ type: "locked?" }); await go(AT).popup({ type: "locked?", locked: false, front: M }); },
   async front(go) { await go(AT).popup({ type: "front", mark: M }); },
   async get_none(go) { await go("https://none.example/").popup({ type: "fill" }); },
   async get(go) { const w = go(AT); await w.popup({ type: "fill" }); await w.popup({ type: "fill-choice", index: 0, username: "alice" }); w.tab.url = `https://www.${HOST}/in`; await w.popup({ type: "state" }); },
@@ -113,7 +113,7 @@ if (process.argv.includes("--broken")) {
   // One for each kind: a name of what is sent, or its kind. The first place it stands in.
   const BROKEN = { status: ['native({ type: "status" })', 'native({ type: "state" })'], front: ['t: "front", mark }', 't: "front", vault: mark }'], query: ['type: "query", host }', 'type: "query", site: host }'], find: ['type: "find", query }', 'type: "find", text: query }'],
     save: ['type: "save", host, username, password };', 'type: "save", host, user: username, password };'], edit: ["new_username:", "newUsername:"], "add-code": ["images, text }, msg.mark", "pictures: images, text }, msg.mark"], cards: ['native({ type: "cards", host })', 'native({ type: "card", host })'],
-    generate: ["{ style: msg.style }", "{ options: msg.style }"], used: ["{ on: host }", "{ page: host }"], "code-ask": ['type: "code-ask", host, username }', 'type: "code-ask", host, name: username }'], "code-ask-status": ['type: "code-ask-status", id: ask.id }', 'type: "code-ask-status", ask: ask.id }'],
+    generate: ["{ style: msg.style }", "{ options: msg.style }"], used: ["{ on: host }", "{ page: host }"], "code-ask": ['type: "code-ask", host, username }', 'type: "code-ask", host, name: username }'], "code-ask-status": ['type: "code-ask-status", id }', 'type: "code-ask-status", ask: id }'],
     "agent-fill": ['type: "agent-fill", host }', 'type: "agent-fill", page: host }'], "agent-filled": ["current_password: !!x.filledPassword", "password: !!x.filledPassword"], "agent-sites": ['type: "agent-sites", hosts: ask }', 'type: "agent-sites", sites: ask }'] };
   const kinds = new Set(list.map((l) => l.m.type));
   if ((await faults(source)).out.length) throw new Error("the worker as it is has faults");

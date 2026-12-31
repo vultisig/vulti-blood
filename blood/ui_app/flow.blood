@@ -970,7 +970,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         // What came is the other side's own: it is not told of it, unless a change here waits to be told.
         if all_told { s.flow.told = s.log_version() }
         // Settings shows it as this device's last sync.
-        app.sharing.again(mut s, if s.open.stored.decoy { .None } else { .Some((s.open.stored.device, app.link.Link.name())) })
+        app.sharing.again(mut s, .Some((s.open.stored.device, app.link.Link.name())))
     }
     else if t == "bye" { s.flow.end() }
     else if s.is_own_device() { let _ = app.system.heard_help(mut s, m) || app.system.heard_cosigners(mut s, m) || heard_code(mut s, m, s.flow.peer) || app.system.heard_ssh(mut s, m) || app.system.heard_bot_done(mut s, m) }

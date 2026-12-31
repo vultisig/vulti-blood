@@ -164,6 +164,7 @@
   "Websites": "Webサイト",
   "Welcome to Vulti": "Vultiへようこそ",
   "What Vulti kept on this device is not here": "Vultiがこのデバイスに保存していたものが見つかりません",
+  "What you saved for them, not taken and gone from here: {0}": "相手のために保存し、取り込まれず、ここから消えたもの: {0}",
   "Without one of them this vault cannot be opened again.": "どちらか1つがないと、この保管庫は二度と開けません。",
   "Without this picture nobody can open this vault, not even on this device.": "この画像がないと、このデバイスでも、誰もこの保管庫を開けません。",
   "You sign in to {0} with Face ID, no password.": "{0}にはFace IDでサインインします。パスワードは不要です。",
