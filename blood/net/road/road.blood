@@ -318,6 +318,7 @@ fn anew(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     stop_hosting(mut s)
     stop_looking(mut s)
     stop_auto(mut s, now)
+    s.auto.rests = []
     // The relays are dialled again first.
     s.auto.next_round = now + HEAD_START
 }
@@ -964,7 +965,7 @@ fn rests(s: State, now: u64, mut fds: Vec<(i32, bool, bool)>) -> u64 needs { nea
     let shows = s.sessions.any({ x => x.waits })
     if s.auto.can_dial(shows) {
         t = std.num.min(t, s.auto.next_round)
-        if s.auto.waits_to_dial() { t = std.num.min(t, s.auto.hurried + HURRY) }
+        for d in s.auto.dials { t = std.num.min(t, s.auto.hurried(d)) }
         for h in s.auto.seen { if h.busy { if h.next < h.at.len() { t = std.num.min(t, h.next_at) } else { busy = true } } else { t = std.num.min(t, h.due) } }
     }
     let near: Vec<i32> = []

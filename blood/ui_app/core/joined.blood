@@ -108,11 +108,19 @@ fn hello(s: app.App, mut g: Guest) needs { app.device.Disk, app.device.Keys, app
     g.sent = put_saves(mut m, all)
     g.side.ch.send(move m)?
 }
-/// `saves` and `notes`; their names.
+/// Of a frame, the saves' part in a `share_hello`.
+const SAVES_ROOM: u64 = 720000
+/// `saves` and `notes`; the names of those that go.
 pub fn put_saves(mut m: app.link.Out, all: [app.member.Queued]) -> Vec<str> {
     let (names, saves): (Vec<str>, Vec<str>) = ([], [])
     let notes = "["
-    for q in all { notes.push("${if names.is_empty() { "" } else { "," }}${q.notes}"); names.push(q.name.clone()); saves.push(std.enc.base64_str(q.save, .Standard)) }
+    let n: u64 = 0
+    for q in all {
+        // It is said before the other side has said that it reads pieces, so in one frame: the rest goes another time.
+        n += q.save.len() * 4 / 3 + q.notes.len() + 8
+        if n > SAVES_ROOM && !names.is_empty() { break }
+        notes.push("${if names.is_empty() { "" } else { "," }}${q.notes}"); names.push(q.name.clone()); saves.push(std.enc.base64_str(q.save, .Standard))
+    }
     notes.push("]")
     m.raw("saves", app.link.texts_json(saves))
     m.raw("notes", std.bytes.of_str(notes))
