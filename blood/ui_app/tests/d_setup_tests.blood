@@ -28,6 +28,12 @@ layer Bundle: app.host.Host {
     fn now(ask: app.host.Now) -> app.host.Said { if ask is .Tongue { .Text { text: "/Applications/Vulti Blood.app/Contents/Resources\nen-AU" } } else { .No } }
 }
 
+test "the helper of this copy, by where its resources are: a Mac's bundle, a folder of Linux; elsewhere its bare name" {
+    assert app.system.helper_of("/Applications/Vulti Blood.app/Contents/Resources") == HELPER
+    assert app.system.helper_of("/opt/vulti-blood/share/vulti-blood") == "/opt/vulti-blood/bin/vulti-mcp"
+    for x in ["", "/", "/share", "/opt/shared/vulti-blood", "words"] { assert app.system.helper_of(x) == "vulti-mcp" }
+}
+
 test "the health page: an agent is chosen, its text is there and copied whole, and the mark goes with another choice or after its seconds" {
     let b = app.items_tests.bench()?
     defer b.end()

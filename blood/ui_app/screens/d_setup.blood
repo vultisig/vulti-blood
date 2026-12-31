@@ -52,13 +52,20 @@ pub fn Setup.prompt(k: Setup, helper: str) -> str {
     std.text.join(all, "")
 }
 
+/// The vulti-mcp of the copy whose resources are `inside`: in a Mac's bundle beside the program, and on Linux in PREFIX/bin where they are in
+/// PREFIX/share/NAME. An agent starts it by this path: no folder of it is one that a shell looks in. Elsewhere its bare name.
+pub fn helper_of(inside: str) -> str {
+    if inside.ends_with("/Resources") { return "${inside[0..inside.len() - 10]}/MacOS/vulti-mcp" }
+    let above = std.path.parent(inside) ?? ""
+    if above.ends_with("/share") { "${above[0..above.len() - 6]}/bin/vulti-mcp" } else { "vulti-mcp" }
+}
+
 /// Once, when the page is on: the bundle this app runs from.
 fn setup_turn(mut s: app.App) needs { app.host.Host } {
     if !s.system.setup.helper.is_empty() || !s.path.contains(.Health) { return }
     let t = app.host.Host.now(.Tongue).text()
     let inside = t[0..t.find("\n") ?? t.len()]
-    // Outside a bundle there is none: its bare name.
-    s.system.setup.helper = if inside.ends_with("/Resources") { "${inside[0..inside.len() - 10]}/MacOS/vulti-mcp" } else { "vulti-mcp" }
+    s.system.setup.helper = helper_of(inside)
     s.version += 1
 }
 
