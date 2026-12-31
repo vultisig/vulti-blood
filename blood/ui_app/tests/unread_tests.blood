@@ -555,6 +555,20 @@ test "what the app's folder lies on goes away and comes back: nothing is said no
     }) }
 }
 
+test "a folder whose parent cannot be told is no drive that went away, and Windows parts names with either mark" {
+    for (path, over) in [("C:\\Users\\x\\AppData\\Local\\Vulti Blood", "C:\\Users\\x\\AppData\\Local"), ("C:/Users/x/Vulti Blood", "C:/Users/x"), ("C:/Users\\x\\app\\", "C:/Users\\x"),
+        ("C:\\Users/x", "C:\\Users"), ("E:\\app", "E:\\"), ("E:/app", "E:/"), ("\\\\pc\\share\\app", "\\\\pc\\share"), ("\\\\?\\C:\\a\\app", "\\\\?\\C:\\a")] {
+        assert app.device.folder_over(path, true) == .Some(over.clone())
+    }
+    for (path, over) in [("/a/b", "/a"), ("/a/b//", "/a"), ("/a", "/"), ("/a/b\\c", "/a"), ("a/b", "a")] { assert app.device.folder_over(path, false) == .Some(over.clone()) }
+    for path in ["", "/", "//", "a", "C:\\Users\\x\\Vulti Blood"] { assert app.device.folder_over(path, false).is_none() }
+    for path in ["", "\\", "/", "app", "C:"] { assert app.device.folder_over(path, true).is_none() }
+    provide { std.sys.Host } {
+        assert app.device.stands("C:\\Users\\nobody\\Vulti Blood") && app.device.stands("C:\\Users\\nobody\\Vulti Blood/homes/1") && app.device.stands("no-such-folder-of-ours")
+        assert !app.device.stands("") && !app.device.stands("/no-such-folder-of-ours/app")
+    }
+}
+
 test "a start says again only some minutes after the first that could not read it" {
     let d = files()
     defer std.sync.Shared.release_mutex<app.device.Files>(move d)
