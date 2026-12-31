@@ -1565,6 +1565,14 @@ not start" is reproduced with the app's socket out of reach for 3 s, no crash ne
 commit then. The extension's own files change too, so the folder in Downloads has to be made anew and loaded again in Brave: tell the
 owner so when that build is installed. 165 and 166 are still wanted: why the socket was out of reach.
 
+**168. WITH 4429, WHEN I NAME ITS COMMIT (2026-12-31 10:15 UTC); nothing before**. Beside the app, the helpers and the extension's folder:
+1. The display stays on under a pairing code: Awake.m is linked in the driver's program and in the app with AutoFill for the first time, on no
+   Mac yet. `sh mac/ui-shell/app.sh --driver FOLDER` (same.py must say "not the same: 0"); then the app from mac.sh, a pairing code left on
+   the screen for longer than the display's sleep time as it is set now. Change no setting for it.
+2. "offer -> other" is explained: ours and the released app announce under one name of Bonjour; a released app takes a new name at each lock and
+   unlock, ours asks once and is refused. Normal, nothing to look for.
+3. The line "declined yes/no" of your logging build is yours: it is in no tree of the cloud's.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
