@@ -98,7 +98,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
         if more || s.now >= s.own.again_at { s.look_for_keys(false) }
     }
     if !s.saving() && !s.own.wait && !s.locks_next() { s.poll() }
-    if !s.saving() && !s.own.wait && !s.locks_next() { app.system.turn(mut s); app.system.trial_turn(mut s); app.system.cosign_turn(mut s); app.system.accounts_turn(mut s) }
+    if !s.saving() && !s.own.wait && !s.locks_next() { app.system.turn(mut s); app.system.cosign_turn(mut s); app.system.accounts_turn(mut s) }
     // Before a job may ask for the next one.
     s.drop_check()
     s.bound()

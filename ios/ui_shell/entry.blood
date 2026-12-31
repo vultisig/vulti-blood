@@ -284,7 +284,7 @@ fn started(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, resume:
 fn begin_road(mut k: Kept) needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Threads, std.os.Libc } {
     if k.scripted || !k.way.is_empty() { return }
     let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")
-    app.with_iroh(mut o, k.identity, app.host.stored(k.folder, .Flag { key: app.system.IROH_OFF }).yes())
+    app.with_iroh(mut o, k.identity)
     provide { AskApple } {
         match move (try open_road(move o)) {
             .Ok(w) => k.way.push_linear(move w),

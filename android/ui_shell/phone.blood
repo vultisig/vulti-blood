@@ -745,7 +745,7 @@ pub fn Changes.finish(mut c: Changes) needs { Java } {
 /// has without it.
 pub fn open_road(folder: str, called: str, held: app.net_identity.Held, mut changes: Changes) -> Option<road.Road> needs { Java, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } {
     let o = app.way_out(called, -1, held.text)
-    app.with_iroh(mut o, held, app.host.stored(folder, .Flag { key: app.system.IROH_OFF }).yes())
+    app.with_iroh(mut o, held)
     tests_road(folder, mut o)
     o.changes = changes.watch()
     match move (try opened(move o)) { .Ok(r) => .Some(move r), .Err(_) => .None }

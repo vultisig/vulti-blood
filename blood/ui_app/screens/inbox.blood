@@ -181,10 +181,8 @@ fn draw_inbox(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             }
             inbox_section(s, mut v, "waits", "Pending Items", c) { mut v => inbox_pending(s, mut v, i, c) }
             inbox_section(s, mut v, "link", "Connection", c) { mut v =>
-                let tries = s.sharing.auto.tries.waiting(s.sharing.connected)
-                let rows: Vec<(str, str, bool)> = []
-                for x in s.sharing.connected { rows.push((x.0.clone(), bracketed(s.words.with("Connected ({0})", [if x.1.is_empty() { "" } else { s.t(x.1) }])), true)) }
-                for x in tries { rows.push((s.tried_name(x), x.line(s.words), false)) }
+                // Who is there, and nothing of who is not: the link looks for them by itself, and nobody has to do anything about it (decision 97).
+                let rows = [(x.0.clone(), bracketed(s.words.with("Connected ({0})", [if x.1.is_empty() { "" } else { s.t(x.1) }]))) for x in s.sharing.connected]
                 if rows.is_empty() { inbox_note(mut v, s.t("Not connected."), c) }
                 else {
                     inbox_card(mut v, c) { mut v => for k in 0..rows.len() {
@@ -192,7 +190,7 @@ fn draw_inbox(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                         let how = x.1
                         if k > 0 { v.row("r$k", ui.Box { pad: ui.Insets.xy(16.0, 0.0) }) { mut v => app.look.rule(mut v, "in", c) } }
                         v.row_ix(k, ui.Box { min_h: 42.0, gap: 12.0, align: .Center, pad: ui.Insets.xy(16.0, 10.0) }) { mut v =>
-                            app.look.symbol(mut v, "dot", "circle.fill", 8.0, if x.2 { c.primary } else { c.line })
+                            app.look.symbol(mut v, "dot", "circle.fill", 8.0, c.primary)
                             let f = app.look.font(app.look.CALLOUT, ui.FACE_REGULAR)
                             app.look.say(mut v, "name", app.look.fit(mut v, x.0, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.wide(420.0) - 116.0 - v.measure_text(how, f)), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
                             v.decorative()
@@ -205,8 +203,6 @@ fn draw_inbox(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                     } }
                 }
                 if !s.sharing.auto.synced_said.is_empty() { app.look.hint(mut v, "last", s.words.with("Last synced {0}.", [s.sharing.auto.synced_said.clone()]), c) }
-                let more = app.tries.hint(tries, !s.sharing.connected.is_empty(), s.words)
-                if !more.is_empty() { app.look.hint(mut v, "open", more, c) }
             }
         }
         v.row("buttons", ui.Box { justify: .Center }) { mut v => say_button(s, mut v, "done", "Done", .Primary, true, c, .Sharing { msg: .InboxDone }) }
@@ -214,14 +210,9 @@ fn draw_inbox(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
-/// `AppModel.deviceName`: as it called itself in a session, else as the open vault calls it, else its number.
-fn App.tried_name(s: App, x: app.tries.Try) -> str {
-    if x.key >= app.tries.OWNERS && s.sharing.auto.tries.name(x.pin).is_empty() { return s.t("Owner's device") }
-    s.known_name(x.pin, x.key)
-}
-/// The same of one of this vault's devices, tried or connected.
+/// `AppModel.deviceName`, of one of this vault's devices: as it called itself in a session, else as the open vault calls it, else its number.
 pub fn App.known_name(s: App, pin: [u8], id: u64) -> str {
-    let heard = s.sharing.auto.tries.name(pin)
+    let heard = s.sharing.auto.names.of(pin)
     if !heard.is_empty() { return heard }
     if s.open.there() { for n in s.open.stored.names { if n.0.to_u64() == id && !n.1.is_empty() { return n.1.clone() } } }
     s.words.with("Device {0}", ["$id"])

@@ -90,7 +90,7 @@ test "the Inbox of a locked home: what waits, newest first, with no password; on
             w.settle()
             let t = seen(mut w)
             assert has(t, "AXHeading Inbox") && has(t, "AXHeading Recent Activity") && has(t, "AXHeading Pending Items") && has(t, "AXHeading Connection")
-            assert has(t, "AXStaticText Nothing pending.") && has(t, "AXStaticText No recent activity on your other devices.") && has(t, "AXStaticText Not connected.") && has(t, "AXStaticText Open Vulti on both devices.")
+            assert has(t, "AXStaticText Nothing pending.") && has(t, "AXStaticText No recent activity on your other devices.") && has(t, "AXStaticText Not connected.") && !t.contains("Open Vulti on")
             assert !t.contains("AXButton Unlock") && fits(mut w) && w.press("Done") == "" && w.s.sheet == .None && w.s.sharing.inbox.is_none()
 
             let _ = put(b.files, "elm.example", 10)?
