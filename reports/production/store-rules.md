@@ -102,7 +102,7 @@ shows it; NOTICE files of ZXing, PaddleOCR and gVisor; copyright lines read from
 
 ## 2. Per store
 
-### 2a. Notices and privacy manifest in the Apple bundles and on the web page (31 December, `vulti-wip/linked-notices` d59d19ae, not on main yet)
+### 2a. Notices and privacy manifest in the Apple bundles and on the web page (31 December, `vulti-wip/apple-notices` d59d19ae, not on main yet)
 
 **Not to be landed (21:25 UTC): `vulti-wip/linked-notices` of the third-party session replaces this branch.** Its privacy manifest is written from the
 finished program; the one copied here is, by that session's reading, wrong for today's iPhone app. What follows is the record of what was tried.
@@ -123,7 +123,7 @@ without a manifest. `checks/notices/check.sh` asks the scripts, and was red with
 
 | | Line | Rests on |
 |---|---|---|
-| RED until landed and built on a Mac | Mended on `vulti-wip/linked-notices` (d59d19ae), see section 2a. Before: no `PrivacyInfo.xcprivacy`; no script copies one into app or extension | `git ls-files` (0); `ios/ui_shell/build.sh:59-110`, `ios/ext/build.sh:54-75`, `ios/lab/project.yml:13-25`, `mac/ui-shell/bundle.sh:79-91` |
+| RED until landed and built on a Mac | Mended on `vulti-wip/apple-notices` (d59d19ae), see section 2a. Before: no `PrivacyInfo.xcprivacy`; no script copies one into app or extension | `git ls-files` (0); `ios/ui_shell/build.sh:59-110`, `ios/ext/build.sh:54-75`, `ios/lab/project.yml:13-25`, `mac/ui-shell/bundle.sh:79-91` |
 | RED | Required-reason APIs really called, undeclared: UserDefaults (`ios/ui_shell/main.m:325,348,375,382`; `blood/ui_shell/settings.blood:10-12`); file timestamps (`std` `stat`/`fstat`; `blood/ui_app/core/device.blood:68`, `places.blood:76`; `mac/ui-shell/keys/TestGroup.h:47-106`); boot time (`mach_absolute_time` in the toolkit's `metal_mac.m`, `clock_gettime` in `std/rt/libc.blood`; `mac/ui-shell/keys/AutoFillStatus.m:20`). The released manifest's three reasons (CA92.1, C617.1, 35F9.1) fit | as cited |
 | GREEN | Disk space and active keyboards: not called (0 hits in ours, `std`, toolkit) | grep |
 | GREEN | Tracking none, collected data none (nothing in code collects) | section 4 |
