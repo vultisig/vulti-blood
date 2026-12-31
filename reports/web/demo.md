@@ -241,7 +241,7 @@ Mended by the app's owner on December 30: **Done** stood left of the middle wher
 
 Found here and mended by the app's owner in `9585768a`: with the vault open, the + menu had no "Secret key", so no key for ssh could be made (rows 95, 177 to 179).
 
-Seen, not looked into: on the "shared" page the row of a member has no text for a screen reader.
+On the "shared" page the row of a member had no text for a screen reader; on the page of 4438 it says "Ben, Account here · Nothing received yet · Never connected".
 
 The restore, above, and four of drawing are mended.
 

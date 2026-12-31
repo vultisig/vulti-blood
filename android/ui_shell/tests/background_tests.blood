@@ -7,6 +7,7 @@ struct Open { there_: bool = true }
 fn Open.there(o: Open) -> bool { o.there_ }
 struct Flow { turn: Turn = .None }
 fn Flow.on(f: Flow) -> bool { f.turn != .None }
+fn Flow.holds(f: Flow) -> bool { f.on() }
 struct Sharing { setup: Flow = Flow {}, adding: Flow = Flow {}, renaming: Flow = Flow {}, share: Flow = Flow {}, joining: Flow = Flow {} }
 struct Ssh { shown: Option<u64> = .None }
 struct Bots { shown: Vec<u64> = [] }
