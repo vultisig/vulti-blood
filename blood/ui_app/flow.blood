@@ -872,7 +872,7 @@ fn App.send_summary(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
 /// APP-PROTOCOL.md, "Sketches", which every released version since 26.6 speaks: in place of a summary, which names every record and in a vault of ten thousand
 /// logins is longer than a frame may be, about 14 bits for each. `theirs`, `told`: the fingerprint of the whole log that the other side said last, and this
 /// one. `mine`: this log's, at version `at`. `sent_for`: the two for which a sketch went a second time.
-struct Sketches { told: Vec<u8> = [], theirs: Vec<u8> = [], mine: Vec<u8> = [], at: Option<u64> = .None, sent_for: Vec<u8> = [], moved: u64 = 0 }
+struct Sketches { told: Vec<u8> = [], theirs: Vec<u8> = [], mine: Vec<u8> = [], at: Option<u64> = .None, sent_for: Vec<u8> = [], moved: u64 = 0, step: Vec<u8> = [], step_of: Vec<u8> = [] }
 
 fn fingerprint_in(sketch: [u8]) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(64, |mut out| mac.log.vb_mac_sketch_fingerprint(sketch, mut out))? }
 
@@ -911,8 +911,16 @@ fn App.my_fingerprint(mut s: App) -> Vec<u8> fails { app.call.Fault } {
 /// salt, finds what the last one hid. Once for each pair, so that two devices never go on for ever (`checkFingerprints`).
 fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if !s.flow.ch.sketches || !s.open.there() { return }
+    // A change of our own that is not told yet: `tell` does it, in this very turn or the next.
+    if s.log_version() != s.flow.told { return }
     let mine = s.my_fingerprint()?
     if s.flow.sketches.told != mine { s.tell_fingerprint()? }
+    // The two are in step: what this log looks like now is what the other one has, until either moves.
+    if s.flow.sketches.theirs == mine && s.flow.sketches.step_of != mine {
+        let log = s.open.stored.log
+        s.flow.sketches.step = app.call.plain(16384, |mut out| mac.log.vb_mac_vault_log_sketch(log, mut out))?
+        s.flow.sketches.step_of = mine.clone()
+    }
     if s.flow.sketches.theirs.is_empty() || s.flow.sketches.theirs == mine || s.now < s.flow.sketches.moved + 2 { return }
     let both = mine.clone()
     both.push_bytes(s.flow.sketches.theirs)
@@ -930,6 +938,14 @@ pub fn App.tell(mut s: App) needs { app.link.Link } {
 fn App.tell_flow(mut s: App) needs { app.link.Link } {
     if s.flow.turn != .Linked || !s.open.there() || s.log_version() == s.flow.told { return }
     s.flow.told = s.log_version()
+    // A change of our own is a move too: the sketch that looks for what was hidden waits its two seconds from here.
+    s.flow.sketches.moved = s.now
+    // The other one had all of this log before the change: it is sent what it lacks at once, and need not ask.
+    if s.flow.ch.sketches && !s.flow.sketches.step.is_empty() && s.flow.sketches.theirs == s.flow.sketches.step_of {
+        let had = s.flow.sketches.step.clone()
+        try { s.answer_sketch(had)? } catch { _ => s.flow.end() }
+        return
+    }
     try { s.flow.ch.send(app.link.message("changed"))? } catch { _ => s.flow.end() }
 }
 
