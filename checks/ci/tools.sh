@@ -11,11 +11,11 @@
 set -eu; here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); V=${VT:-/opt/vt-gate}; mkdir -p "$V"/{dl,seed,compiler}; cd "$V"
 pin() { v=$(sed -n "s/^$1=//p" "$root/release/pins" | head -1); [ -n "$v" ] || { echo "tools: release/pins has no $1" >&2; exit 1; }; printf %s "$v"; }
 URL=$(pin BLOOD_SEED_URL); SUM=$(pin BLOOD_SEED_SHA256); COMMIT=$(pin BLOOD_COMPILER); BIN=$(pin BLOOD_COMPILER_SHA256); UI=$(pin BLOOD_UI); REPO=$(pin BLOOD_REPO)
-LLVM=/usr/lib/x86_64-linux-gnu/libLLVM.so.20.1; LLVM_SUM=4b93481bd1c9d42c0951275dd275d4a9d30db78c309ae2cc0405669bc6dbbf8a
+GCC13_DEV=13.3.0-6ubuntu2~24.04.2; LLVM=/usr/lib/x86_64-linux-gnu/libLLVM.so.20.1; LLVM_SUM=4b93481bd1c9d42c0951275dd275d4a9d30db78c309ae2cc0405669bc6dbbf8a
 # What the recipe's build is made with on this machine: said when the bytes are not the pin's.
 with() {
     echo "tools: built with:"; dpkg-query -W -f '  ${Package} ${Version}\n' clang-18 lld-18 libllvm20 libllvm18 libc6-dev libgcc-13-dev libgcc-14-dev binutils gcc 2> /dev/null || :
-    for f in /usr/bin/clang-18 /usr/bin/ld.lld-18 "$LLVM" /usr/lib/x86_64-linux-gnu/crt1.o /usr/lib/x86_64-linux-gnu/libc_nonshared.a; do [ ! -e "$f" ] || echo "  $(sha256sum < "$f" | cut -c1-16) $f"; done
+    for f in /usr/bin/clang-18 /usr/bin/ld.lld-18 /usr/lib/gcc/x86_64-linux-gnu/13/crtbegin.o /usr/lib/gcc/x86_64-linux-gnu/13/libgcc.a "$LLVM" /usr/lib/x86_64-linux-gnu/crt1.o /usr/lib/x86_64-linux-gnu/libc_nonshared.a; do [ ! -e "$f" ] || echo "  $(sha256sum < "$f" | cut -c1-16) $f"; done
     echo "  on PATH: $(command -v clang ld.lld lld cc ld 2> /dev/null | tr '\n' ' ')"; ls /usr/bin/ld.lld-* /usr/bin/clang-[0-9]* /usr/lib/x86_64-linux-gnu/libLLVM*.so* /usr/lib/llvm-*/lib/libLLVM*.so* 2> /dev/null | tr '\n' ' '; echo
     [ ! -f compiler/blood.new ] || { echo "  $(./compiler/blood.new --version 2>&1 | head -1)"; readelf -p .comment compiler/blood.new 2> /dev/null | grep -v "^$" | head -8; }
 }
@@ -30,11 +30,17 @@ if ! is compiler/blood "$BIN"; then
     [ -e "dl/$SUM.tgz" ] || { curl -fsSL --retry 4 --proto '=https' -o dl/seed.part "$URL"; echo "$SUM  dl/seed.part" | sha256sum -c --quiet; mv dl/seed.part "dl/$SUM.tgz"; }
     rm -rf seed fresh cache-fresh; mkdir seed; tar xzf "dl/$SUM.tgz" -C seed; seedbin=$(find "$V/seed" -name blood -type f -perm -u+x | head -1)
     git -C src worktree prune; git -C src worktree add -q --detach "$V/fresh" "$COMMIT"       # a new checkout, never one that was built in
-    (cd fresh && BLOOD_CACHE_DIR=$V/cache-fresh BLOOD_CC=/usr/bin/clang-18 BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=$LLVM \
+    # clang links with the start files and libgcc of the NEWEST gcc on the machine. The pin was made where that is gcc 13 (.comment: "GCC: (Ubuntu
+    # 13.3.0-6ubuntu2~24.04.2)"); GitHub's image also has gcc 14's, and the same recipe gave other bytes there (67aface4..., 2026-12-31). So
+    # clang-18 is told gcc 13's folder, through a program of that name, and libgcc-13-dev is the archive's current one.
+    GCC13=/usr/lib/gcc/x86_64-linux-gnu/13
+    [ -e $GCC13/crtbegin.o ] && [ "$(dpkg-query -W -f '${Version}' libgcc-13-dev 2> /dev/null)" = "$GCC13_DEV" ] || { sudo apt-get update -qq && sudo apt-get install -y -qq "libgcc-13-dev=$GCC13_DEV" > /dev/null; }
+    mkdir -p cc; printf '#!/bin/sh\nexec /usr/bin/clang-18 --gcc-install-dir=%s "$@"\n' $GCC13 > cc/clang-18; chmod +x cc/clang-18
+    (cd fresh && BLOOD_CACHE_DIR=$V/cache-fresh BLOOD_CC=$V/cc/clang-18 BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=$LLVM \
         "$seedbin" build --release blood.drive.main -o "$V/compiler/blood.new" > "$V/compiler.out" 2>&1) || { tail -8 "$V/compiler.out" >&2; exit 1; }
     is compiler/blood.new "$BIN" || { echo "tools: the compiler built here is $(sha256sum < compiler/blood.new | cut -c1-64), release/pins names $BIN" >&2; with >&2; exit 1; }
     mv compiler/blood.new compiler/blood
-    git -C src worktree remove --force "$V/fresh"; rm -rf cache-fresh seed "dl/$SUM.tgz" std std-of
+    git -C src worktree remove --force "$V/fresh"; rm -rf cache-fresh seed cc "dl/$SUM.tgz" std std-of
 fi
 if [ "$(cat std-of 2> /dev/null)" != "$BIN $UI" ]; then
     git -C src worktree prune; rm -rf ui std; git -C src worktree add -q --detach "$V/ui" "$UI"
