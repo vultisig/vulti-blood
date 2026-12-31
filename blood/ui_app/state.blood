@@ -574,6 +574,9 @@ pub struct App {
     landed: bool = false
     /// Something that came is still to be taken, which rang the bell already (`goes_on`).
     more: bool = false
+    /// Changes came over a link and are in the log, and not in the list yet (`App.poll`): who shows as synced with. And when that was last done in a long one.
+    came: Option<(u8, str)> = .None
+    came_shown: u64 = 0
     frames: app.Frames = app.Frames {}
     /// When the vault was last read again (`catch_up`).
     behind_at: u64 = 0

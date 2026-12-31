@@ -428,7 +428,7 @@ test "over the link of an unlock with a released device a sketch goes, and is an
             if x.0 == "delta" {
                 deltas += 1
                 assert x.1.num("n")? == 1
-                let d = x.1.bytes("delta")?
+                let d = x.1.log("delta")?
                 let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(b_log, t.b.open.stored.vault, d, mut out))?
             }
             if x.0 == "fp" { theirs = x.1.bytes("fp")? }

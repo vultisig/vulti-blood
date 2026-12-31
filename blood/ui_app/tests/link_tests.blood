@@ -10,6 +10,8 @@ fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Share
 fn put(w: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: str, text: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(w, |mut f: app.device.Files| f.set(name, std.bytes.of_str(text))) }
 fn read(w: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: str) -> str { std.text.from_utf8_lossy(std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(w, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) }) ?? []) }
 
+fn long(w: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: str) -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(w, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) }) ?? [] }
+
 /// What a code says of its host's address.
 fn route(code: str) -> str fails { app.call.Fault } {
     let b = app.call.checked(4096, |mut out| mac.pairing.vb_mac_split_qr(code, mut out))?
@@ -207,6 +209,8 @@ test "a message of a newer app is passed over, inside and outside; one that is k
             let .Some(r) = move next else { assert false; return }
             assert r.t() == "roster" && guest.ch.got == 5
             assert guest.ch.next()?.is_none()
+            // As to a device from before raw frames: what is on the wire is JSON.
+            guest.ch.raw = false
             // Its ping says how the session goes, since the other side cannot know; what is on the wire, opened by the host.
             let told = ""
             for w in [("relay", "{\"t\":\"ping\",\"direct\":false}"), ("direct", "{\"t\":\"ping\",\"direct\":true}"), ("local", "{\"t\":\"ping\"}")] {
@@ -291,7 +295,7 @@ test "linked attachment transport carries a large summary within Road frames" {
         provide { app.link.Wire(wire, "Mac A") } { a.w.s.flow.ch.send(move summary)? }
         assert a.w.s.flow.ch.sent > first + 1
         for n in first..a.w.s.flow.ch.sent {
-            let frame = read(wire, "${a.w.s.flow.ch.sid}.$side.$n")
+            let frame = long(wire, "${a.w.s.flow.ch.sid}.$side.$n")
             assert !frame.is_empty() && frame.len() <= 1 << 20
         }
         let got = provide { app.link.Wire(wire, "Phone B") } { b.w.s.flow.ch.next()? }
@@ -316,6 +320,7 @@ test "to a device that has not said that it reads pieces a message goes whole or
         assert a.w.s.flow.ch.pieces && b.w.s.flow.ch.pieces
         // As a released device is: it never said so.
         a.w.s.flow.ch.pieces = false
+        a.w.s.flow.ch.raw = false
         let side = if a.w.s.flow.ch.host { "host" } else { "guest" }
         // Just under a frame's most, and 50 KB over what went in pieces to anybody.
         for n in [525100u64, 562500, 589700] {
@@ -325,7 +330,7 @@ test "to a device that has not said that it reads pieces a message goes whole or
             let first = a.w.s.flow.ch.sent
             provide { app.link.Wire(wire, "Mac A") } { a.w.s.flow.ch.send(move summary)? }
             assert a.w.s.flow.ch.sent == first + 1
-            assert read(wire, "${a.w.s.flow.ch.sid}.$side.$first").len() <= 1 << 20
+            assert long(wire, "${a.w.s.flow.ch.sid}.$side.$first").len() <= 1 << 20
             let got = provide { app.link.Wire(wire, "Phone B") } { b.w.s.flow.ch.next()? }
             let .Some(m) = move got else { assert false; return }
             assert m.t() == "summary" && m.bytes("summary")? == payload
@@ -335,6 +340,107 @@ test "to a device that has not said that it reads pieces a message goes whole or
         let first = a.w.s.flow.ch.sent
         assert provide { app.link.Wire(wire, "Mac A") } { try { a.w.s.flow.ch.send(move large)?; "" } catch { e => e.why.clone() } } == "Malformed message: message too large"
         assert a.w.s.flow.ch.sent == first
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
+}
+
+/// One message from `a` to `b`: the frame that went, and what came.
+fn passed(mut a: app.setup_screens_tests.One, mut b: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move o: app.link.Out) -> (Vec<u8>, app.link.In) fails { app.call.Fault } {
+    let at = "${a.w.s.flow.ch.sid}.${if a.w.s.flow.ch.host { "host" } else { "guest" }}.${a.w.s.flow.ch.sent}"
+    provide { app.link.Wire(wire, "Mac A") } { a.w.s.flow.ch.send(move o)? }
+    let frame = long(wire, at)
+    let got = provide { app.link.Wire(wire, "Phone B") } { b.w.s.flow.ch.next()? }
+    (frame, move got ?? app.link.In {})
+}
+
+test "raw sealed frames: to whoever reads them the big bytes go beside the JSON and a delta is packed; to a device from before them all goes as it did" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut a, mut b, mut c, 2, wire)
+        for _ in 0..1 { app.adding_tests.lock(mut a, wire); app.adding_tests.lock(mut b, wire) }
+        assert app.adding_tests.unlock(mut a, mut b, wire) == "unlocked unlocked"
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        assert a.w.s.flow.ch.raw && a.w.s.flow.ch.packs && b.w.s.flow.ch.raw && b.w.s.flow.ch.packs
+        let data = Vec.filled<u8>(200000, 0)
+        for i in 0..data.len() { data[i] = (i * 7 % 251).to_u8() }
+        let id = "00000000000000000000000000000000000000000000000000000000000000aa"
+        let log = std.bytes.of_str("{\"records\":[\"${std.text.repeat("ab", 400)}\"],\"retired\":{},\"batches\":{}}")
+        for raw in [true, false] {
+            a.w.s.flow.ch.raw = raw
+            let m = app.link.message("blob")
+            m.text("id", id)
+            m.big("data", data)
+            m.yes("last")
+            let (frame, got) = passed(mut a, mut b, wire, move m)?
+            assert (frame[0] == 1) == raw && (frame[0] == '{') != raw
+            assert if raw { frame.len() < data.len() + 300 } else { frame.len() > data.len() * 16 / 9 }
+            assert got.t() == "blob" && got.maybe("id") == .Some(id.clone()) && got.yes("last") && got.has("data") && got.bytes("data")? == data && !got.has("_att")
+            let d = app.link.message("delta")
+            d.log("delta", log)
+            let (small, came) = passed(mut a, mut b, wire, move d)?
+            assert came.t() == "delta" && std.text.from_utf8_lossy(came.log("delta")?).contains(std.text.repeat("ab", 400))
+            assert (came.bytes("delta")?[0] == 0xB2) == raw
+            assert if raw { small.len() < 700 } else { small.len() > 1500 }
+            // No big bytes at all.
+            let (f, p) = passed(mut a, mut b, wire, app.link.message("changed"))?
+            assert (f[0] == 1) == raw && p.t() == "changed"
+        }
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
+}
+
+fn of(json: str, n: u64, att: [u8]) -> Vec<u8> { let b = std.bytes.Bytes.new(); b.push_u32_be(n.to_u32()); b.push_str(json); b.push_bytes(att); b.into_vec() }
+fn of_data(m: app.link.In) -> Vec<u8> { try { m.bytes("data")? } catch { _ => [255u8] } }
+fn why(b: Vec<u8>) -> bool { try { let _ = app.link.read_raw(b)?; false } catch { _ => true } }
+test "what a raw frame holds is read exactly, and anything else is refused" {
+    let j = "{\"t\":\"blob\",\"_att\":\"data\"}"
+    let good = try { app.link.read_raw(of(j, j.len(), [1u8, 2, 3]))? } catch { _ => { assert false; return } }
+    assert good.t() == "blob" && of_data(good) == [1u8, 2, 3]
+    let empty = try { app.link.read_raw(of(j, j.len(), []))? } catch { _ => { assert false; return } }
+    assert empty.has("data") && of_data(empty) == []
+    // Too short, longer than there is, bytes that nobody named, a name that is there already, `t`, none.
+    assert why([]) && why([0u8, 0, 0]) && why(of(j, j.len() + 4, [1u8, 2, 3])) && why(of(j, 0xFFFFFFFF, []))
+    let plain = "{\"t\":\"changed\"}"
+    assert !why(of(plain, plain.len(), [])) && why(of(plain, plain.len(), [1u8]))
+    for bad in ["{\"t\":\"blob\",\"data\":\"AQ==\",\"_att\":\"data\"}", "{\"t\":\"blob\",\"_att\":\"t\"}", "{\"t\":\"blob\",\"_att\":\"\"}", "{\"t\":\"blob\",\"_att\":7}"] { assert why(of(bad, bad.len(), [1u8])) }
+}
+
+test "two queues: while much is on its way what a person waits for goes at once, the rest in its order when there is room, and the pieces of files last; a goodbye leaves nothing behind but them" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut a, mut b, mut c, 2, wire)
+        for _ in 0..1 { app.adding_tests.lock(mut a, wire); app.adding_tests.lock(mut b, wire) }
+        assert app.adding_tests.unlock(mut a, mut b, wire) == "unlocked unlocked"
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        assert a.w.s.flow.ch.queues
+        put(wire, "full.Mac A", "1")
+        let first = a.w.s.flow.ch.sent
+        provide { app.link.Wire(wire, "Mac A") } {
+            for t in ["blob_none", "changed", "fp", "blob_none"] { a.w.s.flow.ch.send(app.link.message(t))? }
+            assert a.w.s.flow.ch.sent == first && !a.w.s.flow.ch.hungry()
+            a.w.s.flow.ch.send_whole(std.bytes.of_str("{\"t\":\"ssh_ask\"}"))?
+            assert a.w.s.flow.ch.sent == first + 1
+            a.w.s.flow.ch.flush()?
+            assert a.w.s.flow.ch.sent == first + 1
+        }
+        std.sync.Shared.with_mutex<app.device.Files, ()>(wire, |mut f: app.device.Files| { let _ = f.take("full.Mac A") })
+        provide { app.link.Wire(wire, "Mac A") } { a.w.s.flow.ch.flush()? }
+        let said: Vec<str> = []
+        provide { app.link.Wire(wire, "Phone B") } { while b.w.s.flow.ch.next()? is .Some(m) { said.push(m.t()) } }
+        assert said == ["ssh_ask", "changed", "fp", "blob_none", "blob_none"]
+        put(wire, "full.Mac A", "1")
+        provide { app.link.Wire(wire, "Mac A") } { for t in ["blob_none", "changed", "bye"] { a.w.s.flow.ch.send(app.link.message(t))? } }
+        said = []
+        provide { app.link.Wire(wire, "Phone B") } { while b.w.s.flow.ch.next()? is .Some(m) { said.push(m.t()) } }
+        assert said == ["changed", "bye"]
         a.end()
         b.end()
         c.end()

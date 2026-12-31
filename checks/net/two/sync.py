@@ -43,7 +43,8 @@ def net():
     (k / "ext").write_text("subjectAltName=" + ",".join("DNS:" + h for h in HOSTS) + "\nextendedKeyUsage=serverAuth\n"); q("x509", "-req", "-in", "csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-days", "2", "-extfile", "ext", "-out", "cert.pem")
     (k / "roots").write_text(pathlib.Path("/etc/ssl/certs/ca-certificates.crt").read_text() + (k / "ca.pem").read_text())
     for a, b in (("hosts", "/etc/hosts"), ("roots", "/etc/ssl/certs/ca-certificates.crt")): sh("mount", "--bind", str(k / a), b)
-    for i, h in enumerate(HOSTS):
+    # One relay is up: of four just as far away a device would take another home at each start, and two that both moved while apart do not meet (reports/net/ways.md).
+    for i, h in list(enumerate(HOSTS))[:1]:
         (k / f"relay{i}.toml").write_text(f'enable_relay = true\nhttp_bind_addr = "198.51.100.{131 + i}:80"\nenable_metrics = false\nenable_quic_addr_discovery = false\nrelay_urls = ["https://{h}./"]\n[tls]\nhttps_bind_addr = "198.51.100.{131 + i}:443"\nhostname = "relay"\ncert_mode = "Manual"\nmanual_cert_path = "{k}/cert.pem"\nmanual_key_path = "{k}/key.pem"\nprod_tls = false\n')
         start(inside(ns[2], [str(tools / "iroh-relay"), "--config-path", str(k / f"relay{i}.toml")]), stdout=open(k / f"relay{i}.log", "w"), stderr=subprocess.STDOUT)
     time.sleep(.6); assert all(p.poll() is None for p in kids), "a relay did not start"
@@ -132,9 +133,9 @@ try:
             say(f"{way} {logins} opened, {more} behind: list there to in step", got, N)
     elif part == "file":
         for kb in KB:
-            T = Table(now() + int(base * 1000)); s = 0; n = kb * 1000 if kb * 1000 <= 1 << 24 else 1 << 24; est = 3 + n / 1.2e6 / (1 if cross else 4)
+            T = Table(now() + int(base * 1000)); s = 0; n = kb * 1000 if kb * 1000 <= 1 << 24 else 1 << 24; est = float(os.environ.get("EACH", 2.5 + n / 1.5e6))
             for i in range(N):
-                w, o = ("ab", "ba")[i % 2]; f = new / f"f{kb}-{i}.bin"; f.write_bytes(os.urandom(n)); T.at(w, s); T.add(w, f"give\t{f}"); T.at(o, s - .3); T.look(o, f"whole\t{f.name}\t{n}\t{est * 2}", f"file of {n} bytes: added here to open there", s); T.look(w, f"whole\t{f.name}\t{n}\t20", f"file of {n}: added (here)", s); s += est
+                w, o = ("ab", "ba")[i % 2]; f = new / f"f{kb}-{i}.bin"; f.write_bytes(os.urandom(n)); T.at(w, s); T.add(w, f"give\t{f}", "press\tSave\t3"); T.began(w, f"file of {n} bytes: added here to open there"); T.at(o, s - .3); T.look(o, f"whole\t{f.name}\t{n}\t{est * 2}", f"file of {n} bytes: added here to open there", s); s += est
             for w in "ab": T.at(w, s + 1)
             T.result(pair(ns, env, (a, b), T.l, f"file{kb}"), N)
 finally:
