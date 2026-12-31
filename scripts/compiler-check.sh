@@ -23,6 +23,8 @@ must() { # must <script> [arguments]: stops with either, having asked for the ve
 for f in harness-*/build-blood.sh; do must "$f"; done
 must scripts/build-blood.sh usage; must scripts/build-desktop.sh linux-x64; must scripts/build-apple.sh; must scripts/check.sh; must scripts/check-others.sh frost
 must mac/blood-ffi/build.sh -o "$t/out"
+# From a copy, as mac/differential/run.sh starts it.
+mkdir "$t/copy"; cp -r mac/blood-ffi "$t/copy/"; must env VB_ROOT="$root" "$t/copy/blood-ffi/build.sh" -o "$t/out"
 # A gate takes no trial either.
 if VB_BLOOD=0.0.22 HOME="$t" PATH="$t/old:$PATH" scripts/check.sh > "$t/said" 2>&1 || ! grep -q "A gate takes no other" "$t/said"; then echo "compiler-check: scripts/check.sh took VB_BLOOD"; bad=1; fi
 # Every harness with a Blood library of its own asks: none is left out above.

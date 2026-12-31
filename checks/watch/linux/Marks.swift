@@ -9,7 +9,7 @@ func released(_ id: UInt8) async throws {
     toWatch.to = watchLink; toPhone.to = phoneLink
     let room = Room(), store = CosignerStore(secrets: MemorySecrets()), me = SoftwareIdentity(), pin = try ownIdentity(identity: me)
     let watch = CosignWatch(link: watchLink, identity: { me }, store: store, radio: Radio(room: room), hooks: .init(
-        ask: { _ in "Al's watch" }, joined: { _ in }, changed: {}, event: { room.event($0) }, foreground: { true }))
+        ask: { _ in "Al's watch" }, joined: { if $0 == nil { room.ask("joined") } }, changed: {}, event: { room.event($0) }, foreground: { true }))
     let phone = Phone(phoneLink), home = try RustVault(), work = try RustVault(), ids = [id, id == 15 ? 6 : id + 1]
     for (v, (id, mark)) in zip([home, work], zip(ids, ["home", "work"])) {
         guard let j = try await phone.session(cosign: true, allowed: nil, raw: true) else { check(false, "two vaults: joining \(mark)"); return }
@@ -18,6 +18,8 @@ func released(_ id: UInt8) async throws {
                     "owners": Wire.idMap([1: phone.core.identity]), "names": ["1": "Al's iPhone"], "vault_key": Wire.b64(v.vaultKey), "mark": mark,
                     "pieces": [["entry": "bank", "totp": code(id, mark == "home" ? "JBSWY3DP" : "MFRGGZDF")] as JSON]])
         _ = try await withTimeout(5) { try await j.box.next("cosign_saved") }
+        // It takes no other offer before it is done with this one, which is a moment after it has said so.
+        check(await eventually { room.asked.filter { $0 == "joined" }.count == (mark == "home" ? 1 : 2) }, "two vaults: joined \(mark)")
     }
     check(store.all().count == 2 && store.find(vaultKey: home.vaultKey)?.marks == ["home"], "two vaults: both kept, each with its mark")
     guard let s = try await phone.session(cosign: false, allowed: [pin], raw: true) else { check(false, "two vaults: a session"); return }

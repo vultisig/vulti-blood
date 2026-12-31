@@ -8,6 +8,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=${VB_ROOT:-$(cd "$here/../.." && pwd)}
 libs=${1:-$root/target/mac-diff} gen=${VB_CASES:-$root/target/mac-cases/release/vb-mac-cases}
+"$here/build.sh" --is-fresh "$libs/own" "$libs/clang"
 t=$root/target/mac-threads; mkdir -p "$t"; export ROUNDS=${ROUNDS:-400}
 python3 "$here/residue_quick.py" > "$t/quick.in"
 "$gen" 1 1 pairing | python3 "$here/residue_pairing.py" > "$t/pairing.in"
