@@ -8,8 +8,8 @@ the owner's identities, uploaded to a store or published beyond workflow artifac
 
 **New since 4435:** the whole page grows with an Android phone's text size; a vault with many logins opens in parts and heeds Lock and Cancel; a
 saved change goes to a linked device at once; the extension hears of a code or a lock when it changes; the link needs less of the processor.
-**Known:** two devices opened together now and then stay without a link for a minute: lock and open one. A share to a released app may stay
-"Sending", about 1 in 60; the logins do arrive.
+**Known:** a share to a released app may stay "Sending", about 1 in 60; the logins do arrive. (Two devices opened together that stay without a link,
+named here before, was seen in a test alone and is traced to that test's script, not the app; the proof by the mended script is running.)
 
 Test packages, not the candidate: fast gate 1004 of 1004, the slow gate has not run on it (green in every part on 4436); `release/green` stands at
 4424 until a finding in one further check is mended, which 4424 has too. Compiler 565f42c7, toolkit 7877893d. Begun 31 December 18:55 UTC.
@@ -31,8 +31,8 @@ Test packages, not the candidate: fast gate 1004 of 1004, the slow gate has not 
 **Open points, of 4438 and before where nothing else is said:**
 - Sharing with another person: the page may stay at "Sending" now and then, about 1 in 60 to a released app, though the logins have arrived. If
   seen: the time, and the app's log.
-- Two devices opened together now and then stay without a link for a minute: lock one, open it again; note the time and keep both logs. In 4436 to
-  4438 at least.
+- Two devices opened together that stay without a link for a minute: seen in a test alone, and traced by two sessions to the test's script and not
+  the app; the proof is running (run 53024651776). Should a person see it all the same: lock one, open it again, note the time, keep both logs.
 - The first-run page and the guides have been seen on no real Mac or phone yet. The first-run page shows on a first start only.
 - Wear OS: the watch helps only while its app is open in front; with the released Vulti watch app there too, the one on the screen answers.
   The 32-bit file has been started nowhere.
