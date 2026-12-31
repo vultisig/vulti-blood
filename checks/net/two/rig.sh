@@ -19,11 +19,11 @@ relays) relay=$1; d=$(cd "$2" && pwd); rs=; trap 'kill $rs 2> /dev/null' EXIT; i
         "$relay" --config-path "$d/relay$i.toml" > "$d/relay$i.log" 2>&1 & rs="$rs $!"; done
     sleep 1; for r in $rs; do kill -0 $r || { echo "a relay did not start"; exit 1; }; done; echo "four relays"; wait ;;
 with) d=$(cd "$1" && pwd); to=$2; shift 2
-    if [ "${INSIDE:-}" != 1 ]; then
+    base=${BASE:-344}; if [ "${INSIDE:-}" != 1 ]; then
         # Addresses that nobody has (198.18.0.0/15 is for tests) stand for the four, and go to four ports of the one machine.
-        for i in 1 2 3 4; do iptables -w -t nat -C OUTPUT -d 198.18.0.$i -p tcp --dport 443 -j DNAT --to-destination "$to:344$i" 2> /dev/null || iptables -w -t nat -A OUTPUT -d 198.18.0.$i -p tcp --dport 443 -j DNAT --to-destination "$to:344$i"; done
+        for i in 1 2 3 4; do iptables -w -t nat -C OUTPUT -d 198.18.0.$i -p tcp --dport 443 -j DNAT --to-destination "$to:$base$i" 2> /dev/null || iptables -w -t nat -A OUTPUT -d 198.18.0.$i -p tcp --dport 443 -j DNAT --to-destination "$to:$base$i"; done
         r=0; INSIDE=1 unshare -m "$0" with "$d" "$to" "$@" || r=$?
-        for i in 1 2 3 4; do iptables -w -t nat -D OUTPUT -d 198.18.0.$i -p tcp --dport 443 -j DNAT --to-destination "$to:344$i" 2> /dev/null || :; done; exit $r
+        for i in 1 2 3 4; do iptables -w -t nat -D OUTPUT -d 198.18.0.$i -p tcp --dport 443 -j DNAT --to-destination "$to:$base$i" 2> /dev/null || :; done; exit $r
     fi
     mount --make-rprivate /; t=$(mktemp -d); trap 'rm -rf "$t"' EXIT; { echo "127.0.0.1 localhost"; i=0; for n in $names; do i=$((i + 1)); echo "198.18.0.$i $n $n."; done; } > "$t/hosts"
     cat /etc/ssl/certs/ca-certificates.crt "$d/ca.pem" > "$t/roots"; mount --bind "$t/hosts" /etc/hosts; mount --bind "$t/roots" /etc/ssl/certs/ca-certificates.crt; "$@" ;;
