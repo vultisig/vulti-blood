@@ -84,14 +84,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [tests, devices, gate, walk, iphone, core]
+        part: [tests, devices, gate, walk, iphone, core, vectors]
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
       - run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
-      - if: matrix.part != 'core'
+      - if: (matrix.part != 'core' && matrix.part != 'vectors')
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
@@ -101,9 +101,9 @@ jobs:
             /opt/vt-gate/std-of
           key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
       - name: Tools
-        if: matrix.part != 'core'
+        if: (matrix.part != 'core' && matrix.part != 'vectors')
         run: checks/ci/tools.sh
-      - if: matrix.part == 'core'
+      - if: (matrix.part == 'core' || matrix.part == 'vectors')
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
@@ -111,9 +111,9 @@ jobs:
             /opt/vt-gate/rust
           key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh', 'BLOOD_VERSION.sha256') }}
       - name: The core's tools (Blood 0.0.22 and Rust, each by its SHA-256)
-        if: matrix.part == 'core'
+        if: (matrix.part == 'core' || matrix.part == 'vectors')
         run: checks/ci/core-tools.sh
-      - if: matrix.part == 'core'
+      - if: (matrix.part == 'core' || matrix.part == 'vectors')
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |

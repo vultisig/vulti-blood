@@ -9,7 +9,8 @@
 #   gate      the release program: nothing of a test in a release build (release/gate.sh)
 #   walk      the release program: the walk, then steps.py, pasted.py, never.py, files_tell.py on what it left
 #   iphone    the iPhone's own entry
-#   core      the root workspace's tests with the slow ones (scripts/check.sh --slow), on the compiler of BLOOD_VERSION
+#   core      the root workspace's tests (scripts/check.sh), on the compiler of BLOOD_VERSION
+#   vectors   the tests those leave out for their minutes (scripts/check.sh --slow-only: the hide vectors, 23 minutes)
 #   others    the 24 harnesses outside the root workspace (scripts/check-others.sh): only where named, or with VB_SLOW_BASE
 # Each part ends in a line "slow: part <name>: green|FAILED at <the commit>", and the run in one line that names them all: a part that is not
 # in that line as green is not green, whatever else is.
@@ -19,7 +20,7 @@
 # they could not be run.
 set -u
 here=$(cd "$(dirname "$0")" && pwd); ws=${1:?the workspace}; shift
-all="tests devices gate walk iphone core others"; named=$*; parts=${named:-$all}
+all="tests devices gate walk iphone core vectors others"; named=$*; parts=${named:-$all}
 for p in $parts; do case " $all " in *" $p "*) ;; *) echo "slow: no part '$p' (there are: $all)" >&2; exit 2 ;; esac; done
 want() { case " $parts " in *" $1 "*) return 0 ;; esac; return 1; }
 at=$(git -C "$here" rev-parse HEAD)$([ -z "$(git -C "$here" status --porcelain --untracked-files=no)" ] || echo '+changes')
@@ -121,10 +122,14 @@ if want iphone; then begin; rm -rf "$ws.iphone" "$ws.iphone.walk"; look "the iPh
 # files changed since can reach (scripts/changed.py; what it cannot place runs everything); without it, everything: 32 + 23 minutes on 4 cores.
 # From an empty target folder, which goes afterwards (5 GB at its largest).
 if want core; then begin
-look "the core (scripts/check.sh --slow)" env -u BLOOD_JOBS CARGO_TARGET_DIR="$ws.eye.rust" VB_ROOT_BLOOD="${VB_ROOT_BLOOD:-$HOME/.blood/bin/blood}" \
-    "$here/../../scripts/check.sh" --slow ${VB_SLOW_BASE:+--changed "$VB_SLOW_BASE"} || :
-rm -rf "$ws.eye.rust"
+look "the core (scripts/check.sh)" env -u BLOOD_JOBS CARGO_TARGET_DIR="$ws.eye.rust" VB_ROOT_BLOOD="${VB_ROOT_BLOOD:-$HOME/.blood/bin/blood}" \
+    "$here/../../scripts/check.sh" ${VB_SLOW_BASE:+--changed "$VB_SLOW_BASE"} || :
 ended core; fi
+if want vectors; then begin
+look "the core's slow tests (scripts/check.sh --slow-only)" env -u BLOOD_JOBS CARGO_TARGET_DIR="$ws.eye.rust" VB_ROOT_BLOOD="${VB_ROOT_BLOOD:-$HOME/.blood/bin/blood}" \
+    "$here/../../scripts/check.sh" --slow-only ${VB_SLOW_BASE:+--changed "$VB_SLOW_BASE"} || :
+ended vectors; fi
+rm -rf "$ws.eye.rust"
 # The 24 harnesses outside the root workspace (scripts/check-others.sh): those the files changed since VB_SLOW_BASE can reach. All of them
 # take 137 minutes on 4 cores and are not this gate's: they are owed before a release and whenever BLOOD_VERSION moves.
 # Named as a part: all of them, or with VB_SLOW_BASE those it reaches. Not named: only with VB_SLOW_BASE.
