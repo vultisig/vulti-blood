@@ -45,3 +45,4 @@ for p in "$@"; do
     esac
 done
 [ $bad = 0 ] || { echo "linked: NOT as the notices say" >&2; exit 1; }
+echo "linked: $*: every linked part has its notice, and no notice is for a part not linked"
