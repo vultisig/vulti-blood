@@ -559,7 +559,10 @@ vanished folder: a new one is made for a file~app/core/device.blood~s/^        i
 vanished folder: a new one is made for a slot~app/core/device.blood~s/\.Some(stands(root) \&\& moved_in(/.Some(moved_in(/~what the app's folder lies on
 vanished folder: a new one is made for a lock~app/core/device.blood~s/^        if !stands(root) { f(); return }$//~what the app's folder lies on
 vanished folder: a new one is made for the slots' lock~app/core/device.blood~s/if root\.is_empty() || !stands(root) { return }/if root.is_empty() { return }/~what the app's folder lies on
-vanished folder: a new device counts as one~app/core/device.blood~s/is_folder(base) || is_folder(.*$/is_folder(base)/~what the app's folder lies on
+vanished folder: a new device counts as one~app/core/device.blood~s/^    is_folder(over)$/    false/~what the app's folder lies on
+vanished folder: one whose parent cannot be told has gone away~app/core/device.blood~s/let .Some(over) = folder_over(\(.*\)) else { return true }/let .Some(over) = folder_over(\1) else { return false }/~a folder whose parent cannot be told
+vanished folder: Windows' own mark parts nothing~app/core/device.blood~s/ || (windows \&\& b == '.*') }$/ }/~a folder whose parent cannot be told
+vanished folder: the top of a drive loses its mark~app/core/device.blood~s/ || (windows \&\& path.byte(end - 1) == ':')//~a folder whose parent cannot be told
 the vault's file unread: a start a moment later counts~app/core/stored.blood~s/ >= UNREAD_APART$/ >= 0/~a start says again only
 the vault's file unread: a clock set back never lets it~app/core/stored.blood~s/(if now > first { now - first } else { first - now })/(if now > first { now - first } else { 0 })/~a start says again only
 the vault's file unread: the page for an app made anew by itself~app/own_keys.blood~s/ \&\& s\.main_apart//~the vault's file cannot be read

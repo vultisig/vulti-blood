@@ -6,7 +6,8 @@ src=P(os.environ.get('VULTI_ROOT',here.parent)).resolve()/'blood'
 packages=sorted(p.parent.relative_to(src).as_posix() for p in src.rglob('package.blood'))
 def fingerprint(folder):
     h=hashlib.sha256()
-    for f in sorted(folder.rglob('*.blood')):
+    # `.blood/`, what a build leaves beside its package, is no source.
+    for f in sorted(f for f in folder.rglob('*.blood') if f.is_file() and '.blood' not in f.relative_to(folder).parts[:-1]):
         h.update(str(f.relative_to(folder)).encode()+b'\0'+hashlib.sha256(f.read_bytes()).digest())
     return h.hexdigest()
 def command(args,cwd):

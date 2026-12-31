@@ -38,6 +38,7 @@ pub fn full(more: u64) -> app.App needs { std.tasks.Tasks, app.device.Disk, app.
     let s = app.App.new(app.words.Words.english())
     s.now = T0 + 100
     let f = app.stored.find(NAME)?
+    app.screens_tests.make_room(f.slot)?
     s.alone = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
     // With a code, as the released app makes one: its backup is not asked for first.
     s.alone.with_code = true
