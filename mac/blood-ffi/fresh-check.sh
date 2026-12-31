@@ -17,7 +17,7 @@ refused() { # <why> <words that have to be said> <command ...>
     elif ! grep -q "NOT FRESH: $2" "$t/said"; then echo "stopped for another reason: $1: $(tail -1 "$t/said" | cut -c1-160)"; bad=1; return 1; fi; }
 ask=("$c/mac/blood-ffi/build.sh" --is-fresh "$t/libs/own" "$t/libs/clang")
 all() {
-    local v f
+    local v f m
     give; n=$((n + 1)); "${ask[@]}" > "$t/said" 2>&1 || { echo "good libraries refused: $(head -1 "$t/said")"; bad=1; return; }
     for v in own clang; do
         give; rm "$t/libs/$v/libvulti_blood.a"; refused "$v, no library" "it has no library" "${ask[@]}"
@@ -38,6 +38,9 @@ all() {
     refused "freed/run.sh" "nothing says" env PATH="$t/none:$PATH" bash "$c/mac/blood-ffi/freed/run.sh" "$t/libs/own" "$t/freed"; refused "freed/pieces.sh" "nothing says" bash "$c/mac/blood-ffi/freed/pieces.sh" "$t/libs/own" "$t/pieces"
     refused "unlock.sh, a folder of CORE" "nothing says" env CORE="$t/libs/own" sh "$c/mac/differential/unlock.sh" here
     rm -rf "$t/w"; mkdir -p "$t/w/blood"; cp -r "$t/libs/own" "$t/w/blood/core"; refused "upgrade/broken.sh" "nothing says" sh "$c/checks/upgrade/broken.sh" "$t/w" "$t/new"
+    printf '#!/bin/sh\nexit 0\n' > "$t/none/java"; chmod +x "$t/none/java"
+    for m in "upgrade v26.9 1-3 25" "kinds v26.9,blood 1-1" "large v26.9 10000" "logs v26.9,blood,v26.9 1-9" "serve blood x"; do refused "upgrade/run.sh $m" "nothing says" env PATH="$t/none:$PATH" sh "$c/checks/upgrade/run.sh" "$t/w" $m; done
+    n=$((n + 1)); env PATH="$t/none:$PATH" sh "$c/checks/upgrade/run.sh" "$t/w" logs v26.8,v26.9 1-9 > "$t/said" 2>&1 || true; ! grep -q FRESH "$t/said" || { echo "upgrade/run.sh asks where no Blood core is: $(tail -1 "$t/said")"; bad=1; }
     # A core.wasm of before over a library nobody knows: built anew, here with a compiler that does not run, and no case of the old one.
     rm -rf "$t/w"; mkdir -p "$t/w" "$t/node"; cp -r "$t/libs/own" "$t/w/core"; echo old > "$t/w/core/core.wasm"; printf '#!/bin/sh\n: > "%s/compared"\n' "$t" > "$t/node/node"; chmod +x "$t/node/node"; rm -f "$t/compared"
     mkdir -p "$c/target/mac-cases/release"; cp "$t/gen" "$c/target/mac-cases/release/vb-mac-cases"
@@ -65,6 +68,7 @@ while IFS='|' read -r file edit; do
 done <<'L'
 differential/unlock.sh|/^"$b" --is-fresh/d
 ../checks/upgrade/broken.sh|/--is-fresh/d
+../checks/upgrade/run.sh|/--is-fresh/d
 ../checks/watch/wasm/run.sh|s/ \&\& "$root.mac.blood-ffi.build.sh" --is-fresh "$w.core"//
 blood-ffi/residue.sh|/--is-fresh/d
 blood-ffi/threads.sh|/--is-fresh/d
