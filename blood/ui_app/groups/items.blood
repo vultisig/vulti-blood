@@ -133,6 +133,8 @@ pub enum Job {
     SealFile { data: Vec<u8>, name: str, label: str, notes: str, folder: str }
     ReadText { file: vault.entry.FileRef }
     PeekFile { file: vault.entry.FileRef }
+    /// The barcode of a licence, in a photo's pixels.
+    ReadLicence { turn: u64, pixels: ui_shell.picture.Pixels }
     /// A file to be shown as a picture.
     ReadPicture { key: str, file: vault.entry.FileRef, kind: app.View, pdf: bool }
     /// Several photos at once, each a file of its own.
@@ -163,6 +165,7 @@ pub enum Answer {
     FileNot { data: Vec<u8>, fault: app.call.Fault }
     WholeText { blob: str, text: str }
     Peek { blob: str, text: str }
+    LicenceRead { turn: u64, read: ui_shell.picture.Read }
     /// Opened; empty when it could not be.
     PictureRead { key: str, kind: app.View, pdf: bool, data: Vec<u8> }
     MemberCode { id: str, open: bool, got: app.MemberGot }
@@ -590,6 +593,11 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
             defer d.zeroize()
             .Peek { blob: f.blob.clone(), text: app.b.head_of(d) }
         }
+        .ReadLicence { turn, pixels } => {
+            let p = move pixels
+            defer p.wipe()
+            .LicenceRead { turn, read: ui_shell.picture.Read { lines: [], barcode: zxing.Reader.new().licence(p.rgba, p.width, p.height) } }
+        }
         .ReadText { file } => {
             let f = move file
             defer app.session.wipe_file(mut f)
@@ -647,6 +655,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
             let t = move text
             if s.items.peek_of == blob { std.text.zeroize(mut s.items.peek); s.items.peek = t } else { std.text.zeroize(mut t) }
         }
+        .LicenceRead { turn, read } => app.scanned(mut s, .Id, turn, .Read { read: move read }),
         .WholeText { blob, text } => app.text_read(mut s, blob, move text),
         .FileOut { name, data, look, of } => if look { app.look_out(mut s, move name, move data, of)? } else { app.save_out(mut s, move name, move data) },
         .NotOut { fault } => { s.items.busy = false; fail fault }
@@ -695,6 +704,7 @@ pub fn drop_answer(move a: Answer) {
         .NotePictureSealed { files, .. } => { let f = move files; for x in mut f { app.session.wipe_file(mut x) } }
         .Peek { text, .. } | .WholeText { text, .. } => { let t = move text; std.text.zeroize(mut t) }
         .FileOut { data, .. } => { let d = move data; d.zeroize() }
+        .LicenceRead { read, .. } => { let r = move read; r.wipe() }
     }
 }
 
@@ -854,13 +864,15 @@ pub enum Wanted {
     Plain
     /// The camera, or why there is none.
     Camera { turn: u64 }
+    /// The picture that the shutter took.
+    Shot { turn: u64 }
     /// How a Join went.
     Joined { turn: u64 }
 }
 
 /// The answer to it. Its bytes are this function's to wipe.
 pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    match w { .Nothing => app.host.wipe(move a), .Camera { turn } => app.camera_came(mut s, turn, move a), .Joined { turn } => app.joined_wifi(mut s, turn, move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Looked => app.looked(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)?, .Picture { what, turn } => app.picture_chosen(mut s, what, turn, move a), .Scanned { what, turn } => app.scanned(mut s, what, turn, move a), .Kept { turn } => app.photo_kept(mut s, turn, move a)?, .NotePicture { step } => app.note_picture_came(mut s, step, move a)?, .Drawn { key, kind } => app.picture_made(mut s, move key, kind, move a), .Photos => app.photos_picked(mut s, move a)?, .Plain => app.photo_plain(mut s, move a)? }
+    match w { .Nothing => app.host.wipe(move a), .Camera { turn } => app.camera_came(mut s, turn, move a), .Shot { turn } => app.shot_came(mut s, turn, move a)?, .Joined { turn } => app.joined_wifi(mut s, turn, move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Looked => app.looked(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)?, .Picture { what, turn } => app.picture_chosen(mut s, what, turn, move a), .Scanned { what, turn } => app.scanned(mut s, what, turn, move a), .Kept { turn } => app.photo_kept(mut s, turn, move a)?, .NotePicture { step } => app.note_picture_came(mut s, step, move a)?, .Drawn { key, kind } => app.picture_made(mut s, move key, kind, move a), .Photos => app.photos_picked(mut s, move a)?, .Plain => app.photo_plain(mut s, move a)? }
 }
 
 // What the main window gives each group (main.blood): each turn, and where the system tells something.

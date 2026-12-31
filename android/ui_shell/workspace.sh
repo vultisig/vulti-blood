@@ -40,10 +40,7 @@ symbols = re.search(r"symbols: \[(.*?)\]", had, re.S).group(1)
 open(sys.argv[1], "w").write(mine.replace("@DEPS@", deps).replace("@SYMBOLS@", symbols))
 P
 # Shared screens with Android layout, touch targets and Back (decision 61).
-patch -d "$to/app" -p1 -s < "$here/phone.patch"
-overlay "$to/app" "$here/scan-paste.patch"
-overlay "$to/app" "$here/licence.patch"
-cp "$here/paste.blood" "$here/licence.blood" "$to/app/screens/"
+cp "$here/paste.blood" "$to/app/screens/"
 # Keep the desktop menu and bundle language tests when replacing main. Their
 # declarations stay in a test file, outside Android's library.
 { echo 'namespace app'
@@ -52,19 +49,8 @@ cp "$here/paste.blood" "$here/licence.blood" "$to/app/screens/"
 cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/sheet_host.blood" "$here/reader.blood" "$to/app/"; cp "$here/phone.blood" "$here/tests_road.blood" "$here/this_os.blood" "$here/sheet.blood" "$here/sheet_scale.blood" "$here/passkeys.blood" "$to/app/core/"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 # The scaled sheet controls apply after the other shared screen overlays.
 overlay "$to/app" "$here/sheet-actions.patch"
-# Android carries its own request ticket, never a macOS address.
-overlay "$to" "$here/photo.patch"
-overlay "$to/app" "$here/item-camera.patch"
-cp "$here/item_camera.blood" "$here/photo.blood" "$here/file_actions.blood" "$to/app/screens/"
+cp "$here/file_actions.blood" "$to/app/screens/"
 cp "$here/tests/phone_actions_tests.blood" "$to/app/tests/"
-shell=$to/shell/ui_shell
-edit '/^pub struct Running { priv session:/s/ }$/, priv phone_ticket: u64 = 0 }/' "$shell/camera.blood"
-grep -q 'priv phone_ticket: u64' "$shell/camera.blood"
-cp "$here/camera_phone.blood" "$shell/"
-# These files contain only the inert handles used by the camera. Give them
-# ordinary names in this workspace so builds and checks see one copy each.
-mv "$shell/cf_tests.blood" "$shell/cf_phone.blood"
-mv "$shell/wait_tests.blood" "$shell/wait_phone.blood"
 mkdir -p "$to/app/android" "$to/app/mac"
 cp "$ui/ui_host_abi.h" "$ui/ui_host_abi_gen.h" "$ui/ui_clips.h" "$ui/ui_icons.h" "$to/app/"; cp "$ui/mac/ui_types.h" "$to/app/mac/"
 cp "$ui/android/AndroidApp.h" "$to/app/android/"; cp -R "$ui/android/host" "$to/app/android/"

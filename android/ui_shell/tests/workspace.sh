@@ -25,14 +25,10 @@ for test in tests:
     expected = named(test.read_bytes())
     if not copy.is_file() or copy.read_bytes() != expected:
         sys.exit(f"missing or changed shared test file: {copy}")
-for name in ("cf", "wait"):
-    shell = ws / "shell/ui_shell"
-    if not (shell / f"{name}_phone.blood").is_file() or (shell / f"{name}_tests.blood").exists():
-        sys.exit(f"the phone must have exactly one copy of the {name} handles")
 for name in ("real_app", "by_words", "watched"):
     if (ws / f"app/core/{name}.blood").exists():
         sys.exit(f"unexpected desktop entry: {name}")
-print(f"{len(tests)} shared test files unchanged, camera handles present once")
+print(f"{len(tests)} shared test files unchanged")
 PY
 cd "$ws"
 blood check app

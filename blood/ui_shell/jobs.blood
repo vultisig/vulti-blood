@@ -31,8 +31,9 @@ pub enum Job {
     Photo { image: Vec<u8>, most: u64 }
     /// The text of a card or an ID: Read or No (no image).
     Read { image: Vec<u8>, barcodes: bool }
-    /// From the Photos picker, or one camera capture on iOS: Photos (none if it was closed) or Failed.
-    Photos { most: u64, camera: bool = false }
+    /// From the Photos picker, or one camera capture on iOS: Photos (none if it was closed) or Failed. On Android `camera` opens a camera that
+    /// reads no code and takes no picture by itself (Camera), and `shutter`, that camera's number, takes the one (Bytes).
+    Photos { most: u64, camera: bool = false, shutter: u64 = 0 }
     /// Quick Look at a file, a decrypted copy that the app made: Yes once it is closed, or Failed if it could not be shown. `leave`
     /// closes it. Either way the app then deletes the copy.
     Look { path: str }

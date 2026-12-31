@@ -2,22 +2,6 @@
 // jobs. No host is started. Do not copy the recording fixtures into app.
 namespace app.phone_actions_tests
 
-test "Android Files host cancels the photo opening without ever requesting a frame" {
-    let s = app.App.new(app.words.Words.english())
-    defer s.close()
-    assert s.words.os == .Android
-    s.handset = true
-    s.sheet = .Items { sheet: .TakePhoto }
-    app.eye_open(mut s, .Shot)
-    assert s.asks.len() == 1 && s.items.eye.taking != 0
-    assert s.asks[0].job is .Some(.Photos { most: 1, camera: true, shutter: 0 })
-    app.phone_shutter(mut s)
-    assert s.asks.len() == 1
-    app.phone_photo_hidden(mut s)
-    assert s.asks.is_empty() && s.sheet == .None
-    assert s.items.eye.to == .Nothing && s.items.eye.taking == 0
-}
-
 test "Android Files host keeps compact photo and file buttons above minimum touch size" {
     for width in [200.0f32, 280.0, 360.0, 600.0] {
         let (cancel, go, height) = app.photo_button_sizes(width, 112.0, 310.0, app.look.line_of(30.0))

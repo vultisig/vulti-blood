@@ -945,7 +945,7 @@ fn scan_action(s: App, mut v: ui.View<Msg>, c: app.look.Ink, key: str, name: str
 }
 
 fn scanning_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    if s.words.os == .Ios { phone_scan_controls(s, mut v, c, false); return }
+    if s.words.os.phone() { phone_scan_controls(s, mut v, c, s.words.os == .Android); return }
     choose_image(s, mut v, "Choose image", !s.is_reading(), c)
     if s.words.os.desktop() { say_button(s, mut v, "paste", "Paste", .Link, s.can_paste_code(), c, .Items { msg: .PasteCode }) }
     say_button(s, mut v, "other", "Cancel", .Secondary, true, c, .Done)

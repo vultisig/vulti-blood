@@ -18,7 +18,6 @@ cp "$ws/app/screens/wrapped_action.blood" "$here/file_actions.blood" "$here/test
     sed -n '/^fn say_button(/,/^    }$/p' "$ws/app/screens/way_in.blood"
     echo '    assert false }'
     sed -n '/^fn phone_text_reflows(/,/^}/p' "$here/entry.blood"
-    sed -n '/^fn photo_button_sizes(/,$p' "$here/photo.blood"
     sed -n '/^fn phone_camera_action(/,/^}/p' "$ws/app/screens/camera.blood"
     echo 'fn shared_button(s: App, mut v: ui.View<Msg>, c: app.look.Ink, here: bool) {'
     sed -n '/^        if s.words.os == .Android {$/,/^        }$/p' "$ws/app/screens/with_me.blood"

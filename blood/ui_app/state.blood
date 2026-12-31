@@ -193,6 +193,8 @@ pub enum Msg {
     // Menus the app draws.
     Menu { which: u8 }
     MenuClosed
+    /// Android: the Paste that is offered over a field (android/ui_shell/paste.blood).
+    PhonePaste
     RowShortcut { of: RowOf, source: ui.Id, x: f32, y: f32 }
     RowPicked { of: RowOf, n: u64, name: str, origin: Option<ui.Id> = .None }
     ListShortcut { source: ui.Id, files: bool, which: u8, turn: u64 }
@@ -1386,6 +1388,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.dismiss_menu(mut c)
         }
         .MenuClosed => s.dismiss_menu(mut c),
+        .PhonePaste => ()
         .RowShortcut { of, source, x, y } => {
             if !s.words.os.desktop() || s.items.rows.menu.is_some() { return }
             on_row(mut s, .Open { of, x, y })
