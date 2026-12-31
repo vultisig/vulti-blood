@@ -35,6 +35,9 @@ const SEEK_NS: u64 = 700_000_000
 /// How long after the last time it is looked for again: at once, then these.
 const SEEK_AGAIN_NS: [u64; 4] = [0, 60_000_000_000, 300_000_000_000, 900_000_000_000]
 const MOST_SOUGHT: u64 = 64
+/// A relay that is away for so long, though something hangs on it, has the others asked whether they are there, and again after the second.
+const AWAY_NS: u64 = 3_000_000_000
+const AWAY_AGAIN_NS: u64 = 10_000_000_000
 /// How many packets go in one message to the relay. Some 23 KB, of 64 that it takes.
 const MOST_AT_ONCE: u64 = 16
 
@@ -56,6 +59,9 @@ linear struct Relay {
     gone: u64
     said: bool
     used: u64
+    /// Since when it is away, and when the others were last asked because of that; 0: it is there, not yet.
+    away: u64 = 0
+    asked_others: u64 = 0
 }
 
 /// One question to a relay, how far it is.
@@ -122,6 +128,7 @@ linear struct Engine {
     home: iroh_relay.Home
     choose_at: u64 = 0
     choosing: bool = false
+    choosing_since: u64 = 0
     /// Where it stays reachable too (`also_at`).
     also: Vec<str> = []
     pings: Vec<Ping>
@@ -326,6 +333,11 @@ fn Engine.tend(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, 
         }
         let (all, gone) = (e.relays[i].gone + e.relays[i].wire.len(), e.relays[i].gone)
         e.relays[i].stay.wanted = e.is_wanted(i)
+        if e.relays[i].stay.is_up() { e.relays[i].away = 0; e.relays[i].asked_others = 0 } else if e.relays[i].away == 0 { e.relays[i].away = t.ns }
+        else if e.is_away(i, t.ns) && t.ns >= e.relays[i].asked_others + AWAY_AGAIN_NS && !e.choosing {
+            e.relays[i].asked_others = t.ns
+            e.choose_at = t.ns
+        }
         e.relays[i].stay.sending(all, gone, t)
         let since = e.relays[i].stay.dialling_since()
         e.relays[i].held.age(since, t)
@@ -357,6 +369,30 @@ fn Engine.tend(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, 
             e.pings[i].asked = true
             let (mark, host) = (e.pings[i].mark, e.pings[i].url.name())
             if !e.desk.judge(mark, chain, host) { e.end_ping(i, .Failed) }
+        }
+    }
+}
+
+/// Whether something waits for this relay, and it is away for too long.
+fn Engine.is_away(e: Engine, i: u64, t: u64) -> bool { e.relays[i].away != 0 && t >= e.relays[i].away + AWAY_NS && (e.relays[i].home || e.is_wanted(i)) }
+
+/// Other relays have just answered, so the network is there: what goes by one that is away and did not answer is at its end. Else it would be found out after
+/// 30 seconds without a word, and until then nobody would dial by another.
+fn Engine.end_stranded(mut e: Engine) needs { std.sys.Clock } {
+    let t = now()
+    let since = e.choosing_since
+    let there: Vec<str> = e.told.with_mutex({ mut x =>
+        let all: Vec<str> = []
+        for m in x.times { if m.at >= since { all.push(m.relay.clone()) } }
+        all
+    })
+    if there.is_empty() { return }
+    for i in 0..e.relays.len_linear() {
+        if !e.is_away(i, t.ns) || there.contains(e.relays[i].url.text()) { continue }
+        let serial = e.relays[i].serial
+        for k in 0..e.dials.len_linear() { if e.dials[k].up && !e.dials[k].over && e.peers[e.dials[k].peer].relay == serial { e.dials[k].conn.disconnect(0, "", t) } }
+        for k in 0..e.guests.len_linear() {
+            if e.guests[k].open && !e.guests[k].over && e.peers[e.guests[k].peer].relay == serial { let _ = e.endpoint.with(e.guests[k].id) { mut c => c.disconnect(0, "", t) } }
         }
     }
 }
@@ -587,6 +623,7 @@ fn Engine.choose(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
         // No address discovery: that is for direct paths.
         e.choosing = e.home.refresh(urls.view_of(), false, t, std.time.Instant { ns: t.ns + PROBE_NS })
         e.choose_at = t.ns + CHOOSE_NS
+        e.choosing_since = t.ns
         while e.home.next(t) is .Some((probe, target)) {
             // `target` is the relay's URL and "ping".
             let base = target[..target.len() - 4].clone()
@@ -604,6 +641,7 @@ fn Engine.choose(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
         for f in p.fd { let _ = try std.sys.Poll.deregister_fd(mut e.poller, f.borrow()) }
         close_ping(move p)
     }
+    e.end_stranded()
     let .Some(best) = e.home.best() else {
         // None answered. The one we have stays; if we have none, soon again.
         e.choose_at = now().ns + CHOOSE_SOON_NS
@@ -1107,6 +1145,7 @@ fn Engine.wait(mut e: Engine, busy: bool) needs { std.sys.Poll, std.sys.Clock } 
     if e.choosing { if e.home.wake() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
     for i in 0..e.relays.len_linear() {
         until = std.num.min<u64>(until, e.relays[i].stay.next().ns)
+        if !e.choosing && e.relays[i].away != 0 && (e.relays[i].home || e.is_wanted(i)) { until = std.num.min<u64>(until, std.num.max<u64>(e.relays[i].away + AWAY_NS, e.relays[i].asked_others + AWAY_AGAIN_NS)) }
         if !e.stays(i) { until = std.num.min<u64>(until, e.relays[i].used + IDLE_NS + 1) }
         if e.relays[i].ready { at_once = true }
     }

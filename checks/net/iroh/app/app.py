@@ -237,6 +237,19 @@ def elsewhere():
     a = Blood(urls); a.address(); gone = Blood([urls[1]]); at = gone.address(); gone.close(); t = time.time(); c = a.dial(at, 0, 3000); t = time.time() - t; ok("one that is nowhere: no answer, in its time", not c and 2.9 < t < 3.5, (c, t)); a.close()
     for r in rs: r.down()
 
+def stranded():
+    """A link by a relay that is gone for good while others are there ends soon, on both sides, and the next goes by another; with all relays gone it is the network, and the link waits."""
+    rs = [Relay(4220 + i) for i in range(3)]; time.sleep(0.4); urls = [r.url for r in rs]
+    a, b = Blood(urls), Blood(urls); at = b.address(); a.address(); c, d = joined(a, b, 1, at); mine = next(r for r in rs if r.url in at)
+    mine.down(); t = time.time(); r = both(lambda: (a.eof(c), time.time() - t), lambda: (b.eof(d), time.time() - t)); ok("its relay gone for good: both sides know within 9 s", all(x[0] == "broken" and x[1] < 9 for x in r), r)
+    now = b.address(20000, at); ok("and the other has a new home by then", time.time() - t < 10 and now != at, (now, time.time() - t)); c, d = joined(a, b, 1, at); ok("dialled by its old address: found", c and d, (c, d)); mine.up(); time.sleep(0.5)
+    at = b.address(); c, d = joined(a, b, 1, at)
+    for x in rs: x.down()
+    time.sleep(10)
+    for x in rs: x.up()
+    t = time.time(); r = both(lambda: a.write(c, 50_000, 1), lambda: b.read(d, 50_000, 1)); ok("all relays gone for 10 s: the link stays", r[1].startswith("right") and time.time() - t < 8, (r, time.time() - t)); a.close(); b.close()
+    for x in rs: x.down()
+
 def changed():
     """The relay was away for so long that the next attempt is seconds off: `changed` tries at once."""
     r = Relay(4170); time.sleep(0.4); b = Blood([r.url]); b.address(); r.down(); time.sleep(6); r.up(); time.sleep(0.3)
@@ -328,7 +341,7 @@ def crowd():
         p.stdin.write("\n"); p.stdin.flush(); print("   ", p.stdout.readline().strip(), "at the end", flush=True); p.wait(); own.close(); other.close(); b.close()
     r.down()
 
-parts = dict(plain=plain, tls=tls, judged=judged, far=far, ends=ends, nobody=nobody, relay_lost=relay_lost, home=home, also=also, elsewhere=elsewhere, changed=changed, many=many, strangers=strangers, together=together, given_up=given_up, crowd=crowd)
+parts = dict(plain=plain, tls=tls, judged=judged, far=far, ends=ends, nobody=nobody, relay_lost=relay_lost, home=home, also=also, elsewhere=elsewhere, stranded=stranded, changed=changed, many=many, strangers=strangers, together=together, given_up=given_up, crowd=crowd)
 for p in sys.argv[4:] or parts:
     print(f"-- {p}", flush=True)
     try: parts[p]()
