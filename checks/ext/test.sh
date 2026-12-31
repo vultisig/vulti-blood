@@ -6,6 +6,14 @@ set -u
 here=$(cd "$(dirname "$0")" && pwd); x=${EXTENSION:-$here/../../blood/ext/browser}; bad=0
 node "$here/messages/run.mjs" "$x" || bad=1
 node "$here/messages/run.mjs" --broken || bad=1
+# The key: with Playwright's Chromium, or the browser that BROWSER names. A copy with a key that Chromium keeps for itself must fail.
+b=${BROWSER:-$(node -e 'console.log(require("playwright").chromium.executablePath())' 2> /dev/null)}
+if [ -x "$b" ]; then
+    node "$here/keys.mjs" chromium "$b" "$x" || bad=1
+    t=$(mktemp -d); cp -r "$x/." "$t"; sed -i.was 's/"Alt+Shift+L"/"Ctrl+Shift+N"/' "$t/manifest.json"
+    if node "$here/keys.mjs" chromium "$b" "$t" | grep -q '^FAIL the browser gives it the key: "" for'; then echo "ok   a key that the browser keeps is noticed"; else echo "FAIL a key that the browser keeps is not noticed"; bad=1; fi
+    rm -r "$t"
+else echo "FAIL the key was not looked at: no Chromium (BROWSER=)"; bad=1; fi
 if [ -n "${1:-}" ]; then
     node "$here/unit/run.mjs" "$1" "$x" || bad=1
     node "$here/boxes/same.mjs" "$1" --extension "$x" ${QUICK:+--no-sites} || bad=1

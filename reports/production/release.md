@@ -104,11 +104,12 @@ network identity in a file. Its two faults are the notices, which the Linux pack
 ## 31 December, under the final pins (this section holds where an earlier one says otherwise)
 
 Compiler 565f42c7 (`f77f9ca7…b712b`), toolkit 7877893d, std `afceeaef…` (its files `fab30d41…`), libLLVM 20.1.2
-(`4b93481b…`), clang and lld 23.1.8 for the toolkit's C, gcc 13's start files (`0446362e…`). All on one machine.
+(`4b93481b…`), clang and lld 23.1.8 for the toolkit's C, gcc 13's start files (`0446362e…`). On one machine where nothing else is said.
 
 | What | Result |
 |---|---|
 | `release/build.sh linux-amd64` of 28ffd1238, twice, two folders, two empty caches | **the same bytes**: .deb `6b043e28215bae853512fef26d107d10c57cb7cc6f21ee21b443410660b3be61`, .rpm `7b0a79d4666bc484bea5b2ff90a9b06e97c511bd39362598d62bd5e80f35a818`, BUILT-WITH `57cc6042…`; rc 0; 148 files, 52 needles, **0 found, 0 other faults** |
+| `release/build.sh linux-amd64` of main 666d275e (26.46, 4424) on **two machines**, the Linux session's and this one, each with its own compiler and std store | **the same bytes**: .deb `88b344c5ef6066a4ab4f92b82e5e18466439e1c86c1e18eabd94ba36328fdd38`, .rpm `dd6b0f930601784afd97897eb025ca6c5c125c19823a40f14f32e059893c4660`; both have gcc 13 alone |
 | the same of e4deca149 (only check scripts differ) | rc 0, 0 of 52, 0 faults; .deb `17a5a3b4…`, .rpm `a408b895…`: other sums, and every file inside the .deb the same: each carries its commit's time |
 | The runtime's switches in that release build (`release/switches.py`) | app ends with 2 and writes **0 bytes** of a profile, both helpers with 0 and 0 bytes; asked the same way a test build writes 2,218, 911 and 771 |
 | `release/build.sh extensions` of main 666d275e (26.46.4424), twice | the same bytes; 0 of 52, 0 faults |
@@ -122,9 +123,9 @@ test build does write.
 **A cause found** (the speed-of-work session): clang links the start files of the newest gcc on a machine, so gcc 14 beside
 13 gives other bytes. `release/linux.sh` stops there from 28ffd1238 on.
 
-Not shown: a second machine for the Linux packages; arm64 as a release build (`release/build.sh` refuses it); any release
+Not shown: a second machine for the AppImage; arm64 as a release build (`release/build.sh` refuses it); any release
 build of the Mac or iPhone app, and the switches asked of one. The three commits 28ffd1238, 1640c29be and e4deca149 are
-in the eighth landing's gate, not on main when this was written.
+on main since the eighth landing, 1528748d.
 
 ## Did not do
 

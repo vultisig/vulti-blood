@@ -96,6 +96,10 @@ test "health: the counts, the time it takes, the logins of each row, and no pass
         w.settle()
         let t = seen(mut w)
         assert has(t, "AXHeading Password health") && has(t, "AXButton Reused, 5 logins · 2 passwords") && has(t, "AXButton Weak, 1 logins") || has(t, "AXButton Weak, 1 login")
+        // A phone is not clicked, and the released phone apps have no such line: the rows have their arrows.
+        assert t.contains("Click Reused or Weak")
+        for os in [app.os.Os.Android, .Ios] { w.s.words.os = os; w.settle(); assert !seen(mut w).contains("Click Reused or Weak") }
+        w.s.words.os = .Mac
         assert t.contains("6 of 7 logins") && t.contains("About 24 minutes") && t.contains("About 12 minutes, mostly unattended")
         assert w.press("Reused, 5") == ""
         w.settle()

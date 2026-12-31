@@ -119,6 +119,18 @@ vb_loads() {
     p=$1; shift; got=$(ldd "$p" | awk '{print $3}' | while read -r f; do [ -z "$f" ] || readlink -f "$f"; done)
     for l; do printf '%s\n' "$got" | grep -qxF "$(readlink -f "$l")" || vb_die "$p does not load $l (release/pins)"; done
 }
+# vb_start_files WORK SHA256 COMPILER [WORD...]: gcc's start files and libgcc that this very command would link are the pinned ones, or the build stops:
+# a newer gcc on the machine is taken without a word. Says so in BUILT-WITH.
+vb_start_files() {
+    w_=$1 want_=$2; shift 2; [ -n "$want_" ] || vb_die "release/pins names no SHA-256 for the start files"
+    first_=$("$@" --print-file-name=crtbeginS.o)
+    for f_ in crtbeginS.o crtendS.o crtbegin.o crtend.o libgcc.a libgcc_eh.a; do
+        [ -f "$("$@" --print-file-name=$f_)" ] || vb_die "$1 finds no $f_ (release/pins: LINUX_START_SHA256)"
+    done
+    got_=$(for f_ in crtbeginS.o crtendS.o crtbegin.o crtend.o libgcc.a libgcc_eh.a; do cat "$("$@" --print-file-name=$f_)"; done | sha256sum | cut -c1-64)
+    [ "$got_" = "$want_" ] || vb_die "$1 would link the start files of $(dirname "$first_"), not the pinned gcc's (release/pins: LINUX_START_SHA256): build on a machine whose newest gcc is that one"
+    echo "start_files=$(dirname "$first_") sha256=$got_" >> "$w_/c-compilers"
+}
 # vb_made_by WORK ROLE FILE: a line for BUILT-WITH on a C compiler, linker or other tool that a platform's script used (WORK/c-compilers).
 vb_made_by() { echo "$2=$3 sha256=$(sha256sum < "$3" | cut -c1-64) $( ("$3" --version 2> /dev/null || true) | head -1)" >> "$1/c-compilers"; }
 vb_llvm() {

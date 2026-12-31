@@ -20,7 +20,7 @@ L=[("no files the released way","flow.blood","s.file_turn()?; s.files_as_release
 ("released: the waiting saves' names","core/released.blood",'"$n.bin"','n.clone()',"released_tests"),
 ("released: a cut move not seen","core/released.blood","if app.places.unmoved(root, true, PER_HOME.to_vec()) { return .None }","","released_tests"),
 ("a new quick key over a vault","core/device_keys.blood","vault_here && !(said is .Unavailable { .. }) && gone(shared)","false","device_keys_tests"),
-("a store that could not be told is none","core/device_keys.blood","    if app.device.Disk.read(app.places.UNREAD).is_some() { return true }\n","","device_keys_tests"),
+("a store that could not be told is none","core/device_keys.blood","    if app.device.Disk.read(app.places.UNREAD).is_some() { return true }\n","    if app.device.Disk.read(app.places.UNREAD).is_some() { return false }\n","device_keys_tests"),
 ("a store under another name not looked for","own_keys.blood","if !folders.is_empty() { return","if false { return","own_keys_tests"),
 ("an update without files and keys is a new device","own_keys.blood","(app.device.Disk.updated() || ","(false || ","own_keys_tests"),
 ("the page that stops is not drawn","screens/entry.blood","if s.own.stop != .No { draw_stopped(s, mut v, c); if s.sheet == .AskAnew { draw_asked_now(s, mut v, c) }; return }","","own_keys_tests"),
