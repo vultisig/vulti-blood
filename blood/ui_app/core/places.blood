@@ -103,7 +103,9 @@ fn lock_of(own: str, group: str, name: str) -> Option<std.os.Fd> needs { std.sys
 /// What of a vault lies at a root: all that no other app of ours, and no other vault, needs. The slots last: while they are there, so is the vault.
 pub const ALL: [str; 18] = ["main", "member", "blobs", "no-vault", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "ssh-root.bin", "ssh-device", "ssh-keys.json", "front", "active-vault", "second-vault", "slots.aside", "homes", "main.vault", "main.roster", "slots"]
 
-/// Moves `names`, those that are there, out of each root into `<root>/<to>`: `to`, `to-2` and so on, the first that no root has.
+/// Moves `names`, those that are there, out of each root into `<root>/<to>`: `to`, `to-2` and so on, the first that no root has. All of them or none: at the
+/// first that does not go (Windows moves no folder with a file in it that another program holds) those that went are put back, or a vault that opens again
+/// once the file is free would be without its slots.
 pub fn aside(from: [(str, Vec<str>)], to: str) -> Option<str> needs { std.sys.Fs } {
     let name = to.clone()
     for i in 2..1000u64 {
@@ -112,15 +114,21 @@ pub fn aside(from: [(str, Vec<str>)], to: str) -> Option<str> needs { std.sys.Fs
         if free { break }
         name = "$to-$i"
     }
+    let went: Vec<(str, str)> = []
     let all = true
     for r in from {
         if r.0.is_empty() { continue }
         for n in r.1 {
-            if absent("${r.0}/$n") { continue }
-            try { std.sys.Fs.make_dir_all("${r.0}/$name")?; std.sys.Fs.rename("${r.0}/$n", "${r.0}/$name/$n")? } catch { _ => { all = false } }
+            if !all || absent("${r.0}/$n") { continue }
+            let to = "${r.0}/$name/$n"
+            try { std.sys.Fs.make_dir_all("${r.0}/$name")?; std.sys.Fs.rename("${r.0}/$n", to)?; went.push((to, "${r.0}/$n")) } catch { _ => { all = false } }
         }
     }
-    if all { .Some(name) } else { .None }
+    if all { return .Some(name) }
+    for i in 0..went.len() { let (now, before) = went[went.len() - 1 - i].clone(); let _ = try std.sys.Fs.rename(now, before) }
+    // Only where nothing is in it.
+    for r in from { if !r.0.is_empty() { let _ = try std.sys.Fs.remove("${r.0}/$name") } }
+    .None
 }
 /// The app's own folder and the group's. The group's first, for the slots are in the other.
 fn aside_two(own: str, group: str, to: str) -> Option<str> needs { std.sys.Fs } {

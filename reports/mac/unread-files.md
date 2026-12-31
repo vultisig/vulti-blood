@@ -83,7 +83,8 @@ Two lose something small, and are left:
 
 At the first start that cannot read `main/vault.bin` the app says so, and notes it in `main/unread`. A start that reads it, or finds none, takes the note
 away. Where a later start, two minutes or more after that first one, cannot read it either, the page that a missing key has is shown, with "Start anew on this device": it moves the old files aside
-and deletes none. On a device with two vaults the message alone is shown, for the page would shut the other one off. The core's part is tried by a test; the page has tests in own_keys_tests, not run here.
+and deletes none. All of them go or none: on real Windows a file that another program held kept `main` where it was while `slots` went, so what went is put
+back now (tried by a test on Linux; Windows is to try it again). On a device with two vaults the message alone is shown, for the page would shut the other one off. The core's part is tried by a test; the page has tests in own_keys_tests, not run here.
 
 ## What the app's folder lies on goes away
 
