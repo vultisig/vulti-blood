@@ -171,6 +171,8 @@ class Look:
             if said is None: self.faults.append(f"{name}: no aapt2 (ANDROID_HOME) to read its manifest with"); return
             m = re.search(r"package: name='([^']*)' versionCode='(\d*)' versionName='([^']*)'", said)
             self.android(name, m and m[1], m and m[2], m and m[3], "application-debuggable" in said, "testOnly='-1'" in said or "testOnly" in said.split("\n")[0])
+            tree = subprocess.run([str(tool), "dump", "xmltree", "--file", "AndroidManifest.xml", name], capture_output=True, text=True).stdout
+            self.capture(name, re.findall(r'="com\.vulti\.blood\.capture" \(Raw:.*\n\s*A: \S*:value\(0x[0-9a-f]+\)="([^"]*)"', tree))
         if "base/manifest/AndroidManifest.xml" in names and top:
             # A bundle's manifest is a protocol buffer: bundletool reads it back as XML.
             tool = os.environ.get("VB_BUNDLETOOL", "")
@@ -178,10 +180,17 @@ class Look:
             said = subprocess.run(["java", "-jar", tool, "dump", "manifest", "--bundle", name], capture_output=True, text=True).stdout
             def of(attr): m = re.search(rf'\b{attr}="([^"]*)"', said); return m and m[1]
             self.android(name, of("package"), of("android:versionCode"), of("android:versionName"), of("android:debuggable") == "true", of("android:testOnly") == "true")
+            self.capture(name, [m[1] for x in re.findall(r"<meta-data[^>]*>", said) if "com.vulti.blood.capture" in x and (m := re.search(r'android:value="([^"]*)"', x))])
         if "manifest.json" in names:
             import json
             j = json.loads(z.read("manifest.json"))
             if j.get("version") != f"{v}.{n}": self.faults.append(f"{name}: extension version {j.get('version')} is not {v}.{n}")
+
+    def capture(self, name, said):
+        """Whether the phone may picture the screens, as release/capture says for this build."""
+        if self.platform != "android": return
+        r = subprocess.run([sys.executable, str(here / "names.py"), "--say", "CAPTURE"], capture_output=True, text=True); want = r.stdout.strip() or r.stderr.strip()
+        if said != [want]: self.faults.append(f"{name}: pictures of its screens are {' and '.join(said) or 'not spoken of'}, not {want}")
 
     def android(self, name, package, code, named, debuggable, test_only):
         v, n = version()
