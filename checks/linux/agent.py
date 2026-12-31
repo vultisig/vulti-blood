@@ -28,6 +28,9 @@ def rotate():
 def over():
     d.tap("End"); time.sleep(1); print("     ", [x for x in d.names() if "gent" in x or x == "End"]); t, bad = m.call("vulti_list_logins"); ok(200, "ended by the person: it gets nothing any more", bad, t); every = "".join(m.said); ok(198, "no password was ever said to it", not any(x in every for x in SECRETS)); d.lock(); t, bad = m.call("vulti_request_access", reason="again"); ok(199, "locked: it is told so and nobody is asked", bad and not d.has("Let an agent", wait=1), t)
 def quick():
-    """Ticked at once, and then nothing moves: Allow has to wake by itself."""
-    n = m.ask("vulti_request_access", reason="a quick one"); d.has("a quick one"); d.tap("birch.example, bob"); ok(199, "ticked at once: Allow wakes by itself", wait(lambda: "sensitive" in d.there("Allow", None, .1)["states"], 6)); d.tap("Cancel"); m.hear(n); d.home()
+    """Ticked and pressed at once, and then nothing moves: for two seconds Allow does nothing, after them the tick counts."""
+    n = m.ask("vulti_request_access", reason="a quick one"); d.has("a quick one"); t0 = time.time(); box = d.there("Allow", None, 1)["box"]; row = d.there("birch.example, bob", None, 1)["box"]; o = d.corner()
+    for b in (row, box): d.click(b[0] + o[0] + b[2] // 2, b[1] + o[1] + b[3] // 2)
+    at = time.time() - t0; r = m.hear(n, .2); ok(199, f"Allow pressed {at:.1f} s after the question gives nothing", at < 1.9 and r is None and d.has("a quick one", "1 of 2") and not d.has("End", wait=.1), (at, r))
+    ok(199, "it wakes by itself, and the tick made before counts", wait(lambda: "sensitive" in d.there("Allow", None, .1)["states"], 6) and d.has("1 of 2")); d.tap("Allow"); r = m.hear(n); ok(199, "pressed then: it is told yes", r and not r["result"].get("isError"), r); d.home(); d.tap("End"); time.sleep(.6)
 play([connect, refuse, quick, allow, sort, rotate, over]); shutil.rmtree(W, True); end()
