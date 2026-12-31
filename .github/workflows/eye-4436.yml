@@ -1,0 +1,39 @@
+# Twenty runs of the busy onlooker with exact values on commit fb462cf0e (4436), on ten machines: does the disk ever tell the vault from its decoy?
+# This branch only and this once; it does not land. Decision 68's limits: this repository's code, no secrets, nothing published, read-only.
+name: eye 4436
+on:
+  push:
+    branches: [vulti-wip/eye-4436]
+permissions:
+  contents: read
+env: { VT: /opt/vt-gate, BLOOD_CACHE_DIR: /opt/vt-gate/cache, VB_DB: off }
+jobs:
+  eye:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false, ref: fb462cf0ef3a654aa1565b189d7fd51f64f923f7 }
+      - run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            /opt/vt-gate/compiler
+            /opt/vt-gate/src
+            /opt/vt-gate/std
+            /opt/vt-gate/std-of
+          key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
+      - run: checks/ci/tools.sh
+      - name: The app and its devices
+        run: |
+          . "$VT/env.sh"; git rev-parse HEAD; grep -m1 'model name' /proc/cpuinfo
+          blood/ui_app/workspace.sh "$RUNNER_TEMP/ws" > /dev/null
+          (cd "$RUNNER_TEMP/ws" && blood build app.main --release --symbols -o "$RUNNER_TEMP/ui" | tail -1)
+          blood/ui_app/devices.sh "$RUNNER_TEMP/ui" "$RUNNER_TEMP/devices" | tail -1
+      - name: Two busy runs, one device and two
+        run: |
+          . "$VT/env.sh"; bad=0
+          for i in 1 2; do python3 blood/ui_secure/app/onlooker.py busy "$RUNNER_TEMP/ui" "$RUNNER_TEMP/devices" > "$RUNNER_TEMP/said" 2>&1 || bad=1
+            echo "EYE ${{ matrix.n }}.$i: $(tail -1 "$RUNNER_TEMP/said")"; grep -v '^ok' "$RUNNER_TEMP/said" | head -40; done
+          exit $bad
