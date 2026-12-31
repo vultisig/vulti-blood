@@ -175,6 +175,45 @@ fn gets(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std
     o.turn(wire)
 }
 
+/// The summary of a log of `n` records that no other device has: what a vault that was used for long says at the start of a session.
+fn long_summary(n: u64) -> Vec<u8> {
+    let t = "{\"records\":["
+    for i in 0..n { t.push("${if i > 0 { "," } else { "" }}\"${std.enc.hex_str(std.crypto.sha256(std.bytes.of_str("record $i")))}\"") }
+    t.push("],\"retired\":[]}")
+    std.bytes.of_str(t)
+}
+
+test "a locked device whose log's summary is more than a frame keeps its session, whichever side it is, and an ask for a code comes" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for guest_is_long in [true, false] {
+            let t = app.auto_tests.Three.new(2, false)?
+            with_code(mut t.a, "elm.example", "ada", T0 + 10, false)
+            t.rounds(4)
+            app.adding_tests.lock(mut t.a, t.wire)
+            app.adding_tests.lock(mut t.b, t.wire)
+            assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+            t.rounds(6)
+            app.adding_tests.lock(mut t.a, t.wire)
+            app.adding_tests.lock(mut t.b, t.wire)
+            t.rounds(1)
+            // Over a frame's 1 MiB once it is in base64 twice.
+            let long = long_summary(14000)
+            assert long.len() > 900000
+            if guest_is_long { t.b.w.s.sharing.auto.held = .Some(long) } else { t.a.w.s.sharing.auto.held = .Some(long) }
+            t.meet("Mac A", "Phone B")
+            t.pass(12)
+            assert app.auto_tests.steps(t.a) == "kept " && app.auto_tests.steps(t.b) == "kept "
+            // It went after all, once the other side had said that it reads pieces.
+            for r in t.a.w.s.sharing.auto.runs { assert !r.owes_summary && r.heard_summary }
+            for r in t.b.w.s.sharing.auto.runs { assert !r.owes_summary && r.heard_summary }
+            gets(mut t.a, "elm.example", t.wire)
+            t.pass(2)
+            assert t.b.seen().contains("Show code")
+            t.end()
+        }
+    } catch { e => app.auto_tests.why(e) } }
+}
+
 test "two devices, both locked: Get on one shows an ask on the other, which shows the code on both; the store holds no whole code" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.auto_tests.Three.new(2, false)?

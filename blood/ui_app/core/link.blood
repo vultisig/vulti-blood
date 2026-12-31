@@ -463,6 +463,10 @@ pub fn Channel.send_whole(mut c: Channel, m: [u8]) needs { Link } fails { app.ca
 /// Whether a message of `n` bytes is, sealed, in base64 and in its `s`, no longer than a frame may be (Wire.swift:11, 1 MiB).
 fn fits(n: u64) -> bool { (n + 64 + 2) / 3 * 4 + 32 <= 1 << 20 }
 
+/// Whether a message of `n` bytes can go now. A longer one than a frame can not before the other side's first sealed frame has said that it reads pieces:
+/// who speaks first in a session waits for that with it, for `send` would end the session.
+pub fn Channel.takes(c: Channel, n: u64) -> bool { fits(n) || (c.pieces && n <= MESSAGE_LIMIT) }
+
 /// What a device of an earlier build of ours sends in pieces already.
 const WHOLE_LIMIT: u64 = 700000
 const PIECE: u64 = 1 << 18
