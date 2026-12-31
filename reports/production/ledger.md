@@ -1,6 +1,6 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main 3efc1bb4 (2026-12-31T21:21:02+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main e3eb7c4e (2026-12-31T21:32:55+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no owner of one (who should: below). **as released**: the released app has it alike and decision 55 keeps it. Column **E** is the owner's: shown, not counted. The extensions rewritten in Blood are a plan and no condition: left out. 
 
@@ -10,7 +10,7 @@ Built by `checks/ledger/production.py` from main 3efc1bb4 (2026-12-31T21:21:02+0
 
 | Step | Cells | 🟢 | 🔴 | open |
 |---|---|--:|--:|--:|
-| 1. Main green | gate | met at `658cd59e`; 1104 commits outside reports and checks since | | |
+| 1. Main green | gate | met at `658cd59e`; 1133 commits outside reports and checks since | | |
 | 2. Pins to Blood 0.0.27 (compiler suite, core re-proof) | C, V | 10 | 1 | 13 |
 | 3. Upgrade and mixed-fleet runs committed | U, I | 0 | 4 | 20 |
 | 4. Release check green per platform | T | 7 | 1 | 4 |
@@ -129,7 +129,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 ### F: Features of the releases to 26.9
 
 - run Mac: Mac queue 178 (Mac offline since 31 Dec 20:35). Old rows 82/86/87 since built, by code read. 205/219 built, 33 run on a Mac (reports/ledger.md). Mac agent: TEST-NOW "Mac" and extension steps on 4439.
-- 🔴 iPhone: System AutoFill suggestions missing; live entry refuses the List jobs (entry.blood). iOS/shell session to build. (`reports/production/TEST-NOW.md` 5dbca7a5)
+- 🔴 iPhone: AutoFill list jobs: built on vulti-wip/phone-list 4a237ee6f (shell), not on main, not tried on a phone. (`reports/production/TEST-NOW.md` 5dbca7a5)
 - 🔴 Apple Watch: Watch at setup is missing. Engine of 26.9 passes on Linux; the watch app with it has not been built (W4 ran, W5a not). Watch/screens sessions. (`reports/production/TEST-NOW.md` 7255c149)
 - 🔴 Android: Released Android app co-signs with a watch; the Blood phone app has no watch link. No landing adds it. Android session. (`reports/production/TEST-NOW.md` 6890cae6)
 - device Wear: Released 26.9 Kotlin untouched, engine cosign 132/132; wrist, distance, haptics need a real watch with a released 26.9 phone (TEST-NOW steps 1-7).
@@ -172,7 +172,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 ### S: Secrets, Lock, decoy, no dumps
 
 - run Mac: Mac queue 178. Dumps mended in source (561e2d6cd, de5b19829), Delete-vault copy 484cc674: neither run on a Mac; stacks not searched. Run the list in reports/crash/apple-mend.md. (`reports/crash/apple-mend.md` de5b1982)
-- 🔴 iPhone: .ListClear refused on a live phone; exports lie in tmp (shell session). Dumps mended in source (561e2d6cd, de5b19829), not run on Apple. (`reports/review-2026-12-30/secure.md` 4d36532d)
+- 🔴 iPhone: .ListClear and export protection built on vulti-wip/phone-list, not on main or a phone; exports still clear while unlocked; our files set no protection class (released sets one). (`reports/review-2026-12-30/secure.md` 4d36532d)
 - nobody Apple Watch: Freed blocks and stack 0 on Linux for the calls (move-0.0.27/watch.md). No check of the watch app memory, disk, logs: watch session to write.
 - 🔴 Android: Clipboard mended on vulti-wip/android-clip (tried on Android 12, 14, 16), decided: secure reads it, then one toolkit push (waits for the owner's yes in the render session). Red until a landing has the pin. (`reports/production/TEST-NOW.md` cff098ac)
 - nobody Wear: Core memory search clean (arm64); no search of watch disk, logcat or dumps of the built app. Wear session (emulator).
