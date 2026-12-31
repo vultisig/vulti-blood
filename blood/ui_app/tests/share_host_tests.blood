@@ -369,11 +369,11 @@ test "Don't, a device of the vault itself, a member of another vault, a bot, a b
         t.turn(116)
         let g = e.open(e.next(t.f))
         assert state(t).members[0].agent && state(t).members[0].ask && g.all.is_empty() && g.asked == logins(t)
-        // It goes without a word: two minutes, and the picture stays, red.
-        t.turn(116 + 119)
+        // It goes without a word: ten seconds, and the picture stays, with what is known.
+        t.turn(116 + 9)
         assert kind(t) == "working"
-        t.turn(116 + 121)
-        assert kind(t) == "failed" && app.backup_tests.seen(mut t.w).contains("Waiting for ${app.setup.FALLBACK}") && say(app.layout.everywhere(mut t.w)) && state(t).members[0].last_seen == 0
+        t.turn(116 + 10)
+        assert app.backup_tests.seen(mut t.w).contains(UNSURE) && app.backup_tests.seen(mut t.w).contains("Waiting for ${app.setup.FALLBACK}") && say(app.layout.everywhere(mut t.w)) && state(t).members[0].last_seen == 0
         t.w.send(.Done)
         // This vault's own device, which holds it.
         assert meet(mut t, mut e, 300, hello("Eve", [4, 1, 2], "", "", "", 0, []))
