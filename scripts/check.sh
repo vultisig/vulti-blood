@@ -34,12 +34,14 @@ if [ "$(uname -sm)" = "Linux x86_64" ]; then
     [ "$sum" = 00ef5d447d5caaf6ee633e00cf645aeb4904c7fd9f0e381145721d99067bfc88 ] || { echo "check: this blood 0.0.22 is not the release's Linux build (SHA-256 $sum)" >&2; exit 2; }
 fi
 
-only=
+only=; not=
 if [ -n "$base" ]; then
-    said=$(python3 -I scripts/changed.py "$base")
-    echo "check: since $base: $said" >&2
+    all=$(python3 -I scripts/changed.py "$base"); said=$(echo "$all" | sed -n 1p)
+    # What the change touches that has its tests elsewhere: said in the last line too, so that green is not read as covering it.
+    not=$(echo "$all" | sed -n 's/^ELSEWHERE /; NOT tested by this: /p')
+    echo "check: since $base: $said$not" >&2
     case "$said" in
-        NOTHING) echo "check: nothing of this change reaches the root workspace's tests; none run"; exit 0 ;;
+        NOTHING) echo "check: nothing of this change reaches the root workspace's tests; none run$not"; exit 0 ;;
         "SOME "*) for p in ${said#SOME }; do only="$only -p $p"; done ;;
         "WHOLE "*) ;;
         *) echo "check: scripts/changed.py said nothing that can be read: everything is run" >&2 ;;
@@ -65,5 +67,5 @@ if [ -n "$slow" ]; then
 fi
 sum=$(awk '/^test result/ { p += $4; f += $6; i += $8 } END { print p + 0 " passed, " f + 0 " failed, " i + 0 " ignored" }' "$log")
 [ $rc = 0 ] && word=green || word=FAILED
-echo "check: $word: $sum${only:+; packages:$only}${ranslow:+; with the slow tests}"
+echo "check: $word: $sum${only:+; packages:$only}${ranslow:+; with the slow tests}${not:-}"
 exit $rc

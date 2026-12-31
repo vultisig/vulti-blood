@@ -5,21 +5,25 @@ Reads `git diff --name-only <base>` together with what is not committed, and pri
     NOTHING              no file of the change can reach a test of the root workspace
     WHOLE <why>          the map cannot place a file, or could not be made: everything is run
     SOME <packages>      the packages to test
-and, on standard error, each file with what it was taken for, and the packages left out.
+then, where the change touches a module or a harness that has its tests outside the root workspace (Cargo.toml, exclude), a second line
+    ELSEWHERE blood/frost (harness-frost has its own) ...
+for these are NOT tested by the root's tests, and a green line must not read as if they were. On standard error: each file with what it
+was taken for, and the packages left out.
 
 The map is made from the tree each time, not kept in a list:
   * a file under one of NEEDS_NOTHING reaches no test of the root workspace;
   * a file under <a root package's folder>/ reaches that package and every root package that depends on it, however far;
   * a file under blood/<m>/, m one of the modules the root's tests load (scripts/build-blood.sh --list), reaches harness-<m>'s package, every
     root package whose sources name the library of m (Lib::...("m"), libvb_m), and those that depend on them; any other module is not placed;
-  * anything else (Cargo.toml, Cargo.lock, BLOOD_VERSION, scripts/, seam/, vectors/, a harness outside the root workspace, a new top
-    folder ...) is not placed. One file not placed: WHOLE.
+  * a file under harness-<x>/ of a harness outside the root workspace, or under blood/<x>/ of its module, reaches no test here: ELSEWHERE;
+  * anything else (Cargo.toml, Cargo.lock, BLOOD_VERSION, scripts/, seam/, vectors/, a module with no harness, a new top folder ...) is not placed. One file not placed: WHOLE.
 """
 import json, os, re, subprocess, sys
 
 # What reaches no test of the root workspace: the apps and their toolkits, the platform folders, reports and the other checks.
 NEEDS_NOTHING = ("reports/", "blood/ui_app/", "blood/ui_ext/", "blood/ui_keys/", "blood/ui_proto/", "blood/ui_shell/", "ios/", "mac/",
-                 "windows/", "android/", "linux/", "web/", "checks/", "release/", "verification/", ".github/")
+                 "windows/", "android/", "linux/", "web/", "checks/", "release/", "verification/", ".github/",
+                 "blood/i18n/", "blood/watch_phone/", "blood/ui_secure/", "blood/apple_glass/", "blood/ui_scout/")
 
 
 def out(*a):
@@ -64,7 +68,8 @@ def main():
                     for m in re.findall(r'Lib::\w+\(\s*"(\w+)"', text) + re.findall(r"libvb_(\w+)", text):
                         names.setdefault(m, set()).add(n)
     loaded = set(out("scripts/build-blood.sh", "--list").split())
-    packages, lost = set(), []
+    outside = set(re.findall(r'"(harness-[\w-]+)"', re.search(r"^exclude\s*=\s*\[(.*?)\]", open("Cargo.toml").read(), re.M | re.S).group(1)))
+    packages, lost, elsewhere = set(), [], set()
     for f in sorted(files):
         if f.startswith(NEEDS_NOTHING):
             print(f"  {f}: reaches no test here", file=sys.stderr)
@@ -85,6 +90,15 @@ def main():
                 packages |= got
                 print(f"  {f}: module {m}, loaded by {' '.join(sorted(who))}; with their users {len(got)}", file=sys.stderr)
                 continue
+        h = re.match(r"(harness-[\w-]+)/", f)
+        if h and h.group(1) in outside:
+            elsewhere.add(f"{h.group(1)} (its own workspace)")
+            print(f"  {f}: a harness outside the root workspace: not tested here", file=sys.stderr)
+            continue
+        if m and not isinstance(m, str) and "harness-" + m.group(1) in outside:
+            elsewhere.add(f"blood/{m.group(1)} (harness-{m.group(1)} has its own)")
+            print(f"  {f}: module {m.group(1)}, tested by harness-{m.group(1)} outside the root workspace: not tested here", file=sys.stderr)
+            continue
         lost.append(f)
         print(f"  {f}: NOT PLACED", file=sys.stderr)
     if lost:
@@ -94,6 +108,8 @@ def main():
     else:
         print("left out:", " ".join(sorted(set(users) - packages)), file=sys.stderr)
         print("SOME", " ".join(sorted(packages)))
+    if elsewhere:
+        print("ELSEWHERE", ", ".join(sorted(elsewhere)))
 
 
 try:
