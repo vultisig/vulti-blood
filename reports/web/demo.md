@@ -229,6 +229,36 @@ xchacha and p256 alone, in node and Chromium: 74 checks each, 0 wrong.
 - The three devices, not the page, stand still for about 0.95 s each after the first login and about 0.5 s after an unlock: one thread. I take it for the store that Get uses, by when it comes; not profiled.
   **December 31, profiled** (Chromium's profiler in the page's worker, modules built with `--symbols`, three runs each): the one some 4.5 s after the code of a new vault was read is not Get's store. It is the job that reads the device's activity box (`app.lockbox.left`), once for each device: `ensure` seals the first filler box (`mac.activity.filler_box`, 1.6 to 2.2 s for two devices), `read` opens it again (`vb_mac_unlocked_vault_open_activity_box`, 1.6 to 1.9 s). Three quarters of the job are `key_shares.p384.times`, the multiplication on P-384; `__multi3`, 64 by 64 bits, which wasm has no instruction for, is a quarter of it by itself. For both devices together 3.5, 3.5 and 4.1 s on Blood 0.0.27 (app of 4430), 3.2, 3.2 and 4.3 on 0.0.23 (app `fd72073f1`): the same within the noise. The 0.95 s above was another moment, after a first login, and was not measured again. The other platforms do the job beside the window.
 
+## The bar's rows (`reports/production/ledger.md`), on 4440 and newer
+
+"Experiment": it stays so, and the page says "An experiment, for test vaults only: do not put real passwords here" all the time.
+
+| Row | What was found | State |
+|---|---|---|
+| F features | 221 rows below: works, stand-in, not possible, each named. No linking with real devices | experiment |
+| U moves | By the upgrade session, on this page with 4440's module: a backup, code and picture of the released 26.6, 26.7, 26.8 and 26.9 open here, 8 runs of 8, 69 entries of 69, 24 logins of 24 with their four values; one note's NUL is U+FFFD in the CSV, as `csv.blood` says it does. Cards, notes and files counted, not compared. **The other way is refused, as decided (81):** 0 of 4 versions take a browser's vault from its files; it would move by Add device, which the page does not have | in: ran. Out: refused as decided |
+| I in place | Does not apply: no released app runs in a browser, so there is none to replace. A vault of an older build of this page opens (`older.cjs`) | does not apply |
+| S secrets | Nothing of a pasted or typed password is left in the module's memory (`paste.cjs`). The key that seals the kept files lies unsealed in the browser's profile, and a copied password can stay on the clipboard: a browser gives a page nothing better without a new key design | experiment |
+| T stand-ins | The fingerprint check always says yes, and the page says so | experiment |
+| C, V core | The core for wasm32 against the Rust (`checks/watch/wasm/run.sh`) on the pin: the core session has it in its queue. An older compiler: 1,706,849 cases, one wrong, by Node's cosine | open |
+| P speed | Below. No released app in a browser to compare with | measured; see the stand-still |
+| L look | 10 screens, light and dark, beside the Swift app's pictures (`reports/handoff/mac/ui/reference`), by eye, one person's: the same parts in the same places. Not the same: red for gold, the planets, settings in groups, setups as a list, "software key" at the foot, no window buttons: the shared app's own, on every platform. No pixel was compared | by eye |
+| M testing | `net.cjs`, `storm.cjs`: next section | ran |
+| R store | `release/check.py web` on the archive: 30 files, 0 found, 0 faults, twice; NOTICE and THIRD-PARTY-NOTICES are in it. What a reader is given: walk `reader`, 30 good, 0 bad, by Chromium's accessibility tree. **No real screen reader was run** | archive ran; reader needs a person |
+| D docs | "Build it" is new and was followed on a fresh clone with an empty home, commit `c5e000a7f`: the compiler, its std store and the toolkit built there are the pinned bytes, and the archive came out; 8 minutes in all | ran |
+| E release | Twice from nothing, on 4440, `demo.wasm` and `hide.wasm` the same bytes; the archives were not (3 bytes): git shortens a commit's name by the size of the clone, and the page says that name. Mended in `build.sh`: at `c5e000a7f` a fresh clone and the old one gave one archive, byte for byte, `cc204c54f3d387841a5c1401a792849387bcc6a2384ad81b8c58fe99bab09c60` | ran |
+
+## A full disk, a killed browser, a bad network
+
+`net.cjs` (28 checks), `storm.cjs`; Chromium 159, Linux.
+
+- **Killed (SIGKILL) while it saves:** 66 times at a random moment within 260 ms of Save, or right after it was kept. No login that the page called kept was lost; 33 of those in flight were there, too; the vault opened each time.
+- **No more room for this page (quota):** the page says NOT kept, the app goes on, and with room again all is kept. Nothing lost.
+- **A disk with not one byte left: Chromium deletes the page's whole store.** Seen in 7 of 9 profiles at the second such moment, in none of the nine at the first; the folder was empty before any code of ours ran again. The page up to 4440 then began with "Add vault" and said nothing. **4438, on the public page, has this fault.** Mended: what the browser did not take is written again every three seconds, all of it if the store is gone, and "Kept" is said only when nothing is owed; the page asks before it is closed meanwhile, and has a button, Save a backup; and if a vault is gone at the next visit it says so. For that one word is kept (`localStorage`, "1"), which says that there was a vault and no more. Four full disks in a row: nothing lost. **Not to be mended here:** the page closed all the same while the disk is full.
+- **The browser was never asked to keep the store for good:** the call was in a worker, where there is none. The page asks now, once there is a vault. Whether a browser grants it is its own affair.
+- **The network:** the module cut off half way, a script or the module refused (503): the page says that it did not arrive whole, and starts when loaded again. Languages, help or the picture's helpers refused: the app starts. Twenty seconds for the module: it says that it loads, and starts.
+- Not tried: a tab killed by the system alone, Firefox and Safari in all of this, a phone short of memory.
+
 ## The clipboard
 
 The app asks that a secret be taken off again after 60 seconds, and the page does it (seen in Chromium). It leaves the clipboard alone when something else was copied in the page since, or when the visitor was away from the page meanwhile: the page may not look what is there, and it may be theirs. **So a visitor who copies and goes to another window keeps the made-up password on the clipboard.** Where a browser refuses to write without a press, as Safari and Firefox may, it stays too; not seen.
@@ -285,6 +315,8 @@ If it says "This browser could not start the demo", send the console's line.
 
 **With 1,000 logins** (4438, Chromium, one run, a script that is not in this repository): the import takes 4.2 s and the window stands still for up to 3.1 s of it, once more for up to 1.4 s after it; an unlock stands still for 3.2 s and is open after 3.3 s, so there is no moment to press Cancel or Lock, and those two were not tried while a vault opens. All 1,000 are there on both devices, after another unlock, and after the page was loaded again.
 
+**Release build 4440** (main `3bbb86e26`; archive 4,662,672 bytes, SHA-256 `45f08e71df00cfcd35c76fd040e449bd63c66903a77527ea2929f8d979ad0c1d`; `demo.wasm` 9,990,403 bytes, `c6cb856a44c38c8d1632cd7ae633ca61b1c8caa5016480ac2ecb77222ba0bb69`): `index.html` 760 checks good and 12 bad in 45 walks: 11 in `hand`, `guide-dark` and `guide-phone`, which pressed the "Show code" that 4440 has at the list's foot in place of the one on the card (mended in the page and the test, 72 good, 0 bad after it), and one in `later`, good when run again: a slow moment, I take it. 81 with keys, 24 long, `drops.cjs` 383 of 383; the app's page 548 in 33 walks and 24 with one device; `host.cjs` 22 in Chromium, 21 in Firefox; an older vault opens: 0 bad. **Not published:** the public page and the artifact stay at 4438.
+
 **The module's code is made by LLVM 18.1, not by libLLVM 20.1,** whatever `BLOOD_RELEASE_CC` says (seen with `strace` over a whole release build): clang 18.1.3 compiles 1,429 files of LLVM's own language, `wasm-ld` 18.1.3 optimizes and links them; libLLVM 20.1 is opened for the std store only. No C goes into the module.
 
 - `release/build.sh wasm`, a rehearsal, commit `503f45c97`: **twice with empty caches the same bytes**, 4,504,432, SHA-256 `d9ec3773e61d0290cf5625809d443b0ffcd477c18708ace49ee6831b73847753`; `demo.wasm` 9,627,887 bytes, 5 % less than by 0.0.23, SHA-256 `747bacdb98941868802e17ec2a491d5dc7ba3d5681fc780570bdf8a551e36d99`.
@@ -293,30 +325,25 @@ If it says "This browser could not start the demo", send the console's line.
 
 ## Build it
 
-For patched Blood 0.0.25, use the matching standard store and a local
-compiler fork containing `vulti/cloud-web-stroke` at `d72370d7`. The
-web workspace chooses that pin for a fresh build. It avoids an LLVM 19
-WebAssembly instruction selection failure in `same_stroke` while retaining
-floating-point equality for the four ink channels. Use a fresh scratch
-directory and leave `UI_REV` and `KEEP` unset to select the default.
-An explicit `UI_REV` takes priority. The older 0.0.23 selection is unchanged.
-
-This pin also scrolls a focused row or menu command into view. On Linux,
-the two focused navigation tests passed with the app origin patch.
-Both cases passed in 20 runs of an isolated wasm32 module under Node
-without host imports. The test module does not include the full app.
-
-Run `python3 checks/desktop-toolkit/shared-ui.py` with `BLOOD_SRC` set to the
-fork to check the six UI pins. They share 151 identical files out of 157.
-The check allows the reviewed Apple navigation, mobile and WebAssembly
-differences. An older web pin fails the focus comparison. Substituting
-the Windows pin fails the comparison for the WebAssembly stroke fix.
+On a new Linux x86-64 machine with Ubuntu 24.04, from a clone of this repository:
 
 ```sh
-# Activate the compiler, then set BLOOD_SRC to the local fork and BLOOD_STD_STORE to its matching store.
-web-demo/build.sh <a folder for the workspace>        # writes web-demo/page/demo.wasm
-node web-demo/test.cjs [folder for pictures]           # LONG=only: the picture key and the clipboard, two minutes; KEYS=only: picture keys, about five; SAME=1:1: the helpers' picture against the port's
-node web-demo/drops.cjs                                # 383 drops, two minutes
+export VT=$HOME/vt; checks/ci/tools.sh; . $VT/env.sh      # the compiler, its std store and the toolkit of release/pins; what is not the pinned bytes stops it. VB_NO_FETCH=1: built here, some ten minutes
+export VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood VULTI_HOST_NAME=com.vulti.blood.host VULTI_ANDROID_ID=org.vulti.blood VULTI_CHROME_ID=- VULTI_EDGE_ID=-
+release/build.sh wasm <a new folder outside the clone>    # the archive, SHA256SUMS, BUILT-WITH; it searches itself for anything of a test (release/check.py). Three minutes
+```
+
+Nothing else of the machine is used but clang-18, lld-18 and libllvm20 (the script gets them), python3 and git. For work on the page, without an archive: `web-demo/build.sh <a folder for the workspace>` writes `web-demo/page/demo.wasm`.
+
+The tests need node and Playwright with its Chromium:
+
+```sh
+python3 web-demo/out.py /tmp/page                      # the app's page as it is published
+node web-demo/test.cjs [folder for pictures]           # all devices; ONLY=<walk>; KEYS=only, LONG=only; PAGE=/tmp/page APP=1: the app's page
+node web-demo/drops.cjs                                # 383 drops
+SMALL=<an empty file system of 40 MB> node web-demo/net.cjs /tmp/page index.html     # no room, a full disk, a lost store, a bad network
+node web-demo/storm.cjs /tmp/page index.html 24 1      # the browser killed while it saves: rounds, seed
+node web-demo/moves.cjs make|open /tmp/page <folder>   # a vault as files, to and from another version
 ```
 
 `web-demo/blood/web`, `blood/page`, `blood/shell` and `blood/ui` are put into the build's copies of the app, its shell and the toolkit; `blood/ui_app` and the toolkit are not touched.

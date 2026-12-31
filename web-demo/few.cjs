@@ -1,0 +1,16 @@
+// Shared by storm.cjs and net.cjs: a server for a folder, and the app walked by its own tree.
+const http=require('http'),fs=require('fs'),path=require('path'),pw=require('playwright')
+const T={'.js':'text/javascript','.wasm':'application/wasm','.html':'text/html','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'}
+exports.serve=async(dir,entry,hook)=>{const s=http.createServer((q,r)=>{const u=q.url.split('?')[0],f=path.join(dir,path.normalize(u==='/'?entry:u));if(hook&&hook(u,q,r,f))return;if(!fs.existsSync(f)){r.statusCode=404;return r.end()}r.setHeader('content-type',T[path.extname(f)]||'text/plain');r.setHeader('cache-control','no-store');r.end(fs.readFileSync(f))});await new Promise(y=>s.listen(0,'127.0.0.1',y));return{url:`http://127.0.0.1:${s.address().port}/`,close:()=>{s.closeAllConnections();s.close()}}}
+exports.app=p=>{const a={
+ ready:(ms=60000)=>p.waitForFunction(()=>window.demo?.ready&&demo.all.laptop?.said?.screen,null,{timeout:ms}),
+ text:d=>p.evaluate(d=>demo.all[d].tree().screen+' | '+demo.all[d].tree().nodes.map(n=>n.text).filter(Boolean).join(' · '),d),
+ act:async(d,...ns)=>{for(const n of ns)await p.evaluate(async([d,n])=>{const end=Date.now()+15000;for(;;){const x=demo.all[d],a=x.tree().nodes.filter(m=>[7,8,9,12,65,66,69,72,73].includes(m.role)&&!(m.flags&8)),m=a.find(m=>m.text===n)||a.find(m=>m.text.startsWith(n));if(m){await x.act(m.id,[8,72].includes(m.role));await new Promise(r=>setTimeout(r,300));return}if(Date.now()>end)throw Error('no '+n+': '+x.tree().nodes.map(q=>q.text).join('|').slice(0,400));await new Promise(r=>setTimeout(r,60))}},[d,n])},
+ type:async(d,f,t)=>{await a.act(d,f);await p.evaluate(async([d,t])=>{await demo.all[d].type(t);await new Promise(r=>setTimeout(r,120))},[d,t])},
+ until:async(d,w,ms=20000)=>{for(const end=Date.now()+ms;Date.now()<end;){if((await a.text(d)).includes(w))return;await p.waitForTimeout(60)}throw Error(`never ${w}: ${(await a.text(d)).slice(0,400)}`)},
+ kept:()=>p.textContent('#kept'),
+ make:async n=>{await p.click('#phones');await a.act('laptop','Add vault','This computer, a phone','Continue');await a.type('laptop','Vault name',n);await a.type('laptop','Vault name again',n);await a.act('laptop','Create vault');await p.waitForFunction(()=>demo.all.laptop.code);await p.click('#phone .under button');await a.until('phone','emergency key');await a.act('phone','Saved on my other device');await a.until('phone','Nothing here yet');await a.act('laptop','Saved on my other device');await a.until('laptop','Nothing here yet')},
+ unlock:async n=>{await p.waitForTimeout(1200);await a.act('laptop','Unlock');if(!await p.evaluate(()=>demo.all.laptop.code)){await a.type('laptop','Vault name',n);await a.act('laptop','Unlock')}await p.waitForFunction(()=>demo.all.laptop.code,null,{timeout:20000});await p.click('#phone .under button');await p.waitForFunction(()=>demo.all.laptop.open&&demo.all.phone.open,null,{timeout:20000})},
+ login:async s=>{await a.act('laptop','Add','Login');await a.type('laptop','Site',s);await a.type('laptop','Username','ada');await a.type('laptop','Password','Made-up 1!');await a.act('laptop','Save')},
+ entries:d=>p.evaluate(d=>demo.all[d].entries,d)};return a}
+exports.pw=pw;exports.fs=fs

@@ -269,6 +269,8 @@ test "phone page titles use the space left by Back and the visible actions" {
                     s.w = width
                     s.h = 640.0
                     s.path = [.Health]
+                    // As short as the word is in Japanese.
+                    if dark { s.words.one.insert("Edit", "編集") }
                     if actions > 0 {
                         s.path = [.Entry { id: "sample" }]
                         let e = vault.entry.Entry { id: "sample", host: "a-long-sample-domain-for-the-toolbar.example" }
@@ -292,6 +294,9 @@ test "phone page titles use the space left by Back and the visible actions" {
                         if actions == 2 {
                             let site = scene.rect_of(tools.child("site")) ?? ui.Rect.zero()
                             assert site.w == 36.0 && std.f32.abs(site.x + site.w + action_gap(s, false) - limit) < 0.01
+                            let one = scene.rect_of(tools.child("site").child("touch").child("do")) ?? ui.Rect.zero()
+                            let two = scene.rect_of(tools.child("edit").child("touch").child("do")) ?? ui.Rect.zero()
+                            assert one.w >= s.detail_touch() && two.w >= s.detail_touch() && one.x + one.w <= two.x + 0.01
                             limit = site.x
                         }
                     }

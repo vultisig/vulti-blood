@@ -8,7 +8,7 @@ namespace app
 /// What a person sees and does.
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
 struct Front { s: App, feedback: bool = false, background: PhoneBackground = .Visible, said: bool = false, sized: bool = false, edge: ui.Insets = ui.Insets {}, w: f32 = 0.0, h: f32 = 0.0 }
-struct Phone { pinch: PinchStream = PinchStream {}, hold: RowHold = RowHold {}, label_clock: LabelClock = LabelClock {}, scan_clock: ScanClock = ScanClock {}, selection: Selection = Selection {}, display: DisplayLease = DisplayLease {}, front: Front, view: ui.ios.Surface<Msg>, kept: u64 }
+struct Phone { pinch: PinchStream = PinchStream {}, hold: RowHold = RowHold {}, press: Option<Press> = .None, label_clock: LabelClock = LabelClock {}, scan_clock: ScanClock = ScanClock {}, selection: Selection = Selection {}, display: DisplayLease = DisplayLease {}, front: Front, view: ui.ios.Surface<Msg>, kept: u64 }
 /// What the layers hold from one event to the next.
 struct Kept {
     routes: std.sync.Shared<std.sync.Mutex<app.places.Mount>>
@@ -170,6 +170,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
             }
             if !scripted && job is .Folder { ask } { return app.phone_media.folder(q, ask) }
             if !scripted && (job is .Write { .. } || job is .Where { .. }) { return app.phone_media.submit(q, move job) }
+            if !scripted && ui_shell.jobs.is_list(job) { return app.phone_media.submit(q, move job) }
             if ui_shell.jobs.is_media(job) { return app.phone_media.submit(q, move job) }
             if !scripted && job is .Save { .. } { return app.phone_media.save(q, move job) }
             if job is .Open { ask, most } { return app.phone_media.document(q, ask, most) }
@@ -221,7 +222,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
             }
             if ask is .LookCopy { name, bytes } {
                 let .Some(temp) = PhoneSheets.temporary() else { return .No }
-                if app.looks.put(temp, name, bytes) is .Some(path) { return .Text { text: path } }
+                if app.save_stage.look(temp, name, bytes) is .Some(path) { return .Text { text: path } }
                 return .No
             }
             if ask is .LookGone { return if clear_previews() { .Yes } else { .No } }
@@ -244,12 +245,12 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
 
 fn clear_previews() -> bool needs { PhoneSheets, std.sys.Fs, std.os.Libc } {
     let .Some(temp) = PhoneSheets.temporary() else { return false }
-    app.looks.clear(temp)
+    app.save_stage.looked(temp)
 }
 
 fn clear_temporary(startup: bool = false) needs { PhoneSheets, std.sys.Fs, std.os.Libc } {
     if PhoneSheets.temporary() is .Some(temp) {
-        let _ = app.looks.clear(temp)
+        let _ = app.save_stage.looked(temp)
         // The active save owns its folder until stop_sheet or the serial
         // worker has finished. Only launch may sweep a previous process.
         if startup { let _ = app.save_stage.clear(temp) }
@@ -264,10 +265,10 @@ fn clear_temporary(startup: bool = false) needs { PhoneSheets, std.sys.Fs, std.o
 }
 
 fn start_phone(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, resume: Option<app.places.Mount> = .None) -> u64 needs { std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
-    provide { objc.Runtime, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } { started(begun, previous, wake, resume) }
+    provide { objc.Runtime, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, ui_shell.notice.Sys, libtailcat.Interfaces, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.listed.Kit, ui_shell.wait.Dispatch, objc.BlockSys } { started(begun, previous, wake, resume) }
 }
 /// Since 0.0.27 a function gives out a layer over the system's calls only if it was handed those.
-fn started(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, resume: Option<app.places.Mount>) -> u64 needs { objc.Runtime, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+fn started(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, resume: Option<app.places.Mount>) -> u64 needs { objc.Runtime, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, ui_shell.notice.Sys, libtailcat.Interfaces, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.listed.Kit, ui_shell.wait.Dispatch, objc.BlockSys, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
     let h = opened(begun, previous, wake, resume)
     if h != 0 {
         let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
@@ -281,9 +282,11 @@ fn started(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, resume:
     h
 }
 /// The way to other devices, where there is none yet.
-fn begin_road(mut k: Kept) needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Threads, std.os.Libc } {
+fn begin_road(mut k: Kept) needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, ui_shell.notice.Sys, libtailcat.Interfaces, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Threads, std.os.Libc } {
     if k.scripted || !k.way.is_empty() { return }
     let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")
+    // iOS tells of another network; the road alone reads it, and it stays until the app ends.
+    o.changes = ui_shell.notice.hears(ui_shell.notice.NETWORK)
     app.with_iroh(mut o, k.identity)
     provide { AskApple } {
         match move (try open_road(move o)) {
@@ -294,7 +297,7 @@ fn begin_road(mut k: Kept) needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.
 }
 /// Once this person has a use for it (`app.system.wants_network`), and then for as long as the app runs: iOS asks for the local network the moment it is
 /// opened. Tried once, and once more at each return to the front if that failed: a phone that cannot open it now says so where a device is looked for.
-fn network_due(h: u64, again: bool = false) needs { std.sys.Threads, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.os.Libc } {
+fn network_due(h: u64, again: bool = false) needs { std.sys.Threads, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, ui_shell.notice.Sys, libtailcat.Interfaces, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.os.Libc } {
     if h == 0 { return }
     let (at, wanted) = std.hot.with_box_mut<Phone, (u64, bool)>(h, |mut d: Phone| -> (u64, bool) { (d.kept, app.system.wants_network(d.front.s)) })
     if !wanted { return }
@@ -396,7 +399,7 @@ pub fn phone_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still
     provide { std.Unsafe, ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         let flags = provide { PhoneBar, LiveActions, LiveSheets } { event_drawing(h, kind, mods, a, b, now, still, text) }
         if kind != END { provide { WatchKit } { watch_out(h, kind == ui.ios.EV_EXTERNAL && is_watch(a)) } }
-        if kind != END { provide { std.sys.Threads.Live, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces } { network_due(h, kind == ui.ios.EV_EXTERNAL && a == FOREGROUND) } }
+        if kind != END { provide { std.sys.Threads.Live, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, ui_shell.notice.Sys, libtailcat.Interfaces } { network_due(h, kind == ui.ios.EV_EXTERNAL && a == FOREGROUND) } }
         phone_display(h, false)
         flags
     }
@@ -478,7 +481,6 @@ pub fn phone_edges<M>(mut scene: ui.Scene<M>, mut edge: ui.Insets, data: [u8]) -
     let .Some(e) = ui.ios.Edges.decode(data) else { return false }
     let next = e.combined()
     if next == edge { return false }
-    ui.ios.cancel(mut scene)
     edge = next
     true
 }
@@ -516,13 +518,6 @@ fn row_held(mut d: Phone, at: Contact, now: u64) {
 }
 
 fn phone_input(mut d: Phone, ev: ui.engine.HostEvent, text: [u8]) {
-    // Insets or a resize moved the row, but hit testing still sees the
-    // preceding frame. Keep keyboard and VoiceOver events on their normal path.
-    if d.front.sized && (ev.kind == ui.engine.EV_DOWN || ev.kind == ui.engine.EV_UP) {
-        ui.ios.cancel(mut d.view.window)
-        d.hold = RowHold {}
-        return
-    }
     // VoiceOver need not touch the screen. Anchor the menu on the current
     // row and ignore actions delivered after the row or page disappeared.
     if ev.kind == ui.engine.EV_A11Y_ACTION && ev.mods == ui.engine.A11Y_ACT_SHOW_MENU {
@@ -538,13 +533,18 @@ fn phone_input(mut d: Phone, ev: ui.engine.HostEvent, text: [u8]) {
             d.front.s.position_menu(ev.a.to_f32() / 16.0 - d.front.edge.left, ev.b.to_f32() / 16.0 - d.front.edge.top)
         }
         d.hold = RowHold {}
-        if row_available(d.front, true) && d.view.window.pick(.Control, ev.a.to_f32() / 16.0, ev.b.to_f32() / 16.0) is .Some(hit) {
+        d.press = Press.of(d.view.window, ev)
+        if !d.front.sized && row_available(d.front, true) && d.view.window.pick(.Control, ev.a.to_f32() / 16.0, ev.b.to_f32() / 16.0) is .Some(hit) {
             d.hold.begin(true, ev.a, ev.b, ev.t_ns, hit.target.owner.key, hit.target.owner.gen)
         }
     } else if ev.kind != ui.engine.EV_TICK && ev.kind != ui.engine.EV_UP { d.hold.cancel() }
     if ev.kind != ui.engine.EV_UP || !d.hold.up() {
-        ui.ios.route_text_with(mut d.view.window, mut d.front, ev, text, picture_of, heard)
+        let told = if ev.kind == ui.engine.EV_UP && d.press is .Some(p) { p.let_go(d.view.window, ev) } else { ev }
+        ui.ios.route_text_with(mut d.view.window, mut d.front, told, text, picture_of, heard)
+        // Pressed as VoiceOver presses it: the finger's own press is over with it.
+        if told.kind != ev.kind { ui.ios.cancel(mut d.view.window) }
     }
+    if ev.kind == ui.engine.EV_UP || ev.kind == ui.engine.EV_BLUR || ev.kind == ui.engine.EV_RESIZE || ev.kind == ui.engine.EV_SCROLL { d.press = .None }
     if ev.kind == ui.engine.EV_TICK && d.hold.pending.is_some() {
         if d.hold.due(row_available(d.front, true), ev.t_ns) is .Some(at) { row_held(mut d, at, ev.t_ns) }
     }
