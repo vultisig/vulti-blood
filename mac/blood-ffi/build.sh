@@ -31,7 +31,7 @@ while [ $# -gt 0 ]; do case $1 in
     *) echo "build: what is $1?" >&2; exit 2 ;;
 esac; done
 # The compiler is release/pins'; VB_BLOOD=<version> for a trial with another, which is said.
-"$here/../../scripts/compiler.sh" build
+"$root/scripts/compiler.sh" build
 files="blob/blob blob/cryp xchacha/xchacha
     vaults/vaults vaults/text vaults/tables vaults/cryp vaults/base32"
 mkdir -p "$out"; out=$(cd "$out" && pwd)
