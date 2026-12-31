@@ -59,10 +59,15 @@ xcrun devicectl device install app --device $WATCH $APP
 xcrun devicectl device process launch --device $WATCH org.vulti.blood.watch
 ```
 
-If the iPhone app is built after W4, give its `ios/lab/project.sh` these, and the watch app goes inside it as in the released app:
+The iPhone app with the watch app inside, as the released one: after W5 (it registers the watch, whose profile this build needs too), in the same shell, from a
+checkout that has `scripts/test-now/iphone.sh`. `W` and `BLOOD_SRC` are said for that script alone: it uses the name `W` for its own folder.
 
 ```sh
 export VULTI_WATCH=$V VB_WATCH_ARCHS=arm64_32 VB_WATCH_FLOOR=10.4
+W=$HOME/vulti-test-now BLOOD_SRC=$BLOOD sh scripts/test-now/iphone.sh DEVICE        # "inside" has to name Watch/VultiWatch.app
+# after the iPhone's two devicectl lines, the watch gets the app from inside the one just installed (in place of W6; PHONE_APP: the "app" line's path)
+xcrun devicectl device install app --device $WATCH $PHONE_APP/Watch/VultiWatch.app
+xcrun devicectl device process launch --device $WATCH org.vulti.blood.watch
 ```
 
 ## Check first
@@ -81,7 +86,7 @@ export VULTI_WATCH=$V VB_WATCH_ARCHS=arm64_32 VB_WATCH_FLOOR=10.4
 ## Known not to work, or not known
 
 - Without the iPhone app of this tree, under `org.vulti.blood`, the watch app shows its first screen and nothing more. The iPhone app now on the owner's phone has no watch part.
-  Replacing it waits for the owner's word (iOS queue 42). Until then W6 shows checks 1 and 10 alone. W0 to W6 install nothing on the phone.
+  It may be replaced (decision 89, under decision 82's conditions). Until it is, W6 shows checks 1 and 10 alone. W0 to W6 install nothing on the phone.
 - W3's one-line change is needed: the compiler hands `arm64` to Apple's linker for this target too. Found by reading; the targets session has it.
 - The Blood core has never been linked by Apple's linker for `arm64_32`, nor run on a watch. If W2 says that `timespec` is not two 32-bit words, stop: clocks and waits would be wrong.
 - A processor fault in the core ends the app with no message of ours.
