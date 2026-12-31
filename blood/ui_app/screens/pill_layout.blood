@@ -19,7 +19,7 @@ fn phone_pills(ios: bool, column: f32, files: bool, shared: bool) -> PhonePills 
     let second = room < lead + trailing
     let first = room - if second { 6.0 } else { trailing }
     let each = std.f32.floor((first - side - 6.0) / 3.0)
-    let below = !files && !shared && each < mode
+    let below = !files && !shared && second && column < 288.0 - 40.0
     PhonePills {
         side, mode, two: second, below
         each: if below { std.f32.floor(first / 3.0) } else { std.num.max(if room < 210.0 { room / 5.0 } else { mode }, each) }

@@ -78,6 +78,7 @@ fn bar_button(s: App, mut v: ui.View<Msg>, key: str, name: str, sign: str, ink: 
 fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui.View<Msg>| -> (), trailing: f32 = 0.0, body: |mut ui.View<Msg>| -> ()) {
     let sheet = s.sheet_page().is_some()
     let settings = s.path.len() == 1 && s.path[0] == .Settings
+    let (below, long) = (s.narrow() && !sheet && !settings, false)
     v.col("over", ui.Box { style: arrival(mut v, !c.page_glass), w: .Fill, h: .Fill }) { mut v =>
         if sheet { v.describe_dialog(); v.describe_name(title) }
         // In a sheet the bar is macOS's, 48 with the line under it.
@@ -92,14 +93,21 @@ fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui
                 reserve = std.num.max(reserve, s.bar_left() + 124.0 + edit_width(s, mut v))
             }
             let short = app.look.fit(mut v, title, app.look.font(pt, if sheet { ui.FACE_BOLD } else { ui.FACE_SEMIBOLD }), std.num.max(s.page_wide() - reserve, 14.0))
-            app.look.say(mut v, "name", short, pt, if sheet { ui.FACE_BOLD } else { ui.FACE_SEMIBOLD }, if sheet { sheet_ink(s, c) } else { bar_ink(s, c) })
-            v.describe_heading()
-            if settings && s.words.os == .Android && short != title { v.describe_name(title) }
+            long = short != title
+            // Where the bar has no room for the title it begins the page.
+            if !(below && short != title) {
+                app.look.say(mut v, "name", short, pt, if sheet { ui.FACE_BOLD } else { ui.FACE_SEMIBOLD }, if sheet { sheet_ink(s, c) } else { bar_ink(s, c) })
+                v.describe_heading()
+                if settings && s.words.os == .Android && short != title { v.describe_name(title) }
+            }
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             v.row("tools", ui.Box { w: .Hug, gap: action_gap(s, c.page_glass), align: .Center }) { mut v => tools(mut v) }
         }
         let side = s.side()
-        v.scroll(s.page_key(), ui.Box { style: arrival(mut v, c.page_glass), h: .Fill, gap: 10.0, pad: ui.Insets { left: side, top: 20.0, right: side, bottom: 20.0 } }) { mut v => body(mut v) }
+        v.scroll(s.page_key(), ui.Box { style: arrival(mut v, c.page_glass), h: .Fill, gap: 10.0, pad: ui.Insets { left: side, top: 20.0, right: side, bottom: 20.0 } }) { mut v =>
+            if below && long { v.text_box("title", title, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.TITLE, ui.FACE_SEMIBOLD), color: .Some(c.word) })); v.describe_heading() }
+            body(mut v)
+        }
         if sheet && s.path.len() == 1 && !settings {
             sheet_end(mut v, c) { mut v => app.look.button(mut v, "done", s.t("Done"), .Filled, true, c, .PageDone, "", 64.0) }
         }
@@ -142,39 +150,64 @@ fn word_count_row(s: App, mut v: ui.View<Msg>, label: str, c: app.look.Ink, move
 fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: str, hidden: bool, c: app.look.Ink, mask: str = "••••••••••", glyph: str = "") {
     let touch = s.detail_touch()
     let gap: f32 = if touch > 0.0 { 4.0 } else { 10.0 }
+    let under = s.narrow()
+    // Two signs of a finger's width leave no room for a password beside them: they stand under it.
+    let apart = under && hidden && s.room(2.0 * (std.num.max(touch, 20.0) + gap)) < 90.0
     v.row(key, ui.Box { min_h: VALUE_ROW, gap, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: if touch > 0.0 { 0.0 } else { 0.5 } } }) { mut v =>
         let masked = hidden && s.reveal != key
         let focus = hidden && !masked && key == "password" && s.seen.is_some()
-        if !focus { detail_label(mut v,"label",label,touch,c) }
+        if !focus && !under { detail_label(mut v,"label",label,touch,c) }
         if !glyph.is_empty() { app.look.symbol(mut v, "glyph", glyph, 15.0, c.primary) }
         let face = if hidden { ui.FACE_MONO } else { ui.FACE_REGULAR }
         // Reserve both phone targets before splitting the remaining width
         // between the label and value. Include the gap after the label.
         let buttons: f32 = if hidden { 2.0 } else { 1.0 }
-        let room = if focus { if touch > 0.0 { s.room(buttons * (touch + gap)) } else { std.num.max(32.0,s.column()-76.0) } } else if touch > 0.0 { s.room(buttons * (touch + gap) + gap) * 0.6 } else { s.column() - 230.0 }
+        let room = if under { s.room(if apart { 0.0 } else { buttons } * (std.num.max(touch, 20.0) + gap) + if glyph.is_empty() { 0.0 } else { 26.0 }) } else if focus { if touch > 0.0 { s.room(buttons * (touch + gap)) } else { std.num.max(32.0,s.column()-76.0) } } else if touch > 0.0 { s.room(buttons * (touch + gap) + gap) * 0.6 } else { s.column() - 230.0 }
         // A compact mask leaves enough space for the complete password label.
-        if touch > 0.0 && masked && key == "password" && mask == "••••" {
+        if !under && touch > 0.0 && masked && key == "password" && mask == "••••" {
             room = std.num.min(room,60.0)
         }
-        // A revealed one is not made here at all: a short text lies in the value itself, and what a move leaves on the stack no wipe finds.
-        let text = if hidden { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, face), room) }
-        // A revealed one is drawn by the toolkit out of its store, and wiped after the frame.
-        if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: if focus { app.look.font(PASSWORD_PT, ui.FACE_MONO) } else { ui.Font.sized(app.look.BODY, face) }, style: v.style(ui.Style { color: .Some(if focus { c.word } else { c.dim }), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: !focus }, true) } }
-        else if touch > 0.0 && masked {
-            v.text_box("value", text, .Fixed { pt: room }, .Hug, v.style(ui.Style { font: app.look.font_at(app.look.BODY, face, .Right), color: .Some(c.dim) }))
-        } else { app.look.say(mut v, "value", text, app.look.BODY, face, c.dim) }
-        std.text.zeroize(mut text)
-        if hidden { app.look.eye(mut v, s.t(if masked { "Reveal" } else { "Hide" }), !masked, c, .Reveal { key: key.clone() }, touch) }
-        let done = s.copied == "$id/$key"
-        app.look.copy(mut v, s.words.with("Copy {0}", [if s.words.language == "de" { label.clone() } else { list_model.text.key(label) }]), done, c, .Copy { id: id.clone(), key: key.clone() }, touch)
+        if under {
+            // Its name over the value, and the value in as many lines as it needs.
+            v.col("both", ui.Box { w: .Fill, gap: 2.0, pad: ui.Insets.xy(0.0, 8.0) }) { mut v =>
+                app.look.say(mut v, "label", label, app.look.SMALL, ui.FACE_REGULAR, c.dim)
+                if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: if focus { app.look.font(PASSWORD_PT, ui.FACE_MONO) } else { ui.Font.sized(app.look.BODY, face) }, style: v.style(ui.Style { color: .Some(c.word), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64 }, true) } }
+                else { app.look.wrap(mut v, "value", if hidden { mask } else { value }, app.look.BODY, c.word) }
+            }
+        } else {
+            // A revealed one is not made here at all: a short text lies in the value itself, and what a move leaves on the stack no wipe finds.
+            let text = if hidden { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, face), room) }
+            // A revealed one is drawn by the toolkit out of its store, and wiped after the frame.
+            if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: if focus { app.look.font(PASSWORD_PT, ui.FACE_MONO) } else { ui.Font.sized(app.look.BODY, face) }, style: v.style(ui.Style { color: .Some(if focus { c.word } else { c.dim }), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: !focus }, true) } }
+            else if touch > 0.0 && masked {
+                v.text_box("value", text, .Fixed { pt: room }, .Hug, v.style(ui.Style { font: app.look.font_at(app.look.BODY, face, .Right), color: .Some(c.dim) }))
+            } else { app.look.say(mut v, "value", text, app.look.BODY, face, c.dim) }
+            std.text.zeroize(mut text)
+        }
+        if !apart { copy_signs(s, mut v, id, key, label, hidden, c, touch) }
     }
+    if apart { v.row("$key-signs", ui.Box { gap, justify: .End }) { mut v => copy_signs(s, mut v, id, key, label, hidden, c, touch) } }
     if s.unfit == key { v.col("unfit-$key", ui.Box {}) { mut v => app.look.wrap(mut v, "why", s.t(UNFIT), app.look.SMALL, c.error) } }
+}
+
+fn copy_signs(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, hidden: bool, c: app.look.Ink, touch: f32) {
+    let masked = s.reveal != key
+    if hidden { app.look.eye(mut v, s.t(if masked { "Reveal" } else { "Hide" }), !masked, c, .Reveal { key: key.clone() }, touch) }
+    let done = s.copied == "$id/$key"
+    app.look.copy(mut v, s.words.with("Copy {0}", [if s.words.language == "de" { label.clone() } else { list_model.text.key(label) }]), done, c, .Copy { id: id.clone(), key: key.clone() }, touch)
 }
 
 /// A note of any length in a box of its own.
 fn note_text(mut v: ui.View<Msg>, text: str, c: app.look.Ink) { v.col("n", ui.Box { pad: ui.Insets.xy(0.0, 10.0) }) { mut v => app.look.wrap(mut v, "t", text, app.look.BODY, c.word) } }
 
 fn plain_row(mut v: ui.View<Msg>, key: str, label: str, value: str, c: app.look.Ink) {
+    if v.vp().w < NARROW {
+        v.col(key, ui.Box { min_h: PLAIN_ROW, gap: 2.0, justify: .Center, pad: ui.Insets.xy(0.0, 8.0) }) { mut v =>
+            app.look.wrap(mut v, "label", label, if value.is_empty() { app.look.BODY } else { app.look.SMALL }, if value.is_empty() { c.word } else { c.dim })
+            if !value.is_empty() { app.look.wrap(mut v, "value", value, app.look.BODY, c.word) }
+        }
+        return
+    }
     v.row(key, ui.Box { min_h: PLAIN_ROW, gap: 10.0, align: .Center }) { mut v =>
         app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.word)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })

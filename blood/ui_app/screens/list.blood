@@ -603,13 +603,27 @@ fn decoy_section(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     let id = s.open.contents.entries[i].id
     let on = s.is_decoy(id)
     titled(mut v, "decoy", "", s.t("The decoy vault opens when any other vault name is typed."), c) { mut v =>
-        switch_row(s, mut v, "on", s.t("Show in decoy"), "", on, !s.decoy_fixed(i), c, .Decoy { id: id.clone(), on: !on })
+        switch_row(s, mut v, "on", s.t("Show in decoy"), "", on, !s.decoy_fixed(i), c, .Decoy { id: id.clone(), on: !on }, true)
     }
 }
 
 fn App.is_decoy(s: App, id: str) -> bool { if s.open.contents.decoy is .Some(d) { d.shown.contains(id) } else { false } }
 
 /// `row`: its place among the vault's entries, which is no line of the list. `e`: where it stands in its box, which whoever draws the box knows.
+/// What a narrow row has for its two lines: all but its insets, its arrow, and the signs and tags that it has.
+fn App.entry_room(s: App, mut v: ui.View<Msg>, row: u64, recent: bool) -> f32 {
+    let e = s.open.contents.entries[row]
+    let font = app.look.font(app.look.SMALL, ui.FACE_SEMIBOLD)
+    let room = s.list_column() - 2.0 * s.list_pad() - 26.0
+    if recent { room -= 18.0 }
+    if e.item.is_some() || e.file.is_some() { room -= 32.0 }
+    if e.retired_at != 0 && e.item.is_none() { room -= v.measure_text(s.retired_tag(e.retired_at), font) + 22.0 }
+    if s.has_passkey(row) { room -= 30.0 }
+    if s.is_shared(e.id) && e.item.is_none() { room -= v.measure_text(s.t("shared"), font) + 22.0 }
+    if s.is_decoy(e.id) { room -= v.measure_text(s.t("decoy"), font) + 22.0 }
+    std.num.max(room, 60.0)
+}
+
 fn draw_entry_row(s: App, mut v: ui.View<Msg>, i: u64, of_list: bool, row: u64, recent: bool, c: app.look.Ink, edge: Edge) {
     if row >= s.open.contents.entries.len() { return }
     let e = s.open.contents.entries[row]
@@ -625,7 +639,7 @@ fn draw_entry_row(s: App, mut v: ui.View<Msg>, i: u64, of_list: bool, row: u64, 
         let item = e.item.is_some()
         if e.item is .Some(it) { v.row("sign", ui.Box { w: .Fixed { pt: 24.0 }, align: .Center, justify: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 2.0, bottom: 0.0 } }) { mut v => app.look.symbol(mut v, "s", item_symbol(it.kind), app.look.BODY, c.dim) } }
         else if e.file.is_some() { v.row("sign", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 0.0, right: 2.0, bottom: 0.0 } }) { mut v => app.look.symbol(mut v, "s", "doc", app.look.BODY, c.dim) } }
-        two_lines(mut v, one, two, s.list_column() - 200.0, c, recent)
+        two_lines(mut v, one, two, if s.narrow() { s.entry_room(mut v, row, recent) } else { s.list_column() - 200.0 }, c, recent)
         v.spacer("rest", .Fill, .Fixed { pt: 1.0 })
         if e.retired_at != 0 && !item { tag(s, mut v, "retired", s.retired_tag(e.retired_at), "", c.soft); v.decorative() }
         // `Image` with the system's own margin at its left.

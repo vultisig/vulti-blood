@@ -175,7 +175,8 @@ fn App.answers_stand(s: App, yes: str, no: str) -> bool {
 fn App.banner_height(s: App, line: str, yes: str = "", no: str = "") -> f32 {
     // About 6.9 points a character at 13: two lines on a narrow window, three on the smallest.
     let across = std.num.max(s.list_column() - 50.0, 120.0)
-    let lines = (line.len().to_f32() * 6.9 / across).to_u64() + 1
+    // A short line loses more of itself to a word that goes to the next.
+    let lines = (line.len().to_f32() * 6.9 / if s.narrow() { across - 40.0 } else { across }).to_u64() + 1
     lines.to_f32() * 16.0 + 64.0 + if s.answers_stand(yes, no) { 34.0 } else { 0.0 }
 }
 

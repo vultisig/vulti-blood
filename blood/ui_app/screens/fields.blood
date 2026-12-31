@@ -226,7 +226,11 @@ fn pop_up(s: App, mut v: ui.View<Msg>, key: str, label: str, shown: str, c: app.
     let icon = if glyph.is_empty() { 0.0f32 } else { app.look.sign_box(glyph, 13.0, 0u8).0 + gap }
     let touch = s.detail_touch()
     let font = app.look.font(app.look.BODY, ui.FACE_REGULAR)
-    let (title, fitted, box) = if touch > 0.0 {
+    // Its name over it, and all of the row for what is picked.
+    let under = s.narrow()
+    let (title, fitted, box) = if under {
+        ("", app.look.fit(mut v, shown, font, std.num.max(1.0, s.room(36.0) - icon)), ui.Box { h: .Fixed { pt: std.num.max(touch, 36.0) } })
+    } else if touch > 0.0 {
         // The phone's one button covers just this row. Reserve the arrow,
         // three gaps and its inset before fitting either visible caption.
         let room = std.num.max(1.0, s.room(60.0) - icon)
@@ -247,13 +251,20 @@ fn pop_up(s: App, mut v: ui.View<Msg>, key: str, label: str, shown: str, c: app.
         for (k, action) in move keys { v.on_key(k, ui.Mods {}, move action) }
         v.describe_role(.PopUpButton); v.describe_name("$label, $shown")
         v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, gap, align: .Center, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 4.0, bottom: 0.0 } }) { mut v =>
-            if touch > 0.0 {
+            if touch > 0.0 && !under {
                 row_name(mut v, title, c)
                 v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             }
             if !glyph.is_empty() { app.look.symbol(mut v, "glyph", glyph, 13.0, c.primary) }
-            app.look.say(mut v, "t", fitted, app.look.BODY, ui.FACE_REGULAR, if phone { c.primary } else { c.word })
-            v.decorative()
+            let ink = if phone { c.primary } else { c.word }
+            if under {
+                v.col("both", ui.Box { w: .Fill }) { mut v =>
+                    app.look.say(mut v, "name", app.look.fit(mut v, label, app.look.font(app.look.SMALL, ui.FACE_REGULAR), std.num.max(1.0, s.room(36.0) - icon)), app.look.SMALL, ui.FACE_REGULAR, c.dim)
+                    v.decorative()
+                    app.look.say(mut v, "t", fitted, app.look.BODY, ui.FACE_REGULAR, ink)
+                    v.decorative()
+                }
+            } else { app.look.say(mut v, "t", fitted, app.look.BODY, ui.FACE_REGULAR, ink); v.decorative() }
             v.row("round", ui.Box { style: v.style(ui.Style { corners: .Circle, bg: .Some(if phone { clear } else { c.track }) }), w: .Fixed { pt: 20.0 }, h: .Fixed { pt: 20.0 }, align: .Center, justify: .Center }) { mut v =>
                 app.look.symbol_as(mut v, "s", "chevron.up.chevron.down", if phone { 11.0 } else { 10.0 }, 3u8, if phone { c.primary } else { c.word })
             }

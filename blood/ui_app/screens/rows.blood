@@ -33,8 +33,30 @@ fn press_apart(mut v: ui.View<Msg>, key: str, said: str, h: f32, gap: f32, c: ap
     }
 }
 
+/// The same in a narrow window, higher where its words need more lines.
+@inline
+fn press_grown(mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> ()) {
+    v.stack(key, ui.Box { min_h: h }) { mut v =>
+        app.look.press(mut v, "do", said, app.look.row_ground(c), move msg)
+        v.row("face", ui.Box { min_h: h, align: .Center, pad: ui.Insets.xy(0.0, 6.0) }) { mut v => body(mut v) }
+    }
+}
+/// A label, what it stands at under it, and an arrow.
+fn link_grown(mut v: ui.View<Msg>, key: str, label: str, value: str, sign: str, ink: ui.Color, h: f32, c: app.look.Ink, move msg: Msg) {
+    press_grown(mut v, key, if value.is_empty() { label.clone() } else { "$label, $value" }, h, c, move msg) { mut v =>
+        if !sign.is_empty() { app.look.row_sign(mut v, sign, app.look.BODY, c.primary) }
+        v.col("words", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
+            app.look.wrap(mut v, "label", label, app.look.BODY, ink)
+            v.decorative()
+            if !value.is_empty() { app.look.wrap(mut v, "value", value, app.look.SMALL, c.dim); v.decorative() }
+        }
+        app.look.go(mut v, c, 6.0)
+    }
+}
+
 /// `NavigationLink`: a label, a value at the end and a chevron.
 fn link_row(s: App, mut v: ui.View<Msg>, key: str, label: str, value: str, ink: ui.Color, c: app.look.Ink, move msg: Msg, sign: str = "") {
+    if s.narrow() { link_grown(mut v, key, label, value, sign, ink, std.num.max(36.0, s.detail_touch()), c, move msg); return }
     press_apart(mut v, key, if value.is_empty() { label.clone() } else { "$label, $value" }, std.num.max(36.0, s.detail_touch()), if sign.is_empty() { 10.0 } else { 0.0 }, c, move msg) { mut v =>
         if !sign.is_empty() { app.look.row_sign(mut v, sign, app.look.BODY, ink) }
         let font = app.look.font(app.look.BODY, ui.FACE_REGULAR)
@@ -92,6 +114,14 @@ fn login_row(s: App, mut v: ui.View<Msg>, i: u64, line: str, c: app.look.Ink, h:
 /// A word or two in gold that does something, with a symbol before it (`Label`, `.vultiLink`).
 fn do_row(s: App, mut v: ui.View<Msg>, key: str, sign: str, label: str, size: f32, c: app.look.Ink, move msg: Msg) {
     let h: f32 = if size < app.look.BODY { 13.0 } else { 36.0 }
+    if s.narrow() {
+        press_grown(mut v, key, label, std.num.max(h, s.detail_touch()), c, move msg) { mut v =>
+            if !sign.is_empty() { app.look.row_sign(mut v, sign, size, c.primary) }
+            app.look.wrap(mut v, "t", label, size, c.primary)
+            v.decorative()
+        }
+        return
+    }
     press_apart(mut v, key, label, std.num.max(h, s.detail_touch()), 0.0, c, move msg) { mut v =>
         if !sign.is_empty() { app.look.row_sign(mut v, sign, size, c.primary) }
         let short = app.look.fit(mut v, label, app.look.font(size, ui.FACE_REGULAR), s.room(30.0))

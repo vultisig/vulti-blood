@@ -798,11 +798,11 @@ const PILLS_HELP: f32 = 51.5
 const HEALTH: f32 = if app.this_os.OS == .Ios { 52.0 } else { 36.0 }
 const GAP: f32 = 10.0
 
-pub fn App.column(s: App) -> f32 { std.num.max(std.num.min(COLUMN, s.page_wide() - 2.0 * ASIDE), 80.0) }
+pub fn App.column(s: App) -> f32 { std.num.max(std.num.min(COLUMN, s.page_wide() - 2.0 * s.aside()), 80.0) }
 pub fn App.side(s: App) -> f32 { std.num.max((s.page_wide() - s.column()) / 2.0, 0.0) }
 
 /// The same of the list and what is over it: by the window, for it is drawn behind such a sheet too, and stays as it was.
-pub fn App.list_column(s: App) -> f32 { std.num.max(std.num.min(COLUMN, s.w - 2.0 * ASIDE), 80.0) }
+pub fn App.list_column(s: App) -> f32 { std.num.max(std.num.min(COLUMN, s.w - 2.0 * s.aside()), 80.0) }
 pub fn App.list_side(s: App) -> f32 { std.num.max((s.w - s.list_column()) / 2.0, 0.0) }
 
 /// Settings and what is reached from it stand in a sheet over the list, 470 wide: how high it is. None: a page of the window.
@@ -823,6 +823,12 @@ fn App.sheet_page(s: App) -> Option<f32> {
 /// The room of the page that is shown.
 pub fn App.page_wide(s: App) -> f32 { if s.sheet_page().is_some() { std.num.min(470.0, s.w) } else { s.w } }
 pub fn App.page_high(s: App) -> f32 { if s.sheet_page() is .Some(h) { std.num.min(h, s.h - 16.0) } else { s.h } }
+
+/// Narrower than any phone is: a phone whose text is set larger (its host makes the window smaller by as much), or a sliver of a split screen.
+/// What stands beside one another in a row then stands under one another, so that no word is lost.
+pub fn App.narrow(s: App) -> bool { s.w < NARROW }
+pub const NARROW: f32 = 320.0
+fn App.aside(s: App) -> f32 { if s.narrow() { 8.0 } else { ASIDE } }
 
 /// Where the bar begins, clear of the window's own three buttons, whose centres are at 26, 49 and 72.
 fn App.bar_left(s: App) -> f32 { if s.words.os == .Android { 6.0 } else if s.words.os == .Ios { 4.0 } else if s.w < 400.0 { 84.0 } else { 96.0 } }

@@ -68,12 +68,13 @@ fn App.share_high(s: App) -> f32 { std.num.max(s.page_high() - 52.0 - 36.0 - 4.0
 // ------------------------------------------------------------- the rows
 
 /// A switch with a line under its label. Off for good (`on: false` in `live`), it says so and is no button.
-fn switch_row(s: App, mut v: ui.View<Msg>, key: str, one: str, two: str, on: bool, live: bool, c: app.look.Ink, move msg: Msg) {
+fn switch_row(s: App, mut v: ui.View<Msg>, key: str, one: str, two: str, on: bool, live: bool, c: app.look.Ink, move msg: Msg, grows: bool = false) {
     if two.is_empty() {
-        v.stack(key, ui.Box { h: .Fixed { pt: SWITCH_ROW } }) { mut v =>
+        let grow = grows && s.narrow()
+        v.stack(key, if grow { ui.Box { min_h: SWITCH_ROW } } else { ui.Box { h: .Fixed { pt: SWITCH_ROW } } }) { mut v =>
             if !live { v.describe(ui.DISABLED, "") }
             // Virtualized share rows have precomputed heights.
-            toggle(s, mut v, "t", one, on, if live { move msg } else { .Tick }, live, true)
+            toggle(s, mut v, "t", one, on, if live { move msg } else { .Tick }, live, !grow)
         }
         return
     }
