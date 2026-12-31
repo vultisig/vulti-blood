@@ -383,9 +383,10 @@ pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {
 }
 
 /// A key in memory and nobody asked: for tests and Linux ALONE. `yes`: what the user check says.
+/// `mute`: as a real key that refuses, its identity signs nothing.
 /// `strict`: as real keys (core/device_keys.blood), none works but under a check, a job's own or the open vault's.
 /// `holds`: with a vault open it answers nothing until that is locked, and then no more: a Lock always comes while Get's store is being made (onlooker.py).
-pub struct Soft { strict: bool = false, holds: bool = false, mine: bool = false, kept: bool = false, key: quick.SoftwareDeviceKey, public: Vec<u8>, identity: Vec<u8>, ec: Vec<u8>, seed: Vec<u8>, yes: bool, ssh: Vec<(Vec<u8>, Vec<u8>)> = [], ssh_made: u64 = 0 }
+pub struct Soft { strict: bool = false, mute: bool = false, holds: bool = false, mine: bool = false, kept: bool = false, key: quick.SoftwareDeviceKey, public: Vec<u8>, identity: Vec<u8>, ec: Vec<u8>, seed: Vec<u8>, yes: bool, ssh: Vec<(Vec<u8>, Vec<u8>)> = [], ssh_made: u64 = 0 }
 
 /// From 32 bytes of each: the quick key, the identity's P-256 key and its ML-DSA seed.
 fn Soft.may(s: Soft) -> bool { !s.strict || s.mine || s.kept }
@@ -412,6 +413,7 @@ fn Soft.shared_with(s: Soft, peer: [u8]) -> Vec<u8> {
 }
 
 fn Soft.signed(s: Soft, message: [u8]) -> Vec<u8> {
+    if s.mute { return [] }
     let b: [u8; 96] = [0; 96]
     let n = provide { pairing.Software(s.ec, []) } { pairing.Identity.sign(message, mut b) }
     if n <= 0 { [] } else { b[0..n.to_u64()].to_vec() }

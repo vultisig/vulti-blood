@@ -99,8 +99,14 @@ fn callers(at: std.os.Fd, most: u64, mut kept: Vec<std.os.Fd>, wait: u64) needs 
     }
 }
 
+/// The app's own judge, and it trusts nobody: that relay is never asked for its certificate. In the iPhone's workspace the default refuses every relay before the dial.
+layer Judge: libtailcat.Trust {
+    fn who() -> libtailcat.Who { .App }
+    fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
+}
+
 test "after a sleep the relay is dialled anew at once: the old connection says nothing, and is believed for minutes" {
-    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, nearby.Nobody } {
+    provide { std.sys.Host, std.sys.Threads.Live, Judge, road.second.None, nearby.Nobody } {
         match move try std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {}) {
             .Err(_) => assert false,
             .Ok(at) => {
@@ -231,6 +237,105 @@ test "hurry while a dial is under way: once that ends in nothing the device is d
                 r.close()
                 assert first
                 assert ends == 2
+            }
+        }
+    }
+}
+
+/// The caller's rounds for so long, all with the same word; how many dials ended in nothing meanwhile.
+fn asks(r: Road, hurry: bool, dial: [(u8, str)], wait: u64) -> u64 needs { std.sys.Clock } {
+    let n = 0u64
+    let end = ms() + wait
+    while ms() < end {
+        r.auto(false, true, 1, hurry, dial)
+        n += r.notes().filter({ n => n.starts_with("dial, iroh: no answer") }).len()
+        std.sys.Clock.sleep(std.time.nanos(10_000_000))
+    }
+    n
+}
+
+test "for as long as somebody waits a device that gives no answer is dialled again after 2, 3 and 3 s; another who asks is not held up by that; and nobody waits any more: no more" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Lame, nearby.Nobody } {
+        match move try Road.open(Options { name: "Test", local: false, tailcat: false, iroh: true }) {
+            .Err(_) => assert false,
+            .Ok(r) => {
+                let tell = [(2u8, "vnMadeUp")]
+                // The first round and what became of it.
+                let round = asks(r, false, tell, 2500)
+                // Each takes half a second to fail: at 0.5, 3, 6.5 and 10 s.
+                let one = asks(r, true, tell, 1000)
+                let two = asks(r, true, tell, 2500)
+                let three = asks(r, true, tell, 3500)
+                let four = asks(r, true, tell, 3500)
+                let none = asks(r, true, tell, 2300)
+                let over = asks(r, false, tell, 2000)
+                let anew = asks(r, true, tell, 1000)
+                let known = asks(r, false, tell, 1000)
+                r.close()
+                assert round == 1
+                assert one == 1
+                assert two == 1
+                assert three == 1
+                assert four == 1
+                assert none == 0
+                assert over == 0
+                assert anew == 1
+                assert known == 0
+            }
+        }
+    }
+}
+
+test "a session that ends while its device is dialled anew leaves that dial alone, and no second one begins beside it" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Lame, nearby.Nobody } {
+        match move try Road.open(Options { name: "Test", local: false, tailcat: false, iroh: true }) {
+            .Err(_) => assert false,
+            .Ok(r) => {
+                r.auto(false, true, 1, false, [(2u8, "vnMadeUp")])
+                for _ in 0..300u64 { if r.tried(2) == "trying" { break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                let (before, after_) = r.all.with_mutex({ mut s => {
+                    let x = session(900, "auto-old", false, ms())
+                    x.auto = true
+                    x.device = 2
+                    s.sessions.push(x)
+                    let was = s.auto.dials[0].busy
+                    parted(mut s, s.sessions.len() - 1, ms())
+                    let _ = try s.sessions.remove(s.sessions.len() - 1)
+                    (was, s.auto.dials[0].busy)
+                } })
+                r.close()
+                assert before
+                assert after_
+            }
+        }
+    }
+}
+
+test "somebody who asks has the hosts of this network looked at again, at once" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, Town } {
+        match move try std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {}) {
+            .Err(_) => assert false,
+            .Ok(at) => {
+                let _ = try std.sys.Net.set_nonblocking(at, true)
+                let port = std.sys.Net.local_port(at) catch { _ => 0 }
+                let r = Road.open(Options { name: "Test", tailcat: false }) catch { _ => { assert false; return } }
+                r.auto(false, true, 1, false, [])
+                named(r, port, true)
+                let sid = ""
+                for _ in 0..300u64 { if r.met() is .Some(m) { sid = m.0; break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                // The guest is done with it, for half a minute.
+                r.done(sid, .Some(30))
+                r.keep([])
+                let early = false
+                for _ in 0..50u64 { if r.met() is .Some(_) { early = true }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                r.auto(false, true, 1, true, [])
+                let again = false
+                for _ in 0..50u64 { if r.met() is .Some(_) { again = true; break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                r.close()
+                std.sys.Net.close_quiet(move at)
+                assert !sid.is_empty()
+                assert !early
+                assert again
             }
         }
     }

@@ -481,20 +481,23 @@ pub fn App.linked_to(s: App, id: u8) -> bool {
     false
 }
 
-/// Ends the link with that device if nothing has come by it for some seconds. False: something has.
-pub fn App.end_silent(mut s: App, id: u8) -> bool {
-    let gone = s.end_if_silent(id)
-    s.each_link() { mut s => if s.end_if_silent(id) { gone = true } }
+fn Flow.is_silent(f: Flow, id: u8, since: u64) -> bool { f.turn == .Linked && f.peer == id && f.heard.at != 0 && f.heard.at <= since }
+/// There is a link with that device, and nothing has come by it after `since`.
+pub fn App.has_silent(s: App, id: u8, since: u64) -> bool { s.flow.is_silent(id, since) || s.sharing.links.any({ l => l.is_silent(id, since) }) }
+/// Ends it. False: something has come, or there is none.
+pub fn App.end_silent(mut s: App, id: u8, since: u64) -> bool {
+    let gone = s.end_if_silent(id, since)
+    s.each_link() { mut s => if s.end_if_silent(id, since) { gone = true } }
     if gone { s.version_up() }
     gone
 }
-fn App.end_if_silent(mut s: App, id: u8) -> bool {
-    if s.flow.turn != .Linked || s.flow.peer != id || s.flow.heard.at == 0 || s.now < s.flow.heard.at + SILENT { return false }
+fn App.end_if_silent(mut s: App, id: u8, since: u64) -> bool {
+    if !s.flow.is_silent(id, since) { return false }
     s.flow.end()
     true
 }
 /// Two that connect to each other at once are through with it sooner.
-const SILENT: u64 = 5
+pub const SILENT: u64 = 5
 
 /// `f` with each of the other links in `flow`'s place. One that ended goes; the first takes the place of a `flow` that did.
 fn App.each_link(mut s: App, f: |mut App| -> ()) {

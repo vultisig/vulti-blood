@@ -1,6 +1,6 @@
-// The Mac's program: the display stays on while two devices are paired by a code. It is linked with no_driver.c, as what ships.
+// The Mac's program: the display stays on while two devices are paired by a code. Nothing calls it by a symbol (blood/ui_shell/app.blood
+// asks for the class by its name), so each program names its object: app.sh for both of its own, mac/ext/one/build.sh.
 #import <Foundation/Foundation.h>
-#import "no_driver.c"
 
 @interface VBAwake : NSObject
 @end

@@ -44,8 +44,8 @@ pub fn Shown.current(c: Shown, now: u64) -> Option<(str, Option<u64>)> {
 /// Where a half sent with `back` stands (`BackState`).
 @derive(Eq) pub enum Back { Asking, Given { code: str, left: u64, next: str, period: u64 }, Declined, Ended }
 
-/// `waiting`: who has not shown it or set it aside. `back`: a code field waits for it here, no longer than `BACK_WAIT`.
-struct Sent { id: str, message: Vec<u8>, at: u64, waiting: Vec<u8>, any_ack: bool, back: bool = false }
+/// `answered`: one device has. `waiting`: who has not shown it or set it aside. `back`: a code field waits for it here, no longer than `BACK_WAIT`.
+struct Sent { id: str, message: Vec<u8>, at: u64, waiting: Vec<u8>, any_ack: bool, back: bool = false, answered: bool = false }
 fn Sent.on(x: Sent, now: u64) -> bool { now < x.at + (if x.back { BACK_WAIT } else { KEEP_FOR }) }
 struct Seen { id: str, at: u64, shown: bool, host: str, username: str }
 struct Both { id: str, totp: vault.entry.Totp, at: u64, value: Option<Shown> = .None }
@@ -253,6 +253,14 @@ pub fn Model.waiting(m: Model, to: u8, now: u64) -> Vec<Vec<u8>> {
     for x in m.made { if now < x.at + BACK_FOR { all.push(x.message.clone()) } }
     all
 }
+/// When the last of them went out that a person still waits for: a half that none of the devices has answered yet, whichever else has not heard of it, for as
+/// long as the code is waited for; or an answer given here. 0: with none.
+pub fn Model.asked_at(m: Model, now: u64) -> u64 {
+    let at: u64 = 0
+    for x in m.sent { if now < x.at + BACK_WAIT && !x.answered && !m.wanted.any({ w => w.id == x.id && (w.declined || w.came.is_some()) }) && !m.both.any({ b => b.id == x.id && b.value.is_some() }) { at = std.num.max(at, x.at) } }
+    for x in m.made { if now < x.at + BACK_FOR { at = std.num.max(at, x.at) } }
+    at
+}
 /// Whether a device should be looked for because of it: a half that nobody has answered, or an answer that is still good.
 pub fn Model.has_waiting(m: Model, now: u64) -> bool {
     for x in m.sent { if x.on(now) { return true } }
@@ -375,6 +383,7 @@ fn Model.acked(mut m: Model, x: app.link.In) {
     let d = if x.has("device") { app.beside.number(x, "device") } else { 0 }
     for p in mut m.sent {
         if p.id != id { continue }
+        p.answered = true
         if d == 0 || p.any_ack { p.waiting = [] } else { p.waiting.retain { k => k.to_u64() != d } }
         if p.waiting.is_empty() { p.message.zeroize(); p.at = 0; p.id = "" }
     }
