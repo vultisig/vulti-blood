@@ -1081,3 +1081,13 @@ want to be entertained."
 - What it does is the coordinator's choice, and the owner may change it: a small sky that builds up while it is watched.
 - It says nothing about the vault: the same with one vault, two, a decoy, and whatever waits.
 - The cost (memory, processor, battery) is measured and told to the owner.
+
+## 93. The name of who sent a waiting login may be stored in the vault (2026-12-31)
+
+Asked whether the field "held_from" (the sender's name, beside a member's save that waits for the owner's review, decision
+72) may be added to the vault's own slot, the owner: "yes, add the "who sent it" field".
+
+- That one field, as on vulti-wip/held-saves, inside what is encrypted already. No other format, derivation or key handling
+  changes with it.
+- Shown before the answer: 26.6 to 26.9 opened and wrote such a vault in six mixed runs; nothing became unreadable, and an
+  older version that writes the slot loses the name alone.
