@@ -176,5 +176,17 @@
   "the picture no longer opens this vault's backups: make a new key": "La tua immagine non apre più i backup di questa cassaforte: crea una nuova chiave",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0} non è più in Download, quindi Vulti non funziona più in {1}. Rimettila, poi ricarica Vulti in quella pagina.",
   "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} non è più in Download. Scegli qui il tuo browser per rimetterla.",
+  "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} password salvata su questo Mac non è ancora sincronizzata. Apri Vulti sugli altri tuoi dispositivi per sincronizzarla.",
+    "other": "{0} password salvate su questo Mac non sono ancora sincronizzate. Apri Vulti sugli altri tuoi dispositivi per sincronizzarle."
+  },
+  "{0} passwords saved on this computer haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} password salvata su questo computer non è ancora sincronizzata. Apri Vulti sugli altri tuoi dispositivi per sincronizzarla.",
+    "other": "{0} password salvate su questo computer non sono ancora sincronizzate. Apri Vulti sugli altri tuoi dispositivi per sincronizzarle."
+  },
+  "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} password salvata su questo telefono non è ancora sincronizzata. Apri Vulti sugli altri tuoi dispositivi per sincronizzarla.",
+    "other": "{0} password salvate su questo telefono non sono ancora sincronizzate. Apri Vulti sugli altri tuoi dispositivi per sincronizzarle."
+  },
   "{0}'s saves waiting for review ({1})": "Salvato da {0}, in attesa di verifica ({1})"
 }

@@ -176,5 +176,14 @@
   "the picture no longer opens this vault's backups: make a new key": "画像ではこの保管庫のバックアップを開けなくなりました。新しいキーを作成してください",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0}が「ダウンロード」にないため、{1}でVultiが停止しました。元に戻してから、そのページでVultiを再読み込みしてください。",
   "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0}は「ダウンロード」にもうありません。ここでブラウザを選ぶと元に戻せます。",
+  "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "other": "このMacに保存した{0}件のパスワードが、まだ同期されていません。同期するには、ほかのデバイスでVultiを開いてください。"
+  },
+  "{0} passwords saved on this computer haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "other": "このコンピュータに保存した{0}件のパスワードが、まだ同期されていません。同期するには、ほかのデバイスでVultiを開いてください。"
+  },
+  "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "other": "このスマートフォンに保存した{0}件のパスワードが、まだ同期されていません。同期するには、ほかのデバイスでVultiを開いてください。"
+  },
   "{0}'s saves waiting for review ({1})": "{0}の保存、確認待ち（{1}）"
 }

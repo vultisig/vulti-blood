@@ -992,7 +992,7 @@ test "the other device locks while this one is still opening: it opens all the s
         std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("over.$sid", []))
         for _ in 0..3 { t.b.turn(t.wire) }
         assert t.b.kind() == "unlocked" && t.b.w.s.open.there() && t.b.w.s.error.is_empty() && !t.b.w.s.flow.on() && !t.b.w.s.linked_to(1)
-        assert t.b.seen().contains("Not linked") && !t.b.seen().contains("Connection lost")
+        assert t.b.seen().contains("AXButton Show code") && !t.b.seen().contains("Connection lost")
         t.end()
     } catch { e => why(e) } }
 }

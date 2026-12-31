@@ -75,7 +75,7 @@ pub fn App.count_unsynced(mut s: App) needs { app.device.Disk, app.host.Host } {
     }
     if s.sharing.reminded == .Some((n, oldest)) { return }
     s.sharing.reminded = .Some((n, oldest))
-    let body = s.words.count(n, "{0} passwords saved on this Mac haven't synced yet. Open Vulti near your other devices to sync them.", [])
+    let body = s.words.count(n, "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.", [])
     let _ = app.host.Host.now(.Remind { oldest: if n > 0 { .Some(oldest.to_i64()) } else { .None }, now: s.now.to_i64(), body })
 }
 

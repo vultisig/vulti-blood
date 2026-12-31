@@ -176,5 +176,20 @@
   "the picture no longer opens this vault's backups: make a new key": "Twój obrazek nie otwiera już kopii zapasowych tego sejfu: utwórz nowy klucz",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "Folderu {0} nie ma już w Pobranych, więc Vulti przestało działać w {1}. Przywróć go, a potem odśwież Vulti na tamtej stronie.",
   "{0} is no longer in Downloads. Choose your browser here to put it back.": "Folderu {0} nie ma już w Pobranych. Wybierz tutaj przeglądarkę, aby go przywrócić.",
+  "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} hasło zapisane na tym Macu nie zostało jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "few": "{0} hasła zapisane na tym Macu nie zostały jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "many": "{0} haseł zapisanych na tym Macu nie zostało jeszcze zsynchronizowanych. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować."
+  },
+  "{0} passwords saved on this computer haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} hasło zapisane na tym komputerze nie zostało jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "few": "{0} hasła zapisane na tym komputerze nie zostały jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "many": "{0} haseł zapisanych na tym komputerze nie zostało jeszcze zsynchronizowanych. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować."
+  },
+  "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} hasło zapisane na tym telefonie nie zostało jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "few": "{0} hasła zapisane na tym telefonie nie zostały jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "many": "{0} haseł zapisanych na tym telefonie nie zostało jeszcze zsynchronizowanych. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować."
+  },
   "{0}'s saves waiting for review ({1})": "Zapisane przez {0}, czeka na sprawdzenie ({1})"
 }
