@@ -412,6 +412,13 @@ session.
 installed. The next one is build 4424; its commit comes here when its gate is through. No iPhone build from main
 until then: main's `workspace.sh` does not parse in macOS's shell.
 
+**47. THE WATCH'S COMPILER CHANGED (2026-12-31 08:00 UTC): 826127a61 (`vulti/targets-watch`), in place of 58cbbf01
+and 7db3d8119.** The ones before read `struct timespec` as 16 bytes; your W2 found 8. With them every wall-clock
+read on a real watch is wrong, and codes go by the clock. If W5a (entry 46) is already running, let it end: as a
+question of linking its answer holds. But nothing built with an earlier compiler goes on a watch: build the compiler
+(W3) and the core (W4) again from 826127a61 before W5. When a watch is there, look first that its codes are the
+phone's. The mend has run under emulation only, not on a watch.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
