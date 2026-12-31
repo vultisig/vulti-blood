@@ -8,18 +8,29 @@ namespace app.system
 const SETUPS: [Setup; 4] = [Setup.Claude, Setup.Codex, Setup.Other, Setup.Remote]
 
 /// What the page keeps. `helper`: where this copy of the app has its vulti-mcp, the one the app accepts.
-pub struct AgentSetup { which: Setup = .Claude, helper: str = "" }
+/// `passing`: this copy lies where it is gone when the app ends, so no agent can keep its helper's path.
+pub struct AgentSetup { which: Setup = .Claude, helper: str = "", passing: bool = false }
+
+/// Of the AppImage alone, which is there for tests: so in English everywhere.
+const PASSING: str = "An agent needs the installed app (.deb or .rpm). This is an AppImage: its files are gone when it ends."
 
 const COPIED: str = "agent/prompt"
 
 fn Setup.name(k: Setup) -> str { match k { .Claude => "Claude Code", .Codex => "Codex", .Other => "Other", .Remote => "Grok bot / remote" } }
 fn download(arch: str) -> str { "https://github.com/vultisig/vulti/releases/latest/download/vulti-agent-linux-$arch.tar.gz" }
 
+/// Whether the helper is a Windows program. Its text is that of the released app there (AgentMcpLocal.kt 258 to 285): other quotes, for its shells do not
+/// all know the Unix ones, a terminal of any kind, and a browser that need not be Chrome.
+fn windows(helper: str) -> bool { helper.ends_with("\\vulti-mcp.exe") }
+
+/// As JSON has it, and TOML too.
+fn quoted(t: str) -> str { let b = std.bytes.Bytes.new(); std.json.push_str(mut b, t); b.into_str_lossy() }
+
 /// How the agent starts Vulti's MCP server.
 fn Setup.snippet(k: Setup, helper: str) -> str {
     match k {
-        .Claude => "claude mcp add --scope user vulti -- ${if helper.contains(" ") { "'$helper'" } else { helper.clone() }}"
-        .Codex => "[mcp_servers.vulti]\ncommand = \"$helper\""
+        .Claude => "claude mcp add --scope user vulti -- ${if helper.contains(" ") { if windows(helper) { "\"$helper\"" } else { "'$helper'" } } else { helper.clone() }}"
+        .Codex => "[mcp_servers.vulti]\ncommand = ${quoted(helper)}"
         .Other | .Remote => {
             let b = std.bytes.Bytes.new()
             b.push_str("{\"mcpServers\":{\"vulti\":{")
@@ -43,22 +54,34 @@ pub fn Setup.prompt(k: Setup, helper: str) -> str {
         ]
         return std.text.join(all, "")
     }
-    let install = match k { .Claude => "Run this in Terminal: ", .Codex => "Add this to ~/.codex/config.toml:\n", _ => "Add this local (stdio) MCP server to your MCP settings:\n" }
+    let install = match k { .Claude => if windows(helper) { "Run this in a terminal: " } else { "Run this in Terminal: " }, .Codex => "Add this to ~/.codex/config.toml:\n", _ => "Add this local (stdio) MCP server to your MCP settings:\n" }
     let all: Vec<str> = [
         "Install Vulti's MCP server, then change my weak and reused passwords.\n\n1. Install it (once). $install${k.snippet(helper)}\nIf the vulti tools do not show up until you restart, tell me and I will restart you.\n\n"
-        "2. Use my Chrome with the Vulti extension in it (Claude in Chrome, or a browser MCP server that attaches to my Chrome, such as Chrome DevTools MCP). A new browser profile has no Vulti extension.\n\n"
+        "2. Use my ${if windows(helper) { "browser" } else { "Chrome" }} with the Vulti extension in it (Claude in Chrome, or a browser MCP server that attaches to my Chrome${if windows(helper) { ", Edge or Brave" } else { "" }}, such as Chrome DevTools MCP). A new browser profile has no Vulti extension.\n\n"
         "3. Vulti is unlocked. Use the vulti tools to change my weak and reused passwords. Vulti asks me which logins you may change."
     ]
     std.text.join(all, "")
 }
+
+/// The vulti-mcp of the copy whose resources are `inside`: in a Mac's bundle beside the program, and on Linux in PREFIX/bin where they are in
+/// PREFIX/share/NAME. On Windows, "C:/…" or "//server/…", in the program's own folder. An agent starts it by this path: no folder of it is one that a shell looks in. Elsewhere its bare name.
+pub fn helper_of(inside: str) -> str {
+    if inside.ends_with("/Resources") { return "${inside[0..inside.len() - 10]}/MacOS/vulti-mcp" }
+    if inside.len() > 2 && (inside.byte(1) == ':' && inside.byte(2) == '/' || inside.starts_with("//")) { return "${inside.replace("/", "\\")}\\vulti-mcp.exe" }
+    let above = std.path.parent(inside) ?? ""
+    if above.ends_with("/share") { "${above[0..above.len() - 6]}/bin/vulti-mcp" } else { "vulti-mcp" }
+}
+
+/// Whether `inside` is in an AppImage: its runtime mounts it, or unpacks it where there is no FUSE, for as long as the app runs.
+pub fn passes(inside: str) -> bool { inside.contains("/.mount_") || inside.contains("/appimage_extracted_") }
 
 /// Once, when the page is on: the bundle this app runs from.
 fn setup_turn(mut s: app.App) needs { app.host.Host } {
     if !s.system.setup.helper.is_empty() || !s.path.contains(.Health) { return }
     let t = app.host.Host.now(.Tongue).text()
     let inside = t[0..t.find("\n") ?? t.len()]
-    // Outside a bundle there is none: its bare name.
-    s.system.setup.helper = if inside.ends_with("/Resources") { "${inside[0..inside.len() - 10]}/MacOS/vulti-mcp" } else { "vulti-mcp" }
+    s.system.setup.helper = helper_of(inside)
+    s.system.setup.passing = passes(inside)
     s.version += 1
 }
 
@@ -69,7 +92,7 @@ fn choose_setup(mut s: app.App, k: Setup) {
     if s.copied == COPIED { s.copied = "" }
 }
 fn copy_prompt(mut s: app.App, mut c: ui.Cmds<app.Msg>) {
-    if s.system.setup.helper.is_empty() { return }
+    if s.system.setup.helper.is_empty() || (s.system.setup.passing && s.system.setup.which != .Remote) { return }
     s.todo.push(.CopyPlain { text: s.system.setup.which.prompt(s.system.setup.helper) })
     s.copied = COPIED
     s.copies += 1
@@ -101,6 +124,7 @@ pub fn draw_setup(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             }
         }
         app.row_rule(mut v, "r1", c)
+        if s.system.setup.passing && !far { app.look.hint(mut v, "passing", PASSING, c); return }
         step(mut v, "one", "1", s.t(if far { "Copy this to the bot (Grok bot, Muse, Dot, or any bot on its own server). It installs Vulti's agent from the latest release, joins, then changes them." } else { "Copy this to your agent. It installs Vulti's MCP server, then changes them." }), c)
         app.row_rule(mut v, "r2", c)
         v.col("prompt", ui.Box { gap: 8.0, align: .End, pad: ui.Insets.xy(0.0, 10.0) }) { mut v =>

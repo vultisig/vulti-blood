@@ -9,7 +9,7 @@ fun trn(n: Int, s: String) = s' > "$t/Trn.kt"
 java -cp "$cp" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -cp "$K/$(cd "$K"; ls kotlin-stdlib*.jar)" -d "$t/k" "$k" "$here/Reminders.kt" "$t/Trn.kt" 2>&1 | grep -E 'error' || true
 sed "${BREAK:-}" "$here/../../windows/ui_shell/c/system.c" > "$t/system.c"
 "$CC" --target=x86_64-pc-windows-msvc -O2 -fms-runtime-lib=dll -Wno-everything -I"$t" -c -o "$t/r.obj" "$here/reminder.c"
-"$CC" --target=x86_64-pc-windows-msvc -fms-runtime-lib=dll -fuse-ld=lld -Wl,/NODEFAULTLIB:libcmt "$t/r.obj" -o "$t/r.exe" -luser32 -lole32 -lshell32 -lshlwapi -lsecur32 -lwtsapi32 -luuid -ladvapi32 -lkernel32 -llegacy_stdio_definitions -lmsvcrt -lucrt -lvcruntime
+"$CC" --target=x86_64-pc-windows-msvc -fms-runtime-lib=dll -fuse-ld=lld -Wl,/NODEFAULTLIB:libcmt "$t/r.obj" -o "$t/r.exe" -luser32 -ldwmapi -lole32 -lshell32 -lshlwapi -lsecur32 -lwtsapi32 -luuid -ladvapi32 -lkernel32 -llegacy_stdio_definitions -lmsvcrt -lucrt -lvcruntime
 bad=0 all=0 shown=0; for z in Europe/Berlin America/New_York Asia/Tokyo Australia/Sydney Asia/Kolkata UTC; do
     java -cp "$t/k:$cp" com.vulti.desktop.core.RemindersKt $z 7 "$n" 2>/dev/null > "$t/want"
     cut -d' ' -f1-3 "$t/want" > "$t/in"; WINEPREFIX=$W/wineui2 WENV="TZ=$z" "$W/wine.sh" "$t/r.exe" < "$t/in" 2>/dev/null | tr -d '\r' > "$t/got"
