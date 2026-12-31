@@ -177,6 +177,36 @@ test "a package that waits for Get goes with an unlock: Get after it finds what 
     } catch { e => why(e) } }
 }
 
+test "a locked device brings its own save and a member's for the same site and user: the vault's own is read first, and is not shared by the other" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        // Two saves are made there; the copies of them, with another password, are a member's that it carries.
+        let put: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k) } {
+            let copies: Vec<app.inbox.Carried> = []
+            for site in ["oak.example", "fir.example"] {
+                let _ = app.inbox.add(app.core_tests.login(site, "ada", "Test-1!a member's", "", T0)?, app.device.Keys.public(), t.b.now)?
+                let c = app.inbox.carried()[0].clone()
+                app.inbox.drop([c.name.clone()])
+                c.member = "a1a1"
+                c.id = ""
+                copies.push(c)
+            }
+            for c in copies { assert app.inbox.keep_copy(c, "Eve's phone", app.device.Keys.public(), [], t.b.now) == .Kept }
+            let _ = app.inbox.add(login("oak.example", "ada")?, app.device.Keys.public(), t.b.now)?
+        } }
+        assert put is .Ok(_) && waiting(t.b) == 3
+        t.meet("Mac A", "Phone B")
+        t.pass(12)
+        assert waiting(t.b) == 0 && there(t.a, "oak.example") && there(t.a, "fir.example")
+        // Nobody can say whose the carried ones are: a new one is for all members, and only that.
+        let ids: Vec<str> = []
+        for e in t.a.w.s.open.contents.entries { if e.host == "fir.example" { ids.push(e.id.clone()) }; if e.host == "oak.example" { assert e.password == SECRET } }
+        assert ids.len() == 1 && app.shares.state(t.a.w.s.open).ids == ids
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "two locked devices carry each other's saves and records; the one that unlocks first brings the vault both" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(3, true)?
@@ -211,6 +241,25 @@ test "two locked devices carry each other's saves and records; the one that unlo
     } catch { e => why(e) } }
 }
 
+test "a person waits for a code: the device with the higher number does not hold back, whichever side it is" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for who in ["nobody", "the host", "the guest"] {
+            let t = Three.new(2, true)?
+            let half = app.pieces_tests.code(1, "AAAA")
+            let ask = app.pieces.Who { me: 1, others: [2] }
+            if who == "the host" { assert t.a.w.s.items.split.post("id-1", "elm.example", "ada", half, t.a.now, true, false, [], ask, t.a.now) }
+            if who == "the guest" { assert t.b.w.s.items.split.post("id-1", "elm.example", "ada", app.pieces_tests.code(2, "AAAA"), t.b.now, true, false, [], app.pieces.Who { me: 2, others: [1] }, t.b.now) }
+            t.meet("Mac A", "Phone B")
+            // No second passes.
+            t.rounds(8)
+            assert steps(t.b) == (if who == "nobody" { "on the way " } else { "kept " })
+            t.pass(4)
+            assert steps(t.b) == "kept "
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
 test "two open devices are linked, once, by whoever comes first, and a change reaches the other" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(2, false)?
@@ -225,6 +274,65 @@ test "two open devices are linked, once, by whoever comes first, and a change re
         t.pass(9)
         assert t.a.w.s.sharing.links.is_empty() && t.b.w.s.sharing.links.is_empty() && steps(t.b) == "" && t.a.w.s.flow.on()
         t.end()
+    } catch { e => why(e) } }
+}
+
+test "a link that ended on one side without a word: the other lets it go for the new one, but not one that something comes by" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for wait in [1u64, 7] {
+            let t = Three.new(2, false)?
+            t.meet("Phone B", "Mac A")
+            t.pass(6)
+            assert t.a.w.s.linked_to(2) && t.b.w.s.linked_to(1)
+            // The last word came by it just now; then the cable is pulled.
+            change(mut t.a, "elm.example", T0 + 10)
+            t.pass(1)
+            let was = t.b.w.s.flow.ch.sid.clone()
+            t.a.w.s.flow.end()
+            t.pass(wait)
+            t.meet("Phone B", "Mac A")
+            t.rounds(8)
+            assert t.b.w.s.linked_to(1) && t.b.w.s.sharing.links.is_empty()
+            assert (t.b.w.s.flow.ch.sid != was) == (wait == 7)
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
+/// The keys of a device that is locked: all is there, and the identity signs nothing. A simulator's and a test's own always sign.
+layer Mute(soft: std.sync.Shared<std.sync.Mutex<app.device.Soft>>): app.device.Keys {
+    fn person(_reason: str) -> bool { false }
+    fn ecdh(_peer: [u8], mut _out: [u8]) -> bool { false }
+    fn identity() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.identity() } }
+    fn public() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.public() } }
+    fn identity_key() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.identity_key() } }
+    fn sign(_message: [u8]) -> Vec<u8> { [] }
+    fn seed() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.seed() } }
+    fn enclave() -> bool { true }
+    fn ssh_make() -> Vec<u8> { [] }
+    fn ssh_sign(_blob: [u8], _message: [u8]) -> Vec<u8> { [] }
+    fn ssh_drop(_blob: [u8]) -> bool { false }
+}
+
+/// What a guest and then a host say that cannot sign, "" for an answer.
+fn unsigned(a: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, b: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) -> (str, str) needs { key_shares.Vc } fails { app.call.Fault } {
+    let any = app.pair.allowed(.None)
+    let (half, qr) = provide { app.device.Guarded(a) } { app.pair.initiator(app.auto.SYNC)? }
+    let guest = provide { Mute(b) } { try { let (h, _) = app.pair.responder(qr, any)?; app.call.end(h); "" } catch { app.call.Fault { why, .. } => why.clone() } }
+    let (h, response) = provide { app.device.Guarded(b) } { app.pair.responder(qr, any)? }
+    app.call.end(h)
+    let host = provide { Mute(a) } { try { let (h, _) = app.pair.answered(half, response, any)?; app.call.end(h); "" } catch { app.call.Fault { why, .. } => why.clone() } }
+    app.call.end(half)
+    (guest, host)
+}
+
+test "a device whose key does not sign gives no answer without its end, which the other could only call malformed: guest and host" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, true)?
+        let (guest, host) = unsigned(t.a.k, t.b.k) catch { e => (e.why.clone(), "") }
+        t.end()
+        assert guest == "This device's key did not sign"
+        assert host == "This device's key did not sign"
     } catch { e => why(e) } }
 }
 

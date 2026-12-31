@@ -66,6 +66,8 @@ pub struct Run {
     file_bytes: u64 = 0
     ch: app.link.Channel = app.link.Channel {}
     host: bool = false
+    /// The host said `"now":1`: a person waits there for what this session carries.
+    urgent: bool = false
     step: Step = .Offer
     role: Role = .None
     until: u64 = 0
@@ -509,16 +511,20 @@ fn begin(s: app.App, sid: str, host: bool, dialled: u8) -> Run needs { app.devic
     r.step = if host { .Hello } else { .Offer }
     // Closed before its first word: a code is on the screen there (AutoSync.swift 2104).
     r.again = if host { .None } else { .Some(5) }
-    if host { try { offer(mut r)? } catch { app.call.Fault { .. } => over(mut r) } }
+    if host { try { offer(mut r, waited_for(s))? } catch { app.call.Fault { .. } => over(mut r) } }
     r
 }
 
-fn offer(mut r: Run) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+/// A person waits on something that a session carries: a half of a code, its answer, a code on the screen (`CodePieces.hasWaiting`).
+fn waited_for(s: app.App) -> bool { s.items.split.has_waiting(s.now) || s.items.scans.message(s.now) is .Some(_) }
+
+fn offer(mut r: Run, now: bool) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let (half, qr) = app.pair.initiator(SYNC)?
     r.half = half
     r.sid = std.enc.hex_str(app.pair.offer_of(qr)?.sid)
     let m = app.link.message("offer")
     m.text("qr", qr)
+    if now { m.num("now", 1) }
     r.ch.send_open(move m)?
 }
 
@@ -578,6 +584,7 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             let (half, response) = app.pair.responder(qr, if owner { app.pair.allowed(.Some(theirs)) } else { others(o) })?
             r.half = half
             r.pin = x.pin.clone()
+            r.urgent = app.beside.number(m, "now") == 1
             let h = app.link.message("hello")
             h.text("sid", std.enc.hex_str(x.sid))
             h.bytes("response", response)
@@ -606,9 +613,9 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             }
             if r.peer == 0 { as_member(mut s, mut r)?; return }
             if r.peer == 0 || has_session(s, r.peer) { over(mut r); return }
-            // Both may connect to each other at once: the one with the lower number does, the other only if that did not come.
+            // Both may connect to each other at once: the one with the lower number does, the other only if that did not come. Not while a person waits, here or there.
             r.step = .Yield
-            r.until = if o.me > r.peer { s.now + YIELD } else { s.now }
+            r.until = if o.me > r.peer && !r.urgent && !waited_for(s) { s.now + YIELD } else { s.now }
         }
         .SyncHello => if m.t() == "code_piece" { asker(mut s, mut r, m)? }
             else if m.t() == "scan_ask" || m.t() == "scan_ask_end" {
@@ -680,7 +687,8 @@ fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
     r.peer = id
     app.addresses.heard(mut s, id, m)?
     if its_open {
-        if s.linked_to(id) { over(mut r); return }
+        // It has no link with this device any more, or it would not say this: ours is one whose cable was pulled, if nothing has come by it either.
+        if s.linked_to(id) && !s.end_silent(id) { over(mut r); return }
         link(mut s, mut r)
         r.step = .Over
         return
@@ -976,7 +984,8 @@ fn taken(mut s: app.App, mut r: Run) -> bool needs { app.device.Disk, app.device
     if r.wait != 0 { return false }
     if move std.mem.replace(mut r.taking, .None) is .Some(t) {
         let x = move t
-        let looked: Result<bool, app.call.Fault> = try x.step(s)
+        // The vault's own that came with them are in the log already: they are read first.
+        let looked: Result<bool, app.call.Fault> = try { (x.saves.is_empty() || app.share.ready(mut s)?) && x.step(s)? }
         match looked {
             .Err(e) => { x.end(); fail e.clone() }
             .Ok(false) => { r.taking = .Some(move x); return false }
