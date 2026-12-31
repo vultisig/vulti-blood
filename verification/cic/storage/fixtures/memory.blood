@@ -2,6 +2,7 @@ namespace app.device
 
 pub service Disk {
     fn names(folder: str) -> Vec<str>;
+    fn checked_names(folder: str) -> Option<Vec<str>>;
     fn read(name: str) -> Option<Vec<u8>>;
     fn checked_read(name: str) -> Option<Option<Vec<u8>>>;
     fn checked_remove(name: str) -> Option<bool>;
@@ -58,6 +59,15 @@ pub layer Memory(t: std.sync.Shared<std.sync.Mutex<Trace>>): Disk {
             if r.first != 0 { ns.push("1") }
             if r.second != 0 { ns.push("2") }
             ns
+        })
+    }
+    // The app's disk has it since c2df6465. This disk can always be listed.
+    fn checked_names(folder: str) -> Option<Vec<str>> {
+        std.sync.Shared.with_mutex<Trace,Option<Vec<str>>>(t, |mut r: Trace| -> Option<Vec<str>> {
+            let ns: Vec<str> = []
+            if r.first != 0 { ns.push("1") }
+            if r.second != 0 { ns.push("2") }
+            .Some(ns)
         })
     }
     fn read(name: str) -> Option<Vec<u8>> {

@@ -137,7 +137,8 @@ elif group=='read':
         pre='wire <= 2147483647 && declared <= 4294967295',ref='rust_')
 elif group=='init':
     sequence(swift,'private func prepare() throws {', 'guard !fm.fileExists(atPath: slotsURL.path) else { return }','let tmp = dir.appendingPathComponent(', 'try fm.createDirectory(at: tmp,', 'for _ in 0..<Int.random(in: 5...11) { try writeDecoy(in: tmp) }', 'try fm.moveItem(at: tmp, to: slotsURL)', 'func writeDecoy(in folder:', 'let d = decoyVaultSlot()', 'try d.blob.write(to: folder.appendingPathComponent(d.tag), options: .atomic)')
-    sequence(app,'fn prepare()', 'let present = app.device.Disk.names("slots").len()', 'if present >= 5 { return }','for _ in present..5 + (n[0] % 7).to_u64() { filler()? }', 'fn filler()', 'if !app.device.Disk.write("slots/$tag", blob) { fail unwritten() }','fn write_held(', 'prepare()?', 'if !round(new) { fail unwritten() }')
+    sequence(app,'fn prepare()', 'let present = (app.device.Disk.checked_names("slots") ?? { fail unread() }).len()', 'if present >= 5 { return }','for _ in present..5 + (n[0] % 7).to_u64() { filler()? }', 'fn filler()', 'if !app.device.Disk.write("slots/$tag", blob) { fail unwritten() }','fn write_held(', 'prepare()?', 'if !round(new) { fail unwritten() }')
+    # Since c2df6465 Blood refuses where the slots cannot be listed; `present` here is a count that was read.
     count=expression(app,'for _ in present..',' { filler()? }',[('n[0]','draw')])
     emit('target','draw: u8',count,'ret >= 5 && ret <= 11')
     valid='target >= 5 && target <= 11 && prefix <= target'
