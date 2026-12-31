@@ -2,7 +2,7 @@
 """One end of a link by iroh, ours or the released app's, driven by the same calls (reports/net/climb-iroh.md):
   ends.py serve WHO LIB RELAYS CA ADDRESS_FILE            takes whoever comes and does what it is asked, until it is killed
   ends.py dial WHO LIB RELAYS CA ADDRESS_FILE|- WHAT ...  prints a line of JSON for each value
-WHO: ours (libclimb.so, climb.blood) | rust (libvulti_net.so, ../app/released.sh: it goes direct where it can) | rustrelay (the same, by the relay alone). RELAYS: with commas. CA: a file, or "" for the system's.
+WHO: ours or before (libclimb.so, climb.blood) | rust (libvulti_net.so, ../app/released.sh: it goes direct where it can) | rustrelay (the same, by the relay alone). RELAYS: with commas. CA: a file, or "" for the system's.
 WHAT: links=N  a node made, linked, asked once and ended, N times: start, dial, first (ms)      asks=N,BYTES  asks on an open link, each answered with as many bytes
       down=N,BYTES  up=N,BYTES  in ms      steady=SECONDS  a stream down: MB/s and what it took      drop=N  links made and dropped by one node      wait=SECONDS  way  says whether it is direct"""
 import ctypes as C, json, os, resource, struct, sys, threading, time
@@ -107,7 +107,7 @@ def ms(t): return round((time.monotonic() - t) * 1000, 2)
 def ask(x, c, op, k, more=b""): return x.write(c, op + struct.pack(">Q", k) + more, 9 + len(more))
 def main():
     role, who, lib, relays, ca, file, *what = sys.argv[1:]
-    x = Ours(lib, relays, ca) if who == "ours" else Rust(lib, relays, ca, who == "rustrelay")
+    x = Ours(lib, relays, ca) if who in ("ours", "before") else Rust(lib, relays, ca, who == "rustrelay")
     if role == "serve":
         n = x.node(os.urandom(32)); a = x.address(n, 30); assert a; open(file + ".new", "w").write(a); os.rename(file + ".new", file); print("up", flush=True); serve(x, n)
     to = open(file).read().strip(); n = c = 0

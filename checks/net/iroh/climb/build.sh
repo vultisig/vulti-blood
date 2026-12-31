@@ -1,5 +1,5 @@
 #!/bin/sh
-# build.sh OUT      OUT/libclimb.so and climb.h, on the pinned compiler (BLOOD_SRC, BLOOD_STD_STORE as blood/ui_app/workspace.sh wants them)
+# build.sh OUT      OUT/libclimb.so and climb.h, on the pinned compiler (SYMBOLS=1: with its names, for perf; BLOOD_SRC, BLOOD_STD_STORE as blood/ui_app/workspace.sh wants them)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../../../.." && pwd); mkdir -p "$1"; o=$(cd "$1" && pwd); w=$o/ws
 rm -rf "${o:?}/ws"
@@ -10,4 +10,4 @@ if [ ! -d "$w/cbor" ] && ! grep -q cbor "$w/workspace.blood"; then
     for f in $(grep -rl 'name: "cbor"' --include=package.blood "$w/blood" "$w/checks"); do sed -i 's#name: "cbor", source: .Blood#name: "cbor"#' "$f"; done
     sed -i 's#members: \[#members: ["cbor", #' "$w/workspace.blood"
 fi
-cd "$w"; blood --db "$o/db" build climb --release --emit cdylib --emit-header "$o/climb.h" -o "$o/libclimb.so"
+cd "$w"; blood --db "$o/db" build climb --release --emit cdylib --emit-header "$o/climb.h" -o "$o/libclimb.so" ${SYMBOLS:+--symbols}
