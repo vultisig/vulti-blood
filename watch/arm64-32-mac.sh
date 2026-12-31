@@ -19,28 +19,13 @@ sdk)
     for v in 10.0 10.3 10.4 11.0; do xcrun --sdk watchos clang -target arm64_32-apple-watchos$v -Werror=unguarded-availability -c "$w/wait.c" -o "$w/wait.o" 2> "$w/wait.txt" && echo "= wait, floor $v: taken" || echo "= wait, floor $v: refused, $(grep -m1 -E 'error' "$w/wait.txt" | sed 's/.*error: //')"; done
     echo "== 2. Records that the system fills: size and places on arm64_32, and on arm64 beside them"
     # One at a time: a name that watchOS has not says "none" and loses no other.
-    cat > "$w/head.h" <<'C'
-#include <dirent.h>
-#include <dlfcn.h>
-#include <errno.h>
-#include <pthread.h>
-#include <setjmp.h>
-#include <signal.h>
-#include <stddef.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <time.h>
-#include <unistd.h>
-#include <sys/mman.h>
-#include <sys/random.h>
-#include <sys/resource.h>
-#include <sys/stat.h>
-#include <sys/sysctl.h>
-#include <sys/types.h>
-#include <sys/ucontext.h>
-#include <os/os_sync_wait_on_address.h>
-#define AT(t, f) offsetof(t, f)
-C
+    # The headers that this SDK has; one that it has not is said and left out (watchOS has no sys/random.h).
+    : > "$w/head.h"
+    for h in dirent.h dlfcn.h errno.h pthread.h setjmp.h signal.h stddef.h stdint.h stdio.h time.h unistd.h sys/mman.h sys/random.h sys/resource.h sys/stat.h sys/sysctl.h sys/types.h sys/ucontext.h os/os_sync_wait_on_address.h; do
+        echo "#include <$h>" > "$w/one.c"
+        if xcrun --sdk watchos clang -target $T -fsyntax-only "$w/one.c" > "$w/one.txt" 2>&1; then echo "#include <$h>" >> "$w/head.h"; else echo "= no header $h: $(grep -m1 error "$w/one.txt" | sed 's/.*error: //')"; fi
+    done
+    echo '#define AT(t, f) offsetof(t, f)' >> "$w/head.h"
     cat > "$w/ask" <<'C'
 void_p sizeof(void *)
 size_t sizeof(size_t)
@@ -92,7 +77,6 @@ mcontext.lr AT(__typeof__(*((ucontext_t *)0)->uc_mcontext), __ss.__lr)
 mcontext.sp AT(__typeof__(*((ucontext_t *)0)->uc_mcontext), __ss.__sp)
 mcontext.pc AT(__typeof__(*((ucontext_t *)0)->uc_mcontext), __ss.__pc)
 C
-    echo '#include "head.h"' > "$w/one.c"; xcrun --sdk watchos clang -target $T -fsyntax-only "$w/one.c" > "$w/one.txt" 2>&1 || { echo "= A HEADER IS NOT THERE, and nothing below can be asked:"; head -5 "$w/one.txt"; }
     for t in $T arm64-apple-watchos26.0; do
         printf '= %s:' "${t%%-*}"
         while read -r name what; do
@@ -101,25 +85,45 @@ C
         done < "$w/ask"; echo
     done
     echo "== 2b. How clang declares the system's functions for arm64_32 (compare with the compiler's own, compiler/llvm/ir/preamble.blood)"
-    cat > "$w/calls.c" <<'C'
-#include "head.h"
-extern jmp_buf jb;
-void *calls(void *p, size_t n, pthread_key_t k, uint64_t v, struct timespec *ts, int *sl, int *mib) {
-    void *m = mmap(p, n, PROT_READ, MAP_PRIVATE | MAP_ANON, -1, 0); size_t len = sizeof(int); pthread_attr_t a;
-    munmap(m, n); mprotect(m, n, PROT_NONE); madvise(m, n, MADV_FREE); getentropy(p, n); clock_gettime(CLOCK_MONOTONIC, ts); write(2, p, n);
-    pthread_key_create(&k, 0); pthread_setspecific(k, p); pthread_attr_init(&a); pthread_attr_setstacksize(&a, n); pthread_attr_setguardsize(&a, n);
-    if (__builtin_available(watchOS 10.4, *)) {
-        os_sync_wait_on_address(p, v, 4, OS_SYNC_WAIT_ON_ADDRESS_NONE); os_sync_wait_on_address_with_timeout(p, v, 4, OS_SYNC_WAIT_ON_ADDRESS_NONE, OS_CLOCK_MACH_ABSOLUTE_TIME, v);
-        os_sync_wake_by_address_any(p, 4, OS_SYNC_WAKE_BY_ADDRESS_NONE); os_sync_wake_by_address_all(p, 4, OS_SYNC_WAKE_BY_ADDRESS_NONE);
-    }
-    sysctlbyname("hw.ncpu", sl, &len, 0, 0); sysctl(mib, 2, sl, &len, 0, 0); dlopen("x", RTLD_NOW);
-    if (_setjmp(jb)) return (void *)dlerror();
-    if (n == 1) _longjmp(jb, 1);
-    return (char *)dlsym(RTLD_DEFAULT, "x") + sysconf(_SC_PAGESIZE) + (size_t)pthread_self();
-}
+    # Each by itself too. One that no header declares is said so: the compiler's own declaration then rests on nothing of Apple's.
+    cat > "$w/calls" <<'C'
+mmap p = mmap(p, n, PROT_READ, MAP_PRIVATE | MAP_ANON, -1, 0)
+munmap munmap(p, n)
+mprotect mprotect(p, n, PROT_NONE)
+madvise madvise(p, n, MADV_FREE)
+getentropy getentropy(p, n)
+clock_gettime clock_gettime(CLOCK_MONOTONIC, p)
+clock_gettime_nsec_np v = clock_gettime_nsec_np(CLOCK_MONOTONIC)
+write write(2, p, n)
+pthread_key_create pthread_key_create(p, 0)
+pthread_setspecific pthread_setspecific((pthread_key_t)v, p)
+pthread_self p = pthread_self()
+pthread_create pthread_create(p, 0, p, p)
+pthread_attr_init pthread_attr_init(p)
+pthread_attr_setstacksize pthread_attr_setstacksize(p, n)
+pthread_attr_setguardsize pthread_attr_setguardsize(p, n)
+os_sync_wait_on_address os_sync_wait_on_address(p, v, 4, OS_SYNC_WAIT_ON_ADDRESS_NONE)
+os_sync_wait_on_address_with_timeout os_sync_wait_on_address_with_timeout(p, v, 4, OS_SYNC_WAIT_ON_ADDRESS_NONE, OS_CLOCK_MACH_ABSOLUTE_TIME, v)
+os_sync_wake_by_address_any os_sync_wake_by_address_any(p, 4, OS_SYNC_WAKE_BY_ADDRESS_NONE)
+os_sync_wake_by_address_all os_sync_wake_by_address_all(p, 4, OS_SYNC_WAKE_BY_ADDRESS_NONE)
+sysctl sysctl(p, 2, p, p, 0, 0)
+sysctlbyname sysctlbyname("hw.ncpu", p, p, 0, 0)
+sysconf v = (uint64_t)sysconf(_SC_PAGESIZE)
+dlopen p = dlopen("x", RTLD_NOW)
+dlsym p = dlsym(RTLD_DEFAULT, "x")
+dlerror p = dlerror()
+_setjmp if (_setjmp(*(jmp_buf *)p)) v = 1
+_longjmp _longjmp(*(jmp_buf *)p, 1)
 C
-    xcrun --sdk watchos clang -target $T -w -O1 -S -emit-llvm "$w/calls.c" -o "$w/calls.ll" 2> "$w/calls.txt" || { echo "= NOT COMPILED"; head -10 "$w/calls.txt"; }
-    [ ! -s "$w/calls.ll" ] || { grep '^declare' "$w/calls.ll" | grep -v '@llvm' | sed 's/^/= /'; echo "= RTLD_DEFAULT: $(grep 'call.*@dlsym' "$w/calls.ll" | grep -o '@dlsym([^,]*')"; }
+    while read -r name what; do
+        printf '#include "head.h"\nvoid *calls(void *p, size_t n, uint64_t v) { %s; return (char *)p + v; }\n' "$what" > "$w/one.c"
+        if xcrun --sdk watchos clang -target $T -w -O1 -S -emit-llvm "$w/one.c" -o "$w/one.ll" 2> "$w/one.txt" < /dev/null
+        then echo "= $(grep -E "^declare .*@\"?(.01)?$name(\\\\01.*)?\"?\(" "$w/one.ll" | sed 's/ local_unnamed_addr.*//; s/ noundef//g' | head -1)"; [ "$name" != dlsym ] || echo "=   RTLD_DEFAULT: $(grep 'call.*dlsym' "$w/one.ll" | grep -o '(i32 [-0-9]* to ptr)')"
+        else echo "= $name: NOT DECLARED for watchOS: $(grep -m1 error "$w/one.txt" | sed 's/.*error: //')"; fi
+    done < "$w/calls"
+    # No header has to declare it for a program to link with it: the core takes its random bytes from getentropy.
+    printf '#include <stddef.h>\nint getentropy(void *, size_t);\nint main(void) { char b[8]; return getentropy(b, 8); }\n' > "$w/one.c"
+    if xcrun --sdk watchos clang -target $T "$w/one.c" -o "$w/one" 2> "$w/one.txt"; then echo "= getentropy: the SDK's library has it"; else echo "= getentropy: DOES NOT LINK: $(head -3 "$w/one.txt" | tr '\n' ' ')"; fi
     echo "== 3. The machine clang takes for it by itself"
     echo "= $(echo 'int f(void) { return 0; }' | xcrun --sdk watchos clang -target $T -x c -S -emit-llvm -o - - | grep -E 'target datalayout|"target-cpu"' | sed -E 's/.*"target-cpu"="([^"]*)".*"target-features"="([^"]*)".*/cpu \1, \2/' | tr '\n' ' ')" ;;
 core)

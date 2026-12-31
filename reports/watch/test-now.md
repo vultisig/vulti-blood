@@ -4,7 +4,7 @@ The page to run is `../production/TEST-NOW.md` on main; this is where its watch 
 
 2026-12-31. For the iOS agent, from a clean checkout of the train's tree (071fb4fd0). `arm64_32`: every watch from Series 4 on runs it. `armv7k` is not
 built: those watches (to Series 3) stop at watchOS 8, below the released app's own floor. Development signing only; nothing is uploaded. Test vaults only.
-**None of this has run on a Mac.** On Linux: the core's `arm64_32` code under emulation (`arm64-32.md`), the text steps of `drop-in.sh` on this tree, and
+**On the Mac so far (31 December, the iOS agent):** W1 and W2, both mended since; the SDK says `timespec` is 8 bytes with `tv_nsec` at 4; W3 was building. No physical watch was seen. On Linux: the core's `arm64_32` code under emulation (`arm64-32.md`), the text steps of `drop-in.sh` on this tree, and
 the Swift wrapper compiled for a 32-bit target.
 
 Must be there: Xcode 27.2, Python 3.11, the team 243DQ8379V signed in to Xcode, a clone of vultisig/blood and one of vultisig/vulti; the iPhone by cable, the
@@ -15,17 +15,22 @@ watch paired with it, on the wrist and unlocked, watchOS 10.4 or later, Develope
 export T=$PWD BLOOD=/path/to/vultisig/blood VULTI=/path/to/vultisig/vulti
 export W=$HOME/vulti-watch-now V=$HOME/vulti-watch-now/vulti; mkdir -p $W/seed
 
-# W1. Which watch. Expect one line with watchOS 10.4 or later and developer mode enabled
-xcrun devicectl list devices --json-output $W/devices.json >/dev/null
-python3 - $W/devices.json <<'P' | tee $W/watch.txt
+# W1. Which watch: physical ones alone, never a simulator. Expect one line with watchOS 10.4 or later and developer mode enabled
+xcrun devicectl list devices --json-output $W/devices.json >/dev/null; xcrun simctl list devices --json > $W/simulators.json
+python3 - $W/devices.json $W/simulators.json > $W/watch.txt <<'P'
 import json, sys
+sims = {d["udid"] for all in json.load(open(sys.argv[2]))["devices"].values() for d in all}
 for d in json.load(open(sys.argv[1]))["result"]["devices"]:
     h, p = d.get("hardwareProperties", {}), d.get("deviceProperties", {})
-    if h.get("platform") == "watchOS": print(h.get("udid"), h.get("productType"), (h.get("cpuType") or {}).get("name"), "watchOS", p.get("osVersionNumber"), "developer mode", p.get("developerModeStatus"))
+    if h.get("platform") != "watchOS" or h.get("reality", "physical") != "physical" or {h.get("udid"), d.get("identifier")} & sims: continue
+    print(h.get("udid"), h.get("productType"), (h.get("cpuType") or {}).get("name"), "watchOS", p.get("osVersionNumber"), "developer mode", p.get("developerModeStatus"))
 P
-export WATCH=$(head -1 $W/watch.txt | cut -d' ' -f1); echo "watch: $WATCH"
+cat $W/watch.txt; export WATCH=$(head -1 $W/watch.txt | cut -d' ' -f1)
+[ -n "$WATCH" ] && echo "watch: $WATCH" || echo "NO APPLE WATCH IS SEEN BY THIS MAC (simulators do not count). W2 to W4 and W5a go on without one; W5 and W6 do not."
+# Not seen? Watch on the wrist, unlocked, near the iPhone; iPhone unlocked, by cable, trusted; Bluetooth and one Wi-Fi for all three; Xcode, Window, Devices and
+# Simulators open on the iPhone: the watch comes under it, and asks to trust the Mac. Only then has the watch its Developer Mode switch. Then W1 again
 
-# W2. The SDK's facts, a minute. Keep the output. Go on only if "floor 10.4: taken"; send it if timespec is not 8 with tv_nsec at 4
+# W2. The SDK's facts, a minute. Keep the output. Stop only if "floor 10.4" is refused, timespec is not 8 with tv_nsec at 4, or getentropy does not link
 git fetch origin vulti-wip/watch-phone; mkdir -p $W/look/watch; git show FETCH_HEAD:watch/arm64-32-mac.sh > $W/look/watch/arm64-32-mac.sh
 sh $W/look/watch/arm64-32-mac.sh $W/look/out sdk 2>&1 | tee $W/sdk.txt
 
@@ -44,10 +49,15 @@ git clone $VULTI $V && git -C $V checkout --detach fd40ba83ed9e228facafff53b1f6b
 (cd $T && PATH=$W/bin:$PATH BLOOD_STD_STORE=$W/std BLOOD_CACHE_DIR=$W/cache VB_BLOOD=0.0.27 FLOOR=10.4 watch/drop-in.sh $V watchos-arm64_32)
 lipo -info $T/target/watch/device/libvulti_blood.a        # arm64_32
 
+# W5a. With no watch: does it compile and link? Unsigned, for no device. (With a watch, skip it)
+(cd $V/apple && xcodebuild -project Vulti.xcodeproj -scheme VultiWatch -configuration Release -destination generic/platform=watchOS -derivedDataPath $W/dd-unsigned \
+   ARCHS=arm64_32 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build) 2>&1 | tee $W/build-unsigned.txt | tail -20
+lipo -info $W/dd-unsigned/Build/Products/Release-watchos/VultiWatch.app/VultiWatch        # arm64_32
+
 # W5. Build and sign for development: org.vulti.blood.watch, companion org.vulti.blood
 # ONLY the scheme VultiWatch: VultiPhone in the same project makes an iPhone app under org.vulti.blood, which would replace the installed one
 . $T/release/version
-(cd $V/apple && xcodebuild -project Vulti.xcodeproj -scheme VultiWatch -configuration Release -destination "platform=watchOS,id=$WATCH" -derivedDataPath $W/dd \
+(cd $V/apple && xcodebuild -project Vulti.xcodeproj -scheme VultiWatch -configuration Release -destination "platform=watchOS,id=${WATCH:?no watch: W1}" -derivedDataPath $W/dd \
    ARCHS=arm64_32 ONLY_ACTIVE_ARCH=NO DEVELOPMENT_TEAM=243DQ8379V MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=$BUILD \
    -allowProvisioningUpdates -allowProvisioningDeviceRegistration build) 2>&1 | tee $W/build.txt | tail -20
 export APP=$W/dd/Build/Products/Release-watchos/VultiWatch.app
@@ -55,12 +65,14 @@ lipo -info $APP/VultiWatch; codesign -dv $APP 2>&1 | grep -E "Identifier|Team"; 
 python3 $T/watch/words-watch-local.py $V --check $APP
 
 # W6. Onto the watch, and start it
+xcrun devicectl device info apps --device ${WATCH:?no watch: W1} --bundle-id org.vulti.blood.watch | tee $W/installed.txt        # what was there, into the RESULTS
 xcrun devicectl device install app --device $WATCH $APP
 xcrun devicectl device process launch --device $WATCH org.vulti.blood.watch
 ```
 
 The iPhone app with the watch app inside, as the released one: after W5 (it registers the watch, whose profile this build needs too), in the same shell, from a
 checkout that has `scripts/test-now/iphone.sh`. `W` and `BLOOD_SRC` are said for that script alone: it uses the name `W` for its own folder.
+While no physical watch is seen, leave this out and build the iPhone app without `VULTI_WATCH`: signing the watch app inside may want a registered watch.
 
 ```sh
 export VULTI_WATCH=$V VB_WATCH_ARCHS=arm64_32 VB_WATCH_FLOOR=10.4
