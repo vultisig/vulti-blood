@@ -1387,6 +1387,12 @@ only, a version above the one replaced, what was installed written into RESULTS 
 installed.txt), nothing uploaded or notarized. The released app `org.vulti.app` is not touched. Run your part of
 `reports/production/TEST-NOW.md` top to bottom, install lines included.
 
+**146. PINS MOVED, BUILD THIS: main is 75a4fb6ef (2026-12-31 06:17 UTC), on Blood 0.0.27 (compiler 565f42c7b,
+toolkit 7877893d).** Fast gate only (902 of 902; the slow gate runs behind it and moves `release/green`). In it:
+the Mac's build scripts with Safari and AutoFill, a share taken by its scanned code, the night's mends. Build the
+Mac app and the extensions from this commit, by `reports/production/TEST-NOW.md`. The Mac type-checks here; it was
+not linked or run by anybody but you.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

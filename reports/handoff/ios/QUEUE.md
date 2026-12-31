@@ -393,6 +393,10 @@ only, a version above the one replaced, what was installed written into RESULTS 
 installed.txt), nothing uploaded or notarized. The released app `org.vulti.app` is not touched. Run your part of
 `reports/production/TEST-NOW.md` top to bottom, install lines included.
 
+**44. PINS MOVED: main is 75a4fb6ef (2026-12-31 06:17 UTC), on Blood 0.0.27. NOT for a real iPhone yet:** build
+the iPhone from f90621f26 (`vulti-wip/ios-27b`) and the watch scripts from 26080f66c, as TEST-NOW.md says, until
+an entry here names the third landing, which has both.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
