@@ -1,0 +1,66 @@
+# Files that cannot be read for a moment
+
+31 December 2026. Over main d1b196c4a.
+
+`Disk.read` gives the same answer, none, for a file that is not there and for one that cannot be read. Where none leads to a write, a clearing or a
+new beginning, a read that fails once loses what the file held. `Disk.checked_read` tells the two apart. This is every plain `read` of the app's own
+files outside the tests, in `blood/ui_app`, and what was decided for it.
+
+Rule: a file that cannot be read is refused, never taken for one that is not there. Whoever writes, clears or begins anew where there is none asks
+`app.stored.sure_read`, or `checked_read` where a refusal is an answer of its own.
+
+## Mended
+
+| Where | What a failed read did | Now | Tried by a test |
+|---|---|---|---|
+| stored: `find`, `load`, `held_decoy`, `in_slot` | a slot counted as empty | refused, after both slots were looked for | yes |
+| stored `newer_in_slot` | a vault being made went over another one's slot | refused | yes |
+| devices `free_slot` | a rename took the slot for free | refused | yes |
+| stored `set_main` | the vault counted as new here: notes, roster, relay and what came for the lock were cleared | refused, nothing cleared | yes |
+| stored `remove_all` | said the main vault's file was gone | said to be there still | no, only the question it asks (`no_main`) |
+| beside `note_seen` | the roster's file written without members, codes and tags; news cleared | not written, nothing cleared | yes |
+| beside `keep_empty_log` | an empty log over the log's copy | not written | yes |
+| beside `take_records`, `merge_inbox_log` | records that came while locked written over, or removed at the second read | they stay | yes |
+| lockbox `load`, `ensure` | a new, empty box over the lock's activity | the event is not recorded, the box stays | yes |
+| boxes `keep`, `held` | the other devices' boxes written over | not kept this time, it comes again | yes |
+| brought `store`, `refresh` | the number of the last package that was used was forgotten; the package that waits was deleted | not taken now, it waits | yes |
+| relay `remember`, `take_lists`, `take_uses`, own uses | what is held for others, and what was used, written over or removed | not written | yes |
+| inbox `is_members`, `carried` | a save that waits lost what its note says of it | it waits, and is passed to no device | yes |
+| inbox list of saves taken in, `keep_copy` | the list written over; a save that is in the vault taken again | the list stays; the copy is offered again | yes |
+| inbox `remember_keys` | the devices' keys written over | not written | yes |
+| member `store`, `refresh` | a package counted as taken, was written over or was deleted | it waits | yes |
+| member `accept_from` | an empty activity box over the one there | not written | no |
+| joined `taken`, accounts `use_offer` | a membership counted as none, one's own vault as another's | refused | no, only `ship_surely` |
+| adding `named`, flow `.PairBackup`, restore `receive_backup` | a device with a vault counted as one without | refused | no, only `no_main` |
+| work `App.load` | the home offered a new vault | the home says that the storage could not be read | no |
+| device_keys `vault_here` | the device counted as one without a vault | as one with | yes |
+| ssh `keep`, `clear` | another home's keys written over; names said to be gone | not written; said to be there still | yes |
+| fill `store`, locked `with_login` | an empty store for Get, written over the one there | refused; a save goes on without the store | yes |
+| fill codes left for the app | written over, or removed unread | they stay | yes |
+| devices `keep` | the other devices' answers written over | refused | yes |
+
+"No" is code that needs the toolkit, or a package made by another device: written here, not compiled or not tried here.
+
+## Left as they are
+
+| Where | Why |
+|---|---|
+| stored `round`, `same_again` | the file is not written again in this round; nothing is lost |
+| stored `drop_old` | the old name's slot stays beside the new one; nothing is lost |
+| stored `UNOPENED`, `has_no_vault`, `main_one_device`, `has_main` | shown, or the careful answer. Where one of them led to a write, that place asks for sure now |
+| places `put_new`; relay `NAME`, `FILE`; beside `LOG`, `NEWS`; alone_key `marked` | compared before the same bytes are written: they are written once more |
+| beside `is_main`, `kept`, `held`, `news_notes`, `drop_inbox_log` | nothing is written, or less is said this time |
+| quick `memo`, `there` | the store is made once more, with more uses of the key |
+| quick `look` and `find_in`, fill `find_in` and `code_in`, browse, member `queued`, `names`, `updated`, blobs, inbox `items`, `listed`, `opened`, reminder | only shown or looked up: missing this time |
+| member `prune`, `waits` | nothing is removed |
+| auto, joined `hello`, ssh `load`, `open_share` | nothing is said or offered this time |
+| accounts `offers`, `refresh` | the same package once more, which is refused as no newer |
+| brought `mark`, `gone` | the number of the package just used is written in any case |
+| own_keys | nothing is made then |
+| `homes/number`, `homes/unread` | no files: the layers answer for them, and `checked_read` does not know them |
+| layers (places, released, orbit_selection, accounts, patient), walk | pass the question on |
+
+Two lose something small, and are left:
+
+- fill `leave_code`: a code that comes back while the file cannot be read goes over older ones. Each lasts a minute, and not writing would lose the new one.
+- d_help: a help tip that was put away may come back.

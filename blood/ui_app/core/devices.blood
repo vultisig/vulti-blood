@@ -49,7 +49,7 @@ fn read_kept(b: [u8]) -> Option<Vec<(u8, u64)>> {
 
 /// "I still have it", until `until`.
 pub fn keep(id: u8, until: u64) needs { app.device.Disk } fails { app.call.Fault } {
-    let all = kept()
+    let all = if app.stored.sure_read(KEPT)? is .Some(b) { read_kept(b) ?? [] } else { [] }
     all.retain { k => k.0 != id }
     all.push((id, until))
     std.slice.sort_by(mut all, |a, b| a.0.cmp(b.0))
