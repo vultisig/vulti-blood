@@ -114,10 +114,154 @@ fn qr_with_tailcat_(qr: [u8], vault_name: [u8], tailcat: [u8], mut out: [u8]) ->
     named(qr, vault_name, true, route, mut out)
 }
 
+// A scanned code with a vault's name is read where it lies and its parts go straight into `out`, so that no copy of the offer is made and none is
+// to be wiped. That is for a code as `named` makes it: any other is for `vaults.split_qr_route`,
+// which alone knows what is refused and why. A 32-bit watch reads the code far faster by words than with std's search,
+// whose wide registers it does not have.
+
+const QR_LINKS: [str; 2] = ["https://vulti.org/c#", "http://vulti.org/c#"]
+/// The most bytes of a name, of `vaults.MAX_NAME` letters, and `vaults.MAX_QR_ROUTE`.
+const MAX_NAME: u64 = 256
+const MAX_ROUTE: u64 = 600
+
+/// The top bit of the first byte of eight that is a dot or not ASCII, or 0. A byte above that one may be marked wrongly.
+@inline(always) @overflow(wrap)
+fn dots(w: u64) -> u64 { (((w ^ 0x2E2E2E2E2E2E2E2E) - 0x0101010101010101) | w) & 0x8080808080808080 }
+
+/// Where the first dot or byte that is not ASCII is, from `from` on, or the length.
+@inline(never)
+fn dot_from(b: [u8], from: u64) -> u64 {
+    let at = from
+    while b.len() - at >= 32 {
+        let x = dots(std.bytes.load_u64_le(b, at)) | dots(std.bytes.load_u64_le(b, at + 8)) | dots(std.bytes.load_u64_le(b, at + 16)) | dots(std.bytes.load_u64_le(b, at + 24))
+        if x != 0 { break }
+        at += 32
+    }
+    while b.len() - at >= 8 {
+        let x = dots(std.bytes.load_u64_le(b, at))
+        if x != 0 { return at + x.trailing_zeros() / 8 }
+        at += 8
+    }
+    while at < b.len() && b[at] != '.' && b[at] < 0x80 { at += 1 }
+    at
+}
+
+/// Where the code starts behind its link, if it has one; as `vaults.unlink_qr`, for a text with nothing to trim.
+fn behind_link(b: [u8]) -> u64 {
+    if b[0] | 0x20 != 'h' { return 0 }
+    for link in QR_LINKS {
+        if b.len() > link.len() {
+            let i: u64 = 0
+            while i < link.len() && std.text.ascii_lower(b[i]) == link.byte(i) { i += 1 }
+            if i == link.len() { return i }
+        }
+    }
+    0
+}
+
+/// A name's hex digits as a name into `out`, of half their length. False for one that is not hex, or not as `normalize_vault_name` leaves it.
+fn put_name(digits: [u8], mut out: [u8]) -> bool {
+    let before: u8 = ' '
+    let ascii = true
+    for i in 0..out.len() {
+        let .Some(high) = std.enc.hex_nibble(digits[2 * i]) else { return false }
+        let .Some(low) = std.enc.hex_nibble(digits[2 * i + 1]) else { return false }
+        let c = high * 16 + low
+        if c < ' ' || c == 0x7F || (c >= 'A' && c <= 'Z') || (c == ' ' && before == ' ') { return false }
+        if c >= 0x80 { ascii = false }
+        out[i] = c
+        before = c
+    }
+    before != ' ' && (if ascii { out.len() <= 64 } else { is_normal(out) })
+}
+
+/// Of a name with letters that only the port's tables know.
+@inline(never)
+fn is_normal(name: [u8]) -> bool {
+    let .Some(t) = text(name) else { return false }
+    defer std.text.zeroize(mut t)
+    match move try vaults.normalize_vault_name(t) {
+        .Ok(n) => {
+            let normal = move n
+            defer std.text.zeroize(mut normal)
+            std.bytes.eq(normal, name)
+        },
+        .Err(_) => false,
+    }
+}
+
+/// `vaults.base32.decode` into `out`, which is as long as the whole bytes that `text` has the bits of.
+fn put_base32(text: [u8], mut out: [u8]) -> bool {
+    let held: u32 = 0
+    let bits: u32 = 0
+    let n: u64 = 0
+    for c in text {
+        let v: u8 = 0
+        if c >= 'A' && c <= 'Z' { v = c - 'A' } else if c >= '2' && c <= '7' { v = c - '2' + 26 } else { return false }
+        held = ((held << 5) | v.to_u32()) & 0xFFFF
+        bits += 5
+        if bits >= 8 {
+            bits -= 8
+            out[n] = ((held >> bits) & 0xFF).to_u8()
+            n += 1
+        }
+    }
+    true
+}
+
+/// `malformed`, written where it goes: each of a phone's offers to its watch is looked at like this first.
+fn no_name(mut out: [u8]) -> i32 {
+    let said = "sealed data is malformed"
+    if out.len() < 5 + said.len() { return TOO_SMALL }
+    out[0] = MALFORMED
+    1 + give(said, mut out[1..])
+}
+
+/// The answer's length, or none for a code that `split_qr_whole` is to look at; then `out` has nothing of it.
+fn split_plain(scanned: [u8], mut out: [u8]) -> Option<i32> {
+    let all = scanned.len()
+    // White space in front is trimmed. At the end it is in the name or in the route, where nothing of the kind is read.
+    if all == 0 || scanned[0] <= ' ' || scanned[0] > '~' { return .None }
+    let from = behind_link(scanned)
+    let dot = dot_from(scanned, from)
+    // A code without a vault's name, as a phone offers its watch.
+    if dot == all { return .Some(no_name(mut out)) }
+    if scanned[dot] != '.' { return .None }
+    let end = dot_from(scanned, dot + 1)
+    if end < all && scanned[end] != '.' { return .None }
+    let digits = end - dot - 1
+    let coded = if end < all { all - end - 1 } else { 0 }
+    let (offer, name, route) = (dot - from, digits / 2, coded * 5 / 8)
+    if digits % 2 != 0 || name > MAX_NAME || route > MAX_ROUTE || (end < all && route == 0) { return .None }
+    let to_name = 5 + offer
+    let to_route = to_name + 4 + name
+    let n = to_route + 4 + route
+    // Room for a refusal too: told that there is too little, the caller finds nothing written.
+    if n > out.len() || out.len() < ANY { return .None }
+    let well = put_name(scanned[dot + 1..end], mut out[to_name + 4..to_route]) &&
+        (end == all || (put_base32(scanned[end + 1..], mut out[to_route + 4..n]) && std.bytes.is_valid_utf8(out[to_route + 4..n])))
+    if !well {
+        std.mem.volatile_zero(mut out[to_name..n])
+        return .None
+    }
+    out[0] = OK
+    std.bytes.store_u32_le_slice(mut out, 1, offer.to_u32())
+    let _ = std.slice.copy_bytes(mut out[5..to_name], scanned[from..dot])
+    std.bytes.store_u32_le_slice(mut out, to_name, name.to_u32())
+    std.bytes.store_u32_le_slice(mut out, to_route, route.to_u32())
+    .Some(n.to_i32())
+}
+
 /// u8 0, the code, the vault's name, the tailcat address or an empty text.
 @export("vb_mac_split_qr")
 pub fn vb_mac_split_qr(scanned: [u8], mut out: [u8]) -> i32 {
-    // A code without a vault's name, as a phone offers its watch: `split_qr_route` refuses it for the same reason. No copy is made to be wiped.
+    if split_plain(scanned, mut out) is .Some(n) { return n }
+    split_qr_whole(scanned, mut out)
+}
+
+@inline(never)
+fn split_qr_whole(scanned: [u8], mut out: [u8]) -> i32 {
+    // Without a vault's name: `split_qr_route` refuses it for the same reason. No copy is made to be wiped.
     if std.bytes.find_byte(scanned, 0, scanned.len(), '.') == scanned.len() && std.bytes.is_valid_utf8(scanned) { return of_vaults(vaults.cryp.Error.Malformed, mut out) }
     let .Some(t) = text(scanned) else { return NONE }
     defer std.text.zeroize(mut t)
