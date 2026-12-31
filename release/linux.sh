@@ -20,8 +20,8 @@ printf '#!/bin/sh\nexec %s -DUI_RELEASE -I"%s" -Wno-unused-command-line-argument
 BLOOD_CC=$w/cc sh "$vb_root/linux/ui_shell/build.sh" "$w/app"
 # None of them hears the runtime's switches. The app ends by itself when it is told words it does not know, the helpers when nobody speaks to them.
 # The renderer's library is beside it only once it is packed (linux/pkg/build.sh): without its folder here the app does not start, and nothing is asked.
-LD_LIBRARY_PATH=$w/wgpu/lib python3 "$here/switches.py" "$w/app/vulti-blood" no such words
-for h in vulti-mcp vulti-native-host; do python3 "$here/switches.py" "$w/app/helpers/$h"; done
+LD_LIBRARY_PATH=$w/wgpu/lib python3 "$here/switches.py" --ends 2 "$w/app/vulti-blood" no such words
+for h in vulti-mcp vulti-native-host; do python3 "$here/switches.py" --ends 0 "$w/app/helpers/$h"; done
 # The toolkit builds a program without a window when a header is missing, and says nothing: stop here, not at the package.
 sh "$vb_root/linux/pkg/window.sh" "$w/app/vulti-blood"
 # The words: the translators' tables of the released app, at the pinned commit.
