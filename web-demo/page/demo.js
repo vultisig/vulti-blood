@@ -1,8 +1,8 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=0874a810'
-import { samples } from './samples.js?v=0874a810'
-import { programs } from './programs.js?v=0874a810'
-import { zip, unzip } from './zip.js?v=0874a810'
+import { around } from './around.js?v=bb7bba1d'
+import { samples } from './samples.js?v=bb7bba1d'
+import { programs } from './programs.js?v=bb7bba1d'
+import { zip, unzip } from './zip.js?v=bb7bba1d'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12, action: 17 }
 const SHOW_MENU = 6
 
@@ -74,7 +74,7 @@ async function open() {
   const mine = ++run
   opened = false
   try {
-    worker ||= new Worker('worker.js?v=0874a810' + (LINKING === 'on' ? '&link' : ''), { type: 'module' })
+    worker ||= new Worker('worker.js?v=bb7bba1d' + (LINKING === 'on' ? '&link' : ''), { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -143,11 +143,16 @@ function keeping({ on, why, none, vault }) {
   if (!$('kept')) return
   if (!on) unkept = !!why
   // A word to the next visit: there was a vault here. Without it a browser that lost its store would show an app that never had one.
-  if (vault) { lost = false; mark(true) } else if (vault === false && !lost) mark(false)
-  $('kept').textContent = none ? 'This browser keeps nothing: the vault is gone when the page is closed.' : why ? 'NOT kept: the browser did not write it, and is asked again. Save a backup before you close this page.' : lost ? LOST : on ? 'Writing…' : 'Kept in this browser.'
+  if (vault) {
+    lost = false; mark(true)
+    // Asked for once there is something to lose, and not promised: without it a browser short of room may clear all of this. Only a page can ask, not a worker.
+    if (!wished) { wished = true; navigator.storage?.persist?.().catch(() => {}) }
+  } else if (vault === false && !lost) mark(false)
+  $('kept').textContent = none ? 'This browser keeps nothing: the vault is gone when the page is closed.' : why ? 'NOT kept: the browser did not write it. It is asked again; before you close this page:' : lost ? LOST : on ? 'Writing…' : 'Kept in this browser.'
   $('kept').className = none || why || lost ? 'bad' : ''
+  $('wayout').hidden = !why
 }
-let unkept = false, lost = false
+let unkept = false, lost = false, wished = false
 const LOST = 'This browser lost the vault that it kept: its disk was full, or something cleared its data. Restore it from your backup.', MARK = 'vulti-blood-wasm-kept'
 const mark = on => { try { on ? localStorage.setItem(MARK, '1') : localStorage.removeItem(MARK) } catch {} }
 const marked = () => { try { return !!localStorage.getItem(MARK) } catch { return false } }
@@ -972,7 +977,16 @@ const anew = () => {
   front('laptop'); open()
 }
 $('restart').onclick = APP ? () => $('sure').showModal() : anew
+/// The way out while the browser writes nothing: the app's own backup, by the app's own buttons, as a download.
+async function wayOut() {
+  const d = Object.values(all).find(x => x.open && x.kind !== 'watch' && x !== all.watch)
+  if (!d) return tell('Unlock the vault first: only the open app can make a backup.')
+  for (let i = 0; i < 6 && !named(d, 'Settings', PRESS) && !named(d, 'More', PRESS); i++) { await press(d, named(d, 'Done', PRESS) ? 'Done' : named(d, 'Cancel', PRESS) ? 'Cancel' : 'Back'); await sleep(300) }
+  if (!named(d, 'Settings', PRESS)) await press(d, 'More')
+  await press(d, 'Settings'); await press(d, 'Backup and export'); await press(d, 'Save encrypted backup')
+}
 if (APP) {
+  $('wayout').onclick = () => { $('wayout').disabled = true; wayOut().catch(e => { console.info('backup:', e.message); tell('That did not go through from here. In the app: Settings, Backup and export.') }).finally(() => { $('wayout').disabled = false }) }
   $('surenot').onclick = () => $('sure').close()
   $('surely').onclick = async () => { $('sure').close(); try { await Promise.race([ask(null, 'forget'), sleep(5000).then(() => { throw Error('no answer') })]) } catch { dead = true; worker?.terminate(); worker = null; await new Promise(y => { const r = indexedDB.deleteDatabase('vulti-blood-wasm'); r.onsuccess = r.onerror = r.onblocked = y }); dead = false }; lost = unkept = false; mark(false); phones(false); anew(); tell('Everything is deleted') }
   $('phones').onclick = () => phones(!two)

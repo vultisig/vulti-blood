@@ -10,8 +10,6 @@ const ended = t => new Promise((y, n) => { t.oncomplete = () => y(); t.onerror =
 export async function store() {
   const connect = () => { const r = indexedDB.open(NAME, 1); r.onupgradeneeded = () => { r.result.createObjectStore('key'); r.result.createObjectStore('disk') }; return done(r) }
   let db = await connect()
-  // Asked for, not promised: without it a browser short of room may clear all of this.
-  navigator.storage?.persist?.().catch(() => {})
   let key = await done(db.transaction('key').objectStore('key').get('disk'))
   if (!key) {
     key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
