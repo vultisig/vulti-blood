@@ -1,6 +1,6 @@
 # The ledger: how far each platform is
 
-Built by `checks/ledger/build.py` from main dc016905 (2026-12-31T08:44:35+00:00); do not edit. Released app: vultisig/vulti `3f6bfc16`. Every cell with a value has its file and commit in `ledger.tsv` and in the source lists below.
+Built by `checks/ledger/build.py` from main a38bebe7 (2026-12-31T14:34:49+00:00); do not edit. Released app: vultisig/vulti `3f6bfc16`. Every cell with a value has its file and commit in `ledger.tsv` and in the source lists below.
 
 **Reading it.** *yes* needs a cited line that is still in the repository; *part* is some of the feature; *no* is a cited failure or difference; *no evidence* is neither. A test is cited, not rerun by this script. An emulator is not a device; a run of the Swift app over the Blood core is not a run of the Blood app. *Fully evidenced* is yes in all five.
 
@@ -14,7 +14,7 @@ Built by `checks/ledger/build.py` from main dc016905 (2026-12-31T08:44:35+00:00)
 |---|--:|--:|--:|--:|--:|--:|--:|
 | Mac app | 219 | 205 (+13) | 127 (+88) | 33 (+72) | 0 | 0 (+7) | 0 |
 | iOS app | 201 | 6 (+186) | 2 (+26) | 0 | 0 | 0 (+2) | 0 |
-| Android app | 196 | 7 (+180) | 3 (+27) | 0 | 0 | 0 | 0 |
+| Android app | 196 | 7 (+176) | 3 (+24) | 0 | 0 | 0 | 0 |
 | Apple Watch app | 10 | 0 (+5) | 0 (+5) | 0 | 0 | 0 (+2) | 0 |
 | Wear OS app | 10 | 0 (+4) | 0 (+4) | 0 | 0 | 0 (+2) | 0 |
 | Safari extension | 30 | 0 (+1) | 0 (+1) | 0 (+1) | 0 | 0 | 0 |
@@ -22,7 +22,7 @@ Built by `checks/ledger/build.py` from main dc016905 (2026-12-31T08:44:35+00:00)
 | Chrome extension | 29 | 7 (+3) | 0 (+11) | 0 (+7) | 0 | 0 | 0 |
 | Wasm app | 221 | 157 (+52) | 110 (+37) | 0 | 0 | 0 | 0 |
 | Linux desktop | 203 | 10 (+184) | 8 (+174) | 11 (+14) | 0 | 0 | 0 |
-| Windows desktop | 204 | 2 (+193) | 0 (+15) | 0 (+41) | 0 | 0 (+6) | 0 |
+| Windows desktop | 204 | 2 (+193) | 0 (+14) | 0 (+41) | 0 | 0 (+6) | 0 |
 
 The wasm app is held against the whole list (it is no released app).
 
@@ -60,18 +60,20 @@ The wasm app is held against the whole list (it is no released app).
 
 ### Android app
 
+12 rows are level at the bottom; the first ten by number.
+
 | # | Feature | built | linux | mac | looks | faster |
 |---|---|---|---|---|---|---|
 | 16 | Unlock by a co-signer (Apple Watch) near by | no | no evidence | no evidence | no evidence | no evidence |
 | 40 | Drop files on the locked home to save them | no evidence | no evidence | no evidence | no evidence | no evidence |
+| 90 | Scan a card from a picture | no evidence | no evidence | no evidence | no evidence | no evidence |
 | 174 | Add a co-signer (Apple Watch) | no | no evidence | no evidence | no evidence | no evidence |
 | 214 | On trial: "Use iroh as well as tailcat", with counts of each | no | no evidence | no evidence | no evidence | no evidence |
 | 216 | Vulti Help window (Command-?) | no evidence | no evidence | no evidence | no evidence | no evidence |
 | AND-3 | Set up a one-device vault that a Wear OS watch opens when near, with its code as fallback | no | no evidence | no evidence | no evidence | no evidence |
 | AND-4 | After that setup, make a spare picture key in case the phone is lost | no evidence | no evidence | no evidence | no evidence | no evidence |
+| AND-5 | Scan a card or ID with a live camera frame; the photo is kept with the item | no evidence | no evidence | no evidence | no evidence | no evidence |
 | AND-6 | Join a saved Wi-Fi network from its detail or found card | no evidence | no evidence | no evidence | no evidence | no evidence |
-| AND-8 | Get a login's one-time code from the watch near by | no | no evidence | no evidence | no evidence | no evidence |
-| 5 | Make a two-device vault with an emergency key | part | no evidence | no evidence | no evidence | no evidence |
 
 ### Apple Watch app
 
@@ -198,6 +200,17 @@ The wasm app is held against the whole list (it is no released app).
 | WIN-6 | Window is left out of screenshots and screen sharing while it shows secrets | no evidence | no evidence | no evidence | no evidence | no evidence |
 | WIN-7 | Copied secrets are kept out of Windows clipboard history and cloud sync | no evidence | no evidence | no evidence | no evidence | no evidence |
 | 1 | "How Vulti works" sheet on the first start | part | no evidence | no evidence | no evidence | no evidence |
+
+## Citations that no longer hold (not counted)
+
+- android 90 built: `android/ui_shell/tests/item_camera_tests.blood`
+- android 90 linux: `android/ui_shell/tests/item_camera_tests.blood`
+- android 92 built: `android/ui_shell/tests/licence_tests.blood`
+- android AND-5 built: `android/ui_shell/tests/item_camera_tests.blood`
+- android AND-5 linux: `android/ui_shell/tests/item_camera_tests.blood`
+- android AND-9 built: `android/ui_shell/tests/photo_tests.blood`
+- android AND-9 linux: `android/ui_shell/tests/photo_tests.blood`
+- windows 101 linux: `windows/ui_shell/pdf_win_tests.blood`
 
 ## Mac app: every row
 
@@ -723,9 +736,9 @@ Sources: [1] `reports/handoff/ios/first-screen-1.md` 790e8f4b; [2] `ios/ui_shell
 | 85 | Import codes from an Aegis, 2FAS or otpauth file | part [2] | no evidence | no evidence | no evidence | no evidence |
 | 88 | See that a login has a passkey, and remove it | part [2] | no evidence | no evidence | no evidence | no evidence |
 | 89 | Add and edit a card, with its network | part [2] | no evidence | no evidence | no evidence | no evidence |
-| 90 | Scan a card from a picture | part [10] | part [10] | no evidence | no evidence | no evidence |
+| 90 | Scan a card from a picture | no evidence | no evidence | no evidence | no evidence | no evidence |
 | 91 | Add an ID, with date pickers | part [2] | no evidence | no evidence | no evidence | no evidence |
-| 92 | Scan an ID from a picture | part [11] | part [5] | no evidence | no evidence | no evidence |
+| 92 | Scan an ID from a picture | no evidence | part [5] | no evidence | no evidence | no evidence |
 | 93 | Add a Wi-Fi network, by hand or from its code | part [9] | part [5] | no evidence | no evidence | no evidence |
 | 94 | Show a Wi-Fi network's QR code | part [2] | no evidence | no evidence | no evidence | no evidence |
 | 95 | Add a private key or an API key | part [2] | no evidence | no evidence | no evidence | no evidence |
@@ -734,12 +747,12 @@ Sources: [1] `reports/handoff/ios/first-screen-1.md` 790e8f4b; [2] `ios/ui_shell
 | 98 | Up to four photos on an item | part [2] | no evidence | no evidence | no evidence | no evidence |
 | 99 | Add a file | part [4] | no evidence | no evidence | no evidence | no evidence |
 | 100 | A file over 16 MB is refused | part [2] | no evidence | no evidence | no evidence | no evidence |
-| 101 | Preview, open in Quick Look, and export a file | part [4] | part [12] | no evidence | no evidence | no evidence |
+| 101 | Preview, open in Quick Look, and export a file | part [4] | part [10] | no evidence | no evidence | no evidence |
 | 102 | A file not on this Mac yet says so and is fetched from another device | part [2] | no evidence | no evidence | no evidence | no evidence |
 | 103 | Rename, edit or delete a file | part [2] | no evidence | no evidence | no evidence | no evidence |
 | 104 | Drop files on the list, a folder, or the Dock icon; "Open With" | part [2] | no evidence | no evidence | no evidence | no evidence |
-| 105 | Add pictures from a file, Photos, or an iPhone's camera | part [4] | part [13] | no evidence | no evidence | no evidence |
-| 106 | Look through pictures: arrows, Left and Right, Esc | part [14] | no evidence | no evidence | no evidence | no evidence |
+| 105 | Add pictures from a file, Photos, or an iPhone's camera | part [4] | part [11] | no evidence | no evidence | no evidence |
+| 106 | Look through pictures: arrows, Left and Right, Esc | part [12] | no evidence | no evidence | no evidence | no evidence |
 | 107 | New note, saved as you type; an empty one goes | part [2] | no evidence | no evidence | no evidence | no evidence |
 | 108 | Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table | part [2] | no evidence | no evidence | no evidence | no evidence |
 | 109 | Tick a box and open a link in a note | part [2] | no evidence | no evidence | no evidence | no evidence |
@@ -747,7 +760,7 @@ Sources: [1] `reports/handoff/ios/first-screen-1.md` 790e8f4b; [2] `ios/ui_shell
 | 111 | A note's menu: move, show in decoy, shared, delete | part [2] | no evidence | no evidence | no evidence | no evidence |
 | 112 | Make, rename and delete a folder | part [2] | no evidence | no evidence | no evidence | no evidence |
 | 113 | Go in and out of folders | part [2] | no evidence | no evidence | no evidence | no evidence |
-| 114 | Move a file or folder, by menu or by dragging | part [2] | part [15] | no evidence | no evidence | no evidence |
+| 114 | Move a file or folder, by menu or by dragging | part [2] | part [13] | no evidence | no evidence | no evidence |
 | 115 | Import passwords from a CSV file | part [2] | no evidence | no evidence | no evidence | no evidence |
 | 117 | Move the CSV to the Trash afterwards | part [2] | no evidence | no evidence | no evidence | no evidence |
 | 119 | Export everything as CSV | part [4] | no evidence | no evidence | no evidence | no evidence |
@@ -800,7 +813,7 @@ Sources: [1] `reports/handoff/ios/first-screen-1.md` 790e8f4b; [2] `ios/ui_shell
 | 167 | Files follow the sync, with progress | part [3] | no evidence | no evidence | no evidence | no evidence |
 | 168 | A device left behind by a key change is told so | part [3] | no evidence | no evidence | no evidence | no evidence |
 | 169 | Inbox: what arrived, what waits, and the connections with their last try | part [2] | no evidence | no evidence | no evidence | no evidence |
-| 170 | Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old) | part [4] | part [16] | no evidence | no evidence | no evidence |
+| 170 | Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old) | part [4] | part [14] | no evidence | no evidence | no evidence |
 | 171 | "Saved. Joins the vault at next unlock." and the row that waits | part [2] | no evidence | no evidence | no evidence | no evidence |
 | 172 | See the vault's co-signers in Settings | part [2] | no evidence | no evidence | no evidence | no evidence |
 | 173 | Remove a co-signer (it needs a new emergency key) | part [2] | no evidence | no evidence | no evidence | no evidence |
@@ -815,28 +828,28 @@ Sources: [1] `reports/handoff/ios/first-screen-1.md` 790e8f4b; [2] `ios/ui_shell
 | 211 | Check passwords against known breaches | part [4] | no evidence | no evidence | no evidence | no evidence |
 | 212 | Last 100 events of this vault | part [2] | no evidence | no evidence | no evidence | no evidence |
 | 213 | Settings page | part [2] | no evidence | no evidence | no evidence | no evidence |
-| 214 | On trial: "Use iroh as well as tailcat", with counts of each | no [17] | no evidence | no evidence | no evidence | no evidence |
-| 215 | Help topics, and (?) buttons that go after "Got it" | part [2] | part [18] | no evidence | no evidence | no evidence |
+| 214 | On trial: "Use iroh as well as tailcat", with counts of each | no [15] | no evidence | no evidence | no evidence | no evidence |
+| 215 | Help topics, and (?) buttons that go after "Got it" | part [2] | part [16] | no evidence | no evidence | no evidence |
 | 216 | Vulti Help window (Command-?) | no evidence | no evidence | no evidence | no evidence | no evidence |
 | 217 | Docs, Privacy, Terms and Version | part [2] | no evidence | no evidence | no evidence | no evidence |
 | 218 | Error message in one alert | part [2] | no evidence | no evidence | no evidence | no evidence |
-| 219 | Eleven languages, light and dark | part [3] | part [19] | no evidence | no evidence | no evidence |
-| AND-1 | Share a web address to Vulti: Get the login and copy it, without opening the app | yes [2] | yes [20] | no evidence | no evidence | no evidence |
-| AND-2 | Share a web address to Vulti: New login for that page | yes [2] | yes [20] | no evidence | no evidence | no evidence |
+| 219 | Eleven languages, light and dark | part [3] | part [17] | no evidence | no evidence | no evidence |
+| AND-1 | Share a web address to Vulti: Get the login and copy it, without opening the app | yes [2] | yes [18] | no evidence | no evidence | no evidence |
+| AND-2 | Share a web address to Vulti: New login for that page | yes [2] | yes [18] | no evidence | no evidence | no evidence |
 | AND-3 | Set up a one-device vault that a Wear OS watch opens when near, with its code as fallback | no [4] | no evidence | no evidence | no evidence | no evidence |
 | AND-4 | After that setup, make a spare picture key in case the phone is lost | no evidence | no evidence | no evidence | no evidence | no evidence |
-| AND-5 | Scan a card or ID with a live camera frame; the photo is kept with the item | part [10] | part [10] | no evidence | no evidence | no evidence |
+| AND-5 | Scan a card or ID with a live camera frame; the photo is kept with the item | no evidence | no evidence | no evidence | no evidence | no evidence |
 | AND-6 | Join a saved Wi-Fi network from its detail or found card | no evidence | no evidence | no evidence | no evidence | no evidence |
 | AND-7 | A Vulti code read by the Camera app (vulti.org/c link) opens in Vulti | yes [2] | no evidence | no evidence | no evidence | no evidence |
 | AND-8 | Get a login's one-time code from the watch near by | no [4] | no evidence | no evidence | no evidence | no evidence |
-| AND-9 | Take Photo from the + menu with an in-app camera, straight into the vault | part [21] | part [21] | no evidence | no evidence | no evidence |
-| AND-10 | Pinch to zoom a photo in the gallery | part [14] | part [14] | no evidence | no evidence | no evidence |
-| AND-11 | Secret screens are blocked from screenshots and the recents preview | yes [22] | no evidence | no evidence | no evidence | no evidence |
-| AND-12 | The screen stays awake while codes, pairing or key work are on it | part [23] | part [24] | no evidence | no evidence | no evidence |
-| AND-13 | Haptic feedback on taps, success, questions and errors | part [25] | no evidence | no evidence | no evidence | no evidence |
-| AND-14 | The system Back gesture steps back through screens, results and searches | part [26] | part [26] | no evidence | no evidence | no evidence |
+| AND-9 | Take Photo from the + menu with an in-app camera, straight into the vault | no evidence | no evidence | no evidence | no evidence | no evidence |
+| AND-10 | Pinch to zoom a photo in the gallery | part [12] | part [12] | no evidence | no evidence | no evidence |
+| AND-11 | Secret screens are blocked from screenshots and the recents preview | yes [19] | no evidence | no evidence | no evidence | no evidence |
+| AND-12 | The screen stays awake while codes, pairing or key work are on it | part [20] | part [21] | no evidence | no evidence | no evidence |
+| AND-13 | Haptic feedback on taps, success, questions and errors | part [22] | no evidence | no evidence | no evidence | no evidence |
+| AND-14 | The system Back gesture steps back through screens, results and searches | part [23] | part [23] | no evidence | no evidence | no evidence |
 
-Sources: [1] `reports/android/ui-plan.md` 0b953198; [2] `reports/android/ui-plan.md` 972980d4; [3] `reports/android/ui-plan.md` df21b5e4; [4] `reports/android/ui-plan.md` 4bc37d6f; [5] `blood/pkg_zxing/zxing_tests.blood` 18addc26; [6] `android/ui_shell/tests/idle_tests.blood` f9bb7e39; [7] `android/ui_shell/tests/file_actions_tests.blood` 66fc261b; [8] `android/ui_shell/tests/row_focus_tests.blood` 076cb900; [9] `reports/packages/zxing.md` 18addc26; [10] `android/ui_shell/tests/item_camera_tests.blood` 659258bd; [11] `android/ui_shell/tests/licence_tests.blood` 5e0f1a58; [12] `android/ui_shell/tests/preview_tests.blood` eb6ec9a6; [13] `android/ui_shell/tests/replies_tests.blood` ccfc43c5; [14] `android/ui_shell/tests/preview_tests.blood` f8b5c267; [15] `android/ui_shell/tests/row_focus_tests.blood` 8f93c43b; [16] `reports/android/ui-plan.md` 95e2074c; [17] `reports/decisions.md` 262b0d49; [18] `blood/ui_app/tests/os_names.blood` 248fcada; [19] `android/ui_shell/tests/locales.sh` a17ddce7; [20] `android/ui_shell/tests/sheet_tests.blood` 972980d4; [21] `android/ui_shell/tests/photo_tests.blood` bd0c680b; [22] `android/ui_shell/java/com/vulti/blood/Main.java` f95285b2; [23] `android/ui_shell/java/com/vulti/blood/Main.java` 4bc37d6f; [24] `reports/android/linux-sdk.md` 2247d1df; [25] `android/ui_shell/java/com/vulti/blood/Phone.java` 1baedfce; [26] `reports/android/linux-sdk.md` 329075d3
+Sources: [1] `reports/android/ui-plan.md` 0b953198; [2] `reports/android/ui-plan.md` 972980d4; [3] `reports/android/ui-plan.md` df21b5e4; [4] `reports/android/ui-plan.md` 4bc37d6f; [5] `blood/pkg_zxing/zxing_tests.blood` 18addc26; [6] `android/ui_shell/tests/idle_tests.blood` f9bb7e39; [7] `android/ui_shell/tests/file_actions_tests.blood` 66fc261b; [8] `android/ui_shell/tests/row_focus_tests.blood` 076cb900; [9] `reports/packages/zxing.md` 18addc26; [10] `android/ui_shell/tests/preview_tests.blood` eb6ec9a6; [11] `android/ui_shell/tests/replies_tests.blood` ccfc43c5; [12] `android/ui_shell/tests/preview_tests.blood` f8b5c267; [13] `android/ui_shell/tests/row_focus_tests.blood` 8f93c43b; [14] `reports/android/ui-plan.md` 95e2074c; [15] `reports/decisions.md` 262b0d49; [16] `blood/ui_app/tests/os_names.blood` 248fcada; [17] `android/ui_shell/tests/locales.sh` a17ddce7; [18] `android/ui_shell/tests/sheet_tests.blood` 972980d4; [19] `android/ui_shell/java/com/vulti/blood/Main.java` f95285b2; [20] `android/ui_shell/java/com/vulti/blood/Main.java` 4bc37d6f; [21] `reports/android/linux-sdk.md` 2247d1df; [22] `android/ui_shell/java/com/vulti/blood/Phone.java` 1baedfce; [23] `reports/android/linux-sdk.md` 329075d3
 
 ## Apple Watch app: every row
 
@@ -1508,11 +1521,11 @@ Sources: [1] `reports/linux/rows.tsv` 69c74339; [2] `checks/linux/vault.py` d581
 | 98 | Up to four photos on an item | part [1] | no evidence | no evidence | no evidence | no evidence |
 | 99 | Add a file | part [1] | no evidence | no evidence | no evidence | no evidence |
 | 100 | A file over 16 MB is refused | part [1] | no evidence | no evidence | no evidence | no evidence |
-| 101 | Preview, open in Quick Look, and export a file | part [4] | part [9] | part [4] | no evidence | no evidence |
+| 101 | Preview, open in Quick Look, and export a file | part [4] | no evidence | part [4] | no evidence | no evidence |
 | 102 | A file not on this Mac yet says so and is fetched from another device | part [1] | no evidence | no evidence | no evidence | no evidence |
 | 103 | Rename, edit or delete a file | part [1] | no evidence | no evidence | no evidence | no evidence |
 | 104 | Drop files on the list, a folder, or the Dock icon; "Open With" | part [7] | part [7] | no evidence | no evidence | no evidence |
-| 105 | Add pictures from a file, Photos, or an iPhone's camera | part [1] | part [10] | no evidence | no evidence | no evidence |
+| 105 | Add pictures from a file, Photos, or an iPhone's camera | part [1] | part [9] | no evidence | no evidence | no evidence |
 | 106 | Look through pictures: arrows, Left and Right, Esc | part [1] | no evidence | no evidence | no evidence | no evidence |
 | 107 | New note, saved as you type; an empty one goes | part [1] | no evidence | part [2] | no evidence | no evidence |
 | 108 | Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table | part [1] | no evidence | no evidence | no evidence | no evidence |
@@ -1573,38 +1586,38 @@ Sources: [1] `reports/linux/rows.tsv` 69c74339; [2] `checks/linux/vault.py` d581
 | 167 | Files follow the sync, with progress | part [1] | no evidence | no evidence | no evidence | no evidence |
 | 168 | A device left behind by a key change is told so | part [1] | no evidence | no evidence | no evidence | no evidence |
 | 169 | Inbox: what arrived, what waits, and the connections with their last try | part [1] | no evidence | no evidence | no evidence | no evidence |
-| 170 | Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old) | yes [11] | part [12] | no evidence | no evidence | no evidence |
+| 170 | Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old) | yes [10] | part [11] | no evidence | no evidence | no evidence |
 | 171 | "Saved. Joins the vault at next unlock." and the row that waits | part [1] | no evidence | no evidence | no evidence | no evidence |
 | 179 | Paste an existing SSH key; copy the public key | part [1] | no evidence | no evidence | no evidence | no evidence |
-| 182 | Steps to add the extension, per browser | yes [13] | no evidence | part [13] | no evidence | no evidence |
-| 183 | Fill a login from the popup or with Shift-Command-L | part [13] | no evidence | part [1] | no evidence | no evidence |
-| 184 | Search and copy in the popup | part [13] | no evidence | no evidence | no evidence | no evidence |
-| 185 | Add or edit a login in the popup | part [14] | no evidence | no evidence | no evidence | no evidence |
-| 186 | "Save?" after signing in with a new password | part [14] | no evidence | no evidence | no evidence | no evidence |
-| 187 | Generate a password in the page | part [14] | no evidence | no evidence | no evidence | no evidence |
-| 188 | Fill a card (vault unlocked) | part [14] | no evidence | no evidence | no evidence | no evidence |
-| 189 | Fill a one-time code; ask the other device or the owner for it | part [13] | no evidence | no evidence | no evidence | no evidence |
-| 190 | Save a 2FA code from the page's QR or setup key | part [13] | no evidence | no evidence | no evidence | no evidence |
-| 191 | Fill on another address adds it to the login | part [13] | no evidence | no evidence | no evidence | no evidence |
-| 193 | Only Vulti's own signed helpers may talk to the app | part [14] | no evidence | part [1] | no evidence | no evidence |
-| 198 | Connect Claude Code, Codex or another agent by the bundled helper | part [14] | no evidence | part [1] | no evidence | no evidence |
-| 199 | Allow an agent: which logins, for how long | part [14] | no evidence | no evidence | no evidence | no evidence |
-| 200 | Banner while an agent has access; End | part [14] | no evidence | no evidence | no evidence | no evidence |
-| 201 | An agent changes a password: start, fill, commit or abort | part [14] | no evidence | no evidence | no evidence | no evidence |
-| 202 | An agent checks that a login still works | part [14] | no evidence | no evidence | no evidence | no evidence |
-| 203 | An agent sorts logins: label, site, user name, second factor, note, retire | part [14] | no evidence | no evidence | no evidence | no evidence |
-| 204 | An agent moves a secret out of notes, converts an entry, adds a secret | part [14] | no evidence | no evidence | no evidence | no evidence |
-| 205 | An agent lists and settles pending saves | part [14] | no evidence | no evidence | no evidence | no evidence |
-| 206 | A bot asks for logins: allow for a day, week, month or year, or decline | part [14] | no evidence | no evidence | no evidence | no evidence |
-| 207 | Each bot's logins: ask first or always available; end access | part [14] | no evidence | no evidence | no evidence | no evidence |
+| 182 | Steps to add the extension, per browser | yes [12] | no evidence | part [12] | no evidence | no evidence |
+| 183 | Fill a login from the popup or with Shift-Command-L | part [12] | no evidence | part [1] | no evidence | no evidence |
+| 184 | Search and copy in the popup | part [12] | no evidence | no evidence | no evidence | no evidence |
+| 185 | Add or edit a login in the popup | part [13] | no evidence | no evidence | no evidence | no evidence |
+| 186 | "Save?" after signing in with a new password | part [13] | no evidence | no evidence | no evidence | no evidence |
+| 187 | Generate a password in the page | part [13] | no evidence | no evidence | no evidence | no evidence |
+| 188 | Fill a card (vault unlocked) | part [13] | no evidence | no evidence | no evidence | no evidence |
+| 189 | Fill a one-time code; ask the other device or the owner for it | part [12] | no evidence | no evidence | no evidence | no evidence |
+| 190 | Save a 2FA code from the page's QR or setup key | part [12] | no evidence | no evidence | no evidence | no evidence |
+| 191 | Fill on another address adds it to the login | part [12] | no evidence | no evidence | no evidence | no evidence |
+| 193 | Only Vulti's own signed helpers may talk to the app | part [13] | no evidence | part [1] | no evidence | no evidence |
+| 198 | Connect Claude Code, Codex or another agent by the bundled helper | part [13] | no evidence | part [1] | no evidence | no evidence |
+| 199 | Allow an agent: which logins, for how long | part [13] | no evidence | no evidence | no evidence | no evidence |
+| 200 | Banner while an agent has access; End | part [13] | no evidence | no evidence | no evidence | no evidence |
+| 201 | An agent changes a password: start, fill, commit or abort | part [13] | no evidence | no evidence | no evidence | no evidence |
+| 202 | An agent checks that a login still works | part [13] | no evidence | no evidence | no evidence | no evidence |
+| 203 | An agent sorts logins: label, site, user name, second factor, note, retire | part [13] | no evidence | no evidence | no evidence | no evidence |
+| 204 | An agent moves a secret out of notes, converts an entry, adds a secret | part [13] | no evidence | no evidence | no evidence | no evidence |
+| 205 | An agent lists and settles pending saves | part [13] | no evidence | no evidence | no evidence | no evidence |
+| 206 | A bot asks for logins: allow for a day, week, month or year, or decline | part [13] | no evidence | no evidence | no evidence | no evidence |
+| 207 | Each bot's logins: ask first or always available; end access | part [13] | no evidence | no evidence | no evidence | no evidence |
 | 208 | Reused, weak and to-change passwords, with counts | part [1] | no evidence | part [2] | no evidence | part [8] |
 | 209 | Not used in six months, with Retire | part [1] | no evidence | no evidence | no evidence | no evidence |
 | 210 | Change password on the site | part [1] | no evidence | no evidence | no evidence | no evidence |
 | 211 | Check passwords against known breaches | part [1] | no evidence | part [1] | no evidence | no evidence |
 | 212 | Last 100 events of this vault | part [1] | no evidence | part [2] | no evidence | no evidence |
 | 213 | Settings page | part [1] | no evidence | part [2] | no evidence | no evidence |
-| 214 | On trial: "Use iroh as well as tailcat", with counts of each | no [15] | no evidence | no evidence | no evidence | no evidence |
-| 215 | Help topics, and (?) buttons that go after "Got it" | part [1] | part [16] | no evidence | no evidence | no evidence |
+| 214 | On trial: "Use iroh as well as tailcat", with counts of each | no [14] | no evidence | no evidence | no evidence | no evidence |
+| 215 | Help topics, and (?) buttons that go after "Got it" | part [1] | part [15] | no evidence | no evidence | no evidence |
 | 216 | Vulti Help window (Command-?) | part [1] | no evidence | no evidence | no evidence | no evidence |
 | 217 | Docs, Privacy, Terms and Version | part [1] | no evidence | no evidence | no evidence | no evidence |
 | 218 | Error message in one alert | part [1] | no evidence | no evidence | no evidence | no evidence |
@@ -1619,4 +1632,4 @@ Sources: [1] `reports/linux/rows.tsv` 69c74339; [2] `checks/linux/vault.py` d581
 | WIN-6 | Window is left out of screenshots and screen sharing while it shows secrets | no evidence | no evidence | no evidence | no evidence | no evidence |
 | WIN-7 | Copied secrets are kept out of Windows clipboard history and cloud sync | no evidence | no evidence | no evidence | no evidence | no evidence |
 
-Sources: [1] `reports/windows/plan.md` f67ab40e; [2] `reports/windows/needs-windows.md` 56199204; [3] `reports/windows/plan.md` d663e17b; [4] `reports/windows/plan.md` 861861ff; [5] `reports/windows/plan.md` 4a9a1206; [6] `reports/windows/plan.md` 4f75b6a5; [7] `reports/windows/plan.md` 5de58187; [8] `reports/windows/speed.md` 4f75b6a5; [9] `windows/ui_shell/pdf_win_tests.blood` b1a0892b; [10] `windows/ui_shell/hands_win_tests.blood` b934924e; [11] `reports/windows/plan.md` 6ed331e1; [12] `checks/windows/reminder.sh` 5de58187; [13] `reports/windows/plan.md` 9d60dada; [14] `windows/ui_shell/doors_win.blood` 89b2e455; [15] `reports/review-2026-12-30/net.md` 6a1aaa6f; [16] `blood/ui_app/tests/os_names.blood` 248fcada
+Sources: [1] `reports/windows/plan.md` f67ab40e; [2] `reports/windows/needs-windows.md` 56199204; [3] `reports/windows/plan.md` d663e17b; [4] `reports/windows/plan.md` 861861ff; [5] `reports/windows/plan.md` 4a9a1206; [6] `reports/windows/plan.md` 4f75b6a5; [7] `reports/windows/plan.md` 5de58187; [8] `reports/windows/speed.md` 4f75b6a5; [9] `windows/ui_shell/hands_win_tests.blood` b934924e; [10] `reports/windows/plan.md` 6ed331e1; [11] `checks/windows/reminder.sh` 5de58187; [12] `reports/windows/plan.md` 9d60dada; [13] `windows/ui_shell/doors_win.blood` 89b2e455; [14] `reports/review-2026-12-30/net.md` 6a1aaa6f; [15] `blood/ui_app/tests/os_names.blood` 248fcada
