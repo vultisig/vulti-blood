@@ -47,7 +47,10 @@ pub layer Ways(air: std.sync.Shared<std.sync.Mutex<Air>>, me: u64, move called: 
         provide { Bus(air, me, called.clone()) } { app.link.Link.next(sid, host, n) }
     }
     fn address() -> Option<str> { far.with_mutex({ mut f => if f.lane.is_empty_linear() { .Some("") } else { f.lane[0].address() } }) }
-    fn dial(sid: str, address: str) { far.with_mutex({ mut f => if !f.lane.is_empty_linear() { let _ = f.lane[0].dial(sid, address) } }) }
+    fn dial(sid: str, address: str) {
+        provide { Bus(air, me, called.clone()) } { app.link.Link.dial(sid, address) }
+        far.with_mutex({ mut f => if !f.lane.is_empty_linear() { let _ = f.lane[0].dial(sid, address) } })
+    }
     fn over(sid: str) -> bool {
         if far.with_mutex({ mut f => f.has(sid) }) { return far.with_mutex({ mut f => f.lane[0].over(sid) }) }
         provide { Bus(air, me, called.clone()) } { app.link.Link.over(sid) }

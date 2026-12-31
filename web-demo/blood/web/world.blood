@@ -234,7 +234,14 @@ pub fn Dev.again(mut d: Dev, desk: std.sync.Shared<std.sync.Mutex<app.doors.Tabl
     d.send(.Size { info: ui.WindowInfo { w, h } })
 }
 
-pub fn Dev.typed(mut d: Dev, text: str) { d.win.input_with(mut d.s, .Commit { text: text.clone() }, app.draw, heard) }
+/// What was typed or pasted, for a scene. SECRET: in one block, wiped here once the scene has made its own of it. No `clone`: that is a second block, and
+/// one that is only let go of keeps what was in it until something else is written there.
+pub fn with_typed(b: [u8], f: |ui.Input| -> ()) {
+    let e = ui.Input.Commit { text: vault.text.of_bytes(b) ?? std.text.from_utf8_lossy(b) }
+    f(e)
+    match move e { .Commit { text, .. } => { let t = move text; std.text.zeroize(mut t) }, _ => () }
+}
+pub fn Dev.typed(mut d: Dev, text: [u8]) { with_typed(text) { e => d.win.input_with(mut d.s, e, app.draw, heard) } }
 
 /// The frame's text. A revealed secret has blanks there (`View.secret_text`): here they become its characters, for the page to draw.
 fn Dev.gather(mut d: Dev) {

@@ -13,7 +13,7 @@ struct Tie { sid: str, host: u64, guest: u64, round: u64, host_told: bool = fals
 /// The guest is done with that host until then; 0: until the host appears under another round.
 struct Rest { host: u64, guest: u64, until: u64, round: u64 }
 
-pub struct Air { frames: Vec<(str, Vec<u8>)> = [], offers: Vec<Offer> = [], ties: Vec<Tie> = [], rests: Vec<Rest> = [], last: u64 = 0 }
+pub struct Air { frames: Vec<(str, Vec<u8>)> = [], offers: Vec<Offer> = [], ties: Vec<Tie> = [], rests: Vec<Rest> = [], dialled: Vec<str> = [], last: u64 = 0 }
 pub fn Air.new() -> Air { Air {} }
 
 fn Air.offer(a: Air, i: u64) -> Offer { if i < a.offers.len() { a.offers[i].clone() } else { Offer {} } }
@@ -53,6 +53,9 @@ fn Air.forget(mut a: Air, me: u64, now: u64) {
     if me < a.offers.len() { a.offers.truncate(me) }
 }
 
+/// Whether a guest may begin in `sid`: `dial` named it, or it is of automatic sync. The road takes no word of a session that it has not heard of.
+fn Air.known(a: Air, sid: str) -> bool { a.dialled.contains(sid) || a.ties.any({ t => t.sid == sid }) }
+
 fn Air.waits(a: Air, start: str) -> bool { a.frames.any({ f => f.0.starts_with(start) }) }
 fn Air.take(mut a: Air, name: str) -> Option<Vec<u8>> {
     for i in 0..a.frames.len() { if a.frames[i].0 == name { return try { let (_, b) = a.frames.remove(i)?; .Some(move b) } catch { _ => .None } } }
@@ -64,12 +67,12 @@ fn frame(sid: str, host: bool, n: u64) -> str { "$sid.${if host { "host" } else 
 pub layer Bus(air: std.sync.Shared<std.sync.Mutex<Air>>, me: u64, move called: str): app.link.Link needs { page.Page } {
     fn name() -> str { called.clone() }
     fn send(sid: str, host: bool, n: u64, bytes: [u8]) -> bool {
-        std.sync.Shared.with_mutex<Air, bool>(air, |mut a: Air| -> bool { if a.ties.any({ t => t.sid == sid && t.over }) { return false }; a.frames.push((frame(sid, host, n), bytes.to_vec())); true })
+        std.sync.Shared.with_mutex<Air, bool>(air, |mut a: Air| -> bool { if a.ties.any({ t => t.sid == sid && t.over }) || (!host && n == 0 && !a.known(sid)) { return false }; a.frames.push((frame(sid, host, n), bytes.to_vec())); true })
     }
     fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<Air, Option<Vec<u8>>>(air, |mut a: Air| -> Option<Vec<u8>> { a.take(frame(sid, !host, n)) }) }
     // There is no relay: a code goes out without an address.
     fn address() -> Option<str> { .Some("") }
-    fn dial(_sid: str, _address: str) { }
+    fn dial(sid: str, _address: str) { std.sync.Shared.with_mutex<Air, ()>(air, |mut a: Air| { if !a.dialled.contains(sid) { a.dialled.push(sid.clone()) } }) }
     fn over(sid: str) -> bool {
         std.sync.Shared.with_mutex<Air, bool>(air, |mut a: Air| -> bool {
             let gone = false
