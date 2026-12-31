@@ -46,7 +46,7 @@ def lies():
     k = json.loads(first)["private_key"].split(":")[-1].encode()
     return [p for w, _, fs in os.walk(d.T) for f in fs if os.path.isfile(p := os.path.join(w, f)) and k in open(p, "rb").read()]
 try:
-    ok("before the first start the keyring has none", not kept()); a = d.start(app); d.tap("Got it"); shows(); first = wait()
+    ok("before the first start the keyring has none", not kept()); a = d.start(app); d.tap("Continue"); shows(); first = wait()
     ok("one is made and goes into the keyring, with both keys", whole(first), len(first))
     if whole(first):
         ok("and into no file", not lies(), lies()); a.terminate(); a.wait(10)

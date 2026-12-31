@@ -13,7 +13,7 @@ def names(d):
 def lookup(d, name): return sp.run(["secret-tool", "lookup", "app", "vulti-blood", "name", name], env=d.env, capture_output=True).stdout
 T_ALL, S_ALL = ["identity.pq.v1", "keys.kind", "tpm.device.v1", "tpm.identity.v1"], ["soft.device.v1", "soft.identity.pq.v1", "soft.identity.v1"]
 WAY = "This computer and a picture key. Use the picture each time you open the vault"; NAME = "blood test one"
-def start(d, app): d.reader(); a = d.app(app); d.tap("Got it"); time.sleep(3); return a
+def start(d, app): d.reader(); a = d.app(app); d.tap("Continue"); time.sleep(3); return a
 def used(t): return [int.from_bytes(q[6:10], "big") for q, a in t.log]
 
 d = Desk("x11", keep=W + "/one")

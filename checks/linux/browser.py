@@ -27,11 +27,11 @@ try:
         try: return json.loads(r.stdout.strip().split("\n")[-1])
         except ValueError: return {"e": r.stdout[-300:] + r.stderr[-600:]}
     os.makedirs(C); r = ask(); ok("before the app ran: the browser knows no such host", not r.get("r") and "not found" in str(r.get("e")), r)
-    d.reader(); a = d.app(I + "/bin/vulti-blood"); d.there("Got it", t=15); d.wait(lambda: os.path.exists(F), "the browser's file"); m = json.load(open(F))
+    d.reader(); a = d.app(I + "/bin/vulti-blood"); d.there("Continue", t=15); d.wait(lambda: os.path.exists(F), "the browser's file"); m = json.load(open(F))
     ok("the app wrote whom it answers", m["path"] == I + "/bin/vulti-native-host" and m["name"] == HOST and len(m["allowed_origins"]) == 1, m)
     r = ask(); ok("the extension's own id is the one that may ask", m["allowed_origins"] == [f"chrome-extension://{r.get('id')}/"], (r, m)); ok("the browser is answered by the app", (r.get("r") or {}).get("ok") is True and r["r"].get("locked") is True, r)
     m["allowed_origins"] = ["chrome-extension://" + "a" * 32 + "/"]; json.dump(m, open(F, "w")); r = ask(); ok("another extension is refused by the browser", not r.get("r") and "forbidden" in str(r.get("e")), r)
-    d.close_window(); a.wait(8); a = d.app(I + "/bin/vulti-blood"); d.there("Got it", t=15); time.sleep(0.5); r = ask(); ok("the next start mends the file", (r.get("r") or {}).get("ok") is True, r); a.terminate()
+    d.close_window(); a.wait(8); a = d.app(I + "/bin/vulti-blood"); d.there("Continue", t=15); time.sleep(0.5); r = ask(); ok("the next start mends the file", (r.get("r") or {}).get("ok") is True, r); a.terminate()
 except Exception as e: ok("ran to its end", False, repr(e))
 finally: d.close()
 sys.exit(bad > 0)

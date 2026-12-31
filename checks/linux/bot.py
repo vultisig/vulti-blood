@@ -9,7 +9,7 @@ APP, HOW = sys.argv[1] + "/bin/vulti-blood", (sys.argv[4:] or ["x11"])[0]; W = t
 A, B = (One(HOW, f"{W}/{h}", h, APP, own_net=False) for h in ("anna-pc", "bert-pc")); d = A; m = None; PW = "Test-2!birch lamp"; NAME = "bot test one"
 def make():
     """The owner's vault, of two devices."""
-    for x in (A, B): x.tap("Got it", t=25); time.sleep(.5)
+    for x in (A, B): x.tap("Continue", t=25); time.sleep(.5)
     A.tap("Add vault"); A.pick("This computer, a phone and"); A.tap("Continue"); A.tap("Vault name"); A.type(NAME); A.tap("Vault name again"); A.type(NAME); A.tap("Create vault"); A.says("Scan with your other device", 20); time.sleep(.5); B.tap("Scan"); B.scan(A); ok(2, "a vault of two devices", A.has("Make an emergency key", wait=90) and B.has("Make an emergency key", wait=30))
     A.tap("Make key"); A.tap("Coast picture 2", t=30); B.has("Made on", wait=150); A.files(W + "/key.png"); A.tap("Save to Files"); time.sleep(1); A.tap("Check key"); A.files(W + "/key.png"); A.tap("Choose image"); A.has("Emergency key checked", wait=90)
 def join():

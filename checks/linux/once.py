@@ -8,7 +8,7 @@ def ok(name, good, saw=""):
     bad += not good; print(("PASS " if good else "FAIL ") + name + ("" if good else f": {saw!r}"), flush=True)
 d = Desk("x11")
 try:
-    d.reader(); a = d.app(app); d.tap("Got it"); d.there("Add vault"); S = d.T + "/vulti-blood/app.sock"
+    d.reader(); a = d.app(app); d.tap("Continue"); d.there("Add vault"); S = d.T + "/vulti-blood/app.sock"
     front = lambda: d.run("xdotool", "getactivewindow", "getwindowname").stdout.strip()
     d.start("xterm", "-T", "over it", "-geometry", "160x60+0+0"); d.wait(lambda: front() == "over it", "another window in front")
     t = time.time(); b = d.app(app); r = b.wait(10); took = time.time() - t; ok("the second start ends by itself, well", r == 0, r); print(f"      after {took:.2f} s")

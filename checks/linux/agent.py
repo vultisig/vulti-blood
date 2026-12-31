@@ -27,4 +27,7 @@ def rotate():
     d.tap(d.row("birch.example")); ok(201, "the login has its old password", d.password() == SECRETS[1]); d.home(); t, bad = m.call("vulti_start_rotation", login_id="no such login"); ok(199, "a login that was not allowed is not touched", bad, t)
 def over():
     d.tap("End"); time.sleep(1); print("     ", [x for x in d.names() if "gent" in x or x == "End"]); t, bad = m.call("vulti_list_logins"); ok(200, "ended by the person: it gets nothing any more", bad, t); every = "".join(m.said); ok(198, "no password was ever said to it", not any(x in every for x in SECRETS)); d.lock(); t, bad = m.call("vulti_request_access", reason="again"); ok(199, "locked: it is told so and nobody is asked", bad and not d.has("Let an agent", wait=1), t)
-play([connect, refuse, allow, sort, rotate, over]); shutil.rmtree(W, True); end()
+def quick():
+    """Ticked at once, and then nothing moves: Allow has to wake by itself."""
+    n = m.ask("vulti_request_access", reason="a quick one"); d.has("a quick one"); d.tap("birch.example, bob"); ok(199, "ticked at once: Allow wakes by itself", wait(lambda: "sensitive" in d.there("Allow", None, .1)["states"], 6)); d.tap("Cancel"); m.hear(n); d.home()
+play([connect, refuse, quick, allow, sort, rotate, over]); shutil.rmtree(W, True); end()

@@ -98,9 +98,11 @@ The released app asks one after the other, this one four at once, as the Mac's.
 
 `checks/linux/three.py`, new: a vault of three devices; one is lost and replaced, and the old one is refused by the others. 15 of 15 on both desktops.
 
-`checks/linux/agent.py`, new: `vulti-mcp` on two pipes, as an agent starts it: refused, allowed one login of two, sorting it, a new password held and given up, ended, locked. No password was in anything it was told. 29 of 29 on both desktops. No real agent and no browser were there.
+`checks/linux/agent.py`, new: `vulti-mcp` on two pipes, as an agent starts it: refused, allowed one login of two, sorting it, a new password held and given up, ended, locked. No password was in anything it was told. 30 of 30 on both desktops. No real agent and no browser were there.
 
-**Found by it and mended, in the shared app, for every desktop:** the person closes the question, and the agent hears nothing: the app says no in its next turn of work, and nothing asked for that turn (100 s and more, also in the packages of 75a4fb6ef). The tests called the turn themselves. Now the app knows that it is owed, and three lines in the tests say when. The mend alone is `vulti-wip/agent-no`.
+**Found by it and mended, in the shared app, for every desktop:** the person closes the question, and the agent hears nothing: the app says no in its next turn of work, and nothing asked for that turn (100 s and more, also in the packages of 75a4fb6ef). The tests called the turn themselves. Now the app knows that it is owed, and three lines in the tests say when. It is on main.
+
+**And in the same question:** Allow is grey for its first two seconds, and who ticked a login within them found it grey after them too, for nothing woke the window. In the packages up to 4430. Now the seconds are counted while the question waits: 24 of 24 on both desktops, and a line in the tests that fails without it. `vulti-wip/agent-allow`.
 
 `checks/linux/fill.py`, new: Chromium 159 and the app of the release package on one desktop, the package's extension, helper and socket between them, on pages that stand in for sites: filled and signed in, locked and unlocked, searched, copied, added, changed, "Save?", a password made in the page, a card, a setup key saved and its code filled, a login filled on another address. 33 of 33 on both desktops. What the site got is read at the site. No Firefox, no real site.
 

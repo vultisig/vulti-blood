@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from people impo
 APP, HOW = sys.argv[1] + "/bin/vulti-blood", (sys.argv[2:] or ["x11"])[0]; W = tempfile.mkdtemp(prefix="vpair"); NAME = "pair test one"
 A, B = (One(HOW, f"{W}/{h}", h, APP) for h in ("anna-pc", "bert-pc"))
 def make():
-    for d in (A, B): d.tap("Got it", t=25); time.sleep(.5)
+    for d in (A, B): d.tap("Continue", t=25); time.sleep(.5)
     A.tap("Add vault"); A.pick("This computer, a phone and"); A.tap("Continue"); A.tap("Vault name"); A.type(NAME); A.tap("Vault name again"); A.type(NAME); A.tap("Create vault"); ok(9, "a setup under way, with its code", A.says("Scan with your other device", 20)); A.tap("Cancel"); ok(9, "cancelled: as if nothing was", A.has("Create vault") or A.has("Add vault"), A.names())
     A.home(); 
     if A.says("Add vault", 1): A.tap("Add vault"); A.pick("This computer, a phone and"); A.tap("Continue")

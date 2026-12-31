@@ -65,7 +65,7 @@ class One(desk.Desk):
         for _ in range(8):
             if s.there("Clear", None, .1): s.tap("Clear"); time.sleep(.3)
             if s.there("Lock", None, .6) or s.there("Get", None, .1): return
-            b = next((x for x in ("Got it", "Done", "Back", "Cancel", "Discard") if s.there(x, None, .1)), None); s.tap(b) if b else s.key("Escape"); time.sleep(.5)
+            b = next((x for x in ("Got it", "Continue", "Done", "Back", "Cancel", "Discard") if s.there(x, None, .1)), None); s.tap(b) if b else s.key("Escape"); time.sleep(.5)
     def scan(s, other):
         """What the other's screen shows, brought here as a picture once a code can be read on it."""
         p = f"{s.T}/code-{time.time()}.png"; wait(lambda: other.run("zbarimg", "-q", other.look(p)).returncode == 0, 15); s.files(p); s.tap("Choose image")

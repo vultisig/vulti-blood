@@ -39,7 +39,7 @@ def keyed(d, w):
 def saved(d, to): d.tap("Settings", t=30); d.tap("Backup and export"); files(d, to); d.tap("Save encrypted backup…"); return says(d, f"Backup saved as {os.path.basename(to)}.")
 def make():
     """The vault, by hand; about a minute, most of it the key that is hidden in a picture."""
-    d = Desk("x11", keep=W + "/made"); d.reader(); a = d.app(APP); d.tap("Got it"); d.tap("Add vault"); d.tap(WAY); d.tap("Continue")
+    d = Desk("x11", keep=W + "/made"); d.reader(); a = d.app(APP); d.tap("Continue"); d.tap("Add vault"); d.tap(WAY); d.tap("Continue")
     d.type(NAME); d.tap("Vault name again"); d.type(NAME); d.tap("Create vault"); keyed(d, W)
     d.tap("Add"); d.tap("Login"); d.tap("Site"); d.type("www.amber.example"); d.key("Tab"); d.type(USER); d.key("Tab"); d.type(PASS); d.tap("Notes"); d.type("first note"); d.tap("Save")
     ok("a login is there after its save", says(d, f"amber.example, {USER}")); saved(d, W + "/kept/later.backup"); d.tap("Back"); d.tap("Done"); d.tap("Lock"); ok("locked", says(d, "Unlock")); time.sleep(1); a.terminate(); a.wait(); d.close()
@@ -104,13 +104,13 @@ def backup(d, a):
 def restore(d, a):
     """A new computer: the backup and the picture are the whole vault."""
     def begin(): d.tap("Add vault"); files(d, W + "/kept/later.backup"); d.tap("Import backup"); r = says(d, "Backup loaded"); d.tap(WAY); d.tap("Continue"); return r
-    d.tap("Got it"); ok("restore: the backup is read", begin(), seen(d)); keyless(d, "restore"); begin(); files(d, W + "/keys/picture.png"); d.tap("Choose your key"); d.tap("Vault name", t=30); d.type(NAME); d.tap("Open"); keyed(d, d.T + "/new"); ok("restore: the login is there", says(d, f"amber.example, {USER}", 20), seen(d))
+    d.tap("Continue"); ok("restore: the backup is read", begin(), seen(d)); keyless(d, "restore"); begin(); files(d, W + "/keys/picture.png"); d.tap("Choose your key"); d.tap("Vault name", t=30); d.type(NAME); d.tap("Open"); keyed(d, d.T + "/new"); ok("restore: the login is there", says(d, f"amber.example, {USER}", 20), seen(d))
 SCENES = dict(locked_get=locked_get, refused=refused, opened=opened, session_lock=session_lock, wrong=wrong, closed=closed, never=never, backup=backup, restore=restore, join=join)
 def scene(name, how):
     T = f"{W}/{name}-{how}"; shutil.rmtree(T, ignore_errors=True); os.makedirs(T + "/data") if name == "restore" else shutil.copytree(W + "/made/data", T + "/data"); os.chmod(T, 0o700); os.makedirs(T + "/bin")
     open(T + "/bin/xdg-open", "w").write(f'#!/bin/sh\necho "$1" > {T}/opened\n'); os.chmod(T + "/bin/xdg-open", 0o755)
     d = Desk(how, keep=T); d.env["PATH"] = T + "/bin:" + d.env["PATH"]
-    try: d.reader(); a = d.app(APP); d.there("Got it" if name == "restore" else "Unlock"); time.sleep(1.5); SCENES[name](d, a)   # one looks before one clicks: with four of these at once the first moments are slow
+    try: d.reader(); a = d.app(APP); d.there("Continue" if name == "restore" else "Unlock"); time.sleep(1.5); SCENES[name](d, a)   # one looks before one clicks: with four of these at once the first moments are slow
     except Exception as e: ok(f"{name}: ran to its end", False, repr(e)); d.look(T + "/shot.png")
     finally: d.close()
 if __name__ == "__main__":

@@ -20,8 +20,7 @@ I, HOW = os.path.abspath(sys.argv[1]), (sys.argv[3:] or ["x11"])[0]; W = tempfil
 shutil.copytree(sys.argv[2], W, dirs_exist_ok=True, ignore=lambda _, f: [x for x in f if x.endswith((".sock", "-x11", "-wayland"))]); PROFILE = W + "/made/config/chromium"; os.makedirs(PROFILE)
 sp.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-keyout", W + "/k", "-out", W + "/c", "-days", "2", "-subj", "/CN=sites"], check=True, capture_output=True); open(W + "/site.pem", "w").write(open(W + "/k").read() + open(W + "/c").read())
 d = One(HOW, W + "/made", "anna-pc", I + "/bin/vulti-blood", size=(2000, 900))   # room for both windows; B = None
-# The packaged extension with another key for its shortcut, and nothing else changed: Alt+Shift+L, as a person can choose in the browser's own page.
-X = W + "/extension"; shutil.copytree(I + "/share/vulti-blood/extension", X); M = open(X + "/manifest.json").read(); assert M.count('"Ctrl+Shift+L"') == 1; open(X + "/manifest.json", "w").write(M.replace('"Ctrl+Shift+L"', '"Alt+Shift+L"'))
+X = I + "/share/vulti-blood/extension"
 ID = "".join(chr(97 + int(c, 16)) for c in hashlib.sha256(base64.b64decode(json.load(open(I + "/share/vulti-blood/extension/manifest.json"))["key"])).hexdigest()[:32])
 def sent(): return [json.loads(x) for x in open(W + "/sent")] if os.path.exists(W + "/sent") else []
 def code(at): h = hmac.new(base64.b32decode(KEY), struct.pack(">Q", int(at) // 30), hashlib.sha1).digest(); o = h[-1] & 15; return f"{(struct.unpack('>I', h[o:o + 4])[0] & 0x7fffffff) % 1000000:06d}"
@@ -63,7 +62,7 @@ def popup():
     B.at("https://unknown.example/login"); B.get(); ok(183, "a site that is not in the vault: none", B.says("None found"), B.said()); ok(183, "and its page has nothing", B.box("user") == "" == B.box("pass")); B.shut()
     B.at("https://www.birch.example.evil.example/login"); B.get(); ok(183, "a name that only begins so gets nothing", B.says("None found") and B.box("pass") == "", B.said()); B.shut()
 def keys():
-    B.go("https://www.amber.example/login"); front(); d.key("alt+shift+l"); ok(183, "the shortcut fills without the popup", got("www.amber.example", "ada@mail.example", "Test-1!amber lamp"), B.page("location.href"))
+    B.go("https://www.amber.example/login"); front(); d.key("alt+shift+l"); ok(183, "Alt+Shift+L fills without the popup", got("www.amber.example", "ada@mail.example", "Test-1!amber lamp"), B.page("location.href"))
 def search():
     B.at("https://unknown.example/login"); B.put("#search", "amber"); B.press("#search-go"); ok(184, "a search finds another site's login", B.says("amber.example", "ada@mail.example"), B.said()); B.press("#f-pass-copy"); ok(184, "its password copied", wait(lambda: d.pasted() == "Test-1!amber lamp", 5)); B.press("#f-user-copy"); ok(184, "its name copied", wait(lambda: d.pasted() == "ada@mail.example", 5))
     B.press("#found-fill"); ok(191, "filled on this other site", got("unknown.example", "ada@mail.example", "Test-1!amber lamp"), B.said()); ok(191, "which is said to be one of its sites now", B.says("alternate site"), B.said()); B.shut(); d.home(); d.tap(d.row("amber.example")); ok(191, "and is one in the vault", d.has("unknown.example"))
