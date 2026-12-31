@@ -233,8 +233,10 @@ fn book(mut s: app.App) -> app.addresses.Book needs { app.device.Disk } {
 fn say_known(mut s: app.App) needs { app.device.Disk, app.link.Link } {
     let all: Vec<str> = []
     if s.has_main { let b = book(mut s); for t in b.tcs { all.push(t.1.clone()) } }
+    // The owner's devices, where we are a member, are another person's.
+    let ours = all.len()
     if s.sharing.ship is .Some(x) { for t in x.book.tcs { all.push(t.1.clone()) } }
-    app.link.Link.known(all)
+    app.link.Link.known(all, ours)
 }
 
 /// A run by a code comes first.

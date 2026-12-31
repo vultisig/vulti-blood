@@ -31,7 +31,7 @@ pub service Link {
     /// The local network may be used from now on. A way that has it since it began takes no notice.
     fn near() {}
     /// The addresses of this vault's devices, all of them, each round: strangers do not keep them out (iroh).
-    fn known(_addresses: [str]) {}
+    fn known(_addresses: [str], _ours: u64) {}
     /// A connection of automatic sync that is there, once: the name to call it by (as a `sid`), whether this side is
     /// the host, and which device was dialled, 0 for one that was found.
     fn met() -> Option<(str, bool, u8)>;
@@ -96,7 +96,7 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
     // Port 47824 (Road.auto).
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { way.auto(host, guest, round, hurry, dial) }
     fn near() { way.near() }
-    fn known(addresses: [str]) { way.known(addresses) }
+    fn known(addresses: [str], ours: u64) { way.known(addresses, ours) }
     fn met() -> Option<(str, bool, u8)> { way.met() }
     fn done(sid: str, again: Option<u64>) { way.done(sid, again) }
     fn tried(id: u8) -> str { way.tried(id) }
@@ -136,7 +136,7 @@ pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_
     // The tests' driver, which alone has a folder here, says with its letters which ways there are: `i` or `tr` is without the local network to the end, or
     // two on one machine would never use the relay (blood/ui_app/main.blood, VULTI_NET).
     fn near() { if !root.is_empty() { return }; if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.near() } } }
-    fn known(addresses: [str]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.known(addresses) } } }
+    fn known(addresses: [str], ours: u64) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.known(addresses, ours) } } }
     fn met() -> Option<(str, bool, u8)> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.met() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.met() } } }
     fn done(sid: str, again: Option<u64>) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.done(sid, again) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.done(sid, again) } } }
     fn soon(id: u8) -> bool { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.soon(id) } } else { false } }
