@@ -13,6 +13,8 @@ pub struct State {
     taken: bool = false
     /// Asks that wait for the person, in their order, and the one that is asked now.
     held: Vec<Held> = []
+    /// Asks that have their answer when something changes (`tell_told`).
+    told: Vec<Told> = []
     looking: u64 = 0
     /// A browser asked for the other vault: this one's window ends once it has its answer (`to_front`).
     switches: bool = false
