@@ -14,10 +14,10 @@ jobs:
     strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] } }
     steps:
       - id: cpu
-        run: grep -m1 'model name' /proc/cpuinfo; if grep -q 'EPYC 9V74' /proc/cpuinfo; then echo "it=1" >> "$GITHUB_OUTPUT"; fi
+        run: grep -m1 'model name' /proc/cpuinfo; echo "it=1" >> "$GITHUB_OUTPUT"
       - if: steps.cpu.outputs.it == '1'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
-        with: { persist-credentials: false, ref: 96b2317798bdf8a79be2081da26915afdc7cd502 }
+        with: { persist-credentials: false, ref: 2bd091883d571ccf948d1838b15b9276f03949ba }
       - if: steps.cpu.outputs.it == '1'
         run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
       - if: steps.cpu.outputs.it == '1'
@@ -33,7 +33,7 @@ jobs:
         run: checks/ci/tools.sh
       # The six runs that ended at the link's 5 s were all on this processor, and in each the part with one device had gone before; with two devices alone and 60 s
       # the longest wait there was 0.3 s. So: both parts, the script as it was, then the one that waits.
-      - name: On an AMD EPYC 9V74, both scripts with the other's limit too
+      - name: Three whole runs on 4437, with a clock at each step of both devices
         if: steps.cpu.outputs.it == '1'
         run: |
           . "$VT/env.sh"; t="$RUNNER_TEMP"; blood/ui_app/workspace.sh "$t/ws" > /dev/null; export VULTI_STAMPS=1
@@ -52,5 +52,5 @@ jobs:
           more(new.replace("\\t60\\n","\\t5\\n"), t+"/new5.py"); more(new, t+"/new60.py")
           P
           grep -c 't60.n' "$t"/old60.py "$t"/new5.py
-          for w in old5 new5 old60 new60 old5; do ONLOOKER_RUNS=4 timeout 900 python3 "$t/$w.py" busy "$t/ui" "$t/devices" > "$t/said" 2>&1 || :
-            echo "EYE ${{ matrix.n }} $w: $(tail -1 "$t/said")"; grep -v "^  after" "$t/said" | cut -c1-300 | head -60; done
+          for w in new60 old5 new60; do timeout 1500 python3 "$t/$w.py" $([ $(( ${{ matrix.n }} % 2 )) = 1 ] || echo busy) "$t/ui" "$t/devices" > "$t/said" 2>&1 || :
+            echo "EYE ${{ matrix.n }} $w: $(tail -1 "$t/said")"; grep -v "^  after" "$t/said" | cut -c1-300 | head -90; done
