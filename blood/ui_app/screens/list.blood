@@ -881,17 +881,10 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                             let action = if held && s.items.rows.menu is .Some(of) { Msg.RowPicked { of: of.clone(), n: i, name: x.name.clone(), origin: if !phone || m is .Items { msg: .MoveFolder { .. } } { .Some(choice_button(v.scope_id().child(key), x)) } else { .None } } }
                                 else if keyboard { Msg.ListMenuPick { n: i, key: key.clone(), turn: s.list_turn, back } }
                                 else { m.clone() }
-                            if !x.sign.is_empty() {
-                                let high: f32 = if adding { if phone { 50.0 } else { 40.0 } } else if phone { 48.0 } else { 32.0 }
-                                let row: Option<RowOf> = if row_keys { s.items.rows.menu.clone() } else { .None }
-                                symbol_menu_row(mut v, key, x, name, high, c, move action, keyboard, i, s.list_turn, row, s.items.rows.back)
-                            } else {
-                                menu_item(mut v, key, name, x.ticked, c, move action, if phone { 48.0 } else { 28.0 })
-                                if keyboard { list_choice_keys(mut v, i, key, s.list_turn) }
-                                if row_keys && s.items.rows.menu is .Some(of) {
-                                    row_choice_keys(mut v, s.items.rows.back, of, i, x.name)
-                                }
-                            }
+                            // Every choice has a sign; a line without one is a heading.
+                            let high: f32 = if adding { if phone { 50.0 } else { 40.0 } } else if phone { 48.0 } else { 32.0 }
+                            let row: Option<RowOf> = if row_keys { s.items.rows.menu.clone() } else { .None }
+                            symbol_menu_row(mut v, key, x, name, high, c, move action, keyboard, i, s.list_turn, row, s.items.rows.back)
                         } else if !x.sign.is_empty() {
                             v.row(key, ui.Box { h: .Fixed { pt: if phone { 48.0 } else { 32.0 } }, gap: 12.0, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
                                 v.row("glyph", ui.Box { w: .Fixed { pt: 28.0 }, justify: .Center }) { mut v => app.look.symbol(mut v, "icon", x.sign, 15.0, c.dim) }
@@ -908,13 +901,6 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             }
         }
     }
-}
-
-fn menu_item(mut v: ui.View<Msg>, key: str, name: str, on: bool, c: app.look.Ink, move msg: Msg, height: f32) {
-    let style = ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.14)), color: .Some(if on { c.primary } else { c.word }), font: app.look.font(app.look.BODY, ui.FACE_REGULAR), pad: ui.Insets.xy(10.0, (height - app.look.line_of(app.look.BODY)) / 2.0) }
-    v.button_box(key, name, .Fill, .Fixed { pt: height }, v.style(style), move msg)
-    v.describe_role(.MenuItem)
-    if on { v.describe(ui.SELECTABLE | ui.SELECTED, "") }
 }
 
 /// Keep one full-width menu target. The glyph and visible label are decorative.
