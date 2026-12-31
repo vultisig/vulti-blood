@@ -440,7 +440,6 @@ test "a link that ended on one side without a word: the other lets it go for the
 fn knows_all(o: app.setup_screens_tests.One) -> bool {
     let .Some(h) = o.w.s.flow.has else { return false }
     let (a, b) = (app.auto.ids_of(h), app.auto.ids_of(app.summary_of(o.w.s.open.stored.log) catch { app.call.Fault { .. } => return false }))
-    for x in mut [a.records, a.retired, b.records, b.retired] { x.sort() }
     a.records.len() == b.records.len() && a.retired.len() == b.retired.len() && b.records.all({ r => a.records.contains(r) }) && b.retired.all({ r => a.retired.contains(r) })
 }
 
