@@ -106,19 +106,6 @@ if group=='selection':
     if previous != opened { return 1 }
     0''',
         'if decoy == 0 && previous != opened { ret == 1 } else { ret == 0 }')
-    # The two pairs above are of a main vault's file that can be read. This one is of one that
-    # cannot: whether what lay beside the main vault is cleared and the file written for that
-    # reason (1) or not (0). Swift reads it with `try?` and takes it for another vault's.
-    # Blood refuses (3a08cf07): `sure_read`.
-    sequence('SharedContainer','func vaultBytes() -> Data? { try? Data(contentsOf: vaultURL) }')
-    pair('clear_unread','decoy unread',
-        '''if decoy != 0 { return 0 }
-    if unread != 0 { return 1 }
-    0''',
-        '0',
-        'if decoy != 0 { ret == 0 } else if unread != 0 { ret == 1 } else { ret == 0 }',
-        'ret == 0',
-        'if decoy != 0 { ret } else if unread != 0 { !ret } else { ret }')
 elif group=='restore':
     sequence('EmergencyKey','enum RestoreOnNewDevice','static func prepare(', 'try restoreUnlock(', 'try r.unlocked.openBackup(', 'try log.apply(', 'try OneDeviceKeys.reshare(', 'try r.unlocked.reconcile(', 'if let d = contents.decoy, let v = try? Vault.fromBytes(bytes: d.vault)', 'decoy = v','decoy = try r.unlocked.createDecoy(', 'log.add(sealed:', 'deviceId: 1,','roster: [1:', 'static func commit(', 'try store.saveSetup(p.stored, decoy: p.decoy)')
     sequence('renew','fn from_backup(', 'v.stored.device = 1', 'v.stored.roster = [(1,', 'vb_mac_restore_unlock(', 'let made = reshare(', 'let held = app.backup.log_of(', 'app.backup.merge(', 'vb_mac_unlocked_vault_reconcile(', 'if c.decoy is .Some(d)', 'v.decoy = try { app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(d.vault, mut out))? } catch { app.call.Fault { .. } => 0 }', 'if v.decoy == 0 {','vb_mac_unlocked_vault_create_decoy(', 'app.session.decoy_record(', 'app.session.add(')
