@@ -22,6 +22,7 @@ x64; on arm64 the toolkit's own test ran out of its time there (52855923143), as
 | A disk that never answers | 19 | 19 |
 | The toolkit's own test | 19 groups | 18 groups |
 | Whom the network trusts (`windows-relays`): Windows' root store decides; another name, an old one, a stranger's, one in Disallowed are refused. Run 52825848935, branch `windows-relays-try`, an earlier compiler and toolkit; that code is on main now | 8 | 8 |
+| Two throw-away devices of ours on one machine, by iroh's public relay euc1-1, one run a processor (decision 85), run 52882859096, the same branch: an address there, one dials the other, 100 KB each way at once, the end is told | 0.9 s, 0.38 s, 2.32 s, right | 0.8 s, 0.35 s, 2.25 s, right |
 
 "By its window": `checks/windows/by_hand.ps1`, through what a screen reader is told, and keys. The full way is a test build's, with stand-in keys. **No release build
 has held a vault on Windows yet**: that wants a PC with Hello and a person (`reports/windows/on-a-pc.md`).
@@ -70,5 +71,6 @@ hiding a key in a picture 1.16, reading it out 1.10, and three by a twentieth or
 ## Missing
 
 - A person at a PC: TPM, Hello, a release build with a vault, camera, Wi-Fi, Narrator, SmartScreen, a graphics card, more than one screen.
-- The way to a public relay from Windows: never tried. One run a processor is allowed (decision 85) and not made yet. Whom it trusts was tried against this machine alone.
+- The app itself by a public relay: the two devices above are the network's test program, on one machine and with made-up keys; no app of ours has synced that way on
+  Windows, nor two machines behind two routers.
 - The released store taken over in place (decision 74): not begun here. Signing: the owner's.
