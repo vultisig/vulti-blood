@@ -57,3 +57,51 @@ where every way says it, none, and the longest 1.3 s. So tailcat, iroh and the l
 dial of 0.2 to 1.7 s and not a measurement. All of this is a model; the rig comes with step (b), and there a removal, a share and a merge by name.
 
 **Not solved by it:** a released app on the other side stays on the way that won. There the road could prefer tailcat for a moment when both are about to connect; that is a wait for everyone, so I would not.
+
+# Wherever they are: decision 97
+
+What there is today, read in the code: every device listens at one relay and dials the others; an address names the relay with its host, so it goes on working when the relay is no more in the map, for as long as
+that relay runs; a device keeps its relay and leaves it only after three starts and an hour in which it did not answer; new addresses go from device to device inside the sessions, with the time since when.
+
+**1. The local network is a way like the others**, first in kind. Bonjour says who is there; a device of an open link that appears is dialled, does its handshake, joins, and takes over after three answers.
+When the Wi-Fi goes, its way is late in 0.3 to 0.75 s and the next has it. A guest network that hides the devices, or shows one and lets nothing through, gives a dial that fails or a way that never answers three times:
+it is never chosen. It is tried again when the network changes and once a minute while the window is in front.
+
+**2. The relay for the pair.** Not the one nearest to one of them but the one with the least time from one to the other. Each device measures its times to the relays when it starts, wakes or changes its network or
+address, and at most every 30 minutes in use; tailcat's and iroh's are one list. Inside the sealed channel, to a side that knows the layer, it says its five best and the one it stands at (`relays`: which library,
+which relay, ms). Both add the two times for each relay that both named, and take the least; at a tie the lower name. If that is a fifth and 20 ms less than the sum for the relay in use, the side that is dialled opens a
+listener there as well, says its address in the channel, and the other dials it: one more way, which joins and is taken by the rules above, so the old one is left only after the new one has answered. What was measured on the way
+itself counts more than the sum: if the new one is not better in truth, it is not taken, and not tried again for 30 minutes unless a network changed.
+
+**3. Who moves is still found.** The rule: *a device listens at its own relay and wherever a device of its vault last knew it, until that one has said that it has the new address.* It keeps, beside its keys, the
+relays it was known at and by whom; `moved` and `moved_got` in the channel, or a session at the new address, end that. At most three listeners at a time: its own, the pair's, the oldest that somebody still
+needs. It goes by turns when there are more, 30 s each. There is no end by the calendar: a device that was off for a month is the case it is for. It ends when all have the new address, when the device is taken out of the
+vault, or when that relay has been silent for three starts and a day.
+
+*What it costs a phone:* one more connection to a relay while the app is in front, one packet about every minute on it; in the background there is none, as today. To be measured before a phone does it.
+
+| Case | how they meet | how long |
+|---|---|---|
+| One moved, the other did not | the one that moved dials the other, whose address is right, and says its new one | today already; one dial by a relay, about 0.5 s |
+| Both moved while apart | each listens where the other last knew it, too | today not until one of them is dialled at a relay that it kept; with the rule one dial, 0.5 to 1 s, more from another continent |
+| One was off for a month, the others moved | they still listen where it knew them; it dials there | as above |
+| It moved, and so did they | the same from both sides | as above |
+| The old relay is not in the map any more, but runs | the address has its host | as above |
+| **The old relay is gone for good** | iroh's address, which is another company's relay, and the local network; a third device of the vault that knows both | 1 to 3 s by iroh |
+| **Both libraries' old relays are gone, or iroh is off, both moved, no third device, never on one local network** | **they do not meet** | **only by a new code, or once on one Wi-Fi** |
+
+The last line is the case that needs a person today, and it stays. It takes the end of a relay of Tailscale's and one of iroh's between two meetings. A rule without a message could narrow it: *who finds the relay of an
+address dead tries that same key at the next relay of the present map, and who listens at a dead one listens there too.* It asks nothing of the other side but the same map. I would build it; it is a new rule of where to
+look, not of what is said. Today, before any of this, two devices that both left their relays for good meet by none but iroh, the local network or a third device.
+
+*The released app on the other side* gets what needs no message: ours listens where it was last known, and dials the other where that one says it is. It never says that it has the new address; that it dialled the new one is the sign.
+
+**4. For the owner: who learns what.** A relay sees that a key asks for another key, from which address on the internet, when, and how much; not what. That is so today. It grows in three places. (a) A device's key is seen at
+up to three relays at a time and not at one, and moving about leaves it known at the old one for longer: Tailscale runs all of tailcat's, so for that company it is not news; for iroh's company the same. (b) Both companies see the same two people
+at the same time, as today when both are on. (c) Each device tells the other devices of its own vault its times to relays, from which one can tell the part of the world it is in; a person who is a member of a vault and no device
+of it is not told. One who watches a network sees connections to up to three relays. Nothing more is asked of the relays than today, and no place is asked of the system.
+
+**5. The proof.** The fault run with a traveller: Wi-Fi to mobile and back; another country, which is its folder going on on another machine; a night asleep; both at once; each with a login saved, a code asked for and a share
+on its way: nothing lost or doubled, and the seconds until in step.
+
+**The order:** step (b) with the local network and two ways; (c); then the relay for the pair and `moved`; then the traveller.
