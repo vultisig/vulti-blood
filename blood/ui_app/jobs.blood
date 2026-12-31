@@ -411,7 +411,8 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             let of = try { app.quick.rebuild(w)? } catch { e => {
                 // Not finished: its answers are in the memo, and nothing is written.
                 if e.tag == app.quick.PART { let (done, total) = app.quick.known(w)?; return .QuickPart { done, total } }
-                w.agent_first()
+                // Not once the vault is gone: these files would be newer than what Lock wrote last, and the decoy's session writes none then.
+                if !app.quick.gone(w.unlocked) { w.agent_first(); app.places.even() }
                 fail e
             } }
             if of == had { app.stored.stores_again() }
