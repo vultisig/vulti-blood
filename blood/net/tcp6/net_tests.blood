@@ -323,3 +323,33 @@ test "4 MB through a relay that keeps 32 packets: what is sent again is not what
         }
     }
 }
+
+test "a way that becomes slow at once loses nothing: what went is not sent again" {
+    provide { std.sys.Random.Fixed } {
+        for stamps in [true, false] {
+            let o = tcp6.Options { widest: 8 << 20, offers: 4 << 20, stamps, begins: 55 }
+            let n = tcp6.sim.Net.new(tcp6.sim.Faults { delay_ms: 100 }, 1, o, o)?
+            n.b.listen(1)
+            let x = n.a.connect(tcp6.sim.B, 1, n.now)
+            let data = std.rand.stream_bytes(3, 60_000)
+            let y: Option<tcp6.Id> = .None
+            let took: Vec<(u64, u64)> = []
+            for k in 0..5 {
+                if k == 3 { n.faults.delay_ms = 900 }
+                let (began, before, sent, got): (u64, u64, u64, u64) = (n.now, n.counts().0, 0, 0)
+                let into = std.bytes.Bytes.new()
+                while got < data.len() && n.now < began + 60_000 {
+                    if sent < data.len() { sent += n.a.write(x, data[sent..]) }
+                    if y is .None { y = n.b.accept(1) }
+                    n.step()
+                    if y is .Some(e) { into.clear(); got += n.b.read(e, mut into, 65536) }
+                    if got < data.len() && !n.advance() { break }
+                }
+                took.push((n.now - began, n.counts().0 - before))
+                n.run(3000)
+            }
+            // 50 segments and their answers. Without the clocks the first of them again after a timeout, and all the rest: 17 s for the second.
+            for k in 3..5 { assert !stamps || took[k].0 <= 910 && took[k].1 <= 56 }
+        }
+    }
+}

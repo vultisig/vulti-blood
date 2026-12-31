@@ -137,6 +137,7 @@ priv fn selected(mut c: Conn, news: bool, now: u64) {
     if news {
         c.dups = c.dups + 1
         c.work = true
+        c.looked = false
     }
     if news && c.recovering && held(c, c.mark, c.max) > 2 * c.mss {
         // What was sent after the last of the repairs is there, and what is still missing is not: lost once more. Nothing
@@ -216,6 +217,7 @@ priv fn again(mut c: Conn, l: Limits, now: u64, from: u32, end: u32, mut to: Vec
     let after = plus(from, sent)
     if before(c.nxt, after) { c.nxt = after }
     c.mark = c.max
+    if !c.looked { c.look_at = now + c.srtt * 5 / 4000 + 10 }
     arm(mut c, l, now)
     sent
 }

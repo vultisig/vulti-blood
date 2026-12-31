@@ -20,6 +20,7 @@ priv const MOST_AT_ONCE: u64 = 16
 /// has waited longest, and after a loss that is what was sent again.
 priv const RELAY: u64 = 32
 priv const RELAY_EACH: u64 = 1
+priv const RELAY_MOST: u64 = 12
 /// The least MSS believed of a peer, so that it cannot ask for a header a byte. gVisor's `TCPMinimumMSS`.
 priv const LEAST_MSS: u64 = 88
 /// What an MSS option that is not there means for IPv6 (RFC 9293 section 3.7.1).
@@ -38,6 +39,10 @@ priv enum Phase { Dialling, Answering, Synced, TimeWait, Dead }
 /// Who has the connection: the caller, a listener's queue, or nobody any more.
 @derive(Copy, Eq)
 priv enum Owner { App, Queue, Nobody }
+
+/// The window before a timeout, and when that was.
+@derive(Copy)
+priv struct Before { at: u64, cwnd: u64, ssthresh: u64, cubic: Cubic }
 
 /// Sequence numbers, `to` not included. `when`: of two pieces that came, the one that grew later has the higher.
 @derive(Copy)
@@ -99,6 +104,11 @@ priv struct Conn {
     /// `max` when something was last sent again.
     mark: u32,
     sent_at: u64,
+    /// When what was sent again last should have been told of, and whether it was looked at once already since the peer said anything new.
+    look_at: u64,
+    looked: bool,
+    /// What the first of these timeouts found.
+    before: Option<Before>,
     /// When anything was, an ACK too.
     spoke_at: u64,
 
@@ -183,7 +193,7 @@ priv fn conn(owner: Owner, phase: Phase, peer: [u8; 16], peer_port: u16, port: u
         recover: iss.wrapping_add(1), again: false, sacks: true, stamps: true, stamp_from: iss.wrapping_mul(0x9e37_79b1), recent: 0, sacked: [], high: iss, rescue: iss, mark: iss, sent_at: now, spoke_at: now,
         srtt: 0, rttvar: 0, rto: FIRST_RTO, timed: .None, tries: 0, since: now,
         rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, wide_in: 0, wide_out: 0, flow: 0, counted: 0, flow_at: now, wants: 0, rest_at: NEVER, edge_at: 0, said: 0, ours: false, begins: 0, stood: false, heard: now,
-        ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, end_at: NEVER, burst: 0, burst_at: 0, more_at: NEVER,
+        ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, end_at: NEVER, burst: 0, burst_at: 0, more_at: NEVER, look_at: NEVER, looked: false, before: .None,
         told_at: 0, told: 0,
     }
 }
@@ -210,12 +220,13 @@ priv fn quiet(mut c: Conn) {
     c.probe_at = NEVER
     c.end_at = NEVER
     c.more_at = NEVER
+    c.look_at = NEVER
 }
 
 /// When it wants to be looked at.
 priv fn due(c: Conn) -> u64 {
     if c.work { return 0 }
-    std.num.min(std.num.min(c.resend_at, c.probe_at), std.num.min(std.num.min(c.end_at, c.more_at), c.rest_at))
+    std.num.min(std.num.min(c.resend_at, c.probe_at), std.num.min(std.num.min(c.end_at, c.more_at), std.num.min(c.rest_at, c.look_at)))
 }
 
 // ---- segments
@@ -356,7 +367,10 @@ priv fn spread(mut c: Conn, now: u64) -> bool {
     let rate = std.num.max(if relayed { RELAY_EACH } else { MOST_AT_ONCE }, 2 * c.cwnd * 1000 / (c.mss * c.srtt))
     c.burst = c.burst.saturating_sub(now.saturating_sub(c.burst_at) * rate)
     c.burst_at = now
-    if c.burst >= (if relayed { std.num.max(c.begins, rate) } else { rate }) {
+    // After a rest its places are free. On the way they may not be, and it may stand still for some ms itself.
+    let first = relayed && c.flown == 0
+    if c.burst >= (if first { std.num.max(c.begins, rate) } else if relayed { std.num.max(RELAY_MOST, rate) } else { rate }) {
+        if first { c.burst = std.num.min(c.burst, std.num.max(RELAY_MOST, rate)) }
         c.more_at = now + 1
         return false
     }
@@ -374,6 +388,15 @@ priv fn clock(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
         c.more_at = NEVER
         c.work = true
     }
+    if c.look_at <= now {
+        c.look_at = NEVER
+        // The repairs are lost as well, and nothing comes after them that would tell: once more from the front, before the timeout does it with one segment.
+        if c.recovering && c.sacks {
+            c.looked = true
+            c.high = c.una
+            c.work = true
+        }
+    }
     if c.resend_at <= now { timeout(mut c, l, now) }
     if c.probe_at <= now { probe(mut c, l, now, mut to) }
 }
@@ -385,6 +408,7 @@ priv fn timeout(mut c: Conn, l: Limits, now: u64) {
     }
     // RFC 5681 section 3.1: once for the same data. RFC 6582 section 3.2 step 4. A SYN is no data: see `open`.
     if c.tries == 0 && !(c.phase is .Dialling | .Answering) {
+        c.before = .Some(Before { at: now, cwnd: c.cwnd, ssthresh: c.ssthresh, cubic: c.cubic })
         loss(mut c, now)
         c.cubic.losses = 0
     }
@@ -401,6 +425,7 @@ priv fn timeout(mut c: Conn, l: Limits, now: u64) {
     // and new blocks jump over what it kept.
     c.sacked = []
     c.nxt = c.una
+    c.look_at = NEVER
     c.resend_at = NEVER
     c.work = true
 }
@@ -453,6 +478,23 @@ priv fn measured(mut c: Conn, ms: u64) {
 }
 
 priv fn estimate(srtt: u64, rttvar: u64) -> u64 { std.num.min((srtt + 999) / 1000 + std.num.max(GRAIN, 4 * rttvar / 1000), MAX_RTO) }
+
+/// The first answer after a timeout is to what was sent before it, by the clock in it: nothing was lost, the way has only become slower or narrower (RFC 3522, 4015).
+/// The window is as it was, nothing more goes twice, and the round trip is what it is now. True if so.
+priv fn early(mut c: Conn, s: Segment, now: u64) -> bool {
+    let .Some(b) = c.before else { return false }
+    c.before = .None
+    if !c.stamps || !s.stamped { return false }
+    let ago = (now & 0xffff_ffff).to_u32().wrapping_sub(s.echo.wrapping_sub(c.stamp_from)).to_u64()
+    if ago <= now - b.at || ago > 2 * MAX_RTO { return false }
+    c.cwnd = b.cwnd
+    c.ssthresh = b.ssthresh
+    c.cubic = b.cubic
+    c.nxt = c.max
+    c.recover = c.una
+    measured(mut c, ago)
+    true
+}
 
 /// After a timeout the peer acknowledged something new, by a segment sent twice. RFC 6298 keeps the doubled timeout until
 /// a segment sent once is measured; without timestamps and with much loss that takes so long that the timeout grows to a
