@@ -39,6 +39,16 @@ the difference between them is not known: the log has no times of the steps.
 - Not in these parts: Windows (its own workflow), the Mac, the phones, constant time, the proofs, anything on arm64.
 - Before 31 Dec, 08:15 UTC, GitHub's runs of the app used the toolkit branch's older std. Those runs are no verdict on the app.
 
+## What a change shows before it is taken into a landing
+
+Beside its own tests, by the coordinating session's word:
+
+- **What goes over a link between two devices** (blood/net, `flow.blood`, `core/auto.blood`, `core/link.blood`, `core/fetching.blood`, `core/pieces.blood`): the long run of the upgrade
+  session, some 30 changes each way with deletions made on both sides, with 26.7 and with 26.9 as the other device. A short run says too little (2026-12-31).
+- **How files beside the slots are written**: the onlooker with exact values, idle three times and beside other work twice, one device and two.
+- **Keys and how they are handled**: the core session has read it.
+- **A toolkit's new pin**: the app that needs it is on main first, or comes with it.
+
 ## Can the 24 harnesses fail?
 
 One fault planted in each module, `scripts/check-others.sh <name>` run against it. 23 have a Blood module.
