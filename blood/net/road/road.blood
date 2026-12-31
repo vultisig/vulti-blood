@@ -140,6 +140,8 @@ struct Session {
     /// It has its connection, and that goes this way, as of `looked`.
     joined: bool,
     way: str,
+    /// `Pipe.by`.
+    by: str,
     looked: u64,
     /// How often a direct way was asked for, and when it is again.
     sought: u64,
@@ -226,8 +228,9 @@ linear struct State {
     trouble: str,
     dial_trouble: str,
     heard: u64,
-    /// Something for the caller to look at.
+    /// Something for the caller to look at. `ring_at`: it asked to be told then.
     news: bool,
+    ring_at: u64,
     /// What went wrong, for `Road.notes`.
     notes: Vec<str>,
     /// `Road.front` was called, or the network is another.
@@ -263,7 +266,7 @@ pub fn Road.open_ringing(move o: Options) -> Road needs { std.sys.Net, std.sys.P
     let all = std.sync.Shared.new_mutex<State>(State {
         o, net, server: 0, listener: 0, token: 0, address: "", failed: false, want_server, calls: [], sync_calls: [], since: 0, far, graces: Vec.new_linear<Grace>(), auto: Auto {}, sync_tcp: Vec.new_linear<std.os.Fd>(), knocks: Vec.new_linear<Knock>(), probes: Vec.new_linear<Probe>(), asked: 0, late: false, identity, fresh: false, wanted_map: "", map: .None,
         last: 0, sessions: [], held: Vec.new_linear<Held>(), tries: Vec.new_linear<Try>(), doors: Vec.new_linear<Door>(), leaving: Vec.new_linear<Leaving>(), tcp: Vec.new_linear<std.os.Fd>(),
-        announced: 0, announce_at: 0, look_at: 0, looking: 0, found: [], port: 0, waited: 0, moved: 0, wanted: [], trouble: "", dial_trouble: "", heard: 0, changed: false, news: false, notes: [], woke: false, closing: false, wake: Vec.new_linear<std.sys.Waker>(),
+        announced: 0, announce_at: 0, look_at: 0, looking: 0, found: [], port: 0, waited: 0, moved: 0, wanted: [], trouble: "", dial_trouble: "", heard: 0, changed: false, news: false, ring_at: std.u64.MAX, notes: [], woke: false, closing: false, wake: Vec.new_linear<std.sys.Waker>(),
     })
     let runner = Vec.new_linear<std.sys.Thread<()>>()
     match move std.sys.Thread.spawn(all.share(), std.sys.Thread.Options { name: .Some("road") }, { move s => run(move s) }) {
@@ -507,6 +510,20 @@ pub fn Road.way(r: Road, sid: str) -> str {
     })
 }
 
+/// What carries a session: "near", "tailcat" or "iroh"; "" while that is not known.
+pub fn Road.by(r: Road, sid: str) -> str { r.all.with_mutex({ mut s => { for x in s.sessions { if x.sid == sid { return x.by.clone() } }; "" } }) }
+
+/// The clock that `ring_at` goes by, ms.
+pub fn Road.now(_r: Road) -> u64 needs { std.sys.Clock } { ms() }
+/// The bell rings then, if not before: the caller has something to do that no word from outside will tell it. Only the last one counts.
+pub fn Road.ring_at(r: Road, at: u64) {
+    r.all.with_mutex({ mut s =>
+        let sooner = at < s.ring_at
+        s.ring_at = at
+        if sooner { s.rouse() }
+    })
+}
+
 /// The sessions still in use; true: a code whose `hello` is waited for. Any other is hung up, once what was sent has gone.
 pub fn Road.keep(r: Road, all: [(str, bool)]) needs { std.sys.Clock } {
     let now = ms()
@@ -580,7 +597,7 @@ fn settle(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
 fn session(id: u64, sid: str, host: bool, now: u64) -> Session {
     Session {
         id, sid: sid.clone(), host, waits: host, hello: [], address: "", began: now, spots: [], dial_at: 0, vn: "", far_at: 0, race: Race {}, refusal: [],
-        joined: false, way: "", looked: 0, sought: 0, seek_at: 0, got: std.VecDeque.new<Vec<u8>>(), taken: 0, over: false,
+        joined: false, way: "", by: "", looked: 0, sought: 0, seek_at: 0, got: std.VecDeque.new<Vec<u8>>(), taken: 0, over: false,
         auto: false, instance: [], device: 0, first_by: 0, given: true, said: 0, again: 0, near: .None, seen: false, doubt: 0, lost: false,
     }
 }
@@ -992,6 +1009,7 @@ fn rests(s: State, now: u64, mut fds: Vec<(i32, bool, bool)>) -> u64 needs { nea
         if x.auto && !x.over { if x.first_by != 0 { t = std.num.min(t, x.first_by) }; if !x.given { t = std.num.min(t, x.began + UNMET) } }
     }
     if s.waited != 0 && now < s.waited + LINGER { t = std.num.min(t, s.waited + LINGER) }
+    t = std.num.min(t, s.ring_at)
     if s.asked != 0 && !s.late { t = std.num.min(t, s.asked + HOST_WAIT) }
     if s.far.node != 0 { t = std.num.min(t, s.far.looked + far_every(s, now)) }
     for a in [s.announce_at, s.look_at, s.auto.again_at] { if a > now { t = std.num.min(t, a) } }
@@ -1000,6 +1018,7 @@ fn rests(s: State, now: u64, mut fds: Vec<(i32, bool, bool)>) -> u64 needs { nea
     if s.auto.can_dial(shows) {
         t = std.num.min(t, s.auto.next_round)
         for d in s.auto.dials { t = std.num.min(t, s.auto.hurried(d)) }
+        for m in s.auto.more { for g in m.goes { if !g.busy { t = std.num.min(t, g.due) } } }
         for h in s.auto.seen { if h.busy { if h.next < h.at.len() { t = std.num.min(t, h.next_at) } else { busy = true } } else { t = std.num.min(t, h.due) } }
     }
     let near: Vec<i32> = []
@@ -1037,6 +1056,7 @@ fn turn(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
         if x.waits { s.waited = now }
         if !x.host && !x.joined && !x.over && now < x.began + SEARCH { seeks = true }
     }
+    if now >= s.ring_at { s.ring_at = std.u64.MAX; s.news = true }
     let hosts = s.waited != 0 && now < s.waited + LINGER
     if (hosts || seeks) && s.server != 0 && now >= s.heard + 1000 {
         s.heard = now

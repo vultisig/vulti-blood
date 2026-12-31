@@ -59,6 +59,8 @@ if grep -nE 'std\.os\.(save_atomic|rmdir|fchmod)\(' "$to"/app/core/*.blood | gre
 cp "$here"/shell/*.blood "$to/shell/ui_shell/"
 # Not here: the shared test of the bell, which asks a pipe by poll (ours is an event of the kernel's).
 rm "$to/shell/ui_shell/bell_tests.blood"
+# The toolkit says whether the processor draws.
+patch -s -F0 -d "$to" -p1 < "$here/patches/renderer.patch"
 # The names of Windows that these files call.
 for p in "$to/app/package.blood" "$to/shell/ui_shell/package.blood"; do sed -i '0,/symbols: \[/s//symbols: ["vw_*", "vd_*", "vs_*", "vp_*", "vk_*", "GetLastError", "ShowWindow", "SetForegroundWindow", "IsIconic", "CreateEventW", "SetEvent", "ResetEvent", "WaitForSingleObject", /' "$p"; done
 # A bell is an event of the kernel's here, which Blood's code reaches by a service of its own; on the other systems it is a file of std.os.Libc's. So whoever

@@ -22,11 +22,11 @@ pub fn fuzz(seed: u64, worlds: u64) -> Fuzzed needs { std.sys.Random } fails { s
 
 priv fn world(mut r: std.rand.Rng, mut f: Fuzzed) needs { std.sys.Random } fails { std.os.Errno } {
     let o = Options {
-        receive_buffer: 4096u64 << r.below(5), send_buffer: 4096u64 << r.below(5), backlog: 1 + r.below(4), connections: 1 + r.below(6),
+        receive_buffer: 4096u64 << r.below(5), send_buffer: 4096u64 << r.below(5), widest: if r.below(2) == 0 { 0 } else { 4096u64 << r.below(7) }, together: if r.below(2) == 0 { 0 } else { 1u64 << (16 + r.below(6)) }, backlog: 1 + r.below(4), connections: 1 + r.below(6),
     }
     let bound = o.connections + 2
     let s = Stack.new(HERE, o)?
-    let each = s.l.receive + s.send_buffer + (MAX_PIECES + MAX_SACKED + 2 * CLOCKS) * 16
+    let each = std.num.max(s.l.receive, s.l.widest) + std.num.max(s.send_buffer, s.l.widest) + (MAX_PIECES + MAX_SACKED + 2 * CLOCKS) * 16
     s.listen(80)
     let now = r.below(1u64 << 40)
     let ids: Vec<Id> = []
@@ -72,6 +72,9 @@ priv fn world(mut r: std.rand.Rng, mut f: Fuzzed) needs { std.sys.Random } fails
         let waiting: u64 = 0
         for p in s.ready { waiting = waiting + p.len() }
         if size - waiting > bound * each || s.ready.len() > MAX_READY { f.wrong = 2 }
+        let all: u64 = 0
+        for i in 0..s.conns.len() { if s.live[i] { all = all + s.conns[i].wide_in + s.conns[i].wide_out } }
+        if all != s.promised || s.together > 0 && all > std.num.max(s.together, bound * 2 * NARROW) { f.wrong = 3 } // This side's own dials are not counted among `connections`.
         for i in 0..s.conns.len() { if s.live[i] && f.wrong == 0 { f.wrong = sense(s, s.conns[i]) } }
     }
     s.close()
@@ -81,9 +84,9 @@ priv fn world(mut r: std.rand.Rng, mut f: Fuzzed) needs { std.sys.Random } fails
 priv fn sense(s: Stack, c: Conn) -> u64 {
     if before(c.nxt, c.una) || before(c.max, c.nxt) { return 10 }
     if c.phase is .Synced && past(c.max, c.una) > c.out.len + 1 { return 11 }
-    if c.inn.len > s.l.receive || c.out.len > s.send_buffer { return 12 }
+    if c.inn.len > c.wide_in || c.out.len > c.wide_out { return 12 }
     if c.phase is .Synced && before(c.edge, c.rnxt) { return 13 }
-    if c.phase is .Synced && c.inn.len + past(c.edge, c.rnxt) > s.l.receive + 1 { return 14 }
+    if c.phase is .Synced && !(c.owner is .Nobody) && c.inn.len + past(c.edge, c.rnxt) > c.wide_in + 1 { return 14 }
     let at = c.rnxt
     for p in c.pieces {
         if !before(at, p.from) || !before(p.from, p.to) || before(c.edge, p.to) { return 15 }

@@ -1,0 +1,46 @@
+// What two ends say to each other, inside the sealed part of each way (reports/net/ways.md, "The bytes"). Version 1.
+namespace ways
+
+/// Of today's messages the first byte is `{`.
+pub const VERSION: u8 = 1
+pub const HEAD: u64 = 34
+/// A message in one frame: what is, sealed and in base64, no longer than the 1 MiB that a frame may be.
+pub const LONGEST: u64 = 700_000
+
+@derive(Copy, Eq, Show)
+pub enum Word { Message, Nothing, Heard, Question, Answer }
+
+/// `no`: a message's number, from 1; a question's, and the same in its answer; 0 in `Heard`. `Nothing` has a message's number and no body: that one is over.
+/// `got`: the last number that came in order from the other side.
+@derive(Copy)
+pub struct Head { word: Word, link: [u8; 16], no: u64, got: u64 }
+
+pub fn write(h: Head, body: [u8]) -> Vec<u8> {
+    let b: Vec<u8> = Vec.with_capacity<u8>(HEAD + body.len())
+    b.push(VERSION)
+    b.push(match h.word { .Message => 1, .Nothing => 2, .Heard => 3, .Question => 4, .Answer => 5 })
+    b.push_bytes(h.link)
+    number(mut b, h.no)
+    number(mut b, h.got)
+    b.push_bytes(body)
+    b
+}
+
+priv fn number(mut b: Vec<u8>, n: u64) { for i in 0..8 { b.push(((n >> (56 - 8 * i)) & 255).to_u8()) } }
+
+/// None: it is no frame of this version. The body is what comes after `HEAD`.
+pub fn read(b: [u8]) -> Option<Head> {
+    if b.len() < HEAD || b[0] != VERSION { return .None }
+    let word: Word = match b[1] { 1 => .Message, 2 => .Nothing, 3 => .Heard, 4 => .Question, 5 => .Answer, _ => return .None }
+    let link: [u8; 16] = [0; 16]
+    let _ = std.slice.copy_bytes(mut link, b[2..18])
+    let (no, got) = (0u64, 0u64)
+    for i in 0..8 {
+        no = no << 8 | b[18 + i].to_u64()
+        got = got << 8 | b[26 + i].to_u64()
+    }
+    let body = b.len() - HEAD
+    if (word is .Message) != (body > 0) || body > LONGEST { return .None }
+    if (word is .Heard) != (no == 0) { return .None }
+    .Some(Head { word, link, no, got })
+}

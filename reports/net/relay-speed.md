@@ -109,10 +109,21 @@ So neither a delayed acknowledgement nor Nagle's rule is seen here. Large ones, 
 
 What Go sends is slow, whoever takes it: from a device with the released app nothing here can change that. 
 
-**Ten small writes in 445 ms and not 203**, seen four times at 100 ms, each after 16 MB from a Go client to a Blood server. By reading: after losses Go's window is a few segments, so the
-rest of the ten waits for an acknowledgement, a second round trip (Go to Go showed that once too: 406 ms). Ours comes 40 ms late on top: after long segments it counts bytes and not segments,
-so short ones wait for the clock. `relay-speed/short-segments.patch` acknowledges every second segment however short; its test fails without it. **Not applied:** in 6 more runs without the
-patch and 6 with it (16 MB twice in each, 8 times ten writes after each) all took 202 to 204 ms, so what it gains was never measured. At most 40 ms, now and then, with a released app that sends.
+**An acknowledgement no longer waits.** Ours went out with the second full segment, or 40 ms later; gVisor's after each batch it reads (`connect.go`, "Send an ACK for all processed packets if
+needed"). After a loss or a stall Go's window is one or a few segments, and what is behind them waits for our word. That made ten small writes take 445 ms and not 203, four times, after
+16 MB. Worse, a client that ends itself within those 40 ms never sends the rest, and the server waits for ever. `live.sh ... stalled COUNT WAIT_MS` makes it happen: the relay stands still
+for a second, then five short words, the end of the connection, and WAIT_MS later the end of the client.
+
+| Go's client, the end 20 ms later | all five came |
+|---|---|
+| to Go's server | 200 of 200 |
+| to ours, before | 31 of 40, 69 of 80 |
+| to ours, now | 160 of 160 |
+
+With 5 ms the client itself is too quick for both: 70 of 80 with Go's server, 68 of 80 with ours. The first 100 KB from Go to a Blood client take 3 or 4 round trips by chance, as between two
+of Go's; 4 may come more often than before (medians of 12 at 40 ms: 290 ms, before 248; Go to Go 329).
+
+**A connection reset before it was accepted** is handed out with what it brought, as gVisor's; ours was thrown away with it. By a test on the stack alone; no run between two devices showed it.
 
 ## 1. A server that has just begun
 
@@ -124,6 +135,25 @@ map, the roots of the system) is not in it.
 | 40 ms | 4251, 334 ms | 335, 334 ms |
 | 100 ms | 4610, 812 ms | 813, 813 ms |
 | 200 ms | 6211, 1614 ms | 1614, 1613 ms |
+
+## The released iroh
+
+`checks/net/iroh/app/released_time.py`: the released app's own `crates/vulti-net` (iroh 1.7.0), built offline from its lock file, its relay taken from the environment; by relay alone. The relay is the project's
+own release file, `iroh-relay-v1.7.0-x86_64-unknown-linux-musl.tar.gz` from GitHub, SHA-256 `5bae9cb4a5cc08a727d2dc8cb1572908daf1311db60daff863b60cb021f53704`: a test tool, nothing of it
+ships. Loopback, test keys. Medians, ms, of 7 (200 ms: 5). Ours beside it is tailcat, from above, on 0.0.27 where it was run there.
+
+| | 40 ms | 100 ms | 200 ms | ours, 100 ms |
+|---|---|---|---|---|
+| dial by a node that stands; and the host's first word | 85; 175 | 205; 424 | 405; 840 | 810; 1013 |
+| dial by a node just begun; and the host's first word | 213; 312 | 511; 755 | 1013; 1496 | the same as above |
+| 100 B and an answer | 82 | 204 | 405 | 203 |
+| 100 KB up, down | 369, 380 | 912, 928 | 1784, 1829 | 810, 810 |
+| 1 MB up, down | 454, 454 | 1101, 1105 | 2222, 2227 | 830, 830 |
+| dialled as it starts | 1086 | 1206 | 3405 | 813 |
+| dialled while off, back 4 s later, from its coming back | 2085 | 2204 | 2404 | not measured alike |
+
+**iroh's dial is two and a half times quicker to the first word**: an iroh node stays connected to its relay, and a tailcat client connects to the relay anew for each dial, Go's as ours. That is tailcat's
+way and not our port's. Ours is quicker in the rest.
 
 ## On the pinned 0.0.27
 
@@ -144,7 +174,7 @@ Speed without a delay (16 MiB there and back on loopback) scatters by a factor o
 
 ## Not measured yet
 
-1, the road's whole start, and all of it on a Mac; anything against the released iroh; an address whose relay has
+1, the road's whole start, and all of it on a Mac; an address whose relay has
 changed; IPv6; a run between two devices.
 
 **For the owner, no change made:** a phone whose app wakes without being told of it (`woke`) stays out of reach for up to 2 minutes, as with Tailscale's own.

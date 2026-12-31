@@ -1,0 +1,8 @@
+/// EXPERIMENT (reports/net/ways.md): one link over every way there is between two devices. Opens no socket, reads no
+/// clock, draws no random number and seals nothing. Not shipped.
+Package {
+    name: "ways"
+    version: "0.1.0"
+    // tool.blood alone.
+    caps: [.Env, .Stdio]
+}

@@ -31,6 +31,13 @@ struct Dialled { id: u8, address: str, busy: bool, state: u8, race: Race }
 /// A device that was dialled while somebody waits: how often that came to its end, and when it is dialled again. Kept beside `dials`, which it leaves with a session.
 struct Rest { id: u8, ends: u64, until: u64 }
 
+/// One way more to a device that has a session already, by one library: `far` iroh, else tailcat. `ends`: how often it came to nothing.
+struct Go { far: bool, busy: bool, ends: u64, due: u64 }
+/// SECRET: the address.
+struct More { id: u8, address: str, goes: Vec<Go> }
+/// So long after it came to nothing for the first time, the second, and so on: nobody waits for it.
+const MORE_AGAIN: [u64; 5] = [2000, 3000, 10_000, 30_000, 60_000]
+
 struct Auto {
     host: bool = false,
     guest: bool = false,
@@ -54,11 +61,12 @@ struct Auto {
     again_at: u64 = 0,
     seen: Vec<Seen> = [],
     dials: Vec<Dialled> = [],
+    more: Vec<More> = [],
     next_round: u64 = 0,
 }
 
 /// A connection of this kind that is being made: to `instance`, or, empty, to device `id`, by tailcat or, `far`, by iroh.
-linear struct Knock { pipe: road.pipe.Pipe, instance: Vec<u8>, id: u8, since: u64, far: bool, at: Option<std.sys.SocketAddr> = .None }
+linear struct Knock { pipe: road.pipe.Pipe, instance: Vec<u8>, id: u8, since: u64, far: bool, at: Option<std.sys.SocketAddr> = .None, more: bool = false }
 
 // ---- the calls
 
@@ -90,6 +98,28 @@ pub fn Road.auto(r: Road, host: bool, guest: bool, round: u64, hurry: bool, dial
         if s.auto.changed || begins || s.auto.dials.any({ d => !d.busy && !old.any({ o => o.id == d.id && o.address == d.address }) }) { s.rouse() }
         // One that is left out now has a session, or is no device any more.
         for o in mut old { std.text.zeroize(mut o.address) }
+    })
+}
+
+/// Devices that have a session and are to get another beside it, by a way they do not have yet: number, address (SECRET), and whether tailcat and iroh are wanted.
+/// All of them each time. There is no race: each that connects is told by `met`, with the device's number.
+pub fn Road.more(r: Road, all: [(u8, str, bool, bool)]) {
+    r.all.with_mutex({ mut s =>
+        let old = std.mem.replace(mut s.auto.more, [])
+        let new = false
+        for a in all {
+            let m = More { id: a.0, address: std.text.concat(a.1, ""), goes: [] }
+            for far in [false, true] {
+                if !(if far { a.3 } else { a.2 }) { continue }
+                let g = Go { far, busy: false, ends: 0, due: 0 }
+                for o in old { if o.id == a.0 { for x in o.goes { if x.far == far { g = x.clone() } } } }
+                if g.due == 0 && !g.busy { new = true }
+                m.goes.push(g)
+            }
+            s.auto.more.push(m)
+        }
+        for o in mut old { std.text.zeroize(mut o.address) }
+        if new { s.rouse() }
     })
 }
 
@@ -210,6 +240,7 @@ fn meet(mut s: State, move p: road.pipe.Pipe, host: bool, instance: [u8], device
     x.instance = instance.to_vec()
     x.device = device
     x.first_by = now + if host { ANSWER } else { OFFER }
+    x.by = p.by()
     s.sessions.push(x)
     s.held.push_linear(Held { id: s.last, pipe: p })
     s.moved = now
@@ -344,6 +375,22 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
             .Err(why) => s.note("dial, this network, ${kind_of(h.at[h.next])}: $why"),
         }
     }
+    for i in 0..s.auto.more.len() {
+        for k in 0..s.auto.more[i].goes.len() {
+            let g = s.auto.more[i].goes[k].clone()
+            if g.busy || g.due > now { continue }
+            let parts = tcaddr.split(s.auto.more[i].address)
+            let to = if g.far { parts.iroh.clone() } else { parts.tailcat.clone() }
+            if move parts.tailcat is .Some(a) { std.text.zeroize(mut a) }
+            if move parts.iroh is .Some(a) { std.text.zeroize(mut a) }
+            if (if g.far { s.far.node == 0 } else { !s.o.tailcat }) || to.is_none() { s.auto.more[i].goes[k].due = now + MORE_AGAIN[MORE_AGAIN.len() - 1]; continue }
+            let .Some(a) = move to else { continue }
+            let way = if g.far { road.way.Way.far(s.net, s.far.b, s.far.node, a, road.second.SYNC, SYNC_DIAL, s.wakes()) } else { road.way.Way.call_within(s.net, a, SYNC_PORT, SYNC_DIAL, s.wakes()) }
+            std.text.zeroize(mut a)
+            s.auto.more[i].goes[k].busy = true
+            s.knocks.push_linear(Knock { pipe: road.pipe.Pipe.over_tailcat(move way), instance: [], id: s.auto.more[i].id, since: now, far: g.far, more: true })
+        }
+    }
     let round = now >= s.auto.next_round
     // By its own clock, whether anything is dialled or not: a dial that ends after its 10 s then stays "no answer" until the next beat.
     if round { s.auto.next_round = now + ROUND }
@@ -384,7 +431,7 @@ fn knock_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.C
         k.pipe.step(mut early, 1)
         let near = k.instance.len() > 0
         let beaten = false
-        if !near { for i in 0..s.auto.dials.len() {
+        if !near && !k.more { for i in 0..s.auto.dials.len() {
             if s.auto.dials[i].id != k.id { continue }
             if k.pipe.open && s.auto.dials[i].race.won == 0 { s.auto.dials[i].race = begun_first(mut s, s.auto.dials[i].race, k.far, now) }
             beaten = s.auto.dials[i].race.beaten(k.far)
@@ -396,7 +443,7 @@ fn knock_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.C
         let met = false
         if near { for x in s.sessions { if x.auto && !x.over && x.instance == k.instance { met = true } } }
         // One that is not to be dialled any more has got a session by another way.
-        if !near && !s.auto.dials.any({ d => d.id == k.id }) { met = true }
+        if !near && !(if k.more { s.auto.more.any({ m => m.id == k.id }) } else { s.auto.dials.any({ d => d.id == k.id }) }) { met = true }
         // The host's first word can come with its end: that is a session too.
         let there = k.pipe.open && !met && (!k.pipe.over || early.len() > 0)
         let gone = met || k.pipe.over || near && now >= k.since + CONNECT
@@ -406,16 +453,18 @@ fn knock_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.C
                 let why = if near { k.pipe.why.clone() } else { k.pipe.said() }
                 s.note("dial, $way: ${if why.is_empty() { "no answer" } else { why }}, ${now - k.since} ms")
             }
-            let Knock { pipe, instance, id, .. } = move k
+            let Knock { pipe, instance, id, more, far, .. } = move k
             leave(mut s, move pipe, now, true)
+            if more { spent(mut s.auto, id, far, now); return }
             // The other way is still under way: only that this one failed.
             let last = true
             for d in mut s.auto.dials { if !near && d.id == id && d.race.both && !d.race.fell && d.race.won == 0 { d.race.fell = true; last = false } }
             if !met && last { nobody(mut s, instance, id, now) }
         } else if there {
             s.note("dial, ${if near { "this network" } else if k.far { "iroh" } else { "tailcat" }}: open, ${now - k.since} ms")
-            let Knock { pipe, instance, id, at, .. } = move k
-            for d in mut s.auto.dials { if !near && d.id == id { d.state = 0 } }
+            let Knock { pipe, instance, id, at, more, far, .. } = move k
+            if more { spent(mut s.auto, id, far, now) }
+            for d in mut s.auto.dials { if !near && !more && d.id == id { d.state = 0 } }
             meet(mut s, move pipe, false, instance, id, now)
             let last = s.sessions.len() - 1
             s.sessions[last].near = at
@@ -427,6 +476,15 @@ fn knock_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.C
 
 /// It is dialled now. The caller hears it, as it hears `nobody`: else a second try goes unseen, and the time it knows is the first one's.
 fn under_way(mut d: Dialled, mut news: bool) { d.busy = true; d.state = 1; news = true }
+
+/// A way more came to its end, or is there: if it is still wanted then, it is dialled again a little later each time.
+fn spent(mut a: Auto, id: u8, far: bool, now: u64) {
+    for m in mut a.more { if m.id == id { for g in mut m.goes { if g.far == far {
+        g.busy = false
+        g.ends = g.ends + 1
+        g.due = now + MORE_AGAIN[std.num.min(g.ends, MORE_AGAIN.len()) - 1]
+    } } } }
+}
 
 /// This way did not get through. (To a host: `reach` sees that no way is left.)
 fn nobody(mut s: State, instance: [u8], id: u8, now: u64) {
@@ -451,7 +509,7 @@ fn parted(mut s: State, i: u64, now: u64) {
     for h in mut s.auto.seen { if x.instance.len() > 0 && h.instance == x.instance { free(mut h, due) } }
     // While that one said nothing it may be that the device was dialled anew: then that goes on.
     if x.device == 0 { return }
-    for k in s.knocks { if k.instance.len() == 0 && k.id == x.device { return } }
+    for k in s.knocks { if k.instance.len() == 0 && k.id == x.device && !k.more { return } }
     // One of the round before ends because this device was locked or opened, and held its device's place meanwhile (`stop_auto`): that is no try that failed.
     if now < s.auto.early && x.began + ROUND < s.auto.early { s.auto.at_once(x.device, std.num.max(now, s.auto.opens)) } else { s.auto.failed(x.device, now) }
     // The caller looks whether it is dialled again soon.
@@ -474,6 +532,7 @@ fn stop_auto(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.
     let knocks = std.mem.replace(mut s.knocks, Vec.new_linear<Knock>())
     Vec.drain_with(move knocks) { move k => { let Knock { pipe, .. } = move k; leave(mut s, move pipe, now, true) } }
     s.auto.seen = []
+    for m in mut s.auto.more { for g in mut m.goes { g.busy = false } }
     for d in mut s.auto.dials {
         d.busy = false
         d.state = 0
