@@ -89,11 +89,21 @@ vb_compiler() {
 # What makes the machine code (release/pins: LIBLLVM, COMPILER_CC, CLANG, LLD). Blood takes the newest libLLVM and clang a machine has, and other ones
 # give other code than was counted and read: a release build names them, and stops where they are not the pinned ones. A script that needs another
 # C compiler for its C (the Linux toolkit: #embed; Windows: the cross clang) sets BLOOD_CC itself, after this, and says so in BUILT-WITH.
+# vb_held FILE SHA256 NAME: the file has the pinned bytes, or the build stops; an empty pin stops it too. For every tool of release/pins' table.
+vb_held() {
+    [ -n "$2" ] || vb_die "release/pins names no SHA-256 for $3"
+    [ -f "$1" ] || vb_die "$1 is not there (release/pins: $3)"
+    [ "$(sha256sum < "$1" | cut -c1-64)" = "$2" ] || vb_die "$1 is not the pinned bytes (release/pins: $3)"
+}
+# vb_made_by WORK ROLE FILE: a line for BUILT-WITH on a C compiler, linker or other tool that a platform's script used (WORK/c-compilers).
+vb_made_by() { echo "$2=$3 sha256=$(sha256sum < "$3" | cut -c1-64) $( ("$3" --version 2> /dev/null || true) | head -1)" >> "$1/c-compilers"; }
 vb_llvm() {
     vb_release || return 0
     [ -f "$VB_PIN_LIBLLVM" ] || vb_die "$VB_PIN_LIBLLVM is not there (release/pins: LIBLLVM, $VB_PIN_LIBLLVM_PACKAGE)"
     [ "$(sha256sum < "$VB_PIN_LIBLLVM" | cut -c1-64)" = "$VB_PIN_LIBLLVM_SHA256" ] || vb_die "$VB_PIN_LIBLLVM is not the pinned library's bytes (release/pins)"
     [ -x "$VB_PIN_COMPILER_CC" ] || vb_die "$VB_PIN_COMPILER_CC is not there (release/pins: COMPILER_CC)"
+    [ "$(readlink -f "$VB_PIN_COMPILER_CC")" = "$VB_PIN_COMPILER_CC_FILE" ] || vb_die "$VB_PIN_COMPILER_CC does not lead to $VB_PIN_COMPILER_CC_FILE (release/pins)"
+    vb_held "$VB_PIN_COMPILER_CC_FILE" "$VB_PIN_COMPILER_CC_SHA256" COMPILER_CC
     BLOOD_RELEASE_CC=libllvm; BLOOD_LIBLLVM=$VB_PIN_LIBLLVM; BLOOD_CC=${BLOOD_CC:-$VB_PIN_COMPILER_CC}; BLOOD_TOOLCHAIN_AUTO=0
     export BLOOD_RELEASE_CC BLOOD_LIBLLVM BLOOD_CC BLOOD_TOOLCHAIN_AUTO
 }
@@ -105,7 +115,9 @@ vb_built_with() {
     [ -z "$b" ] || echo "blood=$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 "$b" --version) sha256=$(sha256sum < "$(readlink -f "$b")" | cut -c1-64)"
     echo "libllvm=${BLOOD_LIBLLVM:-the newest on the machine} sha256=$([ -f "${BLOOD_LIBLLVM:-/nonexistent}" ] && sha256sum < "$BLOOD_LIBLLVM" | cut -c1-64)"
     echo "release_cc=${BLOOD_RELEASE_CC:-what Blood chooses}"
-    echo "cc=${BLOOD_CC:-cc of the machine} $( (${BLOOD_CC:-cc} --version 2> /dev/null || true) | head -1)"
-    echo "clang=$( ($VB_PIN_CLANG --version 2> /dev/null || true) | head -1)"
-    echo "lld=$( ($VB_PIN_LLD --version 2> /dev/null || true) | head -1)"
+    # What the platform's script says it compiled and linked its C with (vb_made_by); where it says nothing, what this shell would have given Blood,
+    # which is NOT proof of what a script that sets BLOOD_CC itself used.
+    if [ -s "${1:-/nonexistent}" ]; then cat "$1"; else
+        echo "cc=${BLOOD_CC:-cc of the machine} $( (${BLOOD_CC:-cc} --version 2> /dev/null || true) | head -1) (this shell's; the platform's script named none)"
+    fi
 }
