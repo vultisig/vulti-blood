@@ -83,6 +83,7 @@ replace("../../pkg/objc/objc.blood", "pub extern service Runtime {", "pub sharea
 # Only stateless Foundation calls and block copy/release cross threads.
 replace("../../pkg/objc/block.blood", "pub extern service BlockSys {", "pub shareable extern service BlockSys {")
 replace("kept.blood", "extern service Kit {", "pub shareable extern service Kit {")
+replace("listed.blood", "extern service Kit {", "pub shareable extern service Kit {")
 for service in ("Cg", "Vn", "Pdf"):
     replace("picture.blood", "extern service " + service + " {", "pub shareable extern service " + service + " {")
 replace("picture.blood", '@objc("CGImageForProposedRect:context:hints:") priv fn image(i: ui_shell.cf.Ref, within: Option<ui_shell.cf.Ref>, context: Option<ui_shell.cf.Ref>, hints: Option<ui_shell.cf.Ref>)', '@objc("CGImage") priv fn image(i: ui_shell.cf.Ref)')
