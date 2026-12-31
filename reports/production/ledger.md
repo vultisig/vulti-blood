@@ -1,20 +1,20 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main 2bacca5b (2026-12-31T20:52:57+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main de5b1982 (2026-12-31T20:55:28+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no owner of one (who should: below). **as released**: the released app has it alike and decision 55 keeps it. Column **E** is the owner's: shown, not counted. The extensions rewritten in Blood are a plan and no condition: left out. 
 
-**17 green, 0 as released, 25 red, 40 run, 31 device, 43 nobody.**
+**17 green, 0 as released, 24 red, 41 run, 31 device, 43 nobody.**
 
 ## Where we stand on the six steps (decision 77)
 
 | Step | Cells | 🟢 | 🔴 | open |
 |---|---|--:|--:|--:|
-| 1. Main green | gate | met at `658cd59e`; 1103 commits outside reports and checks since | | |
+| 1. Main green | gate | met at `658cd59e`; 1104 commits outside reports and checks since | | |
 | 2. Pins to Blood 0.0.27 (compiler suite, core re-proof) | C, V | 10 | 1 | 13 |
 | 3. Upgrade and mixed-fleet runs committed | U, I | 0 | 4 | 20 |
 | 4. Release check green per platform | T | 7 | 1 | 4 |
-| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, V | 17 | 21 | 106 |
+| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, V | 17 | 20 | 107 |
 | 6. Upgrade in place | I, H | 0 | 4 | 20 |
 
 **Current step: 2. Pins to Blood 0.0.27 (compiler suite, core re-proof)** (the first whose cells are not all green).
@@ -27,7 +27,7 @@ Built by `checks/ledger/production.py` from main 2bacca5b (2026-12-31T20:52:57+0
 
 | Platform | F | U | I | S | T | C | P | L | M | H | R | D | E | V | Rows built / fully evidenced |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Mac | run | device | device | 🔴 heap | run | run | 🔴 | run | run | device | 🔴 | run | 🔴 | run | 205 / 0 of 219 |
+| Mac | run | device | device | run heap | run | run | 🔴 | run | run | device | 🔴 | run | 🔴 | run | 205 / 0 of 219 |
 | iPhone | 🔴 | device | device | 🔴 heap | run | run | nobody | run | run | device | 🔴 | run | 🔴 | run | 6 / 0 of 201 |
 | Apple Watch | 🔴 | run | run | nobody heap | nobody | run | 🔴 | run | run | device | 🔴 | run | 🔴 | run | 0 / 0 of 10 |
 | Android | 🔴 | device | 🔴 | 🔴 heap | 🟢 | run | device | nobody | nobody | device | device | run | run | run | 7 / 0 of 196 |
@@ -48,8 +48,8 @@ Reds first; then the open cells that need work of ours. Details and sources per 
 
 | Platform | Red | Also open |
 |---|---|---|
-| Mac | crash dumps written; speed over the Rust; no notices/manifest, VoiceOver unheard | released-device and features runs on a Mac; stress; clean build |
-| iPhone | AutoFill suggestions and list; exports in `tmp`, dumps; notices, store files | a device walk; pairing with a released app; no timing program |
+| Mac | speed over the Rust; no notices/manifest, VoiceOver unheard | released-device and features runs on a Mac; stress; clean build |
+| iPhone | AutoFill suggestions and list; exports in `tmp`; notices, store files | a device walk; pairing with a released app; no timing program |
 | Apple Watch | no watch at setup; two calls over the Rust; notices | app build, simulator pairing, a real watch; no secret or test-door sweep |
 | Android | no watch link; in-place upgrade; clipboard kept by a frozen app, pictures' wipe | a phone; look; walks; clean build |
 | Wear | 32-bit build off the pin (upgrade, core, speed) | a real watch; clean build |
@@ -126,8 +126,8 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### S: Secrets, Lock, decoy, no dumps
 
-- 🔴 Mac: No crash handler in the Mac app on main, so .ips dumps are written (decision 63). Delete-vault copy mended 484cc674 (Linux only); stacks not searched. (`reports/handoff/ios/QUEUE.md` 6d8b9125)
-- 🔴 iPhone: S5: .ListClear still refused on a live phone (entry.blood). S4 tmp exports unchanged; no crash handler (crash-1.md). iOS/secure sessions. (`reports/review-2026-12-30/secure.md` 4d36532d)
+- run Mac: Mac queue 178. Dumps mended in source (561e2d6cd, de5b19829), Delete-vault copy 484cc674: neither run on a Mac; stacks not searched. Run the list in reports/crash/apple-mend.md. (`reports/crash/apple-mend.md` de5b1982)
+- 🔴 iPhone: .ListClear refused on a live phone; exports lie in tmp (shell session). Dumps mended in source (561e2d6cd, de5b19829), not run on Apple. (`reports/review-2026-12-30/secure.md` 4d36532d)
 - nobody Apple Watch: Freed blocks and stack 0 on Linux for the calls (move-0.0.27/watch.md). No check of the watch app memory, disk, logs: watch session to write.
 - 🔴 Android: Frozen/ended app keeps the clipboard; mend not in 4439, not landed. Picker-lock and dumps reds are mended. pkg/image secret callers.patch also unapplied. (`reports/production/TEST-NOW.md` cff098ac)
 - nobody Wear: Core memory search clean (arm64); no search of watch disk, logcat or dumps of the built app. Wear session (emulator).
