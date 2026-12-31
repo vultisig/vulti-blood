@@ -797,3 +797,31 @@ nothing was built for a person or installed with it. On the owner's iPhone Air n
 reinstall": `org.vulti.blood 26.46 46`, built from main at 9168d0fd (`ios/lab`, compiler 0.0.25), entitlements and
 stored names the same as the build that was there before today, `test-update.py` passing; launched, alive 10 s
 later. The earlier 27.0 (1) install of today is replaced by it. Still not known: what the screen shows.
+
+**43, iPhone and watch (2026-12-31).** By me on this Mac; installs by the owner's "Install it" in my session.
+- **iPhone.** From f90621f26 (`vulti-wip/ios-27b`) in a checkout of its own, compiler 0.0.27 built by `tools.sh` from
+  the seed (SHA-256 as the page has it; two downloads timed out first, the third with resume came whole). The steps
+  of `scripts/test-now/iphone.sh`, but Xcode built UNSIGNED (BUILD SUCCEEDED, 5 warnings) and I signed by hand with
+  the identity and the three profiles already here: NO `-allowProvisioningUpdates`, nothing changed in the account.
+  `org.vulti.blood` 26.46 (4422), 28,197,145 bytes, AutoFill and Share inside, NO watch app (no real watch is
+  seen). Program SHA-256 `8e2b51a345358a131f8a2354be9af888a78dd67c2ddeda0bf331fa468d8b7514`. Signed entitlements the
+  same as the build that was on the devices before 30 December, for the app and both extensions; folder "Vulti
+  Blood", key service `org.vulti.blood`; `test-update.py` (with `VB_KIND=test VB_OVER_INSTALLED=yes`): "rejected 9
+  incompatible updates" (without those two it fails at `check-device.sh`: say so beside it). **Before:** the phone
+  had `org.vulti.blood 26.46 46`. **Now:** `26.46 4422`, in place; launched; alive 12 s later. What the screen
+  shows and the "Check first" list: the owner's hands; not yet told.
+- **Watch W1.** NO real watch is seen by this Mac: the list has seven lines, all simulators (`reality` simulated):
+  the page's W1 does not leave those out and would take a simulator as `WATCH`.
+- **W2.** `wait, floor 10.4: taken` (10.0 and 10.3 refused). Part 2 of `arm64-32-mac.sh` did NOT run: `head.h:13:
+  fatal error: 'sys/random.h' file not found` in the watchOS 27.2 SDK. Asked by hand with `_Static_assert` on
+  `arm64_32-apple-watchos10.4`: `timespec` 8, `tv_nsec` at 4, align 4; `time_t` 4, `long` 4, pointer 4, `size_t` 4,
+  `off_t` 8.
+- **W3.** With the one-line change: `blood 0.0.27 (#978934bb, store vintage #b6a0044a)`, SHA-256
+  `912de18039ff7a3a7c0b372a14b0d6b6ae670dbca6964a4175e24a83b676646e`; std store 392 files.
+- **W4.** `drop-in.sh $V watchos-arm64_32` on v26.9 (fd40ba83): exit 0; `libvulti_blood.a` is arm64_32; words 49 keys,
+  32,683 bytes. **W5 and W6: not begun**: they wait for a real watch and the owner's yes (W5 writes to the account).
+
+**43, the first result from the phone (2026-12-31).** The owner, of 26.46 (4422) on the iPhone Air: "ios-mac unlocked".
+So the build on Blood 0.0.27 starts on a real iPhone, finds the vault and key that were there (no "device key
+changed"), and the iPhone and the Mac unlock together. Which Mac build, which road (one Wi-Fi or the relay) and
+the seconds: not told. The rest of the "Check first" list is open.
