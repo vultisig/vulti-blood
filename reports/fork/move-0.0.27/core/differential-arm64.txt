@@ -1,30 +1,32 @@
-reports/fork/move-0.0.27/core/arm64-diff.sh, seed 1: the library for aarch64-unknown-linux-gnu under qemu-aarch64 8.2.2, the Rust's answers from the x86-64 case program (vulti 3f6bfc16). 2026-12-30
+reports/fork/move-0.0.27/core/arm64-diff.sh, seeds 1 and 2: the library for aarch64-unknown-linux-gnu under qemu-aarch64 8.2.2, the Rust's answers from the x86-64 case program (vulti 3f6bfc16). 2026-12-30
 compiler vulti/all-0.0.27 907a23072, blood 0.0.27 (#df019716); vulti-blood 9c4ad59d
 own:   built 335 functions, 13879832 bytes, sha256 e39885434534c3bd
 clang: built 335 functions, 14113976 bytes, sha256 96e7b53c9706bbdd
 
-part                own      clang  traps+wrong (both)
-activity          16839      16839  0
-codes             30104      30104  0
-cosign           102646     102646  0
-emergency         58865      58865  0
-entries          120116     120116  0
-files            282500     282500  0
-folders           70400      70400  0
-hold               6638       6638  0
-imports          124674     124674  0
-items            226116     226116  0
-key               65525      65525  0
-list              25639      25639  0
-log               42414      42414  0
-opening           24837      24837  0
-pairing           42077      42077  0
-passkeys           6409       6409  0
-pictures           1684       1684  0
-quick             40480      40480  0
-reconcile         22977      22977  0
-sessions          43956      43956  0
-sharing           66971      66971  0
-slice            261219     261219  0
-slots             25764      25764  0
-ssh               71968      71968  0
+part             own.s1     own.s2   clang.s1   clang.s2  traps+wrong (all four)
+activity          16839      16898      16839      16898  0
+codes             30104      30141      30104      30141  0
+cosign           102646     102943     102646     102943  0
+emergency         58865      61362      58865      61362  0
+entries          120116     120116     120116     120116  0
+files            282500     282500     282500     282500  0
+folders           70400      70400      70400      70400  0
+hold               6638       5659       6638       5659  0
+imports          124674     124161     124674     124161  0
+items            226116     226077     226116     226077  0
+key               65525      63952      65525      63952  0
+list              25639      25621      25639      25621  0
+log               42414      42797      42414      42797  0
+opening           24837      25318      24837      25318  0
+pairing           42077      41482      42077      41482  0
+passkeys           6409       6425       6409       6425  0
+pictures           1684       1684       1684       1684  0
+quick             40480      40465      40480      40465  0
+reconcile         22977      22063      22977      22063  0
+sessions          43956      43610      43956      43610  0
+sharing           66971      67184      66971      67184  0
+slice            261219     261219     261219     261219  0
+slots             25764      25595      25764      25595  0
+ssh               71968      71666      71968      71666  0
+
+total: 7120312 cases, 0 traps, 0 wrong
