@@ -14,6 +14,8 @@ Nothing here ships; no cryptographer has reviewed it. Files named below are in `
 
 **Limits of "nothing left behind".** `residue_*.c` opens `/proc/self/maps` on the stretch of stack that the call has just left, and can write over what it looks for (shown by the Wear session). So `residue.sh` here shows the heap; for the stack it can miss. The Wear session's search, with each call on a stack of its own (`checks/wear/residue.sh`), is the one to rely on for the stack; I did not run it.
 
+**On main's head of 31 December, 0cd6dad7** (after the changes of `wire.blood`, `splitQr` and quick), by the pin, x86-64: 7,121,768 cases, 0 wrong, 0 traps; residue, threads (5 of 5 caught), the freed-block search and the search for pieces (`freed/pieces.sh`) clean on both back ends (`core/on-main-pin.txt`). arm64 of this commit: running.
+
 ## What is not green
 
 1. **`harness-quick`, `tests/wipes.rs` fails on 0.0.27** (`quick.txt`). After `rebuild` of the large set one whole 32-byte copy of a name's slot key is on the dead stack; the test allows that for the device key only. With stock 0.0.22 on this machine the test passes (0 pieces); with 0.0.27 it fails on both back ends. Nothing on the heap. **A mend by the core session exists:** `vulti-wip/quick-rebuild-cover` 129b8387. With it, on the pin, x86-64: 40 of 40 runs pass on each back end, no piece of the key found. Not run on arm64: the test starts a child process, which the emulator cannot.
@@ -132,6 +134,28 @@ The other 24 are in `speed-summary.txt`; their runs overlap (`EntryIndex.view` b
 **Cause: not found. std's text comparison, suspected in an earlier text of this page, is ruled out:** `std.cmp_long` is inlined into `std.text.cmp` now, the source of both is the same, and together they take 118.9 M instructions where they took 124.4 M, for as many calls (callgrind, the search row). The `VaultLog` rows were not looked at.
 Faster: reconcile with one login changed 0.82, `VaultSlot.open` at 1,000 0.84, `Vault.fromBytes` 0.88, `newLogin` 0.89, `siteLabels` 0.90.
 Not measured: arm64 (emulation says nothing), a Mac, the primitive harnesses' own speed tables.
+
+### On main 0cd6dad7, five runs, and the causes (2026-12-31)
+
+`core/speed-main-pin.md` has all 89 rows, own back end, the same sources by 0.0.22 and by the pin. 0.0.27 is 4 % slower over all rows (geometric mean). **Over the Rust:** newLogin 1.72, totpFromSecret 1.22, parseOtpauth 1.12, HiddenPicture.hide 1.09 (runs 0.97 to 1.12), EmergencyKey.fromPicture 1.05, siteLabels 1.04 (0.97 to 1.04), KeyShare.fromBytes 1.01 (0.97 to 1.02). On 0.0.22 here these are over or at the Rust's time too. **Slower than 0.0.22 by more than 3 %:** 40 rows, 20 of them without an overlap of runs.
+
+Three causes, each tried on a scratch copy; nothing in a port or in the compiler was changed:
+
+1. **The clearing of the vector registers at the end of every exported call** (new in 0.0.27, `__blood_export_regs_clear`). `zmm16` to `zmm31` are zeroed by 512-bit instructions, and what runs after them is slower for a while: with the clearing taken out, newLogin gains 105 ns, parseOtpauth 45, siteLabels 23, totpFromSecret 20, normalizeVaultName 9. The same instructions in their 128-bit form clear the whole register as well (0 of 1,024 bytes left, tried on this processor) and give nearly all of it back:
+
+| Call, ns | 0.0.22 | 0.0.27 | 0.0.27, 128-bit form |
+|---|--:|--:|--:|
+| newLogin | 1,676 | 1,569 | 1,465 |
+| totpFromSecret | 195 | 220 | 207 |
+| parseOtpauth | 646 | 663 | 623 |
+| siteLabels | 271 | 284 | 267 |
+| normalizeVaultName | 61 | 70 | 65 |
+
+   That form needs AVX-512VL, which the compiler's probe does not ask for today.
+2. **`EntryIndex.view`:** 26 % more instructions a call. `Index.listed`, asked once or twice for each row, is no longer inlined by 0.0.27. With `@inline(always)` on it and the 128-bit form, medians of 3: by name, 1,000 logins 26.2 to 22.3 µs (0.0.22: 20.1); a search 9.7 to 7.9 (7.1); 10,000 logins at or under 0.0.22's time but for "amber" and by date, 2 % over.
+3. **newLogin does work twice:** `new_login_` cleans the site, then `password_import.new_login` cleans it again and makes an id that is thrown away. Without the second time: 1,570 to 1,230 ns, 17 % fewer instructions. This one is not of 0.0.27. Its one call for random bytes (16, 0.26 µs) is not the cause: the Rust draws as many.
+
+What is left without a cause: totpFromSecret and parseOtpauth above the Rust also on 0.0.22; the two picture rows and KeyShare.fromBytes, whose ratios hardly differ between the compilers; VaultLog.deltaPartsFor (1.23 of 0.0.22), VaultLog.sketch and fingerprint, totpCode, one save's entryIndex; and why newLogin was 0.77 of the Rust on the core session's machine.
 
 ## 5. Constant time
 
