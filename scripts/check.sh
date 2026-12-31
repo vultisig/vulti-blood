@@ -2,8 +2,8 @@
 # The one command for a clean checkout: what the root workspace's tests need, then the tests.
 #   scripts/check.sh [--slow] [--changed <base commit>] [arguments for cargo test]
 # 1. Three tests compare the copies of Vulti's reference in the harnesses with Vulti's own files at the pinned commit, read from a clone
-#    (VULTI_CLONE, else ../vulti); without one they fail. So the clone is made when it is absent: github.com/vultisig/vulti, public, read
-#    only; nothing of it is built or run. An existing folder is left as it is.
+#    (VULTI_CLONE, else ../vulti); without one they fail. Where there is none, a mirror of github.com/vultisig/vulti (public, read only) is
+#    made in ~/.cache and read; the same mirror gives cargo the reference where cargo has not got it yet.
 # 2. scripts/build-blood.sh: the Blood libraries the tests load, and the crypto seam.
 # 3. cargo test. About 32 minutes and 5 GB on 4 cores from nothing (reports/speed-of-work).
 # --slow: after them, the tests a plain `cargo test` leaves out for their minutes, each by name (23 minutes on 4 cores):
@@ -49,8 +49,25 @@ if [ -n "$base" ]; then
 fi
 # What a caller set for another compiler (the gate's 0.0.23 and its toolkit's std store) is not this one's.
 unset BLOOD_STD_STORE BLOOD_SRC BLOOD_DB BLOOD_JOBS BLOOD_CACHE_DIR
-clone=${VULTI_CLONE:-$(pwd)/../vulti}
-[ -d "$clone" ] || git clone --quiet --no-checkout https://github.com/vultisig/vulti "$clone"
+# Vulti's reference, twice needed: the three tests of 1 read its files at the pinned commit, and cargo builds it as a dependency. 17
+# manifests name it by a folder of the Mac it was ported on (file:///Users/dev/Dev/Vulti/vulti), at commits that are on no branch's tip.
+# So: a mirror of the public repository in the machine's cache (every commit it has), made when absent, and, for this process alone, git
+# told to read both addresses from it. Nothing is written to anyone's git or cargo settings.
+mirror=${VB_VULTI_MIRROR:-$HOME/.cache/vulti-mirror.git}
+if ! cargo fetch --locked --offline > /dev/null 2>&1 || [ ! -d "${VULTI_CLONE:-$(pwd)/../vulti}" ]; then
+    [ -d "$mirror" ] || git clone --quiet --mirror https://github.com/vultisig/vulti "$mirror" \
+        || { echo "check: no mirror of github.com/vultisig/vulti could be made at $mirror (VB_VULTI_MIRROR=<one that is there>)" >&2; exit 2; }
+fi
+if ! cargo fetch --locked --offline > /dev/null 2>&1; then
+    n=${GIT_CONFIG_COUNT:-0}
+    tell() { export "GIT_CONFIG_KEY_$n=$1" "GIT_CONFIG_VALUE_$n=$2"; n=$((n + 1)); }
+    tell "url.$mirror.insteadOf" file:///Users/dev/Dev/Vulti/vulti
+    tell "url.$mirror.insteadOf" https://github.com/vultisig/vulti
+    tell url.https://github.com/vultisig/vulti-blood.insteadOf https://github.com/vultisig/vulti-blood   # the longer one wins: this repository's own address stays
+    export GIT_CONFIG_COUNT=$n CARGO_NET_GIT_FETCH_WITH_CLI=true
+    cargo fetch --locked || { echo "check: cargo cannot fetch what Cargo.lock names: the registry (crates.io), or a commit of Vulti that $mirror lacks (git -C $mirror fetch)" >&2; exit 2; }
+fi
+clone=${VULTI_CLONE:-$(pwd)/../vulti}; [ -d "$clone" ] || clone=$mirror
 export VULTI_CLONE="$clone"
 scripts/build-blood.sh
 # The last line says what ran, for a caller that shows one line.
