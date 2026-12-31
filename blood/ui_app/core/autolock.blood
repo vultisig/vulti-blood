@@ -11,6 +11,10 @@ pub const ASK: u64 = 600000
 /// How often the window looks, in seconds, while the vault is open.
 pub const LOOK: u64 = 30
 
-/// Whether a vault idle for `idle` milliseconds locks now. `flow`: in the middle of something with
-/// another device; `ask`: another device, a member or a bot waits for an answer here.
-pub fn due(idle: u64, flow: bool, ask: bool) -> bool { !flow && idle > (if ask { AFTER + ASK } else { AFTER }) }
+/// Whether a vault idle for `idle` milliseconds locks now. `works`: a step with an end of its own is
+/// under way; `waits`: another device, a member, a bot or a person is waited for.
+pub fn due(idle: u64, works: bool, waits: bool) -> bool { !works && idle > (if waits { AFTER + ASK } else { AFTER }) }
+
+/// Whether a phone's vault locks that has been out of sight for `gone` milliseconds, whatever is
+/// under way. It is looked at as the app comes back too: a phone may let nothing run meanwhile.
+pub fn away(gone: u64, ask: bool) -> bool { gone > (if ask { AFTER + ASK } else { AFTER }) }
