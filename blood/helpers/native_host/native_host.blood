@@ -22,12 +22,14 @@ pub fn run(input: std.os.Fd, output: std.os.Fd) needs { relay.Outside, std.sys.C
         if got == .TooLong {
             relay.set_frame(mut reply, "{\"ok\":false,\"error\":\"Message too large\"}")
         } else {
+            let starts = starts_app(relay.body(message))
             if app.is_none() {
-                let none = std.mem.replace(mut app, relay.reach(starts_app(relay.body(message))))
+                let none = std.mem.replace(mut app, relay.reach(starts))
                 if move none is .Some(s) { std.os.close_quiet(move s) }
             }
             if app.is_none() {
-                relay.set_frame(mut reply, "{\"ok\":false,\"error\":\"Vulti app did not start\"}")
+                // Nobody tried to start it for a poll.
+                relay.set_frame(mut reply, if starts { "{\"ok\":false,\"error\":\"Vulti app did not start\"}" } else { "{\"ok\":false,\"error\":\"Vulti app closed\"}" })
             } else if !exchange(app, message, mut reply) {
                 if move std.mem.take(mut app) is .Some(s) { std.os.close_quiet(move s) }
                 relay.set_frame(mut reply, "{\"ok\":false,\"error\":\"Vulti app closed\"}")
