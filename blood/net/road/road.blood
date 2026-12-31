@@ -337,6 +337,7 @@ fn anew(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     s.auto.early = now + ROUND
     // The relays are dialled again first.
     s.auto.next_round = now + HEAD_START
+    s.auto.far_from = s.auto.next_round
     s.auto.opens = s.auto.next_round
 }
 
@@ -1018,6 +1019,7 @@ fn rests(s: State, now: u64, mut fds: Vec<(i32, bool, bool)>) -> u64 needs { nea
     if s.auto.can_dial(shows) {
         t = std.num.min(t, s.auto.next_round)
         for d in s.auto.dials { t = std.num.min(t, s.auto.hurried(d)) }
+        if s.auto.dials.any({ d => d.later }) { t = std.num.min(t, s.auto.far_from) }
         for m in s.auto.more { for g in m.goes { if !g.busy { t = std.num.min(t, g.due) } } }
         for h in s.auto.seen { if h.busy { if h.next < h.at.len() { t = std.num.min(t, h.next_at) } else { busy = true } } else { t = std.num.min(t, h.due) } }
     }
