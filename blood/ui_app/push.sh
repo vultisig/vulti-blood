@@ -2,8 +2,8 @@
 # The one way to push a change of this folder: what is pushed is what was tested, on top of what is on main now.
 #   push.sh <a workspace of its own; it is made anew>
 # Rebases the commits of this checkout on origin/main, builds the program, for this system and for a Mac (a check alone misses what only a build
-# refuses), runs the fast tests and AutoFill's library as C calls it, and pushes to main if all of them pass. Beside them the fork's next compiler looks at
-# the same sources (next.sh): what it refuses and 0.0.23 lets through is not pushed, but for the functions in next.known.
+# refuses), runs the fast tests and AutoFill's library as C calls it, and pushes to main if all of them pass. A copy
+# that is wiped in a secret's place is looked for as text (next.sh).
 # When main moved meanwhile: ours was green and theirs was, so only the two together are new. Rebased, both builds and AutoFill's library again, and of the
 # tests those in the files that either side changed: less than a minute, then pushed. ALL tests run right after, on what was pushed. If those are red (exit 4),
 # whoever pushed mends or reverts it AT ONCE, before anything else.
@@ -113,7 +113,7 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     wait $steps || { cat "$out.steps" >&2; echo "push: the walks (checks/walks/gate.sh); nothing is pushed" >&2; good=0; }
     if wait $others; then grep -E '^(kept|others):' "$out.others"; else cat "$out.others" >&2; echo "push: the Windows, the Android or the iPhone app; nothing is pushed" >&2; good=0; fi
     wait $autofill || { cat "$out.fill" >&2; echo "push: AutoFill's library ($fill) fails; nothing is pushed" >&2; good=0; }
-    if [ -n "$next" ]; then wait $next || { good=0; echo "push: Blood 0.0.25 (next.sh); nothing is pushed" >&2; }; cat "$out.next" >&2; fi
+    if [ -n "$next" ]; then wait $next || { good=0; echo "push: a copy is wiped in place of a secret (next.sh); nothing is pushed" >&2; }; cat "$out.next" >&2; fi
     # Two and three devices, as programs of their own: on 2026-12-27 a fault of theirs that no test here has was pushed. Then on their folder, whether the disk
     # tells a session of the vault from one of its decoy (ui_secure/app/onlooker.py; with one device, a minute and a half: slow.sh has both).
     rm -rf "$ws.devices"; walks=
