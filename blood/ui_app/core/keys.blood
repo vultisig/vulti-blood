@@ -231,6 +231,14 @@ pub fn unlock_with(s: app.stored.Stored, key: u64) -> (u64, u64) needs { key_sha
 
 /// The first half of `enter`: read, and not written yet. What came for it while it was locked, for `App.first_save`.
 pub fn enter_shown(move s: app.stored.Stored, unlocked: u64, now: u64) -> (app.session.Open, Vec<u8>) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let (o, came) = enter_begun(move s, unlocked)?
+    errdefer o.end()
+    o.read(now)?
+    (move o, came)
+}
+
+/// The same up to the reading: `Open.open_on` until it says yes, then `Open.read`.
+pub fn enter_begun(move s: app.stored.Stored, unlocked: u64) -> (app.session.Open, Vec<u8>) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let o = app.session.Open { stored: move s, unlocked }
     errdefer o.end()
     o.stored.set_main()?
@@ -238,7 +246,6 @@ pub fn enter_shown(move s: app.stored.Stored, unlocked: u64, now: u64) -> (app.s
     // What the other devices sent while it was locked, before the first reading.
     let came = app.beside.merge_inbox_log(o.stored) ?? []
     app.addresses.take_locked(mut o.stored)
-    o.read(now)?
     (move o, came)
 }
 

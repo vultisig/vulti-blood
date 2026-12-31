@@ -169,6 +169,12 @@ result = "bytes"
 throws = "MacError"
 
 [[functions]]
+name = "unlocked_vault_open_some"
+doc = "Whether there are more."
+params = [{ name = "unlocked", type = "u64", c_name = "h" }, { name = "log", type = "u64" }, { name = "most", type = "u64" }]
+result = "bool"
+
+[[functions]]
 name = "unlocked_vault_reconcile"
 doc = "SECRET. The log is changed: persist it."
 params = [{ name = "unlocked", type = "u64", c_name = "h" }, { name = "vault", type = "u64" }, { name = "log", type = "u64" }, { name = "now", type = "u64" }]
