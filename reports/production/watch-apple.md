@@ -76,7 +76,7 @@ session 0.56, a message of 60,000 bytes 0.13, `fromBytes` 0.83 (the nearest). Ow
 
 | Cell | What there is | Where it ran |
 |---|---|---|
-| F, setup with a watch | The iPhone app's fourth setup, "This device, a watch and a QR code", as the released app has it: the code is made and read back before anything is saved, the watch joins with no question on the phone, then a spare picture key that may be passed over, then the backup. "Soon" while no watch is paired. 11 of 11 watch tests, 14 of 14 broken copies of it caught, the app's suite 1,010 of 1,010. `vulti-wip/watch-setup` | Linux, the watch a stand-in on the real core |
+| F, setup with a watch | The iPhone app's fourth setup, "This device, a watch and a QR code", as the released app has it: the code is made and read back before anything is saved, the watch joins with no question on the phone, then a spare picture key that may be passed over, then the backup. "Soon" while no watch is paired. 11 of 11 watch tests, 60 of 60 broken copies caught (14 of this), the app's suite 1,024 of 1,024 on main of 4441. `vulti-wip/watch-setup` | Linux, the watch a stand-in on the real core |
 | F, the watch app | Not built: W5a on a Mac | nowhere |
 | P | 0 of 16 calls over the Rust (above) | Linux |
 | S, log and stored | The watch's engine as a process of its own (`STEP=leaks checks/watch/swift.sh`): the share, the key its parts are sealed to, codes' secrets, the ML-DSA seed and an answer to an unlock, each as bytes, base64 and hex: **0 in its log, 0 files written beside the keychain, 0 of a vault it left in the keychain**, 9 runs. A log, a file, a keychain item and a held copy put there on purpose are all seen | Linux; the keychain a folder |
