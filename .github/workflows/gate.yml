@@ -24,7 +24,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: gate-${{ github.event_name }}-${{ github.ref }}
+  # A run by hand of one job must not end a run by hand of another (it did, 2026-12-31: 'fast' ended 'others' after 97 minutes).
+  group: gate-${{ github.event_name }}-${{ github.ref }}-${{ inputs.which }}
   cancel-in-progress: true
 env: { VT: /opt/vt-gate, BLOOD_CACHE_DIR: /opt/vt-gate/cache, VB_DB: /opt/vt-gate/db }
 jobs:
