@@ -11,26 +11,40 @@ pub const FULL: u8 = 1
 pub const ONCE: u8 = 2
 /// After `left` more writes the program is dead: it does not know, and nothing reaches the disk any more.
 pub const DEAD: u8 = 3
+/// The read after `left` more fails, and it alone: a file that is there cannot be read for a moment.
+pub const BLINK: u8 = 4
+/// No read goes well. Both of the files that begin with `of` alone, for a page reads its own at each drawing.
+pub const BLIND: u8 = 5
 
 /// A device's disk and clock, and its worker.
-pub struct Trouble { mode: u8 = 0, left: u64 = 0, writes: u64 = 0, refused: u64 = 0, now: u64 = 0, hold: bool = false, reads: u64 = 0 }
+pub struct Trouble { mode: u8 = 0, left: u64 = 0, writes: u64 = 0, refused: u64 = 0, now: u64 = 0, hold: bool = false, reads: u64 = 0, unread: Vec<str> = [], of: str = "" }
 
 fn Trouble.takes(mut t: Trouble) -> u8 {
     t.writes += 1
     if t.mode == FULL { t.refused += 1; return 1 }
-    if t.mode == GOOD { return 0 }
+    if t.mode == GOOD || t.mode == BLINK || t.mode == BLIND { return 0 }
     if t.left > 0 { t.left -= 1; return 0 }
     if t.mode == ONCE { t.mode = GOOD; t.refused += 1; return 1 }
     2
 }
 
+/// Whether this read goes well. One that does not is counted with what was refused.
+fn Trouble.gives(mut t: Trouble, name: str) -> bool {
+    if (t.mode != BLINK && t.mode != BLIND) || !name.starts_with(t.of) { return true }
+    if t.mode == BLINK { if t.left > 0 { t.left -= 1; return true }; t.mode = GOOD }
+    t.refused += 1
+    if t.unread.len() < 12 { t.unread.push(name.clone()) }
+    false
+}
+fn gives(t: std.sync.Shared<std.sync.Mutex<Trouble>>, name: str) -> bool { std.sync.Shared.with_mutex<Trouble, bool>(t, |mut x: Trouble| -> bool { x.gives(name) }) }
+
 pub layer Bad(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, t: std.sync.Shared<std.sync.Mutex<Trouble>>): app.device.Disk {
-    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(files) } { app.device.Disk.checked_read(name) } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { if !gives(t, name) { return .None }; provide { app.device.Memory(files) } { app.device.Disk.checked_read(name) } }
     fn checked_remove(name: str) -> Option<bool> {
         if is_dead(t) { return .None }
         provide { app.device.Memory(files) } { app.device.Disk.checked_remove(name) }
     }
-    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(files) } { app.device.Disk.read(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { if !gives(t, name) { return .None }; provide { app.device.Memory(files) } { app.device.Disk.read(name) } }
     fn write(name: str, bytes: [u8]) -> bool {
         let (how, now) = std.sync.Shared.with_mutex<Trouble, (u8, u64)>(t, |mut x: Trouble| -> (u8, u64) { (x.takes(), x.now) })
         if how == 1 { return false }
