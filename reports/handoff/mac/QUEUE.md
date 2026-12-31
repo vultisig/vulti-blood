@@ -1362,6 +1362,13 @@ no build (installed-names.md, the paste check of entry 140). Two faults are know
 landing: one of the watch screens (do not build the watch from it), and the order and times of files after a Lock
 over Get's store. The Mac type-checks here, with its packages; it was not linked or run.
 
+**142. START HERE from now on: `reports/production/TEST-NOW.md` on main.** One page, a row per platform: where the
+package is, its SHA-256, how to install, what to try first, what is known not to work. Run it top to bottom and
+write what you saw under each row's name in your RESULTS file. Ready now: the browser extension (load it in Brave
+as the page says). The other rows fill in during the morning of 31 December (UTC); the Mac's own build row comes
+with the landing near 08:00 UTC. This replaces the waiting entries that ask for a build; the ones that ask for a
+fact (installed-names.md) still stand.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

@@ -376,6 +376,11 @@ step; entry 41 says which. Until then: the waiting entries that need no build (i
 the watch from aa915b8dc: one of its screens has a known fault, mended in that landing. The iPhone type-checks
 here, with its packages; it was not linked or run.
 
+**41. START HERE from now on: `reports/production/TEST-NOW.md` on main.** One page, a row per platform; yours are
+iPhone, Apple Watch and the Safari/AutoFill extensions. Run each row as it fills in (morning of 31 December UTC)
+and write what you saw under its name in your RESULTS file. This replaces the waiting entries that ask for a
+build; the ones that ask for a fact (installed-names.md) still stand.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
