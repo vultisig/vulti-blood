@@ -751,3 +751,293 @@ test "the decoy vault gives no part after a scan" {
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }
+
+// ------------------------------------------------------- setup with a watch (screens/d_watch_setup.blood)
+
+const LAMPS: str = "test phrase nine lamps"
+
+/// An iPhone with no vault yet.
+fn fresh() -> app.two_tests.Two fails { app.call.Fault } {
+    let t = app.two_tests.Two { code: "", a: app.App.new(app.words.Words.english()), b: app.App.new(app.words.Words.english()), da: app.two_tests.files(), db: app.two_tests.files(), wire: app.two_tests.files(), ka: app.two_tests.key_of(1)?, kb: app.two_tests.key_of(2)? }
+    t.a.words.os = .Ios
+    t.a.now = T0
+    t.a.screen = .Locked
+    t.b.screen = .Locked
+    t
+}
+/// Whether a vault of this name lies on its disk.
+fn saved(t: app.two_tests.Two) -> bool needs { key_shares.Vc } fails { app.call.Fault } {
+    provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } { let f = app.stored.find(NAME)?; if move f.vault is .Some(v) { let x = v; x.end(); true } else { false } }
+}
+/// From the home screen to the form of the code.
+fn chosen(mut t: app.two_tests.Two, mut w: Wrist) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    t.a.screen = .VaultName { create: true }
+    do(mut t, .PreviewSetup { devices: 4 })
+    do(mut t, .Setup { devices: 4 })
+    assert t.a.setup_choice == 4 && t.a.devices == 4
+    t.a.typed[app.NAME].set(NAME)
+    t.a.typed[app.AGAIN].set(NAME)
+    do(mut t, .Submit)
+    go(mut t, mut w, 1)?
+    assert t.a.screen == .EmergencyForm && t.a.step == .Code && t.a.system.wrist.setup
+}
+/// The code is made; what it says is given back.
+fn coded(mut t: app.two_tests.Two, mut w: Wrist) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    t.a.typed[app.PHRASE].set(LAMPS)
+    t.a.typed[app.PHRASE_AGAIN].set(LAMPS)
+    do(mut t, .Submit)
+    go(mut t, mut w, 1)?
+    assert t.a.screen == .EmergencyKey && app.keys.is_code(t.a.code)
+    t.a.code.clone()
+}
+/// A key as the check gets it.
+fn read(mut t: app.two_tests.Two, key: u64, picture: bool) needs { key_shares.Vc } { provide { app.device.Memory(t.da), app.device.Guarded(t.ka), app.link.Wire(t.wire, "Mac A") } { let went: Result<(), app.call.Fault> = try app.key_read(mut t.a, key, picture); if went is .Err(e) { t.a.trouble(e) } } }
+/// The code is read back.
+fn proven(mut t: app.two_tests.Two, mut w: Wrist, code: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    do(mut t, .ToCheck)
+    app.two_tests.scan(mut t.a, code)
+    go(mut t, mut w, 1)?
+    assert t.a.screen == (app.Screen.CheckKey { code: true })
+    t.a.typed[app.PHRASE].set(LAMPS)
+    do(mut t, .Submit)
+}
+fn later(why: str) -> app.Screen { .System { screen: .WatchLater { why: why.clone() } } }
+
+test "setup with a watch: offered once one is paired; nothing is saved before the code is read back; the watch joins with nothing asked here; then the spare and the backup" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = fresh()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        go(mut t, mut w, 1)?
+        t.a.screen = .VaultName { create: true }
+        let row = "AXButton This device, a watch and a QR code. Your watch opens the vault when it's near"
+        let x = seen(mut t.a)
+        assert x.contains("$row. Soon")
+        do(mut t, .PreviewSetup { devices: 4 })
+        do(mut t, .Setup { devices: 4 })
+        assert t.a.setup_choice == 3 && t.a.devices == 0
+        // iOS says that none is paired: the same.
+        state(mut t, 0)
+        do(mut t, .PreviewSetup { devices: 4 })
+        assert t.a.setup_choice == 3 && seen(mut t.a).contains("$row. Soon")
+        state(mut t, PAIRED | APP_)
+        let y = seen(mut t.a)
+        assert y.contains(row) && !y.contains("Soon")
+        // No other system has the row.
+        t.a.words.os = .Android
+        assert !seen(mut t.a).contains("a watch and a QR code")
+        do(mut t, .PreviewSetup { devices: 4 })
+        assert t.a.setup_choice == 3
+        t.a.words.os = .Ios
+
+        chosen(mut t, mut w)?
+        let f = seen(mut t.a)
+        for l in ["AXHeading Your QR code", "AXStaticText It opens the vault when your watch can't", "AXButton Make code (disabled)", "AXButton Cancel"] { assert has(f, l) }
+        assert !f.contains("Saved on my other device") && !saved(t)?
+        // Left there: nothing stays.
+        do(mut t, .Done)
+        go(mut t, mut w, 1)?
+        assert t.a.screen == .Locked && !t.a.system.wrist.setup && !t.a.alone.there() && !saved(t)?
+        chosen(mut t, mut w)?
+        let code = coded(mut t, mut w)?
+        defer std.text.zeroize(mut code)
+        let q = seen(mut t.a)
+        assert has(q, "AXHeading Your QR code") && q.contains("Print it, or keep it on another screen. Not on this device.") && has(q, "AXButton Check code") && !saved(t)?
+        // The picture is not what is asked for here.
+        do(mut t, .ToCheck)
+        assert has(seen(mut t.a), "AXHeading Check your QR code")
+        let wrong = mac.emergency.read_back_for_tests(t.a.alone.picture)?
+        read(mut t, wrong, true)
+        assert t.a.check_error == "That's your picture key. Check your QR code here." && t.a.screen == (app.Screen.CheckKey { code: false }) && !saved(t)?
+        t.a.screen = .EmergencyKey
+        proven(mut t, mut w, code)?
+        go(mut t, mut w, 2)?
+        // Saved, open, and at the watch.
+        assert saved(t)? && t.a.open.there() && t.a.screen == (app.Screen.System { screen: .WatchAdd }) && t.a.key_share != 0 && t.a.system.wrist.spare != 0
+        assert !t.a.open.stored.no_code() && !t.a.open.stored.picture_only() && !t.a.open.stored.boxes_lost && t.a.open.stored.one_device()
+        // Cancel: its step again.
+        do(mut t, .Done)
+        go(mut t, mut w, 2)?
+        assert t.a.screen == later("") && kept(t).is_empty() && t.a.open.there()
+        let z = seen(mut t.a)
+        for l in ["AXHeading Add your watch", "AXStaticText Without it, you scan your code each time you open the vault.", "AXButton Try again", "AXButton Not now"] { assert has(z, l) }
+        // The watch is there: it joins, with no question on this side.
+        state(mut t, REACH | PAIRED | APP_)
+        watch(mut t, .Again)
+        go(mut t, mut w, 8)?
+        assert t.a.screen == (app.Screen.System { screen: .WatchSpare }) && kept(t).len() == 1 && kept(t)[0].id == 6 && kept(t)[0].name == "Ada's Watch"
+        let p = seen(mut t.a)
+        for l in ["AXHeading Make a spare key", "AXStaticText If you lose this phone, you get your vault back with a backup, your code and this picture. Your watch can't do that.", "AXButton Make a spare key", "AXButton Not now"] { assert has(p, l) }
+        // The spare: a picture of share 5, one copy, read back. Cancel keeps it to be made.
+        watch(mut t, .Spare)
+        assert t.a.screen == .EmergencyPicture && t.a.step == .Spare && t.a.system.wrist.spare == 0 && t.a.alone.picture != 0
+        do(mut t, .Done)
+        assert t.a.screen == (app.Screen.System { screen: .WatchSpare }) && t.a.system.wrist.spare != 0
+        watch(mut t, .Spare)
+        do(mut t, .ToCheck)
+        assert t.a.screen == .EmergencyPicture
+        let spare = mac.emergency.read_back_for_tests(t.a.alone.picture)?
+        t.a.hidden(app.keys.Pixels { rgba: [200u8; 16384].to_vec(), width: 64, height: 64 })
+        let m = seen(mut t.a)
+        for l in ["AXHeading Your picture key", "AXStaticText Your spare, for when the QR code is lost", "AXButton Check key"] { assert has(m, l) }
+        assert !m.contains("nobody can open this vault") && m.contains("somewhere other than the QR code.")
+        do(mut t, .ToCheck)
+        assert t.a.screen == (app.Screen.CheckKey { code: false }) && has(seen(mut t.a), "AXHeading Check your picture key")
+        read(mut t, app.keys.open_code(code, LAMPS)?, false)
+        assert t.a.check_error == "That's your QR code. Check your picture key here." && t.a.screen == (app.Screen.CheckKey { code: false })
+        read(mut t, spare, true)
+        assert t.a.screen == .KeepBackup && t.a.step == .None && t.a.system.wrist.setup
+        let b = seen(mut t.a)
+        assert has(b, "AXStaticText Your keys open the vault but hold none of it. If this device is lost, only a backup brings your passwords back.") && has(b, "AXButton Not now") && !has(b, "AXButton Lock") && !b.contains("your picture")
+        // A backup of it needs the code, as the released app's of such a vault.
+        provide { app.device.Memory(t.da) } { assert app.backup.needs_code(app.backup.make(t.a.open, false, T0 + 60)?.data)? }
+        do(mut t, .NotNow)
+        assert t.a.screen == .SecondDevice && !t.a.system.wrist.setup && t.a.system.wrist.spare == 0
+        do(mut t, .NotNow)
+        assert t.a.screen == .Unlocked
+        // And the watch opens it.
+        locked(mut t, mut w)?
+        unlock(mut t)
+        go(mut t, mut w, 5, 400)?
+        assert t.a.open.there() && !t.a.by_key && !t.a.open.stored.decoy && t.a.screen == .Unlocked
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "setup with a watch that is not added: a no on the watch, one that is gone and Not now lose nothing; the code opens the vault; Lock ends the setup" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = fresh()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        w.slow = true
+        state(mut t, REACH | PAIRED | APP_)
+        chosen(mut t, mut w)?
+        let code = coded(mut t, mut w)?
+        defer std.text.zeroize(mut code)
+        proven(mut t, mut w, code)?
+        go(mut t, mut w, 4)?
+        assert t.a.screen == (app.Screen.System { screen: .WatchAdd }) && w.asked("cosign_enroll") == 1
+        // No, on the watch: nothing more is said of it.
+        heard(mut t, app.WATCH_HEARD, message(6, w.id, []))
+        go(mut t, mut w, 2)?
+        assert t.a.screen == later("") && t.a.open.there() && kept(t).is_empty() && t.a.system.wrist.setup
+        // It does not answer in its time, and this is said.
+        watch(mut t, .Again)
+        go(mut t, mut w, 4)?
+        assert t.a.screen == (app.Screen.System { screen: .WatchAdd })
+        go(mut t, mut w, 4, 400000)?
+        let said = if t.a.screen is .System { screen } { if screen is .WatchLater { why } { why.clone() } else { "" } } else { "" }
+        assert !said.is_empty()
+        // It is not paired any more.
+        state(mut t, 0)
+        watch(mut t, .Again)
+        go(mut t, mut w, 1)?
+        assert t.a.screen == later("")
+        do(mut t, .Done)
+        assert t.a.screen == (app.Screen.System { screen: .WatchSpare })
+        do(mut t, .Done)
+        assert t.a.screen == .KeepBackup && t.a.system.wrist.setup && t.a.system.wrist.spare != 0
+        locked(mut t, mut w)?
+        assert !t.a.system.wrist.setup && t.a.system.wrist.spare == 0
+        // The code opens it, and as any such vault it is told of nothing that is owed.
+        do(mut t, .Scan)
+        app.two_tests.scan(mut t.a, code)
+        go(mut t, mut w, 1)?
+        t.a.typed[app.PHRASE].set(LAMPS)
+        t.a.typed[app.NAME].set(NAME)
+        do(mut t, .Submit)
+        go(mut t, mut w, 3)?
+        assert t.a.open.there() && t.a.screen == .Unlocked && t.a.by_key && t.a.key_share != 0
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+/// Nobody has touched anything for `idle` ms; what comes of it. True: it is locked, and nothing of the setup is left.
+fn left_alone(mut t: app.two_tests.Two, mut w: Wrist, idle: u64) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let spare = t.a.system.wrist.spare
+    t.a.opened_at = 0; t.a.synced_at = 0
+    t.a.check_idle(idle)
+    go(mut t, mut w, 3)?
+    if t.a.open.there() { return false }
+    assert t.a.screen == .Locked && !t.a.system.wrist.setup && t.a.system.wrist.spare == 0 && t.a.system.wrist.adding.is_empty() && t.a.key_share == 0
+    // The core has none under that number any more.
+    if spare != 0 { assert try { app.call.end(mac.emergency.read_back_for_tests(spare)?); false } catch { app.call.Fault { .. } => true } }
+    true
+}
+/// A new vault with its code read back, at the watch's step.
+fn begun(mut t: app.two_tests.Two, mut w: Wrist) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    chosen(mut t, mut w)?
+    let code = coded(mut t, mut w)?
+    defer std.text.zeroize(mut code)
+    proven(mut t, mut w, code)?
+    go(mut t, mut w, 4)?
+    assert t.a.screen == (app.Screen.System { screen: .WatchAdd })
+}
+
+test "a setup with a watch that is left alone locks on each of its pages; a watch that never answers holds it off no longer than an ask" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for page in 0..4 {
+            let t = fresh()?
+            errdefer app.two_tests.Two.end(move t)
+            let w = Wrist.new()?
+            defer w.end()
+            // It is not in reach, and never comes.
+            state(mut t, PAIRED | APP_)
+            begun(mut t, mut w)?
+            assert !left_alone(mut t, mut w, app.autolock.AFTER)?
+            if page == 0 {
+                assert !left_alone(mut t, mut w, app.autolock.AFTER + 1)? && !left_alone(mut t, mut w, app.autolock.AFTER + app.autolock.ASK)? && t.a.screen == (app.Screen.System { screen: .WatchAdd })
+                assert left_alone(mut t, mut w, app.autolock.AFTER + app.autolock.ASK + 1)?
+            } else {
+                // Add your watch, Make a spare key, Back up your vault: as anywhere else.
+                for _ in 0..page { do(mut t, .Done) }
+                assert t.a.screen == (if page == 1 { later("") } else if page == 2 { app.Screen.System { screen: .WatchSpare } } else { .KeepBackup })
+                assert !left_alone(mut t, mut w, app.autolock.AFTER)? && left_alone(mut t, mut w, app.autolock.AFTER + 1)?
+            }
+            t.end()
+        }
+        // While another device makes its part the vault stays open: that step has a time of its own. Set by hand: with the key in hand, as here, the way
+        // stays `.Watch` to the end, and the join is under the 25 minutes.
+        let t = fresh()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        w.slow = true
+        state(mut t, REACH | PAIRED | APP_)
+        begun(mut t, mut w)?
+        assert w.asked("cosign_enroll") == 1
+        t.a.system.wrist.adding[0].way = .Part
+        assert !left_alone(mut t, mut w, 2 * (app.autolock.AFTER + app.autolock.ASK))?
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "a setup with a watch whose backup was put off is reminded of it as any vault with a code: once there is a login, and again at the next opening" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = fresh()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        state(mut t, REACH | PAIRED | APP_)
+        chosen(mut t, mut w)?
+        let text = coded(mut t, mut w)?
+        defer std.text.zeroize(mut text)
+        proven(mut t, mut w, text)?
+        go(mut t, mut w, 8)?
+        do(mut t, .Done)
+        assert t.a.screen == .KeepBackup
+        do(mut t, .NotNow)
+        do(mut t, .NotNow)
+        // Nothing is in it yet that could be lost.
+        assert t.a.screen == .Unlocked && !t.a.backup_due()
+        code(mut t)?
+        assert t.a.backup_due() && has(seen(mut t.a), "AXButton Back up")
+        locked(mut t, mut w)?
+        unlock(mut t)
+        go(mut t, mut w, 5, 400)?
+        assert t.a.open.there() && t.a.screen == .Unlocked && t.a.backup_due() && has(seen(mut t.a), "AXButton Back up")
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}

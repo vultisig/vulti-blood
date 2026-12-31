@@ -1,0 +1,16 @@
+// For the tests alone: the secret numbers of a share, for a search of memory (leftovers_watch.py). 48 bytes of the vault's key, then 32 of its ML-KEM's, big-endian.
+namespace mac.key
+
+pub fn scalars_for_tests(share: u64) -> Vec<u8> fails { app.call.Fault } {
+    app.call.plain(256, |mut out| of_key(share, |k, mut b| {
+        let one: [u8; 48] = [0; 48]
+        let two: [u8; 32] = [0; 32]
+        k.share.secret_scalar().to_bytes(mut one)
+        if k.share.pq_scalar() is .Some(s) { s.to_bytes(mut two) }
+        b.push_u32_le(80)
+        b.push_bytes(one)
+        b.push_bytes(two)
+        std.mem.volatile_zero(mut one)
+        std.mem.volatile_zero(mut two)
+    }, mut out))?
+}

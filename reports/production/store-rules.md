@@ -145,7 +145,7 @@ On main since 4442 (6abd2931, `vulti-wip/linked-notices`): `reports/production/n
 | RED | No AAB: `apk.sh` and `wear/app.sh` make APKs only | `apk.sh`, `wear/app.sh` |
 | RED | Default build is debuggable (`--debug-mode`); only `--sideload` is not, and is checked | `apk.sh:52,69,89` |
 | GREEN | Data safety, from the code: no account, no analytics; network: relay map and relays, breach range check, help page, a site's `assetlinks.json`, nearby devices; https only (`Phone.java:1010`). The released answer fits ("Device or other IDs, collected and shared, ephemeral"; nothing else) | section 4; `Phone.java:488,679` |
-| UNKNOWN | iroh relays are not yet in the Android build (`blood/ui_app/workspace.sh:115`); the form changes when decision 66 lands there | - |
+| OPEN, the owner's | iroh and its four relays are in every app now, always on (section 4): the form and the privacy text have to say so, and carry the line under "For the privacy text" in section 4 | the Linux program of 4443; `blood/net/iroh/app/app.blood:7-8` |
 | GREEN | AutofillService and CredentialProviderService declared with BIND permissions and meta-data; no AccessibilityService; `<queries>` for five browsers, no QUERY_ALL_PACKAGES | `AndroidManifest.xml:12-15,35-42`, `res/xml/autofill.xml`, `res/xml/passkeys.xml` |
 | GREEN | Permissions, each used: INTERNET (`Phone.java:1011`), ACCESS_NETWORK_STATE (`Nearby.java:228`), CAMERA (`Eye.java:91`), USE_BIOMETRIC (`Phone.java:253`), POST_NOTIFICATIONS (`Reminder.java:58`), RECEIVE_BOOT_COMPLETED (`AndroidManifest.xml:43-46`). No foreground service, exact alarm, VPN, install packages | `AndroidManifest.xml:4-10` |
 | RED, small | No `dataExtractionRules` (released has); `allowBackup=false` is there; `supportsRtl` absent | `AndroidManifest.xml:16` |
@@ -252,6 +252,7 @@ nothing. The Linux program needs `libc` and `libm` alone; no curl, no libsoup. T
 |---|---|---|---|---|
 | `tailcat.dev` (`/derpmap.json`) | `blood/net/relaymap/fetch.blood:7` | the relay map for sync | yes, every app with sync | same |
 | `tc301a` to `tc304a.ipn.dev`, with 4 IPv4 and 4 IPv6 addresses | `blood/net/relaymap/builtin.blood:6` | the relays, built in for when the map cannot be had (TLS, and STUN on 3478). A fetched map can name others | yes: the app's own sync | the same relays, read from the map |
+| `use1-1`, `usw1-1`, `euc1-1`, `aps1-1` `.relay.n0.iroh.link` | `blood/net/iroh/app/app.blood:7-8` | iroh's relays, the link's second far way; a device that does not answer is looked for at all of them (since 4440). A device also connects to the relay that the OTHER device's address names: one of the four for our apps, but the address decides | yes, every app with sync | the released app has iroh too; which relays it asks was not compared |
 | `api.pwnedpasswords.com` (`/range/`) | `blood/ui_shell/fetch.blood:44`, `android/ui_shell/java/com/vulti/blood/Phone.java:679` | breach check: five characters of a hash, padded, no redirect; when the person asks | yes, on every platform | same |
 | `vulti.org` (`/help.json`) | `blood/ui_app/core/help.blood:5` | help, privacy, terms | yes | same |
 | `vulti.org/<picture>`, **or any https host that `help.json` names** | `help.blood:64-68`, `screens/d_shots.blood:54` | help screenshots; redirects are followed (`blood/ui_shell/fetch.blood:27-30`) | yes | not compared |
@@ -263,9 +264,19 @@ nothing. The Linux program needs `libc` and `libm` alone; no curl, no libsoup. T
 | the proxy in `HTTPS_PROXY` | `blood/net/libtailcat/direct.blood:32-35` | a company's proxy on the way to the relays | if set | same |
 
 Not found anywhere: Tailscale's control, login or log hosts, a DNS-over-HTTPS resolver, a time server, an update
-check, a favicon service, a store link. iroh's relays: no app package depends on `blood/net/iroh` yet, so no build
-holds a name of theirs; when decision 66 lands in the apps this table and the Play form change. 539 host-like
+check, a favicon service, a store link. (31 December: iroh's four relays added to the table; they are in the Linux program of 4443,
+read with `strings`. The rest of the table was not read again since.) 539 host-like
 strings are in tests alone (parser inputs).
+
+iroh's part, by its session's reading of the source, not measured on the wire: it asks no host but relays, no discovery service and no name server of
+iroh's (the system's own resolver sees the relays' names), and follows no redirect. Its direct way is in no app yet; once on, it asks the same
+relays on UDP 7842 at which address they see the device, and two devices then know each other's network addresses: a change to this section and
+to the text below.
+
+**For the privacy text** (a draft; the owner decides and publishes). The review of secrets asked for this line as a condition of the search over
+all relays, which is in since 4440; the page of the docs that tells people of iroh needs it too, and there is none on main yet:
+
+> If a device does not answer, iroh's relays can see which of your devices is looking for which, and when. They never see your vault or what is sent.
 
 **Against decision 63:**
 

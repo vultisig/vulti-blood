@@ -1,0 +1,41 @@
+--- a/paced.blood
++++ b/paced.blood
+@@ -66,7 +66,7 @@
+ fn nth(a: [str], i: u64) -> str { if i < a.len() { a[i].clone() } else { "" } }
+ 
+ /// Whether it went well and what is said of it; None: no line of these.
+-fn Paced.line(mut p: Paced, mut w: app.walk.Walk, raw: str) -> Option<(bool, str)> needs { std.os.Libc, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
++fn Paced.line(mut p: Paced, mut w: app.walk.Walk, raw: str) -> Option<(bool, str)> needs { std.sys.Fs, std.os.Libc, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+     let a = raw.split("\t")
+     let (x, y, z) = (nth(a, 1), nth(a, 2), nth(a, 3))
+     match a[0] {
+@@ -93,6 +93,8 @@
+             let id = ""
+             for e in w.s.open.contents.entries { if e.host == x { id = e.id.clone() } }
+             if id.is_empty() { return .Some((false, "no such entry")) }
++            // Its form stays until the save is on the disk, and with a save before it that takes its turn: a person cannot leave it for another page before that.
++            if w.s.sheet != .None { return .Some((false, "a form is still open")) }
+             w.s.path = []
+             w.send(.Open { id })
+             p.did(mut w)
+@@ -105,6 +107,20 @@
+         "wait" => .Some((p.until(mut w, y, |mut w| { for k in x.split(",") { if k == w.s.screen.kind() { return true } }; false }), w.s.screen.kind()))
+         "give" => { w.send(.Items { msg: .Dropped { paths: [x] } }); p.did(mut w); .Some((true, "")) }
+         "whole" => { let n = std.num.parse_u64(y) ?? 0; let most = beat() + ((std.num.parse_f64(z) ?? 1.0) * 1000.0).to_u64(); let ok = whole_file(w.s, x, n); while !ok && beat() < most { p.turn(mut w, most); ok = whole_file(w.s, x, n) }; .Some((ok, "")) }
++        // All that the open vault says, a line each, sorted: for a judge that holds devices beside each other. Test vaults alone.
++        "dump" => {
++            let all: Vec<str> = []
++            for e in w.s.open.contents.entries {
++                let t = "E\t${e.id}\t${e.host}\t${e.username}\t${e.password}\t${e.notes.replace("\n", " ")}\t${e.label}\t${e.deleted}\t${e.retired_at}\t${e.updated_at}\t"
++                for h in e.password_history { t.push(h.password); t.push(" ") }
++                all.push(t)
++            }
++            for q in w.s.open.contents.pending { all.push("P\t${q.record}\t${q.host}\t${q.username}\t${q.password}") }
++            all.sort()
++            let text = ""
++            for t in all { text.push(t); text.push("\n") }
++            .Some((try { std.sys.Fs.write(x, std.bytes.of_str(text))?; true } catch { _ => false }, "${all.len()} lines"))
++        }
+         _ => .None
+     }
+ }
