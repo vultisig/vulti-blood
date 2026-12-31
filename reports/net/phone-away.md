@@ -69,7 +69,7 @@ A line has the time, the battery, and one of: `left`, `back` (iPhone), `looked 3
 ### What ran
 
 The shared part, on Linux, with devices in memory: for each of the two systems' rules, with the other device open and locked; nobody there; the app in front again; a vault on one device; nothing of the open vault left in the app's state
-at any second of it. **Not run: a phone, an emulator, iOS's or Android's own part, a real network, any battery.** `main.m`'s part has not met Apple's compiler. Android's packages were
+at any second of it. **Not run: a phone, an emulator, iOS's or Android's own part, a real network, any battery, and no look at a phone's memory after the lock.** `main.m`'s part has not met Apple's compiler. Android's packages were
 built: the release build has B's service and neither C's job nor a new permission, and a release build with `VB_LOOKS=1` is refused.
 
 Sources: Apple, [background strategies](https://developer.apple.com/documentation/backgroundtasks/choosing-background-strategies-for-your-app), [refresh tasks](https://developer.apple.com/documentation/backgroundtasks/bgapprefreshtask),

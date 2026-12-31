@@ -6,15 +6,40 @@ const T0: u64 = 1766700000
 fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
 fn on(o: app.setup_screens_tests.One) -> bool { o.w.s.sharing.auto.leave.until != 0 }
 fn records_wait(o: app.setup_screens_tests.One) -> bool { provide { app.device.Memory(o.f) } { app.device.Disk.read(app.beside.INBOX_LOG).is_some() } }
-/// Nothing that an open vault has is at hand: no entry, no key, no field, and no job that still has it on loan.
-fn bare(o: app.setup_screens_tests.One) -> bool {
+/// The core's numbers of an open vault.
+fn numbers(o: app.setup_screens_tests.One) -> [u64; 4] { let x = o.w.s.open; [x.unlocked, x.stored.share, x.stored.vault, x.stored.log] }
+/// Nothing that an open vault has is at hand: no entry, no key, no field, no copy, and no job that still has it on loan; `had`, the core's own, are ended,
+/// and the device's key asks for the person again. The app's state and the core's table: what lies in memory only a look at a phone's memory says.
+fn bare(o: app.setup_screens_tests.One, had: [u64; 4]) -> bool needs { std.sys.Stdio } {
     let s = o.w.s
-    !s.open.there() && s.open.contents.entries.is_empty() && s.key_share == 0 && s.got.is_none() && s.reveal.is_empty() && s.none_out() && s.screen == .Locked
+    let left: Vec<str> = []
+    if s.open.there() || !s.open.contents.entries.is_empty() { left.push("open") }
+    if s.key_share != 0 || s.memo != 0 || !s.quick_had.is_empty() { left.push("keys") }
+    if s.got.is_some() || !s.reveal.is_empty() || !s.code.is_empty() || !s.scanned.is_empty() { left.push("shown") }
+    if s.old_waits() || !s.late.is_empty() || !s.dropped.is_empty() || !s.none_out() { left.push("on loan") }
+    if s.frames.of != 0 || !s.frames.report.is_empty() || !s.frames.quick.is_empty() { left.push("frames") }
+    for i in 0..s.typed.len() { if !s.typed[i].is_empty() { left.push("typed $i") } }
+    for i in 0..s.fields.len() { if !s.fields[i].value.is_empty() { left.push("field $i") } }
+    for h in had { if h == 0 || mac.patient.state(h) != .Gone { left.push("core's") } }
+    if std.sync.Shared.with_mutex<app.device.Soft, bool>(o.k, |mut k: app.device.Soft| -> bool { k.kept }) { left.push("the person's check") }
+    if s.screen != .Locked { left.push("screen") }
+    if !left.is_empty() { std.sys.Stdio.eprintln("left: ${std.text.join(left, ", ")}") }
+    left.is_empty()
 }
-/// The phone's entry: left, and then the lock.
-fn leave(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+/// The phone's entry: left, and then the lock. The numbers of the vault that was open.
+fn leave(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> [u64; 4] needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let had = numbers(o)
     app.auto.left(mut o.w.s)
     app.adding_tests.lock(mut o, wire)
+    had
+}
+/// One round, on a disk that does not answer (`held`) or does.
+fn round(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, held: bool, lock: bool = false) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    provide { app.filer.Clerk(o.f), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } {
+        if held { provide { app.locked_tests.Later(waiting) } { if lock { o.w.s.lock() }; app.work(mut o.w.s) } } else { provide { app.Inline(waiting) } { app.work(mut o.w.s) } }
+    }
 }
 
 @timeout(ms: 120000)
@@ -28,11 +53,11 @@ test "left with a change: the vault is locked, the change is on the open device 
                 app.auto.changed(mut t.b.w.s)
                 if locked { app.adding_tests.lock(mut t.a, t.wire) }
                 assert !records_wait(t.a) && !app.auto_tests.there(t.a, "elm.example")
-                leave(mut t.b, t.wire)
-                assert app.auto.leaves(t.b.w.s) && bare(t.b)
+                let had = leave(mut t.b, t.wire)
+                assert app.auto.leaves(t.b.w.s) && bare(t.b, had)
                 t.meet("Mac A", "Phone B")
                 let took: u64 = 0
-                while app.auto.leaves(t.b.w.s) && took < 60 { t.pass(1); took += 1; assert bare(t.b) }
+                while app.auto.leaves(t.b.w.s) && took < 60 { t.pass(1); took += 1; assert bare(t.b, had) }
                 if took >= app.auto.LEAVE_MOST { std.sys.Stdio.eprintln("$os locked=$locked took $took") }
                 assert took < app.auto.LEAVE_MOST && !on(t.b)
                 assert if locked { records_wait(t.a) } else { app.auto_tests.there(t.a, "elm.example") }
@@ -56,7 +81,7 @@ test "left with a change and nobody there: twenty seconds and no more, and once 
         t.b.w.s.words.os = .Ios
         app.auto_tests.change(mut t.b, "elm.example", T0 + 10)
         app.auto.changed(mut t.b.w.s)
-        leave(mut t.b, t.wire)
+        let _ = leave(mut t.b, t.wire)
         let took: u64 = 0
         while app.auto.leaves(t.b.w.s) && took < 60 { t.pass(1); took += 1 }
         assert took >= app.auto.LEAVE_MOST - 1 && took <= app.auto.LEAVE_MOST + 1
@@ -79,7 +104,7 @@ test "it does not begin while the vault is open or the app is in front, ends as 
         // Left in the middle of something that holds the lock off: not yet.
         app.auto.left(mut t.b.w.s)
         t.pass(3)
-        assert t.b.w.s.open.there() && !on(t.b) && app.auto.leaves(t.b.w.s)
+        assert t.b.w.s.open.there() && !on(t.b) && !app.auto.leaves(t.b.w.s) && t.b.w.s.sharing.auto.leave.owes
         app.adding_tests.lock(mut t.b, t.wire)
         t.pass(1)
         assert on(t.b)
@@ -97,6 +122,45 @@ test "it does not begin while the vault is open or the app is in front, ends as 
         t.pass(1)
         assert !on(t.b) && !app.auto.leaves(t.b.w.s)
         t.end()
+    } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "left while the save is still being written: nothing goes before the disk has it and the vault is let go of; a disk that never answers ends the wait" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for answers in [true, false] {
+            let t = app.auto_tests.Three.new(2, false)?
+            let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+            defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+            t.pass(2)
+            let had = numbers(t.b)
+            t.b.w.send(.Add)
+            assert t.b.w.type_into("Site", "oak.example") == "" && t.b.w.type_into("Password", "Test-1!oak") == "" && t.b.w.press("Save") == ""
+            round(mut t.b, t.wire, waiting, true)
+            assert t.b.w.s.saving()
+            // iOS's way: the lock comes over the save. The change is told once it is on the disk; here it was owed before.
+            app.auto.changed(mut t.b.w.s)
+            app.auto.left(mut t.b.w.s)
+            round(mut t.b, t.wire, waiting, true, true)
+            assert !t.b.w.s.open.there() && t.b.w.s.saving() && app.auto.leaves(t.b.w.s) && !on(t.b)
+            for _ in 0..5 { t.b.now += 1; round(mut t.b, t.wire, waiting, true); assert !on(t.b) }
+            if answers {
+                let rounds: u64 = 0
+                while !on(t.b) && rounds < 200 { round(mut t.b, t.wire, waiting, false); rounds += 1 }
+                // The first moment of it.
+                assert on(t.b) && bare(t.b, had)
+                t.meet("Mac A", "Phone B")
+                let took: u64 = 0
+                while app.auto.leaves(t.b.w.s) && took < 60 { t.pass(1); took += 1; assert bare(t.b, had) }
+                assert took < app.auto.LEAVE_MOST && app.auto_tests.there(t.a, "oak.example")
+            } else {
+                let took: u64 = 0
+                while app.auto.leaves(t.b.w.s) && took < 60 { t.b.now += 1; round(mut t.b, t.wire, waiting, true); took += 1; assert !on(t.b) }
+                assert took <= app.auto.LEAVE_MOST && t.b.w.s.sharing.auto.leave.owes
+                for _ in 0..200 { round(mut t.b, t.wire, waiting, false) }
+            }
+            t.end()
+        }
     } catch { e => why(e) } }
 }
 
@@ -127,6 +191,7 @@ fn asks(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex
 test "a look for news: locked, over with the first round that brings none, at once with nobody there, never alone; and not in an ordinary build" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.auto_tests.Three.new(2, false)?
+        let had = numbers(t.b)
         app.adding_tests.lock(mut t.b, t.wire)
         // In front: no.
         assert !asks(mut t.b, t.wire)
@@ -140,7 +205,7 @@ test "a look for news: locked, over with the first round that brings none, at on
             assert asks(mut t.b, t.wire) && app.auto.looking(t.b.w.s) && !asks(mut t.b, t.wire)
             if there { t.meet("Mac A", "Phone B") }
             let took: u64 = 0
-            while app.auto.looking(t.b.w.s) && took < 60 { t.pass(1); took += 1; assert bare(t.b) }
+            while app.auto.looking(t.b.w.s) && took < 60 { t.pass(1); took += 1; assert bare(t.b, had) }
             assert took < app.auto.LEAVE_MOST && app.auto_tests.steps(t.b) == "" && !app.auto.leaves(t.b.w.s)
             said.push(app.auto.look_said(t.b.w.s))
             // It rests: nothing is begun until the next one, or until it is in front.
