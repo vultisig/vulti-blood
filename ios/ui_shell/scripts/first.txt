@@ -5,10 +5,10 @@ shot welcome
 press Continue
 until Set up this device
 shot allow
-press Local network
+press Local network. Finds your other devices, to unlock and sync.
 until Local network. Finds your other devices, to unlock and sync. Allowed
-press Face ID
-press AutoFill and passkeys
+press Face ID. Checks it's you before anything opens or fills.
+press AutoFill and passkeys. Signs you in to apps and websites.
 wait 500
 shot allowed
 press Continue

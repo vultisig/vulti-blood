@@ -62,7 +62,7 @@ objects=$(cd "$o" && ls ./*.o)
 # VB_DEBUG=1 leaves both that and `strip` out, for a build that a debugger and a crash report can read.
 small="-Wl,-x -Wl,-deduplicate -Wl,-no_function_starts"; [ -z "${VB_DEBUG:-}" ] || small=
 (cd "$o" && cc -fobjc-arc -Wl,-dead_strip $small $objects libapp.a $swiftflags -framework UIKit -framework Foundation -framework Security -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
-    -framework QuickLook -framework PhotosUI -framework AuthenticationServices -framework PDFKit -framework Vision -framework UserNotifications -framework AVFoundation -framework CoreMedia -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -framework WatchConnectivity -framework CoreBluetooth -framework NearbyInteraction -o "$app/vulti-blood")
+    -framework LocalAuthentication -framework QuickLook -framework PhotosUI -framework AuthenticationServices -framework PDFKit -framework Vision -framework UserNotifications -framework AVFoundation -framework CoreMedia -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -framework WatchConnectivity -framework CoreBluetooth -framework NearbyInteraction -o "$app/vulti-blood")
 if [ -n "${WORDS:-}" ]; then
     python3 "$root/blood/i18n/pack.py" "$WORDS" "$app/words.pack"
     if [ -f "$WORDS/en.json" ]; then

@@ -9,7 +9,7 @@ test "a fresh install, and a vault's name typed as the keyboard does" {
         // The welcome, then what iOS has to allow. Nobody has to allow anything to go on.
         assert r.tree().contains("Welcome to Vulti") && !r.tree().contains("How Vulti works")
         assert r.go("press Continue") && r.go("until Set up this device")
-        assert r.go("press Local network") && r.go("until Local network. Finds your other devices, to unlock and sync. Allowed")
+        assert r.go("press Local network. Finds your other devices, to unlock and sync.") && r.go("until Local network. Finds your other devices, to unlock and sync. Allowed")
         assert r.go("press Continue")
         // The heading can precede the footer in the presented VoiceOver tree.
         // Wait for each visible control, as the simulator drive does.

@@ -19,7 +19,6 @@ extern service Fills {
     @objc("openCredentialProviderAppSettingsWithCompletionHandler:") priv fn settings(c: objc.ObjcClass, done: objc.OnceBlock<fn(u64) -> ()>)
     @objc_block("once") priv fn turned(f: bool -> ()) -> objc.OnceBlock<fn(bool) -> ()>
     @objc_block("once") priv fn opened(f: u64 -> ()) -> objc.OnceBlock<fn(u64) -> ()>
-    @objc_class("UIApplication") priv fn app_class() -> objc.ObjcClass
     @objc("sharedApplication") priv fn app(c: objc.ObjcClass) -> ui_shell.cf.Ref
     @objc("applicationState") priv fn app_state(a: ui_shell.cf.Ref) -> i64
 }
@@ -101,4 +100,8 @@ fn fills(ask: bool) -> u64 needs { Fills, objc.Runtime, objc.BlockRuntime } {
 }
 
 /// The app is in front and nothing of the system's lies over it (`UIApplicationStateActive`).
-pub fn phone_active() -> bool needs { std.Unsafe, std.os.Libc } { provide { Fills } { Fills.app_state(Fills.app(Fills.app_class())) == 0 } }
+pub fn phone_active() -> bool needs { std.Unsafe, std.os.Libc } { provide { Fills, objc.Runtime } {
+    // By its name: the tests run on a Mac, which has none.
+    let .Some(c) = objc.Runtime.get_class(c"UIApplication") else { return true }
+    Fills.app_state(Fills.app(c)) == 0
+} }

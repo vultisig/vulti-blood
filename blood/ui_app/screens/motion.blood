@@ -7,22 +7,25 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool, full_hom
     draw_content(s, mut v, c, native)
 }
 
+/// Home, and the first run before it: the same light and grid, to the edges of the screen.
+fn App.at_door(s: App) -> bool { s.screen == .Locked || app.system.in_first_run(s) }
+
 fn draw_ground(s: App, mut v: ui.View<Msg>, c: app.look.Ink, width: f32, height: f32) {
     let page = s.screen == .Unlocked && s.sheet_page().is_none() && !s.path.is_empty()
-    let depth = if page { 1 + s.path.len().to_i32() } else if s.screen == .Locked { 0 } else { 1 }
+    let depth = if page { 1 + s.path.len().to_i32() } else if s.at_door() { 0 } else { 1 }
     let trail = ui.PAGE_ENTER
     trail.duration = 0.55
     v.pages("light", if s.screen == .Locked && s.using_get() { "get" } else if s.finding { "search" } else if page { s.page_key() } else { s.screen.kind() }, ui.Page {
         depth, travel: 0.14, scale: 1.08, enter: trail
     }) { mut v =>
         let tone = match s.screen { .Failed { .. } => c.error, .Finished { .. } => c.green, _ => c.primary }
-        let wash = tone.with_alpha(if app.this_os.OS == .Ios && s.screen == .Unlocked { 0.0 } else if s.screen == .Locked { 0.09 } else if s.screen == .Unlocked { 0.035 } else { 0.065 })
+        let wash = tone.with_alpha(if app.this_os.OS == .Ios && s.screen == .Unlocked { 0.0 } else if s.at_door() { 0.09 } else if s.screen == .Unlocked { 0.035 } else { 0.065 })
         let clear = tone.with_alpha(0.0)
         let g = if depth % 2 == 0 { ui.Gradient { from: wash, to: clear, vertical: true } } else { ui.Gradient { from: clear, to: wash, vertical: false } }
         v.stack("ground", ui.Box.fill()) { mut v =>
             v.rect("wash", ui.Box { style: v.style(ui.Style { gradient: .Some(g) }), w: .Fill, h: .Fill })
             v.decorative()
-            if s.screen == .Locked && !s.using_get() { lattice(s, mut v, c, width, height) }
+            if s.at_door() && !s.using_get() { lattice(s, mut v, c, width, height) }
         }
     }
 }

@@ -40,7 +40,7 @@ pub fn App.load(mut s: App) needs { app.device.Disk } {
     if s.unread { s.error = s.unread_said() }
     s.main_one = app.stored.main_one_device()
     s.rest()
-    s.todo.push(.System { work: .FirstRun })
+    s.system.starts = true
     s.look_back = true
     s.own.wait = true
     s.look_for_keys(false)
@@ -73,6 +73,8 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     s.drop_check()
     // The last program ended in the middle of a save. The person is told, once: the files go with it.
     if std.mem.replace(mut s.look_back, false) && app.device.Disk.half_made(s.now).any({ n => app.stored.of_a_save(n) }) { s.error = s.t(UNSAVED_LOCK) }
+    // Before anything is drawn or shows itself, and not behind the keys, which may take a while.
+    if std.mem.replace(mut s.system.starts, false) { app.system.first_run(mut s) }
     if s.items.report_due { s.items.report_due = false; ask_report(mut s) }
     for todo in move std.mem.replace(mut s.todo, []) {
         // The vault is being saved: this, and what comes after it, once that is done.

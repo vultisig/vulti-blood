@@ -851,7 +851,7 @@ fn paint_phone(f: Front, mut v: ui.View<Msg>, native: bool) {
             }
         }
         // One gradient and one grid extend behind the system bars. Only controls are inset.
-        let full_home = f.s.screen == .Locked && !native
+        let full_home = f.s.at_door() && !native
         if full_home { draw_ground(f.s, mut v, c, f.w, f.h) }
         v.stack("in", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { pad }) }) { mut v =>
             // What a screen takes for the window's height is what the keyboard leaves. The root keeps the whole surface.
