@@ -241,6 +241,25 @@ test "two locked devices carry each other's saves and records; the one that unlo
     } catch { e => why(e) } }
 }
 
+test "a person waits for a code: the device with the higher number does not hold back, whichever side it is" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for who in ["nobody", "the host", "the guest"] {
+            let t = Three.new(2, true)?
+            let half = app.pieces_tests.code(1, "AAAA")
+            let ask = app.pieces.Who { me: 1, others: [2] }
+            if who == "the host" { assert t.a.w.s.items.split.post("id-1", "elm.example", "ada", half, t.a.now, true, false, [], ask, t.a.now) }
+            if who == "the guest" { assert t.b.w.s.items.split.post("id-1", "elm.example", "ada", app.pieces_tests.code(2, "AAAA"), t.b.now, true, false, [], app.pieces.Who { me: 2, others: [1] }, t.b.now) }
+            t.meet("Mac A", "Phone B")
+            // No second passes.
+            t.rounds(8)
+            assert steps(t.b) == (if who == "nobody" { "on the way " } else { "kept " })
+            t.pass(4)
+            assert steps(t.b) == "kept "
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
 test "two open devices are linked, once, by whoever comes first, and a change reaches the other" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(2, false)?

@@ -56,7 +56,8 @@ pub fn Road.auto(r: Road, host: bool, guest: bool, round: u64, hurry: bool, dial
         s.auto.host = host
         s.auto.guest = guest
         s.auto.round = round
-        s.auto.hurry = hurry
+        // Kept until each device was dialled for it: the next round of the caller comes long before this thread's turn, and a dial that is under way may end in nothing.
+        s.auto.hurry = hurry || s.auto.hurry && dial.len() > 0
         let old = std.mem.replace(mut s.auto.dials, [])
         for d in dial {
             let n = Dialled { id: d.0, address: std.text.concat(d.1, ""), busy: false, state: 0, race: Race {} }
@@ -156,7 +157,7 @@ fn take_in(mut s: State, now: u64, shows: bool) needs { std.sys.Net, std.sys.Pol
         for _ in 0..MOST_SYNC {
             match move try std.sys.Net.accept_nonblocking(l) {
                 .Ok(fd) => came.push_linear(road.pipe.Pipe.accepted(move fd)),
-                .Err(e) => { if after(e.kind) == .Dead { dead = true }; break },
+                .Err(e) => { if after(e.kind) == .Dead { dead = true; s.note("accept: ${e.kind.message()}") }; break },
             }
         }
     }
@@ -193,7 +194,7 @@ fn announce(mut s: State, now: u64) needs { std.sys.Net, std.sys.Random, nearby.
                 s.auto.port = std.sys.Net.local_port(fd) catch { std.sys.IoError { .. } => 0 }
                 s.sync_tcp.push_linear(move fd)
             },
-            .None => s.auto.again_at = now + RETRY,
+            .None => { s.note("listen: failed"); s.auto.again_at = now + RETRY },
         }
     }
     if s.sync_tcp.len() > 0 && s.auto.announced == 0 && now >= s.auto.again_at {
@@ -206,7 +207,8 @@ fn announce(mut s: State, now: u64) needs { std.sys.Net, std.sys.Random, nearby.
     while s.auto.announced != 0 && move nearby.Nearby.next(s.auto.announced) is .Some(e) {
         match e {
             .Up { name } => own(mut s, name),
-            .Failed { .. } => {
+            .Failed { code } => {
+                s.note("bonjour announce: $code")
                 nearby.Nearby.end(s.auto.announced)
                 s.auto.announced = 0
                 s.auto.again_at = now + RETRY
@@ -216,6 +218,9 @@ fn announce(mut s: State, now: u64) needs { std.sys.Net, std.sys.Random, nearby.
     }
 }
 
+/// What kind of address it is, never which.
+fn kind_of(a: std.sys.SocketAddr) -> str { match a { .V4 { .. } => "v4", .V6 { ip, .. } => if ip.octets()[0] == 0xFE { "v6 of one link" } else { "v6" } } }
+
 fn own(mut s: State, name: str) {
     let b: Vec<u8> = []
     b.push_bytes(std.bytes.of_str(name))
@@ -223,6 +228,9 @@ fn own(mut s: State, name: str) {
     s.auto.names.push(b)
     if s.auto.names.len() > 8 { let _ = try s.auto.names.remove(0) }
 }
+
+/// `hurry`, and a device that is not being dialled already.
+fn Auto.waits_to_dial(a: Auto) -> bool { a.hurry && a.dials.any({ d => !d.busy && !d.address.is_empty() }) }
 
 /// A code on screen still allows the dedicated outgoing connection.
 fn Auto.can_dial(a: Auto, shows: bool) -> bool {
@@ -258,13 +266,17 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
         s.auto.seen[i].busy = true
         s.auto.seen[i].next = h.next + 1
         s.auto.seen[i].next_at = now + NEXT_ADDRESS
-        if move road.pipe.Pipe.dial(h.at[h.next]) is .Some(p) { s.knocks.push_linear(Knock { pipe: p, instance: h.instance.clone(), id: 0, since: now, far: false }) }
+        match move road.pipe.Pipe.dial(h.at[h.next]) {
+            .Ok(p) => s.knocks.push_linear(Knock { pipe: p, instance: h.instance.clone(), id: 0, since: now, far: false }),
+            .Err(why) => s.note("dial, this network, ${kind_of(h.at[h.next])}: $why"),
+        }
     }
-    let hurry = s.auto.hurry && now >= s.auto.hurried + HURRY
+    let hurry = s.auto.waits_to_dial() && now >= s.auto.hurried + HURRY
     if now >= s.auto.next_round || hurry {
         // By its own clock, whether anything is dialled or not: a dial that ends after its 10 s then stays "no answer" until the next beat.
         if hurry { s.auto.hurried = if now < s.auto.hurried + 2 * HURRY { s.auto.hurried + HURRY } else { now } }
         if now >= s.auto.next_round { s.auto.next_round = now + ROUND }
+        if hurry { s.auto.hurry = s.auto.dials.any({ d => d.busy && !d.address.is_empty() }) }
         for i in 0..s.auto.dials.len() {
             if s.auto.dials[i].busy || s.auto.dials[i].address.is_empty() { continue }
             let id = s.auto.dials[i].id
@@ -280,7 +292,11 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
             }
             if move parts.tailcat is .Some(a) { std.text.zeroize(mut a) }
             if move parts.iroh is .Some(a) { std.text.zeroize(mut a) }
-            if ways == 0 { continue }
+            if ways == 0 {
+                // Iroh's node is there in a moment: not a minute later.
+                if s.far.on && !s.far.failed && s.far.node == 0 { s.auto.next_round = now + HEAD_START }
+                continue
+            }
             under_way(mut s.auto.dials[i], mut s.news)
             s.auto.dials[i].race = Race { both: ways == 2 }
         }
@@ -312,6 +328,11 @@ fn knock_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.C
         let there = k.pipe.open && !met && (!k.pipe.over || early.len() > 0)
         let gone = met || k.pipe.over || near && now >= k.since + CONNECT
         if gone && !there {
+            if !met {
+                let way = if near { "this network" } else if k.far { "iroh" } else { "tailcat" }
+                let why = if near { k.pipe.why.clone() } else { k.pipe.said() }
+                s.note("dial, $way: ${if why.is_empty() { "no answer" } else { why }}, ${now - k.since} ms")
+            }
             let Knock { pipe, instance, id, .. } = move k
             leave(mut s, move pipe, now, true)
             // The other way is still under way: only that this one failed.
@@ -319,6 +340,7 @@ fn knock_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.C
             for d in mut s.auto.dials { if !near && d.id == id && d.race.both && !d.race.fell && d.race.won == 0 { d.race.fell = true; last = false } }
             if !met && last { nobody(mut s, instance, id) }
         } else if there {
+            s.note("dial, ${if near { "this network" } else if k.far { "iroh" } else { "tailcat" }}: open, ${now - k.since} ms")
             let Knock { pipe, instance, id, .. } = move k
             for d in mut s.auto.dials { if !near && d.id == id { d.state = 0 } }
             meet(mut s, move pipe, false, instance, id, now)
