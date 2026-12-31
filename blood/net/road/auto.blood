@@ -292,7 +292,11 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
             }
             if move parts.tailcat is .Some(a) { std.text.zeroize(mut a) }
             if move parts.iroh is .Some(a) { std.text.zeroize(mut a) }
-            if ways == 0 { continue }
+            if ways == 0 {
+                // Iroh's node is there in a moment: not a minute later.
+                if s.far.on && !s.far.failed && s.far.node == 0 { s.auto.next_round = now + HEAD_START }
+                continue
+            }
             under_way(mut s.auto.dials[i], mut s.news)
             s.auto.dials[i].race = Race { both: ways == 2 }
         }
