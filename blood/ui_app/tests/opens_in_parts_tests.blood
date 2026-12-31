@@ -1,10 +1,15 @@
-/// The same by the app: a Cancel between two parts, and a vault that opens in three.
+/// The same by the app: a vault that opens in three parts, and what comes between two of them.
 namespace app.opens_in_parts_tests
 
 const T0: u64 = 1766700000
 
-@timeout(ms: 120000)
-test "while a large vault opens its page stays; a Cancel between two parts leaves nothing open" {
+@derive(Copy, Eq, Show) enum Comes { Cancel, Sleep, Screen, Fails, Nothing }
+
+/// Whether the person's check is kept.
+fn kept(b: app.items_tests.Bench) -> bool { std.sync.Shared.with_mutex<app.device.Soft, bool>(b.keys, |mut s: app.device.Soft| -> bool { s.kept }) }
+
+@timeout(ms: 240000)
+test "while a large vault opens its page stays; Cancel, a Mac that sleeps or a part that fails leave nothing open and no check" {
     let b = app.items_tests.bench()?
     defer b.end()
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 30) } {
@@ -13,21 +18,44 @@ test "while a large vault opens its page stays; a Cancel between two parts leave
         s.load()
         let w = app.screens_tests.walk(move s)
         w.settle()
-        for cancelled in [true, false] {
+        for comes in [Comes.Cancel, .Sleep, .Screen, .Fails, .Nothing] {
             let (o, came) = app.open_parts_tests.begun(key)?
+            let (unlocked, log) = (o.unlocked, o.stored.log)
+            // The check of its first part (`open_with`).
+            assert app.device.Keys.person("")
+            app.device.Keys.keep()
             w.s.screen = .Working { title: "Unlocking" }
             let _ = w.s.start(.Run, .EnterOn { open: move o, came: move came, now: T0 + 30, then: .Watch })
             for _ in 0..2 {
                 w.s.hand_out()
                 w.s.gather()
-                assert w.s.is_running("open") && w.s.screen.kind() == "working" && !w.s.open.there()
+                assert w.s.is_running("open") && w.s.screen.kind() == "working" && !w.s.open.there() && kept(b)
             }
-            if cancelled { w.s.forget(.Run); w.s.stop(); w.s.rest() }
+            assert mac.patient.state(unlocked) != .Gone
+            match comes {
+                .Cancel => { assert w.press("Cancel") == "" }
+                .Sleep | .Screen => {
+                    let told = std.sync.Shared.new_mutex<app.jobs_tests.Told>(app.jobs_tests.Told { events: [if comes == .Sleep { ui_shell.lock_on.Event.Sleep } else { .ScreenLocked }] })
+                    defer std.sync.Shared.release_mutex<app.jobs_tests.Told>(move told)
+                    provide { app.jobs_tests.Mac(told, unlocked) } { w.s.heed() }
+                    // Before the Mac is let sleep, and not in a later turn.
+                    assert mac.patient.state(unlocked) == .Gone && w.s.screen == .Locked && !kept(b)
+                }
+                .Fails => {
+                    app.call.end(log)
+                    w.s.hand_out()
+                    w.s.gather()
+                    assert !kept(b) && w.s.screen is .Failed { .. }
+                }
+                .Nothing => ()
+            }
             w.settle()
-            assert !w.s.is_running("open") && w.s.open.there() != cancelled
+            assert !w.s.is_running("open") && w.s.open.there() == (comes == .Nothing) && kept(b) == (comes == .Nothing)
+            assert (mac.patient.state(unlocked) == .Gone) == (comes != .Nothing)
         }
         assert w.s.open.contents.entries.len() == 1101
         app.call.end(key)
         w.s.end_app()
+        assert !kept(b)
     }
 }

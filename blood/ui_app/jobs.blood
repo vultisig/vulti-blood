@@ -108,7 +108,8 @@ fn Entering.end(e: Entering) { match e { .Key { share } => app.call.end(share), 
 /// `App`: it belongs to neither, and always lands: a helper waits for what comes of it.
 @derive(Copy, Eq) pub enum Span { Run, Vault, App }
 /// `keeps`: what comes of it goes into the vault, for the person: Lock waits for it as for a save, and says so where it cannot (`App.halfway`).
-pub struct Running { id: u64, span: Span, what: str, keeps: bool = false }
+/// `opens`: an unlock (`Job.unlocks`).
+pub struct Running { id: u64, span: Span, what: str, keeps: bool = false, opens: bool = false }
 
 /// The thread, or threads, that run jobs.
 pub service Worker {
@@ -127,6 +128,10 @@ pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. }
 /// The first half of a change that the person made: files are sealed before their entries are saved, imported codes placed, a backup's records merged.
 /// Every other job of the open vault reads, or writes what is made anew at the next unlock.
 fn Job.keeps(j: Job) -> bool { match j { .Items { job } => app.items.keeps(job), .Sharing { job } => job is .Merge { .. }, _ => false } }
+/// An unlock, which can be begun again: a Lock ends it as Cancel does. Not one with a new emergency key still to be shown, or a new device.
+fn Job.unlocks(j: Job) -> bool {
+    match j { .Open { .. } => true, .Enter { then, .. } | .EnterOn { then, .. } => then is .Key { .. } || then is .Other || then is .Watch, _ => false }
+}
 fn App.job_halfway(s: App) -> bool { for r in s.running { if r.keeps { return true } }; false }
 /// Such a job, or before it the system, which makes the photos plain one after another.
 pub fn App.halfway(s: App) -> bool {
@@ -137,7 +142,7 @@ pub fn App.halfway(s: App) -> bool {
 /// Starts `job` after this turn. Its number.
 pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
     s.last_job += 1
-    s.running.push(Running { id: s.last_job, span, what: job.what(), keeps: span == .Vault && job.keeps() })
+    s.running.push(Running { id: s.last_job, span, what: job.what(), keeps: span == .Vault && job.keeps(), opens: job.unlocks() })
     s.jobs.push((s.last_job, move job))
     s.last_job
 }
@@ -302,8 +307,8 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
         let (id, answer) = move got
         if !late { s.out -= 1 }
         if s.saving() && !answer.beside() { s.late.push((id, move answer)); continue }
-        let wanted = false
-        for r in s.running { if r.id == id { wanted = true; if r.what == "quick" && answer is .Refused { .. } { s.quick_part = Turns {} } } }
+        let (wanted, opening) = (false, false)
+        for r in s.running { if r.id == id { wanted = true; opening = r.what == "open"; if r.what == "quick" && answer is .Refused { .. } { s.quick_part = Turns {} } } }
         s.running.retain { r => r.id != id }
         if wanted && s.left_note_picture(id, answer) { wanted = false; app.items.undo(answer) }
         else if s.dropped.contains(id) { s.dropped.retain { d => d != id }; app.items.undo(answer) }
@@ -315,6 +320,8 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
             drop_answer(move answer)
             continue
         }
+        // The check was kept with the first part of it, and there is no vault that it is for.
+        if opening && answer is .Refused { .. } && !s.open.there() { app.device.Keys.let_go() }
         let went: Result<(), app.call.Fault> = try s.land(move answer)
         if went is .Err(e) { s.trouble(e) }
         s.version += 1

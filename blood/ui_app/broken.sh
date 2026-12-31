@@ -599,6 +599,8 @@ refused: a share does not save first~app/core/share.blood~s/\.Saved => if s\.ref
 refused: it is not noted~app/saves.blood~s/^    s\.refused = fault\.is_some()$//~what the disk refused is given to nobody
 many logins: a part has no end~app/core/session.blood~s/ - from >= o\.opens_for { return false }/ - from >= 86400000000000 { return false }/~opened in parts
 many logins: the reading comes after the first part~app/core/session.blood~s/ - from >= o\.opens_for { return false }/ - from >= o.opens_for { return true }/~opened in parts
+many logins: a Lock between two parts is not heeded~app/work.blood~s/^    if !s\.open\.there() { s\.leave_unlock(); return }$/    if !s.open.there() { return }/~while a large vault opens
+many logins: the check is kept after a part that failed~app/jobs.blood~s/^        if opening \&\& answer is \.Refused/        if false \&\& answer is .Refused/~while a large vault opens
 many logins: a Cancel between two parts is not heeded~app/jobs.blood~s/^        \.Opening { open, came, now, then } => { let _ = s\.start(\.Run,/        .Opening { open, came, now, then } => { let _ = s.start(.App,/~while a large vault opens
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
