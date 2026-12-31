@@ -7,7 +7,8 @@ the owner's identities, uploaded to a store or published beyond workflow artifac
 ## The round: 26.46 (4430), main 6e5d76349aae40c8b8c8ea367f5f2ac420ea9f64
 
 The guides with pictures, the first-run page, one Share button. Fast gate 936 of 936; the slow gate runs on the same app code
-(run 52954013627), its answer comes here. Compiler 565f42c7, toolkit 7877893d. Started 31 December 11:20 UTC; a line is filled in
+(run 52954013627): one red so far, the iPhone's test script, which waits for a page that the first run no longer shows (the script's
+fault, not the app's; mended in b47d2bda0); the rest is still running. Compiler 565f42c7, toolkit 7877893d. Started 31 December 11:20 UTC; a line is filled in
 when its package is there. **Where a line says "being built", the package before it (table below) is the one to take.**
 
 | Platform | File | Install | Try first | Stands |
