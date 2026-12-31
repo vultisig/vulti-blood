@@ -28,6 +28,11 @@ fn walk(seed: u64, steps: u64, devices: u64, harsh: bool, blind: bool, lines: [s
         if loud { say("$k\t$l") }
         done.push(l.clone())
         let from = std.sys.Clock.wall().ns
+        let sums: Vec<Option<str>> = []
+        for d in w.devs { sums.push(d.unlisted()) }
+        // Delete vault in the decoy takes every slot.
+        let slots: Vec<Vec<str>> = []
+        for d in w.devs { slots.push(if l.contains("\tpress\tDelete vault") && d.up && d.w.s.open.there() && d.w.s.open.stored.decoy { d.slots() } else { [] }) }
         let r = w.line(l)
         let ms = (std.sys.Clock.wall().ns - from) / 1000000
         if ms > 3000 && k > 0 { t.slow += 1; say("SLOW\t$seed\t$ms ms\t$l") }
@@ -43,7 +48,18 @@ fn walk(seed: u64, steps: u64, devices: u64, harsh: bool, blind: bool, lines: [s
             t.ways.insert(way.clone(), (t.ways.lookup(way) ?? 0) + 1)
             was[i] = now
         }
-        if loud { for d in w.devs { for x in d.unread() { say("\t\tnot read: $x") } } }
+        for i in 0..w.devs.len() {
+            let (names, gone) = w.devs[i].unread_gone()
+            if sums[i] is .Some(x) { if w.devs[i].unlisted() is .Some(y) { if x != y && !l.starts_with("W\tsetup") { r = "FAULT ${letter(i)}: a slot was written or taken away, and the slots cannot be listed" } } }
+            if !slots[i].is_empty() && w.devs[i].up && w.devs[i].w.s.screen == .Locked && w.devs[i].w.s.error.is_empty() && !w.devs[i].holds() {
+                let now = w.devs[i].slots()
+                for x in slots[i] { if now.contains(x) { r = "FAULT ${letter(i)}: Delete vault in the decoy is done, and a slot is there still" } }
+            }
+            if loud { for x in names { say("\t\tnot read: $x") } }
+            // What Delete vault takes is meant to go.
+            if gone is .Some(x) { if l.contains("\tpress\tDelete vault") { continue }; if r.is_empty() || !r.starts_with("FAULT") { r = "FAULT ${letter(i)}: $x" } }
+            if l.ends_with("\tstart") && l.starts_with(letter(i)) && w.devs[i].offers_anew() { r = "FAULT ${letter(i)}: a vault lies there, and the start offers a new one" }
+        }
         if loud { let at: Vec<str> = []; for d in w.devs { at.push(d.state()) }; say("\t\t${if r.is_empty() { "ok" } else { r }}  [${std.text.join(at, " | ")}]  $ms ms") }
         if r.starts_with("FAULT") {
             // For the eye: what each device has then.

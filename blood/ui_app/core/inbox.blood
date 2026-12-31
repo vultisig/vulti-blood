@@ -123,7 +123,7 @@ fn texts_of(b: [u8], key: str) -> Vec<str> {
 pub fn add(e: vault.entry.Entry, note_key: [u8], now: u64) -> str needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { add_in("main", e, note_key, now)? }
 /// The same for the vault whose files are in `base`: `MEMBER`, for the owner of the shared logins.
 pub fn add_in(base: str, e: vault.entry.Entry, note_key: [u8], now: u64) -> str needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let .Some(main) = app.device.Disk.read("$base/vault.bin") else { fail app.call.Fault { tag: app.call.OTHER, why: "No vault on this device" } }
+    let .Some(main) = app.stored.sure_read("$base/vault.bin")? else { fail app.call.Fault { tag: app.call.OTHER, why: "No vault on this device" } }
     let v = app.stored.vault_from(main)?
     defer app.call.end(v)
     let f = app.session.frame(e)

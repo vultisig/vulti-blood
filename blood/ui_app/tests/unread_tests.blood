@@ -499,19 +499,19 @@ test "the main vault's file at the starts of the app: the first that cannot read
     provide { app.device.Memory(d) } {
         let start = false
         // None there, on a new device: nothing is noted.
-        assert app.stored.main_unread(mut start) == .No && !start && app.device.Disk.names("main").is_empty()
+        assert app.stored.main_unread(app.stored.main_there(), mut start) == .No && !start && app.device.Disk.names("main").is_empty()
         assert app.device.Disk.write(app.stored.MAIN, text("a vault"))
         provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } {
             // Another vault to the front and back again is no other start.
-            assert app.stored.main_unread(mut start) == .Once && start && app.stored.main_unread(mut start) == .Once
+            assert app.stored.main_unread(app.stored.main_there(), mut start) == .Once && start && app.stored.main_unread(app.stored.main_there(), mut start) == .Once
             let next = false
-            assert app.stored.main_unread(mut next) == .Again && !next && app.stored.main_unread(mut next) == .Again
+            assert app.stored.main_unread(app.stored.main_there(), mut next) == .Again && !next && app.stored.main_unread(app.stored.main_there(), mut next) == .Again
         }
         let good = false
-        assert app.stored.main_unread(mut good) == .No && app.device.Disk.names("main") == ["vault.bin"]
-        provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } { let after = false; assert app.stored.main_unread(mut after) == .Once }
+        assert app.stored.main_unread(app.stored.main_there(), mut good) == .No && app.device.Disk.names("main") == ["vault.bin"]
+        provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } { let after = false; assert app.stored.main_unread(app.stored.main_there(), mut after) == .Once }
         // A note that cannot be read, or not be written, is no reason to say again.
-        provide { app.decoy_slot_tests.Mute(d, "main/") } { let last = false; assert app.stored.main_unread(mut last) == .Once && !last }
+        provide { app.decoy_slot_tests.Mute(d, "main/") } { let last = false; assert app.stored.main_unread(app.stored.main_there(), mut last) == .Once && !last }
         assert app.device.Disk.read(app.stored.MAIN) == .Some(text("a vault"))
     }
 }
@@ -534,7 +534,7 @@ test "what the app's folder lies on goes away and comes back: nothing is said no
             for f in [app.stored.MAIN, "main/never"] { assert app.device.Disk.checked_read(f).is_none() && app.device.Disk.checked_remove(f).is_none() }
             assert app.device.Disk.checked_names("slots").is_none() && !app.stored.no_main() && !app.stored.has_no_vault() && app.device_keys.vault_here()
             let start = false
-            assert app.stored.main_unread(mut start) == .Once
+            assert app.stored.main_unread(app.stored.main_there(), mut start) == .Once
             for name in [NAME, "no such name"] { assert why(try { let v = app.decoy_slot_tests.found(name)?; v.end() }) == app.places.UNREAD_SAID }
             assert why(try o.stored.set_main()) == app.stored.MAIN_UNREAD
             assert !why(try o.save(login("elm.example", T0 + 40)?, T0 + 40)).is_empty()
@@ -573,7 +573,7 @@ test "a start says again only some minutes after the first that could not read i
     let d = files()
     defer std.sync.Shared.release_mutex<app.device.Files>(move d)
     provide { app.device.Memory(d) } {
-        provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } { let start = false; assert app.stored.main_unread(mut start) == .Once }
+        provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } { let start = false; assert app.stored.main_unread(app.stored.main_there(), mut start) == .Once }
         // Its time is not known.
         assert app.stored.unread_since(T0)
         std.sync.Shared.with_mutex<app.device.Files, ()>(d, |mut f: app.device.Files| f.written("main/unread", T0))
@@ -581,7 +581,7 @@ test "a start says again only some minutes after the first that could not read i
         // The clock was set back a little, and by a day.
         assert !app.stored.unread_since(T0 - 100) && app.stored.unread_since(T0 - 86400)
         // The next start that cannot read it leaves the first one's note.
-        provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } { let next = false; assert app.stored.main_unread(mut next) == .Again }
+        provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } { let next = false; assert app.stored.main_unread(app.stored.main_there(), mut next) == .Again }
         assert app.device.Disk.changed("main/unread") == T0
     }
 }
@@ -613,6 +613,24 @@ test "the old files go aside all together or not at all" {
             assert app.device.Disk.read("before/own") == .Some([4]) && app.places.absent("$root/before-2")
             assert app.places.aside([(group.clone(), ["one", "deep"]), (root.clone(), ["main", "none", "slots"])], "before") == .Some("before-2")
             assert app.stored.has_no_vault() && app.stored.no_main() && app.device.Disk.checked_names("before-2/slots") == slots && app.places.absent("$group/one")
+        }
+    }) }
+}
+
+test "a save made while locked says that the vault's file cannot be read, not that there is no vault, and nothing is kept of it" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            assert app.stored.main_there() == .Some(false)
+            let o = opened()?
+            o.end()
+            let e = login("elm.example", T0 + 40)?
+            provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } {
+                assert app.stored.main_there().is_none() && why(try { let _ = app.inbox.add(e, app.device.Keys.public(), T0 + 40)? }) == app.places.UNREAD_SAID
+            }
+            assert app.stored.main_there() == .Some(true) && app.device.Disk.names(app.inbox.FOLDER).is_empty()
         }
     }) }
 }

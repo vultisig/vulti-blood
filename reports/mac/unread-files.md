@@ -84,7 +84,9 @@ Two lose something small, and are left:
 At the first start that cannot read `main/vault.bin` the app says so, and notes it in `main/unread`. A start that reads it, or finds none, takes the note
 away. Where a later start, two minutes or more after that first one, cannot read it either, the page that a missing key has is shown, with "Start anew on this device": it moves the old files aside
 and deletes none. All of them go or none: on real Windows a file that another program held kept `main` where it was while `slots` went, so what went is put
-back now (tried by a test on Linux; Windows is to try it again). On a device with two vaults the message alone is shown, for the page would shut the other one off. The core's part is tried by a test; the page has tests in own_keys_tests, not run here.
+back now (tried by a test on Linux, and by the Windows session on real x64 and arm64: with the main file held, with a slot held, and with
+the file let go before the second try; the old vault opened again each time that it had stayed. Every byte was the same once the file
+was free: 24 of 24 on both, red before). On a device with two vaults the message alone is shown, for the page would shut the other one off. The core's part is tried by a test; the page has tests in own_keys_tests, not run here.
 
 ## What the app's folder lies on goes away
 
@@ -98,3 +100,10 @@ for an app's folder that is not made yet the parent is there.
 
 Not told apart: an app's folder that was deleted by itself, or a drive that is mounted at the app's folder itself, looks like a new device. At its start on
 Linux the app makes the folder above its own, where the account may.
+
+## Found by the walks and in reading after them
+
+The start of the app asks once for the main vault's file, and takes from that answer whether there is a vault and whether it could be read. While it cannot
+be read, the files of the SSH agent stay, a save made while locked is refused with that reason, and it goes nowhere but to this device's own vault unless
+the person chose otherwise. "Get shared logins" is refused while this device's membership cannot be read. The core's part is tried by tests; the rest has
+a test in own_keys_tests, not run here.

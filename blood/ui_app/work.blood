@@ -38,7 +38,6 @@ pub fn App.load(mut s: App) needs { app.device.Disk } {
     s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}
     s.look_at_main()
     if s.unread { s.error = s.unread_said() }
-    s.has_main = app.stored.has_main()
     s.main_one = app.stored.main_one_device()
     s.rest()
     s.look_back = true
@@ -47,12 +46,16 @@ pub fn App.load(mut s: App) needs { app.device.Disk } {
     s.todo.push(.Sharing { work: .Unsynced })
 }
 
-/// Whether there may be a vault here that cannot be read: no other is made over it, nor taken in.
+/// Whether there is a vault here, and whether there may be one that cannot be read: no other is made over that, nor taken in.
 fn App.look_at_main(mut s: App) needs { app.device.Disk } {
+    let there = app.stored.main_there()
+    s.has_main = there == .Some(true)
     let shut = app.device.Disk.read(app.places.UNREAD).is_some()
-    s.main_unread = if shut { .No } else { app.stored.main_unread(mut s.main_noted) }
+    s.main_unread = if shut { .No } else { app.stored.main_unread(there, mut s.main_noted) }
     s.unread = shut || s.main_unread != .No
 }
+/// The same later: one that cannot be read now is as it was.
+fn App.main_now(mut s: App) needs { app.device.Disk } { s.has_main = app.stored.main_there() ?? s.has_main }
 fn App.unread_said(s: App) -> str { s.t(if s.main_unread == .No { app.places.UNREAD_SAID } else { app.stored.MAIN_UNREAD }) }
 
 /// Everything a turn left to do, and what has come from another device.
@@ -424,7 +427,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
                 // Some of it may be gone: the locked home says what is still here, and the alert that it failed.
                 s.close()
                 let had = s.has_main
-                s.has_main = app.stored.has_main()
+                s.main_now()
                 // It is no vault any more, whatever of it could not be taken away: Get finds nothing of it.
                 if had && !s.has_main { app.quick.erase() }
                 s.main_one = app.stored.main_one_device()
@@ -435,7 +438,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             s.close()
             let named = main && !app.ssh.clear()
             if main { app.quick.erase(); app.system.forget_list(s, mark); s.ask(.App, .ListClear, .System { wanted: .Nothing }) }
-            s.has_main = app.stored.has_main()
+            if main { s.has_main = false } else { s.main_now() }
             s.main_one = app.stored.main_one_device()
             s.rest()
             // The vault is gone, its SSH keys' names are not.
@@ -459,7 +462,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             app.items.work(mut s, .OpenSite { id })?
         }
         .Lock => s.lock(),
-        .Afresh => { s.look_at_main(); s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}; s.has_main = app.stored.has_main(); s.main_one = app.stored.main_one_device(); s.system.ssh.none = false; app.quick.erase(); s.rest() }
+        .Afresh => { s.look_at_main(); s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}; s.main_one = app.stored.main_one_device(); s.system.ssh.none = false; app.quick.erase(); s.rest() }
         .Health => ask_report(mut s),
         .NewKey => if s.own.lost { s.look_for_keys(true) }
         // One pressed twice, or settled on another device meanwhile, is not there any more.

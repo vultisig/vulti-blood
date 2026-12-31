@@ -380,3 +380,53 @@ test "Start anew, where the vault's file cannot be read: the old files lie besid
         }
     }
 }
+
+test "a start at which the vault's file is read badly once, or not at all, offers no vault, and takes nothing away" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let chain = std.sync.Shared.new_mutex<Chain>(Chain { says: [.Ready] })
+        defer std.sync.Shared.release_mutex<Chain>(move chain)
+        let ssh = std.bytes.of_str("kept")
+        provide { app.device.Memory(b.files), Soon(chain, b.keys), app.Inline(b.waiting) } {
+            let o = app.keep_tests.open("blood test one")?
+            o.end()
+            for f in [app.ssh.LIST, app.ssh.ROOT, app.ssh.ME] { assert app.device.Disk.write(f, ssh) }
+        }
+        // One read after another of those that a start makes.
+        for n in 0i64..6 {
+            let left = std.sync.Shared.new_mutex<i64>(n)
+            defer std.sync.Shared.release_mutex<i64>(move left)
+            provide { app.decoy_slot_tests.Once(b.files, app.stored.MAIN, left), Soon(chain, b.keys), app.Inline(b.waiting) } {
+                let s = app.App.new(app.words.Words.english())
+                s.load()
+                assert s.has_main || s.unread
+                let w = app.screens_tests.walk(move s)
+                w.settle()
+                assert !has(seen(mut w), "AXButton Add vault")
+                w.s.end_app()
+            }
+        }
+        provide { app.decoy_slot_tests.Mute(b.files, app.stored.MAIN), Soon(chain, b.keys), app.Inline(b.waiting) } {
+            let s = app.App.new(app.words.Words.english())
+            s.load()
+            // Somebody's shared logins are here too: what is saved now is not for them, unless that was chosen.
+            s.sharing.ship = .Some(app.member.none())
+            assert !s.only_shared() && !s.saves_to_owner()
+            s.sharing.to_shared = true
+            assert s.saves_to_owner()
+            s.sharing.to_shared = false
+            s.sharing.ship = .None
+            for _ in 0..3 { app.system.keep_ssh(mut s) }
+            s.end_app()
+        }
+        provide { app.device.Memory(b.files) } { for f in [app.ssh.LIST, app.ssh.ROOT, app.ssh.ME] { assert app.device.Disk.read(f) == .Some(ssh) } }
+        // Get shared logins, on a device whose membership cannot be read: refused before anything is said of it.
+        provide { app.decoy_slot_tests.Mute(b.files, "main/member/membership.json"), Soon(chain, b.keys), app.Inline(b.waiting) } {
+            let s = app.App.new(app.words.Words.english())
+            let said = match (try app.joined.begin(mut s, "", "")) { .Ok(_) => "", .Err(e) => e.why.clone() }
+            assert said == app.places.UNREAD_SAID
+            s.end_app()
+        }
+    }
+}
