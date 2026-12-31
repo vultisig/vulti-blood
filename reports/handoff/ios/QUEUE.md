@@ -522,6 +522,10 @@ come back to, and the flight to a page and back plays each time; with Reduce Mot
 runs.** 61 to 63 hold word for word with this commit. New to look at: an ask that comes in has ONE button, "Share", and pressing it shows what is shared (decision 91):
 light and dark, and the camera page's Done and Other buttons, whose ground is known to be missing until 4436.
 
+**65. 4435 IN PLACE OF 4434 (2026-12-31 15:40 UTC): main `6a7a7c4a94bc6cf2e0b112514670d07d927f1d64`, fast gate 980 of 980; slow gate runs on 4436.**
+FIRST the phone's link log and crash logs for the prompt that closed, as asked of the owner at 10:06 UTC; only then install, over whatever is there. 61 to 64 hold word for word
+with this commit. New to look at: the times to linked and of ten asks, with the Mac's agent (Mac queue 176). Known: a share's page may stay "Sending" now and then (2 in 25).
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

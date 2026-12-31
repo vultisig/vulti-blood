@@ -1623,6 +1623,12 @@ runs.** 172 to 174 hold word for word with this commit. New to look at: the asks
 a code, press Share on the other device; what the asker then sees, and in how many seconds. Known and mended in 4435, which follows today: every second ask takes some 0.7 s
 longer. If the owner is about to install, install 4434 now; do not wait for 4435.
 
+**176. 4435 IN PLACE OF 4434, WHICHEVER IS ON THE MAC (2026-12-31 15:40 UTC): main `6a7a7c4a94bc6cf2e0b112514670d07d927f1d64`, fast gate 980 of 980; slow gate runs on 4436.**
+This one is worth installing over 4430 to 4434: two devices opened together link in seconds (before, over a minute now and then), and no ask drops the link any more. 172
+to 175 hold word for word with this commit. New to look at: (1) ten times: lock both, open both, seconds until linked. (2) ten asks from the extension over the relay,
+seconds from ask to shown, and from Share to seen. (3) `blood/ui_app/compare.sh VULTI_UI NEW 5 "1000 10000"` with a release build and nothing else running. Known: a share's
+page may stay "Sending" now and then (2 in 25); its mend comes in 4437. The iPhone's log (iOS queue 64 and the ask of 10:06 UTC) is read before anything is installed there.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
