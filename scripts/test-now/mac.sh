@@ -2,7 +2,8 @@
 # mac.sh      "Vulti Blood" (org.vulti.blood) for this Mac, as a TEST build, from a clean checkout: the app, the two helpers, the browser extension's files.
 # For made-up vaults only: no cryptographer has reviewed it. Development signing; nothing is installed, uploaded or notarized. It ends with the paths, the
 # SHA-256 and the lines that install it, and writes first what is installed now (installed.txt beside the app).
-#   PROFILE    a macOS development profile for org.vulti.blood; without it the one inside the installed app. With one, the app has its app group and
+#   PROFILE, AUTOFILL_PROFILE    macOS development profiles for org.vulti.blood and org.vulti.blood.autofill; without them those on this Mac that fit (profiles.py: it
+#              says what it found in installed.txt, and which is missing). With the first Safari's extension is in the app, with both AutoFill too. With the first the app has its app group and
 #              keychain group, so it finds the installed app's vault and keys; WITHOUT one it does not: it starts as a new app.
 #   SIGN       the certificate's SHA-1; without it the valid "Apple Development" one of the team that the profile names
 # What it needs besides: Xcode; see tools.sh for W, BLOOD_SRC, VULTI.
@@ -17,8 +18,15 @@ old="/Applications/Vulti Blood.app"
   # Names, sizes and times alone; no file is opened.
   for d in "$HOME/Library/Application Support/Vulti Blood" "$HOME/Library/Group Containers/$team.org.vulti.blood.shared"; do echo "== $d"; ls -lR "$d" 2>&1 | head -60; done
 } > "$out/installed.txt"
-profile=${PROFILE:-}; [ -n "$profile" ] || [ ! -f "$old/Contents/embedded.provisionprofile" ] || { cp "$old/Contents/embedded.provisionprofile" "$out/profile"; profile=$out/profile; }
-sign=${SIGN:-}
+# The profiles that are here already, in the installed app and where Xcode keeps them: nothing is registered or downloaded.
+look() { python3 "$root/scripts/test-now/profiles.py" "$team" org.vulti.blood "$out/profiles" ${PROFILE:+--app "$PROFILE"} ${AUTOFILL_PROFILE:+--autofill "$AUTOFILL_PROFILE"} ${SIGN:+--sign "$SIGN"} \
+    "$old/Contents/embedded.provisionprofile" "$old/Contents/PlugIns/VultiAutoFill.appex/Contents/embedded.provisionprofile" "$old/Contents/PlugIns/"*.appex/Contents/embedded.provisionprofile \
+    "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" "$HOME/Library/MobileDevice/Provisioning Profiles"; }
+look > "$out/profiles.txt" || { cat "$out/profiles.txt" >&2; die "a profile given by hand does not fit"; }
+cat "$out/profiles.txt" >> "$out/installed.txt"; cat "$out/profiles.txt"
+profile= autofill= sign=${SIGN:-}
+if [ -f "$out/profiles/app.provisionprofile" ]; then profile=$out/profiles/app.provisionprofile; sign=$(cat "$out/profiles/sign"); fi
+[ ! -f "$out/profiles/autofill.provisionprofile" ] || autofill=$out/profiles/autofill.provisionprofile
 [ -n "$sign" ] || sign=$(python3 - "$team" "$profile" <<'P'
 import hashlib, plistlib, re, subprocess, sys
 team, profile = sys.argv[1:]
@@ -36,10 +44,28 @@ for h, name in valid:
 P
 )
 [ -n "$sign" ] || die "no valid Apple Development certificate of team $team${profile:+ that the profile names}: security find-identity -v -p codesigning; then SIGN=<its SHA-1>"
-sh "$root/mac/ui-shell/app.sh" "$out/build"
 sh "$root/mac/ui-shell/helpers.sh" --folder "Vulti Blood" "$out/helpers"
-sh "$root/mac/ui-shell/bundle.sh" --screens --version "$VERSION" --build "$BUILD" --exe "$out/build/vulti-ui" --helper "$out/helpers/vulti-mcp" --helper "$out/helpers/vulti-native-host" \
-    --words "$VULTI_WORDS" --extension "$root/blood/ext/browser" --sign "$sign" ${profile:+--profile "$profile"} --out "$out/app"
+bundle() { # the program, the folder, more
+    exe=$1 to=$2; shift 2
+    sh "$root/mac/ui-shell/bundle.sh" --screens --version "$VERSION" --build "$BUILD" --exe "$exe" --helper "$out/helpers/vulti-mcp" --helper "$out/helpers/vulti-native-host" \
+        --words "$VULTI_WORDS" --sign "$sign" ${profile:+--profile "$profile"} --out "$to" "$@"
+}
+# Safari's extension reaches the app through the group's folder, which the app has with its profile alone; AutoFill has one of its own, and its rules in the app's library.
+# If one of the two cannot be built, the app is made without it: the log is kept, and the last lines say so.
+with=none
+if [ -n "$autofill" ]; then
+    if sh "$root/mac/ext/one/build.sh" "$out/one" mac > "$out/autofill.log" 2>&1 \
+        && sh "$root/mac/ext/plugins.sh" --browser "$root/blood/ext/browser" --one "$out/one" --profile "$autofill" --sign "$sign" "$out/both" >> "$out/autofill.log" 2>&1 \
+        && bundle "$out/one/vulti-app" "$out/app" --library "$out/one/libvulti_blood.dylib" --plugin "$out/both/VultiSafari.appex" --plugin "$out/both/VultiAutoFill.appex" >> "$out/autofill.log" 2>&1
+    then with="Safari's extension and AutoFill"; else echo "test-now: NOT built with AutoFill: $out/autofill.log" >&2; tail -15 "$out/autofill.log" >&2; fi
+fi
+[ "$with" != none ] || sh "$root/mac/ui-shell/app.sh" "$out/build"
+if [ "$with" = none ] && [ -n "$profile" ]; then
+    if sh "$root/mac/ext/plugins.sh" --browser "$root/blood/ext/browser" --sign "$sign" "$out/safari" > "$out/safari.log" 2>&1 \
+        && bundle "$out/build/vulti-ui" "$out/app" --plugin "$out/safari/VultiSafari.appex" >> "$out/safari.log" 2>&1
+    then with="Safari's extension; NOT AutoFill"; else echo "test-now: NOT built with Safari's extension: $out/safari.log" >&2; tail -15 "$out/safari.log" >&2; fi
+fi
+[ "$with" != none ] || bundle "$out/build/vulti-ui" "$out/app" --extension "$root/blood/ext/browser"
 app="$out/app/Vulti Blood.app"
 [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = org.vulti.blood ] || die "the bundle has another identifier"
 sh "$root/mac/ui-shell/dmg.sh" --local "$app" "$out/Vulti-Blood-$VERSION-$BUILD-local.dmg"
@@ -51,10 +77,17 @@ app      $app
 program  $(shasum -a 256 "$app/Contents/MacOS/vulti-blood" | cut -c1-64)
 image    $out/Vulti-Blood-$VERSION-$BUILD-local.dmg
 profile  ${profile:-NONE: no app group and no keychain group. An installed app's vault is NOT found; AutoFill is not there}
+with     $with
+missing  $(sed -n 's/^MISSING: //p' "$out/profiles.txt" | tr '\n' ' ')
 before   $out/installed.txt        (copy it into your RESULTS first)
 
-To install it, once installed.txt is in the RESULTS (the old app is kept, not deleted):
+To install it, once installed.txt is in the RESULTS, and ONLY if no vault in the installed app is anybody's real one: this app opens the same vault and
+the same keys. When that is not certain, ask the owner first. (The old app is kept, not deleted.)
   osascript -e 'quit app id "org.vulti.blood"'; sleep 3
   [ ! -d "$old" ] || mv "$old" "$out/Vulti Blood (before).app"
-  ditto "$app" "$old" && open "$old"
+  ditto "$app" "$old"
+macOS takes an extension from any copy of the app that it knows, so the other two are forgotten (nothing is deleted):
+  R=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+  "\$R" -u "$out/Vulti Blood (before).app"; "\$R" -u "$app"; "\$R" -f "$old"; open "$old"
+  pluginkit -m -v -i org.vulti.blood.safari; pluginkit -m -v -i org.vulti.blood.autofill       (each once, in /Applications; none, if the app was made without it)
 X
