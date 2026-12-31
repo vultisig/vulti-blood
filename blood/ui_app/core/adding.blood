@@ -26,6 +26,8 @@ namespace app.adding
     First, Ready, Second, Confirmed
     // Backup import reverses the transport, never who authorizes an addition.
     Invite, InviteName, ScanBackup, InviteFinish, InviteCheck
+    /// The vault's name has come long after the person's check, and the device's key wants another: `App` asks (`NameAsked`), then `name_again`.
+    NameAsks, NameAsked
     ThirdFiles, ThirdReady, ThirdWait
     /// The pieces go round.
     Making
@@ -735,10 +737,20 @@ fn Adding.named(mut a: Adding, m: app.link.In) needs { app.device.Disk, app.devi
     want(m, "restore_vault")?
     let name = app.keys.normal(m.maybe("vault") ?? "") ?? { fail bad("vault name") }
     defer std.text.zeroize(mut name)
+    a.stored.name = vault.text.own(name)
+    try { a.place_name()? } catch { e => { if e.tag != 7 { fail e }; a.step = .NameAsks } }
+}
+
+/// The person was asked again.
+pub fn Adding.name_again(mut a: Adding) needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
+    if a.step != .NameAsked { fail bad("vault name") }
+    a.place_name()?
+}
+
+fn Adding.place_name(mut a: Adding) needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
     if app.stored.has_main() { fail say(ALREADY) }
-    let f = app.stored.find(name)?
+    let f = app.stored.find(a.stored.name)?
     if move f.vault is .Some(v) { let had = v; had.end(); fail say(ALREADY) }
-    a.stored.name = name.clone()
     a.stored.slot = f.slot
     a.stored.decoy_slot = f.decoy_slot
     a.confirm_name()?
@@ -982,7 +994,7 @@ pub fn Adding.go_on(mut a: Adding) needs { app.device.Disk, app.device.Keys, app
 
 /// Takes what has come, one message. False: none has.
 pub fn Adding.take(mut a: Adding, now: u64) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
-    if a.step == .Done || a.step == .Off || a.step == .ThirdFiles { return false }
+    if a.step == .Done || a.step == .Off || a.step == .ThirdFiles || a.step == .NameAsks || a.step == .NameAsked { return false }
     if a.step == .OtherSaves { return a.wait_for_other(now)? }
     for i in 0..a.sides.len() {
         if a.step == .ScanBackup && i + 1 == a.sides.len() { continue }
