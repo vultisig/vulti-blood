@@ -63,6 +63,21 @@ priv enum Frame {
     HandshakeDone
     /// A DATAGRAM frame: see `messages`.
     Message { data: Chunk }
+    /// VULTI: the frames of several paths and of iroh's way through routers: see `path_frame`. Which of them the peer may send is the caller's to check.
+    PathAck { path: u32, largest: u64, delay: u64, ranges: AckRanges, ecn: Option<EcnCounts> }
+    PathAbandon { path: u32, code: u64 }
+    /// Whether the sender would rather have that path used than others, or only if nothing else is left. The highest `sequence` counts.
+    PathStatus { path: u32, sequence: u64, backup: bool }
+    PathNewConnectionId { path: u32, sequence: u64, retire_prior_to: u64, id: bquic.tls.ConnectionId, reset_token: [u8; 16] }
+    PathRetireConnectionId { path: u32, sequence: u64 }
+    MaxPathId { max: u32 }
+    PathsBlocked { max: u32 }
+    PathIdsBlocked { path: u32, next: u64 }
+    AddAddress { sequence: u64, address: std.sys.SocketAddr }
+    RemoveAddress { sequence: u64 }
+    ReachOut { round: u64, address: std.sys.SocketAddr }
+    /// Where the sender sees the receiver.
+    ObservedAddress { sequence: u64, address: std.sys.SocketAddr }
 }
 
 /// Why a payload is invalid, with what to put in the CONNECTION_CLOSE frame (RFC 9000 section
@@ -86,10 +101,10 @@ priv fn next_frame(payload: [u8], mut at: u64, kind: PacketKind) -> Option<Frame
     if at >= payload.len() { return .None }
     let type_ = decode_varint(payload[at..]) ?? fail FrameError { error: .FrameEncodingError, frame_type: 0 }
     let frame_type = type_.value
-    if frame_type > 0x1e && frame_type >> 1 != 0x18 { fail FrameError { error: .FrameEncodingError, frame_type } }
-    // Every type we know fits in one byte, and must use only one (RFC 9000 section 12.4).
-    if type_.len != 1 || !may_carry(kind, frame_type) { fail FrameError { error: .ProtocolViolation, frame_type } }
-    let end = at + 1
+    if frame_type > 0x1e && frame_type >> 1 != 0x18 && !is_path_frame(frame_type) { fail FrameError { error: .FrameEncodingError, frame_type } }
+    // A type must be as short as it can be (RFC 9000 section 12.4).
+    if type_.len != varint_field_len(frame_type) || !may_carry(kind, frame_type) { fail FrameError { error: .ProtocolViolation, frame_type } }
+    let end = at + type_.len
     let frame = parse_frame_body(payload, mut end, frame_type) catch { error => fail FrameError { error, frame_type } }
     at = end
     .Some(frame)
@@ -108,7 +123,8 @@ priv fn may_carry(kind: PacketKind, frame_type: u64) -> bool {
         }
         .ZeroRtt => match frame_type {
             0x02 | 0x03 | 0x06 | 0x07 | 0x19 | 0x1b | 0x1e => false
-            _ => true
+            // VULTI: nothing about paths before the handshake is done.
+            _ => !is_path_frame(frame_type)
         }
     }
 }
@@ -177,6 +193,7 @@ priv fn parse_frame_body(p: [u8], mut at: u64, frame_type: u64) -> Frame fails {
             .Message { data }
         }
         0x31 => .Message { data: field_chunk(p, mut at)? }
+        _ if is_path_frame(frame_type) => parse_path_frame(p, mut at, frame_type)?
         // The caller refuses other types over 0x1e, which leaves STREAM, 0x08 to 0x0f.
         _ => {
             let stream = field_stream(p, mut at)?
@@ -351,6 +368,7 @@ priv fn write_frame_parts(mut out: std.bytes.Bytes, frame: Frame, source: [u8]) 
             write_message_header(mut out, data.len, false)?
             out.push_bytes(chunk_bytes(source, data))
         }
+        _ => write_path_frame(mut out, frame)?
     }
 }
 

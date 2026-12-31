@@ -174,6 +174,16 @@ test "packets go both ways, whole, in pieces, and with pings between the pieces"
         assert got.len() == 1 && got[0].len() == 34 + len && got[0][0] == 4 && got[0][33] == 2 && got[0][1] == 1 && std.bytes.eq(got[0].view_of()[34..], packet.view_of())
     }
     assert !c.send([1; 32], b"", mut tx) && !c.send([1; 32], Vec.filled(65_503, 0u8).view_of(), mut tx) && tx.is_empty()
+    // Several in one message: the type, the key, the ECN byte and the size of each, big-endian, as iroh-relay's `Datagrams::write_to`.
+    let several = Vec.filled(2 * 1200 + 7, 0xa5u8)
+    assert c.send_many([1; 32], several.view_of(), 1200, mut tx, 2)
+    let got = sent(mut tx)
+    assert got.len() == 1 && got[0].len() == 36 + several.len() && std.bytes.eq(got[0].view_of()[33..36], b"\x02\x04\xb0") && got[0][0] == 5 && got[0][32] == 1
+    assert std.bytes.eq(got[0].view_of()[36..], several.view_of())
+    // One alone goes as before, and what is too long doesn't go.
+    assert c.send_many([1; 32], b"hello", 1200, mut tx) && sent(mut tx)[0][0] == 4
+    assert c.send_many([1; 32], Vec.filled(65_500, 0u8).view_of(), 1000, mut tx) && sent(mut tx).len() == 1
+    assert !c.send_many([1; 32], Vec.filled(65_501, 0u8).view_of(), 1000, mut tx) && !c.send_many([1; 32], several.view_of(), 0, mut tx) && tx.is_empty()
     // A batch, in three pieces with a ping of the WebSocket's between them.
     let batch = unhex("07${KEY_42}030006$HELLO")
     let all = std.bytes.Bytes.new()

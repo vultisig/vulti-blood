@@ -87,6 +87,8 @@ priv struct Recovery {
     priv period: u64 = 0
     /// How many packets were lost since it began, and haven't been acknowledged after all.
     priv still_lost: u64 = 0
+    /// Counted lost since the connection last asked.
+    priv newly_lost: u64 = 0
     /// Those that the last ACK frame acknowledged after all.
     priv late: Vec<LostPacket> = []
     /// How often the probe timeout has passed since the peer was last heard from.
@@ -268,6 +270,7 @@ priv fn find_losses(mut r: Recovery, i: u64, now: std.time.Instant) -> bool {
         r.still_lost = 0
     }
     r.still_lost += found.count
+    r.newly_lost += found.count
     let known = r.spaces[i].lost.len()
     for k in known.saturating_sub(found.count)..known { r.spaces[i].lost[k].period = r.period }
     // max_ack_delay counts in every space here (RFC 9002 section 7.6.1).
@@ -362,6 +365,8 @@ priv fn timer_fired(mut r: Recovery, now: std.time.Instant) -> Option<TimerEvent
 /// with. If there are none, probe with a PING. The packets stay in flight.
 priv fn resend_oldest(mut r: Recovery, space: Space) {
     r.resend.clear()
+    // VULTI: nor anything that was acknowledged: what is still there may be of another path, and its numbers are not this one's.
+    r.acked.clear()
     copy_oldest(r.spaces[space_index(space)], 2, mut r.resend)
 }
 

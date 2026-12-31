@@ -164,3 +164,16 @@ priv fn reencodes(p: TransportParameters) -> bool {
     let again = try TransportParameters.decode(out, .Server)
     encoding.is_ok() && again is .Ok(q) && q == p
 }
+
+test "VULTI: several paths and iroh's way through routers, as noq-proto writes them" {
+    let p = TransportParameters { initial_max_path_id: .Some(12), most_nat_addresses: 32, ..server_parameters() }
+    let raw = encoded(p, .Server)?
+    // 0x3e with a varint of its own length, and 0x3d7f91120401 with one byte that is no varint.
+    assert raw.view_of()[raw.len() - 13..].eq(std.enc.hex_decode_vec("3e010cc0003d7f911204010120")?)
+    assert TransportParameters.decode(raw, .Server)? == p
+    // 0 is a number too, and says that one path is all.
+    assert TransportParameters.decode(encoded(TransportParameters { initial_max_path_id: .Some(0), ..server_parameters() }, .Server)?, .Server)?.initial_max_path_id == .Some(0)
+    assert decode_error("${REQUIRED}3e08c000000100000000", .Server)? == .Some(.Invalid { id: INITIAL_MAX_PATH_ID })
+    assert decode_error("${REQUIRED}c0003d7f911204010100", .Server)? == .Some(.Invalid { id: MOST_NAT_ADDRESSES })
+    assert decode_error("${REQUIRED}c0003d7f91120401024020", .Server)? == .Some(.Invalid { id: MOST_NAT_ADDRESSES })
+}

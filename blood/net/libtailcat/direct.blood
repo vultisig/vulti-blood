@@ -186,6 +186,15 @@ layer Held(common: u64): Kept needs { std.sys.Clock, std.sys.Net, std.sys.Fs, Tr
     }
 }
 
+/// This machine's own addresses as another device may hear of them, 16 bytes each, IPv4 in IPv6: the same that tailcat tells. For iroh.
+pub fn own_addresses() -> Vec<u8> needs { std.sys.Net, std.sys.Fs, Trust } {
+    let all = Trust.ends()
+    if all.len() > 0 { return all }
+    let places = if std.os.target() is .Linux { from_proc(std.sys.Fs.read_text("/proc/net/if_inet6") catch { _ => "" }) } else { [] }
+    for p in by_std() { places.push(p.clone()) }
+    chosen(places)
+}
+
 /// Who says whether a relay's certificates are to be trusted.
 @derive(Copy, Eq)
 pub enum Who {

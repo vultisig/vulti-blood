@@ -3,6 +3,9 @@ namespace app.build_kind
 
 /// Whether this program is for people.
 pub const RELEASE: bool = true
+/// Whether iroh may go directly from device to device, as the released app's does (decision 95). Not for people before a cryptographer has read
+/// reports/net/iroh/path-nonce.md.
+pub const IROH_DIRECT: bool = false
 
 pub fn words() -> Option<str> needs { std.sys.Env } { .None }
 pub fn language() -> Option<str> needs { std.sys.Env } { .None }

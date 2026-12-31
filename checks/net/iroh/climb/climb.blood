@@ -1,0 +1,30 @@
+namespace climb
+
+/// `relays`: with commas; `roots`: a file of roots, or empty for the system's.
+@export("climb_open") pub fn open(relays: [u8], roots: [u8]) -> u64 { provide { std.sys.Host } {
+    let all: Vec<str> = []
+    for r in std.text.from_utf8_lossy(relays).split(",") { all.push(r.clone()) }
+    iroh_app.open(iroh_app.Options { relays: all, roots: std.text.from_utf8_lossy(roots) })
+} }
+/// The same, with several paths in a connection.
+@export("climb_open_ways") pub fn open_ways(relays: [u8], roots: [u8]) -> u64 { provide { std.sys.Host } {
+    let all: Vec<str> = []
+    for r in std.text.from_utf8_lossy(relays).split(",") { all.push(r.clone()) }
+    iroh_app.open(iroh_app.Options { relays: all, roots: std.text.from_utf8_lossy(roots), paths: iroh_app.PATHS, tells_all: true })
+} }
+@export("climb_close") pub fn close(b: u64) { provide { std.sys.Host } { iroh_app.close(b) } }
+@export("climb_start") pub fn start(b: u64, key: [u8]) -> u64 { provide { std.sys.Host, std.sys.Threads.Live, std.os.Libc, libtailcat.Trust.Wide } { iroh_app.start(b, key) } }
+/// Its length in `out`; 0 while there is none.
+@export("climb_address") pub fn address(b: u64, h: u64, mut out: [u8]) -> u64 { provide { std.sys.Host } {
+    let a = std.bytes.of_str(iroh_app.address(b, h))
+    if a.len() > out.len() { return 0 }
+    std.slice.copy_bytes(mut out, a)
+} }
+@export("climb_dial") pub fn dial(b: u64, h: u64, to: [u8], kind: u8, limit: u64) -> u64 { provide { std.sys.Host } { iroh_app.dial(b, h, std.text.from_utf8_lossy(to), kind, limit, iroh_app.stopper(b)) } }
+@export("climb_accept") pub fn accept(b: u64, h: u64, kind: u8) -> u64 { provide { std.sys.Host } { iroh_app.accept(b, h, kind) } }
+@export("climb_read") pub fn read(b: u64, c: u64, mut into: [u8]) -> i64 { provide { std.sys.Host } { iroh_app.read(b, c, mut into) } }
+@export("climb_write") pub fn write(b: u64, c: u64, data: [u8]) -> bool { provide { std.sys.Host } { iroh_app.write(b, c, data) } }
+@export("climb_finish") pub fn finish(b: u64, c: u64) { provide { std.sys.Host } { iroh_app.finish(b, c) } }
+@export("climb_changed") pub fn changed(b: u64, h: u64) { provide { std.sys.Host } { iroh_app.changed(b, h) } }
+@export("climb_direct") pub fn direct(b: u64, c: u64) -> bool { provide { std.sys.Host } { iroh_app.is_direct(b, c) } }
+@export("climb_end") pub fn end(b: u64, h: u64) { provide { std.sys.Host } { iroh_app.end(b, h) } }

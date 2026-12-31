@@ -35,6 +35,13 @@ pub struct Limits {
     /// there are none either way, and a peer that sends one breaks the rules. A message has to be shorter than this,
     /// which must be less than 2^62. See `Connection.send_message`.
     pub message_buffer: u64 = 0
+    /// VULTI: the highest number that a path may have at first, if the peer knows of several too: so many can be open beside the one that a
+    /// connection begins with. 0: we know of one path alone, and say nothing.
+    pub paths: u32 = 0
+    /// VULTI: how many addresses of the peer to try at most, up to 255, to get through routers: see `reach`. 0: that isn't offered.
+    pub nat_addresses: u64 = 0
+    /// VULTI: ask the peer at which address it sees us: see `Connection.seen_at`.
+    pub asks_address: bool = false
 }
 
 /// The most streams of a kind that `Limits` may allow. A single frame can open them all.

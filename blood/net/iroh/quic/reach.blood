@@ -1,0 +1,321 @@
+/// VULTI: iroh's way through routers, after noq-proto 1.7.0 (`n0_nat_traversal.rs` and `connection/mod.rs`). Not from bquic.
+///
+/// The server names the addresses it may be reached at (ADD_ADDRESS, REMOVE_ADDRESS). The client begins a round: it names its own in
+/// REACH_OUT frames, and both sides send a PATH_CHALLENGE to every address of the other. Each packet that goes out lets the router on its side
+/// take the ones that come back, so that with most routers some get through. Whoever gets a question answers where it came from. The client
+/// opens a path to every address that answered: see `ways`.
+///
+/// Such packets go to other addresses than their path's, with a connection ID and a number of that path. They aren't in flight there, and no
+/// more goes to an address than questions of 1200 bytes, `TRIES` at most in a round, and one answer to each that came.
+namespace bquic
+
+/// How often one address is asked in a round: MAX_NAT_PROBE_ATTEMPTS.
+priv const TRIES: u64 = 9
+/// kInitialRtt / 10, doubled for each try, and no more than two seconds.
+priv const FIRST_TRY_NS: i64 = 33_300_000
+priv const MOST_TRY_NS: i64 = 2_000_000_000
+/// The most answers that wait to be sent, and questions of ours that are remembered.
+priv const MOST_STRAY_ANSWERS: u64 = 16
+priv const MOST_STRAY_ASKED: u64 = 512
+/// Not of noq: a peer names whom we ask, and one short frame of it makes us send 1200 bytes to each. So no more than so many questions at once, and
+/// so many more a second. An honest round with all 32 addresses is 288 in nine seconds.
+priv const MOST_QUESTIONS: u64 = 300
+priv const QUESTION_NS: i64 = 16_666_667
+
+/// An address of the other side, and how often it is still to be asked in this round.
+@derive(Copy)
+priv struct Candidate { pub address: std.sys.SocketAddr, pub sequence: u64 = 0, pub left: u64 = 0, pub due: bool = false }
+
+/// One of our own that the client is told of. `gone`: it is to be told that it is no more.
+@derive(Copy)
+priv struct OwnAddress { pub address: std.sys.SocketAddr, pub sequence: u64, pub due: bool = true, pub gone: bool = false }
+
+/// A question or answer for an address that isn't the path's.
+@derive(Copy)
+priv struct Stray { pub to: std.sys.SocketAddr, pub data: [u8; 8] }
+
+priv struct Reach {
+    /// Both sides know of it. The most addresses that the peer tries, and that we do.
+    pub agreed: bool = false
+    priv their_most: u64 = 0
+    priv our_most: u64 = 0
+    /// A client's are only told in a round, all anew.
+    priv own: Vec<OwnAddress> = []
+    priv next: u64 = 0
+    priv theirs: Vec<Candidate> = []
+    priv round: u64 = 0
+    priv attempt: u64 = 0
+    priv again_at: Option<std.time.Instant> = .None
+    /// What we asked and wasn't answered, and answers to send.
+    priv asked: Vec<Stray> = []
+    priv answers: Vec<Stray> = []
+    /// Where the peer answered, for paths that can't be opened yet.
+    priv open: Vec<std.sys.SocketAddr> = []
+    /// How many questions may still go out, and since when that counts.
+    priv questions: u64 = MOST_QUESTIONS
+    priv counted_at: Option<std.time.Instant> = .None
+}
+
+/// One question may go out: takes it off what is left.
+priv fn may_ask(mut c: Connection) -> bool {
+    let since = c.reach.counted_at ?? c.clock
+    let more = (std.num.max<i64>(c.clock.ns.to_i64() - since.ns.to_i64(), 0) / QUESTION_NS).to_u64()
+    c.reach.questions = std.num.min<u64>(MOST_QUESTIONS, c.reach.questions + more)
+    // What is left of a part of one goes on counting.
+    c.reach.counted_at = .Some(if c.reach.questions == MOST_QUESTIONS { c.clock } else { later(since, std.time.Duration { ns: more.to_i64() * QUESTION_NS }) })
+    if c.reach.questions == 0 { return false }
+    c.reach.questions -= 1
+    true
+}
+
+/// The peer's parameters are there. Without several paths there is nothing to open.
+priv fn agree_to_reach(mut c: Connection, p: bquic.tls.TransportParameters) {
+    if !c.ways.agreed || p.most_nat_addresses == 0 || c.streams.limits.nat_addresses == 0 { return }
+    c.reach.agreed = true
+    c.reach.their_most = p.most_nat_addresses
+    c.reach.our_most = c.streams.limits.nat_addresses
+}
+
+/// IPv4 as it is, where it was written as IPv6 (::ffff:a.b.c.d).
+priv fn plain(a: std.sys.SocketAddr) -> std.sys.SocketAddr {
+    let .V6(ip) = a.ip() else { return a }
+    let o = ip.octets()
+    for i in 0..10 { if o[i] != 0 { return a } }
+    if o[10] != 0xff || o[11] != 0xff { return a }
+    std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_octets([o[12], o[13], o[14], o[15]]), a.port())
+}
+
+/// Says at which addresses this side may be reached now. A server's are told to the client at once, a client's with its next round.
+pub fn Connection.set_addresses(mut c: Connection, addresses: [std.sys.SocketAddr]) {
+    if !c.reach.agreed { return }
+    for a in mut c.reach.own {
+        let known = a.address
+        if !addresses.any({ x => plain(x) == known }) && !a.gone { a.gone = true; a.due = true }
+    }
+    if !is_server(c) { c.reach.own.retain { a => !a.gone } }
+    for x in addresses {
+        let address = plain(x)
+        if c.reach.own.any({ a => a.address == address && !a.gone }) { continue }
+        let count: u64 = 0
+        for a in c.reach.own { if !a.gone { count += 1 } }
+        if count >= c.reach.their_most { return }
+        c.reach.own.push(OwnAddress { address, sequence: c.reach.next, due: is_server(c) })
+        c.reach.next += 1
+    }
+}
+
+/// The addresses that a server has named.
+pub fn Connection.their_addresses(c: Connection) -> Vec<std.sys.SocketAddr> {
+    let out: Vec<std.sys.SocketAddr> = []
+    if !is_server(c) { for t in c.reach.theirs { out.push(t.address) } }
+    out
+}
+
+/// Where the peer sees us, if `Limits.asks_address` was set and it has said so. That is its word alone.
+pub fn Connection.seen_at(c: Connection) -> Option<std.sys.SocketAddr> { if c.seen_at is .Some(a) { .Some(a.address) } else { .None } }
+
+/// Whether both sides know the way through routers. From `Connected` on.
+pub fn Connection.knows_reach(c: Connection) -> bool { c.reach.agreed }
+
+/// Begins a round, and forgets the one before. False: only a client may, and only if it has addresses of its own to name.
+pub fn Connection.reach_out(mut c: Connection, now: std.time.Instant) -> bool {
+    advance_clock(mut c, now)
+    if is_server(c) || !c.reach.agreed || !c.confirmed || !(c.phase is .Open) || c.reach.own.is_empty() { return false }
+    c.reach.round += 1
+    c.reach.attempt = 0
+    c.reach.asked.clear()
+    for a in mut c.reach.own { a.due = true }
+    for t in mut c.reach.theirs { t.left = TRIES - 1; t.due = true }
+    c.reach.again_at = .Some(later(c.clock, next_try(0)))
+    true
+}
+
+/// How long to wait after try number `attempt`, counted from 0.
+priv fn next_try(attempt: u64) -> std.time.Duration {
+    let factor: i64 = if attempt == 0 { 1 } else { (1u64 << (std.num.min<u64>(attempt, 8) - 1)).to_i64() }
+    std.time.Duration { ns: std.num.min<i64>(FIRST_TRY_NS * factor, MOST_TRY_NS) }
+}
+
+/// Has everyone asked again who hasn't answered.
+priv fn expire_reach(mut c: Connection) {
+    if !(c.reach.again_at is .Some(at) && at <= c.clock) { return }
+    c.reach.attempt += 1
+    let more = false
+    for t in mut c.reach.theirs {
+        if t.left == 0 { continue }
+        t.left -= 1
+        t.due = true
+        if t.left > 0 { more = true }
+    }
+    c.reach.again_at = if more { .Some(later(c.clock, next_try(c.reach.attempt))) } else { .None }
+}
+
+priv fn has_reach_to_tell(c: Connection) -> bool { c.reach.agreed && c.reach.own.any({ a => a.due }) }
+
+/// Adds the frames about our addresses, as far as there is room.
+priv fn tell_of_reach(mut c: Connection, room: u64) fails { Unencodable } {
+    if !c.reach.agreed { return }
+    let round = c.reach.round
+    for i in 0..c.reach.own.len() {
+        // Four for the type, up to 8 for the number, and an IPv6 address with its port.
+        if !c.reach.own[i].due || c.work.frames.len() + 30 > room { continue }
+        c.reach.own[i].due = false
+        let a = c.reach.own[i]
+        if !is_server(c) {
+            write_frame(mut c.work.frames, .ReachOut { round, address: a.address }, b"")?
+            c.work.sent_frames.push(.ReachOut { round, sequence: a.sequence })
+        } else if a.gone {
+            write_frame(mut c.work.frames, .RemoveAddress { sequence: a.sequence }, b"")?
+            c.work.sent_frames.push(.OwnAddress { sequence: a.sequence, gone: true })
+        } else {
+            write_frame(mut c.work.frames, .AddAddress { sequence: a.sequence, address: a.address }, b"")?
+            c.work.sent_frames.push(.OwnAddress { sequence: a.sequence, gone: false })
+        }
+    }
+}
+
+priv fn reach_frame_acked(mut c: Connection, f: SentFrame) {
+    if f is .OwnAddress { sequence, gone: true } { c.reach.own.retain { a => a.sequence != sequence || !a.gone } }
+}
+
+priv fn reach_frame_lost(mut c: Connection, f: SentFrame) {
+    match f {
+        .ReachOut { round, sequence } => if round == c.reach.round { for a in mut c.reach.own { if a.sequence == sequence { a.due = true } } }
+        .OwnAddress { sequence, gone } => for a in mut c.reach.own { if a.sequence == sequence && a.gone == gone { a.due = true } }
+        _ => {}
+    }
+}
+
+/// Processes one of the peer's frames about addresses.
+priv fn take_reach_frame(mut c: Connection, frame: Frame) fails { TransportError } {
+    if !c.reach.agreed { fail .ProtocolViolation }
+    match frame {
+        .AddAddress { sequence, address } if !is_server(c) => {
+            let address = plain(address)
+            for t in mut c.reach.theirs { if t.sequence == sequence { if t.address != address { t.address = address; t.left = 0; t.due = false }; return } }
+            // As there, more than we said we would try are left out without a word.
+            if c.reach.theirs.len() < c.reach.our_most && may_be_asked(address) { c.reach.theirs.push(Candidate { address, sequence }) }
+        }
+        .RemoveAddress(sequence) if !is_server(c) => c.reach.theirs.retain { t => t.sequence != sequence }
+        .ReachOut { round, address } if is_server(c) => {
+            let address = plain(address)
+            if round < c.reach.round || !may_be_asked(address) { return }
+            if round > c.reach.round {
+                c.reach.round = round
+                c.reach.attempt = 0
+                c.reach.theirs.clear()
+                c.reach.asked.clear()
+                c.reach.again_at = .Some(later(c.clock, next_try(0)))
+            } else if c.reach.theirs.any({ t => t.address == address }) {
+                return
+            } else if c.reach.theirs.len() >= c.reach.our_most {
+                fail .ProtocolViolation
+            }
+            c.reach.theirs.push(Candidate { address, left: TRIES - 1, due: true })
+        }
+        _ => fail .ProtocolViolation
+    }
+}
+
+/// Whether a question may go there: not to everybody at once, nor nowhere.
+priv fn may_be_asked(a: std.sys.SocketAddr) -> bool {
+    if a.port() == 0 { return false }
+    match a.ip() {
+        // 224.0.0.0 and above are for groups and broadcast; 0.x.x.x is nobody.
+        .V4(ip) => ip.octets()[0] != 0 && ip.octets()[0] < 224
+        .V6(ip) => ip.octets()[0] != 0xff && ip.octets().any({ b => b != 0 })
+    }
+}
+
+/// A packet with nothing but probes came from an address that isn't its path's. Its frames are in `c.work.payload`. Nothing about the path
+/// follows from it (RFC 9000 section 9.1).
+priv fn take_stray(mut c: Connection, from: std.sys.SocketAddr) {
+    let from = plain(from)
+    let at: u64 = 0
+    while (try next_frame(c.work.payload, mut at, .OneRtt)) is .Ok(.Some(frame)) {
+        match frame {
+            .PathChallenge(data) => if c.reach.answers.len() < MOST_STRAY_ANSWERS && !c.reach.answers.any({ s => s.data == data }) { c.reach.answers.push(Stray { to: from, data }) }
+            .PathResponse(data) => take_stray_answer(mut c, from, data)
+            _ => {}
+        }
+    }
+}
+
+/// An answer. It counts only from where the question went.
+priv fn take_stray_answer(mut c: Connection, from: std.sys.SocketAddr, data: [u8; 8]) -> bool {
+    let found = false
+    for s in c.reach.asked { if s.to == from && std.crypto.ct_eq_fixed(s.data, data) { found = true } }
+    if !found { return false }
+    c.reach.asked.retain { s => s.to != from }
+    for t in mut c.reach.theirs { if t.address == from { t.left = 0; t.due = false } }
+    if !is_server(c) && !c.reach.open.contains(from) && c.reach.open.len() < c.reach.our_most { c.reach.open.push(from) }
+    true
+}
+
+/// Opens paths to where the peer answered, as far as it allows for more. As there they are backups, until whoever drives this decides.
+priv fn open_reached(mut c: Connection) {
+    if c.reach.open.is_empty() || is_server(c) { return }
+    let (idle, now) = (c.reach_idle, c.clock)
+    let wait: Vec<std.sys.SocketAddr> = []
+    let all = std.mem.replace(mut c.reach.open, [])
+    for address in all {
+        if is_known_way(c, address) { continue }
+        if c.open_way(address, true, idle, now) is .None { wait.push(address) }
+    }
+    c.reach.open = wait
+}
+
+/// Whether there is a path to the peer at `address` that wasn't given up.
+priv fn is_known_way(c: Connection, address: std.sys.SocketAddr) -> bool {
+    if c.way.until is .None && c.path.address == address { return true }
+    for w in c.ways.others { if w.way.until is .None && w.path.address == address { return true } }
+    false
+}
+
+priv fn has_strays(c: Connection) -> bool { c.reach.agreed && (!c.reach.answers.is_empty() || c.reach.theirs.any({ t => t.due })) }
+
+/// Builds the questions and answers for other addresses, up to `most`, each in a datagram of its own, with the ID and a number of the path
+/// at hand, which has to be one where the peer was seen.
+priv fn build_strays(mut c: Connection, mut batch: Batch, most: u64) fails { Unencodable } {
+    let built: u64 = 0
+    while built < most && has_strays(c) && c.path.validated && can_seal(c, 2, SEALS_KEPT_BACK) {
+        c.work.frames.clear()
+        let to = c.path.address
+        if c.reach.answers.try_remove(0) is .Some(answer) {
+            to = answer.to
+            write_frame(mut c.work.frames, .PathResponse { data: answer.data }, b"")?
+            // The client asks back at once, wherever it is asked from: the router may have made up that address.
+            if !is_server(c) && !is_known_way(c, to) && may_ask(mut c) { write_stray_question(mut c, to)? }
+        } else {
+            for i in 0..c.reach.theirs.len() {
+                if !c.reach.theirs[i].due { continue }
+                c.reach.theirs[i].due = false
+                to = c.reach.theirs[i].address
+                break
+            }
+            // It is asked again with the next try, if there is one.
+            if !may_ask(mut c) { continue }
+            write_stray_question(mut c, to)?
+        }
+        let h = next_header(c, .Application)?
+        let room = packet_room(c.work.writer, batch, h, 0, BASE_DATAGRAM)?
+        // These bytes are PADDING frames.
+        c.work.frames.resize(room, 0)
+        let start = batch.bytes.len()
+        {
+            let .Some(keys) = c.keys[2] else { return }
+            seal_packet(mut c.work.writer, mut batch, h, b"", keys.seal, c.work.frames, b"", b"", .Some(to))?
+        }
+        c.sealed[2] += 1
+        packet_built(mut c.recovery, .Application, .Elsewhere, batch.bytes.len() - start, [], true)
+        built += 1
+    }
+}
+
+priv fn write_stray_question(mut c: Connection, to: std.sys.SocketAddr) fails { Unencodable } {
+    c.challenge_count += 1
+    let data = challenge_data(c, std.u64.MAX / 2 + c.challenge_count)
+    write_frame(mut c.work.frames, .PathChallenge { data }, b"")?
+    if c.reach.asked.len() >= MOST_STRAY_ASKED { c.reach.asked.drop_front(1) }
+    c.reach.asked.push(Stray { to, data })
+}

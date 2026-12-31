@@ -9,12 +9,31 @@ pub const RELAYS: [str; 4] = [
 ]
 
 /// For tests: relays of one's own, and a file with the only roots their certificates may come from.
-pub struct Options { pub relays: Vec<str>, pub roots: str = "" }
+///
+/// `paths`: how many paths beside the first a connection may have, as iroh 1.7.0 with its 8 in all. 0: one path, by the relay, and the other
+/// side isn't told of any others. It stays 0 in what is released until a cryptographer has read reports/net/iroh/path-nonce.md (decision 95).
+///
+/// `tells_all`: for tests, everyone who dials hears our addresses, and not the vault's devices alone.
+pub struct Options { pub relays: Vec<str>, pub roots: str = "", pub paths: u32 = 0, pub tells_all: bool = false }
+pub const PATHS: u32 = 7
 
 /// What a node's thread tells the calls.
 ///
-/// `known`: the keys of the vault's own devices, which the calls tell it.
-struct Told { address: str = "", known: Vec<[u8; 32]> = [] }
+/// `known`: the keys of the vault's own devices, and `also`: more relays to be reached at, which the calls tell it.
+///
+/// `states`: of the node's connections, once somebody has asked for one.
+struct Told { address: str = "", known: Vec<[u8; 32]> = [], also: Vec<str> = [], times: Vec<RelayTime> = [], asked: bool = false, states: Vec<Seen> = [] }
+
+/// `heard`: when, of which `heard_ms` says how long ago.
+struct Seen { id: iroh_node.Ticket, state: road.second.Way, heard: u64 }
+
+/// Whoever wants to know when a way changes or bytes were acknowledged.
+linear struct Bells { all: Vec<std.sys.Waker> }
+
+fn hush(move bells: std.sync.Shared<std.sync.Mutex<Bells>>) { bells.release_mutex_with({ move x => let Bells { all } = move x; all.drain_with { move w => w.release() } }) }
+
+/// One question to a relay and its answer, and when that was (`std.sys.Clock.now`).
+pub struct RelayTime { pub relay: str, pub took_ns: u64, pub at: u64 }
 
 linear struct Known { h: u64, node: iroh_node.Node, told: std.sync.Shared<std.sync.Mutex<Told>> }
 
@@ -24,19 +43,22 @@ linear struct App {
     o: Options
     nodes: Vec<Known>
     threads: Vec<std.sys.Thread<()>>
+    bells: std.sync.Shared<std.sync.Mutex<Bells>>
 }
 const APP: std.hot.BoxKey<App> = std.hot.box_key<App>()
 
 const MOST_KNOWN: u64 = 64
+const MOST_ALSO: u64 = 2
 const LIMITS: iroh_stream.Limits = iroh_stream.Limits { nodes: 4, streams: 64, per_stream: 262_144, total: 4_194_304, peer_bytes: 1024 }
 
 pub fn open(o: Options) -> u64 needs { std.sys.Clock } {
     let registry = iroh_node.app_open()
     let .Some(hub) = iroh_stream.Hub.open(LIMITS) else { return 0 }
-    match move std.hot.try_box_new_shared<App>(App { registry, hub, o: o.clone(), nodes: Vec.new_linear<Known>(), threads: Vec.new_linear<std.sys.Thread<()>>() }) {
+    match move std.hot.try_box_new_shared<App>(App { registry, hub, o: o.clone(), nodes: Vec.new_linear<Known>(), threads: Vec.new_linear<std.sys.Thread<()>>(), bells: std.sync.Shared.new_mutex<Bells>(Bells { all: Vec.new_linear<std.sys.Waker>() }) }) {
         .Ok(b) => b,
         .Err(back) => {
-            let App { nodes, threads, .. } = move back
+            let App { nodes, threads, bells, .. } = move back
+            hush(move bells)
             nodes.drain_with { move k => let Known { told, .. } = move k; told.release_mutex() }
             threads.drain_with { move t => std.sys.Thread.join(move t) }
             let _ = hub.close()
@@ -58,7 +80,8 @@ fn claim(b: u64) -> Option<(std.hot.BoxLease<App>, App)> needs { std.sys.Clock }
 
 /// The registry and the hub, which outlive every call but `close`. 0: there is no such app any more.
 fn parts(b: u64) -> Option<(u64, iroh_stream.Hub)> needs { std.sys.Clock } {
-    let .Some((lease, a)) = claim(b) else { return .None }
+    let .Some(got) = claim(b) else { return .None }
+    let (lease, a) = move got
     let both = (a.registry, a.hub)
     std.hot.box_restore(move lease, move a)
     .Some(both)
@@ -66,42 +89,49 @@ fn parts(b: u64) -> Option<(u64, iroh_stream.Hub)> needs { std.sys.Clock } {
 
 /// Ends everything, and waits for the threads.
 pub fn close(b: u64) needs { std.sys.Clock } {
-    let .Some((lease, a)) = claim(b) else { return }
+    let .Some(got) = claim(b) else { return }
+    let (lease, a) = move got
     std.hot.box_retire(move lease)
-    let App { registry, hub, nodes, threads, .. } = move a
+    let App { registry, hub, nodes, threads, bells, .. } = move a
     provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.app_close(registry) }
     threads.drain_with { move t => std.sys.Thread.join(move t) }
     nodes.drain_with { move k => let Known { told, .. } = move k; told.release_mutex() }
     let _ = hub.close()
+    hush(move bells)
 }
 
 /// SECRET: `key`, 32 bytes, whose copy the caller wipes. A slice, because an array given to a call leaves a copy on the caller's stack.
-pub fn start(b: u64, key: [u8]) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+pub fn start(b: u64, key: [u8], relay_only: bool = false) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     // What `new_key` gives when the system has no random bytes.
     if key.len() != 32 || std.crypto.ct_eq(key, [0u8; 32]) { return 0 }
-    let .Some((lease, a)) = claim(b) else { return 0 }
+    let .Some(got) = claim(b) else { return 0 }
+    let (lease, a) = move got
     let (registry, hub, o) = (a.registry, a.hub, a.o.clone())
+    if relay_only { o.paths = 0 }
+    let bells = a.bells.share()
     std.hot.box_restore(move lease, move a)
     let node = provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.start(LIMITS.streams) }
     let h = iroh_node.app_attach(registry, node)
-    if h == 0 { return 0 }
+    if h == 0 { hush(move bells); return 0 }
     let told = std.sync.Shared.new_mutex<Told>(Told {})
     // Moved out and wiped: what `Secret.new` is given stays behind on the stack.
     let copy: [u8; 32] = [0; 32]
     let _ = std.slice.copy_bytes(mut copy, key)
     let secret = std.crypto.Secret.from_mut<[u8; 32]>(mut copy)
-    match move std.sys.Thread.spawn((hub, node, move secret, o, told.share()), std.sys.Thread.Options { name: .Some("iroh") }, { move x =>
-        let (its_hub, n, k, options, to) = move x
-        run(its_hub, n, move k, options, to)
+    match move std.sys.Thread.spawn((hub, node, move secret, o, told.share(), move bells), std.sys.Thread.Options { name: .Some("iroh") }, { move x =>
+        let (its_hub, n, k, options, to, ring) = move x
+        run(its_hub, n, move k, options, to, ring)
         to.release_mutex()
+        hush(move ring)
     }) {
         .Ok(t) => {
-            let .Some((again, app)) = claim(b) else {
+            let .Some(got) = claim(b) else {
                 // Closed meanwhile, and the node with it.
                 std.sys.Thread.join(move t)
                 told.release_mutex()
                 return 0
             }
+            let (again, app) = move got
             app.threads.push_linear(move t)
             app.nodes.push_linear(Known { h, node, told: move told })
             std.hot.box_restore(move again, move app)
@@ -109,7 +139,8 @@ pub fn start(b: u64, key: [u8]) -> u64 needs { std.sys.Net, std.sys.Poll, std.sy
         },
         .Err(bad) => {
             let std.sys.Thread.SpawnError { arg, .. } = move bad
-            let (_, _, k, _, to) = move arg
+            let (_, _, k, _, to, ring) = move arg
+            hush(move ring)
             k.wipe()
             to.release_mutex()
             told.release_mutex()
@@ -121,7 +152,8 @@ pub fn start(b: u64, key: [u8]) -> u64 needs { std.sys.Net, std.sys.Poll, std.sy
 
 /// `vn`, the node's public key in hex, a comma, and the URL of the relay it can be reached by; "" while there is none.
 pub fn address(b: u64, h: u64) -> str needs { std.sys.Clock } {
-    let .Some((lease, a)) = claim(b) else { return "" }
+    let .Some(got) = claim(b) else { return "" }
+    let (lease, a) = move got
     let to: Vec<std.sync.Shared<std.sync.Mutex<Told>>> = Vec.new_linear()
     for k in a.nodes { if k.h == h && k.node.live() { to.push_linear(k.told.share()) } }
     std.hot.box_restore(move lease, move a)
@@ -137,9 +169,37 @@ pub fn address(b: u64, h: u64) -> str needs { std.sys.Clock } {
 pub fn known(b: u64, h: u64, addresses: [str]) needs { std.sys.Clock } {
     let keys: Vec<[u8; 32]> = []
     for a in addresses { if parse(a) is .Some((id, _)) && !keys.contains(id) && keys.len() < MOST_KNOWN { keys.push(id) } }
-    let .Some((lease, a)) = claim(b) else { return }
+    let .Some(got) = claim(b) else { return }
+    let (lease, a) = move got
     for k in a.nodes { if k.h == h { k.told.with_mutex({ mut t => t.known = keys.clone() }) } }
     std.hot.box_restore(move lease, move a)
+}
+
+/// Relays at which the node stays reachable beside its home, all of them each time and two at the most: those where a device of the vault may
+/// still look for it. Its address stays the home's. One that is taken off the list is left after a minute without use.
+pub fn also_at(b: u64, h: u64, relays: [str]) needs { std.sys.Clock } {
+    let all: Vec<str> = []
+    for r in relays {
+        let url = iroh_relay.RelayUrl.parse(r) catch { _ => continue }
+        if (url.tls || url.is_local()) && !all.contains(url.text()) && all.len() < MOST_ALSO { all.push(url.text()) }
+    }
+    let .Some(got) = claim(b) else { return }
+    let (lease, a) = move got
+    let node: Option<iroh_node.Node> = .None
+    for k in a.nodes { if k.h == h { k.told.with_mutex({ mut t => t.also = all.clone() }); node = .Some(k.node) } }
+    let hub = a.hub
+    std.hot.box_restore(move lease, move a)
+    if node is .Some(n) { hub.nudge(n) }
+}
+
+/// How long each of its relays took to answer when the home was last chosen: one way there and back. Without those that did not.
+pub fn times(b: u64, h: u64) -> Vec<RelayTime> needs { std.sys.Clock } {
+    let .Some(got) = claim(b) else { return [] }
+    let (lease, a) = move got
+    let all: Vec<RelayTime> = []
+    for k in a.nodes { if k.h == h { all = k.told.with_mutex({ mut t => t.times.clone() }) } }
+    std.hot.box_restore(move lease, move a)
+    all
 }
 
 pub fn changed(b: u64, h: u64) needs { std.sys.Clock } {
@@ -171,6 +231,31 @@ pub fn write(b: u64, conn: u64, data: [u8]) -> bool needs { std.sys.Clock } {
 pub fn finish(b: u64, conn: u64) needs { std.sys.Clock } {
     let .Some((r, hub)) = parts(b) else { return }
     provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.app_finish(r, conn) }
+}
+
+/// `.None`: there is no such connection, or it is over.
+pub fn state(b: u64, conn: u64) -> Option<road.second.Way> needs { std.sys.Clock } {
+    let .Some((r, _)) = parts(b) else { return .None }
+    let .Some(id) = iroh_node.app_stream(r, conn) else { return .None }
+    let .Some(got) = claim(b) else { return .None }
+    let (lease, a) = move got
+    let found: Option<road.second.Way> = .None
+    for k in a.nodes { if k.node == id.node() { found = k.told.with_mutex({ mut t =>
+        t.asked = true
+        let one: Option<road.second.Way> = .None
+        for x in t.states { if x.id == id { one = .Some(road.second.Way { heard_ms: std.sys.Clock.now().saturating_sub(x.heard) / 1_000_000, ..x.state }) } }
+        one
+    }) } }
+    std.hot.box_restore(move lease, move a)
+    found
+}
+
+/// Rings when the way of a connection changes, when one ends, and while bytes are acknowledged, at most every 20 ms. For all nodes of `b`, those too that begin later.
+pub fn watch(b: u64, move w: std.sys.Waker) needs { std.sys.Clock } {
+    let .Some(got) = claim(b) else { w.release(); return }
+    let (lease, a) = move got
+    a.bells.with_mutex({ mut x => x.all.push_linear(move w) })
+    std.hot.box_restore(move lease, move a)
 }
 
 pub fn is_direct(b: u64, conn: u64) -> bool needs { std.sys.Clock } {

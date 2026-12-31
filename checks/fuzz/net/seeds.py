@@ -4,7 +4,7 @@ import json, os, re, struct, sys
 out, repo = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../..")
 def put(t, *all):
     os.makedirs(f"{out}/{t}", exist_ok=True)
-    for i, b in enumerate(all): open(f"{out}/{t}/hand-{i:03}", "wb").write(b)
+    for i, b in enumerate(all, len(os.listdir(f"{out}/{t}"))): open(f"{out}/{t}/hand-{i:03}", "wb").write(b)
 def step(k, b=b""): return bytes([k]) + struct.pack(">H", len(b)) + b
 def name(s): return b"".join(bytes([len(l)]) + l.encode() for l in s.split(".")) + b"\0"
 def rr(n, kind, data, cls=0x8001, ttl=120): return name(n) + struct.pack(">HHIH", kind, cls, ttl, len(data)) + data
@@ -75,6 +75,23 @@ fs = [b"\0\0\0", b"\1", b"\2\5\0\0\5", b"\2\x40\x64\3\2\1\1\1\0\1", b"\3\5\0\0\0
 put("quicframes", *[b"\2" + f for f in fs], b"\2" + b"".join(f for f in fs if f[0] not in (8, 9, 0x0c, 0x0d, 0x30)), b"\0" + fs[7] + fs[2] + fs[0], b"\1" + fs[2] + fs[29])
 long_head = lambda t, body: bytes([0xc0 | t << 4]) + b"\0\0\0\1\x08abcdefgh\x08hgfedcba" + body
 put("quicpackets", b"\x08" + long_head(0, b"\0\x40\x20" + bytes(32)), b"\x08" + long_head(0, b"\3tok\x20" + bytes(32)) + long_head(2, b"\x20" + bytes(32)) + b"\x40abcdefgh" + bytes(30), b"\x08" + long_head(3, b"token" + bytes(16)), b"\x08\x80\0\0\0\0\4abcd\4dcba\0\0\0\1\x6b\x33\x43\xcf", b"\0\xff\xfa\xce\xb0\x0c\2ab\2cd")
+# The frames for several paths and for addresses, and what the node does with them (iroh/quic_door.blood, `Two.drive`); a forged packet's first byte says by which path and from where.
+pv = lambda t: struct.pack(">I", 0x80000000 | t)
+lo = bytes([127, 0, 0, 1])
+ws = [pv(0x3e)[2:] and b"\x40\x3e" + b"\1\0\0\0\0", b"\x40\x3f" + b"\1\0\0\0\0\1\1\1", pv(0x3e75) + b"\1\0", pv(0x3e75) + b"\7\5", pv(0x3e76) + b"\1\5", pv(0x3e77) + b"\0\6", pv(0x3e78) + b"\1\2\0\x08abcdefgh" + bytes(range(16)),
+      pv(0x3e78) + b"\5\0\0\x08hgfedcba" + bytes(range(16, 32)), pv(0x3e79) + b"\1\0", pv(0x3e79) + b"\1\1", pv(0x3e7a) + b"\x09", pv(0x3e7b) + b"\3", pv(0x3e7c) + b"\2\0", pv(0x3d7f90) + b"\1" + lo + struct.pack(">H", 4434), pv(0x3d7f91) + b"\2" + bytes(15) + b"\1" + struct.pack(">H", 4435),
+      pv(0x3d7f92) + b"\1" + lo + struct.pack(">H", 5004), pv(0x3d7f92) + b"\2" + b"\x09\1\2\3\0\x50", pv(0x3d7f93) + b"\1" + bytes(15) + b"\1" + struct.pack(">H", 5005), pv(0x3d7f94) + b"\1", pv(0x9f81a6) + b"\1" + lo + struct.pack(">H", 5003), pv(0x9f81a7) + b"\1" + bytes(15) + b"\1\x13\x8b"]
+put("quicframes", *[b"\2" + f for f in ws], b"\2" + b"".join(ws))
+two = step(11, b"\0\1") + step(14, bytes(20)) + step(11, b"\2\x10") + step(11, b"\x82\x10") + step(8, bytes(200))
+reach = step(11, b"\x83\1\2\3") + step(11, b"\3\1\2") + step(14, bytes(9)) + step(11, b"\4\0") + step(14, bytes(40))
+put("quicways", b"\0" + two + step(14, bytes(50)) + step(8, bytes(99)) + step(11, b"\1\1") + step(14, bytes(99)) + step(8, bytes(9)) + step(11, b"\0\2") + step(14, bytes(30)), b"\0" + reach + step(11, b"\2\x10") + step(8, bytes(200)) + step(15, bytes(20)), b"\0" + two + step(15, bytes(20)) + step(11, b"\7\0") + step(8, bytes(99)) + step(11, b"\5\0"),
+    *[b"\0" + b + step(k, h + f) + step(8, bytes(9)) + step(14, bytes(9)) for f in ws for k in (5, 21) for h in (b"\0", b"\x11") for b in (b"", two)], b"\0" + two + step(5, b"\0" + b"".join(ws[2:])) + step(21, b"\0" + b"".join(ws[2:])),
+    b"\0" + step(5, b"\0" + b"".join(pv(0x3d7f92) + bytes([r]) + bytes([9, 1, 2, r]) + b"\0\x50" for r in range(1, 60))) + step(14, bytes(9)), b"\0" + step(5, b"\0" + b"".join(pv(0x3e75) + pv(p) + b"\0" for p in range(2, 100))), b"\0" + step(0x85, b"\0" + ws[15]) + step(0x95, b"\0" + ws[13]))
+# Everybody asked again and again; more addresses than were agreed on, by the server's node and by hand; one path after the other.
+ask = lambda r, n: b"\0" + b"".join(pv(0x3d7f92) + struct.pack(">H", 0x4000 | r) + bytes([9, 1, 2, a]) + b"\0\x50" for a in range(n))
+put("quicways", b"\0" + b"".join(step(5, ask(r, 30)) for r in range(1, 60)), b"\0" + step(11, b"\x83" + bytes(range(130, 169))) + step(14, bytes(9)) + step(11, b"\3\1") + step(11, b"\4\0") + step(14, bytes(30)),
+    b"\0" + step(21, b"\0" + b"".join(pv(0x3d7f90) + bytes([a, 9, 1, 2, a]) + b"\0\x50" for a in range(1, 41))), b"\0" + b"".join(step(11, bytes([0, k % 4])) + step(14, bytes(30)) + step(11, bytes([1, k])) + step(14, bytes(60)) for k in range(1, 12)),
+    b"\0" + b"".join(step(5, b"\0" + b"".join(pv(0x3e75) + pv(p) + b"\0" for p in range(2 + 120 * k, 122 + 120 * k))) for k in range(36)))
 put("quic", b"\0" + step(8, bytes(20)) + step(14) + step(8, bytes(200)) + step(3, b"\0\3") + step(3, b"\0\5\0\x20\1") + step(8, bytes(50)), b"\1" + step(3, b"\0\0\0\x20\1") + step(0) + step(14, bytes(100)) + step(15), *[b"\0" + step(k, f) + step(8, bytes(9)) + step(14, bytes(9)) for f in fs for k in (5, 21)],
     b"\0" + step(10, b"abc") + step(26, b"abcd") + step(11, bytes(900)) + step(12) + step(28) + step(8, bytes(9)) + step(13, b"\0") + step(29, b"\1") + step(14, bytes(50)), b"\0" + step(5, b"\x1a12345678" * 9), b"\0" + step(21, b"".join(b"\x18" + bytes([k, k]) + b"\x08abcdefg" + bytes([k]) + bytes(15) + bytes([k]) for k in range(1, 12))), b"\0" + step(0x85, b"\1") + step(0x95, b"\1") + step(8, bytes(9)), b"\1" + step(7, fs[2]) + step(22, fs[7]) + step(6, fs[29]), b"\0" + step(1, b"\xc0\0\0\0\1" + bytes(1195)) + step(1, bytes(40)) + step(15, bytes(40)))
 print(" ".join(f"{t}:{len(os.listdir(f'{out}/{t}'))}" for t in sorted(os.listdir(out))))

@@ -196,6 +196,70 @@ def home():
         ok(f"{A.__name__}: is reached there", c and d); a.close(); b.close(); mine.up(); time.sleep(0.4)
     x.down(); y.down()
 
+def also():
+    """Reachable at a second relay beside the home, while it is on the list; and the times to the relays."""
+    x, y, z = Relay(4190), Relay(4191), Relay(4192, certs()); time.sleep(0.4)
+    slow = subprocess.Popen([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "slow.py"), "40", "127.0.0.1:4193=127.0.0.1:4192"]); time.sleep(0.3)
+    far = "https://localhost:4193/"
+    a = Blood([x.url, far], "certs/ca.pem"); home = a.address(); ok("the near relay is home", x.url in home, home)
+    t = {k: (int(us), int(age)) for k, us, age in (m.split(",") for m in a(f"times {a.node}").split())}
+    # By TLS: slow.py's own beginning takes a way there and back too, and is over by the time of the question.
+    ok("the times to both: one way there and back", set(t) == {x.url, far} and t[x.url][0] < 30_000 and 80_000 <= t[far][0] < 130_000 and all(v[1] < 5000 for v in t.values()), t)
+    there = home.replace(x.url, y.url)
+    for B in (Blood, Released):
+        b = B([y.url]); b.address()
+        c = b.dial(there, 0, 2500); ok(f"{B.__name__} at the other relay: nobody there", not c, c)
+        a(f"also {a.node} {y.url} {x.url} not-a-relay"); time.sleep(0.5)
+        c, d = joined(b, a, 0, there); ok(f"{B.__name__}: it is there once told to be", c and d, (c, d))
+        ok(f"{B.__name__}: and its address is as before", a.address() == home)
+        r = both(lambda: b.write(c, 100_000, 1), lambda: a.read(d, 100_000, 1), lambda: a.write(d, 100_000, 2), lambda: b.read(c, 100_000, 2)) if c and d else (c, d)
+        ok(f"{B.__name__}: 100 KB each way", len(r) == 4 and r[1].startswith("right") and r[3].startswith("right"), r)
+        y.down(); time.sleep(1); y.up(); time.sleep(12)
+        b.close(); b = B([y.url]); b.address(); c, d = joined(b, a, 0, there); ok(f"{B.__name__}: and again after that relay was away", c and d, (c, d)); b.close()
+        a(f"also {a.node}"); time.sleep(64)
+    b = Blood([y.url]); b.address(); c = b.dial(there, 0, 2500); ok("off the list it leaves after a minute", not c, c)
+    c, d = joined(b, a); ok("and is at its home", c and d); b.close(); a.close(); slow.kill(); x.down(); y.down(); z.down()
+
+def states():
+    """What `state` says of a connection, and when the bell rings."""
+    r = Relay(4195); r.down(); f = open(r.file).read(); open(r.file, "w").write(f.replace("4195/", "4196/")); r.up(); time.sleep(0.4)     # it answers to the URL that it is dialled by
+    slow = subprocess.Popen([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "slow.py"), "20", "127.0.0.1:4196=127.0.0.1:4195"]); time.sleep(0.3)
+    names_ = "way rtt least rate waiting sent lost heard serial acked".split()
+    def state(x, c):
+        s = x(f"state {c}").split(); return dict(zip(names_, [s[0]] + [int(v) for v in s[1:]])) if len(s) > 1 else None
+    for B in (Blood, Released):
+        n = f"with {B.__name__}"; a, b = Blood(["http://127.0.0.1:4196/"]), B(["http://127.0.0.1:4196/"]); a.address(); c, d = joined(a, b); ok(f"{n}: linked", c and d, (c, d, a.address(), b.address())); state(a, c); time.sleep(0.1); s = state(a, c)
+        ok(f"{n}: by the relay, 80 ms there and back", s and s["way"] == "relay" and 75_000 < s["least"] <= s["rtt"] < 130_000 and s["waiting"] == 0, s)
+        time.sleep(1.5); s2 = state(a, c); ok(f"{n}: at rest: nothing new, and when the other was last heard", s2 and s2["acked"] == s["acked"] and s2["serial"] == s["serial"] and 1000 < s2["heard"] < 5500, s2)
+        bell = a.send("watch 4000"); time.sleep(0.5); seen = []; done = []
+        def look():
+            while not done: seen.append({**state(a, c), "t": time.time()}); time.sleep(0.01)
+        q = threading.Thread(target=look); q.start()
+        w = both(lambda: a.write(c, 6_000_000, 1), lambda: b.read(d, 6_000_000, 1)); time.sleep(0.3); done.append(1); q.join()
+        s3 = state(a, c); on = [x["t"] for x, y in zip(seen, seen[1:]) if x["acked"] != y["acked"]]; t = on[-1] - on[0]; rang = [int(v) for v in a.wait(bell).split()]; ok(f"{n}: 6 MB went", w[1].startswith("right"), w)
+        ok(f"{n}: all of it is acknowledged, and nothing waits", s3["acked"] == s2["acked"] + 6_000_000 and s3["waiting"] == 0 and s3["heard"] < 5500 and s3["sent"] > s2["sent"] + 4000, (s2, s3))
+        ok(f"{n}: it only rises", all(x["acked"] <= y["acked"] for x, y in zip(seen, seen[1:])) and len({x["acked"] for x in seen}) > 10, len(seen))
+        ok(f"{n}: the rate is what it was, within a half", 0.5 * 6e6 / t < s3["rate"] < 3 * 6e6 / t, (s3["rate"], 6e6 / t))
+        ok(f"{n}: the bell rang while it went, not before and not without end", rang and rang[0] >= 450 and 10 < len(rang) < 4000 / 20 + 5, rang)
+        bell = a.send("watch 1500"); time.sleep(0.5); b.end(d); a.eof(c); a.end(c); time.sleep(0.2); ok(f"{n}: and when it ended", len(a.wait(bell).split()) >= 1 and state(a, c) is None); a.close(); b.close()
+    slow.kill(); r.down()
+def elsewhere():
+    """The address names a relay where the device is no more: it is looked for at the others of the map. ROUNDS (12) for each pair, from every relay to every other; both nodes are new each time."""
+    rs = [Relay(4170 + i) for i in range(4)]; time.sleep(0.4); urls = [r.url for r in rs]; pairs = [(i, j) for i in range(4) for j in range(4) if i != j]
+    for B in (Blood, Released):
+        took = []
+        for k in range(int(os.environ.get("ROUNDS", 12))):
+            i, j = pairs[k % 12]; a, b = Blood(urls), B([urls[j]]); at = b.address(); a.address(); t = time.time(); c, d = joined(a, b, 1, at.replace(urls[j], urls[i])); t = time.time() - t
+            r = both(lambda: a.write(c, 50_000, 1), lambda: b.read(d, 50_000, 1), lambda: b.write(d, 50_000, 2), lambda: a.read(c, 50_000, 2)) if c and d else ("no",)
+            if len(r) != 4 or not (r[1].startswith("right") and r[3].startswith("right")): took.append(99)
+            else: took.append(t)
+            if k == 0 and c and d:
+                a.end(c); b.end(d); t = time.time(); c, d = joined(a, b, 1, at.replace(urls[j], urls[i])); t = time.time() - t; ok(f"{B.__name__}: found there at once the next time", c and d and t < 0.3, t)
+            a.close(); b.close()
+        ok(f"{B.__name__}: {len(took)} times at another relay than its address says: found each time", max(took) < 2, sorted(took)[-5:]); print(f"    {sorted(took)[len(took) // 2]:.2f} s, at worst {max(took):.2f}", flush=True)
+    a = Blood(urls); a.address(); gone = Blood([urls[1]]); at = gone.address(); gone.close(); t = time.time(); c = a.dial(at, 0, 3000); t = time.time() - t; ok("one that is nowhere: no answer, in its time", not c and 2.9 < t < 3.5, (c, t)); a.close()
+    for r in rs: r.down()
+
 def changed():
     """The relay was away for so long that the next attempt is seconds off: `changed` tries at once."""
     r = Relay(4170); time.sleep(0.4); b = Blood([r.url]); b.address(); r.down(); time.sleep(6); r.up(); time.sleep(0.3)
@@ -287,7 +351,7 @@ def crowd():
         p.stdin.write("\n"); p.stdin.flush(); print("   ", p.stdout.readline().strip(), "at the end", flush=True); p.wait(); own.close(); other.close(); b.close()
     r.down()
 
-parts = dict(plain=plain, tls=tls, judged=judged, far=far, ends=ends, nobody=nobody, relay_lost=relay_lost, home=home, changed=changed, many=many, strangers=strangers, together=together, given_up=given_up, crowd=crowd)
+parts = dict(plain=plain, tls=tls, judged=judged, far=far, ends=ends, nobody=nobody, relay_lost=relay_lost, home=home, also=also, states=states, elsewhere=elsewhere, changed=changed, many=many, strangers=strangers, together=together, given_up=given_up, crowd=crowd)
 for p in sys.argv[4:] or parts:
     print(f"-- {p}", flush=True)
     try: parts[p]()

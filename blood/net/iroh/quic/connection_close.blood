@@ -109,7 +109,7 @@ priv fn start_closing(mut c: Connection, move message: CloseMessage, move cause:
     c.closing = message
     c.closing.due = true
     c.phase = .Closing(later(c.clock, three_ptos(c)))
-    abandon_unsent(mut c.recovery)
+    abandon_all_unsent(mut c)
 }
 
 /// Enters the draining state (RFC 9000 section 10.2.2). It ends when a closing state would have.
@@ -122,14 +122,14 @@ priv fn start_draining(mut c: Connection, move cause: CloseCause) {
         .Closing(until) => c.phase = .Draining(until)
         .Draining(_) | .Over => return
     }
-    abandon_unsent(mut c.recovery)
+    abandon_all_unsent(mut c)
 }
 
 /// Ends the connection at once, telling nobody.
 priv fn end_silently(mut c: Connection, move cause: CloseCause) {
     if c.phase is .Open { announce_end(mut c, move cause) }
     c.phase = .Over
-    abandon_unsent(mut c.recovery)
+    abandon_all_unsent(mut c)
 }
 
 /// Deals with an authentic packet, whose frames are in `c.work.payload`, after we closed. If the peer
