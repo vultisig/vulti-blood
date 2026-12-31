@@ -1450,6 +1450,14 @@ c. Once with the phone's Wi-Fi off, cellular alone: connected within 70 s? That 
 d. The inbox's line for the Mac each time, word for word, with its time.
 What the owner has to do for these, ask as one short list.
 
+**152. THE OWNER HAS ANSWERED b AND c OF 151 (2026-12-31 09:02 UTC); do not ask again.** Local Network is on for the app;
+the phone is on the Mac's Wi-Fi, no VPN, no guest network; with Wi-Fi off it connects over cellular within about a minute.
+So the relay's way works and the fault is most likely where both are on one Wi-Fi. Not known: the same with the Mac
+locked. In the one round with your logging build have the owner do both, Mac locked, phone open, a code asked for in
+Brave: first on Wi-Fi, then with the phone's Wi-Fi off. Log for each way that is tried: which kind (Bonjour, direct,
+relay, iroh), v4 or v6, begun, answered, closed by whom and why, and how long; no address and no name. If it costs no
+time, make that build from 4b24db1de (4426), so that the owner installs once.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
