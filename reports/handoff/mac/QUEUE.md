@@ -1477,6 +1477,19 @@ Wi-Fi off in iOS Settings, that is a finding of its own.
 "relay".** So the label is right and the QR unlock works over the relay. Do not ask for it again. Still open, for the one
 round of 154: the automatic link and "Show code" with the Mac locked and no cable, on Wi-Fi and on cellular.
 
+**156. FIRST OF ALL, A MINUTE'S LOOK (2026-12-31 09:18 UTC): macOS has its own Local Network switch for each app.** With the
+Mac locked only the locked one's connection counts (docs/APP-PROTOCOL.md 2322; an open guest gets `sync_none`): THE MAC MUST
+REACH THE PHONE. A scan, and both open, work by the phone reaching the Mac. That is just what the owner sees. An app that
+macOS does not let onto the local network fails there with "no route to host" (65), while Terminal's tools and two copies on
+one Mac are let through.
+- Look, change nothing: System Settings, Privacy and Security, Local Network: is Vulti Blood there, how often, on or off?
+  If it is off or not there, tell the relay; the owner turns it on, or says that you may.
+- Then the logging build on the Mac logs, with no address and no name: each automatic instance found (count, v4, v6 or fe80,
+  interface number); each dial to it, with errno at the start and at the end; each relay dial of a device (tailcat or iroh,
+  open or why not, ms); then each step: offer, hello, finish, the wait of up to 3 s for the higher number, sync_hello,
+  device_hello, Kept, code_piece; and the end's reason, `sync_none` by name. On the phone: each connection its listener
+  takes, accept errors by number, each step, and its relay's state.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
