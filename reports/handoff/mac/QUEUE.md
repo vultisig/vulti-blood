@@ -1639,9 +1639,12 @@ this Mac: `mac/differential/unlock.sh here`. Please put both outputs whole, with
 
 **178. THE LEDGER'S ROWS THAT ONLY A MAC CAN TURN (2026-12-31 21:00 UTC). After 176; none needs the owner; in this order, each reported when it is through, a failure with its output.** The row and its reason
 stand in `reports/production/ledger.md` under the letter. On main at 4440 or newer, in a worktree of your own, test vaults alone, bundle id `org.vulti.blood`; the released app, its folder and its
-keychain are not touched, and what would start it or read it is left out and said so. (C, V) `mac/differential/run.sh`: the core on an Apple processor by the pin, all groups, exact counts.
+keychain are not touched, and what would start it or read it is left out and said so. 
 (T) the built app swept by `release/check.py` and `release/switches.py`. (L) pictures of the app by `reports/ui/render.md` 5k and 5l. (P) `blood/ui_app/compare.sh`, nothing else running.
 (M) `checks/net/two` and `large-vault.sh`. (D) `scripts/test-now/mac.sh` from a clean clone in a folder of its own. (F) the Mac's steps of `reports/production/TEST-NOW.md`.
+LAST, for it takes hours (some 590 broken copies are built), overnight: (C, V) the core on an Apple processor, the pin's compiler first on PATH:
+`(cd mac/differential && CARGO_TARGET_DIR=$PWD/../../target/mac-cases cargo build --release --locked)`, then `sh mac/differential/run.sh 1`. Wanted: "as expected" as the last line, the "N of M caught"
+line and every "cases, .. wrong" line. It was written for Linux and nobody has run it on a Mac: where a line fails, its output, not a way round it. Part names after the 1 (`list slice totp`) cut it short.
 
 ## Done
 
