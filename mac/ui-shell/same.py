@@ -36,6 +36,10 @@ class Program:
         if "cstring" in where or "methname" in where: return (where, s.bytes(a, 1 << 16).split(b"\0")[0])
         if "literal" in where or re.match(r"(CIE|literal|\d+-byte)", name): return (where, a - start, s.bytes(start, size))
         return (where, s.objects[owner], name, a - start)
+    def placed(s, key, low):
+        """What `key` (a name, how far behind it) is, if exactly one symbol has the name and its place ends in these twelve bits; else None."""
+        there = [r for r in s.rows if r[3] == key[0]] if isinstance(key[0], str) else []
+        return s.what(there[0][0] + key[1]) if len(there) == 1 and there[0][0] + key[1] & 0xFFF == low else None
     def functions(s):
         """Address and size of each function by its object and name; in one object the bodies of one name in their order."""
         out = defaultdict(list); lo, size, _ = next(x for x in s.sections if x[2] == "__TEXT,__text")
@@ -91,8 +95,13 @@ def differs(A, a, B, b, n, obj, at):
     for k, key in later:
         i, j = x[k], y[k]
         if i & ~(0xFFF << 10) != j & ~(0xFFF << 10): return f"instruction {k}: another kind of place"
-        if key not in pages[0]: return f"instruction {k}: a place without its page"
         scale = 4 if i & 0x3F800000 == 0x3D800000 else i >> 30 if i & 0x3B000000 == 0x39000000 else 0
+        if key not in pages[0]:
+            # The page came in a register, from the block's caller. The place itself is known by its name: the instruction has to hold its last twelve bits,
+            # in both programs, each by its own map.
+            p, q = (P.placed(key, (w >> 10 & 0xFFF) << scale) for P, w in ((A, i), (B, j)))
+            if not p or p != q: return f"instruction {k}: a place without its page, {key[0]}: {p}, {q}"
+            continue
         p, q = (P.what(g[key] + ((w >> 10 & 0xFFF) << scale)) for P, g, w in ((A, pages[0], i), (B, pages[1], j)))
         if p != q: return f"instruction {k} names {p}, {q}"
 

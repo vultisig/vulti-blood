@@ -1,0 +1,22 @@
+/// The addresses that libtailcat tells, by each way it learns them; ends.py asks it and Go. ends c N: of N calls of getifaddrs. ends table|proc FILE: of a
+/// kernel's table in hex, or of a /proc/net/if_inet6, one case a line, for proc with ";" between its lines.
+namespace ends_check
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, libtailcat.AddressesC } {
+        let a = std.os.args()
+        if a[0] == "c" { provide { std.Unsafe } { calls(std.num.parse_u64(a[1]) catch { _ => return 2 }) }; return 0 }
+        for l in (std.sys.Fs.read_text(a[1]) catch { _ => return 2 }).lines() {
+            say(if a[0] == "table" { libtailcat.ends_by_table(std.text.from_hex(l) catch { _ => return 2 }) } else { libtailcat.ends_by_proc(l.replace(";", "\n")) })
+        }
+    }
+    0
+}
+
+fn calls(n: u64) needs { std.sys.Stdio, libtailcat.AddressesC, std.Unsafe } { for _ in 0..n { say(libtailcat.ends_by_c()) } }
+
+fn say(b: [u8]) needs { std.sys.Stdio } {
+    let out = ""
+    for i in 0..b.len() / 16 { out = "$out ${std.enc.hex_str(b[16 * i..16 * i + 16])}" }
+    let _ = try std.sys.Stdio.write_out("$out\n")
+}

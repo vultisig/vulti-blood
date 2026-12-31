@@ -146,7 +146,7 @@ fn draw_wait(f: Flow, mut v: ui.View<Msg>, w: Waiting, c: app.look.Ink) {
             }
         }
         if w.declined { app.look.wrap(mut v, "no", f.words.t("Declined on your other device."), app.look.CALLOUT, c.review) }
-        else if w.late || w.id.is_empty() { app.look.wrap(mut v, "late", f.words.t("No code came. Open Vulti on your other device, press Show code there and type it in."), app.look.CALLOUT, c.review) }
+        else if w.late || w.id.is_empty() { app.look.wrap(mut v, "late", f.words.t("No code came. Open Vulti on your other device, then try again."), app.look.CALLOUT, c.review) }
         else { app.look.wrap(mut v, "wait", f.words.t("Waiting for the code…"), app.look.CALLOUT, c.soft) }
     }
     foot(f, mut v, c) { _v => () }

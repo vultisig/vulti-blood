@@ -1139,6 +1139,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     s.focus_changed(before, action, dismiss, c.tap_origin())
     if s.forget_drawn && !s.open.there() { s.forget_drawn = false; c.forget_drawn() }
     tend_note(mut s, mut c)
+    tend_code_ask(mut s, mut c)
     offer_held(mut s)
     app.system.tend_shots(mut s)
     eye_of_scan(mut s)

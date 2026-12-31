@@ -66,6 +66,9 @@ pub struct Run {
     file_bytes: u64 = 0
     ch: app.link.Channel = app.link.Channel {}
     host: bool = false
+    began: u64 = 0
+    /// The host said `"now":1`: a person waits there for what this session carries.
+    urgent: bool = false
     step: Step = .Offer
     role: Role = .None
     until: u64 = 0
@@ -101,6 +104,8 @@ pub struct Run {
     took: u64 = 0
     /// What the last answer held, and what went beside it.
     sent: Vec<u8> = []
+    /// More than a package holds: none is tried again until it changes.
+    large: Vec<u8> = []
     beside: str = ""
     version: u64 = 0
 
@@ -343,17 +348,45 @@ pub fn has_session(s: app.App, id: u8) -> bool {
     false
 }
 
+/// When a person last asked something of the vault's other devices that is not over: 0 with nothing.
+fn asked_at(s: app.App) -> u64 { s.items.split.asked_at(s.now) }
+/// Nothing at all has come from the other device since it was asked: it may sleep, and its session would count for `LOST_AFTER`. It is not ended for that, for
+/// nobody has to answer at once: the device is dialled beside it, and a new session takes its place.
+fn is_doubted(s: app.App, r: Run) -> bool {
+    let at = asked_at(s)
+    r.step == .Kept && !elsewhere(r) && at != 0 && r.heard.at != 0 && r.heard.at <= at && s.now >= std.num.max(at, r.began) + DOUBT
+}
+const DOUBT: u64 = 2
+/// `has_session`, without those.
+fn stands(s: app.App, id: u8) -> bool {
+    let at = asked_at(s)
+    if s.linked_to(id) && !(at != 0 && s.now >= at + DOUBT && s.has_silent(id, at)) { return true }
+    for r in s.sharing.auto.runs { if r.peer == id && r.step == .Kept && !is_doubted(s, r) { return true } }
+    false
+}
+/// Somebody waits for what a session would carry, and none that stands can have carried it: said in each round, so that the road goes on dialling at its quick
+/// pace. Not once one of the devices has it: the person who looks at that one decides, and the others are found as ever.
+fn waits_undelivered(s: app.App, o: Own) -> bool {
+    if s.items.asks.any_since(0, s.now) && !s.sharing.auto.runs.any({ r => r.step == .Kept && r.role == .Shared }) && s.sharing.ship.is_some() { return true }
+    if asked_at(s) == 0 && s.items.asks.own_messages(s.now).is_empty() { return false }
+    !o.roster.any({ r => r.0 != o.me && stands(s, r.0) })
+}
+
 /// What the other device of a session is called, as far as this one knows; "": not.
 fn called(s: app.App, r: Run) -> str { if r.role == .Serving && s.open.there() { s.device_name(s.open.stored, r.peer) } else { r.name.clone() } }
 
 /// Whom this device talks to now, for the Inbox: the name and how it goes (`Connections.now`), one line for each name.
-/// As there, a locked device does not know the name of an open one, and says nothing of it.
+/// A locked device does not know the name of an open one: it says what it was called before, or its number, as of one that it still tries
+/// (`known_name`). Left out, the Inbox said "Not connected." with a session there.
 pub fn connected(s: app.App) -> Vec<(str, str)> needs { app.link.Link } {
     let out: Vec<(str, str)> = []
     if s.flow.turn == .Linked { out.push((s.device_name(s.open.stored, s.flow.peer), app.link.Link.way(s.flow.ch.sid))) }
     for l in s.sharing.links { out.push((s.device_name(s.open.stored, l.peer), app.link.Link.way(l.ch.sid))) }
     for r in s.sharing.auto.runs {
         let name = called(s, r)
+        if name.is_empty() && !elsewhere(r) && r.peer != 0 {
+            name = s.known_name(r.pin, r.peer.to_u64())
+        }
         if r.step == .Kept && !name.is_empty() { out.push((name, app.link.Link.way(r.ch.sid))) }
     }
     std.slice.sort_by(mut out, |a, b| list_model.text.key(a.0).cmp(list_model.text.key(b.0)))
@@ -390,7 +423,7 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     if there {
         if mine { let b = book(mut s)
         let me = if own(s) is .Some(o) { o.me } else { 0 }
-        for t in b.tcs { if t.0 != me && !has_session(s, t.0) { dial.push((t.0, t.1.clone())) } } }
+        for t in b.tcs { if t.0 != me && !stands(s, t.0) { dial.push((t.0, t.1.clone())) } } }
         // The owner's devices, where they said they are.
         if s.sharing.ship is .Some(x) { for t in x.book.tcs { if !meets(s, x, t.0) { dial.push((OWNERS + t.0, t.1.clone())) } } }
     }
@@ -401,7 +434,9 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
         let b = book(mut s)
         for t in b.tcs { if s.items.scans.wants(t.0, s.now) { dial.push((t.0, t.1.clone())) } }
     }
-    app.link.Link.auto(there && mine, there || asks, s.sharing.auto.round, hurries(mut s), dial)
+    // A scan is told of alike, and only those are dialled then that have not heard.
+    let waits = asks || there && (if own(s) is .Some(o) { waits_undelivered(s, o) } else { false })
+    app.link.Link.auto(there && mine, there || asks, s.sharing.auto.round, hurries(mut s) || waits, dial)
     while app.link.Link.met() is .Some(m) {
         // One that comes while a code is on the screen is let go: it is in no list of sessions.
         if there || (asks && !m.1) { s.sharing.auto.runs.push(begin(s, m.0, m.1, m.2)) }
@@ -500,20 +535,25 @@ fn begin(s: app.App, sid: str, host: bool, dialled: u8) -> Run needs { app.devic
     r.host = host
     r.dialled = dialled
     r.open = opened(s)
+    r.began = s.now
     r.until = s.now + if host { STEP_IN } else { OFFER_IN }
     r.step = if host { .Hello } else { .Offer }
     // Closed before its first word: a code is on the screen there (AutoSync.swift 2104).
     r.again = if host { .None } else { .Some(5) }
-    if host { try { offer(mut r)? } catch { app.call.Fault { .. } => over(mut r) } }
+    if host { try { offer(mut r, waited_for(s))? } catch { app.call.Fault { .. } => over(mut r) } }
     r
 }
 
-fn offer(mut r: Run) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+/// A person waits on something that a session carries: a half of a code, its answer, a code on the screen (`CodePieces.hasWaiting`).
+fn waited_for(s: app.App) -> bool { s.items.split.has_waiting(s.now) || s.items.scans.message(s.now) is .Some(_) }
+
+fn offer(mut r: Run, now: bool) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let (half, qr) = app.pair.initiator(SYNC)?
     r.half = half
     r.sid = std.enc.hex_str(app.pair.offer_of(qr)?.sid)
     let m = app.link.message("offer")
     m.text("qr", qr)
+    if now { m.num("now", 1) }
     r.ch.send_open(move m)?
 }
 
@@ -559,7 +599,10 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             r.until = s.now + STEP_IN
         }
         .Offer => {
-            let o = main_own() ?? Own { me: 0, mark: "", roster: [] }
+            let mine = main_own()
+            // There is a vault here, and who its devices are could not be read just now: that is no word on the other one. It is looked at again soon.
+            if s.has_main && mine is .None { r.again = .Some(5); r.tried = .Failed; over(mut r); return }
+            let o = mine ?? Own { me: 0, mark: "", roster: [] }
             let qr = m.maybe("qr") ?? ""
             if m.t() != "offer" { fail app.pair.no("offer") }
             let x = app.pair.offer_of(qr)?
@@ -573,6 +616,7 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             let (half, response) = app.pair.responder(qr, if owner { app.pair.allowed(.Some(theirs)) } else { others(o) })?
             r.half = half
             r.pin = x.pin.clone()
+            r.urgent = app.beside.number(m, "now") == 1
             let h = app.link.message("hello")
             h.text("sid", std.enc.hex_str(x.sid))
             h.bytes("response", response)
@@ -600,10 +644,10 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
                 return
             }
             if r.peer == 0 { as_member(mut s, mut r)?; return }
-            if r.peer == 0 || has_session(s, r.peer) { over(mut r); return }
-            // Both may connect to each other at once: the one with the lower number does, the other only if that did not come.
+            if r.peer == 0 || stands(s, r.peer) { over(mut r); return }
+            // Both may connect to each other at once: the one with the lower number does, the other only if that did not come. Not while a person waits, here or there.
             r.step = .Yield
-            r.until = if o.me > r.peer { s.now + YIELD } else { s.now }
+            r.until = if o.me > r.peer && !r.urgent && !waited_for(s) { s.now + YIELD } else { s.now }
         }
         .SyncHello => if m.t() == "code_piece" { asker(mut s, mut r, m)? }
             else if m.t() == "scan_ask" || m.t() == "scan_ask_end" {
@@ -675,7 +719,8 @@ fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
     r.peer = id
     app.addresses.heard(mut s, id, m)?
     if its_open {
-        if s.linked_to(id) { over(mut r); return }
+        // It has no link with this device any more, or it would not say this: ours is one whose cable was pulled, if nothing has come by it either.
+        if s.linked_to(id) && !s.end_silent(id, s.now - std.num.min(s.now, app.SILENT)) { over(mut r); return }
         link(mut s, mut r)
         r.step = .Over
         return
@@ -686,8 +731,11 @@ fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
 
 /// The guest's own hello, now or when it has waited long enough for the other device to come by itself.
 fn yielded(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
-    if has_session(s, r.peer) { over(mut r); return }
+    if stands(s, r.peer) { over(mut r); return }
     if s.now < r.until { return }
+    // The silent one that this comes in place of.
+    for x in mut s.sharing.auto.runs { if x.peer == r.peer && x.step == .Kept { bye(mut x) } }
+    let _ = s.end_silent(r.peer, asked_at(s))
     let .Some(o) = main_own() else { over(mut r); return }
     let h = app.link.message("sync_hello")
     h.text("mark", o.mark)
@@ -710,7 +758,7 @@ fn keep_open(s: app.App, mut r: Run, role: Role) needs { app.link.Link } fails {
     r.file_until = s.now + 30
     r.looked_at = s.now
     // What a person waits for goes before the package, the log and the boxes.
-    for m in s.waiting_own() { r.ch.send_whole(m)? }
+    for m in s.waiting_own(r.peer) { r.ch.send_whole(m)? }
 }
 
 /// The other side is another person's: nothing that is for this vault's devices goes to it.
@@ -844,6 +892,7 @@ fn summary(mut s: app.App) -> Option<Vec<u8>> needs { app.device.Disk } {
 /// `log_summary`, when what this side holds changed since it said so last; to one that reads it, `log_more` with the new ids alone.
 fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     offer_files(s, mut r)?
+    if r.owes_summary && !r.ch.pieces { return }
     let .Some(b) = summary(mut s) else { return }
     let now = ids_of(b)
     let new: Option<Ids> = if r.said is .Some(was) { now.since(was) } else { .None }
@@ -860,8 +909,9 @@ fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link }
         m.num("more", 1)
         // Of a long log it is more than a frame, and the other side has perhaps said nothing yet: it goes once that has (`kept`). The session stays, for
         // what a person waits for, a code above all, needs no summary.
-        r.owes_summary = !r.ch.takes(m.b.len() + 1)
-        if r.owes_summary { return }
+        let goes = r.ch.takes(m.b.len() + 1)
+        r.owes_summary = !goes && !r.ch.pieces
+        if !goes { return }
         r.ch.send(move m)?
     }
     r.said = .Some(now)
@@ -971,7 +1021,8 @@ fn taken(mut s: app.App, mut r: Run) -> bool needs { app.device.Disk, app.device
     if r.wait != 0 { return false }
     if move std.mem.replace(mut r.taking, .None) is .Some(t) {
         let x = move t
-        let looked: Result<bool, app.call.Fault> = try x.step(s)
+        // The vault's own that came with them are in the log already: they are read first.
+        let looked: Result<bool, app.call.Fault> = try { (x.saves.is_empty() || app.share.ready(mut s)?) && x.step(s)? }
         match looked {
             .Err(e) => { x.end(); fail e.clone() }
             .Ok(false) => { r.taking = .Some(move x); return false }
@@ -1217,6 +1268,8 @@ fn send_bots(mut s: app.App) needs { app.link.Link } {
 }
 
 /// What Get finds on the locked device, as it does here (`push`): a package sealed to its key, or that it is the same.
+/// A vault that is more than one package holds has none: Get there keeps what its own last unlock made, for a package takes the
+/// place of all of it and a shorter one would take logins away. `device_same` carries the rest then, as it is the one answer without a package.
 /// `answer`: the device waits for it, so one goes even when nothing beside it changed.
 fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     r.version = s.open.version
@@ -1251,11 +1304,9 @@ fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.devic
     let last = (0u64, false)
     for p in s.sharing.auto.packages { if p.0 == r.peer { last = (p.1, p.2 == h) } }
     let same = if first { last.1 && last.0 == r.held_seq && last.0 > 0 } else { r.sent == h }
-    if same && !first && !answer && r.beside == sum { return }
-    let m = app.link.message(if same { "device_same" } else { "device_package" })
-    if !same {
-        s.sharing.auto.last_seq = std.num.max(s.now, std.num.max(s.sharing.auto.last_seq, std.num.max(r.held_seq, last.0)) + 1)
-        let seq = s.sharing.auto.last_seq
+    let sealed: Option<Vec<u8>> = .None
+    if !same && r.large != h {
+        let seq = std.num.max(s.now, std.num.max(s.sharing.auto.last_seq, std.num.max(r.held_seq, last.0)) + 1)
         // Its own piece of each code, never the whole one.
         let pieces = app.call.checked(room + 256, |mut out| mac.activity.vb_mac_unlocked_vault_code_pieces(s.open.unlocked, all, r.peer.to_u64(), mut out))?
         defer pieces.zeroize()
@@ -1265,10 +1316,22 @@ fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.devic
         b.push_u64_le(seq)
         b.push_bytes(pieces.view_of()[1..])
         b.push_bytes(marks)
-        m.bytes("package", app.call.bytes(1024 + 2 * b.len(), |mut out| mac.pairing.vb_mac_seal_device_package(r.key, b, mut out))?)
-        s.sharing.auto.packages.retain { p => p.0 != r.peer }
-        s.sharing.auto.packages.push((r.peer, seq, h.clone()))
+        let went: Result<Vec<u8>, app.call.Fault> = try app.call.bytes(1024 + 2 * b.len(), |mut out| mac.pairing.vb_mac_seal_device_package(r.key, b, mut out))
+        match move went {
+            .Ok(x) => {
+                sealed = .Some(move x)
+                s.sharing.auto.last_seq = seq
+                s.sharing.auto.packages.retain { p => p.0 != r.peer }
+                s.sharing.auto.packages.push((r.peer, seq, h.clone()))
+            }
+            // The one thing it refuses this way: too many logins for one package.
+            .Err(e) => if e.tag == app.call.OTHER { r.large = h.clone() } else { fail e.clone() }
+        }
     }
+    if sealed.is_none() && !first && !answer && r.beside == sum { return }
+    if same || sealed.is_some() { r.sent = h }
+    let m = app.link.message("device_same")
+    let head = m.b.len()
     if r.took > 0 { m.num("took", r.took) }
     // The vault's members, so that it lets them in while it is locked; and the shared logins with a code.
     m.raw("members", std.bytes.of_str(s.sharing.kept_members))
@@ -1288,8 +1351,16 @@ fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.devic
         for p in mut plans { lists.push(p.sealed(s.now)); p.wipe() }
         m.raw("relay", app.relay.lists_json(lists))
     }
+    if sealed is .Some(x) {
+        let p = app.link.message("device_package")
+        p.bytes("package", x)
+        if r.ch.takes(p.b.len() + m.b.len()) { p.b.push_bytes(m.b.view_of()[head..]); m = p } else {
+            // Together they are more than a frame, and a released device reads no pieces: the package goes first, by itself.
+            if r.took > 0 { p.num("took", r.took) }
+            r.ch.send(move p)?
+        }
+    }
     r.ch.send(move m)?
-    r.sent = h
     r.beside = sum
 }
 
@@ -1327,17 +1398,18 @@ fn device_hello(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.
     let own = app.device.Keys.public()
     let all = app.inbox.one_message(app.inbox.carried())
     let done = app.inbox.done_list()
-    let m = app.link.message("device_hello")
-    m.bytes("key", own)
-    m.num("seq", app.brought.used_seq())
-    m.text("name", app.link.Link.name())
-    m.num("batch", 1)
-    app.inbox.fields(mut m, all, done, own)
-    if app.beside.kept() is .Some(k) { own_ask(mut m, k); r.seen = app.beside.number(k, "seen"); r.said_own = own_sum(k) }
     let h = app.relay.held(own)
-    h.fields(mut m)
-    r.said_asks = h.asks_sum()
-    r.said_rest = h.rest_sum()
+    let of_mine = app.beside.kept()
+    // It goes before the host has said that it reads pieces, so in one frame: what does not fit comes after the first answer (`send_more`, `send_inbox`),
+    // first what is only passed on, then the later half of the saves.
+    let rest = true
+    let m = hello_of(own, all, done, h, of_mine, true)
+    while !r.ch.takes(m.b.len() + 1) && (rest || all.len() > 1) {
+        if rest { rest = false } else { all.truncate((all.len() + 1) / 2) }
+        m = hello_of(own, all, [], h, of_mine, rest)
+    }
+    if of_mine is .Some(k) { r.seen = app.beside.number(k, "seen"); r.said_own = own_sum(k) }
+    if rest { r.said_asks = h.asks_sum(); r.said_rest = h.rest_sum() } else { done = [] }
     let batch: Vec<(str, str)> = []
     for c in all { batch.push((c.name.clone(), c.hash.clone())); r.known.insert(c.hash.clone()) }
     for d in done { r.known_done.insert(d.clone()) }
@@ -1347,6 +1419,18 @@ fn device_hello(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.
     keep_open(s, mut r, .Guest)?
     announce(mut s, mut r)?
     announce_boxes(s, mut r)?
+}
+
+fn hello_of(own: [u8], all: [app.inbox.Carried], done: [str], h: app.relay.Held, of_mine: Option<app.link.In>, rest: bool) -> app.link.Out needs { app.device.Disk, app.link.Link } {
+    let m = app.link.message("device_hello")
+    m.bytes("key", own)
+    m.num("seq", app.brought.used_seq())
+    m.text("name", app.link.Link.name())
+    m.num("batch", 1)
+    app.inbox.fields(mut m, all, done, own)
+    if of_mine is .Some(k) { own_ask(mut m, k) }
+    if rest { h.fields(mut m) }
+    m
 }
 
 /// What this device last saw and had, beside its key (`RelayAsk.said`).

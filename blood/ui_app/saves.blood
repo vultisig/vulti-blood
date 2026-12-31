@@ -188,7 +188,7 @@ const SAY_AFTER: u64 = 2
 fn App.bound(mut s: App) needs { Worker } {
     if s.open.there() { s.late_since = 0; s.give_up_at = 0; return }
     // Its disk took nothing more from it, the last look at the times neither: some files are newer than the rest. This begins once the disk answers.
-    if s.cut && !s.saving() && s.dropped.is_empty() { s.cut = false; let _ = s.start(.App, .Even) }
+    if s.cut && !s.saving() && s.dropped.is_empty() && !Worker.stuck() { s.cut = false; let _ = s.start(.App, .Even) }
     if !s.saving() && s.dropped.is_empty() && !Worker.stuck() { s.late_since = 0; s.give_up_at = 0; s.fit_height(); return }
     if s.late_since == 0 { s.late_since = s.now }
     if s.give_up_at != 0 && s.now >= s.give_up_at { s.give_up_at = 0; s.refuse_save() }

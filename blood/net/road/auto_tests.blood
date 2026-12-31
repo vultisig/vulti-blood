@@ -56,8 +56,8 @@ test "a listening socket that the system closed under a sleeping app is made ane
         r.auto(true, false, 1, false, [])
         let first = announced(r, 0)
         let good = first != 0 && takes(r, first)
-        // An iPhone leaves an app that slept a socket that is none: each call for a caller fails. Here one that never could take any has its place.
-        match move try std.sys.bind_udp(std.sys.SocketAddr.localhost(0)) {
+        // An iPhone leaves an app that slept a socket that is none: each call for a caller fails. Here one that never listened has its place.
+        match move try std.sys.Net.socket(.V4, .Stream) {
             .Ok(fd) => r.all.with_mutex({ mut s =>
                 let old = std.mem.replace(mut s.sync_tcp, Vec.new_linear<std.os.Fd>())
                 Vec.drain_with(move old) { move o => std.sys.Net.close_quiet(move o) }
@@ -90,6 +90,25 @@ test "the app that comes to the front begins the local network anew and dials at
     }
 }
 
+test "a road that was opened without the local network announces nothing and looks for nobody, until it is told that it may" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, Town } {
+        let r = Road.open(Options { name: "Test", tailcat: false, local: false }) catch { _ => { assert false; return } }
+        r.auto(true, true, 1, false, [])
+        std.sys.Clock.sleep(std.time.nanos(500_000_000))
+        let (quiet, looks) = r.all.with_mutex({ mut s => (s.sync_tcp.len() == 0 && s.tcp.len() == 0 && s.auto.announced == 0, s.looking) })
+        r.near()
+        let port = announced(r, 0)
+        let (now_looks, round) = r.all.with_mutex({ mut s => (s.looking, s.auto.names.len()) })
+        // Said each round of the app's: nothing begins anew.
+        for _ in 0..5u64 { r.near(); std.sys.Clock.sleep(std.time.nanos(20_000_000)) }
+        let same = r.all.with_mutex({ mut s => s.auto.announced == port && s.auto.names.len() == round })
+        let good = port != 0 && takes(r, port)
+        r.close()
+        assert quiet && looks == 0
+        assert now_looks != 0 && same && good
+    }
+}
+
 /// How many have come to `at` in so many hundredths of a second.
 fn callers(at: std.os.Fd, most: u64, mut kept: Vec<std.os.Fd>, wait: u64) needs { std.sys.Net, std.sys.Clock } {
     for _ in 0..wait {
@@ -99,8 +118,14 @@ fn callers(at: std.os.Fd, most: u64, mut kept: Vec<std.os.Fd>, wait: u64) needs 
     }
 }
 
+/// The app's own judge, and it trusts nobody: that relay is never asked for its certificate. In the iPhone's workspace the default refuses every relay before the dial.
+layer Judge: libtailcat.Trust {
+    fn who() -> libtailcat.Who { .App }
+    fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
+}
+
 test "after a sleep the relay is dialled anew at once: the old connection says nothing, and is believed for minutes" {
-    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, nearby.Nobody } {
+    provide { std.sys.Host, std.sys.Threads.Live, Judge, road.second.None, nearby.Nobody } {
         match move try std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {}) {
             .Err(_) => assert false,
             .Ok(at) => {
@@ -175,7 +200,12 @@ test "a host of the local network that refuses, or takes the connection and says
                                     .None => std.sys.Clock.sleep(std.time.nanos(10_000_000))
                                 }
                             }
+                            let notes = r.notes()
                             r.close()
+                            // Which way failed and how, and nothing of where.
+                            assert notes.any({ n => n.starts_with("dial, iroh: open, ") })
+                            assert notes.any({ n => n.starts_with(if silent { "dial, this network: open, " } else { "dial, this network" }) && (silent || n.contains("onnection refused")) })
+                            assert !notes.any({ n => n.contains("127.0.0.1") || n.contains("$port") || n.contains("MadeUp") || n.contains("00112233") })
                             // The second of head start, and no more.
                             assert took > 0
                             assert took < HEAD_START + 500
@@ -189,9 +219,251 @@ test "a host of the local network that refuses, or takes the connection and says
     }
 }
 
-test "a caller that went away, and too many files, are no reason to give up a listening socket" {
-    for code in [std.os.ECONNABORTED, std.os.EINTR, std.os.EMFILE, std.os.ENFILE] { assert after(.Other { code }) == .Waits }
-    assert after(.WouldBlock) == .Waits
-    // What Apple's systems and Linux say of one that is over.
-    assert after(.Invalid) == .Dead && after(.Other { code: 57 }) == .Dead && after(.BrokenPipe) == .Dead
+// A second way that takes a while and gets nowhere.
+layer Lame: road.second.Second needs { std.sys.Clock } {
+    fn there() -> bool { true }
+    fn open() -> u64 { 1 }
+    fn close(_b: u64) {}
+    fn key() -> [u8; 32] { [7; 32] }
+    fn start(_b: u64, _key: [u8], _relay_only: bool) -> u64 { 2 }
+    fn address(_b: u64, _node: u64) -> str { "" }
+    fn changed(_b: u64, _node: u64) {}
+    fn dial(_b: u64, _node: u64, _address: str, _kind: u8, _limit: u64, _stop: u64) -> u64 { std.sys.Clock.sleep(std.time.nanos(500_000_000)); 0 }
+    fn accept(_b: u64, _node: u64, _kind: u8) -> u64 { 0 }
+    fn read(_b: u64, _conn: u64, mut _into: [u8]) -> i64 { 0 }
+    fn write(_b: u64, _conn: u64, _data: [u8]) -> bool { false }
+    fn finish(_b: u64, _conn: u64) {}
+    fn is_direct(_b: u64, _conn: u64) -> bool { false }
+    fn stopper(_b: u64) -> u64 { 4 }
+    fn cancel(_b: u64, _stop: u64) {}
+    fn end(_b: u64, _h: u64) {}
+}
+
+test "hurry while a dial is under way: once that ends in nothing the device is dialled again, and not a minute later; once, not for ever" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Lame, nearby.Nobody } {
+        match move try Road.open(Options { name: "Test", local: false, tailcat: false, iroh: true }) {
+            .Err(_) => assert false,
+            .Ok(r) => {
+                let ends = 0u64
+                let tell = [(2u8, "vnMadeUp")]
+                r.auto(false, true, 1, false, tell)
+                for _ in 0..200u64 { if r.tried(2) == "trying" { break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                let first = r.tried(2) == "trying"
+                // One round of the caller's asks for it, and the next, at once, no more.
+                r.auto(false, true, 1, true, tell)
+                r.auto(false, true, 1, false, tell)
+                for _ in 0..700u64 { ends += r.notes().filter({ n => n.starts_with("dial, iroh: no answer") }).len(); std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                r.close()
+                assert first
+                assert ends == 2
+            }
+        }
+    }
+}
+
+/// The caller's rounds for so long, all with the same word; how many dials ended in nothing meanwhile.
+fn asks(r: Road, hurry: bool, dial: [(u8, str)], wait: u64) -> u64 needs { std.sys.Clock } {
+    let n = 0u64
+    let end = ms() + wait
+    while ms() < end {
+        r.auto(false, true, 1, hurry, dial)
+        n += r.notes().filter({ n => n.starts_with("dial, iroh: no answer") }).len()
+        std.sys.Clock.sleep(std.time.nanos(10_000_000))
+    }
+    n
+}
+
+test "for as long as somebody waits a device that gives no answer is dialled again after 2, 3 and 3 s; another who asks is not held up by that; and nobody waits any more: no more" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Lame, nearby.Nobody } {
+        match move try Road.open(Options { name: "Test", local: false, tailcat: false, iroh: true }) {
+            .Err(_) => assert false,
+            .Ok(r) => {
+                let tell = [(2u8, "vnMadeUp")]
+                // The first round and what became of it.
+                let round = asks(r, false, tell, 2500)
+                // Each takes half a second to fail: at 0.5, 3, 6.5 and 10 s.
+                let one = asks(r, true, tell, 1000)
+                let two = asks(r, true, tell, 2500)
+                let three = asks(r, true, tell, 3500)
+                let four = asks(r, true, tell, 3500)
+                let none = asks(r, true, tell, 2300)
+                let over = asks(r, false, tell, 2000)
+                let anew = asks(r, true, tell, 1000)
+                let known = asks(r, false, tell, 1000)
+                r.close()
+                assert round == 1
+                assert one == 1
+                assert two == 1
+                assert three == 1
+                assert four == 1
+                assert none == 0
+                assert over == 0
+                assert anew == 1
+                assert known == 0
+            }
+        }
+    }
+}
+
+test "a session that ends while its device is dialled anew leaves that dial alone, and no second one begins beside it" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Lame, nearby.Nobody } {
+        match move try Road.open(Options { name: "Test", local: false, tailcat: false, iroh: true }) {
+            .Err(_) => assert false,
+            .Ok(r) => {
+                r.auto(false, true, 1, false, [(2u8, "vnMadeUp")])
+                for _ in 0..300u64 { if r.tried(2) == "trying" { break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                let (before, after_) = r.all.with_mutex({ mut s => {
+                    let x = session(900, "auto-old", false, ms())
+                    x.auto = true
+                    x.device = 2
+                    s.sessions.push(x)
+                    let was = s.auto.dials[0].busy
+                    parted(mut s, s.sessions.len() - 1, ms())
+                    let _ = try s.sessions.remove(s.sessions.len() - 1)
+                    (was, s.auto.dials[0].busy)
+                } })
+                r.close()
+                assert before
+                assert after_
+            }
+        }
+    }
+}
+
+test "somebody who asks has the hosts of this network looked at again, at once" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, Town } {
+        match move try std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {}) {
+            .Err(_) => assert false,
+            .Ok(at) => {
+                let _ = try std.sys.Net.set_nonblocking(at, true)
+                let port = std.sys.Net.local_port(at) catch { _ => 0 }
+                let r = Road.open(Options { name: "Test", tailcat: false }) catch { _ => { assert false; return } }
+                r.auto(false, true, 1, false, [])
+                named(r, port, true)
+                let sid = ""
+                for _ in 0..300u64 { if r.met() is .Some(m) { sid = m.0; break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                // The guest is done with it, for half a minute.
+                r.done(sid, .Some(30))
+                r.keep([])
+                let early = false
+                for _ in 0..50u64 { if r.met() is .Some(_) { early = true }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                r.auto(false, true, 1, true, [])
+                let again = false
+                for _ in 0..50u64 { if r.met() is .Some(_) { again = true; break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                r.close()
+                std.sys.Net.close_quiet(move at)
+                assert !sid.is_empty()
+                assert !early
+                assert again
+            }
+        }
+    }
+}
+
+/// Bonjour names the host at this port, or no more.
+fn named(r: Road, port: u16, on: bool) {
+    r.all.with_mutex({ mut s =>
+        s.found = if on { [nearby.Found { instance: b"00112233445566aa".to_vec(), txt: b"\x06auto=1".to_vec(), at: [std.sys.SocketAddr.localhost(port)] }] } else { [] }
+        s.rouse()
+    })
+}
+/// Whether session `sid` ends within so many hundredths of a second.
+fn ends(r: Road, sid: str, wait: u64) -> bool needs { std.sys.Clock } {
+    for _ in 0..wait { if r.over(sid) { return true }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+    false
+}
+
+test "a session whose address Bonjour takes back: kept while somebody is there, over within 3 s when nobody is, and linked by another way" {
+    for there in [true, false] {
+        provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Quick, Town } {
+            match move try std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {}) {
+                .Err(_) => assert false,
+                .Ok(at) => {
+                    let port = std.sys.Net.local_port(at) catch { _ => 0 }
+                    match move try Road.open(Options { name: "Test", tailcat: false, iroh: true }) {
+                        .Err(_) => assert false,
+                        .Ok(r) => {
+                            named(r, port, true)
+                            r.auto(false, true, 1, false, [])
+                            let sid = ""
+                            for _ in 0..300u64 { if r.met() is .Some(m) { sid = m.0.clone(); break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                            // It would end after 10 s, for its first word does not come: here it is one that stands.
+                            r.all.with_mutex({ mut s => for x in mut s.sessions { x.first_by = 0 } })
+                            let early = ends(r, sid, 30)
+                            if there {
+                                named(r, port, false)
+                                let hiccup = ends(r, sid, 450)
+                                named(r, port, true)
+                                r.close()
+                                assert !sid.is_empty() && !early && !hiccup
+                            } else {
+                                // Nobody answers there: a listener whose queue is full, which is silent to the next.
+                                let full = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions { backlog: 0 }) catch { _ => { r.close(); std.sys.Net.close_quiet(move at); assert false; return } }
+                                let mute = std.sys.Net.local_port(full) catch { _ => 0 }
+                                let queue = Vec.new_linear<road.pipe.Pipe>()
+                                for _ in 0..3u64 { if move road.pipe.Pipe.dial(std.sys.SocketAddr.localhost(mute)) is .Ok(p) { queue.push_linear(move p) } }
+                                r.all.with_mutex({ mut s => { s.found = []; for x in mut s.sessions { x.near = .Some(std.sys.SocketAddr.localhost(mute)); x.seen = true }; s.rouse() } })
+                                let began = ms()
+                                let over = ends(r, sid, 400)
+                                // As the app: it has no session with the device now, and wants one.
+                                r.done(sid, .Some(30))
+                                r.keep([])
+                                r.auto(false, true, 1, false, [(2u8, "vnMadeUp")])
+                                let again = false
+                                for _ in 0..500u64 { if r.met() is .Some(m) { again = m.2 == 2; break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                                let took = ms() - began
+                                r.close()
+                                Vec.drain_with(move queue) { move p => p.close() }
+                                std.sys.Net.close_quiet(move full)
+                                assert !sid.is_empty() && !early
+                                assert over
+                                assert again && took < 10_000
+                            }
+                        }
+                    }
+                    std.sys.Net.close_quiet(move at)
+                }
+            }
+        }
+    }
+}
+
+test "a machine so busy that the road's thread sleeps past the three seconds: an answer that is there by then counts" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, nearby.Nobody } {
+        match move try std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {}) {
+            .Err(_) => assert false,
+            .Ok(at) => {
+                let port = std.sys.Net.local_port(at) catch { _ => 0 }
+                match move try Road.open(Options { name: "Test", tailcat: false, local: false }) {
+                    .Err(_) => assert false,
+                    .Ok(r) => {
+                        let stays = r.all.with_mutex({ mut s =>
+                            let x = session(77, "auto-busy", false, ms())
+                            x.joined = true
+                            x.near = .Some(std.sys.SocketAddr.localhost(port))
+                            // Asked long ago.
+                            x.doubt = 1
+                            s.sessions.push(x)
+                            match move road.pipe.Pipe.dial(std.sys.SocketAddr.localhost(port)) { .Ok(p) => s.probes.push_linear(Probe { id: 77, pipe: p }), .Err(_) => () }
+                            std.sys.Clock.sleep(std.time.nanos(50_000_000))
+                            doubts(mut s, ms())
+                            s.sessions.any({ y => y.id == 77 && !y.over && y.doubt == 0 })
+                        })
+                        r.close()
+                        assert stays
+                    }
+                }
+                std.sys.Net.close_quiet(move at)
+            }
+        }
+    }
+}
+
+test "a listening socket is given up for what one that is over says, and for nothing that may pass" {
+    for code in [std.os.ECONNABORTED, std.os.ECONNRESET, std.os.EINTR, std.os.EMFILE, std.os.ENFILE, std.os.ENOBUFS, std.os.ENOMEM, std.os.ENETUNREACH, std.os.EHOSTUNREACH, std.os.EPROTO, std.os.EPERM, std.os.ETIMEDOUT, std.os.EAGAIN, std.os.ENOTSUP] {
+        assert after(std.sys.io_of(code, "").kind) == .Waits
+    }
+    for code in [std.os.EINVAL, std.os.EBADF, std.os.ENOTSOCK, std.os.ENOTCONN, std.os.EPIPE] {
+        assert after(std.sys.io_of(code, "").kind) == .Dead
+    }
 }

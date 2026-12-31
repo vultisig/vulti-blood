@@ -1,0 +1,34 @@
+# After the testing: what was left as it is, on purpose
+
+One entry for each: what is so today, and what could be done.
+
+## A vault that is too large for one device package
+
+An open device brings a locked one what Get needs, in one sealed package of at most 512 KiB. That is some 4,700 plain logins
+(3,000 made-up ones take 333 KB); long notes make it fewer.
+
+- Over that no package goes. The link stays, and saves, codes, records, the count and the list of changes go as ever.
+- Get on the locked device has what its own last unlock made, or the last package that fitted. A password changed elsewhere since
+  then is the old one there until its next unlock; the Inbox says how many changes there are, and which.
+- No shortened package is sent: it takes the place of everything Get has there, so it would take logins away.
+- **Not done: a sentence in the app.** The open device knows, and could say that there are too many logins to bring to a locked one,
+  and that unlocking it brings the newest. It wants every language. The locked device cannot know without a new field in a message.
+
+Tested on Linux with devices in one process, to the byte at the limit. 6,000 and 20,000 logins linked there; on real devices not run.
+
+## A member's saves that wait, in a vault of many thousand logins
+
+Whether a member's save would only wait for the owner is tried on a copy of the vault's log, on the thread of the window, one save in a
+round (`Open.only_waits`, vulti-wip/held-saves 84836d57d). One look, release build, Linux, four cores busy with other tests besides:
+
+| logins | one save |
+|---|---|
+| 303 | 7 ms |
+| 1,003 | 23 ms |
+| 3,003 | 87 ms |
+| 10,003 | 345 ms |
+
+- So up to some thousand logins nobody sees it. At ten thousand the window stutters while they are looked at.
+- If a record of another device comes in at the very end, those that wait are tried again in one go (`Taking.finish`): 20 at most, so some
+  half a second at 1,000 logins and 7 seconds at 10,000. Worked out from the table, not run.
+- **Not done: the same as a job beside the window**, as the vault's own reading is.

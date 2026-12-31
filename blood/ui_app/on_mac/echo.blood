@@ -1,0 +1,74 @@
+// Whether this app may use the local network, on a Mac and on a phone (ios/ui_shell/workspace.sh takes it). Apple's systems have no call that says so: the app announces a service of its own and looks for it, which is what makes
+// them ask, and to hear itself is the proof. The kind is no other device's (`NSBonjourServices` names it), so nobody dials what is announced here.
+namespace app
+
+const ECHO_KIND: str = "_vulti-check._tcp"
+/// Nothing listens there: "discard".
+const ECHO_PORT: u16 = 9
+/// Refused for so long with the app in front, the person has said no: while iOS asks the app is not in front, and until they answer it is refused as well.
+/// A Mac's app stays in front under the question, so there it is given longer (`MAC_REFUSED_FOR`).
+const REFUSED_FOR: u64 = 3
+pub const MAC_REFUSED_FOR: u64 = 30
+/// Neither heard nor refused for so long: there may be no network at all, which is no answer.
+const SILENT_FOR: u64 = 20
+
+/// `front`: seconds in front since the last thing that was not. `last`: the second of the last look.
+struct Echo { name: str, refused_for: u64 = REFUSED_FOR, mine: u64 = 0, look: u64 = 0, again: u64 = 0, last: u64 = 0, front: u64 = 0, refused: u64 = 0 }
+
+@derive(Copy, Eq, Show) pub enum Heard { Yes, No, Nothing }
+
+fn Echo.listen(mut e: Echo) needs { nearby.Nearby } {
+    e.mine = nearby.Nearby.announce(e.name, ECHO_KIND, ECHO_PORT, [])
+    e.look = nearby.Nearby.look(ECHO_KIND)
+}
+fn Echo.stop(mut e: Echo) needs { nearby.Nearby } {
+    nearby.Nearby.end(e.mine)
+    nearby.Nearby.end(e.look)
+    e.mine = 0
+    e.look = 0
+}
+
+/// One look, at each frame. `now` in seconds; `active`: the app is in front.
+fn Echo.turn(mut e: Echo, now: u64, active: bool) -> Option<Heard> needs { nearby.Nearby } {
+    let passed = if e.last == 0 || now < e.last { 0 } else { std.num.min(now - e.last, 1u64) }
+    e.last = now
+    let failed = false
+    for h in [e.mine, e.look] {
+        if h == 0 { continue }
+        while move nearby.Nearby.next(h) is .Some(ev) {
+            match ev {
+                .Found { it } => if it.instance == std.bytes.of_str(e.name) { return .Some(.Yes) }
+                .Failed { .. } => { failed = true; break }
+                _ => ()
+            }
+        }
+    }
+    if failed { e.stop(); e.again = now + 1; e.refused = std.num.max(e.refused, 1u64) }
+    if !active { e.front = 0; if e.refused != 0 { e.refused = 1 } }
+    else { e.front += passed; if e.refused != 0 { e.refused += passed } }
+    if e.refused > e.refused_for { return .Some(.No) }
+    if e.front > SILENT_FOR && e.refused == 0 { return .Some(.Nothing) }
+    if e.again != 0 && now >= e.again { e.again = 0; e.listen() }
+    .None
+}
+
+/// Begins it; `echo_answer` with that number until there is an answer. The name is by chance: it says nothing of the device.
+pub fn echo_begin(name: str, refused_for: u64 = REFUSED_FOR) -> u64 needs { std.Unsafe, std.os.Libc } { provide { nearby_apple.Calls } { echo_begun(name, refused_for) } }
+fn echo_begun(name: str, refused_for: u64) -> u64 needs { nearby_apple.Calls, std.Unsafe, std.os.Libc } {
+    let e = Echo { name: name.clone(), refused_for }
+    provide { nearby_apple.Sd.Live, nearby_apple.System } { e.listen() }
+    std.hot.box_new_shared<Echo>(move e)
+}
+pub fn echo_answer(h: u64, now: u64, active: bool, abandon: bool) -> Option<Heard> needs { std.Unsafe, std.os.Libc } { provide { nearby_apple.Calls } { echo_answered(h, now, active, abandon) } }
+fn echo_answered(h: u64, now: u64, active: bool, abandon: bool) -> Option<Heard> needs { nearby_apple.Calls, std.Unsafe, std.os.Libc } {
+    provide { nearby_apple.Sd.Live, nearby_apple.System } {
+        let said = if abandon { Option<Heard>.Some(.Nothing) } else {
+            std.hot.try_with_box_mut<Echo, Option<Heard>>(h) { mut e => e.turn(now, active) } ?? .Some(.Nothing)
+        }
+        if said.is_some() { if std.hot.try_box_into_inner<Echo>(h) is .Some(had) { let e = had; e.stop() } }
+        said
+    }
+}
+
+pub fn echo_seconds() -> u64 needs { std.sys.Clock } { (std.sys.Clock.wall().ns / 1000000000).to_u64() }
+pub fn echo_name() -> str needs { std.sys.Clock } { "check-${std.sys.Clock.wall().ns}" }

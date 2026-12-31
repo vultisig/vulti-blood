@@ -106,7 +106,7 @@ photos: one alone skips the form~app/screens/pictures.blood~s/if !s.items.many \
 codes: the locked store has no half~app/core/quick.blood~s/    let b = made(halves.view_of()\[1..\], /    let b = made(w.entries, /~two devices, both locked
 codes: a whole code goes out~app/core/pieces.blood~s/if t.piece == 0 || now >= at + KEEP_FOR/if now >= at + KEEP_FOR/~a half's message
 codes: a half is taken for whole~app/core/pieces.blood~s/ || piece < 1 || piece > 255/ || piece > 255/~a half's message
-codes: a half is sent for ever~app/core/pieces.blood~s/    for x in m.sent { if now < x.at + KEEP_FOR { all.push/    for x in m.sent { if true { all.push/~a half is sent again
+codes: a half is sent for ever~app/core/pieces.blood~s/^fn Sent.on(x: Sent, now: u64) -> bool { .*/fn Sent.on(x: Sent, now: u64) -> bool { true }/~a half is sent again
 codes: one device's word ends it for all~app/core/pieces.blood~s/if d == 0 || p.any_ack { p.waiting = \[\] }/if true { p.waiting = [] }/~a half is sent again
 codes: another ask for each time it comes~app/core/pieces.blood~s/{ m.send(from, ack(id, w.me)) }; return .None }/{ m.send(from, ack(id, w.me)) } }/~a half's message
 codes: the code goes to every device~app/core/pieces.blood~s/for x in go { m.send(x.0, /for x in go { m.send(0, /~Show code there
@@ -114,7 +114,11 @@ codes: a second answer counts~app/core/pieces.blood~s/        if b.value.is_some
 codes: any CVV is taken~app/core/pieces.blood~s/ || v.char_count() > MOST_FIXED//~a card's CVV
 codes: a Deny undoes a code~app/core/pieces.blood~s/        if w.came.is_some() { return .None }//~a field that waits
 codes: all of a site's halves go at once~app/core/pieces.blood~s/ || (!picked \&\& h.host != host)//~a field that waits
-codes: shown here alone~app/screens/split_codes.blood~s/    if !share { s.items.split.show_there.*//~two devices, both locked
+codes: shown here alone~app/screens/split_codes.blood~s/^    s.items.split.show_there.*//~two devices, both locked
+codes: Share fills nothing there~app/screens/split_codes.blood~s/    let gave = s.items.asked.back \&\& .*/    let gave = false/~an ask for a login
+codes: a second tap closes the code~app/screens/split_codes.blood~s/fn CodeAsk.stays(a: CodeAsk, now: u64) -> bool { .*/fn CodeAsk.stays(a: CodeAsk, now: u64) -> bool { false }/~a second tap where Share
+codes: a new half takes the shown code away~app/screens/split_codes.blood~s/    if s.items.asked.code.is_some() {$/    if false {/~a second tap where Share
+codes: Done after Share takes it back~app/screens/split_codes.blood~s/    if gave { s.items.asked.back = false }//~an ask for a login
 codes: a joined code outlives a Lock~app/groups/items.blood~s/^    asked.forget()$//~one open, one locked
 codes: an old half is good for ever~app/screens/split_codes.blood~s/if s.now >= p.at + app.pieces.KEEP_FOR {/if false {/~an ask for a login
 codes: closing says nothing~app/screens/split_codes.blood~s/    if s.items.asked.back { s.items.split.deny(id, s.now) }//~an ask for a login
@@ -263,3 +267,6 @@ co-signers: a lock reads the roster~app/screens/d_cosign.blood~s/^        if std
 watch: one that left is forgotten where the roster cannot be read~app/core/watch_host.blood~s/^        if read is .Err(_) { wait.push(g.clone()); continue }$/        if read is .Err(_) { continue }/~a watch that has left, and
 readable: the greys of the released app~app/screens/look.blood~s/dim: rgb(0x514D4E)/dim: rgb(0x7C7778)/~no grey is under 4.5 on any ground
 readable: ten points again~app/screens/look.blood~/^pub const SMALL/s/12\.0/10.0/~no grey is under 4.5 on any ground
+codes: an answered ask goes out again~app/core/pieces.blood~s/        m.over(id)$//~three devices: an answered ask
+codes: one that answered is asked again~app/core/pieces.blood~s/ \&\& (to == 0 || x.any_ack || x.waiting.contains(to))//~until each other device has shown it
+codes: an ask that another device answered stays up~app/screens/split_codes.blood~s/^    ask_over(mut s, .*//~a second tap where Share

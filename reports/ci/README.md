@@ -22,11 +22,17 @@ The app's slow part whole was 53 minutes here before the split (30 Dec, compiler
 about four hours one after another. The counts are those of the unsplit runs: core 348, slow tests 18, walk 520, steps 114, harnesses
 285 and 8.
 
+## The fast gate before a push (`blood/ui_app/push.sh`), on the machine of the gate's owner
+
+Its last three landings, by the owner's note of start and end (session A, 31 Dec, not measured by this report): 17 minutes (07:59 to
+08:16), about 18 (08:27 to 08:45), 10 (08:46 to 08:56, stores warm). On 30 Dec it said 16 to 20. The goal was under 30. What made
+the difference between them is not known: the log has no times of the steps.
+
 ## What it does not say
 
 - `fast` depends on how fast GitHub's machine is. In run 52920561054 four of 902 tests ran out of their time on a slow one; no answer was
-  wrong. Since then the devices run before the tests. `key_pictures`, "an export with a picture by three devices", still took 42 and
-  47 of its 60 seconds in two green runs. No limit was raised and nothing is tried twice: it can go red again.
+  wrong. Since then the devices run before the tests, and since the seventh landing (`666d275e`) those tests have 120 seconds instead of
+  30 or 60: the limit stops a test that hangs and judges no speed. Nothing is tried twice.
 - `harness-nonce-residue` has no `cargo test`: "green" there says only that it compiles. So 23 of the 24 test something.
   `harness-ct` is not run at all (one port at a time, wants valgrind).
 - The 24 ignored in the core: 9 want the Mac's libm, the rest are slow or measuring tests of the reference; none is Blood's failing.
@@ -48,3 +54,10 @@ table is about the faults after that, in the module's own code. The places no te
 where a value is zero with a chance of about 2^-256 (verifying a zero is tested); a bit in frost and in sync where the change gives the
 same result; a line of mldsa that belongs to ML-DSA-44 and is not compiled for ML-DSA-65. That is my reading of the code, not a proof.
 One fault in each says that a harness can fail, not that it would catch every fault.
+
+## The relay of the part `asks`
+
+`checks/net/iroh/app/gate.sh` runs iroh-relay 1.7.0, the project's own program for Linux x86-64, fetched from
+https://github.com/n0-computer/iroh/releases/download/v1.7.0/iroh-relay-v1.7.0-x86_64-unknown-linux-musl.tar.gz and held before it runs by the
+SHA-256 of that file, 5bae9cb4a5cc08a727d2dc8cb1572908daf1311db60daff863b60cb021f53704 (of the file as we got it on 2026-12-31; the project gives no
+sum beside it). It is for this test alone: nothing of it is in what the apps ship (decision 59).

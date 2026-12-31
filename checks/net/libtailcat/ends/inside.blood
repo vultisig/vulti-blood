@@ -1,0 +1,6 @@
+// For ../ends alone: what is private in blood/net/libtailcat/interfaces.blood.
+namespace libtailcat
+
+pub fn ends_by_c() -> Vec<u8> needs { AddressesC, std.Unsafe } { by_c() }
+pub fn ends_by_table(b: [u8]) -> Vec<u8> { chosen(from_table(b)) }
+pub fn ends_by_proc(text: str) -> Vec<u8> { chosen(from_proc(text)) }

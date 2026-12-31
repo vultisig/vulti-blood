@@ -189,7 +189,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
                         v.col("nothing", ui.Box { min_h: room, align: .Center, justify: .Center, gap: 8.0, pad: ui.Insets { left: 12.0, top: 16.0, right: 12.0, bottom: 92.0 } }) { mut v =>
                             app.look.say(mut v, "t", s.t("Nothing here yet"), app.look.BODY, ui.FACE_REGULAR, c.dim)
                             if !s.finding && s.open.there() && !s.open.stored.decoy && s.path.is_empty() && s.fields[SEARCH].value.is_empty() {
-                                app.look.button(mut v, "importempty", s.t("Import from another app"), .Word, true, c, .Sharing { msg: .PickImport }, "square.and.arrow.down")
+                                app.look.button(mut v, "importempty", s.t("Import from another app"), .Word, true, c, .System { msg: .Help { topic: .Importing } }, "square.and.arrow.down")
                             }
                         }
                     }
