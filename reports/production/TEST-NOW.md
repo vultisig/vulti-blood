@@ -35,9 +35,9 @@ Status at 31 December 06:40 UTC: every platform is there but Linux, which is awa
 
 ## Per platform: install, try, known not to work
 
-**Known on every platform built from this tree** (shared app code; found by the Linux session, said for Windows by the
+**Known on every platform with the app's own screens built from this tree** (shared app code; found by the Linux session, said for Windows by the
 Windows session): taking another person's share by scanning its code ends in "Connection lost" at once. The mend
-is in the train from b0f3a4311 on, so what the Mac agents build has it; the Windows, Android and Wear packages named below are of the tree before and do not. The line goes when they are rebuilt.
+is in the train from b0f3a4311 on, so what the Mac agents build has it; the Windows and Android packages named below are of the tree before and do not. (The Wear watch app has no such screen and none of that code.) The line goes when they are rebuilt.
 
 **The installed `org.vulti.blood` (26.45, build 4420) may be installed over or removed** on the Mac, the iPhone, the
 Apple Watch and the Pixel: the owner, asked whether its vaults are test vaults that may be replaced or lost, said
