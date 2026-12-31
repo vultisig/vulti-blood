@@ -559,6 +559,9 @@ vanished folder: a new device counts as one~app/core/device.blood~s/is_folder(ba
 the vault's file unread: a start a moment later counts~app/core/stored.blood~s/ >= UNREAD_APART$/ >= 0/~a start says again only
 the vault's file unread: a clock set back never lets it~app/core/stored.blood~s/(if now > first { now - first } else { first - now })/(if now > first { now - first } else { 0 })/~a start says again only
 the vault's file unread: the page for an app made anew by itself~app/own_keys.blood~s/ \&\& s\.main_apart//~the vault's file cannot be read
+aside: what went is not put back~app/core/places.blood~s/^    for i in 0\.\.went\.len() { .*$//~the old files go aside
+aside: it goes on after one that did not go~app/core/places.blood~s/if !all || absent("${r\.0}\/$n") { continue }/if absent("${r.0}\/$n") { continue }; all = true/~the old files go aside
+aside: an empty folder stays~app/core/places.blood~s/^    for r in from { if !r\.0\.is_empty() { let _ = try std\.sys\.Fs\.remove(.*$//~the old files go aside
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"
