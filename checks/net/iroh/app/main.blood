@@ -81,6 +81,17 @@ fn one(b: u64, w: [str]) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     if w[1] == "stopper" { return "${iroh_app.stopper(b)}" }
     if w[1] == "cancel" { iroh_app.cancel(b, n) }
     if w[1] == "known" { iroh_app.known(b, n, w[3..]) }
+    if w[1] == "state" {
+        let .Some(s) = iroh_app.state(b, n) else { return "none" }
+        return "${if s.direct { "direct" } else if s.relay { "relay" } else { "-" }} ${s.rtt_us} ${s.least_rtt_us} ${s.rate} ${s.waiting} ${s.sent} ${s.lost} ${s.heard_ms} ${s.serial} ${s.acked}"
+    }
+    if w[1] == "watch" { return watched(b, num(w[2])) }
+    if w[1] == "also" { iroh_app.also_at(b, n, w[3..]) }
+    if w[1] == "times" {
+        let text = ""
+        for x in iroh_app.times(b, n) { text.push("${x.relay},${x.took_ns / 1000},${(std.sys.Clock.now() - x.at) / 1_000_000} ") }
+        return text
+    }
     if w[1] == "changed" { iroh_app.changed(b, n) }
     if w[1] == "finish" { iroh_app.finish(b, n) }
     if w[1] == "direct" { return "${iroh_app.is_direct(b, n)}" }
@@ -118,6 +129,22 @@ fn one(b: u64, w: [str]) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock
         }
     }
     "done ${ms() - began}"
+}
+
+/// `watch MS`: when the bell rang, in ms from the start.
+fn watched(b: u64, limit: u64) -> str needs { std.sys.Poll, std.sys.Clock } {
+    let p = std.sys.Poll.open() catch { _ => return "no poller" }
+    let w = p.waker(std.sys.WAKE_TOKEN) catch { _ => { std.sys.Poll.close(mut p) ?? (); return "no waker" } }
+    let began = ms()
+    iroh_app.watch(b, move w)
+    let text = ""
+    while ms() < began + limit {
+        let ready: Vec<std.sys.PollEvent> = []
+        let _ = try std.sys.Poll.wait(mut p, mut ready, .Some((began + limit - ms()) * 1_000_000))
+        if !ready.is_empty() { text.push("${ms() - began} ") }
+    }
+    std.sys.Poll.close(mut p) ?? ()
+    text
 }
 
 fn next_line(mut b: std.bytes.Bytes) -> Option<str> needs { std.sys.Stdio } {

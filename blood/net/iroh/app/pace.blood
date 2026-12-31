@@ -10,7 +10,7 @@ const RATE_NS: u64 = 100_000_000
 struct Pace {
     /// None before the app has it.
     id: Option<iroh_node.Ticket> = .None
-    state: State = State {}
+    state: road.second.Way = road.second.Way {}
     heard: u64 = 0
     /// Where the rate is counted from; 0: from nowhere, for nothing was waiting.
     since: u64 = 0
@@ -21,7 +21,7 @@ struct Pace {
 fn Pace.look(mut p: Pace, c: bquic.Connection, t: u64) -> (bool, bool) {
     let was = p.state
     let now = c.progress()
-    let s = State { serial: was.serial, rate: was.rate, sent: now.sent, lost: now.lost, waiting: now.waiting, acked: std.num.max<u64>(was.acked, now.acked) }
+    let s = road.second.Way { serial: was.serial, rate: was.rate, sent: now.sent, lost: now.lost, waiting: now.waiting, acked: std.num.max<u64>(was.acked, now.acked) }
     for w in c.way_stats() {
         if !w.is_used { continue }
         s.relay = is_made_up(w.address)

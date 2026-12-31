@@ -66,6 +66,8 @@ linear struct Ping {
     cover: Vec<secure.Channel>
     asked: bool
     begun: bool
+    /// When the question went out, all that is before it being done.
+    asked_at: u64
     wire: std.bytes.Bytes
     reply: iroh_relay.PingReply
 }
@@ -121,6 +123,8 @@ linear struct Engine {
     home: iroh_relay.Home
     choose_at: u64 = 0
     choosing: bool = false
+    /// Where it stays reachable too (`also_at`).
+    also: Vec<str> = []
     pings: Vec<Ping>
     roots: Vec<(std.sync.Shared<tls.TrustStore>, u64)>
     endpoint: bquic.Endpoint
@@ -226,7 +230,7 @@ fn Engine.turn(mut e: Engine, owner: iroh_stream.EndpointOwner) -> bool needs { 
             .Idle => break,
             .Refresh { network, retired } => {
                 if network { e.look_again() }
-                if retired { e.sweep() }
+                if retired { e.sweep(); e.stay_at() }
             },
             .Dial { id, peer } => e.dial(id, peer),
         }
@@ -306,12 +310,25 @@ fn Engine.is_wanted(e: Engine, i: u64) -> bool {
     false
 }
 
+/// Whether we stay at this relay though nothing uses it.
+fn Engine.stays(e: Engine, i: u64) -> bool { e.relays[i].home || (!e.also.is_empty() && e.also.contains(e.relays[i].url.text())) }
+
+/// Goes to the relays that `also_at` names, if that is new.
+fn Engine.stay_at(mut e: Engine) needs { std.sys.Clock, std.sys.Random } {
+    let all = e.told.with_mutex({ mut t => t.also.clone() })
+    if all == e.also { return }
+    let t = now().ns
+    for i in 0..e.relays.len_linear() { if e.stays(i) { e.relays[i].used = t } }
+    e.also = all
+    for r in e.also.clone() { if (try iroh_relay.RelayUrl.parse(r)) is .Ok(url) { let _ = e.relay_for(url) } }
+}
+
 /// Does what is due with each relay.
 fn Engine.tend(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     let i = 0u64
     while i < e.relays.len_linear() {
         let t = now()
-        if !e.relays[i].home && t.ns > e.relays[i].used + IDLE_NS {
+        if !e.stays(i) && t.ns > e.relays[i].used + IDLE_NS {
             e.lose(i)
             let old = e.relays.swap_remove(i) ?? break
             close_relay(move old)
@@ -587,7 +604,7 @@ fn Engine.choose(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
             let .Ok(url) = (try iroh_relay.RelayUrl.parse(base)) else { continue }
             let mark = e.mark()
             let begun = e.desk.connect(mark, url.name(), url.port())
-            e.pings.push_linear(Ping { probe, url, mark, fd: Vec.new_linear<std.os.Fd>(), cover: Vec.new_linear<secure.Channel>(), asked: false, begun: false, wire: std.bytes.Bytes.new(), reply: iroh_relay.PingReply.new() })
+            e.pings.push_linear(Ping { probe, url, mark, fd: Vec.new_linear<std.os.Fd>(), cover: Vec.new_linear<secure.Channel>(), asked: false, begun: false, asked_at: 0, wire: std.bytes.Bytes.new(), reply: iroh_relay.PingReply.new() })
             if !begun { let last = e.pings.len_linear() - 1; e.end_ping(last, .Failed) }
         }
     }
@@ -651,6 +668,7 @@ fn Engine.pump_ping(mut e: Engine, i: u64) needs { std.sys.Net, std.sys.Poll, st
     }
     if !e.pings[i].begun && (e.pings[i].cover.is_empty_linear() || e.pings[i].cover[0].ready()) {
         e.pings[i].begun = true
+        e.pings[i].asked_at = now().ns
         let .Some(ask) = e.pings[i].url.ping_request() else { e.end_ping(i, .Failed); return }
         let words = std.bytes.of_str(ask)
         if e.pings[i].cover.is_empty_linear() { e.pings[i].wire.push_bytes(words.view_of()) } else {
@@ -664,7 +682,15 @@ fn Engine.pump_ping(mut e: Engine, i: u64) needs { std.sys.Net, std.sys.Poll, st
 }
 
 fn Engine.end_ping(mut e: Engine, i: u64, result: iroh_relay.ProbeResult) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
-    let _ = e.home.answer(e.pings[i].probe, result, now())
+    let t = now()
+    let _ = e.home.answer(e.pings[i].probe, result, t)
+    let good = if result is .Http { status } { status >= 200 && status < 300 } else { false }
+    let relay = e.pings[i].url.text()
+    let since = e.pings[i].asked_at
+    e.told.with_mutex({ mut x =>
+        x.times.retain { m => m.relay != relay }
+        if good && since != 0 { x.times.push(RelayTime { relay, took_ns: t.ns.saturating_sub(since), at: t.ns }) }
+    })
     e.pings[i].mark = 0
     let fds = std.mem.replace(mut e.pings[i].fd, Vec.new_linear<std.os.Fd>())
     fds.drain_with { move f =>
@@ -1038,7 +1064,7 @@ fn Engine.wait(mut e: Engine, busy: bool) needs { std.sys.Poll, std.sys.Clock } 
     if e.choosing { if e.home.wake() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
     for i in 0..e.relays.len_linear() {
         until = std.num.min<u64>(until, e.relays[i].stay.next().ns)
-        if !e.relays[i].home { until = std.num.min<u64>(until, e.relays[i].used + IDLE_NS + 1) }
+        if !e.stays(i) { until = std.num.min<u64>(until, e.relays[i].used + IDLE_NS + 1) }
         if e.relays[i].ready { at_once = true }
     }
     if !e.air.is_empty_linear() {
