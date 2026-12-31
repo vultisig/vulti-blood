@@ -34,7 +34,7 @@ files: the question names no file~app/screens/entry.blood~s/ else if e.file is .
 files: what was read stays after Back~app/state.blood~s/{ leave_file(mut s); s.reveal/{ s.reveal/~files: added from the panel
 files: the folder is forgotten~app/screens/files.blood~s/ else if s.items.files { s.items.folder.clone() }//~files: added from the panel
 files: a refused save loses the file~app/screens/files.blood~s/if s.waits_for_file() { s.items.draft = move d } else { d.zeroize() }/d.zeroize()/~files: a full disk
-files: Export twice at once~app/screens/files.blood~s/here \&\& !s.items.busy/here/~files: Export writes
+files: Export twice at once~app/screens/files.blood~s/here \&\& live \&\& !s.items.busy/here \&\& live/~files: Export writes
 files: a refused Export stays busy~app/groups/items.blood~s/.NotOut { fault } => { s.items.busy = false; /.NotOut { fault } => { /~files: Export writes
 files: here when it is not~app/core/blobs.blood~s/is_id(id) \&\& app.device.Disk.names("blobs").contains(id)/is_id(id)/~files: one that is not on
 files: the preview is as tall as its text~app/screens/files.blood~s/app.b.PEEK_LINES + 1)/99)/~files: the page and the form
@@ -232,7 +232,7 @@ keys: Ctrl with L does not lock~app/screens/entry.blood~s/(108, .Lock), //~Ctrl 
 paste: a Mac has Paste~app/core/os.blood~s/^pub fn Os.desktop(o: Os) -> bool { .* }$/pub fn Os.desktop(o: Os) -> bool { true }/~Paste on the Scan page
 paste: a picture on the clipboard is not looked at~app/screens/desktop.blood~s/^        .Photo { bytes } => look_at(mut s, move bytes),$//~Paste on the Scan page
 photo: a code that is held up closes the camera~app/screens/camera.blood~s/^        .Nothing | .Shot => ()$/        .Nothing => ()\n        .Shot => eye_close(mut s)/~Take Photo:
-photo: a Mac takes one~app/screens/desktop.blood~s/ || !s.words.os.desktop() || / || /~Take Photo:
+photo: a Mac takes one~app/screens/desktop.blood~s/ || s.words.os == .Mac || / || /~Take Photo:
 rest: the rings of the locked home stand once they are steady~app/screens/motion.blood~s/{ .Each } else { .Steady }$/{ .Each } else { .None }/~the home moves with another program in front
 rest: the rings stand when the home is come back to~app/screens/motion.blood~/^fn App.shown_again/!{/s.orbit.left = SETTLE/d;}~screen motion: orbit
 home: the wide gaps in the smallest window~app/screens/way_in.blood~s/{ 550.0f32 } else { 715.0 }/{ 550.0f32 } else { 0.0 }/~a lost key is said over every screen
