@@ -1,0 +1,87 @@
+harness-mlkem on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-mlkem/build-blood.sh
+  (cd harness-mlkem && cargo test --release --locked -- --nocapture)
+  (cd blood/mlkem && blood test && blood test --release)
+  sh vectors/acvp/fetch.sh    # NIST usnistgov/ACVP-Server at 3adf0837732eab0f801b387692b2db2166687208; all 14 files "OK" against vectors/acvp/SHA256SUMS
+  (cd harness-mlkem && cargo test --release --locked --test acvp -- --ignored --nocapture)
+  (cd harness-mlkem && MLKEM_N=1000000 cargo test --release --locked --test differential -- --nocapture)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  14c261563639a8f6 157200 target/m-mlkem/blood/libvb_mlkem.dylib
+  94a9cf753cc0fdda 913118 target/m-mlkem/blood/static/libvb_mlkem.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/acvp.rs: test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out
+  tests/differential.rs: test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (7 more binaries with 0 tests: ok)
+counts printed:
+  decapsulation_key_check_agrees: iterations=10000 comparisons=36000 mismatches=0
+  malformed_encapsulation_keys_are_refused_by_both: iterations=100000 comparisons=437500 mismatches=0
+  damaged_ciphertexts_give_the_same_rejection_secret: iterations=100000 comparisons=400000 mismatches=0
+  unchecked_decapsulation_agrees_on_arbitrary_keys: iterations=10000 comparisons=20000 mismatches=0
+  random_seeds_agree: iterations=100000 comparisons=962500 mismatches=0
+
+extra run MLKEM_N=1000000:
+  tests/differential.rs: test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  damaged_ciphertexts_give_the_same_rejection_secret: iterations=1000000 comparisons=4000000 mismatches=0
+  decapsulation_key_check_agrees: iterations=100000 comparisons=360000 mismatches=0
+  malformed_encapsulation_keys_are_refused_by_both: iterations=1000000 comparisons=4375000 mismatches=0
+  random_seeds_agree: iterations=1000000 comparisons=9625000 mismatches=0
+  unchecked_decapsulation_agrees_on_arbitrary_keys: iterations=100000 comparisons=200000 mismatches=0
+
+extra run acvp:
+  tests/acvp.rs: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  ML-KEM-keyGen-FIPS203 tg  2 key generation: Blood: 25/25 cases, 50 comparisons
+  ML-KEM-keyGen-FIPS203 tg  2 key generation: libcrux: 25/25 cases, 50 comparisons
+  ML-KEM-keyGen-FIPS203 tg  2 key generation: libcrux portable: 25/25 cases, 50 comparisons
+  ML-KEM-encapDecap-FIPS203 tg  2 encapsulation: Blood: 25/25 cases, 50 comparisons
+  ML-KEM-encapDecap-FIPS203 tg  2 encapsulation: libcrux: 25/25 cases, 50 comparisons
+  ML-KEM-encapDecap-FIPS203 tg  2 encapsulation: libcrux portable: 25/25 cases, 50 comparisons
+  ML-KEM-encapDecap-FIPS203 tg  5 decapsulation: Blood: 10/10 cases, 20 comparisons
+  ML-KEM-encapDecap-FIPS203 tg  5 decapsulation: libcrux: 10/10 cases, 10 comparisons
+  ML-KEM-encapDecap-FIPS203 tg  5 decapsulation: libcrux portable: 10/10 cases, 10 comparisons
+  ML-KEM-encapDecap-FIPS203 tg  9 decapsulationKeyCheck: Blood: 10/10 cases, 10 comparisons
+  ML-KEM-encapDecap-FIPS203 tg  9 decapsulationKeyCheck: libcrux: 10/10 cases, 10 comparisons
+  ML-KEM-encapDecap-FIPS203 tg 10 encapsulationKeyCheck: Blood: 10/10 cases, 10 comparisons
+  ML-KEM-encapDecap-FIPS203 tg 10 encapsulationKeyCheck: libcrux: 10/10 cases, 10 comparisons
+  ML-KEM-encapDecap-FIPS203 tg 10 encapsulationKeyCheck: libcrux portable: 10/10 cases, 10 comparisons
+  ML-KEM-encapDecap-FIPS203-tr1 tg  3 decapsulation, key from its seed: Blood: 15/15 cases, 30 comparisons
+  ML-KEM-encapDecap-FIPS203-tr1 tg  3 decapsulation, key from its seed: libcrux: 15/15 cases, 15 comparisons
+  ML-KEM-encapDecap-FIPS203-tr1 tg  3 decapsulation, key from its seed: libcrux portable: 15/15 cases, 15 comparisons
+  ML-KEM-encapDecap-FIPS203-tr1 tg  4 decapsulation: Blood: 27/27 cases, 54 comparisons
+  ML-KEM-encapDecap-FIPS203-tr1 tg  4 decapsulation: libcrux: 27/27 cases, 27 comparisons
+  ML-KEM-encapDecap-FIPS203-tr1 tg  4 decapsulation: libcrux portable: 27/27 cases, 27 comparisons
+  ML-KEM-encapDecap-FIPS203-tr1 tg  8 encapsulation: Blood: 25/25 cases, 50 comparisons
+  ML-KEM-encapDecap-FIPS203-tr1 tg  8 encapsulation: libcrux: 25/25 cases, 50 comparisons
+  ML-KEM-encapDecap-FIPS203-tr1 tg  8 encapsulation: libcrux portable: 25/25 cases, 50 comparisons
+  ML-KEM-encapDecap-FIPS203-tr1 tg 11 encapsulationKeyCheck: Blood: 10/10 cases, 10 comparisons
+  ML-KEM-encapDecap-FIPS203-tr1 tg 11 encapsulationKeyCheck: libcrux: 10/10 cases, 10 comparisons
+  ML-KEM-encapDecap-FIPS203-tr1 tg 11 encapsulationKeyCheck: libcrux portable: 10/10 cases, 10 comparisons
+  ML-KEM-encapDecap-FIPS203-tr1 tg 14 decapsulationKeyCheck: Blood: 10/10 cases, 10 comparisons
+  ML-KEM-encapDecap-FIPS203-tr1 tg 14 decapsulationKeyCheck: libcrux: 10/10 cases, 10 comparisons
+  TOTAL Blood: 167/167 cases, 294 comparisons
+  TOTAL libcrux: 167/167 cases, 242 comparisons
+  TOTAL libcrux portable: 147/147 cases, 222 comparisons
+  TOTAL not run: 0 cases
+
+Blood tests (blood/mlkem):
+  blood test:           ok listed=0 picked=19 executed=19 passed=19 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=19 executed=19 passed=19 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sums: default differential 36,000 + 437,500 + 400,000 + 20,000 + 962,500 = 1,856,000 comparisons, 0 mismatches.
+  MLKEM_N=1000000: 18,560,000 comparisons, 0 mismatches.
+  NIST ACVP ML-KEM-768: Blood 167 of 167 cases (294 comparisons), libcrux (AVX2) 167 of 167 (242),
+  libcrux portable 147 of 147 (222); not run: 0 cases.
+0.0.22 (reports/crypto/linux-and-acvp.md, mlkem.md): 1,856,000 / 0; 18,560,000 / 0; ACVP 167 of 167, 167 of 167,
+  147 of 147 with 294 / 242 / 222 comparisons; Blood tests 19 of 19 dev and release (mlkem.md, after its last
+  change; 16 of 16 in the older linux-and-acvp.md). Here: same in every figure.
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/mlkem/ (not in the repository)

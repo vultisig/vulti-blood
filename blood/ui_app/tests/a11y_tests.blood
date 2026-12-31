@@ -39,6 +39,8 @@ pub fn full(more: u64) -> app.App needs { std.tasks.Tasks, app.device.Disk, app.
     s.now = T0 + 100
     let f = app.stored.find(NAME)?
     s.alone = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+    // With a code, as the released app makes one: its backup is not asked for first.
+    s.alone.with_code = true
     app.commit(mut s)?
     let all: Vec<vault.entry.Entry> = []
     let one = app.core_tests.login("amber.example", "ada@mail.example", PASS, "first note", T0 + 1)?
@@ -99,15 +101,15 @@ pub fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, ap
         "scanning" => { closed(mut w); w.s.screen = .Scanning }
         "Open with your key" => { closed(mut w); w.s.screen = .KeyOpen }
         "a passphrase" | "a passphrase, typed" => {
-            closed(mut w); w.s.screen = .EmergencyForm; w.s.step = .Code
+            closed(mut w); w.s.screen = .EmergencyForm; w.s.step = .Setup
             if name != "a passphrase" { return "${w.type_into("Passphrase", "test phrase nine lamps")}${w.type_into("Repeat passphrase", "test phrase")}" }
         }
-        "the QR code" => { closed(mut w); w.s.code = "VULTI1:test"; w.s.step = .Code; w.s.screen = .EmergencyKey }
+        "the QR code" => { closed(mut w); w.s.code = "VULTI1:test"; w.s.step = .Setup; w.s.screen = .EmergencyKey }
         "a picture to choose" => { closed(mut w); w.s.step = .Picture; w.s.screen = .EmergencyPicture }
         "the picture key" => { closed(mut w); w.s.step = .Picture; w.s.alone.picture = app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_decoy(mut out)) catch { _ => 0 }; w.s.picture = (try { .Some(app.keys.gallery(0, 280)?) } catch { _ => .None }); w.s.screen = .EmergencyPicture }
-        "check the QR code" => { closed(mut w); w.s.step = .CheckCode; w.s.screen = .CheckKey { code: false } }
-        "the check's camera" => { closed(mut w); w.s.step = .CheckCode; w.s.screen = .CheckScan }
-        "check the QR code's passphrase" => { closed(mut w); w.s.step = .CheckCode; w.s.screen = .CheckKey { code: true } }
+        "check the QR code" => { closed(mut w); w.s.step = .Setup; w.s.screen = .CheckKey { code: false } }
+        "the check's camera" => { closed(mut w); w.s.step = .Setup; w.s.screen = .CheckScan }
+        "check the QR code's passphrase" => { closed(mut w); w.s.step = .Setup; w.s.screen = .CheckKey { code: true } }
         "Emergency key" => { closed(mut w); w.s.screen = .EmergencyOpen { code: true } }
         "a second device" => w.s.screen = .SecondDevice
         "a backup to keep" => w.s.screen = .KeepBackup

@@ -1169,7 +1169,7 @@ async function awaitOwnCode(tab, ask) {
       // whenever it is opened, whatever the app says of the ask by then.
       const until = Date.now() + (reply.remaining > 0 ? reply.remaining : 30) * 1000;
       await chrome.storage.session.set({ [askKey(tab.id)]: { ...ask, filled: true, filledCode: filled,
-        given: { code: String(reply.code), until, ...(typeof reply.next === "string" && reply.next ? { next: reply.next } : {}) } } });
+        given: { code: String(reply.code), until, ...(typeof reply.next === "string" && reply.next ? { next: reply.next, period: reply.period > 0 ? reply.period : 30 } : {}) } } });
       return;
     }
     if (reply.state !== "asking") return;
@@ -1412,7 +1412,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       // Run out, and the app gave the code after it: that one, for what is left of it.
       const period = credential.totp.period > 0 ? credential.totp.period : 30;
       if (typeof credential.totp.next === "string" && left > 3 - period) {
-        return fill(tab, mine.host, { ...credential, totp: { code: credential.totp.next, remaining: left + period } });
+        return fill(tab, mine.host, { ...credential, totp: { code: credential.totp.next, remaining: left + period, period } });
       }
       // Run out while the user picked: not put in the page; the popup says so.
       const result = await fill(tab, mine.host, { ...credential, totp: null });
@@ -1433,9 +1433,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       // The code the worker already took and filled: shown while it lasts, then nothing more of this ask.
       if (ask.own && ask.given) {
         const left = Math.ceil((ask.given.until - Date.now()) / 1000);
-        if (left > 0) return { ok: true, state: "given", code: ask.given.code, remaining: left, ...(ask.given.next ? { next: ask.given.next } : {}),
+        if (left > 0) return { ok: true, state: "given", code: ask.given.code, remaining: left, ...(ask.given.next ? { next: ask.given.next, period: ask.given.period } : {}),
           username: ask.username, own: true, filledCode: ask.filledCode === true };
-        if (ask.given.next && left > -27) return { ok: true, state: "given", code: ask.given.next, remaining: left + 30, username: ask.username, own: true, filledCode: ask.filledCode === true };
+        if (ask.given.next && left > 3 - ask.given.period) return { ok: true, state: "given", code: ask.given.next, remaining: left + ask.given.period, period: ask.given.period, username: ask.username, own: true, filledCode: ask.filledCode === true };
         await chrome.storage.session.remove(askKey(tab.id));
         return { ok: true, state: "none" };
       }

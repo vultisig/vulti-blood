@@ -121,7 +121,8 @@ pub fn aside(from: [(str, Vec<str>)], to: str) -> Option<str> needs { std.sys.Fs
 fn aside_two(own: str, group: str, to: str) -> Option<str> needs { std.sys.Fs } {
     let shared = COPIED.to_vec()
     for n in IN_GROUP { shared.push(n.clone()) }
-    for n in ["front", ACTIVE, "second-vault", "homes", MOVED] { shared.push(n.clone()) }
+    // What came since that list was made: 26.9's two, and the note of a vault with no code (decision 81).
+    for n in ["locked-bots.bin", "locked-grants.json", "alone.bin", "front", ACTIVE, "second-vault", "homes", MOVED] { shared.push(n.clone()) }
     // In a build without a group all is at the root.
     let mine: Vec<str> = if group.is_empty() { shared.clone() } else { [] }
     for n in ALL { mine.push(n.clone()) }
@@ -129,8 +130,7 @@ fn aside_two(own: str, group: str, to: str) -> Option<str> needs { std.sys.Fs } 
     aside([(group.clone(), shared), (own.clone(), mine)], to)
 }
 
-/// What builds of ours call their folder, and what some had in it.
-const OURS: [str; 3] = ["Vulti Blood", "Vulti Blood Screens", "Vulti Blood Lab"]
+/// What some builds of ours had in their folder. What they call it: `app.build_kind.folders`.
 const UNDER: [str; 3] = ["", "/enclave", "/test"]
 
 /// A build that calls its folder by another name than the one before it finds nothing in its own. An iPhone's folders are this app's alone; on a Mac those beside
@@ -143,7 +143,7 @@ pub fn strays_in(own: str) -> Vec<str> needs { std.sys.Fs } {
 /// Those of our own names under `up` with a vault's slots and no note that it was deleted; but for `own`.
 pub fn strays_beside(up: str, own: str) -> Vec<str> needs { std.sys.Fs } {
     let out: Vec<str> = []
-    for n in OURS { for m in UNDER { if "$up/$n$m" != own && holds("$up/$n$m") { out.push("$n$m") } } }
+    for n in app.build_kind.folders() { for m in UNDER { if "$up/$n$m" != own && holds("$up/$n$m") { out.push("$n$m") } } }
     out
 }
 fn holds(at: str) -> bool needs { std.sys.Fs } {
@@ -180,11 +180,11 @@ fn place(own: str, group: str, name: str) -> Option<(str, str)> {
 }
 
 /// Beside the slots: what tells by its time whether an unlock was the vault's or its decoy's, or that something was written while locked.
-pub const BESIDE: [str; 16] = ["main/help-done.json", "ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "main/activity.bin", "main/uses.bin", "main/main.log", "main/inbox.log", "main/activity-peers.json", "main/news.json", "main/relay.json", "main/roster.json", "main/done.json"]
+pub const BESIDE: [str; 17] = ["main/help-done.json", "ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "main/activity.bin", "main/uses.bin", "main/main.log", "main/inbox.log", "main/activity-peers.json", "main/news.json", "main/relay.json", "main/roster.json", "main/done.json", "main/alone.bin"]
 /// Of these, what a session of the main vault writes and no other session does. Each round over the slots writes them again: the numbers that a disk gives
 /// its files count up, and would say which files the last session wrote. The first go among the slots; the others after them and in this
 /// order, as the main vault's session writes them once it is saved: the SSH agent's, then the stores of Get.
-pub const AMONG: [str; 4] = ["main/main.log", "main/roster.json", "main/activity.bin", "main/done.json"]
+pub const AMONG: [str; 5] = ["main/main.log", "main/roster.json", "main/activity.bin", "main/done.json", "main/alone.bin"]
 pub const AFTER: [str; 6] = ["ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin"]
 
 /// The same bytes as they are there: nothing is written, or the file would be newer than what no other session writes.

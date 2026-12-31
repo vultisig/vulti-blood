@@ -91,7 +91,31 @@ each path has a store of its own with the path in its name, and no row here coun
 
 The one red test is main's own, in the unchanged script too: "a save that hangs at any of its files, and Lock over it" takes 27.4 s of
 its 30 s limit when it passes and runs out of time when four other compiles run beside the tests. Session A splits it into three.
-The "after" rows are of the first design, whose stores a workspace at another path could meet; they are measured again with the mended one.
+The two "after" rows above are of the first design, whose stores a workspace at another path could meet.
+
+**The mend as it is on `vulti-wip/speed-of-work` (`4fd118a3`)**: a store for each workspace path (`blood/ui_app/db.sh`), and in `push.sh` the
+Mac's part, AutoFill's library, the next compiler and the walks end before the fast tests begin:
+
+| | Wall s | CPU s | Fast tests |
+|---|--:|--:|---|
+| after, stores empty (objects cached) | 847 | 2,588 | 787 of 787 |
+| after, the same sources again | **447** | 1,584 | 787 of 787 |
+
+**Warm equal to cold**, each case through `checks/ci/fast.sh` (text checks, build, 787 fast tests, two and three devices, onlooker), the workspace
+made anew each time; cold is no store and an empty cache:
+
+| Planted | Warm | Cold |
+|---|---|---|
+| nothing, twice | green, program `9f22612a…` | the same |
+| a changed source (`state.blood`: DELETE in any case) | red on "settings: Delete vault only when DELETE is typed", `dc8e1c87…` | the same test, the same bytes |
+| a changed toolkit pin (the commit before) | 777 passed, 10 refused, exit 1, `47aa7f08…` | the same |
+| a deleted test file (3 tests) | 784 listed; its tests by name: refused | refused |
+| a deleted source file | the build refuses | the build refuses |
+
+The two deletions were run at `blood` itself: through `fast.sh` a text check stops both in half a second. Not shown: `slow.sh` whole after its
+change (its release build no longer runs on one core; its test program still compiles on one); the Mac's IR takes no store (its folder stays
+empty), so that part costs what it did; nothing ran on a Mac. Stores: the app's is 3 GB after two runs and 4.3 GB after seven; over 8 GB one
+begins again, and one that nothing used for 7 days goes.
 
 ## The fast tests, closer (0.0.25)
 
@@ -104,6 +128,64 @@ The "after" rows are of the first design, whose stores a workspace at another pa
 
 The profile: three groups of tests; what the compiler does before they run is 17 s, 10 s and 0.4 s. The other 330 s are the 771 tests
 themselves, linked and run six at a time. No verdict is reused ("test verdict cache disabled for app: native link inputs could not be proved").
+
+## The Rust side: the root workspace from a clean checkout (30 Dec, the same machine, Blood 0.0.22 as pinned)
+
+Each alone, clean `target/`. Before: main. After: branch `vulti-wip/speed-of-work` at `86f3eab3` (not on main yet).
+
+| | before | after |
+|---|---|---|
+| `scripts/build-blood.sh`, no arguments | stops at `actlog`: undefined `va_host_psl_domain` | 62 s, 22 libraries, the crypto seam first |
+| `cargo test --no-run` | 506 s wall, 1,945 CPU-s | 373 s, 1,443 CPU-s |
+| `target/` | 24 GB | 9.4 GB compiled, 9.7 GB after the tests |
+| `cargo test --no-fail-fast` | stopped by hand, unfinished, at 3 h 56 min | 51 min (3,045 s, 6,401 CPU-s) |
+| tests | 306 reached: 267 ok, 22 ignored, 17 failed | 370: 346 ok, 23 ignored, 1 failed |
+
+- The change: `build-blood.sh` with no arguments builds the 22 modules the root's tests load, not every package
+  under `blood/`; `opt-level = 3` for `vb-picture`, `vb-picture_gallery`, `vb-picture_key`; `debug = "line-tables-only"`.
+  No test is changed; overflow checks and debug assertions stay on.
+- Why it was slow: the picture harnesses compile Vulti's reference into their own crate, where "dependencies at
+  opt-level 3" does not reach. Three test programs ran 1,912 s, 1,375 s and 1,105 s; a fourth
+  (`picture_key`'s `tests/vectors.rs`) was at 2 h 27 min when the run was stopped.
+- Why 24 GB: about 180 test programs of about 200 MB each; every one links `vulti-core` whole, with full debug info.
+- The same results: of the 306 tests the run before reached, 267 ok and 22 ignored are the same after, 1 fails the
+  same (`vb-picture_gallery` `the_copy_is_the_pinned_source`: "no Vulti clone beside this repository"), and 16
+  that failed with "Blood library not built" pass. None went from ok to anything else. 64 tests were never reached before.
+- A failing test's backtrace with line tables only still names function, file and line.
+- Whose the `actlog` link is: nobody's fault. `actlog`, `quick`, `sites`, `sync` and `vault` call a function of
+  their own harness (`va_`, `vq_`, `vs_`, `vy_`, `vv_host_psl_domain`), all outside the root workspace, and cannot
+  be linked alone; each has its harness's own `build-blood.sh`.
+- Still slow after: `picture_key` `tests/vectors.rs` 1,748 s (57% of the run), its `differential` 271 s,
+  `sjson` fuzz 187 s, `picture_key` `seam` 176 s, `picture_gallery` vectors 117 s.
+- Not run: the 25 harnesses outside the root; a Mac; a planted fault (nothing is remembered between runs here).
+
+### The one command, `scripts/check.sh` (branch at `779ab28b`, not on main yet)
+
+Against the bar "green from a clean checkout, under 30 minutes and 8 GB on 4 cores". Clean `target/`, no Vulti clone.
+
+| | `86f3eab3` | `779ab28b` |
+|---|---|---|
+| compile (`--no-run`; with the clone and the Blood libraries in the second column) | 62 + 373 s | 376 s |
+| tests | 3,045 s | 1,576 s |
+| verdict | 346 ok, 23 ignored, 1 failed | 347 ok, 24 ignored, 0 failed |
+| `target/` | 9.7 GB | 4.8 GB |
+
+- Green: yes. Size: yes. Time: about 32 minutes, two over the bar.
+- The clone of Vulti (public, not checked out): 4 s, 150 MB. Without it one reference test failed and two
+  (`vb-picture`, `vb-picture_key`) passed having checked nothing ("is not there: skipped").
+- No debug info for dependencies; line tables for the workspace's own crates.
+- `picture_key` `tests/vectors.rs`, timed case by case: of 1,062 lines, the ten of `hide` and `embed_checked`
+  are 87% of its 29 minutes (reference 771 s, Blood 780 s over all lines); `--release` takes as long (1,670 s
+  against 1,748 s). Those ten are now a test of their own, ignored in a plain `cargo test`, 1,362 s alone,
+  run by `scripts/check.sh --slow`. Every other line stays in the plain test (333 s with the test beside it).
+- The 370 tests of the run before: 346 ok and 23 ignored the same; the one failure passes with the clone.
+- Planted faults in the Blood library, the split test against them: the harness's own `mark-at-half`
+  (`embed.blood`): the plain test refuses it in 262 s (embed lines differ). `hide` begun a step stronger
+  (`mod.blood`): the plain vectors test passes, the slow one refuses it (`hide/Photo-900x600` differs).
+  **So a fault that only `hide` shows is seen by these vectors only with `--slow`**: until something runs
+  `--slow` daily, nothing does. Whether `tests/seam.rs` or `differential.rs` would also see it was not tried.
+- Slowest left in the plain run: `picture_key` vectors 333 s, differential 244 s, `sjson` fuzz 205 s,
+  `picture_key` seam 155 s, `picture_gallery` vectors 100 s, `merge` properties 99 s.
 
 ## Not measured yet (this file grows)
 

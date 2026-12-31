@@ -1,40 +1,75 @@
 # The Android app (2026-12-30)
 
 Branch `vulti-wip/android-production`; what is said here holds there, on main only once the gate has taken it. Toolkit: `vulti/ui-android-0.0.27` and
-`vulti/ui-android-0.0.25` of vultisig/blood. Run on Linux x86-64 and on an Android 14 emulator (x86-64, software keystore). **No phone was used.**
+`vulti/ui-android-0.0.25` of vultisig/blood. The second list and the walk hold at cb3dd28c3 of the branch, with toolkit `vulti/ui-0.0.27`. Run on Linux x86-64 and on an Android 14 emulator (x86-64, software keystore). **No phone was used.**
 
-## Mended, each with a test that was red before
+## Mended
+
+Each has a test. It was red before the mend, but for the crash and the screen reader, where the emulator showed the fault.
 
 | What | Shown by |
 |---|---|
 | The app ended itself after each AutoFill on Android 14 | `tests/once.sh`; emulator |
 | A screen reader found nothing | `tests/reader.sh` 4 of 4; emulator: names, roles and places of every control of Home, Open with your key and Emergency key; what a secret field holds is not in the tree, shown or not |
-| Under a chooser of Android's the open vault never locked | `tests/background.sh` 11 of 11: it locks once its idle time is over; leaving still locks at once |
+| Under a chooser of Android's the open vault never locked | `tests/background.sh` 12 of 12: it locks once its idle time is over; leaving still locks at once |
 | A page that comes by itself (the passphrase after a code was picked) had no keyboard: the toolkit lost the focus | toolkit tests of Android 84 of 84; emulator |
 | A passphrase field was taken for the search field (every platform) | `ring_tests.blood`; shared suite 785 of 785 (before the changes of the orbit and of Back) |
 | A secret field took a tap only on its line of text | `secret_target_tests.blood` |
 | A picture that Android could not read was unpacked by us on the thread that draws, up to 32 million points | `picture_refused_tests.blood`; a good one of 32 million points (101 KB) on the emulator: 317 MB at most, no crash |
 | A crash left Android's report with registers and memory | emulator: the app as given out 0 reports and 0 lines after SIGSEGV and SIGABRT; the debug build, to compare, 2 reports and 75 lines after SIGSEGV |
-| Four threads woke some 40 times a second each while the app was locked and out of sight | a small program on Linux: 500 wakings in 10 s before, 0 after; **not yet counted on the emulator** |
-| The orbit stood still where a frame takes 150 ms or more, and the app drew without end | `orbit_slow_tests.blood`; emulator: 54 frames and going before, 18 and then none after; it also turns when the app comes back to the front |
+| Four threads woke some 40 times a second each while the app was locked and out of sight | a small program on Linux: 500 wakings in 10 s before, 0 after; emulator: the four threads 40 a second before, 0 after, the app's processor time 8% before, 2.7% after |
+| The orbit stood still where a frame takes 150 ms or more, and the app drew without end | `orbit_slow_tests.blood`; emulator: 54 frames and going before, 18 and then none after; it also turns when the app comes back to the front, a quarter turn of the inner ring. The owner's Pixel showed no orbit in the build before this; not yet seen there with it |
 | Of every list and file page a screen reader was told the + alone | `tests/reader-app.sh`: all 85 screens against what a Mac's reader is told, 6 of 6 |
 | Android's Back did nothing in Get, and left the app from the pages of Home's vault picker | `get_back_tests.blood`, `tests/back.sh` 15 of 15 |
 | Check scripts had fallen behind the sources | they run |
+
+Later the same day:
+
+| What | Shown by |
+|---|---|
+| All images of the window shared 16 MiB, and three copies of it: the second large photo of an item "could not be opened" | toolkit: `vulkan_android_test` part `images`; app: `pictures_tests.blood` 8 of 8. Now 64 MiB at most, one copy; what is released is wiped; a phone keeps the photos beside the one that is looked at |
+| "Save image" of the released app was missing beside "Save to Files" | `images_tests.blood`; emulator: the code's image is in Pictures |
+| The page of the picture key began at the top, not in the middle | the same test; emulator |
+| Over a vault whose quick key is gone another one was made, and no name found the vault | `tests/keys.sh` 6 of 6 (a keystore made up on the JDK) |
+| An update that finds neither vault nor keys looked like a new phone | the app's own test (`own_keys_tests.blood`); emulator: an updated copy without a vault starts as before |
+| The search for other devices was asked ten times a second whether it had news | `tests/nearby.sh` on API 31 and 34; emulator: the road's thread woke 9.6 times a second at rest, now 0.11 |
+| With a code on the screen and no relay to ask, the road's thread came round every millisecond (every platform) | `checks/net/road/road.py`, part `idle`; emulator: 81.5 a second before, 0.21 after |
+| **A tap on Home's "Site, App or File" ended the app once a vault was there** | `tests/typing.sh`; emulator |
+| iroh was not in the Android app | it is, its key sealed as tailcat's (`tests/network.sh` 14 of 14); two Linux apps joined by it (below) |
 
 ## The packaging
 
 The release session's: `android.md` beside this. The manifest here has the released app's backup rules, right-to-left, own names for AutoFill, passkeys and the
 share sheet, no claim of `otpauth:` and no verified link (decision 73).
 
+The package for people was made once by `release/build.sh android` with the pinned tools: org.vulti.blood 26.46 (4421), unsigned, APK 13,870,917 bytes
+(SHA-256 `5dbfecd3…f699`), bundle 8,010,618 bytes (`88ee2b69…8c19`); the check looks for 52 needles and finds none. It is installed nowhere.
+
 ## Blood 0.0.27
 
-The app checks and builds for arm64: 13,886,584 bytes stripped (0.0.25: 13,989,240). The scripts of `tests/` and Wear's were run on it, 50 runs; the five that were red were mended and run again
-alone. Not run on an emulator with 0.0.27: the compiler has no x86-64 Android target there yet.
+The one compiler, built here by the fork's recipe, has the announced hash (`eb60a19b…f538f`). The app is built with it for arm64 and x86-64, and the x86-64 one runs
+on the emulator. All scripts of `tests/` and Wear's: 55 runs, 55 green.
+
+## A vault from its first screen on, on the emulator (30 December, 18:15 to 19:14 UTC)
+
+Our app, x86-64, Blood 0.0.27, and two of our Linux apps. Tailcat and the local network were off and iroh had one relay, the real iroh-relay 1.7.0 on this machine; that
+address was the only change to the program. Seen on the screens of both sides:
+
+1. The phone made a vault for three devices; both Linux apps scanned its code and joined.
+2. A login was added on the phone. Lock. Unlock: one Linux app scanned the code; "Linked to PC C (relay)"; the login arrived there.
+3. The app was ended and started. Get from Home, with the phone's PIN, showed the login.
+4. Unlocked once more, a login made on the Linux app arrived on the phone.
+5. Locked, AutoFill in another app's form: the row, the PIN, the login chosen, the warning that the site could not be reached to check the app, "Fill anyway": both
+   fields were filled.
+
+Not in it: a direct path of iroh (the emulator is in airplane mode), a public relay, a fingerprint, passkeys, a real browser.
 
 ## Not done, or not shown
 
+- A vault with a picture key to its end. Hiding the key takes 74 s of processor time on this machine and more than an hour in the emulator, which has no hardware help
+  here. Two tries ended while it hid the key: the second in the emulator's own Vulkan library, the first left no trace.
 - Pairing, backup and emergency kit with the released app, both ways: begun. 26.9 was built from its tag (debug and `profile`) and runs beside ours on the
-  emulator with the network cut; no vault has moved yet. Two Blood devices joining on Android 14.
+  emulator with the network cut; no vault has moved yet. Two Blood devices joining over the local network on Android 14.
 - Typing by voice or a switch into a field (`SET_TEXT`), and TalkBack itself (the emulator has none).
 - Features: most rows of `reports/ledger.md` still say part.
 - The look beside the Mac app, by pictures.

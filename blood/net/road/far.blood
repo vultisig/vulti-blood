@@ -11,6 +11,8 @@ struct Far {
     there: bool = false, on: bool = false, b: u64 = 0, want: bool = false, failed: bool = false, node: u64 = 0,
     key: str = "", fresh: bool = false,
     vn: str = "", looked: u64 = 0, began: u64 = 0,
+    /// SECRET: the addresses of the vault's own devices as they came, and whether the node is still to be told.
+    kin: Vec<str> = [], tell: bool = false,
     tailcat: road.second.Counts = road.second.Counts {}, iroh: road.second.Counts = road.second.Counts {},
 }
 
@@ -73,12 +75,36 @@ fn outward(s: State) -> str {
     if s.address.is_empty() { s.far.vn.clone() } else if s.far.vn.is_empty() { s.address.clone() } else { tcaddr.join(s.address, s.far.vn) }
 }
 
+/// The devices of this vault, by their addresses: all of them each time. Strangers who hold iroh's places keep none of them out.
+pub fn Road.known(r: Road, addresses: [str]) {
+    r.all.with_mutex({ mut s =>
+        if !s.far.there || s.far.kin == addresses.to_vec() { return }
+        for a in mut s.far.kin { std.text.zeroize(mut a) }
+        s.far.kin = []
+        for a in addresses { s.far.kin.push(std.text.concat(a, "")) }
+        s.far.tell = true
+        s.rouse()
+    })
+}
+
+fn tell_kin(s: State) needs { road.second.Second } {
+    let vns: Vec<str> = []
+    for a in s.far.kin {
+        let parts = tcaddr.split(a)
+        if move parts.tailcat is .Some(t) { std.text.zeroize(mut t) }
+        if move parts.iroh is .Some(v) { vns.push(v) }
+    }
+    road.second.Second.known(s.far.b, s.far.node, vns)
+    for v in mut vns { std.text.zeroize(mut v) }
+}
+
 /// How often its address is looked at: it is about to come, or a code waits for it; else seldom, for it is another only when the network is.
 /// With no relay in reach it may be long in coming.
 fn far_every(s: State, now: u64) -> u64 { if s.far.vn.is_empty() { if s.asked != 0 || now < s.far.began + FAR_SOON { 50 } else { 1000 } } else if s.sessions.len() > 0 || s.asked != 0 { 1000 } else { FAR_IDLE } }
 
 /// Its address, which changes with its relay.
 fn look_far(mut s: State, now: u64) needs { road.second.Second } {
+    if s.far.node != 0 && s.far.tell { s.far.tell = false; tell_kin(s) }
     if s.far.node == 0 || now < s.far.looked + far_every(s, now) { return }
     s.far.looked = now
     let a = road.second.Second.address(s.far.b, s.far.node)
@@ -112,7 +138,7 @@ fn serve_far(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.N
             s.far.key = std.enc.base64_str(key, .Standard)
             s.far.fresh = true
         }
-        if !s.closing { s.far.node = node; s.far.began = ms() }
+        if !s.closing { s.far.node = node; s.far.began = ms(); s.far.tell = true }
         s.far.failed = node == 0
         s.news = true
         s.rouse()

@@ -1,0 +1,20 @@
+// judge.sh's program: it goes to one relay for some seconds, as the iPhone app does. The entry's layer comes in here:
+//LAYER
+
+fn go(host: str, port: str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.sys.Stdio, libtailcat.Trust, road.second.Second, nearby.Nearby, road.Bell } {
+    let area = "{\"RegionID\":900,\"RegionCode\":\"test\",\"Nodes\":[{\"Name\":\"900a\",\"RegionID\":900,\"HostName\":\"$host\",\"IPv4\":\"127.0.0.1\",\"IPv6\":\"none\",\"STUNPort\":-1,\"DERPPort\":$port}]}"
+    match move (try road.Road.open_ringing(road.Options { name: "judge", kind: "_vbuitest._tcp", port: 0, area, relay_only: true })) {
+        .Ok(r) => { r.keep([("00ff", true)]); std.sys.Clock.sleep(std.time.nanos(5_000_000_000)); r.close() }
+        .Err(_) => std.sys.Stdio.eprintln("not opened")
+    }
+}
+
+/// judge WAY HOST PORT
+pub fn main() {
+    provide { std.Unsafe, std.sys.Host, std.os.Libc, std.sys.Threads.Live } {
+        let a = std.os.args()
+        if a.len() != 3 { return }
+        if a[0] == "given" { provide { AskApple, here.Here, road.Bell.Pipe, road.second.None } { go(a[1], a[2]) } }
+        else { provide { libtailcat.Trust.System, here.Here, road.Bell.Pipe, road.second.None } { go(a[1], a[2]) } }
+    }
+}

@@ -524,7 +524,7 @@ test "a store of ours under another folder's name is found, one that was deleted
 
             // The whole of it, two homes and what lies flat, and only a vault's.
             homes(own, group)?
-            for (r, f) in [(own.clone(), "help.json"), (own.clone(), "tailcat.json"), (own.clone(), "blobs/b"), (group.clone(), "vault.bin"), (group.clone(), "device-name"), (group.clone(), "inbox/w"), (group.clone(), "quick.bin")] {
+            for (r, f) in [(own.clone(), "help.json"), (own.clone(), "tailcat.json"), (own.clone(), "blobs/b"), (group.clone(), "vault.bin"), (group.clone(), "device-name"), (group.clone(), "inbox/w"), (group.clone(), "alone.bin"), (group.clone(), "locked-bots.bin"), (group.clone(), "quick.bin")] {
                 std.sys.Fs.make_dir_all(std.path.parent("$r/$f") ?? "")?
                 std.sys.Fs.write("$r/$f", b"kept")?
             }
@@ -532,7 +532,7 @@ test "a store of ours under another folder's name is found, one that was deleted
             for want in ["before-2026-12-30", "before-2026-12-30-2"] {
                 provide { app.places.Selected(at.clone()) } { assert app.device.Disk.set_aside("before-2026-12-30") == .Some(want.clone()) }
                 if want == "before-2026-12-30" {
-                    for f in ["$own/$want/slots/a", "$own/$want/blobs/b", "$own/$want/homes/0/slots", "$group/$want/homes/1/vault.bin", "$group/$want/vault.bin", "$group/$want/inbox/w", "$group/$want/quick.bin", "$own/help.json", "$own/tailcat.json", "$group/device-name"] { assert there(f) }
+                    for f in ["$own/$want/slots/a", "$own/$want/blobs/b", "$own/$want/homes/0/slots", "$group/$want/homes/1/vault.bin", "$group/$want/vault.bin", "$group/$want/inbox/w", "$group/$want/alone.bin", "$group/$want/locked-bots.bin", "$group/$want/quick.bin", "$own/help.json", "$own/tailcat.json", "$group/device-name"] { assert there(f) }
                     for f in ["$own/slots", "$own/homes", "$own/blobs", "$group/homes", "$group/front", "$group/vault.bin", "$group/inbox", "$group/quick.bin"] { assert !there(f) }
                     assert chosen(own, group) == "flat"
                     // A second one on the same day does not touch the first.

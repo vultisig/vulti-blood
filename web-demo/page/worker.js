@@ -1,9 +1,9 @@
 // The module lives here, beside the page: whatever it computes, the page goes on. All devices are in one instance, for they share
 // its memory and speak to one another in it. A key is hidden in a picture by workers of their own (hiding.js).
-import { start, speak } from './machine.js?v=c74a554e'
-import { keepHelp, keepText, work } from './jobs.js?v=c74a554e'
-import { gather, hide } from './hiding.js?v=c74a554e'
-import { store } from './keep.js?v=c74a554e'
+import { start, speak } from './machine.js?v=c76985ff'
+import { keepHelp, keepText, work } from './jobs.js?v=c76985ff'
+import { gather, hide } from './hiding.js?v=c76985ff'
+import { store } from './keep.js?v=c76985ff'
 
 const say = (what, more, move) => postMessage({ what, ...more }, move || [])
 const devs = {}
@@ -18,7 +18,7 @@ async function save(d) {
 }
 let machine = null, module = null, team = null
 
-const STATE = ['flags', 'open', 'entries', 'code', 'vault', 'focus', 'hiding', 'frames', 'ms', 'width', 'height', 'wants', 'ticket', 'more']
+const STATE = ['flags', 'open', 'entries', 'code', 'vault', 'focus', 'hiding', 'frames', 'ms', 'width', 'height', 'wants', 'ticket', 'more', 'linked']
 const pushed = {}
 /// What the page has to know of a device, and what a screen reader is told of it when the picture is another.
 function push(d) {
@@ -79,7 +79,7 @@ async function table(to) {
   return out
 }
 async function texts() {
-  const get = async f => { const r = await fetch(f + '?v=c74a554e'); if (!r.ok) throw Error(f); return r.arrayBuffer() }
+  const get = async f => { const r = await fetch(f + '?v=c76985ff'); if (!r.ok) throw Error(f); return r.arrayBuffer() }
   const [pack, help] = await Promise.all([get('words.pack'), get('help.json')])
   words = pack
   keepHelp(help)
@@ -103,14 +103,14 @@ const DO = {
   async open({ dark, still, few, sizes, canvases, keeps }) {
     for (const key in devs) { devs[key].stop(); clearTimeout(devs[key].soon); delete devs[key]; delete pushed[key] }
     machine?.close(); machine = null; disks = null
-    module ||= await compiled('demo.wasm?v=c74a554e')
+    module ||= await compiled('demo.wasm?v=c76985ff')
     machine = await start(module)
     looks = { dark, still }; language = null
     for (const [key, name] of [['laptop', 'Laptop'], ['phone', 'Phone'], ['watch', '']]) add(key, name, sizes[key], canvases[key])
     const had = keeps ? await recall() : []
     texting ||= texts().catch(e => { console.warn('words:', e.message); texting = null })
     // The helpers come after the first picture, and are all there from then on: nothing is asked of the network later.
-    team ||= compiled('hide.wasm?v=c74a554e').then(m => gather(m, few)).catch(e => { console.warn('helpers:', e.message); team = null; return 0 })
+    team ||= compiled('hide.wasm?v=c76985ff').then(m => gather(m, few)).catch(e => { console.warn('helpers:', e.message); team = null; return 0 })
     return had
   },
   /// One more app beside the others, on the same bus.
@@ -151,7 +151,7 @@ const DO = {
     return { out, frames: all.map((d, i) => d.frames - frames[i]), busy: all.reduce((s, d, i) => s + d.ms - busy[i], 0) / (performance.now() - from) }
   },
 }
-const CALLS = new Set(['step', 'resize', 'point', 'type', 'scan', 'drop', 'files', 'chose', 'lock', 'act', 'told', 'anew', 'pick', 'sys', 'seen', 'photo', 'look', 'lay', 'reply'])
+const CALLS = new Set(['step', 'resize', 'point', 'type', 'scan', 'drop', 'files', 'chose', 'lock', 'act', 'told', 'anew', 'pick', 'sys', 'seen', 'photo', 'look', 'lay', 'reply', 'link'])
 
 // One after another, in the order they were asked for.
 let line = Promise.resolve()
@@ -160,7 +160,7 @@ onmessage = e => {
   line = line.then(async () => {
     try {
       let value
-      if (to) { const d = devs[to]; if (to === 'fill' && !d) { say('did', { n }); return } if (!d || !CALLS.has(call)) throw Error('no such call'); value = d[call](...args); push(d); if (to === 'help' || to === 'fill') devs.laptop.step() } else value = await DO[call](args)
+      if (to) { const d = devs[to]; if (to === 'fill' && !d) { say('did', { n }); return } if (!d || !CALLS.has(call)) throw Error('no such call'); value = await d[call](...args); push(d); if (to === 'help' || to === 'fill') devs.laptop.step() } else value = await DO[call](args)
       say('did', { n, value })
     } catch (x) { say('failed', { n, why: String(x?.message || x), dead: x instanceof WebAssembly.RuntimeError }) }
   })

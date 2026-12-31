@@ -21,9 +21,9 @@ pub enum Put {
 pub fn Put.wipe(mut p: Put) {
     // Taken out first: a name bound inside `p` is a copy, and the wipe would be the copy's.
     match move std.mem.replace(mut p, .Add { site: "", username: "", password: "", shared: false }) {
-        .Add { password, .. } => { let x = move password; std.text.zeroize(mut x) }
-        .Edit { password, .. } => { let x = move password; std.text.zeroize(mut x) }
-        .Code { code, .. } => { let x = move code; std.text.zeroize(mut x.secret) }
+        .Add { password, username, .. } => { app.browser.gone(move password); app.browser.gone(move username) }
+        .Edit { password, username, before, .. } => { app.browser.gone(move password); app.browser.gone(move username); app.browser.gone(move before) }
+        .Code { code, username, .. } => { let x = move code; std.text.zeroize(mut x.secret); app.browser.gone(move username) }
     }
 }
 /// What came of it. `Gone`: there is no such login here. `Pick`: several, by their usernames.
@@ -34,7 +34,12 @@ pub struct Seen { logins: Vec<app.browser.Login> = [], found: Vec<app.browser.Fo
 
 pub fn Seen.wipe(mut s: Seen) {
     for l in mut s.logins { l.wipe() }
-    for f in mut s.found { std.text.zeroize(mut f.password) }
+    for f in mut s.found { std.text.zeroize(mut f.password); std.text.zeroize(mut f.username) }
+    match move std.mem.replace(mut s.came, .Not) {
+        .Pick { usernames } => { for u in move usernames { app.browser.gone(move u) } }
+        .Code { username } => app.browser.gone(move username)
+        _ => ()
+    }
     s = Seen {}
 }
 
@@ -52,7 +57,7 @@ pub fn look(l: Look, now: u64) -> Seen needs { app.device.Disk, app.device.Keys,
             defer app.quick.wipe(mut all)
             app.fill.note("get", l.query, all, now)
             // Logins alone: no file, card or item, and never a code.
-            for f in all { if f.file.is_none() && f.kind.is_empty() { s.found.push(app.browser.Found { site: f.site.clone(), username: f.username.clone(), password: vault.text.own(f.password) }) } }
+            for f in all { if f.file.is_none() && f.kind.is_empty() { s.found.push(app.browser.Found { site: f.site.clone(), username: vault.text.own(f.username), password: vault.text.own(f.password) }) } }
         }
     }
     s
@@ -61,7 +66,7 @@ pub fn look(l: Look, now: u64) -> Seen needs { app.device.Disk, app.device.Keys,
 /// The lookup in the locked activity, as "fill" (`QuickTier.get`).
 fn noted(host: str, found: [app.browser.Login], now: u64) needs { app.device.Disk, key_shares.Vc } {
     let all: Vec<app.quick.Found> = []
-    for x in found { all.push(app.quick.Found { site: host.clone(), username: x.username.clone(), password: vault.text.own(x.password) }) }
+    for x in found { all.push(app.quick.Found { site: host.clone(), username: vault.text.own(x.username), password: vault.text.own(x.password) }) }
     app.fill.note("fill", host, all, now)
     app.quick.wipe(mut all)
 }
@@ -105,6 +110,7 @@ fn logins_in(file: str, host: str) -> Vec<app.browser.Login> needs { app.device.
 /// A login of the store with all it has there. SECRET.
 struct Whole { username: str, password: str, notes: str, totp: Option<vault.entry.Totp> = .None, passkey: bool = false }
 fn Whole.wipe(mut w: Whole) {
+    std.text.zeroize(mut w.username)
     std.text.zeroize(mut w.password)
     std.text.zeroize(mut w.notes)
     if std.mem.replace(mut w.totp, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) }
@@ -147,7 +153,7 @@ fn put(p: Put, now: u64) -> Came needs { app.device.Disk, app.device.Keys, key_s
             let host = site(e.host) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "Not a site" } }
             if shared { for_the_owner(e, host, now)?; return .Saved }
             let _ = app.inbox.add(e, app.device.Keys.public(), now)?
-            app.fill.put_in(s, host, .None, Whole { username: e.username.clone(), password: vault.text.own(password), notes: "" })?
+            app.fill.put_in(s, host, .None, Whole { username: vault.text.own(e.username), password: vault.text.own(password), notes: "" })?
             let _ = app.lockbox.record("add", host, "", [], now)
             .Saved
         }
@@ -159,7 +165,7 @@ fn put(p: Put, now: u64) -> Came needs { app.device.Disk, app.device.Keys, key_s
                 if was.username != before { continue }
                 let e = new_login(host, "", username, password, was.notes, was.totp, now)?
                 defer e.wipe()
-                e.edit_of = .Some(before.clone())
+                e.edit_of = .Some(vault.text.own(before))
                 // As this device had it: approving keeps the login's own, which may be newer.
                 e.keeps_password = password == was.password
                 e.changes = []
@@ -167,7 +173,7 @@ fn put(p: Put, now: u64) -> Came needs { app.device.Disk, app.device.Keys, key_s
                 if username != before { e.changes.push("username") }
                 if e.changes.is_empty() { e.changes = ["password"] }
                 let _ = app.inbox.add(e, app.device.Keys.public(), now)?
-                app.fill.put_in(s, host, .Some(before.clone()), Whole { username: username.clone(), password: vault.text.own(password), notes: vault.text.own(was.notes), totp: was.totp.clone() })?
+                app.fill.put_in(s, host, .Some(vault.text.own(before)), Whole { username: vault.text.own(username), password: vault.text.own(password), notes: vault.text.own(was.notes), totp: was.totp.clone() })?
                 let _ = app.lockbox.record("edit", host, "", [], now)
                 return .Saved
             }
@@ -181,10 +187,11 @@ fn put(p: Put, now: u64) -> Came needs { app.device.Disk, app.device.Keys, key_s
             for i in 0..all.len() {
                 if !username.is_empty() && all[i].username != username { continue }
                 if first.is_none() { first = .Some(i) }
-                if !names.contains(all[i].username) { names.push(all[i].username.clone()) }
+                if !names.contains(all[i].username) { names.push(vault.text.own(all[i].username)) }
             }
             let .Some(k) = first else { return .Gone }
             if names.len() > 1 { return .Pick { usernames: names } }
+            for u in mut names { std.text.zeroize(mut u) }
             let t = code.clone()
             defer std.text.zeroize(mut t.secret)
             t.alone = if all[k].totp is .Some(had) { had.alone } else { false }
@@ -192,14 +199,14 @@ fn put(p: Put, now: u64) -> Came needs { app.device.Disk, app.device.Keys, key_s
             defer { if std.mem.replace(mut own, .None) is .Some(x) { let y = x; std.text.zeroize(mut y.secret) } }
             let e = new_login(host, "", all[k].username, all[k].password, all[k].notes, own, now)?
             defer e.wipe()
-            e.edit_of = .Some(all[k].username.clone())
+            e.edit_of = .Some(vault.text.own(all[k].username))
             e.keeps_password = true
             e.changes = ["totp"]
             let _ = app.inbox.add(e, app.device.Keys.public(), now)?
             // A whole code is kept here only where it is kept on one device; a half of it needs the open vault.
-            app.fill.put_in(s, host, .Some(all[k].username.clone()), Whole { username: all[k].username.clone(), password: vault.text.own(all[k].password), notes: vault.text.own(all[k].notes), totp: if t.alone { .Some(t.clone()) } else { .None } })?
+            app.fill.put_in(s, host, .Some(vault.text.own(all[k].username)), Whole { username: vault.text.own(all[k].username), password: vault.text.own(all[k].password), notes: vault.text.own(all[k].notes), totp: if t.alone { .Some(t.clone()) } else { .None } })?
             let _ = app.lockbox.record("edit", host, "", [], now)
-            .Code { username: all[k].username.clone() }
+            .Code { username: vault.text.own(all[k].username) }
         }
     }
 }

@@ -55,6 +55,41 @@ def certs():
         os.mkdir("certs"); subprocess.run(["sh", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../relay/certs.sh"), "certs"], check=True)
     return os.path.abspath("certs")
 
+def judged():
+    """The app judges the relay's certificates, as on an iPhone, which tells no roots: a stand-in (main.blood) that says what the file says."""
+    import ssl
+    c = certs(); wrong = c + "-other"; os.makedirs(wrong, exist_ok=True)
+    for x in ("pem", "key"): open(f"{wrong}/good.{x}", "w").write(open(f"{c}/other.{x}").read())
+    r, r2, w = Relay(4180, c), Relay(4181, c), Relay(4182, wrong); time.sleep(0.4)
+    der = ssl.PEM_cert_to_DER_cert(open(f"{c}/good.pem").read()).hex()
+    def node(judge, *relays):
+        node.n += 1; f = f"judge{node.n}"; os.mkdir(f); open(f"{f}/answer", "w").write(judge); open(f"{f}/asked", "w").close()
+        b = Blood([x.url for x in relays], cwd=f); b.asked = lambda: [l.split(" ") for l in open(f"{f}/asked").read().split("\n") if l]
+        return b
+    node.n = 0
+    for name, A, B in (("two of ours", lambda: node("yes 0", r), lambda: node("yes 0", r)), ("with the released", lambda: node("yes 0", r), lambda: Released([r.url], f"{c}/ca.pem"))):
+        a, b = A(), B(); t = time.time(); at = a.address(); t = time.time() - t
+        ok(f"a yes, {name}: an address after {t * 1000:.0f} ms", at and t < 1.5, at)
+        q = a.asked(); ok("  asked with this relay's own certificate and host, and nothing else", q and all(x == ["localhost", der] for x in q), [(x[0], len(x)) for x in q])
+        x, y = joined(a, b); ok("  connected", x and y, (x, y))
+        z = both(lambda: a.write(x, 200_000, 1), lambda: b.read(y, 200_000, 1), lambda: b.write(y, 200_000, 2), lambda: a.read(x, 200_000, 2)) if x and y else [0, "", 0, ""]
+        ok("  200 KB each way", z[1].startswith("right") and z[3].startswith("right"), z)
+        x, y = joined(b, a); ok("  and dialled the other way", x and y, (x, y))
+        a.close(); b.close()
+    a = node("yes 0", r, r2); at = a.address(); ok("two relays: one is the home", at.endswith((r.url, r2.url)), at)
+    (r if at.endswith(r.url) else r2).down(); then = a.address(60000, at); ok("  it goes: the other one", then and then != at, then); a.close()
+    (r if at.endswith(r.url) else r2).up(); time.sleep(0.4)
+    a = node("yes 1000", r); t = time.time(); at = a.address(12000); t = time.time() - t
+    ok(f"a yes that takes a second each time: an address after {t:.1f} s", at and 1 < t < 4, at); a.close()
+    a = node("no 0", r); at = a.address(4000); ok("a no: no address", at == "" and a.asked(), (at, len(a.asked())))
+    ok(f"  and it is not asked without end ({len(a.asked())} times in 4 s)", len(a.asked()) < 25); a.close()
+    a = node("yes 0", w); at = a.address(3000); ok("a certificate for another host: refused, nobody is asked", at == "" and a.asked() == [], (at, len(a.asked()))); a.close()
+    a = Blood([r.url]); at = a.address(3000); ok("no judge, and the system does not know its root: refused", at == "", at); a.close()
+    a = node("yes 6000", r); at = a.address(2000); t = time.time(); a(f"end {a.node}"); t = time.time() - t; gone, code = a.close()
+    # The very last call waits for it, as for a name lookup, and as tailcat's does.
+    ok(f"it does not answer for 6 s: no address, the node ends in {t:.2f} s, the program after {gone:.1f} s", at == "" and t < 0.3 and code == 0 and gone < 7, (at, t, gone, code))
+    for x in (r, r2, w): x.down()
+
 def far():
     """Each at a relay of its own: the dialler joins the other's."""
     x, y = Relay(4120), Relay(4121); time.sleep(0.4)
@@ -177,7 +212,82 @@ def many():
     more = b.send(f"accept {b.node} 0"); ok("  and no more", b.wait(more, 1) == "NO ANSWER")
     t, code = b.close(); ok("  closed", code == 0 and t < 3, (t, code)); a.close(); r.down()
 
-parts = dict(plain=plain, tls=tls, far=far, ends=ends, nobody=nobody, relay_lost=relay_lost, home=home, changed=changed, many=many, strangers=strangers, together=together)
+def given_up():
+    """The real iroh (../src, PEER) gives a stream up and keeps the connection: ours ends it at once, and its 128 places stay free. As the released app's
+    library does once the app lets go of a connection that broke."""
+    peer = os.environ.get("PEER")
+    if not peer: return print("NOT RUN: PEER is not named", flush=True)
+    r = Relay(4200); time.sleep(0.4); env = {**os.environ, "RELAY": r.url}
+    def serve(b, n, seen):
+        for _ in range(n):
+            c = b.accept(0)
+            if not c: return
+            b.write(c, 1, 9); seen.append(None); i = len(seen) - 1
+            threading.Thread(target=lambda: seen.__setitem__(i, (b.eof(c), b.end(c))[0]), daemon=True).start()
+    for B in (Blood, Released):
+        for how, n in (("reset", 140), ("stop", 3), ("both", 3)):
+            b = B([r.url]); to, seen = b.address(), []
+            threading.Thread(target=serve, args=(b, n + 1, seen), daemon=True).start()
+            # `stop` alone breaks only what ours would write, which the app sees when it writes: the other half goes on, as there.
+            p = subprocess.run([peer, "give-up", to, str(n), how], env=env, capture_output=True, text=True); got = p.stdout.splitlines()
+            say = " / ".join(got[-4:]); all_ended = f"ended {n} of {n}" in got
+            if how == "stop": ok(f"{n} that want no more from {B.__name__}: kept, for they may still speak", f"ended 0 of {n}" in got and got[-1] == "then good", say)
+            else:
+                ok(f"{n} that {how} their stream, to {B.__name__}: all ended", all_ended and any("closed by peer: 0" in x for x in got), say)
+                ok("  and a good one gets in", got[-1:] == ["then good"], say)
+                ok("  the app is told of each", seen[:n].count("broken") == n, seen[:n])
+            t, code = b.close(); ok(f"  closed in {t:.2f} s", code == 0 and t < 3, (t, code))
+    for A in (Blood, Released):
+        p = subprocess.Popen([peer, "take-up", "reset"], env=env, stdout=subprocess.PIPE, text=True); to = p.stdout.readline().strip()
+        a = A([r.url]); c = a.dial(to); x = a.eof(c); a.end(c); got = p.stdout.read().strip()
+        ok(f"{A.__name__} dials one that resets the stream: the app is told, and the connection ends", c and x == "broken" and got.startswith("ended closed by peer: 0"), (c, x, got)); a.close()
+        # It wants no more: a write fails, and what it says still comes.
+        p = subprocess.Popen([peer, "take-up", "stop"], env=env, stdout=subprocess.PIPE, text=True); to = p.stdout.readline().strip()
+        a = A([r.url]); c = a.dial(to); time.sleep(0.5); early = p.poll(); w = a.write(c, 1000, 1), a.write(c, 1000, 1); x = a.read(c, 1000, 9); a.end(c); got = p.stdout.read().strip()
+        ok("  one that wants no more: writes fail, what it says comes", c and early is None and not w[1] and x.startswith("right"), (c, early, w, x, got)); a.close()
+        # An idle one is kept, longer than QUIC's 30 s, until the app ends it.
+        p = subprocess.Popen([peer, "take-up", "none"], env=env, stdout=subprocess.PIPE, text=True); to = p.stdout.readline().strip()
+        a = A([r.url]); c = a.dial(to); time.sleep(3); early = p.poll(); a.end(c); got = p.stdout.read().strip()
+        ok(f"  a good one stays until the app ends it", c and early is None and got.startswith("ended closed by peer: 0"), (c, early, got)); a.close()
+    r.down()
+
+def crowd():
+    """Strangers (the real iroh, PEER) hold every place there is for them; a device of the vault gets in all the same."""
+    peer = os.environ.get("PEER")
+    if not peer: return print("NOT RUN: PEER is not named", flush=True)
+    r = Relay(4210); time.sleep(0.4)
+    def memory(b): return int(next(l for l in open(f"/proc/{b.p.pid}/smaps_rollup") if l.startswith("Private_Dirty")).split()[1])
+    for how, most in (("silent", 128), ("first", 32), ("sync", 16)):
+        kind = 1 if how == "sync" else 0
+        b, own, other = Blood([r.url]), Released([r.url]), Released([r.url]); to = b.address(); mine = own.address(); other.address()
+        b(f"known {b.node} {mine}"); before = memory(b)
+        took = []
+        def serve():
+            while True:
+                c = b.accept(kind)
+                if not c: return
+                took.append(c)
+        if how != "silent": threading.Thread(target=serve, daemon=True).start()
+        p = subprocess.Popen([peer, "crowd", to, "140", how], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True); held = p.stdout.readline().strip(); after = memory(b)
+        ok(f"{how}: {most} strangers get in, of 140", held == f"held {most}", held)
+        if how == "silent": print(f"    {(after - before) / most:.1f} KB of memory for each", flush=True)
+        n = len(took); x = other.dial(to, kind, 3000); time.sleep(0.3); seen = other.eof(x) if x else "refused"
+        ok("  no other stranger", seen in ("refused", "broken") and len(took) == n, (x, seen))
+        t = time.time(); c = own.dial(to, kind, 5000); t = time.time() - t
+        if how == "silent": d = b.accept(kind)
+        else:
+            end = time.time() + 3
+            while len(took) == n and time.time() < end: time.sleep(0.01)
+            d = took[-1] if len(took) > n else 0
+        g = both(lambda: own.write(c, 1000, 1), lambda: b.read(d, 1000, 1)) if c and d else None
+        ok(f"  a device of the vault: at once ({t * 1000:.0f} ms)", g and g[0] and g[1].startswith("right") and t < 1, (c, d, t, g))
+        # No longer of the vault: a stranger as any other.
+        b(f"known {b.node}"); own.end(c); c = own.dial(to, kind, 3000); time.sleep(0.3); seen = own.eof(c) if c else "refused"
+        ok("  and once it has left the vault it is a stranger", seen in ("refused", "broken"), (c, seen))
+        p.stdin.write("\n"); p.stdin.flush(); print("   ", p.stdout.readline().strip(), "at the end", flush=True); p.wait(); own.close(); other.close(); b.close()
+    r.down()
+
+parts = dict(plain=plain, tls=tls, judged=judged, far=far, ends=ends, nobody=nobody, relay_lost=relay_lost, home=home, changed=changed, many=many, strangers=strangers, together=together, given_up=given_up, crowd=crowd)
 for p in sys.argv[4:] or parts:
     print(f"-- {p}", flush=True)
     try: parts[p]()

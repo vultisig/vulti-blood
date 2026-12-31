@@ -1,6 +1,6 @@
 # The compiler on 0.0.27
 
-2026-12-30, on Linux x86-64. **One compiler for every platform: branch `vulti/targets-0.0.27` of `vultisig/blood`, head 0dda65b3.** It is `vulti/all-0.0.27` at 84a96f9c and the targets (`targets.md`) in one. Nothing ships; no cryptographer has reviewed it.
+2026-12-30, on Linux x86-64. **One compiler for every platform: branch `vulti/targets-0.0.27` of `vultisig/blood`, head 565f42c7.** It is `vulti/all-0.0.27` at 84a96f9c and the targets (`targets.md`) in one. Nothing ships; no cryptographer has reviewed it.
 **The compiler builds, and the tests of everything we carry pass. Nothing of the app or the core is re-proved on it, so no pin may move yet.** What we carry: `../carried-0.0.27.md`.
 
 ## How it was built
@@ -8,7 +8,8 @@
 - Merge b44d6799: parents 4b2da821f (ours) and the tag `v0.0.27` (635fdfc3). Upstream's two release tags do not descend from each other, so the tree of `v0.0.25` was taken as the common base; git's own choice gives 171 conflicts in place of 37. 907a2307 after it changes tests only.
 - Seed: upstream's `blood-0.0.27-linux-x86_64.tar.gz`, SHA-256 `cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a`, the same as in the release's `SHA256SUMS.txt`.
 - `blood build blood.drive.main` (Release) with that seed, 8 minutes and about 7.7 GB of memory. Then its own std store.
-- **The compiler to use, from 0dda65b3:** 51,366,048 bytes, SHA-256 `eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f`, `blood 0.0.27 (#aee9ed64)`. Built once so far. It takes the place of `cef42de1…a923` (84a96f9c), `a74e7938…85f6` (abfcd1d6), `ac131dc7…baf4` (f26e8fb6) and `8f7c8837…e49d9` (b44d6799).
+- **The compiler to use, from 565f42c7:** 51,366,240 bytes, SHA-256 `f77f9ca7f8b27d60757b2b9268a34e229b819e658cc873dbdb2f5792b49b712b`, `blood 0.0.27 (#a0f86f39)`. Built once so far. It takes the place of `eb60a19b…538f` (0dda65b3, built alike by four sessions), `cef42de1…a923` (84a96f9c), `a74e7938…85f6` (abfcd1d6), `ac131dc7…baf4` (f26e8fb6) and `8f7c8837…e49d9` (b44d6799).
+- **565f42c7 mends one fault of ours in 0dda65b3.** std asks the CPU it was built for through `cpu_has`, and the check before compile-time evaluation refused every `cpu_has`, so a `const` whose code can reach `std.os.host_cpu` did not compile. A refusal, never wrong code. The check now passes a mask that is a constant fact of the target; probes of the running CPU stay refused. 3 lines in `comptime/nondet.blood`, one name made public, one test; std and the making of code are untouched. Whether the core's bytes stay the same is being compared.
 - Why this branch: `vulti/all-0.0.27` has no `android-x64`, so that platform would need a second compiler. The targets change 33 files (+419, −58), 253 lines of them outside tests, all read. What reaches the targets that were there before: std answers the CPU it was built for as a constant; the Apple app targets read a directory with the public `getattrlistbulk`; code that asks `cpu_has` is kept per target.
 - 84a96f9c built its own tree again: 50,915,808 bytes, `55c0016b…9086`. The two differ, since the first is upstream's machine code for our source and the second is ours. Whether a third build equals the second was not tried.
 
@@ -17,14 +18,14 @@
 Ubuntu 24.04, x86-64, with `clang-18` and `lld-18` 1:18.1.3-1ubuntu1 and `libllvm20` 1:20.1.2-0ubuntu1~24.04.3 (`libLLVM.so.20.1`, SHA-256 `4b93481bd1c9d42c0951275dd275d4a9d30db78c309ae2cc0405669bc6dbbf8a`). clang 23, lld 23 and libllvm23 may be installed beside them.
 
 ```sh
-git worktree add --detach FRESH 0dda65b32     # a new checkout, never one that was built in
+git worktree add --detach FRESH 565f42c7b     # a new checkout, never one that was built in
 cd FRESH
 unset BLOOD_STD_STORE BLOOD_DB BLOOD_CPU BLOOD_LTO
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_CACHE_DIR=EMPTY \
   BLOOD_CC=/usr/bin/clang-18 BLOOD_RELEASE_CC=libllvm \
   BLOOD_LIBLLVM=/usr/lib/x86_64-linux-gnu/libLLVM.so.20.1
 SEED/blood build --release blood.drive.main -o OUT   # SEED: upstream's own 0.0.27
-sha256sum OUT     # eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f
+sha256sum OUT     # f77f9ca7f8b27d60757b2b9268a34e229b819e658cc873dbdb2f5792b49b712b
 ```
 
 Tried on abfcd1d6 with clang 23 and lld 23 first in `PATH`: its hash, `a74e7938…85f6`. Without the three names and without LLVM 23 on the machine it comes out too, in four builds by three sessions.
@@ -111,6 +112,30 @@ Upstream mended it (its notes for 0.0.26 say so) and its development branch of t
 
 ## The whole suite
 
-The test files under `compiler`, on 0dda65b3 with its own compiler, are running as this is written, and all of std after them. **Counts follow here; until then no pin moves.** On 84a96f9c 29 batches of about 84 had run when the branch changed. Left over there: the umask test below, and one case that passed its 300 s limit and did not fail when its batch's files ran one by one. 81 cases of packages failed because the script that runs the suite set `BLOOD_OFFLINE=1`, and they fetch from Git folders on the same machine; without it their 7 files pass, 219 of 219. On abfcd1d6 25 batches of 84 had run when the commit changed, with one failure, the umask test below. The 24 test files that 249d5dfa and abfcd1d6 touch: 739 tests, 736 passed, 1 skipped (Windows only), 3 failed, of which one was an old expectation, mended and run again, and two fail on plain 0.0.27 too (`emit/cc_tests`: "C23 #embed guards…", "external allow_ffi c_sources confinement…").
+**On 0dda65b3 (`eb60a19b`), all 1,296 test files under `compiler`, Linux x86-64, 30 December: 19,539 tests, 19,523 passed, 16 failed; 6 are counted as skipped. No failure is ours.** It ran in 84 batches; what failed was run once more in its batch, then file by file.
+
+15 of the 16 fail on upstream's own 0.0.27 as well, on the same machine, by the same names:
+
+| Test file | Failed |
+|---|---|
+| `drive/build/multi_target_tests` (the umask test) | 1 |
+| `drive/session/stat_cache_tests` | 1 |
+| `drive/skill_drift_tests` | 1 |
+| `drive/std_sysroot/startup_tests` | 1 |
+| `drive/test_run/verdicts_tests` | 2 |
+| `drive_core/toolchain/host_tool_tests`, `lld_tests` | 1 and 1 |
+| `drive_core/toolchain/manage_tests` | 2 |
+| `emit/darwin_shim_tests`, `emit/musl_c_sources_tests` | 1 and 1 |
+| `emit/native_probe_tests` | 2 |
+| `resolve/expr_chain_tests` (its stack overflows, signal 11) | 1 |
+
+Why they fail here was not looked into; the machine runs as root, which would explain those that expect a file to be refused. **What they test is therefore not shown on this machine, for upstream's compiler or for ours.**
+The 16th, "fetched package default calls reaching std.os.current_pid are refused…", passed its limit of 300 s twice inside its batch and passes when its file runs alone (325 s for the file; upstream's compiler 339 s, 226 of them for this test).
+
+**All of std on 0dda65b3: 294 test files, 5,662 tests, 5,661 passed, 0 failed, 10 skipped, and 2 files refused.** `json_derive_orphan_fixture_tests` has no test of its own to run, and plain 0.0.27 says the same. `sys/thread_tests` was our fault, above; on 565f42c7 it passes.
+
+**On 565f42c7:** `sys/thread_tests` and `comptime/nondet_tests` pass, 15 of 15. The files that touch constants, derives and `cpu_has` run first, then the whole suite and std once more. **No pin moves before that.** Not run: this suite on arm64, macOS or Windows.
+
+Earlier runs. On 84a96f9c 29 batches had run when the branch changed. 81 cases of packages failed there because the script that runs the suite set `BLOOD_OFFLINE=1`, and they fetch from Git folders on the same machine; without it they pass, as they do in the count above. On abfcd1d6 25 batches of 84 had run when the commit changed, with one failure, the umask test below. The 24 test files that 249d5dfa and abfcd1d6 touch: 739 tests, 736 passed, 1 skipped (Windows only), 3 failed, of which one was an old expectation, mended and run again, and two fail on plain 0.0.27 too (`emit/cc_tests`: "C23 #embed guards…", "external allow_ffi c_sources confinement…").
 An earlier run on f26e8fb6 was stopped at batch 25 of 84 when the commit changed. It saw `drive/build/multi_target_tests`, "blood run under any umask", fail, as it does on plain 0.0.27 (the machine runs as root, a likely reason, not looked into), and one test pass its time limit of 300 s.
 clang 23 here needs Ubuntu's `libz3-4` 4.8.12-3.1build1, SHA-256 `67ceb432593fe62afbaf3bd85c73d46c66fa19433a6b58326a3248162f139b19`.

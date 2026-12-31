@@ -76,7 +76,7 @@ fn ended(move a: All) { let All { jobs, answers, threads } = move a; Vec.drain_w
 const THREADS: u64 = 2
 """)
 (to / "patient.blood").write_text((app / "core/patient.blood").read_text())
-(to / "device.blood").write_text("namespace app.device\npub enum Given { Nothing }\npub enum VaultAction { Nothing }\npub struct VaultInfo {}\n" + one(device, "pub service Disk"))
+(to / "device.blood").write_text("namespace app.device\npub enum Given { Nothing }\npub enum VaultAction { Nothing }\npub struct VaultInfo {}\npub struct Kept {}\n" + one(device, "pub service Disk"))
 (to / "accounts.blood").write_text("namespace app.accounts\npub enum Ask { Nothing }\npub enum Told { Nothing }\n")
 (to / "package.blood").write_text('Package { name: "app", caps: [.Scheduler], ffi: Ffi { symbols: ["idle_*"] } }\n')
 P
