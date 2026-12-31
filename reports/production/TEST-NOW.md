@@ -28,6 +28,10 @@ Status at 31 December 06:25 UTC: every platform is there but Linux, which is awa
 
 ## Per platform: install, try, known not to work
 
+**Known on every platform built from this tree** (shared app code; found by the Linux session, said for Windows by the
+Windows session): taking another person's share by scanning its code ends in "Connection lost" at once. The mend
+(`share-scan` a7540ed6d) is with the landing session; this line goes when the packages are of a tree that has it.
+
 **Replacing the installed `org.vulti.blood`** (the coordinating session, 31 December 05:43 UTC, on the owner's "ready to
 test as fast as possible"; decision 82's conditions and no others):
 1. test vaults only;
