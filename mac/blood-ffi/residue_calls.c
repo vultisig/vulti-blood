@@ -59,7 +59,7 @@ static Found look(int k) {
         unsigned long a, b; char perm[8];
         if (sscanf(line, "%lx-%lx %7s", &a, &b, perm) != 3 || perm[0] != 'r' || perm[1] != 'w' || strstr(line, "[v")) continue;
         int is = (unsigned long)&here >= a && (unsigned long)&here < b;
-        for (Mem m = mem(a, b); mem_next(&m);) for (const uint8_t *q = m.q, *e = q + m.n; q < e && (q = memchr(q, first, (size_t)(e - q))); q++) {
+        for (mem(a, b); mem_next();) for (const uint8_t *q = m.q, *e = q + m.n; q < e && (q = memchr(q, first, (size_t)(e - q))); q++) {
             const uint8_t *p = m.p + (q - m.q); (void)p; int i = 1; while (i < 16 && (q[i] ^ MASK) == w[i]) i++; if (i == 16) { if (is) r.on++; else r.off++; }
         }
     }

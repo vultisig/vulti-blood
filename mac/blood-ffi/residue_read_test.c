@@ -15,7 +15,7 @@ static int look(void) {
         unsigned long a, b; char perm[8];
         if (sscanf(line, "%lx-%lx %7s", &a, &b, perm) != 3 || perm[0] != 'r' || perm[1] != 'w' || strstr(line, "[v")) continue;
         if (now) { for (const uint8_t *p = (void *)a; p + 16 <= (const uint8_t *)b; p++) { int i = 0; while (i < 16 && (p[i] ^ 0x5C) == want[i]) i++; all += i == 16; } continue; }
-        for (Mem m = mem(a, b); mem_next(&m);) for (size_t j = 0; j < m.n; j++) { int i = 0; while (i < 16 && (m.q[j + i] ^ 0x5C) == want[i]) i++; all += i == 16; }
+        for (mem(a, b); mem_next();) for (size_t j = 0; j < m.n; j++) { int i = 0; while (i < 16 && (m.q[j + i] ^ 0x5C) == want[i]) i++; all += i == 16; }
     }
     fclose(f); return all;
 }
