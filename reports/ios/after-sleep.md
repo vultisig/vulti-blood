@@ -14,7 +14,7 @@ Now: `Road.woke`, called at FOREGROUND, ends and begins the local network anew, 
 that says what only one that is over says (EINVAL, EBADF, ENOTSOCK, ENOTCONN, EPIPE) is closed with its announcement, and both are
 made anew after 200 ms, on every system.
 
-Tests, `blood test road`: 13 of 13 (7 before). Broken copies: without the renewal, without `Net.woke` (the old `network_changed`), without
+Tests, `blood test road`: 14 of 14 (7 before). Broken copies: without the renewal, without `Net.woke` (the old `network_changed`), without
 `anew`: one test red each, the one meant for it.
 
 A host of the local network that refuses, or takes the connection and is silent, does not hold up the other way: the session by a second way
@@ -31,6 +31,16 @@ Between a locked and an open device only the locked one's connection counts (doc
 | `hurry` counted for one round of the caller, and was lost while a dial was under way: the next try came up to a minute later | kept until each device was dialled for it |
 | A device with an iroh address alone was passed over for a minute if iroh's node was not up at the first round | a second later |
 | A road that did not open at launch stayed closed until the next launch | tried at each return to the front |
+
+## The cable that is pulled, and the key that does not sign
+
+A session by an address of the local network got no word when that way went (a cable, a Wi-Fi left): it counted as open for 50 s more, and nobody dialled.
+Now, once Bonjour takes the address back, a new connection to it asks whether somebody is there; a refusal is an answer too. Without any in 3 s the session is
+over and the device is dialled by every way. The 50 s stay for all else, and nothing on the wire is new. The side that was connected TO does not ask: it lets its
+silent link go (5 s without a word) when the other comes anew.
+
+`pair.blood` sent an answer without its signature when the device's key did not sign, and the other side could only call it malformed. Now that try ends with
+"This device's key did not sign". That a real key refuses while the screen is locked is likely and was not seen.
 
 A test build writes to stderr what failed: `[vulti] road: <step>: <the system's word or number>, <ms>`. No address, name or key; a test looks for them.
 
