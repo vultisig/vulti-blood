@@ -6,6 +6,10 @@
 /// only `ui_shell.wait.Dispatch`, which a task may use.
 namespace ui_shell.jobs
 
+/// What the system lets an app do, as the first run asks for it. `Fill`: passwords, and passkeys where one switch is for both; `Passkeys`: where they have
+/// their own. `Extension`: the one in a browser.
+@derive(Copy, Eq, Show) pub enum Permission { Network, Person, Fill, Passkeys, Extension }
+
 pub enum Job {
     /// One file, read whole if it is at most `most` bytes: File, Cancelled, TooLarge or Failed.
     Open { ask: ui_shell.panel.Ask, most: u64 }
@@ -62,6 +66,8 @@ pub enum Job {
     Touch { reason: str }
     /// May the app notify? Yes: macOS has an answer, whichever it is.
     AskToNotify
+    /// May the app do that? `ask`: the person is asked, if the system asks at all; else it is only looked at. Yes, No, or Unknown: the system does not say. A phone alone has it.
+    Allow { what: Permission, ask: bool, reason: str }
     /// Yes, No, or Unknown.
     SafariOn { extension: str }
     /// System Settings, AutoFill: Yes or No.
@@ -192,6 +198,7 @@ fn done(move job: Job, gone: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell
         .Join { ssid: _, password } => { let p = move password; std.text.zeroize(mut p); .No }
         .Touch { reason } => match Person.touch(reason) { .Some(grant) => .Allowed { grant }, .None => .No }
         .AskToNotify => yes(ui_shell.reminder.Notices.ask())
+        .Allow { .. } => .Unknown
         .SafariOn { extension } => match ui_shell.open.Elsewhere.safari_on(extension) { .Some(on) => yes(on), .None => .Unknown }
         .AutofillSettings => yes(ui_shell.open.autofill_settings())
         .SafariSettings { extension } => yes(ui_shell.open.safari_settings(extension))
