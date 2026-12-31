@@ -29,7 +29,7 @@ class Table:
             kind, rest = l.split(" ", 1)
             if kind == "row":
                 on, begins, what = [x.strip() for x in rest.split(" | ", 2)] if rest.count(" | ") >= 2 else die(f"not a row: {l}")
-                on = ALL if on == "all" else on.split()
+                on = ALL if on == "all" else [] if on == "none" else on.split()
                 if set(on) - set(ALL): die(f"no such platform: {l}")
                 self.rows.append((on, begins, None if what == "-" else what))
             elif kind == "own": self.own |= set(rest.split())
