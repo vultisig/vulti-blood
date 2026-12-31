@@ -415,6 +415,8 @@ pub struct App {
     notice: str = ""
     /// The device key's answers, for the quick store.
     memo: u64 = 0
+    /// The public half of the key that gave them.
+    memo_key: Vec<u8> = []
     /// How often a vault was opened (`entered`).
     openings: u64 = 0
     /// The version of the vault the quick store is of.
@@ -423,6 +425,11 @@ pub struct App {
     quick_had: Vec<u8> = []
     /// Since when it is being made.
     quick_at: u64 = 0
+    /// It is made in turns, so that a phone's key, which answers for seconds after a check, loses nothing, and Get comes in between: how many of its sites are
+    /// known and how many there are (0: none yet); how many a turn asks for, and since when this one runs.
+    quick_part: Turns = Turns {}
+    quick_most: u64 = QUICK_FIRST
+    quick_turn: u64 = 0
 
     /// The store of every secret field, and of the last secret that was copied.
     secrets: ui.Secrets = ui.Secrets.new()
@@ -675,6 +682,8 @@ pub fn App.close(mut s: App) {
     s.quick_of = 0
     s.quick_had.zeroize()
     s.quick_had = []
+    s.quick_part = Turns {}
+    s.quick_most = QUICK_FIRST
     s.own_uses = app.uses.Mine {}
     s.used_before = std.Map.new()
     s.used_said = .None

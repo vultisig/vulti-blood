@@ -211,7 +211,8 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
     }
     fn done() { held(all, |mut h: Held| { h.again = false }); std.sync.Shared.with_mutex<bool, ()>(mine, |mut m: bool| { m = false }) }
     fn keep() { if std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { std.mem.replace(mut m, false) }) { held(all, |mut h: Held| { h.kept = true }) } }
-    fn let_go() { held(all, |mut h: Held| { h.kept = false; h.refused = false }) }
+    // The quick key's point too: the phone's lock may be removed and set again before the next one, and the key is another then.
+    fn let_go() { held(all, |mut h: Held| { h.kept = false; h.refused = false; h.quick = [] }) }
 
     fn ecdh(peer: [u8], mut out: [u8]) -> bool {
         if !std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { m }) && !held(all, |mut h: Held| -> bool { h.kept }) { return false }
