@@ -1,7 +1,8 @@
 """The released Linux app and this one on the same desktop, one after the other: Get while locked, unlock by the picture key, a login saved. X11, drawn by software.
-  /usr/bin/python3.12 beside.py RELEASED RELEASED-HOME INSTALLED OUR-HOME [rounds]
+  /usr/bin/python3.12 beside.py RELEASED RELEASED-HOME INSTALLED OUR-HOME [rounds] [large]
 RELEASED: opt/vulti of its package, unpacked. A HOME: a folder with made/ (Desk's folder, where a vault "blood test one" with the login amber.example was made by hand,
 one device with a picture key) and keys/picture.png. Each round has a copy of it. Needs python3-xlib, pkcheck, root for a mount namespace. Test words alone, no network.
+large: the two vaults also have the same 5,000 logins, user0@mail.example to user4999 (the one of user4321 is junipertulip4321.example), brought in from a CSV by each app; then a search too.
 
 A step's time: from the key or the click until the window looks as it stays, told from its pixels; so an animation counts, a caret does not. In brackets: until anything moves.
 The person's yes comes at once: polkit's authority is a stand-in, which the released app asks by pkcheck and this one over D-Bus."""
@@ -9,7 +10,7 @@ import sys, os, time, shutil, subprocess, threading, statistics as st
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from desk import Desk
 from PIL import Image, ImageChops
 from Xlib import display, X
-REL, RH, OUR, OH = map(os.path.abspath, sys.argv[1:5]); N = int(sys.argv[5]) if len(sys.argv) > 5 else 5
+REL, RH, OUR, OH = map(os.path.abspath, sys.argv[1:5]); N = int(sys.argv[5]) if len(sys.argv) > 5 else 5; LARGE = sys.argv[6:7] == ["large"]
 NAME, W = "blood test one", "/tmp/beside-%d" % os.getpid()
 POLICY = "/usr/share/polkit-1/actions"
 def released():
@@ -57,20 +58,26 @@ def one(ours):
     if ours: d.tap("Site, App or File")
     else: d.click(200, 308)
     d.type("amber"); time.sleep(1); timed("Get, locked", key(d, "Return")); time.sleep(.5)
-    ok = d.there("ada@mail.example", None, 2) if ours else d.find("ada@mail.example"); assert ok, "Get found nothing"
+    ok = d.there("ada@mail.example", None, 2) if ours else d.find("ada@mail.example"); assert ok, "Get found nothing: " + d.lines()
     if ours: d.tap("Clear"); time.sleep(1); d.tap("Unlock"); d.files(pic); d.there("Choose your key", None, 5); time.sleep(1); b = d.there("Choose your key", None, 1)["box"]; timed("Picture read, to the name", lambda: d.click(b[0] + b[2] // 2, b[1] + b[3] // 2), still=4)
     else:
         d.key("Escape"); time.sleep(1); d.press("Unlock", -1); time.sleep(1.5); d.press("Choose your key"); time.sleep(3); d.key("ctrl+l"); time.sleep(.6); d.key("ctrl+a"); d.type(pic); time.sleep(.6); timed("Picture read, to the name", key(d, "Return"), still=4)
     if ours: d.tap("Vault name")
     else: d.press("Vault name")
-    d.type(NAME); time.sleep(1); timed("Name typed, to the vault", key(d, "Return"), still=2.5); time.sleep(.5)
-    ok = d.there("Lock", None, 2) if ours else d.find("amber.example"); assert ok, "not open"
+    d.type(NAME); time.sleep(1); timed("Name typed, to the vault", key(d, "Return"), still=9 if LARGE else 2.5); time.sleep(.5)
+    ok = d.there("Lock", None, 2) if ours else d.find("Lock"); assert ok, "not open"
+    if LARGE:
+        if ours: d.tap("Search")
+        else: d.press("Search")
+        d.type("user432"); time.sleep(1.5); timed("Search, the last letter", key(d, "1")); ok = d.find("junipertulip4321.example"); assert ok, "not found: " + d.lines()
+        d.key("ctrl+a"); d.key("BackSpace"); time.sleep(1.5)
+        if ours: d.tap("Cancel")
     if ours: d.tap("Add"); d.tap("Login"); d.tap("Site")
     else: d.key("ctrl+n"); time.sleep(1.5); d.click(330, 188)
     d.type("www.birch.example"); d.key("Tab"); d.type("bob@mail.example"); d.key("Tab"); d.type("Test-2!birch lamp"); time.sleep(1)
     if ours: b = d.there("Save", None, 2)["box"]; at = b[0] + b[2] // 2, b[1] + b[3] // 2
     else: at = 543, 116
-    timed("Save, to what follows", lambda: d.click(*at), still=2.5)
+    timed("Save, to what follows", lambda: d.click(*at), still=9 if LARGE else 2.5)
     ok = d.find("birch.example"); assert ok, "not saved: " + d.lines()
     a.terminate()
     try: a.wait(8)

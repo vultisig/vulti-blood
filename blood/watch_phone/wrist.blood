@@ -176,12 +176,20 @@ pub fn Phone.home(mut p: Phone, mark: str, move known: Vec<Known>, now: u64) nee
         // Removed here: nothing more goes over its session.
         let gone = if !p.helping.is_empty() { !p.knows(p.helping[0].pin) } else { false }
         if gone { p.end_help(now, false) }
+        // Added again while its session is open: the session is the new number's from now on, and has none of its pieces yet. Not while its own number is
+        // still a live one: two records of one watch would take turns, and the pieces go again at each look.
+        if !p.helping.is_empty() && !p.has_number(p.helping[0].id, p.helping[0].pin) {
+            for k in p.known {
+                if std.bytes.eq(k.pin, p.helping[0].pin) { p.helping[0].id = k.id; p.helping[0].name = k.name.clone(); p.pieces = []; p.news.push(.Changed); break }
+            }
+        }
     } else {
         p.pieces = []
         if !p.helping.is_empty() { p.end_help(now, false) }
     }
     p.connect(now)
 }
+fn Phone.has_number(p: Phone, id: u8, pin: [u8]) -> bool { for k in p.known { if k.id == id && std.bytes.eq(k.pin, pin) { return true } }; false }
 fn Phone.knows(p: Phone, pin: [u8]) -> bool { for k in p.known { if std.bytes.eq(k.pin, pin) { return true } }; false }
 
 /// The phone app is in front and the watch app can be reached; or not, and then every session ends.

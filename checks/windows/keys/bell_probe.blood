@@ -1,0 +1,33 @@
+// keys-port.exe bell      what blood/ui_shell/bell_tests.blood says of the pipe, of Windows' bell, an event of the kernel's (shell/bell.blood): that test asks a pipe
+// by poll, which this one is not. A line each, `ok` or `FAIL`.
+namespace app.bell_probe
+
+fn is(mut bad: u8, what: str, yes: bool) needs { std.sys.Stdio } { app.say("${if yes { "ok  " } else { "FAIL" }} $what"); if !yes { bad += 1 } }
+/// Whether it says that something waits, without taking it: as the window's own wait does.
+fn waits(b: ui_shell.bell.Bell) -> bool needs { ui_shell.bell.Events } { ui_shell.bell.Events.wait(b.raw().to_i64().cast_unsigned(), 0) == 0 }
+
+pub fn run() -> u8 needs { std.sys.Stdio, ui_shell.bell.Events, std.tasks.Tasks } {
+    let bad = 0u8
+    let .Some(b) = ui_shell.bell.Bell.new() else { app.say("FAIL there is no bell"); return 1 }
+    let .Some(other) = ui_shell.bell.Bell.new() else { app.say("FAIL there is no second bell"); return 1 }
+    is(mut bad, "a new one has not rung", !waits(b) && !ui_shell.bell.came(b.raw()))
+    b.ring()
+    b.ring()
+    is(mut bad, "it rings until it is taken, however often one looks", waits(b) && waits(b) && waits(b))
+    is(mut bad, "two rings are one, taken once", ui_shell.bell.came(b.raw()) && !ui_shell.bell.came(b.raw()) && !waits(b))
+    b.ring()
+    is(mut bad, "one that comes after is heard", ui_shell.bell.came(b.raw()) && !waits(b))
+    for _ in 0..300_000 { b.ring() }
+    b.quiet()
+    is(mut bad, "one quiet is enough after any number", !waits(b))
+    scope { let t: std.tasks.Task<(), std.tasks.NoError> = fork { b.ring() }; t.join_ok() }
+    is(mut bad, "it rings from another thread", ui_shell.bell.came(b.raw()))
+    ui_shell.bell.rung(b.raw())
+    is(mut bad, "the road rings it by its number, and no other", waits(b) && !waits(other))
+    b.quiet()
+    ui_shell.bell.rung(0)
+    ui_shell.bell.rung(-1)
+    is(mut bad, "no number rings nothing", !waits(b) && !waits(other) && !ui_shell.bell.came(0) && !ui_shell.bell.came(-1))
+    app.say("${8 - bad} good, $bad bad")
+    if bad == 0 { 0 } else { 1 }
+}

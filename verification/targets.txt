@@ -106,9 +106,9 @@ decoy_predicates R mac/blood-ffi rust_copy rust_device rust_retain rust_tombston
 decoy_restore P ui_app blood_mirror_reuse blood_prepare blood_publish blood_reuse
 decoy_restore M ui_app same_mirror_reuse same_prepare same_publish same_reuse
 decoy_restore R ui_app swift_mirror_reuse swift_prepare swift_publish swift_reuse
-decoy_selection P ui_app blood_admit blood_clear blood_find blood_switch
-decoy_selection M ui_app same_admit same_clear same_find same_switch
-decoy_selection R ui_app swift_admit swift_clear swift_find swift_switch
+decoy_selection P ui_app blood_admit blood_clear blood_find blood_switch blood_refuse_unread
+decoy_selection M ui_app same_admit same_clear same_find same_switch same_refuse_unread
+decoy_selection R ui_app swift_admit swift_clear swift_find swift_switch swift_refuse_unread
 decompose_zero I mldsa decompose
 decompose_zero R mldsa normalize rust_split
 decompose_zero M mldsa agreement

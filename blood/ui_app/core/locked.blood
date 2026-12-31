@@ -97,7 +97,7 @@ fn with_login(file: str, host: str, e: vault.entry.Entry) -> Vec<u8> needs { app
     mac.wire.put_flag(mut c, false)
     mac.wire.put_flag(mut c, false)
     mac.wire.put_text(mut c, "")
-    let s = if app.device.Disk.read(file) is .Some(b) { app.call.made(|mut out| mac.quick.vb_mac_quick_store_from_bytes(b, mut out))? } else { app.call.made(|mut out| mac.quick.vb_mac_quick_store_new(mut out))? }
+    let s = if app.stored.sure_read(file)? is .Some(b) { app.call.made(|mut out| mac.quick.vb_mac_quick_store_from_bytes(b, mut out))? } else { app.call.made(|mut out| mac.quick.vb_mac_quick_store_new(mut out))? }
     defer app.call.end(s)
     let w = if e.edit_of is .Some(was) { app.call.made(|mut out| mac.quick.vb_mac_quick_store_upsert_edit_begin(s, host, was, c, mut out))? }
         else { app.call.made(|mut out| mac.quick.vb_mac_quick_store_upsert_begin(s, host, c, mut out))? }

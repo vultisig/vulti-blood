@@ -15,6 +15,8 @@ fn App.said(s: App, e: app.call.Fault) -> str {
         "Not a site" => return s.t("Not a site")
         x if x == BACKUP_FIRST => return s.t(BACKUP_FIRST)
         x if x == app.stored.NEWER => return s.t(app.stored.NEWER)
+        x if x == app.places.UNREAD_SAID => return s.t(app.places.UNREAD_SAID)
+        x if x == app.stored.TAKEN => return s.t(app.stored.TAKEN)
         "unknown device" => return s.t("Not one of your devices")
         "No host" => return s.t("Other device not found")
         "Connection closed" => return s.t("Connection lost")
@@ -33,7 +35,8 @@ fn App.said(s: App, e: app.call.Fault) -> str {
 /// At launch.
 pub fn App.load(mut s: App) needs { app.device.Disk } {
     s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}
-    s.unread = app.device.Disk.read(app.places.UNREAD).is_some()
+    // The main vault's file that cannot be read: there may be one, and no other is made over it.
+    s.unread = app.device.Disk.read(app.places.UNREAD).is_some() || app.device.Disk.checked_read(app.stored.MAIN).is_none()
     if s.unread { s.error = s.t(app.places.UNREAD_SAID) }
     s.has_main = app.stored.has_main()
     s.main_one = app.stored.main_one_device()
@@ -454,7 +457,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
         // One pressed twice, or settled on another device meanwhile, is not there any more.
         .Settle { record, how } => for p in s.open.contents.pending { if p.record == record { s.change([], .Held { record: record.clone(), how: how.clone() }); break } }
         .Get => s.look_up(false),
-        .AddDevice => s.add_device()?,
+        .AddDevice => if !app.system.code_first(mut s, .Device) { s.add_device()? },
         .PairBackup => if s.incoming.pairing && !s.has_main && !s.open.there() {
             s.check_person(s.t("Pair this device"), "", .PairBackup)
         },
@@ -583,7 +586,7 @@ fn open_vault(mut s: App) fails { app.call.Fault } {
 fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Entering) needs { std.tasks.Tasks, app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     match how {
         .Key { share } => { let proof = std.mem.replace(mut s.proof, 0); s.stop(); s.proof = proof; s.let_go(s.key_share); s.key_share = share; s.by_key = true; s.has_main = true }
-        .Other => { s.by_key = false; s.has_main = s.has_main || !o.stored.decoy }
+        .Other | .Watch => { s.by_key = false; s.has_main = s.has_main || !o.stored.decoy }
         .Made { .. } | .Shown => s.by_key = false
     }
     s.open = move o
@@ -619,6 +622,7 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     // Written beside the window, as any change. Until then what waits for a save waits for this one.
     let notes = if how is .Other { s.unlock_event() } else { [] }
     let _ = s.start(.App, .Save { open: s.open.lend(), all: [], notes: move notes, now: s.now, then: .First { came } })
+    if how is .Key { .. } { app.system.code_opened(mut s) }
     // The roster may be another now, or this device's place in it.
     s.look_for_keys(false)
 }

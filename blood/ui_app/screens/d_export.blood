@@ -36,11 +36,13 @@ fn Keys.end(mut k: Keys) {
 pub enum Then {
     Export { name: str, passphrase: str, removing: u8, both: bool }
     Renew { name: str, key: u64, removing: u8 }
+    AddWatch
 }
 pub fn drop_then(move t: Then) {
     match move t {
         .Export { name, passphrase, .. } => { let (n, p) = (move name, move passphrase); std.text.zeroize(mut n); std.text.zeroize(mut p) }
         .Renew { name, key, .. } => { let n = move name; std.text.zeroize(mut n); app.call.end(key) }
+        .AddWatch => ()
     }
 }
 
@@ -108,6 +110,7 @@ fn new_keys(mut s: app.App, removing: u8) needs { app.device.Disk, key_shares.Vc
 /// The person has said yes.
 pub fn go_on(mut s: app.App, move t: Then) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     match move t {
+        .AddWatch => add_watch_go_on(mut s)?,
         .Export { name, passphrase, removing, both } => {
             let (n, p) = (move name, move passphrase)
             defer std.text.zeroize(mut n)
@@ -166,15 +169,17 @@ pub fn commit_new_keys(mut s: app.App) needs { app.device.Disk, app.device.Keys,
     let was = r
     defer was.at.end()
     defer app.call.end(was.key)
-    let v = was.at.reread()?
+    // Where it does not read either nothing is written, and the key is kept for another try.
+    let again: Result<app.stored.Stored, app.call.Fault> = try { was.at.reread()? }
+    let v = match move again {
+        .Ok(x) => move x
+        .Err(_) => { not_renewed(mut s, was.at.place(), std.mem.replace(mut was.key, 0)); return }
+    }
     let kept: Result<(), app.call.Fault> = try { if v.decoy { v.new_key_in_decoy(s.now)? } else { v.new_keys_boxed(app.stored.copy_share(s.alone.stored.share)?, v.roster.clone(), [], false, s.alone.sealed_code, s.now)? } }
     if kept is .Err(_) {
         let at = v.place()
         v.end()
-        s.system.keys.renew = .Some(Renew { at: move at, key: std.mem.replace(mut was.key, 0) })
-        s.step = .Picture
-        s.screen = .EmergencyPicture
-        s.picture_error = "Could not save the new key. Keep both pictures."
+        not_renewed(mut s, move at, std.mem.replace(mut was.key, 0))
         return
     }
     let decoy = v.decoy
@@ -194,6 +199,13 @@ pub fn commit_new_keys(mut s: app.App) needs { app.device.Disk, app.device.Keys,
     s.screen = .Working { title: s.t("Unlocking") }
     s.keep_check()
     let _ = s.start(.Run, .Enter { stored: move v, unlocked: u, now: s.now, then: .Key { share } })
+}
+/// The new key is on no disk: its picture stays up, and the next try begins with the same.
+fn not_renewed(mut s: app.App, move at: app.stored.Stored, key: u64) {
+    s.system.keys.renew = .Some(Renew { at: move at, key })
+    s.step = .Picture
+    s.screen = .EmergencyPicture
+    s.picture_error = "Could not save the new key. Keep both pictures."
 }
 fn open_with(v: app.stored.Stored, share: u64) -> u64 needs { key_shares.Vc } {
     try { let p = app.setup.own_part(v.vault, share)?; defer p.zeroize(); app.setup.open(v.vault, v.share, p)? } catch { app.call.Fault { .. } => 0 }
@@ -237,6 +249,7 @@ pub fn export_goes_on(mut s: app.App) -> bool needs { app.link.Link } {
 pub fn stopped(mut s: app.App) {
     if s.system.export.on() { s.system.exports_left.push(std.mem.replace(mut s.system.export, app.export.none())) }
     s.system.keys.end()
+    wrist_stopped(mut s)
 }
 
 pub fn poll_export(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.Worker, key_shares.Vc } {
@@ -387,7 +400,7 @@ pub fn made_kept(mut s: app.App, hint: str) needs { app.device.Disk, key_shares.
 pub fn keys_section(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let one = s.open.stored.one_device()
     app.look.section(mut v, "keys", "", c) { mut v =>
-        if one { app.row_button(s, mut v, "new", "Make a new key", .Link, can_change(s), c, .System { msg: .NewKeys }) }
+        if one { app.row_button(s, mut v, "new", "Make a new key", .Link, can_change(s) || wants_code(s), c, .System { msg: .NewKeys }) }
         else { app.row_button(s, mut v, "export", "Export emergency key", .Link, can_change(s), c, .System { msg: .KeyForm }) }
     }
     app.footer(mut v, "keys why", if one { s.t(if s.open.stored.no_code() { "For when a copy of your picture is lost. The new one replaces it." } else { "Your code stops working on this device." }) } else { s.t(if s.open.stored.roster.len() == 2 { "For when one of your devices is lost. Needs both devices." }

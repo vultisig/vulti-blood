@@ -20,3 +20,7 @@ Regenerate the project from the current checkout before building. The generator 
 Keep the device folder at `Library/Application Support/Vulti Blood` and its Keychain service at `org.vulti.blood`. The simulator keeps its separate test folder. Signing checks alone cannot detect a different folder or service. A change to either requires an explicit migration.
 
 Run the update regression check against a generated project with `python3 ios/lab/test-update.py "$HOME/VultiLabBuild"`. It alters only temporary copies and never connects to a phone.
+
+### With the Apple Watch app
+
+Run `watch/drop-in.sh` on a vultisig/vulti checkout at v26.9 with the target `watchos-arm64`, then give that checkout as `VULTI_WATCH`. The project has a fourth target then, VultiWatch, which needs signing and a profile too. `sh ios/lab/check.sh VULTI` checks the project without building it (reports/ios/watch-phone.md).

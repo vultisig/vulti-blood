@@ -1,0 +1,64 @@
+diff --git a/pkg/ui/step.blood b/pkg/ui/step.blood
+index b5a4102a9..def0627a1 100644
+--- a/pkg/ui/step.blood
++++ b/pkg/ui/step.blood
+@@ -2133,6 +2133,14 @@ fn wipe_input(move ev: Option<ui.Input>) {
+ 
+ fn drop_stashed<Msg>(mut w: ui.Scene<Msg>) { wipe_input(std.mem.replace(mut w.input_stashed, .None)) }
+ 
++/// `s` in a block of its own; a single character as it is.
++fn own_text(s: str) -> str {
++    if s.len <= 1u64 || std.text.decode_char(s, 0u64).len == s.len { return s.clone() }
++    let t = std.text.with_capacity(s.len + 1u64)
++    t.push(s)
++    t
++}
++
+ priv fn clone_input(ev: ui.Input) -> ui.Input {
+     match ev {
+         ui.Input.Move { x, y } => ui.Input.Move { x, y }
+@@ -2141,8 +2149,8 @@ priv fn clone_input(ev: ui.Input) -> ui.Input {
+         ui.Input.Wheel { x, y, dy, dx, phase, momentum_phase, precise } => ui.Input.Wheel { x, y, dy, dx, phase, momentum_phase, precise }
+         ui.Input.Pan { x, y, dy } => ui.Input.Pan { x, y, dy }
+         ui.Input.Key { key, mods } => ui.Input.Key { key, mods }
+-        ui.Input.Preedit { text, cursor_start, cursor_end } => ui.Input.Preedit { text: text.clone(), cursor_start, cursor_end }
+-        ui.Input.Commit { text, composed } => ui.Input.Commit { text: text.clone(), composed }
++        ui.Input.Preedit { text, cursor_start, cursor_end } => ui.Input.Preedit { text: own_text(text), cursor_start, cursor_end }
++        ui.Input.Commit { text, composed } => ui.Input.Commit { text: own_text(text), composed }
+         ui.Input.SelectText { start, end } => ui.Input.SelectText { start, end }
+         ui.Input.Files { phase, x, y, paths, item, picture, pictures } => ui.Input.Files { phase, x, y, paths: paths.clone(), item: item.clone(), picture, pictures: pictures.clone() }
+         ui.Input.Cancel => ui.Input.Cancel
+@@ -2773,7 +2781,7 @@ fn route_input_after_prefix<Msg: std.Clone>(mut d: InputDriver, mut w: ui.Scene<
+             if !text.is_empty() && focused_input_target(w) is .Some((tgt, rect)) {
+                 w.input_stashed = .Some(clone_input(ev))
+                 let meta = d.input_meta
+-                return start_probe(mut d, mut w, tgt.owner.key, .CommitText { key: tgt.owner.key }, make_focus_ev(.Text { text: text.clone() }, rect, meta.mods, meta.time_ns))
++                return start_probe(mut d, mut w, tgt.owner.key, .CommitText { key: tgt.owner.key }, make_focus_ev(.Text { text: own_text(text) }, rect, meta.mods, meta.time_ns))
+             }
+             let plan = ui.input_begin(mut w, ev, d.input_serial)
+             return apply_input_plan(mut d, mut w, move plan)
+@@ -3852,7 +3860,8 @@ fn begin_edit_field<Msg>(mut w: Scene<Msg>, id: ui.Id, change: ui.FieldChange) -
+     w.hover_only_paint = false
+     let .Some(route) = w.field_route(id) else { return false }
+     if !(route.kind is .SingleLine) { return false }
+-    begin_request(mut w, ui.engine.FieldRequest { route, change: change.clone() })
++    let ui.FieldChange { operation, selection, time_ns, basis, .. } = change
++    begin_request(mut w, ui.engine.FieldRequest { route, change: ui.FieldChange { operation, selection, text: ui.engine.own_text(change.text), time_ns, basis } })
+     true
+ }
+ 
+diff --git a/pkg/ui/view.blood b/pkg/ui/view.blood
+index 0cd0c4e9d..d06280da0 100644
+--- a/pkg/ui/view.blood
++++ b/pkg/ui/view.blood
+@@ -1149,8 +1149,8 @@ priv fn wipe_input_kind(mut k: ui.InputKind) {
+ 
+ priv fn clone_input_kind(k: ui.InputKind) -> ui.InputKind {
+     match k {
+-        .Text { text } => .Text { text: text.clone() }
+-        .Composing { text, caret } => .Composing { text: text.clone(), caret }
++        .Text { text } => .Text { text: ui.engine.own_text(text) }
++        .Composing { text, caret } => .Composing { text: ui.engine.own_text(text), caret }
+         .FilesDropped { paths } => .FilesDropped { paths: paths.clone() }
+         .PicturesDropped { pictures } => .PicturesDropped { pictures: pictures.clone() }
+         .ItemOver { item } => .ItemOver { item: item.clone() }

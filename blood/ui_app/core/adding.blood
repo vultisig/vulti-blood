@@ -748,7 +748,7 @@ pub fn Adding.name_again(mut a: Adding) needs { app.device.Disk, app.device.Keys
 }
 
 fn Adding.place_name(mut a: Adding) needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
-    if app.stored.has_main() { fail say(ALREADY) }
+    if !app.stored.no_main() { fail say(ALREADY) }
     let f = app.stored.find(a.stored.name)?
     if move f.vault is .Some(v) { let had = v; had.end(); fail say(ALREADY) }
     a.stored.slot = f.slot

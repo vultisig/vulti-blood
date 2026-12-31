@@ -17,7 +17,9 @@ MAC = re.compile(r"Touch ID|this Mac|\bmacOS|System Settings|\bSafari|[Kk]eychai
 OWN = {"main.blood", "screens/d_menus.blood", "core/os.blood"}
 # The section that has it is not there on another system (`Os.agent`), and the names of browsers.
 GONE = {"New key on this Mac", "Made in this Mac and never leaves it: Touch ID each time ssh or git uses it. Or paste a key below to keep it in the vault.",
-        "ssh and git sign with your SSH keys through Vulti. Vulti stays in the menu bar and opens at login.", "Safari"}
+        "ssh and git sign with your SSH keys through Vulti. Vulti stays in the menu bar and opens at login.", "Safari",
+        # An iPhone alone has an Apple Watch (screens/d_watch.blood).
+        "On your iPhone: the Watch app, under Available Apps"}
 bad = 0
 for f in sorted([*here.glob("*.blood"), *here.glob("core/*.blood"), *here.glob("screens/*.blood"), *here.glob("groups/*.blood")]):
     if str(f.relative_to(here)) in OWN: continue

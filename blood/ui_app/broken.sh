@@ -75,8 +75,8 @@ an open door keeps the window busy~app/screens/d_work.blood~s/ \&\& !s.belled//~
 layout: Get is as wide as a page's button~app/screens/look.blood~s/.Get => (std.num.max(96.0, words + 52.0), 60.0)/.Get => (WIDE, 60.0)/~every screen fits
 layout: the home screen does not scroll~app/screens/way_in.blood~/^    \/\/ As high as the window/,/min_h: high, gap: 20/s/v.scroll("page"/v.col("page"/~every screen fits
 in the decoy, Delete vault leaves the others~app/work.blood~s/^            let all = s.open.stored.decoy$/            let all = false/~Delete vault in the decoy: every
-in the decoy, what waits for the vault stays~app/core/stored.blood~s/^    for n in app.device.Disk.names(app.inbox.FOLDER) .*$//~Delete vault in the decoy: every
-in the decoy, the files stay~app/core/stored.blood~s/^    for n in app.device.Disk.names("blobs") .*$//~Delete vault in the decoy: every
+in the decoy, what waits for the vault stays~app/core/stored.blood~s/^    for n in waiting .*$//~Delete vault in the decoy: every
+in the decoy, the files stay~app/core/stored.blood~s/^    for n in blobs .*$//~Delete vault in the decoy: every
 in the decoy, a deletion that failed is said to be done~app/core/stored.blood~s/^    if still { fail unwritten() }$//~Delete vault in the decoy that the disk
 Delete vault takes the other vaults too~app/work.blood~s/^            let all = s.open.stored.decoy$/            let all = true/~Delete vault: that vault goes
 a deleted vault leaves one slot more~app/core/stored.blood~s/\.Some(there) => if there { let _ = try filler() }/.Some(_) => { let _ = try filler() }/~Delete vault: that vault goes
@@ -300,7 +300,7 @@ date: a day there is not is taken~app/screens/d_date.blood~s/ || !day.is_real() 
 activity: a line beside the window is lost~app/saves.blood~s/if !notes.is_empty() { try/if notes.len() > 99 { try/~an unlock with another device is noted
 activity: an event is recorded without the lock~app/core/lockbox.blood~s/^        app.device.Disk.alone(BOX) { ok = add(/        { ok = add(/~two that record
 activity: the decoy's share is told without the lock~app/core/lockbox.blood~s/^    app.device.Disk.alone(BOX) { ok = tell(/    { ok = tell(/~two that record
-codes out: they are taken without the lock~app/core/fill.blood~s/^    app.device.Disk.alone(CODES_OUT) { all = /    { all = /~two that write the codes
+codes out: they are taken without the lock~app/core/fill.blood~s/^    app.device.Disk.alone(CODES_OUT) { if app/    { if app/~two that write the codes
 listed: the system's list is never made~app/jobs.blood~s/s.ask(.App, move list, .System { wanted: .Nothing }) }/app.host.spent(move list) }/~the system's list is made
 listed: a deleted vault stays listed~app/work.blood~s/; s.ask(.App, .ListClear, .System { wanted: .Nothing }) }/ }/~the system's list is made
 listed: a site's logins are one already~app/core/fill.blood~s/for l in move code_logins(entries) {/for l in move listed_codes(entries, []) {/~the system's list is made
@@ -486,6 +486,60 @@ later version: written over by what is open~app/core/stored.blood~s/ catch { e =
 damaged decoy: no new keys~app/core/keychange.blood~0,/^    let held = held_decoy(s)?$/s//    let held = load(s.decoy_slot, s.name)?/~new keys, their confirmation
 damaged decoy: no confirmation~app/core/keychange.blood~/^pub fn Stored.confirmed/,/^}/s/held_decoy(s)?/load(s.decoy_slot, s.name)?/~new keys, their confirmation
 damaged decoy: no device pinned again~app/core/keychange.blood~/^pub fn Stored.repin_decoy/,/^}/s/held_decoy(s)?/load(s.decoy_slot, s.name)?/~new keys, their confirmation
+unread slot: taken for an empty one~app/core/stored.blood~s/else { fail unread() }$/else { return .None }/~slots that cannot be read are no
+unread slot: the decoy opens for the vault's name~app/core/stored.blood~s/^        if !known { v.end_keeping_slot(); fail unread() }$//~one read that fails
+unread slot: no vault here, where neither could be read~app/core/stored.blood~s/^    if !known { fail unread() }$//; s/^    let other = load(decoy_slot, name)?/    let other: Option<Stored> = if known { load(decoy_slot, name)? } else { .None }/~slots that cannot be read are no
+unread slot: refused before the decoy's was looked for~app/core/stored.blood~s/\.None => { known = false }/.None => { fail unread() }/~a name whose slot cannot be read
+unread slot: free for another name~app/core/devices.blood~s/app\.stored\.slot_file(slot)?\.is_some()/app.device.Disk.read(app.stored.file_of(slot)?).is_some()/~a vault is not renamed into
+unread slot: the decoy's is as none~app/core/stored.blood~s/slot_file(real\.decoy_slot)?/app.device.Disk.read(file_of(real.decoy_slot)?)/~slots that cannot be read are no
+taken slot: a vault that is made goes over another~app/core/stored.blood~s/^    if !same \&\& !s\.decoy { fail .*$//~a vault that is made is never
+taken slot: a decoy does not go over another one's~app/core/stored.blood~s/if !same \&\& !s\.decoy {/if !same {/~a vault that is made is never
+unread file: the main vault counts as another~app/core/stored.blood~s/let new = sure_read(MAIN)? != /let new = app.device.Disk.read(MAIN) != /~the main vault's file: an unlock
+unread file: the main vault is said to be gone~app/core/stored.blood~s/{ app\.device\.Disk\.checked_read(MAIN) is \.Some(\.None) }/{ !has_main() }/~the main vault's file: an unlock
+unread file: the roster is written over~app/core/beside.blood~s/^    if !known { return }$//; s/if known { put(m) }/put(m)/~the roster, the log's copy
+unread file: what came goes though the roster was not written~app/core/beside.blood~s/^    if !known { return }$//~the roster, the log's copy
+unread file: an empty log over the copy~app/core/beside.blood~s/if !(app\.device\.Disk\.checked_read(LOG) is \.Some(\.None)) {/if app.device.Disk.read(LOG).is_some() {/~the roster, the log's copy
+unread file: what came for the lock is written over~app/core/beside.blood~s/if app\.stored\.sure_read(INBOX_LOG)? is/if app.device.Disk.read(INBOX_LOG) is/~the roster, the log's copy
+unread file: what came for the lock goes at its second read~app/core/beside.blood~/^pub fn merge_inbox_log/,/^}/s/log_of(b)/log_in(INBOX_LOG)/~the roster, the log's copy
+unread file: a new box over the lock's activity~app/core/lockbox.blood~s/if app\.stored\.sure_read(BOX)? is/if app.device.Disk.read(BOX) is/~the activity of the lock
+unread file: a new box at the start~app/core/lockbox.blood~s/app\.device\.Disk\.checked_read(BOX) is \.Some(\.None)/app.device.Disk.read(BOX).is_none()/g~the activity of the lock
+unread file: the other devices' boxes are written over~app/core/boxes.blood~s/{ if app\.device\.Disk\.checked_read(FILE)? is/{ if app.device.Disk.read(FILE) is/~the activity of the lock
+unread file: the number of the last package is forgotten~app/core/brought.blood~s/if app\.stored\.sure_read(app\.beside\.PACKAGE_OF)? is/if app.device.Disk.read(app.beside.PACKAGE_OF) is/~a package that waits
+unread file: a package goes when the vault's file is not read~app/core/brought.blood~s/^    if k\.is_empty() \&\& !app\.stored\.no_main() { return false }$//~a package that waits
+unread file: what is held for others is written over~app/core/relay.blood~s/= app\.stored\.sure_read(FILE)? else/= app.device.Disk.read(FILE) else/~what is held for the other
+unread file: what others used is written over~app/core/relay.blood~s/told_in(app\.stored\.sure_read(TOLD)?)/told()/~what is held for the other
+unread file: what others used goes with the roster unread~app/core/relay.blood~s/if app\.beside\.kept_surely()? is/if app.beside.kept() is/~what is held for the other
+unread file: this device's uses are written over~app/core/relay.blood~s/^    if app\.device\.Disk\.checked_read(OWN_USES)\.is_none() { return }$//~what is held for the other
+unread file: a save joins though its note is not read~app/core/inbox.blood~s/checked_read("$FOLDER\/$at\.meta")? else/read("$FOLDER\/$at.meta") else/~a save whose note cannot be read
+unread file: a save is passed on without its note~app/core/inbox.blood~s/let \.Some(said) = app\.device\.Disk\.checked_read("${i\.at}\.meta") else { continue }/let said = app.device.Disk.read("${i.at}.meta")/~a save whose note cannot be read
+unread file: the list of what is in the vault is written over~app/core/inbox.blood~s/^    if app\.device\.Disk\.checked_read(DONE)\.is_none() { return }$//~the list of the saves
+unread file: a save that is in the vault comes back~app/core/inbox.blood~s/^    if app\.device\.Disk\.checked_read(DONE)\.is_none() { return \.Failed }$//~the list of the saves
+unread file: the devices' keys are written over~app/core/inbox.blood~s/ || app\.device\.Disk\.checked_read(PEERS)\.is_none() { return }/ { return }/~the list of the saves
+unread file: what comes for a member counts as taken~app/core/member.blood~s/(ship_surely()?, app/(ship(), app/~a membership that cannot be read
+unread file: what waits for a member is written over~app/core/member.blood~s/app\.stored\.sure_read(PENDING)?)/app.device.Disk.read(PENDING))/~a membership that cannot be read
+unread file: what waits for a member goes~app/core/member.blood~s/^    if app\.device\.Disk\.checked_read(SHIP)\.is_none() || .*$//~a membership that cannot be read
+unread file: a member counts as none~app/core/member.blood~s/{ if app\.stored\.sure_read(SHIP)? is/{ if app.device.Disk.read(SHIP) is/~a membership that cannot be read
+unread file: an empty store for Get~app/core/fill.blood~s/app\.stored\.sure_read(app\.quick\.STORE)?/app.device.Disk.read(app.quick.STORE)/~Get's store, the codes
+unread file: a login into an empty store~app/core/locked.blood~s/if app\.stored\.sure_read(file)? is/if app.device.Disk.read(file) is/~Get's store, the codes
+unread file: the codes left are written over~app/core/fill.blood~s/^    if app\.device\.Disk\.checked_read(CODES_OUT)\.is_none() { return false }$//~Get's store, the codes
+unread file: the codes left go unread~app/core/fill.blood~s/{ if app\.device\.Disk\.checked_read(CODES_OUT)\.is_some() { all = pieces_left(now); app\.device\.Disk\.remove(CODES_OUT) } }/{ all = pieces_left(now); app.device.Disk.remove(CODES_OUT) }/~Get's store, the codes
+unread file: another home's SSH keys are written over~app/core/ssh.blood~s/^    if app\.device\.Disk\.checked_read(LIST)\.is_none() || .*$//~Get's store, the codes
+unread file: the SSH keys' names are said to be gone~app/core/ssh.blood~s/app\.device\.Disk\.checked_read(ROOT) is \.Some(\.None)/app.device.Disk.read(ROOT).is_none()/~Get's store, the codes
+unread file: the devices asked about are written over~app/core/devices.blood~s/if app\.stored\.sure_read(KEPT)? is/if app.device.Disk.read(KEPT) is/~Get's store, the codes
+unread file: no vault here~app/core/device_keys.blood~s/^    let \.Some(roster) = .*$/    let roster = app.device.Disk.read(app.beside.ROSTER)/~whether a vault is here
+unread folder: the slots count as none~app/core/stored.blood~s/checked_names("slots") ?? { fail unread() }/names("slots")/~slots that cannot be listed
+unread folder: the changed slot is written alone~app/core/stored.blood~s/checked_names("slots") ?? { return false }/names("slots")/~slots that cannot be listed
+unread folder: a device with no vault~app/core/stored.blood~s/let \.Some(all) = app\.device\.Disk\.checked_names("slots") else { return false }/let all = app.device.Disk.names("slots")/~slots that cannot be listed
+unread folder: Delete vault says nothing of it~app/core/stored.blood~s/^    if !listed { fail unread() }$//~Delete vault from the decoy
+Delete vault: what waits and the files are not looked at again~app/core/stored.blood~s/, (app\.inbox\.FOLDER\.clone(), waiting), ("blobs", blobs)\]/]/~Delete vault from the decoy
+unread folder: a folder of the disk that cannot be listed is empty~app/core/device.blood~s/if !(kind is std\.sys\.IoKind\.NotFound) { return \.None }/()/~a folder of a real disk
+unread folder: a folder that is not there cannot be listed~app/core/device.blood~s/if !(kind is std\.sys\.IoKind\.NotFound) { return \.None }/if true { return .None }/~a folder of a real disk
+copy: kept though what is said of it was not written~app/core/inbox.blood~s/if !app\.device\.Disk\.write("$at\.meta", std\.bytes\.of_str("{$meta}")) || /let _ = app.device.Disk.write("$at.meta", std.bytes.of_str("{$meta}")); if /~a copy is kept with what
+copy: it is not taken back~app/core/inbox.blood~s/if app\.device\.Disk\.checked_remove("$at\.bin")\.is_some() { app\.device\.Disk\.remove("$at\.meta") }/app.device.Disk.remove("$at.meta")/~a copy is kept with what
+copy: its note goes though the save stays~app/core/inbox.blood~s/if app\.device\.Disk\.checked_remove("$at\.bin")\.is_some() {/if app.device.Disk.checked_remove("$at.bin").is_some() || true {/~a copy is kept with what
+copy: an unlock takes the note of one that comes~app/core/inbox.blood~s/ \&\& (end != "\.meta" || is_members(.*) == \.Some(false))//~a copy is kept with what
+backup: written over the last one without what was not read~app/core/backup.blood~s/^    if r\.unread > 0 { .*$//~the backup that is written over
+backup: a file that is not there holds it up~app/core/backup.blood~s/\.Some(\.None) => ()/.Some(.None) => { r.unread += 1 }/~the backup that is written over
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

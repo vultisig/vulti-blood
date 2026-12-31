@@ -201,6 +201,12 @@ class Look:
             if pins["BLOOD_COMPILER_SHA256"] not in said["blood"]: self.faults.append(f"{p}: the compiler is not the pinned one ({said['blood'][:60]})")
             if pins["LIBLLVM_SHA256"] not in said.get("libllvm", ""): self.faults.append(f"{p}: libLLVM is not the pinned one ({said.get('libllvm', '')[:80]})")
             if said.get("release_cc") != "libllvm": self.faults.append(f"{p}: BLOOD_RELEASE_CC was {said.get('release_cc')}")
+        if "toolkit" in said and not os.environ.get("VB_REHEARSAL") and said["toolkit"] != pins["BLOOD_UI"]: self.faults.append(f"{p}: the toolkit is not the pinned one ({said['toolkit'][:50]})")
+        # The C compilers, linkers and other tools the platform's script named (lib.sh vb_made_by): each one's bytes are some pin's.
+        sums = {v for k, v in pins.items() if k.endswith("_SHA256")}
+        for role in ("cc", "ld", "ar", "strip"):
+            m = re.search(r"sha256=([0-9a-f]{64})", said.get(role, ""))
+            if m and m.group(1) not in sums: self.faults.append(f"{p}: {role} is no pinned tool ({said[role][:90]})")
         if os.environ.get("VB_REHEARSAL"): self.faults = [f for f in self.faults if not (str(p) in f and "the compiler is not the pinned one" in f)]
 
     def path(self, p):

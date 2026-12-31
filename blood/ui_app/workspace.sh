@@ -58,6 +58,13 @@ fi
 if ! grep -q 'fn Cmds.tap_origin' "$to/pkg/ui/app.blood"; then
     patch -s -d "$to/pkg/ui" -p1 < "$here/origin.patch"
 fi
+# A short text is wiped with its field (the fork's be8fc4e4c, which a later toolkit has itself). The patch goes on whole and without fuzz, or there is
+# no workspace. The second patch is the first with the lines around it as the 0.0.27 toolkits have them.
+if ! grep -q 'fn own_text(' "$to/pkg/ui/step.blood"; then
+    short=$here/short-texts.patch
+    patch -s -F0 --dry-run -d "$to" -p1 < "$short" > /dev/null 2>&1 || short=$here/short-texts-27.patch
+    patch -s -F0 -d "$to" -p1 < "$short" || { echo "workspace: the toolkit at $ui_rev does not take $short" >&2; exit 1; }
+fi
 # The 0.0.25 toolkit split these packages out of ui. Use the selected
 # manifest so the old and new pins cannot silently mix their dependencies.
 ui_deps=
