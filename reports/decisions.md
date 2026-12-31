@@ -1098,7 +1098,17 @@ The owner gave a DigitalOcean token for a test between two devices, and then: "w
 and iroh-blood for latency, speed, bandwidth, reliability in all cases. We need to match or beat the original rust/go clients. Report
 back to me with findings".
 
-- At most three small machines at a time, tagged `vulti-link-test`, 10 dollars in all. The coordinator alone uses the token, and deletes
+- At most three small machines at a time (six since 13:22 UTC, on the owner's "Yeah go"), tagged `vulti-link-test`, 10 dollars in all. The coordinator alone uses the token, and deletes
   only machines it made, by their number. The account's other machines are not touched, nor are their regions used.
 - Test keys and test vaults only; loads go between our own machines and relays, not over public relays.
 - Tailcat against Go's client, iroh against the released Rust. No change of cryptography, format or wire message comes of it.
+
+## 95. Iroh may go direct (2026-12-31)
+
+Told that the released iroh goes direct between two devices and ours by relays alone, that adding it is 2,000 to 3,000 lines and 100
+to 200 KB by estimate, and that the number of a path goes into each packet's nonce, which wants the owner's yes and a cryptographer's,
+the owner: "I'm ok with adding iroh direct. If it means faster sync".
+
+- So it is built, exactly as the released iroh does it, the nonce with it, and compared with the released library byte for byte.
+- "If it means faster sync" is measured, in the app, before it lands: with it against without it.
+- A cryptographer reads that part before any release. No other primitive, key or format changes.
