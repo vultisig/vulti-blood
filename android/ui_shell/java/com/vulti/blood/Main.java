@@ -32,6 +32,7 @@ public final class Main extends Activity {
         Phone.begin(this);
         Phone.load();
         BloodView view = new BloodView(this, BloodView.Blending.SRGB);
+        view.growWhole();
         Phone.protectReader(view);
         view.setId(1);
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
