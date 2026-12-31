@@ -65,6 +65,9 @@ A limit that stays: the writer is a model, and nobody can say what its training 
 | `checks/linux/services.py`, `keyring` and `plain`: GNOME Keyring 46.1 and secret-tool 0.21.4 | 16 of 16, three times over, 1,200 sessions in each |
 | SecretStorage itself, on the same keyring | each reads what the other kept, encrypted: 200 of 200 |
 | `checks/linux/keyring_broken.py` | six broken copies, six seen |
+| `checks/linux/keyring_ct.py`: under valgrind on x86-64, release build, the secrets as undefined memory | no branch and no address by the secret number, the shared one, the key or the text; when opening, by the verdict on the padding alone. Five leaks planted, five seen |
+
+The same look at the old code told of two branches in its reduction. Not looked at: other processors, a build without optimisation, and what is left in memory afterwards.
 
 With four clients at once GNOME Keyring 46.1 aborts by itself (old code 5 runs of 6, new 4 of 6; one or two at a time none of 16). The check opened its 1,200 sessions four at a time; it now opens them one after another, as the app does.
 
