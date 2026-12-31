@@ -49,6 +49,13 @@ if [ "$(cat std-of 2> /dev/null)" != "$BIN $UI" ]; then
     (cd ui && BLOOD_CACHE_DIR=$V/cache-std "$V/compiler/blood" build --std-store "$V/std" > "$V/std.out" 2>&1) || { tail -5 "$V/std.out" >&2; exit 1; }
     echo "$BIN $UI" > std-of; git -C src worktree remove --force "$V/ui"; rm -rf cache-std
 fi
+# The std store by its bytes too, where release/pins has BLOOD_UI_STD_SHA256: the digest of its files' digests, in the order of their names
+# (it is the same on every build: two here gave one). Without that line the store stands on the compiler's sum and the toolkit's commit alone.
+STD=$(sed -n 's/^BLOOD_UI_STD_SHA256=//p' "$root/release/pins" | head -1)
+if [ -n "$STD" ]; then
+    got=$(cd std && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-64)
+    [ "$got" = "$STD" ] || { echo "tools: the std store in $V/std is $got, release/pins names $STD" >&2; exit 1; }
+fi
 mkdir -p bin; ln -sfn "$V/compiler/blood" bin/blood
 echo "export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_SRC=$V/src BLOOD_STD_STORE=$V/std BLOOD_CACHE_DIR=\${BLOOD_CACHE_DIR:-$V/cache} PATH=$V/bin:\$PATH" > env.sh
 echo "tools: $(bin/blood --version), SHA-256 $BIN, toolkit $UI, in $V"
