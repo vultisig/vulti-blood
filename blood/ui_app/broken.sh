@@ -532,8 +532,8 @@ unread folder: the changed slot is written alone~app/core/stored.blood~s/checked
 unread folder: a device with no vault~app/core/stored.blood~s/let \.Some(all) = app\.device\.Disk\.checked_names("slots") else { return false }/let all = app.device.Disk.names("slots")/~slots that cannot be listed
 unread folder: Delete vault says nothing of it~app/core/stored.blood~s/^    if !listed { fail unread() }$//~Delete vault from the decoy
 Delete vault: what waits and the files are not looked at again~app/core/stored.blood~s/, (app\.inbox\.FOLDER\.clone(), waiting), ("blobs", blobs)\]/]/~Delete vault from the decoy
-unread folder: a folder of the disk that cannot be listed is empty~app/core/device.blood~s/if !(kind is std\.sys\.IoKind\.NotFound) { return \.None }/()/~a folder of a real disk
-unread folder: a folder that is not there cannot be listed~app/core/device.blood~s/if !(kind is std\.sys\.IoKind\.NotFound) { return \.None }/if true { return .None }/~a folder of a real disk
+unread folder: a folder of the disk that cannot be listed is empty~app/core/device.blood~s/if !(kind is std\.sys\.IoKind\.NotFound) || !stands(root) { return \.None }/if !stands(root) { return .None }/~a folder of a real disk
+unread folder: a folder that is not there cannot be listed~app/core/device.blood~s/if !(kind is std\.sys\.IoKind\.NotFound) || !stands(root) { return \.None }/if true { return .None }/~a folder of a real disk
 copy: kept though what is said of it was not written~app/core/inbox.blood~s/if !app\.device\.Disk\.write("$at\.meta", std\.bytes\.of_str("{$meta}")) || /let _ = app.device.Disk.write("$at.meta", std.bytes.of_str("{$meta}")); if /~a copy is kept with what
 copy: it is not taken back~app/core/inbox.blood~s/if app\.device\.Disk\.checked_remove("$at\.bin")\.is_some() { app\.device\.Disk\.remove("$at\.meta") }/app.device.Disk.remove("$at.meta")/~a copy is kept with what
 copy: its note goes though the save stays~app/core/inbox.blood~s/if app\.device\.Disk\.checked_remove("$at\.bin")\.is_some() {/if app.device.Disk.checked_remove("$at.bin").is_some() || true {/~a copy is kept with what
@@ -548,6 +548,14 @@ the vault's file unread: no way out at the second start~app/own_keys.blood~s/\&\
 the vault's file unread: the page at the first start~app/own_keys.blood~s/s\.main_unread == \.Again \&\&/s.main_unread != .No \&\&/~the vault's file cannot be read
 backup: a file that could not be read is laid on the folder~app/screens/backup.blood~s/s\.sharing\.auto_unread = read\.unread > 0/s.sharing.auto_unread = false/~the page: a backup, a restore of it, a file that is none, an
 the vault's file unread: the page shuts another vault off~app/own_keys.blood~s/ \&\& s\.vaults\.other == 0 \&\& !s\.route\.other//~the vault's file cannot be read
+vanished folder: its files count as not there~app/core/device.blood~s/kind is std\.sys\.IoKind\.NotFound \&\& stands(root) {/kind is std.sys.IoKind.NotFound {/~what the app's folder lies on
+vanished folder: its lists are empty~app/core/device.blood~s/ || !stands(root) { return \.None }/ { return .None }/~what the app's folder lies on
+vanished folder: a file is said to have been gone~app/core/device.blood~s/code == std\.os\.ENOENT \&\& stands(root) {/code == std.os.ENOENT {/~what the app's folder lies on
+vanished folder: a new one is made for a file~app/core/device.blood~s/^        if !stands(root) { return false }$//~what the app's folder lies on
+vanished folder: a new one is made for a slot~app/core/device.blood~s/\.Some(stands(root) \&\& moved_in(/.Some(moved_in(/~what the app's folder lies on
+vanished folder: a new one is made for a lock~app/core/device.blood~s/^        if !stands(root) { f(); return }$//~what the app's folder lies on
+vanished folder: a new one is made for the slots' lock~app/core/device.blood~s/if root\.is_empty() || !stands(root) { return }/if root.is_empty() { return }/~what the app's folder lies on
+vanished folder: a new device counts as one~app/core/device.blood~s/is_folder(base) || is_folder(.*$/is_folder(base)/~what the app's folder lies on
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

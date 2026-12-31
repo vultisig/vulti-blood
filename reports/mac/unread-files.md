@@ -84,3 +84,14 @@ Two lose something small, and are left:
 At the first start that cannot read `main/vault.bin` the app says so, and notes it in `main/unread`. A start that reads it, or finds none, takes the note
 away. Where a later start cannot read it either, the page that a missing key has is shown, with "Start anew on this device": it moves the old files aside
 and deletes none. On a device with two vaults the message alone is shown, for the page would shut the other one off. The core's part is tried by a test; the page has tests in own_keys_tests, not run here.
+
+## What the app's folder lies on goes away
+
+A file under a drive or a home that has gone away answers "not found", as one that never was. `app.device.stands` tells them apart: the app's folder is
+there, or the folder that it is made in is, as on a new device. With neither, a read, a list and a removal have failed, and nothing is written, so that no
+new folder is made where the old one was. It is in `Folder`, which the layers of all platforms end in, and before the lock files of `places`.
+
+Tried by a test on a real disk under Linux: the folder above is moved away with the vault open, and back.
+
+Not told apart: an app's folder that was deleted by itself, or a drive that is mounted at the app's folder itself, looks like a new device. At its start on
+Linux the app makes the folder above its own, where the account may.
