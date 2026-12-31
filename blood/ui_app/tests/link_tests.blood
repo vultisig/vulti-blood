@@ -446,3 +446,55 @@ test "two queues: while much is on its way what a person waits for goes at once,
         c.end()
     } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
 }
+
+test "what waits for a device that is taken out of the vault meanwhile never goes" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut a, mut b, mut c, 2, wire)
+        for _ in 0..1 { app.adding_tests.lock(mut a, wire); app.adding_tests.lock(mut b, wire) }
+        assert app.adding_tests.unlock(mut a, mut b, wire) == "unlocked unlocked"
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        for gone in [false, true] {
+            put(wire, "full.Mac A", "1")
+            provide { app.link.Wire(wire, "Mac A") } {
+                for t in ["blob_none", "delta"] { let m = app.link.message(t); m.log("delta", std.bytes.of_str("{\"records\":[],\"retired\":{}}")); a.w.s.flow.ch.send(move m)? }
+            }
+            assert a.w.s.flow.ch.holds()
+            if gone { let id = a.w.s.flow.peer; a.w.s.open.stored.roster.retain { r => r.0 != id } }
+            // Still no room, and then there is.
+            a.turn(wire)
+            assert a.w.s.flow.ch.holds() == !gone
+            std.sync.Shared.with_mutex<app.device.Files, ()>(wire, |mut f: app.device.Files| { let _ = f.take("full.Mac A") })
+            a.turn(wire)
+            assert !a.w.s.flow.ch.holds()
+            let came: Vec<str> = []
+            provide { app.link.Wire(wire, "Phone B") } { while b.w.s.flow.ch.next()? is .Some(m) { came.push(m.t()) } }
+            assert (came.contains("delta") && came.contains("blob_none")) == !gone && !(gone && (came.contains("delta") || came.contains("blob_none")))
+        }
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
+}
+
+test "a raw frame before there is a session ends the run: nothing is sealed there" {
+    provide { std.sys.Host, key_shares.Os, key_shares.System } {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        std.sync.Shared.with_mutex<app.device.Files, ()>(wire, |mut f: app.device.Files| f.set("s1.guest.0", [1u8, 2, 3]))
+        let c = app.link.Channel { sid: "s1", host: true }
+        assert provide { app.link.Wire(wire, "A") } { try { let _ = c.next()?; "" } catch { e => e.why.clone() } } == "Malformed message: raw frame"
+    }
+}
+
+test "what the other side reads is what its hello or finish says, each by itself; a device from before says nothing of it" {
+    let all: Vec<str> = []
+    for said in ["", ",\"sketch\":1", ",\"raw\":1,\"sketch\":1", ",\"pack\":1", ",\"raw\":1,\"pack\":1,\"sketch\":1", ",\"raw\":2,\"p\":1"] {
+        let c = app.link.Channel { sid: "s1" }
+        c.heard(try { app.link.read(std.bytes.of_str("{\"t\":\"finish\"$said}"))? } catch { _ => { assert false; return } })
+        all.push("${if c.sketches { "s" } else { "-" }}${if c.raw { "r" } else { "-" }}${if c.packs { "k" } else { "-" }}${if c.pieces { "p" } else { "-" }}")
+    }
+    assert all == ["----", "s---", "sr--", "----", "srk-", "---p"]
+}

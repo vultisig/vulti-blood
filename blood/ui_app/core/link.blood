@@ -490,6 +490,15 @@ pub fn Channel.flush(mut c: Channel) needs { Link } fails { app.call.Fault } {
         if move first is .Some(m) { c.put(move m)? }
     }
 }
+pub fn Channel.holds(c: Channel) -> bool { !(c.waits.is_empty() && c.files.is_empty()) }
+/// What waits goes nowhere, and is wiped: whether the other side may have it was asked when it was said, and that one is no device of this vault any more.
+pub fn Channel.drop(mut c: Channel) {
+    for o in mut c.waits { o.wipe() }
+    for o in mut c.files { o.wipe() }
+    c.waits = []
+    c.files = []
+    c.file = .None
+}
 pub fn Out.wipe(mut o: Out) { o.b.zeroize(); if move std.mem.replace(mut o.att, .None) is .Some(a) { let x = move a; x.1.zeroize() } }
 
 fn Channel.put(mut c: Channel, move o: Out) needs { Link } fails { app.call.Fault } {

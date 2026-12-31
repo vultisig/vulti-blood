@@ -526,6 +526,7 @@ pub fn App.poll(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device
 }
 
 fn App.poll_flow(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+    if s.flow.ch.holds() && s.flow.turn == .Linked && !s.is_own_device() { s.flow.ch.drop() }
     while s.flow.on() {
         let went: Result<bool, app.call.Fault> = try s.step()
         match went {

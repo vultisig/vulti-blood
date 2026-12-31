@@ -39,7 +39,16 @@ a stranger's answer is taken~app/core/refresh.blood~s/^    id != 0 \&\& id != v.
 a change made while another comes is lost~app/flow.blood~s/if all_told { s.flow.told = s.log_version() }/s.flow.told = s.log_version()/~a second device
 the new device keeps nothing~app/core/adding.blood~s/^    a.stored.save()?$//~a second device
 the old share stays~app/core/keychange.blood~s/^    s.change(share, roster, before, waiting)$/    app.call.end(share)/~a second device
-a frame that was changed is taken~app/core/link.blood~s/let plain = app.call.bytes(64 + sealed.len(), .*$/let plain = sealed.clone()/~a run that is left
+a frame that was changed is taken~app/core/link.blood~s/let plain = app.call.bytes(64 + sealed.len(), .*$/let plain = sealed.clone()/~raw sealed frames
+a raw frame that was changed is taken~app/core/link.blood~s/let plain = app.call.bytes(64 + f.len(), .*$/let plain = f[1..].to_vec()/~a run that is left
+a raw frame before there is a session is taken~app/core/link.blood~s/if c.session == 0 { fail bad("raw frame") }/if c.session == 0 { continue }/~a raw frame before there is a session
+bytes that no field names are passed over~app/core/link.blood~s/{ if !rest.is_empty() { fail bad("raw frame") }; return m }/{ return m }/~what a raw frame holds
+the big bytes may be any field's~app/core/link.blood~s/if k.is_empty() || k == "t" || m.has(k) {/if k.is_empty() {/~what a raw frame holds
+a device from before raw frames gets them~app/core/link.blood~s/c.raw = one(m, "raw");/c.raw = true;/~what the other side reads
+packed ones go to who reads none~app/core/link.blood~s/c.packs = c.raw \&\& one(m, "pack")/c.packs = c.raw/~what the other side reads
+a file goes before a change~app/core/link.blood~s/let first = try { Option<Out>.Some(if c.waits.is_empty() {/let first = try { Option<Out>.Some(if !c.files.is_empty() {/~two queues
+what waits goes to a device that is removed~app/flow.blood~s/^    if s.flow.ch.holds() \&\& .*$//~what waits for a device
+a deleted login is news of its uses for ever~app/core/uses.blood~s/if live.contains(id) { own.push/if true { own.push/~a login that was used here
 the code tells its text~app/screens/joining.blood~s/app.look.code(mut v, qr, s.t("Vulti code"), s.code_side(), c)/app.look.code(mut v, qr, qr, s.code_side(), c)/~a code for another
 Get shows the password~app/screens/way_in.blood~s/f.password, true, c)/f.password, false, c)/~Get while locked
 what Get found stays~app/state.blood~s/if at == GET .*$//~Get while locked

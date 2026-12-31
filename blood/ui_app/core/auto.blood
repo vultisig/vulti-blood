@@ -568,8 +568,16 @@ fn offer(mut r: Run, now: bool) needs { app.device.Keys, app.link.Link, key_shar
     r.ch.send_open(move m)?
 }
 
+/// Whoever is at the other end is still what it was when the session was opened: a device of this vault, a member of it, or one of the owner's.
+fn may_have(s: app.App, r: Run) -> bool needs { app.device.Disk } {
+    if r.role == .Member { return member_by(s, r.pin).is_some() }
+    if r.role == .Shared { return if s.sharing.ship is .Some(x) { x.device(r.pin) != 0 } else { false } }
+    if own(s) is .Some(o) { id_of(o, r.pin) != 0 } else { false }
+}
+
 fn one(mut s: app.App, move given: Run) -> Run needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
     let r = move given
+    if r.ch.holds() && !may_have(s, r) { r.ch.drop() }
     let went: Result<(), app.call.Fault> = try {
         // Some frames in a round, so that a long log holds nothing up.
         for n in 0..16 {
