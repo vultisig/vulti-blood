@@ -5,7 +5,7 @@ Every file of every PATH is searched, packages inside packages too (zip, apk, aa
 installer's LZMA, and zlib streams of 1 KiB or more), for each needle of release/forbidden.tsv that is for PLATFORM, as ASCII and as UTF-16LE.
 Then what only the package's own form can say: an Android manifest that can be debugged or is a test's, a version that
 is not release/version's or an application id that is a test build's (an APK through aapt2 of ANDROID_HOME, a bundle through VB_BUNDLETOOL), an Apple
-bundle with get-task-allow.
+bundle with get-task-allow, a watch app's own names, slices, files and notices (watchos.py; PLATFORM watch, PATH its .app or what holds it).
 
 Exit 0: none found. 1: something found, each printed with the file it is in. 2: it could not look.
 --must-find N: the other way round, for the check of this check: exit 0 only if at least N different needles ARE found
@@ -229,12 +229,19 @@ class Look:
             for f in sorted(p.rglob("*")):
                 if f.is_file() and not f.is_symlink(): self.data(str(f), f.read_bytes())
             for plist in sorted(p.rglob("Info.plist")): self.plist(plist)
+            if self.platform == "watch": self.watch(p)
         elif p.is_file():
             b = p.read_bytes(); self.data(str(p), b)
             if p.suffix == ".deb": self.deb(p)
             if p.suffix == ".msi": self.msi(p)
             if self.platform == "windows" and b[:2] == b"MZ" and NSIS not in b and not p.name.startswith("vulti-"): self.version_resource(str(p), b)
         else: self.faults.append(f"{p}: is not there")
+
+    def watch(self, p):
+        import watchos
+        r = subprocess.run([sys.executable, str(here / "names.py"), "--say", "PHONE_ID"], capture_output=True, text=True, env=dict(os.environ, VB_KIND="release"))
+        if r.returncode: self.faults.append(f"names.py --say PHONE_ID: {r.stderr.strip()[:120]}"); return
+        self.faults += watchos.faults(p, r.stdout.strip(), (here.parent / "THIRD-PARTY-NOTICES.md").read_bytes(), version())
 
     def deb(self, p):
         v, n = version()
