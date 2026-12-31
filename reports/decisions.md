@@ -1053,3 +1053,13 @@ The owner, testing 26.46 (4422) on the Mac:
 - Guides for steps outside the app: "use "simple" screenshots or images or gifs to explain", "minimal text", "I
   don't want to blow out the binary": one to three small pictures a guide, one short line each, 300 KB of
   pictures a platform at most.
+
+## 91. Share and Show code are one button (2026-12-31)
+
+The owner, with a picture of the iPhone's ask for a 2FA code that another own device waits for: "this should be the same
+button, and sharing should show it, not be separate actions".
+
+- One button, "Share": after the one check of the person it fills the field on the device that asked and shows the code
+  here, then "Done". Closing before that declines, as before. The same for a card's CVV. On every system.
+- What goes over the wire does not change: "Show code" sent the code there already.
+- An ask with no field waiting keeps its one button "Show code"; another person's ask keeps its own page.
