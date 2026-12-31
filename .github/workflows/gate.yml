@@ -1,4 +1,4 @@
-# THROWAWAY, never to be merged: build 4429 (f5147c597), the busy onlooker for two devices with three waits at 90 s, each timed; ten machines, twice on each.
+# THROWAWAY, never to be merged: build 4429 (f5147c597), the busy onlooker for two devices with three waits at 90 s; what each device made on its disk, step by step; ten machines, busy and idle on each.
 name: gate
 on: { workflow_dispatch: { inputs: { which: { default: all } } } }
 permissions: { contents: read }
@@ -28,4 +28,4 @@ jobs:
         shell: bash
         run: |
           . "$VT/env.sh"; W=$RUNNER_TEMP/ws; git rev-parse HEAD; blood/ui_app/workspace.sh $W > /dev/null && (cd $W && blood build app.main --release --symbols -o $W.eye) && blood/ui_app/devices.sh $W.eye $W.devices | tail -1 || exit 2
-          bad=0; for i in 1 2; do rc=0; python3 blood/ui_secure/app/onlooker_times.py busy $W.eye $W.devices two > said 2>&1 || rc=$?; sed "s/^/R${{ matrix.n }}.$i /" said; echo "TRY machine ${{ matrix.n }} run $i: exit $rc: $(grep -E 'did not go|tell the vault' said | tail -1 | cut -c1-150)"; [ $rc = 0 ] || bad=1; done; exit $bad
+          bad=0; for i in busy idle; do rc=0; python3 blood/ui_secure/app/onlooker_times.py ${i/idle/} $W.eye $W.devices two > said 2>&1 || rc=$?; sed "s/^/R${{ matrix.n }}.$i /" said; echo "TRY machine ${{ matrix.n }} $i: exit $rc: $(grep -E 'did not go|tell the vault' said | tail -1 | cut -c1-150)"; [ $rc = 0 ] || bad=1; done; exit $bad

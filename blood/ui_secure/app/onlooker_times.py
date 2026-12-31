@@ -102,7 +102,7 @@ def t_long(l):
     if a[0] in ("waitentries", "waitentry") or (a[0] == "expect" and a[1].startswith("Linked to")): a[-1] = str(T_LIMIT)
     return "\t".join(a) + sep + step
 import itertools, threading as _t
-T_NTH = itertools.count(); T_SAY = _t.Lock(); T_KEEP = {}
+T_NTH = itertools.count(); T_SAY = _t.Lock(); T_KEEP = {}; H_IDS = {}
 
 def walk(d, script, called, link, looks, seen=None, holds=False):
     """One device's walk; what is on its disk at each step of `looks`, by its name. `seen`: the steps that were looked at, of both devices."""
@@ -119,7 +119,7 @@ def walk(d, script, called, link, looks, seen=None, holds=False):
             if not (d / "held").exists(): break
             took.append(time.time() - last)
             if "  <- " in l and looks:
-                step = l.split("  <- ")[1]; out[step] = eye.look(began); step = f"{called}, {step}"
+                step = l.split("  <- ")[1]; out[step] = eye.look(began); H_IDS.setdefault(str(d), []).append((step, eye.ids, 0)); step = f"{called}, {step}"
                 if seen is not None:
                     if step in seen: seen[step].set()
                     if step in AFTER and not seen[AFTER[step]].wait(300): break
@@ -206,7 +206,13 @@ def start(two, last):
 
 def one(two, kind, real, i):
     last = ("vault", "decoy")[i % 2]; base = STARTS[two, last]; d = Path(tempfile.mkdtemp(dir=room)); shutil.copytree(base, d, dirs_exist_ok=True, symlinks=False, ignore=shutil.ignore_patterns("u.png"))
-    out = session(d, two, real, kind, COUNT[two, last][0 if real else 1]); shutil.rmtree(d); return out
+    out = session(d, two, real, kind, COUNT[two, last][0 if real else 1])
+    if kind == "work" and two:
+        with T_SAY:
+            for w, m in (("a", "Mac A"), ("b", "Mac B")):
+                at = H_IDS.get(str(d / w), []); room_ = out[f"{m}, lock"].get("main/help-done.json", {}).get("room")
+                print(f"H {'busy' if busy else 'idle'} {'vault' if real else 'decoy'} last-{last} {i} {w} room {room_} made " + " ".join(f"{s_.replace(' ', '')}={n_}" for s_, n_, _ in at), flush=True)
+    shutil.rmtree(d); return out
 
 def odds(x, y):
     """How likely such a difference between two groups is by chance alone (Mann and Whitney, two-sided, with ties)."""
