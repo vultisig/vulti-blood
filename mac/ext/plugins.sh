@@ -20,7 +20,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$out" ] && [ -n "$browser" ] && [ ! -e "$out" ] || { echo "plugins: --browser EXTENSION, and a new folder" >&2; exit 1; }
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "plugins: needs blood 0.0.23" >&2; exit 1 ;; esac
+case "$(blood --version)" in "blood 0.0.27 "*) ;; *) echo "plugins: needs blood 0.0.27" >&2; exit 1 ;; esac
 team=243DQ8379V; id=$("$shell/own-name.sh" ID); name=$("$shell/own-name.sh" NAME); group=$team.$("$shell/own-name.sh" SHARED)
 mkdir -p "$out"; out=$(cd "$out" && pwd); src=$(mktemp -d "$out/src.XXXXXX"); trap 'rm -rf "$src"' EXIT
 
