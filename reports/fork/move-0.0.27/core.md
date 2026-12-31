@@ -179,6 +179,25 @@ Three causes, each tried on a scratch copy; nothing in a port or in the compiler
 
 What is left without a cause: the two picture rows and KeyShare.fromBytes, whose ratios hardly differ between the compilers; VaultLog.deltaPartsFor (1.23 of 0.0.22), VaultLog.sketch and fingerprint, totpCode, one save's entryIndex; and why newLogin was 0.77 of the Rust on the core session's machine.
 
+### The branch `vulti-wip/picture-speed` (pictures and core-speed): two of 89 rows are over the Rust (2026-12-31)
+
+| Call | Rust µs | Blood µs | main / Rust | branch / Rust (runs) |
+|---|--:|--:|--:|--:|
+| newLogin | 0.91 | 1.18 | 1.72 | **1.30** (1.28 to 1.33): over |
+| totpFromSecret | 0.19 | 0.22 | 1.22 | **1.16** (1.10 to 1.16): over, by the safety work that the coordinator decided to keep |
+| parseOtpauth | 0.60 | 0.55 | 1.12 | 0.93 (0.90 to 0.93) |
+| HiddenPicture.hide | 14,936,728 | 10,219,491 | 1.09 | 0.70 (0.66 to 0.71) |
+| EmergencyKey.fromPicture | 820,447 | 704,129 | 1.05 | 0.85 (0.84 to 0.87) |
+| siteLabels | 0.27 | 0.27 | 1.04 | 0.96 (0.96 to 1.00) |
+| KeyShare.fromBytes | 169.18 | 169.56 | 1.01 | 1.00 (0.96 to 1.03): equal within noise |
+| planPasswordImport, 1,000 rows | 3,328.80 | 3,238.61 | 1.00 | 0.99 (0.96 to 1.05): equal within noise |
+
+All rows: `core/speed-picture-branch.md`. The same picture bytes come out as before for the same input and chance; most memory 310 MB (309 before); a 60-times-a-second thread beside it missed no turn.
+
+**The shorter clearing of the vector registers, measured on its own commit** (`vulti/scrub-vl` a0b4943b on the pin): 2 % faster over all rows; newLogin 1,246 to 1,216 ns, totpFromSecret 197 to 187, parseOtpauth 579 to 549, siteLabels 273 to 259. One row is slower without an overlap of runs (a device's part of a setup, 1.07; no cause found). newLogin stays over the Rust with it. It waits for the next move of the pin.
+
+**Proof of the branch**, 759b5c6c, x86-64, both back ends: 7,121,768 cases, 0 wrong, 0 traps; residue, threads, the freed-block search and the search for pieces clean; broken copies: imports 17, list 45, slice 16, picture 14, picture_gallery 12, all caught; picture_key 12 of 13. The 13th counts the cells of a picture's middle and not of the whole, which changes the order of the search and when its budget ends, but no key in any case: a test of the port's own catches it (27b3dc97).
+
 ## 5. Constant time
 
 A new compiler makes new code, so all of it was traced or read again (`ct/`).
