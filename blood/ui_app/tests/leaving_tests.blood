@@ -181,3 +181,49 @@ test "a person's save in the app is a change to send, and so is one made while l
         t.end()
     } catch { e => why(e) } }
 }
+
+/// The system's word to the phone's entry.
+fn asks(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> bool {
+    provide { app.device.Memory(o.f), app.link.Wire(wire, o.name.clone()) } { o.w.s.now = o.now; app.auto.look(mut o.w.s) }
+}
+/// A look needs a build that has it (VB_LOOKS=1): in every other the asking is refused.
+@timeout(ms: 120000)
+test "a look for news: locked, over with the first round that brings none, at once with nobody there, never alone; and not in an ordinary build" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        let had = numbers(t.b)
+        app.adding_tests.lock(mut t.b, t.wire)
+        // In front: no.
+        assert !asks(mut t.b, t.wire)
+        app.auto.left(mut t.b.w.s)
+        t.pass(1)
+        if !app.build_kind.LOOKS { assert !asks(mut t.b, t.wire) && !app.auto.looking(t.b.w.s); t.end(); return }
+        // Something new on the other one.
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 20)
+        let said: Vec<u32> = []
+        for there in [true, true, false] {
+            assert asks(mut t.b, t.wire) && app.auto.looking(t.b.w.s) && !asks(mut t.b, t.wire)
+            if there { t.meet("Mac A", "Phone B") }
+            let took: u64 = 0
+            while app.auto.looking(t.b.w.s) && took < 60 { t.pass(1); took += 1; assert bare(t.b, had) }
+            assert took < app.auto.LEAVE_MOST && app.auto_tests.steps(t.b) == "" && !app.auto.leaves(t.b.w.s)
+            said.push(app.auto.look_said(t.b.w.s))
+            // It rests: nothing is begun until the next one, or until it is in front.
+            t.pass(3)
+            assert app.auto_tests.steps(t.b) == ""
+        }
+        // Nor is one that comes to it answered.
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert app.auto_tests.steps(t.b) == ""
+        // One that the system cut off holds up no other.
+        assert asks(mut t.b, t.wire)
+        t.b.now += app.auto.LEAVE_MOST + 100
+        assert asks(mut t.b, t.wire) && app.auto.looking(t.b.w.s)
+        // The first brought it, the second found nothing more, and nobody answered the third.
+        let got: Vec<(u32, u32)> = [((x / 256) % 256, x % 256) for x in said]
+        if got != [(1, 1), (1, 0), (0, 0)] { std.sys.Stdio.eprintln("$got") }
+        assert got == [(1, 1), (1, 0), (0, 0)] && records_wait(t.b)
+        t.end()
+    } catch { e => why(e) } }
+}

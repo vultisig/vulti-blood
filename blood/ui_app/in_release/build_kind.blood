@@ -3,6 +3,9 @@ namespace app.build_kind
 
 /// Whether this program is for people.
 pub const RELEASE: bool = true
+/// Whether a phone that is out of sight looks for news now and then (core/leaving.blood, `look`): VB_LOOKS=1 for a test build, and off in every other
+/// until its cost to the battery is measured (decision 97).
+pub const LOOKS: bool = false
 
 pub fn words() -> Option<str> needs { std.sys.Env } { .None }
 pub fn language() -> Option<str> needs { std.sys.Env } { .None }
