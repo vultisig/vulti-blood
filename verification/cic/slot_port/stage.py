@@ -78,7 +78,7 @@ if group=='history':
     shutil.copyfile(here/'history.proof',pkg/'proofs/history.proof')
     names.append('same_epoch.history')
 elif group=='faults':
-    sequence('device','pub fn with_slots(', 'if root.is_empty() { return }', 'if (try std.sys.Fs.make_dir_all(root)) is .Err(_) { return }','"$root/slots.lock"', 'else { return }', 'let held = (try std.sys.Fs.lock(fd, .Exclusive)) is .Ok(_)', 'if held { f() }','std.sys.Fs.close_quiet(move fd)', 'fn checked_read(', 'if kind is std.sys.IoKind.NotFound { .Some(.None) } else { .None }','if name == "slots" { with_slots(root, f); return }')
+    sequence('device','pub fn with_slots(', 'if root.is_empty() || !stands(root) { return }', 'if (try std.sys.Fs.make_dir_all(root)) is .Err(_) { return }','"$root/slots.lock"', 'else { return }', 'let held = (try std.sys.Fs.lock(fd, .Exclusive)) is .Ok(_)', 'if held { f() }','std.sys.Fs.close_quiet(move fd)', 'fn checked_read(', 'if kind is std.sys.IoKind.NotFound && stands(root) { .Some(.None) } else { .None }','if name == "slots" { with_slots(root, f); return }')
     sequence('places','if name == "slots" { app.device.with_slots(own, f); return }')
     sequence('patient','let held = ask(d, l, .Alone { name: name.clone() }) is .Held','if may_run(name == "slots", held) { f() }', 'if held { let _ = d.calls.try_send((0, .Free)) }')
     sequence('stored','const WRITING: str = "slots"')
@@ -91,6 +91,7 @@ elif group=='faults':
 priv struct WorkerSpec {}
 ''')
     names.append('may_run.verified')
+    # prepared: the root is named, stands (cf290c91) and can be made.
     # Swift's withLock has no failed callback result. Compare callback admission
     # after it has acquired io to Blood's fallible file-lock prerequisites.
     pair('callback','prepared opened held',

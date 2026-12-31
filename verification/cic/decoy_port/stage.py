@@ -92,7 +92,7 @@ if group=='selection':
     sequence('AppModel','func enterUnlocked(', 'if !stored.isDecoy, !store.isMain(stored.vault) { try? store.setMain(stored) }')
     sequence('Storage','func isMain(', 'return main.vaultBytes() == mine', 'func setMain(', 'guard !isMain(vault) else { return }', 'main.removeNotes()', 'main.clearSyncFiles()', 'try main.publish(vault)', 'main.keepEmptyLogCopy()')
     sequence('keys','fn enter_shown(', 'o.stored.set_main()?', 'fn enter(', 'o.stored.set_main()?')
-    sequence('stored','fn Stored.set_main(', 'if s.decoy { return }', 'let new = sure_read(MAIN)? != .Some(blob.clone())','if new {', 'app.beside.clear()', 'app.places.put_new(MAIN, blob)', 'if new { app.beside.keep_empty_log()? }')
+    sequence('stored','fn Stored.set_main(', 'if s.decoy { return }', 'let .Some(was) = app.device.Disk.checked_read(MAIN) else { fail app.call.Fault { tag: app.call.OTHER, why: MAIN_UNREAD } }', 'let new = was != .Some(blob.clone())','if new {', 'app.beside.clear()', 'app.places.put_new(MAIN, blob)', 'if new { app.beside.keep_empty_log()? }')
     pair('switch','decoy previous opened',
         '''if decoy == 0 && previous != opened { return opened }
     previous''',
