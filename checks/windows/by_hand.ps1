@@ -58,8 +58,10 @@ function Into { Press 'Unlock'; Press 'Choose your key'; File "$folder\picture.p
 New-Item -ItemType Directory -Force $folder | Out-Null
 try {
     Start-App; Ok 'it starts and shows a window'; Pictured 'at the start'
-    # A first start: the welcome, once (screens/d_first.blood; Windows has no row to allow), and what the page behind it tells.
-    if (-not (Find 'Continue' 'Button' 15) -or -not (Welcomed)) { Bad 'a first start has no welcome' }; Press 'Continue'; if (Find 'Got it' 'Button' 5) { Press 'Got it' }
+    # A first start: the welcome, once (screens/d_first.blood), then the row of the browsers' extension where a browser is that it fits, and what the page behind them tells.
+    if (-not (Find 'Continue' 'Button' 15) -or -not (Welcomed)) { Bad 'a first start has no welcome' }; Press 'Continue'
+    if ($env:BROWSER) { if (-not (Find 'Browser extension' 'Button' 10)) { Bad "no row for the browsers' extension, though $env:BROWSER is here" }; Ok "there is a row for the browsers' extension"; Press 'Continue' }
+    if (Find 'Got it' 'Button' 5) { Press 'Got it' }
     Press 'Add vault'; Press 'This computer and a picture key'; Press 'Continue'
     Field 'Vault name' $name; Field 'Vault name again' $name; Press 'Create vault'
     if ($kind -eq 'release') {
