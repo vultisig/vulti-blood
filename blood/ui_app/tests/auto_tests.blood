@@ -729,7 +729,7 @@ test "an unlock while two devices shake hands does not end that: each says what 
 
 test "while two devices shake hands one is unlocked and locked again, or another vault is open there than the one it began for: that is over, and the other is no link and no session" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        let (wrong, locked) = (0u64, 0u64)
+        let (wrong, locked, others) = (0u64, 0u64, 0u64)
         for hosts in [false, true] {
             let t = Three.new(2, false)?
             for k in 1..5u64 { for other in [false, true] {
@@ -738,9 +738,10 @@ test "while two devices shake hands one is unlocked and locked again, or another
                 t.rounds(1)
                 if hosts { t.meet("Phone B", "Mac A") } else { t.meet("Mac A", "Phone B") }
                 t.rounds(k)
-                assert begun(t.b)
-                let said = false
+                // Later it has said already what it is.
+                let said = !begun(t.b)
                 if other {
+                    if !said { others += 1 }
                     // The same devices are in its list.
                     let disk = app.setup_screens_tests.files()
                     let o = provide { app.device.Memory(disk), app.device.Guarded(t.c.k) } { app.keep_tests.open("blood test nine") catch { e => { std.sync.Shared.release_mutex<app.device.Files>(move disk); kept.end(); t.end(); fail e } } }
@@ -755,9 +756,10 @@ test "while two devices shake hands one is unlocked and locked again, or another
                     // Unlocked for one turn, and what it is has not been said yet.
                     t.b.w.s.open = move kept
                     t.b.turn(t.wire)
-                    said = !begun(t.b)
+                    said = said || !begun(t.b)
                     kept = std.mem.replace(mut t.b.w.s.open, app.session.Open.none())
-                    if !said { locked += 1; t.rounds(8) }
+                    if !said { locked += 1 }
+                    t.rounds(8)
                 }
                 let (link, stays) = (t.a.w.s.flow.on() || t.b.w.s.flow.on(), steps(t.a).contains("kept") || steps(t.b).contains("kept"))
                 if !said && (link || stays || begun(t.b)) { std.sys.Stdio.eprintln("hosts $hosts, after $k, other $other: link $link, stays $stays, begun ${begun(t.b)}"); wrong += 1 }
@@ -768,7 +770,8 @@ test "while two devices shake hands one is unlocked and locked again, or another
             } }
             t.end()
         }
-        assert wrong == 0 && locked >= 3
+        if locked < 3 || others < 4 { std.sys.Stdio.eprintln("locked $locked, others $others") }
+        assert wrong == 0 && locked >= 3 && others >= 4
     } catch { e => why(e) } }
 }
 
