@@ -419,6 +419,30 @@ test "backup first: recover records and an attachment without choosing the backu
 }
 
 @tag("slow") @timeout(ms: 600000)
+test "the run for the third device waits for a save that has the vault on loan: the slot goes over to it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = fresh(4, 0)?
+        app.setup_screens_tests.asked_again(t.k)
+        provide { app.device.Memory(t.f), app.device.Guarded(t.k), app.link.Wire(t.f, "Mac A") } {
+            let s = app.screens_tests.full(0)?
+            let slot = s.open.stored.slot
+            s.sharing.adding.step = .ThirdReady
+            for what in ["save", "close"] {
+                s.running = [app.Running { id: 1, span: .Vault, what: what.clone() }]
+                assert s.saving()
+                s.poll_adding()
+                assert s.sharing.adding.step == .ThirdReady && s.open.there() && s.open.stored.slot == slot && s.error.is_empty()
+            }
+            // It is back: the run is looked at, and this one has nobody in it.
+            s.running = []
+            s.poll_adding()
+            assert !s.sharing.adding.on() && !s.error.is_empty()
+            s.close()
+        }
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
 test "backup first: two and three devices scan once each and complete the selected setup" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let had = lost(1, NAME, true)?

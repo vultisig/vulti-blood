@@ -377,6 +377,7 @@ fn App.run_after(mut s: App, move then: app.sharing.Then) needs { app.device.Dis
             s.sharing.adding = app.adding.invite(key, app.link.Link.name())?
             s.add_screen()
         }
+        .PairName => { let went: Result<(), app.call.Fault> = try s.sharing.adding.name_again(); match went { .Ok(_) => s.add_screen(), .Err(e) => s.add_failed(e) } }
         .AddWithKey { key } => s.add_with_key_go_on(key)?,
         .System { then } => app.system.go_on(mut s, move then)?,
         .Shared { qr, route } => { let (q, r) = (move qr, move route); defer std.text.zeroize(mut q); defer std.text.zeroize(mut r); app.joined.begin(mut s, q, r)? }

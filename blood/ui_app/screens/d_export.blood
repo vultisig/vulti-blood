@@ -23,7 +23,7 @@ pub struct Keys {
     /// New keys of a vault on one device, until they are checked.
     renew: Option<Renew> = .None
 }
-/// The vault's name, and in the decoy the share it was opened with. SECRET.
+/// The vault's name and its slots, by which it is read again, and in the decoy the share it was opened with. SECRET.
 pub struct Renew { at: app.stored.Stored, key: u64 }
 
 fn Keys.end(mut k: Keys) {

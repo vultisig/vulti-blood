@@ -548,6 +548,8 @@ test "backup first: only join the matching vault and wait for approval before re
             assert a.w.press("Scan backup QR") == "" && a.w.s.screen == .Scanning
             a.w.send(.Image { bytes: app.device.code_png(c.w.s.shown_code()) ?? [] })
             a.turn(wire)
+            // Its code was carried to the other device meanwhile: the person is asked once more, for the name that comes now.
+            app.setup_screens_tests.late(c.k)
             for _ in 0..14 { a.turn(wire); b.turn(wire); c.turn(wire) }
             if matches {
                 assert c.w.s.incoming.same && c.w.s.screen == .RestoreOffer && c.w.s.open.there()

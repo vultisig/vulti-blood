@@ -250,7 +250,14 @@ fn App.add_failed(mut s: App, e: app.call.Fault) needs { app.link.Link } {
 }
 
 fn App.add_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if s.sharing.adding.step == .NameAsks {
+        s.sharing.adding.step = .NameAsked
+        s.check_person(s.t("Pair this device"), "", .PairName)
+        return true
+    }
     if s.sharing.adding.step == .ThirdReady {
+        // A save that is out has the vault on loan, with the slot that goes over to the run below.
+        if s.saving() { return false }
         // Only continue after the imported records and attachments are durable.
         if !s.open.there() || s.open.stored.roster.len() != 2 { fail app.call.Fault { tag: app.call.OTHER, why: "No vault" } }
         let decoy: Vec<u8> = if s.open.contents.decoy is .Some(d) { d.vault.clone() } else { [] }
