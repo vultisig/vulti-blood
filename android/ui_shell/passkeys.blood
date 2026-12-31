@@ -120,8 +120,9 @@ pub fn list_these(all: [Key]) needs { app.device.Disk } {
         b.push_str("}")
     }
     b.push_str("]")
-    // The main vault's session writes it, and no other: anew each time, after Get's stores, and as old as all beside the slots (`app.places.AFTER`).
-    let _ = app.places.put(LIST, b)
+    // The main vault's session writes it, and no other: as old as all beside the slots, and after Get's stores (`app.places.AFTER`), whose job has made it
+    // anew. The same list is not made once more: the decoy's session makes it once.
+    let _ = app.places.put_new(LIST, b)
     app.places.even()
 }
 /// One more, made while the vault was locked; in the place of one with its id.
