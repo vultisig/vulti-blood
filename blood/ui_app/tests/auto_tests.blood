@@ -506,6 +506,42 @@ test "an ask while the phone is away: its silent session counts no more, each ro
 /// Device `d` has shown the code of that ask.
 fn acks(mut t: Three, id: str, d: u8) { let m = app.link.In {}; m.set("t", std.bytes.of_str("\"code_piece_ack\"")); m.set("id", std.bytes.of_str("\"$id\"")); m.set_num("device", d.to_u64()); t.a.w.s.items.split.acked(m) }
 
+/// The sessions that stay, by their ids.
+fn kept_ones(o: app.setup_screens_tests.One) -> str { let t = ""; for r in o.w.s.sharing.auto.runs { if r.step == .Kept { t.push("${r.ch.sid} ") } }; t }
+
+test "both ask, both doubt their old session and dial each other at once: they agree on one that stands, and neither throws it out again" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, true)?
+        t.meet("Phone B", "Mac A")
+        t.pass(8)
+        let old = kept_ones(t.a)
+        assert old != "" && kept_ones(t.b) == old
+        assert t.a.w.s.items.split.post("id-1", "elm.example", "ada", app.pieces_tests.code(1, "AAAA"), t.a.now, true, false, [], app.pieces.Who { me: 1, others: [2] }, t.a.now)
+        assert t.b.w.s.items.split.post("id-2", "fir.example", "ada", app.pieces_tests.code(2, "BBBB"), t.b.now, true, false, [], app.pieces.Who { me: 2, others: [1] }, t.b.now)
+        // Nothing comes by it for either.
+        t.a.now += 3
+        t.a.turn(t.wire)
+        t.b.now += 3
+        // An offer alone takes nobody's place.
+        t.meet("Phone B", "Mac A")
+        t.a.turn(t.wire)
+        t.b.turn(t.wire)
+        let early = kept_ones(t.a).contains(old)
+        t.met += 1
+        for x in [("Mac A", "host"), ("Phone B", "guest")] { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("met.${x.0}", std.bytes.of_str("conn${t.met} ${x.1}\n"))) }
+        t.rounds(12)
+        t.pass(6)
+        let (a, b) = (kept_ones(t.a), kept_ones(t.b))
+        t.pass(15)
+        let one = kept_ones(t.a)
+        assert early
+        assert a == b && a != ""
+        assert one == a && kept_ones(t.b) == a
+        assert t.a.w.s.items.split.seen.len() == 1 && t.b.w.s.items.split.seen.len() == 1
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "three devices, and one of them answers: nobody waits any more, though the third never hears of it and the one that answered goes away" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(3, true)?
