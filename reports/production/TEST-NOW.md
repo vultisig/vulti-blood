@@ -4,9 +4,10 @@ The owner, 31 December: "get all platforms ready to test as fast as possible". O
 session. **Test builds, for made-up vaults only**: no cryptographer has reviewed this; nothing here is signed with
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
-**Where main is** (session A, 31 December 08:17 UTC): the seventh landing, **666d275e4740c923fb27918fe261bd601ab25e82, build 4424**.
-**Every platform's package is built from that one commit**; until its row says 4424, a row is of the package before. The
-fast gate has run on it (907 of 907); **the slow gate has not: `release/green` is the older 140106db0**.
+**The packages are of the seventh landing, main 666d275e4740c923fb27918fe261bd601ab25e82, build 4424**, one round for every
+platform; until its row says 4424, a row is of the package before. The fast gate has run on it (907 of 907); **the slow gate
+has not: `release/green` is the older 140106db0**. Main itself has gone on since: the eighth landing is 1528748d, build
+4425 (session A, 31 December 08:42 UTC), the ninth is in its gate. No package on this page is of either.
 Blood 0.0.27: compiler 565f42c7 `f77f9ca7…b712b`, toolkit 7877893d. A row that names an earlier commit is of a
 package that is being rebuilt.
 A row says **awaited** where its session has not sent its package yet: that is not a package, do not go looking.

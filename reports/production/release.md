@@ -124,7 +124,7 @@ test build does write.
 
 Not shown: a second machine for the Linux packages; arm64 as a release build (`release/build.sh` refuses it); any release
 build of the Mac or iPhone app, and the switches asked of one. The three commits 28ffd1238, 1640c29be and e4deca149 are
-in the eighth landing's gate, not on main when this was written.
+on main since the eighth landing, 1528748d.
 
 ## Did not do
 
