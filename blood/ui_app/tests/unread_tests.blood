@@ -332,13 +332,13 @@ test "a watch that has left, and the roster cannot be read: it is looked for aga
     provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } {
         let d = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move d)
-        let pin: [u8; 32] = [7; 32]
+        let pin = Vec.filled(app.adding.WHOLE, 7u8)
         let key: [u8; 65] = [4; 65]
         let (p, k) = (std.enc.base64_str(pin, .Standard), std.enc.base64_str(key, .Standard))
         provide { app.device.Memory(d) } {
             assert app.device.Disk.write(app.stored.MAIN, text("a vault")) && app.device.Disk.write("main/roster.json", text("{\"v\":1,\"device\":1,\"roster\":{},\"cosigners\":[{\"id\":6,\"pin\":\"$p\",\"key\":\"$k\",\"name\":\"Ada's Watch\",\"at\":5,\"epoch\":1}]}"))
             assert live_watches() == 1
-            let w = app.Watch { clock: 9, gone: [(pin.to_vec(), [app.auto.mark_of(text("a vault"))])] }
+            let w = app.Watch { clock: 9, gone: [(pin.clone(), [app.auto.mark_of(text("a vault"))])] }
             provide { app.decoy_slot_tests.Mute(d, "main/roster.json") } { assert !w.left() && w.gone.len() == 1 }
             assert live_watches() == 1 && w.left() && w.gone.is_empty() && live_watches() == 0
         }
