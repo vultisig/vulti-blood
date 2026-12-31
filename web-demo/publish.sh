@@ -1,6 +1,7 @@
 #!/bin/sh
 # Puts web-demo/page of a commit on the branch that GitHub Pages serves: gh-pages, which holds these files, .nojekyll and nothing else.
 # The page is public: only a commit that is on main is published, and only if paste.cjs finds nothing left of a password in its memory.
+# OWNER_SAYS_NOW=1: the owner asked for it at that moment, and it is not on main yet. The paste check stands all the same.
 #   publish.sh [--push] [commit]      the commit is origin/main unless one is named; without --push it only shows what would change
 # The branch grows by a commit each time and is never replaced. PAGES_REMOTE: another repository, for a try.
 set -eu
@@ -9,7 +10,7 @@ push=; [ "${1:-}" != --push ] || { push=1; shift; }
 remote=${PAGES_REMOTE:-$(git -C "$root" remote get-url origin)}
 git -C "$root" fetch -q origin main
 rev=$(git -C "$root" rev-parse "${1:-origin/main}")
-git -C "$root" merge-base --is-ancestor "$rev" origin/main || { echo "$rev is not on main: not published" >&2; exit 1; }
+[ -n "${OWNER_SAYS_NOW:-}" ] || git -C "$root" merge-base --is-ancestor "$rev" origin/main || { echo "$rev is not on main: not published" >&2; exit 1; }
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 git init -q -b gh-pages "$t/site"
 if git -C "$t/site" fetch -q --depth 1 "$remote" gh-pages 2>/dev/null; then git -C "$t/site" reset -q --soft FETCH_HEAD
