@@ -20,8 +20,9 @@ echo 'Package { name: "app", src: "." }' >app/package.blood
 struct Wave { live: bool = false, began: u64 = 0, back: bool = false, progress: f32 = 0.0, from: f32 = 0.0 }
 struct Play { running: bool = false, time: u64 = 0 }
 fn Play.advance(mut p: Play, now: u64) { p.time = now; p.running = false }
-struct Help { play: Play = Play {} }
-struct System { help: Help = Help {} }
+struct Help { open: Option<u64> = .Some(1), play: Play = Play {} }
+struct Browsers { play: Play = Play {} }
+struct System { help: Help = Help {}, browsers: Browsers = Browsers {} }
 struct Picker { progress: f32 = 1.0 }
 fn Picker.advance(mut _p: Picker, _now: u64) {}
 @derive(Copy, Eq) enum Part { Other, Sync }

@@ -74,7 +74,7 @@ struct App {
     window: bool = true, big: bool = false, flow: bool = false
     open: Open = Open {}, sharing: Sharing = Sharing {}, got: Option<u64> = .None
     words: Words = Words {}
-    screen: Screen = .Unlocked, fields: Vec<Field> = [Field {}, Field {}], finding: bool = false
+    first: u8 = 0, screen: Screen = .Unlocked, fields: Vec<Field> = [Field {}, Field {}], finding: bool = false
     menu: u8 = 0, path: Vec<Page> = [], sheet: Sheet = .None, items: Items = Items {}, alert: bool = false
 }
 // The shared toolbar restores desktop focus only. Android row focus is separate.
@@ -110,12 +110,26 @@ sed -n '/^fn App.up(/,/^}/p' "$ws/app/state.blood" >>app/back.blood
 sed -n '/^fn phone_edges</,/^}/p; /^@derive(Copy, Eq) enum PhoneBack /p; /^fn App.phone_back(/,/^}/p; /^fn row_action(/,/^}/p; /^fn phone_menu_event(/,/^}/p; /^fn phone_shortcut_ready(/,/^}/p; /^fn phone_find(/,/^}/p; /^fn heard(/,/^}/p' "$ws/app/main.blood" >>app/back.blood
 sed -n '/^fn App.files_in_front(/,/^}/p; /^fn App.phone_folder_back(/,/^}/p' "$ws/app/screens/folders.blood" >>app/back.blood
 sed -n '/^fn App.row_accessible(/,/^}/p; /^fn App.center_search(/,/^}/p' "$ws/app/screens/list.blood" >>app/back.blood
+cat >app/first.blood <<'BLOOD'
+namespace app.system
+// 1: the welcome; 2: the rows (screens/d_first.blood, with tests of its own).
+pub fn at_welcome(s: app.App) -> bool { s.first == 1 }
+BLOOD
 {
     echo 'namespace app.b'
     sed -n '/^fn last(t: str,/p; /^pub fn parent(path:/p' "$ws/app/screens/b_model.blood"
 } >app/parent.blood
 cat >app/back_tests.blood <<'BLOOD'
 namespace app
+
+test "Back in the first run is the page's own from the rows, and from the welcome it leaves the app" {
+    let f = Front {}
+    f.s.screen = .Setup
+    f.s.first = 2
+    assert f.s.phone_back() == .Layer
+    f.s.first = 1
+    assert f.s.phone_back() == .System
+}
 
 test "Scan Paste is consumed locally and a hidden screen cannot ask for a photo" {
     let f = Front {}
