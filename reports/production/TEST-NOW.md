@@ -5,12 +5,17 @@ session. **Test builds, for made-up vaults only**: no cryptographer has reviewed
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
 **The packages are of the seventh landing, main 666d275e4740c923fb27918fe261bd601ab25e82, build 4424**, one round for every
-platform; until its row says 4424, a row is of the package before. The fast gate has run on it (907 of 907); **the slow gate
-has not: `release/green` is the older 140106db0**. Main itself has gone on since: the eighth landing is 1528748d, build
-4425, the ninth **4b24db1de52dde8dac0e98f7aa5d9cc41daa2248, build 4426** (fast gate 908 of
-908, no slow gate), the tenth 494f8586, build 4427, the
-eleventh **8d532ab8468bd50af0e0bb28312578735d68d9ed, build 4428** (session A, 31 December 09:57 UTC; fast gate 916 of 916; no package of either yet). Of the eighth are the browser extensions' zips alone; the Mac's and the iPhone's commit is in the row below. The next whole
-round is a later landing, with the guides; the coordinating session names it.
+platform; until its row says 4424, a row is of the package before. **Both gates have passed on it: the fast one (907 of 907) and the slow one, whole
+(`release/green`).** Main itself has gone on since:
+
+- the eighth landing 1528748d, build 4425: the browser extensions' zips are of it;
+- the ninth 4b24db1d, 4426, and the tenth 494f8586, 4427: no package. **From 4425 to 4427 the slow gate is red** on one point, a
+  disk that hangs over a Lock; the Mac and the iPhone run a 4427 (their rows);
+- the eleventh **8d532ab8468bd50af0e0bb28312578735d68d9ed, 4428** (session A, 31 December 09:57 UTC): has the mend for that; fast gate
+  916 of 916, no slow gate yet, no package yet.
+
+The next whole round is a later landing, with the guides; the coordinating session names it.
+
 Blood 0.0.27: compiler 565f42c7 `f77f9ca7…b712b`, toolkit 7877893d. A row that names an earlier commit is of a
 package that is being rebuilt.
 A row says **awaited** where its session has not sent its package yet: that is not a package, do not go looking.
