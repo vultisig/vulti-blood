@@ -407,9 +407,30 @@ fn decode_plain(secret: str) -> Option<Vec<u8>> {
     // Another text mostly shows in its first letters: nothing is made for it.
     if b.len() < 2 || bits_of(b[0]) == 255 || bits_of(b[b.len() / 2]) == 255 { return .None }
     let key: Vec<u8> = Vec.with_capacity(b.len() * 5 / 8)
+    // Eight letters are five bytes.
+    let at: u64 = 0
+    while b.len() - at >= 8 {
+        let v: u64 = 0
+        let seen: u8 = 0
+        for c in b[at..at + 8] {
+            let x = bits_of(c)
+            seen = seen | x
+            v = v << 5 | (x & 31).to_u64()
+        }
+        if seen > 31 {
+            key.zeroize()
+            return .None
+        }
+        key.push((v >> 32).to_u8())
+        key.push(((v >> 24) & 255).to_u8())
+        key.push(((v >> 16) & 255).to_u8())
+        key.push(((v >> 8) & 255).to_u8())
+        key.push((v & 255).to_u8())
+        at = at + 8
+    }
     let bits: u32 = 0
     let held: u32 = 0
-    for c in b {
+    for c in b[at..] {
         let value = bits_of(c)
         if value == 255 {
             key.zeroize()
@@ -577,7 +598,10 @@ fn number(value: str, max: u64, usual: u32) -> u32 fails { Error } {
 fn percent_decode(s: str) -> str {
     let bytes: [u8] = s
     let out = std.bytes.Bytes.with_capacity(bytes.len())
-    let i: u64 = 0
+    let i = std.bytes.find_byte(s, 0, bytes.len(), '%')
+    out.push_bytes(bytes[..i])
+    // A text without an escape is as it came: the same block.
+    if i == bytes.len() { return try { move out.into_str()? } catch { std.Malformed { .. } => "" } }
     while i < bytes.len() {
         if bytes[i] == '%' && i + 2 < bytes.len() {
             if hex_val(bytes[i + 1]) is .Some(h) {

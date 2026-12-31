@@ -389,10 +389,9 @@ fn new_login_(site: [u8], username: [u8], password: [u8], notes: [u8], quick: u6
     }
     if !i.done() || quick > 1 { return NONE }
     let clean = password_import.sites.clean(s)
-    let blank: [u8; 16] = [0; 16]
-    let made = password_import.new_login(s, site_of(clean), u, now, blank)
-    e.host = made.host.clone()
-    e.username = made.username.clone()
+    // As `password_import.new_login` makes them, which would clean the site a second time and make an id that is not used.
+    e.host = password_import.text.own(password_import.sites.without_www(clean, site_of(clean)))
+    e.username = password_import.text.own(password_import.text.trim(u))
     e.quick = quick == 1
     e.created_at = now
     e.updated_at = now
@@ -401,8 +400,6 @@ fn new_login_(site: [u8], username: [u8], password: [u8], notes: [u8], quick: u6
     std.text.zeroize(mut a)
     std.text.zeroize(mut u)
     std.text.zeroize(mut clean)
-    std.text.zeroize(mut made.host)
-    std.text.zeroize(mut made.username)
     let b = std.bytes.Bytes.with_capacity(mac.wire.room_of(e) + 32)
     defer b.zeroize()
     // Asked before the id is drawn, which is 32 long.
