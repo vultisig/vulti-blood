@@ -5,7 +5,7 @@
 # Three copies at once; about 10 s a line on 4 cores, so give it a word for a part of the list.
 set -u
 from=$(cd "$1" && pwd); mkdir -p "$2"; to=$(cd "$2" && pwd)
-case $(blood --version) in *0.0.23*) ;; *) echo "sharing-broken: Blood 0.0.23 is needed" >&2; exit 2;; esac
+case $(blood --version) in *" 0.0.27 "*) ;; *) echo "sharing-broken: Blood 0.0.27 is needed" >&2; exit 2;; esac
 # The compiler's cache for the copies goes with them.
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_CACHE_DIR=$to/cache; trap 'rm -rf "$to/cache" "$to"/ws?' EXIT
 cat > "$to/list" <<'L'

@@ -10,7 +10,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(git -C "$here" rev-parse --show-toplevel)
 ws=${1:?the workspace to make}; for=${2:?mac, arm or stand}; shift 2
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "lib: needs blood 0.0.23" >&2; exit 1 ;; esac
+case "$(blood --version)" in "blood 0.0.27 "*) ;; *) echo "lib: needs blood 0.0.27" >&2; exit 1 ;; esac
 rm -rf "$ws"; mkdir -p "$ws"; ws=$(cd "$ws" && pwd)
 "$root/blood/ui_app/workspace.sh" "$ws" > /dev/null
 cp "$here/fill_ext.blood" "$ws/app/"

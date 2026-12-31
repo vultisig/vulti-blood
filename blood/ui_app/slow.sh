@@ -63,6 +63,8 @@ if look "the program" env -u BLOOD_JOBS blood build app.main --release --symbols
     if look "devices.sh" "$here/devices.sh" "$ws.eye" "$ws.eye.devices"; then look "onlooker.py" python3 "$here/../ui_secure/app/onlooker.py" "$ws.eye" "$ws.eye.devices" || {
         # Red, the devices' folder stays: what it saw may lie in that folder, not in the program. Test vaults only.
         rm -rf "$ws.onlooker-red"; mv "$ws.eye.devices" "$ws.onlooker-red"; echo "slow: the devices are kept in $ws.onlooker-red"; }; fi
+    # The same beside other work: a save takes the vault longer than its decoy, and on a busy machine that would show.
+    if [ -d "$ws.eye.devices" ]; then look "onlooker.py, beside other work" python3 "$here/../ui_secure/app/onlooker.py" busy "$ws.eye" "$ws.eye.devices" two || :; fi
     # Nothing of a test in a release build of the same app, and the check that says so can still fail (release/gate.sh; some four minutes).
     look "release gate" sh "$here/../../release/gate.sh" "$ws.eye" "$ws.eye.release" || :
     if look "walk.sh" "$here/walk.sh" "$ws.eye" "$ws.eye.walk"; then look "steps.py" python3 "$here/../ui_secure/app/steps.py" "$ws.eye" "$ws.eye.walk" || :; look "pasted.py" python3 "$here/pasted.py" "$ws.eye" "$ws.eye.walk" || :; look "never.py" python3 "$here/never.py" "$ws.eye" "$ws.eye.walk" || :; look "files_tell.py" python3 "$here/../ui_secure/app/files_tell.py" "$ws.eye" "$ws.eye.walk" || :; fi

@@ -5,7 +5,7 @@
 # All of them: about two minutes on 4 cores.
 set -u
 from=$(cd "$1" && pwd); mkdir -p "$2"; to=$(cd "$2" && pwd)
-case $(blood --version) in *0.0.23*) ;; *) echo "broken: Blood 0.0.23 is needed" >&2; exit 2;; esac
+case $(blood --version) in *" 0.0.27 "*) ;; *) echo "broken: Blood 0.0.27 is needed" >&2; exit 2;; esac
 # Blood keeps some 90 MB for each folder it has seen and never lets it go: a cache of its own, which goes at the end.
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_CACHE_DIR=$to/cache
 trap 'rm -rf "$to/cache" "$to"/ws?' EXIT
