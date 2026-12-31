@@ -9,8 +9,8 @@ pub const HEIGHT: f32 = 150.0
 pub enum Mark {
     /// `border`: a line `width` wide, half of it on each side of the edge.
     Rect { at: ui.Rect, radius: f32, fill: ui.Color, border: ui.Color, width: f32 }
-    /// `at`: its middle, or with `left` the middle of its left edge.
-    Text { x: f32, y: f32, text: str, size: f32, color: ui.Color, bold: bool, left: bool }
+    /// `at`: its middle, or with `left` the middle of its left edge. `fit`: no wider than that, in smaller letters if it has to be; 0: as it comes.
+    Text { x: f32, y: f32, text: str, size: f32, color: ui.Color, bold: bool, left: bool, fit: f32 }
     /// `dash`: a dot every so many.
     Line { x0: f32, y0: f32, x1: f32, y1: f32, width: f32, ink: ui.Color, dash: f32 }
     Tri { x0: f32, y0: f32, x1: f32, y1: f32, x2: f32, y2: f32, ink: ui.Color }
@@ -49,7 +49,9 @@ fn Sketch.tri(mut s: Sketch, a: (f32, f32), b: (f32, f32), c: (f32, f32)) { s.ma
 fn Sketch.rect(mut s: Sketch, at: ui.Rect, radius: f32, fill: ui.Color) { s.marks.push(.Rect { at, radius, fill, border: ui.Color.clear(), width: 0.0 }) }
 fn Sketch.card(mut s: Sketch, at: ui.Rect, radius: f32, fill: ui.Color, border: ui.Color, width: f32) { s.marks.push(.Rect { at, radius, fill, border, width }) }
 fn Sketch.disc(mut s: Sketch, x: f32, y: f32, r: f32, color: ui.Color) { s.rect(box(x - r, y - r, 2.0 * r, 2.0 * r), r, color) }
-fn Sketch.text(mut s: Sketch, t: str, x: f32, y: f32, size: f32, color: ui.Color, bold: bool, left: bool) { s.marks.push(.Text { x, y, text: t.clone(), size, color, bold, left }) }
+fn Sketch.text(mut s: Sketch, t: str, x: f32, y: f32, size: f32, color: ui.Color, bold: bool, left: bool) { s.marks.push(.Text { x, y, text: t.clone(), size, color, bold, left, fit: 0.0 }) }
+/// From its left edge, and in the room there is: a translation may be half as long again.
+fn Sketch.text_in(mut s: Sketch, t: str, x: f32, y: f32, size: f32, color: ui.Color, fit: f32) { s.marks.push(.Text { x, y, text: t.clone(), size, color, bold: false, left: true, fit }) }
 fn Sketch.symbol(mut s: Sketch, name: str, at: ui.Rect, color: ui.Color) { s.marks.push(.Symbol { name: name.clone(), at, color }) }
 
 fn Sketch.linked(mut s: Sketch, x0: f32, y0: f32, x1: f32, y1: f32) { s.marks.push(.Line { x0, y0, x1, y1, width: 2.0, ink: s.gold, dash: 8.0 }) }
@@ -221,11 +223,23 @@ fn Sketch.rows(mut s: Sketch, at: ui.Rect, count: u64, tagged: [u64], tag: str, 
     }
 }
 
-/// A switch, 38 by 20.
+/// The app's icon: the mark in white on the brand's red, light or dark.
+fn Sketch.app_icon(mut s: Sketch, x: f32, y: f32, w: f32) {
+    let red = ui.Color.from_rgb(0xD01F33, 1.0)
+    s.rect(box(x, y, w, w), w * 0.25, red)
+    let (gold, paper) = (s.gold, s.paper)
+    s.gold = ui.Color.from_rgb(0xFFFFFF, 1.0)
+    s.paper = red
+    s.shield(x + w * 0.18, y + w * 0.17, w * 0.64)
+    s.gold = gold
+    s.paper = paper
+}
+
+/// A switch, 38 by 20, green when it is on as the system's are.
 fn Sketch.toggle(mut s: Sketch, x: f32, y: f32, on: bool) {
     let k = if on { s.part(0.32, 0.49) } else { 0.0 }
-    s.rect(box(x, y, 38.0, 20.0), 10.0, app.look.mixed(app.look.mixed(s.paper, s.dim, 0.6), s.gold, k))
-    s.disc(x + 10.0 + 18.0*k, y + 10.0, 8.0, s.paper)
+    s.rect(box(x, y, 38.0, 20.0), 10.0, app.look.mixed(app.look.mixed(s.paper, s.dim, 0.6), s.shared, k))
+    s.disc(x + 10.0 + 18.0*k, y + 10.0, 8.0, ui.Color.from_rgb(0xFFFFFF, 1.0))
     if on { s.pulse(x+28.0, y+10.0, 16.0, 0.43, 0.75) }
 }
 
@@ -266,7 +280,12 @@ pub fn show<Msg>(mut v: ui.View<Msg>, key: str, s: Sketch, w: f32, h: f32, wide:
                             let e = width / 2.0
                             let _ = v.paint_rect(ui.PaintRect { at: ui.Rect { x: (at.x - e) * k, y: (at.y - e) * k, w: (at.w + width) * k, h: (at.h + width) * k }, fill, radius: if radius > 0.0 { (radius + e) * k } else { 0.0 }, border_w: width * k, border_color: border })
                         }
-                        .Text { x, y, text, size, color, bold, left } => {
+                        .Text { x, y, text, size: full, color, bold, left, fit } => {
+                            let size = full
+                            if fit > 0.0 {
+                                let long = v.measure_text(text, app.look.font_at(full * k, if bold { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Left))
+                                if long > fit * k { size = full * fit * k / long }
+                            }
                             let font = app.look.font_at(size * k, if bold { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, if left { .Left } else { .Center })
                             let high = app.look.line_of(size * k)
                             let room: f32 = 200.0

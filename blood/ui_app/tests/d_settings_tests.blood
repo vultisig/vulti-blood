@@ -399,6 +399,7 @@ test "a press on a browser puts the folder in Downloads; the steps say where it 
                 let w = app.walk.Walk.new(move s, "")
                 assert app.screens_tests.seen(mut w).contains("$name in Downloads")
                 if !firefox { assert app.screens_tests.seen(mut w).contains("$name in Downloads. Keep it there.") }
+                assert named(w.s, browser) == name
                 assert w.press(label) == ""
                 // The next start brings it to this version; a folder that is gone stays gone.
                 std.sys.Fs.write("$from/background.js", std.bytes.of_str("two $firefox"))?
@@ -423,6 +424,9 @@ test "a press on a browser puts the folder in Downloads; the steps say where it 
                 std.sys.Fs.write(to, [1])?
                 app.system.step_does(mut w.s, browser, true)
                 assert w.s.system.browsers.out == .Failed && w.s.error.is_empty() && app.screens_tests.seen(mut w).contains("Vulti Extension")
+                // The button shows the app's own folder then, and the step and its drawing name that one.
+                let own = if firefox { app.extension.FIREFOX_FOLDER.clone() } else { app.extension.FOLDER.clone() }
+                assert named(w.s, browser) == own && std.sync.Shared.with_mutex<app.host.Table, bool>(table, |mut t: app.host.Table| -> bool { t.asked.contains("show ${app.system.folder_of(w.s)}/$own${if firefox { "/manifest.json" } else { "" }}") })
                 std.sys.Fs.remove(to)?
                 w.s.close()
             }
@@ -550,4 +554,12 @@ test "Settings Source opens the public repository without loading the docs" {
     let w = app.walk.Walk.new(move s, "")
     assert w.press("Source") == ""
     assert w.s.todo.len() == 1 && w.s.todo[0] is .System { work: .Site { url, window: false, source: .Some(_) } } && url == "https://github.com/vultisig/vulti"
+}
+
+/// The folder that the second step names, in its line and in its drawing alike; else "".
+fn named(s: app.App, browser: u64) -> str {
+    let (line, picture) = app.system.steps(s, browser)[1]
+    let found = ""
+    for m in picture.drawn(s.words, app.look.ink(false), false).marks { if m is .Text { text, .. } { if text.contains("Extension") && line.contains(text) && text.len() > found.len() { found = text.clone() } } }
+    found
 }

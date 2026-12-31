@@ -236,18 +236,21 @@ fn steps(s: app.App, n: u64) -> Vec<(str, app.sketch.Picture)> {
     if n == SAFARI { return [(s.words.with("Tick {0}.", [app.own_name.NAME.clone()]), .SafariTick), (s.t("Edit Websites: choose Allow."), .SafariAllow)] }
     if n >= ui_shell.open.BROWSERS.len() { return [] }
     let b = ui_shell.open.BROWSERS[n]
-    let (out, folder) = (s.system.browsers.out, app.extension.out_name(b.firefox))
+    // The step, its drawing and the button name one folder.
+    let out = s.system.browsers.out
+    let which: app.sketch.Folder = if out == .Failed || out == .Unasked { .Own } else { .Out }
+    let folder = which.name(b.firefox)
     let gone = s.words.with("{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.", [folder.clone(), b.name.clone()])
     if b.firefox {
         return [
             (s.words.with("On {0}, click Load Temporary Add-on.", [b.page.clone()]), .FoxLoad)
-            (match out { .Gone => gone, .There => s.words.with("Choose manifest.json in {0} in Downloads.", [folder]), _ => s.words.with("Choose manifest.json in {0}.", [app.extension.FIREFOX_FOLDER.clone()]) }, .FoxFile)
+            (match out { .Gone => gone, .There => s.words.with("Choose manifest.json in {0} in Downloads.", [folder]), _ => s.words.with("Choose manifest.json in {0}.", [folder]) }, .FoxFile { folder: which })
             (s.t("Do it again after a restart."), .FoxLoad)
         ]
     }
     [
         (s.words.with("Go to {0}. Turn on Developer mode.", [b.page.clone()]), .DevMode)
-        (match out { .Gone => gone, .There => s.words.with("Click Load unpacked, choose {0} in Downloads. Keep it there.", [folder]), _ => s.words.with("Click Load unpacked, choose {0}.", [app.extension.FOLDER.clone()]) }, .LoadUnpacked)
+        (match out { .Gone => gone, .There => s.words.with("Click Load unpacked, choose {0} in Downloads. Keep it there.", [folder]), _ => s.words.with("Click Load unpacked, choose {0}.", [folder]) }, .LoadUnpacked { folder: which })
         (s.words.with("Pin {0}.", [app.own_name.NAME.clone()]), .PinIt)
     ]
 }
