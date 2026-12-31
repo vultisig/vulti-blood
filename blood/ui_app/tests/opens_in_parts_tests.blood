@@ -24,6 +24,8 @@ test "while a large vault opens its page stays; Cancel, a Mac that sleeps or a p
             // The check of its first part (`open_with`).
             assert app.device.Keys.person("")
             app.device.Keys.keep()
+            // As every page that begins one does: what the last one left to be let go of is not this one's.
+            w.s.keep_check()
             w.s.screen = .Working { title: "Unlocking" }
             let _ = w.s.start(.Run, .EnterOn { open: move o, came: move came, now: T0 + 30, then: .Watch })
             for _ in 0..2 {
