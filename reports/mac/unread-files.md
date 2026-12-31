@@ -85,8 +85,8 @@ At the first start that cannot read `main/vault.bin` the app says so, and notes 
 away. Where a later start, two minutes or more after that first one, cannot read it either, the page that a missing key has is shown, with "Start anew on this device": it moves the old files aside
 and deletes none. All of them go or none: on real Windows a file that another program held kept `main` where it was while `slots` went, so what went is put
 back now (tried by a test on Linux, and by the Windows session on real x64 and arm64: with the main file held, with a slot held, and with
-the file let go before the second try; the old vault opened again each time that it had stayed. A comparison of every byte after the release was still
-running). On a device with two vaults the message alone is shown, for the page would shut the other one off. The core's part is tried by a test; the page has tests in own_keys_tests, not run here.
+the file let go before the second try; the old vault opened again each time that it had stayed. Every byte was the same once the file
+was free: 24 of 24 on both, red before). On a device with two vaults the message alone is shown, for the page would shut the other one off. The core's part is tried by a test; the page has tests in own_keys_tests, not run here.
 
 ## What the app's folder lies on goes away
 
