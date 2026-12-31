@@ -1,6 +1,6 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main 24bde638 (2026-12-31T20:52:34+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main 2bacca5b (2026-12-31T20:52:57+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no owner of one (who should: below). **as released**: the released app has it alike and decision 55 keeps it. Column **E** is the owner's: shown, not counted. The extensions rewritten in Blood are a plan and no condition: left out. 
 
@@ -23,7 +23,7 @@ Built by `checks/ledger/production.py` from main 24bde638 (2026-12-31T20:52:34+0
 
 1. Android, the Apple builds and wasm have no reported re-proof on the pin (cells C and V read "run").
 2. Wear's 32-bit library is not on the pinned compiler.
-3. The core report on main still says 23 of 45 harnesses (the session reports 42).
+3. Three picture harnesses pass on a branch only (all 45 passed on x86-64; 42 on main).
 
 | Platform | F | U | I | S | T | C | P | L | M | H | R | D | E | V | Rows built / fully evidenced |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -73,7 +73,7 @@ Green for the extensions under C and V means "does not apply": the zips hold no 
 
 | Proofs are of the present sources | ❔ | The verification session: 96 of 96 at main `9be290b0` with `vulti-wip/review-verification` `1e3bd96e` (95 by one full regeneration, 110 minutes, the decoy-guards one apart). Green only once `1e3bd96e` is on main. |
 | Pasted password leaves nothing | 🟢 wasm page, Linux; ❔ elsewhere | The secure session, `daa60c3b9`: page 6 of 15 before, 0 of 150 after a paste (published page of 31 December, 08:04 UTC); Linux freed blocks over 140 pastes 1 place before, 0 after; 600 of 600 after Lock clean; test red before, both broken copies caught. Not run: iPhone, Mac, Windows, arm64, a real phone. Android: emulator only, on an earlier build. |
-| The core compared with the real Rust on the pinned compiler (565f42c7b, Blood 0.0.27) | ❔ part, 42 of 45 harnesses | `reports/fork/move-0.0.27/core.md` section 2 (`65bf5923`). Library whole, x86-64: 7,121,768 cases, 0 wrong, main `0cd6dad7`; arm64 of that commit not finished. Per the session on 31 December, 42 of 45 on main (the page still says 23); the three picture ones pass on `vulti-wip/picture-speed` only, and picture_gallery fails on main until its mend lands. |
+| The core compared with the real Rust on the pinned compiler (565f42c7b, Blood 0.0.27) | ❔ part: 45 of 45 passed on x86-64, not all on main | `reports/fork/move-0.0.27/core.md` section 2 (`24bde638e`): 42 on main; picture, picture_gallery, picture_key on `vulti-wip/picture-speed`. Apple systems: queued for the Mac. Speed over the Rust stays red; new table being timed, none for Windows. |
 
 
 
@@ -258,8 +258,8 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### V: Re-proved on Blood 0.0.27
 
-- run Mac: Mac queue 178 (Mac offline since 31 Dec 20:35). 42 of 45 harnesses on main (ledger); gallery mend 039b3761 since. All 45 and the Mac library on an Apple system owed: mac/differential/run.sh.
-- run iPhone: iOS queue 67 (Mac offline since 31 Dec 20:35). 42 of 45 harnesses on main; nothing on iOS by 0.0.27. iOS agent: core parts in simulator (ios-core.md); session: all 45.
+- run Mac: Mac queue 178 (Mac offline since 31 Dec 20:35). All 45 harnesses passed on x86-64 (24bde638e; 3 pictures on a branch). The Mac library on an Apple system owed: mac/differential/run.sh.
+- run iPhone: iOS queue 67 (Mac offline since 31 Dec 20:35). All 45 harnesses passed on x86-64 (24bde638e; 3 on a branch); nothing on iOS by 0.0.27. iOS agent: core parts in simulator (ios-core.md); session: all 45.
 - run Apple Watch: Linux/emulation on 0.0.27: cases, engine 1,098 checks, 36/36 broken (watch.md). Not on watchOS: simulator run; watch/speed.sh.
 - run Android: App, 61 scripts on the pin (4439) and suite 849/850 on 0.0.27; core differential for the Android library and engine checks not rerun on 565f42c7.
 - run Wear: Cases, residue, ct on 0.0.27 (0dda65b3, same library bytes). 26.9 engine tests were on 0.0.25: rerun checks/wear/engine.sh on 565f42c7.
