@@ -34,7 +34,7 @@ Status at 31 December 06:50 UTC: every platform has a row; Linux has six files. 
 
 ## The icon: red for Vulti Blood everywhere (the owner, 31 December)
 
-The check is `sh checks/brand.sh` (branch `vulti-wip/brand-check` 5c4a8de2, for the fast gate; not on main yet). The
+The check is `sh checks/brand.sh` (branch `vulti-wip/brand-check` d432b48b, for the fast gate; it lands with the mends, since a red gate would stop every other landing). The
 source of truth is `mac/ui-shell/AppIcon.icon`: a gradient srgb 0.95,0.19,0.28 â†’ 0.70,0.07,0.16 with the shield
 `#fff7f7`. Audited 31 December 07:00 UTC, on main 7498c475 and on the released app's sources that two builds take:
 
@@ -49,7 +49,9 @@ source of truth is `mac/ui-shell/AppIcon.icon`: a gradient srgb 0.95,0.19,0.28 â
 | Linux (.deb, .rpm, AppImage: the applications menu) | **WRONG in the packages above: the released app's gold** | `linux/pkg/files/vultiblood.png`, average rgb(195,160,110), one size only; the Linux session mends |
 | The wasm app (the page's icon, its manifest) | **WRONG on the page above: a red shield on a pale ground** | `web-demo/host/icon.svg` (ground #f6dfe2), `icon-192.png` and `icon-512.png` average rgb(241,205,210); the wasm session mends |
 | Browser extension (toolbar, extensions page; Safari's too) | **WRONG in the zips above: the released app's gold** | the four `blood/ext/browser/icons/*.png`, average rgb(193,154,98); the extensions session mends |
-| The shield on the locked home, the logo in About | not measured: they are drawn by the app, no file of the tree is their picture; asked of session A | |
+| The shield on the locked home, the medallions, the primary buttons | **red, checked** | the app's own constant, not the system's accent: `primary` in `blood/ui_app/screens/look.blood`, dark 0xFF4A55 and light 0xB3122A (session A); held by the check from d432b48b |
+| About | the Mac's is macOS' own panel with the app's icon; on the other systems no picture of ours is in one (session A) | |
+| **A question for the owner** | a SECOND vault on a device has a colour the person picks (the first is this red; then teal, blue, violet, magenta, gold, green, grey), and while that vault is in front the shield and the buttons take that colour (`screens/orbit_art.blood`, `screens/entry.blood`). Meant so. **May the other vaults keep their colours, or is every vault's shield red?** | not changed; not looked at by the check |
 
 A row is changed to "red, checked" with the commit when its mend is on main and the package above has been rebuilt.
 
