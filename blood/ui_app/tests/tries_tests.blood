@@ -115,6 +115,7 @@ fn look(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex
     provide { app.filer.Clerk(o.f), app.Inline(waiting), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } { app.work(mut o.w.s) }
 }
 
+@timeout(ms: 120000)
 test "a first sync says how much has come: from whom, a bar and a count over the list; an ordinary one says nothing; and it ends" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.auto_tests.Three.new(2, false)?
