@@ -304,6 +304,12 @@ priv fn carrying_way(c: Connection) -> Option<u32> {
     best
 }
 
+/// How much may be in flight on the path that carries the data, whichever is at hand.
+priv fn carrying_window(c: Connection) -> u64 {
+    if c.ways.carrier is .Some(id) { for w in c.ways.others { if w.way.id == id { return w.recovery.window.size } } }
+    c.recovery.window.size
+}
+
 /// 0: it can't. A path from which nothing is acknowledged any more comes after every other that is known to work.
 priv fn way_rank(w: WayState, p: Path, ids: PeerIds, r: Recovery) -> u64 {
     if w.until is .Some(_) || !p.validated || ids.active.is_empty() { return 0 }

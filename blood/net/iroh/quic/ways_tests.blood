@@ -265,6 +265,29 @@ test "VULTI: a second path is opened, answered, and carries once the first is a 
     assert used.len() == 2 && !used[0].is_used && used[1].is_used && used[1].rtt.ns < used[0].rtt.ns
 }
 
+test "VULTI: what waits to be sent grows with the window of the path that carries it" {
+    let p = connected_roads(8, 8, 1)?
+    defer end_roads(move p)
+    p.fast = true
+    p.roads[1].delay = 50
+    assert open_road(mut p, 1) == .Some(1)
+    run_until(mut p, 900)
+    let id = p.id ?? return
+    p.c.set_way(0, true, std.time.millis(0))
+    let _ = p.e.with(id) { mut c => c.set_way(0, true, std.time.millis(0)) }
+    run_until(mut p, 1200)
+    p.want = 40_000_000
+    let most: u64 = 0
+    while p.got[1] < p.want && p.ms < 9000 {
+        run_until(mut p, p.ms + 10)
+        for s in p.c.streams.slots { most = std.num.max<u64>(most, s.send.size) }
+    }
+    assert p.faults.is_empty() && p.got[1] == p.want
+    // At 1 MiB for each 100 ms it would take 3.8 s.
+    assert most >= 4 << 20
+    assert p.ms < 1200 + 2500
+}
+
 test "VULTI: a path that dies in the middle of a transfer is left, and nothing is lost" {
     for seed in 1..6 {
         let p = connected_roads(8, 8, seed)?
