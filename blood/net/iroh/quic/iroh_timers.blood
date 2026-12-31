@@ -39,7 +39,7 @@ priv fn capped_probe(base: i64, count: u64, step: i64) -> std.time.Duration {
 
 /// When to send a PING if nothing else is sent or comes.
 priv fn beat_due(c: Connection) -> Option<std.time.Instant> {
-    if !c.is_iroh || !c.connected { return .None }
+    if !c.is_iroh || !c.connected || c.way.until is .Some(_) || (c.way.id != 0 && !c.path.validated) { return .None }
     .Some(later(c.beat_from, std.time.Duration { ns: BEAT_NS }))
 }
 

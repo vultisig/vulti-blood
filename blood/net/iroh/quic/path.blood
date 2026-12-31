@@ -17,6 +17,8 @@ priv struct Path {
     pub sent: u64 = 0
     /// The number of the first 1-RTT packet that could go there, if the peer moved.
     pub first: u64 = 0
+    /// VULTI: we opened the path there. What goes there before it is validated are a few questions.
+    pub is_ours: bool = false
 }
 
 /// Counts a datagram of `len` bytes that came from there.
@@ -27,6 +29,6 @@ priv fn note_departure(mut p: Path, len: u64) { if !p.validated { p.sent = p.sen
 
 /// How many bytes may be sent there.
 priv fn path_room(p: Path) -> u64 {
-    if p.validated { return std.u64.MAX }
+    if p.validated || p.is_ours { return std.u64.MAX }
     p.received.saturating_mul(AMPLIFICATION).saturating_sub(p.sent)
 }

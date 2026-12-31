@@ -93,6 +93,9 @@ pub enum Event {
     MessagesReadable
     /// `send_message` returned false, and now there is room.
     MessagesWritable
+    /// VULTI: the peer answered on another path, or a path was given up by either side: see `ways`.
+    WayOpened { path: u32 }
+    WayClosed { path: u32 }
     /// Nothing more will be exchanged. `deadline` may still ask for time, to deal with late packets.
     Closed { cause: CloseCause }
 }
@@ -253,6 +256,10 @@ pub linear struct Connection {
     priv work: Workspace = Workspace {}
     /// What follows `Workspace.frames` in the packet being built.
     priv tail: Option<StreamTail> = .None
+    /// VULTI: the path at hand, all others, and whether the one at hand carries what belongs to none: see `ways`.
+    priv way: WayState = WayState {}
+    priv ways: Ways = Ways {}
+    priv carries: bool = true
 }
 
 /// Starts connecting to the server at `address`: the first datagram is ready to `transmit`.
@@ -296,6 +303,8 @@ pub fn Connection.client(
     }, tls_seed, wall, now, move session, move raw) catch { fault => fail .Tls(fault) }
     let c = new_connection(.Client, Path { address, validated: true }, client_handshake(move handshake), initial_keys(.Client, original_id), local_id, original_id, limits, idle_timeout, max_datagram, now)
     if is_raw { time_as_iroh(mut c) }
+    tls.hkdf_expand(.Sha256, seed, "ways", mut c.ways.secret)
+    tls.hkdf_expand(.Sha256, seed, "path", mut c.challenge_secret)
     queue_crypto(mut c, .Initial)
     c
 }
@@ -397,6 +406,8 @@ pub fn Connection.event(mut c: Connection) -> Option<Event> {
             c.messages[0].writable_at = .None
             .Some(.MessagesWritable)
         }
+        .WayOpened(path) => .Some(.WayOpened(path))
+        .WayClosed(path) => .Some(.WayClosed(path))
         .Closed => .Some(.Closed(c.cause.clone() ?? .Local))
     }
 }
@@ -469,15 +480,14 @@ pub fn Connection.deadline(c: Connection) -> Option<std.time.Instant> {
         .Open => {}
     }
     let at = earliest(c.connect_by, idle_deadline(c))
-    if c.validation is .Some(v) { at = std.num.min<std.time.Instant>(at, std.num.min<std.time.Instant>(v.until, v.again_at)) }
-    if beat_due(c) is .Some(due) { at = std.num.min<std.time.Instant>(at, due) }
-    if !c.probing && c.recovery.timer is .Some(timer) { at = std.num.min<std.time.Instant>(at, timer) }
-    for s in c.seen {
-        if s.ack_at is .Some(due) && due > c.looked_at { at = std.num.min<std.time.Instant>(at, due) }
+    if way_deadline(c) is .Some(due) { at = std.num.min<std.time.Instant>(at, due) }
+    for w in c.ways.others { if w.due is .Some(due) { at = std.num.min<std.time.Instant>(at, due) } }
+    if c.ways.end_at is .Some(due) { at = std.num.min<std.time.Instant>(at, due) }
+    for s in 0..2 {
+        if c.seen[s].ack_at is .Some(due) && due > c.looked_at { at = std.num.min<std.time.Instant>(at, due) }
     }
     if c.updates.old_until is .Some(due) { at = std.num.min<std.time.Instant>(at, due) }
-    if c.update_asked && update_opens(c.updates, three_ptos(c)) is .Some(due) && due > c.looked_at { at = std.num.min<std.time.Instant>(at, due) }
-    if pacing_deadline(c) is .Some(due) && due > c.looked_at { at = std.num.min<std.time.Instant>(at, due) }
+    if c.update_asked && update_opens(c.updates, longest_three_ptos(c)) is .Some(due) && due > c.looked_at { at = std.num.min<std.time.Instant>(at, due) }
     .Some(at)
 }
 
@@ -490,20 +500,28 @@ pub fn Connection.expire(mut c: Connection, now: std.time.Instant) {
         .Closing(until) | .Draining(until) => {
             if until <= c.clock {
                 c.phase = .Over
-                abandon_unsent(mut c.recovery)
+                abandon_all_unsent(mut c)
             }
             return
         }
         .Open => {}
     }
     if earliest(c.connect_by, idle_deadline(c)) <= c.clock { return end_silently(mut c, .IdleTimeout) }
-    check_validation(mut c)
-    if beat_due(c) is .Some(due) && due <= c.clock {
-        c.ping = true
-        c.beat_from = c.clock
-    }
     if c.updates.old_until is .Some(due) { if due <= c.clock { wipe_old_key(mut c.updates) } }
     prepare_keys(mut c.updates)
+    if c.way.until is .None {
+        check_validation(mut c)
+        if beat_due(c) is .Some(due) && due <= c.clock {
+            c.ping = true
+            c.beat_from = c.clock
+        }
+        run_recovery(mut c)
+    }
+    expire_ways(mut c)
+}
+
+/// Runs the recovery timer of the path at hand.
+priv fn run_recovery(mut c: Connection) {
     while !c.probing && timer_fired(mut c.recovery, c.clock) is .Some(event) {
         match event {
             .Lost(space) => apply_recovery(mut c, space)
@@ -549,6 +567,7 @@ priv fn apply_recovery(mut c: Connection, space: Space) {
             .Crypto(range) => data_acked(mut c.output[s], range)
             .RetireConnectionId(sequence) => id_retired(mut c.peer_ids, sequence)
             .SizeProbe { number, size } => take_size(mut c, number, size)
+            .PathAbandon { .. } | .MaxPathId { .. } | .PathNewId { .. } | .PathStatus { .. } => way_frame_acked(mut c, f)
             _ => stream_frame_acked(mut c.streams, mut c.events, f)
         }
     }
@@ -559,6 +578,7 @@ priv fn apply_recovery(mut c: Connection, space: Space) {
             .RetireConnectionId(sequence) => retire_again(mut c.peer_ids, sequence)
             .HandshakeDone => c.done_due = true
             .SizeProbe { number, size } => probe_lost(mut c, number, size)
+            .PathAbandon { .. } | .MaxPathId { .. } | .PathNewId { .. } | .PathStatus { .. } => way_frame_lost(mut c, f)
             _ => stream_frame_lost(mut c.streams, f)
         }
     }

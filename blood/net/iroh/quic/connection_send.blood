@@ -34,7 +34,7 @@ priv fn add_datagrams(mut c: Connection, mut batch: Batch, most: u64, now: std.t
     c.looked_at = c.clock
     let bytes = batch.bytes.len()
     let items = batch.items.len()
-    try { build_batch(mut c, mut batch, most)? } catch {
+    try { build_ways(mut c, mut batch, most)? } catch {
         // Packet numbers have run out, after which nothing may be sent (RFC 9000 section 12.3), or
         // there is a bug here.
         Unencodable {} | Unsampleable {} => {
@@ -57,13 +57,32 @@ pub fn Connection.sent(mut c: Connection, mut batch: Batch, count: u64, now: std
     let gone = std.num.min<u64>(count, batch.items.len())
     note_sent(mut c, gone, now)
     batch.items.drop_front(gone)
-    while take_stale_datagram(mut c.recovery) is .Some(d) { let _ = batch.items.try_remove(d) }
+    while take_stale(mut c) is .Some(d) { let _ = batch.items.try_remove(d) }
     if batch.items.is_empty() { batch.bytes.clear() }
 }
 
-/// Records that the first `gone` of this connection's datagrams went out. `take_stale_datagram` must
+/// Records that the first `gone` of this connection's datagrams went out. `take_stale` must
 /// follow.
 priv fn note_sent(mut c: Connection, gone: u64, now: std.time.Instant) {
+    if c.ways.others.is_empty() {
+        c.ways.order.drop_front(std.num.min<u64>(gone, c.ways.order.len()))
+        return note_sent_here(mut c, gone, now)
+    }
+    let at: u64 = 0
+    while at < gone && at < c.ways.order.len() {
+        let id = c.ways.order[at]
+        let end = at + 1
+        while end < gone && end < c.ways.order.len() && c.ways.order[end] == id { end += 1 }
+        // One that was forgotten meanwhile has nothing to record.
+        if turn_to(mut c, id) { note_sent_here(mut c, end - at, now) }
+        at = end
+    }
+    c.ways.order.drop_front(at)
+    let _ = turn_to(mut c, 0)
+}
+
+/// The same for the path at hand alone.
+priv fn note_sent_here(mut c: Connection, gone: u64, now: std.time.Instant) {
     advance_clock(mut c, now)
     c.datagrams_sent += gone
     if gone > 0 && c.phase is .Open {
@@ -110,7 +129,7 @@ priv fn build_batch(mut c: Connection, mut batch: Batch, most: u64) -> bool fail
         // The amplification limit isn't the pacer's to wait for.
         end_sending(mut c.recovery, is_waiting && !is_short(c), c.clock)
     }
-    if c.phase is .Closing(_) && c.closing.due { build_close(mut c, mut batch)? }
+    if c.phase is .Closing(_) && c.closing.due && (c.carries || carrying_way(c) is .None) { build_close(mut c, mut batch)? }
     heed_limit(mut c)
     for space in SPACES {
         if c.keys[space_index(space)] is .Some(keys) { protect_packets(mut c.work.writer, mut batch, sending_kind(space), keys.seal_header)? }
@@ -125,11 +144,12 @@ priv fn start_update(mut c: Connection) {
     if !(c.update_asked || is_worn) || !c.confirmed { return }
     // A client that only receives sends nothing but ACKs, which are never acknowledged themselves.
     if c.updates.acked_at is .None && c.recovery.spaces[2].eliciting == 0 { c.ping = true }
-    if !may_update(c.updates, c.clock, three_ptos(c)) { return }
+    if !may_update(c.updates, c.clock, longest_three_ptos(c)) { return }
     // The peer learns of it from a packet, and there may be nothing else to send.
     if c.update_asked { c.ping = true }
     let .Some(keys) = std.mem.replace(mut c.keys[2], .None) else { return }
     update_sealing(mut keys, mut c.updates, c.recovery.spaces[2].next_number)
+    mark_updated(mut c, false)
     wipe_keys(std.mem.replace(mut c.keys[2], .Some(move keys)))
     restart_seal_count(mut c)
 }
@@ -180,7 +200,7 @@ priv fn build_datagram(mut c: Connection, mut batch: Batch) -> bool fails { Unen
 /// such as the end of the data, is for `build_datagram`, which would have built the same ones.
 priv fn build_alike(mut c: Connection, mut batch: Batch, most: u64) fails { Unencodable } {
     // Once the handshake is confirmed there is only one packet in a datagram.
-    if !c.confirmed || is_short(c) || is_kept_small(c) || c.sizes.is_saving { return }
+    if !c.confirmed || is_short(c) || is_kept_small(c) || c.sizes.is_saving || !c.carries { return }
     if c.probe[2] || c.seen[2].ack_at is .Some(_) || has_data_to_send(c.output[2]) || has_shared_frames(c) { return }
     let .Some(i) = lone_stream(c.streams) else { return }
     let stream = c.streams.slots[i].stream
@@ -238,15 +258,15 @@ priv fn wants_packet(c: Connection, s: u64) -> bool {
 /// window and the pacer allow it. Probes don't count.
 priv fn has_eliciting_to_send(c: Connection, s: u64) -> bool {
     if c.keys[s] is .None { return false }
-    if has_data_to_send(c.output[s]) { return true }
+    if has_data_to_send(c.output[s]) && c.carries { return true }
     // Of the streams, what flow control lets through.
-    s == 2 && (has_shared_frames(c) || ready_stream(c.streams) is .Some(_))
+    s == 2 && (has_shared_frames(c) || (c.carries && ready_stream(c.streams) is .Some(_)))
 }
 
 /// Whether there is a frame to send in a 1-RTT packet that isn't about one stream.
 priv fn has_shared_frames(c: Connection) -> bool {
-    c.ping || c.done_due || is_challenge_due(c) || !c.challenges.is_empty() || has_id_to_retire(c.peer_ids) || has_limit_frames(c.streams)
-        || (!c.messages.is_empty() && has_message_to_send(c))
+    if c.ping || is_challenge_due(c) || !c.challenges.is_empty() || has_id_to_retire(c.peer_ids) { return true }
+    c.carries && (c.done_due || has_limit_frames(c.streams) || (!c.messages.is_empty() && has_message_to_send(c)) || has_ways_to_tell(c))
 }
 
 /// Whether the next packet in the space with this index may be ack-eliciting.
@@ -279,7 +299,7 @@ priv fn next_header(c: Connection, space: Space) -> PacketHeader fails { Unencod
     // One byte is misread as soon as 128 later packets arrive first.
     if space is .Application { number_len = std.num.max<u64>(number_len, 2) }
     let key_phase = space is .Application && sealing_phase(c.updates)
-    PacketHeader { kind: sending_kind(space), dcid: current_id(c.peer_ids), scid: c.local_id, number, number_len, key_phase }
+    PacketHeader { kind: sending_kind(space), dcid: current_id(c.peer_ids), scid: c.local_id, number, number_len, key_phase, path: c.way.id }
 }
 
 /// The token for a packet in this space: a Retry's goes in every Initial (RFC 9000 section 8.1.2).
@@ -299,13 +319,14 @@ priv fn fill_packet(mut c: Connection, space: Space, room: u64, allowed: bool, l
         let ack_room = if has_data_to_send(c.output[s]) { room / 2 } else { room }
         // Nor for a PATH_CHALLENGE in a short datagram.
         if limit < BASE_DATAGRAM && is_challenge_due(c) { ack_room = room - 9 }
-        if write_received_ack(mut c.seen[s], mut c.work.frames, c.clock, ack_room)? is .Some(largest) { c.work.sent_frames.push(.Ack(largest)) }
+        let of: Option<u32> = if s == 2 && c.ways.agreed && c.confirmed { .Some(c.way.id) } else { .None }
+        if write_received_ack(mut c.seen[s], mut c.work.frames, c.clock, ack_room, of)? is .Some(largest) { c.work.sent_frames.push(.Ack(largest)) }
     }
     let quiet = c.work.frames.len()
     if !allowed && limit >= BASE_DATAGRAM { return false }
     if space is .Application { fill_control_frames(mut c, room, limit)? }
     // A CRYPTO frame takes up to 11 bytes besides its data.
-    while limit >= BASE_DATAGRAM && c.work.frames.len() + 11 < room {
+    while limit >= BASE_DATAGRAM && c.carries && c.work.frames.len() + 11 < room {
         let range = take_to_send(mut c.output[s], room - c.work.frames.len() - 11) ?? break
         write_crypto_header(mut c.work.frames, range.start, range.end - range.start)?
         let run = ring_run(c.output[s].ring, range)
@@ -314,7 +335,7 @@ priv fn fill_packet(mut c: Connection, space: Space, room: u64, allowed: bool, l
         c.work.frames.push_bytes(ring_run(c.output[s].ring, ByteRange { start, end: range.end }))
         c.work.sent_frames.push(.Crypto(range))
     }
-    if space is .Application && limit >= BASE_DATAGRAM {
+    if space is .Application && limit >= BASE_DATAGRAM && c.carries {
         if c.messages.is_empty() { fill_stream_frames(mut c, room)? } else { fill_data(mut c, room)? }
     }
     if c.probe[s] && c.work.frames.len() == quiet && quiet < room { c.work.frames.push_byte(0x01) }
@@ -330,7 +351,7 @@ priv fn fill_control_frames(mut c: Connection, room: u64, limit: u64) fails { Un
     let asks = is_challenge_due(c) && c.work.frames.len() + 9 <= room
     if asks { write_challenge(mut c, is_full)? }
     if !is_full { return answer_challenges(mut c, room)? }
-    if c.done_due && c.work.frames.len() < room {
+    if c.done_due && c.carries && c.work.frames.len() < room {
         c.done_due = false
         c.work.frames.push_byte(0x1e)
         c.work.sent_frames.push(.HandshakeDone)
@@ -340,10 +361,13 @@ priv fn fill_control_frames(mut c: Connection, room: u64, limit: u64) fails { Un
         c.work.frames.push_byte(0x01)
     }
     while has_id_to_retire(c.peer_ids) && c.work.frames.len() + 9 <= room {
+        if c.way.id != 0 && c.work.frames.len() + 20 > room { break }
         let sequence = take_id_to_retire(mut c.peer_ids) ?? break
-        write_frame(mut c.work.frames, .RetireConnectionId { sequence }, b"")?
+        let frame: Frame = if c.way.id == 0 { .RetireConnectionId { sequence } } else { .PathRetireConnectionId { path: c.way.id, sequence } }
+        write_frame(mut c.work.frames, frame, b"")?
         c.work.sent_frames.push(.RetireConnectionId(sequence))
     }
+    if c.carries { tell_of_ways(mut c, room)? }
     let answers = !c.challenges.is_empty() && c.work.frames.len() + 9 <= room
     answer_challenges(mut c, room)?
     // These bytes are PADDING frames.

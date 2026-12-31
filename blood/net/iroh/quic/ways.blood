@@ -1,0 +1,709 @@
+/// VULTI: several paths in one connection (draft-ietf-quic-multipath-21), after noq-proto 1.7.0. Not from bquic.
+///
+/// Whatever belongs to one path lies in a `Way`: where the peer is there, the numbers of its packets, their acknowledgments, loss,
+/// congestion and size, and the peer's connection IDs for it. That of the path at hand lies in the `Connection` itself, where a
+/// connection with one path has it always, and `turn_to` exchanges it for another's. So all other files of the engine go on as if there
+/// were one path. Outside of a call path 0 is at hand, on which every connection begins.
+///
+/// What holds, so that no two packets are ever sealed with one nonce (reports/net/iroh/path-nonce.md):
+///
+/// - A path's number is used once. Whoever opens takes the next one, `begin_way` refuses what was used, and `WayNumbers` never forgets.
+/// - The number of a packet comes from its path's own `Recovery`, which goes with the path and is never reset.
+/// - The seal takes the path from `Connection.way`, which is exchanged along with that `Recovery`, in one place.
+namespace bquic
+
+/// The connection IDs that we give the peer for each path but the first.
+priv const IDS_EACH: u64 = 2
+
+/// The most paths open at a time, whatever the peer does. iroh's MAX_MULTIPATH_PATHS, and those that are just being left.
+priv const MOST_WAYS: u64 = 16
+
+/// The most new connection IDs for a path, so that a peer that retires them for ever gets no more.
+priv const MOST_IDS_EACH: u64 = 1000
+
+/// PATH_UNSTABLE_OR_POOR and APPLICATION_ABANDON_PATH (draft section 4.3, noq-proto's `PathAbandonReason::error_code`).
+priv const WAY_TIMED_OUT: u64 = 0x3e76
+priv const WAY_NOT_WANTED: u64 = 0x3e
+
+/// What isn't about packets.
+@derive(Copy)
+priv struct WayState {
+    pub id: u32 = 0
+    /// We opened it, so we needn't wait for the peer's bytes to ask it whether it is there.
+    pub is_ours: bool = false
+    /// Only if nothing else is left: our wish and the peer's.
+    pub backup: bool = false
+    pub their_backup: bool = false
+    /// The numbers of the wishes, and whether ours has to be said.
+    pub said: u64 = 0
+    pub heard: Option<u64> = .None
+    pub say: bool = false
+    /// Given up, and kept until then for what is still on its way.
+    pub until: Option<std.time.Instant> = .None
+    /// How long the peer may be silent there before we give it up. 0: as long as the connection lasts.
+    pub idle: std.time.Duration = std.time.Duration { ns: 0 }
+    pub heard_at: std.time.Instant = std.time.Instant { ns: 0 }
+    /// `Event.WayOpened` was given.
+    pub told: bool = false
+}
+
+/// All that `turn_to` exchanges. The fields are those of `Connection` with the same names, or of its 1-RTT space.
+priv struct Way {
+    priv way: WayState
+    priv path: Path
+    priv validation: Option<Validation> = .None
+    priv is_stray: bool = false
+    priv peer_ids: PeerIds
+    priv seen: ReceivedNumbers
+    priv recovery: Recovery
+    priv marks: UpdateMarks = UpdateMarks {}
+    priv probe: bool = false
+    priv probing: bool = false
+    priv challenges: Vec<[u8; 8]> = []
+    priv answers: Vec<u64> = []
+    priv ping: bool = false
+    priv sizes: SizeSearch
+    priv beat_from: std.time.Instant
+    /// When it wants to be looked at again, as it was when another took its place.
+    priv due: Option<std.time.Instant> = .None
+}
+
+/// A connection ID that we gave the peer for a path other than the first.
+@derive(Copy)
+priv struct OwnId {
+    pub path: u32
+    pub sequence: u64
+    pub id: bquic.tls.ConnectionId
+    /// A frame about it has to go out.
+    pub due: bool = true
+}
+
+/// A path that was given up, of which the peer has yet to acknowledge our PATH_ABANDON.
+@derive(Copy)
+priv struct LeftWay { pub path: u32, pub code: u64, pub due: bool = true }
+
+/// Every path number that was ever used and is no longer: all below `below`, and those listed.
+priv struct WayNumbers {
+    priv below: u32 = 0
+    priv others: Vec<u32> = []
+}
+
+priv fn is_used_up(n: WayNumbers, path: u32) -> bool { path < n.below || n.others.contains(path) }
+
+priv fn use_up(mut n: WayNumbers, path: u32) {
+    if is_used_up(n, path) { return }
+    n.others.push(path)
+    // Path 0 is never listed, so it can't stop this.
+    while true {
+        let next = std.num.max<u32>(n.below, 1)
+        if !n.others.contains(next) { return }
+        n.others.retain { x => x != next }
+        n.below = next + 1
+    }
+}
+
+/// What a connection knows of its paths, but for those themselves.
+priv struct Ways {
+    /// The highest number that each side allows, and whether both know of several at all.
+    pub agreed: bool = false
+    priv most: u32 = 0
+    priv their_most: u32 = 0
+    /// How many IDs the peer takes for each path.
+    priv their_ids: u64 = 0
+    /// Those that aren't at hand.
+    priv others: Vec<Way> = []
+    /// The peer's IDs for paths that aren't open.
+    priv spare: Vec<(u32, PeerIds)> = []
+    priv own: Vec<OwnId> = []
+    /// What makes our IDs hard to guess.
+    priv secret: [u8; 32] = [0; 32]
+    /// The highest path for which the peer has IDs of ours.
+    priv issued: u32 = 0
+    priv numbers: WayNumbers = WayNumbers {}
+    /// Those that the peer gave up.
+    priv left_by_peer: WayNumbers = WayNumbers {}
+    /// The highest number that was ever open.
+    priv highest: u32 = 0
+    priv left: Vec<LeftWay> = []
+    /// MAX_PATH_ID has to be said.
+    priv most_due: bool = false
+    /// Our IDs that the endpoint has yet to hear of, and those it can forget.
+    pub fresh: Vec<bquic.tls.ConnectionId> = []
+    pub stale: Vec<bquic.tls.ConnectionId> = []
+    /// The path of each datagram that was built and hasn't gone.
+    priv order: Vec<u32> = []
+    /// The path that carried last what belongs to no path.
+    priv carrier: Option<u32> = .Some(0)
+    /// When the connection ends because every path is gone.
+    priv end_at: Option<std.time.Instant> = .None
+}
+
+/// The peer's transport parameters are there: whether both sides know of several paths (draft section 2.1).
+priv fn agree_on_ways(mut c: Connection, p: bquic.tls.TransportParameters) fails { TransportError } {
+    let .Some(theirs) = p.initial_max_path_id else { return }
+    if c.streams.limits.paths == 0 { return }
+    // Without connection IDs nothing tells the paths apart.
+    if p.initial_source_connection_id.len() == 0 { fail .ProtocolViolation }
+    c.ways.agreed = true
+    c.ways.most = c.streams.limits.paths
+    c.ways.their_most = theirs.to_u32()
+    c.ways.their_ids = std.num.min<u64>(p.active_connection_id_limit, IDS_EACH)
+}
+
+/// Makes the connection IDs for every path that may be opened now and has none.
+priv fn issue_ids(mut c: Connection) {
+    if !c.ways.agreed || !c.confirmed { return }
+    let top = std.num.min<u32>(c.ways.most, c.ways.their_most)
+    while c.ways.issued < top {
+        c.ways.issued += 1
+        for _ in 0..c.ways.their_ids { issue_id(mut c, c.ways.issued) }
+    }
+}
+
+priv fn issue_id(mut c: Connection, path: u32) {
+    let sequence: u64 = 0
+    for o in c.ways.own { if o.path == path && o.sequence >= sequence { sequence = o.sequence + 1 } }
+    if sequence >= MOST_IDS_EACH { return }
+    let id = made_up_id(c.ways.secret, "path $path id $sequence", LOCAL_ID_LEN)
+    c.ways.own.push(OwnId { path, sequence, id })
+    c.ways.fresh.push(id)
+}
+
+/// What a Stateless Reset for this ID would end with. We never send one for it, as nobody outside of the connection knows.
+priv fn own_reset_token(c: Connection, o: OwnId) -> [u8; 16] {
+    let token: [u8; 16] = [0; 16]
+    tls.hkdf_expand(.Sha256, c.ways.secret, "path ${o.path} reset ${o.sequence}", mut token)
+    token
+}
+
+/// The path of a packet with this Destination Connection ID, or none if the ID isn't one of ours.
+priv fn way_of(c: Connection, dcid: bquic.tls.ConnectionId) -> Option<u32> {
+    if dcid == c.local_id { return .Some(0) }
+    for o in c.ways.own { if o.id == dcid { return .Some(o.path) } }
+    .None
+}
+
+/// The numbers of the paths there are, path 0 first.
+priv fn way_ids(c: Connection) -> Vec<u32> {
+    let ids: Vec<u32> = [c.way.id]
+    for w in c.ways.others { ids.push(w.way.id) }
+    ids.sort()
+    ids
+}
+
+/// Puts path `id` at hand. False if there is no such path.
+priv fn turn_to(mut c: Connection, id: u32) -> bool {
+    if c.way.id == id { return true }
+    for i in 0..c.ways.others.len() {
+        if c.ways.others[i].way.id != id { continue }
+        let due = way_deadline(c)
+        std.mem.swap(mut c.way, mut c.ways.others[i].way)
+        std.mem.swap(mut c.path, mut c.ways.others[i].path)
+        std.mem.swap(mut c.validation, mut c.ways.others[i].validation)
+        std.mem.swap(mut c.is_stray, mut c.ways.others[i].is_stray)
+        std.mem.swap(mut c.peer_ids, mut c.ways.others[i].peer_ids)
+        std.mem.swap(mut c.seen[2], mut c.ways.others[i].seen)
+        std.mem.swap(mut c.recovery, mut c.ways.others[i].recovery)
+        std.mem.swap(mut c.updates.marks, mut c.ways.others[i].marks)
+        std.mem.swap(mut c.probe[2], mut c.ways.others[i].probe)
+        std.mem.swap(mut c.probing, mut c.ways.others[i].probing)
+        std.mem.swap(mut c.challenges, mut c.ways.others[i].challenges)
+        std.mem.swap(mut c.answers, mut c.ways.others[i].answers)
+        std.mem.swap(mut c.ping, mut c.ways.others[i].ping)
+        std.mem.swap(mut c.sizes, mut c.ways.others[i].sizes)
+        std.mem.swap(mut c.beat_from, mut c.ways.others[i].beat_from)
+        // These are the connection's, and may be lent: see `lend_buffers`.
+        std.mem.swap(mut c.recovery.acked, mut c.ways.others[i].recovery.acked)
+        std.mem.swap(mut c.recovery.resend, mut c.ways.others[i].recovery.resend)
+        std.mem.swap(mut c.recovery.late, mut c.ways.others[i].recovery.late)
+        c.ways.others[i].due = due
+        c.carries = c.ways.carrier == .Some(id)
+        return true
+    }
+    false
+}
+
+/// Begins path `id` with the peer at `address`, and leaves it at hand. False if it can't be: the number was used, or isn't allowed.
+priv fn begin_way(mut c: Connection, id: u32, address: std.sys.SocketAddr, is_ours: bool) -> bool {
+    if !c.ways.agreed || !c.confirmed || !(c.phase is .Open) || id == 0 || id > c.ways.most || id > c.ways.their_most { return false }
+    if is_used_up(c.ways.numbers, id) || c.ways.others.len() >= MOST_WAYS { return false }
+    for known in way_ids(c) { if known == id { return false } }
+    let ids = PeerIds { active: [] }
+    let i: u64 = 0
+    while i < c.ways.spare.len() {
+        if c.ways.spare[i].0 == id { ids = (c.ways.spare.try_remove(i) ?? return false).1 } else { i += 1 }
+    }
+    let role = c.recovery.role
+    let peer_delay_exponent = c.recovery.peer_delay_exponent
+    let peer_max_delay = c.recovery.peer_max_delay
+    c.ways.others.push(Way {
+        way: WayState { id, is_ours, heard_at: c.clock },
+        path: Path { address, is_ours },
+        peer_ids: ids,
+        seen: ReceivedNumbers { max_delay: std.time.Duration { ns: 25_000_000 } },
+        recovery: Recovery { role, confirmed: true, has_handshake_keys: true, handshake_acked: true, idle: c.recovery.idle, peer_delay_exponent, peer_max_delay },
+        sizes: new_search(c.sizes.most),
+        beat_from: c.clock,
+    })
+    c.ways.highest = std.num.max<u32>(c.ways.highest, id)
+    c.ways.end_at = .None
+    if !turn_to(mut c, id) { return false }
+    ask_new_way(mut c)
+    true
+}
+
+/// Asks whether the peer is there, and how large a datagram gets through (RFC 9000 section 8.2).
+priv fn ask_new_way(mut c: Connection) {
+    c.validation = .Some(Validation { before_due: false, ..begin_validation(c, c.path.address) })
+    c.probe[2] = true
+    heed_limit(mut c)
+}
+
+/// Gives up the path at hand, and says so on another. What was on its way goes again by those that are left.
+priv fn give_up_way(mut c: Connection, code: u64) {
+    if c.way.until is .Some(_) { return }
+    let id = c.way.id
+    c.way.until = .Some(later(c.clock, three_ptos(c)))
+    use_up(mut c.ways.numbers, id)
+    c.ways.left.push(LeftWay { path: id, code })
+    for o in mut c.ways.own { if o.path == id { o.due = false } }
+    c.way.say = false
+    c.validation = .None
+    c.challenges.clear()
+    c.probe[2] = false
+    c.ping = false
+    c.recovery.acked.clear()
+    c.recovery.resend.clear()
+    forget_before(mut c.recovery.spaces[2], std.u64.MAX, mut c.recovery.resend)
+    c.recovery.timer = .None
+    apply_recovery(mut c, .Application)
+    if c.way.told || id == 0 { let _ = push_event(mut c.events, .WayClosed { path: id }) }
+}
+
+/// Forgets path `id`, whose time to wait for late packets is over. Its number stays used.
+priv fn forget_way(mut c: Connection, id: u32) {
+    c.ways.others.retain { w => w.way.id != id }
+    let gone: Vec<bquic.tls.ConnectionId> = []
+    for o in c.ways.own { if o.path == id { gone.push(o.id) } }
+    for g in gone { c.ways.stale.push(g) }
+    c.ways.own.retain { o => o.path != id }
+}
+
+/// The path for all that belongs to no path. None while there is none that the peer is known to be on.
+priv fn carrying_way(c: Connection) -> Option<u32> {
+    let best: Option<u32> = .None
+    let rank: u64 = 0
+    let here = way_rank(c.way, c.path, c.peer_ids, c.recovery)
+    if here > rank { best = .Some(c.way.id); rank = here }
+    for w in c.ways.others {
+        let r = way_rank(w.way, w.path, w.peer_ids, w.recovery)
+        // Of two that are alike the lower number, so that nothing hangs on which is at hand.
+        if r > rank || (r == rank && r > 0 && best is .Some(b) && w.way.id < b) { best = .Some(w.way.id); rank = r }
+    }
+    best
+}
+
+/// 0: it can't. A path from which nothing is acknowledged any more comes after every other that is known to work.
+priv fn way_rank(w: WayState, p: Path, ids: PeerIds, r: Recovery) -> u64 {
+    if w.until is .Some(_) || !p.validated || ids.active.is_empty() { return 0 }
+    1 + (if r.pto_count > 1 { 0 } else { 4 }) + (if w.backup { 0 } else { 2 }) + (if w.their_backup { 0 } else { 1 })
+}
+
+/// When the path at hand wants to be looked at again.
+priv fn way_deadline(c: Connection) -> Option<std.time.Instant> {
+    if c.way.until is .Some(until) {
+        // Path 0 has a place for good.
+        return if c.way.id == 0 { .None } else { .Some(until) }
+    }
+    let at: Option<std.time.Instant> = .None
+    if c.validation is .Some(v) { at = .Some(std.num.min<std.time.Instant>(v.until, v.again_at)) }
+    if beat_due(c) is .Some(due) { at = .Some(earliest(at, due)) }
+    if !c.probing && c.recovery.timer is .Some(timer) { at = .Some(earliest(at, timer)) }
+    if c.seen[2].ack_at is .Some(due) && due > c.looked_at { at = .Some(earliest(at, due)) }
+    if pacing_deadline(c) is .Some(due) && due > c.looked_at { at = .Some(earliest(at, due)) }
+    if silent_at(c) is .Some(due) { at = .Some(earliest(at, due)) }
+    at
+}
+
+/// When the path at hand is given up for its silence. Never the last one: there the connection's own idle timeout counts.
+priv fn silent_at(c: Connection) -> Option<std.time.Instant> {
+    if c.way.idle.ns == 0 || c.way.until is .Some(_) || !has_other_way(c) { return .None }
+    .Some(later(c.way.heard_at, c.way.idle))
+}
+
+/// Whether any other path than the one at hand is open.
+priv fn has_other_way(c: Connection) -> bool {
+    for w in c.ways.others { if w.way.until is .None { return true } }
+    false
+}
+
+/// The three probe timeouts of the slowest path, for which old keys are kept (draft section 2.5).
+priv fn longest_three_ptos(c: Connection) -> std.time.Duration {
+    let most = three_ptos(c)
+    for w in c.ways.others {
+        if w.way.until is .Some(_) { continue }
+        most = std.num.max<std.time.Duration>(most, std.time.nanos(pto_interval(w.recovery, .Application).ns.to_u64().saturating_mul(3)))
+    }
+    most
+}
+
+/// Runs the timers of the path at hand but for path 0's own, which `Connection.expire` has.
+priv fn expire_way(mut c: Connection) {
+    if c.way.until is .Some(until) {
+        if until <= c.clock && c.way.id != 0 {
+            let gone = c.way.id
+            let _ = turn_to(mut c, 0)
+            forget_way(mut c, gone)
+        }
+        return
+    }
+    if silent_at(c) is .Some(at) && at <= c.clock { return give_up_way(mut c, WAY_TIMED_OUT) }
+    if c.validation is .Some(v) && !c.path.validated && v.before == c.path.address && v.until <= c.clock && c.way.id != 0 {
+        // Nobody was ever there.
+        return give_up_way(mut c, WAY_TIMED_OUT)
+    }
+    check_validation(mut c)
+    if beat_due(c) is .Some(due) && due <= c.clock {
+        c.ping = true
+        c.beat_from = c.clock
+    }
+    run_recovery(mut c)
+}
+
+/// All paths but path 0, and the end if there is none left.
+priv fn expire_ways(mut c: Connection) {
+    if !c.ways.agreed { return }
+    for id in way_ids(c) { if id != 0 && turn_to(mut c, id) { expire_way(mut c) } }
+    let _ = turn_to(mut c, 0)
+    if silent_at(c) is .Some(at) && at <= c.clock { give_up_way(mut c, WAY_TIMED_OUT) }
+    if c.way.until is .None || has_other_way(c) {
+        c.ways.end_at = .None
+    } else if c.ways.end_at is .None {
+        // The peer left the last one, and may be about to open another (draft section 3.4).
+        c.ways.end_at = .Some(later(c.clock, std.time.nanos(base_pto(RttEstimator {}).ns.to_u64().saturating_mul(3))))
+    }
+    if c.ways.end_at is .Some(at) && at <= c.clock { end_silently(mut c, .Transport { error: .NoViablePath, reason: "", by_peer: false }) }
+}
+
+/// Whether there is a frame about paths to send, by whichever path carries such.
+priv fn has_ways_to_tell(c: Connection) -> bool {
+    if !c.ways.agreed { return false }
+    if c.ways.most_due || c.way.say { return true }
+    for l in c.ways.left { if l.due { return true } }
+    for o in c.ways.own { if o.due { return true } }
+    for w in c.ways.others { if w.way.say { return true } }
+    false
+}
+
+/// Adds those frames, as far as there is room.
+priv fn tell_of_ways(mut c: Connection, room: u64) fails { Unencodable } {
+    if !c.ways.agreed { return }
+    for i in 0..c.ways.left.len() {
+        if !c.ways.left[i].due || c.work.frames.len() + 20 > room { continue }
+        c.ways.left[i].due = false
+        let l = c.ways.left[i]
+        write_frame(mut c.work.frames, .PathAbandon { path: l.path, code: l.code }, b"")?
+        c.work.sent_frames.push(.PathAbandon(l.path))
+    }
+    if c.ways.most_due && c.work.frames.len() + 12 <= room {
+        c.ways.most_due = false
+        write_frame(mut c.work.frames, .MaxPathId { max: c.ways.most }, b"")?
+        c.work.sent_frames.push(.MaxPathId(c.ways.most))
+    }
+    for i in 0..c.ways.own.len() {
+        // Two for the type, up to 8 for each number, and the ID with its length and token.
+        if !c.ways.own[i].due || c.work.frames.len() + 26 + LOCAL_ID_LEN + 17 > room { continue }
+        c.ways.own[i].due = false
+        let o = c.ways.own[i]
+        write_frame(mut c.work.frames, .PathNewConnectionId { path: o.path, sequence: o.sequence, retire_prior_to: 0, id: o.id, reset_token: own_reset_token(c, o) }, b"")?
+        c.work.sent_frames.push(.PathNewId { path: o.path, sequence: o.sequence })
+    }
+    if c.way.say && c.work.frames.len() + 20 <= room {
+        c.way.say = false
+        write_way_status(mut c, c.way)?
+    }
+    for i in 0..c.ways.others.len() {
+        if !c.ways.others[i].way.say || c.work.frames.len() + 20 > room { continue }
+        c.ways.others[i].way.say = false
+        write_way_status(mut c, c.ways.others[i].way)?
+    }
+}
+
+priv fn write_way_status(mut c: Connection, w: WayState) fails { Unencodable } {
+    write_frame(mut c.work.frames, .PathStatus { path: w.id, sequence: w.said, backup: w.backup }, b"")?
+    c.work.sent_frames.push(.PathStatus { path: w.id, sequence: w.said })
+}
+
+/// The peer has a frame about paths. `f` may be of another kind.
+priv fn way_frame_acked(mut c: Connection, f: SentFrame) {
+    // `left` stays short this way. The number stays used.
+    if f is .PathAbandon(path) { c.ways.left.retain { l => l.path != path } }
+}
+
+/// One was lost, or goes into a probe. What it said is said again if it still matters.
+priv fn way_frame_lost(mut c: Connection, f: SentFrame) {
+    match f {
+        .PathAbandon(path) => for l in mut c.ways.left { if l.path == path { l.due = true } }
+        .MaxPathId(max) => if max == c.ways.most { c.ways.most_due = true }
+        .PathNewId { path, sequence } => if !is_used_up(c.ways.numbers, path) { for o in mut c.ways.own { if o.path == path && o.sequence == sequence { o.due = true } } }
+        .PathStatus { path, sequence } => {
+            if c.way.id == path && c.way.said == sequence && c.way.until is .None { c.way.say = true }
+            for w in mut c.ways.others { if w.way.id == path && w.way.said == sequence && w.way.until is .None { w.way.say = true } }
+        }
+        _ => {}
+    }
+}
+
+/// Processes a frame that only several paths have (draft section 4). `at` is when it came.
+priv fn take_way_frame(mut c: Connection, payload: [u8], frame: Frame, at: std.time.Instant) fails { TransportError } {
+    if !c.ways.agreed { fail .ProtocolViolation }
+    let here = c.way.id
+    match frame {
+        .PathAck { path, largest, delay, ranges, .. } => {
+            if path > c.ways.most { fail .ProtocolViolation }
+            // One of a path that is forgotten says nothing any more.
+            if !turn_to(mut c, path) { return }
+            let taken = try take_ack_here(mut c, payload, largest, delay, ranges, at)
+            let _ = turn_to(mut c, here)
+            taken?
+        }
+        .PathNewConnectionId { path, sequence, retire_prior_to, id, reset_token } => {
+            if path > c.ways.most { fail .ProtocolViolation }
+            if is_used_up(c.ways.numbers, path) { return }
+            let new = PeerId { sequence, id, reset_token: .Some(reset_token) }
+            if turn_to(mut c, path) {
+                let added = try add_way_id(mut c.peer_ids, new, retire_prior_to)
+                let _ = turn_to(mut c, here)
+                return added?
+            }
+            for s in mut c.ways.spare { if s.0 == path { return add_way_id(mut s.1, new, retire_prior_to)? } }
+            c.ways.spare.push((path, PeerIds { active: [new] }))
+        }
+        .PathRetireConnectionId { path, sequence } => {
+            // We give path 0 one ID alone.
+            if path == 0 { fail .ProtocolViolation }
+            let is_known = false
+            for o in c.ways.own { if o.path == path && o.sequence == sequence { is_known = true; c.ways.stale.push(o.id) } }
+            if !is_known { return }
+            if !is_used_up(c.ways.numbers, path) { issue_id(mut c, path) }
+            c.ways.own.retain { o => o.path != path || o.sequence != sequence }
+        }
+        .PathAbandon { path, code } => {
+            if path > c.ways.most { fail .ProtocolViolation }
+            // Once for each, whether we left it first or not.
+            if is_used_up(c.ways.left_by_peer, path) { return }
+            use_up(mut c.ways.left_by_peer, path)
+            if is_used_up(c.ways.numbers, path) {
+                // We said it already.
+            } else if turn_to(mut c, path) {
+                give_up_way(mut c, code)
+                let _ = turn_to(mut c, here)
+            } else {
+                use_up(mut c.ways.numbers, path)
+                c.ways.spare.retain { s => s.0 != path }
+                c.ways.left.push(LeftWay { path, code })
+                forget_way(mut c, path)
+            }
+            // So that as many can be open as before.
+            if c.ways.most < std.u32.MAX {
+                c.ways.most += 1
+                c.ways.most_due = true
+                issue_ids(mut c)
+            }
+        }
+        .PathStatus { path, sequence, backup } => {
+            if path > c.ways.most { fail .ProtocolViolation }
+            if !turn_to(mut c, path) { return }
+            if !(c.way.heard is .Some(last) && sequence <= last) {
+                c.way.heard = .Some(sequence)
+                c.way.their_backup = backup
+            }
+            let _ = turn_to(mut c, here)
+        }
+        .MaxPathId(max) => {
+            c.ways.their_most = std.num.max<u32>(c.ways.their_most, max)
+            issue_ids(mut c)
+        }
+        .PathsBlocked(max) => if max > c.ways.most { fail .ProtocolViolation }
+        .PathIdsBlocked { path, .. } => if path > c.ways.most { fail .ProtocolViolation }
+        // iroh's way through routers isn't agreed on.
+        _ => fail .ProtocolViolation
+    }
+}
+
+/// An ACK for packets of the path at hand.
+priv fn take_ack_here(mut c: Connection, payload: [u8], largest: u64, delay: u64, ranges: AckRanges, at: std.time.Instant) fails { TransportError } {
+    ack_received(mut c.recovery, .Application, payload, largest, delay, ranges, at)?
+    apply_recovery(mut c, .Application)
+    ack_taken(mut c.updates, largest, at)?
+}
+
+/// `add_peer_id` for a path that may have had none yet.
+priv fn add_way_id(mut p: PeerIds, new: PeerId, retire_prior_to: u64) fails { TransportError } {
+    if p.active.is_empty() && p.retiring.is_empty() {
+        p.active.push(new)
+        return
+    }
+    add_peer_id(mut p, new, retire_prior_to)?
+}
+
+/// Builds datagrams of every path that has something to send. As `build_batch`.
+priv fn build_ways(mut c: Connection, mut batch: Batch, most: u64) -> bool fails { Unencodable, Unsampleable } {
+    if c.ways.others.is_empty() {
+        if c.way.until is .Some(_) { return false }
+        c.carries = true
+        c.ways.carrier = .Some(0)
+        let before = batch.items.len()
+        let is_cut = build_batch(mut c, mut batch, most)?
+        for _ in before..batch.items.len() { c.ways.order.push(c.way.id) }
+        return is_cut
+    }
+    let carrier = carrying_way(c)
+    c.ways.carrier = carrier
+    c.carries = carrier == .Some(c.way.id)
+    let start = batch.items.len()
+    let is_cut = false
+    for id in way_ids(c) {
+        let left = most - (batch.items.len() - start)
+        if left == 0 { is_cut = true; break }
+        if !turn_to(mut c, id) { continue }
+        let before = batch.items.len()
+        if c.way.until is .None && !c.peer_ids.active.is_empty() { if build_batch(mut c, mut batch, left)? { is_cut = true } }
+        for _ in before..batch.items.len() { c.ways.order.push(id) }
+    }
+    let _ = turn_to(mut c, 0)
+    is_cut
+}
+
+/// The place in the batch of the first datagram that may not be sent any more, as `take_stale_datagram` has it for one path.
+priv fn take_stale(mut c: Connection) -> Option<u64> {
+    if c.ways.others.is_empty() {
+        let d = take_stale_datagram(mut c.recovery)?
+        let _ = c.ways.order.try_remove(d)
+        return .Some(d)
+    }
+    for id in way_ids(c) {
+        if !turn_to(mut c, id) { continue }
+        let found = take_stale_datagram(mut c.recovery)
+        let _ = turn_to(mut c, 0)
+        let .Some(d) = found else { continue }
+        for i in 0..c.ways.order.len() {
+            if c.ways.order[i] != id { continue }
+            if d == 0 {
+                let _ = c.ways.order.try_remove(i)
+                return .Some(i)
+            }
+            d -= 1
+        }
+    }
+    .None
+}
+
+/// Nothing that was built may go any more.
+priv fn abandon_all_unsent(mut c: Connection) {
+    abandon_unsent(mut c.recovery)
+    for w in mut c.ways.others { abandon_unsent(mut w.recovery) }
+}
+
+/// All paths have new keys from their next packets on, but for the one at hand, of which the caller knows more. `is_opened`: a packet was
+/// opened with the next key; otherwise we seal with it (draft section 2.5).
+priv fn mark_updated(mut c: Connection, is_opened: bool) {
+    for w in mut c.ways.others {
+        if is_opened {
+            if w.marks.last_opened is .Some(last) { w.marks.last_old = .Some(last) }
+            w.marks.first_opened = .None
+            w.marks.last_opened = .None
+        } else {
+            w.marks.first_sealed = w.recovery.spaces[2].next_number
+        }
+    }
+}
+
+/// The peer was heard on the path at hand, which now carries data if it is known to.
+priv fn note_way(mut c: Connection) {
+    if c.way.id == 0 || c.way.told || !c.path.validated || c.way.until is .Some(_) { return }
+    c.way.told = true
+    let _ = push_event(mut c.events, .WayOpened { path: c.way.id })
+}
+
+/// How a path is doing.
+@derive(Copy, Eq, Show)
+pub struct WayStats {
+    pub path: u32
+    pub address: std.sys.SocketAddr
+    /// The peer answered there.
+    pub is_open: bool
+    /// It is the one that data goes by now.
+    pub is_used: bool
+    pub backup: bool
+    pub rtt: std.time.Duration
+    pub least_rtt: std.time.Duration
+    /// How many bytes are on their way, and the most that may be.
+    pub in_flight: u64
+    pub window: u64
+    pub datagram_size: u64
+    /// Probes without an answer since the peer was last heard there.
+    pub unanswered: u64
+}
+
+/// Every path that isn't given up.
+pub fn Connection.way_stats(c: Connection) -> Vec<WayStats> {
+    let used = carrying_way(c)
+    let out: Vec<WayStats> = []
+    if c.way.until is .None { out.push(one_way_stats(c.way, c.path, c.recovery, used)) }
+    for w in c.ways.others { if w.way.until is .None { out.push(one_way_stats(w.way, w.path, w.recovery, used)) } }
+    out
+}
+
+priv fn one_way_stats(w: WayState, p: Path, r: Recovery, used: Option<u32>) -> WayStats {
+    WayStats {
+        path: w.id, address: p.address, is_open: p.validated, is_used: used == .Some(w.id), backup: w.backup,
+        rtt: r.rtt.smoothed, least_rtt: r.rtt.min, in_flight: bytes_in_flight(r), window: r.window.size, datagram_size: r.window.datagram, unanswered: r.pto_count,
+    }
+}
+
+/// Whether both sides know of several paths, so that a client may open one. From `Connected` on.
+pub fn Connection.knows_ways(c: Connection) -> bool { c.ways.agreed }
+
+/// Opens a path to the peer at another address, and returns its number, which is never used again. `Event.WayOpened` says when it was
+/// answered. With `backup` it carries nothing while another works. After `idle` without a word from the peer it is given up, if there is
+/// another; 0: never.
+///
+/// `.None`: only a client may, once the handshake is confirmed and if the peer allows for one more and has given IDs for it.
+pub fn Connection.open_way(mut c: Connection, address: std.sys.SocketAddr, backup: bool, idle: std.time.Duration, now: std.time.Instant) -> Option<u32> {
+    advance_clock(mut c, now)
+    if is_server(c) || !c.ways.agreed { return .None }
+    let id = c.ways.highest + 1
+    while is_used_up(c.ways.numbers, id) { id += 1 }
+    let has_id = false
+    for s in c.ways.spare { if s.0 == id { has_id = true } }
+    if !has_id || !begin_way(mut c, id, address, true) { return .None }
+    c.way.backup = backup
+    c.way.idle = idle
+    // Without a word the peer takes it for available.
+    if backup { c.way.said += 1; c.way.say = true }
+    let _ = turn_to(mut c, 0)
+    .Some(id)
+}
+
+/// Says how this side wants a path used from now on. The peer decides for itself what it sends by which.
+pub fn Connection.set_way(mut c: Connection, path: u32, backup: bool, idle: std.time.Duration) {
+    if !turn_to(mut c, path) { return }
+    if c.way.backup != backup && c.ways.agreed && c.way.until is .None {
+        c.way.backup = backup
+        c.way.said += 1
+        c.way.say = true
+    }
+    c.way.idle = idle
+    let _ = turn_to(mut c, 0)
+}
+
+/// Gives a path up. False if it is the last one, or isn't there.
+pub fn Connection.close_way(mut c: Connection, path: u32, now: std.time.Instant) -> bool {
+    advance_clock(mut c, now)
+    if !turn_to(mut c, path) { return false }
+    let may = c.way.until is .None && has_other_way(c)
+    if may { give_up_way(mut c, WAY_NOT_WANTED) }
+    let _ = turn_to(mut c, 0)
+    may
+}

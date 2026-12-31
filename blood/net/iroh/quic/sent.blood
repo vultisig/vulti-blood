@@ -53,6 +53,11 @@ priv enum SentFrame {
     SizeProbe { number: u64, size: u64 }
     /// Messages, however many. Never sent again (RFC 9221 section 5.2).
     Messages
+    /// VULTI: frames about paths: see `ways`.
+    PathAbandon { path: u32 }
+    MaxPathId { max: u32 }
+    PathNewId { path: u32, sequence: u64 }
+    PathStatus { path: u32, sequence: u64 }
 }
 
 /// How a packet counts (RFC 9002 section 2).

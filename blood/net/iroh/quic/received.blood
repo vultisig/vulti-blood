@@ -83,14 +83,16 @@ priv fn record_received(mut r: ReceivedNumbers, number: u64, ack_eliciting: bool
 /// Appends an ACK frame of at most `room` bytes, leaving out the oldest ranges if need be (RFC 9000
 /// section 13.2.3). Returns its largest number, for `SentFrame.Ack`. `.None` if there is nothing to
 /// acknowledge or no room.
-priv fn write_received_ack(mut r: ReceivedNumbers, mut out: std.bytes.Bytes, now: std.time.Instant, room: u64) -> Option<u64> fails { Unencodable } {
+///
+/// VULTI: `path` makes it a PATH_ACK for that path.
+priv fn write_received_ack(mut r: ReceivedNumbers, mut out: std.bytes.Bytes, now: std.time.Instant, room: u64, path: Option<u32> = .None) -> Option<u64> fails { Unencodable } {
     if r.ranges.is_empty() { return .None }
     let first = r.ranges.len() - 1
     let top = r.ranges[first]
     let waited = std.num.max<i64>(std.time.since(r.largest_at, now).ns, 0).to_u64()
     let delay = (waited / 1000) >> ACK_DELAY_EXPONENT
     // The type takes one byte.
-    let size = 1 + ack_field_len(first) + ack_field_len(top.largest) + ack_field_len(delay) + ack_field_len(top.largest - top.smallest)
+    let size = 1 + (if path is .Some(p) { ack_field_len(p.to_u64()) } else { 0 }) + ack_field_len(first) + ack_field_len(top.largest) + ack_field_len(delay) + ack_field_len(top.largest - top.smallest)
     if size > room { return .None }
     while first > 0 {
         let below = r.ranges[first - 1]
@@ -98,7 +100,7 @@ priv fn write_received_ack(mut r: ReceivedNumbers, mut out: std.bytes.Bytes, now
         if size > room { break }
         first -= 1
     }
-    write_ack(mut out, r.ranges.view_of()[first..], delay, .None)?
+    if path is .Some(p) { write_path_ack(mut out, p, r.ranges.view_of()[first..], delay)? } else { write_ack(mut out, r.ranges.view_of()[first..], delay, .None)? }
     r.ack_at = .None
     .Some(top.largest)
 }

@@ -8,5 +8,9 @@ pub fn Connection.is_for(c: Connection, datagram: [u8]) -> bool {
     let ours = c.local_id.view_of()
     let at: u64 = if datagram[0] & 0x80 == 0 { 1 } else { 6 }
     if at == 6 && (datagram.len < 6 || datagram[5].to_u64() != ours.len) { return false }
-    datagram.len >= at + ours.len && std.bytes.eq(datagram[at..at + ours.len], ours)
+    if datagram.len < at + ours.len { return false }
+    if std.bytes.eq(datagram[at..at + ours.len], ours) { return true }
+    // Those of other paths are as long, and only in short headers.
+    if at == 1 { for o in c.ways.own { if std.bytes.eq(datagram[1..1 + ours.len], o.id.view_of()) { return true } } }
+    false
 }
