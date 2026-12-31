@@ -63,3 +63,8 @@ all	Vulti Blood Try	the second trial set's name	release/names.py
 reviewed	Blood experiment	the helpers' word for themselves	blood/helpers/mcp/main.blood:14; blood/helpers/native_host/main.blood:14
 separate	org.vulti.app"	the released app's identifier, as a whole name (decision 82: only with REPLACES_RELEASED=yes)	reports/production/identifiers.md
 separate	org.vulti.app<	the released app's identifier in a property list or manifest	reports/production/identifiers.md
+watch	KeyShare.deviceId, epoch, vaultPublicKey	the watch's timing program	watch/Speed.swift
+watch	smoke: FAILED	the watch's first-call program	watch/Smoke.swift
+watch	org.vulti.net	the system log, which a Debug build alone writes to	the released app's Connection.swift (Log)
+watch	uniffi	the Rust core, or the Swift over it, in the place of Blood's	bindings/swift/vulti_ffi.swift of the released app
+watch	/rustc/	the Rust core in the place of Blood's	(any Rust library)
