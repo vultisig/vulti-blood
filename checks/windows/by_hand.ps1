@@ -82,7 +82,8 @@ try {
     $u = Find 'Username' 'Edit' 10; if (-not $u) { Bad 'no form for a login' }
     $edits = @(All | Where-Object { $_.type -eq 'Edit' }); "      fields: $(($edits | ForEach-Object { $_.name }) -join ', ')"
     Field 'Site' 'lamp.example'; Field 'Username' 'ada@mail.example'; Field 'Password' 'Test-1!amber lamp'; Press 'Save'
-    $row = { @(All | Where-Object { $_.name -match 'lamp' }).Count }
+    # What tells something on the way may lie over the list (browsers, once there is a login): it is put away, as a person does.
+    $row = { if (@(All | Where-Object { $_.name -eq 'Got it' -and $_.type -eq 'Button' }).Count) { Press 'Got it' | Out-Null }; @(All | Where-Object { $_.name -match 'lamp' }).Count }
     for ($i = 0; $i -lt 30 -and -not (& $row); $i++) { Start-Sleep -Milliseconds 300 }; if (-not (& $row)) { Bad 'the login is not in the list' }; Ok 'the login is in the list'
     Start-Sleep -Seconds 3; Press 'Lock'; if (-not (Find 'Unlock' 'Button' 15)) { Bad 'it does not lock' }; Ok 'it is locked'
     if (& $row) { Bad 'the login can be read while it is locked' }; Ok 'and says nothing of the login'
