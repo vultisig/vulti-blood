@@ -1,0 +1,111 @@
+// "This device, a watch and a QR code" at setup (`createAlone(watch:)` and `commitAlone` of AppModel.swift, `addCosigner(setup:)` of
+// CosignerModel.swift, `makeWatchSpare` and `watchSetupDone` of EmergencyModel.swift, `SetupChoice`, `AddWatchView` and `SpareKeyView`): a vault on
+// this iPhone with its code, which is made and read back before anything is written; then the watch joins, with nothing to ask of the person here;
+// then a picture key as a spare, which may be passed over; then the backup. Such a vault keeps its code (decision 83: "unchanged for now: a phone
+// with a watch"), so it has no box of share 4 (`Alone.with_code`).
+//
+// As in the Swift, from the watch's step on the vault is saved and open: Not now, a Cancel and a watch that fails lose nothing.
+namespace app.system
+
+/// The setup's number among the others, which are numbers of devices.
+pub const WITH_WATCH: u8 = 4
+
+/// The row is there on an iPhone; it says "Soon" and does nothing while no watch is paired (`SetupChoice.watch`).
+pub fn lists_watch(s: app.App) -> bool { s.words.os == .Ios && s.incoming.file.is_empty() }
+pub fn can_set_up_watch(s: app.App) -> bool { lists_watch(s) && !s.system.watch.phone.is_empty() && s.system.watch.paired }
+
+/// The vault is there and nowhere saved: its code, then the code read back (`setupWatch`, `.emergencyForm(setup: true)`).
+pub fn begin_with_watch(mut s: app.App, n: str, slot: u64, decoy_slot: u64) needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    s.alone = app.keys.alone(n, slot, decoy_slot, s.now)?
+    s.alone.with_code = true
+    s.clear_fields()
+    s.system.wrist.setup = true
+    s.step = .Code
+    s.screen = .EmergencyForm
+}
+
+/// Before the new vault's objects go: the picture's key waits for the spare. SECRET.
+pub fn keep_spare(mut s: app.App) { if s.system.wrist.setup { s.let_go(s.system.wrist.spare); s.system.wrist.spare = std.mem.replace(mut s.alone.picture, 0) } }
+
+/// The vault is saved and open: the watch joins it. The person has just been checked.
+pub fn add_at_setup(mut s: app.App) {
+    s.screen = .Working { title: "" }
+    s.todo.push(.System { work: .AddWatch })
+}
+fn add_at_setup_go_on(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+    // It was unpaired, or the vault has one: the step's page, with its Not now.
+    if !can_add_watch(s) || s.key_share == 0 { s.screen = .System { screen: .WatchLater { why: "" } }; return }
+    s.stop()
+    let went: Result<(), app.call.Fault> = try add_watch_go_on(mut s)
+    if went is .Err(e) { watch_failed(mut s, e) }
+}
+
+/// Done, Cancel and Not now: the page that follows where a setup with a watch stands. None: it is no such setup, or its vault is not there yet.
+pub fn setup_page_left(mut s: app.App) -> Option<app.Screen> {
+    if !s.system.wrist.setup || !s.open.there() { return .None }
+    // The spare may be made still.
+    if s.step == .Spare || s.step == .CheckSpare { s.system.wrist.spare = std.mem.replace(mut s.alone.picture, 0); return .Some(.System { screen: .WatchSpare }) }
+    if s.screen is .System { screen } {
+        if screen is .WatchLater { .. } { return .Some(.System { screen: .WatchSpare }) }
+        if screen == .WatchSpare { return .Some(.KeepBackup) }
+        return .Some(.System { screen: .WatchLater { why: "" } })
+    }
+    if s.screen is .Working { .. } { return .Some(.System { screen: .WatchLater { why: "" } }) }
+    setup_over(mut s)
+    .None
+}
+/// Its last page is left, or the vault is locked.
+pub fn setup_over(mut s: app.App) {
+    s.system.wrist.setup = false
+    s.let_go(std.mem.replace(mut s.system.wrist.spare, 0))
+}
+
+/// "Make a spare key": share 5's picture, which was made with the code (`makeWatchSpare`).
+fn make_spare(mut s: app.App) {
+    if s.screen != (app.Screen.System { screen: .WatchSpare }) || s.system.wrist.spare == 0 || !s.open.there() { return }
+    let went: Result<u64, app.call.Fault> = try app.stored.copy_share(s.open.stored.share)
+    match went {
+        .Err(e) => s.error = s.t(s.said(e))
+        .Ok(share) => {
+            s.let_go_alone(std.mem.replace(mut s.alone, app.keys.Alone.none()))
+            s.alone.stored.share = share
+            s.alone.picture = std.mem.replace(mut s.system.wrist.spare, 0)
+            s.picture_error = ""
+            s.step = .Spare
+            s.screen = .EmergencyPicture
+        }
+    }
+}
+
+/// The code or the spare was read back, and is this vault's: the one that was asked for (`passOneDeviceCheck`). True: the vault is to be saved now.
+pub fn setup_key_read(mut s: app.App, picture: bool) -> bool fails { app.call.Fault } {
+    let wanted = s.step == .CheckSpare
+    if picture != wanted { fail say_no(s.t(if picture { "That's your picture key. Check your QR code here." } else { "That's your QR code. Check your picture key here." })) }
+    s.check_error = ""
+    if !wanted { return true }
+    s.stop()
+    s.screen = .KeepBackup
+    false
+}
+
+/// `AddWatchView`: it is not added yet, and why.
+fn draw_watch_later(s: app.App, mut v: ui.View<app.Msg>, why: str, c: app.look.Ink) {
+    let hint = if why.is_empty() { s.t("Without it, you scan your code each time you open the vault.") } else { why.clone() }
+    app.page(s, mut v, 28.0) { mut v =>
+        app.look.badged(mut v, "applewatch", s.t("Add your watch"), hint, c)
+        v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            app.say_button(s, mut v, "again", "Try again", .Primary, true, c, .System { msg: .Watch { msg: .Again } })
+            app.say_button(s, mut v, "later", "Not now", .Quiet, true, c, .Done)
+        }
+    }
+}
+/// `SpareKeyView`
+fn draw_watch_spare(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    app.page(s, mut v, 28.0) { mut v =>
+        app.look.badged(mut v, "photo", s.t("Make a spare key"), s.t("If you lose this phone, you get your vault back with a backup, your code and this picture. Your watch can't do that."), c)
+        v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            app.say_button(s, mut v, "make", "Make a spare key", .Primary, s.system.wrist.spare != 0, c, .System { msg: .Watch { msg: .Spare } })
+            app.say_button(s, mut v, "later", "Not now", .Quiet, true, c, .Done)
+        }
+    }
+}
