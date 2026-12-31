@@ -20,6 +20,7 @@ echo 'Package { name: "app", src: ".", caps: [] }' > package.blood
     echo 'namespace app.system'
     sed -n '/^pub fn asked(/p' "$root/blood/ui_app/screens/d_agent.blood"
     echo 'pub fn wrist_on(s: app.App) -> bool { s.system.watch }'
+    echo 'pub fn in_first_run(s: app.App) -> bool { s.system.first }'
 } > asked.blood
 { echo 'namespace app.phone'; sed -n '/^pub const \(RANG\|HIDDEN\|SHOWN\|COVERED\): i32 /p' "$here/../phone.blood"; } > phone.blood
 cp "$here/background_tests.blood" "$root/blood/ui_app/core/autolock.blood" .

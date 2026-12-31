@@ -6,7 +6,7 @@ src=$here/java/com/vulti/blood/Phone.java
 settings=$(sed -n 's/^const SETTINGS: i32 = //p' "$here/phone.blood")
 test -n "$settings"
 grep -q " SETTINGS = $settings," "$src"
-grep -Fq '.CameraSettings => yes(asked(SETTINGS, [], []).is_some())' "$here/phone.blood"
+grep -Fq '.CameraSettings | .AppSettings => yes(asked(SETTINGS, [], []).is_some())' "$here/phone.blood"
 out=$(mktemp -d "${1:-${TMPDIR:-/tmp}}/settings.XXXXXXXX")
 trap 'rm -rf "$out"' EXIT
 cd "$out"

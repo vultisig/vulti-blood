@@ -86,7 +86,7 @@ pub fn bring(mut w: app.walk.Walk, name: str, login: str) -> str needs { app.dev
         }
         "Delete a folder" => { let why = w.press("Files"); w.send(.Items { msg: .Ask { sheet: .AskFolder { path: "Taxes" } } }); return why }
         "Rename a folder" => { let why = w.press("Files"); w.send(.Items { msg: .Ask { sheet: .Rename { path: "Taxes" } } }); return why }
-        "a share code" => { w.s.sharing.share.step = .Code; w.s.sharing.share.side.qr = "https://vulti.org/c#VULTI1:test"; w.s.screen = .Sharing { screen: .ShareCode } }
+        "a share code" => { w.s.words.os = .Mac; w.s.sharing.share.step = .Code; w.s.sharing.share.side.qr = "https://vulti.org/c#VULTI1:test"; w.s.screen = .Sharing { screen: .ShareCode } }
         "Share with a person" => w.s.screen = .Sharing { screen: .ShareAsk { name: "Eve" } }
         "sharing under way" => { w.s.sharing.sending = .Some(app.share.Sending { name: "Eve", receiving: true, done: 2, total: 5 }); w.s.screen = .Sharing { screen: .Share } }
         "shared" => { w.s.sharing.sending = .Some(app.share.Sending { name: "Eve", receiving: true, done: 5, total: 5, end: .Done }); w.s.screen = .Sharing { screen: .ShareEnd { title: "Shared with Eve", good: true } } }

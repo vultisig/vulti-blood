@@ -151,7 +151,9 @@ the sheet comes up without end~app/screens/d_agent.blood~s/^const MOST_CLOSED: u
 a forward window for a question counts as the person's~app/screens/d_agent.blood~s/if s.system.asking.is_none() { s.system.closed.times = 0 }/s.system.closed.times = 0/~after three sheets
 Allow works at once~app/screens/d_agent.blood~s/^const MOMENT: u64 = 2/const MOMENT: u64 = 0/~an agent asks for access
 a login that is not on the sheet is ticked~app/screens/d_agent.blood~s/for l in all { if l.0 == id { if s.system/for l in all { if true { if s.system/~an agent asks for access
-closing the sheet is no answer~app/screens/d_agent.blood~s/if a.since != 0 \&\& !mine { answer_agent(mut s, .None) }//~after three sheets
+closing the sheet is no answer~app/screens/d_agent.blood~s/if a.since != 0 \&\& !sheet_up(s) { answer_agent(mut s, .None) }//~after three sheets
+nothing asks for the turn that says no~app/screens/d_agent.blood~s/return if a.since != 0 { !sheet_up(s) } else/return if a.since != 0 { false } else/~after three sheets
+Allow does not wake~app/main.blood~s/^    if app.system.answers_soon(s) { return true }$//~an agent asks for access
 a full history takes one more~app/core/agent_host.blood~s/^    n > HISTORY$/    false/~a full history
 the lock is not told~app/groups/system.blood~s/s.system.lapsed = true;//~a lock while the access sheet
 the access has no end~app/screens/d_agent.blood~s/if s.now \* 1000 >= g.until_ms/if false/~a full history
@@ -447,6 +449,7 @@ setup: no choice of the agent~app/screens/d_setup.blood~s/.Setup { which: SETUPS
 setup: the text is not copied~app/screens/d_setup.blood~s/^    s.todo.push(.CopyPlain.*$//~the health page: an agent
 setup: the mark stays with another choice~app/screens/d_setup.blood~s/^    if s.copied == COPIED .*$//~the health page: an agent
 setup: the app does not say where its helper is~app/screens/d_work.blood~s/^    setup_turn(mut s)$//~the health page: an agent
+setup: Unix quotes on Windows~app/screens/d_setup.blood~s/helper.ends_with(.*vulti-mcp.exe")/false/~on Windows the text
 setup: a path with a space is not quoted~app/screens/d_setup.blood~s/helper.contains(" ")/false/~text for each agent
 setup: the page has no such section~app/screens/health.blood~s/^            app.system.draw_setup(s, mut v, c)$//~the health page: an agent
 reach: an agent's All and None are not there~app/screens/d_agent.blood~s/^            app.look.button(mut v, "\(all\|none\)".*$//~an agent's two questions

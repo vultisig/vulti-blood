@@ -145,6 +145,23 @@ fn from_proc(text: str) -> Vec<Place> {
     out
 }
 
+/// For `Trust.ends`, of a system whose list a program gets in its own way: for each address 1 if its interface is up, 1 if it is the loopback, the address and
+/// the mask, 16 bytes each and IPv4 in IPv6, the name's length and the name. What does not fit ends it.
+pub fn listed_ends(b: [u8]) -> Vec<u8> {
+    let all: Vec<Place> = []
+    let at: u64 = 0
+    while at + 35 <= b.len() {
+        let to = at + 35 + b[at + 34].to_u64()
+        if to > b.len() { break }
+        let p = Place { name: b[at + 35..to].to_vec(), up: b[at] != 0, loops: b[at + 1] != 0, ip: [0; 16], mask: [0; 16] }
+        let _ = std.slice.copy_bytes(mut p.ip, b[at + 2..at + 18])
+        let _ = std.slice.copy_bytes(mut p.mask, b[at + 18..at + 34])
+        all.push(move p)
+        at = to
+    }
+    chosen(all)
+}
+
 /// One address of an interface, IPv4 in IPv6. `loops`: the interface is loopback. On Windows the name is the adapter's friendly one, as in Go's `net`.
 pub struct Place { pub name: Vec<u8>, pub up: bool, pub loops: bool, pub ip: [u8; 16], pub mask: [u8; 16] }
 

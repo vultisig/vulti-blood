@@ -1,0 +1,22 @@
+// keys-port.exe ends      this PC's addresses as the app reads them (ends_win.blood): `has ADDRESS/BITS` for each that Windows lists, `tells ADDRESS` for each that the
+// other device hears. checks/windows/ends.ps1 holds them against Windows' own list.
+namespace app.ends_win
+
+fn text(ip: [u8]) -> str {
+    let o: [u8; 16] = [0; 16]
+    let _ = std.slice.copy_bytes(mut o, ip)
+    if std.bytes.eq(o[0..12], [0u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff]) { "${o[12]}.${o[13]}.${o[14]}.${o[15]}" } else { "${std.sys.Ipv6Addr.from_octets(o)}" }
+}
+pub fn probe() -> u8 needs { std.sys.Stdio, Adapters } {
+    let b: Vec<u8> = Vec.filled<u8>(1 << 20, 0)
+    let n = Adapters.list(mut b)
+    if n < 0 { app.say("FAIL Windows does not say"); return 1 }
+    for p in read(b[..n.to_u64()]) {
+        let bits = 0u64
+        for m in p.mask { bits = bits + m.popcount().to_u64() }
+        app.say("has ${text(p.ip)}/$bits")
+    }
+    let all = ends()
+    for i in 0..all.len() / 16 { app.say("tells ${text(all[16 * i..16 * i + 16])}") }
+    0
+}
