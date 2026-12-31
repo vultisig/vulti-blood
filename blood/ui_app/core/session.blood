@@ -67,7 +67,7 @@ pub struct Contents {
     share_status: Vec<mac.sharing.Status> = []
     /// The core's list of these entries.
     list: u64 = 0
-    /// How many records the log knew when it was read into this (`log_size`).
+    /// How far the log had come when it was read into this (`log_size`).
     log_of: u64 = 0
 }
 
@@ -228,11 +228,12 @@ fn sealed(unlocked: u64, v: u64, e: vault.entry.Entry) -> Vec<u8> needs { key_sh
 
 pub fn add(log: u64, record: [u8]) fails { app.call.Fault } { let _ = app.call.flag(|mut out| mac.log.vb_mac_vault_log_add(log, record, mut out))? }
 
-/// How many records a log knows, those retired too: it only grows (`VaultLog.version`).
+/// How far a log has come: a live record counts one and a retired one two, so that whatever changes it makes this greater. `VaultLog.version` counts both as one:
+/// "Discard" of a save that waits only retires its record, and nobody was told of that.
 pub fn log_size(log: u64) -> u64 fails { app.call.Fault } {
-    let b = app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_version(log, mut out))?
-    if b.len() < 8 { fail app.call.Fault { tag: app.call.BROKEN, why: "log" } }
-    std.bytes.load_u64_le(b, b.len() - 8)
+    let (all, live) = (app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_version(log, mut out))?, app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_count(log, mut out))?)
+    if all.len() < 8 || live.len() < 8 { fail app.call.Fault { tag: app.call.BROKEN, why: "log" } }
+    2 * std.bytes.load_u64_le(all, all.len() - 8) - std.bytes.load_u64_le(live, live.len() - 8)
 }
 /// Whether `contents` has all that the log has. Records come into it before the vault is read again: from another device, or saved while it was locked.
 pub fn Open.shows_all(o: Open) -> bool fails { app.call.Fault } { !o.behind && o.contents.log_of == log_size(o.stored.log)? }

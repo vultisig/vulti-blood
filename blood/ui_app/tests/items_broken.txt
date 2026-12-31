@@ -279,3 +279,4 @@ held: any save that is let in shares its login~app/core/share.blood~s/let none =
 held: what cannot be read is taken for gone~app/core/member.blood~s/let .Some(kept) = app.device.Disk.checked_read("$DIR\/inbox\/$n.mine") else { continue }/let kept = app.device.Disk.read("$DIR\/inbox\/$n.mine")/~not taken for gone
 held: the same saves are taken over again~app/core/accounts.blood~s/ || done < gone.len() { return n }/ || n > 64 { return n }/~is taken to the owner's inbox once
 held: one goes though its place here cannot be told~app/core/member.blood~/\.mine").is_none() { continue }$/d~is taken to the owner's inbox once
+a save that waits, discarded: the other open device is told of it only with the next change~app/core/session.blood~s/^    2 \* std.bytes.load_u64_le(all, all.len() - 8) - .*$/    std.bytes.load_u64_le(all, all.len() - 8)/~a save that waits, settled on one of two
