@@ -218,12 +218,12 @@ pub fn vd_type(w: u64, dev: u32, text: [u8]) { on_world(w, ()) { mut x =>
             let s = move std.mem.replace(mut x.fill, .None) ?? { return }
             let Sheet { f, win, shell, text: was, heard, at_ns, shown } = move s
             let t = Told { f: move f, heard: move heard }
-            win.input_with(mut t, .Commit { text: std.text.from_utf8_lossy(text) }, draw_fill, told_fill)
+            with_typed(text) { e => win.input_with(mut t, e, draw_fill, told_fill) }
             let Told { f: g, heard: all } = move t
             x.fill = .Some(Sheet { f: move g, win: move win, shell: move shell, text: move was, heard: move all, at_ns, shown })
             return
         }
-        if dev.to_u64() < x.devs.len() { x.devs[dev.to_u64()].typed(std.text.from_utf8_lossy(text)) }
+        if dev.to_u64() < x.devs.len() { x.devs[dev.to_u64()].typed(text) }
     } }
 
 /// What was copied, once.
