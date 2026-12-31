@@ -1,8 +1,9 @@
-"""in_turn.py VULTI_UI BASE GO_PEER|- NEW_FOLDER i|tr|tri [ROUNDS]: two copies of ours by the relays alone (run as code_asked.py) open and lock in turn, and ask each other for a code. Each round the one shows
+"""in_turn.py VULTI_UI BASE GO_PEER|- NEW_FOLDER i|tr|tri [ROUNDS] [both]: two copies of ours by the relays alone (run as code_asked.py) open and lock in turn, and ask each other for a code. Each round the one shows
 a code and the other scans it, both are open; the first locks and asks; the other locks too, and the first asks again. The next round it is the other way round. Every ask has to come up once on the other one,
-no more, and the sessions between the two may not throw each other out: how many connections each opened is counted, and more than MOST a round is a loop. The last line says ok or FAILED."""
+no more (`both`: when both are locked the other one asks at the same
+moment), and the sessions between the two may not throw each other out: how many connections each opened is counted, and more than MOST a round is a loop. The last line says ok or FAILED."""
 import json, os, pathlib, shutil, subprocess, sys, time
-ui, base, go, new, mode = sys.argv[1:6]; rounds = int(sys.argv[6]) if len(sys.argv) > 6 else 6; bad = 0; MOST = 12
+ui, base, go, new, mode = sys.argv[1:6]; rounds = int(sys.argv[6]) if len(sys.argv) > 6 else 6; both = "both" in sys.argv[7:]; bad = 0; MOST = 12
 assert go != "-" or mode == "i"
 d = pathlib.Path(new).absolute(); shutil.rmtree(d, ignore_errors=True); d.mkdir(); x = d / "x"; x.mkdir()
 relay = slow = None
@@ -49,8 +50,8 @@ try:
     one, two = ["wait\tlocked\t8\n"], ["wait\tlocked\t8\n"]
     for k in range(rounds):
         h, o = (one, two) if k % 2 == 0 else (two, one)
-        h.append(f"state\n" + shows(k) + ("sleep\t1\nbrowser\t/x/code.json\n" if k == 0 else "") + "sleep\t3\nlock\nwait\tlocked\t5\n" + (f"sleep\t{[0, 1, 4][k % 3]}\n" if k % 3 else "") + ask + "sleep\t14\nbrowser\t/x/used.json\nsleep\t12\n")
-        o.append(f"state\nwaitfile\t/x/r{k}.png\t60\ndrop\t/x/r{k}.png\nwait\tunlocked\t40\n" + looks(13) + "lock\nwait\tlocked\t5\n" + looks(13) + "sleep\t1\n")
+        h.append(f"state\n" + shows(k) + ("sleep\t1\nbrowser\t/x/code.json\n" if k == 0 else "") + "sleep\t3\nlock\nwait\tlocked\t5\n" + (f"sleep\t{[0, 1, 4][k % 3]}\n" if k % 3 else "") + ask + "sleep\t14\nbrowser\t/x/used.json\n" + (looks(12) if both else "sleep\t12\n"))
+        o.append(f"state\nwaitfile\t/x/r{k}.png\t60\ndrop\t/x/r{k}.png\nwait\tunlocked\t40\n" + looks(13) + "lock\nwait\tlocked\t5\n" + (looks(1) + ask + looks(11) if both else looks(13)) + "sleep\t1\n")
     a, b = start("a", "".join(one) + "end", 390), start("b", "".join(two) + "end", 390)
     for p in (a, b): p.wait()
     A, B = (p.log.read_text(errors="replace").splitlines() for p in (a, b))
@@ -69,7 +70,7 @@ try:
         if not any(l.startswith("ok   end") for l in L): steps.append(who + " did not come to its end")
     asked.sort(); seen.sort()
     for i, (t, who) in enumerate(asked):
-        to = asked[i + 1][0] if i + 1 < len(asked) else 1e18
+        to = min([x for x, w in asked[i + 1:] if w == who], default=1e18)
         came = [x - t for x, w in seen if w != who and t - .05 <= x < to]
         good = len(came) == 1 and came[0] < 10; bad += not good
         print(("ok   " if good else "BAD  ") + f"ask {i + 1} of {who}: " + (", ".join(f"{x:.1f} s" for x in came) or "NOT SHOWN") + ("" if len(came) < 2 else f"   SHOWN {len(came)} TIMES"), flush=True)
