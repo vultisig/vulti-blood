@@ -336,6 +336,8 @@ class Driver : Side {
             "saveLockedItem" -> { d!!.biometrics(); d.quick.saveLockedItem("card", a[1] as String, mapOf("number" to "378282246310005"), "locked").id }
             "unsynced" -> d!!.vaults.unsyncedCount()
             "backup" -> java.io.ByteArrayOutputStream().also { (a[0] as VaultSession).writeBackup(it, a[1] as Boolean) }.toByteArray()
+            // What a released app says of a restore that it refuses.
+            "describe" -> RestoreOnNewDevice.describe(a[0] as Throwable)
             "restore" -> plain((a[0] as VaultSession).restoreBackup(java.io.ByteArrayInputStream(a[1] as ByteArray)))
             "restoreNew" -> { d!!.biometrics(); val b = a[1] as ByteArray
                 val p = RestoreOnNewDevice.prepare(RestoreOnNewDevice.head(b.inputStream()), a[2] as EmergencyKey, a[3] as EmergencyKey, d.vaults.locate(a[4] as String), ownIdentity(d.identity)).setup

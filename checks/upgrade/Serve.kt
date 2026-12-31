@@ -24,6 +24,11 @@ fun serve(dir: File, n: String, at: File) {
             "backup" -> { File(at, a[2]).writeBytes(v.call("backup", v.call("session", dev(a[1])), true) as ByteArray); "saved" }
             // <device> <backup> <code picture> <passphrase> <key picture> <name>
             "restore" -> { v.call("restoreNew", dev(a[1]), File(at, a[2]).readBytes(), v.call("key", read(File(at, a[3])), a[4]), v.call("keyOfPicture", File(at, a[5]).readBytes()), a[6], "another passphrase 7"); "restored" }
+            // On a device with no vault: <device> <backup> <name> <key> <key>, each `picture.png` or `code.png:<passphrase>`; what the released app says where it refuses.
+            "restoreWith" -> { val k = a.subList(4, 6).map { it.split(":", limit = 2).let { p -> if (p.size == 1) v.call("keyOfPicture", File(at, p[0]).readBytes()) else v.call("key", read(File(at, p[0])), p[1]) } }
+                try { v.call("restoreNew", dev(a[1]), File(at, a[2]).readBytes(), k[0], k[1], a[3], "another passphrase 7"); "restored" } catch (e: Throwable) { "it says: " + v.call("describe", e) } }
+            // Into the vault that is open: <device> <backup>.
+            "into" -> try { v.call("restore", v.call("session", dev(a[1])), File(at, a[2]).readBytes()); "restored" } catch (e: Throwable) { "it says: " + v.call("describe", e) }
             // The code to scan goes into <file>.txt, and `end` waits for how it went. <device> <name> <file>
             "addkey" -> { val d = dev(a[1]); v.call("lock", d); val s = v.map("openWithShare", d, keys[a[1]], a[2]); waits[a[1]] = v.call("hostAddWithKey", d, a[2], s["share"]); out(a[3], (1..10).firstNotNullOf { v.call("code", d, "add") as String? }); "shows the code" }
             "host" -> { val d = dev(a[1]); v.call("lock", d); waits[a[1]] = v.call("hostUnlock", d, a[2]); out(a[3], (1..10).firstNotNullOf { v.call("code", d, "unlock") as String? }); "shows the code" }
