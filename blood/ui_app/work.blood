@@ -182,7 +182,8 @@ fn App.uses_due(s: App) -> bool { s.open.there() && !s.saving() && (s.own_uses.o
 fn App.share_uses(mut s: App) {
     if !s.uses_due() { return }
     let all = s.uses_to_share("")
-    if !all.is_empty() { s.change(all, .Told { n: 0 }) }
+    s.used_alone = s.open.contents.log_of == s.log_version()
+    if !all.is_empty() { s.change(all, .Used) }
 }
 /// `coming`: as in `app.uses.plan`.
 fn App.uses_to_share(mut s: App, coming: str) -> Vec<vault.entry.Entry> {
@@ -237,6 +238,8 @@ fn App.quick_due(s: App) -> bool { s.open.there() && !s.saving() && !s.uses_due(
 /// window. One at a time: a change made meanwhile is taken by the next.
 fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
     if s.copied_all || !s.quick_due() { return }
+    // The agent's list of this very version is there first (`app.system.keep_ssh`).
+    if s.system.ssh.of != s.open.version { return }
     s.quick_of = s.open.version
     // The decoy has no such store. It writes the same files again at the same moments, or their numbers would say which of the two was open.
     if s.open.stored.decoy { let _ = s.start(.Vault, .Again); return }

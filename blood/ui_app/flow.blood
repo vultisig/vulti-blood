@@ -938,6 +938,8 @@ fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
     if !s.flow.ch.sketches || !s.open.there() { return }
     // A change of this device's own goes first, in this same turn (`tell_flow`): a sketch before it would be answered with the whole of it once more.
     if s.flow.told != s.log_version() { return }
+    // By it the other side takes this one to have all of that: said only of what the disk has.
+    if s.refused || s.came.is_some() || s.todo.any({ d => if d is .Sharing { work } { work is .Again { .. } } else { false } }) { return }
     let mine = s.my_fingerprint()?
     if s.flow.sketches.told != mine { s.tell_fingerprint()? }
     if s.flow.sketches.theirs.is_empty() || s.flow.sketches.theirs == mine || s.now < s.flow.sketches.moved + 2 { return }
@@ -952,6 +954,12 @@ fn App.fingerprints(mut s: App) needs { app.device.Disk, app.link.Link, key_shar
 pub fn App.tell(mut s: App) needs { app.link.Link } {
     s.tell_flow()
     s.each_link() { mut s => s.tell_flow() }
+}
+
+/// The same before the disk has it, for this vault's own devices alone.
+fn App.tell_own(mut s: App) needs { app.link.Link } {
+    if s.is_own_device() { s.tell_flow() }
+    s.each_link() { mut s => if s.is_own_device() { s.tell_flow() } }
 }
 
 fn App.tell_flow(mut s: App) needs { app.link.Link } {

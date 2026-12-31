@@ -79,10 +79,13 @@ fn hangs(way: Way) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tas
     let b = app.items_tests.bench()?
     defer b.end()
     provide { app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
-        let w = provide { app.device.Fixed(T0 + 100), app.Inline(b.waiting) } { app.items_tests.opened()? }
+        let w = provide { app.device.Fixed(T0 + 100), app.Inline(b.waiting) } { let w = app.items_tests.opened()?; w.settle(); w }
         let keys = [w.s.open.unlocked, w.s.open.stored.share, w.s.open.stored.vault, w.s.open.stored.log]
         let before = slots()
-        provide { app.device.Fixed(T0 + 100), app.checks_tests.Held(b.waiting) } {
+        // What comes before the disk's half of it is done.
+        let first: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>> = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+        defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move first)
+        provide { app.device.Fixed(T0 + 100), app.shown_first_tests.Slow(first, b.waiting) } {
             w.send(.Add)
             assert w.type_into("Site", "slow.example") == "" && w.type_into("Password", "Test-1!slow") == "" && w.press("Save") == ""
             for _ in 0..3 { app.work(mut w.s) }

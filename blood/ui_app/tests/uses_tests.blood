@@ -335,6 +335,9 @@ test "in the decoy what was used is written into the decoy, and the vault it hid
             assert !id.is_empty()
             w.send(.Open { id: id.clone() })
             w.settle()
+            // It goes to the disk with the Lock.
+            w.send(.Lock)
+            w.settle()
             w.s.close()
 
             // Read again from the disk: the decoy has both records.
