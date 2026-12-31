@@ -4,12 +4,15 @@ The owner, 31 December: "get all platforms ready to test as fast as possible". O
 session. **Test builds, for made-up vaults only**: no cryptographer has reviewed this; nothing here is signed with
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
-The train's tree is now `vulti-wip/app-0.0.27-e` **b0f3a4311** (Blood 0.0.27: compiler 565f42c7 `f77f9ca7…b712b`,
-toolkit 7877893d); **the Mac agents check out `vulti-wip/mac-extensions-now` 2cad3ccb, which is that
-commit and one more, for everything below** (it has `scripts/test-now`, the mends the Mac's scripts need, and Safari's
-extension and AutoFill in the Mac's test build). The packages already built (Windows, Android, Wear, the extension zips) are of the
-train as it stood an hour before, 071fb4fd0 or a commit beside it, as each row says. All are rebuilt from main's
-landing commit at about 08:00 UTC on 31 December and the rows replaced then.
+**Where main is** (session A, 31 December 06:04 UTC): the train is on main at aff017a80, and a SECOND landing follows
+within the hour (tree `vulti-wip/app-0.0.27-f` d9dfa1387, in its gate). **Build from the second landing, not from
+aff017a80**: only from there on does taking a share by scan work, do the Mac's scripts take Blood 0.0.27, is the
+iPhone on it, and does Android's package pass the release check. Its commit is written here the minute it is on main;
+until then the Mac agents check out `vulti-wip/mac-extensions-now` 2cad3ccb (the train before it and one commit).
+**Neither landing has been through the slow gate; `release/green` does not exist yet.**
+Blood 0.0.27: compiler 565f42c7 `f77f9ca7…b712b`, toolkit 7877893d. The packages already built (Windows, Android,
+Wear, the extension zips) are of the commit each row names; all are rebuilt from the second landing and the rows
+replaced.
 A row says **awaited** where its session has not sent its package yet: that is not a package, do not go looking.
 
 Status at 31 December 06:40 UTC: every platform is there but Linux, which is awaited.
