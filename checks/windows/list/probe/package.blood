@@ -1,1 +1,1 @@
-Package { name: "probe", entry: "probe.main" }
+Package { name: "probe", entry: "probe.main", ffi: Ffi {} }
