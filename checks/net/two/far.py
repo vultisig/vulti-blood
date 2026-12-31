@@ -191,6 +191,17 @@ def say(what, v, **more):
     print(f"{way:3} {what}: {len(g)} of {len(v)}, median {d['median']} ms, worst {d['worst']} ms   {d['all']}", flush=True)
 def both(sa, sb, name, ha=None, hb=None, most=600):
     ha, hb = ha or f"{a.dir}/a", hb or f"{b.dir}/b"; pa, pb = walk(a, ha, name + "-a", sa.text()), walk(b, hb, name + "-b", sb.text()); return pa, pb
+def trace(on):
+    """The heads of all packets of both homes, for a slow one: when each went and came and how long it was; what is in them is sealed."""
+    for m in M.values(): m.sh(f"cat {m.dir}/dump.pid 2>/dev/null | xargs -r kill 2>/dev/null; rm -f {m.dir}/dump.pid; sleep .2; " + (f"cd {m.dir}; (ip netns exec {m.ns} tcpdump -Z root -ni in0 -s 100 -w dump.pcap >/dev/null 2>&1 & echo $! > dump.pid)" if on else ":"), must=False)
+def keep(name, v, most, **more):
+    """Both sides' logs, lines and packets, when one took longer than `most` ms or did not come."""
+    if all(x is not None and x <= most for x in v): return
+    d = new / "slow" / f"{time.strftime('%m%dT%H%M%S', time.gmtime())}-{ui.name}-{way}-{name}"; d.mkdir(parents=True)
+    for w, m in M.items():
+        shutil.copy(new / f"{name}-{w}.log", d)
+        for f in (f"run/{name}-{w}.txt", "dump.pcap"): (d / (w + "-" + f.split("/")[-1])).write_bytes(subprocess.run(m.argv(f"cat {m.dir}/{f}"), capture_output=True).stdout)
+    (d / "values.json").write_text(json.dumps(dict(ms=v, most=most, ahead={w: m.off for w, m in M.items()}, **more))); print(f"     kept: {d}", flush=True)
 def finish(pa, pb, sa, sb, name, most=600):
     end(pa, most); end(pb, 60); ga, gb = sa.read(name + "-a"), sb.read(name + "-b")
     if sa.wrong or sb.wrong: print("     wrong:", len(sa.wrong) + len(sb.wrong), (sa.wrong + sb.wrong)[:4], flush=True)
@@ -230,7 +241,8 @@ def saves():
         w, o = ("ab", "ba")[i % 2]; h, p = f"s{i}.example", f"Test-{i}!one"; t = T + i * each * 1000
         S[w].at(t - 1200); S[w].add(*form(h, p)); S[w].at(t); S[w].note(f"p{i}", "press\tSave\t2"); S[o].at(t - 300); S[o].note(f"s{i}", f"seen\t{h}\t{p}\t{each - .9}")
     for s in S.values(): s.at(T + N * each * 1000 + 500)
-    g = {}; [g.update(x) for x in finish(*both(S["a"], S["b"], "save"), S["a"], S["b"], "save")]; say("a login, saved to seen", [g[f"s{i}"] - g[f"p{i}"] if g[f"s{i}"] and g[f"p{i}"] else None for i in range(N)])
+    trace(True); g = {}; [g.update(x) for x in finish(*both(S["a"], S["b"], "save"), S["a"], S["b"], "save")]; v = [g[f"s{i}"] - g[f"p{i}"] if g[f"s{i}"] and g[f"p{i}"] else None for i in range(N)]; say("a login, saved to seen", v)
+    trace(False); keep("save", v, 1500, pressed=[g[f"p{i}"] for i in range(N)])
 def codes(file=False):
     """b is locked and asks at its browser's door; a shows it, and gives it."""
     fresh(); T = now() + BASE * 1000; A, B = Script(a), Script(b); B.at(T); B.add("lock", "wait\tlocked\t9"); each = 45.0 if file else 14.0; SHOWN = 20 if file else 5
@@ -241,8 +253,11 @@ def codes(file=False):
         A.at(t - 300); A.note(f"c{i}", f"expectnot\t{MARK}"); A.note(f"s{i}", f"shown\t{MARK}\t{SHOWN}"); A.add("press\tShare\t4", "sleep\t3", "press\tDone\t2")  # the walk has no timers: Done opens at the first turn 2 s after, and `sleep` makes one
         B.at(t); B.note(f"p{i}", "rest\t0"); B.add("browser\t/x/query.json", "browser\t/x/used.json")
     for s in (A, B): s.at(T + 8000 + (N + 1) * each * 1000)
-    n = "beside" if file else "code"; ga, gb = finish(*both(A, B, n), A, B, n); v = [ga[f"s{i}"] - gb[f"p{i}"] if ga[f"c{i}"] and ga[f"s{i}"] and gb[f"p{i}"] else None for i in range(N + 1)]
+    n = "beside" if file else "code"
+    if not file: trace(True)
+    ga, gb = finish(*both(A, B, n), A, B, n); v = [ga[f"s{i}"] - gb[f"p{i}"] if ga[f"c{i}"] and ga[f"s{i}"] and gb[f"p{i}"] else None for i in range(N + 1)]
     say("a code, asked to shown" + (", beside a 10 MB file" if file else ""), v[1:], first=v[0])
+    if not file: trace(False); keep(n, v, 1000, pressed=[gb[f"p{i}"] for i in range(N + 1)])
 def opened():
     for more in [int(x) for x in os.environ.get("BEHIND", "1,100").split(",")]:
         v = []
@@ -314,6 +329,7 @@ def away():
                 if d[before]: say(f"away, {what}" + (", saved while it was shut or locked: from its opening" if before else ""), d[before], round=i, mover=mover, saver=fixed if saves else mover, lost=lost, exact=exact)
 
 def stop(*_):
+    if 'M' in globals() and all(hasattr(m, 'ns') for m in M.values()): trace(False)
     for p in reversed(kids):
         if getattr(p, "m", None) and p.poll() is None: p.m.sh(f"kill -9 $(cat {p.pidfile})", must=False)
     # The end of ssh ends nothing over there.
