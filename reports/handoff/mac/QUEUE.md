@@ -1521,6 +1521,15 @@ In the log of the owner's round: the time from the ask to the phone being told (
 the second (an old build elsewhere on the disk)? Look only. "Share" becomes one button that also shows the code (decision
 91): not in this build.
 
+**162. WHO REMOVES WHICH COPY IN THE INTERFACE (2026-12-31 10:40 UTC)**, after the audit; each piece has one owner:
+1. Android's own screens and build-time patches, with the three file viewers: cloud, `vulti-wip/one-ui-files`.
+2. The buttons' copies and second layouts by system in blood/ui_app: cloud, `vulti-wip/one-ui-buttons`.
+3. The fill form: Android's only, cloud. The Mac's and the iPhone's stay.
+4. The iPhone scanner's controls, drawn twice: the iOS agent, `vulti-wip/one-ui-scanner`, after the link round.
+5. The two introductions: cloud, with the guides; decided as the released app does it.
+No new layer in place of a copy; a commit for each piece with lines and size before and after; the same tests; a picture where
+a screen changes. It lands after the link and the guides. Nothing here is for the Mac agent.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
