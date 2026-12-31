@@ -466,6 +466,13 @@ test "a change goes over an open link at once, and the other side need not ask f
         let (x, y) = (t.a.w.s.flow.ch.sent, t.b.w.s.flow.ch.sent)
         t.rounds(6)
         assert (t.a.w.s.flow.ch.sent, t.b.w.s.flow.ch.sent) == (x, y) && knows_all(t.a) && knows_all(t.b)
+        // One that is no longer in the vault's list is sent no record unasked, though its link still stands.
+        t.a.w.s.open.stored.roster.retain { r => r.0 != 2 }
+        change(mut t.a, "yew.example", T0 + 30)
+        t.a.turn(t.wire)
+        t.b.turn(t.wire)
+        t.b.turn(t.wire)
+        assert !there(t.b, "yew.example") && t.a.w.s.flow.has.is_none()
         t.end()
     } catch { e => why(e) } }
 }

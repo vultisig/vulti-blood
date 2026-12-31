@@ -940,6 +940,8 @@ fn App.tell_flow(mut s: App) needs { app.link.Link } {
 /// What the other side lacks goes to it at once, and it need not ask (`LinkSession.changed`, Link.swift): asking and being asked are two more ways over the
 /// wire. Only before it has said what it has is it told that there is something.
 fn App.push_change(mut s: App) needs { app.link.Link } fails { app.call.Fault } {
+    // Unasked it goes to a device of this vault's list alone, as it is now: one that was removed while its link stood gets nothing of itself.
+    if !s.is_own_device() { s.flow.has = .None }
     let .Some(had) = std.mem.replace(mut s.flow.has, .None) else { s.flow.ch.send(app.link.message("changed"))?; return }
     let now = summary_of(s.open.stored.log)?
     if now != had {
