@@ -43,6 +43,12 @@ The arm64 library is cross-built by the fork (`--target aarch64-unknown-linux-gn
 
 ## 2. The harnesses
 
+**A gap, found 2026-12-31: the harnesses below are 23 of 45.** 45 harnesses compare a Blood library with the Rust. 23 have a workspace of their own, and these are the ones run on 0.0.27. The other 22 are in the root workspace, which follows `BLOOD_VERSION`, and that still says 0.0.22; nobody had run them on 0.0.27: behind, blob, code_import, csv, device, genpass, health, idscan, item, list_model, login_page, merge, password_import, picture, picture_gallery, picture_key, psl, share, sjson, totp, usage (`harness/`), vaults. They run now. What of these modules is in the app's library was compared all the same, by the differential (section 1). Not counted: harness-ct (section 5), harness-nonce-residue (the Rust alone), and 9 folders without tests of a Blood library (kit, sites, rules, helpers, import-rust, list-rust, agent-blood, agent-net, agent-tools).
+
+**The first find there:** harness-picture_gallery fails on 0.0.27 (`math`, `vectors`): std's `f32.rem_euclid` gives 0 where a tiny negative number rounds up to the whole divisor; the Rust and 0.0.22 give the divisor. By reading, no picture changes. Mended on the picture branch by a function of the gallery's own.
+
+**Std's functions of numbers, by name:** all of `f32`, `f64`, the integers and `num` that differ between v0.0.22 (0d07ddcf8) and 565f42c7b were listed, and looked for in the ports and in `mac/blood-ffi`. Called there: `max`, `min`, `signum`, `trunc`, `rem_euclid`, `saturating_add`, `saturating_sub`, `saturating_mul`, `to_u16`, `wrapping_add`. Read side by side: `rem_euclid` alone gives other values; `max` and `min` may give another NaN of two NaNs.
+
 All 23 `harness-*` that have a `build-blood.sh`: built, `cargo test --release --locked`, the port's own `blood test` and `blood test --release`. One stored file each (`<name>.txt`: commands, counts, library hashes, compiler commit, date). **Every comparison with the Rust: 0 mismatches**, counts as in the 0.0.22 reports.
 
 | Harness | Rust tests | Comparisons | Vectors | Blood tests |
