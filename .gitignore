@@ -7,3 +7,6 @@ blood/*/crypto/*.so
 # Python
 __pycache__/
 *.pyc
+
+# The certificates come from the branch vulti-evidence: verification/evidence.py fetch
+verification/**/*.bproof
