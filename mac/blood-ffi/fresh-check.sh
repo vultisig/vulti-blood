@@ -7,7 +7,7 @@ set -u
 root=$(cd "$(dirname "$0")/../.." && pwd); libs=$(cd "$1" && pwd); t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 # A checkout of its own at the same commit, with what is not committed yet, so that a source can be changed.
 git clone -q --shared --no-checkout "$root" "$t/repo"; git -C "$t/repo" checkout -q "$(git -C "$root" rev-parse HEAD)"; c=$t/repo
-for f in $(cd "$root" && git diff --name-only HEAD -- mac; git ls-files -o --exclude-standard -- mac); do cp "$root/$f" "$c/$f"; done
+for f in $(cd "$root" && git diff --name-only HEAD -- mac checks; git ls-files -o --exclude-standard -- mac checks); do cp "$root/$f" "$c/$f"; done
 git -C "$c" config user.name check; git -C "$c" config user.email check@invalid
 give() { local v; rm -rf "$t/libs"; mkdir "$t/libs"; for v in own clang; do mkdir "$t/libs/$v"; cp "$libs/$v"/{libvulti_blood.a,made-of,vb_mac.h,dispatch.h} "$t/libs/$v/"; done; }
 back() { git -C "$c" reset -q --hard "$start"; }
@@ -36,13 +36,19 @@ all() {
     rm "$t/libs/own/made-of"
     refused "residue.sh" "nothing says" sh "$c/mac/blood-ffi/residue.sh" "$t/libs"; refused "threads.sh" "nothing says" sh "$c/mac/blood-ffi/threads.sh" "$t/libs"
     refused "freed/run.sh" "nothing says" env PATH="$t/none:$PATH" bash "$c/mac/blood-ffi/freed/run.sh" "$t/libs/own" "$t/freed"; refused "freed/pieces.sh" "nothing says" bash "$c/mac/blood-ffi/freed/pieces.sh" "$t/libs/own" "$t/pieces"
+    refused "unlock.sh, a folder of CORE" "nothing says" env CORE="$t/libs/own" sh "$c/mac/differential/unlock.sh" here
+    rm -rf "$t/w"; mkdir -p "$t/w/blood"; cp -r "$t/libs/own" "$t/w/blood/core"; refused "upgrade/broken.sh" "nothing says" sh "$c/checks/upgrade/broken.sh" "$t/w" "$t/new"
+    # A core.wasm of before over a library nobody knows: built anew, here with a compiler that does not run, and no case of the old one.
+    rm -rf "$t/w"; mkdir -p "$t/w" "$t/node"; cp -r "$t/libs/own" "$t/w/core"; echo old > "$t/w/core/core.wasm"; printf '#!/bin/sh\n: > "%s/compared"\n' "$t" > "$t/node/node"; chmod +x "$t/node/node"; rm -f "$t/compared"
+    mkdir -p "$c/target/mac-cases/release"; cp "$t/gen" "$c/target/mac-cases/release/vb-mac-cases"
+    refused "wasm/run.sh" "nothing says" env PATH="$t/node:$t/none:$PATH" sh "$c/checks/watch/wasm/run.sh" "$t/w" slice; [ ! -e "$t/compared" ] || { echo "COMPARED: wasm/run.sh went on with the core.wasm of before"; bad=1; }
     # run.sh builds its own: here with a compiler that does not run, over good libraries of before. It is not to get as far as a case.
     mkdir -p "$c/target/mac-cases/release"; cp "$t/gen" "$c/target/mac-cases/release/vb-mac-cases"
     rm -rf "$c/target/mac-diff"; mkdir -p "$c/target/mac-diff"; give; cp -r "$t/libs/own" "$t/libs/clang" "$c/target/mac-diff/"; for v in own clang; do printf '#!/bin/sh\n: > "%s/compared"\n' "$t" > "$c/target/mac-diff/$v/test"; chmod +x "$c/target/mac-diff/$v/test"; done; rm -f "$t/compared"
     refused "run.sh, a build that failed over good libraries" "it has no library" env PATH="$t/none:$PATH" sh "$c/mac/differential/run.sh" 1 slice
     [ ! -e "$t/compared" ] || { echo "COMPARED: run.sh went on with the program of before"; bad=1; }
 }
-git -C "$c" add -A mac; git -C "$c" commit -q --allow-empty -m start; start=$(git -C "$c" rev-parse HEAD)
+git -C "$c" add -A mac checks; git -C "$c" commit -q --allow-empty -m start; start=$(git -C "$c" rev-parse HEAD)
 all; [ $bad = 0 ] || { echo "NOT as expected"; exit 1; }; echo "$n folders and scripts as they should be"
 # The broken copies.
 caught=0 m=0
@@ -57,6 +63,9 @@ while IFS='|' read -r file edit; do
     bad=0; all > "$t/found"; if [ $bad = 1 ]; then caught=$((caught + 1)); echo "caught: $file: $({ grep -E '^(TAKEN|COMPARED)' "$t/found"; cat "$t/found"; } | head -1 | cut -c1-110)"; else echo "MISSED: $file $edit"; fi
     libs=$keep start=$good; back
 done <<'L'
+differential/unlock.sh|/^"$b" --is-fresh/d
+../checks/upgrade/broken.sh|/--is-fresh/d
+../checks/watch/wasm/run.sh|s/ \&\& "$root.mac.blood-ffi.build.sh" --is-fresh "$w.core"//
 blood-ffi/residue.sh|/--is-fresh/d
 blood-ffi/threads.sh|/--is-fresh/d
 blood-ffi/freed/run.sh|s/"$ffi.build.sh" --is-fresh "$lib"; //

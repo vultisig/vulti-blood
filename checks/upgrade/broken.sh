@@ -2,6 +2,7 @@
 # broken.sh <work folder> <new folder> [name ...]: every mistake of broken.txt in a copy of the Blood core; the short runs must see it.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); w=$(cd "$1" && pwd); mkdir -p "$2"; o=$(cd "$2" && pwd); shift 2
+"$root/mac/blood-ffi/build.sh" --is-fresh "$w/blood/core"   # setup.sh makes it anew
 grep -v '^#' "$here/broken.txt" > "$o/list"
 # judge <folder> <run ...>: do the runs end as they must? Of the 120 random schedules a few do not with any version (report.md): more than five do not pass.
 judge() {
@@ -15,8 +16,9 @@ judge() {
 }
 one() {   # one <name: why> <file> <edit> [kinds]
     n=${1%%:*}; d=$o/$n; mkdir -p "$d/jars" "$d/cores/blood"
-    [ -f "$d/cores/blood/libblood.so" ] || VB_ROOT=$root "$root/mac/blood-ffi/build.sh" --with "$root/android/core" --edit "$3" "$2" -o "$d/core" > "$d/log" 2>&1 &&
-        { [ -f "$d/cores/blood/libblood.so" ] || "$root/android/bindings/build.sh" "$w/pin" "$d/core" "$d/cores/blood/libblood.so" >> "$d/log" 2>&1; } || { echo "NOT BUILT $1: $(tail -1 "$d/log")"; return; }
+    rm -f "$d/cores/blood/libblood.so"
+    VB_ROOT=$root "$root/mac/blood-ffi/build.sh" --with "$root/android/core" --edit "$3" "$2" -o "$d/core" > "$d/log" 2>&1 &&
+        "$root/android/bindings/build.sh" "$w/pin" "$d/core" "$d/cores/blood/libblood.so" >> "$d/log" 2>&1 || { echo "NOT BUILT $1: $(tail -1 "$d/log")"; return; }
     for x in "$w"/jars/*; do ln -sfn "$x" "$d/jars/"; done; for x in "$w"/cores/*; do [ "$(basename "$x")" = blood ] || ln -sfn "$x" "$d/cores/"; done
     ln -sfn "$w/clock.so" "$d/clock.so"; ln -sfn "$w/pin" "$d/pin"
     export HEAP=1500m NO_PICTURE=1
