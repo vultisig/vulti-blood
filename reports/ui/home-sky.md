@@ -12,7 +12,8 @@ Branch `vulti-wip/home-sky`. Part 1: it always moves, and the flight to the next
 - **How the window knows:** `app.host.Now.Hidden`. The Mac asks `NSApp.occlusionState`, and macOS's notice of a change rings the app's bell. Windows: minimised,
   cloaked, or another desktop has the input (its lock, a question for rights); while hidden it looks twice a second. **Linux does not know yet:** the toolkit does not
   tell whether an X11 or Wayland window is minimised, so there the home rests after ten minutes in which nothing was pressed or typed in the window and its size and
-  focus stayed as they were. The toolkit's own answer comes with its next opening, and this rule goes then.
+  focus stayed as they were. The toolkit's own answer (`blood_linux_out_of_sight`) and the app's
+  half of it are made; once the pin has it, this rule (`App.rests`) can go.
 - **30 pictures a second** at the steady pace, every picture of the display while something quick is on.
 
 ## The flight between the home and a page
@@ -78,8 +79,9 @@ The most of it is for who waits 5 to 30 seconds for a prompt. `screens/sky.blood
 - **The hand:** a flick spins a ring and it runs down; a tap on a badge has it hop and sends a spark to the shield; a tap in the free ground makes a ripple and a star that
   stays 50 seconds. With two vaults a pull is the swipe between them. The buttons stand over all of it and are pressed as before.
 - **Words:** within 12 points of them it has 7 % of its light, and all of it from 28 points on. A figure stands only in ground that is clear of words: beside the column
-  in a window from 860 wide, else over the buttons and round the field. Where there is none (a very small phone with a vault), the badges have its turn.
-- **It gives way at once:** it is part of the ground, so a page, an alert, Reduce Motion or a press takes it away in the same picture. Come back to, it begins anew.
+  in a window from 860 wide, else over the buttons and round the field. Where there is none (a very small phone with a vault), the badges have its turn. It fits a phone's window down to 195 points wide (the largest text).
+- **It gives way at once:** it is part of the ground, so a page, an alert, Reduce Motion or a press takes it away in the same picture. Come back to within three minutes its stars
+  are there, and none of what was going on; later it begins from nothing.
 - **It says nothing of the vault:** the same with no vault, one, two or a decoy; a test compares them, stroke for stroke. A screen reader is told nothing of it.
 - **It keeps nothing that grows:** some 40 numbers. Every place is worked out anew from the seed and the time.
 
@@ -106,7 +108,8 @@ For a phone: from 100 %, screen at half brightness, 30 minutes on the locked hom
 
 ## Checked, part 2
 
-`blood test app --skip-tag slow` on Linux with main merged: 964 of 964. Seven broken copies, one rule each, are noticed. Mac, Windows, Linux: the whole program compiles (IR);
-iPhone, Android: checked. Looked at in the browser's build: phone and laptop, dark and light, with and without a vault, the first five and a half minutes.
+`blood test app --skip-tag slow` on Linux with main merged: 965 of 965. Seven broken copies, one rule each, are noticed. Mac, Windows, Linux: the whole program compiles (IR);
+iPhone, Android: checked. Looked at in the browser's build: phone and laptop, dark and light, with one vault (dark), two (dark, the second one's colour; the state was set by hand) and
+none, some 50 seconds each, and without a vault five and a half minutes.
 
-**Not looked at:** two vaults, and nothing of it on a real Mac, Windows, Linux or phone. The Metal driver's memory and the energy are not measured.
+**Not looked at:** a page with a vault in light, and nothing of it on a real Mac, Windows, Linux or phone. The Metal driver's memory and the energy are not measured.
