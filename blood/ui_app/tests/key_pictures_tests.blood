@@ -18,7 +18,7 @@ fn session(wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, h: u8, g: u8
     let (k, j) = (app.core_tests.soft_of(h)?, app.core_tests.soft_of(g)?)
     let host = provide { app.device.Software(k), app.link.Wire(wire, "H") } { app.pair.offer(app.pair.PAIR, "blood test one")? }
     let bare = app.call.text(2048, |mut out| mac.pairing.vb_mac_split_qr(host.qr, mut out))?
-    let guest = provide { app.device.Software(j), app.link.Wire(wire, "G") } { app.pair.dial(bare, app.pair.allowed(.None))? }
+    let guest = provide { app.device.Software(j), app.link.Wire(wire, "G") } { app.core_tests.dialled(bare, app.pair.allowed(.None))? }
     provide { app.device.Software(k), app.link.Wire(wire, "H") } { let came = host.ch.next()?; if came is .Some(m) { host.hello(m, app.pair.allowed(.None))? } }
     provide { app.device.Software(j), app.link.Wire(wire, "G") } { let came = guest.ch.next()?; if came is .Some(m) { guest.finish(m)? } }
     (move host, move guest)

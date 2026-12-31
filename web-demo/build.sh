@@ -64,5 +64,7 @@ rm -rf "$W/hiding"; mkdir -p "$W/hiding/hide"; cp "$here"/blood/hide/*.blood "$W
 echo 'Workspace { members: ["hide"] }' > "$W/hiding/workspace.blood"
 (cd "$W/hiding" && blood build hide --target wasm32-unknown-unknown --emit cdylib --release --opt 3 -o "$W/hide.wasm")
 ls -l "$W/demo.wasm" "$W/hide.wasm"
+# The page says what it was made with. VB_MADE_NOTE: what else is to be said of that, such as that a pin is not final.
+VB_MADE="Made with $(BLOOD_OFFLINE=1 blood --version | sed 's/, store.*/)/')${UI_REV:+, toolkit $(printf %.9s "$UI_REV")}${VB_MADE_NOTE:+: $VB_MADE_NOTE}"; export VB_MADE
 # VB_PAGE: the page to put them in and stamp, in the place of this checkout's (release/wasm.sh).
 [ "$how" = --dev ] || { cp "$W/demo.wasm" "$W/hide.wasm" "${VB_PAGE:-$here/page}/"; python3 "$here/stamp.py" "$(cat "$W/app-commit")"; }

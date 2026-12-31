@@ -267,6 +267,7 @@ test "the idle lock: after 15 minutes, 25 while somebody is asked, and not in th
         defer std.sync.Shared.release_mutex<app.device.Soft>(move keys)
         provide { app.device.Memory(files), app.device.Guarded(keys) } {
             let s = app.screens_tests.full(0)?
+            s.opened_at = 0
             assert !locks(mut s, 900000) && locks(mut s, 900001)
             // A sync that moved data ten minutes ago: idle time counts from there.
             s.synced_at = s.now - 600
@@ -291,6 +292,24 @@ test "the idle lock: after 15 minutes, 25 while somebody is asked, and not in th
             // Locked: nothing to lock.
             s.close()
             assert !locks(mut s, 5000000)
+        }
+    }
+}
+
+test "a vault that opens after a long wait does not lock at once: idle time counts from its opening at the earliest" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+            let w = app.items_tests.opened()?
+            // The last touch was before a picture was searched for its key, or while another device was fetched.
+            w.s.synced_at = 0
+            assert w.s.open.there() && !locks(mut w.s, 5000000)
+            w.s.now += 900
+            assert !locks(mut w.s, 5000000)
+            w.s.now += 1
+            assert locks(mut w.s, 5000000)
+            w.s.end_app()
         }
     }
 }

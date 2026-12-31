@@ -165,7 +165,7 @@ test "a device that a code was not meant for is told so, in the clear, and gets 
         let meant = provide { app.device.Software(other) } { app.device.Keys.identity() }
         let host = provide { app.device.Software(k), app.link.Wire(wire, "A") } { app.pair.offer(app.pair.ADD, NAME)? }
         let bare = app.call.text(2048, |mut out| mac.pairing.vb_mac_split_qr(host.qr, mut out))?
-        let guest = provide { app.device.Software(j), app.link.Wire(wire, "B") } { app.pair.dial(bare, app.pair.allowed(.None))? }
+        let guest = provide { app.device.Software(j), app.link.Wire(wire, "B") } { app.core_tests.dialled(bare, app.pair.allowed(.None))? }
         let said = provide { app.device.Software(k), app.link.Wire(wire, "A") } {
             let came = host.ch.next()?
             let .Some(m) = move came else { assert false; return }
@@ -188,7 +188,7 @@ test "a message of a newer app is passed over, inside and outside; one that is k
         let (k, j) = (app.core_tests.soft_of(1)?, app.core_tests.soft_of(2)?)
         let host = provide { app.device.Software(k), app.link.Wire(wire, "A") } { app.pair.offer(app.pair.PAIR, NAME)? }
         let bare = app.call.text(2048, |mut out| mac.pairing.vb_mac_split_qr(host.qr, mut out))?
-        let guest = provide { app.device.Software(j), app.link.Wire(wire, "B") } { app.pair.dial(bare, app.pair.allowed(.None))? }
+        let guest = provide { app.device.Software(j), app.link.Wire(wire, "B") } { app.core_tests.dialled(bare, app.pair.allowed(.None))? }
         provide { app.device.Software(k), app.link.Wire(wire, "A") } {
             let came = host.ch.next()?
             let .Some(m) = move came else { assert false; return }

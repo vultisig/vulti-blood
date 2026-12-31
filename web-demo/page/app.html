@@ -10,8 +10,8 @@
 <title>Vulti Blood (wasm)</title>
 <meta name="claude:search" content="A password manager that runs whole in the browser, built to WebAssembly: an experiment for test vaults only. A person makes a vault, adds logins, codes, notes, cards and files, searches, locks and unlocks it, and saves a backup. The vault stays in that one browser. It looks like a desktop app window that fills the page, with a red shield; other names: vault, password app, authenticator.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="demo.css?v=c76985ff">
-<script type="module" src="demo.js?v=c76985ff"></script>
+<link rel="stylesheet" href="demo.css?v=0fdd5dc3">
+<script type="module" src="demo.js?v=0fdd5dc3"></script>
 </head>
 <body data-mode="app" data-linking="no">
 <header>
@@ -58,7 +58,7 @@
   </details>
   <section id="linking" aria-labelledby="linkname">
     <h2 id="linkname"><label><input id="link" type="checkbox" disabled> Link devices (on trial)</label></h2>
-    <p id="linked" role="status">Not on claude.ai: it stops a page from reaching other hosts. It works in the build for a host of our own.</p>
+    <p id="linked" role="status">Not in this copy of the page: it works only in the build for a host of our own.</p>
     <p>Pairs this app with a real device elsewhere, and syncs with it, by relays alone. While it is on, the page reaches four hosts of iroh's and no other: <code>use1-1</code>, <code>usw1-1</code>, <code>euc1-1</code> and <code>aps1-1.relay.n0.iroh.link</code>. They see your network address, who talks with whom and how much, not what is said. The page must stay open. Once it is loaded again it has a new address, and the others reach it only after its next code. The released apps for Android, Windows and Linux can show it a code, but cannot scan its own. Turning it on or off loads the page again, and that locks the vault.</p>
   </section>
   <section id="shelf" aria-labelledby="shelfname" hidden>
@@ -84,12 +84,12 @@
       <li><b>Camera.</b> A code is read from a picture you choose, or off the other device on this page.</li>
       <li><b>Breached passwords</b> are looked up in a list of 20 well-known ones, not on the internet. Text in a photo of a card or passport is not read.</li>
       <li><b>Not here:</b> AutoFill, the browser extension, the SSH agent, AI agents, the menu bar, Quick Look, automatic updates. Settings shows some of them; they have nothing to work with.</li>
-      <li><b>Linking real devices, installing it, opening it without a network</b> do not work on claude.ai, which stops a page from reaching other hosts and from holding its files.</li>
+      <li><b>Linking real devices, installing it, opening it without a network</b> do not work in this copy of the page.</li>
       <li><b>One tab at a time.</b> Files over 64 MB are refused.</li>
     </ul>
   </details>
   <p id="wayout">By keyboard: Escape, then Tab, leaves the app for the page. In the app, Escape also goes back or closes.</p>
-  <p id="build">Build c76985ff, app fd72073f1, 2026-12-30 20:38 UTC</p>
+  <p id="build">Build 0fdd5dc3, app 2d58001ef, 2026-12-31 02:54 UTC. Made with blood 0.0.27 (#a0f86f39), toolkit 7877893dc.</p>
 </footer>
 </body>
 </html>

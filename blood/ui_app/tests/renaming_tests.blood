@@ -56,10 +56,12 @@ test "three devices rename the vault: each scans in turn, all are open under the
         begin(mut a, wire)
         // A login saved while the code is on screen comes along.
         app.adding_tests.save(mut a, "amber.example", T0 + 5)?
+        app.setup_screens_tests.late(a.k)
         b.scan(a.w.s.shown_code(), wire)
         for _ in 0..3 { a.turn(wire); b.turn(wire) }
         c.scan(a.w.s.shown_code(), wire)
         for _ in 0..8 { a.turn(wire); b.turn(wire); c.turn(wire) }
+        app.setup_screens_tests.asked_again(a.k)
         for k in [a.kind(), b.kind(), c.kind()] { assert k == "unlocked" }
         for n in [a.w.s.open.stored.name.clone(), b.w.s.open.stored.name.clone(), c.w.s.open.stored.name.clone()] { assert n == NEW }
         assert a.w.s.open.contents.entries.len() == 1 && !a.w.s.waits()
@@ -116,7 +118,7 @@ test "a rename cut short leaves the vault under a name that opens it, and can be
         assert d.kind() == "setup3"
         // As a second program of the same device would.
         let bare = app.call.text(2048, |mut out| mac.pairing.vb_mac_split_qr(d.w.s.shown_code(), mut out))?
-        let side = provide { app.device.Guarded(e.k), app.link.Wire(wire, "Phone B") } { app.pair.dial(bare, app.pair.allowed(.None))? }
+        let side = provide { app.device.Guarded(e.k), app.link.Wire(wire, "Phone B") } { app.core_tests.dialled(bare, app.pair.allowed(.None))? }
         for _ in 0..3 { d.turn(wire); e.turn(wire) }
         side.end()
         assert d.kind() == "unlocked" && !d.w.s.error.is_empty() && !d.w.s.sharing.renaming.on() && under(d, NAME) && under(e, NAME) && !under(d, NEW) && !under(e, NEW)

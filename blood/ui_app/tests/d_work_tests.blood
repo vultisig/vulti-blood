@@ -8,15 +8,15 @@ const SECRET: str = "Test-1!amber lamp"
 /// The person at the check: what they say to each, and what they were shown.
 struct Person { says: bool, asked: Vec<str> }
 
-/// The test's keys, and the person before them.
-layer Watched(soft: view app.device.Soft, person: std.sync.Shared<std.sync.Mutex<Person>>): app.device.Keys {
+/// The test's keys, and the person before them. Held as `Guarded` holds them: a job's threads may ask at once.
+layer Watched(soft: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, person: std.sync.Shared<std.sync.Mutex<Person>>): app.device.Keys {
     fn person(reason: str) -> bool { person.with_mutex { mut p => p.asked.push(reason.clone()); p.says } }
-    fn ecdh(peer: [u8], mut out: [u8]) -> bool { let x = soft.shared_with(peer); defer x.zeroize(); x.len() == 32 && std.slice.copy_bytes(mut out, x) == 32 }
-    fn identity() -> Vec<u8> { soft.identity.clone() }
-    fn public() -> Vec<u8> { soft.public.clone() }
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool { let x = soft.with_mutex { mut s => s.shared_with(peer) }; defer x.zeroize(); x.len() == 32 && std.slice.copy_bytes(mut out, x) == 32 }
+    fn identity() -> Vec<u8> { soft.with_mutex { mut s => s.identity.clone() } }
+    fn public() -> Vec<u8> { soft.with_mutex { mut s => s.public.clone() } }
     fn identity_key() -> Vec<u8> { [] }
-    fn sign(message: [u8]) -> Vec<u8> { soft.signed(message) }
-    fn seed() -> Vec<u8> { soft.seed.clone() }
+    fn sign(message: [u8]) -> Vec<u8> { soft.with_mutex { mut s => s.signed(message) } }
+    fn seed() -> Vec<u8> { soft.with_mutex { mut s => s.seed.clone() } }
     fn enclave() -> bool { false }
     fn ssh_make() -> Vec<u8> { [] }
     fn ssh_sign(_blob: [u8], _message: [u8]) -> Vec<u8> { [] }
@@ -71,6 +71,7 @@ fn opened() -> app.App needs { std.tasks.Tasks, app.device.Disk, app.device.Keys
     let s = app.App.new(app.words.Words.english())
     s.now = T0 + 100
     let f = app.stored.find("blood test one")?
+    app.screens_tests.make_room(f.slot)?
     s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
     // With a code, as the released app makes one: its backup is not asked for first.
     s.alone.with_code = true
@@ -105,7 +106,8 @@ fn opened() -> app.App needs { std.tasks.Tasks, app.device.Disk, app.device.Keys
 
 /// A scene with an open vault, the doors' table and the person at the check.
 pub fn play(which: Scene) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    let k = app.core_tests.soft()?
+    let k = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft()?)
+    defer std.sync.Shared.release_mutex<app.device.Soft>(move k)
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
     let person = std.sync.Shared.new_mutex<Person>(Person { says: true, asked: [] })

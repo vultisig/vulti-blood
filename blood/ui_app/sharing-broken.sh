@@ -5,7 +5,7 @@
 # Three copies at once; about 10 s a line on 4 cores, so give it a word for a part of the list.
 set -u
 from=$(cd "$1" && pwd); mkdir -p "$2"; to=$(cd "$2" && pwd)
-case $(blood --version) in *0.0.23*) ;; *) echo "sharing-broken: Blood 0.0.23 is needed" >&2; exit 2;; esac
+case $(blood --version) in *" 0.0.27 "*) ;; *) echo "sharing-broken: Blood 0.0.27 is needed" >&2; exit 2;; esac
 # The compiler's cache for the copies goes with them.
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_CACHE_DIR=$to/cache; trap 'rm -rf "$to/cache" "$to"/ws?' EXIT
 cat > "$to/list" <<'L'
@@ -66,7 +66,7 @@ link: a newer message ends it~app/core/link.blood~s/if is_known(inner.t()) { ret
 link: a plain one of a newer app ends it~app/core/link.blood~s/if t != "s" { continue }/if t != "s" { fail bad("not sealed") }/~a message of a newer app
 inbox: the files go though nothing was saved~app/core/inbox.blood~s/^    o.keep(now)?$/    try { o.keep(now)? } catch { app.call.Fault { .. } => () }/~a save while locked
 inbox: another vault's save is taken~app/core/inbox.blood~s/if b.len() > 8 \&\& b\[0..8\] == mark/if b.len() > 8/~a save while locked
-inbox: a member's joins unasked~app/core/inbox.blood~s/^        if is_members(n) { continue }$//~a save while locked
+inbox: a member's joins unasked~app/core/inbox.blood~s/^        if is_members(n) != \.Some(false) { continue }$//~a save while locked
 inbox: what was taken is not told~app/core/inbox.blood~s/^    add_done(t.hashes)$//~a save while locked
 inbox: a refused write counts as kept~app/core/inbox.blood~s/if !app.device.Disk.write("$at.bin", item) { fail app.stored.unwritten() }/let _ = app.device.Disk.write("$at.bin", item)/~a save while locked
 inbox: the password is in the note~app/core/inbox.blood~s/{ p.user_name.clone() } else { e.username.clone() }/{ p.user_name.clone() } else { "${e.username}${e.password}" }/~a save while locked
@@ -122,7 +122,7 @@ auto: the news are not told~app/core/auto.blood~s/^        m.num("news", n.0)$//
 auto: a file that is not what it says~app/core/auto.blood~s/if std.enc.hex_str(std.crypto.sha256(c.data)) != id { return .None }//~files: of a save
 auto: a gap in a file~app/core/auto.blood~s/, to, seq + 1) }/, to, seq + 2) }/~files: of a save
 auto: a member's save joins by itself~app/core/inbox.blood~s/if !member.is_empty() { meta.push/if false { meta.push/~a disk with no room
-auto: a copy that was not written counts as kept~app/core/inbox.blood~s/if !app.device.Disk.write("$at.bin", c.item) { return .Failed }/let _ = app.device.Disk.write("$at.bin", c.item)/~a disk with no room
+auto: a copy that was not written counts as kept~app/core/inbox.blood~s/ || !app\.device\.Disk\.write("$at\.bin", c\.item) {/ { return .Failed }; let _ = app.device.Disk.write("$at.bin", c.item); if false {/~a disk with no room
 auto: what a device had is not asked~app/core/auto.blood~s/if !(if a.from > 0 { e.updated_at > a.from/if !(if false { e.updated_at > a.from/~a disk with no room
 auto: how it goes is not said~app/core/link.blood~s/if way == "direct" .. way == "relay" { m.raw/if false { m.raw/~a message of a newer app
 auto: it is said again and again~app/core/link.blood~s/^    told = way$/    told = ""/~how it goes is said
@@ -200,7 +200,7 @@ roster: changed without the lock~app/core/beside.blood~s/^    app.device.Disk.al
 relay: uses are taken without the lock~app/core/relay.blood~s/^    app.device.Disk.alone(FILE) { took = take_uses_(new, own, now) }$/    took = take_uses_(new, own, now)/~the app's other writers
 mine: a save for the owner goes into the vault too~app/core/locked.blood~s/if w.shared { app.inbox.MEMBER } else { "main" }/"main"/~only shared logins here
 mine: Get does not find what was saved for the owner~app/core/locked.blood~s/let file = if w.shared { app.member.STORE } else { app.quick.STORE }/let file = app.quick.STORE/~beside a vault of its own
-mine: Save to is not looked at~app/screens/with_me.blood~s/!s.has_main || s.sharing.to_shared }/!s.has_main }/~beside a vault of its own
+mine: Save to is not looked at~app/screens/with_me.blood~s/s.only_shared() || s.sharing.to_shared }/s.only_shared() }/~beside a vault of its own
 mine: Save to is forgotten~app/groups/sharing.blood~s/s.sharing.to_shared = app.kept_number("saveTo.shared") == .Some(1)/()/~beside a vault of its own
 mine: a login of the vault is marked as shared~app/screens/way_in.blood~s/if f.shared { shared_mark(s, mut v, c) }/if !f.shared { shared_mark(s, mut v, c) }/~only shared logins here
 mine: an item without a vault~app/screens/locked_forms.blood~s/if !s.at_locked_home() || !s.has_main || /if !s.at_locked_home() || /~only shared logins here

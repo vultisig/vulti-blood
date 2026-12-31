@@ -26,6 +26,7 @@ fn full() -> app.App needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, 
     let s = app.App.new(app.words.Words.english())
     s.now = T0 + 100
     let f = app.stored.find("blood test one")?
+    app.screens_tests.make_room(f.slot)?
     s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
     // With a code, as the released app makes one: its backup is not asked for first.
     s.alone.with_code = true
@@ -289,6 +290,31 @@ fn frame(w: app.walk.Walk, path: [str]) -> ui.Rect {
     let id = ui.key("root")
     for p in path { id = id.child(p) }
     w.scene.rect_of(id) ?? ui.Rect { x: -1.0, y: -1.0, w: -1.0, h: -1.0 }
+}
+
+fn half_said(t: str) -> bool { t.contains("Breach check incomplete") || t.contains("Try again") }
+
+test "a breach check that is not whole says so on every system, before anything else, with Try again" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        for (os, hint) in [(app.os.Os.Mac, false), (app.os.Os.Ios, true), (app.os.Os.Android, true), (app.os.Os.Linux, true), (app.os.Os.Windows, true)] {
+            let w = opened()?
+            w.s.words.os = os
+            w.send(.Health)
+            w.settle()
+            let t = seen(mut w)
+            assert t.contains("Turn on the breach check in Settings.") == hint && !half_said(t)
+            w.s.system.breach.known = true
+            w.s.system.breach.on = true
+            let t = seen(mut w)
+            assert !t.contains("Turn on the breach check") && !half_said(t)
+            w.s.system.breach.incomplete = true
+            let t = seen(mut w)
+            assert t.contains("Breach check incomplete: some passwords could not be checked.") && t.contains("Try again")
+            w.s.close()
+        }
+    }
 }
 
 test "at every size of the window: nothing over the edge, the column at most 704 and in the middle" {

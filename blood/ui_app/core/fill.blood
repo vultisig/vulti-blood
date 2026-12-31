@@ -370,7 +370,7 @@ fn note(kind: str, site: str, found: [app.quick.Found], now: u64) needs { app.de
 }
 
 fn store() -> u64 needs { app.device.Disk } fails { app.call.Fault } {
-    let b = app.device.Disk.read(app.quick.STORE) ?? { return app.call.made(|mut out| mac.quick.vb_mac_quick_store_new(mut out))? }
+    let b = app.stored.sure_read(app.quick.STORE)? ?? { return app.call.made(|mut out| mac.quick.vb_mac_quick_store_new(mut out))? }
     app.call.made(|mut out| mac.quick.vb_mac_quick_store_from_bytes(b, mut out))?
 }
 
@@ -553,6 +553,7 @@ fn leave_piece(l: app.quick.Found, back: bool, now: u64) -> str needs { app.devi
 fn room_of_all(all: [Vec<u8>], more: [u8]) -> u64 { let n = 32 + more.len(); for x in all { n += 1 + x.len() }; n }
 /// One more in the file, which is read and written again: `alone`, or what the other of app and extension does meanwhile is lost.
 fn add_piece(b: [u8], now: u64) -> bool needs { app.device.Disk } {
+    if app.device.Disk.checked_read(CODES_OUT).is_none() { return false }
     let all = pieces_left(now)
     defer wipe_all(mut all)
     let whole = std.bytes.Bytes.with_capacity(room_of_all(all, b))
@@ -581,10 +582,10 @@ fn pieces_left(now: u64) -> Vec<Vec<u8>> needs { app.device.Disk } {
     out
 }
 
-/// For the app, at its start and when it comes to the front: the pieces the extension left, which go from the disk.
+/// For the app, at its start and when it comes to the front: the pieces the extension left, which go from the disk. A file that cannot be read stays for the next time.
 pub fn take_pieces(now: u64) -> Vec<Vec<u8>> needs { app.device.Disk } {
     let all: Vec<Vec<u8>> = []
-    app.device.Disk.alone(CODES_OUT) { all = pieces_left(now); app.device.Disk.remove(CODES_OUT) }
+    app.device.Disk.alone(CODES_OUT) { if app.device.Disk.checked_read(CODES_OUT).is_some() { all = pieces_left(now); app.device.Disk.remove(CODES_OUT) } }
     all
 }
 

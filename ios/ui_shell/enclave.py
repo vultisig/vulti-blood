@@ -25,21 +25,21 @@ sub('    provide { key_shares.System, ui_shell.times.Times.Plain, app.places.Mou
 services = 'ui_shell.times.Sys, objc.Runtime, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.keychain.Sec, ui_keys.Swift'
 layers = 'objc.DarwinBlockRuntime, ui_shell.keychain.Items.Live, ui_keys.Keys.Live, PhoneTouch, '
 for state, auth in [('keys','mine'),('k.keys','k.drawn')]:
-    providers = layers if state == 'keys' else (
-        'objc.Runtime, objc.BlockSys, objc.DarwinBlockRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch, '
-        'ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, '
-        'ui_keys.Swift, ui_keys.Keys.Live, PhoneTouch, ')
-    sub('app.device.Guarded('+state+')', providers+
+    sub('app.device.Guarded('+state+')', layers+
         'app.device_keys.Real('+state+', '+auth+', phone_store(), phone_store())')
 for fn in ['hand','drive','opened']:
     i=s.index('needs { ',s.index('fn '+fn+'('))+8
     s=s[:i]+services+', '+s[i:]
 for fn in ['event','closed','event_drawing']:
     i=s.index('needs { ',s.index('fn '+fn+'('))+8
-    s=s[:i]+'std.Unsafe, '+s[i:]
+    s=s[:i]+'std.Unsafe, '+(services+', ' if fn == 'event_drawing' else '')+s[i:]
+# Since 0.0.27 a function gives out a layer over Apple's calls only if it was handed those: the frame is handed them by its two callers.
+for bar in ['PhoneBar, LiveActions, LiveSheets', 'PlainBar, WalkActions, WalkSheets']:
+    sub('provide { '+bar+' } { event_drawing(h, kind, mods, a, b, now, still, text) }',
+        'provide { '+services+' } { provide { '+bar+' } { event_drawing(h, kind, mods, a, b, now, still, text) } }')
 sub('let h = opened(begun, previous, wake, resume)', 'let h = provide { ui_shell.times.Sys, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.keychain.Sec, ui_keys.Swift } { opened(begun, previous, wake, resume) }')
 sub('provide { ui.WindowHost, std.sys.Host','provide { std.Unsafe, ui.WindowHost, std.sys.Host')
-sub('let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")', """provide { ui_shell.keychain.Sec, ui_shell.keychain.Items.Live } { k.identity = app.net_identity.read(phone_store()) }
+sub('let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")', """provide { ui_shell.keychain.Sec } { k.identity = phone_identity() }
                         let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, k.identity.text)""")
 sub('provide { app.net_identity.Paper(folder.clone()) }', 'provide { ui_shell.keychain.Items.Live }')
 sub('app.net_identity.test_store()', 'phone_store()')
@@ -48,7 +48,7 @@ sub('let scripted = line.len() == 6 && line[5] == "script"', '''let scripted = f
     if line.len() != 6 || !line[5].starts_with("/") { return 0 }''')
 sub('(!scripted && line.len() != 4 && line.len() != 5) || ', '')
 sub('let group = app.places.select_home(folder,"$folder/main") ?? return 0', 'let group = app.places.select_home(line[0], line[5]) ?? return 0')
-s=s.replace('ui_shell.times.Times.Plain, app.places.Mounted(', 'ui_shell.times.Sys, ui_shell.times.Times.Live, app.places.Mounted(')
+s=s.replace('ui_shell.times.Times.Plain, app.places.Mounted(', 'ui_shell.times.Times.Live, app.places.Mounted(')
 sub('struct Kept {', 'struct Kept {\n    launch: Vec<u8>')
 sub('shared<Kept>(Kept {', 'shared<Kept>(Kept {\n        launch: begun.to_vec()')
 sub('let Kept { routes, way,', 'let Kept { launch: _, routes, way,')
@@ -81,6 +81,10 @@ for f in [*entry.parent.glob('*_tests.blood'),entry.parent/'phone_walk.blood']:
 entry.write_text(s+'''
 fn phone_store() -> ui_shell.keychain.Store {
     ui_shell.keychain.Store { service: "org.vulti.blood" }
+}
+
+fn phone_identity() -> app.net_identity.Held needs { ui_shell.keychain.Sec, ui_shell.cf.Sys } {
+    provide { ui_shell.keychain.Items.Live } { app.net_identity.read(phone_store()) }
 }
 
 layer PhoneTouch: app.device_keys.Check needs { ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } {

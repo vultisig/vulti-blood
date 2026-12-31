@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Says in the page which build it is, and names each of its files by that build, so that no browser shows one of yesterday's.
    stamp.py [commit of the app]   writes it (build.sh does); without one the commit that stands there is kept
+   VB_MADE=<text>                 what the module was made with, as build.sh says it; without it what stands there is kept
    stamp.py --check               exit 1 if a file was changed since"""
 import hashlib, os, re, sys, time
 from pathlib import Path
@@ -19,7 +20,8 @@ if "--check" in sys.argv:
     print(old, "" if ok else f"but the files are {no}: run stamp.py")
     sys.exit(0 if ok else 1)
 app = sys.argv[1] if len(sys.argv) > 1 else (re.search(r"app ([0-9a-f]+)", old) or [0, "unknown"])[1]
-line = f"Build {no}, app {app}, {time.strftime('%Y-%m-%d %H:%M', time.gmtime(int(os.environ["SOURCE_DATE_EPOCH"]) if os.environ.get("SOURCE_DATE_EPOCH") else None))} UTC"
+made = os.environ.get("VB_MADE") or (re.search(r" UTC\. (Made with .*)\.$", old) or [0, ""])[1]
+line = f"Build {no}, app {app}, {time.strftime('%Y-%m-%d %H:%M', time.gmtime(int(os.environ["SOURCE_DATE_EPOCH"]) if os.environ.get("SOURCE_DATE_EPOCH") else None))} UTC" + (f". {made}." if made else "")
 for n, t in texts.items():
     t = V.sub("?v=" + no, t)
     (P / n).write_text(LINE.sub(lambda m: m[1] + line + m[3], t) if n.endswith(".html") else t)

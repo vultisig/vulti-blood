@@ -48,11 +48,9 @@ fn want_picture(mut s: App, k: View, f: vault.entry.FileRef) {
     for x in p.fresh { if x.key == key { return } }
     let pdf = match app.b.peek_of(f.name, f.mime) { .Image => false, .Pdf => true, _ => return }
     if pdf && k != .Peek { return }
-    // Linux has no in-memory PDF renderer. Show the existing Export hint
-    // without reading the file for a preview the host always declines.
-    if pdf && s.words.os == .Linux { no_picture(mut s, key); return }
     s.items.pictures.asked.push(key.clone())
-    let g = f.clone()
+    // In blocks of their own, which the job wipes: a short name would stay behind in the list of jobs.
+    let g = f.twin()
     let _ = s.start(.Vault, .Items { job: .ReadPicture { key, file: move g, kind: k, pdf } })
 }
 
@@ -151,10 +149,11 @@ fn want_pictures(mut s: App) {
     let e = s.open.contents.entries[i]
     if e.item is .Some(it) {
         let files: Vec<vault.entry.FileRef> = []
-        for k in s.photos_of(it) { if s.open.contents.entries[k].file is .Some(f) { files.push(f.clone()) } }
+        for k in s.photos_of(it) { if s.open.contents.entries[k].file is .Some(f) { files.push(f.twin()) } }
         for f in files { want_picture(mut s, .Tile, f) }
+        for f in mut files { app.session.wipe_file(mut f) }
         if s.sheet is .Items { sheet: .Gallery { at, .. } } { want_gallery(mut s, at) }
-    } else if e.file is .Some(f) { let g = f.clone(); want_picture(mut s, .Peek, g) }
+    } else if e.file is .Some(f) { let g = f.twin(); want_picture(mut s, .Peek, g); app.session.wipe_file(mut g) }
 }
 
 // ----------------------------------------------------------------------------- the gallery
@@ -168,10 +167,17 @@ fn App.gallery(s: App) -> Vec<u64> {
 
 fn want_gallery(mut s: App, at: u64) {
     let all = s.gallery()
+    // A phone's window has room for a few large ones, not for all that were leafed through.
+    if s.words.os.phone() {
+        let near: Vec<str> = []
+        for k in 0..all.len() { if k + 1 >= at && k <= at + 1 { if s.open.contents.entries[all[k]].file is .Some(f) { near.push(picture_key(.Gallery, f.blob)) } } }
+        for x in s.items.pictures.have { if x.key.starts_with("gallery/") && !near.contains(x.key) { s.items.pictures.gone.push(x.id) } }
+        s.items.pictures.have.retain { x => !x.key.starts_with("gallery/") || near.contains(x.key) }
+    }
     // The one that is looked at, and those beside it.
     for k in 0..all.len() {
         if k + 1 < at || k > at + 1 { continue }
-        if s.open.contents.entries[all[k]].file is .Some(f) { let g = f.clone(); want_picture(mut s, .Gallery, g) }
+        if s.open.contents.entries[all[k]].file is .Some(f) { let g = f.twin(); want_picture(mut s, .Gallery, g); app.session.wipe_file(mut g) }
     }
 }
 

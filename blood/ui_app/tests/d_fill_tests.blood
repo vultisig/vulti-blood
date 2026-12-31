@@ -80,7 +80,8 @@ fn tree(f: app.fill.Flow, w: f32, h: f32) -> (Vec<str>, Vec<str>) {
 @derive(Copy, Eq) enum Scene { Logins, Codes, Passkeys, Limit, Browser, Saves, Refused }
 
 fn play(which: Scene) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    let k = app.core_tests.soft()?
+    let k = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft()?)
+    defer std.sync.Shared.release_mutex<app.device.Soft>(move k)
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
     let person = std.sync.Shared.new_mutex<app.d_work_tests.Person>(app.d_work_tests.Person { says: true, asked: [] })

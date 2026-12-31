@@ -18,15 +18,15 @@ for v in own clang; do
     make "$libs/$v" "$t/$v"
     for p in reconcile quick pairing; do echo "== $p, $v"; run "$t/$v" $p || { echo FAILED; bad=1; }; done
 done
-n=0 caught=0
+n=0 caught=0 c=$(mktemp -d "${TMPDIR:-/tmp}/vb-threads.XXXXXX")/cache
 while IFS='|' read -r p file edit; do
     case $p in \#*|"") continue ;; esac
-    n=$((n + 1)); d=$t/broken; rm -rf "${d:?}"; mkdir -p "$d/cache"
-    # The cache goes with the copy: Blood keeps one for every folder it has seen.
-    BLOOD_CACHE_DIR=$d/cache "$here/build.sh" -o "$d" --edit "$edit" "$file" > "$d/log" 2>&1 || { echo "NOT BUILT $edit"; bad=1; continue; }
+    n=$((n + 1)); d=$t/broken; rm -rf "${d:?}" "${c:?}"; mkdir -p "$d" "$c"
+    # A cache of its own for the copy: Blood keeps one for every folder it has seen. Outside the checkout: 0.0.27 refuses one inside.
+    BLOOD_CACHE_DIR=$c "$here/build.sh" -o "$d" --edit "$edit" "$file" > "$d/log" 2>&1 || { echo "NOT BUILT $edit"; bad=1; continue; }
     make "$d" "$d/threads"
     if run "$d/threads" "$p" > "$d/out" 2>&1 < /dev/null; then echo "MISSED $p $edit"; else caught=$((caught + 1)); echo "caught $p, $(grep -c rounds "$d/out") rows: $(sed -n 's/.*, \([0-9]* wrong\)$/\1/p' "$d/out" | tr '\n' ' ')"; fi
 done < "$here/broken/threads.txt"
-rm -rf "${t:?}/broken"
+rm -rf "${t:?}/broken" "$(dirname "$c")"
 echo "$caught of $n caught"
 [ $bad = 0 ] && [ $caught = $n ] && echo "as expected" || { echo "NOT as expected"; exit 1; }

@@ -12,10 +12,10 @@ pub const BOX: str = "main/activity.bin"
 pub const USED: str = "used"
 pub const ALT_SITE: str = "alt_site"
 
-/// The box as it is, or a new one. The caller ends it.
+/// The box as it is, or a new one where there is none. A file that cannot be read is refused: what others wrote in it would be lost. The caller ends it.
 fn load() -> u64 needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    if app.device.Disk.read(BOX) is .Some(b) {
-        // One that cannot be read is a new one.
+    if app.stored.sure_read(BOX)? is .Some(b) {
+        // One that is no box is a new one.
         let h = app.call.made(|mut out| mac.activity.vb_mac_activity_box_from_bytes(b, mut out)) ?? 0
         if h != 0 { return h }
     }
@@ -39,8 +39,8 @@ pub fn ensure() needs { app.device.Disk, key_shares.Vc } {
     if !app.stored.has_main() { return }
     let new: u64 = 0
     // Made before the lock is taken: nobody waits for that.
-    if app.device.Disk.read(BOX).is_none() { new = app.call.made(|mut out| mac.activity.vb_mac_activity_box_new(mut out)) ?? 0 }
-    app.device.Disk.alone(BOX) { if new != 0 && app.device.Disk.read(BOX).is_none() { try { store(new)? } catch { _ => () } } }
+    if app.device.Disk.checked_read(BOX) is .Some(.None) { new = app.call.made(|mut out| mac.activity.vb_mac_activity_box_new(mut out)) ?? 0 }
+    app.device.Disk.alone(BOX) { if new != 0 && app.device.Disk.checked_read(BOX) is .Some(.None) { try { store(new)? } catch { _ => () } } }
     app.call.end(new)
 }
 
@@ -84,6 +84,15 @@ pub fn read(unlocked: u64, device: u8) -> Option<std.bytes.Bytes> needs { app.de
         defer app.call.end(h)
         .Some(app.call.answer(65536, |mut out| mac.activity.vb_mac_unlocked_vault_open_activity_box(unlocked, h, device.to_u64(), mut out))?)
     } catch { _ => .None }
+}
+
+/// What the locked device left for the open vault, or its decoy: read some seconds after the unlock, so after its round. The time of that reading would say
+/// that nothing was saved since, so the files' times are evened as after a round.
+pub fn left(unlocked: u64, device: u8) -> std.bytes.Bytes needs { app.device.Disk, key_shares.Vc } {
+    ensure()
+    let events = read(unlocked, device) ?? std.bytes.Bytes.new()
+    app.places.even()
+    events
 }
 
 /// The two at once.

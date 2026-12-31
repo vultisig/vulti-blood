@@ -39,6 +39,15 @@ ok "the experiment's own names pass" 'python3 "$here/own.py" check "$w/b.app"'
 # The released app's folder, as scripts give it: ours is taken.
 cp -R "$src" "$w/theirs"; echo "// theirs" >> "$w/theirs/background.js"
 ok "another source is not taken" 'python3 "$here/own.py" make "$w/theirs" "$w/o1" && python3 "$here/own.py" make "$w/o2" && diff -r "$w/o1" "$w/o2"'
+# As the Mac's build has it: in Safari's extension alone, without comments and blanks (mac/ext/plugins.sh). Ours passes; an older one is refused, and both versions are named.
+if command -v node > /dev/null; then
+    p=$w/VultiSafari.appex/Contents; mkdir -p "$p"; node --expose-internals "$here/../../ext/browser/slim.mjs" "$w/o2" "$p/Resources" > /dev/null
+    "$here/../bundle.sh" --exe "$w/exe" --out "$w/safari" --plugin "$w/VultiSafari.appex" --no-sign > "$w/said" 2>&1 || cat "$w/said"
+    ok "Safari's extension, its scripts cut short, stays in the bundle" '[ -f "$w/safari/Vulti Blood.app/Contents/PlugIns/VultiSafari.appex/Contents/Resources/background.js" ]'
+    sed 's/const API=[0-9]*/const API=13/' "$p/Resources/background.js" > "$w/x"; mv "$w/x" "$p/Resources/background.js"
+    if "$here/../bundle.sh" --exe "$w/exe" --out "$w/safari-old" --plugin "$w/VultiSafari.appex" --no-sign > "$w/said" 2>&1; then echo "an older one in Safari's extension: NOT CAUGHT"; bad=1
+    else ok "an older one in Safari's extension: caught, and both versions named" 'grep -q "API 13) than blood/ext/browser (.*API [0-9]" "$w/said"'; fi
+else echo "no node: Safari's copy is not looked at"; fi
 # bundle.sh itself: a helper that knows the real host ends it, and no bundle is left.
 printf 'x com.vulti.host' > "$w/vulti-native-host"
 if bundle worse "$src" "$w/vulti-native-host" > "$w/said" 2>&1; then echo "a helper with the real host: NOT CAUGHT"; bad=1; else ok "a helper with the real host ends it, and no bundle is left" '[ ! -e "$w/worse/Vulti Blood.app" ]'; fi

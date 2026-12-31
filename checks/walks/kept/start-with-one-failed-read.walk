@@ -1,0 +1,5 @@
+seed	5	1
+W	setup
+A	kill
+A	disk	blink	1	main/vault.bin
+A	start

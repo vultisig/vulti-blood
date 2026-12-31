@@ -46,7 +46,7 @@ fn Dev.scan(mut d: Dev, from: str, wire: std.sync.Shared<std.sync.Mutex<app.devi
     assert name == NAME
     provide { app.device.Memory(d.f), app.device.Software(d.k), app.link.Wire(wire, d.name.clone()) } {
         let f = app.stored.find(name)?
-        d.s = app.setup.guest(qr, name, f.slot, f.decoy_slot, d.name)?
+        d.s = app.core_tests.joins(qr, name, f.slot, f.decoy_slot, d.name)?
     }
 }
 

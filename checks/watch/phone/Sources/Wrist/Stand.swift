@@ -52,10 +52,11 @@ func found() -> (Int, Int) {
     guard let f = dlsym(nil, "wrist_found") else { return (0, 0) }
     var all = 0; let n = unsafeBitCast(f, to: (@convention(c) (UnsafeMutablePointer<Int>) -> Int).self)(&all); return (n, all)
 }
-func onStack() -> (found: Int, times: Int, deep: Int) {
-    var t = 0, d = 0
-    let n = dlsym(nil, "wrist_on_stack").map { unsafeBitCast($0, to: (@convention(c) (UnsafeMutablePointer<Int>, UnsafeMutablePointer<Int>) -> Int).self)(&t, &d) } ?? 0
-    return (n, t, d)
+func onStack() -> (found: Int, times: Int, deep: Int, registers: Int) {
+    var t = 0, d = 0, r = 0
+    typealias F = @convention(c) (UnsafeMutablePointer<Int>, UnsafeMutablePointer<Int>, UnsafeMutablePointer<Int>) -> Int
+    let n = dlsym(nil, "wrist_on_stack").map { unsafeBitCast($0, to: F.self)(&t, &d, &r) } ?? 0
+    return (n, t, d, r)
 }
 /// The runs of 12 bytes and more that `a` has and `b` has not at the same place (`other`), or that both have.
 func runs(_ a: Data, _ b: Data, same: Bool) -> [Data] {

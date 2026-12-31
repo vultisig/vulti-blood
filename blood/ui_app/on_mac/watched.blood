@@ -20,12 +20,12 @@ fn watched_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, 
     let at = own.rfind(".app/Contents/MacOS/") ?? own.len()
     let inside = if at < own.len() { own[0..at + 13].clone() } else { "" }
     provide {
-        objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.show.Kit, ui_shell.lock_on.Notes, ui_shell.lock_on.Io
-        ui_shell.jobs.Entry, ui_shell.auth.La, ui_shell.camera.Av, ui.MacUnsafeHost, ui_shell.iphone.Kit, ui_shell.app.Mac, ui_shell.settings.Sys, ui_shell.login_item.Sm, ui_shell.open.Kit, ui_shell.words.Cf, ui_shell.reminder.Kit, ui_shell.exchange.Kit, ui_shell.keychain.Sec, app.host_mac.Clock, app.doors_mac.Entry
-        ui_shell.keychain.Items.Live
-        ui_shell.open.Elsewhere.Live, ui_shell.words.Words.Live, ui_shell.words.Calendar.Live, ui_shell.reminder.Notices.Live
-        app.host_mac.Mac(b, desk, folder.clone(), "$home/Library/Application Support", temp, inside.clone())
-    } {
+        objc.Runtime, objc.ClassRuntime, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.show.Kit, ui_shell.lock_on.Notes, ui_shell.lock_on.Io, ui_shell.jobs.Entry, ui_shell.auth.La, ui_shell.camera.Av, ui.MacUnsafeHost, ui_shell.iphone.Kit, ui_shell.app.Mac, ui_shell.settings.Sys, ui_shell.login_item.Sm, ui_shell.open.Kit, ui_shell.words.Cf, ui_shell.reminder.Kit, ui_shell.exchange.Kit, ui_shell.keychain.Sec, app.host_mac.Clock, app.doors_mac.Entry
+    } { watched_with(mut r, b, desk, folder, home, temp, inside, mut route) }
+}
+/// Since 0.0.27 a function gives out a layer over the system's calls only if it was handed those.
+fn watched_with(mut r: ui.app.Runner<Win, Msg>, b: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<app.host_mac.Desk>>, folder: str, home: str, temp: str, inside: str, mut route: VaultRoute) -> u8 needs { objc.Runtime, objc.ClassRuntime, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.show.Kit, ui_shell.lock_on.Notes, ui_shell.lock_on.Io, ui_shell.jobs.Entry, ui_shell.auth.La, ui_shell.camera.Av, ui.MacUnsafeHost, ui_shell.iphone.Kit, ui_shell.app.Mac, ui_shell.settings.Sys, ui_shell.login_item.Sm, ui_shell.open.Kit, ui_shell.words.Cf, ui_shell.reminder.Kit, ui_shell.exchange.Kit, ui_shell.keychain.Sec, app.host_mac.Clock, app.doors_mac.Entry, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    provide { objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool, ui_shell.keychain.Items.Live, ui_shell.open.Elsewhere.Live, ui_shell.words.Words.Live, ui_shell.words.Calendar.Live, ui_shell.reminder.Notices.Live, app.host_mac.Mac(b, desk, folder.clone(), "$home/Library/Application Support", temp.clone(), inside.clone()) } {
         if !inside.is_empty() {
             // Before a socket, an item or a setting is touched, as `VultiMacApp.init` does.
             let id = ui_shell.app.identifier()

@@ -229,6 +229,7 @@ fn answered(panel: std.sync.Shared<std.sync.Mutex<Panel>>, move job: ui_shell.jo
             b.zeroize()
             .Saved { path: name.clone() }
         }
+        .ToPhotos { name: _, bytes } => { let b = move bytes; b.zeroize(); .Failed }
         // The folder of automatic backup is the page's shelf.
         .Folder { .. } => .Folder { path: SHELF, bookmark: std.bytes.of_str(SHELF) }
         .Where { .. } => .Text { text: SHELF }

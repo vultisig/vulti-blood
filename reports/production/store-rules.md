@@ -245,8 +245,8 @@ nothing. The Linux program needs `libc` and `libm` alone; no curl, no libsoup. T
 |---|---|---|---|---|
 | `tailcat.dev` (`/derpmap.json`) | `blood/net/relaymap/fetch.blood:7` | the relay map for sync | yes, every app with sync | same |
 | `tc301a` to `tc304a.ipn.dev`, with 4 IPv4 and 4 IPv6 addresses | `blood/net/relaymap/builtin.blood:6` | the relays, built in for when the map cannot be had (TLS, and STUN on 3478). A fetched map can name others | yes: the app's own sync | the same relays, read from the map |
-| `api.pwnedpasswords.com` (`/range/`) | `blood/ui_shell/fetch.blood:44`, `android/ui_shell/java/com/vulti/blood/Phone.java:679` | breach check: five characters of a hash, padded, no redirect; when the person asks | yes: Mac, iPhone, Android, Windows. Linux refuses (`host_linux.blood:288`) | same |
-| `vulti.org` (`/help.json`) | `blood/ui_app/core/help.blood:5` | help, privacy, terms | yes; Linux only with `VB_LINUX_WEB=1` | same |
+| `api.pwnedpasswords.com` (`/range/`) | `blood/ui_shell/fetch.blood:44`, `android/ui_shell/java/com/vulti/blood/Phone.java:679` | breach check: five characters of a hash, padded, no redirect; when the person asks | yes, on every platform | same |
+| `vulti.org` (`/help.json`) | `blood/ui_app/core/help.blood:5` | help, privacy, terms | yes | same |
 | `vulti.org/<picture>`, **or any https host that `help.json` names** | `help.blood:64-68`, `screens/d_shots.blood:54` | help screenshots; redirects are followed (`blood/ui_shell/fetch.blood:27-30`) | yes | not compared |
 | `vulti.org/docs.html`, `vulti.org/c#` | `help.blood:6`, `blood/pairing/pairing.blood:71` | a page opened for the person; the pairing link's prefix | no | same |
 | `<a site>/.well-known/assetlinks.json` | `Phone.java:488` | Android's check that an app belongs to a site, for AutoFill | yes, to the site being filled | same |

@@ -19,6 +19,7 @@ layer Counted(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, said: st
     /// It is waited for once, after the last of a round; `rounds` looks.
     fn settled(folder: str) -> bool { std.sync.Shared.with_mutex<Vec<str>, ()>(said, |mut s: Vec<str>| s.push("$folder is on the medium")); true }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(files) } { app.device.Disk.checked_names(folder) } }
 }
 
 fn forget(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) { std.sync.Shared.with_mutex<Vec<str>, ()>(said, |mut s: Vec<str>| s.clear()) }
@@ -200,6 +201,7 @@ layer Unsettled(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.d
     fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Memory(files) } { app.device.Disk.write(name, bytes) } }
     fn remove(name: str) { provide { app.device.Memory(files) } { app.device.Disk.remove(name) } }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(files) } { app.device.Disk.checked_names(folder) } }
     fn settled(_folder: str) -> bool { false }
 }
 

@@ -202,8 +202,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
     s.route.enabled = route.enabled
     s.route.other = route.other
     if route.transition.action != .Status {
-        s.arrive(route.transition)
-        route.transition = VaultTransition {}
+        s.arrive(std.mem.replace(mut route.transition, VaultTransition {}))
     }
     s.route.came = std.mem.replace(mut route.came, false)
     if route.failed { s.error = s.t("Could not switch vaults. Check the backup and try again."); route.failed = false }
@@ -251,7 +250,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         else { s.now = app.device.Now.seconds(); on(mut s, move m, mut c) } }) {
         if s.route.switch && !s.saving() && !s.halfway() && !s.unsaved {
             route.next = std.mem.replace(mut s.route.next, IncomingBackup {})
-            route.transition = s.route.transition.clone()
+            route.transition = std.mem.replace(mut s.route.transition, VaultTransition {})
             route.switch = true
             break
         }
@@ -313,6 +312,7 @@ fn driven(a: [str]) -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.s
     let k = try { soft(a[1])? } catch { e => { say(e.why); return 5 } }
     // As on a Mac with real keys: what forgot to ask fails here too.
     k.strict = true
+    k.holds = std.sys.Env.var("VULTI_KEY_HOLDS").is_some()
     let keys = std.sync.Shared.new_mutex<app.device.Soft>(move k)
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
