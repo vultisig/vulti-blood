@@ -17,6 +17,8 @@ pub layer Iroh: road.second.Second needs { std.sys.Net, std.sys.Poll, std.sys.Cl
         for x in times(b, node) { all.push((x.relay.clone(), x.took_ns / 1_000_000, t.saturating_sub(x.at) / 1_000_000)) }
         all
     }
+    fn back(b: u64, node: u64) -> u64 { back(b, node) }
+    fn watch(b: u64, move w: std.sys.Waker) { watch(b, move w) }
     fn changed(b: u64, node: u64) { changed(b, node) }
     fn dial(b: u64, node: u64, address: str, kind: u8, limit: u64, stop: u64) -> u64 { dial(b, node, address, kind, limit, stop) }
     fn accept(b: u64, node: u64, kind: u8) -> u64 { accept(b, node, kind) }

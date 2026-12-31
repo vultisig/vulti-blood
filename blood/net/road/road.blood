@@ -331,6 +331,15 @@ fn anew(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     s.auto.next_round = now + HEAD_START
 }
 
+/// The network is back. What there is stays; the devices that have no session are dialled now, and as at a beginning if that comes to nothing: the next round
+/// may be a minute off.
+fn back_again(mut s: State, now: u64) {
+    s.auto.rests = []
+    s.auto.starts = []
+    s.auto.early = now + ROUND
+    s.auto.next_round = now
+}
+
 /// What is to be done with a listening socket that gave no connection.
 @derive(Copy, Eq) enum Accept { Waits, Dead }
 /// One that the system closed under us says so at each call, for ever: it is of no more use, and neither is what was announced with its port. Only what a
@@ -828,14 +837,23 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
     let polls = Vec.new<std.sys.Poller>()
     if (try std.sys.Poll.open()) is .Ok(p) { polls.push(p) }
     for p in mut polls { if move (try p.waker(std.sys.WAKE_TOKEN)) is .Ok(w) { all.with_mutex({ mut s => s.wake.push_linear(move w) }) } }
+    let far = all.with_mutex({ mut s => s.far.b })
+    if far != 0 { for p in mut polls { if move (try p.waker(std.sys.WAKE_TOKEN)) is .Ok(w) { road.second.Second.watch(far, move w) } } }
     loop {
         let now = ms()
         let fds: Vec<(i32, bool, bool)> = []
         let woke = false
+        let is_back = false
         let (over, want, want_far, (b, node), until, news, bell) = all.with_mutex({ mut s =>
             if s.closing { (true, false, false, (0u64, 0u64), 0u64, false, -1i32) } else {
                 woke = std.mem.replace(mut s.woke, false)
                 if woke { anew(mut s, now) }
+                if s.far.node != 0 {
+                    let n = road.second.Second.back(s.far.b, s.far.node)
+                    is_back = n != s.far.back
+                    s.far.back = n
+                    if is_back { back_again(mut s, now) }
+                }
                 turn(mut s, now)
                 let told = !s.o.later
                 let want = s.want_server && told
@@ -850,6 +868,8 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
             net.network_changed()
             if node != 0 { road.second.Second.changed(b, node) }
         } }
+        // Tailcat looks at once too.
+        if is_back && !woke { net.network_changed() }
         if woke {
             net.woke()
             if node != 0 { road.second.Second.changed(b, node) }

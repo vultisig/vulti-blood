@@ -31,6 +31,9 @@ pub shareable service Second {
     /// Of its relays that answered: which, the ms there and back as last measured, and how many ms ago that was. It measures when it starts, when the
     /// network changes and every five minutes.
     fn times(_b: u64, _node: u64) -> Vec<(str, u64, u64)> { [] }
+    /// How often the network came back, as it saw it: nothing could be reached for some seconds, and now it can. `watch`: rings then.
+    fn back(_b: u64, _node: u64) -> u64 { 0 }
+    fn watch(_b: u64, move w: std.sys.Waker) { w.release() }
     /// The network may be another.
     fn changed(b: u64, node: u64);
     /// 0: nobody, `limit` ms are over, or `stop` was cancelled.

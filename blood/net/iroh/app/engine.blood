@@ -35,6 +35,7 @@ const SEEK_NS: u64 = 700_000_000
 /// A relay that is away for so long, though something hangs on it, has the others asked whether they are there, and again after the second.
 const AWAY_NS: u64 = 3_000_000_000
 const AWAY_AGAIN_NS: u64 = 10_000_000_000
+const SHORT_NS: u64 = 600_000_000_000
 /// How many packets go in one message to the relay. Some 23 KB, of 64 that it takes.
 const MOST_AT_ONCE: u64 = 16
 
@@ -109,6 +110,7 @@ linear struct Guest {
 
 linear struct Engine {
     seeker: Seeker = Seeker {}
+    bells: std.sync.Shared<std.sync.Mutex<Bells>>
     ends: Ends = Ends {}
     node: iroh_node.Node
     pump: iroh_node.Pump
@@ -185,7 +187,7 @@ fn listening(key: std.crypto.Secret<[u8; 32]>) -> Option<bquic.Endpoint> needs {
     }
 }
 
-fn run(hub: iroh_stream.Hub, node: iroh_node.Node, move key: std.crypto.Secret<[u8; 32]>, o: Options, told: std.sync.Shared<std.sync.Mutex<Told>>)
+fn run(hub: iroh_stream.Hub, node: iroh_node.Node, move key: std.crypto.Secret<[u8; 32]>, o: Options, told: std.sync.Shared<std.sync.Mutex<Told>>, bells: std.sync.Shared<std.sync.Mutex<Bells>>)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     let poller = std.sys.Poll.open() catch { _ => return never(hub, node, move key) }
     let wake = poller.waker(std.sys.WAKE_TOKEN) catch { _ => {
@@ -208,7 +210,7 @@ fn run(hub: iroh_stream.Hub, node: iroh_node.Node, move key: std.crypto.Secret<[
         return
     }
     let e = Engine {
-        node, pump: owner.pump(), key: move key, id, o: o.clone(), told: told.share(), poller, desk: Desk.new(move wake), relays: Vec.new_linear<Relay>(),
+        node, pump: owner.pump(), key: move key, id, o: o.clone(), told: told.share(), bells: bells.share(), poller, desk: Desk.new(move wake), relays: Vec.new_linear<Relay>(),
         home: iroh_relay.Home.new(), pings: Vec.new_linear<Ping>(), roots: Vec.new_linear<(std.sync.Shared<tls.TrustStore>, u64)>(), endpoint: move endpoint,
         guests: Vec.new_linear<Guest>(), dials: Vec.new_linear<Dial>(), heard: bquic.Batch.new(), out: bquic.Batch.new(),
     }
@@ -329,7 +331,8 @@ fn Engine.tend(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, 
             continue
         }
         let (all, gone) = (e.relays[i].gone + e.relays[i].wire.len(), e.relays[i].gone)
-        e.relays[i].stay.wanted = e.is_wanted(i)
+        // While the home is away nobody can reach us; after some minutes it is no short trouble any more.
+        e.relays[i].stay.wanted = e.is_wanted(i) || (e.relays[i].home && (e.relays[i].away == 0 || t.ns < e.relays[i].away + SHORT_NS))
         if e.relays[i].stay.is_up() { e.relays[i].away = 0; e.relays[i].asked_others = 0 } else if e.relays[i].away == 0 { e.relays[i].away = t.ns }
         else if e.is_away(i, t.ns) && t.ns >= e.relays[i].asked_others + AWAY_AGAIN_NS && !e.choosing {
             e.relays[i].asked_others = t.ns
@@ -553,6 +556,10 @@ fn Engine.take_events(mut e: Engine, i: u64, events: Vec<iroh_relay.Event>) need
     for x in events {
         match x {
             .Up { .. } => {
+                if e.relays[i].home && e.relays[i].away != 0 && now().ns >= e.relays[i].away + AWAY_NS {
+                    e.told.with_mutex({ mut t => t.back += 1 })
+                    ring(e.bells)
+                }
                 e.relays[i].stay.up(now())
                 e.way_is_back(.Some(e.relays[i].serial))
                 for p in e.relays[i].held.take() { let _ = e.relays[i].link[0].send(p.to, p.bytes.view_of(), p.ecn) }
@@ -1165,7 +1172,7 @@ fn Engine.goodbye(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
 }
 
 fn Engine.dismantle(move e: Engine) needs { std.sys.Clock, std.sys.Net, std.sys.Poll } {
-    let Engine { key, told, poller, desk, relays, pings, roots, endpoint, guests, dials, .. } = move e
+    let Engine { key, told, bells, poller, desk, relays, pings, roots, endpoint, guests, dials, .. } = move e
     relays.drain_with { move r => close_relay(move r) }
     pings.drain_with { move p => close_ping(move p) }
     guests.drain_with { move g => let Guest { routes, .. } = move g; routes.release() }
@@ -1175,6 +1182,7 @@ fn Engine.dismantle(move e: Engine) needs { std.sys.Clock, std.sys.Net, std.sys.
     key.wipe()
     told.with_mutex({ mut t => t.address = "" })
     told.release_mutex()
+    hush(move bells)
     desk.close()
     std.sys.Poll.close(mut poller) ?? ()
 }
