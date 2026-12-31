@@ -174,7 +174,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - run Mac: Mac queue 178. Dumps mended in source (561e2d6cd, de5b19829), Delete-vault copy 484cc674: neither run on a Mac; stacks not searched. Run the list in reports/crash/apple-mend.md. (`reports/crash/apple-mend.md` de5b1982)
 - 🔴 iPhone: .ListClear refused on a live phone; exports lie in tmp (shell session). Dumps mended in source (561e2d6cd, de5b19829), not run on Apple. (`reports/review-2026-12-30/secure.md` 4d36532d)
 - nobody Apple Watch: Freed blocks and stack 0 on Linux for the calls (move-0.0.27/watch.md). No check of the watch app memory, disk, logs: watch session to write.
-- 🔴 Android: Clipboard mended on vulti-wip/android-clip (tried on Android 12, 14, 16), waits for the coordinator's word on the pin; pictures wipe next. Not on main. (`reports/production/TEST-NOW.md` cff098ac)
+- 🔴 Android: Clipboard mended on vulti-wip/android-clip (tried on Android 12, 14, 16), decided: secure reads it, then one toolkit push (waits for the owner's yes in the render session). Red until a landing has the pin. (`reports/production/TEST-NOW.md` cff098ac)
 - nobody Wear: Core memory search clean (arm64); no search of watch disk, logcat or dumps of the built app. Wear session (emulator).
 - 🔴 Windows: Picture wipe and card reader mended on vulti-wip/pictures-wiped 87d2585aa, not on main; its Windows run 53037458544 has no result. (`reports/review-2026-12-30/secure.md` 4d36532d)
 - 🔴 Linux: Unmended (3 of 8 new keys). Dump and keyring reds mended (no_dumps_linux.c, identity.py). callers.patch for pictures also unapplied. (`reports/production/TEST-NOW.md` 78f109a8)
