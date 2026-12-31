@@ -49,6 +49,8 @@ packed ones go to who reads none~app/core/link.blood~s/c.packs = c.raw \&\& one(
 a file goes before a change~app/core/link.blood~s/let first = try { Option<Out>.Some(if c.waits.is_empty() {/let first = try { Option<Out>.Some(if !c.files.is_empty() {/~two queues
 what waits goes to a device that is removed~app/flow.blood~s/^    if s.flow.ch.holds() \&\& .*$//~what waits for a device
 a new login's use does not go with it~app/core/uses.blood~s/^    if !coming.is_empty() { live.insert(coming.clone()) }$//~a login that was used here
+a saved login waits for the record of uses~app/flow.blood~s/^    if out.len() == 1 \&\& out\[0\].len() > SMALL .*$//~a login that is saved goes in a delta of its own
+what is retired goes before what takes its place~app/flow.blood~s/let last = i + 1 == all.len()/let last = i == 0/~a change of a few records goes
 a deleted login is news of its uses for ever~app/core/uses.blood~s/if live.contains(id) { own.push/if true { own.push/~a login that was used here
 the code tells its text~app/screens/joining.blood~s/app.look.code(mut v, qr, s.t("Vulti code"), s.code_side(), c)/app.look.code(mut v, qr, qr, s.code_side(), c)/~a code for another
 Get shows the password~app/screens/way_in.blood~s/f.password, true, c)/f.password, false, c)/~Get while locked

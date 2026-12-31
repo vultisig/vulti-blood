@@ -498,3 +498,19 @@ test "what the other side reads is what its hello or finish says, each by itself
     }
     assert all == ["----", "s---", "sr--", "----", "srk-", "---p"]
 }
+
+test "a change of a few records goes as a delta for each, the smallest first, and what is retired behind them; one record, or many, as they are" {
+    let long = std.text.repeat("ab", 20000)
+    let two = std.bytes.of_str("{\"records\":[\"$long\",\"cdcd\"],\"retired\":{\"x\":\"y\"},\"batches\":{\"b\":1}}")
+    let parts = app.small_first(two)
+    assert parts.len() == 2
+    assert std.text.from_utf8_lossy(parts[0]) == "{\"records\":[\"cdcd\"],\"retired\":{}}"
+    assert std.text.from_utf8_lossy(parts[1]) == "{\"records\":[\"$long\"],\"retired\":{\"x\":\"y\"},\"batches\":{\"b\":1}}"
+    let one = std.bytes.of_str("{\"records\":[\"$long\"],\"retired\":{}}")
+    assert app.small_first(one) == [one.clone()]
+    let many = "\"cd\""
+    for _ in 0..16 { many.push(",\"cd\"") }
+    let all = std.bytes.of_str("{\"records\":[$many],\"retired\":{}}")
+    assert app.small_first(all) == [all.clone()]
+    assert app.small_first(b"no json") == [std.bytes.of_str("no json")]
+}
