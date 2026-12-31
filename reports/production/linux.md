@@ -78,6 +78,10 @@ New on Linux: "Check for breached passwords" works, and with it Help from the we
 
 The released app asks one after the other, this one four at once, as the Mac's.
 
+## Day to day
+
+`checks/linux/daily.py`, new: one person, one device, the running app from the first login to the deleted vault: logins and their history, codes, cards, IDs, Wi-Fi, keys, search, sorting, retiring, notes, folders, CSV in and out, backups, decoy, locked Add and Edit, activity, renaming, deleting. @DAILY@ A code is held to RFC 6238 worked out beside it, a Wi-Fi network's QR is read from the screen by zbar, the CSV by Python's own reader. It has not been compared picture by picture with the released app.
+
 ## arm64
 
 Built on this x86-64 machine (`linux/pkg/arm64.sh`), on compiler `0dda65b32`: `.deb` 8,040,596 bytes, `.rpm` 8,035,869, a test build. The desktop's libraries are 161 packages of Ubuntu's, each held to its SHA-256 (`linux/pkg/arm64.debs`), from the archive's snapshot of 30 December; before, whatever the archive had on the day. The link is by the same lld as on x86-64; before, by the cross binutils' `ld`, which nothing had pinned. The renderer's library is wgpu-native's own v29.0.1.1 for aarch64 (SHA-256 `015fcdf1…`, `release/pins`).
@@ -156,4 +160,4 @@ Of the Linux workspace's tests picked by name, 120 of 122 pass. The two others f
 - The breach check and Help against the real servers.
 - Firefox and Flatpak browsers: the files are written and tested as files, no such browser has run.
 - Real polkit, logind, NetworkManager, portal, camera, graphics card, Fedora, a PC without AVX.
-- The features row by row: 26 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 13 of them whole.
+- The features row by row: 90 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 53 of them whole. Most of what is left needs a second device, a browser's page, an agent or a member.
