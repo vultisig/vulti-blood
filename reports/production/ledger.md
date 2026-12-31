@@ -164,7 +164,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - run Apple Watch: Run watch-apple.md entry W step 5: Rust watch app, Blood over it, back, in simulator. On a watch needs released id and team (owner:).
 - 🔴 Android: Update would switch AutoFill off; core/released.blood (released store) called by no build; x86-64 missing. Manifest still names .Fill/.Passkeys. Android session. (`reports/production/as-update.md` 77ff60df)
 - 🔴 Wear: Released watch ships armeabi-v7a; no pinned-compiler 32-bit build. 64-bit upgrade and back 16/16 on emulators. Targets/Wear session. owner: app id, key. (`reports/wear/release.md` c8e89e82)
-- 🔴 Windows: MSI now exists (upgrade code from env); the store take-over is missing. Windows session. (`reports/production/windows.md` a11b4943)
+- 🔴 Windows: Store take-over missing; not owed now: decision 77 puts upgrade in place last. (`reports/production/windows.md` a11b4943)
 - 🔴 Linux: Released store opens 43/43 only by code no build calls; package/folder names are constants (as-update.md). Linux session. (`reports/upgrade/report.md` 5772deb9)
 - device Safari ext.: Mac: released 26.9 app updated in place (REPLACES_RELEASED=yes), its Safari extension still on and filling. No run (`reports/ext/try-it.md` 66a24c88)
 - nobody Chrome ext., Edge ext., Firefox ext.: Store update of released 26.9 extension under its ids is planned, no check and no run. Extensions + upgrade sessions (`reports/production/as-update.md` 77ff60df)
@@ -177,7 +177,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - nobody Apple Watch: Freed blocks and stack 0 on Linux for the calls (move-0.0.27/watch.md). No check of the watch app memory, disk, logs: watch session to write.
 - 🔴 Android: Frozen/ended app keeps the clipboard; mend not in 4439, not landed. Picker-lock and dumps reds are mended. pkg/image secret callers.patch also unapplied. (`reports/production/TEST-NOW.md` cff098ac)
 - nobody Wear: Core memory search clean (arm64); no search of watch disk, logcat or dumps of the built app. Wear session (emulator).
-- 🔴 Windows: Not mended: pictures_win.blood still calls plain png_encode; blood/ui_secure/pictures/callers.patch unapplied though pin has the codecs. Windows/secure session. (`reports/review-2026-12-30/secure.md` 4d36532d)
+- 🔴 Windows: Picture wipe and card reader mended on vulti-wip/pictures-wiped 87d2585aa, not on main; its Windows run 53037458544 has no result. (`reports/review-2026-12-30/secure.md` 4d36532d)
 - 🔴 Linux: Unmended (3 of 8 new keys). Dump and keyring reds mended (no_dumps_linux.c, identity.py). callers.patch for pictures also unapplied. (`reports/production/TEST-NOW.md` 78f109a8)
 - nobody Safari ext.: No search of Safari extension storage, logs or socket traffic for secrets on current code; no check. Secure session
 - nobody Chrome ext., Edge ext., Firefox ext.: No search of extension storage, memory, clipboard or console against released 26.9; no check. Secure session
@@ -238,7 +238,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - run Apple Watch: Linux engine 645 checks, 36/36 broken caught. Run entry W step 3 (harness 10 times) and 4; drop/kill/bad radio on a watch has no script.
 - nobody Android: Shown: 61 scripts on the emulator, two-device walk. No full disk, killed mid-save or bad-network check of the Android shell. Android session.
 - nobody Wear: No fuzz, bad-network, full-disk or killed-mid-save run of the watch app; moves and two-emulator walks only. Wear session.
-- run Windows: Workflow (cases, scripts 520, installers, dead disk) last whole green on 4436: rerun on current build. No walks, fuzz, two-PC, bad-network or kill run on Windows.
+- run Windows: Windows session: workflow with walk (520/520 at 4436) and a kill running on 4440 (run 53036535968). Then fuzz, two PCs, bad network, kill mid-save.
 - run Linux: Slow gate green on 4436, not run on 4438; release/green still at 4424; walks, fuzz, 2-3 devices shown. No killed-mid-save check found (nobody). Rerun slow.sh on the candidate.
 - device Safari ext.: Mac: the site walk has no Safari driver; by hand including app quit (ext/mac.md step 12). No walk, fuzz or kill run in Safari (`reports/ext/try-it.md` 66a24c88)
 - nobody Chrome ext., Edge ext., Firefox ext.: Part: 174 sites, two vaults 12/12, code from 2nd device. No app killed/unreachable, bad network or full disk run for the extension; no JS fuzz. Fuzz/ext sessions (`reports/production/TEST-NOW.md` b56977fa)
