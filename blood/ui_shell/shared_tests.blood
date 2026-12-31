@@ -6,91 +6,113 @@ extern service Give {
     priv fn pipe(path: std.ffi.CStr, mode: u32) -> i32 = "mkfifo"
 }
 
-fn folder(body: |str, str| -> ()) needs { std.sys.Env, std.sys.Fs, std.sys.Clock } {
-    let made = try std.r#test.TempDir.with_prefix("shared")
-    let .Ok(dir) = move made else { assert false; return }
-    defer dir.close_quiet()
-    body("${dir.path()}/All", dir.path())
-}
+/// The shared folder, which is not there yet, and the folder it lies in.
+fn paths(dir: std.r#test.TempDir) -> (str, str) { ("${dir.path()}/All", dir.path().clone()) }
 fn mode(path: str) -> u64 needs { std.sys.Fs } { try { std.sys.Fs.stat(path)?.mode.to_u64() & 0o777 } catch { _ => 0 } }
 
 test "a file is written for all to read, in folders for all to write in, and comes back with its owner" {
-    provide { std.sys.Host, std.os.Libc, std.sys.FsSys, Accounts } { folder() { root, _ => provide { Folder.Live(root.clone()) } {
-        assert Folder.names("").is_empty() && Folder.read("people/1.json", 100).is_none() && Folder.owner("people/1.json", 100).is_none()
-        assert Folder.write("shares/502/x.blobs/b", b"four") && Folder.write("shares/502/x.bin", b"") && Folder.write("top", b"t")
-        for d in [root.clone(), "$root/shares", "$root/shares/502", "$root/shares/502/x.blobs"] { assert mode(d) == 0o777 }
-        assert mode("$root/shares/502/x.bin") == 0o644
-        assert Folder.names("shares/502") == ["x.bin", "x.blobs"] && Folder.names("") == ["shares", "top"] && Folder.names("shares/503").is_empty() && Folder.names("top").is_empty()
-        assert Folder.read("shares/502/x.blobs/b", 4) is .Some(o) && o.owner == Folder.me() && o.bytes == b"four".to_vec()
-        assert Folder.owner("shares/502/x.blobs/b", 4) == .Some(Folder.me()) && Folder.read("shares/502/x.bin", 0) is .Some(e) && e.bytes.is_empty()
-        // One byte too long; a folder.
-        assert Folder.read("shares/502/x.blobs/b", 3).is_none() && Folder.owner("shares/502/x.blobs/b", 3).is_none()
-        assert Folder.read("shares/502", 100).is_none() && Folder.owner("shares/502", 100_000).is_none()
-        // Over what is there, whole, and nothing is left beside it.
-        assert Folder.write("top", b"other") && Folder.read("top", 10) is .Some(n) && n.bytes == b"other".to_vec() && Folder.names("").len() == 2
-        assert !Folder.remove("shares/502") && !Folder.remove_folder("shares/502") && !Folder.remove_folder("top")
-        assert Folder.remove("shares/502/x.blobs/b") && !Folder.remove("shares/502/x.blobs/b") && Folder.remove_folder("shares/502/x.blobs") && Folder.names("shares/502") == ["x.bin"]
-    } } }
+    provide { std.sys.Host, std.os.Libc, std.sys.FsSys, Accounts } {
+        let dir = std.r#test.TempDir.with_prefix("shared")?
+        defer dir.close_quiet()
+        let (root, _) = paths(dir)
+        provide { Folder.Live(root.clone()) } {
+            assert Folder.names("").is_empty() && Folder.read("people/1.json", 100).is_none() && Folder.owner("people/1.json", 100).is_none()
+            assert Folder.write("shares/502/x.blobs/b", b"four") && Folder.write("shares/502/x.bin", b"") && Folder.write("top", b"t")
+            for d in [root.clone(), "$root/shares", "$root/shares/502", "$root/shares/502/x.blobs"] { assert mode(d) == 0o777 }
+            assert mode("$root/shares/502/x.bin") == 0o644
+            assert Folder.names("shares/502") == ["x.bin", "x.blobs"] && Folder.names("") == ["shares", "top"] && Folder.names("shares/503").is_empty() && Folder.names("top").is_empty()
+            assert Folder.read("shares/502/x.blobs/b", 4) is .Some(o) && o.owner == Folder.me() && o.bytes == b"four".to_vec()
+            assert Folder.owner("shares/502/x.blobs/b", 4) == .Some(Folder.me()) && Folder.read("shares/502/x.bin", 0) is .Some(e) && e.bytes.is_empty()
+            // One byte too long; a folder.
+            assert Folder.read("shares/502/x.blobs/b", 3).is_none() && Folder.owner("shares/502/x.blobs/b", 3).is_none()
+            assert Folder.read("shares/502", 100).is_none() && Folder.owner("shares/502", 100_000).is_none()
+            // Over what is there, whole, and nothing is left beside it.
+            assert Folder.write("top", b"other") && Folder.read("top", 10) is .Some(n) && n.bytes == b"other".to_vec() && Folder.names("").len() == 2
+            assert !Folder.remove("shares/502") && !Folder.remove_folder("shares/502") && !Folder.remove_folder("top")
+            assert Folder.remove("shares/502/x.blobs/b") && !Folder.remove("shares/502/x.blobs/b") && Folder.remove_folder("shares/502/x.blobs") && Folder.names("shares/502") == ["x.bin"]
+        }
+    }
 }
 
 test "nothing leads out of the folder by its name" {
-    provide { std.sys.Host, std.os.Libc, std.sys.FsSys, Accounts } { folder() { root, outside => provide { Folder.Live(root.clone()) } {
-        assert Folder.write("a", b"1")
-        std.sys.Fs.write("$outside/secret", b"2".to_vec()) ?? ()
-        for p in ["../secret", "people/../../secret", "/etc/hosts", "", ".", "..", "a/", "//a", "./a", "a\0b"] {
-            assert Folder.read(p, 1000).is_none() && Folder.owner(p, 1000).is_none() && !Folder.write(p, b"3") && !Folder.remove(p) && !Folder.remove_folder(p)
-            if !p.is_empty() { assert Folder.names(p).is_empty() }
+    provide { std.sys.Host, std.os.Libc, std.sys.FsSys, Accounts } {
+        let dir = std.r#test.TempDir.with_prefix("shared")?
+        defer dir.close_quiet()
+        let (root, outside) = paths(dir)
+        provide { Folder.Live(root.clone()) } {
+            assert Folder.write("a", b"1")
+            std.sys.Fs.write("$outside/secret", b"2".to_vec()) ?? ()
+            for p in ["../secret", "people/../../secret", "/etc/hosts", "", ".", "..", "a/", "//a", "./a", "a\0b"] {
+                assert Folder.read(p, 1000).is_none() && Folder.owner(p, 1000).is_none() && !Folder.write(p, b"3") && !Folder.remove(p) && !Folder.remove_folder(p)
+                if !p.is_empty() { assert Folder.names(p).is_empty() }
+            }
+            assert (std.sys.Fs.read("$outside/secret") ?? []) == b"2".to_vec()
         }
-        assert (std.sys.Fs.read("$outside/secret") ?? []) == b"2".to_vec()
-    } } }
+    }
 }
 
 test "a link in the way is no file and no folder, and what it points to stays" {
-    provide { std.sys.Host, std.os.Libc, std.sys.FsSys, Accounts } { folder() { root, outside => provide { Folder.Live(root.clone()) } {
-        assert Folder.write("people/1", b"1")
-        std.sys.Fs.make_dir_all("$outside/mine") ?? ()
-        std.sys.Fs.write("$outside/mine/deed", b"2".to_vec()) ?? ()
-        std.sys.Fs.symlink("$outside/mine/deed", "$root/people/file") ?? ()
-        std.sys.Fs.symlink("$outside/mine", "$root/people/dir") ?? ()
-        std.sys.Fs.symlink("$outside/none", "$root/people/dead") ?? ()
-        assert Folder.names("people") == ["1", "dead", "dir", "file"]
-        assert Folder.read("people/file", 100).is_none() && Folder.owner("people/file", 100).is_none()
-        for p in ["people/dir/deed", "people/dead/deed"] { assert Folder.read(p, 100).is_none() && Folder.owner(p, 100).is_none() && !Folder.write(p, b"3") && !Folder.remove(p) }
-        assert Folder.names("people/dir").is_empty() && !Folder.write("people/dir/new", b"3") && !Folder.remove_folder("people/dir")
-        // In a link's place: the link goes, not what it points to.
-        assert Folder.write("people/file", b"3") && Folder.read("people/file", 100) is .Some(o) && o.bytes == b"3".to_vec()
-        assert Folder.remove("people/dir") && Folder.remove("people/dead")
-        assert (std.sys.Fs.read("$outside/mine/deed") ?? []) == b"2".to_vec() && !(std.sys.Fs.exists("$outside/none") ?? true)
-    } }
-    folder() { root, outside =>
+    provide { std.sys.Host, std.os.Libc, std.sys.FsSys, Accounts } {
+        let dir = std.r#test.TempDir.with_prefix("shared")?
+        defer dir.close_quiet()
+        let (root, outside) = paths(dir)
+        provide { Folder.Live(root.clone()) } {
+            assert Folder.write("people/1", b"1")
+            std.sys.Fs.make_dir_all("$outside/mine") ?? ()
+            std.sys.Fs.write("$outside/mine/deed", b"2".to_vec()) ?? ()
+            std.sys.Fs.symlink("$outside/mine/deed", "$root/people/file") ?? ()
+            std.sys.Fs.symlink("$outside/mine", "$root/people/dir") ?? ()
+            std.sys.Fs.symlink("$outside/none", "$root/people/dead") ?? ()
+            assert Folder.names("people") == ["1", "dead", "dir", "file"]
+            assert Folder.read("people/file", 100).is_none() && Folder.owner("people/file", 100).is_none()
+            for p in ["people/dir/deed", "people/dead/deed"] { assert Folder.read(p, 100).is_none() && Folder.owner(p, 100).is_none() && !Folder.write(p, b"3") && !Folder.remove(p) }
+            assert Folder.names("people/dir").is_empty() && !Folder.write("people/dir/new", b"3") && !Folder.remove_folder("people/dir")
+            // In a link's place: the link goes, not what it points to.
+            assert Folder.write("people/file", b"3") && Folder.read("people/file", 100) is .Some(o) && o.bytes == b"3".to_vec()
+            assert Folder.remove("people/dir") && Folder.remove("people/dead")
+            assert (std.sys.Fs.read("$outside/mine/deed") ?? []) == b"2".to_vec() && !(std.sys.Fs.exists("$outside/none") ?? true)
+        }
         // The shared folder itself a link.
+        let other = std.r#test.TempDir.with_prefix("shared")?
+        defer other.close_quiet()
+        let (root, outside) = paths(other)
         std.sys.Fs.make_dir_all("$outside/mine") ?? ()
         std.sys.Fs.write("$outside/mine/deed", b"2".to_vec()) ?? ()
         std.sys.Fs.symlink("$outside/mine", root) ?? ()
         provide { Folder.Live(root.clone()) } { assert Folder.names("").is_empty() && Folder.read("deed", 100).is_none() && !Folder.write("new", b"3") && !Folder.remove("deed") }
-    } }
+    }
 }
 
 test "a pipe that somebody laid there is no file, and nobody waits on it" {
-    provide { std.sys.Host, std.os.Libc, std.sys.FsSys, Accounts, Give } { folder() { root, _ => provide { Folder.Live(root.clone()) } {
-        assert Folder.write("a", b"1")
-        provide { std.mem.Arena } { assert (try { Give.pipe(std.ffi.CStr.from_str("$root/p")?, 0o666) } catch { std.Malformed { .. } => -1 }) == 0 }
-        assert Folder.read("p", 100).is_none() && Folder.owner("p", 100).is_none()
-    } } }
+    provide { std.sys.Host, std.os.Libc, std.sys.FsSys, Accounts, Give } {
+        let dir = std.r#test.TempDir.with_prefix("shared")?
+        defer dir.close_quiet()
+        let (root, _) = paths(dir)
+        provide { Folder.Live(root.clone()) } {
+            assert Folder.write("a", b"1")
+            provide { std.mem.Arena } { assert (try { Give.pipe(std.ffi.CStr.from_str("$root/p")?, 0o666) } catch { std.Malformed { .. } => -1 }) == 0 }
+            assert Folder.read("p", 100).is_none() && Folder.owner("p", 100).is_none()
+        }
+    }
 }
 
 test "another account's file has that account for its owner" {
-    provide { std.sys.Host, std.os.Libc, std.sys.FsSys, Accounts, Give } { folder() { root, _ => provide { Folder.Live(root.clone()) } {
-        assert Folder.write("a", b"1")
-        // Only root can give a file away; elsewhere the files of this system stand in below.
-        if Folder.me() == 0 {
-            provide { std.mem.Arena } { assert (try { Give.chown(std.ffi.CStr.from_str("$root/a")?, 54321, 54321) } catch { std.Malformed { .. } => -1 }) == 0 }
-            assert Folder.read("a", 10) is .Some(o) && o.owner == 54321 && Folder.owner("a", 10) == .Some(54321)
-            // Replaced, it is this account's.
-            assert Folder.write("a", b"2") && Folder.owner("a", 10) == .Some(0)
+    provide { std.sys.Host, std.os.Libc, std.sys.FsSys, Accounts, Give } {
+        let dir = std.r#test.TempDir.with_prefix("shared")?
+        defer dir.close_quiet()
+        let (root, _) = paths(dir)
+        provide { Folder.Live(root.clone()) } {
+            assert Folder.write("a", b"1")
+            // Only root can give a file away; elsewhere the files of this system stand in below.
+            if Folder.me() == 0 {
+                provide { std.mem.Arena } { assert (try { Give.chown(std.ffi.CStr.from_str("$root/a")?, 54321, 54321) } catch { std.Malformed { .. } => -1 }) == 0 }
+                assert Folder.read("a", 10) is .Some(o) && o.owner == 54321 && Folder.owner("a", 10) == .Some(54321)
+                // Replaced, it is this account's.
+                assert Folder.write("a", b"2") && Folder.owner("a", 10) == .Some(0)
+            }
         }
-    } }
-    provide { Folder.Live("/etc") } { assert Folder.read("passwd", 1000000) is .Some(o) && o.owner == 0 && Folder.owner("passwd", 1000000) == .Some(0) } }
+        provide { Folder.Live("/etc") } { assert Folder.read("passwd", 1000000) is .Some(o) && o.owner == 0 && Folder.owner("passwd", 1000000) == .Some(0) }
+    }
 }
 
 test "the names of accounts: the system's, the part before a comma, or the short one" {
@@ -100,7 +122,10 @@ test "the names of accounts: the system's, the part before a comma, or the short
 }
 
 test "two accounts that are played own what each wrote" {
-    provide { std.sys.Host, std.os.Libc, std.sys.FsSys } { folder() { root, _ =>
+    provide { std.sys.Host, std.os.Libc, std.sys.FsSys } {
+        let dir = std.r#test.TempDir.with_prefix("shared")?
+        defer dir.close_quiet()
+        let (root, _) = paths(dir)
         let mac = std.sync.Shared.new_mutex<Played>(Played.new([(501, "Ada"), (502, "Bob")]))
         provide { Folder.As(root.clone(), 501, mac) } { assert Folder.write("people/501.json", b"a") && Folder.me() == 501 && Folder.name_of(502) == .Some("Bob") && Folder.name_of(503).is_none() }
         provide { Folder.As(root.clone(), 502, mac) } {
@@ -108,5 +133,5 @@ test "two accounts that are played own what each wrote" {
             assert Folder.write("people/501.json", b"b") && Folder.owner("people/501.json", 10) == .Some(502)
         }
         std.sync.Shared.release_mutex<Played>(move mac)
-    } }
+    }
 }
