@@ -8,7 +8,7 @@ Built from the train's tree `vulti-wip/app-0.0.27-d` **071fb4fd0** (Blood 0.0.27
 toolkit 7877893d). Rebuilt from main's landing commit at about 08:00 UTC on 31 December; the rows are replaced then.
 A row says **awaited** where its session has not sent its package yet: that is not a package, do not go looking.
 
-Status at 31 December 05:50 UTC: first version. Extensions built; the others awaited from their sessions.
+Status at 31 December 05:55 UTC: extensions built, the wasm page's row filled; the others awaited from their sessions.
 
 ## The packages
 
@@ -19,7 +19,7 @@ Status at 31 December 05:50 UTC: first version. Extensions built; the others awa
 | Linux AppImage | awaited: whether there is one | | | |
 | Windows EXE, MSI, x64 and arm64 | awaited (Windows session: workflow artifacts) | | | |
 | Android APK, arm64 | awaited (Android session) | | | |
-| The wasm app | awaited (wasm session: the public page) | | | |
+| The wasm app | <https://vultisig.github.io/vulti-blood/app.html> (the full app); <https://vultisig.github.io/vulti-blood/> (laptop, phones and a watch in one page, made-up data, keeps nothing) | a folder is served, no archive: `demo.wasm` `066a9149a4bd6b9864476ec247c3274138dfef1a87ba10984e2d2798fe731c12`, 9,669,081 bytes | branch `gh-pages` a797baf29, from commit 86a94973f (compiler 565f42c7, toolkit 7877893d). **Older than the train**: 130 files of app and core changed since | deployed, by GitHub's word; **nobody here has opened the address**; the same files were walked on a local server. Renewed from main once the train has landed (the wasm session) |
 | Wear OS | awaited (Wear session) | | | |
 | Browser extensions | not downloadable: built by the commands in "Extensions" below, on any machine with git and python3 | on the release session's Linux: chrome = edge `45a93118f4877a3a0aa3b1508ab843437511a795e4a27a96041c7e4003b33e8a`, firefox `3b2b162ea3e26ae2c5fb6dd07bb05067b026e56d77d75c3ac7b624d022a761f0`, try `4902a05c60d2a68c2bad6559d6eff987aef68b740d8c1a08c4fabf40b2942b04` (a Mac's zlib may pack to other bytes; the files inside are the same) | 071fb4fd0 | built, check 0 of 52; loaded in no browser from this commit |
 | Mac | built by the Mac agent: "Mac" below | | | commands awaited (shell session) |
@@ -40,7 +40,31 @@ the Pixel is refused by Android as an update; it installs only after that app is
 go with it**. A package named `org.vulti.blood.try` installs beside it and touches nothing of it.
 
 ### The wasm app
-Awaited.
+(the wasm session)
+
+Open it:
+1. Chrome, Edge or another Chromium on a computer (walked: Chromium 159, headless, on Linux). Firefox 162: only the
+   tests of a host of our own were run on this build. Safari and phones: never tried.
+2. `app.html`, one tab only; about 10 MB the first time.
+3. Test vaults only, no real passwords. The vault stays in that browser; clearing its data deletes it.
+
+Try first:
+1. Add vault, "This computer and a picture key", a name twice, Create vault.
+2. Choose a picture; half a minute or more; save it twice; Next; give one copy back.
+3. Save a backup… (it cannot be skipped), then Not now.
+4. + Login: site, username, password. A 2FA setup key to try: `JBSWY3DPEHPK3PXP`.
+5. + a note, a card, a file. Search.
+6. Lock; Unlock with the picture and the vault's name.
+7. Reload the page: the vault is there, locked; open it again.
+8. Settings, Backup and export: save one more. Then "Delete everything" below the app, Scan, the picture, the backup:
+   all is back.
+9. "Show a phone" gives a phone in the page; a vault "This computer, a phone": hold the phone up to the laptop's code.
+
+Known not to work: linking with real devices (greyed out); installing, and opening without a network; AutoFill, the
+browser extension, the ssh agent, AI agents, the menu bar, Quick Look, the camera (a picture of a code instead). The
+fingerprint check always says yes. The app cannot see where a download went, so it counts two saves, not two places.
+Files over 64 MB. Dropping files: tried in Chromium only. Other project pages under vultisig.github.io share its
+storage.
 
 ### Wear OS
 Awaited.
