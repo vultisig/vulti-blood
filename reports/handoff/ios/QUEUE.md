@@ -397,6 +397,11 @@ installed.txt), nothing uploaded or notarized. The released app `org.vulti.app` 
 the iPhone from f90621f26 (`vulti-wip/ios-27b`) and the watch scripts from 26080f66c, as TEST-NOW.md says, until
 an entry here names the third landing, which has both.
 
+**45. BUILD THIS: main is 140106db0 (2026-12-31 06:19 UTC), the third landing.** It has the iPhone for a real
+phone (both workspaces type-check on Blood 0.0.27) and the watch scripts as mended after your first run. Build
+iPhone and watch from it, by `reports/production/TEST-NOW.md`; f90621f26 and 26080f66c are no longer needed.
+Not linked and not on a phone by anybody but you; fast gate only.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

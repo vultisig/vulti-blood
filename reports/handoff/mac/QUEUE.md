@@ -1393,6 +1393,9 @@ the Mac's build scripts with Safari and AutoFill, a share taken by its scanned c
 Mac app and the extensions from this commit, by `reports/production/TEST-NOW.md`. The Mac type-checks here; it was
 not linked or run by anybody but you.
 
+**147. main is 140106db0 (third landing): the same program as 75a4fb6ef for the Mac** (nothing under `blood/`
+differs); either will do. It adds the iPhone for a real phone and the mended watch scripts.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
