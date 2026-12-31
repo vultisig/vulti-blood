@@ -41,6 +41,7 @@ bash "$root/checks/windows/activation.sh" || { echo "push: checks/windows/activa
 # Every text is in all ten languages. VULTI_SRC: the clone of the released app, beside Blood's.
 vulti=${VULTI_SRC:-$(dirname "$BLOOD_SRC")/vulti}
 [ -d "$vulti/i18n" ] || { echo "push: no clone of the released app at $vulti (VULTI_SRC): its words can't be compared" >&2; exit 2; }
+python3 "$here/help-check.py" "$vulti" || { echo "push: the Help is out of step with the site's" >&2; exit 1; }
 python3 "$here/words.py" "$vulti" || { echo "push: a text that is not in every language" >&2; exit 1; }
 # The pins of the proofs are of this tree, and each proof's stager still finds in it what it was made of (ten seconds, no prover; `--inputs` names what it
 # wants of the machine). After a change of a pinned source: pin-inputs.py --since <before>; a stager that stops is for whoever keeps the proofs.

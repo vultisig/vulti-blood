@@ -90,7 +90,7 @@ test "the Inbox of a locked home: what waits, newest first, with no password; on
             w.settle()
             let t = seen(mut w)
             assert has(t, "AXHeading Inbox") && has(t, "AXHeading Recent Activity") && has(t, "AXHeading Pending Items") && has(t, "AXHeading Connection")
-            assert has(t, "AXStaticText Nothing pending.") && has(t, "AXStaticText No recent activity on your other devices.") && has(t, "AXStaticText Not connected.") && has(t, "AXStaticText Open Vulti on both devices.")
+            assert has(t, "AXStaticText Nothing pending.") && has(t, "AXStaticText No recent activity on your other devices.") && has(t, "AXStaticText Not connected.") && !t.contains("Open Vulti on")
             assert !t.contains("AXButton Unlock") && fits(mut w) && w.press("Done") == "" && w.s.sheet == .None && w.s.sharing.inbox.is_none()
 
             let _ = put(b.files, "elm.example", 10)?
@@ -212,7 +212,7 @@ test "the reminder: asked once, from the oldest save of this device's own, off b
             let _ = app.device.Disk.write("$BOX/$held.meta", std.bytes.of_str("{\"carried\":true}"))
             w.s.todo.push(.Sharing { work: .Unsynced })
             w.settle()
-            let words = "2 passwords saved on this Mac haven't synced yet. Open Vulti near your other devices to sync them."
+            let words = "2 passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them."
             assert set(bells).is_empty() && asked(bells) == 0 && !w.s.sharing.remind
             w.send(.Sharing { msg: .Remind { on: true } })
             w.settle()

@@ -88,7 +88,7 @@ fn on_road(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, 
     defer held.wipe()
     let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
     app.by_proxy(mut o)
-    app.with_iroh(mut o, held, app.host.Host.now(.Flag { key: app.system.IROH_OFF }).yes())
+    app.with_iroh(mut o, held)
     match move (try open_road(move o)) {
         .Ok(way) => {
             let r = move way

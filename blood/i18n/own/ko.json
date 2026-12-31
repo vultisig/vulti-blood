@@ -177,5 +177,14 @@
   "the picture no longer opens this vault's backups: make a new key": "이미지로 이 보관함의 백업을 더 이상 열 수 없습니다. 새 키를 만드세요",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0}이(가) 더 이상 다운로드에 없어 {1}에서 Vulti가 중지되었습니다. 다시 넣은 다음 그 페이지에서 Vulti를 새로고침하세요.",
   "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0}이(가) 더 이상 다운로드에 없습니다. 여기서 브라우저를 선택하면 다시 넣을 수 있습니다.",
+  "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "other": "이 Mac에 저장한 암호 {0}개가 아직 동기화되지 않았습니다. 동기화하려면 다른 기기에서 Vulti를 여세요."
+  },
+  "{0} passwords saved on this computer haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "other": "이 컴퓨터에 저장한 암호 {0}개가 아직 동기화되지 않았습니다. 동기화하려면 다른 기기에서 Vulti를 여세요."
+  },
+  "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "other": "이 휴대전화에 저장한 암호 {0}개가 아직 동기화되지 않았습니다. 동기화하려면 다른 기기에서 Vulti를 여세요."
+  },
   "{0}'s saves waiting for review ({1})": "{0}의 저장, 검토 대기 중({1})"
 }

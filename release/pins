@@ -19,7 +19,8 @@ BLOOD_SEED_SHA256=cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e2887
 # the compiler that comes out, Linux x86-64 (the same bytes wherever it is built)
 # the compiler that comes out, Linux x86-64 (the same bytes wherever it is built): 51,366,240 bytes, `blood 0.0.27 (#a0f86f39 …)`
 BLOOD_COMPILER_SHA256=f77f9ca7f8b27d60757b2b9268a34e229b819e658cc873dbdb2f5792b49b712b
-# the vintage of its std, as `blood --version` says it: the same on every system, so a Mac's compiler is known by this and the version (scripts/compiler.sh)
+# the vintage of its store, as `blood --version` says it, the same on every system. It does NOT tell the pin from its neighbours: upstream's own 0.0.27 (the seed) and the
+# fork's heads before the pin say the same version and vintage. Off Linux scripts/compiler.sh therefore looks at the std store too (BLOOD_STD_SOURCES below).
 BLOOD_VINTAGE=b6a0044a
 # THE std is the pinned compiler's own: built by it from its own tree (the commit above), on every platform and in every gate (the coordinating
 # session, 2026-12-31). The toolkit's commit supplies the toolkit alone: its tree has an OLDER std in 14 files (a library's waiting thread wakes

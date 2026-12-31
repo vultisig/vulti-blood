@@ -177,5 +177,17 @@
   "the picture no longer opens this vault's backups: make a new key": "Votre image n’ouvre plus les sauvegardes de ce coffre : créez une nouvelle clé",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0} n’est plus dans Téléchargements : Vulti ne fonctionne plus dans {1}. Remettez-le, puis rechargez Vulti sur cette page.",
   "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} n’est plus dans Téléchargements. Choisissez votre navigateur ici pour le remettre.",
+  "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} mot de passe enregistré sur ce Mac n’est pas encore synchronisé. Ouvrez Vulti sur vos autres appareils pour le synchroniser.",
+    "other": "{0} mots de passe enregistrés sur ce Mac ne sont pas encore synchronisés. Ouvrez Vulti sur vos autres appareils pour les synchroniser."
+  },
+  "{0} passwords saved on this computer haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} mot de passe enregistré sur cet ordinateur n’est pas encore synchronisé. Ouvrez Vulti sur vos autres appareils pour le synchroniser.",
+    "other": "{0} mots de passe enregistrés sur cet ordinateur ne sont pas encore synchronisés. Ouvrez Vulti sur vos autres appareils pour les synchroniser."
+  },
+  "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} mot de passe enregistré sur ce téléphone n’est pas encore synchronisé. Ouvrez Vulti sur vos autres appareils pour le synchroniser.",
+    "other": "{0} mots de passe enregistrés sur ce téléphone ne sont pas encore synchronisés. Ouvrez Vulti sur vos autres appareils pour les synchroniser."
+  },
   "{0}'s saves waiting for review ({1})": "Enregistré par {0}, en attente de vérification ({1})"
 }

@@ -172,6 +172,10 @@ typedef NS_OPTIONS(NSUInteger, UIInterfaceOrientationMask) { UIInterfaceOrientat
 @interface UITraitCollection : NSObject @property(readonly) CGFloat displayScale; @property(readonly) UIUserInterfaceStyle userInterfaceStyle; @end
 @protocol UITraitEnvironment <NSObject> @property(nonatomic, readonly) UITraitCollection *traitCollection; @end
 @interface UITraitUserInterfaceStyle : NSObject @end
+@interface UITraitPreferredContentSizeCategory : NSObject @end
+typedef NSString *UIFontTextStyle; extern UIFontTextStyle const UIFontTextStyleBody;
+@interface UIFont : NSObject + (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)s compatibleWithTraitCollection:(UITraitCollection *)t; @property(readonly) CGFloat pointSize; @end
+@interface UIView (Traits) - (id)registerForTraitChanges:(NSArray<Class> *)t withHandler:(void (^)(__kindof UIView *e, UITraitCollection *was))h; @end
 @interface UIViewController : UIResponder <UITraitEnvironment>
 @property(readonly) UIViewController *presentedViewController;
 @property(strong) UIView *view; - (void)viewDidLoad; - (void)loadView; @property(readonly) UITraitCollection *traitCollection; @property(readonly) UIInterfaceOrientationMask supportedInterfaceOrientations;
