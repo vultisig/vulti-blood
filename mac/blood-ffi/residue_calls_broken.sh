@@ -4,7 +4,8 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); t=${1:-$here/../../target/mac-calls-broken}; mkdir -p "$t"; bad=0 n=0
 # `left`: the call has a copy on its stack, whatever the compiler makes of the rest: its own may lie in a freed block alone, where its text, no secret, may be.
-left='s/^\(fn NAME_(\([a-z_]*\): \[u8\], mut out: \[u8\]) -> i32 {\) \(.*\) }$/\1 let left: [u8; 64] = [0; 64]; let _ = std.slice.copy_bytes(mut left, \2[..std.num.min(\2.len(), 64)]); let at: u64 = 7; let _ = left[at.black_box() % 64].black_box(); \3 }/'
+# The copy is at the low end of a large array: near the call's top the search writes over it before it looks.
+left='s/^\(fn NAME_(\([a-z_]*\): \[u8\], mut out: \[u8\]) -> i32 {\) \(.*\) }$/\1 let left: [u8; 16384] = [0; 16384]; let _ = std.slice.copy_bytes(mut left, \2[..std.num.min(\2.len(), 64)]); let at: u64 = 7; let _ = left[at.black_box() % 16384].black_box(); \3 }/'
 while read -r fn file edit; do
     n=$((n + 1))
     [ "$edit" != left ] || edit="/^pub fn vb_mac_$fn(/,/^}/s/^    defer [a-z.]*cover_[a-z]*()\$//;$(printf '%s' "$left" | sed "s/NAME/$fn/")"
