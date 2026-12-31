@@ -1,6 +1,6 @@
 # Whose work is in each app, and the iPhone's privacy manifest
 
-2026-12-31, on main `73545c3d3`, branch `vulti-wip/apple-notices`. Linux only: **no Mac, iPhone or watch has built or shown any of it.** Nothing was uploaded or sent to a store.
+2026-12-31, on main `73545c3d3`, branch `vulti-wip/linked-notices`. Linux only: **no Mac, iPhone or watch has built or shown any of it.** Nothing was uploaded or sent to a store.
 
 ## One list, held to the programs
 
