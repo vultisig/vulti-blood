@@ -48,7 +48,7 @@ done
 # Every library and plugin that Gradle takes, by SHA-256: one that is not in the list, or is another, stops the build.
 cp "$here/verification-metadata.xml" "$w/app/android/gradle/"
 # The notices the app carries, in its assets.
-for f in LICENSE NOTICE THIRD-PARTY-NOTICES.md; do if [ -f "$root/$f" ]; then cp "$root/$f" "$w/notices/"; else echo "release: NOT FOR PEOPLE: $f is not in this repository, so the app does not carry it" >&2; people=no; fi; done
+python3 "$root/checks/notices/parts.py" put wear "$w/notices" || { echo "release: NOT FOR PEOPLE: the app does not carry its notices" >&2; people=no; }
 # The Blood apps' red for the released app's gold: the launcher icon and the screen (red.py). checks/brand.sh looks at the icon as it is staged.
 python3 "$here/red.py" put "$root" "$w/app" "$w/red" || no "the red"
 [ ! -f "$root/checks/brand.sh" ] || sh "$root/checks/brand.sh" "$w"/red/drawable/*.xml >&2 || no "the icon is not the red one"

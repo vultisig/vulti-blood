@@ -98,6 +98,7 @@ case ${VB_FOR:-$(uname -s)} in
     macos|Darwin) python3 "$here/components.py" --for mac "$to/app/core/components.blood" ;;
     ios) python3 "$here/components.py" --for ios "$to/app/core/components.blood" ;;
     web) python3 "$here/components.py" --for wasm "$to/app/core/components.blood" ;;
+    android|linux|windows) python3 "$here/components.py" --for "$VB_FOR" "$to/app/core/components.blood" >&2 ;;
 esac
 # What only a Mac can link, in the place of its stand-in. VB_FOR=macos on another system: to compile it alone.
 case ${VB_FOR:-$(uname -s)} in macos|Darwin) cp "$here"/on_mac/*.blood "$to/app/core/" ;; esac
