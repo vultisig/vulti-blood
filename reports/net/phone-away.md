@@ -60,6 +60,14 @@ A line has the time, the battery, and one of: `left`, `back` (iPhone), `looked 3
 
 **It lands** at 1 % of the battery a day or less, the difference between the two days of the same phone.
 
+### Before C is ever switched on for people
+
+From the secure session's reading, which found nothing against C as it is, built and off:
+
+- **For the owner:** a look each quarter of an hour tells the relay when the phone is awake and on which network it is. That belongs to the decision, beside the battery.
+- iPhone: a look must also end when the phone is locked in the middle of it (`protectedDataWillBecomeUnavailable`). Today that is asked only as it begins.
+- What a look brings changes files beside the vault while nobody uses the phone. The comparison of the kept files, that no one can tell the two vaults apart by them, is still to be made for that.
+
 ### What the stores are told, if C lands
 
 - **Apple:** the background mode `fetch` and one task name in Info.plist; `reports/production/store-rules.md` says "no background modes" and changes. Nothing new for the privacy answers: no data is collected.
