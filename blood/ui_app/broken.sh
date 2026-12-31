@@ -63,8 +63,8 @@ idle: the tick counts as somebody~app/state.blood~s/msg is .Tick || //~the idle 
 a full disk holds the vault open~app/jobs.blood~s/try { o.stored.save()? } catch { _ => lost = unsaved }/o.stored.save()?/~a disk that refuses: the vault locks
 closing the window leaves it open~app/state.blood~s/if s.open.there() { s.todo.push(.Lock) }$//~the window closes
 closing the window ends the agent~app/state.blood~s/if !app.system.stays(s) { c.forget_copied(); c.quit() }/c.forget_copied(); c.quit()/~the window closes
-the Mac sleeps before it is locked~app/work.blood~s/s.lock(); s.all_gone(); s.heeding = true; return }/s.todo.push(.Lock); s.heeding = true; return }/~the Mac sleeps
-the Mac sleeps while a job has the keys~app/work.blood~s/s.lock(); s.all_gone(); s.heeding = true; return }/s.lock(); s.heeding = true; return }/~the Mac sleeps
+the Mac sleeps before it is locked~app/work.blood~s/^                s\.lock()$/                s.todo.push(.Lock)/;s/^                s\.all_gone()$//~the Mac sleeps
+the Mac sleeps while a job has the keys~app/work.blood~s/^                s\.all_gone()$//~the Mac sleeps
 a job that is done rings nobody~app/jobs.blood~s/^        ui_shell.bell.ring(bell)$//~two threads take every job
 one question left takes them all~app/jobs.blood~s/s.asks.retain { a => a.n != n }/s.asks = []/~what the system is asked
 one question left is not told~app/jobs.blood~/^pub fn App.unask/,/^}/s/s.left_asks.push(a.ticket)/()/~what the system is asked
@@ -412,7 +412,7 @@ times: what is written beside the slots moves their time~app/core/device.blood~s
 times: an unlock shows which slot it was~app/core/places.blood~s/^    app.device.Disk.one_time(all)$//~after any unlock
 times: Get's store tells that the vault was opened~app/jobs.blood~s/^            app.places.even()$//~after any unlock
 lock: what the screen said stays~app/state.blood~s/c.forget_drawn() }/() }/~the lock screen's frame
-sleep: the Mac sleeps before the lock screen is shown~app/work.blood~s/s.all_gone(); s.heeding = true; return }/s.all_gone() }/~the Mac sleeps
+sleep: the Mac sleeps before the lock screen is shown~app/work.blood~/^            s\.heeding = true$/,/^            return$/d~the Mac sleeps
 at rest: the locked device's activity is never read~app/work.blood~s/ || app.system.box_waits(s) || / || /~a window at rest after an unlock
 accounts: a file of anybody counts~app/core/accounts.blood~s/if owner == from { return .Some(move bytes) }/if from != 0 { return .Some(move bytes) }/~a card of an account
 accounts: a card of another account's number is listed~app/core/accounts.blood~s/ || m.num("uid")? != id.to_u64()//~a card of an account
