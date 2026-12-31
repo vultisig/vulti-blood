@@ -1091,3 +1091,14 @@ Asked whether the field "held_from" (the sender's name, beside a member's save t
   changes with it.
 - Shown before the answer: 26.6 to 26.9 opened and wrote such a vault in six mixed runs; nothing became unreadable, and an
   older version that writes the slot loses the name alone.
+
+## 94. The link is measured and improved on rented machines (2026-12-31)
+
+The owner gave a DigitalOcean token for a test between two devices, and then: "with digital ocean I need you to hillclimb tailcat-blood
+and iroh-blood for latency, speed, bandwidth, reliability in all cases. We need to match or beat the original rust/go clients. Report
+back to me with findings".
+
+- At most three small machines at a time, tagged `vulti-link-test`, 10 dollars in all. The coordinator alone uses the token, and deletes
+  only machines it made, by their number. The account's other machines are not touched, nor are their regions used.
+- Test keys and test vaults only; loads go between our own machines and relays, not over public relays.
+- Tailcat against Go's client, iroh against the released Rust. No change of cryptography, format or wire message comes of it.
