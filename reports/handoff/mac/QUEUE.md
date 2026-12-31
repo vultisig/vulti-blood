@@ -1375,6 +1375,12 @@ Wanted on team 243DQ8379V, development only: `org.vulti.blood.try` and `org.vult
 App Groups, Keychain Sharing). Register nothing until an entry here says the owner has allowed it. Brave/Chrome
 needs none of this: do that row of TEST-NOW.md now.
 
+**144. Replacing `org.vulti.blood`: entries 122 and 123 are lifted ONLY when the owner has said that the vaults in the
+installed build 26.45 (4420) are test vaults.** That word is asked for and not yet given. Until an entry here says
+it is given: build everything, install only what installs beside it (the trial builds), and do not install over
+or remove `org.vulti.blood` on any device. When it is given, decision 82's conditions hold: test vaults only,
+version above the one replaced, what was installed written into RESULTS first, nothing uploaded or notarized.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
