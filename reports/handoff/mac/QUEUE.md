@@ -1369,6 +1369,12 @@ as the page says). The other rows fill in during the morning of 31 December (UTC
 with the landing near 08:00 UTC. This replaces the waiting entries that ask for a build; the ones that ask for a
 fact (installed-names.md) still stand.
 
+**143. STOP entry 132 (Safari) until the owner has allowed two development profiles.** Entry 132 said Safari needs
+no profile: the extension needs none, but the app does, or there is no shared folder and Safari finds no app.
+Wanted on team 243DQ8379V, development only: `org.vulti.blood.try` and `org.vulti.blood.try.autofill` (AutoFill,
+App Groups, Keychain Sharing). Register nothing until an entry here says the owner has allowed it. Brave/Chrome
+needs none of this: do that row of TEST-NOW.md now.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
