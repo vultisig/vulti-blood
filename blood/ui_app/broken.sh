@@ -75,8 +75,8 @@ an open door keeps the window busy~app/screens/d_work.blood~s/ \&\& !s.belled//~
 layout: Get is as wide as a page's button~app/screens/look.blood~s/.Get => (std.num.max(96.0, words + 52.0), 60.0)/.Get => (WIDE, 60.0)/~every screen fits
 layout: the home screen does not scroll~app/screens/way_in.blood~/^    \/\/ As high as the window/,/min_h: high, gap: 20/s/v.scroll("page"/v.col("page"/~every screen fits
 in the decoy, Delete vault leaves the others~app/work.blood~s/^            let all = s.open.stored.decoy$/            let all = false/~Delete vault in the decoy: every
-in the decoy, what waits for the vault stays~app/core/stored.blood~s/^    for n in app.device.Disk.names(app.inbox.FOLDER) .*$//~Delete vault in the decoy: every
-in the decoy, the files stay~app/core/stored.blood~s/^    for n in app.device.Disk.names("blobs") .*$//~Delete vault in the decoy: every
+in the decoy, what waits for the vault stays~app/core/stored.blood~s/^    for n in waiting .*$//~Delete vault in the decoy: every
+in the decoy, the files stay~app/core/stored.blood~s/^    for n in blobs .*$//~Delete vault in the decoy: every
 in the decoy, a deletion that failed is said to be done~app/core/stored.blood~s/^    if still { fail unwritten() }$//~Delete vault in the decoy that the disk
 Delete vault takes the other vaults too~app/work.blood~s/^            let all = s.open.stored.decoy$/            let all = true/~Delete vault: that vault goes
 a deleted vault leaves one slot more~app/core/stored.blood~s/\.Some(there) => if there { let _ = try filler() }/.Some(_) => { let _ = try filler() }/~Delete vault: that vault goes
@@ -527,6 +527,19 @@ unread file: another home's SSH keys are written over~app/core/ssh.blood~s/^    
 unread file: the SSH keys' names are said to be gone~app/core/ssh.blood~s/app\.device\.Disk\.checked_read(ROOT) is \.Some(\.None)/app.device.Disk.read(ROOT).is_none()/~Get's store, the codes
 unread file: the devices asked about are written over~app/core/devices.blood~s/if app\.stored\.sure_read(KEPT)? is/if app.device.Disk.read(KEPT) is/~Get's store, the codes
 unread file: no vault here~app/core/device_keys.blood~s/^    let \.Some(roster) = .*$/    let roster = app.device.Disk.read(app.beside.ROSTER)/~whether a vault is here
+unread folder: the slots count as none~app/core/stored.blood~s/checked_names("slots") ?? { fail unread() }/names("slots")/~slots that cannot be listed
+unread folder: the changed slot is written alone~app/core/stored.blood~s/checked_names("slots") ?? { return false }/names("slots")/~slots that cannot be listed
+unread folder: a device with no vault~app/core/stored.blood~s/let \.Some(all) = app\.device\.Disk\.checked_names("slots") else { return false }/let all = app.device.Disk.names("slots")/~slots that cannot be listed
+unread folder: Delete vault says nothing of it~app/core/stored.blood~s/^    if !listed { fail unread() }$//~Delete vault from the decoy
+Delete vault: what waits and the files are not looked at again~app/core/stored.blood~s/, (app\.inbox\.FOLDER\.clone(), waiting), ("blobs", blobs)\]/]/~Delete vault from the decoy
+unread folder: a folder of the disk that cannot be listed is empty~app/core/device.blood~s/if !(kind is std\.sys\.IoKind\.NotFound) { return \.None }/()/~a folder of a real disk
+unread folder: a folder that is not there cannot be listed~app/core/device.blood~s/if !(kind is std\.sys\.IoKind\.NotFound) { return \.None }/if true { return .None }/~a folder of a real disk
+copy: kept though what is said of it was not written~app/core/inbox.blood~s/if !app\.device\.Disk\.write("$at\.meta", std\.bytes\.of_str("{$meta}")) || /let _ = app.device.Disk.write("$at.meta", std.bytes.of_str("{$meta}")); if /~a copy is kept with what
+copy: it is not taken back~app/core/inbox.blood~s/if app\.device\.Disk\.checked_remove("$at\.bin")\.is_some() { app\.device\.Disk\.remove("$at\.meta") }/app.device.Disk.remove("$at.meta")/~a copy is kept with what
+copy: its note goes though the save stays~app/core/inbox.blood~s/if app\.device\.Disk\.checked_remove("$at\.bin")\.is_some() {/if app.device.Disk.checked_remove("$at.bin").is_some() || true {/~a copy is kept with what
+copy: an unlock takes the note of one that comes~app/core/inbox.blood~s/ \&\& (end != "\.meta" || is_members(.*) == \.Some(false))//~a copy is kept with what
+backup: written over the last one without what was not read~app/core/backup.blood~s/^    if r\.unread > 0 { .*$//~the backup that is written over
+backup: a file that is not there holds it up~app/core/backup.blood~s/\.Some(\.None) => ()/.Some(.None) => { r.unread += 1 }/~the backup that is written over
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

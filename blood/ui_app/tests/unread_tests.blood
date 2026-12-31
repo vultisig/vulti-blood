@@ -325,3 +325,151 @@ test "whether a vault is here: a file that cannot be read may be one's" {
         for f in [app.beside.ROSTER, "main/member/membership.json"] { provide { app.decoy_slot_tests.Mute(d, f) } { assert app.device_keys.vault_here() } }
     }
 }
+
+/// A folder that cannot be listed.
+layer Unlisted(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, folder: str): app.device.Disk {
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(d) } { app.device.Disk.checked_read(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(d) } { app.device.Disk.read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
+    fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
+    fn names(of: str) -> Vec<str> { if of == folder { [] } else { provide { app.device.Memory(d) } { app.device.Disk.names(of) } } }
+    fn checked_names(of: str) -> Option<Vec<str>> { if of == folder { .None } else { provide { app.device.Memory(d) } { app.device.Disk.checked_names(of) } } }
+    fn changed(_name: str) -> u64 { 0 }
+}
+/// A write of a name with this end fails: nothing is there, or with `lands` all of it is, and nobody knows. `stuck`: such a file cannot be taken away either.
+layer Refuses(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, end: str, lands: bool, stuck: bool): app.device.Disk {
+    fn write(name: str, bytes: [u8]) -> bool {
+        let no = name.ends_with(end)
+        if !no || lands { let _ = provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) } }
+        !no
+    }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(d) } { app.device.Disk.checked_read(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(d) } { app.device.Disk.read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { if stuck && name.ends_with(end) { .None } else { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } } }
+    fn remove(name: str) { if !(stuck && name.ends_with(end)) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } } }
+    fn names(of: str) -> Vec<str> { provide { app.device.Memory(d) } { app.device.Disk.names(of) } }
+    fn checked_names(of: str) -> Option<Vec<str>> { provide { app.device.Memory(d) } { app.device.Disk.checked_names(of) } }
+    fn changed(_name: str) -> u64 { 0 }
+}
+
+test "a copy is kept with what is said of it, or not at all" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let o = opened()?
+            defer o.end()
+            let _ = app.inbox.add(login("elm.example", T0 + 40)?, app.device.Keys.public(), T0 + 40)?
+            let c = app.inbox.carried()[0].clone()
+            app.inbox.drop([c.name.clone()])
+            c.member = "m-1"
+            for end in [".meta", ".bin"] { for lands in [false, true] {
+                provide { Refuses(d, end, lands, false) } { assert app.inbox.keep_copy(c, "X", app.device.Keys.public(), [], T0 + 41) == .Failed }
+                assert app.device.Disk.names(app.inbox.FOLDER).is_empty()
+            } }
+            // The save is there though its write failed, and does not go: then what is said of it stays too, and it joins no vault by itself.
+            provide { Refuses(d, ".bin", true, true) } { assert app.inbox.keep_copy(c, "X", app.device.Keys.public(), [], T0 + 41) == .Failed }
+            assert app.inbox.waiting() == 1 && app.inbox.carried()[0].member == "m-1" && app.inbox.into_log(o)?.names.is_empty()
+            app.inbox.drop([app.inbox.carried()[0].name.clone()])
+            // An unlock between the two writes: what is said of a member's save stays, of any other it goes.
+            assert app.device.Disk.write("main/inbox/a1.meta", text("{\"member\":\"m-1\"}")) && app.device.Disk.write("main/inbox/b2.meta", text("{\"carried\":true}"))
+            let _ = app.inbox.into_log(o)?
+            assert app.device.Disk.names(app.inbox.FOLDER) == ["a1.meta"]
+            app.device.Disk.remove("main/inbox/a1.meta")
+            assert app.inbox.keep_copy(c, "X", app.device.Keys.public(), [], T0 + 41) == .Kept && app.inbox.carried()[0].member == "m-1"
+        }
+    }) }
+}
+
+test "Delete vault from the decoy says so when a folder cannot be listed or a file does not go" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        for folder in ["slots", "blobs", app.inbox.FOLDER] {
+            let d = files()
+            defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+            provide { app.device.Memory(d), app.device.Software(k) } {
+                let o = opened()?
+                o.end()
+                assert app.device.Disk.write("blobs/b1", [1]) && app.device.Disk.write("main/inbox/a1.bin", [1])
+                provide { Unlisted(d, folder) } { assert why(try app.stored.remove_all()) == app.places.UNREAD_SAID }
+                // What could go went.
+                assert app.stored.no_main() && app.device.Disk.read(app.stored.NO_VAULT).is_none() && (folder == "slots") == !app.device.Disk.names("slots").is_empty()
+                if folder != "slots" {
+                    assert app.device.Disk.write("$folder/x9", [1])
+                    provide { Refuses(d, "x9", false, true) } { assert why(try app.stored.remove_all()) == app.stored.unwritten().why }
+                }
+                app.stored.remove_all()?
+                assert app.device.Disk.read(app.stored.NO_VAULT).is_some() && app.device.Disk.names("blobs").is_empty() && app.device.Disk.names(app.inbox.FOLDER).is_empty()
+                let f = app.stored.find(NAME)?
+                assert f.vault.is_none()
+                app.call.end(f.slot)
+                app.call.end(f.decoy_slot)
+            }
+        }
+    }) }
+}
+
+test "slots that cannot be listed: nothing is saved among them, none is added, and the device counts as one with a vault" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            assert app.stored.has_no_vault()
+            provide { Unlisted(d, "slots") } { assert !app.stored.has_no_vault() && app.device_keys.vault_here() }
+            let o = opened()?
+            defer o.end()
+            let all = app.device.Disk.names("slots")
+            let own = app.decoy_slot_tests.own_file(o.stored.slot)?
+            let was = app.device.Disk.read(own)
+            provide { Unlisted(d, "slots") } {
+                assert why(try o.save(login("elm.example", T0 + 40)?, T0 + 40)) == app.places.UNREAD_SAID
+                assert !app.stored.round([])
+            }
+            assert app.device.Disk.names("slots") == all && app.device.Disk.read(own) == was
+            o.save(login("fir.example", T0 + 41)?, T0 + 41)?
+            assert app.device.Disk.names("slots") == all && app.device.Disk.read(own) != was
+        }
+    }) }
+}
+
+test "the backup that is written over the last one: refused while a file cannot be read, made without one that is not there" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let o = opened()?
+            defer o.end()
+            let (a, b) = (app.blobs.seal(text("the first"), "a.txt", "text/plain")?, app.blobs.seal(text("the second"), "b.txt", "text/plain")?)
+            let ids = [a.blob.clone(), b.blob.clone()]
+            let made = app.backup.seal_over(o, app.backup.read(ids), T0 + 50)?
+            assert made.files == 2 && made.missing == 0
+            provide { app.decoy_slot_tests.Mute(d, "blobs/${b.blob}") } {
+                let r = app.backup.read(ids)
+                assert r.unread == 1 && r.missing == 1 && r.blobs.len() == 1
+                assert why(try { let _ = app.backup.seal_over(o, move r, T0 + 51)? }) == app.places.UNREAD_SAID
+            }
+            app.device.Disk.remove("blobs/${b.blob}")
+            let less = app.backup.seal_over(o, app.backup.read(ids), T0 + 52)?
+            assert less.files == 1 && less.missing == 1
+        }
+    }) }
+}
+
+/// On a real disk: a folder that is not there has nothing in it, and what is no folder cannot be listed.
+test "a folder of a real disk" {
+    provide { std.sys.Host, std.os.Libc } { went(try {
+        let root = "/tmp/vb-unread-${std.enc.hex_str(try { std.sys.Random.bytes(8)? } catch { _ => { fail app.stored.bad() } })}"
+        provide { app.device.Folder(root.clone()) } {
+            assert app.device.Disk.checked_names("slots") == .Some([])
+            assert app.device.Disk.write("slots/b", [1]) && app.device.Disk.write("slots/a", [1])
+            assert app.device.Disk.checked_names("slots") == .Some(["a", "b"]) && app.device.Disk.names("slots") == ["a", "b"]
+            assert app.device.Disk.checked_names("slots/a").is_none() && app.device.Disk.names("slots/a").is_empty()
+            for f in ["slots/a", "slots/b"] { app.device.Disk.remove(f) }
+        }
+        let _ = try { std.sys.Fs.remove("$root/slots")?; std.sys.Fs.remove(root)? }
+    }) }
+}

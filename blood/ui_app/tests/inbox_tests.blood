@@ -19,6 +19,7 @@ layer NoRoom(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.devi
     fn write(name: str, bytes: [u8]) -> bool { name.is_empty() && bytes.is_empty() }
     fn remove(name: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { let _ = f.take(name) }) }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(files) } { app.device.Disk.checked_names(folder) } }
 }
 
 /// The note as the locked home opens it: site, username, kind, time.

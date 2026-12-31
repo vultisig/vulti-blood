@@ -71,6 +71,7 @@ layer Both(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, other: std.
     fn write(name: str, bytes: [u8]) -> bool { app.device.Disk.write(name, bytes) }
     fn remove(name: str) { app.device.Disk.remove(name) }
     fn names(folder: str) -> Vec<str> { app.device.Disk.names(folder) }
+    fn checked_names(folder: str) -> Option<Vec<str>> { app.device.Disk.checked_names(folder) }
     fn changed(name: str) -> u64 { app.device.Disk.changed(name) }
 }
 /// The two change places: what `Home.other` does, and the window that opens over it.

@@ -50,6 +50,10 @@ pub layer Two(move own: str, move group: str): app.device.Disk needs { std.sys.F
         let .Some((root, at)) = place(own, group, folder) else { return [] }
         provide { app.device.Folder(if at.is_empty() { std.path.parent(root) ?? "" } else { root.clone() }) } { app.device.Disk.names(if at.is_empty() { root[(root.rfind("/") ?? 0) + 1..].clone() } else { at.clone() }) }
     }
+    fn checked_names(folder: str) -> Option<Vec<str>> {
+        let (root, at) = place(own, group, folder)?
+        provide { app.device.Folder(if at.is_empty() { std.path.parent(root) ?? "" } else { root.clone() }) } { app.device.Disk.checked_names(if at.is_empty() { root[(root.rfind("/") ?? 0) + 1..].clone() } else { at.clone() }) }
+    }
     fn moved() { drop_moved(own, group) }
     fn strays() -> Vec<str> { strays_in(own) }
     fn set_aside(to: str) -> Option<str> { aside_two(own, group, to) }
@@ -322,6 +326,7 @@ pub layer Shut: app.device.Disk {
     fn soon(_name: str, _bytes: [u8]) -> Option<bool> { .Some(false) }
     fn remove(_name: str) { }
     fn names(_folder: str) -> Vec<str> { [] }
+    fn checked_names(_folder: str) -> Option<Vec<str>> { .None }
     fn changed(_name: str) -> u64 { 0 }
 }
 /// A vault that came with the released app's "Add another vault" and was not opened here yet: that app offers to remove it, until its first unlock, the decoy's too.
@@ -424,6 +429,10 @@ pub layer Selected(move home: Home): app.device.Disk needs { std.sys.Fs, std.os.
     fn names(folder: str) -> Vec<str> {
         let (a, g) = home.roots(folder) ?? return []
         provide { Two(a, g) } { app.device.Disk.names(folder) }
+    }
+    fn checked_names(folder: str) -> Option<Vec<str>> {
+        let (a, g) = home.roots(folder)?
+        provide { Two(a, g) } { app.device.Disk.checked_names(folder) }
     }
     fn changed(name: str) -> u64 {
         let (a, g) = home.roots(name) ?? return 0

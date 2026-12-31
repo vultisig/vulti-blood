@@ -135,6 +135,7 @@ layer Beside(root: str, names: Vec<str>, updated: bool): app.device.Disk needs {
     fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Folder(root.clone()) } { app.device.Disk.write(name, bytes) } }
     fn remove(name: str) { provide { app.device.Folder(root.clone()) } { app.device.Disk.remove(name) } }
     fn names(folder: str) -> Vec<str> { provide { app.device.Folder(root.clone()) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_names(folder) } }
     fn changed(_name: str) -> u64 { 0 }
     fn strays() -> Vec<str> { names.clone() }
     fn updated() -> bool { updated }

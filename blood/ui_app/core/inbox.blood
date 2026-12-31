@@ -234,13 +234,14 @@ pub fn of_members(o: app.session.Open, mut t: Taken, mut saves: Vec<Vec<u8>>) ne
     }
 }
 
-/// What is said of an item that is gone, taken between its writes.
+/// What is said of an item that is gone, taken between its writes. Not what says that it is another member's: that is written before the save, which may
+/// come yet and would then be without it.
 fn drop_strays() needs { app.device.Disk } {
     let all = app.device.Disk.names(FOLDER)
     for n in all {
         for end in [".notes", ".note", ".meta"] {
             if !n.ends_with(end) { continue }
-            if !all.contains("${n[0..n.len() - end.len()]}.bin") { app.device.Disk.remove("$FOLDER/$n") }
+            if !all.contains("${n[0..n.len() - end.len()]}.bin") && (end != ".meta" || is_members(n[0..n.len() - end.len()].clone()) == .Some(false)) { app.device.Disk.remove("$FOLDER/$n") }
             break
         }
     }
@@ -609,14 +610,18 @@ pub fn keep_copy(c: Carried, from: str, own: [u8], held: Vec<str>, now: u64) -> 
     if done_list().contains(hash) { return .Skipped }
     let name = try { new_name()? } catch { app.call.Fault { .. } => return .Failed }
     let at = "$FOLDER/$name"
-    if !app.device.Disk.write("$at.bin", c.item) { return .Failed }
     let member = if is_member_id(c.member) { c.member.clone() } else { "" }
     let id = if is_hash(c.id) { c.id.clone() } else { "" }
     let meta = "\"carried\":true"
     if member.is_empty() && app.blobs.is_id(c.blob) { meta.push(",\"blob\":\"${c.blob}\"") }
     if !member.is_empty() { meta.push(",\"member\":\"$member\"") }
     if !id.is_empty() { meta.push(",\"id\":\"$id\"") }
-    let _ = app.device.Disk.write("$at.meta", std.bytes.of_str("{$meta}"))
+    // What is said of it first, whose it is above all, and the save only after that. If either is not written, both are taken back; the note stays as long as
+    // the save may be there.
+    if !app.device.Disk.write("$at.meta", std.bytes.of_str("{$meta}")) || !app.device.Disk.write("$at.bin", c.item) {
+        if app.device.Disk.checked_remove("$at.bin").is_some() { app.device.Disk.remove("$at.meta") }
+        return .Failed
+    }
     let notes = clean_notes(try { app.link.read(std.bytes.of_str(c.notes))? } catch { app.call.Fault { .. } => app.link.In {} })
     if !notes.is_empty() { let _ = app.device.Disk.write("$at.notes", std.bytes.of_str(notes_json(notes))) }
     // It shows as waiting here: never also among the changes from the other devices.

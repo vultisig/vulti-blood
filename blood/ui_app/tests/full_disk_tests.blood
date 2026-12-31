@@ -170,6 +170,7 @@ layer Stuck(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, gate: std.
     }
     fn remove(name: str) { provide { app.device.Memory(files) } { app.device.Disk.remove(name) } }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(files) } { app.device.Disk.checked_names(folder) } }
 }
 
 /// A login is added, its save is stuck at the file `at`, and Lock comes over it. Then the disk answers, or refuses. With the app's two threads.

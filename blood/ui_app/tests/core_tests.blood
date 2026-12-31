@@ -180,6 +180,7 @@ layer Stuck(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.devic
     fn write(_name: str, _bytes: [u8]) -> bool { false }
     fn remove(_name: str) { }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(files) } { app.device.Disk.checked_names(folder) } }
 }
 
 test "Delete vault: that vault goes, and another of the device stays" {

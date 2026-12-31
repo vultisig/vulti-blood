@@ -139,7 +139,8 @@ fn file_of(slot: u64) -> str fails { app.call.Fault } {
 fn prepare() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     // Each filler is written separately. A failed first save may have left
     // only a prefix. Resume without removing any existing slot.
-    let present = app.device.Disk.names("slots").len()
+    // How many there are is not known where they cannot be listed: none is added to them, and nothing is saved.
+    let present = (app.device.Disk.checked_names("slots") ?? { fail unread() }).len()
     if present >= 5 { return }
     let n: [u8; 1] = [0]
     try { key_shares.fill_bytes(mut n)? } catch { _ => { fail bad() } }
@@ -176,7 +177,8 @@ fn level() needs { app.device.Disk, key_shares.Vc } { app.device.Disk.alone(WRIT
 /// waited for until all are on the medium: a wait at the changed one alone would single it out.
 fn round(new: [Sealed]) -> bool needs { app.device.Disk, key_shares.Vc } {
     let files: Vec<str> = []
-    for f in app.device.Disk.names("slots") { files.push("slots/$f") }
+    // Without the others the changed one alone would be written, and so be told from them.
+    for f in app.device.Disk.checked_names("slots") ?? { return false } { files.push("slots/$f") }
     for n in new { if !files.contains(n.file) { files.push(n.file.clone()) } }
     let log: Option<u64> = .None
     for i in 0..new.len() { if new[i].main { log = .Some(i) } }
@@ -537,7 +539,11 @@ pub const ROSTER: str = "main/roster.count"
 /// The note that the main vault was deleted here: empty, and gone with the next vault that is saved (Storage.swift:322-335, 480, 615).
 pub const NO_VAULT: str = "no-vault"
 /// `hasNoVault`: this device is known to hold no vault. Not a secret: a locked home that offers Get says as much.
-pub fn has_no_vault() -> bool needs { app.device.Disk } { app.device.Disk.read(NO_VAULT).is_some() || app.device.Disk.names("slots").is_empty() }
+pub fn has_no_vault() -> bool needs { app.device.Disk } {
+    if app.device.Disk.read(NO_VAULT).is_some() { return true }
+    let .Some(all) = app.device.Disk.checked_names("slots") else { return false }
+    all.is_empty()
+}
 
 /// There is no main vault, for sure: before one is taken in.
 pub fn no_main() -> bool needs { app.device.Disk } { app.device.Disk.checked_read(MAIN) is .Some(.None) }
@@ -650,19 +656,29 @@ pub fn remove_all() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fa
     if move done is .Err(e) { fail move e }
 }
 
+/// What lies in `folder`; `listed` is false from there on where that cannot be told.
+fn names_or(mut listed: bool, folder: str) -> Vec<str> needs { app.device.Disk } { app.device.Disk.checked_names(folder) ?? { listed = false; return [] } }
+
 fn all_held() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let before = app.device.Disk.names("slots")
+    // A folder that cannot be listed: what can go goes all the same, and it is said that not all did.
+    let listed = true
+    let before = names_or(mut listed, "slots")
     // What needs no name and shows a vault first: a disk that fails half way has less of it left.
     for n in before { app.device.Disk.remove("slots/$n") }
     for f in [MAIN, ROSTER] { app.device.Disk.remove(f) }
     app.quick.erase()
     app.beside.clear()
     for f in ["quick-decoy.bin", app.fill.CODES_OUT, app.inbox.DONE] { app.device.Disk.remove(f) }
-    for n in app.device.Disk.names(app.inbox.FOLDER) { app.device.Disk.remove("${app.inbox.FOLDER}/$n") }
-    for n in app.device.Disk.names("blobs") { app.device.Disk.remove("blobs/$n") }
+    let waiting = names_or(mut listed, app.inbox.FOLDER)
+    for n in waiting { app.device.Disk.remove("${app.inbox.FOLDER}/$n") }
+    let blobs = names_or(mut listed, "blobs")
+    for n in blobs { app.device.Disk.remove("blobs/$n") }
     let still = !no_main()
-    let now = app.device.Disk.names("slots")
-    for n in before { if now.contains(n) { still = true } }
+    for (folder, had) in [("slots", before), (app.inbox.FOLDER.clone(), waiting), ("blobs", blobs)] {
+        let now = names_or(mut listed, folder)
+        for n in had { if now.contains(n) { still = true } }
+    }
+    if !listed { fail unread() }
     if still { fail unwritten() }
     let _ = app.device.Disk.write(NO_VAULT, [])
     app.device.Disk.moved()
