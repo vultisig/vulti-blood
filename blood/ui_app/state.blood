@@ -507,6 +507,8 @@ pub struct App {
     look_idle: bool = false
     /// A change of the person's was refused by the disk, and no save went well since.
     unsaved: bool = false
+    /// The last save was refused, whoever's it was: what is shown is not on the disk, and nothing of it is given to anybody (`app.share.pack_from`).
+    refused: bool = false
     /// Since when a Lock waits for a save, in Unix seconds. 0: none does.
     lock_from: u64 = 0
     /// When a save that Lock came over is given up. 0: none is out.
@@ -665,6 +667,7 @@ pub fn App.close(mut s: App) {
     s.clear_backup()
     s.lock_from = 0
     s.unsaved = false
+    s.refused = false
     s.forget_pictures = true
     s.forget_drawn = true
     s.let_key = true

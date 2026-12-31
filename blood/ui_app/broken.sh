@@ -568,6 +568,9 @@ unread file: a start asks twice~app/work.blood~s/^    s\.has_main = there == \.S
 unread file: a start takes the SSH files away~app/screens/d_ssh.blood~s/ \&\& app\.stored\.no_main() {/ {/~a start at which the vault's file is read badly
 unread file: a save takes another way than its own vault~app/screens/with_me.blood~s/!s\.has_main \&\& !s\.unread \&\&/!s.has_main \&\&/~a start at which the vault's file is read badly
 unread file: a member says that it is new~app/core/joined.blood~s/let was = app\.member\.ship_surely()?$/let was = app.member.ship()/~a start at which the vault's file is read badly
+refused: a package is made of it~app/core/share.blood~s/^    if s\.refused { fail app\.stored\.unwritten() }$//~what the disk refused is given to nobody
+refused: a share does not save first~app/core/share.blood~s/\.Saved => if s\.refused {/.Saved => if false {/~what the disk refused is given to nobody
+refused: it is not noted~app/saves.blood~s/^    s\.refused = fault\.is_some()$//~what the disk refused is given to nobody
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"
