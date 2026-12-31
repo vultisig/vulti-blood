@@ -56,10 +56,12 @@ test "three devices rename the vault: each scans in turn, all are open under the
         begin(mut a, wire)
         // A login saved while the code is on screen comes along.
         app.adding_tests.save(mut a, "amber.example", T0 + 5)?
+        app.setup_screens_tests.late(a.k)
         b.scan(a.w.s.shown_code(), wire)
         for _ in 0..3 { a.turn(wire); b.turn(wire) }
         c.scan(a.w.s.shown_code(), wire)
         for _ in 0..8 { a.turn(wire); b.turn(wire); c.turn(wire) }
+        app.setup_screens_tests.asked_again(a.k)
         for k in [a.kind(), b.kind(), c.kind()] { assert k == "unlocked" }
         for n in [a.w.s.open.stored.name.clone(), b.w.s.open.stored.name.clone(), c.w.s.open.stored.name.clone()] { assert n == NEW }
         assert a.w.s.open.contents.entries.len() == 1 && !a.w.s.waits()

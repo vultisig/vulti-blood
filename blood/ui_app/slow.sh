@@ -60,12 +60,24 @@ look() { # what it is called, then the command: its last line, or all of it when
 }
 # With every core: BLOOD_JOBS=1 is for the tests above, which must run one after another, and held this build to one core too (29 minutes on 4).
 if look "the program" env -u BLOOD_JOBS blood build app.main --release --symbols -o "$ws.eye"; then
-    if look "devices.sh" "$here/devices.sh" "$ws.eye" "$ws.eye.devices"; then look "onlooker.py" python3 "$here/../ui_secure/app/onlooker.py" "$ws.eye" "$ws.eye.devices" || :; fi
+    if look "devices.sh" "$here/devices.sh" "$ws.eye" "$ws.eye.devices"; then look "onlooker.py" python3 "$here/../ui_secure/app/onlooker.py" "$ws.eye" "$ws.eye.devices" || {
+        # Red, the devices' folder stays: what it saw may lie in that folder, not in the program. Test vaults only.
+        rm -rf "$ws.onlooker-red"; mv "$ws.eye.devices" "$ws.onlooker-red"; echo "slow: the devices are kept in $ws.onlooker-red"; }; fi
     # Nothing of a test in a release build of the same app, and the check that says so can still fail (release/gate.sh; some four minutes).
     look "release gate" sh "$here/../../release/gate.sh" "$ws.eye" "$ws.eye.release" || :
-    if look "walk.sh" "$here/walk.sh" "$ws.eye" "$ws.eye.walk"; then look "steps.py" python3 "$here/../ui_secure/app/steps.py" "$ws.eye" "$ws.eye.walk" || :; look "never.py" python3 "$here/never.py" "$ws.eye" "$ws.eye.walk" || :; look "files_tell.py" python3 "$here/../ui_secure/app/files_tell.py" "$ws.eye" "$ws.eye.walk" || :; fi
+    if look "walk.sh" "$here/walk.sh" "$ws.eye" "$ws.eye.walk"; then look "steps.py" python3 "$here/../ui_secure/app/steps.py" "$ws.eye" "$ws.eye.walk" || :; look "pasted.py" python3 "$here/pasted.py" "$ws.eye" "$ws.eye.walk" || :; look "never.py" python3 "$here/never.py" "$ws.eye" "$ws.eye.walk" || :; look "files_tell.py" python3 "$here/../ui_secure/app/files_tell.py" "$ws.eye" "$ws.eye.walk" || :; fi
 fi
 rm -rf "$ws.eye" "$ws.eye.devices" "$ws.eye.walk"
+# The iPhone's own entry, worked by its scripts without a screen: a vault is made with its picture alone, and opened again (ios/ui_shell/check/walk.sh; five
+# minutes, with the 0.0.25 compiler that next.sh builds once). It says nothing of UIKit, the sheets or the Keychain.
+R=${VB_NEXT:-$HOME/.cache/vulti-blood-0.0.25}; ios=$here/../../ios/ui_shell
+iphone() {
+    [ -x "$R/app-check-bin/blood" ] || { echo "no 0.0.25 compiler in $R: next.sh builds it, once"; return 1; }
+    ( unset BLOOD_JOBS BLOOD_DB; export PATH="$R/app-check-bin:$PATH" BLOOD_STD_STORE="$R/app-check-std" BLOOD_CACHE_DIR="$R/use/iphone"
+      sh "$ios/check/types.sh" "$ws.iphone" && sh "$ios/check/walk.sh" "$ws.iphone" "$ws.iphone.walk" "$ios/scripts/first.txt" "$ios/scripts/again.txt" ) || return 1
+    echo "made and opened again; no UIKit, no Keychain"
+}
+rm -rf "$ws.iphone" "$ws.iphone.walk"; look "the iPhone's entry" iphone || :; rm -rf "$ws.iphone" "$ws.iphone.walk"
 # The core beside the app: the root workspace's tests against the Blood modules, with the ones a plain `cargo test` leaves out (the hide vectors:
 # 23 minutes), on the compiler of BLOOD_VERSION, which is not the app's. VB_SLOW_BASE=<the commit this gate last said green of>: only what the
 # files changed since can reach (scripts/changed.py; what it cannot place runs everything); without it, everything: 32 + 23 minutes on 4 cores.

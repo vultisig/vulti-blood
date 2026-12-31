@@ -19,6 +19,6 @@ git -C "$t/site" add -A
 if git -C "$t/site" rev-parse -q --verify HEAD >/dev/null && git -C "$t/site" diff --cached --quiet; then echo "it is there already: $line"; exit 0; fi
 git -C "$t/site" -c user.name=vulti-admin -c user.email=32980929+vulti-admin@users.noreply.github.com commit -q -m "The web demo: $line
 
-From main at $(git -C "$root" rev-parse --short "$rev")."
+From $(git -C "$root" rev-parse --short "$rev")."
 git -C "$t/site" show --stat --format=%s HEAD
 if [ -n "$push" ]; then git -C "$t/site" push -q "$remote" gh-pages:gh-pages; echo "pushed: $line"; else echo "not pushed: $line"; fi

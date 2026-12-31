@@ -1,6 +1,6 @@
 #!/bin/bash
 # runner.sh PROGRAMS STEP      on a real Windows, in Git Bash: one of the checks of reports/windows/needs-windows.md. PROGRAMS: runner-build.sh's folder.
-#   keys | port | door | accounts | pictures | web | walk | installer | msi | browsers | fill | never | toolkit | fault | window     what each says is in its lines
+#   keys | port | door | accounts | pictures | web | walk | installer | msi | hand | browsers | fill | never | toolkit | fault | window     what each says is in its lines
 #   rust                       builds the released app's crates here (mac/differential), for the two below
 #   cases                      the core's cases, 24 groups, two seeds, answered by the Rust of this machine. They are piped, never written to a file.
 #   speed                      the app's calls, Blood beside the Rust
@@ -11,7 +11,8 @@ rust() { python3 "$here/cases_win.py" "$root" "$R/src" && (cd "$R/src/mac/differ
 [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $step "* ]] || { echo "not in this run"; exit 0; }
 case $step in
 keys) bad=0; for w in make again off; do echo "== $w"; "$p/cng.exe" $w | tr -d '\r' | tee "$t/$w" || bad=1; say "keys, $w: $(tail -1 "$t/$w")"; done; exit $bad ;;
-port) bad=0; mkdir "$t/k"; for w in make again off; do echo "== $w"; "$p/keys-port.exe" $w "$(cygpath -m "$t/k")" | tr -d '\r' | tee "$t/$w" || bad=1; say "the port of the keys, $w: $(tail -1 "$t/$w")"; done; exit $bad ;;
+port) bad=0; mkdir "$t/k"; for w in make again off; do echo "== $w"; "$p/keys-port.exe" $w "$(cygpath -m "$t/k")" | tr -d '\r' | tee "$t/$w" || bad=1; say "the port of the keys, $w: $(tail -1 "$t/$w")"; done
+    "$p/keys-port.exe" bell | tr -d '\r' | tee "$t/bell" || bad=1; say "the bell that wakes the window: $(tail -1 "$t/bell")"; exit $bad ;;
 door) bash "$here/door.sh" "$p" | tee "$t/said"; r=$?; say "the helpers' door: $(tail -1 "$t/said")"; exit $r ;;
 accounts) bash "$here/accounts.sh" "$p" | tee "$t/said"; r=$?; say "the accounts of one PC: $(tail -1 "$t/said")"; exit $r ;;
 pictures) bash "$here/pictures.sh" "$p/keys-port.exe" 2>&1 | tee "$t/said"; r=$?; say "pictures, codes in photos, PDF: $(tail -1 "$t/said")"; exit $r ;;
@@ -20,6 +21,22 @@ walk) bash "$root/blood/ui_app/walk.sh" "$p/vulti.exe" "$t/walk" > "$t/said" 2>&
     [ $r = 0 ] && grep -q ', 0 did not' "$t/said" || { grep -L '^ok ' "$t"/walk/log/*.txt | head -3 | xargs -r head -20; exit 1; } ;;
 installer) NATIVE=1 SIGNS="$p/signs.exe" bash "$here/installer.sh" "$p/setup-0.0.1.exe" "$p/setup-0.0.2.exe" | tee "$t/said"; r=$?; say "installer: $(tail -1 "$t/said")"; exit $r ;;
 msi) NATIVE=1 bash "$here/msi.sh" "$p/setup-0.0.1.msi" "$p/setup-0.0.2.msi" "$p/setup-0.0.2.exe" | tee "$t/said"; r=$?; say "the MSI: $(tail -1 "$t/said")"; exit $r ;;
+hand) export MSYS2_ARG_CONV_EXCL='*'; bad=0; L=$(cygpath -u "${LOCALAPPDATA:?}")
+    for n in "Vulti Blood" "Vulti Blood Screens"; do [ ! -e "$L/Programs/$n/vulti.exe" ] && [ ! -e "$L/$n" ] || { echo "$n or a vault of it is here already: this check would take it off"; exit 2; }
+        # The app that a person starts looks for its other devices: from here it reaches nothing but this machine. No rule of the firewall's, no start.
+        powershell -NoProfile -c "New-NetFirewallRule -DisplayName vulti-hand-test -Direction Outbound -Action Block -Program '$(cygpath -w "$L/Programs/$n/vulti.exe")' | Out-Null" || { echo "no rule of the firewall's: the app is not started"; exit 2; }; done
+    # A release build makes no vault without Windows Hello, which these machines have not: the whole way is the test build's, with its stand-in keys.
+    hand() { local n=$1 f=$2 as=$3 d r; d=$L/Programs/$n; echo "== $n, by $(basename "$f")"; case $f in *.exe) timeout 200 "$f" /S;; *) timeout 200 msiexec /i "$(cygpath -w "$f")" /qn /norestart;; esac || { say "$(basename "$f") does not install"; return 1; }
+        timeout 900 powershell -NoProfile -STA -ExecutionPolicy Bypass -File "$(cygpath -w "$here/by_hand.ps1")" "$(cygpath -w "$d/vulti.exe")" "$(cygpath -w "$t/$(basename "$f").d")" $as | tr -d '\r' | tee "$t/said"; r=$?; say "$(basename "$f") ($(sha256sum "$f" | cut -c1-64)), as a person: $(tail -1 "$t/said")"
+        if [ -n "${4:-}" ]; then "$4"; fi
+        case $f in *.exe) "$d/uninstall.exe" /S; for _ in $(seq 20); do [ -e "$d/uninstall.exe" ] || break; sleep 1; done;; *) msiexec /x "$(cygpath -w "$f")" /qn /norestart;; esac; rm -rf "${L:?}/$n"; return $r; }
+    # A release build takes no switch of the runtime's or the toolkit's (blood/ui_app/in_release/no_switches.c); the test build beside it shows that they would be heard.
+    switches() { local q; BLOOD_UI_FRAMES=$(cygpath -m "$t/$1.frames") BLOOD_RT_GUARD=1 "${@:2}" > /dev/null 2>&1 & sleep 12; q=$(cat /proc/$!/winpid); powershell -NoProfile -c "[int]((Get-Process -Id $q).VirtualMemorySize64 / 1GB)" | tr -d '\r'; taskkill /PID "$q" > /dev/null; for _ in $(seq 15); do kill -0 $! 2> /dev/null || break; sleep 1; done; taskkill /F /T /PID "$q" > /dev/null 2>&1; }
+    heard() { "$p/begin.exe" own "$(cygpath -w "$L/Programs/Vulti Blood/vulti.exe")"; rm -rf "${L:?}/Vulti Blood"; mkdir -p "$t/sw"; local a b; a=$(switches test "$p/vulti.exe" window "$(cygpath -m "$t/sw")"); b=$(switches release "$L/Programs/Vulti Blood/vulti.exe"); n() { [ -e "$t/$1.frames" ] && wc -c < "$t/$1.frames" || echo none; }
+        say "switches: the test build reserves $a GB and writes $(n test) bytes of frames, the release build $b GB and $(n release)"; [ "$(n release)" = none ] && [ "$(n test)" != none ] && [ "$b" -lt "$a" ] || { say "FAIL the release build hears a switch, or the test build does not"; bad=1; }; }
+    hand "Vulti Blood" "$p/release-setup.exe" release heard || bad=1; hand "Vulti Blood" "$p/release-setup.msi" release || bad=1
+    export VULTI_TEST_KEYS=1; hand "Vulti Blood Screens" "$p/setup-0.0.1.exe" "" || bad=1; hand "Vulti Blood Screens" "$p/setup-0.0.1.msi" "" || bad=1
+    powershell -NoProfile -c "Remove-NetFirewallRule -DisplayName vulti-hand-test"; exit $bad ;;
 browsers) bash "$here/browsers.sh" "$p" | tee "$t/said"; r=$?; say "the browsers: $(tail -1 "$t/said")"; exit $r ;;
 fill) bash "$here/fill.sh" "$p" | tee "$t/said"; r=$?; say "a login filled by the app itself: $(tail -1 "$t/said")"; exit $r ;;
 never) bash "$here/never.sh" "$p" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "a disk that never answers: $(tail -1 "$t/said")"; exit $r ;;
@@ -43,6 +60,6 @@ cases) gen=$R/release/vb-mac-cases.exe; export gen p
     one() { r=$("$gen" $2 1 $1 | "$p/test.exe" 2>&1 | tr -d '\r'); echo "$1 seed $2: $(grep -E 'wrong$|FAILED|trap' <<< "$r" | tail -1); $(grep '^deepest' <<< "$r")"; }; export -f one
     (cd "$root/mac/blood-ffi/broken" && ls ./*.txt) | sed 's#^\./##; s/\.txt$//' | grep -v '^threads$' | while read -r g; do echo "$g 1"; echo "$g 2"; done | xargs -P 4 -L 1 bash -c 'one $0 $1' | sort | tee "$t/said"
     python3 "$here/count.py" "$t/said" > "$t/sum"; r=$?; say "$(cat "$t/sum")"; exit $r ;;
-speed) l=$(cygpath -m "$p"); all=0; for lib in vulti_blood vulti_blood_v3; do [ -e "$p/$lib.lib" ] || continue; rust rustc --release --locked --example speed -- --cfg speed --cfg 'lib="win"' -L "$l" -l static=speed_shim -l static=$lib -l bcrypt -l synchronization -l legacy_stdio_definitions || exit 1
+speed) say "on $(powershell -NoProfile -c '(Get-CimInstance Win32_Processor | Select-Object -First 1).Name' | tr -d '\r')"; l=$(cygpath -m "$p"); all=0; for lib in vulti_blood vulti_blood_v3; do [ -e "$p/$lib.lib" ] || continue; rust rustc --release --locked --example speed -- --cfg speed --cfg 'lib="win"' -L "$l" -l static=speed_shim -l static=$lib -l bcrypt -l synchronization -l legacy_stdio_definitions || exit 1
     "$R/release/examples/speed.exe" | tr -d '\r' | tee "$t/said"; r=$?; [ $r = 0 ] || all=$r; say "$lib"; say '```'; say "$(cat "$t/said")"; say '```'; done; exit $all ;;
 esac

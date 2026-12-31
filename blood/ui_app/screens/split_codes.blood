@@ -265,9 +265,15 @@ fn close_code(mut s: App) needs { app.device.Disk } {
 // ------------------------------------------------------------------- drawn
 
 /// What is good now of the code `t`: a whole one, or this device's half once the other device showed it. SECRET.
-pub struct CodeSeen { text: str, left: Option<u64>, period: u64, there: bool }
+pub struct CodeSeen { text: str, left: Option<u64>, period: u64, there: bool, by: str = "" }
 fn App.code_seen(s: App, t: vault.entry.Totp) -> Option<CodeSeen> {
     if t.piece != 0 {
+        if app.system.code_of_watch(s, t) is .Some(w) {
+            let (whole, by) = w
+            defer std.text.zeroize(mut whole.secret)
+            let k = code_now(whole, s.now)?
+            return .Some(CodeSeen { text: k.text, left: if whole.fixed { .None } else { .Some(k.left.to_u64()) }, period: k.period.to_u64(), there: true, by })
+        }
         let c = s.items.split.shown_there(t)?
         let (text, left) = c.current(s.now)?
         return .Some(CodeSeen { text, left, period: c.period, there: true })
@@ -285,7 +291,9 @@ fn code_card(s: App, mut v: ui.View<Msg>, t: vault.entry.Totp, large: bool, move
             app.look.say(mut v, "label", if t.fixed { "CVV" } else { s.t("One-time code") }, app.look.SMALL, ui.FACE_REGULAR, c.soft)
             if seen is .Some(k) {
                 app.look.say(mut v, "value", grouped(k.text), if large { 26.0 } else { 15.0 }, ui.FACE_TABULAR_MONO, c.text)
-                if k.there { app.look.say(mut v, "from", s.words.with("from {0}", [s.t("your other device")]), app.look.SMALL, ui.FACE_REGULAR, c.soft) }
+                if k.there { app.look.say(mut v, "from", s.words.with("from {0}", [if k.by.is_empty() { s.t("your other device") } else { k.by.clone() }]), app.look.SMALL, ui.FACE_REGULAR, c.soft) }
+            } else if !app.system.code_asked_of(s, t).is_empty() {
+                app.look.wrap(mut v, "asking", s.words.with("Asking {0}…", [app.system.code_asked_of(s, t)]), app.look.BODY, c.soft)
             } else if t.piece != 0 {
                 app.look.wrap(mut v, "where", s.t(if s.main_one { "Open the vault with your key to see it" } else { "On your other device: open Vulti there" }), app.look.BODY, c.soft)
             } else { app.look.say(mut v, "value", s.t("Invalid code"), app.look.BODY, ui.FACE_REGULAR, c.error) }

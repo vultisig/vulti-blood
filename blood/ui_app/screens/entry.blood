@@ -594,7 +594,8 @@ fn draw_sheet(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 fn login_sheet(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     // Over the locked home it has the fields alone, and is as high as they are.
     let high: f32 = if s.open.there() { 612.0 } else if s.edits_found() { 356.0 } else { 332.0 }
-    sheet(s, mut v, if s.edits_found() { s.t("Edit") } else { "" }, high, c, { mut v => sheet_buttons(s, mut v, "Save", s.can_save(), c, .Save) }) { mut v => login_rows(s, mut v, !id.is_empty(), c) }
+    // Android's form is a page of its own, whose bar says what it is (EntryScreens.kt:196).
+    sheet(s, mut v, if s.edits_found() || s.words.os == .Android && !id.is_empty() { s.t("Edit") } else if s.words.os == .Android { s.t("Add") } else { "" }, high, c, { mut v => sheet_buttons(s, mut v, "Save", s.can_save(), c, .Save) }) { mut v => login_rows(s, mut v, !id.is_empty(), c) }
 }
 
 fn draw_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {

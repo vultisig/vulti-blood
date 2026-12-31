@@ -1,5 +1,5 @@
 // The vault's co-signers in Settings, with its devices though they hold no vault, and Remove (VaultViews.swift 1881 to 1892 and 1955 to 1980;
-// CosignerModel.swift 105 to 145). A Mac has no watch: none is added here (`canAddWatch`, `platform.watch` is nil), and none is asked at an unlock.
+// CosignerModel.swift 105 to 145). A phone's watch is added and asked in screens/d_watch.blood. A Mac has none (`canAddWatch`, `platform.watch` is nil).
 namespace app.system
 
 pub struct Cosign {
@@ -12,6 +12,10 @@ pub struct Cosign {
     decoy_removed: Vec<u8> = []
     /// This device's side of a co-signer that another one adds, by that device: over an open link nobody is asked anything (`CosignLinkHelp`).
     helping: Vec<app.wrist.Helper> = []
+    /// The vault of this device has one: where it is on this device alone, Unlock is by the watch (screens/d_watch.blood). And whether that is known.
+    helped: bool = false, seen: bool = false
+    /// The vault was open in the round before.
+    was_open: bool = false
 }
 
 fn cosigner(s: app.App, id: u8) -> Option<app.cosigners.Row> { for r in s.system.cosign.rows { if r.id == id { return .Some(r.clone()) } }; .None }
@@ -19,14 +23,27 @@ fn cosigner(s: app.App, id: u8) -> Option<app.cosigners.Row> { for r in s.system
 pub fn ask_cosigner(mut s: app.App, id: u8) { if s.open.there() && cosigner(s, id).is_some() { s.sheet = .System { sheet: .AskCosigner { id } } } }
 
 /// Each round: the rows, and what the linked devices have not heard.
-fn cosign_turn(mut s: app.App) needs { app.device.Disk, app.link.Link } {
+fn cosign_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, app.Worker, key_shares.Vc } {
+    wrist_turn(mut s)
+    // Read at the start, and known while the vault is open: at a lock nothing is read here, for a disk that does not answer would hold the window
+    // (checks/windows/never.sh). Only where they changed in the vault's last round it is not known.
+    if !s.open.there() {
+        if std.mem.replace(mut s.system.cosign.was_open, false) && s.system.cosign.of == 0 { s.system.cosign.seen = false }
+        if !std.mem.replace(mut s.system.cosign.seen, true) {
+            s.system.cosign.helped = if app.beside.kept() is .Some(k) { !app.cosigners.live(app.cosigners.read(k)).is_empty() } else { false }
+            s.version += 1
+        }
+    }
     if !s.open.there() { s.system.cosign.rows = []; s.system.cosign.of = 0; no_helping(mut s); return }
     if s.system.cosign.of != s.open.unlocked {
         s.system.cosign.of = s.open.unlocked
         let hidden: Vec<u8> = if s.open.stored.decoy { s.system.cosign.decoy_removed.clone() } else { [] }
         s.system.cosign.rows = try { app.cosigners.rows(s.open.stored.epoch()?, hidden) } catch { app.call.Fault { .. } => [] }
+        // The decoy changes nothing of what the locked page offers: it would tell.
+        if !s.open.stored.decoy { s.system.cosign.helped = !s.system.cosign.rows.is_empty(); s.system.cosign.seen = true }
         s.version += 1
     }
+    s.system.cosign.was_open = true
     if std.mem.replace(mut s.system.cosign.say, false) { tell_cosigners(mut s); s.each_link() { mut s => tell_cosigners(mut s) } }
 }
 
@@ -64,6 +81,7 @@ fn help_cosigner(mut s: app.App, m: app.link.In) needs { app.device.Disk, app.li
 /// From it. False: it is another message.
 pub fn heard_cosigners(mut s: app.App, m: app.link.In) -> bool needs { app.device.Disk, app.link.Link, key_shares.Vc } {
     if app.wrist.for_helper(m.t()) { help_cosigner(mut s, m); return true }
+    if heard_member(mut s, m) { return true }
     if m.t() != "cosigners" { return false }
     if app.beside.is_main(s.open.stored) && app.cosigners.heard(m, s.open.unlocked) { s.system.cosign.of = 0; s.system.cosign.say = true }
     true
@@ -103,7 +121,8 @@ pub fn cosigner_rows(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             }
             v.describe_combined()
             v.describe_name("${r.name}, $line")
-            app.say_button(s, mut v, "remove", "Remove", .Link, r.dead || can_change(s), c, .System { msg: .AskCosigner { id: r.id } })
+            if r.left_out && can_add_watch(s) { app.say_button(s, mut v, "again", "Add again", .Link, true, c, .System { msg: .Watch { msg: .Add } }) }
+            app.say_button(s, mut v, "remove", "Remove", .Link, r.dead || can_change(s) || wants_code(s), c, .System { msg: .AskCosigner { id: r.id } })
         }
     }
 }

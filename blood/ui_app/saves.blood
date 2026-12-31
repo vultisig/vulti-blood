@@ -227,5 +227,5 @@ fn Do.beside(d: Do) -> bool {
 
 /// The same of an answer.
 fn Answer.beside(a: Answer) -> bool {
-    match a { .Saved { .. } | .Closed { .. } | .Got { .. } | .Hidden { .. } | .Sealed { .. } | .Rebuilt { .. } | .Done | .OwnKeys { .. } => true, _ => false }
+    match a { .Saved { .. } | .Closed { .. } | .Got { .. } | .Hidden { .. } | .Sealed { .. } | .Rebuilt { .. } | .QuickPart { .. } | .Done | .OwnKeys { .. } => true, _ => false }
 }

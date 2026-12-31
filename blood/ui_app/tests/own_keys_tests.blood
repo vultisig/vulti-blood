@@ -135,6 +135,7 @@ layer Beside(root: str, names: Vec<str>, updated: bool): app.device.Disk needs {
     fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Folder(root.clone()) } { app.device.Disk.write(name, bytes) } }
     fn remove(name: str) { provide { app.device.Folder(root.clone()) } { app.device.Disk.remove(name) } }
     fn names(folder: str) -> Vec<str> { provide { app.device.Folder(root.clone()) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_names(folder) } }
     fn changed(_name: str) -> u64 { 0 }
     fn strays() -> Vec<str> { names.clone() }
     fn updated() -> bool { updated }
@@ -168,6 +169,11 @@ test "a vault whose key is gone, or that lies under another name: one page says 
             let fit = app.layout.everywhere(mut w)
             if !fit.is_empty() { std.sys.Stdio.eprintln(fit) }
             assert fit.is_empty() && app.os_names.on_each(mut w).is_empty()
+            // In the middle, across and down.
+            let (first, last) = (w.frame(app.SHUT), w.frame(app.ANEW))
+            if first is .Some(f) && last is .Some(l) {
+                assert (l.x + l.w / 2.0 - w.s.w / 2.0).abs() < 1.0 && (f.y + (l.y + l.h - f.y) / 2.0 - w.s.h / 2.0).abs() < 40.0
+            } else { assert false }
             // No message leads past it, nor does another start.
             w.s.todo.push(.Generate)
             for m in [app.Msg.AskCreate, .Scan, .Get, .NewKey, .StartAnew] { w.send(m.clone()) }
@@ -227,6 +233,125 @@ test "a vault whose key is gone, or that lies under another name: one page says 
                 assert c.with_mutex { mut c => c.asked.clone() } == (if stops { [true] } else if updated { [true, false] } else { [false] })
                 w.s.end_app()
             }
+        }
+    }
+}
+
+test "the vault's file cannot be read: at the first start a message, at the next the page with the way out, and neither once it reads" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let chain = std.sync.Shared.new_mutex<Chain>(Chain { says: [.Ready] })
+        defer std.sync.Shared.release_mutex<Chain>(move chain)
+        provide { app.device.Memory(b.files), Soon(chain, b.keys), app.Inline(b.waiting) } { let o = app.keep_tests.open("blood test one")?; o.end() }
+        let vault = provide { app.device.Memory(b.files) } { app.device.Disk.read(app.stored.MAIN) }
+        for (reads, page) in [(false, false), (false, true), (true, false), (false, false)] {
+            provide { app.decoy_slot_tests.Mute(b.files, if reads { "none of them" } else { app.stored.MAIN }), Soon(chain, b.keys), app.Inline(b.waiting) } {
+                let s = app.App.new(app.words.Words.english())
+                s.load()
+                let w = app.screens_tests.walk(move s)
+                w.s.words.os = .Mac
+                w.settle()
+                let t = seen(mut w)
+                assert (w.s.own.stop == .Unread) == page && has(t, "AXHeading ${app.SHUT}") == page && has(t, "AXButton Start anew on this device") == page
+                assert t.contains("can't be read") == !reads && !has(t, "AXButton Add vault") && w.s.has_main == reads
+                if page {
+                    let fit = app.layout.everywhere(mut w)
+                    if !fit.is_empty() { std.sys.Stdio.eprintln(fit) }
+                    assert fit.is_empty() && ways(t) == ""
+                }
+                w.s.end_app()
+            }
+        }
+        // An app that a phone makes anew by itself, a moment after the first: the message alone still.
+        provide { Soon(chain, b.keys) } {
+            let d = b.files
+            d.with_mutex { mut f => f.written("main/unread", T0 + 60) }
+            for (at, page) in [(T0 + 100, false), (T0 + 180, true)] { provide { AtTimes(d), app.device.Fixed(at), app.Inline(b.waiting) } {
+                let s = app.App.new(app.words.Words.english())
+                s.load()
+                let w = app.screens_tests.walk(move s)
+                w.settle()
+                assert w.s.main_unread == .Again && (w.s.own.stop == .Unread) == page && seen(mut w).contains("can't be read")
+                w.s.end_app()
+            } }
+        }
+        // With another vault on this device the page would shut that one off too: the message alone, at any start.
+        provide { app.decoy_slot_tests.Mute(b.files, app.stored.MAIN), Soon(chain, b.keys), app.Inline(b.waiting) } {
+            let s = app.App.new(app.words.Words.english())
+            s.load()
+            s.route.other = true
+            let w = app.screens_tests.walk(move s)
+            w.settle()
+            let t = seen(mut w)
+            assert w.s.main_unread == .Again && w.s.own.stop == .No && !has(t, "AXHeading ${app.SHUT}") && t.contains("can't be read")
+            w.s.end_app()
+        }
+        assert provide { app.device.Memory(b.files) } { app.device.Disk.read(app.stored.MAIN) } == vault
+    }
+}
+
+/// The main vault's file does not read, and the files' times are known.
+layer AtTimes(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Disk {
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { if name == app.stored.MAIN { .None } else { provide { app.device.Memory(d) } { app.device.Disk.checked_read(name) } } }
+    fn read(name: str) -> Option<Vec<u8>> { if name == app.stored.MAIN { .None } else { provide { app.device.Memory(d) } { app.device.Disk.read(name) } } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
+    fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
+    fn names(of: str) -> Vec<str> { provide { app.device.Memory(d) } { app.device.Disk.names(of) } }
+    fn checked_names(of: str) -> Option<Vec<str>> { provide { app.device.Memory(d) } { app.device.Disk.checked_names(of) } }
+    fn changed(name: str) -> u64 { provide { app.device.Memory(d) } { app.device.Disk.changed(name) } }
+}
+
+/// A real folder whose main vault's file does not read, as long as it is there.
+layer Unreadable(root: str): app.device.Disk needs { std.sys.Fs, std.os.Libc } {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { let b = (provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_read(name) })?; if name == app.stored.MAIN && b.is_some() { .None } else { .Some(move b) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_remove(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { if name == app.stored.MAIN { .None } else { provide { app.device.Folder(root.clone()) } { app.device.Disk.read(name) } } }
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Folder(root.clone()) } { app.device.Disk.write(name, bytes) } }
+    fn remove(name: str) { provide { app.device.Folder(root.clone()) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Folder(root.clone()) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_names(folder) } }
+    fn set_aside(to: str) -> Option<str> { provide { app.device.Folder(root.clone()) } { app.device.Disk.set_aside(to) } }
+    fn changed(_name: str) -> u64 { 0 }
+}
+
+test "Start anew, where the vault's file cannot be read: the old files lie beside, all of them, and a vault may be added" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let dir = std.r#test.TempDir.with_prefix("unread")?
+        defer dir.close_quiet()
+        let root = dir.path().clone()
+        let chain = std.sync.Shared.new_mutex<Chain>(Chain { says: [.Ready] })
+        defer std.sync.Shared.release_mutex<Chain>(move chain)
+        let (slots, vault): (Vec<str>, Vec<u8>) = ([], [])
+        provide { app.device.Folder(root.clone()), Soon(chain, b.keys), app.Inline(b.waiting) } {
+            let o = app.keep_tests.open("blood test one")?
+            o.end()
+            slots = app.device.Disk.names("slots")
+            vault = app.device.Disk.read(app.stored.MAIN) ?? []
+            assert slots.len() >= 5 && vault.len() > 100
+        }
+        provide { Unreadable(root.clone()), Soon(chain, b.keys), app.Inline(b.waiting) } {
+            let first = app.App.new(app.words.Words.english())
+            first.load()
+            first.end_app()
+            let s = app.App.new(app.words.Words.english())
+            s.load()
+            let w = app.screens_tests.walk(move s)
+            w.settle()
+            assert w.s.own.stop == .Unread && w.press("Start anew on this device") == ""
+            w.s.fields[app.WORD] = ui.TextField { value: "START" }
+            w.send(.StartAnew)
+            w.settle()
+            assert w.s.own.stop == .No && !w.s.unread && !w.s.has_main && has(seen(mut w), "AXButton Add vault")
+            w.s.end_app()
+        }
+        provide { app.device.Folder(root.clone()) } {
+            let aside = "before-${app.backup.day(T0 + 100)}"
+            for n in slots { assert app.device.Disk.read("$aside/slots/$n").is_some() }
+            assert app.device.Disk.read("$aside/${app.stored.MAIN}") == .Some(vault) && app.device.Disk.names("slots").is_empty()
         }
     }
 }

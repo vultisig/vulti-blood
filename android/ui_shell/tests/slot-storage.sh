@@ -15,7 +15,9 @@ echo 'Package { name: "app", src: ".", ffi: .Some { value: Ffi { symbols: [] } }
     sed -n '/^pub service Disk {/,/^}/ { /^    fn checked_/p; }' "$ws/app/core/device.blood"
     echo '}'
     sed -n '/^pub layer Folder(/,/^    fn read(/ { /^    fn read(/!p; }' "$ws/app/core/device.blood"
+    sed -n '/^    fn checked_names(folder: str) .*names_in(/p' "$ws/app/core/device.blood"
     echo '}'
+    sed -n '/^\(pub \)\{0,1\}fn names_in(/,/^}/p' "$ws/app/core/device.blood"
 } >app/device.blood
 {
     echo 'namespace app.phone'
@@ -30,6 +32,7 @@ test "Android distinguishes a new slot from a read failure" {
         let .Some(.Some(b)) = app.device.Disk.checked_read("slot") else { assert false; return }
         assert b == b"record"
         assert app.device.Disk.checked_read("slot/invalid").is_none()
+        assert app.device.Disk.checked_names("none-there") == .Some([]) && app.device.Disk.checked_names("slot").is_none()
         assert app.device.Disk.checked_remove("slot") is .Some(true)
         assert app.device.Disk.checked_remove("slot") is .Some(false)
     }

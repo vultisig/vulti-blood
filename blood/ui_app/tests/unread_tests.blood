@@ -1,0 +1,604 @@
+/// A file of ours that cannot be read for a moment is not one that is not there: nothing is written over it, cleared for it or begun anew. Each test
+/// tries it with that one file unread, sees that it is as it was, and that the same goes on once it can be read. Without a screen.
+namespace app.unread_tests
+
+const T0: u64 = 1766700000
+const NAME: str = "blood test one"
+
+fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
+fn went(r: Result<(), app.call.Fault>) needs { std.sys.Stdio } { if r is .Err(e) { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } }
+fn why(r: Result<(), app.call.Fault>) -> str { match r { .Ok(_) => "", .Err(e) => e.why.clone() } }
+fn text(t: str) -> Vec<u8> { std.bytes.of_str(t) }
+
+/// The vault, open. Its files are there.
+fn opened() -> app.session.Open needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let (key, _) = app.decoy_slot_tests.made()?
+    defer app.call.end(key)
+    app.decoy_slot_tests.shown(NAME, key, T0 + 20)?
+}
+fn login(host: str, now: u64) -> vault.entry.Entry needs { std.sys.Random } fails { app.call.Fault } { app.core_tests.login(host, "ada", "Test-1!other lamp", "", now)? }
+
+test "the main vault's file: an unlock is refused, and what lies beside the vault stays" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let o = opened()?
+            defer o.end()
+            for f in ["main/inbox/a1.note", app.relay.FILE, app.inbox.PEERS, app.beside.INBOX_LOG] { assert app.device.Disk.write(f, text("kept")) }
+            provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } {
+                assert why(try o.stored.set_main()) == app.stored.MAIN_UNREAD
+                assert !app.stored.no_main()
+            }
+            for f in ["main/inbox/a1.note", app.relay.FILE, app.inbox.PEERS, app.beside.INBOX_LOG] { assert app.device.Disk.read(f) == .Some(text("kept")) }
+            o.stored.set_main()?
+            assert app.device.Disk.read(app.relay.FILE) == .Some(text("kept"))
+        }
+    }) }
+}
+
+test "the roster, the log's copy and what came for the lock" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let o = opened()?
+            defer o.end()
+            app.beside.change() { mut m => m.set("members", text("{\"m-1\":1}")); true }
+            assert app.device.Disk.write(app.beside.NEWS, text("news")) && app.device.Disk.write(app.relay.OWN_USES, text("uses"))
+            let was = app.device.Disk.read(app.beside.ROSTER)
+            provide { app.decoy_slot_tests.Mute(d, app.beside.ROSTER) } { app.beside.note_seen(o.stored, T0 + 50) }
+            assert app.device.Disk.read(app.beside.ROSTER) == was && app.device.Disk.read(app.beside.NEWS).is_some() && app.device.Disk.read(app.relay.OWN_USES).is_some()
+            app.beside.note_seen(o.stored, T0 + 50)
+            assert (app.beside.kept() ?? app.link.In {}).raw("members").is_some() && app.device.Disk.read(app.beside.NEWS).is_none()
+
+            let log = app.device.Disk.read(app.beside.LOG)
+            assert log.is_some()
+            provide { app.decoy_slot_tests.Mute(d, app.beside.LOG) } { app.beside.keep_empty_log()? }
+            assert app.device.Disk.read(app.beside.LOG) == log
+
+            // Two parts of the log come while the vault is locked, the second when the first cannot be read.
+            let before = app.beside.held()
+            let .Some(h) = move before else { assert false; return }
+            let sum = app.beside.summary_of(h.log)?
+            h.end()
+            app.session.add(o.stored.log, app.session.sealed(o.unlocked, o.stored.vault, login("elm.example", T0 + 60)?)?)?
+            assert app.beside.take_records(app.beside.delta_of(o.stored.log, sum)?) == 1
+            let came = app.device.Disk.read(app.beside.INBOX_LOG)
+            app.session.add(o.stored.log, app.session.sealed(o.unlocked, o.stored.vault, login("fir.example", T0 + 61)?)?)?
+            let both = app.beside.delta_of(o.stored.log, sum)?
+            provide { app.decoy_slot_tests.Mute(d, app.beside.INBOX_LOG) } { assert app.beside.take_records(both) == 0 }
+            assert app.device.Disk.read(app.beside.INBOX_LOG) == came
+            // One read of two that fails.
+            for n in [0i64, 1] {
+                let left = std.sync.Shared.new_mutex<i64>(n)
+                defer std.sync.Shared.release_mutex<i64>(move left)
+                provide { app.decoy_slot_tests.Once(d, app.beside.INBOX_LOG, left) } { let _ = app.beside.merge_inbox_log(o.stored) }
+                assert app.device.Disk.read(app.beside.INBOX_LOG) == came
+            }
+            assert app.beside.merge_inbox_log(o.stored) == came
+        }
+    }) }
+}
+
+test "the activity of the lock, this device's and the others'" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let o = opened()?
+            defer o.end()
+            app.lockbox.ensure()
+            assert app.lockbox.record("get", "elm.example", "", [], T0 + 30)
+            let was = app.device.Disk.read(app.lockbox.BOX)
+            assert was.is_some()
+            provide { app.decoy_slot_tests.Mute(d, app.lockbox.BOX) } {
+                app.lockbox.ensure()
+                assert !app.lockbox.record("get", "fir.example", "", [], T0 + 31)
+            }
+            assert app.device.Disk.read(app.lockbox.BOX) == was
+            assert app.lockbox.record("get", "fir.example", "", [], T0 + 32)
+
+            let box = was ?? []
+            let roster: Vec<(u8, Vec<u8>)> = [(1, [1]), (2, [2]), (3, [3])]
+            assert app.boxes.keep(app.boxes.Box { id: 2, seq: 5, box: box.clone() }, 1, roster)
+            let had = app.device.Disk.read(app.boxes.FILE)
+            provide { app.decoy_slot_tests.Mute(d, app.boxes.FILE) } {
+                assert !app.boxes.keep(app.boxes.Box { id: 3, seq: 5, box: box.clone() }, 1, roster)
+                assert app.boxes.held(1, T0 + 33).is_empty()
+            }
+            assert app.device.Disk.read(app.boxes.FILE) == had
+            assert app.boxes.keep(app.boxes.Box { id: 3, seq: 5, box: box.clone() }, 1, roster) && app.boxes.others().len() == 2
+        }
+    }) }
+}
+
+test "a package that waits for Get, and the number of the last that was used" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let o = opened()?
+            defer o.end()
+            let of = text("{\"v\":1,\"used\":7,\"usedMark\":\"${app.brought.mark()}\"}")
+            assert app.device.Disk.write(app.beside.PACKAGE_OF, of) && app.brought.used_seq() == 7
+            provide { app.decoy_slot_tests.Mute(d, app.beside.PACKAGE_OF) } { assert !app.brought.store([1, 2, 3]) }
+            assert app.device.Disk.read(app.beside.PACKAGE_OF) == .Some(of) && app.device.Disk.read(app.beside.PACKAGE).is_none()
+            assert app.brought.store([1, 2, 3]) && app.brought.used_seq() == 7
+            for f in [app.beside.PACKAGE_OF, app.stored.MAIN] {
+                provide { app.decoy_slot_tests.Mute(d, f) } { assert !app.brought.refresh() }
+                assert app.device.Disk.read(app.beside.PACKAGE) == .Some([1, 2, 3])
+            }
+            // It is no package: with all of them read it goes.
+            assert !app.brought.refresh() && app.device.Disk.read(app.beside.PACKAGE).is_none() && app.brought.used_seq() == 7
+        }
+    }) }
+}
+
+test "what is held for the other devices, and what was used on them" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let (two, three) = (app.core_tests.soft_of(2)?, app.core_tests.soft_of(3)?)
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let o = opened()?
+            defer o.end()
+            let own = app.device.Keys.public()
+            let (a, b) = (app.relay.Ask { key: two.public.clone(), seen: T0 }, app.relay.Ask { key: three.public.clone(), seen: T0 })
+            app.relay.remember([a], true, own)
+            let l = app.relay.List { to: app.inbox.key_id(two.public), seen: T0, at: T0 + 1, news: 1 }
+            let _ = app.relay.take_lists([l], own, T0 + 2)
+            let was = app.device.Disk.read(app.relay.FILE)
+            assert was.is_some()
+            let mine = app.relay.Use { to: app.inbox.key_id(own), at: T0 + 100, note: "AAAA" }
+            let theirs = app.relay.Use { to: app.inbox.key_id(two.public), at: T0 + 100, note: "BBBB" }
+            provide { app.decoy_slot_tests.Mute(d, app.relay.FILE) } {
+                app.relay.remember([b.clone()], true, own)
+                let _ = app.relay.take_lists([app.relay.List { to: app.inbox.key_id(three.public), seen: T0, at: T0 + 1, news: 1 }], own, T0 + 2)
+                assert !app.relay.take_uses([mine.clone(), theirs.clone()], own, T0 + 101)
+            }
+            assert app.device.Disk.read(app.relay.FILE) == was && app.device.Disk.read(app.relay.TOLD).is_none()
+            assert app.relay.take_uses([mine], own, T0 + 101)
+            let told = app.device.Disk.read(app.relay.TOLD)
+            assert told.is_some()
+            let later = app.relay.Use { to: app.inbox.key_id(own), at: T0 + 102, note: "CCCC" }
+            for f in [app.relay.TOLD, app.beside.ROSTER] {
+                provide { app.decoy_slot_tests.Mute(d, f) } { assert !app.relay.take_uses([later.clone()], own, T0 + 103) }
+                assert app.device.Disk.read(app.relay.TOLD) == told
+            }
+            assert app.relay.take_uses([later], own, T0 + 103) && app.relay.news_uses().len() == 2
+
+            app.relay.add_own([1, 2, 3])
+            let uses = app.device.Disk.read(app.relay.OWN_USES)
+            provide { app.decoy_slot_tests.Mute(d, app.relay.OWN_USES) } { app.relay.add_own([4]) }
+            assert app.device.Disk.read(app.relay.OWN_USES) == uses
+            app.relay.add_own([4])
+            assert app.relay.own_uses().len() == 2
+        }
+    }) }
+}
+
+/// A save that waits, as it comes from another device: `member`'s, or "" for this vault's own.
+fn copied(o: app.session.Open, host: str, member: str) -> str needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let _ = app.inbox.add(login(host, T0 + 40)?, app.device.Keys.public(), T0 + 40)?
+    let _ = o.stored.device
+    let c = app.inbox.carried()[0].clone()
+    app.inbox.drop([c.name.clone()])
+    c.member = member.clone()
+    assert app.inbox.keep_copy(c, "X", app.device.Keys.public(), [], T0 + 41) == .Kept
+    app.inbox.carried()[0].name.clone()
+}
+
+test "a save whose note cannot be read waits: it is nobody's own till then, and is passed to no device" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        for member in ["m-1", ""] {
+            let d = files()
+            defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+            provide { app.device.Memory(d), app.device.Software(k) } {
+                let o = opened()?
+                defer o.end()
+                let n = copied(o, "elm.example", member)?
+                provide { app.decoy_slot_tests.Mute(d, "main/inbox/$n.meta") } {
+                    assert app.inbox.into_log(o)?.names.is_empty()
+                    let (t, saves): (app.inbox.Taken, Vec<Vec<u8>>) = (app.inbox.Taken {}, [])
+                    app.inbox.of_members(o, mut t, mut saves)?
+                    assert t.names.is_empty() && saves.is_empty()
+                    assert app.inbox.carried().is_empty()
+                }
+                assert app.inbox.waiting() == 1 && app.inbox.carried()[0].member == member
+                assert app.inbox.into_log(o)?.names.len() == (if member.is_empty() { 1 } else { 0 })
+            }
+        }
+    }) }
+}
+
+test "the list of the saves that are in the vault, and the keys of its devices" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let (two, three) = (app.core_tests.soft_of(2)?, app.core_tests.soft_of(3)?)
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let o = opened()?
+            defer o.end()
+            let _ = copied(o, "elm.example", "")?
+            let c = app.inbox.carried()[0].clone()
+            app.inbox.drop([c.name.clone()])
+            app.inbox.done([c.hash.clone()])
+            let was = app.device.Disk.read(app.inbox.DONE)
+            provide { app.decoy_slot_tests.Mute(d, app.inbox.DONE) } {
+                app.inbox.done(["0123456789abcdef0123456789abcdef"])
+                assert app.inbox.keep_copy(c, "X", app.device.Keys.public(), [], T0 + 50) == .Failed
+            }
+            assert app.device.Disk.read(app.inbox.DONE) == was && app.inbox.waiting() == 0
+            app.inbox.done(["0123456789abcdef0123456789abcdef"])
+            assert app.inbox.done_list().len() == 2
+
+            let own = app.device.Keys.public()
+            app.inbox.remember_keys([two.public.clone()], own)
+            provide { app.decoy_slot_tests.Mute(d, app.inbox.PEERS) } { app.inbox.remember_keys([three.public.clone()], own) }
+            assert app.inbox.peers() == [two.public.clone()]
+            app.inbox.remember_keys([three.public.clone()], own)
+            assert app.inbox.peers().len() == 2
+        }
+    }) }
+}
+
+test "a membership that cannot be read is not none: what comes for it waits" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let s = app.member.none()
+            s.member = "m-1"
+            s.key = app.device.Keys.public()
+            s.seq = 3
+            assert s.save()
+            assert app.member.store([1, 2, 3], 0, 9)
+            let was = app.device.Disk.read(app.member.PENDING)
+            assert was.is_some()
+            for f in [app.member.SHIP, app.member.PENDING] {
+                provide { app.decoy_slot_tests.Mute(d, f) } { assert !app.member.store([4, 5, 6], 0, 10); assert !app.member.refresh() }
+                assert app.device.Disk.read(app.member.PENDING) == was
+            }
+            provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } { assert !app.member.refresh() }
+            assert app.device.Disk.read(app.member.PENDING) == was
+            provide { app.decoy_slot_tests.Mute(d, app.member.SHIP) } { assert why(try { let _ = app.member.ship_surely()? }) == app.places.UNREAD_SAID }
+            // It is no package: with all of them read it goes.
+            assert !app.member.refresh() && app.device.Disk.read(app.member.PENDING).is_none()
+        }
+    }) }
+}
+
+test "Get's store, the codes left for the app, the SSH keys' names and the devices that were asked about" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let o = opened()?
+            defer o.end()
+            assert app.device.Disk.write(app.quick.STORE, text("store"))
+            provide { app.decoy_slot_tests.Mute(d, app.quick.STORE) } {
+                assert why(try { let s = app.fill.store()?; app.call.end(s) }) == app.places.UNREAD_SAID
+                assert why(try { let _ = app.locked.with_login(app.quick.STORE, "elm.example", login("elm.example", T0)?)? }) == app.places.UNREAD_SAID
+            }
+
+            assert app.fill.add_piece(text("{\"id\":\"a\",\"at\":$T0}"), T0)
+            let was = app.device.Disk.read(app.fill.CODES_OUT)
+            provide { app.decoy_slot_tests.Mute(d, app.fill.CODES_OUT) } {
+                assert !app.fill.add_piece(text("{\"id\":\"b\",\"at\":$T0}"), T0)
+                assert app.fill.take_pieces(T0).is_empty()
+            }
+            assert app.device.Disk.read(app.fill.CODES_OUT) == was && app.fill.take_pieces(T0).len() == 1 && app.device.Disk.read(app.fill.CODES_OUT).is_none()
+
+            let list = app.ssh.encode([app.ssh.Listed { blob: [1], name: "theirs", signer: "device:1", key_id: [], home: 1 }])
+            assert app.device.Disk.write(app.ssh.LIST, list)
+            for f in [app.ssh.LIST, app.stored.MAIN] {
+                provide { app.decoy_slot_tests.Mute(d, f) } { assert !app.ssh.keep(o) }
+                assert app.device.Disk.read(app.ssh.LIST) == .Some(list.clone())
+            }
+            for f in [app.ssh.LIST, app.ssh.ROOT, app.ssh.ME] { provide { app.decoy_slot_tests.Mute(d, f) } { assert !app.ssh.clear() } }
+            assert app.ssh.clear()
+
+            app.devices.keep(2, T0 + 5)?
+            provide { app.decoy_slot_tests.Mute(d, app.devices.KEPT) } { assert why(try app.devices.keep(3, T0 + 6)) == app.places.UNREAD_SAID }
+            assert app.devices.kept() == [(2u8, T0 + 5)]
+            app.devices.keep(3, T0 + 6)?
+            assert app.devices.kept().len() == 2
+        }
+    }) }
+}
+
+test "whether a vault is here: a file that cannot be read may be one's" {
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d) } {
+        assert !app.device_keys.vault_here()
+        for f in [app.beside.ROSTER, "main/member/membership.json"] { provide { app.decoy_slot_tests.Mute(d, f) } { assert app.device_keys.vault_here() } }
+    }
+}
+
+fn live_watches() -> u64 needs { app.device.Disk } { if app.beside.kept() is .Some(m) { app.cosigners.live(app.cosigners.read(m)).len() } else { 99 } }
+
+test "a watch that has left, and the roster cannot be read: it is looked for again, and then it goes" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } {
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        let pin = Vec.filled(app.adding.WHOLE, 7u8)
+        let key: [u8; 65] = [4; 65]
+        let (p, k) = (std.enc.base64_str(pin, .Standard), std.enc.base64_str(key, .Standard))
+        provide { app.device.Memory(d) } {
+            assert app.device.Disk.write(app.stored.MAIN, text("a vault")) && app.device.Disk.write("main/roster.json", text("{\"v\":1,\"device\":1,\"roster\":{},\"cosigners\":[{\"id\":6,\"pin\":\"$p\",\"key\":\"$k\",\"name\":\"Ada's Watch\",\"at\":5,\"epoch\":1}]}"))
+            assert live_watches() == 1
+            let w = app.Watch { clock: 9, gone: [(pin.clone(), [app.auto.mark_of(text("a vault"))])] }
+            provide { app.decoy_slot_tests.Mute(d, "main/roster.json") } { assert !w.left() && w.gone.len() == 1 }
+            assert live_watches() == 1 && w.left() && w.gone.is_empty() && live_watches() == 0
+        }
+    }
+}
+
+/// A folder that cannot be listed.
+layer Unlisted(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, folder: str): app.device.Disk {
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(d) } { app.device.Disk.checked_read(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(d) } { app.device.Disk.read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
+    fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
+    fn names(of: str) -> Vec<str> { if of == folder { [] } else { provide { app.device.Memory(d) } { app.device.Disk.names(of) } } }
+    fn checked_names(of: str) -> Option<Vec<str>> { if of == folder { .None } else { provide { app.device.Memory(d) } { app.device.Disk.checked_names(of) } } }
+    fn changed(_name: str) -> u64 { 0 }
+}
+/// A write of a name with this end fails: nothing is there, or with `lands` all of it is, and nobody knows. `stuck`: such a file cannot be taken away either.
+layer Refuses(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, end: str, lands: bool, stuck: bool): app.device.Disk {
+    fn write(name: str, bytes: [u8]) -> bool {
+        let no = name.ends_with(end)
+        if !no || lands { let _ = provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) } }
+        !no
+    }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(d) } { app.device.Disk.checked_read(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(d) } { app.device.Disk.read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { if stuck && name.ends_with(end) { .None } else { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } } }
+    fn remove(name: str) { if !(stuck && name.ends_with(end)) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } } }
+    fn names(of: str) -> Vec<str> { provide { app.device.Memory(d) } { app.device.Disk.names(of) } }
+    fn checked_names(of: str) -> Option<Vec<str>> { provide { app.device.Memory(d) } { app.device.Disk.checked_names(of) } }
+    fn changed(_name: str) -> u64 { 0 }
+}
+
+test "a copy is kept with what is said of it, or not at all" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let o = opened()?
+            defer o.end()
+            let _ = app.inbox.add(login("elm.example", T0 + 40)?, app.device.Keys.public(), T0 + 40)?
+            let c = app.inbox.carried()[0].clone()
+            app.inbox.drop([c.name.clone()])
+            c.member = "m-1"
+            for end in [".meta", ".bin"] { for lands in [false, true] {
+                provide { Refuses(d, end, lands, false) } { assert app.inbox.keep_copy(c, "X", app.device.Keys.public(), [], T0 + 41) == .Failed }
+                assert app.device.Disk.names(app.inbox.FOLDER).is_empty()
+            } }
+            // The save is there though its write failed, and does not go: then what is said of it stays too, and it joins no vault by itself.
+            provide { Refuses(d, ".bin", true, true) } { assert app.inbox.keep_copy(c, "X", app.device.Keys.public(), [], T0 + 41) == .Failed }
+            assert app.inbox.waiting() == 1 && app.inbox.carried()[0].member == "m-1" && app.inbox.into_log(o)?.names.is_empty()
+            app.inbox.drop([app.inbox.carried()[0].name.clone()])
+            // An unlock between the two writes: what is said of a member's save stays, of any other it goes.
+            assert app.device.Disk.write("main/inbox/a1.meta", text("{\"member\":\"m-1\"}")) && app.device.Disk.write("main/inbox/b2.meta", text("{\"carried\":true}"))
+            let _ = app.inbox.into_log(o)?
+            assert app.device.Disk.names(app.inbox.FOLDER) == ["a1.meta"]
+            app.device.Disk.remove("main/inbox/a1.meta")
+            assert app.inbox.keep_copy(c, "X", app.device.Keys.public(), [], T0 + 41) == .Kept && app.inbox.carried()[0].member == "m-1"
+        }
+    }) }
+}
+
+test "Delete vault from the decoy says so when a folder cannot be listed or a file does not go" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        for folder in ["slots", "blobs", app.inbox.FOLDER] {
+            let d = files()
+            defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+            provide { app.device.Memory(d), app.device.Software(k) } {
+                let o = opened()?
+                o.end()
+                assert app.device.Disk.write("blobs/b1", [1]) && app.device.Disk.write("main/inbox/a1.bin", [1])
+                provide { Unlisted(d, folder) } { assert why(try app.stored.remove_all()) == app.places.UNREAD_SAID }
+                // What could go went.
+                assert app.stored.no_main() && app.device.Disk.read(app.stored.NO_VAULT).is_none() && (folder == "slots") == !app.device.Disk.names("slots").is_empty()
+                if folder != "slots" {
+                    assert app.device.Disk.write("$folder/x9", [1])
+                    provide { Refuses(d, "x9", false, true) } { assert why(try app.stored.remove_all()) == app.stored.unwritten().why }
+                }
+                app.stored.remove_all()?
+                assert app.device.Disk.read(app.stored.NO_VAULT).is_some() && app.device.Disk.names("blobs").is_empty() && app.device.Disk.names(app.inbox.FOLDER).is_empty()
+                let f = app.stored.find(NAME)?
+                assert f.vault.is_none()
+                app.call.end(f.slot)
+                app.call.end(f.decoy_slot)
+            }
+        }
+    }) }
+}
+
+test "slots that cannot be listed: nothing is saved among them, none is added, and the device counts as one with a vault" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            assert app.stored.has_no_vault()
+            provide { Unlisted(d, "slots") } { assert !app.stored.has_no_vault() && app.device_keys.vault_here() }
+            let o = opened()?
+            defer o.end()
+            let all = app.device.Disk.names("slots")
+            let own = app.decoy_slot_tests.own_file(o.stored.slot)?
+            let was = app.device.Disk.read(own)
+            provide { Unlisted(d, "slots") } {
+                assert why(try o.save(login("elm.example", T0 + 40)?, T0 + 40)) == app.places.UNREAD_SAID
+                assert !app.stored.round([])
+            }
+            assert app.device.Disk.names("slots") == all && app.device.Disk.read(own) == was
+            o.save(login("fir.example", T0 + 41)?, T0 + 41)?
+            assert app.device.Disk.names("slots") == all && app.device.Disk.read(own) != was
+        }
+    }) }
+}
+
+test "the backup that is written over the last one: refused while a file cannot be read, made without one that is not there" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let d = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+        provide { app.device.Memory(d), app.device.Software(k) } {
+            let o = opened()?
+            defer o.end()
+            let (a, b) = (app.blobs.seal(text("the first"), "a.txt", "text/plain")?, app.blobs.seal(text("the second"), "b.txt", "text/plain")?)
+            let ids = [a.blob.clone(), b.blob.clone()]
+            let made = app.backup.seal_over(o, app.backup.read(ids), T0 + 50)?
+            assert made.files == 2 && made.missing == 0
+            provide { app.decoy_slot_tests.Mute(d, "blobs/${b.blob}") } {
+                let r = app.backup.read(ids)
+                assert r.unread == 1 && r.missing == 1 && r.blobs.len() == 1
+                assert why(try { let _ = app.backup.seal_over(o, move r, T0 + 51)? }) == app.places.UNREAD_SAID
+            }
+            app.device.Disk.remove("blobs/${b.blob}")
+            let less = app.backup.seal_over(o, app.backup.read(ids), T0 + 52)?
+            assert less.files == 1 && less.missing == 1
+        }
+    }) }
+}
+
+/// On a real disk: a folder that is not there has nothing in it, and what is no folder cannot be listed.
+test "a folder of a real disk" {
+    provide { std.sys.Host, std.os.Libc } { went(try {
+        let root = "/tmp/vb-unread-${std.enc.hex_str(try { std.sys.Random.bytes(8)? } catch { _ => { fail app.stored.bad() } })}"
+        provide { app.device.Folder(root.clone()) } {
+            assert app.device.Disk.checked_names("slots") == .Some([])
+            assert app.device.Disk.write("slots/b", [1]) && app.device.Disk.write("slots/a", [1])
+            assert app.device.Disk.checked_names("slots") == .Some(["a", "b"]) && app.device.Disk.names("slots") == ["a", "b"]
+            assert app.device.Disk.checked_names("slots/a").is_none() && app.device.Disk.names("slots/a").is_empty()
+            for f in ["slots/a", "slots/b"] { app.device.Disk.remove(f) }
+        }
+        let _ = try { std.sys.Fs.remove("$root/slots")?; std.sys.Fs.remove(root)? }
+    }) }
+}
+
+test "the main vault's file at the starts of the app: the first that cannot read it notes it, the next one says again, and one that reads it forgets" {
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d) } {
+        let start = false
+        // None there, on a new device: nothing is noted.
+        assert app.stored.main_unread(mut start) == .No && !start && app.device.Disk.names("main").is_empty()
+        assert app.device.Disk.write(app.stored.MAIN, text("a vault"))
+        provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } {
+            // Another vault to the front and back again is no other start.
+            assert app.stored.main_unread(mut start) == .Once && start && app.stored.main_unread(mut start) == .Once
+            let next = false
+            assert app.stored.main_unread(mut next) == .Again && !next && app.stored.main_unread(mut next) == .Again
+        }
+        let good = false
+        assert app.stored.main_unread(mut good) == .No && app.device.Disk.names("main") == ["vault.bin"]
+        provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } { let after = false; assert app.stored.main_unread(mut after) == .Once }
+        // A note that cannot be read, or not be written, is no reason to say again.
+        provide { app.decoy_slot_tests.Mute(d, "main/") } { let last = false; assert app.stored.main_unread(mut last) == .Once && !last }
+        assert app.device.Disk.read(app.stored.MAIN) == .Some(text("a vault"))
+    }
+}
+
+test "what the app's folder lies on goes away and comes back: nothing is said not to be there, nothing is made, and all is as it was" {
+    provide { std.tasks.PoolTasks, std.sys.Host, std.os.Libc, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let dir = try { std.r#test.TempDir.with_prefix("gone")? } catch { _ => { fail app.stored.bad() } }
+        defer dir.close_quiet()
+        let top = dir.path().clone()
+        let root = "$top/drive/app"
+        // A new device: the folder that the app's is made in is there, and the app's is not yet.
+        assert try { std.sys.Fs.make_dir_all("$top/drive")?; true } catch { _ => false }
+        provide { app.device.Folder(root.clone()), app.device.Software(k) } {
+            assert app.stored.no_main() && app.stored.has_no_vault() && app.device.Disk.checked_remove("main/x") == .Some(false)
+            let o = opened()?
+            let (slots, vault) = (app.device.Disk.checked_names("slots") ?? [], app.device.Disk.read(app.stored.MAIN))
+            assert slots.len() >= 5 && vault.is_some()
+            assert try { std.sys.Fs.rename("$top/drive", "$top/away")?; true } catch { _ => false }
+            for f in [app.stored.MAIN, "main/never"] { assert app.device.Disk.checked_read(f).is_none() && app.device.Disk.checked_remove(f).is_none() }
+            assert app.device.Disk.checked_names("slots").is_none() && !app.stored.no_main() && !app.stored.has_no_vault() && app.device_keys.vault_here()
+            let start = false
+            assert app.stored.main_unread(mut start) == .Once
+            for name in [NAME, "no such name"] { assert why(try { let v = app.decoy_slot_tests.found(name)?; v.end() }) == app.places.UNREAD_SAID }
+            assert why(try o.stored.set_main()) == app.stored.MAIN_UNREAD
+            assert !why(try o.save(login("elm.example", T0 + 40)?, T0 + 40)).is_empty()
+            assert !why(try app.stored.remove_all()).is_empty()
+            assert !app.device.Disk.write("main/new", [1]) && app.device.Disk.soon("slots/new", [1]) == .Some(false)
+            app.device.Disk.alone("main/x") { () }
+            // No new folder where the old one was.
+            assert app.places.absent("$top/drive")
+            o.end()
+            assert try { std.sys.Fs.rename("$top/away", "$top/drive")?; true } catch { _ => false }
+            assert app.device.Disk.checked_names("slots") == .Some(slots) && app.device.Disk.read(app.stored.MAIN) == vault
+            let v = app.decoy_slot_tests.found(NAME)?
+            assert !v.decoy
+            v.end()
+        }
+        // The home of a vault is as the folder that it lies in.
+        assert app.device.stands("$root/homes/1") && !app.device.stands("$top/none/app/homes/1") && app.device.stands("$top/new") && !app.device.stands("$top/none/new")
+    }) }
+}
+
+test "a start says again only some minutes after the first that could not read it" {
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d) } {
+        provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } { let start = false; assert app.stored.main_unread(mut start) == .Once }
+        // Its time is not known.
+        assert app.stored.unread_since(T0)
+        std.sync.Shared.with_mutex<app.device.Files, ()>(d, |mut f: app.device.Files| f.written("main/unread", T0))
+        assert !app.stored.unread_since(T0) && !app.stored.unread_since(T0 + 119) && app.stored.unread_since(T0 + 120)
+        // The clock was set back a little, and by a day.
+        assert !app.stored.unread_since(T0 - 100) && app.stored.unread_since(T0 - 86400)
+        // The next start that cannot read it leaves the first one's note.
+        provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } { let next = false; assert app.stored.main_unread(mut next) == .Again }
+        assert app.device.Disk.changed("main/unread") == T0
+    }
+}
+
+test "the old files go aside all together or not at all" {
+    provide { std.tasks.PoolTasks, std.sys.Host, std.os.Libc, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let dir = try { std.r#test.TempDir.with_prefix("aside")? } catch { _ => { fail app.stored.bad() } }
+        defer dir.close_quiet()
+        let (root, group) = ("${dir.path()}/app", "${dir.path()}/group")
+        provide { app.device.Folder(group.clone()) } { assert app.device.Disk.write("one", [1]) && app.device.Disk.write("deep/two", [2]) }
+        provide { app.device.Folder(root.clone()), app.device.Software(k) } {
+            let o = opened()?
+            o.end()
+            assert app.device.Disk.write("sub/stuck", [3])
+            let slots = app.device.Disk.checked_names("slots")
+            // "sub/stuck" finds no folder to go to, as a folder that Windows does not move.
+            for names in [["main", "sub/stuck", "slots"], ["main", "slots", "sub/stuck"]] {
+                assert app.places.aside([(group.clone(), ["one", "deep"]), ("", ["x"]), (root.clone(), names.to_vec())], "before").is_none()
+                assert app.places.absent("$root/before") && app.places.absent("$group/before") && app.device.Disk.checked_names("slots") == slots
+                provide { app.device.Folder(group.clone()) } { assert app.device.Disk.read("one") == .Some([1]) && app.device.Disk.read("deep/two") == .Some([2]) }
+                let v = app.decoy_slot_tests.found(NAME)?
+                assert !v.decoy
+                v.set_main()?
+                v.end()
+            }
+            // A folder of that name that was there before is left alone.
+            assert app.device.Disk.write("before/own", [4]) && app.places.aside([(root.clone(), ["main", "sub/stuck"])], "before").is_none()
+            assert app.device.Disk.read("before/own") == .Some([4]) && app.places.absent("$root/before-2")
+            assert app.places.aside([(group.clone(), ["one", "deep"]), (root.clone(), ["main", "none", "slots"])], "before") == .Some("before-2")
+            assert app.stored.has_no_vault() && app.stored.no_main() && app.device.Disk.checked_names("before-2/slots") == slots && app.places.absent("$group/one")
+        }
+    }) }
+}

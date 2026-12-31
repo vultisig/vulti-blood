@@ -5,7 +5,7 @@ unlocked_vault_seal_entry|mac/reconcile.blood|s/^                    u.saw(key, 
 unlocked_vault_seal_entry|mac/reconcile.blood|s/let s = u.session.stamped(e)$/let s = e.clone()/
 unlocked_vault_seal_entry|mac/reconcile.blood|s/if out.len() < mac.opening.most(s) {/if false {/
 unlocked_vault_reconcile|mac/reconcile.blood|s/RECENT_KEPT: u64 = 20/RECENT_KEPT: u64 = 19/
-unlocked_vault_reconcile|mac/reconcile.blood|s/ADDED_ALONE_MAX: u64 = 5/ADDED_ALONE_MAX: u64 = 6/
+unlocked_vault_reconcile|mac/reconcile.blood|s/ADDED_ALONE_MAX: u64 = 5/ADDED_ALONE_MAX: u64 = 4/
 unlocked_vault_reconcile|mac/reconcile.blood|s/ || k == .Shared || k == .Status }/ }/
 unlocked_vault_reconcile|mac/reconcile.blood|s/v.as_bool()?, .None => true/v.as_bool()?, .None => false/
 unlocked_vault_reconcile|mac/reconcile.blood|s/ \&\& !named.contains_str(e.id)//

@@ -126,9 +126,7 @@ fn Renaming.is_ready(mut r: Renaming, at: u64, m: app.link.In) needs { app.devic
 /// All have the vault under both names: this device moves, says so, and the old slots go.
 fn Renaming.all_renamed(mut r: Renaming) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     // The vault was open while the codes were on screen: what changed meanwhile is in its slot.
-    let f = app.stored.find(r.stored.name)?
-    let .Some(v) = move f.vault else { app.call.end(f.slot); app.call.end(f.decoy_slot); fail app.call.Fault { tag: app.call.OTHER, why: "no vault" } }
-    let fresh = v
+    let fresh = r.stored.reread()?
     if fresh.decoy != r.stored.decoy || app.stored.blob_of_vault(fresh.vault)? != app.stored.blob_of_vault(r.stored.vault)? { fresh.end(); fail app.call.Fault { tag: app.call.OTHER, why: "Mismatch: the vault changed" } }
     r.stored.end()
     r.stored = move fresh

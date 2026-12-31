@@ -23,8 +23,8 @@ pub struct OwnKeys {
 }
 
 /// `Key`: the key that finds it is gone. `Elsewhere`: it lies in these folders, which this build does not call its own. `Gone`: the app was updated, and neither
-/// what it kept nor its keys are here: each start makes both, so they were.
-@derive(Eq, Show) pub enum Stopped { No, Key, Elsewhere { folders: Vec<str> }, Gone }
+/// what it kept nor its keys are here: each start makes both, so they were. `Unread`: the main vault's file could not be read, at this start and at one before.
+@derive(Eq, Show) pub enum Stopped { No, Key, Elsewhere { folders: Vec<str> }, Gone, Unread }
 
 /// `IdentityCheck.Result`: this device's key beside the one its other devices know it by.
 @derive(Copy, Eq, Show) pub enum Known { Same, KeyChanged, PqChanged }
@@ -80,6 +80,10 @@ pub fn compare(own: [u8], pinned: [u8]) -> Known {
 }
 
 fn App.keys_found(mut s: App, make: bool, found: app.device.Loaded, known: Known, software: bool, stop: Stopped) {
+    // The vault's file cannot be read again: the same page, with the same way out. Not over a keychain that does not answer yet, which is asked again.
+    // Nor where this device has another vault: the page would shut that one off, and its way out would set both aside. The home says it, and leads to the other.
+    let again = stop == .No && !make && s.main_unread == .Again && s.main_apart && s.vaults.other == 0 && !s.route.other && !(found is .Unavailable { .. })
+    if again { s.own.stop = .Unread; s.own.trouble = ""; s.own.lost = false; s.error = ""; s.sheet = .None; s.version_up(); return }
     if stop != .No { s.own.stop = stop.clone(); s.own.trouble = ""; s.own.lost = false; s.sheet = .None; s.version_up(); return }
     let anew = s.own.stop != .No
     match found {
@@ -134,15 +138,15 @@ const ANEW_REFUSED: str = "The old files could not all be moved out of the way. 
 
 /// The only page there is, while a vault is here that nothing opens.
 fn draw_stopped(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.scroll("stopped", ui.Box { w: .Fill, h: .Fill, gap: 14.0, align: .Center, justify: .Center, pad: ui.Insets.all(28.0), style: v.style(ui.Style { bg: .Some(c.surface) }) }) { mut v =>
+    scroll_middle(mut v, "stopped", 14.0, 28.0, { mut v =>
         app.look.middle(mut v, "shut", s.t(if s.own.stop == .Gone { LOST_ALL } else { SHUT }), app.look.TITLE, ui.FACE_BOLD, c.word)
         v.describe_heading()
-        let why = match s.own.stop { .Elsewhere { folders } => s.words.with(SHUT_PLACE, [std.text.join(folders, "”, “")]), .Gone => s.t(LOST_ALL_SAID), _ => s.t(SHUT_KEY) }
+        let why = match s.own.stop { .Elsewhere { folders } => s.words.with(SHUT_PLACE, [std.text.join(folders, "”, “")]), .Gone => s.t(LOST_ALL_SAID), .Unread => s.t(app.stored.MAIN_UNREAD), _ => s.t(SHUT_KEY) }
         app.look.middle(mut v, "why", why, app.look.BODY, ui.FACE_REGULAR, c.soft)
         if s.own.trouble == ANEW_REFUSED { app.look.middle(mut v, "no", s.t(ANEW_REFUSED), app.look.BODY, ui.FACE_REGULAR, c.error) }
         if !s.words.os.phone() { app.look.button(mut v, "quit", s.t("Quit Vulti"), .Primary, true, c, .Quit) }
         app.look.button(mut v, "anew", s.t(ANEW), .Quiet, !s.is_running("keys"), c, .AskAnew)
-    }
+    }, if s.words.os.phone() { s.h } else { 0.0 })
 }
 
 /// `keyStorage`: said where a key of this device is not in the Secure Enclave. Keep it below the controls.
