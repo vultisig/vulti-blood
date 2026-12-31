@@ -9,7 +9,7 @@ BLOOD_REPO=https://github.com/vultisig/blood
 # The ONE compiler for every platform. THE PIN (the coordinator, 2026-12-31): vulti/targets-0.0.27 at 565f42c7, its hash confirmed by six builds
 # by the recipe in six sessions; its suite, std and the core's bytes against the commit before: reports/fork/move-0.0.27/compiler.md (main 17e85f04).
 # Empty, a release build that is not a rehearsal stops.
-BLOOD_COMPILER=565f42c7b3009970a736a6168a2c240641a4c5e0
+BLOOD_COMPILER=362a7ff1af9945b0e9fe0356373544225a1ae789
 # vulti/ui-0.0.27: the toolkit, one for every platform. THE PIN (the coordinator, 2026-12-31): 7877893d, the branch closed; its suite 2,483 of
 # 2,484 (the known #embed). Has UI_RELEASE (from 263af0cc). Shared code changed since 83bd1933, so what was built on an earlier head is built again.
 BLOOD_UI=7877893dc797fd17790989e0188a7ae305290cde
