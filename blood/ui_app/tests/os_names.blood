@@ -31,8 +31,8 @@ pub fn on_each(mut w: app.walk.Walk) -> Vec<str> {
 }
 
 test "each system's words: its own check, settings and keys, in the person's language; the Mac's as they were" {
-    let w = app.words.Words.read("de", std.bytes.of_str("{\"Windows Hello\":\"Windows Hello\",\"your password\":\"dein Passwort\",\"Settings › General › AutoFill & Passwords\":\"Einstellungen › AutoFill\",\"Click or ⌘⇧L\":\"Klick oder ⌘⇧L\",\"{0} passwords saved on this computer haven't synced yet. Open Vulti near your other devices to sync them.\":{\"one\":\"{0} auf diesem Computer\",\"other\":\"{0} auf diesem Computer!\"}}")) ?? { assert false; return }
-    let unsynced = "{0} passwords saved on this Mac haven't synced yet. Open Vulti near your other devices to sync them."
+    let w = app.words.Words.read("de", std.bytes.of_str("{\"Windows Hello\":\"Windows Hello\",\"your password\":\"dein Passwort\",\"Settings › General › AutoFill & Passwords\":\"Einstellungen › AutoFill\",\"Click or ⌘⇧L\":\"Klick oder ⌘⇧L\",\"{0} passwords saved on this computer haven't synced yet. Open Vulti on your other devices to sync them.\":{\"one\":\"{0} auf diesem Computer\",\"other\":\"{0} auf diesem Computer!\"}}")) ?? { assert false; return }
+    let unsynced = "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them."
     for (o, check, keys, wait) in [(app.os.Os.Mac, "Touch ID", "Klick oder ⌘⇧L", "2 passwords saved on this Mac"), (.Ios, "Face ID", "Klick oder ⌘⇧L", "2 passwords saved on this phone"), (.Android, "Fingerprint", "Klick oder Alt+Shift+L", "2 passwords saved on this phone")
         (.Linux, "dein Passwort", "Klick oder Alt+Shift+L", "2 auf diesem Computer!"), (.Windows, "Windows Hello", "Klick oder Alt+Shift+L", "2 auf diesem Computer!")] {
         w.os = o

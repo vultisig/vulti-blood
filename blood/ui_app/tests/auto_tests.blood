@@ -60,7 +60,7 @@ pub fn Three.meet(mut t: Three, host: str, guest: str) {
 }
 
 /// A save on a locked device, at its time.
-fn save(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+pub fn save(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     provide { app.device.Memory(o.f), app.device.Guarded(o.k) } { assert try { let _ = app.inbox.add(login(site, "ada")?, app.device.Keys.public(), o.now)?; true } catch { app.call.Fault { .. } => false } }
     o.w.s.todo.push(.Sharing { work: .Unsynced })
     o.turn(wire)
@@ -1073,7 +1073,7 @@ test "the other device locks while this one is still opening: it opens all the s
         std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("over.$sid", []))
         for _ in 0..3 { t.b.turn(t.wire) }
         assert t.b.kind() == "unlocked" && t.b.w.s.open.there() && t.b.w.s.error.is_empty() && !t.b.w.s.flow.on() && !t.b.w.s.linked_to(1)
-        assert t.b.seen().contains("Not linked") && !t.b.seen().contains("Connection lost")
+        assert t.b.seen().contains("AXButton Show code") && !t.b.seen().contains("Connection lost")
         t.end()
     } catch { e => why(e) } }
 }

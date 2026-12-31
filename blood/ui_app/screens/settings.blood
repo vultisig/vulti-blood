@@ -38,7 +38,6 @@ fn draw_settings(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 preference_row(s, mut v, .Agent, "terminal", "", c)
             }
         }
-        app.system.draw_trial(s, mut v, c)
         app.system.draw_about(s, mut v, c)
     }
 }
