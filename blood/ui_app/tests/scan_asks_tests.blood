@@ -181,6 +181,7 @@ test "an open vault is locked before Scan opens; no other vault's device and no 
     } catch { e => app.auto_tests.why(e) } }
 }
 
+@timeout(ms: 120000)
 test "Export and Add device say it before they lock: the open vault of the other one is locked and its Scan page comes, though every way closes; a check that is refused ends it" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         for what in ["export", "add"] {

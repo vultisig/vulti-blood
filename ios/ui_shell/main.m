@@ -266,10 +266,15 @@ static NSString *VBReadyFolder(NSString *home) {
 // The picture that iOS keeps for the app switcher is taken after this: a plain window lies over everything, sheets too (AppCover,
 // VultiPhoneApp.swift). And the vault locks, with a little of the background's time so that `bye` goes out (lockInBackground).
 - (void)sceneDidEnterBackground:(UIScene *)scene {
+#ifdef VB_CAPTURE_allowed
+    // release/capture: these builds may be captured, the app switcher's picture too. The vault locks all the same.
+    BOOL bare = YES;
+#else
     BOOL bare = NO;
+#endif
 #ifdef VB_DRIVE
     // The broken copy, for the check of what iOS keeps (run.sh, NO_COVER=1): without the cover the kept picture must show the app.
-    bare = getenv("VB_NO_COVER") != NULL;
+    bare = bare || getenv("VB_NO_COVER") != NULL;
 #endif
     if (!_cover && !bare) {
         UIWindow *w = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];

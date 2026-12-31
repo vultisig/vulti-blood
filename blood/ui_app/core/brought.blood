@@ -29,7 +29,9 @@ pub fn store(sealed: [u8]) -> bool needs { app.device.Disk } {
     let m = try { about_surely()? } catch { app.call.Fault { .. } => return false }
     if k.is_empty() || !app.device.Disk.write(app.beside.PACKAGE, sealed) { return false }
     m.set("mark", std.bytes.of_str("\"$k\""))
-    app.device.Disk.write(app.beside.PACKAGE_OF, m.whole())
+    let done = app.device.Disk.write(app.beside.PACKAGE_OF, m.whole())
+    app.places.even()
+    done
 }
 
 /// It was used, or does not count: it goes, unless another came meanwhile.
@@ -40,6 +42,7 @@ fn gone(sealed: [u8], seq: u64) needs { app.device.Disk } {
     m.set_num("used", seq)
     m.set("usedMark", std.bytes.of_str("\"${mark()}\""))
     let _ = app.device.Disk.write(app.beside.PACKAGE_OF, m.whole())
+    app.places.even()
 }
 
 /// After a Get's user check, before its lookup: the store is made anew from what came. Two uses of the key for each site.

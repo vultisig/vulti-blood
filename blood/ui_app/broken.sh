@@ -105,6 +105,8 @@ a revealed value stays when its login has gone~app/state.blood~s/else { s.hide()
 the list behind Settings takes the sheet's width~app/state.blood~s/std.num.min(COLUMN, s.w - 2.0 \* ASIDE)/std.num.min(COLUMN, s.page_wide() - 2.0 * ASIDE)/~the list behind Settings
 hung disk: the vault is ended under a save that is out~app/jobs.blood~s/if s.old_waits() \&\& !s.saving() {/if s.old_waits() {/~a save that hangs at any of its files
 hung disk: a refusal after Lock is not told~app/saves.blood~s/^    if !s.open.there() \&\& fault.is_some() \&\& then.by_person() .*$//~a save that hangs at any of its files
+hung disk: a round that is given up keeps its times~app/saves.blood~s/^    if s.cut \&\& .*$//~a round that is given up
+hung disk: what the app notes of a sync is told as the person's~app/groups/sharing.blood~s/s.change(\[e.twin()\], .Told { n: 0 })/s.change([e.twin()], .Nothing)/~a round that is given up
 full disk: what is lost at Lock is not told~app/jobs.blood~s/catch { _ => lost = unsaved }/catch { _ => () }/~a disk that refuses: the vault locks
 full disk: the app's own saves are told of~app/saves.blood~s/{ .Told { .. } | .First { .. } | .TakenIn { .. } => false, _ => true }/{ _ => true }/~a save that the disk refused, and room again
 full disk: a refused save begins again at once~app/saves.blood~s/^    if fault.is_some() { s.own_uses.seen = s.open.version }$//~a disk that refuses: a save is not
@@ -357,6 +359,15 @@ Lock does not end a rebuild~app/core/quick.blood~s/if gone(unlocked) {/if false 
 Get's store: a Lock over it writes nothing~app/jobs.blood~/the order in which the files were made tells/,+1s/^                app.stored.agent_again().*$//~a Lock while Get's store
 Get's store: its times are left~app/jobs.blood~/the order in which the files were made tells/,+1s/ app.places.even()$//~a Lock while Get's store
 Get's store: a new one leaves the list of passkeys before it~app/jobs.blood~s/ else { app.stored.list_again() }$//~a Lock while Get's store
+sent while locked: the package keeps its own time~app/core/brought.blood~/^pub fn store(/,/^}/s/^    app.places.even()$//~what another device sends
+sent while locked: the last one that was used keeps its own time~app/core/brought.blood~/^fn gone(/,/^}/s/^    app.places.even()$//~what another device sends
+sent while locked: the roster keeps its own time~app/core/beside.blood~/^fn put(m/s/; app.places.even() }$/ }/~what another device sends
+sent while locked: the news keeps its own time~app/core/beside.blood~s/write(NEWS, b); app.places.even() }/write(NEWS, b) }/~what another device sends
+sent while locked: a record keeps its own time~app/core/beside.blood~/write(INBOX_LOG, b)$/,+1s/^        app.places.even()$//~what another device sends
+sent while locked: what is passed on keeps its own time~app/core/relay.blood~s/write(FILE, b); app.places.even() }/write(FILE, b) }/~what another device sends
+sent while locked: another device's activity keeps its own time~app/core/boxes.blood~s/^    app.places.even()$//~what another device sends
+pasted: a handler of the field is given the text and lets go of it~app/screens/fields.blood~s/v.on_input_masked(ui.InputMask.focus_change())/v.on_input_masked(ui.InputMask.all())/~a password that is pasted
+pasted: two texts are joined in a block that nobody wipes~app/core/typed.blood~s/let x = std.text.with_capacity(was.len() + text.len() + 1)/let x = "$was$text"; x = std.text.with_capacity(was.len() + text.len() + 1)/~a password that is pasted
 Get's store: a Lock between two turns writes nothing~app/state.blood~s/^    if s.quick_part.total != 0 \&\& !s.is_running("quick") {.*$//~a Lock between two turns
 Get's store: a turn whose answer comes after Lock is forgotten~app/jobs.blood~s/^            if answer is .QuickPart { .. } {.*$//~a Lock between two turns
 the last run's end takes the new run's check~app/flow.blood~s/^    s.let_key = went is .Err(_)$/    s.let_key = true/~a check that comes at once

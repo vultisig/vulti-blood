@@ -5,7 +5,7 @@
 param([string]$exe, [string]$folder, [string]$kind = '')
 $ErrorActionPreference = 'Stop'; $script:good = 0
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
-Add-Type 'using System; using System.Runtime.InteropServices; public class U { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+Add-Type 'using System; using System.Runtime.InteropServices; public class U { [DllImport("user32.dll")] public static extern bool GetWindowDisplayAffinity(IntPtr h, out uint a); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, string l); [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, System.Text.StringBuilder s, int n); delegate bool Each(IntPtr h, IntPtr l); [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, Each f, IntPtr l);
     static string Kind(IntPtr h) { var s = new System.Text.StringBuilder(64); GetClassNameW(h, s, 64); return s.ToString(); }
@@ -49,10 +49,14 @@ function File($path, $what) {
 function Trial([switch]$turn) { Press 'Settings'; $e = Find 'Use iroh as well as tailcat' 'CheckBox' 15; if (-not $e) { Bad 'Settings has no switch of what is on trial' }; $s = $e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
     if ($turn) { $s.Toggle(); Start-Sleep -Milliseconds 700; $e = Find 'Use iroh as well as tailcat' 'CheckBox' 5; $s = $e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern) }; $script:trial = "$($s.Current.ToggleState)" }
 function Start-App { $script:p = Start-Process -FilePath $exe -PassThru; for ($i = 0; $i -lt 100; $i++) { Start-Sleep -Milliseconds 200; if (Window) { return } }; Bad 'no window' }
+# Whether Windows leaves the window, and what stands beside it, in screenshots and screen sharing: as release/capture says for this kind of build (runner.sh gives it as CAPTURE).
+function Pictured($where) { if ($env:CAPTURE -notin 'allowed', 'blocked') { Bad "CAPTURE is '$env:CAPTURE'" }; $want = if ($env:CAPTURE -eq 'blocked') { 17 } else { 0 }; $mine = New-Object System.Windows.Automation.PropertyCondition $A::ProcessIdProperty, $script:p.Id
+    foreach ($h in @($script:p.MainWindowHandle) + @($A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $mine) | ForEach-Object { [IntPtr]$_.Current.NativeWindowHandle })) {
+        [uint32]$told = 99; if (-not [U]::GetWindowDisplayAffinity($h, [ref]$told)) { Bad "Windows does not say whether the window can be pictured, $where" }; if ($told -ne $want) { Bad "screenshots and screen sharing, ${where}: Windows says $told, not $want" } }; Ok "screenshots and screen sharing, ${where}: $(if ($want) { 'kept out' } else { 'the window is in them' })" }
 function Into { Press 'Unlock'; Press 'Choose your key'; File "$folder\picture.png" 'the picture key is chosen'; Field 'Vault name' $name; Press 'Open'; if (-not (Find 'Lock' 'Button' 40)) { Bad 'the vault does not open' }; Ok 'the vault is open' }
 New-Item -ItemType Directory -Force $folder | Out-Null
 try {
-    Start-App; Ok 'it starts and shows a window'
+    Start-App; Ok 'it starts and shows a window'; Pictured 'at the start'
     if (Find 'Got it' 'Button' 5) { Press 'Got it' }   # what a first start tells
     Press 'Add vault'; Press 'This computer and a picture key'; Press 'Continue'
     Field 'Vault name' $name; Field 'Vault name again' $name; Press 'Create vault'

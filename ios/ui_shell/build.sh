@@ -1,6 +1,6 @@
 #!/bin/sh
 # build.sh sim|device OUT      makes "OUT/Vulti Blood.app" without an Xcode project. On a Mac with Xcode. Nothing is installed, registered or launched.
-#   BLOOD_SRC         a clone of vultisig/blood that has workspace.sh's PIN      BLOOD_STD_STORE   made from that commit: blood build --std-store FOLDER
+#   BLOOD_SRC         a clone of vultisig/blood that has workspace.sh's PIN      BLOOD_STD_STORE   the compiler's own std: blood build --std-store FOLDER, in the tree of release/pins' BLOOD_COMPILER
 #   WORDS             i18n/words of vultisig/vulti at 3f6bfc16; without it the app speaks English
 #   VB_DEBUG=1        not stripped, with every name in it
 #   VB_METALLIB       1: the build fails if the shaders cannot be compiled here. 0: they are left for the app's first start. Unset: compiled where this Mac can.
@@ -28,7 +28,8 @@ case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not th
 app="$out/$name.app"
 if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
 (cd "$w" && blood build app --target "$blood" --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
-cc() { xcrun -sdk "$sdk" clang -target "$target" "$@"; }
+capture=$(vb_name CAPTURE)      # release/capture: "allowed" leaves out main.m's cover in the app switcher
+cc() { xcrun -sdk "$sdk" clang -target "$target" "-DVB_CAPTURE_$capture=1" "$@"; }
 if vb_release; then more="$more $w/app/no_switches.c"; fi
 for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" "$here/WatchSeam.m" $more; do
     cc -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra -I"$o" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$f" -o "$o/$(basename "${f%.*}").o"
@@ -95,6 +96,7 @@ cat > "$app/Info.plist" <<P
 <key>CFBundleIdentifier</key><string>$id</string>
 <key>CFBundleName</key><string>$name</string>
 <key>CFBundleDisplayName</key><string>Vulti Blood</string>
+<key>VultiCapture</key><string>$capture</string>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleURLName</key><string>$id.otpauth</string><key>CFBundleURLSchemes</key><array><string>otpauth</string></array></dict></array>
 <key>NSFaceIDUsageDescription</key><string>Confirm your identity to unlock your test vault and approve protected actions.</string>
 <key>NSCameraUsageDescription</key><string>Scan QR codes and take photos to add to Files.</string>

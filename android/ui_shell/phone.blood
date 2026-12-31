@@ -458,7 +458,7 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
             .Remind { oldest, body, .. } => yes(asked(REMIND, big(whole(oldest ?? 0)), std.bytes.of_str(body)).is_some())
             .Version => told(VERSION, [], [])
             .Boot => .Text { text: "${Java.boot()}" }
-            .Finder { .. } | .SiteIn { .. } | .OpenAtLogin { .. } | .InstallExtension | .SafariSettings { .. } | .PhonePhoto | .Phone { .. } | .Has { .. } => .No
+            .Finder { .. } | .SiteIn { .. } | .OpenAtLogin { .. } | .InstallExtension | .ExtensionOut { .. } | .PhonePhoto | .Phone { .. } | .Has { .. } => .No
             .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } => app.host.stored(root, ask)
             // Still clean up any temporary preview left by an older build.
             .LookGone => yes(app.looks.clear(root))

@@ -19,7 +19,8 @@ unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED VB_TRIAL
 held() { python3 "$root/release/names.py" --check "$1" || { echo "push: $1 has not the names of a test build" >&2; exit 1; }; }
 export GIT_COMMITTER_NAME=vulti-admin GIT_COMMITTER_EMAIL=32980929+vulti-admin@users.noreply.github.com
 # The verdicts on what stays in memory hold for the machine code of this compiler and this LLVM: both are said.
-echo "push: $(blood --version), SHA-256 $(sha256sum < "$(command -v blood)" | cut -c1-16); libLLVM: ${BLOOD_LIBLLVM:-not named, so the newest of $(ls /usr/lib/*/libLLVM.so.* 2> /dev/null | tr '\n' ' ')}; C: ${BLOOD_CC:-not named}; back end: ${BLOOD_RELEASE_CC:-not named}"
+llvms=$(ls /usr/lib/*/libLLVM.so.* 2> /dev/null | tr '\n' ' ')
+echo "push: $(blood --version), SHA-256 $(sha256sum < "$(command -v blood)" | cut -c1-16); libLLVM: ${BLOOD_LIBLLVM:-not named, so the newest of $llvms}; C: ${BLOOD_CC:-not named}; back end: ${BLOOD_RELEASE_CC:-not named}"
 # The workspaces are made anew each time; what Blood has compiled of them before stays in stores of our own (db.sh says why), one for each workspace's path. They answer by the content of each source, and the program is the same, byte for byte, with them and without (VB_DB=off).
 db_app=$("$here/db.sh" push-app "$ws"); db_mac=$("$here/db.sh" push-mac "$ws.mac")
 tested= commit= short=
@@ -28,6 +29,10 @@ python3 "$here/names.py" || { echo "push: a text that names something of a Mac's
 # Every disk that a program gives the core can say whether a file is there (a save asks); every symbol has a shape on the systems that lack Apple's.
 python3 "$here/disks.py" || { echo "push: a disk without checked_read or checked_remove" >&2; exit 1; }
 python3 "$here/symbols.py" || { echo "push: a symbol without a shape" >&2; exit 1; }
+# Every script can be read by macOS's own sh: Linux' reads what that one does not (checks/sh32.py).
+python3 "$root/checks/sh32.py" || { echo "push: a script that the sh of a Mac cannot read" >&2; exit 1; }
+# Every icon and the app's own mark are Vulti Blood's red shield (decision 90): under a second.
+sh "$root/checks/brand.sh" || { echo "push: an icon that is not the red shield" >&2; exit 1; }
 # Every text is in all ten languages. VULTI_SRC: the clone of the released app, beside Blood's.
 vulti=${VULTI_SRC:-$(dirname "$BLOOD_SRC")/vulti}
 [ -d "$vulti/i18n" ] || { echo "push: no clone of the released app at $vulti (VULTI_SRC): its words can't be compared" >&2; exit 2; }

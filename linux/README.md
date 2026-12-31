@@ -13,9 +13,9 @@ An experiment for test vaults: no cryptographer has read it. What works and what
 Needs clang 23, lld, the headers of Wayland, xcb, xkbcommon, HarfBuzz, FreeType, Fontconfig and D-Bus, `libwgpu_native.so` with its headers in `/usr/local`, and a clone of the Blood fork.
 
 ```sh
-# 1. The compiler, and the std of the TOOLKIT's own commit: an std of another commit is refused.
+# 1. The compiler and its own std.
 export BLOOD_SRC=<clone of vultisig/blood> UI_REV=<the toolkit's commit>
-(cd <a checkout of $UI_REV> && env -u BLOOD_STD_STORE blood build --std-store <std>)
+(cd <a checkout of release/pins' BLOOD_COMPILER, not of $UI_REV: its std is an older one> && env -u BLOOD_STD_STORE blood build --std-store <std>)
 export BLOOD_STD_STORE=<std>
 # 2. The app and its two helpers, for any 64-bit PC since about 2009. About ten minutes.
 sh linux/ui_shell/build.sh <out>

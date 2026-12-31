@@ -567,7 +567,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .Again { synced } => { if s.open.there() { s.change([], .Sharing { then: .Again { synced: synced.clone() } }) }; return }
         .Synced { id, name } => {
             if !s.open.there() || s.open.stored.decoy { return }
-            if s.open.synced_record(id, name, s.now)? is .Some(e) { s.change([e.twin()], .Nothing) }
+            if s.open.synced_record(id, name, s.now)? is .Some(e) { s.change([e.twin()], .Told { n: 0 }) }
             return
         }
         .Take => {

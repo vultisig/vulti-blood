@@ -30,7 +30,7 @@ if [ -z "${UI_REV:-}" ] && command -v blood >/dev/null 2>&1; then
     esac
 fi
 : "${BLOOD_SRC:?a clone of vultisig/blood with the selected UI commit}"
-: "${BLOOD_STD_STORE:?the store of its own std: blood build --std-store <folder>, in BLOOD_SRC}"
+: "${BLOOD_STD_STORE:?the std store of the pinned compiler: blood build --std-store <folder>, in the tree of BLOOD_COMPILER (release/pins), not in that of the toolkit, whose std is older}"
 to=${1:?the folder to make}; shift
 root=$(git -C "$here" rev-parse --show-toplevel)
 vb_root=$root; . "$root/release/lib.sh"; vb_clean

@@ -374,6 +374,8 @@ test "Send code: the system's menu gets the code once, at the button; sent or cl
             let (dx, dy) = (p.x + p.w / 2.0 - (r.x + r.w / 2.0).to_f64(), p.y + p.h / 2.0 - (r.y + r.h / 2.0).to_f64())
             if dx.abs() > 40.0 || dy.abs() > 30.0 { std.sys.Stdio.eprintln("${size.0}x${size.1}: off by $dx, $dy"); assert false }
         }
+        // Linux and Windows have no such menu, and no button for it.
+        for (os, there) in [(app.os.Os.Linux, false), (.Windows, false), (.Mac, true)] { t.w.s.words.os = os; assert app.backup_tests.seen(mut t.w).contains("Send code…") == there && app.backup_tests.seen(mut t.w).contains("Copy code") }
         assert t.w.press("Send code…") == "" && t.w.s.asks.len() == 1
         // Once: it is open.
         assert t.w.press("Send code…") == "disabled"

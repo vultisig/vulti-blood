@@ -3,6 +3,8 @@
 const http = require('http'), fs = require('fs'), path = require('path'), pw = require('playwright')
 const HERE = process.argv[2] || path.join(__dirname, 'page'), SHOTS = process.argv[3], T = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json' }
 const MARK = '    c.font = font; c.fontKerning ='
+/// The app alone: app.html, or index.html where out.py made it that.
+const isApp = name => fs.readFileSync(path.join(HERE, name), 'utf8').includes('data-mode="app"')
 const server = http.createServer((q, r) => {
   const f = path.join(HERE, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end() }
   let b = fs.readFileSync(f)
@@ -23,7 +25,7 @@ const server = http.createServer((q, r) => {
     }
     await look('the first page')
     const act = async n => { await p.waitForFunction(n => demo.all.laptop.tree().nodes.some(m => [7, 8, 9, 12, 65, 66, 69, 72, 73].includes(m.role) && !(m.flags & 8) && m.text.startsWith(n)), n, { timeout: 15000 }); await p.evaluate(async n => { const x = demo.all.laptop, l = x.tree().nodes.filter(m => [7, 8, 9, 12, 65, 66, 69, 72, 73].includes(m.role) && !(m.flags & 8)), m = l.find(m => m.text === n) || l.find(m => m.text.startsWith(n)); await x.act(m.id, [8, 72].includes(m.role)) }, n); await p.waitForTimeout(450) }
-    if (name === 'app.html') { await act('Add vault'); await look('the setups'); await act('This computer and a picture key'); await act('Continue'); await look('the name'); await p.close(); return }
+    if (isApp(name)) { await act('Add vault'); await look('the setups'); await act('This computer and a picture key'); await act('Continue'); await look('the name'); await p.close(); return }
     for (let k = 0; k < 5; k++) { const w = await p.textContent('#title'); await p.click('#show'); await p.waitForFunction(x => document.getElementById('title').textContent !== x && !document.getElementById('show').disabled, w, { timeout: 30000 }) }
     await look('an open vault with logins'); await act('Settings'); await look('settings'); await p.close()
   }))

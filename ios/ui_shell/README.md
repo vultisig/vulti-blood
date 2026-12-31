@@ -15,7 +15,7 @@ EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any 
 | `check/` | reads the Objective-C on a computer without Xcode, against headers that are NOT Apple's |
 
 ```sh
-export BLOOD_SRC=<vultisig/blood with vulti/ui-ios> BLOOD_STD_STORE=<its std>
+export BLOOD_SRC=<vultisig/blood with vulti/ui-ios> BLOOD_STD_STORE=<std of the pinned compiler>
 ios/ui_shell/workspace.sh $W && cd $W
 blood test app
 cd - && ios/ui_shell/check/walk.sh $W /tmp/new-folder ios/ui_shell/scripts/first.txt ios/ui_shell/scripts/again.txt      # Linux
@@ -25,7 +25,7 @@ cd - && ios/ui_shell/check/walk.sh $W /tmp/new-folder ios/ui_shell/scripts/first
 
 ### Testing the iOS toolkit checkout
 
-Set `UI_REV` to a commit in `BLOOD_SRC` or use `UI_TREE` to select a working checkout. With `UI_TREE`, the checkout supplies the revision and the local copies of UI, color, GPU and motion where present. Keep the standard library store compatible with that revision.
+Set `UI_REV` to a commit in `BLOOD_SRC` or use `UI_TREE` to select a working checkout. With `UI_TREE`, the checkout supplies the revision and the local copies of UI, color, GPU and motion where present. The standard library store stays that of the pinned compiler (BLOOD_COMPILER in `release/pins`), never the toolkit's.
 
 With `BLOOD_SRC` and `BLOOD_STD_STORE` set, run `sh ios/ui_shell/check/toolkit.sh /path/to/clean-ios-checkout /new/scratch-folder` to compare the pinned and working copies and check rejection of a desktop toolkit.
 

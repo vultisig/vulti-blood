@@ -18,7 +18,8 @@ fi
 python3 "$here/../../release/names.py" --check "$ws" || { echo "slow: $ws has not the names of a test build" >&2; exit 2; }
 cd "$ws" || exit 2
 # The verdicts on what stays in memory hold for the machine code of this compiler and this LLVM: both are said.
-echo "slow: $(blood --version), SHA-256 $(sha256sum < "$(command -v blood)" | cut -c1-16); libLLVM: ${BLOOD_LIBLLVM:-not named, so the newest of $(ls /usr/lib/*/libLLVM.so.* 2> /dev/null | tr '\n' ' ')}; C: ${BLOOD_CC:-not named}; back end: ${BLOOD_RELEASE_CC:-not named}"
+llvms=$(ls /usr/lib/*/libLLVM.so.* 2> /dev/null | tr '\n' ' ')
+echo "slow: $(blood --version), SHA-256 $(sha256sum < "$(command -v blood)" | cut -c1-16); libLLVM: ${BLOOD_LIBLLVM:-not named, so the newest of $llvms}; C: ${BLOOD_CC:-not named}; back end: ${BLOOD_RELEASE_CC:-not named}"
 # From nothing, each time: "main is green" rests on this run, and must not rest on a store (db.sh). VB_SLOW_DB=1 takes one, for a look and not for that word.
 db=; [ -z "${VB_SLOW_DB:-}" ] || db=$("$here/db.sh" slow-app "$ws"); [ -z "$db" ] || export BLOOD_DB=$db
 [ -n "$db" ] || { unset BLOOD_DB; export VB_DB=off; }

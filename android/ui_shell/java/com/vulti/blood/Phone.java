@@ -6,6 +6,7 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.ColorSpace;
@@ -277,6 +278,13 @@ final class Phone {
     private static native void quiet();
 
     static boolean debuggable(Context c) { return (c.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0; }
+    /** Whether the screens may be pictured and recorded: the package says `allowed` (release/capture). One that says nothing may not. */
+    static boolean pictured(Context c) {
+        try {
+            android.os.Bundle said = c.getPackageManager().getApplicationInfo(c.getPackageName(), PackageManager.GET_META_DATA).metaData;
+            return said != null && "allowed".equals(said.getString("com.vulti.blood.capture"));
+        } catch (PackageManager.NameNotFoundException e) { return false; }
+    }
     /** The library; and in an app that is given out nothing is left behind by a crash. */
     static void load() {
         if (!looked) { looked = true; ran = holds(app.getNoBackupFilesDir()) || holds(app.getFilesDir()) || holds(new File(app.getDataDir(), "shared_prefs")) || DeviceKeys.any(); }

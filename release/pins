@@ -21,14 +21,17 @@ BLOOD_SEED_SHA256=cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e2887
 BLOOD_COMPILER_SHA256=f77f9ca7f8b27d60757b2b9268a34e229b819e658cc873dbdb2f5792b49b712b
 # THE std is the pinned compiler's own: built by it from its own tree (the commit above), on every platform and in every gate (the coordinating
 # session, 2026-12-31). The toolkit's commit supplies the toolkit alone: its tree has an OLDER std in 14 files (a library's waiting thread wakes
-# every 20 ms; Apple's targets lack the newer folder call), and a store built there is refused. A store names the std it was built from: the one
-# folder under STORE/k2-std. The toolkit has no std of its own: its copy is the fork's older one, and its
-# store's name, bfb68fb0cdffbef2da01c488c4cffae5919192019a96b3bac58ac893e401f2f288aadd99d1f93d (digest 9adef10b…), is refused wherever a store is
-# checked. The name below: the same in four sessions' stores (release, wasm, Windows, and by its digest the fork's), and one store serves every
-# target: after wasm32 and both Windows builds it still holds this one folder. The name follows the compiler as well as the std (the compiler
-# before, 0dda65b3, gave c4918dab…). The host store's digest, the same on two machines (the release and the fork sessions), is BLOOD_STD_SHA256:
-#   (cd STORE && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum)      41 files, built with vb_llvm's three names; a record, not checked
-#   by release/ (a store that has built for another target holds more files).
+# every 20 ms; Apple's targets lack the newer folder call), and a store built there is refused. Which std a store was built from:
+#   BLOOD_STD_SOURCES   the digest of std/'s files that the store's manifest holds (release/std.py prints it). The same on EVERY host and in every
+#                       compiler's store: upstream's 0.0.27 for a Mac and for Linux carry stores of two names and of one such digest. The toolkit's
+#                       tree gives a2f49fe6…. Checked on every host.
+#   BLOOD_STD_KEY       the store's own name, the one folder under STORE/k2-std. It follows the compiler's BINARY too, so it is Linux x86-64's
+#                       alone and checked there alone (the same in the stores of the release, wasm, Windows and Android sessions; one store serves
+#                       every target). A Mac's compiler gives another name: c7cfb9f5… by one report, not pinned from one report.
+#   BLOOD_STD_SHA256    Linux x86-64's whole store, built with vb_llvm's three names: a record, not checked by release/ (a store that has built for
+#                       another target holds more files): (cd STORE && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum)
+# To build it from: the std of the compiler's commit, `git rev-parse HEAD:std` = 6535b33f4d0a3a57563b834155c53560e09bf513, nothing changed in it.
+BLOOD_STD_SOURCES=fab30d41f0431a2c4d902ac8c0f28664bb5da1ff56f65a8fbae47bca7610cb1c
 BLOOD_STD_KEY=afceeaef8cd7d2eeba01a69cd6f9b8ff918a6ee9b6d7d893b8a3c2dd01b9d2eae6f1e29abd17
 BLOOD_STD_SHA256=77a32e766a34457d50abc3d8ebf4ed95f9271d0442a1abac25f447b40684e7b7
 
@@ -151,6 +154,10 @@ LINUX_LIBCLANG=/usr/lib/x86_64-linux-gnu/libclang-cpp.so.23.1
 LINUX_LIBCLANG_SHA256=1014405c08a0050a454a2984376a71ea35bf3ddaa707e1b600cf2a235f638e77
 LINUX_LIBLLVM=/usr/lib/x86_64-linux-gnu/libLLVM.so.23.1
 LINUX_LIBLLVM_SHA256=8d77932b4b4918544c901b442399e7723ec1c4d9520103b9543e654bf10bc82f
+# Linux x86-64: gcc's start files and libgcc, which clang links into every program, and it takes them from the NEWEST gcc on the machine: with gcc 14 beside
+# 13 (GitHub's image) the same source gave other bytes (speed-of-work's run 52927008997). libgcc-13-dev 13.3.0-6ubuntu2~24.04.2; the digest of
+# crtbeginS.o crtendS.o crtbegin.o crtend.o libgcc.a libgcc_eh.a, one after the other, as `CLANG --print-file-name` finds them (lib.sh, vb_start_files).
+LINUX_START_SHA256=0446362e29786d3e98c05a075951edfdc520c1e73dfa1b32acb4f95fbbf7499e
 # Windows: inside the unpacked WIN_MINGW archive (its SHA-256 above), "clang version 20.1.8", "LLD 20.1.8"; windows/pkg/toolchain/cc.sh starts them
 WIN_CLANG=bin/clang-20
 WIN_CLANG_SHA256=9136dc6ecb45ab9398bb3eda78a1c61fef4fa794cfafcc9bd1cb9f3c845f7959

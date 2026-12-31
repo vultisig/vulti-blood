@@ -41,7 +41,7 @@ pub enum Then {
 /// What the locked home says when a change of the person's is not on the disk.
 const UNSAVED_LOCK: str = "Could not save the vault"
 /// Whether it is a change that the person made, and not what the app does by itself.
-fn Then.by_person(t: Then) -> bool { match t { .Told { .. } | .First { .. } | .TakenIn { .. } => false, _ => true } }
+fn Then.by_person(t: Then) -> bool { match t { .Told { .. } | .First { .. } | .TakenIn { .. } | .Sharing { then: .Again { .. } } => false, _ => true } }
 
 /// A change is being saved, or a vault that was locked is still being closed.
 pub fn App.saving(s: App) -> bool { s.is_running("save") || s.is_running("close") }
@@ -161,7 +161,7 @@ fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Content
 
 /// What the last reading did not show is read again, once a second at most.
 fn App.catch_up(mut s: App) {
-    if s.open.there() && s.open.behind && !s.saving() && s.now != s.behind_at { s.behind_at = s.now; s.change([], .Nothing) }
+    if s.open.there() && s.open.behind && !s.saving() && s.now != s.behind_at { s.behind_at = s.now; s.change([], .Told { n: 0 }) }
 }
 
 /// How long a Lock waits for a save, in seconds, and in looks of 2 milliseconds. At 10,000 logins a save takes one second. A disk that does not answer may
@@ -192,6 +192,8 @@ const SAY_AFTER: u64 = 2
 /// The save that is out is refused, whatever its disk does, so that it ends and the vault with it. What the person changed in it is told (`App.saved`).
 fn App.bound(mut s: App) needs { Worker } {
     if s.open.there() { s.late_since = 0; s.give_up_at = 0; return }
+    // Its disk took nothing more from it, the last look at the times neither: some files are newer than the rest. This begins once the disk answers.
+    if s.cut && !s.saving() && s.dropped.is_empty() { s.cut = false; let _ = s.start(.App, .Even) }
     if !s.saving() && s.dropped.is_empty() && !Worker.stuck() { s.late_since = 0; s.give_up_at = 0; s.fit_height(); return }
     if s.late_since == 0 { s.late_since = s.now }
     if s.give_up_at != 0 && s.now >= s.give_up_at { s.give_up_at = 0; s.refuse_save() }
@@ -200,6 +202,7 @@ fn App.bound(mut s: App) needs { Worker } {
 fn App.refuse_save(mut s: App) needs { Worker } {
     for r in s.running { if r.what == "save" || r.what == "close" { Worker.give_up(r.id) } }
     for id in s.dropped { Worker.give_up(id) }
+    s.cut = true
 }
 
 /// The disk has not come back to what is being saved, or was saved when that was given up; since a moment.

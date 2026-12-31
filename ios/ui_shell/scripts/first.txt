@@ -26,7 +26,7 @@ until Back up your vault
 press Save a backup…
 until Add a second device
 press Not now
-until Filling in browsers
+until AutoFill
 press Got it
 until Lock
 press Add

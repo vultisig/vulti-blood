@@ -402,6 +402,49 @@ phone (both workspaces type-check on Blood 0.0.27) and the watch scripts as mend
 iPhone and watch from it, by `reports/production/TEST-NOW.md`; f90621f26 and 26080f66c are no longer needed.
 Not linked and not on a phone by anybody but you; fast gate only.
 
+**46. NEXT, WITH NO WATCH AND NOTHING ASKED OF APPLE'S ACCOUNT (2026-12-31 07:52 UTC): W4's red icon lines (the
+three at its end), then W5a, the unsigned build**, in "Apple Watch" of `reports/production/TEST-NOW.md`. It is the
+first link of an app with the 32-bit core. The compiler you built from 58cbbf01 with the one line changed does as
+well as 7db3d8119. Into the RESULTS: `build-unsigned.txt` whole if it fails; else its last 20 lines, the size of
+`VultiWatch` and `nm ... | grep -c vb_mac_`. W5 and W6 still wait for a real Apple Watch and the owner's yes in your
+session.
+**iPhone:** what it runs (c890c5644 with the reworded message, 4422) has the app code of 4423, so 4423 is not
+installed. The next one is build 4424; its commit comes here when its gate is through. No iPhone build from main
+until then: main's `workspace.sh` does not parse in macOS's shell.
+
+**47. THE WATCH'S COMPILER FOR THE NEXT BUILD (2026-12-31, corrected 08:02 UTC): 826127a61 (`vulti/targets-watch`).**
+The heads before it read `struct timespec` as 16 bytes; your W2 found 8. This entry first said that codes would be
+wrong with them. That was too much: the core asks nobody for the time and no call of the watch starts the one thread
+that would (the targets and watch sessions), so what you built from 58cbbf01 or 7db3d8119 is not wrong and need not
+be thrown away. Take 826127a61 the next time you build the compiler. The watch shows no
+code, so with a real watch look at the iPhone: Get on the locked iPhone gives a code "from" the watch; is it another
+authenticator's at that moment?
+
+**48. BUILD THIS FOR THE iPHONE: main is 666d275e4740c923fb27918fe261bd601ab25e82 (2026-12-31 08:17 UTC), build 4424, the seventh
+landing**; fast gate 907 of 907, slow gate running. `sh scripts/test-now/iphone.sh DEVICE`, over the 4422 there with its
+data kept, with the owner's yes in your session as before. After it: does it start, unlock, and unlock with the Mac? The
+buttons to iOS Settings, AutoFill and mail: where does each lead? Wanted back: the program's SHA-256, the last lines,
+those answers. Entries 46 and 47 (the watch) stand.
+
+**49. YOUR FIRST-RUN PAGE (2026-12-31 08:55 UTC).** Every app gets it, as the owner says: one page in the shared code, and
+each system answers its own rows. So:
+- Commit what you have and push `vulti-wip/ios-first-run` now, unfinished as it is, and say so in the message.
+- Merge `vulti-wip/landing-9-guide` 20c5c6265 into it (the AutoFill guide; it is build 4426): the shared screens, the
+  translations and `ios/ui_shell/scripts/first.txt` overlap. The AutoFill row opens that guide; no second one.
+- The rows come from what the system says it has, not from "if iPhone". You do the iPhone; the cloud sessions of
+  Android, Windows and Linux, and Blood Port for the Mac, fill in theirs once your branch is up.
+- Holding back the network in `entry.blood`: leave it out of this branch for now, or in a commit of its own. The owner's
+  iPhone does not find the Mac (Mac queue 149), and the shell session is mending that very place.
+Build 4424 (entry 48) is skipped: the next one is 4426, named here when its gate is through. W5a (46) when the Mac is
+free.
+
+**50. BUILD THIS FOR THE iPHONE: main is 4b24db1de52dde8dac0e98f7aa5d9cc41daa2248 (2026-12-31 08:57 UTC), build 4426**, in place of
+4424 (48), whose questions hold for it; the owner's yes in your session as before. It has the AutoFill guide and does NOT
+mend the link to the Mac. **The mend at the return to the front is written by the cloud's shell session, on
+`vulti-wip/iphone-link`, and by nobody else:** it closes and opens the road, with the identity read anew; `changes` or
+stop_auto alone leave dead sockets behind (the network session). If you have begun one, push it as it is on a branch of
+its own, say so, and stop there; it will be read.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
@@ -825,3 +868,18 @@ later. The earlier 27.0 (1) install of today is replaced by it. Still not known:
 So the build on Blood 0.0.27 starts on a real iPhone, finds the vault and key that were there (no "device key
 changed"), and the iPhone and the Mac unlock together. Which Mac build, which road (one Wi-Fi or the relay) and
 the seconds: not told. The rest of the "Check first" list is open.
+
+**The iPhone has c890c5644 (2026-12-31).** Installed by the owner's "Install it" in my session, over the app, its data
+kept. c890c5644 is `vulti-wip/landing-6`: not on main when I built it, and I have seen no gate result for it.
+- One change of mine, not pushed (6abbefca7): the apostrophes out of the message at `blood/ui_app/workspace.sh` line 33.
+  macOS's bash 3.2 takes them for an open quote and the build stops ("unexpected EOF"). The app's code is c890c5644's.
+- Built as before: compiler 565f42c7, Xcode unsigned, signed offline with the three profiles already here.
+  28,197,796 bytes, AutoFill and Share inside, no watch app. Program SHA-256
+  `ba87d89092bd7b10cac53daf0abfeff6b53ff8307a484d8d31ab1f2aa2b3a61a`: the number, 26.46 (4422), does not tell it from
+  the one before.
+- Checked before installing: signed entitlements the same as f90621f26's for the app and both extensions; the names in
+  the programs the same; `test-update.py` "rejected 9 incompatible updates"; `setup-codes.py` passes; the icon is red
+  (looked at); `VultiCapture` allowed.
+- **Before:** 26.46 (4422) from f90621f26. **Now:** 26.46 (4422) from c890c5644; launched; the same process after 14 s.
+- Not run: any test suite on this commit, and a walk through the app. What the screen shows: not yet told by the owner.
+- Watch: no real watch is visible to this Mac.

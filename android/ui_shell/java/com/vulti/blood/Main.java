@@ -23,8 +23,8 @@ public final class Main extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        // As the app's MainActivity: nothing of a vault in a screenshot or among the recent apps. A build to be tested shows it.
-        if (!Phone.debuggable(this))
+        // A build that takes the released app's place shows nothing of a vault in a screenshot or among the recent apps, as that one's MainActivity.
+        if (!Phone.pictured(this))
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         getWindow().setDecorFitsSystemWindows(false);
         getWindow().setStatusBarColor(0);

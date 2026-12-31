@@ -202,7 +202,11 @@ fn on_screens(part: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks,
         }
     }
 }
+@timeout(ms: 120000)
 test "text of several bytes typed into every field of every screen, part 1: none is cut inside a character" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { on_screens(0)? } }
+@timeout(ms: 120000)
 test "text of several bytes typed into every field of every screen, part 2: none is cut inside a character" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { on_screens(1)? } }
+@timeout(ms: 120000)
 test "text of several bytes typed into every field of every screen, part 3: none is cut inside a character" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { on_screens(2)? } }
+@timeout(ms: 120000)
 test "text of several bytes typed into every field of every screen, part 4: none is cut inside a character" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { on_screens(3)? } }

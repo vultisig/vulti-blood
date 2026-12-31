@@ -41,7 +41,7 @@ const UNWRITTEN: str = "This device's keys can't be written now. Try again."
 const TAP_SHARE: str = "To add someone, tap Show share code. They scan it with their device."
 
 /// The Mac's text; then iOS's, Android's, Linux's and Windows's.
-pub const ROWS: [(str, [str; 4]); 43] = [
+pub const ROWS: [(str, [str; 4]); 44] = [
     ("Allow notifications in System Settings to receive reminders.", [NONE, NONE, NONE, NONE])
     ("SSH agent is on. To open Vulti at login, check Login Items in System Settings.", [NONE, NONE, NONE, NONE])
     ("SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.", [NONE, NONE, NONE, NONE])
@@ -68,6 +68,7 @@ pub const ROWS: [(str, [str; 4]); 43] = [
     ("Get, Search and Save from Safari's toolbar. Nothing to download.", [NONE, NONE, NONE, NONE])
     ("Open Safari's settings, Extensions.", [NONE, NONE, NONE, NONE])
     ("Open Safari Settings", [NONE, NONE, NONE, NONE])
+    ("Safari did not open Vulti's settings. In Safari, choose Settings, then Extensions. If Vulti is not listed, restart Safari.", [NONE, NONE, NONE, NONE])
     ("Allow it on every website: Edit Websites, then Allow for Other Websites. Otherwise Safari asks on each site.", [NONE, NONE, NONE, NONE])
     ("Optional: in Safari, choose View, Customize Toolbar to put Vulti where you want it.", [NONE, NONE, NONE, NONE])
     ("Chrome, Edge, Brave, Arc and Firefox", [NONE, NONE, "Chrome, Edge, Brave and Firefox", "Chrome, Edge, Brave and Firefox"])
@@ -102,5 +103,6 @@ pub fn Os.says(o: Os, en: str) -> str {
     en.clone()
 }
 
-/// Keys as they are named on this system, in a text that is translated already: the browsers' shortcut is the only one the screens name.
-pub fn Os.keys(o: Os, text: str) -> str { if !o.apple() && text.contains("⌘⇧L") { text.replace("⌘⇧L", "Ctrl+Shift+L") } else { text.clone() } }
+/// Keys as they are named on this system, in a text that is translated already: the browsers' shortcut is the only one the screens name. It is the one of
+/// blood/ext/browser/manifest.json (checks/ext/keys.mjs): Chrome and Edge 159 keep Ctrl+Shift+L for themselves and leave the extension without a key.
+pub fn Os.keys(o: Os, text: str) -> str { if !o.apple() && text.contains("⌘⇧L") { text.replace("⌘⇧L", "Alt+Shift+L") } else { text.clone() } }
