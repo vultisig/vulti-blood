@@ -1,6 +1,6 @@
 # A session that stays through Unlock and Lock: the page before the code
 
-Decision 98. Not built. An experiment, and no cryptographer has read it. No key, seal, nonce or handshake changes; it adds two messages inside the sealed session.
+Decision 98. Rule 6 is built; the rest waits. An experiment, and no cryptographer has read it. No key, seal, nonce or handshake changes; it adds two messages inside the sealed session.
 
 **Why.** Opening the app and seeing what the other devices have took 1,380 ms after the list was there (two apps, 1,000 logins, one change behind, 100 ms there and back, iroh's
 relay; median of 6). The device had a session, or half of one, before the person was through with Unlock. The unlock ended it, and a dial, a handshake and three messages began
