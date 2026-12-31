@@ -454,7 +454,9 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
                 }
             }
         }
-        "dropped" => { if w.s.screen != .Unlocked || w.s.sheet != .None { "no list" } else { w.send(.Items { msg: .Dropped { paths: [if at(a, 1) == "picture" { "/tmp/picture.png" } else { "/tmp/notes.txt" }] } }); let _ = go(mut w, held); if w.s.sheet == (app.Sheet.Items { sheet: .File { id: "" } }) { press(mut w, "Save", 0) } else { "" } } }
+        "dropped" => { if w.s.screen != .Unlocked || w.s.sheet != .None { "no list" } else { w.send(.Items { msg: .Dropped { paths: [match at(a, 1) { "picture" => "/tmp/picture.png", "long" => "/tmp/long.txt", "pdf" => "/tmp/paper.pdf", "torn" => "/tmp/torn.pdf", _ => "/tmp/notes.txt" }] } }); let _ = go(mut w, held); if w.s.sheet == (app.Sheet.Items { sheet: .File { id: "" } }) { press(mut w, "Save", 0) } else { "" } } }
+        // The file of the page that is open, whole.
+        "view" => { if w.s.sheet != .None || w.s.file_page().is_none() { "no file" } else { w.send(.Items { msg: .OpenFile }); let _ = go(mut w, held); "" } }
         "folder" => {
             if w.s.screen != .Unlocked || w.s.sheet != .None { "no list" } else {
                 w.s.path = []
@@ -488,6 +490,8 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
         "look" => {
             if w.s.screen != .Unlocked || w.s.sheet != .None || w.s.open.contents.entries.is_empty() { "nothing to open" } else {
                 let n = (std.num.parse_u64(at(a, 1)) ?? 0) % w.s.open.contents.entries.len()
+                // The file that came last.
+                if at(a, 1) == "file" { let last: u64 = 0; for i in 0..w.s.open.contents.entries.len() { let e = w.s.open.contents.entries[i]; if e.file is .Some(_) { if !e.deleted && e.updated_at >= last { last = e.updated_at; n = i } } } }
                 w.s.path = []
                 w.send(.Open { id: w.s.open.contents.entries[n].id.clone() })
                 ""
