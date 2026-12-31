@@ -480,6 +480,13 @@ failing test, about two minutes, when the owner is not testing the link:
 It prints each step of the relay's start with its ms, as a program and inside `blood test`. Commit /tmp/start/start.txt as
 reports/net/start-mac.txt (no key and no address in it; look). First suspect: reading the system's roots.
 
+**57. WHY THE RELAY TEST FAILS IN THE PHONE'S WORKSPACE (2026-12-31 09:36 UTC), by reading**: ios/ui_shell/workspace.sh makes
+libtailcat's `Trust.System` answer `.Nobody` (its PYJUDGE part): on the phone Apple judges a relay and nobody in Apple's place, so
+whatever has only `Trust.System` is refused before it dials. blood/net/road/auto_tests.blood provides `Trust.System`, so there no relay
+is ever dialled: 0, however long it waits. The app provides `AskApple` (entry.blood:36) and does dial. No fault, and no patch to look for.
+To confirm, if you like: that one test in blood/ui_app/workspace.sh's folder. Entry 56 then only gives the times of the start on a
+Mac: not urgent, and from its own folder, not the phone's.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
