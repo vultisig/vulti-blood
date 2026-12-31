@@ -66,6 +66,7 @@ pub struct Run {
     file_bytes: u64 = 0
     ch: app.link.Channel = app.link.Channel {}
     host: bool = false
+    began: u64 = 0
     /// The host said `"now":1`: a person waits there for what this session carries.
     urgent: bool = false
     step: Step = .Offer
@@ -345,6 +346,30 @@ pub fn has_session(s: app.App, id: u8) -> bool {
     false
 }
 
+/// When a person last asked something of the vault's other devices that is not over: 0 with nothing.
+fn asked_at(s: app.App) -> u64 { s.items.split.asked_at(s.now) }
+/// Nothing at all has come from the other device since it was asked: it may sleep, and its session would count for `LOST_AFTER`. It is not ended for that, for
+/// nobody has to answer at once: the device is dialled beside it, and a new session takes its place.
+fn is_doubted(s: app.App, r: Run) -> bool {
+    let at = asked_at(s)
+    r.step == .Kept && !elsewhere(r) && at != 0 && r.heard.at != 0 && r.heard.at <= at && s.now >= std.num.max(at, r.began) + DOUBT
+}
+const DOUBT: u64 = 2
+/// `has_session`, without those.
+fn stands(s: app.App, id: u8) -> bool {
+    let at = asked_at(s)
+    if s.linked_to(id) && !(at != 0 && s.now >= at + DOUBT && s.has_silent(id, at)) { return true }
+    for r in s.sharing.auto.runs { if r.peer == id && r.step == .Kept && !is_doubted(s, r) { return true } }
+    false
+}
+/// Somebody waits for what a session would carry, and none that stands can have carried it: said in each round, so that the road goes on dialling at its quick
+/// pace. Not once one of the devices has it: the person who looks at that one decides, and the others are found as ever.
+fn waits_undelivered(s: app.App, o: Own) -> bool {
+    if s.items.asks.any_since(0, s.now) && !s.sharing.auto.runs.any({ r => r.step == .Kept && r.role == .Shared }) && s.sharing.ship.is_some() { return true }
+    if asked_at(s) == 0 && s.items.asks.own_messages(s.now).is_empty() { return false }
+    !o.roster.any({ r => r.0 != o.me && stands(s, r.0) })
+}
+
 /// What the other device of a session is called, as far as this one knows; "": not.
 fn called(s: app.App, r: Run) -> str { if r.role == .Serving && s.open.there() { s.device_name(s.open.stored, r.peer) } else { r.name.clone() } }
 
@@ -397,7 +422,7 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     if there {
         if mine { let b = book(mut s)
         let me = if own(s) is .Some(o) { o.me } else { 0 }
-        for t in b.tcs { if t.0 != me && !has_session(s, t.0) { dial.push((t.0, t.1.clone())) } } }
+        for t in b.tcs { if t.0 != me && !stands(s, t.0) { dial.push((t.0, t.1.clone())) } } }
         // The owner's devices, where they said they are.
         if s.sharing.ship is .Some(x) { for t in x.book.tcs { if !meets(s, x, t.0) { dial.push((OWNERS + t.0, t.1.clone())) } } }
     }
@@ -408,7 +433,9 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
         let b = book(mut s)
         for t in b.tcs { if s.items.scans.wants(t.0, s.now) { dial.push((t.0, t.1.clone())) } }
     }
-    app.link.Link.auto(there && mine, there || asks, s.sharing.auto.round, hurries(mut s), dial)
+    // A scan is told of alike, and only those are dialled then that have not heard.
+    let waits = asks || there && (if own(s) is .Some(o) { waits_undelivered(s, o) } else { false })
+    app.link.Link.auto(there && mine, there || asks, s.sharing.auto.round, hurries(mut s) || waits, dial)
     while app.link.Link.met() is .Some(m) {
         // One that comes while a code is on the screen is let go: it is in no list of sessions.
         if there || (asks && !m.1) { s.sharing.auto.runs.push(begin(s, m.0, m.1, m.2)) }
@@ -507,6 +534,7 @@ fn begin(s: app.App, sid: str, host: bool, dialled: u8) -> Run needs { app.devic
     r.host = host
     r.dialled = dialled
     r.open = opened(s)
+    r.began = s.now
     r.until = s.now + if host { STEP_IN } else { OFFER_IN }
     r.step = if host { .Hello } else { .Offer }
     // Closed before its first word: a code is on the screen there (AutoSync.swift 2104).
@@ -570,7 +598,10 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             r.until = s.now + STEP_IN
         }
         .Offer => {
-            let o = main_own() ?? Own { me: 0, mark: "", roster: [] }
+            let mine = main_own()
+            // There is a vault here, and who its devices are could not be read just now: that is no word on the other one. It is looked at again soon.
+            if s.has_main && mine is .None { r.again = .Some(5); r.tried = .Failed; over(mut r); return }
+            let o = mine ?? Own { me: 0, mark: "", roster: [] }
             let qr = m.maybe("qr") ?? ""
             if m.t() != "offer" { fail app.pair.no("offer") }
             let x = app.pair.offer_of(qr)?
@@ -612,7 +643,7 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
                 return
             }
             if r.peer == 0 { as_member(mut s, mut r)?; return }
-            if r.peer == 0 || has_session(s, r.peer) { over(mut r); return }
+            if r.peer == 0 || stands(s, r.peer) { over(mut r); return }
             // Both may connect to each other at once: the one with the lower number does, the other only if that did not come. Not while a person waits, here or there.
             r.step = .Yield
             r.until = if o.me > r.peer && !r.urgent && !waited_for(s) { s.now + YIELD } else { s.now }
@@ -688,7 +719,7 @@ fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
     app.addresses.heard(mut s, id, m)?
     if its_open {
         // It has no link with this device any more, or it would not say this: ours is one whose cable was pulled, if nothing has come by it either.
-        if s.linked_to(id) && !s.end_silent(id) { over(mut r); return }
+        if s.linked_to(id) && !s.end_silent(id, s.now - std.num.min(s.now, app.SILENT)) { over(mut r); return }
         link(mut s, mut r)
         r.step = .Over
         return
@@ -699,8 +730,11 @@ fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
 
 /// The guest's own hello, now or when it has waited long enough for the other device to come by itself.
 fn yielded(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
-    if has_session(s, r.peer) { over(mut r); return }
+    if stands(s, r.peer) { over(mut r); return }
     if s.now < r.until { return }
+    // The silent one that this comes in place of.
+    for x in mut s.sharing.auto.runs { if x.peer == r.peer && x.step == .Kept { bye(mut x) } }
+    let _ = s.end_silent(r.peer, asked_at(s))
     let .Some(o) = main_own() else { over(mut r); return }
     let h = app.link.message("sync_hello")
     h.text("mark", o.mark)
