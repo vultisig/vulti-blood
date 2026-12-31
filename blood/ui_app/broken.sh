@@ -599,7 +599,10 @@ refused: a share does not save first~app/core/share.blood~s/\.Saved => if s\.ref
 refused: it is not noted~app/saves.blood~s/^    s\.refused = fault\.is_some()$//~what the disk refused is given to nobody
 many logins: a part has no end~app/core/session.blood~s/ - from >= o\.opens_for { return false }/ - from >= 86400000000000 { return false }/~opened in parts
 many logins: how far it is stands still~app/core/session.blood~s/^        o\.opened = std\.num\.max(o\.opened, n)$/        if done { o.opened = n }/~opened in parts
-many logins: the number comes at once~app/jobs.blood~s/if s\.opening\.0 >= 2 \&\& s\.is_running/if s.opening.0 >= 1 \&\& s.is_running/~while a large vault opens
+many logins: the number comes at once~app/jobs.blood~s/if s\.opening\.parts >= 2 \&\& s\.is_running/if s.opening.parts >= 1 \&\& s.is_running/~while a large vault opens
+many logins: the ring jumps~app/screens/motion.blood~s/^        s\.filled = to - (to - s\.filled) .*$/        s.filled = to/~an unlock with many logins: the ring fills
+many logins: the ring asks for pictures for ever~app/screens/motion.blood~s/part\.to_f32() - s\.filled > 0\.3 }/true }/~an unlock with many logins: the ring fills
+many logins: the ring says nothing~app/screens/way_in.blood~s/^    v\.describe_name(if title\.is_empty() { s\.t("Unlocking").*$//~an unlock with many logins: the ring has
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

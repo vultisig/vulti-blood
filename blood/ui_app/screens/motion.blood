@@ -391,10 +391,13 @@ fn App.plain_angles(s: App) -> [f32; 7] {
     out
 }
 
-fn App.motion_active(s: App) -> bool { s.home_moves() || s.intro_moves() || s.help_moves() || s.wave.live }
+/// The ring of an unlock with many logins is on its way to the last number that came.
+fn App.ring_fills(s: App) -> bool { !s.still && (if s.opens_shown() is .Some(part) { part.to_f32() - s.filled > 0.3 } else { false }) }
+
+fn App.motion_active(s: App) -> bool { s.ring_fills() || s.home_moves() || s.intro_moves() || s.help_moves() || s.wave.live }
 
 /// Something moves that wants every picture the display can show. The steady rings do not.
-fn App.motion_quick(s: App) -> bool { (s.home_moves() && (s.orbit.lively() || s.sky.quick() || s.picker.progress < 1.0)) || s.intro_moves() || s.help_moves() || s.wave.live }
+fn App.motion_quick(s: App) -> bool { s.ring_fills() || (s.home_moves() && (s.orbit.lively() || s.sky.quick() || s.picker.progress < 1.0)) || s.intro_moves() || s.help_moves() || s.wave.live }
 
 /// What a computer's window wakes for so that things move. `Look`: nobody can see it, and it is asked now and then whether that is over, which draws it; a Mac says so
 /// by itself (`ui_shell.lock_on`), and so does what watches for it on Windows (windows/ui_shell/c/system.c, `vw_sight`).
@@ -428,6 +431,13 @@ fn App.advance_motion(mut s: App, now: u64) {
         if s.lesson.part == .Sync && s.lesson.seconds >= 1.25 { s.sync_pulse = false }
     }
     if s.help_moves() { if s.system.help.open.is_some() { s.system.help.play.advance(now) } else { s.system.browsers.play.advance(now) } }
+    if s.ring_fills() {
+        let took = frame_time(s.filled_at, now).to_f32() / 1000000000.0
+        s.filled_at = now
+        let to = (s.opens_shown() ?? 0).to_f32()
+        s.filled = to - (to - s.filled) * std.f32.exp(-took / 0.11)
+        if to - s.filled <= 0.3 { s.filled = to; s.filled_at = 0 }
+    }
     if !s.wave.live { return }
     if s.wave.began == 0 || now < s.wave.began { s.wave.began = now }
     let duration: f32 = if s.wave.back { 195000000.0 } else { 345000000.0 }

@@ -137,15 +137,19 @@ pub fn App.halfway(s: App) -> bool {
 /// Starts `job` after this turn. Its number.
 pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
     s.last_job += 1
-    if job is .Enter { .. } || job is .Open { .. } { s.opening = (0, 0) }
+    if job is .Enter { .. } || job is .Open { .. } { s.opening = Opening {}; s.filled = 0.0; s.filled_at = 0 }
     s.running.push(Running { id: s.last_job, span, what: job.what(), keeps: span == .Vault && job.keeps() })
     s.jobs.push((s.last_job, move job))
     s.last_job
 }
 
+/// An opening that is under way: how many of its parts have come, and how much is open, of a hundred.
+@derive(Copy)
+pub struct Opening { parts: u64 = 0, open: u64 = 0 }
+
 /// How much of the vault is open, of a hundred, to be shown while it opens: only where that takes longer than half a second. Of the one that is being opened
 /// alone, vault or decoy; a number of logins is not said.
-pub fn App.opens_shown(s: App) -> Option<u64> { if s.opening.0 >= 2 && s.is_running("open") { .Some(s.opening.1) } else { .None } }
+pub fn App.opens_shown(s: App) -> Option<u64> { if s.opening.parts >= 2 && s.is_running("open") { .Some(s.opening.open) } else { .None } }
 pub fn App.is_running(s: App, what: str) -> bool { for r in s.running { if r.what == what { return true } }; false }
 
 /// Nobody waits for these any more.
@@ -332,7 +336,7 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Key { key, picture } => key_read(mut s, key, picture)?,
         .File { name, bytes } => s.key_made(name, move bytes),
         .Entered { open, came, then } => entered(mut s, move open, move came, then)?,
-        .Opening { open, came, now, then } => { s.opening = (s.opening.0 + 1, open.opened_part()); let _ = s.start(.Run, .EnterOn { open: move open, came: move came, now, then: move then }) }
+        .Opening { open, came, now, then } => { s.opening = Opening { parts: s.opening.parts + 1, open: open.opened_part() }; let _ = s.start(.Run, .EnterOn { open: move open, came: move came, now, then: move then }) }
         .Declined => { s.stop(); s.rest() }
         .NoVault { key, name } => { let picture = s.scanned.is_empty(); s.stop(); s.offer_restore(move name, key, picture) }
         .Done => (),

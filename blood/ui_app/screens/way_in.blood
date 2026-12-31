@@ -953,6 +953,29 @@ fn scanning_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     say_button(s, mut v, "other", "Cancel", .Secondary, true, c, .Done)
 }
 
+const RING: f32 = 56.0
+
+/// How much of a vault with many logins is open: the flight's ring round its shield fills. The number itself is for a screen reader alone, and is of the vault that
+/// is being opened, a decoy's as any other's.
+fn opening_ring(s: App, mut v: ui.View<Msg>, title: str, part: u64, c: app.look.Ink) {
+    v.stack("ring", ui.Box.fixed(RING, RING)) { mut v =>
+        let art = app.sketch.Sketch.new(c, s.dark)
+        art.shield(RING / 2.0 - 13.0, RING / 2.0 - 13.0, 26.0)
+        app.sketch.show(mut v, "shield", art, RING, RING, RING)
+        v.decorative()
+        let filled = if s.still { part.to_f32() } else { s.filled }
+        v.canvas_static("fill", ui.Size { w: RING, h: RING }) { mut g =>
+            let mid = ui.canvas.Pt.new(RING / 2.0, RING / 2.0)
+            let from: f32 = -1.5707963
+            g.arc(mid, RING / 2.0 - 2.0, from, from + 6.2831853, ui.canvas.StrokeStyle { width: 3.0, ..ui.canvas.StrokeStyle.plain(c.primary.with_alpha(0.18)) })
+            if filled > 0.5 { g.arc(mid, RING / 2.0 - 2.0, from, from + 0.062831853 * filled, ui.canvas.StrokeStyle { width: 3.0, caps: ui.CAP_ROUND, ..ui.canvas.StrokeStyle.plain(c.primary) }) }
+        }
+        v.decorative()
+    }
+    v.describe_name(if title.is_empty() { s.t("Unlocking") } else { title })
+    v.describe_range(part.to_f32(), 0.0, 100.0)
+}
+
 fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     match s.screen {
         .Loading | .Unlocked => (),
@@ -962,8 +985,13 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         .VaultName { create } => draw_name(s, mut v, create, c),
         .NoSuchVault => draw_no_vault(s, mut v, c),
         .Working { title } => page(s, mut v, 24.0) { mut v =>
-            ui.kit.spinner(mut v, "busy", 32.0, c.primary)
-            app.look.guide(mut v, title, "", c)
+            v.col("work", ui.Box { gap: 12.0, align: .Center }) { mut v =>
+                // As much room for one as for the other: nothing moves when the spinner gives way to the ring.
+                v.stack("busy", ui.Box.fixed(RING, RING)) { mut v =>
+                    if s.opens_shown() is .Some(part) { opening_ring(s, mut v, title, part, c) } else { v.col("wait", ui.Box { pad: ui.Insets { left: 12.0, top: 12.0, right: 12.0, bottom: 12.0 } }) { mut v => ui.kit.spinner(mut v, "busy", 32.0, c.primary) } }
+                }
+                app.look.guide(mut v, title, "", c)
+            }
             say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
         },
         .Scanning => draw_scanning(s, mut v, c),

@@ -16,16 +16,16 @@ test "while a large vault opens the number comes with the second part and goes u
         for cancelled in [true, false] {
             let (o, came) = app.open_parts_tests.begun(key)?
             // Begun as after a key or another device (`Enter`): nothing of the last time is shown.
-            w.s.opening = (0, 0)
+            w.s.opening = app.Opening {}
             w.s.screen = .Working { title: "Unlocking" }
             let _ = w.s.start(.Run, .EnterOn { open: move o, came: move came, now: T0 + 30, then: .Watch })
             w.s.hand_out()
             w.s.gather()
-            assert w.s.opening.0 == 1 && w.s.is_running("open") && w.s.opens_shown().is_none() && !w.s.open.there()
+            assert w.s.opening.parts == 1 && w.s.is_running("open") && w.s.opens_shown().is_none() && !w.s.open.there()
             w.s.hand_out()
             w.s.gather()
             let shown = w.s.opens_shown() ?? 0
-            assert shown > w.s.opening.0 && shown < 100 && !w.s.open.there()
+            assert shown > w.s.opening.parts && shown < 100 && !w.s.open.there()
             if cancelled { w.s.forget(.Run); w.s.stop(); w.s.rest() }
             w.settle()
             assert w.s.opens_shown().is_none() && !w.s.is_running("open") && w.s.open.there() != cancelled

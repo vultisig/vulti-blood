@@ -185,3 +185,53 @@ test "Linux, which does not say that a window is minimised: the home rests after
         assert w.s.orbit.seconds == at
     }
 }
+
+fn opened(part: u64, still: bool) -> App {
+    let s = App.new(app.words.Words.english())
+    s.screen = .Working { title: "Unlocking" }
+    s.still = still
+    s.running.push(Running { id: 1, span: .Run, what: "open", keeps: false })
+    s.opening = Opening { parts: 2, open: part }
+    s
+}
+
+test "an unlock with many logins: the ring fills without a jump and never goes back, asks for no picture once it is there, and stands still but for its number with Reduce Motion" {
+    let s = opened(30, false)
+    assert s.motion_quick() && s.window_frames() == .Each
+    let (now, was) = (1000000000u64, 0.0f32)
+    for part in [30u64, 62, 99] {
+        s.opening.open = part
+        assert s.ring_fills()
+        for _ in 0..90 { now += 16000000; s.advance_motion(now); assert s.filled >= was && s.filled - was < 9.0 && s.filled <= part.to_f32(); was = s.filled }
+        assert s.filled == part.to_f32() && !s.motion_active() && s.window_frames() == .None
+    }
+    s.opening = Opening { parts: 1, open: 40 }
+    s.filled = 0.0
+    assert !s.ring_fills() && !s.motion_active()
+    let r = opened(62, true)
+    assert !r.motion_active() && r.window_frames() == .None
+}
+
+test "an unlock with many logins: the ring has the spinner's place, Cancel stays where it is, and only a screen reader is told a number" {
+    for still in [false, true] {
+        for (w, h) in [(195.0f32, 380.0f32), (390.0, 760.0), (1000.0, 700.0)] {
+            let s = opened(62, still)
+            s.opening = Opening { parts: 1, open: 40 }
+            let k = app.walk.Walk.new(move s, "")
+            k.resize(w, h)
+            let before = k.frame("Cancel")
+            let title = k.frame("Unlocking")
+            assert before.is_some() && title.is_some()
+            k.s.opening = Opening { parts: 2, open: 62 }
+            k.draw()
+            let after = k.frame("Cancel")
+            let (.Some(a), .Some(b)) = (before, after) else { assert false; return }
+            assert a.x == b.x && a.y == b.y
+            // The title, and the ring by the same name; the number is no text.
+            let named = 0u64
+            for n in k.tree() { if n.text == "Unlocking" { named += 1 }; assert !n.text.contains("62") }
+            assert named == 2
+            assert k.press("Cancel") == ""
+        }
+    }
+}
