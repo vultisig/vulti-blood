@@ -29,6 +29,8 @@ accepted it".
   Not looked at on any screen: how its long tables draw on a phone. With no network and no kept `help.json` there
   is no Docs list, so no page either.
 
+**Since (31 December, `notices.md`)**: gaps 1 to 3 are mended for Mac, iPhone, watch and wasm on `vulti-wip/apple-notices`, by files made in the build; no Mac has run it yet.
+
 ## The worst gaps
 
 1. **Notices.** `NOTICE` on main names six things. No package but the web demo and the Linux one carries any

@@ -6,7 +6,7 @@ Blood app has is the owner's to say (decision 73; release/lib.sh, VULTI_BUNDLE_I
 
 It changes the copy's CFBundleIdentifier and WKCompanionAppBundleIdentifier, and refuses a watch app without what the nearby check needs. Whatever
 signature the copy had is void: build.sh signs it for the simulator, and whoever signs a device build signs Watch/ first."""
-import plistlib, shutil, sys
+import plistlib, shutil, subprocess, sys
 from pathlib import Path
 die = lambda s: sys.exit(f"embed: {s}")
 watch, phone = Path(sys.argv[1]), Path(sys.argv[2])
@@ -27,4 +27,6 @@ shutil.rmtree(to, ignore_errors=True); to.parent.mkdir(exist_ok=True); shutil.co
 shutil.rmtree(to / "_CodeSignature", ignore_errors=True)
 (to / "embedded.mobileprovision").unlink(missing_ok=True)
 (to / "Info.plist").write_bytes(plistlib.dumps(w))
+# Whose work is in it. The privacy manifest is its own; build.sh holds it to what the program calls.
+subprocess.run([sys.executable, str(Path(__file__).resolve().parents[3] / "checks/notices/parts.py"), "put", "watch", str(to)], check=True)
 print(f"embed: {to.name} is {mine}, for {id_}")

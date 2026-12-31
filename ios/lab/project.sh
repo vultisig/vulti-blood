@@ -41,6 +41,7 @@ else
 sh "$root/ios/ui_shell/workspace.sh" "$out/phone"
 sh "$root/ios/ui_shell/check-device.sh" "$out/phone"
 (cd "$out/phone" && blood build app --target ios-arm64 --emit staticlib --emit-header "$out/phone/BloodApp.h" -o "$out/phone/libapp.a")
+python3 "$root/checks/notices/parts.py" linked ios "$out/phone/libapp.a"
 sh "$root/ios/ext/build.sh" device "$out/ioext"
 fi
 ln -s "$root" "$out/source"
@@ -48,6 +49,7 @@ mkdir -p "$out/xcode/words"
 cp "$here"/*.plist "$here"/*.entitlements "$here"/*.yml "$out/xcode/"
 [ "${VB_LOOKS:-}" != 1 ] || python3 "$here/looks.py" "$out/xcode/Info.plist" "$VB_APP_ID"
 if [ "$VB_WATCH" = YES ]; then ln -s "$VULTI_WATCH" "$out/watch"; python3 "$here/watch-plist.py" "$VULTI_WATCH/apple/Watch/Info.plist" "$VB_APP_ID" "$out/xcode/VultiWatch.plist"; fi
+python3 "$root/checks/notices/parts.py" put ios "$out/xcode/notices"; python3 "$root/checks/notices/parts.py" put watch "$out/xcode/notices-watch"
 python3 "$root/blood/i18n/pack.py" "$words" "$out/xcode/words.pack"
 cp "$words/en.json" "$out/xcode/words/"
 for f in "$root"/ios/ui_shell/watch/usage/*.strings; do

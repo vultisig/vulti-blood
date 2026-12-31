@@ -24,6 +24,9 @@ targets:
       - ../watch/apple/Shared/Core/Words.swift
       - path: ../watch/apple/Privacy/PrivacyInfo.xcprivacy
         buildPhase: resources
+      # Whose work is in it (checks/notices/parts.txt).
+      - path: notices-watch
+        buildPhase: resources
       # The texts that a watch can show (watch/words-watch-local.py, which drop-in.sh runs).
       - path: ../watch/bindings/blood/words
         type: folder

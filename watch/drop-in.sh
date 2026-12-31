@@ -30,6 +30,7 @@ if [ -n "$device" ]; then   # An xcframework takes one library for the real watc
     libraries="$libraries -library $out/device/libvulti_blood.a -headers $out/headers"
 fi
 python3 "$here/project.py" "$to" --floor "${FLOOR:-10.4}"
+for t in "$@"; do python3 "$root/checks/notices/parts.py" linked watch "$out/$t/libvulti_blood.a"; done
 # The red icon and signs, not the released app's gold (the owner, 31 December).
 python3 "$here/brand-watch.py" "$to"
 rm -rf "${to:?}/bindings/blood"; mkdir -p "$to/bindings/blood"
