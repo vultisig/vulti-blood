@@ -627,6 +627,22 @@ test "a code asked for while this device still waits for the other to connect by
     } catch { e => why(e) } }
 }
 
+test "a vault that was opened a moment ago: this device goes on at once and does not wait for the other to connect by itself" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for late in [false, true] {
+            let t = Three.new(2, false)?
+            t.rounds(1)
+            if late { t.pass(6) }
+            // B has the higher number.
+            t.meet("Mac A", "Phone B")
+            // No clock moves.
+            t.rounds(9)
+            assert t.b.w.s.flow.on() != late && t.a.w.s.flow.on() != late
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
 /// Device `d` has shown the code of that ask.
 fn acks(mut t: Three, id: str, d: u8) { let m = app.link.In {}; m.set("t", std.bytes.of_str("\"code_piece_ack\"")); m.set("id", std.bytes.of_str("\"$id\"")); m.set_num("device", d.to_u64()); t.a.w.s.items.split.acked(m) }
 

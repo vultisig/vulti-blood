@@ -183,6 +183,8 @@ pub struct Auto {
     /// What it holds of the log while it is locked, as last read; read again when that changed.
     held: Option<Vec<u8>> = .None
     held_open: bool = false
+    /// When the vault was opened here, 0 while it is locked.
+    opened_at: u64 = 0
     /// Another number after each lock and unlock.
     round: u64 = 0
     /// The addresses beside the main vault, as this open decoy (`book_of`) found them.
@@ -411,6 +413,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     } }
     if s.sharing.auto.held_open != now_open {
         s.sharing.auto.held_open = now_open
+        s.sharing.auto.opened_at = if now_open { s.now } else { 0 }
         s.sharing.auto.held = .None
         s.sharing.auto.round += 1
         s.sharing.auto.listed_at = 0
@@ -558,6 +561,11 @@ fn begin(s: app.App, sid: str, host: bool, dialled: u8) -> Run needs { app.devic
 /// A person waits on something that a session carries: a half of a code, its answer, a code on the screen (`CodePieces.hasWaiting`).
 fn waited_for(s: app.App) -> bool { s.items.split.has_waiting(s.now) || s.items.scans.message(s.now) is .Some(_) }
 
+/// A person opened the vault a moment ago and looks at the list: that is waiting as well. The other device was there before, and what it has came only when it dialled
+/// by its own clock, a second later at best, while a session that was through already was held back for it.
+fn just_opened(s: app.App) -> bool { let at = s.sharing.auto.opened_at; at != 0 && s.now <= at + JUST }
+const JUST: u64 = 5
+
 fn offer(mut r: Run, now: bool) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let (half, qr) = app.pair.initiator(SYNC)?
     r.half = half
@@ -667,7 +675,7 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             if r.peer == 0 || stands(s, r.peer) { over(mut r); return }
             // Both may connect to each other at once: the one with the lower number does, the other only if that did not come. Not while a person waits, here or there.
             r.step = .Yield
-            r.until = if o.me > r.peer && !r.urgent && !waited_for(s) { s.now + YIELD } else { s.now }
+            r.until = if o.me > r.peer && !r.urgent && !waited_for(s) && !just_opened(s) { s.now + YIELD } else { s.now }
         }
         .SyncHello => if m.t() == "code_piece" { asker(mut s, mut r, m)? }
             else if m.t() == "scan_ask" || m.t() == "scan_ask_end" {
