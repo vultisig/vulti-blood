@@ -40,7 +40,7 @@ const UNWRITTEN: str = "This device's keys can't be written now. Try again."
 const TAP_SHARE: str = "To add someone, tap Show share code. They scan it with their device."
 
 /// The Mac's text; then iOS's, Android's, Linux's and Windows's.
-pub const ROWS: [(str, [str; 4]); 37] = [
+pub const ROWS: [(str, [str; 4]); 38] = [
     ("Turn on Touch ID for Vulti", ["Turn on Face ID for Vulti", NONE, NONE, NONE])
     ("Allow notifications in System Settings to receive reminders.", [NONE, NONE, NONE, NONE])
     ("SSH agent is on. To open Vulti at login, check Login Items in System Settings.", [NONE, NONE, NONE, NONE])
@@ -68,6 +68,7 @@ pub const ROWS: [(str, [str; 4]); 37] = [
     ("Open Safari Settings", [NONE, NONE, NONE, NONE])
     ("Safari did not open Vulti's settings. In Safari, choose Settings, then Extensions. If Vulti is not listed, restart Safari.", [NONE, NONE, NONE, NONE])
     ("Chrome, Edge, Brave, Arc and Firefox", [NONE, NONE, "Chrome, Edge, Brave and Firefox", "Chrome, Edge, Brave and Firefox"])
+    ("In Passwords, choose Export to app, then {0}.", [SAME, NONE, NONE, NONE])
     ("To add someone, click Show share code. They scan it with their device. Or share with another account here in Settings.", [TAP_SHARE, TAP_SHARE, SAME, SAME])
     // The camera.
     ("Vulti is not allowed to use the camera. Allow it in System Settings, then open this again.", [NO_CAMERA, NO_CAMERA, NO_CAMERA, NO_CAMERA])

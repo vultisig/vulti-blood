@@ -2,7 +2,7 @@
 // numbers, on the grid of 320 by 150.
 namespace app.sketch
 
-@derive(Copy, Eq) pub enum Picture { ThreeDevices, TwoOfThree, QuickUnlock, UnlockSteps, LinkedOpen, GetLocked, AddLocked, AutofillSwitch, SetUpCodes, AutofillOn, CodesOn, FillField, ChromeAdd, ChromeFill, ChromeSave, ExportToApp, CsvImport, LostDevice, BringIn, OldRevoked, DecoyRows, DecoyOpens, DecoyGet, SharedRows, ShareLimits, ShareScan, DevMode, LoadUnpacked { folder: Folder }, PinIt, FoxLoad, FoxFile { folder: Folder }, SafariTick, SafariAllow, Export { n: u64 }, ChooseCsv }
+@derive(Copy, Eq) pub enum Picture { ThreeDevices, TwoOfThree, QuickUnlock, UnlockSteps, LinkedOpen, GetLocked, AddLocked, AutofillSwitch, SetUpCodes, AutofillOn, CodesOn, FillField, ChromeAdd, ChromeFill, ChromeSave, ExportToApp, CsvImport, LostDevice, BringIn, OldRevoked, DecoyRows, DecoyOpens, DecoyGet, SharedRows, ShareLimits, ShareScan, DevMode, LoadUnpacked { folder: Folder }, PinIt, FoxLoad, FoxFile { folder: Folder }, SafariTick, SafariAllow, ChooseCsv }
 
 /// The extension's folder that a step is about: the one in Downloads, or the app's own where that could not be written.
 @derive(Copy, Eq) pub enum Folder { Out, Own }
@@ -45,7 +45,6 @@ pub fn Picture.drawn(p: Picture, w: app.words.Words, c: app.look.Ink, dark: bool
         .FoxFile { folder } => fox_file(mut s, w, folder)
         .SafariTick => safari_tick(mut s, w)
         .SafariAllow => safari_allow(mut s, w)
-        .Export { n } => export_there(mut s, w, n)
         .ChooseCsv => choose_csv(mut s, w)
     }
     s
@@ -495,19 +494,6 @@ fn safari_allow(mut s: Sketch, w: app.words.Words) {
     s.line([(p.x + 247.0, p.y + 45.0), (p.x + 250.5, p.y + 41.5), (p.x + 254.0, p.y + 45.0)], s.gold, 1.5)
     s.line([(p.x + 247.0, p.y + 51.0), (p.x + 250.5, p.y + 54.5), (p.x + 254.0, p.y + 51.0)], s.gold, 1.5)
     s.ring(box(p.x + 159.0, p.y + 28.0, 110.0, 41.0))
-}
-
-/// The last word of the way there is what is pressed.
-fn export_there(mut s: Sketch, _w: app.words.Words, n: u64) {
-    let x = app.system.SOURCES[std.num.min(n, app.system.SOURCES.len() - 1)]
-    let p = pane(mut s, x.name)
-    let parts = x.path.split(" › ")
-    let last = parts[parts.len() - 1].clone()
-    s.card(box(p.x + 24.0, p.y + 10.0, 180.0, 74.0), 8.0, s.paper, s.dim, 1.5)
-    s.rect(box(p.x + 38.0, p.y + 20.0, 84.0, 7.0), 3.5, app.look.mixed(s.paper, s.dim, 0.5))
-    s.text(last, p.x + 38.0, p.y + 46.5, fitted(last, 13.0, 150.0), s.ink, true, true)
-    s.ring(box(p.x + 30.0, p.y + 32.0, 168.0, 29.0))
-    s.rect(box(p.x + 38.0, p.y + 68.0, 110.0, 7.0), 3.5, app.look.mixed(s.paper, s.dim, 0.5))
 }
 
 fn choose_csv(mut s: Sketch, _w: app.words.Words) {

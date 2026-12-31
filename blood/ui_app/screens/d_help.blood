@@ -3,17 +3,17 @@
 // Two of the sheets show themselves once. Only explicit acknowledgements travel between the vault’s own devices.
 namespace app.system
 
-@derive(Copy, Eq) pub enum Topic { HowItWorks, Unlocking, WhileLocked, Autofill, Chrome, Importing, NewDevice, Vault, Decoy, Sharing, From { n: u64 } }
+@derive(Copy, Eq) pub enum Topic { HowItWorks, Unlocking, WhileLocked, Autofill, Chrome, Importing, NewDevice, Vault, Decoy, Sharing }
 
 const TOPICS: [Topic; 10] = [Topic.HowItWorks, Topic.Unlocking, Topic.WhileLocked, Topic.Autofill, Topic.Chrome, Topic.Importing, Topic.NewDevice, Topic.Vault, Topic.Decoy, Topic.Sharing]
 
 fn Topic.name(t: Topic) -> str {
-    match t { .HowItWorks => "howItWorks", .Unlocking => "unlocking", .WhileLocked => "whileLocked", .Autofill => "autofill", .Chrome => "chrome", .Importing => "importing", .NewDevice => "newDevice", .Vault => "vault", .Decoy => "decoy", .Sharing => "sharing", .From { .. } => "" }
+    match t { .HowItWorks => "howItWorks", .Unlocking => "unlocking", .WhileLocked => "whileLocked", .Autofill => "autofill", .Chrome => "chrome", .Importing => "importing", .NewDevice => "newDevice", .Vault => "vault", .Decoy => "decoy", .Sharing => "sharing" }
 }
 fn Topic.title(t: Topic, w: app.words.Words) -> str {
     match t {
         .HowItWorks => w.t("How Vulti works"), .Unlocking => w.t("Unlocking"), .WhileLocked => w.t("While locked"), .Autofill => w.t(if w.os.apple() { "AutoFill" } else { "Filling in browsers" }), .Chrome => w.t("Vulti in Chrome, Edge, Brave, Arc and Firefox")
-        .Importing | .From { .. } => w.t("Bringing passwords in"), .NewDevice => w.t("Replacing a device"), .Vault => w.t("Your vault"), .Decoy => w.t("The decoy vault"), .Sharing => w.t("Sharing")
+        .Importing => w.t("Bringing passwords in"), .NewDevice => w.t("Replacing a device"), .Vault => w.t("Your vault"), .Decoy => w.t("The decoy vault"), .Sharing => w.t("Sharing")
     }
 }
 
@@ -49,13 +49,10 @@ fn Topic.panels(t: Topic, w: app.words.Words) -> Vec<(str, app.sketch.Picture)> 
             (w.t("On a login page, click it or press ⌘⇧L."), .ChromeFill)
             (w.t("It offers to save a new login."), .ChromeSave)
         ]
-        .Importing => Topic.From { n: first_source(w.os) }.panels(w)
-        .From { n } => {
-            let x = SOURCES[std.num.min(n, SOURCES.len() - 1)]
-            let one = (w.with("In {0}: {1}", [x.name.clone(), x.path.clone()]), app.sketch.Picture.Export { n })
-            if n == 0 { [one, (w.with("Choose {0}.", [app.own_name.NAME.clone()]), .ExportToApp)] }
-            else if x.csv { [one, (w.t("Choose CSV."), .ChooseCsv), (w.t("Choose the file here, then delete it."), .CsvImport)] }
-            else { [one, (w.t("Choose the file here, then delete it."), .CsvImport)] }
+        // No other app's menus are named: they are not ours to promise.
+        .Importing => {
+            let file: Vec<(str, app.sketch.Picture)> = [(w.t("Export a CSV from your other app."), app.sketch.Picture.ChooseCsv), (w.t("Choose the file here, then delete it."), .CsvImport)]
+            if w.os.apple() { [(w.with("In Passwords, choose Export to app, then {0}.", [app.own_name.NAME.clone()]), .ExportToApp), file[0].clone(), file[1].clone()] } else { file }
         }
         .NewDevice => [
             (w.t("Lost or replacing a device?"), .LostDevice)
@@ -79,23 +76,10 @@ fn Topic.panels(t: Topic, w: app.words.Words) -> Vec<(str, app.sketch.Picture)> 
     }
 }
 
-/// An app whose passwords come in: where its export is, by its own English menus. `csv`: it asks for the format. The first gives them to an app with no file.
-pub struct Source { name: str, path: str, csv: bool }
-pub const SOURCES: [Source; 8] = [
-    Source { name: "Passwords", path: "File › Export to App", csv: false }, Source { name: "Chrome", path: "Settings › Passwords › Download file", csv: false }
-    Source { name: "Firefox", path: "Passwords › ⋯ › Export", csv: false }, Source { name: "1Password", path: "File › Export", csv: true }
-    Source { name: "Bitwarden", path: "Tools › Export vault", csv: true }, Source { name: "Dashlane", path: "Settings › Export data", csv: true }
-    Source { name: "Keeper", path: "Settings › Export", csv: true }, Source { name: "RoboForm", path: "Account & Data › Export", csv: true }
-]
-fn first_source(o: app.os.Os) -> u64 { if o.apple() { 0 } else { 1 } }
-/// Which app's steps stand in the sheet; none on the others.
-fn Topic.source(t: Topic, o: app.os.Os) -> Option<u64> { match t { .Importing => .Some(first_source(o)), .From { n } => .Some(n), _ => .None } }
-
 /// The one place outside the app that a guide is about: its button opens it.
 fn Topic.door(t: Topic, w: app.words.Words) -> Option<(str, str, app.Msg)> {
     if t == .Autofill && w.os.apple() { return .Some((w.t("Open AutoFill Settings"), "gearshape", .System { msg: .AutofillSettings })) }
-    // Apple's Passwords hands them over itself.
-    if t.source(w.os) is .Some(n) { if n > 0 { return .Some((w.t("Choose the file"), "folder", .Sharing { msg: .PickImport })) } }
+    if t == .Importing { return .Some((w.t("Choose the file"), "folder", .Sharing { msg: .PickImport })) }
     .None
 }
 
@@ -258,7 +242,7 @@ pub fn hint_help(s: app.App, mut v: ui.View<app.Msg>, key: str, text: str, t: To
 // Keep the text stationary while the drawing changes. Captions are also
 // replay controls, so a slow reader can stay on any part of the sequence.
 fn explain(s: app.App, mut v: ui.View<app.Msg>, t: Topic, width: f32, c: app.look.Ink) {
-    explain_steps(s, mut v, t.panels(s.words), s.system.help.play, s.words.os.desktop() && t == .HowItWorks || t.source(s.words.os).is_some(), width, c, |i: u64| -> app.Msg { .System { msg: .HelpStep { topic: t, index: i } } })
+    explain_steps(s, mut v, t.panels(s.words), s.system.help.play, s.words.os.desktop() && t == .HowItWorks, width, c, |i: u64| -> app.Msg { .System { msg: .HelpStep { topic: t, index: i } } })
 }
 
 /// `capped`: no wider than `width`, however wide the sheet is. `goes`: what a press on a line does.
@@ -304,29 +288,6 @@ fn explain_steps(s: app.App, mut v: ui.View<app.Msg>, panels: [(str, app.sketch.
     }
 }
 
-/// The apps to choose from, as many beside one another as there is room for.
-fn draw_sources(s: app.App, mut v: ui.View<app.Msg>, now: u64, room: f32, c: app.look.Ink) {
-    let first = first_source(s.words.os)
-    let each = std.num.max((room / 88.0).to_u64(), 1)
-    let high: f32 = if s.words.os.phone() { 44.0 } else { 28.0 }
-    v.col("from", ui.Box { w: .Fill, gap: 4.0 }) { mut v =>
-        let i = first
-        while i < SOURCES.len() {
-            let to = std.num.min(i + each, SOURCES.len())
-            v.row_ix(i, ui.Box { w: .Fill, gap: 4.0 }) { mut v => for n in i..to {
-                let on = n == now
-                let font = app.look.font_at(app.look.BODY, if on { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
-                let st = v.style(ui.Style { corners: .Capsule, radius: 6.0, font, color: .Some(if on { c.on_primary } else { c.word }), bg: .Some(if on { c.primary } else { c.box }), hover_bg: .Some(if on { c.primary } else { c.track }), pad: ui.Insets.xy(0.0, std.num.max(0.0, (high - app.look.line_of(app.look.BODY)) / 2.0)) })
-                let name = if n == 0 { s.t("Passwords") } else { SOURCES[n].name.clone() }
-                v.button_box("s$n", app.look.fit(mut v, name, font, (room - 4.0 * each.to_f32()) / each.to_f32() - 8.0), .Fill, .Fixed { pt: high }, st, .System { msg: .Help { topic: .From { n } } })
-                v.describe_name(name)
-                if on { v.describe(ui.SELECTABLE | ui.SELECTED, "") }
-            } }
-            i = to
-        }
-    }
-}
-
 fn help_picture(mut v: ui.View<app.Msg>, art: app.sketch.Sketch, width: f32, back: ui.StyleId) {
     v.col("back", ui.Box { style: back, w: .Fixed { pt: width } }) { mut v =>
         app.sketch.show(mut v, "picture", art, app.sketch.WIDTH, app.sketch.HEIGHT, width)
@@ -360,7 +321,7 @@ fn draw_help(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let (w, h) = (std.num.min(400.0, s.w - 24.0), std.num.min(560.0, s.h - (if short { 8.0 } else { 24.0 })))
     // At full desktop width, enlarging the drawings beyond their grid
     // pushes the second caption under the fixed button on first open.
-    let art = if s.words.os.desktop() && t == .HowItWorks { std.num.min(w - 40.0, app.sketch.WIDTH) } else if t.source(s.words.os).is_some() { std.num.min(w - 40.0, 260.0) } else { w - 40.0 }
+    let art = if s.words.os.desktop() && t == .HowItWorks { std.num.min(w - 40.0, app.sketch.WIDTH) } else { w - 40.0 }
     v.col("help", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line) })
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center }) { mut v =>
@@ -368,10 +329,9 @@ fn draw_help(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             v.describe_name(t.title(s.words))
             v.key(.Escape, ui.Mods {}, .System { msg: .HelpClose { got: false } })
             v.key(.Enter, ui.Mods {}, .System { msg: .HelpClose { got: true } })
-            v.scroll("in", ui.Box { w: .Fill, h: .Fill, gap: if t.source(s.words.os).is_some() { 12.0 } else { 18.0 }, align: .Center, pad: ui.Insets.xy(20.0, if short { 8.0 } else { 24.0 }) }) { mut v =>
+            v.scroll("in", ui.Box { w: .Fill, h: .Fill, gap: 18.0, align: .Center, pad: ui.Insets.xy(20.0, if short { 8.0 } else { 24.0 }) }) { mut v =>
                 app.look.middle(mut v, "title", t.title(s.words), app.look.TITLE, ui.FACE_SEMIBOLD, c.text)
                 v.describe_heading()
-                if t.source(s.words.os) is .Some(n) { draw_sources(s, mut v, n, w - 40.0, c) }
                 explain(s, mut v, t, art, c)
             }
             v.col("foot", ui.Box { pad: ui.Insets.xy(0.0, if short { 4.0 } else { 16.0 }), gap: if short { 4.0 } else { 8.0 }, align: .Center }) { mut v =>

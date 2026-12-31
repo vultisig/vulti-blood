@@ -52,7 +52,7 @@ test "every picture lies on its grid, and the layers draw every mark once and in
                 n += 1
             }
         }
-        assert n == 26 && std.text.join(wrong, "\n") == ""
+        assert n == 27 && std.text.join(wrong, "\n") == ""
         page.push("</svg>")
         if !to.is_empty() { std.sys.Fs.write("$to/help.svg", std.bytes.of_str(page))? }
     }
@@ -266,7 +266,7 @@ test "help playback runs each topic once, pauses across sleep and replays one ca
     }
 }
 
-test "help playback animates all 24 drawings and settles to the static illustration" {
+test "help playback animates all 25 drawings and settles to the static illustration" {
     let w = app.words.Words.english()
     // The steps and the words are a Mac's.
     w.os = .Mac
@@ -295,7 +295,7 @@ test "help playback animates all 24 drawings and settles to the static illustrat
             assert changed
         }
     }
-    assert seen.len() == 24
+    assert seen.len() == 25
 }
 
 test "help playback shows the device check named in the caption" {
@@ -321,7 +321,7 @@ test "the steps in a browser and in another app: a few short lines, each with it
         s.words.os = os
         let all: Vec<Vec<(str, app.sketch.Picture)>> = []
         for n in [0u64, 1, 6, app.system.SAFARI] { all.push(app.system.steps(s, n)) }
-        for n in 0..app.system.SOURCES.len() { all.push(app.system.Topic.From { n }.panels(s.words)) }
+        all.push(app.system.Topic.Importing.panels(s.words))
         assert app.system.steps(s, 7).is_empty()
         for steps in all {
             assert steps.len() >= 2 && steps.len() <= 3
@@ -340,22 +340,20 @@ test "the steps in a browser and in another app: a few short lines, each with it
     }
 }
 
-test "another app's steps: chosen in the sheet, no acknowledgement kept, and one button that opens the file" {
+test "the way in for passwords has one button that opens the file, and names no other app's menus" {
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
     provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         app.screens_tests.with_vault(0) { mut w =>
+            for os in [app.os.Os.Mac, .Android, .Linux] {
+                w.s.words.os = os
+                for (line, _) in app.system.Topic.Importing.panels(w.s.words) { assert !line.contains("›") && !line.contains("File") }
+            }
+            w.s.words.os = .Mac
             w.send(.System { msg: .Help { topic: .Importing } })
             w.draw()
-            // Apple's own app gives them over itself: no file to choose.
-            assert w.press("Choose the file") != "" && w.press("1Password") == ""
-            assert w.s.system.help.open == .Some(app.system.Topic.From { n: 3 }) && w.s.system.help.play.count == 3 && w.s.help_moves()
-            w.draw()
             assert w.press("Choose the file") == "" && w.s.sharing.busy
-            w.draw()
-            let done = w.s.system.help.done.len() + w.s.system.help.paired.len()
-            assert w.press("Got it") == "" && w.s.system.help.open.is_none() && w.s.system.help.done.len() + w.s.system.help.paired.len() == done
         }
     }
 }
