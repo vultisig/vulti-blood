@@ -103,6 +103,8 @@ const QR_PORT: u16 = 47823
 
 /// So long after a listening socket was found dead there is a new one.
 const ANEW: u64 = 200
+/// How long a device leaves the first dial to the other after both were cut off.
+const OTHER_FIRST: u64 = 700
 
 linear struct Door { pipe: road.pipe.Pipe, since: u64 }
 
@@ -337,7 +339,17 @@ fn back_again(mut s: State, now: u64) {
     s.auto.rests = []
     s.auto.starts = []
     s.auto.early = now + ROUND
-    s.auto.next_round = now
+    s.auto.next_round = now + ROUND
+    // The other was mostly without a network at the same time, and is back at the same moment: if both dialled, each would end what the other began. So the one
+    // with the lower key does, and the other if nothing has come of that.
+    for d in s.auto.dials {
+        if d.busy { continue }
+        let parts = tcaddr.split(d.address)
+        let first = if parts.iroh is .Some(a) { s.far.vn.is_empty() || std.bytes.of_str(s.far.vn) < std.bytes.of_str(a) } else { true }
+        if move parts.tailcat is .Some(t) { std.text.zeroize(mut t) }
+        if move parts.iroh is .Some(t) { std.text.zeroize(mut t) }
+        s.auto.starts.push(Rest { id: d.id, ends: 0, until: now + if first { 0 } else { OTHER_FIRST } })
+    }
 }
 
 /// What is to be done with a listening socket that gave no connection.
