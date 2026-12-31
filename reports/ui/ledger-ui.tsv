@@ -18,11 +18,11 @@ android	languages	green	reports/ui/ledger-ui.md	| Android | 	`locales.sh`, all l
 wear	accessibility	device	reports/ui/ledger-ui.md	| Wear | 	a watch, TalkBack over the released screens
 wear	input	device	reports/ui/ledger-ui.md	| Wear | 	a watch: crown, round screen
 wear	text	device	reports/ui/ledger-ui.md	| Wear | 	a watch: largest text
-wear	languages	nobody	reports/ui/ledger-ui.md	| Wear | 	Wear session: one start in German on the emulator
+wear	languages	green	reports/ui/ledger-ui.md	| Wear | 	the released app's own; every text its watch asks for is in all ten tables (read, not started in German)
 windows	accessibility	device	reports/ui/ledger-ui.md	| Windows | 	a PC, Narrator over the first page (`reports/windows/on-a-pc.md`)
 windows	input	device	reports/ui/ledger-ui.md	| Windows | 	a PC, Microsoft's Japanese and Chinese input; the keyboard alone
 windows	text	device	reports/ui/ledger-ui.md	| Windows | 	a PC at 100, 150 and 200 %
-windows	languages	nobody	reports/ui/ledger-ui.md	| Windows | 	Windows session: one start on the runner with German set
+windows	languages	device	reports/ui/ledger-ui.md	| Windows | 	a PC set to German: the first page; the way there is read and tested with "de-DE"
 linux	accessibility	device	reports/ui/ledger-ui.md	| Linux | 	a desktop with Orca. `a11y.py`: 25 of 25
 linux	input	device	reports/ui/ledger-ui.md	| Linux | 	IBus or Fcitx on Wayland. Typing by script: `daily.py`, 89 of 89 on X11 and Wayland
 linux	text	green	reports/ui/ledger-ui.md	| Linux | 	the app's own zoom, every screen fits
@@ -31,7 +31,7 @@ safari,chrome,edge,firefox	accessibility	device	reports/ui/ledger-ui.md	| Extens
 safari,chrome,edge,firefox	input	green	reports/ui/ledger-ui.md	| Extensions | 	green in Chrome; Firefox on Windows' runners, run 53020915688
 safari,chrome,edge,firefox	text	green	reports/ui/ledger-ui.md	| Extensions | 	the browser's own zoom
 safari,chrome,edge,firefox	languages	green	reports/ui/ledger-ui.md	| Extensions | 	ten languages, nothing missing
-wasm	accessibility	red	reports/ui/ledger-ui.md	| Wasm app | 	a member's row has no text for a reader (`reports/web/demo.md`); then device: VoiceOver with Safari
+wasm	accessibility	device	reports/ui/ledger-ui.md	| Wasm app | 	VoiceOver with Safari; the member's row is told now
 wasm	input	device	reports/ui/ledger-ui.md	| Wasm app | 	a phone's keyboard on the page; Chromium by script is green
 wasm	text	green	reports/ui/ledger-ui.md	| Wasm app | 	`web-demo/looks.cjs` on the page of 4438, 0 texts wider than their place; the browser's zoom does the rest
 wasm	languages	green	reports/ui/ledger-ui.md	| Wasm app | 	the walk of row 219
@@ -45,5 +45,5 @@ extblood	R	nobody	reports/ext/blood-plan.md	A plan: nothing of it is built	a pla
 mac,ios	R	red	reports/ui/ledger-ui.md	**Found: no build of the Mac or the iPhone takes the privacy manifest in.**	the manifest is right and is in no bundle: one line in each build script
 android,windows,linux	R	device	reports/ui/ledger-ui.md	**Store rules:**	the reds of 30 December are mended (notices in every package, the Wayland protocols named, Android's reader tree); a screen reader once on each
 wear,watch	R	device	reports/ui/ledger-ui.md	**Store rules:**	Wear: notices are in the package; a reader once. Watch: whether its package carries the notices was not looked at
-safari,chrome,edge,firefox	R	nobody	reports/production/store-rules.md	| Extensions | part (released answers) | part (justifications not here)	the release session: the stores' data form and the permissions' reasons; popup: 43 controls, all named
-wasm	R	red	reports/web/demo.md	the row of a member has no text for a screen reader	the licence file has them all now; one row says nothing to a reader
+safari,chrome,edge,firefox	R	device	reports/ui/ledger-ui.md	every permission of ours has its reason in the released store notes	the owner, at the upload: confirm the data form; the reasons exist; popup: 43 controls, all named
+wasm	R	device	reports/ui/ledger-ui.md	**Store rules:**	no store takes it; the licence files are on the page; a reader once
