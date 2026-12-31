@@ -31,6 +31,13 @@ test "on Windows the text for each agent is the released app's there, with this 
     assert app.system.Setup.Claude.snippet("C:\\P\\vulti-mcp.exe").ends_with("-- C:\\P\\vulti-mcp.exe")
 }
 
+test "on Linux the text for each agent is the released app's there, with this helper" {
+    let here = "/opt/vulti-blood/bin/vulti-mcp"
+    for k in LEAD { if k != .Remote { assert k.prompt(here) == k.prompt(WINDOWS).replace("\"$WINDOWS\"", if k == .Claude { here } else { "\"$here\"" }).replace("\"${WINDOWS.replace("\\", "\\\\")}\"", "\"$here\"") } }
+    assert app.system.Setup.Claude.prompt(here).contains("Run this in a terminal: claude mcp add --scope user vulti -- $here\n") && app.system.Setup.Claude.prompt(here).contains("Edge or Brave")
+    assert app.system.Setup.Claude.snippet("/home/ada b/bin/vulti-mcp").ends_with("-- \"/home/ada b/bin/vulti-mcp\"")
+}
+
 /// The app in its bundle.
 layer Bundle: app.host.Host {
     fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; app.host.spent(move j); 0 }
