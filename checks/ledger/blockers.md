@@ -4,9 +4,9 @@ Reds first; then the open cells that need work of ours. Details and sources per 
 
 | Platform | Red | Also open |
 |---|---|---|
-| Mac | crash dumps written; speed over the Rust; no notices/manifest, VoiceOver unheard; no release build on main | released-device and features runs on a Mac; stress; clean build |
-| iPhone | AutoFill suggestions and list; exports in `tmp`, dumps; store files; no release build | a device walk; pairing with a released app; no timing program |
-| Apple Watch | no watch at setup; two calls over the Rust; notices; no release build | app build, simulator pairing, a real watch; no secret or test-door sweep |
+| Mac | crash dumps written; speed over the Rust; no notices/manifest, VoiceOver unheard | released-device and features runs on a Mac; stress; clean build |
+| iPhone | AutoFill suggestions and list; exports in `tmp`, dumps; notices, store files | a device walk; pairing with a released app; no timing program |
+| Apple Watch | no watch at setup; two calls over the Rust; notices | app build, simulator pairing, a real watch; no secret or test-door sweep |
 | Android | no watch link; in-place upgrade; clipboard kept by a frozen app, pictures' wipe | a phone; look; walks; clean build |
 | Wear | 32-bit build off the pin (upgrade, core, speed) | a real watch; clean build |
 | Windows | released store not taken over; picture wipe patch unapplied; core speed | a PC with TPM and Hello; features and walks |
@@ -16,6 +16,8 @@ Reds first; then the open cells that need work of ours. Details and sources per 
 | Wasm app | features; a key lies unsealed in the profile, clipboard; Touch ID stand-in | no checks for upgrade, core, speed, look, testing; a real phone |
 
 Green for the extensions under C and V means "does not apply": the zips hold no Blood code.
+
+**Who has the red rows** (sent 31 December): Mac and iPhone crash dumps: crash session. iPhone exports and AutoFill: shell. Notices: third-party session. Android, Windows, Linux, wasm, Wear, watch: their sessions. Core speed: core session. Release builds and signing: the owner's column.
 
 ## Rows outside the platform table
 

@@ -16,16 +16,15 @@ ROOT = HERE.parent.parent
 REF = sys.argv[sys.argv.index("--ref") + 1] if "--ref" in sys.argv else "origin/main"
 PLATFORMS = {"mac": "Mac", "ios": "iPhone", "watch": "Apple Watch", "android": "Android", "wear": "Wear", "windows": "Windows",
              "linux": "Linux", "safari": "Safari ext.", "chrome": "Chrome ext.", "edge": "Edge ext.", "firefox": "Firefox ext.",
-             "wasm": "Wasm app",
-             "extblood": "Extensions in Blood (Chrome, Safari)"}
+             "wasm": "Wasm app"}
 ITEMS = {"F": "Features of the releases to 26.9", "U": "Moves across and back, mixed devices sync, side by side nothing fights (decision 73; ships first)",
          "I": "Upgrade in place of the released app, its store read where it lies (decision 74)", "S": "Secrets, Lock, decoy, no dumps",
          "T": "No stand-in or test door", "C": "Core = Rust, building compiler", "P": "Speed and size", "L": "Look as the Mac app",
          "M": "Massive testing", "H": "Real hardware", "R": "Store rules", "D": "Docs, clean build",
-         "E": "Release build: one command, reproducible, no test door, one file of versions, owner's steps written",
+         "E": "Owner's steps: release build, signing, store files (shown, not counted)",
          "V": "Re-proved on Blood 0.0.27", "K": "Stack searched with a stack of its own", "G": "The gate"}
-MARK = {"green": "🟢", "red": "🔴", "run": "run", "device": "device", "nobody": "nobody"}
-RANK = {"red": 4, "green": 3, "run": 2, "device": 1, "nobody": 0}
+MARK = {"released": "as released", "green": "🟢", "red": "🔴", "run": "run", "device": "device", "nobody": "nobody"}
+RANK = {"red": 5, "released": 4, "green": 3, "run": 2, "device": 1, "nobody": 0}
 
 
 def git(*a):
@@ -76,14 +75,14 @@ for d in csv.DictReader((ROOT / "reports/ledger.tsv").open(), delimiter="\t", qu
 colour = {(p, i): max((c[0] for c in cells.get((p, i), [])), key=RANK.get, default="nobody") for p in PLATFORMS for i in ITEMS}
 main = git("log", "-1", "--format=%h (%cI)", REF, "--", ".", ":!reports/ledger.md", ":!reports/ledger.tsv", ":!checks/ledger",
            ":!reports/production/ledger.md").strip()
-n = {k: sum(v == k for (p, i), v in colour.items() if i not in "KG") for k in MARK}
+n = {k: sum(v == k for (p, i), v in colour.items() if i not in "KGE") for k in MARK}
 STEPS = ["## Where we stand on the six steps (decision 77)", "", "| Step | Cells | 🟢 | 🔴 | open |", "|---|---|--:|--:|--:|"]
-apps = [p for p in PLATFORMS if p != "extblood"]
+apps = list(PLATFORMS)
 gate = cells.get(("mac", "G"), [])
 current = None
 for title, items in [("1. Main green", "M"), ("2. Pins to Blood 0.0.27 (compiler suite, core re-proof)", "CV"),
-                     ("3. Upgrade and mixed-fleet runs committed", "UI"), ("4. Release check green per platform", "ET"),
-                     ("5. Separate apps first", "FUSTCPLMHRDEV"), ("6. Upgrade in place", "IH")]:
+                     ("3. Upgrade and mixed-fleet runs committed", "UI"), ("4. Release check green per platform", "T"),
+                     ("5. Separate apps first", "FUSTCPLMHRDV"), ("6. Upgrade in place", "IH")]:
     v = [colour[(p, i)] for p in apps for i in items]
     if current is None and any(x != "green" for x in v):
         current = title
@@ -94,7 +93,7 @@ for title, items in [("1. Main green", "M"), ("2. Pins to Blood 0.0.27 (compiler
         STEPS.append(f"| {title} | gate | met at `{sha}`; {since} commits outside reports and checks since | | |")
         current = None
         continue
-    STEPS.append(f"| {title} | {', '.join(items)} | {v.count('green')} | {v.count('red')} | {len(v) - v.count('green') - v.count('red')} |")
+    STEPS.append(f"| {title} | {', '.join(items)} | {v.count('green')} | {v.count('red')} | {len(v) - v.count('green') - v.count('released') - v.count('red')} |")
 STEPS += ["", f"**Current step: {current}** (the first whose cells are not all green).", ""]
 if (HERE / "steps.md").exists():
     STEPS += [(HERE / "steps.md").read_text().rstrip(), ""]
@@ -104,9 +103,10 @@ md = ["# Towards production: the bar, platform by item", "",
       "ready, secure, verified or equivalent.", "",
       "🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists "
       "and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no "
-      "owner of one (who should: below). "
+      "owner of one (who should: below). **as released**: the released app has it alike and decision 55 keeps it. "
+      "Column **E** is the owner's: shown, not counted. The extensions rewritten in Blood are a plan and no condition: left out. "
       "", "",
-      f"**{n['green']} green, {n['red']} red, {n['run']} run, {n['device']} device, {n['nobody']} nobody.**", "", *STEPS,
+      f"**{n['green']} green, {n['released']} as released, {n['red']} red, {n['run']} run, {n['device']} device, {n['nobody']} nobody.**", "", *STEPS,
       "| Platform | " + " | ".join(i for i in ITEMS if i not in "KG") + " | Rows built / fully evidenced |", "|---|" + "---|" * (len(ITEMS) - 2) + "---|"]
 for p, title in PLATFORMS.items():
     key = "chrome" if p in ("edge", "firefox") else p

@@ -168,17 +168,3 @@ wasm	R	run	-	-	Licence red mended for the archive (0abc1ff0: NOTICE, THIRD-PARTY
 wasm	D	run	-	-	Follow demo.md "Build it" / release/build.sh wasm on a clean machine; README still says 0.0.22. Release + wasm sessions
 wasm	E	run	reports/web/demo.md	twice with empty caches the same bytes	release/build.sh wasm twice, not a rehearsal, on 4438+ and report sums; twice-same shown only on a 0.0.27 candidate. No wasm step in release-steps.md
 wasm	V	nobody	reports/web/demo.md	**Release build 4438** (main `7c86390a6`	Part: 4438 suites on 0.0.27, 0 bad; code by LLVM 18.1; core not re-proved on wasm32. Core + wasm sessions
-extblood	F	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
-extblood	U	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
-extblood	I	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
-extblood	S	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
-extblood	T	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
-extblood	C	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
-extblood	P	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
-extblood	L	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
-extblood	M	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
-extblood	H	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
-extblood	R	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
-extblood	D	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
-extblood	E	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
-extblood	V	nobody	-	-	extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge

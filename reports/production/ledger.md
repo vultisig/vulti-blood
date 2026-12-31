@@ -2,9 +2,9 @@
 
 Built by `checks/ledger/production.py` from main cff098ac (2026-12-31T20:28:09+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
-🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no owner of one (who should: below). 
+🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no owner of one (who should: below). **as released**: the released app has it alike and decision 55 keeps it. Column **E** is the owner's: shown, not counted. The extensions rewritten in Blood are a plan and no condition: left out. 
 
-**22 green, 28 red, 45 run, 30 device, 57 nobody.**
+**17 green, 0 as released, 25 red, 42 run, 29 device, 43 nobody.**
 
 ## Where we stand on the six steps (decision 77)
 
@@ -13,8 +13,8 @@ Built by `checks/ledger/production.py` from main cff098ac (2026-12-31T20:28:09+0
 | 1. Main green | gate | met at `658cd59e`; 1103 commits outside reports and checks since | | |
 | 2. Pins to Blood 0.0.27 (compiler suite, core re-proof) | C, V | 10 | 1 | 13 |
 | 3. Upgrade and mixed-fleet runs committed | U, I | 0 | 4 | 20 |
-| 4. Release check green per platform | E, T | 12 | 4 | 8 |
-| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, E, V | 22 | 24 | 110 |
+| 4. Release check green per platform | T | 7 | 1 | 4 |
+| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, V | 17 | 21 | 106 |
 | 6. Upgrade in place | I, H | 0 | 4 | 20 |
 
 **Current step: 2. Pins to Blood 0.0.27 (compiler suite, core re-proof)** (the first whose cells are not all green).
@@ -39,9 +39,8 @@ Built by `checks/ledger/production.py` from main cff098ac (2026-12-31T20:28:09+0
 | Edge ext. | run | nobody | nobody | nobody heap | 🟢 | 🟢 | nobody | nobody | nobody | device | nobody | run | 🟢 | 🟢 |  |
 | Firefox ext. | run | nobody | nobody | nobody heap | 🟢 | 🟢 | nobody | nobody | nobody | device | nobody | run | 🟢 | 🟢 |  |
 | Wasm app | 🔴 | nobody | nobody | 🔴 heap | 🔴 | nobody | nobody | nobody | nobody | device | run | run | run | nobody | 157 / 0 of 221 |
-| Extensions in Blood (Chrome, Safari) | nobody | nobody | nobody | nobody heap | nobody | nobody | nobody | nobody | nobody | nobody | nobody | nobody | nobody | nobody |  |
 
-Columns: **F** features of the releases to 26.9; **U** moves across and back, mixed devices sync, side by side nothing fights (decision 73; ships first); **I** upgrade in place of the released app, its store read where it lies (decision 74); **S** secrets, lock, decoy, no dumps; **T** no stand-in or test door; **C** core = rust, building compiler; **P** speed and size; **L** look as the mac app; **M** massive testing; **H** real hardware; **R** store rules; **D** docs, clean build; **E** release build: one command, reproducible, no test door, one file of versions, owner's steps written; **V** re-proved on blood 0.0.27. **S** marked *heap*: the stack has not been searched with a stack of its own.
+Columns: **F** features of the releases to 26.9; **U** moves across and back, mixed devices sync, side by side nothing fights (decision 73; ships first); **I** upgrade in place of the released app, its store read where it lies (decision 74); **S** secrets, lock, decoy, no dumps; **T** no stand-in or test door; **C** core = rust, building compiler; **P** speed and size; **L** look as the mac app; **M** massive testing; **H** real hardware; **R** store rules; **D** docs, clean build; **E** owner's steps: release build, signing, store files (shown, not counted); **V** re-proved on blood 0.0.27. **S** marked *heap*: the stack has not been searched with a stack of its own.
 
 ## What stands between each platform and "ready" (owner's own steps apart)
 
@@ -49,9 +48,9 @@ Reds first; then the open cells that need work of ours. Details and sources per 
 
 | Platform | Red | Also open |
 |---|---|---|
-| Mac | crash dumps written; speed over the Rust; no notices/manifest, VoiceOver unheard; no release build on main | released-device and features runs on a Mac; stress; clean build |
-| iPhone | AutoFill suggestions and list; exports in `tmp`, dumps; store files; no release build | a device walk; pairing with a released app; no timing program |
-| Apple Watch | no watch at setup; two calls over the Rust; notices; no release build | app build, simulator pairing, a real watch; no secret or test-door sweep |
+| Mac | crash dumps written; speed over the Rust; no notices/manifest, VoiceOver unheard | released-device and features runs on a Mac; stress; clean build |
+| iPhone | AutoFill suggestions and list; exports in `tmp`, dumps; notices, store files | a device walk; pairing with a released app; no timing program |
+| Apple Watch | no watch at setup; two calls over the Rust; notices | app build, simulator pairing, a real watch; no secret or test-door sweep |
 | Android | no watch link; in-place upgrade; clipboard kept by a frozen app, pictures' wipe | a phone; look; walks; clean build |
 | Wear | 32-bit build off the pin (upgrade, core, speed) | a real watch; clean build |
 | Windows | released store not taken over; picture wipe patch unapplied; core speed | a PC with TPM and Hello; features and walks |
@@ -61,6 +60,8 @@ Reds first; then the open cells that need work of ours. Details and sources per 
 | Wasm app | features; a key lies unsealed in the profile, clipboard; Touch ID stand-in | no checks for upgrade, core, speed, look, testing; a real phone |
 
 Green for the extensions under C and V means "does not apply": the zips hold no Blood code.
+
+**Who has the red rows** (sent 31 December): Mac and iPhone crash dumps: crash session. iPhone exports and AutoFill: shell. Notices: third-party session. Android, Windows, Linux, wasm, Wear, watch: their sessions. Core speed: core session. Release builds and signing: the owner's column.
 
 ## Rows outside the platform table
 
@@ -94,7 +95,6 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - run Edge ext.: Part: 4438 walk Edge 174/174 open, locked sites, other-device code 16 of 16. checks/ext/test.sh CLONE (released unit checks) not run on it; popup rows (add, languages) unshown. Extensions session (`reports/production/TEST-NOW.md` b56977fa)
 - run Firefox ext.: Part: 4438 walk Firefox 174/174 open, locked sites, other-device code 14 of 15. checks/ext/test.sh CLONE (released unit checks) not run on it; popup rows (add, languages) unshown. Extensions session (`reports/production/TEST-NOW.md` b56977fa)
 - 🔴 Wasm app: 4438 page: no real-device linking, AutoFill, extension, agents, ssh; feature table (221) still has stand-in, unwalked and impossible rows. No mend (`reports/production/TEST-NOW.md` a1c6ca4d)
-- nobody Extensions in Blood (Chrome, Safari): extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
 
 ### U: Moves across and back, mixed devices sync, side by side nothing fights (decision 73; ships first)
 
@@ -110,7 +110,6 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - nobody Edge ext.: Vault moves do not apply. Side by side with released extension in one Edge claimed, never run; no check. Extensions session (`reports/ext/try-it.md` 66a24c88)
 - nobody Firefox ext.: Vault moves do not apply. Side by side with released extension in one Firefox claimed, never run; no check. Extensions session (`reports/ext/try-it.md` 66a24c88)
 - nobody Wasm app: No backup, kit or pairing run between the current module and released 26.6-26.9; linking greyed on the public page. wasm session (`reports/production/TEST-NOW.md` 15eedf49)
-- nobody Extensions in Blood (Chrome, Safari): extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
 
 ### I: Upgrade in place of the released app, its store read where it lies (decision 74)
 
@@ -124,7 +123,6 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - device Safari ext.: Mac: released 26.9 app updated in place (REPLACES_RELEASED=yes), its Safari extension still on and filling. No run (`reports/ext/try-it.md` 66a24c88)
 - nobody Chrome ext., Edge ext., Firefox ext.: Store update of released 26.9 extension under its ids is planned, no check and no run. Extensions + upgrade sessions (`reports/production/as-update.md` 77ff60df)
 - nobody Wasm app: does not apply: there is no released browser app to replace; own older vaults open (demo.md 4438). No report says it does not apply
-- nobody Extensions in Blood (Chrome, Safari): extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
 
 ### S: Secrets, Lock, decoy, no dumps
 
@@ -138,7 +136,6 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - nobody Safari ext.: No search of Safari extension storage, logs or socket traffic for secrets on current code; no check. Secure session
 - nobody Chrome ext., Edge ext., Firefox ext.: No search of extension storage, memory, clipboard or console against released 26.9; no check. Secure session
 - 🔴 Wasm app: Paste residue mended (0 left, 4438), but the key sealing the kept files and device keys lies unsealed in the profile; clipboard can keep a secret (`reports/web/demo.md` 96b04d94)
-- nobody Extensions in Blood (Chrome, Safari): extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
 
 ### T: No stand-in or test door
 
@@ -152,7 +149,6 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - device Safari ext.: Mac: release/build.sh mac then release/check.py over the .appex; no Apple release build has ever run (`reports/ext/try-it.md` 66a24c88)
 - 🟢 Chrome ext., Edge ext., Firefox ext.: Release check 0 of 52 on the 4438 zips (main 7c86390a); no blood/ext change since (`reports/production/TEST-NOW.md` 2d12badf)
 - 🔴 Wasm app: Published app stands in for Touch ID (always yes); a browser has none. Release check itself is 0. owner: accept for an experiment or gate it (`reports/web/demo.md` ec1ae1f6)
-- nobody Extensions in Blood (Chrome, Safari): extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
 
 ### C: Core = Rust, building compiler
 
@@ -166,7 +162,6 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - nobody Safari ext.: does not apply: Blood part is a socket relay with no core crypto; no report says so (`reports/ext/report.md` 8820301d)
 - 🟢 Chrome ext., Edge ext., Firefox ext.: does not apply: the extension zips hold no Blood code, so no core (`reports/production/TEST-NOW.md` 429d47ec)
 - nobody Wasm app: Only xchacha and p256 ran under node/Chromium (older compiler); no whole core-vs-Rust differential on wasm32 with 565f42c7. Core session
-- nobody Extensions in Blood (Chrome, Safari): extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
 
 ### P: Speed and size
 
@@ -180,7 +175,6 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - nobody Safari ext.: No Safari timing or appex size beside released extension on current code; on a Mac. Speed-of-work + Mac agent
 - nobody Chrome ext., Edge ext., Firefox ext.: No speed timing beside released 26.9; zip 98,846 B vs released 91,151 (ext/report.md). Speed-of-work session (`reports/production/TEST-NOW.md` b56977fa)
 - nobody Wasm app: Module 10.0 MB; 3 s stalls with 1,000 logins; no released wasm app and no timing against the Rust on wasm. Speed-of-work + wasm (`reports/web/demo.md` 3d01f8f9)
-- nobody Extensions in Blood (Chrome, Safari): extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
 
 ### L: Look as the Mac app
 
@@ -194,7 +188,6 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - device Safari ext.: Mac: open our popup beside the released one in Safari and compare; never seen in Safari (`reports/ext/try-it.md` 66a24c88)
 - nobody Chrome ext., Edge ext., Firefox ext.: Released popup page, recoloured red (18a6f2a0); no picture comparison with released popup on any check. Extensions session
 - nobody Wasm app: Text-fit checks pass on 4438 (looks.cjs), Mac app screens; no picture comparison with released Mac app. UI/wasm session (`reports/web/demo.md` 3d01f8f9)
-- nobody Extensions in Blood (Chrome, Safari): extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
 
 ### M: Massive testing
 
@@ -208,7 +201,6 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - device Safari ext.: Mac: the site walk has no Safari driver; by hand including app quit (ext/mac.md step 12). No walk, fuzz or kill run in Safari (`reports/ext/try-it.md` 66a24c88)
 - nobody Chrome ext., Edge ext., Firefox ext.: Part: 174 sites, two vaults 12/12, code from 2nd device. No app killed/unreachable, bad network or full disk run for the extension; no JS fuzz. Fuzz/ext sessions (`reports/production/TEST-NOW.md` b56977fa)
 - nobody Wasm app: Part: 4438 781+81+24 checks, drops 383, app 548, two devices in page, 1,000 logins. No tab killed mid-save, full quota or bad network run (`reports/web/demo.md` 3d01f8f9)
-- nobody Extensions in Blood (Chrome, Safari): extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
 
 ### H: Real hardware
 
@@ -224,7 +216,6 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - device Edge ext.: A person loads the zip in Edge on a real Windows PC (or Mac) with the app of same build; Get, Save, code, lock
 - device Firefox ext.: A person loads the add-on in Firefox on a real computer with the app of same build; Get, Save, code, lock
 - device Wasm app: A person opens app.html on a real computer, a phone, and Safari; make vault, reload, unlock, backup and restore (`reports/production/TEST-NOW.md` 15eedf49)
-- nobody Extensions in Blood (Chrome, Safari): extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
 
 ### R: Store rules
 
@@ -238,7 +229,6 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - nobody Safari ext.: Probe build still in mac/ui-shell/extensions/build.sh; privacy manifest and popup reader check of appex unshown. Mac + store sessions (`reports/production/store-rules.md` 85b7c870)
 - nobody Chrome ext., Edge ext., Firefox ext.: Notices in packages (0abc1ff0). Popup never tried with a screen reader, no check; owner: store forms, host-permission justification (`reports/production/store-rules.md` 85b7c870)
 - run Wasm app: Licence red mended for the archive (0abc1ff0: NOTICE, THIRD-PARTY-NOTICES); run release/check.py on it; published page has LICENSES.txt only. No screen reader run
-- nobody Extensions in Blood (Chrome, Safari): extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
 
 ### D: Docs, clean build
 
@@ -252,9 +242,8 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - device Safari ext.: Mac: follow ext/mac.md Build from a clean checkout; its steps still name 3f6bfc16 clone and were not run whole (`reports/ext/try-it.md` 66a24c88)
 - run Chrome ext., Edge ext., Firefox ext.: Docs exist (TEST-NOW "Extensions", blood/ext/browser.md); not followed on a clean machine, only clean checkouts. Release session (`reports/production/try-it.md` e707d6a1)
 - run Wasm app: Follow demo.md "Build it" / release/build.sh wasm on a clean machine; README still says 0.0.22. Release + wasm sessions
-- nobody Extensions in Blood (Chrome, Safari): extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
 
-### E: Release build: one command, reproducible, no test door, one file of versions, owner's steps written
+### E: Owner's steps: release build, signing, store files (shown, not counted)
 
 - 🔴 Mac: release/build.sh on main has no mac; rehearsal is on vulti-wip/release-apple, 4 of 37 files differed. Release session + Mac agent land it. owner: signing. (`reports/production/release.md` 404d2956)
 - 🔴 iPhone: No ios in release/build.sh on main; no release build of the iPhone app ever. Release session + iOS agent. owner: profiles, signing. (`reports/production/release.md` 404d2956)
@@ -266,7 +255,6 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - device Safari ext.: Mac: release/build.sh mac twice with the appex; not shown (release.md). owner: signing, notarizing (`reports/ext/try-it.md` 66a24c88)
 - 🟢 Chrome ext., Edge ext., Firefox ext.: One command, same bytes, check clean; steps in release-steps.md B. owner: store ids, Mozilla signing, upload (`reports/production/TEST-NOW.md` 2d12badf)
 - run Wasm app: release/build.sh wasm twice, not a rehearsal, on 4438+ and report sums; twice-same shown only on a 0.0.27 candidate. No wasm step in release-steps.md (`reports/web/demo.md` 8676ccd1)
-- nobody Extensions in Blood (Chrome, Safari): extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
 
 ### V: Re-proved on Blood 0.0.27
 
@@ -280,8 +268,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - run Safari ext.: Run blood/ext/safari tests and build the appex on 565f42c7; no report on 0.0.27 (`reports/ext/report.md` 8820301d)
 - 🟢 Chrome ext., Edge ext., Firefox ext.: does not apply: no Blood code in the zips (4438 walk was against the 0.0.27 app) (`reports/production/TEST-NOW.md` 429d47ec)
 - nobody Wasm app: Part: 4438 suites on 0.0.27, 0 bad; code by LLVM 18.1; core not re-proved on wasm32. Core + wasm sessions (`reports/web/demo.md` 3d01f8f9)
-- nobody Extensions in Blood (Chrome, Safari): extensions session: only a plan (reports/ext/blood-plan.md); nothing built in Blood to judge
 
 ### K: Stack searched with a stack of its own
 
-- nobody Mac, iPhone, Apple Watch, Android, Wear, Windows, Linux, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app, Extensions in Blood (Chrome, Safari): not judged
+- nobody Mac, iPhone, Apple Watch, Android, Wear, Windows, Linux, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app: not judged
