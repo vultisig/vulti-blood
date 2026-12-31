@@ -102,7 +102,7 @@ fn wait_parts(f: Flow, w: Waiting, mut out: Vec<Part>) {
     out.push(Part { shape: .Step, text: f.words.t("Asked. On your other device, press Share."), sign: "1.circle", size: .Callout })
     out.push(Part { shape: .Step, text: f.words.t("The code is filled in here."), sign: "2.circle", size: .Callout })
     if w.declined { out.push(Part { shape: .Text, text: f.words.t("Declined on your other device."), tone: .Review, size: .Callout }) }
-    else if w.late || w.id.is_empty() { out.push(Part { shape: .Text, text: f.words.t("No code came. Open Vulti on your other device, press Show code there and type it in."), tone: .Review, size: .Callout }) }
+    else if w.late || w.id.is_empty() { out.push(Part { shape: .Text, text: f.words.t("No code came. Open Vulti on your other device, then try again."), tone: .Review, size: .Callout }) }
     else { out.push(Part { shape: .Wait, text: f.words.t("Waiting for the code…"), tone: .Soft, size: .Callout }) }
     out.push(foot_cancel(f))
 }
