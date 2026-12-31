@@ -687,6 +687,8 @@ pub fn App.close(mut s: App) {
     s.quick_of = 0
     s.quick_had.zeroize()
     s.quick_had = []
+    // Between two turns of Get's store: what the decoy's session has written by now. A turn that is out does it itself.
+    if s.quick_part.total != 0 && !s.is_running("quick") { let _ = s.start(.App, .Again) }
     s.quick_part = Turns {}
     s.quick_most = QUICK_FIRST
     s.own_uses = app.uses.Mine {}
