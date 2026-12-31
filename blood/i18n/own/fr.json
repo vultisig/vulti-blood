@@ -12,6 +12,8 @@
   "Choose another backup": "Choisir une autre sauvegarde",
   "Choose one backup.": "Choisissez une sauvegarde.",
   "Choose or drop one of the copies you saved": "Choisissez ou déposez l’une des copies que vous avez enregistrées",
+  "Click Load Temporary Add-on, then choose manifest.json in {0} in Downloads.": "Cliquez sur « Charger un module complémentaire temporaire », puis choisissez manifest.json dans {0}, dans Téléchargements.",
+  "Click Load unpacked and choose {0} in Downloads. Keep this folder: {1} runs Vulti from it.": "Cliquez sur « Charger l’extension non empaquetée » et choisissez {0} dans Téléchargements. Gardez ce dossier : {1} exécute Vulti à partir de lui.",
   "Closing…": "Fermeture…",
   "Could not read this vault.": "Impossible de lire ce coffre.",
   "Could not save the new key. Keep both pictures.": "Impossible d’enregistrer la nouvelle clé. Gardez les deux images.",
@@ -45,6 +47,7 @@
   "Pairing replaces the original vault’s emergency key.": "L’association remplace la clé d’urgence du coffre d’origine.",
   "Pick a colour for this vault": "Choisissez une couleur pour ce coffre",
   "Preparing to pair": "Préparation de l’association",
+  "Put Back": "Remettre",
   "Red": "Rouge",
   "Replace key": "Remplacer la clé",
   "Restore backup": "Restaurer la sauvegarde",
@@ -109,5 +112,7 @@
   "Your key": "Votre clé",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "Votre ancienne image ouvre toujours vos anciennes sauvegardes, et toute sauvegarde faite plus tard. Supprimez les anciennes sauvegardes. Détruisez l’ancienne image.",
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "Votre coffre est maintenant sur deux appareils, et votre ancienne image ne l’ouvre plus. Supprimez les anciennes sauvegardes.",
-  "the picture no longer opens this vault's backups: make a new key": "Votre image n’ouvre plus les sauvegardes de ce coffre : créez une nouvelle clé"
+  "the picture no longer opens this vault's backups: make a new key": "Votre image n’ouvre plus les sauvegardes de ce coffre : créez une nouvelle clé",
+  "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0} n’est plus dans Téléchargements : Vulti ne fonctionne plus dans {1}. Remettez-le, puis rechargez Vulti sur cette page.",
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} n’est plus dans Téléchargements. Choisissez votre navigateur ici pour le remettre."
 }

@@ -12,6 +12,8 @@
   "Choose another backup": "別のバックアップを選択",
   "Choose one backup.": "バックアップを1つ選んでください。",
   "Choose or drop one of the copies you saved": "保存したコピーのどちらかを選択またはドロップしてください",
+  "Click Load Temporary Add-on, then choose manifest.json in {0} in Downloads.": "「一時的なアドオンを読み込む」をクリックし、「ダウンロード」の{0}にあるmanifest.jsonを選びます。",
+  "Click Load unpacked and choose {0} in Downloads. Keep this folder: {1} runs Vulti from it.": "「パッケージ化されていない拡張機能を読み込む」をクリックし、「ダウンロード」の{0}を選びます。このフォルダは残してください。{1}はここからVultiを実行します。",
   "Closing…": "閉じています…",
   "Could not read this vault.": "この保管庫を読み取れませんでした。",
   "Could not save the new key. Keep both pictures.": "新しいキーを保存できませんでした。両方の画像を残しておいてください。",
@@ -45,6 +47,7 @@
   "Pairing replaces the original vault’s emergency key.": "ペアリングすると、元の保管庫の緊急キーは置き換えられます。",
   "Pick a colour for this vault": "この保管庫の色を選んでください",
   "Preparing to pair": "ペアリングを準備中",
+  "Put Back": "元に戻す",
   "Red": "赤",
   "Replace key": "キーを置き換える",
   "Restore backup": "バックアップを復元",
@@ -109,5 +112,7 @@
   "Your key": "あなたのキー",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "古い画像では、古いバックアップも、今後作るバックアップも開けます。古いバックアップを削除し、古い画像を破棄してください。",
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "保管庫は2台のデバイスにあり、古い画像では開けなくなりました。古いバックアップを削除してください。",
-  "the picture no longer opens this vault's backups: make a new key": "画像ではこの保管庫のバックアップを開けなくなりました。新しいキーを作成してください"
+  "the picture no longer opens this vault's backups: make a new key": "画像ではこの保管庫のバックアップを開けなくなりました。新しいキーを作成してください",
+  "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0}が「ダウンロード」にないため、{1}でVultiが停止しました。元に戻してから、そのページでVultiを再読み込みしてください。",
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0}は「ダウンロード」にもうありません。ここでブラウザを選ぶと元に戻せます。"
 }

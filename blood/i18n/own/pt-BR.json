@@ -12,6 +12,8 @@
   "Choose another backup": "Escolher outro backup",
   "Choose one backup.": "Escolha um backup.",
   "Choose or drop one of the copies you saved": "Escolha ou solte uma das cópias que você salvou",
+  "Click Load Temporary Add-on, then choose manifest.json in {0} in Downloads.": "Clique em “Carregar extensão temporária” e escolha manifest.json em {0}, em Downloads.",
+  "Click Load unpacked and choose {0} in Downloads. Keep this folder: {1} runs Vulti from it.": "Clique em “Carregar sem compactação” e escolha {0} em Downloads. Mantenha esta pasta: o {1} executa o Vulti a partir dela.",
   "Closing…": "Fechando…",
   "Could not read this vault.": "Não foi possível ler este cofre.",
   "Could not save the new key. Keep both pictures.": "Não foi possível salvar a nova chave. Guarde as duas imagens.",
@@ -45,6 +47,7 @@
   "Pairing replaces the original vault’s emergency key.": "O pareamento substitui a chave de emergência do cofre original.",
   "Pick a colour for this vault": "Escolha uma cor para este cofre",
   "Preparing to pair": "Preparando o pareamento",
+  "Put Back": "Colocar de volta",
   "Red": "Vermelho",
   "Replace key": "Substituir chave",
   "Restore backup": "Restaurar backup",
@@ -109,5 +112,7 @@
   "Your key": "Sua chave",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "A sua imagem antiga ainda abre os backups antigos e qualquer backup feito depois. Apague os backups antigos. Destrua a imagem antiga.",
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "O seu cofre está agora em dois dispositivos, e a imagem antiga não o abre mais. Apague os backups antigos.",
-  "the picture no longer opens this vault's backups: make a new key": "A sua imagem não abre mais os backups deste cofre: crie uma nova chave"
+  "the picture no longer opens this vault's backups: make a new key": "A sua imagem não abre mais os backups deste cofre: crie uma nova chave",
+  "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0} não está mais em Downloads, por isso o Vulti parou no {1}. Coloque-a de volta e recarregue o Vulti naquela página.",
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} não está mais em Downloads. Escolha seu navegador aqui para colocá-la de volta."
 }

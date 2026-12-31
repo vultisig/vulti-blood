@@ -12,6 +12,8 @@
   "Choose another backup": "다른 백업 선택",
   "Choose one backup.": "백업을 하나 선택하세요.",
   "Choose or drop one of the copies you saved": "저장한 사본 중 하나를 선택하거나 놓으세요",
+  "Click Load Temporary Add-on, then choose manifest.json in {0} in Downloads.": "‘임시 부가 기능 로드’를 클릭한 다음 다운로드의 {0}에서 manifest.json을 선택하세요.",
+  "Click Load unpacked and choose {0} in Downloads. Keep this folder: {1} runs Vulti from it.": "‘압축해제된 확장 프로그램을 로드합니다’를 클릭하고 다운로드의 {0}을(를) 선택하세요. 이 폴더를 보관하세요. {1}은(는) 여기에서 Vulti를 실행합니다.",
   "Closing…": "닫는 중…",
   "Could not read this vault.": "이 보관함을 읽을 수 없습니다.",
   "Could not save the new key. Keep both pictures.": "새 키를 저장할 수 없었습니다. 두 이미지를 모두 보관하세요.",
@@ -45,6 +47,7 @@
   "Pairing replaces the original vault’s emergency key.": "페어링하면 원래 보관함의 비상 키가 교체됩니다.",
   "Pick a colour for this vault": "이 보관함의 색상을 선택하세요",
   "Preparing to pair": "페어링 준비 중",
+  "Put Back": "다시 넣기",
   "Red": "빨간색",
   "Replace key": "키 교체",
   "Restore backup": "백업 복원",
@@ -109,5 +112,7 @@
   "Your key": "내 키",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "이전 이미지로 이전 백업과 앞으로 만드는 백업을 여전히 열 수 있습니다. 이전 백업을 삭제하고 이전 이미지를 폐기하세요.",
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "이제 보관함이 두 기기에 있으며 이전 이미지로는 열리지 않습니다. 이전 백업을 삭제하세요.",
-  "the picture no longer opens this vault's backups: make a new key": "이미지로 이 보관함의 백업을 더 이상 열 수 없습니다. 새 키를 만드세요"
+  "the picture no longer opens this vault's backups: make a new key": "이미지로 이 보관함의 백업을 더 이상 열 수 없습니다. 새 키를 만드세요",
+  "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0}이(가) 더 이상 다운로드에 없어 {1}에서 Vulti가 중지되었습니다. 다시 넣은 다음 그 페이지에서 Vulti를 새로고침하세요.",
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0}이(가) 더 이상 다운로드에 없습니다. 여기서 브라우저를 선택하면 다시 넣을 수 있습니다."
 }

@@ -124,6 +124,7 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
                 let _ = app.extension.hosts(from, library, "$inside/MacOS/vulti-native-host")
                 yes(replaced == .Some(true))
             }
+            .ExtensionOut { firefox, put } => app.extension.out(support, if library.ends_with("/Library/Application Support") { "${library[0..library.len() - 28]}/Downloads" } else { "" }, firefox, put)
             .Item { account } => {
                 let b = std.bytes.Bytes.with_capacity(1024)
                 defer b.zeroize()

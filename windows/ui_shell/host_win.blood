@@ -141,6 +141,7 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             .SiteIn { url, app: which } => said_yes(app.browsers_win.open(which, url))
             .Has { app: which } => said_yes(app.browsers_win.has(which))
             .InstallExtension => said_yes(!programs.is_empty() && app.browsers_win.install("$programs/extension", slashes(root), "$programs/vulti-native-host.exe"))
+            .ExtensionOut { firefox, put } => { let own = slashes(root); app.extension.out(own, if (try own.find("/AppData/")) is .Ok(n) { "${own[0..n]}/Downloads" } else { "" }, firefox, put) }
             .Finder { path } => said_yes(asked(REVEAL, path, 0).is_some())
             .CameraSees { camera, on } => app.camera_win.sees(eye, camera.number(), on)
             .CameraView { camera, window } => said_yes(app.camera_win.view(camera, window))

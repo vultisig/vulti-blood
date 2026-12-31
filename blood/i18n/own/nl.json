@@ -12,6 +12,8 @@
   "Choose another backup": "Kies een andere reservekopie",
   "Choose one backup.": "Kies één reservekopie.",
   "Choose or drop one of the copies you saved": "Kies een van de kopieën die je hebt bewaard, of zet die hier neer",
+  "Click Load Temporary Add-on, then choose manifest.json in {0} in Downloads.": "Klik op ‘Tijdelijke add-on laden’ en kies manifest.json in {0} in Downloads.",
+  "Click Load unpacked and choose {0} in Downloads. Keep this folder: {1} runs Vulti from it.": "Klik op ‘Uitgepakte extensie laden’ en kies {0} in Downloads. Bewaar deze map: {1} voert Vulti vanuit deze map uit.",
   "Closing…": "Sluiten…",
   "Could not read this vault.": "Deze kluis kon niet worden gelezen.",
   "Could not save the new key. Keep both pictures.": "De nieuwe sleutel kon niet worden bewaard. Houd beide afbeeldingen.",
@@ -45,6 +47,7 @@
   "Pairing replaces the original vault’s emergency key.": "Koppelen vervangt de noodsleutel van de oorspronkelijke kluis.",
   "Pick a colour for this vault": "Kies een kleur voor deze kluis",
   "Preparing to pair": "Koppelen voorbereiden",
+  "Put Back": "Terugzetten",
   "Red": "Rood",
   "Replace key": "Vervang sleutel",
   "Restore backup": "Zet reservekopie terug",
@@ -109,5 +112,7 @@
   "Your key": "Je sleutel",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "Je oude afbeelding opent nog steeds je oude reservekopieën, en elke die later wordt gemaakt. Verwijder de oude reservekopieën. Vernietig de oude afbeelding.",
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "Je kluis staat nu op twee apparaten en je oude afbeelding opent haar niet meer. Verwijder de oude reservekopieën.",
-  "the picture no longer opens this vault's backups: make a new key": "Je afbeelding opent de reservekopieën van deze kluis niet meer: maak een nieuwe sleutel"
+  "the picture no longer opens this vault's backups: make a new key": "Je afbeelding opent de reservekopieën van deze kluis niet meer: maak een nieuwe sleutel",
+  "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0} staat niet meer in Downloads, dus Vulti werkt niet meer in {1}. Zet de map terug en laad Vulti dan opnieuw op die pagina.",
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} staat niet meer in Downloads. Kies hier je browser om de map terug te zetten."
 }

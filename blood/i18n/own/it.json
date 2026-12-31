@@ -12,6 +12,8 @@
   "Choose another backup": "Scegli un altro backup",
   "Choose one backup.": "Scegli un backup.",
   "Choose or drop one of the copies you saved": "Scegli o trascina una delle copie che hai salvato",
+  "Click Load Temporary Add-on, then choose manifest.json in {0} in Downloads.": "Fai clic su “Carica componente aggiuntivo temporaneo”, poi scegli manifest.json in {0}, in Download.",
+  "Click Load unpacked and choose {0} in Downloads. Keep this folder: {1} runs Vulti from it.": "Fai clic su “Carica estensione non pacchettizzata” e scegli {0} in Download. Conserva questa cartella: {1} esegue Vulti da lì.",
   "Closing…": "Chiusura…",
   "Could not read this vault.": "Impossibile leggere questa cassaforte.",
   "Could not save the new key. Keep both pictures.": "Impossibile salvare la nuova chiave. Conserva entrambe le immagini.",
@@ -45,6 +47,7 @@
   "Pairing replaces the original vault’s emergency key.": "L’abbinamento sostituisce la chiave di emergenza della cassaforte originale.",
   "Pick a colour for this vault": "Scegli un colore per questa cassaforte",
   "Preparing to pair": "Preparazione dell’abbinamento",
+  "Put Back": "Rimetti",
   "Red": "Rosso",
   "Replace key": "Sostituisci chiave",
   "Restore backup": "Ripristina backup",
@@ -109,5 +112,7 @@
   "Your key": "La tua chiave",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "La vecchia immagine apre ancora i vecchi backup e quelli fatti in seguito. Elimina i vecchi backup. Distruggi la vecchia immagine.",
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "La cassaforte è ora su due dispositivi e la vecchia immagine non la apre più. Elimina i vecchi backup.",
-  "the picture no longer opens this vault's backups: make a new key": "La tua immagine non apre più i backup di questa cassaforte: crea una nuova chiave"
+  "the picture no longer opens this vault's backups: make a new key": "La tua immagine non apre più i backup di questa cassaforte: crea una nuova chiave",
+  "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0} non è più in Download, quindi Vulti non funziona più in {1}. Rimettila, poi ricarica Vulti in quella pagina.",
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} non è più in Download. Scegli qui il tuo browser per rimetterla."
 }
