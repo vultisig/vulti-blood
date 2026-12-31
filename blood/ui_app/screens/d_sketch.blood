@@ -68,6 +68,14 @@ fn Sketch.pulse(mut s: Sketch, x: f32, y: f32, radius: f32, start: f32, end: f32
     s.card(box(x-r, y-r, 2.0*r, 2.0*r), r, ui.Color.clear(), s.gold.with_alpha(0.72*(1.0-p)), 2.0)
 }
 
+/// What to click: a red ring that closes on it, and stays.
+fn Sketch.ring(mut s: Sketch, at: ui.Rect) {
+    let p = s.part(0.08, 0.30)
+    if p <= 0.0 { return }
+    let out = 8.0 * (1.0 - p)
+    s.card(inset(at, -out, -out), (at.h / 2.0 + out), ui.Color.clear(), ui.Color.from_rgb(0xE5202E, p), 3.0)
+}
+
 fn Sketch.send_dot(mut s: Sketch, x: f32, y: f32, to_x: f32, to_y: f32, start: f32, end: f32) {
     let p = s.part(start, end)
     if p <= 0.0 || p >= 1.0 { return }

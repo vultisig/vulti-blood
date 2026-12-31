@@ -2,7 +2,7 @@
 // numbers, on the grid of 320 by 150.
 namespace app.sketch
 
-@derive(Copy, Eq) pub enum Picture { ThreeDevices, TwoOfThree, QuickUnlock, UnlockSteps, LinkedOpen, GetLocked, AddLocked, AutofillSwitch, FillField, ChromeAdd, ChromeFill, ChromeSave, ExportToApp, CsvImport, LostDevice, BringIn, OldRevoked, DecoyRows, DecoyOpens, DecoyGet, SharedRows, ShareLimits, ShareScan }
+@derive(Copy, Eq) pub enum Picture { ThreeDevices, TwoOfThree, QuickUnlock, UnlockSteps, LinkedOpen, GetLocked, AddLocked, AutofillSwitch, SetUpCodes, FillField, ChromeAdd, ChromeFill, ChromeSave, ExportToApp, CsvImport, LostDevice, BringIn, OldRevoked, DecoyRows, DecoyOpens, DecoyGet, SharedRows, ShareLimits, ShareScan }
 
 pub fn Picture.drawn(p: Picture, w: app.words.Words, c: app.look.Ink, dark: bool, phase: f32 = 1.0) -> Sketch {
     let s = Sketch.new(c, dark)
@@ -16,6 +16,7 @@ pub fn Picture.drawn(p: Picture, w: app.words.Words, c: app.look.Ink, dark: bool
         .GetLocked => get_locked(mut s, w)
         .AddLocked => add_locked(mut s, w)
         .AutofillSwitch => autofill_switch(mut s, w)
+        .SetUpCodes => set_up_codes(mut s, w)
         .FillField => fill_field(mut s, w)
         .ChromeAdd => chrome_add(mut s, w)
         .ChromeFill => chrome_fill(mut s, w)
@@ -151,12 +152,27 @@ fn autofill_switch(mut s: Sketch, w: app.words.Words) {
     s.rect(box(30.0, 18.0, 260.0, 114.0), 14.0, s.paper)
     s.text(w.t("AUTOFILL FROM"), 48.0, 38.0, 10.0, s.muted, true, true)
     s.rect(box(48.0, 54.0, 22.0, 22.0), 6.0, app.look.mixed(s.paper, s.dim, 0.7))
-    s.rect(box(80.0, 61.0, 70.0, 8.0), 4.0, app.look.mixed(s.paper, s.dim, 0.7))
+    // Apple's own is always in that list: ours is one among others.
+    if w.os.apple() { s.symbol("key.fill", box(52.0, 58.0, 14.0, 14.0), s.paper); s.text(w.t("Passwords"), 80.0, 65.0, 14.0, s.muted, false, true) }
+    else { s.rect(box(80.0, 61.0, 70.0, 8.0), 4.0, app.look.mixed(s.paper, s.dim, 0.7)) }
     s.toggle(232.0, 55.0, false)
     s.line([(48.0, 88.0), (270.0, 88.0)], s.dim, 1.0)
     s.shield(44.0, 95.0, 30.0)
-    s.text("Vulti", 80.0, 110.0, 14.0, s.ink, true, true)
+    // On Apple's systems it stands there by the app's own name.
+    s.text(if w.os.apple() { app.own_name.NAME } else { "Vulti" }, 80.0, 110.0, 14.0, s.ink, true, true)
     s.toggle(232.0, 100.0, true)
+    s.ring(box(225.0, 93.0, 52.0, 34.0))
+}
+
+/// The row under the switches in the same settings: who makes the codes of an `otpauth` link.
+fn set_up_codes(mut s: Sketch, w: app.words.Words) {
+    s.rect(box(20.0, 46.0, 280.0, 58.0), 14.0, s.paper)
+    s.text(w.t("Set Up Codes In"), 34.0, 75.0, 11.5, s.ink, false, true)
+    s.rect(box(140.0, 61.0, 150.0, 28.0), 7.0, app.look.mixed(s.paper, s.dim, 0.35))
+    s.text(app.own_name.NAME, 148.0, 75.0, 11.0, s.ink, true, true)
+    s.line([(276.0, 72.0), (279.5, 68.5), (283.0, 72.0)], s.gold, 1.5)
+    s.line([(276.0, 78.0), (279.5, 81.5), (283.0, 78.0)], s.gold, 1.5)
+    s.ring(box(134.0, 55.0, 162.0, 40.0))
 }
 
 fn fill_field(mut s: Sketch, w: app.words.Words) {
@@ -164,7 +180,9 @@ fn fill_field(mut s: Sketch, w: app.words.Words) {
     s.text(w.t("Username"), 24.0, 51.0, 11.0, s.muted, false, true)
     s.card(box(14.0, 70.0, 104.0, 34.0), 9.0, s.paper, s.gold, 1.5)
     s.shield(20.0, 74.0, 26.0)
-    s.text("Vulti", 50.0, 87.0, 12.0, s.ink, true, true)
+    // As the system names it there; a longer name in smaller letters, to stay in its row.
+    let name = if w.os.apple() { app.own_name.NAME } else { "Vulti" }
+    s.text(name, 50.0, 87.0, std.num.min(12.0, 112.0 / name.len().to_f32()), s.ink, true, true)
     s.pulse(33.0, 87.0, 17.0, 0.04, 0.28)
     s.step(126.0, 148.0, 76.0)
     s.touch(178.0, 76.0, 26.0, w.os)
