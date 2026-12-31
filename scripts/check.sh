@@ -1,21 +1,61 @@
 #!/bin/sh
 # The one command for a clean checkout: what the root workspace's tests need, then the tests.
-#   scripts/check.sh [--slow] [arguments for cargo test]
-# --slow: after them, the tests a plain `cargo test` leaves out for their minutes, each by name (25 minutes on 4 cores):
-#   vb-picture_key's ten slow lines of the vectors (tests/vectors.rs).
+#   scripts/check.sh [--slow] [--changed <base commit>] [arguments for cargo test]
 # 1. Three tests compare the copies of Vulti's reference in the harnesses with Vulti's own files at the pinned commit, read from a clone
-#    (VULTI_CLONE, else ../vulti). Where there is none, two of them pass having checked nothing and one fails. So the clone is made when it is
-#    absent: github.com/vultisig/vulti, public, read only; nothing of it is built or run. An existing folder is left as it is.
+#    (VULTI_CLONE, else ../vulti); without one they fail. So the clone is made when it is absent: github.com/vultisig/vulti, public, read
+#    only; nothing of it is built or run. An existing folder is left as it is.
 # 2. scripts/build-blood.sh: the Blood libraries the tests load, and the crypto seam.
-# 3. cargo test.
+# 3. cargo test. About 32 minutes and 5 GB on 4 cores from nothing (reports/speed-of-work).
+# --slow: after them, the tests a plain `cargo test` leaves out for their minutes, each by name (23 minutes on 4 cores):
+#   vb-picture_key's ten slow lines of the vectors (tests/vectors.rs).
+# --changed <base>: only the packages the files changed since <base> can reach (scripts/changed.py says which and why, and what it left
+#   out); everything, where one file cannot be placed; nothing, where no file reaches a test here. For a gate before a push. With --slow
+#   the slow tests run only if their package is among those reached.
+# The compiler is the one of BLOOD_VERSION, which is not the app's: VB_ROOT_BLOOD=<that blood program> names it where `blood` on PATH is
+# another (else PATH, then ~/.blood/bin). Version and store vintage must be BLOOD_VERSION's, or this stops; the build id differs by system
+# (BLOOD_VERSION's is the Mac's, #609f4152; Linux x86-64's is #22a8a91f).
 set -eu
 cd "$(dirname "$0")/.."
+slow=; base=
+while :; do case "${1:-}" in
+    --slow) slow=1; shift ;;
+    --changed) base=${2:?--changed <base commit>}; shift 2 ;;
+    *) break ;;
+esac; done
+if [ -n "${VB_ROOT_BLOOD:-}" ]; then
+    [ -x "$VB_ROOT_BLOOD" ] || { echo "check: VB_ROOT_BLOOD=$VB_ROOT_BLOOD is no program" >&2; exit 2; }
+    PATH="$(cd "$(dirname "$VB_ROOT_BLOOD")" && pwd):$PATH"; export PATH
+fi
+want=$(sed 's/(#[0-9a-f]*, /(/' BLOOD_VERSION); have=$(PATH="$PATH:$HOME/.blood/bin" blood --version | sed 's/(#[0-9a-f]*, /(/')
+[ "$want" = "$have" ] || { echo "check: the compiler is '$have', BLOOD_VERSION wants '$want' (VB_ROOT_BLOOD=<the program>)" >&2; exit 2; }
+# On Linux x86-64 also its bytes: the release's own build, as two machines of ours have it from the installer (2026-12-31).
+if [ "$(uname -sm)" = "Linux x86_64" ]; then
+    sum=$(PATH="$PATH:$HOME/.blood/bin" sh -c 'sha256sum < "$(command -v blood)"' | cut -c1-64)
+    [ "$sum" = 00ef5d447d5caaf6ee633e00cf645aeb4904c7fd9f0e381145721d99067bfc88 ] || { echo "check: this blood 0.0.22 is not the release's Linux build (SHA-256 $sum)" >&2; exit 2; }
+fi
+
+only=
+if [ -n "$base" ]; then
+    said=$(python3 -I scripts/changed.py "$base")
+    echo "check: since $base: $said" >&2
+    case "$said" in
+        NOTHING) echo "check: nothing of this change reaches the root workspace's tests; none run"; exit 0 ;;
+        "SOME "*) for p in ${said#SOME }; do only="$only -p $p"; done ;;
+        "WHOLE "*) ;;
+        *) echo "check: scripts/changed.py said nothing that can be read: everything is run" >&2 ;;
+    esac
+fi
 clone=${VULTI_CLONE:-$(pwd)/../vulti}
 [ -d "$clone" ] || git clone --quiet --no-checkout https://github.com/vultisig/vulti "$clone"
 export VULTI_CLONE="$clone"
-slow=; [ "${1:-}" != --slow ] || { slow=1; shift; }
 scripts/build-blood.sh
-[ -n "$slow" ] || exec cargo test "$@"
-rc=0; cargo test "$@" || rc=$?
-cargo test -p vb-picture_key --test vectors -- --ignored --exact every_side_reproduces_the_slow_vectors || rc=$?
+rc=0
+# shellcheck disable=SC2086
+cargo test $only "$@" || rc=$?
+if [ -n "$slow" ]; then
+    case "$only " in ""|" "|*" -p vb-picture_key "*)
+        cargo test -p vb-picture_key --test vectors -- --ignored --exact every_side_reproduces_the_slow_vectors || rc=$? ;;
+        *) echo "check: the slow vectors are not run: vb-picture_key is not reached by this change" ;;
+    esac
+fi
 exit "$rc"
