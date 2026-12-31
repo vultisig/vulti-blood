@@ -449,6 +449,7 @@ setup: no choice of the agent~app/screens/d_setup.blood~s/.Setup { which: SETUPS
 setup: the text is not copied~app/screens/d_setup.blood~s/^    s.todo.push(.CopyPlain.*$//~the health page: an agent
 setup: the mark stays with another choice~app/screens/d_setup.blood~s/^    if s.copied == COPIED .*$//~the health page: an agent
 setup: the app does not say where its helper is~app/screens/d_work.blood~s/^    setup_turn(mut s)$//~the health page: an agent
+rings: they never rest though the processor draws them~app/screens/motion.blood~s/else if s.by_processor { .None } //~where the processor draws
 setup: Unix quotes on Windows~app/screens/d_setup.blood~s/helper.ends_with(.*vulti-mcp.exe") ||//~on Windows the text
 setup: the Mac's text on Linux~app/screens/d_setup.blood~s/ || helper.ends_with("\/bin\/vulti-mcp")//~on Linux the text
 setup: a path with a space is not quoted~app/screens/d_setup.blood~s/helper.contains(" ")/false/~text for each agent
