@@ -235,6 +235,8 @@ linear struct State {
     notes: Vec<str>,
     /// `Road.front` was called, or the network is another.
     front: bool = false,
+    /// When the road last began anew after a sleep.
+    woken_at: u64 = 0,
     /// `Road.woke` was called.
     woke: bool,
     closing: bool,
@@ -338,6 +340,21 @@ fn anew(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     // Somebody looks at it now: nothing waits but what waits at any beginning.
     begin_round(mut s, now)
     s.auto.opens = s.auto.next_round
+}
+
+/// So much later than it was to end, a wait was a sleep.
+const STOOD_STILL: u64 = 5000
+/// `took`: what a wait of at most `most` took by the clock of all waits, `passed` by the time of day. The first stands still in a Mac's, an iPhone's, an
+/// Android phone's and a Linux computer's sleep, and not in one of Windows; so it takes both. A person who sets the clock forward is taken for a sleep: one round too many.
+fn stood_still(took: u64, passed: i64, most: u64) -> bool { took > most + STOOD_STILL || passed > (took + STOOD_STILL).to_i64() }
+fn wall_ms() -> i64 needs { std.sys.Clock } { std.sys.Clock.wall().ns / 1_000_000 }
+
+/// A sleep is told of by the system and seen by the road itself: the second word within these seconds is the same sleep.
+const ONE_SLEEP: u64 = 3000
+fn State.wakes_now(mut s: State, now: u64) -> bool {
+    if s.woken_at != 0 && now < s.woken_at + ONE_SLEEP { return false }
+    s.woken_at = now
+    true
 }
 
 const SOON_AGAIN: u64 = 5000
@@ -870,7 +887,7 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
         let woke = false
         let (over, want, want_far, (b, node), until, news, bell) = all.with_mutex({ mut s =>
             if s.closing { (true, false, false, (0u64, 0u64), 0u64, false, -1i32) } else {
-                woke = std.mem.replace(mut s.woke, false)
+                woke = std.mem.replace(mut s.woke, false) && s.wakes_now(now)
                 if woke { anew(mut s, now) }
                 if std.mem.replace(mut s.front, false) { renew(mut s, now) }
                 turn(mut s, now)
@@ -912,8 +929,12 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
         if until <= t { std.sys.Clock.sleep(std.time.nanos(4_000_000)) }
         // Without a waker nobody could end a long wait.
         let deaf = polls.is_empty() || all.with_mutex({ mut s => s.wake.len() == 0 })
-        for p in mut polls { wait(mut p, fds, if deaf { std.num.min(left, 20) } else { left }) }
+        let most = if deaf { std.num.min(left, 20) } else { left }
+        let (from, wall) = (ms(), wall_ms())
+        for p in mut polls { wait(mut p, fds, most) }
         if polls.is_empty() { std.sys.Clock.sleep(std.time.nanos(20_000_000)) }
+        // Whoever stood still was asleep, whether or not the system says so.
+        if stood_still(ms().saturating_sub(from), wall_ms() - wall, most) { all.with_mutex({ mut s => s.woke = true }) }
     }
     for p in mut polls { let _ = try std.sys.Poll.close(mut p) }
     let (net, token, listener) = all.with_mutex({ mut s =>
