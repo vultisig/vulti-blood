@@ -556,6 +556,9 @@ vanished folder: a new one is made for a slot~app/core/device.blood~s/\.Some(sta
 vanished folder: a new one is made for a lock~app/core/device.blood~s/^        if !stands(root) { f(); return }$//~what the app's folder lies on
 vanished folder: a new one is made for the slots' lock~app/core/device.blood~s/if root\.is_empty() || !stands(root) { return }/if root.is_empty() { return }/~what the app's folder lies on
 vanished folder: a new device counts as one~app/core/device.blood~s/is_folder(base) || is_folder(.*$/is_folder(base)/~what the app's folder lies on
+the vault's file unread: a start a moment later counts~app/core/stored.blood~s/ >= UNREAD_APART$/ >= 0/~a start says again only
+the vault's file unread: a clock set back never lets it~app/core/stored.blood~s/(if now > first { now - first } else { first - now })/(if now > first { now - first } else { 0 })/~a start says again only
+the vault's file unread: the page for an app made anew by itself~app/own_keys.blood~s/ \&\& s\.main_apart//~the vault's file cannot be read
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"
