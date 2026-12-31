@@ -181,6 +181,7 @@ saves: what was taken goes before it is on the disk~app/groups/sharing.blood~s/^
 saves: a refused import is done~app/groups/sharing.blood~s/^            if !good { return }$//~an import that the disk refuses
 member: the vault's own messages go to it~app/core/auto.blood~s/for r in mut s.sharing.auto.runs { if r.step == .Kept \&\& !elsewhere(r) { try/for r in mut s.sharing.auto.runs { if r.step == .Kept { try/~a member at an open device
 member: it is heard as a device of the vault~app/core/auto.blood~s/^    if r.role == .Member { member_says(mut s, mut r, m)?; return }$//~a member at an open device
+member: its saves are looked at before the vault is read again~app/core/share.blood~s/^    if s\.open\.shows_all()? { return true }$/    if s.open.there() { return true }/~a member's save for a site and user that came into
 member: its saves are not looked at~app/core/auto.blood~s/if c.member.is_empty() { app.session.add(s.open.stored.log, c.item\[8..\])? } else { theirs.*$/app.session.add(s.open.stored.log, c.item[8..])?/~a member at a locked device
 member: at an unlock its saves wait on~app/groups/sharing.blood~s/^            app.inbox.of_members(s.open, mut t, mut theirs.saves)?$//~a member at a locked device
 member: carried as the vault's own~app/core/auto.blood~s/, item, member: id.clone(), notes:/, item, notes:/~a member at a locked device

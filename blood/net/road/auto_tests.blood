@@ -56,8 +56,8 @@ test "a listening socket that the system closed under a sleeping app is made ane
         r.auto(true, false, 1, false, [])
         let first = announced(r, 0)
         let good = first != 0 && takes(r, first)
-        // An iPhone leaves an app that slept a socket that is none: each call for a caller fails. Here one that never could take any has its place.
-        match move try std.sys.bind_udp(std.sys.SocketAddr.localhost(0)) {
+        // An iPhone leaves an app that slept a socket that is none: each call for a caller fails. Here one that never listened has its place.
+        match move try std.sys.Net.socket(.V4, .Stream) {
             .Ok(fd) => r.all.with_mutex({ mut s =>
                 let old = std.mem.replace(mut s.sync_tcp, Vec.new_linear<std.os.Fd>())
                 Vec.drain_with(move old) { move o => std.sys.Net.close_quiet(move o) }
@@ -175,7 +175,12 @@ test "a host of the local network that refuses, or takes the connection and says
                                     .None => std.sys.Clock.sleep(std.time.nanos(10_000_000))
                                 }
                             }
+                            let notes = r.notes()
                             r.close()
+                            // Which way failed and how, and nothing of where.
+                            assert notes.any({ n => n.starts_with("dial, iroh: open, ") })
+                            assert notes.any({ n => n.starts_with(if silent { "dial, this network: open, " } else { "dial, this network" }) && (silent || n.contains("onnection refused")) })
+                            assert !notes.any({ n => n.contains("127.0.0.1") || n.contains("$port") || n.contains("MadeUp") || n.contains("00112233") })
                             // The second of head start, and no more.
                             assert took > 0
                             assert took < HEAD_START + 500
@@ -189,9 +194,53 @@ test "a host of the local network that refuses, or takes the connection and says
     }
 }
 
-test "a caller that went away, and too many files, are no reason to give up a listening socket" {
-    for code in [std.os.ECONNABORTED, std.os.EINTR, std.os.EMFILE, std.os.ENFILE] { assert after(.Other { code }) == .Waits }
-    assert after(.WouldBlock) == .Waits
-    // What Apple's systems and Linux say of one that is over.
-    assert after(.Invalid) == .Dead && after(.Other { code: 57 }) == .Dead && after(.BrokenPipe) == .Dead
+// A second way that takes a while and gets nowhere.
+layer Lame: road.second.Second needs { std.sys.Clock } {
+    fn there() -> bool { true }
+    fn open() -> u64 { 1 }
+    fn close(_b: u64) {}
+    fn key() -> [u8; 32] { [7; 32] }
+    fn start(_b: u64, _key: [u8], _relay_only: bool) -> u64 { 2 }
+    fn address(_b: u64, _node: u64) -> str { "" }
+    fn changed(_b: u64, _node: u64) {}
+    fn dial(_b: u64, _node: u64, _address: str, _kind: u8, _limit: u64, _stop: u64) -> u64 { std.sys.Clock.sleep(std.time.nanos(500_000_000)); 0 }
+    fn accept(_b: u64, _node: u64, _kind: u8) -> u64 { 0 }
+    fn read(_b: u64, _conn: u64, mut _into: [u8]) -> i64 { 0 }
+    fn write(_b: u64, _conn: u64, _data: [u8]) -> bool { false }
+    fn finish(_b: u64, _conn: u64) {}
+    fn is_direct(_b: u64, _conn: u64) -> bool { false }
+    fn stopper(_b: u64) -> u64 { 4 }
+    fn cancel(_b: u64, _stop: u64) {}
+    fn end(_b: u64, _h: u64) {}
+}
+
+test "hurry while a dial is under way: once that ends in nothing the device is dialled again, and not a minute later; once, not for ever" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Lame, nearby.Nobody } {
+        match move try Road.open(Options { name: "Test", local: false, tailcat: false, iroh: true }) {
+            .Err(_) => assert false,
+            .Ok(r) => {
+                let ends = 0u64
+                let tell = [(2u8, "vnMadeUp")]
+                r.auto(false, true, 1, false, tell)
+                for _ in 0..200u64 { if r.tried(2) == "trying" { break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                let first = r.tried(2) == "trying"
+                // One round of the caller's asks for it, and the next, at once, no more.
+                r.auto(false, true, 1, true, tell)
+                r.auto(false, true, 1, false, tell)
+                for _ in 0..700u64 { ends += r.notes().filter({ n => n.starts_with("dial, iroh: no answer") }).len(); std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                r.close()
+                assert first
+                assert ends == 2
+            }
+        }
+    }
+}
+
+test "a listening socket is given up for what one that is over says, and for nothing that may pass" {
+    for code in [std.os.ECONNABORTED, std.os.ECONNRESET, std.os.EINTR, std.os.EMFILE, std.os.ENFILE, std.os.ENOBUFS, std.os.ENOMEM, std.os.ENETUNREACH, std.os.EHOSTUNREACH, std.os.EPROTO, std.os.EPERM, std.os.ETIMEDOUT, std.os.EAGAIN, std.os.ENOTSUP] {
+        assert after(std.sys.io_of(code, "").kind) == .Waits
+    }
+    for code in [std.os.EINVAL, std.os.EBADF, std.os.ENOTSOCK, std.os.ENOTCONN, std.os.EPIPE] {
+        assert after(std.sys.io_of(code, "").kind) == .Dead
+    }
 }

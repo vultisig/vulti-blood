@@ -82,6 +82,27 @@ fn get(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std.
 }
 fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
 
+test "the Inbox of a locked device says that an open one is connected, and no more so once it is gone" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        // The locked one is the guest: an open one's own dial to it is turned away (`sync_none`).
+        let t = Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert t.a.w.s.open.there() && !t.b.w.s.open.there() && steps(t.a) == "kept " && steps(t.b) == "kept "
+        assert t.b.w.press("Inbox") == ""
+        t.pass(2)
+        let x = t.b.seen()
+        if !x.contains("Connected (local)") || x.contains("Not connected.") { std.sys.Stdio.eprintln(x) }
+        assert x.contains("Connected (local)") && !x.contains("Not connected.")
+        // The other one goes: it says so.
+        t.a.w.send(.Lock)
+        t.pass(3)
+        assert steps(t.b) == "" && !t.b.seen().contains("Connected (local)")
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "an open device and a locked one: its saves join the vault, and Get there finds what is new" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(2, false)?
@@ -156,6 +177,36 @@ test "a package that waits for Get goes with an unlock: Get after it finds what 
     } catch { e => why(e) } }
 }
 
+test "a locked device brings its own save and a member's for the same site and user: the vault's own is read first, and is not shared by the other" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        // Two saves are made there; the copies of them, with another password, are a member's that it carries.
+        let put: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k) } {
+            let copies: Vec<app.inbox.Carried> = []
+            for site in ["oak.example", "fir.example"] {
+                let _ = app.inbox.add(app.core_tests.login(site, "ada", "Test-1!a member's", "", T0)?, app.device.Keys.public(), t.b.now)?
+                let c = app.inbox.carried()[0].clone()
+                app.inbox.drop([c.name.clone()])
+                c.member = "a1a1"
+                c.id = ""
+                copies.push(c)
+            }
+            for c in copies { assert app.inbox.keep_copy(c, "Eve's phone", app.device.Keys.public(), [], t.b.now) == .Kept }
+            let _ = app.inbox.add(login("oak.example", "ada")?, app.device.Keys.public(), t.b.now)?
+        } }
+        assert put is .Ok(_) && waiting(t.b) == 3
+        t.meet("Mac A", "Phone B")
+        t.pass(12)
+        assert waiting(t.b) == 0 && there(t.a, "oak.example") && there(t.a, "fir.example")
+        // Nobody can say whose the carried ones are: a new one is for all members, and only that.
+        let ids: Vec<str> = []
+        for e in t.a.w.s.open.contents.entries { if e.host == "fir.example" { ids.push(e.id.clone()) }; if e.host == "oak.example" { assert e.password == SECRET } }
+        assert ids.len() == 1 && app.shares.state(t.a.w.s.open).ids == ids
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "two locked devices carry each other's saves and records; the one that unlocks first brings the vault both" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(3, true)?
@@ -187,6 +238,25 @@ test "two locked devices carry each other's saves and records; the one that unlo
         // And the records themselves came, though nobody was open: C has them at its unlock.
         assert records_wait(t.c)
         t.end()
+    } catch { e => why(e) } }
+}
+
+test "a person waits for a code: the device with the higher number does not hold back, whichever side it is" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for who in ["nobody", "the host", "the guest"] {
+            let t = Three.new(2, true)?
+            let half = app.pieces_tests.code(1, "AAAA")
+            let ask = app.pieces.Who { me: 1, others: [2] }
+            if who == "the host" { assert t.a.w.s.items.split.post("id-1", "elm.example", "ada", half, t.a.now, true, false, [], ask, t.a.now) }
+            if who == "the guest" { assert t.b.w.s.items.split.post("id-1", "elm.example", "ada", app.pieces_tests.code(2, "AAAA"), t.b.now, true, false, [], app.pieces.Who { me: 2, others: [1] }, t.b.now) }
+            t.meet("Mac A", "Phone B")
+            // No second passes.
+            t.rounds(8)
+            assert steps(t.b) == (if who == "nobody" { "on the way " } else { "kept " })
+            t.pass(4)
+            assert steps(t.b) == "kept "
+            t.end()
+        }
     } catch { e => why(e) } }
 }
 

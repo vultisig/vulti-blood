@@ -67,6 +67,8 @@ pub struct Contents {
     share_status: Vec<mac.sharing.Status> = []
     /// The core's list of these entries.
     list: u64 = 0
+    /// How many records the log knew when it was read into this (`log_size`).
+    log_of: u64 = 0
 }
 
 /// A file's name and label with its key: the core's own wipe leaves them.
@@ -224,6 +226,15 @@ fn sealed(unlocked: u64, v: u64, e: vault.entry.Entry) -> Vec<u8> needs { key_sh
 
 pub fn add(log: u64, record: [u8]) fails { app.call.Fault } { let _ = app.call.flag(|mut out| mac.log.vb_mac_vault_log_add(log, record, mut out))? }
 
+/// How many records a log knows, those retired too: it only grows (`VaultLog.version`).
+pub fn log_size(log: u64) -> u64 fails { app.call.Fault } {
+    let b = app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_version(log, mut out))?
+    if b.len() < 8 { fail app.call.Fault { tag: app.call.BROKEN, why: "log" } }
+    std.bytes.load_u64_le(b, b.len() - 8)
+}
+/// Whether `contents` has all that the log has. Records come into it before the vault is read again: from another device, or saved while it was locked.
+pub fn Open.shows_all(o: Open) -> bool fails { app.call.Fault } { !o.behind && o.contents.log_of == log_size(o.stored.log)? }
+
 /// Reads the vault again, puts what it shows in `o`, and writes it to the disk. The write does
 /// not wait for the reading: a change is in the log before this, so whatever fails here, it is on
 /// the disk or the caller is told that it is not.
@@ -285,6 +296,7 @@ fn Open.read(mut o: Open, now: u64) needs { std.tasks.Tasks, key_shares.Vc } fai
         c.wipe()
         fail app.call.Fault { tag: app.call.BROKEN, why: "contents" }
     }
+    c.log_of = try { log_size(o.stored.log)? } catch { e => { c.wipe(); fail e } }
     for p in mut c.pending {
         if p.matches.is_empty() { continue }
         for i in 0..c.entries.len() {
