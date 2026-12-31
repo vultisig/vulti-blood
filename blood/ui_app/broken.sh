@@ -621,7 +621,7 @@ L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"
 n=0
-while IFS= read -r line; do echo "$line" >> "$to/part$((n % 3))"; n=$((n + 1)); done < "$to/list"
+while IFS= read -r line; do printf '%s\n' "$line" >> "$to/part$((n % 3))"; n=$((n + 1)); done < "$to/list"
 one() {
     k=$1; ws=$to/ws$k; rm -rf "$ws"; mkdir -p "$ws"
     for part in "$from"/*; do case $part in */ports) ;; *) cp -R "$part" "$ws/";; esac; done
