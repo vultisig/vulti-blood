@@ -455,6 +455,10 @@ which does nothing while there is no road.
 it has the second mend of the link too (Mac queue 158). The owner's yes as before. The phone needs it as much as the Mac:
 its own log is as long.
 
+**53. IF YOU HAVE NOT BEGUN `vulti-wip/link-two` YET, TAKE 174eff4e1454efc29f42618fde60ecf79810422f INSTEAD (2026-12-31 09:50 UTC)**,
+`vulti-wip/landing-10`, build 4427: the same two mends of the link, and the texts that are easier to read. It is in its fast
+gate now. A build of 940694800 that has begun is finished and tried: for the link the two are the same.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

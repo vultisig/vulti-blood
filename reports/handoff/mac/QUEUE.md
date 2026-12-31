@@ -1510,6 +1510,10 @@ request most likely came by the relay, late, and the cable was a coincidence. Th
 the moment the phone is told. Your Mac's log of the owner's last try may have it already: please look there first, before
 the owner is asked for another round.
 
+**160. IF YOU HAVE NOT BEGUN `vulti-wip/link-two` YET, TAKE 174eff4e1454efc29f42618fde60ecf79810422f INSTEAD (2026-12-31 09:50 UTC)**,
+`vulti-wip/landing-10`, build 4427: the same two mends of the link, and the texts that are easier to read. It is in its fast
+gate now. A build of 940694800 that has begun is finished and tried: for the link the two are the same.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
