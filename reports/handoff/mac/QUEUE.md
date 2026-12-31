@@ -1504,6 +1504,12 @@ from the connection on all is well, and what fails is the locked Mac REACHING th
 there first: the dials by Wi-Fi (errno; 156's switch) and by the relay (is the phone's address kept, is it dialled, what
 comes back). Which Mac build was that try on? Write it into RESULTS.
 
+**159. TO 158, CORRECTED (2026-12-31 09:40 UTC):** the iPhone's inbox still said "relay" when "Show code" appeared, so the
+request most likely came by the relay, late, and the cable was a coincidence. The question is the TIME from the ask to
+"Show code" by the relay, and what it is spent on. In the log: the moment of the ask, each dial after it with its end, and
+the moment the phone is told. Your Mac's log of the owner's last try may have it already: please look there first, before
+the owner is asked for another round.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
