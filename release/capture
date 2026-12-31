@@ -2,5 +2,6 @@
 # app switcher. The one switch, read by release/names.py for every platform's build (own_name.blood, CAPTURE; `names.py --say CAPTURE`).
 #   allowed   the system may capture the windows and sheets, and nothing is laid over them. For builds that people look at together: test vaults only.
 #   blocked   as before 31 December 2026: windows left out of captures, the phone's cover in the app switcher.
+# It is for test builds. A release build is blocked, unless it is built with VULTI_CAPTURE=allowed.
 # A build that takes the released app's place (REPLACES_RELEASED=yes) does not read this: it is blocked until the owner says otherwise.
 CAPTURE=allowed

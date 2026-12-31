@@ -33,11 +33,16 @@ def env(name, what):
     return r.stdout.strip()
 
 
-def capture():
-    """release/capture: whether the app's screens can be captured. A build that takes the released app's place does not read it: blocked."""
+def capture(kind=None):
+    """Whether the app's screens can be captured: release/capture for a test build. A release build is blocked, unless VULTI_CAPTURE=allowed says otherwise
+    by name; one that takes the released app's place is blocked whatever is said."""
     said = re.findall(r"(?m)^CAPTURE=(.*)$", (root / "release/capture").read_text())
     if len(said) != 1 or said[0] not in ("allowed", "blocked"): sys.exit(f"names: release/capture says {said}, not allowed or blocked, once")
-    return "blocked" if os.environ.get("REPLACES_RELEASED") == "yes" else said[0]
+    if os.environ.get("REPLACES_RELEASED") == "yes": return "blocked"
+    if (kind or os.environ.get("VB_KIND", "test")) != "release": return said[0]
+    named = os.environ.get("VULTI_CAPTURE") or "blocked"
+    if named not in ("allowed", "blocked"): sys.exit(f"names: VULTI_CAPTURE={named} is neither allowed nor blocked")
+    return named
 
 
 def names(platform=None, only=None):
@@ -144,7 +149,7 @@ def check(ws):
         elif any(v == e[k] for e in every.values()): bad.append(f"a build over the installed app has the trial {k} = {v}" if over_it else f"a release build has the trial {k} = {v}")
         elif over_it and v != real[k]: bad.append(f"a build over the installed app has {k} = {v}, not its {real[k]}")
     said = re.findall(r'(?m)^pub const CAPTURE: str = "(.*)"$', t)
-    if said != [capture()]: bad.append(f"CAPTURE is {said}, and release/capture says {capture()!r} for this build")
+    if said != [capture(kind)]: bad.append(f"CAPTURE is {said}, and a {kind} build's is {capture(kind)!r} (release/capture)")
     for b in bad: print(f"names: {ws}: {b}")
     if over_it and not bad: print(f"names: {ws}: A TEST BUILD UNDER THE INSTALLED APP'S NAMES (VB_OVER_INSTALLED=yes): IT GOES OVER THAT APP'S VAULT AND KEYS")
     return 1 if bad else 0
