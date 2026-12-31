@@ -19,6 +19,18 @@ test "the text for each agent is the Swift app's, byte for byte" {
     assert app.system.Setup.Claude.snippet("/a/vulti-mcp").ends_with("-- /a/vulti-mcp")
 }
 
+const WINDOWS: str = "C:\\Users\\Ada B\\AppData\\Local\\Programs\\Vulti Blood\\vulti-mcp.exe"
+
+test "on Windows the text for each agent is the released app's there, with this helper" {
+    let rest = "\nIf the vulti tools do not show up until you restart, tell me and I will restart you.\n\n2. Use my browser with the Vulti extension in it (Claude in Chrome, or a browser MCP server that attaches to my Chrome, Edge or Brave, such as Chrome DevTools MCP). A new browser profile has no Vulti extension.\n\n3. Vulti is unlocked. Use the vulti tools to change my weak and reused passwords. Vulti asks me which logins you may change."
+    let first = "Install Vulti's MCP server, then change my weak and reused passwords.\n\n1. Install it (once). "
+    let escaped = WINDOWS.replace("\\", "\\\\")
+    assert app.system.Setup.Claude.prompt(WINDOWS) == "${first}Run this in a terminal: claude mcp add --scope user vulti -- \"$WINDOWS\"$rest"
+    assert app.system.Setup.Codex.prompt(WINDOWS) == "${first}Add this to ~/.codex/config.toml:\n[mcp_servers.vulti]\ncommand = \"$escaped\"$rest"
+    assert app.system.Setup.Other.prompt(WINDOWS) == "${first}Add this local (stdio) MCP server to your MCP settings:\n{\"mcpServers\":{\"vulti\":{\"command\":\"$escaped\"}}}$rest"
+    assert app.system.Setup.Claude.snippet("C:\\P\\vulti-mcp.exe").ends_with("-- C:\\P\\vulti-mcp.exe")
+}
+
 /// The app in its bundle.
 layer Bundle: app.host.Host {
     fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; app.host.spent(move j); 0 }
@@ -31,7 +43,9 @@ layer Bundle: app.host.Host {
 test "the helper of this copy, by where its resources are: a Mac's bundle, a folder of Linux; elsewhere its bare name" {
     assert app.system.helper_of("/Applications/Vulti Blood.app/Contents/Resources") == HELPER
     assert app.system.helper_of("/opt/vulti-blood/share/vulti-blood") == "/opt/vulti-blood/bin/vulti-mcp"
-    for x in ["", "/", "/share", "/opt/shared/vulti-blood", "words"] { assert app.system.helper_of(x) == "vulti-mcp" }
+    assert app.system.helper_of("C:/Users/Ada B/AppData/Local/Programs/Vulti Blood") == WINDOWS
+    assert app.system.helper_of("//server/ada/Vulti") == "\\\\server\\ada\\Vulti\\vulti-mcp.exe"
+    for x in ["C:", "", "/", "/share", "/opt/shared/vulti-blood", "words"] { assert app.system.helper_of(x) == "vulti-mcp" }
 }
 
 test "the health page: an agent is chosen, its text is there and copied whole, and the mark goes with another choice or after its seconds" {
