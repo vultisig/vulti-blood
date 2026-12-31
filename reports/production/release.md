@@ -101,6 +101,31 @@ compiler 0.0.23; commit 2b87cc4): it builds (the app in 2m49s from an empty cach
 checked, and on today's main the check finds **0 of 41 marks** in the Linux packages: the app no longer keeps the
 network identity in a file. Its two faults are the notices, which the Linux packages do not carry yet. Built once.
 
+## 31 December, under the final pins (this section holds where an earlier one says otherwise)
+
+Compiler 565f42c7 (`f77f9ca7…b712b`), toolkit 7877893d, std `afceeaef…` (its files `fab30d41…`), libLLVM 20.1.2
+(`4b93481b…`), clang and lld 23.1.8 for the toolkit's C, gcc 13's start files (`0446362e…`). All on one machine.
+
+| What | Result |
+|---|---|
+| `release/build.sh linux-amd64` of 28ffd1238, twice, two folders, two empty caches | **the same bytes**: .deb `6b043e28215bae853512fef26d107d10c57cb7cc6f21ee21b443410660b3be61`, .rpm `7b0a79d4666bc484bea5b2ff90a9b06e97c511bd39362598d62bd5e80f35a818`, BUILT-WITH `57cc6042…`; rc 0; 148 files, 52 needles, **0 found, 0 other faults** |
+| the same of e4deca149 (only check scripts differ) | rc 0, 0 of 52, 0 faults; .deb `17a5a3b4…`, .rpm `a408b895…`: other sums, and every file inside the .deb the same: each carries its commit's time |
+| The runtime's switches in that release build (`release/switches.py`) | app ends with 2 and writes **0 bytes** of a profile, both helpers with 0 and 0 bytes; asked the same way a test build writes 2,218, 911 and 771 |
+| `release/build.sh extensions` of main 666d275e (26.46.4424), twice | the same bytes; 0 of 52, 0 faults |
+| `release/gate.sh` on d3d3bcf29 | rc 0; 314 files, 46 needles, 0 found |
+
+**A correction.** Before 1640c29be the switches' check was blind for the Linux app: it asked the app where its renderer's
+library is not found, so the app ended with 127 without starting, wrote nothing, and passed. Every earlier line that rests
+on it for the app proves nothing; for the helpers it was right. It now refuses 126 and 127 and wants the exit on which a
+test build does write.
+
+**A cause found** (the speed-of-work session): clang links the start files of the newest gcc on a machine, so gcc 14 beside
+13 gives other bytes. `release/linux.sh` stops there from 28ffd1238 on.
+
+Not shown: a second machine for the Linux packages; arm64 as a release build (`release/build.sh` refuses it); any release
+build of the Mac or iPhone app, and the switches asked of one. The three commits 28ffd1238, 1640c29be and e4deca149 are
+in the eighth landing's gate, not on main when this was written.
+
 ## Did not do
 
 Linux arm64; MSI; the notices and privacy manifests of `vulti-wip/review-store` in the packages; a run of any
