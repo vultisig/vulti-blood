@@ -95,24 +95,24 @@ class Eye:
 # longer than its decoy, so on a machine with other work the next step had one in the vault alone (2026-12-30: 22 values, all of that one save).
 AFTER = {"Mac A, open": "Mac B, open", "Mac A, save": "Mac B, sync", "Mac B, sync": "Mac A, change", "Mac A, sync": "Mac B, save", "Mac B, save": "Mac A, sync"}
 
-LIMIT = 90
-def long(l):
-    """A line whose wait is one of the three that are asked about: its limit is LIMIT."""
+T_LIMIT = 90
+def t_long(l):
+    """A line whose wait is one of the three that are asked about: its limit is T_LIMIT."""
     body, sep, step = l.partition("  <- "); a = body.split("\t")
-    if a[0] in ("waitentries", "waitentry") or (a[0] == "expect" and a[1].startswith("Linked to")): a[-1] = str(LIMIT)
+    if a[0] in ("waitentries", "waitentry") or (a[0] == "expect" and a[1].startswith("Linked to")): a[-1] = str(T_LIMIT)
     return "\t".join(a) + sep + step
 import itertools, threading as _t
-COUNT = itertools.count(); SAY = _t.Lock(); KEEP = {}
+T_NTH = itertools.count(); T_SAY = _t.Lock(); T_KEEP = {}
 
 def walk(d, script, called, link, looks, seen=None, holds=False):
     """One device's walk; what is on its disk at each step of `looks`, by its name. `seen`: the steps that were looked at, of both devices."""
-    script = "\n".join(long(l) for l in script.strip().split("\n"))
+    script = "\n".join(t_long(l) for l in script.strip().split("\n"))
     lines = script.strip().split("\n"); steps = [l.split("  <- ")[0] for l in lines]
     (d / "s.txt").write_text("\n".join(steps) + "\n"); began = time.time_ns(); eye = Eye(d); out = {}
     env = dict(os.environ, VULTI_STOPS="1", VULTI_NAME=called, VULTI_LINK=str(link))
     # The jobs beside the window, and a key that keeps Get's store waiting until Lock comes.
     if holds: env |= dict(VULTI_THREADS="1", VULTI_KEY_HOLDS="1")
-    p = subprocess.Popen([app, "walk", d, d / "s.txt"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env); end = time.time() + 600; took = []; last = time.time(); nth = next(COUNT)
+    p = subprocess.Popen([app, "walk", d, d / "s.txt"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env); end = time.time() + 600; took = []; last = time.time(); nth = next(T_NTH)
     try:
         for l in lines:
             while not (d / "held").exists() and p.poll() is None and time.time() < end: time.sleep(0.001)
@@ -128,14 +128,14 @@ def walk(d, script, called, link, looks, seen=None, holds=False):
         if time.time() >= end: p.kill()
         said = p.communicate()[0].decode(errors="replace"); eye.close(); (d / "held").unlink(missing_ok=True)
     bad = [l for l in said.splitlines() if l.startswith("FAIL")]
-    with SAY:
+    with T_SAY:
         for l, s in zip(steps, took):
             a = l.split("\t")
             if a[0] in ("waitentries", "waitentry") or (a[0] == "expect" and a[1].startswith("Linked to")): print(f"T {s:.3f} {called[-1]} {a[0]} {'linked' if a[0] == 'expect' else a[1]}", flush=True)
         if bad or p.returncode:
             print(f"BAD walk {nth} {called} in {d}, exit {p.returncode}, {time.strftime('%H:%M:%S')}", flush=True)
-            for i, l in enumerate(said.splitlines()): print(f"B {called[-1]} {took[i] if i < len(took) else -1:8.3f} {l[:200]}", flush=True)
-    KEEP[str(d)] = (nth, called, took, said)
+            for i, l in enumerate(said.splitlines()): print(f"B {called[-1]} {took[i - 1] if 0 < i <= len(took) else 0:8.3f} {l[:200]}", flush=True)
+    T_KEEP[str(d)] = (nth, called, took, said)
     if bad or p.returncode: raise SystemExit(f"{called}: did not go as written: " + "; ".join(bad or [said[-600:]]))
     return out
 
@@ -185,9 +185,9 @@ def session(d, two, real, kind, n=0, looks=True):
                 try: q.result()
                 except SystemExit: pass
             for w in "ab":
-                n, c, tk, sd = KEEP.get(str(d / w), (-1, "Mac ?", [], "nothing kept"))
+                n, c, tk, sd = T_KEEP.get(str(d / w), (-1, "Mac ?", [], "nothing kept"))
                 print(f"BOTH walk {n} {c}")
-                for i, l in enumerate(sd.splitlines()): print(f"O {c[-1]} {tk[i] if i < len(tk) else -1:8.3f} {l[:200]}")
+                for i, l in enumerate(sd.splitlines()): print(f"O {c[-1]} {tk[i - 1] if 0 < i <= len(tk) else 0:8.3f} {l[:200]}")
             sys.stdout.flush(); raise
     return {f"Mac A, {q}": v for q, v in x.items()} | {f"Mac B, {q}": v for q, v in y.items()}
 
