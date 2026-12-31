@@ -15,7 +15,6 @@ timestamps must stay unchanged.
 | `phone.blood`, `phone.c` | the phone's side of the app's services `Keys` and `Host`, and the way to Java |
 | `sheet.blood`, `passkeys.blood`, `sheet_host.blood` | what Vulti shows over another app: AutoFill's search and questions, a page that was shared; and passkeys for browsers. Its rules are `app.fill`'s and the released app's; mostly nothing is drawn |
 | `java/` | `Main`, the app's Activity; `Fill` and `Form`, AutoFill's service and what a form is; `Passkeys`, Credential Manager's service; `FillActivity`, `PasskeyActivity` and `ShareActivity`, over other apps; `Phone`, what Blood asks for; `DeviceKeys`, Android's keystore; `Reminder`. All else that is Java is the toolkit's |
-| `preview.blood`, `preview.patch` | Android Open sheet for local files, installed during workspace assembly |
 | `workspace.sh`, `package.blood` | `blood/ui_app`'s workspace, made one Android library |
 | `apk.sh` | the library as a test app, without Gradle |
 | `res/`, `symbols.py` | the screens' symbols as Android drawables, and what made them |

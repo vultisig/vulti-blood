@@ -41,7 +41,7 @@ echo 'Package { name: "ui", src: "." }' > ui/package.blood
         s/ui.android.route_text_with/hold_record/
         p
     }' "$here/../entry.blood"
-    sed -n '/^fn preview_button_size(/,/^}/p' "$here/../preview.blood"
+    sed -n '/^fn preview_button_size(/,/^}/p' "$here/../file_actions.blood"
 } > app/idle.blood
 cp "$root/blood/ui_app/core/autolock.blood" "$here/idle_tests.blood" app/
 {
