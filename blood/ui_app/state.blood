@@ -257,6 +257,10 @@ pub enum Msg {
     /// Nothing: the loop looks at the clock and the panels.
     FocusUnlock
     OrbitFrame
+    /// A finger on the rings of the home (app.sky).
+    Sky { touch: app.sky.Touch }
+    /// A tap in the free ground of the home, where in the window.
+    SkyTap { x: f32, y: f32 }
     Tick
     Look { dark: bool }
     Size { info: ui.WindowInfo }
@@ -504,6 +508,9 @@ pub struct App {
     /// The system asks for less motion.
     wave: Wave = Wave {}
     orbit: Orbit = Orbit {}
+    sky: app.sky.Sky = app.sky.Sky {}
+    /// For how many seconds the home has moved since the window was last touched or changed (`rests`).
+    untouched: f32 = 0.0
     frontmost: bool = true
     /// Somebody can see the window (`App.sighted`), whether or not it is in front.
     sight: bool = true
@@ -1134,7 +1141,7 @@ const SECRET_FOR: u64 = 60000
 
 pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     // What nobody did does not count as being there.
-    if !(msg is .Now { .. } || msg is .Tick || msg is .LookIdle || msg is .Rang || msg is .Size { .. } || msg is .CopiedOver { .. } || msg is .Sys { .. }) { s.touched_at = s.now }
+    if !(msg is .Now { .. } || msg is .Tick || msg is .LookIdle || msg is .Rang || msg is .Size { .. } || msg is .CopiedOver { .. } || msg is .Sys { .. }) { s.touched_at = s.now; s.untouched = 0.0 }
     // Work (including Inbox and Lock) changes the page by itself, and whatever message comes next is the first to see it.
     let before = if s.wave.known { s.wave.last } else { s.focus_scene() }
     let action = orbit_action(msg)
@@ -1538,6 +1545,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
                 s.items.typing == .Some(NAME) && s.typed[NAME].is_empty() { s.enter(NAME, mut c) }
         }
         .OrbitFrame => (),
+        .SkyTap { x, y } => if s.home_moves() { s.sky.tap(x, y) },
+        .Sky { touch } => if s.home_moves() { let all = s.badges(); s.sky.touch(touch, c.now_ns(), all, s.vaults.other == 0) },
         .Tick => (),
         .Rang => s.rang = true,
         .LookIdle => s.look_idle = s.open.there(),
@@ -1566,6 +1575,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Size { info } => {
             // A deactivated window can return after a time zone or locale
             // change. Ordinary resizes must keep the cached labels.
+            s.untouched = 0.0
             if info.focused && !s.frontmost && s.words.book != 0 && s.words.os.desktop() { s.refresh_dates() }
             // Back from the system's settings, on a computer: a phone is told so by its own host (`shown_again`).
             if info.focused && !s.frontmost && !s.words.os.phone() { app.system.look_at_switches(mut s) }

@@ -93,10 +93,10 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     // As high as the window under the lines that stand over every screen (`fit_height`), and where that is too little it scrolls. RootView.swift:752 to 940: 16 round it, 28 over the mark, 24 under the foot.
     v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("mid", s.home_box()) { mut v =>
         brand(s, mut v, c)
-        v.spacer("top", .Fixed { pt: 1.0 }, .Fill)
+        free_ground(s, mut v, "top")
         if gets { sync_files_line(s, mut v, c) }
         if gets { v.col("block", ui.Box { gap: 12.0, align: .Center }) { mut v => get_field(s, mut v, c) } }
-        v.spacer("under", .Fixed { pt: 1.0 }, .Fill)
+        free_ground(s, mut v, "under")
         app.system.taken_line(s, mut v, c)
         if !s.notice.is_empty() { app.look.hint(mut v, "notice", s.notice, c) }
         // `ShareLines` has its place also with nothing in it.
@@ -134,9 +134,17 @@ fn brand(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if s.has_main && s.vaults.active != 0 { vault_orbit(s,mut v,c) }
         else {
             let mark = app.sketch.Sketch.new(c, s.dark)
-            mark.welcome(c, s.orbit.seconds)
-            v.stack("art", ui.Box { style: st, w: .Hug, h: .Hug }) { mut v => app.sketch.show(mut v, "mark", mark, 320.0, 270.0, s.brand_width()) }
-            v.decorative()
+            let (_, _, k) = s.shield()
+            mark.welcome(c, s.orbit.seconds, .Some(s.round()))
+            v.stack("shield", ui.Box.fixed(320.0 * k, 270.0 * k)) { mut v =>
+                v.stack("art", ui.Box { style: st, w: .Hug, h: .Hug }) { mut v => app.sketch.show(mut v, "mark", mark, 320.0, 270.0, 320.0 * k) }
+                v.decorative()
+                if s.sky_plays() {
+                    v.rect("spin", ui.Box.fixed(320.0 * k, 270.0 * k))
+                    v.decorative()
+                    v.on_drag { e => sky_touch(e, k) }
+                }
+            }
         }
         // Each letter by itself, 4 after it and less where the face draws two closer: the toolkit spaces letters on Android alone. A reader is told the word, which is not seen.
         v.stack("name", ui.Box { w: .Hug }) { mut v =>
