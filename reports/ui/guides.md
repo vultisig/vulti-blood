@@ -137,19 +137,13 @@ By a search of the screens' source, which misses calls written over several line
 `dim` and `note` darken until they pass everywhere. This departs from the released app's look, and with it the comparisons of
 `visual-differences.md` move: A's and the coordinator's word is needed. The dark theme was not measured.
 
-## Before the component is built: one thing that does not add up
+## Decided since (the owner, 31 December)
 
-150 KB for a guide and 2 MB for a platform make 13 guides, in ONE language and ONE theme. In ten more languages and two themes the same are 22 times as
-much: about 44 MB. So one of these:
+- **Simple pictures, few words, few bytes.** One to three small pictures for each guide, one short line under each, one button that opens the place. They play once, a tap
+  goes to a step, and they stand still under Reduce Motion.
+- **Drawings in the toolkit's own shapes first: 0 bytes of assets.** A real crop only where a drawing does not tell enough: 25 KB a picture, 300 KB a platform.
+- Help text that one must read to act: 13 points in the body's ink. Other second lines: 12 points, contrast 7. No grey under 4.5 in either theme.
+- The first guide, AutoFill and "Set Up Codes In", is on `vulti-wip/guides`: +2.5 KB of code and +0.5 KB of words in the wasm module, no picture files.
 
-- **Proposed:** pictures in English, light and dark, cropped to the thing to click; the line under each is in the person's language and **names the button as
-  their system names it**. Guides marked 1 alone, that is for a Mac 6 guides in 2 themes: at 40 KB a guide and theme, about 0.5 MB.
-- Pictures without words, by a tight crop: often not possible, a switch without its name says nothing.
-- All languages, from the network when asked for: the app would then have to fetch something, which it does not do for help today.
-
-## Next
-
-1. The word on languages (above) and on the text sizes.
-2. The shot list for the Mac queue: M1, M2, M3 (Brave and Chrome), M5, M6. Then W2 and L1, which the Linux and Windows sessions can take, and A1 to A3.
-3. The component, with the render session and A, on `explain` of the help sheet.
-4. Small texts that want no picture and are wrong or absent today: L5, A2, M12, and M2's row, which does not look like a button.
+**Unchecked:** Apple's own words for "Set Up Codes In" in the ten languages are our translation; each wants a look at a system in that language. The drawings of
+other programs' rows are from memory until the Mac agent has looked at the English ones.
