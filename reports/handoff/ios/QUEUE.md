@@ -438,6 +438,13 @@ each system answers its own rows. So:
 Build 4424 (entry 48) is skipped: the next one is 4426, named here when its gate is through. W5a (46) when the Mac is
 free.
 
+**50. BUILD THIS FOR THE iPHONE: main is 4b24db1de52dde8dac0e98f7aa5d9cc41daa2248 (2026-12-31 08:57 UTC), build 4426**, in place of
+4424 (48), whose questions hold for it; the owner's yes in your session as before. It has the AutoFill guide and does NOT
+mend the link to the Mac. **The mend at the return to the front is written by the cloud's shell session, on
+`vulti-wip/iphone-link`, and by nobody else:** it closes and opens the road, with the identity read anew; `changes` or
+stop_auto alone leave dead sockets behind (the network session). If you have begun one, push it as it is on a branch of
+its own, say so, and stop there; it will be read.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

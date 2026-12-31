@@ -109,8 +109,9 @@ A phone or a Mac filled from a backup has the slots and the mark, but not the ke
 
 ## Open
 
-1. The whole fast and slow part with the two mends above, merged with main d8705d51: 838 of 840 fast (two passed the limit of 30 s on a busy machine; alone, both passed); 17 slow, 0 failed; `onlooker.py` 0 of 9,081 values, `walk.sh` 520 lines, 0 wrong. The check found a race of its own on busy machines, mended on the branch, with a run beside busy cores (`onlooker.py busy`).
+1. **On the move to Blood 0.0.27** (branch at e80d5263a, on `vulti-wip/app-0.0.27-c` 6df300b7e, the pinned compiler f77f9ca7…b712b, Linux), run again whole: fast 896 of 896; slow 18, 0 failed; `onlooker.py` 0 of 9,413 values, and beside busy cores 0 of 5,686; `walk.sh` 520, 0 wrong. `move.py` 27 of 27 with each of the four; `two.py` 72 of 72 with each of three; `codeless.py` 17 of 17 with 26.6 and 26.9; over 4420 9 of 9 and 24 of 24; released folders opened in place 180 of 180 (Apple's layout) and 43 of 43 (the released desktop store); `older.py` 56 of 56; mistakes put into the app 37 of 37 seen, one of them written anew, since what it broke is guarded twice now. Three of these checks were behind the app and were mended for it (2026-12-31). **Red there, not from this branch:** the Mac's part did not compile with that compiler, nor did a test file of the shell in Android's check. Not looked at: the core's own check (`scripts/check.sh --slow`), which wants a clone this machine has not.
 2. The two mends above are on the branch, not on main.
 3. Automatic sync of a large vault with a released device; `VULTI-RESTORE-1` shown to one: not run.
-4. Files that today's app adds beside a released store (`slots.lock`, `.<name>.lock`, `ssh-device`): the released version opens the vault with them there; whether its own Delete vault takes them away was not looked at.
-5. A released device beside a held save, side by side on one device, and everything that needs a Mac, a phone, a keychain or a keystore: not run.
+4. A share between two people, one with a released app and one with ours, taken by scanning: never run between the two apps. Ours could not do it before a7540ed6d (`vulti-wip/share-scan`).
+5. Files that today's app adds beside a released store (`slots.lock`, `.<name>.lock`, `ssh-device`): the released version opens the vault with them there; whether its own Delete vault takes them away was not looked at.
+6. A released device beside a held save, side by side on one device, and everything that needs a Mac, a phone, a keychain or a keystore: not run.
