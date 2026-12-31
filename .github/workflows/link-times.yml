@@ -1,4 +1,4 @@
-# How long two devices that open together take to say "Linked" on a loaded machine: 4431, 4434 and 4436 in turns on one machine, on six machines (most likely
+# How long two devices that open together take to say "Linked" on a loaded machine: and how much of the unlock before it is the disk (4431, 4434 and 4436 were in the first run), on six machines (most likely
 # one of them has the AMD EPYC 9V74 on which 4436 took more than 5 s). This branch only and this once; it does not land. No secrets, read-only.
 name: link times
 on:
@@ -25,15 +25,13 @@ jobs:
             /opt/vt-gate/std-of
           key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
       - run: checks/ci/tools.sh
-      - name: The three apps and their devices
+      - name: How much of an unlock is waiting for the disk, 4439, in the walk, whose jobs go in line
         run: |
-          . "$VT/env.sh"; grep -m1 'model name' /proc/cpuinfo
-          for v in 4431:5e35b2108364f8ba011dcba88f51e5b6179ebdd3 4434:70033118b2660f65cf6b76b34e31ca893dcc401b 4436:fb462cf0ef3a654aa1565b189d7fd51f64f923f7; do
-            n=${v%%:*}; git worktree add -q --detach "$RUNNER_TEMP/s$n" "${v#*:}"; cd "$RUNNER_TEMP/s$n"
-            blood/ui_app/workspace.sh "$RUNNER_TEMP/ws$n" > /dev/null
-            (cd "$RUNNER_TEMP/ws$n" && blood build app.main --release --symbols -o "$RUNNER_TEMP/ui$n" | tail -1)
-            blood/ui_app/devices.sh "$RUNNER_TEMP/ui$n" "$RUNNER_TEMP/devices$n" | tail -1; cd "$GITHUB_WORKSPACE"
-          done
-      - name: Ten starts each, in turns, beside busy cores
-        run: |
-          t="$RUNNER_TEMP"; python3 checks/net/links/links.py 10 "4431=$t/ui4431=$t/devices4431" "4434=$t/ui4434=$t/devices4434" "4436=$t/ui4436=$t/devices4436"
+          . "$VT/env.sh"; grep -m1 'model name' /proc/cpuinfo; t="$RUNNER_TEMP"; gcc -shared -fPIC -o "$t/forced.so" checks/net/links/forced.c -ldl
+          git worktree add -q --detach "$t/s" 516df56c1c7eabb722a6b4b56b8f8d3720c2a9a1; cd "$t/s"; blood/ui_app/workspace.sh "$t/ws" > /dev/null
+          (cd "$t/ws" && blood build app.main --release --symbols -o "$t/ui" | tail -1); blood/ui_app/devices.sh "$t/ui" "$t/devices" | tail -1; cd "$GITHUB_WORKSPACE"
+          export PRE="$t/forced.so" TMPDIR="$t"
+          echo "== idle"; IDLE=1 python3 checks/net/links/links.py 6 "4439=$t/ui=$t/devices"
+          echo "== busy cores"; python3 checks/net/links/links.py 6 "4439=$t/ui=$t/devices"
+          (while :; do dd if=/dev/zero of="$t/much" bs=1M count=1500 2> /dev/null; done) & w=$!
+          sleep 5; echo "== something else writes to the disk"; IDLE=1 python3 checks/net/links/links.py 6 "4439=$t/ui=$t/devices"; kill $w
