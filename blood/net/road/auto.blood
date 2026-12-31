@@ -15,6 +15,9 @@ const RECHECK: u64 = 30_000
 /// While somebody waits a device is dialled again so long after a dial of it failed or its session ended; the last one from then on. With the dial itself it is there within 5 s
 /// of its coming back, and one that is off costs a few packets.
 const REDIAL: [u64; 2] = [2000, 3000]
+/// Two that are opened at once miss one another: each ends what the other began with it a moment before, or is not there yet. So a device whose first dial of a round came
+/// to nothing is dialled again so long after each end, in the first minute; then every minute, as ever: one that is off costs these and no more.
+const START: [u64; 4] = [1000, 2000, 4000, 8000]
 /// Sessions of this kind at once, and how long one waits for `met`.
 const MOST_SYNC: u64 = 32
 const UNMET: u64 = 10_000
@@ -37,6 +40,9 @@ struct Auto {
     /// The devices that were not dialled yet for the one who began to wait last: that is done though `hurry` was said once.
     owed: Vec<u8> = [],
     rests: Vec<Rest> = [],
+    /// The same of this round's beginning, which lasts until `early`.
+    starts: Vec<Rest> = [],
+    early: u64 = 0,
     /// `auto` said something else than before.
     changed: bool = false,
     /// This device's names, the one in use last: it does not connect to itself.
@@ -56,7 +62,7 @@ linear struct Knock { pipe: road.pipe.Pipe, instance: Vec<u8>, id: u8, since: u6
 
 /// What this device does of automatic sync, each round of the caller's. `host`: it announces itself, under a new name for each `round`, and
 /// takes connections. `guest`: it looks for hosts and connects to each, and dials the devices of `dial` (their ids and tailcat addresses,
-/// SECRET; none that has a session): a second after it began, then every minute. `hurry`: somebody waits, in
+/// SECRET; none that has a session): a second after it began and, while it gets nowhere, 1, 2, 4 and 8 s after each end; then every minute. `hurry`: somebody waits, in
 /// each round for as long as that is so. When it begins all are dialled at once, and the hosts looked at again; then each again 2, 3, 3 s after its last end.
 pub fn Road.auto(r: Road, host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) {
     r.all.with_mutex({ mut s =>
@@ -121,6 +127,9 @@ pub fn Road.tried(r: Road, id: u8) -> str {
     })
 }
 
+/// Whether that device is dialled again within seconds, whatever became of the last time: this one was opened a moment ago.
+pub fn Road.soon(r: Road, id: u8) -> bool needs { std.sys.Clock } { let now = ms(); r.all.with_mutex({ mut s => s.auto.soon(id, now) }) }
+
 // ---- the thread's part
 
 /// The TXT record says `auto=1`.
@@ -141,6 +150,8 @@ fn sync(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
         // A new round: another name, and every host is new.
         stop_auto(mut s, now)
         s.auto.next_round = now + if s.o.local { HEAD_START } else { 0 }
+        s.auto.starts = []
+        s.auto.early = now + ROUND
     }
     let shows = false
     for x in s.sessions { if x.waits { shows = true } }
@@ -244,14 +255,40 @@ fn own(mut s: State, name: str) {
     if s.auto.names.len() > 8 { let _ = try s.auto.names.remove(0) }
 }
 
-/// When this device is dialled because somebody waits. `u64.MAX`: it is not.
+/// When this device is dialled before the next round: because somebody waits, or because the round has just begun. `u64.MAX`: it is not.
 fn Auto.hurried(a: Auto, d: Dialled) -> u64 {
-    if d.busy || d.address.is_empty() || !a.hurry && !a.owed.contains(d.id) { return std.u64.MAX }
-    for r in a.rests { if r.id == d.id { return r.until } }
+    if d.busy || d.address.is_empty() { return std.u64.MAX }
+    let start = a.start(d.id)
+    if !a.hurry && !a.owed.contains(d.id) { return start }
+    for r in a.rests { if r.id == d.id { return std.num.min(r.until, start) } }
     0
 }
 
+/// When the beginning of the round has it dialled again. `u64.MAX`: not any more, or it was not dialled yet.
+fn Auto.start(a: Auto, id: u8) -> u64 {
+    for r in a.starts { if r.id == id && r.ends <= START.len() && r.until < a.early { return r.until } }
+    std.u64.MAX
+}
+/// Whether what became of the last dial is no word on the device yet, for the next one comes in seconds.
+/// So it is before its first dial too, and while one is out or its session is ending that is not the last of them.
+fn Auto.soon(a: Auto, id: u8, now: u64) -> bool {
+    if now >= a.early { return false }
+    let mine = a.starts.filter({ r => r.id == id })
+    if mine.is_empty() { return true }
+    if a.dials.any({ d => d.id == id && d.busy }) { mine[0].ends < START.len() } else { a.start(id) != std.u64.MAX }
+}
+
 /// A dial of this device failed, or its session ended.
+fn Auto.failed(mut a: Auto, id: u8, now: u64) {
+    if now < a.early {
+        let known = false
+        for r in mut a.starts { if r.id == id { known = true; r.ends = r.ends + 1; r.until = now + START[std.num.min(r.ends, START.len()) - 1] } }
+        if !known { a.starts.push(Rest { id, ends: 1, until: now + START[0] }) }
+    } else { a.starts.retain { r => r.id != id } }
+    a.rest(id, now)
+}
+
+/// It is not dialled at once again for one who waits.
 fn Auto.rest(mut a: Auto, id: u8, now: u64) {
     // It began before somebody waited: the one that is owed comes at once.
     if a.owed.contains(id) { return }
@@ -385,7 +422,7 @@ fn under_way(mut d: Dialled, mut news: bool) { d.busy = true; d.state = 1; news 
 /// This way did not get through. (To a host: `reach` sees that no way is left.)
 fn nobody(mut s: State, instance: [u8], id: u8, now: u64) {
     if instance.len() > 0 { return }
-    s.auto.rest(id, now)
+    s.auto.failed(id, now)
     for d in mut s.auto.dials { if d.id == id { d.busy = false; d.state = 2; s.news = true } }
 }
 
@@ -406,7 +443,9 @@ fn parted(mut s: State, i: u64, now: u64) {
     // While that one said nothing it may be that the device was dialled anew: then that goes on.
     if x.device == 0 { return }
     for k in s.knocks { if k.instance.len() == 0 && k.id == x.device { return } }
-    s.auto.rest(x.device, now)
+    s.auto.failed(x.device, now)
+    // The caller looks whether it is dialled again soon.
+    s.news = true
     for d in mut s.auto.dials { if d.id == x.device { d.busy = false } }
 }
 

@@ -15,7 +15,9 @@ namespace app.tries
     NoAddress
 }
 /// `key`: its number in the vault; that of a device of somebody who shares with this one is above `OWNERS`.
-pub struct Try { key: u64, pin: Vec<u8>, what: What, at: u64, said: str = "" }
+pub struct Try { key: u64, pin: Vec<u8>, what: What, at: u64, said: str = "", soon: bool = false }
+/// What is said of it: while the next try is a matter of seconds, that it goes on.
+fn Try.shown(x: Try) -> What { if x.soon && x.what != .NoAddress { .Trying } else { x.what } }
 pub const OWNERS: u64 = 1000
 
 pub struct Tries {
@@ -60,12 +62,12 @@ pub fn Tries.waiting(t: Tries, connected: [(str, str)]) -> Vec<Try> {
 
 /// `InboxSheet.said`
 pub fn Try.line(x: Try, w: app.words.Words) -> str {
-    match x.what {
+    match x.shown() {
         .Trying => w.t("Connecting…"), .NoAnswer => w.with("No answer, {0}", [x.said.clone()]), .Refused => w.with("Refused, {0}", [x.said.clone()])
         .Failed => w.with("Failed, {0}", [x.said.clone()]), .Ended => w.with("Disconnected, {0}", [x.said.clone()]), .NoAddress => w.t("No address yet")
     }
 }
-fn is(all: [Try], a: What, b: What) -> bool { all.any({ x => x.what == a || x.what == b }) }
+fn is(all: [Try], a: What, b: What) -> bool { all.any({ x => x.shown() == a || x.shown() == b }) }
 /// `InboxSheet.hint`: what to do about them, the likeliest cause first; "" with nothing to say.
 pub fn hint(all: [Try], connected: bool, w: app.words.Words) -> str {
     if is(all, .NoAnswer, .Ended) { return w.t("Open Vulti on the other device.") }
