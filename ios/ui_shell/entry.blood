@@ -412,7 +412,7 @@ fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: 
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
     std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
         // iOS takes the sockets of an app that sleeps, and nobody says so: the simulator does not (reports/ios/after-sleep.md).
-        if kind == ui.ios.EV_EXTERNAL && a == FOREGROUND { if !k.way.is_empty() { k.way[0].woke() } }
+        if kind == ui.ios.EV_EXTERNAL && (a == FOREGROUND || a == LOOK) { if !k.way.is_empty() { k.way[0].woke() } }
         let (folder, bell) = (k.folder.clone(), k.bell)
         let notices = k.told.share()
         defer std.sync.Shared.release_mutex<Vec<ui_shell.lock_on.Event>>(move notices)
@@ -680,6 +680,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
                     d.front.s.wave.y = 36.0 / std.num.max(36.0, d.front.s.tall)
                 }
             }
+            LOOK => { let _ = app.auto.look(mut d.front.s) }
             FOREGROUND => {
                 d.front.s.refresh_phone_dates()
                 d.front.s.shown_again()
@@ -964,6 +965,8 @@ const FIND_LIST: i32 = 13
 const PHOTO_LEFT: i32 = 14
 const PHOTO_RIGHT: i32 = 15
 const FOREGROUND: i32 = 5
+/// iOS lets the app look for news while it is out of sight: in a build with VB_LOOKS alone.
+const LOOK: i32 = 25
 /// STAND-INS for the photo picker and for Files, for scripts: a picture is chosen, or the file of that name that the app has saved.
 const PICTURE: i32 = 3
 const CHOSEN: i32 = 4
@@ -1023,6 +1026,12 @@ fn left(h: u64) {
         if d.front.background.leave(d.front.s.in_flow()) { d.kept } else { 0 }
     })
     if at != 0 { std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| queue_lock(k.told)) }
+}
+
+/// What a look for news (`LOOK`) came to: -1, it goes on; else `app.auto.look_said`, 0 where none was begun. For main.m's line of the measurement.
+@export("vulti_ios_looked") pub fn phone_looked(h: u64) -> i32 {
+    if h == 0 { return 0 }
+    std.hot.with_box_mut<Phone, i32>(h, |mut d: Phone| -> i32 { if app.auto.looking(d.front.s) { -1 } else { app.auto.look_said(d.front.s).cast_signed() } })
 }
 
 /// Whether something is under way that the background must not end: main.m keeps iOS's time for it, and looks again. With the vault locked too, what was

@@ -12,7 +12,7 @@ struct Far {
     key: str = "", fresh: bool = false,
     vn: str = "", looked: u64 = 0, began: u64 = 0,
     /// SECRET: the addresses of the vault's own devices as they came, and whether the node is still to be told.
-    kin: Vec<str> = [], tell: bool = false,
+    kin: Vec<str> = [], ours: u64 = 0, tell: bool = false,
     tailcat: road.second.Counts = road.second.Counts {}, iroh: road.second.Counts = road.second.Counts {},
 }
 
@@ -76,9 +76,11 @@ fn outward(s: State) -> str {
 }
 
 /// The devices of this vault, by their addresses: all of them each time. Strangers who hold iroh's places keep none of them out.
-pub fn Road.known(r: Road, addresses: [str]) {
+/// `ours`: so many of them, the first, are this vault's own; the others are another person's, who is not looked for without a reason.
+pub fn Road.known(r: Road, addresses: [str], ours: u64) {
     r.all.with_mutex({ mut s =>
-        if !s.far.there || s.far.kin == addresses.to_vec() { return }
+        if !s.far.there || (s.far.kin == addresses.to_vec() && s.far.ours == ours) { return }
+        s.far.ours = ours
         for a in mut s.far.kin { std.text.zeroize(mut a) }
         s.far.kin = []
         for a in addresses { s.far.kin.push(std.text.concat(a, "")) }
@@ -89,12 +91,13 @@ pub fn Road.known(r: Road, addresses: [str]) {
 
 fn tell_kin(s: State) needs { road.second.Second } {
     let vns: Vec<str> = []
-    for a in s.far.kin {
-        let parts = tcaddr.split(a)
+    let ours: u64 = 0
+    for i in 0..s.far.kin.len() {
+        let parts = tcaddr.split(s.far.kin[i])
         if move parts.tailcat is .Some(t) { std.text.zeroize(mut t) }
-        if move parts.iroh is .Some(v) { vns.push(v) }
+        if move parts.iroh is .Some(v) { vns.push(v); if i < s.far.ours { ours += 1 } }
     }
-    road.second.Second.known(s.far.b, s.far.node, vns)
+    road.second.Second.known(s.far.b, s.far.node, vns, ours)
     for v in mut vns { std.text.zeroize(mut v) }
 }
 

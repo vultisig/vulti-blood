@@ -117,12 +117,12 @@ test "desktop and wrapped phone controls retain distinct identities with and wit
         let desktop = s.search_id()
         android(mut s)
         paths(s, ui.Id.root().child("phone"), "top")
-        s.w = 440.0
+        s.w = 540.0
         paths(s, ui.Id.root().child("phone"), "bottom")
         let phone = s.search_id()
         s.view_root = ui.key("phone").child("in").child("root")
         paths(s, ui.Id.root().child("phone").child("in"), "bottom")
-        s.w = 441.0
+        s.w = 541.0
         paths(s, ui.Id.root().child("phone").child("in"), "top")
         assert phone != desktop && phone != s.search_id() && desktop != s.search_id()
     }

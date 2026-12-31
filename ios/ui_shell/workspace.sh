@@ -55,6 +55,8 @@ if [ -n "${UI_TREE:-}" ]; then
         patch -s -d "$to/pkg/ui" -p1 < "$root/blood/ui_app/origin.patch"
     fi
 fi
+# The system's text size grows the app's whole window (the AutoFill and share sheets are iOS's own controls, which follow it by themselves).
+patch -s -d "$to" -p1 < "$here/text-size.patch"
 python3 - "$to/app/package.blood" "$here/package.blood" <<'P'
 import re, sys
 had = open(sys.argv[1]).read(); mine = open(sys.argv[2]).read()

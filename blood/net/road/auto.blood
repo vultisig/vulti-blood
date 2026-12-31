@@ -408,6 +408,7 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
         for i in 0..s.auto.dials.len() {
             if s.auto.dials[i].busy || s.auto.dials[i].address.is_empty() || !round && s.auto.hurried(s.auto.dials[i]) > now { continue }
             let id = s.auto.dials[i].id
+            let waits = s.auto.owed.contains(id)
             s.auto.owed.retain { o => o != id }
             let parts = tcaddr.split(s.auto.dials[i].address)
             let ways: u8 = 0
@@ -418,6 +419,7 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
             let later = now < s.auto.far_from && s.far.on && !s.far.failed && parts.iroh.is_some()
             if later { ways = ways + 1 } else if s.far.node != 0 && parts.iroh is .Some(a) {
                 ways = ways + 1
+                if waits { road.second.Second.waited(s.far.b, s.far.node, a) }
                 s.knocks.push_linear(Knock { pipe: road.pipe.Pipe.over_tailcat(road.way.Way.far(s.net, s.far.b, s.far.node, a, road.second.SYNC, SYNC_DIAL, s.wakes())), instance: [], id, since: now, far: true })
             }
             if move parts.tailcat is .Some(a) { std.text.zeroize(mut a) }

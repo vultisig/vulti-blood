@@ -1,0 +1,168 @@
+--- a/pkg/ui/ios/BloodView.h
++++ b/pkg/ui/ios/BloodView.h
+@@ -21,4 +21,7 @@
+ /// ui.ios.EV_EXTERNAL with the app's own number and bytes.
+ - (void)post:(int32_t)what bytes:(NSData *)bytes;
++/// How many of the view's points one of the app's is: 1, or as much as the system's text size grows a text of 17. All that the app draws grows with it,
++/// for its window is as many points smaller, though never narrower than 195. What the app is told in points of its own, or says in them, is over this.
++@property(nonatomic, readonly) CGFloat pointScale;
+ /// Ends the app's window: blood_ios_close.
+ - (void)close;
+--- a/pkg/ui/ios/BloodView.m
++++ b/pkg/ui/ios/BloodView.m
+@@ -18,4 +18,17 @@
+ static int32_t fixed(CGFloat x) { return (int32_t)lrint(x * 16); }
+ 
++// The app's window in its own points, and how many of the view's one of them is. As wide as the view to the point, or the picture would be stretched;
++// as high or a little higher, and what is over lies under the edge.
++typedef struct { CGFloat scale; CGSize size; } Points;
++static Points points_of(CGSize view, CGFloat text17) {
++    CGFloat grown = text17 / 17;
++    if (!(grown > 0) || !isfinite(grown)) grown = 1;
++    // Enlarged no further than to 195 points; a view that is narrower by itself is left as it is.
++    grown = MIN(grown, MAX(view.width / 195, 1));
++    if (grown == 1) return (Points){ 1, view };
++    CGFloat wide = MAX(round(view.width / grown), 1), scale = view.width / wide;
++    return (Points){ scale, CGSizeMake(wide, ceil(view.height / scale)) };
++}
++
+ // ------------------------------------------------------------------ the keyboard's idea of a text
+ 
+@@ -238,4 +251,5 @@
+     CGSize _size;
+     CGFloat _scale;
++    Points _points;
+     BOOL _dead, _retry;
+     // The finger.
+@@ -269,4 +283,5 @@
+     if (!(self = [super initWithFrame:CGRectZero])) return nil;
+     _state = [state copy];
++    _points.scale = 1;
+     self.multipleTouchEnabled = NO;
+ 
+@@ -308,4 +323,8 @@
+     [nc addObserver:self selector:@selector(come:) name:UIApplicationWillEnterForegroundNotification object:nil];
+     [nc addObserver:self selector:@selector(keyboard:) name:UIKeyboardWillChangeFrameNotification object:nil];
++    [self registerForTraitChanges:@[ UITraitPreferredContentSizeCategory.class ] withHandler:^(BloodView *view, UITraitCollection *was) {
++        (void)was;
++        [view setNeedsLayout];
++    }];
+     return self;
+ }
+@@ -336,4 +355,6 @@
+ }
+ 
++- (CGFloat)pointScale { return _points.scale; }
++
+ - (void)leave:(NSNotification *)notification { (void)notification; self.away = YES; }
+ - (void)come:(NSNotification *)notification { (void)notification; self.away = NO; }
+@@ -362,12 +383,23 @@
+     CGFloat scale = self.traitCollection.displayScale;
+     if (_dead || _away || !self.window || size.width < 1 || size.height < 1 || scale <= 0) return;
+-    if (_handle && _renderer && CGSizeEqualToSize(_size, size) && _scale == scale) { [self edges]; return; }
++    CGFloat text = [UIFont preferredFontForTextStyle:UIFontTextStyleBody compatibleWithTraitCollection:self.traitCollection].pointSize;
++    Points points = points_of(size, text);
++    if (_handle && _renderer && CGSizeEqualToSize(_size, size) && _scale == scale && _points.scale == points.scale) { [self edges]; return; }
++    // With the points it began in.
+     [self letGo];
++    if (_points.scale != points.scale && _scroller.decelerating) [_scroller setContentOffset:_scroller.contentOffset animated:NO];
++    _points = points;
++    CGSize app = points.size;
++    CGFloat pixels = scale * points.scale;
+     if (!_renderer) {
+-        _renderer = ui_metal_create((__bridge void *)self.layer, (uint32_t)size.width, (uint32_t)size.height, (float)scale, false);
++        _renderer = ui_metal_create((__bridge void *)self.layer, (uint32_t)app.width, (uint32_t)app.height, (float)pixels, false);
+         if (!_renderer) { [self fail:@"Metal"]; return; }
+     } else {
+-        ui_metal_resize(_renderer, (uint32_t)size.width, (uint32_t)size.height, (float)scale);
++        ui_metal_resize(_renderer, (uint32_t)app.width, (uint32_t)app.height, (float)pixels);
+     }
++    // The renderer has as many pixels as the screen, for fewer points: they are shown one for one, from the top left.
++    BOOL grown = points.scale != 1;
++    self.layer.contentsGravity = grown ? kCAGravityTopLeft : kCAGravityResize;
++    if (grown) self.layer.contentsScale = scale;
+     if (!_handle) {
+         _handle = blood_ios_open(_state.bytes, _state.length);
+@@ -383,5 +415,5 @@
+     _safe = UIEdgeInsetsMake(-1, -1, -1, -1);
+     [self edges];
+-    [self send:Resize mods:0 a:fixed(size.width) b:fixed(size.height) bytes:NULL length:0];
++    [self send:Resize mods:0 a:fixed(app.width) b:fixed(app.height) bytes:NULL length:0];
+     [self drawNow];
+ }
+@@ -422,5 +454,5 @@
+ // What an event did is seen in this frame and not in the next one: from rest the link takes one more.
+ - (void)drawNow {
+-    if (!_away) [self send:Tick mods:0 a:fixed(_size.width) b:fixed(_size.height) bytes:NULL length:0];
++    if (!_away) [self send:Tick mods:0 a:fixed(_points.size.width) b:fixed(_points.size.height) bytes:NULL length:0];
+ }
+ 
+@@ -434,10 +466,10 @@
+     [self edges];
+     // The drawable was not there: the whole frame once more.
+-    if (_retry) [self send:Resize mods:0 a:fixed(_size.width) b:fixed(_size.height) bytes:NULL length:0];
++    if (_retry) [self send:Resize mods:0 a:fixed(_points.size.width) b:fixed(_points.size.height) bytes:NULL length:0];
+     [self drawNow];
+ }
+ 
+ - (void)wake {
+-    if (_away) [self send:Tick mods:0 a:fixed(_size.width) b:fixed(_size.height) bytes:NULL length:0];
++    if (_away) [self send:Tick mods:0 a:fixed(_points.size.width) b:fixed(_points.size.height) bytes:NULL length:0];
+     else _link.paused = NO;
+ }
+@@ -468,5 +500,6 @@
+     _safe = safe;
+     _covered = covered;
+-    int32_t all[5] = { fixed(safe.left), fixed(safe.top), fixed(safe.right), fixed(safe.bottom), fixed(covered) };
++    CGFloat by = _points.scale;
++    int32_t all[5] = { fixed(safe.left / by), fixed(safe.top / by), fixed(safe.right / by), fixed(safe.bottom / by), fixed(covered / by) };
+     [self send:Edges mods:0 a:0 b:0 bytes:all length:sizeof all];
+     if (!_away) _link.paused = NO;
+@@ -475,5 +508,6 @@
+ // ------------------------------------------------------------------ the finger
+ 
+-- (void)point:(uint32_t)kind at:(CGPoint)p { [self event:kind mods:0 a:fixed(p.x) b:fixed(p.y)]; }
++// `p`: in the view.
++- (void)point:(uint32_t)kind at:(CGPoint)p { [self event:kind mods:0 a:fixed(p.x / _points.scale) b:fixed(p.y / _points.scale)]; }
+ 
+ - (void)hover:(UIHoverGestureRecognizer *)recognizer {
+@@ -540,5 +574,6 @@
+     CGPoint at = scroll.contentOffset;
+     // Sixteenths of both places, so that nothing is lost on the way. EV_SCROLL counts as the content moves.
+-    int32_t a = fixed(_from.x) - fixed(at.x), b = fixed(_from.y) - fixed(at.y);
++    CGFloat by = _points.scale;
++    int32_t a = fixed(_from.x / by) - fixed(at.x / by), b = fixed(_from.y / by) - fixed(at.y / by);
+     _from = at;
+     if (a || b) [self event:Scroll mods:0 a:a b:b];
+@@ -567,5 +602,5 @@
+     [self point:Move at:CGPointMake(_size.width / 2, _size.height / 2)];
+     CGFloat by = _size.height / 3 * (direction == UIAccessibilityScrollDirectionDown ? -1 : 1);
+-    [self event:Scroll mods:0 a:0 b:fixed(by)];
++    [self event:Scroll mods:0 a:0 b:fixed(by / _points.scale)];
+     UIAccessibilityPostNotification(UIAccessibilityPageScrolledNotification, nil);
+     return YES;
+@@ -578,4 +613,10 @@
+ }
+ 
++// A rectangle of the app's, in the view.
++- (CGRect)shown:(CGRect)r {
++    CGFloat by = _points.scale;
++    return CGRectMake(r.origin.x * by, r.origin.y * by, r.size.width * by, r.size.height * by);
++}
++
+ - (void)hear:(const UiA11yNode *)nodes count:(uint64_t)count text:(const uint8_t *)p length:(uint64_t)n {
+     NSArray *had = self.accessibilityElements;
+@@ -587,5 +628,5 @@
+         NSNumber *key = @(node->id);
+         BloodSpoken *e = _spoken[key];
+-        CGRect frame = CGRectMake(node->x, node->y, node->w, node->h);
++        CGRect frame = [self shown:CGRectMake(node->x, node->y, node->w, node->h)];
+         if (!moved && (!e || had[(NSUInteger)i] != e || !CGRectEqualToRect(e.accessibilityFrameInContainerSpace, frame))) moved = YES;
+         if (!e) e = [[BloodSpoken alloc] initWithAccessibilityContainer:self];
+@@ -619,5 +660,5 @@
+ 
+ - (void)caret:(const UiImeCursor *)c {
+-    _caret = CGRectMake(c->x, c->y, c->w, c->h);
++    _caret = [self shown:CGRectMake(c->x, c->y, c->w, c->h)];
+     [self lend:nil selected:NSMakeRange(0, 0)];
+ }
