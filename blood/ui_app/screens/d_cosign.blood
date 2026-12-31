@@ -83,7 +83,7 @@ pub fn heard_cosigners(mut s: app.App, m: app.link.In) -> bool needs { app.devic
     if app.wrist.for_helper(m.t()) { help_cosigner(mut s, m); return true }
     if heard_member(mut s, m) { return true }
     if m.t() != "cosigners" { return false }
-    if app.beside.is_main(s.open.stored) && app.cosigners.heard(m, s.open.unlocked) { s.system.cosign.of = 0; s.system.cosign.say = true }
+    if app.beside.is_main(s.open.stored) && app.cosigners.heard(m, s.open.unlocked) { s.system.watch.drop_removed(); s.system.cosign.of = 0; s.system.cosign.say = true }
     true
 }
 
@@ -101,6 +101,7 @@ fn cosigner_removed(mut s: app.App, id: u8, decoy: bool) needs { app.device.Disk
     s.system.cosign.of = 0
     if decoy { if !s.system.cosign.decoy_removed.contains(id) { s.system.cosign.decoy_removed.push(id) }; return }
     if !app.cosigners.remove(id, s.now) { fail app.stored.unwritten() }
+    s.system.watch.drop_removed()
     s.system.cosign.say = true
 }
 

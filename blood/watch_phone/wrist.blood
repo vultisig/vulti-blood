@@ -189,6 +189,11 @@ pub fn Phone.home(mut p: Phone, mark: str, move known: Vec<Known>, now: u64) nee
     }
     p.connect(now)
 }
+/// That co-signer is one no more: its session ends now, and it is offered none.
+pub fn Phone.removed(mut p: Phone, id: u8, now: u64) {
+    p.known.retain { k => k.id != id }
+    if p.connected() == .Some(id) { p.end_help(now, false) }
+}
 fn Phone.has_number(p: Phone, id: u8, pin: [u8]) -> bool { for k in p.known { if k.id == id && std.bytes.eq(k.pin, pin) { return true } }; false }
 fn Phone.knows(p: Phone, pin: [u8]) -> bool { for k in p.known { if std.bytes.eq(k.pin, pin) { return true } }; false }
 

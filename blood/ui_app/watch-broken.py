@@ -8,6 +8,8 @@ at = Path(sys.argv[1]); only = sys.argv[2:]
 W, C, F, S, D, L, P, H = "screens/d_watch.blood", "screens/d_cosign.blood", "flow.blood", "state.blood", "screens/devices.blood", "screens/list.blood", "screens/split_codes.blood", "screens/way_in.blood"
 # What, where, the expression as it is, the one in its place.
 COPIES = [
+    ("one that is removed here keeps its session", C, "s.system.watch.drop_removed()\n", "if !BROKEN { s.system.watch.drop_removed() }\n", None),
+    ("one that another device removed keeps its session", C, "{ s.system.watch.drop_removed(); ", "{ if !BROKEN { s.system.watch.drop_removed() }; ", None),
     ("a watch that is not paired is offered", W, "!s.system.watch.paired", "false"),
     ("a second watch is offered", W, "if !r.left_out", "if ", None),
     ("one that was left out cannot be added again", W, "!r.left_out", "true"),
