@@ -31,6 +31,7 @@ FILES = {
     "linux/pkg/files/icons/vultiblood-64.png": "Linux: the applications menu, 64",
     "linux/pkg/files/icons/vultiblood-128.png": "Linux: the applications menu, 128",
     "linux/pkg/files/icons/vultiblood-256.png": "Linux: the applications menu, 256",
+    "linux/pkg/files/icons/vultiblood.svg": "Linux: the applications menu, any size",
     "web-demo/host/icon.svg": "wasm: the page's icon",
     "web-demo/host/icon-192.png": "wasm: the page's manifest",
     "web-demo/host/icon-512.png": "wasm: the page's manifest",
