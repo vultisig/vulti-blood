@@ -37,8 +37,10 @@ hand) export MSYS2_ARG_CONV_EXCL='*'; export BROWSER; BROWSER=$(reg query 'HKLM\
     switches() { local q; BLOOD_UI_FRAMES=$(cygpath -m "$t/$1.frames") BLOOD_RT_GUARD=1 "${@:2}" > /dev/null 2>&1 & sleep 12; q=$(cat /proc/$!/winpid); powershell -NoProfile -c "[int]((Get-Process -Id $q).VirtualMemorySize64 / 1GB)" | tr -d '\r'; taskkill /PID "$q" > /dev/null; for _ in $(seq 15); do kill -0 $! 2> /dev/null || break; sleep 1; done; taskkill /F /T /PID "$q" > /dev/null 2>&1; }
     heard() { "$p/begin.exe" own "$(cygpath -w "$L/Programs/Vulti Blood/vulti.exe")"; rm -rf "${L:?}/Vulti Blood"; mkdir -p "$t/sw"; local a b; a=$(switches test "$p/vulti.exe" window "$(cygpath -m "$t/sw")"); b=$(switches release "$L/Programs/Vulti Blood/vulti.exe"); n() { [ -e "$t/$1.frames" ] && wc -c < "$t/$1.frames" || echo none; }
         say "switches: the test build reserves $a GB and writes $(n test) bytes of frames, the release build $b GB and $(n release)"; [ "$(n release)" = none ] && [ "$(n test)" != none ] && [ "$b" -lt "$a" ] || { say "FAIL the release build hears a switch, or the test build does not"; bad=1; }; }
+    # What the app tells a person to give an agent, done, from the installed copy.
+    agent() { node "$(cygpath -w "$here/agent.mjs")" "$(cygpath -w "$p/keys-port.exe")" "$(cygpath -w "$L/Programs/Vulti Blood Screens")" | tee "$t/agent" || bad=1; say "the text for an agent, followed: $(tail -1 "$t/agent")"; }
     hand "Vulti Blood" "$p/release-setup.exe" release heard || bad=1; hand "Vulti Blood" "$p/release-setup.msi" release || bad=1
-    export VULTI_TEST_KEYS=1; hand "Vulti Blood Screens" "$p/setup-0.0.1.exe" "" || bad=1; hand "Vulti Blood Screens" "$p/setup-0.0.1.msi" "" || bad=1
+    export VULTI_TEST_KEYS=1; hand "Vulti Blood Screens" "$p/setup-0.0.1.exe" "" agent || bad=1; hand "Vulti Blood Screens" "$p/setup-0.0.1.msi" "" || bad=1
     powershell -NoProfile -c "Remove-NetFirewallRule -DisplayName vulti-hand-test"; exit $bad ;;
 browsers) bash "$here/browsers.sh" "$p" | tee "$t/said"; r=$?; say "the browsers: $(tail -1 "$t/said")"; exit $r ;;
 fill) bash "$here/fill.sh" "$p" | tee "$t/said"; r=$?; say "a login filled by the app itself: $(tail -1 "$t/said")"; exit $r ;;
