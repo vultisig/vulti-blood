@@ -1642,6 +1642,7 @@ stand in `reports/production/ledger.md` under the letter. On main at 4440 or new
 keychain are not touched, and what would start it or read it is left out and said so. 
 (T) the built app swept by `release/check.py` and `release/switches.py`. (L) pictures of the app by `reports/ui/render.md` 5k and 5l. (P) `blood/ui_app/compare.sh`, nothing else running.
 (M) `checks/net/two` and `large-vault.sh`. (D) `scripts/test-now/mac.sh` from a clean clone in a folder of its own. (F) the Mac's steps of `reports/production/TEST-NOW.md`.
+(S) no crash file: main at 561e2d6cd or newer, `reports/crash/apple-mend.md`, "For the Mac queue", 1 to 3 (never compiled by Apple's compiler: errors whole); the iPhone's part in the simulator, by whichever of you two has it free.
 LAST, for it takes hours (some 590 broken copies are built), overnight: (C, V) the core on an Apple processor, the pin's compiler first on PATH:
 `(cd mac/differential && CARGO_TARGET_DIR=$PWD/../../target/mac-cases cargo build --release --locked)`, then `sh mac/differential/run.sh 1`. Wanted: "as expected" as the last line, the "N of M caught"
 line and every "cases, .. wrong" line. It was written for Linux and nobody has run it on a Mac: where a line fails, its output, not a way round it. Part names after the 1 (`list slice totp`) cut it short.
