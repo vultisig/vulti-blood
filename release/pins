@@ -13,15 +13,6 @@ BLOOD_COMPILER=565f42c7b3009970a736a6168a2c240641a4c5e0
 # vulti/ui-0.0.27: the toolkit, one for every platform. THE PIN (the coordinator, 2026-12-31): 7877893d, the branch closed; its suite 2,483 of
 # 2,484 (the known #embed). Has UI_RELEASE (from 263af0cc). Shared code changed since 83bd1933, so what was built on an earlier head is built again.
 BLOOD_UI=7877893dc797fd17790989e0188a7ae305290cde
-# The std store of that toolkit, built by the pinned compiler in a fresh worktree of the toolkit's commit (`blood build --std-store OUT`), with the
-# three names of release/lib.sh vb_llvm: BLOOD_CC=/usr/bin/clang-18 BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=<LIBLLVM>, BLOOD_TOOLCHAIN_AUTO=0, an empty
-# cache. The SHA-256 of its files' SHA-256 lines in the order of their names:
-#   (cd STORE && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum)
-# 41 files. The same on two machines (the release and the speed-of-work sessions, 2026-12-31) and twice on each, into different folders.
-# What changes it, each seen: none of the three names (a52136e3…: another dev runtime and one std archive); BLOOD_CC as a wrapper program around the
-# same clang-18 (d0585c60…: the C compiler's PATH is an input, so it is /usr/bin/clang-18 itself); the compiler's own tree in place of the toolkit's
-# (77a32e76…). NOT YET SEEN on a machine that also has gcc 14: the dev runtime is a linked library and may take that gcc's start files.
-BLOOD_UI_STD_SHA256=9adef10ba4b6669ee9bddf8c46ff15d88c5575c278973c1b2ec0c299f75affa8
 # upstream's release that builds the compiler (reports/fork/move-0.0.27/compiler.md)
 BLOOD_SEED_URL=https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
 BLOOD_SEED_SHA256=cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a
