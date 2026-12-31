@@ -225,7 +225,7 @@ fn look(mut s: State, ask: Ask, data: [u8], now: u64) -> Option<Answer> needs { 
             }
             if ask is .Write(_) {
                 if !(st is .Connecting | .Open | .PeerFinished) { return no(ended("write", st)) }
-                let k = s.node[0].write(id, data)
+                let k = s.node[0].write(id, data[..std.num.min(data.len(), s.node[0].near(id))])
                 return if k > 0 { .Some(Answer { n: k }) } else { .None }
             }
             match st {

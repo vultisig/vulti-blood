@@ -18,10 +18,15 @@ pub fn frame(raw: bool, b: [u8]) -> Vec<u8> {
     out
 }
 
-/// So many bytes may wait for a connection before whoever has more of a kind that nobody waits for keeps it back (`Road.room`), and at so few it is told. What a
-/// person waits for stands behind no more than this and one frame.
-pub const FULL: u64 = 262144
-pub const LOW: u64 = 131072
+/// So many bytes may wait for a connection before whoever has more of a kind that nobody waits for keeps it back (`Road.room`); at half of it that is told. As much as the
+/// connection takes in `AHEAD` ms, and within these two: what a person waits for stands behind no more than this and one frame, and the line does not run dry.
+pub const FULL: u64 = 65536
+pub const MOST: u64 = 524288
+const AHEAD: u64 = 30
+/// How fast a connection takes what it gets is looked at again after so many ms in which it was given something to write, or so many bytes.
+const LOOK: u64 = 50
+/// Bytes per ms: `n` in `ns`.
+fn room_for(n: u64, ns: u64) -> u64 { std.num.clamp(n * AHEAD / std.num.max(ns / 1_000_000, 1), FULL, MOST) }
 
 pub enum Event {
     /// The way is there.
@@ -34,7 +39,7 @@ pub enum Event {
 /// What ends the waiting: the token while it dials, then the connection.
 /// `said`: why the dial failed, where the library knows more than that time was up.
 /// `queued`: bytes that were given to `send` and that no connection has taken yet.
-struct Stop { token: u64, far: u64, conn: u64, asked: bool, now: bool, said: str, queued: u64 = 0 }
+struct Stop { token: u64, far: u64, conn: u64, asked: bool, now: bool, said: str, queued: u64 = 0, full: u64 = FULL }
 
 pub linear struct Way {
     events: std.sync.Channel<Event>,
@@ -90,6 +95,9 @@ pub fn Way.send(w: Way, move frame: Vec<u8>) -> bool {
     if !good { w.stop.with_mutex({ mut s => s.queued -= n }) }
     good
 }
+/// Whether so much waits for the connection that no more should be given to it of what nobody waits for; `Way.low`: whether there is room again.
+pub fn Way.full(w: Way) -> bool { w.stop.with_mutex({ mut s => s.queued >= s.full }) }
+pub fn Way.low(w: Way) -> bool { w.stop.with_mutex({ mut s => s.queued < s.full / 2 }) }
 /// How much still waits for the connection.
 pub fn Way.queued(w: Way) -> u64 { w.stop.with_mutex({ mut s => s.queued }) }
 
@@ -287,6 +295,7 @@ fn fill(net: libtailcat.Net, far: u64, conn: u64, mut into: [u8]) needs { std.sy
 
 /// Until the queue is closed and empty, or nothing can be written.
 fn write_all(net: libtailcat.Net, far: u64, out: std.sync.Receiver<Vec<u8>>, conn: u64, stop: std.sync.Shared<std.sync.Mutex<Stop>>, wake: Vec<std.sys.Waker>) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
+    let (bytes, spent) = (0u64, 0u64)
     while true {
         let b = out.recv() catch { _ => break }
         let n = b.len()
@@ -295,11 +304,22 @@ fn write_all(net: libtailcat.Net, far: u64, out: std.sync.Receiver<Vec<u8>>, con
         whole.push_u32_be(long)
         whole.push_bytes(b[from..])
         b.zeroize()
+        let from_then = std.sys.Clock.now()
         let good = whole.len() <= 4 + MAX_FRAME && if far != 0 { road.second.Second.write(far, conn, whole) } else { try { net.write(conn, 0, whole)?; true } catch { _ => false } }
         whole.zeroize()
         // There is room again: who waits for that is told, once.
-        let (had, left) = stop.with_mutex({ mut s => { let had = s.queued; s.queued -= std.num.min(n, had); (had, s.queued) } })
-        if had >= LOW && left < LOW { for w in wake { w.wake() } }
+        bytes += n
+        spent += std.sys.Clock.now().saturating_sub(from_then)
+        let look = spent >= LOOK * 1_000_000 || bytes >= MOST
+        let full = if look { room_for(bytes, spent) } else { 0 }
+        if look { bytes = 0; spent = 0 }
+        let told = stop.with_mutex({ mut s => {
+            let had = s.queued >= s.full / 2
+            s.queued -= std.num.min(n, s.queued)
+            if full != 0 { s.full = full }
+            had && s.queued < s.full / 2
+        } })
+        if told { for w in wake { w.wake() } }
         if !good {
             // Of no use for reading either.
             ended(net, far, conn)

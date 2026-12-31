@@ -1,13 +1,16 @@
 // A walk that waits as the window waits (`window_in`), for the times that a person sees. `walk` looks every 1 to 5 ms, so a turn that the window begins only at its next
 // tick is not in its times. With VULTI_WINDOW set the driver (main.blood, `walk`) gives its lines to `Paced.line`.
-//   What wakes a turn: the bell, or the tick of 100 ms while `polls` says so, or at once what `goes_on`. VULTI_TICKS: without the last, as it was. A turn is `work` and a drawing. Not in it: the display's own beat (16 ms at 60 Hz) and the card.
+//   What wakes a turn: the bell, or the tick of 100 ms while `polls` says so, or at once what `goes_on`. VULTI_TICKS: without the last, as it was. And, as there, the tick of a second while a code is on the
+//   screen, and the look whether anybody is there while the vault is open. Not here: the home's own frames, with which a locked window turns oftener than this. A turn is
+//   `work` and a drawing. Not in it: the display's own beat (16 ms at 60 Hz) and the card.
 // Lines, fields by tabs; each is done, and stamped, the moment that what it names is there, not when all is at rest:
 //   at MS | rest SECONDS | press TEXT | type FIELD TEXT | nav TO | open HOST | seen HOST PASSWORD SECONDS | gone HOST SECONDS | count N SECONDS | shown TEXT SECONDS
+//   coded SECONDS       the code that was asked for last at this device's browser door has come
 //   give PATH           a file is dropped on the window        whole NAME BYTES SECONDS   that file is here, opens, and has so many bytes
 // Any other line is the walk's own.
 namespace app
 
-struct Paced { bell: ui_shell.bell.Bell, ticks_alone: bool, due: u64 = 0, turns: u64 = 0, ticks: u64 = 0, at_once: u64 = 0 }
+struct Paced { bell: ui_shell.bell.Bell, ticks_alone: bool, due: u64 = 0, turns: u64 = 0, ticks: u64 = 0, at_once: u64 = 0, second: u64 = 0, idle: u64 = 0 }
 
 fn here_ms() -> u64 needs { std.sys.Clock } { (std.sys.Clock.wall().ns / 1000000).cast_unsigned() }
 fn beat() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1000000 }
@@ -16,7 +19,10 @@ fn beat() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1000000 }
 fn Paced.turn(mut p: Paced, mut w: app.walk.Walk, until: u64) needs { std.os.Libc, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let now = beat()
     if w.s.polls() { if p.due == 0 { p.due = now + 100 } } else { p.due = 0 }
-    let to = if p.due != 0 && p.due < until { p.due } else { until }
+    if w.s.ticks() { if p.second == 0 { p.second = now + 1000 } } else { p.second = 0 }
+    if w.s.open.there() { if p.idle == 0 { p.idle = now + app.autolock.LOOK * 1000 } } else { p.idle = 0 }
+    let to = until
+    for d in [p.due, p.second, p.idle] { if d != 0 && d < to { to = d } }
     let on = !p.ticks_alone && w.s.goes_on() && p.at_once < AT_ONCE
     p.at_once = if on { p.at_once + 1 } else { 0 }
     if to > now && !on {
@@ -27,11 +33,16 @@ fn Paced.turn(mut p: Paced, mut w: app.walk.Walk, until: u64) needs { std.os.Lib
     now = beat()
     let ticked = p.due != 0 && now >= p.due
     if ticked { while p.due <= now { p.due += 100 }; p.ticks += 1 }
+    if p.second != 0 && now >= p.second { while p.second <= now { p.second += 1000 }; ticked = true }
+    if p.idle != 0 && now >= p.idle { p.idle = now + app.autolock.LOOK * 1000; ticked = true }
     if w.s.has_todo() || w.s.heeding || rang || ((ticked || on) && w.s.looks()) {
         p.turns += 1
         work(mut w.s)
         w.forget_drawn()
         w.send(.Now { at: w.s.now })
+        w.draw()
+    } else if w.s.ticks() && app.device.Now.seconds() != w.s.now {
+        w.send(.Now { at: app.device.Now.seconds() })
         w.draw()
     }
 }
@@ -103,6 +114,8 @@ fn Paced.line(mut p: Paced, mut w: app.walk.Walk, raw: str) -> Option<(bool, str
         "count" => { let n = std.num.parse_u64(x) ?? 0; let ok = p.until(mut w, y, |mut w| w.s.open.contents.entries.len() == n); .Some((ok, "${w.s.open.contents.entries.len()} entries")) }
         "shown" => .Some((p.until(mut w, y, |mut w| w.find(x).is_some()), ""))
         "wait" => .Some((p.until(mut w, y, |mut w| { for k in x.split(",") { if k == w.s.screen.kind() { return true } }; false }), w.s.screen.kind()))
+        // The code that was asked for last is here. It is not said.
+        "coded" => { let all = w.s.items.split.wanted.len(); .Some((all > 0 && p.until(mut w, x, |mut w| { let n = w.s.items.split.wanted.len(); n > 0 && w.s.items.split.wanted[n - 1].came.is_some() }), "$all")) }
         "give" => { w.send(.Items { msg: .Dropped { paths: [x] } }); p.did(mut w); .Some((true, "")) }
         "whole" => { let n = std.num.parse_u64(y) ?? 0; let most = beat() + ((std.num.parse_f64(z) ?? 1.0) * 1000.0).to_u64(); let ok = whole_file(w.s, x, n); while !ok && beat() < most { p.turn(mut w, most); ok = whole_file(w.s, x, n) }; .Some((ok, "")) }
         _ => .None

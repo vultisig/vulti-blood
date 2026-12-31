@@ -286,6 +286,15 @@ pub fn Stack.writable(s: Stack, id: Id) -> u64 {
     s.send_buffer - std.num.min(s.conns[i].out.len, s.send_buffer)
 }
 
+/// How much `write` would take now so that no more than `FEW`, or an eighth of what may be under way if that is more, stands here and has never been sent: what is written after
+/// it leaves that much sooner, and the line does not run dry meanwhile.
+pub fn Stack.near(s: Stack, id: Id) -> u64 {
+    let .Some(i) = find(s, id) else { return 0 }
+    let here = s.conns[i].out.len.saturating_sub(past(s.conns[i].nxt, s.conns[i].una))
+    std.num.min(s.writable(id), std.num.max(FEW, s.conns[i].cwnd / 8).saturating_sub(here))
+}
+const FEW: u64 = 32768
+
 /// What was written and the peer has not acknowledged, its FIN not counted.
 pub fn Stack.unsent(s: Stack, id: Id) -> u64 {
     let .Some(i) = find(s, id) else { return 0 }
