@@ -1356,7 +1356,7 @@
   "verification/state/package.blood": "48a5cefcf78d5fd6d399aeae3128c45e46efd274801ef8413eb7aa024a439a34",
   "verification/state/stage.sh": "ca28c870498ec446ec13f8d8538b23a208113bbd6815318181e13f5ccc3ced2d",
   "verification/state/state_tests.blood": "dc8b7878e164ce774dad91432b031a5abbf71f9d108b61dd509dd7bd03df2abc",
-  "verification/sweep.py": "fbc4bd47dc87641b20b6c421c18e20d905a808915b6f632626946b74b4ec0484",
+  "verification/sweep.py": "9fb2177265cb07db88286ba3f46c119f6bff9fe91c0c58c9e4845186fa59e791",
   "verification/sync/package.blood": "6128ffe8a63994e22640c31030900c2896bc994ad82141264cfa6466c4c826d3",
   "verification/sync/pilot_tests.blood": "e614ef830be05a362c2b4711d9a71d5316617aba1a061895b2262238798214df",
   "verification/targets.txt": "5461cb89abaf15ed2ba362e84e5ff421c44bba9b31d3bc9183d1bbe5a66fd6e7",
