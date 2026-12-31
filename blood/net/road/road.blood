@@ -336,7 +336,7 @@ fn anew(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
 
 /// The network is back. What there is stays; the devices that have no session are dialled now, and as at a beginning if that comes to nothing: the next round
 /// may be a minute off.
-fn back_again(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second, nearby.Nearby } {
+fn back_again(mut s: State, now: u64) {
     s.auto.rests = []
     s.auto.starts = []
     s.auto.early = now + ROUND
@@ -344,24 +344,15 @@ fn back_again(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys
     s.auto.back = now + JUST_BACK
     s.auto.lag = if s.far.vn.len() > 2 { (std.enc.hex_nibble(std.bytes.of_str(s.far.vn)[2]) ?? 0).to_u64() * 20 } else { 0 }
     // The other was mostly without a network at the same time, and is back at the same moment: if both dialled, each would end what the other began. So the one
-    // with the lower key does, and the other if nothing has come of that; what it began while there was no network it lets go of.
-    let seconds: Vec<u8> = []
+    // with the lower key does, and the other if nothing has come of that.
     for d in s.auto.dials {
+        if d.busy { continue }
         let parts = tcaddr.split(d.address)
         let first = if parts.iroh is .Some(a) { s.far.vn.is_empty() || std.bytes.of_str(s.far.vn) < std.bytes.of_str(a) } else { true }
         if move parts.tailcat is .Some(t) { std.text.zeroize(mut t) }
         if move parts.iroh is .Some(t) { std.text.zeroize(mut t) }
-        let waits = s.knocks.any({ k => k.instance.len() == 0 && k.id == d.id && !k.pipe.open })
-        if !first && waits { seconds.push(d.id) }
-        if d.busy && !(waits && !first) { continue }
         s.auto.starts.push(Rest { id: d.id, ends: 0, until: now + if first { 0 } else { OTHER_FIRST } })
     }
-    if seconds.is_empty() { return }
-    let knocks = std.mem.replace(mut s.knocks, Vec.new_linear<Knock>())
-    Vec.drain_with(move knocks) { move k =>
-        if k.instance.len() == 0 && seconds.contains(k.id) { let Knock { pipe, .. } = move k; leave(mut s, move pipe, now, true) } else { s.knocks.push_linear(move k) }
-    }
-    for d in mut s.auto.dials { if seconds.contains(d.id) { d.busy = false } }
 }
 
 /// What is to be done with a listening socket that gave no connection.
