@@ -83,6 +83,7 @@ The most of it is for who waits 5 to 30 seconds for a prompt. `screens/sky.blood
 - **It gives way at once:** it is part of the ground, so a page, an alert, Reduce Motion or a press takes it away in the same picture. Come back to within three minutes its stars
   are there, and none of what was going on; later it begins from nothing.
 - **It says nothing of the vault:** the same with no vault, one, two or a decoy; a test compares them, stroke for stroke. A screen reader is told nothing of it.
+- **Where the processor draws the window** (no graphics card) there is no sky: the rings set off and rest (difference 41), and it would stop half way.
 - **It keeps nothing that grows:** some 40 numbers. Every place is worked out anew from the seed and the time.
 
 ### What it costs
@@ -108,7 +109,7 @@ For a phone: from 100 %, screen at half brightness, 30 minutes on the locked hom
 
 ## Checked, part 2
 
-`blood test app --skip-tag slow` on Linux with main merged: 965 of 965. Seven broken copies, one rule each, are noticed. Mac, Windows, Linux: the whole program compiles (IR);
+`blood test app --skip-tag slow` on Linux with main merged: 993 of 993 (with landing 4435). Seven broken copies, one rule each, are noticed. Mac, Windows, Linux: the whole program compiles (IR);
 iPhone, Android: checked. Looked at in the browser's build: phone and laptop, dark and light, with one vault (dark), two (dark, the second one's colour; the state was set by hand) and
 none, some 50 seconds each, and without a vault five and a half minutes.
 
