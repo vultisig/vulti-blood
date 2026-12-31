@@ -1,10 +1,10 @@
 """asks.py VULTI_UI VAULT NEW_FOLDER N GAP MODE [noshare] [MOST]: two devices of a TEST vault (make.py), linked; b locks and asks for a code N times, GAP s apart; a shows and shares it.
 Every connection that either opens stands between the asks, by one clock: a session that is made anew for no reason is seen. The first ask after the lock is not judged.
-Exit 1 when a later one took more than MOST ms (500). By relays of its own: ../iroh/app/pair.sh, as together.py."""
+FIRST=4: seconds from the lock to the first ask. Exit 1 when a later one took more than MOST ms (500). By relays of its own: ../iroh/app/pair.sh, as together.py."""
 import os,pathlib,shutil,subprocess,sys,time,threading
-ui,vault,new,N,G,mode=sys.argv[1],pathlib.Path(sys.argv[2]),pathlib.Path(sys.argv[3]),int(sys.argv[4]),float(sys.argv[5]),sys.argv[6]; new.mkdir(); share='noshare' not in sys.argv
+ui,vault,new,N,G,mode=sys.argv[1],pathlib.Path(sys.argv[2]),pathlib.Path(sys.argv[3]),int(sys.argv[4]),float(sys.argv[5]),sys.argv[6]; new.mkdir(); share="noshare" not in sys.argv; FIRST=float(os.environ.get("FIRST","4"))
 t0=int(time.time()*1000)+2500; at=lambda s:f"at\t{t0+int(s*1000)}"; M="ada@mail.example · 2FA"
-O=["wait\tlocked\t8\ndrop\t/x/picture.png\nwait\temergencyopen\t20\ntype\tVault name\tblood test one\npress\tOpen\nwait\tunlocked\t10"]; A=O+[];B=O+[at(8),"lock","wait\tlocked\t5"]; F=12
+O=["wait\tlocked\t8\ndrop\t/x/picture.png\nwait\temergencyopen\t20\ntype\tVault name\tblood test one\npress\tOpen\nwait\tunlocked\t10"]; A=O+[];B=O+[at(8),"lock","wait\tlocked\t5"]; F=8+FIRST
 for i in range(N): s=F+G*i; B+=[at(s),"state","browser\t/x/query.json","browser\t/x/used.json"]; A+=[at(s-.3),f"expect\t{M}\t5"]+(["press\tShare","sleep\t4","press\tDone"] if share else [])
 A+=[at(F+G*N),"end"];B+=[at(F+G*N),"end"]; out=[]; L=threading.Lock()
 def rd(p,w):
