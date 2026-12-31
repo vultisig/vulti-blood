@@ -99,8 +99,11 @@ def batch(app, kind, seed, count, steps, t, folder):
         except subprocess.TimeoutExpired: r.kill(); said = r.communicate()[0]
         said = said.decode(errors="replace")
         lines = [f"seed\t{at}\t{devices}"] + [l.split("\t", 1)[1] for l in said.splitlines() if re.match(r"\d+\t[A-CW]\t", l)]
-        # By the step it stood at: hiding a key in a picture takes a minute here and is no fault, and another's hang must not lie under it.
-        what = ("HANG at " + re.sub(r"[A-Z][\w ]* picture \d+", "a picture of the gallery", " ".join(lines[-1].split("\t")[1:3]))) if hung[0] else trap_of("\n".join(tail)) if any("trap" in x for x in tail) else trap_of(said)
+        # By the step it stood at, or, where it came to its end after all, by the one that took longest: hiding a key in a picture takes a minute here
+        # and is no fault, and another's hang must not lie under it.
+        slow = sorted(((int(x[2].split()[0]), x[4:]) for x in (l.split("\t") for l in said.splitlines()) if x[0] == "SLOW" and len(x) > 5), reverse=True)
+        step = lines[-1].split("\t")[1:] if r.returncode != 0 or not slow else slow[0][1]
+        what = ("HANG at " + re.sub(r"[A-Z][\w ]* picture \d+", "a picture of the gallery", " ".join(step[:2]))) if hung[0] else trap_of("\n".join(tail)) if any("trap" in x for x in tail) else trap_of(said)
         with t.lock: t.n["steps"] += len(lines) - 1
         found(app, t, folder, what, kind, at, lines); seed = at + 1
 
