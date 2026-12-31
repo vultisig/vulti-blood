@@ -18,6 +18,7 @@ sh "$root/ios/lab/project.sh" "$out/lab"
     DEVELOPMENT_TEAM=$team -allowProvisioningUpdates build) > "$out/xcodebuild.txt" 2>&1 || { grep -E "error|FAILED" "$out/xcodebuild.txt" | head -30 >&2; die "Xcode did not build it: $out/xcodebuild.txt"; }
 app=$out/dd/Build/Products/Release-iphoneos/VultiBlood.app; [ -d "$app" ] || die "no app at $app"
 codesign --verify --deep --strict "$app"
+sh "$root/apple-store/carried.sh" "$app" || die "a bundle in it has no privacy manifest or no notices"
 get() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist"; }
 [ "$(get CFBundleIdentifier)" = org.vulti.blood ] || die "the app has another identifier"
 [ "$(get CFBundleShortVersionString) $(get CFBundleVersion)" = "$VERSION $BUILD" ] || die "the app has another version than release/version"

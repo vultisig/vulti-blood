@@ -36,7 +36,7 @@ if vb_release; then more="$more $w/app/no_switches.c"; fi
 for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" "$here/WatchSeam.m" "$root/mac/ui-shell/no_dumps_apple.c" $more; do
     cc -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra -I"$o" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$f" -o "$o/$(basename "${f%.*}").o"
 done
-rm -rf "$app"; mkdir -p "$app"
+rm -rf "$app"; mkdir -p "$app"; sh "$root/apple-store/put.sh" "$app"      # the privacy manifest and the notices
 swiftflags=
 if [ "$kind" = device ]; then
     xcrun -sdk iphoneos swiftc -target "$target" -parse-as-library -O -c "$root/mac/ui-shell/keys/DeviceKeys.swift" -o "$o/DeviceKeys.o"

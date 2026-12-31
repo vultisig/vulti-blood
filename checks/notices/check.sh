@@ -6,7 +6,8 @@
 #   3. every licence that THIRD-PARTY-NOTICES.md says a part is under has its words there, or a link where the
 #      licence itself allows a link (MPL-2.0);
 #   4. the app's own page, blood/ui_app/core/components.blood, is what THIRD-PARTY-NOTICES.md says;
-#   5. NOTICE sends the reader to THIRD-PARTY-NOTICES.md.
+#   5. NOTICE sends the reader to THIRD-PARTY-NOTICES.md;
+#   6. what makes the Apple bundles and the public web page puts them in (apple-store/carried.sh).
 # It does not know what a build links: that is reports/production/store-rules.md, by reading the build scripts.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(git -C "$here" rev-parse --show-toplevel); cd "$root"
@@ -30,5 +31,6 @@ for words in 'Permission is hereby granted, free of charge' 'Redistribution and 
 done
 python3 "$root/blood/ui_app/components.py" --check > /dev/null || say "the app's components page is stale"
 grep -qF THIRD-PARTY-NOTICES.md NOTICE || say "NOTICE does not send the reader to THIRD-PARTY-NOTICES.md"
+sh "$root/apple-store/carried.sh" --scripts > /dev/null || say "a build of Apple's or the web page leaves the notices or the privacy manifest out"
 echo "notices: files=$n origins=$m texts=$t missing=$bad"
 [ "$bad" -eq 0 ]

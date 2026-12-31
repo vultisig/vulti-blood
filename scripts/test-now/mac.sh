@@ -70,6 +70,7 @@ if [ "$with" = none ] && [ -n "$profile" ]; then
 fi
 [ "$with" != none ] || bundle "$out/build/vulti-ui" "$out/app" --extension "$root/blood/ext/browser"
 app="$out/app/Vulti Blood.app"
+sh "$root/apple-store/carried.sh" "$app" || die "a bundle in it has no privacy manifest or no notices"
 [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = org.vulti.blood ] || die "the bundle has another identifier"
 python3 "$root/scripts/test-now/setup-codes.py" mac "$app" || die "macOS would not offer it under Set Up Codes In"
 # release/capture: what the program was compiled with, and what the bundle says of it.

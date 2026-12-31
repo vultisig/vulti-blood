@@ -52,9 +52,10 @@ cc -dynamiclib -install_name @rpath/VultiFill.framework/VultiFill -I"$lib" "$her
     -Wl,-exported_symbol,_vulti_\* -Wl,-exported_symbol,_Vulti\* -Wl,-exported_symbol,_OBJC_CLASS_\$_VultiPanel -Wl,-exported_symbol,_OBJC_METACLASS_\$_VultiPanel \
     -framework UIKit -framework Foundation -framework Security -framework LocalAuthentication -weak_framework AuthenticationServices -framework CoreFoundation -framework CryptoKit "$w/libvulti_keys.a" -L"$(xcrun -sdk $sdk --show-sdk-path)/usr/lib/swift" -Wl,-rpath,/usr/lib/swift -o "$f/VultiFill"
 { common VultiFill "$id.fill" FMWK; echo "</dict></plist>"; } > "$f/Info.plist"
+sh "$vb_root/apple-store/put.sh" "$f"      # the privacy manifest and the notices, here and in each extension
 
 appex() { # program, class, last part of its id, folder in $VULTI/apple, reason for Face ID, extension point, attributes, more entitlements, more frameworks
-    x=$out/PlugIns/$1.appex; mkdir "$x"
+    x=$out/PlugIns/$1.appex; mkdir "$x"; sh "$vb_root/apple-store/put.sh" "$x"
     { common "$1" "$id.$3" 'XPC!'
       echo "<key>CFBundleDisplayName</key><string>Vulti Blood</string><key>CFBundleDevelopmentRegion</key><string>en</string>"
       echo "<key>CFBundleLocalizations</key><array>$(for l in en de es fr it ja ko nl pl pt-BR zh-Hans; do printf '<string>%s</string>' $l; done)</array>"
