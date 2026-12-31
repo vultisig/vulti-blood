@@ -71,7 +71,14 @@ pub fn World.choose(mut w: World) -> str {
         if w.lot.once(25) { return "$me\t${w.one_of(["away", "near", "near"])}" }
         if w.harsh && w.lot.once(18) { return "W\till\t${w.one_of(["drop", "double", "swap", "break", "vanish"])}\t${w.lot.below(12)}" }
     }
-    if !w.devs[i].up { return "$me\tstart" }
+    if !w.devs[i].up {
+        // It starts while a file cannot be read, and again once it can.
+        if w.blind && w.lot.once(3) {
+            for x in ["start", "disk\tgood", "kill", "start"] { w.stock.push("$me\t$x") }
+            return if w.lot.once(4) { "$me\tdisk\tblind\t" } else { "$me\tdisk\tblink\t${w.lot.below(3)}\t${if w.lot.once(2) { "main/" } else { w.devs[i].a_file(w.lot.next()) }}" }
+        }
+        return "$me\tstart"
+    }
     if w.lot.once(50) { return "$me\t${w.one_of(["kill", "quit", "shut"])}" }
     if w.devs[i].holds() { if w.lot.once(4) { return "$me\tfree" } } else if w.lot.once(30) { return "$me\thold" }
     if w.harsh {
@@ -79,6 +86,14 @@ pub fn World.choose(mut w: World) -> str {
         // One write was refused, and nobody was told perhaps: a program that ends now shows what is missing.
         if refused != w.devs[i].refusals { w.devs[i].refusals = refused; if mode == GOOD && w.lot.once(2) { return "$me\tkill" } }
         if mode == ONCE && w.devs[i].w.s.screen == .Unlocked && w.devs[i].w.s.sheet == .None && w.lot.once(2) { return if w.lot.once(2) { "$me\tedit\t${w.lot.below(20)}\t${w.secret()}" } else { w.add_line(me) } }
+        // Delete vault, in the decoy and once in a while.
+        if w.blind && w.single() && w.devs[i].w.s.open.there() && w.devs[i].w.s.open.stored.decoy && w.devs[i].w.s.sheet == .None && w.devs[i].w.s.screen == .Unlocked && w.lot.once(12) {
+            w.stock.push("$me\ttype\t0\tDELETE")
+            w.stock.push(match w.lot.below(4) { 0 => "$me\tdisk\tgood", 1 => "$me\tdisk\tblind\tlist slots", 2 => "$me\tdisk\tblind\t", _ => "$me\tdisk\tblink\t${w.lot.below(4)}\tlist slots" })
+            w.stock.push("$me\tpress\tDelete vault\t0")
+            w.stock.push("$me\tdisk\tgood")
+            return "$me\tpage\tdelete"
+        }
         // Reads that fail, where the vault is looked for above all.
         if w.blind && mode == GOOD {
             if !w.devs[i].w.s.open.there() && w.devs[i].w.s.screen == .Locked && w.devs[i].w.s.sheet == .None && w.lot.once(3) {
@@ -86,7 +101,7 @@ pub fn World.choose(mut w: World) -> str {
                 w.stock.push("$me\tdisk\tgood")
                 return if w.lot.once(6) { "$me\tdisk\tblind\tslots/" } else { "$me\tdisk\tblink\t${w.lot.below(12)}\tslots/" }
             }
-            if w.lot.once(25) { let of = w.one_of(["", "slots/", "slots/", "main/"]); return if w.lot.once(6) { "$me\tdisk\tblind\t$of" } else { "$me\tdisk\tblink\t${w.lot.below(40)}\t$of" } }
+            if w.lot.once(25) { let of = if w.lot.once(2) { w.devs[i].a_file(w.lot.next()) } else { w.one_of(["", "slots/", "slots/", "main/", "list slots", "list "]) }; return if w.lot.once(6) { "$me\tdisk\tblind\t$of" } else { "$me\tdisk\tblink\t${w.lot.below(if of.is_empty() { 40 } else { 6 })}\t$of" } }
         }
         if mode == DEAD { if w.lot.once(3) { return "$me\tkill" } }
         else if mode != GOOD { if w.lot.once(5) { return "$me\tdisk\tgood" } }
