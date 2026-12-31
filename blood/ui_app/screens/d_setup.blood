@@ -8,7 +8,11 @@ namespace app.system
 const SETUPS: [Setup; 4] = [Setup.Claude, Setup.Codex, Setup.Other, Setup.Remote]
 
 /// What the page keeps. `helper`: where this copy of the app has its vulti-mcp, the one the app accepts.
-pub struct AgentSetup { which: Setup = .Claude, helper: str = "" }
+/// `passing`: this copy lies where it is gone when the app ends, so no agent can keep its helper's path.
+pub struct AgentSetup { which: Setup = .Claude, helper: str = "", passing: bool = false }
+
+/// Of the AppImage alone, which is there for tests: so in English everywhere.
+const PASSING: str = "An agent needs the installed app (.deb or .rpm). This is an AppImage: its files are gone when it ends."
 
 const COPIED: str = "agent/prompt"
 
@@ -60,12 +64,16 @@ pub fn helper_of(inside: str) -> str {
     if above.ends_with("/share") { "${above[0..above.len() - 6]}/bin/vulti-mcp" } else { "vulti-mcp" }
 }
 
+/// Whether `inside` is in an AppImage: its runtime mounts it, or unpacks it where there is no FUSE, for as long as the app runs.
+pub fn passes(inside: str) -> bool { inside.contains("/.mount_") || inside.contains("/appimage_extracted_") }
+
 /// Once, when the page is on: the bundle this app runs from.
 fn setup_turn(mut s: app.App) needs { app.host.Host } {
     if !s.system.setup.helper.is_empty() || !s.path.contains(.Health) { return }
     let t = app.host.Host.now(.Tongue).text()
     let inside = t[0..t.find("\n") ?? t.len()]
     s.system.setup.helper = helper_of(inside)
+    s.system.setup.passing = passes(inside)
     s.version += 1
 }
 
@@ -76,7 +84,7 @@ fn choose_setup(mut s: app.App, k: Setup) {
     if s.copied == COPIED { s.copied = "" }
 }
 fn copy_prompt(mut s: app.App, mut c: ui.Cmds<app.Msg>) {
-    if s.system.setup.helper.is_empty() { return }
+    if s.system.setup.helper.is_empty() || (s.system.setup.passing && s.system.setup.which != .Remote) { return }
     s.todo.push(.CopyPlain { text: s.system.setup.which.prompt(s.system.setup.helper) })
     s.copied = COPIED
     s.copies += 1
@@ -108,6 +116,7 @@ pub fn draw_setup(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             }
         }
         app.row_rule(mut v, "r1", c)
+        if s.system.setup.passing && !far { app.look.hint(mut v, "passing", PASSING, c); return }
         step(mut v, "one", "1", s.t(if far { "Copy this to the bot (Grok bot, Muse, Dot, or any bot on its own server). It installs Vulti's agent from the latest release, joins, then changes them." } else { "Copy this to your agent. It installs Vulti's MCP server, then changes them." }), c)
         app.row_rule(mut v, "r2", c)
         v.col("prompt", ui.Box { gap: 8.0, align: .End, pad: ui.Insets.xy(0.0, 10.0) }) { mut v =>
