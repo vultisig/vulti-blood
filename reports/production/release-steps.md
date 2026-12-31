@@ -92,7 +92,21 @@ your own (`keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg EC 
    credential-provider services; content rating as the released app's.
 4. `https://vulti.org/c` links: add the new app's certificate to the site's `assetlinks.json`, or they open the
    released app only.
-   Wear: no source of a Wear app is here; nothing to upload yet.
+
+## WO. Wear OS (Play: the bundle, in the phone app's listing; and the APK for a test on a watch)
+
+Have: the Android listing of A with its key. The watch app has **the phone app's application id and its key**: only so do the two share a
+listing. Its version code is made from the same `release/version`, plus 1,000,000,000.
+
+1. `sh release/build.sh wear OUT` → `watch-unsigned.aab`, `watch-unsigned.apk`, `watch-mapping.txt`, `SHA256SUMS`, `BUILT-WITH`; on a new
+   machine `checks/ci/tools.sh` first, then `. /opt/vt-gate/env.sh`. It is the released app's Kotlin (26.9) over the Blood core, arm64-v8a
+   only. What has been run and what has not: `watch-wear.md`; **no real watch has run it that we know of.**
+2. Sign: `jarsigner -keystore upload.jks OUT/watch-unsigned.aab upload`; for a watch in the hand
+   `apksigner sign --ks upload.jks --ks-key-alias upload --out watch.apk OUT/watch-unsigned.apk`, then `adb install -r watch.apk`.
+3. First on a watch of your own: the steps in `TEST-NOW.md`, "Wear OS".
+4. Play Console: under "Advanced settings", "Form factors", add Wear OS and accept its review; then the `.aab` in the **Wear OS** track, an internal
+   test first. Forms: as A's; permissions "Nearby devices" (connect, scan; scan never for location). Keep `watch-mapping.txt`: it reads R8's stack traces.
+5. A 32-bit watch (armeabi-v7a, which the released app serves) is offered nothing until a pinned compiler builds for it.
 
 ## M. Mac (download, as the released app: Developer ID, notarized .dmg)
 
@@ -125,7 +139,7 @@ registered: the app id (AutoFill Credential Provider, App Groups, Keychain Shari
 
 ## Not prepared by anyone yet
 
-Linux arm64; a Windows MSI (the released app has MSI and EXE); Android x86-64; Wear; the watch's arm64_32 slice;
+Linux arm64; a Windows MSI (the released app has MSI and EXE); Android x86-64; Wear OS for 32-bit watches; the watch's arm64_32 slice;
 the Safari extension outside the lab's probe; the privacy manifest and usage texts in the Apple builds, and
 `THIRD-PARTY-NOTICES.md` with `NOTICE` in every package (both are files on `vulti-wip/review-store`, not on main:
 the release builds carry them once it lands, and `checks/notices/check.sh` joins the release check then).

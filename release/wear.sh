@@ -1,13 +1,16 @@
 #!/bin/sh
 # release/wear.sh OUT      the Wear OS app, unsigned, as .apk and .aab: wear/release.sh (the Wear session's) fed from release/version, release/pins and the
-# environment. Called by release/build.sh wear. Needs the pinned blood with BLOOD_SRC and BLOOD_STD_STORE, ANDROID_HOME, ANDROID_NDK_HOME, Java 17.
+# environment. Called by release/build.sh wear. Needs the pinned blood with BLOOD_SRC and BLOOD_STD_STORE (checks/ci/tools.sh), git, python3, unzip, JDK 17.
 # arm64-v8a alone until there is a 32-bit Blood target.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/..; . "$here/lib.sh"; . "$here/tools.sh"
 mkdir -p "${1:?the folder for the packages}"; out=$(cd "$1" && pwd); w=$out/work; rm -rf "$w"; mkdir -p "$w"
-# The C compiler, the linker and the strip for Android are the NDK's own, by their bytes, and no others (release/pins), as in release/android.sh.
+# The SDK's platform and build tools and the NDK are release/pins', fetched and checked by release/tools.sh; the environment's are not used, as in release/android.sh.
+case $(javac -version 2>&1 | tail -n 1) in "javac $VB_PIN_JDK."*) ;; *) vb_die "javac is not JDK $VB_PIN_JDK (release/pins): $(javac -version 2>&1 | tail -n 1)" ;; esac
+vb_android
+# The C compiler, the linker and the strip for Android are the NDK's own, by their bytes, and no others (release/pins).
 unset BLOOD_CC
-N=${ANDROID_NDK_HOME:?the NDK of release/pins}; B=$N/toolchains/llvm/prebuilt/linux-x86_64/bin
+N=$ANDROID_NDK_HOME; B=$N/toolchains/llvm/prebuilt/linux-x86_64/bin
 grep -q "^Pkg.Revision = ${VB_PIN_ANDROID_NDK_VERSION:?release/pins names no NDK}\$" "$N/source.properties" || vb_die "$N is not NDK $VB_PIN_ANDROID_NDK_VERSION (release/pins)"
 held() {    # ROLE PIN PATH SHA256 NAME...: the NDK's NAMEs all lead to the pinned file, which has the pinned bytes
     vb_held "$N/$3" "$4" "$2"; role=$1 file=$N/$3 pin=$2; shift 4

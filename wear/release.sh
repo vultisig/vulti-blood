@@ -43,7 +43,8 @@ for c in $cores; do
     if [ -s "$core/built-with" ]; then sed "s/^/core $abi: /" "$core/built-with" >> "$w/built-with"; else echo "release: NOT FOR PEOPLE: $core/built-with is missing: what built the core is not known" >&2; people=no; fi
     case $abi in arm64-v8a|armeabi-v7a) ;; *) no "$abi: arm64-v8a or armeabi-v7a" ;; esac
     APP=$app "$here/lib.sh" "$pin" "$core" "$w/lib/$abi/libvulti_ffi.so" "$abi" "$here/calls.txt" > "$w/lib-$abi.log" 2>&1 || { tail -5 "$w/lib-$abi.log"; no "the library for $abi"; }
-    mkdir -p "$w/app/bindings/android/jniLibs/$abi"; cp "$w/lib/$abi/libvulti_ffi.so" "$w/app/bindings/android/jniLibs/$abi/"; abis="$abis $abi"
+    # Stripped here, by the pinned NDK: Gradle strips only where it finds an NDK in the SDK's own folder, and packs the library as it is where not.
+    mkdir -p "$w/app/bindings/android/jniLibs/$abi"; cp "$w/lib/$abi/libvulti_ffi.so.build/stripped.so" "$w/app/bindings/android/jniLibs/$abi/libvulti_ffi.so"; abis="$abis $abi"
 done
 # Every library and plugin that Gradle takes, by SHA-256: one that is not in the list, or is another, stops the build.
 cp "$here/verification-metadata.xml" "$w/app/android/gradle/"
