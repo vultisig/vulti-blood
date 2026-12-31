@@ -6,7 +6,8 @@ A raster file (png, ico, icns): the average colour over its opaque pixels must b
 A vector file (svg, an Android vector or adaptive icon, AppIcon.icon's json): every fill colour must be of the red set
 below. With no FILE: every file of FILES below, which is the list of what a build shows (checks/brand.sh says where each goes),
 and any image under the tree whose name says icon, logo, launcher, favicon, tray or shield and which is not in that list is
-a fault too: a new icon has to be put on the list, red, or it stops the gate. No library is needed: PNG, ICO and ICNS are read here.
+a fault too: a new icon has to be put on the list, red, or it stops the gate. The colour the app draws its own shield with (the locked
+home, the medallions, the primary buttons) is held too: `primary` in blood/ui_app/screens/look.blood, dark and light. No library is needed: PNG, ICO and ICNS are read here.
 Exit 1 with a line per fault."""
 import json, re, struct, sys, zlib
 from pathlib import Path
@@ -139,6 +140,17 @@ def look(path, rel):
         return [f"{rel}: cannot be read: {e}"]
 
 
+INK = "blood/ui_app/screens/look.blood"
+
+
+def ink():
+    """The app's own red: `primary` of fn ink in screens/look.blood, dark and light. The shield on the locked home, the medallions and the primary
+    buttons take it. (A second vault on a device has a colour the person picks, screens/orbit_art.blood vault_colour: not looked at here.)"""
+    found = re.findall(r"\bprimary: rgb\(0x([0-9A-Fa-f]{6})\)", (root / INK).read_text())
+    if len(found) != 2: return [f"{INK}: {len(found)} lines say `primary: rgb(0x…)`, not the two of fn ink (dark and light)"]
+    return [f"{INK}: primary 0x{h} is not red" for h in found if not red(*(int(h[i:i + 2], 16) for i in (0, 2, 4)))]
+
+
 def main(a):
     if a[:1] == ["--list"]:
         for f, what in FILES.items(): print(f"{f}\t{what}")
@@ -150,6 +162,7 @@ def main(a):
         for f in FILES:
             if not (root / f).is_file(): faults.append(f"{f}: on the list and not there")
             else: faults += look(root / f, f)
+        faults += ink()
         import subprocess
         tracked = subprocess.run(["git", "-C", str(root), "ls-files"], capture_output=True, text=True).stdout.split("\n")
         for f in tracked:
