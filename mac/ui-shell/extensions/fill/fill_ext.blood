@@ -292,7 +292,7 @@ pub fn vulti_fill_language(preferred: [u8], mut out: [u8]) -> i64 {
 pub fn vulti_fill_tint(folder: [u8]) -> i64 {
     let name = provide { SYSTEM } { let h = app.places.select_home("", text(folder)) ?? { return GONE }; if Mac.public().is_empty() { return GONE }; h.colour_name() }
     let colours: Vec<(str, i64, i64)> = [("gold", 0x7D581D, 0xE9C088), ("teal", 0x206967, 0x69D8D4), ("blue", 0x2A5FA5, 0xADC9EE), ("violet", 0x753EC9, 0xD2BEF0)
-        ("magenta", 0xA13183, 0xECB7DE), ("red", 0xA93830, 0xEEBAB7), ("green", 0x246C33, 0x80DA92), ("grey", 0x5C5F66, 0xC5C7CB)]
+        ("magenta", 0xA13183, 0xECB7DE), ("red", 0xB3122A, 0xFF4A55), ("green", 0x246C33, 0x80DA92), ("grey", 0x5C5F66, 0xC5C7CB)]
     for (n, light, dark) in colours {
         if n == name { let both: i64 = light * 0x1000000 + dark; return if n == "gold" { both } else { both + 0x1000000000000 } }
     }
