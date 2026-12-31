@@ -6,7 +6,7 @@ layer NoPhone: Java {
     fn ask(_what: i32, _a: [u8], _b: [u8]) -> i64 { -1 }
     fn take(mut _out: [u8]) { }
     fn boot() -> u64 { 0 }
-    fn ends() -> Vec<u8> { [] }
+    fn ends(mut _out: [u8]) -> u64 { 0 }
 }
 
 test "Android's disk: a file that is there, one that is not, and one taken away are told apart, as a save of the vault needs" {
