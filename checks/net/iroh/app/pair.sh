@@ -2,7 +2,7 @@
 # pair.sh IROH_RELAY COMMAND ...: runs the command, a program of ours or the released app, where iroh's four public relays are four real iroh-relays on
 # this machine (not one with four names: a relay gives a device's packets to its newest connection alone): in a network of loopback alone, with their names in /etc/hosts and a root of this run's own among the system's. So the app is the
 # one that people get, with nothing in it for a test. Needs root. Two devices of ours, by iroh alone:
-# With DELAY=MS they are MS milliseconds away, each way (slow.py).
+# With DELAY=MS, 0 too, they are MS milliseconds away, each way (slow.py), and the file $CUT ends all connections to them for the seconds that are written into it.
 #   VULTI_NET=i pair.sh IROH_RELAY blood/ui_app/pair.sh VULTI_UI FOLDER_OF_WALK NEW_FOLDER
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); relay=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
@@ -25,6 +25,6 @@ for n in $names; do
     printf 'enable_relay = true\nhttp_bind_addr = "127.0.0.%s:80"\nenable_metrics = false\nenable_quic_addr_discovery = false\nrelay_urls = ["https://%s./"]\n[tls]\nhttps_bind_addr = "%s.%s:443"\nhostname = "relay"\ncert_mode = "Manual"\nmanual_cert_path = "%s"\nmanual_key_path = "%s"\nprod_tls = false\n' $i "$n" $behind $i "$t/cert.pem" "$t/key.pem" > "$t/relay$i.toml"
     "$relay" --config-path "$t/relay$i.toml" > "${RELAY_LOG:-/dev/null}" 2>&1 & rs="$rs $!"
 done
-if [ -n "${DELAY:-}" ]; then python3 -I "$here/slow.py" "$DELAY" 127.0.0.1:443=127.1.0.1:443 127.0.0.2:443=127.1.0.2:443 127.0.0.3:443=127.1.0.3:443 127.0.0.4:443=127.1.0.4:443 & rs="$rs $!"; sleep 0.5; fi
+if [ -n "${DELAY:-}" ]; then export CUT="$t/cut"; python3 -I "$here/slow.py" "$DELAY" 127.0.0.1:443=127.1.0.1:443 127.0.0.2:443=127.1.0.2:443 127.0.0.3:443=127.1.0.3:443 127.0.0.4:443=127.1.0.4:443 & rs="$rs $!"; sleep 0.5; fi
 sleep 0.5; for r in $rs; do kill -0 $r || { echo "a relay did not start"; exit 1; }; done
 "$@"

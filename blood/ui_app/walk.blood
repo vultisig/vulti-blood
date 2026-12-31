@@ -410,6 +410,14 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
             w.s.sharing.auto.held = .Some(std.bytes.of_str(t))
             (true, "${t.len()} bytes")
         }
+        // forget: this device's sessions of automatic sync are gone without a "bye", as of a phone whose system took them. With the relays away meanwhile the others do
+        // not hear of it.
+        "forget" => {
+            let n = w.s.sharing.auto.runs.len()
+            w.s.sharing.auto.runs = []
+            app.link.Link.keep([])
+            (n > 0, "$n sessions")
+        }
         // benchlogins COUNT: the made-up logins of the Swift app's own run (reports/handoff/mac/baseline-time/BaselineDriver.swift), one save.
         "benchlogins" => {
             let all: Vec<vault.entry.Entry> = []
