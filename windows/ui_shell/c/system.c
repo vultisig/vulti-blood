@@ -6,6 +6,7 @@
 #define COBJMACROS
 #define SECURITY_WIN32
 #include <windows.h>
+#include <dwmapi.h>
 #include <objbase.h>
 #include <security.h>
 #include <shellapi.h>
@@ -365,6 +366,19 @@ static HWND main_window(bool here) {
         if (here ? pid == GetCurrentProcessId() : same_program(pid)) return w;
     }
     return NULL;
+}
+// 1: nobody can see this program's main window. It is minimised, on another virtual desktop, or Windows shows its lock or asks for rights in front of all.
+// Before it is there, and where Windows does not say, it counts as seen.
+int32_t vw_hidden(void) {
+    static HWND w;
+    if (!w || !IsWindow(w)) w = main_window(true);
+    if (!w) return 0;
+    DWORD cloaked = 0;
+    if (IsIconic(w) || (SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked)) return 1;
+    HDESK d = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+    if (!d) return 1;
+    CloseDesktop(d);
+    return 0;
 }
 uint64_t vw_main_window(void) { return (uint64_t)(uintptr_t)main_window(false); }
 

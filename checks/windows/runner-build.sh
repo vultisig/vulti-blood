@@ -52,7 +52,7 @@ mkdir "$t/smoke"; for f in linux/wayland_stubs win/d3d12_win win/text_win win/sh
     (cd "$ui" && c -std=c23 -DWIN32_LEAN_AND_MEAN -DNOMINMAX -DUNICODE -D_UNICODE -DCOBJMACROS -I. -Iwin -Imac -c -o "$t/smoke/$(basename $f).o" $f.c); done
 link "$t"/smoke/*.o -o "$out/smoke.exe" -ld3d12 -ldxgi -ldwrite -ldcomp -ldwmapi -limm32 -ldxguid -lgdi32 -luiautomationcore
 cp "$root/windows/ui_shell/c/system.c" "$t/"
-c -I"$t" -c "$here/reminder.c" -o "$t/r.o"; link "$t/r.o" -o "$out/reminder.exe"
+c -I"$t" -c "$here/reminder.c" -o "$t/r.o"; link "$t/r.o" -o "$out/reminder.exe" -ldwmapi
 c -c "$here/fault.c" -o "$t/f.o"; link "$t/f.o" -o "$out/fault-control.exe"; c -DWITH -c "$here/fault.c" -o "$t/f.o"; link "$t/f.o" -o "$out/fault.exe"
 c -c "$here/begin.c" -o "$t/b.o"; link "$t/b.o" -o "$out/begin.exe" -lgdi32
 c -c "$here/hold.c" -o "$t/ho.o"; link "$t/ho.o" -o "$out/hold.exe"

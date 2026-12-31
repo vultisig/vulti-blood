@@ -19,6 +19,7 @@ Report, and how to run each: `reports/net/libtailcat.md`. On a Mac: `reports/net
 | `proxied.py` | the way out is a proxy, all four pairings; how often a relay that lets nobody in is tried: `live.sh ... proxied [CASE ...]`; the rules alone: `../proxy/run.sh` |
 | `changed.py` | the system says that the network has changed: how soon the library goes to the relay anew: `live.sh ... changed`, with the road by `VN_ROAD` |
 | `ends/ends.sh`, `ends/mac.sh` | the addresses told to the other device, against Go's own `LocalAddresses` on made-up systems, by each way we learn them; `mac.sh` on a Mac: the two ways there against each other |
+| `last.py`, `stalled.py`, `stall.py` | last words of a client that ends itself at once; the same after a stall; a forwarder that can stand still, for tests elsewhere |
 | `six.py`, `six.c` | direct by IPv6, Blood to Blood, over a stand-in for the kernel's: `live.sh ... six [CASE ...]` |
 | `freed.py`, `freed.c` | keys and address in memory that is freed, by the C interface: `live.sh ... with python3 .../freed.py HEADERS LIB.a real.json`; for the road `../road/freed.py` (`reports/net/wipes.md`) |
 | `builtin.py` | the relay map built in, and that a newer one wins: `live.sh ... builtin`; whether it is still of today: `../relaymap/list.py` |

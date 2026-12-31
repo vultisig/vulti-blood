@@ -1,6 +1,6 @@
 # The relay's speed
 
-What the owner saw on 2026-12-31: an ask by the relay came to the phone only after a long wait. All figures here: Linux, one machine, our own copy of the
+What the owner saw on 2026-12-31: an ask by the relay came to the phone only after a long wait. All figures here: Linux, one machine, Blood 0.0.23 (the pinned 0.0.27: see "On the pinned 0.0.27"), our own copy of the
 relay behind a forwarder that holds each byte back (`checks/net/libtailcat/dialtime.py`), test keys. No run went over a public relay.
 
 ## 2. The dial of a kept address
@@ -107,8 +107,23 @@ So neither a delayed acknowledgement nor Nagle's rule is seen here. Large ones, 
 | Go to Blood | 2.1 | 3.8 to 4.3 | 6.0 to 8.4 | 26 to 35 |
 | Go to Go | 2.1 to 2.3 | 5.5 to 5.7 | 9.3 to 10.9 | 85 to 92 |
 
-What Go sends is slow, whoever takes it: from a device with the released app nothing here can change that. **Not explained:** after 16 MB from a Go client to a Blood server
-ten small writes by that client took 445 ms at 100 ms, not 203, twice of twice; between two of Go's, 203. It is a round trip and about 40 ms more, on that connection alone.
+What Go sends is slow, whoever takes it: from a device with the released app nothing here can change that. 
+
+**An acknowledgement no longer waits.** Ours went out with the second full segment, or 40 ms later; gVisor's after each batch it reads (`connect.go`, "Send an ACK for all processed packets if
+needed"). After a loss or a stall Go's window is one or a few segments, and what is behind them waits for our word. That made ten small writes take 445 ms and not 203, four times, after
+16 MB. Worse, a client that ends itself within those 40 ms never sends the rest, and the server waits for ever. `live.sh ... stalled COUNT WAIT_MS` makes it happen: the relay stands still
+for a second, then five short words, the end of the connection, and WAIT_MS later the end of the client.
+
+| Go's client, the end 20 ms later | all five came |
+|---|---|
+| to Go's server | 200 of 200 |
+| to ours, before | 31 of 40, 69 of 80 |
+| to ours, now | 160 of 160 |
+
+With 5 ms the client itself is too quick for both: 70 of 80 with Go's server, 68 of 80 with ours. The first 100 KB from Go to a Blood client take 3 or 4 round trips by chance, as between two
+of Go's; 4 may come more often than before (medians of 12 at 40 ms: 290 ms, before 248; Go to Go 329).
+
+**A connection reset before it was accepted** is handed out with what it brought, as gVisor's; ours was thrown away with it. By a test on the stack alone; no run between two devices showed it.
 
 ## 1. A server that has just begun
 
@@ -121,9 +136,45 @@ map, the roots of the system) is not in it.
 | 100 ms | 4610, 812 ms | 813, 813 ms |
 | 200 ms | 6211, 1614 ms | 1614, 1613 ms |
 
+## The released iroh
+
+`checks/net/iroh/app/released_time.py`: the released app's own `crates/vulti-net` (iroh 1.7.0), built offline from its lock file, its relay taken from the environment; by relay alone. The relay is the project's
+own release file, `iroh-relay-v1.7.0-x86_64-unknown-linux-musl.tar.gz` from GitHub, SHA-256 `5bae9cb4a5cc08a727d2dc8cb1572908daf1311db60daff863b60cb021f53704`: a test tool, nothing of it
+ships. Loopback, test keys. Medians, ms, of 7 (200 ms: 5). Ours beside it is tailcat, from above, on 0.0.27 where it was run there.
+
+| | 40 ms | 100 ms | 200 ms | ours, 100 ms |
+|---|---|---|---|---|
+| dial by a node that stands; and the host's first word | 85; 175 | 205; 424 | 405; 840 | 810; 1013 |
+| dial by a node just begun; and the host's first word | 213; 312 | 511; 755 | 1013; 1496 | the same as above |
+| 100 B and an answer | 82 | 204 | 405 | 203 |
+| 100 KB up, down | 369, 380 | 912, 928 | 1784, 1829 | 810, 810 |
+| 1 MB up, down | 454, 454 | 1101, 1105 | 2222, 2227 | 830, 830 |
+| dialled as it starts | 1086 | 1206 | 3405 | 813 |
+| dialled while off, back 4 s later, from its coming back | 2085 | 2204 | 2404 | not measured alike |
+
+**iroh's dial is two and a half times quicker to the first word**: an iroh node stays connected to its relay, and a tailcat client connects to the relay anew for each dial, Go's as ours. That is tailcat's
+way and not our port's. Ours is quicker in the rest.
+
+## On the pinned 0.0.27
+
+2026-12-31, at 1273b01fe, the compiler (`f77f9ca7…`) and std store built by `checks/ci/tools.sh`, both as pinned.
+
+| | |
+|---|---|
+| tests | libtailcat 5, tailcat 38, disco 8, tcp6 73, road 17, bonjour 17, relaymap 19, tcaddr 4, derp 11, wireguard 24, tls 9, secure 14, nacl 7, nearby 6: all pass. `here` has none. For `here` and `nearby` the test command also refuses four packages' own command-line tools, as 0.0.23 refuses three; no test is among them |
+| the road's 19 parts, `live.sh`, `live.sh ... six`, homes | 19 of 19 (137 checks), 60 of 60, 7 of 7, 5 of 5 |
+| dial at 40, 100, 200 ms | 328, 810, 1610 ms (0.0.23: 333, 813, 1613) |
+| the host's first word; an ask on an open connection | 410, 1013, 2013; 82, 203, 403 ms (415, 1016, 2016; 2.0 to 2.1 round trips) |
+| from an ask to a session, 100 ms | nothing under way 0.81 s, second ask 0.81, somebody waits on 2.81, off or asleep 0.82 to 3.82 (24 runs); worst at 200 ms 4.62 |
+| relay to direct | 0.25 s, 2 of 2 |
+| 100 KB, 1 MB sent by ours, 100 ms | 0.81, 0.83 s |
+
+None moved by more than 5 %, but for single asks that came a whole second earlier or later: whether the redial or the phone's return is first is chance, and the range is the same.
+Speed without a delay (16 MiB there and back on loopback) scatters by a factor of two from run to run on either compiler, so it tells nothing here.
+
 ## Not measured yet
 
-1, the road's whole start, and all of it on a Mac; anything against the released iroh; an address whose relay has
+1, the road's whole start, and all of it on a Mac; an address whose relay has
 changed; IPv6; a run between two devices.
 
 **For the owner, no change made:** a phone whose app wakes without being told of it (`woke`) stays out of reach for up to 2 minutes, as with Tailscale's own.

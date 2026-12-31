@@ -160,7 +160,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
         let held: app.net_identity.Held = provide { app.phone.Network } { app.net_identity.begin(app.phone.network(), folder) }
         let called = app.phone.called()
         let changes = app.phone.Changes.empty()
-        provide { std.Unsafe, std.sys.Threads.Live, libtailcat.Trust.System } { if move app.phone.open_road(folder, called, held, mut changes) is .Some(w) { way.push_linear(move w) } }
+        provide { std.Unsafe, std.sys.Threads.Live, app.phone.Trust } { if move app.phone.open_road(folder, called, held, mut changes) is .Some(w) { way.push_linear(move w) } }
         if way.is_empty() { changes.finish() }
         let kept = match std.hot.try_box_new_shared<Kept>(Kept {
             folder: folder.clone()
@@ -501,7 +501,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             let at = d.front.s.now
             say_to(mut d, .Now { at })
         }
-        if d.front.presence == .Visible && d.front.s.window && d.front.s.motion_active() {
+        if d.front.presence == .Visible && d.front.s.window && d.front.s.motion_due(ev.t_ns) {
             d.front.s.advance_motion(ev.t_ns)
             d.view.inner.window.invalidate()
         }
@@ -642,6 +642,8 @@ fn Front.finish_hiding(mut f: Front) -> bool {
     if f.s.open.there() {
         if !f.s.locks_next() { f.s.todo.push(.Lock) }
     } else if f.s.screen == .Locked { f.s.drop_found() }
+    // The first run sends the person to Android's settings, and is there when they come back. Nothing of theirs is on it.
+    else if app.system.in_first_run(f.s) { }
     else { f.s.stop(); f.s.rest() }
     true
 }
@@ -752,6 +754,8 @@ fn sized(mut d: Droid) {
 fn App.phone_back(s: App) -> PhoneBack {
     if s.menu != 0 || s.items.rows.menu.is_some() || s.asked_over() || s.items.eye.sheet().is_some() || s.sheet != .None { return .Layer }
     if s.screen == .Locked { return if s.using_get() || s.picker.page != .None { .Layer } else { .System } }
+    // Nothing lies behind the welcome.
+    if app.system.at_welcome(s) { return .System }
     if s.screen != .Unlocked || !s.path.is_empty() { return .Layer }
     if s.finding || !s.fields[SEARCH].value.is_empty() { return .Search }
     if s.phone_folder_back() { return .Folder }

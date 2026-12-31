@@ -100,7 +100,7 @@ for path in folder.glob("*.blood"):
     trimmed, n = re.subn(r'^(?:///.*\n)*@target\(os: "macos"\)\n@c_fn\("ui_shell_(?!(?:one_file|the_file|picked|frame|nothing|fetch_data|fetch_done|fetch_moved|fetch_over)")[a-z_]+"\)\npub fn (?:.*\}\n|(?:.*[^}\n])\n(?:(?: .*)?\n)*\}\n)', '', path.read_text(), flags=re.M)
     gone += n
     if n: path.write_text(trimmed)
-if gone != 15:
+if gone != 16:
     raise SystemExit("Review the Mac's callbacks: " + str(gone))
 roots = [name for path in folder.glob("*.blood")
          for name in re.findall(r'^@c_fn\("([^"]+)"\)', path.read_text(), re.M)]

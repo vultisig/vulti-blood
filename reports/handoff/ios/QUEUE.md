@@ -511,6 +511,13 @@ start only: look at it on a simulator with an empty container, light and dark, s
 940.** 59 and 60 hold word for word with this commit. New: the phone tells its IPv6 addresses, read by sysctl; the layouts were checked by reading
 alone. So first start it on a simulator, linked with a Mac's copy, then the phone. If 4430 is on the phone already, leave it for the owner's tests.
 
+**62. 4432 IN PLACE OF 4431, IF NEITHER 4430 NOR 4431 IS INSTALLED YET (2026-12-31 12:47 UTC): main `eea51d6ff3992494bdf7b8add516623eac87f77e`, fast gate 941
+of 941.** 61 holds word for word with this commit.
+
+**63. 4433 IN PLACE OF 4432, IF NONE OF 4430 TO 4432 IS INSTALLED YET (2026-12-31 13:32 UTC): main `19a3da7df9d2fd5ce7b9ed9d394a5b838409469d`, fast gate 953 of 953; slow gate still
+runs.** 61 and 62 hold word for word with this commit. New to look at: the home page's rings never stop while the app is in front, go on from where they stood when it is
+come back to, and the flight to a page and back plays each time; with Reduce Motion neither. The processor's share with the home page on for two minutes, if it can be read.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
