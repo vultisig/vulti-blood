@@ -255,6 +255,26 @@ pub fn Client.send(mut c: Client, to: [u8; 32], packet: [u8], mut tx: std.bytes.
     true
 }
 
+/// The same for several packets, one after the other in `packets`, each `segment` bytes long but the last, which may be shorter. One message is
+/// less work for the relay and for the other side than many. The released iroh sends what it has at once so.
+pub fn Client.send_many(mut c: Client, to: [u8; 32], packets: [u8], segment: u64, mut tx: std.bytes.Bytes, ecn: u8 = 0) -> bool {
+    if packets.len() <= segment { return c.send(to, packets, mut tx, ecn) }
+    if !(c.phase is .Up) || segment == 0 || segment > 0xffff || packets.len() + PACKETS_HEAD - PACKET_HEAD > MAX_PACKET { return false }
+    if c.masks.bare {
+        tx.push_u32_be((PACKETS_HEAD + packets.len()).to_u32())
+        push_packets_head(to, ecn & 3, segment, mut tx)
+        tx.push_bytes(packets)
+        return true
+    }
+    let mask = next_mask(mut c.masks)
+    push_part_head(BINARY, PACKETS_HEAD + packets.len(), mask, mut tx)
+    let start = tx.len()
+    push_packets_head(to, ecn & 3, segment, mut tx)
+    tx.push_bytes(packets)
+    mask_from(mut tx, start, mask)
+    true
+}
+
 /// Asks the relay for a `Pong` with `data`. iroh does so every 15 seconds.
 pub fn Client.ping(mut c: Client, data: [u8; 8], mut tx: std.bytes.Bytes) {
     if !(c.phase is .Up) { return }
