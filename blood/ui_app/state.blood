@@ -193,6 +193,8 @@ pub enum Msg {
     // Menus the app draws.
     Menu { which: u8 }
     MenuClosed
+    /// Android: the Paste that is offered over a field (android/ui_shell/paste.blood).
+    PhonePaste
     RowShortcut { of: RowOf, source: ui.Id, x: f32, y: f32 }
     RowPicked { of: RowOf, n: u64, name: str, origin: Option<ui.Id> = .None }
     ListShortcut { source: ui.Id, files: bool, which: u8, turn: u64 }
@@ -333,6 +335,7 @@ pub struct App {
     view_root: ui.Id = ui.key("root")
     /// Android supplies the system scaling curve for this action size.
     phone_action_pt: f32 = 15.0
+    preview_body_pt: f32 = app.look.BODY
     dark: bool = false
     now: u64 = 0
     w: f32 = 1000.0
@@ -1395,6 +1398,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.dismiss_menu(mut c)
         }
         .MenuClosed => s.dismiss_menu(mut c),
+        .PhonePaste => ()
         .RowShortcut { of, source, x, y } => {
             if !s.words.os.desktop() || s.items.rows.menu.is_some() { return }
             on_row(mut s, .Open { of, x, y })
@@ -1510,7 +1514,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Pill { which } => if s.open.there() && which <= app.listing.DECOY && (which != s.pill || s.sharing.with_me_on) { s.pill = which; s.sharing.with_me_on = false; s.anew() }
         .DecoyRetired { on } => s.todo.push(.DecoyRetired { on }),
         .Retire { on } => { if s.page_entry() is .Some(i) { s.todo.push(.Retire { id: s.open.contents.entries[i].id.clone(), on }); if on { s.up() } } }
-        .AskDelete => { if s.page_entry() is .Some(i) { s.sheet = .AskDelete { id: s.open.contents.entries[i].id.clone() } } }
+        .AskDelete => { if s.file_page().is_some() && !s.file_live() { return }; if s.page_entry() is .Some(i) { s.sheet = .AskDelete { id: s.open.contents.entries[i].id.clone() } } }
         .Delete => { if s.sheet is .AskDelete { id } { let i = id.clone(); s.todo.push(.Delete { id: i }); s.sheet = .None; s.up() } }
         .OpenSite => if !s.words.os.desktop() && s.page_entry() is .Some(i) { s.todo.push(.OpenSite { id: s.open.contents.entries[i].id.clone() }) },
         .DesktopSite { id, opening, changed } => if s.desktop_site_ready(id, opening, changed) {
@@ -1571,7 +1575,6 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.w = info.w
             s.tall = info.h
             s.fit_height()
-            lay_text(mut s)
             // fit_height handles height changes. fit_list checks the viewport and
             // headers after dispatch. Only letter tiles reflow inside the list.
             if old_h == s.h && across != s.tiles_across() && s.open.there() { s.lay_out() }
@@ -1647,7 +1650,7 @@ pub fn App.hide(mut s: App) { leave_file(mut s); s.reveal = ""; s.unfit = ""; if
 fn App.exit_detail(mut s: App) -> bool {
     if !s.words.os.desktop() { return true }
     // A key queued before the modal appeared must not strand it.
-    if s.sheet is .Items { sheet: .Gallery { .. } } { return false }
+    if s.sheet is .Items { sheet } { if sheet is .Gallery { .. } || sheet is .FilePreview { return false } }
     if !s.path.is_empty() && s.path[s.path.len() - 1] is .Entry { .. } { leave_file(mut s) }
     true
 }

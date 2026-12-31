@@ -50,10 +50,6 @@ sed -i 's#"app"\] }#"linux/dbus", "linux/linux_shell", "app"] }#' "$to/workspace
 cp "$here"/on_linux/*.blood "$to/app/core/"
 cp "$root"/desktop/ui_shell/*.blood "$to/app/core/"
 cp "$here/camera_linux.c" "$here/no_dumps_linux.c" "$here/pdf_linux.c" "$to/app/"
-# A PDF's pages one by one on the file's page: Windows' controls, as they are, for a desktop of either kind.
-patch -s -F0 -d "$to" -p1 < "$root/windows/ui_shell/patches/pdf.patch"
-sed 's/s\.words\.os != \.Windows/!s.words.os.desktop()/' "$root/windows/ui_shell/pdf_win.blood" > "$to/app/core/pdf_pages.blood"
-grep -q '!s.words.os.desktop()' "$to/app/core/pdf_pages.blood" || { echo "pdf_win.blood is not as expected" >&2; exit 1; }
 # Older Linux toolkits label Wayland windows from their titles only.
 if ! grep -q '^uint64_t blood_linux_set_app_id(' "$to/pkg/ui/linux/wayland_linux.c"; then
     sed -i '/priv fn set_app_id(.*blood_linux_set_app_id/d; /Look.set_app_id(/d' "$to/app/core/watched.blood"

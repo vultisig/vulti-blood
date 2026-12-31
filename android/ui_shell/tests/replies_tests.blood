@@ -62,11 +62,11 @@ test "an old camera success, frame and close cannot replace a later scanner" {
     d.scan(newer)
     let .Camera { camera: current } = ticket_reply([13], newer) else { assert false; return }
     let .Camera { camera: late } = ticket_reply([13], 7) else { assert false; return }
-    assert current.android_ticket() == newer && late.android_ticket() == 7
+    assert current.number() == newer && late.number() == 7
     assert d.take_scan(newer).is_none()
     assert d.publish_scan(newer, "new")
     assert !d.publish_scan(7, "delayed")
-    d.stop_scan(late.android_ticket())
+    d.stop_scan(late.number())
     assert d.take_scan(7).is_none()
     assert d.take_scan(newer) == .Some("new")
     assert d.take_scan(newer).is_none()
@@ -87,8 +87,8 @@ test "camera replies and frames require an owner and a complete payload" {
 fn coord(bytes: [u8], offset: u64) -> f32 { std.f32.from_bits(len4(bytes, offset).to_u32()) }
 
 test "a camera that opens after permission still gets the cached surface position" {
-    let a = ui_shell.camera.of_the_phone(7)
-    let b = ui_shell.camera.of_the_phone(4294967303)
+    let .Some(a) = ui_shell.camera.Running.numbered(7) else { assert false; return }
+    let .Some(b) = ui_shell.camera.Running.numbered(4294967303) else { assert false; return }
     let slot = ui.engine.SurfacePlacement {
         rect: ui.Rect { x: 5.0, y: 2.0, w: 120.0, h: 200.0 }
         visible: true, leaving: false, radii: ui.CornerRadii { tl: 2.5 }
@@ -115,7 +115,7 @@ test "a camera that opens after permission still gets the cached surface positio
 }
 
 test "scrolling a preview keeps its signed origin and crops the view instead of refitting the sensor" {
-    let c = ui_shell.camera.of_the_phone(49)
+    let .Some(c) = ui_shell.camera.Running.numbered(49) else { assert false; return }
     let slot = ui.engine.SurfacePlacement {
         rect: ui.Rect { x: -8.0, y: -30.0, w: 120.0, h: 200.0 }
         radii: ui.CornerRadii { tl: 12.0 }, visible: true, leaving: false
@@ -144,4 +144,12 @@ test "PDF page counts are positive bounded metadata and never pixel bytes" {
     assert answered(b) is .No
     b[9] = 128
     assert answered(b) is .No
+}
+
+test "a picker, a camera for one photo, its shutter and a licence's picture are asked for apart" {
+    assert photo_asked(.Photos { most: 20 }) == (4, 20)
+    assert photo_asked(.Photos { most: 1, camera: true }).0 == 20
+    assert photo_asked(.Photos { most: 1, camera: true, shutter: 49 }) == (21, 49)
+    assert photo_asked(.Photos { most: 1, shutter: 49 }).0 == 0 && photo_asked(.Photos { most: 20, camera: true }).0 == 0
+    assert photo_asked(.Read { image: [7], barcodes: true }) == (6, 3200) && photo_asked(.Read { image: [7], barcodes: false }).0 == 0
 }
