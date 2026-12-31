@@ -80,7 +80,8 @@ test "a new key's page is not lost to a Lock that came while its vault opened: i
         for how in ["left", "time", "no page"] {
             let (o, came) = app.open_parts_tests.begun(key)?
             let unlocked = o.unlocked
-            let new = if how == "no page" { 0 } else { app.stored.copy_share(key)? }
+            // The page only holds it: any share will do.
+            let new = if how == "no page" { 0 } else { app.stored.copy_share(o.stored.share)? }
             w.s.screen = .Working { title: "Unlocking" }
             let _ = w.s.start(.Run, .EnterOn { open: move o, came: move came, now: T0 + 30, then: .Made { key: new } })
             w.s.hand_out()
