@@ -1,0 +1,57 @@
+/// A file that is read after its times were evened keeps the time of that reading (`app.places.even`): what a session reads by itself is read before.
+namespace app.read_times_tests
+
+const T0: u64 = 1766700000
+
+/// Notes what is read, and when the times are evened, one after the other.
+layer Noting(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, seen: std.sync.Shared<std.sync.Mutex<Vec<str>>>): app.device.Disk {
+    fn read(name: str) -> Option<Vec<u8>> {
+        std.sync.Shared.with_mutex<Vec<str>, ()>(seen, |mut l: Vec<str>| { l.push(name.clone()) })
+        std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) })
+    }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { .Some(std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) })) }
+    fn checked_remove(name: str) -> Option<bool> { .Some(std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { f.take(name).is_some() })) }
+    fn write(name: str, bytes: [u8]) -> bool { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { f.set(name, bytes) }); true }
+    fn remove(name: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { let _ = f.take(name) }) }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn changed(_name: str) -> u64 { 0 }
+    fn one_time(names: [str]) {
+        // Only what is among the names gets the time.
+        std.sync.Shared.with_mutex<Vec<str>, ()>(seen, |mut l: Vec<str>| { l.retain { x => !names.any({ n => n == x }) } })
+    }
+}
+
+test "what the locked device left is read in the vault and in its decoy, and no file keeps the time of it" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { try { both()? } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+fn both() needs { std.sys.Stdio, std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = app.decoy_slot_tests.files()
+    let l = std.sync.Shared.new_mutex<Vec<str>>([])
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    defer std.sync.Shared.release_mutex<Vec<str>>(move l)
+    provide { Noting(d, l), app.device.Software(k) } {
+        let (key, _) = app.decoy_slot_tests.made()?
+        defer app.call.end(key)
+        for name in [app.decoy_slot_tests.NAME, app.decoy_slot_tests.OTHER_NAME] {
+            let v = app.decoy_slot_tests.found(name)?
+            let (u, share) = app.keys.unlock_with(v, key)?
+            app.call.end(share)
+            let (o, _) = app.keys.enter_shown(move v, u, T0 + 20)?
+            defer o.end()
+            app.lockbox.ensure()
+            o.keep(T0 + 21)?
+            std.sync.Shared.with_mutex<Vec<str>, ()>(l, |mut x: Vec<str>| { x.clear() })
+            // Without it the time stays: the disk above does note it.
+            let first = app.lockbox.read(o.unlocked, o.stored.device) ?? { assert false; return }
+            first.zeroize()
+            assert std.sync.Shared.with_mutex<Vec<str>, bool>(l, |mut x: Vec<str>| -> bool { x.contains(app.lockbox.BOX) })
+            let b = app.lockbox.left(o.unlocked, o.stored.device)
+            defer b.zeroize()
+            assert b.len() > 0
+            // Of the files that have one time: `main/vault.bin` is none, and is read in each session.
+            let left = std.sync.Shared.with_mutex<Vec<str>, str>(l, |mut x: Vec<str>| -> str { x.retain { n => app.places.BESIDE.any({ b => b == n }) }; std.text.join(x, " ") })
+            if left != "" { std.sys.Stdio.eprintln("read, and its time stays: $left"); assert false }
+        }
+    }
+}

@@ -304,7 +304,7 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
     match move j {
         // A refusal is an answer: the helper waits for one.
         .Ssh { job } => .Ssh { answer: run_ssh(move job) }
-        .Box { unlocked, device } => { app.lockbox.ensure(); .Box { events: app.lockbox.read(unlocked, device) ?? std.bytes.Bytes.new() } }
+        .Box { unlocked, device } => .Box { events: app.lockbox.left(unlocked, device) }
         .SealKey { seal } => match move try app.export.seal(move seal) { .Ok(sealed) => .KeySealed { sealed, why: "" }, .Err(e) => .KeySealed { sealed: app.export.Sealed {}, why: if e.why.is_empty() { "Failed" } else { e.why } } }
         .NewKeys { a, b } => { defer app.call.end(a); defer app.call.end(b); .NewKeys { made: app.renew.reshare(a, b)? } }
         .Accounts { work } => .Accounts { came: run_accounts(move work) }
