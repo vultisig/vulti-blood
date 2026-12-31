@@ -130,7 +130,7 @@ jobs:
           { echo "### $(grep '^slow: part ' "$RUNNER_TEMP/said" | tail -1)"; echo; echo '```'; grep -E '^slow: |^FAILED|^check: |^others: ' "$RUNNER_TEMP/said" | cut -c1-400; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
   # The 24 harnesses outside the root workspace (scripts/check-others.sh; harness-ct is not one of them: it is no test harness and wants
-  # valgrind), in five lots of about the same length on five machines at once (checks/ci/others-shards.txt; 137 minutes one after another
+  # valgrind), in six lots on six machines at once (checks/ci/others-shards.txt; 137 minutes one after another
   # when measured, reports/speed-of-work). Every build from nothing. Read the last night's before a landing:
   #   gh api 'repos/vultisig/vulti-blood/actions/workflows/gate.yml/runs?event=schedule&per_page=1' --jq '.workflow_runs[0] | .conclusion, .head_sha, .html_url'
   # and every part of a run by name, with the one line that says whether all were green on one commit: checks/ci/green.sh <run id>
@@ -140,7 +140,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lot: [1, 2, 3, 4, 5]
+        lot: [1, 2, 3, 4, 5, 6]
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
