@@ -1,0 +1,74 @@
+// The simulator as a program: ways sim SEED WORLDS all|much|one-ready|single|single-one    prints the counts; 1 if one is wrong
+//                             ways fuzz SEED WORLDS
+//                             ways same                  what belongs to another link or device is refused; what is kept ends after its time
+namespace ways.tool
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try {
+            let a = std.os.args()
+            if a.len() == 4 && a[0] == "sim" {
+                let single = a[3] == "single" || a[3] == "single-one"
+                let c = ways.sim.run(std.num.parse_u64(a[1])?, std.num.parse_u64(a[2])?, ways.sim.Plan { single, much: a[3] == "much", standing: a[3] != "one-ready" && a[3] != "single-one" })
+                std.sys.Stdio.write_out("$c\n")?
+                return if c.lost + c.doubled + c.damaged + c.refused + c.kept == 0 && (a[3] != "single" || c.late * 1000 <= c.posted) && c.ended * 50 <= c.worlds { 0 } else { 1 }
+            }
+            if a.len() == 3 && a[0] == "fuzz" {
+                let f = ways.fuzz(std.num.parse_u64(a[1])?, std.num.parse_u64(a[2])?)
+                std.sys.Stdio.write_out("given ${f.given} taken ${f.taken} out ${f.out} wrong ${f.wrong}\n")?
+                return if f.wrong == 0 { 0 } else { 1 }
+            }
+            if a.len() == 1 && a[0] == "same" { return same() }
+            std.sys.Stdio.eprintln("usage: same | fuzz SEED WORLDS | sim SEED WORLDS all|much|one-ready|single|single-one")
+            2
+        } catch {
+            std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("ways: $path: $kind"); 1 },
+            std.Malformed { .. } | std.Overflow { .. } => { std.sys.Stdio.eprintln("ways: not a number"); 2 },
+        }
+    }
+}
+
+/// What another link's or another device's way brings is refused, and what is kept ends after its time.
+pub fn same() -> u8 {
+    let (mine, other): ([u8; 16], [u8; 16]) = ([1; 16], [2; 16])
+    let l = ways.open(mine, [5, 5], ways.Rules {}, 1000)
+    if l.join(1, .Relay, other, [5, 5], 1000) || l.join(1, .Relay, mine, [5, 6], 1000) || !l.join(1, .Relay, mine, [5, 5], 1000) { return 1 }
+    if l.receive(1, first(other), 1001) || l.take().is_some() { return 1 }
+    if !l.receive(1, first(mine), 1002) || l.take() != .Some([1, 2, 3]) { return 1 }
+    // Nobody answers: after 30 s nothing is kept, and a way more finds it gone.
+    if l.post([7u8; 100], 2000).is_none() || l.held() != 100 { return 1 }
+    let _ = l.poll(2000)
+    let _ = l.poll(32_000)
+    if l.held() != 0 || l.is_over() || !l.join(2, .Direct, mine, [5, 5], 32_000) { return 1 }
+    let _ = l.poll(32_001)
+    if !l.is_over() { return 1 }
+    rules()
+}
+
+/// The rules that no run of the simulator would miss for long: each by its own small case. The number of the first that does not hold.
+fn rules() -> u8 {
+    let id: [u8; 16] = [1; 16]
+    let l = ways.open(id, [5], ways.Rules { flight: 1000, standing: false }, 1000)
+    if !l.join(1, .Relay, id, [5], 1000) { return 2 }
+    // A number too far on; a body where none may be.
+    if l.receive(1, words(.Message, 2, 0, [1]), 1000) || l.receive(1, words(.Heard, 0, 0, [1]), 1000) { return 3 }
+    let _ = l.poll(1000)
+    // What came is acknowledged at once.
+    if !l.receive(1, words(.Message, 1, 0, [4u8; 900]), 1001) { return 4 }
+    let told = false
+    for a in l.poll(1001) { if a is .Send { frame, .. } { if ways.read(frame) is .Some(h) { if h.got == 1 { told = true } } } }
+    if !told { return 5 }
+    // No more is let in than may wait.
+    if !l.receive(1, words(.Message, 2, 0, [4u8; 900]), 1002) || !l.full() || l.receive(1, words(.Message, 3, 0, [4]), 1003) { return 6 }
+    // The question of the join is not answered: it is late, a way more is wanted; and then it is.
+    let _ = l.poll(5000)
+    if !l.wants() || !l.receive(1, words(.Answer, 1, 0, []), 5001) || l.wants() { return 7 }
+    // What is read again must be what it was.
+    let .Some(no) = l.post_again(9, 10, 5002) else { return 8 }
+    let _ = l.poll(5002)
+    l.give(no, .Some([1u8; 11].to_vec()), 5002)
+    if l.is_over() { 0 } else { 9 }
+}
+
+fn first(link: [u8; 16]) -> Vec<u8> { ways.write(ways.Head { word: .Message, link, no: 1, got: 0 }, [1, 2, 3]) }
+fn words(word: ways.Word, no: u64, got: u64, body: [u8]) -> Vec<u8> { ways.write(ways.Head { word, link: [1; 16], no, got }, body) }

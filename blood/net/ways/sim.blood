@@ -1,0 +1,228 @@
+// Two links and the ways between them, each of which may be slow, lossy, stall one way or both, be cut and come back; with a clock and dice of its own: the
+// same seed gives the same run. For tests and tool.blood.
+namespace ways.sim
+
+/// One direction of a way: what is on it comes in order, or not at all once it is cut.
+priv struct Pipe { flying: std.VecDeque<(u64, Vec<u8>)>, free: u64, last: u64, still: u64, total: u64 }
+
+priv struct Road {
+    name: u32, kind: ways.Kind, delay: u64, rate: u64, loss: u64,
+    /// From a to b, and back.
+    to: [Pipe; 2],
+    cut: bool,
+    /// When each side hears of the cut.
+    told: [u64; 2],
+    knows: [bool; 2],
+    joined: [bool; 2],
+    tells: bool,
+}
+
+/// What went wrong is counted, not raised.
+@derive(Copy, Show)
+pub struct Count {
+    worlds: u64 = 0, posted: u64 = 0, handed: u64 = 0, frames: u64 = 0, faults: u64 = 0, changes: u64 = 0, dropped: u64 = 0,
+    lost: u64 = 0, doubled: u64 = 0, damaged: u64 = 0, refused: u64 = 0, ended: u64 = 0, kept: u64 = 0, late: u64 = 0,
+    /// The longest between a message's post and its coming, ms, where only one thing was wrong at a time.
+    worst: u64 = 0,
+}
+
+/// What a world is like. `single`: one fault at a time, and never on both ways.
+@derive(Copy)
+pub struct Plan { single: bool = false, standing: bool = true, much: bool = false, ms: u64 = 40_000 }
+
+/// `posted` messages of its own, when each, and which it took back; and the next it may get.
+priv struct Side { link: ways.Link, posted: u64, next: u64, when: Vec<u64>, over: Vec<bool> }
+
+priv const ID: [u8; 16] = [9; 16]
+priv const PEER: [u8; 3] = [1, 2, 3]
+
+pub fn run(seed: u64, worlds: u64, plan: Plan) -> Count {
+    let r = std.rand.seeded(seed)
+    let c = Count {}
+    for _k in 0..worlds { world(mut r, plan, mut c); c.worlds += 1 }
+    c
+}
+
+/// When the first thing on it is there.
+priv fn first(p: Pipe) -> u64 { if p.flying.front() is .Some(f) { f.0 } else { std.u64.MAX } }
+
+priv fn pipe() -> Pipe { Pipe { flying: std.VecDeque.new<(u64, Vec<u8>)>(), free: 0, last: 0, still: 0, total: 0 } }
+
+priv fn road(mut r: std.rand.Rng, name: u32, plan: Plan) -> Road {
+    let kind: ways.Kind = match r.below(3) { 0 => .Local, 1 => .Direct, _ => .Relay }
+    let delay = if kind is .Local { 1 + r.below(5) } else { 2 + r.below(if plan.single { 60 } else { 250 }) }
+    Road {
+        name, kind, delay, rate: if plan.single { 1000 + r.below(20_000) } else { 60 + r.below(20_000) }, loss: if plan.single || r.below(2) == 0 { 0 } else { r.below(100) },
+        to: [pipe(), pipe()], cut: false, told: [0, 0], knows: [false, false], joined: [false, false], tells: r.below(2) == 0,
+    }
+}
+
+/// Bytes that say which message it is, whose, and how long.
+priv fn message(side: u64, no: u64, len: u64) -> Vec<u8> {
+    let b: Vec<u8> = Vec.filled<u8>(len, ((no * 31 + side) & 255).to_u8())
+    for i in 0..8 { b[i] = ((no >> (8 * i)) & 255).to_u8() }
+    b[8] = side.to_u8()
+    b
+}
+
+/// Of a message that is read again: its length follows from its number, so that no list has to be kept.
+priv fn size_of(no: u64) -> u64 { 9 + (no * 7919) % 60_000 }
+
+priv fn world(mut r: std.rand.Rng, plan: Plan, mut c: Count) {
+    let now = 1_000_000u64
+    let rules = ways.Rules { standing: plan.standing }
+    let s: [Side; 2] = [side(rules, now), side(rules, now)]
+    let roads: Vec<Road> = []
+    let names: u32 = 0
+    let end = now + plan.ms
+    let (fault, dial, act) = (now + 3000 + r.below(6000), now, now)
+    let ended = false
+    while now < end + 60_000 && !ended {
+        // A new way, as the road below would dial it: once one is wanted, some there and backs later.
+        if dial <= now {
+            let want = roads.len() == 0 || s[0].link.wants() || s[1].link.wants()
+            if want && roads.len() < 5 {
+                names += 1
+                let x = road(mut r, names, plan)
+                for k in 0..2 { if s[k].link.join(names, x.kind, ID, PEER, now) { x.joined[k] = true } else { c.refused += 1 } }
+                roads.push(x)
+            }
+            dial = now + 200 + r.below(1500)
+        }
+        if act <= now && now < end {
+            for k in 0..2 { talk(mut s[k], k, mut r, plan, now, mut c) }
+            act = now + if plan.much { 5 } else { 1 + r.below(if r.below(4) == 0 { 3000 } else { 60 }) }
+        }
+        if fault <= now && now < end {
+            c.faults += 1
+            harm(mut r, mut roads, plan, now)
+            fault = now + if plan.single { 12_000 + r.below(4000) } else { r.below(4000) }
+        }
+        // To each side what came to it.
+        for i in 0..roads.len() {
+            for k in 0..2 {
+                if roads[i].cut {
+                    if now >= roads[i].told[k] && !roads[i].knows[k] { roads[i].knows[k] = true; s[k].link.gone(roads[i].name, now) }
+                    continue
+                }
+                let o = 1 - k
+                while roads[i].to[o].still <= now && first(roads[i].to[o]) <= now {
+                    let .Some(got) = roads[i].to[o].flying.pop_front() else { break }
+                    let (_when, f) = move got
+                    c.frames += 1
+                    roads[i].to[o].total += f.len()
+                    if !s[k].link.receive(roads[i].name, f, now) { c.refused += 1 }
+                    hand(mut s, k, now, plan, mut c)
+                }
+                if roads[i].tells { s[o].link.moved(roads[i].name, roads[i].to[o].total, now) }
+            }
+        }
+        for k in 0..2 {
+            let again = true
+            while again {
+                again = false
+                for a in move s[k].link.poll(now) {
+                    match move a {
+                        .Send { way, frame } => throw(mut r, mut roads, way, k, frame, now),
+                        .Read { no, token } => { s[k].link.give(no, .Some(message(k, token, size_of(token))), now); again = true },
+                        .Drop { way } => { for x in mut roads { if x.name == way { x.cut = true; x.knows[k] = true; x.told = [now + 50, now + 50] } } },
+                    }
+                }
+            }
+            if s[k].link.is_over() { ended = true }
+            if s[k].link.held() > 1 << 20 { c.kept += 1 }
+        }
+        roads.retain { x => !(x.cut && x.knows[0] && x.knows[1]) }
+        if now >= end && missing(s, 0) + missing(s, 1) == 0 { break }
+        // On to the next thing.
+        let t = std.num.min(dial, std.num.min(s[0].link.due_at(), s[1].link.due_at()))
+        if now < end { t = std.num.min(t, std.num.min(act, fault)) }
+        for x in roads {
+            for k in 0..2 {
+                if x.cut { if !x.knows[k] { t = std.num.min(t, x.told[k]) } } else { t = std.num.min(t, std.num.max(first(x.to[k]), x.to[k].still)) }
+            }
+        }
+        now = std.num.max(now + 1, t)
+    }
+    c.changes += s[0].link.changes() + s[1].link.changes()
+    if ended { c.ended += 1 } else {
+        for k in 0..2 { c.lost += missing(s, k) }
+    }
+    for k in 0..2 { s[k].link.end(); if s[k].link.held() != 0 { c.kept += 1 } }
+}
+
+priv fn side(rules: ways.Rules, now: u64) -> Side { Side { link: ways.open(ID, PEER, rules, now), posted: 0, next: 0, when: [], over: [] } }
+
+/// Of what the other side posted, what `k` did not get and may miss.
+priv fn missing(s: [Side; 2], k: u64) -> u64 {
+    let n: u64 = 0
+    for i in s[k].next..s[1 - k].posted { if !s[1 - k].over[i] { n += 1 } }
+    n
+}
+
+/// Side `k` says something, or takes something back.
+priv fn talk(mut s: Side, k: u64, mut r: std.rand.Rng, plan: Plan, now: u64, mut c: Count) {
+    let no = s.posted
+    let long = r.below(if plan.much { 4 } else { 40 }) == 0
+    let m = message(k, no, if long { 9 + r.below(if plan.much { 300_000 } else { 60_000 }) } else { 9 + r.below(1500) })
+    let n = if r.below(5) == 0 { s.link.post_again(no, size_of(no), now) } else { s.link.post(m, now) }
+    if n is .Some(_x) {
+        s.posted += 1
+        c.posted += 1
+        s.when.push(now)
+        s.over.push(false)
+    }
+    if !plan.single && r.below(12) == 0 && s.posted > 0 {
+        let i = s.posted - 1 - r.below(std.num.min(s.posted, 4))
+        s.over[i] = true
+        s.link.drop(i + 1)
+        c.dropped += 1
+    }
+}
+
+priv fn hand(mut s: [Side; 2], k: u64, now: u64, plan: Plan, mut c: Count) {
+    while s[k].link.take() is .Some(m) {
+        c.handed += 1
+        let no: u64 = 0
+        for i in 0..8 { no = no | m[i].to_u64() << (8 * i) }
+        if m[8].to_u64() != 1 - k || no >= s[1 - k].posted { c.damaged += 1; continue }
+        if m[m.len() - 1] != ((no * 31 + 1 - k) & 255).to_u8() && m.len() > 9 { c.damaged += 1 }
+        if no < s[k].next { c.doubled += 1; continue }
+        for i in s[k].next..no { if !s[1 - k].over[i] { c.lost += 1 } }
+        s[k].next = no + 1
+        let took = now - s[1 - k].when[no]
+        if plan.single { c.worst = std.num.max(c.worst, took); if took > 1500 { c.late += 1 } }
+    }
+}
+
+/// Something happens to a way: cut, still both ways or one, slow, or away and back.
+priv fn harm(mut r: std.rand.Rng, mut roads: Vec<Road>, plan: Plan, now: u64) {
+    if roads.len() == 0 { return }
+    let i = r.below(roads.len())
+    let long = if plan.single { 2000 + r.below(6000) } else { r.below(20_000) }
+    match r.below(5) {
+        0 => {
+            roads[i].cut = true
+            // One side may hear of it much later than the other.
+            roads[i].told = [now + r.below(1u64 << r.below(15)), now + r.below(1u64 << r.below(15))]
+        },
+        1 => for k in 0..2 { roads[i].to[k].still = now + long },
+        2 => roads[i].to[r.below(2)].still = now + long,
+        3 => roads[i].delay = roads[i].delay + r.below(if plan.single { 100 } else { 1000 }),
+        _ => if !plan.single { for x in mut roads { for k in 0..2 { x.to[k].still = now + r.below(long + 1) } } },
+    }
+}
+
+priv fn throw(mut r: std.rand.Rng, mut roads: Vec<Road>, way: u32, k: u64, move f: Vec<u8>, now: u64) {
+    for x in mut roads {
+        if x.name != way || x.cut { continue }
+        let free = std.num.max(x.to[k].free, now) + f.len() / x.rate
+        x.to[k].free = free
+        let at = free + x.delay
+        // A piece lost comes with the next try, and what is behind it waits.
+        if r.below(1000) < x.loss { at = at + 200 + 2 * x.delay }
+        x.to[k].last = std.num.max(x.to[k].last, at)
+        x.to[k].flying.push_back((x.to[k].last, f))
+        return
+    }
+}
