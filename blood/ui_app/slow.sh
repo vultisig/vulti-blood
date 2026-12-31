@@ -8,6 +8,8 @@
 #   devices   the release program: two and three devices, the onlooker, the onlooker beside other work
 #   gate      the release program: nothing of a test in a release build (release/gate.sh)
 #   walk      the release program: the walk, then steps.py, pasted.py, never.py, files_tell.py on what it left
+#   asks      the release program: two devices by iroh's relay alone, open and locked in turn, ask each other for a code (checks/net/iroh/app/gate.sh; needs root, and
+#             fetches the relay once by its SHA-256). Where it cannot run it is NOT RUN, never green; named, that is an error
 #   iphone    the iPhone's own entry
 #   core      the root workspace's tests (scripts/check.sh), on the compiler of BLOOD_VERSION
 #   vectors   the tests those leave out for their minutes (scripts/check.sh --slow-only: the hide vectors, 23 minutes)
@@ -20,7 +22,7 @@
 # they could not be run.
 set -u
 here=$(cd "$(dirname "$0")" && pwd); ws=${1:?the workspace}; shift
-all="tests devices gate walk iphone core vectors others"; named=$*; parts=${named:-$all}
+all="tests devices gate walk asks iphone core vectors others"; named=$*; parts=${named:-$all}
 for p in $parts; do case " $all " in *" $p "*) ;; *) echo "slow: no part '$p' (there are: $all)" >&2; exit 2 ;; esac; done
 want() { case " $parts " in *" $1 "*) return 0 ;; esac; return 1; }
 at=$(git -C "$here" rev-parse HEAD)$([ -z "$(git -C "$here" status --porcelain --untracked-files=no)" ] || echo '+changes')
@@ -30,7 +32,7 @@ ended() { if [ $end = 0 ]; then green="$green $1"; v=green; else red="$red $1"; 
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED VB_TRIAL
 # The app's workspace and its compiler: for the parts that are of the app.
-if want tests || want devices || want gate || want walk; then
+if want tests || want devices || want gate || want walk || want asks; then
 if [ -z "${VB_MADE:-}" ]; then
     echo "slow: at $(git -C "$here" rev-parse --short HEAD)$([ -z "$(git -C "$here" status --porcelain --untracked-files=no)" ] || echo ', with changes that are not committed')"
     rm -rf "$ws"; sh "$here/workspace.sh" "$ws" > /dev/null || exit 2
@@ -84,7 +86,7 @@ look() { # what it is called, then the command: its last line, or all of it when
     if "$@" > "$ws.eye.said" 2>&1; then echo "slow: $said: $(tail -1 "$ws.eye.said")"; else echo "FAILED    $said:"; tail -14 "$ws.eye.said"; end=1; return 1; fi
 }
 # With every core: BLOOD_JOBS=1 is for the tests above, which must run one after another, and held this build to one core too (29 minutes on 4).
-# Built once for the three parts that are of it; a part whose program does not build has failed.
+# Built once for the four parts that are of it; a part whose program does not build has failed.
 built=
 program() {
     [ -n "$built" ] || { if look "the program" env -u BLOOD_JOBS blood build app.main --release --symbols -o "$ws.eye"; then built=yes; else built=no; fi; }
@@ -108,6 +110,17 @@ if want walk; then begin
     if look "walk.sh" "$here/walk.sh" "$ws.eye" "$ws.eye.walk"; then look "steps.py" python3 "$here/../ui_secure/app/steps.py" "$ws.eye" "$ws.eye.walk" || :; look "pasted.py" python3 "$here/pasted.py" "$ws.eye" "$ws.eye.walk" || :; look "never.py" python3 "$here/never.py" "$ws.eye" "$ws.eye.walk" || :; look "files_tell.py" python3 "$here/../ui_secure/app/files_tell.py" "$ws.eye" "$ws.eye.walk" || :; fi
     fi
 ended walk; fi
+if want asks; then begin; ran=yes
+    if program; then
+    rm -rf "$ws.asks"; sh "$here/../../checks/net/iroh/app/gate.sh" "$ws.eye" "$ws.asks" > "$ws.eye.said" 2>&1; r=$?
+    case $r in
+        0) echo "slow: asks: $(tail -1 "$ws.eye.said")" ;;
+        3) ran=; echo "slow: $(tail -1 "$ws.eye.said")"; [ -z "$named" ] || before=2 ;;
+        *) echo "FAILED    asks:"; tail -14 "$ws.eye.said"; end=1 ;;
+    esac
+    rm -rf "$ws.asks"
+    fi
+if [ -n "$ran" ]; then ended asks; else end=$before; echo "slow: part asks: NOT RUN at $at"; fi; fi
 rm -rf "$ws.eye" "$ws.eye.devices" "$ws.eye.walk"
 # The iPhone's own entry, worked by its scripts without a screen: a vault is made with its picture alone, and opened again (ios/ui_shell/check/walk.sh; five
 # minutes). It says nothing of UIKit, the sheets or the Keychain.

@@ -54,3 +54,10 @@ table is about the faults after that, in the module's own code. The places no te
 where a value is zero with a chance of about 2^-256 (verifying a zero is tested); a bit in frost and in sync where the change gives the
 same result; a line of mldsa that belongs to ML-DSA-44 and is not compiled for ML-DSA-65. That is my reading of the code, not a proof.
 One fault in each says that a harness can fail, not that it would catch every fault.
+
+## The relay of the part `asks`
+
+`checks/net/iroh/app/gate.sh` runs iroh-relay 1.7.0, the project's own program for Linux x86-64, fetched from
+https://github.com/n0-computer/iroh/releases/download/v1.7.0/iroh-relay-v1.7.0-x86_64-unknown-linux-musl.tar.gz and held before it runs by the
+SHA-256 of that file, 5bae9cb4a5cc08a727d2dc8cb1572908daf1311db60daff863b60cb021f53704 (of the file as we got it on 2026-12-31; the project gives no
+sum beside it). It is for this test alone: nothing of it is in what the apps ship (decision 59).

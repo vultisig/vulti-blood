@@ -500,6 +500,17 @@ place of 4427; your logging on top, local only.
 3. Look at: one Share button that also shows the code; Done at another place, nothing closes the sheet for 700 ms; the ask of a Mac that was made
    while the phone's app was closed (within 5 s of opening it, up to 2 minutes after the ask); an answered ask stays away after the app starts anew.
 
+**60. NOT A HOLD: 4430 TAKES THE PLACE OF 4429 (2026-12-31 11:15 UTC): main `6e5d76349aae40c8b8c8ea367f5f2ac420ea9f64`, fast gate 936 of 936.** If
+4429 is not on the iPhone yet, build 4430 instead: 59 holds word for word, with this commit (the phone's log first; the owner's yes in your
+session). If 4429 is on it already, let the owner finish its tests, then 4430.
+New in it: THE FIRST-RUN PAGE, never seen on a phone: a welcome, then the permissions the system has, each with its button. It shows on a first
+start only: look at it on a simulator with an empty container, light and dark, small and large text; not by deleting the owner's vault. And
+"direct" in place of "relay" within a second where the networks allow it.
+
+**61. 4431 IN PLACE OF 4430, IF THAT IS NOT INSTALLED YET (2026-12-31 11:52 UTC): main `5e35b2108364f8ba011dcba88f51e5b6179ebdd3`, fast gate 940 of
+940.** 59 and 60 hold word for word with this commit. New: the phone tells its IPv6 addresses, read by sysctl; the layouts were checked by reading
+alone. So first start it on a simulator, linked with a Mac's copy, then the phone. If 4430 is on the phone already, leave it for the owner's tests.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

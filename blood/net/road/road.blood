@@ -141,6 +141,9 @@ struct Session {
     joined: bool,
     way: str,
     looked: u64,
+    /// How often a direct way was asked for, and when it is again.
+    sought: u64,
+    seek_at: u64,
     got: std.VecDeque<Vec<u8>>,
     taken: u64,
     over: bool,
@@ -313,6 +316,9 @@ fn State.note(mut s: State, move t: str) { if s.notes.len() < MOST_NOTES { s.not
 /// The program was asleep and runs again. An iPhone takes the sockets of an app that sleeps, and says nothing: so the local network is begun anew, the relays
 /// are asked whether they are there, and every device is dialled. The sessions stay; one whose socket is gone ends by itself.
 pub fn Road.woke(r: Road) { r.all.with_mutex({ mut s => { s.woke = true; s.rouse() } }) }
+
+/// The local network from now on, of a road that was opened without it: a Mac asks its person at its first use. It is not taken back.
+pub fn Road.near(r: Road) { r.all.with_mutex({ mut s => if !s.o.local { s.o.local = true; s.news = true; s.rouse() } }) }
 
 fn anew(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second, nearby.Nearby } {
     stop_hosting(mut s)
@@ -553,7 +559,7 @@ fn settle(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
 fn session(id: u64, sid: str, host: bool, now: u64) -> Session {
     Session {
         id, sid: sid.clone(), host, waits: host, hello: [], address: "", began: now, spots: [], dial_at: 0, vn: "", far_at: 0, race: Race {}, refusal: [],
-        joined: false, way: "", looked: 0, got: std.VecDeque.new<Vec<u8>>(), taken: 0, over: false,
+        joined: false, way: "", looked: 0, sought: 0, seek_at: 0, got: std.VecDeque.new<Vec<u8>>(), taken: 0, over: false,
         auto: false, instance: [], device: 0, first_by: 0, given: true, said: 0, again: 0, near: .None, seen: false, doubt: 0, lost: false,
     }
 }
@@ -759,7 +765,6 @@ fn doubts(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
             x.doubt = now + PROBE
             ask.push((x.id, at))
         }
-        if x.doubt != 0 && now >= x.doubt { gone.push(x.id) }
     }
     for a in ask { match move road.pipe.Pipe.dial(a.1) { .Ok(p) => s.probes.push_linear(Probe { id: a.0, pipe: p }), .Err(why) => if why != refused() { gone.push(a.0) } else { for x in mut s.sessions { if x.id == a.0 { x.doubt = 0 } } } } }
     let old = std.mem.replace(mut s.probes, Vec.new_linear<Probe>())
@@ -772,6 +777,8 @@ fn doubts(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
         for x in mut s.sessions { if x.id == p.id && x.doubt != 0 { if there { x.doubt = 0 } else if p.pipe.over { gone.push(x.id) } else { asked = true } } }
         if asked && !gone.contains(p.id) { s.probes.push_linear(move p) } else { let Probe { pipe, .. } = move p; leave(mut s, move pipe, now, true) }
     }
+    // Only now: this thread may not have run for longer than that, and then the answer is there and was not looked at.
+    for x in s.sessions { if x.doubt != 0 && now >= x.doubt { gone.push(x.id) } }
     let ended = false
     for x in mut s.sessions {
         if x.over || !gone.contains(x.id) { continue }
@@ -930,6 +937,10 @@ fn let_go_of(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.N
     })
 }
 
+/// Two devices that call each other at the same moment miss one another's first pings, for their routers let nobody in yet, and would try again 5 s later. So the
+/// side that dialed asks for a direct way until there is one: at once, and again after so long; the last one from then on. Tailcat.swift asks after 1, 3 and 6 s,
+/// then every 15 (`routeChecks`).
+const SEEK: [u64; 5] = [250, 750, 2000, 3000, 15_000]
 /// How the session goes is looked at often after something moved, and seldom on a quiet link.
 fn way_every(moved: u64, now: u64) -> u64 { if now < moved + 10_000 { 250 } else { 1000 } }
 
@@ -1034,6 +1045,11 @@ fn turn(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
                 let way = h.pipe.route(s.net)
                 if way != x.way { s.news = true }
                 x.way = way
+                if x.way == "relay" && !x.host && now >= x.seek_at {
+                    h.pipe.seek(s.net)
+                    x.seek_at = now + SEEK[std.num.min(x.sought, SEEK.len() - 1)]
+                    x.sought = x.sought + 1
+                }
                 x.looked = now
             }
             if x.got.len() != had {

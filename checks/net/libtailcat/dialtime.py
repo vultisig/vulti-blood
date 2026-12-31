@@ -1,6 +1,9 @@
 """Where the time of a dial goes: dialtime.py GO.so BLOOD.so RELAY_JSON ROUNDS MS ...   (./live.sh ... dialtime ROUNDS MS ...)
 MS: a round trip between a device and the relay; so there and back between two devices takes twice that. Relay alone. The server speaks first, as in
 automatic sync. For each pairing, the rounds in turns, medians in ms, and in round trips to the relay:
+With START=1 instead: what a server costs that has just begun: a client dials it as soon as server_start has returned, and again a second later.
+With BULK=N instead (N of the sizes) what an open connection carries, one way, from the first byte written to the other side's word that it has all, in ms:
+  up, down of 100 B, 100 KB, 1 MB and 16 MB, the first of them right after the dial; and small: ten writes of 100 B at once, then their answer; the same after a second of rest.
   dial    client_new to a connection     word   to the server's first 100 bytes    ask    100 bytes there and 100 back on it    again   a new client, at once"""
 import collections
 import socket
@@ -23,8 +26,8 @@ def hole():
     dead.update(alive)
 
 
-def proxy(delay):
-    l = socket.create_server(("127.0.0.1", 0), backlog=256)
+def proxy(delay, at="127.0.0.1", port=0, to="127.0.0.1"):
+    l = socket.create_server((at, port), backlog=256)
 
     def carry(a, b):
         q, more = collections.deque(), threading.Condition()
@@ -62,7 +65,7 @@ def proxy(delay):
     def one(a):
         # TCP's own handshake is a round trip too.
         time.sleep(2 * delay)
-        b = socket.create_connection(("127.0.0.1", relay["derp_tls_port"]))
+        b = socket.create_connection((to, relay["derp_tls_port"]))
         for s in (a, b):
             s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         alive.extend((a, b))
@@ -104,6 +107,99 @@ def once(cl, address):
     cl.close(c)
     return t[1] - t[0], t[2] - t[0], t[3] - t[2]
 
+
+SIZES = (100, 100_000, 1_000_000, 16_000_000)[:int(os.environ.get("BULK") or 4)]
+
+
+def carrier(l, ln):
+    """u SIZE: takes that many and says so with one byte. d SIZE: sends that many."""
+    def talk(h):
+        while True:
+            s, b, _ = l.read_all(h, NONE, 9)
+            if s != OK or len(b) < 9:
+                return
+            n = int.from_bytes(b[1:], "big")
+            if b[:1] == b"u":
+                if l.read_all(h, NONE, n)[0] != OK or l.write_all(h, NONE, b"k")[0] != OK:
+                    return
+            elif l.write_all(h, NONE, b"d" * n)[0] != OK:
+                return
+
+    while True:
+        s, h = l.handle("listener_accept", ln, NONE)
+        if s != OK:
+            return
+        threading.Thread(target=talk, args=(h,), daemon=True).start()
+
+
+def carried(cl, address):
+    c = U64(need(cl.handle("client_new", J({"address": address}))))
+    h = need(cl.handle("client_dial", c, cl.token(20), 47824, 1))
+    out = []
+
+    def one(op, n, parts=1):
+        t = time.monotonic()
+        head = op + n.to_bytes(8, "big")
+        if op == b"u":
+            data = head + b"u" * n
+            step = -(-len(data) // parts)
+            for i in range(0, len(data), step):
+                need(cl.write_all(h, NONE, data[i:i + step]))
+            assert cl.read_all(h, NONE, 1)[1] == b"k"
+        else:
+            need(cl.write_all(h, NONE, head))
+            assert len(cl.read_all(h, NONE, n)[1]) == n
+        out.append((time.monotonic() - t) * 1000)
+
+    for n in SIZES:
+        one(b"u", n), one(b"d", n)
+    one(b"u", 1000, 10)
+    time.sleep(1)
+    one(b"u", 1000, 10)
+    cl.close(h)
+    cl.close(c)
+    return out
+
+
+for ms in all_ms if os.environ.get("BULK") else []:
+    port = proxy(ms / 2000)
+    hosts = {}
+    for n, l in libs.items():
+        s, a = server(l, port)
+        ln = U64(need(l.handle("server_listen", s, NONE, 47824, 1)))
+        threading.Thread(target=carrier, args=(l, ln), daemon=True).start()
+        hosts[n] = a
+    time.sleep(3)
+    got = collections.defaultdict(list)
+    for _ in range(rounds):
+        for sn in libs:
+            for cn in libs:
+                got[sn, cn].append(carried(libs[cn], hosts[sn]))
+                if rounds == 1:
+                    print(sn, cn, [round(x) for x in got[sn, cn][-1]], flush=True)
+    names = [f"{w}{n}" for n in ("100B", "100K", "1M", "16M") for w in ("up", "down")][:2 * len(SIZES)] + ["small", "rested"]
+    for (sn, cn), r in got.items():
+        print(f"{ms:4} ms  {cn:5} dials {sn:5}  " + "  ".join(f"{w} {statistics.median(x):.0f}" for w, x in zip(names, zip(*r))), flush=True)
+for ms in all_ms if os.environ.get("START") else []:
+    port = proxy(ms / 2000)
+    got = collections.defaultdict(list)
+    for _ in range(rounds):
+        for sn, l in libs.items():
+            s = U64(need(l.handle("server_new", J({"region": region(port)}))))
+            need(l.plain("server_start", s, l.token(10)))
+            identity = json.loads(need(l.text("info", s, NONE)))
+            ln = U64(need(l.handle("server_listen", s, NONE, 47824, 1)))
+            threading.Thread(target=host, args=(l, ln), daemon=True).start()
+            dial = once(libs["go"], identity["address"])[0]
+            time.sleep(1)
+            warm = once(libs["go"], identity["address"])[0]
+            got[sn].append((dial, warm))
+            l.close(s)
+    for sn, r in got.items():
+        d, w = (statistics.median(x) * 1000 for x in zip(*r))
+        print(f"{ms:4} ms  {sn:5} serves: dialled as it starts {d:.0f}, a second later {w:.0f}: the start costs {d - w:.0f}", flush=True)
+if os.environ.get("BULK") or os.environ.get("START"):
+    os._exit(0)
 
 for ms in all_ms:
     port = proxy(ms / 2000)

@@ -90,6 +90,25 @@ test "the app that comes to the front begins the local network anew and dials at
     }
 }
 
+test "a road that was opened without the local network announces nothing and looks for nobody, until it is told that it may" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, Town } {
+        let r = Road.open(Options { name: "Test", tailcat: false, local: false }) catch { _ => { assert false; return } }
+        r.auto(true, true, 1, false, [])
+        std.sys.Clock.sleep(std.time.nanos(500_000_000))
+        let (quiet, looks) = r.all.with_mutex({ mut s => (s.sync_tcp.len() == 0 && s.tcp.len() == 0 && s.auto.announced == 0, s.looking) })
+        r.near()
+        let port = announced(r, 0)
+        let (now_looks, round) = r.all.with_mutex({ mut s => (s.looking, s.auto.names.len()) })
+        // Said each round of the app's: nothing begins anew.
+        for _ in 0..5u64 { r.near(); std.sys.Clock.sleep(std.time.nanos(20_000_000)) }
+        let same = r.all.with_mutex({ mut s => s.auto.announced == port && s.auto.names.len() == round })
+        let good = port != 0 && takes(r, port)
+        r.close()
+        assert quiet && looks == 0
+        assert now_looks != 0 && same && good
+    }
+}
+
 /// How many have come to `at` in so many hundredths of a second.
 fn callers(at: std.os.Fd, most: u64, mut kept: Vec<std.os.Fd>, wait: u64) needs { std.sys.Net, std.sys.Clock } {
     for _ in 0..wait {
@@ -404,6 +423,37 @@ test "a session whose address Bonjour takes back: kept while somebody is there, 
                     }
                     std.sys.Net.close_quiet(move at)
                 }
+            }
+        }
+    }
+}
+
+test "a machine so busy that the road's thread sleeps past the three seconds: an answer that is there by then counts" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, nearby.Nobody } {
+        match move try std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {}) {
+            .Err(_) => assert false,
+            .Ok(at) => {
+                let port = std.sys.Net.local_port(at) catch { _ => 0 }
+                match move try Road.open(Options { name: "Test", tailcat: false, local: false }) {
+                    .Err(_) => assert false,
+                    .Ok(r) => {
+                        let stays = r.all.with_mutex({ mut s =>
+                            let x = session(77, "auto-busy", false, ms())
+                            x.joined = true
+                            x.near = .Some(std.sys.SocketAddr.localhost(port))
+                            // Asked long ago.
+                            x.doubt = 1
+                            s.sessions.push(x)
+                            match move road.pipe.Pipe.dial(std.sys.SocketAddr.localhost(port)) { .Ok(p) => s.probes.push_linear(Probe { id: 77, pipe: p }), .Err(_) => () }
+                            std.sys.Clock.sleep(std.time.nanos(50_000_000))
+                            doubts(mut s, ms())
+                            s.sessions.any({ y => y.id == 77 && !y.over && y.doubt == 0 })
+                        })
+                        r.close()
+                        assert stays
+                    }
+                }
+                std.sys.Net.close_quiet(move at)
             }
         }
     }

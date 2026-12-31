@@ -93,3 +93,71 @@ test "filling in has a page of its own, with a second step where codes have a pl
     first_run_next(mut s)
     assert s.screen == (app.Screen.System { screen: .Permissions })
 }
+
+// A computer with these browsers, by their place in `ui_shell.open.BROWSERS`. All else is refused.
+layer Has(which: [u64]): app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; app.host.spent(move j); 0 }
+    fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
+    fn leave(_ticket: u64) { }
+    fn end(move _a: ui_shell.jobs.Answer) { }
+    fn now(ask: app.host.Now) -> app.host.Said {
+        match ask {
+            .Permits => .Text { text: "network person fill codes extension browsers" }
+            .Has { app } => { for i in which { if ui_shell.open.BROWSERS[i].id == app { return .Yes } }; .No }
+            _ => .No
+        }
+    }
+}
+
+test "the browsers' row opens the steps of the one that is here, names several under it, and is not there without any" {
+    for os in [app.os.Os.Mac, .Linux, .Windows] {
+        let none: Vec<u64> = []
+        for here in [none, [6], [0, 1, 6]] {
+            provide { Has(here) } {
+                let s = fresh()
+                s.words.os = os
+                first_run(mut s)
+                assert s.system.allowed.rows.contains(.Browsers) == !here.is_empty() && s.system.allowed.rows.contains(.Extension)
+                if here.is_empty() { continue }
+                first_run_next(mut s)
+                s.todo = []
+                let w = app.walk.Walk.new(move s, "")
+                let row = "Browser extension. Fills and saves logins in your browser."
+                assert w.press(row) == ""
+                let n = here[0]
+                if here.len() > 1 {
+                    let t = app.screens_tests.seen(mut w)
+                    for i in here { assert t.contains(ui_shell.open.BROWSERS[i].name) }
+                    assert w.s.todo.is_empty() && w.press(ui_shell.open.BROWSERS[n].name) == ""
+                }
+                assert w.s.todo.len() == 1 && w.s.todo[0] is .System { work: .Steps { browser } } && browser == n
+                w.s.todo = []
+                open_steps(mut w.s, n)
+                assert app.screens_tests.seen(mut w).contains("Add ${app.own_name.NAME} to ${ui_shell.open.BROWSERS[n].name}") && step_live(w.s, n)
+                assert w.press("Done") == "" && w.s.sheet == .None && w.s.screen == (app.Screen.System { screen: .Permissions }) && step_live(w.s, n) == !os.desktop()
+                // Nobody tells whether the steps were taken: the row does not say so.
+                assert !app.screens_tests.seen(mut w).contains("Browser extension. Fills and saves logins in your browser. Allowed")
+                w.s.close()
+            }
+        }
+    }
+}
+
+test "on a Mac Safari's row opens Safari's own steps, and is green once Safari says that it is on" {
+    provide { Has([0]) } {
+        let s = fresh()
+        s.words.os = .Mac
+        first_run(mut s)
+        first_run_next(mut s)
+        s.todo = []
+        let w = app.walk.Walk.new(move s, "")
+        assert w.press("Safari extension. Fills and saves logins in your browser.") == ""
+        assert w.s.todo.len() == 1 && w.s.todo[0] is .System { work: .Steps { browser: SAFARI } }
+        w.s.todo = []
+        open_steps(mut w.s, SAFARI)
+        assert app.screens_tests.seen(mut w).contains("Add ${app.own_name.NAME} to Safari") && w.press("Done") == ""
+        allow_reply(mut w.s, .Extension, false, .Yes)
+        assert app.screens_tests.seen(mut w).contains("Safari extension. Fills and saves logins in your browser. Allowed")
+        w.s.close()
+    }
+}
