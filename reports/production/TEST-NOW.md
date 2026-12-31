@@ -32,20 +32,24 @@ Status at 31 December 06:50 UTC: every platform has a row; Linux has six files. 
 | iPhone | built by the iOS agent: `sh scripts/test-now/iphone.sh DEVICE`, "iPhone" below; it ends with the path of `VultiBlood.app`, its SHA-256 and the two lines that install and start it | printed by the script | `vulti-wip/capture-2` 6dc7afb6e until it is on main (screenshots and shared screens work in it) | **the script has never run on a Mac**; it installs nothing by itself. `org.vulti.blood` 26.46 (4422): it goes OVER the installed app, its vault and its keys; there is no trial build for a phone |
 | Apple Watch | built by the iOS agent: steps W0 to W6 in "Apple Watch" below | | main 140106db0, with a compiler of its own for the watch (vulti/targets-watch 58cbbf01 and one line changed) | **none of it has run on a Mac**: the first run may stop at W3, W4 or W5. Useful only with the iPhone app of this tree under `org.vulti.blood` ("iPhone" below, built with the watch app inside) |
 
-## Which std library a package was built with: NOT KNOWN YET for most (31 December 07:25 UTC)
+## Which std library a package was built with (31 December 07:35 UTC)
 
-Session A found that two std stores are in use. The std that belongs to the pinned compiler is the one built from the
-compiler's own tree (565f42c7). A store built from the toolkit's tree (7877893d) has an OLDER std in 14 files: among
-them, a library's waiting thread wakes every 20 ms for ever (a phone's or a watch's battery), and Apple's targets lack
-the newer call that reads a folder. Session A's gates and `scripts/test-now` build from the compiler's tree; GitHub's
-gate (`checks/ci/tools.sh`) builds from the toolkit's. Each platform's session has been asked which one its packages
-took; a package on the older std is rebuilt.
+Ruled by the coordinating session: THE std is the pinned compiler's own, built from the compiler's tree (565f42c7), on
+every platform and in every gate. A store built from the toolkit's tree (7877893d) has an OLDER std in 14 files: a
+library's waiting thread wakes every 20 ms for ever (a phone's or a watch's battery), and Apple's targets lack the newer
+call that reads a folder. A store says which std it is by the one folder under `STORE/k2-std`: the compiler's is
+`afceeaef8cd7…`, the older `bfb68fb0cdff…`. A release build refuses another from `vulti-wip/release-std` 83fd0d15 on
+(with session A; not on main yet).
 
 | Package | Std |
 |---|---|
+| The wasm page | **std: the compiler's** (built in a clean checkout of 565f42c7; the wasm session) |
+| Windows | **std: the compiler's** (`windows/pkg/toolchain/get.sh` builds the store at the compiler's pin; the Windows session, by the scripts) |
 | Mac, iPhone (`scripts/test-now`) | the compiler's, by session A's reading; the shell session is asked to confirm |
 | Apple Watch | its own compiler's tree (W3); asked whether that tree has the two mends |
-| Android, Wear, Windows, Linux, the wasm page | **asked, not answered yet** |
+| Android | **asked, not answered yet**: until it is, take it as unknown |
+| Wear OS | **asked, not answered yet**: until it is, take it as unknown |
+| Linux | **asked, not answered yet** |
 | Browser extension zips | none: no Blood code in them |
 
 ## The icon: red for Vulti Blood everywhere (the owner, 31 December)
