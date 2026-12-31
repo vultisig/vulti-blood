@@ -463,14 +463,14 @@ fn sheet_two(wide: f32, no: f32, go: f32) -> (f32, f32) {
 }
 
 /// Cancel and what the sheet is for, on a phone. iOS has both as wide as the wider.
-fn sheet_pair(s: App, mut v: ui.View<Msg>, no: str, go: str, on: bool, c: app.look.Ink, move msg: Msg) {
+fn sheet_pair(s: App, mut v: ui.View<Msg>, go: str, on: bool, c: app.look.Ink, move msg: Msg) {
     let ios = s.words.os == .Ios
     let (pt, pad, high) = sheet_letters(ios, s.phone_action_pt)
     let font = app.look.font(pt, ui.FACE_SEMIBOLD)
     let (a, b) = (v.measure_text(s.t("Cancel"), font) + pad, v.measure_text(s.t(go), font) + pad)
     let both = std.num.max(a, b)
     let (l, r) = if ios { sheet_two(s.sheet_wide(), both, both) } else { sheet_two(s.sheet_wide(), a, b) }
-    app.look.sheet_action(mut v, no, s.t("Cancel"), false, true, c, .Cancel, l, high, pt, ios)
+    app.look.sheet_action(mut v, "cancel", s.t("Cancel"), false, true, c, .Cancel, l, high, pt, ios)
     app.look.sheet_action(mut v, "go", s.t(go), true, on, c, move msg, r, high, pt, ios)
 }
 
@@ -508,7 +508,7 @@ fn form_action(s: App, mut v: ui.View<Msg>, key: str, label: str, limit: f32, co
 fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, on: bool, c: app.look.Ink, move msg: Msg) {
     if on { v.key(.Enter, ui.Mods {}, msg.clone()) }
     if s.words.os.phone() && !s.phone_form() {
-        sheet_pair(s, mut v, "cancel", go, on, c, move msg)
+        sheet_pair(s, mut v, go, on, c, move msg)
         return
     }
     if s.phone_form() {

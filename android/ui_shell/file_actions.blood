@@ -1,4 +1,0 @@
-// Where a change of the system's text size must lay a screen of files out anew.
-namespace app
-
-fn phone_file_area(s: App) -> bool { s.file_page().is_some() || s.shared_file().is_some() }

@@ -18,6 +18,9 @@ namespace app
     Shot
 }
 
+/// For a picture that a person takes, not for a code.
+fn For.still(f: For) -> bool { f == .Shot || f == (For.Form { what: .Card }) || f == (For.Form { what: .Id }) }
+
 /// Why there is no picture (`notAllowed` of the Swift).
 @derive(Copy, Eq) pub enum NoEye { None, NotAllowed, NotFound }
 
@@ -26,6 +29,8 @@ pub struct Eye {
     /// Which opening it is: a camera that comes for an earlier one is ended.
     turn: u64 = 0
     camera: Option<ui_shell.camera.Running> = .None
+    /// The picture is being taken.
+    taking: bool = false
     no: NoEye = .None
     /// A passkey sign-in code was in view.
     passkey: bool = false
@@ -47,7 +52,8 @@ fn eye_open(mut s: App, to: For) {
     if to == .Nothing { return }
     s.items.eye.to = to
     // Not of the vault's span: one that comes after a Lock is ended here, by its turn.
-    s.ask(.App, .Camera, .Items { wanted: .Camera { turn: s.items.eye.turn } })
+    let job = if to.still() && s.words.os == .Android { ui_shell.jobs.Job.Photos { most: 1, camera: true } } else { ui_shell.jobs.Job.Camera }
+    s.ask(.App, move job, .Items { wanted: .Camera { turn: s.items.eye.turn } })
 }
 
 /// The picture goes at once, the camera in the next turn.
@@ -55,6 +61,7 @@ fn eye_close(mut s: App) {
     if s.items.eye.to == .Nothing { return }
     s.items.eye.to = .Nothing
     s.items.eye.turn += 1
+    s.items.eye.taking = false
     s.items.eye.no = .None
     s.items.eye.passkey = false
     std.text.zeroize(mut s.items.eye.last)
@@ -88,7 +95,7 @@ fn eye_turn(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link,
     eye_of_scan(mut s)
     // What Get found has gone, and its sheet with it.
     if s.sheet == (Sheet.Items { sheet: .WifiCode { id: "" } }) && !s.found_wifi() { s.close_form() }
-    if s.items.eye.sheet() is .Some(what) { if !s.scans(what) { eye_close(mut s) } }
+    if s.items.eye.sheet() is .Some(what) { if !s.scans(what) || (s.items.eye.to.still() && !s.still_form(what)) { eye_close(mut s) } }
     if s.items.eye.to == .Shot && s.sheet != (Sheet.Items { sheet: .TakePhoto }) { eye_close(mut s) }
     for c in std.mem.replace(mut s.items.eye.ending, []) {
         if s.items.eye.camera.is_none() { let _ = app.host.Host.now(.CameraView { camera: .None, window: s.items.eye.window }) }
@@ -236,6 +243,7 @@ fn passkey_words(s: App) -> str {
 /// The sheet over a form, which is seen under it.
 fn draw_scan(s: App, mut v: ui.View<Msg>, what: Scan, c: app.look.Ink) {
     let (title, under, choose, done) = match what {
+        .Card | .Id => (s.item_form_title(), "", s.t("Take Photo"), "Cancel")
         .Transfer => (s.t("Hold a Google Authenticator export code up to the camera"), s.transfer_so_far(), s.t("Choose a picture"), "Done")
         .Wifi => (s.t("Hold the Wi-Fi code up to the camera"), s.t("Or choose a picture of it, such as a screenshot."), s.t("Choose image"), "Cancel")
         _ => (s.t("Hold the site's QR code up to the camera"), s.t("Or choose a picture of it, such as a screenshot."), s.t("Choose image"), "Cancel")
@@ -269,7 +277,8 @@ fn scan_controls(s: App, mut v: ui.View<Msg>, what: Scan, choose: str, done: str
 fn scan_buttons(s: App, mut v: ui.View<Msg>, what: Scan, choose: str, done: str, c: app.look.Ink) {
     if s.words.os.phone() {
         let ios = s.words.os == .Ios
-        phone_camera_action(mut v, "choose", choose, !s.items.scanning, ios, s.phone_action_pt, c.primary, .None, .Items { msg: .ScanPicture { what } })
+        if s.items.eye.to.still() { phone_camera_action(mut v, "shutter", choose, s.shutter_ready(s.items.eye.turn), ios, s.phone_action_pt, c.primary, .None, .Items { msg: .Shutter }) }
+        else { phone_camera_action(mut v, "choose", choose, !s.items.scanning, ios, s.phone_action_pt, c.primary, .None, .Items { msg: .ScanPicture { what } }) }
         phone_camera_action(mut v, "done", s.t(done), true, ios, s.phone_action_pt, c.primary, .Some(c.quiet), .Cancel)
         return
     }

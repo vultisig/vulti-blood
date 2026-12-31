@@ -34,7 +34,7 @@ struct App {
     error: str = ""
     screen: Screen = .List
     todo: Vec<Task> = []
-    sheet_no: u64 = 0, menu: u8 = 0, words: Words = Words {}, handset: bool = true, sheet: Sheet = .None, items: Items = Items {}, open: Open = Open {}
+    sheet_no: u64 = 0, menu: u8 = 0, words: Words = Words {}, sheet: Sheet = .None, items: Items = Items {}, open: Open = Open {}
     active: bool = true, shared: bool = false, save: bool = false, keep: bool = false, actions: Vec<Msg> = []
     phone_action_pt: f32 = 15.0, wide: f32 = 220.0
 }

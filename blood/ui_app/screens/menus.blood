@@ -138,7 +138,7 @@ pub fn menu_choices(s: App) -> Vec<Choice> {
                 let on = s.imports()
                 out.push(Choice { on, ..line_of_menu("file", s.t("File"), .Items { msg: .PickFile }, "doc") })
                 out.push(Choice { on, ..line_of_menu("photos", s.t("Choose from Photos"), .Items { msg: .PickPhotos }, "photo") })
-                if s.words.os.desktop() || s.words.os == .Ios { out.push(Choice { on, ..line_of_menu("take", s.t("Take Photo"), .Items { msg: .TakePhoto }, "camera") }) }
+                if s.words.os != .Mac { out.push(Choice { on, ..line_of_menu("take", s.t("Take Photo"), .Items { msg: .TakePhoto }, "camera") }) }
                 out.push(line_of_menu("folder", s.t("New Folder"), .Items { msg: .Ask { sheet: .NewFolder { inside: s.items.folder.clone() } } }, "folder.badge.plus", false, true))
                 return out
             }

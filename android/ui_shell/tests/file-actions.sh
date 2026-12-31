@@ -8,7 +8,7 @@ trap 'rm -rf "$d"' EXIT
 export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0
 cd "$d"
 echo 'Package { name: "app", src: ".", caps: [] }' >package.blood
-cp "$ws/app/screens/wrapped_action.blood" "$here/file_actions.blood" "$here/tests/file_actions_tests.blood" .
+cp "$ws/app/screens/wrapped_action.blood" "$here/tests/file_actions_tests.blood" .
 {
     echo 'namespace app'
     # The actual Android branches include the common Enter shortcut.
@@ -17,7 +17,7 @@ cp "$ws/app/screens/wrapped_action.blood" "$here/file_actions.blood" "$here/test
     echo '    assert false }'
     sed -n '/^fn say_button(/,/^    }$/p' "$ws/app/screens/way_in.blood"
     echo '    assert false }'
-    sed -n '/^fn phone_text_reflows(/,/^}/p' "$here/entry.blood"
+    sed -n '/^fn phone_file_area(/p; /^fn phone_text_reflows(/,/^}/p' "$here/entry.blood"
     sed -n '/^fn sheet_letters(/,/^}/p; /^fn sheet_one(/p; /^fn sheet_two(/,/^}/p; /^fn sheet_pair(/,/^}/p' "$ws/app/screens/entry.blood"
     sed -n '/^fn phone_camera_action(/,/^}/p' "$ws/app/screens/camera.blood"
     echo 'fn shared_button(s: App, mut v: ui.View<Msg>, c: app.look.Ink, here: bool) {'

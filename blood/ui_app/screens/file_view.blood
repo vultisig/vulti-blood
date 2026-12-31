@@ -16,7 +16,8 @@ pub struct FilePreview {
 // Keep the preview out of the ordinary text and accessibility caches.
 // Bound both the bytes read for a page and its UTF-8 rendering before
 // adding the ellipsis. One UTF-16 unit needs at most three UTF-8 bytes.
-const PREVIEW_BYTES: u64 = 32768
+// As much as the released app shows of one, which cuts the rest off: here Next has it.
+const PREVIEW_BYTES: u64 = 524288
 const PREVIEW_UNITS: u64 = PREVIEW_BYTES / 3
 
 fn preview_end(data: [u8], order: Option<bool>) -> u64 {
@@ -300,11 +301,9 @@ fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if next {
                 app.look.icon_as(mut v, "later", s.t("Next"), "chevron.right", c.primary, .Button, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: true, arrow: false } }, "", 48.0, 18.0, 1u8, 48.0)
             }
-            app.look.icon_as(mut v, "done", s.t("Done"), "checkmark", c.primary, .Button, .Cancel, "", 48.0, 18.0, 1u8, 48.0)
-        } else {
-            if p.text.is_some() && s.words.os.desktop() { say_button(s, mut v, "copy", "Copy", .Pale, true, c, .Items { msg: .CopyText }) }
-            say_button(s, mut v, "done", "Done", .Filled, true, c, .Cancel)
         }
+        if p.text.is_some() && s.words.os.desktop() { say_button(s, mut v, "copy", "Copy", .Pale, true, c, .Items { msg: .CopyText }) }
+        say_button(s, mut v, "done", "Done", .Filled, true, c, .Cancel)
     }) { mut v =>
         if !current { return }
         let key = s.items.preview.key
