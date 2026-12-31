@@ -5,6 +5,7 @@ namespace ui_shell.wait
 @repr(transparent) pub struct Semaphore { priv raw: u64 }
 @derive(Copy)
 @repr(transparent) pub struct Queue { priv raw: u64 }
+pub fn numbered(n: u64) -> (Semaphore, Queue) { (Semaphore { raw: n }, Queue { raw: n }) }
 
 @target(os: "macos")
 pub shareable extern service Dispatch {

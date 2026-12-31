@@ -172,7 +172,6 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
         }) { .Ok(at) => at, .Err(back) => { ended(move back); return 0 } }
         let s = App.new(words_)
         s.words.book = app.dates.open()
-        s.handset = true
         s.view_root = ui.key("phone").child("root")
         s.dark = line[2] == "dark"
         provide { app.device.Folder(folder.clone()) } { s.load() }
@@ -375,8 +374,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 stop_pinch(mut d.front.s)
                 ui.android.cancel(mut d.view.inner.window)
                 dismiss_paste(mut d.front)
-                phone_photo_hidden(mut d.front.s)
-                item_camera_hidden(mut d.front.s)
+                still_hidden(mut d.front.s)
                 d.layout_pending = true
                 d.reader.forget()
                 d.front.visible(false)
@@ -734,6 +732,9 @@ fn pictures(mut s: App, h: u64) needs { ui.WindowHost } {
     if s.forget_pictures { s.forget_pictures = false; ui.forget_pictures() }
 }
 
+// Where a change of the system's text size must lay a screen of files out anew.
+fn phone_file_area(s: App) -> bool { s.file_page().is_some() || s.shared_file().is_some() }
+
 fn phone_text_reflows(s: App) -> bool {
     s.menu != 0 || s.items.rows.menu.is_some() ||
     !s.error.is_empty() || s.system.help.open.is_some() || phone_file_area(s) || s.sheet != .None ||
@@ -798,8 +799,7 @@ fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
         return move k
     }
     dismiss_paste(mut f)
-    if f.presence != .Visible && (m is .Items { msg: .TakePhoto } || m is .Items { msg: .Shutter } ||
-        m is .Items { msg: .StartItemCamera { .. } } || m is .Items { msg: .ItemShutter { .. } }) { return move c }
+    if f.presence != .Visible && (m is .Items { msg: .TakePhoto } || m is .Items { msg: .Shutter } || m is .Items { msg: .ScanStill { .. } }) { return move c }
     if m is .Items { msg: .PasteCode } { f.scan_paste = true; return move c }
     let k = move c
     if m is .Escape && f.s.phone_back() == .Search {

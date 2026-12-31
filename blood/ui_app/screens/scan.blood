@@ -14,9 +14,9 @@ fn App.scans(s: App, what: Scan) -> bool {
     false
 }
 
-// Linux currently reads licence barcodes but has no text reader. Keep
+// Linux and Android read licence barcodes but have no text reader here. Keep
 // attaching card photos independent of the optional OCR capability.
-fn App.photo_only(s: App, what: Scan) -> bool { what == .Card && s.words.os == .Linux }
+fn App.photo_only(s: App, what: Scan) -> bool { what == .Card && (s.words.os == .Linux || s.words.os == .Android) }
 
 fn App.scan_busy(s: App, what: Scan) -> bool {
     s.items.scanning || (s.photo_only(what) && (s.items.busy || s.photo_count() >= PHOTOS_MOST))
@@ -53,7 +53,7 @@ fn App.scan_wanted(s: App, what: Scan, turn: u64) -> bool { turn == s.items.scan
 /// The system camera returns one confirmed still. A tap queued before a
 /// form was dismissed must not open the camera on the next form.
 fn App.still_form(s: App, what: Scan) -> bool {
-    s.words.os == .Ios && (what == .Card || what == .Id) && s.open.there() &&
+    s.words.os.phone() && (what == .Card || what == .Id) && s.open.there() &&
         s.screen == .Unlocked && !s.items.picking && !s.items.busy && !s.keeping() && !s.saving() &&
         s.scans(what) && s.photo_count() < PHOTOS_MOST
 }
@@ -64,6 +64,8 @@ fn App.offers_still(s: App, what: Scan) -> bool {
 
 fn scan_still(mut s: App, what: Scan, turn: u64) {
     if turn != s.items.scan_turn || !s.offers_still(what) { return }
+    // iOS has a camera page of its own for this; Android's camera is seen in ours.
+    if s.words.os == .Android { s.items.scan_note = ""; s.error = ""; eye_open(mut s, .Form { what }); return }
     s.items.scanning = true
     s.items.scan_note = ""
     s.error = ""
@@ -134,6 +136,12 @@ fn scanned(mut s: App, what: Scan, turn: u64, move a: ui_shell.jobs.Answer) need
             let r = move read
             defer r.wipe()
             match what { .Card => card_scanned(mut s, r.lines), .Id => id_scanned(mut s, r), _ => () }
+        }
+        // Android has turned the photo and made it small; its barcode is read beside the window.
+        .Pixels { pixels } => {
+            if what != .Id { let p = move pixels; p.wipe(); s.unread(what); return }
+            s.items.scanning = true
+            let _ = s.start(.Vault, .Items { job: .ReadLicence { turn, pixels: move pixels } })
         }
         x => { app.host.wipe(move x); s.unread(what) }
     }

@@ -311,7 +311,7 @@ pub fn spent(move j: ui_shell.jobs.Job) {
         .Write { bookmark: _, name: _, bytes } => { let b = move bytes; b.zeroize() }
         .Code { image } => { let b = move image; b.zeroize() }
         .Pixels { image, side: _ } => { let b = move image; b.zeroize() }
-        .Page { pdf, side: _ } => { let b = move pdf; b.zeroize() }
+        .Page { pdf, .. } => { let b = move pdf; b.zeroize() }
         .Photo { image, most: _ } => { let b = move image; b.zeroize() }
         .Read { image, barcodes: _ } => { let b = move image; b.zeroize() }
         .Png { pixels } => { let p = move pixels; p.wipe() }

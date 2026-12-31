@@ -5,10 +5,8 @@ struct DetailTap { s: App, enabled: bool, taps: Vec<u64> = [] }
 fn detail_tap_draw(t: DetailTap, mut v: ui.View<Msg>) {
     let c = app.look.ink(false)
     v.col("body", ui.Box { w: .Fill }) { mut v =>
-        if t.s.words.os == .Ios {
-            file_link_action(t.s, mut v, "open", "Open", t.enabled, c, .Items { msg: .OpenFile })
-            file_link_action(t.s, mut v, "export", "Export", t.enabled, c, .Items { msg: .Export })
-        }
+        file_link_action(t.s, mut v, "open", "Open", t.enabled, c, .Items { msg: .OpenFile })
+        file_link_action(t.s, mut v, "export", "Export", t.enabled, c, .Items { msg: .Export })
         phone_plain_action(mut v, "long", "b", "Den ausgewählten Anhang auf diesem Gerät öffnen", t.s.detail_touch(), true, c.primary, .Up)
         delete_row(t.s, mut v, c)
     }
@@ -27,10 +25,11 @@ fn detail_tap_heard(mut t: DetailTap, move m: Msg, move c: ui.Cmds<Msg>) -> ui.C
 
 test "phone detail actions wrap and preserve availability and confirmation" {
     for os in [app.os.Os.Ios, .Android] {
-        for width in [128.0f32, 256.0] {
+        for (width, pt) in [(128.0f32, app.look.BODY), (256.0, app.look.BODY), (256.0, 26.0)] {
             for enabled in [false, true] {
                 let t = DetailTap { s: App.new(app.words.Words.english()), enabled }
                 t.s.words.os = os
+                t.s.preview_body_pt = pt
                 let scene = ui.Scene.open<Msg>(128, width, 640.0)
                 let sh = ui.FakeShell {}
                 let _ = scene.step_with(t, mut sh, ui.OutlineText {}, detail_tap_draw)
@@ -42,7 +41,6 @@ test "phone detail actions wrap and preserve availability and confirmation" {
                 let bottom = 0.0f32
                 for key in ["open", "export", "long", "delete"] {
                     let file = key == "open" || key == "export"
-                    if file && os != .Ios { continue }
                     let parent = if key == "delete" { root.child("end").child("rows") } else { root }
                     let id = parent.child(key).child("b")
                     let r = scene.rect_of(id) ?? ui.Rect.zero()
@@ -62,9 +60,60 @@ test "phone detail actions wrap and preserve availability and confirmation" {
                     scene.input_with(mut t, .Down { x, y }, detail_tap_draw, detail_tap_heard)
                     scene.input_with(mut t, .Up { x, y }, detail_tap_draw, detail_tap_heard)
                 }
-                if os == .Ios && enabled { assert t.taps == [1u64, 2, 3, 4] }
+                if enabled { assert t.taps == [1u64, 2, 3, 4] }
                 else { assert t.taps == [3u64, 4] }
             }
         }
     }
+}
+
+/// A file's page on a phone, its vault open; no job was started.
+fn file_shown(os: app.os.Os) -> App {
+    let s = App.new(app.words.Words.english())
+    s.words.os = os
+    s.open.unlocked = 1
+    let e = app.items_tests.file("letter", "Letter", "")
+    if e.file is .Some(f) { s.items.here = f.blob.clone() }
+    s.open.contents.entries.push(move e)
+    s.path = [.Entry { id: "letter" }]
+    s.items.files = true
+    s
+}
+
+test "nothing is done to a phone's file, and none is added, while a chooser, a conversion or another job is going on" {
+    for os in [app.os.Os.Ios, .Android] {
+        for n in 0..6 {
+            let s = file_shown(os)
+            if n == 0 { s.items.picking = true }
+            if n == 1 { s.items.busy = true }
+            if n == 2 { s.open.unlocked = 0 }
+            if n == 3 { s.sheet = .Items { sheet: .File { id: "" } } }
+            if n == 4 { s.items.raw = [[1]] }
+            let (jobs, sheet) = (s.last_job, s.sheet.clone())
+            assert s.file_live() == (n > 3) && s.imports() == (n == 2 || n == 5)
+            let c = ui.Cmds.new<Msg>()
+            if n < 4 {
+                app.items.on(mut s, .Export, mut c)
+                app.items.on(mut s, .EditFile, mut c)
+                if n != 2 { app.items.on(mut s, .PickFile, mut c); app.items.on(mut s, .PickPhotos, mut c) }
+                assert s.last_job == jobs && s.sheet == sheet && s.asks.is_empty()
+            } else {
+                app.items.on(mut s, .Export, mut c)
+                assert s.last_job == jobs + 1
+            }
+        }
+    }
+}
+
+test "the file form's Save waits for the chooser that is open over it" {
+    let s = file_shown(.Android)
+    s.sheet = .Items { sheet: .File { id: "" } }
+    assert !s.items_ready()
+    s.items.name.set("Synthetic label")
+    assert s.items_ready()
+    s.items.picking = true
+    assert !s.items_ready()
+    s.items.picking = false
+    s.items.busy = true
+    assert !s.items_ready()
 }

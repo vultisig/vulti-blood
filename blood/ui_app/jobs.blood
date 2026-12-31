@@ -408,7 +408,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
         // What `.Quick` does when nothing changed.
         .Again => { app.stored.agent_again(); app.stored.stores_again(); app.places.even(); .Done }
         .Even => { app.places.even(); .Done }
-        .Quick { work } => {
+        .Quick { work } => try {
             let w = move work
             defer w.wipe()
             w.agent = true
@@ -429,6 +429,9 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             let i = mac.wire.In.new(w.entries)
             for _ in 0..i.count(8) ?? 0 { all.push(i.entry() ?? { break }) }
             .Rebuilt { list: app.fill.listing(all), of }
+        } catch { app.call.Fault { tag, why } =>
+            // Android closes the device key as the phone locks: the next Unlock makes the store.
+            if tag == 7 && app.this_os.OS == .Android { .Done } else { fail app.call.Fault { tag, why } }
         }
         .Seal { share, spare, passphrase, name, decoy } => {
             let p = move passphrase

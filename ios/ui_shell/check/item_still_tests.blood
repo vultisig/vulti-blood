@@ -1,5 +1,7 @@
 namespace app
-@derive(Copy, Eq) enum Os { Ios, Mac, Android }
+@derive(Copy, Eq) enum Os { Ios, Mac, Linux, Android }
+fn Os.phone(o: Os) -> bool { o == .Ios || o == .Android }
+@derive(Copy, Eq) enum For { Form { what: Scan } }
 @derive(Copy, Eq) enum Screen { Locked, Unlocked }
 struct Words { os: Os = .Ios }
 struct Open { unlocked: bool = true }
@@ -12,7 +14,9 @@ struct App {
     words: Words = Words {}, open: Open = Open {}, items: Items = Items {}
     screen: Screen = .Unlocked, menu: u64 = 0, error: str = "", form: Scan = .Card
     count: u64 = 0, requests: u64 = 0, reads: u64 = 0, saving_now: bool = false
+    eyes: u64 = 0
 }
+fn eye_open(mut s: App, to: For) { assert to == (For.Form { what: s.form }); s.eyes += 1 }
 fn App.scans(s: App, what: Scan) -> bool { s.form == what }
 fn App.photo_count(s: App) -> u64 { s.count }
 fn App.saving(s: App) -> bool { s.saving_now }
@@ -79,15 +83,17 @@ test "no queued camera tap on a new form, a full form or another platform" {
     s.form = .Card
     s.words.os = .Mac
     scan_still(mut s, .Card, 7)
+    // Android's camera is seen in a sheet of ours: no system page is asked for.
     s.words.os = .Android
     scan_still(mut s, .Card, 7)
+    assert s.eyes == 1
     s.words.os = .Ios
     s.count = 4
     scan_still(mut s, .Card, 7)
     s.count = 0
     s.screen = .Locked
     scan_still(mut s, .Card, 7)
-    assert !s.items.scanning && s.requests == 0
+    assert !s.items.scanning && s.requests == 0 && s.eyes == 1
 }
 
 test "late picker answers never replace another request or a saving form" {

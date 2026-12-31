@@ -4,7 +4,6 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$here/../../..; ws=${1:-$(mktemp -d)}
 VB_FOR=android "$root/blood/ui_app/workspace.sh" "$ws"; ws=$(cd "$ws" && pwd)
-patch -d "$ws/app" -p1 -s < "$here/../phone.patch"
 cp "$here/../sheet.blood" "$here/../passkeys.blood" "$here/phone_stand.blood" "$ws/app/core/"; cp "$here/sheet_tests.blood" "$ws/app/tests/"
 (cd "$ws" && blood test app -k "over another app" < /dev/null)
 c=$(mktemp -d); pf=$(ls -d "$ANDROID_HOME"/platforms/android-3* | tail -n 1)

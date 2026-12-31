@@ -309,8 +309,7 @@ fn folder_hears(k: ui.InputKind, folder: Option<str>) -> ui.Reply<Msg> {
 fn menu_row(s: App, mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.look.Ink, of: RowOf, move msg: Msg, body: |mut ui.View<Msg>| -> ()) {
     let lit = if of is .Folder { path } { s.items.rows.over == .Some(path.clone()) } else { false }
     v.stack(key, ui.Box { style: v.style(ui.Style { radius: 8.0, bg: .Some(if lit { c.primary.with_alpha(0.14) } else { ui.Color.clear() }) }), h: .Fixed { pt: h } }) { mut v =>
-        let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(app.look.row_press(c)) })
-        v.button_box("do", said, .Fill, .Fill, st, msg.clone())
+        app.look.press(mut v, "do", said, ui.Style { hover_bg: .Some(c.primary.with_alpha(0.08)), ..app.look.row_ground(c) }, msg.clone())
         row_commands(mut v, s.words.os, of, s.w / 2.0, s.h / 3.0)
         if s.words.os.desktop() { v.on_input { move e => desktop_file_event(move e, of, s.items.file_revision, s.opened_n) } }
         else if s.words.os == .Android {

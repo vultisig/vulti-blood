@@ -263,6 +263,13 @@ pub fn start(bell: Option<ui_shell.bell.Bell>) -> Scan needs { Av, ui_shell.cf.S
 /// `CameraStop` does beside the window. After that it is worth nothing.
 @derive(Copy)
 pub struct Running { priv session: ui_shell.cf.Ref, priv output: ui_shell.cf.Ref, priv delegate: ui_shell.cf.Ref, priv box: u64, priv frames: ui_shell.wait.Queue, priv came: ui_shell.wait.Semaphore, priv noted: ui_shell.wait.Semaphore }
+/// The camera of a system that is no Apple's, by its host's own number, which is not 0. Nothing of Apple's is ever asked with it.
+pub fn Running.numbered(n: u64) -> Option<Running> {
+    let r = ui_shell.cf.at_address(n)?
+    let (s, q) = ui_shell.wait.numbered(n)
+    .Some(Running { session: r, output: r, delegate: r, box: n, frames: q, came: s, noted: s })
+}
+pub fn Running.number(r: Running) -> u64 { r.box }
 pub fn Scan.pass(move s: Scan) -> Running {
     let Scan { session, output, delegate, box, frames, came, noted } = s
     Running { session: session.park(), output: output.park(), delegate: delegate.park(), box, frames, came, noted }
