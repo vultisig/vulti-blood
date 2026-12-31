@@ -1,0 +1,39 @@
+/// @scrub on arm64_32, for checks/watch/arm64-32 alone: the same work with and without the mark, so that the search of the stack that follows can be seen
+/// to find what the mark takes away. `how`: 0 plain, 1 marked, 2 and 3 the same with a call between them,
+/// 4 and 5 with a trap at the end, 6 marked but not the function it calls. For 5 and 6 the language promises nothing: they are told, not judged.
+namespace mac.scrub_test
+
+@inline(never) fn fill(seed: u64, bad: u64) -> u64 {
+    let secret = seed.black_box().wrapping_mul(0x9e3779b97f4a7c15)
+    let held: [u64; 200] = [0; 200]
+    for i in 0..200 { held[i] = (secret ^ i).black_box() }
+    let sum = 0u64
+    for i in 0..200 { sum = sum.wrapping_add(held[(i * 7) % 200].black_box()) }
+    if bad != 0 { held[200 + bad.black_box()] } else { sum }
+}
+@inline(never) fn plain(seed: u64, bad: u64) -> u64 { fill(seed, bad) ^ 1 }
+@scrub fn marked_out(seed: u64, bad: u64) -> u64 { marked(seed, bad) ^ 1 }
+@scrub fn half(seed: u64, bad: u64) -> u64 { fill(seed, bad) ^ 1 }
+@scrub fn marked(seed: u64, bad: u64) -> u64 {
+    let secret = seed.black_box().wrapping_mul(0x9e3779b97f4a7c15)
+    let held: [u64; 200] = [0; 200]
+    for i in 0..200 { held[i] = (secret ^ i).black_box() }
+    let sum = 0u64
+    for i in 0..200 { sum = sum.wrapping_add(held[(i * 7) % 200].black_box()) }
+    if bad != 0 { held[200 + bad.black_box()] } else { sum }
+}
+
+@export("vb_mac_test_scrub")
+pub fn vb_mac_test_scrub(how: u64, seed: u64, mut out: [u8]) -> i32 {
+    let got = match how.black_box() {
+        0 => fill(seed, 0)
+        1 => marked(seed, 0)
+        2 => plain(seed, 0)
+        3 => marked_out(seed, 0)
+        4 => fill(seed, 1)
+        5 => marked(seed, 1)
+        _ => half(seed, 0)
+    }
+    for i in 0..8 { out[i] = ((got >> (i * 8)) & 255).to_u8() }
+    8
+}

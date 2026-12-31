@@ -5,7 +5,7 @@
 #   watch/drop-in.sh <checkout> [target ...]
 #
 # Targets: watchos-sim-arm64 (the default), watchos-arm64, watchos-arm64_32 (the fork's, once it is there).
-# The wrapper is the Mac app's: mac/swift/DropIn/vulti_ffi.swift over mac/blood-ffi. Nothing of it is written twice; the copy loses the word `public`.
+# The wrapper is the Mac app's: mac/swift/DropIn/vulti_ffi.swift over mac/blood-ffi. Nothing of it is written twice; the copy loses the word `public`, and keeps a share's id, epoch and vault key.
 # Nothing is signed or installed here. FLOOR: the lowest watchOS (10.4; the released app has 10.0, Blood's simulator target 10.4).
 # Needs Python 3.11, Xcode and Blood: the first one in PATH (the fork: `. fork/env.sh` first), VB_BLOOD=<its version>.
 set -eu
@@ -32,6 +32,7 @@ fi
 python3 "$here/project.py" "$to" --floor "${FLOOR:-10.4}"
 rm -rf "${to:?}/bindings/blood"; mkdir -p "$to/bindings/blood"
 cp "$swift/DropIn/vulti_ffi.swift" "$to/bindings/blood/"
+python3 "$here/kept-facts.py" "$to/bindings/blood/vulti_ffi.swift"   # a share's id, epoch and vault key are asked for once
 # Without its `public`, or the linker keeps all 331 functions: 3.1 MB in the place of 9.9 (reports/handoff/ios/watch-2.md).
 python3 "$here/internal-wrapper-local.py" "$to/bindings/blood/vulti_ffi.swift"
 # The word lists with only the text the watch can show (the owner, 27 December; reports/handoff/ios/watch-4.md).
