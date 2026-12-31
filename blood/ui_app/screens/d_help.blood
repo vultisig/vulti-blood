@@ -12,7 +12,7 @@ fn Topic.name(t: Topic) -> str {
 }
 fn Topic.title(t: Topic, w: app.words.Words) -> str {
     match t {
-        .HowItWorks => w.t("How Vulti works"), .Unlocking => w.t("Unlocking"), .WhileLocked => w.t("While locked"), .Autofill => w.t("Filling in browsers"), .Chrome => w.t("Vulti in Chrome, Edge, Brave, Arc and Firefox")
+        .HowItWorks => w.t("How Vulti works"), .Unlocking => w.t("Unlocking"), .WhileLocked => w.t("While locked"), .Autofill => w.t(if w.os.apple() { "AutoFill" } else { "Filling in browsers" }), .Chrome => w.t("Vulti in Chrome, Edge, Brave, Arc and Firefox")
         .Importing => w.t("Bringing passwords in"), .NewDevice => w.t("Replacing a device"), .Vault => w.t("Your vault"), .Decoy => w.t("The decoy vault"), .Sharing => w.t("Sharing")
     }
 }
@@ -36,7 +36,11 @@ fn Topic.panels(t: Topic, w: app.words.Words) -> Vec<(str, app.sketch.Picture)> 
             (w.t("Add saves now. It joins the vault at the next unlock."), .AddLocked)
         ]
         // Where there are browsers alone, their sheet is this one.
-        .Autofill => if !w.os.apple() && w.os.computer() { Topic.Chrome.panels(w) } else { [
+        .Autofill => if w.os.apple() { [
+            (w.with("Turn on {0}.", [app.own_name.NAME.clone()]), .AutofillSwitch)
+            (w.with("Choose {0} for codes.", [app.own_name.NAME.clone()]), .SetUpCodes)
+            (w.t("In a login field, pick Vulti."), .FillField)
+        ] } else if w.os.computer() { Topic.Chrome.panels(w) } else { [
             (w.with("Turn on Vulti in {0}. Once per device.", [autofill_settings(w)]), .AutofillSwitch)
             (w.t("In a login field, pick Vulti. One match fills; similar sites ask first."), .FillField)
         ] }
@@ -69,6 +73,11 @@ fn Topic.panels(t: Topic, w: app.words.Words) -> Vec<(str, app.sketch.Picture)> 
             (w.t("They can look up, update and add to what you share. They can't unlock or see anything else."), .ShareLimits)
         ]
     }
+}
+
+/// The one place outside the app that a guide is about: its button opens it.
+fn Topic.door(t: Topic, w: app.words.Words) -> Option<(str, app.Msg)> {
+    if t == .Autofill && w.os.apple() { .Some((w.t("Open AutoFill Settings"), .System { msg: .AutofillSettings })) } else { .None }
 }
 
 pub struct Help {
@@ -235,7 +244,7 @@ fn explain(s: app.App, mut v: ui.View<app.Msg>, t: Topic, width: f32, c: app.loo
         for i in 0..panels.len() {
             v.col_ix(i, ui.Box { gap: 8.0, align: .Center }) { mut v =>
                 v.col("back", ui.Box { style: back, w: card }) { mut v => app.sketch.show(mut v, "picture", panels[i].1.drawn(s.words, c, s.dark), app.sketch.WIDTH, app.sketch.HEIGHT, width) }
-                app.look.middle(mut v, "line", panels[i].0, app.look.CALLOUT, ui.FACE_REGULAR, c.text)
+                app.look.middle(mut v, "line", panels[i].0, app.look.BODY, ui.FACE_REGULAR, c.word)
             }
         }
         return
@@ -259,7 +268,7 @@ fn explain(s: app.App, mut v: ui.View<app.Msg>, t: Topic, width: f32, c: app.loo
                     if active && !play.running() { app.look.symbol(mut v, "again", "arrow.clockwise", 12.0, c.on_primary) }
                     else { app.look.say(mut v, "n", "${i+1}", app.look.SMALL, ui.FACE_SEMIBOLD, if active { c.on_primary } else { c.soft }); v.decorative() }
                 }
-                app.look.wrap(mut v, "line", panels[i].0, app.look.CALLOUT, c.text)
+                app.look.wrap(mut v, "line", panels[i].0, app.look.BODY, c.word)
                 v.decorative()
             }
             v.on_click(.System { msg: .HelpStep { topic: t, index: i } })
@@ -315,7 +324,10 @@ fn draw_help(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
                 v.describe_heading()
                 explain(s, mut v, t, art, c)
             }
-            v.row("foot", ui.Box { pad: ui.Insets.xy(0.0, if short { 4.0 } else { 16.0 }), justify: .Center }) { mut v => help_done(s, mut v, w, short, c) }
+            v.col("foot", ui.Box { pad: ui.Insets.xy(0.0, if short { 4.0 } else { 16.0 }), gap: if short { 4.0 } else { 8.0 }, align: .Center }) { mut v =>
+                if t.door(s.words) is .Some(d) { app.look.button(mut v, "door", d.0, .Secondary, true, c, d.1, "gearshape") }
+                help_done(s, mut v, w, short, c)
+            }
         }
     }
 }

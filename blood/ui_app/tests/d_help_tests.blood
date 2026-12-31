@@ -52,7 +52,7 @@ test "every picture lies on its grid, and the layers draw every mark once and in
                 n += 1
             }
         }
-        assert n == 25 && std.text.join(wrong, "\n") == ""
+        assert n == 26 && std.text.join(wrong, "\n") == ""
         page.push("</svg>")
         if !to.is_empty() { std.sys.Fs.write("$to/help.svg", std.bytes.of_str(page))? }
     }
@@ -250,7 +250,7 @@ test "help playback runs each topic once, pauses across sleep and replays one ca
     }
 }
 
-test "help playback animates all 23 drawings and settles to the static illustration" {
+test "help playback animates all 24 drawings and settles to the static illustration" {
     let w = app.words.Words.english()
     // The steps and the words are a Mac's.
     w.os = .Mac
@@ -279,7 +279,7 @@ test "help playback animates all 23 drawings and settles to the static illustrat
             assert changed
         }
     }
-    assert seen.len() == 23
+    assert seen.len() == 24
 }
 
 test "help playback shows the device check named in the caption" {
