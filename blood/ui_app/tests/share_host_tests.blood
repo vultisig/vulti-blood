@@ -217,6 +217,55 @@ test "a member again: no question, its saves join and are its own, one that chan
     } catch { e => why(e) } }
 }
 
+test "a member's save for a site and user that came into the vault just before it: the vault is read first, and the login stays the vault's own" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k5 = app.core_tests.soft_of(5)?
+        let t = app.backup_tests.stage()?
+        assert app.share_tests.stock(mut t)
+        let e = eve(move k5)
+        let pin = std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(e.k, |mut k: app.device.Soft| -> Vec<u8> { k.identity.clone() })
+        let m = app.share_tests.member("a1a1", "Eve's phone")
+        m.key = e.public.clone()
+        m.identity = pin
+        assert app.share_tests.join(mut t, [m])
+        t.turn(100)
+        // By the code: the vault's own is in the log, as from another device, and not read yet. One that is new is hers as always.
+        app.session.add(t.w.s.open.stored.log, seal(t, "new.example", "ada", "Test-1!own"))?
+        assert !t.w.s.open.shows_all()?
+        assert meet(mut t, mut e, 101, hello("Eve's phone", e.public, "a1a1", mark(t), "", T0 + 2000, [seal(t, "new.example", "ada", "Test-1!from eve"), seal(t, "elm.example", "ada", "Test-1!from eve")]))
+        for _ in 0..8 { t.turn(102) }
+        let id = app.share_tests.id_of(t, "new.example")
+        assert !id.is_empty() && !state(t).ids.contains(id) && state(t).ids == [app.share_tests.id_of(t, "elm.example")]
+        assert password(t, "new.example") == "Test-1!own" && password(t, "elm.example") == "Test-1!from eve"
+        t.w.send(.Done)
+        t.turn(103)
+
+        // Both in this device's inbox, the vault's own and one of hers that another device carried.
+        let put: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.f), app.device.Guarded(t.k) } {
+            let _ = app.inbox.add(app.core_tests.login("oak.example", "ada", "Test-1!own", "", T0 + 60)?, app.device.Keys.public(), T0 + 60)?
+            let c = app.inbox.carried()[0].clone()
+            for host in ["oak.example", "fir.example"] {
+                c.item = app.inbox.mark_of(app.stored.blob_of_vault(t.w.s.open.stored.vault)?)
+                for b in seal(t, host, "ada", "Test-1!from eve") { c.item.push(b) }
+                c.hash = app.inbox.hash_of(c.item)
+                c.member = "a1a1"
+                c.id = ""
+                assert app.inbox.keep_copy(c, "Phone B", app.device.Keys.public(), [], T0 + 61) == .Kept
+            }
+            assert app.inbox.waiting() == 3
+        } }
+        assert put is .Ok(_)
+        t.w.s.todo.push(.Sharing { work: .Take })
+        for _ in 0..6 { t.turn(104) }
+        provide { app.device.Memory(t.f) } { assert app.inbox.waiting() == 0 }
+        assert !state(t).ids.contains(app.share_tests.id_of(t, "oak.example")) && password(t, "oak.example") == "Test-1!own"
+        assert state(t).ids.contains(app.share_tests.id_of(t, "fir.example")) && state(t).ids.len() == 2
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+fn password(t: app.backup_tests.Stage, host: str) -> str { for e in t.w.s.open.contents.entries { if e.host == host && !e.deleted { return e.password.clone() } }; "" }
+
 /// As a member's locked save: with the public half of the vault alone.
 fn seal(t: app.backup_tests.Stage, site: str, user: str, password: str) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } {
     try {

@@ -976,7 +976,8 @@ fn taken(mut s: app.App, mut r: Run) -> bool needs { app.device.Disk, app.device
     if r.wait != 0 { return false }
     if move std.mem.replace(mut r.taking, .None) is .Some(t) {
         let x = move t
-        let looked: Result<bool, app.call.Fault> = try x.step(s)
+        // The vault's own that came with them are in the log already: they are read first.
+        let looked: Result<bool, app.call.Fault> = try { (x.saves.is_empty() || app.share.ready(mut s)?) && x.step(s)? }
         match looked {
             .Err(e) => { x.end(); fail e.clone() }
             .Ok(false) => { r.taking = .Some(move x); return false }
