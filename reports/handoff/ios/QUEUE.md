@@ -416,8 +416,9 @@ until then: main's `workspace.sh` does not parse in macOS's shell.
 The heads before it read `struct timespec` as 16 bytes; your W2 found 8. This entry first said that codes would be
 wrong with them. That was too much: the core asks nobody for the time and no call of the watch starts the one thread
 that would (the targets and watch sessions), so what you built from 58cbbf01 or 7db3d8119 is not wrong and need not
-be thrown away. Take 826127a61 the next time you build the compiler. On a real watch look first that its codes are
-the phone's, as with any first build.
+be thrown away. Take 826127a61 the next time you build the compiler. The watch shows no
+code, so with a real watch look at the iPhone: Get on the locked iPhone gives a code "from" the watch; is it another
+authenticator's at that moment?
 
 ## Done
 
