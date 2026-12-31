@@ -889,7 +889,7 @@ test "setup with a watch: offered once one is paired; nothing is saved before th
         read(mut t, spare, true)
         assert t.a.screen == .KeepBackup && t.a.step == .None && t.a.system.wrist.setup
         let b = seen(mut t.a)
-        assert has(b, "AXStaticText If this device is lost, only a backup brings your passwords back.") && has(b, "AXButton Not now") && !has(b, "AXButton Lock") && !b.contains("your picture")
+        assert has(b, "AXStaticText Your keys open the vault but hold none of it. If this device is lost, only a backup brings your passwords back.") && has(b, "AXButton Not now") && !has(b, "AXButton Lock") && !b.contains("your picture")
         // A backup of it needs the code, as the released app's of such a vault.
         provide { app.device.Memory(t.da) } { assert app.backup.needs_code(app.backup.make(t.a.open, false, T0 + 60)?.data)? }
         do(mut t, .NotNow)
