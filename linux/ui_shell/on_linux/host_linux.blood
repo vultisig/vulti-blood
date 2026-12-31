@@ -90,6 +90,8 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, web: std.sync.Sh
             .Joins => can_join(desk)
             // The toolkit does not tell yet whether an X11 or a Wayland window is minimised.
             .Hidden => .No
+            // There the toolkit asks for less motion of any kind (`blood_ui_appearance`).
+            .ByProcessor => .No
             .CameraShot { camera } => shot(desk, camera.number())
             .CameraPreview { camera } => preview(desk, camera.number())
             .CameraSees { camera, on } => sees(desk, camera.number(), on)

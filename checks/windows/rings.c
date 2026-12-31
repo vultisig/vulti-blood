@@ -1,6 +1,7 @@
-// rings.exe APP.EXE      whether the rings of the first page move while the window can be seen, stand while it is minimised, and go on after (decision 92; windows/ui_shell/c/system.c,
-// vw_hidden), and never move where Windows' own animations are off. Told by two pictures of the window, 0.7 s apart (or up to 6 s, where no graphics card draws them), and by the processor time in 5 s. For an account whose app has no vault.
-// Windows' setting for animations is put on, then off, and as it was at the end.
+// rings.exe APP.EXE [card]      whether the rings of the first page move while the window can be seen, stand while it is minimised, and go on after (decision 92; windows/ui_shell/c/system.c,
+// vw_sight), and never move where Windows' own animations are off. `card`: this PC has a graphics card, and they never end; without the word it has none, the processor draws, and they set
+// off, also when the app is come back to, and rest (App.window_frames). Told by two pictures of the window, 0.7 s apart (or up to 6 s, where the processor draws them), and by the processor
+// time in 5 s. For an account whose app has no vault. Windows' setting for animations is put on, then off, and as it was at the end.
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,11 +33,14 @@ int main(int n, char **a) {
     if (n < 2) return 2; SetProcessDPIAware(); BOOL was = TRUE; SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &was, 0);
     HWND term = FindWindowW(L"CASCADIA_HOSTING_WINDOW_CLASS", NULL); if (term) ShowWindow(term, SW_MINIMIZE); if (GetConsoleWindow()) ShowWindow(GetConsoleWindow(), SW_MINIMIZE);
     animations(TRUE); int c = 0, k; double seen = 0, hidden = 0, after = 0;
+    bool card = n > 2 && !strcmp(a[2], "card");
     if (start(a[1])) {
-        k = moved(&c); seen = cost(); printf("     seen: %d points other after 0.7 s, %d colours, %.0f ms of a processor in 5 s\n", k, c, seen); is(c > 20 && k > 100, "the rings move while the window can be seen");
+        if (card) { k = moved(&c); seen = cost(); printf("     seen: %d points other, %d colours, %.0f ms of a processor in 5 s\n", k, c, seen); is(c > 20 && k > 100, "the rings move while the window can be seen"); }
+        else { Sleep(4000); seen = cost(); k = moved(&c); printf("     seen, long after the start: %d points other, %d colours, %.0f ms of a processor in 5 s\n", k, c, seen); is(c > 20 && k < 100 && seen < 150, "the processor draws: the rings have come to rest"); }
         ShowWindow(g_w, SW_MINIMIZE); Sleep(2500); hidden = cost(); printf("     minimised: %.0f ms\n", hidden); is(IsIconic(g_w) && hidden < 150, "minimised, nothing is drawn");
-        ShowWindow(g_w, SW_RESTORE); SetForegroundWindow(g_w); Sleep(4000); k = moved(&c); after = cost(); printf("     there again: %d points, %d colours, %.0f ms\n", k, c, after); is(c > 20 && k > 100, "there again, they go on");
-        ShowWindow(g_w, SW_MINIMIZE); Sleep(2500); hidden = cost(); printf("     minimised once more: %.0f ms\n", hidden); is(hidden < 150, "and stand once more"); stop();
+        double b0 = busy(); ShowWindow(g_w, SW_RESTORE); SetForegroundWindow(g_w); Sleep(card ? 4000 : 400); k = moved(&c); printf("     there again: %d points, %d colours, %.0f ms until then\n", k, c, busy() - b0); is(c > 20 && k > 100, "there again, they go on");
+        if (!card) { Sleep(6000); after = cost(); printf("     and then: %.0f ms\n", after); is(after < 150, "and rest again"); }
+        ShowWindow(g_w, SW_MINIMIZE); Sleep(2500); hidden = cost(); printf("     minimised once more: %.0f ms\n", hidden); is(hidden < 150, "minimised once more, nothing is drawn"); stop();
     } else is(false, "the app shows a window");
     animations(FALSE);
     if (start(a[1])) { k = moved(&c); double still = cost(); printf("     without animations: %d points, %d colours, %.0f ms\n", k, c, still); is(c > 20 && k < 100, "where Windows' animations are off they stand"); stop(); } else is(false, "the app shows a window without animations");

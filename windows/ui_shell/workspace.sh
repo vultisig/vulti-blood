@@ -61,6 +61,8 @@ cp "$here"/shell/*.blood "$to/shell/ui_shell/"
 rm "$to/shell/ui_shell/bell_tests.blood"
 # Only Windows supplies indexed PDF rendering for the desktop inline preview.
 patch -s -F0 -d "$to" -p1 < "$here/patches/pdf.patch"
+# The toolkit says whether the processor draws.
+patch -s -F0 -d "$to" -p1 < "$here/patches/renderer.patch"
 # A camera is a number here (camera_win.blood); the Mac's is made of handles whose parts no other file may make.
 cat >> "$to/shell/ui_shell/wait.blood" <<'E'
 pub fn numbered(n: u64) -> (Semaphore, Queue) { (Semaphore { raw: n }, Queue { raw: n }) }

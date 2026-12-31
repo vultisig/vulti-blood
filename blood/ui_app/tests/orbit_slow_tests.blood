@@ -97,6 +97,31 @@ test "the pages' drawings and Help run also on slow frames" {
     assert !p.running()
 }
 
+test "where the processor draws the window the rings set off and then rest, and what ends by itself still plays" {
+    let s = App.new(app.words.Words.english())
+    s.words.os = .Windows
+    s.screen = .Locked
+    s.orbit.left = SETTLE
+    s.by_processor = true
+    assert s.window_frames() == .Each
+    let now = 1000000000u64
+    for _ in 0..200 { if s.window_frames() != .Each { break }; now += 16000000; s.advance_motion(now) }
+    let at = s.orbit.seconds
+    assert at > 0.5 && s.window_frames() == .None
+    // The graphics change: a remote session begins or ends, a driver comes.
+    s.by_processor = false
+    assert s.window_frames() == .Steady
+    s.by_processor = true
+    s.wave.live = true
+    assert s.window_frames() == .Each
+    s.wave.live = false
+    // The app is in front again. They go on from where they stood.
+    s.shown_again()
+    assert s.window_frames() == .Each
+    s.advance_motion(now + 60000000000)
+    assert s.orbit.seconds == at
+}
+
 test "a window that nobody can see draws nothing, and looks now and then whether it is seen again where the system does not say" {
     for os in [app.os.Os.Mac, .Windows, .Linux] {
         let s = App.new(app.words.Words.english())

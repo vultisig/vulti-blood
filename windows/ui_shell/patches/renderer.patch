@@ -1,0 +1,13 @@
+--- a/pkg/ui/win/d3d12_win.c
++++ b/pkg/ui/win/d3d12_win.c
+@@ -4993,2 +4993,10 @@
+ bool    ui_gpu_is_warp(const UiGpu *g) { return g && g->shared && g->shared->is_warp; }
++// Vulti: whether the device that windows are drawn with now is the software one. After a lost device it is the new one's word. 0 before there is one.
++int32_t vw_by_processor(void);
++int32_t vw_by_processor(void) {
++    AcquireSRWLockShared(&g_dev_lock);
++    UiWinShared *s = g_current[0] ? g_current[0] : g_current[1]; int32_t r = s && s->is_warp;
++    ReleaseSRWLockShared(&g_dev_lock);
++    return r;
++}
+ uint64_t ui_gpu_device_removed_count(const UiGpu *g) { return g ? g->device_removed_count : 0uLL; }
