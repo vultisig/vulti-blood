@@ -7,6 +7,7 @@ then talk to each other. Called by drop-in.sh; changes text only and stops when 
 
 - The watch target alone takes bindings/blood/vulti_ffi.swift and bindings/blood/VultiBloodWatch.xcframework,
   in project.yml and in Vulti.xcodeproj. No file of apple/Watch changes but for its names.
+- The watch app carries THIRD-PARTY-NOTICES.md, and both apps the version and the build of release/version.
 - org.vulti.app -> org.vulti.blood and the like (reports/handoff/mac/APP-IDENTITY.md), in all that the
   iPhone and watch apps are made of. It ends by looking for what is left.
 """
@@ -55,8 +56,26 @@ if not rust:
         p = p.replace(old[0], old[0] + mine)
         # Beside the other one in its group, so that Xcode shows it.
         p = once(p, f"\n\t\t\t\t{old[1]} /* {name} */,\n", f"\n\t\t\t\t{old[1]} /* {name} */,\n\t\t\t\t{new} /* {now.rsplit('/', 1)[1]} */,\n", f"the group of {name}")
+    # The notices of what the app is made from, in its bundle (drop-in.sh puts the file there). Beside the word list, in the watch target's resources.
+    word = re.findall(r"\t\t([0-9A-F]{24}) /\* core\.json in Resources \*/", p); mine = sorted({w for w in word if w in held})
+    if len(mine) != 1: die(f"the watch target has core.json {len(mine)} times")
+    ref, made, note = "B100D0000000000000000003", "B100D0000000000000000004", "THIRD-PARTY-NOTICES.md"
+    line = f"\t\t{mine[0]} /* core.json in Resources */ = {{isa = PBXBuildFile;"
+    p = once(p, line, f"\t\t{made} /* {note} in Resources */ = {{isa = PBXBuildFile; fileRef = {ref} /* {note} */; }};\n" + line, "the notices' build file")
+    p = once(p, f"\t\t\t\t{mine[0]} /* core.json in Resources */,\n", f"\t\t\t\t{mine[0]} /* core.json in Resources */,\n\t\t\t\t{made} /* {note} in Resources */,\n", "the watch's resources")
+    core = re.search(r"\t\t([0-9A-F]{24}) /\* core\.json \*/ = \{isa = PBXFileReference;[^\n]*\n", p) or die("no reference to core.json")
+    p = p.replace(core[0], core[0] + f'\t\t{ref} /* {note} */ = {{isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; name = "{note}"; path = "../bindings/blood/{note}"; sourceTree = SOURCE_ROOT; }};\n')
+    p = once(p, f"\n\t\t\t\t{core[1]} /* core.json */,\n", f"\n\t\t\t\t{core[1]} /* core.json */,\n\t\t\t\t{ref} /* {note} */,\n", "the group of core.json")
+    start = y.index("\n  VultiWatch:\n    type: application"); end = y.index("\n  # AutoFill Credential Provider", start)
+    y = y[:start] + once(y[start:end], "      - path: ../i18n/core.json\n        buildPhase: resources\n", f"      - path: ../i18n/core.json\n        buildPhase: resources\n      - path: ../bindings/blood/{note}\n        buildPhase: resources\n", "project.yml, core.json") + y[end:]
     y = once(y, 'watchOS: "10.0"', f'watchOS: "{floor}"', "project.yml, the watch's floor")
     p = once(p, "WATCHOS_DEPLOYMENT_TARGET = 10.0;", f"WATCHOS_DEPLOYMENT_TARGET = {floor};", "the watch's floor", 2)
+
+# ---------------------------------------------------------------- the version: release/version, as every app of this repository
+said = dict(re.findall(r"(?m)^(VERSION|BUILD)=(\S+)$", (Path(__file__).resolve().parents[1] / "release/version").read_text()))
+for key, now in (("MARKETING_VERSION", said["VERSION"]), ("CURRENT_PROJECT_VERSION", said["BUILD"])):
+    y, a = re.subn(rf'(?m)^    {key}: "[0-9.]+"$', f'    {key}: "{now}"', y); p, b = re.subn(rf"(?m)^(\t+{key} = )[0-9.]+;$", rf"\g<1>{now};", p)
+    if (a, b) != (1, 2): die(f"{key} is in project.yml {a} times and in the Xcode project {b} times, not once and twice")
 
 # ---------------------------------------------------------------- names
 RENAME = [("org.vulti.app", "org.vulti.blood"), ("org.vulti.otpauth", "org.vulti.blood.otpauth")]

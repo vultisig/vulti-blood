@@ -58,6 +58,8 @@ sh $W/look/checks/brand.sh $V/apple/Watch/Assets.xcassets/AppIcon.appiconset/ico
 (cd $V/apple && xcodebuild -project Vulti.xcodeproj -scheme VultiWatch -configuration Release -destination generic/platform=watchOS -derivedDataPath $W/dd-unsigned \
    ARCHS=arm64_32 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build) 2>&1 | tee $W/build-unsigned.txt | tail -20
 lipo -info $W/dd-unsigned/Build/Products/Release-watchos/VultiWatch.app/VultiWatch        # arm64_32
+# What a release may not hold, and what a watch app must say. "0 found, 0 other faults"; else the whole output. The word is for the one slice
+VB_REHEARSAL=yes python3 $T/release/check.py watch $W/dd-unsigned/Build/Products/Release-watchos/VultiWatch.app
 
 # W5. Build and sign for development: org.vulti.blood.watch, companion org.vulti.blood
 # ONLY the scheme VultiWatch: VultiPhone in the same project makes an iPhone app under org.vulti.blood, which would replace the installed one
@@ -109,5 +111,6 @@ xcrun devicectl device process launch --device $WATCH org.vulti.blood.watch
 - Blood's own time of day is off by 179 years in what the Mac's present watch compiler makes (58cbbf01, 7db3d811); 826127a6 has it right. The watch app does
   not use it: all its dates come from the Swift.
 - A processor fault in the core ends the app with no message of ours.
-- After new keys the watch is left out and has to be added again. "This device, a watch and a QR code" at setup is not there.
+- After new keys the watch is left out and has to be added again. "This device, a watch and a QR code" at setup is in the app from
+  `vulti-wip/watch-setup` on; tested on Linux with a stand-in for the watch, never on an iPhone.
 - The speed on a watch is not known. The released Vulti app and its watch app are other apps, and are not touched.
