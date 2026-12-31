@@ -31,9 +31,11 @@ again=one(device,'pub fn again(').split('needs { Disk } { ')[1][:-2]
 check('saved', 'soon: Option<bool>, fallback: bool',
     again.replace('Disk.soon(name, bytes)','soon').replace('Disk.write(name, bytes)','fallback'),
     'match soon { .Some(b) => ret == b, .None => ret == fallback }')
-newer=one(stored,'let later = there.epoch()').split(' = ',1)[1]
+# The same vault's later share is preferred; whether it is the same vault is asked on the line before.
+one(stored,'let same = blob_of_vault(there.vault)? == blob_of_vault(s.vault)?')
+newer=one(stored,'if same && there.epoch()').split('if ',1)[1].split(' { return .Some(move there) }')[0]
 check('prefer_disk','disk: u32, local: u32, same: bool',
-    newer.replace('there.epoch()?','disk').replace('s.epoch()?','local').replace('blob_of_vault(there.vault)? == blob_of_vault(s.vault)?','same'),
+    newer.replace('there.epoch()?','disk').replace('s.epoch()?','local'),
     'if same { if ret { local < disk } else { disk <= local } } else { ret == false }')
 rename=one(device,'let moved = done &&').split(' = ',1)[1]
 check('installed','done: bool, renamed: bool',
@@ -62,7 +64,8 @@ check('ack_implies_recovery','old: u64, fresh: u64, prefix: bool, accepted: bool
 pins={
     'Stored.saved_with': 'deba04b1661603ba60acc7fbe7ac2ec78c7f15774ca1e968c98731b147cedc2f',
     # Since b3ae493f a damaged slot is as none to a decoy made anew, and to nothing else.
-    'newer_in_slot': '353636550b47aa5d9db081259510caba3e2c6350e8f4786445645a943cf7db23',
+    # Since 78cea190 another vault in the slot is refused to a vault, and written over by a decoy alone.
+    'newer_in_slot': '09b18b2c75479a8aca881d8f328e93011766361ed3a19f54f67f298ee0a7798b',
     # Since the secure session's change the room for the log's bytes is s.log_room(), not 65536: the
     # order of the read, the seal and the mark, which the model follows, is as it was.
     'Stored.sealed': '993e65b1820f591a063c8864eeb3a1e5cbe4323f40b773d78a5ed3d462bb9441',
@@ -74,6 +77,7 @@ for name,expected in pins.items():
     if hashlib.sha256(text.encode()).hexdigest()!=expected:
         raise ValueError(name+' changed. Review the storage projection.')
 
+# Existing slot, same vault (another vault's slot is refused to a vault: nothing is written).
 # Existing slot, same vault. A sound cache hit means no more recent
 # disk share. All other successful reads take the original comparison.
 # survives accounts for all remaining operations as one outcome.
