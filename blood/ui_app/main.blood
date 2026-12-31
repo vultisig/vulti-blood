@@ -98,6 +98,7 @@ fn App.ticks(s: App) -> bool {
         let .Some(n) = s.found() else { return false }
         return if s.got is .Some(all) { all[n].totp.is_some() } else { false }
     }
+    if app.system.answers_soon(s) { return true }
     if s.sheet is .Login { .. } && s.totp.is_some() { return true }
     if s.page_entry() is .Some(i) { s.open.contents.entries[i].totp.is_some() } else { false }
 }

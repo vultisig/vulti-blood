@@ -148,7 +148,8 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             .CameraSees { camera, on } => app.camera_win.sees(eye, camera.number(), on)
             .CameraView { camera, window } => said_yes(app.camera_win.view(camera, window))
             // As the released app: the button is there, and says so where there is no adapter.
-            .Permits => .Text { text: "" }
+            // The browsers that are here and the extension fits: no question of Windows', the steps of each.
+            .Permits => .Text { text: "browsers" }
             .AppSettings => .No
             .Joins => .Yes
             .Hidden => if Win32.hidden() != 0 { .Yes } else { .No }

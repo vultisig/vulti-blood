@@ -12,7 +12,8 @@ rust() { python3 "$here/cases_win.py" "$root" "$R/src" && (cd "$R/src/mac/differ
 case $step in
 keys) bad=0; for w in make again off; do echo "== $w"; "$p/cng.exe" $w | tr -d '\r' | tee "$t/$w" || bad=1; say "keys, $w: $(tail -1 "$t/$w")"; done; exit $bad ;;
 port) bad=0; mkdir "$t/k"; for w in make again off; do echo "== $w"; "$p/keys-port.exe" $w "$(cygpath -m "$t/k")" | tr -d '\r' | tee "$t/$w" || bad=1; say "the port of the keys, $w: $(tail -1 "$t/$w")"; done
-    "$p/keys-port.exe" bell | tr -d '\r' | tee "$t/bell" || bad=1; say "the bell that wakes the window: $(tail -1 "$t/bell")"; exit $bad ;;
+    "$p/keys-port.exe" bell | tr -d '\r' | tee "$t/bell" || bad=1; say "the bell that wakes the window: $(tail -1 "$t/bell")"
+    powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$here/ends.ps1")" "$(cygpath -w "$p/keys-port.exe")" | tr -d '\r' | tee "$t/ends" || bad=1; say "this PC's addresses for the other device: $(tail -1 "$t/ends")"; exit $bad ;;
 times) bash "$here/times.sh" "$p" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "the times of the app's files: $(tail -1 "$t/said")"; exit $r ;;
 door) bash "$here/door.sh" "$p" | tee "$t/said"; r=$?; say "the helpers' door: $(tail -1 "$t/said")"; exit $r ;;
 accounts) bash "$here/accounts.sh" "$p" | tee "$t/said"; r=$?; say "the accounts of one PC: $(tail -1 "$t/said")"; exit $r ;;
@@ -22,7 +23,7 @@ walk) bash "$root/blood/ui_app/walk.sh" "$p/vulti.exe" "$t/walk" > "$t/said" 2>&
     [ $r = 0 ] && grep -q ', 0 did not' "$t/said" || { grep -L '^ok ' "$t"/walk/log/*.txt | head -3 | xargs -r head -20; exit 1; } ;;
 installer) NATIVE=1 SIGNS="$p/signs.exe" bash "$here/installer.sh" "$p/setup-0.0.1.exe" "$p/setup-0.0.2.exe" | tee "$t/said"; r=$?; say "installer: $(tail -1 "$t/said")"; exit $r ;;
 msi) NATIVE=1 bash "$here/msi.sh" "$p/setup-0.0.1.msi" "$p/setup-0.0.2.msi" "$p/setup-0.0.2.exe" | tee "$t/said"; r=$?; say "the MSI: $(tail -1 "$t/said")"; exit $r ;;
-hand) export MSYS2_ARG_CONV_EXCL='*'; bad=0; L=$(cygpath -u "${LOCALAPPDATA:?}")
+hand) export MSYS2_ARG_CONV_EXCL='*'; export BROWSER; BROWSER=$(reg query 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe' /ve > /dev/null 2>&1 && echo Edge); bad=0; L=$(cygpath -u "${LOCALAPPDATA:?}")
     for n in "Vulti Blood" "Vulti Blood Screens"; do [ ! -e "$L/Programs/$n/vulti.exe" ] && [ ! -e "$L/$n" ] || { echo "$n or a vault of it is here already: this check would take it off"; exit 2; }
         # The app that a person starts looks for its other devices: from here it reaches nothing but this machine. No rule of the firewall's, no start.
         powershell -NoProfile -c "New-NetFirewallRule -DisplayName vulti-hand-test -Direction Outbound -Action Block -Program '$(cygpath -w "$L/Programs/$n/vulti.exe")' | Out-Null" || { echo "no rule of the firewall's: the app is not started"; exit 2; }; done

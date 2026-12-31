@@ -1081,3 +1081,24 @@ want to be entertained."
 - What it does is the coordinator's choice, and the owner may change it: a small sky that builds up while it is watched.
 - It says nothing about the vault: the same with one vault, two, a decoy, and whatever waits.
 - The cost (memory, processor, battery) is measured and told to the owner.
+
+## 93. The name of who sent a waiting login may be stored in the vault (2026-12-31)
+
+Asked whether the field "held_from" (the sender's name, beside a member's save that waits for the owner's review, decision
+72) may be added to the vault's own slot, the owner: "yes, add the "who sent it" field".
+
+- That one field, as on vulti-wip/held-saves, inside what is encrypted already. No other format, derivation or key handling
+  changes with it.
+- Shown before the answer: 26.6 to 26.9 opened and wrote such a vault in six mixed runs; nothing became unreadable, and an
+  older version that writes the slot loses the name alone.
+
+## 94. The link is measured and improved on rented machines (2026-12-31)
+
+The owner gave a DigitalOcean token for a test between two devices, and then: "with digital ocean I need you to hillclimb tailcat-blood
+and iroh-blood for latency, speed, bandwidth, reliability in all cases. We need to match or beat the original rust/go clients. Report
+back to me with findings".
+
+- At most three small machines at a time, tagged `vulti-link-test`, 10 dollars in all. The coordinator alone uses the token, and deletes
+  only machines it made, by their number. The account's other machines are not touched, nor are their regions used.
+- Test keys and test vaults only; loads go between our own machines and relays, not over public relays.
+- Tailcat against Go's client, iroh against the released Rust. No change of cryptography, format or wire message comes of it.
