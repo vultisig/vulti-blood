@@ -12,7 +12,7 @@ done
 case "$folder" in "Vulti Blood"|"Vulti Blood "*) ;; *) echo "helpers: the folder must begin with Vulti Blood" >&2; exit 1 ;; esac
 case "$folder" in *[!A-Za-z0-9\ ]*) echo "helpers: only letters, digits and spaces" >&2; exit 1 ;; esac
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "helpers: needs blood 0.0.23" >&2; exit 1 ;; esac
+case "$(blood --version)" in "blood 0.0.23 "*|"blood 0.0.27 "*) ;; *) echo "helpers: needs blood 0.0.27 (or 0.0.23)" >&2; exit 1 ;; esac
 mkdir -p "$out"; out=$(cd "$out" && pwd); src=$(mktemp -d "$out/src.XXXXXX"); trap 'rm -rf "$src"' EXIT
 cp -R "$root/blood/helpers/relay" "$root/blood/helpers/mcp" "$root/blood/helpers/native_host" "$src/"
 echo 'Workspace { members: ["relay", "mcp", "native_host"] }' > "$src/workspace.blood"

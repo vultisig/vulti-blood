@@ -11,7 +11,7 @@ out=${1:?a new folder}; for=${2:?mac, linux or ir}
 [ ! -e "$out" ] || { echo "one: $out is there already" >&2; exit 1; }
 mkdir -p "$out"; out=$(cd "$out" && pwd); ws=$out/ws
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "one: needs blood 0.0.23" >&2; exit 1 ;; esac
+case "$(blood --version)" in "blood 0.0.23 "*|"blood 0.0.27 "*) ;; *) echo "one: needs blood 0.0.27 (or 0.0.23)" >&2; exit 1 ;; esac
 case $for in linux) ;; *) export VB_FOR=macos ;; esac
 "$root/blood/ui_app/workspace.sh" "$ws" > /dev/null
 cp "$fill/fill_ext.blood" "$here/one.blood" "$ws/app/"
