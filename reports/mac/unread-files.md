@@ -83,4 +83,4 @@ Two lose something small, and are left:
 
 At the first start that cannot read `main/vault.bin` the app says so, and notes it in `main/unread`. A start that reads it, or finds none, takes the note
 away. Where a later start cannot read it either, the page that a missing key has is shown, with "Start anew on this device": it moves the old files aside
-and deletes none. The core's part is tried by a test; the page has tests in own_keys_tests, not run here.
+and deletes none. On a device with two vaults the message alone is shown, for the page would shut the other one off. The core's part is tried by a test; the page has tests in own_keys_tests, not run here.

@@ -263,6 +263,17 @@ test "the vault's file cannot be read: at the first start a message, at the next
                 w.s.end_app()
             }
         }
+        // With another vault on this device the page would shut that one off too: the message alone, at any start.
+        provide { app.decoy_slot_tests.Mute(b.files, app.stored.MAIN), Soon(chain, b.keys) } {
+            let s = app.App.new(app.words.Words.english())
+            s.load()
+            s.route.other = true
+            let w = app.screens_tests.walk(move s)
+            w.settle()
+            let t = seen(mut w)
+            assert w.s.main_unread == .Again && w.s.own.stop == .No && !has(t, "AXHeading ${app.SHUT}") && t.contains("can't be read")
+            w.s.end_app()
+        }
         assert provide { app.device.Memory(b.files) } { app.device.Disk.read(app.stored.MAIN) } == vault
     }
 }
