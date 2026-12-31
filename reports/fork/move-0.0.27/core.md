@@ -14,7 +14,8 @@ Nothing here ships; no cryptographer has reviewed it. Files named below are in `
    - `mac/blood-ffi/threads.sh` cannot build its broken copies: 0.0.27 refuses a cache inside the checkout (`cache directory ".../target/mac-threads/broken/cache" is inside checkout`). With the same loop and the cache outside: 5 of 5 caught.
    - `mac/blood-ffi/broken/items.txt` line 20 (`cos` of an `f32` in place of the `f64` one) is no longer broken: upstream's `std/math/trig.blood` now reduces in `f64` (`cos_kernel32(r: f64)`), and the picture is the same. MISSED; it needs another edit.
    - `harness-ct/check.sh mldsa` says NOT ACCEPTED: the same places under other function names (point 5). `harness-ct/accepted/mldsa.txt` needs the new names.
-4. **Not finished when this was written:** see "Still running" at the end.
+4. **arm64, clang-built library: the memory-search program for the emergency key ends in a segmentation fault in 2 of 6 runs** under the emulator, once inside and once after `EmergencyKey.fromPicture` of a 2048 x 2048 picture. The other 4 runs end "all ended: nothing". The same program on the 0.0.22 clang arm64 library: 5 of 5 pass; on 0.0.27's own back end: 2 of 2. The call itself gives the Rust's answers on that library (438 and more cases a seed, 0 wrong, 0 traps). **Not explained:** the library, the search program reading memory beside the pool's threads, or the emulator; nothing here gives the faulting address. It wants a look on a real arm64 machine before clang-built arm64 code is relied on. x86-64, both back ends: no fault in any run.
+5. **A broken copy that neither compiler catches:** `mac/blood-ffi/broken/reconcile.txt`, `ADDED_ALONE_MAX` 5 to 6: 0 wrong of 1,896 cases with 0.0.22 as with 0.0.27 (three runs each). The cases of seed 7 never reach that bound. Not the compiler's; the line or the cases need mending.
 
 ## 1. The library against the Rust
 
@@ -24,11 +25,11 @@ Nothing here ships; no cryptographer has reviewed it. Files named below are in `
 |---|--:|--:|--:|
 | x86-64, both seeds, both back ends (`differential-x64.txt`) | **7,120,312** | 0 | 0 |
 | the same on 0.0.22 (core report) | 7,120,312 | 0 | 0 |
-| arm64 under qemu, seed 1, both back ends (`differential-arm64.txt`) | **3,561,636** | 0 | 0 |
+| arm64 under qemu, both seeds, both back ends (`differential-arm64.txt`) | **7,120,312** | 0 | 0 |
 
 The arm64 library is cross-built by the fork (`--target aarch64-unknown-linux-gnu`); the cases, with the Rust's answers in them, come from the x86-64 case program (`arm64-diff.sh`). Case counts by part are those of x86-64.
 
-**Broken copies** (594 in `mac/blood-ffi/broken/` without threads; each built and run; `broken-x64.txt`): see "Still running" for the count so far; one miss, item 3 above. The core session had run 5 on 0.0.22.
+**Broken copies** (594 in `mac/blood-ffi/broken/` without threads; each built and run; `broken-x64.txt`): **592 of 594 caught.** The two misses: the cosine copy of item 3 (caught by 0.0.22 on the same cases, 153 wrong: std changed) and the copy of item 5 (missed by 0.0.22 too). The core session had run 5 on 0.0.22.
 
 ## 2. The harnesses
 
@@ -65,14 +66,14 @@ Not failures: `keys`' `random`, `release` and `wipe` tests need macOS, as before
 
 ## 3. Secrets left in memory
 
-| | x86-64 own | x86-64 clang | arm64 own |
-|---|---|---|---|
-| `residue.sh`, 15 programs (`residue-x64.txt`, `residue-arm64.txt`) | nothing left behind | nothing left behind | nothing left behind |
-| of them the search over all 335 calls | 380 arguments, 17,229 freed blocks held: of what is not allowed, nothing | the same | the same |
-| `freed/run.sh`: 24 parts (1,782,109 cases) and the 12 search programs (`freed-x64-*.txt`) | 0 places free a secret (33 a name) | 0 | not run |
-| `threads.sh`, 6 rows, 400 rounds | right, 0 wrong | right, 0 wrong | not run |
+| | x86-64 own | x86-64 clang | arm64 own | arm64 clang |
+|---|---|---|---|---|
+| `residue.sh`, 15 programs (`residue-x64.txt`, `residue-arm64.txt`) | nothing left behind | nothing left behind | nothing left behind | 14 programs: nothing; the emergency key's: nothing in 4 runs, a fault in 2 (item 4) |
+| of them the search over all 335 calls | 380 arguments, 17,229 freed blocks held: of what is not allowed, nothing | the same | the same | the same |
+| `freed/run.sh`: 24 parts (1,782,109 cases) and the 12 search programs (`freed-x64-*.txt`) | 0 places free a secret (33 a name) | 0 | not run | not run |
+| `threads.sh`, 6 rows, 400 rounds | right, 0 wrong | right, 0 wrong | not run | not run |
 
-On arm64 `residue.sh` ran as a copy with the cross compiler and the emulator in it (`arm64-residue.sh`); its clang half: "Still running".
+On arm64 `residue.sh` ran as a copy with the cross compiler and the emulator in it (`arm64-residue.sh`).
 `threads-x64.txt`: `threads.sh` on the loaded machine gave "nothing was tried" in two rows (the threads never met) and missed one broken copy; alone on the machine all rows are right and 5 of 5 copies are caught.
 
 **The wipes, kind by kind** (`wipes.txt`). The source is the same text for both compilers: 322 lines call `std.mem.volatile_zero` (154 of them `defer`), 423 `.wipe(`, 46 `fn wipe`, 53 `black_box`; the library has no `@scrub` and no `@constant_time`. In the code:
@@ -187,11 +188,3 @@ Each Ubuntu package against the archive's own `Packages` index; unpacked with `d
 ## Not checked
 
 A Mac, a real arm64 processor, Windows; the harnesses on arm64 and with clang; the freed-block search and threads on arm64; second seeds of the harnesses beyond p256, p384 and keys; the app built from these ports; `--asan`, `--ubsan`, `--guard`; the proofs and finite models of `verification/`.
-
-## Still running
-
-Written into this file when they end:
-
-- broken copies: 356 of 357 caught in 17 of 24 parts (activity, codes, cosign, emergency, entries, files, folders, hold, imports, items, key, list, log, opening, pairing, passkeys, pictures); quick, reconcile, sessions, sharing, slice, slots, ssh to come;
-- arm64, seed 2 of the 24 parts;
-- arm64, the memory search on the clang library (its first three programs, before a time limit cut it: nothing left).
