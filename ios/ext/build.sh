@@ -47,7 +47,8 @@ xcrun -sdk $sdk swiftc -swift-version 5 -O -parse-as-library -application-extens
 # Its symbols are the calls of vulti_fill.h and the panel's own. AuthenticationServices weakly: Blood's list for iOS names a class that is there from iOS 18 on
 # (blood/ui_shell/listed.blood), and on 17.4 nothing would start.
 f=$out/Frameworks/VultiFill.framework
-cc -dynamiclib -install_name @rpath/VultiFill.framework/VultiFill -I"$lib" "$here/Panel.m" "$lib/libvulti_fill.a" -Wl,-dead_strip -Wl,-x -Wl,-no_function_starts \
+# no_dumps_apple.c: in the framework every extension loads, so in each of them (decision 63).
+cc -dynamiclib -install_name @rpath/VultiFill.framework/VultiFill -I"$lib" "$here/Panel.m" "$here/../../mac/ui-shell/no_dumps_apple.c" "$lib/libvulti_fill.a" -Wl,-dead_strip -Wl,-x -Wl,-no_function_starts \
     -Wl,-exported_symbol,_vulti_\* -Wl,-exported_symbol,_Vulti\* -Wl,-exported_symbol,_OBJC_CLASS_\$_VultiPanel -Wl,-exported_symbol,_OBJC_METACLASS_\$_VultiPanel \
     -framework UIKit -framework Foundation -framework Security -framework LocalAuthentication -weak_framework AuthenticationServices -framework CoreFoundation -framework CryptoKit "$w/libvulti_keys.a" -L"$(xcrun -sdk $sdk --show-sdk-path)/usr/lib/swift" -Wl,-rpath,/usr/lib/swift -o "$f/VultiFill"
 { common VultiFill "$id.fill" FMWK; echo "</dict></plist>"; } > "$f/Info.plist"
