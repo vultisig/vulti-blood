@@ -339,16 +339,17 @@ fn anew(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
 fn back_again(mut s: State, now: u64) {
     s.auto.rests = []
     s.auto.starts = []
-    s.auto.early = now + ROUND
+    s.auto.early = now + LOST
+    s.auto.quick = now + LOST
     s.auto.next_round = now + ROUND
     s.auto.back = now + JUST_BACK
     s.auto.lag = if s.far.vn.len() > 2 { (std.enc.hex_nibble(std.bytes.of_str(s.far.vn)[2]) ?? 0).to_u64() * 20 } else { 0 }
     // The other was mostly without a network at the same time, and is back at the same moment: if both dialled, each would end what the other began. So the one
-    // with the lower key does, and the other if nothing has come of that.
+    // with the lower key does, and the other if nothing has come of that. But where somebody waits it is this one: a locked device asks by what it dialled itself.
     for d in s.auto.dials {
         if d.busy { continue }
         let parts = tcaddr.split(d.address)
-        let first = if parts.iroh is .Some(a) { s.far.vn.is_empty() || std.bytes.of_str(s.far.vn) < std.bytes.of_str(a) } else { true }
+        let first = s.auto.hurry || s.auto.owed.contains(d.id) || if parts.iroh is .Some(a) { s.far.vn.is_empty() || std.bytes.of_str(s.far.vn) < std.bytes.of_str(a) } else { true }
         if move parts.tailcat is .Some(t) { std.text.zeroize(mut t) }
         if move parts.iroh is .Some(t) { std.text.zeroize(mut t) }
         s.auto.starts.push(Rest { id: d.id, ends: 0, until: now + if first { 0 } else { OTHER_FIRST } })
