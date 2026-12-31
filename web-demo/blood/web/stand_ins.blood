@@ -73,12 +73,11 @@ pub layer Desktop(table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, panel:
             .Mail { url } => { tell(panel, "Mail", url); .Yes }
             .Finder { path } => { tell(panel, "Finder", path); .Yes }
             .CameraSettings => { std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.no_camera = false); tell(panel, "Camera", ""); .Yes }
-            .SafariSettings { .. } => { tell(panel, "Safari", ""); .Yes }
             .Remind { oldest, now: _, body } => { if oldest.is_some() { tell(panel, "Remind", body) }; .Yes }
             .OpenAtLogin { on } => { tell(panel, "Login", if on { "on" } else { "off" }); .Yes }
             // Chrome and Firefox stand for the browsers of a Mac.
             .Has { app } => if app == "com.google.Chrome" || app == "org.mozilla.firefox" { .Yes } else { .No }
-            .InstallExtension => .No
+            .InstallExtension | .ExtensionOut { .. } => .No
             .LookCopy { name, bytes } => { std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| { p.look.zeroize(); p.look = bytes.clone(); p.look_name = name.clone() }); .Text { text: "/look/$name" } }
             .LookGone => { std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| { p.look.zeroize(); p.look = []; p.look_name = "" }); .Yes }
             .CameraView { camera, .. } => { let on = camera.is_some(); std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.camera = on); .Yes }
@@ -263,6 +262,7 @@ fn answered(panel: std.sync.Shared<std.sync.Mutex<Panel>>, move job: ui_shell.jo
         .Camera => if std.sync.Shared.with_mutex<Panel, bool>(panel, |mut p: Panel| -> bool { p.no_camera }) { .No } else { .Camera { camera: ui_shell.camera.stand_in() } }
         .CameraStop { .. } => .Yes
         .AutofillSettings => { tell(panel, "AutoFill", ""); .Yes }
+        .SafariSettings { .. } => { tell(panel, "Safari", ""); .Yes }
         .AskToNotify | .ListAdd { .. } | .ListPick { .. } | .ListClear | .List { .. } => .Yes
         .Trash { path } => { tell(panel, "Trash", path); .Yes }
         .SafariOn { .. } => .Unknown

@@ -15,6 +15,7 @@ pub enum Now {
     /// A mailto: address, in the person's mail program.
     Mail { url: str }
     /// The same in a named browser (its bundle's name), and whether it is there.
+    /// A page in one browser, which alone knows such an address; "": the browser alone.
     SiteIn { url: str, app: str }
     Has { app: str }
     Finder { path: str }
@@ -28,7 +29,6 @@ pub enum Now {
     /// came: Photo, or No.
     Phone { on: bool }
     PhonePhoto
-    SafariSettings { extension: str }
     /// "3 minutes ago"; a day; a day with its time; "4 MB"; "1,234": as the system says them.
     Ago { at: i64, now: i64 }
     Day { at: i64 }
@@ -66,6 +66,8 @@ pub enum Now {
     Tongue
     /// `app.extension.install` and `hosts` with the bundle's copy. Yes: an older copy was replaced.
     InstallExtension
+    /// The extension's folder in Downloads (`app.extension.out`): Text, where it lies; No: it is not there; Failed. The first time the system may ask the person for the folder.
+    ExtensionOut { firefox: bool, put: bool }
     /// A text in the keychain group the app shares with its AutoFill extension (`KeychainStore`, `store.quickSecrets`), by
     /// its account; No: there is none. And to set it. Never a secret.
     Item { account: str }
@@ -200,7 +202,7 @@ fn name(j: ui_shell.jobs.Job) -> str {
         .Open { .. } => "open", .Folder { .. } => "folder", .Save { .. } => "save", .ToPhotos { .. } => "gallery", .Trash { .. } => "trash", .Write { .. } => "write", .Where { .. } => "where"
         .Code { .. } => "code", .Pixels { .. } => "pixels", .Page { .. } => "page", .Photo { .. } => "photo", .Read { .. } => "read", .Photos { .. } => "photos"
         .Touch { .. } => "touch", .Join { .. } => "join", .Look { .. } => "look", .Png { .. } => "png", .Jpeg { .. } => "jpeg", .Camera => "camera", .CameraStop { .. } => "camera stop"
-        .Fetch { .. } => "fetch", .BreachRange { .. } => "breach", .Exchange { .. } => "exchange", .AskToNotify => "notify", .SafariOn { .. } => "safari", .AutofillSettings => "autofill"
+        .Fetch { .. } => "fetch", .BreachRange { .. } => "breach", .Exchange { .. } => "exchange", .AskToNotify => "notify", .SafariOn { .. } => "safari", .AutofillSettings => "autofill", .SafariSettings { .. } => "safari settings"
         .Share { .. } => "share", .List { .. } => "list", .ListAdd { .. } => "list add", .ListPick { .. } => "list pick", .ListClear => "list clear"
     }
 }
@@ -242,11 +244,11 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
     fn leave(ticket: u64) { if move taken(table, ticket) is .Some(a) { plain(move a) } }
     fn end(move a: ui_shell.jobs.Answer) { plain(move a) }
     fn now(ask: Now) -> Said {
-        std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| { if ask is .Site { url } { t.asked.push("site $url") } })
+        std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| { match ask { .Site { url } => t.asked.push("site $url"), .Finder { path } => t.asked.push("show $path"), .SiteIn { url, app } => t.asked.push("in $app $url"), .Mail { url } => t.asked.push("mail $url"), _ => () } })
         match ask {
             .Site { url } => if url.starts_with("https://") || url.starts_with("http://") { .Yes } else { .No }
             .Mail { url } => if url.lower().starts_with("mailto:") { .Yes } else { .No }
-            .SiteIn { .. } | .Finder { .. } | .CameraSettings | .SafariSettings { .. } | .Remind { .. } | .CameraView { .. } => .Yes
+            .SiteIn { .. } | .Finder { .. } | .CameraSettings | .Remind { .. } | .CameraView { .. } => .Yes
             .CameraSees { on, .. } => in_view(table, on)
             .Phone { .. } => .No
             .PhonePhoto => from_phone(table)
@@ -270,6 +272,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
             .Tongue => { let t = try { std.sys.Fs.read_text("$root/tongue")? } catch { _ => "" }; if t.is_empty() { .No } else { .Text { text: t } } }
             // A bundle's copy may lie beside the folder, for a test.
             .InstallExtension => if app.extension.install("$root/bundle/BrowserExtension", root) == .Some(true) { .Yes } else { .No }
+            .ExtensionOut { firefox, put } => app.extension.out(root, "$root/Downloads", firefox, put)
             .Pasted { .. } => pasted(table)
             .CameraShot { .. } => from_phone(table)
             .Joins => if (try { std.sys.Fs.exists("$root/joins")? } catch { _ => false }) { .Yes } else { .No }
@@ -307,7 +310,7 @@ pub fn spent(move j: ui_shell.jobs.Job) {
         .Join { ssid: _, password } => { let p = move password; std.text.zeroize(mut p) }
         .Jpeg { pixels } => { let p = move pixels; p.wipe() }
         .Open { .. } | .Folder { .. } | .Trash { .. } | .Where { .. } | .Photos { .. } | .Look { .. } | .Camera | .CameraStop { .. } | .Fetch { .. } | .BreachRange { .. } | .Touch { .. } => ()
-        .AskToNotify | .SafariOn { .. } | .AutofillSettings | .ListAdd { .. } | .ListPick { .. } | .ListClear => ()
+        .AskToNotify | .SafariOn { .. } | .AutofillSettings | .SafariSettings { .. } | .ListAdd { .. } | .ListPick { .. } | .ListClear => ()
         .List { passkeys, logins } => { let (p, l) = (move passkeys, move logins); for x in mut p { std.text.zeroize(mut x.user) }; for x in mut l { std.text.zeroize(mut x.label) } }
     }
 }
@@ -359,7 +362,7 @@ fn by_itself(root: str, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer nee
         .Share { what, at: _ } => { what.wipe(); .Yes }
         // Looked at, and closed at once.
         .Look { .. } => .Yes
-        .AskToNotify | .ListAdd { .. } | .ListPick { .. } | .ListClear | .List { .. } => .Yes
+        .AskToNotify | .ListAdd { .. } | .ListPick { .. } | .ListClear | .List { .. } | .SafariSettings { .. } => .Yes
         .SafariOn { .. } => .Unknown
         // A picture's words, a PDF, Photos, Touch ID and System Settings are not here. Touch ID is `Keys.person`'s stand-in.
         .Read { image, .. } => { let b = move image; b.zeroize(); .No }

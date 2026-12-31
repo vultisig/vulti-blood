@@ -43,7 +43,8 @@ pub fn knows(pin: [u8]) -> bool needs { app.device.Disk } {
     try { for p in m.map("roster")? { if app.pair.same(p.1, pin) { return true } }; false } catch { app.call.Fault { .. } => false }
 }
 
-fn put(m: app.link.In) needs { app.device.Disk } { let _ = app.device.Disk.write(ROSTER, m.whole()) }
+/// What the other devices say comes at any time: what it is written to is as old as the slots afterwards, or it says when they spoke.
+fn put(m: app.link.In) needs { app.device.Disk } { let _ = app.device.Disk.write(ROSTER, m.whole()); app.places.even() }
 
 /// The kept roster read, changed and written with nobody else between: AutoFill's extension writes it too. `f` says whether
 /// it changed anything; nothing slow in it, and no other `change`.
@@ -207,7 +208,7 @@ pub fn take_news(count: u64, notes: Option<Vec<str>>, seen: u64, at: u64, direct
         j.set_num("seen", seen)
         j.set("notes", app.link.texts_json(all[0..std.num.min(all.len(), NOTES_MOST)]))
         let b = j.whole()
-        if app.device.Disk.read(NEWS) != .Some(b.clone()) { let _ = app.device.Disk.write(NEWS, b) }
+        if app.device.Disk.read(NEWS) != .Some(b.clone()) { let _ = app.device.Disk.write(NEWS, b); app.places.even() }
     }
     true
 }
@@ -276,7 +277,9 @@ pub fn take_records(delta: [u8]) -> u64 needs { app.device.Disk } {
         let n = apply(inbox, h.vault, fresh)?
         if n == 0 { return 0 }
         let b = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(inbox, mut out))?
-        if app.device.Disk.write(INBOX_LOG, b) { n } else { 0 }
+        let done = app.device.Disk.write(INBOX_LOG, b)
+        app.places.even()
+        if done { n } else { 0 }
     } catch { app.call.Fault { .. } => 0 }
 }
 

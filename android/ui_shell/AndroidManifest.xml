@@ -19,9 +19,10 @@
     <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize"
         android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|fontScale|density">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-      <!-- A code of Vulti's that the camera app read. Not verified: the site names the released app alone, until the owner adds this one (decision 73).
-           `otpauth` links are the released app's (decisions 42 and 73). -->
+      <!-- A code of Vulti's that the camera app read. Not verified: the site names the released app alone, until the owner adds this one (decision 73). -->
       <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="vulti.org" android:path="/c"/></intent-filter>
+      <!-- A site's link for setting up codes, as the released app takes it: Android asks which app (decision 90). -->
+      <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="otpauth"/></intent-filter>
     </activity>
     <activity android:name=".FillActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@style/Over" android:windowSoftInputMode="adjustResize"
         android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|fontScale|density"/>

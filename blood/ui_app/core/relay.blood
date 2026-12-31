@@ -162,7 +162,7 @@ fn Held.keep(h: Held) needs { app.device.Disk } {
     m.set("lists", h.lists_json())
     if !h.uses.is_empty() { m.set("uses", h.uses_json()) }
     let b = m.whole()
-    if app.device.Disk.read(FILE) != .Some(b.clone()) { let _ = app.device.Disk.write(FILE, b) }
+    if app.device.Disk.read(FILE) != .Some(b.clone()) { let _ = app.device.Disk.write(FILE, b); app.places.even() }
 }
 fn joined(all: Vec<str>) -> Vec<u8> { let b = std.bytes.Bytes.new(); b.push_byte('['); for i in 0..all.len() { if i > 0 { b.push_byte(',') }; b.push_str(all[i]) }; b.push_byte(']'); b.into_vec() }
 pub fn Held.asks_json(h: Held) -> Vec<u8> { let t: Vec<str> = []; for a in h.asks { t.push(a.json()) }; joined(t) }

@@ -10,12 +10,43 @@ pub struct Browsers {
     safari: Option<bool> = .None
     /// The app's copy of the extension is newer than what a browser may run: said once.
     updated: bool = false
+    /// The folder in Downloads that the browser of the open steps runs the extension from.
+    out: Out = .Unasked
+    /// One that was put there once is there no more: a browser that ran it from there has stopped. Asked when Settings opens.
+    gone: str = ""
     /// Only the most recent AutoFill tap may show a failed-launch alert.
     settings_ask: u64 = 0
 }
 
+/// Failed: it could not be written, and the app's own folder is shown in its place.
+@derive(Copy, Eq) pub enum Out { Unasked, There, Gone, Failed }
+
 const SAFARI: u64 = 99
 const UPDATED: str = "extensionUpdated"
+
+/// That the folder was put in Downloads, by the kind of browser: only then is it looked for there and renewed.
+fn out_key(firefox: bool) -> str { if firefox { "extensionInDownloadsFirefox" } else { "extensionInDownloads" } }
+
+/// The copy in Downloads, put there or renewed; its path, or none.
+fn put_out(mut s: app.App, firefox: bool) -> Option<str> needs { app.host.Host } {
+    if app.host.Host.now(.ExtensionOut { firefox, put: true }) is .Text { text } {
+        let _ = app.host.Host.now(.SetFlag { key: out_key(firefox), on: true })
+        s.system.browsers.out = .There
+        return .Some(text)
+    }
+    s.system.browsers.out = .Failed
+    .None
+}
+/// In the file window: the folder, or the one file of it that Firefox asks for.
+fn show_out(at: str, firefox: bool) -> bool needs { app.host.Host } { app.host.Host.now(.Finder { path: if firefox { "$at/manifest.json" } else { at } }).yes() }
+fn out_gone(firefox: bool) -> bool needs { app.host.Host } { app.host.Host.now(.Flag { key: out_key(firefox) }).yes() && app.host.Host.now(.ExtensionOut { firefox, put: false }) is .No }
+
+/// At each start: what lies in Downloads is this version's too. One that a person took away is not put back unasked.
+fn renew_out() needs { app.host.Host } {
+    for firefox in [false, true] {
+        if app.host.Host.now(.Flag { key: out_key(firefox) }).yes() && app.host.Host.now(.ExtensionOut { firefox, put: false }) is .Text { .. } { let _ = app.host.Host.now(.ExtensionOut { firefox, put: true }) }
+    }
+}
 
 fn in_settings(s: app.App) -> bool { s.screen == .Unlocked && s.path.len() > 0 && s.path[s.path.len() - 1] is .System { page: .Preferences { section: .Fill } } }
 fn settings_visible(s: app.App) -> bool {
@@ -55,6 +86,7 @@ fn browsers_turn(mut s: app.App) needs { app.host.Host } {
     s.system.browsers.asked = true
     s.system.browsers.here = []
     for i in 0..ui_shell.open.BROWSERS.len() { if app.host.Host.now(.Has { app: ui_shell.open.BROWSERS[i].id.clone() }).yes() { s.system.browsers.here.push(i) } }
+    s.system.browsers.gone = if out_gone(false) { app.extension.out_name(false) } else if out_gone(true) { app.extension.out_name(true) } else { "" }
     s.ask(.App, .SafariOn { extension: app.own_name.SAFARI.clone() }, .System { wanted: .SafariOn })
 }
 
@@ -63,6 +95,12 @@ fn open_steps(mut s: app.App, n: u64) needs { app.host.Host } {
     s.close_form()
     s.sheet = .System { sheet: .Steps { browser: n } }
     s.system.browsers.asked = false
+    // The press on a browser puts the folder where a person finds it, and shows it there.
+    s.system.browsers.out = .Unasked
+    if n != SAFARI && s.words.os.computer() {
+        let firefox = ui_shell.open.BROWSERS[n].firefox
+        if out_gone(firefox) { s.system.browsers.out = .Gone } else if put_out(mut s, firefox) is .Some(at) { let _ = show_out(at, firefox) }
+    }
     s.system.browsers.updated = n != SAFARI && app.host.Host.now(.Flag { key: UPDATED.clone() }).yes()
     if s.system.browsers.updated { let _ = app.host.Host.now(.SetFlag { key: UPDATED.clone(), on: false }) }
 }
@@ -77,18 +115,27 @@ fn step_live(s: app.App, n: u64) -> bool {
 /// A step's button opens the browser's own page or reveals the extension.
 fn step_does(mut s: app.App, n: u64, folder: bool) needs { app.host.Host } {
     if !step_live(s, n) { return }
-    if n == SAFARI { let _ = app.host.Host.now(.SafariSettings { extension: app.own_name.SAFARI.clone() }); return }
+    if n == SAFARI { if !folder { s.ask(.App, .SafariSettings { extension: app.own_name.SAFARI.clone() }, .System { wanted: .SafariSettings }) }; return }
     if n >= ui_shell.open.BROWSERS.len() { return }
     let b = ui_shell.open.BROWSERS[n]
     let opened = if !folder {
-        app.host.Host.now(.SiteIn { url: b.page.clone(), app: b.id.clone() }).yes()
+        // A browser of Chromium's takes its own pages' addresses from no other program: it is opened alone, and the address is on the clipboard. On Linux that is all.
+        (s.words.os == .Linux && !b.firefox) || app.host.Host.now(.SiteIn { url: if b.firefox { b.page.clone() } else { "" }, app: b.id.clone() }).yes()
     } else {
         // InstallExtension reports whether an older copy was replaced.
         if app.host.Host.now(.InstallExtension).yes() { let _ = app.host.Host.now(.SetFlag { key: UPDATED.clone(), on: true }) }
-        let at = folder_of(s)
-        app.host.Host.now(.Finder { path: if b.firefox { "$at/${app.extension.FIREFOX_FOLDER}/manifest.json" } else { "$at/${app.extension.FOLDER}" } }).yes()
+        let at = put_out(mut s, b.firefox) ?? "${folder_of(s)}/${if b.firefox { app.extension.FIREFOX_FOLDER } else { app.extension.FOLDER }}"
+        show_out(at, b.firefox)
     }
-    if !opened && s.words.os.desktop() { s.error = s.t("Failed") }
+    if !opened { s.error = s.t("Failed") }
+}
+
+/// The address of the browser's own page, for a person to paste there.
+fn copy_address(mut s: app.App, n: u64) { if n < ui_shell.open.BROWSERS.len() { s.todo.push(.CopyPlain { text: ui_shell.open.BROWSERS[n].page.clone() }) } }
+
+/// Safari knows the extension only once it has looked at the app: then the person is told where to look.
+fn safari_reply(mut s: app.App, a: ui_shell.jobs.Answer) {
+    if !(a is .Yes) && s.sheet == (app.Sheet.System { sheet: .Steps { browser: SAFARI } }) && s.error.is_empty() { s.error = s.t("Safari did not open Vulti's settings. In Safari, choose Settings, then Extensions. If Vulti is not listed, restart Safari.") }
 }
 
 /// The app's own folder: the agent's socket is in it.
@@ -159,7 +206,7 @@ pub fn draw_autofill(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         } }
         if os.apple() { app.row_rule(mut v, "r2", c) }
         let few = s.system.browsers.here.len() == 1
-        told_row(mut v, "chrome", "puzzlepiece.extension", s.t("Chrome, Edge, Brave, Arc and Firefox"), s.words.with("Add the Vulti extension from this Mac, nothing to download. Each fill asks for {0}.", [s.words.check()]), c.word, c) { mut v =>
+        told_row(mut v, "chrome", "puzzlepiece.extension", s.t("Chrome, Edge, Brave, Arc and Firefox"), if !s.system.browsers.gone.is_empty() { s.words.with("{0} is no longer in Downloads. Choose your browser here to put it back.", [s.system.browsers.gone.clone()]) } else { s.words.with("Add the Vulti extension from this Mac, nothing to download. Each fill asks for {0}.", [s.words.check()]) }, c.word, c) { mut v =>
             // Beside the words while there is room for them; more browsers have lines of their own.
             if few { for n in s.system.browsers.here { app.look.button(mut v, "b$n", ui_shell.open.BROWSERS[n].name, .Link, true, c, .System { msg: .Steps { browser: n } }) } }
             help_button(s, mut v, .Chrome, c)
@@ -191,18 +238,27 @@ fn steps(s: app.App, n: u64) -> Vec<(str, StepDo)> {
         ]
     }
     let b = ui_shell.open.BROWSERS[n]
+    let (out, folder) = (s.system.browsers.out, app.extension.out_name(b.firefox))
+    let gone = (s.words.with("{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.", [folder.clone(), b.name.clone()]), StepDo.Folder { label: s.t("Put Back") })
     if b.firefox {
         return [
-            (s.t("Open Firefox's This Firefox page."), .Page { label: s.t("Open in Firefox") })
-            (s.t("Click Load Temporary Add-on, then choose manifest.json in the Vulti Extension (Firefox) folder."), .Folder { label: s.t("Show File") })
+            (s.words.with("Open Firefox's This Firefox page. If it does not open by itself, paste {0} into the address bar.", [b.page.clone()]), .Page { label: s.words.with("Copy Address, Open {0}", [b.name.clone()]) })
+            match out {
+                .Gone => gone
+                .There => (s.words.with("Click Load Temporary Add-on, then choose manifest.json in {0} in Downloads.", [folder.clone()]), .Folder { label: s.t("Show File") })
+                _ => (s.t("Click Load Temporary Add-on, then choose manifest.json in the Vulti Extension (Firefox) folder."), .Folder { label: s.t("Show File") })
+            }
             (s.t("Firefox removes a temporary add-on when it quits: load it again after a restart."), .Nothing)
         ]
     }
-    let page = s.words.with("Open {0}'s extensions page.", [b.name.clone()])
     [
-        // On Linux a browser of Chromium's opens its new-tab page when another program gives it this address: the person types it.
-        if s.words.os == .Linux { ("$page ${b.page}", .Nothing) } else { (page, .Page { label: s.t("Open Extensions") }) }, (s.t("Turn on Developer mode (top right of that page)."), .Nothing)
-        (s.t("Drag the Vulti Extension folder onto the page, or click Load unpacked and choose it."), .Folder { label: s.t("Show Folder") })
+        (s.words.with("Open {0}'s extensions page: paste {1} into its address bar.", [b.name.clone(), b.page.clone()]), .Page { label: if s.words.os == .Linux { s.t("Copy Address") } else { s.words.with("Copy Address, Open {0}", [b.name.clone()]) } })
+        (s.t("Turn on Developer mode (top right of that page)."), .Nothing)
+        match out {
+            .Gone => gone
+            .There => (s.words.with("Click Load unpacked and choose {0} in Downloads. Keep this folder: {1} runs Vulti from it.", [folder.clone(), b.name.clone()]), .Folder { label: s.t("Show Folder") })
+            _ => (s.t("Drag the Vulti Extension folder onto the page, or click Load unpacked and choose it."), .Folder { label: s.t("Show Folder") })
+        }
         (s.t("Pin Vulti: click the puzzle piece in the toolbar, then the pin beside Vulti."), .Nothing)
     ]
 }

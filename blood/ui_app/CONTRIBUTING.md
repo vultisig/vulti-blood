@@ -120,10 +120,9 @@ A wipe of a copy leaves the secret where it was, and nothing says so. What 0.0.2
 ## Tests, before each push
 
 ```sh
-# once: the toolkit with our gaps closed, and its std, built by the stock 0.0.23 compiler (40 s)
-git clone -b vulti/ui-all https://github.com/vultisig/blood <src>
-(cd <src> && git checkout <PIN of workspace.sh> && blood build --std-store <std>)     # again whenever A moves the pin
-. <env of Blood 0.0.23>; export BLOOD_SRC=<src> BLOOD_STD_STORE=<std>
+# once: the pinned compiler (release/pins; reports/fork/move-0.0.27/compiler.md has the recipe), its OWN std store, and a clone that has the toolkit's commit
+(cd <the tree of BLOOD_COMPILER> && blood build --std-store <std>)     # never in the toolkit's tree: its std is an older one
+export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_SRC=<a clone of vultisig/blood> BLOOD_STD_STORE=<std>
 blood/ui_app/workspace.sh $W                      # once, and after a change of the core
 (cd $W && blood check app && blood build app.main --release -o $OUT)
 blood/ui_app/test.sh $W                           # every test

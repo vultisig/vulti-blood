@@ -1404,6 +1404,20 @@ device began), so 69ecadc3 to 5aee4744 must not be used for those.
 Toolkit `vulti/ui-all` is `fa05cf9d` (the smoke test's import mended).
 
 
+**148. BUILD THIS: main is 666d275e4740c923fb27918fe261bd601ab25e82 (2026-12-31 08:17 UTC), build 4424, the seventh landing**; fast gate
+907 of 907, slow gate running. Skip 4423. `sh scripts/test-now/mac.sh` as in `reports/production/TEST-NOW.md`, over the
+4422 there (test vaults, decisions 82 and 89), what was installed written into RESULTS first. The mend of `workspace.sh`
+is in it; if it stops at a line, send the line. New on a Mac and never tried on one:
+- Settings, the browser extension: puts "Vulti Blood Extension" into Downloads and shows it in Finder. The browser runs
+  from that folder, so it stays there. Its id must be `giombcnemgpojlaibciioemelcgpcjmm`.
+- "Copy Address, Open Brave": the address is on the clipboard, Brave comes to the front.
+- the Safari button: up to 4 s, then Safari's extension settings or Safari itself. The AutoFill button: System Settings
+  at its page. The mail links.
+Also, from `vulti-wip/ext-keys` 64d7a1dcd: `node checks/ext/keys.mjs chromium PROGRAM blood/ext/browser` with Brave's,
+Chrome's and Edge's program where there (a hidden browser with a profile of its own): four "ok"? And `release/std.py` of
+`vulti-wip/release-std-hosts` d3d3bcf29 on the store used: does it give `fab30d41...`? Wanted back: the program's
+SHA-256, the last lines, those answers.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
@@ -2425,6 +2439,26 @@ replace vulti blood on mac, it's test ony".
   `org.vulti.blood.autofill(26.46)`, each once, both in /Applications. The data folder was not touched by the Mac
   session (last changed 30 Dec 17:04 before the start).
 - "Check first" is the owner's now (what the window shows, Touch ID, the lid, the iPhone beside it).
+
+**The latest build INSTALLED on the Mac** (31 Dec, about 11:45 +04): `c890c5644` (`vulti-wip/landing-6`) and ONE
+commit on it, `2c94b1300` (`vulti-wip/mac-workspace-quote`, pushed): the words of one message in
+`blood/ui_app/workspace.sh`, no code. **`c890c5644` was not on main when it was built, and no gate result for it was
+known to the Mac session.** The number is still 26.46 (4422): tell builds apart by the program's sha256.
+- The first run stopped: `workspace.sh: line 192: unexpected EOF while looking for matching` a quote: apostrophes in
+  the `${BLOOD_STD_STORE:?...}` message, which macOS's bash 3.2 cannot read (from `8c4204f5e`). With the mend the
+  script ends 0.
+- Before the install: Safari's extension and AutoFill inside, missing nothing; `codesign --verify --deep --strict`
+  valid; profile `profiles/app.provisionprofile`, not NONE; `VultiCapture` "allowed"; `icons.py check`: red. Program
+  sha256 `120fea527091ad35ff3262a175ba5dea34de272c24fb2569bf7fd84ead50dc0e`.
+- Replaced: 26.46 (4422) of `cd5f6353c`, program `fc0867ecada7b762...`, moved to `Vulti Blood (before).app` beside the
+  build, not deleted. The new one runs, up 25 s when last looked at, no crash report; both extensions are listed from
+  /Applications; the red icon is in its `Vulti Extension` folder.
+- Links for setting up 2FA codes went to the released `/Applications/Vulti.app` before and still do after.
+- **The std store's name on this Mac is not the pinned one:** `k2-std/c7cfb9f5...7d066`, built by `tools.sh` from the
+  compiler's own tree at `565f42c7b`; `release/pins` has another in `BLOOD_STD_KEY`, `afceeaef...`. A test build
+  takes it; a release build here would be refused. Asked of the cloud.
+- The owner on the Mac build before (`56922ef5b`): "all works". Still to be tried by the owner: the extension in Brave
+  (one-time code, save offer, Shields on and off).
 
 ## Needs the owner
 

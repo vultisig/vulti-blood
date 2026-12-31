@@ -84,7 +84,7 @@ test "the slots, their folder and the files beside them have one time; no other 
     provide { std.sys.Host, std.os.Libc, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
         two() { own, group =>
             provide { app.places.Two(own.clone(), group.clone()) } {
-                let all = ["slots/a", "slots/b", "slots/c", "quick.bin", "main/activity.bin", "main/roster.json", "main/device.bin", "main/vault.bin", "blobs/7"]
+                let all = ["slots/a", "slots/b", "slots/c", "quick.bin", "main/activity.bin", "main/roster.json", "main/peers.json", "main/vault.bin", "blobs/7"]
                 for i in 0..all.len() {
                     let n = all[i]
                     assert app.device.Disk.write(n, [1])
@@ -96,7 +96,7 @@ test "the slots, their folder and the files beside them have one time; no other 
                 app.places.even()
                 let want: i64 = (1000000000 + 5 * 86400) * 1000000000 + 5
                 for p in ["$own/slots", "$own/slots/a", "$own/slots/b", "$own/slots/c", "$group/quick.bin", "$group/activity.bin", "$group/roster.json"] { assert at(p) == want }
-                assert at("$group/device.bin") == want + 86400000000000 && at("$group/vault.bin") == want + 2 * 86400000000000 && at("$own/blobs/7") == want + 3 * 86400000000000
+                assert at("$group/peers.json") == want + 86400000000000 && at("$group/vault.bin") == want + 2 * 86400000000000 && at("$own/blobs/7") == want + 3 * 86400000000000
                 // The files are as they were, and none was made for a name that is not there.
                 assert app.device.Disk.read("slots/b") == .Some([1]) && !there("$group/uses.bin")
             }
@@ -159,6 +159,39 @@ test "after any unlock, the vault's or its decoy's, and after Get's store was ma
                 o.end()
             }
             app.call.end(code)
+        } }?
+    } }
+}
+
+/// Of another day each; then `f` writes, and all beside the slots have one time again.
+fn evened(own: str, group: str, f: || -> bool) -> bool needs { app.device.Disk, ui_shell.times.Times, std.sys.Fs } { apart(own, group); told(own, group) > 2 && f() && told(own, group) == 1 }
+
+test "what another device sends while this one is locked: each file it is written to is as old as the slots afterwards" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        two() { own, group => provide { app.places.Two(own.clone(), group.clone()), app.device.Guarded(b.keys), app.host.Quiet } {
+            let f = app.stored.find("blood test one")?
+            let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, 1766700000)?
+            a.with_code = true
+            let o = a.commit(1766700000)?
+            a.end()
+            // What a device that was open meanwhile has and this one has not: one login.
+            let had = app.beside.summary_of(o.stored.log)?
+            app.session.add(o.stored.log, app.session.sealed(o.unlocked, o.stored.vault, app.core_tests.login("elm.example", "ada", "Test-1!saved", "", 1766700005)?)?)?
+            let new = app.beside.delta_of(o.stored.log, had)?
+            o.end()
+            let key: Vec<u8> = Vec.filled(65, 4u8)
+            assert evened(own, group) { app.brought.store([1, 2, 3]) } && there("$group/device.bin") && there("$group/device.json")
+            assert evened(own, group) { app.brought.gone([1, 2, 3], 7); app.brought.used_seq() == 7 } && !there("$group/device.bin")
+            assert evened(own, group) { app.beside.change() { mut k => k.set("members", std.bytes.of_str("[1]")); true }; (app.beside.kept() ?? app.link.In {}).has("members") }
+            let seen = app.beside.number(app.beside.kept() ?? app.link.In {}, "seen")
+            assert seen > 0 && evened(own, group) { app.beside.take_news(1, .Some(["note"]), seen, 1766700100, true) } && there("$group/news.json")
+            assert evened(own, group) { app.relay.remember([app.relay.Ask { key: key.clone(), seen: 1766700000 }], true, app.device.Keys.public()); there("$group/relay.json") }
+            assert evened(own, group) { app.beside.take_records(new) == 1 } && there("$group/inbox.log")
+            app.lockbox.ensure()
+            let box = app.device.Disk.read(app.lockbox.BOX) ?? []
+            assert evened(own, group) { app.boxes.keep(app.boxes.Box { id: 2, seq: 5, box: box.clone() }, 1, [(1, key.clone()), (2, key.clone())]) } && there("$group/activity-peers.json")
         } }?
     } }
 }

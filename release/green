@@ -1,0 +1,10 @@
+140106db03a6e96ec3656abe2d124adecef3b432 2026-12-31T07:49:00Z
+# The last commit of main whose slow gate passed whole (first line: the commit, the time it was said). Moved by the session that lands, when every part below
+# is green on that commit, or on one that differs from it in nothing the part reads. main's head may be newer: that has passed the fast gate alone.
+# Fast gate      902 of 902 (75a4fb6ef; 140106db0 differs from it in nothing under blood/)
+# Slow tests     18 of 18; onlooker 0 of 9,203 idle, 0 of 5,574 beside other work; release gate 46 needles, 0 found; walk 520/0; steps 114/0; pasted, never,
+#                files_tell; the iPhone's entry on Linux (no UIKit, no Keychain)
+# The core       scripts/check.sh --slow at the commit itself: 348 passed, 0 failed, 24 ignored
+# Harnesses      the 24 outside the root: 285 passed, 0 failed, 8 ignored; run 52920561054 at a48fed8a, which differs in no file they read
+# Windows        the full workflow, x64 and arm64: run 52914640361 at 75a4fb6ef; nothing of windows/ or the app differs
+# NOT in it      a Mac, a phone, Windows Hello, two real devices, a person. No cryptographer and no accessibility reviewer has seen it.

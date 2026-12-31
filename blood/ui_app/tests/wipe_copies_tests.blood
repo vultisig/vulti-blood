@@ -121,6 +121,34 @@ fn titled(e: vault.entry.Entry) -> str {
 @inline(never)
 fn dead(mut room: Vec<u8>) -> u64 needs { std.os.Libc, std.sys.Fs } { let all = app.wipes_tests.left_by(2, mut room.slice_mut(0, 65536)) ?? { return 0 }; all[1] }
 
+test "a password that is pasted is in its field and nowhere else, at once and not only after Lock; a text that is typed on to is not left behind" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+        searches()
+        let w = app.items_tests.opened()?
+        w.send(.Add)
+        w.draw()
+        let t = app.wipes_tests.secret(1)
+        assert marks(1) == FULL
+        assert w.put_into("#2", t, true) == ""
+        std.text.zeroize(mut t)
+        assert w.s.typed[app.PASSWORD].count() == app.wipes_tests.LONG && marks(1) == FULL
+        w.s.lock()
+        w.settle()
+        assert w.s.screen == .Locked && marks(1) == 0
+        // What a field without a secure one of the toolkit's is given, a second time.
+        let f = app.typed.Typed.secret(w.s.secrets)
+        let (x, y) = (app.wipes_tests.secret(3), "and more of it, in a second piece")
+        assert f.push(x) && f.push(y)
+        std.text.zeroize(mut x)
+        assert f.count() == app.wipes_tests.LONG + y.len() && marks(3) == FULL
+        f.wipe()
+        assert marks(3) == 0
+        w.s.close()
+    }
+}
+
 test "a note that is open at Lock leaves none of its text in memory" {
     let b = app.items_tests.bench()?
     defer b.end()

@@ -42,3 +42,4 @@ for target, suffix in [("App", ""), ("VultiAutoFill", ".autofill"), ("VultiShare
     else:
         require(info.get("CFBundleName") == "Vulti Blood" and
                 info.get("CFBundleIdentifier") == "$(PRODUCT_BUNDLE_IDENTIFIER)", "app identity changed")
+        require([u.get("CFBundleURLSchemes") for u in info.get("CFBundleURLTypes", [])] == [["otpauth"]], "the app no longer takes setup links for 2FA codes")

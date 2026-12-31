@@ -6,7 +6,7 @@
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd); root=$here/../..
 d=$(mktemp -d "${1:-${TMPDIR:-/tmp}}/android-release.XXXXXXXX"); trap 'rm -rf "$d"' EXIT
-: "${VB_BUNDLETOOL:?bundletool's jar}"
+: "${VB_BUNDLETOOL:?the jar of bundletool}"
 unset VULTI_ANDROID_ID VULTI_APP_NAME APP_ID TEST_KEYS TEST_BROWSER EMULATOR UI_TREE ABI VULTI_KEYSTORE VULTI_ALIAS VULTI_STORE_PASS_FILE VULTI_KEY_PASS_FILE WORDS
 llvm=$(ls -d "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*)
 printf '#include <jni.h>\nJNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *r) { (void)vm; (void)r; return JNI_VERSION_1_6; }\n' > "$d/stand-in.c"

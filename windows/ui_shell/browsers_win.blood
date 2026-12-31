@@ -16,12 +16,12 @@ const BROWSERS: [(str, str, str); 6] = [
 fn exe_of(id: str) -> str { for b in BROWSERS { if b.0 == id { return b.1.clone() } }; "" }
 
 pub fn has(id: str) -> bool needs { Registry } { let e = exe_of(id); !e.is_empty() && Registry.browser(std.bytes.of_str(e), []) == 1 }
-/// `page` in that browser, which alone knows such an address: nothing else than the pages that the screens name.
+/// `page` in that browser, which alone knows such an address: nothing else than the pages that the screens name. "": the browser alone.
 pub fn open(id: str, page: str) -> bool needs { Registry } {
     let e = exe_of(id)
-    let named = false
+    let named = page.is_empty()
     for b in ui_shell.open.BROWSERS { if b.page == page { named = true } }
-    !e.is_empty() && named && Registry.browser(std.bytes.of_str(e), std.bytes.of_str(page)) == 1
+    !e.is_empty() && named && Registry.browser(std.bytes.of_str(e), std.bytes.of_str(if page.is_empty() { " " } else { page })) == 1
 }
 
 /// `from`: the extension beside the program. `folder`: the app's own. `helper`: the program that may answer it. True: an older copy of it was replaced.
