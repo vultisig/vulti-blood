@@ -58,6 +58,14 @@ fi
 if ! grep -q '^uint64_t blood_linux_open_in_firefox(' "$to/pkg/ui/linux/shell_linux.c"; then
     sed -i '/priv fn firefox(.*blood_linux_open_in_firefox/d; s/ && Opener.firefox(std.bytes.of_str(url)) == 1/ \&\& false/' "$to/app/core/host_linux.blood"
 fi
+# Older ones do not tell that nobody sees the window.
+if ! grep -q '^uint64_t blood_linux_out_of_sight(' "$to/pkg/ui/linux/system_linux.inc"; then
+    sed -i '/priv fn out_of_sight(.*blood_linux_out_of_sight/d; s/yes(Opener.out_of_sight() == 1)/.No/' "$to/app/core/host_linux.blood"
+fi
+# Older ones ask for less motion of any kind where the processor draws, and have no word of their own for it.
+if ! grep -q '^uint64_t blood_linux_drawn_by_cpu(' "$to/pkg/ui/linux/system_linux.inc"; then
+    sed -i '/priv fn drawn_by_cpu(.*blood_linux_drawn_by_cpu/d; s/yes(Opener.drawn_by_cpu() == 1)/.No/' "$to/app/core/host_linux.blood"
+fi
 # Earlier Linux hosts support text alone. Keep their paste path without linking a missing function.
 if grep -q '^uint64_t blood_linux_clipboard_image(' "$to/pkg/ui/linux/shell_linux.c"; then
     cp "$here/clipboard_linux.blood" "$to/app/core/"
@@ -79,7 +87,7 @@ def put(a, b):
 put('caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net]', 'caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net, .Process]')
 put('        Dep { name: "ui_shell", allow_ffi: true }\n', '        Dep { name: "ui_shell", allow_ffi: true }\n        Dep { name: "dbus", caps: [.Net, .Clock, .Env, .Scheduler], allow_ffi: true }\n'
     '        Dep { name: "linux_shell", caps: [.Net, .Clock, .Env, .Fs, .Scheduler, .Process, .Stdio, .Random], allow_ffi: true }\n')
-put('symbols: ["vc_*", ', 'linux: Link { c_sources: ["camera_linux.c", "no_dumps_linux.c", "pdf_linux.c"] }, symbols: ["vc_*", "vulti_camera_*", "vulti_pdf_*", "vulti_linux_no_journal", "blood_linux_set_look", "blood_linux_set_app_id", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "blood_linux_open_in_firefox", "blood_linux_clipboard_image", "blood_linux_clipboard_png", "blood_linux_started_again", "open", "read", "write", "close", "getsockopt", "getuid", "statx", "renameat2", ')
+put('symbols: ["vc_*", ', 'linux: Link { c_sources: ["camera_linux.c", "no_dumps_linux.c", "pdf_linux.c"] }, symbols: ["vc_*", "vulti_camera_*", "vulti_pdf_*", "vulti_linux_no_journal", "blood_linux_set_look", "blood_linux_set_app_id", "blood_linux_out_of_sight", "blood_linux_drawn_by_cpu", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "blood_linux_open_in_firefox", "blood_linux_clipboard_image", "blood_linux_clipboard_png", "blood_linux_started_again", "open", "read", "write", "close", "getsockopt", "getuid", "statx", "renameat2", ')
 open(p, "w").write(t)
 # The desktop is asked over a socket: the two functions on the way from `main` to the window hand the network on.
 import re

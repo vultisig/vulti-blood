@@ -1,0 +1,164 @@
+namespace stdsame
+
+/// A digest that is this file's own (FNV-1a), so that nothing of std's hashing is trusted here.
+@derive(Copy)
+struct D { h: u64, n: u64 }
+
+@overflow(wrap)
+fn D.byte(mut d: D, b: u8) { d.h = (d.h ^ b.to_u64()) * 0x100000001b3 }
+fn D.num(mut d: D, x: u64) { for i in 0..8u32 { d.byte(((x >> (8 * i)) & 255).to_u8()) } }
+fn D.text(mut d: D, s: str) { let b: [u8] = s; d.num(b.len()); for x in b { d.byte(x) } }
+fn D.flag(mut d: D, b: bool) { d.byte(if b { 1 } else { 0 }) }
+fn D.say(d: D, name: str) needs { std.sys.Stdio } { let _ = try std.sys.Stdio.write_out("$name ${d.n} ${d.h}\n") }
+fn fresh() -> D { D { h: 0xcbf29ce484222325, n: 0 } }
+
+@derive(Copy)
+struct R { s: u64 }
+@overflow(wrap)
+fn R.next(mut r: R) -> u64 {
+    r.s = r.s + 0x9E37_79B9_7F4A_7C15
+    let z = r.s
+    z = (z ^ (z >> 30)) * 0xBF58_476D_1CE4_E5B9
+    z = (z ^ (z >> 27)) * 0x94D0_49BB_1331_11EB
+    z ^ (z >> 31)
+}
+fn R.below(mut r: R, n: u64) -> u64 { r.next() % n }
+
+fn order(o: std.Ordering) -> u8 { match o { .Less => 0, .Equal => 1, .Greater => 2 } }
+
+/// A text of few letters, some of more than one byte, so that ties, near misses and overlaps are many.
+fn text(mut r: R, most: u64) -> str {
+    let few: [str; 14] = ["a", "a", "b", "ab", "A", " ", "\t", "é", "ß", "İ", "\u{a0}", "日", "😀", "."]
+    let out = ""
+    let k = if r.below(8) == 0 { 2 } else { 14 }
+    for _ in 0..r.below(most + 1) { out.push(few[r.below(k)]) }
+    out
+}
+fn bytes(mut r: R, most: u64) -> Vec<u8> {
+    let out: Vec<u8> = []
+    let kind = r.below(3)
+    for _ in 0..r.below(most + 1) {
+        out.push(if kind == 0 { r.below(256).to_u8() } else if kind == 1 { (97 + r.below(3)).to_u8() } else { [0xC3u8, 0xA9, 0x61, 0xE6, 0x97, 0xA5, 0xF0, 0x9F, 0x98, 0x80, 0xFF, 0xED, 0xA0][r.below(13)] })
+    }
+    out
+}
+fn size(mut r: R) -> u64 { match r.below(12) { 0 => 3000, 1 | 2 => 300, 3 | 4 => 70, _ => 24 } }
+
+fn chars() needs { std.sys.Stdio } {
+    let a = fresh(); let b = fresh(); let c = fresh(); let d = fresh(); let e = fresh(); let f = fresh()
+    for x in 0..0x110000u32 {
+        if x >= 0xD800 && x < 0xE000 { continue }
+        let s = std.text.from_scalar(x)
+        let ch = std.text.decode_char(s, 0).c
+        a.flag(std.text.is_whitespace(ch)); b.flag(std.text.is_alphabetic(ch)); c.flag(std.text.is_alphanumeric(ch))
+        let l = ""; std.text.push_char(mut l, std.text.lower_char(ch)); d.text(l); let u = ""; std.text.push_char(mut u, std.text.upper_char(ch)); e.text(u); f.text(s.lower()); f.text(s.trim())
+        a.n += 1; b.n += 1; c.n += 1; d.n += 1; e.n += 1; f.n += 1
+    }
+    a.say("is_whitespace"); b.say("is_alphabetic"); c.say("is_alphanumeric"); d.say("lower_char"); e.say("upper_char"); f.say("to_lower one")
+}
+
+fn find_in(s: str, p: str) -> Option<u64> { if p.is_empty() { .None } else { std.text.find_sub_in(s, 0, s.len(), p) } }
+
+fn texts(seed: u64, rounds: u64) needs { std.sys.Stdio } {
+    let r = R { s: seed }
+    let cm = fresh(); let find = fresh(); let cut = fresh(); let rep = fresh(); let low = fresh(); let lossy = fresh(); let at = fresh()
+    for _ in 0..rounds {
+        let n = size(mut r)
+        let s = text(mut r, n)
+        let t = if r.below(3) == 0 { let x = s.clone(); x.push(text(mut r, 2)); x } else { text(mut r, n) }
+        let p = text(mut r, 3)
+        let q = text(mut r, 3)
+        cm.byte(order(std.text.cmp(s, t))); cm.byte(order(std.text.cmp(t, s))); cm.flag(s == t); cm.byte(order(s.cmp(t))); cm.n += 1
+        find.flag(s.contains(p)); find.flag(s.starts_with(p)); find.flag(s.ends_with(p)); find.num(s.find(p) ?? 9999999)
+        find.num(find_in(s, p) ?? 9999999); find.flag(std.text.eq_ignore_ascii_case(s, t)); find.n += 1
+        cut.text(s.trim()); for x in s.split_views(" ") { cut.text(x) }
+        if !p.is_empty() { for x in s.split(p) { cut.text(x) } }
+        cut.n += 1
+        if !p.is_empty() { rep.text(s.replace(p, q)); rep.n += 1 }
+        low.text(s.lower()); low.text(std.text.ascii_lower_str(s.clone())); low.text(std.text.ascii_upper_str(s.clone())); low.text(std.text.concat(s, t)); low.num(std.text.char_count(s)); low.n += 1
+        let b = bytes(mut r, n)
+        lossy.text(std.text.from_utf8_lossy(b)); lossy.flag(std.bytes.is_valid_utf8(b)); lossy.text(std.text.from_utf8_slice(b) ?? "none"); lossy.n += 1
+        let sb: [u8] = s
+        if sb.len() > 0 { let i = r.below(sb.len()); if s.is_char_boundary(i + 1) { at.num(std.text.char_start_before(s, i + 1)) }; at.flag(std.text.matches_at(s, i, p)); at.n += 1 }
+        at.num(std.bytes.find_byte(b, 0, b.len(), 97))
+    }
+    cm.say("text cmp eq"); find.say("text contains starts ends find eq_ignore"); cut.say("text trim lines split"); rep.say("text replace"); low.say("text lower upper concat count"); lossy.say("utf8 lossy valid"); at.say("text at, find_byte")
+}
+
+@derive(Copy)
+struct P { k: u64, i: u64 }
+
+fn sorts(seed: u64, rounds: u64) needs { std.sys.Stdio } {
+    let r = R { s: seed }
+    let st = fresh(); let by = fresh(); let un = fresh(); let ub = fresh(); let ke = fresh(); let ot = fresh(); let bc = fresh()
+    for _ in 0..rounds {
+        let n = r.below(size(mut r) + 1)
+        let w: Vec<str> = []
+        for _ in 0..n { w.push(text(mut r, 4)) }
+        let w2 = w.clone(); let w3 = w.clone()
+        w.sort(); for x in w { st.text(x) }; st.n += 1
+        w2.sort_unstable(); for x in w2 { un.text(x) }; un.n += 1
+        let kinds = 1 + r.below(n + 2)
+        let ps: Vec<P> = []
+        for i in 0..n { ps.push(P { k: r.below(kinds), i }) }
+        let ps2 = ps.clone(); let ps3 = ps.clone()
+        // Which of two equal ones comes first shows here.
+        ps.sort_by(|a, b| a.k.cmp(b.k)); for x in ps { by.num(x.k); by.num(x.i) }; by.n += 1
+        ps2.sort_unstable_by(|a, b| a.k.cmp(b.k)); for x in ps2 { ub.num(x.k); ub.num(x.i) }; ub.n += 1
+        ps3.sort_by_key(|x| x.k); for x in ps3 { ke.num(x.k); ke.num(x.i) }; ke.n += 1
+        w3.sort_by(|a, b| b.len().cmp(a.len())); for x in w3 { by.text(x) }
+        let us: Vec<u64> = []; let u3: Vec<u32> = []; let fs: Vec<f64> = []; let bs: Vec<u8> = []; let is: Vec<i64> = []
+        for _ in 0..n { let x = r.next(); let y = if r.below(2) == 0 { x } else { x % 9 }; us.push(y); u3.push((y & 0xffffffff).to_u32()); bs.push((y & 255).to_u8()); is.push((y >> 1).to_i64() - 4611686018427387904) }
+        us.sort(); u3.sort(); bs.sort(); is.sort()
+        for x in us { ot.num(x) }; for x in u3 { ot.num(x.to_u64()) }; for x in bs { ot.byte(x) }; for x in is { ot.flag(x < 0); ot.num(std.i64.abs(x).to_u64()) }
+        us.dedup(); ot.num(us.len()); w.dedup(); ot.num(w.len()); ot.num(std.slice.partition_point(us, |x| x < 5)); ot.n += 1
+        let a = bytes(mut r, size(mut r)); let b = if r.below(2) == 0 { let c = a.clone(); if c.len() > 0 { let i = r.below(c.len()); c[i] = r.below(256).to_u8() }; c } else { bytes(mut r, 40) }
+        bc.byte(order(std.bytes.cmp(a, b))); bc.byte(order(std.bytes.cmp(b, a))); bc.flag(std.bytes.eq(a, b)); bc.flag(std.slice.eq(a, b)); bc.n += 1
+    }
+    st.say("sort texts"); un.say("sort_unstable texts"); by.say("sort_by, ties"); ub.say("sort_unstable_by, ties"); ke.say("sort_by_key, ties"); ot.say("sort numbers, dedup, partition_point"); bc.say("bytes cmp eq")
+}
+
+fn maps(seed: u64, rounds: u64) needs { std.sys.Stdio } {
+    let r = R { s: seed }
+    let bt = fresh(); let hm = fresh(); let hs = fresh(); let walk = fresh()
+    for _ in 0..rounds {
+        let m: std.BTreeMap<str, u64> = std.BTreeMap.new()
+        let h: Map<str, u64> = std.Map.new()
+        let s: Set<str> = Set.new()
+        for i in 0..r.below(size(mut r) + 1) {
+            let k = text(mut r, 5)
+            if r.below(4) == 0 { bt.flag(m.contains(k)); m.remove(k); hm.flag(h.contains(k)); h.remove(k); s.remove(k) }
+            else { m.insert(k.clone(), i); h.put(k.clone(), i); s.insert(k) }
+        }
+        m.for_each { k, v => bt.text(k); bt.num(v) }
+        bt.num(m.len()); bt.n += 1
+        hm.num(h.len()); hs.num(s.len())
+        for _ in 0..20 { let k = text(mut r, 5); hm.num(h.get(k) ?? 777); hs.flag(s.contains(k)); bt.num(m.get_cloned(k) ?? 777) }
+        hm.n += 1; hs.n += 1
+        h.for_each { k, v => walk.text(k); walk.num(v) }
+        for k in s.items_view() { walk.text(k) }
+        walk.n += 1
+    }
+    bt.say("BTreeMap"); hm.say("Map get"); hs.say("Set has"); walk.say("Map and Set, the order of a walk")
+}
+
+fn numbers(seed: u64, rounds: u64) needs { std.sys.Stdio } {
+    let r = R { s: seed }
+    let d = fresh(); let f = fresh(); let p = fresh()
+    for _ in 0..rounds {
+        let x = r.next() >> r.below(64).to_u32()
+        d.text("$x"); d.text(std.enc.hex_str([(x & 255).to_u8(), ((x >> 8) & 255).to_u8()])); d.n += 1
+        let y = std.f64.from_bits(r.next())
+        let z = r.below(1000000000).to_f64() / 1000.0
+        f.text(std.text.fmt_f64_fixed_ties_even(z, r.below(6))); if y.is_finite() { f.text("$y") }; f.text("$z"); f.n += 1
+        p.num(std.text.parse_u64("$x") ?? 5); p.n += 1
+    }
+    let k = fresh()
+    k.num((-1.0e-9f32).rem_euclid(360.0).to_bits().to_u64()); k.n = 1; k.say("CONTROL rem_euclid, must differ")
+    d.say("decimal, hex"); f.say("f64 to text"); p.say("parse_u64")
+}
+
+fn main() needs { std.sys.Stdio } {
+    chars()
+    for seed in 1..=12u64 { texts(seed, 60000); sorts(seed, 6000); maps(seed, 5000); numbers(seed, 200000) }
+}

@@ -44,10 +44,13 @@ fn kept(mut w: Save, mut queued: bool) -> bool needs { app.device.Disk, app.devi
     if login { let _ = if w.shared { app.member.refresh() } else { app.brought.refresh() } }
     // The key's part before anything is written: refused, nothing is. A store that cannot be read or grown holds no save up.
     let store: Option<Vec<u8>> = if login { try { .Some(with_login(file, host, w.e)?) } catch { e => { if e.tag == 7 { fail e }; .None } } } else { .None }
+    // Theirs is this device's to keep too, until the owner has it: a store of this login alone (`app.member.mine`).
+    let own: Option<Vec<u8>> = if login && w.shared { try { .Some(with_login("", host, w.e)?) } catch { _ => .None } } else { .None }
     let to = app.device.Keys.public()
     if !w.photos.is_empty() { photos_first(mut w, to, mut queued)? }
-    let _ = app.inbox.add_in(if w.shared { app.inbox.MEMBER } else { "main" }, w.e, to, w.now)?
+    let at = app.inbox.add_at(if w.shared { app.inbox.MEMBER } else { "main" }, w.e, to, w.now)?.1
     queued = true
+    if own is .Some(b) { let _ = app.device.Disk.write("$at.mine", b) }
     if store is .Some(b) { let _ = app.places.put(file, b) }
     // A file's is not recorded (QuickTier.swift:600), nor what is for another person (660, 693).
     if w.e.file.is_none() && !w.shared {
@@ -97,7 +100,9 @@ fn with_login(file: str, host: str, e: vault.entry.Entry) -> Vec<u8> needs { app
     mac.wire.put_flag(mut c, false)
     mac.wire.put_flag(mut c, false)
     mac.wire.put_text(mut c, "")
-    let s = if app.stored.sure_read(file)? is .Some(b) { app.call.made(|mut out| mac.quick.vb_mac_quick_store_from_bytes(b, mut out))? } else { app.call.made(|mut out| mac.quick.vb_mac_quick_store_new(mut out))? }
+    // "": one that has nothing in it yet.
+    let there = if file.is_empty() { Option<Vec<u8>>.None } else { app.stored.sure_read(file)? }
+    let s = if there is .Some(b) { app.call.made(|mut out| mac.quick.vb_mac_quick_store_from_bytes(b, mut out))? } else { app.call.made(|mut out| mac.quick.vb_mac_quick_store_new(mut out))? }
     defer app.call.end(s)
     let w = if e.edit_of is .Some(was) { app.call.made(|mut out| mac.quick.vb_mac_quick_store_upsert_edit_begin(s, host, was, c, mut out))? }
         else { app.call.made(|mut out| mac.quick.vb_mac_quick_store_upsert_begin(s, host, c, mut out))? }

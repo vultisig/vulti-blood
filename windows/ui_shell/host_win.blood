@@ -11,7 +11,9 @@ pub shareable extern service Win32 {
     fn lock_watch(bell: i32) -> i32 = "vw_lock_watch"
     fn lock_next() -> i32 = "vw_lock_next"
     fn lock_end() = "vw_lock_end"
-    fn hidden() -> i32 = "vw_hidden"
+    fn sight(bell: i32) -> i32 = "vw_sight"
+    /// The toolkit's own word (patches/renderer.patch).
+    fn by_processor() -> i32 = "vw_by_processor"
     fn remind(oldest: i64, words: [u8], shown_at: [u8]) = "vw_remind"
 }
 /// The version of release/version (app.build_kind, written by release/names.py), for a program that no installer has stamped.
@@ -152,7 +154,8 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             .Permits => .Text { text: "browsers" }
             .AppSettings => .No
             .Joins => .Yes
-            .Hidden => if Win32.hidden() != 0 { .Yes } else { .No }
+            .Hidden => if Win32.sight(bell) != 0 { .Yes } else { .No }
+            .ByProcessor => if Win32.by_processor() != 0 { .Yes } else { .No }
             .Pasted { .. } => app.device.pasted()
             .CameraShot { camera } => app.device.shot(camera)
             .CameraSettings => said_yes(asked(OPEN, "ms-settings:privacy-webcam", 0).is_some())

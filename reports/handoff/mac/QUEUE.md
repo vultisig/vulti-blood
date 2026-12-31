@@ -1612,6 +1612,17 @@ of 941.** 172 holds word for word with this commit. New to look at, on the first
 local network; Safari's extension), come back to the window: does the row change by itself? For the local network also: refused first, then allowed there: does
 the row follow without a new start of the app? No setting of the owner's is changed for this without their word.
 
+**174. 4433 IN PLACE OF 4432, IF NONE OF 4430 TO 4432 IS INSTALLED YET (2026-12-31 13:32 UTC): main `19a3da7df9d2fd5ce7b9ed9d394a5b838409469d`, fast gate 953 of 953; slow gate still
+runs.** 172 and 173 hold word for word with this commit. New to look at: the home page's rings (decision 92). (1) They never stop while the window can be seen, also with
+another program in front; they stand when it is minimised, covered whole, on another desktop or the screen is locked, and go on from there. (2) The flight plays each time,
+there and back: Help, Scan, Add, Unlock, an unlock through another device, a lock by itself. (3) Activity Monitor: processor and energy with the home page seen for two
+minutes, and minimised for two minutes; the memory of both. Numbers, please: the owner is told what it costs.
+
+**175. 4434 IN PLACE OF 4433, IF NONE OF 4430 TO 4433 IS INSTALLED YET (2026-12-31 14:33 UTC): main `7fd06ccdd4f0aa4210edd40486739efd00f28778`, fast gate 960 of 960; slow gate still
+runs.** 172 to 174 hold word for word with this commit. New to look at: the asks and shares have ONE button, "Share" (decision 91): ask from the extension for a login and for
+a code, press Share on the other device; what the asker then sees, and in how many seconds. Known and mended in 4435, which follows today: every second ask takes some 0.7 s
+longer. If the owner is about to install, install 4434 now; do not wait for 4435.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
