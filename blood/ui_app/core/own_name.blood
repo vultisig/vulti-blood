@@ -44,9 +44,10 @@ pub fn may_start(id: Option<str>) -> bool { if id is .Some(i) { i == ID } else {
 /// in the bundle (core/extension.blood). None here: the experiment is in no store. A release build has VULTI_CHROME_ID and VULTI_EDGE_ID.
 pub const STORE_IDS: str = ""
 
-/// The one identity whose windows may be pictured: the isolated Mac restore rehearsal's. A release build has none (release/names.py).
+/// The one identity whose windows are in screenshots and screen sharing. release/names.py writes the build's own id here, or, for a build that takes the
+/// released app's place and where CAPTURE=blocked is said, "": then no window is.
 pub const PICTURED: str = "org.vulti.blood.restoremac"
 
-/// Only the isolated Mac restore rehearsal allows screenshots and screen sharing.
+/// Whether the system is asked to keep this app's windows out of pictures.
 /// Both welcome and main use the same compiled identity checked by may_start.
 pub fn private_window() -> bool { PICTURED.is_empty() || ID != PICTURED }
