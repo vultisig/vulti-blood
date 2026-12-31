@@ -1,4 +1,4 @@
-== activity
+== activity: 32 of 32 caught
 caught  activity_box_size: 1 wrong (others: none)  mac/activity.blood
 caught  activity_max_shown: 1 wrong (others: none)  mac/activity.blood
 caught  activity_event: 2962 wrong (others: none)  mac/activity.blood
@@ -31,7 +31,7 @@ caught  vault_log_to_bytes: 48 wrong (others: none)  mac/activity.blood
 caught  object_end: 70 wrong (others: activity_box_from_bytes:8)  mac/objects.blood
 caught  activity_box_record: 96 wrong (others: activity_box_to_bytes:3)  mac/activity.blood
 caught  unlocked_vault_open_backup: 33 wrong (others: vault_log_to_bytes:33 object_end:33)  mac/activity.blood
-== codes
+== codes: 10 of 10 caught
 caught  is_code_transfer: 109 wrong (others: none)  mac/codes.blood
 caught  parse_code_transfer: 50 wrong (others: parse_code_export:266)  mac/codes.blood
 caught  parse_code_export: 295 wrong (others: parse_code_transfer:15)  mac/codes.blood
@@ -42,7 +42,7 @@ caught  logins_csv: 799 wrong (others: none)  mac/codes.blood
 caught  logins_csv: 8011 wrong (others: none)  mac/codes.blood
 caught  logins_csv: 7 wrong (others: none)  mac/codes.blood
 caught  logins_csv: 11 wrong (others: none)  mac/codes.blood
-== cosign
+== cosign: 20 of 20 caught
 caught  cosigner_first_id: 1 wrong (others: none)  mac/cosign.blood
 caught  cosigner_last_id: 1 wrong (others: none)  mac/cosign.blood
 caught  is_cosigner_id: 240 wrong (others: none)  mac/cosign.blood
@@ -63,7 +63,7 @@ caught  open_enroll_part_begin: 3744 wrong (others: none)  mac/cosign.blood
 caught  open_enroll_part_finish: 192 wrong (others: none)  mac/cosign.blood
 caught  prove_holds_share: 1342 wrong (others: none)  mac/cosign.blood
 caught  verify_holds_share: 2090 wrong (others: none)  mac/cosign.blood
-== emergency
+== emergency: 23 of 23 caught
 caught  emergency_device_id: 1 wrong (others: none)  mac/emergency.blood
 caught  spare_key_id: 1 wrong (others: none)  mac/emergency.blood
 caught  min_passphrase_length: 1 wrong (others: none)  mac/emergency.blood
@@ -87,7 +87,7 @@ caught  emergency_key_is_key_of: 442 wrong (others: none)  mac/emergency.blood
 caught  emergency_key_share_for: 3129 wrong (others: none)  mac/emergency.blood
 caught  object_end: 1277 wrong (others: emergency_key_open:2 emergency_key_epoch:442 emergency_key_share_for:442)  mac/objects.blood
 caught  object_end: 375 wrong (others: hidden_picture_from_bytes:34 hidden_picture_bytes:120)  mac/objects.blood
-== entries
+== entries: 17 of 17 caught
 caught  login_labels: 1 wrong (others: login_label_name:235 label_menu:10000)  vault/labels.blood
 caught  login_label_name: 232 wrong (others: none)  mac/entries.blood
 caught  clean_label: 215 wrong (others: none)  vault/labels.blood
@@ -105,7 +105,7 @@ caught  uses_entry: 743 wrong (others: none)  mac/entries.blood
 caught  entry_usage: 12 wrong (others: none)  usage/usage.blood
 caught  usage_line: 17 wrong (others: none)  mac/entries.blood
 caught  recent_entry: 120 wrong (others: none)  mac/entries.blood
-== files
+== files: 29 of 29 caught
 caught  seal_file: 20162 wrong (others: open_file:21150)  mac/files.blood
 caught  seal_file: 20162 wrong (others: none)  mac/files.blood
 caught  seal_file: 1 wrong (others: none)  mac/files.blood
@@ -135,7 +135,7 @@ caught  site_labels: 2453 wrong (others: none)  mac/files.blood
 caught  site_labels: 5887 wrong (others: none)  mac/parts_sites.blood
 caught  site_labels: 1230 wrong (others: none)  mac/parts_sites.blood
 caught  site_labels: 2403 wrong (others: none)  mac/parts_sites.blood
-== folders
+== folders: 9 of 9 caught
 caught  folders_in_order: 3654 wrong (others: none)  list_model/file_tree.blood
 caught  folders_inside: 2846 wrong (others: none)  list_model/file_tree.blood
 caught  folder_moved: 4050 wrong (others: none)  mac/folders.blood
@@ -145,7 +145,7 @@ caught  file_type: 3674 wrong (others: none)  list_model/file_tree.blood
 caught  file_size: 28 wrong (others: none)  list_model/file_tree.blood
 caught  file_size: 13 wrong (others: none)  list_model/file_tree.blood
 caught  title_letter: 8916 wrong (others: none)  mac/folders.blood
-== hold
+== hold: 7 of 7 caught
 caught  test_list_hold: 52 wrong (others: entry_index:8 entry_index_count:12 entry_index_pick:12 entry_index_passkeys:12 entry_index_view:83 entry_index_factors:12 entry_index_site:16 entry_index_folders:12 entry_index_files_in:40 entry_index_count_in:39 entry_index_files_found:42 entry_index_moved:41 object_end:20)  mac/list.blood
 caught  test_list_hold: 42 wrong (others: entry_index:24 entry_index_count:30 entry_index_pick:30 entry_index_passkeys:30 entry_index_view:171 entry_index_factors:30 entry_index_site:35 entry_index_folders:30 entry_index_files_in:103 entry_index_count_in:103 entry_index_files_found:101 entry_index_moved:102 object_end:47)  mac/list.blood
 caught  entry_index: 7 wrong (others: none)  mac/list.blood
@@ -153,7 +153,7 @@ caught  entry_index: 12 wrong (others: entry_index_count:23 entry_index_pick:23 
 caught  entry_index: 6 wrong (others: none)  mac/list.blood
 caught  entry_index_count: 63 wrong (others: none)  mac/list.blood
 caught  entry_index_view: 378 wrong (others: entry_index_count:65 entry_index_factors:65)  mac/list.blood
-== imports
+== imports: 17 of 17 caught
 caught  max_password_import: 1 wrong (others: none)  mac/imports.blood
 caught  plan_password_import: 295 wrong (others: none)  mac/imports.blood
 caught  plan_password_import: 394 wrong (others: none)  mac/imports.blood
@@ -171,7 +171,7 @@ caught  new_login: 7398 wrong (others: none)  mac/imports.blood
 caught  new_login: 439 wrong (others: login_import_listed:615 login_import_to_save:587)  password_import/sites.blood
 caught  normalize_login_url: 9256 wrong (others: login_import_to_save:4160 new_login:8898)  login_page/login_page.blood
 caught  open_site_url: 6160 wrong (others: none)  mac/imports.blood
-== items
+== items: 19 of 20 caught
 caught  item_kinds: 1 wrong (others: item_title:45 item_photo_label:45 item_search_text:2466)  item/item.blood
 caught  item_title: 56 wrong (others: item_photo_label:56 item_search_text:12)  item/item.blood
 caught  item_title: 2 wrong (others: item_photo_label:2 item_search_text:3)  item/item.blood
@@ -192,7 +192,7 @@ caught  emergency_gallery_count: 1 wrong (others: emergency_gallery_picture:161 
 caught  emergency_gallery_picture: 446 wrong (others: none)  mac/items.blood
 MISSED  emergency_gallery_picture  picture_key/gallery/gallery.blood
 caught  emergency_gallery_style: 4 wrong (others: none)  picture_key/gallery/gallery.blood
-== key
+== key: 14 of 14 caught
 caught  key_share_from_bytes: 3848 wrong (others: object_end:4028 key_share_to_bytes:4388 key_share_device_id:4388 key_share_epoch:4388 key_share_members:4388 key_share_has_emergency_key:4388 key_share_is_one_device:4388 key_share_sealed_key:4388 key_share_with_sealed_key:224 key_share_public_shares:4388 key_share_has_signing_root:4388 key_share_signing_epoch:4388 key_share_vault_public_key:4388)  mac/key.blood
 caught  key_share_to_bytes: 4388 wrong (others: object_end:180 key_share_device_id:360 key_share_epoch:360 key_share_members:360 key_share_has_emergency_key:360 key_share_is_one_device:360 key_share_sealed_key:360 key_share_with_sealed_key:180 key_share_public_shares:4388 key_share_has_signing_root:360 key_share_signing_epoch:360 key_share_vault_public_key:360)  mac/key.blood
 caught  key_share_device_id: 4388 wrong (others: none)  mac/key.blood
@@ -207,7 +207,7 @@ caught  key_share_has_signing_root: 2691 wrong (others: none)  mac/key.blood
 caught  key_share_signing_epoch: 4385 wrong (others: none)  mac/key.blood
 caught  key_share_vault_public_key: 4388 wrong (others: none)  mac/parts_c384.blood
 caught  object_end: 4028 wrong (others: key_share_from_bytes:7 key_share_to_bytes:180 key_share_with_sealed_key:44)  mac/objects.blood
-== list
+== list: 45 of 45 caught
 caught  entry_index_new: 265 wrong (others: entry_index_pick:268)  mac/list.blood
 caught  entry_index_count: 260 wrong (others: none)  mac/list.blood
 caught  entry_index_pick: 268 wrong (others: entry_index_new:265)  mac/list.blood
@@ -253,7 +253,7 @@ caught  entry_index_view: 2272 wrong (others: entry_index_factors:227 entry_inde
 caught  entry_index_view: 1518 wrong (others: entry_index_site:124)  mac/list.blood
 caught  entry_index_view: 1356 wrong (others: entry_index_site:99)  mac/list.blood
 caught  entry_index_view: 29 wrong (others: entry_index_site:2)  mac/list.blood
-== log
+== log: 40 of 40 caught
 caught  vault_log_new: 1 wrong (others: vault_log_to_bytes:1 vault_log_count:1 vault_log_version:1 vault_log_summary:1 vault_log_fingerprint:1 object_end:1)  mac/log.blood
 caught  vault_log_from_bytes: 81 wrong (others: none)  mac/log.blood
 caught  vault_log_to_bytes: 1437 wrong (others: none)  mac/log.blood
@@ -294,7 +294,7 @@ caught  vault_log_to_bytes: 95 wrong (others: none)  sync/held.blood
 caught  vault_log_to_bytes: 50 wrong (others: none)  sync/held.blood
 caught  vault_log_to_bytes: 1415 wrong (others: vault_log_delta_parts_for:455)  sync/held.blood
 caught  vault_log_to_bytes: 1414 wrong (others: vault_log_delta_parts_for:396)  sync/held.blood
-== opening
+== opening: 20 of 20 caught
 caught  vault_from_bytes: 519 wrong (others: vault_to_bytes:496 vault_unlock_challenge:496 vault_seal_entry:497 vault_unlock:567 unlocked_vault_cosigner_pieces:331 unlocked_vault_cosign_proof:399 unlocked_vault_cosign_proof_ok:2351 object_end:837)  mac/opening.blood
 caught  vault_to_bytes: 743 wrong (others: none)  mac/opening.blood
 caught  vault_unlock_challenge: 728 wrong (others: none)  mac/opening.blood
@@ -315,7 +315,7 @@ caught  unlocked_vault_cosign_proof: 952 wrong (others: none)  mac/opening.blood
 caught  unlocked_vault_cosign_proof_ok: 1904 wrong (others: none)  mac/opening.blood
 caught  object_end: 767 wrong (others: vault_from_bytes:22 vault_to_bytes:24 restore_unlock:16)  mac/objects.blood
 caught  object_end: 953 wrong (others: restore_unlock:16 unlocked_vault_cosign_proof:747)  mac/objects.blood
-== pairing
+== pairing: 36 of 36 caught
 caught  qr_link: 507 wrong (others: none)  pairing/pairing.blood
 caught  qr_with_vault: 22 wrong (others: qr_with_tailcat:22)  vaults/vaults.blood
 caught  qr_with_tailcat: 29 wrong (others: split_qr:2)  vaults/vaults.blood
@@ -352,7 +352,7 @@ caught  secure_session_seal: 287 wrong (others: none)  pairing/pairing.blood
 caught  secure_session_seal: 234 wrong (others: none)  mac/pairing_calls.blood
 caught  secure_session_open: 375 wrong (others: none)  pairing/pairing.blood
 caught  object_end: 91 wrong (others: none)  mac/objects.blood
-== passkeys
+== passkeys: 8 of 8 caught
 caught  passkey_create: 933 wrong (others: none)  mac/passkeys.blood
 caught  passkey_create: 552 wrong (others: passkey_register:114 passkey_assert:104)  mac/passkeys.blood
 caught  passkey_register: 1084 wrong (others: none)  mac/passkeys.blood
@@ -361,7 +361,7 @@ caught  passkey_assert: 67 wrong (others: passkey_register:67)  mac/passkeys.blo
 caught  passkey_folds: 122 wrong (others: none)  mac/passkeys.blood
 caught  passkey_folds: 172 wrong (others: none)  mac/passkeys.blood
 caught  passkey_identities: 759 wrong (others: none)  mac/passkeys.blood
-== pictures
+== pictures: 10 of 10 caught
 caught  hidden_picture_hide: 235 wrong (others: none)  mac/emergency.blood
 caught  hidden_picture_hide: 2 wrong (others: none)  mac/emergency.blood
 caught  hidden_picture_hide: 2 wrong (others: none)  mac/emergency.blood
@@ -372,3 +372,247 @@ caught  emergency_key_is_key_of: 10 wrong (others: emergency_key_share_for:9 obj
 caught  emergency_key_is_hidden: 10 wrong (others: none)  mac/emergency.blood
 caught  emergency_key_epoch: 10 wrong (others: none)  mac/emergency.blood
 caught  emergency_key_share_for: 146 wrong (others: object_end:9 key_share_to_bytes:9 key_share_device_id:9 key_share_epoch:9 key_share_members:9 key_share_has_emergency_key:9 key_share_is_one_device:9 key_share_sealed_key:9 key_share_public_shares:9 key_share_has_signing_root:9 key_share_signing_epoch:9 key_share_vault_public_key:9)  mac/emergency.blood
+== quick: 46 of 46 caught
+caught  quick_find_in_entries_ranked: 25 wrong (others: quick_store_find_finish:8 quick_store_find_with_files_finish:43)  mac/quick_calls.blood
+caught  quick_find_in_entries_ranked: 35 wrong (others: none)  mac/quick_calls.blood
+caught  changed_since: 211 wrong (others: none)  mac/quick_calls.blood
+caught  changed_since: 258 wrong (others: none)  mac/quick_calls.blood
+caught  quick_store_new: 1 wrong (others: quick_store_to_bytes:2 quick_store_get_finish:1 quick_store_find_finish:1 quick_store_find_with_files_finish:1 quick_store_passkeys_finish:1 quick_store_upsert_begin:9 quick_save_finish:1 object_end:9)  mac/quick_calls.blood
+caught  quick_store_from_bytes: 8 wrong (others: none)  mac/quick_calls.blood
+caught  quick_store_to_bytes: 2661 wrong (others: none)  mac/quick_calls.blood
+caught  quick_store_to_bytes: 2720 wrong (others: none)  mac/quick_calls.blood
+caught  quick_store_get_begin: 122 wrong (others: none)  mac/quick_calls.blood
+caught  quick_store_find_begin: 15 wrong (others: none)  mac/quick_calls.blood
+caught  quick_store_find_with_files_begin: 112 wrong (others: none)  mac/quick_calls.blood
+caught  quick_store_passkeys_begin: 70 wrong (others: none)  mac/quick_calls.blood
+caught  quick_store_get_finish: 49 wrong (others: none)  mac/quick_calls.blood
+caught  quick_store_get_finish: 15 wrong (others: none)  mac/quick_calls.blood
+caught  quick_store_find_finish: 145 wrong (others: none)  mac/quick_calls.blood
+caught  quick_store_find_with_files_finish: 147 wrong (others: none)  mac/quick_calls.blood
+caught  quick_store_passkeys_finish: 8 wrong (others: none)  mac/quick_calls.blood
+caught  quick_save_points: 124 wrong (others: quick_store_to_bytes:210 quick_save_finish:68)  mac/quick_calls.blood
+caught  quick_save_finish: 679 wrong (others: none)  mac/quick_calls.blood
+caught  quick_store_to_bytes: 248 wrong (others: quick_store_find_with_files_finish:61)  mac/quick_calls.blood
+caught  quick_save_finish: 1531 wrong (others: quick_store_to_bytes:1118 quick_store_find_with_files_finish:157)  mac/quick_calls.blood
+caught  quick_store_upsert_begin: 9 wrong (others: quick_store_to_bytes:857 quick_store_find_with_files_finish:253 quick_save_points:608 quick_save_finish:109)  mac/quick_calls.blood
+caught  quick_store_upsert_edit_begin: 6 wrong (others: quick_store_to_bytes:827 quick_store_find_with_files_finish:254 quick_save_points:537 quick_save_finish:93)  mac/quick_calls.blood
+caught  quick_rebuild_points: 261 wrong (others: quick_store_to_bytes:919 quick_store_get_finish:520 quick_store_find_finish:512 quick_store_find_with_files_finish:1287 quick_store_passkeys_finish:378 quick_store_upsert_begin:416 quick_store_upsert_edit_begin:347 quick_save_points:675 quick_save_finish:1446 quick_rebuild_finish:244 quick_key_memo_count:117 object_end:919)  mac/quick_calls.blood
+caught  quick_key_memo_count: 44 wrong (others: none)  mac/quick_calls.blood
+caught  quick_key_memo_count: 9 wrong (others: none)  mac/quick_calls.blood
+caught  quick_key_memo_count: 98 wrong (others: quick_store_to_bytes:331 quick_store_get_finish:204 quick_store_find_finish:213 quick_store_find_with_files_finish:531 quick_store_passkeys_finish:154 quick_store_upsert_begin:170 quick_store_upsert_edit_begin:144 quick_save_points:272 quick_save_finish:592 quick_rebuild_points:69 quick_rebuild_finish:59 object_end:331)  mac/quick_calls.blood
+caught  quick_rebuild_points: 259 wrong (others: quick_store_to_bytes:906 quick_store_get_finish:513 quick_store_find_finish:501 quick_store_find_with_files_finish:1264 quick_store_passkeys_finish:371 quick_store_upsert_begin:410 quick_store_upsert_edit_begin:341 quick_save_points:663 quick_save_finish:1421 quick_rebuild_finish:243 quick_key_memo_count:43 object_end:906)  mac/quick_calls.blood
+caught  quick_rebuild_finish: 12 wrong (others: none)  mac/quick_calls.blood
+caught  quick_store_rebuild_begin: 46 wrong (others: quick_store_to_bytes:790 quick_store_get_finish:446 quick_store_find_finish:397 quick_store_find_with_files_finish:1053 quick_store_passkeys_finish:307 quick_store_upsert_begin:341 quick_store_upsert_edit_begin:275 quick_save_points:541 quick_save_finish:1163 quick_store_rebuild_with_begin:140 quick_store_rebuild_ranked_begin:114 quick_rebuild_points:113 quick_rebuild_finish:249 quick_key_memo_count:178 object_end:790)  mac/quick_calls.blood
+caught  quick_store_rebuild_with_begin: 109 wrong (others: quick_store_to_bytes:103 quick_rebuild_finish:47)  mac/quick_calls.blood
+caught  quick_store_to_bytes: 425 wrong (others: quick_store_get_finish:7 quick_store_find_finish:4 quick_store_find_with_files_finish:32)  mac/quick_calls.blood
+caught  quick_store_rebuild_ranked_begin: 141 wrong (others: quick_store_to_bytes:815 quick_store_get_finish:524 quick_store_find_finish:488 quick_store_find_with_files_finish:1300 quick_store_passkeys_finish:367 quick_store_upsert_begin:406 quick_store_upsert_edit_begin:349 quick_save_points:660 quick_save_finish:1414 quick_rebuild_points:183 quick_rebuild_finish:341 quick_key_memo_count:159 object_end:956)  mac/quick_calls.blood
+caught  quick_key_memo_seal: 70 wrong (others: quick_store_to_bytes:68 quick_rebuild_points:68 quick_rebuild_finish:68 quick_key_memo_count:136 object_end:68)  mac/quick_calls.blood
+caught  quick_key_memo_seal: 48 wrong (others: none)  mac/quick_calls.blood
+caught  quick_key_memo_count: 204 wrong (others: none)  mac/quick_calls.blood
+caught  quick_key_memo_count: 39 wrong (others: none)  mac/quick_calls.blood
+caught  quick_key_memo_open: 350 wrong (others: quick_key_memo_count:350 object_end:350)  mac/quick_calls.blood
+caught  quick_key_memo_new: 142 wrong (others: quick_store_to_bytes:1127 quick_store_get_finish:655 quick_store_find_finish:623 quick_store_find_with_files_finish:1605 quick_store_passkeys_finish:461 quick_store_upsert_begin:503 quick_store_upsert_edit_begin:438 quick_save_points:825 quick_save_finish:1771 quick_store_rebuild_with_begin:230 quick_store_rebuild_ranked_begin:223 quick_rebuild_points:353 quick_rebuild_finish:745 quick_key_memo_seal:80 quick_key_memo_clear:71 quick_key_memo_count:564 object_end:1623)  mac/quick_calls.blood
+caught  quick_key_memo_clear: 71 wrong (others: none)  mac/quick_calls.blood
+caught  quick_key_operations: 457 wrong (others: none)  quick/build.blood
+caught  quick_store_to_bytes: 1130 wrong (others: quick_store_get_finish:46 quick_store_find_finish:33 quick_store_find_with_files_finish:303 quick_store_passkeys_finish:20)  quick/quick.blood
+caught  quick_store_to_bytes: 731 wrong (others: quick_find_in_entries_ranked:49 quick_key_operations:360 quick_store_get_finish:127 quick_store_find_finish:120 quick_store_find_with_files_finish:341 quick_store_passkeys_finish:93 quick_store_upsert_begin:110 quick_store_upsert_edit_begin:79 quick_save_points:166 quick_save_finish:353 quick_rebuild_points:128 quick_rebuild_finish:81 quick_key_memo_count:61 object_end:247)  quick/build.blood
+caught  quick_store_find_finish: 3 wrong (others: quick_find_in_entries_ranked:92 quick_store_to_bytes:351 quick_store_get_finish:1 quick_store_find_with_files_finish:16 quick_rebuild_points:14)  quick/build.blood
+caught  quick_rebuild_points: 11 wrong (others: quick_store_to_bytes:305 quick_store_get_finish:11 quick_store_find_finish:9 quick_store_find_with_files_finish:100 quick_store_passkeys_finish:9)  mac/quick_calls.blood
+caught  quick_rebuild_points: 19 wrong (others: quick_store_to_bytes:472 quick_store_get_finish:23 quick_store_find_finish:18 quick_store_find_with_files_finish:167 quick_store_passkeys_finish:12 quick_rebuild_finish:57 quick_key_memo_count:20 object_end:43)  mac/quick_calls.blood
+== reconcile: 36 of 37 caught
+caught  unlocked_vault_seal_entry: 39 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_seal_entry: 39 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_seal_entry: 75 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_seal_entry: 333 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_reconcile: 9 wrong (others: none)  mac/reconcile.blood
+MISSED  unlocked_vault_reconcile  mac/reconcile.blood
+caught  unlocked_vault_reconcile: 7 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_reconcile: 46 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_reconcile: 35 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_reconcile: 35 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_reconcile: 141 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_reconcile: 333 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_reconcile: 2 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_reconcile: 62 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_reconcile: 46 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_reconcile: 808 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_reconcile: 39 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_reconcile: 66 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_reconcile: 1021 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_resolve: 28 wrong (others: vault_log_to_bytes:100 vault_log_count:94 vault_log_version:94 vault_log_summary:100 vault_log_fingerprint:100 unlocked_vault_reconcile:65 unlocked_vault_mirror:1)  mac/reconcile.blood
+caught  vault_log_to_bytes: 337 wrong (others: vault_log_version:8 vault_log_summary:337 vault_log_fingerprint:337 unlocked_vault_reconcile:206)  mac/reconcile.blood
+caught  unlocked_vault_resolve: 1 wrong (others: none)  mac/reconcile.blood
+caught  unlocked_vault_mirror: 96 wrong (others: vault_log_to_bytes:94 vault_log_version:87 vault_log_summary:94 vault_log_fingerprint:94 unlocked_vault_reconcile:7)  mac/reconcile.blood
+caught  unlocked_vault_mirror: 1 wrong (others: vault_log_to_bytes:2 vault_log_version:2 vault_log_summary:2 vault_log_fingerprint:2 unlocked_vault_reconcile:1)  mac/reconcile.blood
+caught  unlocked_vault_mirror: 11 wrong (others: vault_log_to_bytes:7 vault_log_version:7 vault_log_summary:7 vault_log_fingerprint:7)  mac/reconcile.blood
+caught  vault_log_to_bytes: 22 wrong (others: vault_log_summary:22 vault_log_fingerprint:22 unlocked_vault_reconcile:3)  mac/reconcile.blood
+caught  unlocked_vault_mirror: 10 wrong (others: vault_log_to_bytes:61 vault_log_version:61 vault_log_summary:61 vault_log_fingerprint:61 unlocked_vault_reconcile:13)  mac/reconcile.blood
+caught  unlocked_vault_mirror: 43 wrong (others: vault_log_to_bytes:133 vault_log_version:130 vault_log_summary:133 vault_log_fingerprint:133 unlocked_vault_reconcile:6)  mac/reconcile.blood
+caught  vault_log_to_bytes: 27 wrong (others: vault_log_summary:27 vault_log_fingerprint:27 unlocked_vault_reconcile:5)  mac/reconcile.blood
+caught  vault_log_to_bytes: 3 wrong (others: vault_log_version:2 vault_log_summary:3 vault_log_fingerprint:3 unlocked_vault_mirror:2)  mac/reconcile.blood
+caught  unlocked_vault_reconcile: 249 wrong (others: vault_log_to_bytes:366 vault_log_count:366 vault_log_version:8 vault_log_summary:366 vault_log_fingerprint:366)  mac/parts_log.blood
+caught  unlocked_vault_reconcile: 1190 wrong (others: vault_log_to_bytes:1283 vault_log_count:836 vault_log_version:958 vault_log_apply:10 vault_log_summary:1283 vault_log_fingerprint:1283 unlocked_vault_seal_entry:8 unlocked_vault_resolve:171 unlocked_vault_mirror:23)  mac/parts_log.blood
+caught  unlocked_vault_reconcile: 1660 wrong (others: vault_log_to_bytes:1862 vault_log_count:1819 vault_log_version:1264 vault_log_apply:40 vault_log_summary:1862 vault_log_fingerprint:1862 unlocked_vault_seal_entry:66 unlocked_vault_resolve:171 unlocked_vault_mirror:18)  mac/parts_log.blood
+caught  unlocked_vault_reconcile: 498 wrong (others: vault_log_to_bytes:532 vault_log_count:437 vault_log_version:219 vault_log_apply:1 vault_log_summary:529 vault_log_fingerprint:529 unlocked_vault_seal_entry:3 unlocked_vault_resolve:7)  mac/parts_log.blood
+caught  unlocked_vault_reconcile: 984 wrong (others: vault_log_to_bytes:1265 vault_log_count:921 vault_log_version:1008 vault_log_apply:12 vault_log_summary:1265 vault_log_fingerprint:1265 unlocked_vault_seal_entry:75 unlocked_vault_resolve:104 unlocked_vault_mirror:284)  vault/session.blood
+caught  unlocked_vault_reconcile: 1802 wrong (others: vault_unlock:469 vault_log_to_bytes:2211 vault_log_count:1994 vault_log_version:2029 vault_log_apply:288 vault_log_summary:2211 vault_log_fingerprint:2211 unlocked_vault_seal_entry:677 unlocked_vault_resolve:207 unlocked_vault_mirror:409 object_end:537)  vault/session.blood
+caught  unlocked_vault_reconcile: 40 wrong (others: vault_log_to_bytes:18 vault_log_count:16 vault_log_version:16 vault_log_summary:18 vault_log_fingerprint:18)  mac/parts_log.blood
+== sessions: 23 of 23 caught
+caught  setup_session_new: 47 wrong (others: object_end:337 key_share_to_bytes:306 key_share_device_id:58 key_share_epoch:58 key_share_members:58 key_share_has_emergency_key:58 key_share_is_one_device:58 key_share_sealed_key:58 key_share_public_shares:58 key_share_has_signing_root:58 key_share_signing_epoch:58 key_share_vault_public_key:58 setup_session_members:87 setup_session_dealing:29 setup_session_share_for:135 setup_session_finalize:694)  mac/sessions.blood
+caught  setup_session_two_devices: 56 wrong (others: setup_session_new:79 setup_session_one_device:64 setup_session_dealing:158 setup_session_share_for:690)  mac/sessions.blood
+caught  setup_session_one_device: 83 wrong (others: object_end:365 key_share_to_bytes:313 key_share_device_id:60 key_share_epoch:60 key_share_members:60 key_share_has_emergency_key:60 key_share_is_one_device:60 key_share_sealed_key:60 key_share_public_shares:60 key_share_has_signing_root:60 key_share_signing_epoch:60 key_share_vault_public_key:60 setup_session_members:72 setup_session_dealing:48 setup_session_share_for:240 setup_session_finalize:902)  mac/sessions.blood
+caught  setup_session_members: 216 wrong (others: none)  mac/sessions.blood
+caught  setup_session_dealing: 230 wrong (others: reshare_session_dealing:974)  mac/sessions.blood
+caught  setup_session_share_for: 783 wrong (others: reshare_session_share_for:2014)  mac/sessions.blood
+caught  setup_session_finalize: 2776 wrong (others: object_end:922 key_share_to_bytes:922 key_share_device_id:171 key_share_epoch:171 key_share_members:171 key_share_has_emergency_key:171 key_share_is_one_device:171 key_share_sealed_key:171 key_share_public_shares:171 key_share_has_signing_root:171 key_share_signing_epoch:171 key_share_vault_public_key:171)  mac/sessions.blood
+caught  setup_session_finalize: 68 wrong (others: object_end:68 key_share_to_bytes:68 key_share_device_id:14 key_share_epoch:14 key_share_members:14 key_share_has_emergency_key:14 key_share_is_one_device:14 key_share_sealed_key:14 key_share_public_shares:14 key_share_has_signing_root:14 key_share_signing_epoch:14 key_share_vault_public_key:14)  mac/sessions.blood
+caught  setup_session_finalize: 3 wrong (others: none)  mac/sessions.blood
+caught  reshare_session_new: 693 wrong (others: reshare_session_dealing:577 reshare_session_share_for:1804)  mac/sessions.blood
+caught  reshare_session_new: 159 wrong (others: none)  mac/sessions.blood
+caught  reshare_session_dealing: 9 wrong (others: reshare_finalize:4 new_keys_finalize:3 add_device_finalize:5)  mac/sessions.blood
+caught  reshare_session_share_for: 2619 wrong (others: none)  mac/sessions.blood
+caught  reshare_finalize: 178 wrong (others: object_end:104 key_share_to_bytes:297 key_share_device_id:20 key_share_epoch:20 key_share_members:58 key_share_has_emergency_key:58 key_share_is_one_device:20 key_share_sealed_key:20 key_share_public_shares:58 key_share_has_signing_root:20 key_share_signing_epoch:20 key_share_vault_public_key:20)  mac/sessions.blood
+caught  new_keys_finalize: 265 wrong (others: object_end:155 key_share_to_bytes:238 key_share_device_id:26 key_share_epoch:26 key_share_members:35 key_share_has_emergency_key:35 key_share_is_one_device:35 key_share_sealed_key:26 key_share_public_shares:35 key_share_has_signing_root:26 key_share_signing_epoch:26 key_share_vault_public_key:26)  mac/sessions.blood
+caught  add_device_finalize: 161 wrong (others: object_end:81 key_share_to_bytes:286 key_share_device_id:17 key_share_epoch:17 key_share_members:63 key_share_has_emergency_key:63 key_share_is_one_device:17 key_share_sealed_key:17 key_share_public_shares:63 key_share_has_signing_root:17 key_share_signing_epoch:17 key_share_vault_public_key:17)  mac/sessions.blood
+caught  emergency_finalize: 212 wrong (others: object_end:106 key_share_to_bytes:336 key_share_device_id:12 key_share_epoch:12 key_share_members:58 key_share_has_emergency_key:58 key_share_is_one_device:21 key_share_sealed_key:12 key_share_public_shares:58 key_share_has_signing_root:12 key_share_signing_epoch:12 key_share_vault_public_key:12)  mac/sessions.blood
+caught  emergency_finalize: 12 wrong (others: object_end:31 key_share_to_bytes:31 key_share_device_id:7 key_share_epoch:7 key_share_members:7 key_share_has_emergency_key:7 key_share_is_one_device:7 key_share_sealed_key:7 key_share_public_shares:7 key_share_has_signing_root:7 key_share_signing_epoch:7 key_share_vault_public_key:7 reshare_finalize:6 new_keys_finalize:1 add_device_finalize:12)  mac/sessions.blood
+caught  key_share_to_bytes: 1297 wrong (others: none)  mac/sessions.blood
+caught  key_share_partial_unlock: 1671 wrong (others: none)  mac/sessions.blood
+caught  key_share_partial_unlock: 290 wrong (others: none)  mac/sessions.blood
+caught  object_end: 249 wrong (others: setup_session_new:24 setup_session_two_devices:15 setup_session_one_device:19 setup_session_members:216 setup_session_dealing:216 setup_session_share_for:216 setup_session_finalize:216)  mac/objects.blood
+caught  object_end: 974 wrong (others: reshare_session_new:61 reshare_session_dealing:402 reshare_session_share_for:402)  mac/objects.blood
+== sharing: 67 of 67 caught
+caught  shared_state_of: 253 wrong (others: none)  mac/sharing.blood
+caught  shared_state_of: 41 wrong (others: none)  mac/sharing.blood
+caught  shared_state_of: 66 wrong (others: none)  mac/sharing.blood
+caught  shared_state_of: 39 wrong (others: none)  mac/sharing.blood
+caught  shared_state_of: 35 wrong (others: none)  mac/sharing.blood
+caught  shared_state_of: 345 wrong (others: none)  mac/sharing.blood
+caught  shared_state_of: 47 wrong (others: shared_entry:520)  mac/sharing.blood
+caught  shared_state_of: 25 wrong (others: none)  mac/sharing.blood
+caught  shared_state_of: 235 wrong (others: none)  mac/sharing.blood
+caught  shared_state_of: 94 wrong (others: none)  mac/sharing.blood
+caught  shared_state_of: 15 wrong (others: none)  mac/sharing.blood
+caught  shared_state_of: 68 wrong (others: none)  mac/sharing.blood
+caught  shared_state_of: 10 wrong (others: shared_entry:16 open_share_package_finish:31)  mac/sharing.blood
+caught  shared_state_of: 113 wrong (others: shared_entry:63)  mac/sharing.blood
+caught  shared_entry: 1722 wrong (others: none)  mac/sharing.blood
+caught  shared_entry: 1595 wrong (others: none)  mac/sharing.blood
+caught  shared_entry: 258 wrong (others: none)  mac/sharing.blood
+caught  shared_entry: 2079 wrong (others: none)  mac/sharing.blood
+caught  share_status_entry: 4501 wrong (others: none)  mac/sharing.blood
+caught  member_share: 408 wrong (others: share_member_saves:311 member_logins:870 running_grants:26)  mac/sharing.blood
+caught  share_own_choice: 419 wrong (others: none)  mac/sharing.blood
+caught  set_member_share: 409 wrong (others: none)  mac/sharing.blood
+caught  share_member_saves: 111 wrong (others: none)  mac/sharing.blood
+caught  share_member_saves: 1018 wrong (others: none)  mac/sharing.blood
+caught  share_kinds: 1 wrong (others: none)  mac/grants.blood
+caught  shareable_kinds: 332 wrong (others: shared_logins:237 shared_blobs:213 shared_ids:182 shared_digest:237 member_logins:238 running_grants:1)  mac/grants.blood
+caught  shareable_kinds: 15 wrong (others: shared_logins:10 shared_blobs:9 shared_ids:10 shared_digest:10 member_logins:11)  mac/grants.blood
+caught  shareable_kinds: 61 wrong (others: shared_logins:45 shared_blobs:38 shared_ids:35 shared_digest:45 member_logins:43)  mac/grants.blood
+caught  shared_logins: 43 wrong (others: shared_digest:43 member_logins:42)  quick/build.blood
+caught  shared_logins: 45 wrong (others: shared_digest:45 member_logins:42)  quick/build.blood
+caught  shared_logins: 50 wrong (others: shared_digest:50 member_logins:56)  quick/build.blood
+caught  shared_logins: 435 wrong (others: member_logins:447)  mac/grants.blood
+caught  shared_logins: 1376 wrong (others: member_logins:1307)  mac/grants.blood
+caught  shared_logins: 113 wrong (others: shared_digest:113 member_logins:150)  mac/grants.blood
+caught  shared_logins: 381 wrong (others: member_logins:336)  mac/grants.blood
+caught  shared_logins: 783 wrong (others: shareable_kinds:1193 shared_blobs:116 shared_digest:783 member_logins:827)  mac/grants.blood
+caught  shared_logins: 495 wrong (others: shareable_kinds:814 shared_ids:392 shared_digest:495 member_logins:636)  mac/grants.blood
+caught  shared_blobs: 601 wrong (others: none)  mac/grants.blood
+caught  shared_ids: 895 wrong (others: running_grants:16)  mac/grants.blood
+caught  shared_digest: 1059 wrong (others: none)  mac/grants.blood
+caught  shared_digest: 346 wrong (others: none)  mac/grants.blood
+caught  member_logins: 47 wrong (others: none)  mac/grants.blood
+caught  member_logins: 76 wrong (others: none)  mac/grants.blood
+caught  member_logins: 316 wrong (others: none)  mac/grants.blood
+caught  member_logins: 3 wrong (others: none)  mac/grants.blood
+caught  grant_item: 28 wrong (others: running_grants:4)  mac/grants.blood
+caught  grant_item: 145 wrong (others: running_grants:6)  mac/grants.blood
+caught  running_grants: 7 wrong (others: none)  mac/grants.blood
+caught  running_grants: 4 wrong (others: none)  mac/grants.blood
+caught  running_grants: 24 wrong (others: none)  mac/grants.blood
+caught  seal_login_grant: 1 wrong (others: none)  mac/grants.blood
+caught  seal_login_grant: 9 wrong (others: none)  mac/grants.blood
+caught  seal_share_package: 3 wrong (others: none)  mac/grants.blood
+caught  seal_share_package: 3 wrong (others: none)  mac/grants.blood
+caught  seal_share_package: 247 wrong (others: none)  mac/grants.blood
+caught  seal_share_package: 48 wrong (others: none)  mac/grants.blood
+caught  open_share_package_begin: 2924 wrong (others: none)  mac/grants.blood
+caught  open_share_package_finish: 7 wrong (others: none)  mac/grants.blood
+caught  open_share_package_finish: 99 wrong (others: none)  mac/grants.blood
+caught  open_share_package_finish: 20 wrong (others: none)  mac/grants.blood
+caught  open_share_package_finish: 117 wrong (others: none)  mac/grants.blood
+caught  accepted_entry_id: 1974 wrong (others: none)  mac/grants.blood
+caught  accepted_save_id: 950 wrong (others: unlocked_vault_accepted_id_of:719)  mac/grants.blood
+caught  unlocked_vault_accepted_id_of: 719 wrong (others: none)  mac/grants.blood
+caught  unlocked_vault_member_save_allowed: 138 wrong (others: none)  mac/grants.blood
+caught  unlocked_vault_member_save_allowed: 50 wrong (others: none)  mac/grants.blood
+caught  unlocked_vault_member_save_allowed: 78 wrong (others: none)  mac/grants.blood
+== slice: 13 of 13 caught
+caught  totp_code: 3379 wrong (others: none)  mac/mac.blood
+caught  totp_code: 12943 wrong (others: none)  totp/totp.blood
+caught  totp_join: 13018 wrong (others: none)  mac/mac.blood
+caught  totp_from_secret: 32300 wrong (others: none)  mac/mac.blood
+caught  totp_fixed_value: 381 wrong (others: none)  totp/totp.blood
+caught  parse_otpauth: 9963 wrong (others: none)  mac/mac.blood
+caught  generate_password: 791 wrong (others: none)  genpass/genpass.blood
+caught  password_strength: 24 wrong (others: none)  genpass/genpass.blood
+caught  password_health: 4878 wrong (others: none)  mac/mac.blood
+caught  password_health: 2290 wrong (others: none)  mac/mac.blood
+caught  breach_prefixes: 515 wrong (others: none)  health/health.blood
+caught  change_password_url: 78 wrong (others: none)  health/health.blood
+caught  default_password_style: 1 wrong (others: none)  genpass/genpass.blood
+== slots: 17 of 17 caught
+caught  normalize_vault_name: 19539 wrong (others: none)  mac/slots.blood
+caught  decoy_vault_slot: 113 wrong (others: none)  mac/slots.blood
+caught  decoy_vault_slot: 400 wrong (others: none)  mac/slots.blood
+caught  vault_slot_derive_begin: 213 wrong (others: none)  mac/slots.blood
+caught  vault_slot_decoy_begin: 57 wrong (others: none)  mac/slots.blood
+caught  vault_slot_derive_finish: 3 wrong (others: vault_slot_decoy_finish:1)  mac/slots.blood
+caught  vault_slot_derive_finish: 52 wrong (others: vault_slot_decoy_finish:4)  mac/slots.blood
+caught  vault_slot_decoy_finish: 3 wrong (others: vault_slot_derive_finish:9)  mac/slots.blood
+caught  vault_slot_tag: 295 wrong (others: vault_slot_seal:126 vault_slot_seal_log:273 vault_slot_open:1524)  mac/slots.blood
+caught  vault_slot_seal: 126 wrong (others: vault_slot_seal_log:273)  mac/slots.blood
+caught  vault_slot_seal: 3 wrong (others: vault_slot_seal_log:3)  mac/slots.blood
+caught  vault_slot_open: 38 wrong (others: none)  mac/slots.blood
+caught  vault_slot_open: 375 wrong (others: none)  mac/slots.blood
+caught  vault_slot_open: 899 wrong (others: none)  mac/slots.blood
+caught  vault_slot_seal_log: 77 wrong (others: none)  mac/slots.blood
+caught  vault_slot_seal_log: 191 wrong (others: none)  mac/slots.blood
+caught  vault_slot_seal_log: 253 wrong (others: none)  mac/slots.blood
+== ssh: 34 of 34 caught
+caught  key_share_ssh_new_key: 8 wrong (others: none)  mac/ssh.blood
+caught  key_share_ssh_public_key: 21 wrong (others: none)  mac/ssh.blood
+caught  key_share_ssh_sealed_share: 7 wrong (others: none)  mac/ssh.blood
+caught  key_share_ssh_sealed_share: 114 wrong (others: ssh_open_share_finish:327 ssh_share_device_id:311 ssh_share_epoch:311 ssh_share_public_key:229 ssh_share_sign:1134 ssh_share_cosign:1436 ssh_sign_session_commitment:2365 ssh_sign_session_finish:1806 object_end:1046)  seal/kept.blood
+caught  key_share_ssh_sign: 44 wrong (others: ssh_share_sign:49)  mac/ssh.blood
+caught  key_share_ssh_cosign: 61 wrong (others: ssh_share_cosign:43)  mac/ssh.blood
+caught  key_share_ssh_cosign: 1055 wrong (others: ssh_share_cosign:805)  mac/ssh.blood
+caught  ssh_open_share_begin: 37 wrong (others: ssh_open_share_finish:37)  mac/ssh.blood
+caught  ssh_open_share_finish: 49 wrong (others: none)  mac/ssh.blood
+caught  ssh_share_device_id: 311 wrong (others: ssh_share_epoch:6 ssh_share_public_key:2 ssh_share_sign:3 object_end:6)  mac/ssh.blood
+caught  ssh_share_epoch: 147 wrong (others: none)  mac/ssh.blood
+caught  ssh_share_public_key: 179 wrong (others: none)  mac/ssh.blood
+caught  ssh_share_sign: 892 wrong (others: ssh_share_cosign:1112 ssh_sign_session_commitment:2365 ssh_sign_session_finish:1806 object_end:807)  mac/ssh.blood
+caught  ssh_share_cosign: 36 wrong (others: none)  mac/ssh.blood
+caught  ssh_sign_session_commitment: 5556 wrong (others: none)  mac/ssh.blood
+caught  ssh_sign_session_finish: 121 wrong (others: none)  mac/ssh.blood
+caught  ssh_sign_session_finish: 20 wrong (others: none)  mac/ssh.blood
+caught  ssh_sign_session_finish: 256 wrong (others: none)  mac/ssh.blood
+caught  ssh_describe: 1198 wrong (others: none)  mac/ssh.blood
+caught  ssh_device_key: 2391 wrong (others: none)  mac/ssh.blood
+caught  ssh_device_signature: 1216 wrong (others: none)  sshroot/ssh.blood
+caught  ssh_authorized_key: 1711 wrong (others: ssh_agent_identities:2007)  sshroot/ssh.blood
+caught  ssh_key_blob: 326 wrong (others: none)  sshroot/ssh.blood
+caught  ssh_fingerprint: 3000 wrong (others: none)  sshroot/ssh.blood
+caught  ssh_key_id_field: 1 wrong (others: none)  mac/ssh.blood
+caught  ssh_signer_field: 1 wrong (others: none)  mac/ssh.blood
+caught  ssh_signer_two: 1 wrong (others: none)  mac/ssh.blood
+caught  ssh_agent_body_length: 2 wrong (others: none)  sshroot/ssh.blood
+caught  ssh_agent_request: 309 wrong (others: none)  sshroot/ssh.blood
+caught  ssh_agent_identities: 2034 wrong (others: none)  sshroot/ssh.blood
+caught  ssh_agent_signature: 3000 wrong (others: none)  sshroot/ssh.blood
+caught  ssh_agent_failure: 1 wrong (others: none)  sshroot/ssh.blood
+caught  object_end: 1878 wrong (others: key_share_ssh_sign:134 ssh_share_sign:109 ssh_sign_session_commitment:1878 ssh_sign_session_finish:1878)  mac/objects.blood
+caught  object_end: 239 wrong (others: ssh_share_device_id:154 ssh_share_epoch:154 ssh_share_public_key:154 ssh_share_sign:154 ssh_share_cosign:154)  mac/objects.blood
