@@ -162,6 +162,13 @@ test "after any unlock, the vault's or its decoy's, and after Get's store was ma
     } }
 }
 
+/// The numbers that the disk has for the files that are written after a round.
+fn made_as(own: str, group: str) -> Vec<u64> needs { std.sys.Fs } {
+    let all: Vec<u64> = []
+    for f in app.places.AFTER { let (side, name) = app.places.of(f) ?? (.Own, ""); let p = "${if side == .Own { own } else { group }}/$name"; all.push(try { std.sys.Fs.lstat(p)?.inode } catch { _ => 0 }) }
+    all
+}
+
 /// The device's key, and a Lock that comes at the second question to it: as `.Close`, with a save of Recent or with nothing to save.
 layer LockAt(soft: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, open: std.sync.Shared<std.sync.Mutex<Option<app.session.Open>>>, asked: std.sync.Shared<std.sync.Mutex<u64>>, saves: bool): app.device.Keys needs { app.device.Disk, key_shares.Vc } {
     fn ecdh(peer: [u8], mut out: [u8]) -> bool {
@@ -202,8 +209,14 @@ test "a Lock while Get's store is being made: nothing is newer than the slots af
                 // The SSH agent's files are there, as on any device whose main vault has made Get's store.
                 for n in app.places.AFTER[..3] { assert app.device.Disk.write(n, [1, 2, 3]) }
                 for i in 0..4 { o.save(app.core_tests.login("elm$i.example", "ada", "Test-1!saved", "", 1766700005)?, 1766700006)? }
+                // And Get's stores.
+                let first = app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_new(mut out))?
+                defer app.call.end(first)
+                assert app.run(.Quick { work: app.quick.work_of(o, first) }) is .Rebuilt { .. }
                 app.places.even()
                 assert told(own, group) == 1
+                let was = made_as(own, group)
+                assert was.len() == app.places.AFTER.len()
                 let m = app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_new(mut out))?
                 defer app.call.end(m)
                 let w = app.quick.work_of(o, m)
@@ -212,8 +225,10 @@ test "a Lock while Get's store is being made: nothing is newer than the slots af
                 let asked = std.sync.Shared.new_mutex<u64>(0)
                 defer std.sync.Shared.release_mutex<u64>(move asked)
                 provide { LockAt(b.keys, open, asked, saves) } { assert app.run(.Quick { work: move w }) is .Refused { .. } }
-                assert asked.with_mutex({ mut n => n }) >= 2 && !there("$group/quick.bin")
+                assert asked.with_mutex({ mut n => n }) >= 2
                 assert told(own, group) == 1
+                // The decoy's session made each of them anew (`.Again`): the order in which they were made would tell. Lock's own save makes them too.
+                if !saves { let now = made_as(own, group); for i in 0..was.len() { assert now[i] != was[i] } }
             } }?
         }
     } }

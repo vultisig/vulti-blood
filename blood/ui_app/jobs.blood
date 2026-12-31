@@ -406,8 +406,8 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             w.agent = true
             let had = w.had.clone()
             let of = try { app.quick.rebuild(w)? } catch { e => {
-                // Not once the vault is gone: these files would be newer than what Lock wrote last, and the decoy's session writes none then.
-                if !app.quick.gone(w.unlocked) { w.agent_first(); app.places.even() }
+                // By a Lock or by a no: what the decoy's session does in its place, or the order in which the files were made tells the two apart.
+                app.stored.agent_again(); app.stored.stores_again(); app.places.even()
                 fail e
             } }
             if of == had { app.stored.stores_again() }
