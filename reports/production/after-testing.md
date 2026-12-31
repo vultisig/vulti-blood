@@ -32,3 +32,9 @@ round (`Open.only_waits`, vulti-wip/held-saves 84836d57d). One look, release bui
 - If a record of another device comes in at the very end, those that wait are tried again in one go (`Taking.finish`): 20 at most, so some
   half a second at 1,000 logins and 7 seconds at 10,000. Worked out from the table, not run.
 - **Not done: the same as a job beside the window**, as the vault's own reading is.
+
+## In a browser: the first read of the activity box
+
+Some five seconds after a new vault was made the page stands still for 1.6 to 2.2 s for each device in it, so about 4 s with two, while the app
+seals and reads its activity box (`app.lockbox.left`; profiled, reports/web/demo.md). Elsewhere that runs beside the window. Later: its two steps in
+two turns, which halves the longest stand-still. Whether the second step may be left out on the first run is the core session's to say.
