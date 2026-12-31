@@ -22,6 +22,7 @@ x64; on arm64 the toolkit's own test ran out of its time there (52855923143), as
 | A disk that never answers | 19 | 19 |
 | The toolkit's own test | 19 groups | 18 groups |
 | Whom the network trusts (`windows-relays`): Windows' root store decides; another name, an old one, a stranger's, one in Disallowed are refused. Run 52825848935, branch `windows-relays-try`, an earlier compiler and toolkit; that code is on main now | 8 | 8 |
+| Two throw-away devices of ours on one machine, by iroh's public relay euc1-1, one run a processor (decision 85), run 52882859096, the same branch: an address there, one dials the other, 100 KB each way at once, the end is told | 0.9 s, 0.38 s, 2.32 s, right | 0.8 s, 0.35 s, 2.25 s, right |
 
 "By its window": `checks/windows/by_hand.ps1`, through what a screen reader is told, and keys. The full way is a test build's, with stand-in keys. **No release build
 has held a vault on Windows yet**: that wants a PC with Hello and a person (`reports/windows/on-a-pc.md`).
@@ -41,14 +42,19 @@ Run 52843577854, on `be541d788`: the same compiler and toolkit, before the setup
 | From start until its window is there, ms | 2,276 (2,207 to 2,499) | **113** (99 to 184) |
 | Processor time in the first 8 s, ms | 4,922 | **1,219** |
 | Private memory; private working set, MB | 291; 152 | **184; 86** |
-| Processor time in 5 s at rest, ms | 0 (0 to 31) | 0 (0 to 16) |
-| Threads woken in 5 s at rest, before a vault | 119 (3 to 142) | 112 (109 to 112) |
+| Processor time in 5 s, from 8 s after the start, ms | 0 (0 to 31) | 0 (0 to 16) |
+| Threads woken in 5 s, from 8 s after the start, before a vault | 119 (3 to 142) | 112 (109 to 112) |
 
 - The two times are not of one kind. The released app's is when its first button is seen. Ours lets no program picture its window, so it is when Windows lets the
   window go, which the toolkit holds back until its first frame; what that frame shows was not seen.
 - Neither app changes a file, an entry of the registry or a shortcut of the other, by EXE or by MSI: 15 checks.
-- Wakings on x64: about 75 of them are "road", the network's thread, while no relay is in reach; about 28 are Blood's own thread pool, which reads no process clock on
-  Windows. The fork session's mend for the next pin takes those 28 to 1 on a real x64 (52878373291 against 52878370742). It is not in this pin; arm64 is being counted.
+- **At rest**, the release build before a vault, 5 s counted from 25 s after the start, five starts, the middle one: 44 wakings on x64, 43 on arm64; processor time 0 to 16 ms
+  (52885219283). The network's thread has 10 and 5 of them; about 32 are Blood's own thread pool, which reads no process clock on Windows. The fork session's mend for the
+  next pin, not in this one, takes those to 1: 14 and 13 in all (52885221918). In three of the twenty starts a thread ended within the 5 s and its count went from the sum, which
+  then says too little; the counts by thread are the same in all.
+- The table's last two rows are counted from 8 s after the start, for both apps: ours still looks for a relay every 50 ms then, for its first ten seconds, and no longer after.
+- The page of the very first start moves its drawings for ten seconds. With no graphics card and Windows' animations on (the arm64 machine) that takes about two processors
+  for as long as it moves, 26 s of processor time in the first 8 s, and about 7.4 s at every later start. On a PC with a graphics card: not measured.
 - Not compared: unlock, search, saving, a large vault, a PC with a graphics card, arm64 (26.9 has no arm64).
 
 The core beside the Rust, 89 calls, its time as a part of the Rust's, the middle one (52868726755): arm64 (Cobalt 200) 0.48, 86 faster; x64 (EPYC 7763) as we ship it, for
@@ -70,5 +76,6 @@ hiding a key in a picture 1.16, reading it out 1.10, and three by a twentieth or
 ## Missing
 
 - A person at a PC: TPM, Hello, a release build with a vault, camera, Wi-Fi, Narrator, SmartScreen, a graphics card, more than one screen.
-- The way to a public relay from Windows: never tried. One run a processor is allowed (decision 85) and not made yet. Whom it trusts was tried against this machine alone.
+- The app itself by a public relay: the two devices above are the network's test program, on one machine and with made-up keys; no app of ours has synced that way on
+  Windows, nor two machines behind two routers.
 - The released store taken over in place (decision 74): not begun here. Signing: the owner's.
