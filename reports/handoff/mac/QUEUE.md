@@ -1604,7 +1604,8 @@ Local Network; (d) Touch ID, filling in, Safari. Never by deleting the owner's v
 **172. 4431 IN PLACE OF 4430, IF THAT IS NOT INSTALLED YET (2026-12-31 11:52 UTC): main `5e35b2108364f8ba011dcba88f51e5b6179ebdd3`, fast gate 940 of
 940.** 168 to 171 hold word for word with this commit; 171's rows of the Mac's first run are in it, and so is IPv6: run 171's `ends/mac.sh` FIRST, from
 this commit: if its line shows a difference between ours and Go's, install 4430 instead and send the line. If 4430 is on the Mac already, leave it
-until the owner has made its tests; 4432 comes with the mend of a change that did not reach the other device (1 of 40 runs).
+until the owner has made its tests. (The change that did not reach the other device in 1 of 40 runs was the check's own doing: it froze the
+first device 1 s after its save. No mend of the app waits for it.)
 
 ## Done
 
