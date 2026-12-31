@@ -39,6 +39,9 @@ const SHORT_NS: u64 = 600_000_000_000
 /// So long after the network is back a dial says its first word again after 0.3 and 0.6 s and not after QUIC's second: the other side comes back in this moment too.
 const JUST_BACK_NS: u64 = 10_000_000_000
 const SAY_AGAIN_NS: u64 = 300_000_000
+/// How often this machine's own addresses are looked at: while there is a connection, and else.
+const LOOK_AT_OWN_NS: u64 = 1_000_000_000
+const LOOK_SELDOM_NS: u64 = 5_000_000_000
 /// How many packets go in one message to the relay. Some 23 KB, of 64 that it takes.
 const MOST_AT_ONCE: u64 = 16
 
@@ -115,6 +118,8 @@ linear struct Guest {
 
 linear struct Engine {
     seeker: Seeker = Seeker {}
+    own: Vec<std.sys.Ipv4Addr> = []
+    own_at: u64 = 0
     back_at: u64 = 0
     bells: std.sync.Shared<std.sync.Mutex<Bells>>
     ends: Ends = Ends {}
@@ -243,6 +248,7 @@ fn Engine.turn(mut e: Engine, owner: iroh_stream.EndpointOwner) -> bool needs { 
     if !e.node.live() { return false }
     e.take_answers()
     e.read_relays()
+    e.look_at_own()
     e.choose()
     e.tend()
     if !e.heard.items.is_empty() { e.hear() }
@@ -379,6 +385,21 @@ fn Engine.tend(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, 
         }
     }
 }
+
+/// Another network, though nobody said so: an address that is gone takes its connections with it without a word, and only the next ping, up to 15 seconds later,
+/// would find out.
+fn Engine.look_at_own(mut e: Engine) needs { std.sys.Net, std.sys.Clock } {
+    let t = now().ns
+    if t < e.own_at + e.own_every() { return }
+    e.own_at = t
+    let all = std.sys.Net.local_addrs() catch { _ => return }
+    let was = e.own.clone()
+    if all.len() == was.len() && !all.any({ a => !was.contains(a) }) { return }
+    let was_empty = was.is_empty()
+    e.own = all.clone()
+    if !was_empty { e.look_again() }
+}
+fn Engine.own_every(e: Engine) -> u64 { if e.dials.is_empty_linear() && e.guests.is_empty_linear() { LOOK_SELDOM_NS } else { LOOK_AT_OWN_NS } }
 
 /// Whether something waits for this relay, and it is away for too long.
 fn Engine.is_away(e: Engine, i: u64, t: u64) -> bool { e.relays[i].away != 0 && t >= e.relays[i].away + AWAY_NS && (e.relays[i].home || e.is_wanted(i)) }
@@ -1150,7 +1171,7 @@ fn Engine.flush(mut e: Engine, i: u64) needs { std.sys.Net, std.sys.Poll, std.sy
 fn Engine.wait(mut e: Engine, busy: bool) needs { std.sys.Poll, std.sys.Clock } {
     let t = now().ns
     let at_once = busy
-    let until = std.num.min<u64>(e.choose_at, t + 60_000_000_000)
+    let until = std.num.min<u64>(std.num.min<u64>(e.choose_at, t + 60_000_000_000), e.own_at + e.own_every())
     if e.choosing { if e.home.wake() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
     for i in 0..e.relays.len_linear() {
         until = std.num.min<u64>(until, e.relays[i].stay.next().ns)
