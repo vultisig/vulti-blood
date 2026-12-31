@@ -11,8 +11,10 @@ pin() { sed -n "s/^$1=//p" "$root/release/pins"; }
 team=243DQ8379V
 # The seed is upstream's own 0.0.27 for a Mac, by its SHA-256; the compiler, its std and the toolkit are the commits of release/pins.
 if [ ! -x "$W/blood/seed/blood" ]; then
-    mkdir -p "$W/blood/seed"; curl -fL -o "$W/blood/seed.tgz" https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-macos-arm64.tar.gz
-    echo "cc95dee3f8a31e936fe7514a99278d6b0498cbb72079a117b37cb08515e1ce2a  $W/blood/seed.tgz" | shasum -a 256 -c - || die "the seed is not the one that was meant"
+    mkdir -p "$W/blood/seed"; f=$W/blood/seed.tgz
+    # One that stands still for half a minute is begun again where it stopped; the SHA-256 below says whether it is whole.
+    for n in 1 2 3 4 5 6; do curl -fL -C - --connect-timeout 20 --speed-limit 1000 --speed-time 30 -o "$f" https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-macos-arm64.tar.gz && break; echo "test-now: the download stopped ($n of 6)" >&2; sleep 3; done
+    echo "cc95dee3f8a31e936fe7514a99278d6b0498cbb72079a117b37cb08515e1ce2a  $W/blood/seed.tgz" | shasum -a 256 -c - || { rm -f "$f"; die "the seed did not come whole, or is not the one that was meant: it is taken away, run this again"; }
     tar xzf "$W/blood/seed.tgz" -C "$W/blood/seed"
 fi
 export BLOOD_SRC=${BLOOD_SRC:-$W/blood/git}

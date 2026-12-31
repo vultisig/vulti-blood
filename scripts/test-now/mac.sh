@@ -69,16 +69,19 @@ fi
 app="$out/app/Vulti Blood.app"
 [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = org.vulti.blood ] || die "the bundle has another identifier"
 sh "$root/mac/ui-shell/dmg.sh" --local "$app" "$out/Vulti-Blood-$VERSION-$BUILD-local.dmg"
+# The texts first: macOS's sh (bash 3.2) reads an apostrophe inside ${...:-...} of a here-document as the start of a quotation, and ends the script.
+commit=$(git -C "$root" rev-parse HEAD); sum=$(shasum -a 256 "$app/Contents/MacOS/vulti-blood" | cut -c1-64); missing=$(grep '^MISSING: ' "$out/profiles.txt" | cut -c10- || :)
+[ -n "$profile" ] || profile="NONE: no app group and no keychain group. The vault of an installed app is NOT found; AutoFill is not there"
 cat <<X
 
-commit   $(git -C "$root" rev-parse HEAD)
+commit   $commit
 version  $VERSION ($BUILD)
 app      $app
-program  $(shasum -a 256 "$app/Contents/MacOS/vulti-blood" | cut -c1-64)
+program  $sum
 image    $out/Vulti-Blood-$VERSION-$BUILD-local.dmg
-profile  ${profile:-NONE: no app group and no keychain group. An installed app's vault is NOT found; AutoFill is not there}
+profile  $profile
 with     $with
-missing  $(sed -n 's/^MISSING: //p' "$out/profiles.txt" | tr '\n' ' ')
+missing  ${missing:-nothing}
 before   $out/installed.txt        (copy it into your RESULTS first)
 
 To install it, once installed.txt is in the RESULTS, and ONLY if no vault in the installed app is anybody's real one: this app opens the same vault and
