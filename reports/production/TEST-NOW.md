@@ -12,8 +12,8 @@ the first run on every system, buttons and the file viewer by one code. Fast gat
 **Every line is of 4435 but two: Wear OS and the web app's address stay at 4430 until the next candidate.**
 
 **4436 does not take this round's place.** Its slow gate and its Windows workflow are green in every part, but one of the further checks asked of a
-candidate has a finding. It is not new (4424 has it too) and is being mended; the candidate is sought on the landing with that mend; it is not in 4437 and
-will not be in 4438. Until then the packages here are the ones to test, with made-up vaults.
+candidate has a finding. It is not new (4424 has it too) and is being mended; the candidate is sought on the landing with that mend; it is not in 4437 nor in
+4438. Until then the packages here are the ones to test, with made-up vaults.
 
 | Platform | File | Install | Try first | Stands |
 |---|---|---|---|---|
@@ -30,7 +30,9 @@ will not be in 4438. Until then the packages here are the ones to test, with mad
 
 **Open points, of 4430 and 4435 where nothing else is said:**
 - Sharing with another person: the page may stay at "Sending" (4430: "working") now and then, 2 in 25 runs, though the other side has it. A
-  mend is being worked on; 4437 does not have it. If seen: the time, and the app's log.
+  mend is being worked on; 4437 and 4438 do not have it. If seen: the time, and the app's log.
+- Two devices opened together now and then stay without a link until one of them is locked and opened again. Known in 4436 to 4438 at least, so in the
+  4437 meant for the Mac and the iPhone too. If seen: lock one, open it again; note the time and keep both logs.
 - The first-run page and the guides have been seen on no real Mac or phone yet. The first-run page shows on a first start only.
 - Wear OS: the watch helps only while its app is open in front; with the released Vulti watch app there too, the one on the screen answers.
   The 32-bit file has been started nowhere.
