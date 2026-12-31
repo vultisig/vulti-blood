@@ -5,8 +5,8 @@ import shutil, subprocess, sys
 from pathlib import Path
 ws, made, to = (Path(a).resolve() for a in sys.argv[1:4]); only = "".join(sys.argv[4:5]); here = Path(__file__).resolve().parent; to.mkdir(); missed = 0
 ALL = [
-("no job for Get's stores when nothing changed", "jobs.blood", "            app.stored.agent_again()\n            let had = w.had.clone()\n            let of = app.quick.rebuild(w)?\n            if of == had { app.stored.stores_again() }\n",
-    "            let of = app.quick.rebuild(w)?\n            if of == w.had { return .Done }\n            app.stored.agent_again()\n"),
+("no job for Get's stores when nothing changed", "jobs.blood", "            w.agent = true\n", "            if w.had == app.quick.made_of(w)? { return .Done }\n            w.agent = true\n"),
+("a store that Lock ends writes nothing", "jobs.blood", "                app.stored.agent_again(); app.stored.stores_again(); app.places.even()\n                fail e\n", "                fail e\n"),
 ("the decoy does nothing in its place", "work.blood", "{ let _ = s.start(.Vault, .Again); return }", "{ return }"),
 ("the decoy leaves the agent's files", "jobs.blood", ".Again => { app.stored.agent_again(); ", ".Again => { "),
 ("the tags' month stays", "core/beside.blood", '            if number(m, "from") + TAGS_REACH == number(m, "seen") { m.set_num("from", now - TAGS_REACH) }\n', ""),
