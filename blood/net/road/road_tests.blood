@@ -52,3 +52,40 @@ test "who this device is, told late, ends the thread's rest: the ways by a relay
         assert quiet == 0 && told == 1 && has && kept
     }
 }
+
+test "a program that was stopped has a listener again: the one before was taken from it without a word" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, nearby.Nobody } {
+        let r = Road.open(Options { name: "Test", tailcat: false }) catch { _ => { assert false; return } }
+        r.auto(true, false, 1, false, [])
+        let first = listens(r, 0)
+        // As iOS leaves it: the road has a socket, and nobody reaches the port that it told.
+        let there = reached(first)
+        r.all.with_mutex({ mut s =>
+            let old = std.mem.replace(mut s.sync_tcp, Vec.new_linear<std.os.Fd>())
+            if move listen(0) is .Some(fd) { s.sync_tcp.push_linear(move fd) }
+            Vec.drain_with(move old) { move fd => std.sys.Net.close_quiet(move fd) }
+        })
+        std.sys.Clock.sleep(std.time.nanos(100_000_000))
+        let dead = !reached(first) && r.all.with_mutex({ mut s => s.sync_tcp.len() == 1 && s.auto.port == first })
+        r.awake()
+        let second = listens(r, first)
+        let again = reached(second)
+        r.close()
+        assert first != 0 && there && dead && second != first && again
+    }
+}
+
+fn reached(port: u16) -> bool needs { std.sys.Net } {
+    match move try std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .None) { .Ok(fd) => { std.sys.Net.close_quiet(move fd); true }, .Err(_) => false }
+}
+
+/// The port of automatic sync, once there is one that is not `before`; else what there is after two seconds.
+fn listens(r: Road, before: u16) -> u16 needs { std.sys.Clock } {
+    let port: u16 = 0
+    for _ in 0..200 {
+        port = r.all.with_mutex({ mut s => if s.sync_tcp.len() == 1 && !s.woken { s.auto.port } else { 0 } })
+        if port != 0 && port != before { break }
+        std.sys.Clock.sleep(std.time.nanos(10_000_000))
+    }
+    port
+}

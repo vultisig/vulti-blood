@@ -213,6 +213,8 @@ linear struct State {
     /// Something for the caller to look at.
     news: bool,
     closing: bool,
+    /// `Road.awake`: the thread has yet to do it.
+    woken: bool,
     /// Ends the thread's wait, for whoever changes something that it has to look at; none before the thread runs, which looks at everything first.
     wake: Vec<std.sys.Waker>,
 }
@@ -241,7 +243,7 @@ pub fn Road.open_ringing(move o: Options) -> Road needs { std.sys.Net, std.sys.P
     let all = std.sync.Shared.new_mutex<State>(State {
         o, net, server: 0, listener: 0, token: 0, address: "", failed: false, want_server, calls: [], sync_calls: [], since: 0, far, graces: Vec.new_linear<Grace>(), auto: Auto {}, sync_tcp: Vec.new_linear<std.os.Fd>(), knocks: Vec.new_linear<Knock>(), asked: 0, late: false, identity, fresh: false, wanted_map: "", map: .None,
         last: 0, sessions: [], held: Vec.new_linear<Held>(), tries: Vec.new_linear<Try>(), doors: Vec.new_linear<Door>(), leaving: Vec.new_linear<Leaving>(), tcp: Vec.new_linear<std.os.Fd>(),
-        announced: 0, announce_at: 0, look_at: 0, looking: 0, found: [], port: 0, waited: 0, moved: 0, wanted: [], trouble: "", dial_trouble: "", heard: 0, changed: false, news: false, closing: false, wake: Vec.new_linear<std.sys.Waker>(),
+        announced: 0, announce_at: 0, look_at: 0, looking: 0, found: [], port: 0, waited: 0, moved: 0, wanted: [], trouble: "", dial_trouble: "", heard: 0, changed: false, news: false, closing: false, woken: false, wake: Vec.new_linear<std.sys.Waker>(),
     })
     let runner = Vec.new_linear<std.sys.Thread<()>>()
     match move std.sys.Thread.spawn(all.share(), std.sys.Thread.Options { name: .Some("road") }, { move s => run(move s) }) {
@@ -285,6 +287,11 @@ pub fn Road.close(move r: Road) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     let_go_of(move all)
     net.close()
 }
+
+/// The program was stopped by its system for a while and runs again. iOS takes the sockets of a stopped app away, and says it to nobody: a listener that is
+/// there takes no connection any more, and what is announced leads to it. So all of the local network is made anew, as a new round has it, and the ways by a
+/// relay look at their network again. Sessions stay: one whose connection is gone ends by itself.
+pub fn Road.awake(r: Road) { r.all.with_mutex({ mut s => { s.woken = true; s.rouse() } }) }
 
 // ---- app.link.Link's calls
 
@@ -727,6 +734,11 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
     for p in mut polls { if move (try p.waker(std.sys.WAKE_TOKEN)) is .Ok(w) { all.with_mutex({ mut s => s.wake.push_linear(move w) }) } }
     loop {
         let now = ms()
+        let woke = all.with_mutex({ mut s =>
+            let woke = std.mem.replace(mut s.woken, false) && !s.closing
+            if woke { renew(mut s, now) }
+            woke
+        })
         let fds: Vec<(i32, bool, bool)> = []
         let (over, want, want_far, (b, node), until, news, bell) = all.with_mutex({ mut s =>
             if s.closing { (true, false, false, (0u64, 0u64), 0u64, false, -1i32) } else {
@@ -740,10 +752,10 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
         })
         if over { break }
         if news { Bell.ring(bell) }
-        if changes >= 0 { if Bell.came(changes) {
+        if woke || (changes >= 0 && Bell.came(changes)) {
             net.network_changed()
             if node != 0 { road.second.Second.changed(b, node) }
-        } }
+        }
         if want_far { begin_far(all, mut other) }
         if want {
             let old = std.mem.replace(mut server, Vec.new_linear<std.sys.Thread<()>>())
@@ -1062,6 +1074,14 @@ fn look(mut s: State, now: u64) needs { nearby.Nearby } {
             },
         }
     }
+}
+
+/// What `awake` asked for. The next turn begins again what is wanted of it.
+fn renew(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second, nearby.Nearby } {
+    stop_hosting(mut s)
+    stop_looking(mut s)
+    stop_auto(mut s, now)
+    s.auto.next_round = now + if s.o.local { HEAD_START } else { 0 }
 }
 
 fn stop_looking(mut s: State) needs { nearby.Nearby } {
