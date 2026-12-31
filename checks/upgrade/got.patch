@@ -1,0 +1,15 @@
+--- app/walk.blood
++++ app/walk.blood
+@@ -457,6 +457,12 @@
+             (true, "")
+         }
+         "rows" => (true, w.rows())
++        // What Get found has this password: yes or no (checks/upgrade/share.py).
++        "gotpassword" => {
++            if w.s.got.is_none() { return (false, "nothing found") }
++            let ok = if w.s.got is .Some(all) { all.any({ g => g.username == part(a, 1) && g.password == part(a, 2) }) } else { false }
++            (ok, if ok { "username and password as shared" } else { "differs" })
++        }
+         "compare" => {
+             for e in w.s.open.contents.entries {
+                 if e.host != part(a, 1) || e.username != part(a, 2) { continue }

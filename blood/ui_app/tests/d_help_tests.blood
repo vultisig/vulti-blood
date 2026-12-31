@@ -52,7 +52,7 @@ test "every picture lies on its grid, and the layers draw every mark once and in
                 n += 1
             }
         }
-        assert n == 26 && std.text.join(wrong, "\n") == ""
+        assert n == 27 && std.text.join(wrong, "\n") == ""
         page.push("</svg>")
         if !to.is_empty() { std.sys.Fs.write("$to/help.svg", std.bytes.of_str(page))? }
     }
@@ -146,6 +146,22 @@ test "the two sheets that show themselves do so once, and never over something e
                     let _ = app.host.Host.now(.SetFlag { key: app.system.done_key(.Autofill), on: true })
                 } else { assert !app.system.has_help(s, .Autofill) && app.system.has_help(s, .HowItWorks) }
             }
+        }
+        // Where a first run welcomed the person, that was the introduction: this one waits in Help.
+        let run = std.r#test.TempDir.with_prefix("help")?
+        defer run.close_quiet()
+        let told = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move told)
+        provide { app.host.Desk(run.path().clone(), told) } {
+            let s = app.App.new(app.words.Words.english())
+            s.screen = .Locked
+            app.system.read_help(mut s)
+            assert app.host.Host.now(.SetFlag { key: app.system.FIRST_RUN, on: true }).yes()
+            app.system.help_once(mut s)
+            assert s.system.help.open.is_none() && app.system.has_help(s, .HowItWorks)
+            s.screen = .Unlocked
+            app.system.help_once(mut s)
+            assert s.system.help.open == .Some(app.system.Topic.Autofill)
         }
         // A setting that cannot be kept: rather not shown than shown at every start.
         provide { app.host.Quiet } {
@@ -250,7 +266,7 @@ test "help playback runs each topic once, pauses across sleep and replays one ca
     }
 }
 
-test "help playback animates all 24 drawings and settles to the static illustration" {
+test "help playback animates all 25 drawings and settles to the static illustration" {
     let w = app.words.Words.english()
     // The steps and the words are a Mac's.
     w.os = .Mac
@@ -279,7 +295,7 @@ test "help playback animates all 24 drawings and settles to the static illustrat
             assert changed
         }
     }
-    assert seen.len() == 24
+    assert seen.len() == 25
 }
 
 test "help playback shows the device check named in the caption" {
@@ -295,5 +311,84 @@ test "help playback shows the device check named in the caption" {
             }
             assert found
         }
+    }
+}
+
+test "the steps in a browser and in another app: a few short lines, each with its drawing on the grid; the ring is there at the end" {
+    let c = app.look.ink(false)
+    for os in [app.os.Os.Mac, .Ios, .Android, .Linux, .Windows] {
+        let s = app.App.new(app.words.Words.english())
+        s.words.os = os
+        let all: Vec<Vec<(str, app.sketch.Picture)>> = []
+        for n in [0u64, 1, 6, app.system.SAFARI] { all.push(app.system.steps(s, n)) }
+        all.push(app.system.Topic.Importing.panels(s.words))
+        assert app.system.steps(s, 7).is_empty()
+        for steps in all {
+            assert steps.len() >= 2 && steps.len() <= 3
+            for (line, picture) in steps {
+                assert !line.is_empty() && line.char_count() <= 90
+                let final_art = picture.drawn(s.words, c, false)
+                assert final_art.marks.len() > 5 && svg(picture.drawn(s.words, c, false, 0.0)) != svg(final_art)
+                for i in 0..21 {
+                    for m in picture.drawn(s.words, c, false, i.to_f32() / 20.0).marks {
+                        let bounds: Option<ui.Rect> = match m { .Rect { at, .. } => .Some(at), .Symbol { at, .. } => .Some(at), _ => .None }
+                        if bounds is .Some(at) { assert at.x >= 0.0 && at.y >= 0.0 && at.right() <= 320.0 && at.bottom() <= 150.0 && at.w > 0.0 && at.h > 0.0 }
+                    }
+                }
+            }
+        }
+    }
+}
+
+test "the way in for passwords has one button that opens the file, and names no other app's menus" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(0) { mut w =>
+            for os in [app.os.Os.Mac, .Android, .Linux] {
+                w.s.words.os = os
+                for (line, _) in app.system.Topic.Importing.panels(w.s.words) { assert !line.contains("›") && !line.contains("File") }
+            }
+            w.s.words.os = .Mac
+            w.send(.System { msg: .Help { topic: .Importing } })
+            w.draw()
+            assert w.press("Choose the file") == "" && w.s.sharing.busy
+        }
+    }
+}
+
+test "a browser's steps play once in their sheet and stand still under Reduce Motion" {
+    let s = app.App.new(app.words.Words.english())
+    s.screen = .Unlocked
+    s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
+    let w = app.walk.Walk.new(move s, "")
+    w.resize(640.0, 760.0)
+    provide { app.host.Quiet } { app.system.open_steps(mut w.s, 0) }
+    assert w.s.help_moves() && w.s.system.browsers.play.count == 3
+    let now = 1000000000u64
+    for _ in 0..110 { w.s.advance_motion(now); now += 100000000 }
+    assert !w.s.help_moves() && w.s.system.browsers.play.panel == 2
+    w.draw()
+    assert w.press("Go to chrome://extensions. Turn on Developer mode.") == "" && w.s.help_moves() && w.s.system.browsers.play.panel == 0
+    w.s.still = true
+    w.draw()
+    assert !w.s.help_moves() && w.press("Done") == "" && w.s.sheet == .None
+}
+
+test "a guide's button grows with its words, and stays inside its sheet" {
+    // The longest there are of the ten languages.
+    let words = app.words.Words.read("fr", std.bytes.of_str(r#"{"Copy Address, Open {0}":"Copier l’adresse, ouvrir {0}","Open AutoFill Settings":"Otwórz ustawienia autouzupełniania"}"#)) ?? { assert false; return }
+    for (os, wide) in [(app.os.Os.Mac, 460.0f32), (.Ios, 390.0), (.Windows, 460.0)] {
+        let s = app.App.new(words.clone())
+        s.words.os = os
+        s.screen = .Unlocked
+        s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
+        let w = app.walk.Walk.new(move s, "")
+        w.resize(wide, 760.0)
+        let label = if os.apple() { w.send(.System { msg: .Help { topic: .Autofill } }); w.s.t("Open AutoFill Settings") } else { w.s.sheet = .System { sheet: .Steps { browser: 5 } }; app.system.step_door(w.s, 5).0 }
+        w.draw()
+        let at = w.frame(label) ?? { assert false; return }
+        assert at.w > app.look.WIDE && at.x >= 12.0 && at.x + at.w <= wide - 12.0
     }
 }

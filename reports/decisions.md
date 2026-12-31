@@ -1063,3 +1063,7 @@ button, and sharing should show it, not be separate actions".
   here, then "Done". Closing before that declines, as before. The same for a card's CVV. On every system.
 - What goes over the wire does not change: "Show code" sent the code there already.
 - An ask with no field waiting keeps its one button "Show code"; another person's ask keeps its own page.
+- From the extensions session: an ask that nobody waits for any more is sent to nobody: after the code or a "Deny", and two
+  minutes after it was asked, when the field that wanted it has given up (the released app sends it for ten minutes, until
+  every device has shown it). A device that is linked with the asking one alone hears nothing of an answer given elsewhere:
+  the wire has no word for it, and its ask stays there until it is closed.

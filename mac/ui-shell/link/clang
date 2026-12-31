@@ -6,14 +6,16 @@
 #   -no_exported_symbols    nobody looks a function up in a program by its name
 # With VB_SHIP=<object>, which app.sh sets, the program is linked with that object, so without the tests' driver; with VB_DRIVER=<file> too, the very same
 # objects are linked a second time, without it, into that file: the program with the driver. VB_MAP=<file>: the linker's map, and <file>.driver of the second.
+# VB_BOTH=<object>: goes into the one and the other.
 # VB_OBJECTS=<folder>: what both were linked from is copied there (same.py).
 for a in "$@"; do case "$a" in -c|-E|-S|-fsyntax-only|--version|-v|-dumpversion|-print*|-shared|-dynamiclib|-bundle) exec /usr/bin/clang "$@" ;; esac; done
-link() { /usr/bin/clang "$@" -Wl,-no_function_starts -Wl,-objc_stubs_small -Wl,-no_exported_symbols; }
+link() { /usr/bin/clang ${VB_BOTH:+"$VB_BOTH"} "$@" -Wl,-no_function_starts -Wl,-objc_stubs_small -Wl,-no_exported_symbols; }
 if [ -n "${VB_OBJECTS:-}" ]; then
     mkdir -p "$VB_OBJECTS"; echo "$*" > "$VB_OBJECTS/arguments"
     for a in "$@"; do case "$a" in @*) tr -d '"' < "${a#@}" | tr ' ' '\n' ;; *) echo "$a" ;; esac; done | while IFS= read -r a; do
         case "$a" in *.o|*.a) cp "$a" "$VB_OBJECTS/" ;; -L*) for l in "${a#-L}"/libvulti*.a; do [ ! -f "$l" ] || cp "$l" "$VB_OBJECTS/"; done ;; esac
     done
+    [ -z "${VB_BOTH:-}" ] || cp "$VB_BOTH" "$VB_OBJECTS/"
     lipo "$(/usr/bin/clang -print-runtime-dir)/libclang_rt.osx.a" -thin arm64 -output "$VB_OBJECTS/libclang_rt.osx.a"
 fi
 [ -z "${VB_SHIP:-}" ] || [ -z "${VB_DRIVER:-}" ] || link "$@" ${VB_MAP:+"-Wl,-map,$VB_MAP.driver"} -o "$VB_DRIVER" || exit 1

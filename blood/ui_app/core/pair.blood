@@ -81,6 +81,13 @@ pub fn initiator(purpose: u8) -> (u64, str) needs { app.device.Keys, key_shares.
     (half, vault.text.of_bytes(bare) ?? "")
 }
 
+/// The device's signature. Its key may refuse, on a phone whose screen is locked for one: without it the other side would only read "malformed".
+fn signed(message: [u8]) -> Vec<u8> needs { app.device.Keys } fails { app.call.Fault } {
+    let s = app.device.Keys.sign(message)
+    if s.is_empty() { fail app.call.Fault { tag: app.call.OTHER, why: "This device's key did not sign" } }
+    s
+}
+
 /// The answer that came to `half`, which it uses up: the session, and what goes back.
 pub fn answered(half: u64, response: [u8], who: [u8]) -> (u64, Vec<u8>) needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let h = app.call.made(|mut out| mac.pairing.vb_mac_session_initiator_finish_begin(half, response, who, mut out))?
@@ -88,7 +95,7 @@ pub fn answered(half: u64, response: [u8], who: [u8]) -> (u64, Vec<u8>) needs { 
     let seed = app.device.Keys.seed()
     defer seed.zeroize()
     let to_sign = app.call.bytes(4096, |mut out| mac.pairing.vb_mac_session_initiator_finish_sign(h, seed, mut out))?
-    let signature = app.device.Keys.sign(to_sign)
+    let signature = signed(to_sign)?
     let b = app.call.checked(8192, |mut out| mac.pairing.vb_mac_session_initiator_finish_end(h, signature, mut out))?
     let i = mac.wire.In.new(b.view_of()[1..])
     let (.Some(session), .Some(finish)) = (i.u64(), i.bytes()) else { fail no("finish") }
@@ -117,7 +124,7 @@ pub fn responder(qr: str, who: [u8]) -> (u64, Vec<u8>) needs { app.device.Keys, 
     defer seed.zeroize()
     let key = app.device.Keys.identity_key()
     let to_sign = app.call.bytes(4096, |mut out| mac.pairing.vb_mac_session_responder_new_sign(h, key, seed, mut out))?
-    let signature = app.device.Keys.sign(to_sign)
+    let signature = signed(to_sign)?
     let half = app.call.made(|mut out| mac.pairing.vb_mac_session_responder_new_end(h, signature, mut out))?
     (half, app.call.plain(8192, |mut out| mac.pairing.vb_mac_session_responder_response(half, mut out))?)
 }
