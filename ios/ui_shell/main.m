@@ -10,7 +10,7 @@ void vb_drive(BloodView *view);     // drive.m: works the app by a script, in th
 #endif
 
 // entry.blood's numbers for BloodView.post; the watch's, from 20, are WatchSeam.m's.
-enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12, FindList = 13, PhotoLeft = 14, PhotoRight = 15 };
+enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12, FindList = 13, PhotoLeft = 14, PhotoRight = 15, Look = 25 };
 
 #if !TARGET_OS_SIMULATOR
 static NSString *const Name = @"Vulti Blood";
@@ -214,14 +214,16 @@ static NSString *VBReadyFolder(NSString *home) {
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gesture {
     if (_blood.away || !_blood.handle) return NO;
     CGPoint p = [gesture locationInView:_blood];
-    return vulti_ios_gallery_hit(_blood.handle, (float)p.x, (float)p.y);
+    CGFloat by = _blood.pointScale;
+    return vulti_ios_gallery_hit(_blood.handle, (float)(p.x / by), (float)(p.y / by));
 }
 
 - (void)pinch:(UIPinchGestureRecognizer *)gesture {
     if (_blood.away) return;
     if (gesture.state == UIGestureRecognizerStateBegan || gesture.state == UIGestureRecognizerStateChanged) {
         CGPoint p = [gesture locationInView:_blood];
-        const float sample[] = {(float)gesture.scale, (float)p.x, (float)p.y};
+        CGFloat by = _blood.pointScale;
+        const float sample[] = {(float)gesture.scale, (float)(p.x / by), (float)(p.y / by)};
         [_blood post:gesture.state == UIGestureRecognizerStateBegan ? PinchBegin : PinchMove
                bytes:[NSData dataWithBytes:sample length:sizeof sample]];
     } else {
@@ -336,9 +338,75 @@ static NSString *VBReadyFolder(NSString *home) {
 }
 @end
 
+#ifdef VB_LOOKS
+// A look for news while the app is out of sight (VB_LOOKS=1, to measure what it takes of the battery: reports/net/phone-away.md). iOS says when. The vault is
+// locked, and the app looks only if it is still in memory. Each time leaves a line in Caches/looks.txt: when, the battery, and what came of it in numbers; no
+// device, address or name.
+#import <BackgroundTasks/BackgroundTasks.h>
+static NSString *lookName(void) { return [NSBundle.mainBundle.bundleIdentifier stringByAppendingString:@".look"]; }
+static void lookLine(NSString *what) {
+    UIDevice.currentDevice.batteryMonitoringEnabled = YES;
+    NSString *line = [NSString stringWithFormat:@"%.0f\t%d%%\t%ld\t%@\n", NSDate.date.timeIntervalSince1970, (int)lroundf(UIDevice.currentDevice.batteryLevel * 100), (long)UIDevice.currentDevice.batteryState, what];
+    NSString *path = [NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"looks.txt"];
+    NSFileHandle *f = [NSFileHandle fileHandleForWritingAtPath:path];
+    if (!f) { [line writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil]; return; }
+    [f seekToEndReturningOffset:nil error:nil];
+    [f writeData:[line dataUsingEncoding:NSUTF8StringEncoding] error:nil];
+    [f closeAndReturnError:nil];
+}
+static void lookNext(void) {
+    BGAppRefreshTaskRequest *r = [[BGAppRefreshTaskRequest alloc] initWithIdentifier:lookName()];
+    r.earliestBeginDate = [NSDate dateWithTimeIntervalSinceNow:15 * 60];
+    NSError *no = nil;
+    if (![BGTaskScheduler.sharedScheduler submitTaskRequest:r error:&no]) lookLine([NSString stringWithFormat:@"refused %ld", (long)no.code]);
+}
+static BloodView *lookView(void) {
+    for (UIScene *s in UIApplication.sharedApplication.connectedScenes)
+        if ([s.delegate isKindOfClass:Scene.class]) return ((Page *)((Scene *)s.delegate).window.rootViewController).blood;
+    return nil;
+}
+// `open` has the task until it was told that it is over: once, by whoever comes first, the look's end or iOS's own.
+static void lookOver(NSMutableArray<BGTask *> *open, NSString *what, BOOL whole) {
+    BGTask *task = open.firstObject;
+    if (!task) return;
+    [open removeAllObjects];
+    lookLine(what);
+    [task setTaskCompletedWithSuccess:whole];
+}
+static void lookOn(NSMutableArray<BGTask *> *open) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (!open.count) return;
+        BloodView *view = lookView();
+        [view wake];
+        int32_t said = view.handle ? vulti_ios_looked(view.handle) : 0;
+        if (said == -1) { lookOn(open); return; }
+        lookOver(open, [NSString stringWithFormat:@"looked %d s, %d there, %@", said >> 16, (said >> 8) & 255, said & 1 ? @"news" : @"nothing"], YES);
+    });
+}
+static void lookNow(BGTask *task) {
+    lookNext();
+    NSMutableArray<BGTask *> *open = [NSMutableArray arrayWithObject:task];
+    BloodView *view = lookView();
+    NSString *not = !view.handle ? @"not in memory" : !view.away ? @"in front" : !UIApplication.sharedApplication.protectedDataAvailable ? @"phone locked" : nil;
+    if (!not) { [view post:Look bytes:nil]; if (vulti_ios_looked(view.handle) != -1) not = @"no use"; }
+    if (not) { lookOver(open, not, YES); return; }
+    task.expirationHandler = ^{ dispatch_async(dispatch_get_main_queue(), ^{ lookOver(open, @"cut off", NO); }); };
+    lookOn(open);
+}
+#endif
+
 @interface App : UIResponder <UIApplicationDelegate>
 @end
 @implementation App
+#ifdef VB_LOOKS
+- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
+    (void)application; (void)options;
+    [BGTaskScheduler.sharedScheduler registerForTaskWithIdentifier:lookName() usingQueue:dispatch_get_main_queue() launchHandler:^(BGTask *task) { lookNow(task); }];
+    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) { (void)n; lookLine(@"left"); lookNext(); }];
+    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillEnterForegroundNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) { (void)n; lookLine(@"back"); }];
+    return YES;
+}
+#endif
 @end
 
 int main(int argc, char **argv) {

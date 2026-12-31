@@ -39,7 +39,17 @@ a stranger's answer is taken~app/core/refresh.blood~s/^    id != 0 \&\& id != v.
 a change made while another comes is lost~app/flow.blood~s/if all_told { s.flow.told = s.log_version() }/s.flow.told = s.log_version()/~a second device
 the new device keeps nothing~app/core/adding.blood~s/^    a.stored.save()?$//~a second device
 the old share stays~app/core/keychange.blood~s/^    s.change(share, roster, before, waiting)$/    app.call.end(share)/~a second device
-a frame that was changed is taken~app/core/link.blood~s/let plain = app.call.bytes(64 + sealed.len(), .*$/let plain = sealed.clone()/~a run that is left
+a frame that was changed is taken~app/core/link.blood~s/let plain = app.call.bytes(64 + sealed.len(), .*$/let plain = sealed.clone()/~raw sealed frames
+a raw frame that was changed is taken~app/core/link.blood~s/let plain = app.call.bytes(64 + f.len(), .*$/let plain = f[1..].to_vec()/~a run that is left
+a raw frame before there is a session is taken~app/core/link.blood~s/if c.session == 0 { fail bad("raw frame") }/if c.session == 0 { continue }/~a raw frame before there is a session
+bytes that no field names are passed over~app/core/link.blood~s/{ if !rest.is_empty() { fail bad("raw frame") }; return m }/{ return m }/~what a raw frame holds
+the big bytes may be any field's~app/core/link.blood~s/if k.is_empty() || k == "t" || m.has(k) {/if k.is_empty() {/~what a raw frame holds
+a device from before raw frames gets them~app/core/link.blood~s/c.raw = one(m, "raw");/c.raw = true;/~what the other side reads
+packed ones go to who reads none~app/core/link.blood~s/c.packs = c.raw \&\& one(m, "pack")/c.packs = c.raw/~what the other side reads
+a file goes before a change~app/core/link.blood~s/let first = try { Option<Out>.Some(if c.waits.is_empty() {/let first = try { Option<Out>.Some(if !c.files.is_empty() {/~two queues
+what waits goes to a device that is removed~app/flow.blood~s/^    if s.flow.ch.holds() \&\& .*$//~what waits for a device
+a new login's use does not go with it~app/core/uses.blood~s/^    if !coming.is_empty() { live.insert(coming.clone()) }$//~a login that was used here
+a deleted login is news of its uses for ever~app/core/uses.blood~s/if live.contains(id) { own.push/if true { own.push/~a login that was used here
 the code tells its text~app/screens/joining.blood~s/app.look.code(mut v, qr, s.t("Vulti code"), s.code_side(), c)/app.look.code(mut v, qr, qr, s.code_side(), c)/~a code for another
 Get shows the password~app/screens/way_in.blood~s/f.password, true, c)/f.password, false, c)/~Get while locked
 what Get found stays~app/state.blood~s/if at == GET .*$//~Get while locked
@@ -470,7 +480,7 @@ dates: a turn does not ask~app/work.blood~s/^    if app.dates.tell(.*$//~a turn 
 dates: how long ago is never asked again~app/core/dates.blood~s/if kind == .Ago { now \/ 60 } else { 0 }/0/~how long ago: what
 dates: a day and a moment are one~app/core/dates.blood~s/.DayTime => 1/.DayTime => 0/~how long ago: what
 dates: the book grows for ever~app/core/dates.blood~s/^            if b.have.len() >= MOST .*$//~a book holds
-wipe: a save's password, a copy of it~app/core/browse.blood~s/match move std.mem.replace(mut p, .Add {[^}]*}) {/match p {/; s/let x = move password/let x = password/; s/let x = move code/let x = code/~a wipe leaves nothing
+wipe: a save's password, a copy of it~app/core/browse.blood~/^pub fn Put.wipe/,/^}/{s/match move std.mem.replace(mut p, .Add {[^}]*}) {/match p {/;s/gone(move password)/gone(password.clone())/g;s/gone(move username)/gone(username.clone())/g;s/gone(move before)/gone(before.clone())/g;s/let x = move code/let x = code.clone()/;}~a wipe leaves nothing
 wipe: what goes back to the page, a copy of it~app/core/fill.blood~s/match move std.mem.replace(mut e, .Cancel) {/match e {/; s/let p = move password;/let p = password;/; s/let c = move code;/let c = code;/~a wipe leaves nothing
 wipe: the codes the system lists are copied~app/core/fill.blood~s/let .Some(t) = e.totp else { continue }/let t = e.totp ?? continue/~a wipe leaves nothing
 wipe: the half that is left is copied~app/core/fill.blood~s/let .Some(t) = l.totp else { return "" }/let t = l.totp ?? { return "" }/~a wipe leaves nothing
@@ -611,7 +621,7 @@ L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"
 n=0
-while IFS= read -r line; do echo "$line" >> "$to/part$((n % 3))"; n=$((n + 1)); done < "$to/list"
+while IFS= read -r line; do printf '%s\n' "$line" >> "$to/part$((n % 3))"; n=$((n + 1)); done < "$to/list"
 one() {
     k=$1; ws=$to/ws$k; rm -rf "$ws"; mkdir -p "$ws"
     for part in "$from"/*; do case $part in */ports) ;; *) cp -R "$part" "$ws/";; esac; done

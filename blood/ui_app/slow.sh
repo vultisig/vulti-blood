@@ -11,6 +11,7 @@
 #   asks      the release program: two devices by iroh's relay alone, open and locked in turn, ask each other for a code (checks/net/iroh/app/gate.sh; needs root, and
 #             fetches the relay once by its SHA-256). Where it cannot run it is NOT RUN, never green; named, that is an error
 #   iphone    the iPhone's own entry
+#   notices   each app's program, compiled for its system, held to the licence notices, both ways (checks/notices/linked.sh; clang-18; 7 minutes)
 #   core      the root workspace's tests (scripts/check.sh)
 #   vectors   the tests those leave out for their minutes (scripts/check.sh --slow-only: the hide vectors, 23 minutes)
 #   others    the 24 harnesses outside the root workspace (scripts/check-others.sh): only where named, or with VB_SLOW_BASE
@@ -22,7 +23,7 @@
 # they could not be run.
 set -u
 here=$(cd "$(dirname "$0")" && pwd); ws=${1:?the workspace}; shift
-all="tests devices gate walk asks iphone core vectors others"; named=$*; parts=${named:-$all}
+all="tests devices gate walk asks iphone notices core vectors others"; named=$*; parts=${named:-$all}
 for p in $parts; do case " $all " in *" $p "*) ;; *) echo "slow: no part '$p' (there are: $all)" >&2; exit 2 ;; esac; done
 want() { case " $parts " in *" $1 "*) return 0 ;; esac; return 1; }
 at=$(git -C "$here" rev-parse HEAD)$([ -z "$(git -C "$here" status --porcelain --untracked-files=no)" ] || echo '+changes')
@@ -133,6 +134,8 @@ iphone() {
     echo "made and opened again; no UIKit, no Keychain"
 }
 if want iphone; then begin; rm -rf "$ws.iphone" "$ws.iphone.walk"; look "the iPhone's entry" iphone || :; rm -rf "$ws.iphone" "$ws.iphone.walk"; ended iphone; fi
+# Every part that is linked has its notice in that app, and no app gives notice of what is not in it.
+if want notices; then begin; rm -rf "$ws.notices"; look "the licence notices" "$here/../../checks/notices/linked.sh" "$ws.notices" || :; rm -rf "$ws.notices"; ended notices; fi
 # The core beside the app: the root workspace's tests against the Blood modules, with the ones a plain `cargo test` leaves out (the hide vectors:
 # 23 minutes), on the same compiler as the app (release/pins). VB_SLOW_BASE=<the commit this gate last said green of>: only what the
 # files changed since can reach (scripts/changed.py; what it cannot place runs everything); without it, everything: 32 + 23 minutes on 4 cores.

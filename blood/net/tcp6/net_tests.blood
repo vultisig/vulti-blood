@@ -286,3 +286,109 @@ fn after_rest(size: u64, rest: u64, back: bool, k: u64) -> u64 {
 test "a message of up to 64 KB goes in one time, first and after each rest, both ways" {
     for back in [false, true] { for k in [1u64, 2, 5] { for size in [300u64, 12_000, 20_000, 64_000] { assert after_rest(size, 10_000, back, k) <= 60 } } }
 }
+
+/// How long 4 MB take, one way, through a relay that keeps 32 packets and gets them in clumps of 3 ms; and how many were lost.
+fn by_relay(d: u64, seed: u64) -> (u64, u64) needs { std.sys.Random } fails { std.os.Errno } {
+    let o = tcp6.Options { widest: 8 << 20, offers: 4 << 20, stamps: true, begins: 55 }
+    let n = tcp6.sim.Net.new(tcp6.sim.Faults { delay_ms: d, queue: 32, per_ms: 40, oldest: true, clump: 3 }, seed, o, o)?
+    n.b.listen(80)
+    let id = n.a.connect(tcp6.sim.B, 80, n.now)
+    let began = n.now
+    let data = std.rand.stream_bytes(seed, 65536)
+    let (sent, got, size): (u64, u64, u64) = (0, 0, 4_194_304)
+    let there: Option<tcp6.Id> = .None
+    let into = std.bytes.Bytes.new()
+    while got < size && n.now < began + 60_000 {
+        n.a.begins(tcp6.sim.B, 28)
+        n.b.begins(tcp6.sim.A, 28)
+        n.step()
+        if there.is_none() { there = n.b.accept(80) }
+        while sent < size {
+            let took = n.a.write(id, data[0..std.num.min(65536, size - sent)])
+            sent += took
+            if took == 0 { break }
+        }
+        if there is .Some(t) { into.clear(); got += n.b.read(t, mut into, std.u64.MAX) }
+        if got < size && !n.advance() { break }
+    }
+    (n.now - began, n.counts().1)
+}
+
+test "4 MB through a relay that keeps 32 packets: what is sent again is not what it throws away" {
+    provide { std.sys.Random.Fixed } {
+        // Sent again beside what is new and all at once it was thrown away again, until a timeout: 2.8 to 12.5 s.
+        for d in [20u64, 35, 50, 80, 100] {
+            let (ms, lost) = by_relay(d, 1)?
+            assert lost > 0 && ms <= 1000 + 30 * d
+        }
+    }
+}
+
+test "a way that becomes slow at once loses nothing: what went is not sent again" {
+    provide { std.sys.Random.Fixed } {
+        for stamps in [true, false] {
+            let o = tcp6.Options { widest: 8 << 20, offers: 4 << 20, stamps, begins: 55 }
+            let n = tcp6.sim.Net.new(tcp6.sim.Faults { delay_ms: 100 }, 1, o, o)?
+            n.b.listen(1)
+            let x = n.a.connect(tcp6.sim.B, 1, n.now)
+            let data = std.rand.stream_bytes(3, 60_000)
+            let y: Option<tcp6.Id> = .None
+            let took: Vec<(u64, u64)> = []
+            for k in 0..5 {
+                if k == 3 { n.faults.delay_ms = 900 }
+                let (began, before, sent, got): (u64, u64, u64, u64) = (n.now, n.counts().0, 0, 0)
+                let into = std.bytes.Bytes.new()
+                while got < data.len() && n.now < began + 60_000 {
+                    if sent < data.len() { sent += n.a.write(x, data[sent..]) }
+                    if y is .None { y = n.b.accept(1) }
+                    n.step()
+                    if y is .Some(e) { into.clear(); got += n.b.read(e, mut into, 65536) }
+                    if got < data.len() && !n.advance() { break }
+                }
+                took.push((n.now - began, n.counts().0 - before))
+                n.run(3000)
+            }
+            // 50 segments and their answers. Without the clocks the first of them again after a timeout, and all the rest: 17 s for the second.
+            for k in 3..5 { assert !stamps || took[k].0 <= 910 && took[k].1 <= 56 }
+        }
+    }
+}
+
+/// How long 4 MB take on a connection that has lost something at a small window: after a rest, or right on.
+fn after_a_loss(d: u64, rest: bool) -> (u64, u64) needs { std.sys.Random } fails { std.os.Errno } {
+    let o = tcp6.Options { widest: 8 << 20, offers: 4 << 20, stamps: true, begins: 55 }
+    // Its places are few for a moment, as when what goes on from it stands still.
+    let n = tcp6.sim.Net.new(tcp6.sim.Faults { delay_ms: d, queue: 6, per_ms: 1, oldest: true }, 1, o, o)?
+    n.b.listen(80)
+    let id = n.a.connect(tcp6.sim.B, 80, n.now)
+    let there: Option<tcp6.Id> = .None
+    let data = std.rand.stream_bytes(1, 65536)
+    let into = std.bytes.Bytes.new()
+    let took: Vec<u64> = []
+    let lost = 0u64
+    for size in [100_000u64, 4_194_304] {
+        let (began, sent, got): (u64, u64, u64) = (n.now, 0, 0)
+        while got < size && n.now < began + 60_000 {
+            n.a.begins(tcp6.sim.B, 28)
+            n.b.begins(tcp6.sim.A, 28)
+            while sent < size { let k = n.a.write(id, data[0..std.num.min(65536, size - sent)]); sent += k; if k == 0 { break } }
+            n.step()
+            if there.is_none() { there = n.b.accept(80) }
+            if there is .Some(t) { into.clear(); got += n.b.read(t, mut into, std.u64.MAX) }
+            if got < size && !n.advance() { break }
+        }
+        took.push(n.now - began)
+        if took.len() == 1 { lost = n.counts().1; n.faults.queue = 100_000; n.faults.per_ms = 1000; n.run(if rest { 5000 } else { 1 }) }
+    }
+    (took[1], lost)
+}
+
+test "by a relay a loss at a small window does not hold back what comes later, after a rest or without one" {
+    provide { std.sys.Random.Fixed } {
+        // It was 7 to 11 s: the window went on from what it was at that loss, to the end of the connection.
+        for d in [50u64, 100] {
+            let ((rested, lost), (straight, too)) = (after_a_loss(d, true)?, after_a_loss(d, false)?)
+            assert lost > 0 && too > 0 && rested <= 20 * d && straight <= 55 * d
+        }
+    }
+}

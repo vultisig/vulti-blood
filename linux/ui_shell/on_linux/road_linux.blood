@@ -45,6 +45,7 @@ pub layer Late(way: road.Road, held: std.sync.Shared<std.sync.Mutex<app.net_iden
     fn now() -> u64 { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.now() } }
     fn ring_at(at: u64) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.ring_at(at) } }
     fn more(all: [(u8, str, bool, bool)]) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.more(all) } }
+    fn room(sid: str, host: bool) -> bool { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.room(sid, host) } }
     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.send(sid, host, n, frame) } }
     fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.next(sid, host, n) } }
     fn address() -> Option<str> { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.address() } }
@@ -55,7 +56,7 @@ pub layer Late(way: road.Road, held: std.sync.Shared<std.sync.Mutex<app.net_iden
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.auto(host, guest, round, hurry, dial) } }
     fn woke() { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.woke() } }
     fn front() { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.front() } }
-    fn known(addresses: [str]) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.known(addresses) } }
+    fn known(addresses: [str], ours: u64) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.known(addresses, ours) } }
     fn met() -> Option<(str, bool, u8)> { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.met() } }
     fn done(sid: str, again: Option<u64>) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.done(sid, again) } }
     fn soon(id: u8) -> bool { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.soon(id) } }

@@ -27,6 +27,29 @@ So by relay ours is level or ahead. What it lacks is the direct way (decision 95
 |---|---|---|---|---|
 | 1 | the sender's processor time. Half of it was one copy: each look into the app's queues copied them, 512 KB, some 90 bytes for each byte sent. `let .Some((lease, q)) = take()` copies in Blood 0.0.27 (35 us for 1 MB); taken apart after, by `move`, it does not (17 ns) | 20.8 ms per MB (released: 27.1) | 13.0; speed, start, dial and memory as they were | yes |
 | 2 | many packets in one message to the relay, as the released client sends them (iroh-relay's ClientToRelayDatagramBatch, up to 16 at once); ours only read such messages before. 20 s became 12 s here, three each, medians | 22.3 MB/s; sender 11.1, receiver 21.8 ms per MB; 1.157 bytes on the wire for each | 35.3 MB/s; 4.7, 11.9; 1.045. To the released receiver 11.5 for 10.8 MB/s: there its own window is the limit | yes |
+
+## Two devices whose home relays change (decision 97)
+
+An address names one relay, the device's home when it was told. If both had another home since, each dialled where the other no longer was, for ever. Now:
+
+- A dial without an answer after 0.7 s asks for the same key at the other relays of the map; the first answer counts. On the wire it is a dial like any other, so a released app is found too. Where a device was found is tried at once the next time. A device that is
+  not there at all is looked for again after 1, 5 and 15 minutes; a start, a wake, another network and another home begin anew, so that one of the two always looks.
+- A relay that is away for 3 s though something hangs on it has the others asked. If they answer, the home is chosen anew then (after 20 s before) and what hung on the dead one ends, instead of 30 s later. If none answers it is the network, and the links wait.
+- `also_at`: a node stays reachable at two more relays, for the road to say which.
+
+`checks/net/iroh/app/moved.py`: two whole apps (Linux, landing-20 with this, iroh alone, relays only), each with a relay of its own near it, the old homes always different; until a login saved on one is on the other, in seconds.
+
+| what changed, and how | linked again | median | worst | before |
+|---|---|---|---|---|
+| one, over a restart | 24 of 24 | 3.9 | 5.1 | 8 of 8, 4.5 |
+| both, over a restart | 12 of 12 | 3.1 | 5.1 | **0 of 4** |
+| one, asleep for 9 s | 24 of 24 | 1.3 | 2.1 | |
+| both, asleep | 12 of 12 | 1.5 | 2.4 | |
+| one, awake: its relay is cut off, nobody tells the app | 24 of 24 | 0.8 | 7.1 | |
+| both, awake | 12 of 12 | 6.6 | 7.8 | |
+
+108 of 108. Over a restart most of the time is the app's own start and opening. The library alone: 24 of 24 at a wrong relay, ours and the released, 0.72 s at worst.
+Not covered: a relay outside the map, or a device whose map is another; the web page's node, which has its own code; phones.
 | 3 | a relay that a connection waits for is dialled every 2 s, not at pauses that grow to 16 s and more | the relay dead for 15 s: 32 s without an answer, 1.5 links used up | 17.5 s, and the link stays; four runs each | yes |
 
 ## The direct way (decision 95; off in the app until the fuzzer and the page for a cryptographer are through)

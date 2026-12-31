@@ -5,6 +5,24 @@ namespace road.way
 /// docs/APP-PROTOCOL.md: four bytes of length, big-endian, and at most this.
 pub const MAX_FRAME: u64 = 1 << 20
 
+/// A raw sealed frame ("Raw sealed frames" there) has this in the first byte of its length, where one of JSON has 0; and here, before its bytes, instead: what is
+/// handed over begins with it, as one of JSON begins with `{`.
+pub const RAW: u8 = 1
+/// The four bytes before a frame, and where it begins in what was handed over.
+pub fn head(frame: [u8]) -> (u32, u64) { if !frame.is_empty() && frame[0] == RAW { ((frame.len() - 1).to_u32() | 1 << 24, 1) } else { (frame.len().to_u32(), 0) } }
+pub fn frame(raw: bool, b: [u8]) -> Vec<u8> {
+    if !raw { return b.to_vec() }
+    let out: Vec<u8> = Vec.with_capacity(1 + b.len())
+    out.push(RAW)
+    out.push_bytes(b)
+    out
+}
+
+/// So many bytes may wait for a connection before whoever has more of a kind that nobody waits for keeps it back (`Road.room`), and at so few it is told. What a
+/// person waits for stands behind no more than this and one frame.
+pub const FULL: u64 = 262144
+pub const LOW: u64 = 131072
+
 pub enum Event {
     /// The way is there.
     Open,
@@ -15,7 +33,8 @@ pub enum Event {
 
 /// What ends the waiting: the token while it dials, then the connection.
 /// `said`: why the dial failed, where the library knows more than that time was up.
-struct Stop { token: u64, far: u64, conn: u64, asked: bool, now: bool, said: str }
+/// `queued`: bytes that were given to `send` and that no connection has taken yet.
+struct Stop { token: u64, far: u64, conn: u64, asked: bool, now: bool, said: str, queued: u64 = 0 }
 
 pub linear struct Way {
     events: std.sync.Channel<Event>,
@@ -64,7 +83,15 @@ fn begun(net: libtailcat.Net, move to: To, move wake: Vec<std.sys.Waker>) -> Way
 }
 
 /// Never waits. False once it is over.
-pub fn Way.send(w: Way, move frame: Vec<u8>) -> bool { w.out.try_send(move frame) is .Ok(_) }
+pub fn Way.send(w: Way, move frame: Vec<u8>) -> bool {
+    let n = frame.len()
+    w.stop.with_mutex({ mut s => s.queued += n })
+    let good = w.out.try_send(move frame) is .Ok(_)
+    if !good { w.stop.with_mutex({ mut s => s.queued -= n }) }
+    good
+}
+/// How much still waits for the connection.
+pub fn Way.queued(w: Way) -> u64 { w.stop.with_mutex({ mut s => s.queued }) }
 
 /// Never waits: for each turn of the program's loop.
 pub fn Way.next(w: Way) -> Option<Event> { match move w.events.try_recv() { .Ok(e) => .Some(move e), .Err(_) => .None } }
@@ -207,16 +234,22 @@ fn called(e: Ends) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.
 
 /// Reads until the end, while another thread writes. Why it ended.
 fn talk(e: Ends, conn: u64) -> i32 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
-    let writer = match move std.sys.Thread.spawn((e.net, e.far, e.out.share(), conn), std.sys.Thread.Options { name: .Some("way-out") }, { move a =>
-        let (net, far, out, c) = move a
-        write_all(net, far, out, c)
+    let wake = Vec.new_linear<std.sys.Waker>()
+    for w in e.wake { wake.push_linear(w.share()) }
+    let writer = match move std.sys.Thread.spawn((e.net, e.far, e.out.share(), conn, e.stop.share(), wake), std.sys.Thread.Options { name: .Some("way-out") }, { move a =>
+        let (net, far, out, c, stop, wake) = move a
+        write_all(net, far, out, c, stop, wake)
         out.release()
+        stop.release_mutex()
+        Vec.drain_with(move wake) { move w => w.release() }
         }) {
         .Ok(t) => t,
         .Err(bad) => {
             let std.sys.Thread.SpawnError { arg, .. } = move bad
-            let (_, _, out, _) = move arg
+            let (_, _, out, _, stop, wake) = move arg
             out.release()
+            stop.release_mutex()
+            Vec.drain_with(move wake) { move w => w.release() }
                     return libtailcat.FAILURE
         },
     }
@@ -233,9 +266,11 @@ fn read_all(e: Ends, conn: u64) -> i32 needs { std.sys.Clock, std.sys.Random, ro
         let head: [u8; 4] = [0; 4]
         fill(e.net, e.far, conn, mut head)?
         let n = std.bytes.load_u32_be(head, 0).to_u64()
+        let from: u64 = if n >> 24 == 1 { 1 } else { 0 }
+        if from == 1 { n = n & 0xFFFFFF }
         if n > MAX_FRAME { return libtailcat.FAILURE }
-        let b: Vec<u8> = Vec.filled<u8>(n, 0)
-        fill(e.net, e.far, conn, mut b) catch { why => {
+        let b: Vec<u8> = Vec.filled<u8>(from + n, RAW)
+        fill(e.net, e.far, conn, mut b[from..]) catch { why => {
             b.zeroize()
             fail why
         } }
@@ -262,15 +297,20 @@ fn fill(net: libtailcat.Net, far: u64, conn: u64, mut into: [u8]) needs { std.sy
 }
 
 /// Until the queue is closed and empty, or nothing can be written.
-fn write_all(net: libtailcat.Net, far: u64, out: std.sync.Receiver<Vec<u8>>, conn: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
+fn write_all(net: libtailcat.Net, far: u64, out: std.sync.Receiver<Vec<u8>>, conn: u64, stop: std.sync.Shared<std.sync.Mutex<Stop>>, wake: Vec<std.sys.Waker>) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     while true {
         let b = out.recv() catch { _ => break }
-        let whole: Vec<u8> = Vec.with_capacity(4 + b.len())
-        whole.push_u32_be(b.len().to_u32())
-        whole.push_bytes(b)
+        let n = b.len()
+        let whole: Vec<u8> = Vec.with_capacity(4 + n)
+        let (long, from) = head(b)
+        whole.push_u32_be(long)
+        whole.push_bytes(b[from..])
         b.zeroize()
         let good = whole.len() <= 4 + MAX_FRAME && if far != 0 { road.second.Second.write(far, conn, whole) } else { try { net.write(conn, 0, whole)?; true } catch { _ => false } }
         whole.zeroize()
+        // There is room again: who waits for that is told, once.
+        let (had, left) = stop.with_mutex({ mut s => { let had = s.queued; s.queued -= std.num.min(n, had); (had, s.queued) } })
+        if had >= LOW && left < LOW { for w in wake { w.wake() } }
         if !good {
             // Of no use for reading either.
             ended(net, far, conn)

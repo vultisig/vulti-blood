@@ -178,7 +178,7 @@ owner: a member by its id alone~app/core/share.blood~s/app.pair.same(x.identity,
 owner: its own device is asked about~app/core/share.blood~s/^    if mine \&\& (m.maybe/    if false \&\& (m.maybe/~a device of the vault itself
 owner: a member of another vault is told it is none~app/core/share.blood~s/^    if id.is_empty() || (m.maybe("mark") ?? "") != mark {/    if id.is_empty() {/~a device of the vault itself
 owner: a bot gets the passwords~app/core/share.blood~s/ agent, ask: agent }/ agent }/~a device of the vault itself
-owner: it waits for ever~app/core/share.blood~s/^                if h.step == .Sending \&\& s.now >= h.until.*$//~a device of the vault itself
+owner: it waits for ever~app/core/share.blood~s/^                if h.all_went() \&\& s.now >= h.quiet + LAST.*$//~a device of the vault itself
 owner: a lock does not end it~app/groups/sharing.blood~s/^    if s.sharing.share.on() { s.sharing.unshared.push.*$//~a device of the vault itself
 share: up to date with what it does not have~app/core/shares.blood~s/^        t.for_member(m.id)$//~a member: its line
 share: what was reckoned stays after a lock~app/groups/sharing.blood~s/auto: move auto, news: s.sharing.news }/auto: move auto, news: s.sharing.news, given: std.mem.replace(mut s.sharing.given, .None) }/~the switch on an entry
@@ -221,7 +221,7 @@ mine: a menu that did not come is not told~app/groups/sharing.blood~s/s.version 
 mine: the menu is elsewhere~app/screens/share.blood~s/let y = s.h \* 0.5 + s.share_side() \* 0.5/let y = s.h * 0.5/~Send code: the
 leaving: it begins while the vault is open~app/core/leaving.blood~s/^    if s.open.there() { if l.away .*$//; s/pub fn leaves(s: app.App) -> bool { !s.open.there() \&\& /pub fn leaves(s: app.App) -> bool { /~it does not begin while
 leaving: Android's service for a vault that is open~app/core/leaving.blood~s/pub fn leaves(s: app.App) -> bool { !s.open.there() \&\& /pub fn leaves(s: app.App) -> bool { /~it does not begin while
-leaving: it begins while a job still has some of the vault~app/core/leaving.blood~s/if s.saving() || s.old_waits() || .*{ return }/if s.saving() { return }/~left while the save
+leaving: it begins while a job still has some of the vault~app/core/leaving.blood~s/ \&\& !s.old_waits() \&\& s.dropped.is_empty() \&\& s.none_out() }/ }/~left while the save
 leaving: a disk that hangs is waited for without end~app/core/leaving.blood~s/ \&\& s.now < s.sharing.auto.leave.since + LEAVE_MOST//~left while the save
 leaving: it does not wait until the others have it~app/core/leaving.blood~s/ \&\& !all_have(mut s) { return }/ \&\& false { return }/~left with a change: the vault
 leaving: it has no end with nobody there~app/core/leaving.blood~s/if s.now < s.sharing.auto.leave.until \&\& !all_have/if !all_have/~left with a change and nobody
@@ -233,7 +233,7 @@ leaving: a save made while locked is not told~app/screens/inbox.blood~s/if all.l
 inbox: a name is not remembered~app/core/auto.blood~s/s.sharing.auto.names.learn(r.pin, called(s, r))/false/~the Inbox says who
 inbox: nobody connected is not said~app/screens/inbox.blood~s/if rows.is_empty() { inbox_note(mut v, s.t("Not connected."), c) }/if rows.is_empty() { }/~the Inbox says who
 tries: a piece of a code goes to another person~app/core/auto.blood~s/r.step == .Kept \&\& !elsewhere(r) \&\& (to == 0/r.step == .Kept \&\& r.role != .Member \&\& (to == 0/~a message for one of this vault
-fetch: the window waits for all of it~app/flow.blood~s/if s.flow.fetch.on() { s.keep_link(); return },/(),/~a first sync says
+fetch: the window waits for all of it~app/flow.blood~s/if s.flow.fetch.on() { s.more = true; s.keep_link(); return },/(),/~a first sync says
 fetch: it never ends~app/core/fetching.blood~s/^    if f.ids.is_empty() { f = Fetch {}; return }$//~a first sync says
 fetch: an ordinary sync is counted~app/core/fetching.blood~s/^pub const SHOWN: u64 = 50/pub const SHOWN: u64 = 1/~a first sync says
 fetch: what is here already is counted~app/core/fetching.blood~s/^    for t in a { out.insert(t.clone()) }$//~a first sync says
@@ -299,7 +299,7 @@ scan: Add device asks once it is locked~app/screens/adding.blood~s/^    s.ask_to
 scan: an ask before its code ends at once~app/screens/scan_asks.blood~s/^    if !s.items.scans.ahead.is_empty() .*$//~Export and Add device say it
 round: the decoy has one of its own~app/core/session.blood~s/^    try { o.write(std.mem.replace(mut m.new, .None), now)? }/    if move std.mem.replace(mut m.new, .None) is .Some(d) { app.stored.write_all([move d])? }; try { o.write(.None, now)? }/~a save writes every slot once
 round: only what changed is written~app/core/stored.blood~s/if !own { if app.device.Disk.read(f)/if false { if app.device.Disk.read(f)/~a save writes every slot once
-round: the use of a new login has one of its own~app/saves.blood~s/if then is .Form { id, .. } { s.use_now(id);/if then is .Form { id, .. } { for e in s.uses_to_share() { all.push(e.clone()) } }; if false { let id = \"\";/~a new login is one round
+round: the use of a new login has one of its own~app/saves.blood~s/if then is .Form { id, .. } { s.use_now(id);/if then is .Form { id, .. } { for e in s.uses_to_share("") { all.push(e.clone()) } }; if false { let id = \"\";/~a new login is one round
 lock: it writes though nothing is new~app/jobs.blood~s/if !o.stored.recent_is_kept() {/if true {/~a new login is one round
 lock: what a disk refused is not tried again~app/core/stored.blood~s/let .Some(d) = s.on_disk else { return false }/let .Some(d) = s.on_disk else { return true }/~a new login is one round
 soon: a file's rights are lost~app/core/device.blood~s/if mode != 384 { std.os.fchmod/if false { std.os.fchmod/~a file that lies elsewhere too
@@ -319,7 +319,7 @@ L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"
 n=0
-while IFS= read -r line; do echo "$line" >> "$to/part$((n % 3))"; n=$((n + 1)); done < "$to/list"
+while IFS= read -r line; do printf '%s\n' "$line" >> "$to/part$((n % 3))"; n=$((n + 1)); done < "$to/list"
 one() {
     k=$1; ws=$to/ws$k; rm -rf "$ws"; mkdir -p "$ws"
     # All of it but the core as it was gathered, and what the compiler keeps.

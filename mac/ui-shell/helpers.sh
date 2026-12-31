@@ -24,11 +24,13 @@ cd "$src" && blood check
 [ "$folder" != "Vulti Blood" ] || blood test
 if [ "$(uname -s)" != Darwin ] && [ -z "${HELPERS_HERE:-}" ]; then echo "checked for the folder $folder; the programs need a Mac"; exit 0; fi
 vb_root=$root; . "$root/release/lib.sh"
+# No crash file, and nothing of a trap on standard error (decision 63).
+cp "$here/no_dumps_apple.c" "$src/relay/"; c='"no_dumps_apple.c"'
 if vb_release; then
-    cp "$root/blood/ui_app/in_release/no_switches.c" "$src/relay/"
-    sed -i.was 's/ffi: Ffi { symbols: \[/ffi: Ffi { macos: Link { c_sources: ["no_switches.c"] }, symbols: [/' "$src/relay/package.blood"; rm "$src/relay/package.blood.was"
-    grep -q '"no_switches.c"' "$src/relay/package.blood" || vb_die "relay/package.blood is not as expected"
+    cp "$root/blood/ui_app/in_release/no_switches.c" "$src/relay/"; c="$c, \"no_switches.c\""
 fi
+sed -i.was "s/ffi: Ffi { symbols: \[/ffi: Ffi { macos: Link { c_sources: [$c] }, symbols: [/" "$src/relay/package.blood"; rm "$src/relay/package.blood.was"
+grep -q 'no_dumps_apple.c' "$src/relay/package.blood" || vb_die "relay/package.blood is not as expected"
 # Small rather than fast: they pass messages on, and are in the bundle for that alone (reports/ui/shell-size-start.md).
 # The last link is link/clang's; the compiler's own back end stays the usual one.
 export BLOOD_RELEASE_CC=libllvm BLOOD_CC="$here/link/clang" BLOOD_DIRECT_LD=0

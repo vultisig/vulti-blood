@@ -16,6 +16,8 @@ pub struct Faults {
     per_ms: u64 = 10,
     /// It is the one that has waited longest that is dropped, as Tailscale's relay does. Only alone, without `late` and `twice`.
     oldest: bool = false,
+    /// What comes within so many ms arrives together, as after a radio or another TCP on the way. 0: each for itself.
+    clump: u64 = 0,
 }
 
 priv struct Flying { at: u64, bytes: Vec<u8> }
@@ -48,7 +50,8 @@ priv fn wire() -> Wire { Wire { flying: [], free_us: 0, sent: 0, dropped: 0 } }
 /// Packets sent and lost, both ways.
 pub fn Net.counts(n: Net) -> (u64, u64) { (n.ab.sent + n.ba.sent, n.ab.dropped + n.ba.dropped) }
 
-priv fn throw(mut w: Wire, f: Faults, mut r: std.rand.Rng, now: u64, move bytes: Vec<u8>) {
+priv fn throw(mut w: Wire, f: Faults, mut r: std.rand.Rng, sent: u64, move bytes: Vec<u8>) {
+    let now = if f.clump > 0 { (sent / f.clump + 1) * f.clump } else { sent }
     w.sent = w.sent + 1
     let at = now + f.delay_ms
     if f.queue > 0 {

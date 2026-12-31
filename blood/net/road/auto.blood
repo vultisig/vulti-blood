@@ -14,6 +14,8 @@ const SYNC_DIAL: u64 = 10_000
 const OFFER: u64 = 10_000
 const RETRY: u64 = 5000
 const RECHECK: u64 = 30_000
+/// A session that was there for so long was no try.
+const STOOD: u64 = 10_000
 /// While somebody waits a device is dialled again so long after a dial of it failed or its session ended; the last one from then on. With the dial itself it is there within 5 s
 /// of its coming back, and one that is off costs a few packets.
 const REDIAL: [u64; 2] = [2000, 3000]
@@ -408,6 +410,7 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
         for i in 0..s.auto.dials.len() {
             if s.auto.dials[i].busy || s.auto.dials[i].address.is_empty() || !round && s.auto.hurried(s.auto.dials[i]) > now { continue }
             let id = s.auto.dials[i].id
+            let waits = s.auto.owed.contains(id)
             s.auto.owed.retain { o => o != id }
             let parts = tcaddr.split(s.auto.dials[i].address)
             let ways: u8 = 0
@@ -418,6 +421,7 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
             let later = now < s.auto.far_from && s.far.on && !s.far.failed && parts.iroh.is_some()
             if later { ways = ways + 1 } else if s.far.node != 0 && parts.iroh is .Some(a) {
                 ways = ways + 1
+                if waits { road.second.Second.waited(s.far.b, s.far.node, a) }
                 s.knocks.push_linear(Knock { pipe: road.pipe.Pipe.over_tailcat(road.way.Way.far(s.net, s.far.b, s.far.node, a, road.second.SYNC, SYNC_DIAL, s.wakes())), instance: [], id, since: now, far: true })
             }
             if move parts.tailcat is .Some(a) { std.text.zeroize(mut a) }
@@ -544,6 +548,9 @@ fn parted(mut s: State, i: u64, now: u64) {
     // While that one said nothing it may be that the device was dialled anew: then that goes on.
     if x.device == 0 { return }
     for k in s.knocks { if k.instance.len() == 0 && k.id == x.device && !k.more { return } }
+    // It stood and broke, and nobody said goodbye: a network went, and comes back. The device is looked for as at a beginning, not once and then each minute. (A cut of 30 s
+    // was over 92 s after the network was there again.)
+    if x.said == 0 && x.taken > 0 && now >= s.auto.early && now >= x.began + STOOD { s.auto.starts.retain { r => r.id != x.device }; s.auto.early = now + ROUND }
     // One of the round before ends because this device was locked or opened, and held its device's place meanwhile (`stop_auto`): that is no try that failed.
     if now < s.auto.early && x.began + ROUND < s.auto.early { s.auto.at_once(x.device, std.num.max(now, s.auto.opens)) } else { s.auto.failed(x.device, now) }
     // The caller looks whether it is dialled again soon.

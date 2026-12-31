@@ -16,6 +16,7 @@ info = plistlib.loads(own.read_bytes()); id_ = info["CFBundleIdentifier"]; mine 
 if id_ == "org.vulti.app" or id_.startswith("org.vulti.app."): die("those are the released app's")
 w = plistlib.loads((watch / "Info.plist").read_bytes())
 if not w.get("WKApplication"): die("not a watch app (WKApplication)")
+if not (watch / "words/THIRD-PARTY-NOTICES.md").is_file(): die("the watch app does not say whose work is in it: watch/drop-in.sh puts words/THIRD-PARTY-NOTICES.md there")
 for k in ("NSNearbyInteractionUsageDescription", "NSBluetoothAlwaysUsageDescription"):
     for name, p in (("watch", w), ("iPhone", info)):
         if not p.get(k): die(f"the {name} app has no {k}")

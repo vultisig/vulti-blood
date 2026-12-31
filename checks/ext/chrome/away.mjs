@@ -27,7 +27,8 @@ async function away(b, server, app) {
   // The app stays away for long: that is said, in words that fit, and the ask goes on.
   await b.newTab(); await b.site.goto(at); await b.site.eval("document.body.innerHTML = '<p>Signed in</p>'");
   p = await get(); reach(false);
-  check(await p.waitFor("/Vulti app closed/.test(txt('account-status'))", 25000), "an app that is gone: it is said, and not that it did not start", await says(p));
+  // The ask that is held goes on over its open connection, twenty seconds at most; five that fail follow.
+  check(await p.waitFor("/Vulti app closed/.test(txt('account-status'))", 35000), "an app that is gone: it is said, and not that it did not start", await says(p));
   reach(true); await person("Share");
   check(await shows(p), "and when it is back the code comes all the same", await says(p));
   await p.close();

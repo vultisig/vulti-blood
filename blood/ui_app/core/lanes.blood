@@ -20,7 +20,8 @@ const BOTH_AFTER: u64 = 3000
 
 /// This side knows more than one way: said once, inside the session, as soon as it stands. A released device passes over it.
 pub fn offer(mut c: app.link.Channel) needs { app.link.Link } fails { app.call.Fault } {
-    if !c.salt.is_empty() || c.session == 0 { return }
+    // Whoever knows ways reads raw frames, and by several ways there are no others.
+    if !c.salt.is_empty() || c.session == 0 || !c.raw { return }
     c.salt = app.link.Link.salt()
     if c.salt.len() != 8 { c.salt = []; return }
     let m = app.link.message("ways")
@@ -31,7 +32,7 @@ pub fn offer(mut c: app.link.Channel) needs { app.link.Link } fails { app.call.F
 
 /// The other side does. From here on both number what they send.
 pub fn heard(mut c: app.link.Channel, m: app.link.In) needs { app.link.Link } fails { app.call.Fault } {
-    if !c.many.is_empty() || m.num("v")? != VERSION { return }
+    if !c.many.is_empty() || !c.raw || m.num("v")? != VERSION { return }
     let theirs = m.bytes("salt")?
     if theirs.len() != 8 { return }
     offer(mut c)?
@@ -120,9 +121,9 @@ pub fn reread(mut c: app.link.Channel) needs { app.device.Disk, app.link.Link } 
             let b = app.blobs.read(s.id) ?? []
             if s.at < b.len() {
                 let o = app.auto.piece_of(s.id, s.at, s.seq, b)
-                o.b.push_byte('}')
-                found = .Some(o.b.view_of().to_vec())
-                o.b.zeroize()
+                let w = app.link.whole(move o)
+                found = .Some(w.view_of().to_vec())
+                w.zeroize()
             }
         }
         c.many[0].link.give(no, move found, app.link.Link.now())
@@ -184,12 +185,15 @@ fn tell(mut c: app.link.Channel, now: u64) needs { app.link.Link } {
 }
 
 fn came(mut c: app.link.Channel, i: u64, frame: [u8], now: u64) -> bool fails { app.call.Fault } {
-    let m = app.link.read(frame)?
-    if m.t() == "error" { return false }
-    if m.t() != "s" { return true }
-    let sealed = m.bytes("c")?
     let (session, name) = (c.many[0].lanes[i].session, c.many[0].lanes[i].name)
-    let plain = app.call.bytes(64 + sealed.len(), |mut out| mac.pairing.vb_mac_secure_session_open(session, sealed, mut out))?
+    let plain: Vec<u8> = []
+    if app.link.is_raw(frame) { plain = app.link.open_raw(session, frame)? } else {
+        let m = app.link.read(frame)?
+        if m.t() == "error" { return false }
+        if m.t() != "s" { return true }
+        let sealed = m.bytes("c")?
+        plain = app.call.bytes(64 + sealed.len(), |mut out| mac.pairing.vb_mac_secure_session_open(session, sealed, mut out))?
+    }
     defer plain.zeroize()
     if plain.len() > 0 && plain[0] == ways.VERSION { return c.many[0].link.receive(name, plain, now) }
     // The first connection's, from before the other side had heard that this one knows ways.
@@ -234,10 +238,8 @@ fn act(mut c: app.link.Channel) needs { app.link.Link } {
 fn carry(mut c: app.link.Channel, way: u32, m: [u8]) -> bool needs { app.link.Link } {
     for l in mut c.many[0].lanes {
         if l.name != way { continue }
-        let f = try { app.link.sealed_frame(l.session, m)? } catch { app.call.Fault { .. } => return false }
-        defer f.b.zeroize()
-        f.b.push_byte('}')
-        if !app.link.Link.send(l.sid, l.host, l.sent, f.b) { return false }
+        let f = try { app.link.raw_frame(l.session, m)? } catch { app.call.Fault { .. } => return false }
+        if !app.link.Link.send(l.sid, l.host, l.sent, f.view_of()) { return false }
         l.sent += 1
         c.sent += 1
         return true

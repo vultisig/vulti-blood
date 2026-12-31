@@ -1,20 +1,41 @@
 // One export at a time. Keep the staging file separate from previews.
 // A selected destination is owned by Files and is never deleted here.
+// Both lie in the clear until they are gone, so nobody reads them while the phone is locked: `.completeFileProtection`, which
+// the Swift app gives its previews (`previewCopy`, AppModel.swift 3134), and iOS by itself would not.
 namespace app.save_stage
 
 fn root(temp: str) -> str { "$temp/vulti-save" }
+fn looks(temp: str) -> str { "$temp/vulti-look" }
 
-pub fn clear(temp: str) -> bool needs { std.sys.Fs, std.os.Libc } {
+/// Darwin's F_SETPROTECTIONCLASS (<sys/fcntl.h>), and class A, NSFileProtectionComplete.
+const SET_CLASS: i32 = 64
+const CLASS_A: i32 = 1
+/// What is made in a folder has its class. A simulator has none, nor has another system: then it stays as it is.
+fn sealed(folder: str) -> bool needs { std.os.Libc } {
+    if !(std.os.target() is .MacOs) { return false }
+    let fd = std.os.open(folder, std.os.O_RDONLY, 0) catch { _ => return false }
+    let ok = try { std.os.Libc.fcntl(fd.borrow().raw_fd(), SET_CLASS, CLASS_A)? == 0 } catch { _ => false }
+    std.os.close_quiet(move fd)
+    ok
+}
+
+fn gone(temp: str, folder: str) -> bool needs { std.sys.Fs, std.os.Libc } {
     if !temp.starts_with("/") || temp == "/" { return false }
-    let folder = root(temp)
     if !app.looks.clear(folder) { return false }
     try { std.os.rmdir(folder)?; true } catch { _ => !(try { std.sys.Fs.exists(folder)? } catch { _ => true }) }
 }
+pub fn clear(temp: str) -> bool needs { std.sys.Fs, std.os.Libc } { gone(temp, root(temp)) }
+/// The preview's copy, and one that a version before left where they lay then.
+pub fn looked(temp: str) -> bool needs { std.sys.Fs, std.os.Libc } { let old = app.looks.clear(temp); gone(temp, looks(temp)) && old }
 
-pub fn stage(temp: str, name: str, bytes: [u8]) -> Option<str> needs { std.sys.Fs, std.os.Libc } {
-    if name.is_empty() || name.contains("\0") || !clear(temp) { return .None }
-    let folder = root(temp)
+fn put(temp: str, folder: str, name: str, bytes: [u8]) -> Option<str> needs { std.sys.Fs, std.os.Libc } {
+    if name.is_empty() || name.contains("\0") || !gone(temp, folder) { return .None }
     try { std.sys.Fs.create_dir_mode(folder, 0o700)? } catch { _ => return .None }
     if !(try { std.sys.Fs.stat(folder)?.mode & 0o777 == 0o700 } catch { _ => false }) { return .None }
+    // Before anything is in it.
+    let _ = sealed(folder)
     app.looks.put(folder, name, bytes)
 }
+pub fn stage(temp: str, name: str, bytes: [u8]) -> Option<str> needs { std.sys.Fs, std.os.Libc } { put(temp, root(temp), name, bytes) }
+/// For Quick Look.
+pub fn look(temp: str, name: str, bytes: [u8]) -> Option<str> needs { std.sys.Fs, std.os.Libc } { put(temp, looks(temp), name, bytes) }

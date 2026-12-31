@@ -249,7 +249,7 @@ def elsewhere():
     for B in (Blood, Released):
         took = []
         for k in range(int(os.environ.get("ROUNDS", 12))):
-            i, j = pairs[k % 12]; a, b = Blood(urls), B([urls[j]]); at = b.address(); a.address(); t = time.time(); c, d = joined(a, b, 1, at.replace(urls[j], urls[i])); t = time.time() - t
+            i, j = pairs[k % 12]; a, b = Blood(urls), B([urls[j]]); at = b.address(); a.address(); a(f"known {a.node} {at}"); t = time.time(); c, d = joined(a, b, 1, at.replace(urls[j], urls[i])); t = time.time() - t
             r = both(lambda: a.write(c, 50_000, 1), lambda: b.read(d, 50_000, 1), lambda: b.write(d, 50_000, 2), lambda: a.read(c, 50_000, 2)) if c and d else ("no",)
             if len(r) != 4 or not (r[1].startswith("right") and r[3].startswith("right")): took.append(99)
             else: took.append(t)
@@ -257,8 +257,32 @@ def elsewhere():
                 a.end(c); b.end(d); t = time.time(); c, d = joined(a, b, 1, at.replace(urls[j], urls[i])); t = time.time() - t; ok(f"{B.__name__}: found there at once the next time", c and d and t < 0.3, t)
             a.close(); b.close()
         ok(f"{B.__name__}: {len(took)} times at another relay than its address says: found each time", max(took) < 2, sorted(took)[-5:]); print(f"    {sorted(took)[len(took) // 2]:.2f} s, at worst {max(took):.2f}", flush=True)
+    a, b = Blood(urls), Blood([urls[2]]); at = b.address(); a.address(); far = at.replace(urls[2], urls[0]); n = []
+    for how in ("", "", "waited", ""):
+        if how: a(f"waited {a.node} {far}")
+        n.append(bool(a.dial(far, 1, 2500)))
+    ok("another person's device: looked for once from the start, then only when somebody waits for it", n == [True, False, True, False], n); c, d = joined(a, b, 0, far); ok("and behind a code always", c and d, (c, d)); a.close(); b.close()
     a = Blood(urls); a.address(); gone = Blood([urls[1]]); at = gone.address(); gone.close(); t = time.time(); c = a.dial(at, 0, 3000); t = time.time() - t; ok("one that is nowhere: no answer, in its time", not c and 2.9 < t < 3.5, (c, t)); a.close()
     for r in rs: r.down()
+
+def stranded():
+    """A link by a relay that is gone for good while others are there ends soon, on both sides, and the next goes by another; with all relays gone it is the network, and the link waits."""
+    rs = [Relay(4220 + i) for i in range(3)]; time.sleep(0.4); urls = [r.url for r in rs]
+    a, b = Blood(urls), Blood(urls); at = b.address(); a.address(); a(f"known {a.node} {at}"); c, d = joined(a, b, 1, at); mine = next(r for r in rs if r.url in at)
+    mine.down(); t = time.time(); r = both(lambda: (a.eof(c), time.time() - t), lambda: (b.eof(d), time.time() - t)); ok("its relay gone for good: both sides know within 9 s", all(x[0] == "broken" and x[1] < 9 for x in r), r)
+    now = b.address(20000, at); ok("and the other has a new home by then", time.time() - t < 10 and now != at, (now, time.time() - t)); c, d = joined(a, b, 1, at); ok("dialled by its old address: found", c and d, (c, d)); mine.up(); time.sleep(0.5)
+    at = b.address(); now = time.time(); c, d = joined(a, b, 1, at); mine = next(r for r in rs if r.url in at); lost = 0
+    for k in range(5):
+        mine.down(); time.sleep(4.5); mine.up(); time.sleep(1.5)
+        w = a.write(c, 1000, 1)
+        if not w: lost += 1; c, d = joined(a, b, 1, b.address()); mine = next(r for r in rs if r.url in b.address())
+    ok("a relay that comes and goes, 5 times in 30 s: at most one link is ended", lost <= 1, lost)
+    a.close(); b.close(); a, b = Blood(urls), Blood(urls); at = b.address(); a.address(); c, d = joined(a, b, 1, at)
+    for x in rs: x.down()
+    time.sleep(10)
+    for x in rs: x.up()
+    t = time.time(); r = both(lambda: a.write(c, 50_000, 1), lambda: b.read(d, 50_000, 1)); ok("all relays gone for 10 s: the link stays", r[1].startswith("right") and time.time() - t < 8, (r, time.time() - t)); a.close(); b.close()
+    for x in rs: x.down()
 
 def changed():
     """The relay was away for so long that the next attempt is seconds off: `changed` tries at once."""
@@ -351,7 +375,7 @@ def crowd():
         p.stdin.write("\n"); p.stdin.flush(); print("   ", p.stdout.readline().strip(), "at the end", flush=True); p.wait(); own.close(); other.close(); b.close()
     r.down()
 
-parts = dict(plain=plain, tls=tls, judged=judged, far=far, ends=ends, nobody=nobody, relay_lost=relay_lost, home=home, also=also, states=states, elsewhere=elsewhere, changed=changed, many=many, strangers=strangers, together=together, given_up=given_up, crowd=crowd)
+parts = dict(plain=plain, tls=tls, judged=judged, far=far, ends=ends, nobody=nobody, relay_lost=relay_lost, home=home, also=also, states=states, elsewhere=elsewhere, stranded=stranded, changed=changed, many=many, strangers=strangers, together=together, given_up=given_up, crowd=crowd)
 for p in sys.argv[4:] or parts:
     print(f"-- {p}", flush=True)
     try: parts[p]()

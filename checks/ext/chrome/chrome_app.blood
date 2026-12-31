@@ -198,6 +198,13 @@ fn two(m: key_shares.sjson.Val, d: std.sync.Shared<std.sync.Mutex<app.doors.Tabl
             let what = text(doc.root(), "do")
             if what == "vault" || what == "two" { next = .Some(l); continue }
             if what == "unlock" {
+                // A code that was just shared stays on the page for a moment, and a person waits for its Done.
+                for _ in 0..1000 {
+                    if t.a.w.s.items.asked.code.is_none() || t.a.w.press("Done") == "" { break }
+                    t.a.now = app.device.Now.seconds()
+                    t.rounds(1)
+                    std.sys.Clock.sleep(std.time.Duration { ns: 3000000 })
+                }
                 // What waited of the ask is the lock's to end; the two then meet at one's code.
                 t.a.w.send(.Items { msg: .CloseCode })
                 app.adding_tests.lock(mut t.a, t.wire)
@@ -213,9 +220,9 @@ fn two(m: key_shares.sjson.Val, d: std.sync.Shared<std.sync.Mutex<app.doors.Tabl
         }
         // The code that was shared is shown there too, until Done, which is dead for a moment first.
         if !member && t.a.w.s.items.asked.code.is_some() { let _ = t.a.w.press("Done") }
-        // The person answers once the question is on their screen.
+        // The person answers once the question is on their screen: not while the page still shows the code they shared before.
         if !answer.is_empty() {
-            let there = t.a.seen().contains(if member { "asks for the 2FA code" } else { " · 2FA" })
+            let there = t.a.seen().contains(if member { "asks for the 2FA code" } else { " · 2FA" }) && (member || t.a.w.s.items.asked.code.is_none())
             if there {
                 if answer == "Share" { say(match t.a.w.press("Share") { "" => "done", why => why }) }
                 else { t.a.w.send(.Items { msg: if member { app.items.Msg.CloseMember } else { app.items.Msg.CloseCode } }); say("done") }

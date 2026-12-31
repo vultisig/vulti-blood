@@ -39,6 +39,8 @@ pub struct Flow {
     /// When a frame last came and went, and how many had: the link's `ping` and its end.
     heard: Mark = Mark {}
     spoke: Mark = Mark {}
+    /// A link of an unlock, as it began: until something has come by it, it is not known that the other side has one (`keep_link`).
+    first: Option<Mark> = .None
     /// How the link goes, as the other device was told last.
     told_way: str = ""
     /// A link of automatic sync, this side its host: the first summary says this device's address and those it knows.
@@ -205,7 +207,7 @@ fn App.hello(mut s: App, m: app.link.In) needs { app.device.Keys, app.link.Link,
     }
     let o = app.link.message("finish")
     o.bytes("finish", finish)
-    o.num("sketch", 1)
+    o.reads()
     s.flow.ch.heard(m)
     let sent: Result<(), app.call.Fault> = try s.flow.ch.send_open(move o)
     s.flow.ch.session = session
@@ -233,7 +235,7 @@ fn App.dial(mut s: App, qr: str, o: Offer) needs { app.device.Keys, app.link.Lin
     let m = app.link.message("hello")
     m.text("sid", s.flow.ch.sid)
     m.bytes("response", response)
-    m.num("sketch", 1)
+    m.reads()
     s.flow.ch.send_open(move m)?
     s.flow.turn = .Finish
 }
@@ -448,6 +450,9 @@ pub fn App.device_name(s: App, v: app.stored.Stored, id: u8) -> str {
 /// Link.swift:16-18: seconds without sending until a `ping`, and without hearing until the link is lost.
 pub const PING_AFTER: u64 = 20
 pub const LOST_AFTER: u64 = 50
+/// Each side says what it has as its link begins, the released apps too. Who has heard nothing by then is alone with it: the other never got so far, or its
+/// link broke as it began. A phone may take some seconds to open a large vault first.
+pub const FIRST_WORD: u64 = 15
 
 /// The open link's time: says that this device is still there, and notices when the other is not.
 fn App.keep_link(mut s: App) needs { app.link.Link } {
@@ -455,6 +460,10 @@ fn App.keep_link(mut s: App) needs { app.link.Link } {
     if s.flow.heard.at == 0 || s.flow.heard.count != s.flow.ch.got { s.flow.heard = Mark { at: s.now, count: s.flow.ch.got } }
     if s.flow.spoke.at == 0 || s.flow.spoke.count != s.flow.ch.sent { s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } }
     if s.now >= s.flow.heard.at + LOST_AFTER { s.flow.end(); s.version_up(); return }
+    if s.flow.first is .Some(f) {
+        if s.flow.ch.got != f.count { s.flow.first = .None }
+        else if s.now >= f.at + FIRST_WORD { s.hang_up("could not go on"); s.version_up(); return }
+    }
     if s.now >= s.flow.spoke.at + PING_AFTER || s.flow.ch.turned(s.flow.told_way) {
         try { s.flow.ch.ping(mut s.flow.told_way)?; s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } } catch { _ => { s.flow.end(); s.version_up() } }
     }
@@ -464,8 +473,9 @@ fn App.keep_link(mut s: App) needs { app.link.Link } {
 fn App.attach(mut s: App, move ch: app.link.Channel, peer: u8, pin: [u8]) needs { app.device.Disk, app.link.Link, key_shares.Vc } {
     let was = std.mem.replace(mut s.flow, Flow { stored: app.stored.Stored.empty(), turn: .Linked, ch: move ch, peer, pin: pin.to_vec() })
     s.flow.told = s.log_version()
+    s.flow.ch.queues = true
     s.flow.says_where = s.flow.ch.host
-    try { app.lanes.offer(mut s.flow.ch)?; for m in s.waiting_own(s.flow.peer) { s.flow.ch.send_whole(m)? }; s.send_summary()? } catch { app.call.Fault { .. } => s.flow.end() }
+    try { app.lanes.offer(mut s.flow.ch)?; for m in s.waiting_own(s.flow.peer) { s.flow.ch.send_whole(m)? }; s.send_summary()? } catch { app.call.Fault { .. } => s.hang_up("could not go on") }
     if was.on() { let new = std.mem.replace(mut s.flow, move was); if new.on() { s.sharing.links.push(move new) } }
     s.version_up()
 }
@@ -516,19 +526,26 @@ fn App.each_link(mut s: App, f: |mut App| -> ()) {
 
 /// Takes what has come from the other devices.
 pub fn App.poll(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+    let partly = false
     s.poll_flow()
-    s.each_link() { mut s => s.poll_flow() }
+    if s.flow.fetch.on() { partly = true }
+    s.each_link() { mut s => { s.poll_flow(); if s.flow.fetch.on() { partly = true } } }
+    // The vault is made anew from the log, and written, once for a run of parts and not after each: at ten thousand logins that is a second, in which nothing is heard.
+    // A long one shows what it has every few seconds.
+    if !s.open.there() { s.came = .None }
+    if s.came.is_some() && (!partly || s.now >= s.came_shown + SHOWN_EVERY) { let who = std.mem.replace(mut s.came, .None); s.came_shown = s.now; app.sharing.again(mut s, who) }
     s.pass_scans()
     s.pass_codes()
     s.pass_own()
 }
 
 fn App.poll_flow(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+    if s.flow.ch.holds() && s.flow.turn == .Linked && !s.is_own_device() { s.flow.ch.drop() }
     while s.flow.on() {
         let went: Result<bool, app.call.Fault> = try s.step()
         match went {
             // A first sync comes in parts of half a megabyte: the window is drawn between them.
-            .Ok(true) => if s.flow.fetch.on() { s.keep_link(); return },
+            .Ok(true) => if s.flow.fetch.on() { s.more = true; s.keep_link(); return },
             .Ok(false) => { s.keep_link(); return }
             .Err(e) => {
                 let apart = e.tag == STALE || e.why == "Other device: $OUT_OF_STEP"
@@ -758,6 +775,8 @@ fn App.linked_again(mut s: App, u: u64) needs { std.tasks.Tasks, app.device.Disk
     // A link that it had is over: this one is newer (`attachLink`).
     s.each_link() { mut s => if s.flow.turn == .Linked && s.flow.peer == peer { s.hang_up("bye") } }
     s.flow.turn = .Linked
+    s.flow.first = .Some(Mark { at: s.now, count: s.flow.ch.got })
+    s.flow.ch.queues = true
     s.flow.told = s.log_version()
     s.rest()
     s.send_summary()?
@@ -787,6 +806,8 @@ fn App.opened_by_other(mut s: App, u: u64) needs { std.tasks.Tasks, app.device.D
 fn App.link_up(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if std.mem.replace(mut s.flow.refreshed, false) { let _ = app.shares.note(mut s.open, [app.shares.Done { kind: "device_refreshed", name: s.device_name(s.open.stored, s.flow.peer) }], s.now) }
     s.flow.turn = .Linked
+    s.flow.first = .Some(Mark { at: s.now, count: s.flow.ch.got })
+    s.flow.ch.queues = true
     // Each side's summary brings it all the other has.
     s.flow.told = s.log_version()
     s.send_summary()?
@@ -889,7 +910,7 @@ fn App.answer_sketch(mut s: App, theirs: [u8]) needs { app.link.Link } fails { a
     for p in parts { n += app.fetching.changes(p)? }
     for i in 0..parts.len() {
         let d = app.link.message("delta")
-        d.bytes("delta", parts[i])
+        d.log("delta", parts[i])
         if i == 0 { d.num("n", n) }
         s.flow.ch.send(move d)?
     }
@@ -938,7 +959,7 @@ pub fn App.tell(mut s: App) needs { app.link.Link } {
 fn App.tell_flow(mut s: App) needs { app.link.Link } {
     if s.flow.turn != .Linked || !s.open.there() || s.log_version() == s.flow.told { return }
     s.flow.told = s.log_version()
-    try { s.push_change()? } catch { _ => s.flow.end() }
+    try { s.push_change()? } catch { _ => s.hang_up("could not go on") }
 }
 
 /// What the other side lacks goes to it at once, and it need not ask (`LinkSession.changed`, Link.swift): asking and being asked are two more ways over the
@@ -987,18 +1008,18 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         if m.yes("files_v1") && s.is_own_device() { s.flow.files.enabled = true; s.file_turn()? }
         if m.has("tc") || m.has("tcs") { app.addresses.heard(mut s, s.flow.peer, m)? }
         if t == "sketch" { s.answer_sketch(m.bytes("sketch")?)?; return }
-        let theirs = m.bytes("summary")?
+        let theirs = m.log("summary")?
         // One that counts goes on: what this says is what comes in any case.
         if !s.flow.fetch.on() { s.flow.fetch = app.fetching.begin(s.open.stored.log, theirs)?; if s.flow.fetch.on() { s.version_up() } }
         for p in parts_for(s.open.stored.log, theirs)? {
             let d = app.link.message("delta")
-            d.bytes("delta", p)
+            d.log("delta", p)
             s.flow.ch.send(move d)?
         }
         s.flow.has = .Some(summary_of(s.open.stored.log)?)
     }
     else if t == "delta" {
-        let d = m.bytes("delta")?
+        let d = m.log("delta")?
         s.flow.sync_until = s.now + 30
         let all_told = s.flow.told == s.log_version()
         // A long log's many parts are not read once more for each: it is asked again after them.
@@ -1013,7 +1034,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         // What came is the other side's own: it is not told of it, unless a change here waits to be told.
         if all_told { s.flow.told = s.log_version() }
         // Settings shows it as this device's last sync.
-        app.sharing.again(mut s, .Some((s.open.stored.device, app.link.Link.name())))
+        s.came = .Some((s.open.stored.device, app.link.Link.name()))
     }
     else if t == "bye" { s.flow.end() }
     else if s.is_own_device() { let _ = app.system.heard_help(mut s, m) || app.system.heard_cosigners(mut s, m) || heard_code(mut s, m, s.flow.peer) || app.system.heard_ssh(mut s, m) || app.system.heard_bot_done(mut s, m) }
@@ -1030,13 +1051,20 @@ pub fn App.shown_code(s: App) -> str {
 // those logs (after pairing, for example). Advertise only this vault's files
 // and only on an authenticated link to a current roster device.
 const FILE_BLOCK: u64 = 16384
+/// Seconds between two looks of the list at a first sync that goes on.
+const SHOWN_EVERY: u64 = 4
 const FILE_WINDOW: u64 = 16
+/// So many blocks are asked for ahead of what has come, 4 MB: the wire is never idle for a whole way there and back until a hundred milliseconds at 40 MB/s. The other
+/// side answers in the order it was asked, as it always did, so what comes still has no gap; and asked for more than there is, it says `blob_none` behind the last block.
+const FILE_AHEAD: u64 = 16 * FILE_WINDOW
 const FILE_LIMIT: u64 = (1 << 24) + 4096
 
 struct LinkedFiles {
     enabled: bool = false
     listed: bool = false
     checked: u64 = 0
+    /// The version of the vault that was looked at then: a file that was added or that came is told of at once.
+    of: u64 = 0
     local: Vec<str> = []
     remote: Vec<str> = []
     outgoing: str = ""
@@ -1046,6 +1074,9 @@ struct LinkedFiles {
     incoming_size: u64 = 0
     wanted: str = ""
     seq: u64 = 0
+    /// The next block to be asked for, and the last that there can be, by what the vault says of the file.
+    asked: u64 = 0
+    most: u64 = 0
     partial: Vec<u8> = []
     progress: u64 = 0
     retry: u64 = 0
@@ -1055,15 +1086,24 @@ fn LinkedFiles.reset(mut f: LinkedFiles, retry: u64) {
     f.incoming_size = 0
     f.wanted = ""
     f.seq = 0
+    f.asked = 0
     f.partial = []
     f.retry = retry
 }
 
 fn App.file_request(mut s: App) needs { app.link.Link } fails { app.call.Fault } {
-    let m = app.link.message("blob_want")
-    m.text("id", s.flow.files.wanted)
-    m.num("seq", s.flow.files.seq)
-    s.flow.ch.send(move m)?
+    if s.flow.files.asked == 0 {
+        s.flow.files.most = 0
+        for e in s.open.contents.entries { if e.file is .Some(f) { if f.blob == s.flow.files.wanted { s.flow.files.most = std.num.min(f.size, FILE_LIMIT) / FILE_BLOCK + 1 } } }
+    }
+    // The first window in any case; the rest as far as the file can go.
+    while s.flow.files.asked <= s.flow.files.seq || (s.flow.files.asked < s.flow.files.seq + FILE_AHEAD && s.flow.files.asked <= s.flow.files.most) {
+        let m = app.link.message("blob_want")
+        m.text("id", s.flow.files.wanted)
+        m.num("seq", s.flow.files.asked)
+        s.flow.ch.send(move m)?
+        s.flow.files.asked += FILE_WINDOW
+    }
     s.flow.files.progress = s.now
 }
 
@@ -1074,7 +1114,7 @@ fn App.file_turn(mut s: App) needs { app.device.Disk, app.link.Link } fails { ap
     if !s.flow.files.wanted.is_empty() && s.now >= s.flow.files.progress + 30 {
         s.flow.files.reset(s.now + 2)
     }
-    if !s.flow.files.listed || s.now >= s.flow.files.checked + 5 {
+    if !s.flow.files.listed || s.flow.files.of != s.open.version || s.now >= s.flow.files.checked + 5 {
         let here = app.device.Disk.names("blobs")
         let have: Vec<str> = []
         for id in s.open.contents.blobs {
@@ -1088,6 +1128,7 @@ fn App.file_turn(mut s: App) needs { app.device.Disk, app.link.Link } fails { ap
         }
         s.flow.files.listed = true
         s.flow.files.checked = s.now
+        s.flow.files.of = s.open.version
     }
     if !s.flow.files.wanted.is_empty() || s.now < s.flow.files.retry { return }
     for id in s.open.contents.blobs {
@@ -1104,7 +1145,9 @@ fn App.file_turn(mut s: App) needs { app.device.Disk, app.link.Link } fails { ap
 // Small frames fit the relay too. Wait for the receiver before sending more.
 fn App.file_window(mut s: App, id: str, seq: u64) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     if !app.blobs.is_id(id) || seq > FILE_LIMIT / FILE_BLOCK || seq % FILE_WINDOW != 0 { return }
-    let b = if s.open.contents.blobs.contains(id) { app.blobs.read(id) ?? [] } else { [] }
+    let held = std.mem.replace(mut s.flow.ch.file, .None)
+    let b: Vec<u8> = []
+    if s.open.contents.blobs.contains(id) { if held is .Some(h) && h.0 == id { b = std.mem.replace(mut h.1, []) } else { b = app.blobs.read(id) ?? [] } }
     let at = seq * FILE_BLOCK
     if at >= b.len() || b.len() > FILE_LIMIT {
         let m = app.link.message("blob_none")
@@ -1119,7 +1162,7 @@ fn App.file_window(mut s: App, id: str, seq: u64) needs { app.device.Disk, app.l
         m.text("id", id)
         m.num("seq", seq + i)
         if to == b.len() { m.yes("last") }
-        m.bytes("data", b[at..to])
+        m.big("data", b[at..to])
         s.flow.ch.send(move m)?
         if i == 0 {
             s.flow.files.outgoing = id.clone()
@@ -1129,9 +1172,10 @@ fn App.file_window(mut s: App, id: str, seq: u64) needs { app.device.Disk, app.l
             s.flow.files.sent_bytes = at
             s.version_up()
         }
-        if to == b.len() { break }
+        if to == b.len() { return }
         at = to
     }
+    s.flow.ch.file = .Some((id.clone(), move b))
 }
 
 // With a released device ("Blobs over the link", docs/APP-PROTOCOL.md): it sends no `files_v1` and no `blob_have`,
@@ -1146,8 +1190,12 @@ fn App.files_as_released(mut s: App) needs { app.device.Disk, app.link.Link } fa
         s.flow.old_files.came.want(mut s.flow.ch, app.auto.missing(s))?
     }
     if !s.flow.old_files.going.is_empty() {
-        let id = s.flow.old_files.going[0].0.clone()
-        let _ = app.auto.send_piece(mut s.flow.ch, mut s.flow.old_files.going, own && s.open.contents.blobs.contains(id))?
+        for _ in 0..16 {
+            if s.flow.old_files.going.is_empty() || !s.flow.ch.hungry() { break }
+            let id = s.flow.old_files.going[0].0.clone()
+            let _ = app.auto.send_piece(mut s.flow.ch, mut s.flow.old_files.going, own && s.open.contents.blobs.contains(id))?
+        }
+        if !s.flow.old_files.going.is_empty() && s.flow.ch.hungry() { s.more = true }
         s.flow.sync_until = s.now + 30
     }
 }
