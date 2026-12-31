@@ -31,7 +31,7 @@ Status at 31 December 06:40 UTC: every platform is there but Linux, which is awa
 | Browser extensions | not downloadable: built by the commands in "Extensions" below, on any machine with git and python3 | on the release session's Linux: chrome = edge `45a93118f4877a3a0aa3b1508ab843437511a795e4a27a96041c7e4003b33e8a`, firefox `3b2b162ea3e26ae2c5fb6dd07bb05067b026e56d77d75c3ac7b624d022a761f0`, try `4902a05c60d2a68c2bad6559d6eff987aef68b740d8c1a08c4fabf40b2942b04` (a Mac's zlib may pack to other bytes; the files inside are the same) | 071fb4fd0 | built, check 0 of 52. With an app of this tree in Chromium on Linux, by script: 174 of 174. On a Mac: nothing run yet |
 | Mac | built by the Mac agent: `sh scripts/test-now/mac.sh`, "Mac" below; it ends with the path of the .app and of a `-local.dmg` and their SHA-256 | printed by the script | `vulti-wip/mac-extensions-now` 2cad3ccb until it is on main; then the landing commit | **the script has never run on a Mac**; it installs nothing by itself. `org.vulti.blood` 26.46 (4422): it touches the installed app's vault and keys |
 | iPhone | built by the iOS agent: `sh scripts/test-now/iphone.sh DEVICE`, "iPhone" below; it ends with the path of `VultiBlood.app`, its SHA-256 and the two lines that install and start it | printed by the script | the same checkout as the Mac's | **the script has never run on a Mac**; it installs nothing by itself. `org.vulti.blood` 26.46 (4422): it goes OVER the installed app, its vault and its keys; there is no trial build for a phone |
-| Apple Watch | built by the iOS agent: steps W0 to W6 in "Apple Watch" below | | 071fb4fd0, with a compiler of its own for the watch (vulti/targets-watch 58cbbf01 and one line changed) | **none of it has run on a Mac**: the first run may stop at W3, W4 or W5. Useful only with the iPhone app of this tree under `org.vulti.blood`, which may not be installed yet (the top of the per-platform part): W0 to W5 can run, W6 puts only the watch app on the watch |
+| Apple Watch | built by the iOS agent: steps W0 to W6 in "Apple Watch" below | | 071fb4fd0, with a compiler of its own for the watch (vulti/targets-watch 58cbbf01 and one line changed) | **none of it has run on a Mac**: the first run may stop at W3, W4 or W5. Useful only with the iPhone app of this tree under `org.vulti.blood` ("iPhone" below, built with the watch app inside) |
 
 ## Per platform: install, try, known not to work
 
@@ -39,14 +39,10 @@ Status at 31 December 06:40 UTC: every platform is there but Linux, which is awa
 Windows session): taking another person's share by scanning its code ends in "Connection lost" at once. The mend
 is in the train from b0f3a4311 on, so what the Mac agents build has it; the Windows, Android and Wear packages named below are of the tree before and do not. The line goes when they are rebuilt.
 
-**DO NOT INSTALL OVER, AND DO NOT REMOVE, THE INSTALLED `org.vulti.blood`** on the Mac, the iPhone, the Apple Watch
-or the Pixel (the coordinating session, 31 December 06:03 UTC; Mac queue 144 and iOS queue 42 say the same). It waits
-for the owner's word that the vaults in the installed 26.45 (4420) are test vaults; the owner has been asked.
-**Until then: build everything; install only the builds that go BESIDE it** (`org.vulti.blood.try`, "Vulti Blood
-Try"; "Vulti Blood Screens"). Where a part below says a build goes over the installed app, build it, write down its
-SHA-256, and stop before the install lines.
-
-When the owner has said so, and not before, these four hold for replacing it (decision 82's conditions):
+**The installed `org.vulti.blood` (26.45, build 4420) may be installed over or removed** on the Mac, the iPhone, the
+Apple Watch and the Pixel: the owner, asked whether its vaults are test vaults that may be replaced or lost, said
+"yes they are trial vaults" (decision 89; Mac queue 145, iOS queue 43). **The released app, `org.vulti.app`, is never
+touched.** Four conditions hold for every such install (decision 82's):
 1. test vaults only;
 2. the version is above the one replaced: 26.46, build 4422 or above;
 3. BEFORE removing or replacing, the agent writes into its RESULTS what was installed: version, build, what data it
@@ -90,8 +86,8 @@ screenshots.
 
 **Which touches what.** The try file touches nothing that is installed (it goes over an earlier "Vulti Blood Try" and
 keeps that one's test vault). `org.vulti.blood` signed with another key is refused as an update: the app on the Pixel
-must be removed first, and **its vaults and keys are gone for good**: NOT NOW, see the top of this part. Install the
-`.try` file.
+must be removed first, and **its vaults and keys are gone for good**: allowed (decision 89), under the four conditions
+above.
 Neither touches the released `org.vulti.app`.
 
 Before removing, into RESULTS (condition 3), and if any vault it shows is not a test vault: stop.
@@ -157,8 +153,7 @@ storage.
 
 `org.vulti.blood`, "Vulti Blood" 26.46 (4422), Android 13 / Wear OS 4 or later, signed with a throwaway test key. It
 installs beside the released Vulti (`org.vulti.app`) and touches nothing of it. Only an older `org.vulti.blood` signed
-with another key would have to be removed first: **if there is one on the watch, do not remove it; say so and wait**
-(the top of this part).
+with another key must be removed first (allowed, decision 89; write down what it was).
 
 Install:
 1. `adb connect WATCH_IP:PORT` (on the watch: Developer options, Wireless debugging; `adb pair` first).
@@ -252,8 +247,8 @@ registers nothing. A macOS development profile for `org.vulti.blood` puts Safari
 (which profile is not there): copy both into the RESULTS. Profiles by hand: `PROFILE=<file> AUTOFILL_PROFILE=<file>`.
 If an extension cannot be built the app is made without it and the log's path is said: send that log.
 
-**It opens the installed app's vault and keys: not to be installed until the owner's word is there** (the top of the
-per-platform part). The install lines that the script prints also make macOS forget the two
+**It opens the installed app's vault and keys**: allowed (decision 89), under the four conditions at the top of the
+per-platform part. The install lines that the script prints also make macOS forget the two
 other copies of the app, or it may start an old copy's extension.
 
 Then, a person:
@@ -302,8 +297,7 @@ It installs nothing. It writes what is installed now into `installed.txt` FIRST 
 of files: copy it into the RESULTS, condition 3 above), and ends with the path of the .app and of a `-local.dmg`,
 their SHA-256, and the lines that put the app in place: the old one is moved aside, not deleted.
 
-Name and id: "Vulti Blood", `org.vulti.blood`, 26.46 (4422). **Build it; do not run the lines that put it in place
-until the owner's word is there** (the top of this part). It TOUCHES the installed app's vault and keys (the same
+Name and id: "Vulti Blood", `org.vulti.blood`, 26.46 (4422). It TOUCHES the installed app's vault and keys (the same
 folder, key service and groups). **If its last lines say "profile NONE", it does not find them, starts as new and has
 no AutoFill: do not install that one over a vault anybody wants back.** A build beside the installed app, touching
 nothing: there is no script for it.
@@ -340,8 +334,8 @@ It writes `installed.txt` first (condition 3 above), builds and signs with Xcode
 (`-allowProvisioningUpdates`), installs nothing, and ends with the path of `VultiBlood.app`, its SHA-256, what is
 inside (AutoFill, Share, the watch app) and the two `devicectl` lines that install and start it.
 
-It is `org.vulti.blood` 26.46 (4422) and goes OVER the installed app, its vault and its keys: **build it, do not run
-the two install lines it prints until the owner's word is there** (the top of this part). There is no trial build
+It is `org.vulti.blood` 26.46 (4422) and goes OVER the installed app, its vault and its keys: allowed (decision 89),
+under the four conditions at the top of this part. There is no trial build
 for a phone: `org.vulti.blood.screens` has no profile and the scripts refuse it.
 
 Check first:
@@ -407,8 +401,8 @@ lipo -info $T/target/watch/device/libvulti_blood.a        # arm64_32
 
 # W5. Build and sign for development: org.vulti.blood.watch, companion org.vulti.blood
 # WARNING: build ONLY the scheme VultiWatch. The same project has the scheme VultiPhone, which makes an iPhone app under
-# org.vulti.blood too (with the Rust core): built and run from there it would REPLACE THE INSTALLED APP. And while the owner's
-# word is out, no build made with VULTI_WATCH goes onto the phone either.
+# org.vulti.blood too (with the Rust core): built and run from there it would REPLACE THE INSTALLED APP. The phone's app comes from "iPhone" above
+# (scripts/test-now/iphone.sh with VULTI_WATCH set), never from this project's VultiPhone.
 . $T/release/version
 (cd $V/apple && xcodebuild -project Vulti.xcodeproj -scheme VultiWatch -configuration Release -destination "platform=watchOS,id=$WATCH" -derivedDataPath $W/dd \
    ARCHS=arm64_32 ONLY_ACTIVE_ARCH=NO DEVELOPMENT_TEAM=243DQ8379V MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=$BUILD \
@@ -428,7 +422,7 @@ If the iPhone app is built after W4, give its `ios/lab/project.sh` these, and th
 export VULTI_WATCH=$V VB_WATCH_ARCHS=arm64_32 VB_WATCH_FLOOR=10.4
 ```
 
-(While the iPhone's app may not be replaced, W6 can show checks 1 and 10 alone: the watch app starts, says "Add on
+(Before the iPhone's app of this tree is on the phone, W6 can show checks 1 and 10 alone: the watch app starts, says "Add on
 your iPhone", and stays up. That is the first run of the core on a real watch. W6 installs, replaces and starts
 nothing on the phone and touches nothing of `org.vulti.blood`: its two commands name the watch and the one app
 `org.vulti.blood.watch`. Xcode reaches the watch through the phone, so the phone must be connected, trusted and in
@@ -453,7 +447,7 @@ Check first:
 Known not to work, or not known:
 
 - Without the iPhone app of this tree, under `org.vulti.blood`, the watch app shows its first screen and nothing more. The iPhone app now on the owner's phone has no watch part;
-  replacing it waits for the owner's word (the top of this part).
+  it may be replaced (decision 89), by the build of "iPhone" above with the watch app inside.
 - W3's one-line change is needed: the compiler hands `arm64` to Apple's linker for this target too. Found by reading; the targets session has it.
 - The Blood core has never been linked by Apple's linker for `arm64_32`, nor run on a watch. If W2 says that `timespec` is not two 32-bit words, stop: clocks and waits would be wrong.
 - A processor fault in the core ends the app with no message of ours.
