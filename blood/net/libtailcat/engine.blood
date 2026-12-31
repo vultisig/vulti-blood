@@ -60,6 +60,9 @@ const JUDGE_MS: u64 = 8_000
 /// Until a relay's TCP connection stands. After it the node counts (10 s to be let in).
 const DIAL_MS: u64 = 5_000
 const PIECE: u64 = 65_536
+/// Of that in one record of TLS: the relay reads none of it before all is there, and a connection that begins, or was idle, carries some 14 KB in one time there
+/// and back. Go's client writes as much at a time.
+const RECORD: u64 = 4096
 
 /// A thread of its own for what is boxed in `h` (api.blood's Handle).
 pub shareable service Thread {
@@ -1190,7 +1193,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
             return up
         }
         while ready && tx.len() > 0 && l.wire.len() < PIECE {
-            let k = std.num.min(tx.len(), PIECE)
+            let k = std.num.min(tx.len(), RECORD)
             l.cover.send(tx.view_of()[..k], mut l.wire) catch { _ => fail Lost {} }
             tx.consume(k)
         }

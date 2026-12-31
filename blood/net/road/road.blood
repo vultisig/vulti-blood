@@ -499,6 +499,9 @@ pub fn Road.by(r: Road, sid: str) -> str { r.all.with_mutex({ mut s => { for x i
 /// What of this side's the other one has got by that session's connection, in bytes since it began; none where nobody can say.
 pub fn Road.acked(r: Road, sid: str) -> Option<u64> { r.all.with_mutex({ mut s => { let n: Option<u64> = .None; for x in s.sessions { if x.sid == sid { n = x.acked } }; n } }) }
 
+/// The other end of that session is one of ours, by what it said inside it: its connection may take more at a time.
+pub fn Road.ours(r: Road, sid: str) needs { std.sys.Clock } { r.all.with_mutex({ mut s => { for x in s.sessions { if x.sid == sid { for h in s.held { if h.id == x.id { h.pipe.ours(s.net) } } } } } }) }
+
 /// The clock that `ring_at` goes by, ms.
 pub fn Road.now(_r: Road) -> u64 needs { std.sys.Clock } { ms() }
 /// The bell rings then, if not before: the caller has something to do that no word from outside will tell it. Only the last one counts.

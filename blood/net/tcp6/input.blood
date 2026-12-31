@@ -338,7 +338,7 @@ priv fn data(mut c: Conn, l: Limits, s: Segment, bytes: [u8], fin: bool, now: u6
 /// Counts what comes in a round trip. A sender that starts doubles that each time, and hears of a wider window only a round trip later: so four times as much
 /// has to be open by then.
 priv fn flowed(mut c: Conn, l: Limits, now: u64) {
-    if l.widest <= c.wide_in { return }
+    if opens(c, l) <= c.wide_in { return }
     c.flow = c.flow + past(c.rnxt, c.counted)
     c.counted = c.rnxt
     if now < c.flow_at + std.num.max(c.srtt / 1000, 1) { return }

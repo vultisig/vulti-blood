@@ -57,6 +57,7 @@ fn Many.add(mut x: Many, move l: Lane) -> bool needs { app.link.Link } {
     n.name = x.named
     n.by = app.link.Link.by(n.sid)
     if !x.link.join(n.name, kind_of(app.link.Link.way(n.sid)), x.id, x.peer, app.link.Link.now()) { app.call.end(n.session); return false }
+    app.link.Link.ours(n.sid)
     x.lanes.push(move n)
     true
 }

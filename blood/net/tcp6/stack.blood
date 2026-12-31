@@ -35,6 +35,9 @@ pub struct Options {
     send_buffer: u64 = 1_048_576,
     /// Either grows to this while a connection uses it whole, 0 for never: on a long way one window a round trip is all that goes. Go's go to 8 and 6 MiB.
     widest: u64 = 0,
+    /// Of that, what a peer is offered as room for what it sends, until `Stack.ours`; 0: all of `widest`. A sender that does not hold back by itself fills whatever it is offered:
+    /// Go's put 6 MB into 8 at once, more than the way between held, and lost 1,400 packets of them. Its own receiver offers 4.
+    offers: u64 = 0,
     /// The most that all connections may be promised together, 0 for no such bound. Near it a new one gets `NARROW` each way, and none grows.
     together: u64 = 0,
     /// Connections waiting for `accept` on one port, answered or not.
@@ -104,7 +107,7 @@ pub fn Stack.new(address: [u8; 16], o: Options) -> Stack needs { std.sys.Random 
     let widest = if o.widest == 0 { 0u64 } else { size(o.widest) }
     while (65535u64 << scale.to_u64()) < std.num.max(receive, widest) { scale = scale + 1 }
     Stack {
-        l: Limits { me: address, receive, widest, scale, time_wait: o.time_wait_ms, give_up: o.give_up_ms },
+        l: Limits { me: address, receive, widest, offers: if o.offers == 0 { widest } else { std.num.min(size(o.offers), widest) }, scale, time_wait: o.time_wait_ms, give_up: o.give_up_ms },
         send_buffer: size(o.send_buffer), together: o.together, promised: 0, backlog: o.backlog, most: o.connections, key, dialled: 0,
         conns: [], nos: [], live: [], dues: [], free: [], pairs, listeners: [], ready: [],
     }
@@ -154,9 +157,9 @@ priv fn left(s: Stack) -> u64 {
 }
 
 /// Twice as much, or what is asked for, as far as it may.
-priv fn wider(mut s: Stack, now_: u64, asked: u64) -> u64 {
+priv fn wider(mut s: Stack, now_: u64, asked: u64, most: u64) -> u64 {
     let to = now_
-    while to < asked && to < s.l.widest { to = to * 2 }
+    while to < asked && to < most { to = to * 2 }
     if to == now_ || to - now_ > left(s) { return now_ }
     s.promised = s.promised + to - now_
     to
@@ -359,7 +362,7 @@ pub fn Stack.write(mut s: Stack, id: Id, data: [u8]) -> u64 {
     if data.len() > s.writable(id) && find(s, id) is .Some(i) {
         // More than half of what is kept could be under way at once: it is this that holds the sender back, and not the network.
         let c = s.conns[i].wide_out
-        if s.conns[i].phase is .Synced && std.num.min(s.conns[i].cwnd, s.conns[i].window) * 2 > c { s.conns[i].wide_out = wider(mut s, c, c * 2) }
+        if s.conns[i].phase is .Synced && std.num.min(s.conns[i].cwnd, s.conns[i].window) * 2 > c { s.conns[i].wide_out = wider(mut s, c, c * 2, s.l.widest) }
     }
     let n = std.num.min(s.writable(id), data.len())
     if n == 0 { return 0 }
@@ -372,6 +375,9 @@ pub fn Stack.write(mut s: Stack, id: Id, data: [u8]) -> u64 {
     s.dues[i] = 0
     n
 }
+
+/// The other side is known to be one of ours, whose sender widens what is under way only as it is used: it may be offered all there is.
+pub fn Stack.ours(mut s: Stack, id: Id) { if find(s, id) is .Some(i) { s.conns[i].ours = true } }
 
 /// Appends at most `max` bytes to `into`. How many; with 0, `state` says whether more can come.
 pub fn Stack.read(mut s: Stack, id: Id, mut into: std.bytes.Bytes, max: u64) -> u64 {
@@ -460,7 +466,7 @@ pub fn Stack.receive(mut s: Stack, packet: [u8], now_ms: u64) {
             } else {
                 input(mut s.conns[i], s.l, g, packet, now_ms, mut s.ready)
                 let more = std.mem.replace(mut s.conns[i].wants, 0)
-                if more > 0 { let c = s.conns[i].wide_in; s.conns[i].wide_in = wider(mut s, c, more) }
+                if more > 0 { let c = s.conns[i].wide_in; s.conns[i].wide_in = wider(mut s, c, more, opens(s.conns[i], s.l)) }
             }
             settle(mut s, i)
             s.ready.truncate(MAX_READY)

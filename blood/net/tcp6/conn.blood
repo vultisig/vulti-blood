@@ -40,7 +40,7 @@ priv enum Owner { App, Queue, Nobody }
 priv struct Piece { from: u32, to: u32, when: u64 }
 
 @derive(Copy)
-priv struct Limits { me: [u8; 16], receive: u64, widest: u64, scale: u8, time_wait: u64, give_up: u64 }
+priv struct Limits { me: [u8; 16], receive: u64, widest: u64, offers: u64, scale: u8, time_wait: u64, give_up: u64 }
 
 priv struct Conn {
     owner: Owner,
@@ -137,6 +137,8 @@ priv struct Conn {
     said: u32,
     /// Bytes of this side's that the peer has, since the beginning.
     acked: u64,
+    /// `Stack.ours`.
+    ours: bool,
     /// The handshake was done once: whoever listens gets it, whatever became of it since.
     stood: bool,
     heard: u64,
@@ -172,7 +174,7 @@ priv fn conn(owner: Owner, phase: Phase, peer: [u8; 16], peer_port: u16, port: u
         // RFC 6582 section 3.2: the first sequence number; here always the one after.
         recover: iss.wrapping_add(1), again: false, sacks: true, sacked: [], high: iss, rescue: iss, mark: iss, sent_at: now, spoke_at: now,
         srtt: 0, rttvar: 0, rto: FIRST_RTO, timed: .None, tries: 0, since: now,
-        rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, wide_in: 0, wide_out: 0, flow: 0, counted: 0, flow_at: now, wants: 0, rest_at: NEVER, edge_at: 0, said: 0, acked: 0, stood: false, heard: now,
+        rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, wide_in: 0, wide_out: 0, flow: 0, counted: 0, flow_at: now, wants: 0, rest_at: NEVER, edge_at: 0, said: 0, acked: 0, ours: false, stood: false, heard: now,
         ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, end_at: NEVER, burst: 0, burst_at: 0, more_at: NEVER,
         told_at: 0, told: 0,
     }
@@ -224,6 +226,9 @@ priv fn window(mut c: Conn, l: Limits) -> u16 {
     c.said = c.rnxt
     std.num.min(past(c.edge, c.rnxt) >> c.own_shift.to_u64(), 65535).to_u16()
 }
+
+/// The widest that it may be offered.
+priv fn opens(c: Conn, l: Limits) -> u64 { if c.ours { l.widest } else { l.offers } }
 
 /// What could come now. Beyond the size that a connection begins with it opens by two bytes for each that came, and not at once: into a window that opens by
 /// megabytes a sender that waited for it sends them in one go, faster than any network, which loses them (measured: 2 MB at a time from Go's).

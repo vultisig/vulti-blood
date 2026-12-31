@@ -141,7 +141,9 @@ test "files of a locked device in the middle of it: the way in use is cut or sta
                 if app.auto_tests.has_blob(t.a, all[0]) && lanes_kept(t.b).1 == "conn2" { put(t, if cut { "over.conn2" } else { "still.conn2" }, "") }
             }
             for id in all { assert app.auto_tests.has_blob(t.a, id) }
-            assert lanes_kept(t.b).1 == "conn1" && lanes_kept(t.a).1 == "conn1"
+            assert lanes_kept(t.b).1 == "conn1"
+            // The other side goes over too when it has something that waits; a cut it hears of itself.
+            if cut { assert lanes_kept(t.a).1 == "conn1" }
             t.end()
         }
     } catch { e => why(e) } }
