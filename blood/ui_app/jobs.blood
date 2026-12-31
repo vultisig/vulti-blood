@@ -297,13 +297,15 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
         if !late { s.out -= 1 }
         if s.saving() && !answer.beside() { s.late.push((id, move answer)); continue }
         let wanted = false
-        for r in s.running { if r.id == id { wanted = true } }
+        for r in s.running { if r.id == id { wanted = true; if r.what == "quick" && answer is .Refused { .. } { s.quick_part = Turns {} } } }
         s.running.retain { r => r.id != id }
         if wanted && s.left_note_picture(id, answer) { wanted = false; app.items.undo(answer) }
         else if s.dropped.contains(id) { s.dropped.retain { d => d != id }; app.items.undo(answer) }
         if !wanted {
             // Its check was kept for a run the person has left. A newer run's stays: that is let go of as it ends.
             if answer.kept() && !s.open.there() && s.screen == .Locked && !s.running.any({ r => r.span == .Run }) { app.device.Keys.let_go() }
+            // A turn of Get's store that ended just before Lock, and no other comes.
+            if answer is .QuickPart { .. } { let _ = s.start(.App, .Again) }
             drop_answer(move answer)
             continue
         }
@@ -410,9 +412,9 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             let had = w.had.clone()
             let of = try { app.quick.rebuild(w)? } catch { e => {
                 // Not finished: its answers are in the memo, and nothing is written.
-                if e.tag == app.quick.PART { let (done, total) = app.quick.known(w)?; return .QuickPart { done, total } }
-                // Not once the vault is gone: these files would be newer than what Lock wrote last, and the decoy's session writes none then.
-                if !app.quick.gone(w.unlocked) { w.agent_first(); app.places.even() }
+                if e.tag == app.quick.PART && !app.quick.gone(w.unlocked) { let (done, total) = app.quick.known(w)?; return .QuickPart { done, total } }
+                // By a Lock or by a no: what the decoy's session does in its place, or the order in which the files were made tells the two apart.
+                app.stored.agent_again(); app.stored.stores_again(); app.places.even()
                 fail e
             } }
             if of == had { app.stored.stores_again() }
