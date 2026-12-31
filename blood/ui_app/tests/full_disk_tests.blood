@@ -418,7 +418,7 @@ test "what a program left half written is taken away at the next start; of a sav
                         s.load()
                         app.work(mut s)
                         assert std.sys.Fs.exists("$root/$left")? == (!gone || left == "main/.notes.txt")
-                        assert (s.error == "Could not save the vault") == (told && at == T0 + 100)
+                        assert (s.error == "Your last change may not be saved. Check it.") == (told && at == T0 + 100)
                         assert app.device.Disk.read("main/roster.json") == .Some([2])
                         s.end_app()
                     }
