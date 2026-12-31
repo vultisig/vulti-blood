@@ -43,6 +43,10 @@ struct Auto {
     /// The same of this round's beginning, which lasts until `early`.
     starts: Vec<Rest> = [],
     early: u64 = 0,
+    /// Until then the network is just back: a session that ends for the first time was dead before, so its device is dialled at once and not after a second. After `lag`,
+    /// which is another number for each device, for the other may do the same.
+    back: u64 = 0,
+    lag: u64 = 0,
     /// `auto` said something else than before.
     changed: bool = false,
     /// This device's names, the one in use last: it does not connect to itself.
@@ -283,7 +287,7 @@ fn Auto.failed(mut a: Auto, id: u8, now: u64) {
     if now < a.early {
         let known = false
         for r in mut a.starts { if r.id == id { known = true; r.ends = r.ends + 1; r.until = now + START[std.num.min(r.ends, START.len()) - 1] } }
-        if !known { a.starts.push(Rest { id, ends: 1, until: now + START[0] }) }
+        if !known { a.starts.push(Rest { id, ends: 1, until: now + if now < a.back { a.lag } else { START[0] } }) }
     } else { a.starts.retain { r => r.id != id } }
     a.rest(id, now)
 }

@@ -245,6 +245,18 @@ fn begun_long_ago(r: Road) needs { std.sys.Clock } {
     r.all.with_mutex({ mut s => { s.auto.early = 0; s.auto.starts = [] } })
 }
 
+test "just after the network is back a device whose session ends is dialled at once, and then as at a beginning" {
+    let a = Auto { early: 60_000, back: 10_000, lag: 40 }
+    let d = Dialled { id: 2, address: "vnMadeUp", busy: false, state: 0, race: Race {} }
+    a.failed(2, 200)
+    assert a.hurried(d) == 240
+    a.failed(2, 500)
+    assert a.hurried(d) == 2500
+    let late = Auto { early: 60_000, back: 10_000, lag: 40 }
+    late.failed(2, 10_000)
+    assert late.hurried(d) == 11_000
+}
+
 test "a device that could not be reached as this one was opened is dialled again after 1, 2, 4 and 8 s, for two that open at once miss one another; then by the minute alone" {
     let a = Auto { early: 100_000 }
     let d = Dialled { id: 2, address: "vnMadeUp", busy: false, state: 0, race: Race {} }
