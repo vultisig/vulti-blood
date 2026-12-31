@@ -8,7 +8,7 @@ Built from the train's tree `vulti-wip/app-0.0.27-d` **071fb4fd0** (Blood 0.0.27
 toolkit 7877893d). Rebuilt from main's landing commit at about 08:00 UTC on 31 December; the rows are replaced then.
 A row says **awaited** where its session has not sent its package yet: that is not a package, do not go looking.
 
-Status at 31 December 06:05 UTC: Windows, the wasm page, the extensions and the Apple Watch's commands are there; Linux, Android, Wear, Mac and iPhone awaited.
+Status at 31 December 06:05 UTC: Windows, the wasm page, the extensions and the Apple Watch's commands are there; Wear is there too; Linux, Android, Mac and iPhone awaited.
 
 ## The packages
 
@@ -20,7 +20,7 @@ Status at 31 December 06:05 UTC: Windows, the wasm page, the extensions and the 
 | Windows EXE, MSI, x64 and arm64 | workflow run [52902968845](https://github.com/vultisig/vulti-blood/actions/runs/52902968845), artifacts `programs-x64` and `programs-arm64` (a GitHub sign-in is needed; gone after 2027-01-01 04:50 UTC). In each take `setup-0.0.1.exe` OR `setup-0.0.1.msi` and nothing else | x64 EXE `646fd052e6f54429115d4950f0d6332362a0c498fe305ad36f249a565d003d30`, x64 MSI `04fcd3dfc623b445463793f9478ac2c9d9427b89d223fae52f88ca01940602e2`, arm64 EXE `59c09193224245b3b205ec408bc7d2db03c3b545de7b87f0e7b9de0d34dd311e`, arm64 MSI `0aa4cc8222ec4b839f1e624d54b83a3ca7bed93b47d6d5eae7c9a85d1fd7df29` | 308fc8f7b (the final pins; an ancestor of the train's 071fb4fd0, not the train itself, which does not build for Windows without one more commit) | every step green on both processors; each of the four installed and used in its window by a script on GitHub's PCs, 55 good, 0 bad; **no person has** |
 | Android APK, arm64 | awaited (Android session) | | | |
 | The wasm app | <https://vultisig.github.io/vulti-blood/app.html> (the full app); <https://vultisig.github.io/vulti-blood/> (laptop, phones and a watch in one page, made-up data, keeps nothing) | a folder is served, no archive: `demo.wasm` `066a9149a4bd6b9864476ec247c3274138dfef1a87ba10984e2d2798fe731c12`, 9,669,081 bytes | branch `gh-pages` a797baf29, from commit 86a94973f (compiler 565f42c7, toolkit 7877893d). **Older than the train**: 130 files of app and core changed since | deployed, by GitHub's word; **nobody here has opened the address**; the same files were walked on a local server. Renewed from main once the train has landed (the wasm session) |
-| Wear OS | awaited (Wear session) | | | |
+| Wear OS | two APKs attached for the owner in the Wear session's chat (no workflow makes them): `vulti-blood-wear-26.46-4422-test.apk` for a 64-bit watch, `vulti-blood-wear-26.46-4422-test-32bit.apk` for a 32-bit one. Rebuild of the first: `VULTI_ANDROID_ID=org.vulti.blood VULTI_APP_NAME="Vulti Blood" sh release/build.sh wear OUT`, then sign with any key (a signed file's hash differs by key) | 64-bit `de6419f932ad89db1c8dff92d28ba6798038dcc60fd9cf5262a240c21b158ab7`; 32-bit `50345a6ca1850c24e68af31109dd4d3ba47e78e01da001ef1d14220ec8e7e400` | 071fb4fd0. The 64-bit one by the pinned compiler; **the 32-bit one is a test-only build by another compiler** (vulti/targets-armv7 785be8afa, not the pin) | `release/build.sh wear` ends 0 on the 64-bit one (0 of 53); **nobody has run either on a real watch**; the 16 of 16 walk on two emulators was with build 4421, not these |
 | Browser extensions | not downloadable: built by the commands in "Extensions" below, on any machine with git and python3 | on the release session's Linux: chrome = edge `45a93118f4877a3a0aa3b1508ab843437511a795e4a27a96041c7e4003b33e8a`, firefox `3b2b162ea3e26ae2c5fb6dd07bb05067b026e56d77d75c3ac7b624d022a761f0`, try `4902a05c60d2a68c2bad6559d6eff987aef68b740d8c1a08c4fabf40b2942b04` (a Mac's zlib may pack to other bytes; the files inside are the same) | 071fb4fd0 | built, check 0 of 52; loaded in no browser from this commit |
 | Mac | built by the Mac agent: "Mac" below | | | commands awaited (shell session) |
 | iPhone | built by the iOS agent: "iPhone" below | | | commands awaited (shell session) |
@@ -102,7 +102,34 @@ Files over 64 MB. Dropping files: tried in Chromium only. Other project pages un
 storage.
 
 ### Wear OS
-Awaited.
+(the Wear session)
+
+`org.vulti.blood`, "Vulti Blood" 26.46 (4422), Android 13 / Wear OS 4 or later, signed with a throwaway test key. It
+installs beside the released Vulti (`org.vulti.app`) and touches nothing of it. Only an older `org.vulti.blood` signed
+with another key must be removed first.
+
+Install:
+1. `adb connect WATCH_IP:PORT` (on the watch: Developer options, Wireless debugging; `adb pair` first).
+2. `adb shell getprop ro.product.cpu.abilist`: `arm64-v8a` in it, the 64-bit file; only `armeabi`, the 32-bit one.
+3. `adb install FILE.apk`
+
+The phone side: only the RELEASED Vulti app 26.9 for Android, on the phone this watch is paired with. The Blood
+Android app has no watch link yet. Bluetooth on; no iPhone.
+
+Try first, with a new TEST vault, never a real one:
+1. Set a screen lock on the watch and wear it. Open Vulti Blood there and allow Nearby devices.
+2. On the phone, unlock the test vault: Add device, then Watch.
+3. The watch asks "Be a co-signer": accept. Both sides should say it was added.
+4. Lock the phone's vault and open it again with Vulti Blood open on the watch: it should open without a scan.
+5. Take the watch off: it must say "Put it on your wrist" and not help.
+6. Close and reopen the watch app, and do step 4 again.
+7. Watch menu: stop being a co-signer. The phone must no longer open with it.
+
+If it fails, note the words on both screens.
+
+Known: the watch app answers only while it is open in front. If the released Vulti watch app is there too, the one on
+the screen answers. Not known from any real watch: whether every model is paired in the way this link needs, battery,
+time.
 
 ### Extensions (Chrome, Edge, Brave, Firefox)
 Build, from a clean checkout of the commit above (no compiler needed):
