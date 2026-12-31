@@ -22,7 +22,7 @@ fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, 
 }
 
 /// What a field that is typed into does with a key, a tap or a text. The text goes on as it came, without a copy: who takes it wipes it.
-fn heard(at: u64, secure: bool, move e: ui.InputEvent) -> ui.Reply<Msg> {
+fn typed_heard(at: u64, secure: bool, move e: ui.InputEvent) -> ui.Reply<Msg> {
     let x = move e
     if x.kind is .Text { .. } {
         let (k, t) = (std.mem.replace(mut x.kind, .Mods), "")
@@ -149,7 +149,7 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
     // Not asked for: a handler is given a copy of the text, which nobody wipes if it is not passed on. A secure field takes its text itself.
     let kinds = ui.InputMask.all().without(.Composing)
     if secure { kinds = kinds.without(.Text) }
-    v.on_input_masked(kinds) { move e => heard(at, secure, move e) }
+    v.on_input_masked(kinds) { move e => typed_heard(at, secure, move e) }
     // The secure field in it is the stop.
     if secure { v.no_tab_stop() }
     // `TextField`, `TextEditor`: a field by its prompt, with what is in it if that shows anyway.
