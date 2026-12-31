@@ -387,6 +387,12 @@ it is given: build everything, install only what installs beside it (the trial b
 or remove `org.vulti.blood` on any device. When it is given, decision 82's conditions hold: test vaults only,
 version above the one replaced, what was installed written into RESULTS first, nothing uploaded or notarized.
 
+**43. The owner has spoken: "yes they are trial vaults" (decision 89). Entry 42 is answered: `org.vulti.blood`
+may be installed over or removed** on the Mac, iPhone, Watch and Pixel, under decision 82's conditions: test vaults
+only, a version above the one replaced, what was installed written into RESULTS first (the scripts write
+installed.txt), nothing uploaded or notarized. The released app `org.vulti.app` is not touched. Run your part of
+`reports/production/TEST-NOW.md` top to bottom, install lines included.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
