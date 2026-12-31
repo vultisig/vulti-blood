@@ -1,0 +1,344 @@
+#!/usr/bin/env python3
+"""far.py PLACE UI TOOLS NEW_FOLDER PART WAY [N]: two whole apps, a test build with test vaults, each behind a home router of its own, over relays of our own (decisions 97 and 98).
+PLACE   here   three network namespaces on this machine with ../two/wire.c between them (TOOLS/wire; CROSSING=ms there and back, 100): the driver's rehearsal
+        rig1   the rented machines a and b, relays on c; run ON c, as root, holding /srv/rig.lock          rig2   d and e, relays on f; run on c, holding /srv/rig2.lock
+TOOLS   a folder with iroh-relay and tailcat-peer (and wire)        UI   the app with the waiting walk (build.sh)
+WAY     t tailcat (direct where it can), tr tailcat by its relay alone, i iroh, ti both          PUBLIC=1: the relays that people get, for a few saves and codes and nothing else
+PART    vault    two devices of one vault with LOGINS (1000) logins, made over this very network by both libraries; kept in NEW_FOLDER/vault for the others
+        save     N logins saved on one and seen on the other, by turns               code    one locked, N codes asked for there, until the open one shows it
+        open     BEHIND=1,100: a locked one is opened after so much was saved on the other, until it has it all
+        file     KB=1000,10000: a file added on one until it opens on the other      beside  a code asked for one second after a 10 MB file began
+        travel   a login each 2 s, and one side moves (MOVER=a|b): STEPS below       away    the mover's app ends, its folder goes to a third machine, goes on there, and comes home
+A line of JSON for each result (NEW_FOLDER/results.jsonl) and one to read. Times go from a press on one machine to the sight on the other, in the desk's clock; how sure that is, is said.
+Test vaults alone. What it starts it ends, and nothing else: its namespaces, tables and folders are called `trav`."""
+import json, os, pathlib, re, shlex, shutil, signal, statistics, subprocess, sys, threading, time
+HERE = pathlib.Path(__file__).resolve(); V = "blood test one"; MARK = "ada@mail.example · 2FA"; HOSTS = [f"{n}.relay.n0.iroh.link" for n in ("use1-1", "usw1-1", "euc1-1", "aps1-1")]
+IROH, TAIL = 3441, 3449                       # the relays' ports: the rig's wall has 3300 to 3500
+now = lambda: int(time.time() * 1000)
+
+# ---- helpers that run on a machine by themselves
+if len(sys.argv) > 1 and sys.argv[1] == "clock":   # a line in, this machine's time out
+    for _ in sys.stdin: print(time.time_ns(), flush=True)
+    sys.exit()
+if len(sys.argv) > 1 and sys.argv[1] == "relays":   # relays FOLDER IP TOOLS: iroh's and tailcat's, until this ends
+    import asyncio
+    d, ip, tools = pathlib.Path(sys.argv[2]), sys.argv[3], pathlib.Path(sys.argv[4]); os.chdir(d); ps = []
+    q = lambda *a: subprocess.run(["openssl", *a], check=True, capture_output=True)
+    q("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", "2", "-subj", "/CN=a root of this test", "-addext", "basicConstraints=critical,CA:TRUE", "-keyout", "ca.key", "-out", "ca.pem")
+    q("req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-subj", "/CN=relay", "-keyout", "key.pem", "-out", "csr")
+    open("ext", "w").write("subjectAltName=" + ",".join("DNS:" + h for h in HOSTS) + "\nextendedKeyUsage=serverAuth\n")
+    q("x509", "-req", "-in", "csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-days", "2", "-extfile", "ext", "-out", "cert.pem")
+    # One iroh relay: of four just as far away a device takes another home at each start, and two that both moved while apart do not meet (reports/net/ways.md).
+    open("relay.toml", "w").write(f'enable_relay = true\nhttp_bind_addr = "{ip}:{IROH + 10}"\nenable_metrics = false\nenable_quic_addr_discovery = false\nrelay_urls = ["https://{HOSTS[0]}./"]\n[tls]\nhttps_bind_addr = "{ip}:{IROH}"\nhostname = "relay"\ncert_mode = "Manual"\nmanual_cert_path = "{d}/cert.pem"\nmanual_key_path = "{d}/key.pem"\nprod_tls = false\n')
+    ps.append(subprocess.Popen([str(tools / "iroh-relay"), "--config-path", "relay.toml"], stdout=open("iroh.log", "w"), stderr=subprocess.STDOUT))
+    ps.append(subprocess.Popen([str(tools / "tailcat-peer"), "serve", "-file", "real.json"], stdin=subprocess.PIPE, stdout=open("tailcat.log", "w"), stderr=subprocess.STDOUT, env={**os.environ, "VN_RELAY_IP": ip}))
+    while not (os.path.exists("real.json") and os.path.getsize("real.json")): time.sleep(.05)
+    time.sleep(.3); r = json.load(open("real.json")); open("root.pem", "w").write(r["derp_tls_cert"])
+    json.dump({"RegionID": 900, "RegionCode": "test", "RegionName": "Test", "Nodes": [{"Name": "900a", "RegionID": 900, "HostName": ip, "IPv4": ip, "IPv6": "none", "STUNPort": r.get("stun_port", -1), "DERPPort": TAIL}]}, open("area.json", "w"))
+    async def one(a, b):
+        try:
+            while x := await a.read(65536): b.write(x); await b.drain()
+        except OSError: pass
+        finally: b.close()
+    async def came(r1, w1):
+        import socket
+        try: r2, w2 = await asyncio.open_connection(ip, r["derp_tls_port"])
+        except OSError: w1.close(); return
+        for w in (w1, w2): w.get_extra_info("socket").setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        await asyncio.gather(one(r1, w2), one(r2, w1))
+    async def main():
+        s = await asyncio.start_server(came, ip, TAIL); open("up", "w").write("1"); await s.serve_forever()
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit())
+    try: asyncio.run(main())
+    finally: [p.kill() for p in ps]
+
+place, ui, tools, new, part, way = sys.argv[1], *(pathlib.Path(x).absolute() for x in sys.argv[2:5]), *sys.argv[5:7]
+N = int(sys.argv[7]) if len(sys.argv) > 7 else 10; LOGINS = int(os.environ.get("LOGINS", 1000)); PUBLIC = os.environ.get("PUBLIC") == "1"; kids = []
+assert place in ("here", "rig1", "rig2") and os.geteuid() == 0
+assert not PUBLIC or (part in ("vault", "save", "code") and N <= 10 and LOGINS <= 10), "over the public relays: a few saves and codes, and no more"
+held = []
+if place != "here":
+    import fcntl
+    # Whoever needs a third machine needs both sets: always the first set's lock first.
+    for l in ["/srv/rig.lock", "/srv/rig2.lock"] if part in ("travel", "away") else ["/srv/rig.lock" if place == "rig1" else "/srv/rig2.lock"]: held.append(open(l, "a")); fcntl.flock(held[-1], fcntl.LOCK_EX)
+new.mkdir(parents=True, exist_ok=True)
+
+def start(argv, log=None, stdin=subprocess.DEVNULL, **k):
+    p = subprocess.Popen(argv, stdin=stdin, stdout=open(log, "wb") if log else subprocess.DEVNULL, stderr=subprocess.STDOUT, start_new_session=True, **k); kids.append(p); return p
+class Machine:
+    """One of the machines: how a line of shell is run there as root, and where our folder is."""
+    def __init__(s, name, pid=None, ssh=None):
+        s.name, s.pid, s.ssh = name, pid, ssh; s.dir = f"{new}/m-{name}" if not ssh else f"/srv/trav/{new.name}"; s.off = 0.0; s.sure = 0.0
+    def argv(s, line):
+        if s.ssh: return ["ssh", "-o", "BatchMode=yes", "-o", "ControlMaster=auto", "-o", "ControlPath=/tmp/trav-%C", "-o", "ControlPersist=120", "-o", "ServerAliveInterval=15", s.ssh, line]
+        return ["nsenter", "-t", str(s.pid), "-n", "bash", "-c", line]
+    def sh(s, line, inp=None, must=True):
+        r = subprocess.run(s.argv(line), input=inp, capture_output=True)
+        if must and r.returncode: raise SystemExit(f"far: {s.name}: {line[:200]!r}: {r.returncode} {r.stderr.decode(errors='replace')[-600:]}")
+        return r.stdout.decode(errors="replace")
+    def write(s, path, text): s.sh(f"mkdir -p $(dirname {path}) && cat > {path}", text if isinstance(text, bytes) else text.encode())
+    def clock(s):
+        """How far that machine's clock is before this one's, by the quickest of many asks; and half of that ask's time, which is all it can be wrong by."""
+        s.sh(f"mkdir -p {s.dir}"); s.write(f"{s.dir}/far.py", HERE.read_bytes())
+        p = subprocess.Popen(s.argv(f"exec python3 -I {s.dir}/far.py clock"), stdin=subprocess.PIPE, stdout=subprocess.PIPE); best = None
+        for _ in range(40):
+            t = time.time_ns(); p.stdin.write(b"\n"); p.stdin.flush(); there = int(p.stdout.readline()); u = time.time_ns()
+            if best is None or u - t < best[0]: best = (u - t, there - (t + u) / 2)
+            time.sleep(.01)
+        p.stdin.close(); p.wait(); s.off, s.sure = best[1] / 1e6, best[0] / 2e6
+
+def world():
+    global a, b, c, r, M
+    if place == "here":
+        ns = [start(["unshare", "-n", "sleep", "100000"]) for _ in "abr"]; time.sleep(.3); c = float(os.environ.get("CROSSING", "100"))
+        w = start([str(tools / "wire"), str(int(c * 500)), str(int(c * 250)), *(f"/proc/{p.pid}/ns/net" for p in ns)], new / "wire.log")
+        while b"up" not in (new / "wire.log").read_bytes(): time.sleep(.05); assert w.poll() is None, "the wire"
+        a, b, r = (Machine(n, pid=p.pid) for n, p in zip("abr", ns)); a.pub, b.pub, r.pub = "198.51.100.2", "198.51.100.66", "198.51.100.130"; a.eth = b.eth = r.eth = "wire0"
+        for m in (a, b, r): m.sh("ip link set lo up")
+    else:
+        x, y, z = ("a", "b", "c") if place == "rig1" else ("d", "e", "f"); a, b, r = Machine("a", ssh=x), Machine("b", ssh=y), Machine("r", ssh=z)
+        if z == "c": r.ssh = None; r.pid = os.getpid(); r.dir = f"/srv/trav/{new.name}"
+        for m in (a, b, r): m.pub = m.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip(); m.eth = "eth0"
+    M = {"a": a, "b": b}; c = None
+    if part in ("travel", "away"):
+        # A third machine, far from both: the first of the other set. Here it is a home of its own beside b's.
+        if place == "here": c = Machine("c", pid=b.pid); c.pub = b.pub
+        else: c = Machine("c", ssh="d" if place == "rig1" else "a"); c.pub = c.sh("curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address").strip()
+        c.eth = b.eth
+    third = [c] if c else []
+    for m in (a, b, r, *third): m.sh(f"rm -rf {m.dir}.old; mkdir -p {m.dir}"); m.clock()
+    if place != "here":
+        for m in (a, b, *third):
+            if m.sh(f"sha256sum {m.dir}/ui 2>/dev/null | cut -c1-64").strip() != subprocess.run(["sha256sum", str(ui)], capture_output=True, text=True).stdout[:64]: m.write(f"{m.dir}/ui", ui.read_bytes()); m.sh(f"chmod 755 {m.dir}/ui")
+    else:
+        for m in (a, b, *third): shutil.copy(ui, f"{m.dir}/ui")
+    if place == "rig2": r.sh(f"mkdir -p {r.dir}/tools"); [r.write(f"{r.dir}/tools/{t}", (tools / t).read_bytes()) for t in ("iroh-relay", "tailcat-peer")]; r.sh(f"chmod 755 {r.dir}/tools/*")
+    if not PUBLIC:
+        t = f"{r.dir}/tools" if place == "rig2" else str(tools); r.sh(f"rm -rf {r.dir}/net; mkdir {r.dir}/net")
+        r.run = start(r.argv(f"exec python3 -I {r.dir}/far.py relays {r.dir}/net {r.pub} {t}"), new / "relays.log")
+        for _ in range(200):
+            if r.sh(f"cat {r.dir}/net/up 2>/dev/null", must=False): break
+            time.sleep(.1); assert r.run.poll() is None, (new / "relays.log").read_text()
+        else: raise SystemExit("far: no relays")
+        got = {f: r.sh(f"cat {r.dir}/net/{f}") for f in ("ca.pem", "root.pem", "area.json")}
+    for k, m in enumerate((a, b, *third), 1): home(m, k); [m.write(f"{m.dir}/{f}", t) for f, t in (got.items() if not PUBLIC else ())]
+
+def home(m, k):
+    """The app's own network behind a router, as at home: nobody from outside gets in who was not asked first."""
+    n = m.ns = f"trav{k}"; m.k = k; e = m.eth
+    hosts = "127.0.0.1 localhost\n" + ("" if PUBLIC else "".join(f"198.18.0.{i + 1} {h} {h}.\n" for i, h in enumerate(HOSTS)))
+    m.sh(f"""set -e; ip netns del {n} 2>/dev/null || :; ip link del {n}o 2>/dev/null || :; nft delete table ip {n} 2>/dev/null || :
+sysctl -qw net.ipv4.ip_forward=1; ip netns add {n}; ip link add {n}o type veth peer name in0 netns {n}; ip addr add 10.78.{k}.1/24 dev {n}o; ip link set {n}o up
+nft 'table ip {n} {{ chain post {{ type nat hook postrouting priority 100; ip saddr 10.78.{k}.0/24 oifname != "{n}o" masquerade; }}; chain in {{ type filter hook input priority -10; iifname "{e}" udp dport 32768-65535 ct state new drop; }}; }}'
+ip netns exec {n} bash -ec 'ip link set lo up; ip addr add 10.78.{k}.2/24 dev in0; ip link set in0 up; ip route add default via 10.78.{k}.1
+nft "table ip names {{ chain o {{ type nat hook output priority -100; ip daddr 198.18.0.1 tcp dport 443 dnat to {r.pub}:{IROH}; }}; }}"
+nft "table inet bad {{ chain o {{ type filter hook output priority 0; }}; chain i {{ type filter hook input priority 0; }}; }}"'
+mkdir -p /etc/netns/{n}; grep ^nameserver /run/systemd/resolve/resolv.conf > /etc/netns/{n}/resolv.conf 2>/dev/null || :""")
+    m.write(f"/etc/netns/{n}/hosts", hosts)
+def unhome(m):
+    if hasattr(m, "ns"): m.sh(f"ip netns pids {m.ns} 2>/dev/null | xargs -r kill -9; ip netns del {m.ns}; ip link del {m.ns}o 2>/dev/null; nft delete table ip {m.ns}; rm -rf /etc/netns/{m.ns}", must=False)
+
+# ---- what goes wrong on the way, in the app's own network alone
+def bad(m, rules): m.sh(f"ip netns exec {m.ns} nft 'flush chain inet bad o; flush chain inet bad i; " + "; ".join(f"add rule inet bad {c} {x} drop" for x in rules for c in "oi") + "'")
+def udp(m, on): bad(m, [] if on else ["meta l4proto udp"])
+def gone(m, on):
+    bad(m, [])
+    if not on: m.sh(f"ip netns exec {m.ns} nft 'add rule inet bad o oifname != lo drop; add rule inet bad i iifname != lo drop'")
+def relay(m, on, which="both"):
+    # The relay of the moment is away for this side: it neither answers nor refuses.
+    bad(m, [] if on else [f"ip daddr {r.pub}", f"ip saddr {r.pub}"])
+def move(m, to):
+    """Another address inside and outside at once, as from one Wi-Fi to another: what went by the old one goes nowhere. to: 2 or 3."""
+    old = 5 - to; k = m.k; other = f"198.51.100.{ {1: 3, 2: 67}[k] }"
+    m.sh(f"ip netns exec {m.ns} bash -ec 'ip addr del 10.78.{k}.{old}/24 dev in0; ip addr add 10.78.{k}.{to}/24 dev in0; ip route replace default via 10.78.{k}.1'")
+    if place == "here":
+        m.sh(f"ip addr add {other}/24 dev {m.eth} 2>/dev/null; nft flush chain ip {m.ns} post; nft add rule ip {m.ns} post ip saddr 10.78.{k}.0/24 oifname != {m.ns}o snat to {other if to == 3 else m.pub}")
+    else: m.sh(f"ip rule {'add' if to == 3 else 'del'} from 10.78.{k}.0/24 lookup 78")
+def tunnel(m):
+    """On the rig a mover's other address is one in another country: out through the third machine (vxlan, then its own router), and by its address. `move` only turns the way."""
+    k = m.k; untunnel(m)
+    for x, y, i in ((m, c, 1), (c, m, 2)): x.sh(f"ip link add travx type vxlan id 78 remote {y.pub} dstport 4789 dev {x.eth} && ip addr add 10.79.0.{i}/30 dev travx && ip link set travx mtu 1450 up")
+    m.sh("ip route replace default via 10.79.0.2 table 78")
+    c.sh(f"""sysctl -qw net.ipv4.ip_forward=1; nft 'table ip travx {{ chain post {{ type nat hook postrouting priority 100; ip saddr 10.79.0.0/30 oifname != "travx" masquerade; }}; chain f {{ type filter hook forward priority 0; tcp flags syn tcp option maxseg size set rt mtu; }}; chain in {{ type filter hook input priority -10; iifname "{c.eth}" udp dport 32768-65535 ct state new drop; }}; }}'""")
+    m.sh("ping -c 3 -i .3 -W 2 10.79.0.2")
+def untunnel(m):
+    for x in (m, c): x.sh("ip link del travx 2>/dev/null; nft delete table ip travx 2>/dev/null; while ip rule del lookup 78 2>/dev/null; do :; done; ip route flush table 78 2>/dev/null; :", must=False)
+
+# ---- the app
+def walk(m, home_, name, script, mode=None, x=None):
+    d = f"{m.dir}/run"; m.write(f"{d}/{name}.txt", script); mode = mode or way
+    env = f"VULTI_NET={mode} VULTI_THREADS=1 VULTI_STAMPS=1 VULTI_WINDOW=1 VULTI_NAME='Mac {m.name.upper()}' VULTI_XFER={x or home_ + '/kit'} VULTI_LINK={d}/link" + ("" if PUBLIC else f" VULTI_AREA={m.dir}/area.json VULTI_ROOTS={m.dir}/root.pem")
+    roots = "" if PUBLIC else f"cat /etc/ssl/certs/ca-certificates.crt {m.dir}/ca.pem > {d}/roots; mount --bind {d}/roots /etc/ssl/certs/ca-certificates.crt; "
+    p = start(m.argv(f"mkdir -p {d}/link; cd {d}; echo $$ > {name}.pid; exec ip netns exec {m.ns} bash -c {shlex.quote('unset SSL_CERT_FILE SSL_CERT_DIR HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy NO_PROXY no_proxy; ' + roots + f'exec env {env} {m.dir}/ui walk {home_} {d}/{name}.txt')}"), new / f"{name}.log")
+    p.m, p.pidfile = m, f"{d}/{name}.pid"; return p
+def end(p, most):
+    try: p.wait(most)
+    except subprocess.TimeoutExpired: p.m.sh(f"kill -TERM $(cat {p.pidfile}); sleep .3; kill -9 $(cat {p.pidfile})", must=False); p.wait(10); return False
+    return True
+def rows(m, name):
+    """Of each line of a script: whether it went well, its word, when it was done in the desk's clock, and all of it."""
+    out = []
+    for l in (new / f"{name}.log").read_text(errors="replace").splitlines():
+        if l[:5] in ("ok   ", "FAIL ") and "  @" in l and (t := l.rsplit("@", 1)[1]).isdigit(): out.append((l.startswith("ok"), (l.split() + ["", ""])[1], int(t) - m.off, l))
+    return out
+OPEN = ["wait\tlocked\t10", "drop\t/x/picture.png", "wait\temergencyopen\t20", f"type\tVault name\t{V}", "press\tOpen", "wait\tunlocked\t30"]
+def form(host, word): return ["nav\tadd", f"type\t#0\t{host}", "type\t#1\tzed", f"type\t#2\t{word}"]
+class Script:
+    """A device's lines, with names for those that are looked at. Times are the desk's; `at` turns them into the machine's own."""
+    def __init__(s, m, first=OPEN): s.m = m; s.l = list(first); s.names = {}
+    def at(s, ms): s.l.append(f"at\t{int(ms + s.m.off)}")
+    def add(s, *x): s.l += x
+    def note(s, name, line): s.names[name] = len(s.l); s.l.append(line)
+    def text(s): return "\n".join([*s.l, "end"]) + "\n"
+    def read(s, name):
+        R = rows(s.m, name); s.wrong = [x[3] for x in R if not x[0]]; g = {}
+        for k, i in s.names.items():
+            x = R[i] if len(R) > i else None; g[k] = None if not x or not x[0] else (int(x[3].split("from=")[1].split()[0]) - s.m.off if "from=" in x[3] else x[2])
+        return g
+def say(what, v, **more):
+    g = sorted(x for x in v if x is not None); d = dict(place=place, way=way, public=PUBLIC, logins=LOGINS, what=what, n=len(v), came=len(g), median=round(statistics.median(g)) if g else None, worst=round(g[-1]) if g else None, all=[None if x is None else round(x) for x in v], sure=round(a.sure + b.sure, 1), at=time.strftime("%FT%TZ", time.gmtime()), **more)
+    with open(new / "results.jsonl", "a") as f: f.write(json.dumps(d) + "\n")
+    print(f"{way:3} {what}: {len(g)} of {len(v)}, median {d['median']} ms, worst {d['worst']} ms   {d['all']}", flush=True)
+def both(sa, sb, name, ha=None, hb=None, most=600):
+    ha, hb = ha or f"{a.dir}/a", hb or f"{b.dir}/b"; pa, pb = walk(a, ha, name + "-a", sa.text()), walk(b, hb, name + "-b", sb.text()); return pa, pb
+def finish(pa, pb, sa, sb, name, most=600):
+    end(pa, most); end(pb, 60); ga, gb = sa.read(name + "-a"), sb.read(name + "-b")
+    if sa.wrong or sb.wrong: print("     wrong:", len(sa.wrong) + len(sb.wrong), (sa.wrong + sb.wrong)[:4], flush=True)
+    return ga, gb
+def fresh():
+    """Each part begins with the vault as it was made."""
+    for w, m in M.items(): m.sh(f"rm -rf {m.dir}/run {m.dir}/{w}; cp -a {m.dir}/vault {m.dir}/{w}")
+
+def make():
+    x = {}
+    A = ["wait\tlocked\t10", "press\tAdd vault", "press\tThis computer, a phone", "press\tContinue", f"type\tVault name\t{V}", f"type\tVault name again\t{V}", "press\tCreate vault", "wait\tshowqr\t20", "rest\t3", "savekey\t/x/pic.png", "wait\temergencyformtrue\t90", "shown\tMake an emergency key\t9",
+         "press\tMake key", "wait\tpicturemadeon,emergencypicture\t9", "shown\tMade on Mac B\t100", "shown\tCheck key\t20", "savekey\t/x/picture.png", "press\tCheck key", "drop\t/x/picture.png", "wait\tfinished\t30", "shown\tYour vault is ready\t9", "press\tDone", "wait\tunlocked\t9",
+         *form("www.amber.example", "Test-1!amber")[0:2], "type\t#1\tada@mail.example", "type\t#2\tTest-1!amber", "press\tSave\t3", "count\t1\t9", "rest\t1", "browser\t/x/code.json", "rest\t4", f"benchlogins\t{LOGINS}", f"count\t{LOGINS + 1}\t90", f"rest\t{12 + LOGINS // 200}", "lock", "wait\tlocked\t9", "rest\t1", "end"]
+    B = ["wait\tlocked\t10", "waitfile\t/x/pic.png\t60", "drop\t/x/pic.png", "wait\temergencyformtrue\t90", "press\tMake key", "wait\temergencypicture\t9", "press\tCoast picture 2", "shown\tWaiting for every device to get this picture\t100", "shown\tCheck key\t60", "shown\tChecked on Mac A\t60", "press\tDone",
+         "wait\tunlocked\t9", f"count\t{LOGINS + 1}\t180", "rest\t8", "lock", "wait\tlocked\t9", "rest\t1", "end"]
+    for m in (a, b): m.sh(f"rm -rf {m.dir}/run {m.dir}/vault {m.dir}/make {m.dir}/x; mkdir -p {m.dir}/make {m.dir}/x")
+    a.write(f"{a.dir}/x/code.json", json.dumps({"type": "add-code", "host": "www.amber.example", "username": "ada@mail.example", "text": "otpauth://totp/amber.example:ada?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=amber.example"}))
+    pa, pb = walk(a, f"{a.dir}/make", "make-a", "\n".join(A) + "\n", "ti", f"{a.dir}/x"), walk(b, f"{b.dir}/make", "make-b", "\n".join(B) + "\n", "ti", f"{b.dir}/x")
+    # The code on a's screen goes to b as a person's camera would take it.
+    def carry(name):
+        for _ in range(1200):
+            if a.sh(f"test -s {a.dir}/x/{name} && echo y", must=False): time.sleep(.2); p = subprocess.run(a.argv(f"cat {a.dir}/x/{name}"), capture_output=True).stdout; b.write(f"{b.dir}/x/.{name}", p); b.sh(f"mv {b.dir}/x/.{name} {b.dir}/x/{name}"); return
+            if pa.poll() is not None: return
+            time.sleep(.1)
+    carry("pic.png"); ok = end(pa, 420), end(pb, 120); wrong = [x[3] for m, n in ((a, "make-a"), (b, "make-b")) for x in rows(m, n) if not x[0]]
+    if not all(ok) or pa.returncode or pb.returncode or wrong: raise SystemExit(f"far: the vault was not made: {ok} {pa.returncode} {pb.returncode} {wrong[:4]}")
+    pic = subprocess.run(a.argv(f"cat {a.dir}/x/picture.png"), capture_output=True).stdout
+    for m in (a, b):
+        m.sh(f"mkdir -p {m.dir}/make/kit; mv {m.dir}/make {m.dir}/vault"); m.write(f"{m.dir}/vault/kit/picture.png", pic)
+        m.write(f"{m.dir}/vault/kit/query.json", json.dumps({"type": "query", "host": "www.amber.example"})); m.write(f"{m.dir}/vault/kit/used.json", json.dumps({"type": "used", "host": "www.amber.example", "username": "ada@mail.example"}))
+    print(f"vault: made, {LOGINS + 1} logins on both", flush=True)
+
+BASE = 12 + LOGINS / 400                      # seconds from the start until both are open and linked
+def saves():
+    fresh(); T = now() + BASE * 1000; S = {w: Script(m) for w, m in M.items()}; each = 3.0
+    for i in range(N):
+        w, o = ("ab", "ba")[i % 2]; h, p = f"s{i}.example", f"Test-{i}!one"; t = T + i * each * 1000
+        S[w].at(t - 1200); S[w].add(*form(h, p)); S[w].at(t); S[w].note(f"p{i}", "press\tSave\t2"); S[o].at(t - 300); S[o].note(f"s{i}", f"seen\t{h}\t{p}\t{each - .9}")
+    for s in S.values(): s.at(T + N * each * 1000 + 500)
+    g = {}; [g.update(x) for x in finish(*both(S["a"], S["b"], "save"), S["a"], S["b"], "save")]; say("a login, saved to seen", [g[f"s{i}"] - g[f"p{i}"] if g[f"s{i}"] and g[f"p{i}"] else None for i in range(N)])
+def codes(file=False):
+    """b is locked and asks at its browser's door; a shows it, and gives it."""
+    fresh(); T = now() + BASE * 1000; A, B = Script(a), Script(b); B.at(T); B.add("lock", "wait\tlocked\t9"); each = 45.0 if file else 14.0; SHOWN = 20 if file else 5
+    if file: a.sh(f"mkdir -p {a.dir}/run; for i in $(seq 0 {N}); do head -c 10000000 /dev/urandom > {a.dir}/run/beside$i.bin; done")
+    for i in range(N + 1):
+        t = T + 8000 + i * each * 1000
+        if file: A.at(t - 2500); A.add(f"give\t{a.dir}/run/beside{i}.bin"); A.at(t - 1000); A.note(f"f{i}", "press\tSave\t3")
+        A.at(t - 300); A.note(f"c{i}", f"expectnot\t{MARK}"); A.note(f"s{i}", f"shown\t{MARK}\t{SHOWN}"); A.add("press\tShare\t4", "sleep\t3", "press\tDone\t2")  # the walk has no timers: Done opens at the first turn 2 s after, and `sleep` makes one
+        B.at(t); B.note(f"p{i}", "rest\t0"); B.add("browser\t/x/query.json", "browser\t/x/used.json")
+    for s in (A, B): s.at(T + 8000 + (N + 1) * each * 1000)
+    n = "beside" if file else "code"; ga, gb = finish(*both(A, B, n), A, B, n); v = [ga[f"s{i}"] - gb[f"p{i}"] if ga[f"c{i}"] and ga[f"s{i}"] and gb[f"p{i}"] else None for i in range(N + 1)]
+    say("a code, asked to shown" + (", beside a 10 MB file" if file else ""), v[1:], first=v[0])
+def opened():
+    for more in [int(x) for x in os.environ.get("BEHIND", "1,100").split(",")]:
+        v = []
+        for i in range(N):
+            fresh(); n = f"open{more}-{i}"; T = now() + BASE * 1000; A = Script(a); B = Script(b, []); A.at(T); A.add(f"addmany\t{more}\tnew", f"count\t{LOGINS + 1 + more}\t30"); t = T + 6000 + more * 20; A.at(t + 45000)
+            # b's app is there, locked and linked, for as long each time: what it was doing decides much of it.
+            B.l = ["wait\tlocked\t10"]; B.at(t); B.add(*OPEN[1:5]); B.note("u", "wait\tunlocked\t30"); B.note("c", f"count\t{LOGINS + 1 + more}\t40"); pa, pb = both(A, B, n); end(pb, 200); pa.m.sh(f"kill -TERM $(cat {pa.pidfile})", must=False); end(pa, 5); g = B.read(n + "-b"); v.append(g["c"] - g["u"] if g["c"] and g["u"] else None)
+        say(f"opened with {more} behind, until all is there", v)
+def files():
+    for kb in [int(x) for x in os.environ.get("KB", "1000,10000").split(",")]:
+        fresh(); size = kb * 1000; each = float(os.environ.get("EACH", 12 + size / 3e5)); T = now() + BASE * 1000; S = {w: Script(m) for w, m in M.items()}
+        for m in M.values(): m.sh(f"mkdir -p {m.dir}/run; for i in $(seq 0 {N - 1}); do head -c {size} /dev/urandom > {m.dir}/run/f{kb}-$i.bin; done")
+        for i in range(N):
+            w, o = ("ab", "ba")[i % 2]; t = T + i * each * 1000; S[w].at(t - 1500); S[w].add(f"give\t{M[w].dir}/run/f{kb}-{i}.bin"); S[w].at(t); S[w].note(f"p{i}", "press\tSave\t3"); S[o].at(t - 300); S[o].note(f"s{i}", f"whole\tf{kb}-{i}.bin\t{size}\t{each - 2.5}")
+        for s in S.values(): s.at(T + N * each * 1000)
+        g = {}; [g.update(x) for x in finish(*both(S["a"], S["b"], f"file{kb}"), S["a"], S["b"], f"file{kb}")]; say(f"a file of {kb} KB, added to open there", [g[f"s{i}"] - g[f"p{i}"] if g[f"s{i}"] and g[f"p{i}"] else None for i in range(N)])
+
+# ---- the traveller. Seconds from the first save: what happens to the mover, and until when.
+STEPS = [(0, "at home"), (20, "another address"), (50, "UDP blocked"), (80, "UDP again"), (110, "the relay cut"), (140, "the relay again"), (170, "no network for 30 s"), (200, "the network again"), (230, "home again"), (260, "")]
+def travel():
+    for i in range(N):
+        fresh(); mover = os.environ.get("MOVER") or "ab"[i % 2]; m = M[mover]; T = now() + BASE * 1000; S = {w: Script(x) for w, x in M.items()}; saver, other = ("a", "b") if (i // 2) % 2 == 0 else ("b", "a"); n = STEPS[-1][0] // 2; name = f"travel{i}"
+        for k in range(n):
+            h, p = f"t{k}.example", f"Test-{k}!way"; S[saver].at(T + k * 2000); S[saver].add(*form(h, p)); S[saver].note(f"p{k}", "press\tSave\t1.4"); S[other].note(f"s{k}", f"seen\t{h}\t{p}\t75")
+        for s in S.values(): s.note("all", f"count\t{LOGINS + 1 + n}\t60"); s.at(T + (n * 2 + 5) * 1000)
+        if place != "here": tunnel(m)
+        ps = both(S["a"], S["b"], name); marks = []
+        for s, what in STEPS[1:-1]:
+            time.sleep(max(0, (T + s * 1000 - now()) / 1000)); marks.append((s, now() - T))
+            {"another address": lambda: move(m, 3), "UDP blocked": lambda: udp(m, False), "UDP again": lambda: udp(m, True), "the relay cut": lambda: relay(m, False), "the relay again": lambda: relay(m, True), "no network for 30 s": lambda: gone(m, False), "the network again": lambda: gone(m, True), "home again": lambda: move(m, 2)}[what]()
+        g = {}; x = finish(*ps, S["a"], S["b"], name); every = [y["all"] is not None for y in x]; [g.update(y) for y in x]; P = [g[f"p{k}"] for k in range(n)]; Q = [g[f"s{k}"] for k in range(n)]; lost = sum(q is None for q in Q)
+        print(f"     {way} round {i}: {mover} moves, {saver} saves: {n - lost} of {n} came, both have exactly {LOGINS + 1 + n}: {every}", flush=True)
+        # The silence of a step: the longest that a login took which was saved in it, for that is what the other person waits.
+        for (s, what), (e, _) in zip(STEPS, STEPS[1:]):
+            d = [None if P[k] is None or Q[k] is None else Q[k] - P[k] for k in range(n) if s <= k * 2 < e]; say(f"traveller, {what}", d, round=i, mover=mover, saver=saver, lost=lost, exact=every)
+LEGS = [(0, 30, "at home"), (45, 105, "on another machine"), (120, 160, "home again")]
+def away():
+    """The mover's app is shut, its folder goes to a machine far away and goes on there, and comes back: one device at every moment, never two."""
+    for i in range(N):
+        fresh(); mover = os.environ.get("MOVER") or "ab"[i % 2]; fixed = "ba"["ab".index(mover)]; m, f = M[mover], M[fixed]; T = now() + BASE * 1000; saves = (i // 2) % 2 == 0; name = f"away{i}"; F = Script(f)
+        # The one that stays saves all the time, or the mover while it is open.
+        K = [2 * k for k in range(78) if saves or any(s + 8 <= 2 * k <= e - 6 for s, e, _ in LEGS)]; login = lambda t: (f"w{t}.example", f"Test-{t}!far")
+        for t in K:
+            h, p = login(t)
+            if saves: F.at(T + t * 1000); F.add(*form(h, p)); F.note(f"p{t}", "press\tSave\t1.4")
+            else: F.note(f"s{t}", f"seen\t{h}\t{p}\t90")
+        F.note("all", f"count\t{LOGINS + 1 + len(K)}\t60"); F.at(T + 170000); pf = walk(f, f"{f.dir}/{fixed}", f"{name}-{fixed}", F.text()); G = {}; U = []; wrong = []
+        for j, (s, e, what) in enumerate(LEGS):
+            x = c if j == 1 else m
+            if j:
+                y = m if j == 1 else c; tar = subprocess.run(y.argv(f"tar -C {y.dir} -czf - {mover}"), capture_output=True, check=True).stdout; y.sh(f"rm -rf {y.dir}/{mover}"); x.sh(f"mkdir -p {x.dir}/run; rm -rf {x.dir}/{mover}"); subprocess.run(x.argv(f"tar -C {x.dir} -xzf -"), input=tar, check=True); late = now() - T - s * 1000
+                if late > 0: print(f"     the folder came {late} ms late", flush=True)
+            L = Script(x)
+            if j: L.l.insert(0, f"at\t{int(T + s * 1000 + x.off)}")
+            L.names["u"] = len(L.l) - 1
+            for t in [t for t in K if (LEGS[j - 1][1] - 6 if j else -1) < t <= e - 6]:
+                h, p = login(t)
+                if saves: L.note(f"s{t}", f"seen\t{h}\t{p}\t25")
+                else: L.at(T + t * 1000); L.add(*form(h, p)); L.note(f"p{t}", "press\tSave\t1.4")
+            if j == 2: L.note("all", f"count\t{LOGINS + 1 + len(K)}\t60")
+            L.at(T + e * 1000); q = walk(x, f"{x.dir}/{mover}", f"{name}-{mover}{j}", L.text()); end(q, 200); g = L.read(f"{name}-{mover}{j}"); U.append(g.pop("u")); end_all = g.pop("all", None); G.update(g); wrong += L.wrong
+        end(pf, 60); g = F.read(f"{name}-{fixed}"); exact = [g.pop("all") is not None, end_all is not None]; G.update(g); wrong += F.wrong; lost = sum(G[f"s{t}"] is None for t in K)
+        if wrong: print("     wrong:", len(wrong), wrong[:4], flush=True)
+        print(f"     {way} round {i}: {mover} moves, {'the other' if saves else 'it'} saves: {len(K) - lost} of {len(K)} came, both have exactly {LOGINS + 1 + len(K)}: {exact}", flush=True)
+        for j, (s, e, what) in enumerate(LEGS):
+            u = U[j] or 0; mine = [t for t in K if (LEGS[j - 1][1] - 6 if j else -1) < t <= e - 6]; P = {t: G[f"p{t}"] for t in mine}; Q = {t: G[f"s{t}"] for t in mine}; d = {True: [], False: []}
+            for t in mine: before = bool(P[t] and P[t] < u); d[before].append(None if P[t] is None or Q[t] is None else Q[t] - max(P[t], u))
+            for before in (True, False):
+                if d[before]: say(f"away, {what}" + (", saved while it was shut or locked: from its opening" if before else ""), d[before], round=i, mover=mover, saver=fixed if saves else mover, lost=lost, exact=exact)
+
+def stop(*_):
+    for p in reversed(kids):
+        if getattr(p, "m", None) and p.poll() is None: p.m.sh(f"kill -9 $(cat {p.pidfile})", must=False)
+    if globals().get("c") and place != "here":
+        for m in (a, b): untunnel(m)
+    for m in (globals().get("a"), globals().get("b"), globals().get("c")):
+        if m: unhome(m)
+    for p in reversed(kids):
+        if p.poll() is None:
+            try: os.killpg(p.pid, signal.SIGTERM); p.wait(3)
+            except Exception:
+                try: os.killpg(p.pid, signal.SIGKILL)
+                except ProcessLookupError: pass
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+try:
+    world(); print(f"far: {place}, {way}; the clocks of a and b are {a.off:.1f} and {b.off:.1f} ms before the desk's, sure to {a.sure:.1f} and {b.sure:.1f} ms; load {os.getloadavg()[0]:.1f}", flush=True)
+    if part != "vault" and not all(m.sh(f"test -d {m.dir}/vault && echo y", must=False) for m in (a, b)): make()
+    {"vault": make, "save": saves, "code": codes, "open": opened, "file": files, "beside": lambda: codes(True), "travel": travel, "away": away}[part]()
+finally: stop()
