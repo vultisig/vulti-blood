@@ -16,6 +16,10 @@ priv const FREE_WINDOW: u64 = 32
 /// overflows the 32 places a relay has for a device, and there and back is then lost again.
 priv const FAR: u64 = 10_000
 priv const MOST_AT_ONCE: u64 = 16
+/// By a relay (`Stack.begins` says so with fewer than its places) that many go at once, and then so many in one ms: what is beyond its places pushes out what
+/// has waited longest, and after a loss that is what was sent again.
+priv const RELAY: u64 = 32
+priv const RELAY_EACH: u64 = 1
 /// The least MSS believed of a peer, so that it cannot ask for a header a byte. gVisor's `TCPMinimumMSS`.
 priv const LEAST_MSS: u64 = 88
 /// What an MSS option that is not there means for IPv6 (RFC 9293 section 3.7.1).
@@ -343,6 +347,23 @@ priv fn send_syn(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
 
 // ---- time
 
+/// Whether one segment more may go in this ms; if not, `more_at` is when.
+priv fn spread(mut c: Conn, now: u64) -> bool {
+    let relayed = c.begins > 0 && c.begins < RELAY
+    // To a near one what was lost is there again in no time.
+    if c.srtt <= FAR { return true }
+    // Twice what the window is for each ms of a round trip: with a large one a fixed number would be what holds it back.
+    let rate = std.num.max(if relayed { RELAY_EACH } else { MOST_AT_ONCE }, 2 * c.cwnd * 1000 / (c.mss * c.srtt))
+    c.burst = c.burst.saturating_sub(now.saturating_sub(c.burst_at) * rate)
+    c.burst_at = now
+    if c.burst >= (if relayed { std.num.max(c.begins, rate) } else { rate }) {
+        c.more_at = now + 1
+        return false
+    }
+    c.burst = c.burst + 1
+    true
+}
+
 /// What is due by the clock.
 priv fn clock(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
     if c.end_at <= now {
@@ -520,18 +541,7 @@ priv fn transmit(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
         if at >= may { break }
         let .Some(n) = fitting(c, at, may - at) else { break }
         if c.sacked.len() > 0 && before(c.nxt, end) { n = std.num.min(n, past(end, c.nxt)) }
-        if c.srtt > FAR {
-            if c.burst_at != now {
-                c.burst_at = now
-                c.burst = 0
-            }
-            // Or twice what the window is for each ms of a round trip: with a large one 16 would be what holds it back, 150 Mbit/s.
-            if c.burst >= std.num.max(MOST_AT_ONCE, 2 * c.cwnd * 1000 / (c.mss * c.srtt)) {
-                c.more_at = now + 1
-                break
-            }
-            c.burst = c.burst + 1
-        }
+        if !spread(mut c, now) { break }
         let sent = send(mut c, l, now, at, n, mut to)
         at = at + sent
         c.nxt = plus(c.una, at)

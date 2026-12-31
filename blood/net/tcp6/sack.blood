@@ -160,7 +160,7 @@ priv fn selected(mut c: Conn, news: bool, now: u64) {
 /// Step C: as long as the pipe has room, what `NextSeg` says.
 priv fn mend(mut c: Conn, l: Limits, now: u64, total: u64, mut to: Vec<Vec<u8>>) {
     let flying = pipe(c)
-    while flying + c.mss <= c.cwnd {
+    while flying + c.mss <= c.cwnd && spread(mut c, now) {
         let (from, end) = gap(c, if before(c.high, c.una) { c.una } else { c.high })
         let lost = before(from, lost_to(c))
         // Rule 2: something new, if nothing more is known to be lost.
