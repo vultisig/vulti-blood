@@ -142,6 +142,8 @@ pub fn Link.goes(mut l: Link, way: u32, kind: Kind) { if at(l, way) is .Some(i) 
 pub fn Link.is_over(l: Link) -> bool { l.over }
 pub fn Link.way(l: Link) -> Option<u32> { l.using }
 pub fn Link.changes(l: Link) -> u64 { l.changes }
+/// Something is waited for by that way, too long already.
+pub fn Link.is_late(l: Link, way: u32) -> bool { if at(l, way) is .Some(i) { l.ways[i].late != NEVER } else { true } }
 /// Whether one more way should be sought now.
 pub fn Link.wants(l: Link) -> bool {
     if l.over { return false }
