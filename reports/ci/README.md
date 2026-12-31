@@ -3,7 +3,8 @@
 31 Dec 2026. "Before": one after another on one machine (4 cores, 15 GB). "After": run
 [52932029219](https://github.com/vultisig/vulti-blood/actions/runs/52932029219), commit `0fa84928`, each part on a machine of
 GitHub's (ubuntu-24.04), all at once, no cache: **14 of 14 green, 36 minutes** from first start to last end. Every part's minutes
-include making its tools (the pinned compiler is built in six of them, 6 to 7 minutes each; from the cache under one).
+include making its tools: the pinned compiler is built in six of them, 7 to 9 minutes each; restored from main's cache it takes
+seconds (run 52920561054). The longest part, a lot of the harnesses, does not use it, so the 36 minutes stay.
 
 | Part | What it checks | Before, min | After, min | Counts, after |
 |---|---|---|---|---|
