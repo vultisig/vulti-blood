@@ -3,7 +3,7 @@
 #
 #   watch/arm64-32-mac.sh <folder for the work> [sdk|core ...]        both, unless one is named
 #
-# sdk needs Xcode alone. core needs the compiler of vulti/targets-watch (42ce8dda) first in PATH, as `blood`, with BLOOD_STD_STORE at its own store.
+# sdk needs Xcode alone. core needs the compiler of vulti/targets-watch (7db3d811) first in PATH, as `blood`, with BLOOD_STD_STORE at its own store.
 # Every answer is a line that begins with "=". Send the whole output: a step that fails is an answer too.
 set -u
 here=$(cd "$(dirname "$0")" && pwd); root=$(dirname "$here"); mkdir -p "$1"; w=$(cd "$1" && pwd); shift; [ $# -gt 0 ] || set -- sdk core

@@ -34,12 +34,10 @@ cat $W/watch.txt; export WATCH=$(head -1 $W/watch.txt | cut -d' ' -f1)
 git fetch origin vulti-wip/watch-phone; mkdir -p $W/look/watch; git show FETCH_HEAD:watch/arm64-32-mac.sh > $W/look/watch/arm64-32-mac.sh
 sh $W/look/watch/arm64-32-mac.sh $W/look/out sdk 2>&1 | tee $W/sdk.txt
 
-# W3. The compiler for this target (once; not the app's compiler)
+# W3. The compiler for this target (once; not the app's compiler). One already built from 58cbbf01 with the perl line does as well: go on with W4
 curl -fL -o $W/seed.tgz https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-macos-arm64.tar.gz
 echo "cc95dee3f8a31e936fe7514a99278d6b0498cbb72079a117b37cb08515e1ce2a  $W/seed.tgz" | shasum -a 256 -c && tar xzf $W/seed.tgz -C $W/seed
-git -C $BLOOD fetch origin vulti/targets-watch && git -C $BLOOD worktree add --detach $W/src 58cbbf012b0a0aef59b2742ae223c4576ce0edb3
-perl -pi -e 's/\["-r", "-arch", "arm64"\]/["-r", "-arch", "arm64_32"]/' $W/src/compiler/drive_core/toolchain/link_apple.blood
-git -C $W/src diff --stat        # link_apple.blood, 1 line
+git -C $BLOOD fetch origin vulti/targets-watch && git -C $BLOOD worktree add --detach $W/src 7db3d8119f0358743f03ed02bd8f1bb2ceaa6f70
 unset BLOOD_STD_STORE BLOOD_DB BLOOD_CPU BLOOD_LTO BLOOD_CC BLOOD_RELEASE_CC BLOOD_LIBLLVM; export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 mkdir -p $W/bin; (cd $W/src && BLOOD_CACHE_DIR=$W/cache-seed $W/seed/blood build --release blood.drive.main -o $W/bin/blood)
 (cd $W/src && BLOOD_CACHE_DIR=$W/cache $W/bin/blood build --std-store $W/std)
@@ -103,7 +101,7 @@ xcrun devicectl device process launch --device $WATCH org.vulti.blood.watch
 
 - Without the iPhone app of this tree, under `org.vulti.blood`, the watch app shows its first screen and nothing more. The iPhone app now on the owner's phone has no watch part.
   It may be replaced (decision 89, under decision 82's conditions). Until it is, W6 shows checks 1 and 10 alone. W0 to W6 install nothing on the phone.
-- W3's one-line change is needed: the compiler hands `arm64` to Apple's linker for this target too. Found by reading; the targets session has it.
+- Apple's linker may refuse W4's library (`ld -r -arch arm64_32` with an export list and aliases was never tried): then send ld's own lines, whole.
 - The Blood core has never been linked by Apple's linker for `arm64_32`, nor run on a watch. If W2 says that `timespec` is not two 32-bit words, stop: clocks and waits would be wrong.
 - A processor fault in the core ends the app with no message of ours.
 - After new keys the watch is left out and has to be added again. "This device, a watch and a QR code" at setup is not there.
