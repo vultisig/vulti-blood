@@ -280,4 +280,5 @@ held: what cannot be read is taken for gone~app/core/member.blood~s/let .Some(ke
 held: the same saves are taken over again~app/core/accounts.blood~s/ || done < gone.len() { return n }/ || n > 64 { return n }/~is taken to the owner's inbox once
 held: one goes though its place here cannot be told~app/core/member.blood~/\.mine").is_none() { continue }$/d~is taken to the owner's inbox once
 a save that waits, discarded: the other open device is told of it only with the next change~app/core/session.blood~s/^    2 \* std.bytes.load_u64_le(all, all.len() - 8) - .*$/    std.bytes.load_u64_le(all, all.len() - 8)/~a save that waits, settled on one of two
-log: how many there are is not asked again~app/core/session.blood~s/if after == all { return/if after >= all { return/~is asked while many records come in
+log: how many there are is not asked again~app/core/session.blood~s/if now == was { return/if now >= was { return/~is asked while many records come in
+log: the last count is said where none stood still~app/core/session.blood~s/^    first$/    was/~ends with a number that is too low
