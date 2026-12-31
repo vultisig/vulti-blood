@@ -281,14 +281,17 @@ def travel():
     for i in range(FIRST, FIRST + N):
         fresh(); mover = os.environ.get("MOVER") or "ab"[i % 2]; m = M[mover]; T = now() + BASE * 1000; S = {w: Script(x) for w, x in M.items()}; saver, other = ("a", "b") if (i // 2) % 2 == 0 else ("b", "a"); n = STEPS[-1][0] // 2; name = f"travel{i}"
         for k in range(n):
-            h, p = f"t{k}.example", f"Test-{k}!way"; S[saver].at(T + k * 2000); S[saver].add(*form(h, p)); S[saver].note(f"p{k}", "press\tSave\t1.4"); S[other].note(f"s{k}", f"seen\t{h}\t{p}\t75")
+            h, p = f"t{k}.example", f"Test-{k}!way"; S[saver].at(T + k * 2000); S[saver].add(*form(h, p)); S[saver].note(f"p{k}", "press\tSave\t1.4"); S[other].note(f"s{k}", f"seen\t{h}\t{p}\t{170 if k == 0 else 170 + 2 * (n - k)}")
         for s in S.values(): s.note("all", f"count\t{LOGINS + 1 + n}\t60"); s.at(T + (n * 2 + 5) * 1000)
+        S[saver].at(T + (n * 2 + 150) * 1000)   # it stays open until the other has it all, two and a half minutes at most
         if place != "here": tunnel(m)
-        ps = both(S["a"], S["b"], name); marks = []
+        trace(True); ps = both(S["a"], S["b"], name); marks = []
         for s, what in STEPS[1:-1]:
             time.sleep(max(0, (T + s * 1000 - now()) / 1000)); marks.append((s, now() - T))
             {"another address": lambda: move(m, 3), "UDP blocked": lambda: udp(m, False), "UDP again": lambda: udp(m, True), "the relay cut": lambda: relay(m, False), "the relay again": lambda: relay(m, True), "no network for 30 s": lambda: gone(m, False), "the network again": lambda: gone(m, True), "home again": lambda: move(m, 2)}[what]()
-        g = {}; x = finish(*ps, S["a"], S["b"], name); every = [y["all"] is not None for y in x]; [g.update(y) for y in x]; P = [g[f"p{k}"] for k in range(n)]; Q = [g[f"s{k}"] for k in range(n)]; lost = sum(q is None for q in Q)
+        p, q = ps if saver == "a" else ps[::-1]; end(q, 230); time.sleep(3); p.m.sh(f"kill -TERM $(cat {p.pidfile})", must=False)
+        g = {}; x = finish(*ps, S["a"], S["b"], name); trace(False); every = [y["all"] is not None for y in x]; [g.update(y) for y in x]; P = [g[f"p{k}"] for k in range(n)]; Q = [g[f"s{k}"] for k in range(n)]; lost = sum(q is None for q in Q)
+        keep(name, [None if x is None or y is None else y - x for x, y in zip(P, Q)], 45000, start=T, moves=marks, mover=mover, saver=saver)
         print(f"     {way} round {i}: {mover} moves, {saver} saves: {n - lost} of {n} came, both have exactly {LOGINS + 1 + n}: {every}", flush=True)
         # The silence of a step: the longest that a login took which was saved in it, for that is what the other person waits.
         for (s, what), (e, _) in zip(STEPS, STEPS[1:]):
