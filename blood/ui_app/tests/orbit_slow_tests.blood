@@ -81,9 +81,11 @@ test "the home moves with another program in front and round an alert, and asks 
     assert s.window_frames() == .Steady
     for hz in [60u64, 90, 120] {
         s.orbit.last = 0
+        // Before the first comet, which wants every picture.
+        s.sky = app.sky.Sky {}
         let (now, drawn) = (1000000000u64, 0u64)
-        for _ in 0..hz * 10 { if s.motion_due(now) { s.advance_motion(now); drawn += 1 }; now += 1000000000 / hz }
-        assert drawn >= 290 && drawn <= 310
+        for _ in 0..hz * 4 { if s.motion_due(now) { s.advance_motion(now); drawn += 1 }; now += 1000000000 / hz }
+        assert drawn >= 116 && drawn <= 124
     }
 }
 

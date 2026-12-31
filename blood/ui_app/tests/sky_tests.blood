@@ -12,29 +12,29 @@ fn watched(seed: u64) -> app.App {
 /// `seconds` more, in pictures of `ms`.
 fn on(mut s: app.App, mut now: u64, seconds: f64, ms: u64 = 33) { let n = (seconds * 1000.0 / ms.to_f64()).to_u64(); for _ in 0..n { now += ms * 1000000; s.advance_motion(now) } }
 
-fn room() -> app.sky.Room { app.sky.Room { w: 390.0, h: 760.0, x: 195.0, y: 150.0, k: 0.58, words: [ui.Rect { x: 0.0, y: 250.0, w: 390.0, h: 80.0 }], clear: [ui.Rect { x: 18.0, y: 330.0, w: 354.0, h: 110.0 }] } }
+fn room() -> app.sky.Room { app.sky.Room { w: 390.0, h: 760.0, x: 195.0, y: 150.0, k: 0.58, words: [ui.Rect { x: 0.0, y: 250.0, w: 390.0, h: 80.0 }], clear: [ui.Rect { x: 18.0, y: 340.0, w: 354.0, h: 110.0 }], dx: 0.0, dy: 0.0 } }
 
 test "sky: the stars, the comets, the line, the figures and what is rare come in their order, and never two acts at once" {
     for k in 0u64..40u64 {
         let sky = app.sky.Sky { seed: START + k * 1000003 }
-        for (at, n) in [(9.0f64, 0u64), (14.0, 1), (100.0, 25)] { sky.at = at; let all = sky.ground(room()).len(); assert (n == 0 && all == 0) || (n > 0 && all >= n) }
-        // Comets, on no fixed beat.
-        let (last, gaps) = (app.sky.comet_from(sky.seed, 0), 0.0f64)
-        assert last >= 25.0 && last < 31.0
-        for i in 1u64..200u64 {
-            let at = app.sky.comet_from(sky.seed, i)
-            assert at - last >= 8.0 && at - last <= 20.0
-            gaps = std.num.max(gaps, std.f64.abs(at - last - app.sky.COMET_EVERY))
-            last = at
+        // Something is there within two seconds, ten stars within ten, and more with time. (Those that would stand at the words are left out.)
+        for (at, n) in [(0.5f64, 0u64), (2.0, 2), (4.9, 9), (100.0, 50)] { sky.at = at; let all = sky.ground(room()).len(); assert (n == 0 && all == 0) || (n > 0 && all >= n) }
+        // Who waits half a minute for a prompt sees a comet by the 7th second, a figure by the 15th, one more comet, that a ring catches, and the badges in line.
+        assert app.sky.comet_from(sky.seed, 0) <= 6.7 && app.sky.act_of(sky.seed, 0) == .Figure && app.sky.act_from(sky.seed, 0) <= 15.0
+        assert app.sky.caught(sky.seed, 1) && app.sky.act_of(sky.seed, 1) == .Line && app.sky.act_of(sky.seed, 2) == .Scatter && app.sky.act_from(sky.seed, 1) < 31.0
+        // From then on something begins every 6 to 10 seconds, on no fixed beat, and no act before the last one is over.
+        let (least, most, some) = (100.0f64, 0.0f64, 0u64)
+        for i in 0u64..200u64 {
+            let (a, b) = (app.sky.act_from(sky.seed, i) - app.sky.comet_from(sky.seed, i), app.sky.comet_from(sky.seed, i + 1) - app.sky.act_from(sky.seed, i))
+            for gap in [a, b] { least = std.num.min(least, gap); most = std.num.max(most, gap) }
+            assert app.sky.act_from(sky.seed, i) + app.sky.act_long(app.sky.act_of(sky.seed, i)).to_f64() < app.sky.act_from(sky.seed, i + 1)
+            if app.sky.caught(sky.seed, i) { some += 1 }
         }
-        assert gaps > 2.0
-        // The acts: each over before the next, and one of each kind in any seven later ones.
-        assert app.sky.act_of(sky.seed, 0) == .Line && app.sky.act_of(sky.seed, 1) == .Figure && app.sky.act_from(sky.seed, 0) == 45.0 && app.sky.act_from(sky.seed, 1) == 75.0
-        for i in 0u64..200u64 { assert app.sky.act_from(sky.seed, i) + app.sky.act_long(app.sky.act_of(sky.seed, i)).to_f64() < app.sky.act_from(sky.seed, i + 1) }
-        for round in 0u64..20u64 {
+        assert least >= 6.0 && most <= 10.0 && most - least > 2.0 && some > 50 && some < 110
+        for round in 0u64..10u64 {
             let (dark, lines) = (0u64, 0u64)
-            for i in 0u64..7u64 { match app.sky.act_of(sky.seed, 4 + 7 * round + i) { .Eclipse => dark += 1, .Line => lines += 1, _ => () } }
-            assert dark == 1 && lines == 1
+            for i in 0u64..16u64 { match app.sky.act_of(sky.seed, 4 + 16 * round + i) { .Eclipse => dark += 1, .Line => lines += 1, _ => () } }
+            assert dark == 1 && lines == 3
         }
         // What `now` says is what the list says.
         for i in 0u64..60u64 { sky.at = app.sky.act_from(sky.seed, i) + 1.0; let .Some(a) = sky.now() else { assert false; return }; assert a.n == i && a.act == app.sky.act_of(sky.seed, i) && std.f32.abs(a.t - 1.0) < 0.01 }
@@ -65,6 +65,7 @@ test "sky: an hour of it: no badge jumps or meets another, nothing is dropped, a
     let (s, now) = (watched(START), START)
     s.orbit.left = 0.0
     let (was, early, late) = (s.badges(), 0.0f32, 0.0f32)
+    let (some, more, a_few, many) = (0.0f64, 0.0f64, 0.0f64, 0.0f64)
     let minutes: Vec<u64> = []
     for i in 0u64..109090u64 {
         now += 33000000
@@ -80,11 +81,13 @@ test "sky: an hour of it: no badge jumps or meets another, nothing is dropped, a
         if i % 7 != 0 { continue }
         // What the page has of light at this moment: how much of it, and that all of it is drawn (a canvas takes 256 strokes).
         let (ground, round) = (s.sky.ground(room()), s.sky.under(all))
-        assert ground.len() < 200 && round.len() < 200
+        assert ground.len() < 256 && round.len() < 200
         let light = 0.0f32
         for x in ground { assert x.a >= 0.0 && x.a <= 0.95; light += x.a * x.w * (std.f32.hypot(x.x1 - x.x0, x.y1 - x.y0) + x.w) }
         for x in round { assert x.a >= 0.0 && x.a <= 0.95; light += x.a * x.w * (std.f32.hypot(x.x1 - x.x0, x.y1 - x.y0) + x.w) }
         if s.sky.at < 180.0 { early = std.num.max(early, light) } else { late = std.num.max(late, light) }
+        if s.sky.at > 90.0 && s.sky.at < 180.0 { some += light.to_f64(); a_few += 1.0 }
+        if s.sky.at > 180.0 { more += light.to_f64(); many += 1.0 }
         // No minute is as one before it was.
         if i % 1820 == 0 {
             let mark = 0u64
@@ -93,7 +96,7 @@ test "sky: an hour of it: no badge jumps or meets another, nothing is dropped, a
             minutes.push(mark)
         }
     }
-    assert minutes.len() >= 59 && late < early * 1.35
+    assert minutes.len() >= 59 && late < early * 1.5 && more / many < 1.25 * some / a_few
 }
 
 test "sky: it is the same with no vault, one, two, a decoy and whatever waits" {
@@ -212,11 +215,12 @@ test "sky: an alert and Reduce Motion have none of it at once, and the home that
     assert s.sky.at == 0.0
 }
 
+fn told(w: app.walk.Walk) -> str { let out = ""; for n in w.tree() { if !n.text.is_empty() || n.role != 0 { out.push("${n.role} ${n.text}\n") } }; out }
+
 test "sky: a screen reader is told the same after three minutes as at first" {
     let s = watched(START)
     let w = app.walk.Walk.new(move s, "")
     w.resize(390.0, 760.0)
-    let told = |w: app.walk.Walk| -> str { let out = ""; for n in w.tree() { if !n.text.is_empty() || n.role != 0 { out.push("${n.role} ${n.text}\n") } }; out }
     let first = told(w)
     let now = START
     for _ in 0..12 { on(mut w.s, mut now, 15.0); w.draw(); assert told(w) == first }

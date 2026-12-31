@@ -100,44 +100,82 @@ fn App.badges(s: App) -> [app.sky.Badge; 7] {
 fn App.sky_shown(s: App) -> bool { !s.still && s.error.is_empty() }
 fn App.round(s: App) -> app.sketch.Round {
     let badges = s.badges()
-    if !s.sky_shown() { return app.sketch.Round { badges, under: [], moon: .None, of: 7 } }
-    app.sketch.Round { badges, under: s.sky.under(badges), moon: s.sky.moon(badges), of: s.sky.moon_of() }
+    if !s.sky_shown() { return app.sketch.Round { badges, under: [], moon: .None, of: 7, away: false, glow: 0.0 } }
+    app.sketch.Round { badges, under: s.sky.under(badges), moon: s.sky.moon(badges), of: s.sky.moon_of(), away: s.sky.scattered() > 0.0, glow: s.sky.shining() }
 }
 /// The rings can be played with. On a window so low that the page scrolls, a pull is the page's.
 fn App.sky_plays(s: App) -> bool { s.sky_shown() && s.h >= 550.0 && s.home_moves() }
+/// The free ground of the home, between its lines: a tap there makes a ripple and a star. It is as high as what is left over.
+fn free_ground(s: App, mut v: ui.View<Msg>, key: str) {
+    if !s.sky_plays() { v.spacer(key, .Fixed { pt: 1.0 }, .Fill); return }
+    v.rect(key, ui.Box { w: .Fill, h: .Fill })
+    v.decorative()
+    v.on_drag { e => if e.kind == .End && !e.pulled { .Some(.SkyTap { x: e.x, y: e.y }) } else { Option<Msg>.None } }
+}
 fn sky_touch(e: ui.DragEvent, k: f32) -> Option<Msg> {
     let (x, y) = ((e.x - e.rect.x - e.rect.w / 2.0) / k, (e.y - e.rect.y - e.rect.h / 2.0) / k)
     .Some(.Sky { touch: match e.kind { .Start => .Grab { x, y }, .Move => .Pull { x, y }, _ => .Let { x, y, tap: !e.pulled } } })
 }
 
+fn about(x: f32, half: f32, y: f32, h: f32) -> ui.Rect { ui.Rect { x: x - half, y, w: 2.0 * half, h } }
+
+/// The page as the sky needs it, in the points of its ground, which is `width` by `height`.
+fn App.sky_room(s: App, width: f32, height: f32) -> app.sky.Room {
+    let (x, y, k) = s.shield()
+    // The ground goes under a phone's system bars, or begins under the lines that stand over every screen.
+    let (dx, dy) = if width > s.w + 0.5 || height > s.tall + 0.5 { (s.wave.left, s.wave.top) } else { (0.0f32, -s.top_inset()) }
+    x += dx
+    y += dy
+    // The words under the shield, the field in the middle where there is one, and the buttons of the foot (`draw_home`).
+    let gets = s.gets()
+    let high: f32 = if gets { 156.0 } else { 206.0 }
+    let bottom = y - 135.0 * k - s.home_box().pad.top + s.h
+    let foot = bottom - high
+    let name = y + 135.0 * k + 6.0
+    let from = name + 64.0
+    let mid = (from + foot) / 2.0
+    let half = std.num.min(width - 32.0, 480.0) / 2.0
+    let words: Vec<ui.Rect> = [about(x, 54.0, name, 28.0), about(x, std.num.min(width / 2.0 - 16.0, 165.0), name + 30.0, 34.0), about(x, if gets { 130.0 } else { 60.0 }, foot, 48.0), about(x, if gets { 150.0 } else { 100.0 }, foot + 48.0, high - 48.0)]
+    if gets { words.push(about(x, half, mid - 34.0, 68.0)) }
+    // A figure has room beside the column, or else in the free ground over the buttons, over and under the field.
+    let clear: Vec<ui.Rect> = []
+    if width >= 860.0 { for left in [28.0f32, x + 260.0] { clear.push(ui.Rect { x: left, y: height * 0.12, w: width / 2.0 - 288.0, h: height * 0.7 }) } }
+    else {
+        let parts: Vec<(f32, f32)> = if gets { [(from + 24.0, mid - 58.0), (mid + 58.0, foot - 24.0)] } else { [(from + 24.0, foot - 24.0)] }
+        for (top, end) in parts { if end - top >= 72.0 { clear.push(ui.Rect { x: 22.0, y: top, w: width - 44.0, h: end - top }) } }
+    }
+    app.sky.Room { w: width, h: height, x, y, k, words, clear, dx, dy }
+}
+
 /// The sky in the ground of the home, under all that stands on it. A screen reader is told nothing of it.
 fn draw_sky(s: App, mut v: ui.View<Msg>, c: app.look.Ink, width: f32, height: f32) {
     if s.sky.at <= app.sky.STARS_FROM || !s.sky_shown() || width < 1.0 || height < 1.0 { return }
-    let (x, y, k) = s.shield()
-    // The ground goes under a phone's system bars, or begins under the lines that stand over every screen.
-    let whole = width > s.w + 0.5 || height > s.tall + 0.5
-    if whole { x += s.wave.left; y += s.wave.top } else { y -= s.top_inset() }
-    let foot = std.num.min(height, y - 135.0 * k + s.h) - 150.0
-    let name = y + 135.0 * k + 6.0
-    let from = name + 86.0
-    let mid = (from + foot) / 2.0
-    let half = std.num.min(width - 32.0, 480.0) / 2.0
-    let words: Vec<ui.Rect> = [ui.Rect { x: x - 210.0, y: name, w: 420.0, h: 80.0 }, ui.Rect { x: x - half, y: mid - 36.0, w: 2.0 * half, h: 72.0 }, ui.Rect { x: x - 190.0, y: foot, w: 380.0, h: 150.0 }]
-    // A figure has room beside the column, or else over and under the field.
-    let clear: Vec<ui.Rect> = []
-    if width >= 860.0 {
-        for left in [28.0f32, x + 260.0] { clear.push(ui.Rect { x: left, y: height * 0.12, w: width / 2.0 - 288.0, h: height * 0.7 }) }
-    } else {
-        for top in [from, mid + 42.0] { if mid - 42.0 - from >= 64.0 { clear.push(ui.Rect { x: 18.0, y: top, w: width - 36.0, h: mid - 42.0 - from }) } }
+    let room = s.sky_room(width, height)
+    let all = s.sky.ground(room)
+    let out = s.sky.scattered()
+    if out > 0.0 {
+        // A trail behind each badge that is on its way.
+        let badges = s.badges()
+        let last = s.sky.loose(room, badges)
+        for j in 1u64..5u64 {
+            let was = s.sky.loose(room, badges, j.to_f32() * 0.09)
+            for i in 0u64..7u64 { all.push(app.sky.Ink { x0: last[i].0, y0: last[i].1, x1: was[i].0, y1: was[i].1, w: 5.0 - j.to_f32(), a: 0.36 * was[i].2 * (1.0 - j.to_f32() / 5.0), red: 1.0 }) }
+            last = was
+        }
     }
-    let all = s.sky.ground(app.sky.Room { w: width, h: height, x, y, k, words, clear })
     v.canvas_static("sky", ui.Size { w: width, h: height }) { mut g =>
         for i in all {
             if i.a <= 0.004 { continue }
-            g.line(ui.canvas.Pt.new(i.x0, i.y0), ui.canvas.Pt.new(i.x1, i.y1), ui.canvas.StrokeStyle { width: i.w, caps: ui.CAP_ROUND, ..ui.canvas.StrokeStyle.plain(app.sketch.sky_ink(c, i)) })
+            g.line(ui.canvas.Pt.new(i.x0, i.y0), ui.canvas.Pt.new(i.x1, i.y1), ui.canvas.StrokeStyle { width: i.w, caps: if std.f32.abs(i.x1 - i.x0) + std.f32.abs(i.y1 - i.y0) < 0.2 { ui.CAP_ROUND } else { 0 }, ..ui.canvas.StrokeStyle.plain(app.sketch.sky_ink(c, i)) })
         }
     }
     v.decorative()
+    if out > 0.0 {
+        let loose = app.sketch.Sketch.new(c, s.dark)
+        loose.loose_badges(c, s.badges(), s.sky.loose(room, s.badges()), room.k)
+        app.sketch.show(mut v, "loose", loose, width, height, width)
+        v.decorative()
+    }
 }
 
 fn Orbit.lively(o: Orbit) -> bool { o.left > 0.0 }

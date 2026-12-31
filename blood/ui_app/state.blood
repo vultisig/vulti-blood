@@ -257,6 +257,8 @@ pub enum Msg {
     OrbitFrame
     /// A finger on the rings of the home (app.sky).
     Sky { touch: app.sky.Touch }
+    /// A tap in the free ground of the home, where in the window.
+    SkyTap { x: f32, y: f32 }
     Tick
     Look { dark: bool }
     Size { info: ui.WindowInfo }
@@ -1525,6 +1527,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
                 s.items.typing == .Some(NAME) && s.typed[NAME].is_empty() { s.enter(NAME, mut c) }
         }
         .OrbitFrame => (),
+        .SkyTap { x, y } => if s.home_moves() { s.sky.tap(x, y) },
         .Sky { touch } => if s.home_moves() { let all = s.badges(); s.sky.touch(touch, c.now_ns(), all, s.vaults.other == 0) },
         .Tick => (),
         .Rang => s.rang = true,
