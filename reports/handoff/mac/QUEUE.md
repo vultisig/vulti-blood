@@ -1628,6 +1628,7 @@ This one is worth installing over 4430 to 4434: two devices opened together link
 to 175 hold word for word with this commit. New to look at: (1) ten times: lock both, open both, seconds until linked. (2) ten asks from the extension over the relay,
 seconds from ask to shown, and from Share to seen. (3) `blood/ui_app/compare.sh VULTI_UI NEW 5 "1000 10000"` with a release build and nothing else running. Known: a share's
 page may stay "Sending" now and then (2 in 25); its mend comes in 4437. The iPhone's log (iOS queue 64 and the ask of 10:06 UTC) is read before anything is installed there.
+**READ FIRST (2026-12-31 15:57 UTC): 4436, main `b7af1c731076fc04cfacdfae297b89f819e94c04`, fast gate 981 of 981, takes the place of 4435 in this item, if 4435 is not installed yet. If it is, leave it. All else in the item holds.**
 
 **177. THE PIXEL: WHAT AN UNLOCK WITH MANY LOGINS TAKES IN THE CORE (2026-12-31, core session). One command, no app, nothing installed.** Branch `vulti-wip/phone-unlock`, commit
 `f49551fca4c40f9ff9040e031f963c16abfb93dc`, in a worktree of its own; Blood as for the Android library, `ANDROID_NDK_HOME` set, the Pixel on adb, awake, cool, nothing else running on it:
