@@ -240,13 +240,13 @@ test "a vault whose key is gone, or that lies under another name: one page says 
 test "the vault's file cannot be read: at the first start a message, at the next the page with the way out, and neither once it reads" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100), app.Inline(b.waiting) } {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let chain = std.sync.Shared.new_mutex<Chain>(Chain { says: [.Ready] })
         defer std.sync.Shared.release_mutex<Chain>(move chain)
-        provide { app.device.Memory(b.files), Soon(chain, b.keys) } { let o = app.keep_tests.open("blood test one")?; o.end() }
+        provide { app.device.Memory(b.files), Soon(chain, b.keys), app.Inline(b.waiting) } { let o = app.keep_tests.open("blood test one")?; o.end() }
         let vault = provide { app.device.Memory(b.files) } { app.device.Disk.read(app.stored.MAIN) }
         for (reads, page) in [(false, false), (false, true), (true, false), (false, false)] {
-            provide { app.decoy_slot_tests.Mute(b.files, if reads { "none of them" } else { app.stored.MAIN }), Soon(chain, b.keys) } {
+            provide { app.decoy_slot_tests.Mute(b.files, if reads { "none of them" } else { app.stored.MAIN }), Soon(chain, b.keys), app.Inline(b.waiting) } {
                 let s = app.App.new(app.words.Words.english())
                 s.load()
                 let w = app.screens_tests.walk(move s)
@@ -267,7 +267,7 @@ test "the vault's file cannot be read: at the first start a message, at the next
         provide { Soon(chain, b.keys) } {
             let d = b.files
             d.with_mutex { mut f => f.written("main/unread", T0 + 60) }
-            for (at, page) in [(T0 + 100, false), (T0 + 180, true)] { provide { AtTimes(d), app.device.Fixed(at) } {
+            for (at, page) in [(T0 + 100, false), (T0 + 180, true)] { provide { AtTimes(d), app.device.Fixed(at), app.Inline(b.waiting) } {
                 let s = app.App.new(app.words.Words.english())
                 s.load()
                 let w = app.screens_tests.walk(move s)
@@ -277,7 +277,7 @@ test "the vault's file cannot be read: at the first start a message, at the next
             } }
         }
         // With another vault on this device the page would shut that one off too: the message alone, at any start.
-        provide { app.decoy_slot_tests.Mute(b.files, app.stored.MAIN), Soon(chain, b.keys) } {
+        provide { app.decoy_slot_tests.Mute(b.files, app.stored.MAIN), Soon(chain, b.keys), app.Inline(b.waiting) } {
             let s = app.App.new(app.words.Words.english())
             s.load()
             s.route.other = true
@@ -319,21 +319,21 @@ layer Unreadable(root: str): app.device.Disk needs { std.sys.Fs, std.os.Libc } {
 test "Start anew, where the vault's file cannot be read: the old files lie beside, all of them, and a vault may be added" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100), app.Inline(b.waiting) } {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let dir = std.r#test.TempDir.with_prefix("unread")?
         defer dir.close_quiet()
         let root = dir.path().clone()
         let chain = std.sync.Shared.new_mutex<Chain>(Chain { says: [.Ready] })
         defer std.sync.Shared.release_mutex<Chain>(move chain)
         let (slots, vault): (Vec<str>, Vec<u8>) = ([], [])
-        provide { app.device.Folder(root.clone()), Soon(chain, b.keys) } {
+        provide { app.device.Folder(root.clone()), Soon(chain, b.keys), app.Inline(b.waiting) } {
             let o = app.keep_tests.open("blood test one")?
             o.end()
             slots = app.device.Disk.names("slots")
             vault = app.device.Disk.read(app.stored.MAIN) ?? []
             assert slots.len() >= 5 && vault.len() > 100
         }
-        provide { Unreadable(root.clone()), Soon(chain, b.keys) } {
+        provide { Unreadable(root.clone()), Soon(chain, b.keys), app.Inline(b.waiting) } {
             let first = app.App.new(app.words.Words.english())
             first.load()
             first.end_app()
