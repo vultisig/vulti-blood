@@ -102,7 +102,7 @@ AutoFill: the logins shared with this device are not looked at~app/core/fill.blo
 a code on a page beside other things is not read~app/core/files.blood~s/let t = clean ?? on_a_page(mut p)?/let t = clean?/~a code on a page is read
 a revealed value stays after the login has another~app/state.blood~s/^    s.reveal_again()$//~that is revealed is the
 a revealed value stays when its login has gone~app/state.blood~s/else { s.hide(); return }/else { return }/~a login that is revealed and goes
-the list behind Settings takes the sheet's width~app/state.blood~s/std.num.min(COLUMN, s.w - 2.0 \* ASIDE)/std.num.min(COLUMN, s.page_wide() - 2.0 * ASIDE)/~the list behind Settings
+the list behind Settings takes the sheet's width~app/state.blood~s/std.num.min(COLUMN, s.w - 2.0 \* s.aside())/std.num.min(COLUMN, s.page_wide() - 2.0 * s.aside())/~the list behind Settings
 hung disk: the vault is ended under a save that is out~app/jobs.blood~s/if s.old_waits() \&\& !s.saving() {/if s.old_waits() {/~a save that hangs at any of its files
 hung disk: a refusal after Lock is not told~app/saves.blood~s/^    if !s.open.there() \&\& fault.is_some() \&\& then.by_person() .*$//~a save that hangs at any of its files
 hung disk: a round that is given up keeps its times~app/saves.blood~s/^    if s.cut \&\& .*$//~a round that is given up
@@ -455,7 +455,7 @@ setup: Unix quotes on Windows~app/screens/d_setup.blood~s/helper.ends_with(.*vul
 setup: the Mac's text on Linux~app/screens/d_setup.blood~s/ || helper.ends_with("\/bin\/vulti-mcp")//~on Linux the text
 setup: a path with a space is not quoted~app/screens/d_setup.blood~s/helper.contains(" ")/false/~text for each agent
 setup: the page has no such section~app/screens/health.blood~s/^            app.system.draw_setup(s, mut v, c)$//~the health page: an agent
-reach: an agent's All and None are not there~app/screens/d_agent.blood~s/^            app.look.button(mut v, "\(all\|none\)".*$//~an agent's two questions
+reach: an agent's All and None are not there~app/screens/d_agent.blood~s/^ *app.look.button(mut v, "\(all\|none\)".*$//~an agent's two questions
 reach: an agent's Allow is not there~app/screens/d_agent.blood~s/^            app.look.button(mut v, "allow".*$//~an agent's two questions
 reach: an SSH ask cannot be allowed for a while~app/screens/d_ssh.blood~s/^                app.look.button(mut v, "allow".*$//~another device's SSH ask
 reach: a bot's page is not under Sharing~app/screens/sharing.blood~s/^        app.system.draw_bot(s, mut v, id, c)$//~a bot: its ask is ticked

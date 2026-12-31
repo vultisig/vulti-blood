@@ -41,22 +41,26 @@ test "grouped phone actions keep separate targets and fit captions before the ch
                 }
                 assert named == 1
                 if !os.phone() {
-                    assert hit.h == (if key == "change" { 13.0 } else { 36.0 })
+                    let least: f32 = if key == "change" { 13.0 } else { 36.0 }
+                    assert if s.narrow() { hit.h >= least } else { hit.h == least }
                     continue
                 }
-                assert hit.h == (if os == .Android { 48.0 } else { 44.0 }) && hit.w == room && hit.y == y
+                let least: f32 = if os == .Android { 48.0 } else { 44.0 }
+                // A narrow row is as high as its words need.
+                assert (if s.narrow() { hit.h >= least } else { hit.h == least }) && hit.w == room && hit.y == y
                 y += hit.h
                 let .Some(button) = scene.control(id) else { assert false; return }
                 assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(button)
                 assert scene.pick(.Control, hit.x + hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(button)
                 let face = row.child("face")
                 if key == "counts" || key == "details" {
-                    let label = scene.rect_of(face.child("label")) ?? ui.Rect.zero()
+                    let words = if s.narrow() { face.child("words") } else { face }
+                    let label = scene.rect_of(words.child("label")) ?? ui.Rect.zero()
                     let go = scene.rect_of(face.child("go")) ?? ui.Rect.zero()
                     assert label.w > 0.0 && label.x + label.w <= go.x && go.w == 6.0 && go.x + go.w <= room
                     if key == "counts" {
-                        let end = scene.rect_of(face.child("value")) ?? ui.Rect.zero()
-                        assert end.w > 0.0 && label.x + label.w <= end.x && end.x + end.w <= go.x
+                        let end = scene.rect_of(words.child("value")) ?? ui.Rect.zero()
+                        assert end.w > 0.0 && (if s.narrow() { label.y + label.h <= end.y && end.y + end.h <= hit.y + hit.h } else { label.x + label.w <= end.x }) && end.x + end.w <= go.x
                     }
                 } else {
                     let label = scene.rect_of(face.child("t")) ?? ui.Rect.zero()

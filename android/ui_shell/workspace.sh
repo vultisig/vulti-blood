@@ -18,6 +18,8 @@ if [ -n "${UI_TREE:-}" ]; then
         patch -s -d "$ui" -p1 < "$root/blood/ui_app/origin.patch"
     fi
 fi
+# The system's text size grows the app's whole window (Main.java asks for it; the sheets have sheet_scale.blood).
+patch -s -d "$to" -p1 < "$here/text-size.patch"
 edit 's#"pkg/ui/app",#"pkg/ui/app", "pkg/ui/android",#' "$to/workspace.blood"
 # From 0.0.27 on the Android toolkit's tests read XML.
 if grep -Fq 'Dep { name: "xml" }' "$ui/android/package.blood"; then
