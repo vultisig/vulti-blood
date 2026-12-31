@@ -241,7 +241,10 @@ class Look:
         import watchos
         r = subprocess.run([sys.executable, str(here / "names.py"), "--say", "PHONE_ID"], capture_output=True, text=True, env=dict(os.environ, VB_KIND="release"))
         if r.returncode: self.faults.append(f"names.py --say PHONE_ID: {r.stderr.strip()[:120]}"); return
-        self.faults += watchos.faults(p, r.stdout.strip(), {n: (here.parent / n).read_bytes() for n in ("NOTICE", "THIRD-PARTY-NOTICES.md")}, version())
+        with tempfile.TemporaryDirectory() as d:
+            m = subprocess.run([sys.executable, str(here.parent / "checks/notices/parts.py"), "put", "watch", d], capture_output=True, text=True)
+            if m.returncode: self.faults.append(f"parts.py put watch: {m.stderr.strip()[:120]}"); return
+            self.faults += watchos.faults(p, r.stdout.strip(), {f.name: f.read_bytes() for f in Path(d).iterdir()}, version())
 
     def deb(self, p):
         v, n = version()

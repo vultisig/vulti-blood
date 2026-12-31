@@ -11,7 +11,7 @@ const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 
 /// PAGE_NAME=app.html: the app's own page, whose vaults stay in the browser, in place of the one with all the devices.
 const ENTRY = process.env.PAGE_NAME || 'index.html', APP = process.env.APP ? true : ENTRY === 'app.html'
 // A folder of out.py --host: its worker holds the page's files in a cache of its own, and asks for some by their plain names.
-const OWN = fs.existsSync(path.join(HERE, 'sw.js')), PLAIN = /\/(index\.html|link\.html|sw\.js|LICENSES\.txt|NOTICE\.txt|THIRD-PARTY-NOTICES\.md|icon\.svg|icon-(192|512)\.png)$/
+const OWN = fs.existsSync(path.join(HERE, 'sw.js')), PLAIN = /\/(index\.html|link\.html|sw\.js|LICENSES?\.txt|NOTICE\.txt|THIRD-PARTY-NOTICES\.md|icon\.svg|icon-(192|512)\.png)$/
 let good = 0, bad = 0
 const check = (what, ok, more = '') => { ok ? good++ : bad++; console.log(ok ? 'ok  ' : 'FAIL', what, more) }
 const PRESSED = [7, 9, 12, 64, 65, 66, 69, 73]

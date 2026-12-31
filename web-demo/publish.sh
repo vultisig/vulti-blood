@@ -14,14 +14,16 @@ t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 git init -q -b gh-pages "$t/site"
 if git -C "$t/site" fetch -q --depth 1 "$remote" gh-pages 2>/dev/null; then git -C "$t/site" reset -q --soft FETCH_HEAD
 elif [ -n "$(git ls-remote "$remote" refs/heads/gh-pages)" ]; then echo "gh-pages is there and could not be fetched" >&2; exit 1; fi
-git -C "$root" archive "$rev" web-demo/page web-demo/stamp.py NOTICE THIRD-PARTY-NOTICES.md | tar -xf - -C "$t"
+git -C "$root" archive "$rev" web-demo/page web-demo/stamp.py checks/notices THIRD-PARTY-NOTICES.md NOTICE LICENSE | tar -xf - -C "$t"
 line=$(python3 "$t/web-demo/stamp.py" --check) || { echo "$line" >&2; exit 1; }
 node "$here/paste.cjs" "$t/web-demo/page" || { echo "the paste check fails: not published" >&2; exit 1; }
 # Right after a paste as well: a copy that is let go of unwiped is there in one of three then, after a Lock only now and then.
 NOW=1 RUNS=6 node "$here/paste.cjs" "$t/web-demo/page" || { echo "a paste leaves a copy: not published" >&2; exit 1; }
 node "$here/looks.cjs" "$t/web-demo/page" || { echo "what the page draws does not fit: not published" >&2; exit 1; }
-cp -R "$t/web-demo/page/." "$t/site/"; cp "$t/NOTICE" "$t/site/NOTICE.txt"; cp "$t/THIRD-PARTY-NOTICES.md" "$t/site/"      # as out.py does
-: > "$t/site/.nojekyll"; chmod 644 "$t/site"/*.*
+cp -R "$t/web-demo/page/." "$t/site/"
+# Whose work is on the page, from the same commit (checks/notices/parts.txt).
+python3 -B "$t/checks/notices/parts.py" put wasm "$t/site"; mv "$t/site/NOTICE" "$t/site/NOTICE.txt"; mv "$t/site/LICENSE" "$t/site/LICENSE.txt"
+ : > "$t/site/.nojekyll"; chmod 644 "$t/site"/*.*
 git -C "$t/site" add -A
 if git -C "$t/site" rev-parse -q --verify HEAD >/dev/null && git -C "$t/site" diff --cached --quiet; then echo "it is there already: $line"; exit 0; fi
 git -C "$t/site" -c user.name=vulti-admin -c user.email=32980929+vulti-admin@users.noreply.github.com commit -q -m "The web demo: $line

@@ -22,7 +22,15 @@ targets:
           test "$PRODUCT_BUNDLE_IDENTIFIER" = org.vulti.blood
           test "$DEVELOPMENT_TEAM" = 243DQ8379V
           python3 "$SRCROOT/../source/ios/lab/check-package.py" "$SRCROOT/.."
+    # After all else and before Xcode signs: the privacy manifest from what this program calls (apple-store/privacy.py).
+    postBuildScripts:
+      - name: Privacy manifest
+        basedOnDependencyAnalysis: false
+        script: python3 "$SRCROOT/../source/apple-store/privacy.py" write "$CODESIGNING_FOLDER_PATH"
     sources:
+      # Whose work is in it (checks/notices/parts.txt).
+      - path: notices
+        buildPhase: resources
       - path: words.pack
         buildPhase: resources
       - path: words
@@ -38,13 +46,6 @@ targets:
         buildPhase: resources
       # Why it asks for the two radios of the watch, by language (project.sh).
       - path: usage
-        buildPhase: resources
-      # What apple-store/put.sh puts into the other builds, in all three bundles.
-      - path: ../source/apple-store/PrivacyInfo.xcprivacy
-        buildPhase: resources
-      - path: ../source/NOTICE
-        buildPhase: resources
-      - path: ../source/THIRD-PARTY-NOTICES.md
         buildPhase: resources
     settings:
       base:
@@ -78,14 +79,12 @@ targets:
   VultiAutoFill:
     type: app-extension
     platform: iOS
+    postBuildScripts:
+      - name: Privacy manifest
+        basedOnDependencyAnalysis: false
+        script: python3 "$SRCROOT/../source/apple-store/privacy.py" write "$CODESIGNING_FOLDER_PATH"
     sources:
       - path: ../source/ios/ext/AutoFill.m
-      - path: ../source/apple-store/PrivacyInfo.xcprivacy
-        buildPhase: resources
-      - path: ../source/NOTICE
-        buildPhase: resources
-      - path: ../source/THIRD-PARTY-NOTICES.md
-        buildPhase: resources
     dependencies:
       - framework: ../ioext/Frameworks/VultiFill.framework
         embed: false
@@ -110,14 +109,12 @@ targets:
   VultiShare:
     type: app-extension
     platform: iOS
+    postBuildScripts:
+      - name: Privacy manifest
+        basedOnDependencyAnalysis: false
+        script: python3 "$SRCROOT/../source/apple-store/privacy.py" write "$CODESIGNING_FOLDER_PATH"
     sources:
       - path: ../source/ios/ext/Share.m
-      - path: ../source/apple-store/PrivacyInfo.xcprivacy
-        buildPhase: resources
-      - path: ../source/NOTICE
-        buildPhase: resources
-      - path: ../source/THIRD-PARTY-NOTICES.md
-        buildPhase: resources
     dependencies:
       - framework: ../ioext/Frameworks/VultiFill.framework
         embed: false
