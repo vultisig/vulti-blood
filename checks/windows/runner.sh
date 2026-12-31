@@ -20,6 +20,13 @@ walk) bash "$root/blood/ui_app/walk.sh" "$p/vulti.exe" "$t/walk" > "$t/said" 2>&
     [ $r = 0 ] && grep -q ', 0 did not' "$t/said" || { grep -L '^ok ' "$t"/walk/log/*.txt | head -3 | xargs -r head -20; exit 1; } ;;
 installer) NATIVE=1 SIGNS="$p/signs.exe" bash "$here/installer.sh" "$p/setup-0.0.1.exe" "$p/setup-0.0.2.exe" | tee "$t/said"; r=$?; say "installer: $(tail -1 "$t/said")"; exit $r ;;
 msi) NATIVE=1 bash "$here/msi.sh" "$p/setup-0.0.1.msi" "$p/setup-0.0.2.msi" "$p/setup-0.0.2.exe" | tee "$t/said"; r=$?; say "the MSI: $(tail -1 "$t/said")"; exit $r ;;
+idle) export MSYS2_ARG_CONV_EXCL='*'; L=$(cygpath -u "${LOCALAPPDATA:?}") n="Vulti Blood"   # the installed release build at rest, five new starts: what it costs and who wakes
+    [ ! -e "$L/Programs/$n/vulti.exe" ] && [ ! -e "$L/$n" ] || { echo "$n is here already"; exit 2; }
+    powershell -NoProfile -c "New-NetFirewallRule -DisplayName vulti-idle-test -Direction Outbound -Action Block -Program '$(cygpath -w "$L/Programs/$n/vulti.exe")' | Out-Null" || { echo "no rule of the firewall's: the app is not started"; exit 2; }
+    timeout 200 "$p/release-setup.exe" /S; echo "ms to the window, processor ms in 8 s, processor ms in 5 s at rest, private MB, private working set MB, woken in 5 s"
+    for i in 1 2 3 4 5; do rm -rf "${L:?}/$n"; "$p/begin.exe" own "$(cygpath -w "$L/Programs/$n/vulti.exe")" 2> "$t/err" | tr -d '\r' | tee -a "$t/idle"; tr -d '\r' < "$t/err" | grep '^woken'; done
+    "$L/Programs/$n/uninstall.exe" /S; powershell -NoProfile -c "Remove-NetFirewallRule -DisplayName vulti-idle-test"
+    say "idle: woken $(cut -d' ' -f6 "$t/idle" | sort -n | paste -sd' '), processor ms at rest $(cut -d' ' -f3 "$t/idle" | sort -n | paste -sd' '), in the first 8 s $(cut -d' ' -f2 "$t/idle" | sort -n | paste -sd' ')"; [ "$(wc -l < "$t/idle")" = 5 ] ;;
 hand) export MSYS2_ARG_CONV_EXCL='*'; bad=0; L=$(cygpath -u "${LOCALAPPDATA:?}")
     for n in "Vulti Blood" "Vulti Blood Screens"; do [ ! -e "$L/Programs/$n/vulti.exe" ] && [ ! -e "$L/$n" ] || { echo "$n or a vault of it is here already: this check would take it off"; exit 2; }
         # The app that a person starts looks for its other devices: from here it reaches nothing but this machine. No rule of the firewall's, no start.
