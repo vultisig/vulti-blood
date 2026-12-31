@@ -1586,6 +1586,21 @@ of 4427; your logging on top, local only.
    open the phone's app 30 s later: the ask within 5 s; (e) an answered ask does not come up again. Your log's times for each.
 Known, mended in 4430: from a relay to a direct way takes some 6 s; a session may drop when a thread starves and stands again within a second.
 
+**170. NOT A HOLD: 4430 TAKES THE PLACE OF 4429 (2026-12-31 11:15 UTC): main `6e5d76349aae40c8b8c8ea367f5f2ac420ea9f64`, fast gate 936 of 936.**
+If 4429 is not installed yet, build 4430 instead: 169 and 168 hold word for word, with this commit. If 4429 is on the Mac already, let the owner finish
+its tests, then 4430. New in it: the guides with pictures (Settings, AutoFill, each browser and Safari; bringing passwords in), a relay left for a
+direct way within a second where the networks allow it, "No code came. Open Vulti on your other device, then try again."
+Look at, on a real Mac for the first time: each guide in light and dark, its button (does it open what it says, is the folder named "Vulti
+Extension"), the first start of a fresh copy with a home of its own (not the owner's vault).
+Known and open: sharing with another person may stay at "working" though the other side has it (3 of 125, not proven): if seen, the time and the log.
+
+**171. IPv6 ON A REAL MAC (2026-12-31 11:20 UTC); short, after 170's install.** From `vulti-wip/ipv6` 6bedd17c6, no app needed:
+`checks/net/libtailcat/ends/mac.sh /tmp/ends`. It compares how ours reads this Mac's addresses with how Go does and prints one line of counts, no
+address. That line into your results. It decides whether 4431 can go direct over IPv6; the layouts were checked by reading alone.
+WITH 4431, NOT NOW: the Mac's first-run rows, on a fresh user or a home of its own with no vault: (a) no question for the local network before its
+row is pressed or a device is paired; (b) press and allow: green; press and refuse: "Off" after up to 30 s; (c) after Off a press opens Privacy,
+Local Network; (d) Touch ID, filling in, Safari. Never by deleting the owner's vault or resetting a permission of the Mac's.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
