@@ -2564,6 +2564,14 @@ known to the Mac session.** The number is still 26.46 (4422): tell builds apart 
   - Separate and open: a device package over 524,288 bytes (6,000 made-up logins; 3,000 fit) also ends the session, in `push`.
   - The owner's Mac runs a local test build with the mend and a log of why sessions end (steps, counts, reasons). The next build replaces it.
 
+- **150: the 6,000 logins, as a script** (`large-vault/large-vault.sh`, no vault in it; it needs a pair as `pair.sh` leaves it). At 2c94b1300, local network: with 3,000 the locked copy synced with the open one (6 of 8 looks); with 6,000 never (0 of 8). "Show code" came in both once both were locked. No mend of mine for the limit.
+- **"Not connected." in a locked device's Inbox while the session is there.** Mended on `vulti-wip/inbox-connected` (75d37401c, on top of cc6923863).
+  - The owner's steps (both linked, one locks, its Inbox) on 2c94b1300 with a small vault: both sides hold a kept session and the Inbox says "Not connected." `connected()` left out a device without a name, and a locked one has no name for an open one.
+  - Now it says the name heard before, or "Device N". The new test in `auto_tests` fails before and passes after; auto, inbox, tries and pieces tests 41 of 41. The full suite was not run.
+  - Correction: my "relinks in about 3 s" was read from "Last synced"; the Inbox said "Not connected." in those runs too.
+  - Not known: whether the owner read "Not connected." or "Disconnected, time". The second is another line: a session that ended.
+- **156, first look (read only):** macOS's saved settings have two entries for `org.vulti.blood`: one set and allowed, one never set and not allowed. I did not find out which program the second is. The installed app does reach a private IPv4 address: a connection that it dialled itself stood while the Mac was locked. The page in System Settings was not opened.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
