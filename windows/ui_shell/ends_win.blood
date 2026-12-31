@@ -3,10 +3,8 @@ namespace app.ends_win
 
 pub shareable extern service Adapters {
     fn list(mut to: [u8]) -> i64 = "vw_addresses"
-    /// For `road.Options.changes`: a socket that is readable when this PC has another address or another way out: Wi-Fi, a cable, a VPN. Once for the program, and
-    /// `unwatch` when the road is closed. -1: Windows does not tell.
-    fn watch() -> i32 = "vw_net_watch"
-    fn unwatch() = "vw_net_end"
+    priv fn watch(port: i32) -> i32 = "vw_net_watch"
+    priv fn unwatch() = "vw_net_end"
 }
 
 /// The same, for a test to answer.
@@ -50,4 +48,22 @@ fn read(b: [u8]) -> Vec<libtailcat.Place> {
         at = at + 19 + k
     }
     out
+}
+
+/// For `road.Options.changes`: a socket that is readable when this PC has another address or another way out: Wi-Fi, a cable, a VPN. It is std's, whose wait knows no
+/// other. One at a time in the program; `end` it when the road is closed.
+pub linear struct Word { priv fd: std.os.Fd }
+pub fn Word.raw(w: Word) -> i32 { w.fd.borrow().raw_fd() }
+pub fn Word.end(move w: Word) needs { Adapters, std.sys.Net } { Adapters.unwatch(); let Word { fd } = move w; std.sys.Net.close_quiet(move fd) }
+
+/// None: Windows does not tell, and the network is looked at every so often.
+pub fn word() -> Option<Word> needs { Adapters, std.sys.Net } {
+    let here = std.sys.Ipv4Addr.from_octets([127, 0, 0, 1])
+    let fd = std.sys.bind_udp(std.sys.SocketAddr.v4(here, 0)) catch { _ => return .None }
+    let from = Adapters.watch((std.sys.Net.local_port(fd) catch { _ => 0 }).to_i32())
+    // It hears that one alone, and no other program of this PC.
+    if from > 0 && (try std.sys.Net.connect_fd(fd, std.sys.SocketAddr.v4(here, from.to_u16()))) is .Ok(_) { return .Some(Word { fd }) }
+    Adapters.unwatch()
+    std.sys.Net.close_quiet(move fd)
+    .None
 }

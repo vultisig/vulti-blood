@@ -24,10 +24,10 @@ pub fn probe() -> u8 needs { std.sys.Stdio, Adapters } {
     0
 }
 
-pub fn changes() -> u8 needs { std.sys.Stdio, std.sys.Poll, std.sys.Clock, Adapters, ui_shell.bell.Events } {
-    let from = Adapters.watch()
-    if from < 0 { app.say("FAIL Windows does not tell"); return 1 }
-    if Adapters.watch() != -1 { app.say("FAIL a second watcher") }
+pub fn changes() -> u8 needs { std.sys.Stdio, std.sys.Poll, std.sys.Clock, std.sys.Net, Adapters } {
+    let .Some(w) = move word() else { app.say("FAIL Windows does not tell"); return 1 }
+    defer w.end()
+    let from = w.raw()
     let p = std.sys.Poll.open() catch { _ => { app.say("FAIL no poller"); return 1 } }
     app.say("listens")
     let began = std.sys.Clock.now()
@@ -43,14 +43,9 @@ pub fn changes() -> u8 needs { std.sys.Stdio, std.sys.Poll, std.sys.Clock, Adapt
         let _ = try std.sys.Poll.wait(mut p, mut ready, .Some(500_000_000))
         let _ = try std.sys.Poll.deregister(mut p, from)
         turns = turns + 1
-        if ui_shell.bell.Events.network(from) != 0 { told = told + 1; app.say("told ${(std.sys.Clock.now() - began) / 1_000_000}"); std.sys.Clock.sleep(std.time.nanos(300_000_000)) }
+        if app.network_came(from) { told = told + 1; app.say("told ${(std.sys.Clock.now() - began) / 1_000_000}"); std.sys.Clock.sleep(std.time.nanos(300_000_000)) }
     }
     app.say("turns $turns")
     let _ = try std.sys.Poll.close(mut p)
-    Adapters.unwatch()
-    // It can be begun anew.
-    let again = Adapters.watch()
-    app.say(if again >= 0 { "again" } else { "FAIL not a second time" })
-    Adapters.unwatch()
     0
 }
