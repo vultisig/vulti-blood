@@ -54,3 +54,17 @@ table is about the faults after that, in the module's own code. The places no te
 where a value is zero with a chance of about 2^-256 (verifying a zero is tested); a bit in frost and in sync where the change gives the
 same result; a line of mldsa that belongs to ML-DSA-44 and is not compiled for ML-DSA-65. That is my reading of the code, not a proof.
 One fault in each says that a harness can fail, not that it would catch every fault.
+
+## The part `asks`, and the one program it fetches
+
+Two copies of the app, one vault, no network but iroh's relay: they open and lock in turn and ask each other for a code, and each ask comes up on the other one exactly once
+(`checks/net/iroh/app/gate.sh`, `in_turn.py`; four rounds). It guards what the owner met on 2026-12-31: a code asked for at the locked Mac that the open iPhone showed late or never.
+It does not guard the summary of a long log (cc6923863), which `pieces_tests` does, and it is no iPhone, no Mac and no public relay.
+
+| Fetched | From | SHA-256 |
+|---|---|---|
+| iroh-relay 1.7.0, Linux x86-64, one static program | https://github.com/n0-computer/iroh/releases/download/v1.7.0/iroh-relay-v1.7.0-x86_64-unknown-linux-musl.tar.gz | `5bae9cb4a5cc08a727d2dc8cb1572908daf1311db60daff863b60cb021f53704` |
+
+The coordinating session allowed it on 2026-12-31 under decision 59: the project's own release, by its version and its whole hash, checked before it runs, in this test job alone. Nothing
+of it goes into an app. The project gives no hash beside the file: this one is of the file as it was got that day.
+Without root, namespaces or the relay the part is NOT RUN, which is not green. By hand, this part alone: the workflow `gate` with `asks`.
