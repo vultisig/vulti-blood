@@ -1,0 +1,13 @@
+/// Where the time goes from Road.open to a relay, step by step (start.sh). Not shipped.
+Package {
+    name: "start_check"
+    version: "0.1.0"
+    entry: "start_check.main"
+    caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler]
+    deps: [
+        Dep { name: "road", source: .Path { path: "../../../blood/net/road" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+        Dep { name: "nearby", source: .Path { path: "../../../blood/net/nearby" }, caps: [.Net] }
+        Dep { name: "tls", source: .Path { path: "../../../blood/net/tls" }, caps: [.Fs], allow_ffi: true }
+        Dep { name: "libtailcat", source: .Path { path: "../../../blood/net/libtailcat" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+    ]
+}

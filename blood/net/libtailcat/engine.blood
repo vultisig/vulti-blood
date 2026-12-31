@@ -484,23 +484,32 @@ pub fn bury(move s: State) {
 
 // ---- the thread
 
+/// MEASURING, this branch alone: which step the thread is at, and the ms of the program's clock. No address, no key.
+fn mark(what: str) needs { std.sys.Clock } { let _ = dbg("mark ${millis()} $what") }
+
 pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { Judge, Kept, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs } {
-    let poller = std.sys.Poll.open() catch { _ => return }
+    mark("thread runs")
+    let poller = std.sys.Poll.open() catch { _ => { mark("FAILED: no poller"); return } }
     defer { let _ = try std.sys.Poll.close(mut poller) }
-    let waker = poller.waker(std.sys.Token { raw: 2 }) catch { _ => return }
+    mark("poller open")
+    let waker = poller.waker(std.sys.Token { raw: 2 }) catch { _ => { mark("FAILED: no waker"); return } }
+    mark("waker there")
     let (area, shut) = p.with_mutex({ mut s =>
         s.wakers.push(waker)
         (s.area.clone(), s.closed)
     })
-    if shut || area.nodes.len() == 0 { return }
+    if shut || area.nodes.len() == 0 { mark("ENDS: closed or no relay in the region"); return }
     let air = Air { fd: open_air(mut poller, false), fd6: open_air(mut poller, true), port6: 0, left: [], port: 0, looked: 0, ends: [], servers: [], hears: listen_to_system(mut poller), told: false, told_at: 0, by_app: false }
     defer close_air(move air, mut poller)
+    mark("sockets for direct paths open: IPv4 ${air.fd is .Some(_)}, IPv6 ${air.fd6 is .Some(_)}, listens to the system ${air.hears >= 0}")
     let k: u64 = 0
     while !is_closed(p) {
         let node = area.nodes[k % area.nodes.len()].clone()
         let up = false
         try {
+            mark("dial begins")
             let l = dial(p, mut poller, node, mut air)?
+            mark("connected, TLS begins")
             defer drop(move l, mut poller)
             // To a relay on another port than HTTPS's, the name has it.
             let name = if node.derp_port == 0 || node.derp_port == 443 { node.host.clone() } else { "${node.host}:${node.derp_port}" }
@@ -513,7 +522,7 @@ pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { Judge, Kept, std
             air.servers = stun_servers(node)
             air.looked = 0
             up = pass(p, mut poller, mut l, mut air)?
-        } catch { e => trouble(p, e.why) }
+        } catch { e => { mark("dial or connection FAILED: ${if e.why.is_empty() { "the network" } else { e.why }}"); trouble(p, e.why) } }
         if is_closed(p) { break }
         // Another relay of the region, if this one never let us in.
         if !up { k = k + 1 }
@@ -1007,12 +1016,15 @@ fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, Judge, Kept } fails { Lost } {
     if n.derp_port < 0 || n.derp_port > 65535 { fail Lost {} }
     let (to, ask) = way_to(n)?
+    mark("${to.len()} addresses for the relay, by a proxy: ${ask.len() > 0}")
     defer ask.zeroize()
     let (c, given) = covered(n.host, n.cert, n.insecure)?
+    mark("roots read and TLS made, from the system: $given")
     let wire = std.bytes.Bytes.new()
     let why = if ask.len() > 0 { NO_ANSWER } else { "" }
     for a in to {
         if is_closed(p) { break }
+        mark("TCP connect")
         if connected(p, mut poller, a, mut air) is .Some(fd) {
             if ask.len() > 0 {
                 let until = millis() + DIAL_MS
@@ -1122,6 +1134,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
                 wake(mut s.flags)
                 let st = s.node[0].state()
                 if s.node[0].let_in() && !(st is .Failed | .RelaySilent) {
+                    if !up { mark("let in: reachable at the relay") }
                     up = true
                     if !s.trouble.is_empty() { s.trouble = "" }
                 }

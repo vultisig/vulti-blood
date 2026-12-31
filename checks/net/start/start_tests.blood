@@ -1,0 +1,6 @@
+namespace start_check.main
+
+// The same inside a test of Blood's: `blood test --show-output`.
+test "the steps from Road.open to a relay" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, nearby.Nobody } { assert run("", false) == 0 }
+}

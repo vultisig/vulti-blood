@@ -1,0 +1,122 @@
+// The steps between Road.open and a relay, each with its ms. No address of this machine and no key is printed.
+//   start PEM            loopback alone: a relay here that takes the connection and says nothing. PEM: any certificate, in the place of the system's roots
+//   start PEM public     then one start of the road as the app starts it, by the built-in relay map and the system's roots: a request to each region
+namespace start_check.main
+
+fn say(s: str) needs { std.sys.Stdio, std.sys.Clock } { let _ = try std.sys.Stdio.write_err_bytes("${std.sys.Clock.now() / 1_000_000} $s\n") }
+fn ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
+fn nap() needs { std.sys.Clock } { std.sys.Clock.sleep(std.time.nanos(1_000_000)) }
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, nearby.Nobody } {
+        let a = std.os.args()
+        if a.len() == 0 { return 2 }
+        run(a[0], a.len() > 1 && a[1] == "public")
+    }
+}
+
+/// Everything, for a test too (start_tests.blood). `pem` "": without the step that wants it. 0: every relay was reached.
+pub fn run(pem: str, outside: bool) -> u8 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.sys.Stdio, libtailcat.Trust, road.second.Second, nearby.Nearby } {
+    say("== the steps one at a time")
+    step_accept()
+    let bad: u8 = 0
+    if !pem.is_empty() { if !opened("the road, with a file in the place of the system's roots", pem) { bad = 1 } }
+    for n in 1..4u64 {
+        let t = ms()
+        let what = try { "${tls.TrustStore.system()?.len()} roots" } catch { e => "FAILED: $e" }
+        say("the system's roots, time $n: $what, ${ms() - t} ms")
+    }
+    if !opened("the road, with the system's roots", "") { bad = 1 }
+    if outside { public_start() }
+    bad
+}
+
+/// A connection to this machine as the engine makes it and as the test takes it.
+fn step_accept() needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Stdio } {
+    try {
+        let t = ms()
+        let at = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {})?
+        defer std.sys.Net.close_quiet(move at)
+        std.sys.Net.set_nonblocking(at, true)?
+        let port = std.sys.Net.local_port(at)?
+        say("listening, port ${if port == 0 { "0, WRONG" } else { "known" }}, ${ms() - t} ms")
+        t = ms()
+        say("addresses of this machine: ${std.sys.Net.local_addrs()?.len()}, ${ms() - t} ms")
+        t = ms()
+        let (fd, wait) = match move std.sys.Net.connect_start(std.sys.SocketAddr.localhost(port))? { .Connected { fd } => (fd, false), .InProgress { fd } => (fd, true) }
+        defer std.sys.Net.close_quiet(move fd)
+        say("connect begun, at once through: ${!wait}, ${ms() - t} ms")
+        if wait {
+            let p = std.sys.Poll.open()?
+            defer { let _ = try std.sys.Poll.close(mut p) }
+            std.sys.Poll.register_fd(mut p, fd.borrow(), std.sys.Token { raw: 1 }, std.sys.Interest.of(.Writable))?
+            let events: Vec<std.sys.PollEvent> = []
+            let n = std.sys.Poll.wait(mut p, mut events, .Some(3_000_000_000))?
+            say("the poller says writable: ${n > 0}, ${ms() - t} ms")
+            std.sys.Net.connect_finish(fd)?
+        }
+        let (end, last) = (ms() + 3000, "")
+        while ms() < end {
+            match move try std.sys.Net.accept_nonblocking(at) {
+                .Ok(c) => { std.sys.Net.close_quiet(move c); say("taken by the listener, ${ms() - t} ms"); return }
+                .Err(e) => { if "${e.kind}" != last { last = "${e.kind}"; say("the listener says: $last") }; nap() }
+            }
+        }
+        say("NOT taken by the listener in 3 s")
+    } catch { std.sys.IoError { kind, .. } => say("FAILED: $kind") }
+}
+
+/// Whether a road with a relay here connects to it.
+fn opened(what: str, pem: str) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.sys.Stdio, libtailcat.Trust, road.second.Second, nearby.Nearby } {
+    say("== $what")
+    let good = false
+    try {
+        let at = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {})?
+        defer std.sys.Net.close_quiet(move at)
+        std.sys.Net.set_nonblocking(at, true)?
+        let port = std.sys.Net.local_port(at)?
+        let area = "{\"RegionID\":900,\"RegionCode\":\"t\",\"Nodes\":[{\"Name\":\"1\",\"RegionID\":900,\"HostName\":\"127.0.0.1\",\"IPv4\":\"127.0.0.1\",\"DERPPort\":$port,\"STUNPort\":-1}]}"
+        let t = ms()
+        match move try road.Road.open(road.Options { name: "Test", local: false, area, roots: pem.clone() }) {
+            .Err(e) => say("Road.open FAILED: ${e.text}")
+            .Ok(r) => {
+                say("Road.open is back, ${ms() - t} ms")
+                let kept = Vec.new_linear<std.os.Fd>()
+                let known = false
+                while ms() < t + 15_000 && (kept.len_linear() == 0 || !known) {
+                    match move try std.sys.Net.accept_nonblocking(at) { .Ok(c) => { say("THE RELAY IS CONNECTED TO, ${ms() - t} ms"); kept.push_linear(move c) }, .Err(_) => {} }
+                    if !known && r.address() is .Some(x) { known = true; say("this device's address ${if x.is_empty() { "is NOT to be had" } else { "is known" }}, ${ms() - t} ms") }
+                    nap()
+                }
+                good = kept.len_linear() > 0
+                if !good { say("THE RELAY IS NOT CONNECTED TO in 15 s; trouble: ${r.trouble()}") }
+                r.close()
+                Vec.drain_with(move kept) { move c => std.sys.Net.close_quiet(move c) }
+            }
+        }
+    } catch { std.sys.IoError { kind, .. } => say("FAILED: $kind") }
+    good
+}
+
+fn public_start() needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.sys.Stdio, libtailcat.Trust, road.second.Second, nearby.Nearby } {
+    say("== the road by the public relays, nothing kept from before")
+    let kept = ""
+    for n in 1..3u64 {
+        let t = ms()
+        match move try road.Road.open(road.Options { name: "Test", local: false, identity: kept.clone() }) {
+            .Err(e) => say("Road.open FAILED: ${e.text}")
+            .Ok(r) => {
+                let known = false
+                while ms() < t + 12_000 {
+                    if !known && r.address() is .Some(x) { if !x.is_empty() { known = true; say("this device's address is known, ${ms() - t} ms") } }
+                    nap()
+                    if known && ms() > t + 8000 { break }
+                }
+                if r.identity() is .Some(i) { kept = i }
+                r.close()
+            }
+        }
+        if n == 1 { say("== once more, with the identity and relay kept") }
+    }
+    std.text.zeroize(mut kept)
+}
