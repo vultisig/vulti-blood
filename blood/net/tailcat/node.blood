@@ -865,9 +865,9 @@ pub fn Node.ends(n: Node, c: tcp6.Id) -> Option<(([u8; 16], u16), ([u8; 16], u16
 
 pub fn Node.connection(n: Node, c: tcp6.Id) -> tcp6.State { n.stack.state(c) }
 pub fn Node.write(mut n: Node, c: tcp6.Id, data: [u8]) -> u64 { n.stack.write(c, data) }
+/// So much of it that what is written next does not wait long (`tcp6.Stack.near`).
+pub fn Node.write_near(mut n: Node, c: tcp6.Id, data: [u8]) -> u64 { n.stack.write_near(c, data) }
 /// How much `write` would take.
-/// As `room`, so that what is written next does not wait long (`tcp6.Stack.near`).
-pub fn Node.near(n: Node, c: tcp6.Id) -> u64 { n.stack.near(c) }
 pub fn Node.room(n: Node, c: tcp6.Id) -> u64 { n.stack.writable(c) }
 pub fn Node.read(mut n: Node, c: tcp6.Id, mut into: std.bytes.Bytes, max: u64) -> u64 { n.stack.read(c, mut into, max) }
 pub fn Node.unsent(n: Node, c: tcp6.Id) -> u64 { n.stack.unsent(c) }
