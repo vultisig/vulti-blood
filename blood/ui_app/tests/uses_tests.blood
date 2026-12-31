@@ -118,8 +118,11 @@ fn keep(mut c: app.session.Contents, all: [vault.entry.Entry], mine: std.Map<str
     }
 }
 
+/// What a use is of has to be there.
+fn there() -> app.session.Contents { app.session.Contents { entries: [vault.entry.Entry { id: "one" }, vault.entry.Entry { id: "two" }, vault.entry.Entry { id: "three" }, vault.entry.Entry { id: "new" }] } }
+
 test "own uses: written when there is something new to tell, and at most times not (UnlockedDevice.swift:603 to 646)" {
-    let (c, m, mine) = (app.session.Contents {}, app.uses.Mine {}, std.Map.new<str, u64>())
+    let (c, m, mine) = (there(), app.uses.Mine {}, std.Map.new<str, u64>())
     // Nothing opened here: nothing.
     assert app.uses.plan(mut m, c, mine, 1, T0).is_empty() && m.at == 0
     mine.insert("one", T0)
@@ -148,7 +151,7 @@ test "own uses: written when there is something new to tell, and at most times n
 }
 
 test "own uses: what the vault knows of the other devices is kept in the record, and is no reason to write one" {
-    let (c, m, mine) = (app.session.Contents {}, app.uses.Mine {}, std.Map.new<str, u64>())
+    let (c, m, mine) = (there(), app.uses.Mine {}, std.Map.new<str, u64>())
     c.last_used = [("far", T0 + 50), ("one", T0 + 40)]
     c.recent = [("far", T0 + 50), ("one", T0 + 40)]
     // Used here before the other device did: only the history is new.

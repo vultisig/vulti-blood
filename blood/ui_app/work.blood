@@ -113,7 +113,8 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     }
     if !s.saving() && !s.locks_next() {
         s.say_used()
-    s.share_uses()
+    // Before the save of the uses, which the change would wait for: the other devices have it one save sooner. It says nothing where nothing changed.
+    if !s.landed { s.tell(); s.share_uses() }
     // What this turn opened has its number before it is drawn.
     s.count_openings()
     s.keep_quick()
