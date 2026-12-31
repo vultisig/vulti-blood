@@ -1,33 +1,33 @@
 # platforms	item	colour	file	anchor	note
 all	G	green	reports/handoff/mac/QUEUE.md	**main is green 658cd59e	gate green, Linux only: fast 787/787, slow 14/14, onlooker 0 of 7,720, walk 489/0, release gate 0 of 40, at 658cd59e
-mac	F	run	-	-	Old rows 82/86/87 since built, by code read. 205/219 built, 33 run on a Mac (reports/ledger.md). Mac agent: TEST-NOW "Mac" and extension steps on 4439.
-mac	U	run	-	-	Linux 27/27 each with 26.6-26.9; large-vault red mended (all runs again on 4436). Mac agent: for-devices.md U2, U3 and side by side with released app.
-mac	I	run	-	-	Linux only (released folders opened in place 180/180 at 4436); no Swift files or keychain. Mac agent: for-devices.md U1, U7; real ids are owner:.
+mac	F	run	-	-	Mac queue 178 (Mac offline since 31 Dec 20:35). Old rows 82/86/87 since built, by code read. 205/219 built, 33 run on a Mac (reports/ledger.md). Mac agent: TEST-NOW "Mac" and extension steps on 4439.
+mac	U	device	-	-	device, owner present: it touches the released app on the owner's Mac (side by side; its folder read in place). Linux part shown.
+mac	I	device	-	-	device, owner present: it touches the released app on the owner's Mac (side by side; its folder read in place). Linux part shown.
 mac	S	red	reports/handoff/ios/QUEUE.md	**As built every crash writes an `.ips`** (36 of 36), the simulator's too	No crash handler in the Mac app on main, so .ips dumps are written (decision 63). Delete-vault copy mended 484cc674 (Linux only); stacks not searched.
-mac	T	run	-	-	release/gate.sh IR 0 of 46 (release/green, Linux). No built Mac app of current main swept: check.py and switches.py on a Mac; release/build.sh mac not on main.
-mac	C	run	-	-	Core 0 wrong on Linux x86-64/arm64 by the pin; nothing run on an Apple system on 0.0.27. Mac agent: mac/differential/run.sh on the Mac.
+mac	T	run	-	-	Mac queue 178 (Mac offline since 31 Dec 20:35). release/gate.sh IR 0 of 46 (release/green, Linux). No built Mac app of current main swept: check.py and switches.py on a Mac; release/build.sh mac not on main.
+mac	C	run	-	-	Mac queue 178 (Mac offline since 31 Dec 20:35). Core 0 wrong on Linux x86-64/arm64 by the pin; nothing run on an Apple system on 0.0.27. Mac agent: mac/differential/run.sh on the Mac.
 mac	P	red	reports/handoff/mac/speed-mac-6.md	| `newLogin` (1.6 µs) | 1.23, 1.23, 1.24, 1.23, 1.24 | 1.22 tonight |	Mac, 0.0.23: newLogin 1.23, hide about 1.1 of Rust; Linux 0.0.27 still 7 rows over (core.md). No later mend or Mac run.
-mac	L	run	-	-	Thin words: ui-text is in pinned toolkit 7877893d (move-0.0.27/toolkit.md), never pictured. Mac agent: render.md 5k/5l and pictures beside Swift app on 4439.
-mac	M	run	-	-	Gate, walks, fuzz are Linux (slow gate whole on 666d275e). Mac agent: 2-3 real devices, checks/net/two, large-vault.sh; full disk/kill on a Mac has no script.
+mac	L	run	-	-	Mac queue 178 (Mac offline since 31 Dec 20:35). Thin words: ui-text is in pinned toolkit 7877893d (move-0.0.27/toolkit.md), never pictured. Mac agent: render.md 5k/5l and pictures beside Swift app on 4439.
+mac	M	run	-	-	Mac queue 178 (Mac offline since 31 Dec 20:35). Gate, walks, fuzz are Linux (slow gate whole on 666d275e). Mac agent: 2-3 real devices, checks/net/two, large-vault.sh; full disk/kill on a Mac has no script.
 mac	H	device	reports/production/TEST-NOW.md	**Runs now:** `libvulti_blood.dylib`	Owner's Mac runs 4427 (0.0.27), owner earlier "all works"; no counts. Install 4439, do TEST-NOW "Mac, Check first" and write each result.
 mac	R	red	reports/production/store-rules.md	| Mac | no | part | part | no |	apple-store manifest wired into no build; Mac bundle carries no notices; no VoiceOver heard. No later mend for Mac.
-mac	D	run	-	-	README/compiler reds mended (31140ce9 scripts/check.sh, 13a8dcf8; Linux only). No app build from a clean Mac: scripts/test-now/mac.sh on a fresh machine or user.
+mac	D	run	-	-	Mac queue 178 (Mac offline since 31 Dec 20:35). README/compiler reds mended (31140ce9 scripts/check.sh, 13a8dcf8; Linux only). No app build from a clean Mac: scripts/test-now/mac.sh on a fresh machine or user.
 mac	E	red	reports/production/release.md	build of the Mac or iPhone app, and the switches asked of one.	release/build.sh on main has no mac; rehearsal is on vulti-wip/release-apple, 4 of 37 files differed. Release session + Mac agent land it. owner: signing.
-mac	V	run	-	-	42 of 45 harnesses on main (ledger); gallery mend 039b3761 since. All 45 and the Mac library on an Apple system owed: mac/differential/run.sh.
+mac	V	run	-	-	Mac queue 178 (Mac offline since 31 Dec 20:35). 42 of 45 harnesses on main (ledger); gallery mend 039b3761 since. All 45 and the Mac library on an Apple system owed: mac/differential/run.sh.
 ios	F	red	reports/production/TEST-NOW.md	there are no suggestions above the keyboard.	System AutoFill suggestions missing; live entry refuses the List jobs (entry.blood). iOS/shell session to build.
 ios	U	device	-	-	iPhone and Mac unlocked together on 4422 (owner). Never with released app: for-devices.md U4 (pair, sync, back, side by side) on the iPhone Air.
 ios	I	device	-	-	Own build over own build kept the vault (4422). Over released app needs its ids and signing (owner:); meanwhile U4 in simulator: released Swift app files.
 ios	S	red	reports/review-2026-12-30/secure.md	**S5. iPhone: Delete vault cannot clear the system's AutoFill list. New, read.**	S5: .ListClear still refused on a live phone (entry.blood). S4 tmp exports unchanged; no crash handler (crash-1.md). iOS/secure sessions.
-ios	T	run	-	-	Script reads now behind VB_DRIVE (simulator). No built iPhone app of main swept: release/check.py on the device .app; no release/build.sh ios yet.
-ios	C	run	-	-	Nothing of the core run on an Apple system on 0.0.27. iOS agent: the 24 parts in the iOS simulator (fork ios-core.md on vulti/targets).
+ios	T	run	-	-	iOS queue 67 (Mac offline since 31 Dec 20:35). Script reads now behind VB_DRIVE (simulator). No built iPhone app of main swept: release/check.py on the device .app; no release/build.sh ios yet.
+ios	C	run	-	-	iOS queue 67 (Mac offline since 31 Dec 20:35). Nothing of the core run on an Apple system on 0.0.27. iOS agent: the 24 parts in the iOS simulator (fork ios-core.md on vulti/targets).
 ios	P	nobody	-	-	No iPhone timing or released-app comparison; no program for it (speed-of-work/where-it-is-slow.md). Speed session to write, iOS agent to run on the iPhone Air.
-ios	L	run	-	-	No current iPhone pictures beside the Mac app. iOS agent: simulator pictures of 4439 (light, dark, large text), then owner on the iPhone.
-ios	M	run	-	-	blood test app --release 68/68 on 30 Dec (branch, 0.0.25); Linux gate covers entry. Run on current main; 2-3 devices, bad network, kill on the iPhone.
+ios	L	run	-	-	iOS queue 67 (Mac offline since 31 Dec 20:35). No current iPhone pictures beside the Mac app. iOS agent: simulator pictures of 4439 (light, dark, large text), then owner on the iPhone.
+ios	M	run	-	-	iOS queue 67 (Mac offline since 31 Dec 20:35). blood test app --release 68/68 on 30 Dec (branch, 0.0.25); Linux gate covers entry. Run on current main; 2-3 devices, bad network, kill on the iPhone.
 ios	H	device	reports/production/TEST-NOW.md	on the owner's iPhone Air, over 4422	iPhone Air runs 4427 (0.0.27); only "unlocked" reported. Install 4439, do TEST-NOW "iPhone, Check first" (10 points) and write results.
 ios	R	red	reports/production/store-rules.md	| iPhone + extensions | no | part | no evidence | no |	No privacy manifest in the build, no notices, no VoiceOver run; only radio usage texts take apple-store strings. __getdirentries64 not rechecked.
-ios	D	run	-	-	README/compiler reds mended for libraries (31140ce9, 13a8dcf8). scripts/test-now/iphone.sh has not run to its end on a Mac: iOS agent, clean checkout.
+ios	D	run	-	-	iOS queue 67 (Mac offline since 31 Dec 20:35). README/compiler reds mended for libraries (31140ce9, 13a8dcf8). scripts/test-now/iphone.sh has not run to its end on a Mac: iOS agent, clean checkout.
 ios	E	red	reports/production/release.md	build of the Mac or iPhone app, and the switches asked of one.	No ios in release/build.sh on main; no release build of the iPhone app ever. Release session + iOS agent. owner: profiles, signing.
-ios	V	run	-	-	42 of 45 harnesses on main; nothing on iOS by 0.0.27. iOS agent: core parts in simulator (ios-core.md); session: all 45.
+ios	V	run	-	-	iOS queue 67 (Mac offline since 31 Dec 20:35). 42 of 45 harnesses on main; nothing on iOS by 0.0.27. iOS agent: core parts in simulator (ios-core.md); session: all 45.
 watch	F	red	reports/production/TEST-NOW.md	at setup is not there.	Watch at setup is missing. Engine of 26.9 passes on Linux; the watch app with it has not been built (W4 ran, W5a not). Watch/screens sessions.
 watch	U	run	-	-	Stored share read and answered both ways on Linux. Run watch-apple.md entry W steps 4-5 in paired simulators (with released iPhone app).
 watch	I	run	-	-	Run watch-apple.md entry W step 5: Rust watch app, Blood over it, back, in simulator. On a watch needs released id and team (owner:).
