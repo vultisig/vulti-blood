@@ -235,7 +235,7 @@ fn App.focus_changed(mut s: App, before: Focus, action: Focus, dismiss: bool, po
 }
 
 fn App.help_moves(s: App) -> bool {
-    !s.still && s.system.help.open.is_some() && s.system.help.play.running()
+    !s.still && (s.system.help.open.is_some() && s.system.help.play.running() || app.system.steps_open(s) && s.system.browsers.play.running())
         && s.error.is_empty() && s.system.ssh.shown.is_none()
         && s.items.asked.piece.is_none() && s.items.member.id.is_empty()
 }
@@ -249,7 +249,7 @@ fn App.advance_motion(mut s: App, now: u64) {
         s.lesson.advance(s.intro(),now)
         if s.lesson.part == .Sync && s.lesson.seconds >= 1.25 { s.sync_pulse = false }
     }
-    if s.help_moves() { s.system.help.play.advance(now) }
+    if s.help_moves() { if s.system.help.open.is_some() { s.system.help.play.advance(now) } else { s.system.browsers.play.advance(now) } }
     if !s.wave.live { return }
     if s.wave.began == 0 || now < s.wave.began { s.wave.began = now }
     let duration: f32 = if s.wave.back { 195000000.0 } else { 345000000.0 }

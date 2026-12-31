@@ -2,7 +2,7 @@
 // numbers, on the grid of 320 by 150.
 namespace app.sketch
 
-@derive(Copy, Eq) pub enum Picture { ThreeDevices, TwoOfThree, QuickUnlock, UnlockSteps, LinkedOpen, GetLocked, AddLocked, AutofillSwitch, SetUpCodes, FillField, ChromeAdd, ChromeFill, ChromeSave, ExportToApp, CsvImport, LostDevice, BringIn, OldRevoked, DecoyRows, DecoyOpens, DecoyGet, SharedRows, ShareLimits, ShareScan }
+@derive(Copy, Eq) pub enum Picture { ThreeDevices, TwoOfThree, QuickUnlock, UnlockSteps, LinkedOpen, GetLocked, AddLocked, AutofillSwitch, SetUpCodes, FillField, ChromeAdd, ChromeFill, ChromeSave, ExportToApp, CsvImport, LostDevice, BringIn, OldRevoked, DecoyRows, DecoyOpens, DecoyGet, SharedRows, ShareLimits, ShareScan, DevMode, LoadUnpacked, PinIt, FoxLoad, FoxFile, SafariTick, SafariAllow, Export { n: u64 }, ChooseCsv }
 
 pub fn Picture.drawn(p: Picture, w: app.words.Words, c: app.look.Ink, dark: bool, phase: f32 = 1.0) -> Sketch {
     let s = Sketch.new(c, dark)
@@ -32,6 +32,15 @@ pub fn Picture.drawn(p: Picture, w: app.words.Words, c: app.look.Ink, dark: bool
         .SharedRows => shared_rows(mut s, w)
         .ShareLimits => share_limits(mut s, w)
         .ShareScan => share_scan(mut s, w)
+        .DevMode => dev_mode(mut s, w)
+        .LoadUnpacked => load_unpacked(mut s, w)
+        .PinIt => pin_it(mut s, w)
+        .FoxLoad => fox_load(mut s, w)
+        .FoxFile => fox_file(mut s, w)
+        .SafariTick => safari_tick(mut s, w)
+        .SafariAllow => safari_allow(mut s, w)
+        .Export { n } => export_there(mut s, w, n)
+        .ChooseCsv => choose_csv(mut s, w)
     }
     s
 }
@@ -254,7 +263,7 @@ fn export_to_app(mut s: Sketch, w: app.words.Words) {
     s.pulse(248.0, 66.0, 33.0, 0.6, 0.88)
     s.text(w.t("Export to app"), 160.0, 52.0, 10.5, s.gold, true, false)
     s.shield(212.0, 30.0, 72.0)
-    s.labels([(w.t("Passwords"), 72.0), ("Vulti", 248.0)], 124.0)
+    s.labels([(w.t("Passwords"), 72.0), (if w.os.apple() { app.own_name.NAME } else { "Vulti" }, 248.0)], 124.0)
 }
 
 fn csv_import(mut s: Sketch, w: app.words.Words) {
@@ -379,4 +388,119 @@ fn share_scan(mut s: Sketch, w: app.words.Words) {
     }
     s.pulse(262.0, 66.0, 26.0, 0.79, 0.98)
     s.labels([(w.t("Show share code"), 58.0), (w.t("They scan"), 163.0), (w.t("Shared"), 262.0)], 134.0)
+}
+
+// 9. What to press in a browser or another app: a row of it, and the ring
+
+/// A window with only its three buttons; what is under its bar.
+fn pane(mut s: Sketch, title: str) -> ui.Rect {
+    let r = box(20.0, 14.0, 280.0, 122.0)
+    s.card(r, 10.0, s.paper, s.dim, 1.5)
+    for i in 0..3 { s.disc(r.x + 12.0 + i.to_f32() * 9.0, r.y + 12.0, 2.6, s.dim) }
+    s.text(title, 160.0, r.y + 12.5, 10.5, s.muted, false, false)
+    s.line([(r.x, r.y + 25.0), (r.right(), r.y + 25.0)], s.dim, 1.0)
+    box(r.x, r.y + 25.0, r.w, r.h - 25.0)
+}
+/// A name as large as fits into `wide`.
+fn fitted(name: str, size: f32, wide: f32) -> f32 { std.num.min(size, wide / (name.char_count().to_f32() * 0.58)) }
+
+fn dev_mode(mut s: Sketch, w: app.words.Words) {
+    let p = pane(mut s, "")
+    s.rect(box(p.x + 16.0, p.y + 10.0, 248.0, 18.0), 9.0, app.look.mixed(s.paper, s.dim, 0.35))
+    s.text("://extensions", p.x + 28.0, p.y + 19.5, 11.0, s.ink, true, true)
+    s.ring(box(p.x + 10.0, p.y + 4.0, 260.0, 30.0))
+    let name = w.t("Developer mode")
+    s.text(name, p.x + 74.0, p.y + 62.0, fitted(name, 12.0, 146.0), s.ink, false, true)
+    s.toggle(p.x + 228.0, p.y + 52.0, true)
+    s.ring(box(p.x + 221.0, p.y + 45.0, 52.0, 34.0))
+}
+
+fn load_unpacked(mut s: Sketch, w: app.words.Words) {
+    let p = pane(mut s, w.t("Extensions"))
+    s.rect(box(p.x + 18.0, p.y + 14.0, 104.0, 24.0), 5.0, app.look.mixed(s.paper, s.dim, 0.4))
+    s.text("Load unpacked", p.x + 70.0, p.y + 26.5, 11.0, s.ink, true, false)
+    s.ring(box(p.x + 11.0, p.y + 7.0, 118.0, 38.0))
+    let k = s.part(0.35, 0.65)
+    s.symbol("folder.fill", box(p.x + 176.0 - 20.0 * (1.0 - k), p.y + 22.0, 44.0, 44.0), s.gold.with_alpha(0.25 + 0.75 * k))
+    let name = app.extension.out_name(false)
+    s.text(name, p.x + 198.0, p.y + 80.0, fitted(name, 11.0, 150.0), s.ink, true, false)
+}
+
+fn pin_it(mut s: Sketch, w: app.words.Words) {
+    let r = box(20.0, 14.0, 280.0, 122.0)
+    s.card(r, 10.0, s.paper, s.dim, 1.5)
+    s.rect(box(34.0, 22.0, 190.0, 16.0), 8.0, app.look.mixed(s.paper, s.dim, 0.35))
+    s.symbol("puzzlepiece.extension", box(250.0, 20.0, 20.0, 20.0), s.gold)
+    s.ring(box(243.0, 16.0, 34.0, 28.0))
+    s.card(box(130.0, 52.0, 160.0, 44.0), 8.0, s.paper, s.dim, 1.5)
+    s.shield(140.0, 61.0, 26.0)
+    s.text(app.own_name.NAME, 170.0, 74.5, fitted(app.own_name.NAME, 13.0, 78.0), s.ink, true, true)
+    // A pin, upright.
+    s.line([(262.0, 66.0), (272.0, 66.0)], s.gold, 2.5)
+    s.line([(264.0, 67.0), (263.0, 74.0), (271.0, 74.0), (270.0, 67.0)], s.gold, 2.0)
+    s.line([(267.0, 75.0), (267.0, 82.0)], s.gold, 2.0)
+    s.ring(box(252.0, 58.0, 30.0, 32.0))
+}
+
+fn fox_load(mut s: Sketch, _w: app.words.Words) {
+    let p = pane(mut s, "This Firefox")
+    s.rect(box(p.x + 104.0, p.y + 26.0, 160.0, 26.0), 5.0, app.look.mixed(s.paper, s.dim, 0.4))
+    s.text("Load Temporary Add-on…", p.x + 184.0, p.y + 39.0, 11.0, s.ink, true, false)
+    s.ring(box(p.x + 97.0, p.y + 19.0, 174.0, 40.0))
+    s.rect(box(p.x + 16.0, p.y + 34.0, 60.0, 8.0), 4.0, app.look.mixed(s.paper, s.dim, 0.6))
+    s.rect(box(p.x + 16.0, p.y + 68.0, 248.0, 14.0), 5.0, app.look.mixed(s.paper, s.dim, 0.3))
+}
+
+fn fox_file(mut s: Sketch, _w: app.words.Words) {
+    let p = pane(mut s, app.extension.FIREFOX_FOLDER)
+    s.rect(box(p.x + 20.0, p.y + 14.0, 120.0, 8.0), 4.0, app.look.mixed(s.paper, s.dim, 0.5))
+    s.symbol("doc", box(p.x + 24.0, p.y + 34.0, 22.0, 22.0), s.gold)
+    s.text("manifest.json", p.x + 56.0, p.y + 45.5, 13.0, s.ink, true, true)
+    s.ring(box(p.x + 14.0, p.y + 28.0, 152.0, 34.0))
+    s.rect(box(p.x + 20.0, p.y + 74.0, 96.0, 8.0), 4.0, app.look.mixed(s.paper, s.dim, 0.5))
+}
+
+fn safari_tick(mut s: Sketch, w: app.words.Words) {
+    let p = pane(mut s, w.t("Extensions"))
+    let on = s.part(0.32, 0.49)
+    s.card(box(p.x + 24.0, p.y + 38.0, 20.0, 20.0), 5.0, app.look.mixed(s.paper, s.gold, on), app.look.mixed(s.dim, s.gold, on), 1.5)
+    if on > 0.5 { s.line([(p.x + 28.5, p.y + 48.0), (p.x + 32.5, p.y + 52.5), (p.x + 39.5, p.y + 43.5)], s.paper, 2.0) }
+    s.ring(box(p.x + 17.0, p.y + 31.0, 34.0, 34.0))
+    s.shield(p.x + 62.0, p.y + 34.0, 28.0)
+    s.text(app.own_name.NAME, p.x + 98.0, p.y + 48.5, 14.0, s.ink, true, true)
+}
+
+fn safari_allow(mut s: Sketch, w: app.words.Words) {
+    let p = pane(mut s, w.t("Websites"))
+    let (name, yes) = (w.t("For other websites:"), w.t("Allow"))
+    s.text(name, p.x + 18.0, p.y + 48.5, fitted(name, 12.0, 130.0), s.ink, false, true)
+    s.rect(box(p.x + 166.0, p.y + 35.0, 96.0, 27.0), 7.0, app.look.mixed(s.paper, s.dim, 0.35))
+    s.text(yes, p.x + 176.0, p.y + 48.5, fitted(yes, 12.0, 60.0), s.ink, true, true)
+    s.line([(p.x + 247.0, p.y + 45.0), (p.x + 250.5, p.y + 41.5), (p.x + 254.0, p.y + 45.0)], s.gold, 1.5)
+    s.line([(p.x + 247.0, p.y + 51.0), (p.x + 250.5, p.y + 54.5), (p.x + 254.0, p.y + 51.0)], s.gold, 1.5)
+    s.ring(box(p.x + 159.0, p.y + 28.0, 110.0, 41.0))
+}
+
+/// The last word of the way there is what is pressed.
+fn export_there(mut s: Sketch, _w: app.words.Words, n: u64) {
+    let x = app.system.SOURCES[std.num.min(n, app.system.SOURCES.len() - 1)]
+    let p = pane(mut s, x.name)
+    let parts = x.path.split(" › ")
+    let last = parts[parts.len() - 1].clone()
+    s.card(box(p.x + 24.0, p.y + 10.0, 180.0, 74.0), 8.0, s.paper, s.dim, 1.5)
+    s.rect(box(p.x + 38.0, p.y + 20.0, 84.0, 7.0), 3.5, app.look.mixed(s.paper, s.dim, 0.5))
+    s.text(last, p.x + 38.0, p.y + 46.5, fitted(last, 13.0, 150.0), s.ink, true, true)
+    s.ring(box(p.x + 30.0, p.y + 32.0, 168.0, 29.0))
+    s.rect(box(p.x + 38.0, p.y + 68.0, 110.0, 7.0), 3.5, app.look.mixed(s.paper, s.dim, 0.5))
+}
+
+fn choose_csv(mut s: Sketch, _w: app.words.Words) {
+    let p = pane(mut s, "")
+    for (i, name) in [(0u64, "CSV"), (1, "JSON")] {
+        let y = p.y + 28.0 + i.to_f32() * 34.0
+        s.card(box(p.x + 40.0, y - 8.0, 16.0, 16.0), 8.0, s.paper, if i == 0 { s.gold } else { s.dim }, 2.0)
+        if i == 0 && s.part(0.32, 0.49) > 0.5 { s.disc(p.x + 48.0, y, 4.5, s.gold) }
+        s.text(name, p.x + 66.0, y + 0.5, 14.0, if i == 0 { s.ink } else { s.muted }, i == 0, true)
+    }
+    s.ring(box(p.x + 32.0, p.y + 13.0, 90.0, 30.0))
 }

@@ -297,3 +297,67 @@ test "help playback shows the device check named in the caption" {
         }
     }
 }
+
+test "the steps in a browser and in another app: a few short lines, each with its drawing on the grid; the ring is there at the end" {
+    let c = app.look.ink(false)
+    for os in [app.os.Os.Mac, .Ios, .Android, .Linux, .Windows] {
+        let s = app.App.new(app.words.Words.english())
+        s.words.os = os
+        let all: Vec<Vec<(str, app.sketch.Picture)>> = []
+        for n in [0u64, 1, 6, app.system.SAFARI] { all.push(app.system.steps(s, n)) }
+        for n in 0..app.system.SOURCES.len() { all.push(app.system.Topic.From { n }.panels(s.words)) }
+        assert app.system.steps(s, 7).is_empty()
+        for steps in all {
+            assert steps.len() >= 2 && steps.len() <= 3
+            for (line, picture) in steps {
+                assert !line.is_empty() && line.char_count() <= 90
+                let final_art = picture.drawn(s.words, c, false)
+                assert final_art.marks.len() > 5 && svg(picture.drawn(s.words, c, false, 0.0)) != svg(final_art)
+                for i in 0..21 {
+                    for m in picture.drawn(s.words, c, false, i.to_f32() / 20.0).marks {
+                        let bounds: Option<ui.Rect> = match m { .Rect { at, .. } => .Some(at), .Symbol { at, .. } => .Some(at), _ => .None }
+                        if bounds is .Some(at) { assert at.x >= 0.0 && at.y >= 0.0 && at.right() <= 320.0 && at.bottom() <= 150.0 && at.w > 0.0 && at.h > 0.0 }
+                    }
+                }
+            }
+        }
+    }
+}
+
+test "another app's steps: chosen in the sheet, no acknowledgement kept, and one button that opens the file" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(0) { mut w =>
+            w.send(.System { msg: .Help { topic: .Importing } })
+            w.draw()
+            // Apple's own app gives them over itself: no file to choose.
+            assert w.press("Choose the file") != "" && w.press("1Password") == ""
+            assert w.s.system.help.open == .Some(app.system.Topic.From { n: 3 }) && w.s.system.help.play.count == 3 && w.s.help_moves()
+            w.draw()
+            assert w.press("Choose the file") == "" && w.s.sharing.busy
+            w.draw()
+            let done = w.s.system.help.done.len() + w.s.system.help.paired.len()
+            assert w.press("Got it") == "" && w.s.system.help.open.is_none() && w.s.system.help.done.len() + w.s.system.help.paired.len() == done
+        }
+    }
+}
+
+test "a browser's steps play once in their sheet and stand still under Reduce Motion" {
+    let s = app.App.new(app.words.Words.english())
+    s.screen = .Unlocked
+    s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
+    let w = app.walk.Walk.new(move s, "")
+    w.resize(640.0, 760.0)
+    provide { app.host.Quiet } { app.system.open_steps(mut w.s, 0) }
+    assert w.s.help_moves() && w.s.system.browsers.play.count == 3
+    let now = 1000000000u64
+    for _ in 0..110 { w.s.advance_motion(now); now += 100000000 }
+    assert !w.s.help_moves() && w.s.system.browsers.play.panel == 2
+    w.draw()
+    assert w.press("Go to chrome://extensions. Turn on Developer mode.") == "" && w.s.help_moves() && w.s.system.browsers.play.panel == 0
+    w.s.still = true
+    w.draw()
+    assert !w.s.help_moves() && w.press("Done") == "" && w.s.sheet == .None
+}

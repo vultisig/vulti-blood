@@ -155,6 +155,7 @@ pub enum Msg {
     /// How to add the extension to a browser, and what its steps do.
     Steps { browser: u64 }
     StepDo { browser: u64, folder: bool }
+    StepShow { index: u64 }
     /// Remove, on a co-signer's row, and on its question.
     AskCosigner { id: u8 }
     RemoveCosigner { id: u8 }
@@ -222,7 +223,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         }
         .HelpClose { got } => if std.mem.replace(mut s.system.help.open, .None) is .Some(t) {
             s.system.help.play = Playback {}
-            if got && has_help(s, t) {
+            if got && !(t is .From { .. }) && has_help(s, t) {
                 if s.system.help.main_help { s.system.help.paired.push(t) }
                 else { s.system.help.done.push(t) }
                 s.todo.push(.System { work: .HelpDone { topic: t } })
@@ -253,6 +254,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
             if !folder { copy_address(mut s, browser) }
             s.todo.push(.System { work: .StepDo { browser, folder } })
         }
+        .StepShow { index } => { let count = s.system.browsers.play.count; if steps_open(s) && index < count && !s.still { s.system.browsers.play = Playback { panel: index, count, single: true } } }
         .Bot { msg } => on_bot(mut s, move msg)
         .AskCosigner { id } => ask_cosigner(mut s, id)
         .RemoveCosigner { id } => if s.sheet == (app.Sheet.System { sheet: .AskCosigner { id } }) { s.sheet = .None; remove_cosigner(mut s, id, mut c) }

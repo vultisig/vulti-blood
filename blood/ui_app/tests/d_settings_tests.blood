@@ -161,7 +161,7 @@ test "Settings and the steps for each browser at every size of the window; a bro
             ("Decoy", ["Use retired logins as decoy"]),
             ("SSH agent", ["ssh and git sign"]),
             // Safari and what the system fills in are a Mac's.
-            ("AutoFill", if w.s.words.os == .Linux || w.s.words.os == .Windows { ["Firefox"] } else { ["Safari and apps", "Turn on ${app.own_name.NAME} and set up codes.", "On. Click Vulti in Safari's toolbar on a login page.", "Firefox"] })
+            ("AutoFill", if w.s.words.os == .Linux || w.s.words.os == .Windows { ["Firefox"] } else { ["Safari and apps", "Turn on ${app.own_name.NAME} and set up codes.", "On", "Firefox"] })
         ]
         for (title, lines) in pages {
             // The SSH agent is a Mac's (`Os.agent`): elsewhere Settings has no row for it.
@@ -184,7 +184,7 @@ test "Settings and the steps for each browser at every size of the window; a bro
             let out = app.d_agent_tests.cut_off(w)
             if n < 7 || n == app.system.SAFARI {
                 // Its last lines may be under the fold; its button is not.
-                if !w.outside().is_empty() || !shown(mut w, "Add Vulti to ") { wrong.push("${size.0} by ${size.1}, $n: $out") }
+                if !w.outside().is_empty() || !shown(mut w, "Add ${app.own_name.NAME} to ") { wrong.push("${size.0} by ${size.1}, $n: $out") }
                 assert w.press("Done") == "" && w.s.sheet == .None
             }
         }
@@ -398,7 +398,7 @@ test "a press on a browser puts the folder in Downloads; the steps say where it 
                 assert std.sync.Shared.with_mutex<app.host.Table, bool>(table, |mut t: app.host.Table| -> bool { t.asked.contains("show ${if firefox { "$to/manifest.json" } else { to }}") })
                 let w = app.walk.Walk.new(move s, "")
                 assert app.screens_tests.seen(mut w).contains("$name in Downloads")
-                if !firefox { assert app.screens_tests.seen(mut w).contains("Keep this folder: Chrome runs Vulti from it.") }
+                if !firefox { assert app.screens_tests.seen(mut w).contains("$name in Downloads. Keep it there.") }
                 assert w.press(label) == ""
                 // The next start brings it to this version; a folder that is gone stays gone.
                 std.sys.Fs.write("$from/background.js", std.bytes.of_str("two $firefox"))?
