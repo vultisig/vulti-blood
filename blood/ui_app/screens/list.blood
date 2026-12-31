@@ -575,7 +575,7 @@ fn draw_tiles(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
                             let ink = if on { c.on_primary } else { c.primary }
                             app.look.say(mut v, "l", if k == 0 { name } else { letter.clone() }, 15.0, ui.FACE_SEMIBOLD, ink)
                             v.decorative()
-                            app.look.say(mut v, "n", "$count", 10.0, ui.FACE_TABULAR_MONO, if on { ink } else { c.dim })
+                            app.look.say(mut v, "n", "$count", app.look.SMALL, ui.FACE_TABULAR_MONO, if on { ink } else { c.dim })
                             v.decorative()
                         }
                     }

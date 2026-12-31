@@ -39,7 +39,7 @@ test "phone previews keep a full touch target for panoramas and retain the indiv
                 assert hint.w > 0.0 && hint.x >= 0.0 && hint.x + hint.w <= wide
                 assert hint.y >= image.y + image.h && hint.y + hint.h <= high
                 let minimum: f32 = if os == .Android { 48.0 } else if os == .Ios { 44.0 } else { 0.0 }
-                assert high == std.num.max(tall + 20.0, minimum)
+                assert high == std.num.max(tall + 6.0 + app.look.line_of(app.look.SMALL), minimum)
                 let .Some(open) = scene.control(button) else { assert false; return }
                 assert scene.pick(.Control, 1.0, 1.0) == .Some(open)
                 assert scene.pick(.Control, wide - 1.0, high - 1.0) == .Some(open)

@@ -117,9 +117,9 @@ fn preview_hint(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let hint = if s.words.os.phone() {
         let inset: f32 = if s.words.os == .Ios { 40.0 } else { 20.0 }
         let room = std.num.max(1.0, s.column() - inset)
-        app.look.fit(mut v, s.t("Open"), app.look.font(10.0, ui.FACE_REGULAR), room)
+        app.look.fit(mut v, s.t("Open"), app.look.font(app.look.SMALL, ui.FACE_REGULAR), room)
     } else { s.t("Click to open") }
-    app.look.say(mut v, "hint", hint, 10.0, ui.FACE_REGULAR, c.dim)
+    app.look.say(mut v, "hint", hint, app.look.SMALL, ui.FACE_REGULAR, c.dim)
 }
 
 fn App.file_image(s: App, f: vault.entry.FileRef) -> Option<Shown> {
@@ -157,7 +157,7 @@ fn peek_box(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, tall: f32, c: a
     let title = s.words.with("Preview of {0}", [if f.label.is_empty() { f.name.clone() } else { f.label.clone() }])
     // A panoramic image may be only a few points high. Keep its size
     // while giving the whole preview the usual phone action height.
-    let height = if opens { std.num.max(s.detail_touch(), tall + 6.0 + 14.0) } else { tall }
+    let height = if opens { std.num.max(s.detail_touch(), tall + 6.0 + std.num.max(14.0, app.look.line_of(app.look.SMALL))) } else { tall }
     v.stack("peek", ui.Box { h: .Fixed { pt: height } }) { mut v =>
         if opens {
             let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
