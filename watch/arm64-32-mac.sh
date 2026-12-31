@@ -21,7 +21,7 @@ sdk)
     # One at a time: a name that watchOS has not says "none" and loses no other.
     # The headers that this SDK has; one that it has not is said and left out (watchOS has no sys/random.h).
     : > "$w/head.h"
-    for h in dirent.h dlfcn.h sys/time.h errno.h pthread.h setjmp.h signal.h stddef.h stdint.h stdio.h time.h unistd.h sys/mman.h sys/random.h sys/resource.h sys/stat.h sys/sysctl.h sys/types.h sys/ucontext.h os/os_sync_wait_on_address.h; do
+    for h in dirent.h dlfcn.h sys/time.h sys/event.h errno.h pthread.h setjmp.h signal.h stddef.h stdint.h stdio.h time.h unistd.h sys/mman.h sys/random.h sys/resource.h sys/stat.h sys/sysctl.h sys/types.h sys/ucontext.h os/os_sync_wait_on_address.h; do
         echo "#include <$h>" > "$w/one.c"
         if xcrun --sdk watchos clang -target $T -fsyntax-only "$w/one.c" > "$w/one.txt" 2>&1; then echo "#include <$h>" >> "$w/head.h"; else echo "= no header $h: $(grep -m1 error "$w/one.txt" | sed 's/.*error: //')"; fi
     done
@@ -33,6 +33,9 @@ rlimit.rlim_max AT(struct rlimit, rlim_max)
 timeval sizeof(struct timeval)
 timeval.tv_usec AT(struct timeval, tv_usec)
 suseconds_t sizeof(suseconds_t)
+kevent64_s sizeof(struct kevent64_s)
+kevent64_s.data AT(struct kevent64_s, data)
+kevent64_s.ext AT(struct kevent64_s, ext)
 size_t sizeof(size_t)
 long sizeof(long)
 off_t sizeof(off_t)
@@ -100,6 +103,7 @@ getentropy getentropy(p, n)
 clock_gettime clock_gettime(CLOCK_MONOTONIC, p)
 nanosleep nanosleep(p, p)
 usleep usleep(1)
+kevent64 kevent64(3, p, 1, p, 1, 0, p)
 getrlimit getrlimit(RLIMIT_STACK, p)
 clock_gettime_nsec_np v = clock_gettime_nsec_np(CLOCK_MONOTONIC)
 write write(2, p, n)
