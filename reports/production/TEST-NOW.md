@@ -28,10 +28,10 @@ The Mac and the iPhone get 4444, and 4439 (main 516df56c) if Xcode does not buil
 | iPhone | built by the iOS agent (its queue) | its script's last lines | "iPhone" below, "Check first"; and new in 4439, on no iPhone yet: save something, leave the app at once: the other device has it within 20 s though the phone is locked | as the Mac, one commit for both |
 | Apple Watch | the unsigned build, no package (W5a), asked of the iOS agent on 4444 (its queue, 71: `reports/production/watch-apple.md`) | | | needs a real watch and the owner's yes |
 
-**Being built: the round of 26.46 (4443), main `2375bfc61767e0eb69799882be7045000c1317b7`** (gate 1025 of 1025, Linux), every platform but the web page, which follows with a
-later build. A row says 4443 when its package is there; until then its 4438 or 4439 holds.
+**Being built: the round of 26.46 (4443), main `2375bfc61767e0eb69799882be7045000c1317b7`** (gate 1025 of 1025, Linux), every platform but the web page, which follows with
+4445. A row says 4443 when its package is there; until then its 4438 or 4439 holds.
 
-**The Mac, the iPhone and the web page come from 4444**, `522376d461d139e7c0233ef597fa35dd4745059b` (gate 1034 of 1034, Linux). New to
+**The web page stays at 4438 until 4445. The Mac and the iPhone come from 4444**, `522376d461d139e7c0233ef597fa35dd4745059b` (gate 1034 of 1034, Linux). New to
 try in it: two devices, one open, unlock the other: the list is in step within half a second; the list's foot says "Show QR"; an iPhone
 with a paired watch and no vault offers "This device, a watch and a QR code", without a watch the row says "Soon". **That last one with test
 vaults only**: a look for secrets left in memory is still owed on it.
