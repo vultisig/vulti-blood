@@ -54,6 +54,8 @@ pub service Link {
     fn salt() -> Vec<u8> { [] }
     /// Whether a link keeps a second way standing at rest: a phone does not, until its cost is known, and seeks one when the first is late.
     fn stands_by() -> bool { true }
+    /// Of a link over several ways, for whoever measures it: a line without an address or a key, which a test build writes.
+    fn told(_text: str) {}
     /// What carries a session: "near", "tailcat", "iroh"; "" where that is not known.
     fn by(_sid: str) -> str { "" }
     /// What of this side's the other one has got by that session's connection, bytes since it began; none: nobody can say.
@@ -102,7 +104,9 @@ pub layer Shelf(move root: str, move called: str): Link needs { std.sys.Fs, std.
 /// `logged`: what was last wrong at the relay, "" at first.
 pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keychain.Store, logged: std.sync.Shared<std.sync.Mutex<str>>): Link needs { std.sys.Net, std.sys.Clock, std.sys.Stdio, std.sys.Random, ui_shell.keychain.Items } {
     fn name() -> str { way.name() }
-    fn salt() -> Vec<u8> { try { std.sys.Random.bytes(8)? } catch { _ => [] } }
+    fn salt() -> Vec<u8> { if !app.build_kind.WAYS { return [] }; try { std.sys.Random.bytes(8)? } catch { _ => [] } }
+    fn stands_by() -> bool { way.stands_by() }
+    fn told(text: str) { if !app.build_kind.RELEASE { std.sys.Stdio.eprintln("[vulti] link: $text") } }
     fn by(sid: str) -> str { way.by(sid) }
     fn now() -> u64 { way.now() }
     fn acked(sid: str) -> Option<u64> { way.acked(sid) }
@@ -149,6 +153,8 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
 /// function that has a `Link` below it twice, the window and all it calls too.
 pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_shell.keychain.Store, root: str, called: str, logged: std.sync.Shared<std.sync.Mutex<str>>): Link needs { std.sys.Net, std.sys.Clock, std.sys.Stdio, std.sys.Random, ui_shell.keychain.Items, std.sys.Fs, std.os.Libc } {
     fn salt() -> Vec<u8> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.salt() } } else { [] } }
+    fn stands_by() -> bool { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.stands_by() } } else { true } }
+    fn told(text: str) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.told(text) } } }
     fn by(sid: str) -> str { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.by(sid) } } else { "" } }
     fn ours(sid: str) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.ours(sid) } } }
     fn acked(sid: str) -> Option<u64> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.acked(sid) } } else { .None } }

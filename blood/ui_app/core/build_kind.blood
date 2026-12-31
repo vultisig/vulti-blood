@@ -8,6 +8,9 @@ pub const RELEASE: bool = false
 /// Whether iroh may go directly from device to device, as the released app's does (decision 95). Not for people before a cryptographer has read
 /// reports/net/iroh/path-nonce.md.
 pub const IROH_DIRECT: bool = true
+/// Whether a link goes over every way there is to a device of this person's (decision 96, reports/net/ways.md). False: nothing is said of ways and nothing
+/// answered to them, and a session has one connection, as in the released app.
+pub const WAYS: bool = true
 
 /// VULTI_WORDS: a folder of words in the place of the app's own.
 pub fn words() -> Option<str> needs { std.sys.Env } { std.sys.Env.var("VULTI_WORDS") }

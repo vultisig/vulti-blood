@@ -22,6 +22,8 @@ pub struct Options {
     pub iroh: bool = false,
     /// SECRET: what `iroh_key` gave last. Empty: a new one is made.
     pub iroh_key: str = "",
+    /// Whether a link over several ways keeps a second one standing at rest. A phone does not, until its cost is measured.
+    pub stands_by: bool = true,
     /// True: `identity` and `iroh_key` are not known yet. The local network is there at once; tailcat and iroh begin when `Later.tell` has said them.
     pub later: bool = false,
     /// For tests: a region instead of a choice by the map, a PEM file instead of the system's roots, no direct paths.
@@ -514,6 +516,8 @@ pub fn Road.way(r: Road, sid: str) -> str {
 
 /// What carries a session: "near", "tailcat" or "iroh"; "" while that is not known.
 pub fn Road.by(r: Road, sid: str) -> str { r.all.with_mutex({ mut s => { for x in s.sessions { if x.sid == sid { return x.by.clone() } }; "" } }) }
+/// `Options.stands_by`.
+pub fn Road.stands_by(r: Road) -> bool { r.all.with_mutex({ mut s => s.o.stands_by }) }
 
 /// What of this side's the other one has got by that session's connection, in bytes since it began; none where nobody can say.
 pub fn Road.acked(r: Road, sid: str) -> Option<u64> { r.all.with_mutex({ mut s => { let n: Option<u64> = .None; for x in s.sessions { if x.sid == sid { n = x.acked } }; n } }) }
