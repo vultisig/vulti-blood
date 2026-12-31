@@ -57,6 +57,6 @@ test "every help sheet and its pictures, on each system: none names another's se
         }
         let fill = app.system.Topic.Autofill.panels(w)
         let first = match o { .Mac | .Ios => "Turn on ", .Android => "Choose Vulti as your autofill service in Settings.", _ => "In Settings, AutoFill, click your browser." }
-        assert fill[0].0.starts_with(first) && app.system.Topic.Importing.panels(w)[0].0.starts_with(if o.apple() { "In Passwords, choose Export to app" } else { "Export a CSV " })
+        assert fill[0].0.starts_with(first) && app.system.Topic.Importing.panels(w)[0].0.starts_with(if o.apple() { "In Passwords, choose Export to app" } else { "From another app: " })
     }
 }
