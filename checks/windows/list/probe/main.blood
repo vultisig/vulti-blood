@@ -1,0 +1,15 @@
+namespace probe
+// list_probe.exe FOLDER      what std.sys.Fs.list says of folders that are there, are not, or cannot be read. FOLDER: an empty one of the caller's.
+fn kind(path: str) -> str needs { std.sys.Fs } {
+    try { "listed ${std.sys.Fs.list(path)?.len()}" } catch { std.sys.IoError { kind, .. } => match kind { .NotFound => "NotFound", .Denied => "Denied", _ => "another kind" } }
+}
+pub fn main() needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } {
+    let at = std.sys.Env.arg(0) ?? ""
+    let long = "a-rather-long-name-of-a-folder-that-nobody-has-made-".repeat(4)
+    for (what, path) in [
+        ("an empty folder", "$at/empty"), ("a folder with one file", "$at/one"), ("a missing folder", "$at/none"), ("a missing one, with a slash at its end", "$at/none/")
+        ("a missing one in a missing one", "$at/none/none"), ("a missing one, other letters", "$at/döst Ø"), ("a missing one, by backslashes", "$at/none".replace("/", "\\"))
+        ("a missing one beyond 260 letters", "$at/$long/$long"), ("a file", "$at/one/file"), ("a folder below a file", "$at/one/file/none"), ("a folder that is refused", "$at/shut")
+        ("a drive that is not there", "Q:/none")
+    ] { std.sys.Stdio.eprintln("$what: ${kind(path)}") }
+}
