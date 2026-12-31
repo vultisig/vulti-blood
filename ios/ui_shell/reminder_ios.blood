@@ -47,11 +47,14 @@ fn authorize() -> u64 needs { Kit, ui_shell.app.Mac, ui_shell.cf.Sys, objc.Block
 }
 
 pub fn phone_authorize() -> u64 needs { std.Unsafe, std.os.Libc } {
-    provide { Kit, ui_shell.app.Mac, ui_shell.cf.Sys, objc.BlockSys, objc.DarwinBlockRuntime } { authorize() }
+    provide { Kit, ui_shell.app.Mac, ui_shell.cf.Sys, objc.BlockSys } { authorize_with_block() }
 }
+/// Since 0.0.27 a function gives out a layer over the system's calls only if it was handed those.
+fn authorize_with_block() -> u64 needs { Kit, ui_shell.app.Mac, ui_shell.cf.Sys, objc.BlockSys } { provide { objc.DarwinBlockRuntime } { authorize() } }
 
 pub fn phone_schedule(waiting: Option<i64>, now: i64, body: str) needs { std.Unsafe, std.os.Libc } {
-    provide { Kit, ui_shell.app.Mac, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.DarwinAutoreleasePool, objc.BlockSys, objc.DarwinBlockRuntime } {
-        provide { Notices.Live } { reschedule(waiting, now, body) }
-    }
+    provide { Kit, ui_shell.app.Mac, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.BlockSys } { schedule_with_block(waiting, now, body) }
+}
+fn schedule_with_block(waiting: Option<i64>, now: i64, body: str) needs { Kit, ui_shell.app.Mac, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.BlockSys, std.os.Libc } {
+    provide { objc.DarwinAutoreleasePool, objc.DarwinBlockRuntime } { provide { Notices.Live } { reschedule(waiting, now, body) } }
 }
