@@ -518,6 +518,10 @@ of 941.** 61 holds word for word with this commit.
 runs.** 61 and 62 hold word for word with this commit. New to look at: the home page's rings never stop while the app is in front, go on from where they stood when it is
 come back to, and the flight to a page and back plays each time; with Reduce Motion neither. The processor's share with the home page on for two minutes, if it can be read.
 
+**64. 4434 IN PLACE OF 4433, IF NONE OF 4430 TO 4433 IS INSTALLED YET (2026-12-31 14:33 UTC): main `7fd06ccdd4f0aa4210edd40486739efd00f28778`, fast gate 960 of 960; slow gate still
+runs.** 61 to 63 hold word for word with this commit. New to look at: an ask that comes in has ONE button, "Share", and pressing it shows what is shared (decision 91):
+light and dark, and the camera page's Done and Other buttons, whose ground is known to be missing until 4436.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

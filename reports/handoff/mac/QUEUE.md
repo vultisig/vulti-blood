@@ -1618,6 +1618,11 @@ another program in front; they stand when it is minimised, covered whole, on ano
 there and back: Help, Scan, Add, Unlock, an unlock through another device, a lock by itself. (3) Activity Monitor: processor and energy with the home page seen for two
 minutes, and minimised for two minutes; the memory of both. Numbers, please: the owner is told what it costs.
 
+**175. 4434 IN PLACE OF 4433, IF NONE OF 4430 TO 4433 IS INSTALLED YET (2026-12-31 14:33 UTC): main `7fd06ccdd4f0aa4210edd40486739efd00f28778`, fast gate 960 of 960; slow gate still
+runs.** 172 to 174 hold word for word with this commit. New to look at: the asks and shares have ONE button, "Share" (decision 91): ask from the extension for a login and for
+a code, press Share on the other device; what the asker then sees, and in how many seconds. Known and mended in 4435, which follows today: every second ask takes some 0.7 s
+longer. If the owner is about to install, install 4434 now; do not wait for 4435.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
