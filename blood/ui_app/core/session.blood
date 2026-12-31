@@ -230,10 +230,19 @@ pub fn add(log: u64, record: [u8]) fails { app.call.Fault } { let _ = app.call.f
 
 /// How far a log has come: a live record counts one and a retired one two, so that whatever changes it makes this greater. `VaultLog.version` counts both as one:
 /// "Discard" of a save that waits only retires its record, and nobody was told of that.
+/// Another thread may put records in between two questions: how many there are is asked before and after, until both say the same.
 pub fn log_size(log: u64) -> u64 fails { app.call.Fault } {
-    let (all, live) = (app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_version(log, mut out))?, app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_count(log, mut out))?)
-    if all.len() < 8 || live.len() < 8 { fail app.call.Fault { tag: app.call.BROKEN, why: "log" } }
-    2 * std.bytes.load_u64_le(all, all.len() - 8) - std.bytes.load_u64_le(live, live.len() - 8)
+    let all = number(app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_version(log, mut out))?)?
+    loop {
+        let live = number(app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_count(log, mut out))?)?
+        let after = number(app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_version(log, mut out))?)?
+        if after == all { return 2 * all - live }
+        all = after
+    }
+}
+fn number(b: std.bytes.Bytes) -> u64 fails { app.call.Fault } {
+    if b.len() < 8 { fail app.call.Fault { tag: app.call.BROKEN, why: "log" } }
+    std.bytes.load_u64_le(b, b.len() - 8)
 }
 /// Whether `contents` has all that the log has. Records come into it before the vault is read again: from another device, or saved while it was locked.
 pub fn Open.shows_all(o: Open) -> bool fails { app.call.Fault } { !o.behind && o.contents.log_of == log_size(o.stored.log)? }
