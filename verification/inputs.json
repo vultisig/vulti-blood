@@ -1293,7 +1293,7 @@
   "verification/crypto/xchacha_tests.blood": "280fbc51b20ba5847b48b30f6095ff2458c0b4fcfe9476135b57b1657853f3a3",
   "verification/end-to-end.log": "964d0d6f19230c718da06a7a32fbe329818fc19102186d4a0cddb65a25a3ca63",
   "verification/end-to-end.sh": "7fcb7301deee64bdc189e7257e100d182e794c12f0e35e19dc6ff8ee81ec7413",
-  "verification/env.sh": "3f3907fcb643501b888c1562dbe2a8c7c2c8531d80cae107634d2a884d8c2107",
+  "verification/env.sh": "2ac76c6aa4247628a8962263399021044fb65a63adf5324e37f908f2b77f258d",
   "verification/finite.log": "cc6d05f7b6f7d9c0037116993b6b9fa4428786042e0c18b4aa7b3ac244993c89",
   "verification/handshake/pair_tests.blood": "c1cc82e3389f65a9b770ec4bd897ea97c621367ef6df2c323436b2e0959fe07d",
   "verification/handshake/quic_tests.blood": "f32439045b8bfe925c19c739d0a1a38bc9a2396959bf77e7a81c9421035bdbc0",
