@@ -101,6 +101,9 @@ pub fn Dev.now(d: Dev) -> u64 { std.sync.Shared.with_mutex<Trouble, u64>(d.t, |m
 pub fn Dev.set_now(d: Dev, at: u64) { std.sync.Shared.with_mutex<Trouble, ()>(d.t, |mut t: Trouble| { t.now = at }) }
 fn Dev.mode(d: Dev, mode: u8, left: u64) { std.sync.Shared.with_mutex<Trouble, ()>(d.t, |mut t: Trouble| { t.mode = mode; t.left = left }) }
 pub fn Dev.trouble(d: Dev) -> (u8, u64) { std.sync.Shared.with_mutex<Trouble, (u8, u64)>(d.t, |mut t: Trouble| -> (u8, u64) { (t.mode, t.refused) }) }
+fn Dev.fails_to_read(d: Dev, mode: u8, left: u64, of: str) { std.sync.Shared.with_mutex<Trouble, ()>(d.t, |mut t: Trouble| { t.mode = mode; t.left = left; t.of = of.clone() }) }
+/// The files that could not be read since it was asked last.
+pub fn Dev.unread(d: Dev) -> Vec<str> { std.sync.Shared.with_mutex<Trouble, Vec<str>>(d.t, |mut t: Trouble| -> Vec<str> { std.mem.replace(mut t.unread, []) }) }
 fn Dev.hold(d: Dev, on: bool) { std.sync.Shared.with_mutex<Trouble, ()>(d.t, |mut t: Trouble| { t.hold = on }) }
 fn Dev.holds(d: Dev) -> bool { std.sync.Shared.with_mutex<Trouble, bool>(d.t, |mut t: Trouble| -> bool { t.hold }) }
 
@@ -199,7 +202,7 @@ fn paste(mut w: app.walk.Walk, at: str, text: str) -> str {
 /// `press` by the first of these texts that is there.
 fn first(mut w: app.walk.Walk, texts: [str]) -> bool { for t in texts { if press(mut w, t, 0).is_empty() { return true } }; false }
 
-/// The vault's own way in for a device that has its emergency code: Lost your key or Scan, the code, passphrase and name, Open.
+/// The vault's own way in for a device that has its emergency code: Have a code? or Scan, the code, passphrase and name, Open.
 fn open_by_code(mut w: app.walk.Walk, code: str, name: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     if w.s.open.there() { return "open already" }
     if w.s.screen != .Locked { return "not at home" }
@@ -589,6 +592,8 @@ pub fn Dev.alone(mut d: Dev, dice: std.sync.Shared<std.sync.Mutex<Dice>>) -> str
         d.w.s.now = app.device.Now.seconds()
         let f = app.stored.find(NAME)?
         d.w.s.alone = app.keys.alone(NAME, f.slot, f.decoy_slot, d.w.s.now)?
+        // With a code, as the released app makes one: its backup is not asked for first.
+        d.w.s.alone.with_code = true
         code = d.w.s.alone.seal_code(PHRASE)?
         app.commit(mut d.w.s)?
         d.w.s.screen = .Unlocked

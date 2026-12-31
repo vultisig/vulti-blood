@@ -1,0 +1,103 @@
+harness-keys on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-keys/build-blood.sh
+  (cd harness-keys && cargo test --release --locked -- --nocapture)       # does not link on Linux (tests/wipe.rs: macOS calls), rc 101
+  (cd harness-keys && cargo test --release --locked --test differential --test pbkdf2 --test vectors -- --nocapture)
+  (cd harness-keys && VK_SEED=0x1234abcd9876 cargo test --release --locked --test differential -- --nocapture)
+  (cd harness-keys && cargo test --release --locked --test random -- --nocapture)    # link error, rc 101
+  (cd harness-keys && cargo test --release --locked --test release -- --nocapture)   # fails on Linux, rc 101
+  sh harness-keys/nocompile.sh ; sh harness-keys/switch-blob.sh
+  (cd blood/keys && blood test && blood test --release)
+  # second reference, crypto-seam, built OUTSIDE the repository (a scratch copy of crypto-seam/ and the root Cargo.lock,
+  # vulti-core from https://github.com/vultisig/vulti at the manifest's rev 336499a3f89d4d6bc3a84789e0e01a0dee2b19cf
+  # through a git insteadOf override; no committed file changed):
+  #   cargo rustc --release -p vc-crypto --features test-mode --lib --crate-type cdylib   (sha256 6e2c27f1f8f2f0bc, 559,760 bytes)
+  (cd harness-keys && VK_SEAM_LIB=<that .so> VK_REQUIRE_SEAM=1 cargo test --release --locked --test differential --test vectors -- --nocapture)
+  (cd harness-keys && VK_SEAM_LIB=<that .so> VK_REQUIRE_SEAM=1 VK_SEED=0x1234abcd9876 cargo test --release --locked --test differential -- --nocapture)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  963dd33f89a9adba 2085160 target/m-keys/blood-test/libvk_keys_test.a
+  053255b202c2a8e3 207568 target/m-keys/blood/dylib/libvk_keys.dylib
+  5ba6ccb963f8cac6 925084 target/m-keys/blood/libvk_keys.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=101):
+counts printed:
+  = note: rust-lld: error: undefined symbol: mach_task_self_
+  rust-lld: error: undefined symbol: mach_vm_region
+  error: could not compile `vk-keys` (test "wipe") due to 1 previous error
+
+extra run VK_SEED=0x1234abcd9876:
+  tests/differential.rs: test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  SKIPPED: /home/user/vulti-blood/harness-keys/../target/crypto/libvulti_crypto.dylib is not built (crypto-seam/build.sh)
+  SKIPPED: /home/user/vulti-blood/harness-keys/../target/crypto/libvulti_crypto.dylib is not built (crypto-seam/build.sh)
+  hex: seed 0x1234abcd9876, cases 0..200000 and 16384 more (every byte value at every place): accepted 58866, refused 157518; also against crypto-seam: 0; mismatches 0
+  SKIPPED: /home/user/vulti-blood/harness-keys/../target/crypto/libvulti_crypto.dylib is not built (crypto-seam/build.sh)
+  hmac_hkdf: seed 0x1234abcd9876, cases 0..200000: hmac 200000, verify of the right tag 200000, of a wrong tag 200000, hkdf tag 200000, hkdf key (by its hmac) 200000, hkdf key opens rust's seal 25000, derived key refused as hex 3125; shared s
+  SKIPPED: /home/user/vulti-blood/harness-keys/../target/crypto/libvulti_crypto.dylib is not built (crypto-seam/build.sh)
+  stream_file_key_sha_same: seed 0x1234abcd9876, cases 0..50000: stream draws 50000, new file keys 50000, sha-256 50000, keys compared 50000; stream and file key also against crypto-seam: 0; mismatches 0
+  seal_open: seed 0x1234abcd9876, cases 0..200000: seal 200000, open 200000, refuse 200000 (bit in nonce 6417, ciphertext 139724, tag 4258, key 24990, aad 24611), new key + seal 25000; also against crypto-seam: 0; 458033049 plaintext bytes, 8
+
+extra run three-test-files:
+  tests/differential.rs: test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/pbkdf2.rs: test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/vectors.rs: test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  SKIPPED: /home/user/vulti-blood/harness-keys/../target/crypto/libvulti_crypto.dylib is not built (crypto-seam/build.sh)
+  SKIPPED: /home/user/vulti-blood/harness-keys/../target/crypto/libvulti_crypto.dylib is not built (crypto-seam/build.sh)
+  hex: seed 0x564b2d4b65797331, cases 0..200000 and 16384 more (every byte value at every place): accepted 58662, refused 157722; also against crypto-seam: 0; mismatches 0
+  SKIPPED: /home/user/vulti-blood/harness-keys/../target/crypto/libvulti_crypto.dylib is not built (crypto-seam/build.sh)
+  hmac_hkdf: seed 0x564b2d4b65797331, cases 0..200000: hmac 200000, verify of the right tag 200000, of a wrong tag 200000, hkdf tag 200000, hkdf key (by its hmac) 200000, hkdf key opens rust's seal 25000, derived key refused as hex 3125; shar
+  SKIPPED: /home/user/vulti-blood/harness-keys/../target/crypto/libvulti_crypto.dylib is not built (crypto-seam/build.sh)
+  stream_file_key_sha_same: seed 0x564b2d4b65797331, cases 0..50000: stream draws 50000, new file keys 50000, sha-256 50000, keys compared 50000; stream and file key also against crypto-seam: 0; mismatches 0
+  seal_open: seed 0x564b2d4b65797331, cases 0..200000: seal 200000, open 200000, refuse 200000 (bit in nonce 6526, ciphertext 140010, tag 4208, key 24933, aad 24323), new key + seal 25000; also against crypto-seam: 0; 458002258 plaintext byte
+  pbkdf2 random: seed 0x564b2d50424b4446, cases 0..2000: any count 1..300 1011, 2^0..2^10 989, passphrases over 64 bytes 664, 340780 iterations in all; mismatches 0
+  pbkdf2 at 1, 2, 1000 and 2^20: blood equals rust
+  pbkdf2 at 2^20: 20 random passphrases, 16-byte salts; mismatches 0
+  pbkdf2 vectors: 5 pass on blood and on rust (the last, 2^24, on emergency.rs's loop only)
+  SKIPPED: /home/user/vulti-blood/harness-keys/../target/crypto/libvulti_crypto.dylib is not built (crypto-seam/build.sh)
+
+extra run with-crypto-seam-VK_SEED=0x1234abcd9876:
+  tests/differential.rs: test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  hex: seed 0x1234abcd9876, cases 0..200000 and 16384 more (every byte value at every place): accepted 58866, refused 157518; also against crypto-seam: 216384; mismatches 0
+  hmac_hkdf: seed 0x1234abcd9876, cases 0..200000: hmac 200000, verify of the right tag 200000, of a wrong tag 200000, hkdf tag 200000, hkdf key (by its hmac) 200000, hkdf key opens rust's seal 25000, derived key refused as hex 3125; shared s
+  stream_file_key_sha_same: seed 0x1234abcd9876, cases 0..50000: stream draws 50000, new file keys 50000, sha-256 50000, keys compared 50000; stream and file key also against crypto-seam: 50000; mismatches 0
+  seal_open: seed 0x1234abcd9876, cases 0..200000: seal 200000, open 200000, refuse 200000 (bit in nonce 6417, ciphertext 139724, tag 4258, key 24990, aad 24611), new key + seal 25000; also against crypto-seam: 200000; 458033049 plaintext byt
+
+extra run with-crypto-seam:
+  tests/differential.rs: test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/vectors.rs: test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  hex: seed 0x564b2d4b65797331, cases 0..200000 and 16384 more (every byte value at every place): accepted 58662, refused 157722; also against crypto-seam: 216384; mismatches 0
+  hmac_hkdf: seed 0x564b2d4b65797331, cases 0..200000: hmac 200000, verify of the right tag 200000, of a wrong tag 200000, hkdf tag 200000, hkdf key (by its hmac) 200000, hkdf key opens rust's seal 25000, derived key refused as hex 3125; shar
+  stream_file_key_sha_same: seed 0x564b2d4b65797331, cases 0..50000: stream draws 50000, new file keys 50000, sha-256 50000, keys compared 50000; stream and file key also against crypto-seam: 50000; mismatches 0
+  seal_open: seed 0x564b2d4b65797331, cases 0..200000: seal 200000, open 200000, refuse 200000 (bit in nonce 6526, ciphertext 140010, tag 4208, key 24933, aad 24323), new key + seal 25000; also against crypto-seam: 200000; 458002258 plaintext
+
+Blood tests (blood/keys):
+  blood test:           ok listed=0 picked=21 executed=21 passed=21 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=21 executed=21 passed=21 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Summary. Runs on Linux: differential 4 of 4, pbkdf2 5 of 5, vectors 5 of 5 = 14 of 14 tests, 0 mismatches.
+  Default seed 0x564b2d4b65797331 and second seed 0x1234abcd9876, each: 200,000 seal, open and refuse; 200,000 HMAC
+  and HKDF; 216,384 hex; 50,000 stream, file key and SHA-256; 0 mismatches. PBKDF2 (one seed): 2,000 random cases
+  and 20 at 2^20 = 2,020; 5 vectors; 0 mismatches.
+  Second reference (crypto-seam at 336499a): 216,384 hex, 200,000 HMAC/HKDF, 50,000 stream, 200,000 seal compared
+  on each seed, 0 mismatches; the 18 vector lines give crypto-seam's answer equal to Blood's. In the plain runs
+  (library not built in the tree) these parts print SKIPPED and "also against crypto-seam: 0".
+  nocompile.sh: 14 of 14 PASS. switch-blob.sh: 11 lines changed, check ok, 2 of 2 tests pass.
+NOT RUN on Linux (macOS calls; reports/crypto/linux-keys-harness.patch NOT applied, as told):
+  tests/wipe.rs    does not link: undefined symbol mach_task_self_, mach_vm_region. This also makes the plain
+                   `cargo test --release --locked` end with rc 101 before any test runs.
+  tests/random.rs  does not link: undefined symbol __error
+  tests/release.rs builds, 0 of 1: the_release_library_has_no_test_mode, assertion left == right failed, left: []
+                   (it lists the library's names with a macOS `nm` call and gets none here)
+0.0.22 (reports/crypto/linux-and-acvp.md, keys.md): the same counts on both seeds and for PBKDF2, 0 mismatches;
+  crypto-seam 200,000 / 200,000 / 216,384 / 50,000 on each seed, 0; nocompile 14 of 14; switch-blob 11 lines, 2 of 2;
+  "14 of those 22 pass without the patch"; Blood tests 21 of 21 dev and release (keys.md, after its last change).
+  Here: same in every figure, and the same three test files do not run without the patch.
+  The libraries' SHA-256 are of this compiler's output and are not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/keys/ (not in the repository)

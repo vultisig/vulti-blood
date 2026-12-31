@@ -13,7 +13,7 @@ backup: a blob is not looked at~app/core/backup.blood~s/if (std.text.from_utf8_s
 backup: a cut file is said to be whole~app/core/backup.blood~s/if x.1 > file.len() - at { return (n, true) }/if x.1 > file.len() - at { return (n, false) }/~a backup: made
 backup: asked for each day~app/core/backup.blood~s/now - m.at >= REMIND_AFTER/now - m.at >= 86400/~when a backup is asked for
 backup: the folder is forgotten~app/core/backup.blood~s/^    k.auto = auto_of(d)$//~when a backup is asked for
-backup: the mark is not kept~app/screens/backup.blood~s/^    k.mark = .Some(mark)$//~the list asks for a backup
+backup: the mark is not kept~app/core/alone_key.blood~s/^    k.mark = .Some(mark)$//~the list asks for a backup
 backup: a panel that was closed counts as saved~app/groups/sharing.blood~s/.Cancelled => { s.sharing.said = more.clone(); s.lay_out() }/.Cancelled => s.backed_up(mark)?/~the list asks for a backup
 backup: Not now for good~app/groups/sharing.blood~s/s.sharing = State { left: move left,/s.sharing = State { not_now: s.sharing.not_now, left: move left,/~Not now hides
 backup: automatic, with no wait~app/groups/sharing.blood~s/s.now + AUTO_AFTER/s.now/~the page: a backup
@@ -66,7 +66,7 @@ link: a newer message ends it~app/core/link.blood~s/if is_known(inner.t()) { ret
 link: a plain one of a newer app ends it~app/core/link.blood~s/if t != "s" { continue }/if t != "s" { fail bad("not sealed") }/~a message of a newer app
 inbox: the files go though nothing was saved~app/core/inbox.blood~s/^    o.keep(now)?$/    try { o.keep(now)? } catch { app.call.Fault { .. } => () }/~a save while locked
 inbox: another vault's save is taken~app/core/inbox.blood~s/if b.len() > 8 \&\& b\[0..8\] == mark/if b.len() > 8/~a save while locked
-inbox: a member's joins unasked~app/core/inbox.blood~s/^        if is_members(n) { continue }$//~a save while locked
+inbox: a member's joins unasked~app/core/inbox.blood~s/^        if is_members(n) != \.Some(false) { continue }$//~a save while locked
 inbox: what was taken is not told~app/core/inbox.blood~s/^    add_done(t.hashes)$//~a save while locked
 inbox: a refused write counts as kept~app/core/inbox.blood~s/if !app.device.Disk.write("$at.bin", item) { fail app.stored.unwritten() }/let _ = app.device.Disk.write("$at.bin", item)/~a save while locked
 inbox: the password is in the note~app/core/inbox.blood~s/{ p.user_name.clone() } else { e.username.clone() }/{ p.user_name.clone() } else { "${e.username}${e.password}" }/~a save while locked
@@ -122,13 +122,14 @@ auto: the news are not told~app/core/auto.blood~s/^        m.num("news", n.0)$//
 auto: a file that is not what it says~app/core/auto.blood~s/if std.enc.hex_str(std.crypto.sha256(c.data)) != id { return .None }//~files: of a save
 auto: a gap in a file~app/core/auto.blood~s/, to, seq + 1) }/, to, seq + 2) }/~files: of a save
 auto: a member's save joins by itself~app/core/inbox.blood~s/if !member.is_empty() { meta.push/if false { meta.push/~a disk with no room
-auto: a copy that was not written counts as kept~app/core/inbox.blood~s/if !app.device.Disk.write("$at.bin", c.item) { return .Failed }/let _ = app.device.Disk.write("$at.bin", c.item)/~a disk with no room
+auto: a copy that was not written counts as kept~app/core/inbox.blood~s/ || !app\.device\.Disk\.write("$at\.bin", c\.item) {/ { return .Failed }; let _ = app.device.Disk.write("$at.bin", c.item); if false {/~a disk with no room
 auto: what a device had is not asked~app/core/auto.blood~s/if !(if a.from > 0 { e.updated_at > a.from/if !(if false { e.updated_at > a.from/~a disk with no room
 auto: how it goes is not said~app/core/link.blood~s/if way == "direct" .. way == "relay" { m.raw/if false { m.raw/~a message of a newer app
 auto: it is said again and again~app/core/link.blood~s/^    told = way$/    told = ""/~how it goes is said
 auto: a stranger is looked at again~app/core/auto.blood~s/{ r.again = .None; r.tried = .Refused; over(mut r); return }/{ r.tried = .Refused; over(mut r); return }/~nobody else
 auto: the same name after a lock~app/core/auto.blood~s/^        s.sharing.auto.round += 1$//~how it goes is said
 addresses: an old one undoes a newer one~app/core/addresses.blood~s/ \&\& h <= b.stamp(t.0)) { continue }/ \&\& false) { continue }/~addresses: a newer one wins
+addresses: an app without iroh takes iroh's alone~app/core/addresses.blood~s/|| iroh \&\& s.starts_with/|| s.starts_with/~an address of iroh
 addresses: its own is kept as another's~app/core/addresses.blood~s/if r.0 == t.0 \&\& r.0 != mine {/if r.0 == t.0 {/~addresses: a newer one wins
 addresses: not passed on~app/core/addresses.blood~s/^    if tcs != "{}" { m.raw("tcs", std.bytes.of_str(tcs)) }$//~where the devices are
 addresses: learned while locked, lost at the unlock~app/core/keys.blood~s/^    app.addresses.take_locked(mut o.stored)$//~where the devices are
@@ -297,7 +298,7 @@ last session: the box is not written again~app/core/places.blood~/^pub const AMO
 last session: the list of taken saves is the newest~app/core/inbox.blood~s/^    app.stored.level()$//~leave the files beside the slots alike
 last session: an unlock writes the main vault's file anew~app/core/places.blood~s/app.device.Disk.read(name) == .Some(bytes.to_vec()) || put/put/~leave the files beside the slots alike
 last session: a refused save counts as told~app/core/session.blood~s/^fn Open.untold(mut o: Open) .*/fn Open.untold(mut _o: Open) { }/~takes nothing from the decoy
-last session: the roster keeps its own time~app/core/places.blood~s/, "main.roster.json", "main.done.json"\]$/, "main\/done.json", "main\/done.json"]/~have one time
+last session: the roster keeps its own time~app/core/places.blood~s/, "main.roster.json", "main.done.json", "main.alone.bin"\]$/, "main\/done.json", "main\/done.json", "main\/alone.bin"]/~have one time
 soon: a name that was left stops it~app/core/device.blood~s/if code != std.os.EEXIST { fail/if true { fail/~a file that lies elsewhere too
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi

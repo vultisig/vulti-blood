@@ -10,9 +10,11 @@ w=$out/work; rm -rf "$w"; mkdir -p "$w/res" "$w/wgpu"
 # The renderer's headers and library, from the pinned archive and from nowhere else on this machine.
 unzip -q -o "$(vb_fetch WGPU_$wgpu)" 'include/*' lib/libwgpu_native.so -d "$w/wgpu"
 # Blood hands the C compiler no search path of ours: a wrapper, as pkg/ui/README.md says.
-cc=$(command -v "$VB_PIN_CLANG") || vb_die "no $VB_PIN_CLANG (release/pins)"
-case $("$cc" --version | head -1) in *" $VB_PIN_CLANG_VERSION "*) ;; *) vb_die "$cc is not $VB_PIN_CLANG_VERSION (release/pins)" ;; esac
-printf '#!/bin/sh\nexec %s -I"%s" -Wno-unused-command-line-argument -L"%s" "$@"\n' "$cc" "$w/wgpu/include" "$w/wgpu/lib" > "$w/cc"; chmod +x "$w/cc"
+# Which compiler and which linker, held to release/pins: linux/pkg/cc.sh.
+cc=$(sh "$vb_root/linux/pkg/cc.sh")
+# -DUI_RELEASE: the toolkit (vulti/ui-0.0.27 from 263af0cc) leaves the switches of its tests and measurements out of its C; an older toolkit does not know it,
+# and release/forbidden.tsv has their names. Blood does not see this flag: the build below has a folder and a cache of its own.
+printf '#!/bin/sh\nexec %s -DUI_RELEASE -I"%s" -Wno-unused-command-line-argument -L"%s" "$@"\n' "$cc" "$w/wgpu/include" "$w/wgpu/lib" > "$w/cc"; chmod +x "$w/cc"
 BLOOD_CC=$w/cc sh "$vb_root/linux/ui_shell/build.sh" "$w/app"
 # None of them hears the runtime's switches. The app ends by itself when it is told words it does not know, the helpers when nobody speaks to them.
 python3 "$here/switches.py" "$w/app/vulti-blood" no such words
@@ -26,4 +28,6 @@ mkdir "$w/res/words"; cp "$w/words/i18n/words/en.json" "$w/res/words/"
 python3 -B "$vb_root/blood/i18n/pack.py" "$w/words/i18n/words" "$w/res/words.pack"
 "$(vb_python)" -B "$vb_root/linux/ui_shell/symbols.py" "$vb_root/android/ui_shell/res/drawable" "$w/res/symbols.otf"
 printf '%s (%s)\n' "$VB_VERSION" "$VB_BUILD" > "$w/res/version"
+# The browser extension under the app's own name and host; linux/pkg/build.sh stops without it.
+python3 -B "$vb_root/mac/ui-shell/extension/own.py" make "$w/res/extension"
 PATH=$(dirname "$(vb_python)"):$PATH ARCH=$arch sh "$vb_root/linux/pkg/build.sh" "$w/app/vulti-blood" "$w/app/helpers" "$w/res" "$w/wgpu/lib/libwgpu_native.so" "$out" > "$w/pkg.log" 2>&1 || { tail -20 "$w/pkg.log" >&2; exit 1; }

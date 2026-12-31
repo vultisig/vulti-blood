@@ -383,8 +383,9 @@ fn want_note_pictures(mut s: App, ids: Vec<str>, only: str = "") {
         let .Some(k) = s.entry(id) else { continue }
         let .Some(f) = s.open.contents.entries[k].file else { continue }
         if !only.is_empty() && picture_key(.Note, f.blob) != only { continue }
-        let g = f.clone()
+        let g = f.twin()
         want_picture(mut s, .Note, g)
+        app.session.wipe_file(mut g)
     }
 }
 

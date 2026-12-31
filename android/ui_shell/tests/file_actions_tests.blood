@@ -91,7 +91,7 @@ test "Android sheet controls stay in bounds and Enter only fires when enabled" {
                 assert v.widths.len() == 2 && v.widths[0] + v.widths[1] + 48.0 <= width
                 for w in v.widths { assert w >= 48.0 }
                 if on { assert v.actions == [Msg.Cancel, .Save] && v.shortcuts == [Msg.Save] && v.disabled == 0 }
-                else { assert v.actions == [Msg.Cancel] && v.shortcuts.is_empty() && v.disabled == 1 && v.buttons == 1 }
+                else { assert v.actions == [Msg.Cancel] && v.shortcuts.is_empty() && v.disabled == 1 && v.buttons == 1 && v.grounds == 1 }
                 for h in v.heights { assert h >= 48.0 && h <= 60.0 }
                 for face in [app.look.Face.Filled, .Pale] {
                     let a = ui.View<Msg> {}

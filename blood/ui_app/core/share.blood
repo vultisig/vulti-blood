@@ -242,6 +242,8 @@ pub struct Taking {
     log: Vec<u8> = []
     log_of: u64 = 0
     ids: Vec<str> = []
+    /// The records of those that were let in and are for a login that is there: they wait, and it is known whose they are.
+    asks: Vec<str> = []
     entries: std.bytes.Bytes = std.bytes.Bytes.new()
     entries_of: u64 = 0
 }
@@ -273,8 +275,15 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool needs { std.tasks.Tasks, k
     if !t.member.is_empty() { theirs.for_member(t.member) }
     let f = app.shares.state_frame(theirs)
     if app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed(s.open.unlocked, save, t.entries, f, mut out))? == 1 {
-        let i = mac.wire.In.new(app.call.answer(256, |mut out| mac.grants.vb_mac_unlocked_vault_accepted_id_of(s.open.unlocked, save, mut out))?)
-        t.ids.push(i.text() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "accepted" } })
+        // Only a login that is new is shared with it by this. The rule with nothing shared at all says yes to no other.
+        let none = app.shares.state_frame(mac.sharing.State {})
+        if app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed(s.open.unlocked, save, t.entries, none, mut out))? == 1 {
+            let i = mac.wire.In.new(app.call.answer(256, |mut out| mac.grants.vb_mac_unlocked_vault_accepted_id_of(s.open.unlocked, save, mut out))?)
+            let id = i.text() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "accepted" } }
+            let there = false
+            for e in s.open.contents.entries { if e.id == id && !e.deleted { there = true } }
+            if !there { t.ids.push(id) }
+        } else { t.asks.push(app.beside.record_id(save)) }
         t.good.push(save)
     } else {
         // The core says yes to any login where all are shared: so this one was refused for whose it is, and not for what it is.
@@ -331,7 +340,9 @@ pub fn Taking.finish(mut t: Taking, mut s: app.App) -> Option<vault.entry.Entry>
         // Sent again while it waits: nothing new.
         if !known { from.push(app.shares.From { record, member: t.member.clone() }) }
     }
-    app.shares.note_from(mut s.open, from)
+    let whose = from.clone()
+    for r in t.asks { whose.push(app.shares.From { record: r.clone(), member: t.member.clone() }) }
+    app.shares.note_from(mut s.open, whose)
     if !from.is_empty() { said.push(app.shares.Done { kind: app.shares.HELD.clone(), name: t.name.clone(), count: from.len() }) }
     if !said.is_empty() { let _ = app.shares.note_with(mut s.open, said, s.now) }
     if next == state { .None } else { .Some(app.shares.record(next, s.now)?) }

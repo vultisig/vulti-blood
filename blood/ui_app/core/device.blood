@@ -14,7 +14,7 @@ pub service Disk {
     /// Supported by the app only. Extensions always keep their original binding.
     fn vaults(_action: VaultAction) -> Option<VaultInfo> { .None }
     fn read(name: str) -> Option<Vec<u8>>;
-    /// Outer None is an I/O failure. Only a confirmed missing file is Some(None).
+    /// Outer None is an I/O failure. Only a confirmed missing file is Some(None): not one whose whole folder has gone away (`stands`).
     fn checked_read(name: str) -> Option<Option<Vec<u8>>>;
     /// Some(true) removed a file, Some(false) found none. None is a failure.
     fn checked_remove(name: str) -> Option<bool>;
@@ -27,6 +27,8 @@ pub service Disk {
     fn settled(_folder: str) -> bool { true }
     fn remove(name: str);
     fn names(folder: str) -> Vec<str>;
+    /// The same. None is a failure; a folder that is not there has none in it.
+    fn checked_names(folder: str) -> Option<Vec<str>>;
     /// When it was last written, in Unix seconds; 0 when that is not known, or there is no such file.
     fn changed(name: str) -> u64;
     /// `f` while nobody else, in this process or another, is in an `alone` of the same `name`: to read a file and write it again. Only this
@@ -166,6 +168,8 @@ pub service Keys {
 
     /// At the start, before any key is asked for, on a thread that may wait: finds this device's keys, or makes them where it holds no vault.
     fn begin(_vault_here: bool) -> Loaded { .Ready }
+    /// After a `begin` that found none: the person did something that needs a key. Where the store asks them to open it, it may ask again (Linux).
+    fn wanted() { }
     /// The end of a job: its `person` is over, unless it was kept.
     fn done() { }
     /// The check that this thread's `person` gave is the open vault's from here on, for every thread, until `let_go`.
@@ -201,7 +205,7 @@ pub service Now { fn seconds() -> u64; }
 /// All vault slot writers share the same sentinel, including the test folder.
 /// A skipped callback leaves the save's initial unwritten error intact.
 pub fn with_slots(root: str, f: || -> ()) needs { std.sys.Fs } {
-    if root.is_empty() { return }
+    if root.is_empty() || !stands(root) { return }
     if (try std.sys.Fs.make_dir_all(root)) is .Err(_) { return }
     let .Ok(fd) = try std.sys.Fs.open_mode_os(std.path.OsPath.from_str("$root/slots.lock"), .ReadWriteCreateNoFollow, 0o600) else { return }
     let held = (try std.sys.Fs.lock(fd, .Exclusive)) is .Ok(_)
@@ -209,20 +213,58 @@ pub fn with_slots(root: str, f: || -> ()) needs { std.sys.Fs } {
     std.sys.Fs.close_quiet(move fd)
 }
 
+/// Whether the app's folder `root` can be where it was: it is there, or the folder that it is made in is, as on a new device. With neither, what it lies on
+/// has gone away (a drive, a home that is not mounted), and "not there" says nothing of its files. A home of a vault (`homes/0`) is as the app's folder
+/// that it lies in. What a folder that was deleted alone had cannot be told from a new device's.
+pub fn stands(root: str) -> bool needs { std.sys.Fs } {
+    let at = root.rfind("/homes/") ?? root.len()
+    let base = if at + "/homes/".len() + 1 == root.len() { root[..at].clone() } else { root.clone() }
+    if base.is_empty() { return false }
+    if is_folder(base) { return true }
+    let .Some(over) = folder_over(base, std.os.target_os() == 2u8) else { return true }
+    is_folder(over)
+}
+/// The folder that `path` lies in; on Windows either mark parts the names. None where that cannot be told: a new device must not be taken for one whose
+/// drive has gone away, so nothing is concluded from it.
+pub fn folder_over(path: str, windows: bool) -> Option<str> {
+    let to = path.len()
+    while to > 0 && parts(path.byte(to - 1), windows) { to -= 1 }
+    let at = to
+    while at > 0 && !parts(path.byte(at - 1), windows) { at -= 1 }
+    if to == 0 || at == 0 { return .None }
+    let end = at
+    while end > 0 && parts(path.byte(end - 1), windows) { end -= 1 }
+    // The top of a disk is `/` or `C:/` with its mark: `C:` alone is wherever the program stands on that drive.
+    if end == 0 || (windows && path.byte(end - 1) == ':') { return .Some(path[..at].clone()) }
+    .Some(path[..end].clone())
+}
+fn parts(b: u8, windows: bool) -> bool { b == '/' || (windows && b == '\\') }
+fn is_folder(path: str) -> bool needs { std.sys.Fs } { !path.is_empty() && (try { std.sys.Fs.stat(path)?.kind is .Dir } catch { _ => false }) }
+
+/// None: it could not be listed.
+fn names_in(root: str, folder: str) -> Option<Vec<str>> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    try { for e in std.sys.Fs.list("$root/$folder")? { out.push(e.name.clone()) } } catch { std.sys.IoError { kind, .. } => if !(kind is std.sys.IoKind.NotFound) || !stands(root) { return .None } }
+    out.sort()
+    .Some(out)
+}
+
 /// Files under `root`, each written beside its place and moved in.
 pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
     fn checked_read(name: str) -> Option<Option<Vec<u8>>> {
         try { .Some(.Some(std.sys.Fs.read("$root/$name")?)) } catch {
-            std.sys.IoError { kind, .. } => if kind is std.sys.IoKind.NotFound { .Some(.None) } else { .None }
+            std.sys.IoError { kind, .. } => if kind is std.sys.IoKind.NotFound && stands(root) { .Some(.None) } else { .None }
         }
     }
     fn checked_remove(name: str) -> Option<bool> {
         try { std.os.unlink("$root/$name")?; .Some(true) } catch {
-            std.os.Errno { code } => if code == std.os.ENOENT { .Some(false) } else { .None }
+            std.os.Errno { code } => if code == std.os.ENOENT && stands(root) { .Some(false) } else { .None }
         }
     }
     fn read(name: str) -> Option<Vec<u8>> { try { .Some(std.sys.Fs.read("$root/$name")?) } catch { _ => .None } }
+    // Nothing is made where the folder was before: it would be a new device's.
     fn write(name: str, bytes: [u8]) -> bool {
+        if !stands(root) { return false }
         try {
             std.sys.Fs.make_dir_all(std.path.parent("$root/$name")?)?
             std.os.save_atomic("$root/$name", bytes)?
@@ -231,19 +273,15 @@ pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
     }
     fn soon(name: str, bytes: [u8]) -> Option<bool> {
         // Slots differ in nothing, their rights neither.
-        .Some(moved_in("$root/$name", bytes, name.starts_with("slots/")))
+        .Some(stands(root) && moved_in("$root/$name", bytes, name.starts_with("slots/")))
     }
     /// On a Mac the flush of the folder is F_FULLFSYNC: it has the drive empty the whole of its cache, where the files' bytes are since their own
     /// flushes. On Linux those had each file's bytes on the medium, and this has their names there.
     fn settled(folder: str) -> bool { try { std.os.sync_dir("$root/$folder")?; true } catch { _ => false } }
     fn remove(name: str) { try { std.os.unlink("$root/$name")? } catch { _ => () } }
     fn set_aside(to: str) -> Option<str> { app.places.aside([(root.clone(), app.places.ALL.to_vec())], to) }
-    fn names(folder: str) -> Vec<str> {
-        let out: Vec<str> = []
-        try { for e in std.sys.Fs.list("$root/$folder")? { out.push(e.name.clone()) } } catch { _ => () }
-        out.sort()
-        out
-    }
+    fn names(folder: str) -> Vec<str> { names_in(root, folder) ?? [] }
+    fn checked_names(folder: str) -> Option<Vec<str>> { names_in(root, folder) }
     /// As the Mac's (`app.places`), but for the time of creation, which only macOS lets a program set.
     fn one_time(names: [str]) {
         let newest: i64 = 0
@@ -262,6 +300,7 @@ pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
     /// (SharedContainer.swift:517).
     fn alone(name: str, f: || -> ()) {
         if name == "slots" { with_slots(root, f); return }
+        if !stands(root) { f(); return }
         let _ = try std.sys.Fs.make_dir_all(std.path.parent("$root/$name") ?? root)
         let held = try std.sys.Fs.lock_path("$root/$name")
         f()
@@ -277,6 +316,11 @@ pub fn Files.take(mut f: Files, name: str) -> Option<Vec<u8>> { let b = f.at.get
 /// Memory has no clock: a test says when a file was written.
 pub fn Files.written(mut f: Files, name: str, at: u64) { f.times.retain { x => x.0 != name }; f.times.push((name.clone(), at)) }
 pub fn Files.get(f: Files, name: str) -> Option<Vec<u8>> { f.at.get_cloned(name) }
+fn Files.names(f: Files, folder: str) -> Vec<str> {
+    let out: Vec<str> = []
+    f.at.for_each { (k: str, _v: Vec<u8>) -> () => if k.starts_with("$folder/") { out.push(k[folder.len() + 1..].clone()) } }
+    out
+}
 
 pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {
     fn checked_read(name: str) -> Option<Option<Vec<u8>>> {
@@ -292,11 +336,10 @@ pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {
     }
     fn remove(name: str) { std.sync.Shared.with_mutex<Files, ()>(files, |mut f: Files| { let _ = f.at.remove(name) }) }
     fn names(folder: str) -> Vec<str> {
-        std.sync.Shared.with_mutex<Files, Vec<str>>(files, |mut f: Files| -> Vec<str> {
-            let out: Vec<str> = []
-            f.at.for_each { (k: str, _v: Vec<u8>) -> () => if k.starts_with("$folder/") { out.push(k[folder.len() + 1..].clone()) } }
-            out
-        })
+        std.sync.Shared.with_mutex<Files, Vec<str>>(files, |mut f: Files| -> Vec<str> { f.names(folder) })
+    }
+    fn checked_names(folder: str) -> Option<Vec<str>> {
+        .Some(std.sync.Shared.with_mutex<Files, Vec<str>>(files, |mut f: Files| -> Vec<str> { f.names(folder) }))
     }
     /// The person's own lie under "given": `given/Users/ada/a.pdf`.
     fn given(path: str) -> Given {
@@ -326,7 +369,8 @@ pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {
 
 /// A key in memory and nobody asked: for tests and Linux ALONE. `yes`: what the user check says.
 /// `strict`: as real keys (core/device_keys.blood), none works but under a check, a job's own or the open vault's.
-pub struct Soft { strict: bool = false, mine: bool = false, kept: bool = false, key: quick.SoftwareDeviceKey, public: Vec<u8>, identity: Vec<u8>, ec: Vec<u8>, seed: Vec<u8>, yes: bool, ssh: Vec<(Vec<u8>, Vec<u8>)> = [], ssh_made: u64 = 0 }
+/// `holds`: with a vault open it answers nothing until that is locked, and then no more: a Lock always comes while Get's store is being made (onlooker.py).
+pub struct Soft { strict: bool = false, holds: bool = false, mine: bool = false, kept: bool = false, key: quick.SoftwareDeviceKey, public: Vec<u8>, identity: Vec<u8>, ec: Vec<u8>, seed: Vec<u8>, yes: bool, ssh: Vec<(Vec<u8>, Vec<u8>)> = [], ssh_made: u64 = 0 }
 
 /// From 32 bytes of each: the quick key, the identity's P-256 key and its ML-DSA seed.
 fn Soft.may(s: Soft) -> bool { !s.strict || s.mine || s.kept }
@@ -412,6 +456,7 @@ pub layer Guarded(soft: std.sync.Shared<std.sync.Mutex<Soft>>): Keys {
     fn keep() { std.sync.Shared.with_mutex<Soft, ()>(soft, |mut s: Soft| { if s.mine { s.kept = true; s.mine = false } }) }
     fn let_go() { std.sync.Shared.with_mutex<Soft, ()>(soft, |mut s: Soft| { s.kept = false }) }
     fn ecdh(peer: [u8], mut out: [u8]) -> bool {
+        while std.sync.Shared.with_mutex<Soft, bool>(soft, |mut s: Soft| -> bool { s.holds && s.kept && !s.mine }) { }
         // The answer comes out as a value: 32 bytes, wiped here.
         let x = std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { if s.may() { s.shared_with(peer) } else { [] } })
         defer x.zeroize()

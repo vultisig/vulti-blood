@@ -1,0 +1,217 @@
+// The phone's side of its watch: between the engine (blood/watch_phone) and the system (iOS: ios/ui_shell/WatchSeam.m), as PhoneWatch.swift and `watchReach`,
+// `setUpCosigner`, `backgrounded` and `cameToForeground` of the released app 26.9 have it.
+//
+// What iOS says comes as events of the view with bytes (`WATCH_*`, WatchSeam.h has the same numbers) and goes through `turn`, so it has the layers
+// that every event has: the device's keys as they are, and the folder of the vault in front. What the engine wants done is taken after each event
+// (`Watch.wants`) and handed to WatchSeam.m, which does it later: nothing of iOS calls back while Blood is at work.
+//
+// The screens that add a watch and ask it are screens/d_watch.blood: they take `news`, and `wake` is when they are to be looked at again. A device
+// whose system never says how the link stands (a Mac) has no watch, and all of it stays as it is made.
+namespace app
+
+/// The link: `[bits, name...]`: 1 the watch app can be reached, 2 a watch is paired, 4 the watch app is on it; and this iPhone's name.
+const WATCH_STATE: i32 = 20
+/// A message of the watch app.
+const WATCH_HEARD: i32 = 21
+/// `[1]`: the message that was under way has arrived; `[0]`: it has not.
+const WATCH_SENT: i32 = 22
+/// `[ask, 4 bytes, little endian][this device's UWB token]`; no token: it has no UWB, or may not use it.
+const WATCH_RANGED: i32 = 23
+/// The time of the last `Wait` is there.
+const WATCH_TIME: i32 = 24
+/// `SystemLink.maxMessage`
+const WATCH_MOST: u64 = 60000
+/// How often the files say who the co-signers are while a session may be open (ms).
+const WATCH_LOOK: u64 = 1000
+/// How many nearby checks may wait for iOS's token.
+const WATCH_ASKS: u64 = 8
+
+/// For iOS to do.
+enum WatchDo {
+    Say { bytes: Vec<u8> }
+    Advertise { token: Vec<u8> }
+    Range { ask: u32, theirs: Vec<u8> }
+    /// Come back with `WATCH_TIME` after so many milliseconds. A later one takes its place.
+    Wait { ms: u64 }
+}
+
+struct Watch {
+    /// The engine, one; empty until iOS has said how the link stands: a phone without WatchConnectivity never does.
+    phone: Vec<app.wrist.Phone> = []
+    reachable: bool = false, paired: bool = false, installed: bool = false
+    /// What the engine was told last: both apps are in front.
+    here: bool = false
+    /// The mark of the vault in front, as the engine has it, and when the files are to be read again; 0: they are up to date.
+    mark: str = "", look_at: u64 = 0, looked: u64 = 0
+    asks: Vec<(u32, str)> = [], asked: u32 = 0
+    /// Those that stopped being co-signers of a vault that was not in front.
+    gone: Vec<(Vec<u8>, Vec<str>)> = [], changed: bool = false
+    /// Whether this phone has another vault, and the clock in seconds.
+    others: bool = false, clock: u64 = 0
+    does: Vec<WatchDo> = []
+    /// The time iOS was asked to come back at, and the last event's.
+    armed: u64 = 0, now: u64 = 0
+    /// For the screens. SECRET in part: what nobody took is wiped (`Watch.wipe`).
+    news: Vec<app.wrist.News> = []
+    /// How many times a session opened or ended.
+    turns: u64 = 0, moved: bool = false
+    /// When the screens have something to do, on this clock; 0: nothing.
+    wake: u64 = 0
+}
+
+/// `app.wrist.Own` is this device's identity, as every other session has it.
+layer WatchOwn: app.wrist.Own needs { app.device.Keys } {
+    fn identity_key() -> Vec<u8> { app.device.Keys.identity_key() }
+    fn seed() -> Vec<u8> { app.device.Keys.seed() }
+    fn sign(message: [u8]) -> Vec<u8> { app.device.Keys.sign(message) }
+}
+
+fn is_watch(what: i32) -> bool { what >= WATCH_STATE && what <= WATCH_TIME }
+
+/// The app ends.
+fn Watch.wipe(mut w: Watch) {
+    for p in mut w.phone { p.wipe() }
+    while move app.wrist.taken(mut w.news) is .Some(n) { app.wrist.wipe_news(move n) }
+    w = Watch {}
+}
+
+/// Something of iOS's. `visible`: this app is in front.
+fn Watch.heard(mut w: Watch, what: i32, bytes: [u8], visible: bool, now: u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    w.now = now
+    if what == WATCH_STATE {
+        if bytes.is_empty() { return }
+        if w.phone.is_empty() { w.phone.push(app.wrist.Phone.new(app.link.clean(std.text.from_utf8_lossy(bytes[1..])), WATCH_MOST)) }
+        w.reachable = bytes[0] & 1 != 0
+        w.paired = bytes[0] & 2 != 0
+        w.installed = bytes[0] & 4 != 0
+        // Told on each change, as `watchReach` does: what waits for the watch is said again.
+        w.stand(visible, true)
+        return
+    }
+    if w.phone.is_empty() { return }
+    provide { WatchOwn } {
+        match what {
+            WATCH_HEARD => w.phone[0].heard(bytes, now)
+            WATCH_SENT => w.phone[0].delivered(bytes.len() == 1 && bytes[0] == 1, now)
+            WATCH_RANGED => if bytes.len() >= 4 {
+                let n = std.bytes.load_u32_le(bytes, 0)
+                for a in w.asks { if a.0 == n { w.phone[0].ranged(a.1, bytes[4..]) } }
+                w.asks.retain { a => a.0 != n }
+            }
+            WATCH_TIME => w.armed = 0
+            _ => ()
+        }
+    }
+}
+
+/// Whether both apps are in front (`cosign.setActive`). `again`: said though it has not changed.
+fn Watch.stand(mut w: Watch, visible: bool, again: bool) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    let on = w.reachable && visible
+    if on == w.here && !again { return }
+    // Coming to the front, the vault first: the session is for the one in front.
+    if on && !w.here { w.look() }
+    w.here = on
+    let now = w.now
+    provide { WatchOwn } { if !w.phone.is_empty() { w.phone[0].active(on, now) } }
+}
+
+/// The vault in front and its live co-signers, from the files that hold them for a locked vault too (`CosignPhone.use`, `keptCosigners`).
+fn Watch.look(mut w: Watch) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    w.look_at = 0
+    w.looked = w.now
+    // First those that left: they are not offered a session again.
+    if !w.gone.is_empty() && w.left() { w.changed = true }
+    w.mark = if app.device.Disk.read(app.stored.MAIN) is .Some(b) { app.auto.mark_of(b) } else { "" }
+    let known: Vec<app.wrist.Known> = []
+    if !w.mark.is_empty() && app.beside.kept() is .Some(k) {
+        for e in app.cosigners.live(app.cosigners.read(k)) { known.push(app.wrist.Known { id: e.id, pin: e.pin.clone(), name: e.name.clone(), epoch: e.epoch }) }
+    }
+    let (mark, now) = (w.mark.clone(), w.now)
+    provide { WatchOwn } { if !w.phone.is_empty() { w.phone[0].home(mark, known, now) } }
+}
+
+/// The co-signers in the files are others: the session of one that is none of them any more ends at once, and who is one is read anew.
+fn Watch.drop_removed(mut w: Watch) needs { app.device.Disk } {
+    if w.phone.is_empty() { return }
+    if w.phone[0].connected() is .Some(id) {
+        let there = false
+        if app.beside.kept() is .Some(k) { for e in app.cosigners.live(app.cosigners.read(k)) { if e.id == id { there = true } } }
+        let now = w.now
+        if !there { w.phone[0].removed(id, now) }
+    }
+    w.again()
+}
+
+/// After every event, and before a frame. `worked`: the app did something, so the files may say another thing. `at`: the clock, in seconds.
+/// True: the co-signers changed, and the page that lists them reads them again.
+fn Watch.settle(mut w: Watch, visible: bool, worked: bool, others: bool, now: u64, at: u64) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    if w.phone.is_empty() { return false }
+    w.now = now
+    w.others = others
+    w.clock = at
+    w.stand(visible, false)
+    if w.here && worked && w.look_at == 0 { w.look_at = w.looked + WATCH_LOOK }
+    // Read without a session too when the app asks for it (`again`): what is asked at an unlock is the vault in front's.
+    if w.look_at != 0 && now >= w.look_at { w.look() }
+    provide { WatchOwn } { let due = w.phone[0].due(); if due != 0 && now >= due { w.phone[0].tick(now) } }
+    let went = false
+    loop {
+        let .Some(n) = move w.phone[0].next_news() else { break }
+        match move n {
+            .Changed => { w.turns += 1; w.moved = true },
+            .Advertise { token } => w.does.push(.Advertise { token })
+            .Range { ask, theirs } => {
+                w.asked += 1
+                if w.asks.len() >= WATCH_ASKS { let _ = app.wrist.taken(mut w.asks) }
+                w.asks.push((w.asked, ask))
+                w.does.push(.Range { ask: w.asked, theirs })
+            }
+            .Left { pin, marks, .. } => { if w.gone.len() < 16 { w.gone.push((pin, marks)) }; went = true }
+            // The watch says it whenever it likes; it means something only while one is being added.
+            .Declined => if !w.phone[0].adding.is_empty() { w.news.push(.Declined) }
+            other => w.news.push(move other)
+        }
+    }
+    if went { w.look() }
+    while w.phone[0].next_message() is .Some(m) { w.does.push(.Say { bytes: m }) }
+    std.mem.replace(mut w.changed, false)
+}
+
+/// The co-signers that deleted their share go from the vault their message names; with no name, from the only vault here (`CosignPhone.left`).
+/// One of a vault that is not in front waits until it is: this app has the files of the one in front.
+fn Watch.left(mut w: Watch) -> bool needs { app.device.Disk } {
+    let mark = if app.device.Disk.read(app.stored.MAIN) is .Some(b) { app.auto.mark_of(b) } else { "" }
+    let (others, at) = (w.others, w.clock)
+    let (changed, wait) = (false, Vec.new<(Vec<u8>, Vec<str>)>())
+    for g in std.mem.replace(mut w.gone, []) {
+        let ours = if g.1.is_empty() { !others } else { !mark.is_empty() && g.1.contains(mark) }
+        if !ours { if !g.1.is_empty() { wait.push(g.clone()) }; continue }
+        // Where the roster cannot be read now the co-signer would stay listed: it is looked for again.
+        let read: Result<Option<app.link.In>, app.call.Fault> = try app.beside.kept_surely()
+        if read is .Err(_) { wait.push(g.clone()); continue }
+        if read is .Ok(.Some(k)) {
+            for e in app.cosigners.live(app.cosigners.read(k)) { if std.bytes.eq(e.pin, g.0) && app.cosigners.remove(e.id, at) { changed = true } }
+        }
+    }
+    w.gone = wait
+    changed
+}
+
+/// Whether the screens have something to do now: news, or the time they waited for.
+pub fn Watch.calls(w: Watch) -> bool { w.moved || !w.news.is_empty() || (w.wake != 0 && w.now >= w.wake) }
+/// The screens want to be looked at again at that time.
+fn Watch.at(mut w: Watch, at: u64) { if w.wake == 0 || at < w.wake { w.wake = at } }
+/// The files say another thing, or may: they are read again.
+fn Watch.again(mut w: Watch) { if !w.phone.is_empty() { w.look_at = std.num.max(w.now, 1) } }
+
+/// What iOS has to do now, in this order; the last of it, when to come back.
+fn Watch.wants(mut w: Watch) -> Vec<WatchDo> {
+    let all = std.mem.replace(mut w.does, [])
+    let due: u64 = if w.phone.is_empty() { 0 } else { w.phone[0].due() }
+    for at in [w.look_at, w.wake] { if at != 0 && (due == 0 || at < due) { due = at } }
+    if due != w.armed {
+        w.armed = due
+        if due != 0 { all.push(.Wait { ms: if due > w.now { due - w.now } else { 1 } }) }
+    }
+    all
+}

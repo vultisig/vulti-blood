@@ -15,7 +15,7 @@ export async function gather(module, few) {
   const cores = navigator.hardwareConcurrency || 2, gigabytes = navigator.deviceMemory || 8
   const many = Math.max(1, Math.min(few ? 2 : 6, cores > 2 ? cores - 1 : cores, Math.floor(gigabytes * .8)))
   while (team.length < many) {
-    const t = { worker: new Worker('helper.js?v=c74a554e', { type: 'module' }), waits: new Map() }
+    const t = { worker: new Worker('helper.js?v=aa3c1eed', { type: 'module' }), waits: new Map() }
     const over = why => { for (const [, not] of t.waits.values()) not(Error(why)); t.waits.clear() }
     t.worker.onmessage = ({ data: m }) => { const [done, not] = t.waits.get(m.n); t.waits.delete(m.n); m.why ? not(Error(m.why)) : done(m.value) }
     t.worker.onerror = e => { e.preventDefault?.(); over(e.message || 'a helper stopped') }

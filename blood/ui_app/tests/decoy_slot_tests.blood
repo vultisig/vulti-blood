@@ -1,0 +1,420 @@
+/// A slot that does not load. The decoy's, damaged: a decoy that is not there; the vault opens, is saved and changes its keys, and its next save makes the
+/// decoy anew. The vault's own, damaged: refused, and left as it is. Either, written by a later version: refused by that name, and never written over.
+/// A slot that cannot be read: refused, never taken for an empty one. Without a screen.
+namespace app.decoy_slot_tests
+
+const T0: u64 = 1766700000
+const NAME: str = "blood test one"
+const OTHER_NAME: str = "some other name"
+
+fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
+fn went(r: Result<(), app.call.Fault>) needs { std.sys.Stdio } { if r is .Err(e) { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } }
+
+/// A vault with a login that its decoy shows. Its code's key, and the file of its decoy's slot.
+fn made() -> (u64, str) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let f = app.stored.find(NAME)?
+    let a = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+    let key = app.keys.open_code(a.seal_code("test phrase nine lamps")?, "test phrase nine lamps")?
+    let o = a.commit(T0)?
+    a.end()
+    o.save(app.core_tests.login("amber.example", "ada", "Test-1!amber lamp", "", T0 + 1)?, T0 + 2)?
+    let id = o.contents.entries[0].id.clone()
+    if o.decoy_toggled(id, true)? is .Some(e) { o.save(e, T0 + 3)? }
+    o.keep(T0 + 4)?
+    let slot = "slots/${std.text.from_utf8_slice(app.call.plain(256, |mut out| mac.slots.vb_mac_vault_slot_tag(o.stored.decoy_slot, mut out))?) ?? ""}"
+    o.end()
+    (key, slot)
+}
+fn found(name: str) -> app.stored.Stored needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let g = app.stored.find(name)?
+    if move g.vault is .Some(v) { return move v }
+    fail app.call.Fault { tag: app.call.OTHER, why: "no vault" }
+}
+/// What a key opens, and how many logins it shows.
+fn shows(name: str, key: u64, now: u64) -> (bool, u64) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let v = found(name)?
+    let (u, share) = app.keys.unlock_with(v, key)?
+    app.call.end(share)
+    let o = app.keys.enter(move v, u, now)?
+    defer o.end()
+    (o.stored.decoy, o.contents.entries.len())
+}
+/// The ways a file is no slot.
+const WAYS: u64 = 5
+/// The one that changes a byte in the middle alone.
+const ITS_OWN: u64 = 3
+fn spoil(slot: str, how: u64) needs { app.device.Disk } {
+    let b = app.device.Disk.read(slot) ?? []
+    assert b.len() > 100
+    let n: Vec<u8> = match how { 0 => [], 1 => [1, 2, 3], 2 => b[..b.len() / 2].to_vec(), 3 => { let x = b.clone(); x[b.len() / 2] = x[b.len() / 2] ^ 1; x }, _ => { let x = b.clone(); x.push(0); x } }
+    assert app.device.Disk.write(slot, n)
+}
+
+@timeout(ms: 90000)
+test "the vault opens and is saved, and its decoy is there again with what it shows" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { for how in 0..WAYS { for shown_first in [false, true] { went(try { opens(how, shown_first)? }) } } }
+}
+fn opens(how: u64, shown_first: bool) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let (key, slot) = made()?
+        defer app.call.end(key)
+        assert shows(OTHER_NAME, key, T0 + 10)? == (true, 1)
+        spoil(slot, how)
+        if shown_first {
+            // As the app opens it: shown first, then saved, and saved again with a change.
+            let v = found(NAME)?
+            let (u, share) = app.keys.unlock_with(v, key)?
+            app.call.end(share)
+            let (o, _) = app.keys.enter_shown(move v, u, T0 + 20)?
+            defer o.end()
+            o.keep(T0 + 21)?
+            o.save(app.core_tests.login("copper.example", "bob", "other pass 99", "", T0 + 22)?, T0 + 23)?
+            o.keep(T0 + 24)?
+            assert o.contents.entries.len() == 2
+        } else { assert shows(NAME, key, T0 + 20)? == (false, 1) }
+        assert shows(NAME, key, T0 + 30)? == (false, if shown_first { 2 } else { 1 })
+        assert shows(OTHER_NAME, key, T0 + 31)? == (true, 1)
+    }
+}
+
+test "new keys, their confirmation and a device pinned again are written in the vault's slot; the decoy follows with the next save" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { for how in 0..WAYS { went(try { rekeyed(how)? }) } }
+}
+fn rekeyed(how: u64) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let (key, slot) = made()?
+        defer app.call.end(key)
+        let v = found(NAME)?
+        defer v.end()
+        let share = app.call.made(|mut out| mac.emergency.vb_mac_emergency_key_share_for(key, v.share, mut out))?
+        defer app.call.end(share)
+        let m = app.renew.reshare(v.share, share)?
+        defer m.end()
+        spoil(slot, how)
+        v.new_keys(app.stored.copy_share(m.share)?, v.roster.clone(), [2], false)?
+        assert v.prev_share() != 0
+        v.confirmed(.None)?
+        assert v.prev_share() == 0
+        v.repin_decoy(v.roster)?
+        // Opened with the new code's share, as Add device leaves it.
+        let w = found(NAME)?
+        let p = opened_with(w, m.code)?
+        let o = app.keys.enter(move w, p, T0 + 40)?
+        o.end()
+        let x = found(OTHER_NAME)?
+        assert x.decoy && x.epoch()? == v.epoch()?
+        x.end()
+    }
+}
+
+test "a disk that does not answer is no damaged slot: nothing is written over it" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { mute()? }) }
+}
+/// It says that this file cannot be read, or none of those of a folder ("slots/").
+layer Mute(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, not: str): app.device.Disk {
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { if name.starts_with(not) { .None } else { provide { app.device.Memory(d) } { app.device.Disk.checked_read(name) } } }
+    fn read(name: str) -> Option<Vec<u8>> { if name.starts_with(not) { .None } else { provide { app.device.Memory(d) } { app.device.Disk.read(name) } } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
+    fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(d) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(d) } { app.device.Disk.checked_names(folder) } }
+    fn changed(_name: str) -> u64 { 0 }
+}
+fn mute() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let (key, slot) = made()?
+        defer app.call.end(key)
+        let was = app.device.Disk.read(slot)
+        provide { Mute(d, slot) } { let _ = try { let _ = shows(NAME, key, T0 + 20)?; true } catch { app.call.Fault { .. } => false } }
+        assert app.device.Disk.read(slot) == was
+        assert shows(OTHER_NAME, key, T0 + 21)? == (true, 1)
+    }
+}
+fn opened_with(v: app.stored.Stored, share: u64) -> u64 needs { key_shares.Vc } fails { app.call.Fault } {
+    let challenge = app.call.bytes(256, |mut out| mac.opening.vb_mac_vault_unlock_challenge(v.vault, mut out))?
+    let parts = app.call.list([app.keys.partial(v.share, challenge)?, app.keys.partial(share, challenge)?])
+    defer parts.zeroize()
+    let public = app.call.bytes(8192, |mut out| mac.key.vb_mac_key_share_public_shares(v.share, mut out))?
+    app.call.made(|mut out| mac.opening.vb_mac_vault_unlock(v.vault, public, parts, mut out))?
+}
+
+/// The file of the slot of `s` itself.
+fn own_file(slot: u64) -> str fails { app.call.Fault } { "slots/${std.text.from_utf8_slice(app.call.plain(256, |mut out| mac.slots.vb_mac_vault_slot_tag(slot, mut out))?) ?? ""}" }
+
+/// Slots that some program wrote and this version cannot read: another number, a share of another kind, a share under another name, no JSON.
+const LATER: u64 = 4
+fn by_a_later_one(slot: u64, how: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let file = own_file(slot)?
+    let blob = app.device.Disk.read(file) ?? []
+    let t = std.text.from_utf8_lossy(app.call.bytes(blob.len() + 64, |mut out| mac.slots.vb_mac_vault_slot_open(slot, blob, mut out))?)
+    let n = match how { 0 => t.replace("\"v\":1,", "\"v\":2,"), 1 => t.replace("\"share\":\"", "\"share\":\"AAAA"), 2 => t.replace("\"share\":", "\"share2\":"), _ => "later" }
+    assert n != t
+    let x = app.call.bytes(2 * n.len() + 8192, |mut out| mac.slots.vb_mac_vault_slot_seal(slot, std.bytes.of_str(n), mut out))?
+    assert app.device.Disk.write(file, x)
+}
+fn why(r: Result<(), app.call.Fault>) -> str { match r { .Ok(_) => "", .Err(e) => e.why.clone() } }
+
+/// The vault open as the app has it.
+fn shown(name: str, key: u64, now: u64) -> app.session.Open needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let v = found(name)?
+    let (u, share) = app.keys.unlock_with(v, key)?
+    app.call.end(share)
+    let (o, _) = app.keys.enter_shown(move v, u, now)?
+    move o
+}
+
+test "a decoy that a later version wrote is never written over, and said to be that; the vault's own slot is written all the same" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { for how in 0..LATER { went(try { later_decoy(how)? }) } }
+}
+fn later_decoy(how: u64) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let (key, slot) = made()?
+        defer app.call.end(key)
+        let v = found(NAME)?
+        defer v.end()
+        by_a_later_one(v.decoy_slot, how)?
+        let was = app.device.Disk.read(slot)
+        let o = shown(NAME, key, T0 + 20)?
+        app.session.add(o.stored.log, app.session.sealed(o.unlocked, o.stored.vault, app.core_tests.login("copper.example", "bob", "other pass 99", "", T0 + 22)?)?)?
+        for i in 0u64..3 { assert why(try o.keep(T0 + 23 + i)) == app.stored.NEWER }
+        o.end()
+        assert app.device.Disk.read(slot) == was
+        let p = shown(NAME, key, T0 + 30)?
+        assert p.contents.entries.len() == 2
+        p.end()
+        // No new keys either: nothing is written of them, in neither slot.
+        let share = app.call.made(|mut out| mac.emergency.vb_mac_emergency_key_share_for(key, v.share, mut out))?
+        defer app.call.end(share)
+        let m = app.renew.reshare(v.share, share)?
+        defer m.end()
+        let epoch = v.epoch()?
+        assert why(try v.new_keys(app.stored.copy_share(m.share)?, v.roster.clone(), [2], false)) == app.stored.NEWER
+        let w = found(NAME)?
+        assert w.epoch()? == epoch && app.device.Disk.read(slot) == was
+        w.end()
+        assert why(try { let x = found(OTHER_NAME)?; x.end() }) == app.stored.NEWER
+    }
+}
+
+@timeout(ms: 90000)
+test "the slot of what is open, the vault or the decoy, is left as it is when it does not load any more: damaged, or by a later version" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } {
+        for name in [NAME, OTHER_NAME] { for how in 0..WAYS + LATER { went(try { own_slot(name, how)? }) } }
+    }
+}
+fn own_slot(name: str, how: u64) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let (key, _) = made()?
+        defer app.call.end(key)
+        let o = shown(name, key, T0 + 20)?
+        defer o.end()
+        o.keep(T0 + 21)?
+        let file = own_file(o.stored.slot)?
+        if how < WAYS { spoil(file, how) } else { by_a_later_one(o.stored.slot, how - WAYS)? }
+        let was = app.device.Disk.read(file)
+        let e = app.core_tests.login("copper.example", "bob", "other pass 99", "", T0 + 22)?
+        let said = why(try o.save(e, T0 + 23))
+        if how == ITS_OWN {
+            // Its nonce and its tag are those this very session sealed it with: no later share can lie there, and it is written whole again.
+            assert said.is_empty()
+            let x = found(name)?
+            x.end()
+            return
+        }
+        assert !said.is_empty() && (said == app.stored.NEWER) == (how >= WAYS)
+        assert app.device.Disk.read(file) == was
+        let again = why(try { let x = found(name)?; x.end() })
+        assert !again.is_empty() && (again == app.stored.NEWER) == (how >= WAYS)
+    }
+}
+
+/// One read of one file fails, the one after `left` others; then the disk is well again.
+layer Once(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, file: str, left: std.sync.Shared<std.sync.Mutex<i64>>): app.device.Disk {
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { if name == file && its_turn(left) { .None } else { provide { app.device.Memory(d) } { app.device.Disk.checked_read(name) } } }
+    fn read(name: str) -> Option<Vec<u8>> { if name == file && its_turn(left) { .None } else { provide { app.device.Memory(d) } { app.device.Disk.read(name) } } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
+    fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(d) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(d) } { app.device.Disk.checked_names(folder) } }
+    fn changed(_name: str) -> u64 { 0 }
+}
+fn its_turn(left: std.sync.Shared<std.sync.Mutex<i64>>) -> bool { std.sync.Shared.with_mutex<i64, bool>(left, |mut n: i64| -> bool { n -= 1; n == -1 }) }
+
+/// Which slots are read, in their order.
+layer Told(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, not: str, read: std.sync.Shared<std.sync.Mutex<Vec<str>>>): app.device.Disk {
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { noted(read, name); if name == not { .None } else { provide { app.device.Memory(d) } { app.device.Disk.checked_read(name) } } }
+    fn read(name: str) -> Option<Vec<u8>> { noted(read, name); if name == not { .None } else { provide { app.device.Memory(d) } { app.device.Disk.read(name) } } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
+    fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(d) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(d) } { app.device.Disk.checked_names(folder) } }
+    fn changed(_name: str) -> u64 { 0 }
+}
+fn noted(read: std.sync.Shared<std.sync.Mutex<Vec<str>>>, name: str) { std.sync.Shared.with_mutex<Vec<str>, ()>(read, |mut v: Vec<str>| v.push(name.clone())) }
+
+/// A second vault made in the slots of `f`: why it was refused, or nothing.
+fn another(slot: u64, decoy_slot: u64) -> str needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } {
+    why(try {
+        let a = app.keys.alone(NAME, slot, decoy_slot, T0 + 50)?
+        defer a.end()
+        let o = a.commit(T0 + 51)?
+        o.end()
+    })
+}
+
+test "slots that cannot be read are no empty ones: no vault is made in them, and the one that is there stays" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { unread()? }) }
+}
+fn unread() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let (key, slot) = made()?
+        defer app.call.end(key)
+        let v = found(NAME)?
+        defer v.end()
+        let own = own_file(v.slot)?
+        for name in [NAME, OTHER_NAME] {
+            provide { Mute(d, "slots/") } { assert why(try { let f = app.stored.find(name)?; if move f.vault is .Some(x) { let y = x; y.end() } else { app.call.end(f.slot); app.call.end(f.decoy_slot) } }) == app.places.UNREAD_SAID }
+        }
+        // Its own alone: the decoy does not open for it. The decoy's alone: the vault opens.
+        provide { Mute(d, own) } { assert why(try { let x = found(NAME)?; x.end() }) == app.places.UNREAD_SAID }
+        provide { Mute(d, slot) } {
+            let x = found(NAME)?
+            assert !x.decoy
+            assert why(try { let _ = x.has_decoy()? }) == app.places.UNREAD_SAID
+            x.end()
+            assert why(try { let y = found(OTHER_NAME)?; y.end() }) == app.places.UNREAD_SAID
+        }
+        provide { Mute(d, own) } { assert why(try { let _ = app.stored.in_slot(v)? }) == app.places.UNREAD_SAID }
+        assert app.stored.in_slot(v)?
+    }
+}
+
+test "a name whose slot cannot be read is refused after the same reads as a name that is no vault's" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { same_reads()? }) }
+}
+fn same_reads() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let (key, slot) = made()?
+        defer app.call.end(key)
+        for name in [NAME, OTHER_NAME] {
+            let n = app.stored.slot_for(name)?
+            defer app.call.end(n)
+            let own = own_file(n)?
+            let read = std.sync.Shared.new_mutex<Vec<str>>([])
+            defer std.sync.Shared.release_mutex<Vec<str>>(move read)
+            provide { Told(d, own, read) } { assert why(try { let x = found(name)?; x.end() }) == app.places.UNREAD_SAID }
+            let all = std.sync.Shared.with_mutex<Vec<str>, Vec<str>>(read, |mut v: Vec<str>| -> Vec<str> { v.clone() })
+            assert all.len() == 2 && all[0] == own && all[1] == slot
+        }
+    }
+}
+
+test "a vault that is made is never written over another one, whoever says that the slot is free" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { taken()? }) }
+}
+fn taken() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let (key, slot) = made()?
+        defer app.call.end(key)
+        let v = found(NAME)?
+        let own = own_file(v.slot)?
+        v.end()
+        let (was, its) = (app.device.Disk.read(own), app.device.Disk.read(slot))
+        assert another(app.stored.slot_for(NAME)?, app.stored.slot_of_decoy()?) == app.stored.TAKEN
+        assert app.device.Disk.read(own) == was && app.device.Disk.read(slot) == its
+        assert shows(NAME, key, T0 + 60)? == (false, 1)
+        // Under a name of its own there is room, and the decoy's slot is the new one's decoy from then on.
+        let f = app.stored.slot_for("a third name")?
+        let a = app.keys.alone("a third name", f, app.stored.slot_of_decoy()?, T0 + 70)?
+        let o = a.commit(T0 + 71)?
+        a.end()
+        o.keep(T0 + 72)?
+        o.end()
+        assert app.device.Disk.read(slot) != its
+        assert shows(NAME, key, T0 + 80)? == (false, 1)
+    }
+}
+
+test "a vault is not renamed into a slot that cannot be read" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { renamed()? }) }
+}
+fn renamed() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let (key, _) = made()?
+        defer app.call.end(key)
+        let v = found(NAME)?
+        defer v.end()
+        let n = app.stored.slot_for(OTHER_NAME)?
+        defer app.call.end(n)
+        provide { Mute(d, own_file(n)?) } {
+            assert why(try { let x = app.devices.free_slot(v, OTHER_NAME)?; app.call.end(x) }) == app.places.UNREAD_SAID
+            assert why(try { let _ = app.devices.free_for(v, n, OTHER_NAME)? }) == app.places.UNREAD_SAID
+        }
+        let x = app.devices.free_slot(v, OTHER_NAME)?
+        app.call.end(x)
+    }
+}
+
+@tag("slow") @timeout(ms: 180000)
+test "one read that fails, whichever it is: the vault's name never opens the decoy, and no login is lost" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { for own in [true, false] { for n in 0i64..13 { went(try { once(own, n)? }) } } }
+}
+fn once(own: bool, n: i64) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let (key, slot) = made()?
+        defer app.call.end(key)
+        let v = found(NAME)?
+        let file = if own { own_file(v.slot)? } else { slot }
+        v.end()
+        let left = std.sync.Shared.new_mutex<i64>(n)
+        defer std.sync.Shared.release_mutex<i64>(move left)
+        let refused = ""
+        provide { Once(d, file, left) } {
+            refused = why(try {
+                let o = shown(NAME, key, T0 + 20)?
+                defer o.end()
+                assert !o.stored.decoy
+                o.keep(T0 + 21)?
+                o.save(app.core_tests.login("copper.example", "bob", "other pass 99", "", T0 + 22)?, T0 + 23)?
+                o.keep(T0 + 24)?
+            })
+        }
+        let (decoy, count) = shows(NAME, key, T0 + 30)?
+        // Refused may be: written in part. What was there is there in any case.
+        assert !decoy && (count == 2 || count == 1 && !refused.is_empty())
+        assert shows(OTHER_NAME, key, T0 + 31)? == (true, 1)
+    }
+}

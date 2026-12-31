@@ -12,6 +12,10 @@ mkdir -p "$2/log"; cd "$2"
 mkdir base
 "$app" plain base/42-totp.png
 run() { d=$1; shift; for s in "$@"; do "$app" walk "$d" "$s" > "log/$(basename "$s" .txt).txt" 2>&1 || true; done; }
+# One with a code too, as every vault on one device had it before: what opens with a code is walked there.
+# It ends where the first backup would be tried with the picture alone, which is not enough for this one.
+mkdir coded; awk -F'\t' '$0 == "press\tSave to Files" {print "withcode\ttest phrase nine lamps\t/x/code.png"} $0 == "press\tSave a backup…" {print "press\tLock\nwait\tlocked\t5\nend"; exit} {print}' "$here/scripts/create.txt" > create-coded.txt
+run coded create-coded.txt & z=$!
 run base "$here/scripts/create.txt"
 for d in main reopen wrong; do cp -R base $d; done
 mkdir none
@@ -23,9 +27,10 @@ run main "$R/login.txt" "$R/items.txt" "$R/get.txt" "$here/scripts/got.txt" "$R/
 # Delete now lives under Devices and activity.
 awk '{print} $0 == "nav\tsettings" {print "press\tDevices and activity"}' "$R/delete.txt" > delete.txt
 run reopen first.txt "$R/again.txt" delete.txt & b=$!
-run wrong "$R/wrong.txt" "$here/scripts/open-with-code.txt" & c=$!
+run wrong "$R/wrong.txt" & c=$!
+wait $z; run coded "$here/scripts/open-with-code.txt" & e=$!
 run none novault.txt
-wait $a; wait $b; wait $c
+wait $a; wait $b; wait $c; wait $e
 echo "$(cat log/*.txt | grep -c '^ok  ') lines went well, $(cat log/*.txt | grep -c '^FAIL') did not:"
 grep -H '^FAIL' log/*.txt | sed 's/^log\///' || true
 ! grep -l 'blood trap' log/*.txt

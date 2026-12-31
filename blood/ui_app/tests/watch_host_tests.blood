@@ -1,0 +1,324 @@
+// The host of the paired Apple Watch over the app's own files and a device's keys, with a watch app of the test's: it answers the phone's offers with
+// keys of its own, over the real core. That the released watch app's Swift talks with the engine is checks/watch/phone's; here it is that the engine is
+// used as it has to be. No radio and no WatchConnectivity is in it, and not the entry around it (`turn`), which does not link on Linux.
+namespace app.watch_host_tests
+
+/// The phone: the host, whether the app is in front, and the time.
+struct Rig { w: app.Watch = app.Watch {}, visible: bool = true, at: u64 = 1000, others: bool = false, changed: u64 = 0 }
+fn Rig.tick(mut r: Rig, worked: bool) needs { app.device.Disk, app.device.Keys, key_shares.Vc } { r.at += 8; if r.w.settle(r.visible, worked, r.others, r.at, 1700000000) { r.changed += 1 } }
+
+/// A watch: its keys, and its half of one session.
+struct Wrist { keys: app.device.Soft, half: u64 = 0, session: u64 = 0, sent: u32 = 0, id: Vec<u8>, buffer: Vec<u8> = [], got: Vec<app.link.In> = [] }
+
+fn soft(n: u8) -> app.device.Soft fails { app.call.Fault } {
+    let (q, e, s): ([u8; 32], [u8; 32], [u8; 32]) = ([n; 32], [n + 1; 32], [n + 2; 32])
+    let k = app.device.Soft.of(q, e, s)?
+    k.strict = true
+    k
+}
+fn Wrist.new(n: u8) -> Wrist fails { app.call.Fault } { Wrist { keys: soft(n)?, id: [n; 16].to_vec() } }
+
+/// The vault's files as a locked phone has them: any vault, and its roster with one live co-signer.
+fn put(folder: str, vault: str, pin: [u8], gone: bool) needs { std.sys.Fs } {
+    let key = std.enc.base64_str([4u8; 65], .Standard)
+    let p = std.enc.base64_str(pin, .Standard)
+    let roster = std.bytes.of_str("{\"v\":1,\"device\":1,\"roster\":{},\"cosigners\":[{\"id\":$FIRST_ID,\"pin\":\"$p\",\"key\":\"$key\",\"name\":\"Ada's Watch\",\"at\":5,\"epoch\":1${if gone { ",\"gone\":true" } else { "" }}}]}")
+    assert try { std.sys.Fs.make_dir_all("$folder/main")?; std.sys.Fs.write("$folder/main/vault.bin", std.bytes.of_str(vault))?; std.sys.Fs.write("$folder/main/roster.json", roster)?; true } catch { _ => false }
+}
+const FIRST_ID: u64 = 6
+
+fn tell(mut r: Rig, what: i32, bytes: [u8]) needs { app.device.Disk, app.device.Keys, key_shares.Vc } { r.at += 8; r.w.heard(what, bytes, r.visible, r.at); if r.w.settle(r.visible, false, r.others, r.at, 1700000000) { r.changed += 1 } }
+fn state(bits: u8) -> Vec<u8> { let b = std.bytes.Bytes.new(); b.push_byte(bits); b.push_str("Ada's iPhone"); b.into_vec() }
+
+/// What the phone wants of iOS after an event: each message, and what else.
+struct Wanted { says: Vec<Vec<u8>> = [], tokens: Vec<Vec<u8>> = [], ranges: Vec<(u32, Vec<u8>)> = [], waits: Vec<u64> = [] }
+fn wanted(mut r: Rig) -> Wanted {
+    let w = Wanted {}
+    for x in r.w.wants() { match x { .Say { bytes } => w.says.push(bytes.clone()), .Advertise { token } => w.tokens.push(token.clone()), .Range { ask, theirs } => w.ranges.push((ask, theirs.clone())), .Wait { ms } => w.waits.push(ms) } }
+    w
+}
+fn kind(m: [u8]) -> u8 { if m.is_empty() { 0 } else { m[0] } }
+/// Every message until there is none, each answered with yes.
+fn all(mut r: Rig) -> Wanted needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    let out = Wanted {}
+    for _ in 0..50 {
+        let w = wanted(mut r)
+        for x in w.tokens { out.tokens.push(x.clone()) }
+        for x in w.ranges { out.ranges.push(x.clone()) }
+        for x in w.waits { out.waits.push(x) }
+        if w.says.is_empty() { break }
+        // Never a second one before the answer to the first.
+        assert w.says.len() == 1
+        out.says.push(w.says[0].clone())
+        tell(mut r, app.WATCH_SENT, [1])
+    }
+    out
+}
+
+/// The watch's answer to an offer: a stream, and its hello.
+fn Wrist.answers(mut w: Wrist, mut r: Rig, offer: [u8], phone: [u8]) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let m = app.link.read(offer[17..])?
+    assert m.maybe("from") == .Some("Ada's iPhone")
+    let qr = m.maybe("offer") ?? ""
+    let who = std.bytes.Bytes.new()
+    mac.wire.put_flag(mut who, true); who.push_u32_le(1); mac.wire.put_bytes(mut who, phone)
+    let info = app.call.checked(4096, |mut out| mac.pairing.vb_mac_read_offer(std.bytes.of_str(qr), mut out))?
+    let i = mac.wire.In.new(info.view_of()[1..])
+    let (_, _, sid) = (i.byte(), i.bytes(), i.bytes() ?? [])
+    let k = std.sync.Shared.new_mutex<app.device.Soft>(w.keys.clone())
+    defer std.sync.Shared.release_mutex<app.device.Soft>(move k)
+    let (half, response) = provide { app.device.Guarded(k) } { app.pair.responder(qr, who.view_of())? }
+    w.half = half
+    w.sent = 0
+    w.buffer = []
+    w.id[0] = w.id[0] + 1
+    let open = std.bytes.Bytes.new(); open.push_byte(3); open.push_bytes(w.id)
+    tell(mut r, app.WATCH_HEARD, open.view_of())
+    let hello = app.link.message("hello")
+    hello.text("sid", std.enc.hex_str(sid)); hello.bytes("response", response)
+    w.write(mut r, app.pieces.whole(move hello))
+}
+fn Wrist.write(mut w: Wrist, mut r: Rig, plain: [u8]) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    let b = std.bytes.Bytes.new()
+    b.push_byte(4); b.push_bytes(w.id); b.push_u32_be(w.sent); b.push_u32_be(plain.len().to_u32()); b.push_bytes(plain)
+    w.sent += 1
+    tell(mut r, app.WATCH_HEARD, b.view_of())
+}
+fn Wrist.says(mut w: Wrist, mut r: Rig, move o: app.link.Out) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let plain = app.pieces.whole(move o)
+    let session = w.session
+    let sealed = app.call.bytes(64 + plain.len(), |mut out| mac.pairing.vb_mac_secure_session_seal(session, plain, mut out))?
+    let f = app.link.message("s")
+    f.bytes("c", sealed)
+    w.write(mut r, app.pieces.whole(move f))
+}
+/// What the phone wrote to it. The first is the handshake's end.
+fn Wrist.reads(mut w: Wrist, says: [Vec<u8>]) needs { key_shares.Vc } fails { app.call.Fault } {
+    for m in says { if m[0] == 4 && std.bytes.eq(m[1..17], w.id) { for x in m[21..] { w.buffer.push(x) } } }
+    while w.buffer.len() >= 4 {
+        let n = std.bytes.load_u32_be(w.buffer, 0).to_u64()
+        if w.buffer.len() < 4 + n { return }
+        let f = app.link.read(w.buffer[4..4 + n])?
+        w.buffer = w.buffer[4 + n..].to_vec()
+        if w.session == 0 { w.session = app.pair.complete(w.half, f.bytes("finish")?)?; continue }
+        let (session, sealed) = (w.session, f.bytes("c")?)
+        w.got.push(app.link.read(app.call.bytes(64 + sealed.len(), |mut out| mac.pairing.vb_mac_secure_session_open(session, sealed, mut out))?)?)
+    }
+}
+fn phone_pin() -> Vec<u8> needs { app.device.Keys } { app.device.Keys.identity() }
+fn connected(r: Rig) -> u8 { if r.w.phone.is_empty() { 0 } else { r.w.phone[0].connected() ?? 0 } }
+fn streams(r: Rig) -> u64 { if r.w.phone.is_empty() { 99 } else { r.w.phone[0].streams.len() } }
+
+/// A phone with a watch that is a co-signer of its vault, and an open session between them.
+fn joined(folder: str, mut w: Wrist) -> Rig needs { std.sys.Fs, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let r = Rig {}
+    put(folder, "one vault", w.keys.identity, false)
+    tell(mut r, app.WATCH_STATE, state(7))
+    let said = all(mut r).says
+    assert said.len() == 1 && kind(said[0]) == 1
+    let pin = phone_pin()
+    w.answers(mut r, said[0], pin)?
+    w.reads(all(mut r).says)?
+    assert w.session != 0
+    assert connected(r) == FIRST_ID.to_u8()
+    r
+}
+
+test "nothing is said without a watch, a vault or a co-signer, and to a watch app that is not in front" {
+    provide { std.sys.Host, key_shares.System } {
+        let dir = std.r#test.TempDir.with_prefix("phone")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let folder = dir.join("test")?
+        let own = std.sync.Shared.new_mutex<app.device.Soft>(soft(10)?)
+        defer std.sync.Shared.release_mutex<app.device.Soft>(move own)
+        provide { app.device.Folder(folder.clone()), app.device.Guarded(own) } {
+        let r = Rig {}
+        let w = Wrist.new(40)?
+        // A message before iOS said how the link stands, and rubbish.
+        for what in [app.WATCH_HEARD, app.WATCH_SENT, app.WATCH_RANGED, app.WATCH_TIME, app.WATCH_STATE] { tell(mut r, what, []) }
+        assert streams(r) == 99 && wanted(mut r).says.is_empty()
+        tell(mut r, app.WATCH_STATE, state(7))
+        assert all(mut r).says.is_empty()
+        put(folder, "one vault", w.keys.identity, true)
+        tell(mut r, app.WATCH_STATE, state(6))
+        tell(mut r, app.WATCH_STATE, state(7))
+        assert all(mut r).says.is_empty()
+        put(folder, "one vault", w.keys.identity, false)
+        tell(mut r, app.WATCH_STATE, state(6))
+        assert all(mut r).says.is_empty()
+        tell(mut r, app.WATCH_STATE, state(7))
+        let x = all(mut r)
+        assert x.says.len() == 1 && kind(x.says[0]) == 1
+        // It waits for the answer eight seconds, then a second, then offers again (`offerWait`, `connectSoon`).
+        assert x.waits.len() == 1 && x.waits[0] == 8000
+        r.at += 8000
+        tell(mut r, app.WATCH_TIME, [])
+        let y = all(mut r)
+        assert y.says.is_empty() && y.waits == [1000]
+        r.at += 1000
+        tell(mut r, app.WATCH_TIME, [])
+        assert all(mut r).says.len() == 1
+        r.w.wipe()
+        assert streams(r) == 99
+        }
+    }
+}
+
+test "a session with the device's own identity, one message at a time, and the background ends it" {
+    provide { std.sys.Host, key_shares.System } {
+        let dir = std.r#test.TempDir.with_prefix("phone")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let folder = dir.join("test")?
+        let own = std.sync.Shared.new_mutex<app.device.Soft>(soft(10)?)
+        defer std.sync.Shared.release_mutex<app.device.Soft>(move own)
+        provide { app.device.Folder(folder.clone()), app.device.Guarded(own) } {
+        let w = Wrist.new(40)?
+        let r = joined(folder, mut w)?
+        // Who it is, as the unlock needs it; and the largest message that WatchConnectivity is given.
+        assert r.w.phone[0].can_unlock(1) == .Some("Ada's Watch") && r.w.phone[0].can_unlock(2).is_none() && r.w.phone[0].most == 60000
+        // "Cancel" on the watch means nothing when none is being added.
+        let no = std.bytes.Bytes.new(); no.push_byte(6); no.push_bytes([0u8; 16])
+        tell(mut r, app.WATCH_HEARD, no.view_of())
+        assert r.w.news.is_empty()
+        // An offer that waits for the watch is said again on every change of the link (`reached`).
+        r.w.phone[0].pending = "an offer"
+        tell(mut r, app.WATCH_STATE, state(7))
+        let again = all(mut r).says
+        assert again.len() == 1 && kind(again[0]) == 1
+        r.w.phone[0].pending = ""
+        // Bluetooth: the token of the check goes on the air.
+        let near = app.link.message("near_start")
+        near.text("id", "check-1"); near.bytes("ble", [9u8; 16])
+        w.says(mut r, move near)?
+        let x = all(mut r)
+        assert x.tokens == [[9u8; 16].to_vec()] && x.ranges.is_empty()
+        w.reads(x.says)?
+        assert w.got.len() == 1 && w.got[0].t() == "near_started" && w.got[0].maybe("id") == .Some("check-1") && !w.got[0].has("uwb")
+        // UWB: iOS is asked for its token, which goes back; a number that was not asked for, or that was answered, does nothing.
+        let far = app.link.message("near_start")
+        far.text("id", "check-2"); far.bytes("ble", [8u8; 16]); far.bytes("uwb", [1, 2, 3])
+        w.says(mut r, move far)?
+        let y = all(mut r)
+        assert y.tokens.is_empty() && y.ranges.len() == 1 && y.ranges[0].1 == [1, 2, 3] && y.says.is_empty()
+        let n = y.ranges[0].0.to_u8()
+        tell(mut r, app.WATCH_RANGED, [n + 1, 0, 0, 0, 7])
+        assert all(mut r).says.is_empty()
+        tell(mut r, app.WATCH_RANGED, [n, 0, 0, 0, 7, 7])
+        w.reads(all(mut r).says)?
+        assert w.got.len() == 2 && w.got[1].maybe("id") == .Some("check-2") && (w.got[1].bytes("uwb")?) == [7, 7]
+        tell(mut r, app.WATCH_RANGED, [n, 0, 0, 0, 7, 7])
+        assert all(mut r).says.is_empty()
+        // No UWB here: Bluetooth.
+        let none = app.link.message("near_start")
+        none.text("id", "check-3"); none.bytes("ble", [7u8; 16]); none.bytes("uwb", [1])
+        w.says(mut r, move none)?
+        tell(mut r, app.WATCH_RANGED, [all(mut r).ranges[0].0.to_u8(), 0, 0, 0])
+        assert all(mut r).tokens == [[7u8; 16].to_vec()]
+        // The app leaves the screen: the watch is told that the stream is over, and nothing is offered until it is back.
+        r.visible = false
+        r.tick(true)
+        let z = all(mut r)
+        assert z.says.len() == 1 && kind(z.says[0]) == 5 && connected(r) == 0 && streams(r) == 0
+        tell(mut r, app.WATCH_STATE, state(7))
+        assert all(mut r).says.is_empty()
+        r.visible = true
+        r.tick(true)
+        let back = all(mut r).says
+        assert back.len() == 1 && kind(back[0]) == 1
+        r.w.wipe()
+        assert streams(r) == 99
+        }
+    }
+}
+
+test "a watch that is none of the vault's, or that hears no, gets no session" {
+    provide { std.sys.Host, key_shares.System } {
+        let dir = std.r#test.TempDir.with_prefix("phone")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let folder = dir.join("test")?
+        let own = std.sync.Shared.new_mutex<app.device.Soft>(soft(10)?)
+        defer std.sync.Shared.release_mutex<app.device.Soft>(move own)
+        provide { app.device.Folder(folder.clone()), app.device.Guarded(own) } {
+        let (w, stranger) = (Wrist.new(40)?, Wrist.new(90)?)
+        let r = Rig {}
+        put(folder, "one vault", w.keys.identity, false)
+        tell(mut r, app.WATCH_STATE, state(7))
+        let offer = all(mut r).says[0].clone()
+        let pin = phone_pin()
+        stranger.answers(mut r, offer, pin)?
+        let _ = all(mut r)
+        assert connected(r) == 0
+        r.w.wipe()
+        assert streams(r) == 99
+        // A message that did not arrive ends its stream.
+        let v = Wrist.new(40)?
+        let q = joined(folder, mut v)?
+        let near = app.link.message("near_start")
+        near.text("id", "x"); near.bytes("ble", [9u8; 16])
+        v.says(mut q, move near)?
+        assert wanted(mut q).says.len() == 1
+        tell(mut q, app.WATCH_SENT, [0])
+        assert connected(q) == 0
+        q.w.wipe()
+        assert streams(q) == 99
+        }
+    }
+}
+
+test "one that left goes from its own vault alone, and a co-signer removed here loses its session" {
+    provide { std.sys.Host, key_shares.System } {
+        let dir = std.r#test.TempDir.with_prefix("phone")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let folder = dir.join("test")?
+        let own = std.sync.Shared.new_mutex<app.device.Soft>(soft(10)?)
+        defer std.sync.Shared.release_mutex<app.device.Soft>(move own)
+        provide { app.device.Folder(folder.clone()), app.device.Guarded(own) } {
+        let w = Wrist.new(40)?
+        let r = joined(folder, mut w)?
+        let gone = app.link.message("cosign_left")
+        gone.raw("marks", app.link.texts_json([app.auto.mark_of(std.bytes.of_str("another vault"))]))
+        w.says(mut r, move gone)?
+        let roster = "$folder/main/roster.json"
+        assert !std.sys.Fs.read_text(roster)?.contains("\"gone\":true")
+        // That vault comes to the front: now it goes there.
+        put(folder, "another vault", w.keys.identity, false)
+        r.visible = false; r.tick(true)
+        r.visible = true; r.tick(true)
+        assert std.sys.Fs.read_text(roster)?.contains("\"gone\":true") && r.changed == 1
+        assert connected(r) == 0
+        // It is offered nothing: only the end of the old stream is said.
+        for m in all(mut r).says { assert kind(m) == 5 }
+        r.w.wipe()
+        assert streams(r) == 99
+        // The vault in front, by its mark or by none (an older watch app), and never when there are two and it names none.
+        for how in 0..3 {
+            let u = Wrist.new(40)?
+            let p = joined(folder, mut u)?
+            p.others = how == 2
+            let bye = app.link.message("cosign_left")
+            if how == 0 { bye.text("mark", app.auto.mark_of(std.bytes.of_str("one vault"))) }
+            u.says(mut p, move bye)?
+            assert std.sys.Fs.read_text(roster)?.contains("\"gone\":true") == (how != 2) && p.changed == (if how == 2 { 0 } else { 1 })
+            let end = std.bytes.Bytes.new(); end.push_byte(5); end.push_bytes(u.id)
+            tell(mut p, app.WATCH_HEARD, end.view_of())
+            p.at += 1000
+            tell(mut p, app.WATCH_TIME, [])
+            assert connected(p) == 0
+            for m in all(mut p).says { assert how == 2 || kind(m) == 5 }
+            p.w.wipe()
+        }
+        // Removed on the page: within a second nothing more goes over its session, though nobody touches the phone.
+        let v = Wrist.new(40)?
+        let q = joined(folder, mut v)?
+        put(folder, "one vault", v.keys.identity, true)
+        q.tick(true)
+        let x = all(mut q)
+        assert connected(q) != 0 && !x.waits.is_empty() && x.waits[x.waits.len() - 1] <= 1000
+        q.at += 1000
+        tell(mut q, app.WATCH_TIME, [])
+        assert connected(q) == 0
+        q.w.wipe()
+        assert streams(q) == 99
+        }
+    }
+}

@@ -7,7 +7,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 scratch=$1; shift
-[ $# -gt 0 ] || set -- dst step short_blob whole_code merge_passkey boundary extra_operation slot_key utf8 site_digits site_hex site_capital site_fourth site_group site_hundred site_space site_empty short_cloned title_cloned ecdh_not_cleared hosts_unsorted names_unsorted slots_unsorted file_name_left label_moved label_key_left files_unsorted
+[ $# -gt 0 ] || set -- dst step short_blob whole_code merge_passkey boundary extra_operation slot_key utf8 site_digits site_hex site_capital site_fourth site_group site_hundred site_space site_empty short_cloned title_cloned ecdh_not_cleared hosts_unsorted names_unsorted slots_unsorted file_name_left label_moved label_key_left files_unsorted rebuild_not_covered
 export VQ_PERCENT="${VQ_PERCENT:-2}" VQ_DYLIB=0
 edit() { # file, old, new: the old text must be there once
     python3 - "$src/$1" "$2" "$3" <<'PY'
@@ -70,6 +70,23 @@ for name in "$@"; do
 ' '' ;;
         # A label's slot is looked for in the last one alone, for they come sorted.
         files_unsorted) edit build.blood '    files.sort_by(|a, b| std.text.cmp(a.0, b.0))
+' '' ;;
+        # A copy of a slot's key in the rebuild's own frame, as Blood 0.0.27 leaves one by itself, and nothing over it. `rebuild_covered` is the same with what is
+        # there against it: not one of the broken copies, it has to be green.
+        rebuild_not_covered|rebuild_covered)
+            edit build.blood '    store.many()
+' '    store.many()
+    let room: [u8; 32] = [0; 32]
+'
+            edit build.blood '            name_slot(z, mut slot)
+' '            name_slot(z, mut slot)
+            for i in 0..32 { room[i] = slot.key[i] }
+'
+            edit build.blood '    store.settle()
+    if decoys > 0 {' '    store.settle()
+    let _ = room[(7u64).black_box() % 32].to_u64().black_box()
+    if decoys > 0 {'
+            [ $name = rebuild_covered ] || edit build.blood '    defer { let _ = overwrite_stack().black_box() }
 ' '' ;;
         none) ;;
         *) echo "no such copy: $name" >&2; exit 2 ;;

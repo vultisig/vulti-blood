@@ -2,8 +2,9 @@
 namespace app.win
 
 /// As `std.os.save_atomic`: a new file beside it, on the medium before it takes the name (MoveFileExW, which replaces). There are no POSIX rights: what
-/// may be read by whom is the folder's (%LOCALAPPDATA% is the account's own).
-pub fn save_atomic(path: str, bytes: [u8]) needs { std.os.Libc } fails { std.os.Errno } {
+/// may be read by whom is the folder's (%LOCALAPPDATA% is the account's own). Written by the files' own service: `std.os.write_all` may write to a console too
+/// here, and since 0.0.27 a layer that calls it is refused to whoever was not handed that.
+pub fn save_atomic(path: str, bytes: [u8]) needs { std.sys.Fs, std.os.Libc } fails { std.os.Errno } {
     let at = std.num.max(path.rfind("/") ?? 0, path.rfind("\\") ?? 0)
     let dir: str = if at == 0 { "." } else { path[0..at].clone() }
     let leaf: str = if at == 0 { path.clone() } else { path[at + 1..].clone() }
@@ -13,7 +14,7 @@ pub fn save_atomic(path: str, bytes: [u8]) needs { std.os.Libc } fails { std.os.
             .Ok(f) => f
             .Err(e) => { if e.code == std.os.EEXIST { continue }; fail e }
         }
-        let done = try { std.os.write_all(fd, bytes)?; std.os.sync_as(fd, .Stable)?; 0 } catch { std.os.Errno { code } => code }
+        let done = try { std.sys.Fs.write_all(fd, bytes)?; std.os.sync_as(fd, .Stable)?; 0 } catch { std.sys.IoError { .. } => std.os.EIO, std.os.Errno { code } => code }
         std.os.close_quiet(move fd)
         if done != 0 { std.os.unlink_quiet(temp); fail std.os.Errno { code: done } }
         return try { std.os.rename(temp, path)? } catch { std.os.Errno { code } => { std.os.unlink_quiet(temp); fail std.os.Errno { code } } }

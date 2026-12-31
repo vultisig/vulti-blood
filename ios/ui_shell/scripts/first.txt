@@ -1,28 +1,29 @@
-# From a fresh install to a saved login. A TEST vault: its name and passphrase are these.
+# From a fresh install to a saved login. A TEST vault: its name is this. Its key is a picture and there is no code (decision 83).
+until Got it
 press Got it
 press Add vault
-press This device, a picture key and a QR code. Use the code or the key each time you open the vault
+press This device and a picture key. Use the picture each time you open the vault
 press Continue
 press Vault name
 type phone one
 press Vault name again
 type phone one
 press Create vault
-until Passphrase
-press Passphrase
-type test phrase nine lamps
-press Repeat passphrase
-type test phrase nine lamps
-press Make code
-until Next
+until Your key
+picture
+# Two copies, in two places: Next takes nothing before.
+until Save to Files
 press Save to Files
+until Save a second copy
+press Save a second copy
 wait 500
 press Next
-picture
-until Check key
-press Save to Files
-until Create vault
-press Create vault
+# One of the copies is read back.
+until Check your key
+choose Picture.png
+# No login is saved before the first backup, which is read back too.
+until Back up your vault
+press Save a backup…
 until Add a second device
 press Not now
 until Filling in browsers

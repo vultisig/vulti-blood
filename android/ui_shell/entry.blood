@@ -159,7 +159,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
         let held: app.net_identity.Held = provide { app.phone.Network } { app.net_identity.begin(app.phone.network(), folder) }
         let called = app.phone.called()
         let changes = app.phone.Changes.empty()
-        provide { std.Unsafe, std.sys.Threads.Live, libtailcat.Trust.System } { if move app.phone.open_road(folder, called, held.text, mut changes) is .Some(w) { way.push_linear(move w) } }
+        provide { std.Unsafe, std.sys.Threads.Live, libtailcat.Trust.System } { if move app.phone.open_road(folder, called, held, mut changes) is .Some(w) { way.push_linear(move w) } }
         if way.is_empty() { changes.finish() }
         let kept = match std.hot.try_box_new_shared<Kept>(Kept {
             folder: folder.clone()
@@ -215,13 +215,15 @@ fn hear(mut k: Kept, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -
 }
 
 /// What the keyboard is for: the toolkit's own fields say it themselves; those that `fields.blood` makes out of what is typed are plain ones.
-fn typing_now(d: Droid) -> u32 {
-    let own = d.view.typing()
+fn typing_now(d: Droid) -> u32 { typing_for(d.front.s, d.view.typing(), d.view.inner.window.eph.focus) }
+fn typing_for(s: App, own: u32, focus: ui.Id) -> u32 {
     if own != ui.android.TYPING_NONE { return own }
-    let .Some(at) = d.front.s.items.typing else { return own }
+    let .Some(at) = s.items.typing else { return own }
+    // One of the toolkit's own (`PLAIN` and more), named before it has the focus: Home's Get and the search.
+    if at >= s.typed.len() { return own }
     // The app names a field when it puts the person there, also a secret one, and also where the keys never came to it. A secret one says so
     // itself (`own`); a plain keyboard for it would be told a passphrase as ordinary text.
-    if d.front.s.secure_now(at) || d.view.inner.window.eph.focus != d.front.s.field_id(at) { own } else { ui.android.TYPING_TEXT }
+    if s.secure_now(at) || focus != s.field_id(at) { own } else { ui.android.TYPING_TEXT }
 }
 
 // Remember the original control. A fresh row can occupy the same point

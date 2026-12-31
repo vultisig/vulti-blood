@@ -211,3 +211,30 @@ fn laid(t: app.backup_tests.Stage, site: str, user: str, password: str, who: str
     } }
     went is .Ok(_)
 }
+
+test "a member's save shares a login that is new with them, and no other" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k5 = app.core_tests.soft_of(5)?
+        let t = app.backup_tests.stage()?
+        let e = eve_joined(mut t, move k5)
+        // The owner's own.
+        assert laid(t, "twin.example", "ada", "Test-1!mine", "main")
+        t.w.s.todo.push(.Sharing { work: .Take })
+        for _ in 0..4 { t.turn(105) }
+        let own = app.share_tests.id_of(t, "twin.example")
+        assert !own.is_empty() && into(t, vault.entry.Entry { id: "00000000000000000000000000000001", host: "twin.example", username: "ada", password: "Test-1!shared", quick: true, created_at: T0 + 300, updated_at: T0 + 300 })
+        let s = app.shares.state(t.w.s.open)
+        s.ids = ["00000000000000000000000000000001"]
+        let went: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { app.shares.change(mut t.w.s.open, s, T0 + 106)? } }
+        assert went is .Ok(_)
+        t.w.s.fill()
+        assert app.share_host_tests.again(mut t, mut e, 110, [edit(t, own, T0 + 200, |mut x| { x.edit_of = .None; x.password = "Test-1!hers" })]) == "twin.example Test-1!shared"
+        assert shared_ids(t) == ["00000000000000000000000000000001"] && t.w.s.open.contents.pending.len() == 1
+        assert app.share_host_tests.from_of(t, t.w.s.open.contents.pending[0].record) == .Member { id: "a1a1", name: "Eve's phone" }
+        assert app.share_host_tests.again(mut t, mut e, 120, []) == "twin.example Test-1!shared"
+        // A new one is shared as before.
+        assert app.share_host_tests.again(mut t, mut e, 130, [edit(t, own, T0 + 210, |mut x| { x.edit_of = .None; x.host = "fir.example"; x.password = "Test-1!new" })]) == "fir.example Test-1!new, twin.example Test-1!shared"
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}

@@ -1,0 +1,9 @@
+// **A test's door to the road**, as a test build has it. A release build (VB_KIND=release, release/lib.sh) has in_release/tests_road.blood in this file's
+// place, laid over it by workspace.sh: the same name, with nothing behind it, so that a program for people holds neither the file's name nor the tests'
+// network (release/check.py looks).
+namespace app.phone
+
+/// `folder`: with a file `local-only` in it, as a test has, tailcat and iroh are left out, and nothing outside of this network is ever asked.
+fn tests_road(folder: str, mut o: road.Options) needs { std.sys.Fs } {
+    if (try { std.sys.Fs.exists("$folder/local-only")? } catch { _ => false }) { o.tailcat = false; o.iroh = false; o.kind = app.TESTS.clone(); o.port = 0 }
+}

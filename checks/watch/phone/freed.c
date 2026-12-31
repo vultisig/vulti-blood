@@ -60,21 +60,47 @@ void *realloc(void *p, size_t n) {
     memcpy(q, p, old); look(p, from); real_free(p); return q;
 }
 
-// The stack below a call of the library: cleared before it, searched after it, as deep as DEEP.
-enum { DEEP = 160 << 10 };
-static long on_stack, scans, used;
-__attribute__((noinline)) void wrist_clear(void) { volatile unsigned char *b = __builtin_alloca(DEEP); for (size_t i = 0; i < DEEP; i++) b[i] = 0xA7; }
-__attribute__((noinline)) void wrist_stack(long op) {
-    if (inside || !count) return;
+// Each call of the engine runs on a stack of its own, as checks/wear/apart.py has it: what looks at it afterwards writes nothing over it.
+// The registers are put down as the call left them, the vector ones whole, and empty before it. x86-64 with AVX2 alone; elsewhere nothing is searched, and that is said.
+enum { DEEP = 512 << 10 };
+static long on_stack, in_registers, scans, used;
+static unsigned char deep[DEEP] __attribute__((aligned(4096)));
+static struct { unsigned char vector[16][32]; unsigned long plain[8]; } regs;
+static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER;
+int wrist_call(void *f, const unsigned long *a, void *top, void *regs);
+__asm__(".text\n.globl wrist_call\n.type wrist_call,@function\nwrist_call:\n push %rbp\n push %rbx\n push %r12\n mov %rsp, %rbx\n mov %rcx, %r12\n mov %rdi, %rax\n mov %rsi, %r11\n"
+    " mov %rdx, %rsp\n sub $8, %rsp\n pushq 48(%r11)\n mov (%r11), %rdi\n mov 8(%r11), %rsi\n mov 16(%r11), %rdx\n mov 24(%r11), %rcx\n mov 32(%r11), %r8\n mov 40(%r11), %r9\n vzeroall\n call *%rax\n"
+    ".irp n,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15\n vmovdqu %ymm\\n, 32*\\n(%r12)\n.endr\n"
+    " mov %rcx, 512(%r12)\n mov %rdx, 520(%r12)\n mov %rsi, 528(%r12)\n mov %rdi, 536(%r12)\n mov %r8, 544(%r12)\n mov %r9, 552(%r12)\n mov %r10, 560(%r12)\n mov %r11, 568(%r12)\n"
+    " mov %rbx, %rsp\n pop %r12\n pop %rbx\n pop %rbp\n vzeroupper\n ret\n.size wrist_call,.-wrist_call\n");
+static void after(long op) {
     inside = 1;
-    // Below this frame: nothing of its own is written there before memmem has looked at a copy.
-    static __thread unsigned char copy[DEEP]; volatile unsigned char *top = __builtin_frame_address(0);
-    for (size_t i = 0; i < DEEP; i++) copy[i] = top[(long)i - DEEP];
-    size_t deep = 0; while (deep < DEEP && copy[deep] == 0xA7) deep++;
-    __sync_fetch_and_add(&scans, 1); __sync_fetch_and_add(&used, DEEP - deep);
-    for (int i = 0; i < count; i++) { unsigned char *at = memmem(copy, DEEP, words[i].b, words[i].n);
-        if (at && __sync_add_and_fetch(&on_stack, 1) <= 40) fprintf(stderr, "ON THE STACK: %s, %ld below, after call %ld\n", words[i].what, (long)(copy + DEEP - at), op); }
+    size_t from = 0; while (from < DEEP && deep[from] == 0xA7) from++;
+    if (from < 4096) { fprintf(stderr, "the stack was too small\n"); abort(); }
+    scans++; used += DEEP - from;
+    for (int i = 0; i < count; i++) {
+        unsigned char *at = memmem(deep + from, DEEP - from, words[i].b, words[i].n);
+        if (at && ++on_stack <= 60) fprintf(stderr, "ON THE STACK: %s, %ld below, after call %ld\n", words[i].what, (long)(deep + DEEP - at), op);
+        // In a register there is room for a piece alone: 8 bytes of it.
+        for (size_t k = 0; k + 8 <= words[i].n && k < 32; k += 8) { unsigned char *r = memmem(&regs, sizeof regs, words[i].b + k, 8); if (!r) continue;
+            long at_ = r - (unsigned char *)&regs;
+            if (++in_registers <= 60) fprintf(stderr, "IN A REGISTER: %s, %s %ld, after call %ld\n", words[i].what, at_ < 512 ? "ymm" : "plain", at_ < 512 ? at_ / 32 : (at_ - 512) / 8, op);
+            break; }
+    }
+    memset(deep + from, 0xA7, DEEP - from);
     inside = 0;
 }
+/// vb_mac_test_wrist, in its place.
+int wrist_apart(unsigned long h, unsigned long op, const unsigned char *a, unsigned long n, unsigned long now, unsigned char *out, unsigned long room) {
+    static int (*real)(unsigned long, unsigned long, const unsigned char *, unsigned long, unsigned long, unsigned char *, unsigned long);
+    if (!real) real = (void *)dlsym(RTLD_DEFAULT, "vb_mac_test_wrist");
+    pthread_mutex_lock(&one);
+    if (!scans) { memset(deep, 0xA7, DEEP); }
+    unsigned long args[7] = { h, op, (unsigned long)a, n, now, (unsigned long)out, room };
+    int got = wrist_call((void *)real, args, deep + DEEP, &regs);
+    after((long)op);
+    pthread_mutex_unlock(&one);
+    return got;
+}
 /// How often it looked, and how deep the calls went by their mean: 0 would mean that it saw nothing.
-long wrist_on_stack(long *times, long *deep) { *times = scans; *deep = scans ? used / scans : 0; return on_stack; }
+long wrist_on_stack(long *times, long *mean, long *registers) { *times = scans; *mean = scans ? used / scans : 0; *registers = in_registers; return on_stack; }

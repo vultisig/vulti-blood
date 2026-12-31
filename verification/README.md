@@ -3,14 +3,14 @@
 **Partial coverage, of small things.** The proofs here are of single functions or fragments of functions, many one line long, and of models written for the purpose. The largest are field reductions and rounding steps of ML-DSA and ML-KEM on stated ranges of input. None is of a whole algorithm, a key derivation, a MAC or an AEAD computation, and none shows that the port behaves as the Rust or Swift original does. The [workflow run](end-to-end.log) passed 23 tests, including 17 finite models with 1,524 transitions in total and the 210 Wycheproof verification cases of ML-DSA-65. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
 
 <!-- makeup:begin (written by makeup.py) -->
-**What the counts are.** 5,896 path obligations in 564 contract checks and 96 bundles, and 127 derived theorems. An obligation is one branch path of one function; the count grows with the number of branches, not with what is shown. The four largest contracts, `token_byte` (1,443), `host_byte` (228), `decode_packet_number` (165), `is_white_space` (78), are 1,914 of them (32%).
+**What the counts are.** 5,907 path obligations in 567 contract checks and 96 bundles, and 127 derived theorems. An obligation is one branch path of one function; the count grows with the number of branches, not with what is shown. The four largest contracts, `token_byte` (1,443), `host_byte` (228), `decode_packet_number` (165), `is_white_space` (78), are 1,914 of them (32%).
 
 | The contract is about | Contracts | Obligations |
 | --- | ---: | ---: |
 | functions cut from the shipped source at staging time | 119 | 2,948 |
-| projections (a copy that keeps selected inputs or branches, written or assembled for the proof) | 245 | 1,660 |
-| reference targets (the original's behaviour, transcribed) | 93 | 683 |
-| models | 102 | 582 |
+| projections (a copy that keeps selected inputs or branches, written or assembled for the proof) | 246 | 1,667 |
+| reference targets (the original's behaviour, transcribed) | 94 | 684 |
+| models | 103 | 585 |
 | standard library functions | 5 | 23 |
 
 A contract is as strong as its precondition and postcondition: the prover does not check that a precondition can hold. Each bundle's README says what it assumes.
@@ -28,7 +28,7 @@ Start with the [comparison table](../README.md#port-verification) and [package i
 - [TOTP arithmetic](cic/gf256/) shows that the scalar multiply and inverse, and the Rust text respelled as Blood, meet one arithmetic specification; the loop applied to share bytes is tested, not proved. [HChaCha20](cic/chacha_port/) shows that two generated word-level models agree; that the SIMD code computes its model is assumed and sampled. [Truncation](cic/truncation/) is of the shipped function; [ML-DSA rounding](cic/rounding/) is of an unsigned restatement, with an exhaustive run against libcrux beside it.
 - [Network handshakes](cic/handshake/), [pairing and unlock](cic/pair_port/) and [vault decisions](cic/vaultlife/) compare hand-written summaries of the port with hand-written summaries of the originals, with every cryptographic check as an input shared by both. They record which inputs and primitive results must correspond; they do not show that they do. The vault notes include known differences from Swift.
 - [Power2Round](cic/signed/) and [Decompose](cic/decompose/) show the Blood function equal to expressions read from libcrux for inputs in [0, q); for a negative input the two differ, and the precondition leaves those out. [Packed TOTP](cic/bulk_port/) shows the inner loop equal to its eight rounds written out. Separate Lean checks for it depend on Lean.ofReduceBool, that is on Lean's compiled evaluator, and are in no Blood certificate.
-- [QUIC wire](cic/quic_wire/) proves contracts for three helper functions and a one-word model of the varint mask; the encoder and decoder themselves are not targets. [Decoy comparisons](cic/decoy_port/) show 13 pairs of hand-written projections equal and three pairs unequal on stated inputs.
+- [QUIC wire](cic/quic_wire/) proves contracts for three helper functions and a one-word model of the varint mask; the encoder and decoder themselves are not targets. [Decoy comparisons](cic/decoy_port/) show 14 pairs of hand-written projections equal and three pairs unequal on stated inputs.
 
 - [UseHint](cic/hint/) compares the step after decomposition for a hint of 0 or 1 and all low limbs. [Share interpolation](cic/share_port/) shows two fold terms built by the stager equal when every scalar and point operation is the same abstract function on both sides.
 - [TLS framing](cic/tls_wire/) proves contracts written here for 13 helper functions whose text is that of Blood 0.0.23. [Slot storage](cic/slot_port/) compares hand projections of save decisions with Swift and lists ten differences between the projections.
@@ -50,7 +50,7 @@ Start with the [comparison table](../README.md#port-verification) and [package i
 ## Further proofs, and the changes to the code that came with them
 
 - [Threshold recovery](cic/threshold/README.md) is a three-function model of the early exits of `combine`; the stager checks that eight guard lines occur in order in the three unlock files.
-- [Decoy guards](cic/isolation/README.md): seven functions begin with an early return in a decoy session. The theorem over histories is about a model in which a decoy step is defined to change nothing. The [contradiction tactic patch](cic/toolchain/contradiction.patch) constructs a reflexivity witness for negated self-equality.
+- [Decoy guards](cic/isolation/README.md): nine functions begin with an early return in a decoy session. The theorem over histories is about a model in which a decoy step is defined to change nothing. The [contradiction tactic patch](cic/toolchain/contradiction.patch) constructs a reflexivity witness for negated self-equality.
 - [P-384 and shares JSON](cic/hexcodec/README.md) cover every 64-bit input to sign_mask and every nibble in both supported hex cases.
 - [ML-KEM compression](cic/universal_crypto/README.md) covers every canonical coefficient at widths 1, 4 and 10. [Two more widths](cic/widecodec/codec_spec.blood) extend the scalar results to 5 and 11.
 - [Pairing counters](cic/history/README.md): a projection of the counter updates in `seal` and `open`, pinned to both methods by digest, and arithmetic over any sequence of such steps. The two cross-peer results assume that each accepted message was sent. `seal` was changed for a day to refuse an exhausted counter before the AEAD call; it is back in the Rust's order (the AEAD call, then the refusal), and the certificate was regenerated against that file.
@@ -147,6 +147,7 @@ export BLOOD_NET=/path/to/blood-0.0.23/blood        # the network packages' comp
 export BLOOD_SRC=/path/to/clone/of/anomalyco/blood  # holds 0d07ddcf, f3fc22cb and fe71aaef (feat/formal-verify)
 export VULTI_RUST=/path/to/clone/of/vultisig/vulti  # holds 3f6bfc16; regeneration only
 python3 -B verification/check-evidence.py
+python3 -B verification/stagers.py                  # every proof's stager against this tree; no prover; seconds
 ./verification/cic/run.sh --replay > replay.log
 python3 -B verification/check-evidence.py --replay-log replay.log
 ./verification/cic/run.sh > rebuild.log

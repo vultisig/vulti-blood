@@ -1,0 +1,86 @@
+89 rows
+OVER RUST 0.0.27 (median>1.00):
+  1.09 (1.05-1.10) was 1.08  parseOtpauth
+  1.74 (1.73-1.74) was 1.83  newLogin
+  1.16 (1.15-1.16) was 1.10  totpFromSecret
+  1.11 (1.02-1.18) was 1.13  planPasswordImport, 1,000 rows
+  1.01 (0.96-1.05) was 1.03  KeyShare.fromBytes
+  1.01 (0.99-1.09) was 1.01  HiddenPicture.hide, 1024 x 1024
+OVER RUST 0.0.22 only: []
+SLOWER >3%: 35 ; of them no overlap of runs: 11
+  1.43 (min/max 0.33, of Rust 0.56)  EntryIndex.view, by name, 10000 logins
+  1.36 (min/max 0.34, of Rust 0.60)  open one letter: a view and siteLabels of its 634 rows, 10000 logins
+  1.34 (min/max 0.45, of Rust 0.56)  EntryIndex.view, by date, 10000 logins
+  1.22 (min/max 1.03, of Rust 0.73)  EntryIndex.view, a search, 1000 logins
+  1.21 (min/max 0.98, of Rust 0.61)  EntryIndex.view, by name, 1000 logins
+  1.20 (min/max 1.07, of Rust 0.38)  VaultLog.toBytes, 1000 logins
+  1.20 (min/max 0.74, of Rust 0.56)  QuickStore.toBytes, 1000 logins
+  1.19 (min/max 0.33, of Rust 0.44)  EntryIndex.view, a search, 10000 logins
+  1.19 (min/max 0.97, of Rust 0.09)  lock: QuickKeyMemo.clear, 10000 logins
+  1.16 (min/max 1.06, of Rust 0.35)  VaultLog.deltaPartsFor a new device, 1000 logins
+  1.15 (min/max 0.48, of Rust 0.35)  EntryIndex.view, "a" typed, 10000 logins
+  1.15 (min/max 1.03, of Rust 0.79)  EntryIndex.view, by date, 1000 logins
+  1.14 (min/max 0.72, of Rust 0.09)  lock: QuickKeyMemo.clear, 1000 logins
+  1.14 (min/max 1.04, of Rust 0.43)  EntryIndex.view, "amber" typed, 1000 logins
+  1.13 (min/max 1.09, of Rust 0.25)  EntryIndex.view, "amber" typed, 10000 logins
+  1.12 (min/max 0.82, of Rust 0.20)  QuickStore.rebuildWith, a memo of all, 1000 logins
+  1.12 (min/max 0.65, of Rust 0.90)  emergencyGalleryPicture, 1024 x 1024
+  1.12 (min/max 0.76, of Rust 0.14)  lock: the end of an EntryIndex, 1000 logins
+  1.12 (min/max 1.01, of Rust 0.42)  EntryIndex.view, "mail" typed, 10000 logins
+  1.12 (min/max 1.00, of Rust 0.71)  VaultLog.fromBytes, 1000 logins
+  1.08 (min/max 0.86, of Rust 0.34)  reconcile again, nothing new, 1000 logins
+  1.08 (min/max 0.88, of Rust 0.57)  lock: the end of a session that has read 1000 logins
+  1.08 (min/max 0.88, of Rust 0.20)  VaultLog.apply to an empty log, 1000 logins
+  1.08 (min/max 0.90, of Rust 0.48)  one save, all of it, 1000 logins
+  1.08 (min/max 0.99, of Rust 0.41)  Vault.sealEntry
+  1.08 (min/max 1.04, of Rust 0.87)  VaultLog.sketch, 1000 logins
+  1.07 (min/max 1.01, of Rust 0.45)  EntryIndex.view, "mail" typed, 1000 logins
+  1.07 (min/max 1.04, of Rust 0.41)  VaultLog.summary, 1000 logins
+  1.06 (min/max 0.93, of Rust 1.11)  planPasswordImport, 1,000 rows
+  1.06 (min/max 0.74, of Rust 0.53)  one save: VaultSlot.open, 10000 logins
+  1.06 (min/max 0.68, of Rust 0.35)  QuickStore.rebuildWith, a memo of all, 10000 logins
+  1.06 (min/max 0.95, of Rust 0.54)  one save, all of it, 10000 logins
+  1.04 (min/max 0.86, of Rust 0.43)  one save: VaultSlot.seal, 10000 logins
+  1.03 (min/max 0.92, of Rust 0.17)  a device's part of a setup: new, dealing, 3 shares
+  1.03 (min/max 0.82, of Rust 0.06)  lock: the end of an EntryIndex, 10000 logins
+FASTER >3%: 30
+   one save: reconcile with one login changed, 10000 logins 0.82; one save: VaultSlot.open, 1000 logins 0.84; Vault.fromBytes 0.88; one save: VaultSlot.seal, 1000 logins 0.88; newLogin 0.89; siteLabels 0.90; VaultLog.fingerprint, 10000 logins 0.91; VaultLog.summary, 10000 logins 0.91; HiddenPicture.hide, 1024 x 1024 0.92; QuickStore.toBytes, 10000 logins 0.92; sealFile, 1 MB 0.92; Vault.unlock and the first reconcile, 10000 logins 0.92
+geomean 27/22: 1.024
+
+CLANG
+89 rows
+OVER RUST 0.0.27 (median>1.00):
+  1.02 (1.00-1.07) was 1.05  parseOtpauth
+  1.61 (1.59-1.62) was 1.92  newLogin
+  1.05 (1.05-1.11) was 1.11  totpFromSecret
+  1.07 (1.06-1.08) was 1.08  planPasswordImport, 1,000 rows
+  1.02 (0.98-1.05) was 0.98  KeyShare.fromBytes
+  1.03 (1.02-1.03) was 1.07  HiddenPicture.hide, 1024 x 1024
+OVER RUST 0.0.22 only: []
+SLOWER >3%: 23 ; of them no overlap of runs: 1
+  1.34 (min/max 0.63, of Rust 0.88)  emergencyGalleryPicture, 1024 x 1024
+  1.26 (min/max 0.50, of Rust 0.54)  QuickStore.toBytes, 1000 logins
+  1.20 (min/max 0.82, of Rust 0.32)  VaultLog.summary, 10000 logins
+  1.19 (min/max 0.85, of Rust 0.69)  VaultLog.deltaPartsFor a new device, 10000 logins
+  1.16 (min/max 0.95, of Rust 0.44)  EntryIndex.view, a search, 10000 logins
+  1.15 (min/max 0.92, of Rust 0.41)  lock: the end of a session that has read 10000 logins
+  1.15 (min/max 0.67, of Rust 0.52)  one save: UnlockedVault.sealEntry, 10000 logins
+  1.11 (min/max 0.74, of Rust 0.47)  EntryIndex.view, by name, 10000 logins
+  1.11 (min/max 0.72, of Rust 0.24)  VaultLog.apply to an empty log, 10000 logins
+  1.10 (min/max 0.91, of Rust 0.73)  sealFile, 1 MB
+  1.10 (min/max 0.66, of Rust 0.49)  one save: reconcile with one login changed, 10000 logins
+  1.09 (min/max 0.82, of Rust 0.50)  VaultLog.toBytes, 10000 logins
+  1.09 (min/max 1.01, of Rust 0.64)  open one letter: a view and siteLabels of its 51 rows, 1000 logins
+  1.08 (min/max 0.87, of Rust 0.53)  EntryIndex.view, by date, 10000 logins
+  1.08 (min/max 0.72, of Rust 0.79)  openFile, 1 MB
+  1.07 (min/max 0.94, of Rust 0.49)  reconcile again, nothing new, 10000 logins
+  1.06 (min/max 0.97, of Rust 0.14)  Vault.unlock and the first reconcile, 1000 logins
+  1.06 (min/max 0.76, of Rust 0.41)  EntryIndex.view, "mail" typed, 10000 logins
+  1.06 (min/max 0.87, of Rust 0.08)  QuickStore.get, 1000 logins
+  1.05 (min/max 0.43, of Rust 1.05)  totpFromSecret
+  1.05 (min/max 0.96, of Rust 0.99)  sealEmergencyKey
+  1.05 (min/max 0.89, of Rust 0.86)  VaultLog.fromBytes, 10000 logins
+  1.04 (min/max 0.86, of Rust 0.65)  an SSH signature by two devices: sign, cosign, finish
+FASTER >3%: 48
+   VaultLog.summary, 1000 logins 0.41; EntryIndex.view, "a" typed, 1000 logins 0.52; VaultLog.fromBytes, 1000 logins 0.53; EntryIndex.view, "mail" typed, 1000 logins 0.59; one save: entryIndex of the new list, 1000 logins 0.60; EntryIndex.init, 1000 logins 0.63; EntryIndex.view, "amber" typed, 1000 logins 0.63; one save: reconcile with one login changed, 1000 logins 0.65; VaultLog.deltaPartsFor a new device, 1000 logins 0.66; EntryIndex.view, by name, 1000 logins 0.68; one save: VaultSlot.seal, 1000 logins 0.68; VaultLog.sketch, 1000 logins 0.69
+geomean 27/22: 0.91

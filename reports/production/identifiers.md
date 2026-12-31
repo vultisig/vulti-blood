@@ -88,7 +88,7 @@ upgrade code as marks. Sets (1) and (2) never touch the released app's data: oth
 | Windows | per-user ids: AUMID, single-instance mutex, uninstall key [`VULTI_WINDOWS_ID`] | jpackage's, "Vulti" | `org.vulti.blood.screens` | `org.vulti.blood` |
 | Windows | MSI upgrade code [`VULTI_WINDOWS_UPGRADE_CODE`] | `6f3b1d2e-…` | none (NSIS only) | a new GUID, made once by the owner, kept for good |
 | Windows | folders, publisher | `%LOCALAPPDATA%\Programs\Vulti`, `%LOCALAPPDATA%\Vulti`, "Vulti" | `…\Vulti Blood Screens`, "The Vulti contributors" | `…\<name>`; publisher = the certificate's subject |
-| Windows | CNG key names | (none: software) | "Vulti Blood device key v1", "… identity key v1" | as today |
+| Windows | CNG key names, of the id (`release/names.py`, WINDOWS_…) | "Vulti device key v1", "… identity key v1" | "org.vulti.blood.screens device key v1", "… identity key v1" | "org.vulti.blood device key v1", "… identity key v1" |
 | Linux | package, `/opt` folder, program, units | `vulti`, `/opt/vulti` | `vulti-blood` | `vulti-blood` (constants in the tree; no variable yet) |
 | Linux | desktop id: desktop file, icon, window class | `vulti.desktop` | `vultiblood` on `vulti-wip/linux-2` (was `vulti-blood`) | `vultiblood`, **for the owner to confirm**: `vulti-blood.desktop` sorts before `vulti.desktop` and took the released app's `otpauth:` links |
 | Linux | polkit action; shared folder; keyring attribute | `org.vulti.desktop.verify`; `/var/lib/vulti/shared` | `org.vulti.blood.desktop.verify`; `/var/lib/vulti-blood/shared` | as today |

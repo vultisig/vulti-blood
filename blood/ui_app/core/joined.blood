@@ -167,8 +167,8 @@ pub fn taken(t: Take) -> Took needs { app.device.Disk, app.device.Keys, key_shar
     let there = false
     for r in p.roster { if app.pair.same(r.1, t.pin) { there = true } }
     if !there { fail no("Mismatch: roster") }
-    if app.device.Disk.read(app.stored.MAIN) == .Some(p.vault.clone()) { fail no(app.share.OWN) }
-    let was = app.member.ship()
+    if app.stored.sure_read(app.stored.MAIN)? == .Some(p.vault.clone()) { fail no(app.share.OWN) }
+    let was = app.member.ship_surely()?
     // For another vault than this member's: the owner chose Share with that one open, and the device moves to it.
     let moves = if was is .Some(w) { w.mark != app.auto.mark_of(p.vault) } else { false }
     if moves && !t.known { fail no("unknown device") }

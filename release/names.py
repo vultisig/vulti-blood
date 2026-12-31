@@ -1,67 +1,176 @@
 #!/usr/bin/env python3
-"""release/names.py APP-FOLDER    what the app is called and which version it is, written into a workspace's app.
+"""release/names.py    every name an installed app is found by, for the kind of build this is. THE one function for it.
 
-Always: core/build_version.blood, from release/version (the one place).
-In a release build (VB_KIND=release): the values of core/own_name.blood's constants, each from the environment; one that
-is not set, or is a lab's or the released app's, stops the build (release/lib.sh says which). Only lines of the form
-`pub const NAME: str = "..."` are touched, the lines every packaging script reads with the same pattern; each must be
-there exactly once. Test builds use the platform's installed identity."""
+  names.py APP-FOLDER     writes them into a workspace's app/core/own_name.blood, and app/core/build_version.blood from release/version
+  names.py --say KEY      prints one (NAME ID SHARED SAFARI ACCOUNTS HOST TEAM PHONE_ID PHONE_GROUP PHONE_SHARED PHONE_KEYS STORE_IDS PICTURED
+                          WINDOWS_DEVICE_KEY WINDOWS_IDENTITY_KEY)
+  names.py --all          prints all of them, KEY=value
+  names.py --installed    holds the tree's names against release/installed, the record of the installed app's: exit 1 when one differs
+  names.py --check WS     holds a workspace's names against its kind: exit 1 when a test build has a real name or a release build a trial one
+
+The release names are the constants of blood/ui_app/core/own_name.blood, and nowhere else. Which a build gets:
+  release   VB_KIND=release. Also a TEST build made with VB_OVER_INSTALLED=yes: one that is meant to be put over the installed app, on the
+            owner's word alone (an iPhone test build under the app's own id is such a one); it says so in capitals wherever it is checked.
+            the tree's names. TEAM from VULTI_TEAM, STORE_IDS from VULTI_CHROME_ID and VULTI_EDGE_ID (or "-"): no default.
+            With REPLACES_RELEASED=yes (decision 74, the owner's alone): NAME, ID, HOST from VULTI_APP_NAME, VULTI_BUNDLE_ID, VULTI_HOST_NAME.
+  trial     every other build, on every platform, the iPhone included. Derived from the release names, so that a test can never touch an
+            installed app's folder or keys: "<NAME> Screens", "<ID>.screens" and what is made of the id (the phone's id, groups and key
+            service too), "….screens.host". TEAM and PICTURED stay.
+            VB_TRIAL=try: the second trial set, for a build a person installs BESIDE the installed app on a real device (the Pixel, a Mac's
+            browsers): "<NAME> Try", "<ID>.try", "….try.host", derived the same way. No other word is taken; a workspace records its word
+            (the file `trial`) and --check holds it to that one."""
 import os, re, subprocess, sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-app = Path(sys.argv[1])
-ver = dict(l.split("=", 1) for l in (root / "release/version").read_text().splitlines() if re.match(r"[A-Z]+=", l))
-(app / "core/build_version.blood").write_text(
-    "// Made by release/names.py from release/version: the one place for both.\nnamespace app.build_kind\n\n"
-    f'pub const VERSION: str = "{ver["VERSION"]}"\npub const BUILD: str = "{ver["BUILD"]}"\n'
-    "/// What stands behind the version where an app says it: nothing once the owner has said VULTI_REVIEWED=yes for a release build.\n"
-    f'pub const SAID: str = "{"" if os.environ.get("VB_KIND") == "release" and os.environ.get("VULTI_REVIEWED") == "yes" else ", an experiment"}"\n')
-if os.environ.get("VB_KIND", "test") != "release":
-    if os.environ.get("VB_FOR") == "ios":
-        # The Mac screens sandbox and the installed iPhone app have different
-        # identities. Apply this to both the host and its extension workspace.
-        p = app / "core/own_name.blood"
-        t = p.read_text()
-        ident = "org.vulti.blood"
-        for key, value in {
-            "NAME": "Vulti Blood", "ID": ident, "SHARED": ident + ".shared",
-            "SAFARI": ident + ".safari", "ACCOUNTS": "/Users/Shared/Vulti Blood",
-            "HOST": "com.vulti.blood.host", "PHONE_ID": ident,
-            "PHONE_SHARED": ident + ".shared", "PHONE_GROUP": "group." + ident + ".shared",
-        }.items():
-            line = f'pub const {key}: str = "{value}"'
-            t, count = re.subn(rf'(?m)^pub const {key}: str = ".*"$', line, t)
-            if count == 0 and key.startswith("PHONE_"):
-                t += "\n" + line + "\n"
-            elif count != 1:
-                sys.exit(f"iOS: own_name.blood has {count} lines for {key}")
-        p.write_text(t)
-    sys.exit(0)
+TREE = root / "blood/ui_app/core/own_name.blood"
+LINE = r'(?m)^pub const (\w+): str = "(.*)"$'
+
 
 def env(name, what):
     r = subprocess.run(["sh", "-c", f'vb_root="$1"; . "$1/release/lib.sh"; vb_id {name} "" "$2"', "sh", str(root), what], capture_output=True, text=True)
     if r.returncode: sys.exit(r.stderr.strip() or f"release: {name}")
     return r.stdout.strip()
 
-name, ident, host = env("VULTI_APP_NAME", "the name people see"), env("VULTI_BUNDLE_ID", "the app's identifier"), env("VULTI_HOST_NAME", "the browsers' native messaging host")
-# A store gives an extension its id at the first upload (reports/production/release-steps.md, B): 32 letters a to p; "-" says: not in that store.
-stores = []
-for var, what in (("VULTI_CHROME_ID", "the extension's id in the Chrome Web Store, or -"), ("VULTI_EDGE_ID", "the extension's id in Edge Add-ons, or -")):
-    v = os.environ.get(var, "")
-    if v != "-":
-        v = env(var, what)
-        if not re.fullmatch(r"[a-p]{32}", v): sys.exit(f"release: {var}={v} is no extension id (32 letters a to p), nor -")
-        stores.append(v)
-for v in (name, ident, host):
-    if re.search(r'["\\$\n]', v): sys.exit(f"release: {v!r} cannot be a name")
-team = env("VULTI_TEAM", "the Apple team") if "TEAM" in re.findall(r'(?m)^pub const (\w+): str', (app / "core/own_name.blood").read_text()) and (os.environ.get("VB_FOR") or os.uname().sysname) in ("ios", "macos", "Darwin") else ""
-want = {"TEAM": team, "NAME": name, "ID": ident, "SHARED": f"{ident}.shared", "SAFARI": f"{ident}.safari", "ACCOUNTS": f"/Users/Shared/{name}", "HOST": host, "PICTURED": "", "STORE_IDS": " ".join(stores),
-        "PHONE_ID": ident, "PHONE_GROUP": f"group.{ident}.shared", "PHONE_SHARED": f"{ident}.shared"}
-p = app / "core/own_name.blood"; t = p.read_text()
-for k, v in want.items():
-    t, n = re.subn(rf'(?m)^pub const {k}: str = ".*"$', f'pub const {k}: str = "{v}"', t)
-    if n != 1 and not (n == 0 and (k.startswith("PHONE_") or k == "TEAM")): sys.exit(f"release: own_name.blood has {n} lines for {k}")
-left = [l for l in re.findall(r'(?m)^pub const \w+: str = ".*"$', t) if not any(l.startswith(f"pub const {k}:") for k in want)]
-if left: sys.exit(f"release: own_name.blood has a name this script does not set: {left[0]}")
-p.write_text(t)
+
+def names(platform=None, only=None):
+    """`only`: the one name asked for; what it does not need of the environment is then not asked."""
+    n = dict(re.findall(LINE, TREE.read_text()))
+    for k in ("NAME", "ID", "SHARED", "SAFARI", "ACCOUNTS", "HOST"):
+        if k not in n: sys.exit(f"names: own_name.blood does not say {k}")
+    release = os.environ.get("VB_KIND", "test") == "release"
+    if not release and os.environ.get("VB_OVER_INSTALLED") != "yes":
+        word = os.environ.get("VB_TRIAL") or "screens"
+        if word not in TRIALS: sys.exit(f"names: VB_TRIAL={word} is no trial set ({' or '.join(TRIALS)})")
+        ident = n["ID"] + "." + word; name = n["NAME"] + " " + word.capitalize()
+        # The phone's too: a trial on a phone is another app, with its own id, folder, key service and groups (and needs its own profile).
+        if "PHONE_ID" in n: n.update(PHONE_ID=ident, PHONE_GROUP=f"group.{ident}.shared", PHONE_SHARED=ident + ".shared", PHONE_KEYS=ident)
+        if not n["HOST"].endswith(".host"): sys.exit("names: HOST does not end in .host")
+        n.update(NAME=name, ID=ident, SHARED=ident + ".shared", SAFARI=ident + ".safari", ACCOUNTS="/Users/Shared/" + name, HOST=n["HOST"][:-5] + "." + word + ".host")
+        return n
+    n["PICTURED"] = ""
+    if not release: return n     # VB_OVER_INSTALLED=yes in a test build: the installed app's names, the lab's team, no store
+    if os.environ.get("REPLACES_RELEASED") == "yes":
+        name, ident, host = env("VULTI_APP_NAME", "the name people see"), env("VULTI_BUNDLE_ID", "the app's identifier"), env("VULTI_HOST_NAME", "the browsers' native messaging host")
+        for v in (name, ident, host):
+            if re.search(r'["\\$\n]', v): sys.exit(f"release: {v!r} cannot be a name")
+        n.update(NAME=name, ID=ident, SHARED=ident + ".shared", SAFARI=ident + ".safari", ACCOUNTS="/Users/Shared/" + name, HOST=host)
+        if "PHONE_ID" in n: n.update(PHONE_ID=ident, PHONE_GROUP=f"group.{ident}.shared", PHONE_SHARED=ident + ".shared", PHONE_KEYS=ident)
+    # A store gives an extension its id at the first upload (reports/production/release-steps.md, B): 32 letters a to p; "-" says: not in that store.
+    stores = []
+    for var, what in () if only not in (None, "STORE_IDS") else (("VULTI_CHROME_ID", "the extension's id in the Chrome Web Store, or -"), ("VULTI_EDGE_ID", "the extension's id in Edge Add-ons, or -")):
+        v = os.environ.get(var, "")
+        if v != "-":
+            v = env(var, what)
+            if not re.fullmatch(r"[a-p]{32}", v): sys.exit(f"release: {var}={v} is no extension id (32 letters a to p), nor -")
+            stores.append(v)
+    n["STORE_IDS"] = " ".join(stores)
+    if "TEAM" in n and only in (None, "TEAM"): n["TEAM"] = env("VULTI_TEAM", "the Apple team") if (platform or os.environ.get("VB_FOR") or os.uname().sysname) in ("ios", "macos", "Darwin") else ""
+    return n
+
+
+TRIALS = ("screens", "try")
+# The names of the app's two keys in Windows' own key store, which is one for all apps of an account: made of the id by windows/ui_shell/keys_win.blood
+# (Names.of). The released app's are others: WindowsKeys.kt, DEVICE_KEY_NAME and IDENTITY_KEY_NAME.
+RELEASED_WINDOWS = ("Vulti device key v1", "Vulti identity key v1")
+def windows_keys(n): return {"WINDOWS_DEVICE_KEY": n["ID"] + " device key v1", "WINDOWS_IDENTITY_KEY": n["ID"] + " identity key v1"}
+
+
+SIX = ("NAME", "ID", "SHARED", "SAFARI", "ACCOUNTS", "HOST")
+PHONE = ("PHONE_ID", "PHONE_GROUP", "PHONE_SHARED", "PHONE_KEYS")
+
+
+def installed():
+    """--installed: the tree's names against release/installed, the record of the installed app's. The lines that differ; none when they agree."""
+    rec = dict(l.split("=", 1) for l in (root / "release/installed").read_text().splitlines() if re.match(r"[A-Z_]+=", l))
+    real = dict(re.findall(LINE, TREE.read_text())); real.update(windows_keys(real))
+    was = rec.pop("INSTALLED_BUILD", ""); rec.pop("INSTALLED_VERSION", None)
+    now = dict(l.split("=", 1) for l in (root / "release/version").read_text().splitlines() if re.match(r"[A-Z]+=", l)).get("BUILD", "")
+    if not (was.isdigit() and now.isdigit() and int(now) > int(was)):
+        return [f"release/version's BUILD {now!r} is not above the installed app's {was!r} (release/installed): no device would take the package as an update"]
+    bad = [f"{k} is {real.get(k)!r} in own_name.blood and {v!r} in the installed app (release/installed)" for k, v in rec.items() if real.get(k) != v]
+    return bad + [f"release/installed has no {k}" for k in SIX + PHONE if k not in rec]
+
+
+def check(ws):
+    """--check WORKSPACE: the names in the workspace's own app/core/own_name.blood against its kind (the file `kind`). 1: a test workspace has a
+    real name, or a release one a trial name, or a line is missing or there twice. 2: it cannot be read. A test workspace with the installed app's
+    names passes only if it was made with VB_OVER_INSTALLED=yes (the file `over-installed`) AND the check is run with it: then it says so in capitals."""
+    try:
+        kind = (ws / "kind").read_text().strip(); over = (ws / "over-installed").read_text().strip() == "yes"; t = (ws / "app/core/own_name.blood").read_text()
+    except OSError as e:
+        print(f"names: {ws} cannot be read: {e}"); return 2
+    if kind not in ("test", "release"): print(f"names: {ws}/kind says {kind!r}"); return 2
+    real = dict(re.findall(LINE, TREE.read_text()))
+    saved = {k: os.environ.pop(k, None) for k in ("VB_KIND", "VB_OVER_INSTALLED", "VB_FOR", "REPLACES_RELEASED", "VB_TRIAL")}
+    # The trial set the workspace was made as (the file `trial`; one made before there were two has none and is "screens"), whatever is set now.
+    word = (ws / "trial").read_text().strip() if (ws / "trial").is_file() else "screens"
+    if word not in TRIALS: print(f"names: {ws}/trial says {word!r}"); return 2
+    every = {}          # with nothing else in the environment: the derived ones, of each trial set
+    for w in TRIALS:
+        os.environ["VB_TRIAL"] = w; every[w] = names()
+    del os.environ["VB_TRIAL"]
+    trial = every[word]
+    for k, v in saved.items():
+        if v is not None: os.environ[k] = v
+    keys = [k for k in SIX + PHONE if k in real]
+    got, bad = {}, installed()
+    for k in keys:
+        lines = re.findall(rf'(?m)^pub const {k}: str = "(.*)"$', t)
+        if len(lines) != 1: bad.append(f"{k} is there {len(lines)} times")
+        else: got[k] = lines[0]
+        if real[k] == trial[k]: bad.append(f"the trial {k} is the real one: the rule derives nothing for it")
+    win = ws / "app/core/keys_win.blood"
+    if win.exists() and "ID" in got:
+        w = win.read_text(); mine = windows_keys(got)
+        for k, v in mine.items():
+            if v in RELEASED_WINDOWS: bad.append(f"{k} = {v} is the released app's")
+        sets = [v for n in [real, *every.values()] for v in windows_keys(n).values()]
+        if len(set(sets)) != len(sets): bad.append("two of the name sets (release, trials) share a key in Windows' store")
+        if w.count('Names { device: "$id device key v1", identity: "$id identity key v1"') != 1 or "{ Names.of(app.own_name.ID, folder) }" not in w: bad.append("keys_win.blood does not make its keys' names of the app's id")
+    over_it = kind == "test" and over and saved["VB_OVER_INSTALLED"] == "yes"
+    for k, v in got.items():
+        if kind == "test" and not over_it:
+            if v == real[k]: bad.append(f"a test build has the real {k} = {v}" + (" (made with VB_OVER_INSTALLED=yes; the check was not)" if over else ""))
+            elif v != trial[k]: bad.append(f"a test build's {k} = {v} is not the derived {trial[k]}")
+        elif any(v == e[k] for e in every.values()): bad.append(f"a build over the installed app has the trial {k} = {v}" if over_it else f"a release build has the trial {k} = {v}")
+        elif over_it and v != real[k]: bad.append(f"a build over the installed app has {k} = {v}, not its {real[k]}")
+    for b in bad: print(f"names: {ws}: {b}")
+    if over_it and not bad: print(f"names: {ws}: A TEST BUILD UNDER THE INSTALLED APP'S NAMES (VB_OVER_INSTALLED=yes): IT GOES OVER THAT APP'S VAULT AND KEYS")
+    return 1 if bad else 0
+
+
+def main(a):
+    if a[:1] == ["--say"] and len(a) == 2:
+        n = names("macos" if a[1] == "TEAM" else None, a[1]); n.update(windows_keys(n))
+        if a[1] not in n: sys.exit(f"names: own_name.blood does not say {a[1]}")
+        print(n[a[1]]); return
+    if a[:1] == ["--check"] and len(a) == 2: sys.exit(check(Path(a[1])))
+    if a == ["--installed"]:
+        bad = installed()
+        for b in bad: print(f"names: {b}")
+        sys.exit(1 if bad else 0)
+    if a == ["--all"]:
+        n = names(); n.update(windows_keys(n))
+        for k, v in n.items(): print(f"{k}={v}")
+        return
+    if len(a) != 1: sys.exit(__doc__)
+    app = Path(a[0])
+    ver = dict(l.split("=", 1) for l in (root / "release/version").read_text().splitlines() if re.match(r"[A-Z]+=", l))
+    reviewed = os.environ.get("VB_KIND") == "release" and os.environ.get("VULTI_REVIEWED") == "yes"
+    (app / "core/build_version.blood").write_text(
+        "// Made by release/names.py from release/version: the one place for both.\nnamespace app.build_kind\n\n"
+        f'pub const VERSION: str = "{ver["VERSION"]}"\npub const BUILD: str = "{ver["BUILD"]}"\n'
+        "/// What stands behind the version where an app says it: nothing once the owner has said VULTI_REVIEWED=yes for a release build.\n"
+        f'pub const SAID: str = "{"" if reviewed else ", an experiment"}"\n')
+    n = names()
+    p = app / "core/own_name.blood"; t = p.read_text()
+    there = dict(re.findall(LINE, t))
+    for k in there:
+        if k not in n: sys.exit(f"names: the workspace's own_name.blood has {k}, which the tree's has not")
+        t, c = re.subn(rf'(?m)^pub const {k}: str = ".*"$', lambda m: f'pub const {k}: str = "{n[k]}"', t)
+        if c != 1: sys.exit(f"names: own_name.blood has {c} lines for {k}")
+    p.write_text(t)
+
+
+if __name__ == "__main__": main(sys.argv[1:])

@@ -1,0 +1,40 @@
+harness-pqid on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-pqid/build-blood.sh        # its sync-mldsa.sh --check passed
+  (cd harness-pqid && cargo test --release --locked -- --nocapture)   # reference: vultisig/vulti at 3f6bfc16 (https, as the manifest names it)
+  (cd blood/pqid && blood test && blood test --release)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  7d24bcef5cce5e99 205704 target/m-pqid/blood/libvq_pqid.dylib
+  6302d3cfe08e957c 977668 target/m-pqid/blood/static/libvq_pqid.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/differential.rs: test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/vectors.rs: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (7 more binaries with 0 tests: ok)
+counts printed:
+  sign_in (any context): cases=5000 comparisons=50000 mismatches=0
+  sign (vulti/id/v3): cases=20000 comparisons=220000 mismatches=0
+  changed inputs: cases=50000 comparisons=100000 mismatches=0
+  public keys: cases=20000 comparisons=148750 mismatches=0
+  wrong lengths: cases=3861 comparisons=9548 mismatches=0
+  sign_in (vulti/retire/v3): cases=20000 comparisons=220000 mismatches=0
+
+Blood tests (blood/pqid):
+  blood test:           ok listed=0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sum: 148,750 (public keys) + 220,000 (sign, vulti/id/v3) + 220,000 (sign_in, vulti/retire/v3) + 50,000 (any context)
+  + 100,000 (changed inputs) + 9,548 (wrong lengths) = 748,298 comparisons, 0 mismatches. Known answers 1 of 1.
+0.0.22 (reports/crypto/pqid.md): 748,298 comparisons with seed 0, 0 mismatches; 8 harness tests; known answers
+  pass; Blood tests 9 of 9. Here: same in every figure (7 + 1 = 8 tests).
+  Not run here: the report's second seed (VQ_SEED=20261225) and the clang build.
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/pqid/ (not in the repository)

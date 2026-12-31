@@ -1,0 +1,46 @@
+// A backup that opens with the picture key alone (decision 81, reports/design/backup-carries-a-share.md): the
+// two shares of a one-device vault that are not the device's, each sealed under the picture's key as the
+// released core seals share 5 (`emergency.HiddenKey.seal`), in the backup's public part:
+//
+//   {"p3":..,"wrapped_m":"..","keys":["<share 4, hex>","<share 5, hex>"]}
+//
+// The backup stays version 2. Released versions pass over the member (run, 26.6 to 26.9). The header's seal
+// covers it, so one that was changed is found once the vault is open. Nothing here is secret.
+namespace mac.picture_backup
+
+const BOX: u64 = emergency.SEALED_LEN
+/// `emergency`'s, private there: a share with its part of the signing root.
+const FORMAT: u8 = 4
+
+/// Two whole boxes, one after the other.
+pub fn are_boxes(b: [u8]) -> bool { b.len() == 2 * BOX && b[0] == FORMAT && b[BOX] == FORMAT }
+
+/// The public part `json`, an object with members, with the boxes as its last.
+pub fn with_boxes(json: std.bytes.Bytes, boxes: [u8]) -> std.bytes.Bytes requires boxes.len == 2 * BOX {
+    if json.len() == 0 { return std.bytes.Bytes.new() }
+    let out = std.bytes.Bytes.with_capacity(json.len() + 4 * BOX + 16)
+    out.push_bytes(json.view_of()[..json.len() - 1])
+    out.push_str(",\"keys\":[\"")
+    out.push_str(std.enc.hex_str(boxes[..BOX]))
+    out.push_str("\",\"")
+    out.push_str(std.enc.hex_str(boxes[BOX..2 * BOX]))
+    out.push_str("\"]}")
+    out
+}
+
+/// The boxes in a backup's head. None: it has none, or what is there is not two of them.
+pub fn boxes_of(head: [u8]) -> Option<Vec<u8>> {
+    let end = try { actlog.backup.parts(head)? } catch { _ => return .None }
+    let doc = key_shares.sjson.Doc.parse(head[actlog.backup.PREAMBLE_LEN + 4..end], key_shares.sjson.Limits {})?
+    let k = doc.root().get("keys")?
+    if !k.is_array() || k.len() != 2 { return .None }
+    let out: Vec<u8> = Vec.with_capacity(2 * BOX)
+    let it = k.elems()
+    while it.next(k) is .Some(x) {
+        let t = x.own()?
+        let b = try { std.enc.hex_decode_vec(t)? } catch { std.Malformed { .. } => return .None }
+        if b.len() != BOX { return .None }
+        out.push_bytes(b)
+    }
+    if are_boxes(out) { .Some(out) } else { .None }
+}

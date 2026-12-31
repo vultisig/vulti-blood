@@ -4,7 +4,7 @@ test "Win32 uses its own caption outside the main window's controls" {
     for os in [app.os.Os.Windows, .Linux, .Mac] {
         let kind = main_window_kind(os)
         let .Standard { initial_size, .. } = kind else { assert false; return }
-        assert initial_size == ui.app.Size.new(640.0, 760.0)
+        assert initial_size == ui.Size.new(640.0, 760.0)
         for hidden in [false, true] {
             let mode = kind.surface_mode(hidden)
             assert mode.min_size_pt() == (460.0, 600.0)

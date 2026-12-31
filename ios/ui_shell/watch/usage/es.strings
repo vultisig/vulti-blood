@@ -1,0 +1,2 @@
+NSBluetoothAlwaysUsageDescription = "Vulti comprueba que tu reloj está cerca cuando te ayuda a desbloquear.";
+NSNearbyInteractionUsageDescription = "Vulti mide lo cerca que está tu reloj, para que te ayude a desbloquear solo cuando lo llevas contigo.";

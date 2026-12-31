@@ -8,6 +8,7 @@ EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any 
 | `main.m` | the scene, the cover in the app switcher, what wakes the app |
 | `workspace.sh`, `package.blood` | `blood/ui_app`'s workspace, made one iOS library. The toolkit is branch `vulti/ui-ios` of `vultisig/blood` at `PIN` |
 | `build.sh` | the app without an Xcode project: the simulator's, or an unsigned one for a phone |
+| `watch_out.blood`, `WatchSeam.m`, `watch/` | the phone's side of its Apple Watch over `blood/watch_phone`: the link, the two radios, the watch app in the iPhone app; its host and screens are `blood/ui_app`'s (`core/watch_host.blood`, `screens/d_watch.blood`). `reports/ios/watch-phone.md` |
 | `run.sh`, `drive.m`, `scripts/` | works it in a simulator by a script, with pictures |
 | `phone_walk.blood`, `entry_tests.blood` | the same scripts on any computer, without a screen |
 | `check/idle.sh` | counts how often the job threads wake with nothing to do |
@@ -17,10 +18,10 @@ EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any 
 export BLOOD_SRC=<vultisig/blood with vulti/ui-ios> BLOOD_STD_STORE=<its std>
 ios/ui_shell/workspace.sh $W && cd $W
 blood test app
-blood build app.phone_walk.main --release -o walk && ./walk $PWD/folder $S/first.txt $S/again.txt      # S=ios/ui_shell/scripts, whole paths
+cd - && ios/ui_shell/check/walk.sh $W /tmp/new-folder ios/ui_shell/scripts/first.txt ios/ui_shell/scripts/again.txt      # Linux
 ```
 
-`first.txt`: a fresh install, a vault with a picture key and a code, a login saved, the background, which locks it. `again.txt`: started again, opened with the picture key, the login read.
+`first.txt`: a fresh install, a vault with its picture key alone (two copies saved, one read back, the first backup), a login saved, the background, which locks it. `again.txt`: started again, opened with the picture, the login read.
 
 ### Testing the iOS toolkit checkout
 

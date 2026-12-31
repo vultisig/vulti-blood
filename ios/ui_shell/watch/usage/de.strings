@@ -1,0 +1,2 @@
+NSBluetoothAlwaysUsageDescription = "Vulti prüft, ob deine Uhr in der Nähe ist, wenn sie dir beim Entsperren hilft.";
+NSNearbyInteractionUsageDescription = "Vulti misst, wie nah deine Uhr ist, damit sie dir nur beim Entsperren hilft, wenn sie bei dir ist.";

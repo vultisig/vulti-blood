@@ -49,7 +49,7 @@ fn read_kept(b: [u8]) -> Option<Vec<(u8, u64)>> {
 
 /// "I still have it", until `until`.
 pub fn keep(id: u8, until: u64) needs { app.device.Disk } fails { app.call.Fault } {
-    let all = kept()
+    let all = if app.stored.sure_read(KEPT)? is .Some(b) { read_kept(b) ?? [] } else { [] }
     all.retain { k => k.0 != id }
     all.push((id, until))
     std.slice.sort_by(mut all, |a, b| a.0.cmp(b.0))
@@ -137,11 +137,11 @@ fn same_slot(a: u64, b: u64) -> bool fails { app.call.Fault } {
 }
 
 /// The slot `name` would have here, free for `s` to go to. The caller ends it.
-/// In the decoy vault nothing is written, so nothing is in the way.
+/// In the decoy vault nothing is written, so nothing is in the way. One that cannot be read is not free: refused.
 pub fn free_slot(s: app.stored.Stored, name: str) -> u64 needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
     let slot = app.stored.slot_for(name)?
     errdefer app.call.end(slot)
-    if !s.decoy && !same_slot(slot, s.slot)? && app.device.Disk.read(app.stored.file_of(slot)?).is_some() { fail app.call.Fault { tag: app.call.OTHER, why: IN_USE } }
+    if !s.decoy && !same_slot(slot, s.slot)? && app.stored.slot_file(slot)?.is_some() { fail app.call.Fault { tag: app.call.OTHER, why: IN_USE } }
     slot
 }
 

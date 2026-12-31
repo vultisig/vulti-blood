@@ -1,0 +1,21 @@
+# The names by which the INSTALLED Blood app, 26.45 (4420) on the owner's Mac, iPhone and Pixel, finds its vault and keys: its folder (NAME), its
+# identifier and key service (ID, PHONE_ID, PHONE_KEYS), its key group (SHARED, PHONE_SHARED) and its app group (PHONE_GROUP). A record, not a setting:
+# release/names.py --installed holds blood/ui_app/core/own_name.blood against it, in the gate and at every --check, so that a change of a name there
+# is red until this file is changed with it, on the owner's word (a build under another name does not find the installed app's vault: it makes a new key).
+# Taken from own_name.blood as the Mac agent's 4bccc3d4 and decision 82 left it; the three build numbers on the devices are the Mac agents' to read.
+# Its version and build number: release/version's BUILD must be above this one, or no device takes the new package as an update.
+INSTALLED_VERSION=26.45
+INSTALLED_BUILD=4420
+NAME=Vulti Blood
+ID=org.vulti.blood
+SHARED=org.vulti.blood.shared
+SAFARI=org.vulti.blood.safari
+ACCOUNTS=/Users/Shared/Vulti Blood
+HOST=com.vulti.blood.host
+PHONE_ID=org.vulti.blood
+PHONE_GROUP=group.org.vulti.blood.shared
+PHONE_SHARED=org.vulti.blood.shared
+PHONE_KEYS=org.vulti.blood
+# The two keys in Windows' own store. No Windows build is installed at anybody's yet: these are what the first one will have.
+WINDOWS_DEVICE_KEY=org.vulti.blood device key v1
+WINDOWS_IDENTITY_KEY=org.vulti.blood identity key v1
