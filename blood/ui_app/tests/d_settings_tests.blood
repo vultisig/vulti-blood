@@ -277,6 +277,7 @@ test "the links of the steps: the address is copied and the browser started; wha
         for n in 0..ui_shell.open.BROWSERS.len() {
             let b = ui_shell.open.BROWSERS[n]
             let s = app.App.new(app.words.Words.english())
+            s.words.os = .Mac
             s.screen = .Unlocked
             s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
             s.sheet = .System { sheet: .Steps { browser: n } }
