@@ -1,0 +1,32 @@
+namespace app
+
+/// A field in the place of a form's, and what `picture_of` draws over it.
+fn field_and_offer(f: Front, mut v: ui.View<Msg>) {
+    let c = app.look.ink(false)
+    v.stack("phone", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.col("page", ui.Box {}) { mut v => typed_field(f.s, mut v, PASSWORD, "Password", "", "", 56.0, false, true, false, c) }
+        draw_paste(f, mut v, c)
+    }
+}
+
+test "Paste stands over a held field and leaves the field under the finger: it is looked for again at every event" {
+    let s = App.new(app.words.Words.english())
+    s.words.os = .Android
+    s.w = 360.0
+    let f = Front { s: move s, w: 360.0, h: 640.0 }
+    let scene = ui.Scene.open<Msg>(64, 360.0, 640.0)
+    let sh = ui.FakeShell {}
+    let _ = scene.step_with(f, mut sh, ui.OutlineText {}, field_and_offer)
+    let at = scene.rect_of(ui.key("phone").child("page").child("t$PASSWORD").child("in")) ?? { assert false; return }
+    let (x, y) = (at.x + 40.0, at.y + at.h / 2.0)
+    let .Some(before) = scene.pick(.Control, x, y) else { assert false; return }
+    f.paste = .Some(PasteOffer { field: before.target.owner.key, generation: before.target.owner.gen, typing: 1, unlocked: true, x, y })
+    for _ in 0..3 { scene.invalidate(); let _ = scene.step_with(f, mut sh, ui.OutlineText {}, field_and_offer) }
+    let .Some(r) = scene.rect_of(ui.key("phone").child("paste").child("use")) else { assert false; return }
+    assert r.w >= 48.0 && r.h >= 48.0
+    let .Some(after) = scene.pick(.Control, x, y) else { assert false; return }
+    assert after.target.owner.key == before.target.owner.key
+    assert after.target.owner.gen == before.target.owner.gen
+    let .Some(use) = scene.pick(.Control, r.x + r.w / 2.0, r.y + r.h / 2.0) else { assert false; return }
+    assert use.target.owner.key == ui.key("phone").child("paste").child("use").bits
+}
