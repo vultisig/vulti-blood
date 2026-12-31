@@ -357,6 +357,13 @@ Lock does not end a rebuild~app/core/quick.blood~s/if gone(unlocked) {/if false 
 Get's store: a Lock over it writes nothing~app/jobs.blood~/the order in which the files were made tells/,+1s/^                app.stored.agent_again().*$//~a Lock while Get's store
 Get's store: its times are left~app/jobs.blood~/the order in which the files were made tells/,+1s/ app.places.even()$//~a Lock while Get's store
 Get's store: a new one leaves the list of passkeys before it~app/jobs.blood~s/ else { app.stored.list_again() }$//~a Lock while Get's store
+sent while locked: the package keeps its own time~app/core/brought.blood~/^pub fn store(/,/^}/s/^    app.places.even()$//~what another device sends
+sent while locked: the last one that was used keeps its own time~app/core/brought.blood~/^fn gone(/,/^}/s/^    app.places.even()$//~what another device sends
+sent while locked: the roster keeps its own time~app/core/beside.blood~/^fn put(m/s/; app.places.even() }$/ }/~what another device sends
+sent while locked: the news keeps its own time~app/core/beside.blood~s/write(NEWS, b); app.places.even() }/write(NEWS, b) }/~what another device sends
+sent while locked: a record keeps its own time~app/core/beside.blood~/write(INBOX_LOG, b)$/,+1s/^        app.places.even()$//~what another device sends
+sent while locked: what is passed on keeps its own time~app/core/relay.blood~s/write(FILE, b); app.places.even() }/write(FILE, b) }/~what another device sends
+sent while locked: another device's activity keeps its own time~app/core/boxes.blood~s/^    app.places.even()$//~what another device sends
 pasted: a handler of the field is given the text and lets go of it~app/screens/fields.blood~s/v.on_input_masked(ui.InputMask.focus_change())/v.on_input_masked(ui.InputMask.all())/~a password that is pasted
 pasted: two texts are joined in a block that nobody wipes~app/core/typed.blood~s/let x = std.text.with_capacity(was.len() + text.len() + 1)/let x = "$was$text"; x = std.text.with_capacity(was.len() + text.len() + 1)/~a password that is pasted
 Get's store: a Lock between two turns writes nothing~app/state.blood~s/^    if s.quick_part.total != 0 \&\& !s.is_running("quick") {.*$//~a Lock between two turns
