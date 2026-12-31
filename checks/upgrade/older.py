@@ -47,8 +47,12 @@ for v, decoy in [(v, d) for v in versions for d in (False, True)]:
     check(lost == decoy, f"{v}: said exactly where both slots lost it")
     if lost:
         check("Backup saved as" not in t, f"{v}: no backup is saved that nobody can open")
+        # The first key's picture has its name in both places where the walk saves one: the new key's two copies would be one file, which the app refuses.
+        for p in (f / "store").glob("saved*/Picture.png"):
+            p.unlink()
         t = run(f, ["wait\tlocked\t8", "press\tUnlock", "wait\tkeyopen\t3", "drop\tnewpicture.png", "wait\temergencyopen\t30", f"type\tVault name\t{NAME}", "press\tOpen", "wait\tkeepbackup\t20", "press\tMake a new key"]
-                + new_keys(app, picture="mended.png", restored=True) + ["waitentries\t2\t8", "lock", "wait\tlocked\t5"], "mended")
+                # After a new key the page says so, and what of the old picture; then Done.
+                + [x for l in new_keys(app, picture="mended.png", restored=True) for x in (["wait\tfinished\t60", "expect\tNew key checked\t2", "press\tDone"] if l.startswith("wait\tseconddevice") else [l])] + ["waitentries\t2\t8", "lock", "wait\tlocked\t5"], "mended")
         check("FAIL" not in t, f"{v}: a new key is made, and a backup {[l[:160] for l in t.splitlines() if l.startswith('FAIL')][:2]}")
         saved = sorted((f / "store/saved").glob("*.vultibackup"), key=lambda p: p.stat().st_mtime)[-1:]
         (f / "newpicture.png").rename(f / "first.png")
