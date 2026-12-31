@@ -101,12 +101,13 @@ pub fn close(b: u64) needs { std.sys.Clock } {
 }
 
 /// SECRET: `key`, 32 bytes, whose copy the caller wipes. A slice, because an array given to a call leaves a copy on the caller's stack.
-pub fn start(b: u64, key: [u8]) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+pub fn start(b: u64, key: [u8], relay_only: bool = false) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     // What `new_key` gives when the system has no random bytes.
     if key.len() != 32 || std.crypto.ct_eq(key, [0u8; 32]) { return 0 }
     let .Some(got) = claim(b) else { return 0 }
     let (lease, a) = move got
     let (registry, hub, o) = (a.registry, a.hub, a.o.clone())
+    if relay_only { o.paths = 0 }
     let bells = a.bells.share()
     std.hot.box_restore(move lease, move a)
     let node = provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.start(LIMITS.streams) }

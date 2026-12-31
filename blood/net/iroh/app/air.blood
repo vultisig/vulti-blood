@@ -277,9 +277,10 @@ fn Way.is_due(w: Way, ours: Vec<std.sys.SocketAddr>, theirs: Vec<std.sys.SocketA
     for x in ways { if x.is_open && !is_made_up(x.address) { best = .Some(std.num.min<i64>(best ?? x.rtt.ns, x.rtt.ns)) } }
     if w.tried_at == 0 { return true }
     let is_new = ours.any({ a => !w.ours.contains(a) }) || theirs.any({ a => !w.theirs.contains(a) })
+    // Though there is one: whoever has moved has a path that is still open and leads nowhere. Many new ones, one after the other, are one reason.
+    if is_new && t > w.tried_at + WEIGH_NS { return true }
     let pause = if best is .Some(rtt) { if rtt <= GOOD_NS { return false }; UPGRADE_NS } else { PUNCH_NS }
-    // Many new ones, one after the other, are one reason.
-    (is_new && best is .None && t > w.tried_at + WEIGH_NS) || t >= w.tried_at + pause
+    t >= w.tried_at + pause
 }
 
 /// The path to take from now on, if there is reason to say so: a direct one before the relay's, of those the fastest, and no change for little.

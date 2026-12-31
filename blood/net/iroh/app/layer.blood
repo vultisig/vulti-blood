@@ -1,12 +1,12 @@
-/// iroh as the road's second way.
+/// iroh as the road's second way. `direct`: whether it may go directly, beside the relays (reports/net/iroh/path-nonce.md: not in a release before somebody has read that).
 namespace iroh_app
 
-pub layer Iroh: road.second.Second needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+pub layer Iroh(direct: bool): road.second.Second needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     fn there() -> bool { true }
-    fn open() -> u64 { open(Options { relays: RELAYS.to_vec() }) }
+    fn open() -> u64 { open(Options { relays: RELAYS.to_vec(), paths: if direct { PATHS } else { 0 } }) }
     fn close(b: u64) { close(b) }
     fn key() -> [u8; 32] { new_key() }
-    fn start(b: u64, key: [u8], _relay_only: bool) -> u64 { start(b, key) }
+    fn start(b: u64, key: [u8], relay_only: bool) -> u64 { start(b, key, relay_only) }
     fn address(b: u64, node: u64) -> str { address(b, node) }
     fn known(b: u64, node: u64, addresses: [str]) { known(b, node, addresses) }
     fn also_at(b: u64, node: u64, relays: [str]) { also_at(b, node, relays) }
