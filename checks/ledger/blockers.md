@@ -25,7 +25,7 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 
 | Proofs are of the present sources | ❔ | The verification session: 96 of 96 at main `9be290b0` with `vulti-wip/review-verification` `1e3bd96e` (95 by one full regeneration, 110 minutes, the decoy-guards one apart). Green only once `1e3bd96e` is on main. |
 | Pasted password leaves nothing | 🟢 wasm page, Linux; ❔ elsewhere | The secure session, `daa60c3b9`: page 6 of 15 before, 0 of 150 after a paste (published page of 31 December, 08:04 UTC); Linux freed blocks over 140 pastes 1 place before, 0 after; 600 of 600 after Lock clean; test red before, both broken copies caught. Not run: iPhone, Mac, Windows, arm64, a real phone. Android: emulator only, on an earlier build. |
-| The core compared with the real Rust on the pinned compiler (565f42c7b, Blood 0.0.27) | ❔ part, 23 of 45 harnesses | `reports/fork/move-0.0.27/core.md` section 2 (`65bf5923`). Library whole, x86-64: 7,121,768 cases, 0 wrong, main `0cd6dad7`; arm64 of that commit not finished. The other 22 harnesses running. |
+| The core compared with the real Rust on the pinned compiler (565f42c7b, Blood 0.0.27) | ❔ part, 42 of 45 harnesses | `reports/fork/move-0.0.27/core.md` section 2 (`65bf5923`). Library whole, x86-64: 7,121,768 cases, 0 wrong, main `0cd6dad7`; arm64 of that commit not finished. Per the session on 31 December, 42 of 45 on main (the page still says 23); the three picture ones pass on `vulti-wip/picture-speed` only, and picture_gallery fails on main until its mend lands. |
 
 
 

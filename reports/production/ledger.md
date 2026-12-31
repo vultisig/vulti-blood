@@ -1,6 +1,6 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main a38bebe7 (2026-12-31T14:34:49+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main 00878a15 (2026-12-31T16:02:28+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. ❔ nobody has shown it. A red from the reviews of 30 December was seen at `c513f7a1`; main has moved since and nobody has reviewed or rerun it.
 
@@ -10,7 +10,7 @@ Built by `checks/ledger/production.py` from main a38bebe7 (2026-12-31T14:34:49+0
 
 | Step | Cells | 🟢 | 🔴 | ❔ |
 |---|---|--:|--:|--:|
-| 1. Main green | gate | met at `658cd59e`; 902 commits outside reports and checks since | | |
+| 1. Main green | gate | met at `658cd59e`; 983 commits outside reports and checks since | | |
 | 2. Pins to Blood 0.0.27 (compiler suite, core re-proof) | C, V | 0 | 0 | 24 |
 | 3. Upgrade and mixed-fleet runs committed | U, I | 0 | 1 | 23 |
 | 4. Release check green per platform | E, T | 4 | 3 | 17 |
@@ -23,7 +23,7 @@ Built by `checks/ledger/production.py` from main a38bebe7 (2026-12-31T14:34:49+0
 
 1. A secret left in memory on 0.0.27 (the secure session) blocks the pin until `vulti-wip/review-secure` `1d34da54c` is on main.
 2. The quick rebuild leaves residue on 0.0.27; its mend `129b83872` is not verified on the pin.
-3. The core re-proof on 0.0.27 is part: 23 of 45 harnesses, arm64 of the newest commit unfinished.
+3. The core re-proof on 0.0.27 is part: 42 of 45 harnesses, arm64 of the newest commit unfinished.
 
 Reported 30 December and not on any page read here: the upgrade session ran the slow gate part green on main `1a70d7dc`.
 
@@ -72,7 +72,7 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 
 | Proofs are of the present sources | ❔ | The verification session: 96 of 96 at main `9be290b0` with `vulti-wip/review-verification` `1e3bd96e` (95 by one full regeneration, 110 minutes, the decoy-guards one apart). Green only once `1e3bd96e` is on main. |
 | Pasted password leaves nothing | 🟢 wasm page, Linux; ❔ elsewhere | The secure session, `daa60c3b9`: page 6 of 15 before, 0 of 150 after a paste (published page of 31 December, 08:04 UTC); Linux freed blocks over 140 pastes 1 place before, 0 after; 600 of 600 after Lock clean; test red before, both broken copies caught. Not run: iPhone, Mac, Windows, arm64, a real phone. Android: emulator only, on an earlier build. |
-| The core compared with the real Rust on the pinned compiler (565f42c7b, Blood 0.0.27) | ❔ part, 23 of 45 harnesses | `reports/fork/move-0.0.27/core.md` section 2 (`65bf5923`). Library whole, x86-64: 7,121,768 cases, 0 wrong, main `0cd6dad7`; arm64 of that commit not finished. The other 22 harnesses running. |
+| The core compared with the real Rust on the pinned compiler (565f42c7b, Blood 0.0.27) | ❔ part, 42 of 45 harnesses | `reports/fork/move-0.0.27/core.md` section 2 (`65bf5923`). Library whole, x86-64: 7,121,768 cases, 0 wrong, main `0cd6dad7`; arm64 of that commit not finished. Per the session on 31 December, 42 of 45 on main (the page still says 23); the three picture ones pass on `vulti-wip/picture-speed` only, and picture_gallery fails on main until its mend lands. |
 
 
 
@@ -143,7 +143,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### C: Core = Rust, building compiler
 
-- ❔ Mac, iPhone, Apple Watch, Android, Windows, Linux, Wasm app: part: 23 of 45 harnesses on 0.0.27 (565f42c7b); library against the Rust 7,121,768 cases 0 wrong on x86-64 at 0cd6dad7; arm64 of that commit not finished (`reports/fork/move-0.0.27/core.md` 65bf5923)
+- ❔ Mac, iPhone, Apple Watch, Android, Windows, Linux, Wasm app: part: 42 of 45 harnesses on main (session, 31 Dec; page not yet updated); 3 picture ones pass on a branch only; library against the Rust 7,121,768 cases 0 wrong on x86-64 at 0cd6dad7; arm64 of that commit not finished (`reports/fork/move-0.0.27/core.md` 65bf5923)
 - ❔ Apple Watch: 502,857 cases 0 wrong on 0.0.22; 0.0.27 owed (`reports/production/watch-apple.md` 92012a79)
 - ❔ Wear: arm64: 503,836 cases 0 wrong; armeabi-v7a not built (`reports/production/watch-wear.md` b4992378)
 - ❔ Safari ext., Chrome ext., Edge ext., Firefox ext., Extensions in Blood (Chrome, Safari): nobody has shown it
@@ -217,7 +217,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### V: Re-proved on Blood 0.0.27
 
-- ❔ Mac, iPhone, Apple Watch, Android, Windows, Linux, Wasm app: part: 23 of 45 harnesses on 0.0.27 (565f42c7b); library against the Rust 7,121,768 cases 0 wrong on x86-64 at 0cd6dad7; arm64 of that commit not finished (`reports/fork/move-0.0.27/core.md` 65bf5923)
+- ❔ Mac, iPhone, Apple Watch, Android, Windows, Linux, Wasm app: part: 42 of 45 harnesses on main (session, 31 Dec; page not yet updated); 3 picture ones pass on a branch only; library against the Rust 7,121,768 cases 0 wrong on x86-64 at 0cd6dad7; arm64 of that commit not finished (`reports/fork/move-0.0.27/core.md` 65bf5923)
 - ❔ Apple Watch: 0.0.27 owed (`reports/production/watch-apple.md` 92012a79)
 - ❔ Wear: core, engine tests, memory, constant time, the C layer's wipes, emulator upgrade all redone on 0.0.27, arm64 only; armeabi-v7a not built (`reports/production/watch-wear.md` b4992378)
 - ❔ Safari ext., Chrome ext., Edge ext., Firefox ext., Extensions in Blood (Chrome, Safari): nobody has shown it
