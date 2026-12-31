@@ -25,7 +25,7 @@ priv fn dialled(mut c: Conn, l: Limits, s: Segment, now: u64, mut to: Vec<Vec<u8
         return
     }
     c.ack_now = true
-    open(mut c, s, now)
+    open(mut c, l, s, now)
 }
 
 /// What the peer's SYN says. Data in it is left for the peer to send again.
@@ -35,15 +35,22 @@ priv fn offered(mut c: Conn, l: Limits, s: Segment) {
     // As the SYN has it, unscaled.
     c.edge = plus(c.rnxt, std.num.min(std.num.min(l.receive, NARROW), 65535))
     c.edge_at = c.rnxt
+    c.said = c.rnxt
     c.mss = std.num.clamp((s.mss ?? NO_MSS.to_u16()).to_u64(), LEAST_MSS, MSS)
     c.scales = s.scale.is_some()
     c.shift = s.scale ?? 0
     c.own_shift = if c.scales { l.scale } else { 0 }
     c.sacks = s.sack
+    c.stamps = l.stamps && s.stamped
+    if c.stamps {
+        c.recent = s.stamp
+        // The clocks' place in each segment (RFC 6691).
+        c.mss = c.mss - 12
+    }
 }
 
 /// Our SYN is acknowledged.
-priv fn open(mut c: Conn, s: Segment, now: u64) {
+priv fn open(mut c: Conn, l: Limits, s: Segment, now: u64) {
     c.phase = .Synced
     c.stood = true
     c.una = c.max
@@ -52,7 +59,7 @@ priv fn open(mut c: Conn, s: Segment, now: u64) {
     c.timed = .None
     // Also after a SYN that was sent again, as gVisor; RFC 5681 section 3.1 would have one segment then. Here a SYN is mostly sent
     // again because the tunnel under it took longer than a second to come up, not because the network lost it.
-    c.cwnd = FIRST_WINDOW * c.mss
+    c.cwnd = first_of(c, l) * c.mss
     // What sends begins now, not with the SYN (gVisor's newSender).
     c.cubic = cubic(now)
     c.start = start(c.una, now)
@@ -124,13 +131,15 @@ priv fn input(mut c: Conn, l: Limits, seg: Segment, packet: [u8], now: u64, mut 
         return
     }
     if s.flags & ACK == 0 { return }
+    // RFC 7323 section 4.3: of a segment that holds the next byte this side has asked for, or one before it.
+    if c.stamps && s.stamped && !before(s.stamp, c.recent) && !before(c.said, s.seq) { c.recent = s.stamp }
     if c.phase is .Answering {
         // `max` is where it was as long as our SYN has not gone out.
         if s.ack != c.max || c.max == c.una {
             to.push(refusal(l, s))
             return
         }
-        open(mut c, s, now)
+        open(mut c, l, s, now)
     }
     if !acknowledged(mut c, l, s, len, now, mut to) { return }
     c.heard = now

@@ -49,5 +49,5 @@ fn with_windows(bell: Option<ui_shell.bell.Bell>, folder: str, d: std.sync.Share
 
 /// The session locks, another account comes, the computer sleeps: c/system.c. Windows waits with the last until this is asked again and finds nothing more.
 layer Session: app.notices.Notices needs { app.host.Win32 } {
-    fn next() -> Option<ui_shell.lock_on.Event> { match app.host.Win32.lock_next() { 1 => .Some(.Sleep), 2 => .Some(.OtherAccount), 3 => .Some(.ScreenLocked), _ => .None } }
+    fn next() -> Option<ui_shell.lock_on.Event> { match app.host.Win32.lock_next() { 1 => .Some(.Sleep), 2 => .Some(.OtherAccount), 3 => .Some(.ScreenLocked), 4 => .Some(.Woke), _ => .None } }
 }

@@ -183,6 +183,8 @@ pub struct Auto {
     /// What it holds of the log while it is locked, as last read; read again when that changed.
     held: Option<Vec<u8>> = .None
     held_open: bool = false
+    /// Somebody looks at the window again: said to the road once.
+    front: bool = false
     /// Another number after each lock and unlock.
     round: u64 = 0
     /// The addresses beside the main vault, as this open decoy (`book_of`) found them.
@@ -397,6 +399,7 @@ pub fn connected(s: app.App) -> Vec<(str, str)> needs { app.link.Link } {
 }
 
 pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, app.Worker, key_shares.Vc } {
+    if std.mem.replace(mut s.sharing.auto.front, false) { app.link.Link.front() }
     let had = s.sharing.auto.synced_at
     let now_open = opened(s)
     // A save given up at Lock can still be waiting to open the roster. Do not open it again on
@@ -784,7 +787,8 @@ fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
 /// The guest's own hello, now or when it has waited long enough for the other device to come by itself.
 fn yielded(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if stands(s, r.peer) { over(mut r); return }
-    if s.now < r.until { return }
+    // Somebody who asks meanwhile does not wait for the other device to come by itself.
+    if s.now < r.until && !waited_for(s) { return }
     // The silent one that this comes in place of.
     for x in mut s.sharing.auto.runs { if x.peer == r.peer && x.step == .Kept { bye(mut x) } }
     let _ = s.end_silent(r.peer, owed_since(s))

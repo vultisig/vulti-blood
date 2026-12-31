@@ -31,6 +31,10 @@ pub struct Segment {
     /// Of any other: `count` ranges the peer has, begin and end by turns.
     blocks: [u32; 8],
     count: u64,
+    /// The peer's clock, and of ours what it heard last (RFC 7323 section 3).
+    stamped: bool,
+    stamp: u32,
+    echo: u32,
     from: u64,
     to: u64,
 }
@@ -108,7 +112,7 @@ pub fn parse(packet: [u8], me: [u8; 16]) -> Option<Segment> {
     let s = Segment {
         src, src_port: std.bytes.load_u16_be(t, 0), dst_port: std.bytes.load_u16_be(t, 2),
         seq: std.bytes.load_u32_be(t, 4), ack: std.bytes.load_u32_be(t, 8),
-        flags: t[13], window: std.bytes.load_u16_be(t, 14), mss: .None, scale: .None, sack: false, blocks: [0; 8], count: 0, from: IP + head, to: IP + len,
+        flags: t[13], window: std.bytes.load_u16_be(t, 14), mss: .None, scale: .None, sack: false, blocks: [0; 8], count: 0, stamped: false, stamp: 0, echo: 0, from: IP + head, to: IP + len,
     }
     if head > 20 { options(t[20..head], mut s) }
     .Some(s)
@@ -131,6 +135,11 @@ priv fn options(o: [u8], mut s: Segment) {
         // RFC 7323 section 2.3: more than 14 is taken as 14.
         if syn && o[i] == 3 && n == 3 { s.scale = .Some(std.num.min(o[i + 2], 14u8)) }
         if syn && o[i] == 4 && n == 2 { s.sack = true }
+        if o[i] == 8 && n == 10 {
+            s.stamped = true
+            s.stamp = std.bytes.load_u32_be(o, i + 2)
+            s.echo = std.bytes.load_u32_be(o, i + 6)
+        }
         if !syn && o[i] == 5 {
             // Ranges, four at most in 40 bytes.
             if n % 8 != 2 { return }

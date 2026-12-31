@@ -567,16 +567,22 @@ def sync_far():
 
 
 def sync_both():
-    """The local network has a second's start; a code on screen comes first; what says nothing goes."""
+    """Tailcat does not wait for the local network, and goes direct by itself; a code on screen comes first; what says nothing goes."""
     a, b = Road("lt"), Road("lt", "Phone")
     a.address(), b.address()
     a("auto 1 0 1 0")
     time.sleep(3)
+    began = time.monotonic()
     b(f"auto 0 1 1 0 2:{a.address_file}")
     x, y, how = pair(a, b)
-    ok("both ways there: the local network first", how == "host guest 0" and b(f"way {y} local 500") == "way local", how)
-    x2, y2, how = pair(a, b, 3000)
-    ok("  then tailcat, unless the caller leaves the device out", how == "host guest 2", how)
+    first = time.monotonic() - began
+    # Whichever it is: tailcat by loopback, as a rule. The caller leaves a device out that has a session, here at once.
+    ok("both ways there: neither waits for the other", how in ("host guest 0", "host guest 2") and first < 0.5, f"{how} after {first:.2f} s")
+    if how.endswith("2"):
+        b("auto 0 1 1 0")
+        ok("  tailcat's goes direct by itself", b(f"way {y} direct 8000") == "way direct")
+        x, y, how = pair(a, b, 3000)
+        ok("  the local network's comes too", how == "host guest 0" and b(f"way {y} local 500") == "way local", how)
     b("auto 0 0 2 0"), a("keep"), b("keep")
     # Nothing is sent: the guest waits 10 s for the offer, the host 15 for its answer.
     a("auto 1 0 2 0")

@@ -43,7 +43,7 @@ fn hear(move e: Ears) needs { std.sys.Fs, app.once_linux.Again, std.os.Libc, std
                     }
                  }
                 let .Some(what) = linux_shell.session.meaning(s, mine) else { continue }
-                let ev: ui_shell.lock_on.Event = match what { .Sleep => .Sleep, .OtherAccount => .OtherAccount, .ScreenLocked => .ScreenLocked }
+                let ev: ui_shell.lock_on.Event = match what { .Sleep => .Sleep, .OtherAccount => .OtherAccount, .ScreenLocked => .ScreenLocked, .Woke => .Woke }
                 std.sync.Shared.with_mutex<Heard, ()>(heard, |mut h: Heard| h.events.push(ev))
                 ui_shell.bell.ring(bell)
             }

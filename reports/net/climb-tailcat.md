@@ -12,8 +12,11 @@ Rig: two machines 91 ms apart there and back, the relay on a third, 12 and 86 ms
 | 5 | the ceiling of 64 MB, set for the phones' sake, made 16 MB 1.9 to 2.4 | connections whose device had vanished kept their part of it: in the simulator the twelfth transfer took 29.8 s | who is done or gone gives it back | 0.60 to 0.98 on one machine; 1.4 s |
 | 6 | by relay, 100 KB from ours: 1.09 to 1.23 | 16 KB in one TLS record: the relay reads none before it has all, and a connection that begins carries 14 KB in one time there and back | 4 KB, as Go's client writes | 0.96 to 0.99 (10 rounds); 100 KB from Go to ours, down: 1.17, open |
 | 7 | rig, a stream from Go to ours: 1.3 to 2.8 | two causes. A window that opened by megabytes at once was answered with 2 MB at line rate, which were lost (a trace). And Go's sender fills whatever window it is offered: 6.3 MB into our 8, 1,400 packets lost, and on from a threshold of 458 packets (its own counters, read while it ran); into its own receiver's 4 MB it does not | the window opens with what comes; 4 MB offered, and 8 only to one that is known to be ours | see below |
+| 8 | a message after a rest, over 12 KB: as slow as Go's, 2 trips for 20 KB and 3 for 60 | TCP begins with 10 packets, and again after each silence, in Go's as in ours; counted in the simulator, then on the rig | 64 KB at once; near a relay 28 packets, for it holds 32 for a device; where packets were lost no more than went well | direct, 91 ms apart, 60 KB: 275 ms to 94, both ways, when ours sends. By relay 303 to 267: there the system's own TCP to the relay begins small as well |
 
-What was tried and not kept, or was wrong: TCP timestamps (Go against itself without them: 1.13 and 1.09, 4 rounds, so not the cause); that a window which stands still while a piece is missing holds a lossy
+Open: a long stream from Go to ours. 11 rounds of 20 s: 0.99 before the clocks and 1.17 with them, that is alike; but Go's sender has more timeouts to ours than to its own (22 to 3, then 28 to 4), and its slowest runs are slower.
+
+What was tried and did not do what it was for: TCP timestamps (kept, as Go has them; Go's timeout falls to its floor of 200 ms all the same); that a window which stands still while a piece is missing holds a lossy
 stream back (mended, but the simulator shows no gain); and the first runs with loss, which lost whole bundles for one packet and said ours was up to 12 times slower.
 
 An acknowledgement that waits for no clock came before the first round: `relay-speed.md`.

@@ -40,6 +40,11 @@ pub struct Options {
     offers: u64 = 0,
     /// The most that all connections may be promised together, 0 for no such bound. Near it a new one gets `NARROW` each way, and none grows.
     together: u64 = 0,
+    /// Segments that go before anything is acknowledged, at the beginning and after each silence: 10 as RFC 6928 and Go have it, 1 to 64. A message that is longer waits for a
+    /// time there and back, or two.
+    begins: u64 = 10,
+    /// Offers the clocks of RFC 7323, as Go's does. 12 bytes a segment.
+    stamps: bool = false,
     /// Connections waiting for `accept` on one port, answered or not.
     backlog: u64 = 64,
     /// More than this and new ones are not answered.
@@ -107,7 +112,7 @@ pub fn Stack.new(address: [u8; 16], o: Options) -> Stack needs { std.sys.Random 
     let widest = if o.widest == 0 { 0u64 } else { size(o.widest) }
     while (65535u64 << scale.to_u64()) < std.num.max(receive, widest) { scale = scale + 1 }
     Stack {
-        l: Limits { me: address, receive, widest, offers: if o.offers == 0 { widest } else { std.num.min(size(o.offers), widest) }, scale, time_wait: o.time_wait_ms, give_up: o.give_up_ms },
+        l: Limits { me: address, receive, widest, offers: if o.offers == 0 { widest } else { std.num.min(size(o.offers), widest) }, scale, stamps: o.stamps, begins: std.num.clamp(o.begins, 1, 64), time_wait: o.time_wait_ms, give_up: o.give_up_ms },
         send_buffer: size(o.send_buffer), together: o.together, promised: 0, backlog: o.backlog, most: o.connections, key, dialled: 0,
         conns: [], nos: [], live: [], dues: [], free: [], pairs, listeners: [], ready: [],
     }
@@ -375,6 +380,9 @@ pub fn Stack.write(mut s: Stack, id: Id, data: [u8]) -> u64 {
     s.dues[i] = 0
     n
 }
+
+/// `Options.begins` for the connections with `peer` from now on: how much goes at once may hang on the way there.
+pub fn Stack.begins(mut s: Stack, peer: [u8; 16], n: u64) { for i in 0..s.conns.len() { if s.live[i] && s.conns[i].peer == peer { s.conns[i].begins = std.num.clamp(n, 1, 64) } } }
 
 /// The other side is known to be one of ours, whose sender widens what is under way only as it is used: it may be offered all there is.
 pub fn Stack.ours(mut s: Stack, id: Id) { if find(s, id) is .Some(i) { s.conns[i].ours = true } }

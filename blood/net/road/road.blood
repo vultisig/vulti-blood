@@ -235,6 +235,8 @@ linear struct State {
     ring_at: u64,
     /// What went wrong, for `Road.notes`.
     notes: Vec<str>,
+    /// `Road.front` was called, or the network is another.
+    front: bool = false,
     /// `Road.woke` was called.
     woke: bool,
     closing: bool,
@@ -322,6 +324,9 @@ fn State.note(mut s: State, move t: str) { if s.notes.len() < MOST_NOTES { s.not
 /// are asked whether they are there, and every device is dialled. The sessions stay; one whose socket is gone ends by itself.
 pub fn Road.woke(r: Road) { r.all.with_mutex({ mut s => { s.woke = true; s.rouse() } }) }
 
+/// Somebody looks at the app again: the devices that are not linked are dialled now, and not at the next minute. Not twice in five seconds.
+pub fn Road.front(r: Road) { r.all.with_mutex({ mut s => { s.front = true; s.rouse() } }) }
+
 /// The local network from now on, of a road that was opened without it: a Mac asks its person at its first use. It is not taken back.
 pub fn Road.near(r: Road) { r.all.with_mutex({ mut s => if !s.o.local { s.o.local = true; s.news = true; s.rouse() } }) }
 
@@ -334,6 +339,21 @@ fn anew(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     s.auto.early = now + ROUND
     // The relays are dialled again first.
     s.auto.next_round = now + HEAD_START
+    s.auto.far_from = s.auto.next_round
+    s.auto.opens = s.auto.next_round
+}
+
+const SOON_AGAIN: u64 = 5000
+/// The round begins again for the devices without a session: somebody looks, or this device has another network. The sessions and dials there are stay. What
+/// comes within five seconds of a round's beginning is no new one, for a network says several things as it comes; the seconds of `START` go on meanwhile.
+fn renew(mut s: State, now: u64) {
+    // One that is about to begin is this one.
+    if s.auto.next_round <= now + HEAD_START || s.auto.next_round > now + ROUND - SOON_AGAIN { return }
+    s.auto.rests = []
+    s.auto.starts = []
+    s.auto.early = now + ROUND
+    s.auto.opens = now
+    s.auto.next_round = now
 }
 
 /// What is to be done with a listening socket that gave no connection.
@@ -861,6 +881,7 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
             if s.closing { (true, false, false, (0u64, 0u64), 0u64, false, -1i32) } else {
                 woke = std.mem.replace(mut s.woke, false)
                 if woke { anew(mut s, now) }
+                if std.mem.replace(mut s.front, false) { renew(mut s, now) }
                 turn(mut s, now)
                 let told = !s.o.later
                 let want = s.want_server && told
@@ -872,6 +893,7 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
         if over { break }
         if news { Bell.ring(bell) }
         if changes >= 0 { if Bell.came(changes) {
+            all.with_mutex({ mut s => { s.front = true; s.rouse() } })
             net.network_changed()
             if node != 0 { road.second.Second.changed(b, node) }
         } }
@@ -1005,6 +1027,7 @@ fn rests(s: State, now: u64, mut fds: Vec<(i32, bool, bool)>) -> u64 needs { nea
     if s.auto.can_dial(shows) {
         t = std.num.min(t, s.auto.next_round)
         for d in s.auto.dials { t = std.num.min(t, s.auto.hurried(d)) }
+        if s.auto.dials.any({ d => d.later }) { t = std.num.min(t, s.auto.far_from) }
         for m in s.auto.more { for g in m.goes { if !g.busy { t = std.num.min(t, g.due) } } }
         for h in s.auto.seen { if h.busy { if h.next < h.at.len() { t = std.num.min(t, h.next_at) } else { busy = true } } else { t = std.num.min(t, h.due) } }
     }

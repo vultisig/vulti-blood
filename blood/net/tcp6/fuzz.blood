@@ -22,6 +22,7 @@ pub fn fuzz(seed: u64, worlds: u64) -> Fuzzed needs { std.sys.Random } fails { s
 
 priv fn world(mut r: std.rand.Rng, mut f: Fuzzed) needs { std.sys.Random } fails { std.os.Errno } {
     let o = Options {
+        stamps: r.below(2) == 0, begins: if r.below(2) == 0 { 10 } else { 1 + r.below(64) },
         receive_buffer: 4096u64 << r.below(5), send_buffer: 4096u64 << r.below(5), widest: if r.below(2) == 0 { 0 } else { 4096u64 << r.below(7) }, offers: if r.below(2) == 0 { 0 } else { 4096u64 << r.below(7) }, together: if r.below(2) == 0 { 0 } else { 1u64 << (16 + r.below(6)) }, backlog: 1 + r.below(4), connections: 1 + r.below(6),
     }
     let bound = o.connections + 2
