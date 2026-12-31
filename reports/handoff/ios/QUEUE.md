@@ -507,6 +507,10 @@ New in it: THE FIRST-RUN PAGE, never seen on a phone: a welcome, then the permis
 start only: look at it on a simulator with an empty container, light and dark, small and large text; not by deleting the owner's vault. And
 "direct" in place of "relay" within a second where the networks allow it.
 
+**61. 4431 IN PLACE OF 4430, IF THAT IS NOT INSTALLED YET (2026-12-31 11:52 UTC): main `5e35b2108364f8ba011dcba88f51e5b6179ebdd3`, fast gate 940 of
+940.** 59 and 60 hold word for word with this commit. New: the phone tells its IPv6 addresses, read by sysctl; the layouts were checked by reading
+alone. So first start it on a simulator, linked with a Mac's copy, then the phone. If 4430 is on the phone already, leave it for the owner's tests.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
