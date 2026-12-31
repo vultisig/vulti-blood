@@ -988,3 +988,14 @@ relay run, and the secure session's push?" The owner: "Allow all three".
   each Windows processor (decisions 25 and 68: test keys only, no load, no malformed traffic).
 - The secure session may push its write-up and check of the short-text mend in OUR toolkit. Nothing about the
   released app goes into it.
+
+## 86. The wasm page is public on GitHub Pages (2026-12-31)
+
+As the wasm session reports it: the owner, to that session: "Push gh-pages". The branch `gh-pages` of
+vultisig/vulti-blood holds `web-demo/page`: all devices at the first address, the full app at `app.html`.
+An experiment, for test vaults only. It follows decision 79; the private page stays.
+
+The rules since then are the coordinator's: published only from what is on main, and only if the paste check
+finds nothing (`web-demo/publish.sh` refuses otherwise). The line "An experiment, for test vaults only" stands on
+both addresses. To know: the page's stored vaults lie under an address that all project pages of the account
+share; a custom host of its own would end that.
