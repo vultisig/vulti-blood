@@ -26,7 +26,7 @@ idle) export MSYS2_ARG_CONV_EXCL='*'; L=$(cygpath -u "${LOCALAPPDATA:?}") n="Vul
     timeout 200 "$p/release-setup.exe" /S; echo "ms to the window, processor ms in 8 s, processor ms in 5 s at rest, private MB, private working set MB, woken in 5 s"
     # The first start of all shows a page whose drawings move for ten seconds, once; it is said, and not counted.
     echo "the very first: $("$p/begin.exe" own "$(cygpath -w "$L/Programs/$n/vulti.exe")" 2> /dev/null | tr -d '\r')"; echo "animations: $(reg query 'HKCU\Control Panel\Desktop' /v UserPreferencesMask | tr -d '\r' | grep REG_)"
-    for i in 1 2 3 4 5; do "$p/begin.exe" own "$(cygpath -w "$L/Programs/$n/vulti.exe")" 2> "$t/err" | tr -d '\r' | tee -a "$t/idle"; tr -d '\r' < "$t/err" | grep '^woken'; done
+    export REST_FROM=25000; for i in 1 2 3 4 5; do "$p/begin.exe" own "$(cygpath -w "$L/Programs/$n/vulti.exe")" 2> "$t/err" | tr -d '\r' | tee -a "$t/idle"; tr -d '\r' < "$t/err" | grep '^woken'; done
     "$L/Programs/$n/uninstall.exe" /S; powershell -NoProfile -c "Remove-NetFirewallRule -DisplayName vulti-idle-test"
     say "idle: woken $(cut -d' ' -f6 "$t/idle" | sort -n | paste -sd' '), processor ms at rest $(cut -d' ' -f3 "$t/idle" | sort -n | paste -sd' '), in the first 8 s $(cut -d' ' -f2 "$t/idle" | sort -n | paste -sd' ')"; [ "$(wc -l < "$t/idle")" = 5 ] ;;
 hand) export MSYS2_ARG_CONV_EXCL='*'; bad=0; L=$(cygpath -u "${LOCALAPPDATA:?}")
