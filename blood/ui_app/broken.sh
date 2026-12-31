@@ -106,6 +106,7 @@ the list behind Settings takes the sheet's width~app/state.blood~s/std.num.min(C
 hung disk: the vault is ended under a save that is out~app/jobs.blood~s/if s.old_waits() \&\& !s.saving() {/if s.old_waits() {/~a save that hangs at any of its files
 hung disk: a refusal after Lock is not told~app/saves.blood~s/^    if !s.open.there() \&\& fault.is_some() \&\& then.by_person() .*$//~a save that hangs at any of its files
 hung disk: a round that is given up keeps its times~app/saves.blood~s/^    if s.cut \&\& .*$//~a round that is given up
+hung disk: the times wait behind the call that is out~app/saves.blood~s/^\(    if s\.cut .*\) \&\& !Worker\.stuck() {/\1 {/~a round that is given up
 hung disk: what the app notes of a sync is told as the person's~app/groups/sharing.blood~s/s.change(\[e.twin()\], .Told { n: 0 })/s.change([e.twin()], .Nothing)/~a round that is given up
 full disk: what is lost at Lock is not told~app/jobs.blood~s/catch { _ => lost = unsaved }/catch { _ => () }/~a disk that refuses: the vault locks
 full disk: the app's own saves are told of~app/saves.blood~s/{ .Told { .. } | .First { .. } | .TakenIn { .. } => false, _ => true }/{ _ => true }/~a save that the disk refused, and room again
