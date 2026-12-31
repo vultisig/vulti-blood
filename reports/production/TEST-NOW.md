@@ -32,7 +32,7 @@ when its package is there.
 - Wear OS: the watch helps only while its app is open in front; with the released Vulti watch app there too, the one on the screen answers.
   The 32-bit file has been started nowhere.
 - Password health, "Let an agent change them": the copied text names the helper as `vulti-mcp`, which is not found. On Linux (.deb, .rpm) put
-  `/opt/vulti-blood/bin/vulti-mcp` in its place. By reading Windows has the bare name too. In 4430 and before; the mend is meant for 4433.
+  `/opt/vulti-blood/bin/vulti-mcp` in its place. By reading Windows has the bare name too. In 4430 and before; mended on main since 4433 (19a3da7d).
 - Android: the first start shows the welcome alone, the rows for the fingerprint and AutoFill come later; with Android's text size above
   normal the list and the entries do not grow; a cold start may be black for a moment; a crash leaves no report; no watch link.
 - Browser extension: on a sign-up or a checkout page the vault must be open. A device linked only with the one that asks keeps an ask
