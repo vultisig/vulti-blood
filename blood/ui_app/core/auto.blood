@@ -743,7 +743,8 @@ fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
 /// The guest's own hello, now or when it has waited long enough for the other device to come by itself.
 fn yielded(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if stands(s, r.peer) { over(mut r); return }
-    if s.now < r.until { return }
+    // Somebody who asks meanwhile does not wait for the other device to come by itself.
+    if s.now < r.until && !waited_for(s) { return }
     // The silent one that this comes in place of.
     for x in mut s.sharing.auto.runs { if x.peer == r.peer && x.step == .Kept { bye(mut x) } }
     let _ = s.end_silent(r.peer, owed_since(s))
@@ -1252,7 +1253,7 @@ fn owner_says(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
         }
         "blob" | "blob_none" => if r.files.came(m) is .Some(f) { let _ = app.member.write_blob(f.0, f.1) }
         "blob_want" => { for id in m.texts("ids") { if r.going.len() < 4096 { r.going.push((id.clone(), 0, 0)) } } }
-        "share_removed" => { app.member.leave(); app.joined.left(mut s); over(mut r) }
+        "share_removed" => { app.joined.ended(mut s); over(mut r) }
         _ => ()
     }
 }

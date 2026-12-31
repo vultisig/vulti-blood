@@ -17,6 +17,12 @@ fn give(mut w: app.walk.Walk, links: str) needs { app.device.Disk, app.device.Ke
     w.settle()
 }
 
+/// The sheet is opened, and given this export.
+fn again(mut w: app.walk.Walk, links: str) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
+    give(mut w, links)
+}
+
 fn link(issuer: str, account: str, secret: str) -> str { "otpauth://totp/$issuer:$account?secret=$secret&issuer=$issuer" }
 
 /// How many logins of the vault have this code.
@@ -43,8 +49,9 @@ test "import codes: from the menu; each goes to its login, or a new one; one tha
         assert w.s.items.codes.codes.len() == 3 && w.s.items.codes.skipped.len() == 1 && w.s.error.is_empty()
         assert t.contains("weak.example · cleo") && t.contains("New login") && t.contains("Not imported") && t.contains("A counter-based (HOTP) code")
         for x in [ONE, TWO, THREE] { assert !t.contains(x) }
-        // The first that fits is shown; the other is chosen.
-        assert has(t, "AXButton Add to, lamp.example · ada") && w.press("Add to, lamp.example · ada") == ""
+        // Two fit: a new login stands there until one is chosen, and either can be.
+        assert has(t, "AXButton Add to, New login") && w.press("Add to, New login") == ""
+        assert has(seen(mut w), "AXButton lamp.example · ada") && has(seen(mut w), "AXButton lamp.example · bob") && has(seen(mut w), "AXButton New login (disabled)")
         assert w.press("lamp.example · bob") == "" && has(seen(mut w), "AXButton Add to, lamp.example · bob")
         let n = w.s.open.contents.entries.len()
         assert w.press("Import") == ""
@@ -80,7 +87,10 @@ test "import codes: one nobody placed makes a new login; two put on one login by
         for e in w.s.open.contents.entries { if e.username == "ada" && e.host == "lamp.example" { ada = e.id.clone() } }
         assert w.s.items.codes.plan.len() == 3
         w.send(.Items { msg: .PlaceCode { at: 0, id: ada.clone() } })
-        w.send(.Items { msg: .PlaceCode { at: 1, id: ada } })
+        w.send(.Items { msg: .PlaceCode { at: 1, id: ada.clone() } })
+        assert w.s.chosen(0) == .Some(ada.clone()) && w.s.chosen(1).is_none()
+        // Were both there all the same, the save would still not put one over the other.
+        w.s.items.codes.choice.push((1, ada.clone()))
         // One that does not fit is not taken.
         w.send(.Items { msg: .PlaceCode { at: 2, id: app.items_tests.id_of(w.s, "weak.example") } })
         assert w.s.chosen(2).is_none()
@@ -88,6 +98,43 @@ test "import codes: one nobody placed makes a new login; two put on one login by
         w.settle()
         assert w.s.items.codes.done == .Some(3) && w.s.open.contents.entries.len() == n + 2
         assert std.text.join(with(w.s, ONE), ",") == "lamp.example/ada" && std.text.join(with(w.s, TWO), ",") == "lamp.example/" && std.text.join(with(w.s, THREE), ",") == "lamp.example/"
+        w.s.close()
+    }
+}
+
+test "import codes: what stands under a code is where it goes: untouched, picked at once, on a login that has a code, and beside one that goes there" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        let more: Vec<vault.entry.Entry> = [app.items_tests.login("rowan.example", "ro", "One-1!pass", T0 + 1)?, app.items_tests.login("elm.example", "ed", "Two-2!pass", T0 + 1)?]
+        w.s.open.save_all(more, T0 + 6)?
+        w.s.fill()
+        w.settle()
+        let n = w.s.open.contents.entries.len()
+        // One login of the site, under another name: untouched, the code makes a new login, as the sheet says.
+        again(mut w, link("rowan.example", "rita", ONE))
+        assert has(seen(mut w), "AXButton Add to, New login") && !seen(mut w).contains("rowan.example · ro")
+        assert w.press("Import") == ""
+        w.settle()
+        assert w.s.items.codes.done == .Some(1) && w.s.open.contents.entries.len() == n + 1 && std.text.join(with(w.s, ONE), ",") == "rowan.example/rita"
+        w.send(.Cancel)
+        // Picked at once: the login that stands there then gets it, and no other is made.
+        again(mut w, link("rowan.example", "rolf", TWO))
+        assert w.press("Add to, New login") == "" && w.press("rowan.example · ro") == "" && has(seen(mut w), "AXButton Add to, rowan.example · ro")
+        // The one that has a code by now is not to be had.
+        assert w.press("Add to, rowan.example · ro") == "" && !seen(mut w).contains("rowan.example · rita")
+        assert w.press("Import") == ""
+        w.settle()
+        assert w.s.items.codes.done == .Some(1) && w.s.open.contents.entries.len() == n + 1 && std.text.join(with(w.s, TWO), ",") == "rowan.example/ro"
+        w.send(.Cancel)
+        // The second code goes to elm's login by its name: the first is not offered it, nor can it be put there.
+        again(mut w, "${link("elm.example", "eva", ONE.replace("J", "K"))}\n${link("elm.example", "ed", THREE)}")
+        assert has(seen(mut w), "AXButton Add to, New login") && seen(mut w).contains("elm.example · ed") && w.press("Add to, New login") == "" && !has(seen(mut w), "AXButton elm.example · ed")
+        w.send(.Items { msg: .PlaceCode { at: 0, id: app.items_tests.id_of(w.s, "elm.example") } })
+        assert w.s.chosen(0).is_none() && w.press("Import") == ""
+        w.settle()
+        assert w.s.items.codes.done == .Some(2) && w.s.open.contents.entries.len() == n + 2 && std.text.join(with(w.s, THREE), ",") == "elm.example/ed"
         w.s.close()
     }
 }

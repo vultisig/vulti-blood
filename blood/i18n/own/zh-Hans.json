@@ -166,6 +166,7 @@
   "Websites": "网站",
   "Welcome to Vulti": "欢迎使用 Vulti",
   "What Vulti kept on this device is not here": "Vulti 保存在此设备上的内容不在这里",
+  "What you saved for them, not taken and gone from here: {0}": "你为对方保存、未被接收且已从此处消失的项目：{0}",
   "Without one of them this vault cannot be opened again.": "如果一份都没有，此保险库将无法再次打开。",
   "Without this picture nobody can open this vault, not even on this device.": "没有此图片，任何人都无法打开此保险库，即使在此设备上也不行。",
   "You sign in to {0} with Face ID, no password.": "你使用面容 ID 登录 {0}，无需密码。",

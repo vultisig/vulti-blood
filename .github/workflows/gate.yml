@@ -4,7 +4,7 @@
 # By night also: the core's tests with the slow vectors (in the slow job) and the 24 harnesses outside the root workspace (the others job).
 # The compiler is the pinned one, built on the runner from release/pins by the recipe and refused unless its SHA-256 is the pin's (checks/ci/tools.sh).
 # Kept between runs (actions/cache, written by main alone): the tools by their pins, and Blood's stores, which answer by the content of each source
-# (blood/ui_app/db.sh). The nightly run takes neither store, so what a store could hide shows within a day.
+# (blood/ui_app/db.sh), of the day's first run on main. The nightly run takes neither store, so what a store could hide shows within a day.
 # On main at every push; on a branch only by hand (Run workflow): each run holds one runner for 7 to 12 minutes, and main's own run should not wait behind
 # the branches'.
 name: gate
@@ -57,24 +57,29 @@ jobs:
             /opt/vt-gate/std
             /opt/vt-gate/std-of
           key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
-      - name: Blood's stores from the last run on main
+      # Kept once a day, by the first run on main of that day, which begins with none; the others only read it. Each run used to take the last one's and
+      # keep it with its own: 1.7 GB in the morning of 2026-12-31 and 8.1 in the afternoon, three minutes of carrying it about in every run, and it drove
+      # the tools out of the 10 GB that GitHub keeps for a repository, so that each job of each branch built the compiler, 7 to 9 minutes.
+      - id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Blood's stores of today's first run on main
+        id: stores
         if: github.event_name == 'push'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
             /opt/vt-gate/cache
             /opt/vt-gate/db
-          key: gate-stores-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}-${{ github.sha }}
-          restore-keys: gate-stores-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}-
+          key: gate-day-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}-${{ steps.day.outputs.day }}
       - name: The fast part
         run: . "$VT/env.sh" && checks/ci/fast.sh "$RUNNER_TEMP/ws"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
-        if: "!cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'"
+        if: "!cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.stores.outputs.cache-hit != 'true'"
         with:
           path: |
             /opt/vt-gate/cache
             /opt/vt-gate/db
-          key: gate-stores-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}-${{ github.sha }}
+          key: gate-day-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}-${{ steps.day.outputs.day }}
   # The slow gate, each part on a machine of its own and all at the same time (blood/ui_app/slow.sh names the parts; plain slow.sh runs them
   # one after another). By night and by hand. Each job's summary is its verdict line, which names the commit; checks/ci/green.sh <run> reads
   # them all and says whether every part was green on one and the same commit. A part that was skipped or cancelled is not green.
@@ -91,8 +96,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
       - run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
-      - if: (matrix.part != 'core' && matrix.part != 'vectors')
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
             /opt/vt-gate/compiler
@@ -101,16 +105,14 @@ jobs:
             /opt/vt-gate/std-of
           key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
       - name: Tools
-        if: (matrix.part != 'core' && matrix.part != 'vectors')
         run: checks/ci/tools.sh
       - if: (matrix.part == 'core' || matrix.part == 'vectors')
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
-            /opt/vt-gate/blood22
             /opt/vt-gate/rust
-          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh', 'BLOOD_VERSION.sha256') }}
-      - name: The core's tools (Blood 0.0.22 and Rust, each by its SHA-256)
+          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh') }}
+      - name: The core's tools (Rust, by its SHA-256)
         if: (matrix.part == 'core' || matrix.part == 'vectors')
         run: checks/ci/core-tools.sh
       - if: (matrix.part == 'core' || matrix.part == 'vectors')
@@ -150,11 +152,18 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
-            /opt/vt-gate/blood22
             /opt/vt-gate/rust
-          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh', 'BLOOD_VERSION.sha256') }}
-      - name: The core's tools (Blood 0.0.22 and Rust, each by its SHA-256)
-        run: checks/ci/core-tools.sh
+          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            /opt/vt-gate/compiler
+            /opt/vt-gate/src
+            /opt/vt-gate/std
+            /opt/vt-gate/std-of
+          key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
+      - name: The compiler of release/pins, and Rust
+        run: checks/ci/tools.sh && checks/ci/core-tools.sh
       # What cargo downloads, by the lock files: sources only, nothing built. Every build of the night is from nothing.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
@@ -164,7 +173,7 @@ jobs:
             ~/.cache/vulti-mirror.git
           key: gate-crates-${{ hashFiles('**/Cargo.lock') }}
       - name: The lot
-        run: . "$VT/core-env.sh" && CARGO_TARGET_DIR="$RUNNER_TEMP/others" scripts/check-others.sh $(checks/ci/shard.sh ${{ matrix.lot }})
+        run: . "$VT/env.sh" && . "$VT/core-env.sh" && CARGO_TARGET_DIR="$RUNNER_TEMP/others" scripts/check-others.sh $(checks/ci/shard.sh ${{ matrix.lot }})
   # The core library on a real arm64 Linux machine against the Rust's answers (checks/ci/arm64.sh; under qemu it took hours). Made on x86-64, where the
   # pinned compiler and the Rust run, handed over as this run's artifact for one day. Not one of green.sh's 14 parts.
   arm64-make:
@@ -186,9 +195,8 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
-            /opt/vt-gate/blood22
             /opt/vt-gate/rust
-          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh', 'BLOOD_VERSION.sha256') }}
+          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh') }}
       - name: Tools
         run: checks/ci/tools.sh && checks/ci/core-tools.sh
       - name: The library for arm64 by both back ends, and the cases with the Rust's answers
@@ -219,9 +227,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
-            /opt/vt-gate/blood22
             /opt/vt-gate/rust
-          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh', 'BLOOD_VERSION.sha256') }}
+          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh') }}
           lookup-only: true
       - if: steps.coretools.outputs.cache-hit != 'true'
         run: checks/ci/core-tools.sh
@@ -229,6 +236,5 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
-            /opt/vt-gate/blood22
             /opt/vt-gate/rust
-          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh', 'BLOOD_VERSION.sha256') }}
+          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh') }}

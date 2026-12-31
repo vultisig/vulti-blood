@@ -193,6 +193,8 @@ pub struct Open {
     noted: Vec<(str, u64)> = []
     /// Room for what the vault holds, by the last reading: too small a one is zeroed, wiped and asked for again four times as large.
     room: u64 = 65536
+    /// How long `open_on` goes on at a time, in nanoseconds.
+    opens_for: u64 = 250000000
 }
 
 /// What an open vault remembers of its last write, for the next one (`Open.lend`).
@@ -347,9 +349,25 @@ fn Open.write(mut o: Open, move decoy: Option<app.stored.Sealed>, now: u64) need
     for g in o.contents.gone_blobs { app.blobs.remove(g) }
 }
 
+/// Opens records of the log, for the first reading, which is quick then; most of an unlock with many logins. It comes back after a quarter of a second, so
+/// that a Lock or a Cancel need not wait for all of them. True: the reading is next. No number is shown.
+pub fn Open.open_on(o: Open) -> bool needs { std.tasks.Tasks } fails { app.call.Fault } {
+    let from = std.perf.now_ns()
+    loop {
+        if app.call.flag(|mut out| mac.reconcile.vb_mac_unlocked_vault_open_some(o.unlocked, o.stored.log, OPENS_AT_ONCE, mut out))? != 1 { return true }
+        if std.perf.now_ns() - from >= o.opens_for { return false }
+    }
+}
+const OPENS_AT_ONCE: u64 = 512
+
+/// Room for the answer for each record of the log.
+const ROOM_EACH: u64 = 768
+
 fn Open.read(mut o: Open, now: u64) needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
     let c = Contents {}
-    let b = app.call.checked(o.room, |mut out| mac.reconcile.vb_mac_unlocked_vault_reconcile(o.unlocked, o.stored.vault, o.stored.log, now, mut out))?
+    // The core asks for the most that the answer can take before it does anything, some 700 bytes for a login: too little is asked again from the start.
+    let room = std.num.max(o.room, 65536 + ROOM_EACH * log_size(o.stored.log)?)
+    let b = app.call.checked(room, |mut out| mac.reconcile.vb_mac_unlocked_vault_reconcile(o.unlocked, o.stored.vault, o.stored.log, now, mut out))?
     defer b.zeroize()
     o.room = b.len() + b.len() / 16 + 65536
     // The list is made in the same call: an object in use is waited for there, and nothing comes half.

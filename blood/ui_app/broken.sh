@@ -5,7 +5,7 @@
 # All of them: about two minutes on 4 cores.
 set -u
 from=$(cd "$1" && pwd); mkdir -p "$2"; to=$(cd "$2" && pwd)
-case $(blood --version) in *" 0.0.27 "*) ;; *) echo "broken: Blood 0.0.27 is needed" >&2; exit 2;; esac
+"$(dirname "$0")/../../scripts/compiler.sh" broken || exit 2
 # Blood keeps some 90 MB for each folder it has seen and never lets it go: a cache of its own, which goes at the end.
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_CACHE_DIR=$to/cache
 trap 'rm -rf "$to/cache" "$to"/ws?' EXIT
@@ -63,8 +63,8 @@ idle: the tick counts as somebody~app/state.blood~s/msg is .Tick || //~the idle 
 a full disk holds the vault open~app/jobs.blood~s/try { o.stored.save()? } catch { _ => lost = unsaved }/o.stored.save()?/~a disk that refuses: the vault locks
 closing the window leaves it open~app/state.blood~s/if s.open.there() { s.todo.push(.Lock) }$//~the window closes
 closing the window ends the agent~app/state.blood~s/if !app.system.stays(s) { c.forget_copied(); c.quit() }/c.forget_copied(); c.quit()/~the window closes
-the Mac sleeps before it is locked~app/work.blood~s/s.lock(); s.all_gone(); s.heeding = true; return }/s.todo.push(.Lock); s.heeding = true; return }/~the Mac sleeps
-the Mac sleeps while a job has the keys~app/work.blood~s/s.lock(); s.all_gone(); s.heeding = true; return }/s.lock(); s.heeding = true; return }/~the Mac sleeps
+the Mac sleeps before it is locked~app/work.blood~s/^                s\.lock()$/                s.todo.push(.Lock)/;s/^                s\.all_gone()$//~the Mac sleeps
+the Mac sleeps while a job has the keys~app/work.blood~s/^                s\.all_gone()$//~the Mac sleeps
 a job that is done rings nobody~app/jobs.blood~s/^        ui_shell.bell.ring(bell)$//~two threads take every job
 one question left takes them all~app/jobs.blood~s/s.asks.retain { a => a.n != n }/s.asks = []/~what the system is asked
 one question left is not told~app/jobs.blood~/^pub fn App.unask/,/^}/s/s.left_asks.push(a.ticket)/()/~what the system is asked
@@ -102,7 +102,7 @@ AutoFill: the logins shared with this device are not looked at~app/core/fill.blo
 a code on a page beside other things is not read~app/core/files.blood~s/let t = clean ?? on_a_page(mut p)?/let t = clean?/~a code on a page is read
 a revealed value stays after the login has another~app/state.blood~s/^    s.reveal_again()$//~that is revealed is the
 a revealed value stays when its login has gone~app/state.blood~s/else { s.hide(); return }/else { return }/~a login that is revealed and goes
-the list behind Settings takes the sheet's width~app/state.blood~s/std.num.min(COLUMN, s.w - 2.0 \* ASIDE)/std.num.min(COLUMN, s.page_wide() - 2.0 * ASIDE)/~the list behind Settings
+the list behind Settings takes the sheet's width~app/state.blood~s/std.num.min(COLUMN, s.w - 2.0 \* s.aside())/std.num.min(COLUMN, s.page_wide() - 2.0 * s.aside())/~the list behind Settings
 hung disk: the vault is ended under a save that is out~app/jobs.blood~s/if s.old_waits() \&\& !s.saving() {/if s.old_waits() {/~a save that hangs at any of its files
 hung disk: a refusal after Lock is not told~app/saves.blood~s/^    if !s.open.there() \&\& fault.is_some() \&\& then.by_person() .*$//~a save that hangs at any of its files
 hung disk: a round that is given up keeps its times~app/saves.blood~s/^    if s.cut \&\& .*$//~a round that is given up
@@ -412,7 +412,7 @@ times: what is written beside the slots moves their time~app/core/device.blood~s
 times: an unlock shows which slot it was~app/core/places.blood~s/^    app.device.Disk.one_time(all)$//~after any unlock
 times: Get's store tells that the vault was opened~app/jobs.blood~s/^            app.places.even()$//~after any unlock
 lock: what the screen said stays~app/state.blood~s/c.forget_drawn() }/() }/~the lock screen's frame
-sleep: the Mac sleeps before the lock screen is shown~app/work.blood~s/s.all_gone(); s.heeding = true; return }/s.all_gone() }/~the Mac sleeps
+sleep: the Mac sleeps before the lock screen is shown~app/work.blood~/^            s\.heeding = true$/,/^            return$/d~the Mac sleeps
 at rest: the locked device's activity is never read~app/work.blood~s/ || app.system.box_waits(s) || / || /~a window at rest after an unlock
 accounts: a file of anybody counts~app/core/accounts.blood~s/if owner == from { return .Some(move bytes) }/if from != 0 { return .Some(move bytes) }/~a card of an account
 accounts: a card of another account's number is listed~app/core/accounts.blood~s/ || m.num("uid")? != id.to_u64()//~a card of an account
@@ -455,7 +455,7 @@ setup: Unix quotes on Windows~app/screens/d_setup.blood~s/helper.ends_with(.*vul
 setup: the Mac's text on Linux~app/screens/d_setup.blood~s/ || helper.ends_with("\/bin\/vulti-mcp")//~on Linux the text
 setup: a path with a space is not quoted~app/screens/d_setup.blood~s/helper.contains(" ")/false/~text for each agent
 setup: the page has no such section~app/screens/health.blood~s/^            app.system.draw_setup(s, mut v, c)$//~the health page: an agent
-reach: an agent's All and None are not there~app/screens/d_agent.blood~s/^            app.look.button(mut v, "\(all\|none\)".*$//~an agent's two questions
+reach: an agent's All and None are not there~app/screens/d_agent.blood~s/^ *app.look.button(mut v, "\(all\|none\)".*$//~an agent's two questions
 reach: an agent's Allow is not there~app/screens/d_agent.blood~s/^            app.look.button(mut v, "allow".*$//~an agent's two questions
 reach: an SSH ask cannot be allowed for a while~app/screens/d_ssh.blood~s/^                app.look.button(mut v, "allow".*$//~another device's SSH ask
 reach: a bot's page is not under Sharing~app/screens/sharing.blood~s/^        app.system.draw_bot(s, mut v, id, c)$//~a bot: its ask is ticked
@@ -598,6 +598,14 @@ unread file: a member says that it is new~app/core/joined.blood~s/let was = app\
 refused: a package is made of it~app/core/share.blood~s/^    if s\.refused { fail app\.stored\.unwritten() }$//~what the disk refused is given to nobody
 refused: a share does not save first~app/core/share.blood~s/\.Saved => if s\.refused {/.Saved => if false {/~what the disk refused is given to nobody
 refused: it is not noted~app/saves.blood~s/^    s\.refused = fault\.is_some()$//~what the disk refused is given to nobody
+many logins: a part has no end~app/core/session.blood~s/ - from >= o\.opens_for { return false }/ - from >= 86400000000000 { return false }/~opened in parts
+many logins: the reading comes after the first part~app/core/session.blood~s/ - from >= o\.opens_for { return false }/ - from >= o.opens_for { return true }/~opened in parts
+many logins: a Lock between two parts is not heeded~app/work.blood~s/^    if !s\.open\.there() { s\.leave_unlock(); return }$/    if !s.open.there() { return }/~while a large vault opens
+many logins: a page with a new key is not locked after~app/work.blood~s/s\.locks_after = s\.is_running("open"); return/return/~a new key's page
+many logins: the list shows before that Lock~app/work.blood~s/^fn App\.cover_due(mut s: App) { if s\.lock_due()/fn App.cover_due(mut s: App) { if false/~a new key's page
+many logins: a second Lock takes the page away~app/work.blood~s/^            if !(s\.locks_after \&\& s\.open\.there() \&\& s\.after_page()) {$/            if true {/~a new key's page
+many logins: the check is kept after a part that failed~app/jobs.blood~s/^        if opening \&\& answer is \.Refused/        if false \&\& answer is .Refused/~while a large vault opens
+many logins: a Cancel between two parts is not heeded~app/jobs.blood~s/^        \.Opening { open, came, now, then } => { let _ = s\.start(\.Run,/        .Opening { open, came, now, then } => { let _ = s.start(.App,/~while a large vault opens
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"
