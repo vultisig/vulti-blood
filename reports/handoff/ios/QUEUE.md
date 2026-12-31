@@ -420,6 +420,12 @@ be thrown away. Take 826127a61 the next time you build the compiler. The watch s
 code, so with a real watch look at the iPhone: Get on the locked iPhone gives a code "from" the watch; is it another
 authenticator's at that moment?
 
+**48. BUILD THIS FOR THE iPHONE: main is 666d275e4740c923fb27918fe261bd601ab25e82 (2026-12-31 08:17 UTC), build 4424, the seventh
+landing**; fast gate 907 of 907, slow gate running. `sh scripts/test-now/iphone.sh DEVICE`, over the 4422 there with its
+data kept, with the owner's yes in your session as before. After it: does it start, unlock, and unlock with the Mac? The
+buttons to iOS Settings, AutoFill and mail: where does each lead? Wanted back: the program's SHA-256, the last lines,
+those answers. Entries 46 and 47 (the watch) stand.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
