@@ -6,6 +6,7 @@ All run on Linux and none goes into the app, except that 100 lines of our own st
 |---|---|---|---|
 | Blood, the seed | github.com/anomalyco/blood, release | 0.0.23 linux-x86_64 | `22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a`, as its SHA256SUMS says |
 | llvm-mingw (clang 20.1.8, lld, llvm-lib, llvm-dlltool; not its headers or libraries) | github.com/mstorsjo/llvm-mingw, release | 20250709, ucrt, ubuntu-22.04-x86_64 | `60cafae6474c7411174cff1d4ba21a8e46cadbaeb05a1bace306add301628337` |
+| PowerShell, to read and try `by_hand.ps1` here; for the checks alone | github.com/PowerShell/PowerShell, release | 7.4.6, linux-x64 | `6f6015203c47806c5cc444c19d8ed019695e610fbd948154264bf9ca8e157561` |
 | Windows SDK, headers | api.nuget.org, Microsoft.Windows.SDK.CPP | 10.0.26100.1742 | `cea18bcdb33096a94e441a8fdf2db138e356b020a1b5f27d6ddfea1bcec48eb2` |
 | Windows SDK, import libraries for x64 | api.nuget.org, Microsoft.Windows.SDK.CPP.x64 | 10.0.26100.1742 | `5d6f15177ff6a8bf7d8ac67b4cf204376fa0d6a09c103bb9e7d6250c4ec8a4b1` |
 | vkd3d-proton (Direct3D 12 for Wine; Wine 9's own cannot read our shaders, which are DXIL) | github.com/HansKristian-Work/vkd3d-proton, release | 2.14.1 | `ac70ccfe01d610b51ca67a0a44e4f24f5da29c665facc0c2faf47e0818d23168` |

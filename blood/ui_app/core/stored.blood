@@ -217,9 +217,16 @@ fn same_again(file: str) needs { app.device.Disk } { app.device.Disk.alone(file)
 
 // ---------------------------------------------------------------- reading
 
+/// The file of a slot, or none where there is none. One that cannot be read is refused, never taken for an empty one.
+fn slot_file(slot: u64) -> Option<Vec<u8>> needs { app.device.Disk } fails { app.call.Fault } {
+    let .Some(found) = app.device.Disk.checked_read(file_of(slot)?) else { fail unread() }
+    found
+}
+pub fn unread() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: app.places.UNREAD_SAID } }
+
 /// What a slot holds, opened. SECRET.
 fn opened(slot: u64) -> Option<Vec<u8>> needs { app.device.Disk } fails { app.call.Fault } {
-    let .Some(blob) = app.device.Disk.read(file_of(slot)?) else { return .None }
+    let .Some(blob) = slot_file(slot)? else { return .None }
     .Some(opened_of(slot, blob)?)
 }
 fn opened_of(slot: u64, blob: [u8]) -> Vec<u8> fails { app.call.Fault } {
@@ -244,7 +251,7 @@ fn load(slot: u64, name: str) -> Option<Stored> needs { app.device.Disk } fails 
 
 /// `log`: with its log, the largest part of it. Without, its number is 0.
 fn load_with(slot: u64, name: str, log: bool) -> Option<Stored> needs { app.device.Disk } fails { app.call.Fault } {
-    let .Some(blob) = app.device.Disk.read(file_of(slot)?) else { return .None }
+    let .Some(blob) = slot_file(slot)? else { return .None }
     .Some(load_from(slot, blob, name, log)?)
 }
 fn load_from(slot: u64, blob: [u8], name: str, log: bool) -> Stored fails { app.call.Fault } {
@@ -317,6 +324,8 @@ fn read_roster(d: key_shares.sjson.Doc, mut s: Stored) fails { app.call.Fault } 
 
 /// What a typed name opens here: the vault of that name, or else the decoy, or
 /// nothing on a device with none. Two uses of the device's key, always.
+/// Where the name's own slot cannot be read, nobody knows whether a vault is there: refused, and the decoy does not open for it.
+/// Not before the decoy's slot was read and opened too, as for a name that is no vault's: the time says nothing of the name.
 pub struct Found { slot: u64, decoy_slot: u64, vault: Option<Stored> }
 
 pub fn find(name: str) -> Found needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
@@ -324,7 +333,12 @@ pub fn find(name: str) -> Found needs { app.device.Disk, app.device.Keys } fails
     errdefer app.call.end(slot)
     let decoy_slot = slot_of_decoy()?
     errdefer app.call.end(decoy_slot)
-    let real = load(slot, name)?
+    let real: Option<Stored> = .None
+    let known = true
+    match app.device.Disk.checked_read(file_of(slot)?) {
+        .Some(file) => { if file is .Some(blob) { real = .Some(load_from(slot, blob, name, true)?) } }
+        .None => { known = false }
+    }
     if move real is .Some(r) {
         let v = move r
         v.decoy_slot = decoy_slot
@@ -333,11 +347,13 @@ pub fn find(name: str) -> Found needs { app.device.Disk, app.device.Keys } fails
     let other = load(decoy_slot, name)?
     if move other is .Some(r) {
         let v = move r
+        if !known { v.end_keeping_slot(); fail unread() }
         v.decoy = true
         // The empty slot of the name is not needed any more.
         app.call.end(slot)
         return Found { slot: 0, decoy_slot, vault: .Some(move v) }
     }
+    if !known { fail unread() }
     Found { slot, decoy_slot, vault: .None }
 }
 
@@ -381,8 +397,11 @@ fn put(mut b: std.bytes.Bytes, key: str, value: [u8]) {
     b.push_byte('"')
 }
 
+pub const TAKEN: str = "This device already has a vault"
+
 /// The slot's share, when that is the same vault's at a later key change than
 /// `s`'s: `s` is a copy from before it, and must not put the older one back.
+/// Another vault that lies there is never written over by a vault: refused. Only a decoy goes over another one's (`decoy_of`).
 fn newer_in_slot(s: Stored) -> Option<Stored> needs { app.device.Disk } fails { app.call.Fault } {
     let .Some(found) = app.device.Disk.checked_read(file_of(s.slot)?) else { fail unwritten() }
     let .Some(blob) = move found else { return .None }
@@ -392,9 +411,10 @@ fn newer_in_slot(s: Stored) -> Option<Stored> needs { app.device.Disk } fails { 
     let there = try { load_from(s.slot, blob, s.name, false)? } catch { e => if s.anew && is_damaged(s.slot, blob) { return .None } else { fail e } }
     // The slot's number is `s`'s own.
     there.slot = 0
-    let later = there.epoch()? > s.epoch()? && blob_of_vault(there.vault)? == blob_of_vault(s.vault)?
-    if later { return .Some(move there) }
+    let same = blob_of_vault(there.vault)? == blob_of_vault(s.vault)?
+    if same && there.epoch()? > s.epoch()? { return .Some(move there) }
     there.end()
+    if !same && !s.decoy { fail app.call.Fault { tag: app.call.OTHER, why: TAKEN } }
     .None
 }
 
@@ -575,10 +595,10 @@ pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fau
 }
 
 /// What lies in the slot of `real`'s decoy. A damaged one is as none: the vault does not depend on it, and its next save makes the decoy anew. One that a
-/// later version wrote is refused.
+/// later version wrote is refused, and so is one that cannot be read: what it holds is not known.
 fn held_decoy(real: Stored) -> Option<Stored> needs { app.device.Disk } fails { app.call.Fault } {
     if real.decoy || real.decoy_slot == 0 { return .None }
-    let .Some(blob) = app.device.Disk.read(file_of(real.decoy_slot)?) else { return .None }
+    let .Some(blob) = slot_file(real.decoy_slot)? else { return .None }
     try { .Some(load_from(real.decoy_slot, blob, real.name, true)?) } catch { e => if is_damaged(real.decoy_slot, blob) { .None } else { fail e } }
 }
 
