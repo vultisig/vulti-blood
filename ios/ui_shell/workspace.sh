@@ -139,11 +139,11 @@ extra = ''.join('"' + s + '", ' for s in selectors if '"' + s + '"' not in manif
 replace("package.blood", 'symbols: [', 'symbols: [' + extra)
 PYMEDIA
 # Use Apple's DNS-SD implementation for local discovery on iOS.
-cp "$root/blood/ui_app/on_mac/open_road.blood" "$to/app/core/"
+cp "$root/blood/ui_app/on_mac/open_road.blood" "$root/blood/ui_app/on_mac/echo.blood" "$to/app/core/"
 cp "$here/this_os.blood" "$to/app/core/"     # whose words and steps the screens say (blood/ui_app/core/os.blood)
 cp "$here/entry.blood" "$to/app/main.blood"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 rm -rf "$to/app/tests"     # they ask for the desktop's main.blood, and run with it
-cp "$here/hold.blood" "$here/pinch.blood" "$here/frame_clock.blood" "$here/save_stage.blood" "$here/picker.blood" "$here/picker_tickets.blood" "$here/echo.blood" "$here/selection.blood" "$here/media_queue.blood" "$here/idle.blood" "$here/format.blood" "$here/links.blood" "$here/watch_out.blood" "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"
+cp "$here/hold.blood" "$here/pinch.blood" "$here/frame_clock.blood" "$here/save_stage.blood" "$here/picker.blood" "$here/picker_tickets.blood" "$here/selection.blood" "$here/media_queue.blood" "$here/idle.blood" "$here/format.blood" "$here/links.blood" "$here/watch_out.blood" "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"
 # Apple judges a relay here, and nobody in Apple's place (decisions 29 and 33). An iPhone is a macOS to Blood, but tells no roots: `Trust.System`, which
 # counts where a program provides nothing, would go by the built-in ones. Here it refuses every relay, tailcat's and iroh's.
 python3 - "$to/blood/net/libtailcat/direct.blood" "$to/app/main.blood" <<'PYJUDGE'

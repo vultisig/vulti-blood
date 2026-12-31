@@ -367,7 +367,12 @@ pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.I
     if t != .Welcome && t != .Permissions && t != .FillSteps { v.key(.Escape, ui.Mods {}, .Done) }
     match t {
         .KeyCode => draw_key_code(s, mut v, c), .KeyMaking => draw_key_making(s, mut v, c)
-        .Welcome => draw_welcome(s, mut v, c), .Permissions => draw_permissions(s, mut v, c), .FillSteps => draw_fill_steps(s, mut v, c)
+        .Welcome => draw_welcome(s, mut v, c), .Permissions => {
+            draw_permissions(s, mut v, c)
+            // The browsers' steps, over the page as over Settings.
+            if s.sheet is .System { sheet: .Steps { browser } } { draw_steps(s, mut v, browser, c) }
+        }
+        .FillSteps => draw_fill_steps(s, mut v, c)
         .WatchChoice => draw_watch_choice(s, mut v, c), .WatchAdd => draw_watch_add(s, mut v, c), .WatchScan => draw_watch_scan(s, mut v, c)
         .WatchHelp => draw_waiting(s, mut v, "Adding a co-signer", "Now answer on the co-signer", c)
         .WatchOpened { title } => draw_watch_opened(s, mut v, title, c), .CodeOpen { hint, code } => draw_code_open(s, mut v, hint, code, c)

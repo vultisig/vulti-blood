@@ -314,6 +314,9 @@ fn State.note(mut s: State, move t: str) { if s.notes.len() < MOST_NOTES { s.not
 /// are asked whether they are there, and every device is dialled. The sessions stay; one whose socket is gone ends by itself.
 pub fn Road.woke(r: Road) { r.all.with_mutex({ mut s => { s.woke = true; s.rouse() } }) }
 
+/// The local network from now on, of a road that was opened without it: a Mac asks its person at its first use. It is not taken back.
+pub fn Road.near(r: Road) { r.all.with_mutex({ mut s => if !s.o.local { s.o.local = true; s.news = true; s.rouse() } }) }
+
 fn anew(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second, nearby.Nearby } {
     stop_hosting(mut s)
     stop_looking(mut s)

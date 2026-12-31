@@ -266,6 +266,7 @@ Package {
             "fileURLWithPath:isDirectory:",
             "finishLaunching",
             "getCString:maxLength:encoding:",
+            "getCredentialIdentityStoreStateWithCompletion:",
             "getCredentialIdentitiesForService:credentialIdentityTypes:completionHandler:",
             "getPendingNotificationRequestsWithCompletionHandler:",
             "getStateOfSafariExtensionWithIdentifier:completionHandler:",

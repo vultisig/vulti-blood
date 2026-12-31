@@ -51,6 +51,8 @@ fn real_app_in(home: str) -> u8 needs { objc.Runtime, objc.ClassRuntime, objc.Bl
                 let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
                 app.by_proxy(mut o)
                 app.with_iroh(mut o, held, app.host.Host.now(.Flag { key: app.system.IROH_OFF }).yes())
+                // macOS asks for the local network at its first use: not before the person has one for it (`app.system.wants_network`).
+                o.local = false
                 // macOS tells of another network, so the road need not look every five seconds. The road alone reads it, until it is closed.
                 let changes = ui_shell.notice.watch(ui_shell.notice.NETWORK)
                 defer { if move changes is .Some(w) { w.end() } }
