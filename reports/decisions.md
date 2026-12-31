@@ -1067,3 +1067,17 @@ button, and sharing should show it, not be separate actions".
   minutes after it was asked, when the field that wanted it has given up (the released app sends it for ten minutes, until
   every device has shown it). A device that is linked with the asking one alone hears nothing of an answer given elsewhere:
   the wire has no word for it, and its ask stays there until it is closed.
+
+## 92. The home page's drawing always moves, and grows the longer it is watched (2026-12-31)
+
+The owner: "The home page animation- make it work always. Sometimes it pauses. And make it more enticing and interesting the
+longer you look at it. Idk come up with something interesting. Because while I'm waiting for the app to receive a prompt I
+want to be entertained."
+
+- This replaces, for the home page alone, "nothing moves while the app is at rest" of decision 46, and row 28 of
+  visual-differences.md. Everywhere else 46 stands.
+- It moves as long as the page can be seen, also when another program is in front of the Mac's window. It stands still only
+  where nobody can see it (hidden, covered, minimised, screen off) and with the system's Reduce Motion.
+- What it does is the coordinator's choice, and the owner may change it: a small sky that builds up while it is watched.
+- It says nothing about the vault: the same with one vault, two, a decoy, and whatever waits.
+- The cost (memory, processor, battery) is measured and told to the owner.
