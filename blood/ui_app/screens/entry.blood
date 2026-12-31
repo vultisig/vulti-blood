@@ -555,24 +555,8 @@ fn draw_asked(s: App, mut v: ui.View<Msg>, q: AskBox, c: app.look.Ink) {
             }
             let (keep, does) = (s.t(q.keep().0), s.t(q.go))
             let no = q.keep().1
-            if s.words.os.phone() {
-                let side: f32 = if s.words.os == .Ios { 44.0 } else { 48.0 }
-                app.look.phone_alert(mut v, width - 30.0, side, pt, keep, does, q.on, !q.harmless, c, move no, q.msg.clone())
-                return
-            }
-            let f = app.look.font(app.look.BODY, ui.FACE_REGULAR)
-            let apart = v.measure_text(does, f) > 100.0 || v.measure_text(keep, f) > 100.0
-            if apart {
-                v.col("buttons", ui.Box { gap: 6.0 }) { mut v =>
-                    app.look.capsule(mut v, "go", does, true, q.on, c, q.msg.clone())
-                    app.look.capsule(mut v, "cancel", keep, false, true, c, move no)
-                }
-            } else {
-                v.row("buttons", ui.Box { gap: 6.0 }) { mut v =>
-                    app.look.capsule(mut v, "cancel", keep, false, true, c, move no)
-                    app.look.capsule(mut v, "go", does, true, q.on, c, q.msg.clone())
-                }
-            }
+            let phone = s.words.os.phone()
+            app.look.alert_pair(mut v, width - 30.0, if phone { s.detail_touch() } else { 30.0 }, pt, keep, does, q.on, !phone || !q.harmless, c, move no, q.msg.clone())
         }
     }
 }

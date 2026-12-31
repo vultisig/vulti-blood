@@ -827,7 +827,7 @@ fn check_ways(s: App, mut v: ui.View<Msg>, picture: bool, c: app.look.Ink) {
             // Preserve either original icon action when it still fits.
             let width = std.num.min(room, std.num.max(320.0, image))
             v.col("ways", ui.Box { w: .Fixed { pt: width }, gap: 12.0, align: .Center }) { mut v =>
-                check_buttons(s, mut v, picture, c, fits_scan, fits_image)
+                check_buttons(s, mut v, picture, c, fits_scan, room)
             }
             return
         }
@@ -835,11 +835,10 @@ fn check_ways(s: App, mut v: ui.View<Msg>, picture: bool, c: app.look.Ink) {
     if s.w >= 240.0 + 12.0 + image + 48.0 { v.row("ways", ui.Box { w: .Hug, gap: 12.0, align: .Center }) { mut v => check_buttons(s, mut v, picture, c) } }
     else { v.col("ways", ui.Box { gap: 12.0, align: .Center }) { mut v => check_buttons(s, mut v, picture, c) } }
 }
-fn check_buttons(s: App, mut v: ui.View<Msg>, picture: bool, c: app.look.Ink, fits_scan: bool = true, fits_image: bool = true) {
+fn check_buttons(s: App, mut v: ui.View<Msg>, picture: bool, c: app.look.Ink, fits_scan: bool = true, room: f32 = 0.0) {
     let on = !s.is_reading()
     if !picture { check_scan_action(s, mut v, on, c, fits_scan) }
-    if fits_image { choose_image(s, mut v, "Choose image", on, c) }
-    else { scan_action(s, mut v, c, "choose", "Choose image", on, .Sharing { msg: .ChooseImage }) }
+    choose_image(s, mut v, "Choose image", on, c, room)
     // The key of a vault on one device has no code, and a picture can't be scanned.
     if picture && s.step != .CheckPicture && s.step != .Copy { check_scan_action(s, mut v, on, c, fits_scan) }
 }
@@ -849,8 +848,10 @@ fn check_scan_action(s: App, mut v: ui.View<Msg>, on: bool, c: app.look.Ink, fit
 }
 
 /// `ChoosePictureButton` (EmergencyViews.swift:429): a word with its sign, and the arrow of a menu. Here it opens the panel at once.
-fn choose_image(s: App, mut v: ui.View<Msg>, en: str, on: bool, c: app.look.Ink) {
+/// `room`: on a phone, words that need more, or larger text, wrap and stand alone.
+fn choose_image(s: App, mut v: ui.View<Msg>, en: str, on: bool, c: app.look.Ink, room: f32 = 0.0) {
     let words = v.measure_text(s.t(en), app.look.font(app.look.BODY, ui.FACE_REGULAR))
+    if s.words.os.phone() && room > 0.0 && (s.phone_action_pt != 15.0 || words + 41.0 > room) { scan_action(s, mut v, c, "choose", en, on, .Sharing { msg: .ChooseImage }); return }
     let height: f32 = if s.words.os == .Ios { 44.0 } else if s.words.os == .Android { 48.0 } else { 16.0 }
     v.stack("choose", ui.Box.fixed(words + 41.0, height)) { mut v =>
         if on { app.look.press(mut v, "do", s.t(en), ui.Style {}, .Sharing { msg: .ChooseImage }) }
@@ -916,12 +917,7 @@ fn key_open_actions(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 fn phone_scan_controls(s: App, mut v: ui.View<Msg>, c: app.look.Ink, paste: bool) {
     let w = std.num.max(48.0, std.num.min(320.0, s.w - 48.0))
     v.col("actions", ui.Box { w: .Fixed { pt: w }, gap: 8.0, align: .Center }) { mut v =>
-        let image = v.measure_text(s.t("Choose image"), app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 41.0
-        if image <= w && s.phone_action_pt == 15.0 {
-            choose_image(s, mut v, "Choose image", !s.is_reading(), c)
-        } else {
-            scan_action(s, mut v, c, "choose", "Choose image", !s.is_reading(), .Sharing { msg: .ChooseImage })
-        }
+        choose_image(s, mut v, "Choose image", !s.is_reading(), c, w)
         if paste { scan_action(s, mut v, c, "paste", "Paste", !s.is_reading(), .Items { msg: .PasteCode }) }
         scan_action(s, mut v, c, "other", "Cancel", true, .Done)
     }
