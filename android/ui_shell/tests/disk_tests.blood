@@ -36,8 +36,14 @@ test "Android's disk: the list of passkeys, which the main vault's session write
                 assert made("passkeys.json").1 != 0
                 for f in ["slots/a", "slots/b", "quick.bin", "quick-decoy.bin", "slots"] { assert made(f).0 == made("passkeys.json").0 }
             }
-            // Another session's round writes it again, after the others.
+            // Get's job has made it anew by then, as the decoy's session does: the same list is not made once more.
             let was = made("passkeys.json").1
+            app.fill.list_these([app.fill.Key { rp_id: "oak.example", credential_id: [1], user_handle: [2], user_name: "ada" }])
+            assert was != 0 && made("passkeys.json").1 == was
+            app.fill.list_these([app.fill.Key { rp_id: "oak.example", credential_id: [1], user_handle: [2], user_name: "bob" }])
+            assert made("passkeys.json").1 != was
+            // Another session's round writes it again, after the others.
+            was = made("passkeys.json").1
             app.stored.stores_again()
             assert made("passkeys.json").1 != was
             app.fill.list_these([])

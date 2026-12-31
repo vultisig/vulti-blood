@@ -214,7 +214,10 @@ test "a Lock while Get's store is being made: nothing is newer than the slots af
                 // And Get's stores.
                 let first = app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_new(mut out))?
                 defer app.call.end(first)
+                let list = made_as(own, group)[6]
                 assert app.run(.Quick { work: app.quick.work_of(o, first) }) is .Rebuilt { .. }
+                // New stores: a phone's list of passkeys is made after them in the same job, or Lock could come before it.
+                assert made_as(own, group)[6] != list
                 app.places.even()
                 assert told(own, group) == 1
                 let was = made_as(own, group)
