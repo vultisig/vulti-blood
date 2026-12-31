@@ -1,20 +1,20 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main b6605590 (2026-12-30T20:33:44+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main c231d2b9 (2026-12-31T08:27:19+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. ❔ nobody has shown it. A red from the reviews of 30 December was seen at `c513f7a1`; main has moved since and nobody has reviewed or rerun it.
 
-**0 green, 57 red, 125 unknown.**
+**1 green, 53 red, 128 unknown.**
 
 ## Where we stand on the six steps (decision 77)
 
 | Step | Cells | 🟢 | 🔴 | ❔ |
 |---|---|--:|--:|--:|
-| 1. Main green | gate | met at `658cd59e`; 207 commits outside reports and checks since | | |
+| 1. Main green | gate | met at `658cd59e`; 691 commits outside reports and checks since | | |
 | 2. Pins to Blood 0.0.27 (compiler suite, core re-proof) | C, V | 0 | 0 | 24 |
 | 3. Upgrade and mixed-fleet runs committed | U, I | 0 | 1 | 23 |
-| 4. Release check green per platform | E, T | 0 | 5 | 19 |
-| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, E, V | 0 | 56 | 100 |
+| 4. Release check green per platform | E, T | 0 | 3 | 21 |
+| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, E, V | 1 | 52 | 103 |
 | 6. Upgrade in place | I, H | 0 | 6 | 18 |
 
 **Current step: 2. Pins to Blood 0.0.27 (compiler suite, core re-proof)** (the first whose cells are not all green).
@@ -31,11 +31,11 @@ Reported 30 December and not on any page read here: the upgrade session ran the 
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Mac | 🔴 | ❔ | ❔ | 🔴 heap | ❔ | ❔ | 🔴 | 🔴 | ❔ | ❔ | 🔴 | 🔴 | ❔ | ❔ | 205 / 0 of 219 |
 | iPhone | 🔴 | ❔ | ❔ | 🔴 heap | 🔴 | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 6 / 0 of 201 |
-| Apple Watch | ❔ | ❔ | ❔ | ❔ heap | ❔ | ❔ | 🔴 | ❔ | ❔ | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 0 / 0 of 10 |
+| Apple Watch | ❔ | ❔ | ❔ | ❔ heap | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 0 / 0 of 10 |
 | Android | 🔴 | ❔ | ❔ | 🔴 heap | 🔴 | ❔ | ❔ | ❔ | ❔ | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 7 / 0 of 196 |
-| Wear | ❔ | ❔ | ❔ | ❔ heap | ❔ | ❔ | 🔴 | ❔ | ❔ | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 0 / 0 of 10 |
+| Wear | ❔ | ❔ | ❔ | ❔ heap | ❔ | ❔ | 🟢 | ❔ | ❔ | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 0 / 0 of 10 |
 | Windows | 🔴 | ❔ | ❔ | 🔴 heap | 🔴 | ❔ | 🔴 | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 2 / 0 of 204 |
-| Linux | 🔴 | 🔴 | ❔ | 🔴 heap | 🔴 | ❔ | 🔴 | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | 🔴 | ❔ | 10 / 0 of 203 |
+| Linux | 🔴 | 🔴 | ❔ | 🔴 heap | ❔ | ❔ | 🔴 | ❔ | 🔴 | 🔴 | 🔴 | 🔴 | ❔ | ❔ | 10 / 0 of 203 |
 | Safari ext. | 🔴 | ❔ | ❔ | ❔ heap | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | ❔ | ❔ | 0 / 0 of 30 |
 | Chrome ext. | 🔴 | ❔ | ❔ | ❔ heap | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | ❔ | ❔ | 7 / 0 of 29 |
 | Edge ext. | 🔴 | ❔ | ❔ | ❔ heap | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | ❔ | 🔴 | ❔ | ❔ |  |
@@ -107,7 +107,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 - ❔ Mac, iPhone: part at most: released homes laid out on Linux, 148 of 148; no Swift file, keychain or device (`reports/upgrade/report.md` 5772deb9)
 - ❔ Apple Watch: on a watch it needs the released app's id and team: the owner's (`reports/production/watch-apple.md` 92012a79)
-- ❔ Wear: upgraded over the released app's library and back in an emulator, a watch that already helps a vault included (16/16, over the emulators' Bluetooth); the package's twin for emulators, a test app as the phone (`reports/production/watch-wear.md` 0ebe0501)
+- ❔ Wear: upgraded over the released app's library and back in an emulator, a watch that already helps a vault included (16/16, over the emulators' Bluetooth); the package's twin for emulators, a test app as the phone (`reports/production/watch-wear.md` 12828e8f)
 - ❔ Windows: part: desktop store layout only, on Linux; DPAPI and installer not in it (`reports/upgrade/report.md` 5772deb9)
 - ❔ Linux: part: released store opened in place and back, 43 of 43, by code no build calls; keyring not in it (`reports/upgrade/report.md` 5772deb9)
 - ❔ Android, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
@@ -133,9 +133,9 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - 🔴 iPhone: main builds with stand-in software keys; scripted mode in entry.blood (`reports/review-2026-12-30/apple-docs.md` 07f56fdb)
 - 🔴 iPhone: device entry is source on vulti-wip/release, not compiled; main.m and TestGroup.h still hold lab names and a scripted read (`reports/production/release.md` bb28eeec)
 - ❔ Apple Watch: none found by reading; radio stand-in in simulator builds only (`reports/production/watch-apple.md` 92012a79)
-- 🔴 Android, Windows, Linux: network identity is a stand-in plain file (`reports/review-2026-12-30/secure.md` 4d36532d)
+- 🔴 Android, Windows: network identity is a stand-in plain file (`reports/review-2026-12-30/secure.md` 4d36532d)
 - ❔ Wear: library exports exactly the app's 701 names, checked at each build (`reports/production/watch-wear.md` 2f96708f)
-- 🔴 Linux: release/check.py: 1 of 38 needles left in the packages (network identity in a plain file); 17 in a test build; branch vulti-wip/release, 0.0.23 (`reports/production/release.md` bb28eeec)
+- ❔ Linux: network identity moved to the keyring; 0 of 41 marks, one build at 2b87cc4; a newer 0 of 52 run is reported by the release session, not yet on a page on main (`reports/production/release.md` 1864208e)
 - ❔ Chrome ext., Edge ext., Firefox ext.: store packages: 0 of 38 needles, same bytes twice; on vulti-wip/release only (`reports/production/release.md` bb28eeec)
 - ❔ Safari ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
 
@@ -149,12 +149,11 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 ### P: Speed and size
 
 - 🔴 Mac: two calls slower than the Rust (measured on Linux); draw 0.1 to 0.2 ms slower; app not beside the released one (`reports/review-2026-12-30/core.md` ed791296)
-- 🔴 Apple Watch: three of 16 Swift-side calls slower than the Rust; the rest faster; Linux (`reports/production/watch-apple.md` 92012a79)
-- 🔴 Wear: 0.47 of the Rust's instructions in all, but 5 small calls over it; no time from a watch (`reports/production/watch-wear.md` b4992378)
+- 🟢 Wear: 21 of 22 calls at or under the Rust, 0.467 over all (arm64, qemu, no watch); packSummary first call accepted by the coordinator; library 1.4 MB against 6.4 (`reports/production/watch-wear.md` 90af91c9)
 - 🔴 Windows: 5 of 89 core calls slower than the Rust; app not timed on a PC (`reports/windows/speed.md` 4f75b6a5)
 - ❔ Linux: against the released app nothing measured; packages 7.6 MB against 80.2 MB (`reports/linux/plan.md` ffa1acf8)
 - 🔴 Linux: the locked start screen draws every frame: 16 s of CPU in 5 idle seconds on a software driver (`reports/review-2026-12-30/linux.md` a51bb258)
-- ❔ iPhone, Android, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
+- ❔ iPhone, Apple Watch, Android, Safari ext., Chrome ext., Edge ext., Firefox ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
 
 ### L: Look as the Mac app
 
@@ -209,7 +208,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 - ❔ Mac, iPhone: scripts written, run on no Mac (`reports/production/release.md` bb28eeec)
 - ❔ Wear: one command, same bytes twice (0.0.25); 0.0.27 packages installed and started in an emulator; id, name, key are the owner's; no THIRD-PARTY-NOTICES yet (`reports/wear/release.md` c8e89e82)
-- 🔴 Linux: one command, same bytes in two checkouts, but ends red on the check; 0.0.23; not on main (`reports/production/release.md` bb28eeec)
+- ❔ Linux: one command builds and the check passes; same bytes, second machine and arm64 not shown on main (`reports/production/release.md` 1864208e)
 - ❔ Chrome ext., Edge ext., Firefox ext.: one command, same bytes twice; a rehearsal on the branch; a store copy cannot yet reach the app (`reports/production/release.md` bb28eeec)
 - ❔ Apple Watch, Android, Windows, Safari ext., Wasm app, Extensions in Blood (Chrome, Safari): nobody has shown it
 
@@ -226,3 +225,4 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 ## Citations not on main (not counted)
 
 - wear P: `reports/production/watch-wear.md`
+- watch P: `reports/production/watch-apple.md`
