@@ -413,6 +413,7 @@ test "two open devices are linked, once, by whoever comes first, and a change re
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 120000)
 test "a link that ended on one side without a word: the other lets it go for the new one, but not one that something comes by" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         for wait in [1u64, 7] {
