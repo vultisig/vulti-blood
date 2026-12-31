@@ -3,7 +3,7 @@
 # the desk's own ssh key and address: start.py ab KEY-FILE ADDRESS). Nothing in it is secret.
 import base64, os, sys
 here = os.path.dirname(os.path.abspath(__file__)); kind, key = sys.argv[1], open(sys.argv[2]).read().strip()
-def wall(more): return "table inet wall { chain in { type filter hook input priority 0; policy drop; ct state established,related accept; iif lo accept; meta l4proto { icmp, ipv6-icmp } accept; udp dport 1024-65535 accept; " + more + " } }"
+def wall(more): return "table inet wall { chain in { type filter hook input priority 0; policy drop; ct state established,related accept; iif lo accept; meta l4proto { icmp, ipv6-icmp } accept; udp dport 1024-65535 accept; " + more + " }; }\n"
 def file(path, text, mode="0644"): return f"- {{path: {path}, permissions: '{mode}', encoding: b64, content: {base64.b64encode(text.encode()).decode()}}}\n"
 common = "chage -d $(date +%F) -M 99999 -E -1 -I -1 root; passwd -l root; nft -f /etc/wall.nft; sysctl -w net.core.rmem_max=8388608 net.core.wmem_max=8388608"
 if kind == "c":
