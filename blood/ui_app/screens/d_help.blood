@@ -45,14 +45,15 @@ fn Topic.panels(t: Topic, w: app.words.Words) -> Vec<(str, app.sketch.Picture)> 
             (w.t("In a login field, pick Vulti. One match fills; similar sites ask first."), .FillField)
         ] }
         .Chrome => [
-            (w.t("In Settings, AutoFill, click your browser for its steps: nothing to download. Its button sits in the toolbar."), .ChromeAdd)
-            (w.with("On a login page, click it or press ⌘⇧L, then {0}. That site only.", [w.check()]), .ChromeFill)
-            (w.t("After you sign in, it offers to save the login to Vulti."), .ChromeSave)
+            (w.t("In Settings, AutoFill, click your browser."), .ChromeAdd)
+            (w.t("On a login page, click it or press ⌘⇧L."), .ChromeFill)
+            (w.t("It offers to save a new login."), .ChromeSave)
         ]
-        .Importing => if !w.os.apple() { [(w.t("Or import a CSV export, then delete the file."), .CsvImport)] } else { [
-            (w.t("In Passwords, choose Export to app, then Vulti. No file needed."), .ExportToApp)
-            (w.t("Or import a CSV export, then delete the file."), .CsvImport)
-        ] }
+        // No other app's menus are named: they are not ours to promise.
+        .Importing => {
+            let file: Vec<(str, app.sketch.Picture)> = [(w.t("From another app: export a CSV."), app.sketch.Picture.ChooseCsv), (w.t("Choose the file here, then delete it."), .CsvImport)]
+            if w.os.apple() { [(w.with("In Passwords, choose Export to app, then {0}.", [app.own_name.NAME.clone()]), .ExportToApp), file[0].clone(), file[1].clone()] } else { file }
+        }
         .NewDevice => [
             (w.t("Lost or replacing a device?"), .LostDevice)
             (w.t("Your other two devices, or one and your emergency key, bring in the new one."), .BringIn)
@@ -76,8 +77,10 @@ fn Topic.panels(t: Topic, w: app.words.Words) -> Vec<(str, app.sketch.Picture)> 
 }
 
 /// The one place outside the app that a guide is about: its button opens it.
-fn Topic.door(t: Topic, w: app.words.Words) -> Option<(str, app.Msg)> {
-    if t == .Autofill && w.os.apple() { .Some((w.t("Open AutoFill Settings"), .System { msg: .AutofillSettings })) } else { .None }
+fn Topic.door(t: Topic, w: app.words.Words) -> Option<(str, str, app.Msg)> {
+    if t == .Autofill && w.os.apple() { return .Some((w.t("Open AutoFill Settings"), "gearshape", .System { msg: .AutofillSettings })) }
+    if t == .Importing { return .Some((w.t("Choose the file"), "folder", .Sharing { msg: .PickImport })) }
+    .None
 }
 
 pub struct Help {
@@ -154,6 +157,8 @@ fn help_once(mut s: app.App) needs { app.host.Host } {
     let t: Topic = if s.screen == .Locked { .HowItWorks } else if s.screen == .Unlocked { .Autofill } else { return }
     if s.system.help.seen.contains(t) || !has_help(s, t) { return }
     s.system.help.seen.push(t)
+    // The first run's welcome was this device's introduction: this one is in Help. Where there is no such run it comes by itself, as in the released app.
+    if t == .HowItWorks && app.host.Host.now(.Flag { key: FIRST_RUN }).yes() { return }
     // Not kept, it would come at every start: rather never than always.
     if app.host.Host.now(.SetFlag { key: seen_key(t), on: true }).yes() { s.system.help.show_topic(t, s.words) }
 }
@@ -237,9 +242,13 @@ pub fn hint_help(s: app.App, mut v: ui.View<app.Msg>, key: str, text: str, t: To
 // Keep the text stationary while the drawing changes. Captions are also
 // replay controls, so a slow reader can stay on any part of the sequence.
 fn explain(s: app.App, mut v: ui.View<app.Msg>, t: Topic, width: f32, c: app.look.Ink) {
-    let panels = t.panels(s.words)
+    explain_steps(s, mut v, t.panels(s.words), s.system.help.play, s.words.os.desktop() && t == .HowItWorks, width, c, |i: u64| -> app.Msg { .System { msg: .HelpStep { topic: t, index: i } } })
+}
+
+/// `capped`: no wider than `width`, however wide the sheet is. `goes`: what a press on a line does.
+fn explain_steps(s: app.App, mut v: ui.View<app.Msg>, panels: [(str, app.sketch.Picture)], play: Playback, capped: bool, width: f32, c: app.look.Ink, goes: |u64| -> app.Msg) {
+    if panels.is_empty() { return }
     let back = v.style(ui.Style { bg: .Some(c.card), radius: 18.0, clip_children: true })
-    let capped = s.words.os.desktop() && t == .HowItWorks
     if s.still {
         let card: ui.Sizing = if capped { .Fixed { pt: width } } else { .Fill }
         for i in 0..panels.len() {
@@ -250,7 +259,6 @@ fn explain(s: app.App, mut v: ui.View<app.Msg>, t: Topic, width: f32, c: app.loo
         }
         return
     }
-    let play = s.system.help.play
     let at = std.num.min(play.panel, panels.len() - 1)
     let phase = if play.running() { play.elapsed.to_f32() / STEP_NS.to_f32() } else { 1.0 }
     let art = panels[at].1.drawn(s.words, c, s.dark, phase)
@@ -272,7 +280,7 @@ fn explain(s: app.App, mut v: ui.View<app.Msg>, t: Topic, width: f32, c: app.loo
                 app.look.wrap(mut v, "line", panels[i].0, app.look.BODY, c.word)
                 v.decorative()
             }
-            v.on_click(.System { msg: .HelpStep { topic: t, index: i } })
+            v.on_click(goes(i))
             v.describe_role(.Button)
             v.describe_name(panels[i].0)
             if active { v.describe(ui.SELECTABLE | ui.SELECTED, "") }
@@ -327,7 +335,7 @@ fn draw_help(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
                 explain(s, mut v, t, art, c)
             }
             v.col("foot", ui.Box { pad: ui.Insets.xy(0.0, if short { 4.0 } else { 16.0 }), gap: if short { 4.0 } else { 8.0 }, align: .Center }) { mut v =>
-                if t.door(s.words) is .Some(d) { app.look.button(mut v, "door", d.0, .Primary, true, c, d.1, "gearshape") }
+                if t.door(s.words) is .Some(d) { app.look.button(mut v, "door", d.0, .Primary, true, c, d.2, if s.words.os.phone() { "" } else { d.1 }) }
                 help_done(s, mut v, w, short, t.door(s.words).is_some(), c)
             }
         }

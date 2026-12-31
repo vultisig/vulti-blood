@@ -455,6 +455,62 @@ which does nothing while there is no road.
 it has the second mend of the link too (Mac queue 158). The owner's yes as before. The phone needs it as much as the Mac:
 its own log is as long.
 
+**53. IF YOU HAVE NOT BEGUN `vulti-wip/link-two` YET, TAKE 174eff4e1454efc29f42618fde60ecf79810422f INSTEAD (2026-12-31 09:50 UTC)**,
+`vulti-wip/landing-10`, build 4427: the same two mends of the link, and the texts that are easier to read. It is in its fast
+gate now. A build of 940694800 that has begun is finished and tried: for the link the two are the same.
+
+**54. THE ONE COMMIT FOR MAC AND iPHONE (2026-12-31 10:10 UTC): 895344604b046d6858b5ed51157af9c93286d04e, `vulti-wip/devices-4427`**: build
+4427 (174eff4e1) and the Inbox's mend 75d37401c, nothing else. In place of every hash named before for these two.
+The owner's yes as before. The phone's side of the ends at hello is what nobody has seen: if your build can log, each step
+of an automatic session and its end by reason, no name and no address, please have it in this one.
+
+**55. WHO REMOVES WHICH COPY IN THE INTERFACE (2026-12-31 10:40 UTC)**, after the audit; each piece has one owner:
+1. Android's own screens and build-time patches, with the three file viewers: cloud, `vulti-wip/one-ui-files`.
+2. The buttons' copies and second layouts by system in blood/ui_app: cloud, `vulti-wip/one-ui-buttons`.
+3. The fill form: Android's only, cloud. The Mac's and the iPhone's stay.
+4. The iPhone scanner's controls, drawn twice: the iOS agent, `vulti-wip/one-ui-scanner`, after the link round.
+5. The two introductions: cloud, with the guides; decided as the released app does it.
+No new layer in place of a copy; a commit for each piece with lines and size before and after; the same tests; a picture where
+a screen changes. It lands after the link and the guides. Please push the audit, file by file, as reports/ui/copies.md.
+
+**56. THE RELAY TEST THAT FAILS ON THE MAC: ONE COMMAND (2026-12-31 09:28 UTC)**. You have the failing test at hand, so you run it; the Mac agent only if you cannot.
+Branch `vulti-wip/relay-start` e2bdba9deba2d151ccfc3e6fcfbc9e5d4bad885e, measuring only, never merged; with the `blood` that runs the
+failing test, about two minutes, when the owner is not testing the link:
+`checks/net/start/start.sh /tmp/start public`
+It prints each step of the relay's start with its ms, as a program and inside `blood test`. Commit /tmp/start/start.txt as
+reports/net/start-mac.txt (no key and no address in it; look). First suspect: reading the system's roots.
+
+**57. WHY THE RELAY TEST FAILS IN THE PHONE'S WORKSPACE (2026-12-31 09:36 UTC), by reading**: ios/ui_shell/workspace.sh makes
+libtailcat's `Trust.System` answer `.Nobody` (its PYJUDGE part): on the phone Apple judges a relay and nobody in Apple's place, so
+whatever has only `Trust.System` is refused before it dials. blood/net/road/auto_tests.blood provides `Trust.System`, so there no relay
+is ever dialled: 0, however long it waits. The app provides `AskApple` (entry.blood:36) and does dial. No fault, and no patch to look for.
+To confirm, if you like: that one test in blood/ui_app/workspace.sh's folder. Entry 56 then only gives the times of the start on a
+Mac: not urgent, and from its own folder, not the phone's.
+
+**58. THE CLOSING PROMPT IS REPRODUCED AND MENDED IN THE CLOUD (2026-12-31 09:52 UTC), `vulti-wip/one-share` e596a5394; NOTHING TO BUILD
+YET**: in 4427 Done comes up exactly where Show code was, and a second tap at that point closes the sheet. Now one button, at another
+place, and nothing closes the sheet for 700 ms. If your own test of the two places is done, a line with its result is enough; no mend
+of yours. The proof on the iPhone comes with the next named commit, after 4428.
+
+**59. BUILD 4429 FOR THE OWNER'S IPHONE (2026-12-31 10:38 UTC): main `000e235826228304f770f7f1a4a6b8231cbffd7c`, fast gate 926 of 926.** In
+place of 4427; your logging on top, local only.
+1. BEFORE it goes on: the phone's log of 13:24 to 13:27, each start of the app, any crash report or end by the system for org.vulti.blood and its
+   AutoFill extension. Function, file and line only: a trap's text can hold a value.
+2. Build now; install over 4427 with the owner's yes in your session, unless an entry 60 says to wait.
+3. Look at: one Share button that also shows the code; Done at another place, nothing closes the sheet for 700 ms; the ask of a Mac that was made
+   while the phone's app was closed (within 5 s of opening it, up to 2 minutes after the ask); an answered ask stays away after the app starts anew.
+
+**60. NOT A HOLD: 4430 TAKES THE PLACE OF 4429 (2026-12-31 11:15 UTC): main `6e5d76349aae40c8b8c8ea367f5f2ac420ea9f64`, fast gate 936 of 936.** If
+4429 is not on the iPhone yet, build 4430 instead: 59 holds word for word, with this commit (the phone's log first; the owner's yes in your
+session). If 4429 is on it already, let the owner finish its tests, then 4430.
+New in it: THE FIRST-RUN PAGE, never seen on a phone: a welcome, then the permissions the system has, each with its button. It shows on a first
+start only: look at it on a simulator with an empty container, light and dark, small and large text; not by deleting the owner's vault. And
+"direct" in place of "relay" within a second where the networks allow it.
+
+**61. 4431 IN PLACE OF 4430, IF THAT IS NOT INSTALLED YET (2026-12-31 11:52 UTC): main `5e35b2108364f8ba011dcba88f51e5b6179ebdd3`, fast gate 940 of
+940.** 59 and 60 hold word for word with this commit. New: the phone tells its IPv6 addresses, read by sysctl; the layouts were checked by reading
+alone. So first start it on a simulator, linked with a Mac's copy, then the phone. If 4430 is on the phone already, leave it for the owner's tests.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

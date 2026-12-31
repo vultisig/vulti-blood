@@ -157,6 +157,34 @@ test "a first sync says how much has come: from whom, a bar and a count over the
 
 fn word(wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, id: str) -> Option<str> { std.sync.Shared.with_mutex<app.device.Files, Option<str>>(wire, |mut f: app.device.Files| -> Option<str> { if f.take(id) is .Some(x) { .Some(std.text.from_utf8_lossy(x)) } else { .None } }) }
 
+test "the way is told that it may use the local network once the person has a use for it, and not before" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+        let s = app.App.new(app.words.Words.english())
+        s.system.allowed.rows = [.Network]
+        for screen in [app.system.Screen.Welcome, .Permissions, .FillSteps] {
+            s.screen = .System { screen: screen.clone() }
+            app.sharing.tend(mut s)
+            assert word(b.wire, "near.Mac A").is_none()
+        }
+        s.system.allowed.network = .On
+        app.sharing.tend(mut s)
+        assert word(b.wire, "near.Mac A") == .Some("")
+        // Left without an answer: nothing yet, and then a code is scanned.
+        s.system.allowed.network = .Not
+        s.screen = .Locked
+        app.sharing.tend(mut s)
+        assert word(b.wire, "near.Mac A").is_none()
+        s.screen = .Scanning
+        app.sharing.tend(mut s)
+        assert word(b.wire, "near.Mac A") == .Some("")
+        s.close()
+    }
+}
+
 test "the relay map is read when the way asks for it, once, with nothing in the asking; what does not come is told as nothing" {
     let b = app.items_tests.bench()?
     defer b.end()

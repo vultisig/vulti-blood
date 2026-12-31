@@ -6,6 +6,10 @@
 /// only `ui_shell.wait.Dispatch`, which a task may use.
 namespace ui_shell.jobs
 
+/// What the system lets an app do, as the first run asks for it. `Fill`: passwords, and passkeys where one switch is for both; `Passkeys`: where they have
+/// their own. `Extension`: the one in a browser.
+@derive(Copy, Eq, Show) pub enum Permission { Network, Person, Fill, Passkeys, Extension, Browsers }
+
 pub enum Job {
     /// One file, read whole if it is at most `most` bytes: File, Cancelled, TooLarge or Failed.
     Open { ask: ui_shell.panel.Ask, most: u64 }
@@ -62,6 +66,8 @@ pub enum Job {
     Touch { reason: str }
     /// May the app notify? Yes: macOS has an answer, whichever it is.
     AskToNotify
+    /// May the app do that? `ask`: the person is asked, if the system asks at all; else it is only looked at. Yes, No, or Unknown: the system does not say.
+    Allow { what: Permission, ask: bool, reason: str }
     /// Yes, No, or Unknown.
     SafariOn { extension: str }
     /// System Settings, AutoFill: Yes or No.
@@ -112,6 +118,8 @@ pub fn saved(name: str, path: str, bytes: [u8]) -> Answer needs { std.sys.Fs } {
 /// What is asked of a person by macOS itself, besides the panels.
 pub service Person {
     fn touch(reason: str) -> Option<ui_shell.auth.Passing>
+    /// The same check, of which nothing is wanted but that the person passed it: it is ended at once.
+    fn passed(reason: str) -> bool { false }
     fn photos(most: u64) -> Option<ui_shell.show.Photos>
     /// Until it is closed, or `gone` comes. False: not shown.
     fn look(path: str, gone: ui_shell.wait.Semaphore) -> bool
@@ -192,6 +200,12 @@ fn done(move job: Job, gone: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell
         .Join { ssid: _, password } => { let p = move password; std.text.zeroize(mut p); .No }
         .Touch { reason } => match Person.touch(reason) { .Some(grant) => .Allowed { grant }, .None => .No }
         .AskToNotify => yes(ui_shell.reminder.Notices.ask())
+        // The check is tried once, and ended. Who turned it away has not turned it off.
+        .Allow { what, ask, reason } => match what {
+            .Person => if !ask { .Unknown } else if Person.passed(reason) { .Yes } else { .Unknown }
+            .Fill => match ui_shell.listed.List.on() { .Some(on) => yes(on), .None => .Unknown }
+            .Network | .Passkeys | .Extension | .Browsers => .Unknown
+        }
         .SafariOn { extension } => match ui_shell.open.Elsewhere.safari_on(extension) { .Some(on) => yes(on), .None => .Unknown }
         .AutofillSettings => yes(ui_shell.open.autofill_settings())
         .SafariSettings { extension } => yes(ui_shell.open.safari_settings(extension))
@@ -275,6 +289,7 @@ pub fn Ticket.leave(t: Ticket) needs { Entry, ui_shell.wait.Dispatch } {
 
 pub layer Person.Live: Person needs { ui_shell.auth.La, ui_shell.camera.Av, ui_shell.show.Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.wait.Main, objc.BlockRuntime, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } {
     fn touch(reason: str) -> Option<ui_shell.auth.Passing> { match move ui_shell.auth.ask(reason) { .Some(g) => .Some(g.pass()), .None => .None } }
+    fn passed(reason: str) -> bool { match move ui_shell.auth.ask(reason) { .Some(g) => { g.end(); true }, .None => false } }
     fn photos(most: u64) -> Option<ui_shell.show.Photos> { ui_shell.show.photos(most) }
     fn look(path: str, gone: ui_shell.wait.Semaphore) -> bool { ui_shell.show.look_until_closed(path, gone) }
     fn share(move what: ui_shell.show.Item, at: ui_shell.show.Spot, gone: ui_shell.wait.Semaphore) -> ui_shell.show.Shared { ui_shell.show.share(move what, at, gone) }

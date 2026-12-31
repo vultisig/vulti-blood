@@ -3,6 +3,10 @@
 /// sends is ever read.
 namespace ui_shell.door
 
+/// So many wait at the door while one is looked at. Each message of a browser is a helper of its own, and on macOS a full queue refuses as an app does that
+/// has ended (it was 8).
+const QUEUE: i32 = 64
+
 /// Who may come in, and the socket. `close` ends it.
 pub linear struct Door { priv at: Listener, priv check: ui_shell.peer.Check }
 
@@ -29,7 +33,7 @@ pub fn listening(path: str) -> Listener needs { std.os.Libc, std.sys.Fs } fails 
     let lock = locked("$path.lock")?
     let made = try {
         free(path, lock)?
-        std.os.unix_listen_with_mode(path, 8, 0o600)?
+        std.os.unix_listen_with_mode(path, QUEUE, 0o600)?
     }
     match move made {
         .Ok(fd) => {

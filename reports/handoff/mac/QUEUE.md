@@ -1510,6 +1510,103 @@ request most likely came by the relay, late, and the cable was a coincidence. Th
 the moment the phone is told. Your Mac's log of the owner's last try may have it already: please look there first, before
 the owner is asked for another round.
 
+**160. IF YOU HAVE NOT BEGUN `vulti-wip/link-two` YET, TAKE 174eff4e1454efc29f42618fde60ecf79810422f INSTEAD (2026-12-31 09:50 UTC)**,
+`vulti-wip/landing-10`, build 4427: the same two mends of the link, and the texts that are easier to read. It is in its fast
+gate now. A build of 940694800 that has begun is finished and tried: for the link the two are the same.
+
+**161. THE ONE COMMIT FOR MAC AND iPHONE (2026-12-31 10:10 UTC): 895344604b046d6858b5ed51157af9c93286d04e, `vulti-wip/devices-4427`**: build
+4427 (174eff4e1) and the Inbox's mend 75d37401c, nothing else. In place of every hash named before for these two.
+In the log of the owner's round: the time from the ask to the phone being told (159), and the ends at hello, sync_hello and
+"sealed data is malformed" with which side ended it. Two entries of org.vulti.blood under Local Network: which program is
+the second (an old build elsewhere on the disk)? Look only. "Share" becomes one button that also shows the code (decision
+91): not in this build.
+
+**162. WHO REMOVES WHICH COPY IN THE INTERFACE (2026-12-31 10:40 UTC)**, after the audit; each piece has one owner:
+1. Android's own screens and build-time patches, with the three file viewers: cloud, `vulti-wip/one-ui-files`.
+2. The buttons' copies and second layouts by system in blood/ui_app: cloud, `vulti-wip/one-ui-buttons`.
+3. The fill form: Android's only, cloud. The Mac's and the iPhone's stay.
+4. The iPhone scanner's controls, drawn twice: the iOS agent, `vulti-wip/one-ui-scanner`, after the link round.
+5. The two introductions: cloud, with the guides; decided as the released app does it.
+No new layer in place of a copy; a commit for each piece with lines and size before and after; the same tests; a picture where
+a screen changes. It lands after the link and the guides. Nothing here is for the Mac agent.
+
+**163. FIRST NOW: DID THE MAC APP GO AWAY WHILE THE POPUP WAITED? (2026-12-31 09:26 UTC)** The owner's round on 4427: Get in
+Brave with the Mac locked, the ask on the iPhone after 5 s, a tap there, no code in the popup, which then said "Vulti app did
+not start". That text comes from a poll that never starts the app: browser.sock was not there. Please look, and change nothing:
+1. a crash report of Vulti Blood (~/Library/Logs/DiagnosticReports) from 13:15 local on: the exception and the frames of the
+   thread that crashed, no paths of the owner's;
+2. when the running process started, and whether you installed or started the app between 13:21 and 13:25;
+3. the log after `code_piece_code` at 13:22:10: its last line, and whether that was a code or a "none";
+4. is ~/Library/Application Support/Vulti Blood/browser.sock there, and does the running process hold it (lsof)?
+
+**164. THE RELAY TEST THAT FAILS ON THE MAC: ONE COMMAND (2026-12-31 09:28 UTC)**. After 163. If the iOS agent has the compiler at hand and you are still rebuilding yours, it runs this (its 56).
+Branch `vulti-wip/relay-start` e2bdba9deba2d151ccfc3e6fcfbc9e5d4bad885e, measuring only, never merged; with the `blood` that runs the
+failing test, about two minutes, when the owner is not testing the link:
+`checks/net/start/start.sh /tmp/start public`
+It prints each step of the relay's start with its ms, as a program and inside `blood test`. Commit /tmp/start/start.txt as
+reports/net/start-mac.txt (no key and no address in it; look). First suspect: reading the system's roots.
+
+**165. THE LATER ASKS AND "DID NOT START": LOOK ONLY, THE MENDS ARE WRITTEN IN THE CLOUD (2026-12-31 09:33 UTC)**, on
+`vulti-wip/one-share`: the popup's button asks anew when the code is not here, a poll that failed is asked again, the browser
+socket's queue is longer. From the log and the machine, please: (a) for the owner's later tries, did `query` and `used` come from the
+extension at all? none: the popup's "Fill" did not ask; (b) entry 163's answers: a crash or not; (c) how many vulti-native-host run at
+once with the owner's usual pages open (a count, no addresses): the queue holds 8, and macOS refuses the ninth as a dead app would;
+(d) does the vault have a third device that is away? Then `waits` stays at 2 by design for ten minutes.
+
+**166. TO 163: NO CRASH REPORT DOES NOT MEAN NO CRASH (2026-12-31 09:34 UTC)**. A trap of Blood ends the program without one. What tells:
+1. the running process's start time: before 13:22 local, and the app never went away (then it was the socket's queue, 165);
+2. else launchd's word on how the earlier one ended:
+   `log show --start "2026-12-31 13:15:00" --predicate 'process == "launchd"' | grep -i "vulti.blood"` (exit 101: a trap; SIGKILL: the system or an
+   installer). Only the lines on the app's end, please.
+Only if it was a trap: a later round started from Terminal with stderr to a file. Its text can hold a value: read it first.
+
+**167. THE EXTENSION'S MENDS ARE WRITTEN (2026-12-31 09:52 UTC), `vulti-wip/one-share` e596a5394; NOTHING TO BUILD YET**: "Vulti app did
+not start" is reproduced with the app's socket out of reach for 3 s, no crash needed. They land after 4428, with the link's redial; I name one
+commit then. The extension's own files change too, so the folder in Downloads has to be made anew and loaded again in Brave: tell the
+owner so when that build is installed. 165 and 166 are still wanted: why the socket was out of reach.
+
+**168. WITH 4429, WHEN I NAME ITS COMMIT (2026-12-31 10:15 UTC); nothing before**. Beside the app, the helpers and the extension's folder:
+1. The display stays on under a pairing code: Awake.m is linked in the driver's program and in the app with AutoFill for the first time, on no
+   Mac yet. `sh mac/ui-shell/app.sh --driver FOLDER` (same.py must say "not the same: 0"); then the app from mac.sh, a pairing code left on
+   the screen for longer than the display's sleep time as it is set now. Change no setting for it.
+2. "offer -> other" is explained: ours and the released app announce under one name of Bonjour; a released app takes a new name at each lock and
+   unlock, ours asks once and is refused. Normal, nothing to look for.
+3. The line "declined yes/no" of your logging build is yours: it is in no tree of the cloud's.
+
+**169. BUILD 4429 FOR THE OWNER'S MAC (2026-12-31 10:38 UTC): main `000e235826228304f770f7f1a4a6b8231cbffd7c`, fast gate 926 of 926.** In place
+of 4427; your logging on top, local only.
+1. First 163 and 166, while 4427 still runs: the start time of the running process; if after 13:22, launchd's line. Then build.
+2. All of it anew, the app, `vulti-native-host` and the other helpers, both app extensions, the browser's folder. By 168: `mac/ext/one/build.sh`,
+   `app.sh --driver`, same.py "not the same: 0". Awake.m's linking has run on no Mac yet: a failure there comes back with its output.
+3. Install over 4427 (decisions 82, 89), unless an entry 170 says to wait. A test of two devices opened and shut in turn still runs in the cloud.
+4. THE EXTENSION: the owner has to renew it, or Brave goes on with the old one: Settings, AutoFill, Brave (the folder goes to Downloads again),
+   Reload on its card in brave://extensions, reload the page. Tell them so in one line.
+5. THE OWNER'S TESTS, Mac locked, iPhone unlocked with Vulti Blood open: (a) Get, Share on the phone: the field fills AND the phone shows the
+   code until Done; (b) a second Get for the same login at once, and one for another; (c) phone's Wi-Fi off, wait a minute, Get; (d) Get, then
+   open the phone's app 30 s later: the ask within 5 s; (e) an answered ask does not come up again. Your log's times for each.
+Known, mended in 4430: from a relay to a direct way takes some 6 s; a session may drop when a thread starves and stands again within a second.
+
+**170. NOT A HOLD: 4430 TAKES THE PLACE OF 4429 (2026-12-31 11:15 UTC): main `6e5d76349aae40c8b8c8ea367f5f2ac420ea9f64`, fast gate 936 of 936.**
+If 4429 is not installed yet, build 4430 instead: 169 and 168 hold word for word, with this commit. If 4429 is on the Mac already, let the owner finish
+its tests, then 4430. New in it: the guides with pictures (Settings, AutoFill, each browser and Safari; bringing passwords in), a relay left for a
+direct way within a second where the networks allow it, "No code came. Open Vulti on your other device, then try again."
+Look at, on a real Mac for the first time: each guide in light and dark, its button (does it open what it says, is the folder named "Vulti
+Extension"), the first start of a fresh copy with a home of its own (not the owner's vault).
+Known and open: sharing with another person may stay at "working" though the other side has it (3 of 125, not proven): if seen, the time and the log.
+
+**171. IPv6 ON A REAL MAC (2026-12-31 11:20 UTC); short, after 170's install.** From `vulti-wip/ipv6` 6bedd17c6, no app needed:
+`checks/net/libtailcat/ends/mac.sh /tmp/ends`. It compares how ours reads this Mac's addresses with how Go does and prints one line of counts, no
+address. That line into your results. It decides whether 4431 can go direct over IPv6; the layouts were checked by reading alone.
+WITH 4431, NOT NOW: the Mac's first-run rows, on a fresh user or a home of its own with no vault: (a) no question for the local network before its
+row is pressed or a device is paired; (b) press and allow: green; press and refuse: "Off" after up to 30 s; (c) after Off a press opens Privacy,
+Local Network; (d) Touch ID, filling in, Safari. Never by deleting the owner's vault or resetting a permission of the Mac's.
+
+**172. 4431 IN PLACE OF 4430, IF THAT IS NOT INSTALLED YET (2026-12-31 11:52 UTC): main `5e35b2108364f8ba011dcba88f51e5b6179ebdd3`, fast gate 940 of
+940.** 168 to 171 hold word for word with this commit; 171's rows of the Mac's first run are in it, and so is IPv6: run 171's `ends/mac.sh` FIRST, from
+this commit: if its line shows a difference between ours and Go's, install 4430 instead and send the line. If 4430 is on the Mac already, leave it
+until the owner has made its tests. (The change that did not reach the other device in 1 of 40 runs was the check's own doing: it froze the
+first device 1 s after its save. No mend of the app waits for it.)
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
@@ -2559,6 +2656,14 @@ known to the Mac session.** The number is still 26.46 (4422): tell builds apart 
   - Not proven: that it is all of it. The iPhone, without the mend, still closed a session of the mended Mac after 3 s; tries that end at hello or offer are not explained.
   - Separate and open: a device package over 524,288 bytes (6,000 made-up logins; 3,000 fit) also ends the session, in `push`.
   - The owner's Mac runs a local test build with the mend and a log of why sessions end (steps, counts, reasons). The next build replaces it.
+
+- **150: the 6,000 logins, as a script** (`large-vault/large-vault.sh`, no vault in it; it needs a pair as `pair.sh` leaves it). At 2c94b1300, local network: with 3,000 the locked copy synced with the open one (6 of 8 looks); with 6,000 never (0 of 8). "Show code" came in both once both were locked. No mend of mine for the limit.
+- **"Not connected." in a locked device's Inbox while the session is there.** Mended on `vulti-wip/inbox-connected` (75d37401c, on top of cc6923863).
+  - The owner's steps (both linked, one locks, its Inbox) on 2c94b1300 with a small vault: both sides hold a kept session and the Inbox says "Not connected." `connected()` left out a device without a name, and a locked one has no name for an open one.
+  - Now it says the name heard before, or "Device N". The new test in `auto_tests` fails before and passes after; auto, inbox, tries and pieces tests 41 of 41. The full suite was not run.
+  - Correction: my "relinks in about 3 s" was read from "Last synced"; the Inbox said "Not connected." in those runs too.
+  - Not known: whether the owner read "Not connected." or "Disconnected, time". The second is another line: a session that ended.
+- **156, first look (read only):** macOS's saved settings have two entries for `org.vulti.blood`: one set and allowed, one never set and not allowed. I did not find out which program the second is. The installed app does reach a private IPv4 address: a connection that it dialled itself stood while the Mac was locked. The page in System Settings was not opened.
 
 ## Needs the owner
 

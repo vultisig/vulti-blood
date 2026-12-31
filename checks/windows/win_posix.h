@@ -42,6 +42,8 @@ static FILE *win_fopen(const char *path, const char *how) {
     rewind(f); return f;
 }
 #define fopen win_fopen
+/* In the C library's own list and in the process's, where Blood's runtime reads. */
+static int setenv(const char *name, const char *to, int over) { return !over && getenv(name) ? 0 : _putenv_s(name, to) ? -1 : 0; }
 /* residue_calls in parts: CALL, one call by its name; PART, each fourth. */
 static int mine(int op, const char *name) { const char *c = getenv("CALL"), *p = getenv("PART"); return c ? !strcmp(c, name) : !p || op % 4 == atoi(p); }
 typedef HANDLE pthread_t;

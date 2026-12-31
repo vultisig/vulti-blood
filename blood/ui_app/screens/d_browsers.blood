@@ -16,7 +16,10 @@ pub struct Browsers {
     gone: str = ""
     /// Only the most recent AutoFill tap may show a failed-launch alert.
     settings_ask: u64 = 0
+    play: Playback = Playback {}
 }
+/// The sheet of a browser's steps is there, with nothing over it.
+pub fn steps_open(s: app.App) -> bool { s.sheet is .System { sheet } && sheet is .Steps { .. } }
 
 /// Failed: it could not be written, and the app's own folder is shown in its place.
 @derive(Copy, Eq) pub enum Out { Unasked, There, Gone, Failed }
@@ -84,16 +87,24 @@ fn browsers_turn(mut s: app.App) needs { app.host.Host } {
     if !in_settings(s) { s.system.browsers.asked = false; return }
     if s.system.browsers.asked || s.sheet != .None { return }
     s.system.browsers.asked = true
-    s.system.browsers.here = []
-    for i in 0..ui_shell.open.BROWSERS.len() { if app.host.Host.now(.Has { app: ui_shell.open.BROWSERS[i].id.clone() }).yes() { s.system.browsers.here.push(i) } }
+    look_for_browsers(mut s)
     s.system.browsers.gone = if out_gone(false) { app.extension.out_name(false) } else if out_gone(true) { app.extension.out_name(true) } else { "" }
     s.ask(.App, .SafariOn { extension: app.own_name.SAFARI.clone() }, .System { wanted: .SafariOn })
 }
 
+fn look_for_browsers(mut s: app.App) needs { app.host.Host } {
+    s.system.browsers.here = []
+    for i in 0..ui_shell.open.BROWSERS.len() { if app.host.Host.now(.Has { app: ui_shell.open.BROWSERS[i].id.clone() }).yes() { s.system.browsers.here.push(i) } }
+}
+
+/// The steps are opened from Settings and from the first run's page.
+fn has_steps(s: app.App) -> bool { in_settings(s) || s.screen == (app.Screen.System { screen: .Permissions }) }
+
 fn open_steps(mut s: app.App, n: u64) needs { app.host.Host } {
-    if !in_settings(s) || (n != SAFARI && n >= ui_shell.open.BROWSERS.len()) { return }
+    if !has_steps(s) || (n != SAFARI && n >= ui_shell.open.BROWSERS.len()) { return }
     s.close_form()
     s.sheet = .System { sheet: .Steps { browser: n } }
+    s.system.browsers.play = Playback { count: steps(s, n).len() }
     s.system.browsers.asked = false
     // The press on a browser puts the folder where a person finds it, and shows it there.
     s.system.browsers.out = .Unasked
@@ -108,11 +119,11 @@ fn open_steps(mut s: app.App, n: u64) needs { app.host.Host } {
 /// Desktop launch requests may wait in the work queue after a sheet is dismissed.
 fn step_live(s: app.App, n: u64) -> bool {
     if !s.words.os.desktop() { return true }
-    s.window && in_settings(s) && n < ui_shell.open.BROWSERS.len() &&
+    s.window && has_steps(s) && n < ui_shell.open.BROWSERS.len() &&
         s.sheet == (app.Sheet.System { sheet: .Steps { browser: n } }) && !s.asked_over()
 }
 
-/// A step's button opens the browser's own page or reveals the extension.
+/// The sheet's button opens the browser's own page and shows the extension's folder; `folder`: the folder alone.
 fn step_does(mut s: app.App, n: u64, folder: bool) needs { app.host.Host } {
     if !step_live(s, n) { return }
     if n == SAFARI { if !folder { s.ask(.App, .SafariSettings { extension: app.own_name.SAFARI.clone() }, .System { wanted: .SafariSettings }) }; return }
@@ -201,101 +212,83 @@ pub fn draw_autofill(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         if os.phone() { return }
         if os.apple() { app.row_rule(mut v, "r1", c) }
         let on = s.system.browsers.safari == .Some(true)
-        if os.apple() { told_row(mut v, "safari", "safari", s.t("Safari extension"), s.t(if on { "On. Click Vulti in Safari's toolbar on a login page." } else { "Get, Search and Save from Safari's toolbar. Nothing to download." }), c.word, c) { mut v =>
+        if os.apple() { told_row(mut v, "safari", "safari", s.t("Safari extension"), s.t(if on { "On" } else { "Fills from Safari's toolbar." }), c.word, c) { mut v =>
             app.look.button(mut v, "steps", s.t(if on { "Settings" } else { "Add" }), .Link, true, c, .System { msg: .Steps { browser: SAFARI } })
         } }
         if os.apple() { app.row_rule(mut v, "r2", c) }
         let few = s.system.browsers.here.len() == 1
-        told_row(mut v, "chrome", "puzzlepiece.extension", s.t("Chrome, Edge, Brave, Arc and Firefox"), if !s.system.browsers.gone.is_empty() { s.words.with("{0} is no longer in Downloads. Choose your browser here to put it back.", [s.system.browsers.gone.clone()]) } else { s.words.with("Add the Vulti extension from this Mac, nothing to download. Each fill asks for {0}.", [s.words.check()]) }, c.word, c) { mut v =>
+        told_row(mut v, "chrome", "puzzlepiece.extension", s.t("Chrome, Edge, Brave, Arc and Firefox"), if !s.system.browsers.gone.is_empty() { s.words.with("{0} is no longer in Downloads. Choose your browser here to put it back.", [s.system.browsers.gone.clone()]) } else { s.t("Choose your browser.") }, c.word, c) { mut v =>
             // Beside the words while there is room for them; more browsers have lines of their own.
             if few { for n in s.system.browsers.here { app.look.button(mut v, "b$n", ui_shell.open.BROWSERS[n].name, .Link, true, c, .System { msg: .Steps { browser: n } }) } }
             help_button(s, mut v, .Chrome, c)
         }
         // One for each browser on this Mac, as many beside one another as there is room for.
-        if !few && !s.system.browsers.here.is_empty() {
-            let room = s.column() - 48.0
-            let each = std.num.max((room / 92.0).to_u64(), 1)
-            v.col("browsers", ui.Box { pad: ui.Insets { left: 24.0, top: 0.0, right: 0.0, bottom: 4.0 } }) { mut v =>
-                let i: u64 = 0
-                while i < s.system.browsers.here.len() {
-                    let to = std.num.min(i + each, s.system.browsers.here.len())
-                    v.row_ix(i, ui.Box { gap: 4.0 }) { mut v => for n in s.system.browsers.here[i..to] { app.look.button(mut v, "b$n", ui_shell.open.BROWSERS[n].name, .Link, true, c, .System { msg: .Steps { browser: n } }) } }
-                    i = to
-                }
-            }
+        if !few && !s.system.browsers.here.is_empty() { browser_buttons(s, mut v, s.column() - 48.0, 24.0, c) }
+    }
+}
+
+fn browser_buttons(s: app.App, mut v: ui.View<app.Msg>, room: f32, left: f32, c: app.look.Ink) {
+    let each = std.num.max((room / 92.0).to_u64(), 1)
+    v.col("each", ui.Box { pad: ui.Insets { left, top: 0.0, right: 0.0, bottom: 4.0 } }) { mut v =>
+        let i: u64 = 0
+        while i < s.system.browsers.here.len() {
+            let to = std.num.min(i + each, s.system.browsers.here.len())
+            v.row_ix(i, ui.Box { gap: 4.0 }) { mut v => for n in s.system.browsers.here[i..to] { app.look.button(mut v, "b$n", ui_shell.open.BROWSERS[n].name, .Link, true, c, .System { msg: .Steps { browser: n } }) } }
+            i = to
         }
     }
 }
 
-enum StepDo { Nothing, Page { label: str }, Folder { label: str } }
-
-fn steps(s: app.App, n: u64) -> Vec<(str, StepDo)> {
-    if n == SAFARI {
-        return [
-            (s.t("Open Safari's settings, Extensions."), .Page { label: s.t("Open Safari Settings") }), (s.t("Tick Vulti."), .Nothing)
-            (s.t("Allow it on every website: Edit Websites, then Allow for Other Websites. Otherwise Safari asks on each site."), .Nothing)
-            (s.t("Optional: in Safari, choose View, Customize Toolbar to put Vulti where you want it."), .Nothing)
-        ]
-    }
+/// A browser's few steps: a line, and the drawing of what to press.
+fn steps(s: app.App, n: u64) -> Vec<(str, app.sketch.Picture)> {
+    if n == SAFARI { return [(s.words.with("Tick {0}.", [app.own_name.NAME.clone()]), .SafariTick), (s.t("Edit Websites: choose Allow."), .SafariAllow)] }
+    if n >= ui_shell.open.BROWSERS.len() { return [] }
     let b = ui_shell.open.BROWSERS[n]
-    let (out, folder) = (s.system.browsers.out, app.extension.out_name(b.firefox))
-    let gone = (s.words.with("{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.", [folder.clone(), b.name.clone()]), StepDo.Folder { label: s.t("Put Back") })
+    // The step, its drawing and the button name one folder.
+    let out = s.system.browsers.out
+    let which: app.sketch.Folder = if out == .Failed || out == .Unasked { .Own } else { .Out }
+    let folder = which.name(b.firefox)
+    let gone = s.words.with("{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.", [folder.clone(), b.name.clone()])
     if b.firefox {
         return [
-            (s.words.with("Open Firefox's This Firefox page. If it does not open by itself, paste {0} into the address bar.", [b.page.clone()]), .Page { label: s.words.with("Copy Address, Open {0}", [b.name.clone()]) })
-            match out {
-                .Gone => gone
-                .There => (s.words.with("Click Load Temporary Add-on, then choose manifest.json in {0} in Downloads.", [folder.clone()]), .Folder { label: s.t("Show File") })
-                _ => (s.t("Click Load Temporary Add-on, then choose manifest.json in the Vulti Extension (Firefox) folder."), .Folder { label: s.t("Show File") })
-            }
-            (s.t("Firefox removes a temporary add-on when it quits: load it again after a restart."), .Nothing)
+            (s.words.with("On {0}, click Load Temporary Add-on.", [b.page.clone()]), .FoxLoad)
+            (match out { .Gone => gone, .There => s.words.with("Choose manifest.json in {0} in Downloads.", [folder]), _ => s.words.with("Choose manifest.json in {0}.", [folder]) }, .FoxFile { folder: which })
+            (s.t("Do it again after a restart."), .FoxLoad)
         ]
     }
     [
-        (s.words.with("Open {0}'s extensions page: paste {1} into its address bar.", [b.name.clone(), b.page.clone()]), .Page { label: if s.words.os == .Linux { s.t("Copy Address") } else { s.words.with("Copy Address, Open {0}", [b.name.clone()]) } })
-        (s.t("Turn on Developer mode (top right of that page)."), .Nothing)
-        match out {
-            .Gone => gone
-            .There => (s.words.with("Click Load unpacked and choose {0} in Downloads. Keep this folder: {1} runs Vulti from it.", [folder.clone(), b.name.clone()]), .Folder { label: s.t("Show Folder") })
-            _ => (s.t("Drag the Vulti Extension folder onto the page, or click Load unpacked and choose it."), .Folder { label: s.t("Show Folder") })
-        }
-        (s.t("Pin Vulti: click the puzzle piece in the toolbar, then the pin beside Vulti."), .Nothing)
+        (s.words.with("Go to {0}. Turn on Developer mode.", [b.page.clone()]), .DevMode)
+        (match out { .Gone => gone, .There => s.words.with("Click Load unpacked, choose {0} in Downloads. Keep it there.", [folder]), _ => s.words.with("Click Load unpacked, choose {0}.", [folder]) }, .LoadUnpacked { folder: which })
+        (s.words.with("Pin {0}.", [app.own_name.NAME.clone()]), .PinIt)
     ]
 }
+/// What the sheet's one filled button says, and whether it is for the folder. An address is copied by it: a browser of Chromium's takes it from no other program.
+fn step_door(s: app.App, n: u64) -> (str, bool) {
+    if n == SAFARI { return (s.t("Open Safari Settings"), false) }
+    let b = ui_shell.open.BROWSERS[n]
+    if s.system.browsers.out == .Gone { (s.t("Put Back"), true) } else if s.words.os == .Linux && !b.firefox { (s.t("Copy Address"), false) } else { (s.words.with("Copy Address, Open {0}", [b.name.clone()]), false) }
+}
 
-/// `ExtensionSteps`: 520 wide, 24 round it, 18 between its parts.
 fn draw_steps(s: app.App, mut v: ui.View<app.Msg>, n: u64, c: app.look.Ink) {
     if n != SAFARI && n >= ui_shell.open.BROWSERS.len() { return }
     let name = if n == SAFARI { "Safari" } else { ui_shell.open.BROWSERS[n].name.clone() }
-    let wide = std.num.min(520.0, s.w - 24.0)
-    agent_panel(mut v, s.words.with("Add Vulti to {0}", [name.clone()]), wide, .Hug, c) { mut v =>
-        app.look.middle(mut v, "title", s.words.with("Add Vulti to {0}", [name.clone()]), app.look.TITLE, ui.FACE_SEMIBOLD, c.word)
+    let wide = std.num.min(400.0, s.w - 24.0)
+    let title = s.words.with("Add {0} to {1}", [app.own_name.NAME.clone(), name.clone()])
+    agent_panel(mut v, title, wide, .Hug, c) { mut v =>
+        app.look.middle(mut v, "title", title, app.look.TITLE, ui.FACE_SEMIBOLD, c.word)
         v.describe_heading()
-        v.scroll("in", ui.Box { h: .Hug, max_h: std.num.max(s.h - 190.0, 120.0), gap: 14.0 }) { mut v =>
-            if s.system.browsers.updated {
-                v.col("updated", ui.Box { style: v.style(ui.Style { bg: .Some(app.look.mixed(c.box, c.primary, 0.12)), radius: 8.0, pad: ui.Insets.all(10.0) }) }) { mut v =>
-                    app.look.wrap(mut v, "t", s.words.with("Vulti was updated. If {0} already has the extension, click its reload arrow on the extensions page (or restart {1}).", [name.clone(), name.clone()]), app.look.CALLOUT, c.word)
-                }
-            }
-            let all = steps(s, n)
-            for i in 0..all.len() {
-                v.row_ix(i, ui.Box { gap: 10.0 }) { mut v =>
-                    v.text_box("n", "${i + 1}.", .Fixed { pt: 22.0 }, .Hug, v.style(ui.Style { font: app.look.font_at(app.look.BODY, ui.FACE_SEMIBOLD, .Right), color: .Some(c.word) }))
-                    v.col("what", ui.Box { gap: 6.0, w: .Fill }) { mut v =>
-                        app.look.wrap(mut v, "t", all[i].0, app.look.BODY, c.word)
-                        match all[i].1 {
-                            .Page { label } => app.look.button(mut v, "do", label, .Link, true, c, .System { msg: .StepDo { browser: n, folder: false } })
-                            .Folder { label } => app.look.button(mut v, "do", label, .Link, true, c, .System { msg: .StepDo { browser: n, folder: true } })
-                            .Nothing => ()
-                        }
-                    }
-                }
-            }
-            app.row_rule(mut v, "rule", c)
-            app.look.say(mut v, "using", s.t("Using it"), app.look.BODY, ui.FACE_SEMIBOLD, c.word)
-            app.look.wrap(mut v, "how", s.words.with("On a login page, click Vulti in the toolbar or press ⌘⇧L, then {0}: it fills that site's login. Search finds any login; after you sign in somewhere new, it offers to save the login to Vulti.", [s.words.check()]), app.look.BODY, c.dim)
+        v.scroll("in", ui.Box { h: .Hug, max_h: std.num.max(s.h - 230.0, 100.0), gap: 14.0 }) { mut v =>
+            if s.system.browsers.updated { app.look.wrap(mut v, "updated", s.t("Already added? Click its reload arrow there."), app.look.BODY, c.word) }
+            explain_steps(s, mut v, steps(s, n), s.system.browsers.play, false, wide - 48.0, c, |i: u64| -> app.Msg { .System { msg: .StepShow { index: i } } })
         }
-        v.row("foot", ui.Box { justify: .End }) { mut v => app.look.button(mut v, "done", s.t("Done"), .Link, true, c, .Cancel) }
+        v.col("foot", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            let (label, folder) = step_door(s, n)
+            app.look.button(mut v, "door", label, .Primary, true, c, .System { msg: .StepDo { browser: n, folder } })
+            v.row("also", ui.Box { w: .Hug, gap: 20.0 }) { mut v =>
+                if n != SAFARI && !folder { app.look.button(mut v, "folder", s.t(if ui_shell.open.BROWSERS[n].firefox { "Show File" } else { "Show Folder" }), .Link, true, c, .System { msg: .StepDo { browser: n, folder: true } }) }
+                app.look.button(mut v, "done", s.t("Done"), .Link, true, c, .Cancel)
+            }
+        }
         v.key(.Enter, ui.Mods {}, .Cancel)
     }
 }

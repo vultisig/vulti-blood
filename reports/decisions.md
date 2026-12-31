@@ -1053,3 +1053,52 @@ The owner, testing 26.46 (4422) on the Mac:
 - Guides for steps outside the app: "use "simple" screenshots or images or gifs to explain", "minimal text", "I
   don't want to blow out the binary": one to three small pictures a guide, one short line each, 300 KB of
   pictures a platform at most.
+
+## 91. Share and Show code are one button (2026-12-31)
+
+The owner, with a picture of the iPhone's ask for a 2FA code that another own device waits for: "this should be the same
+button, and sharing should show it, not be separate actions".
+
+- One button, "Share": after the one check of the person it fills the field on the device that asked and shows the code
+  here, then "Done". Closing before that declines, as before. The same for a card's CVV. On every system.
+- What goes over the wire does not change: "Show code" sent the code there already.
+- An ask with no field waiting keeps its one button "Show code"; another person's ask keeps its own page.
+- From the extensions session: an ask that nobody waits for any more is sent to nobody: after the code or a "Deny", and two
+  minutes after it was asked, when the field that wanted it has given up (the released app sends it for ten minutes, until
+  every device has shown it). A device that is linked with the asking one alone hears nothing of an answer given elsewhere:
+  the wire has no word for it, and its ask stays there until it is closed.
+
+## 92. The home page's drawing always moves, and grows the longer it is watched (2026-12-31)
+
+The owner: "The home page animation- make it work always. Sometimes it pauses. And make it more enticing and interesting the
+longer you look at it. Idk come up with something interesting. Because while I'm waiting for the app to receive a prompt I
+want to be entertained."
+
+- This replaces, for the home page alone, "nothing moves while the app is at rest" of decision 46, and row 28 of
+  visual-differences.md. Everywhere else 46 stands.
+- It moves as long as the page can be seen, also when another program is in front of the Mac's window. It stands still only
+  where nobody can see it (hidden, covered, minimised, screen off) and with the system's Reduce Motion.
+- What it does is the coordinator's choice, and the owner may change it: a small sky that builds up while it is watched.
+- It says nothing about the vault: the same with one vault, two, a decoy, and whatever waits.
+- The cost (memory, processor, battery) is measured and told to the owner.
+
+## 93. The name of who sent a waiting login may be stored in the vault (2026-12-31)
+
+Asked whether the field "held_from" (the sender's name, beside a member's save that waits for the owner's review, decision
+72) may be added to the vault's own slot, the owner: "yes, add the "who sent it" field".
+
+- That one field, as on vulti-wip/held-saves, inside what is encrypted already. No other format, derivation or key handling
+  changes with it.
+- Shown before the answer: 26.6 to 26.9 opened and wrote such a vault in six mixed runs; nothing became unreadable, and an
+  older version that writes the slot loses the name alone.
+
+## 94. The link is measured and improved on rented machines (2026-12-31)
+
+The owner gave a DigitalOcean token for a test between two devices, and then: "with digital ocean I need you to hillclimb tailcat-blood
+and iroh-blood for latency, speed, bandwidth, reliability in all cases. We need to match or beat the original rust/go clients. Report
+back to me with findings".
+
+- At most three small machines at a time, tagged `vulti-link-test`, 10 dollars in all. The coordinator alone uses the token, and deletes
+  only machines it made, by their number. The account's other machines are not touched, nor are their regions used.
+- Test keys and test vaults only; loads go between our own machines and relays, not over public relays.
+- Tailcat against Go's client, iroh against the released Rust. No change of cryptography, format or wire message comes of it.
