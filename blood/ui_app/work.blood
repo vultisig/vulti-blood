@@ -674,7 +674,9 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     if how is .Shown { app.system.show_key(mut s) }
     // Written beside the window, as any change. Until then what waits for a save waits for this one.
     let notes = if how is .Other { s.unlock_event() } else { [] }
-    let _ = s.start(.App, .Save { open: s.open.lend(), all: [], notes: move notes, now: s.now, then: .First { came } })
+    // What an earlier session left of this device's uses goes with it: a save of its own would be a round that other sessions do not make.
+    let all = s.uses_to_share("")
+    let _ = s.start(.App, .Save { open: s.open.lend(), all: move all, notes: move notes, now: s.now, then: .First { came } })
     if how is .Key { .. } { app.system.code_opened(mut s) }
     // The roster may be another now, or this device's place in it.
     s.look_for_keys(false)
