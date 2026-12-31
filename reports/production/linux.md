@@ -80,7 +80,11 @@ The released app asks one after the other, this one four at once, as the Mac's.
 
 ## Day to day
 
-`checks/linux/daily.py`, new: one person, one device, the running app from the first login to the deleted vault: logins and their history, codes, cards, IDs, Wi-Fi, keys, search, sorting, retiring, notes, folders, CSV in and out, backups, decoy, locked Add and Edit, activity, renaming, deleting. @DAILY@ A code is held to RFC 6238 worked out beside it, a Wi-Fi network's QR is read from the screen by zbar, the CSV by Python's own reader. It has not been compared picture by picture with the released app.
+`checks/linux/daily.py`, new: one person, one device, the running app from the first login to the deleted vault: logins and their history, codes, cards, IDs, Wi-Fi, keys, search, sorting, retiring, notes, folders, CSV in and out, backups, decoy, locked Add and Edit, activity, renaming, deleting. 89 lines of 89 on X11 and on Wayland. A code is held to RFC 6238 worked out beside it, a Wi-Fi network's QR is read from the screen by zbar, the CSV by Python's own reader. It has not been compared picture by picture with the released app.
+
+`checks/linux/pair.py`, new: two of this app on two desktops of one computer, in one closed network: a vault of two devices made and its key checked, logins and a file synced, each opened by the other's code (from a picture of its screen; there is no camera here), saves while locked, renamed on both. 34 of 34 on both desktops. Of two edits made while they could not speak, the later one is on both, 15 to 28 s after they can again. Until then both say "Linked" and the minute of the last sync.
+
+**Found by it and mended, in the shared app:** in a note, Bold on an empty line, then a word, gave `****word`. The two marks alone are a horizontal rule, out of which our editor moved the caret; the released app leaves it between them. A test, red before.
 
 ## arm64
 
@@ -160,4 +164,4 @@ Of the Linux workspace's tests picked by name, 120 of 122 pass. The two others f
 - The breach check and Help against the real servers.
 - Firefox and Flatpak browsers: the files are written and tested as files, no such browser has run.
 - Real polkit, logind, NetworkManager, portal, camera, graphics card, Fedora, a PC without AVX.
-- The features row by row: 90 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 53 of them whole. Most of what is left needs a second device, a browser's page, an agent or a member.
+- The features row by row: 111 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 65 of them whole. Most of what is left needs a browser's page, an agent, a member of another vault or a third device.

@@ -120,7 +120,7 @@ fn play(n: std.sync.Shared<std.sync.Mutex<Net>>) needs { std.sys.Fs, std.os.Libc
         n.with_mutex { mut x => x.hold = true }
         app.system.on(mut s, .Breach { on: true }, mut c)
         turns(mut s)
-        assert !s.system.breach.out.is_empty() && asked(n).len() == 4
+        assert !s.system.breach.out.is_empty() && asked(n).len() == once
         s.close()
         turns(mut s)
         n.with_mutex { mut x => x.hold = false }
