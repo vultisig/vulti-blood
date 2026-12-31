@@ -184,6 +184,14 @@ func upgrade(_ id: UInt8) async throws {
     watch.close()
 }
 
+if CommandLine.arguments.contains("--leaks") {
+    Log.enabled = false
+    do { try await leaks(); exit(0) } catch { print("leaks: \(error)"); exit(2) }
+}
+if CommandLine.arguments.contains("--rough") {
+    Log.enabled = false
+    do { try await rough() } catch { print("rough: \(error)"); exit(2) }
+}
 let rounds = CommandLine.arguments.dropFirst().compactMap { Int($0) }.first ?? 10
 Log.enabled = CommandLine.arguments.contains("--log")
 let from = Date()

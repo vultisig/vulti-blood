@@ -52,6 +52,13 @@ a new login's use does not go with it~app/core/uses.blood~s/^    if !coming.is_e
 a device from before gets packed parts~app/core/adding.blood~s/^    a.packed = m.yes(.*$/    a.packed = true/~a new device gets a long log in packed parts
 the new device is believed before all has gone~app/core/adding.blood~s/^    if a.packed \&\& !a.parts.is_empty() { fail .*$//~pairing blocks reject
 the vault goes before the last part~app/core/adding.blood~s/^    if a.part_at == a.parts.len() {$/    if a.part_at + 1 == a.parts.len() {/~a new device gets a long log in packed parts
+an unlock ends a handshake~app/core/auto.blood~s/^        if goes_through(us, r) {.*$//~an unlock while two devices
+a device that the vault has no more goes through an unlock~app/core/auto.blood~s/ \&\& (r.peer == 0 || id_of(o, r.pin) == r.peer)$//; s/^    if r.open { if own(s) is .Some(now) .*$//~an unlock while two devices
+a session begun for one vault goes on for another~app/core/auto.blood~s/if now.mark != o.mark || id_of(now, r.pin)/if id_of(now, r.pin)/~while two devices shake hands
+a lock leaves the handshake~app/core/auto.blood~s/^    let us = if !paused \&\& now_open \&\& .*$/    let us = own(s)/~while two devices shake hands
+the open vault's list is not asked before the first word~app/core/auto.blood~s/^    if r.open { if own(s) is .Some(now) .*$//~an unlock while two devices
+who opened the vault waits for the other's dial~app/core/auto.blood~s/at != 0 \&\& s.now <= at + JUST/false/~a vault that was opened a moment ago
+it never waits for the other's dial~app/core/auto.blood~s/at != 0 \&\& s.now <= at + JUST/at != 0/~a vault that was opened a moment ago
 a deleted login is news of its uses for ever~app/core/uses.blood~s/if live.contains(id) { own.push/if true { own.push/~a login that was used here
 the code tells its text~app/screens/joining.blood~s/app.look.code(mut v, qr, s.t("Vulti code"), s.code_side(), c)/app.look.code(mut v, qr, qr, s.code_side(), c)/~a code for another
 Get shows the password~app/screens/way_in.blood~s/f.password, true, c)/f.password, false, c)/~Get while locked

@@ -2,7 +2,7 @@
 
 2026-12-27, Linux x86-64, Blood 0.0.22, the library of main 927c6ef. An experiment: nothing ships, no cryptographer has read the ports. **Nothing here ran on a watch, a simulator or a Mac.** The plan: `plan.md`.
 
-**The watch app's nine engine files, unchanged, run on the Blood core and help a phone on the Rust core: 20 rounds, 540 checks, 0 wrong.** Through the app's own Swift, 13 of 16 timed rows are faster than on the Rust; the answer to an unlock takes 0.29 of its time.
+**The watch app's nine engine files, unchanged, run on the Blood core and help a phone on the Rust core: 20 rounds, 860 checks, 0 wrong.** Through the app's own Swift, all 16 timed rows are faster than on the Rust; the answer to an unlock takes 0.36 of its time.
 
 ## What ran
 
@@ -21,36 +21,39 @@ Stand-ins, not the app's: `os`, `Security` (no keychain: the app's own memory st
 
 ## Speed
 
-Microseconds, one cloud machine with nothing else running, own back end, the median of three runs' medians. `watch/Speed.swift`: the same file over UniFFI's Swift and over the drop-in.
+**Since 31 December, main of build 4440 (`73545c3d3` merged into `vulti-wip/watch-phone`), Blood 0.0.27, the watch's compiler `826127a6`, clang's back end:
+0 of the 16 calls are over the Rust.** Microseconds, one cloud machine (x86-64, 4 processors) with nothing else running, the median of three runs' medians.
+`watch/Speed.swift`: the same file over UniFFI's Swift (`v26.9`) and over the drop-in. Not run on a Mac or a watch.
 
 | Call | Rust, µs | Blood, µs | Blood / Rust |
 |---|--:|--:|--:|
-| cosignerFirstId and cosignerLastId | 0.02 | 0.09 | 4.50 |
-| splitQr, with a vault's name | 2.59 | 0.60 | 0.23 |
-| readOffer | 56.80 | 26.86 | 0.47 |
-| SessionResponder.init, pinned, and response | 2149.71 | 732.95 | 0.34 |
-| a whole session, both ends | 5149.58 | 2409.63 | 0.47 |
-| openEnrollPart | 146.53 | 106.41 | 0.73 |
-| enrollCosigner | 2751.50 | 852.14 | 0.31 |
-| KeyShare.fromBytes | 11.89 | 7.81 | 0.66 |
-| KeyShare.toBytes | 10.70 | 4.24 | 0.40 |
-| KeyShare.deviceId, epoch, vaultPublicKey | 1.29 | 21.31 | 16.52 |
-| cosignUnlock | 2425.21 | 700.41 | 0.29 |
-| SecureSession.seal, 300 bytes | 4.37 | 2.74 | 0.63 |
-| SecureSession.open, 300 bytes, with the phone's seal | 9.02 | 5.52 | 0.61 |
-| SecureSession.seal, 60000 bytes | 297.78 | 38.07 | 0.13 |
-| SecureSession.open, 60000 bytes, with the phone's seal | 581.50 | 77.00 | 0.13 |
-| newPqIdentitySeed | 1.29 | 2.04 | 1.58 |
+| cosignerFirstId and cosignerLastId | 0.004 | 0.000 | 0.00 |
+| splitQr, with a vault's name | 1.586 | 0.179 | 0.11 |
+| readOffer | 35.848 | 22.033 | 0.61 |
+| SessionResponder.init, pinned, and response | 1322.579 | 559.272 | 0.42 |
+| a whole session, both ends | 3243.667 | 1831.468 | 0.56 |
+| openEnrollPart | 102.154 | 82.053 | 0.80 |
+| enrollCosigner | 1587.188 | 630.838 | 0.40 |
+| KeyShare.fromBytes | 7.911 | 6.571 | 0.83 |
+| KeyShare.toBytes | 7.318 | 3.470 | 0.47 |
+| KeyShare.deviceId, epoch, vaultPublicKey | 0.762 | 0.051 | 0.07 |
+| cosignUnlock | 1426.864 | 518.757 | 0.36 |
+| SecureSession.seal, 300 bytes | 3.117 | 2.301 | 0.74 |
+| SecureSession.open, 300 bytes, with the phone's seal | 6.250 | 4.625 | 0.74 |
+| SecureSession.seal, 60000 bytes | 236.265 | 29.987 | 0.13 |
+| SecureSession.open, 60000 bytes, with the phone's seal | 463.797 | 61.193 | 0.13 |
+| newPqIdentitySeed | 0.825 | 0.327 | 0.40 |
 
-**Over 1.00, three rows:**
+The three that were over on 0.0.22, and what brought them under:
 
-- **The share's id, epoch and vault key: 21 µs, the app asks at each reading of the keychain.** The library makes the short form of the vault's key and reads that again, which costs a square root. `long-point.patch` writes the long form from the coordinates it has: **1.8 µs, 1.4 of the Rust's**. It also leaves out the stack's wipe after this one call, which handles a public key only, as the calls for the id and the epoch do. Cases of cosign and key, two seeds, own back end: 335,066, 0 wrong. **It touches `mac/blood-ffi`: for that library's session.**
-  **Since 30 December** the watch's copy of the wrapper keeps the three after the first reading (`watch/kept-facts.py`, from the Wear OS session's
-  finding; all are public and fixed once a share is made): 0.06 µs against the Rust's 0.93 and 1.38 without it, medians of seven runs by turns. The first reading
-  costs what it did; `fromBytes` is 7.93 against 7.84, within the runs' spread. The engine over it: 20 rounds, 860 checks, 0 wrong; with one epoch kept for
-  all shares, every round fails. One difference: a share lost to a trap still tells a fact read before, as the released app's does. Not run on a Mac or a watch.
-- `newPqIdentitySeed`, once in a watch's life: 0.8 µs more, less than the wipe of 96 KiB of stack after it.
-- The two constants: 0.07 µs.
+- **The share's id, epoch and vault key** (21 µs, then 1.4): the watch's copy of the wrapper keeps them after the first reading (`watch/kept-facts.py`; all are
+  public and fixed once a share is made; from the Wear OS session's finding). With one epoch kept for all shares, every round of the engine fails. One
+  difference: a share lost to a trap still tells a fact read before, as the released app's does.
+- **The two constants** (0.09 against 0.02): kept once for the program, by the same script. Below 0.001 µs is what this measures no finer.
+- **`newPqIdentitySeed`** (2.04 against 1.29): main wipes 1 KiB of stack after it and not 96 (`mac/blood-ffi/pairing_calls.blood`, `1284ba30f`, that library's session,
+  which holds the count of what is left behind). Nothing of the watch's.
+
+The engine over the wrapper so changed, on the same library: 20 rounds, 860 checks, 0 wrong (`STEP=talk checks/watch/swift.sh`).
 
 `talk speed` times the C interface alone. There a message of 300 bytes is 1.15 to 1.27 of the Rust's time, for the same wipe (about 2 µs); through Swift the Rust's way costs more, and Blood is at 0.6.
 
