@@ -197,7 +197,7 @@ pub fn Table.new() -> Table { Table {} }
 
 fn name(j: ui_shell.jobs.Job) -> str {
     match j {
-        .Open { .. } => "open", .Folder { .. } => "folder", .Save { .. } => "save", .Trash { .. } => "trash", .Write { .. } => "write", .Where { .. } => "where"
+        .Open { .. } => "open", .Folder { .. } => "folder", .Save { .. } => "save", .ToPhotos { .. } => "gallery", .Trash { .. } => "trash", .Write { .. } => "write", .Where { .. } => "where"
         .Code { .. } => "code", .Pixels { .. } => "pixels", .Page { .. } => "page", .Photo { .. } => "photo", .Read { .. } => "read", .Photos { .. } => "photos"
         .Touch { .. } => "touch", .Join { .. } => "join", .Look { .. } => "look", .Png { .. } => "png", .Jpeg { .. } => "jpeg", .Camera => "camera", .CameraStop { .. } => "camera stop"
         .Fetch { .. } => "fetch", .BreachRange { .. } => "breach", .Exchange { .. } => "exchange", .AskToNotify => "notify", .SafariOn { .. } => "safari", .AutofillSettings => "autofill"
@@ -294,7 +294,7 @@ fn taken(table: std.sync.Shared<std.sync.Mutex<Table>>, ticket: u64) -> Option<u
 /// A job that is not done: its bytes are wiped, as the shell does after it. Every case is here, as in `wipe`.
 pub fn spent(move j: ui_shell.jobs.Job) {
     match move j {
-        .Save { name: _, bytes } => { let b = move bytes; b.zeroize() }
+        .Save { name: _, bytes } | .ToPhotos { name: _, bytes } => { let b = move bytes; b.zeroize() }
         .Write { bookmark: _, name: _, bytes } => { let b = move bytes; b.zeroize() }
         .Code { image } => { let b = move image; b.zeroize() }
         .Pixels { image, side: _ } => { let b = move image; b.zeroize() }
@@ -328,6 +328,12 @@ fn by_itself(root: str, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer nee
             let b = move bytes
             defer b.zeroize()
             match app.filer.save_as(root, name, b) { .File { path, .. } => ui_shell.jobs.saved(name,path,b), .Cancelled => .Cancelled, .Failed => .Failed }
+        }
+        // The gallery is a folder that must be there.
+        .ToPhotos { name, bytes } => {
+            let b = move bytes
+            defer b.zeroize()
+            if try { std.sys.Fs.write("$root/gallery/$name", b)?; true } catch { _ => false } { .Yes } else { .Failed }
         }
         .Trash { path } => yes(app.filer.trash(root, path))
         .Folder { .. } => match move app.filer.folder(root) { .Some(b) => .Folder { path: "$root/kept", bookmark: move b }, .None => .Failed }

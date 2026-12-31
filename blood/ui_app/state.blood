@@ -146,8 +146,9 @@ pub enum Msg {
     Hide { picture: u64 }
     ToCheck
     ScanCheck { on: bool }
-    /// The code's or the picture's image, to keep.
+    /// The code's or the picture's image, to keep: as a file, or in the phone's gallery.
     SaveKey
+    KeyToPhotos
     NotNow
     /// An image was dropped or chosen.
     Image { bytes: Vec<u8> }
@@ -274,6 +275,7 @@ pub enum Do {
     CheckCode
     Commit
     SaveKey
+    KeyToPhotos
     /// The name (and passphrase) of a key that was read: open.
     OpenVault
     SaveLogin
@@ -1245,6 +1247,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
             else if s.key_ends_checked() && (s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some() && !s.key_waits()) || (s.screen is .Sharing { screen: .PictureMadeOn { .. } } && !s.sharing.pics.receiving)) { s.check_error = ""; s.screen = .CheckKey { code: false } },
         .SaveKey => if s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some()) { s.todo.push(.SaveKey) },
+        .KeyToPhotos => if s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some()) { s.todo.push(.KeyToPhotos) },
         .NotNow => { if s.screen == .KeepBackup && s.open.stored.boxes_lost { s.screen = .Unlocked } else if s.screen == .SecondDevice { s.wants_third = false; s.screen = .Unlocked } }
         .Image { bytes } => {
             if s.screen == .CheckScan { s.screen = .CheckKey { code: false } }

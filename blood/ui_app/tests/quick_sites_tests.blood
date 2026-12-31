@@ -69,3 +69,47 @@ test "the places of the locked store are counted without a point, as many as a r
         }
     }
 }
+
+/// A key that answers `left` times and then not, as Android's 15 seconds after the person's check.
+layer Short(soft: view app.device.Soft, left: std.sync.Shared<std.sync.Mutex<u64>>): app.device.Keys {
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool {
+        let may = left.with_mutex { mut n => let yes = n > 0; if yes { n -= 1 }; yes }
+        if !may { return false }
+        let x = soft.shared_with(peer)
+        defer x.zeroize()
+        x.len() == 32 && std.slice.copy_bytes(mut out, x) == 32
+    }
+    fn person(_reason: str) -> bool { false }
+    fn identity() -> Vec<u8> { soft.identity.clone() }
+    fn public() -> Vec<u8> { soft.public.clone() }
+    fn identity_key() -> Vec<u8> { [] }
+    fn sign(message: [u8]) -> Vec<u8> { soft.signed(message) }
+    fn seed() -> Vec<u8> { soft.seed.clone() }
+    fn enclave() -> bool { false }
+    fn ssh_make() -> Vec<u8> { [] }
+    fn ssh_sign(_blob: [u8], _message: [u8]) -> Vec<u8> { [] }
+    fn ssh_drop(_blob: [u8]) -> bool { false }
+}
+
+test "a key that stops in the middle of a store: its answers are kept, and the next tries ask for the rest alone" {
+    let k = app.core_tests.soft()?
+    let left = std.sync.Shared.new_mutex<u64>(0)
+    defer std.sync.Shared.release_mutex<u64>(move left)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, Short(k, left) } {
+        let f = app.backup.framed(mixed())
+        let none = std.bytes.Bytes.new()
+        none.push_u32_le(0)
+        let all = app.quick.sites(f)?
+        let memo = app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_new(mut out))?
+        defer app.call.end(memo)
+        // Five at a time: as many tries as that takes, and not one answer asked for twice.
+        let tries: u64 = 0
+        let done = false
+        while !done && tries < 50 {
+            tries += 1
+            left.with_mutex { mut n => n = 5 }
+            done = try { let _ = app.quick.made(f, none, memo, 0)?; true } catch { e => { assert e.tag == 7; false } }
+        }
+        assert done && all > 12 && tries == (all + 4) / 5
+    }
+}

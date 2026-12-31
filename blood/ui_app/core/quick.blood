@@ -83,6 +83,28 @@ fn answers(points: [u8]) -> std.bytes.Bytes needs { app.device.Keys } fails { ap
     b
 }
 
+/// The same for a store, whose sites may be many: what the key answered before it stopped goes along, and that it stopped. The core keeps those answers in
+/// the memo and refuses (`vb_mac_quick_rebuild_finish`), so the next try asks for the rest alone.
+fn answers_so_far(points: [u8]) -> std.bytes.Bytes needs { app.device.Keys } fails { app.call.Fault } {
+    let i = mac.wire.In.new(points)
+    let n = i.count(4) ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "points" } }
+    let got = Vec.with_capacity(32 * n)
+    defer got.zeroize()
+    let stopped = false
+    for _ in 0..n {
+        let p = i.bytes() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "points" } }
+        let x: [u8; 32] = [0; 32]
+        defer std.mem.volatile_zero(mut x)
+        if !app.device.Keys.ecdh(p, mut x) { stopped = true; break }
+        got.push_bytes(x)
+    }
+    let b = std.bytes.Bytes.with_capacity(32 + 36 * n)
+    b.push_u32_le((got.len() / 32).to_u32())
+    for k in 0..got.len() / 32 { b.push_u32_le(32); b.push_bytes(got[32 * k..32 * k + 32]) }
+    if stopped { b.push_byte(1); b.push_u32_le(7); b.push_str("stopped") } else { b.push_byte(0) }
+    b
+}
+
 /// The memo kept from the last time this vault was open, or an empty one.
 pub fn memo(unlocked: u64) -> u64 needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
     if app.device.Disk.read(MEMO) is .Some(b) {
@@ -195,7 +217,7 @@ fn made(entries: [u8], recent: [u8], memo: u64, unlocked: u64) -> Vec<u8> needs 
     let r = app.call.made(|mut out| mac.quick.vb_mac_quick_store_rebuild_ranked_begin(memo, entries, recent, 16 - sites % 16, mut out))?
     defer app.call.end(r)
     still(unlocked)?
-    let a = answers(points_of(r)?)?
+    let a = answers_so_far(points_of(r)?)?
     defer a.zeroize()
     still(unlocked)?
     let store = app.call.made(|mut out| mac.quick.vb_mac_quick_rebuild_finish(r, a, mut out))?

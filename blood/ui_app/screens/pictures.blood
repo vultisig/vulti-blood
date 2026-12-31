@@ -170,6 +170,13 @@ fn App.gallery(s: App) -> Vec<u64> {
 
 fn want_gallery(mut s: App, at: u64) {
     let all = s.gallery()
+    // A phone's window has room for a few large ones, not for all that were leafed through.
+    if s.words.os.phone() {
+        let near: Vec<str> = []
+        for k in 0..all.len() { if k + 1 >= at && k <= at + 1 { if s.open.contents.entries[all[k]].file is .Some(f) { near.push(picture_key(.Gallery, f.blob)) } } }
+        for x in s.items.pictures.have { if x.key.starts_with("gallery/") && !near.contains(x.key) { s.items.pictures.gone.push(x.id) } }
+        s.items.pictures.have.retain { x => !x.key.starts_with("gallery/") || near.contains(x.key) }
+    }
     // The one that is looked at, and those beside it.
     for k in 0..all.len() {
         if k + 1 < at || k > at + 1 { continue }

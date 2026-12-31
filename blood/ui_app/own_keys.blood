@@ -134,7 +134,7 @@ const ANEW_REFUSED: str = "The old files could not all be moved out of the way. 
 
 /// The only page there is, while a vault is here that nothing opens.
 fn draw_stopped(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.scroll("stopped", ui.Box { w: .Fill, h: .Fill, gap: 14.0, align: .Center, justify: .Center, pad: ui.Insets.all(28.0), style: v.style(ui.Style { bg: .Some(c.surface) }) }) { mut v =>
+    scroll_middle(mut v, "stopped", 14.0, 28.0, { mut v =>
         app.look.middle(mut v, "shut", s.t(if s.own.stop == .Gone { LOST_ALL } else { SHUT }), app.look.TITLE, ui.FACE_BOLD, c.word)
         v.describe_heading()
         let why = match s.own.stop { .Elsewhere { folders } => s.words.with(SHUT_PLACE, [std.text.join(folders, "”, “")]), .Gone => s.t(LOST_ALL_SAID), _ => s.t(SHUT_KEY) }
@@ -142,7 +142,7 @@ fn draw_stopped(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if s.own.trouble == ANEW_REFUSED { app.look.middle(mut v, "no", s.t(ANEW_REFUSED), app.look.BODY, ui.FACE_REGULAR, c.error) }
         if !s.words.os.phone() { app.look.button(mut v, "quit", s.t("Quit Vulti"), .Primary, true, c, .Quit) }
         app.look.button(mut v, "anew", s.t(ANEW), .Quiet, !s.is_running("keys"), c, .AskAnew)
-    }
+    }, if s.words.os.phone() { s.h } else { 0.0 })
 }
 
 /// `keyStorage`: said where a key of this device is not in the Secure Enclave. Keep it below the controls.
