@@ -20,6 +20,8 @@ const LOOK_NS: u64 = 5_000_000_000
 /// How often the ways are compared.
 const WEIGH_NS: u64 = 100_000_000
 const MOST_HEARD: u64 = 128
+/// So many questions without an answer end a direct path, if another answers.
+const DEAD_AFTER: u64 = 3
 
 linear struct Air {
     fds: Vec<std.os.Fd>
@@ -248,6 +250,7 @@ fn Engine.mind_ways(mut e: Engine) needs { std.sys.Net, std.sys.Clock, std.sys.F
         }
         let pick = e.dials[i].way.pick(ways)
         if pick is .Some(p) { settle(mut e.dials[i].conn, ways, p, t) }
+        leave_dead(mut e.dials[i].conn, ways, t)
         let direct = goes_direct(e.dials[i].conn.way_stats())
         if direct != e.dials[i].direct { e.dials[i].direct = direct; e.dials[i].routes.tell_direct(direct) }
     }
@@ -261,6 +264,7 @@ fn Engine.mind_ways(mut e: Engine) needs { std.sys.Net, std.sys.Clock, std.sys.F
                 if tells { c.set_addresses(ends) }
                 let ways = c.way_stats()
                 if way.pick(ways) is .Some(p) { settle(mut c, ways, p, t) }
+                leave_dead(mut c, ways, t)
                 direct = goes_direct(c.way_stats())
             }
         }
@@ -303,6 +307,13 @@ fn Way.pick(mut w: Way, ways: Vec<bquic.WayStats>) -> Option<u32> {
     w.settled = true
     w.chosen = to
     .Some(to)
+}
+
+/// Not of iroh, which waits until a path was silent for 15 seconds: gives up the direct ones where nothing was answered three times over, while another
+/// path answers. The other side is told, and goes on by the other at once too, a released app as well. A new way is looked for as when there was none.
+fn leave_dead(mut c: bquic.Connection, ways: Vec<bquic.WayStats>, t: std.time.Instant) {
+    if !ways.any({ x => x.is_open && x.unanswered == 0 }) { return }
+    for x in ways { if x.is_open && x.unanswered >= DEAD_AFTER && !is_made_up(x.address) { let _ = c.close_way(x.path, t) } }
 }
 
 /// Has the connection send by path `to`, and keep the others for when it fails. A client gives up all other direct ones, as there.

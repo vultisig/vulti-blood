@@ -1,6 +1,7 @@
 // The calls of `iroh_app` as lines on standard input: `TAG CALL ...`, answered by `TAG ANSWER`. Every line has a thread of its own, as the
 // road has, so that calls can wait beside each other.
 //   iroh-check RELAYS ROOTS      relays with commas; a file with the only roots, or ""
+//   PATHS=7 in its environment: several paths in a connection, as `iroh_app.IrohDirect` has them, and its addresses told to everybody
 //   start KEYHEX|new    address NODE MS [NOT]    dial NODE ADDRESS KIND MS STOP    accept NODE KIND    stopper    cancel STOP    changed NODE
 //   write CONN N SEED CHUNK    read CONN N SEED    eof CONN    echo CONN    finish CONN    direct CONN    end HANDLE    close
 namespace iroh_check.main
@@ -33,7 +34,8 @@ pub fn main() -> u8 {
         if a.len() != 2 { return 2 }
         let relays: Vec<str> = []
         for r in a[0].split(",") { relays.push(r.clone()) }
-        let b = iroh_app.open(iroh_app.Options { relays, roots: a[1].clone() })
+        let paths = (std.num.parse_u64(std.sys.Env.var("PATHS") ?? "0") catch { _ => 0 }).to_u32()
+        let b = iroh_app.open(iroh_app.Options { relays, roots: a[1].clone(), paths, tells_all: paths > 0 })
         let all: Vec<std.sys.Thread<()>> = Vec.new_linear()
         let buffer = std.bytes.Bytes.new()
         while next_line(mut buffer) is .Some(line) {
