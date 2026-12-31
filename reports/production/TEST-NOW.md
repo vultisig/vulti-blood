@@ -44,12 +44,11 @@ when its package is there. **Where a line says "being built", the package before
 
 A build goes over an installed one only with a higher number; the four conditions of decision 89 are under "Per platform".
 
-## The packages in detail (Linux and the web app: the round before, 4424; the rest 4430)
+## The packages in detail (4430; the web app's address has 4424 still)
 
 | Platform | Where the package is | SHA-256 | Built from | State |
 |---|---|---|---|---|
-| Linux .deb, .rpm, AppImage, x64 (4430: the table on top) | attached for the owner in the Linux session's chat (no workflow makes them): `vulti-blood_26.46-4424_amd64.deb`, `vulti-blood-26.46-4424.x86_64.rpm`, `vulti-blood_26.46-4424_x86_64.AppImage` | .deb `88b344c5ef6066a4ab4f92b82e5e18466439e1c86c1e18eabd94ba36328fdd38`; .rpm `dd6b0f930601784afd97897eb025ca6c5c125c19823a40f14f32e059893c4660`; AppImage `db3264da7ffcae0da95bdf56155041e0701cce2dfc82b397116ae2e1c3664628` | **main 666d275e**; the AppImages packed from the finished .deb by `linux/pkg/appimage.sh` of 374e4eb22 (`vulti-wip/linux-files`), not on main | **26.46 (4424).** On these very files, by scripts on virtual desktops: a vault made and used 39 of 39 on X11 and on Wayland; the extension in a real Chromium 159, 33 of 33 (its shortcut set by the test, see "Known" below); an AI agent 29 of 29; a share by scanning 19 of 20, the one being the check's own (it looked for a button that is no longer on a Linux page); the .deb 15 of 15 and the .rpm 13 of 13 in a clean Ubuntu; 4424 over 4422 by apt; the AppImage 39 of 39 on X11 as root. All six: check 0, 80 pictures red. The .deb and the .rpm built on a second machine too (the release session's): the same bytes. **No real computer, no person; the icon not seen in a real desktop's menu** |
-| Linux .deb, .rpm, AppImage, arm64 | the same place: `vulti-blood_26.46-4424_arm64.deb`, `vulti-blood-26.46-4424.aarch64.rpm`, `vulti-blood_26.46-4424_aarch64.AppImage` | .deb `adcc856039d2964c896419a6766491f6f26ce2ea7af363e12af8c3b75f92a181`; .rpm `96191d4f3fb739dee52e49826e9e009c9e77a0b628829711f2b7ab1189e8213b`; AppImage `09eec28749224ed933e7d4877f28ac0c1e16a576f168b3b0baeb3c17dd860afc` | the same commit, by `linux/pkg/arm64.sh` | **26.46 (4424).** Built once; check 0; the pictures red; unpacked. **No window, no install, no keyring on arm64, by anybody** |
+| Linux, all six files | the table on top; SHA256SUMS beside them | the table on top | **main 6e5d7634** | **26.46 (4430).** x64 by scripts on virtual desktops, arm64 under emulation only. **No real computer, no person** |
 | Windows EXE, MSI, x64 and arm64 | workflow run [52954707069](https://github.com/vultisig/vulti-blood/actions/runs/52954707069), artifacts `vulti-blood-TEST-windows-x64` and `vulti-blood-TEST-windows-arm64`; a GitHub sign-in is needed; kept 14 days. In each: the setup `.exe`, the `.msi`, `READ ME.txt`, `SHA256SUMS`, `Start without Windows Hello.cmd` | x64 setup.exe `ab7eb89f142655cb4bcce03f66a499c8808cac8cdc2c5e69b553b0da2b5baf4a`, x64 .msi `825ef8317d046378e419534fe40d626a5662bd75d51a8628356b4a77f4fa0ef2`, arm64 setup.exe `94e865441e56392e5745aa3bc52bbec4ade1d39b5b117f7b325349e3adc7de3e`, arm64 .msi `d80bc2e564f51db285d475c7b9fce956c6fe265e105c59e49f4c25836920b3ab` | **main 6e5d7634** with one commit more, 89f9b50af: the window test and READ ME alone | **26.46 (4430)**, red icon, its window in screenshots. The step in which a script installs, uses and removes each of the four files passed on both processors; its counts come when the run ends. The extension's key is Alt+Shift+L. **No person has run them; Windows Hello and the `.cmd` starter have not been run** |
 | Android APK, arm64 | two APKs attached for the owner in the Android session's chat (no workflow makes them): `vulti-blood-26.46-4430-arm64-test-6e5d76349.apk` (`org.vulti.blood`) and `vulti-blood-try-26.46-4430-arm64-test-6e5d76349.apk` (`org.vulti.blood.try`, "Vulti Blood Try"). The same throwaway key as the 4422 and 4424 files, so they go over those. Rebuild of the first: `VULTI_ANDROID_ID=org.vulti.blood VULTI_APP_NAME="Vulti Blood" VULTI_CHROME_ID=- VULTI_EDGE_ID=- sh release/build.sh android OUT`, then `zipalign -P 16 4` and `apksigner` with any key; the unsigned one is `63e8b1b5f969369ca769910e053d9838d02456cacca8e5c433df37bdb8f1d4d2` | `org.vulti.blood`: `a608913fac3482f2a8535db288ed92b567efb26195e8feaac8458888071620ae`; `org.vulti.blood.try`: `f151f1fd102fdc2989a70c7a1f5feea254ec55e2d1b4450e3c5f02a182c999e6`; 14,211,485 bytes each | **main 6e5d7634** | **26.46 (4430)**, Android 12 or later, a throwaway key. The check ends 0 on the first (0 of 55); on the try one it is red for that one's own name and id alone. Both manifests: screenshots allowed, links for setting up 2FA codes taken. The same commit built for x86-64 on the emulator (Android 14), over an earlier build: its vault opened, linked to a Linux app by a relay on that machine, 59 of 59 entries. The scripts on this commit are running. **Neither has been started on an arm64 phone** |
 | The wasm app | <https://vultisig.github.io/vulti-blood/app.html> (the full app); <https://vultisig.github.io/vulti-blood/> (laptop, phones and a watch in one page, made-up data, keeps nothing). If a page looks like an old one, reload | a folder is served, no archive: `demo.wasm` `725fb38de2dc6bf2619cbf298506718215cef65c35c8dfc6cec8c868e93929ff` (read in the branch too) | **main 666d275e**; branch `gh-pages` 34c2e41f | **26.46 (4424)**, "Build 4f1d2db8" on the page. Deployed 31 December. The wasm session's suites on this module: 0 bad, in Chromium and Firefox; a vault of before opens; a pasted password leaves no copy (0 of 18); every text at its size; the red shield as the icon; "An experiment, for test vaults only" on both addresses. **Not run: Safari, a phone, pairing on this module. Nobody here has opened the address** |
@@ -127,18 +126,18 @@ touched.** Four conditions hold for every such install (decision 82's):
 ### Linux
 (the Linux session)
 
-"Vulti Blood", 26.46 (4424). It stands beside the released app. Needs glibc 2.38 (Ubuntu 24.04, Debian 13, Fedora 39 or
+"Vulti Blood", 26.46 (4430). It stands beside the released app. Needs glibc 2.38 (Ubuntu 24.04, Debian 13, Fedora 39 or
 later) and a Vulkan driver (Mesa's software one will do). `uname -m` says which files: x86_64 or aarch64.
 
 Install:
-1. Debian/Ubuntu: `sudo apt install ./vulti-blood_26.46-4424_amd64.deb` (arm: `_arm64.deb`); out:
+1. Debian/Ubuntu: `sudo apt install ./vulti-blood_26.46-4430_amd64.deb` (arm: `_arm64.deb`); out:
    `sudo apt remove vulti-blood`.
-2. Fedora: `sudo dnf install ./vulti-blood-26.46-4424.x86_64.rpm` (arm: `.aarch64.rpm`); out:
+2. Fedora: `sudo dnf install ./vulti-blood-26.46-4430.x86_64.rpm` (arm: `.aarch64.rpm`); out:
    `sudo dnf remove vulti-blood`.
-3. AppImage: `chmod +x vulti-blood_26.46-4424_x86_64.AppImage && ./vulti-blood_26.46-4424_x86_64.AppImage`; if it
+3. AppImage: `chmod +x vulti-blood_26.46-4430_x86_64.AppImage && ./vulti-blood_26.46-4430_x86_64.AppImage`; if it
    says fusermount is missing, add `--appimage-extract-and-run`.
 
-Over the files of before: the same commands, the number is higher (by apt over 4422: tried). The vault stays. A menu that
+Over the files of before: the same commands, the number is higher (by apt over 4424: tried). The vault stays. A menu that
 still shows the gold icon keeps an old picture until the next login.
 
 Start "Vulti Blood" from the applications menu. The data is in `~/.local/share/vulti-blood` and in the keyring;
@@ -170,8 +169,6 @@ Known not to work:
 - AppImage only: no unlock by the computer's own password, no folder shared between accounts, no daily reminder, no
   menu entry; the browser extension's link to the app is good only while the app is open. Use the .deb or .rpm for
   those. The released app has no AppImage: this one is for testing only.
-- In Chromium 159 the extension's shortcut Ctrl+Shift+L is not set: use its popup, or set a key at `chrome://extensions/shortcuts`
-  (the extension's own zips of 4425 have Alt+Shift+L; the one inside these packages has not).
 - No updater, no tray, no start at login (nor has the released Linux app).
 
 Rebuild of the x64 .deb and .rpm: `VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood
