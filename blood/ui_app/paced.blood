@@ -20,8 +20,7 @@ fn Paced.turn(mut p: Paced, mut w: app.walk.Walk, until: u64) needs { std.os.Lib
     let on = !p.ticks_alone && w.s.goes_on() && p.at_once < AT_ONCE
     p.at_once = if on { p.at_once + 1 } else { 0 }
     if to > now && !on {
-        let one = std.os.poll_batch(p.bell.fd(), std.os.POLLIN)
-        let _ = try std.os.Libc.poll(mut one, std.ffi.CNfds.from_u64(1), std.num.min(to - now, 1000).to_i32())
+        p.bell.wait_for(std.num.min(to - now, 1000).to_i32())
     }
     let rang = p.bell.take_signal()
     now = beat()

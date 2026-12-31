@@ -191,7 +191,7 @@ rows: another row is carried while one is~app/screens/d_rowmenu.blood~s/if !s.it
 rows: a drag that never ended holds the next one~app/screens/d_rowmenu.blood~s/^                .Start | .Cancel => /                .Start => .None\n                .Cancel => /~a held file's row
 rows: a click on a file does nothing~app/screens/d_rowmenu.blood~s/^                .End => .*/                .End => .Some(Msg.Items { msg: .Row { msg: .End } })/~a file's row is opened by a click
 rows: a pull that comes back opens the file~app/screens/d_rowmenu.blood~s/if s.items.rows.carry.is_empty() .. !pulled(e) { msg.clone() }/if !pulled(e) { msg.clone() }/~a file's row is opened by a click
-opening: a use is a save after the save~app/saves.blood~s/for e in s.uses_to_share() { all.push(e.clone()) }//~opening and saving: the page is drawn
+opening: a use is a save after the save~app/saves.blood~s/for e in s.uses_to_share(id) { all.push(e.clone()) }//~opening and saving: the page is drawn
 reach: no Card in the + menu, which every test but this makes by a message~app/screens/menus.blood~s/if k.group != k.kind ||/if k.kind == item.CARD || k.group != k.kind ||/~every row of cards
 reach: no Secret key in the locked home's + menu~app/screens/menus.blood~s/add_kinds(s, mut out, \[\], \[item.NOTE, item.CARD\])/add_kinds(s, mut out, [], [item.NOTE, item.CARD, item.SECRET])/~every row of cards
 reach: an unused login has no Retire on the health page~app/screens/health.blood~/"retire", "Retire"/d~every row of cards
@@ -298,3 +298,4 @@ sent: it goes on holding up the rest~app/core/share.blood~s/{ h.on() \&\& h.step
 sent: the next meeting is not looked at~app/core/share.blood~s/if met_since(s, h) { shared(mut s, mut h); return }/()/~a share whose last word is lost
 sent: silence is waited out where nothing was said~app/core/share.blood~s/if h.all_went() \&\& s.now >= h.quiet + LAST/if h.whole \&\& h.all_went() \&\& s.now >= h.quiet + LAST/~not a word after the package
 sent: where to confirm is not said~app/screens/share.blood~s/else if p.whole { s.t/else if true { s.t/~not a word after the package
+sent: what is left behind is not ended~app/core/share.blood~s/{ let h = move x; h.fail_with("cancelled") }/{ let h = move x; h.step = .Off }/~Lock while it is not confirmed

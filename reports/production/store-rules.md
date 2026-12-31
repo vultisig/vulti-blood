@@ -100,11 +100,28 @@ shows it; NOTICE files of ZXing, PaddleOCR and gVisor; copyright lines read from
 
 ## 2. Per store
 
+### 2a. Notices and privacy manifest in the Apple bundles and on the web page (31 December, `vulti-wip/apple-notices` d59d19ae, not on main yet)
+
+**Not to be landed (21:25 UTC): `vulti-wip/linked-notices` of the third-party session replaces this branch.** Its privacy manifest is written from the
+finished program; the one copied here is, by that session's reading, wrong for today's iPhone app. What follows is the record of what was tried.
+
+| Bundle | Gets | By | Run here (Linux) | Not run |
+|---|---|---|---|---|
+| Mac app | manifest, `NOTICE`, `THIRD-PARTY-NOTICES.md` in `Contents/Resources` | `mac/ui-shell/bundle.sh` | `bundle.sh --no-sign` with a stand-in program: all three in the bundle | signed, on a Mac |
+| Mac: Safari's extension, AutoFill | the same | `mac/ext/plugins.sh`, `mac/ui-shell/extensions/build.sh` | text of the script | the build |
+| iPhone app, AutoFill, Share, `VultiFill.framework` | the same, in the bundle's own folder | `ios/lab/project.yml` (three targets; the packages for the owner's phone), `ios/ui_shell/build.sh`, `ios/ext/build.sh` | text; the project file reads | XcodeGen, the build |
+| Apple Watch app | the notices in `words/`; keeps the released manifest | `watch/drop-in.sh` | the text steps on a copy of v26.9: the folder has them, the watch's own check of its lists is green, both projects take the folder | the build |
+| Public web page | `NOTICE.txt`, `THIRD-PARTY-NOTICES.md` | `web-demo/publish.sh` | without `--push`: exactly these two files are new, same Build 039cbc8a | the publishing |
+
+`apple-store/carried.sh APP` looks into a built app and each bundle in it, to the byte; `scripts/test-now/mac.sh` and `iphone.sh` stop on a
+fault, so the next Mac and iPhone build answers the open column. It is red on an extension without the files, on a changed notice and on a watch app
+without a manifest. `checks/notices/check.sh` asks the scripts, and was red with each of the eight files' lines taken out.
+
 ### Apple (iPhone, extensions, Mac, watch)
 
 | | Line | Rests on |
 |---|---|---|
-| RED | No `PrivacyInfo.xcprivacy`; no script copies one into app or extension | `git ls-files` (0); `ios/ui_shell/build.sh:59-110`, `ios/ext/build.sh:54-75`, `ios/lab/project.yml:13-25`, `mac/ui-shell/bundle.sh:79-91` |
+| RED until landed and built on a Mac | Mended on `vulti-wip/apple-notices` (d59d19ae), see section 2a. Before: no `PrivacyInfo.xcprivacy`; no script copies one into app or extension | `git ls-files` (0); `ios/ui_shell/build.sh:59-110`, `ios/ext/build.sh:54-75`, `ios/lab/project.yml:13-25`, `mac/ui-shell/bundle.sh:79-91` |
 | RED | Required-reason APIs really called, undeclared: UserDefaults (`ios/ui_shell/main.m:325,348,375,382`; `blood/ui_shell/settings.blood:10-12`); file timestamps (`std` `stat`/`fstat`; `blood/ui_app/core/device.blood:68`, `places.blood:76`; `mac/ui-shell/keys/TestGroup.h:47-106`); boot time (`mach_absolute_time` in the toolkit's `metal_mac.m`, `clock_gettime` in `std/rt/libc.blood`; `mac/ui-shell/keys/AutoFillStatus.m:20`). The released manifest's three reasons (CA92.1, C617.1, 35F9.1) fit | as cited |
 | GREEN | Disk space and active keyboards: not called (0 hits in ours, `std`, toolkit) | grep |
 | GREEN | Tracking none, collected data none (nothing in code collects) | section 4 |
