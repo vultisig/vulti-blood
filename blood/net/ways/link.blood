@@ -38,7 +38,8 @@ pub enum Act {
     Drop { way: u32 },
 }
 
-priv enum Body { Bytes(Vec<u8>), Again(u64), Over, Gone }
+/// `Once`: sent by the way in use at the next `poll`, and then not there any more.
+priv enum Body { Bytes(Vec<u8>), Again(u64), Once(Vec<u8>), Over, Gone }
 
 priv struct Kept { no: u64, len: u64, body: Body, at: u64 }
 
@@ -99,6 +100,8 @@ pub struct Link {
 priv const NEVER: u64 = std.u64.MAX
 /// Messages under way, whatever their size.
 priv const MOST: u64 = 1024
+/// And of those that go once: a first sync in one message is 32 MB, in pieces.
+priv const ONCE: u64 = 67_108_864
 /// Before anything was heard of a way it counts as this slow, ms; and its bytes a second, where the lower part does not say what it took.
 priv const UNKNOWN: u64 = 180
 priv const SLOW: u64 = 125_000
@@ -133,6 +136,8 @@ pub fn Link.gone(mut l: Link, way: u32, now: u64) {
     if best(l, now) is .Some(n) { use_(mut l, n, now) } else { l.alone = now }
 }
 
+/// That way goes otherwise now: from the relay to a direct path, or back.
+pub fn Link.goes(mut l: Link, way: u32, kind: Kind) { if at(l, way) is .Some(i) { l.ways[i].kind = kind } }
 /// How it goes. Not `over`, but without a way: messages are kept, and a new way is wanted.
 pub fn Link.is_over(l: Link) -> bool { l.over }
 pub fn Link.way(l: Link) -> Option<u32> { l.using }
@@ -164,6 +169,13 @@ pub fn Link.post(mut l: Link, m: [u8], now: u64) -> Option<u64> {
 pub fn Link.post_again(mut l: Link, token: u64, n: u64, now: u64) -> Option<u64> {
     if !l.takes(n, false) { return .None }
     enter(mut l, .Again(token), n, now)
+}
+/// A message that is not kept and cannot be read again: it goes now, by the way in use. If that one fails before the other side has it, the link ends, and the caller
+/// begins anew, as without this layer. None: there is no way, or too much is under way.
+pub fn Link.post_once(mut l: Link, m: [u8], now: u64) -> Option<u64> {
+    let .Some(u) = in_use(l) else { return .None }
+    if l.over || l.ways[u].late != NEVER || m.len() == 0 || m.len() > LONGEST || l.out.len() >= MOST || l.flying + m.len() > ONCE { return .None }
+    enter(mut l, .Once(m.to_vec()), m.len(), now)
 }
 priv fn enter(mut l: Link, move body: Body, len: u64, now: u64) -> Option<u64> {
     let no = l.next
@@ -197,6 +209,7 @@ priv fn empty(mut l: Link, k: u64, move to: Body) {
     let was = std.mem.replace(mut l.out[k].body, to)
     match move was {
         .Bytes(b) => { let x = b; l.held -= x.len(); x.zeroize() },
+        .Once(b) => { let x = b; x.zeroize() },
         _ => {},
     }
 }
@@ -394,6 +407,7 @@ priv fn pump(mut l: Link, now: u64) {
     while k < l.out.len() {
         match l.out[k].body {
             .Bytes(b) => { let c = b.clone(); send(mut l, u, k, c, now); c.zeroize() },
+            .Once(b) => { let c = b.clone(); send(mut l, u, k, c, now); c.zeroize(); empty(mut l, k, .Gone) },
             .Over => send(mut l, u, k, [], now),
             .Again(token) => { l.reading = .Some(l.out[k].no); l.acts.push(.Read { no: l.out[k].no, token }); return },
             // It was kept as long as it may be, and is wanted once more.

@@ -28,7 +28,7 @@ pub struct Count {
 
 /// What a world is like. `single`: one fault at a time, and never on both ways.
 @derive(Copy)
-pub struct Plan { single: bool = false, standing: bool = true, much: bool = false, ms: u64 = 40_000 }
+pub struct Plan { single: bool = false, standing: bool = true, much: bool = false, once: bool = false, ms: u64 = 40_000 }
 
 /// `posted` messages of its own, when each, and which it took back; and the next it may get.
 priv struct Side { link: ways.Link, posted: u64, next: u64, when: Vec<u64>, over: Vec<bool> }
@@ -165,7 +165,7 @@ priv fn talk(mut s: Side, k: u64, mut r: std.rand.Rng, plan: Plan, now: u64, mut
     let no = s.posted
     let long = r.below(if plan.much { 4 } else { 40 }) == 0
     let m = message(k, no, if long { 9 + r.below(if plan.much { 300_000 } else { 60_000 }) } else { 9 + r.below(1500) })
-    let n = if r.below(5) == 0 { s.link.post_again(no, size_of(no), now) } else { s.link.post(m, now) }
+    let n = if plan.once && r.below(3) == 0 { s.link.post_once(m, now) } else if r.below(5) == 0 { s.link.post_again(no, size_of(no), now) } else { s.link.post(m, now) }
     if n is .Some(_x) {
         s.posted += 1
         c.posted += 1
