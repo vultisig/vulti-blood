@@ -13,7 +13,7 @@
 |---|---|---|---|
 | Mac | `Contents/Resources/Notices/`: the notices, `NOTICE`, `LICENSE`; 26,679 bytes | Docs, "Open-source components", as the released app | `app.sh` (its linker's map); `mac/ext/one/build.sh`, if the library still has names; `linked.sh` |
 | iPhone | the app's root, the same three | the same page | `ios/ui_shell/build.sh`, `ios/ext/build.sh`, `ios/lab/project.sh`; `linked.sh` |
-| Apple Watch | the watch app's root; its notices 10.7 KB | nowhere, as the released one | `watch/drop-in.sh`; `linked.sh` |
+| Apple Watch | `words/` in the watch app, whichever project builds it; its notices 10.7 KB | nowhere, as the released one | `watch/drop-in.sh`; `linked.sh` |
 | Wasm app, published page | beside the page: `THIRD-PARTY-NOTICES.md`, `NOTICE.txt`, `LICENSE.txt` (`publish.sh`, `out.py`). **The public page has them after its next publishing** | the same page | `web-demo/build.sh` |
 | Android, Wear, Linux, Windows | the whole file, as before; Android now has `LICENSE` too | the page with everything, as before | not compared: their programs were not looked at here |
 
