@@ -587,6 +587,8 @@ Known not to work, or not known:
 - Without the iPhone app of this tree, under `org.vulti.blood`, the watch app shows its first screen and nothing more. The iPhone app now on the owner's phone has no watch part.
   It may be replaced (decision 89, under decision 82's conditions). Until it is, W6 shows checks 1 and 10 alone. W0 to W6 install nothing on the phone.
 - The core is a library for `arm64_32` on the Mac, but no app has been linked with it yet (W5a says), and it has never run on a watch.
+- Blood's own time of day is wrong on this target with the compiler of W3 (off by 179 years). The watch app does not use it: the core may not ask for a clock,
+  and all dates come from the Swift. A date that looks wrong on the watch is a finding all the same. The targets session mends it; the library is built again then.
 - A processor fault in the core ends the app with no message of ours.
 - After new keys the watch is left out and has to be added again. "This device, a watch and a QR code" at setup is not there.
 - The speed on a watch is not known. The released Vulti app and its watch app are other apps, and are not touched.
