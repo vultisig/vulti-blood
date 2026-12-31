@@ -22,6 +22,11 @@ COPIES = [
     # Between two people.
     ("another person is given what is not shared", "core/share.blood", "    let logins = app.shares.member_logins(", "    p.state.all = true\n    let logins = app.shares.member_logins(", ("4",), "never given"),
     ("another person's device keeps what it was given at first", "core/member.blood", "    app.quick.entries_into(STORE, p.entries, marks)?\n", "    if was.is_none() { app.quick.entries_into(STORE, p.entries, marks)? }\n", ("4",), ""),
+    # A member's save that the vault may not take by itself (decision 72).
+    ("a member's save that is refused is dropped", "core/share.blood", " == 1 { t.maybe.push(save) }", " == 1 { }", ("4", "4h"), "LOST"),
+    ("a member's save is held untried", "core/share.blood", "is .Some(log) { t.log = log; t.held.push(save) }", "is .Some(log) { t.log = log }; t.held.push(save)", ("4", "4h"), "not shared"),
+    ("a save that waits is marked as shared", "core/share.blood", "    let next = if t.ids.is_empty()", "    for e in s.open.contents.entries { if !t.held.is_empty() { t.ids.push(e.id.clone()) } }\n    let next = if t.ids.is_empty()", ("4", "4h"), "LEAK"),
+    ("a member's own copy is gone as soon as it is sent", "core/member.blood", "let stays = app.device.Disk.read(\"$DIR/inbox/$n.mine\").is_some()\n", "let stays = false\n", ("4", "4h"), "LOST"),
     # What helpers are told.
     ("the browser is told whatever the person says", "core/device.blood", "s.mine = s.yes; s.yes })", "s.mine = true; true })", ("1",), "said no"),
     ("a bot is given all it asked for", "screens/d_bots.blood", "for l in a.logins { if s.system.bots.ticked.contains(l.id) { ids.push(l.id.clone()) } }", "for l in a.logins { ids.push(l.id.clone()) }", ("1",), "not ticked"),

@@ -361,6 +361,8 @@ fn found_card(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink) 
                 v.button_box("edit", s.t("Edit"), .Fixed { pt: std.f32.ceil(v.measure_text(s.t("Edit"), word)) + 1.0 }, .Fixed { pt: 16.0 }, v.style(ui.Style { font: word, pad: ui.Insets.all(0.0), color: .Some(c.primary), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()), press: ui.Press.soft() }), .EditEntry)
             }
         }
+        // This device's own copy of what it saved for the owner, who has not shown it yet.
+        if f.waits { v.row("waits", ui.Box { pad: ui.Insets { left: 18.0, top: 2.0, right: 18.0, bottom: 4.0 } }) { mut v => app.look.hint(mut v, "t", s.words.with("Waiting for {0}", [s.shares_from()]), c) } }
         // `FileCard`: its name alone, and the way to it.
         if f.file is .Some(name) {
             v.row("file", ui.Box { gap: app.look.LABEL_GAP, align: .Center, pad: ui.Insets { left: 18.0, top: 0.0, right: 18.0, bottom: 12.0 } }) { mut v =>

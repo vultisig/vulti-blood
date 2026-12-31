@@ -78,8 +78,9 @@ pub fn Dev.placed(d: Dev) -> Option<str> {
 
 /// The entry's own field by the name that Copy and Reveal give it. None: not known here.
 fn own(e: vault.entry.Entry, key: str, now: u64) -> Option<str> {
-    // A network's password is a field of the item; the login's own is empty there.
-    if key == "password" { if e.item is .Some(it) { if it.fields.get_cloned(key) is .Some(p) { return .Some(p) } }; return .Some(e.password.clone()) }
+    // An item has its own, a network's password among them.
+    if e.item is .Some(it) { if it.fields.get_cloned(key) is .Some(v) { return .Some(v.clone()) } }
+    if key == "password" { return .Some(e.password.clone()) }
     if key.starts_with("past:") { let n = std.num.parse_u64(key[5..]) ?? 99999; return if n < e.password_history.len() { .Some(e.password_history[n].password.clone()) } else { .None } }
     if key == "code" {
         let t = e.totp?
