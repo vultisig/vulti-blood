@@ -85,7 +85,8 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, web: std.sync.Sh
                 .Some(text) => .Text { text: move text }
                 .None => pasted_picture(window)
             }
-            .Permits => .Text { text: "" }
+            // The rows of the first run: the browsers that are here; the rest asks nothing on Linux.
+            .Permits => .Text { text: "browsers" }
             .Joins => can_join(desk)
             .CameraShot { camera } => shot(desk, camera.number())
             .CameraPreview { camera } => preview(desk, camera.number())
