@@ -63,7 +63,12 @@ fi
 # (it is the same on every build: two here gave one). Without that line the store stands on the compiler's sum and the toolkit's commit alone.
 STD=$(sed -n 's/^BLOOD_STD_SHA256=//p' "$root/release/pins" | head -1)
 got=$(cd std && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-64)
-[ -z "$STD" ] || [ "$got" = "$STD" ] || { echo "tools: the std store in $V/std is $got, release/pins names $STD" >&2; exit 1; }
+if [ -n "$STD" ] && [ "$got" != "$STD" ]; then
+    echo "tools: the std store in $V/std is $got, release/pins names $STD. Its files, for a comparison with a store that is the pin's:" >&2
+    (cd std && find . -type f | LC_ALL=C sort | while IFS= read -r f; do echo "  $(sha256sum < "$f" | cut -c1-16) $(wc -c < "$f") $(echo "$f" | awk -F/ '{ print (NF > 2 ? substr($(NF - 1), 1, 10) "/" : "") substr($NF, 1, 40) }')"; done) >&2
+    for f in $(find std -name '*.so'); do echo "  $f:"; readelf -p .comment "$f" | grep -E '\[' || :; done >&2
+    with >&2; exit 1
+fi
 # Which std the store is of, by the one folder under k2-std: BLOOD_STD_KEY of release/pins is the pinned compiler's own std (the toolkit
 # branch's older std gives another name), on any host; refused on another.
 KEY=$(sed -n 's/^BLOOD_STD_KEY=//p' "$root/release/pins" | head -1); key=$(ls std/k2-std 2> /dev/null | tr '\n' ' ' | sed 's/ $//')
