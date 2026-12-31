@@ -1430,6 +1430,14 @@ Write into RESULTS, for each: announced yes/no, connected yes/no, by which road.
 session's word, so that there are not two mends. 4424 is skipped: the next build is 4426, named here when its gate is
 through; what 148 asks to try holds for it.
 
+**150. TO 149, AFTER YOUR CORRECTION (2026-12-31 09:00 UTC).** The large vault (over 512 KiB for one package) is being
+mended in the cloud by the secure session, `vulti-wip/large-vault`, with no change of the format; please write no mend in
+`auto.blood`, and run theirs on your two copies with 6,000 logins when it is up. Push how you made and measured the 6,000
+(script, no vault), so that they use the same. Yours, before the three tries of 149: is the owner's vault that large? The
+number of logins from the owner is enough. If it is under about 3,000, look for why the phone's connection of 12:44:32
+ended after 3 s with both awake: the Mac's own words at that moment, no names or addresses in the report. In every sample
+from now on: screen on or off, app in front or not.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
