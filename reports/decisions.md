@@ -1129,3 +1129,18 @@ best automatically. No excuses."
 - Taken by the coordinating session on the design (`reports/net/ways.md`): it is a new part of the protocol, inside the sealed channel and only between two devices that
   both know it. A message not yet acknowledged is kept unsealed, at most 1 MB in all, in wiped memory, 30 s at the longest, and gone at a lock; larger things are read again
   from their source. A phone holds no second way at rest until its cost to the battery is measured.
+
+## 97. The link takes care of itself: near, direct or relay, wherever the devices are (2026-12-31)
+
+The owner: "I want a bulletproof bonjour-tailcat-iroh switching protocol that adapts, optimises, switches and syncs no matter what. The user sees a
+blistering fast sync only. That don't do anything apart from the initial sync." And: "it continually chooses the best relay protocol no matter if they
+change location in the world."
+
+- 96 carries it, with the local network (Bonjour) as a way beside tailcat and iroh, direct and by relay. After the first pairing nobody chooses, presses,
+  retries or reads anything about the link; what is shown of it is at most the one word it has now.
+- The relay is chosen anew all the time, and for the pair: the one with the least time there and back between the two, not the nearest to one of them;
+  looked at again at each start, wake, change of network and address, and now and then in use, with a margin so that it does not flap.
+- Who moves is still found: the new way stands before the old one is left; a device goes on answering where the others last knew it, until each has said
+  that it has the new address; two that both moved while apart find each other by what each still knows.
+- What stays the person's: the first pairing, each "Share" and "Allow", and Lock.
+- What no protocol can do, told to the owner: a phone's system stops an app that is not in front. It catches up when it is opened, goal: under a second.

@@ -39,6 +39,8 @@ pub enum Job {
     Png { picture: app.keys.Pixels, name: str }
     /// The rest of an opening, once this vault's devices, or its key, have opened it: ten thousand logins take seconds.
     Enter { stored: app.stored.Stored, unlocked: u64, now: u64, then: Entering }
+    /// The next part of that: see `Answer.Opening`.
+    EnterOn { open: app.session.Open, came: Vec<u8>, now: u64, then: Entering }
     /// The vault `name` opened with `key`, which is the job's; 0: with the code `text`.
     Open { key: u64, text: str, passphrase: str, name: str, reason: str, now: u64 }
     /// The end of what the state has let go of.
@@ -62,6 +64,8 @@ pub enum Answer {
     File { name: str, bytes: Vec<u8> }
     /// Read, and shown before it is written. `came`: what was merged into it.
     Entered { open: app.session.Open, came: Vec<u8>, then: Entering }
+    /// It takes longer: so much is open, and another job goes on with it, unless a Lock or a Cancel comes first. Nothing of it is read or shown yet.
+    Opening { open: app.session.Open, came: Vec<u8>, now: u64, then: Entering }
     /// The person said no, or there is no such vault here.
     Declined
     /// Its key and the name go back: a backup may bring the vault here (group C).
@@ -118,7 +122,7 @@ pub service Worker {
 }
 
 /// The name `is_running` asks by.
-pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Even => "even", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
+pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Even => "even", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } | .EnterOn { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
 
 /// The first half of a change that the person made: files are sealed before their entries are saved, imported codes placed, a backup's records merged.
 /// Every other job of the open vault reads, or writes what is made anew at the next unlock.
@@ -133,11 +137,15 @@ pub fn App.halfway(s: App) -> bool {
 /// Starts `job` after this turn. Its number.
 pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
     s.last_job += 1
+    if job is .Enter { .. } || job is .Open { .. } { s.opening = (0, 0) }
     s.running.push(Running { id: s.last_job, span, what: job.what(), keeps: span == .Vault && job.keeps() })
     s.jobs.push((s.last_job, move job))
     s.last_job
 }
 
+/// How much of the vault is open, of a hundred, to be shown while it opens: only where that takes longer than half a second. Of the one that is being opened
+/// alone, vault or decoy; a number of logins is not said.
+pub fn App.opens_shown(s: App) -> Option<u64> { if s.opening.0 >= 2 && s.is_running("open") { .Some(s.opening.1) } else { .None } }
 pub fn App.is_running(s: App, what: str) -> bool { for r in s.running { if r.what == what { return true } }; false }
 
 /// Nobody waits for these any more.
@@ -324,6 +332,7 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Key { key, picture } => key_read(mut s, key, picture)?,
         .File { name, bytes } => s.key_made(name, move bytes),
         .Entered { open, came, then } => entered(mut s, move open, move came, then)?,
+        .Opening { open, came, now, then } => { s.opening = (s.opening.0 + 1, open.opened_part()); let _ = s.start(.Run, .EnterOn { open: move open, came: move came, now, then: move then }) }
         .Declined => { s.stop(); s.rest() }
         .NoVault { key, name } => { let picture = s.scanned.is_empty(); s.stop(); s.offer_restore(move name, key, picture) }
         .Done => (),
@@ -347,7 +356,7 @@ fn drop_answer(move a: Answer) {
         .Sealed { text } => { let t = move text; std.text.zeroize(mut t) }
         .File { bytes, .. } => { let b = move bytes; b.zeroize() }
         .Key { key, .. } => app.call.end(key),
-        .Entered { open, then, .. } => { let o = move open; o.end(); then.end() }
+        .Entered { open, then, .. } | .Opening { open, then, .. } => { let o = move open; o.end(); then.end() }
         .NoVault { key, name } => { let n = move name; std.text.zeroize(mut n); app.call.end(key) }
         .Rebuilt { list, .. } => app.host.spent(move list),
         .Done | .QuickPart { .. } | .Closed { .. } | .Declined | .Kept { .. } | .OwnKeys { .. } => (),
@@ -362,7 +371,7 @@ fn drop_answer(move a: Answer) {
 
 /// Its job had `Keys.keep`.
 fn Answer.kept(a: Answer) -> bool {
-    match a { .Entered { .. } => true, .Sharing { answer } => answer is .Person { yes: true, .. } || answer is .Renewed { .. }, _ => false }
+    match a { .Entered { .. } | .Opening { .. } => true, .Sharing { answer } => answer is .Person { yes: true, .. } || answer is .Renewed { .. }, _ => false }
 }
 
 /// One job to its end, on whatever thread this is.
@@ -391,9 +400,11 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             .File { name, bytes: app.device.png_of(p) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "Not saved" } } }
         }
         .Enter { stored, unlocked, now, then } => {
-            let (o, came) = try { app.keys.enter_shown(move stored, unlocked, now)? } catch { e => { then.end(); fail e } }
-            .Entered { open: move o, came, then }
+            let (o, came) = try { app.keys.enter_begun(move stored, unlocked)? } catch { e => { then.end(); fail e } }
+            entered_on(move o, move came, now, move then)?
         }
+        // The check that opened it was kept with the first part (`open_with`).
+        .EnterOn { open, came, now, then } => entered_on(move open, move came, now, move then)?
         .End { old } => { let o = move old; o.end(); .Done }
         .Save { open, all, notes, now, then } => run_save(move open, move all, notes, now, move then)
         .Close { open, unsaved } => {
@@ -496,9 +507,17 @@ fn open_with(key: u64, text: str, passphrase: str, name: str, reason: str, now: 
     }
     let st = v
     let (u, share) = try { app.keys.unlock_with(st, k)? } catch { e => { st.end(); fail e } }
-    let (o, came) = try { app.keys.enter_shown(move st, u, now)? } catch { e => { app.call.end(share); fail e } }
+    let (o, came) = try { app.keys.enter_begun(move st, u)? } catch { e => { app.call.end(share); fail e } }
+    let a = entered_on(move o, move came, now, .Key { share })?
     app.device.Keys.keep()
-    .Entered { open: move o, came, then: .Key { share } }
+    move a
+}
+
+/// A vault that is unlocked: read, or a part of the way there.
+fn entered_on(move open: app.session.Open, move came: Vec<u8>, now: u64, move then: Entering) -> Answer needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+    let o = move open
+    let read = try { if o.open_on()? { o.read(now)?; true } else { false } } catch { e => { o.end(); then.end(); fail e } }
+    if read { .Entered { open: move o, came: move came, then: move then } } else { .Opening { open: move o, came: move came, now, then: move then } }
 }
 
 // ------------------------------------------------------------- the threads

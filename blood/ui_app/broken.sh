@@ -597,6 +597,9 @@ unread file: a member says that it is new~app/core/joined.blood~s/let was = app\
 refused: a package is made of it~app/core/share.blood~s/^    if s\.refused { fail app\.stored\.unwritten() }$//~what the disk refused is given to nobody
 refused: a share does not save first~app/core/share.blood~s/\.Saved => if s\.refused {/.Saved => if false {/~what the disk refused is given to nobody
 refused: it is not noted~app/saves.blood~s/^    s\.refused = fault\.is_some()$//~what the disk refused is given to nobody
+many logins: a part has no end~app/core/session.blood~s/ - from >= o\.opens_for { return false }/ - from >= 86400000000000 { return false }/~opened in parts
+many logins: how far it is stands still~app/core/session.blood~s/^        o\.opened = std\.num\.max(o\.opened, n)$/        if done { o.opened = n }/~opened in parts
+many logins: the number comes at once~app/jobs.blood~s/if s\.opening\.0 >= 2 \&\& s\.is_running/if s.opening.0 >= 1 \&\& s.is_running/~while a large vault opens
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"
