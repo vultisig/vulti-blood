@@ -119,5 +119,22 @@
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "Dein Tresor ist jetzt auf zwei Geräten, und dein altes Bild öffnet ihn nicht mehr. Lösche die alten Backups.",
   "the picture no longer opens this vault's backups: make a new key": "Dein Bild öffnet die Backups dieses Tresors nicht mehr: Erstelle einen neuen Schlüssel",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "„{0}“ ist nicht mehr in „Downloads“, deshalb läuft Vulti in {1} nicht mehr. Leg den Ordner zurück und lade Vulti dann auf jener Seite neu.",
-  "{0} is no longer in Downloads. Choose your browser here to put it back.": "„{0}“ ist nicht mehr in „Downloads“. Wähle hier deinen Browser, um den Ordner zurückzulegen."
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "„{0}“ ist nicht mehr in „Downloads“. Wähle hier deinen Browser, um den Ordner zurückzulegen.",
+  "Welcome to Vulti": "Willkommen bei Vulti",
+  "Your passwords, passkeys and codes. Protected across your devices.": "Deine Passwörter, Passkeys und Codes. Auf all deinen Geräten geschützt.",
+  "Set up this device": "Dieses Gerät einrichten",
+  "Tap each one to allow it. You can change them later in Settings.": "Tippe zum Erlauben auf jeden Punkt. Du kannst das später in den Einstellungen ändern.",
+  "Local network": "Lokales Netzwerk",
+  "Finds your other devices, to unlock and sync.": "Findet deine anderen Geräte zum Entsperren und Synchronisieren.",
+  "Checks it's you before anything opens or fills.": "Prüft, ob du es bist, bevor etwas geöffnet oder ausgefüllt wird.",
+  "AutoFill and passkeys": "Automatisches Ausfüllen und Passkeys",
+  "Signs you in to apps and websites.": "Meldet dich bei Apps und Websites an.",
+  "Off. Tap to turn it on in Settings.": "Aus. Tippe, um es in den Einstellungen einzuschalten.",
+  "Allowed": "Erlaubt",
+  "Turn on Touch ID for Vulti": "Touch ID für Vulti einschalten",
+  "Turn on Face ID for Vulti": "Face ID für Vulti einschalten",
+  "Signs you in without a password.": "Meldet dich ohne Passwort an.",
+  "Passkeys": "Passkeys",
+  "Browser extension": "Browser-Erweiterung",
+  "Fills and saves logins in your browser.": "Füllt Logins in deinem Browser aus und sichert sie."
 }

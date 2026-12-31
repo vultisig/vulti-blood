@@ -20,6 +20,8 @@ pub enum Now {
     Has { app: str }
     Finder { path: str }
     CameraSettings
+    /// The app's own page in the system's settings, where a refused permission is turned on. No: the system has none.
+    AppSettings
     /// The code the running camera has seen: Text (SECRET), once; Yes: a passkey sign-in code, once; No. `on`: it looks for
     /// the next one then.
     CameraSees { camera: ui_shell.camera.Running, on: bool }
@@ -60,6 +62,9 @@ pub enum Now {
     /// A number set on this Mac by its name in `UserDefaults` (on is 1, off 0): Text, or No when it never was; and to set it.
     Kept { key: str }
     Keep { key: str, value: u64 }
+    /// What the first run asks the person to allow (screens/d_first.blood), in its order: Text, of "network person fill passkeys extension" those that this
+    /// layer answers `Job.Allow` for; empty: none, the welcome alone. No: no first run.
+    Permits
     /// "26.6 (1)", out of the bundle.
     Version
     /// Text: the folder of the bundle's resources, and under it the person's languages, best first, a line for each. No: outside a bundle.
@@ -202,7 +207,7 @@ fn name(j: ui_shell.jobs.Job) -> str {
         .Open { .. } => "open", .Folder { .. } => "folder", .Save { .. } => "save", .ToPhotos { .. } => "gallery", .Trash { .. } => "trash", .Write { .. } => "write", .Where { .. } => "where"
         .Code { .. } => "code", .Pixels { .. } => "pixels", .Page { .. } => "page", .Photo { .. } => "photo", .Read { .. } => "read", .Photos { .. } => "photos"
         .Touch { .. } => "touch", .Join { .. } => "join", .Look { .. } => "look", .Png { .. } => "png", .Jpeg { .. } => "jpeg", .Camera => "camera", .CameraStop { .. } => "camera stop"
-        .Fetch { .. } => "fetch", .BreachRange { .. } => "breach", .Exchange { .. } => "exchange", .AskToNotify => "notify", .SafariOn { .. } => "safari", .AutofillSettings => "autofill", .SafariSettings { .. } => "safari settings"
+        .Fetch { .. } => "fetch", .BreachRange { .. } => "breach", .Exchange { .. } => "exchange", .AskToNotify => "notify", .Allow { .. } => "allow", .SafariOn { .. } => "safari", .AutofillSettings => "autofill", .SafariSettings { .. } => "safari settings"
         .Share { .. } => "share", .List { .. } => "list", .ListAdd { .. } => "list add", .ListPick { .. } => "list pick", .ListClear => "list clear"
     }
 }
@@ -248,7 +253,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
         match ask {
             .Site { url } => if url.starts_with("https://") || url.starts_with("http://") { .Yes } else { .No }
             .Mail { url } => if url.lower().starts_with("mailto:") { .Yes } else { .No }
-            .SiteIn { .. } | .Finder { .. } | .CameraSettings | .Remind { .. } | .CameraView { .. } => .Yes
+            .SiteIn { .. } | .Finder { .. } | .CameraSettings | .AppSettings | .Remind { .. } | .CameraView { .. } => .Yes
             .CameraSees { on, .. } => in_view(table, on)
             .Phone { .. } => .No
             .PhonePhoto => from_phone(table)
@@ -275,6 +280,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
             .ExtensionOut { firefox, put } => app.extension.out(root, "$root/Downloads", firefox, put)
             .Pasted { .. } => pasted(table)
             .CameraShot { .. } => from_phone(table)
+            .Permits => try { .Text { text: std.sys.Fs.read_text("$root/permits")?.trim().clone() } } catch { _ => .No }
             .Joins => if (try { std.sys.Fs.exists("$root/joins")? } catch { _ => false }) { .Yes } else { .No }
             .Boot => .Text { text: "${((std.num.parse_f64((try { std.sys.Fs.read_text("/proc/uptime")? } catch { _ => "" }).split(" ")[0]) ?? 0.0) * 1000000000.0).to_u64()}" }
             .Number { n, .. } => .Text { text: "$n" }
@@ -310,7 +316,7 @@ pub fn spent(move j: ui_shell.jobs.Job) {
         .Join { ssid: _, password } => { let p = move password; std.text.zeroize(mut p) }
         .Jpeg { pixels } => { let p = move pixels; p.wipe() }
         .Open { .. } | .Folder { .. } | .Trash { .. } | .Where { .. } | .Photos { .. } | .Look { .. } | .Camera | .CameraStop { .. } | .Fetch { .. } | .BreachRange { .. } | .Touch { .. } => ()
-        .AskToNotify | .SafariOn { .. } | .AutofillSettings | .SafariSettings { .. } | .ListAdd { .. } | .ListPick { .. } | .ListClear => ()
+        .AskToNotify | .Allow { .. } | .SafariOn { .. } | .AutofillSettings | .SafariSettings { .. } | .ListAdd { .. } | .ListPick { .. } | .ListClear => ()
         .List { passkeys, logins } => { let (p, l) = (move passkeys, move logins); for x in mut p { std.text.zeroize(mut x.user) }; for x in mut l { std.text.zeroize(mut x.label) } }
     }
 }
@@ -364,6 +370,8 @@ fn by_itself(root: str, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer nee
         .Look { .. } => .Yes
         .AskToNotify | .ListAdd { .. } | .ListPick { .. } | .ListClear | .List { .. } | .SafariSettings { .. } => .Yes
         .SafariOn { .. } => .Unknown
+        // A test's person says yes to what is asked.
+        .Allow { ask, .. } => if ask { .Yes } else { .Unknown }
         // A picture's words, a PDF, Photos, Touch ID and System Settings are not here. Touch ID is `Keys.person`'s stand-in.
         .Read { image, .. } => { let b = move image; b.zeroize(); .No }
         .Page { pdf, .. } => { let b = move pdf; b.zeroize(); .No }

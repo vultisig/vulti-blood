@@ -119,5 +119,22 @@
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "Tu bóveda está ahora en dos dispositivos y tu imagen anterior ya no la abre. Elimina las copias de seguridad anteriores.",
   "the picture no longer opens this vault's backups: make a new key": "Tu imagen ya no abre las copias de seguridad de esta bóveda: crea una llave nueva",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0} ya no está en Descargas, así que Vulti ha dejado de funcionar en {1}. Vuelve a ponerla y recarga Vulti en esa página.",
-  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} ya no está en Descargas. Elige aquí tu navegador para volver a ponerla."
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} ya no está en Descargas. Elige aquí tu navegador para volver a ponerla.",
+  "Welcome to Vulti": "Te damos la bienvenida a Vulti",
+  "Your passwords, passkeys and codes. Protected across your devices.": "Tus contraseñas, llaves de acceso y códigos. Protegidos en todos tus dispositivos.",
+  "Set up this device": "Configura este dispositivo",
+  "Tap each one to allow it. You can change them later in Settings.": "Toca cada opción para permitirla. Puedes cambiarlas luego en Ajustes.",
+  "Local network": "Red local",
+  "Finds your other devices, to unlock and sync.": "Encuentra tus otros dispositivos para desbloquear y sincronizar.",
+  "Checks it's you before anything opens or fills.": "Comprueba que eres tú antes de abrir o rellenar nada.",
+  "AutoFill and passkeys": "Autorrelleno y llaves de acceso",
+  "Signs you in to apps and websites.": "Inicia sesión en apps y sitios web.",
+  "Off. Tap to turn it on in Settings.": "Desactivado. Toca para activarlo en Ajustes.",
+  "Allowed": "Permitido",
+  "Turn on Touch ID for Vulti": "Activa Touch ID para Vulti",
+  "Turn on Face ID for Vulti": "Activa Face ID para Vulti",
+  "Signs you in without a password.": "Inicia sesión sin contraseña.",
+  "Passkeys": "Llaves de acceso",
+  "Browser extension": "Extensión del navegador",
+  "Fills and saves logins in your browser.": "Rellena y guarda inicios de sesión en tu navegador."
 }

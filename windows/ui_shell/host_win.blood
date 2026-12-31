@@ -147,6 +147,8 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             .CameraSees { camera, on } => app.camera_win.sees(eye, camera.number(), on)
             .CameraView { camera, window } => said_yes(app.camera_win.view(camera, window))
             // As the released app: the button is there, and says so where there is no adapter.
+            .Permits => .Text { text: "" }
+            .AppSettings => .No
             .Joins => .Yes
             .Pasted { .. } => app.device.pasted()
             .CameraShot { camera } => app.device.shot(camera)
@@ -185,7 +187,7 @@ fn no_handler(move j: ui_shell.jobs.Job) -> ui_shell.jobs.Answer {
     let answer: ui_shell.jobs.Answer = match j {
         // Windows reminders have no separate app permission prompt.
         .AskToNotify => .Yes
-        .SafariOn { .. } => .Unknown
+        .SafariOn { .. } | .Allow { .. } => .Unknown
         .List { .. } | .ListAdd { .. } | .ListPick { .. } | .ListClear | .Touch { .. } | .AutofillSettings | .SafariSettings { .. } => .No
         _ => .Failed
     }

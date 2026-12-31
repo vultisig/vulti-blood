@@ -508,12 +508,17 @@ fn setup_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             app.look.hint(mut v,"detail",s.t(choices[s.setup_choice.to_u64()-1].3),c)
         }
     }
+    continue_button(s, mut v, width, compact, c, .Setup { devices: s.setup_choice })
+}
+
+/// Continue, at the end of a page of the way in: the setup's, and the first run's.
+fn continue_button(s: App, mut v: ui.View<Msg>, width: f32, compact: bool, c: app.look.Ink, move msg: Msg) {
     v.col("next",ui.Box { w: .Fixed { pt: width } }) { mut v =>
         let (high, pt): (f32, f32) = (if compact { 46.0 } else { 52.0 }, if s.words.os.phone() { 13.0 } else { 16.0 })
         v.button_box("go",s.t("Continue"),.Fill,.Fixed { pt: high },v.style(ui.Style {
             corners: .Capsule, bg: .Some(c.primary), color: .Some(c.on_primary), font: app.look.font_at(pt,ui.FACE_SEMIBOLD,.Center), pressed_opacity: .Some(0.8)
             pad: ui.Insets.xy(0.0,(high-app.look.line_of(pt))/2.0)
-        }),.Setup { devices: s.setup_choice })
+        }),move msg)
     }
 }
 

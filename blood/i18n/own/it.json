@@ -119,5 +119,22 @@
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "La cassaforte è ora su due dispositivi e la vecchia immagine non la apre più. Elimina i vecchi backup.",
   "the picture no longer opens this vault's backups: make a new key": "La tua immagine non apre più i backup di questa cassaforte: crea una nuova chiave",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0} non è più in Download, quindi Vulti non funziona più in {1}. Rimettila, poi ricarica Vulti in quella pagina.",
-  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} non è più in Download. Scegli qui il tuo browser per rimetterla."
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} non è più in Download. Scegli qui il tuo browser per rimetterla.",
+  "Welcome to Vulti": "Ti diamo il benvenuto in Vulti",
+  "Your passwords, passkeys and codes. Protected across your devices.": "Le tue password, passkey e codici. Protetti su tutti i tuoi dispositivi.",
+  "Set up this device": "Configura questo dispositivo",
+  "Tap each one to allow it. You can change them later in Settings.": "Tocca ogni voce per consentirla. Puoi modificarle in seguito in Impostazioni.",
+  "Local network": "Rete locale",
+  "Finds your other devices, to unlock and sync.": "Trova gli altri tuoi dispositivi per sbloccare e sincronizzare.",
+  "Checks it's you before anything opens or fills.": "Verifica che sia tu prima di aprire o compilare qualcosa.",
+  "AutoFill and passkeys": "Inserimento automatico e passkey",
+  "Signs you in to apps and websites.": "Ti fa accedere ad app e siti web.",
+  "Off. Tap to turn it on in Settings.": "Disattivato. Tocca per attivarlo in Impostazioni.",
+  "Allowed": "Consentito",
+  "Turn on Touch ID for Vulti": "Attiva Touch ID per Vulti",
+  "Turn on Face ID for Vulti": "Attiva Face ID per Vulti",
+  "Signs you in without a password.": "Ti fa accedere senza password.",
+  "Passkeys": "Passkey",
+  "Browser extension": "Estensione del browser",
+  "Fills and saves logins in your browser.": "Compila e salva le credenziali nel browser."
 }

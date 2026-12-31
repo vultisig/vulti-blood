@@ -85,10 +85,10 @@ fn Orbit.step(mut o: Orbit, now: u64) {
 fn Orbit.turns(o: Orbit) -> bool { o.left > 0.0 }
 
 /// The app is in front again: opening it is what set the rings turning the first time too.
-fn App.shown_again(mut s: App) { if s.focus_scene() == .Home { s.orbit.left = SETTLE; s.orbit.last = 0 } }
+fn App.shown_again(mut s: App) { app.system.look_at_switches(mut s); if s.focus_scene() == .Home { s.orbit.left = SETTLE; s.orbit.last = 0 } }
 
 fn App.home_moves(s: App) -> bool {
-    (s.orbit.turns() || s.picker.progress < 1.0) && !s.still && !s.asked_over() && s.screen == .Locked && s.sheet == .None && s.menu == 0 && !s.form_locked() && !s.using_get()
+    (s.orbit.turns() || s.picker.progress < 1.0) && !s.still && !s.asked_over() && (s.screen == .Locked || s.screen == (Screen.System { screen: .Welcome })) && s.sheet == .None && s.menu == 0 && !s.form_locked() && !s.using_get()
 }
 
 fn App.using_get(s: App) -> bool {

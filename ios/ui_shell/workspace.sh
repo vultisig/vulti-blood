@@ -63,7 +63,7 @@ symbols = re.search(r"symbols: \[(.*?)\]", had, re.S).group(1)
 open(sys.argv[1], "w").write(mine.replace("@DEPS@", deps).replace("@SYMBOLS@", symbols))
 P
 # PDFKit returns UIImage here. AppKit's proposed-rectangle selector is NSImage only.
-cp "$here/media_ios.blood" "$here/photos_ios.blood" "$here/activity_ios.blood" "$here/preview_ios.blood" "$here/documents_ios.blood" "$here/camera_ios.blood" "$here/scan_layer_ios.blood" "$here/reminder_ios.blood" "$here/folder_ios.blood" "$here/pages_ios.blood" "$to/shell/ui_shell/"
+cp "$here/media_ios.blood" "$here/photos_ios.blood" "$here/activity_ios.blood" "$here/preview_ios.blood" "$here/documents_ios.blood" "$here/camera_ios.blood" "$here/scan_layer_ios.blood" "$here/reminder_ios.blood" "$here/allow_ios.blood" "$here/folder_ios.blood" "$here/pages_ios.blood" "$to/shell/ui_shell/"
 python3 - "$to/shell/ui_shell" <<'PYMEDIA'
 from pathlib import Path
 import sys
@@ -112,6 +112,8 @@ replace("show.blood", "previewPanel:previewItemAtIndex:", "previewController:pre
 # Keep the imported Objective-C selectors local to this phone workspace.
 selectors = [
     "vbScannerMode:",
+    "getCredentialIdentityStoreStateWithCompletion:", "requestToTurnOnCredentialProviderExtensionWithCompletionHandler:",
+    "respondsToSelector:", "UIApplication", "sharedApplication", "applicationState",
     "vulti_ios_download",
     "UIImagePickerController", "isSourceTypeAvailable:", "setSourceType:", "setModalPresentationStyle:",
     "imagePickerControllerDidCancel:", "imagePickerController:didFinishPickingMediaWithInfo:",
@@ -141,7 +143,7 @@ cp "$root/blood/ui_app/on_mac/open_road.blood" "$to/app/core/"
 cp "$here/this_os.blood" "$to/app/core/"     # whose words and steps the screens say (blood/ui_app/core/os.blood)
 cp "$here/entry.blood" "$to/app/main.blood"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 rm -rf "$to/app/tests"     # they ask for the desktop's main.blood, and run with it
-cp "$here/hold.blood" "$here/pinch.blood" "$here/frame_clock.blood" "$here/save_stage.blood" "$here/picker.blood" "$here/picker_tickets.blood" "$here/selection.blood" "$here/media_queue.blood" "$here/idle.blood" "$here/format.blood" "$here/links.blood" "$here/watch_out.blood" "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"
+cp "$here/hold.blood" "$here/pinch.blood" "$here/frame_clock.blood" "$here/save_stage.blood" "$here/picker.blood" "$here/picker_tickets.blood" "$here/echo.blood" "$here/selection.blood" "$here/media_queue.blood" "$here/idle.blood" "$here/format.blood" "$here/links.blood" "$here/watch_out.blood" "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"
 # Apple judges a relay here, and nobody in Apple's place (decisions 29 and 33). An iPhone is a macOS to Blood, but tells no roots: `Trust.System`, which
 # counts where a program provides nothing, would go by the built-in ones. Here it refuses every relay, tailcat's and iroh's.
 python3 - "$to/blood/net/libtailcat/direct.blood" "$to/app/main.blood" <<'PYJUDGE'

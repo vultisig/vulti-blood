@@ -6,6 +6,11 @@ service PhoneSheets {
     fn response(handle: u64, cancel: bool) -> Option<ui_shell.jobs.Answer>
     fn authorize() -> u64
     fn authorization(handle: u64, abandon: bool) -> Option<bool>
+    /// Face ID, or filling in: a number for `permitted`; 0: no. And the local network, for `heard`.
+    fn permit(what: ui_shell.jobs.Permission, ask: bool, reason: str) -> u64
+    fn permitted(handle: u64, abandon: bool) -> Option<bool>
+    fn listen() -> u64
+    fn heard(handle: u64, abandon: bool) -> Option<Heard>
     fn schedule(oldest: Option<i64>, now: i64, body: str)
     fn scan() -> u64
     fn started(handle: u64) -> Option<ui_shell.jobs.Answer>
@@ -32,12 +37,18 @@ service PhoneSheets {
     fn end(handle: u64)
 }
 
-layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs } {
+layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs, std.sys.Clock } {
     fn download(url: str, accept: str, most: u64) -> u64 { ui_shell.fetch.phone_download(url, accept, most) }
     fn response(handle: u64, cancel: bool) -> Option<ui_shell.jobs.Answer> { ui_shell.fetch.phone_download_answer(handle, cancel) }
     fn health_range(prefix: str) -> u64 { ui_shell.fetch.phone_range(prefix) }
     fn authorize() -> u64 { ui_shell.reminder.phone_authorize() }
     fn authorization(handle: u64, abandon: bool) -> Option<bool> { ui_shell.reminder.phone_answer(handle, abandon) }
+    fn permit(what: ui_shell.jobs.Permission, ask: bool, reason: str) -> u64 {
+        match what { .Person => if ask { ui_shell.auth.phone_person(reason) } else { 0 }, .Fill => ui_shell.auth.phone_fills(ask), .Network | .Passkeys | .Extension => 0 }
+    }
+    fn permitted(handle: u64, abandon: bool) -> Option<bool> { ui_shell.auth.phone_permitted(handle, abandon) }
+    fn listen() -> u64 { echo_begin(echo_name()) }
+    fn heard(handle: u64, abandon: bool) -> Option<Heard> { echo_answer(handle, echo_seconds(), ui_shell.auth.phone_active(), abandon) }
     fn schedule(oldest: Option<i64>, now: i64, body: str) { ui_shell.reminder.phone_schedule(oldest, now, body) }
     fn scan() -> u64 { ui_shell.camera.phone_scan() }
     fn started(handle: u64) -> Option<ui_shell.jobs.Answer> { ui_shell.camera.phone_result(handle, false) }
@@ -79,6 +90,10 @@ layer WalkSheets: PhoneSheets {
     fn response(_handle: u64, _cancel: bool) -> Option<ui_shell.jobs.Answer> { .None }
     fn authorize() -> u64 { 0 }
     fn authorization(_handle: u64, _abandon: bool) -> Option<bool> { .None }
+    fn permit(_what: ui_shell.jobs.Permission, _ask: bool, _reason: str) -> u64 { 0 }
+    fn permitted(_handle: u64, _abandon: bool) -> Option<bool> { .Some(false) }
+    fn listen() -> u64 { 0 }
+    fn heard(_handle: u64, _abandon: bool) -> Option<Heard> { .Some(.Nothing) }
     fn schedule(_oldest: Option<i64>, _now: i64, _body: str) {}
     fn stop_camera(_camera: ui_shell.camera.Running) {}
     fn attach(_camera: ui_shell.camera.Running) -> Option<ui_shell.cf.Ref> { .None }

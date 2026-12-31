@@ -1,0 +1,79 @@
+// The first run is one page for every app: what it asks for is what the app's own layer names, and it starts at the one place where every app does.
+namespace app.system
+
+fn fresh() -> app.App { let s = app.App.new(app.words.Words.english()); s.screen = .Locked; s }
+
+test "the first run shows the rows that the system's layer names, on every system alike" {
+    provide { std.sys.Host, std.os.Libc } {
+        for os in [app.os.Os.Mac, .Ios, .Android, .Linux, .Windows] {
+            let dir = std.r#test.TempDir.with_prefix("first")?
+            defer dir.close_quiet()
+            let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+            defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+            provide { app.host.Desk(dir.path().clone(), table) } {
+                let s = fresh()
+                s.words.os = os
+                first_run(mut s)
+                assert s.screen == .Locked      // a layer without one
+                std.sys.Fs.write(dir.join("permits")?, std.bytes.of_str("network fill extension unheard"))?
+                first_run(mut s)
+                assert s.screen == (app.Screen.System { screen: .Welcome }) && s.system.allowed.rows == [ui_shell.jobs.Permission.Network, .Fill, .Extension]
+                assert !wants_network(s)
+                first_run_next(mut s)
+                assert s.screen == (app.Screen.System { screen: .Permissions })
+                first_run_next(mut s)
+                assert !in_first_run(s) && s.todo.len() > 0
+                assert app.host.Host.now(.SetFlag { key: FIRST_RUN, on: true }).yes()
+                let again = fresh()
+                first_run(mut again)
+                assert again.screen == .Locked      // once
+            }
+        }
+    }
+}
+
+test "a device with a vault has no first run, and one with nothing to allow has the welcome alone" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("first")?
+        defer dir.close_quiet()
+        std.sys.Fs.write(dir.join("permits")?, [])?
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+            defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        provide { app.host.Desk(dir.path().clone(), table) } {
+            let s = fresh()
+            s.has_main = true
+            first_run(mut s)
+            // Locked, from its first moment: other devices find it, and ask it to approve.
+            assert s.screen == .Locked && !s.open.there() && wants_network(s)
+            let t = fresh()
+            first_run(mut t)
+            assert t.screen == (app.Screen.System { screen: .Welcome })
+            first_run_next(mut t)
+            assert !in_first_run(t)
+        }
+    }
+}
+
+test "a row is green on the system's yes alone, and one question is asked at a time" {
+    let s = fresh()
+    s.system.allowed.rows = [.Network, .Person, .Fill]
+    s.screen = .System { screen: .Permissions }
+    permit(mut s, .Network)
+    assert s.system.allowed.network == .Asking
+    permit(mut s, .Person)
+    assert s.system.allowed.person == .Not
+    allow_reply(mut s, .Network, true, .Unknown)
+    assert s.system.allowed.network == .Not
+    permit(mut s, .Network)
+    allow_reply(mut s, .Network, true, .No)
+    assert s.system.allowed.network == .Off && !wants_network(s)
+    allow_reply(mut s, .Person, true, .Yes)
+    assert s.system.allowed.person == .On
+    // Turned on in Settings, and off again there.
+    allow_reply(mut s, .Fill, false, .No)
+    assert s.system.allowed.fill == .Not
+    allow_reply(mut s, .Fill, false, .Yes)
+    assert s.system.allowed.fill == .On
+    allow_reply(mut s, .Fill, false, .No)
+    assert s.system.allowed.fill == .Not
+}

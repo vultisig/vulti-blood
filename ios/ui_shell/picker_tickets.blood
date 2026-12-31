@@ -76,6 +76,8 @@ pub fn stop_sheet(q: Queue, ticket: u64 = 0, cancelled: bool = false) needs { ap
     if current is .Some(p) {
         match p.kind {
             .Notify => { let _ = app.PhoneSheets.authorization(p.handle, true) }
+            .Permit => { let _ = app.PhoneSheets.permitted(p.handle, true) }
+            .Network => { let _ = app.PhoneSheets.heard(p.handle, true) }
             .Camera => app.PhoneSheets.abandon(p.handle)
             .Save => if cleanup { app.PhoneSheets.stop_save(p.handle) }
             .Document => app.PhoneSheets.stop_file(p.handle)
@@ -101,9 +103,13 @@ pub fn poll(q: Queue, ticket: u64) -> Option<ui_shell.jobs.Answer> needs { app.P
     }
     let current = q.inbox.with_mutex({ mut box => box.sheet })
     if current is .Some(p) && p.ticket == ticket {
-        if p.kind == .Camera || p.kind == .Notify {
+        if p.kind == .Camera || p.kind == .Notify || p.kind == .Permit || p.kind == .Network {
             let answer: Option<ui_shell.jobs.Answer> = if p.kind == .Camera {
                 app.PhoneSheets.started(p.handle)
+            } else if p.kind == .Permit {
+                match app.PhoneSheets.permitted(p.handle, false) { .None => .None, .Some(ok) => if ok { .Some(.Yes) } else { .Some(.No) } }
+            } else if p.kind == .Network {
+                match app.PhoneSheets.heard(p.handle, false) { .None => .None, .Some(h) => match h { .Yes => .Some(.Yes), .No => .Some(.No), .Nothing => .Some(.Unknown) } }
             } else {
                 match app.PhoneSheets.authorization(p.handle, false) {
                     .None => .None
@@ -177,6 +183,18 @@ pub fn ask_to_notify(q: Queue) -> u64 needs { app.PhoneSheets } {
     if handle == 0 { return 0 }
     let ticket = reserve(q)
     q.inbox.with_mutex { mut box => box.sheet = .Some(Presented { ticket, handle, kind: .Notify }) }
+    ticket
+}
+
+/// What the first run asks for. One at a time, as every sheet.
+pub fn permit(q: Queue, what: ui_shell.jobs.Permission, ask: bool, reason: str) -> u64 needs { app.PhoneSheets } {
+    if q.inbox.with_mutex({ mut box => box.sheet.is_some() }) { return 0 }
+    let handle = if what == .Network { if ask { app.PhoneSheets.listen() } else { 0 } } else { app.PhoneSheets.permit(what, ask, reason) }
+    // None set up, or refused before: that is a no, and not a question that went wrong.
+    if handle == 0 { return dispatched_no(q) }
+    let ticket = reserve(q)
+    let kind: SheetKind = if what == .Network { .Network } else { .Permit }
+    q.inbox.with_mutex { mut box => box.sheet = .Some(Presented { ticket, handle, kind }) }
     ticket
 }
 

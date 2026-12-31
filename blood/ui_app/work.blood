@@ -40,6 +40,7 @@ pub fn App.load(mut s: App) needs { app.device.Disk } {
     if s.unread { s.error = s.unread_said() }
     s.main_one = app.stored.main_one_device()
     s.rest()
+    s.todo.push(.System { work: .FirstRun })
     s.look_back = true
     s.own.wait = true
     s.look_for_keys(false)

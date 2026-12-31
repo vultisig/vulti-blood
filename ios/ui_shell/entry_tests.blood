@@ -6,7 +6,11 @@ test "a fresh install, and a vault's name typed as the keyboard does" {
         defer std.r#test.TempDir.close_quiet(move dir)
         let r = app.phone_walk.Rig.open(dir.join("test")?)
         assert r.h != 0
-        assert r.tree().contains("How Vulti works")
+        // The welcome, then what iOS has to allow. Nobody has to allow anything to go on.
+        assert r.tree().contains("Welcome to Vulti") && !r.tree().contains("How Vulti works")
+        assert r.go("press Continue") && r.go("until Set up this device")
+        assert r.go("press Local network") && r.go("until Local network. Finds your other devices, to unlock and sync. Allowed")
+        assert r.go("press Continue")
         // The heading can precede the footer in the presented VoiceOver tree.
         // Wait for each visible control, as the simulator drive does.
         assert r.go("until Got it")
@@ -32,6 +36,7 @@ test "in the background a job goes on and the vault's lock is asked for once" {
         let dir = std.r#test.TempDir.with_prefix("phone")?
         defer std.r#test.TempDir.close_quiet(move dir)
         let r = app.phone_walk.Rig.open(dir.join("test")?)
+        assert r.go("press Continue") && r.go("until Set up this device") && r.go("press Continue")
         assert r.go("until Got it")
         assert r.go("press Got it") && r.go("leave")
         // At rest nothing asks for another frame: the battery's.
