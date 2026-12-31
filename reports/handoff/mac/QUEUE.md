@@ -1351,6 +1351,10 @@ now: `VB_TRIAL=try`, then `names.py --check WORKSPACE`), the extension's countdo
 scripts, the wasm page. Linux: fast 844/844, slow 17/17, walk 520/0. Mac compiled to IR only. Build it; entry 134
 (one iroh run) and 132 (the extension in Safari) can go on this commit.
 
+**140. main is green: fa7dc2359 (2026-12-31 01:00 UTC), with the toolkit mend of entry 138 in it.** Entry 138's
+second half can run now: the same paste check on a build of fa7dc2359: 0 wanted. Linux: fast 844/844, slow 17/17,
+walk 520/0, the paste check green. Mac compiled to IR only (uncalled functions not type-checked), never linked.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
