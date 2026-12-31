@@ -8,7 +8,7 @@ Built from the train's tree `vulti-wip/app-0.0.27-d` **071fb4fd0** (Blood 0.0.27
 toolkit 7877893d). Rebuilt from main's landing commit at about 08:00 UTC on 31 December; the rows are replaced then.
 A row says **awaited** where its session has not sent its package yet: that is not a package, do not go looking.
 
-Status at 31 December 06:00 UTC: Windows, the wasm page and the extensions are there; the others awaited from their sessions.
+Status at 31 December 06:05 UTC: Windows, the wasm page, the extensions and the Apple Watch's commands are there; Linux, Android, Wear, Mac and iPhone awaited.
 
 ## The packages
 
@@ -24,7 +24,7 @@ Status at 31 December 06:00 UTC: Windows, the wasm page and the extensions are t
 | Browser extensions | not downloadable: built by the commands in "Extensions" below, on any machine with git and python3 | on the release session's Linux: chrome = edge `45a93118f4877a3a0aa3b1508ab843437511a795e4a27a96041c7e4003b33e8a`, firefox `3b2b162ea3e26ae2c5fb6dd07bb05067b026e56d77d75c3ac7b624d022a761f0`, try `4902a05c60d2a68c2bad6559d6eff987aef68b740d8c1a08c4fabf40b2942b04` (a Mac's zlib may pack to other bytes; the files inside are the same) | 071fb4fd0 | built, check 0 of 52; loaded in no browser from this commit |
 | Mac | built by the Mac agent: "Mac" below | | | commands awaited (shell session) |
 | iPhone | built by the iOS agent: "iPhone" below | | | commands awaited (shell session) |
-| Apple Watch | built by the iOS agent: "Apple Watch" below | | | commands awaited (Apple Watch session) |
+| Apple Watch | built by the iOS agent: steps W0 to W6 in "Apple Watch" below | | 071fb4fd0, with a compiler of its own for the watch (vulti/targets-watch 58cbbf01 and one line changed) | **none of it has run on a Mac**: the first run may stop at W3, W4 or W5. Useful only with the iPhone app of this tree under `org.vulti.blood`, which is held |
 
 ## Per platform: install, try, known not to work
 
@@ -41,8 +41,9 @@ Install:
 1. Download the artifact for the processor, unzip, run the setup file.
 2. It is not signed, so SmartScreen may say "Windows protected your PC": "More info", then "Run anyway".
 3. On a PC WITH Windows Hello: start "Vulti Blood Screens" from the Start menu. On a PC WITHOUT, in a Command Prompt,
-   every time: `set VULTI_TEST_KEYS=1 & "%LOCALAPPDATA%\Programs\Vulti Blood Screens\vulti.exe"` (stand-in keys in
-   a plain file: made-up vaults only). Stay with one way: a vault made one way does not open the other.
+   every time: `set "VULTI_TEST_KEYS=1" & "%LOCALAPPDATA%\Programs\Vulti Blood Screens\vulti.exe"`, with the quotes as written (stand-in keys in
+   a plain file: made-up vaults only). The next packages (run 52910358176, when it is through) carry a
+   "Start without Windows Hello.cmd" to double-click instead. Stay with one way: a vault made one way does not open the other.
 
 Try first (made-up data only):
 1. Add vault > "This computer and a picture key" > Continue; a made-up name > Create vault.
@@ -120,4 +121,89 @@ and keys and is made only with `VB_OVER_INSTALLED=yes`, on the owner's word; a b
 `org.vulti.blood.screens` (decision 84) sits beside it and touches nothing of it.
 
 ### Apple Watch
-Awaited (Apple Watch session).
+(the Apple Watch session; its file is `reports/watch/test-now.md` on `vulti-wip/watch-phone`)
+
+2026-12-31. For the iOS agent, from a clean checkout of the train's tree (071fb4fd0). `arm64_32`: every watch from Series 4 on runs it. `armv7k` is not
+built: those watches (to Series 3) stop at watchOS 8, below the released app's own floor. Development signing only; nothing is uploaded. Test vaults only.
+**None of this has run on a Mac.** On Linux: the core's `arm64_32` code under emulation (`arm64-32.md`), the text steps of `drop-in.sh` on this tree, and
+the Swift wrapper compiled for a 32-bit target.
+
+Must be there: Xcode 27.2, Python 3.11, the team 243DQ8379V signed in to Xcode, a clone of vultisig/blood and one of vultisig/vulti; the iPhone by cable, the
+watch paired with it, on the wrist and unlocked, watchOS 10.4 or later, Developer Mode on (watch: Settings, Privacy & Security, Developer Mode; it restarts).
+
+```sh
+# W0. Set the first three; run all of W0 to W6 in this one shell, from the checkout's root
+export T=$PWD BLOOD=/path/to/vultisig/blood VULTI=/path/to/vultisig/vulti
+export W=$HOME/vulti-watch-now V=$HOME/vulti-watch-now/vulti; mkdir -p $W/seed
+
+# W1. Which watch. Expect one line with watchOS 10.4 or later and developer mode enabled
+xcrun devicectl list devices --json-output $W/devices.json >/dev/null
+python3 - $W/devices.json <<'P' | tee $W/watch.txt
+import json, sys
+for d in json.load(open(sys.argv[1]))["result"]["devices"]:
+    h, p = d.get("hardwareProperties", {}), d.get("deviceProperties", {})
+    if h.get("platform") == "watchOS": print(h.get("udid"), h.get("productType"), (h.get("cpuType") or {}).get("name"), "watchOS", p.get("osVersionNumber"), "developer mode", p.get("developerModeStatus"))
+P
+export WATCH=$(head -1 $W/watch.txt | cut -d' ' -f1); echo "watch: $WATCH"
+
+# W2. The SDK's facts, a minute. Keep the output. Go on only if "floor 10.4: taken"; send it if timespec is not 8 with tv_nsec at 4
+git fetch origin vulti-wip/watch-phone; mkdir -p $W/look/watch; git show FETCH_HEAD:watch/arm64-32-mac.sh > $W/look/watch/arm64-32-mac.sh
+sh $W/look/watch/arm64-32-mac.sh $W/look/out sdk 2>&1 | tee $W/sdk.txt
+
+# W3. The compiler for this target (once; not the app's compiler)
+curl -fL -o $W/seed.tgz https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-macos-arm64.tar.gz
+echo "cc95dee3f8a31e936fe7514a99278d6b0498cbb72079a117b37cb08515e1ce2a  $W/seed.tgz" | shasum -a 256 -c && tar xzf $W/seed.tgz -C $W/seed
+git -C $BLOOD fetch origin vulti/targets-watch && git -C $BLOOD worktree add --detach $W/src 58cbbf012b0a0aef59b2742ae223c4576ce0edb3
+perl -pi -e 's/\["-r", "-arch", "arm64"\]/["-r", "-arch", "arm64_32"]/' $W/src/compiler/drive_core/toolchain/link_apple.blood
+git -C $W/src diff --stat        # link_apple.blood, 1 line
+unset BLOOD_STD_STORE BLOOD_DB BLOOD_CPU BLOOD_LTO BLOOD_CC BLOOD_RELEASE_CC BLOOD_LIBLLVM; export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+mkdir -p $W/bin; (cd $W/src && BLOOD_CACHE_DIR=$W/cache-seed $W/seed/blood build --release blood.drive.main -o $W/bin/blood)
+(cd $W/src && BLOOD_CACHE_DIR=$W/cache $W/bin/blood build --std-store $W/std)
+
+# W4. The watch app's sources with the Blood core in them (a fresh copy each time)
+git clone $VULTI $V && git -C $V checkout --detach fd40ba83ed9e228facafff53b1f6b2c90b1c0f21
+(cd $T && PATH=$W/bin:$PATH BLOOD_STD_STORE=$W/std BLOOD_CACHE_DIR=$W/cache VB_BLOOD=0.0.27 FLOOR=10.4 watch/drop-in.sh $V watchos-arm64_32)
+lipo -info $T/target/watch/device/libvulti_blood.a        # arm64_32
+
+# W5. Build and sign for development: org.vulti.blood.watch, companion org.vulti.blood
+. $T/release/version
+(cd $V/apple && xcodebuild -project Vulti.xcodeproj -scheme VultiWatch -configuration Release -destination "platform=watchOS,id=$WATCH" -derivedDataPath $W/dd \
+   ARCHS=arm64_32 ONLY_ACTIVE_ARCH=NO DEVELOPMENT_TEAM=243DQ8379V MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=$BUILD \
+   -allowProvisioningUpdates -allowProvisioningDeviceRegistration build) 2>&1 | tee $W/build.txt | tail -20
+export APP=$W/dd/Build/Products/Release-watchos/VultiWatch.app
+lipo -info $APP/VultiWatch; codesign -dv $APP 2>&1 | grep -E "Identifier|Team"; nm $APP/VultiWatch | grep -c vb_mac_; nm $APP/VultiWatch | grep -c uniffi_vulti      # arm64_32; org.vulti.blood.watch; more than 0; 0
+python3 $T/watch/words-watch-local.py $V --check $APP
+
+# W6. Onto the watch, and start it
+xcrun devicectl device install app --device $WATCH $APP
+xcrun devicectl device process launch --device $WATCH org.vulti.blood.watch
+```
+
+If the iPhone app is built after W4, give its `ios/lab/project.sh` these, and the watch app goes inside it as in the released app:
+
+```sh
+export VULTI_WATCH=$V VB_WATCH_ARCHS=arm64_32 VB_WATCH_FLOOR=10.4
+```
+
+Check first:
+
+1. The watch app starts and says "Add on your iPhone", not "Set a passcode" (then the watch has none), and is still there after 10 s.
+2. iPhone app `org.vulti.blood` of the same tree, a test vault open: Add device shows "Apple Watch".
+3. Choose it: the watch asks "Help … unlock?"; yes: "Added", then "Ready"; the iPhone says "… added".
+4. Lock, Unlock, the name, both apps in front: "Unlocked with … (UWB)" or "(Bluetooth)". Seconds from the tap to the list, three times.
+5. The same more than 3 m away: the code to scan comes after about 3 s, and the vault does not open.
+6. A login with a 2FA code, vault locked: Get shows the code, "from …"; compare it with another authenticator.
+7. Watch off the wrist, or its app closed: no answer.
+8. Quit the watch app, start it again: "Ready", and it still helps.
+9. On the watch, stop helping: it goes from the iPhone's list.
+10. Anything that ends the watch app: its crash log whole, from Xcode, Devices.
+
+Known not to work, or not known:
+
+- Without the iPhone app of this tree, under `org.vulti.blood`, the watch app shows its first screen and nothing more. The iPhone app now on the owner's phone has no watch part.
+  Whether that app may be replaced is the queue's word (entries 21, 22, 26), not this page's.
+- W3's one-line change is needed: the compiler hands `arm64` to Apple's linker for this target too. Found by reading; the targets session has it.
+- The Blood core has never been linked by Apple's linker for `arm64_32`, nor run on a watch. If W2 says that `timespec` is not two 32-bit words, stop: clocks and waits would be wrong.
+- A processor fault in the core ends the app with no message of ours.
+- After new keys the watch is left out and has to be added again. "This device, a watch and a QR code" at setup is not there.
+- The speed on a watch is not known. The released Vulti app and its watch app are other apps, and are not touched.
