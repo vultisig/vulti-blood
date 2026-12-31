@@ -455,6 +455,38 @@ which does nothing while there is no road.
 it has the second mend of the link too (Mac queue 158). The owner's yes as before. The phone needs it as much as the Mac:
 its own log is as long.
 
+**53. IF YOU HAVE NOT BEGUN `vulti-wip/link-two` YET, TAKE 174eff4e1454efc29f42618fde60ecf79810422f INSTEAD (2026-12-31 09:50 UTC)**,
+`vulti-wip/landing-10`, build 4427: the same two mends of the link, and the texts that are easier to read. It is in its fast
+gate now. A build of 940694800 that has begun is finished and tried: for the link the two are the same.
+
+**54. THE ONE COMMIT FOR MAC AND iPHONE (2026-12-31 10:10 UTC): 895344604b046d6858b5ed51157af9c93286d04e, `vulti-wip/devices-4427`**: build
+4427 (174eff4e1) and the Inbox's mend 75d37401c, nothing else. In place of every hash named before for these two.
+The owner's yes as before. The phone's side of the ends at hello is what nobody has seen: if your build can log, each step
+of an automatic session and its end by reason, no name and no address, please have it in this one.
+
+**55. WHO REMOVES WHICH COPY IN THE INTERFACE (2026-12-31 10:40 UTC)**, after the audit; each piece has one owner:
+1. Android's own screens and build-time patches, with the three file viewers: cloud, `vulti-wip/one-ui-files`.
+2. The buttons' copies and second layouts by system in blood/ui_app: cloud, `vulti-wip/one-ui-buttons`.
+3. The fill form: Android's only, cloud. The Mac's and the iPhone's stay.
+4. The iPhone scanner's controls, drawn twice: the iOS agent, `vulti-wip/one-ui-scanner`, after the link round.
+5. The two introductions: cloud, with the guides; decided as the released app does it.
+No new layer in place of a copy; a commit for each piece with lines and size before and after; the same tests; a picture where
+a screen changes. It lands after the link and the guides. Please push the audit, file by file, as reports/ui/copies.md.
+
+**56. THE RELAY TEST THAT FAILS ON THE MAC: ONE COMMAND (2026-12-31 09:28 UTC)**. You have the failing test at hand, so you run it; the Mac agent only if you cannot.
+Branch `vulti-wip/relay-start` e2bdba9deba2d151ccfc3e6fcfbc9e5d4bad885e, measuring only, never merged; with the `blood` that runs the
+failing test, about two minutes, when the owner is not testing the link:
+`checks/net/start/start.sh /tmp/start public`
+It prints each step of the relay's start with its ms, as a program and inside `blood test`. Commit /tmp/start/start.txt as
+reports/net/start-mac.txt (no key and no address in it; look). First suspect: reading the system's roots.
+
+**57. WHY THE RELAY TEST FAILS IN THE PHONE'S WORKSPACE (2026-12-31 09:36 UTC), by reading**: ios/ui_shell/workspace.sh makes
+libtailcat's `Trust.System` answer `.Nobody` (its PYJUDGE part): on the phone Apple judges a relay and nobody in Apple's place, so
+whatever has only `Trust.System` is refused before it dials. blood/net/road/auto_tests.blood provides `Trust.System`, so there no relay
+is ever dialled: 0, however long it waits. The app provides `AskApple` (entry.blood:36) and does dial. No fault, and no patch to look for.
+To confirm, if you like: that one test in blood/ui_app/workspace.sh's folder. Entry 56 then only gives the times of the start on a
+Mac: not urgent, and from its own folder, not the phone's.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
