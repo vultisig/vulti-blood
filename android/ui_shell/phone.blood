@@ -165,7 +165,7 @@ pub fn since_start_ms() -> u64 needs { Java } { Java.boot() / 1000000 }
 // ------------------------------------------------------------- the keys
 
 /// SECRET: the seed. `wipe` it at the end. `kept`: the vault is open, by a check that was given for it. `refused`: the person was asked again since, and said
-/// no. `again`: and this job has asked already. `why`: what they are asked then ("Update quick access").
+/// no. `again`: this job has asked, and the key has not answered since. `why`: what they are asked then ("Update quick access").
 pub struct Held { ready: bool = false, soft: bool = false, point: Vec<u8> = [], identity: Vec<u8> = [], quick: Vec<u8> = [], seed: Vec<u8> = [], kept: bool = false, refused: bool = false, again: bool = false, why: str = "" }
 pub fn Held.wipe(mut h: Held) { h.seed.zeroize() }
 
@@ -173,7 +173,7 @@ fn held<R>(h: std.sync.Shared<std.sync.Mutex<Held>>, f: |mut Held| -> R) -> R { 
 
 /// The device's keys, in Android's keystore (DeviceKeys.java). `mine`: one for each thread, false at first: whether the check that its own
 /// `person` gave still holds. The keystore holds it for 15 seconds and no longer, whatever is said here: with an open vault past that, a job
-/// that needs the quick key (a new site for Get) has the person asked again, once until the next lock, as the Kotlin app does. `waits`: this thread
+/// that needs the quick key (a new site for Get) has the person asked again, and after a no not until the next lock, as the Kotlin app does. `waits`: this thread
 /// may wait for a person; the one that draws may not.
 pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Shared<std.sync.Mutex<bool>>, waits: bool): app.device.Keys needs { Java, key_shares.Vc } {
     fn begin(vault_here: bool) -> app.device.Loaded {
@@ -226,6 +226,8 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
         }
         // The phone's lock was removed, and the key went with it: the next one is another.
         if x.is_empty() { held(all, |mut h: Held| { h.quick = [] }) }
+        // It answers: when it stops again, its 15 seconds were too few for all the sites, and the person may be asked once more.
+        if waits && x.len() == 32 { held(all, |mut h: Held| { h.again = false }) }
         x.len() == 32 && out.len() >= 32 && std.slice.copy_bytes(mut out, x) == 32
     }
     /// A phone that had no lock when the app began may have one now.
