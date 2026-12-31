@@ -367,3 +367,98 @@ test "VULTI: numbers that are used up stay so, in any order" {
     }
     assert n.below == 6
 }
+
+/// `Roads` whose sides know the way through routers.
+priv fn reaching_roads(seed: u64) -> Roads fails { BadServerConfig, BadClientConfig } {
+    let own = Endpoint.new(ServerConfig { identities: [bquic.tls.raw_identity([0x51; 32])], alpn: ["echo"], raw_keys: true, limits: Limits { paths: 7, nat_addresses: 32 } }, [5; 32])?
+    own.add_random(Vec.filled(4096, 9u8).view_of())
+    let config = ClientConfig { server_name: .Ip4 { addr: 0 }, roots: tls.TrustStore.new(), alpn: ["echo"], limits: Limits { paths: 7, nat_addresses: 32 } }
+    let made = try Connection.client(move config, road_address(0), [seed.to_u8(); 32], at_ms(0), std.time.Timestamp { ns: 0 }, .None,
+        .Some(bquic.tls.RawClient.new([0x52; 32], std.crypto.ed25519_public([0x51; 32]), [7; 64])))
+    let p = match move made {
+        .Ok(c) => Roads { c, e: move own, dice: seed * 7919 + 1 }
+        .Err(bad) => { own.wipe(); fail bad }
+    }
+    run_until(mut p, 500)
+    p.stream = (try p.c.open(.Bidi)).ok()
+    p
+}
+
+test "VULTI: addresses are told, asked and answered, and a path is opened where that worked" {
+    for seed in 1..6 {
+        let p = reaching_roads(seed)?
+        defer end_roads(move p)
+        assert p.c.knows_reach()
+        let id = p.id ?? return
+        // The server says three, of which one is nobody's and one can't be reached.
+        p.roads[2].dead = true
+        for n in 0..4 { p.roads[n].loss = seed * 8 }
+        let _ = p.e.with(id) { mut c => c.set_addresses([road_address(1), road_address(2), std.sys.SocketAddr.localhost(9)]) }
+        run_until(mut p, 1500)
+        // In whatever order they came.
+        for a in [road_address(1), road_address(2), std.sys.SocketAddr.localhost(9)] { assert p.c.their_addresses().contains(a) }
+        assert p.c.their_addresses().len() == 3
+        // Nothing to name yet.
+        assert !p.c.reach_out(at_ms(p.ms))
+        p.c.set_addresses([std.sys.SocketAddr.localhost(5001), std.sys.SocketAddr.localhost(5002)])
+        assert p.c.reach_out(at_ms(p.ms))
+        run_until(mut p, 9000)
+        assert p.faults == NO_FAULTS
+        assert p.events.contains(.WayOpened { path: 1 }) && p.server_events.contains(.WayOpened { path: 1 })
+        let ways = p.c.way_stats()
+        assert ways.len() == 2 && ways[1].address == road_address(1) && ways[1].backup
+        // An address that is gone is taken back.
+        let _ = p.e.with(id) { mut c => c.set_addresses([road_address(2)]) }
+        run_until(mut p, 11_000)
+        assert p.c.their_addresses() == [road_address(2)] && p.e.slots[0].connection[0].reach.own.len() == 1
+        p.want = 300_000
+        assert run_transfer(mut p, 60_000) is .Some(_) && p.faults == NO_FAULTS
+    }
+}
+
+test "VULTI: an answer counts only from where the question went, and nobody is asked for ever" {
+    let p = reaching_roads(2)?
+    defer end_roads(move p)
+    let id = p.id ?? return
+    let _ = p.e.with(id) { mut c => c.set_addresses([road_address(1)]) }
+    run_until(mut p, 700)
+    p.c.set_addresses([std.sys.SocketAddr.localhost(5001)])
+    p.roads[1].dead = true
+    let before = p.went[0]
+    assert p.c.reach_out(at_ms(p.ms))
+    // The right words from elsewhere.
+    run_until(mut p, p.ms + 5)
+    assert p.c.reach.asked.len() > 0
+    let asked = p.c.reach.asked[0]
+    assert !take_stray_answer(mut p.c, road_address(3), asked.data) && !take_stray_answer(mut p.c, asked.to, b"notthese") && p.c.reach.open.is_empty()
+    run_until(mut p, p.ms + 30_000)
+    // Nine questions each, and what a quiet connection says.
+    assert p.c.reach.again_at is .None && p.e.slots[0].connection[0].reach.again_at is .None
+    assert p.went[0][0] - before[0] < 40 && p.went[0][1] - before[1] < 40 && p.c.way_stats().len() == 1
+    // Later answers to the last question still count.
+    let last = p.c.reach.asked[p.c.reach.asked.len() - 1]
+    assert take_stray_answer(mut p.c, last.to, last.data) && p.faults == NO_FAULTS
+}
+
+priv fn v4(ip: [u8; 4], port: u16) -> std.sys.SocketAddr { std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_octets(ip), port) }
+
+test "VULTI: what may be asked" {
+    for (ip, port, may) in [([127u8, 0, 0, 1], 5u16, true), ([192, 168, 1, 2], 5, true), ([192, 168, 1, 2], 0, false), ([0, 0, 0, 0], 5, false), ([224, 0, 0, 251], 5353, false), ([255, 255, 255, 255], 5, false)] {
+        assert may_be_asked(v4(ip, port)) == may
+    }
+    assert !may_be_asked(std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets([0; 16]), 5)) && !may_be_asked(std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets([0xff; 16]), 5))
+    // IPv4 written as IPv6 is the same address.
+    assert plain(std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 192, 0, 2, 1]), 7)) == v4([192, 0, 2, 1], 7)
+}
+
+test "VULTI: a quiet connection says one word every five seconds, with several paths too" {
+    let p = connected_roads(8, 8, 1)?
+    defer end_roads(move p)
+    assert open_road(mut p, 1) == .Some(1)
+    run_until(mut p, 2000)
+    let before = p.went.clone()
+    run_until(mut p, 102_000)
+    // On each path a PING from one side or both, and its answer, 20 times.
+    for path in 0..2 { for side in 0..2 { assert p.went[path][side] - before[path][side] <= 42 } }
+    assert p.faults == NO_FAULTS && p.c.way_stats().len() == 2
+}

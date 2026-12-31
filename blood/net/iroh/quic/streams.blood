@@ -38,6 +38,8 @@ pub struct Limits {
     /// VULTI: the highest number that a path may have at first, if the peer knows of several too: so many can be open beside the one that a
     /// connection begins with. 0: we know of one path alone, and say nothing.
     pub paths: u32 = 0
+    /// VULTI: how many addresses of the peer to try at most, up to 255, to get through routers: see `reach`. 0: that isn't offered.
+    pub nat_addresses: u64 = 0
 }
 
 /// The most streams of a kind that `Limits` may allow. A single frame can open them all.

@@ -260,6 +260,9 @@ pub linear struct Connection {
     priv way: WayState = WayState {}
     priv ways: Ways = Ways {}
     priv carries: bool = true
+    /// VULTI: how this side and the peer find each other behind routers, and how long the peer may be silent on a path that was found so.
+    priv reach: Reach = Reach {}
+    pub reach_idle: std.time.Duration = std.time.Duration { ns: 15_000_000_000 }
 }
 
 /// Starts connecting to the server at `address`: the first datagram is ready to `transmit`.
@@ -482,6 +485,7 @@ pub fn Connection.deadline(c: Connection) -> Option<std.time.Instant> {
     let at = earliest(c.connect_by, idle_deadline(c))
     if way_deadline(c) is .Some(due) { at = std.num.min<std.time.Instant>(at, due) }
     for w in c.ways.others { if w.due is .Some(due) { at = std.num.min<std.time.Instant>(at, due) } }
+    if c.reach.again_at is .Some(due) { at = std.num.min<std.time.Instant>(at, due) }
     if c.ways.end_at is .Some(due) { at = std.num.min<std.time.Instant>(at, due) }
     for s in 0..2 {
         if c.seen[s].ack_at is .Some(due) && due > c.looked_at { at = std.num.min<std.time.Instant>(at, due) }
@@ -518,6 +522,7 @@ pub fn Connection.expire(mut c: Connection, now: std.time.Instant) {
         run_recovery(mut c)
     }
     expire_ways(mut c)
+    expire_reach(mut c)
 }
 
 /// Runs the recovery timer of the path at hand.
@@ -568,6 +573,7 @@ priv fn apply_recovery(mut c: Connection, space: Space) {
             .RetireConnectionId(sequence) => id_retired(mut c.peer_ids, sequence)
             .SizeProbe { number, size } => take_size(mut c, number, size)
             .PathAbandon { .. } | .MaxPathId { .. } | .PathNewId { .. } | .PathStatus { .. } => way_frame_acked(mut c, f)
+            .ReachOut { .. } | .OwnAddress { .. } => reach_frame_acked(mut c, f)
             _ => stream_frame_acked(mut c.streams, mut c.events, f)
         }
     }
@@ -579,6 +585,7 @@ priv fn apply_recovery(mut c: Connection, space: Space) {
             .HandshakeDone => c.done_due = true
             .SizeProbe { number, size } => probe_lost(mut c, number, size)
             .PathAbandon { .. } | .MaxPathId { .. } | .PathNewId { .. } | .PathStatus { .. } => way_frame_lost(mut c, f)
+            .ReachOut { .. } | .OwnAddress { .. } => reach_frame_lost(mut c, f)
             _ => stream_frame_lost(mut c.streams, f)
         }
     }

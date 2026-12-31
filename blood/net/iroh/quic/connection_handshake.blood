@@ -211,6 +211,7 @@ priv fn accept_parameters(mut c: Connection) fails { TransportError } {
         add_peer_id(mut c.peer_ids, PeerId { sequence: 1, id: a.connection_id, reset_token: .Some(a.stateless_reset_token) }, 0)?
     }
     agree_on_ways(mut c, p)?
+    agree_to_reach(mut c, p)
     // Local and remote are as the peer sees it (RFC 9000 section 18.2).
     let ours = c.recovery.role
     c.streams.first_limits[kind_of(ours, .Bidi)] = p.initial_max_stream_data_bidi_remote

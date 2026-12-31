@@ -527,8 +527,7 @@ priv fn take_way_frame(mut c: Connection, payload: [u8], frame: Frame, at: std.t
         }
         .PathsBlocked(max) => if max > c.ways.most { fail .ProtocolViolation }
         .PathIdsBlocked { path, .. } => if path > c.ways.most { fail .ProtocolViolation }
-        // iroh's way through routers isn't agreed on.
-        _ => fail .ProtocolViolation
+        _ => take_reach_frame(mut c, frame)?
     }
 }
 

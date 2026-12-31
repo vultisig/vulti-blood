@@ -125,6 +125,7 @@ priv fn build_batch(mut c: Connection, mut batch: Batch, most: u64) -> bool fail
     let is_cut = c.phase is .Open && batch.items.len() - before == most
     if !is_cut {
         if c.phase is .Open { ask_before(mut c, mut batch)? }
+        if c.phase is .Open && c.carries { build_strays(mut c, mut batch, most - (batch.items.len() - before))? }
         let is_waiting = has_eliciting_to_send(c, 0) || has_eliciting_to_send(c, 1) || has_eliciting_to_send(c, 2)
         // The amplification limit isn't the pacer's to wait for.
         end_sending(mut c.recovery, is_waiting && !is_short(c), c.clock)
@@ -266,7 +267,7 @@ priv fn has_eliciting_to_send(c: Connection, s: u64) -> bool {
 /// Whether there is a frame to send in a 1-RTT packet that isn't about one stream.
 priv fn has_shared_frames(c: Connection) -> bool {
     if c.ping || is_challenge_due(c) || !c.challenges.is_empty() || has_id_to_retire(c.peer_ids) { return true }
-    c.carries && (c.done_due || has_limit_frames(c.streams) || (!c.messages.is_empty() && has_message_to_send(c)) || has_ways_to_tell(c))
+    c.carries && (c.done_due || has_limit_frames(c.streams) || (!c.messages.is_empty() && has_message_to_send(c)) || has_ways_to_tell(c) || has_reach_to_tell(c))
 }
 
 /// Whether the next packet in the space with this index may be ack-eliciting.
@@ -367,7 +368,10 @@ priv fn fill_control_frames(mut c: Connection, room: u64, limit: u64) fails { Un
         write_frame(mut c.work.frames, frame, b"")?
         c.work.sent_frames.push(.RetireConnectionId(sequence))
     }
-    if c.carries { tell_of_ways(mut c, room)? }
+    if c.carries {
+        tell_of_ways(mut c, room)?
+        tell_of_reach(mut c, room)?
+    }
     let answers = !c.challenges.is_empty() && c.work.frames.len() + 9 <= room
     answer_challenges(mut c, room)?
     // These bytes are PADDING frames.

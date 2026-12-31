@@ -58,6 +58,9 @@ priv enum SentFrame {
     MaxPathId { max: u32 }
     PathNewId { path: u32, sequence: u64 }
     PathStatus { path: u32, sequence: u64 }
+    /// VULTI: frames about addresses, by `OwnAddress.sequence`: see `reach`.
+    ReachOut { round: u64, sequence: u64 }
+    OwnAddress { sequence: u64, gone: bool }
 }
 
 /// How a packet counts (RFC 9002 section 2).

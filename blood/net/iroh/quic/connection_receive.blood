@@ -31,7 +31,8 @@ pub fn Connection.receive(mut c: Connection, mut batch: Batch, now: std.time.Ins
 /// `receive`, but leaves in `batch` what other connections have yet to read.
 priv fn read_arrivals(mut c: Connection, mut batch: Batch, now: std.time.Instant) {
     advance_clock(mut c, now)
-    read_batch(mut c, mut batch, c.clock, true)
+    let at = c.clock
+    read_batch(mut c, mut batch, at, true)
     while c.keys_came {
         c.keys_came = false
         // Those still without keys go back in.
@@ -46,7 +47,7 @@ priv fn read_batch(mut c: Connection, mut batch: Batch, at: std.time.Instant, is
     let reader = std.mem.replace(mut c.work.reader, PacketReader {})
     reader.packets.clear()
     // A client may only move once the handshake is confirmed (RFC 9000 section 9).
-    let may_move = is_server(c) && c.confirmed
+    let may_move = (is_server(c) || c.reach.agreed) && c.confirmed
     for d in 0..batch.items.len() {
         if may_move || c.ways.agreed || batch.items[d].peer == c.path.address { find_packets(mut reader, batch, d, LOCAL_ID_LEN) }
     }
@@ -83,6 +84,7 @@ priv fn read_batch(mut c: Connection, mut batch: Batch, at: std.time.Instant, is
     }
     let _ = turn_to(mut c, 0)
     c.work.reader = move reader
+    open_reached(mut c)
 }
 
 /// VULTI: what `way_for` found.
@@ -147,6 +149,14 @@ priv fn read_packet(mut c: Connection, mut reader: PacketReader, mut batch: Batc
         return true
     }
     if !(c.phase is .Open) || !is_new_number(c.seen[s], number) { return true }
+    // VULTI: what only looks for a way through routers says nothing about this path, and isn't acknowledged at once.
+    if c.is_stray && c.reach.agreed && is_probing(c.work.payload) && !(c.validation is .Some(v) && v.before == batch.items[d].peer) {
+        take_stray(mut c, batch.items[d].peer)
+        record_received(mut c.seen[s], number, false, at)
+        return true
+    }
+    // VULTI: a server doesn't move.
+    if c.is_stray && !is_server(c) { return true }
     if c.is_stray && !heed_stray(mut c, number, batch.items[d]) { return true }
     // The peer's first Initial settles which ID we send to (RFC 9000 section 7.2).
     if c.peer_id is .None {
@@ -245,7 +255,7 @@ priv fn take_frames(mut c: Connection, payload: [u8], kind: PacketKind, space: S
     while c.phase is .Open {
         let start = next
         let .Some(frame) = next_frame(payload, mut next, kind)? else { break }
-        if !(frame is .Padding(_) | .Ack { .. }) { eliciting = true }
+        if !(frame is .Padding(_) | .Ack { .. } | .PathAck { .. }) { eliciting = true }
         // `next_frame` has read the type already.
         let frame_type = (decode_varint(payload[start..]) ?? Varint { value: 0, len: 1 }).value
         take_frame(mut c, payload, frame, frame_type, next - start, space, at)?
