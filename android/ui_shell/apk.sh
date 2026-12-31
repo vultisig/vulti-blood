@@ -2,8 +2,9 @@
 # apk.sh LIBAPP.so OUT.apk [OUT.aab]     the library, the toolkit's View and Main.java as an app, without Gradle: javac, d8 and aapt2 of the SDK.
 # Needs ANDROID_HOME, ANDROID_NDK_HOME, BLOOD_SRC, and WORDS, the app's i18n/words, for more than English; for OUT.aab also VB_BUNDLETOOL, bundletool's jar.
 # The version is release/version's. What it is depends on the build switch (release/lib.sh):
-#   a TEST BUILD (the default): signed with a key made here; its screens can be pictured and it can be debugged. Its id is the lab's, or APP_ID's or
+#   a TEST BUILD (the default): signed with a key made here; it can be debugged. Its id is the lab's, or APP_ID's or
 #       VULTI_ANDROID_ID's to have two side by side. TEST_KEYS, TEST_BROWSER and EMULATOR are for it alone.
+#   Whether the screens can be pictured is release/capture's, in either; the manifest says it.
 #   VB_KIND=release: for people, and UNSIGNED: OUT.apk aligned and ready for apksigner, OUT.aab ready for jarsigner; signing is the owner's step
 #       (reports/production/android.md) and no key is read or made here. Not debuggable; id and name from VULTI_ANDROID_ID and VULTI_APP_NAME with no
 #       default; no test override is taken; the same commit and tools give the same bytes (sorted lists, the commit's time on every entry).
@@ -78,10 +79,11 @@ mkdir -p "$w/stage/assets"; cp "$here/../../NOTICE" "$here/../../THIRD-PARTY-NOT
 # The manifest as this package has it: the name people see, on the app and on all of it that another app shows (the share sheet, AutoFill, passkeys).
 # The preview's name distinguishes it there. A test build keeps the tree's unless VULTI_APP_NAME is set.
 manifest=$w/AndroidManifest.xml
-python3 - "$resources/AndroidManifest.xml" "$manifest" "$label" <<'PYTHON'
+capture=$(python3 "$vb_root/release/names.py" --say CAPTURE) || exit 64
+python3 - "$resources/AndroidManifest.xml" "$manifest" "$label" "$capture" <<'PYTHON'
 import sys
 import xml.etree.ElementTree as ET
-source, path, name = sys.argv[1:]
+source, path, name, capture = sys.argv[1:]
 android = 'http://schemas.android.com/apk/res/android'
 ET.register_namespace('android', android)
 doc = ET.parse(source)
@@ -98,12 +100,14 @@ if os.environ.get('VB_KIND') == 'release' and os.environ.get('REPLACES_RELEASED'
     links = [f for f in doc.iter('intent-filter') if any(d.get('{' + android + '}host') == 'vulti.org' for d in f.iter('data'))]
     if len(links) != 1: sys.exit('the manifest has %d filters of vulti.org, not the one this script knows' % len(links))
     links[0].set('{' + android + '}autoVerify', 'true')
+# Whether the screens may be pictured: Phone.pictured reads it.
+ET.SubElement(doc.find('application'), 'meta-data', {'{' + android + '}name': 'com.vulti.blood.capture', '{' + android + '}value': capture})
 doc.write(path, encoding='utf-8')
 PYTHON
 # From their folder: a bundle's resource table names each file as aapt2 was given it, and the folder this was built in is nobody's business.
 (cd "$resources" && "$bt/aapt2" compile --dir res -o "$w/res.zip")
 set -- --replace-version --version-code "$build" --version-name "$version"
-# GIVEN_OUT=1: a test build that behaves as one that is given out: no debugging, no pictures of its screens, nothing left by a crash.
+# GIVEN_OUT=1: a test build that behaves as one that is given out: no debugging, nothing left by a crash.
 [ "$sideload" = yes ] || vb_release || [ -n "${GIVEN_OUT:-}" ] || set -- "$@" --debug-mode
 set -- "$@" ${APP_ID:+--rename-manifest-package $APP_ID --rename-resources-package $APP_ID} -I "$pf/android.jar" --manifest "$manifest" "$w/res.zip"
 "$bt/aapt2" link "$@" -o "$w/linked.apk"
