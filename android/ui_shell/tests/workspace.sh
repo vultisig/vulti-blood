@@ -20,18 +20,9 @@ def named(b):
 if 'name: "apple_glass"' in (ws / "app/package.blood").read_text() or '"apple_glass"' in (ws / "workspace.blood").read_text():
     sys.exit("unexpected Apple window dependency in Android workspace")
 tests = sorted(source.rglob("*.blood"))
-crawl = source / "crawl_tests.blood"
-if crawl not in tests:
-    sys.exit("missing shared crawl test")
 for test in tests:
     copy = ws / "app/tests" / test.relative_to(source)
     expected = named(test.read_bytes())
-    if test == crawl:
-        marker = b'            // Linux and Windows only. desktop_tests reaches it outside the Mac crawl.\n'
-        arm = b'            .FilePreview => "sheet file preview"\n'
-        if expected.count(marker) != 1 or arm in expected:
-            sys.exit("unexpected shared crawl sheet match")
-        expected = expected.replace(marker, arm + marker)
     if not copy.is_file() or copy.read_bytes() != expected:
         sys.exit(f"missing or changed shared test file: {copy}")
 for name in ("cf", "wait"):
@@ -41,7 +32,7 @@ for name in ("cf", "wait"):
 for name in ("real_app", "by_words", "watched"):
     if (ws / f"app/core/{name}.blood").exists():
         sys.exit(f"unexpected desktop entry: {name}")
-print(f"{len(tests) - 1} shared test files unchanged, exact Android preview arm in crawl, camera handles present once")
+print(f"{len(tests)} shared test files unchanged, camera handles present once")
 PY
 cd "$ws"
 blood check app

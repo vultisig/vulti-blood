@@ -41,11 +41,9 @@ open(sys.argv[1], "w").write(mine.replace("@DEPS@", deps).replace("@SYMBOLS@", s
 P
 # Shared screens with Android layout, touch targets and Back (decision 61).
 patch -d "$to/app" -p1 -s < "$here/phone.patch"
-overlay "$to/app" "$here/preview.patch"
-overlay "$to/app" "$here/preview-crawl.patch"
 overlay "$to/app" "$here/scan-paste.patch"
 overlay "$to/app" "$here/licence.patch"
-cp "$here/preview.blood" "$here/paste.blood" "$here/licence.blood" "$to/app/screens/"
+cp "$here/paste.blood" "$here/licence.blood" "$to/app/screens/"
 # Keep the desktop menu and bundle language tests when replacing main. Their
 # declarations stay in a test file, outside Android's library.
 { echo 'namespace app'
@@ -55,11 +53,7 @@ cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/sheet_host.blood" "$here/
 # The scaled sheet controls apply after the other shared screen overlays.
 overlay "$to/app" "$here/sheet-actions.patch"
 # Android carries its own request ticket, never a macOS address.
-overlay "$to" "$here/page.patch"
 overlay "$to" "$here/photo.patch"
-overlay "$to/app" "$here/file-actions.patch"
-overlay "$to/app" "$here/file-menu.patch"
-overlay "$to/app" "$here/folder-actions.patch"
 overlay "$to/app" "$here/item-camera.patch"
 cp "$here/item_camera.blood" "$here/photo.blood" "$here/file_actions.blood" "$to/app/screens/"
 cp "$here/tests/phone_actions_tests.blood" "$to/app/tests/"

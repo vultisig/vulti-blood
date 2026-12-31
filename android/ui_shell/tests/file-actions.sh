@@ -18,11 +18,7 @@ cp "$ws/app/screens/wrapped_action.blood" "$here/file_actions.blood" "$here/test
     sed -n '/^fn say_button(/,/^    }$/p' "$ws/app/screens/way_in.blood"
     echo '    assert false }'
     sed -n '/^fn phone_text_reflows(/,/^}/p' "$here/entry.blood"
-    sed -n '/^fn preview_button_size(/,/^}/p; /^fn phone_sheet_button(/,/^}/p' "$here/preview.blood"
     sed -n '/^fn photo_button_sizes(/,$p' "$here/photo.blood"
-    echo 'fn retry_button(s: App, mut v: ui.View<Msg>, c: app.look.Ink, key: str) {'
-    sed -n '/phone_file_action(s, mut v, c, "retry"/p' "$here/preview.blood"
-    echo '}'
     sed -n '/^fn phone_camera_action(/,/^}/p' "$ws/app/screens/camera.blood"
     echo 'fn shared_button(s: App, mut v: ui.View<Msg>, c: app.look.Ink, here: bool) {'
     sed -n '/^        if s.words.os == .Android {$/,/^        }$/p' "$ws/app/screens/with_me.blood"
@@ -31,12 +27,6 @@ cp "$ws/app/screens/wrapped_action.blood" "$here/file_actions.blood" "$here/test
     echo 'fn blocked_shared(s: App, look: bool) -> bool { let f = Attachment {}'
     sed -n '/^            if (look && /p' "$ws/app/screens/with_me.blood"
     echo '    false }'
-    echo 'fn imports(s: App) -> Vec<Choice> { let out: Vec<Choice> = []'
-    sed -n '/^                let imports = /,/^                if .*Take Photo/p' "$ws/app/screens/menus.blood"
-    echo 'move out }'
-    echo 'fn dispatch(mut s: App, m: Msg) { match m {'
-    sed -n '/^        \.\(EditFile\|OpenFile\|Export\) =>/p' "$ws/app/groups/items.blood"
-    echo '    _ => () } }'
     echo '@derive(Eq) enum MoveMsg {'
     sed -n '/^    MoveTo { id: str, folder: str, sheet_no: u64 = 0 }$/p' "$ws/app/groups/items.blood"
     echo '}'
@@ -48,16 +38,8 @@ cp "$ws/app/screens/wrapped_action.blood" "$here/file_actions.blood" "$here/test
     sed -n '/^        \.MoveTo { id, folder, sheet_no } => {/,/^        }$/p' "$ws/app/groups/items.blood"
     echo '} }'
 } >pair.blood
-grep -Fq 'ios_move_row(mut v, path, name, on, c.primary, .Items { msg: .MoveTo { id: id.clone(), folder: path.clone(), sheet_no: s.sheet_no } })' "$ws/app/screens/folders.blood"
-grep -Fq 'v.row("move-$path", ui.Box { min_h: 48.0' "$ws/app/screens/folders.blood"
-grep -Fq 'folder: path, sheet_no: s.sheet_no' "$ws/app/screens/folders.blood"
-grep -Fq 's.handset && phone_folder_form(s) && !phone_folder_ready(s)' "$ws/app/work_items.blood"
 grep -Fq 'sheet_buttons(s, mut v, go, s.items_ready(),' "$ws/app/screens/folders.blood"
 grep -q 'sheet_buttons(s, mut v, "Save", s.items_ready(),' "$ws/app/screens/files.blood"
-grep -q 's.handset && s.items.picking && s.sheet is .Items { sheet: .File' "$ws/app/work_items.blood"
-grep -q 's.handset && s.file_page().is_some() && !phone_file_live(s)' "$ws/app/state.blood"
-grep -Fq 'phone_file_action(s, mut v, c, x.key.clone(), x.name, x.on, m.clone(), true)' "$ws/app/screens/list.blood"
-test "$(grep -c 'app.phone_import_ready(s)' "$ws/app/groups/items.blood")" -eq 3
 cat > look.blood <<'BLOOD'
 namespace app.look
 @derive(Eq) pub enum Face { Pale, Filled }

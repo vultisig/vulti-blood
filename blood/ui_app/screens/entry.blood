@@ -353,7 +353,8 @@ const SHEET_END: f32 = 65.0
 /// The Swift app's is a window of its own, and 10 wider than the narrowest one it hangs on; here it ends with that.
 fn App.sheet_wide(s: App) -> f32 {
     let wide = std.num.max(s.w, 200.0)
-    if s.words.os == .Android { wide } else { std.num.min(SHEET, wide) }
+    // A file is looked at in all of the window.
+    if s.words.os == .Android || s.sheet == (Sheet.Items { sheet: .FilePreview }) { wide } else { std.num.min(SHEET, wide) }
 }
 
 /// What lies over the window and dims it, with `body` in the middle: a sheet, an alert.
@@ -374,7 +375,7 @@ fn sheet(s: App, mut v: ui.View<Msg>, title: str, high: f32, c: app.look.Ink, bu
 /// `bar`: false for the one form that the Swift shows without a bar.
 fn sheet_at(s: App, mut v: ui.View<Msg>, title: str, high: f32, bar: bool, c: app.look.Ink, buttons: |mut ui.View<Msg>| -> (), body: |mut ui.View<Msg>| -> ()) {
     let phone = s.phone_form()
-    let full = s.words.os == .Android || phone
+    let full = s.words.os == .Android || phone || s.sheet == (Sheet.Items { sheet: .FilePreview })
     let most = std.num.max(if full { s.h } else { s.h - 16.0 }, 200.0)
     let height = if full { most } else { std.num.min(high, most) }
     over_all(s, mut v, c) { mut v =>

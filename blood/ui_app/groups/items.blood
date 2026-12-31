@@ -32,12 +32,12 @@ namespace app.items
     ImportCodes
     /// The login a setup link's code belongs to (`AddCodeSheet`).
     AddCode
-    /// A card's or an ID's photos, or just the image displayed on a desktop file page.
-    Gallery { id: str, at: u64, file: Option<(ui.ImageId, str)> = .None }
+    /// A card's or an ID's photos.
+    Gallery { id: str, at: u64 }
     /// A network's join code (`WifiQRSheet`).
     WifiCode { id: str }
-    /// A text file, whole (screens/file_text.blood).
-    Text { id: str }
+    /// The file whose page is on, whole (screens/file_view.blood).
+    FilePreview
     /// The camera, for a photo to keep (screens/desktop.blood).
     TakePhoto
 }
@@ -79,6 +79,8 @@ pub enum Msg {
     PickFile
     EditFile
     OpenFile
+    PreviewTurn { key: str, forward: bool, arrow: bool, edge: bool = false }
+    PreviewRetry { key: str }
     Export
     ScanStill { what: app.Scan, turn: u64 }
     // Codes from a file.
@@ -110,8 +112,7 @@ pub enum Msg {
     CloseMember
     AskOwner
     Gallery { at: u64 }
-    /// The text file that is open: up or down by points, and all of it copied.
-    ScrollText { by: f32 }
+    /// All of the text file that is open.
     CopyText
     Step { forth: bool, origin: Option<(u64, u64)> = .None }
     PickPhotos
@@ -332,8 +333,8 @@ pub struct State {
     busy: bool = false
     /// The blob of the file whose page is on, when this device holds it.
     here: str = ""
-    /// The text file that is open, whole. SECRET.
-    text: app.FileText = app.FileText {}
+    /// The file that is open, whole. SECRET.
+    preview: app.FilePreview = app.FilePreview {}
     /// The first lines of a text file, and the blob they are of. SECRET.
     peek: str = ""
     peek_of: str = ""
@@ -421,10 +422,6 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
             if focus is .Some((previous, requested)) && s.items.folder == requested { app.focus_folder(s, previous, mut c) }
         },
         .Ask { sheet } => {
-            if sheet is .Gallery { id, at, file: .Some((image, key)) } {
-                if at == 0 { app.enlarge_file(mut s, id, image, key) }
-                return
-            }
             s.menu = 0
             s.close_form()
             if sheet is .Rename { path } { s.items.name.set(app.b.leaf(path)) }
@@ -439,7 +436,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .Name { change } => if s.items.name.apply_change(change) is .Changed { s.items.taken = false },
         .Go => app.items_go(mut s),
         .MoveTo { id, folder, sheet_no } => {
-            if sheet_no != 0 && !app.phone_move_allowed(s, id, folder, sheet_no) { return }
+            if (sheet_no != 0 || s.words.os == .Android) && !app.phone_move_allowed(s, id, folder, sheet_no) { return }
             s.close_form()
             s.todo.push(.Items { work: .Place { id, folder } })
         }
@@ -454,10 +451,12 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .Date { at } => app.open_date(mut s, at),
         .Turn { at, part, up } => app.turn_date(mut s, at, part, up),
         .NoDate { at } => if app.date_field(s, at) { s.typed[at].wipe(); s.items.date = .None },
-        .PickFile => { s.menu = 0; app.pick_file(mut s) }
-        .EditFile => app.edit_file(mut s),
+        .PickFile => { s.menu = 0; if s.imports() { app.pick_file(mut s) } }
+        .EditFile => if s.file_live() { app.edit_file(mut s) },
         .OpenFile => app.look_file(mut s),
-        .Export => app.export_file(mut s),
+        .PreviewTurn { key, forward, arrow, edge } => app.preview_turn(mut s, key, forward, arrow, edge),
+        .PreviewRetry { key } => app.preview_retry(mut s, key),
+        .Export => if s.file_live() { app.export_file(mut s) },
         .LinkTo { id } => if s.sheet == (app.Sheet.Items { sheet: .AddCode }) { s.todo.push(.Items { work: .LinkTo { id } }) },
         .LinkNew => app.link_new(mut s),
         .Scan { what } => if what == .Card || what == .Id { app.scan(mut s, what) } else { app.scan_open(mut s, what) },
@@ -465,11 +464,10 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .CameraSettings { turn } => app.request_camera_settings(mut s, turn),
         .DropPhoto { at } => app.drop_photo(mut s, at),
         .Gallery { at } => app.open_gallery(mut s, at),
-        .ScrollText { by } => app.scroll_text(mut s, by),
-        .CopyText => if s.items.text.read { s.todo.push(.CopyPlain { text: s.items.text.text.clone() }) },
+        .CopyText => app.copy_text(mut s),
         .Step { forth, origin } => app.step_gallery(mut s, forth, origin),
-        .PickPhotos => { s.menu = 0; app.pick_photos(mut s) }
-        .TakePhoto => app.take_photo(mut s),
+        .PickPhotos => { s.menu = 0; if s.imports() { app.pick_photos(mut s) } }
+        .TakePhoto => if s.imports() { app.take_photo(mut s) },
         .Shutter => if s.shutter_ready(s.items.eye.turn) { s.todo.push(.Items { work: .Shutter { turn: s.items.eye.turn } }) },
         .PickCodes => app.pick_codes(mut s),
         .OpenPlace { at } => s.items.codes.open = if s.items.codes.open == .Some(at) { .None } else { .Some(at) },
@@ -732,7 +730,7 @@ pub fn close_form(mut s: app.App) {
     // A photo from an iPhone may have waited for it.
     if s.items.phone { s.todo.push(.Items { work: .Eye }) }
     app.eye_close(mut s)
-    s.items.text.wipe()
+    app.close_preview(mut s)
     s.items.pictures.zoom = app.PreviewZoom {}
     s.items.typing = .None
     app.empty(mut s.items.name)
@@ -827,7 +825,7 @@ pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink
         .ImportCodes => app.draw_import_codes(s, mut v, c)
         .Gallery { at, .. } => app.draw_gallery(s, mut v, at)
         .WifiCode { id } => app.draw_wifi_code(s, mut v, id, c)
-        .Text { id } => app.draw_text(s, mut v, id, c)
+        .FilePreview => app.draw_file_preview(s, mut v, c)
         .TakePhoto => app.draw_take_photo(s, mut v, c)
     }
 }
