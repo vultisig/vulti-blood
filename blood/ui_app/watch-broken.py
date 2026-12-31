@@ -95,7 +95,7 @@ for k in [0] + wanted:
 now["tests/d_watch_tests.blood"] = rest
 try:
     for f, t in now.items(): (app / f).write_text(t)
-    r = subprocess.run(["blood", "test", "app.d_watch_tests"], cwd=at, capture_output=True, text=True, stdin=subprocess.DEVNULL); out = r.stdout + r.stderr
+    r = subprocess.run(["blood", "test", "app.d_watch_tests", "--all-reaching"], cwd=at, capture_output=True, text=True, stdin=subprocess.DEVNULL); out = r.stdout + r.stderr
 finally:
     for f, t in before.items(): (app / f).write_text(t)
 m = re.search(r"passed=(\d+) failed=(\d+) skipped=\d+ refused=(\d+)", out)
