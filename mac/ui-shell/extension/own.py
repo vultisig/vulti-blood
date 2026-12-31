@@ -62,6 +62,11 @@ def make(src, to):
     (to / "background.js").write_text(js.replace(REAL_LINE, OUR_LINE))
 
 
+def said(folder):
+    """The version of the extension in a folder, and the number of what its worker and popup say to each other."""
+    return "{}, API {}".format(json.loads((folder / "manifest.json").read_text()).get("version"), "/".join(re.findall(r"\bconst API\s*=\s*(\d+)", (folder / "background.js").read_text())) or "none")
+
+
 def check(bundle):
     bundle = Path(bundle)
     wrong = []
@@ -85,9 +90,13 @@ def check(bundle):
             wrong.append("the extension's key is not the experiment's")
         elif id_of(KEY) in REAL_IDS:
             wrong.append("the experiment's key is the real app's")
-        api = r"^const API = \d+;$"
-        if re.findall(api, js, re.M) != re.findall(api, (SOURCE / "background.js").read_text(), re.M):
-            wrong.append("it is another version than blood/ext/browser")
+        # The blanks are out of the copy in Safari's extension (mac/ext/browser/slim.mjs).
+        theirs, ours = said(ext), said(SOURCE)
+        if theirs != ours:
+            wrong.append(f"{ext.relative_to(bundle)} is another version ({theirs}) than blood/ext/browser ({ours})")
+        red = subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("icons.py")), "check", str(ext)], capture_output=True, text=True)
+        if red.returncode:
+            wrong.append(red.stderr.strip())
         if re.findall(r"NATIVE_HOST\s*=\s*([^;\n]*)", js) != [f'"{HOST}"']:
             wrong.append(f"background.js does not ask for {HOST} alone")
     if wrong:

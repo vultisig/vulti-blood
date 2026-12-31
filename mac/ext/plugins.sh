@@ -20,7 +20,8 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$out" ] && [ -n "$browser" ] && [ ! -e "$out" ] || { echo "plugins: --browser EXTENSION, and a new folder" >&2; exit 1; }
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "plugins: needs blood 0.0.23" >&2; exit 1 ;; esac
+case "$(blood --version)" in "blood 0.0.27 "*) ;; *) echo "plugins: needs blood 0.0.27" >&2; exit 1 ;; esac
+vb_root=$root; . "$root/release/lib.sh"      # the version and the build number: of two copies of an extension macOS starts the higher
 team=243DQ8379V; id=$("$shell/own-name.sh" ID); name=$("$shell/own-name.sh" NAME); group=$team.$("$shell/own-name.sh" SHARED)
 mkdir -p "$out"; out=$(cd "$out" && pwd); src=$(mktemp -d "$out/src.XXXXXX"); trap 'rm -rf "$src"' EXIT
 
@@ -28,7 +29,8 @@ mkdir "$src/ext" "$src/helpers"; cp -R "$root/blood/ext/safari" "$src/ext/"; cp 
 echo 'Workspace { members: ["helpers/relay", "ext/safari"] }' > "$src/workspace.blood"
 (cd "$src" && blood test safari && blood build safari --release --opt z --emit staticlib --rt-prefix vulti_safari --emit-header vulti_safari.h -o libvulti_safari.a)
 python3 -I "$shell/extension/own.py" make "$browser" "$src/own"
-node --expose-internals "$here/browser/slim.mjs" "$src/own" "$src/browser"
+# Without node the comments stay in: larger, and the same program.
+if command -v node > /dev/null; then node --expose-internals "$here/browser/slim.mjs" "$src/own" "$src/browser"; else cp -R "$src/own" "$src/browser"; fi
 if [ "$(uname -s)" != Darwin ]; then
     clang --target=arm64-apple-macos15.0 -ffreestanding -nostdlibinc -fsyntax-only -fobjc-arc -fblocks -Wall -Wextra -Werror -Wno-unused-parameter \
         -I "$shell/extensions/fill/shapes" -I "$here/safari/shapes" -I "$src" "$here/safari/Safari.m"
@@ -45,13 +47,15 @@ $plist
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleDisplayName</key><string>$name</string>
     <key>CFBundleExecutable</key><string>$1</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundleIconName</key><string>AppIcon</string>
     <key>CFBundleIdentifier</key><string>$2</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>es</string><string>fr</string><string>it</string><string>ja</string><string>ko</string><string>nl</string><string>pl</string><string>pt-BR</string><string>zh-Hans</string></array>
     <key>CFBundleName</key><string>$1</string>
     <key>CFBundlePackageType</key><string>XPC!</string>
-    <key>CFBundleShortVersionString</key><string>26.6</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>$VB_VERSION</string>
+    <key>CFBundleVersion</key><string>$VB_BUILD</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>NSExtension</key><dict><key>NSExtensionPointIdentifier</key><string>$3</string><key>NSExtensionPrincipalClass</key><string>$4</string>$5</dict>
     <key>VultiAppGroup</key><string>$group</string>
@@ -73,7 +77,12 @@ finish() { # program, class, more entitlements
     echo "made and signed: $x, $(find "$x" -type f -exec stat -f %z {} + | awk '{s+=$1}END{print s}') bytes, its program $(stat -f %z "$x/Contents/MacOS/$1")"
 }
 
-x=$out/VultiSafari.appex; mkdir -p "$x/Contents/MacOS"; mv "$src/browser" "$x/Contents/Resources"
+# The app's own icon, by the same call as bundle.sh's: without one the system's lists show an empty square for an extension.
+mkdir "$src/icon"
+xcrun actool "$shell/AppIcon.icon" --compile "$src/icon" --app-icon AppIcon --target-device mac --minimum-deployment-target 15.0 --platform macosx --output-partial-info-plist "$src/icon.plist" --include-all-app-icons
+rm -f "$src/icon/"*.plist; [ -n "$(ls "$src/icon")" ] || { echo "plugins: actool made no icon" >&2; exit 1; }
+
+x=$out/VultiSafari.appex; mkdir -p "$x/Contents/MacOS"; mv "$src/browser" "$x/Contents/Resources"; cp "$src/icon/"* "$x/Contents/Resources/"
 clang "$here/safari/Safari.m" -I "$src" "$src/libvulti_safari.a" -framework AppKit -framework Foundation -framework SafariServices -o "$x/Contents/MacOS/VultiSafari"
 info VultiSafari "$id.safari" com.apple.Safari.web-extension VultiSafariHandler "" > "$x/Contents/Info.plist"
 finish VultiSafari VultiSafariHandler ""
@@ -83,7 +92,7 @@ finish VultiSafari VultiSafariHandler ""
 security cms -D -i "$profile" > "$src/profile.plist"
 has=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.application-identifier' "$src/profile.plist")
 case "$has" in "$team.$id.autofill"|"$team.*") ;; *) echo "plugins: the profile is for $has, not $team.$id.autofill" >&2; exit 1 ;; esac
-x=$out/VultiAutoFill.appex; mkdir -p "$x/Contents/MacOS"; cp "$profile" "$x/Contents/embedded.provisionprofile"
+x=$out/VultiAutoFill.appex; mkdir -p "$x/Contents/MacOS" "$x/Contents/Resources"; cp "$src/icon/"* "$x/Contents/Resources/"; cp "$profile" "$x/Contents/embedded.provisionprofile"
 clang "$shell/extensions/AutoFill.m" -I "$one" "$one/libvulti_blood.dylib" -Wl,-rpath,@executable_path/../../../../Frameworks -framework AppKit -framework Foundation -framework AuthenticationServices -o "$x/Contents/MacOS/VultiAutoFill"
 info VultiAutoFill "$id.autofill" com.apple.authentication-services-credential-provider-ui VultiAutoFill \
     '<key>NSExtensionAttributes</key><dict><key>ASCredentialProviderExtensionCapabilities</key><dict><key>ProvidesPasswords</key><true/><key>ProvidesPasskeys</key><true/><key>ProvidesOneTimeCodes</key><true/>'"$exports"'</dict></dict>' > "$x/Contents/Info.plist"

@@ -214,6 +214,8 @@ fn after() needs { app.device.Disk } { for f in app.places.AFTER { same_again(f)
 pub fn root_again() needs { app.device.Disk } { same_again(app.places.AFTER[2]) }
 pub fn agent_again() needs { app.device.Disk } { for f in app.places.AFTER[..3] { same_again(f) } }
 pub fn stores_again() needs { app.device.Disk } { for f in app.places.AFTER[3..] { same_again(f) } }
+/// What comes after the stores, where these are made new.
+pub fn list_again() needs { app.device.Disk } { for f in app.places.AFTER[6..] { same_again(f) } }
 /// A new file with the same bytes, if there is one.
 fn same_again(file: str) needs { app.device.Disk } { app.device.Disk.alone(file) { if app.device.Disk.read(file) is .Some(b) { let _ = app.device.again(file, b) } } }
 

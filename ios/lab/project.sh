@@ -26,9 +26,9 @@ if [ "$VB_WATCH" = YES ]; then
     done
 fi
 unset SIGN PROFILES
-case "$([ -n "${VB_PROJECT_ONLY:-}" ] && echo "blood 0.0.25 none" || blood --version)" in
-    'blood 0.0.25 '*) ;;
-    *) echo "Use the Vulti Blood 0.0.25 compiler for the device project." >&2; exit 1 ;;
+case "$([ -n "${VB_PROJECT_ONLY:-}" ] && echo "blood $VB_PIN_BLOOD none" || blood --version)" in
+    "blood $VB_PIN_BLOOD "*) ;;
+    *) echo "Use the Blood $VB_PIN_BLOOD of release/pins for the device project." >&2; exit 1 ;;
 esac
 # VB_PROJECT_ONLY=1: the project without its libraries, for check.sh on a computer without Xcode. It cannot be built.
 if [ -n "${VB_PROJECT_ONLY:-}" ]; then

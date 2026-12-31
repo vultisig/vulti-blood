@@ -19,7 +19,7 @@ pub fn eve(move k: app.device.Soft) -> Eve {
 pub fn Eve.end(move e: Eve) { let x = move e; x.side.end(); let Eve { k, .. } = move x; std.sync.Shared.release_mutex<app.device.Soft>(move k) }
 
 pub fn Eve.scan(mut e: Eve, code: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> bool needs { key_shares.Vc } {
-    provide { app.device.Guarded(e.k), app.link.Wire(wire, "Eve") } { try { e.side.end(); e.side = app.pair.dial(code, app.pair.allowed(.None))?; true } catch { app.call.Fault { .. } => false } }
+    provide { app.device.Guarded(e.k), app.link.Wire(wire, "Eve") } { try { e.side.end(); e.side = app.core_tests.dialled(code, app.pair.allowed(.None))?; true } catch { app.call.Fault { .. } => false } }
 }
 /// The next message; none, or "" for one that was refused.
 pub fn Eve.next(mut e: Eve, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> app.link.In needs { key_shares.Vc } {

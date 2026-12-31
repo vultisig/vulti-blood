@@ -13,9 +13,13 @@
 - Why this branch: `vulti/all-0.0.27` has no `android-x64`, so that platform would need a second compiler. The targets change 33 files (+419, −58), 253 lines of them outside tests, all read. What reaches the targets that were there before: std answers the CPU it was built for as a constant; the Apple app targets read a directory with the public `getattrlistbulk`; code that asks `cpu_has` is kept per target.
 - 84a96f9c built its own tree again: 50,915,808 bytes, `55c0016b…9086`. The two differ, since the first is upstream's machine code for our source and the second is ours. Whether a third build equals the second was not tried.
 
+**The std store is the compiler's, for everything built with it:** `blood build --std-store` in the tree of 565f42c7, never in the toolkit's. The toolkit (7877893d) has no std of its own; the one in its tree is the fork's at abfcd1d6, where it was cut, without the 14 files changed since (the wait inside an export frame, the target's processor as a constant, folders on Apple app systems).
+Its digest, with the three names of the recipe set: `77a32e766a34457d50abc3d8ebf4ed95f9271d0442a1abac25f447b40684e7b7`, 41 files, by `(cd STORE && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum)`; the release session's build, and here twice, in two folders. The toolkit's tree gives `9adef10b…affa8` (the release session): not that one.
+
 ## The recipe that gives this compiler on every machine
 
 Ubuntu 24.04, x86-64, with `clang-18` and `lld-18` 1:18.1.3-1ubuntu1 and `libllvm20` 1:20.1.2-0ubuntu1~24.04.3 (`libLLVM.so.20.1`, SHA-256 `4b93481bd1c9d42c0951275dd275d4a9d30db78c309ae2cc0405669bc6dbbf8a`). clang 23, lld 23 and libllvm23 may be installed beside them.
+**And `libgcc-13-dev` 13.3.0-6ubuntu2~24.04.2, with no newer gcc on the machine:** clang links the start files of the newest gcc it finds. Where there is a newer one (GitHub's `ubuntu-24.04` has gcc 14), `BLOOD_CC` is a program of two lines, `#!/bin/sh` and `exec /usr/bin/clang-18 --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13 "$@"`; the speed-of-work session got the pin's bytes with it there and on its own machine.
 
 ```sh
 git worktree add --detach FRESH 565f42c7b     # a new checkout, never one that was built in
@@ -39,7 +43,10 @@ What moves the bytes, each seen on abfcd1d6:
 | lld 23.1.8 and libLLVM 18.1.3 in place of 20.1.2 | **another** (`1acba7cf`) | `2f535f3a` | `cfcfd93a` |
 | `BLOOD_RELEASE_CC=clang`, clang 18.1.3 in place of libLLVM (the wasm session, on f26e8fb6, where the recipe gives `ac131dc7` and `101b7abd`) | not compared | `c799d64d` | `b53437c7` |
 | a used cache and an old store in the tree (the toolkit session's) | the same | `423322bb` | `4824c93f` |
+| on 565f42c7, `f77f9ca7`: `libgcc-14-dev` 14.2.0-4ubuntu2~24.04.2 in place of `libgcc-13-dev` | **the same** (`7ed30d8b`) | the same | `1d100eba` |
+| the same with 14.2.0-4ubuntu2~24.04.1 (the speed-of-work session, GitHub's image, twice) | not compared | the same | `67aface4` |
 
+- gcc's version stands in the file (`.comment`), so another revision of the same package is another hash, by that alone. The first of the two was built here to see what else moves: 5 bytes of 51,366,240, all in `.comment`. So such a compiler is the pin in everything but its name, and only the hash refuses it. **What this compiler links for Linux, the app among it, takes gcc's start files in the same way;** a static library, as the core is, is not linked and has none.
 - Blood takes the newest libLLVM and lld it finds, 23 before all others. `BLOOD_LD` and `COMPILER_PATH` did not change that here; with clang 23 first in `PATH` it drives the link, and an older lld is then refused. So the C compiler is named.
 - **Not the CPU:** code is built for `x86-64-v3` whatever the machine has, unless `BLOOD_CPU` says otherwise. Machines with two different Xeons gave one hash (`8f7c8837…`, of b44d6799).
 - The `#` is a digest of the compiler's own units and types and of the LLVM it was built with, of no time or path. How an old store or cache moves it was not looked into; it is upstream's code and stays as it is.

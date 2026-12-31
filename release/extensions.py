@@ -23,6 +23,8 @@ files = ["manifest.json", "background.js", "content.js", "popup.html", "popup.js
 files += sorted(f"_locales/{d.name}/messages.json" for d in (src / "_locales").iterdir() if (d / "messages.json").is_file())
 if any(p.is_symlink() for p in src.rglob("*")): sys.exit("extensions: there is a link in the extension")
 js = (src / "background.js").read_text()
+import subprocess
+if subprocess.run([sys.executable, "-I", "-B", str(root / "mac/ui-shell/extension/icons.py"), "check", str(src)]).returncode: sys.exit("extensions: an icon is not the red one")
 if js.count(REAL_LINE) != 1 or js.count(REAL_HOST) != 1: sys.exit("extensions: background.js does not name its host where this expects it")
 m = json.loads((src / "manifest.json").read_text())
 assert m["manifest_version"] == 3 and m["background"] == {"service_worker": "background.js"}, "the manifest is not as expected"

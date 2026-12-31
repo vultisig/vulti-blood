@@ -19,7 +19,7 @@ if own:
     a = "img-src 'self' data: blob:;"; assert t.count(a) == 1
     t = t.replace(a, a + " manifest-src 'self';")
     v = re.search(r"\?v=[0-9a-f]{8}", t)[0]
-    a = '<link rel="icon" href="data:,">'; assert t.count(a) == 1
+    a = re.search(r'<link rel="icon" [^\n]*>', t)[0]; assert t.count(a) == 1
     t = t.replace(a, f'<link rel="icon" href="icon.svg{v}" type="image/svg+xml">\n<link rel="apple-touch-icon" href="icon-192.png{v}">\n<link rel="manifest" href="manifest.webmanifest{v}">\n<script type="module" src="install.js{v}"></script>')
     t, k = re.subn(r"<b>Linking real devices, installing it, .*?</li>", "It can be installed from the browser's own menu, and opens without a network once it was opened here.</li>", t); assert k == 1
     a = '<span id="kept" role="status"></span>'; assert t.count(a) == 1

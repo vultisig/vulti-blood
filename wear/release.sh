@@ -49,16 +49,20 @@ done
 cp "$here/verification-metadata.xml" "$w/app/android/gradle/"
 # The notices the app carries, in its assets.
 for f in LICENSE NOTICE THIRD-PARTY-NOTICES.md; do if [ -f "$root/$f" ]; then cp "$root/$f" "$w/notices/"; else echo "release: NOT FOR PEOPLE: $f is not in this repository, so the app does not carry it" >&2; people=no; fi; done
+# The Blood apps' red for the released app's gold: the launcher icon and the screen (red.py). checks/brand.sh looks at the icon as it is staged.
+python3 "$here/red.py" put "$root" "$w/app" "$w/red" || no "the red"
+[ ! -f "$root/checks/brand.sh" ] || sh "$root/checks/brand.sh" "$w"/red/drawable/*.xml >&2 || no "the icon is not the red one"
+git -C "$w/app" diff > "$w/red.diff"
 cat > "$w/label.xml" <<X
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"><application android:label="$label" tools:replace="android:label" /></manifest>
 X
-export WEAR_LABEL="$w/label.xml" WEAR_ID="$id" WEAR_VERSION="$version" WEAR_CODE="$code" WEAR_ABIS="${abis# }" WEAR_NOTICES="$w/notices"
+export WEAR_LABEL="$w/label.xml" WEAR_ID="$id" WEAR_VERSION="$version" WEAR_CODE="$code" WEAR_ABIS="${abis# }" WEAR_NOTICES="$w/notices" WEAR_RED="$w/red"
 unset VULTI_UPLOAD_STORE_FILE VULTI_UPLOAD_STORE_PASSWORD VULTI_UPLOAD_KEY_ALIAS VULTI_UPLOAD_KEY_PASSWORD || true      # nothing here signs
 (cd "$w/app/android" && ./gradlew ${GRADLE_FLAGS:-} --console=plain --init-script "$here/release.gradle" :watch:packageRelease :watch:bundleRelease) > "$w/gradle.log" 2>&1 \
     || { sed -n '/went wrong/,/Try:/p' "$w/gradle.log" | head -20; no "Gradle: $w/gradle.log"; }
 b=$w/app/android/watch/build/outputs
 cp "$b/apk/release/watch-release-unsigned.apk" "$out/watch-unsigned.apk"; cp "$b/bundle/release/watch-release.aab" "$out/watch-unsigned.aab"; cp "$b/mapping/release/mapping.txt" "$out/"
-[ -z "$(git -C "$w/app" status --porcelain --untracked-files=no)" ] || no "the build changed a source file"
+git -C "$w/app" diff | cmp -s - "$w/red.diff" || no "the build changed a source file"
 # ---- what came out, looked at and not believed
 bt=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
 python3 - "$out" "$bt" "$id" "$version" "$code" "$w" "$label" $abis <<'P'
@@ -92,5 +96,6 @@ lines += [f"notices: {', '.join(n[7:] for n in names if n.startswith('assets/') 
 lines += Path(f"{w}/built-with").read_text().splitlines()
 Path(f"{out}/built.txt").write_text("\n".join(lines) + "\n"); print("\n".join(lines))
 P
+python3 "$here/red.py" look "$out/watch-unsigned.apk" || no "gold in the package"
 if [ "${WEAR_FOR_EMULATOR:-}" = yes ]; then echo "release: NOT FOR PEOPLE: debuggable, for an emulator (WEAR_FOR_EMULATOR)" >&2; people=no; fi
 [ $people = yes ] || { echo "release: NOT FOR PEOPLE, as said above" >&2; exit 3; }

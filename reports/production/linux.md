@@ -75,7 +75,7 @@ New on Linux: "Check for breached passwords" works, and with it Help from the we
 
 `checks/linux/web.py`, 35 lines, X11 and Wayland: the running app in an empty network with a stand-in server, which only a hosts file and a root certificate of the test's make the right one; nothing in the app knows of it. Off by default and then silent; five digits, padded, nothing else said; the count shown. A 503, a redirect, more than 1 MiB, a reply cut short: no count, and "incomplete". A certificate of an unknown CA, for another name, out of date, or TLS 1.2 alone: the same, **and the digits were never sent.** A server that says nothing holds up nothing, and Lock closes its connection. The reader of replies has four tests of its own, 26 replies cut four ways each.
 
-**A failed check looked like a good one.** The shared app knew that a check was incomplete and did not say so. The released app says it on a PC and on a phone, with "Try again", and "Turn on the breach check in Settings." while it is off; the shared app does now too, but on the Mac, whose released page has neither. The Linux and the Windows app also have the released desktop app's lists of the breached, the old and those without a one-time code.
+**A failed check looked like a good one.** The shared app knew that a check was incomplete and did not say so. It does now, on every platform, on the page Password health, above everything else: "Breach check incomplete: some passwords could not be checked. Logins without a breach warning may still be breached.", in the colour of an error, with "Try again", which asks for the missing ones alone. While the check is off, a PC and a phone say "Turn on the breach check in Settings." The Linux and the Windows app also have the released desktop app's lists of the breached, the old and those without a one-time code.
 
 **A server that speaks TLS 1.2 alone is not heard**; the released app would hear it. No public server was asked from here: the first real answer of Have I Been Pwned has still to be seen on a PC.
 
@@ -94,7 +94,11 @@ The released app asks one after the other, this one four at once, as the Mac's.
 
 `checks/linux/pair.py`, new: two of this app on two desktops of one computer, in one closed network: a vault of two devices made and its key checked, logins and a file synced, each opened by the other's code (from a picture of its screen; there is no camera here), saves while locked, renamed on both. 34 of 34 on both desktops. Of two edits made while they could not speak, the later one is on both, 15 to 28 s after they can again. Until then both say "Linked" and the minute of the last sync.
 
-**Found by it and mended, in the shared app:** in a note, Bold on an empty line, then a word, gave `****word`. The two marks alone are a horizontal rule, out of which our editor moved the caret; the released app leaves it between them. A test, red before.
+`checks/linux/share.py`, new: two people, each with a vault of their own, in a closed network with a relay of the test's (`closed.py`): the owner says no, then yes; the other finds by Get what is shared and nothing else; a change follows in 14 s; an edit comes back and waits for the owner's yes; removed, it is gone there. 20 of 20 on both desktops.
+
+**Found by it and mended, in the shared app, for every platform:** nobody could take another person's share. The app said its first word before it had named the session to the network, which refuses that; "Connection lost" stood there 0.3 s after the scan. The tests' link in memory took every word; now it is as strict as the network, and with it the old order fails three tests. That mend is a branch of its own, `vulti-wip/share-scan`. A row without a name for a screen reader, under "Shared with", has one. And on Linux alone automatic sync was not given the addresses it may dial.
+
+**Found by `daily.py` and mended, in the shared app:** in a note, Bold on an empty line, then a word, gave `****word`. The two marks alone are a horizontal rule, out of which our editor moved the caret; the released app leaves it between them. A test, red before.
 
 ## arm64
 
@@ -176,4 +180,4 @@ Of the Linux workspace's tests picked by name, 120 of 122 pass. The two others f
 - The breach check and Help against the real servers.
 - Firefox and Flatpak browsers: the files are written and tested as files, no such browser has run.
 - Real polkit, logind, NetworkManager, portal, camera, graphics card, a PC without AVX.
-- The features row by row: 111 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 65 of them whole. Most of what is left needs a browser's page, an agent, a member of another vault or a third device.
+- The features row by row: 121 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 69 of them whole. Most of what is left needs a browser's page, an agent, a bot or a third device.

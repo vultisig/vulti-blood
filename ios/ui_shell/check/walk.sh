@@ -4,6 +4,7 @@
 # The entry names what is Apple's alone and so no longer links here as it is. In the copy those calls stay open: a script makes none of them (`script` in
 # `opened`), and one that did would end the program. So this says nothing of UIKit, the sheets, the Keychain or the network: run.sh does, in the simulator.
 set -eu
+here=$(cd "$(dirname "$0")" && pwd); . "$here/compiler.sh"      # `walk.sh --compiler`: which Blood it wants
 from=$(cd "${1:?assembled iOS workspace}" && pwd); to=${2:?a new folder}; shift 2; [ $# -gt 0 ] || { echo "walk: no script" >&2; exit 2; }
 case "$to" in /*) ;; *) echo "walk: a whole path for the folder" >&2; exit 2 ;; esac
 mkdir "$to"

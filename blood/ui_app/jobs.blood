@@ -417,7 +417,8 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
                 app.stored.agent_again(); app.stored.stores_again(); app.places.even()
                 fail e
             } }
-            if of == had { app.stored.stores_again() }
+            // All of `app.places.AFTER` once, as the decoy's session: also if Lock comes before the list has its own turn.
+            if of == had { app.stored.stores_again() } else { app.stored.list_again() }
             app.places.even()
             // And the system's list of passkeys and codes (UnlockedDevice.swift:793), for the window's thread to ask.
             let all: Vec<vault.entry.Entry> = []
