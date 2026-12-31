@@ -549,7 +549,7 @@
   "verification/cic/backup_port/merge.proof": "7ee07ec4376cec124620b63c4434d8eb53045dc11e15989a3311b319c646f949",
   "verification/cic/backup_port/run.sh": "6075a5de1c885bc685ce032b284de6155c7f26654be17c8be6ffe4b153009f37",
   "verification/cic/backup_port/sources.sha256": "9dd610118903504f621af3369df248037f1fa97bd43216ff8d4168df7c563921",
-  "verification/cic/backup_port/stage.py": "8c993712d91aefbe0466394d35da398b6f4c1c56144033d6003275facee78611",
+  "verification/cic/backup_port/stage.py": "d16a7d3efe315c7a87157f9e10422fe61b3394f78beb6734077e29e8964070ef",
   "verification/cic/barrett_port/barrett.proof": "59a31e24810bc34088512261338e5cec27a034d83bf2edad4883869ec8489157",
   "verification/cic/barrett_port/evidence/barrett_port.bproof": "a476cec5c0d81cbd1613f9a376541769f782abf4cfe5ba18feab8f6b144dc85c",
   "verification/cic/barrett_port/evidence/barrett_port.log": "1b45bd1938772ef3a855e26b63dcafe40293adc937924472ce9903fdf3e940eb",
