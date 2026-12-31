@@ -1,0 +1,5 @@
+before (web-demo/test.cjs on the series 325840e0):
+658 good, 0 bad
+after (wasm/test.cjs):
+658 good, 0 bad
+the same 658 checks by name; stamp.py --check, checks/notices/check.sh, verification/check-evidence.py: exit 0 before and after
