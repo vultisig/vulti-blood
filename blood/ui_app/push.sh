@@ -28,6 +28,8 @@ python3 "$here/names.py" || { echo "push: a text that names something of a Mac's
 # Every disk that a program gives the core can say whether a file is there (a save asks); every symbol has a shape on the systems that lack Apple's.
 python3 "$here/disks.py" || { echo "push: a disk without checked_read or checked_remove" >&2; exit 1; }
 python3 "$here/symbols.py" || { echo "push: a symbol without a shape" >&2; exit 1; }
+# Every icon and the app's own mark are Vulti Blood's red shield (decision 90): under a second.
+sh "$root/checks/brand.sh" || { echo "push: an icon that is not the red shield" >&2; exit 1; }
 # Every text is in all ten languages. VULTI_SRC: the clone of the released app, beside Blood's.
 vulti=${VULTI_SRC:-$(dirname "$BLOOD_SRC")/vulti}
 [ -d "$vulti/i18n" ] || { echo "push: no clone of the released app at $vulti (VULTI_SRC): its words can't be compared" >&2; exit 2; }
