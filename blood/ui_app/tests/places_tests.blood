@@ -84,7 +84,7 @@ test "the slots, their folder and the files beside them have one time; no other 
     provide { std.sys.Host, std.os.Libc, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
         two() { own, group =>
             provide { app.places.Two(own.clone(), group.clone()) } {
-                let all = ["slots/a", "slots/b", "slots/c", "quick.bin", "main/activity.bin", "main/roster.json", "main/device.bin", "main/vault.bin", "blobs/7"]
+                let all = ["slots/a", "slots/b", "slots/c", "quick.bin", "main/activity.bin", "main/roster.json", "main/peers.json", "main/vault.bin", "blobs/7"]
                 for i in 0..all.len() {
                     let n = all[i]
                     assert app.device.Disk.write(n, [1])
@@ -96,7 +96,7 @@ test "the slots, their folder and the files beside them have one time; no other 
                 app.places.even()
                 let want: i64 = (1000000000 + 5 * 86400) * 1000000000 + 5
                 for p in ["$own/slots", "$own/slots/a", "$own/slots/b", "$own/slots/c", "$group/quick.bin", "$group/activity.bin", "$group/roster.json"] { assert at(p) == want }
-                assert at("$group/device.bin") == want + 86400000000000 && at("$group/vault.bin") == want + 2 * 86400000000000 && at("$own/blobs/7") == want + 3 * 86400000000000
+                assert at("$group/peers.json") == want + 86400000000000 && at("$group/vault.bin") == want + 2 * 86400000000000 && at("$own/blobs/7") == want + 3 * 86400000000000
                 // The files are as they were, and none was made for a name that is not there.
                 assert app.device.Disk.read("slots/b") == .Some([1]) && !there("$group/uses.bin")
             }
