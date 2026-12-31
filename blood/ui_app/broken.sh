@@ -494,7 +494,7 @@ unread slot: free for another name~app/core/devices.blood~s/app\.stored\.slot_fi
 unread slot: the decoy's is as none~app/core/stored.blood~s/slot_file(real\.decoy_slot)?/app.device.Disk.read(file_of(real.decoy_slot)?)/~slots that cannot be read are no
 taken slot: a vault that is made goes over another~app/core/stored.blood~s/^    if !same \&\& !s\.decoy { fail .*$//~a vault that is made is never
 taken slot: a decoy does not go over another one's~app/core/stored.blood~s/if !same \&\& !s\.decoy {/if !same {/~a vault that is made is never
-unread file: the main vault counts as another~app/core/stored.blood~s/let new = sure_read(MAIN)? != /let new = app.device.Disk.read(MAIN) != /~the main vault's file: an unlock
+unread file: the main vault counts as another~app/core/stored.blood~s/^    let \.Some(was) = app\.device\.Disk\.checked_read(MAIN) else .*$/    let was = app.device.Disk.read(MAIN)/~the main vault's file: an unlock
 unread file: the main vault is said to be gone~app/core/stored.blood~s/{ app\.device\.Disk\.checked_read(MAIN) is \.Some(\.None) }/{ !has_main() }/~the main vault's file: an unlock
 unread file: the roster is written over~app/core/beside.blood~s/^    if !known { return }$//; s/if known { put(m) }/put(m)/~the roster, the log's copy
 unread file: what came goes though the roster was not written~app/core/beside.blood~s/^    if !known { return }$//~the roster, the log's copy
@@ -540,6 +540,13 @@ copy: its note goes though the save stays~app/core/inbox.blood~s/if app\.device\
 copy: an unlock takes the note of one that comes~app/core/inbox.blood~s/ \&\& (end != "\.meta" || is_members(.*) == \.Some(false))//~a copy is kept with what
 backup: written over the last one without what was not read~app/core/backup.blood~s/^    if r\.unread > 0 { .*$//~the backup that is written over
 backup: a file that is not there holds it up~app/core/backup.blood~s/\.Some(\.None) => ()/.Some(.None) => { r.unread += 1 }/~the backup that is written over
+the vault's file unread: said to be again at the first start~app/core/stored.blood~s/let _ = app\.device\.Disk\.write(UNREAD_BEFORE, \[\]); \.Once/let _ = app.device.Disk.write(UNREAD_BEFORE, []); .Again/~the main vault's file at the starts
+the vault's file unread: it is not noted~app/core/stored.blood~s/let _ = app\.device\.Disk\.write(UNREAD_BEFORE, \[\]); \.Once/.Once/~the main vault's file at the starts
+the vault's file unread: a start that reads it forgets nothing~app/core/stored.blood~s/{ if !(before is \.Some(\.None)) { app\.device\.Disk\.remove(UNREAD_BEFORE) }; return \.No }/{ return .No }/~the main vault's file at the starts
+the vault's file unread: this run's own note counts~app/core/stored.blood~s/if noted { \.Once } else { \.Again }/.Again/~the main vault's file at the starts
+the vault's file unread: no way out at the second start~app/own_keys.blood~s/\&\& s\.main_unread == \.Again \&\&/\&\& false \&\&/~the vault's file cannot be read
+the vault's file unread: the page at the first start~app/own_keys.blood~s/s\.main_unread == \.Again \&\&/s.main_unread != .No \&\&/~the vault's file cannot be read
+backup: a file that could not be read is laid on the folder~app/screens/backup.blood~s/s\.sharing\.auto_unread = read\.unread > 0/s.sharing.auto_unread = false/~the page: a backup, a restore of it, a file that is none, an
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

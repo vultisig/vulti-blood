@@ -355,6 +355,9 @@ pub struct App {
     used_said: Option<(str, str)> = .None
     /// The storage could not be told: no vault is made or taken in, for there may be one (`app.places.Shut`).
     unread: bool = false
+    /// Why, where it is the main vault's file; and whether this run of the app has noted it.
+    main_unread: app.stored.Unread = .No
+    main_noted: bool = false
     has_main: bool = false
     incoming: IncomingBackup = IncomingBackup {}
     wants_third: bool = false

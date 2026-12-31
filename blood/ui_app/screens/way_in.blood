@@ -105,7 +105,7 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if s.route.enabled && s.route.other && (s.vaults.active == 0 || !s.has_main) {
                 app.look.button(mut v, "switch", s.t("Switch vault"), .Word, true, c, .BackupAction { action: .Switch }, "arrow.left.arrow.right")
             }
-            if s.unread { app.look.hint(mut v, "unread", s.t(app.places.UNREAD_SAID), c) }
+            if s.unread { app.look.hint(mut v, "unread", s.unread_said(), c) }
             if !gets && !s.unread { app.look.button(mut v, "add", s.t("Add vault"), .Primary, true, c, .AskCreate, "plus") }
             if app.system.has_help(s, .Unlocking) {
                 if gets && !s.only_shared() { app.system.hint_help(s, mut v, "needs", s.t(if app.system.watch_opens(s) { "Unlock with your watch" } else if s.main_one { "Needs your key" } else { "Needs one of your other devices" }), .Unlocking, c) }
@@ -991,7 +991,7 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if s.came_from == .Renewed { app.look.hint(mut v, "old", s.t(BOTH_PICTURES), c) }
             if s.came_from == .Restored { app.look.hint(mut v, "ssh", s.t("SSH keys that Vulti signs with are not in a backup. Make new ones."), c) }
             app.look.warning(mut v, "warn", s.t("This backup and your picture open the vault. Never keep both in one place or one account."), c)
-            if s.sharing.auto_failed { app.look.say(mut v, "failed", s.t("Automatic backup failed. Choose the folder again."), app.look.CALLOUT, ui.FACE_MEDIUM, c.error) }
+            if s.sharing.auto_failed { app.look.say(mut v, "failed", s.auto_said(), app.look.CALLOUT, ui.FACE_MEDIUM, c.error) }
             if !on { ui.kit.spinner(mut v, "busy", 24.0, c.primary) }
             // No "Not now" (decision 83). Who can't save one now may lock the vault: the page is there again at the next opening.
             v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>

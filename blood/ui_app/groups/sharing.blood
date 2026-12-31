@@ -42,6 +42,8 @@ pub struct State {
     not_now: bool = false
     copy_later: bool = false
     auto_failed: bool = false
+    /// It was one of the vault's files that could not be read, not the folder.
+    auto_unread: bool = false
     /// Automatic backup: when it writes, after a change; and whether it is writing.
     auto_at: Option<u64> = .None
     auto_on: bool = false

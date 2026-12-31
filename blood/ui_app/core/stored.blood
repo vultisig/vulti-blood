@@ -568,6 +568,25 @@ pub fn has_no_vault() -> bool needs { app.device.Disk } {
     all.is_empty()
 }
 
+/// Said where `MAIN` cannot be read, with the ways to the vault that there are all the same.
+pub const MAIN_UNREAD: str = "This vault's file on this device can't be read. Nothing was changed. Close Vulti and open it again. If this stays, your vault still opens on your other devices, and a backup with its key opens on a new one."
+/// The note that `MAIN` could not be read at a start of the app. Empty, and gone with the first start that reads it.
+const UNREAD_BEFORE: str = "main/unread"
+/// Whether the main vault's file can be read, there or not. `Once`: this is the first start at which it cannot, or nobody can tell. `Again`: nor could it be
+/// at an earlier one: whoever began anew then would not do so for one bad moment.
+@derive(Copy, Eq, Show) pub enum Unread { No, Once, Again }
+/// Asked at each start, and when another vault of this device comes to the front. `noted`: this run of the app has made such a note already, so that one that
+/// is there may be its own.
+pub fn main_unread(mut noted: bool) -> Unread needs { app.device.Disk } {
+    let before = app.device.Disk.checked_read(UNREAD_BEFORE)
+    if app.device.Disk.checked_read(MAIN).is_some() { if !(before is .Some(.None)) { app.device.Disk.remove(UNREAD_BEFORE) }; return .No }
+    match before {
+        .Some(.Some(_)) => if noted { .Once } else { .Again }
+        .Some(.None) => { noted = true; let _ = app.device.Disk.write(UNREAD_BEFORE, []); .Once }
+        .None => .Once
+    }
+}
+
 /// There is no main vault, for sure: before one is taken in.
 pub fn no_main() -> bool needs { app.device.Disk } { app.device.Disk.checked_read(MAIN) is .Some(.None) }
 pub fn has_main() -> bool needs { app.device.Disk } { app.device.Disk.read(MAIN).is_some() }
@@ -594,7 +613,8 @@ pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fau
     if s.decoy { return }
     let blob = blob_of_vault(s.vault)?
     // Another vault than before: what lay beside that one was its own (`setMain`). Where it cannot be read nobody knows which it is: refused, and nothing is cleared.
-    let new = sure_read(MAIN)? != .Some(blob.clone())
+    let .Some(was) = app.device.Disk.checked_read(MAIN) else { fail app.call.Fault { tag: app.call.OTHER, why: MAIN_UNREAD } }
+    let new = was != .Some(blob.clone())
     if new {
         for n in app.device.Disk.names(app.inbox.FOLDER) { if n.ends_with(".note") || n.ends_with(".notes") { app.device.Disk.remove("${app.inbox.FOLDER}/$n") } }
         app.beside.clear()

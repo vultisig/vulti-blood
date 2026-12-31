@@ -17,6 +17,7 @@ fn App.said(s: App, e: app.call.Fault) -> str {
         x if x == app.stored.NEWER => return s.t(app.stored.NEWER)
         x if x == app.places.UNREAD_SAID => return s.t(app.places.UNREAD_SAID)
         x if x == app.stored.TAKEN => return s.t(app.stored.TAKEN)
+        x if x == app.stored.MAIN_UNREAD => return s.t(app.stored.MAIN_UNREAD)
         "unknown device" => return s.t("Not one of your devices")
         "No host" => return s.t("Other device not found")
         "Connection closed" => return s.t("Connection lost")
@@ -35,9 +36,8 @@ fn App.said(s: App, e: app.call.Fault) -> str {
 /// At launch.
 pub fn App.load(mut s: App) needs { app.device.Disk } {
     s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}
-    // The main vault's file that cannot be read: there may be one, and no other is made over it.
-    s.unread = app.device.Disk.read(app.places.UNREAD).is_some() || app.device.Disk.checked_read(app.stored.MAIN).is_none()
-    if s.unread { s.error = s.t(app.places.UNREAD_SAID) }
+    s.look_at_main()
+    if s.unread { s.error = s.unread_said() }
     s.has_main = app.stored.has_main()
     s.main_one = app.stored.main_one_device()
     s.rest()
@@ -46,6 +46,14 @@ pub fn App.load(mut s: App) needs { app.device.Disk } {
     s.look_for_keys(false)
     s.todo.push(.Sharing { work: .Unsynced })
 }
+
+/// Whether there may be a vault here that cannot be read: no other is made over it, nor taken in.
+fn App.look_at_main(mut s: App) needs { app.device.Disk } {
+    let shut = app.device.Disk.read(app.places.UNREAD).is_some()
+    s.main_unread = if shut { .No } else { app.stored.main_unread(mut s.main_noted) }
+    s.unread = shut || s.main_unread != .No
+}
+fn App.unread_said(s: App) -> str { s.t(if s.main_unread == .No { app.places.UNREAD_SAID } else { app.stored.MAIN_UNREAD }) }
 
 /// Everything a turn left to do, and what has come from another device.
 /// The person's check that a run was kept for, once that run is over. In the turn that ended it: in the next one the check
@@ -433,7 +441,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             app.items.work(mut s, .OpenSite { id })?
         }
         .Lock => s.lock(),
-        .Afresh => { s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}; s.has_main = app.stored.has_main(); s.main_one = app.stored.main_one_device(); s.system.ssh.none = false; app.quick.erase(); s.rest() }
+        .Afresh => { s.look_at_main(); s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}; s.has_main = app.stored.has_main(); s.main_one = app.stored.main_one_device(); s.system.ssh.none = false; app.quick.erase(); s.rest() }
         .Health => ask_report(mut s),
         .NewKey => if s.own.lost { s.look_for_keys(true) }
         // One pressed twice, or settled on another device meanwhile, is not there any more.
