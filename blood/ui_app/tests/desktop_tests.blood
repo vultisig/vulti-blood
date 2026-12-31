@@ -86,6 +86,8 @@ test "Take Photo: iOS system picker and Linux and Windows camera sheets" {
             // system listing before requesting a camera or photo picker.
             let lists = asked(table, "list")
             says(table, .Yes)
+            // A device of its own for each: another vault is never written over (stored.blood, TAKEN).
+            std.sync.Shared.with_mutex<app.device.Files, ()>(b.files, |mut f: app.device.Files| { f = app.device.Files.new() })
             let w = app.items_tests.opened()?
             w.s.words.os = os
             app.work(mut w.s)
