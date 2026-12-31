@@ -38,6 +38,10 @@ _text, _sha = {}, {}
 def cite(path, anchor):
     if path == "-":
         return "", ""
+    if ":" in path:  # "commit:path", a report at a pushed commit that is not on main (Linux, the coordinator, 31 December)
+        sha, rel = path.split(":", 1)
+        r = subprocess.run(["git", "-C", str(ROOT), "show", f"{sha}:{rel}"], capture_output=True, text=True, errors="replace")
+        return (f"`{rel}` at `vulti-wip/linux-files`", sha[:8]) if r.returncode == 0 and anchor in r.stdout else None
     if path == "absent":
         return None if any(anchor in f for f in tracked) else ("no file `" + anchor + "`", "")
     if path not in _text:
