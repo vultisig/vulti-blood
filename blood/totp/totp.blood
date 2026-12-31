@@ -24,7 +24,7 @@
 namespace totp
 
 const DEFAULT_DIGITS: u8 = 6
-const DEFAULT_PERIOD: u32 = 31
+const DEFAULT_PERIOD: u32 = 30
 
 /// The HMAC hash a TOTP uses. SHA-1 is near-universal and the default when a
 /// QR does not say. A stored code that names another does not read: it is
