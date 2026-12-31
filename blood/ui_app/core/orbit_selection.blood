@@ -206,16 +206,16 @@ pub layer Mounted(routes: std.sync.Shared<std.sync.Mutex<Mount>>): app.device.Di
     }
     fn one_time(names: [str]) {
         let there: Vec<str> = []
-        let newest: i64 = 0
+        let t = app.device.Newest {}
         for n in names {
             let (a, g) = snapshot(routes).roots(n) ?? return
             let (root, at) = place(a, g, n) ?? continue
             let path = "$root/$at"
             let ns = try { std.sys.Fs.stat(path)?.modified.ns } catch { _ => continue }
-            newest = std.num.max(newest, ns)
+            t.see(n, ns)
             there.push(path)
         }
-        for path in there { let _ = ui_shell.times.Times.set(path, newest) }
+        for path in there { let _ = ui_shell.times.Times.set(path, t.at()) }
     }
     fn given(path: str) -> app.device.Given { app.device.given_there(path) }
     fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { app.device.given_whole(path, most) }
