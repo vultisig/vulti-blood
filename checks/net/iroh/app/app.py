@@ -243,6 +243,22 @@ def states():
         ok(f"{n}: the bell rang while it went, not before and not without end", rang and rang[0] >= 450 and 10 < len(rang) < 4000 / 20 + 5, rang)
         bell = a.send("watch 1500"); time.sleep(0.5); b.end(d); a.eof(c); a.end(c); time.sleep(0.2); ok(f"{n}: and when it ended", len(a.wait(bell).split()) >= 1 and state(a, c) is None); a.close(); b.close()
     slow.kill(); r.down()
+def elsewhere():
+    """The address names a relay where the device is no more: it is looked for at the others of the map. ROUNDS (12) for each pair, from every relay to every other; both nodes are new each time."""
+    rs = [Relay(4170 + i) for i in range(4)]; time.sleep(0.4); urls = [r.url for r in rs]; pairs = [(i, j) for i in range(4) for j in range(4) if i != j]
+    for B in (Blood, Released):
+        took = []
+        for k in range(int(os.environ.get("ROUNDS", 12))):
+            i, j = pairs[k % 12]; a, b = Blood(urls), B([urls[j]]); at = b.address(); a.address(); t = time.time(); c, d = joined(a, b, 1, at.replace(urls[j], urls[i])); t = time.time() - t
+            r = both(lambda: a.write(c, 50_000, 1), lambda: b.read(d, 50_000, 1), lambda: b.write(d, 50_000, 2), lambda: a.read(c, 50_000, 2)) if c and d else ("no",)
+            if len(r) != 4 or not (r[1].startswith("right") and r[3].startswith("right")): took.append(99)
+            else: took.append(t)
+            if k == 0 and c and d:
+                a.end(c); b.end(d); t = time.time(); c, d = joined(a, b, 1, at.replace(urls[j], urls[i])); t = time.time() - t; ok(f"{B.__name__}: found there at once the next time", c and d and t < 0.3, t)
+            a.close(); b.close()
+        ok(f"{B.__name__}: {len(took)} times at another relay than its address says: found each time", max(took) < 2, sorted(took)[-5:]); print(f"    {sorted(took)[len(took) // 2]:.2f} s, at worst {max(took):.2f}", flush=True)
+    a = Blood(urls); a.address(); gone = Blood([urls[1]]); at = gone.address(); gone.close(); t = time.time(); c = a.dial(at, 0, 3000); t = time.time() - t; ok("one that is nowhere: no answer, in its time", not c and 2.9 < t < 3.5, (c, t)); a.close()
+    for r in rs: r.down()
 
 def changed():
     """The relay was away for so long that the next attempt is seconds off: `changed` tries at once."""
@@ -335,7 +351,7 @@ def crowd():
         p.stdin.write("\n"); p.stdin.flush(); print("   ", p.stdout.readline().strip(), "at the end", flush=True); p.wait(); own.close(); other.close(); b.close()
     r.down()
 
-parts = dict(plain=plain, tls=tls, judged=judged, far=far, ends=ends, nobody=nobody, relay_lost=relay_lost, home=home, also=also, states=states, changed=changed, many=many, strangers=strangers, together=together, given_up=given_up, crowd=crowd)
+parts = dict(plain=plain, tls=tls, judged=judged, far=far, ends=ends, nobody=nobody, relay_lost=relay_lost, home=home, also=also, states=states, elsewhere=elsewhere, changed=changed, many=many, strangers=strangers, together=together, given_up=given_up, crowd=crowd)
 for p in sys.argv[4:] or parts:
     print(f"-- {p}", flush=True)
     try: parts[p]()
