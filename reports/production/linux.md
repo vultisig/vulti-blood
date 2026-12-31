@@ -98,7 +98,7 @@ The released app asks one after the other, this one four at once, as the Mac's.
 
 `checks/linux/three.py`, new: a vault of three devices; one is lost and replaced, and the old one is refused by the others. 15 of 15 on both desktops.
 
-`checks/linux/kinds.py`, new: what `daily.py` left: a note's ten formats as Markdown and its menu, a private key, a label of one's own, a reused password, five kinds saved while locked and found after the unlock, four kinds chosen alone. 23 of 23 on both desktops, on `vulti-wip/agent-helper-path`.
+`checks/linux/kinds.py`, new: what `daily.py` left: a note's ten formats as Markdown and its menu, a private key, a label of one's own, a reused password, five kinds saved while locked and found after the unlock, four kinds chosen alone. 23 of 23 on both desktops, on `vulti-wip/linux-agent-text`.
 
 **Found by it and mended:** "Let an agent change them" told a person on Linux to add `vulti-mcp` by its bare name, which no shell finds: in the packages up to 4430. Now it is the whole path of this copy's. Claude Code takes the line as it is copied, and what it saved is answered by the app.
 
