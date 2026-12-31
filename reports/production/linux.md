@@ -237,6 +237,20 @@ The x64 program, closed network, test vaults, X11 where nothing else is said: `v
 
 Not run: a window on Fedora, a real computer, a graphics card. On arm64 the program was only started, under qemu.
 
+## Build 4443
+
+`2375bfc61`, all six files built from exactly it; the x64 `.deb` and `.rpm` came out byte for byte the same in another session. `check.py` 0 of 52, `brand.py` 40 pictures without a fault for each architecture, the notices in all six, the same programs in the three of an architecture. `.deb` 15 of 15, `.rpm` 13 of 13, 4443 over 4438 by apt.
+
+The x64 program, closed network, test vaults, X11 where nothing else is said: `vault.py` 39 of 39, on Wayland too and in the AppImage; `fill.py` 33; `first_run.py` 11; `agent.py` 32; `share.py` 36; `kinds.py` 23; `pair.py` 34; `three.py` 15; `bot.py` 22; `more.py` 46; `decoy.py` 37, each of as many.
+
+**Open:** `decoy.py` broke off once before that, at its first press: Unlock on the home did nothing, with three checks starting at once. Not seen again in 1,092 starts made for it, 627 of them on a new desktop each and under load. The mend for every button (`vulti/press-stays`) is not in 4443.
+
+**Killed in the middle of a save:** `checks/linux/killed.py`, new. A save of one login is 109 steps on the disk here (32 writes, 38 syncs, 32 renames, 7 deletes). The app was killed with SIGKILL at each of them once: before a rename, a sync or a delete, and in the middle of a write. 109 of 109: the vault opened, the two other logins were as before, the edited one was whole, 56 times with its old password and 53 times with the new, and no half file was left. In 24 of them the next start said "Could not save the vault"; in 10 of those 24 the new password was there all the same. `--torn` cuts the slots short after a kill, and the check then fails as it should. A process that is killed, not a computer that loses its power: what the disk's own cache does is not tried.
+
+**What a screen reader gets:** `checks/linux/a11y.py`, the toolkit's adapter read by libatspi and by D-Bus, with both sanitizers, on the pin's Linux files: 40 of 40, and 11 broken copies of it seen. Orca itself has not spoken.
+
+Not run: a window on Fedora, a real computer, a graphics card. On arm64 the program was only started, under qemu.
+
 ## Owed
 
 - A running Fedora, with SELinux and its own desktop. Graphics by a computer's own driver.
