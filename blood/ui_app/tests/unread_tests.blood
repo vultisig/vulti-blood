@@ -571,3 +571,34 @@ test "a start says again only some minutes after the first that could not read i
         assert app.device.Disk.changed("main/unread") == T0
     }
 }
+
+test "the old files go aside all together or not at all" {
+    provide { std.tasks.PoolTasks, std.sys.Host, std.os.Libc, key_shares.Os, key_shares.System } { went(try {
+        let k = app.core_tests.soft_of(1)?
+        let dir = try { std.r#test.TempDir.with_prefix("aside")? } catch { _ => { fail app.stored.bad() } }
+        defer dir.close_quiet()
+        let (root, group) = ("${dir.path()}/app", "${dir.path()}/group")
+        provide { app.device.Folder(group.clone()) } { assert app.device.Disk.write("one", [1]) && app.device.Disk.write("deep/two", [2]) }
+        provide { app.device.Folder(root.clone()), app.device.Software(k) } {
+            let o = opened()?
+            o.end()
+            assert app.device.Disk.write("sub/stuck", [3])
+            let slots = app.device.Disk.checked_names("slots")
+            // "sub/stuck" finds no folder to go to, as a folder that Windows does not move.
+            for names in [["main", "sub/stuck", "slots"], ["main", "slots", "sub/stuck"]] {
+                assert app.places.aside([(group.clone(), ["one", "deep"]), ("", ["x"]), (root.clone(), names.to_vec())], "before").is_none()
+                assert app.places.absent("$root/before") && app.places.absent("$group/before") && app.device.Disk.checked_names("slots") == slots
+                provide { app.device.Folder(group.clone()) } { assert app.device.Disk.read("one") == .Some([1]) && app.device.Disk.read("deep/two") == .Some([2]) }
+                let v = app.decoy_slot_tests.found(NAME)?
+                assert !v.decoy
+                v.set_main()?
+                v.end()
+            }
+            // A folder of that name that was there before is left alone.
+            assert app.device.Disk.write("before/own", [4]) && app.places.aside([(root.clone(), ["main", "sub/stuck"])], "before").is_none()
+            assert app.device.Disk.read("before/own") == .Some([4]) && app.places.absent("$root/before-2")
+            assert app.places.aside([(group.clone(), ["one", "deep"]), (root.clone(), ["main", "none", "slots"])], "before") == .Some("before-2")
+            assert app.stored.has_no_vault() && app.stored.no_main() && app.device.Disk.checked_names("before-2/slots") == slots && app.places.absent("$group/one")
+        }
+    }) }
+}
