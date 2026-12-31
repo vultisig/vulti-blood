@@ -568,11 +568,11 @@ fn parted(mut s: State, i: u64, now: u64) {
         s.auto.quick = now + LOST
         s.auto.early = std.num.max(s.auto.early, now + LOST)
         s.auto.at_once(x.device, now)
+        // One of the round before ends because this device was locked or opened, and held its device's place meanwhile (`stop_auto`): that is no try that failed.
+        // (Not while the two minutes after a loss last: `early` is no round's then.)
     } else if now >= s.auto.quick && now < s.auto.early && x.began + ROUND < s.auto.early {
         s.auto.at_once(x.device, std.num.max(now, s.auto.opens))
     } else { s.auto.failed(x.device, now) }
-    // One of the round before ends because this device was locked or opened, and held its device's place meanwhile (`stop_auto`): that is no try that failed. (Not
-    // while the two minutes after a loss last: `early` is no round's then.)
     // The caller looks whether it is dialled again soon.
     s.news = true
     for d in mut s.auto.dials { if d.id == x.device { d.busy = false } }
