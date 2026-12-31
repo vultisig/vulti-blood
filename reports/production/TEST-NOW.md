@@ -34,8 +34,9 @@ when its package is there. **Where a line says "being built", the package before
 - Browser extension: on a sign-up or a checkout page the vault must be open. A device linked only with the one that asks keeps an ask
   that was answered elsewhere until it is closed. Whether a Mac's browsers give Command+Shift+L is not known: else the button. Firefox
   drops the add-on when it quits; the folder in Downloads has to stay.
-- Linux: in an AI agent's question a tick on a login once did not take, so Allow stayed grey. Look whether the counter says "1 of N" after
-  a tick; if not, tick again. The cause is being looked for.
+- An AI agent asks for access and Allow stays grey after you ticked: untick and tick once more. Allow is grey for its first two seconds on
+  purpose; who ticks within them finds it grey afterwards. Nothing is lost by it, and no access is given that was not allowed. In 4430
+  and before; seen on Linux, by reading on the Mac and Windows too. Mended on `vulti-wip/agent-allow` 31436595c, not in these files.
 - Web app: no first-run page (a browser has no permissions to give), no AutoFill, extension, SSH, agents or real devices. Safari and phones never tried.
 - Unreviewed by a cryptographer: made-up vaults only.
 
