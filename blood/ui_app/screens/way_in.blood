@@ -133,9 +133,17 @@ fn brand(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if s.has_main && s.vaults.active != 0 { vault_orbit(s,mut v,c) }
         else {
             let mark = app.sketch.Sketch.new(c, s.dark)
-            mark.welcome(c, s.orbit.seconds)
-            v.stack("art", ui.Box { style: st, w: .Hug, h: .Hug }) { mut v => app.sketch.show(mut v, "mark", mark, 320.0, 270.0, s.brand_width()) }
-            v.decorative()
+            let (_, _, k) = s.shield()
+            mark.welcome(c, s.orbit.seconds, .Some(s.round()))
+            v.stack("shield", ui.Box.fixed(320.0 * k, 270.0 * k)) { mut v =>
+                v.stack("art", ui.Box { style: st, w: .Hug, h: .Hug }) { mut v => app.sketch.show(mut v, "mark", mark, 320.0, 270.0, 320.0 * k) }
+                v.decorative()
+                if s.sky_plays() {
+                    v.rect("spin", ui.Box.fixed(320.0 * k, 270.0 * k))
+                    v.decorative()
+                    v.on_drag { e => sky_touch(e, k) }
+                }
+            }
         }
         // Each letter by itself, 4 after it and less where the face draws two closer: the toolkit spaces letters on Android alone. A reader is told the word, which is not seen.
         v.stack("name", ui.Box { w: .Hug }) { mut v =>

@@ -110,7 +110,7 @@ fn allow_reply(mut s: app.App, what: ui_shell.jobs.Permission, asked: bool, a: u
 fn draw_welcome(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     app.page(s, mut v, 26.0) { mut v =>
         let mark = app.sketch.Sketch.new(c, s.dark)
-        mark.welcome(c, s.orbit.seconds)
+        mark.welcome(c, s.orbit.seconds, .Some(s.round()))
         app.sketch.show(mut v, "mark", mark, 320.0, 270.0, std.num.min(s.w - 48.0, if s.h < 640.0 { 220.0 } else { 300.0 }))
         v.decorative()
         app.look.guide(mut v, s.t("Welcome to Vulti"), s.t("Your passwords, passkeys and codes. Protected across your devices."), c)

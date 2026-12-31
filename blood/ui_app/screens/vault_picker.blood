@@ -15,14 +15,19 @@ fn vault_orbit(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let other = s.vaults.other
     v.stack("orbit",ui.Box.fixed(w,h)) { mut v =>
         let a = app.sketch.Sketch.new(c,s.dark)
-        a.vault_orbit(c,s.dark,s.orbit.seconds,other,s.picker.progress,gap,s.picker.unread)
+        a.vault_orbit(c,s.dark,s.round(),other,s.picker.progress,gap,s.picker.unread)
         let st = drawn_mark(s,mut v)
         v.stack("art",ui.Box { style: st, w: .Hug, h: .Hug }) { mut v => app.sketch.show(mut v,"mark",a,320.0+gap*2.0,270.0,w) }
         v.decorative()
+        // The swipe to the other vault wins where there is one; a tap on a badge is a tap in both.
         if other != 0 {
             v.rect("swipe",ui.Box.fixed(w-54.0,h))
             v.decorative()
-            v.on_drag { e => vault_gesture(e,false) }
+            v.on_drag { e => if vault_gesture(e,false) is .Some(m) { Option<Msg>.Some(m) } else if e.kind == .End && !e.pulled { sky_touch(e,k) } else { Option<Msg>.None } }
+        } else if s.sky_plays() {
+            v.rect("spin",ui.Box.fixed(w,h))
+            v.decorative()
+            v.on_drag { e => sky_touch(e,k) }
         }
         v.col("next",ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: w-54.0*k-26.0, top: h*0.5-26.0, right: 0.0, bottom: 0.0 } }) { mut v =>
             v.rect("hit",ui.Box.fixed(52.0,52.0))

@@ -337,15 +337,46 @@ fn strokes(mut g: ui.canvas.Ctx, all: [Mark], k: f32) {
     }
 }
 
+/// The badges at this moment and what the home's sky draws round the shield (app.sky). Without one: the rings alone.
+pub struct Round { badges: [app.sky.Badge; 7], under: Vec<app.sky.Ink>, moon: Option<(f32, f32, f32, f32, bool)>, of: u64 }
+
+pub fn alone(seconds: f32) -> [app.sky.Badge; 7] {
+    let out: [app.sky.Badge; 7] = [app.sky.Badge { ring: 0.0, r: 0.0, angle: 0.0, out: 0.0, k: 1.0, lit: 0.0 }; 7]
+    let all = planets(seconds)
+    for i in 0u64..7u64 { out[i] = app.sky.Badge { ring: all[i].1, r: all[i].2, angle: all[i].3, out: 0.0, k: 1.0, lit: 0.0 } }
+    out
+}
+
+/// The strokes of the sky. Those nearer to the words' colour are the paler ones.
+pub fn sky_ink(c: app.look.Ink, x: app.sky.Ink) -> ui.Color { app.look.mixed(c.text, c.primary, x.red).with_alpha(x.a) }
+fn Sketch.under(mut s: Sketch, c: app.look.Ink, round: Round, x: f32, y: f32, k: f32) {
+    for i in round.under { if i.a > 0.004 { s.marks.push(.Line { x0: x + k * i.x0, y0: y + k * i.y0, x1: x + k * i.x1, y1: y + k * i.y1, width: i.w, ink: sky_ink(c, i), dash: 0.0 }) } }
+}
+/// The badges round (x, y): `k` as far out as they are, `turn` further, and `small` of their size.
+fn Sketch.round_badges(mut s: Sketch, c: app.look.Ink, round: Round, x: f32, y: f32, k: f32, turn: f32, small: f32, side: f32) {
+    let names = planets(0.0)
+    for i in 0u64..7u64 {
+        let b = round.badges[i]
+        let far = k * (b.ring + b.out)
+        if round.moon is .Some(m) { if round.of == i && !m.4 { s.moon(c, m, x, y, k) } }
+        s.badge(c, names[i].0, x + far * std.f32.cos(b.angle + turn), y + far * std.f32.sin(b.angle + turn), b.r * b.k * small, side * b.k * small, b.lit)
+        if round.moon is .Some(m) { if round.of == i && m.4 { s.moon(c, m, x, y, k) } }
+    }
+}
+fn Sketch.moon(mut s: Sketch, c: app.look.Ink, m: (f32, f32, f32, f32, bool), x: f32, y: f32, k: f32) {
+    s.disc(x + k * m.0, y + k * m.1, m.2 + 1.2, c.surface.with_alpha(m.3))
+    s.disc(x + k * m.0, y + k * m.1, m.2, app.look.mixed(c.text, c.primary, 0.55).with_alpha(0.9 * m.3))
+}
+
 /// Welcome illustration, 320 x 270. Use the same shield and system glyphs as Home.
-pub fn Sketch.welcome(mut s: Sketch, c: app.look.Ink, seconds: f32 = 0.0) {
+pub fn Sketch.welcome(mut s: Sketch, c: app.look.Ink, seconds: f32 = 0.0, round: Option<Round> = .None) {
     for (r, a) in [(82.0f32, 0.13f32), (100.0, 0.055), (117.0, 0.09)] {
         s.card(box(160.0-r, 135.0-r, 2.0*r, 2.0*r), r, ui.Color.clear(), app.look.mixed(c.raised, c.primary, a), 1.0)
     }
+    if round is .Some(x) { s.under(c, x, 160.0, 135.0, 1.0) }
     s.emblem(c, 160.0, 135.0, 1.0)
-    for (name, radius, r, angle) in planets(seconds) {
-        s.badge(c, name, 160.0 + radius * std.f32.cos(angle), 135.0 + radius * std.f32.sin(angle), r, 15.0)
-    }
+    if round is .Some(x) { s.round_badges(c, x, 160.0, 135.0, 1.0, 0.0, 1.0, 15.0) }
+    else { s.round_badges(c, Round { badges: alone(seconds), under: [], moon: .None, of: 7 }, 160.0, 135.0, 1.0, 0.0, 1.0, 15.0) }
 }
 
 pub fn Sketch.emblem(mut s: Sketch, c: app.look.Ink, x: f32, y: f32, k: f32) {
@@ -374,7 +405,8 @@ fn Sketch.medallion(mut s: Sketch, c: app.look.Ink, x: f32, y: f32, r: f32) {
     s.disc(x, y, r, c.raised)
 }
 
-pub fn Sketch.badge(mut s: Sketch, c: app.look.Ink, name: str, x: f32, y: f32, r: f32, side: f32) {
+pub fn Sketch.badge(mut s: Sketch, c: app.look.Ink, name: str, x: f32, y: f32, r: f32, side: f32, lit: f32 = 0.0) {
     if r > 0.0 { s.medallion(c, x, y, r) }
+    if r > 0.0 && lit > 0.01 { s.card(box(x-r, y-r, 2.0*r, 2.0*r), r, c.primary.with_alpha(0.22*lit), c.primary.with_alpha(0.85*lit), 1.5) }
     s.symbol(name, box(x-side*0.5, y-side*0.5, side, side), c.primary)
 }

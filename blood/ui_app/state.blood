@@ -255,6 +255,8 @@ pub enum Msg {
     /// Nothing: the loop looks at the clock and the panels.
     FocusUnlock
     OrbitFrame
+    /// A finger on the rings of the home (app.sky).
+    Sky { touch: app.sky.Touch }
     Tick
     Look { dark: bool }
     Size { info: ui.WindowInfo }
@@ -501,6 +503,7 @@ pub struct App {
     /// The system asks for less motion.
     wave: Wave = Wave {}
     orbit: Orbit = Orbit {}
+    sky: app.sky.Sky = app.sky.Sky {}
     frontmost: bool = true
     /// Somebody can see the window (`App.sighted`), whether or not it is in front.
     sight: bool = true
@@ -1522,6 +1525,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
                 s.items.typing == .Some(NAME) && s.typed[NAME].is_empty() { s.enter(NAME, mut c) }
         }
         .OrbitFrame => (),
+        .Sky { touch } => if s.home_moves() { let all = s.badges(); s.sky.touch(touch, c.now_ns(), all, s.vaults.other == 0) },
         .Tick => (),
         .Rang => s.rang = true,
         .LookIdle => s.look_idle = s.open.there(),
