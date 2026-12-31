@@ -298,3 +298,4 @@ sent: it goes on holding up the rest~app/core/share.blood~s/{ h.on() \&\& h.step
 sent: the next meeting is not looked at~app/core/share.blood~s/if met_since(s, h) { shared(mut s, mut h); return }/()/~a share whose last word is lost
 sent: silence is waited out where nothing was said~app/core/share.blood~s/if h.all_went() \&\& s.now >= h.quiet + LAST/if h.whole \&\& h.all_went() \&\& s.now >= h.quiet + LAST/~not a word after the package
 sent: where to confirm is not said~app/screens/share.blood~s/else if p.whole { s.t/else if true { s.t/~not a word after the package
+sent: what is left behind is not ended~app/core/share.blood~s/{ let h = move x; h.fail_with("cancelled") }/{ let h = move x; h.step = .Off }/~Lock while it is not confirmed
