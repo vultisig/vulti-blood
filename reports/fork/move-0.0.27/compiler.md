@@ -14,6 +14,7 @@
 - 84a96f9c built its own tree again: 50,915,808 bytes, `55c0016b…9086`. The two differ, since the first is upstream's machine code for our source and the second is ours. Whether a third build equals the second was not tried.
 
 **The std store is the compiler's, for everything built with it:** `blood build --std-store` in the tree of 565f42c7, never in the toolkit's. The toolkit (7877893d) has no std of its own; the one in its tree is the fork's at abfcd1d6, where it was cut, without the 14 files changed since (the wait inside an export frame, the target's processor as a constant, folders on Apple app systems).
+Its digest, with the three names of the recipe set: `77a32e766a34457d50abc3d8ebf4ed95f9271d0442a1abac25f447b40684e7b7`, 41 files, by `(cd STORE && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum)`; the release session's build, and here twice, in two folders. The toolkit's tree gives `9adef10b…affa8` (the release session): not that one.
 
 ## The recipe that gives this compiler on every machine
 
