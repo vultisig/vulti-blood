@@ -20,6 +20,9 @@ priv const ACTIVE_CONNECTION_ID_LIMIT: u64 = 0x0e
 priv const INITIAL_SOURCE_CONNECTION_ID: u64 = 0x0f
 priv const RETRY_SOURCE_CONNECTION_ID: u64 = 0x10
 priv const MAX_DATAGRAM_FRAME_SIZE: u64 = 0x20
+/// VULTI: draft-ietf-quic-multipath-21 section 2.1, and iroh's way through routers (noq-proto 1.7.0).
+priv const INITIAL_MAX_PATH_ID: u64 = 0x3e
+priv const MOST_NAT_ADDRESSES: u64 = 0x3d7f91120401
 
 /// A preferred address without its connection ID: two addresses and ports, a length and a token.
 priv const PREFERRED_ADDRESS_FIXED_LEN: u64 = 41
@@ -76,6 +79,8 @@ priv fn parameter_name(id: u64) -> str {
         INITIAL_SOURCE_CONNECTION_ID => "initial_source_connection_id"
         RETRY_SOURCE_CONNECTION_ID => "retry_source_connection_id"
         MAX_DATAGRAM_FRAME_SIZE => "max_datagram_frame_size"
+        INITIAL_MAX_PATH_ID => "initial_max_path_id"
+        MOST_NAT_ADDRESSES => "max_remote_nat_traversal_addresses"
         _ => "0x${std.text.fmt_hex_u64(id, 1)}"
     }
 }
@@ -131,6 +136,10 @@ pub struct TransportParameters {
     pub retry_source_connection_id: Option<ConnectionId> = .None
     /// The longest DATAGRAM frame that the sender takes, with its type and length. 0 means none (RFC 9221 section 3).
     pub max_datagram_frame_size: u64 = 0
+    /// VULTI: the highest number a path may have, below 2^32. None: the sender knows one path alone.
+    pub initial_max_path_id: Option<u64> = .None
+    /// VULTI: how many addresses of the other side the sender will try. 0: it doesn't know iroh's way through routers.
+    pub most_nat_addresses: u64 = 0
 }
 
 /// Without the token, as for `PreferredAddress`.
@@ -143,7 +152,8 @@ impl std.Show for TransportParameters {
         s.push("initial_max_streams_uni: ${x.initial_max_streams_uni}, ack_delay_exponent: ${x.ack_delay_exponent}, max_ack_delay_ms: ${x.max_ack_delay_ms}, ")
         s.push("disable_active_migration: ${x.disable_active_migration}, preferred_address: ${x.preferred_address}, ")
         s.push("active_connection_id_limit: ${x.active_connection_id_limit}, initial_source_connection_id: ${x.initial_source_connection_id}, ")
-        s.push("retry_source_connection_id: ${x.retry_source_connection_id}, max_datagram_frame_size: ${x.max_datagram_frame_size}, .. }")
+        s.push("retry_source_connection_id: ${x.retry_source_connection_id}, max_datagram_frame_size: ${x.max_datagram_frame_size}, ")
+        s.push("initial_max_path_id: ${x.initial_max_path_id}, most_nat_addresses: ${x.most_nat_addresses}, .. }")
     }
 }
 
@@ -170,6 +180,8 @@ priv fn check_parameters(p: TransportParameters, from: Side) fails { ParameterEr
     check_range(p.max_ack_delay_ms, 0, (1 << 14) - 1, MAX_ACK_DELAY)?
     check_range(p.active_connection_id_limit, 2, bquic.MAX_VARINT, ACTIVE_CONNECTION_ID_LIMIT)?
     check_range(p.max_datagram_frame_size, 0, bquic.MAX_VARINT, MAX_DATAGRAM_FRAME_SIZE)?
+    check_range(p.initial_max_path_id ?? 0, 0, std.u32.MAX.to_u64(), INITIAL_MAX_PATH_ID)?
+    check_range(p.most_nat_addresses, 0, 255, MOST_NAT_ADDRESSES)?
     if p.preferred_address is .Some(a) {
         // Neither this connection ID nor the server's own may be empty.
         if a.connection_id.len() == 0 || p.initial_source_connection_id.len() == 0 { fail .Invalid { id: PREFERRED_ADDRESS } }
@@ -206,6 +218,10 @@ pub fn TransportParameters.encode(p: TransportParameters, from: Side, mut out: s
     push_bytes_parameter(mut out, INITIAL_SOURCE_CONNECTION_ID, p.initial_source_connection_id.view_of())
     if p.retry_source_connection_id is .Some(cid) { push_bytes_parameter(mut out, RETRY_SOURCE_CONNECTION_ID, cid.view_of()) }
     push_int_parameter(mut out, MAX_DATAGRAM_FRAME_SIZE, p.max_datagram_frame_size, 0)
+    // The value that is never sent stands for none.
+    if p.initial_max_path_id is .Some(most) { push_int_parameter(mut out, INITIAL_MAX_PATH_ID, most, std.u64.MAX) }
+    // One byte, not a varint.
+    if p.most_nat_addresses > 0 { push_bytes_parameter(mut out, MOST_NAT_ADDRESSES, [p.most_nat_addresses.to_u8()]) }
 }
 
 /// Appends a varint that `check_parameters` or a small constant keeps in range.
@@ -292,6 +308,11 @@ priv fn read_parameter(mut p: TransportParameters, id: u64, value: [u8]) fails {
         INITIAL_SOURCE_CONNECTION_ID => p.initial_source_connection_id = read_cid(id, value)?
         RETRY_SOURCE_CONNECTION_ID => p.retry_source_connection_id = .Some(read_cid(id, value)?)
         MAX_DATAGRAM_FRAME_SIZE => p.max_datagram_frame_size = read_int(id, value)?
+        INITIAL_MAX_PATH_ID => p.initial_max_path_id = .Some(read_int(id, value)?)
+        MOST_NAT_ADDRESSES => {
+            if value.len() != 1 || value[0] == 0 { fail .Invalid { id } }
+            p.most_nat_addresses = value[0].to_u64()
+        }
         _ => {}
     }
 }

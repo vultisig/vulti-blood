@@ -1,0 +1,67 @@
+namespace bquic
+
+/// Every one of them but PATH_ACK, laid out by hand after draft-ietf-quic-multipath-21 section 4 and noq-proto 1.7.0 (`frame.rs`).
+priv fn golden_path_frames() -> Vec<(Vec<u8>, Frame)> {
+    let id = connection_id(b"\xcc")
+    let reset_token: [u8; 16] = b"0123456789abcdef"
+    let v4 = std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_octets([192, 0, 2, 1]), 0x1234)
+    let v6 = std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets(b"ABCDEFGHIJKLMNOP"), 0x1234)
+    [
+        (b"\x7e\x75\x01\x40\x99", .PathAbandon { path: 1, code: 0x99 }),
+        (b"\x7e\x76\x01\x05", .PathStatus { path: 1, sequence: 5, backup: true }),
+        (b"\x7e\x77\x01\x05", .PathStatus { path: 1, sequence: 5, backup: false }),
+        (b"\x7e\x78\x07\x03\x02\x01\xcc0123456789abcdef", .PathNewConnectionId { path: 7, sequence: 3, retire_prior_to: 2, id, reset_token }),
+        (b"\x7e\x79\x07\x03", .PathRetireConnectionId { path: 7, sequence: 3 }),
+        (b"\x7e\x7a\xc0\x00\x00\x00\xff\xff\xff\xff", .MaxPathId { max: 0xffff_ffff }),
+        (b"\x7e\x7b\x09", .PathsBlocked { max: 9 }),
+        (b"\x7e\x7c\x07\x03", .PathIdsBlocked { path: 7, next: 3 }),
+        (b"\x80\x3d\x7f\x90\x05\xc0\x00\x02\x01\x12\x34", .AddAddress { sequence: 5, address: v4 }),
+        (b"\x80\x3d\x7f\x91\x05ABCDEFGHIJKLMNOP\x12\x34", .AddAddress { sequence: 5, address: v6 }),
+        (b"\x80\x3d\x7f\x92\x05\xc0\x00\x02\x01\x12\x34", .ReachOut { round: 5, address: v4 }),
+        (b"\x80\x3d\x7f\x93\x05ABCDEFGHIJKLMNOP\x12\x34", .ReachOut { round: 5, address: v6 }),
+        (b"\x80\x3d\x7f\x94\x05", .RemoveAddress { sequence: 5 }),
+    ]
+}
+
+test "VULTI: path frames are written and read as laid out, and refused when cut" {
+    for (wire, frame) in golden_path_frames() {
+        let out = std.bytes.Bytes.new()
+        write_frame(mut out, frame, b"")?
+        assert out.view_of().eq(wire)
+        let at: u64 = 0
+        assert next_frame(wire, mut at, .OneRtt)? == .Some(frame)
+        assert at == wire.len()
+        for n in 1..wire.len() { assert first_error(wire.view_of()[..n]) is .Some(_) }
+        // Only 1-RTT packets have them.
+        for kind in [PacketKind.Initial, .Handshake, .ZeroRtt] {
+            let start: u64 = 0
+            assert (try next_frame(wire, mut start, kind)) is .Err(FrameError { error: .ProtocolViolation, .. })
+        }
+    }
+}
+
+test "VULTI: a PATH_ACK is an ACK with a path before it" {
+    let ranges = [AckRange { smallest: 1, largest: 3 }, AckRange { smallest: 7, largest: 9 }]
+    let plain = std.bytes.Bytes.new()
+    write_ack(mut plain, ranges, 5, .None)?
+    let out = std.bytes.Bytes.new()
+    write_path_ack(mut out, 300, ranges, 5)?
+    assert out.view_of()[..3].eq(b"\x3e\x41\x2c")
+    assert out.view_of()[3..].eq(plain.view_of()[1..])
+    let at: u64 = 0
+    let .Some(.PathAck { path, largest, delay, ranges: read, ecn }) = next_frame(out, mut at, .OneRtt)? else { assert false; return }
+    assert (path, largest, delay) == (300, 9, 5) && ecn is .None && at == out.len()
+    assert next_ack_range(out, mut read) == .Some(ranges[1])
+    assert next_ack_range(out, mut read) == .Some(ranges[0])
+    assert next_ack_range(out, mut read) is .None
+    // The one with ECN counts.
+    assert first_frame(b"\x3f\x02\x09\x05\x00\x02\x01\x02\x03") is .Some(.PathAck { path: 2, largest: 9, ecn: .Some(EcnCounts { ect0: 1, ect1: 2, ce: 3 }), .. })
+}
+
+test "VULTI: a path's number is below 2^32, and a type is written as short as it can be" {
+    assert first_error(b"\x7e\x7a\xc0\x00\x00\x01\x00\x00\x00\x00") == .Some(.FrameEncodingError)
+    assert first_error(b"\x40\x3e\x00\x00\x00\x00\x00") == .Some(.ProtocolViolation)
+    assert first_error(b"\x80\x00\x3e\x7a\x01") == .Some(.ProtocolViolation)
+    // Their neighbours are nobody's.
+    for wire in [b"\x3d\x00\x00\x00"[..], b"\x40\x40\x00\x00", b"\x7e\x74\x00\x00", b"\x7e\x7d\x00\x00", b"\x80\x3d\x7f\x8f\x00", b"\x80\x3d\x7f\x95\x00"] { assert first_error(wire) == .Some(.FrameEncodingError) }
+}

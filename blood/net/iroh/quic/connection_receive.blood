@@ -208,8 +208,9 @@ priv fn take_frames(mut c: Connection, payload: [u8], kind: PacketKind, space: S
         let start = next
         let .Some(frame) = next_frame(payload, mut next, kind)? else { break }
         if !(frame is .Padding(_) | .Ack { .. }) { eliciting = true }
-        // The type is one byte: `next_frame` checks that.
-        take_frame(mut c, payload, frame, payload[start].to_u64(), next - start, space, at)?
+        // `next_frame` has read the type already.
+        let frame_type = (decode_varint(payload[start..]) ?? Varint { value: 0, len: 1 }).value
+        take_frame(mut c, payload, frame, frame_type, next - start, space, at)?
     }
     eliciting
 }
@@ -267,6 +268,8 @@ priv fn take_frame(mut c: Connection, payload: [u8], frame: Frame, frame_type: u
             start_draining(mut c, .Application { code, reason: kept_reason(chunk_bytes(payload, reason)) })
         }
         .HandshakeDone => confirm(mut c, at)
+        // VULTI: nobody was offered more than one path yet, as noq-proto answers it.
+        _ => fail FrameError { error: .ProtocolViolation, frame_type }
     }
 }
 
