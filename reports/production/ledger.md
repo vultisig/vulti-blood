@@ -1,10 +1,10 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main de5b1982 (2026-12-31T20:55:28+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main b3052a53 (2026-12-31T21:00:22+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no owner of one (who should: below). **as released**: the released app has it alike and decision 55 keeps it. Column **E** is the owner's: shown, not counted. The extensions rewritten in Blood are a plan and no condition: left out. 
 
-**17 green, 0 as released, 24 red, 41 run, 31 device, 43 nobody.**
+**23 green, 0 as released, 25 red, 39 run, 33 device, 36 nobody.**
 
 ## Where we stand on the six steps (decision 77)
 
@@ -14,7 +14,7 @@ Built by `checks/ledger/production.py` from main de5b1982 (2026-12-31T20:55:28+0
 | 2. Pins to Blood 0.0.27 (compiler suite, core re-proof) | C, V | 10 | 1 | 13 |
 | 3. Upgrade and mixed-fleet runs committed | U, I | 0 | 4 | 20 |
 | 4. Release check green per platform | T | 7 | 1 | 4 |
-| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, V | 17 | 20 | 107 |
+| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, V | 23 | 21 | 100 |
 | 6. Upgrade in place | I, H | 0 | 4 | 20 |
 
 **Current step: 2. Pins to Blood 0.0.27 (compiler suite, core re-proof)** (the first whose cells are not all green).
@@ -28,17 +28,17 @@ Built by `checks/ledger/production.py` from main de5b1982 (2026-12-31T20:55:28+0
 | Platform | F | U | I | S | T | C | P | L | M | H | R | D | E | V | Rows built / fully evidenced |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Mac | run | device | device | run heap | run | run | 🔴 | run | run | device | 🔴 | run | 🔴 | run | 205 / 0 of 219 |
-| iPhone | 🔴 | device | device | 🔴 heap | run | run | nobody | run | run | device | 🔴 | run | 🔴 | run | 6 / 0 of 201 |
-| Apple Watch | 🔴 | run | run | nobody heap | nobody | run | 🔴 | run | run | device | 🔴 | run | 🔴 | run | 0 / 0 of 10 |
-| Android | 🔴 | device | 🔴 | 🔴 heap | 🟢 | run | device | nobody | nobody | device | device | run | run | run | 7 / 0 of 196 |
-| Wear | device | device | 🔴 | nobody heap | 🟢 | 🔴 | 🔴 | device | nobody | device | device | run | run | run | 0 / 0 of 10 |
-| Windows | nobody | nobody | 🔴 | 🔴 heap | 🟢 | 🟢 | 🔴 | nobody | run | device | device | run | 🟢 | 🟢 | 2 / 0 of 204 |
-| Linux | 🔴 | run | 🔴 | 🔴 heap | 🟢 | 🟢 | 🔴 | nobody | run | device | run | run | 🟢 | 🟢 | 10 / 0 of 203 |
-| Safari ext. | device | device | device | nobody heap | device | nobody | nobody | device | device | device | nobody | device | device | run | 0 / 0 of 30 |
-| Chrome ext. | run | nobody | nobody | nobody heap | 🟢 | 🟢 | nobody | nobody | nobody | device | nobody | run | 🟢 | 🟢 | 7 / 0 of 29 |
-| Edge ext. | run | nobody | nobody | nobody heap | 🟢 | 🟢 | nobody | nobody | nobody | device | nobody | run | 🟢 | 🟢 |  |
-| Firefox ext. | run | nobody | nobody | nobody heap | 🟢 | 🟢 | nobody | nobody | nobody | device | nobody | run | 🟢 | 🟢 |  |
-| Wasm app | 🔴 | nobody | nobody | 🔴 heap | 🔴 | nobody | nobody | nobody | nobody | device | run | run | run | nobody | 157 / 0 of 221 |
+| iPhone | 🔴 | device | device | 🔴 heap | run | run | nobody | device | run | device | 🔴 | run | 🔴 | run | 6 / 0 of 201 |
+| Apple Watch | 🔴 | run | run | nobody heap | nobody | run | 🔴 | 🟢 | run | device | 🔴 | run | 🔴 | run | 0 / 0 of 10 |
+| Android | 🔴 | device | 🔴 | 🔴 heap | 🟢 | run | device | run | nobody | device | device | run | run | run | 7 / 0 of 196 |
+| Wear | device | device | 🔴 | nobody heap | 🟢 | 🔴 | 🔴 | 🟢 | nobody | device | device | run | run | run | 0 / 0 of 10 |
+| Windows | nobody | nobody | 🔴 | 🔴 heap | 🟢 | 🟢 | 🔴 | device | run | device | device | run | 🟢 | 🟢 | 2 / 0 of 204 |
+| Linux | 🔴 | run | 🔴 | 🔴 heap | 🟢 | 🟢 | 🔴 | device | run | device | device | run | 🟢 | 🟢 | 10 / 0 of 203 |
+| Safari ext. | device | device | device | nobody heap | device | nobody | nobody | 🟢 | device | device | nobody | device | device | run | 0 / 0 of 30 |
+| Chrome ext. | run | nobody | nobody | nobody heap | 🟢 | 🟢 | nobody | 🟢 | nobody | device | nobody | run | 🟢 | 🟢 | 7 / 0 of 29 |
+| Edge ext. | run | nobody | nobody | nobody heap | 🟢 | 🟢 | nobody | 🟢 | nobody | device | nobody | run | 🟢 | 🟢 |  |
+| Firefox ext. | run | nobody | nobody | nobody heap | 🟢 | 🟢 | nobody | 🟢 | nobody | device | nobody | run | 🟢 | 🟢 |  |
+| Wasm app | 🔴 | nobody | nobody | 🔴 heap | 🔴 | nobody | nobody | run | nobody | device | 🔴 | run | run | nobody | 157 / 0 of 221 |
 
 Columns: **F** features of the releases to 26.9; **U** moves across and back, mixed devices sync, side by side nothing fights (decision 73; ships first); **I** upgrade in place of the released app, its store read where it lies (decision 74); **S** secrets, lock, decoy, no dumps; **T** no stand-in or test door; **C** core = rust, building compiler; **P** speed and size; **L** look as the mac app; **M** massive testing; **H** real hardware; **R** store rules; **D** docs, clean build; **E** owner's steps: release build, signing, store files (shown, not counted); **V** re-proved on blood 0.0.27. **S** marked *heap*: the stack has not been searched with a stack of its own.
 
@@ -78,6 +78,52 @@ Green for the extensions under C and V means "does not apply": the zips hold no 
 
 
 What the decoy-guards proof does **not** show (`verification/cic/isolation/README.md`): isolation of the decoy from the real vault. It is a model; from the shipped source only the first statement of seven functions is read. Nothing about indistinguishability, other writes or reads, or information flow.
+
+## Accessibility, input, text, languages (the accessibility session's lines, `reports/ui/ledger-ui.md`)
+
+| Platform | Accessibility | Input | Text | Languages |
+|---|---|---|---|---|
+| Mac | device | device | 🟢 | 🟢 |
+| iPhone | device | device | run | device |
+| Apple Watch | device | device | device | 🟢 |
+| Android | device | device | 🟢 | 🟢 |
+| Wear | device | device | device | nobody |
+| Windows | device | device | device | nobody |
+| Linux | device | device | 🟢 | run |
+| Safari ext. | device | 🟢 | 🟢 | 🟢 |
+| Chrome ext. | device | 🟢 | 🟢 | 🟢 |
+| Edge ext. | device | 🟢 | 🟢 | 🟢 |
+| Firefox ext. | device | 🟢 | 🟢 | 🟢 |
+| Wasm app | 🔴 | device | 🟢 | 🟢 |
+
+- Mac, accessibility: device; VoiceOver on, first page to a copied password (`reports/handoff/mac/ui/a11y-owner.md`, C). A script on a Mac: 24 of 24
+- Mac, input: device; a Mac with a Japanese, a Korean and a Chinese input source switched on; nothing was typed there yet
+- iPhone, accessibility: device; an iPhone, VoiceOver on, first page to a copied password
+- iPhone, input: device; an iPhone: typing, Japanese keyboard, paste, hold, pinch
+- iPhone, text: run; the simulator, iOS queue 66
+- iPhone, languages: device; simulator is enough: set German and Japanese, look at the first page and at the camera's question
+- Apple Watch, accessibility: device; a watch: VoiceOver over the released SwiftUI screens
+- Apple Watch, input: device; a watch: crown and dictation
+- Apple Watch, text: device; a watch: largest text
+- Android, accessibility: device; a phone, TalkBack on, step 8 of `reports/production/android-app.md`. The tree is there now and is checked on 85 screens
+- Android, input: device; a phone: other keyboards, typing by voice
+- Wear, accessibility: device; a watch, TalkBack over the released screens
+- Wear, input: device; a watch: crown, round screen
+- Wear, text: device; a watch: largest text
+- Wear, languages: nobody; Wear session: one start in German on the emulator
+- Windows, accessibility: device; a PC, Narrator over the first page (`reports/windows/on-a-pc.md`)
+- Windows, input: device; a PC, Microsoft's Japanese and Chinese input; the keyboard alone
+- Windows, text: device; a PC at 100, 150 and 200 %
+- Windows, languages: nobody; Windows session: one start on the runner with German set
+- Linux, accessibility: device; a desktop with Orca. `a11y.py`: 25 of 25
+- Linux, input: device; IBus or Fcitx on Wayland. Typing by script: `daily.py`, 89 of 89 on X11 and Wayland
+- Linux, languages: run; `vault.py` once with LANG=de_DE
+- Safari ext., accessibility: device; any computer, a reader over the popup with an app behind it
+- Chrome ext., accessibility: device; any computer, a reader over the popup with an app behind it
+- Edge ext., accessibility: device; any computer, a reader over the popup with an app behind it
+- Firefox ext., accessibility: device; any computer, a reader over the popup with an app behind it
+- Wasm app, accessibility: red; a member's row has no text for a reader (`reports/web/demo.md`); then device: VoiceOver with Safari
+- Wasm app, input: device; a phone's keyboard on the page; Chromium by script is green
 
 ## What each cell rests on
 
@@ -178,16 +224,12 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### L: Look as the Mac app
 
-- run Mac: Mac queue 178 (Mac offline since 31 Dec 20:35). Thin words: ui-text is in pinned toolkit 7877893d (move-0.0.27/toolkit.md), never pictured. Mac agent: render.md 5k/5l and pictures beside Swift app on 4439.
-- run iPhone: iOS queue 67 (Mac offline since 31 Dec 20:35). No current iPhone pictures beside the Mac app. iOS agent: simulator pictures of 4439 (light, dark, large text), then owner on the iPhone.
-- run Apple Watch: Released SwiftUI in red (cb56c259e), never built or seen. iOS agent: W4 icon check and W5a, then simulator pictures.
-- nobody Android: No picture comparison with the Mac Blood screens (android-app.md "Not done"). Android session: capture screens and lay beside Mac.
-- device Wear: Real round watch: released screens with the red icon and signs, beside released. Only emulator pictures.
-- nobody Windows: No picture comparison with the Mac Blood screens. Windows session: capture on the runner (screenshots now allowed) and lay beside Mac.
-- nobody Linux: No picture comparison with the Mac Blood screens. Linux session: capture X11/Wayland screens and lay beside Mac.
-- device Safari ext.: Mac: open our popup beside the released one in Safari and compare; never seen in Safari (`reports/ext/try-it.md` 66a24c88)
-- nobody Chrome ext., Edge ext., Firefox ext.: Released popup page, recoloured red (18a6f2a0); no picture comparison with released popup on any check. Extensions session
-- nobody Wasm app: Text-fit checks pass on 4438 (looks.cjs), Mac app screens; no picture comparison with released Mac app. UI/wasm session (`reports/web/demo.md` 3d01f8f9)
+- run Mac: Thin words: ui-text is in pinned toolkit 7877893d (move-0.0.27/toolkit.md), never pictured. Mac agent: render.md 5k/5l and pictures beside Swift app on 4439.
+- device iPhone: the simulator is enough: first page, list, a login, Settings beside the Mac's (`reports/ui/ledger-ui.md` 31219f58)
+- 🟢 Apple Watch, Wear: the released app's screens; nothing of ours is drawn (for the coordinator: or "does not apply") (`reports/ui/ledger-ui.md` 31219f58)
+- run Android, Wasm app: four pages beside the Mac's: emulator; Chromium (`reports/ui/ledger-ui.md` 31219f58)
+- device Windows, Linux: what is handed over to be drawn is the Mac's in 562 (Linux) and 608 (Windows) of 744 views, the rest are the system's own rows and words; a picture of four pages beside the Mac's is owed (`reports/ui/ledger-ui.md` 31219f58)
+- 🟢 Safari ext., Chrome ext., Edge ext., Firefox ext.: the released popup in the app's colours; the colours checked against the app's (`reports/ui/ledger-ui.md` 31219f58)
 
 ### M: Massive testing
 
@@ -219,16 +261,12 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### R: Store rules
 
-- 🔴 Mac: apple-store manifest wired into no build; Mac bundle carries no notices; no VoiceOver heard. No later mend for Mac. (`reports/production/store-rules.md` 85b7c870)
-- 🔴 iPhone: No privacy manifest in the build, no notices, no VoiceOver run; only radio usage texts take apple-store strings. __getdirentries64 not rechecked. (`reports/production/store-rules.md` 85b7c870)
-- 🔴 Apple Watch: Released manifest and texts are in the target; no third-party notices carried; no accessibility evidence. Release/watch sessions. (`reports/production/store-rules.md` 85b7c870)
-- device Android: TalkBack on a phone (mended tree: 85 screens by script). Notices now in assets; release check requires them. owner: Play forms.
-- device Wear: TalkBack on a watch. Notices are in assets (wear.sh refuses without them); no page shows them on the watch. owner: Play forms, 32-bit.
-- device Windows: Narrator, keyboard and high contrast on a PC. Notices now installed (installer.nsi). owner: signing/SmartScreen.
-- run Linux: Notices now in packages (release check 0 faults). a11y.py 40/40 was on 0.0.25: rerun checks/linux/a11y.py on the 0.0.27 package. No Orca heard.
-- nobody Safari ext.: Probe build still in mac/ui-shell/extensions/build.sh; privacy manifest and popup reader check of appex unshown. Mac + store sessions (`reports/production/store-rules.md` 85b7c870)
-- nobody Chrome ext., Edge ext., Firefox ext.: Notices in packages (0abc1ff0). Popup never tried with a screen reader, no check; owner: store forms, host-permission justification (`reports/production/store-rules.md` 85b7c870)
-- run Wasm app: Licence red mended for the archive (0abc1ff0: NOTICE, THIRD-PARTY-NOTICES); run release/check.py on it; published page has LICENSES.txt only. No screen reader run
+- 🔴 Mac, iPhone: the manifest is right and is in no bundle: one line in each build script (`reports/ui/ledger-ui.md` 31219f58)
+- 🔴 Apple Watch: release session: notices mended on vulti-wip/apple-notices d59d19ae, not on main, built on no Mac (`reports/production/store-rules.md` b3052a53)
+- device Apple Watch, Wear: Wear: notices are in the package; a reader once. Watch: whether its package carries the notices was not looked at (`reports/ui/ledger-ui.md` 31219f58)
+- device Android, Windows, Linux: the reds of 30 December are mended (notices in every package, the Wayland protocols named, Android's reader tree); a screen reader once on each (`reports/ui/ledger-ui.md` 31219f58)
+- nobody Safari ext., Chrome ext., Edge ext., Firefox ext.: the release session: the stores' data form and the permissions' reasons; popup: 43 controls, all named (`reports/production/store-rules.md` 85b7c870)
+- 🔴 Wasm app: the licence file has them all now; one row says nothing to a reader (`reports/web/demo.md` dc780b5b)
 
 ### D: Docs, clean build
 
