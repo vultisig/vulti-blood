@@ -436,6 +436,41 @@ test "a link that ended on one side without a word: the other lets it go for the
     } catch { e => why(e) } }
 }
 
+/// What it knows the other to have is what both have now.
+fn knows_all(o: app.setup_screens_tests.One) -> bool {
+    let .Some(h) = o.w.s.flow.has else { return false }
+    let (a, b) = (app.auto.ids_of(h), app.auto.ids_of(app.summary_of(o.w.s.open.stored.log) catch { app.call.Fault { .. } => return false }))
+    for x in mut [a.records, a.retired, b.records, b.retired] { x.sort() }
+    a.records.len() == b.records.len() && a.retired.len() == b.retired.len() && b.records.all({ r => a.records.contains(r) }) && b.retired.all({ r => a.retired.contains(r) })
+}
+
+test "a change goes over an open link at once, and the other side need not ask for it: both ways, and nothing of it comes back" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        t.meet("Phone B", "Mac A")
+        t.pass(6)
+        assert t.a.w.s.linked_to(2) && t.b.w.s.linked_to(1) && knows_all(t.a) && knows_all(t.b)
+        change(mut t.a, "elm.example", T0 + 10)
+        t.a.turn(t.wire)
+        // From here on A stands still: what B asked would have no answer.
+        t.b.turn(t.wire)
+        t.b.turn(t.wire)
+        assert there(t.b, "elm.example") && knows_all(t.b)
+        t.pass(3)
+        assert knows_all(t.a)
+        change(mut t.b, "oak.example", T0 + 20)
+        t.b.turn(t.wire)
+        t.a.turn(t.wire)
+        t.a.turn(t.wire)
+        assert there(t.a, "oak.example") && knows_all(t.a)
+        t.pass(3)
+        let (x, y) = (t.a.w.s.flow.ch.sent, t.b.w.s.flow.ch.sent)
+        t.rounds(6)
+        assert (t.a.w.s.flow.ch.sent, t.b.w.s.flow.ch.sent) == (x, y) && knows_all(t.a) && knows_all(t.b)
+        t.end()
+    } catch { e => why(e) } }
+}
+
 // Two linked devices compare their logs by a sketch, which hides one new record in 4096, and a second one finds it up to 2 s later. Locked before that, a device
 // has no link any more: the next session tells its log record by record, and there nothing hides.
 test "saved and locked at once, before the other device has the change: it comes with the next session, which tells the whole log and no sketch" {
