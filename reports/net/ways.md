@@ -1,6 +1,6 @@
 # One link over every way: the design
 
-Decision 96, agreed by the coordinator with three conditions, which are worked in below. Step (a) is built, `blood/net/ways`; nothing uses it yet. An experiment, and no cryptographer has read it.
+Decision 96, agreed by the coordinator with three conditions, which are worked in below. Step (a) is built, `blood/net/ways`, and of step (b) the app's part has begun; both are on branches (`vulti-wip/relay-speed`, `vulti-wip/ways-app`) and not on main. An experiment, and no cryptographer has read it.
 
 **Today.** The road races tailcat, iroh and the local network and keeps the first that connects until it ends. The app holds one session for each device; a second one of the same device is closed, or
 takes the first one's place, in the released app as in ours (`UnlockedDevice.attachLink` closes the old link). So **the released app does not bear two**, and gets exactly today's link. Both pass over
@@ -90,9 +90,13 @@ vault, or when that relay has been silent for three starts and a day.
 | **The old relay is gone for good** | iroh's address, which is another company's relay, and the local network; a third device of the vault that knows both | 1 to 3 s by iroh |
 | **Both libraries' old relays are gone, or iroh is off, both moved, no third device, never on one local network** | **they do not meet** | **only by a new code, or once on one Wi-Fi** |
 
-The last line is the case that needs a person today, and it stays. It takes the end of a relay of Tailscale's and one of iroh's between two meetings. A rule without a message could narrow it: *who finds the relay of an
-address dead tries that same key at the next relay of the present map, and who listens at a dead one listens there too.* It asks nothing of the other side but the same map. I would build it; it is a new rule of where to
-look, not of what is said. Today, before any of this, two devices that both left their relays for good meet by none but iroh, the local network or a third device.
+The last line is the case that needs a person today. It takes the end of a relay of Tailscale's and one of iroh's between two meetings. **It is to be narrowed by a rule without a message** (decided by the coordinator): *when
+the relay of an address is dead, whoever dials that address and whoever listens at it both go on at the next relay of the present map*, in an order that follows from the address's own key, so that both sides find the same one
+without a word: the relays of the map sorted by a hash of the key and the relay's name, the first that answers. "Dead" is not "I have no network": a relay counts as dead only while at least one other relay answers, and after three tries over a
+minute; offline nobody goes anywhere. Both sides have to have the same map; with different ones they may miss each other until they have. A released app does not know the rule. What the relays learn by it: the next relay
+sees the key ask for, or be, a device that it had not seen before; both are Tailscale's, or both iroh's company's, so no new party learns of anybody.
+
+**Bounds** (decided): at most three listeners at once on a computer; on a phone a second one only while the app is in front, and not before its cost is measured. The times to relays go to the vault's own devices alone.
 
 *The released app on the other side* gets what needs no message: ours listens where it was last known, and dials the other where that one says it is. It never says that it has the new address; that it dialled the new one is the sign.
 
