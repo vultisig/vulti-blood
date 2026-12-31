@@ -15,6 +15,8 @@ fn App.said(s: App, e: app.call.Fault) -> str {
         "Not a site" => return s.t("Not a site")
         x if x == BACKUP_FIRST => return s.t(BACKUP_FIRST)
         x if x == app.stored.NEWER => return s.t(app.stored.NEWER)
+        x if x == app.places.UNREAD_SAID => return s.t(app.places.UNREAD_SAID)
+        x if x == app.stored.TAKEN => return s.t(app.stored.TAKEN)
         "unknown device" => return s.t("Not one of your devices")
         "No host" => return s.t("Other device not found")
         "Connection closed" => return s.t("Connection lost")

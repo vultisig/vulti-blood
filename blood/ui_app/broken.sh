@@ -486,6 +486,14 @@ later version: written over by what is open~app/core/stored.blood~s/ catch { e =
 damaged decoy: no new keys~app/core/keychange.blood~0,/^    let held = held_decoy(s)?$/s//    let held = load(s.decoy_slot, s.name)?/~new keys, their confirmation
 damaged decoy: no confirmation~app/core/keychange.blood~/^pub fn Stored.confirmed/,/^}/s/held_decoy(s)?/load(s.decoy_slot, s.name)?/~new keys, their confirmation
 damaged decoy: no device pinned again~app/core/keychange.blood~/^pub fn Stored.repin_decoy/,/^}/s/held_decoy(s)?/load(s.decoy_slot, s.name)?/~new keys, their confirmation
+unread slot: taken for an empty one~app/core/stored.blood~s/else { fail unread() }$/else { return .None }/~slots that cannot be read are no
+unread slot: the decoy opens for the vault's name~app/core/stored.blood~s/^        if !known { v.end_keeping_slot(); fail unread() }$//~one read that fails
+unread slot: no vault here, where neither could be read~app/core/stored.blood~s/^    if !known { fail unread() }$//; s/^    let other = load(decoy_slot, name)?/    let other: Option<Stored> = if known { load(decoy_slot, name)? } else { .None }/~slots that cannot be read are no
+unread slot: refused before the decoy's was looked for~app/core/stored.blood~s/\.None => { known = false }/.None => { fail unread() }/~a name whose slot cannot be read
+unread slot: free for another name~app/core/devices.blood~s/app\.stored\.slot_file(slot)?\.is_some()/app.device.Disk.read(app.stored.file_of(slot)?).is_some()/~a vault is not renamed into
+unread slot: the decoy's is as none~app/core/stored.blood~s/slot_file(real\.decoy_slot)?/app.device.Disk.read(file_of(real.decoy_slot)?)/~slots that cannot be read are no
+taken slot: a vault that is made goes over another~app/core/stored.blood~s/^    if !same \&\& !s\.decoy { fail .*$//~a vault that is made is never
+taken slot: a decoy does not go over another one's~app/core/stored.blood~s/if !same \&\& !s\.decoy {/if !same {/~a vault that is made is never
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"
