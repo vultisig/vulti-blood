@@ -25,8 +25,10 @@ if [ -z "${IROH_RELAY:-}" ]; then
 fi
 [ -x "$IROH_RELAY" ] || not "no relay at $IROH_RELAY"
 mkdir "$w/base"; "$ui" walk "$w/base" "$here/../../../../blood/ui_app/scripts/create.txt" > "$w/base.txt" 2>&1 || { grep -v '^ok' "$w/base.txt" | tail -5; echo "asks: FAILED: no vault was made"; exit 1; }
+# The relays 150 ms away, each way: without that a new session often stands before the ask that comes right after a lock, and a copy of the app that does not send a
+# waiting code with a new session passed here, on GitHub (run 52953108067). With it that copy is red at every ask right after a lock.
 # As root its files are root's: they go back to whoever called.
-$as timeout 600 "$here/pair.sh" "$IROH_RELAY" python3 -I "$here/in_turn.py" "$ui" "$w/base" - "$w/run" i "${ROUNDS:-4}" > "$w/said.txt" 2>&1; r=$?
+$as env DELAY="${DELAY:-150}" timeout 600 "$here/pair.sh" "$IROH_RELAY" python3 -I "$here/in_turn.py" "$ui" "$w/base" - "$w/run" i "${ROUNDS:-4}" > "$w/said.txt" 2>&1; r=$?
 [ -z "$as" ] || $as chown -R "$(id -u):$(id -g)" "$w"
 cat "$w/said.txt"
 [ $r = 0 ] && tail -1 "$w/said.txt" | grep -q '^in_turn: ok, ' && exit 0
