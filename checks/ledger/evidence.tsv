@@ -12,7 +12,6 @@ mac	10	linux	yes	blood/ui_app/tests/no_vault_tests.blood	test "Unlock finds no v
 mac	12	linux	part	blood/ui_app/tests/list_keys_tests.blood	test "the search has the cursor on Cmd-F also while the foot says who may sign, and under a line on this device's keys"	only the layout with the mark on; not that it shows without an Enclave key
 mac	13	linux	yes	blood/ui_app/pair.sh	both "$R/unlockA.txt" "$R/unlockB.txt"	unlockA shows the code, unlockB takes it; link is a folder
 mac	14	linux	part	blood/ui_app/pair.sh	both "$R/unlockA.txt" "$R/unlockB.txt"	code image dropped, no camera
-mac	15	linux	part	blood/ui_app/walk.sh	run wrong "$R/wrong.txt" "$here/scripts/open-with-code.txt"	open-with-code.txt: code image and passphrase; no camera
 mac	17	linux	yes	blood/ui_app/tests/late_tests.blood	test "Choose image: what is chosen is read as a dropped one; closed, nothing happens; from another screen it opens nothing"	Choose image; drops also in walk scripts
 mac	18	linux	yes	blood/ui_app/tests/camera_tests.blood	test "the Scan page has the camera while it is up: a passkey code is only told of, another is no Vulti code, a key's asks for its 	camera stubbed
 mac	19	linux	part	blood/ui_app/tests/scan_asks_tests.blood	test "two devices, both locked, with a session: Unlock on one opens Scan on the other, and Cancel closes it; not while something i	Scan page opens by itself; no camera in this test
@@ -106,9 +105,7 @@ mac	127	linux	yes	blood/ui_app/tests/key_drag_tests.blood	the key is held and pu
 mac	128	linux	yes	blood/ui_app/tests/key_pictures_tests.blood	a setup of two: the guest hides the key in a picture; the host shows it	Another picture refused, the saved one works
 mac	129	linux	yes	blood/ui_app/tests/setup_screens_tests.blood	two devices by their screens: both come to the emergency key	Banner button in measures_tests
 mac	130	linux	yes	blood/ui_app/tests/key_pictures_tests.blood	a setup of two: the guest hides the key in a picture; the host shows it	
-mac	131	linux	yes	blood/ui_app/tests/d_export_tests.blood	new keys on one device: nothing changes until both are checked	
 mac	132	linux	part	blood/ui_app/tests/images_tests.blood	an image without a key on the check: it is read, said, and the check goes on	Backup page buttons; Not now on it not pressed
-mac	133	linux	yes	blood/ui_app/tests/d_export_tests.blood	a picture as the new key of two devices, and as the spare of new keys	Key given as an image; camera in camera_tests
 mac	134	linux	part	blood/ui_app/tests/two_tests.blood	opened beside the window: the vault lands	Only the by-key flag; the foot line and its Add device not asserted
 mac	135	linux	yes	blood/ui_app/tests/adding_tests.blood	a vault on two devices opened with its key: the new device alone scans	
 mac	136	linux	yes	blood/ui_app/tests/adding_tests.blood	Replace device with the emergency key: read on the check, another vault's refused	
@@ -145,7 +142,6 @@ mac	167	linux	part	blood/ui_app/tests/auto_tests.blood	files: of a save on a loc
 mac	169	linux	yes	blood/ui_app/tests/inbox_screens_tests.blood	the Inbox of an open vault: what the other devices used	Waiting rows in the locked test, tries in tries_tests
 mac	170	linux	yes	blood/ui_app/tests/inbox_screens_tests.blood	the reminder: asked once, from the oldest save	10:00 rule in ui_shell/reminder_tests; no real notification
 mac	172	linux	yes	blood/ui_app/tests/d_cosign_tests.blood	Settings lists them under the devices; one that an earlier key change left out	
-mac	173	linux	yes	blood/ui_app/tests/d_export_tests.blood	new keys on one device: nothing changes until both are checked	Starts from Remove on the co-signer
 mac	175	linux	yes	blood/ui_app/tests/d_ssh_tests.blood	the ask, the foot, the settings and the form at every size of the window	Config line and Copy; socket in d_doors_tests
 mac	176	linux	part	blood/ui_app/tests/d_ssh_tests.blood	the menu bar has Vulti while the agent is on, and only then	Menu bar as data; open at login not asserted
 mac	177	linux	part	blood/ui_app/tests/d_ssh_tests.blood	a key made on this Mac: listed with nobody asked, signs what is SSH	Software key in place of the Secure Enclave
@@ -519,9 +515,7 @@ linux	124	linux	part	blood/ui_app/tests/restore_tests.blood	a vault restored fro
 linux	128	linux	part	blood/ui_app/tests/key_pictures_tests.blood	a setup of two: the guest hides the key in a picture; the host shows it	shared screens' test; Linux host and services stood in
 linux	129	linux	part	blood/ui_app/tests/setup_screens_tests.blood	two devices by their screens: both come to the emergency key	shared screens' test; Linux host and services stood in
 linux	130	linux	part	blood/ui_app/tests/key_pictures_tests.blood	a setup of two: the guest hides the key in a picture; the host shows it	shared screens' test; Linux host and services stood in
-linux	131	linux	part	blood/ui_app/tests/d_export_tests.blood	new keys on one device: nothing changes until both are checked	shared screens' test; Linux host and services stood in
 linux	132	linux	part	blood/ui_app/tests/images_tests.blood	an image without a key on the check: it is read, said, and the check goes on	shared screens' test; Linux host and services stood in
-linux	133	linux	part	blood/ui_app/tests/d_export_tests.blood	a picture as the new key of two devices, and as the spare of new keys	shared screens' test; Linux host and services stood in
 linux	134	linux	part	blood/ui_app/tests/two_tests.blood	opened beside the window: the vault lands	shared screens' test; Linux host and services stood in
 linux	135	linux	part	blood/ui_app/tests/adding_tests.blood	a vault on two devices opened with its key: the new device alone scans	shared screens' test; Linux host and services stood in
 linux	136	linux	part	blood/ui_app/tests/adding_tests.blood	Replace device with the emergency key: read on the check, another vault's refused	shared screens' test; Linux host and services stood in
@@ -767,8 +761,6 @@ ios	217	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds
 ios	218	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	219	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	1	linux	yes	ios/ui_shell/entry_tests.blood	test "a fresh install, and a vault's name typed as the keyboard does"	
-ios	3	linux	part	ios/ui_shell/scripts/first.txt	# From a fresh install to a saved login. A TEST vault: its name and passphrase are these.	phone_walk script: name typed twice
-ios	58	linux	yes	ios/ui_shell/scripts/first.txt	# From a fresh install to a saved login. A TEST vault: its name and passphrase are these.	phone_walk: login saved
 ios	24	linux	part	ios/ui_shell/entry_tests.blood	test "in the background a job goes on and the vault's lock is asked for once"	going to the background only
 watch	16	built	part	reports/handoff/ios/watch-1.md	**The watch app builds on the Blood core with 0 errors**	unlock: core under Swift screens; app only started in simulator
 watch	16	linux	part	checks/watch/swift.sh	# The watch's Swift, compiled and run on Linux: its nine engine files as they are	unlock: engine over Blood; link, keychain, radios stood in
@@ -788,9 +780,7 @@ mac	87	built	part	reports/ui/screens-b.md	| 86, 87 | Only the vault in front is 
 linux	1	linux	part	checks/linux/vault.py	d.reader(); a = d.app(APP); d.tap("Got it"); d.tap("Add vault"); d.tap(WAY)	sheet is closed; that it shows once only is not asserted
 linux	2	linux	part	checks/linux/vault.py	d.reader(); a = d.app(APP); d.tap("Got it"); d.tap("Add vault"); d.tap(WAY)	one device only
 linux	3	linux	part	checks/linux/vault.py	d.type(NAME); d.tap("Vault name again"); d.type(NAME); d.tap("Create vault")	the warning is not asserted
-linux	4	linux	yes	checks/linux/vault.py	d.tap("Check both"); files(d, W + "/keys/code.png"); d.tap("Choose image")	dialogs by a stand-in portal
 linux	15	linux	part	checks/linux/vault.py	def unlock(d, name=NAME, key="picture.png"): d.tap("Unlock")	picture key only
-linux	17	linux	part	checks/linux/vault.py	d.tap("Check both"); files(d, W + "/keys/code.png"); d.tap("Choose image")	the app's own PNG only, no photo
 linux	22	linux	yes	checks/linux/vault.py	d.tap("Back"); d.tap("Lock"); says(d, "Unlock"); unlock(d)	
 linux	24	linux	part	checks/linux/vault.py	d.login.EmitSignal("org.freedesktop.login1.Manager", "PrepareForSleep", "b", [True])	lock and sleep by stand-in logind; account switch not run
 linux	25	linux	part	checks/linux/vault.py	d.close_window(); r = a.wait(8); ok("closed: the app ends well"	not with the SSH agent on
@@ -802,9 +792,6 @@ linux	58	linux	yes	checks/linux/vault.py	d.tap("Add"); d.tap("Login"); d.tap("Si
 linux	60	linux	yes	checks/linux/vault.py	d.tap("Edit"); d.tap("Username"); d.key("ctrl+a"); d.type("bob"); d.tap("Save")	
 linux	69	linux	yes	checks/linux/vault.py	d.tap("Open site"); d.wait(lambda: os.path.exists(d.T + "/opened"), "the opener")	xdg-open stood in
 linux	83	linux	part	checks/linux/once.py	n = d.there("Unlock to finish adding the code.", t=6)	link arrives; not added to a login
-linux	125	linux	part	checks/linux/vault.py	files(d, W + "/keys/picture.png"); d.tap("Dunes picture 3"); d.tap("Save to Files", t=90)	both forms made; limit of 8 not tried
-linux	126	linux	part	checks/linux/vault.py	files(d, W + "/keys/picture.png"); d.tap("Dunes picture 3"); d.tap("Save to Files", t=90)	gallery picture only
-linux	127	linux	part	checks/linux/vault.py	files(d, W + "/keys/picture.png"); d.tap("Dunes picture 3"); d.tap("Save to Files", t=90)	to a file; drag out not built
 linux	140	linux	yes	checks/linux/vault.py	ok("wrong: another name opens the decoy, without the login"	
 linux	170	linux	part	checks/linux/reminder.py	ok("more than twelve hours: one notice, after ten alone"	own note, stand-in notices, no systemd timer
 linux	1	mac	yes	reports/linux/rows.tsv	How Vulti works sheet on the first start	real app under X11/Wayland; services partly stood in
@@ -1583,9 +1570,6 @@ windows	218	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (scre
 windows	219	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
 windows	220	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
 windows	221	built	part	reports/windows/plan.md	The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | 22.0 MB; 19.5 on 28 December. N	shared screens link for windows-x64; row not seen on Windows
-ios	4	linux	yes	ios/ui_shell/scripts/first.txt	press This device, a picture key and a QR code. Use the code or the key each time you open the vault	phone_walk: both checked; pictures chosen, no camera
-ios	15	linux	part	ios/ui_shell/scripts/again.txt	# Reopen the disposable vault with each saved export independently.	phone_walk: picture key only
-ios	59	linux	part	ios/ui_shell/scripts/again.txt	# Reopen the disposable vault with each saved export independently.	phone_walk: login opened; fields not asserted
 chrome	183	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	
 chrome	183	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	real Chromium, Blood app, made-up sites
 chrome	186	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 175)]	
@@ -1615,9 +1599,6 @@ windows	92	mac	part	reports/windows/plan.md	`checks/windows/pictures.sh`, **17 o
 windows	101	mac	part	reports/windows/plan.md	`checks/windows/pictures.sh`, **17 of 17 on a real Windows, x64 and arm64**. A key hidden in a picture is found again in the JPEG	a PDF page on a real Windows; preview screen and export not driven
 windows	183	mac	part	reports/windows/plan.md	**A login filled by the app itself**, Chrome and Edge | 8 of 8: the fields are filled, another site gets none, without the app not	filled in Chrome and Edge on a real Windows; popup and shortcut not shown
 windows	211	mac	part	reports/windows/plan.md	`checks/windows/web.sh` is to ask a server on the same machine, **16 of 16 on a real Windows** |	web calls on a real Windows, local server; breach screen not driven
-linux	LIN-6	built	part	linux/ui_shell/on_linux/browsers_linux_tests.blood	test "the extension's host is told to the browsers that are here, and to no other" { provide { std.sys.Host, std.os.Libc } {	made-up home; a Flatpak Edge in the test; no Flatpak browser run
-linux	LIN-6	linux	part	linux/ui_shell/on_linux/browsers_linux_tests.blood	test "the extension's host is told to the browsers that are here, and to no other" { provide { std.sys.Host, std.os.Libc } {	made-up home; a Flatpak Edge in the test; no Flatpak browser run
-ios	22	linux	part	ios/ui_shell/scripts/again.txt	# Reopen the disposable vault with each saved export independently.	phone_walk presses Lock and waits for Unlock
 ios	16	built	part	reports/watch/phone.md	The engine is `blood/watch_phone/`, for `blood/ui_app` (package `app`, beside `core/`). It is not in the app yet, and has not run	engine only; not in the app yet, never on an iPhone
 ios	174	built	part	reports/watch/phone.md	The engine is `blood/watch_phone/`, for `blood/ui_app` (package `app`, beside `core/`). It is not in the app yet, and has not run	engine only; not in the app yet, never on an iPhone
 ios	16	linux	part	reports/watch/phone.md	| With the watch on Blood | 12 rounds, 1,098 checks, 0 wrong |	unlock: engine with released watch Swift; link and radios are memory
@@ -1630,3 +1611,21 @@ watch	219	built	part	reports/production/watch-apple.md	49 texts kept in each lan
 watch	219	linux	part	reports/production/watch-apple.md	49 texts kept in each language, 32,683 bytes |	word lists cut for the watch; Apple tools stood in; not seen on a watch
 wear	80	linux	part	reports/production/watch-wear.md	both open the vault and the decoy and give the code's piece; 6 is let go and opens nothing, 7 still does; after a key change 7 is	two watch apps over pipes; no Bluetooth, no watch
 wear	174	faster	part	reports/production/watch-wear.md	`cosignUnlock` 0.35 of the Rust's instructions, `enrollCosigner` 0.38.	core instructions under qemu, not time
+mac	15	linux	part	blood/ui_app/walk.sh	wait $z; run coded "$here/scripts/open-with-code.txt" & e=$!	code image and passphrase; picture key and camera not in this script
+mac	131	linux	part	blood/ui_app/tests/d_export_tests.blood	test "new keys on one device: nothing changes until it is checked; then the old one opens nothing	picture key only; no new code on one device; commit queued, picture check in slow test
+mac	133	linux	yes	blood/ui_app/tests/d_export_tests.blood	test "a picture as the new key of two devices, and as the new key of one: hidden, checked, and the vault opens with it"	picture key given as an image; camera not used
+mac	173	linux	yes	blood/ui_app/tests/d_export_tests.blood	test "three devices: a co-signer goes with the new keys; one that never says it saved is named	pressed Remove; new key by all devices
+linux	131	linux	part	blood/ui_app/tests/d_export_tests.blood	test "new keys on one device: nothing changes until it is checked; then the old one opens nothing	shared screens' test; Linux host and services stood in
+linux	133	linux	part	blood/ui_app/tests/d_export_tests.blood	test "a picture as the new key of two devices, and as the new key of one: hidden, checked, and the vault opens with it"	shared screens' test; Linux host and services stood in
+ios	3	linux	part	ios/ui_shell/scripts/first.txt	# From a fresh install to a saved login. A TEST vault: its name is this.	phone_walk script: name typed twice; warning not asserted
+ios	4	linux	part	ios/ui_shell/scripts/first.txt	press This device and a picture key. Use the picture each time you open the vault	picture key only, no code (decision 83); one copy read back
+ios	15	linux	part	ios/ui_shell/scripts/again.txt	# The disposable vault again, opened with the picture that was saved: its only key.	phone_walk: picture key only
+ios	58	linux	yes	ios/ui_shell/scripts/first.txt	# From a fresh install to a saved login. A TEST vault: its name is this.	phone_walk: login saved
+ios	59	linux	part	ios/ui_shell/scripts/again.txt	# The disposable vault again, opened with the picture that was saved: its only key.	phone_walk: login opened; fields not asserted
+linux	4	linux	part	checks/linux/vault.py	files(d, w + "/kept/picture.png"); d.tap("Choose image"); ok("key: the second copy opens the vault	picture key only; dialogs by a stand-in portal
+linux	17	linux	part	checks/linux/vault.py	files(d, w + "/kept/picture.png"); d.tap("Choose image"); ok("key: the second copy opens the vault	the app's own PNG only, no photo
+linux	125	linux	part	blood/ui_app/tests/d_export_tests.blood	test "a vault on two devices: a new code by both; both end open on the new keys and show it	short passphrase refused; 8 exactly not tried; shared screens' test
+linux	126	linux	part	checks/linux/vault.py	d.tap("Dunes picture 3", t=30)	gallery picture only
+linux	127	linux	part	checks/linux/vault.py	files(d, w + "/keys/picture.png"); d.tap("Save to Files", t=90)	to a file; drag out and full screen not tried
+linux	LIN-6	built	part	linux/ui_shell/on_linux/browsers_linux_tests.blood	test "a browser in a Flatpak is given a script that leaves its sandbox"	made-up home; no Flatpak browser run
+linux	LIN-6	linux	part	linux/ui_shell/on_linux/browsers_linux_tests.blood	test "a browser in a Flatpak is given a script that leaves its sandbox"	made-up home, Brave layout only; no Flatpak browser run
