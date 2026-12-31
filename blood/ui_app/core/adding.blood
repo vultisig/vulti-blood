@@ -89,6 +89,8 @@ pub struct Adding {
     parts: Vec<Vec<u8>> = []
     // Negotiated only on the authenticated link to a new device.
     blocks: bool = false
+    /// The new device reads each part whole and packed: they go one behind the other, as many as the line takes, and nothing is waited for in between.
+    packed: bool = false
     /// The host restores a backup, and has written nothing yet.
     strict: bool = false
     /// Continue a three-device restore over the first authenticated connection.
@@ -318,7 +320,8 @@ fn Adding.identify(mut a: Adding) needs { app.link.Link } fails { app.call.Fault
 /// The new device has named itself: its id, the roster to all, and the dealings begin.
 fn Adding.confirmed(mut a: Adding, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     want(m, "confirmed")?
-    a.blocks = m.yes("log_blocks_v1")
+    a.packed = m.yes("log_packed_v1") && a.sides[a.sides.len() - 1].ch.packs
+    a.blocks = !a.packed && m.yes("log_blocks_v1")
     if a.recovering { a.continue_three = a.continue_three && m.yes("restore_three_v1") }
     let last = a.sides.len() - 1
     let pin = a.sides[last].pin.clone()
@@ -435,6 +438,11 @@ fn Adding.hand_over(mut a: Adding) needs { app.device.Disk, app.device.Keys, app
     let none = app.call.bytes(1024, |mut out| mac.log.vb_mac_vault_log_summary(empty, mut out))?
     let parts = app.parts_for(a.stored.log, none)?
     let last = a.sides.len() - 1
+    if a.packed && !parts.is_empty() {
+        a.parts = move parts
+        a.step = .NewSaves
+        return
+    }
     if a.blocks && !parts.is_empty() {
         a.parts = move parts
         a.step = .NewSaves
@@ -487,6 +495,24 @@ fn Adding.send_blocks(mut a: Adding) needs { app.link.Link } fails { app.call.Fa
     }
 }
 
+/// The next part, if there is room for it; behind the last one the vault. False: nothing went.
+fn Adding.send_packed(mut a: Adding) -> bool needs { app.link.Link } fails { app.call.Fault } {
+    let last = a.sides.len() - 1
+    if a.part_at == a.parts.len() || !a.sides[last].ch.room() { return false }
+    let l = app.link.message("log")
+    l.num("of", a.parts.len())
+    l.log("delta", std.mem.replace(mut a.parts[a.part_at], []))
+    a.sides[last].ch.send(move l)?
+    a.part_at += 1
+    if a.part_at == a.parts.len() {
+        a.parts = []
+        a.part_at = 0
+        a.packed = false
+        a.send_vault()?
+    }
+    true
+}
+
 fn Adding.send_vault(mut a: Adding) needs { app.link.Link } fails { app.call.Fault } {
     let last = a.sides.len() - 1
     let v = app.link.message("vault")
@@ -525,6 +551,8 @@ fn Adding.new_saved(mut a: Adding, m: app.link.In, now: u64) needs { app.device.
         return
     }
     want(m, "saved")?
+    // Not before all of it has gone.
+    if a.packed && !a.parts.is_empty() { fail say("Incomplete vault transfer") }
     a.keep_part(m)
     a.reload()?
     // The share from before stays until the other device says it saved: if it never does, this one opens the vault with it still.
@@ -781,6 +809,7 @@ fn Adding.finished(mut a: Adding, m: app.link.In) needs { app.link.Link, key_sha
 fn Adding.confirm_name(mut a: Adding) needs { app.link.Link } fails { app.call.Fault } {
     let c = app.link.message("confirmed")
     c.yes("log_blocks_v1")
+    c.yes("log_packed_v1")
     c.yes("restore_three_v1")
     if !a.called.is_empty() { c.text("name", a.called) }
     app.addresses.say_own(mut c)
@@ -869,7 +898,10 @@ fn Adding.new_records(mut a: Adding, m: app.link.In, now: u64) needs { app.devic
         if a.received is .Some(n) {
             if of != n.1 || n.0 >= of { fail say("Incomplete vault transfer") }
         } else if of != 0 && !a.parts.is_empty() { fail say("Incomplete vault transfer") }
-        a.parts.push(m.bytes("delta")?)
+        let part = m.log("delta")?
+        if part.len() > MAX_TRANSFER - a.total_bytes { fail say("Invalid record size") }
+        a.total_bytes += part.len()
+        a.parts.push(part)
         if of > 0 { a.received = .Some((a.parts.len(), of)) }
         return
     }
@@ -996,6 +1028,7 @@ pub fn Adding.go_on(mut a: Adding) needs { app.device.Disk, app.device.Keys, app
 pub fn Adding.take(mut a: Adding, now: u64) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if a.step == .Done || a.step == .Off || a.step == .ThirdFiles || a.step == .NameAsks || a.step == .NameAsked { return false }
     if a.step == .OtherSaves { return a.wait_for_other(now)? }
+    if a.step == .NewSaves && a.packed && a.send_packed()? { return true }
     for i in 0..a.sides.len() {
         if a.step == .ScanBackup && i + 1 == a.sides.len() { continue }
         let guest = a.role != .Host && !a.keyed
