@@ -37,6 +37,8 @@ pub service Link {
     fn done(sid: str, again: Option<u64>);
     /// What became of the last try to reach that device: "trying", "no answer" or "".
     fn tried(id: u8) -> str;
+    /// It is dialled again within seconds, for this device was opened a moment ago: what became of the last try is no word yet.
+    fn soon(_id: u8) -> bool { false }
     /// The address of the relay map, when it has to be read now, once each time: the library cannot, for its server speaks no
     /// TLS 1.3. What came goes to `map_read` within 8 s, "" if nothing did.
     fn map_wanted() -> Option<str>;
@@ -95,6 +97,7 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
     fn met() -> Option<(str, bool, u8)> { way.met() }
     fn done(sid: str, again: Option<u64>) { way.done(sid, again) }
     fn tried(id: u8) -> str { way.tried(id) }
+    fn soon(id: u8) -> bool { way.soon(id) }
     fn map_wanted() -> Option<str> { way.map_wanted() }
     fn map_read(text: str) { way.map_read(text) }
     fn trial() -> Option<([u64; 4], [u64; 4])> {
@@ -132,6 +135,7 @@ pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_
     fn known(addresses: [str]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.known(addresses) } } }
     fn met() -> Option<(str, bool, u8)> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.met() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.met() } } }
     fn done(sid: str, again: Option<u64>) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.done(sid, again) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.done(sid, again) } } }
+    fn soon(id: u8) -> bool { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.soon(id) } } else { false } }
     fn tried(id: u8) -> str { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.tried(id) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.tried(id) } } }
     fn map_wanted() -> Option<str> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.map_wanted() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.map_wanted() } } }
     fn map_read(text: str) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.map_read(text) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.map_read(text) } } }
@@ -191,6 +195,7 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
         })
     }
     fn done(sid: str, again: Option<u64>) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("done.$sid.$called", std.bytes.of_str(if again is .Some(n) { "$n" } else { "never" }))) }
+    fn soon(id: u8) -> bool { std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { f.get("soon.$called.$id").is_some() }) }
     fn tried(id: u8) -> str { std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { std.text.from_utf8_slice(f.get("tried.$called.$id") ?? []) ?? "" }) }
     // A test puts "map.<name>" there, the address, taken once; and reads "map.read.<name>".
     fn map_wanted() -> Option<str> { std.sync.Shared.with_mutex<app.device.Files, Option<str>>(files, |mut f: app.device.Files| -> Option<str> { let .Some(b) = f.take("map.$called") else { return .None }; .Some(std.text.from_utf8_lossy(b)) }) }
