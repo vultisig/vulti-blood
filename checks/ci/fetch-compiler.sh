@@ -3,14 +3,15 @@
 # .github/workflows/compiler.yml built on a machine of GitHub's. Then: . $VT/env.sh
 # Wants `gh` with a login that reads this repository. Exit 3: nothing to fetch (no artifact of these pins, or no gh): checks/ci/tools.sh builds it.
 # What comes is refused unless the compiler's SHA-256 is BLOOD_COMPILER_SHA256 of release/pins: the artifact is a way to the pinned bytes, never
-# another pin. The std store is taken on that compiler's word and on the artifact's name, which has the toolkit's commit in it.
+# another pin. The std store has no pin of its own: it is taken from a run on this repository's own
+# main alone, never from a branch's or a fork's, which could give another one under the same name.
 set -eu; here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); V=${VT:-/opt/vt-gate}; mkdir -p "$V"; cd "$V"
 pin() { v=$(sed -n "s/^$1=//p" "$root/release/pins" | head -1); [ -n "$v" ] || { echo "fetch-compiler: release/pins has no $1" >&2; exit 1; }; printf %s "$v"; }
 BIN=$(pin BLOOD_COMPILER_SHA256); UI=$(pin BLOOD_UI); REPO=$(pin BLOOD_REPO); name=blood-$(echo "$BIN" | cut -c1-16)-$(echo "$UI" | cut -c1-12)
 is() { [ -f "$1" ] && [ "$(sha256sum < "$1" | cut -c1-64)" = "$2" ]; }
 if ! is compiler/blood "$BIN" || [ "$(cat std-of 2> /dev/null)" != "$BIN $UI" ]; then
     command -v gh > /dev/null || { echo "fetch-compiler: no gh here" >&2; exit 3; }
-    id=$(gh api "repos/vultisig/vulti-blood/actions/artifacts?name=$name&per_page=20" --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .id // empty' 2> /dev/null) || id=
+    id=$(gh api "repos/vultisig/vulti-blood/actions/artifacts?name=$name&per_page=20" --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)] | sort_by(.created_at) | last | .id // empty' 2> /dev/null) || id=
     [ -n "$id" ] || { echo "fetch-compiler: no artifact $name (the compiler workflow has not run for these pins, or it has gone after 90 days)" >&2; exit 3; }
     rm -rf fetched; mkdir fetched
     gh api "repos/vultisig/vulti-blood/actions/artifacts/$id/zip" > fetched/a.zip && (cd fetched && unzip -q a.zip && tar -xf blood.tar) || { echo "fetch-compiler: artifact $id did not come whole" >&2; rm -rf fetched; exit 3; }
