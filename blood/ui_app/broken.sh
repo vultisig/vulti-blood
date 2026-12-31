@@ -300,7 +300,7 @@ date: a day there is not is taken~app/screens/d_date.blood~s/ || !day.is_real() 
 activity: a line beside the window is lost~app/saves.blood~s/if !notes.is_empty() { try/if notes.len() > 99 { try/~an unlock with another device is noted
 activity: an event is recorded without the lock~app/core/lockbox.blood~s/^        app.device.Disk.alone(BOX) { ok = add(/        { ok = add(/~two that record
 activity: the decoy's share is told without the lock~app/core/lockbox.blood~s/^    app.device.Disk.alone(BOX) { ok = tell(/    { ok = tell(/~two that record
-codes out: they are taken without the lock~app/core/fill.blood~s/^    app.device.Disk.alone(CODES_OUT) { all = /    { all = /~two that write the codes
+codes out: they are taken without the lock~app/core/fill.blood~s/^    app.device.Disk.alone(CODES_OUT) { if app/    { if app/~two that write the codes
 listed: the system's list is never made~app/jobs.blood~s/s.ask(.App, move list, .System { wanted: .Nothing }) }/app.host.spent(move list) }/~the system's list is made
 listed: a deleted vault stays listed~app/work.blood~s/; s.ask(.App, .ListClear, .System { wanted: .Nothing }) }/ }/~the system's list is made
 listed: a site's logins are one already~app/core/fill.blood~s/for l in move code_logins(entries) {/for l in move listed_codes(entries, []) {/~the system's list is made
@@ -494,6 +494,39 @@ unread slot: free for another name~app/core/devices.blood~s/app\.stored\.slot_fi
 unread slot: the decoy's is as none~app/core/stored.blood~s/slot_file(real\.decoy_slot)?/app.device.Disk.read(file_of(real.decoy_slot)?)/~slots that cannot be read are no
 taken slot: a vault that is made goes over another~app/core/stored.blood~s/^    if !same \&\& !s\.decoy { fail .*$//~a vault that is made is never
 taken slot: a decoy does not go over another one's~app/core/stored.blood~s/if !same \&\& !s\.decoy {/if !same {/~a vault that is made is never
+unread file: the main vault counts as another~app/core/stored.blood~s/let new = sure_read(MAIN)? != /let new = app.device.Disk.read(MAIN) != /~the main vault's file: an unlock
+unread file: the main vault is said to be gone~app/core/stored.blood~s/{ app\.device\.Disk\.checked_read(MAIN) is \.Some(\.None) }/{ !has_main() }/~the main vault's file: an unlock
+unread file: the roster is written over~app/core/beside.blood~s/^    if !known { return }$//; s/if known { put(m) }/put(m)/~the roster, the log's copy
+unread file: what came goes though the roster was not written~app/core/beside.blood~s/^    if !known { return }$//~the roster, the log's copy
+unread file: an empty log over the copy~app/core/beside.blood~s/if !(app\.device\.Disk\.checked_read(LOG) is \.Some(\.None)) {/if app.device.Disk.read(LOG).is_some() {/~the roster, the log's copy
+unread file: what came for the lock is written over~app/core/beside.blood~s/if app\.stored\.sure_read(INBOX_LOG)? is/if app.device.Disk.read(INBOX_LOG) is/~the roster, the log's copy
+unread file: what came for the lock goes at its second read~app/core/beside.blood~/^pub fn merge_inbox_log/,/^}/s/log_of(b)/log_in(INBOX_LOG)/~the roster, the log's copy
+unread file: a new box over the lock's activity~app/core/lockbox.blood~s/if app\.stored\.sure_read(BOX)? is/if app.device.Disk.read(BOX) is/~the activity of the lock
+unread file: a new box at the start~app/core/lockbox.blood~s/app\.device\.Disk\.checked_read(BOX) is \.Some(\.None)/app.device.Disk.read(BOX).is_none()/g~the activity of the lock
+unread file: the other devices' boxes are written over~app/core/boxes.blood~s/{ if app\.device\.Disk\.checked_read(FILE)? is/{ if app.device.Disk.read(FILE) is/~the activity of the lock
+unread file: the number of the last package is forgotten~app/core/brought.blood~s/if app\.stored\.sure_read(app\.beside\.PACKAGE_OF)? is/if app.device.Disk.read(app.beside.PACKAGE_OF) is/~a package that waits
+unread file: a package goes when the vault's file is not read~app/core/brought.blood~s/^    if k\.is_empty() \&\& !app\.stored\.no_main() { return false }$//~a package that waits
+unread file: what is held for others is written over~app/core/relay.blood~s/= app\.stored\.sure_read(FILE)? else/= app.device.Disk.read(FILE) else/~what is held for the other
+unread file: what others used is written over~app/core/relay.blood~s/told_in(app\.stored\.sure_read(TOLD)?)/told()/~what is held for the other
+unread file: what others used goes with the roster unread~app/core/relay.blood~s/if app\.beside\.kept_surely()? is/if app.beside.kept() is/~what is held for the other
+unread file: this device's uses are written over~app/core/relay.blood~s/^    if app\.device\.Disk\.checked_read(OWN_USES)\.is_none() { return }$//~what is held for the other
+unread file: a save joins though its note is not read~app/core/inbox.blood~s/checked_read("$FOLDER\/$at\.meta")? else/read("$FOLDER\/$at.meta") else/~a save whose note cannot be read
+unread file: a save is passed on without its note~app/core/inbox.blood~s/let \.Some(said) = app\.device\.Disk\.checked_read("${i\.at}\.meta") else { continue }/let said = app.device.Disk.read("${i.at}.meta")/~a save whose note cannot be read
+unread file: the list of what is in the vault is written over~app/core/inbox.blood~s/^    if app\.device\.Disk\.checked_read(DONE)\.is_none() { return }$//~the list of the saves
+unread file: a save that is in the vault comes back~app/core/inbox.blood~s/^    if app\.device\.Disk\.checked_read(DONE)\.is_none() { return \.Failed }$//~the list of the saves
+unread file: the devices' keys are written over~app/core/inbox.blood~s/ || app\.device\.Disk\.checked_read(PEERS)\.is_none() { return }/ { return }/~the list of the saves
+unread file: what comes for a member counts as taken~app/core/member.blood~s/(ship_surely()?, app/(ship(), app/~a membership that cannot be read
+unread file: what waits for a member is written over~app/core/member.blood~s/app\.stored\.sure_read(PENDING)?)/app.device.Disk.read(PENDING))/~a membership that cannot be read
+unread file: what waits for a member goes~app/core/member.blood~s/^    if app\.device\.Disk\.checked_read(SHIP)\.is_none() || .*$//~a membership that cannot be read
+unread file: a member counts as none~app/core/member.blood~s/{ if app\.stored\.sure_read(SHIP)? is/{ if app.device.Disk.read(SHIP) is/~a membership that cannot be read
+unread file: an empty store for Get~app/core/fill.blood~s/app\.stored\.sure_read(app\.quick\.STORE)?/app.device.Disk.read(app.quick.STORE)/~Get's store, the codes
+unread file: a login into an empty store~app/core/locked.blood~s/if app\.stored\.sure_read(file)? is/if app.device.Disk.read(file) is/~Get's store, the codes
+unread file: the codes left are written over~app/core/fill.blood~s/^    if app\.device\.Disk\.checked_read(CODES_OUT)\.is_none() { return false }$//~Get's store, the codes
+unread file: the codes left go unread~app/core/fill.blood~s/{ if app\.device\.Disk\.checked_read(CODES_OUT)\.is_some() { all = pieces_left(now); app\.device\.Disk\.remove(CODES_OUT) } }/{ all = pieces_left(now); app.device.Disk.remove(CODES_OUT) }/~Get's store, the codes
+unread file: another home's SSH keys are written over~app/core/ssh.blood~s/^    if app\.device\.Disk\.checked_read(LIST)\.is_none() || .*$//~Get's store, the codes
+unread file: the SSH keys' names are said to be gone~app/core/ssh.blood~s/app\.device\.Disk\.checked_read(ROOT) is \.Some(\.None)/app.device.Disk.read(ROOT).is_none()/~Get's store, the codes
+unread file: the devices asked about are written over~app/core/devices.blood~s/if app\.stored\.sure_read(KEPT)? is/if app.device.Disk.read(KEPT) is/~Get's store, the codes
+unread file: no vault here~app/core/device_keys.blood~s/^    let \.Some(roster) = .*$/    let roster = app.device.Disk.read(app.beside.ROSTER)/~whether a vault is here
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

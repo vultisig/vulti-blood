@@ -35,7 +35,8 @@ fn App.said(s: App, e: app.call.Fault) -> str {
 /// At launch.
 pub fn App.load(mut s: App) needs { app.device.Disk } {
     s.vaults = app.device.Disk.vaults(.Status) ?? app.device.VaultInfo {}
-    s.unread = app.device.Disk.read(app.places.UNREAD).is_some()
+    // The main vault's file that cannot be read: there may be one, and no other is made over it.
+    s.unread = app.device.Disk.read(app.places.UNREAD).is_some() || app.device.Disk.checked_read(app.stored.MAIN).is_none()
     if s.unread { s.error = s.t(app.places.UNREAD_SAID) }
     s.has_main = app.stored.has_main()
     s.main_one = app.stored.main_one_device()

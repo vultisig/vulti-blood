@@ -217,11 +217,14 @@ fn same_again(file: str) needs { app.device.Disk } { app.device.Disk.alone(file)
 
 // ---------------------------------------------------------------- reading
 
-/// The file of a slot, or none where there is none. One that cannot be read is refused, never taken for an empty one.
-fn slot_file(slot: u64) -> Option<Vec<u8>> needs { app.device.Disk } fails { app.call.Fault } {
-    let .Some(found) = app.device.Disk.checked_read(file_of(slot)?) else { fail unread() }
+/// A file of ours, or none where there is none. One that cannot be read is refused, never taken for one that is not there: whoever writes, clears or
+/// begins anew where there is none asks this, not `read`.
+pub fn sure_read(name: str) -> Option<Vec<u8>> needs { app.device.Disk } fails { app.call.Fault } {
+    let .Some(found) = app.device.Disk.checked_read(name) else { fail unread() }
     found
 }
+/// The same for a slot.
+fn slot_file(slot: u64) -> Option<Vec<u8>> needs { app.device.Disk } fails { app.call.Fault } { sure_read(file_of(slot)?)? }
 pub fn unread() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: app.places.UNREAD_SAID } }
 
 /// What a slot holds, opened. SECRET.
@@ -536,6 +539,8 @@ pub const NO_VAULT: str = "no-vault"
 /// `hasNoVault`: this device is known to hold no vault. Not a secret: a locked home that offers Get says as much.
 pub fn has_no_vault() -> bool needs { app.device.Disk } { app.device.Disk.read(NO_VAULT).is_some() || app.device.Disk.names("slots").is_empty() }
 
+/// There is no main vault, for sure: before one is taken in.
+pub fn no_main() -> bool needs { app.device.Disk } { app.device.Disk.checked_read(MAIN) is .Some(.None) }
 pub fn has_main() -> bool needs { app.device.Disk } { app.device.Disk.read(MAIN).is_some() }
 pub fn main_one_device() -> bool needs { app.device.Disk } {
     // Read whether it counts or not: a session of the vault reads it too, and when it was last read is on the disk.
@@ -559,8 +564,8 @@ pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fau
     if app.device.Disk.read(app.places.UNOPENED).is_some() { app.device.Disk.remove(app.places.UNOPENED) }
     if s.decoy { return }
     let blob = blob_of_vault(s.vault)?
-    // Another vault than before: what lay beside that one was its own (`setMain`).
-    let new = app.device.Disk.read(MAIN) != .Some(blob.clone())
+    // Another vault than before: what lay beside that one was its own (`setMain`). Where it cannot be read nobody knows which it is: refused, and nothing is cleared.
+    let new = sure_read(MAIN)? != .Some(blob.clone())
     if new {
         for n in app.device.Disk.names(app.inbox.FOLDER) { if n.ends_with(".note") || n.ends_with(".notes") { app.device.Disk.remove("${app.inbox.FOLDER}/$n") } }
         app.beside.clear()
@@ -655,7 +660,7 @@ fn all_held() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } 
     for f in ["quick-decoy.bin", app.fill.CODES_OUT, app.inbox.DONE] { app.device.Disk.remove(f) }
     for n in app.device.Disk.names(app.inbox.FOLDER) { app.device.Disk.remove("${app.inbox.FOLDER}/$n") }
     for n in app.device.Disk.names("blobs") { app.device.Disk.remove("blobs/$n") }
-    let still = app.device.Disk.read(MAIN).is_some()
+    let still = !no_main()
     let now = app.device.Disk.names("slots")
     for n in before { if now.contains(n) { still = true } }
     if still { fail unwritten() }

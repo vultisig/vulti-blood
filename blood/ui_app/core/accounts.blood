@@ -279,13 +279,13 @@ fn write_seen(mark: str, seq: u64, now: u64) needs { app.device.Disk } {
 
 /// Use, after the person's yes: the package is opened and taken, and the account that owns its file is the only one that counts from now on.
 pub fn use_offer(o: Offer, now: u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
-    if app.member.ship().is_some() { fail no(app.share.REMOVED) }
+    if app.member.ship_surely()?.is_some() { fail no(app.share.REMOVED) }
     let sealed = package(o.mark, o.owner) ?? { fail no(app.share.REMOVED) }
     let own = app.device.Keys.public()
     let p = app.member.open(sealed, own)?
     defer p.end()
     if app.auto.mark_of(p.vault) != o.mark { fail no("Mismatch: share package") }
-    if app.device.Disk.read(app.stored.MAIN) == .Some(p.vault.clone()) { fail no(app.share.OWN) }
+    if app.stored.sure_read(app.stored.MAIN)? == .Some(p.vault.clone()) { fail no(app.share.OWN) }
     let _ = app.member.accept_from(p, sealed, .None, own, .Some(o.owner.to_u64()))?
     write_seen(o.mark, p.seq, now)
 }

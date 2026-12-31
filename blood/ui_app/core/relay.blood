@@ -138,10 +138,12 @@ fn is_base64(s: str) -> bool { !s.is_empty() && (try { let _ = std.enc.base64_de
 /// What is held for the others. Never this device's own.
 pub struct Held { asks: Vec<Ask> = [], lists: Vec<List> = [], uses: Vec<Use> = [] }
 
-pub fn held(own: [u8]) -> Held needs { app.device.Disk } {
+pub fn held(own: [u8]) -> Held needs { app.device.Disk } { try { held_surely(own)? } catch { app.call.Fault { .. } => Held {} } }
+/// For whoever writes it again. The fault: it cannot be read, and stays as it is.
+fn held_surely(own: [u8]) -> Held needs { app.device.Disk } fails { app.call.Fault } {
     let h = Held {}
     if !app.stored.has_main() { return h }
-    let .Some(b) = app.device.Disk.read(FILE) else { return h }
+    let .Some(b) = app.stored.sure_read(FILE)? else { return h }
     let m = try { app.link.read(b)? } catch { app.call.Fault { .. } => return h }
     if app.beside.number(m, "v") != 1 { return h }
     let me = app.inbox.key_id(own)
@@ -194,7 +196,7 @@ pub fn remember(new: [Ask], direct: bool, own: [u8]) needs { app.device.Disk } {
     app.device.Disk.alone(FILE) { remember_(new, direct, own) }
 }
 fn remember_(new: [Ask], direct: bool, own: [u8]) needs { app.device.Disk } {
-    let h = held(own)
+    let h = try { held_surely(own)? } catch { app.call.Fault { .. } => return }
     for a in new {
         if std.bytes.eq(a.key, own) { continue }
         let worse = false
@@ -222,7 +224,7 @@ pub fn take_lists(new: [List], own: [u8], now: u64) -> bool needs { app.device.D
 }
 fn take_lists_(new: [List], own: [u8], now: u64) -> bool needs { app.device.Disk } {
     let me = app.inbox.key_id(own)
-    let h = held(own)
+    let h = try { held_surely(own)? } catch { app.call.Fault { .. } => return false }
     let took = false
     for l in new {
         if l.at > now + AHEAD { continue }
@@ -331,10 +333,9 @@ pub fn take_uses(new: [Use], own: [u8], now: u64) -> bool needs { app.device.Dis
 }
 fn take_uses_(new: [Use], own: [u8], now: u64) -> bool needs { app.device.Disk } {
     let me = app.inbox.key_id(own)
-    let seen = if app.beside.kept() is .Some(k) { app.beside.number(k, "seen") } else { 0 }
-    let h = held(own)
+    // One of the three cannot be read: none is written, and the uses come again.
+    let .Ok((seen, h, mine)) = try { (if app.beside.kept_surely()? is .Some(k) { app.beside.number(k, "seen") } else { 0u64 }, held_surely(own)?, told_in(app.stored.sure_read(TOLD)?)) } else { return false }
     h.uses.retain { u => u.at + REACH > now && u.to != me }
-    let mine = told()
     let had = mine.len()
     mine.retain { u => seen > 0 && u.0 > seen }
     let took = false
@@ -364,9 +365,10 @@ fn take_uses_(new: [Use], own: [u8], now: u64) -> bool needs { app.device.Disk }
     h.keep()
     took
 }
-fn told() -> Vec<(u64, str)> needs { app.device.Disk } {
+fn told() -> Vec<(u64, str)> needs { app.device.Disk } { told_in(app.device.Disk.read(TOLD)) }
+fn told_in(file: Option<Vec<u8>>) -> Vec<(u64, str)> {
     let out: Vec<(u64, str)> = []
-    let .Some(b) = app.device.Disk.read(TOLD) else { return out }
+    let .Some(b) = file else { return out }
     let m = try { app.link.read(b)? } catch { app.call.Fault { .. } => return out }
     if app.beside.number(m, "v") != 1 { return out }
     for r in first(m.raws("uses"), LISTED) {
@@ -402,6 +404,7 @@ pub fn own_uses() -> Vec<Vec<u8>> needs { app.device.Disk } {
 /// Held while it is read and written: the app and its AutoFill extension both do that.
 fn add_own(sealed: Vec<u8>) needs { app.device.Disk } { app.device.Disk.alone(OWN_USES) { put_own(sealed) } }
 fn put_own(sealed: Vec<u8>) needs { app.device.Disk } {
+    if app.device.Disk.checked_read(OWN_USES).is_none() { return }
     let all = own_uses()
     all.push(sealed.clone())
     if all.len() > OWN_MOST { all = all[all.len() - OWN_MOST..].to_vec() }

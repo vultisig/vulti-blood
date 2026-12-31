@@ -737,7 +737,7 @@ fn Adding.named(mut a: Adding, m: app.link.In) needs { app.device.Disk, app.devi
     want(m, "restore_vault")?
     let name = app.keys.normal(m.maybe("vault") ?? "") ?? { fail bad("vault name") }
     defer std.text.zeroize(mut name)
-    if app.stored.has_main() { fail say(ALREADY) }
+    if !app.stored.no_main() { fail say(ALREADY) }
     let f = app.stored.find(name)?
     if move f.vault is .Some(v) { let had = v; had.end(); fail say(ALREADY) }
     a.stored.name = name.clone()

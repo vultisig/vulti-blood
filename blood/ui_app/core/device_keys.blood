@@ -187,5 +187,7 @@ fn end_one(all: std.sync.Shared<std.sync.Mutex<All>>, n: u64) needs { Check } { 
 pub fn vault_here() -> bool needs { app.device.Disk } {
     if app.device.Disk.read(app.places.UNREAD).is_some() { return true }
     if !app.stored.has_no_vault() { return true }
-    app.beside.kept().is_some() || app.device.Disk.read("main/member/membership.json").is_some()
+    // One of the two that cannot be read may be there.
+    let .Some(roster) = app.device.Disk.checked_read(app.beside.ROSTER) else { return true }
+    roster.is_some() && app.beside.kept().is_some() || !(app.device.Disk.checked_read("main/member/membership.json") is .Some(.None))
 }

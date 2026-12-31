@@ -369,7 +369,7 @@ fn App.run_after(mut s: App, move then: app.sharing.Then) needs { app.device.Dis
     match move then {
         .AddDevice { name, decoy } => { let n = move name; defer std.text.zeroize(mut n); s.add_go_on(n, move decoy)? }
         .PairBackup => {
-            if !s.incoming.pairing || s.open.there() || app.stored.has_main() { fail app.call.Fault { tag: app.call.OTHER, why: app.adding.ALREADY } }
+            if !s.incoming.pairing || s.open.there() || !app.stored.no_main() { fail app.call.Fault { tag: app.call.OTHER, why: app.adding.ALREADY } }
             let key = app.backup.pairing_key(s.incoming.file) ?? { fail app.call.Fault { tag: app.call.OTHER, why: app.backup.NOT_BACKUP } }
             s.sharing.adding = app.adding.invite(key, app.link.Link.name())?
             s.add_screen()
