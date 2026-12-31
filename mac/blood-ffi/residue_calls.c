@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "residue_read.h"
 #include "dispatch.h"
 
 enum { MASK = 0x5C, KINDS = 6, ROOM = 1 << 16 };
@@ -58,8 +59,9 @@ static Found look(int k) {
         unsigned long a, b; char perm[8];
         if (sscanf(line, "%lx-%lx %7s", &a, &b, perm) != 3 || perm[0] != 'r' || perm[1] != 'w' || strstr(line, "[v")) continue;
         int is = (unsigned long)&here >= a && (unsigned long)&here < b;
-        const uint8_t *p = (void *)a, *e = (const uint8_t *)b - 16;
-        while (p <= e && (p = memchr(p, first, e - p + 1))) { int i = 1; while (i < 16 && (p[i] ^ MASK) == w[i]) i++; if (i == 16) { if (is) r.on++; else r.off++; } p++; }
+        for (Mem m = mem(a, b); mem_next(&m);) for (const uint8_t *q = m.q, *e = q + m.n; q < e && (q = memchr(q, first, (size_t)(e - q))); q++) {
+            const uint8_t *p = m.p + (q - m.q); (void)p; int i = 1; while (i < 16 && (q[i] ^ MASK) == w[i]) i++; if (i == 16) { if (is) r.on++; else r.off++; }
+        }
     }
     fclose(f); return r;
 }
