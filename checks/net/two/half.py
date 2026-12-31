@@ -16,9 +16,9 @@ import json, os, pathlib, signal, subprocess, sys, threading, time
 ui, half, me, mode, start, out = sys.argv[1:7]; rounds = int(sys.argv[7]) if len(sys.argv) > 7 else 3; start = int(start)
 ui = os.path.abspath(ui); half = pathlib.Path(half).absolute(); out = pathlib.Path(out).absolute(); out.mkdir(parents=True, exist_ok=True); GID = int(os.environ.get("GID", 47823)); V = "blood test one"; MARK = "ada@mail.example · 2FA"
 other = {"a": "Mac B", "b": "Mac A"}[me]; now = lambda: int(time.time() * 1000)
-# Seconds from a round's beginning.
-OPEN, SAVES, LOCK, ASKS, RESTARTS, FROZEN, CUT, END = 2, (45, 65, 85, 105), 125, (130, 160), (197, 232), (265, 360), (455, 520), 585; ROUND = 600; FREEZE = 60; AWAY = 30; WAIT = 28; SAW = 18
-assert SAVES[1] - SAVES[0] > SAW and RESTARTS[0] - ASKS[1] > WAIT + 5
+# Seconds from a round's beginning. The first link has 70: two that are opened at the same moment by the relay took a minute here (2026-12-31).
+OPEN, SAVES, LOCK, ASKS, RESTARTS, FROZEN, CUT, END = 2, (80, 97, 114, 131), 148, (152, 182), (216, 248), (279, 371), (463, 524), 584; ROUND = 592; FREEZE = 60; AWAY = 30; WAIT = 24; SAW = 15
+assert SAVES[1] - SAVES[0] > SAW + 1 and RESTARTS[0] - ASKS[1] > WAIT + 5 and ROUND < 600   # the rented machines are held for ten minutes at most
 if os.geteuid(): print("half: NOT RUN: it needs root"); sys.exit(3)
 if now() > start - 3000: print(f"half: NOT RUN: {(now() - start) / 1000:.0f} s too late"); sys.exit(3)
 def rule(*a, must=True):
@@ -59,7 +59,7 @@ class App:
             elif not ok: wrong.append(f"round {self.k}: {line!r}: {l[:160]}")
         if next(todo, None): wrong.append(f"round {self.k}: the script stopped before its end, exit {self.p.returncode}")
 def sleep_to(ms): time.sleep(max(0, (ms - now()) / 1000))
-def shows(at, what): return [(None, f"at\t{at}"), (f"{what}.clear", f"expectnot\t{MARK}"), (f"{what}.shown", f"expect\t{MARK}\t{WAIT}"), (None, "press\tShare"), (None, "sleep\t1.5"), (None, "press\tDone")]
+def shows(at, what): return [(None, f"at\t{at}"), (f"{what}.clear", f"expectnot\t{MARK}"), (f"{what}.shown", f"expect\t{MARK}\t{WAIT}"), (None, "press\tShare"), (None, "sleep\t4"), (None, "press\tDone")]
 def asks(at, what): return ([(None, f"at\t{at}")] if at else []) + [(f"{what}.asks", "state"), (f"{what}.query", "browser\t/x/query.json"), (f"{what}.used", "browser\t/x/used.json")]
 def saves(at, n, who): return [(None, f"at\t{at}"), (None, "nav\tadd"), (None, "sleep\t0.8"), (None, f"type\t#0\t{who}{n}.example"), (None, "type\t#1\tzed"), (f"save{n}.press", f"type\t#2\tTest-{who}{n}!x"), (f"save{n}.saved", "press\tSave")]
 def sees(at, n, who): return [(None, f"at\t{at}"), (f"save{n}.seen", f"waitentry\t{who}{n}.example\tTest-{who}{n}!x\t{SAW}")]
