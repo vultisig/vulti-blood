@@ -43,7 +43,7 @@ COPIES = [
     ("the decoy gives its part after a scan", W, "if s.flow.stored.decoy {", "if s.flow.stored.decoy && !BROKEN {", None),
     ("a scan's part is not waited for on the right channel", W, "if linked { say_link(mut s, to, move o) } else { s.system", "if linked || BROKEN { say_link(mut s, to, move o) } else { s.system", None),
     ("Cancel on the watch does nothing", W, 'way == .Part { watch_failed(mut s, say_no("Denied")) }', 'way == .Part { if !BROKEN { watch_failed(mut s, say_no("Denied")) } }', None),
-    ("Unlock asks for the key and not for the name", W, "{ s.system.cosign.helped }", "{ s.system.cosign.helped && !BROKEN }", None),
+    ("Unlock asks for the key and not for the name", W, "&& s.system.cosign.helped }", "&& s.system.cosign.helped && !BROKEN }", None),
     ("the steps do not follow the watch", W, "if s.system.watch.reachable {", "if s.system.watch.reachable && !BROKEN {", None),
     ("nobody hears a linked device's answer", C, "    if heard_member(mut s, m) { return true }\n", "    if !BROKEN && heard_member(mut s, m) { return true }\n", None),
     ("a scan for it is refused", F, 'else if m.t() == "cosign_request" {', 'else if m.t() == "cosign_request" && !BROKEN {', None),
