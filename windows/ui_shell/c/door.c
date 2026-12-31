@@ -127,7 +127,7 @@ int32_t vd_open(const uint8_t *path, uint64_t n) {
         if (answers || !ours || !DeleteFileW(w)) { free(w); return answers ? -1 : 0; }
     }
     SOCKET s = WSASocketW(AF_UNIX, SOCK_STREAM, 0, NULL, 0, WSA_FLAG_OVERLAPPED | WSA_FLAG_NO_HANDLE_INHERIT);
-    if (s == INVALID_SOCKET || bind(s, (struct sockaddr *)&a, sizeof(a)) || listen(s, 8)) { if (s != INVALID_SOCKET) closesocket(s); free(w); return 0; }
+    if (s == INVALID_SOCKET || bind(s, (struct sockaddr *)&a, sizeof(a)) || listen(s, 64)) { if (s != INVALID_SOCKET) closesocket(s); free(w); return 0; }
     uint32_t i = g_door_n; g_doors[i] = (Listen){ .s = s, .path = w };
     if (!(g_doors[i].thread = CreateThread(NULL, 0, wait_at, (LPVOID)(uintptr_t)i, 0, NULL))) { closesocket(s); DeleteFileW(w); free(w); return 0; }
     return (int32_t)++g_door_n;

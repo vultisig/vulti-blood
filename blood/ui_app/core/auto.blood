@@ -687,7 +687,8 @@ fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
     r.peer = id
     app.addresses.heard(mut s, id, m)?
     if its_open {
-        if s.linked_to(id) { over(mut r); return }
+        // It has no link with this device any more, or it would not say this: ours is one whose cable was pulled, if nothing has come by it either.
+        if s.linked_to(id) && !s.end_silent(id) { over(mut r); return }
         link(mut s, mut r)
         r.step = .Over
         return
