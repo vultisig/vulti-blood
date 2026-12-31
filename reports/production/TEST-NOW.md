@@ -32,6 +32,27 @@ Status at 31 December 06:50 UTC: every platform has a row; Linux has six files. 
 | iPhone | built by the iOS agent: `sh scripts/test-now/iphone.sh DEVICE`, "iPhone" below; it ends with the path of `VultiBlood.app`, its SHA-256 and the two lines that install and start it | printed by the script | main 140106db0 | **the script has never run on a Mac**; it installs nothing by itself. `org.vulti.blood` 26.46 (4422): it goes OVER the installed app, its vault and its keys; there is no trial build for a phone |
 | Apple Watch | built by the iOS agent: steps W0 to W6 in "Apple Watch" below | | main 140106db0, with a compiler of its own for the watch (vulti/targets-watch 58cbbf01 and one line changed) | **none of it has run on a Mac**: the first run may stop at W3, W4 or W5. Useful only with the iPhone app of this tree under `org.vulti.blood` ("iPhone" below, built with the watch app inside) |
 
+## The icon: red for Vulti Blood everywhere (the owner, 31 December)
+
+The check is `sh checks/brand.sh` (branch `vulti-wip/brand-check` 5c4a8de2, for the fast gate; not on main yet). The
+source of truth is `mac/ui-shell/AppIcon.icon`: a gradient srgb 0.95,0.19,0.28 → 0.70,0.07,0.16 with the shield
+`#fff7f7`. Audited 31 December 07:00 UTC, on main 7498c475 and on the released app's sources that two builds take:
+
+| Platform | Icon | What was measured |
+|---|---|---|
+| Mac (app, Dock, dmg) | **red, checked** | `mac/ui-shell/AppIcon.icon` and `LabRed.icns` |
+| iPhone (the app; Share and AutoFill take the app's) | **red, checked** | `ios/ui_shell/Assets.xcassets/AppIcon.appiconset/icon-1024.png`; the project takes `AppIcon.icon` |
+| Android (launcher, adaptive and themed) | **red, checked** | the three `ic_launcher_*.xml`: gradient #F23047 → #B31229, shield #FFF7F7. Its reminder shows Android's own lock sign, no logo |
+| Apple Watch | **WRONG: the released app's gold**, in any build made so far | the watch app takes `apple/Watch/…/icon-1024.png` of vultisig/vulti, average rgb(195,159,109); the Apple Watch session mends its script |
+| Wear OS | **WRONG in the packages above: the released app's gold** | the watch app takes `android/watch`'s launcher icon of vultisig/vulti (#F0C180 → #7D581D); the Wear session mends its script |
+| Windows (program, taskbar, tray, installer, MSI) | **WRONG in the packages above: the released app's gold** | `windows/pkg/vulti.ico`, all 7 pictures average rgb(195,160,110); the Windows session mends |
+| Linux (.deb, .rpm, AppImage: the applications menu) | **WRONG in the packages above: the released app's gold** | `linux/pkg/files/vultiblood.png`, average rgb(195,160,110), one size only; the Linux session mends |
+| The wasm app (the page's icon, its manifest) | **WRONG on the page above: a red shield on a pale ground** | `web-demo/host/icon.svg` (ground #f6dfe2), `icon-192.png` and `icon-512.png` average rgb(241,205,210); the wasm session mends |
+| Browser extension (toolbar, extensions page; Safari's too) | **WRONG in the zips above: the released app's gold** | the four `blood/ext/browser/icons/*.png`, average rgb(193,154,98); the extensions session mends |
+| The shield on the locked home, the logo in About | not measured: they are drawn by the app, no file of the tree is their picture; asked of session A | |
+
+A row is changed to "red, checked" with the commit when its mend is on main and the package above has been rebuilt.
+
 ## Per platform: install, try, known not to work
 
 **A share taken by scanning its code ended in "Connection lost"** in the builds before the landing: main 75a4fb6ef has
