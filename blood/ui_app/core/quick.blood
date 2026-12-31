@@ -94,7 +94,9 @@ pub fn memo(unlocked: u64) -> u64 needs { app.device.Disk, app.device.Keys } fai
 
 /// What a rebuild needs, on its own: it goes to another thread. SECRET: `wipe` it.
 /// `had`: what the store on the disk was made of (`made_of`), as this open vault made it last; empty: it is not known.
-pub struct Work { entries: std.bytes.Bytes, decoy: std.bytes.Bytes, recent: std.bytes.Bytes, memo: u64, unlocked: u64, me: u8, had: Vec<u8> = [] }
+pub struct Work { entries: std.bytes.Bytes, decoy: std.bytes.Bytes, recent: std.bytes.Bytes, memo: u64, unlocked: u64, me: u8, had: Vec<u8> = [], agent: bool = false }
+/// The order in which these files come after a round (`app.places.AFTER`) is the same when the stores are made anew, and when they need not be.
+pub fn Work.agent_first(w: Work) needs { app.device.Disk } { if w.agent { app.stored.agent_again() } }
 
 /// All that the two stores are made of, as one number: the logins, what the decoy shows, and which are marked as Recent, in no order. A login that is
 /// opened again changes none of it, and then no store is made (`orderStale`, UnlockedDevice.swift:576). SECRET: kept in memory, as long as the vault is open.
@@ -140,13 +142,14 @@ fn there(file: str) -> bool needs { app.device.Disk } { app.device.Disk.read(fil
 /// be locked meanwhile: its objects are gone then, and nothing is written. What it is made of, for the next one's `had`.
 pub fn rebuild(w: Work) -> Vec<u8> needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let now = made_of(w)?
-    if now == w.had && there(STORE) && there(DECOY) { return now }
+    if now == w.had && there(STORE) && there(DECOY) { w.agent_first(); return now }
     // This device's half of each code (UnlockedDevice.swift 161): of a whole one the core would keep nothing. One kept on one device stays whole.
     let halves = app.call.checked(w.entries.len() + 1024, |mut out| mac.activity.vb_mac_unlocked_vault_code_pieces(w.unlocked, w.entries, w.me.to_u64(), mut out))?
     defer halves.zeroize()
     let b = made(halves.view_of()[1..], w.recent, w.memo, w.unlocked)?
     still(w.unlocked)?
     let kept = app.call.plain(65536, |mut out| mac.quick.vb_mac_quick_key_memo_seal(w.memo, w.unlocked, app.device.Keys.public(), mut out))?
+    w.agent_first()
     if !(app.places.put(STORE, b) && app.places.put(MEMO, kept)) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
     // Locked just now, or a full disk: the one from before stays until the next unlock makes it (QuickTier.swift:940).
     // Then it is not known what the two were made of, and the next change makes both.
@@ -177,7 +180,8 @@ pub fn entries_into(file: str, entries: [u8], recent: [u8]) needs { app.device.D
 
 /// Locked meanwhile: it ends here, and what it held of the logins is wiped sooner. The Swift goes on to the end
 /// (UnlockedDevice.swift:752-800). 0: it is of no open vault.
-fn still(unlocked: u64) fails { app.call.Fault } { if unlocked != 0 && mac.patient.state(unlocked) == .Gone { fail app.call.Fault { tag: app.call.OTHER, why: "locked" } } }
+pub fn gone(unlocked: u64) -> bool { unlocked != 0 && mac.patient.state(unlocked) == .Gone }
+fn still(unlocked: u64) fails { app.call.Fault } { if gone(unlocked) { fail app.call.Fault { tag: app.call.OTHER, why: "locked" } } }
 
 /// How many sites and names a store of these has a place for (`quickSites`, QuickTier.swift:968): counted by the core, which works out no
 /// point for it. (A rebuild with an empty memo tells it too, at the price of one for each.)
