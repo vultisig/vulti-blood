@@ -445,6 +445,12 @@ mend the link to the Mac. **The mend at the return to the front is written by th
 stop_auto alone leave dead sockets behind (the network session). If you have begun one, push it as it is on a branch of
 its own, say so, and stop there; it will be read.
 
+**51. THE iPHONE'S BUILD FOR THE LINK (2026-12-31 09:12 UTC): `vulti-wip/iphone-link` 11c7f2879**, in place of 50's: it is
+main with the AutoFill guide and the first mend of the link (it says build 4426 as well; tell them apart by the program's
+SHA-256). The owner's yes as before. After the install pull the cable and wait two minutes before anybody tries the link
+(Mac queue 154). Your first-run page: if it opens the road later, keep the one call at FOREGROUND, `k.way[0].woke()`,
+which does nothing while there is no road.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

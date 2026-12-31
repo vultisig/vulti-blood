@@ -1465,6 +1465,14 @@ front or not. In the owner's one round the cable is OUT both times, and "Wi-Fi o
 Center only disconnects it). Before that round, without the owner: the same with the cable in and out, if you can; does
 the phone's announcement come and go with it, and on which interfaces (`dns-sd -B` shows the number)?
 
+**154. YOUR LOGGING BUILD FROM `vulti-wip/iphone-link` 11c7f2879 (2026-12-31 09:12 UTC), and the iPhone's from it too.**
+It is main with the first mend: the app coming to the front begins the road anew (`reports/ios/after-sleep.md`). Not shown
+to be the owner's fault. New by reading: a session that goes over the USB cable is held as connected for up to 50 s after
+the cable is pulled, and it takes one to two minutes until another way is tried. So in every try: install, PULL THE CABLE,
+wait two minutes, then begin. Log for each session's end: which side, and by "bye", 50 s of silence, a send that failed,
+or the socket's own end. Then the owner's one round as in 152 and 153. If the owner's app says "local" with no cable and
+Wi-Fi off in iOS Settings, that is a finding of its own.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
