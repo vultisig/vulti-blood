@@ -74,7 +74,9 @@ int main(int n, char **a) {
         for (int k = 0; k < 14; k++) { int b = 0; for (int j = 1; j < m; j++) if (all[j].n > all[b].n) b = j; if (m) { fprintf(stderr, "%06x %d; ", all[b].c, all[b].n); all[b].n = 0; } } fprintf(stderr, "of %d colours\n", m);
     }
     if (now() - t0 < 8000) Sleep((DWORD)(8000 - (now() - t0)));
-    if (c0 < 0) c0 = busy(job); double c1 = busy(job), k0 = woken(job); each(job, NULL); Sleep(5000); double wakes = woken(job) - k0, rest = busy(job) - c1, own = 0, set = 0; char room[4096]; JOBOBJECT_BASIC_PROCESS_ID_LIST *l = (void *)room;
+    if (c0 < 0) c0 = busy(job);
+    { char *late = getenv("REST_FROM"); double at = late ? atof(late) : 0; if (now() - t0 < at) Sleep((DWORD)(at - (now() - t0))); }   // ms after the start
+    double c1 = busy(job), k0 = woken(job); each(job, NULL); Sleep(5000); double wakes = woken(job) - k0, rest = busy(job) - c1, own = 0, set = 0; char room[4096]; JOBOBJECT_BASIC_PROCESS_ID_LIST *l = (void *)room;
     each(job, "woken ");
     if (QueryInformationJobObject(job, JobObjectBasicProcessIdList, l, sizeof room, NULL)) for (DWORD k = 0; k < l->NumberOfProcessIdsInList; k++) {
         HANDLE q = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, FALSE, (DWORD)l->ProcessIdList[k]); struct { PROCESS_MEMORY_COUNTERS_EX c; SIZE_T private_set; ULONG64 shared; } x = { 0 };
