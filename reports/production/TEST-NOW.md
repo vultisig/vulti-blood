@@ -43,7 +43,7 @@ source of truth is `mac/ui-shell/AppIcon.icon`: a gradient srgb 0.95,0.19,0.28 �
 | Mac (app, Dock, dmg) | **red, checked** | `mac/ui-shell/AppIcon.icon` and `LabRed.icns` |
 | iPhone (the app; Share and AutoFill take the app's) | **red, checked** | `ios/ui_shell/Assets.xcassets/AppIcon.appiconset/icon-1024.png`; the project takes `AppIcon.icon` |
 | Android (launcher, adaptive and themed) | **red, checked** | the three `ic_launcher_*.xml`: gradient #F23047 → #B31229, shield #FFF7F7. Its reminder shows Android's own lock sign, no logo |
-| Apple Watch | **WRONG: the released app's gold**, in any build made so far | the watch app takes `apple/Watch/…/icon-1024.png` of vultisig/vulti, average rgb(195,159,109); the Apple Watch session mends its script |
+| Apple Watch | **was the released app's gold in any build before; mended in 0a025684d** (`vulti-wip/watch-phone`, with session A) | the watch app took `apple/Watch/…/icon-1024.png` of vultisig/vulti, average rgb(195,159,109); `watch/brand-watch.py`, run by `watch/drop-in.sh`, now puts this repository's red shield there and makes the key, the ticks, the "Ready" shield, the spinner and the yes button red too (they were gold in the code); the steps below run the check on the icon after W4. Tried on Linux on v26.9; **not built or seen on a watch** |
 | Wear OS | **WRONG in the packages above: the released app's gold** | the watch app takes `android/watch`'s launcher icon of vultisig/vulti (#F0C180 → #7D581D); the Wear session mends its script |
 | Windows (program, taskbar, tray, installer, MSI) | **WRONG in the package above (the released app's gold), mended in 201f8f08c** (`vulti-wip/windows-red-icon`, with session A) | `windows/pkg/vulti.ico`: all 7 pictures were average rgb(195,160,110); the mended file's 7 are red (measured here). No other picture: the setup and the MSI have no banner. **Every Windows package so far has the gold icon, those of run 52914640361 too**; run 52918587984 builds them with the red one |
 | Linux (.deb, .rpm, AppImage: the applications menu) | **WRONG in the packages above: the released app's gold** | `linux/pkg/files/vultiblood.png`, average rgb(195,160,110), one size only; the Linux session mends |
@@ -439,9 +439,8 @@ Check first:
 Known: the watch pages, iroh and the relay's certificate check have never run on a phone. Unreviewed.
 
 ### Apple Watch
-(the Apple Watch session, after the first run on the Mac; its file is `reports/watch/test-now.md` on
-`vulti-wip/watch-phone`, 26080f66c. State on 31 December 06:16 UTC: no physical watch is visible to that Mac; W3 was
-building.)
+(the Apple Watch session; its file is `reports/watch/test-now.md` on `vulti-wip/watch-phone`, 0a025684d: with the red icon
+and signs in place of the released app's gold. On 31 December 06:16 UTC no physical watch was visible to the Mac.)
 
 The page to run is `../production/TEST-NOW.md` on main; this is where its watch part comes from.
 
@@ -491,6 +490,10 @@ mkdir -p $W/bin; (cd $W/src && BLOOD_CACHE_DIR=$W/cache-seed $W/seed/blood build
 git clone $VULTI $V && git -C $V checkout --detach fd40ba83ed9e228facafff53b1f6b2c90b1c0f21
 (cd $T && PATH=$W/bin:$PATH BLOOD_STD_STORE=$W/std BLOOD_CACHE_DIR=$W/cache VB_BLOOD=0.0.27 FLOOR=10.4 watch/drop-in.sh $V watchos-arm64_32)
 lipo -info $T/target/watch/device/libvulti_blood.a        # arm64_32
+# The red icon and signs, not the released app's gold: a tree from before has it not in its drop-in.sh; done twice it does no harm
+git fetch origin vulti-wip/watch-phone; git show FETCH_HEAD:watch/brand-watch.py > $W/look/brand-watch.py; python3 $W/look/brand-watch.py $V $T
+git fetch origin vulti-wip/brand-check; mkdir -p $W/look/checks; for f in brand.py brand.sh; do git show FETCH_HEAD:checks/$f > $W/look/checks/$f; done
+sh $W/look/checks/brand.sh $V/apple/Watch/Assets.xcassets/AppIcon.appiconset/icon-1024.png        # "0 faults". A fault: STOP, the icon is gold
 
 # W5a. With no watch: does it compile and link? Unsigned, for no device. (With a watch, skip it)
 (cd $V/apple && xcodebuild -project Vulti.xcodeproj -scheme VultiWatch -configuration Release -destination generic/platform=watchOS -derivedDataPath $W/dd-unsigned \
@@ -527,7 +530,7 @@ xcrun devicectl device process launch --device $WATCH org.vulti.blood.watch
 
 Check first:
 
-1. The watch app starts and says "Add on your iPhone", not "Set a passcode" (then the watch has none), and is still there after 10 s.
+1. The icon on the watch is the red shield, and the key on the first screen is red: nothing is gold. The watch app starts and says "Add on your iPhone", not "Set a passcode" (then the watch has none), and is still there after 10 s.
 2. iPhone app `org.vulti.blood` of the same tree, a test vault open: Add device shows "Apple Watch".
 3. Choose it: the watch asks "Help … unlock?"; yes: "Added", then "Ready"; the iPhone says "… added".
 4. Lock, Unlock, the name, both apps in front: "Unlocked with … (UWB)" or "(Bluetooth)". Seconds from the tap to the list, three times.
