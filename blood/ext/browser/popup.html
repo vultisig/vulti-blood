@@ -4,19 +4,19 @@
     <meta charset="utf-8" />
     <title>Vulti</title>
     <style>
-      /* The apps' colours (desktop Theme.kt): warm paper, gold actions. */
+      /* The Blood apps' colours: red. The names say gold still: they are the released extension's. */
       :root {
         color-scheme: light dark;
-        --bg: #fff8f4; --fg: #3a3125; --muted: #695d4f; --line: #e9dccb;
-        --card: #f7ecdf; --field: #ffffff;
-        --gold: #7d581d; --on-gold: #fff8f2; --tonal: #ffdeb4; --on-tonal: #644206;
+        --bg: #fff8f7; --fg: #422d2c; --muted: #715958; --line: #ead6d5;
+        --card: #fbebe9; --field: #ffffff;
+        --gold: #a93830; --on-gold: #fff8f7; --tonal: #ffdad6; --on-tonal: #7a1f19;
         --error: #a73b21;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #120d08; --fg: #f3e3d1; --muted: #b7a998; --line: #2d2419;
-          --card: #1f1810; --field: #18120b;
-          --gold: #e9c088; --on-gold: #3f2c0a; --tonal: #4a3820; --on-tonal: #ffdeb4;
+          --bg: #160b0a; --fg: #f5e1df; --muted: #bda6a4; --line: #311f1e;
+          --card: #241514; --field: #1d100f;
+          --gold: #eebab7; --on-gold: #78211b; --tonal: #4a2320; --on-tonal: #ffdad6;
           --error: #f97758;
         }
       }
@@ -26,7 +26,7 @@
          text on it, and on the body the paper, text, cards and lines tinted with it.
          Any other name is gold. */
       /* vault colours: scripts/colours.py write */
-      [data-vault] { --vault: #7d581d; --on-vault: #fff8f2; }
+      [data-vault] { --vault: #a93830; --on-vault: #fff8f7; }
       [data-vault="teal"] { --vault: #206967; --on-vault: #e9fdfd; }
       body[data-vault="teal"] { --bg: #eafdfd; --fg: #253535; --muted: #4e6362; --card: #d2f5f4; --line: #c0e1e0; --field: #ffffff; }
       [data-vault="blue"] { --vault: #2a5fa5; --on-vault: #f6faff; }
@@ -42,7 +42,7 @@
       [data-vault="grey"] { --vault: #5c5f66; --on-vault: #f9f9fa; }
       body[data-vault="grey"] { --bg: #f9f9fa; --fg: #323234; --muted: #5e5f60; --card: #edeeef; --line: #dadadc; --field: #ffffff; }
       @media (prefers-color-scheme: dark) {
-        [data-vault] { --vault: #e9c088; --on-vault: #563b0f; }
+        [data-vault] { --vault: #eebab7; --on-vault: #78211b; }
         [data-vault="teal"] { --vault: #69d8d4; --on-vault: #124846; }
         body[data-vault="teal"] { --bg: #080f0f; --fg: #c8edeb; --muted: #95b0b0; --card: #101b1b; --line: #182626; --field: #0c1515; }
         [data-vault="blue"] { --vault: #adc9ee; --on-vault: #174075; }
