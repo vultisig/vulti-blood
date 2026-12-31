@@ -40,6 +40,8 @@ pub struct Options {
     offers: u64 = 0,
     /// The most that all connections may be promised together, 0 for no such bound. Near it a new one gets `NARROW` each way, and none grows.
     together: u64 = 0,
+    /// Offers the clocks of RFC 7323, as Go's does. 12 bytes a segment.
+    stamps: bool = false,
     /// Connections waiting for `accept` on one port, answered or not.
     backlog: u64 = 64,
     /// More than this and new ones are not answered.
@@ -107,7 +109,7 @@ pub fn Stack.new(address: [u8; 16], o: Options) -> Stack needs { std.sys.Random 
     let widest = if o.widest == 0 { 0u64 } else { size(o.widest) }
     while (65535u64 << scale.to_u64()) < std.num.max(receive, widest) { scale = scale + 1 }
     Stack {
-        l: Limits { me: address, receive, widest, offers: if o.offers == 0 { widest } else { std.num.min(size(o.offers), widest) }, scale, time_wait: o.time_wait_ms, give_up: o.give_up_ms },
+        l: Limits { me: address, receive, widest, offers: if o.offers == 0 { widest } else { std.num.min(size(o.offers), widest) }, scale, stamps: o.stamps, time_wait: o.time_wait_ms, give_up: o.give_up_ms },
         send_buffer: size(o.send_buffer), together: o.together, promised: 0, backlog: o.backlog, most: o.connections, key, dialled: 0,
         conns: [], nos: [], live: [], dues: [], free: [], pairs, listeners: [], ready: [],
     }

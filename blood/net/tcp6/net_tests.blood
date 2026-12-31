@@ -173,6 +173,42 @@ fn carried(mut n: tcp6.sim.Net, x: tcp6.Id, as_: Option<tcp6.Id>, size: u64) -> 
     if got == size { y } else { .None }
 }
 
+/// The clock and the echo in a packet's options; none without.
+fn clocks(p: [u8]) -> Option<(u32, u32)> {
+    let to: [u8; 16] = [0; 16]
+    let _ = std.slice.copy_bytes(mut to, p[24..40])
+    let .Some(g) = tcp6.parse(p, to) else { return .None }
+    if g.stamped { .Some((g.stamp, g.echo)) } else { .None }
+}
+
+test "both sides' clocks go with every segment if both offer them, and the echo is the last one heard in order" {
+    provide { std.sys.Random.Fixed } {
+        for both in [true, false] {
+            let a = tcp6.Stack.new(tcp6.sim.A, tcp6.Options { stamps: true }) catch { _ => { assert false; return } }
+            let b = tcp6.Stack.new(tcp6.sim.B, tcp6.Options { stamps: both }) catch { _ => { assert false; return } }
+            b.listen(1)
+            let x = a.connect(tcp6.sim.B, 1, 1000)
+            let (now, with, without, heard) = (1000u64, 0u64, 0u64, 0u32)
+            let y: Option<tcp6.Id> = .None
+            let got = std.bytes.Bytes.new()
+            for _k in 0..60 {
+                now += 10
+                if y is .None { y = b.accept(1) }
+                let _ = a.write(x, [7u8; 3000])
+                for p in a.poll(now) { if clocks(p) is .Some((stamp, _echo)) { with += 1; heard = stamp } else { without += 1 }; b.receive(p, now) }
+                if y is .Some(e) { let _ = b.read(e, mut got, 100_000) }
+                for p in b.poll(now) {
+                    if clocks(p) is .Some((_stamp, echo)) { with += 1; assert both && echo == heard } else { without += 1 }
+                    a.receive(p, now)
+                }
+            }
+            assert got.len() >= 100_000
+            // Alone the one that dials offers them, in its SYN.
+            if both { assert without == 0 && with > 100 } else { assert with == 1 && without > 100 }
+        }
+    }
+}
+
 test "a peer is offered 4 MB, and one of ours all there is" {
     provide { std.sys.Random.Fixed } {
         let o = tcp6.Options { widest: 8 << 20, offers: 4 << 20, connections: 4 }

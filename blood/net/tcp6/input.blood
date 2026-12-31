@@ -35,11 +35,18 @@ priv fn offered(mut c: Conn, l: Limits, s: Segment) {
     // As the SYN has it, unscaled.
     c.edge = plus(c.rnxt, std.num.min(std.num.min(l.receive, NARROW), 65535))
     c.edge_at = c.rnxt
+    c.said = c.rnxt
     c.mss = std.num.clamp((s.mss ?? NO_MSS.to_u16()).to_u64(), LEAST_MSS, MSS)
     c.scales = s.scale.is_some()
     c.shift = s.scale ?? 0
     c.own_shift = if c.scales { l.scale } else { 0 }
     c.sacks = s.sack
+    c.stamps = l.stamps && s.stamped
+    if c.stamps {
+        c.recent = s.stamp
+        // The clocks' place in each segment (RFC 6691).
+        c.mss = c.mss - 12
+    }
 }
 
 /// Our SYN is acknowledged.
@@ -124,6 +131,8 @@ priv fn input(mut c: Conn, l: Limits, seg: Segment, packet: [u8], now: u64, mut 
         return
     }
     if s.flags & ACK == 0 { return }
+    // RFC 7323 section 4.3: of a segment that holds the next byte this side has asked for, or one before it.
+    if c.stamps && s.stamped && !before(s.stamp, c.recent) && !before(c.said, s.seq) { c.recent = s.stamp }
     if c.phase is .Answering {
         // `max` is where it was as long as our SYN has not gone out.
         if s.ack != c.max || c.max == c.una {

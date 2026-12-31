@@ -221,7 +221,7 @@ fn make(private: [u8; 32], psk: [u8; 32], relay_host: str, server: bool, o: tcp6
 /// make a new one for each. `relay_host` is what the relay is asked for.
 pub fn Node.client(a: tcaddr.Address, private: [u8; 32], relay_host: str, now: u64) -> Node needs { std.sys.Random } fails { Error } {
     let t = try { wireguard.Tunnel.new(private, a.server, a.psk)? } catch { wireguard.BadKey { .. } => fail Error.BadKey }
-    let n = try { make(private, a.psk, relay_host, false, tcp6.Options { connections: 64, widest: 8 << 20, offers: 4 << 20, together: 64 << 20 }, now)? } catch {
+    let n = try { make(private, a.psk, relay_host, false, tcp6.Options { connections: 64, widest: 8 << 20, offers: 4 << 20, stamps: true, together: 64 << 20 }, now)? } catch {
         e => {
             t.wipe()
             fail e
@@ -234,7 +234,7 @@ pub fn Node.client(a: tcaddr.Address, private: [u8; 32], relay_host: str, now: u
 /// A server with the key `private` and the pre-shared key `psk`, kept from
 /// run to run, for anyone who has its address.
 pub fn Node.server(private: [u8; 32], psk: [u8; 32], relay_host: str, now: u64) -> Node needs { std.sys.Random } fails { Error } {
-    make(private, psk, relay_host, true, tcp6.Options { connections: 256, backlog: 32, widest: 8 << 20, offers: 4 << 20, together: 64 << 20 }, now)?
+    make(private, psk, relay_host, true, tcp6.Options { connections: 256, backlog: 32, widest: 8 << 20, offers: 4 << 20, stamps: true, together: 64 << 20 }, now)?
 }
 
 /// The other end of that connection is one of ours: it is offered as much room as this side takes itself.

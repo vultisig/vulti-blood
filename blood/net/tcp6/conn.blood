@@ -40,7 +40,7 @@ priv enum Owner { App, Queue, Nobody }
 priv struct Piece { from: u32, to: u32, when: u64 }
 
 @derive(Copy)
-priv struct Limits { me: [u8; 16], receive: u64, widest: u64, offers: u64, scale: u8, time_wait: u64, give_up: u64 }
+priv struct Limits { me: [u8; 16], receive: u64, widest: u64, offers: u64, scale: u8, stamps: bool, time_wait: u64, give_up: u64 }
 
 priv struct Conn {
     owner: Owner,
@@ -85,6 +85,10 @@ priv struct Conn {
     /// Selective ACKs (RFC 2018, 6675): both sides take them; what the peer has beyond `una`; after the last sent again
     /// (`HighRxt`); and `RescueRxt`.
     sacks: bool,
+    /// Both sides send their clocks. `recent`: the peer's, to be told back.
+    stamps: bool,
+    stamp_from: u32,
+    recent: u32,
     sacked: Vec<Piece>,
     high: u32,
     rescue: u32,
@@ -170,7 +174,7 @@ priv fn conn(owner: Owner, phase: Phase, peer: [u8; 16], peer_port: u16, port: u
         window: 0, window_max: 0, window_seq: 0, window_ack: 0, shift: 0, mss: MSS,
         cwnd: FIRST_WINDOW * MSS, ssthresh: NEVER, grown: 0, cubic: cubic(now), start: start(iss.wrapping_add(1), now), flown: 0, wide: 0, dups: 0, recovering: false, partial: false,
         // RFC 6582 section 3.2: the first sequence number; here always the one after.
-        recover: iss.wrapping_add(1), again: false, sacks: true, sacked: [], high: iss, rescue: iss, mark: iss, sent_at: now, spoke_at: now,
+        recover: iss.wrapping_add(1), again: false, sacks: true, stamps: true, stamp_from: iss.wrapping_mul(0x9e37_79b1), recent: 0, sacked: [], high: iss, rescue: iss, mark: iss, sent_at: now, spoke_at: now,
         srtt: 0, rttvar: 0, rto: FIRST_RTO, timed: .None, tries: 0, since: now,
         rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, wide_in: 0, wide_out: 0, flow: 0, counted: 0, flow_at: now, wants: 0, rest_at: NEVER, edge_at: 0, said: 0, ours: false, stood: false, heard: now,
         ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, end_at: NEVER, burst: 0, burst_at: 0, more_at: NEVER,
@@ -250,8 +254,8 @@ priv fn opened(mut c: Conn, l: Limits) {
 /// Sends `most` bytes from `at` after `una`, or fewer if there are ranges to be told as well, and the FIN if they are the
 /// last. Moves nothing but `max`. How much went.
 priv fn send(mut c: Conn, l: Limits, now: u64, at: u64, most: u64, mut to: Vec<Vec<u8>>) -> u64 {
-    let options = blocks(c)
-    let n = std.num.min(most, c.mss - options.len())
+    let options = carried(c, now)
+    let n = std.num.min(most, c.mss - (options.len() - if c.stamps { 12 } else { 0 }))
     let last = at + n == c.out.len
     // A FIN with data only where the window has a place for it.
     let fin = last && c.fin_wanted && (n == 0 || at + n < c.window)
@@ -292,7 +296,7 @@ priv fn send_ack(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
     c.spoke_at = now
     let at = place(c)
     let h = header(mut c, l, at, ACK)
-    to.push(build(h, blocks(c), [], []))
+    to.push(build(h, carried(c, now), [], []))
 }
 
 /// An ACK to what may be a mistake, a probe or an attack.
@@ -324,6 +328,7 @@ priv fn send_syn(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
     options.push_u16_be(MSS.to_u16())
     if c.scales { options.push_bytes([1, 3, 3, l.scale]) }
     if c.sacks { options.push_bytes([1, 1, 4, 2]) }
+    if l.stamps && c.stamps { stamped(mut options, c, now) }
     to.push(build(h, options, [], []))
     if c.max == c.una { c.timed = .Some(Timed { end: c.una.wrapping_add(1), at: now }) } else { c.timed = .None }
     c.nxt = c.una.wrapping_add(1)
