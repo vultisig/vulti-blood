@@ -125,7 +125,7 @@ pub fn draw_backup(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let on = !s.sharing.busy
         app.look.section(mut v, "export", "", c) { mut v =>
             if s.sharing.file_count > 0 {
-                switch_row(s, mut v, "files", s.t("Include files"), s.words.count(s.sharing.file_count, "{0} files, {1}", [file_size(s.sharing.file_bytes)]), s.sharing.with_files, true, c, .Sharing { msg: .WithFiles })
+                switch_row(s, mut v, "files", s.t("Include files"), s.words.count(s.sharing.file_count, "{0} files, {1}", [file_size(s.sharing.file_bytes)]), s.sharing.with_files, true, c, .Sharing { msg: .WithFiles }, true)
                 row_rule(mut v, "r files", c)
             }
             if alone {

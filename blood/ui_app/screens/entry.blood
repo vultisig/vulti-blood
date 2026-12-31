@@ -78,7 +78,7 @@ fn bar_button(s: App, mut v: ui.View<Msg>, key: str, name: str, sign: str, ink: 
 fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui.View<Msg>| -> (), trailing: f32 = 0.0, body: |mut ui.View<Msg>| -> ()) {
     let sheet = s.sheet_page().is_some()
     let settings = s.path.len() == 1 && s.path[0] == .Settings
-    let (below, long) = (s.narrow() && !sheet && !settings, false)
+    let (below, long) = (s.narrow() && !sheet, false)
     v.col("over", ui.Box { style: arrival(mut v, !c.page_glass), w: .Fill, h: .Fill }) { mut v =>
         if sheet { v.describe_dialog(); v.describe_name(title) }
         // In a sheet the bar is macOS's, 48 with the line under it.
@@ -365,9 +365,10 @@ fn accounts(s: App, mut v: ui.View<Msg>, key: str, all: [(u64, u64)], from: u64,
             if s.is_shared(e.id) { said.push(", ${s.t("Shared")}") }
             if s.is_decoy(e.id) { said.push(", ${s.t("In decoy")}") }
             pressed_row(mut v, i, false, said, "", ACCOUNT, c, .Open { id: e.id.clone() }, { mut v =>
-                v.row("round", ui.Box { style: v.style(ui.Style { corners: .Circle, bg: .Some(app.look.mixed(c.box, c.primary, 0.14)) }), w: .Fixed { pt: 34.0 }, h: .Fixed { pt: 34.0 }, align: .Center, justify: .Center }) { mut v => app.look.say(mut v, "t", if e.username.is_empty() { "?" } else { first_letter(e.username) }, app.look.BODY, ui.FACE_BOLD, c.primary); v.decorative() }
+                // In a narrow row the letter gives way to the name.
+                if !s.narrow() { v.row("round", ui.Box { style: v.style(ui.Style { corners: .Circle, bg: .Some(app.look.mixed(c.box, c.primary, 0.14)) }), w: .Fixed { pt: 34.0 }, h: .Fixed { pt: 34.0 }, align: .Center, justify: .Center }) { mut v => app.look.say(mut v, "t", if e.username.is_empty() { "?" } else { first_letter(e.username) }, app.look.BODY, ui.FACE_BOLD, c.primary); v.decorative() } }
                 v.spacer("by", .Fixed { pt: 4.0 }, .Fixed { pt: 1.0 })
-                two_lines(mut v, who, when, s.column() - 260.0, app.look.Ink { word: if e.username.is_empty() { c.soft } else { c.text }, dim: c.soft, ..c }, recent)
+                two_lines(mut v, who, when, if s.narrow() { s.entry_room(mut v, row, recent) - 4.0 } else { s.column() - 260.0 }, app.look.Ink { word: if e.username.is_empty() { c.soft } else { c.text }, dim: c.soft, ..c }, recent)
                 v.spacer("rest", .Fill, .Fixed { pt: 1.0 })
                 if s.has_passkey(row) { v.row("passkey", ui.Box { w: .Hug }) { mut v => app.look.symbol(mut v, "s", "person.badge.key.fill", app.look.BODY, c.dim) } }
                 if e.totp.is_some() { v.row("code", ui.Box { w: .Hug }) { mut v => app.look.symbol(mut v, "s", "clock.badge.checkmark", app.look.BODY, c.dim) } }

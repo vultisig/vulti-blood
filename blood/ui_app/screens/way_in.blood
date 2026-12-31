@@ -189,7 +189,7 @@ fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.stack("field", ui.Box { style: v.style(face), w: .Fill, h: .Fixed { pt: 60.0 } }) { mut v =>
             let st = v.style(ui.Style {
                 caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0
-                pad: ui.Insets { left: 43.0, top: 20.5, right: if active { clear } else { 16.0 }, bottom: 20.5 }
+                pad: ui.Insets { left: if s.narrow() { 38.0 } else { 43.0 }, top: 20.5, right: if active { clear } else if s.narrow() { 6.0 } else { 16.0 }, bottom: 20.5 }
                 color: .Some(if empty { app.look.prompt_ink(c) } else { c.word }), font: app.look.font(15.0, ui.FACE_REGULAR)
             })
             v.text_field("site", s.t("Site, App or File"), s.fields[GET], ui.FieldSpec { style: st, h: .Fill }) { move change => .Edit { at: GET, change: move change } }
@@ -198,7 +198,7 @@ fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 if !active && e.kind is .Down { button: .Left, .. } { ui.Reply.Send(.Items { msg: .Typing { at: .Some(PLAIN + GET) } }) }
                 else { focus_input(e, GET) }
             }
-            v.row("icons", ui.Box { h: .Fill, align: .Center, pad: ui.Insets { left: 18.0, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+            v.row("icons", ui.Box { h: .Fill, align: .Center, pad: ui.Insets { left: if s.narrow() { 14.0 } else { 18.0 }, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
                 app.look.symbol(mut v, "sign", "magnifyingglass", 15.0, if active { c.primary } else { c.soft })
                 v.spacer("space", .Fill, .Fixed { pt: 1.0 })
                 if active { app.look.icon_as(mut v, "clear", s.t(if empty { "Cancel" } else { "Clear" }), "xmark.circle.fill", c.soft, .Button, .Items { msg: .NoGet }, "", clear, 16.0, 0u8, clear) }

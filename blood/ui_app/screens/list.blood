@@ -594,7 +594,7 @@ fn App.decoy_retired(s: App) -> bool { if s.open.contents.decoy is .Some(d) { d.
 fn settings_decoy(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let on = s.decoy_retired()
     app.look.section(mut v, "decoy", "", c) { mut v =>
-        switch_row(s, mut v, "retired", s.t("Use retired logins as decoy"), s.t("The decoy vault also shows every retired login."), on, true, c, .DecoyRetired { on: !on })
+        switch_row(s, mut v, "retired", s.t("Use retired logins as decoy"), s.t("The decoy vault also shows every retired login."), on, true, c, .DecoyRetired { on: !on }, true)
     }
 }
 
@@ -821,7 +821,8 @@ fn picker_right(s: App, mut v: ui.View<Msg>, wide: f32) -> f32 {
 }
 
 fn menu_label_room(wide: f32, adding: bool, android: bool, choice: Choice) -> f32 {
-    let taken = if adding { 76.0f32 } else if !choice.sign.is_empty() { 104.0 } else { 60.0 }
+    // A row without a mark at its end gives the mark's place to its words where the menu is narrow.
+    let taken = if adding || (wide < 240.0 && !choice.ticked && choice.more.is_empty() && !choice.sign.is_empty()) { 76.0f32 } else if !choice.sign.is_empty() { 104.0 } else { 60.0 }
     // Android glyph rows have 12 points of card padding, 24 of label
     // padding, a 28-point symbol and a 12-point gap. A trailing mark
     // adds the two gaps around the spacer and its own measured width.

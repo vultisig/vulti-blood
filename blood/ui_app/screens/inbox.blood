@@ -331,6 +331,19 @@ fn inbox_row(s: App, mut v: ui.View<Msg>, k: u64, r: app.inbox.Row, quiet: bool,
     let room = s.wide(420.0) - 40.0 - 32.0 - 12.0
     let face = app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM)
     let short = app.look.fit(mut v, what, face, room * 0.55)
+    if s.narrow() {
+        // What it is and when, under the name.
+        v.col_ix(k, ui.Box { gap: 2.0, pad: ui.Insets.xy(16.0, 12.0) }) { mut v =>
+            app.look.wrap(mut v, "site", title, app.look.BODY, c.text)
+            v.decorative()
+            if !r.username.is_empty() { app.look.wrap(mut v, "user", r.username, app.look.CALLOUT, c.soft); v.decorative() }
+            if !what.is_empty() { app.look.wrap(mut v, "what", what, app.look.CALLOUT, if quiet { c.soft } else { c.review }); v.decorative() }
+            app.look.wrap(mut v, "when", when, app.look.SMALL, c.soft)
+            v.decorative()
+        }
+        inbox_said(mut v, title, r.username, what, when)
+        return
+    }
     let left = room - std.num.max(v.measure_text(short, face), v.measure_text(when, app.look.font(app.look.SMALL, ui.FACE_REGULAR))) - 2.0
     v.row_ix(k, ui.Box { gap: 12.0, align: .Start, pad: ui.Insets.xy(16.0, 12.0) }) { mut v =>
         v.col("a", ui.Box { gap: 2.0 }) { mut v =>
@@ -344,8 +357,11 @@ fn inbox_row(s: App, mut v: ui.View<Msg>, k: u64, r: app.inbox.Row, quiet: bool,
             v.decorative()
         }
     }
-    let said = title
-    for t in [r.username.clone(), what, when] { if !t.is_empty() { said.push(", $t") } }
+    inbox_said(mut v, title, r.username, what, when)
+}
+fn inbox_said(mut v: ui.View<Msg>, title: str, who: str, what: str, when: str) {
+    let said = title.clone()
+    for t in [who.clone(), what.clone(), when.clone()] { if !t.is_empty() { said.push(", $t") } }
     v.describe(0, said)
     v.describe_role(.Label)
 }
