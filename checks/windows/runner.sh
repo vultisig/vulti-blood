@@ -11,7 +11,8 @@ rust() { python3 "$here/cases_win.py" "$root" "$R/src" && (cd "$R/src/mac/differ
 [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $step "* ]] || { echo "not in this run"; exit 0; }
 case $step in
 keys) bad=0; for w in make again off; do echo "== $w"; "$p/cng.exe" $w | tr -d '\r' | tee "$t/$w" || bad=1; say "keys, $w: $(tail -1 "$t/$w")"; done; exit $bad ;;
-port) bad=0; mkdir "$t/k"; for w in make again off; do echo "== $w"; "$p/keys-port.exe" $w "$(cygpath -m "$t/k")" | tr -d '\r' | tee "$t/$w" || bad=1; say "the port of the keys, $w: $(tail -1 "$t/$w")"; done; exit $bad ;;
+port) bad=0; mkdir "$t/k"; for w in make again off; do echo "== $w"; "$p/keys-port.exe" $w "$(cygpath -m "$t/k")" | tr -d '\r' | tee "$t/$w" || bad=1; say "the port of the keys, $w: $(tail -1 "$t/$w")"; done
+    "$p/keys-port.exe" bell | tr -d '\r' | tee "$t/bell" || bad=1; say "the bell that wakes the window: $(tail -1 "$t/bell")"; exit $bad ;;
 door) bash "$here/door.sh" "$p" | tee "$t/said"; r=$?; say "the helpers' door: $(tail -1 "$t/said")"; exit $r ;;
 accounts) bash "$here/accounts.sh" "$p" | tee "$t/said"; r=$?; say "the accounts of one PC: $(tail -1 "$t/said")"; exit $r ;;
 pictures) bash "$here/pictures.sh" "$p/keys-port.exe" 2>&1 | tee "$t/said"; r=$?; say "pictures, codes in photos, PDF: $(tail -1 "$t/said")"; exit $r ;;
