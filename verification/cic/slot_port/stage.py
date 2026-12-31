@@ -172,7 +172,7 @@ elif group=='authority':
     # companion_fault: the companion's load did not throw(0), it is damaged: its seal does not open it(1),
     # it threw otherwise(2 and more). Since b3ae493f a damaged companion is as none on the Blood side.
     # Since 78cea190 a companion's file that cannot be read is a throw there, no longer a missing file.
-    sequence('stored','fn slot_file(', 'app.device.Disk.checked_read(file_of(slot)?) else { fail unread() }', 'fn held_decoy(', 'if real.decoy || real.decoy_slot == 0 { return .None }', 'let .Some(blob) = slot_file(real.decoy_slot)? else { return .None }', 'try { .Some(load_from(real.decoy_slot, blob, real.name, true)?) } catch { e => if is_damaged(real.decoy_slot, blob) { .None } else { fail e } }')
+    sequence('stored','fn sure_read(', 'app.device.Disk.checked_read(name) else { fail unread() }', 'fn slot_file(', 'sure_read(file_of(slot)?)?', 'fn held_decoy(', 'if real.decoy || real.decoy_slot == 0 { return .None }', 'let .Some(blob) = slot_file(real.decoy_slot)? else { return .None }', 'try { .Some(load_from(real.decoy_slot, blob, real.name, true)?) } catch { e => if is_damaged(real.decoy_slot, blob) { .None } else { fail e } }')
     pair('rotate_attempt','decoy companion_fault',
         '''if decoy != 0 { return 0 }
     1''',
