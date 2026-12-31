@@ -102,7 +102,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
         if more || s.now >= s.own.again_at { s.look_for_keys(false) }
     }
     if !s.saving() && !s.own.wait && !s.locks_next() { s.poll() }
-    if !s.saving() && !s.own.wait && !s.locks_next() { app.system.turn(mut s); app.system.trial_turn(mut s); app.system.cosign_turn(mut s); app.system.accounts_turn(mut s) }
+    if !s.saving() && !s.own.wait && !s.locks_next() { app.system.turn(mut s); app.system.cosign_turn(mut s); app.system.accounts_turn(mut s) }
     // Before a job may ask for the next one.
     s.drop_check()
     s.bound()
@@ -170,7 +170,7 @@ pub const AT_ONCE: u64 = 500
 
 /// Whether a tick is a turn of `work`: something may come, or the locked device's activity is to be read some seconds after an
 /// unlock (`app.system.box_waits`, whose timer ticks once a second until it is), or the pictures to choose a key from are to be drawn.
-pub fn App.looks(s: App) -> bool { s.waits() || thumbs_due(s) || app.system.box_waits(s) || app.dates.wants(s.words.book) }
+pub fn App.looks(s: App) -> bool { s.waits() || app.auto.leaves(s) || thumbs_due(s) || app.system.box_waits(s) || app.dates.wants(s.words.book) }
 
 /// Whether something may come without a key pressed.
 pub fn App.waits(s: App) -> bool { s.vault_due() || s.lock_due() || s.first_backup_due() || s.late_since != 0 || (s.own.wait && s.own.again_at != 0) || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
@@ -668,7 +668,7 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     }
     // The link first: it reads the log, which the save has at work.
     // The vault is open, whatever became of the other device meanwhile: it may have locked again. Then there is no link, as in the Swift (`attachLink`).
-    if how is .Other { try { s.link_up()? } catch { app.call.Fault { .. } => s.flow.end() } }
+    if how is .Other { try { s.link_up()? } catch { app.call.Fault { .. } => s.hang_up("could not go on") } }
     if how is .Made { key } { if key != 0 { s.new_key(key) } }
     if s.sharing.adding.step == .ThirdFiles { s.screen = .Working { title: s.t("Restoring files") } }
     if how is .Shown { app.system.show_key(mut s) }

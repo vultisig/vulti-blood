@@ -104,7 +104,7 @@ beside: the decoy is written there~app/core/beside.blood~s/^    if s.decoy { ret
 auto: a stranger is spoken to~app/core/auto.blood~s/(id_of(o, x.pin) == 0 \&\& !owner)/false/; s/} else { others(o) })?/} else { app.pair.allowed(.None) })?/~nobody else
 auto: another vault is served~app/core/auto.blood~s/^    if (m.maybe("mark") ?? "") != o.mark { none(mut r); return }$//~nobody else
 auto: silence never ends it~app/core/auto.blood~s/ \&\& s.now >= r.until \&\& r.step != .Yield { fail/ \&\& s.now >= r.until + 9999 { fail/~nobody else
-auto: it comes in beside a code~app/core/auto.blood~s/let there = !paused \&\& !busy(s) \&\& /let there = !paused \&\& /~nobody else
+auto: it comes in beside a code~app/core/auto.blood~s/let there = !paused \&\& !rests \&\& !busy(s) \&\& /let there = !paused \&\& !rests \&\& /~nobody else
 auto: a second session with one device~app/core/auto.blood~s/^    if stands(s, r.peer) { over(mut r); return }$//; s/if r.peer == 0 || stands(s, r.peer) {/if r.peer == 0 {/; s/if s.linked_to(id) \&\& !s.end_silent(.*) { over(mut r); return }$//~two open devices are linked
 auto: the third device's link takes the first's place~app/flow.blood~s/if new.on() { s.sharing.links.push(move new) }/new.end()/~a third open device gets
 auto: a link that ended stays~app/flow.blood~s/if now.on() { if s.flow.on() { s.sharing.links.push(move now) } else { s.flow = move now } }/if now.on() { s.sharing.links.push(move now) }/~a third open device gets
@@ -132,7 +132,7 @@ auto: a copy that was not written counts as kept~app/core/inbox.blood~s/ || !app
 auto: what a device had is not asked~app/core/auto.blood~s/if !(if a.from > 0 { e.updated_at > a.from/if !(if false { e.updated_at > a.from/~a disk with no room
 auto: how it goes is not said~app/core/link.blood~s/if way == "direct" .. way == "relay" { m.raw/if false { m.raw/~a message of a newer app
 auto: it is said again and again~app/core/link.blood~s/^    told = way$/    told = ""/~how it goes is said
-auto: a stranger is looked at again~app/core/auto.blood~s/{ r.again = .None; r.tried = .Refused; over(mut r); return }/{ r.tried = .Refused; over(mut r); return }/~nobody else
+auto: a stranger is looked at again~app/core/auto.blood~s/{ r.again = .None; over(mut r); return }/{ over(mut r); return }/~nobody else
 auto: the same name after a lock~app/core/auto.blood~s/^        s.sharing.auto.round += 1$//~how it goes is said
 addresses: an old one undoes a newer one~app/core/addresses.blood~s/ \&\& h <= b.stamp(t.0)) { continue }/ \&\& false) { continue }/~addresses: a newer one wins
 addresses: an app without iroh takes iroh's alone~app/core/addresses.blood~s/|| iroh \&\& s.starts_with/|| s.starts_with/~an address of iroh
@@ -178,7 +178,7 @@ owner: a member by its id alone~app/core/share.blood~s/app.pair.same(x.identity,
 owner: its own device is asked about~app/core/share.blood~s/^    if mine \&\& (m.maybe/    if false \&\& (m.maybe/~a device of the vault itself
 owner: a member of another vault is told it is none~app/core/share.blood~s/^    if id.is_empty() || (m.maybe("mark") ?? "") != mark {/    if id.is_empty() {/~a device of the vault itself
 owner: a bot gets the passwords~app/core/share.blood~s/ agent, ask: agent }/ agent }/~a device of the vault itself
-owner: it waits for ever~app/core/share.blood~s/^                if h.step == .Sending \&\& s.now >= h.until.*$//~a device of the vault itself
+owner: it waits for ever~app/core/share.blood~s/^                if h.all_went() \&\& s.now >= h.quiet + LAST.*$//~a device of the vault itself
 owner: a lock does not end it~app/groups/sharing.blood~s/^    if s.sharing.share.on() { s.sharing.unshared.push.*$//~a device of the vault itself
 share: up to date with what it does not have~app/core/shares.blood~s/^        t.for_member(m.id)$//~a member: its line
 share: what was reckoned stays after a lock~app/groups/sharing.blood~s/auto: move auto, news: s.sharing.news }/auto: move auto, news: s.sharing.news, given: std.mem.replace(mut s.sharing.given, .None) }/~the switch on an entry
@@ -219,14 +219,21 @@ mine: Search is not looked for in the names~app/screens/with_me.blood~s/ if q.is
 mine: Send code twice~app/screens/share.blood~s/if code.is_empty() || s.sharing.sending_code || /if code.is_empty() || /~Send code: the
 mine: a menu that did not come is not told~app/groups/sharing.blood~s/s.version += 1; if bad { fail app.call.Fault/s.version += 1; if false { fail app.call.Fault/~Send code: the
 mine: the menu is elsewhere~app/screens/share.blood~s/let y = s.h \* 0.5 + s.share_side() \* 0.5/let y = s.h * 0.5/~Send code: the
-tries: a refusal is said to be a failure~app/core/auto.blood~s/r.tried = .Refused; over(mut r)/over(mut r)/~three devices: no address
-tries: what ended is a failure~app/core/auto.blood~s/^            r.tried = .Ended$//~three devices: no address
-tries: one with a session is said to be tried~app/core/auto.blood~s/if r.0 != o.me \&\& !has_session(s, r.0) { all.push/if r.0 != o.me { all.push/~three devices: no address
-tries: a missing address is no answer~app/core/auto.blood~s/if !x.3 { .NoAddress } else if going/if !x.3 { .NoAnswer } else if going/~three devices: no address
-tries: a name is not remembered~app/core/auto.blood~s/s.sharing.auto.tries.learn(r.pin, called(s, r))/false/~three devices: no address
-tries: the time of a try that goes on moves~app/core/tries.blood~s/if x.what == what \&\& x.pin == pin.to_vec() { return false }/if false { return false }/~the lines and the one hint
+leaving: it begins while the vault is open~app/core/leaving.blood~s/^    if s.open.there() { if l.away .*$//; s/pub fn leaves(s: app.App) -> bool { !s.open.there() \&\& /pub fn leaves(s: app.App) -> bool { /~it does not begin while
+leaving: Android's service for a vault that is open~app/core/leaving.blood~s/pub fn leaves(s: app.App) -> bool { !s.open.there() \&\& /pub fn leaves(s: app.App) -> bool { /~it does not begin while
+leaving: it begins while a job still has some of the vault~app/core/leaving.blood~s/ \&\& !s.old_waits() \&\& s.dropped.is_empty() \&\& s.none_out() }/ }/~left while the save
+leaving: a disk that hangs is waited for without end~app/core/leaving.blood~s/ \&\& s.now < s.sharing.auto.leave.since + LEAVE_MOST//~left while the save
+leaving: it does not wait until the others have it~app/core/leaving.blood~s/ \&\& !all_have(mut s) { return }/ \&\& false { return }/~left with a change: the vault
+leaving: it has no end with nobody there~app/core/leaving.blood~s/if s.now < s.sharing.auto.leave.until \&\& !all_have/if !all_have/~left with a change and nobody
+leaving: again each time for one change~app/core/leaving.blood~/^    s.sharing.auto.leave.owes = false$/d~left with a change
+leaving: an iPhone begins anew as it goes to sleep~app/core/leaving.blood~s/^    s.sharing.auto.leave.rests = true$//~left with a change: the vault
+leaving: a vault on one device asks for the time too~app/core/leaving.blood~s/if !more { s.sharing.auto.leave.owes = false; return }/if !more { return }/~it does not begin while
+leaving: a save in the app is not told~app/saves.blood~s/if fault.is_none() \&\& then.by_person() { app.auto.changed(mut s) }//~a person's save in the app
+leaving: a save made while locked is not told~app/screens/inbox.blood~s/if all.len() > s.sharing.unsynced { app.auto.changed(mut s) }//~a person's save in the app
+inbox: a name is not remembered~app/core/auto.blood~s/s.sharing.auto.names.learn(r.pin, called(s, r))/false/~the Inbox says who
+inbox: nobody connected is not said~app/screens/inbox.blood~s/if rows.is_empty() { inbox_note(mut v, s.t("Not connected."), c) }/if rows.is_empty() { }/~the Inbox says who
 tries: a piece of a code goes to another person~app/core/auto.blood~s/r.step == .Kept \&\& !elsewhere(r) \&\& (to == 0/r.step == .Kept \&\& r.role != .Member \&\& (to == 0/~a message for one of this vault
-fetch: the window waits for all of it~app/flow.blood~s/if s.flow.fetch.on() { s.keep_link(); return },/(),/~a first sync says
+fetch: the window waits for all of it~app/flow.blood~s/if s.flow.fetch.on() { s.more = true; s.keep_link(); return },/(),/~a first sync says
 fetch: it never ends~app/core/fetching.blood~s/^    if f.ids.is_empty() { f = Fetch {}; return }$//~a first sync says
 fetch: an ordinary sync is counted~app/core/fetching.blood~s/^pub const SHOWN: u64 = 50/pub const SHOWN: u64 = 1/~a first sync says
 fetch: what is here already is counted~app/core/fetching.blood~s/^    for t in a { out.insert(t.clone()) }$//~a first sync says
@@ -292,7 +299,7 @@ scan: Add device asks once it is locked~app/screens/adding.blood~s/^    s.ask_to
 scan: an ask before its code ends at once~app/screens/scan_asks.blood~s/^    if !s.items.scans.ahead.is_empty() .*$//~Export and Add device say it
 round: the decoy has one of its own~app/core/session.blood~s/^    try { o.write(std.mem.replace(mut m.new, .None), now)? }/    if move std.mem.replace(mut m.new, .None) is .Some(d) { app.stored.write_all([move d])? }; try { o.write(.None, now)? }/~a save writes every slot once
 round: only what changed is written~app/core/stored.blood~s/if !own { if app.device.Disk.read(f)/if false { if app.device.Disk.read(f)/~a save writes every slot once
-round: the use of a new login has one of its own~app/saves.blood~s/if then is .Form { id, .. } { s.use_now(id);/if then is .Form { id, .. } { for e in s.uses_to_share() { all.push(e.clone()) } }; if false { let id = \"\";/~a new login is one round
+round: the use of a new login has one of its own~app/saves.blood~s/if then is .Form { id, .. } { s.use_now(id);/if then is .Form { id, .. } { for e in s.uses_to_share("") { all.push(e.clone()) } }; if false { let id = \"\";/~a new login is one round
 lock: it writes though nothing is new~app/jobs.blood~s/if !o.stored.recent_is_kept() {/if true {/~a new login is one round
 lock: what a disk refused is not tried again~app/core/stored.blood~s/let .Some(d) = s.on_disk else { return false }/let .Some(d) = s.on_disk else { return true }/~a new login is one round
 soon: a file's rights are lost~app/core/device.blood~s/if mode != 384 { std.os.fchmod/if false { std.os.fchmod/~a file that lies elsewhere too

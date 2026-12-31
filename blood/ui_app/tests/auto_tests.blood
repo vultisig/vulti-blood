@@ -60,7 +60,7 @@ pub fn Three.meet(mut t: Three, host: str, guest: str) {
 }
 
 /// A save on a locked device, at its time.
-fn save(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+pub fn save(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     provide { app.device.Memory(o.f), app.device.Guarded(o.k) } { assert try { let _ = app.inbox.add(login(site, "ada")?, app.device.Keys.public(), o.now)?; true } catch { app.call.Fault { .. } => false } }
     o.w.s.todo.push(.Sharing { work: .Unsynced })
     o.turn(wire)
@@ -479,6 +479,55 @@ test "a change goes over an open link at once, and the other side need not ask f
         t.b.turn(t.wire)
         t.b.turn(t.wire)
         assert !there(t.b, "yew.example") && t.a.w.s.flow.has.is_none()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+fn delete_there(mut o: app.setup_screens_tests.One, site: str) { let id = ""; for e in o.w.s.open.contents.entries { if e.host == site { id = e.id.clone() } }; o.w.s.todo.push(.Delete { id }) }
+/// How many changes this one would send now, by what it believes the other has.
+fn goes_next(o: app.setup_screens_tests.One) -> u64 {
+    try { let n: u64 = 0; for p in app.parts_for(o.w.s.open.stored.log, o.w.s.flow.has.clone() ?? [])? { n += app.fetching.changes(p)? }; n } catch { app.call.Fault { .. } => 999 }
+}
+fn said(t: Three) -> (u64, u64) { (t.a.w.s.flow.ch.sent, t.b.w.s.flow.ch.sent) }
+
+test "a deletion by the other side while it is known what that side has: taken once, not sent back with the next change, and nobody answers for ever" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        t.meet("Phone B", "Mac A")
+        t.pass(6)
+        for i in 0..3u64 { change(mut t.a, "elm$i.example", T0 + 10 + i); t.pass(3) }
+        assert there(t.b, "elm0.example") && there(t.b, "elm2.example") && t.a.w.s.flow.has.is_some()
+        // At rest each says by a ping every 20 s that it is there, and no more.
+        let quiet = said(t)
+        for _ in 0..12 { t.pass(5) }
+        let at0 = said(t)
+        let pings = (at0.0 - quiet.0, at0.1 - quiet.1)
+        delete_there(mut t.b, "elm1.example")
+        t.pass(5)
+        let at1 = said(t)
+        assert !there(t.b, "elm1.example")
+        assert !there(t.a, "elm1.example")
+        assert t.a.w.s.flow.has.is_some() && t.b.w.s.flow.has.is_some()
+        // The next change here: this record alone, by what the other is believed to have.
+        change(mut t.a, "oak.example", T0 + 40)
+        let n = goes_next(t.a)
+        t.pass(5)
+        let at2 = said(t)
+        assert there(t.b, "oak.example")
+        // A minute with nobody doing anything.
+        for _ in 0..12 { t.pass(5) }
+        let at3 = said(t)
+        // And the other way round, at the same moment as a change there.
+        delete_there(mut t.a, "elm2.example")
+        change(mut t.b, "yew.example", T0 + 120)
+        t.pass(8)
+        let at4 = said(t)
+        assert !there(t.a, "elm2.example") && !there(t.b, "elm2.example") && there(t.a, "yew.example")
+        for _ in 0..12 { t.pass(5) }
+        let at5 = said(t)
+        // The deletion and a fingerprint; then each has a change of its own to tell, once.
+        assert n == 1 && at1.0 - at0.0 <= 5 && at1.1 - at0.1 <= 6
+        assert pings.0 <= 3 && pings.1 <= 3 && (at3.0 - at2.0, at3.1 - at2.1) == pings && (at5.0 - at4.0, at5.1 - at4.1) == pings
         t.end()
     } catch { e => why(e) } }
 }
@@ -1124,7 +1173,7 @@ test "the other device locks while this one is still opening: it opens all the s
         std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("over.$sid", []))
         for _ in 0..3 { t.b.turn(t.wire) }
         assert t.b.kind() == "unlocked" && t.b.w.s.open.there() && t.b.w.s.error.is_empty() && !t.b.w.s.flow.on() && !t.b.w.s.linked_to(1)
-        assert t.b.seen().contains("Not linked") && !t.b.seen().contains("Connection lost")
+        assert t.b.seen().contains("AXButton Show code") && !t.b.seen().contains("Connection lost")
         t.end()
     } catch { e => why(e) } }
 }

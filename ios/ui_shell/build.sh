@@ -4,6 +4,7 @@
 #   WORDS             i18n/words of vultisig/vulti at 3f6bfc16; without it the app speaks English
 #   VB_DEBUG=1        not stripped, with every name in it
 #   VB_METALLIB       1: the build fails if the shaders cannot be compiled here. 0: they are left for the app's first start. Unset: compiled where this Mac can.
+#   VB_LOOKS=1        a test build that looks for news while it is out of sight, to measure its battery (reports/net/phone-away.md).
 #   VB_WATCH_APP      a built watch app (watch/drop-in.sh, then xcodebuild) to put in, as <the iPhone app's id>.watch (watch/embed.py).
 #                     Without VB_WATCH_APP there is none in it, and it still talks with one that a watch has.
 #   sim: signed for this Mac alone, with drive.m in it. device: NOT signed; it cannot be installed like that.
@@ -28,10 +29,11 @@ case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not th
 app="$out/$name.app"
 if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
 (cd "$w" && blood build app --target "$blood" --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
+looks=; [ "${VB_LOOKS:-}" != 1 ] || { extra="$extra -DVB_LOOKS" looks='-framework BackgroundTasks'; }
 capture=$(vb_name CAPTURE)      # release/capture: "allowed" leaves out main.m's cover in the app switcher
 cc() { xcrun -sdk "$sdk" clang -target "$target" "-DVB_CAPTURE_$capture=1" "$@"; }
 if vb_release; then more="$more $w/app/no_switches.c"; fi
-for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" "$here/WatchSeam.m" $more; do
+for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" "$here/WatchSeam.m" "$root/mac/ui-shell/no_dumps_apple.c" $more; do
     cc -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra -I"$o" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$f" -o "$o/$(basename "${f%.*}").o"
 done
 rm -rf "$app"; mkdir -p "$app"
@@ -61,7 +63,7 @@ objects=$(cd "$o" && ls ./*.o)
 # Smaller, with no other code in it (reports/handoff/ios/opt-1.md): local names and the table of where functions start go, equal functions are one.
 # VB_DEBUG=1 leaves both that and `strip` out, for a build that a debugger and a crash report can read.
 small="-Wl,-x -Wl,-deduplicate -Wl,-no_function_starts"; [ -z "${VB_DEBUG:-}" ] || small=
-(cd "$o" && cc -fobjc-arc -Wl,-dead_strip $small $objects libapp.a $swiftflags -framework UIKit -framework Foundation -framework Security -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
+(cd "$o" && cc -fobjc-arc -Wl,-dead_strip $small $objects libapp.a $swiftflags $looks -framework UIKit -framework Foundation -framework Security -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
     -framework LocalAuthentication -framework QuickLook -framework PhotosUI -framework AuthenticationServices -framework PDFKit -framework Vision -framework UserNotifications -framework AVFoundation -framework CoreMedia -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -framework WatchConnectivity -framework CoreBluetooth -framework NearbyInteraction -o "$app/vulti-blood")
 if [ -n "${WORDS:-}" ]; then
     python3 "$root/blood/i18n/pack.py" "$WORDS" "$app/words.pack"
@@ -123,6 +125,7 @@ cat > "$app/Info.plist" <<P
 </dict></plist>
 P
 xcrun --sdk "$sdk" actool "$root/mac/ui-shell/AppIcon.icon" --compile "$app" --platform "$sdk" --minimum-deployment-target 17.4 --target-device iphone --app-icon AppIcon --output-partial-info-plist "$o/icons.plist"
+[ -z "$looks" ] || python3 "$root/ios/lab/looks.py" "$app/Info.plist" "$id" || exit 1
 /usr/libexec/PlistBuddy -c "Merge '$o/icons.plist'" "$app/Info.plist"
 plutil -lint "$app/Info.plist" >/dev/null
 # What iOS does not have, or does not want named.

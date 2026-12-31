@@ -1,0 +1,14 @@
+// What the other devices called themselves in a session of this run of the app, for the Inbox (`Connections.names`). In memory alone.
+namespace app.called
+
+pub struct Names { all: Vec<(Vec<u8>, str)> = [] }
+
+/// A session said its name. Not an endless list, whatever comes.
+pub fn Names.learn(mut t: Names, pin: [u8], name: str) -> bool {
+    if name.is_empty() || pin.is_empty() { return false }
+    for n in mut t.all { if app.pair.same(n.0, pin) { if n.1 == name { return false }; n.1 = name.clone(); return true } }
+    if t.all.len() == 64 { try { let _ = t.all.remove(0)? } catch { _ => () } }
+    t.all.push((pin.to_vec(), name.clone()))
+    true
+}
+pub fn Names.of(t: Names, pin: [u8]) -> str { for n in t.all { if app.pair.same(n.0, pin) { return n.1.clone() } }; "" }
