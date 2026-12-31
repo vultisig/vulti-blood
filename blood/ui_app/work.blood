@@ -398,7 +398,8 @@ pub fn App.heed(mut s: App) needs { app.notices.Notices, app.device.Disk, app.de
             }
             s.heeding = true
             return
-        } else { app.system.came_to_front(mut s) }
+        }
+        if e == .Woke { app.link.Link.woke() } else { app.system.came_to_front(mut s) }
     }
 }
 

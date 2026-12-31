@@ -80,7 +80,7 @@ if [ -n "${WORDS:-}" ]; then
     resources=$w/localized; mv "$w/assets" "$w/stage/assets"
 fi
 # What the app is made from and under which licences, in every package (checks/notices/check.sh keeps the two files true to the tree).
-mkdir -p "$w/stage/assets"; cp "$here/../../LICENSE" "$here/../../NOTICE" "$here/../../THIRD-PARTY-NOTICES.md" "$w/stage/assets/"
+python3 "$here/../../checks/notices/parts.py" put android "$w/stage/assets"
 # The manifest as this package has it: the name people see, on the app and on all of it that another app shows (the share sheet, AutoFill, passkeys).
 # The preview's name distinguishes it there. A test build keeps the tree's unless VULTI_APP_NAME is set.
 manifest=$w/AndroidManifest.xml

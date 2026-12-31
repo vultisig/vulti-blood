@@ -23,7 +23,8 @@ test "what locks the vault, and what does not" {
     assert say(signal(MINE, "org.freedesktop.login1.Session.Lock", [])) == .Some(.ScreenLocked)
     assert say(signal("/other", "org.freedesktop.login1.Session.Lock", [])).is_none()
     assert say(signal("/org/freedesktop/login1", "org.freedesktop.login1.Manager.PrepareForSleep", [.Bool { v: true }])) == .Some(.Sleep)
-    assert say(signal("/org/freedesktop/login1", "org.freedesktop.login1.Manager.PrepareForSleep", [.Bool { v: false }])).is_none()
+    assert say(signal("/org/freedesktop/login1", "org.freedesktop.login1.Manager.PrepareForSleep", [.Bool { v: false }])) == .Some(.Woke)
+    assert say(signal("/org/freedesktop/login1", "org.freedesktop.login1.Manager.PrepareForSleep", [])).is_none()
     assert say(signal("/x", "org.gnome.ScreenSaver.ActiveChanged", [.Bool { v: true }])) == .Some(.ScreenLocked)
     assert say(signal("/x", "org.gnome.ScreenSaver.ActiveChanged", [])).is_none()
 }

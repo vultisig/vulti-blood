@@ -1,11 +1,11 @@
 # Which code each row of THIRD-PARTY-NOTICES.md is for, and which apps link it. checks/notices/parts.py reads this: it makes a platform's copy of the
 # notices from it, and holds every built program to it, both ways: what is linked and not told of here fails, and so does a row for what is not linked.
-#   row     platforms | how the row's first cell (in section 5 its second) begins | what of it a program has: names of Blood functions, package_namespace.function (a
+#   row     platforms (none: linked by no app yet; the row is in the repository's own file alone) | how the row's first cell (in section 5 its second) begins | what of it a program has: names of Blood functions, package_namespace.function (a
 #           regular expression), or data:TEXT for a table; "-" where a program's names cannot tell
 #   own     this repository's own packages and parts, which need no notice
 #   blood   packages of Blood's; the row "The compiler's runtime" is theirs
 #   file    a file that Blood's own notices name, with the row it belongs to, "tests": in its tests alone, or "absent NAMES": not linked today, and a build that links it fails
-# Platforms: mac ios watch wasm are compared with their programs. android wear linux windows carry the whole file.
+# Platforms: mac ios watch wasm android wear linux windows; linked.sh compares the program of each.
 row all | The compiler's runtime, the standard library | ^std\.
 row mac ios wasm linux windows android | `blood/net/tls`, from Blood's | ^tls_tls\.
 row all | Unicode tables: | ^std\.(case_|idna_|grapheme_)
@@ -28,17 +28,17 @@ row mac ios wasm linux windows android | `blood/net/libtailcat/letsencrypt.blood
 row mac ios linux windows android | `blood/net/wireguard`: | ^wireguard_
 row mac ios linux windows android | `blood/net/tcp6`: | ^tcp6_
 row mac ios linux windows android | `blood/net/nacl`: | ^nacl_
-row linux windows android | `blood/net/bonjour`: | ^bonjour_
+row linux windows | `blood/net/bonjour`: | ^bonjour_
 row all | `blood/psl/list.blood` | data:blogspot
 row all | `blood/p256`, `p384`, `xchacha` | (_key_shares\.p256|_key_shares\.p384|^xchacha_|_xchacha\.)
 row all | `blood/mlkem`, `mldsa` | (^mlkem_|mldsa|mlkem)
 row all | `blood/frost`, `sshroot` | _key_shares\.frost\.
 row all | `blood/genpass/bip39_english.blood` | data:abandon
 row mac ios wasm linux windows android | `blood/pkg_zxing` | ^zxing_
-row linux windows android | `blood/pkg_ocr`: | ^ocr_
-row linux windows android | the two networks themselves | -
+row none | `blood/pkg_ocr`: | ^ocr_
+row none | the two networks themselves | -
 row linux | `libwgpu_native.so`, beside | -
-row linux | `linux/ui_shell/dbus`: | -
+row linux | `linux/ui_shell/dbus`: | ^dbus_
 row windows | the installer's own program | -
 row windows | the browser extension's folder | -
 row android wear linux windows | the symbols: | -
@@ -49,6 +49,7 @@ blood std priv ui ui_ui image_image gpu_gpu color_color motion_motion objc_objc 
 own app actlog agent behind blob code_import cosign csv device emergency genpass health idscan item key_shares list_model login_page mac pairing passkey password_import
 own picture psl quick seal share sites sshroot sync tidy totp unlock usage vault vaults xchacha
 own ui_shell_ui_shell ui_keys_ui_keys apple_glass_apple_glass secure_secure here_here nearby_nearby nearby_apple_nearby_apple xchacha_xchacha mlkem_mlkem
+own linux_shell_linux_shell
 own page_page watch_view_watch_view watch_layout_watch_layout iroh_page_iroh_page
 file std/unicode.blood | Unicode tables:
 file std/url/idna/data.blood | Unicode tables:

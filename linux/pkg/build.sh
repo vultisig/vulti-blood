@@ -57,7 +57,7 @@ for n in 16 24 32 48 64 128 256; do install -D -m 0644 "$f/icons/$entry-$n.png" 
 install -D -m 0644 "$f/icons/$entry.svg" "$r/usr/share/icons/hicolor/scalable/apps/$entry.svg"
 install -D -m 0644 "$f/org.vulti.blood.desktop.policy" "$r/usr/share/polkit-1/actions/org.vulti.blood.desktop.policy"
 install -D -m 0644 "$f/$name-remind.service" "$r/usr/lib/systemd/user/$name-remind.service"; install -D -m 0644 "$f/$name-remind.timer" "$r/usr/lib/systemd/user/$name-remind.timer"
-install -D -m 0644 "$f/copyright" "$r/usr/share/doc/$name/copyright"; install -m 0644 "$here/../../NOTICE" "$here/../../THIRD-PARTY-NOTICES.md" "$r/usr/share/doc/$name/"
+install -D -m 0644 "$f/copyright" "$r/usr/share/doc/$name/copyright"; python3 "$here/../../checks/notices/parts.py" put linux "$t/notices"; install -m 0644 "$t/notices/NOTICE" "$t/notices/THIRD-PARTY-NOTICES.md" "$r/usr/share/doc/$name/"
 if vb_reviewed; then
     sed -i '1s/^Vulti Blood, an experiment\. /Vulti Blood. /' "$r/usr/share/doc/$name/copyright"
     ! head -1 "$r/usr/share/doc/$name/copyright" | grep -q experiment || vb_die "copyright is not as expected"

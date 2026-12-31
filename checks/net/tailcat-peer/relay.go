@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/binary"
 	"expvar"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -74,11 +76,7 @@ func startRelay(refuseDERP bool) *relay {
 	if relayIP != "127.0.0.1" {
 		r.tls.Listener.Close()
 		var err error
-		port := os.Getenv("VN_RELAY_PORT") // a kept vault's addresses name it: the same in each run (../two/sync.py)
-		if port == "" {
-			port = "0"
-		}
-		r.tls.Listener, err = net.Listen("tcp4", relayIP+":"+port)
+		r.tls.Listener, err = net.Listen("tcp4", relayIP+":"+cmp.Or(os.Getenv("VN_RELAY_PORT"), "0"))
 		check(err)
 	}
 	r.tls.Config.ErrorLog = quiet
@@ -97,7 +95,8 @@ func startRelay(refuseDERP bool) *relay {
 	r.tap, err = net.Listen("tcp4", "127.0.0.1:0")
 	check(err)
 	go r.runTap()
-	r.stun, err = net.ListenUDP("udp4", &net.UDPAddr{IP: net.ParseIP(relayIP)})
+	stunPort, _ := strconv.Atoi(os.Getenv("VN_STUN_PORT"))
+	r.stun, err = net.ListenUDP("udp4", &net.UDPAddr{IP: net.ParseIP(relayIP), Port: stunPort})
 	check(err)
 	go func() {
 		buf := make([]byte, 2048)
