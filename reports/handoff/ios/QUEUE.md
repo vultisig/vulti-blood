@@ -544,6 +544,10 @@ compiles `mac/differential/picture-time/time.c` with `-DPICTURE_TIME_IN_APP` and
 **69. THE IPHONE'S SPEED TABLE, IN THE SIMULATOR (2026-12-31 21:45 UTC, speed-of-work). Needs neither the owner nor the phone; some 20 minutes.** `reports/speed-of-work/iphone.md`, "For the Mac agent", as it stands there; Apple's compiler has not
 seen the program: its errors whole. On the phone itself only in a trial app beside the installed one, under the id `org.vulti.blood.screens` if its profile is there already; if it is not, register nothing, and say so.
 
+**70. THREE THINGS OF THE IPHONE THAT ONLY A MAC OR A PHONE SHOWS (2026-12-31 22:40 UTC, from session A by way of release), on 4443. (b) and (c) in the simulator; (a) on the phone, test vault only.**
+(a) Open the vault, lock, go to a site with a one-time code and to one with a passkey that the vault has: both are offered above the keyboard. Delete that TEST vault: neither is offered any more. If the phone holds any vault that you did not make for testing, do not delete anything: only the first half, and say so.
+(b) Open the app on iOS 17: it starts. (c) Start an export and, with the Files sheet open, read the protection class of the file under `tmp/vulti-save/vulti-preview` (`NSFileProtectionKey`): Complete. It fails without a word, so the class itself in the log.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
