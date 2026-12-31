@@ -825,3 +825,18 @@ later. The earlier 27.0 (1) install of today is replaced by it. Still not known:
 So the build on Blood 0.0.27 starts on a real iPhone, finds the vault and key that were there (no "device key
 changed"), and the iPhone and the Mac unlock together. Which Mac build, which road (one Wi-Fi or the relay) and
 the seconds: not told. The rest of the "Check first" list is open.
+
+**The iPhone has c890c5644 (2026-12-31).** Installed by the owner's "Install it" in my session, over the app, its data
+kept. c890c5644 is `vulti-wip/landing-6`: not on main when I built it, and I have seen no gate result for it.
+- One change of mine, not pushed (6abbefca7): the apostrophes out of the message at `blood/ui_app/workspace.sh` line 33.
+  macOS's bash 3.2 takes them for an open quote and the build stops ("unexpected EOF"). The app's code is c890c5644's.
+- Built as before: compiler 565f42c7, Xcode unsigned, signed offline with the three profiles already here.
+  28,197,796 bytes, AutoFill and Share inside, no watch app. Program SHA-256
+  `ba87d89092bd7b10cac53daf0abfeff6b53ff8307a484d8d31ab1f2aa2b3a61a`: the number, 26.46 (4422), does not tell it from
+  the one before.
+- Checked before installing: signed entitlements the same as f90621f26's for the app and both extensions; the names in
+  the programs the same; `test-update.py` "rejected 9 incompatible updates"; `setup-codes.py` passes; the icon is red
+  (looked at); `VultiCapture` allowed.
+- **Before:** 26.46 (4422) from f90621f26. **Now:** 26.46 (4422) from c890c5644; launched; the same process after 14 s.
+- Not run: any test suite on this commit, and a walk through the app. What the screen shows: not yet told by the owner.
+- Watch: no real watch is visible to this Mac.
