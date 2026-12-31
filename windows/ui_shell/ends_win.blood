@@ -3,6 +3,10 @@ namespace app.ends_win
 
 pub shareable extern service Adapters {
     fn list(mut to: [u8]) -> i64 = "vw_addresses"
+    /// For `road.Options.changes`: a socket that is readable when this PC has another address or another way out: Wi-Fi, a cable, a VPN. Once for the program, and
+    /// `unwatch` when the road is closed. -1: Windows does not tell.
+    fn watch() -> i32 = "vw_net_watch"
+    fn unwatch() = "vw_net_end"
 }
 
 /// The same, for a test to answer.

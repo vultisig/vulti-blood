@@ -1,7 +1,7 @@
 // The way to other devices, in the place of core/open_road.blood: Blood's own Bonjour, and a bell that is Windows' event.
 namespace app
 
-layer Rings: road.Bell needs { ui_shell.bell.Events } { fn ring(bell: i32) { ui_shell.bell.rung(bell) } fn came(from: i32) -> bool { ui_shell.bell.came(from) } }
+layer Rings: road.Bell needs { ui_shell.bell.Events } { fn ring(bell: i32) { ui_shell.bell.rung(bell) } fn came(from: i32) -> bool { ui_shell.bell.Events.network(from) != 0 } }
 
 /// Whether this app has iroh, as the layer below says (`Iroh.isLinked`): without it an address of iroh's alone is of no use (core/addresses.blood).
 pub const HAS_IROH: bool = true

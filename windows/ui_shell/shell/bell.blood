@@ -11,6 +11,8 @@ pub shareable service Events {
     fn wait(event: u64, ms: u32) -> u32
     /// No bell's: it stands here because whoever holds the file calls holds this service (app.win.one_time).
     fn times(path: [u8], ns: i64) -> i32
+    /// Nor this: whether something came by the socket of c/addresses.c, `vw_net_watch`, which it takes out.
+    fn network(from: i32) -> i32
 }
 pub shareable extern service Kernel {
     fn make(security: u64, by_hand: i32, on: i32, name: u64) -> u64 = "CreateEventW"
@@ -18,6 +20,7 @@ pub shareable extern service Kernel {
     fn off(event: u64) -> i32 = "ResetEvent"
     fn wait(event: u64, ms: u32) -> u32 = "WaitForSingleObject"
     fn times(path: [u8], ns: i64) -> i32 = "vw_one_time"
+    fn network(from: i32) -> i32 = "vw_net_came"
 }
 pub layer Live: Events needs { Kernel } {
     fn make(security: u64, by_hand: i32, on: i32, name: u64) -> u64 { Kernel.make(security, by_hand, on, name) }
@@ -25,6 +28,7 @@ pub layer Live: Events needs { Kernel } {
     fn off(event: u64) -> i32 { Kernel.off(event) }
     fn wait(event: u64, ms: u32) -> u32 { Kernel.wait(event, ms) }
     fn times(path: [u8], ns: i64) -> i32 { Kernel.times(path, ns) }
+    fn network(from: i32) -> i32 { Kernel.network(from) }
 }
 
 /// It is never closed, so make one for the life of the app. A handle's upper half says nothing (Microsoft: "64-bit versions of Windows use 32-bit handles
