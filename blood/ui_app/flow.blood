@@ -163,7 +163,9 @@ pub fn App.sessions(s: App) -> Vec<(str, bool)> {
     for g in s.sharing.unjoined { one_session(mut all, g.side.ch) }
     for h in s.sharing.unshared { one_session(mut all, h.side.ch) }
     for l in s.sharing.links { one_session(mut all, l.ch) }
-    for r in s.sharing.auto.runs { if r.ch.there() { all.push((r.ch.sid.clone(), false)) } }
+    for r in s.sharing.auto.runs { if r.ch.there() { all.push((r.ch.sid.clone(), false)) }; app.lanes.sessions(r.ch, mut all) }
+    app.lanes.sessions(s.flow.ch, mut all)
+    for l in s.sharing.links { app.lanes.sessions(l.ch, mut all) }
     all
 }
 
@@ -460,7 +462,7 @@ fn App.attach(mut s: App, move ch: app.link.Channel, peer: u8, pin: [u8]) needs 
     let was = std.mem.replace(mut s.flow, Flow { stored: app.stored.Stored.empty(), turn: .Linked, ch: move ch, peer, pin: pin.to_vec() })
     s.flow.told = s.log_version()
     s.flow.says_where = s.flow.ch.host
-    try { for m in s.waiting_own(s.flow.peer) { s.flow.ch.send_whole(m)? }; s.send_summary()? } catch { app.call.Fault { .. } => s.flow.end() }
+    try { app.lanes.offer(mut s.flow.ch)?; for m in s.waiting_own(s.flow.peer) { s.flow.ch.send_whole(m)? }; s.send_summary()? } catch { app.call.Fault { .. } => s.flow.end() }
     if was.on() { let new = std.mem.replace(mut s.flow, move was); if new.on() { s.sharing.links.push(move new) } }
     s.version_up()
 }

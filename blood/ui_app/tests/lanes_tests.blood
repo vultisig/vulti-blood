@@ -1,0 +1,113 @@
+/// Two devices with more than one connection between them, over the wire in memory (core/lanes.blood): what is changed on one reaches the other whichever of
+/// them is cut or stands still, once.
+namespace app.lanes_tests
+
+const T0: u64 = 1766700000
+
+fn put(t: app.auto_tests.Three, file: str, text: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set(file, std.bytes.of_str(text))) }
+fn drop(t: app.auto_tests.Three, file: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| { let _ = f.take(file) }) }
+fn read(t: app.auto_tests.Three, file: str) -> str { std.text.from_utf8_lossy(std.sync.Shared.with_mutex<app.device.Files, Vec<u8>>(t.wire, |mut f: app.device.Files| -> Vec<u8> { f.get(file) ?? [] })) }
+
+/// So many tenths of a second, a round in each.
+fn tick(mut t: app.auto_tests.Three, n: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    for _ in 0..n {
+        put(t, "clock", "${(std.num.parse_u64(read(t, "clock")) ?? 0) + 100}")
+        t.rounds(1)
+    }
+}
+
+/// How many ways the link of this device has; 0: it numbers nothing.
+fn lanes(o: app.setup_screens_tests.One) -> u64 { for m in o.w.s.flow.ch.many { return m.lanes.len() }; 0 }
+fn in_use(o: app.setup_screens_tests.One) -> str { o.w.s.flow.ch.sid.clone() }
+
+/// A and B, open and linked by a relay ("conn1"), and then, if `two`, by the local network as well ("conn2").
+fn linked(both: bool, two: bool) -> app.auto_tests.Three needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let t = app.auto_tests.Three.new(2, false)?
+    put(t, "clock", "1000000")
+    put(t, "ways.Mac A", "aaaaaaaa")
+    if both { put(t, "ways.Phone B", "bbbbbbbb") }
+    put(t, "by.conn1", "tailcat")
+    put(t, "way.conn1", "relay")
+    t.meet("Mac A", "Phone B")
+    t.pass(9)
+    tick(mut t, 5)
+    assert t.a.w.s.flow.on() && t.b.w.s.flow.on()
+    if two {
+        put(t, "by.conn2", "near")
+        put(t, "way.conn2", "local")
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        tick(mut t, 60)
+    }
+    t
+}
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+
+test "a second connection joins the link that is there, and the better one is used" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked(true, true)?
+        assert lanes(t.a) == 2 && lanes(t.b) == 2
+        assert in_use(t.a) == "conn2" && in_use(t.b) == "conn2"
+        // It is one link still, and no session beside it.
+        assert app.auto_tests.steps(t.a) == "" && app.auto_tests.steps(t.b) == "" && t.a.w.s.sharing.links.is_empty()
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 100)
+        tick(mut t, 5)
+        assert app.auto_tests.there(t.b, "elm.example")
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "the way in use is cut: what is changed then and after goes by the other, and nobody sees a change" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked(true, true)?
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 100)
+        put(t, "over.conn2", "")
+        tick(mut t, 3)
+        assert app.auto_tests.there(t.b, "elm.example") && lanes(t.a) == 1 && lanes(t.b) == 1
+        app.auto_tests.change(mut t.b, "fir.example", T0 + 110)
+        tick(mut t, 3)
+        assert app.auto_tests.there(t.a, "fir.example") && t.a.w.s.flow.on()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "the way in use stands still, and says nothing of it: within a second the other has it, and what comes late by the first does nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked(true, true)?
+        put(t, "still.conn2", "")
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 100)
+        tick(mut t, 10)
+        assert app.auto_tests.there(t.b, "elm.example") && in_use(t.a) == "conn1"
+        drop(t, "still.conn2")
+        tick(mut t, 70)
+        assert in_use(t.a) == "conn2" && lanes(t.a) == 2 && t.a.w.s.flow.on() && t.b.w.s.flow.on()
+        app.auto_tests.change(mut t.b, "fir.example", T0 + 110)
+        tick(mut t, 3)
+        assert app.auto_tests.there(t.a, "fir.example")
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "with a device that does not know of it all is as before; and one way alone asks for another" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked(false, false)?
+        assert lanes(t.a) == 0 && lanes(t.b) == 0
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 100)
+        tick(mut t, 3)
+        assert app.auto_tests.there(t.b, "elm.example")
+        t.end()
+        let u = linked(true, false)?
+        assert lanes(u.a) == 1 && lanes(u.b) == 1
+        // The only way ends: for as long as none is there the changes wait, and the next connection takes them.
+        put(u, "over.conn1", "")
+        app.auto_tests.change(mut u.a, "elm.example", T0 + 100)
+        tick(mut u, 5)
+        assert !app.auto_tests.there(u.b, "elm.example") && u.a.w.s.flow.on()
+        put(u, "by.conn2", "iroh")
+        u.meet("Phone B", "Mac A")
+        u.pass(9)
+        tick(mut u, 5)
+        assert app.auto_tests.there(u.b, "elm.example") && lanes(u.a) == 1
+        u.end()
+    } catch { e => why(e) } }
+}

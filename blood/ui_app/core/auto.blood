@@ -644,12 +644,14 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
                 return
             }
             if r.peer == 0 { as_member(mut s, mut r)?; return }
+            if joined(mut s, mut r, .None) { return }
             if r.peer == 0 || stands(s, r.peer) { over(mut r); return }
             // Both may connect to each other at once: the one with the lower number does, the other only if that did not come. Not while a person waits, here or there.
             r.step = .Yield
             r.until = if o.me > r.peer && !r.urgent && !waited_for(s) { s.now + YIELD } else { s.now }
         }
         .SyncHello => if m.t() == "code_piece" { asker(mut s, mut r, m)? }
+            else if m.t() == "way_join" { if !joined(mut s, mut r, .Some(m.bytes("link")?)) { over(mut r) } }
             else if m.t() == "scan_ask" || m.t() == "scan_ask_end" {
                 // From one of this vault's own devices alone, as over a session; then it is over (`takeScanOnly`).
                 r.peer = if own(s) is .Some(o) { id_of(o, r.pin) } else { 0 }
@@ -685,6 +687,42 @@ fn asker(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, ap
     r.until = s.now + 120
     // Answered before: the half came by another way first.
     if s.items.split.made_for(r.said_own, s.now) is .Some(b) { r.ch.send_whole(b)? }
+}
+
+/// The session is one more way of a link that is there with the same device (core/lanes.blood). True: it has gone over into that.
+fn joined(mut s: app.App, mut r: Run, asked: Option<Vec<u8>>) -> bool needs { app.link.Link } {
+    let done = app.lanes.join(mut s.flow.ch, mut r.ch, r.pin, asked)
+    for i in 0..s.sharing.links.len() { if !done { done = app.lanes.join(mut s.sharing.links[i].ch, mut r.ch, r.pin, asked) } }
+    for i in 0..s.sharing.auto.runs.len() { if !done && s.sharing.auto.runs[i].step == .Kept { done = app.lanes.join(mut s.sharing.auto.runs[i].ch, mut r.ch, r.pin, asked) } }
+    if !done { return false }
+    app.call.end(r.half)
+    r.half = 0
+    // Its connection goes on, so nobody is done with it.
+    r.linked = true
+    r.dialled = 0
+    r.step = .Over
+    true
+}
+
+/// After each round: when the next one has to come for the links' own sake, and which devices are to be dialled once more beside the connection there is.
+pub fn ways(s: app.App) needs { app.device.Disk, app.link.Link } {
+    let due = std.num.min(app.lanes.due(s.flow.ch), std.u64.MAX)
+    for l in s.sharing.links { due = std.num.min(due, app.lanes.due(l.ch)) }
+    for r in s.sharing.auto.runs { due = std.num.min(due, app.lanes.due(r.ch)) }
+    app.link.Link.ring_at(due)
+    let more: Vec<(u8, str, bool, bool)> = []
+    if s.sharing.auto.on {
+        let b = if s.open.there() { app.addresses.of_vault(s.open.stored) } else { app.addresses.beside() }
+        more_for(mut more, b, s.flow.peer, s.flow.ch)
+        for l in s.sharing.links { more_for(mut more, b, l.peer, l.ch) }
+        for r in s.sharing.auto.runs { if r.step == .Kept && !elsewhere(r) { more_for(mut more, b, r.peer, r.ch) } }
+    }
+    app.link.Link.more(more)
+}
+fn more_for(mut all: Vec<(u8, str, bool, bool)>, b: app.addresses.Book, id: u8, c: app.link.Channel) needs { app.link.Link } {
+    let (tailcat, iroh) = app.lanes.wants(c)
+    if !tailcat && !iroh || id == 0 { return }
+    if b.of(id) is .Some(a) { all.push((id, a, tailcat, iroh)) }
 }
 
 /// The session becomes a link, which has its channel from here on.
@@ -757,6 +795,7 @@ fn keep_open(s: app.App, mut r: Run, role: Role) needs { app.link.Link } fails {
     r.role = role
     r.file_until = s.now + 30
     r.looked_at = s.now
+    app.lanes.offer(mut r.ch)?
     // What a person waits for goes before the package, the log and the boxes.
     for m in s.waiting_own(r.peer) { r.ch.send_whole(m)? }
 }

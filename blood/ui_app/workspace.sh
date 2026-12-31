@@ -140,7 +140,7 @@ for f in Path(sys.argv[1]).glob("*.blood"):
 P
 # The network (reports/net/for-the-app.md): packages of their own. `xchacha` is one of them, and the core uses that one: two of a
 # name in one workspace are refused.
-net="tls secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat bonjour nearby nearby_apple here road"
+net="tls secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat bonjour nearby nearby_apple here road ways"
 rm -rf "$to/blood"
 nets="blood/xchacha blood/mlkem blood/pkg_zxing $(for n in $net; do echo blood/net/$n; done) $(for n in relay link node stream quic app; do echo blood/net/iroh/$n; done)"
 committed $nets

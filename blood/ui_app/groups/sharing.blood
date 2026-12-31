@@ -961,6 +961,7 @@ pub fn tend(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     }
     if s.sharing.with_me_on && s.sharing.ship.is_none() { s.sharing.with_me_on = false; s.lay_out(); s.version += 1 }
     app.link.Link.keep(s.sessions())
+    app.auto.ways(s)
     // Delete vault took what waited for it as well.
     if !s.has_main && s.sharing.unsynced > 0 { s.count_unsynced() }
     if !s.open.there() { return }
