@@ -43,7 +43,7 @@ struct Auto {
 }
 
 /// A connection of this kind that is being made: to `instance`, or, empty, to device `id`, by tailcat or, `far`, by iroh.
-linear struct Knock { pipe: road.pipe.Pipe, instance: Vec<u8>, id: u8, since: u64, far: bool }
+linear struct Knock { pipe: road.pipe.Pipe, instance: Vec<u8>, id: u8, since: u64, far: bool, at: Option<std.sys.SocketAddr> = .None }
 
 // ---- the calls
 
@@ -267,7 +267,7 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
         s.auto.seen[i].next = h.next + 1
         s.auto.seen[i].next_at = now + NEXT_ADDRESS
         match move road.pipe.Pipe.dial(h.at[h.next]) {
-            .Ok(p) => s.knocks.push_linear(Knock { pipe: p, instance: h.instance.clone(), id: 0, since: now, far: false }),
+            .Ok(p) => s.knocks.push_linear(Knock { pipe: p, instance: h.instance.clone(), id: 0, since: now, far: false, at: .Some(h.at[h.next]) }),
             .Err(why) => s.note("dial, this network, ${kind_of(h.at[h.next])}: $why"),
         }
     }
@@ -341,10 +341,11 @@ fn knock_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.C
             if !met && last { nobody(mut s, instance, id) }
         } else if there {
             s.note("dial, ${if near { "this network" } else if k.far { "iroh" } else { "tailcat" }}: open, ${now - k.since} ms")
-            let Knock { pipe, instance, id, .. } = move k
+            let Knock { pipe, instance, id, at, .. } = move k
             for d in mut s.auto.dials { if !near && d.id == id { d.state = 0 } }
             meet(mut s, move pipe, false, instance, id, now)
             let last = s.sessions.len() - 1
+            s.sessions[last].near = at
             if move early.pop_front() is .Some(f) { s.sessions[last].got.push_back(move f) }
         } else { s.knocks.push_linear(move k) }
         }
@@ -371,7 +372,8 @@ fn free(mut h: Seen, due: u64) {
 fn parted(mut s: State, i: u64, now: u64) {
     let x = s.sessions[i].clone()
     if x.host { return }
-    let due = if x.said == 1 { std.u64.MAX } else if x.said == 2 { now + x.again } else if x.taken > 0 || x.got.len() > 0 { now + RECHECK } else { now + RETRY }
+    // Its other addresses are tried at once.
+    let due = if x.lost { now } else if x.said == 1 { std.u64.MAX } else if x.said == 2 { now + x.again } else if x.taken > 0 || x.got.len() > 0 { now + RECHECK } else { now + RETRY }
     for h in mut s.auto.seen { if x.instance.len() > 0 && h.instance == x.instance { free(mut h, due) } }
     for d in mut s.auto.dials { if x.device != 0 && d.id == x.device { d.busy = false } }
 }

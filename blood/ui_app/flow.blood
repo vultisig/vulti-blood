@@ -481,6 +481,21 @@ pub fn App.linked_to(s: App, id: u8) -> bool {
     false
 }
 
+/// Ends the link with that device if nothing has come by it for some seconds. False: something has.
+pub fn App.end_silent(mut s: App, id: u8) -> bool {
+    let gone = s.end_if_silent(id)
+    s.each_link() { mut s => if s.end_if_silent(id) { gone = true } }
+    if gone { s.version_up() }
+    gone
+}
+fn App.end_if_silent(mut s: App, id: u8) -> bool {
+    if s.flow.turn != .Linked || s.flow.peer != id || s.flow.heard.at == 0 || s.now < s.flow.heard.at + SILENT { return false }
+    s.flow.end()
+    true
+}
+/// Two that connect to each other at once are through with it sooner.
+const SILENT: u64 = 5
+
 /// `f` with each of the other links in `flow`'s place. One that ended goes; the first takes the place of a `flow` that did.
 fn App.each_link(mut s: App, f: |mut App| -> ()) {
     for l in move std.mem.replace(mut s.sharing.links, []) {

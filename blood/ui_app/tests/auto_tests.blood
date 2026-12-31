@@ -277,6 +277,65 @@ test "two open devices are linked, once, by whoever comes first, and a change re
     } catch { e => why(e) } }
 }
 
+test "a link that ended on one side without a word: the other lets it go for the new one, but not one that something comes by" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for wait in [1u64, 7] {
+            let t = Three.new(2, false)?
+            t.meet("Phone B", "Mac A")
+            t.pass(6)
+            assert t.a.w.s.linked_to(2) && t.b.w.s.linked_to(1)
+            // The last word came by it just now; then the cable is pulled.
+            change(mut t.a, "elm.example", T0 + 10)
+            t.pass(1)
+            let was = t.b.w.s.flow.ch.sid.clone()
+            t.a.w.s.flow.end()
+            t.pass(wait)
+            t.meet("Phone B", "Mac A")
+            t.rounds(8)
+            assert t.b.w.s.linked_to(1) && t.b.w.s.sharing.links.is_empty()
+            assert (t.b.w.s.flow.ch.sid != was) == (wait == 7)
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
+/// The keys of a device that is locked: all is there, and the identity signs nothing. A simulator's and a test's own always sign.
+layer Mute(soft: std.sync.Shared<std.sync.Mutex<app.device.Soft>>): app.device.Keys {
+    fn person(_reason: str) -> bool { false }
+    fn ecdh(_peer: [u8], mut _out: [u8]) -> bool { false }
+    fn identity() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.identity() } }
+    fn public() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.public() } }
+    fn identity_key() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.identity_key() } }
+    fn sign(_message: [u8]) -> Vec<u8> { [] }
+    fn seed() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.seed() } }
+    fn enclave() -> bool { true }
+    fn ssh_make() -> Vec<u8> { [] }
+    fn ssh_sign(_blob: [u8], _message: [u8]) -> Vec<u8> { [] }
+    fn ssh_drop(_blob: [u8]) -> bool { false }
+}
+
+/// What a guest and then a host say that cannot sign, "" for an answer.
+fn unsigned(a: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, b: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) -> (str, str) needs { key_shares.Vc } fails { app.call.Fault } {
+    let any = app.pair.allowed(.None)
+    let (half, qr) = provide { app.device.Guarded(a) } { app.pair.initiator(app.auto.SYNC)? }
+    let guest = provide { Mute(b) } { try { let (h, _) = app.pair.responder(qr, any)?; app.call.end(h); "" } catch { app.call.Fault { why, .. } => why.clone() } }
+    let (h, response) = provide { app.device.Guarded(b) } { app.pair.responder(qr, any)? }
+    app.call.end(h)
+    let host = provide { Mute(a) } { try { let (h, _) = app.pair.answered(half, response, any)?; app.call.end(h); "" } catch { app.call.Fault { why, .. } => why.clone() } }
+    app.call.end(half)
+    (guest, host)
+}
+
+test "a device whose key does not sign gives no answer without its end, which the other could only call malformed: guest and host" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, true)?
+        let (guest, host) = unsigned(t.a.k, t.b.k) catch { e => (e.why.clone(), "") }
+        t.end()
+        assert guest == "This device's key did not sign"
+        assert host == "This device's key did not sign"
+    } catch { e => why(e) } }
+}
+
 test "a third open device gets a link of its own: a change reaches all, and one that goes leaves the other" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let foreign = app.core_tests.soft_of(4)?.identity.clone()

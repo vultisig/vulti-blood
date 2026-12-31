@@ -236,6 +236,74 @@ test "hurry while a dial is under way: once that ends in nothing the device is d
     }
 }
 
+/// Bonjour names the host at this port, or no more.
+fn named(r: Road, port: u16, on: bool) {
+    r.all.with_mutex({ mut s =>
+        s.found = if on { [nearby.Found { instance: b"00112233445566aa".to_vec(), txt: b"\x06auto=1".to_vec(), at: [std.sys.SocketAddr.localhost(port)] }] } else { [] }
+        s.rouse()
+    })
+}
+/// Whether session `sid` ends within so many hundredths of a second.
+fn ends(r: Road, sid: str, wait: u64) -> bool needs { std.sys.Clock } {
+    for _ in 0..wait { if r.over(sid) { return true }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+    false
+}
+
+test "a session whose address Bonjour takes back: kept while somebody is there, over within 3 s when nobody is, and linked by another way" {
+    for there in [true, false] {
+        provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Quick, Town } {
+            match move try std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {}) {
+                .Err(_) => assert false,
+                .Ok(at) => {
+                    let port = std.sys.Net.local_port(at) catch { _ => 0 }
+                    match move try Road.open(Options { name: "Test", tailcat: false, iroh: true }) {
+                        .Err(_) => assert false,
+                        .Ok(r) => {
+                            named(r, port, true)
+                            r.auto(false, true, 1, false, [])
+                            let sid = ""
+                            for _ in 0..300u64 { if r.met() is .Some(m) { sid = m.0.clone(); break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                            // It would end after 10 s, for its first word does not come: here it is one that stands.
+                            r.all.with_mutex({ mut s => for x in mut s.sessions { x.first_by = 0 } })
+                            let early = ends(r, sid, 30)
+                            if there {
+                                named(r, port, false)
+                                let hiccup = ends(r, sid, 450)
+                                named(r, port, true)
+                                r.close()
+                                assert !sid.is_empty() && !early && !hiccup
+                            } else {
+                                // Nobody answers there: a listener whose queue is full, which is silent to the next.
+                                let full = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions { backlog: 0 }) catch { _ => { r.close(); std.sys.Net.close_quiet(move at); assert false; return } }
+                                let mute = std.sys.Net.local_port(full) catch { _ => 0 }
+                                let queue = Vec.new_linear<road.pipe.Pipe>()
+                                for _ in 0..3u64 { if move road.pipe.Pipe.dial(std.sys.SocketAddr.localhost(mute)) is .Ok(p) { queue.push_linear(move p) } }
+                                r.all.with_mutex({ mut s => { s.found = []; for x in mut s.sessions { x.near = .Some(std.sys.SocketAddr.localhost(mute)); x.seen = true }; s.rouse() } })
+                                let began = ms()
+                                let over = ends(r, sid, 400)
+                                // As the app: it has no session with the device now, and wants one.
+                                r.done(sid, .Some(30))
+                                r.keep([])
+                                r.auto(false, true, 1, false, [(2u8, "vnMadeUp")])
+                                let again = false
+                                for _ in 0..500u64 { if r.met() is .Some(m) { again = m.2 == 2; break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
+                                let took = ms() - began
+                                r.close()
+                                Vec.drain_with(move queue) { move p => p.close() }
+                                std.sys.Net.close_quiet(move full)
+                                assert !sid.is_empty() && !early
+                                assert over
+                                assert again && took < 10_000
+                            }
+                        }
+                    }
+                    std.sys.Net.close_quiet(move at)
+                }
+            }
+        }
+    }
+}
+
 test "a listening socket is given up for what one that is over says, and for nothing that may pass" {
     for code in [std.os.ECONNABORTED, std.os.ECONNRESET, std.os.EINTR, std.os.EMFILE, std.os.ENFILE, std.os.ENOBUFS, std.os.ENOMEM, std.os.ENETUNREACH, std.os.EHOSTUNREACH, std.os.EPROTO, std.os.EPERM, std.os.ETIMEDOUT, std.os.EAGAIN, std.os.ENOTSUP] {
         assert after(std.sys.io_of(code, "").kind) == .Waits
