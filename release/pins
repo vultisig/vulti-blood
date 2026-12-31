@@ -19,6 +19,18 @@ BLOOD_SEED_SHA256=cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e2887
 # the compiler that comes out, Linux x86-64 (the same bytes wherever it is built)
 # the compiler that comes out, Linux x86-64 (the same bytes wherever it is built): 51,366,240 bytes, `blood 0.0.27 (#a0f86f39 …)`
 BLOOD_COMPILER_SHA256=f77f9ca7f8b27d60757b2b9268a34e229b819e658cc873dbdb2f5792b49b712b
+# THE std is the pinned compiler's own: built by it from its own tree (the commit above), on every platform and in every gate (the coordinating
+# session, 2026-12-31). The toolkit's commit supplies the toolkit alone: its tree has an OLDER std in 14 files (a library's waiting thread wakes
+# every 20 ms; Apple's targets lack the newer folder call), and a store built there is refused. A store names the std it was built from: the one
+# folder under STORE/k2-std. The toolkit has no std of its own: its copy is the fork's older one, and its
+# store's name, bfb68fb0cdffbef2da01c488c4cffae5919192019a96b3bac58ac893e401f2f288aadd99d1f93d (digest 9adef10b…), is refused wherever a store is
+# checked. The name below: the same in four sessions' stores (release, wasm, Windows, and by its digest the fork's), and one store serves every
+# target: after wasm32 and both Windows builds it still holds this one folder. The name follows the compiler as well as the std (the compiler
+# before, 0dda65b3, gave c4918dab…). The host store's digest, the same on two machines (the release and the fork sessions), is BLOOD_STD_SHA256:
+#   (cd STORE && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum)      41 files, built with vb_llvm's three names; a record, not checked
+#   by release/ (a store that has built for another target holds more files).
+BLOOD_STD_KEY=afceeaef8cd7d2eeba01a69cd6f9b8ff918a6ee9b6d7d893b8a3c2dd01b9d2eae6f1e29abd17
+BLOOD_STD_SHA256=77a32e766a34457d50abc3d8ebf4ed95f9271d0442a1abac25f447b40684e7b7
 
 # The released app's repository: the translators' words and the browser extension's source come from it.
 VULTI_REPO=https://github.com/vultisig/vulti
