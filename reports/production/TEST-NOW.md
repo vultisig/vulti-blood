@@ -7,8 +7,8 @@ the owner's identities, uploaded to a store or published beyond workflow artifac
 **The packages are of the seventh landing, main 666d275e4740c923fb27918fe261bd601ab25e82, build 4424**, one round for every
 platform; until its row says 4424, a row is of the package before. The fast gate has run on it (907 of 907); **the slow gate
 has not: `release/green` is the older 140106db0**. Main itself has gone on since: the eighth landing is 1528748d, build
-4425, the ninth **4b24db1de52dde8dac0e98f7aa5d9cc41daa2248, build 4426** (session A, 31 December 08:57 UTC; fast gate 908 of
-908, no slow gate). Of the eighth are the browser extensions' zips alone; from the ninth the Mac and the iPhone are built. The next whole
+4425, the ninth **4b24db1de52dde8dac0e98f7aa5d9cc41daa2248, build 4426** (fast gate 908 of
+908, no slow gate), the tenth 494f8586, build 4427 (session A, 31 December 09:28 UTC; no package of it). Of the eighth are the browser extensions' zips alone; from the ninth the Mac and the iPhone are built. The next whole
 round is a later landing, with the guides; the coordinating session names it.
 Blood 0.0.27: compiler 565f42c7 `f77f9ca7…b712b`, toolkit 7877893d. A row that names an earlier commit is of a
 package that is being rebuilt.
@@ -401,7 +401,8 @@ commands above has been run**.
 (the shell session; mended by the extensions session after the first run on the Mac)
 
 **For the Mac's and the iPhone's parts the checkout is main 4b24db1d, build 4426** (one of 4424, main 666d275e, that has begun
-is finished). New in it, seen on no Mac and no iPhone yet: a guide of drawings for AutoFill; press its button "Open AutoFill
+is finished). **Known in 4425 to 4427 (session
+A): after a save was given up on a disk that hangs, one job goes on waiting for the disk; mended in 4428.** New in 4426, seen on no Mac and no iPhone yet: a guide of drawings for AutoFill; press its button "Open AutoFill
 Settings" once on each and write down what opens. Nothing before main bb23007d builds on a Mac: macOS' own shell stops at a
 message in `workspace.sh` there. It has the red icon in the browsers' extension too, and screenshots and
 shared screens work ("capture is allowed" in the script's last lines). **It is build 4426, above the 4422 that the Mac and the iPhone
