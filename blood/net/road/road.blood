@@ -104,7 +104,7 @@ const QR_PORT: u16 = 47823
 /// So long after a listening socket was found dead there is a new one.
 const ANEW: u64 = 200
 /// How long a device leaves the first dial to the other after both were cut off.
-const OTHER_FIRST: u64 = 700
+const OTHER_FIRST: u64 = 400
 const JUST_BACK: u64 = 10_000
 
 linear struct Door { pipe: road.pipe.Pipe, since: u64 }
