@@ -13,7 +13,8 @@ named here before, was seen in a test alone and is traced to that test's script,
 
 Test packages, not the candidate: fast gate 1004 of 1004, the slow gate has not run on it (green in every part on 4436); `release/green` stands at
 4424 until a finding in one further check is mended, which 4424 has too. Compiler 565f42c7, toolkit 7877893d. Begun 31 December 18:55 UTC.
-**A line that names a 4435 or 4430 file waits for its 4438; the older one is good to take until then.**
+**Android skips 4438 and gets 4439** (main 516df56c), as the Mac and the iPhone do; until it is there its 4435 is good to take. A line that names a
+4435 file waits for its newer one. The others stay at 4438 until the next candidate.
 
 | Platform | File | Install | Try first | Stands |
 |---|---|---|---|---|
