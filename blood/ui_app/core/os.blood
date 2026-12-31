@@ -42,7 +42,7 @@ const TAP_SHARE: str = "To add someone, tap Show share code. They scan it with t
 
 /// The Mac's text; then iOS's, Android's, Linux's and Windows's.
 pub const ROWS: [(str, [str; 4]); 45] = [
-    ("Turn on Touch ID for Vulti", ["Turn on Face ID for Vulti", NONE, NONE, NONE])
+    ("Turn on Touch ID for Vulti", ["Turn on Face ID for Vulti", "Fingerprint", NONE, NONE])
     ("Allow notifications in System Settings to receive reminders.", [NONE, NONE, NONE, NONE])
     ("SSH agent is on. To open Vulti at login, check Login Items in System Settings.", [NONE, NONE, NONE, NONE])
     ("SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.", [NONE, NONE, NONE, NONE])
