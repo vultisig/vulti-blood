@@ -1490,6 +1490,12 @@ one Mac are let through.
   device_hello, Kept, code_piece; and the end's reason, `sync_none` by name. On the phone: each connection its listener
   takes, accept errors by number, each step, and its relay's state.
 
+**157. THE OWNER'S TRY (2026-12-31 09:24 UTC), 4422 on both, no cable:** scan unlocked by the relay; Mac locked; a code asked
+for in the extension; nothing on the iPhone. So the fault is there without the cable, and the locked Mac does not reach the
+phone by the relay either. The cloud tries the same between two copies with no local network in common. Yours: 156's look at
+the switch, then the logging build with the relay dials of the locked Mac first: is there a kept address for the phone, is
+it dialled when the code is asked for, and with what end?
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
