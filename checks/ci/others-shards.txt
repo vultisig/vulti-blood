@@ -1,0 +1,9 @@
+# The 24 harnesses outside the root workspace in six lots of about the same length, for six machines at once (.github/workflows/gate.yml).
+# By the seconds measured one after another on 4 cores (reports/speed-of-work): 16 to 25 minutes each. checks/ci/shard.sh refuses the file
+# unless every harness of scripts/check-others.sh is in exactly one lot: a new harness must be put in one.
+1 shares
+2 unlock p384
+3 cosign actlog
+4 sync frost vault3 sshroot
+5 mldsa vault pairing quick seal3
+6 seal emergency p256 pqid passkey keys siterules mlkem xchacha nonce-residue
