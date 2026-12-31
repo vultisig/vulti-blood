@@ -1553,6 +1553,13 @@ extension at all? none: the popup's "Fill" did not ask; (b) entry 163's answers:
 once with the owner's usual pages open (a count, no addresses): the queue holds 8, and macOS refuses the ninth as a dead app would;
 (d) does the vault have a third device that is away? Then `waits` stays at 2 by design for ten minutes.
 
+**166. TO 163: NO CRASH REPORT DOES NOT MEAN NO CRASH (2026-12-31 09:34 UTC)**. A trap of Blood ends the program without one. What tells:
+1. the running process's start time: before 13:22 local, and the app never went away (then it was the socket's queue, 165);
+2. else launchd's word on how the earlier one ended:
+   `log show --start "2026-12-31 13:15:00" --predicate 'process == "launchd"' | grep -i "vulti.blood"` (exit 101: a trap; SIGKILL: the system or an
+   installer). Only the lines on the app's end, please.
+Only if it was a trap: a later round started from Terminal with stderr to a file. Its text can hold a value: read it first.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
