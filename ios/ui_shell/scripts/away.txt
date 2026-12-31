@@ -1,0 +1,45 @@
+# After first.txt, with the disposable vault. Without a screen alone (walk.sh): the times are said, not waited for.
+until Unlock
+press Unlock
+until Choose your key
+choose Picture.png
+until Open
+press Vault name
+type phone one
+press Open
+until amber.example, lamp
+# Left in the middle of something with another device, and back in time: it is as it was.
+run on
+leave
+back 900000
+until amber.example, lamp
+# Back too late: locked, whatever was under way.
+leave
+back 900001
+until Unlock
+press Unlock
+until Choose your key
+choose Picture.png
+until Open
+# What was typed on a page goes with it.
+press Vault name
+type phone one
+leave
+back 1000
+until Unlock
+press Unlock
+until Choose your key
+choose Picture.png
+until Open
+press Vault name
+type phone one
+press Open
+until amber.example, lamp
+# In front, and nobody there.
+alone 600000
+until amber.example, lamp
+press amber.example, lamp
+alone 600000
+until Copy password
+alone 900000
+until Unlock

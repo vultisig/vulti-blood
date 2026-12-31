@@ -1,6 +1,6 @@
 #!/bin/sh
 # away.sh ASSEMBLED [DIR]     what the iPhone's entry does as the app is left, stays away and comes back: its own pieces, without a phone. That every screen is
-# locked then is blood/ui_app/tests/away_tests.blood; that iOS says these things when it should, only a phone shows.
+# locked then is blood/ui_app/tests/away_tests.blood; the whole entry does it with scripts/away.txt (walk.sh); that iOS says these things when it should, only a phone shows.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 assembled=$(cd "${1:?assembled iOS workspace}" && pwd)
