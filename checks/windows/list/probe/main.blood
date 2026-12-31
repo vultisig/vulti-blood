@@ -24,6 +24,16 @@ pub fn main() needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.os.Libc, std.s
         return
     }
     if how == "root" { ask(at); return }
+    if how == "even" {
+        // As app.device.Folder's one_time: the newest time of change of all, on each of them and on the folder.
+        let newest: i64 = 0
+        let names = std.sys.Fs.list(at) ?? []
+        for n in names { newest = std.num.max(newest, (try { std.sys.Fs.stat("$at/${n.name}")?.modified.ns } catch { _ => 0 })) }
+        let t = std.sys.FileTime.At { value: std.time.Timestamp { ns: newest } }
+        for n in names { if (try std.sys.Fs.set_times("$at/${n.name}", t, t)) is .Err(e) { std.sys.Stdio.eprintln("  ${n.name}: its times are refused: ${word(e.kind)}") } }
+        if (try std.sys.Fs.set_times(at, t, t)) is .Err(e) { std.sys.Stdio.eprintln("  the folder: refused: ${word(e.kind)}") }
+        return
+    }
     let long = "a-rather-long-name-of-a-folder-that-nobody-has-made-".repeat(4)
     for (what, path) in [
         ("an empty folder", "$at/empty"), ("a folder with one file", "$at/one"), ("a missing folder", "$at/none"), ("a missing one, with a slash at its end", "$at/none/")
