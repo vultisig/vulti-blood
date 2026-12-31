@@ -487,6 +487,11 @@ is ever dialled: 0, however long it waits. The app provides `AskApple` (entry.bl
 To confirm, if you like: that one test in blood/ui_app/workspace.sh's folder. Entry 56 then only gives the times of the start on a
 Mac: not urgent, and from its own folder, not the phone's.
 
+**58. THE CLOSING PROMPT IS REPRODUCED AND MENDED IN THE CLOUD (2026-12-31 09:52 UTC), `vulti-wip/one-share` e596a5394; NOTHING TO BUILD
+YET**: in 4427 Done comes up exactly where Show code was, and a second tap at that point closes the sheet. Now one button, at another
+place, and nothing closes the sheet for 700 ms. If your own test of the two places is done, a line with its result is enough; no mend
+of yours. The proof on the iPhone comes with the next named commit, after 4428.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
