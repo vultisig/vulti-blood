@@ -17,7 +17,7 @@ app, made, out, work = [pathlib.Path(a) for a in sys.argv[1:5]]
 app, made, work, here = app.resolve(), made.resolve(), work.resolve(), pathlib.Path(__file__).resolve().parent
 PASS = "copper lantern 42"
 # The device's own, at the root whatever the home is.
-OWN = {"main/device-name", "device-name", "test-key", "ssh-keys.json", "ssh-device", "help.json", "link", "held"}
+OWN = {"had-vault", "main/device-name", "device-name", "test-key", "ssh-keys.json", "ssh-device", "help.json", "link", "held"}
 out.mkdir(parents=True)
 out = out.resolve()
 good = wrong = 0
@@ -155,6 +155,8 @@ for version in sorted(p for p in made.iterdir() if p.is_dir()):
             check(all(after.get(k) == v for k, v in else_.items()), f"{name}: changed outside {home}: {[k for k, v in else_.items() if after.get(k) != v]}")
             new = {k for k in after if k not in before and not k.startswith(mine) and k.split("/", 1)[-1 if APPLE else 0] not in OWN and k not in OWN and not k.endswith(".lock")}
             check(not new, f"{name}: new outside {home}: {sorted(new)}")
+            # The mark that a vault was here: one for the device, and nothing in it.
+            check([p.stat().st_size for p in folder.rglob("had-vault")] == [0], f"{name}: the mark is not one empty file")
         if opened:
             r = subprocess.run([here / "run.sh", work, "deskback", version.name, vault, folder, home[6:] or "flat"] if DESK else [here / "run.sh", work, "back", version.name, vault, together(folder, home, out / (name + "-back")) if APPLE else folder / home], capture_output=True, text=True, errors="replace", timeout=100)
             print("   back in", version.name + ":", *[l for l in r.stdout.splitlines() if "[vulti]" not in l][-8:])

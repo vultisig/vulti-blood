@@ -402,6 +402,8 @@ fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: 
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now }
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
     std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
+        // iOS takes the sockets of an app that sleeps, and nobody says so: the simulator does not (reports/ios/after-sleep.md).
+        if kind == ui.ios.EV_EXTERNAL && a == FOREGROUND && !k.way.is_empty() { k.way[0].woke() }
         let (folder, bell) = (k.folder.clone(), k.bell)
         let notices = k.told.share()
         defer std.sync.Shared.release_mutex<Vec<ui_shell.lock_on.Event>>(move notices)

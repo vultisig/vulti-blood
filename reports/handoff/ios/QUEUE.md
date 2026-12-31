@@ -426,6 +426,25 @@ data kept, with the owner's yes in your session as before. After it: does it sta
 buttons to iOS Settings, AutoFill and mail: where does each lead? Wanted back: the program's SHA-256, the last lines,
 those answers. Entries 46 and 47 (the watch) stand.
 
+**49. YOUR FIRST-RUN PAGE (2026-12-31 08:55 UTC).** Every app gets it, as the owner says: one page in the shared code, and
+each system answers its own rows. So:
+- Commit what you have and push `vulti-wip/ios-first-run` now, unfinished as it is, and say so in the message.
+- Merge `vulti-wip/landing-9-guide` 20c5c6265 into it (the AutoFill guide; it is build 4426): the shared screens, the
+  translations and `ios/ui_shell/scripts/first.txt` overlap. The AutoFill row opens that guide; no second one.
+- The rows come from what the system says it has, not from "if iPhone". You do the iPhone; the cloud sessions of
+  Android, Windows and Linux, and Blood Port for the Mac, fill in theirs once your branch is up.
+- Holding back the network in `entry.blood`: leave it out of this branch for now, or in a commit of its own. The owner's
+  iPhone does not find the Mac (Mac queue 149), and the shell session is mending that very place.
+Build 4424 (entry 48) is skipped: the next one is 4426, named here when its gate is through. W5a (46) when the Mac is
+free.
+
+**50. BUILD THIS FOR THE iPHONE: main is 4b24db1de52dde8dac0e98f7aa5d9cc41daa2248 (2026-12-31 08:57 UTC), build 4426**, in place of
+4424 (48), whose questions hold for it; the owner's yes in your session as before. It has the AutoFill guide and does NOT
+mend the link to the Mac. **The mend at the return to the front is written by the cloud's shell session, on
+`vulti-wip/iphone-link`, and by nobody else:** it closes and opens the road, with the identity read anew; `changes` or
+stop_auto alone leave dead sockets behind (the network session). If you have begun one, push it as it is on a branch of
+its own, say so, and stop there; it will be read.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
