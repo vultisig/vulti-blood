@@ -4,6 +4,8 @@ namespace app
 // and the separator point inside each segment before fitting captions.
 @derive(Copy) struct PhonePills {
     side: f32, mode: f32, two: bool, each: f32, title: f32, with_me: f32
+    /// Help stands in the second row: a small window, or one of large text, has no room for it in the first.
+    below: bool
 }
 
 fn phone_pills(ios: bool, column: f32, files: bool, shared: bool) -> PhonePills {
@@ -16,9 +18,11 @@ fn phone_pills(ios: bool, column: f32, files: bool, shared: bool) -> PhonePills 
     let trailing = 2.0 * mode + 12.0 + if shared { 128.0 + 6.0 } else { 0.0 }
     let second = room < lead + trailing
     let first = room - if second { 6.0 } else { trailing }
+    let each = std.f32.floor((first - side - 6.0) / 3.0)
+    let below = !files && !shared && second && column < 288.0 - 40.0
     PhonePills {
-        side, mode, two: second
-        each: std.num.max(mode, std.f32.floor((first - side - 6.0) / 3.0))
+        side, mode, two: second, below
+        each: if below { std.f32.floor(first / 3.0) } else { std.num.max(if room < 210.0 { room / 5.0 } else { mode }, each) }
         title: std.num.max(24.0, first - side - 8.0)
         with_me: if second { std.num.max(side, room - 2.0 * mode - 8.0) } else { 128.0 }
     }

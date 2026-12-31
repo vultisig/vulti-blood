@@ -1,0 +1,11 @@
+/// blood/net/iroh/app as a C library, with calls like those of the released app's libvulti_net, so that one program measures both (ends.py). Not shipped.
+Package {
+    name: "climb"
+    version: "0.1.0"
+    caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler]
+    ffi: Ffi { symbols: ["climb_*"] }
+    deps: [
+        Dep { name: "iroh_app", source: .Path { path: "../../../../blood/net/iroh/app" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+        Dep { name: "libtailcat", source: .Path { path: "../../../../blood/net/libtailcat" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+    ]
+}

@@ -58,6 +58,14 @@ export class FakeApp {
     // A new site is a new vault, also when its logins are the same.
     this.synced = "";
   }
+  /** A script unlocks the vault: at once, and not when a message comes, for one that waits is told of it. */
+  get locked() { return this._locked; }
+  set locked(x) {
+    this._locked = x;
+    if (x !== false || !this.away || this.unlocked) return;
+    this.unlocked = true;
+    this.turn = this.turn.then(async () => { const said = await this.app.ask({ do: "unlock" }); if (said !== "done") this.wrong.push(`unlock: ${said}`); });
+  }
   /** The site's login if its code is not this device's to give. */
   get away() { return this.logins.find((l) => l.code === "elsewhere" || l.code === "owner"); }
   get agent() { return this._agent; }
@@ -121,7 +129,6 @@ export class FakeApp {
     if (m.type === "query") { this.queries++; if (this.onQuery) await this.onQuery(m); }
     if (this.arming) await this.arming;
     await this.sync();
-    if (this.away && this.locked === false && !this.unlocked) { this.unlocked = true; const said = await this.app.ask({ do: "unlock" }); if (said !== "done") this.wrong.push(`unlock: ${said}`); }
     if (m.type === "generate") { this.genAsks.push(m.style || null); }
     if (m.type === "add-code") this.codesAdded.push({ host: m.host, username: m.username, images: (m.images || []).length, text: m.text });
     if (m.type === "agent-filled") this.filled(m);

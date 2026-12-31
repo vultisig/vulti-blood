@@ -295,6 +295,12 @@ test "phone page titles use the space left by Back and the visible actions" {
                             limit = site.x
                         }
                     }
+                    if s.narrow() && scene.rect_of(top.child("name")).is_none() {
+                        // No room for it in the bar: it begins the page, whole.
+                        let title = scene.rect_of(ui.key("over").child(s.page_key()).child("title")) ?? ui.Rect.zero()
+                        assert title.w > 0.0 && title.h >= 16.0 && title.x >= 0.0 && title.x + title.w <= width && title.y >= 52.0
+                        continue
+                    }
                     assert name.x == s.bar_left() + 48.0 && name.w > 0.0
                     assert name.x + name.w <= limit - 24.0 + 0.01
                     if actions == 0 { assert name.w > width - 150.0 }

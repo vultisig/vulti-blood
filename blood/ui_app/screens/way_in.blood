@@ -75,6 +75,16 @@ fn App.home_box(s: App) -> ui.Box {
     }
 }
 
+/// Whether two buttons of a word have room side by side: 120 each, 12 between them, 16 at each side.
+fn App.two_words(s: App) -> bool { s.w >= 284.0 }
+
+fn home_words(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.has_main { app.look.button(mut v, "unlock", s.t("Unlock"), .Word, true, c, .AskUnlock, "lock.fill") }
+    if !s.unread { app.look.button(mut v, "scan", s.t("Scan"), .Word, true, c, .Scan, "qrcode.viewfinder") }
+    // Get leads here, and Add vault is in Unlock's place (RootView.swift 1008).
+    if s.only_shared() { app.look.button(mut v, "addvault", s.t("Add vault"), .Word, true, c, .AskCreate, "plus") }
+}
+
 fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if s.picker.page != .None { draw_vault_picker(s,mut v,c); return }
     if s.vaults.pending { app.look.hint(mut v,"returning",s.t("Closing…"),c); return }
@@ -83,21 +93,16 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     // As high as the window under the lines that stand over every screen (`fit_height`), and where that is too little it scrolls. RootView.swift:752 to 940: 16 round it, 28 over the mark, 24 under the foot.
     v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("mid", s.home_box()) { mut v =>
         brand(s, mut v, c)
-        v.spacer("top", .Fixed { pt: 1.0 }, .Fill)
+        free_ground(s, mut v, "top")
         if gets { sync_files_line(s, mut v, c) }
         if gets { v.col("block", ui.Box { gap: 12.0, align: .Center }) { mut v => get_field(s, mut v, c) } }
-        v.spacer("under", .Fixed { pt: 1.0 }, .Fill)
+        free_ground(s, mut v, "under")
         app.system.taken_line(s, mut v, c)
         if !s.notice.is_empty() { app.look.hint(mut v, "notice", s.notice, c) }
         // `ShareLines` has its place also with nothing in it.
         v.col("shares", ui.Box { align: .Center }) { mut v => app.system.share_lines(s, mut v, c) }
         v.col("foot", ui.Box { gap: 12.0, align: .Center }) { mut v =>
-            v.row("words", ui.Box { w: .Hug, gap: 12.0 }) { mut v =>
-                if s.has_main { app.look.button(mut v, "unlock", s.t("Unlock"), .Word, true, c, .AskUnlock, "lock.fill") }
-                if !s.unread { app.look.button(mut v, "scan", s.t("Scan"), .Word, true, c, .Scan, "qrcode.viewfinder") }
-                // Get leads here, and Add vault is in Unlock's place (RootView.swift 1008).
-                if s.only_shared() { app.look.button(mut v, "addvault", s.t("Add vault"), .Word, true, c, .AskCreate, "plus") }
-            }
+            if s.two_words() { v.row("words", ui.Box { w: .Hug, gap: 12.0 }) { mut v => home_words(s, mut v, c) } } else { v.col("words", ui.Box { w: .Hug, align: .Center }) { mut v => home_words(s, mut v, c) } }
             if s.route.enabled && s.route.other && (s.vaults.active == 0 || !s.has_main) {
                 app.look.button(mut v, "switch", s.t("Switch vault"), .Word, true, c, .BackupAction { action: .Switch }, "arrow.left.arrow.right")
             }
@@ -129,9 +134,17 @@ fn brand(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if s.has_main && s.vaults.active != 0 { vault_orbit(s,mut v,c) }
         else {
             let mark = app.sketch.Sketch.new(c, s.dark)
-            mark.welcome(c, s.orbit.seconds)
-            v.stack("art", ui.Box { style: st, w: .Hug, h: .Hug }) { mut v => app.sketch.show(mut v, "mark", mark, 320.0, 270.0, s.brand_width()) }
-            v.decorative()
+            let (_, _, k) = s.shield()
+            mark.welcome(c, s.orbit.seconds, .Some(s.round()))
+            v.stack("shield", ui.Box.fixed(320.0 * k, 270.0 * k)) { mut v =>
+                v.stack("art", ui.Box { style: st, w: .Hug, h: .Hug }) { mut v => app.sketch.show(mut v, "mark", mark, 320.0, 270.0, 320.0 * k) }
+                v.decorative()
+                if s.sky_plays() {
+                    v.rect("spin", ui.Box.fixed(320.0 * k, 270.0 * k))
+                    v.decorative()
+                    v.on_drag { e => sky_touch(e, k) }
+                }
+            }
         }
         // Each letter by itself, 4 after it and less where the face draws two closer: the toolkit spaces letters on Android alone. A reader is told the word, which is not seen.
         v.stack("name", ui.Box { w: .Hug }) { mut v =>
@@ -184,7 +197,7 @@ fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.stack("field", ui.Box { style: v.style(face), w: .Fill, h: .Fixed { pt: 60.0 } }) { mut v =>
             let st = v.style(ui.Style {
                 caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0
-                pad: ui.Insets { left: 43.0, top: 20.5, right: if active { clear } else { 16.0 }, bottom: 20.5 }
+                pad: ui.Insets { left: if s.narrow() { 38.0 } else { 43.0 }, top: 20.5, right: if active { clear } else if s.narrow() { 6.0 } else { 16.0 }, bottom: 20.5 }
                 color: .Some(if empty { app.look.prompt_ink(c) } else { c.word }), font: app.look.font(15.0, ui.FACE_REGULAR)
             })
             v.text_field("site", s.t("Site, App or File"), s.fields[GET], ui.FieldSpec { style: st, h: .Fill }) { move change => .Edit { at: GET, change: move change } }
@@ -193,7 +206,7 @@ fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 if !active && e.kind is .Down { button: .Left, .. } { ui.Reply.Send(.Items { msg: .Typing { at: .Some(PLAIN + GET) } }) }
                 else { focus_input(e, GET) }
             }
-            v.row("icons", ui.Box { h: .Fill, align: .Center, pad: ui.Insets { left: 18.0, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+            v.row("icons", ui.Box { h: .Fill, align: .Center, pad: ui.Insets { left: if s.narrow() { 14.0 } else { 18.0 }, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
                 app.look.symbol(mut v, "sign", "magnifyingglass", 15.0, if active { c.primary } else { c.soft })
                 v.spacer("space", .Fill, .Fixed { pt: 1.0 })
                 if active { app.look.icon_as(mut v, "clear", s.t(if empty { "Cancel" } else { "Clear" }), "xmark.circle.fill", c.soft, .Button, .Items { msg: .NoGet }, "", clear, 16.0, 0u8, clear) }
@@ -316,9 +329,10 @@ fn get_input(e: ui.InputEvent) -> ui.Reply<Msg> {
 
 /// A row of a found card: a small label over its value, and its signs, 32 each (RootView.swift:1564 to 1590).
 fn card_row(s: App, mut v: ui.View<Msg>, key: str, label: str, value: str, hidden: bool, c: app.look.Ink, mask: str = "••••••••••") {
-    v.row(key, ui.Box { gap: 18.0, align: .Center, pad: ui.Insets.xy(18.0, 12.0) }) { mut v =>
+    let gap: f32 = if s.w < 260.0 { 6.0 } else { 18.0 }
+    v.row(key, ui.Box { gap, align: .Center, pad: ui.Insets.xy(18.0, 12.0) }) { mut v =>
         let masked = hidden && s.reveal != key
-        let room = s.wide(480.0) - 36.0 - if hidden { 100.0 } else if key == "network" { 82.0 } else { 50.0 }
+        let room = s.wide(480.0) - 36.0 - if hidden { 64.0 + 2.0 * gap } else if key == "network" { 64.0 + gap } else { 32.0 + gap }
         v.col("words", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
             let focus = hidden && !masked && key == "password" && s.seen.is_some()
             if !focus { app.look.say(mut v, "label", label, app.look.SMALL, ui.FACE_REGULAR, c.soft) }

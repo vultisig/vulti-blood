@@ -1628,6 +1628,14 @@ This one is worth installing over 4430 to 4434: two devices opened together link
 to 175 hold word for word with this commit. New to look at: (1) ten times: lock both, open both, seconds until linked. (2) ten asks from the extension over the relay,
 seconds from ask to shown, and from Share to seen. (3) `blood/ui_app/compare.sh VULTI_UI NEW 5 "1000 10000"` with a release build and nothing else running. Known: a share's
 page may stay "Sending" now and then (2 in 25); its mend comes in 4437. The iPhone's log (iOS queue 64 and the ask of 10:06 UTC) is read before anything is installed there.
+**READ FIRST (2026-12-31 15:57 UTC): 4436, main `b7af1c731076fc04cfacdfae297b89f819e94c04`, fast gate 981 of 981, takes the place of 4435 in this item, if 4435 is not installed yet. If it is, leave it. All else in the item holds.**
+**READ THIS BEFORE THE LINE ABOVE (2026-12-31 18:55 UTC): 4438, main `7c86390a6fc15bee06f1133dccac39a652b0837b`, fast gate 1004 of 1004, takes the place of 4435, 4436 and 4437 in this item, whichever is installed. If the app and the phone cannot both have it, leave both as they are. One thing more to look at, in Safari AND in Brave, with the app's extension newly loaded, the test login's code living on the phone: ask for the code in the extension, close its popup, wait 60 s, press Share on the phone, open the popup. Right is: the code is there within about 1 s, and no "app did not answer", in Safari above all, which no machine in the cloud can try. New to look at besides: the home page (motion that never stops while it is in front, more to see the longer one looks), and an unlock of 1,000 and of 10,000 logins: the page keeps moving, and the Mac put to sleep in the middle of it wakes locked. KNOWN: now and then two devices opened together stay without a link for a minute, one saying Linked; lock and open one of them, and write down when it happened and which one said it.**
+
+**177. THE PIXEL: WHAT AN UNLOCK WITH MANY LOGINS TAKES IN THE CORE (2026-12-31, core session). One command, no app, nothing installed.** Branch `vulti-wip/phone-unlock`, commit
+`f49551fca4c40f9ff9040e031f963c16abfb93dc`, in a worktree of its own; Blood as for the Android library, `ANDROID_NDK_HOME` set, the Pixel on adb, awake, cool, nothing else running on it:
+`mac/differential/unlock.sh phone`. It builds the core for arm64 (some minutes), puts one program into `/data/local/tmp/vb-unlock`, makes test vaults of 1,000 and 10,000 made-up
+logins there, opens them with 1, 2, 4, 6, all but one and all threads, and takes its folder away again. If `adb` or `taskset` says no, write what it said. Then the same on
+this Mac: `mac/differential/unlock.sh here`. Please put both outputs whole, with the phone's and the Mac's model, into `reports/handoff/mac/unlock-many.md`.
 
 ## Done
 

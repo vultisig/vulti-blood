@@ -89,14 +89,14 @@ test "the slots, their folder and the files beside them have one time; no other 
                     let n = all[i]
                     assert app.device.Disk.write(n, [1])
                     let (side, name) = app.places.of(n) ?? (.Own, "")
-                    // Each of another day: 2001-09-09 and on. The sixth is the newest but two that are not of them.
+                    // Each of another day: 2001-09-09 and on. The third is the newest of the slots; what was written beside them later takes their time.
                     let _ = ui_shell.times.Times.set("${if side == .Own { own } else { group }}/$name", (1000000000 + i.to_i64() * 86400) * 1000000000 + 5)
                 }
                 let _ = ui_shell.times.Times.set("$own/slots", 900000000000000000)
                 app.places.even()
-                let want: i64 = (1000000000 + 5 * 86400) * 1000000000 + 5
+                let want: i64 = (1000000000 + 2 * 86400) * 1000000000 + 5
                 for p in ["$own/slots", "$own/slots/a", "$own/slots/b", "$own/slots/c", "$group/quick.bin", "$group/activity.bin", "$group/roster.json"] { assert at(p) == want }
-                assert at("$group/peers.json") == want + 86400000000000 && at("$group/vault.bin") == want + 2 * 86400000000000 && at("$own/blobs/7") == want + 3 * 86400000000000
+                assert at("$group/peers.json") == want + 4 * 86400000000000 && at("$group/vault.bin") == want + 5 * 86400000000000 && at("$own/blobs/7") == want + 6 * 86400000000000
                 // The files are as they were, and none was made for a name that is not there.
                 assert app.device.Disk.read("slots/b") == .Some([1]) && !there("$group/uses.bin")
             }

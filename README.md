@@ -110,8 +110,8 @@ scripts/loc.sh
 scripts/sizes.sh
 ```
 
-`scripts/check.sh` is the one command from a clean checkout (Blood as in
-`BLOOD_VERSION` installed): it clones Vulti beside this repository if it
+`scripts/check.sh` is the one command from a clean checkout (the compiler of
+`release/pins` on the path: `checks/ci/tools.sh` builds it): it clones Vulti beside this repository if it
 is not there (three tests read the reference's pinned files from it),
 builds the Blood libraries with `scripts/build-blood.sh`, and runs
 `cargo test`, which checks the Rust reference against the vectors, and the Blood
@@ -123,7 +123,7 @@ at the pin and `sizes.sh` reports library sizes.
 ## Blood itself
 
 This repo does not install Blood. Install it yourself, from its own
-instructions. The version is pinned in [BLOOD_VERSION](BLOOD_VERSION):
+instructions. The one compiler is named in [release/pins](release/pins):
 Blood makes no compatibility promise before 1.0. Some work needs
 [our fork of the compiler](https://github.com/vultisig/blood).
 

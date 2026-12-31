@@ -134,10 +134,9 @@ fn answer(mut s: app.App, mut g: Guest, m: app.link.In) needs { app.device.Disk,
             // Only a device it knows may end its membership.
             if g.was.is_some() && !g.known { fail no("unknown device") }
             g.end()
-            if g.was.is_some() || app.member.ship().is_some() { app.member.leave() }
             s.stop()
             s.rest()
-            left(mut s)
+            if g.was.is_some() || app.member.ship().is_some() { ended(mut s) } else { left(mut s) }
         }
         "share_package" => {
             g.named = m.texts("blobs")
@@ -150,7 +149,14 @@ fn answer(mut s: app.App, mut g: Guest, m: app.link.In) needs { app.device.Disk,
     }
 }
 
-/// The owner ended it: said once, on the home.
+/// The owner ended it. What this person saved for them and they did not take goes too: it is said how many those were, in this one line, and never what.
+pub fn ended(mut s: app.App) needs { app.device.Disk } {
+    let lost = app.member.untaken()
+    app.member.leave()
+    left(mut s)
+    if lost > 0 { s.notice = "${s.notice}. ${s.words.with("What you saved for them, not taken and gone from here: {0}", ["$lost"])}" }
+}
+/// It is said once, on the home.
 pub fn left(mut s: app.App) needs { app.device.Disk } {
     s.sharing.ship = app.member.ship()
     s.sharing.with_me = .None
