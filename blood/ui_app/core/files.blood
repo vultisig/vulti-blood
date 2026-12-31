@@ -31,7 +31,7 @@ fn on_a_page(mut p: app.keys.Pixels) -> Option<Vec<u8>> {
 }
 
 fn png_pixels(bytes: [u8]) -> Option<app.keys.Pixels> {
-    let i = try { image.decode(bytes, image.Caps.default())? } catch { _ => return .None }
+    let i = try { image.decode_secret(bytes, image.Caps.default())? } catch { _ => return .None }
     .Some(app.keys.Pixels { width: i.w.to_u64(), height: i.h.to_u64(), rgba: move i.pixels })
 }
 
@@ -52,5 +52,5 @@ pub fn png_of(p: app.keys.Pixels) -> Option<Vec<u8>> {
 pub fn png_owned(move p: app.keys.Pixels) -> Option<Vec<u8>> {
     let i = image.Image { w: p.width.to_u32(), h: p.height.to_u32(), pixels: move p.rgba }
     defer i.pixels.zeroize()
-    try { .Some(image.png_encode(i)?) } catch { _ => .None }
+    try { .Some(image.png_encode_secret(i)?) } catch { _ => .None }
 }
