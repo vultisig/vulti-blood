@@ -90,12 +90,16 @@ replace("package.blood", '"CGImageForProposedRect:context:hints:",', '"CGImageFo
 replace("camera.blood", "Av.mirror(c, true)", "Av.mirror(c, false)")
 import re
 # Darwin also selects macos functions on the phone. Exported callbacks
-# become linker roots even when their AppKit callers are unreachable.
+# become linker roots even when their AppKit callers are unreachable: what
+# AppKit alone calls goes, whole. Without its `@c_fn` it would be a function
+# that nobody calls and that a check of the package refuses.
+gone = 0
 for path in folder.glob("*.blood"):
-    source = path.read_text()
-    trimmed = re.sub(r'^@target\(os: "macos"\)\n@c_fn\("ui_shell_(?!(?:one_file|the_file|picked|frame|nothing|fetch_data|fetch_done|fetch_moved|fetch_over)")[a-z_]+"\)\n', '', source, flags=re.M)
-    if trimmed != source:
-        path.write_text(trimmed)
+    trimmed, n = re.subn(r'^(?:///.*\n)*@target\(os: "macos"\)\n@c_fn\("ui_shell_(?!(?:one_file|the_file|picked|frame|nothing|fetch_data|fetch_done|fetch_moved|fetch_over)")[a-z_]+"\)\npub fn (?:.*\}\n|(?:.*[^}\n])\n(?:(?: .*)?\n)*\}\n)', '', path.read_text(), flags=re.M)
+    gone += n
+    if n: path.write_text(trimmed)
+if gone != 15:
+    raise SystemExit("Review the Mac's callbacks: " + str(gone))
 roots = [name for path in folder.glob("*.blood")
          for name in re.findall(r'^@c_fn\("([^"]+)"\)', path.read_text(), re.M)]
 if sorted(roots) != ["ui_shell_fetch_data", "ui_shell_fetch_done", "ui_shell_fetch_moved", "ui_shell_fetch_over", "ui_shell_frame", "ui_shell_nothing", "ui_shell_one_file", "ui_shell_picked", "ui_shell_the_file", "vulti_ios_document_cancel", "vulti_ios_download", "vulti_ios_scan_start", "vulti_ios_scan_stop"]:
