@@ -1785,7 +1785,7 @@ pub fn send_piece(mut ch: app.link.Channel, mut going: Vec<(str, u64, u64)>, may
     let to = std.num.min(at + PIECE, b.len())
     let m = piece_of(id, at, seq, b)
     let last = to == b.len()
-    if last { let _ = try going.remove(0) } else { going[0] = (id, to, seq + 1) }
+    if last { let _ = try going.remove(0) } else { going[0] = (id.clone(), to, seq + 1) }
     ch.send_piece(id, at, seq, move m)?
     last
 }

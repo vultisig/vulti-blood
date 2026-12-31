@@ -112,22 +112,36 @@ test "with a device that does not know of it all is as before; and one way alone
     } catch { e => why(e) } }
 }
 
-test "a file in the middle of it: the way in use is cut, and it comes whole by the other" {
+/// The same of a session that stays, with a device that is locked.
+fn lanes_kept(o: app.setup_screens_tests.One) -> (u64, str) { for r in o.w.s.sharing.auto.runs { for m in r.ch.many { return (m.lanes.len(), r.ch.sid.clone()) } }; (0, "") }
+
+test "files of a locked device in the middle of it: the way in use is cut or stands still, and they come whole by the other" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         for cut in [true, false] {
-            let t = linked(true, true)?
-            let id = app.auto_tests.save_file(mut t.a, 3_000_000, t.wire)
-            tick(mut t, 1)
-            let n = 0u64
-            // Until it is under way, and not there yet.
-            while !app.auto_tests.has_blob(t.b, id) && n < 200 {
-                n += 1
-                if n == 6 { put(t, if cut { "over.conn2" } else { "still.conn2" }, "") }
-                t.pass(1)
-                tick(mut t, 1)
+            let t = app.auto_tests.Three.new(2, false)?
+            app.adding_tests.lock(mut t.b, t.wire)
+            put(t, "clock", "1000000")
+            put(t, "ways.Mac A", "aaaaaaaa")
+            put(t, "ways.Phone B", "bbbbbbbb")
+            for x in [("conn1", "tailcat", "relay"), ("conn2", "near", "local")] {
+                put(t, "by.${x.0}", x.1)
+                put(t, "way.${x.0}", x.2)
+                t.meet("Mac A", "Phone B")
+                t.pass(9)
+                tick(mut t, 60)
             }
-            assert app.auto_tests.has_blob(t.b, id)
-            assert t.a.w.s.flow.on() && in_use(t.a) == "conn1" && n > 6
+            assert lanes_kept(t.a) == (2, "conn2") && lanes_kept(t.b) == (2, "conn2")
+            let all: Vec<str> = []
+            for k in 0..4u64 { all.push(app.auto_tests.save_file(mut t.b, 2_000_000 + k, t.wire)) }
+            let n = 0u64
+            while n < 300 && !(all.all({ id => app.auto_tests.has_blob(t.a, id) })) {
+                n += 1
+                if n % 10 == 0 { t.pass(1) } else { tick(mut t, 1) }
+                // The first is there, and the rest under way.
+                if app.auto_tests.has_blob(t.a, all[0]) && lanes_kept(t.b).1 == "conn2" { put(t, if cut { "over.conn2" } else { "still.conn2" }, "") }
+            }
+            for id in all { assert app.auto_tests.has_blob(t.a, id) }
+            assert lanes_kept(t.b).1 == "conn1" && lanes_kept(t.a).1 == "conn1"
             t.end()
         }
     } catch { e => why(e) } }
