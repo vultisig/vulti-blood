@@ -227,6 +227,16 @@ The x64 program of the `.deb`, in a closed network with test vaults:
 
 The package tests: `.deb` 15 of 15, 4435 over 4430 by apt among them, `.rpm` 13 of 13. Not run: a window on Fedora, a real computer, a graphics card. On arm64 the program was only started, under qemu: no window, no install.
 
+## Build 4438
+
+`7c86390a6`, all six files built from exactly it; pictures, words and programs as for 4435, x64 and arm64. `.deb` 15 of 15, `.rpm` 13 of 13, 4438 over 4435 by apt.
+
+The x64 program, closed network, test vaults, X11 where nothing else is said: `vault.py` 39 of 39, on Wayland too and in the AppImage; `fill.py` 33; `first_run.py` 11; `agent.py` 32; `share.py` 36; `kinds.py` 23; `pair.py` 34; `three.py` 15; `bot.py` 22; `more.py` 46, each of as many. `decoy.py` 37 of 37 in three runs of four.
+
+**The fourth, and what it was:** on "Back up your vault" a press on Lock did nothing. A save in the background drew a spinner above the buttons for some 70 ms and moved Lock by 22 pt as it was pressed; the backup buttons were off for as long. On film. Seen with 3 of 8 new keys on this machine under load; the page has it since 30 December, so 4435 too. Mended on two branches: the page (`vulti-wip/press-stays`) and, for every button, the toolkit (`vulti/press-stays`). With both, 12 runs of `decoy.py` under the same load lost no press. Neither is in 4438.
+
+Not run: a window on Fedora, a real computer, a graphics card. On arm64 the program was only started, under qemu.
+
 ## Owed
 
 - A running Fedora, with SELinux and its own desktop. Graphics by a computer's own driver.

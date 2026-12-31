@@ -15,7 +15,7 @@ def new_key(to):
     """Make a new key, from Settings to its end: the picture in two copies, one of them tried. The pages that it went through."""
     os.makedirs(to); seen = []; page = lambda: seen.append([n for n in names() if "blood test" not in n and OTHER not in n]); there = lambda f: d.wait(lambda: os.path.exists(f) and os.path.getsize(f), f)
     settings("Backup and export"); d.tap("Make a new key"); d.there("Dunes picture 3", None, 20); page(); d.tap("Dunes picture 3")
-    d.files(to + "/picture.png"); d.tap("Save to Files", t=90); there(to + "/picture.png"); page(); d.files(to + "/second.png"); d.tap("Save a second copy"); there(to + "/second.png"); d.tap("Next"); d.there("Choose image", None, 10); page()
+    d.files(to + "/picture.png"); d.tap("Save to Files", t=90); there(to + "/picture.png"); d.there("Save a second copy", None, 10); page(); d.files(to + "/second.png"); d.tap("Save a second copy"); there(to + "/second.png"); d.tap("Next"); d.there("Choose image", None, 10); page()
     d.files(to + "/second.png"); d.tap("Choose image"); d.wait(lambda: not d.there("Choose image", None, 0), "the check", 60); time.sleep(1.5); page(); return seen
 def with_key(name, picture): d.tap("Unlock"); d.files(picture); d.tap("Choose your key"); d.tap("Vault name", t=40); d.type(name); d.tap("Open"); d.wait(lambda: d.there("Lock", None, 0), "the vault", 40); time.sleep(.8)
 PAGES = ("Devices and activity", "Backup and export", "Decoy", "Sharing", "AutoFill")
