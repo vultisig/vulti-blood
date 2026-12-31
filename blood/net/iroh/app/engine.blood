@@ -274,6 +274,14 @@ fn judge(o: Options) -> Judge needs { libtailcat.Trust } {
     }
 }
 
+/// Whether a connection goes by this relay, dialled or taken.
+fn Engine.is_wanted(e: Engine, i: u64) -> bool {
+    let serial = e.relays[i].serial
+    for k in 0..e.dials.len_linear() { if !e.dials[k].over && e.peers[e.dials[k].peer].relay == serial { return true } }
+    for k in 0..e.guests.len_linear() { if e.guests[k].open && !e.guests[k].over && e.peers[e.guests[k].peer].relay == serial { return true } }
+    false
+}
+
 /// Does what is due with each relay.
 fn Engine.tend(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     let i = 0u64
@@ -286,6 +294,7 @@ fn Engine.tend(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, 
             continue
         }
         let (all, gone) = (e.relays[i].gone + e.relays[i].wire.len(), e.relays[i].gone)
+        e.relays[i].stay.wanted = e.is_wanted(i)
         e.relays[i].stay.sending(all, gone, t)
         let since = e.relays[i].stay.dialling_since()
         e.relays[i].held.age(since, t)
