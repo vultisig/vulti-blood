@@ -148,17 +148,19 @@ fn sync(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
 }
 
 /// Connections others made.
-fn take_in(mut s: State, now: u64, shows: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
+fn take_in(mut s: State, now: u64, shows: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second, nearby.Nearby } {
     let came = Vec.new_linear<road.pipe.Pipe>()
+    let dead = false
     for c in std.mem.replace(mut s.sync_calls, []) { if s.auto.host { came.push_linear(c.pipe(s.net, s.wakes())) } else { c.end(s.net) } }
     for l in s.sync_tcp {
         for _ in 0..MOST_SYNC {
             match move try std.sys.Net.accept_nonblocking(l) {
                 .Ok(fd) => came.push_linear(road.pipe.Pipe.accepted(move fd)),
-                .Err(_) => break,
+                .Err(e) => { if after(e.kind) == .Dead { dead = true }; break },
             }
         }
     }
+    if dead { shut_sync(mut s); s.auto.again_at = now + ANEW }
     Vec.drain_with(move came) { move p =>
         // A code on screen comes first (AS 1514, `paused`): the other side tries again.
         if shows || count(s) >= MOST_SYNC { leave(mut s, move p, now, true) } else { meet(mut s, move p, true, [], 0, now) }
@@ -352,13 +354,18 @@ fn parted(mut s: State, i: u64, now: u64) {
     for d in mut s.auto.dials { if x.device != 0 && d.id == x.device { d.busy = false } }
 }
 
-/// No more hosting and seeking; the sessions there are stay.
-fn stop_auto(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second, nearby.Nearby } {
+/// The listening socket and what is announced with its port, which go together.
+fn shut_sync(mut s: State) needs { std.sys.Net, nearby.Nearby } {
     if s.auto.announced != 0 { nearby.Nearby.end(s.auto.announced) }
     s.auto.announced = 0
-    s.auto.again_at = 0
     let old = std.mem.replace(mut s.sync_tcp, Vec.new_linear<std.os.Fd>())
     Vec.drain_with(move old) { move fd => std.sys.Net.close_quiet(move fd) }
+}
+
+/// No more hosting and seeking; the sessions there are stay.
+fn stop_auto(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second, nearby.Nearby } {
+    shut_sync(mut s)
+    s.auto.again_at = 0
     let knocks = std.mem.replace(mut s.knocks, Vec.new_linear<Knock>())
     Vec.drain_with(move knocks) { move k => { let Knock { pipe, .. } = move k; leave(mut s, move pipe, now, true) } }
     s.auto.seen = []

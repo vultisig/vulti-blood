@@ -106,6 +106,8 @@ pub linear struct State {
     asked: bool,
     /// Somebody has said that the network may be another one.
     look: bool,
+    /// The program slept: no socket of before is believed.
+    slept: bool,
 }
 
 pub fn millis() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
@@ -116,7 +118,7 @@ pub fn peer(move n: tailcat.Node, area: tcaddr.Region, address: str) -> std.sync
     node.push_linear(n)
     std.sync.Shared.new_mutex<State>(State {
         common: 0,        node, tx: std.bytes.Bytes.new(), area: area.clone(), started: false, closed: false, inside: 0, items: [], serial: 0,
-        flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>(), wakers: [], thread: 0, address: address.clone(), trouble: "", asked: false, look: false,
+        flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>(), wakers: [], thread: 0, address: address.clone(), trouble: "", asked: false, look: false, slept: false,
     })
 }
 
@@ -539,6 +541,7 @@ fn nap(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, un
 
 /// While there is no relay: what the direct paths have to do. When next.
 fn without_relay(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut air: Air) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, Kept } {
+    if awoke(p, mut poller, mut air) { p.with_mutex({ mut s => s.asked = true }) }
     let now = millis()
     let wall = std.sys.Clock.wall()
     let (looked, was) = (air.looked, air.ends.clone())
@@ -630,6 +633,20 @@ fn close_air(move a: Air, mut poller: std.sys.Poller) needs { std.sys.Net, std.s
     }
     shut_air(move fd, mut poller)
     shut_air(move fd6, mut poller)
+}
+
+/// After a sleep, once: new sockets for direct paths. An iPhone takes the old ones and says nothing, and the relay's is believed for two minutes.
+fn awoke(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut a: Air) -> bool needs { std.sys.Net, std.sys.Poll, Kept } {
+    if !p.with_mutex({ mut s => std.mem.replace(mut s.slept, false) }) { return false }
+    let (four, six) = (open_air(mut poller, false), open_air(mut poller, true))
+    shut_air(move std.mem.replace(mut a.fd, move four), mut poller)
+    shut_air(move std.mem.replace(mut a.fd6, move six), mut poller)
+    a.port = 0
+    a.port6 = 0
+    a.left = []
+    a.ends = []
+    a.looked = 0
+    true
 }
 
 fn shut_air(move fd: Option<std.os.Fd>, mut poller: std.sys.Poller) needs { std.sys.Net, std.sys.Poll } {
@@ -1069,6 +1086,8 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
     let up = false
     let buf = std.bytes.Bytes.with_capacity(65_535)
     while true {
+        // As `look_at_network` below: joined again at once.
+        if awoke(p, mut poller, mut air) { return true }
         let now = millis()
         // Joined again at once, on the new network.
         if look_at_network(p, mut air, now) { return true }
