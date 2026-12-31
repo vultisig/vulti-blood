@@ -112,6 +112,7 @@ Compiler 565f42c7 (`f77f9ca7…b712b`), toolkit 7877893d, std `afceeaef…` (its
 | `release/build.sh linux-amd64` of main 666d275e (26.46, 4424) on **two machines**, the Linux session's and this one, each with its own compiler and std store | **the same bytes**: .deb `88b344c5ef6066a4ab4f92b82e5e18466439e1c86c1e18eabd94ba36328fdd38`, .rpm `dd6b0f930601784afd97897eb025ca6c5c125c19823a40f14f32e059893c4660`; both have gcc 13 alone |
 | the same of main 6e5d7634 (26.46, 4430) on the same two machines, the whole check with it | **the same bytes**: .deb `06360ec4…b129`, .rpm `0eb6eccd…5f89`; app ends with 2 and 0 bytes of a profile, helpers 0 and 0; 0 of 52, 0 faults |
 | the same of main 6a7a7c4a (26.46, 4435) on the same two machines | **the same bytes**: .deb `35bf88ff…783a`, .rpm `eb6e1cc7…6194`; switches as above; 0 of 52, 0 faults |
+| the same of main 7c86390a (26.46, 4438) on the same two machines | **the same bytes**: .deb `06b3dbe7…67a5`, .rpm `f02a9d71…43f6`; switches as above; 0 of 52, 0 faults |
 | the same of e4deca149 (only check scripts differ) | rc 0, 0 of 52, 0 faults; .deb `17a5a3b4…`, .rpm `a408b895…`: other sums, and every file inside the .deb the same: each carries its commit's time |
 | The runtime's switches in that release build (`release/switches.py`) | app ends with 2 and writes **0 bytes** of a profile, both helpers with 0 and 0 bytes; asked the same way a test build writes 2,218, 911 and 771 |
 | `release/build.sh extensions` of main 666d275e (26.46.4424), twice | the same bytes; 0 of 52, 0 faults |
