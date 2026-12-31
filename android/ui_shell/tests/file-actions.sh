@@ -81,7 +81,8 @@ pub const DISABLED: u8 = 1
 pub enum Align { Center }
 pub enum Role { Button, MenuItem }
 @derive(Copy) pub enum Corner { Capsule }
-@derive(Copy) pub struct Color {}
+// Clear, as every color here: the box of a wrapped action that has a ground is settings_text_tests.blood's.
+@derive(Copy) pub struct Color { a: f32 = 0.0 }
 pub fn Color.clear() -> Color { Color {} }
 @derive(Copy) pub struct Font { pt: f32 }
 @derive(Copy) pub enum Sizing { Fixed { pt: f32 }, Fill, Hug }
@@ -89,6 +90,7 @@ pub fn Color.clear() -> Color { Color {} }
 pub fn Insets.xy(_x: f32, y: f32) -> Insets { Insets { y } }
 @derive(Copy) pub struct Press { scale: f32 = 1.0, opacity: f32 = 1.0 }
 @derive(Copy) pub struct Style { font: Font = Font { pt: 0.0 }, bg: Option<Color> = .None, color: Option<Color> = .None, pad: Insets = Insets { y: 0.0 }, press: Press = Press {}, opacity: f32 = 1.0, corners: Corner = .Capsule }
+@derive(Copy) pub struct Box { style: Style = Style {}, w: Sizing = .Fill }
 pub enum Key { Enter }
 pub struct Mods {}
 pub fn View.key<M>(mut v: View<M>, _key: Key, _mods: Mods, move m: M) { v.shortcuts.push(move m) }
@@ -104,6 +106,9 @@ pub fn View.text_box<M>(mut v: View<M>, _key: str, label: str, w: Sizing, h: Siz
     v.labels.push(label.clone())
     v.heights.push(if h is .Fixed { pt } { pt } else { st.font.pt * 1.25 + 2.0 * st.pad.y })
 }
+@inline
+pub fn View.row<M>(mut v: View<M>, _key: str, _b: Box, body: |mut View<M>| -> ()) { body(mut v) }
+pub fn View.decorative<M>(mut _v: View<M>) { }
 pub fn View.on_click<M>(mut v: View<M>, move m: M) { v.actions.push(move m) }
 pub fn View.button_box<M>(mut v: View<M>, k: str, label: str, w: Sizing, h: Sizing, st: Style, move m: M) {
     v.text_box(k,label,w,h,st)
