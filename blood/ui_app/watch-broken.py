@@ -74,7 +74,10 @@ COPIES = [
 ]
 app = at / "app"; T = app / "tests/d_watch_tests.blood"
 before = {f: (app / f).read_text() for f in {c[1] for c in COPIES} | {"groups/system.blood"}}; before["tests/d_watch_tests.blood"] = T.read_text()
+before["tests/d_watch_left_tests.blood"] = (app / "tests/d_watch_left_tests.blood").read_text()
 now = dict(before)
+# The harness of leftovers_watch.py is no test of these: it is not there in this run.
+now["tests/d_watch_left_tests.blood"] = "namespace app.d_watch_tests\n"
 def put(f, a, b, what):
     if now[f].count(a) != 1: sys.exit(f"{what}: {now[f].count(a)} places in {f}")
     now[f] = now[f].replace(a, b)
