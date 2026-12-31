@@ -95,6 +95,11 @@ vb_held() {
     [ -f "$1" ] || vb_die "$1 is not there (release/pins: $3)"
     [ "$(sha256sum < "$1" | cut -c1-64)" = "$2" ] || vb_die "$1 is not the pinned bytes (release/pins: $3)"
 }
+# vb_loads PROGRAM LIBRARY...: the starter loads these very files (a held library is no use if another one is found first).
+vb_loads() {
+    p=$1; shift; got=$(ldd "$p" | awk '{print $3}' | while read -r f; do [ -z "$f" ] || readlink -f "$f"; done)
+    for l; do printf '%s\n' "$got" | grep -qxF "$(readlink -f "$l")" || vb_die "$p does not load $l (release/pins)"; done
+}
 # vb_made_by WORK ROLE FILE: a line for BUILT-WITH on a C compiler, linker or other tool that a platform's script used (WORK/c-compilers).
 vb_made_by() { echo "$2=$3 sha256=$(sha256sum < "$3" | cut -c1-64) $( ("$3" --version 2> /dev/null || true) | head -1)" >> "$1/c-compilers"; }
 vb_llvm() {
@@ -104,6 +109,8 @@ vb_llvm() {
     [ -x "$VB_PIN_COMPILER_CC" ] || vb_die "$VB_PIN_COMPILER_CC is not there (release/pins: COMPILER_CC)"
     [ "$(readlink -f "$VB_PIN_COMPILER_CC")" = "$VB_PIN_COMPILER_CC_FILE" ] || vb_die "$VB_PIN_COMPILER_CC does not lead to $VB_PIN_COMPILER_CC_FILE (release/pins)"
     vb_held "$VB_PIN_COMPILER_CC_FILE" "$VB_PIN_COMPILER_CC_SHA256" COMPILER_CC
+    vb_held "$VB_PIN_COMPILER_LIBCLANG" "$VB_PIN_COMPILER_LIBCLANG_SHA256" COMPILER_LIBCLANG; vb_held "$VB_PIN_COMPILER_LIBLLVM" "$VB_PIN_COMPILER_LIBLLVM_SHA256" COMPILER_LIBLLVM
+    vb_loads "$VB_PIN_COMPILER_CC_FILE" "$VB_PIN_COMPILER_LIBCLANG" "$VB_PIN_COMPILER_LIBLLVM"
     BLOOD_RELEASE_CC=libllvm; BLOOD_LIBLLVM=$VB_PIN_LIBLLVM; BLOOD_CC=${BLOOD_CC:-$VB_PIN_COMPILER_CC}; BLOOD_TOOLCHAIN_AUTO=0
     export BLOOD_RELEASE_CC BLOOD_LIBLLVM BLOOD_CC BLOOD_TOOLCHAIN_AUTO
 }

@@ -123,12 +123,22 @@ COMPILER_CC_FILE=/usr/lib/llvm-18/bin/clang
 COMPILER_CC_SHA256=8ef402d453d1ba4902e4ee0f0f847f6cfa01400c95aa43c24e97818b9c0e3f45
 COMPILER_LD_FILE=/usr/lib/llvm-18/bin/lld
 COMPILER_LD_SHA256=7ad9a0e8fe6d0e79b71172d731e33872c0274e49fceb7b516d774876d5a58ade
+# A clang or lld of a distribution is a small starter: the code comes out of the libraries it loads (the Windows session's finding; `ldd` tells).
+# Those are held too, by the path the starter loads them from. The NDK's clang, lld and strip carry theirs inside the one file.
+COMPILER_LIBCLANG=/usr/lib/llvm-18/lib/libclang-cpp.so.18.1
+COMPILER_LIBCLANG_SHA256=b9592746f7f8ff1156680fb1fad5faf5486df7a67aca8327cc959463416c6718
+COMPILER_LIBLLVM=/usr/lib/llvm-18/lib/libLLVM.so.1
+COMPILER_LIBLLVM_SHA256=5c3a63957e28c15cdf1503892074f032d29b72e36a9824a77dfa87e48a0dafb0
 # Linux: apt.llvm.org's clang-23 and lld-23, 1:23.1.8~++20261215074230+8bd1f7f0e771 (read by linux/pkg/cc.sh; CLANG, CLANG_VERSION and LLD above are
 # the same two by name and version, for the script that was there before it)
 LINUX_CC=/usr/lib/llvm-23/bin/clang
 LINUX_CC_SHA256=54e51b11126d501989ae7af676af5100795161aba2d75d8c7517efe8158ba81b
 LINUX_LD=/usr/lib/llvm-23/bin/lld
 LINUX_LD_SHA256=843959e62ef5a572422e6bcaa078f8647146c5b877a5d683cfa3b8c4a92a4dcd
+LINUX_LIBCLANG=/usr/lib/x86_64-linux-gnu/libclang-cpp.so.23.1
+LINUX_LIBCLANG_SHA256=1014405c08a0050a454a2984376a71ea35bf3ddaa707e1b600cf2a235f638e77
+LINUX_LIBLLVM=/usr/lib/x86_64-linux-gnu/libLLVM.so.23.1
+LINUX_LIBLLVM_SHA256=8d77932b4b4918544c901b442399e7723ec1c4d9520103b9543e654bf10bc82f
 # Windows: inside the unpacked WIN_MINGW archive (its SHA-256 above), "clang version 20.1.8", "LLD 20.1.8"; windows/pkg/toolchain/cc.sh starts them
 WIN_CLANG=bin/clang-20
 WIN_CLANG_SHA256=9136dc6ecb45ab9398bb3eda78a1c61fef4fa794cfafcc9bd1cb9f3c845f7959
@@ -136,6 +146,10 @@ WIN_LLD=bin/lld
 WIN_LLD_SHA256=7dbdc03bd410ae8288908c5e8d9d5725c9deed6e35c6c9c8e5a1ee251a5a3717
 WIN_AR=bin/llvm-ar
 WIN_AR_SHA256=5dbdca7c3c12f190f9b817f9c5da93585cc2340fa2bd511d030bd75e1ad910bd
+WIN_LIBCLANG=lib/libclang-cpp.so.20.1
+WIN_LIBCLANG_SHA256=7ab281d8ad5bec7ecad4fee4411304754caf31ca2797af7dc4107f01a9855776
+WIN_LIBLLVM=lib/libLLVM.so.20.1
+WIN_LIBLLVM_SHA256=7aaadd7091cb4ad366565ab9659a3770f9e3d96dbdcebab08c9a17d8ff0189de
 # Android and Wear: the linker and the strip of the NDK pinned above (ANDROID_NDK_CLANG is there), "LLD 21.0.0"
 ANDROID_NDK_LLD=toolchains/llvm/prebuilt/linux-x86_64/bin/lld
 ANDROID_NDK_LLD_SHA256=9f7df260a1a6cd02e3274c1d57ff22b2745791b85fb38a958051ebcd31e42900
