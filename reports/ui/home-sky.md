@@ -11,7 +11,8 @@ Branch `vulti-wip/home-sky`. Part 1: it always moves, and the flight to the next
   After any stop they go on from where they stood, however long it was.
 - **How the window knows:** `app.host.Now.Hidden`. The Mac asks `NSApp.occlusionState`, and macOS's notice of a change rings the app's bell. Windows: minimised,
   cloaked, or another desktop has the input (its lock, a question for rights); while hidden it looks twice a second. **Linux does not know yet:** the toolkit does not
-  tell whether an X11 or Wayland window is minimised, so there the rings go on. That is a change in the toolkit, for its next opening.
+  tell whether an X11 or Wayland window is minimised, so there the home rests after ten minutes in which nothing was pressed or typed in the window and its size and
+  focus stayed as they were. The toolkit's own answer comes with its next opening, and this rule goes then.
 - **30 pictures a second** at the steady pace, every picture of the display while something quick is on.
 
 ## The flight between the home and a page
@@ -58,3 +59,54 @@ phone and a computer), and in `orbit_slow_tests`, `motion_tests`: each way to st
 flight. Mac, Windows, Linux: the whole program compiles (IR). iPhone, Android: checked. `android/ui_shell/tests/frame.sh` did not compile on main; its stand-ins are mended.
 
 **Not run:** nothing of this has been seen on a Mac, on Windows or on a phone. The Mac's and Windows' own answers to "can it be seen" are untried.
+
+## Part 2: the sky
+
+The most of it is for who waits 5 to 30 seconds for a prompt. `screens/sky.blood` draws all of it, by lines and discs: no picture, no new dependency.
+
+| Second | What comes |
+|---|---|
+| 0.6 on | Stars, thirty in 11 seconds, each with a flare as it comes; they twinkle. Up to 72 within two minutes |
+| 5 to 7, then every 16 or so | A comet crosses the page behind the buttons and is bent by the shield. The second one, and two in five of the later ones, is caught by the outer ring and runs on it as a spark; the badges light as it passes |
+| 13 to 15 | A figure in the free ground, star by star, then its lines; it stands, and falls apart into the sky. Twelve of them, dealt like cards |
+| 29 to 31 | The badges stand in line, the shield glows and a ring of light goes out from it |
+| 45 to 47 | The badges scatter over the page and come home |
+| 61 on, every 16 or so | One of these, in a mixed order, and for who stays a moon for a badge, a ring of dust, and once in some four minutes an eclipse |
+
+- **Something begins every 6 to 10 seconds,** on no fixed beat, and never two acts at once. The order and the figures follow from a seed: the clock's reading when the home was
+  come to. Never the app's random generation or its keys.
+- **The hand:** a flick spins a ring and it runs down; a tap on a badge has it hop and sends a spark to the shield; a tap in the free ground makes a ripple and a star that
+  stays 50 seconds. With two vaults a pull is the swipe between them. The buttons stand over all of it and are pressed as before.
+- **Words:** within 12 points of them it has 7 % of its light, and all of it from 28 points on. A figure stands only in ground that is clear of words: beside the column
+  in a window from 860 wide, else over the buttons and round the field. Where there is none (a very small phone with a vault), the badges have its turn.
+- **It gives way at once:** it is part of the ground, so a page, an alert, Reduce Motion or a press takes it away in the same picture. Come back to, it begins anew.
+- **It says nothing of the vault:** the same with no vault, one, two or a decoy; a test compares them, stroke for stroke. A screen reader is told nothing of it.
+- **It keeps nothing that grows:** some 40 numbers. Every place is worked out anew from the seed and the time.
+
+### What it costs
+
+Linux, release build, the app's own part of each picture (state, tree, layout, strokes), without a window, at 640 by 760. **Not in it:** what the graphics driver and
+the card take, for there is none on this machine.
+
+| | Pictures a second | Processor, of one core | Peak memory |
+|---|---|---|---|
+| Part 1 alone (the steady 30), 1 and 5 minutes, display of 60 | 30 | 0.3 % | 13.8, 13.9 MB |
+| With the sky, 1, 5 and 30 minutes, display of 60 | 43, 42, 41 | 0.7, 0.7, 0.8 % | 13.9, 13.9, 13.9 MB |
+| With the sky, 5 minutes, display of 120 | 67 | 1.2 % | 13.9 MB |
+
+A picture takes about 0.2 ms. Memory does not grow with time. Every picture of the display is drawn while a comet crosses, the badges fly or a finger plays, else 30 a second.
+
+For the Mac, with the locked home in front and untouched, at 1, 5 and 30 minutes, once with a vault and once with Reduce Motion on (which is the page at rest):
+
+1. Processor: `top -l 11 -s 6 -pid <pid> -stats cpu,power`, without the first sample; the aim is under 5 % of a core. Late frames: the frame recorder, 60 s from second 0.
+2. Memory: `footprint <pid>`, the lines IOAccelerator and IOSurface and the whole. Row 21 expects some 170 MB of the Metal driver's held for as long as the home moves.
+3. Energy: `sudo powermetrics --samplers tasks,gpu_power -i 60000 -n 1`, the app's energy impact and the card's milliwatts.
+
+For a phone: from 100 %, screen at half brightness, 30 minutes on the locked home and 30 with Reduce Motion on; the battery's fall in each.
+
+## Checked, part 2
+
+`blood test app --skip-tag slow` on Linux with main merged: 964 of 964. Seven broken copies, one rule each, are noticed. Mac, Windows, Linux: the whole program compiles (IR);
+iPhone, Android: checked. Looked at in the browser's build: phone and laptop, dark and light, with and without a vault, the first five and a half minutes.
+
+**Not looked at:** two vaults, and nothing of it on a real Mac, Windows, Linux or phone. The Metal driver's memory and the energy are not measured.
