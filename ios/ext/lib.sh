@@ -1,6 +1,6 @@
 #!/bin/sh
 # lib.sh NEWFOLDER sim|device|stand|ir      the Blood library of the iPhone's two extensions: AutoFill's (mac/ui-shell/extensions/fill) and sheet.blood, behind C.
-#   BLOOD_SRC=<clone of vultisig/blood> BLOOD_STD_STORE=<its std>
+#   BLOOD_SRC=<clone of vultisig/blood> BLOOD_STD_STORE=<std of the pinned compiler>
 #     sim, device   NEWFOLDER/libvulti_fill.a and vulti_fill.h, for build.sh
 #     stand         for this machine over fill_stand.blood, for the tests of check/
 #     ir            anywhere: compiled for the iPhone up to Apple's linker, and which names are left for it
