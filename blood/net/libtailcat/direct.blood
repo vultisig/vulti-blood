@@ -437,6 +437,14 @@ pub fn Net.is_direct(_n: Net, conn: u64) -> bool needs { std.sys.Clock } {
     r
 }
 
+/// Has a client look for a direct way now, and not only at its next turn, up to five seconds later: the disco ping of `route`, whose answer nobody waits for.
+/// Nothing on a server's connection: the one that dialed asks.
+pub fn Net.seek(_n: Net, conn: u64) needs { std.sys.Clock, std.sys.Random } {
+    let c = begin(conn, 0, [.Conn]) catch { _ => return }
+    c.p.with_mutex({ mut s => if !s.closed { s.node[0].disco_ping(mut s.tx); nudge(s) } })
+    c.done()
+}
+
 /// The system says that the network may have changed: every server and client of this Net looks at once, or within a second when it has just
 /// looked, and from then on only once a minute without a word. Cheap, and right to call for nothing. Without it they look every 5 seconds.
 pub fn Net.network_changed(n: Net) needs { std.sys.Clock } { tell_all(n, false) }

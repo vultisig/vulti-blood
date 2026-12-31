@@ -87,6 +87,12 @@ pub fn Way.is_direct(w: Way, net: libtailcat.Net) -> bool needs { std.sys.Clock,
     conn != 0 && if far != 0 { road.second.Second.is_direct(far, conn) } else { net.is_direct(conn) }
 }
 
+/// Has it look for a direct way now, on the side that dialed; never waits. Iroh does that by itself.
+pub fn Way.seek(w: Way, net: libtailcat.Net) needs { std.sys.Clock, std.sys.Random } {
+    let (conn, far) = w.stop.with_mutex({ mut s => (s.conn, s.far) })
+    if conn != 0 && far == 0 { net.seek(conn) }
+}
+
 fn ended(net: libtailcat.Net, far: u64, h: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { if far != 0 { road.second.Second.end(far, h) } else { net.end(h) } }
 
 /// Once it is over: what the library says is wrong at the relay, "" for nothing.
