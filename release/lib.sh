@@ -131,7 +131,7 @@ vb_built_with() {
     [ -z "$b" ] || echo "blood=$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 "$b" --version) sha256=$(sha256sum < "$(readlink -f "$b")" | cut -c1-64)"
     echo "libllvm=${BLOOD_LIBLLVM:-the newest on the machine} sha256=$([ -f "${BLOOD_LIBLLVM:-/nonexistent}" ] && sha256sum < "$BLOOD_LIBLLVM" | cut -c1-64)"
     echo "release_cc=${BLOOD_RELEASE_CC:-what Blood chooses}"
-    echo "toolkit=${UI_REV:-each script's own choice}" | tr "'" ' '
+    echo "toolkit=${UI_REV:-what each script chose}"
     # What the platform's script says it compiled and linked its C with (vb_made_by); where it says nothing, what this shell would have given Blood,
     # which is NOT proof of what a script that sets BLOOD_CC itself used.
     if [ -s "${1:-/nonexistent}" ]; then cat "$1"; else
