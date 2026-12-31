@@ -211,13 +211,30 @@ fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
     // The decoy has no such store. It writes the same files again at the same moments, or their numbers would say which of the two was open.
     if s.open.stored.decoy { let _ = s.start(.Vault, .Again); return }
     try {
-        if s.memo == 0 { s.memo = app.quick.memo(s.open.unlocked)? }
-        s.quick_at = s.now
+        // Another key than the one that answered (a phone's lock was removed and set again): its answers are nothing for this one, nor is the store on the disk.
+        let key = app.device.Keys.public()
+        if s.memo != 0 && s.memo_key != key { s.let_go(s.memo); s.memo = 0; s.quick_had = []; s.quick_part = Turns {} }
+        if s.memo == 0 { s.memo = app.quick.memo(s.open.unlocked)?; s.memo_key = key.clone() }
+        if s.quick_part.total == 0 { s.quick_at = s.now }
+        s.quick_turn = s.now
         let w = app.quick.work_from(s.frame_for(false), s.open, s.memo)
         // One that fails leaves nothing known.
         w.had = std.mem.replace(mut s.quick_had, [])
+        w.most = s.quick_most
         let _ = s.start(.Vault, .Quick { work: move w })
     } catch { e => s.error = s.said(e) }
+}
+
+@derive(Copy, Eq) pub struct Turns { done: u64 = 0, total: u64 = 0 }
+/// How many sites the first turn of the quick store asks the device's key for. A phone's may need a tenth of a second for each.
+pub const QUICK_FIRST: u64 = 32
+/// A turn has ended before the store: the next one begins at once, longer or shorter by how long this one took.
+fn App.quick_goes_on(mut s: App, done: u64, total: u64) {
+    let took = s.now - std.num.min(s.quick_turn, s.now)
+    if took < 2 { s.quick_most = std.num.min(s.quick_most * 2, 4096) } else if took > 5 { s.quick_most = std.num.max(s.quick_most / 2, 8) }
+    s.quick_part = Turns { done, total }
+    s.quick_of = 0
+    s.version += 1
 }
 
 /// Get: the limit on lookups, then the user check and one lookup beside the window (`QuickTier.findWithFiles`).
