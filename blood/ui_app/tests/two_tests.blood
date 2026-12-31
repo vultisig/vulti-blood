@@ -400,6 +400,18 @@ fn hear(mut t: Two) -> Vec<(str, app.link.In)> needs { std.sys.Fs } {
     all
 }
 
+/// A sketch hides a record 1 time in some thousands, by design, and a second one finds it after two quiet seconds (`fingerprints`). The clock stands still
+/// here: so those are over at once.
+fn in_step(mut t: Two) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    for _ in 0..2 {
+        let (a, b) = (t.a.open.stored.log, t.b.open.stored.log)
+        if app.call.plain(32, |mut out| mac.log.vb_mac_vault_log_fingerprint(a, mut out))? == app.call.plain(32, |mut out| mac.log.vb_mac_vault_log_fingerprint(b, mut out))? { return }
+        t.a.flow.sketches.moved = 0
+        t.b.flow.sketches.moved = 0
+        t.both(6)
+    }
+}
+
 /// As every released version does since 26.6: a sketch in place of a summary, which would name every record and does not fit a frame in a vault of ten thousand logins.
 test "over the link of an unlock with a released device a sketch goes, and is answered, in place of a summary" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
@@ -410,28 +422,34 @@ test "over the link of an unlock with a released device a sketch goes, and is an
         scan(mut t.b, t.a.shown_code())
         t.both(12)
         assert t.a.screen == .Unlocked && t.b.screen == .Unlocked
+        in_step(mut t)?
         // B's side is spoken by hand from here on.
         for x in hear(mut t) { assert x.0 != "summary" }
         provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } { t.a.open.save_all([app.core_tests.login("new.example", "ada", "from-A 1!", "", T0 + 9)?], T0 + 9)?; t.a.fill() }
         let b_log = t.b.open.stored.log
         let mine = app.call.plain(32, |mut out| mac.log.vb_mac_vault_log_fingerprint(b_log, mut out))?
-        provide { app.link.Wire(t.wire, "Mac B") } {
-            let m = app.link.message("sketch")
-            m.bytes("sketch", app.call.plain(4096, |mut out| mac.log.vb_mac_vault_log_sketch(b_log, mut out))?)
-            t.b.flow.ch.send(move m)?
-        }
-        for _ in 0..3 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
         let deltas: u64 = 0
         let theirs: Vec<u8> = []
-        for x in hear(mut t) {
-            assert x.0 != "summary" && x.0 != "ended"
-            if x.0 == "delta" {
-                deltas += 1
-                assert x.1.num("n")? == 1
-                let d = x.1.bytes("delta")?
-                let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(b_log, t.b.open.stored.vault, d, mut out))?
+        // The first may hide it: then a second one, drawn anew, has to find it.
+        for _ in 0..2 {
+            if deltas != 0 { break }
+            provide { app.link.Wire(t.wire, "Mac B") } {
+                let m = app.link.message("sketch")
+                m.bytes("sketch", app.call.plain(4096, |mut out| mac.log.vb_mac_vault_log_sketch(b_log, mut out))?)
+                t.b.flow.ch.send(move m)?
             }
-            if x.0 == "fp" { theirs = x.1.bytes("fp")? }
+            for _ in 0..3 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
+            for x in hear(mut t) {
+                assert x.0 != "summary" && x.0 != "ended"
+                if x.0 == "delta" {
+                    if x.1.num("n")? == 0 { continue }
+                    deltas += 1
+                    assert x.1.num("n")? == 1
+                    let d = x.1.bytes("delta")?
+                    let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(b_log, t.b.open.stored.vault, d, mut out))?
+                }
+                if x.0 == "fp" { theirs = x.1.bytes("fp")? }
+            }
         }
         // All that B lacked came, and by the fingerprint B knows that it did.
         assert deltas == 1 && theirs != mine && theirs == app.call.plain(32, |mut out| mac.log.vb_mac_vault_log_fingerprint(b_log, mut out))?
