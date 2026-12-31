@@ -39,6 +39,8 @@ python3 "$here/kept-facts.py" "$to/bindings/blood/vulti_ffi.swift"   # a share's
 python3 "$here/internal-wrapper-local.py" "$to/bindings/blood/vulti_ffi.swift"
 # The word lists with only the text the watch can show (the owner, 27 December; reports/handoff/ios/watch-4.md).
 python3 "$here/words-watch-local.py" "$to" --apply
+# The notices go into the same folder, which both of the watch's projects take whole (this checkout's, and ios/lab/watch.yml): VultiWatch.app/words.
+sh "$root/apple-store/put.sh" --notices "$to/bindings/blood/words"
 # shellcheck disable=SC2086
 xcodebuild -create-xcframework $libraries -output "$to/bindings/blood/VultiBloodWatch.xcframework"
 echo "drop-in: done. The Rust core for the iPhone app: scripts/build-ios.sh in the checkout."

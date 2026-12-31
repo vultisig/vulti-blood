@@ -47,7 +47,7 @@ if [ "$(uname -s)" != Darwin ]; then echo "that is all that can be done here: th
 # NAME, the class, the extension point, the framework, the extra Info.plist keys
 make_one() {
     x="$out/$1.appex"; id=$9
-    rm -rf "$x"; mkdir -p "$x/Contents/MacOS" "$x/Contents/Resources"
+    rm -rf "$x"; mkdir -p "$x/Contents/MacOS" "$x/Contents/Resources"; sh "$here/../../../apple-store/put.sh" "$x/Contents/Resources"
     # The program starts in Apple's NSExtensionMain, which looks the class up by its name.
     # The .m is given itself, not in an archive, so the class stays although nothing calls it.
     xcrun clang -arch arm64 -mmacosx-version-min=15.0 -fobjc-arc -fapplication-extension -O2 -Wall -Wextra -Wno-unused-parameter -Wl,-dead_strip \
