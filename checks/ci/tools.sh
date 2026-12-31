@@ -9,6 +9,8 @@
 # The first time some ten minutes, 8 GB of memory at the peak and 1 GB kept; nothing is built that is there. No secret is used; all sources are public.
 # The compiler of BLOOD_VERSION for the core's tests is another: checks/ci/core-tools.sh.
 set -eu; here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); V=${VT:-/opt/vt-gate}; mkdir -p "$V"/{dl,seed,compiler}; cd "$V"
+# First the artifact of .github/workflows/compiler.yml, where a login to this repository is at hand: the same bytes in seconds. VB_NO_FETCH=1: build.
+if [ -z "${VB_NO_FETCH:-}" ]; then rc=0; VT=$V "$here/fetch-compiler.sh" || rc=$?; case $rc in 0) exit 0 ;; 3) echo "tools: building it here" >&2 ;; *) exit $rc ;; esac; fi
 pin() { v=$(sed -n "s/^$1=//p" "$root/release/pins" | head -1); [ -n "$v" ] || { echo "tools: release/pins has no $1" >&2; exit 1; }; printf %s "$v"; }
 URL=$(pin BLOOD_SEED_URL); SUM=$(pin BLOOD_SEED_SHA256); COMMIT=$(pin BLOOD_COMPILER); BIN=$(pin BLOOD_COMPILER_SHA256); UI=$(pin BLOOD_UI); REPO=$(pin BLOOD_REPO)
 GCC13_DEV=13.3.0-6ubuntu2~24.04.2; LLVM=/usr/lib/x86_64-linux-gnu/libLLVM.so.20.1; LLVM_SUM=4b93481bd1c9d42c0951275dd275d4a9d30db78c309ae2cc0405669bc6dbbf8a
