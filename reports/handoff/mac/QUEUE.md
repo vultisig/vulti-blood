@@ -1594,6 +1594,13 @@ Look at, on a real Mac for the first time: each guide in light and dark, its but
 Extension"), the first start of a fresh copy with a home of its own (not the owner's vault).
 Known and open: sharing with another person may stay at "working" though the other side has it (3 of 125, not proven): if seen, the time and the log.
 
+**171. IPv6 ON A REAL MAC (2026-12-31 11:20 UTC); short, after 170's install.** From `vulti-wip/ipv6` 6bedd17c6, no app needed:
+`checks/net/libtailcat/ends/mac.sh /tmp/ends`. It compares how ours reads this Mac's addresses with how Go does and prints one line of counts, no
+address. That line into your results. It decides whether 4431 can go direct over IPv6; the layouts were checked by reading alone.
+WITH 4431, NOT NOW: the Mac's first-run rows, on a fresh user or a home of its own with no vault: (a) no question for the local network before its
+row is pressed or a device is paired; (b) press and allow: green; press and refuse: "Off" after up to 30 s; (c) after Off a press opens Privacy,
+Local Network; (d) Touch ID, filling in, Safari. Never by deleting the owner's vault or resetting a permission of the Mac's.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
