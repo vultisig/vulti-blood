@@ -230,16 +230,24 @@ pub fn add(log: u64, record: [u8]) fails { app.call.Fault } { let _ = app.call.f
 
 /// How far a log has come: a live record counts one and a retired one two, so that whatever changes it makes this greater. `VaultLog.version` counts both as one:
 /// "Discard" of a save that waits only retires its record, and nobody was told of that.
-/// Another thread may put records in between two questions: how many there are is asked before and after, until both say the same.
+/// Another thread may put records in between two questions: `steady`.
 pub fn log_size(log: u64) -> u64 fails { app.call.Fault } {
-    let all = number(app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_version(log, mut out))?)?
-    loop {
-        let live = number(app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_count(log, mut out))?)?
-        let after = number(app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_version(log, mut out))?)?
-        if after == all { return 2 * all - live }
-        all = after
-    }
+    steady(|| number(app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_version(log, mut out))?)?, || number(app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_count(log, mut out))?)?)?
 }
+/// How many there are is asked before and after how many live, until both say the same. Where they never do, all are taken for live, as many as there were at
+/// first: that is less than what the log has come to by then, so whoever compares it looks once more, and misses nothing.
+pub fn steady(all: || -> u64 fails E, live: || -> u64 fails E) -> u64 fails E {
+    let first = all()?
+    let was = first
+    for _ in 0..TRIES {
+        let n = live()?
+        let now = all()?
+        if now == was { return 2 * now - n }
+        was = now
+    }
+    first
+}
+const TRIES: u64 = 100
 fn number(b: std.bytes.Bytes) -> u64 fails { app.call.Fault } {
     if b.len() < 8 { fail app.call.Fault { tag: app.call.BROKEN, why: "log" } }
     std.bytes.load_u64_le(b, b.len() - 8)

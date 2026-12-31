@@ -463,3 +463,15 @@ test "how far a log has come is asked while many records come in on another thre
         t.end()
     } catch { app.call.Fault { .. } => { assert false } } }
 }
+
+test "how far a log has come ends with a number that is too low, and not with none, where records never stop coming in" {
+    let (n, asked, lives) = (40u64, 0u64, 340u64)
+    // Five more each time it is asked, and 300 beside those that live.
+    let got = app.session.steady(|| { asked += 1; n += 5; n }, || { lives += 5; lives })
+    assert got == 45 && got < n && asked < 1000
+    // They stop: the true one, five of them retired.
+    n = 40
+    asked = 0
+    lives = 35
+    assert app.session.steady(|| { asked += 1; if asked < 4 { n += 5 }; n }, || { lives += 5; lives }) == 60
+}
