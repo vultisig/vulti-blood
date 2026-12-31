@@ -50,6 +50,8 @@ pub enum Now {
     /// Yes: nobody can see the main window, for it is minimised, covered whole, or behind a lock or a dark screen. No: it can be seen, or the
     /// system does not say. Asked once in each turn of a computer's window: a few microseconds.
     Hidden
+    /// Yes: no graphics card draws the window, the processor does, as the toolkit says of its renderer now. It can change while the app runs.
+    ByProcessor
     /// This computer's name, and the person's.
     Device
     Person
@@ -286,6 +288,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
             .Permits => try { .Text { text: std.sys.Fs.read_text("$root/permits")?.trim().clone() } } catch { _ => .No }
             .Joins => if (try { std.sys.Fs.exists("$root/joins")? } catch { _ => false }) { .Yes } else { .No }
             .Hidden => if (try { std.sys.Fs.exists("$root/hidden")? } catch { _ => false }) { .Yes } else { .No }
+            .ByProcessor => if (try { std.sys.Fs.exists("$root/by-processor")? } catch { _ => false }) { .Yes } else { .No }
             .Boot => .Text { text: "${((std.num.parse_f64((try { std.sys.Fs.read_text("/proc/uptime")? } catch { _ => "" }).split(" ")[0]) ?? 0.0) * 1000000000.0).to_u64()}" }
             .Number { n, .. } => .Text { text: "$n" }
             .Device => .Text { text: "This device" }
@@ -311,7 +314,7 @@ pub fn spent(move j: ui_shell.jobs.Job) {
         .Write { bookmark: _, name: _, bytes } => { let b = move bytes; b.zeroize() }
         .Code { image } => { let b = move image; b.zeroize() }
         .Pixels { image, side: _ } => { let b = move image; b.zeroize() }
-        .Page { pdf, side: _ } => { let b = move pdf; b.zeroize() }
+        .Page { pdf, .. } => { let b = move pdf; b.zeroize() }
         .Photo { image, most: _ } => { let b = move image; b.zeroize() }
         .Read { image, barcodes: _ } => { let b = move image; b.zeroize() }
         .Png { pixels } => { let p = move pixels; p.wipe() }

@@ -20,6 +20,8 @@ pub struct Found {
     kind: str = "", fields: Vec<(str, str)> = []
     /// Another person shared it with this device; and then its id, and its file, to open.
     shared: bool = false, id: str = "", at: Option<vault.entry.FileRef> = .None
+    /// Saved on this device for them, and not in what they share yet.
+    waits: bool = false
 }
 
 pub fn Found.wipe(mut f: Found) {
@@ -37,7 +39,7 @@ pub fn Found.twin(f: Found) -> Found {
     for p in f.fields { fields.push((p.0.clone(), vault.text.own(p.1))) }
     Found {
         site: f.site.clone(), username: vault.text.own(f.username), password: vault.text.own(f.password), totp: if f.totp is .Some(t) { .Some(t.twin()) } else { .None }
-        file: f.file.clone(), notes: vault.text.own(f.notes), recent: f.recent, owner_code: f.owner_code, kind: f.kind.clone(), fields, shared: f.shared, id: f.id.clone(), at: f.at.clone()
+        file: f.file.clone(), notes: vault.text.own(f.notes), recent: f.recent, owner_code: f.owner_code, kind: f.kind.clone(), fields, shared: f.shared, waits: f.waits, id: f.id.clone(), at: f.at.clone()
     }
 }
 pub fn wipe(mut all: Vec<Found>) { for f in mut all { f.wipe() }; all = [] }
@@ -284,6 +286,16 @@ fn look(own: str, q: str) -> Vec<Found> needs { app.device.Disk, app.device.Keys
     let all = find_in(own, q)?
     errdefer wipe(mut all)
     let theirs = find_in(app.member.STORE, q)?
+    // What this device saved for them and their package does not have yet: the person typed it here, and finds it here.
+    for m in app.member.mine() {
+        let kept = try { find_in(m, q)? } catch { _ => continue }
+        for f in move kept {
+            let x = f
+            let there = false
+            for t in theirs { if t.username == x.username && t.password == x.password { there = true } }
+            if there { x.wipe() } else { x.waits = true; theirs.push(move x) }
+        }
+    }
     for f in move theirs { let x = f; x.shared = true; x.recent = false; all.push(move x) }
     all
 }

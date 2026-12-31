@@ -385,38 +385,43 @@ fn whose(name: str, one: u64, two: u64) -> u64 needs { std.tasks.Tasks, app.devi
 @tag("slow") @timeout(ms: 180000)
 test "the disk is full at any write of a new key: the vault opens with the old picture or with the new one, and its backup with the same" { provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { t8()? }) } }
 fn t8() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random, std.sys.Stdio } fails { app.call.Fault } {
+    // How many writes come before the switch goes by the chance order of each run: another round where that left three or fewer on a side.
     let (olds, news, n) = (0u64, 0u64, 0u64)
-    loop {
-        let k = app.core_tests.soft_of(1)?
-        let d = files()
-        defer std.sync.Shared.release_mutex<app.device.Files>(move d)
-        let left = std.sync.Shared.new_mutex<u64>(n)
-        defer std.sync.Shared.release_mutex<u64>(move left)
-        let done = false
-        provide { app.device.Memory(d), app.device.Software(k) } {
-            let l = lost(NAME, false)?
-            defer l.end()
-            let g = app.stored.find(NAME)?
-            let .Some(v) = move g.vault else { assert false; return }
-            let share = app.call.made(|mut out| mac.emergency.vb_mac_emergency_key_share_for(l.picture, v.share, mut out))?
-            defer app.call.end(share)
-            let m = app.renew.reshare(v.share, share)?
-            defer m.end()
-            let picture = mac.emergency.read_back_for_tests(m.picture)?
-            defer app.call.end(picture)
-            provide { Fills(d, left) } {
-                done = try { v.new_keys_boxed(app.stored.copy_share(m.share)?, v.roster.clone(), [], false, m.sealed_code, T0 + 50)?; true } catch { app.call.Fault { .. } => false }
+    for _ in 0..5 {
+        olds = 0; news = 0; n = 0
+        loop {
+            let k = app.core_tests.soft_of(1)?
+            let d = files()
+            defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+            let left = std.sync.Shared.new_mutex<u64>(n)
+            defer std.sync.Shared.release_mutex<u64>(move left)
+            let done = false
+            provide { app.device.Memory(d), app.device.Software(k) } {
+                let l = lost(NAME, false)?
+                defer l.end()
+                let g = app.stored.find(NAME)?
+                let .Some(v) = move g.vault else { assert false; return }
+                let share = app.call.made(|mut out| mac.emergency.vb_mac_emergency_key_share_for(l.picture, v.share, mut out))?
+                defer app.call.end(share)
+                let m = app.renew.reshare(v.share, share)?
+                defer m.end()
+                let picture = mac.emergency.read_back_for_tests(m.picture)?
+                defer app.call.end(picture)
+                provide { Fills(d, left) } {
+                    done = try { v.new_keys_boxed(app.stored.copy_share(m.share)?, v.roster.clone(), [], false, m.sealed_code, T0 + 50)?; true } catch { app.call.Fault { .. } => false }
+                }
+                v.end()
+                let real = whose(NAME, l.picture, picture)?
+                let decoy = whose("some other name", l.picture, picture)?
+                assert real != 0 && decoy != 0
+                // The vault first and the decoy after it.
+                assert !(real == 1 && decoy == 2) && (!done || (real, decoy) == (2, 2))
+                if real == 1 { olds += 1 } else { news += 1 }
             }
-            v.end()
-            let real = whose(NAME, l.picture, picture)?
-            let decoy = whose("some other name", l.picture, picture)?
-            assert real != 0 && decoy != 0
-            // The vault first and the decoy after it.
-            assert !(real == 1 && decoy == 2) && (!done || (real, decoy) == (2, 2))
-            if real == 1 { olds += 1 } else { news += 1 }
+            n += 1
+            if done || n == 200 { break }
         }
-        n += 1
-        if done || n == 200 { break }
+        if olds > 3 && news > 3 { break }
     }
     std.sys.Stdio.eprintln("$n places: $olds with the old picture, $news with the new one")
     assert olds > 3 && news > 3 && n < 200

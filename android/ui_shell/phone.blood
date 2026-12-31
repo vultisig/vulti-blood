@@ -377,7 +377,7 @@ pub struct PreviewSlot { ticket: u64, rect: ui.Rect, radius: f32, clip: ui.Rect,
 fn preview_slot(camera: Option<ui_shell.camera.Running>, slot: Option<ui.engine.SurfacePlacement>) -> Option<PreviewSlot> {
     let .Some(c) = camera else { return .None }
     let .Some(p) = slot else { return .None }
-    let ticket = c.android_ticket()
+    let ticket = c.number()
     if ticket == 0 || !p.visible || p.leaving { return .None }
     .Some(PreviewSlot { ticket, rect: p.rect, radius: p.radii.tl, clip: p.clip, alpha: p.alpha })
 }
@@ -413,7 +413,7 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
         let codes = job is .Code { .. }
         let opens = job is .Camera
         if job is .CameraStop { camera } {
-            let ticket = camera.android_ticket()
+            let ticket = camera.number()
             std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.stop_scan(ticket))
         }
         let n = started(move job, root)
@@ -434,7 +434,7 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
     }
     fn end(move a: ui_shell.jobs.Answer) {
         if a is .Camera { camera } {
-            let ticket = camera.android_ticket()
+            let ticket = camera.number()
             std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.stop_scan(ticket))
             let n = begin(18, big(ticket), [])
             if n != 0 { let _ = asked(LEAVE, big(n), []) }
@@ -458,7 +458,7 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
             .Person => .No
             .CameraView { .. } => .Yes
             .CameraSees { camera, .. } => {
-                let ticket = camera.android_ticket()
+                let ticket = camera.number()
                 let .Some(t) = std.sync.Shared.with_mutex<Desk, Option<str>>(desk, |mut d: Desk| -> Option<str> { d.take_scan(ticket) }) else { return .No }
                 if asked(CAMERA_CURRENT, big(ticket), []).is_none() {
                     let stale = move t
@@ -477,7 +477,7 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
             // Still clean up any temporary preview left by an older build.
             .LookGone => yes(app.looks.clear(root))
             .Permits => told(PERMITS, [], [])
-            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Joins | .Hidden | .Tongue => .No
+            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Joins | .Hidden | .ByProcessor | .Tongue => .No
         }
     }
 }
@@ -537,7 +537,7 @@ fn started(move job: ui_shell.jobs.Job, root: str) -> u64 needs { Java, std.sys.
             .Network | .Passkeys | .Extension | .Browsers => 0
         }
         .Camera => begin(17, [], [])
-        .CameraStop { camera } => begin(18, big(camera.android_ticket()), [])
+        .CameraStop { camera } => begin(18, big(camera.number()), [])
         .Code { image } => begin(16, big(CODE_SIDE), move image)
         .List { passkeys, .. } => {
             // Which passkeys Android's sheet may show; what has a code is of no use to it.
@@ -620,7 +620,7 @@ fn photo_reply(b: [u8]) -> ui_shell.jobs.Answer {
 }
 
 fn ticket_reply(b: [u8], ticket: u64) -> ui_shell.jobs.Answer {
-    if b.len() == 1 && b[0] == 13 && ticket != 0 { return .Camera { camera: ui_shell.camera.of_the_phone(ticket) } }
+    if b.len() == 1 && b[0] == 13 && ticket != 0 { if ui_shell.camera.Running.numbered(ticket) is .Some(camera) { return .Camera { camera } } }
     answered(b)
 }
 

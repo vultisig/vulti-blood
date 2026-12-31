@@ -543,7 +543,12 @@ def sync_far():
     x, y, how = pair(a, b, 6000)
     ok("  ended, and in a hurry: soon again", how == "host guest 2", how)
     b(f"auto 0 1 1 0 2:{a.address_file}"), b("keep"), a("keep")
-    ok("  without hurry: not before the minute", b("met 7000") == "nobody")
+    # Until a minute after the round began it is tried again after 1, 2, 4 and 8 s (START in auto.blood), and then each minute alone.
+    x, y, how = pair(a, b, 9000)
+    ok("  without hurry: soon again too while the round is young", how == "host guest 2", how)
+    time.sleep(max(0, began + 62 - time.monotonic()))
+    b("keep"), a("keep")
+    ok("  and later not before the minute", b("met 7000") == "nobody")
     # Left out of the list while it is dialled: a session came another way.
     a("auto 0 0 2 0")
     b(f"auto 0 1 2 1 2:{a.address_file}")

@@ -183,7 +183,7 @@ fn told(mut v: ui.View<app.Msg>, sign: str, title: str, detail: str, color: ui.C
 /// The same as a button or a switch (`on`): pressed on all of it, and read as one.
 fn told_press(mut v: ui.View<app.Msg>, key: str, sign: str, title: str, detail: str, color: ui.Color, on: Option<bool>, c: app.look.Ink, move msg: app.Msg, scale: Option<SettingsText> = .None) {
     v.stack(key, ui.Box { w: .Fill }) { mut v =>
-        v.button_box("do", "$title, $detail", .Fill, .Fill, v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), corners: .Squircle, radius: app.look.BOX_ROUND, hover_bg: .Some(if on.is_some() { c.primary.with_alpha(0.08) } else { ui.Color.clear() }), pressed_bg: .Some(if on.is_some() { c.primary.with_alpha(0.16) } else { ui.Color.clear() }) }), move msg)
+        app.look.press(mut v, "do", "$title, $detail", ui.Style { corners: .Squircle, ..if on.is_some() { app.look.tint(c.primary, app.look.BOX_ROUND) } else { ui.Style { radius: app.look.BOX_ROUND } } }, move msg)
         if on is .Some(x) { v.describe_switch(x) }
         // A switch stands beside the first line (`Toggle` in a form).
         v.row("face", ui.Box { min_h: if scale.is_some() { 48.0 } else { 0.0 }, gap: 10.0, align: if on.is_some() { ui.Align.Start } else { ui.Align.Center }, pad: ui.Insets.xy(if on.is_some() { 10.0 } else { 0.0 }, 10.0) }) { mut v =>

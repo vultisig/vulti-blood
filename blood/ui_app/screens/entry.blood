@@ -39,9 +39,8 @@ fn bar_action(s: App, mut v: ui.View<Msg>, name: str, wide: f32, c: app.look.Ink
     } else {
         let more = live && menu && (msg is .Menu { which } && which == MENU_MORE)
         let note = live && menu && msg is .Items { msg: .Note { msg: .More } }
-        let st = v.style(bar_control(c, native))
         if !live { v.describe(ui.DISABLED, "") }
-        v.button_box("do", name, .Fill, .Fill, st, if live { move msg } else { .Tick })
+        app.look.press(mut v, "do", name, bar_control(c, native), if live { move msg } else { .Tick })
         if more { mac_list_press(s, mut v, MENU_MORE) }
         if (more || note) && s.words.os.desktop() {
             let keys = list_keys(s, v.scope_id().child("do"), if note { MENU_NOTE } else { MENU_MORE })
@@ -354,7 +353,8 @@ const SHEET_END: f32 = 65.0
 /// The Swift app's is a window of its own, and 10 wider than the narrowest one it hangs on; here it ends with that.
 fn App.sheet_wide(s: App) -> f32 {
     let wide = std.num.max(s.w, 200.0)
-    if s.words.os == .Android { wide } else { std.num.min(SHEET, wide) }
+    // A file is looked at in all of the window.
+    if s.words.os == .Android || s.sheet == (Sheet.Items { sheet: .FilePreview }) { wide } else { std.num.min(SHEET, wide) }
 }
 
 /// What lies over the window and dims it, with `body` in the middle: a sheet, an alert.
@@ -375,7 +375,7 @@ fn sheet(s: App, mut v: ui.View<Msg>, title: str, high: f32, c: app.look.Ink, bu
 /// `bar`: false for the one form that the Swift shows without a bar.
 fn sheet_at(s: App, mut v: ui.View<Msg>, title: str, high: f32, bar: bool, c: app.look.Ink, buttons: |mut ui.View<Msg>| -> (), body: |mut ui.View<Msg>| -> ()) {
     let phone = s.phone_form()
-    let full = s.words.os == .Android || phone
+    let full = s.words.os == .Android || phone || s.sheet == (Sheet.Items { sheet: .FilePreview })
     let most = std.num.max(if full { s.h } else { s.h - 16.0 }, 200.0)
     let height = if full { most } else { std.num.min(high, most) }
     over_all(s, mut v, c) { mut v =>
@@ -447,13 +447,31 @@ fn panel(s: App, mut v: ui.View<Msg>, name: str, w: f32, c: app.look.Ink, body: 
     }
 }
 
-// Keep both actions inside the 20-point side insets and the 8-point gap.
-fn ios_sheet_pair(mut v: ui.View<Msg>, width: f32, cancel: str, go: str, on: bool, c: app.look.Ink, move msg: Msg) {
-    let font = app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)
-    let wanted = std.num.max(v.measure_text(cancel, font), v.measure_text(go, font)) + 24.0
-    let wide = std.num.min(std.num.max(wanted, 66.0), (width - 48.0) / 2.0)
-    app.look.ios_sheet_action(mut v, "cancel", cancel, false, true, c, .Cancel, wide)
-    app.look.ios_sheet_action(mut v, "go", go, true, on, c, move msg, wide)
+
+/// A phone's sheet button: its letters, the room beside them, and how high it is. Android's grow with the system's own text size.
+fn sheet_letters(ios: bool, pt: f32) -> (f32, f32, f32) {
+    if ios { (app.look.BODY, 24.0, 44.0) } else { (pt, 28.0, std.num.clamp(app.look.line_of(pt) + 16.0, 48.0, 60.0)) }
+}
+/// How wide one is that wants `want`, and two side by side, inside the 20 points at each side and the 8 between them.
+fn sheet_one(wide: f32, want: f32) -> f32 { std.num.min(std.num.max(0.0, wide - 40.0), std.num.max(66.0, want)) }
+fn sheet_two(wide: f32, no: f32, go: f32) -> (f32, f32) {
+    let room = std.num.max(0.0, wide - 48.0)
+    let (a, b) = (sheet_one(wide, no), sheet_one(wide, go))
+    if a + b <= room { return (a, b) }
+    let half = room / 2.0
+    if a < half { (a, room - a) } else if b < half { (room - b, b) } else { (half, half) }
+}
+
+/// Cancel and what the sheet is for, on a phone. iOS has both as wide as the wider.
+fn sheet_pair(s: App, mut v: ui.View<Msg>, go: str, on: bool, c: app.look.Ink, move msg: Msg) {
+    let ios = s.words.os == .Ios
+    let (pt, pad, high) = sheet_letters(ios, s.phone_action_pt)
+    let font = app.look.font(pt, ui.FACE_SEMIBOLD)
+    let (a, b) = (v.measure_text(s.t("Cancel"), font) + pad, v.measure_text(s.t(go), font) + pad)
+    let both = std.num.max(a, b)
+    let (l, r) = if ios { sheet_two(s.sheet_wide(), both, both) } else { sheet_two(s.sheet_wide(), a, b) }
+    app.look.sheet_action(mut v, "cancel", s.t("Cancel"), false, true, c, .Cancel, l, high, pt, ios)
+    app.look.sheet_action(mut v, "go", s.t(go), true, on, c, move msg, r, high, pt, ios)
 }
 
 fn App.phone_form(s: App) -> bool {
@@ -478,33 +496,26 @@ fn form_action(s: App, mut v: ui.View<Msg>, key: str, label: str, limit: f32, co
     let w = std.num.min(limit, if s.words.os == .Android { std.num.max(label_w, high) } else { label_w })
     let title = app.look.fit(mut v, label, font, w - 20.0)
     let bg = if confirm && on { c.primary } else { c.box }
-    let base = ui.Style { corners: .Capsule, bg: .Some(bg), border: .Some(app.look.mixed(bg, c.primary, 0.22)), border_w: 1.0 }
-    let words = ui.Style { font, color: .Some(if !on { app.look.mixed(bg, c.word, 0.38) } else if confirm { c.on_primary } else { c.primary }), pad: ui.Insets.xy(0.0, (high - app.look.line_of(pt)) / 2.0) }
-    if on {
-        v.button_box(key, title, .Fixed { pt: w }, .Fixed { pt: high }, v.style(ui.Style { font, pad: words.pad, color: words.color, pressed_bg: .Some(app.look.mixed(bg, c.word, 0.12)), ..base }), move msg)
-    } else {
-        v.stack(key, ui.Box.fixed(w, high)) { mut v =>
-            v.rect("bg", ui.Box { style: v.style(base), w: .Fill, h: .Fill })
-            v.text_box("t", title, .Fill, .Fixed { pt: high }, v.style(words))
-            v.decorative()
-        }
-        v.describe(ui.DISABLED, "")
-        v.describe_role(.Button)
+    let look = ui.Style {
+        corners: .Capsule, bg: .Some(bg), pressed_bg: .Some(app.look.mixed(bg, c.word, 0.12)), border: .Some(app.look.mixed(bg, c.primary, 0.22)), border_w: 1.0
+        font, color: .Some(if confirm { c.on_primary } else { c.primary }), pad: ui.Insets.xy(0.0, (high - app.look.line_of(pt)) / 2.0)
     }
+    app.look.worded(mut v, key, title, .Fixed { pt: w }, high, on, look, bg, app.look.mixed(bg, c.word, 0.38), move msg)
     v.describe_name(label)
 }
 
 /// Cancel, and what the sheet is for, which Return presses too (`.confirmationAction`).
 fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, on: bool, c: app.look.Ink, move msg: Msg) {
     if on { v.key(.Enter, ui.Mods {}, msg.clone()) }
+    if s.words.os.phone() && !s.phone_form() {
+        sheet_pair(s, mut v, go, on, c, move msg)
+        return
+    }
     if s.phone_form() {
         let limit = (s.sheet_wide() - 52.0) / 2.0
         form_action(s, mut v, "cancel", s.t("Cancel"), limit, false, true, c, .Cancel)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         form_action(s, mut v, "go", s.t(go), limit, true, on, c, move msg)
-        return
-    } else if s.words.os == .Ios {
-        ios_sheet_pair(mut v, s.sheet_wide(), s.t("Cancel"), s.t(go), on, c, move msg)
         return
     }
     // Both as wide as the wider.
@@ -528,7 +539,7 @@ fn App.to_ask(s: App) -> Option<AskBox> {
         .AskAnew => .Some(AskBox { title: s.t(ANEW), text: s.t(ANEW_SAID), go: "Start anew", on: s.can_save(), msg: .StartAnew, field: "Type START" })
         .AskLabel => .Some(AskBox { title: s.t("Your own label"), text: s.t("24 characters at most."), go: "Use", on: s.can_save(), msg: .UseLabel, field: "Label", harmless: true })
         .Items { sheet } => match sheet { .AskFolder { path } => .Some(ask_folder(s, path)), .AskPasskey { id } => .Some(ask_passkey(s, id)), _ => .None }
-        .Sharing { sheet } => match sheet { .AskCsv => .Some(ask_csv(s)), .CsvSaved => .Some(ask_csv_saved(s)), .AskLeave => .Some(ask_leave(s)), .AskRemove { id } => .Some(ask_remove(s, id)), _ => .None }
+        .Sharing { sheet } => match sheet { .AskCsv => .Some(ask_csv(s)), .CsvSaved => .Some(ask_csv_saved(s)), .AskLeave => .Some(ask_leave(s)), .AskDropSent { name } => .Some(ask_drop_sent(s, name)), .AskRemove { id } => .Some(ask_remove(s, id)), _ => .None }
         .System { sheet } => match sheet { .AskCosigner { id } => app.system.cosigner_question(s, id), _ => .None }
         _ => .None
     }
@@ -564,24 +575,8 @@ fn draw_asked(s: App, mut v: ui.View<Msg>, q: AskBox, c: app.look.Ink) {
             }
             let (keep, does) = (s.t(q.keep().0), s.t(q.go))
             let no = q.keep().1
-            if s.words.os.phone() {
-                let side: f32 = if s.words.os == .Ios { 44.0 } else { 48.0 }
-                app.look.phone_alert(mut v, width - 30.0, side, pt, keep, does, q.on, !q.harmless, c, move no, q.msg.clone())
-                return
-            }
-            let f = app.look.font(app.look.BODY, ui.FACE_REGULAR)
-            let apart = v.measure_text(does, f) > 100.0 || v.measure_text(keep, f) > 100.0
-            if apart {
-                v.col("buttons", ui.Box { gap: 6.0 }) { mut v =>
-                    app.look.capsule(mut v, "go", does, true, q.on, c, q.msg.clone())
-                    app.look.capsule(mut v, "cancel", keep, false, true, c, move no)
-                }
-            } else {
-                v.row("buttons", ui.Box { gap: 6.0 }) { mut v =>
-                    app.look.capsule(mut v, "cancel", keep, false, true, c, move no)
-                    app.look.capsule(mut v, "go", does, true, q.on, c, q.msg.clone())
-                }
-            }
+            let phone = s.words.os.phone()
+            app.look.alert_pair(mut v, width - 30.0, if phone { s.detail_touch() } else { 30.0 }, pt, keep, does, q.on, !q.harmless, c, move no, q.msg.clone())
         }
     }
 }

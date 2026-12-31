@@ -235,8 +235,7 @@ fn phone_date_row(mut v: ui.View<Msg>, at: u64, label: str, shown: str, name: st
         let font = app.look.font(app.look.BODY, ui.FACE_REGULAR)
         let flat = v.measure_text(label, font) + 6.0 + v.measure_text(shown, font) <= wide
         v.stack("open", ui.Box { w: .Fill }) { mut v =>
-            let st = v.style(ui.Style { font, color: .Some(ui.Color.clear()), radius: 6.0, bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.1)), pressed_bg: .Some(c.primary.with_alpha(0.2)) })
-            v.button_box("do", name, .Fill, .Fill, st, .Items { msg: .Date { at } })
+            app.look.press(mut v, "do", name, app.look.tint(c.primary, 6.0, 0.1, 0.2), .Items { msg: .Date { at } })
             if flat {
                 v.row("face", ui.Box { w: .Fill, min_h: touch, align: .Center }) { mut v =>
                     v.decorative()
@@ -292,10 +291,9 @@ fn date_row(s: App, mut v: ui.View<Msg>, at: u64, label: str, c: app.look.Ink) {
         v.row("date$at", ui.Box { h: .Fixed { pt: LINE }, gap: 6.0, align: .Center }) { mut v =>
             app.look.say(mut v, "t", label, app.look.BODY, ui.FACE_REGULAR, c.word)
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            let st = v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_REGULAR), color: .Some(ui.Color.clear()), radius: 6.0, bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.1)), pressed_bg: .Some(c.primary.with_alpha(0.2)) })
             let wide = v.measure_text(shown, app.look.font(app.look.BODY, ui.FACE_REGULAR))
             v.stack("open", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: 26.0 } }) { mut v =>
-                v.button_box("do", name, .Fill, .Fill, st, .Items { msg: .Date { at } })
+                app.look.press(mut v, "do", name, app.look.tint(c.primary, 6.0, 0.1, 0.2), .Items { msg: .Date { at } })
                 v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
                     app.look.say(mut v, "x", shown, app.look.BODY, ui.FACE_REGULAR, if x.is_empty() { c.dim } else if open { c.primary } else { c.word })
                     v.decorative()

@@ -854,7 +854,7 @@ pub fn App.say_bye(mut s: App) needs { app.link.Link } {
     app.link.Link.keep([])
 }
 
-fn App.log_version(s: App) -> u64 { try { let b = app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_version(s.open.stored.log, mut out))?; if b.len() >= 8 { std.bytes.load_u64_le(b, b.len() - 8) } else { 0 } } catch { _ => 0 } }
+fn App.log_version(s: App) -> u64 { try { app.session.log_size(s.open.stored.log)? } catch { _ => 0 } }
 
 fn App.send_summary(mut s: App) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let short = s.flow.ch.sketches

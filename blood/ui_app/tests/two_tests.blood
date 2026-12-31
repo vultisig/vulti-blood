@@ -169,6 +169,37 @@ test "a second device: added, both open; its new code checked; an unlock by the 
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.why}"); assert false } } }
 }
 
+/// How many saves wait on each.
+fn Two.waits(t: Two) -> (u64, u64) { (t.a.open.contents.pending.len(), t.b.open.contents.pending.len()) }
+
+test "a save that waits, settled on one of two open devices, is settled on the other at once: Discard, which adds nothing to the vault, as well as Update" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for update in [false, true] {
+            let t = two()?
+            errdefer Two.end(move t)
+            t.add()
+            t.lock()
+            t.show()
+            scan(mut t.b, t.a.flow.qr)
+            t.both(8)
+            assert t.a.flow.turn == .Linked && t.b.flow.turn == .Linked && t.waits() == (0, 0)
+            provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } { t.a.open.propose(app.core_tests.login("amber.example", "ada", "Test-2!other lamp", "", T0 + 40)?, T0 + 50)? }
+            t.a.fill()
+            t.both(12)
+            assert t.waits() == (1, 1)
+            // Nothing else is left to tell of.
+            let p = t.b.open.contents.pending[0]
+            let (record, id) = (p.record.clone(), p.matches[0].clone())
+            do(mut t.b, .Settle { record, how: if update { .Update { id } } else { .Reject } })
+            t.both(4)
+            assert t.waits() == (0, 0)
+            for e in [t.a.open.contents.entries.len(), t.b.open.contents.entries.len()] { assert e == 1 }
+            for x in [t.a.open.contents.entries[0].password.clone(), t.b.open.contents.entries[0].password.clone()] { assert x == (if update { "Test-2!other lamp" } else { "Test-1!amber lamp" }) }
+            t.end()
+        }
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
 test "a run that is left, broken or answered by a stranger leaves the vault as it was" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         // Cancel on the device that shows the code: nothing changed, and it may be asked again.
