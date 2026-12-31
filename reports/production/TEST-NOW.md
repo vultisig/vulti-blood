@@ -13,7 +13,7 @@ the first run on every system, buttons and the file viewer by one code. Fast gat
 
 | Platform | File | Install | Try first | Stands |
 |---|---|---|---|---|
-| Linux x64 | in the Linux session's chat: `vulti-blood_26.46-4430_amd64.deb` `06360ec47cba55a7a3b60c3fc667ca26dda9b7678bbd5a659f69e25b6184b129`, 8,141,432 bytes (4424: 8,109,836); `vulti-blood-26.46-4430.x86_64.rpm` `0eb6eccdcbcba7b6b63ae7c7184e1636ba17daffd98d90bb1c7503592d6d5f89`, 8,572,897 (8,539,849); `vulti-blood_26.46-4430_x86_64.AppImage` `6e568badbe99f173978b23b8a55b8191485f699dbb6f01954588b26285e2ea89`, 11,786,744 (11,758,072) | `sudo apt install ./FILE.deb`, or `sudo dnf install ./FILE.rpm`; over 4424 too | 1. Start it, Continue, a vault with a picture key, a login; lock; unlock with the picture and the name. 2. Set up the browser extension, sign in to a site by its popup and by Alt+Shift+L. 3. Close the window, start again: everything is there; restore a backup | **done**; check 0, red; .deb 15 of 15, .rpm 13 of 13, over 4424 by apt; vault 39 of 39 on X11 and Wayland, an older vault too; Chromium with its extension 33 of 33; AI agent 29 of 29 twice, stopped once (open points). The AppImage in a window 39 of 39 (X11, as root); a share by scanning 20 of 20. .deb and .rpm the same bytes on two machines. No real computer |
+| Linux x64 | in the Linux session's chat: `vulti-blood_26.46-4435_amd64.deb` `35bf88ff8198692f9230898b00dca67a6e936881e69f73e5d1d797f035ea783a`, 8,161,824 bytes (4430: 8,141,432); `vulti-blood-26.46-4435.x86_64.rpm` `eb6e1cc70276f985ed496b2471d1111fa7bf0395387bc8313c69305794946194`, 8,594,813 (8,572,897); `vulti-blood_26.46-4435_x86_64.AppImage` `cd9af8b49450ec19b7eeb86d54097dde0281c4b1017e9a8304e024da416b5ea9`, 11,823,608 (11,786,744) | `sudo apt install ./FILE.deb`, or `sudo dnf install ./FILE.rpm`; over 4430 too | 1. Password health, "Let an agent change them": the copied line works as it is. 2. Settings, Sharing, Share: one login to a second person's computer. 3. A first start with a browser on the PC: "Set up this device" offers its extension; then sign in by Alt+Shift+L | **done (4435)**; check 0, red; .deb 15 of 15, .rpm 13 of 13, over 4430 by apt; vault 39 of 39 on X11 and Wayland, an older vault too; Chromium with its extension 33 of 33; the agent, sharing and two devices: running. .deb and .rpm the same bytes on two machines. No real computer |
 | Linux arm64 | the same place: `vulti-blood_26.46-4430_arm64.deb` `776dc286102cb0412f461383bcc1b3adecef549b62f10ce3d9e4936671932d97`, 7,796,400 bytes (4424: 7,766,112); `vulti-blood-26.46-4430.aarch64.rpm` `20a818736a2d717747393989e3c9ec028a021100c037e64d15a585a5d59e19e0`, 7,791,601 (7,762,657); `vulti-blood_26.46-4430_aarch64.AppImage` `6f6106776869a5b23673fd5885436bccff4ec37d188ba65e461ef094ae94491d`, 11,475,464 (11,430,408) | as x64 | as x64 | **done**; check 0, red; the program starts and ends rightly under emulation. **No window and no install by anybody: the first person to open it is the test** |
 | Windows x64, arm64 | [run 52954707069](https://github.com/vultisig/vulti-blood/actions/runs/52954707069), signed in to GitHub, 14 days: `vulti-blood-TEST-windows-x64` (20,101,100 bytes, 4424: 20,023,015): setup.exe `ab7eb89f142655cb4bcce03f66a499c8808cac8cdc2c5e69b553b0da2b5baf4a`, .msi `825ef8317d046378e419534fe40d626a5662bd75d51a8628356b4a77f4fa0ef2`; `vulti-blood-TEST-windows-arm64` (18,975,578; 18,900,617): setup.exe `94e865441e56392e5745aa3bc52bbec4ade1d39b5b117f7b325349e3adc7de3e`, .msi `d80bc2e564f51db285d475c7b9fce956c6fe265e105c59e49f4c25836920b3ab` | unzip, run the .exe or the .msi, one of them; SmartScreen: "More info", "Run anyway". Without Windows Hello: the `.cmd` beside it | 1. On a PC with Windows Hello (nobody has yet), from the Start menu: Continue, Add vault, "This computer and a picture key"; save the picture twice, the backup; a login; lock; open with the picture and the name. 2. Settings, the browser's extension: its steps in Chrome, Edge or Firefox, then fill a login. 3. Close it, restart the PC: the login is there | **done**; the whole run is green on both processors; the script installed, used and removed all four, the welcome page too: 56 good, 0 bad each. Red. No person yet |
 | Android (arm64) | in the Android session's chat: `vulti-blood-try-26.46-4430-arm64-test-6e5d76349.apk` ("Vulti Blood Try", beside everything) `f151f1fd102fdc2989a70c7a1f5feea254ec55e2d1b4450e3c5f02a182c999e6`; `vulti-blood-26.46-4430-arm64-test-6e5d76349.apk` (`org.vulti.blood`) `a608913fac3482f2a8535db288ed92b567efb26195e8feaac8458888071620ae`; 14,211,485 bytes each (4424: 14,150,045) | `adb install -r FILE.apk`. **The second one over an app signed with another key (the Pixel's 4420) is refused; removing that app ends its vaults for good: "Android" below first** | 1. A test vault, a login, Lock, Unlock; then save a login and lock at once: any message, is it there? 2. A second device: link, the phone's screen off for five minutes, unlock: how many seconds until "Linked"? 3. Android's settings, Passwords & accounts: choose it; a passkey at webauthn.io in Chrome, the second time after the app was swept away | **done**; check 0, red. The same commit for x86-64 on the emulator (Android 14): over an earlier build with its vault, linked to a Linux app, 59 of 59 entries. **These arm64 files have been started by nobody** |
@@ -34,6 +34,8 @@ the first run on every system, buttons and the file viewer by one code. Fast gat
   `/opt/vulti-blood/bin/vulti-mcp` in its place. By reading Windows has the bare name too. In 4430 and before; mended in 4435.
 - Android: the first start shows the welcome alone, the rows for the fingerprint and AutoFill come later; with Android's text size above
   normal the list and the entries do not grow; a cold start may be black for a moment; a crash leaves no report; no watch link.
+- Linux, 4435: on a PC with a graphics card the home goes on moving while the window is minimised; mended for a later landing. The AppImage
+  cannot be used by an AI agent, and says so.
 - Browser extension: on a sign-up or a checkout page the vault must be open. A device linked only with the one that asks keeps an ask
   that was answered elsewhere until it is closed. Whether a Mac's browsers give Command+Shift+L is not known: else the button. Firefox
   drops the add-on when it quits; the folder in Downloads has to stay.
@@ -127,18 +129,18 @@ touched.** Four conditions hold for every such install (decision 82's):
 ### Linux
 (the Linux session)
 
-"Vulti Blood", 26.46 (4430). It stands beside the released app. Needs glibc 2.38 (Ubuntu 24.04, Debian 13, Fedora 39 or
+"Vulti Blood", 26.46 (4435). It stands beside the released app. Needs glibc 2.38 (Ubuntu 24.04, Debian 13, Fedora 39 or
 later) and a Vulkan driver (Mesa's software one will do). `uname -m` says which files: x86_64 or aarch64.
 
 Install:
-1. Debian/Ubuntu: `sudo apt install ./vulti-blood_26.46-4430_amd64.deb` (arm: `_arm64.deb`); out:
+1. Debian/Ubuntu: `sudo apt install ./vulti-blood_26.46-4435_amd64.deb` (arm: `_arm64.deb`); out:
    `sudo apt remove vulti-blood`.
-2. Fedora: `sudo dnf install ./vulti-blood-26.46-4430.x86_64.rpm` (arm: `.aarch64.rpm`); out:
+2. Fedora: `sudo dnf install ./vulti-blood-26.46-4435.x86_64.rpm` (arm: `.aarch64.rpm`); out:
    `sudo dnf remove vulti-blood`.
-3. AppImage: `chmod +x vulti-blood_26.46-4430_x86_64.AppImage && ./vulti-blood_26.46-4430_x86_64.AppImage`; if it
+3. AppImage: `chmod +x vulti-blood_26.46-4435_x86_64.AppImage && ./vulti-blood_26.46-4435_x86_64.AppImage`; if it
    says fusermount is missing, add `--appimage-extract-and-run`.
 
-Over the files of before: the same commands, the number is higher (by apt over 4424: tried). The vault stays. A menu that
+Over the files of before: the same commands, the number is higher (by apt over 4430: tried). The vault stays. A menu that
 still shows the gold icon keeps an old picture until the next login.
 
 Start "Vulti Blood" from the applications menu. The data is in `~/.local/share/vulti-blood` and in the keyring;
