@@ -1063,7 +1063,7 @@
   "verification/cic/storage/fixtures/standins.blood": "de9d25921c5af5be82c08c4c9a631276960c8aca7c9756cd52dae70b5f7ed033",
   "verification/cic/storage/run.sh": "890c0585179388b34aa2744472db63d19fa78a548d99a23ec2b8bd51c9266902",
   "verification/cic/storage/stage.py": "632b7842022b6d586496e1937ca8e9fcb8f30c049bc14678304c1cbb398b64be",
-  "verification/cic/storage/test.py": "c3ebace55965f866fa19c38111599f35e19be5bdbbcaf8c0d7a7ef1243e8e754",
+  "verification/cic/storage/test.py": "85531f90917eafc45848aaa8e9c907de0b22067d66be89c922475b38f1244910",
   "verification/cic/storage/test.sh": "5d40f49165420ec92d72f7231c4e2d078759d488933048dcdb8d1c9dadb29802",
   "verification/cic/store_port/evidence/pre-fix.log": "6612850d6fd861bd83bffa4bcc7ef351bca3c4f63e46f82b9315f70ddb4ae511",
   "verification/cic/store_port/evidence/retry.log": "27f776797f767f22011e43bfa0125907f8fffeb5de9118e2d061ef35939d7294",
