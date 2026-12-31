@@ -142,5 +142,9 @@
   "Signs you in without a password.": "암호 없이 로그인합니다.",
   "Passkeys": "패스키",
   "Browser extension": "브라우저 확장 프로그램",
-  "Fills and saves logins in your browser.": "브라우저에서 로그인 정보를 채우고 저장합니다."
+  "Fills and saves logins in your browser.": "브라우저에서 로그인 정보를 채우고 저장합니다.",
+  "AutoFill from:": "자동 완성 출처:",
+  "Passkeys, passwords and codes": "패스키, 암호 및 코드",
+  "Two things to turn on in Settings. This is how they look when they're on.": "설정에서 켤 항목이 두 가지 있습니다. 켜면 이렇게 표시됩니다.",
+  "Turn it on in Settings. This is how it looks when it's on.": "설정에서 켜세요. 켜면 이렇게 표시됩니다."
 }

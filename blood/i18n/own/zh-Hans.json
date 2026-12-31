@@ -142,5 +142,9 @@
   "Signs you in without a password.": "无需密码即可登录。",
   "Passkeys": "通行密钥",
   "Browser extension": "浏览器扩展",
-  "Fills and saves logins in your browser.": "在浏览器中填充并保存登录信息。"
+  "Fills and saves logins in your browser.": "在浏览器中填充并保存登录信息。",
+  "AutoFill from:": "自动填充来源：",
+  "Passkeys, passwords and codes": "通行密钥、密码和验证码",
+  "Two things to turn on in Settings. This is how they look when they're on.": "需要在“设置”中打开两项。打开后如下所示。",
+  "Turn it on in Settings. This is how it looks when it's on.": "在“设置”中打开。打开后如下所示。"
 }

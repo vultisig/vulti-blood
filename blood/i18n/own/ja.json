@@ -142,5 +142,9 @@
   "Signs you in without a password.": "パスワードなしでサインインします。",
   "Passkeys": "パスキー",
   "Browser extension": "ブラウザ拡張機能",
-  "Fills and saves logins in your browser.": "ブラウザでログイン情報を入力、保存します。"
+  "Fills and saves logins in your browser.": "ブラウザでログイン情報を入力、保存します。",
+  "AutoFill from:": "自動入力元:",
+  "Passkeys, passwords and codes": "パスキー、パスワード、コード",
+  "Two things to turn on in Settings. This is how they look when they're on.": "「設定」でオンにするものは2つです。オンにするとこのように表示されます。",
+  "Turn it on in Settings. This is how it looks when it's on.": "「設定」でオンにしてください。オンにするとこのように表示されます。"
 }

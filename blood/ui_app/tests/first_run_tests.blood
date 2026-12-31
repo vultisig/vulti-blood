@@ -78,3 +78,18 @@ test "a row is green on the system's yes alone, and one question is asked at a t
     allow_reply(mut s, .Fill, false, .No)
     assert s.system.allowed.fill == .Not
 }
+
+test "filling in has a page of its own, with a second step where codes have a place of their own" {
+    let s = fresh()
+    s.system.allowed.rows = [.Fill]
+    s.screen = .System { screen: .Permissions }
+    permit(mut s, .Fill)
+    assert s.screen == (app.Screen.System { screen: .FillSteps }) && s.system.allowed.fill == .Not && in_first_run(s)
+    // Turned on in Settings: looked at on the return, from this page too.
+    look_at_switches(mut s)
+    assert s.todo.len() > 0 || s.last_ask > 0
+    allow_reply(mut s, .Fill, false, .Yes)
+    assert s.system.allowed.fill == .On
+    first_run_next(mut s)
+    assert s.screen == (app.Screen.System { screen: .Permissions })
+}

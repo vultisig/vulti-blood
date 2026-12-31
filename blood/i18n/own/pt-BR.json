@@ -142,5 +142,9 @@
   "Signs you in without a password.": "Inicia sua sessão sem senha.",
   "Passkeys": "Chaves de acesso",
   "Browser extension": "Extensão do navegador",
-  "Fills and saves logins in your browser.": "Preenche e salva logins no navegador."
+  "Fills and saves logins in your browser.": "Preenche e salva logins no navegador.",
+  "AutoFill from:": "Preencher automaticamente de:",
+  "Passkeys, passwords and codes": "Chaves de acesso, senhas e códigos",
+  "Two things to turn on in Settings. This is how they look when they're on.": "Duas coisas para ativar em Ajustes. É assim que ficam quando estão ativadas.",
+  "Turn it on in Settings. This is how it looks when it's on.": "Ative em Ajustes. É assim que fica quando está ativado."
 }

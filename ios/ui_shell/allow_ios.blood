@@ -1,4 +1,4 @@
-// What a phone's first run asks the system for (blood/ui_app/screens/d_first.blood): Face ID, and to fill in. Each answer comes when the person has given
+// What a phone's first run asks the system for (blood/ui_app/screens/d_first.blood): Face ID; and whether it fills in. Each answer comes when the person has given
 // it, into a slot that is asked at each frame: the main thread waits for nobody.
 namespace ui_shell.auth
 
@@ -14,11 +14,6 @@ extern service Fills {
     @objc("getCredentialIdentityStoreStateWithCompletion:") priv fn state(s: ui_shell.cf.Ref, done: objc.OnceBlock<fn(Option<ui_shell.cf.Ref>) -> ()>)
     @objc_block("once") priv fn stated(f: Option<ui_shell.cf.Ref> -> ()) -> objc.OnceBlock<fn(Option<ui_shell.cf.Ref>) -> ()>
     @objc("isEnabled") priv fn is_on(s: ui_shell.cf.Ref) -> bool
-    @objc("respondsToSelector:") priv fn responds(c: objc.ObjcClass, s: objc.ObjcSel) -> bool
-    @objc("requestToTurnOnCredentialProviderExtensionWithCompletionHandler:") priv fn turn_on(c: objc.ObjcClass, done: objc.OnceBlock<fn(bool) -> ()>)
-    @objc("openCredentialProviderAppSettingsWithCompletionHandler:") priv fn settings(c: objc.ObjcClass, done: objc.OnceBlock<fn(u64) -> ()>)
-    @objc_block("once") priv fn turned(f: bool -> ()) -> objc.OnceBlock<fn(bool) -> ()>
-    @objc_block("once") priv fn opened(f: u64 -> ()) -> objc.OnceBlock<fn(u64) -> ()>
     @objc("sharedApplication") priv fn app(c: objc.ObjcClass) -> ui_shell.cf.Ref
     @objc("applicationState") priv fn app_state(a: ui_shell.cf.Ref) -> i64
 }
@@ -74,23 +69,10 @@ fn person(reason: str) -> u64 needs { La, ui_shell.cf.Sys, objc.BlockRuntime } {
     slot
 }
 
-/// Whether the app fills in. `ask`: iOS 18 asks the person here, and says what it is then; before that Settings opens at the switch, and the answer is what
-/// it was. The switch is one for passwords, passkeys and codes.
-pub fn phone_fills(ask: bool) -> u64 needs { std.Unsafe, std.os.Libc } { provide { Fills, ui_shell.cf.Sys, objc.Runtime, objc.BlockSys } { fills_with_block(ask) } }
-fn fills_with_block(ask: bool) -> u64 needs { Fills, ui_shell.cf.Sys, objc.Runtime, objc.BlockSys } { provide { objc.DarwinBlockRuntime } { fills(ask) } }
-fn fills(ask: bool) -> u64 needs { Fills, objc.Runtime, objc.BlockRuntime } {
-    if ask && objc.Runtime.get_class(c"ASSettingsHelper") is .Some(helper) {
-        if Fills.responds(helper, objc.Runtime.sel_register(c"requestToTurnOnCredentialProviderExtensionWithCompletionHandler:")) {
-            let slot = std.hot.box_new_shared<Permit>(Permit {})
-            let b = Fills.turned() { on => permit_said(slot, on) }
-            Fills.turn_on(helper, b)
-            objc.once_block_release(move b)
-            return slot
-        }
-        let b = Fills.opened() { _error => () }
-        Fills.settings(helper, b)
-        objc.once_block_release(move b)
-    }
+/// Whether the app fills in: passwords, passkeys and codes are one switch. Looked at alone; it is turned on in Settings.
+pub fn phone_fills() -> u64 needs { std.Unsafe, std.os.Libc } { provide { Fills, ui_shell.cf.Sys, objc.BlockSys } { fills_with_block() } }
+fn fills_with_block() -> u64 needs { Fills, ui_shell.cf.Sys, objc.BlockSys } { provide { objc.DarwinBlockRuntime } { fills() } }
+fn fills() -> u64 needs { Fills, objc.BlockRuntime } {
     let .Some(store) = Fills.store(Fills.store_class()) else { return 0 }
     let slot = std.hot.box_new_shared<Permit>(Permit {})
     let b = Fills.stated() { state => permit_said(slot, if state is .Some(s) { Fills.is_on(s) } else { false }) }

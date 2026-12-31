@@ -15,7 +15,7 @@ fn draw_ground(s: App, mut v: ui.View<Msg>, c: app.look.Ink, width: f32, height:
     let depth = if page { 1 + s.path.len().to_i32() } else if s.at_door() { 0 } else { 1 }
     let trail = ui.PAGE_ENTER
     trail.duration = 0.55
-    v.pages("light", if s.screen == .Locked && s.using_get() { "get" } else if s.finding { "search" } else if page { s.page_key() } else { s.screen.kind() }, ui.Page {
+    v.pages("light", if s.screen == .Locked && s.using_get() { "get" } else if s.finding { "search" } else if page { s.page_key() } else if s.at_door() { Screen.Locked.kind() } else { s.screen.kind() }, ui.Page {
         depth, travel: 0.14, scale: 1.08, enter: trail
     }) { mut v =>
         let tone = match s.screen { .Failed { .. } => c.error, .Finished { .. } => c.green, _ => c.primary }

@@ -142,5 +142,9 @@
   "Signs you in without a password.": "Vous connecte sans mot de passe.",
   "Passkeys": "Clés d’identification",
   "Browser extension": "Extension de navigateur",
-  "Fills and saves logins in your browser.": "Remplit et enregistre les identifiants dans votre navigateur."
+  "Fills and saves logins in your browser.": "Remplit et enregistre les identifiants dans votre navigateur.",
+  "AutoFill from:": "Remplir automatiquement avec :",
+  "Passkeys, passwords and codes": "Clés d’identification, mots de passe et codes",
+  "Two things to turn on in Settings. This is how they look when they're on.": "Deux choses à activer dans Réglages. Voici à quoi elles ressemblent une fois activées.",
+  "Turn it on in Settings. This is how it looks when it's on.": "Activez-le dans Réglages. Voici à quoi cela ressemble une fois activé."
 }

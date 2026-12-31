@@ -142,5 +142,9 @@
   "Signs you in without a password.": "Logt je in zonder wachtwoord.",
   "Passkeys": "Passkeys",
   "Browser extension": "Browserextensie",
-  "Fills and saves logins in your browser.": "Vult logins in je browser in en bewaart ze."
+  "Fills and saves logins in your browser.": "Vult logins in je browser in en bewaart ze.",
+  "AutoFill from:": "Vul automatisch in vanuit:",
+  "Passkeys, passwords and codes": "Passkeys, wachtwoorden en codes",
+  "Two things to turn on in Settings. This is how they look when they're on.": "Twee dingen om in te schakelen in Instellingen. Zo zien ze eruit als ze aan staan.",
+  "Turn it on in Settings. This is how it looks when it's on.": "Schakel het in bij Instellingen. Zo ziet het eruit als het aan staat."
 }

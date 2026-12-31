@@ -142,5 +142,9 @@
   "Signs you in without a password.": "Meldet dich ohne Passwort an.",
   "Passkeys": "Passkeys",
   "Browser extension": "Browser-Erweiterung",
-  "Fills and saves logins in your browser.": "Füllt Logins in deinem Browser aus und sichert sie."
+  "Fills and saves logins in your browser.": "Füllt Logins in deinem Browser aus und sichert sie.",
+  "AutoFill from:": "Autom. ausfüllen aus:",
+  "Passkeys, passwords and codes": "Passkeys, Passwörter und Codes",
+  "Two things to turn on in Settings. This is how they look when they're on.": "Zwei Dinge in den Einstellungen einschalten. So sieht es aus, wenn beide an sind.",
+  "Turn it on in Settings. This is how it looks when it's on.": "In den Einstellungen einschalten. So sieht es aus, wenn es an ist."
 }

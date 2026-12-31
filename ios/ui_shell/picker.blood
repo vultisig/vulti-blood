@@ -44,7 +44,7 @@ layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs, std.s
     fn authorize() -> u64 { ui_shell.reminder.phone_authorize() }
     fn authorization(handle: u64, abandon: bool) -> Option<bool> { ui_shell.reminder.phone_answer(handle, abandon) }
     fn permit(what: ui_shell.jobs.Permission, ask: bool, reason: str) -> u64 {
-        match what { .Person => if ask { ui_shell.auth.phone_person(reason) } else { 0 }, .Fill => ui_shell.auth.phone_fills(ask), .Network | .Passkeys | .Extension => 0 }
+        match what { .Person => if ask { ui_shell.auth.phone_person(reason) } else { 0 }, .Fill => ui_shell.auth.phone_fills(), .Network | .Passkeys | .Extension => 0 }
     }
     fn permitted(handle: u64, abandon: bool) -> Option<bool> { ui_shell.auth.phone_permitted(handle, abandon) }
     fn listen() -> u64 { echo_begin(echo_name()) }

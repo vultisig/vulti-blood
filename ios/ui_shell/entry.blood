@@ -199,7 +199,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
         app.host.plain(move a)
     }
     fn now(ask: app.host.Now) -> app.host.Said {
-        if ask is .Permits { return .Text { text: "network person fill" } }
+        if ask is .Permits { return .Text { text: "network person fill codes" } }
         if media is .Some(q) {
             if !scripted && ask is .Remind { oldest, now, body } {
                 PhoneSheets.schedule(oldest, now, body)

@@ -9,6 +9,11 @@ press Local network. Finds your other devices, to unlock and sync.
 until Local network. Finds your other devices, to unlock and sync. Allowed
 press Face ID. Checks it's you before anything opens or fills.
 press AutoFill and passkeys. Signs you in to apps and websites.
+until Open AutoFill Settings
+wait 500
+shot fill
+press Done
+until Set up this device
 wait 500
 shot allowed
 press Continue
