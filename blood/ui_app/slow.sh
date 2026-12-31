@@ -11,7 +11,7 @@
 #   asks      the release program: two devices by iroh's relay alone, open and locked in turn, ask each other for a code (checks/net/iroh/app/gate.sh; needs root, and
 #             fetches the relay once by its SHA-256). Where it cannot run it is NOT RUN, never green; named, that is an error
 #   iphone    the iPhone's own entry
-#   core      the root workspace's tests (scripts/check.sh), on the compiler of BLOOD_VERSION
+#   core      the root workspace's tests (scripts/check.sh)
 #   vectors   the tests those leave out for their minutes (scripts/check.sh --slow-only: the hide vectors, 23 minutes)
 #   others    the 24 harnesses outside the root workspace (scripts/check-others.sh): only where named, or with VB_SLOW_BASE
 # Each part ends in a line "slow: part <name>: green|FAILED at <the commit>", and the run in one line that names them all: a part that is not
@@ -42,6 +42,7 @@ python3 "$here/../../release/names.py" --check "$ws" || { echo "slow: $ws has no
 cd "$ws" || exit 2
 # The verdicts on what stays in memory hold for the machine code of this compiler and this LLVM: both are said.
 llvms=$(ls /usr/lib/*/libLLVM.so.* 2> /dev/null | tr '\n' ' ')
+VB_GATE=1 "$here/../../scripts/compiler.sh" slow || exit 2
 echo "slow: $(blood --version), SHA-256 $(sha256sum < "$(command -v blood)" | cut -c1-16); libLLVM: ${BLOOD_LIBLLVM:-not named, so the newest of $llvms}; C: ${BLOOD_CC:-not named}; back end: ${BLOOD_RELEASE_CC:-not named}"
 # From nothing, each time: "main is green" rests on this run, and must not rest on a store (db.sh). VB_SLOW_DB=1 takes one, for a look and not for that word.
 db=; [ -z "${VB_SLOW_DB:-}" ] || db=$("$here/db.sh" slow-app "$ws"); [ -z "$db" ] || export BLOOD_DB=$db
@@ -67,7 +68,8 @@ for c in all["choices"]:
     print(f"{'ok' if good(c) else 'FAILED':9} {c['name']}", flush=True)
     if not good(c):
         bad += 1
-        print("          " + (c["refusal"] or c["observation"]["detail"] or c["observation"]["stop"]).splitlines()[0][:400], flush=True)
+        # All that it said: its own words come first, and the check that failed after them (2026-12-31: only "15 places: 3 with the old picture" stood here).
+        for l in (c["refusal"] or c["observation"]["detail"] or c["observation"]["stop"]).splitlines()[:12]: print("          " + l[:400], flush=True)
         again = run(c["name"])
         print("          once more: " + ("it passed" if again["ok"] and again["picked"] == 1 else "it failed again"), flush=True)
 print(f"slow: {len(all['choices'])} tests, {bad} failed")
@@ -132,24 +134,24 @@ iphone() {
 }
 if want iphone; then begin; rm -rf "$ws.iphone" "$ws.iphone.walk"; look "the iPhone's entry" iphone || :; rm -rf "$ws.iphone" "$ws.iphone.walk"; ended iphone; fi
 # The core beside the app: the root workspace's tests against the Blood modules, with the ones a plain `cargo test` leaves out (the hide vectors:
-# 23 minutes), on the compiler of BLOOD_VERSION, which is not the app's. VB_SLOW_BASE=<the commit this gate last said green of>: only what the
+# 23 minutes), on the same compiler as the app (release/pins). VB_SLOW_BASE=<the commit this gate last said green of>: only what the
 # files changed since can reach (scripts/changed.py; what it cannot place runs everything); without it, everything: 32 + 23 minutes on 4 cores.
 # From an empty target folder, which goes afterwards (5 GB at its largest).
 if want core; then begin
-look "the core (scripts/check.sh)" env -u BLOOD_JOBS CARGO_TARGET_DIR="$ws.eye.rust" VB_ROOT_BLOOD="${VB_ROOT_BLOOD:-$HOME/.blood/bin/blood}" \
+look "the core (scripts/check.sh)" env -u BLOOD_JOBS CARGO_TARGET_DIR="$ws.eye.rust" \
     "$here/../../scripts/check.sh" ${VB_SLOW_BASE:+--changed "$VB_SLOW_BASE"} || :
 ended core; fi
 if want vectors; then begin
-look "the core's slow tests (scripts/check.sh --slow-only)" env -u BLOOD_JOBS CARGO_TARGET_DIR="$ws.eye.rust" VB_ROOT_BLOOD="${VB_ROOT_BLOOD:-$HOME/.blood/bin/blood}" \
+look "the core's slow tests (scripts/check.sh --slow-only)" env -u BLOOD_JOBS CARGO_TARGET_DIR="$ws.eye.rust" \
     "$here/../../scripts/check.sh" --slow-only ${VB_SLOW_BASE:+--changed "$VB_SLOW_BASE"} || :
 ended vectors; fi
 rm -rf "$ws.eye.rust"
 # The 24 harnesses outside the root workspace (scripts/check-others.sh): those the files changed since VB_SLOW_BASE can reach. All of them
-# take 137 minutes on 4 cores and are not this gate's: they are owed before a release and whenever BLOOD_VERSION moves.
+# take 137 minutes on 4 cores and are not this gate's: they are owed before a release and whenever the compiler in release/pins moves.
 # Named as a part: all of them, or with VB_SLOW_BASE those it reaches. Not named: only with VB_SLOW_BASE.
 if want others && { [ -n "$named" ] || [ -n "${VB_SLOW_BASE:-}" ]; }; then begin
     look "the harnesses outside the root (scripts/check-others.sh${VB_SLOW_BASE:+ --changed $VB_SLOW_BASE})" env -u BLOOD_JOBS CARGO_TARGET_DIR="$ws.eye.rust" \
-        VB_ROOT_BLOOD="${VB_ROOT_BLOOD:-$HOME/.blood/bin/blood}" "$here/../../scripts/check-others.sh" ${VB_SLOW_BASE:+--changed "$VB_SLOW_BASE"} || :
+        "$here/../../scripts/check-others.sh" ${VB_SLOW_BASE:+--changed "$VB_SLOW_BASE"} || :
     rm -rf "$ws.eye.rust"
 ended others; elif want others; then
     echo "slow: the 24 outside harnesses: not run here (no VB_SLOW_BASE; scripts/check-others.sh runs them, 137 minutes)"

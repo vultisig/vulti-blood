@@ -8,13 +8,13 @@
 #   sync-*.sh copies from, a folder its Cargo.toml names by path. A change to this script, scripts/check-clones.py or vectors/: all.
 #   It prints which and why, and the last line names those left out.
 # Not here: harness-ct. It is no test harness: harness-ct/run.sh builds it for one port at a time and wants valgrind (reports/crypto).
-# The compiler is BLOOD_VERSION's, as for scripts/check.sh (VB_ROOT_BLOOD).
+# The compiler is release/pins', as for scripts/check.sh.
 set -eu
 cd "$(dirname "$0")/.."; root=$(pwd)
 base=; [ "${1:-}" != --changed ] || { base=${2:?--changed <base commit>}; shift 2; }
 . scripts/reference.sh
-compiler_is_pinned || exit 2
-unset BLOOD_STD_STORE BLOOD_SRC BLOOD_DB BLOOD_JOBS BLOOD_CACHE_DIR
+compiler_is_pinned others || exit 2; export VB_GATE=1; unset VB_BLOOD
+unset BLOOD_SRC BLOOD_DB BLOOD_JOBS
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target/others}"
 all=$(grep '^exclude' Cargo.toml | grep -oE 'harness-[a-z0-9_-]+' | sed 's/^harness-//' | grep -vx ct | tr '\n' ' ')
 [ $# -gt 0 ] || set -- $all
@@ -26,7 +26,7 @@ base, names = sys.argv[1], sys.argv[2:]
 out = lambda *a: subprocess.run(a, check=True, capture_output=True, text=True).stdout
 files = set(out("git", "diff", "--name-only", base).split("\n")) | set(out("git", "ls-files", "--others", "--exclude-standard").split("\n"))
 files.discard("")
-if any(f.startswith(("scripts/check-others.sh", "scripts/check-clones.py", "vectors/", "BLOOD_VERSION")) for f in files):
+if any(f.startswith(("scripts/check-others.sh", "scripts/check-clones.py", "vectors/", "release/pins", "scripts/compiler.sh")) for f in files):
     print(" ".join(names)); print("  every harness: the change touches what all of them stand on", file=sys.stderr); sys.exit(0)
 picked = []
 for n in names:

@@ -559,7 +559,8 @@ def sync_far():
     began = time.monotonic()
     b(f"auto 0 1 3 1 3:{gone.address_file}")
     said = b("tried 3 trying 3000"), b("tried 3 no 0")
-    time.sleep(11)
+    # It ends after 10 s and is dialled again a second later: looked at between the two.
+    time.sleep(max(0, began + 10.5 - time.monotonic()))
     ok("a device that is not there: trying, then no answer after 10 s", said[0] == "tried trying" and b("tried 3 x 0") == "tried no answer", str(said))
     b(f"auto 0 1 4 1 3:{gone.address_file}"), b("tried 3 trying 3000"), b("auto 0 1 4 1")
     ok("  no longer to be dialled: nothing is said of it", b("tried 3 - 1000") == "tried")

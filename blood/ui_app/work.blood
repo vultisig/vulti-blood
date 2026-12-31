@@ -71,6 +71,9 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     if app.dates.tell(s.words.book, s.now) { s.version += 1 }
     s.landed = false
     s.drop_check()
+    // It did not open after all.
+    if s.locks_after && !s.open.there() && !s.is_running("open") { s.locks_after = false }
+    if s.lock_due() && !s.locks_next() { s.todo.push(.Lock) }
     // The last program ended in the middle of a save. The person is told, once: the files go with it.
     if std.mem.replace(mut s.look_back, false) && app.device.Disk.half_made(s.now).any({ n => app.stored.of_a_save(n) }) { s.error = s.t(UNSAVED_LOCK) }
     // Before anything is drawn or shows itself, and not behind the keys, which may take a while.
@@ -98,7 +101,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
         if more || s.now >= s.own.again_at { s.look_for_keys(false) }
     }
     if !s.saving() && !s.own.wait && !s.locks_next() { s.poll() }
-    if !s.saving() && !s.own.wait && !s.locks_next() { app.system.turn(mut s); app.system.trial_turn(mut s); app.system.cosign_turn(mut s); app.system.accounts_turn(mut s) }
+    if !s.saving() && !s.own.wait && !s.locks_next() { app.system.turn(mut s); app.system.cosign_turn(mut s); app.system.accounts_turn(mut s) }
     // Before a job may ask for the next one.
     s.drop_check()
     s.bound()
@@ -123,9 +126,11 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
         }
     }
     s.drop_check()
+    if !s.own.wait { app.system.tell_told(mut s) }
     // What the turn itself began. Jobs that end have a bell; one is not waited for till the next.
     s.hand_out()
     s.vault_turn()
+    s.cover_due()
     s.fit_list()
 }
 
@@ -154,14 +159,14 @@ pub fn App.has_todo(s: App) -> bool { !s.todo.is_empty() && (!s.own.wait || (s.o
 
 /// Whether something may come that rings no bell, or the next turn has work: the loop looks often then. Jobs ring (`serve`).
 /// While hiding or preparing a drag, also check for a completed job if its wake-up was missed.
-pub fn App.polls(s: App) -> bool { s.vault_due() || (s.hiding && s.is_running("hide")) || (s.sharing.key_drag.held && s.is_running("sharing")) || s.late_since != 0 || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.polls(s: App) -> bool { s.vault_due() || s.lock_due() || (s.hiding && s.is_running("hide")) || (s.sharing.key_drag.held && s.is_running("sharing")) || s.late_since != 0 || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 /// Whether a tick is a turn of `work`: something may come, or the locked device's activity is to be read some seconds after an
 /// unlock (`app.system.box_waits`, whose timer ticks once a second until it is), or the pictures to choose a key from are to be drawn.
-pub fn App.looks(s: App) -> bool { s.waits() || thumbs_due(s) || app.system.box_waits(s) || app.dates.wants(s.words.book) }
+pub fn App.looks(s: App) -> bool { s.waits() || app.auto.leaves(s) || thumbs_due(s) || app.system.box_waits(s) || app.dates.wants(s.words.book) }
 
 /// Whether something may come without a key pressed.
-pub fn App.waits(s: App) -> bool { s.vault_due() || s.first_backup_due() || s.late_since != 0 || (s.own.wait && s.own.again_at != 0) || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.waits(s: App) -> bool { s.vault_due() || s.lock_due() || s.first_backup_due() || s.late_since != 0 || (s.own.wait && s.own.again_at != 0) || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 fn App.uses_due(s: App) -> bool { s.open.there() && !s.saving() && (s.own_uses.of != s.open.unlocked || s.own_uses.seen != s.open.version) }
 
@@ -309,10 +314,25 @@ pub fn App.found(s: App) -> Option<u64> {
     .None
 }
 
+/// A Lock while a vault is being unlocked: that ends, as with Cancel. One that opens to a page with a new key, or to what is left of a run, goes on, and locks after that.
+fn App.leave_unlock(mut s: App) needs { app.device.Keys } {
+    if !s.running.any({ r => r.opens }) { s.locks_after = s.is_running("open"); return }
+    s.stop()
+    s.rest()
+    app.device.Keys.let_go()
+}
+
+/// Whether such a page, or run, is on.
+fn App.after_page(s: App) -> bool { s.step != .None || s.in_flow() }
+fn App.lock_due(s: App) -> bool { s.locks_after && s.open.there() && !s.after_page() }
+
+/// Until then an empty page: not the list for a frame, with something to press in it.
+fn App.cover_due(mut s: App) { if s.lock_due() { s.screen = .Loading } }
+
 /// Locks now. Nothing holds it up: no answer that is missing, no disk that is full.
 pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     // Asked for twice in one turn: it is locked.
-    if !s.open.there() { return }
+    if !s.open.there() { s.leave_unlock(); return }
     // One that waited in its turn has waited enough.
     s.patience = if s.lock_from != 0 && s.now >= s.lock_from + LOCK_WAITS { 0 } else { LOOKS }
     let since = if s.lock_from != 0 { s.lock_from } else { s.now }
@@ -359,7 +379,18 @@ pub fn App.heed(mut s: App) needs { app.notices.Notices, app.device.Disk, app.de
     // The question that lets the Mac sleep: the lock screen was shown since.
     s.heeding = false
     while app.notices.Notices.next() is .Some(e) {
-        if e.locks() { s.todo.retain { d => !(d is .Lock) }; s.lock(); s.all_gone(); s.heeding = true; return }
+        if e.locks() {
+            // The page with a new key stays for a later one too: the Mac sleeps and locks its screen in one go.
+            if !(s.locks_after && s.open.there() && s.after_page()) {
+                s.todo.retain { d => !(d is .Lock) }
+                s.lock()
+                s.all_gone()
+                // It opened meanwhile, and to no such page.
+                if s.lock_due() { s.lock(); s.all_gone() }
+            }
+            s.heeding = true
+            return
+        }
         if e == .Woke { app.link.Link.woke() } else { app.system.came_to_front(mut s) }
     }
 }

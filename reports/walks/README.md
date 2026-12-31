@@ -34,6 +34,22 @@ The two-hour run of 3,115 walks reached 36 of the 54 pages, forms and sheets tha
 photos, stop sharing, leave, import, an agent's two sheets, a bot's ask, a co-signer.
 The run after it reached 42. Not reached: "same password as", a member's page, a bot's two pages, Remove a passkey, Add a code to, stop sharing, leave, an agent's two sheets, a bot's ask, a co-signer.
 
+Since 30 December the walks go with every landing that touches what they reach. On Blood 0.0.27, 4 cores, one and two people, with bad networks and reads that fail:
+
+| Day | Program | Walks | Steps | States | Ways between them | Faults |
+|---|---|---|---|---|---|---|
+| 2026-12-31, 40 minutes | held-saves `3b026b80d` | 1,760 | 354,712 | 267 | 1,281 | 0; one hang, a picture |
+| 2026-12-31, 10 minutes | held-saves `ace0739da` | 320 | 63,877 | 183 | 757 | 0; one hang, pictures |
+| 2026-12-31, 16 minutes | ended-saves `7c97fdcba` | 430 | 85,553 | 186 | 797 | 0; two hangs, pictures |
+| 2026-12-31, 30 minutes | build 4435, `78f03d898`, with the viewer of whole files | 1,070 | 214,474 | 257 | 1,119 | 0; three hangs, pictures; "LOST", the model's mistake: the owner had changed that login and then deleted it |
+| 2026-12-31, 13 minutes | ended-saves with 4436, `8ec56976f` | 440 | 88,775 | 189 | 803 | 0; "could not be read, and is gone", the model's mistake: one way could not read a save that another had sent |
+
+A "hang" is a step over 60 s. All of these were keys being hidden in pictures: 15 to 94 s each on this machine, and 293 s until a picture of a code is refused; the app
+does it beside the window, the walker in the step itself. Each such walk came to its end when it was walked alone. Hangs are named by their step since.
+
+By reading, on the way, and not by a walk: `log_size` of build 4435's candidate asked a log two questions, and with many records coming in between them on another thread the
+app would have stopped (`integer_overflow`). Mended before the build (`a65fd0300`), with a test of two threads.
+
 ## Looks odd to a person, for the owner
 
 - A login has a save that waits for approval, made while the device was locked. Its page, Delete: the login does not leave the list, since the save that waited becomes a login in the same turn, with its own password. The real Rust core does
@@ -106,7 +122,7 @@ The first release run of two people, 375 walks and 74,996 steps, was stopped: ea
 
 Blood 0.0.23, the stock seed compiler: `blood-0.0.23-linux-x86_64.tar.gz` of the releases of `anomalyco/blood` (tag `v0.0.23`), SHA-256 `22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a`.
 
-## Next (work rests until 2026-12-30)
+## Next (as of 2026-12-28)
 
 1. Judge seed 900750 (`walker many 900750 1 200 4`, with the walker of `308a98c`).
 2. `World.given_only`: hold an agent's step against what the vault held just before it, not against the last look.

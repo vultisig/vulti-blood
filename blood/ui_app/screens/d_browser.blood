@@ -47,7 +47,10 @@ pub enum Want {
     /// `on`: the page's host when the login is another site's, or "".
     Used { host: str, username: str, on: str }
     CodeAsk { host: str, username: str }
-    CodeState { id: str }
+    /// `wait`: so many seconds the answer may take, while it would be that nobody has answered yet; 0: it is wanted at once.
+    CodeState { id: str, wait: u64 = 0 }
+    /// `Status`, once it is another than what the extension has: whether the vault is locked, and the mark of the one in front ("": it has none).
+    Watch { locked: bool, front: str, wait: u64 }
     /// The vault of this mark is to be in front.
     Front { mark: str }
     AgentFill { host: str }
@@ -291,6 +294,9 @@ pub fn heard(message: [u8], from_browser: bool) -> Result<(Want, str), std.bytes
     if !m.is_object() { return .Err(failed("unrecognised request")) }
     match move wanted(m, from_browser) { .Ok(w) => .Ok((move w, text(m, "mark"))), .Err(b) => .Err(move b) }
 }
+/// The longest that an answer is held back: a browser puts a worker to sleep after thirty seconds with nothing new.
+const MOST_WAIT: u64 = 20
+fn seconds_of(m: key_shares.sjson.Val) -> u64 { std.num.min(whole(m, "wait", 0) ?? 0, MOST_WAIT) }
 fn wanted(m: key_shares.sjson.Val, from_browser: bool) -> Result<Want, std.bytes.Bytes> needs { app.device.Pictures } {
     // `front` was first written with "t"; the extension sends both.
     let kind = if m.get("type") is .Some(x) { x.own() ?? text(m, "t") } else { text(m, "t") }
@@ -300,7 +306,7 @@ fn wanted(m: key_shares.sjson.Val, from_browser: bool) -> Result<Want, std.bytes
         _ => ()
     }
     match kind {
-        "status" => .Ok(.Status)
+        "status" => { let wait = seconds_of(m); if wait > 0 && yes(m, "locked") is .Some(locked) { .Ok(.Watch { locked, front: text(m, "front"), wait }) } else { .Ok(.Status) } }
         "front" => { let mark = text(m, "mark"); if mark.is_empty() { .Err(failed(GONE)) } else { .Ok(.Front { mark }) } }
         "query" => .Ok(.Query { host })
         "find" => {
@@ -335,7 +341,7 @@ fn wanted(m: key_shares.sjson.Val, from_browser: bool) -> Result<Want, std.bytes
         }
         "code-ask-status" => {
             let id = text(m, "id")
-            if id.is_empty() { .Err(failed("missing id")) } else { .Ok(.CodeState { id }) }
+            if id.is_empty() { .Err(failed("missing id")) } else { .Ok(.CodeState { id, wait: seconds_of(m) }) }
         }
         // Asking the rotation at all would disarm it.
         "agent-fill" => if from_browser { .Ok(.AgentFill { host }) } else { .Err(reply(.Fill { fill: .None })) }

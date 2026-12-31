@@ -369,13 +369,11 @@ fn draw_access(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         }
         let risky = false
         for l in ask.logins { if l.at_risk() { risky = true } }
-        v.row("bar", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-            let st = v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), pad: ui.Insets.xy(8.0, 5.0), radius: 6.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
-            v.text_field("filter", s.t("Filter"), s.system.filter, ui.FieldSpec { style: st }) { move change => .System { msg: .Filter { change: move change } } }
-            app.look.button(mut v, "risk", s.t("At risk"), .Link, risky, c, .System { msg: .Tick { what: .AtRisk } })
-            app.look.button(mut v, "all", s.t("All"), .Link, true, c, .System { msg: .Tick { what: .All } })
-            app.look.button(mut v, "none", s.t("None"), .Link, true, c, .System { msg: .Tick { what: .None } })
-        }
+        // The field over its three words where they leave it no room.
+        if s.narrow() {
+            access_filter(s, mut v, c)
+            v.row("ticks", ui.Box { gap: 8.0, align: .Center }) { mut v => access_ticks(s, mut v, risky, c) }
+        } else { v.row("bar", ui.Box { gap: 8.0, align: .Center }) { mut v => access_filter(s, mut v, c); access_ticks(s, mut v, risky, c) } }
         let shown = filtered(ask, s.system.filter.value)
         let list = v.style(ui.Style { bg: .Some(c.card), radius: 12.0, border_w: 1.0, border: .Some(c.line.with_alpha(0.6)) })
         v.col("logins", ui.Box { style: list, h: .Fill, min_h: ROW }) { mut v =>
@@ -387,22 +385,15 @@ fn draw_access(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         }
         v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.System { msg: .Scroll { by: dy } }), _ => ui.Reply.Pass } }
         v.no_tab_stop()
-        v.row("foot", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-            app.look.say(mut v, "for", s.t("For"), app.look.BODY, ui.FACE_REGULAR, c.text)
-            // `Picker`: a pop-up button.
-            let name = minutes_name(s)
-            v.stack("pick", ui.Box { w: .Fixed { pt: v.measure_text(name, app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 54.0 }, h: .Fixed { pt: 26.0 } }) { mut v =>
-                app.look.press(mut v, "do", "${s.t("For")}, $name", ui.Style { radius: 6.0, bg: .Some(c.high), border_w: 1.0, border: .Some(c.line.with_alpha(0.6)), hover_bg: .Some(c.primary.with_alpha(0.12)) }, .System { msg: .PickMinutes { open: true } })
-                v.describe_role(.PopUpButton)
-                v.row("face", ui.Box { w: .Fill, h: .Fill, gap: 6.0, align: .Center, justify: .Center }) { mut v =>
-                    app.look.symbol(mut v, "duration", minutes_icon(s.system.minutes), 12.0, c.primary)
-                    app.look.say(mut v, "t", name, app.look.BODY, ui.FACE_REGULAR, c.text)
-                    v.decorative()
-                    app.look.symbol(mut v, "sign", "chevron.up.chevron.down", 9.0, c.primary)
-                }
+        if s.narrow() {
+            v.row("foot", ui.Box { gap: 8.0, align: .Center }) { mut v => access_time(s, mut v, c) }
+            access_count(s, mut v, ask, c)
+        } else {
+            v.row("foot", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                access_time(s, mut v, c)
+                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                access_count(s, mut v, ask, c)
             }
-            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            app.look.say(mut v, "count", s.words.with("{0} of {1}", ["${s.system.chosen.len()}", "${ask.logins.len()}"]), app.look.BODY, ui.FACE_REGULAR, c.soft)
         }
         v.col("buttons", ui.Box { gap: 4.0, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 16.0 } }) { mut v =>
             app.look.button(mut v, "allow", s.t("Allow"), .Primary, s.system.chosen.len() > 0 && may_answer(s), c, .System { msg: .Allow })
@@ -411,13 +402,41 @@ fn draw_access(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     }
 }
 
+fn access_filter(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    let st = v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), pad: ui.Insets.xy(8.0, 5.0), radius: 6.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
+    v.text_field("filter", s.t("Filter"), s.system.filter, ui.FieldSpec { style: st }) { move change => .System { msg: .Filter { change: move change } } }
+}
+fn access_ticks(s: app.App, mut v: ui.View<app.Msg>, risky: bool, c: app.look.Ink) {
+    app.look.button(mut v, "risk", s.t("At risk"), .Link, risky, c, .System { msg: .Tick { what: .AtRisk } })
+    app.look.button(mut v, "all", s.t("All"), .Link, true, c, .System { msg: .Tick { what: .All } })
+    app.look.button(mut v, "none", s.t("None"), .Link, true, c, .System { msg: .Tick { what: .None } })
+}
+fn access_time(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    app.look.say(mut v, "for", s.t("For"), app.look.BODY, ui.FACE_REGULAR, c.text)
+    // `Picker`: a pop-up button.
+    let name = minutes_name(s)
+    v.stack("pick", ui.Box { w: .Fixed { pt: v.measure_text(name, app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 54.0 }, h: .Fixed { pt: 26.0 } }) { mut v =>
+        app.look.press(mut v, "do", "${s.t("For")}, $name", ui.Style { radius: 6.0, bg: .Some(c.high), border_w: 1.0, border: .Some(c.line.with_alpha(0.6)), hover_bg: .Some(c.primary.with_alpha(0.12)) }, .System { msg: .PickMinutes { open: true } })
+        v.describe_role(.PopUpButton)
+        v.row("face", ui.Box { w: .Fill, h: .Fill, gap: 6.0, align: .Center, justify: .Center }) { mut v =>
+            app.look.symbol(mut v, "duration", minutes_icon(s.system.minutes), 12.0, c.primary)
+            app.look.say(mut v, "t", name, app.look.BODY, ui.FACE_REGULAR, c.text)
+            v.decorative()
+            app.look.symbol(mut v, "sign", "chevron.up.chevron.down", 9.0, c.primary)
+        }
+    }
+}
+fn access_count(s: app.App, mut v: ui.View<app.Msg>, ask: AccessAsk, c: app.look.Ink) {
+    app.look.say(mut v, "count", s.words.with("{0} of {1}", ["${s.system.chosen.len()}", "${ask.logins.len()}"]), app.look.BODY, ui.FACE_REGULAR, c.soft)
+}
+
 fn minutes_icon(m: u64) -> str { if m == 60 { "clock" } else if m == 1440 { "sun.max" } else { "calendar" } }
 fn minutes_name(s: app.App) -> str { for (m, t) in TIMES { if s.system.minutes == m { return s.t(t) } }; "" }
 
 /// The times to choose from, over the button that opens them: 120 of buttons lie under its row.
 fn draw_minutes(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let left = std.num.max((s.w - std.num.min(480.0, s.w - 24.0)) / 2.0, 0.0) + 24.0
-    let under = std.num.max((s.h - sheet_height(s)) / 2.0, 0.0) + 154.0
+    let under = std.num.max((s.h - sheet_height(s)) / 2.0, 0.0) + 154.0 + if s.narrow() { 30.0 } else { 0.0 }
     v.stack("times", ui.Box { style: v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.clear()) }), w: .Fill, h: .Fill }) { mut v =>
         v.rect("away", ui.Box.fill())
         v.on_click(.System { msg: .PickMinutes { open: false } })
@@ -437,9 +456,9 @@ fn draw_minutes(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
 
 /// The sheet's height, and what is left of it for the list: the rest is what stands over and under it.
 /// Never so low that its buttons have no room: a lower window scrolls it.
-fn sheet_height(s: app.App) -> f32 { std.num.max(std.num.min(640.0, s.h - 24.0), if s.w < 340.0 { 540.0 } else { 460.0 }) }
+fn sheet_height(s: app.App) -> f32 { std.num.max(std.num.min(640.0, s.h - 24.0), if s.narrow() { 610.0 } else if s.w < 340.0 { 540.0 } else { 460.0 }) }
 /// A little less than it has, never more: its texts wrap where the window is narrow. Rows past it are drawn all the same.
-fn list_room(s: app.App) -> f32 { std.num.max(sheet_height(s) - (if s.w < 504.0 { 400.0 } else { 350.0 }), ROW) }
+fn list_room(s: app.App) -> f32 { std.num.max(sheet_height(s) - (if s.narrow() { 470.0 } else if s.w < 504.0 { 400.0 } else { 350.0 }), ROW) }
 
 /// The rows again, for a question, a filter or a window that is another. `anew`: from the first.
 fn lay_rows(mut s: app.App, anew: bool) {

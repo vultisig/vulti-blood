@@ -164,6 +164,7 @@
   "Websites": "Websites",
   "Welcome to Vulti": "Willkommen bei Vulti",
   "What Vulti kept on this device is not here": "Was Vulti auf diesem Gerät gespeichert hatte, ist nicht hier",
+  "What you saved for them, not taken and gone from here: {0}": "Von dir für sie gesichert, nicht übernommen und hier nicht mehr vorhanden: {0}",
   "Without one of them this vault cannot be opened again.": "Ohne eine davon lässt sich dieser Tresor nicht wieder öffnen.",
   "Without this picture nobody can open this vault, not even on this device.": "Ohne dieses Bild kann niemand diesen Tresor öffnen, auch nicht auf diesem Gerät.",
   "You sign in to {0} with Face ID, no password.": "Du meldest dich bei {0} mit Face ID an, ohne Passwort.",
@@ -176,5 +177,17 @@
   "the picture no longer opens this vault's backups: make a new key": "Dein Bild öffnet die Backups dieses Tresors nicht mehr: Erstelle einen neuen Schlüssel",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "„{0}“ ist nicht mehr in „Downloads“, deshalb läuft Vulti in {1} nicht mehr. Leg den Ordner zurück und lade Vulti dann auf jener Seite neu.",
   "{0} is no longer in Downloads. Choose your browser here to put it back.": "„{0}“ ist nicht mehr in „Downloads“. Wähle hier deinen Browser, um den Ordner zurückzulegen.",
+  "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} auf diesem Mac gesichertes Passwort ist noch nicht synchronisiert. Öffne Vulti auf deinen anderen Geräten, um es zu synchronisieren.",
+    "other": "{0} auf diesem Mac gesicherte Passwörter sind noch nicht synchronisiert. Öffne Vulti auf deinen anderen Geräten, um sie zu synchronisieren."
+  },
+  "{0} passwords saved on this computer haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} auf diesem Computer gesichertes Passwort ist noch nicht synchronisiert. Öffne Vulti auf deinen anderen Geräten, um es zu synchronisieren.",
+    "other": "{0} auf diesem Computer gesicherte Passwörter sind noch nicht synchronisiert. Öffne Vulti auf deinen anderen Geräten, um sie zu synchronisieren."
+  },
+  "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} auf diesem Smartphone gesichertes Passwort ist noch nicht synchronisiert. Öffne Vulti auf deinen anderen Geräten, um es zu synchronisieren.",
+    "other": "{0} auf diesem Smartphone gesicherte Passwörter sind noch nicht synchronisiert. Öffne Vulti auf deinen anderen Geräten, um sie zu synchronisieren."
+  },
   "{0}'s saves waiting for review ({1})": "Von {0} gesichert, wartet auf Prüfung ({1})"
 }

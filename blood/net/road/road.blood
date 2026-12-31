@@ -18,7 +18,7 @@ pub struct Options {
     pub reads_map: bool = false,
     pub local: bool = true,
     pub tailcat: bool = true,
-    /// Iroh beside tailcat, if this build has it (`second.Second`): the device's own switch, "Use iroh as well as tailcat".
+    /// Iroh beside tailcat, if this build has it (`second.Second`).
     pub iroh: bool = false,
     /// SECRET: what `iroh_key` gave last. Empty: a new one is made.
     pub iroh_key: str = "",
@@ -337,9 +337,8 @@ fn anew(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     s.auto.rests = []
     s.auto.starts = []
     s.auto.early = now + ROUND
-    // The relays are dialled again first.
-    s.auto.next_round = now + HEAD_START
-    s.auto.far_from = s.auto.next_round
+    // Somebody looks at it now: nothing waits but what waits at any beginning.
+    begin_round(mut s, now)
     s.auto.opens = s.auto.next_round
 }
 

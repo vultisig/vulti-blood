@@ -20,12 +20,30 @@ fn look(name: str) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks
             let t = app.layout.wrong(w)
             if !t.is_empty() { bad = "at $z: $t" }
         }
+        // A phone 390 wide whose system asks for text of 130, 150 and 200 %: the host gives a window that much smaller.
+        if bad.is_empty() && !mixed(name) {
+            let os = w.s.words.os
+            for phone in [app.os.Os.Ios, .Android] {
+                w.s.words.os = phone
+                for z in [1.0f32, 1.3, 1.5, 2.0] {
+                    if !bad.is_empty() { break }
+                    app.layout.size(mut w, 390.0 / z, 760.0 / z)
+                    let t = app.layout.wrong(w)
+                    if !t.is_empty() { bad = "a phone at $z: $t" }
+                }
+            }
+            w.s.words.os = os
+            app.layout.size(mut w, app.LEAST_W, app.LEAST_H)
+        }
         // At rest on every page but the home: the motion of coming to it ends by itself, and after it no frame is asked for (decisions 46 and 92).
         if bad.is_empty() { bad = rest(mut w, works(name)) }
         w.s.close()
         bad
     }
 }
+
+/// The rows of these forms are as high as the system they are built for has them (`fields.LINE`), so a phone's are not to be had in this program.
+fn mixed(name: str) -> bool { for x in ["a login to edit", "a login to edit, generated", "a card to edit"] { if x == name { return true } }; false }
 
 /// Where work is under way, and a spinner says so.
 const WORKS: [str; 5] = ["working", "a setup's code", "joining", "a new device's code", "adding a device"]

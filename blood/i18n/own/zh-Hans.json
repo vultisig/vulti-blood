@@ -164,6 +164,7 @@
   "Websites": "网站",
   "Welcome to Vulti": "欢迎使用 Vulti",
   "What Vulti kept on this device is not here": "Vulti 保存在此设备上的内容不在这里",
+  "What you saved for them, not taken and gone from here: {0}": "你为对方保存、未被接收且已从此处消失的项目：{0}",
   "Without one of them this vault cannot be opened again.": "如果一份都没有，此保险库将无法再次打开。",
   "Without this picture nobody can open this vault, not even on this device.": "没有此图片，任何人都无法打开此保险库，即使在此设备上也不行。",
   "You sign in to {0} with Face ID, no password.": "你使用面容 ID 登录 {0}，无需密码。",
@@ -176,5 +177,14 @@
   "the picture no longer opens this vault's backups: make a new key": "你的图片无法再打开此保险库的备份：请创建新的密钥",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "“下载”中已没有{0}，因此Vulti已在{1}中停止。请放回该文件夹，然后在该页面重新加载Vulti。",
   "{0} is no longer in Downloads. Choose your browser here to put it back.": "“下载”中已没有{0}。请在此选择浏览器以放回。",
+  "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "other": "这台 Mac上保存的 {0} 个密码尚未同步。请在你的其他设备上打开 Vulti 以同步。"
+  },
+  "{0} passwords saved on this computer haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "other": "此电脑上保存的 {0} 个密码尚未同步。请在你的其他设备上打开 Vulti 以同步。"
+  },
+  "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "other": "此手机上保存的 {0} 个密码尚未同步。请在你的其他设备上打开 Vulti 以同步。"
+  },
   "{0}'s saves waiting for review ({1})": "{0} 保存的内容，等待查看（{1}）"
 }

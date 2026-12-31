@@ -35,17 +35,19 @@ fn App.under_pills(s: App) -> f32 {
         else { 0.0 }
 }
 
+fn App.pill_topic(s: App) -> app.system.Topic { if s.pill_on(app.listing.ALL) { .Vault } else if s.pill_on(app.listing.DECOY) { .Decoy } else { .Sharing } }
+
 fn draw_pills(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if s.items.files { return }
     let phone = s.iphone_list()
-    let pt = if phone { app.look.SMALL } else { app.look.BODY }
+    let pt = if phone || (s.narrow() && s.words.os.phone()) { app.look.SMALL } else { app.look.BODY }
     let font = app.look.font_at(pt, ui.FACE_REGULAR, .Center)
     // The vault name gives way first. Desktop reserves 53 for the mode switch and 38 for Help.
     let (shared, decoy) = (s.t("shared"), s.t("decoy"))
     let mobile = s.words.os.phone()
     let targets = s.phone_pills()
     let have = if mobile { 3.0 * targets.each } else { s.list_column() - 20.0 - 38.0 - if s.pills_tight() { 0.0 } else { 61.0 } - if s.sharing.ship.is_some() && !s.pills_two() { v.measure_text(s.t("with me"), app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM)) + 34.0 } else { 0.0 } }
-    let topic = if s.pill_on(app.listing.ALL) { app.system.Topic.Vault } else if s.pill_on(app.listing.DECOY) { app.system.Topic.Decoy } else { app.system.Topic.Sharing }
+    let topic = s.pill_topic()
     let segment_width = std.num.min(61.0, targets.each)
     let room = if phone { segment_width - 6.0 } else { std.num.max(have / 3.0 - 20.0, 24.0) }
     let name = app.look.fit(mut v, s.open.stored.name, font, room)
@@ -59,12 +61,12 @@ fn draw_pills(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let text = [name.clone(), shared.clone(), decoy.clone()][i].clone()
         let on = s.pill_on(which)
         segment(mut v, i, wide, if which == app.listing.ALL { s.open.stored.name.clone() } else { text.clone() }, on, i > 0 && !on && !s.pill_on([app.listing.ALL, app.listing.SHARED, app.listing.DECOY][i - 1]), if mobile { targets.side } else { 0.0 }, palette, .Pill { which }) { mut v =>
-            app.look.say(mut v, "t", if phone { app.look.fit(mut v, text, font, room) } else if mobile { app.look.fit(mut v, text, font, wide - 10.0) } else { text.clone() }, pt, if on && phone { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }, if on { palette.on_picked } else { app.look.plain(s.dark, palette.track, 0.85) })
+            app.look.say(mut v, "t", if phone { app.look.fit(mut v, text, font, room) } else if mobile { app.look.fit(mut v, text, font, wide - if s.narrow() { 6.0 } else { 10.0 }) } else { text.clone() }, pt, if on && phone { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }, if on { palette.on_picked } else { app.look.plain(s.dark, palette.track, 0.85) })
             v.decorative()
         }
     }
     // Each one's own help.
-    app.system.help_button(s, mut v, topic, c, if mobile { targets.side } else { 32.0 })
+    if !(mobile && targets.below) { app.system.help_button(s, mut v, topic, c, if mobile { targets.side } else { 32.0 }) }
     // It hears for itself, or a press of any other thing of the list would dim it.
     v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Wheel { dy }), _ => ui.Reply.Pass } }
     v.no_tab_stop()

@@ -30,7 +30,8 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
     let trailing = if s.words.os.phone() && known.is_some() { edit_width(s, mut v) } else { 0.0 }
     let card = it.kind == item.CARD
     let wifi = it.kind == item.WIFI && !field_of(it,"ssid").is_empty()
-    over(s, mut v, if card { name.clone() } else { title.clone() }, c, { mut v => if known.is_some() { bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .EditEntry) } }, trailing) { mut v =>
+    let sign = edit_sign(s, mut v)
+    over(s, mut v, if card { name.clone() } else { title.clone() }, c, { mut v => if known.is_some() { bar_button(s, mut v, "edit", s.t("Edit"), sign, c.primary, c, .EditEntry) } }, trailing) { mut v =>
         if card { saved_card(s,mut v,e.id,it) }
         else {
             app.look.section(mut v, "head", "", c) { mut v =>

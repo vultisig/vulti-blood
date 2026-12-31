@@ -160,7 +160,7 @@ fn accounts_landed(mut s: app.App, move a: AccountAnswer) needs { app.device.Dis
     s.system.accounts.busy = false
     match move a {
         .Look { look } => {
-            if look.removed { app.member.leave(); s.drop_found(); app.joined.left(mut s); s.lay_out(); s.system.accounts.look = true; s.system.accounts.offers = []; return }
+            if look.removed { s.drop_found(); app.joined.ended(mut s); s.lay_out(); s.system.accounts.look = true; s.system.accounts.offers = []; return }
             s.system.accounts.offers = look.offers.clone()
             if look.delivered > 0 { s.todo.push(.Sharing { work: .Unsynced }) }
         }
@@ -190,9 +190,8 @@ fn accounts_landed(mut s: app.App, move a: AccountAnswer) needs { app.device.Dis
 /// Before a Get (`leftIfRemoved`): an account that its owner removed finds nothing more, and says so once.
 pub fn left_if_removed(mut s: app.App) -> bool needs { app.device.Disk } {
     if s.system.accounts.on != .Some(true) || !app.accounts.is_removed() { return false }
-    app.member.leave()
     s.drop_found()
-    app.joined.left(mut s)
+    app.joined.ended(mut s)
     s.system.accounts.look = true
     s.lay_out()
     true
