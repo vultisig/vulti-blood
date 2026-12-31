@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""icon.py [--check]     the Linux app's icon in every size of the hicolor theme, drawn from the source of truth, mac/ui-shell/AppIcon.icon: its ground's two
+"""icon.py [--check]     the Linux app's icon in every size of the hicolor theme and as an SVG, drawn from the source of truth, mac/ui-shell/AppIcon.icon: its ground's two
 reds and its shield. The files are committed, so a build needs none of this; --check draws them again and compares the pixels. Needs Pillow.
 From 48 pixels up it is a rounded square with room about it, as the desktops' own; below that it fills the picture and the shield is larger."""
 import json, re, sys
@@ -21,7 +21,18 @@ def draw(n):
     d.polygon([p(q) for q in SHIELD], fill=WHITE); d.ellipse([p((42, 36)), p((58, 52))], fill=FOOT); d.polygon([p(q) for q in ((46, 50.93), (54, 50.93), (56.5, 68), (43.5, 68))], fill=FOOT)
     mask = Image.new("L", (w, w)); ImageDraw.Draw(mask).rounded_rectangle([m, m, w - m - 1, w - m - 1], r, fill=255)
     out = pic.resize((n, n), Image.BOX).convert("RGBA"); out.putalpha(mask.resize((n, n), Image.BOX)); return out
-bad = 0
+def vector():
+    m, side = 50, 412; hexed = lambda c: "#%02x%02x%02x" % c; path = re.search(r' d="([^"]+)"', svg).group(1); k = side * .0068
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{hexed(TOP)}"/><stop offset="1" stop-color="{hexed(FOOT)}"/></linearGradient></defs>
+<rect x="{m}" y="{m}" width="{side}" height="{side}" rx="{side * .22:g}" fill="url(#g)"/>
+<path transform="translate({256 - 50 * k:g} {256 - 51 * k:g}) scale({k:g})" fill="{hexed(WHITE)}" fill-rule="evenodd" d="{path}"/>
+<path transform="translate({256 - 50 * k:g} {256 - 51 * k:g}) scale({k:g})" fill="{hexed(FOOT)}" d="{path[path.index("M46"):]}"/>
+</svg>
+'''
+bad = 0; f = here / "files/icons/vultiblood.svg"
+if sys.argv[1:] != ["--check"]: f.parent.mkdir(exist_ok=True); f.write_text(vector())
+elif f.read_text() != vector(): print(f"icon: {f} is not what AppIcon.icon gives"); bad = 1
 for n in SIZES:
     f = name(n); new = draw(n)
     if sys.argv[1:] == ["--check"]:
@@ -29,4 +40,4 @@ for n in SIZES:
         there = Image.open(f).convert("RGBA"); far = max(b for _, b in ImageChops.difference(there, new).getextrema()) if there.size == new.size else 255
         if far > 1: print(f"icon: {f} is not what AppIcon.icon gives"); bad = 1
     else: f.parent.mkdir(exist_ok=True); new.save(f, optimize=True)
-print(f"icon: {len(SIZES)} sizes, {bad} faults"); sys.exit(bad)
+print(f"icon: {len(SIZES)} sizes and an SVG, {bad} faults"); sys.exit(bad)
