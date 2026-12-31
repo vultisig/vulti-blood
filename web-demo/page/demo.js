@@ -1,8 +1,8 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=aa3c1eed'
-import { samples } from './samples.js?v=aa3c1eed'
-import { programs } from './programs.js?v=aa3c1eed'
-import { zip, unzip } from './zip.js?v=aa3c1eed'
+import { around } from './around.js?v=0fdd5dc3'
+import { samples } from './samples.js?v=0fdd5dc3'
+import { programs } from './programs.js?v=0fdd5dc3'
+import { zip, unzip } from './zip.js?v=0fdd5dc3'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12, action: 17 }
 const SHOW_MENU = 6
 
@@ -71,7 +71,7 @@ async function open() {
   const mine = ++run
   opened = false
   try {
-    worker ||= new Worker('worker.js?v=aa3c1eed' + (LINKING === 'on' ? '&link' : ''), { type: 'module' })
+    worker ||= new Worker('worker.js?v=0fdd5dc3' + (LINKING === 'on' ? '&link' : ''), { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
