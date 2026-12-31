@@ -243,7 +243,7 @@ fn pop_up(s: App, mut v: ui.View<Msg>, key: str, label: str, shown: str, c: app.
     v.stack(key, box) { mut v =>
         let clear = ui.Color.clear()
         let keys = picker_keys(s, v.scope_id().child("do"), msg)
-        v.button_box("do", fitted, .Fill, .Fill, v.style(ui.Style { color: .Some(clear), bg: .Some(clear), hover_bg: .Some(clear), pressed_bg: .Some(clear), radius: 6.0 }), move msg)
+        app.look.press(mut v, "do", fitted, ui.Style { radius: 6.0 }, move msg)
         for (k, action) in move keys { v.on_key(k, ui.Mods {}, move action) }
         v.describe_role(.PopUpButton); v.describe_name("$label, $shown")
         v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, gap, align: .Center, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 4.0, bottom: 0.0 } }) { mut v =>
@@ -279,7 +279,7 @@ fn toggle(s: App, mut v: ui.View<Msg>, key: str, label: str, on: bool, move msg:
     let wrap = s.words.os.phone() && !fixed
     let row = if wrap { ui.Box { min_h: SWITCH_ROW } } else { ui.Box { h: .Fixed { pt: SWITCH_ROW } } }
     v.stack(key, row) { mut v =>
-        v.button_box("action", label, .Fill, .Fill, v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), corners: .Squircle, radius: if full { app.look.BOX_ROUND } else { 6.0 }, hover_bg: .Some(if full { c.primary.with_alpha(0.08) } else { ui.Color.clear() }), pressed_bg: .Some(if full { c.primary.with_alpha(0.16) } else { ui.Color.clear() }) }), move msg)
+        app.look.press(mut v, "action", label, ui.Style { corners: .Squircle, ..if full { app.look.tint(c.primary, app.look.BOX_ROUND) } else { ui.Style { radius: 6.0 } } }, move msg)
         v.describe_switch(on)
         let face = if wrap { ui.Box { min_h: SWITCH_ROW, pad: ui.Insets.xy(if full { 10.0 } else { 0.0 }, 8.0) } } else { ui.Box { h: .Fill, pad: ui.Insets.xy(if full { 10.0 } else { 0.0 }, 0.0) } }
         v.row("face", ui.Box { gap: 10.0, align: .Center, ..face }) { mut v =>

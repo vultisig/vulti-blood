@@ -109,7 +109,7 @@ hung disk: a round that is given up keeps its times~app/saves.blood~s/^    if s.
 hung disk: the times wait behind the call that is out~app/saves.blood~s/^\(    if s\.cut .*\) \&\& !Worker\.stuck() {/\1 {/~a round that is given up
 hung disk: what the app notes of a sync is told as the person's~app/groups/sharing.blood~s/s.change(\[e.twin()\], .Told { n: 0 })/s.change([e.twin()], .Nothing)/~a round that is given up
 full disk: what is lost at Lock is not told~app/jobs.blood~s/catch { _ => lost = unsaved }/catch { _ => () }/~a disk that refuses: the vault locks
-full disk: the app's own saves are told of~app/saves.blood~s/{ .Told { .. } | .First { .. } | .TakenIn { .. } => false, _ => true }/{ _ => true }/~a save that the disk refused, and room again
+full disk: the app's own saves are told of~app/saves.blood~s/| .Sharing { then: .Again { .. } } => false, _ => true }/| .Sharing { then: .Again { .. } } => true, _ => true }/~a save that the disk refused, and room again
 full disk: a refused save begins again at once~app/saves.blood~s/^    if fault.is_some() { s.own_uses.seen = s.open.version }$//~a disk that refuses: a save is not
 full disk: another save begins while a Lock waits~app/work.blood~s/if d is .Lock { return s.open.there() }/let _ = d/~while a Lock waits for a save
 full disk: Lock waits for ever in its turn~app/work.blood~s/ \&\& !(todo is .Lock \&\& s.lock_late())//~a disk that does not answer
@@ -123,8 +123,8 @@ systems: the Mac's keychain on Linux~app/core/os.blood~s/^    ("This device's ke
 systems: the Mac's keys on Windows~app/core/words.blood~s/return w.os.keys(w.stands(w.os.says(en)))/return w.stands(w.os.says(en))/~on each system
 systems: the count of what waits says this Mac~app/core/words.blood~s/^    let en = w.os.says(mac)$/    let en = mac/~each system's words
 systems: Linux asks for a fingerprint~app/core/words.blood~s/if w.os == .Linux {/if false {/~each system's words
-systems: Linux's sheet of browsers is System Settings'~app/screens/d_help.blood~s/if !w.os.apple() \&\& w.os.computer() {/if false {/~every help sheet
-systems: Passwords' export on Windows~app/screens/d_help.blood~s/.Importing => if !w.os.apple() {/.Importing => if false {/~every help sheet
+systems: Linux's sheet of browsers is System Settings'~app/screens/d_help.blood~s/} else if w.os.computer() { Topic.Chrome.panels(w) }/} else if false { Topic.Chrome.panels(w) }/~every help sheet
+systems: Passwords' export on Windows~app/screens/d_help.blood~s/if w.os.apple() { \[(w.with("In Passwords/if true { [(w.with("In Passwords/~every help sheet
 English whatever the person speaks~app/main.blood~s/app.words.pick(if end < t.len() { t\[end + 1..\].clone() } else { "" })/"en"/~the words come from the bundle
 traditional Chinese taken for simplified~app/core/words.blood~s/ \&\& place != "TW" \&\& place != "HK" \&\& place != "MO"//~the first of the person's languages
 a test run on the released app's network~app/core/way_out.blood~s/^pub const TESTS: str = .*/pub const TESTS: str = "_vulti._tcp"/~a program over a test folder
@@ -336,7 +336,7 @@ device keys: a check ends while a key is at work~app/core/device_keys.blood~s/no
 device keys: a check that is over is used~app/core/device_keys.blood~s/if o.check == n \&\& !o.over {/if o.check == n {/~a lock while a key
 device keys: an SSH key that stays is told as gone~app/core/device_keys.blood~s/^    fn ssh_drop(.*$/    fn ssh_drop(blob: [u8]) -> bool { let _ = ui_keys.ssh_forget(own, blob); true }/~an SSH key
 device keys: a slot is no vault~app/core/device_keys.blood~s/^    if !app.stored.has_no_vault() .*$//~whether a vault is here
-device keys: a deleted vault is not noted~app/core/stored.blood~s/^        let _ = app.device.Disk.write(NO_VAULT, \[\])$//~whether a vault is here
+device keys: a deleted vault is not noted~app/core/stored.blood~s/^        let _ = app.device.Disk.write(NO_VAULT, \[\]); /        /~whether a vault is here
 device keys: the note stays beside a new vault~app/core/stored.blood~s/^    app.device.Disk.remove(NO_VAULT)$//~whether a vault is here
 agents: how long an access was is forgotten~app/screens/d_agent.blood~s/let _ = app.host.Host.now(.Keep { key: KEPT_MINUTES, value: s.system.minutes })/let _ = 0u64/~how long an agent's access
 breach: it is on before anybody turned it on~app/screens/d_breach.blood~s/if app.host.Host.now(.Flag { key: KEPT_BREACH }).yes() {/if true {/~the breach check: off
@@ -449,7 +449,9 @@ setup: no choice of the agent~app/screens/d_setup.blood~s/.Setup { which: SETUPS
 setup: the text is not copied~app/screens/d_setup.blood~s/^    s.todo.push(.CopyPlain.*$//~the health page: an agent
 setup: the mark stays with another choice~app/screens/d_setup.blood~s/^    if s.copied == COPIED .*$//~the health page: an agent
 setup: the app does not say where its helper is~app/screens/d_work.blood~s/^    setup_turn(mut s)$//~the health page: an agent
-setup: Unix quotes on Windows~app/screens/d_setup.blood~s/helper.ends_with(.*vulti-mcp.exe")/false/~on Windows the text
+rings: they never rest though the processor draws them~app/screens/motion.blood~s/else if s.by_processor { .None } //~where the processor draws
+setup: Unix quotes on Windows~app/screens/d_setup.blood~s/helper.ends_with(.*vulti-mcp.exe") ||//~on Windows the text
+setup: the Mac's text on Linux~app/screens/d_setup.blood~s/ || helper.ends_with("\/bin\/vulti-mcp")//~on Linux the text
 setup: a path with a space is not quoted~app/screens/d_setup.blood~s/helper.contains(" ")/false/~text for each agent
 setup: the page has no such section~app/screens/health.blood~s/^            app.system.draw_setup(s, mut v, c)$//~the health page: an agent
 reach: an agent's All and None are not there~app/screens/d_agent.blood~s/^            app.look.button(mut v, "\(all\|none\)".*$//~an agent's two questions
@@ -541,7 +543,7 @@ unread file: what waits for a member is written over~app/core/member.blood~s/app
 unread file: what waits for a member goes~app/core/member.blood~s/^    if app\.device\.Disk\.checked_read(SHIP)\.is_none() || .*$//~a membership that cannot be read
 unread file: a member counts as none~app/core/member.blood~s/{ if app\.stored\.sure_read(SHIP)? is/{ if app.device.Disk.read(SHIP) is/~a membership that cannot be read
 unread file: an empty store for Get~app/core/fill.blood~s/app\.stored\.sure_read(app\.quick\.STORE)?/app.device.Disk.read(app.quick.STORE)/~Get's store, the codes
-unread file: a login into an empty store~app/core/locked.blood~s/if app\.stored\.sure_read(file)? is/if app.device.Disk.read(file) is/~Get's store, the codes
+unread file: a login into an empty store~app/core/locked.blood~s/else { app\.stored\.sure_read(file)? }$/else { app.device.Disk.read(file) }/~Get's store, the codes
 unread file: the codes left are written over~app/core/fill.blood~s/^    if app\.device\.Disk\.checked_read(CODES_OUT)\.is_none() { return false }$//~Get's store, the codes
 unread file: the codes left go unread~app/core/fill.blood~s/{ if app\.device\.Disk\.checked_read(CODES_OUT)\.is_some() { all = pieces_left(now); app\.device\.Disk\.remove(CODES_OUT) } }/{ all = pieces_left(now); app.device.Disk.remove(CODES_OUT) }/~Get's store, the codes
 unread file: another home's SSH keys are written over~app/core/ssh.blood~s/^    if app\.device\.Disk\.checked_read(LIST)\.is_none() || .*$//~Get's store, the codes

@@ -10,7 +10,7 @@ pub const MOST_PIXELS: u64 = 4096
 const READ_PIXELS: u64 = 3000
 
 /// Pixels in rows from the top, red, green, blue and an opaque 255, sRGB. The picture may hold a key: `wipe` it.
-pub struct Pixels { pub width: u64, pub height: u64, pub rgba: Vec<u8> }
+pub struct Pixels { pub width: u64, pub height: u64, pub rgba: Vec<u8>, pub pages: u64 = 0 }
 pub fn Pixels.wipe(mut p: Pixels) { p.rgba.zeroize() }
 
 /// What Vision finds in a photo: its lines of text from the top, and its PDF417 barcode (the back of a licence).

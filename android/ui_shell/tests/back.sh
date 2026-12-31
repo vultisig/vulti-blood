@@ -42,7 +42,7 @@ const GET: u64 = 1
 const PLAIN: u64 = 2
 @derive(Copy, Eq) enum Screen { Locked, Unlocked, Setup }
 @derive(Copy, Eq) enum Sheet { None, Form }
-@derive(Eq) enum ItemMsg { Folder { path: str }, Gallery { at: u64 }, Step { forth: bool, origin: Option<(u64, u64)> }, FileHop { revision: u64 }, NoSearch, PreviewTurn { forward: bool, arrow: bool = false }, PreviewRetry { key: u64 }, PasteCode, TakePhoto, Shutter, StartItemCamera { owner: u64 }, ItemShutter { owner: u64 } }
+@derive(Eq) enum ItemMsg { Folder { path: str }, Gallery { at: u64 }, Step { forth: bool, origin: Option<(u64, u64)> }, FileHop { revision: u64 }, NoSearch, PreviewTurn { forward: bool, arrow: bool = false }, PreviewRetry { key: u64 }, PasteCode, TakePhoto, Shutter, ScanStill { turn: u64 } }
 @derive(Copy, Eq) enum Presence { Visible, Hidden, Deferred }
 @derive(Eq) enum Msg { Escape, Cancel, PhonePaste, RowMenuFocus { n: u64 }, Items { msg: ItemMsg } }
 struct Field { value: str = "" }
@@ -137,7 +137,7 @@ test "Scan Paste is consumed locally and a hidden screen cannot ask for a photo"
     assert m.actions.is_empty() && f.scan_paste
     for presence in [Presence.Hidden, .Deferred] {
         f.presence = presence
-        for msg in [ItemMsg.PreviewTurn { forward: true }, .PreviewRetry { key: 3 }, .TakePhoto, .Shutter, .StartItemCamera { owner: 1 }, .ItemShutter { owner: 1 }] {
+        for msg in [ItemMsg.PreviewTurn { forward: true }, .PreviewRetry { key: 3 }, .TakePhoto, .Shutter, .ScanStill { turn: 1 }] {
             let c = heard(mut f, .Items { msg: msg.clone() }, ui.Cmds<Msg> {})
             assert c.actions.is_empty()
         }

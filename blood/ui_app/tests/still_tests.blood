@@ -1,0 +1,182 @@
+/// A photo that a person takes with a camera seen in a sheet of ours: Android's, for a file, a card and an ID; Linux's and Windows' are in desktop_tests.
+/// There is nothing behind these cameras: the table says what comes.
+namespace app.still_tests
+
+const T0: u64 = 1766700000
+const LICENCE: str = "@\n\u{1E}\rANSI 636014090102DL00410278ZC03190008DLDAQD1234562\nDCSLAMP\nDACADA\nDBB08311977\nDBA08312030\n"
+
+fn says(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move a: ui_shell.jobs.Answer) { std.sync.Shared.with_mutex<app.host.Table, ()>(t, |mut t: app.host.Table| t.say.push(move a)) }
+fn asked(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, what: str) -> u64 { std.sync.Shared.with_mutex<app.host.Table, u64>(t, |mut t: app.host.Table| -> u64 { let n: u64 = 0; for x in t.asked { if x == what { n += 1 } }; n }) }
+fn jpeg(n: u8) -> ui_shell.jobs.Answer { .Bytes { bytes: [0xFF, 0xD8, n, 0xFF, 0xD9] } }
+fn turns(mut w: app.walk.Walk, n: u64) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { for _ in 0..n { app.work(mut w.s) }; w.draw() }
+fn typed(s: app.App) -> str { let all = ""; for f in s.typed { all.push(f.text()); all.push("|") }; all }
+
+/// The sheet is up, and its camera came.
+fn sheet_up(mut w: app.walk.Walk, t: std.sync.Shared<std.sync.Mutex<app.host.Table>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    says(t, .Camera { camera: ui_shell.camera.no_camera() })
+    w.s.items.files = true
+    w.send(.Items { msg: .TakePhoto })
+    turns(mut w, 3)
+    assert w.s.sheet == (app.Sheet.Items { sheet: .TakePhoto }) && w.s.shutter_ready(w.s.items.eye.turn)
+}
+
+fn form_up(mut w: app.walk.Walk, t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, what: app.Scan) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    w.send(.AddItem { kind: if what == .Card { item.CARD } else { item.IDENTITY } })
+    says(t, .Camera { camera: ui_shell.camera.no_camera() })
+    app.scan_still(mut w.s, what, w.s.items.scan_turn)
+    turns(mut w, 3)
+    assert w.s.shutter_ready(w.s.items.eye.turn)
+}
+
+test "Android's Take Photo asks for a camera that reads no code, takes one picture at the button, and makes a file of it" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        says(table, .Yes)
+        let w = app.items_tests.opened()?
+        w.s.words.os = .Android
+        turns(mut w, 1)
+        w.s.items.files = true
+        w.send(.Items { msg: .TakePhoto })
+        // Nothing is taken before the camera is there.
+        w.send(.Items { msg: .Shutter })
+        turns(mut w, 2)
+        assert asked(table, "photos") == 1 && asked(table, "camera") == 0 && !w.s.items.eye.taking
+        w.send(.Cancel)
+        turns(mut w, 2)
+        let before = asked(table, "photos")
+        sheet_up(mut w, table)
+        assert app.layout.everywhere(mut w) == ""
+        w.draw()
+        assert w.press("Take Photo") == ""
+        // A second press while it is being taken asks for no other.
+        w.send(.Items { msg: .Shutter })
+        turns(mut w, 2)
+        assert asked(table, "photos") == before + 2 && w.s.items.eye.taking
+        let turn = w.s.items.eye.turn
+        app.shot_came(mut w.s, turn + 1, jpeg(8))?
+        assert w.s.items.eye.taking && w.s.items.raw.is_empty()
+        app.shot_came(mut w.s, turn, jpeg(9))?
+        assert w.s.items.eye.to == .Nothing && w.s.sheet == .None
+        says(table, jpeg(9))
+        app.shot_came(mut w.s, turn, jpeg(7))?
+        turns(mut w, 5)
+        assert w.s.sheet == (app.Sheet.Items { sheet: .File { id: "" } }) && w.s.items.draft == [0xFF, 0xD8, 9, 0xFF, 0xD9]
+        w.s.close()
+    }
+}
+
+test "no photo is taken, or kept, once its sheet is covered, busy, closed, hidden or locked" {
+    for n in 0..8u64 { for late in [false, true] {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            says(table, .Yes)
+            let w = app.items_tests.opened()?
+            w.s.words.os = .Android
+            turns(mut w, 1)
+            sheet_up(mut w, table)
+            let turn = w.s.items.eye.turn
+            if late { app.shutter(mut w.s, turn)?; assert w.s.items.eye.taking }
+            match n {
+                0 => w.s.window = false,
+                1 => w.s.error = "covered",
+                2 => w.s.items.busy = true,
+                3 => w.s.items.picking = true,
+                4 => w.s.sheet = .Items { sheet: .NewFolder { inside: "" } },
+                5 => w.send(.Cancel),
+                6 => app.still_hidden(mut w.s),
+                _ => { w.send(.Lock); app.work(mut w.s) }
+            }
+            let asks = w.s.last_ask
+            if late { app.shot_came(mut w.s, turn, jpeg(9))? } else { app.shutter(mut w.s, turn)? }
+            assert w.s.last_ask == asks && w.s.items.raw.is_empty() && w.s.items.draft.is_empty() && !w.s.items.eye.taking
+            if n == 1 { assert w.s.error == "covered" }
+            w.s.close()
+        }
+    } }
+}
+
+test "a photo that did not come, came empty or is too large is said; one that the system took back is not" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        for n in 0..4u64 {
+            says(table, .Yes)
+            let w = app.items_tests.opened()?
+            w.s.words.os = .Android
+            turns(mut w, 1)
+            sheet_up(mut w, table)
+            let turn = w.s.items.eye.turn
+            app.shutter(mut w.s, turn)?
+            app.shot_came(mut w.s, turn, match n { 0 => .Failed, 1 => .Bytes { bytes: [] }, 2 => .Bytes { bytes: std.Vec.zeroed_u8(app.PICTURE_MOST + 1) }, _ => .Cancelled })?
+            assert w.s.error == (if n == 3 { "" } else { "The photo could not be taken" }) && w.s.sheet == .None && w.s.items.raw.is_empty()
+            w.s.close()
+        }
+    }
+}
+
+test "a card's photo on Android is kept with it, and nothing is read in it" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        says(table, .Yes)
+        let w = app.items_tests.opened()?
+        w.s.words.os = .Android
+        turns(mut w, 1)
+        form_up(mut w, table, .Card)
+        let form = w.s.sheet.clone()
+        let had = w.s.photo_count()
+        let turn = w.s.items.eye.turn
+        assert w.press("Take Photo") == ""
+        turns(mut w, 1)
+        assert w.s.items.eye.taking
+        let reads = asked(table, "read")
+        app.shot_came(mut w.s, turn, jpeg(9))?
+        turns(mut w, 2)
+        assert w.s.sheet == form && w.s.items.eye.to == .Nothing && !w.s.items.scanning
+        assert w.s.photo_count() == had + 1 && asked(table, "read") == reads
+        // Hidden, or the form changed: neither opens nor keeps.
+        app.scan_still(mut w.s, .Card, w.s.items.scan_turn)
+        app.still_hidden(mut w.s)
+        assert w.s.items.eye.to == .Nothing && w.s.sheet == form
+        w.s.close()
+    }
+}
+
+test "an ID's photo on Android: the barcode is read in its pixels beside the window, for the form that asked alone" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        says(table, .Yes)
+        let w = app.items_tests.opened()?
+        w.s.words.os = .Android
+        turns(mut w, 1)
+        form_up(mut w, table, .Id)
+        says(table, jpeg(9))
+        says(table, .Yes) // CameraStop.
+        says(table, .Pixels { pixels: ui_shell.picture.Pixels { width: 1, height: 1, rgba: [255, 255, 255, 255] } })
+        app.shutter(mut w.s, w.s.items.eye.turn)?
+        turns(mut w, 2)
+        assert w.s.items.scanning && w.s.items.eye.to == .Nothing
+        w.settle()
+        assert !w.s.items.scanning && w.s.items.scan_note == "Couldn't read the ID. Type it in instead."
+        let turn = w.s.items.scan_turn
+        w.s.items.scanning = true
+        app.items.land(mut w.s, .LicenceRead { turn: turn + 1, read: ui_shell.picture.Read { lines: [], barcode: .Some(LICENCE.clone()) } })?
+        assert w.s.items.scanning && !typed(w.s).contains("D1234562")
+        app.items.land(mut w.s, .LicenceRead { turn, read: ui_shell.picture.Read { lines: [], barcode: .Some(LICENCE.clone()) } })?
+        assert !w.s.items.scanning && typed(w.s).contains("D1234562")
+        w.s.close()
+    }
+}

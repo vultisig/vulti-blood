@@ -23,6 +23,14 @@ fn Model.life(mut m: Model, f: Fact) -> u64 {
     m.lives.len() - 1
 }
 fn place(l: Life, sum: str) -> Option<u64> { let out: Option<u64> = .None; for i in 0..l.sums.len() { if l.sums[i] == sum { out = .Some(i) } }; out }
+/// "site|user" of both: one user of one site, whichever of its hosts each names.
+fn same_login(a: str, b: str) -> bool {
+    if a == b { return true }
+    let i = a.find("|") ?? { return false }
+    let j = b.find("|") ?? { return false }
+    let (x, y) = (a[..i].clone(), b[..j].clone())
+    a[i..] == b[j..] && !x.is_empty() && !y.is_empty() && (x.ends_with(".$y") || y.ends_with(".$x"))
+}
 fn has(all: [Fact], id: str) -> Option<u64> { for i in 0..all.len() { if all[i].id == id { return .Some(i) } }; .None }
 fn Model.count(mut m: Model, what: str) { m.changes.insert(what.clone(), (m.changes.lookup(what) ?? 0) + 1) }
 
@@ -85,7 +93,7 @@ pub fn Model.looked(mut m: Model, before: [Fact], now: [Fact], step: [str], note
         // The one that stays may have another name by now: it is known by its password then.
         // Two of one site and user name become one, and what the other does not have waits for the person, at the latest when it is read again: that is owed.
         let other = false
-        for n in now { if !f.login.is_empty() && n.id != f.id && (n.login == f.login || (!f.password.is_empty() && n.password == f.password)) { other = true } }
+        for n in now { if !f.login.is_empty() && n.id != f.id && (same_login(n.login, f.login) || (!f.password.is_empty() && n.password == f.password)) { other = true } }
         if other && !(m.asked && !step.is_empty()) && (opened || !may_delete(step)) { m.lives[i].gone = true; m.owed.push(Owed { password: f.password.clone(), on: on }); m.count("folded\t$label"); continue }
         // Its deletion was on its way when the program was killed.
         if opened && half { m.lives[i].gone = true; continue }

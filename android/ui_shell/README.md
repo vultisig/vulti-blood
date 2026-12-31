@@ -15,7 +15,6 @@ timestamps must stay unchanged.
 | `phone.blood`, `phone.c` | the phone's side of the app's services `Keys` and `Host`, and the way to Java |
 | `sheet.blood`, `passkeys.blood`, `sheet_host.blood` | what Vulti shows over another app: AutoFill's search and questions, a page that was shared; and passkeys for browsers. Its rules are `app.fill`'s and the released app's; mostly nothing is drawn |
 | `java/` | `Main`, the app's Activity; `Fill` and `Form`, AutoFill's service and what a form is; `Passkeys`, Credential Manager's service; `FillActivity`, `PasskeyActivity` and `ShareActivity`, over other apps; `Phone`, what Blood asks for; `DeviceKeys`, Android's keystore; `Reminder`. All else that is Java is the toolkit's |
-| `preview.blood`, `preview.patch` | Android Open sheet for local files, installed during workspace assembly |
 | `workspace.sh`, `package.blood` | `blood/ui_app`'s workspace, made one Android library |
 | `apk.sh` | the library as a test app, without Gradle |
 | `res/`, `symbols.py` | the screens' symbols as Android drawables, and what made them |
@@ -167,10 +166,10 @@ one photo to the unsaved form. A card still needs manual entry. An
 ID photo can supply a licence barcode through the same reader as
 the picker. The form, opening, slot and request must still match
 when the camera, JPEG, decoded pixels and worker result arrive.
-A hidden Activity loses its pending capture and read.
+A hidden Activity loses its pending capture. These screens are the
+shared ones, and `blood/ui_app/tests/still_tests.blood` checks them.
 
-Run `sh android/ui_shell/tests/item-camera.sh "$W" [scratch-parent]`
-on a fresh assembly. On a device, test with a synthetic ID only.
+On a device, test with a synthetic ID only.
 Cancel at permission and at preview, rotate, switch away during a
 capture, then reopen the same form. Confirm that a late result never
 fills the new form, a fourth photo hides Take Photo, and removing the
@@ -180,9 +179,7 @@ Scan ID uses the Android decoder to orient the selected photo and limit
 its longer edge to 3200 pixels. A vault worker searches it for a PDF417
 licence barcode with the Blood ZXing reader. The shared form checks the
 scan turn again before accepting the result. This path does not read
-printed text or cards. Run `sh android/ui_shell/tests/licence.sh "$W" [scratch-parent]`
-for synthetic upright, sideways, blank and stale results. Check the
-actual picker and a synthetic licence on Android separately.
+printed text or cards. Check the actual picker and a synthetic licence on Android separately.
 
 On a shared file found from locked Get, Android offers Save… through the
 system document picker. The in-app viewer requires an open library and
@@ -332,7 +329,7 @@ Run `android/ui_shell/tests/worker.sh [scratch-parent]` with the configured Bloo
 
 Run `sh android/ui_shell/tests/pins.sh [scratch-parent]` with both Android pins in the local toolkit clone to verify automatic selection and overrides.
 
-Use patched Blood 0.0.25, a local toolkit clone in `BLOOD_SRC` and its matching `BLOOD_STD_STORE`. The check needs no Android SDK. It verifies every shared test source byte for byte except the single required Android FilePreview arm in the crawler, checks that exact addition and verifies that camera handles occur once, then runs `blood check app`. A test file keeps the desktop window type, menu builder and bundle language loader. The library uses the Android entry.
+Use patched Blood 0.0.25, a local toolkit clone in `BLOOD_SRC` and its matching `BLOOD_STD_STORE`. The check needs no Android SDK. It verifies every shared test source byte for byte, then runs `blood check app`. A test file keeps the desktop window type, menu builder and bundle language loader. The library uses the Android entry.
 
 ```sh
 export UI_REV=70cbb1b132a2d20f90e7b4eb04027284dc8d385d
@@ -417,12 +414,8 @@ during a press, check long translations and try Back while exporting.
 In Files, choose **Take Photo** to open the Camera2 preview. Only pressing
 the shutter requests a JPEG. The photo session has no scanner target.
 The image stays in memory and goes through the same size and metadata
-cleanup as a library import before the file form opens. Cancel leaves
-the open or capture job and drops late images.
-
-Run `sh android/ui_shell/tests/photo.sh ASSEMBLED_ANDROID [scratch-parent]`
-for the Blood open, shutter and reply paths with synthetic bytes and
-recording jobs. On a phone, use a printed test pattern and check camera
+cleanup as a library import before the file form opens. Cancel ends the
+camera and drops late images. On a phone, use a printed test pattern and check camera
 permission denial, rotation, the first frame, a double tap on the shutter,
 Back during capture, backgrounding, and returning to the scanner. Check
 the file form's orientation and that no photo appears in shared storage.
@@ -431,8 +424,8 @@ Run `sh android/ui_shell/tests/camera-life.sh [scratch-parent]` to verify
 that cancelled requests and permission results for a closed or replaced
 screen do not open the scanner. The JVM check also covers a single
 JPEG, timeouts and stale frames from the previous session. The Android host tags frames with the
-64-bit open ticket. Blood retains that ticket separately from the inert
-Apple handles and discards a decode that finishes after a replacement or
+64-bit open ticket. Blood keeps that ticket in the shared
+camera's number and discards a decode that finishes after a replacement or
 cancellation. Only a matching close can stop the current scanner.
 Run `sh android/ui_shell/tests/replies.sh [scratch-parent]` for delayed
 open, decode, close and cancellation checks. Rebuild the native and Java

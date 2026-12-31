@@ -169,8 +169,7 @@ fn link_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink, room: f32, balance:
     let right = if std.num.max(v.measure_text(to, font) + 14.0, v.measure_text(at, font)) <= room - balance - 8.0 { balance } else { 0.0 }
     let wide = std.num.max(24.0, room - right - 8.0)
     v.stack("link", ui.Box { w: .Fill, h: .Fill }) { mut v =>
-        let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
-        v.button_box("do", if at.is_empty() { to.clone() } else { "$to, $at" }, .Fill, .Fill, st, .Sharing { msg: .LinkCode })
+        app.look.press(mut v, "do", if at.is_empty() { to.clone() } else { "$to, $at" }, app.look.tint(c.primary, 0.0), .Sharing { msg: .LinkCode })
         v.describe_help(s.t("Shows the code your other device scans to open"))
         v.col("face", ui.Box { h: .Fill, gap: 1.0, align: .Center, justify: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right, bottom: 0.0 } }) { mut v =>
             v.row("to", ui.Box { w: .Hug, gap: 6.0, align: .Center }) { mut v =>

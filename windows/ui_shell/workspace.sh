@@ -59,17 +59,8 @@ if grep -nE 'std\.os\.(save_atomic|rmdir|fchmod)\(' "$to"/app/core/*.blood | gre
 cp "$here"/shell/*.blood "$to/shell/ui_shell/"
 # Not here: the shared test of the bell, which asks a pipe by poll (ours is an event of the kernel's).
 rm "$to/shell/ui_shell/bell_tests.blood"
-# Only Windows supplies indexed PDF rendering for the desktop inline preview.
-patch -s -F0 -d "$to" -p1 < "$here/patches/pdf.patch"
-# A camera is a number here (camera_win.blood); the Mac's is made of handles whose parts no other file may make.
-cat >> "$to/shell/ui_shell/wait.blood" <<'E'
-pub fn numbered(n: u64) -> (Semaphore, Queue) { (Semaphore { raw: n }, Queue { raw: n }) }
-E
-cat >> "$to/shell/ui_shell/camera.blood" <<'E'
-/// `n` is not 0.
-pub fn Running.numbered(n: u64) -> Option<Running> { let r = ui_shell.cf.at_address(n)?; let (s, q) = ui_shell.wait.numbered(n); .Some(Running { session: r, output: r, delegate: r, box: n, frames: q, came: s, noted: s }) }
-pub fn Running.number(r: Running) -> u64 { r.box }
-E
+# The toolkit says whether the processor draws.
+patch -s -F0 -d "$to" -p1 < "$here/patches/renderer.patch"
 # The names of Windows that these files call.
 for p in "$to/app/package.blood" "$to/shell/ui_shell/package.blood"; do sed -i '0,/symbols: \[/s//symbols: ["vw_*", "vd_*", "vs_*", "vp_*", "vk_*", "GetLastError", "ShowWindow", "SetForegroundWindow", "IsIconic", "CreateEventW", "SetEvent", "ResetEvent", "WaitForSingleObject", /' "$p"; done
 # A bell is an event of the kernel's here, which Blood's code reaches by a service of its own; on the other systems it is a file of std.os.Libc's. So whoever
