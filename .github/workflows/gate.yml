@@ -17,10 +17,10 @@ on:
   workflow_dispatch:
     inputs:
       which:
-        description: "By hand: all of it, or one job (fast, slow, others, arm64)"
+        description: "By hand: all of it, or one job (fast, slow, others, arm64), or of the slow job the part asks alone"
         default: all
         type: choice
-        options: [all, fast, slow, others, arm64]
+        options: [all, fast, slow, others, arm64, asks]
 permissions:
   contents: read
 concurrency:
@@ -79,12 +79,12 @@ jobs:
   # one after another). By night and by hand. Each job's summary is its verdict line, which names the commit; checks/ci/green.sh <run> reads
   # them all and says whether every part was green on one and the same commit. A part that was skipped or cancelled is not green.
   slow:
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.which == 'all' || inputs.which == 'slow'))
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.which == 'all' || inputs.which == 'slow' || inputs.which == 'asks'))
     name: slow (${{ matrix.part }})
     strategy:
       fail-fast: false
       matrix:
-        part: [tests, devices, gate, walk, asks, iphone, core, vectors]
+        part: ${{ fromJSON(inputs.which == 'asks' && '["asks"]' || '["tests", "devices", "gate", "walk", "asks", "iphone", "core", "vectors"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
