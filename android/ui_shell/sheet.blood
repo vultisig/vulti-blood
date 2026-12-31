@@ -453,7 +453,7 @@ fn body(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, now: u64, room: f32) {
         .Wait => if s.flow.waiting is .Some(w) {
             plain(s, mut v, "who", if w.username.is_empty() { w.site.clone() } else { "${w.site} · ${w.username}" }, c.soft)
             if w.declined { plain(s, mut v, "no", s.t("Declined on your other device."), c.text) }
-            else if w.late || w.id.is_empty() { plain(s, mut v, "late", s.t("No code came. Open Vulti on your other device, press Show code there and type it in."), c.text) }
+            else if w.late || w.id.is_empty() { plain(s, mut v, "late", s.t("No code came. Open Vulti on your other device, then try again."), c.text) }
             else {
                 plain(s, mut v, "1", s.t("On your other device, press Share."), c.text)
                 plain(s, mut v, "2", s.t("The code is filled in here."), c.text)

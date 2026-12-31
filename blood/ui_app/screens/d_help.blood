@@ -51,7 +51,7 @@ fn Topic.panels(t: Topic, w: app.words.Words) -> Vec<(str, app.sketch.Picture)> 
         ]
         // No other app's menus are named: they are not ours to promise.
         .Importing => {
-            let file: Vec<(str, app.sketch.Picture)> = [(w.t("Export a CSV from your other app."), app.sketch.Picture.ChooseCsv), (w.t("Choose the file here, then delete it."), .CsvImport)]
+            let file: Vec<(str, app.sketch.Picture)> = [(w.t("From another app: export a CSV."), app.sketch.Picture.ChooseCsv), (w.t("Choose the file here, then delete it."), .CsvImport)]
             if w.os.apple() { [(w.with("In Passwords, choose Export to app, then {0}.", [app.own_name.NAME.clone()]), .ExportToApp), file[0].clone(), file[1].clone()] } else { file }
         }
         .NewDevice => [

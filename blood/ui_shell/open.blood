@@ -19,6 +19,7 @@ pub const BROWSERS: [Browser; 7] = [
 ]
 
 const CAMERA_SETTINGS: str = "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera"
+const NETWORK_SETTINGS: str = "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork"
 /// AutoFill & Passwords. System Settings opens on another page if a macOS has no page of that name.
 const PASSWORDS: str = "x-apple.systempreferences:com.apple.Passwords-Settings.extension"
 const SAFARI: str = "com.apple.Safari"
@@ -61,6 +62,7 @@ fn starts(b: [u8], with_: str) -> bool {
 }
 
 pub fn camera_settings() -> bool needs { Elsewhere } { Elsewhere.open(CAMERA_SETTINGS, .None) }
+pub fn network_settings() -> bool needs { Elsewhere } { Elsewhere.open(NETWORK_SETTINGS, .None) }
 /// Safari's settings at the extension; else Safari itself, and false: the person is told where to look.
 pub fn safari_settings(extension: str) -> bool needs { Elsewhere } {
     if Elsewhere.safari_settings(extension) { return true }

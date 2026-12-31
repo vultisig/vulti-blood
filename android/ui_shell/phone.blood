@@ -521,7 +521,7 @@ fn started(move job: ui_shell.jobs.Job, root: str) -> u64 needs { Java, std.sys.
             .Person => begin(23, [1, if ask { 1 } else { 0 }], std.bytes.of_str(reason))
             .Fill => begin(23, [2, if ask { 1 } else { 0 }], [])
             // Android has no row for these: `PERMITS`.
-            .Network | .Passkeys | .Extension => 0
+            .Network | .Passkeys | .Extension | .Browsers => 0
         }
         .Camera => begin(17, [], [])
         .CameraStop { camera } => begin(18, big(camera.android_ticket()), [])

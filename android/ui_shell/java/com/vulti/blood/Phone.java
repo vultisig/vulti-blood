@@ -252,8 +252,8 @@ final class Phone {
         if (m == null || !m.hasEnabledAutofillServices()) return false;
         if (Build.VERSION.SDK_INT < 34) return true;
         android.credentials.CredentialManager c = app.getSystemService(android.credentials.CredentialManager.class);
-        // Android 14 throws here while an entry of its own list is empty. The page of `fillPage` turned both on together, so AutoFill's word is taken for both then.
-        try { return c == null || c.isEnabledCredentialProviderService(new android.content.ComponentName(app, Passkeys.class)); } catch (RuntimeException e) { return true; }
+        // Android 14 can throw here, over an entry of its own list that is empty. Then nothing is claimed: it is asked again at the next look.
+        try { return c != null && c.isEnabledCredentialProviderService(new android.content.ComponentName(app, Passkeys.class)); } catch (RuntimeException e) { return false; }
     }
     /** From Android 14 on the page where one choice is for passwords and passkeys: Android's question for AutoFill alone leaves passkeys off. */
     private static Intent fillPage() {

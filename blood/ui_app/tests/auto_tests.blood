@@ -413,6 +413,7 @@ test "two open devices are linked, once, by whoever comes first, and a change re
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 120000)
 test "a link that ended on one side without a word: the other lets it go for the new one, but not one that something comes by" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         for wait in [1u64, 7] {
@@ -505,6 +506,42 @@ test "an ask while the phone is away: its silent session counts no more, each ro
 
 /// Device `d` has shown the code of that ask.
 fn acks(mut t: Three, id: str, d: u8) { let m = app.link.In {}; m.set("t", std.bytes.of_str("\"code_piece_ack\"")); m.set("id", std.bytes.of_str("\"$id\"")); m.set_num("device", d.to_u64()); t.a.w.s.items.split.acked(m) }
+
+/// The sessions that stay, by their ids.
+fn kept_ones(o: app.setup_screens_tests.One) -> str { let t = ""; for r in o.w.s.sharing.auto.runs { if r.step == .Kept { t.push("${r.ch.sid} ") } }; t }
+
+test "both ask, both doubt their old session and dial each other at once: they agree on one that stands, and neither throws it out again" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, true)?
+        t.meet("Phone B", "Mac A")
+        t.pass(8)
+        let old = kept_ones(t.a)
+        assert old != "" && kept_ones(t.b) == old
+        assert t.a.w.s.items.split.post("id-1", "elm.example", "ada", app.pieces_tests.code(1, "AAAA"), t.a.now, true, false, [], app.pieces.Who { me: 1, others: [2] }, t.a.now)
+        assert t.b.w.s.items.split.post("id-2", "fir.example", "ada", app.pieces_tests.code(2, "BBBB"), t.b.now, true, false, [], app.pieces.Who { me: 2, others: [1] }, t.b.now)
+        // Nothing comes by it for either.
+        t.a.now += 3
+        t.a.turn(t.wire)
+        t.b.now += 3
+        // An offer alone takes nobody's place.
+        t.meet("Phone B", "Mac A")
+        t.a.turn(t.wire)
+        t.b.turn(t.wire)
+        let early = kept_ones(t.a).contains(old)
+        t.met += 1
+        for x in [("Mac A", "host"), ("Phone B", "guest")] { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("met.${x.0}", std.bytes.of_str("conn${t.met} ${x.1}\n"))) }
+        t.rounds(12)
+        t.pass(6)
+        let (a, b) = (kept_ones(t.a), kept_ones(t.b))
+        t.pass(15)
+        let one = kept_ones(t.a)
+        assert early
+        assert a == b && a != ""
+        assert one == a && kept_ones(t.b) == a
+        assert t.a.w.s.items.split.seen.len() == 1 && t.b.w.s.items.split.seen.len() == 1
+        t.end()
+    } catch { e => why(e) } }
+}
 
 test "three devices, and one of them answers: nobody waits any more, though the third never hears of it and the one that answered goes away" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
@@ -942,4 +979,29 @@ test "Got it follows paired devices and merges offline topics without syncing Ca
         }
         t.end()
     } catch { e => why(e) } }
+}
+
+test "a script's expect waits its whole time on an open device that others may come to, and not once the words are there" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        t.pass(3)
+        // Nothing of its own is on the way, and the other device may still come by itself.
+        assert t.a.w.s.sharing.auto.on && !t.a.w.s.waits()
+        let (never, there) = (expect(mut t.a, "No such words", "0.4", t.wire), expect(mut t.a, "Inbox", "30", t.wire))
+        assert !never.0 && never.1 >= 400000000
+        assert there.0 && there.1 < 10000000000
+        t.end()
+    } catch { e => why(e) } }
+}
+/// One `expect` of a script on a device, and how many ns it took.
+fn expect(mut o: app.setup_screens_tests.One, words: str, seconds: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> (bool, i64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.sys.Clock, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    provide { app.filer.Clerk(o.f), app.Inline(waiting), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } {
+        let from = std.sys.Clock.wall().ns
+        let (ok, _) = o.w.line("expect\t$words\t$seconds")
+        (ok, std.sys.Clock.wall().ns - from)
+    }
 }

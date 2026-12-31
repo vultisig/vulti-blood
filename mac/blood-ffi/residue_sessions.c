@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "residue_read.h"
 
 enum { ROOM = 1 << 17, MOST = 1200, DRAWS = 64, KINDS = 64 };
 #define MASK 0x5C
@@ -32,8 +33,8 @@ static int look(const char *when) {
         unsigned long a, b; char perm[8];
         if (sscanf(line, "%lx-%lx %7s", &a, &b, perm) != 3 || perm[0] != 'r' || perm[1] != 'w' || strstr(line, "[v")) continue;
         int is_stack = (unsigned long)&here >= a && (unsigned long)&here < b;
-        for (const uint8_t *p = (void *)a; p + 16 <= (const uint8_t *)b; p++) for (int k = first[*p ^ MASK]; k >= 0; k = next_of[k]) {
-            int i = 1; while (i < 16 && (p[i] ^ MASK) == want[k][i]) i++;
+        for (mem(a, b); mem_next();) for (size_t j = 0; j < m.n; j++) for (int k = first[m.q[j] ^ MASK]; k >= 0; k = next_of[k]) {
+            const uint8_t *p = m.p + j, *q = m.q + j; (void)p; int i = 1; while (i < 16 && (q[i] ^ MASK) == want[k][i]) i++;
             if (i == 16) (is_stack ? stack : heap)[kind_of[k]]++;
         }
     }
