@@ -36,5 +36,5 @@ export VULTI=${VULTI:-$W/vulti}; [ -d "$VULTI" ] || git clone -q https://github.
 # The words, and the extensions' reasons for Face ID, are read out of the commit, so that a checkout which something else has changed does no harm.
 rm -rf "$W/words"; mkdir "$W/words"; git -C "$VULTI" archive v26.9 i18n/words apple | tar -xf - -C "$W/words"; export VULTI="$W/words" VULTI_WORDS="$W/words/i18n/words"
 # The names of the app that is installed (org.vulti.blood): this is a test build all the same.
-export VB_KIND=test VB_OVER_INSTALLED=yes; unset VB_TRIAL VB_RELEASE REPLACES_RELEASED VB_APP_PATCHES
+export VB_KIND=test VB_OVER_INSTALLED=yes; unset VB_TRIAL VB_RELEASE REPLACES_RELEASED VB_APP_PATCHES CAPTURE
 . "$root/release/version"; out=$W/$(git -C "$root" rev-parse --short=9 HEAD)-$(date +%H%M%S); mkdir "$out"

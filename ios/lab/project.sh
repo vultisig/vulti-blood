@@ -26,6 +26,7 @@ if [ "$VB_WATCH" = YES ]; then
     done
 fi
 unset SIGN PROFILES
+VB_CAPTURE=blocked; [ -z "$(vb_name PICTURED)" ] || VB_CAPTURE=allowed; export VB_CAPTURE      # release/names.py, CAPTURE
 case "$([ -n "${VB_PROJECT_ONLY:-}" ] && echo "blood $VB_PIN_BLOOD none" || blood --version)" in
     "blood $VB_PIN_BLOOD "*) ;;
     *) echo "Use the Blood $VB_PIN_BLOOD of release/pins for the device project." >&2; exit 1 ;;
