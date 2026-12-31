@@ -742,13 +742,15 @@ test "while two devices shake hands one is unlocked and locked again, or another
                 let said = false
                 if other {
                     // The same devices are in its list.
-                    let o = provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { app.keep_tests.open("blood test nine") catch { e => { kept.end(); t.end(); fail e } } }
+                    let disk = app.setup_screens_tests.files()
+                    let o = provide { app.device.Memory(disk), app.device.Guarded(t.c.k) } { app.keep_tests.open("blood test nine") catch { e => { std.sync.Shared.release_mutex<app.device.Files>(move disk); kept.end(); t.end(); fail e } } }
                     o.stored.roster = kept.stored.roster.clone()
                     o.stored.device = 2
                     t.b.w.s.open = move o
                     t.rounds(8)
                     let gone = std.mem.replace(mut t.b.w.s.open, app.session.Open.none())
                     gone.end()
+                    std.sync.Shared.release_mutex<app.device.Files>(move disk)
                 } else {
                     // Unlocked for one turn, and what it is has not been said yet.
                     t.b.w.s.open = move kept
