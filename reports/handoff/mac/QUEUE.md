@@ -1345,6 +1345,12 @@ as its head says; copy `Quill-7? heron gate`, New login, Cmd-V in Password; `lef
 the clipboard, wait 3 s, `left` again: 0 wanted. Say the count on main's toolkit, and again once I say the mend
 is on main.
 
+**139. main is green: 2c0d0c6f5 (2026-12-30 22:47 UTC); and names-try is on main.** A batch landed: iroh for
+the Mac app (with the relay-certificate mend), the trial's names from `release/names.py` (entry 136 holds from
+now: `VB_TRIAL=try`, then `names.py --check WORKSPACE`), the extension's countdown, Wear and Android release
+scripts, the wasm page. Linux: fast 844/844, slow 17/17, walk 520/0. Mac compiled to IR only. Build it; entry 134
+(one iroh run) and 132 (the extension in Safari) can go on this commit.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
