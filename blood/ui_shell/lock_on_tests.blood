@@ -33,5 +33,5 @@ test "a watch that ends holds nothing" { provide { std.os.Libc } {
 
 test "what locks" {
     for e in [Event.Sleep, Event.OtherAccount, Event.ScreenLocked] { assert e.locks() }
-    assert !Event.Front.locks()
+    assert !Event.Front.locks() && !Event.Woke.locks()
 }

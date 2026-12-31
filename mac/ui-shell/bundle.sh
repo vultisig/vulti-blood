@@ -80,6 +80,8 @@ c="$app/Contents"; mkdir -p "$c/MacOS" "$c/Resources"
 cp "$exe" "$c/MacOS/$bin"; chmod 755 "$c/MacOS/$bin"
 # English reads its plurals from its own small file: the whole pack would make its start slower.
 [ -z "$words" ] || { python3 "$here/../../blood/i18n/pack.py" "$words" "$c/Resources/words.pack"; mkdir -p "$c/Resources/words"; cp "$words/en.json" "$c/Resources/words/"; }
+# Whose work is in it, as the app's page "Open-source components" says it (checks/notices/parts.txt).
+python3 "$here/../../checks/notices/parts.py" put mac "$c/Resources/Notices"
 [ -z "$extension" ] || python3 "$here/extension/own.py" make "$extension" "$c/Resources/BrowserExtension"
 iconkey=
 if [ "$screens" = 1 ] && [ -z "$icon" ] && [ -d "$here/AppIcon.icon" ] && [ "$(uname -s)" = Darwin ]; then

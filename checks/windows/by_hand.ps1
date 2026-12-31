@@ -15,6 +15,9 @@ Add-Type 'using System; using System.Runtime.InteropServices; public class U { [
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(At p); [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f); [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Box b);
     // Whether nothing lies over the middle of the window; else the kind of what does.
     public static string Over(IntPtr h) { Box b; GetWindowRect(h, out b); var o = GetAncestor(WindowFromPoint(new At { x = (b.l + b.r) / 2, y = (b.t + b.b) / 2 }), 2); return o == h ? "" : Kind(o); }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr p, IntPtr after, string c, string t); [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint id);
+    // What Windows says to the window that the app has for it when the PC sleeps (4) or has woken (18).
+    public static bool Power(int pid, int what) { for (var h = IntPtr.Zero; (h = FindWindowExW(IntPtr.Zero, h, "VultiBloodSession", null)) != IntPtr.Zero;) { uint id; GetWindowThreadProcessId(h, out id); if (id == pid) { SendMessageW(h, 0x218, (IntPtr)what, IntPtr.Zero); return true; } } return false; }
     public static void Go(IntPtr d) { PostMessageW(d, 0x111, (IntPtr)1, IntPtr.Zero); } }'
 $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.ControlType]; $all = [System.Windows.Automation.Condition]::TrueCondition; $below = [System.Windows.Automation.TreeScope]::Descendants
 $arm = (Get-CimInstance Win32_Processor | Select-Object -First 1).Architecture -eq 12   # the variable says what this shell is, not the machine
@@ -98,6 +101,9 @@ try {
     Start-Sleep -Seconds 3; Press 'Lock'; if (-not (Find 'Unlock' 'Button' 15)) { Bad 'it does not lock' }; Ok 'it is locked'
     if (& $row) { Bad 'the login can be read while it is locked' }; Ok 'and says nothing of the login'
     Into; if (-not (& $row)) { Start-Sleep -Seconds 3 }; if (-not (& $row)) { Bad 'the login is gone' }; Ok 'the login is there'
+    if (-not [U]::Power($script:p.Id, 18)) { Bad 'the app has no window that Windows tells of a sleep' }; Start-Sleep -Seconds 3; if (-not (Find 'Lock' 'Button' 3)) { Bad 'the vault is locked because the PC woke' }; Ok 'the PC woke: the vault stays open'
+    [void][U]::Power($script:p.Id, 4); if (-not (Find 'Unlock' 'Button' 10)) { Bad 'the PC sleeps and the vault stays open' }; if (& $row) { Bad 'the login can be read while the PC sleeps' }; Ok 'the PC sleeps: the vault is locked'
+    [void][U]::Power($script:p.Id, 18); Into
     Trial; if ($script:trial -ne 'On') { Bad "what is on trial is $script:trial at first" }; Press 'Done'; Trial -turn; if ($script:trial -ne 'Off') { Bad "switched off, it is $script:trial" }; Ok 'what is on trial is on at first, and can be switched off'
     [void]$script:p.CloseMainWindow(); if (-not $script:p.WaitForExit(15000)) { '      (it goes on after its window is closed: ended here)'; $script:p.Kill(); $script:p.WaitForExit() }
     Start-App; Ok 'it starts again'; if (Welcomed) { Bad 'the welcome is there again' }; Into; for ($i = 0; $i -lt 20 -and -not (& $row); $i++) { Start-Sleep -Milliseconds 300 }; if (-not (& $row)) { Bad 'the login is gone after a new start' }; Ok 'the login is there after a new start'

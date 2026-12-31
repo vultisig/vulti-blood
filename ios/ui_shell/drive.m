@@ -4,9 +4,12 @@
 //   size W H    the view's room, changed while it runs (0 0: the window's again)
 //   shot NAME    run.sh takes the screen's picture    out NAME    run.sh sends the app to the background and brings it back
 //   wait MS    picture    a picture is chosen    choose FILE    one that the app saved    tree    VoiceOver's names, on stderr, without their values: one may be a secret
+//   time ROW / LINE / NAME    LINE is one of the above; how long until NAME is there, looked for at each picture of the screen, and the longest time between two
+//       pictures from the press until a second after NAME came: "drive: time ROW: MS, stood still MS" (time.sh)
 //   leave    only phone_walk.blood does it: in the simulator `out` does what Home does    #    nothing
 // Each line is said on stderr as "drive: LINE: done" or ": NO". Only in the simulator's builds (build.sh), with test vaults.
 #import "BloodView.h"
+#import <QuartzCore/CAMetalLayer.h>
 #import <UIKit/UIKit.h>
 #include <stdio.h>
 
@@ -34,6 +37,35 @@ static UIAccessibilityElement *named(BloodView *view, NSString *name, BOOL contr
     return nil;
 }
 
+static void step(BloodView *view, NSArray<NSString *> *lines, NSUInteger at, int tries);
+
+// One row of time.sh: the screen's own clock calls it for each picture.
+@interface DriveClock : NSObject
+@end
+@implementation DriveClock {
+    BloodView *_view; NSArray<NSString *> *_lines; NSUInteger _at; NSString *_row, *_name;
+    CFTimeInterval _from, _last, _there, _gap; CADisplayLink *_link;
+}
+- (void)row:(NSString *)row name:(NSString *)name view:(BloodView *)view lines:(NSArray<NSString *> *)lines at:(NSUInteger)at from:(CFTimeInterval)from {
+    _row = row; _name = name; _view = view; _lines = lines; _at = at; _from = _last = from;
+    _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(picture:)];
+    [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+- (void)picture:(CADisplayLink *)link {
+    (void)link;
+    CFTimeInterval now = CACurrentMediaTime();
+    if (now - _last > _gap) _gap = now - _last;
+    _last = now;
+    if (!_there && named(_view, _name, NO)) _there = CACurrentMediaTime();
+    BOOL late = !_there && now - _from > 120;
+    if (!late && (!_there || now - _there < 1)) return;
+    [_link invalidate];
+    if (late) { say(@"drive: time %@: NO", _row); say(@"drive: end"); return; }
+    say(@"drive: time %@: %.1f, stood still %.1f", _row, (_there - _from) * 1000, _gap * 1000);
+    step(_view, _lines, _at + 1, 0);
+}
+@end
+
 static void step(BloodView *view, NSArray<NSString *> *lines, NSUInteger at, int tries) {
     if (at >= lines.count) { say(@"drive: end"); return; }
     NSString *line = lines[at];
@@ -42,6 +74,16 @@ static void step(BloodView *view, NSArray<NSString *> *lines, NSUInteger at, int
     NSString *rest = gap.location == NSNotFound ? @"" : [line substringFromIndex:gap.location + 1];
     double wait = 0.4;
     BOOL done = YES, quiet = !line.length || [line hasPrefix:@"#"];
+    static CFTimeInterval began; static NSString *row, *wanted;
+    if (!quiet && [what isEqualToString:@"time"]) {
+        NSArray<NSString *> *of = [rest componentsSeparatedByString:@" / "];
+        if (of.count != 3) { say(@"drive: %@: NO", line); say(@"drive: end"); return; }
+        row = of[0]; wanted = of[2]; line = of[1];
+        gap = [line rangeOfString:@" "];
+        what = gap.location == NSNotFound ? line : [line substringToIndex:gap.location];
+        rest = gap.location == NSNotFound ? @"" : [line substringFromIndex:gap.location + 1];
+        began = CACurrentMediaTime();
+    }
     if (quiet) {
         wait = 0;
     } else if ([what isEqualToString:@"press"]) {
@@ -120,6 +162,12 @@ static void step(BloodView *view, NSArray<NSString *> *lines, NSUInteger at, int
         done = NO;
     }
     if (!quiet) say(@"drive: %@: %@", [what isEqualToString:@"type"] ? @"type" : line, done ? @"done" : @"NO");
+    if (done && row) {
+        NSString *of = row; row = nil;
+        [[DriveClock new] row:of name:wanted view:view lines:lines at:at from:began];
+        return;
+    }
+    row = nil;
     // What follows would be another screen's.
     if (!done) { say(@"drive: end"); return; }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ step(view, lines, at + 1, 0); });

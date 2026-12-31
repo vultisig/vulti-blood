@@ -480,7 +480,7 @@ dates: a turn does not ask~app/work.blood~s/^    if app.dates.tell(.*$//~a turn 
 dates: how long ago is never asked again~app/core/dates.blood~s/if kind == .Ago { now \/ 60 } else { 0 }/0/~how long ago: what
 dates: a day and a moment are one~app/core/dates.blood~s/.DayTime => 1/.DayTime => 0/~how long ago: what
 dates: the book grows for ever~app/core/dates.blood~s/^            if b.have.len() >= MOST .*$//~a book holds
-wipe: a save's password, a copy of it~app/core/browse.blood~/^pub fn Put.wipe/,/^}/{s/match move std.mem.replace(mut p, .Add {[^}]*}) {/match p {/;s/gone(move \([a-z]*\))/gone(\1.clone())/g;s/let x = move code/let x = code.clone()/;}~a wipe leaves nothing
+wipe: a save's password, a copy of it~app/core/browse.blood~/^pub fn Put.wipe/,/^}/{s/match move std.mem.replace(mut p, .Add {[^}]*}) {/match p {/;s/gone(move password)/gone(password.clone())/g;s/gone(move username)/gone(username.clone())/g;s/gone(move before)/gone(before.clone())/g;s/let x = move code/let x = code.clone()/;}~a wipe leaves nothing
 wipe: what goes back to the page, a copy of it~app/core/fill.blood~s/match move std.mem.replace(mut e, .Cancel) {/match e {/; s/let p = move password;/let p = password;/; s/let c = move code;/let c = code;/~a wipe leaves nothing
 wipe: the codes the system lists are copied~app/core/fill.blood~s/let .Some(t) = e.totp else { continue }/let t = e.totp ?? continue/~a wipe leaves nothing
 wipe: the half that is left is copied~app/core/fill.blood~s/let .Some(t) = l.totp else { return "" }/let t = l.totp ?? { return "" }/~a wipe leaves nothing
@@ -621,7 +621,7 @@ L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"
 n=0
-while IFS= read -r line; do echo "$line" >> "$to/part$((n % 3))"; n=$((n + 1)); done < "$to/list"
+while IFS= read -r line; do printf '%s\n' "$line" >> "$to/part$((n % 3))"; n=$((n + 1)); done < "$to/list"
 one() {
     k=$1; ws=$to/ws$k; rm -rf "$ws"; mkdir -p "$ws"
     for part in "$from"/*; do case $part in */ports) ;; *) cp -R "$part" "$ws/";; esac; done

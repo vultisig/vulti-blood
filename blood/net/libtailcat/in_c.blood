@@ -30,7 +30,7 @@ extern service KeptC {
 }
 
 /// `from_env` is 1 in a build for tests alone, where SSL_CERT_FILE counts on every system (build.sh --test-roots).
-layer InC.Kept: Kept needs { KeptC, std.sys.Env, AddressesC, std.Unsafe } {
+layer InC.Kept: Kept needs { KeptC, std.sys.Env, AddressesC, std.Unsafe, std.os.Libc } {
     fn roots() -> u64 { KeptC.roots() }
     fn swap(h: u64) -> u64 { KeptC.swap(h) }
     fn reading() -> i32 { KeptC.reading() }
@@ -41,6 +41,8 @@ layer InC.Kept: Kept needs { KeptC, std.sys.Env, AddressesC, std.Unsafe } {
     fn heard(at: i64) -> bool { KeptC.heard(at) != 0 }
     fn hears_no_more(at: i64) { KeptC.hears_no_more(at) }
     fn ends() -> Vec<u8> { by_c() }
+    fn widen(fd: std.os.Fd) { widened(fd) }
+    fn bundle(fd: std.os.Fd, size: i32) -> bool { bundled(fd, size) }
     /// Tailscale's own name for it.
     fn relay_only() -> bool { if std.sys.Env.var("TS_DEBUG_NEVER_DIRECT_UDP") is .Some(v) { v == "1" || v == "true" } else { false } }
 }

@@ -43,8 +43,11 @@ func check(err error) {
 }
 
 // loopbackOnly stops the program unless loopback is the only interface, or the others are those of ../libtailcat/netlab.py, whose
-// addresses are nobody's (RFC 5737).
+// addresses are nobody's (RFC 5737). VN_RIG=1 is for the machines rented for tests (checks/net/rig), whose relay is this one: `serve` alone.
 func loopbackOnly() {
+	if os.Getenv("VN_RIG") == "1" && len(os.Args) > 1 && os.Args[1] == "serve" {
+		return
+	}
 	ifs, err := net.Interfaces()
 	check(err)
 	for _, i := range ifs {
