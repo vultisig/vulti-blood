@@ -9,7 +9,7 @@ the owner's identities, uploaded to a store or published beyond workflow artifac
 The guides with pictures, the first-run page, one Share button. Fast gate 936 of 936; the slow gate on the same app code
 (run 52954013627) has ended: **not green, two parts of it red**, neither by a loss of data or a start that fails: the iPhone's test script waited for a
 page that the first run no longer shows; and one of the 936 fast tests, a link that ended on one side, was cut off at its 30 s on
-GitHub's machine, twice (11 s on session A's). Both are mended in 4431 as tests; that the second one passes on GitHub is not seen yet. All other parts passed. Compiler 565f42c7, toolkit 7877893d. Started 31 December 11:20 UTC; a line is filled in
+GitHub's machine, twice (11 s on session A's). Both are mended in 4431 as tests, and on 4431 (5e35b210) every part of the slow gate is green, that link test on GitHub's machine too (run 52966206940). All other parts passed here. Compiler 565f42c7, toolkit 7877893d. Started 31 December 11:20 UTC; a line is filled in
 when its package is there.
 
 | Platform | File | Install | Try first | Stands |
