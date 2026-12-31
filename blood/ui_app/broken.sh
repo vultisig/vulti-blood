@@ -353,6 +353,10 @@ the key's file has a telling name~app/work.blood~s/name: "Picture.png"/name: "Em
 what is no picture is not told~app/images.blood~s/s.picture_error = "That file isn't a picture"/s.picture_error = ""/~a picture of one
 the backup's page stays after a backup~app/state.blood~s/^    s.screen = if s.came_from == .New { .SecondDevice } else { .Unlocked }$//~an image without a key
 Lock does not end a rebuild~app/core/quick.blood~s/if gone(unlocked) {/if false {/~Lock ends a rebuild
+Get's store: a Lock over it writes nothing~app/jobs.blood~/the order in which the files were made tells/,+1s/^                app.stored.agent_again().*$//~a Lock while Get's store
+Get's store: its times are left~app/jobs.blood~/the order in which the files were made tells/,+1s/ app.places.even()$//~a Lock while Get's store
+Get's store: a Lock between two turns writes nothing~app/state.blood~s/^    if s.quick_part.total != 0 \&\& !s.is_running("quick") {.*$//~a Lock between two turns
+Get's store: a turn whose answer comes after Lock is forgotten~app/jobs.blood~s/^            if answer is .QuickPart { .. } {.*$//~a Lock between two turns
 the last run's end takes the new run's check~app/flow.blood~s/^    s.let_key = went is .Err(_)$/    s.let_key = true/~a check that comes at once
 the check goes a turn too late~app/work.blood~/^    \/\/ Before a job may ask for the next one.$/,+1d~a check that comes at once
 the check stays after Cancel~app/work.blood~s/if std.mem.replace(mut s.let_key, false) \&\& !s.open.there()/if false/~a check that comes at once
@@ -555,7 +559,10 @@ vanished folder: a new one is made for a file~app/core/device.blood~s/^        i
 vanished folder: a new one is made for a slot~app/core/device.blood~s/\.Some(stands(root) \&\& moved_in(/.Some(moved_in(/~what the app's folder lies on
 vanished folder: a new one is made for a lock~app/core/device.blood~s/^        if !stands(root) { f(); return }$//~what the app's folder lies on
 vanished folder: a new one is made for the slots' lock~app/core/device.blood~s/if root\.is_empty() || !stands(root) { return }/if root.is_empty() { return }/~what the app's folder lies on
-vanished folder: a new device counts as one~app/core/device.blood~s/is_folder(base) || is_folder(.*$/is_folder(base)/~what the app's folder lies on
+vanished folder: a new device counts as one~app/core/device.blood~s/^    is_folder(over)$/    false/~what the app's folder lies on
+vanished folder: one whose parent cannot be told has gone away~app/core/device.blood~s/let .Some(over) = folder_over(\(.*\)) else { return true }/let .Some(over) = folder_over(\1) else { return false }/~a folder whose parent cannot be told
+vanished folder: Windows' own mark parts nothing~app/core/device.blood~s/ || (windows \&\& b == '.*') }$/ }/~a folder whose parent cannot be told
+vanished folder: the top of a drive loses its mark~app/core/device.blood~s/ || (windows \&\& path.byte(end - 1) == ':')//~a folder whose parent cannot be told
 the vault's file unread: a start a moment later counts~app/core/stored.blood~s/ >= UNREAD_APART$/ >= 0/~a start says again only
 the vault's file unread: a clock set back never lets it~app/core/stored.blood~s/(if now > first { now - first } else { first - now })/(if now > first { now - first } else { 0 })/~a start says again only
 the vault's file unread: the page for an app made anew by itself~app/own_keys.blood~s/ \&\& s\.main_apart//~the vault's file cannot be read

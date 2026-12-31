@@ -219,8 +219,26 @@ pub fn with_slots(root: str, f: || -> ()) needs { std.sys.Fs } {
 pub fn stands(root: str) -> bool needs { std.sys.Fs } {
     let at = root.rfind("/homes/") ?? root.len()
     let base = if at + "/homes/".len() + 1 == root.len() { root[..at].clone() } else { root.clone() }
-    is_folder(base) || is_folder(std.path.parent(base) ?? "")
+    if base.is_empty() { return false }
+    if is_folder(base) { return true }
+    let .Some(over) = folder_over(base, std.os.target_os() == 2u8) else { return true }
+    is_folder(over)
 }
+/// The folder that `path` lies in; on Windows either mark parts the names. None where that cannot be told: a new device must not be taken for one whose
+/// drive has gone away, so nothing is concluded from it.
+pub fn folder_over(path: str, windows: bool) -> Option<str> {
+    let to = path.len()
+    while to > 0 && parts(path.byte(to - 1), windows) { to -= 1 }
+    let at = to
+    while at > 0 && !parts(path.byte(at - 1), windows) { at -= 1 }
+    if to == 0 || at == 0 { return .None }
+    let end = at
+    while end > 0 && parts(path.byte(end - 1), windows) { end -= 1 }
+    // The top of a disk is `/` or `C:/` with its mark: `C:` alone is wherever the program stands on that drive.
+    if end == 0 || (windows && path.byte(end - 1) == ':') { return .Some(path[..at].clone()) }
+    .Some(path[..end].clone())
+}
+fn parts(b: u8, windows: bool) -> bool { b == '/' || (windows && b == '\\') }
 fn is_folder(path: str) -> bool needs { std.sys.Fs } { !path.is_empty() && (try { std.sys.Fs.stat(path)?.kind is .Dir } catch { _ => false }) }
 
 /// None: it could not be listed.
@@ -351,7 +369,8 @@ pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {
 
 /// A key in memory and nobody asked: for tests and Linux ALONE. `yes`: what the user check says.
 /// `strict`: as real keys (core/device_keys.blood), none works but under a check, a job's own or the open vault's.
-pub struct Soft { strict: bool = false, mine: bool = false, kept: bool = false, key: quick.SoftwareDeviceKey, public: Vec<u8>, identity: Vec<u8>, ec: Vec<u8>, seed: Vec<u8>, yes: bool, ssh: Vec<(Vec<u8>, Vec<u8>)> = [], ssh_made: u64 = 0 }
+/// `holds`: with a vault open it answers nothing until that is locked, and then no more: a Lock always comes while Get's store is being made (onlooker.py).
+pub struct Soft { strict: bool = false, holds: bool = false, mine: bool = false, kept: bool = false, key: quick.SoftwareDeviceKey, public: Vec<u8>, identity: Vec<u8>, ec: Vec<u8>, seed: Vec<u8>, yes: bool, ssh: Vec<(Vec<u8>, Vec<u8>)> = [], ssh_made: u64 = 0 }
 
 /// From 32 bytes of each: the quick key, the identity's P-256 key and its ML-DSA seed.
 fn Soft.may(s: Soft) -> bool { !s.strict || s.mine || s.kept }
@@ -437,6 +456,7 @@ pub layer Guarded(soft: std.sync.Shared<std.sync.Mutex<Soft>>): Keys {
     fn keep() { std.sync.Shared.with_mutex<Soft, ()>(soft, |mut s: Soft| { if s.mine { s.kept = true; s.mine = false } }) }
     fn let_go() { std.sync.Shared.with_mutex<Soft, ()>(soft, |mut s: Soft| { s.kept = false }) }
     fn ecdh(peer: [u8], mut out: [u8]) -> bool {
+        while std.sync.Shared.with_mutex<Soft, bool>(soft, |mut s: Soft| -> bool { s.holds && s.kept && !s.mine }) { }
         // The answer comes out as a value: 32 bytes, wiped here.
         let x = std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { if s.may() { s.shared_with(peer) } else { [] } })
         defer x.zeroize()

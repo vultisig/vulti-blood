@@ -130,6 +130,18 @@ fn Watch.look(mut w: Watch) needs { app.device.Disk, app.device.Keys, key_shares
     provide { WatchOwn } { if !w.phone.is_empty() { w.phone[0].home(mark, known, now) } }
 }
 
+/// The co-signers in the files are others: the session of one that is none of them any more ends at once, and who is one is read anew.
+fn Watch.drop_removed(mut w: Watch) needs { app.device.Disk } {
+    if w.phone.is_empty() { return }
+    if w.phone[0].connected() is .Some(id) {
+        let there = false
+        if app.beside.kept() is .Some(k) { for e in app.cosigners.live(app.cosigners.read(k)) { if e.id == id { there = true } } }
+        let now = w.now
+        if !there { w.phone[0].removed(id, now) }
+    }
+    w.again()
+}
+
 /// After every event, and before a frame. `worked`: the app did something, so the files may say another thing. `at`: the clock, in seconds.
 /// True: the co-signers changed, and the page that lists them reads them again.
 fn Watch.settle(mut w: Watch, visible: bool, worked: bool, others: bool, now: u64, at: u64) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
