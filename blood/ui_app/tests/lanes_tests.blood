@@ -151,3 +151,19 @@ test "files of a locked device in the middle of it: the way in use is cut or sta
         }
     } catch { e => why(e) } }
 }
+
+test "a link over more than one way is no code that waits, and one that locks says goodbye by whichever is there" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = linked(true, true)?
+        for o in [t.a.w.s.sessions(), t.b.w.s.sessions()] {
+            assert o.any({ x => x.0 == "conn1" }) && o.any({ x => x.0 == "conn2" })
+            for x in o { assert !x.1 }
+        }
+        put(t, "over.conn2", "")
+        tick(mut t, 2)
+        t.b.w.send(.Lock)
+        t.rounds(3)
+        assert !t.a.w.s.flow.on() && !t.a.w.s.linked_to(2)
+        t.end()
+    } catch { e => why(e) } }
+}

@@ -92,7 +92,7 @@ fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "
 
 /// The run ends here: the other side is told, if it is there.
 pub fn App.hang_up(mut s: App, why: str) needs { app.link.Link } {
-    if s.flow.ch.there() && (s.flow.ch.session != 0) {
+    if s.flow.ch.there() && s.flow.ch.stands() {
         let m = app.link.message(if why == "bye" { "bye" } else { "error" })
         if why != "bye" { m.text("reason", why) }
         try { s.flow.ch.send(move m)? } catch { _ => () }
@@ -141,7 +141,7 @@ pub fn App.dress(mut s: App) needs { app.link.Link } {
     match done { .Ok(new) => if new { s.version += 1 }, .Err(e) => { let why = s.said(e); s.stop(); s.fail(why) } }
 }
 
-fn one_session(mut all: Vec<(str, bool)>, c: app.link.Channel) { if c.there() { all.push((c.sid.clone(), c.host && c.session == 0)) } }
+fn one_session(mut all: Vec<(str, bool)>, c: app.link.Channel) { if c.there() { all.push((c.sid.clone(), c.host && !c.stands())) } }
 
 /// Every session in use, and whether its other side is still to come.
 pub fn App.sessions(s: App) -> Vec<(str, bool)> {
