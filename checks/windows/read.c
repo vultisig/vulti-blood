@@ -38,7 +38,8 @@ int main(void) {
     uint64_t n = vp_words(g, W * H, W, H, 60000, 512, out, 65536); bool read = false; for (uint64_t k = 0; k + 5 <= n; k++) read |= !memcmp(out + k, "AMBER", 5);
     volatile unsigned char *v = g; for (int k = 0; k < W * H; k++) v[k] = 0; v = out; for (int k = 0; k < 65536; k++) v[k] = 0;
     if (!n) { printf("none no language pack here reads, or it failed: nothing is shown\n"); return 3; }
-    Sleep(2000); int points, words; look(&points, &words); words = max(words - before, 0);
+    // At once, and when Windows' threads have let go of theirs.
+    int points, words, p2, w2; look(&points, &words); Sleep(2000); look(&p2, &w2); points = max(points, p2); words = max(max(words, w2) - before, 0);
     printf("%s it read %llu bytes%s; left of the page: %d times its row of points, %d times a word of it\n", read ? "read" : "FAIL", (unsigned long long)n, read ? "" : ", and not the words that stand there", points, words);
     return read ? (points || words ? 1 : 0) : 2;
 }
