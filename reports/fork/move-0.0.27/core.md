@@ -14,6 +14,8 @@ Nothing here ships; no cryptographer has reviewed it. Files named below are in `
 
 **Limits of "nothing left behind".** `residue_*.c` opens `/proc/self/maps` on the stretch of stack that the call has just left, and can write over what it looks for (shown by the Wear session). So `residue.sh` here shows the heap; for the stack it can miss. The Wear session's search, with each call on a stack of its own (`checks/wear/residue.sh`), is the one to rely on for the stack; I did not run it.
 
+**On main's head of 31 December, 0cd6dad7** (after the changes of `wire.blood`, `splitQr` and quick), by the pin, x86-64: 7,121,768 cases, 0 wrong, 0 traps; residue, threads (5 of 5 caught), the freed-block search and the search for pieces (`freed/pieces.sh`) clean on both back ends (`core/on-main-pin.txt`). arm64 of this commit: running.
+
 ## What is not green
 
 1. **`harness-quick`, `tests/wipes.rs` fails on 0.0.27** (`quick.txt`). After `rebuild` of the large set one whole 32-byte copy of a name's slot key is on the dead stack; the test allows that for the device key only. With stock 0.0.22 on this machine the test passes (0 pieces); with 0.0.27 it fails on both back ends. Nothing on the heap. **A mend by the core session exists:** `vulti-wip/quick-rebuild-cover` 129b8387. With it, on the pin, x86-64: 40 of 40 runs pass on each back end, no piece of the key found. Not run on arm64: the test starts a child process, which the emulator cannot.
@@ -40,6 +42,14 @@ The arm64 library is cross-built by the fork (`--target aarch64-unknown-linux-gn
 **Broken copies** (594 in `mac/blood-ffi/broken/` without threads; each built and run; `broken-x64.txt`): **592 of 594 caught.** The two misses: the cosine copy of item 3 (caught by 0.0.22 on the same cases, 153 wrong: std changed) and the copy of item 5 (missed by 0.0.22 too). The core session had run 5 on 0.0.22.
 
 ## 2. The harnesses
+
+**A gap, found 2026-12-31: the harnesses below are 23 of 45.** 45 harnesses compare a Blood library with the Rust. 23 have a workspace of their own, and these are the ones run on 0.0.27. The other 22 are in the root workspace, which follows `BLOOD_VERSION`, and that still says 0.0.22; nobody had run them on 0.0.27: behind, blob, code_import, csv, device, genpass, health, idscan, item, list_model, login_page, merge, password_import, picture, picture_gallery, picture_key, psl, share, sjson, totp, usage (`harness/`), vaults. They run now. What of these modules is in the app's library was compared all the same, by the differential (section 1). Not counted: harness-ct (section 5), harness-nonce-residue (the Rust alone), and 9 folders without tests of a Blood library (kit, sites, rules, helpers, import-rust, list-rust, agent-blood, agent-net, agent-tools).
+
+**The first find there:** harness-picture_gallery fails on 0.0.27 (`math`, `vectors`): std's `f32.rem_euclid` gives 0 where a tiny negative number rounds up to the whole divisor; the Rust and 0.0.22 give the divisor. By reading, no picture changes. Mended on the picture branch by a function of the gallery's own.
+
+**Std's functions of numbers, by name:** all of `f32`, `f64`, the integers and `num` that differ between v0.0.22 (0d07ddcf8) and 565f42c7b were listed, and looked for in the ports and in `mac/blood-ffi`. Called there: `max`, `min`, `signum`, `trunc`, `rem_euclid`, `saturating_add`, `saturating_sub`, `saturating_mul`, `to_u16`, `wrapping_add`. Read side by side: `rem_euclid` alone gives other values; `max` and `min` may give another NaN of two NaNs.
+
+**Std's functions for text, bytes, sorting, hashing and maps:** 321 definitions differ in those files, too many to trust to reading; 100 of them are in the library or called by name. So one program (`core/std-same/`) calls the public functions the ports use, built by 0.0.22 and by the pin, and prints a digest of all results: the character functions over every Unicode character, and over 12 seeds of random texts, bytes and numbers compare, find, contains, trim, split, replace, lower and upper case, UTF-8 checks and repairs, the sorts of texts, numbers and pairs with ties (so which of two equal ones comes first shows), dedup, `BTreeMap`, `Map` and `Set` with the order of a walk, decimal, hex and f64 as text. All the same. The control in it, `rem_euclid`, differs, so a difference would be seen. The ports call nothing of `std.hash`. Not covered by it: `std.crypto` (the harnesses' vectors) and 32-bit or arm64 builds.
 
 All 23 `harness-*` that have a `build-blood.sh`: built, `cargo test --release --locked`, the port's own `blood test` and `blood test --release`. One stored file each (`<name>.txt`: commands, counts, library hashes, compiler commit, date). **Every comparison with the Rust: 0 mismatches**, counts as in the 0.0.22 reports.
 
@@ -132,6 +142,42 @@ The other 24 are in `speed-summary.txt`; their runs overlap (`EntryIndex.view` b
 **Cause: not found. std's text comparison, suspected in an earlier text of this page, is ruled out:** `std.cmp_long` is inlined into `std.text.cmp` now, the source of both is the same, and together they take 118.9 M instructions where they took 124.4 M, for as many calls (callgrind, the search row). The `VaultLog` rows were not looked at.
 Faster: reconcile with one login changed 0.82, `VaultSlot.open` at 1,000 0.84, `Vault.fromBytes` 0.88, `newLogin` 0.89, `siteLabels` 0.90.
 Not measured: arm64 (emulation says nothing), a Mac, the primitive harnesses' own speed tables.
+
+### On main 0cd6dad7, five runs, and the causes (2026-12-31)
+
+`core/speed-main-pin.md` has all 89 rows, own back end, the same sources by 0.0.22 and by the pin. 0.0.27 is 4 % slower over all rows (geometric mean). Seven rows are over the Rust by their medians; on 0.0.22 here these are over or at the Rust's time too:
+
+| Call | Rust µs | Blood 0.0.27 µs | of the Rust (runs) | |
+|---|--:|--:|--:|---|
+| newLogin | 0.87 | 1.50 | 1.72 (1.70 to 1.75) | open |
+| totpFromSecret | 0.18 | 0.22 | 1.22 (1.10 to 1.22) | open |
+| parseOtpauth | 0.58 | 0.66 | 1.12 (1.10 to 1.12) | open |
+| HiddenPicture.hide, 1024 x 1024 | 14,069,229 | 15,225,535 | 1.09 (0.97 to 1.12) | open |
+| EmergencyKey.fromPicture | 752,209 | 776,053 | 1.05 (1.02 to 1.08) | open |
+| siteLabels | 0.27 | 0.28 | 1.04 (0.97 to 1.04) | equal within noise |
+| KeyShare.fromBytes | 166.50 | 168.80 | 1.01 (0.97 to 1.02) | equal within noise |
+
+**Slower than 0.0.22 by more than 3 %:** 40 rows, 20 of them without an overlap of runs.
+
+Three causes, each tried on a scratch copy; nothing in a port or in the compiler was changed:
+
+1. **The clearing of the vector registers at the end of every exported call** (new in 0.0.27, `__blood_export_regs_clear`). `zmm16` to `zmm31` are zeroed by 512-bit instructions, and what runs after them is slower for a while: with the clearing taken out, newLogin gains 105 ns, parseOtpauth 45, siteLabels 23, totpFromSecret 20, normalizeVaultName 9. The same instructions in their 128-bit form clear the whole register as well (0 of 1,024 bytes left, tried on this processor) and give nearly all of it back:
+
+| Call, ns | 0.0.22 | 0.0.27 | 0.0.27, 128-bit form |
+|---|--:|--:|--:|
+| newLogin | 1,676 | 1,569 | 1,465 |
+| totpFromSecret | 195 | 220 | 207 |
+| parseOtpauth | 646 | 663 | 623 |
+| siteLabels | 271 | 284 | 267 |
+| normalizeVaultName | 61 | 70 | 65 |
+
+   That form needs AVX-512VL, which the compiler's probe does not ask for today.
+2. **`EntryIndex.view`:** 26 % more instructions a call. `Index.listed`, asked once or twice for each row, is no longer inlined by 0.0.27. With `@inline(always)` on it and the 128-bit form, medians of 3: by name, 1,000 logins 26.2 to 22.3 µs (0.0.22: 20.1); a search 9.7 to 7.9 (7.1); 10,000 logins at or under 0.0.22's time but for "amber" and by date, 2 % over.
+3. **newLogin does work twice:** `new_login_` cleans the site, then `password_import.new_login` cleans it again and makes an id that is thrown away. Without the second time: 1,570 to 1,230 ns, 17 % fewer instructions. This one is not of 0.0.27. Its one call for random bytes (16, 0.26 µs) is not the cause: the Rust draws as many.
+
+4. **totpFromSecret and parseOtpauth, a profile each.** The setup key's letters are decoded one by one, and `percent_decode` pushes each byte alone also where there is no `%`. `core/totp-speed.patch` (an offer, not in the port) reads eight letters at a time and copies a text up to its first `%` in one piece, into the same blocks with the same wipes. In turns, beside the arm64 runs, medians in ns: parseOtpauth 679 to 583, with the 128-bit form 567 (the Rust: about 580); totpFromSecret 224 to 214, with it 204 (the Rust: about 180). The port's own 40 tests pass with it; the differential and the memory searches: not run on it. What totpFromSecret has left over the Rust is the way into the library and out (about 27 ns, a call that refuses at once) and the writing over 1 KiB of stack (6 ns).
+
+What is left without a cause: the two picture rows and KeyShare.fromBytes, whose ratios hardly differ between the compilers; VaultLog.deltaPartsFor (1.23 of 0.0.22), VaultLog.sketch and fingerprint, totpCode, one save's entryIndex; and why newLogin was 0.77 of the Rust on the core session's machine.
 
 ## 5. Constant time
 

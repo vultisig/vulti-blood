@@ -7,6 +7,19 @@ shareable extern service Java {
     priv fn ask(what: i32, a: [u8], b: [u8]) -> i64 = "vulti_phone_ask"
     priv fn take(mut out: [u8]) = "vulti_phone_take"
     priv fn boot() -> u64 = "vulti_phone_boot"
+    priv fn ends(mut out: [u8]) -> u64 = "vulti_phone_ends"
+}
+
+/// A relay's certificates are judged as on the other systems but Apple's; and this phone tells its addresses of IPv6 too, which nobody else finds out here.
+/// No state, and called on threads of its own.
+pub layer Trust: libtailcat.Trust needs { Java } {
+    fn who() -> libtailcat.Who { .System }
+    fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
+    fn ends() -> Vec<u8> {
+        let b: Vec<u8> = Vec.filled<u8>(8192, 0)
+        let n = Java.ends(mut b)
+        libtailcat.listed_ends(b[..std.num.min(n, b.len())])
+    }
 }
 
 // Phone.java has the same numbers.
@@ -55,6 +68,7 @@ const NETWORK: i32 = 51
 const NETWORK_KEEP: i32 = 52
 const UPDATED: i32 = 53
 const BELL: i32 = 54
+const PERMITS: i32 = 55
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front; it is again.
 pub const RANG: i32 = 1
@@ -363,7 +377,7 @@ pub struct PreviewSlot { ticket: u64, rect: ui.Rect, radius: f32, clip: ui.Rect,
 fn preview_slot(camera: Option<ui_shell.camera.Running>, slot: Option<ui.engine.SurfacePlacement>) -> Option<PreviewSlot> {
     let .Some(c) = camera else { return .None }
     let .Some(p) = slot else { return .None }
-    let ticket = c.android_ticket()
+    let ticket = c.number()
     if ticket == 0 || !p.visible || p.leaving { return .None }
     .Some(PreviewSlot { ticket, rect: p.rect, radius: p.radii.tl, clip: p.clip, alpha: p.alpha })
 }
@@ -399,7 +413,7 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
         let codes = job is .Code { .. }
         let opens = job is .Camera
         if job is .CameraStop { camera } {
-            let ticket = camera.android_ticket()
+            let ticket = camera.number()
             std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.stop_scan(ticket))
         }
         let n = started(move job, root)
@@ -420,7 +434,7 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
     }
     fn end(move a: ui_shell.jobs.Answer) {
         if a is .Camera { camera } {
-            let ticket = camera.android_ticket()
+            let ticket = camera.number()
             std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.stop_scan(ticket))
             let n = begin(18, big(ticket), [])
             if n != 0 { let _ = asked(LEAVE, big(n), []) }
@@ -444,7 +458,7 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
             .Person => .No
             .CameraView { .. } => .Yes
             .CameraSees { camera, .. } => {
-                let ticket = camera.android_ticket()
+                let ticket = camera.number()
                 let .Some(t) = std.sync.Shared.with_mutex<Desk, Option<str>>(desk, |mut d: Desk| -> Option<str> { d.take_scan(ticket) }) else { return .No }
                 if asked(CAMERA_CURRENT, big(ticket), []).is_none() {
                     let stale = move t
@@ -462,8 +476,8 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
             .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } => app.host.stored(root, ask)
             // Still clean up any temporary preview left by an older build.
             .LookGone => yes(app.looks.clear(root))
-            .Permits => .Text { text: "" }
-            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Joins | .Tongue => .No
+            .Permits => told(PERMITS, [], [])
+            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Joins | .Hidden | .ByProcessor | .Tongue => .No
         }
     }
 }
@@ -516,8 +530,14 @@ fn started(move job: ui_shell.jobs.Job, root: str) -> u64 needs { Java, std.sys.
         .BreachRange { prefix } => { let b = std.bytes.of_str(prefix); if b.len() != 5 || b.any({ c => !((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)) }) { return 0 }; begin(14, [], move b) }
         .AskToNotify => begin(15, [], [])
         .AutofillSettings => begin(19, [], [])
+        .Allow { what, ask, reason } => match what {
+            .Person => begin(23, [1, if ask { 1 } else { 0 }], std.bytes.of_str(reason))
+            .Fill => begin(23, [2, if ask { 1 } else { 0 }], [])
+            // Android has no row for these: `PERMITS`.
+            .Network | .Passkeys | .Extension | .Browsers => 0
+        }
         .Camera => begin(17, [], [])
-        .CameraStop { camera } => begin(18, big(camera.android_ticket()), [])
+        .CameraStop { camera } => begin(18, big(camera.number()), [])
         .Code { image } => begin(16, big(CODE_SIDE), move image)
         .List { passkeys, .. } => {
             // Which passkeys Android's sheet may show; what has a code is of no use to it.
@@ -600,7 +620,7 @@ fn photo_reply(b: [u8]) -> ui_shell.jobs.Answer {
 }
 
 fn ticket_reply(b: [u8], ticket: u64) -> ui_shell.jobs.Answer {
-    if b.len() == 1 && b[0] == 13 && ticket != 0 { return .Camera { camera: ui_shell.camera.of_the_phone(ticket) } }
+    if b.len() == 1 && b[0] == 13 && ticket != 0 { if ui_shell.camera.Running.numbered(ticket) is .Some(camera) { return .Camera { camera } } }
     answered(b)
 }
 

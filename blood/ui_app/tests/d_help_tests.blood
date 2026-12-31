@@ -23,6 +23,8 @@ test "every picture lies on its grid, and the layers draw every mark once and in
     provide { std.sys.Host } {
         let to = std.sys.Env.var("BLOOD_SVG") ?? ""
         let w = app.words.Words.english()
+        // The Mac's, which has the most; each system's workspace has these tests.
+        w.os = .Mac
         let page = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1320\" height=\"1480\" style=\"background:#fff8f4\">"
         let n: u64 = 0
         let wrong: Vec<str> = []

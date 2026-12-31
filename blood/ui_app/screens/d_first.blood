@@ -6,10 +6,13 @@ namespace app.system
 pub const FIRST_RUN: str = "firstRunDone"
 
 @derive(Copy, Eq, Show) pub enum Stand { Not, Asking, On, Off }
-pub struct Permits { network: Stand = .Not, person: Stand = .Not, fill: Stand = .Not, passkeys: Stand = .Not, extension: Stand = .Not, rows: Vec<ui_shell.jobs.Permission> = [], codes: bool = false, browsers: bool = false, again: bool = false }
+pub struct Permits { network: Stand = .Not, person: Stand = .Not, fill: Stand = .Not, passkeys: Stand = .Not, extension: Stand = .Not, rows: Vec<ui_shell.jobs.Permission> = [], codes: bool = false, browsers: bool = false, asks: bool = false, passwords: bool = false, again: bool = false }
 
 fn Permits.of(a: Permits, what: ui_shell.jobs.Permission) -> Stand { match what { .Network => a.network, .Person => a.person, .Fill => a.fill, .Passkeys => a.passkeys, .Extension => a.extension, .Browsers => .Not } }
 fn Permits.put(mut a: Permits, what: ui_shell.jobs.Permission, to: Stand) { match what { .Network => a.network = to, .Person => a.person = to, .Fill => a.fill = to, .Passkeys => a.passkeys = to, .Extension => a.extension = to, .Browsers => () } }
+
+/// Filling in without the passkeys: they have a row of their own, or this system has none for an app like this.
+fn Permits.fills(a: Permits) -> str { if a.passwords || a.rows.contains(.Passkeys) { "AutoFill" } else { "AutoFill and passkeys" } }
 
 /// The rows, as the app's own system layer names them (`Now.Permits`): the page knows no system by name.
 fn permits_named(names: str) -> Vec<ui_shell.jobs.Permission> {
@@ -19,6 +22,8 @@ fn permits_named(names: str) -> Vec<ui_shell.jobs.Permission> {
 }
 
 pub fn in_first_run(s: app.App) -> bool { if s.screen is .System { screen } { screen == .Welcome || screen == .Permissions || screen == .FillSteps } else { false } }
+
+pub fn at_welcome(s: app.App) -> bool { s.screen == (app.Screen.System { screen: .Welcome }) }
 
 /// At the start of every app (`App.load`), on a device with nothing of the person's. A layer that answers No has no first run: a script's, which can ask for one.
 fn first_run(mut s: app.App) needs { app.host.Host } {
@@ -32,6 +37,8 @@ fn first_run(mut s: app.App) needs { app.host.Host } {
         if s.system.browsers.here.is_empty() { s.system.allowed.rows.retain { x => x != .Browsers } }
     }
     s.system.allowed.codes = text.split(" ").contains("codes")
+    s.system.allowed.asks = text.split(" ").contains("asks")
+    s.system.allowed.passwords = text.split(" ").contains("passwords")
     s.screen = .System { screen: .Welcome }
     s.version += 1
 }
@@ -55,6 +62,13 @@ fn first_run_next(mut s: app.App) {
         first_run_over(mut s)
     }
 }
+/// The page before this one, for a system with a Back of its own.
+pub fn first_run_back(mut s: app.App) {
+    if s.screen == (app.Screen.System { screen: .FillSteps }) { s.screen = .System { screen: .Permissions } }
+    else if s.screen == (app.Screen.System { screen: .Permissions }) { s.screen = .System { screen: .Welcome } }
+    else { return }
+    s.version += 1
+}
 fn first_run_over(mut s: app.App) { s.rest(); s.todo.push(.System { work: .FirstRunDone }) }
 
 /// The switches that lie in Settings too: they are looked at again when the person comes back.
@@ -77,8 +91,8 @@ fn permit(mut s: app.App, what: ui_shell.jobs.Permission) {
     if s.screen != (app.Screen.System { screen: .Permissions }) { return }
     // One question of the system's at a time.
     for x in s.system.allowed.rows { if s.system.allowed.of(x) == .Asking { return } }
-    // Two things in Settings, of which no question of the system's does both: they have a page.
-    if what == .Fill { s.screen = .System { screen: .FillSteps }; return }
+    // Two things in Settings, of which no question of the system's does both: they have a page. Not where the system asks by itself.
+    if what == .Fill && !s.system.allowed.asks { s.screen = .System { screen: .FillSteps }; return }
     if what == .Browsers {
         // One is opened by the row itself; several are named under it.
         if s.system.browsers.here.len() == 1 { s.todo.push(.System { work: .Steps { browser: s.system.browsers.here[0] } }) } else { s.system.allowed.browsers = !s.system.allowed.browsers }
@@ -128,7 +142,7 @@ fn draw_permissions(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
                 match what {
                     .Network => permission(s, mut v, "network", what, "wifi", s.t("Local network"), s.t("Finds your other devices, to unlock and sync."), c)
                     .Person => permission(s, mut v, "person", what, "person.badge.key", s.t("Touch ID"), s.t("Checks it's you before anything opens or fills."), c)
-                    .Fill => permission(s, mut v, "fill", what, "key.viewfinder", s.t(if s.system.allowed.rows.contains(.Passkeys) { "AutoFill" } else { "AutoFill and passkeys" }), s.t("Signs you in to apps and websites."), c)
+                    .Fill => permission(s, mut v, "fill", what, "key.viewfinder", s.t(s.system.allowed.fills()), s.t("Signs you in to apps and websites."), c)
                     .Passkeys => permission(s, mut v, "passkeys", what, "key", s.t("Passkeys"), s.t("Signs you in without a password."), c)
                     .Extension => permission(s, mut v, "extension", what, if s.words.os == .Mac { "safari" } else { "puzzlepiece.extension" }, s.t(if s.words.os == .Mac { "Safari extension" } else { "Browser extension" }), s.t("Fills and saves logins in your browser."), c)
                     .Browsers => {
@@ -173,7 +187,7 @@ fn permission(s: app.App, mut v: ui.View<app.Msg>, key: str, what: ui_shell.jobs
 fn draw_fill_steps(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let codes = s.system.allowed.codes
     app.page(s, mut v, if s.h < 700.0 { 12.0 } else { 20.0 }) { mut v =>
-        app.look.guide(mut v, s.t(if s.system.allowed.rows.contains(.Passkeys) { "AutoFill" } else { "AutoFill and passkeys" })
+        app.look.guide(mut v, s.t(s.system.allowed.fills())
             s.t(if codes { "Two things to turn on in Settings. This is how they look when they're on." } else { "Turn it on in Settings. This is how it looks when it's on." }), c)
         fill_step(s, mut v, "switch", if codes { "1. " } else { "" }, "Turn on {0}.", .AutofillOn, s.system.allowed.fill == .On, c)
         if codes { fill_step(s, mut v, "codes", "2. ", "Choose {0} for codes.", .CodesOn, false, c) }

@@ -116,6 +116,8 @@ test "a new person's device: the code, Share, the package it opens, a file, and 
         t.w.s.fill()
 
         let e = eve(move k5)
+        // Whose page has "Send code…".
+        t.w.s.words.os = .Mac
         let code = show(mut t, 100)
         let x = app.backup_tests.seen(mut t.w)
         assert kind(t) == "sharing" && x.contains("AXHeading Scan with their device") && x.contains("AXImage Vulti code") && x.contains("Keep this open until they answer.") && !x.contains(code)
@@ -414,6 +416,7 @@ fn asked(mut t: app.backup_tests.Stage, table: std.sync.Shared<std.sync.Mutex<ap
 test "Send code: the system's menu gets the code once, at the button; sent or closed says nothing, and one that did not come is told" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.backup_tests.stage()?
+        t.w.s.words.os = .Mac
         let code = show(mut t, 100)
         // The menu's place is the button's own, near enough to point at it.
         for size in [(460.0f32, 600.0f32), (900.0, 700.0), (460.0, 1200.0), (1600.0, 900.0)] {

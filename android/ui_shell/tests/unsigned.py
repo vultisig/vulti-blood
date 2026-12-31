@@ -45,8 +45,6 @@ def inputs(work, mode, library, words):
             continue
         names = {"entry.blood": "main.blood"}
         staged = list((work / "app").rglob(names.get(file.name, file.name)))
-        if file.name == "camera_phone.blood":
-            staged = [work / "shell/ui_shell" / file.name]
         require(any(copy.read_bytes() == file.read_bytes() for copy in staged),
                 f"Reassemble before packaging {file.name}")
     require((Path(words) / "en.json").is_file(), "No matching English words supplied")

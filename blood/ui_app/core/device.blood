@@ -286,8 +286,9 @@ pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
     fn checked_names(folder: str) -> Option<Vec<str>> { names_in(root, folder) }
     /// As the Mac's (`app.places`), but for the time of creation, which only macOS lets a program set.
     fn one_time(names: [str]) {
-        let newest: i64 = 0
-        for n in names { newest = std.num.max(newest, (try { std.sys.Fs.stat("$root/$n")?.modified.ns } catch { _ => 0 })) }
+        let t = Newest {}
+        for n in names { t.see(n, try { std.sys.Fs.stat("$root/$n")?.modified.ns } catch { _ => 0 }) }
+        let newest = t.at()
         let at = std.sys.FileTime.At { value: std.time.Timestamp { ns: newest } }
         for n in names { let _ = try std.sys.Fs.set_times("$root/$n", at, at) }
     }
@@ -309,6 +310,11 @@ pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
         match move held { .Ok(l) => l.release(), .Err(_) => () }
     }
 }
+
+/// The one time of `one_time`: the newest of the slots, which is that of the last round, whatever was written beside them since. Without a slot, the newest of all.
+pub struct Newest { slots: i64 = 0, all: i64 = 0 }
+pub fn Newest.see(mut t: Newest, name: str, ns: i64) { t.all = std.num.max(t.all, ns); if name.contains("slots/") { t.slots = std.num.max(t.slots, ns) } }
+pub fn Newest.at(t: Newest) -> i64 { if t.slots > 0 { t.slots } else { t.all } }
 
 /// Files in memory: a test's device.
 pub struct Files { priv at: std.OrderedMap<str, Vec<u8>>, priv times: Vec<(str, u64)> = [] }

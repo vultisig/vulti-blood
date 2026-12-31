@@ -436,6 +436,28 @@ test "a link that ended on one side without a word: the other lets it go for the
     } catch { e => why(e) } }
 }
 
+// Two linked devices compare their logs by a sketch, which hides one new record in 4096, and a second one finds it up to 2 s later. Locked before that, a device
+// has no link any more: the next session tells its log record by record, and there nothing hides.
+test "saved and locked at once, before the other device has the change: it comes with the next session, which tells the whole log and no sketch" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        t.meet("Phone B", "Mac A")
+        t.pass(5)
+        assert t.a.w.s.linked_to(2) && t.b.w.s.linked_to(1)
+        change(mut t.a, "elm.example", t.a.now)
+        app.adding_tests.lock(mut t.a, t.wire)
+        // Whatever the link still said of it is lost, as with a sketch that hid it.
+        t.b.w.s.flow.end()
+        t.b.turn(t.wire)
+        assert !there(t.b, "elm.example")
+        t.meet("Phone B", "Mac A")
+        let whole = false
+        for _ in 0..8u64 { t.pass(1); if t.b.w.s.sharing.auto.runs.any({ r => r.heard_summary }) { whole = true } }
+        assert there(t.b, "elm.example") && whole
+        t.end()
+    } catch { e => why(e) } }
+}
+
 /// The key signs nothing, as a real one may while the screen is locked, or signs again.
 fn mute(k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, on: bool) { std.sync.Shared.with_mutex<app.device.Soft, ()>(k, |mut s: app.device.Soft| { s.mute = on }) }
 
@@ -499,6 +521,26 @@ test "an ask while the phone is away: its silent session counts no more, each ro
             // It has the ask, and has not answered: nobody dials for it.
             t.pass(3)
             assert !frame(t, "auto.Mac A").contains(" now")
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
+test "an answer given here owes nothing: the session that the ask came by stands, and nobody dials beside it; one that has missed its ping as well does not" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for quiet in [0u64, 15, 30] {
+            let t = Three.new(2, true)?
+            at(t, "Phone B", "tcPHONE")
+            at(t, "Mac A", "tcMAC")
+            t.meet("Phone B", "Mac A")
+            t.pass(8)
+            assert steps(t.a) == "kept "
+            // The other one is silent for so long before the answer.
+            for _ in 0..quiet { t.a.now += 1; t.a.turn(t.wire) }
+            t.a.w.s.items.split.answered("id-1", app.pieces.whole(app.link.message("code_piece_code")), t.a.now)
+            let dialled = 0u64
+            for _ in 0..12u64 { t.a.now += 1; t.a.turn(t.wire); if frame(t, "auto.Mac A").contains("tcPHONE") { dialled += 1 } }
+            if (dialled == 0) != (quiet < 25) { std.sys.Stdio.eprintln("after $quiet s: dialled in $dialled rounds"); assert false }
             t.end()
         }
     } catch { e => why(e) } }

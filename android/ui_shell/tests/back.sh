@@ -42,7 +42,7 @@ const GET: u64 = 1
 const PLAIN: u64 = 2
 @derive(Copy, Eq) enum Screen { Locked, Unlocked, Setup }
 @derive(Copy, Eq) enum Sheet { None, Form }
-@derive(Eq) enum ItemMsg { Folder { path: str }, Gallery { at: u64 }, Step { forth: bool, origin: Option<(u64, u64)> }, FileHop { revision: u64 }, NoSearch, PreviewTurn { forward: bool, arrow: bool = false }, PreviewRetry { key: u64 }, PasteCode, TakePhoto, Shutter, StartItemCamera { owner: u64 }, ItemShutter { owner: u64 } }
+@derive(Eq) enum ItemMsg { Folder { path: str }, Gallery { at: u64 }, Step { forth: bool, origin: Option<(u64, u64)> }, FileHop { revision: u64 }, NoSearch, PreviewTurn { forward: bool, arrow: bool = false }, PreviewRetry { key: u64 }, PasteCode, TakePhoto, Shutter, ScanStill { turn: u64 } }
 @derive(Copy, Eq) enum Presence { Visible, Hidden, Deferred }
 @derive(Eq) enum Msg { Escape, Cancel, PhonePaste, RowMenuFocus { n: u64 }, Items { msg: ItemMsg } }
 struct Field { value: str = "" }
@@ -74,7 +74,7 @@ struct App {
     window: bool = true, big: bool = false, flow: bool = false
     open: Open = Open {}, sharing: Sharing = Sharing {}, got: Option<u64> = .None
     words: Words = Words {}
-    screen: Screen = .Unlocked, fields: Vec<Field> = [Field {}, Field {}], finding: bool = false
+    first: u8 = 0, screen: Screen = .Unlocked, fields: Vec<Field> = [Field {}, Field {}], finding: bool = false
     menu: u8 = 0, path: Vec<Page> = [], sheet: Sheet = .None, items: Items = Items {}, alert: bool = false
 }
 // The shared toolbar restores desktop focus only. Android row focus is separate.
@@ -110,6 +110,11 @@ sed -n '/^fn App.up(/,/^}/p' "$ws/app/state.blood" >>app/back.blood
 sed -n '/^fn phone_edges</,/^}/p; /^@derive(Copy, Eq) enum PhoneBack /p; /^fn App.phone_back(/,/^}/p; /^fn row_action(/,/^}/p; /^fn phone_menu_event(/,/^}/p; /^fn phone_shortcut_ready(/,/^}/p; /^fn phone_find(/,/^}/p; /^fn heard(/,/^}/p' "$ws/app/main.blood" >>app/back.blood
 sed -n '/^fn App.files_in_front(/,/^}/p; /^fn App.phone_folder_back(/,/^}/p' "$ws/app/screens/folders.blood" >>app/back.blood
 sed -n '/^fn App.row_accessible(/,/^}/p; /^fn App.center_search(/,/^}/p' "$ws/app/screens/list.blood" >>app/back.blood
+cat >app/first.blood <<'BLOOD'
+namespace app.system
+// 1: the welcome; 2: the rows (screens/d_first.blood, with tests of its own).
+pub fn at_welcome(s: app.App) -> bool { s.first == 1 }
+BLOOD
 {
     echo 'namespace app.b'
     sed -n '/^fn last(t: str,/p; /^pub fn parent(path:/p' "$ws/app/screens/b_model.blood"
@@ -117,13 +122,22 @@ sed -n '/^fn App.row_accessible(/,/^}/p; /^fn App.center_search(/,/^}/p' "$ws/ap
 cat >app/back_tests.blood <<'BLOOD'
 namespace app
 
+test "Back in the first run is the page's own from the rows, and from the welcome it leaves the app" {
+    let f = Front {}
+    f.s.screen = .Setup
+    f.s.first = 2
+    assert f.s.phone_back() == .Layer
+    f.s.first = 1
+    assert f.s.phone_back() == .System
+}
+
 test "Scan Paste is consumed locally and a hidden screen cannot ask for a photo" {
     let f = Front {}
     let m = heard(mut f, .Items { msg: .PasteCode }, ui.Cmds<Msg> {})
     assert m.actions.is_empty() && f.scan_paste
     for presence in [Presence.Hidden, .Deferred] {
         f.presence = presence
-        for msg in [ItemMsg.PreviewTurn { forward: true }, .PreviewRetry { key: 3 }, .TakePhoto, .Shutter, .StartItemCamera { owner: 1 }, .ItemShutter { owner: 1 }] {
+        for msg in [ItemMsg.PreviewTurn { forward: true }, .PreviewRetry { key: 3 }, .TakePhoto, .Shutter, .ScanStill { turn: 1 }] {
             let c = heard(mut f, .Items { msg: msg.clone() }, ui.Cmds<Msg> {})
             assert c.actions.is_empty()
         }

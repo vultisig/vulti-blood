@@ -514,6 +514,19 @@ alone. So first start it on a simulator, linked with a Mac's copy, then the phon
 **62. 4432 IN PLACE OF 4431, IF NEITHER 4430 NOR 4431 IS INSTALLED YET (2026-12-31 12:47 UTC): main `eea51d6ff3992494bdf7b8add516623eac87f77e`, fast gate 941
 of 941.** 61 holds word for word with this commit.
 
+**63. 4433 IN PLACE OF 4432, IF NONE OF 4430 TO 4432 IS INSTALLED YET (2026-12-31 13:32 UTC): main `19a3da7df9d2fd5ce7b9ed9d394a5b838409469d`, fast gate 953 of 953; slow gate still
+runs.** 61 and 62 hold word for word with this commit. New to look at: the home page's rings never stop while the app is in front, go on from where they stood when it is
+come back to, and the flight to a page and back plays each time; with Reduce Motion neither. The processor's share with the home page on for two minutes, if it can be read.
+
+**64. 4434 IN PLACE OF 4433, IF NONE OF 4430 TO 4433 IS INSTALLED YET (2026-12-31 14:33 UTC): main `7fd06ccdd4f0aa4210edd40486739efd00f28778`, fast gate 960 of 960; slow gate still
+runs.** 61 to 63 hold word for word with this commit. New to look at: an ask that comes in has ONE button, "Share", and pressing it shows what is shared (decision 91):
+light and dark, and the camera page's Done and Other buttons, whose ground is known to be missing until 4436.
+
+**65. 4435 IN PLACE OF 4434 (2026-12-31 15:40 UTC): main `6a7a7c4a94bc6cf2e0b112514670d07d927f1d64`, fast gate 980 of 980; slow gate runs on 4436.**
+FIRST the phone's link log and crash logs for the prompt that closed, as asked of the owner at 10:06 UTC; only then install, over whatever is there. 61 to 64 hold word for word
+with this commit. New to look at: the times to linked and of ten asks, with the Mac's agent (Mac queue 176). Known: a share's page may stay "Sending" now and then (2 in 25).
+**READ FIRST (2026-12-31 15:57 UTC): 4436, main `b7af1c731076fc04cfacdfae297b89f819e94c04`, fast gate 981 of 981, takes the place of 4435 in this item, if 4435 is not installed yet. If it is, leave it. All else in the item holds.**
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

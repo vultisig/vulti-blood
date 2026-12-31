@@ -350,16 +350,17 @@ pub fn has_session(s: app.App, id: u8) -> bool {
 
 /// When a person last asked something of the vault's other devices that is not over: 0 with nothing.
 fn asked_at(s: app.App) -> u64 { s.items.split.asked_at(s.now) }
+fn owed_since(s: app.App) -> u64 { s.items.split.owed_since(s.now) }
 /// Nothing at all has come from the other device since it was asked: it may sleep, and its session would count for `LOST_AFTER`. It is not ended for that, for
 /// nobody has to answer at once: the device is dialled beside it, and a new session takes its place.
 fn is_doubted(s: app.App, r: Run) -> bool {
-    let at = asked_at(s)
+    let at = owed_since(s)
     r.step == .Kept && !elsewhere(r) && at != 0 && r.heard.at != 0 && r.heard.at <= at && s.now >= std.num.max(at, r.began) + DOUBT
 }
 const DOUBT: u64 = 2
 /// `has_session`, without those.
 fn stands(s: app.App, id: u8) -> bool {
-    let at = asked_at(s)
+    let at = owed_since(s)
     if s.linked_to(id) && !(at != 0 && s.now >= at + DOUBT && s.has_silent(id, at)) { return true }
     for r in s.sharing.auto.runs { if r.peer == id && r.step == .Kept && !is_doubted(s, r) { return true } }
     false
@@ -402,7 +403,12 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     // the window thread. Close the old sessions as usual and resume once the disk answers.
     let paused = app.Worker.stuck()
     // Locked or opened meanwhile: each side goes on in its new part, in new sessions.
-    for r in mut s.sharing.auto.runs { if paused || r.open != now_open { app.link.Link.done(r.ch.sid, r.again); bye(mut r) } }
+    for r in mut s.sharing.auto.runs { if paused || r.open != now_open {
+        app.link.Link.done(r.ch.sid, r.again)
+        // That is no word on the other device.
+        r.dialled = 0
+        bye(mut r)
+    } }
     if s.sharing.auto.held_open != now_open {
         s.sharing.auto.held_open = now_open
         s.sharing.auto.held = .None
@@ -503,6 +509,11 @@ fn look_at_tries(mut s: app.App, there: bool) needs { app.device.Disk, app.link.
         if s.sharing.auto.tries.note(x.0, x.1, what, s.now) { changed = true }
     }
     if s.sharing.auto.tries.keep(keys) { changed = true }
+    for t in mut s.sharing.auto.tries.all {
+        let id = if t.key > app.tries.OWNERS { OWNERS + (t.key - app.tries.OWNERS).to_u8() } else { t.key.to_u8() }
+        let soon = app.link.Link.soon(id)
+        if t.soon != soon { t.soon = soon; changed = true }
+    }
     for t in mut s.sharing.auto.tries.all { if t.said.is_empty() { t.said = app.host.Host.now(.Time { at: t.at.to_i64() }).text() } }
     if changed { s.version += 1 }
 }
@@ -735,7 +746,7 @@ fn yielded(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys,
     if s.now < r.until { return }
     // The silent one that this comes in place of.
     for x in mut s.sharing.auto.runs { if x.peer == r.peer && x.step == .Kept { bye(mut x) } }
-    let _ = s.end_silent(r.peer, asked_at(s))
+    let _ = s.end_silent(r.peer, owed_since(s))
     let .Some(o) = main_own() else { over(mut r); return }
     let h = app.link.message("sync_hello")
     h.text("mark", o.mark)

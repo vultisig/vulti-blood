@@ -22,7 +22,7 @@ test "Paste on the Scan page: on Linux and Windows alone; a code's text, a pictu
             s.words.os = os
             let w = app.walk.Walk.new(move s, "")
             w.s.screen = .Scanning
-            assert has(seen(mut w), "AXButton Paste") == there && has(seen(mut w), "AXButton Choose image")
+            assert has(seen(mut w), "AXButton Paste") == (there || os == .Android) && has(seen(mut w), "AXButton Choose image")
             assert app.layout.everywhere(mut w) == ""
             w.s.items.eye.window = 23
             let before = asked(table, "paste 23")
@@ -104,7 +104,9 @@ test "Take Photo: iOS system picker and Linux and Windows camera sheets" {
             }
             w.s.items.files = true
             w.send(.Menu { which: app.MENU_ADD })
-            assert seen(mut w).contains("Take Photo") == (there || os == .Ios) && seen(mut w).contains("Choose from Photos")
+            assert seen(mut w).contains("Take Photo") == (os != .Mac) && seen(mut w).contains("Choose from Photos")
+            // Android's is in still_tests.
+            if os == .Android { w.s.close(); continue }
             if !there {
                 let photos = asked(table, "photos")
                 let cameras = asked(table, "camera")
