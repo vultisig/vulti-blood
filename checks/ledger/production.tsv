@@ -18,7 +18,6 @@ ios	I	device	-	-	Own build over own build kept the vault (4422). Over released a
 ios	S	red	reports/review-2026-12-30/secure.md	**S5. iPhone: Delete vault cannot clear the system's AutoFill list. New, read.**	.ListClear and export protection built on vulti-wip/phone-list, not on main or a phone; exports still clear while unlocked; our files set no protection class (released sets one).
 ios	T	run	-	-	iOS queue 67 (Mac offline since 31 Dec 20:35). Script reads now behind VB_DRIVE (simulator). No built iPhone app of main swept: release/check.py on the device .app; no release/build.sh ios yet.
 ios	C	run	-	-	iOS queue 67 (Mac offline since 31 Dec 20:35). Nothing of the core run on an Apple system on 0.0.27. iOS agent: the 24 parts in the iOS simulator (fork ios-core.md on vulti/targets).
-ios	P	nobody	-	-	No iPhone timing or released-app comparison; no program for it (speed-of-work/where-it-is-slow.md). Speed session to write, iOS agent to run on the iPhone Air.
 ios	M	run	-	-	iOS queue 67 (Mac offline since 31 Dec 20:35). blood test app --release 68/68 on 30 Dec (branch, 0.0.25); Linux gate covers entry. Run on current main; 2-3 devices, bad network, kill on the iPhone.
 ios	H	device	reports/production/TEST-NOW.md	on the owner's iPhone Air, over 4422	iPhone Air runs 4427 (0.0.27); only "unlocked" reported. Install 4439, do TEST-NOW "iPhone, Check first" (10 points) and write results.
 ios	D	run	-	-	iOS queue 67 (Mac offline since 31 Dec 20:35). README/compiler reds mended for libraries (31140ce9, 13a8dcf8). scripts/test-now/iphone.sh has not run to its end on a Mac: iOS agent, clean checkout.
@@ -90,7 +89,6 @@ chrome	I	nobody	reports/production/as-update.md	| Browser extensions | the same 
 chrome	S	nobody	-	-	No search of extension storage, memory, clipboard or console against released 26.9; no check. Secure session
 chrome	T	green	reports/production/TEST-NOW.md	`release/build.sh extensions` twice and the commands below once: the same sums (the try file by the commands alone); check 0 of 52	Release check 0 of 52 on the 4438 zips (main 7c86390a); no blood/ext change since
 chrome	C	green	reports/production/TEST-NOW.md	| Browser extension zips | none: no Blood code in them |	does not apply: the extension zips hold no Blood code, so no core
-chrome	P	nobody	reports/production/TEST-NOW.md	98,846 bytes, 4435: 97,942	No speed timing beside released 26.9; zip 98,846 B vs released 91,151 (ext/report.md). Speed-of-work session
 chrome	M	nobody	reports/production/TEST-NOW.md	Walked on Linux with an app of the same commit, from the same source under test names: vault open 174 of 174 sites	Part: 174 sites, two vaults 12/12, code from 2nd device. No app killed/unreachable, bad network or full disk run for the extension; no JS fuzz. Fuzz/ext sessions
 chrome	H	device	-	-	Load 4438+ zip in real Chrome/Brave on the owner's Mac or a PC; Get, Save, code, lock. Only Brave run (30 Dec, pre-0.0.27, chrome-try.md)
 chrome	D	run	reports/production/try-it.md	twice from two clean checkouts, the same bytes	Docs exist (TEST-NOW "Extensions", blood/ext/browser.md); not followed on a clean machine, only clean checkouts. Release session
@@ -102,7 +100,6 @@ edge	I	nobody	reports/production/as-update.md	| Browser extensions | the same st
 edge	S	nobody	-	-	No search of extension storage, memory, clipboard or console against released 26.9; no check. Secure session
 edge	T	green	reports/production/TEST-NOW.md	`release/build.sh extensions` twice and the commands below once: the same sums (the try file by the commands alone); check 0 of 52	Release check 0 of 52 on the 4438 zips (main 7c86390a); no blood/ext change since
 edge	C	green	reports/production/TEST-NOW.md	| Browser extension zips | none: no Blood code in them |	does not apply: the extension zips hold no Blood code, so no core
-edge	P	nobody	reports/production/TEST-NOW.md	98,846 bytes, 4435: 97,942	No speed timing beside released 26.9; zip 98,846 B vs released 91,151 (ext/report.md). Speed-of-work session
 edge	M	nobody	reports/production/TEST-NOW.md	Walked on Linux with an app of the same commit, from the same source under test names: vault open 174 of 174 sites	Part: 174 sites, two vaults 12/12, code from 2nd device. No app killed/unreachable, bad network or full disk run for the extension; no JS fuzz. Fuzz/ext sessions
 edge	H	device	-	-	A person loads the zip in Edge on a real Windows PC (or Mac) with the app of same build; Get, Save, code, lock
 edge	D	run	reports/production/try-it.md	twice from two clean checkouts, the same bytes	Docs exist (TEST-NOW "Extensions", blood/ext/browser.md); not followed on a clean machine, only clean checkouts. Release session
@@ -114,7 +111,6 @@ firefox	I	nobody	reports/production/as-update.md	| Browser extensions | the same
 firefox	S	nobody	-	-	No search of extension storage, memory, clipboard or console against released 26.9; no check. Secure session
 firefox	T	green	reports/production/TEST-NOW.md	`release/build.sh extensions` twice and the commands below once: the same sums (the try file by the commands alone); check 0 of 52	Release check 0 of 52 on the 4438 zips (main 7c86390a); no blood/ext change since
 firefox	C	green	reports/production/TEST-NOW.md	| Browser extension zips | none: no Blood code in them |	does not apply: the extension zips hold no Blood code, so no core
-firefox	P	nobody	reports/production/TEST-NOW.md	98,846 bytes, 4435: 97,942	No speed timing beside released 26.9; zip 98,846 B vs released 91,151 (ext/report.md). Speed-of-work session
 firefox	M	nobody	reports/production/TEST-NOW.md	Walked on Linux with an app of the same commit, from the same source under test names: vault open 174 of 174 sites	Part: 174 sites, two vaults 12/12, code from 2nd device. No app killed/unreachable, bad network or full disk run for the extension; no JS fuzz. Fuzz/ext sessions
 firefox	H	device	-	-	A person loads the add-on in Firefox on a real computer with the app of same build; Get, Save, code, lock
 firefox	D	run	reports/production/try-it.md	twice from two clean checkouts, the same bytes	Docs exist (TEST-NOW "Extensions", blood/ext/browser.md); not followed on a clean machine, only clean checkouts. Release session
@@ -138,7 +134,6 @@ wasm	I	nobody	-	-	does not apply: there is no released browser app to replace; o
 wasm	S	red	reports/web/demo.md	The browser stores that key unsealed beside it	Paste residue mended (0 left, 4438), but the key sealing the kept files and device keys lies unsealed in the profile; clipboard can keep a secret
 wasm	T	red	reports/web/demo.md	| Touch ID, Secure Enclave | STAND-IN: the check always says yes; keys as above |	Published app stands in for Touch ID (always yes); a browser has none. Release check itself is 0. owner: accept for an experiment or gate it
 wasm	C	nobody	-	-	Only xchacha and p256 ran under node/Chromium (older compiler); no whole core-vs-Rust differential on wasm32 with 565f42c7. Core session
-wasm	P	nobody	reports/web/demo.md	**With 1,000 logins** (4438, Chromium, one run	Module 10.0 MB; 3 s stalls with 1,000 logins; no released wasm app and no timing against the Rust on wasm. Speed-of-work + wasm
 wasm	M	nobody	reports/web/demo.md	**Release build 4438** (main `7c86390a6`	Part: 4438 781+81+24 checks, drops 383, app 548, two devices in page, 1,000 logins. No tab killed mid-save, full quota or bad network run
 wasm	H	device	reports/production/TEST-NOW.md	**Not run: Safari, a phone, pairing on this module.	A person opens app.html on a real computer, a phone, and Safari; make vault, reload, unlock, backup and restore
 wasm	D	run	-	-	Follow demo.md "Build it" / release/build.sh wasm on a clean machine; README still says 0.0.22. Release + wasm sessions
@@ -146,3 +141,6 @@ wasm	E	run	reports/web/demo.md	twice with empty caches the same bytes	release/bu
 wasm	V	nobody	reports/web/demo.md	**Release build 4438** (main `7c86390a6`	Part: 4438 suites on 0.0.27, 0 bad; code by LLVM 18.1; core not re-proved on wasm32. Core + wasm sessions
 watch	R	red	reports/production/store-rules.md	### 2a. Notices and privacy manifest in the Apple bundles	notices mended on vulti-wip/linked-notices 64b1ce885 (also apple-notices; coordinator to choose), not on main, built on no Mac; then device
 mac	L	run	-	-	Thin words: ui-text is in pinned toolkit 7877893d (move-0.0.27/toolkit.md), never pictured. Mac agent: render.md 5k/5l and pictures beside Swift app on 4439.
+chrome,edge,firefox	P	red	reports/speed-of-work/extension-and-web.md	The zip is 8 % larger than the released one (98,846 bytes, 91,151)	speed: no difference beside released 26.9 on Linux (40 rounds; two rows not run in Firefox); red by size only, if the zip counts
+wasm	P	red	reports/speed-of-work/extension-and-web.md	| Imported | 4,430 | 4,116 |	1,000 logins: import 4.4 s, opening 3.4-3.9 s, page stands still; P-384 slower than the Rust crate. Web session, then core.
+ios	P	run	reports/speed-of-work/iphone.md	**No iPhone and no simulator has run this yet.**	iOS agent: ios/ui_shell/time.sh on vulti-wip/speed-rows 0342bd637; a phone needs a trial app id (owner:).
