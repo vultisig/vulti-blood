@@ -82,7 +82,7 @@ pub fn can_add_watch(s: app.App) -> bool {
 /// A one-device vault that its watch opened: what changes its keys needs the code's share.
 pub fn wants_code(s: app.App) -> bool { s.open.there() && s.key_share == 0 && !s.system.cosign.rows.is_empty() && s.open.stored.one_device() }
 /// Unlock asks for the name first and then the watch (`askUnlock`), where a one-device vault opens with its key otherwise.
-pub fn watch_opens(s: app.App) -> bool { s.system.cosign.helped }
+pub fn watch_opens(s: app.App) -> bool { s.main_one && s.system.cosign.helped }
 pub fn adding_watch(s: app.App) -> bool { !s.system.wrist.adding.is_empty() }
 /// A run of these is on, or the watch is being asked.
 pub fn wrist_on(s: app.App) -> bool { let w = s.system.wrist; !w.adding.is_empty() || !w.helping.is_empty() || w.asking || w.opened != 0 }
