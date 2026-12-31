@@ -39,6 +39,8 @@ pub enum Job {
     Png { picture: app.keys.Pixels, name: str }
     /// The rest of an opening, once this vault's devices, or its key, have opened it: ten thousand logins take seconds.
     Enter { stored: app.stored.Stored, unlocked: u64, now: u64, then: Entering }
+    /// The next part of that: see `Answer.Opening`.
+    EnterOn { open: app.session.Open, came: Vec<u8>, now: u64, then: Entering }
     /// The vault `name` opened with `key`, which is the job's; 0: with the code `text`.
     Open { key: u64, text: str, passphrase: str, name: str, reason: str, now: u64 }
     /// The end of what the state has let go of.
@@ -62,6 +64,8 @@ pub enum Answer {
     File { name: str, bytes: Vec<u8> }
     /// Read, and shown before it is written. `came`: what was merged into it.
     Entered { open: app.session.Open, came: Vec<u8>, then: Entering }
+    /// It takes longer: another job goes on with it, unless a Lock or a Cancel comes first. Nothing of it is read or shown yet.
+    Opening { open: app.session.Open, came: Vec<u8>, now: u64, then: Entering }
     /// The person said no, or there is no such vault here.
     Declined
     /// Its key and the name go back: a backup may bring the vault here (group C).
@@ -104,7 +108,8 @@ fn Entering.end(e: Entering) { match e { .Key { share } => app.call.end(share), 
 /// `App`: it belongs to neither, and always lands: a helper waits for what comes of it.
 @derive(Copy, Eq) pub enum Span { Run, Vault, App }
 /// `keeps`: what comes of it goes into the vault, for the person: Lock waits for it as for a save, and says so where it cannot (`App.halfway`).
-pub struct Running { id: u64, span: Span, what: str, keeps: bool = false }
+/// `opens`: an unlock (`Job.unlocks`).
+pub struct Running { id: u64, span: Span, what: str, keeps: bool = false, opens: bool = false }
 
 /// The thread, or threads, that run jobs.
 pub service Worker {
@@ -118,11 +123,15 @@ pub service Worker {
 }
 
 /// The name `is_running` asks by.
-pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Even => "even", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
+pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Even => "even", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } | .EnterOn { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
 
 /// The first half of a change that the person made: files are sealed before their entries are saved, imported codes placed, a backup's records merged.
 /// Every other job of the open vault reads, or writes what is made anew at the next unlock.
 fn Job.keeps(j: Job) -> bool { match j { .Items { job } => app.items.keeps(job), .Sharing { job } => job is .Merge { .. }, _ => false } }
+/// An unlock, which can be begun again: a Lock ends it as Cancel does. Not one with a new emergency key still to be shown, or a new device (`App.locks_after`).
+fn Job.unlocks(j: Job) -> bool {
+    match j { .Open { .. } => true, .Enter { then, .. } | .EnterOn { then, .. } => then is .Key { .. } || then is .Other || then is .Watch, _ => false }
+}
 fn App.job_halfway(s: App) -> bool { for r in s.running { if r.keeps { return true } }; false }
 /// Such a job, or before it the system, which makes the photos plain one after another.
 pub fn App.halfway(s: App) -> bool {
@@ -133,7 +142,7 @@ pub fn App.halfway(s: App) -> bool {
 /// Starts `job` after this turn. Its number.
 pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
     s.last_job += 1
-    s.running.push(Running { id: s.last_job, span, what: job.what(), keeps: span == .Vault && job.keeps() })
+    s.running.push(Running { id: s.last_job, span, what: job.what(), keeps: span == .Vault && job.keeps(), opens: job.unlocks() })
     s.jobs.push((s.last_job, move job))
     s.last_job
 }
@@ -298,8 +307,8 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
         let (id, answer) = move got
         if !late { s.out -= 1 }
         if s.saving() && !answer.beside() { s.late.push((id, move answer)); continue }
-        let wanted = false
-        for r in s.running { if r.id == id { wanted = true; if r.what == "quick" && answer is .Refused { .. } { s.quick_part = Turns {} } } }
+        let (wanted, opening) = (false, false)
+        for r in s.running { if r.id == id { wanted = true; opening = r.what == "open"; if r.what == "quick" && answer is .Refused { .. } { s.quick_part = Turns {} } } }
         s.running.retain { r => r.id != id }
         if wanted && s.left_note_picture(id, answer) { wanted = false; app.items.undo(answer) }
         else if s.dropped.contains(id) { s.dropped.retain { d => d != id }; app.items.undo(answer) }
@@ -311,6 +320,8 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
             drop_answer(move answer)
             continue
         }
+        // The check was kept with the first part of it, and there is no vault that it is for.
+        if opening && answer is .Refused { .. } && !s.open.there() { app.device.Keys.let_go() }
         let went: Result<(), app.call.Fault> = try s.land(move answer)
         if went is .Err(e) { s.trouble(e) }
         s.version += 1
@@ -324,6 +335,7 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Key { key, picture } => key_read(mut s, key, picture)?,
         .File { name, bytes } => s.key_made(name, move bytes),
         .Entered { open, came, then } => entered(mut s, move open, move came, then)?,
+        .Opening { open, came, now, then } => { let _ = s.start(.Run, .EnterOn { open: move open, came: move came, now, then: move then }) }
         .Declined => { s.stop(); s.rest() }
         .NoVault { key, name } => { let picture = s.scanned.is_empty(); s.stop(); s.offer_restore(move name, key, picture) }
         .Done => (),
@@ -347,7 +359,7 @@ fn drop_answer(move a: Answer) {
         .Sealed { text } => { let t = move text; std.text.zeroize(mut t) }
         .File { bytes, .. } => { let b = move bytes; b.zeroize() }
         .Key { key, .. } => app.call.end(key),
-        .Entered { open, then, .. } => { let o = move open; o.end(); then.end() }
+        .Entered { open, then, .. } | .Opening { open, then, .. } => { let o = move open; o.end(); then.end() }
         .NoVault { key, name } => { let n = move name; std.text.zeroize(mut n); app.call.end(key) }
         .Rebuilt { list, .. } => app.host.spent(move list),
         .Done | .QuickPart { .. } | .Closed { .. } | .Declined | .Kept { .. } | .OwnKeys { .. } => (),
@@ -362,7 +374,7 @@ fn drop_answer(move a: Answer) {
 
 /// Its job had `Keys.keep`.
 fn Answer.kept(a: Answer) -> bool {
-    match a { .Entered { .. } => true, .Sharing { answer } => answer is .Person { yes: true, .. } || answer is .Renewed { .. }, _ => false }
+    match a { .Entered { .. } | .Opening { .. } => true, .Sharing { answer } => answer is .Person { yes: true, .. } || answer is .Renewed { .. }, _ => false }
 }
 
 /// One job to its end, on whatever thread this is.
@@ -391,9 +403,11 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             .File { name, bytes: app.device.png_of(p) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "Not saved" } } }
         }
         .Enter { stored, unlocked, now, then } => {
-            let (o, came) = try { app.keys.enter_shown(move stored, unlocked, now)? } catch { e => { then.end(); fail e } }
-            .Entered { open: move o, came, then }
+            let (o, came) = try { app.keys.enter_begun(move stored, unlocked)? } catch { e => { then.end(); fail e } }
+            entered_on(move o, move came, now, move then)?
         }
+        // The check that opened it was kept with the first part (`open_with`).
+        .EnterOn { open, came, now, then } => entered_on(move open, move came, now, move then)?
         .End { old } => { let o = move old; o.end(); .Done }
         .Save { open, all, notes, now, then } => run_save(move open, move all, notes, now, move then)
         .Close { open, unsaved } => {
@@ -408,7 +422,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
         // What `.Quick` does when nothing changed.
         .Again => { app.stored.agent_again(); app.stored.stores_again(); app.places.even(); .Done }
         .Even => { app.places.even(); .Done }
-        .Quick { work } => {
+        .Quick { work } => try {
             let w = move work
             defer w.wipe()
             w.agent = true
@@ -429,6 +443,9 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             let i = mac.wire.In.new(w.entries)
             for _ in 0..i.count(8) ?? 0 { all.push(i.entry() ?? { break }) }
             .Rebuilt { list: app.fill.listing(all), of }
+        } catch { app.call.Fault { tag, why } =>
+            // Android closes the device key as the phone locks: the next Unlock makes the store.
+            if tag == 7 && app.this_os.OS == .Android { .Done } else { fail app.call.Fault { tag, why } }
         }
         .Seal { share, spare, passphrase, name, decoy } => {
             let p = move passphrase
@@ -469,7 +486,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             defer w.wipe()
             let yes = app.locked.keep(mut w)?
             // To an account here at once (`memberSaved`).
-            if yes && w.shared { let _ = app.accounts.deliver() }
+            if yes && w.shared { let _ = app.accounts.deliver(w.now) }
             .Kept { turn, edit, shared: w.shared, yes }
         }
         .Sharing { job } => .Sharing { answer: app.sharing.run(move job)? },
@@ -493,9 +510,17 @@ fn open_with(key: u64, text: str, passphrase: str, name: str, reason: str, now: 
     }
     let st = v
     let (u, share) = try { app.keys.unlock_with(st, k)? } catch { e => { st.end(); fail e } }
-    let (o, came) = try { app.keys.enter_shown(move st, u, now)? } catch { e => { app.call.end(share); fail e } }
+    let (o, came) = try { app.keys.enter_begun(move st, u)? } catch { e => { app.call.end(share); fail e } }
+    let a = entered_on(move o, move came, now, .Key { share })?
     app.device.Keys.keep()
-    .Entered { open: move o, came, then: .Key { share } }
+    move a
+}
+
+/// A vault that is unlocked: read, or a part of the way there.
+fn entered_on(move open: app.session.Open, move came: Vec<u8>, now: u64, move then: Entering) -> Answer needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+    let o = move open
+    let read = try { if o.open_on()? { o.read(now)?; true } else { false } } catch { e => { o.end(); then.end(); fail e } }
+    if read { .Entered { open: move o, came: move came, then: move then } } else { .Opening { open: move o, came: move came, now, then: move then } }
 }
 
 // ------------------------------------------------------------- the threads

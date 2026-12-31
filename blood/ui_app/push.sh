@@ -20,6 +20,7 @@ held() { python3 "$root/release/names.py" --check "$1" || { echo "push: $1 has n
 export GIT_COMMITTER_NAME=vulti-admin GIT_COMMITTER_EMAIL=32980929+vulti-admin@users.noreply.github.com
 # The verdicts on what stays in memory hold for the machine code of this compiler and this LLVM: both are said.
 llvms=$(ls /usr/lib/*/libLLVM.so.* 2> /dev/null | tr '\n' ' ')
+VB_GATE=1 "$root/scripts/compiler.sh" push || exit 2
 echo "push: $(blood --version), SHA-256 $(sha256sum < "$(command -v blood)" | cut -c1-16); libLLVM: ${BLOOD_LIBLLVM:-not named, so the newest of $llvms}; C: ${BLOOD_CC:-not named}; back end: ${BLOOD_RELEASE_CC:-not named}"
 # The workspaces are made anew each time; what Blood has compiled of them before stays in stores of our own (db.sh says why), one for each workspace's path. They answer by the content of each source, and the program is the same, byte for byte, with them and without (VB_DB=off).
 db_app=$("$here/db.sh" push-app "$ws"); db_mac=$("$here/db.sh" push-mac "$ws.mac")
@@ -31,11 +32,16 @@ python3 "$here/disks.py" || { echo "push: a disk without checked_read or checked
 python3 "$here/symbols.py" || { echo "push: a symbol without a shape" >&2; exit 1; }
 # Every script can be read by macOS's own sh: Linux' reads what that one does not (checks/sh32.py).
 python3 "$root/checks/sh32.py" || { echo "push: a script that the sh of a Mac cannot read" >&2; exit 1; }
+# One place names the compiler, and everything that builds Blood refuses another (scripts/compiler-check.sh; seconds).
+sh "$root/scripts/compiler-check.sh" || { echo "push: something builds with another compiler than release/pins'" >&2; exit 1; }
 # Every icon and the app's own mark are Vulti Blood's red shield (decision 90): under a second.
 sh "$root/checks/brand.sh" || { echo "push: an icon that is not the red shield" >&2; exit 1; }
+# What the Windows runs compile first of all, against stand-ins: a call of system.c that has none there would end each of them in the build.
+bash "$root/checks/windows/activation.sh" || { echo "push: checks/windows/activation.sh" >&2; exit 1; }
 # Every text is in all ten languages. VULTI_SRC: the clone of the released app, beside Blood's.
 vulti=${VULTI_SRC:-$(dirname "$BLOOD_SRC")/vulti}
 [ -d "$vulti/i18n" ] || { echo "push: no clone of the released app at $vulti (VULTI_SRC): its words can't be compared" >&2; exit 2; }
+python3 "$here/help-check.py" "$vulti" || { echo "push: the Help is out of step with the site's" >&2; exit 1; }
 python3 "$here/words.py" "$vulti" || { echo "push: a text that is not in every language" >&2; exit 1; }
 # The pins of the proofs are of this tree, and each proof's stager still finds in it what it was made of (ten seconds, no prover; `--inputs` names what it
 # wants of the machine). After a change of a pinned source: pin-inputs.py --since <before>; a stager that stops is for whoever keeps the proofs.
@@ -86,6 +92,8 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
         fi
     fi
     rm -rf "$ws"; "$here/workspace.sh" "$ws"; held "$ws"
+    # A line of the lists of broken copies that breaks nothing any more proves nothing: whoever changed the code under it mends the line (three seconds).
+    said=$(sh "$here/stale.sh" "$ws" 2>&1) || { echo "$said" >&2; echo "push: a broken copy that breaks nothing (stale.sh); nothing is pushed" >&2; exit 1; }
     now=$(files)
     if [ -n "$tested" ]; then short=1; fi
     if [ "$now" = "$tested" ]; then
@@ -105,7 +113,7 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     "$fill/test.sh" "$ws.fill" > "$out.fill" 2>&1 & autofill=$!
     "$here/others.sh" "$ws.others" > "$out.others" 2>&1 & others=$!
     # The core's own tests (scripts/check.sh and check-others.sh) are the slow gate's, which runs after the landing: here it is said which of them the push owes.
-    echo "push: the core's own tests are NOT run here; owed to the slow gate: $(PATH="$(dirname "${VB_ROOT_BLOOD:-$HOME/.blood/bin/blood}"):$PATH" python3 "$root/scripts/changed.py" origin/main 2> /dev/null | tr '\n' ' ' || :)"
+    echo "push: the core's own tests are NOT run here; owed to the slow gate: $(python3 "$root/scripts/changed.py" origin/main 2> /dev/null | tr '\n' ' ' || :)"
     # Once: when main moved, what came was looked at by whoever pushed it.
     next=; if [ -z "$short" ]; then "$here/next.sh" "$ws.next" > "$out.next" 2>&1 & next=$!; fi
     # The walks of checks/walks still build, and a few go.

@@ -262,7 +262,7 @@ fn math(which: u64, x: f32, y: f32) -> u64 needs { picture.Libm, picture.Libmf }
         3 => one(picture.Libmf.powf(x, y)),
         4 => one(picture.Libmf.hypotf(x, y)),
         5 => one(picture.gallery.powi(x, y.to_bits())),
-        6 => one(x.rem_euclid(y)),
+        6 => one(picture.gallery.rem_euclid(x, y)),
         7 => one(x % y),
         8 => one(x.round()),
         9 => one(x.floor()),

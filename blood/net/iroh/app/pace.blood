@@ -76,4 +76,3 @@ fn Engine.tell_states(mut e: Engine) needs { std.sys.Clock } {
     if e.untold || urgent { e.told_at = t; e.untold = false; ring(e.bells) }
 }
 
-fn ring(bells: std.sync.Shared<std.sync.Mutex<Bells>>) { bells.with_mutex({ mut b => for w in b.all { w.wake() } }) }

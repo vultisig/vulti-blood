@@ -15,7 +15,7 @@ echo 'Package { name: "app", src: "." }' >app/package.blood
     sed -n '/^pub const REQ_WANTS_FRAME:/p' "$ws/pkg/ui/android/android.blood"
     sed -n '/^pub const EV_TICK:/p' "$ws/pkg/ui/window/core.blood"
     sed -n '/^@derive.* enum Presence /p' "$ws/app/main.blood"
-    sed -n '/^const \(SETTLE\|LIVELY\|STEADY_FRAME\):/p; /^pub fn frame_time(/,/^}/p; /^struct Orbit {/,/^}/p; /^fn Orbit.step(/,/^}/p; /^fn Orbit.lively(/p; /^fn App.motion_active(/p; /^fn App.motion_quick(/p; /^fn App.motion_due(/p; /^fn App.advance_motion(/,/^}/p' "$ws/app/screens/motion.blood"
+    sed -n '/^const \(SETTLE\|LIVELY\|STEADY_FRAME\|REST\):/p; /^pub fn frame_time(/,/^}/p; /^struct Orbit {/,/^}/p; /^fn Orbit.step(/,/^}/p; /^fn Orbit.lively(/p; /^fn App.motion_active(/p; /^fn App.motion_quick(/p; /^fn App.motion_due(/p; /^fn App.advance_motion(/,/^}/p' "$ws/app/screens/motion.blood"
     cat <<'BLOOD'
 struct Wave { live: bool = false, began: u64 = 0, back: bool = false, progress: f32 = 0.0, from: f32 = 0.0 }
 struct Play { running: bool = false, time: u64 = 0 }
@@ -23,6 +23,14 @@ fn Play.advance(mut p: Play, now: u64) { p.time = now; p.running = false }
 struct Help { open: Option<u64> = .Some(1), play: Play = Play {} }
 struct Browsers { play: Play = Play {} }
 struct System { help: Help = Help {}, browsers: Browsers = Browsers {} }
+// The home's sky keeps to the rings' pace: here it stands.
+struct Sky { full: bool = false }
+fn Sky.quick(_y: Sky) -> bool { false }
+fn Sky.step(mut _y: Sky, _now: u64, _took: f32, _angles: [f32; 7], _paces: u64) {}
+const PACES: u64 = 0
+struct SkyRoom { clear: Vec<u64> = [] }
+fn App.sky_room(_s: App, _w: f32, _h: f32) -> SkyRoom { SkyRoom {} }
+fn App.plain_angles(_s: App) -> [f32; 7] { [0.0; 7] }
 struct Picker { progress: f32 = 1.0 }
 fn Picker.advance(mut _p: Picker, _now: u64) {}
 @derive(Copy, Eq) enum Part { Other, Sync }
@@ -30,7 +38,7 @@ struct Lesson { part: Part = .Other, seconds: f32 = 0.0 }
 fn Lesson.advance(mut _l: Lesson, _of: u64, _now: u64) {}
 fn App.intro(_s: App) -> u64 { 0 }
 fn App.intro_moves(_s: App) -> bool { false }
-struct App { picker: Picker = Picker {}, lesson: Lesson = Lesson {}, sync_pulse: bool = false, still: bool = false, window: bool = true, home: bool = false, system: System = System {}, orbit: Orbit = Orbit {}, wave: Wave = Wave {} }
+struct App { picker: Picker = Picker {}, lesson: Lesson = Lesson {}, sync_pulse: bool = false, still: bool = false, window: bool = true, home: bool = false, system: System = System {}, orbit: Orbit = Orbit {}, wave: Wave = Wave {}, sky: Sky = Sky {}, w: f32 = 390.0, tall: f32 = 800.0, untouched: f32 = 0.0, by_processor: bool = false }
 fn App.home_moves(s: App) -> bool { s.home && !s.still }
 fn App.help_moves(s: App) -> bool { s.system.help.play.running && !s.still }
 struct Front { s: App = App {}, presence: Presence = .Visible }

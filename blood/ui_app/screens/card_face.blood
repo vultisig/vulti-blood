@@ -141,7 +141,8 @@ fn card_piece(s: App,mut v: ui.View<Msg>,id: str,key: str,label: str,value: str,
     v.describe(0,value)
 }
 
-fn card_cvv(s: App,mut v: ui.View<Msg>,id: str,ink: ui.Color) {
+/// `edge`: how wide each of its two signs is.
+fn card_cvv(s: App,mut v: ui.View<Msg>,id: str,ink: ui.Color,edge: f32) {
     let draft = id.is_empty()
     let at = card_at("cvv") ?? return
     let cell = if draft { s.typed[at].cell } else { s.seen }
@@ -161,8 +162,17 @@ fn card_cvv(s: App,mut v: ui.View<Msg>,id: str,ink: ui.Color) {
         let action = if draft { Msg.CardShow { key: "cvv" } } else { Msg.Reveal { key: "cvv" } }
         let word = s.t(if visible { "Hide" } else { "Reveal" })
         let label = s.t("CVV")
-        app.look.icon_as(mut v,"eye","$word $label",if visible { "eye.slash" } else { "eye" },ink,.Button,action,"",44.0,15.0,0u8,44.0)
-        app.look.icon_as(mut v,"copy",card_copy_name(s,"CVV"),if card_copy_done(s,id,"cvv") { "checkmark" } else { "doc.on.doc" },ink,.Button,card_copy_msg(id,"cvv"),"",44.0,15.0,0u8,44.0)
+        app.look.icon_as(mut v,"eye","$word $label",if visible { "eye.slash" } else { "eye" },ink,.Button,action,"",edge,15.0,0u8,44.0)
+        app.look.icon_as(mut v,"copy",card_copy_name(s,"CVV"),if card_copy_done(s,id,"cvv") { "checkmark" } else { "doc.on.doc" },ink,.Button,card_copy_msg(id,"cvv"),"",edge,15.0,0u8,44.0)
+    }
+}
+
+fn card_show(s: App,mut v: ui.View<Msg>,show: str,wide: f32,draft: bool,visible: bool,ink: ui.Color) {
+    let msg = if draft { Msg.CardShow { key: "number" } } else { Msg.Reveal { key: "number" } }
+    v.button_box("show",show,.Fixed { pt: wide },.Fixed { pt: 44.0 },v.style(ui.Style { font: ui.Font.sized(15.0,ui.FACE_SEMIBOLD),pad: ui.Insets.xy(0.0,12.0),color: .Some(ink),bg: .Some(ui.Color.clear()),pressed_opacity: .Some(0.48) }),move msg)
+    if !draft && !visible {
+        v.describe_name(s.t("Reveal"))
+        v.describe_help(s.t("Number"))
     }
 }
 
@@ -246,28 +256,23 @@ fn card_face(s: App,mut v: ui.View<Msg>,id: str,title: str,network: str,holder: 
                     if space > 0.0 { card_piece(s,mut v,id,"expiry","Expiry",expiry,space,ink) }
                 }
             }
+            let show = s.t(if visible { "Hide" } else { "Show" })
+            let btn = std.num.max(52.0,v.measure_text(show,ui.Font.sized(15.0,ui.FACE_SEMIBOLD))+12.0)
+            // The CVV with its two signs is 162 wide. Where Show has no room beside it, it stands under it.
+            let under = cvv && 162.0+btn > inner
             v.row("bottom",ui.Box { min_h: 44.0,align: .Center }) { mut v =>
                 let exp = if expiry.is_empty() { 0.0f32 } else { 86.0f32 }
-                let show = s.t(if visible { "Hide" } else { "Show" })
-                let font = ui.Font.sized(15.0,ui.FACE_SEMIBOLD)
-                let btn = std.num.max(52.0,v.measure_text(show,font)+12.0)
                 let left = std.num.max(0.0,inner-exp-btn)
                 if cvv {
-                    card_cvv(s,mut v,id,ink)
+                    card_cvv(s,mut v,id,ink,std.num.clamp((inner-74.0)/2.0,24.0,44.0))
                     v.spacer("space",.Fill,.Fixed { pt: 1.0 })
                 } else {
                     card_piece(s,mut v,id,"cardholder","Cardholder",holder,left,ink)
                     if exp > 0.0 { card_piece(s,mut v,id,"expiry","Expiry",expiry,exp,ink) }
                 }
-                if !number.is_empty() {
-                    let msg = if draft { Msg.CardShow { key: "number" } } else { Msg.Reveal { key: "number" } }
-                    v.button_box("show",show,.Fixed { pt: btn },.Fixed { pt: 44.0 },v.style(ui.Style { font,pad: ui.Insets.xy(0.0,12.0),color: .Some(ink),bg: .Some(ui.Color.clear()),pressed_opacity: .Some(0.48) }),move msg)
-                    if !draft && !visible {
-                        v.describe_name(s.t("Reveal"))
-                        v.describe_help(s.t("Number"))
-                    }
-                }
+                if !number.is_empty() && !under { card_show(s,mut v,show,btn,draft,visible,ink) }
             }
+            if under && !number.is_empty() { card_show(s,mut v,show,btn,draft,visible,ink) }
         }
     }
     if card_detail_key(s.unfit) || (copy_issuer && s.unfit == "issuer") { app.look.hint(mut v,"unfit",s.t(UNFIT),app.look.ink(s.dark)) }

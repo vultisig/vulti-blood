@@ -23,6 +23,15 @@ test "help.json is read whole or not at all; a kind of block that is new is left
     }
 }
 
+test "the help speaks of no switch for the link's way: the site's sentences about it go, the rest stays, and a line that names it in other words is left out" {
+    let old = "Apart, they use tailcat, and iroh beside it. Settings, **On trial** turns iroh off and counts which one connected first."
+    let listed = "**A second way to connect, on trial:** iroh beside tailcat. Settings, On trial has a switch and counts for each. iroh uses free public relays."
+    let d = app.help.read(std.bytes.of_str(HELP.replace("{\"p\":\"Only when it is open.\"}", "{\"p\":\"$old\"},{\"p\":\"See On trial.\"}").replace("{\"ul\":[\"a\",\"b\"]}", "{\"ul\":[\"a\",\"$listed\",\"Turn it off under On trial.\"]}"))) ?? { assert false; return }
+    assert d.subjects[0].tech.len() == 2
+    assert d.subjects[0].tech[1] is .Para { text } && text == "Apart, they use tailcat, and iroh beside it."
+    assert d.subjects[1].use_[0] is .List { items, .. } && items == ["a", "**A second way to connect:** iroh beside tailcat. iroh uses free public relays."]
+}
+
 fn said(r: app.help.Run) -> str { "${match r.look { .Plain => "", .Bold => "b:", .Code => "c:", .Link => "l:" }}${r.text}" }
 
 test "a line's bold, code and links; what is not whole stays as it is; a link goes to a page of ours, to https, or nowhere" {

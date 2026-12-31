@@ -1,0 +1,51 @@
+--- a/pkg/ui/android/java/org/bloodlang/ui/BloodView.java
++++ b/pkg/ui/android/java/org/bloodlang/ui/BloodView.java
+@@ -500,3 +500,6 @@
+     @Override public void surfaceChanged(SurfaceHolder holder, int format, int w, int h) {
+-        density = getResources().getDisplayMetrics().density;
++        shown = holder;
++        surfaceWidth = w;
++        surfaceHeight = h;
++        density = pointScale(w);
+         float d = density;
+@@ -748,2 +751,25 @@
+ 
++    private boolean growsWhole;
++    private int surfaceWidth, surfaceHeight;
++    private SurfaceHolder shown;
++
++    /** The system's text size grows all that is drawn, not each text: the window is as many points smaller. Before the view is shown. */
++    public void growWhole() { growsWhole = true; }
++
++    /** How many pixels a point is, once there is a surface. */
++    public float pointScale() { return density > 0f ? density : getResources().getDisplayMetrics().density; }
++
++    private float pointScale(int width) {
++        android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
++        if (!growsWhole) return metrics.density;
++        return wholeScale(metrics.density, TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 17, metrics), width);
++    }
++
++    /** As much as a text of 17 sp grows, but never so much that the window is narrower than 195 points; a narrower one stays as it is. */
++    static float wholeScale(float density, float text17, int width) {
++        float grown = text17 / 17f;
++        if (!(grown > 0f) || !Float.isFinite(grown)) return density;
++        return Math.min(grown, Math.max(density, width / 195f));
++    }
++
+     private static final int TEXT_SCALE = 266;
+@@ -759,3 +785,4 @@
+             float pixels = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics);
+-            table.putFloat(pixels / metrics.density);
++            // What grows with the window must not grow again.
++            table.putFloat(growsWhole ? sp : pixels / metrics.density);
+         }
+@@ -767,2 +794,3 @@
+         if (worker != null) reportTextScale();
++        if (growsWhole && ready && pointScale(surfaceWidth) != density) surfaceChanged(shown, 0, surfaceWidth, surfaceHeight);
+         refreshRate();
+@@ -2655,3 +2683,3 @@
+             float friction = ViewConfiguration.getScrollFriction();
+-            float physicalCoeff = SensorManager.GRAVITY_EARTH * 39.37f * (density * 160.0f) * 0.84f;
++            float physicalCoeff = SensorManager.GRAVITY_EARTH * 39.37f * (android.content.res.Resources.getSystem().getDisplayMetrics().density * 160.0f) * 0.84f;
+             double l = Math.log(INFLEXION * Math.abs((double)initialVelocity) / (friction * physicalCoeff));

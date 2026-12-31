@@ -16,6 +16,11 @@ priv const FREE_WINDOW: u64 = 32
 /// overflows the 32 places a relay has for a device, and there and back is then lost again.
 priv const FAR: u64 = 10_000
 priv const MOST_AT_ONCE: u64 = 16
+/// By a relay (`Stack.begins` says so with fewer than its places) that many go at once, and then so many in one ms: what is beyond its places pushes out what
+/// has waited longest, and after a loss that is what was sent again.
+priv const RELAY: u64 = 32
+priv const RELAY_EACH: u64 = 1
+priv const RELAY_MOST: u64 = 12
 /// The least MSS believed of a peer, so that it cannot ask for a header a byte. gVisor's `TCPMinimumMSS`.
 priv const LEAST_MSS: u64 = 88
 /// What an MSS option that is not there means for IPv6 (RFC 9293 section 3.7.1).
@@ -35,12 +40,16 @@ priv enum Phase { Dialling, Answering, Synced, TimeWait, Dead }
 @derive(Copy, Eq)
 priv enum Owner { App, Queue, Nobody }
 
+/// The window before a timeout, and when that was.
+@derive(Copy)
+priv struct Before { at: u64, cwnd: u64, ssthresh: u64, cubic: Cubic }
+
 /// Sequence numbers, `to` not included. `when`: of two pieces that came, the one that grew later has the higher.
 @derive(Copy)
 priv struct Piece { from: u32, to: u32, when: u64 }
 
 @derive(Copy)
-priv struct Limits { me: [u8; 16], receive: u64, widest: u64, scale: u8, time_wait: u64, give_up: u64 }
+priv struct Limits { me: [u8; 16], receive: u64, widest: u64, offers: u64, scale: u8, stamps: bool, begins: u64, time_wait: u64, give_up: u64 }
 
 priv struct Conn {
     owner: Owner,
@@ -85,12 +94,26 @@ priv struct Conn {
     /// Selective ACKs (RFC 2018, 6675): both sides take them; what the peer has beyond `una`; after the last sent again
     /// (`HighRxt`); and `RescueRxt`.
     sacks: bool,
+    /// Both sides send their clocks. `recent`: the peer's, to be told back.
+    stamps: bool,
+    stamp_from: u32,
+    recent: u32,
     sacked: Vec<Piece>,
     high: u32,
     rescue: u32,
     /// `max` when something was last sent again.
     mark: u32,
     sent_at: u64,
+    /// When what was sent again last should have been told of, and whether it was looked at once already since the peer said anything new.
+    look_at: u64,
+    looked: bool,
+    /// By a relay (`calms`): after how many round trips without a loss the window is tried wider, how many there were, the window at the last loss, and the shortest round trip.
+    calm: u64,
+    calms: u64,
+    lost_at: u64,
+    quick: u64,
+    /// What the first of these timeouts found.
+    before: Option<Before>,
     /// When anything was, an ACK too.
     spoke_at: u64,
 
@@ -133,6 +156,12 @@ priv struct Conn {
     rest_at: u64,
     /// `rnxt` when `edge` was moved last.
     edge_at: u32,
+    /// And when the peer was told last.
+    said: u32,
+    /// `Stack.ours`.
+    ours: bool,
+    /// `Stack.begins`; 0: the stack's.
+    begins: u64,
     /// The handshake was done once: whoever listens gets it, whatever became of it since.
     stood: bool,
     heard: u64,
@@ -166,10 +195,10 @@ priv fn conn(owner: Owner, phase: Phase, peer: [u8; 16], peer_port: u16, port: u
         window: 0, window_max: 0, window_seq: 0, window_ack: 0, shift: 0, mss: MSS,
         cwnd: FIRST_WINDOW * MSS, ssthresh: NEVER, grown: 0, cubic: cubic(now), start: start(iss.wrapping_add(1), now), flown: 0, wide: 0, dups: 0, recovering: false, partial: false,
         // RFC 6582 section 3.2: the first sequence number; here always the one after.
-        recover: iss.wrapping_add(1), again: false, sacks: true, sacked: [], high: iss, rescue: iss, mark: iss, sent_at: now, spoke_at: now,
+        recover: iss.wrapping_add(1), again: false, sacks: true, stamps: true, stamp_from: iss.wrapping_mul(0x9e37_79b1), recent: 0, sacked: [], high: iss, rescue: iss, mark: iss, sent_at: now, spoke_at: now,
         srtt: 0, rttvar: 0, rto: FIRST_RTO, timed: .None, tries: 0, since: now,
-        rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, wide_in: 0, wide_out: 0, flow: 0, counted: 0, flow_at: now, wants: 0, rest_at: NEVER, edge_at: 0, stood: false, heard: now,
-        ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, end_at: NEVER, burst: 0, burst_at: 0, more_at: NEVER,
+        rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, wide_in: 0, wide_out: 0, flow: 0, counted: 0, flow_at: now, wants: 0, rest_at: NEVER, edge_at: 0, said: 0, ours: false, begins: 0, stood: false, heard: now,
+        ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, end_at: NEVER, burst: 0, burst_at: 0, more_at: NEVER, look_at: NEVER, looked: false, before: .None, calm: CALM, calms: 0, lost_at: 0, quick: NEVER,
         told_at: 0, told: 0,
     }
 }
@@ -196,28 +225,37 @@ priv fn quiet(mut c: Conn) {
     c.probe_at = NEVER
     c.end_at = NEVER
     c.more_at = NEVER
+    c.look_at = NEVER
 }
 
 /// When it wants to be looked at.
 priv fn due(c: Conn) -> u64 {
     if c.work { return 0 }
-    std.num.min(std.num.min(c.resend_at, c.probe_at), std.num.min(std.num.min(c.end_at, c.more_at), c.rest_at))
+    std.num.min(std.num.min(c.resend_at, c.probe_at), std.num.min(std.num.min(c.end_at, c.more_at), std.num.min(c.rest_at, c.look_at)))
 }
 
 // ---- segments
 
 /// The window for the header, its end moved on when that is worth telling (RFC 9293 section 3.8.6.2.2). While pieces
-/// wait it stays, so that duplicate ACKs look like it (gVisor wants that with selective ones too).
+/// wait it moves only with what came in order, so that duplicate ACKs look like it (gVisor wants that with selective ones too). It has to move then: where much
+/// is lost there is always a piece that waits.
 priv fn window(mut c: Conn, l: Limits) -> u16 {
-    if c.pieces.len() == 0 {
+    if c.pieces.len() == 0 || c.rnxt != c.said {
         let to = plus(c.rnxt, room(c, l))
         if gain(c, to) >= std.num.min(c.wide_in / 2, MSS) {
             c.edge = to
             c.edge_at = c.rnxt
         }
     }
+    c.said = c.rnxt
     std.num.min(past(c.edge, c.rnxt) >> c.own_shift.to_u64(), 65535).to_u16()
 }
+
+/// The widest that it may be offered.
+priv fn opens(c: Conn, l: Limits) -> u64 { if c.ours { l.widest } else { l.offers } }
+
+/// `Stack.begins` counts only where the peer is near: on a longer way what goes is spread, `MOST_AT_ONCE` a ms, and a trip more is dear.
+priv fn first_of(c: Conn, l: Limits) -> u64 { if c.begins == 0 || c.srtt > FAR { l.begins } else { c.begins } }
 
 /// What could come now. Beyond the size that a connection begins with it opens by two bytes for each that came, and not at once: into a window that opens by
 /// megabytes a sender that waited for it sends them in one go, faster than any network, which loses them (measured: 2 MB at a time from Go's).
@@ -241,8 +279,8 @@ priv fn opened(mut c: Conn, l: Limits) {
 /// Sends `most` bytes from `at` after `una`, or fewer if there are ranges to be told as well, and the FIN if they are the
 /// last. Moves nothing but `max`. How much went.
 priv fn send(mut c: Conn, l: Limits, now: u64, at: u64, most: u64, mut to: Vec<Vec<u8>>) -> u64 {
-    let options = blocks(c)
-    let n = std.num.min(most, c.mss - options.len())
+    let options = carried(c, now)
+    let n = std.num.min(most, c.mss - (options.len() - if c.stamps { 12 } else { 0 }))
     let last = at + n == c.out.len
     // A FIN with data only where the window has a place for it.
     let fin = last && c.fin_wanted && (n == 0 || at + n < c.window)
@@ -283,7 +321,7 @@ priv fn send_ack(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
     c.spoke_at = now
     let at = place(c)
     let h = header(mut c, l, at, ACK)
-    to.push(build(h, blocks(c), [], []))
+    to.push(build(h, carried(c, now), [], []))
 }
 
 /// An ACK to what may be a mistake, a probe or an attack.
@@ -315,6 +353,7 @@ priv fn send_syn(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
     options.push_u16_be(MSS.to_u16())
     if c.scales { options.push_bytes([1, 3, 3, l.scale]) }
     if c.sacks { options.push_bytes([1, 1, 4, 2]) }
+    if l.stamps && c.stamps { stamped(mut options, c, now) }
     to.push(build(h, options, [], []))
     if c.max == c.una { c.timed = .Some(Timed { end: c.una.wrapping_add(1), at: now }) } else { c.timed = .None }
     c.nxt = c.una.wrapping_add(1)
@@ -323,6 +362,28 @@ priv fn send_syn(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
 }
 
 // ---- time
+
+priv fn relayed(c: Conn) -> bool { c.begins > 0 && c.begins < RELAY && c.srtt > FAR }
+
+/// Whether one segment more may go in this ms; if not, `more_at` is when.
+priv fn spread(mut c: Conn, now: u64) -> bool {
+    let relayed = relayed(c)
+    // To a near one what was lost is there again in no time.
+    if c.srtt <= FAR { return true }
+    // Twice what the window is for each ms of a round trip: with a large one a fixed number would be what holds it back.
+    let rate = std.num.max(if relayed { RELAY_EACH } else { MOST_AT_ONCE }, 2 * c.cwnd * 1000 / (c.mss * c.srtt))
+    c.burst = c.burst.saturating_sub(now.saturating_sub(c.burst_at) * rate)
+    c.burst_at = now
+    // After a rest its places are free. On the way they may not be, and it may stand still for some ms itself.
+    let first = relayed && c.flown == 0
+    if c.burst >= (if first { std.num.max(c.begins, rate) } else if relayed { std.num.max(RELAY_MOST, rate) } else { rate }) {
+        if first { c.burst = std.num.min(c.burst, std.num.max(RELAY_MOST, rate)) }
+        c.more_at = now + 1
+        return false
+    }
+    c.burst = c.burst + 1
+    true
+}
 
 /// What is due by the clock.
 priv fn clock(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
@@ -333,6 +394,15 @@ priv fn clock(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
     if c.more_at <= now {
         c.more_at = NEVER
         c.work = true
+    }
+    if c.look_at <= now {
+        c.look_at = NEVER
+        // The repairs are lost as well, and nothing comes after them that would tell: once more from the front, before the timeout does it with one segment.
+        if c.recovering && c.sacks {
+            c.looked = true
+            c.high = c.una
+            c.work = true
+        }
     }
     if c.resend_at <= now { timeout(mut c, l, now) }
     if c.probe_at <= now { probe(mut c, l, now, mut to) }
@@ -345,6 +415,7 @@ priv fn timeout(mut c: Conn, l: Limits, now: u64) {
     }
     // RFC 5681 section 3.1: once for the same data. RFC 6582 section 3.2 step 4. A SYN is no data: see `open`.
     if c.tries == 0 && !(c.phase is .Dialling | .Answering) {
+        c.before = .Some(Before { at: now, cwnd: c.cwnd, ssthresh: c.ssthresh, cubic: c.cubic })
         loss(mut c, now)
         c.cubic.losses = 0
     }
@@ -361,6 +432,7 @@ priv fn timeout(mut c: Conn, l: Limits, now: u64) {
     // and new blocks jump over what it kept.
     c.sacked = []
     c.nxt = c.una
+    c.look_at = NEVER
     c.resend_at = NEVER
     c.work = true
 }
@@ -413,6 +485,23 @@ priv fn measured(mut c: Conn, ms: u64) {
 }
 
 priv fn estimate(srtt: u64, rttvar: u64) -> u64 { std.num.min((srtt + 999) / 1000 + std.num.max(GRAIN, 4 * rttvar / 1000), MAX_RTO) }
+
+/// The first answer after a timeout is to what was sent before it, by the clock in it: nothing was lost, the way has only become slower or narrower (RFC 3522, 4015).
+/// The window is as it was, nothing more goes twice, and the round trip is what it is now. True if so.
+priv fn early(mut c: Conn, s: Segment, now: u64) -> bool {
+    let .Some(b) = c.before else { return false }
+    c.before = .None
+    if !c.stamps || !s.stamped { return false }
+    let ago = (now & 0xffff_ffff).to_u32().wrapping_sub(s.echo.wrapping_sub(c.stamp_from)).to_u64()
+    if ago <= now - b.at || ago > 2 * MAX_RTO { return false }
+    c.cwnd = b.cwnd
+    c.ssthresh = b.ssthresh
+    c.cubic = b.cubic
+    c.nxt = c.max
+    c.recover = c.una
+    measured(mut c, ago)
+    true
+}
 
 /// After a timeout the peer acknowledged something new, by a segment sent twice. RFC 6298 keeps the doubled timeout until
 /// a segment sent once is measured; without timestamps and with much loss that takes so long that the timeout grows to a
@@ -470,8 +559,12 @@ priv fn transmit(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
     let at = past(c.nxt, c.una)
     // After a silence the old window says nothing (RFC 5681 section 4.1). Whoever acknowledges is not silent, as in gVisor.
     if at < total && c.max == c.una && now.saturating_sub(c.spoke_at) > c.rto {
-        if c.cwnd > FIRST_WINDOW * c.mss {
-            c.cwnd = FIRST_WINDOW * c.mss
+        // Where something was lost before, no more than went well then.
+        let first = std.num.min(first_of(c, l), std.num.max(FIRST_WINDOW, c.ssthresh / c.mss)) * c.mss
+        if c.cwnd > first || c.ssthresh == NEVER || relayed(c) {
+            c.cwnd = first
+            // That something was lost by a relay said that its places were full then, which is no word on the way: a file after a rest crept else, and each after it.
+            if relayed(c) { widen(mut c, now, false) }
             if c.cwnd >= c.ssthresh { epoch(mut c, now) }
         }
     }
@@ -499,18 +592,7 @@ priv fn transmit(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
         if at >= may { break }
         let .Some(n) = fitting(c, at, may - at) else { break }
         if c.sacked.len() > 0 && before(c.nxt, end) { n = std.num.min(n, past(end, c.nxt)) }
-        if c.srtt > FAR {
-            if c.burst_at != now {
-                c.burst_at = now
-                c.burst = 0
-            }
-            // Or twice what the window is for each ms of a round trip: with a large one 16 would be what holds it back, 150 Mbit/s.
-            if c.burst >= std.num.max(MOST_AT_ONCE, 2 * c.cwnd * 1000 / (c.mss * c.srtt)) {
-                c.more_at = now + 1
-                break
-            }
-            c.burst = c.burst + 1
-        }
+        if !spread(mut c, now) { break }
         let sent = send(mut c, l, now, at, n, mut to)
         at = at + sent
         c.nxt = plus(c.una, at)

@@ -244,10 +244,18 @@ pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, face: Face, on: bo
     let (bg, fg) = match face { .Primary | .Get => (c.primary, c.on_primary), .Filled => (c.primary, if on { c.on_picked } else { mixed(c.off, ui.Color.from_rgb(0xFFFFFF, 1.0), 0.5) }), .Pale => (c.quiet, c.primary), .Danger => (ui.Color.clear(), c.error), _ => (ui.Color.clear(), c.primary) }
     let wide: ui.Sizing = if w > 0.0 { .Fixed { pt: w } } else if sign.is_empty() { .Hug } else { .Fixed { pt: words } }
     let shape: ui.CornerShape = if bar { .Rounded } else { .Capsule }
+    // A small window, or one of large text, where it would come within 10 of the edge: in as many lines as the words need, 24 from it.
+    let room = v.vp().w - 48.0
+    if !bar && std.num.max(w, words) > room + 28.0 {
+        let ground: Option<ui.Color> = if !on && !filled { .None } else if on { .Some(bg) } else { .Some(mixed(c.surface, bg, 0.4)) }
+        let st = v.style(ui.Style { corners: .Capsule, bg: ground, opacity: if on || filled { 1.0 } else { 0.4 }, press: press_of(filled) })
+        grown(mut v, key, label, ui.Box { w: .Fixed { pt: room }, min_h: h, style: st, justify: .Center, pad: ui.Insets.xy(14.0, 8.0) }, v.style(ui.Style { font: font_at(pt, letters, .Center), color: .Some(fg) }), on, move msg)
+        return
+    }
     if !sign.is_empty() {
         v.stack(key, ui.Box { w: wide, h: .Fixed { pt: h } }) { mut v =>
             if on {
-                v.button_box("do", label, .Fill, .Fill, v.style(ui.Style { corners: shape, radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(bg), hover_bg: .Some(bg), pressed_bg: .Some(if filled { bg.with_alpha(0.85) } else { bg }), press: press_of(filled) }), move msg)
+                press(mut v, "do", label, ui.Style { corners: shape, radius: 6.0, bg: .Some(bg), pressed_bg: .Some(if filled { bg.with_alpha(0.85) } else { bg }), press: press_of(filled) }, move msg)
             } else if filled || bar { v.rect("bg", ui.Box { style: v.style(ui.Style { corners: shape, radius: 6.0, bg: .Some(if bar { c.off } else { mixed(c.surface, bg, 0.4) }) }), w: .Fill, h: .Fill }) }
             v.row("face", ui.Box { style: v.style(ui.Style { inherit_hover: true, pressed_opacity: .Some(if filled { 0.8 } else { 0.55 }), opacity: if on || filled { 1.0 } else { 0.4 } }), w: .Fill, h: .Fill, gap: LABEL_GAP, align: .Center, justify: .Center }) { mut v =>
                 if on { v.decorative() }
@@ -263,29 +271,28 @@ pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, face: Face, on: bo
         // A button's label is drawn from the top of its padding, not in its middle.
         pad: ui.Insets.xy(0.0, (h - line_of(pt)) / 2.0)
     }
-    if on { v.button_box(key, label, wide, .Fixed { pt: h }, v.style(ui.Style { bg: .Some(bg), hover_bg: .Some(bg), pressed_bg: .Some(if filled { bg.with_alpha(0.85) } else { bg }), press: press_of(filled), ..word }), move msg) }
-    else if filled || bar { off_ground(mut v, key, label, wide, h, v.style(ui.Style { corners: shape, radius: 6.0, bg: .Some(if bar { c.off } else { mixed(c.surface, bg, 0.4) }) }), v.style(word)) }
+    if on || filled || bar { worded(mut v, key, label, wide, h, on, ui.Style { bg: .Some(bg), pressed_bg: .Some(if filled { bg.with_alpha(0.85) } else { bg }), press: press_of(filled), ..word }, if bar { c.off } else { mixed(c.surface, bg, 0.4) }, fg, move msg) }
     else { off_word(mut v, key, label, wide, h, v.style(ui.Style { opacity: 0.4, ..word })) }
 }
 
-/// A 44-point action inside the phone sheet's existing 64-point footer.
-/// Only the visible caption is shortened. VoiceOver keeps the full name.
-pub fn ios_sheet_action<Msg>(mut v: ui.View<Msg>, key: str, label: str, primary: bool, on: bool, c: Ink, move msg: Msg, width: f32) {
-    let font = font_at(BODY, ui.FACE_SEMIBOLD, .Center)
-    let text = fit(mut v, label, font, width - 24.0)
-    let bg = if primary { c.primary } else { c.quiet }
-    let st = v.style(ui.Style {
-        font, corners: .Capsule, color: .Some(if primary { c.on_primary } else { c.primary })
-        bg: .Some(bg), hover_bg: .Some(bg), pressed_bg: .Some(bg.with_alpha(0.85))
-        pad: ui.Insets.xy(0.0, (44.0 - line_of(BODY)) / 2.0), press: press_of(primary)
-    })
-    if on { v.button_box(key, text, .Fixed { pt: width }, .Fixed { pt: 44.0 }, st, move msg) }
-    else {
-        let ground = v.style(ui.Style { corners: .Capsule, bg: .Some(c.off) })
-        let word = v.style(ui.Style { font, color: .Some(c.dim), pad: ui.Insets.xy(0.0, (44.0 - line_of(BODY)) / 2.0) })
-        off_ground(mut v, key, text, .Fixed { pt: width }, 44.0, ground, word)
-    }
+
+/// A button at the foot of a phone's sheet. Only the caption that is drawn is shortened: a screen reader has the full name.
+/// `ios`: the look under the finger, and of one that is off, is each system's own.
+pub fn sheet_action<Msg>(mut v: ui.View<Msg>, key: str, label: str, primary: bool, on: bool, c: Ink, move msg: Msg, w: f32, h: f32, pt: f32, ios: bool) {
+    let font = font_at(pt, ui.FACE_SEMIBOLD, .Center)
+    let (bg, fg) = if primary { (c.primary, c.on_primary) } else { (c.quiet, c.primary) }
+    let press = if ios { press_of(primary) } else { ui.Press { scale: 0.95, opacity: 0.7 } }
+    let st = ui.Style { font, corners: .Capsule, color: .Some(fg), bg: .Some(bg), pressed_bg: if ios { .Some(bg.with_alpha(0.85)) } else { .None }, pad: ui.Insets.xy(0.0, std.num.max(0.0, (h - line_of(pt)) / 2.0)), press }
+    let (off, dim) = if ios { (c.off, c.dim) } else { (mixed(c.surface, bg, 0.4), fg) }
+    worded(mut v, key, fit(mut v, label, font, std.num.max(0.0, w - if ios { 24.0 } else { 16.0 })), .Fixed { pt: w }, h, on, st, off, dim, move msg)
     v.describe_name(label)
+}
+
+/// A button of its words on a ground, `look`. One that may not be pressed is the same shape on `off`, with its words in `dim`.
+fn worded<Msg>(mut v: ui.View<Msg>, key: str, label: str, w: ui.Sizing, h: f32, on: bool, look: ui.Style, off: ui.Color, dim: ui.Color, move msg: Msg) {
+    if on { v.button_box(key, label, w, .Fixed { pt: h }, v.style(look), move msg); return }
+    let ground = v.style(ui.Style { corners: look.corners, radius: look.radius, bg: .Some(off), border: look.border, border_w: look.border_w })
+    off_ground(mut v, key, label, w, h, ground, v.style(ui.Style { font: look.font, color: .Some(dim), pad: look.pad }))
 }
 
 /// Between a `Label`'s symbol and its words.
@@ -315,8 +322,8 @@ pub fn mark<Msg>(mut v: ui.View<Msg>, key: str, text: str, said: str, pt: f32, f
     v.row(key, ui.Box { style: v.style(ui.Style { corners: .Capsule, bg: .Some(bg), pad }), w: .Hug, h: .Hug }) { mut v => say(mut v, "t", text, pt, face, fg); if !said.is_empty() { v.describe_name(said) } }
 }
 
-/// A translated phone alert can need more than one line. Keep the
-/// whole capsule as one accessible control, including when disabled.
+/// A button of an alert, as wide as its share and at least `side` high: one that deletes has red words on a red ground. A phone's words may
+/// need more than one line. The whole capsule is one control, also when it may not be pressed.
 fn alert_action<M>(mut v: ui.View<M>, key: str, label: str, side: f32, pt: f32, deletes: bool, on: bool, c: Ink, move msg: M) {
     let (bg, fg) = if deletes { (ui.Color.over_srgb(c.raised, c.error, 0.16), c.error) } else { (ui.Color.over_srgb(c.raised, c.text, 0.1), c.text) }
     let st = v.style(ui.Style {
@@ -324,7 +331,12 @@ fn alert_action<M>(mut v: ui.View<M>, key: str, label: str, side: f32, pt: f32, 
         pressed_bg: if on { .Some(ui.Color.over_srgb(bg, fg, 0.16)) } else { .None }
     })
     let word = v.style(ui.Style { font: font_at(pt, ui.FACE_REGULAR, .Center), color: .Some(if on { fg } else { mixed(c.surface, fg, 0.4) }) })
-    v.col(key, ui.Box { w: .Fill, min_h: side, style: st, justify: .Center, pad: ui.Insets.xy(12.0, 8.0) }) { mut v =>
+    let pad = if side < 44.0 { ui.Insets.xy(ALERT_PAD, (side - line_of(pt)) / 2.0) } else { ui.Insets.xy(12.0, 8.0) }
+    grown(mut v, key, label, ui.Box { w: .Fill, min_h: side, style: st, justify: .Center, pad }, word, on, move msg)
+}
+/// A button as high as its words need. All of it is one control, also when it may not be pressed.
+pub fn grown<M>(mut v: ui.View<M>, key: str, label: str, box: ui.Box, word: ui.StyleId, on: bool, move msg: M) {
+    v.col(key, box) { mut v =>
         v.text_box("label", label, .Fill, .Hug, word)
         v.decorative()
     }
@@ -332,11 +344,14 @@ fn alert_action<M>(mut v: ui.View<M>, key: str, label: str, side: f32, pt: f32, 
     v.describe_role(.Button)
     v.describe_name(label)
 }
+/// Beside the words of a Mac's, which is 30 high.
+const ALERT_PAD: f32 = 6.0
 
-pub fn phone_alert<M>(mut v: ui.View<M>, width: f32, side: f32, pt: f32, keep: str, does: str, on: bool, deletes: bool, c: Ink, move cancel: M, move confirm: M) {
+/// An alert's two buttons: side by side where both have room for their words, else the one that does it over the other.
+pub fn alert_pair<M>(mut v: ui.View<M>, width: f32, side: f32, pt: f32, keep: str, does: str, on: bool, deletes: bool, c: Ink, move cancel: M, move confirm: M) {
     let f = font(pt, ui.FACE_REGULAR)
     let half = (width - 6.0) / 2.0
-    if half < side || std.num.max(v.measure_text(keep, f), v.measure_text(does, f)) + 24.0 > half {
+    if half < side || std.num.max(v.measure_text(keep, f), v.measure_text(does, f)) + 2.0 * (if side < 44.0 { ALERT_PAD } else { 12.0 }) > half {
         v.col("buttons", ui.Box { gap: 6.0 }) { mut v =>
             alert_action(mut v, "go", does, side, pt, deletes, on, c, move confirm)
             alert_action(mut v, "cancel", keep, side, pt, false, true, c, move cancel)
@@ -349,12 +364,22 @@ pub fn phone_alert<M>(mut v: ui.View<M>, width: f32, side: f32, pt: f32, keep: s
     }
 }
 
-/// A button of an alert: 30 high, as wide as its share. One that deletes has red words on a red ground.
-pub fn capsule<Msg>(mut v: ui.View<Msg>, key: str, label: str, deletes: bool, on: bool, c: Ink, move msg: Msg) {
-    let (bg, fg) = if deletes { (ui.Color.over_srgb(c.raised, c.error, 0.16), c.error) } else { (ui.Color.over_srgb(c.raised, c.text, 0.1), c.text) }
-    let word = ui.Style { corners: .Capsule, font: font_at(BODY, ui.FACE_REGULAR, .Center), color: .Some(if on { fg } else { mixed(c.surface, fg, 0.4) }), pad: ui.Insets.xy(6.0, (30.0 - line_of(BODY)) / 2.0) }
-    if on { v.button_box(key, label, .Fill, .Fixed { pt: 30.0 }, v.style(ui.Style { bg: .Some(bg), hover_bg: .Some(bg), pressed_bg: .Some(ui.Color.over_srgb(bg, fg, 0.16)), ..word }), move msg) }
-    else { off_ground(mut v, key, label, .Fill, 30.0, v.style(ui.Style { corners: .Capsule, bg: .Some(mixed(c.surface, bg, 0.4)) }), v.style(word)) }
+/// The button under a face that is drawn over it: `name` is heard and not seen. `ground` is what it shows, and shows hovered and pressed; it has none of its own.
+pub fn press<Msg>(mut v: ui.View<Msg>, key: str, name: str, ground: ui.Style, move msg: Msg) {
+    let clear = ui.Color.clear()
+    v.button_box(key, name, .Fill, .Fill, v.style(ui.Style { color: .Some(clear), bg: .Some(ground.bg ?? clear), ..ground }), move msg)
+}
+/// Such a ground: a row's, seen while it is pressed, and one that takes on `ink`, hovered and pressed.
+pub fn row_ground(c: Ink, radius: f32 = 6.0) -> ui.Style { ui.Style { radius, pressed_bg: .Some(row_press(c)) } }
+pub fn tint(ink: ui.Color, radius: f32, hover: f32 = 0.08, down: f32 = 0.16) -> ui.Style { ui.Style { radius, hover_bg: .Some(ink.with_alpha(hover)), pressed_bg: .Some(ink.with_alpha(down)) } }
+
+/// A sign and its words over such a button.
+pub fn signed<Msg>(mut v: ui.View<Msg>, sign: str, weight: u8, words: str, face: u8, gap: f32, justify: ui.Justify, ink: ui.Color) {
+    v.row("face", ui.Box { style: face_of(mut v), w: .Fill, h: .Fill, gap, align: .Center, justify }) { mut v =>
+        v.decorative()
+        symbol_as(mut v, "s", sign, BODY, weight, ink)
+        say(mut v, "t", words, BODY, face, ink)
+    }
 }
 
 /// A symbol to press, with the name a screen reader says.
@@ -382,8 +407,7 @@ pub fn icon_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: 
 pub fn icon_input<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, role: ui.engine.Role, move msg: Msg, help: str, wide: f32, pt: f32, weight: u8, high: f32, move keys: Vec<(ui.KeyIn, Msg)>, input: |mut ui.View<Msg>| -> ()) {
     let (sign_w, _) = sign_box(sign, pt, weight)
     v.stack(key, ui.Box.fixed(if wide > 0.0 { wide } else { sign_w }, high)) { mut v =>
-        let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) })
-        v.button_box("do", name, .Fill, .Fill, st, move msg)
+        press(mut v, "do", name, ui.Style { radius: 6.0 }, move msg)
         input(mut v)
         for (k, m) in move keys { v.on_key(k, ui.Mods {}, move m) }
         if !(role is .Button) { v.describe_role(role) }
@@ -417,7 +441,7 @@ pub fn prompt_ink(c: Ink) -> ui.Color { mixed(c.high, if c.text.r > 0.5 { rgb(0x
 /// The way back on a sheet's bar.
 pub fn round<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, c: Ink, move msg: Msg) {
     v.stack(key, ui.Box.fixed(30.0, 30.0)) { mut v =>
-        v.button_box("do", name, .Fill, .Fill, v.style(ui.Style { corners: .Circle, color: .Some(ui.Color.clear()), bg: .Some(c.round), hover_bg: .Some(c.round), pressed_bg: .Some(c.round.with_alpha(0.8)) }), move msg)
+        press(mut v, "do", name, ui.Style { corners: .Circle, bg: .Some(c.round), pressed_bg: .Some(c.round.with_alpha(0.8)) }, move msg)
         v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
             v.decorative()
             symbol(mut v, "icon", sign, BODY, c.on_round)

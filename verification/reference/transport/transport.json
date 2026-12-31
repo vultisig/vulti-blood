@@ -3,10 +3,10 @@
   "bquic": "fe89e48440800beaf375b17074bf560dd1ab2761",
   "files": {
     "iroh/node/handles.blood": {
-      "local": "ef8413374b4f87ff1a361250a9e7c945c80374fbc5a94709609abf99b9bc58bf"
+      "local": "8070070b31a03a650c0fa678fbfbb8a1baa541326ac950d65d10bca4591051e0"
     },
     "iroh/node/node.blood": {
-      "local": "8d4382de95baf306e02b118d6add2974210368798d84fdcfa285a9e79151efa0"
+      "local": "118f35d8ccdc309f6141eb4efa1f4b6f6e4149cc714ed4b0e518bb446be60629"
     },
     "iroh/quic/congestion.blood": {
       "local": "aa859361620f0f1a8588cec0cfa7a1f345fb8f91ccb60b463cce285cdbda909c",

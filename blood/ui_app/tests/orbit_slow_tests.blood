@@ -81,9 +81,11 @@ test "the home moves with another program in front and round an alert, and asks 
     assert s.window_frames() == .Steady
     for hz in [60u64, 90, 120] {
         s.orbit.last = 0
+        // Before the first comet, which wants every picture.
+        s.sky = app.sky.Sky {}
         let (now, drawn) = (1000000000u64, 0u64)
-        for _ in 0..hz * 10 { if s.motion_due(now) { s.advance_motion(now); drawn += 1 }; now += 1000000000 / hz }
-        assert drawn >= 290 && drawn <= 310
+        for _ in 0..hz * 4 { if s.motion_due(now) { s.advance_motion(now); drawn += 1 }; now += 1000000000 / hz }
+        assert drawn >= 116 && drawn <= 124
     }
 }
 
@@ -97,13 +99,38 @@ test "the pages' drawings and Help run also on slow frames" {
     assert !p.running()
 }
 
+test "where the processor draws the window the rings set off and then rest, and what ends by itself still plays" {
+    let s = App.new(app.words.Words.english())
+    s.words.os = .Windows
+    s.screen = .Locked
+    s.orbit.left = SETTLE
+    s.by_processor = true
+    assert s.window_frames() == .Each
+    let now = 1000000000u64
+    for _ in 0..200 { if s.window_frames() != .Each { break }; now += 16000000; s.advance_motion(now) }
+    let at = s.orbit.seconds
+    assert at > 0.5 && s.window_frames() == .None
+    // The graphics change: a remote session begins or ends, a driver comes.
+    s.by_processor = false
+    assert s.window_frames() == .Steady
+    s.by_processor = true
+    s.wave.live = true
+    assert s.window_frames() == .Each
+    s.wave.live = false
+    // A phone's app is in front again. They go on from where they stood.
+    s.shown_again()
+    assert s.window_frames() == .Each
+    s.advance_motion(now + 60000000000)
+    assert s.orbit.seconds == at
+}
+
 test "a window that nobody can see draws nothing, and looks now and then whether it is seen again where the system does not say" {
     for os in [app.os.Os.Mac, .Windows, .Linux] {
         let s = App.new(app.words.Words.english())
         s.words.os = os
         s.screen = .Locked
         s.sighted(false)
-        assert s.window_frames() == (if os == .Mac { Wakes.None } else { Wakes.Look })
+        assert s.window_frames() == (if os == .Mac || os == .Windows { Wakes.None } else { Wakes.Look })
         s.sighted(true)
         assert s.window_frames() == .Each
         s.still = true
@@ -136,4 +163,25 @@ test "coming to Home the inner ring makes a third of a turn that a person sees, 
     assert !s.motion_quick() && turned > 1.85 && turned < 1.95
     // Two thirds of it in the first half of the time.
     assert half > turned * 0.65 && half < turned * 0.75
+}
+
+test "Linux, which does not say that a window is minimised: the home rests after ten minutes untouched, and a press or a change of the window has it go on" {
+    for os in [app.os.Os.Mac, .Windows, .Linux] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.screen = .Locked
+        let now = 1000000000u64
+        for _ in 0..5990 { now += 100000000; s.advance_motion(now) }
+        assert s.window_frames() != .None
+        for _ in 0..20 { now += 100000000; s.advance_motion(now) }
+        assert (s.window_frames() == .None) == (os == .Linux)
+        let at = s.orbit.seconds
+        now += 3600000000000
+        let w = app.walk.Walk.new(move s, "")
+        w.resize(700.0, 800.0)
+        w.send(.Size { info: ui.WindowInfo { w: 700.0, h: 800.0 } })
+        assert w.s.window_frames() != .None
+        w.s.advance_motion(now)
+        assert w.s.orbit.seconds == at
+    }
 }

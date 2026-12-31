@@ -19,7 +19,7 @@ struct Items {
     typing: Option<u64> = .None
     eye: Eye = Eye {}
     rows: Rows = Rows {}
-    preview: PhonePreview = PhonePreview {}
+    preview: FilePreview = FilePreview {}
     pictures: Pictures = Pictures {}
     here: str = "one"
     busy: bool = false
@@ -27,7 +27,7 @@ struct Items {
 }
 @derive(Eq) enum Panel { FilePreview, Gallery { id: str, at: u64 } }
 @derive(Eq) enum Sheet { None, Items { sheet: Panel } }
-enum View { PhoneFile, Gallery }
+enum View { Whole, Gallery }
 fn View.side(v: View) -> u64 { 2048 }
 enum Span { Vault }
 enum Work { ReadPicture { key: str, file: File, kind: View, pdf: bool } }
@@ -75,28 +75,28 @@ fn no_picture(mut s: App, key: str) {
 
 test "Open is limited to supported files on an unlocked device" {
     let s = model("synthetic.bin")
-    phone_file(mut s)
+    view_file(mut s)
     assert s.items.no_preview && s.last_job == 0
     s = model("synthetic.txt")
     s.open.live = false
-    phone_file(mut s)
+    view_file(mut s)
     s.open.live = true
     s.items.here = ""
-    phone_file(mut s)
+    view_file(mut s)
     s.items.here = "one"
     s.items.busy = true
-    phone_file(mut s)
+    view_file(mut s)
     assert s.last_job == 0 && s.sheet == .None
 }
 
 test "two opens of the same page reject the first worker result" {
     let s = model("synthetic.txt")
-    phone_file(mut s)
-    phone_file(mut s)
+    view_file(mut s)
+    view_file(mut s)
     assert s.last_job == 1
     let first = s.items.preview.key.clone()
     close_preview(mut s)
-    phone_file(mut s)
+    view_file(mut s)
     let second = s.items.preview.key.clone()
     assert first != second
     preview_read(mut s, move first, std.bytes.of_str("old"))
@@ -117,20 +117,23 @@ test "bounded text does not cut a four byte character in half" {
     defer b.0.close()
     assert a.1.with_bytes(|x| std.bytes.eq(x, "${t}\n…")) == .Some(true)
     assert b.1.with_bytes(|x| std.bytes.eq(x, "${t}é")) == .Some(true)
-    assert preview_text([255]).is_none()
+    // What is no UTF-8 is shown as it can be.
+    let .Some(x) = preview_text([97, 255]) else { assert false; return }
+    defer x.0.close()
+    assert x.1.with_bytes(|b| std.bytes.eq(b, "a�")) == .Some(true)
 }
 
 test "PDF and image use the large decoders and lock rejects stale results" {
     let s = model("synthetic.PDF")
-    phone_file(mut s)
+    view_file(mut s)
     preview_read(mut s, s.items.preview.key.clone(), [1,2])
     assert s.page == 2048 && s.image == 0
     s = model("synthetic.png")
-    phone_file(mut s)
+    view_file(mut s)
     preview_read(mut s, s.items.preview.key.clone(), [3,4])
     assert s.image == 2048 && s.page == 0
     s = model("synthetic.png")
-    phone_file(mut s)
+    view_file(mut s)
     s.open.live = false
     preview_read(mut s, s.items.preview.key.clone(), [5,6])
     assert s.image == 0 && s.page == 0
@@ -138,7 +141,7 @@ test "PDF and image use the large decoders and lock rejects stale results" {
 
 test "leaving releases just the large image and pending pixels" {
     let s = model("synthetic.jpg")
-    phone_file(mut s)
+    view_file(mut s)
     let key = s.items.preview.key.clone()
     s.items.pictures.have = [Shown { key: "peek/one", id: 10 }, Shown { key: key.clone(), id: 20 }]
     s.items.pictures.fresh = [Fresh { key: key.clone(), rgba: [1,2,3,4] }]
@@ -152,7 +155,7 @@ test "page turns close old secret cells, reset scrolling and reject delayed taps
     let s = model("synthetic.txt")
     let t = std.text.repeat("a", PREVIEW_BYTES - 1)
     let data = std.bytes.of_str("${t}😀tail")
-    phone_file(mut s)
+    view_file(mut s)
     let first = s.items.preview.key.clone()
     preview_read(mut s, first.clone(), data.clone())
     let .Some(old) = s.items.preview.text else { assert false; return }
@@ -256,7 +259,7 @@ fn preview_scene(f: Front, mut v: ui.View<Msg>) {
 
 test "only the live image zooms and its clipping frame stays put" {
     let f = Front { s: model("example.png") }
-    phone_file(mut f.s)
+    view_file(mut f.s)
     f.s.items.pictures.asked = []
     f.s.items.pictures.have = [Shown { key: f.s.items.preview.key.clone(), id: 1 }]
     let scene = ui.Scene.open<Msg>(64, 200.0, 120.0)
@@ -293,7 +296,7 @@ test "A stale PDF frame cannot start or continue a pinch across replacement or c
     let pan: [u8; 8] = [0u8; 8]
     for n in 0..8 {
         let f = Front { s: model("sample.pdf") }
-        phone_file(mut f.s)
+        view_file(mut f.s)
         f.s.items.pictures.asked = []
         f.s.items.pictures.have = [Shown { key: f.s.items.preview.key.clone(), id: 1 }]
         let scene = ui.Scene.open<Msg>(64, 200.0, 120.0)
@@ -327,7 +330,7 @@ test "A stale PDF frame cannot start or continue a pinch across replacement or c
 
 test "PDF navigation is enabled only after matching metadata and a visible image" {
     let s = model("sample.pdf")
-    phone_file(mut s)
+    view_file(mut s)
     let first = s.items.preview.key.clone()
     preview_read(mut s, first.clone(), [1,2])
     assert s.index == 0 && s.page == 2048
@@ -357,37 +360,29 @@ test "PDF navigation is enabled only after matching metadata and a visible image
     close_preview(mut s)
 }
 
-test "An invalid later text slice leaves only Back and releases the earlier text" {
+test "A later text slice that is no UTF-8 is shown as it can be and releases the earlier text" {
     let s = model("example.txt")
     let data = std.bytes.of_str(std.text.repeat("a", PREVIEW_BYTES))
     data.push(255u8)
-    phone_file(mut s)
+    view_file(mut s)
     let first = s.items.preview.key.clone()
     preview_read(mut s, first.clone(), data.clone())
     let .Some(old) = s.items.preview.text else { assert false; return }
     assert !preview_navigation(s).0 && preview_navigation(s).1
     preview_turn(mut s, first, true)
     assert !old.1.is_live()
-    let bad = s.items.preview.key.clone()
+    let last = s.items.preview.key.clone()
     assert !preview_navigation(s).0 && !preview_navigation(s).1
-    preview_read(mut s, bad.clone(), data.clone())
-    assert s.items.preview.text.is_none() && s.items.pictures.none.contains(bad)
+    preview_read(mut s, last.clone(), move data)
+    let .Some(shown) = s.items.preview.text else { assert false; return }
+    assert shown.1.with_bytes(|bytes| std.bytes.eq(bytes, "�")) == .Some(true)
     assert preview_navigation(s).0 && !preview_navigation(s).1
-    preview_turn(mut s, bad, true)
-    preview_turn(mut s, first, false)
-    assert s.last_job == 2
-    preview_turn(mut s, bad, false)
-    assert s.last_job == 3 && s.items.preview.part == 0 && s.items.pictures.none.is_empty()
-    let restored = s.items.preview.key.clone()
-    preview_read(mut s, restored.clone(), move data)
-    assert restored != first && s.items.preview.text.is_some()
-    assert !preview_navigation(s).0 && preview_navigation(s).1
     close_preview(mut s)
 }
 
 test "A failed PDF page permits Back only while the same preview remains active" {
     let s = model("example.pdf")
-    phone_file(mut s)
+    view_file(mut s)
     let first = s.items.preview.key.clone()
     preview_read(mut s, first.clone(), [1])
     preview_pages(mut s, first, 3)
@@ -552,7 +547,7 @@ fn preview_message(mut s: App, move message: Msg, move c: ui.Cmds<Msg>) -> ui.Cm
 
 test "only exposed PDF pages take unmodified left and right" {
     let s = model("sample.pdf")
-    phone_file(mut s)
+    view_file(mut s)
     let first = s.items.preview.key.clone()
     preview_read(mut s, first.clone(), [1])
     preview_pages(mut s, first, 3)
@@ -605,7 +600,7 @@ fn preview_pinch_event(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cm
 
 test "a retained PDF arrow does not turn a page between pinch and repaint" {
     let f = Front { s: model("sample.pdf") }
-    phone_file(mut f.s)
+    view_file(mut f.s)
     let first = f.s.items.preview.key.clone()
     preview_read(mut f.s, first.clone(), [1])
     preview_pages(mut f.s, first, 3)
@@ -648,7 +643,7 @@ test "marked UTF-16 pages use original byte offsets, preserve CRLF and never dro
         assert preview_start(data, 0) == 2 && preview_start(data, 1) == second
         assert preview_start(data, 2) == third && preview_start(data, 3) == data.len()
         let s = model("synthetic.txt")
-        phone_file(mut s)
+        view_file(mut s)
         let a = std.text.repeat("❤", PREVIEW_UNITS - 1)
         let b = std.text.repeat("A", PREVIEW_UNITS - 3)
         for expected in ["${a}\n…", "🐳${b}\n…", "\r\n\u{feff}B"] {
@@ -685,15 +680,15 @@ test "the first UTF-8 mark is skipped once and a page keeps CRLF together" {
 
 test "a short UTF-16 page uses the same malformed-unit policy as the file detail" {
     let s = model("synthetic.txt")
-    phone_file(mut s)
+    view_file(mut s)
     preview_read(mut s, s.items.preview.key.clone(), [0xfe,0xff, 0xdc,0, 0,65, 66])
     let .Some(shown) = s.items.preview.text else { assert false; return }
     assert !s.items.preview.more && shown.1.with_bytes(|bytes| std.bytes.eq(bytes, "�A�")) == .Some(true)
     close_preview(mut s)
     assert !shown.1.is_live()
-    phone_file(mut s)
+    view_file(mut s)
     preview_read(mut s, s.items.preview.key.clone(), [0xff,0xfe,0,0, 65,0,0,0])
-    assert s.items.preview.text.is_none()
+    assert s.items.preview.text.is_some()
     close_preview(mut s)
 }
 
@@ -728,7 +723,7 @@ test "retry only the failed image or PDF page with a new request" {
 
 test "retry requires a current visible failed sheet with no upload" {
     let s = model("sample.pdf")
-    phone_file(mut s)
+    view_file(mut s)
     let key = s.items.preview.key.clone()
     no_picture(mut s, key)
     assert preview_retryable(s, key)
@@ -758,7 +753,7 @@ test "retry requires a current visible failed sheet with no upload" {
 test "Android PDF navigation keys move one page or directly to an endpoint" {
     for (symbol, code, expected) in [(63273i32, 122i32, 0u64), (63275, 123, 11), (63276, 92, 3), (63277, 93, 5)] {
         let s = model("sample.pdf")
-        phone_file(mut s)
+        view_file(mut s)
         let key = s.items.preview.key.clone()
         s.items.preview.part = 4
         preview_read(mut s, key.clone(), [1])

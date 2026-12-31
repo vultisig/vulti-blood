@@ -173,6 +173,12 @@ if vb_release; then
         grep -q '"no_switches.c"' "$to/app/package.blood" || vb_die "package.blood is not as expected" ;;
     esac
 fi
+# VB_LOOKS=1: a phone's test build that looks for news while it is out of sight, to measure what that takes of the battery (reports/net/phone-away.md).
+if [ "${VB_LOOKS:-}" = 1 ]; then
+    vb_release && vb_die "VB_LOOKS is for a measurement: a release build has it once it is decided"
+    sed -i.was 's/^pub const LOOKS: bool = false$/pub const LOOKS: bool = true/' "$to/app/core/build_kind.blood"; rm "$to/app/core/build_kind.blood.was"
+    grep -q '^pub const LOOKS: bool = true$' "$to/app/core/build_kind.blood" || vb_die "build_kind.blood is not as expected"
+fi
 python3 "$root/release/names.py" "$to/app"
 echo "$VB_KIND" > "$to/kind"
 # What it was made for: release/names.py --check holds the names in it against this and the kind.

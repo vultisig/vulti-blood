@@ -60,6 +60,7 @@
   "In the original vault, choose Add device, then Scan backup QR.": "W pierwotnym sejfie wybierz Dodaj urządzenie, a potem Skanuj kod QR kopii.",
   "It lies in the folder “{0}”, where another version of Vulti kept it. Nothing was changed. Put that version back to open it.": "Znajduje się w folderze „{0}”, w którym trzymała go inna wersja Vulti. Niczego nie zmieniono. Przywróć tamtą wersję, aby go otworzyć.",
   "It offers to save a new login.": "Proponuje zapisanie nowego loginu.",
+  "It was sent, but the owner has not shown it since. Remove it, and this device no longer has it.": "Wysłano, ale właściciel od tego czasu tego nie pokazał. Po usunięciu to urządzenie nie będzie już tego miało.",
   "Keep newer changes in this vault.": "Nowsze zmiany w tym sejfie zostają.",
   "Keep this vault separate.": "Zachowaj ten sejf osobno.",
   "Keep two vaults on this device. Each has its own code, decoy and Inbox.": "Trzymaj dwa sejfy na tym urządzeniu. Każdy ma własny kod, atrapę i skrzynkę odbiorczą.",
@@ -71,7 +72,9 @@
   "Making a new key": "Tworzenie nowego klucza",
   "Neither its files nor its keys are where this version looks for them. Nothing was changed. If you had a vault on this device, put the version before back: it may still open it.": "Ani plików, ani kluczy nie ma tam, gdzie szuka ich ta wersja. Niczego nie zmieniono. Jeśli na tym urządzeniu był sejf, przywróć poprzednią wersję: może nadal go otworzyć.",
   "New key checked": "Nowy klucz sprawdzony",
+  "New password, saved {0}": "Nowe hasło, zapisano: {0}",
   "No code came. Open Vulti on your other device, then try again.": "Kod nie dotarł. Otwórz Vulti na drugim urządzeniu i spróbuj ponownie.",
+  "Not taken in for 30 days. Keep it here?": "Nieprzyjęte od 30 dni. Zachować tutaj?",
   "Off. Tap to turn it on in Settings.": "Wyłączone. Stuknij, aby włączyć w Ustawieniach.",
   "On a login page, click it or press ⌘⇧L.": "Na stronie logowania kliknij go lub naciśnij ⌘⇧L.",
   "On {0}, click Load Temporary Add-on.": "Na stronie {0} kliknij „Tymczasowo wczytaj dodatek”.",
@@ -83,6 +86,7 @@
   "Pairing replaces the original vault’s emergency key.": "Sparowanie zastępuje klucz awaryjny pierwotnego sejfu.",
   "Passkeys": "Klucze dostępu",
   "Passkeys, passwords and codes": "Klucze dostępu, hasła i kody",
+  "Password changed {0}": "Hasło zmieniono: {0}",
   "Pick a colour for this vault": "Wybierz kolor tego sejfu",
   "Pin {0}.": "Przypnij {0}.",
   "Preparing to pair": "Przygotowywanie do sparowania",
@@ -101,6 +105,8 @@
   "Save a backup…": "Zapisz kopię zapasową…",
   "Save a second copy": "Zapisz drugą kopię",
   "Scan backup QR": "Skanuj kod QR kopii",
+  "Sender unknown": "Nieznany nadawca",
+  "Sent, waiting for the owner": "Wysłano, czeka na właściciela",
   "Set Up Codes In": "Konfiguruj kody w",
   "Set up this device": "Skonfiguruj to urządzenie",
   "Show QR code": "Pokaż kod QR",
@@ -158,6 +164,7 @@
   "Websites": "Witryny",
   "Welcome to Vulti": "Witamy w Vulti",
   "What Vulti kept on this device is not here": "Tego, co Vulti przechowywał na tym urządzeniu, tu nie ma",
+  "What you saved for them, not taken and gone from here: {0}": "Zapisane przez ciebie dla nich, nieprzyjęte i usunięte stąd: {0}",
   "Without one of them this vault cannot be opened again.": "Bez jednej z nich nie da się ponownie otworzyć tego sejfu.",
   "Without this picture nobody can open this vault, not even on this device.": "Bez tego obrazka nikt nie otworzy tego sejfu, nawet na tym urządzeniu.",
   "You sign in to {0} with Face ID, no password.": "Logujesz się do {0} przez Face ID, bez hasła.",
@@ -169,5 +176,21 @@
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "Twój sejf jest teraz na dwóch urządzeniach, a stary obrazek już go nie otwiera. Usuń stare kopie zapasowe.",
   "the picture no longer opens this vault's backups: make a new key": "Twój obrazek nie otwiera już kopii zapasowych tego sejfu: utwórz nowy klucz",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "Folderu {0} nie ma już w Pobranych, więc Vulti przestało działać w {1}. Przywróć go, a potem odśwież Vulti na tamtej stronie.",
-  "{0} is no longer in Downloads. Choose your browser here to put it back.": "Folderu {0} nie ma już w Pobranych. Wybierz tutaj przeglądarkę, aby go przywrócić."
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "Folderu {0} nie ma już w Pobranych. Wybierz tutaj przeglądarkę, aby go przywrócić.",
+  "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} hasło zapisane na tym Macu nie zostało jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "few": "{0} hasła zapisane na tym Macu nie zostały jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "many": "{0} haseł zapisanych na tym Macu nie zostało jeszcze zsynchronizowanych. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować."
+  },
+  "{0} passwords saved on this computer haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} hasło zapisane na tym komputerze nie zostało jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "few": "{0} hasła zapisane na tym komputerze nie zostały jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "many": "{0} haseł zapisanych na tym komputerze nie zostało jeszcze zsynchronizowanych. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować."
+  },
+  "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} hasło zapisane na tym telefonie nie zostało jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "few": "{0} hasła zapisane na tym telefonie nie zostały jeszcze zsynchronizowane. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować.",
+    "many": "{0} haseł zapisanych na tym telefonie nie zostało jeszcze zsynchronizowanych. Otwórz Vulti na innych swoich urządzeniach, aby je zsynchronizować."
+  },
+  "{0}'s saves waiting for review ({1})": "Zapisane przez {0}, czeka na sprawdzenie ({1})"
 }

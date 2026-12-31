@@ -60,6 +60,7 @@
   "In the original vault, choose Add device, then Scan backup QR.": "Nella cassaforte originale scegli Aggiungi dispositivo, poi Scansiona QR del backup.",
   "It lies in the folder “{0}”, where another version of Vulti kept it. Nothing was changed. Put that version back to open it.": "Si trova nella cartella “{0}”, dove la teneva un’altra versione di Vulti. Non è cambiato nulla. Rimetti quella versione per aprirla.",
   "It offers to save a new login.": "Propone di salvare un nuovo accesso.",
+  "It was sent, but the owner has not shown it since. Remove it, and this device no longer has it.": "È stato inviato, ma il proprietario non l'ha più mostrato. Se lo rimuovi, questo dispositivo non lo avrà più.",
   "Keep newer changes in this vault.": "Le modifiche più recenti in questa cassaforte restano.",
   "Keep this vault separate.": "Tieni separata questa cassaforte.",
   "Keep two vaults on this device. Each has its own code, decoy and Inbox.": "Tieni due cassaforti su questo dispositivo. Ognuna ha il proprio codice, la propria esca e la propria sezione In arrivo.",
@@ -71,7 +72,9 @@
   "Making a new key": "Creazione di una nuova chiave",
   "Neither its files nor its keys are where this version looks for them. Nothing was changed. If you had a vault on this device, put the version before back: it may still open it.": "Né i suoi file né le sue chiavi sono dove li cerca questa versione. Non è cambiato nulla. Se avevi una cassaforte su questo dispositivo, rimetti la versione precedente: forse può ancora aprirla.",
   "New key checked": "Nuova chiave controllata",
+  "New password, saved {0}": "Nuova password, salvata: {0}",
   "No code came. Open Vulti on your other device, then try again.": "Nessun codice ricevuto. Apri Vulti sull’altro dispositivo, poi riprova.",
+  "Not taken in for 30 days. Keep it here?": "Non accettato da 30 giorni. Conservarlo qui?",
   "Off. Tap to turn it on in Settings.": "Disattivato. Tocca per attivarlo in Impostazioni.",
   "On a login page, click it or press ⌘⇧L.": "In una pagina di accesso, fai clic o premi ⌘⇧L.",
   "On {0}, click Load Temporary Add-on.": "Su {0}, fai clic su “Carica componente aggiuntivo temporaneo”.",
@@ -83,6 +86,7 @@
   "Pairing replaces the original vault’s emergency key.": "L’abbinamento sostituisce la chiave di emergenza della cassaforte originale.",
   "Passkeys": "Passkey",
   "Passkeys, passwords and codes": "Passkey, password e codici",
+  "Password changed {0}": "Password modificata: {0}",
   "Pick a colour for this vault": "Scegli un colore per questa cassaforte",
   "Pin {0}.": "Fissa {0}.",
   "Preparing to pair": "Preparazione dell’abbinamento",
@@ -101,6 +105,8 @@
   "Save a backup…": "Salva un backup…",
   "Save a second copy": "Salva una seconda copia",
   "Scan backup QR": "Scansiona QR del backup",
+  "Sender unknown": "Mittente sconosciuto",
+  "Sent, waiting for the owner": "Inviato, in attesa del proprietario",
   "Set Up Codes In": "Configura codici in",
   "Set up this device": "Configura questo dispositivo",
   "Show QR code": "Mostra codice QR",
@@ -158,6 +164,7 @@
   "Websites": "Siti web",
   "Welcome to Vulti": "Ti diamo il benvenuto in Vulti",
   "What Vulti kept on this device is not here": "Ciò che Vulti conservava su questo dispositivo non è qui",
+  "What you saved for them, not taken and gone from here: {0}": "Ciò che hai salvato per loro, non accettato e non più presente qui: {0}",
   "Without one of them this vault cannot be opened again.": "Senza almeno una di esse, questa cassaforte non si può più aprire.",
   "Without this picture nobody can open this vault, not even on this device.": "Senza questa immagine nessuno può aprire questa cassaforte, nemmeno su questo dispositivo.",
   "You sign in to {0} with Face ID, no password.": "Accedi a {0} con Face ID, senza password.",
@@ -169,5 +176,18 @@
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "La cassaforte è ora su due dispositivi e la vecchia immagine non la apre più. Elimina i vecchi backup.",
   "the picture no longer opens this vault's backups: make a new key": "La tua immagine non apre più i backup di questa cassaforte: crea una nuova chiave",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0} non è più in Download, quindi Vulti non funziona più in {1}. Rimettila, poi ricarica Vulti in quella pagina.",
-  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} non è più in Download. Scegli qui il tuo browser per rimetterla."
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} non è più in Download. Scegli qui il tuo browser per rimetterla.",
+  "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} password salvata su questo Mac non è ancora sincronizzata. Apri Vulti sugli altri tuoi dispositivi per sincronizzarla.",
+    "other": "{0} password salvate su questo Mac non sono ancora sincronizzate. Apri Vulti sugli altri tuoi dispositivi per sincronizzarle."
+  },
+  "{0} passwords saved on this computer haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} password salvata su questo computer non è ancora sincronizzata. Apri Vulti sugli altri tuoi dispositivi per sincronizzarla.",
+    "other": "{0} password salvate su questo computer non sono ancora sincronizzate. Apri Vulti sugli altri tuoi dispositivi per sincronizzarle."
+  },
+  "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} password salvata su questo telefono non è ancora sincronizzata. Apri Vulti sugli altri tuoi dispositivi per sincronizzarla.",
+    "other": "{0} password salvate su questo telefono non sono ancora sincronizzate. Apri Vulti sugli altri tuoi dispositivi per sincronizzarle."
+  },
+  "{0}'s saves waiting for review ({1})": "Salvato da {0}, in attesa di verifica ({1})"
 }

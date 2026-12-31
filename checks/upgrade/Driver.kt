@@ -299,6 +299,8 @@ class Driver : Side {
             // The logins a member was given, as it has them; and what the owner says it shares.
             "given" -> { d!!.biometrics(); d.quick.sharedLogins().orEmpty().map { plain(listOf(it.id, it.host, it.username, it.password, it.notes)) }.sorted() }
             "shares" -> (a[0] as VaultSession).let { s -> val ids = s.sharedIds(); s.contents.entries.filter { it.id in ids && it.file == null && it.item == null && !it.deleted && it.host.isNotEmpty() }.map { plain(listOf(it.id, it.host, it.username, it.password, it.notes)) }.sorted() }
+            // Each login of this site: "id|user|password|shared", and each save for it that waits for a yes.
+            "ofSite" -> (a[0] as VaultSession).let { s -> val ids = s.sharedIds(); s.contents.entries.filter { it.host == a[1] && !it.deleted }.map { "${it.id}|${it.username}|${it.password}|${it.id in ids}" }.sorted() + s.contents.pending.filter { it.host == a[1] }.map { "to review: ${it.username}|${it.password}" } }
             "shareLogins" -> (a[0] as VaultSession).setShareAll(a[1] as Boolean)
             "removeMembers" -> (a[0] as VaultSession).let { s -> s.sharedState().members.forEach { s.removeMember(it.id) } }
             // Passkeys while locked: the sign-in is checked by this version, with the public half that the other made.
@@ -308,6 +310,7 @@ class Driver : Side {
                 val pub = passkeyRegister(pk, hash).publicKeySpki
                 java.security.Signature.getInstance("SHA256withECDSA").run { initVerify(java.security.KeyFactory.getInstance("EC").generatePublic(java.security.spec.X509EncodedKeySpec(pub))); update(s.authenticatorData + hash); verify(s.signature) } }
             // One field of a login changed, the rest as it is here; and what a login has of the two.
+            "deleteLogin" -> (a[0] as VaultSession).let { s -> s.delete(s.entry(a[1] as String)!!); null }
             "editPassword" -> (a[0] as VaultSession).let { s -> val e = s.entry(a[1] as String)!!; s.edit(e, e.host, e.username, a[2] as String, e.notes, e.quick, e.totp) }
             "editNotes" -> (a[0] as VaultSession).let { s -> val e = s.entry(a[1] as String)!!; s.edit(e, e.host, e.username, e.password, a[2] as String, e.quick, e.totp) }
             "two" -> (a[0] as VaultSession).entry(a[1] as String)?.let { listOf(it.password, it.notes) + it.passwordHistory.map { p -> p.password } }

@@ -174,7 +174,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
             if !scripted && job is .Save { .. } { return app.phone_media.save(q, move job) }
             if job is .Open { ask, most } { return app.phone_media.document(q, ask, most) }
             if job is .Look { path } { return app.phone_media.preview(q, path) }
-            if job is .Photos { most, camera } { return app.phone_media.pick(q, most, camera) }
+            if job is .Photos { most, camera, .. } { return app.phone_media.pick(q, most, camera) }
             if job is .Share { .. } { return app.phone_media.share_sheet(q, move job) }
             if job is .AutofillSettings {
                 if PhoneActions.settings(true) is .Some(sent) { return app.phone_media.dispatched(q, sent) }
@@ -284,7 +284,7 @@ fn started(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, resume:
 fn begin_road(mut k: Kept) needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Threads, std.os.Libc } {
     if k.scripted || !k.way.is_empty() { return }
     let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")
-    app.with_iroh(mut o, k.identity, app.host.stored(k.folder, .Flag { key: app.system.IROH_OFF }).yes())
+    app.with_iroh(mut o, k.identity)
     provide { AskApple } {
         match move (try open_road(move o)) {
             .Ok(w) => k.way.push_linear(move w),
@@ -410,7 +410,7 @@ fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: 
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
     std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
         // iOS takes the sockets of an app that sleeps, and nobody says so: the simulator does not (reports/ios/after-sleep.md).
-        if kind == ui.ios.EV_EXTERNAL && a == FOREGROUND { if !k.way.is_empty() { k.way[0].woke() } }
+        if kind == ui.ios.EV_EXTERNAL && (a == FOREGROUND || a == LOOK) { if !k.way.is_empty() { k.way[0].woke() } }
         let (folder, bell) = (k.folder.clone(), k.bell)
         let notices = k.told.share()
         defer std.sync.Shared.release_mutex<Vec<ui_shell.lock_on.Event>>(move notices)
@@ -678,6 +678,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
                     d.front.s.wave.y = 36.0 / std.num.max(36.0, d.front.s.tall)
                 }
             }
+            LOOK => { let _ = app.auto.look(mut d.front.s) }
             FOREGROUND => {
                 d.front.s.refresh_phone_dates()
                 d.front.s.shown_again()
@@ -685,6 +686,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
                 d.front.s.items.scans.suspended = false
                 if d.front.s.screen == .Scanning && d.front.s.items.scans.waits.is_some() { d.front.s.rest() }
                 eye_of_scan(mut d.front.s)
+                app.auto.back(mut d.front.s)
                 if d.front.background.advance(d.front.s.in_flow(), true) { queue_lock(notices) }
             }
             DARK | LIGHT | TRANSPARENCY => {
@@ -961,6 +963,8 @@ const FIND_LIST: i32 = 13
 const PHOTO_LEFT: i32 = 14
 const PHOTO_RIGHT: i32 = 15
 const FOREGROUND: i32 = 5
+/// iOS lets the app look for news while it is out of sight: in a build with VB_LOOKS alone.
+const LOOK: i32 = 25
 /// STAND-INS for the photo picker and for Files, for scripts: a picture is chosen, or the file of that name that the app has saved.
 const PICTURE: i32 = 3
 const CHOSEN: i32 = 4
@@ -1016,16 +1020,24 @@ fn left(h: u64) {
         d.front.s.system.about.site_visit += 1
         d.front.s.system.browsers.settings_ask = 0
         d.front.s.items.scans.suspend(d.front.s.screen == .Scanning)
+        app.auto.left(mut d.front.s)
         if d.front.background.leave(d.front.s.in_flow()) { d.kept } else { 0 }
     })
     if at != 0 { std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| queue_lock(k.told)) }
 }
 
-/// Whether something is under way that the background must not end: main.m keeps iOS's time for it, and looks again.
+/// What a look for news (`LOOK`) came to: -1, it goes on; else `app.auto.look_said`, 0 where none was begun. For main.m's line of the measurement.
+@export("vulti_ios_looked") pub fn phone_looked(h: u64) -> i32 {
+    if h == 0 { return 0 }
+    std.hot.with_box_mut<Phone, i32>(h, |mut d: Phone| -> i32 { if app.auto.looking(d.front.s) { -1 } else { app.auto.look_said(d.front.s).cast_signed() } })
+}
+
+/// Whether something is under way that the background must not end: main.m keeps iOS's time for it, and looks again. With the vault locked too, what was
+/// just saved goes out (`app.auto.leaves`, 20 seconds at the most).
 @export("vulti_ios_busy") pub fn phone_busy(h: u64) -> bool { busy(h) }
 fn busy(h: u64) -> bool {
     if h == 0 { return false }
-    std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool { d.front.s.in_flow() })
+    std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool { d.front.s.in_flow() || app.auto.leaves(d.front.s) })
 }
 
 fn ended(move k: Kept) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {

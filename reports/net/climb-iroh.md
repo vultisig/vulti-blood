@@ -61,3 +61,45 @@ The first was 22 to 35 s at first, by a fault of ours: what one path had acknowl
 is dead (not measured with an old one yet).
 
 In the app itself (Linux, both on one machine, iroh alone, its relays 50 ms away), a code asked for at the locked device's browser stands on the other device after 22 to 70 ms directly and 127 to 139 ms by the relay, six asks each.
+
+
+## Two devices whose home relays change (decision 97)
+
+An address names one relay, the device's home when it was told. If both had another home since, each dialled where the other no longer was, for ever. Now:
+
+- A dial without an answer after 0.7 s asks for the same key at the other relays of the map; the first answer counts. On the wire it is a dial like any other, so a released app is found too. Where a device was found is tried at once the next time. A device that is
+  not there at all is looked for again after 1, 5 and 15 minutes; a start, a wake, another network and another home begin anew, so that one of the two always looks.
+- A relay that is away for 3 s though something hangs on it has the others asked. If they answer, the home is chosen anew then (after 20 s before) and what hung on the dead one ends, instead of 30 s later. If none answers it is the network, and the links wait.
+- `also_at`: a node stays reachable at two more relays, for the road to say which.
+
+`checks/net/iroh/app/moved.py`: two whole apps (Linux, landing-20 with this, iroh alone, relays only), each with a relay of its own near it, the old homes always different; until a login saved on one is on the other, in seconds.
+
+| what changed, and how | linked again | median | worst | before |
+|---|---|---|---|---|
+| one, over a restart | 24 of 24 | 3.9 | 5.1 | 8 of 8, 4.5 |
+| both, over a restart | 12 of 12 | 3.1 | 5.1 | **0 of 4** |
+| one, asleep for 9 s | 24 of 24 | 1.3 | 2.1 | |
+| both, asleep | 12 of 12 | 1.5 | 2.4 | |
+| one, awake: its relay is cut off, nobody tells the app | 24 of 24 | 0.8 | 7.1 | |
+| both, awake | 12 of 12 | 6.6 | 7.8 | |
+
+108 of 108. Over a restart most of the time is the app's own start and opening. The library alone: 24 of 24 at a wrong relay, ours and the released, 0.72 s at worst.
+Not covered: a relay outside the map, or a device whose map is another; the web page's node, which has its own code; phones.
+
+## The network is back, and another address
+
+Two whole apps, iroh alone, its relay 50 ms away each way, every connection cut for 30 s (`checks/net/two/faults.py` of vulti-wip/two-machines); milliseconds from the moment the way was there again:
+
+| | before (reports/net/faults.md, and one round of 4440) | now, 20 rounds |
+|---|---|---|
+| a login saved, to seen on the other | 6,639 to 38,233; 5,365 | median 1,886, worst 2,626; 18 of 20 under 2 s |
+| a code asked for, to shown | 2,088 to 2,299; 2,490 | median 978, worst 2,682; 15 of 20 under 2 s |
+
+What it was: once the link had ended nothing "waited" for the relay any more, so the pause between two dials of it grew to 16 s and more; the road dialled a device once a minute; and nobody told the road that the network was back. Now the home relay is dialled
+every 0.25 to 0.5 s in the first minute and every 1 to 2 s for ten; the library rings when it is back; the road dials at once, one of the two first, and for two minutes after a loss never waits more than 2 s after a dial has ended. A dial that gets no answer
+itself still lasts up to 10 s, but it goes on by itself when the relay is there again.
+
+Another address and nobody tells the app (two homes on one machine, the library alone, by the relay): 15.5 s of silence before, 0.54 to 0.56 now, three runs each: the machine's own addresses are looked at once a second while there is a connection.
+
+A round in between was worse, 31 s for one ask: the device that goes second had dropped its dial, and a locked device asks only by one that it began. Taken back.
+Not run: the rented machines, phones, tailcat beside it.

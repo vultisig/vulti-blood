@@ -5,7 +5,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(git -C "$here" rev-parse --show-toplevel); out=${1:-$root/target/ui-shell}
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-case "$(blood --version)" in "blood 0.0.27 "*) ;; *) echo "build: needs blood 0.0.27" >&2; exit 1 ;; esac
+"$root/scripts/compiler.sh" build
 mkdir -p "$out"; out=$(cd "$out" && pwd); ws=$(mktemp -d "$out/src.XXXXXX"); trap 'rm -rf "$ws"' EXIT
 VB_FOR=macos "$root/blood/ui_app/workspace.sh" "$ws" > /dev/null
 cp "$here/probe.blood" "$ws/app/"

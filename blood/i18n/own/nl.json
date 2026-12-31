@@ -60,6 +60,7 @@
   "In the original vault, choose Add device, then Scan backup QR.": "Kies in de oorspronkelijke kluis ‘Voeg apparaat toe’ en dan ‘Scan QR van reservekopie’.",
   "It lies in the folder “{0}”, where another version of Vulti kept it. Nothing was changed. Put that version back to open it.": "Hij staat in de map ‘{0}’, waar een andere versie van Vulti hem bewaarde. Er is niets gewijzigd. Zet die versie terug om hem te openen.",
   "It offers to save a new login.": "Hij biedt aan een nieuwe login te bewaren.",
+  "It was sent, but the owner has not shown it since. Remove it, and this device no longer has it.": "Het is verstuurd, maar de eigenaar heeft het sindsdien niet getoond. Na het verwijderen heeft dit apparaat het niet meer.",
   "Keep newer changes in this vault.": "Nieuwere wijzigingen in deze kluis blijven behouden.",
   "Keep this vault separate.": "Houd deze kluis apart.",
   "Keep two vaults on this device. Each has its own code, decoy and Inbox.": "Houd twee kluizen op dit apparaat. Elke kluis heeft een eigen code, nepkluis en inbox.",
@@ -71,7 +72,9 @@
   "Making a new key": "Nieuwe sleutel wordt gemaakt",
   "Neither its files nor its keys are where this version looks for them. Nothing was changed. If you had a vault on this device, put the version before back: it may still open it.": "De bestanden en de sleutels staan niet waar deze versie ze zoekt. Er is niets gewijzigd. Had je een kluis op dit apparaat, zet dan de vorige versie terug: die kan hem misschien nog openen.",
   "New key checked": "Nieuwe sleutel gecontroleerd",
+  "New password, saved {0}": "Nieuw wachtwoord, bewaard: {0}",
   "No code came. Open Vulti on your other device, then try again.": "Er kwam geen code. Open Vulti op je andere apparaat en probeer het opnieuw.",
+  "Not taken in for 30 days. Keep it here?": "Al 30 dagen niet overgenomen. Hier bewaren?",
   "Off. Tap to turn it on in Settings.": "Uit. Tik om het in Instellingen in te schakelen.",
   "On a login page, click it or press ⌘⇧L.": "Klik erop op een inlogpagina of druk op ⌘⇧L.",
   "On {0}, click Load Temporary Add-on.": "Klik op {0} op ‘Tijdelijke add-on laden’.",
@@ -83,6 +86,7 @@
   "Pairing replaces the original vault’s emergency key.": "Koppelen vervangt de noodsleutel van de oorspronkelijke kluis.",
   "Passkeys": "Passkeys",
   "Passkeys, passwords and codes": "Passkeys, wachtwoorden en codes",
+  "Password changed {0}": "Wachtwoord gewijzigd: {0}",
   "Pick a colour for this vault": "Kies een kleur voor deze kluis",
   "Pin {0}.": "Zet {0} vast.",
   "Preparing to pair": "Koppelen voorbereiden",
@@ -101,6 +105,8 @@
   "Save a backup…": "Bewaar een reservekopie…",
   "Save a second copy": "Bewaar een tweede kopie",
   "Scan backup QR": "Scan QR van reservekopie",
+  "Sender unknown": "Afzender onbekend",
+  "Sent, waiting for the owner": "Verstuurd, wacht op de eigenaar",
   "Set Up Codes In": "Stel codes in met",
   "Set up this device": "Stel dit apparaat in",
   "Show QR code": "Toon QR-code",
@@ -158,6 +164,7 @@
   "Websites": "Websites",
   "Welcome to Vulti": "Welkom bij Vulti",
   "What Vulti kept on this device is not here": "Wat Vulti op dit apparaat bewaarde, is hier niet",
+  "What you saved for them, not taken and gone from here: {0}": "Wat je voor hen hebt bewaard, niet overgenomen en hier verdwenen: {0}",
   "Without one of them this vault cannot be opened again.": "Zonder een daarvan kan deze kluis niet meer worden geopend.",
   "Without this picture nobody can open this vault, not even on this device.": "Zonder deze afbeelding kan niemand deze kluis openen, ook niet op dit apparaat.",
   "You sign in to {0} with Face ID, no password.": "Je logt in bij {0} met Face ID, zonder wachtwoord.",
@@ -169,5 +176,18 @@
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "Je kluis staat nu op twee apparaten en je oude afbeelding opent haar niet meer. Verwijder de oude reservekopieën.",
   "the picture no longer opens this vault's backups: make a new key": "Je afbeelding opent de reservekopieën van deze kluis niet meer: maak een nieuwe sleutel",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0} staat niet meer in Downloads, dus Vulti werkt niet meer in {1}. Zet de map terug en laad Vulti dan opnieuw op die pagina.",
-  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} staat niet meer in Downloads. Kies hier je browser om de map terug te zetten."
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} staat niet meer in Downloads. Kies hier je browser om de map terug te zetten.",
+  "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} wachtwoord dat op deze Mac is bewaard, is nog niet gesynchroniseerd. Open Vulti op je andere apparaten om het te synchroniseren.",
+    "other": "{0} wachtwoorden die op deze Mac zijn bewaard, zijn nog niet gesynchroniseerd. Open Vulti op je andere apparaten om ze te synchroniseren."
+  },
+  "{0} passwords saved on this computer haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} wachtwoord dat op deze computer is bewaard, is nog niet gesynchroniseerd. Open Vulti op je andere apparaten om het te synchroniseren.",
+    "other": "{0} wachtwoorden die op deze computer zijn bewaard, zijn nog niet gesynchroniseerd. Open Vulti op je andere apparaten om ze te synchroniseren."
+  },
+  "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} wachtwoord dat op deze telefoon is bewaard, is nog niet gesynchroniseerd. Open Vulti op je andere apparaten om het te synchroniseren.",
+    "other": "{0} wachtwoorden die op deze telefoon zijn bewaard, zijn nog niet gesynchroniseerd. Open Vulti op je andere apparaten om ze te synchroniseren."
+  },
+  "{0}'s saves waiting for review ({1})": "Bewaard door {0}, wacht op controle ({1})"
 }

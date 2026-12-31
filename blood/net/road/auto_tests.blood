@@ -239,6 +239,79 @@ layer Lame: road.second.Second needs { std.sys.Clock } {
     fn end(_b: u64, _h: u64) {}
 }
 
+/// Its beginning is over, as after a minute: nothing is dialled again soon for that alone.
+fn begun_long_ago(r: Road) needs { std.sys.Clock } {
+    for _ in 0..300u64 { if r.all.with_mutex({ mut s => !s.auto.changed }) { break }; std.sys.Clock.sleep(std.time.nanos(1_000_000)) }
+    r.all.with_mutex({ mut s => { s.auto.early = 0; s.auto.starts = [] } })
+}
+
+test "just after the network is back a device whose session ends is dialled at once, and then as at a beginning" {
+    let a = Auto { early: 120_000, quick: 120_000, back: 10_000, lag: 40 }
+    let d = Dialled { id: 2, address: "vnMadeUp", busy: false, state: 0, race: Race {} }
+    a.failed(2, 200)
+    assert a.hurried(d) == 240
+    // From then on every two seconds, for two minutes and not only four times.
+    for at in [500u64, 12_000, 24_000, 36_000, 48_000, 110_000] { a.failed(2, at); assert a.hurried(d) == at + 2000 && a.soon(2, at) }
+    a.failed(2, 119_000)
+    assert a.hurried(d) == std.u64.MAX
+    // Lost, and no word yet of the network.
+    let lost = Auto { early: 120_000, quick: 120_000 }
+    lost.failed(2, 100)
+    assert lost.hurried(d) == 1100
+}
+
+test "a device that could not be reached as this one was opened is dialled again after 1, 2, 4 and 8 s, for two that open at once miss one another; then by the minute alone" {
+    let a = Auto { early: 100_000 }
+    let d = Dialled { id: 2, address: "vnMadeUp", busy: false, state: 0, race: Race {} }
+    // Not dialled yet: that is the round's to do.
+    assert a.hurried(d) == std.u64.MAX && a.soon(2, 0)
+    let at = 50_000u64
+    for wait in [1000u64, 2000, 4000, 8000] {
+        a.failed(2, at)
+        assert a.hurried(d) == at + wait && a.soon(2, at)
+        at += wait + 500
+    }
+    a.failed(2, at)
+    assert a.hurried(d) == std.u64.MAX && !a.soon(2, at)
+    // The other is off, and the last of these dials ends when the beginning is over: from then on the minute alone.
+    let away = Auto { early: 60_000 }
+    for end in [10_000u64, 21_000, 33_000, 47_000] { away.failed(2, end) }
+    assert away.hurried(d) == 55_000
+    away.failed(2, 65_000)
+    assert away.hurried(d) == std.u64.MAX && !away.soon(2, 65_000)
+    // One that fails when the beginning is long over, and one whose next dial would come after it.
+    let late = Auto { early: 100_000 }
+    late.failed(2, 99_500)
+    assert late.hurried(d) == std.u64.MAX && !late.soon(2, 99_500)
+    // Its session is ending, and the road has not heard of that yet: soon, but for the last.
+    let ending = Auto { early: 100_000, dials: [Dialled { id: 2, address: "vnMadeUp", busy: true, state: 0, race: Race {} }] }
+    for _ in 0..4u64 { assert ending.soon(2, 0); ending.failed(2, 0) }
+    assert !ending.soon(2, 0)
+    // Somebody who waits is not held up by it, nor it by them.
+    let both = Auto { early: 100_000, hurry: true }
+    both.failed(2, 1000)
+    assert both.hurried(d) == 2000
+    both.failed(2, 2500)
+    both.failed(2, 5000)
+    assert both.hurried(d) == 8000
+}
+
+test "the first dial as this device was opened gets nowhere: the next ones come in seconds, and it says that they do" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Lame, nearby.Nobody } {
+        match move try Road.open(Options { name: "Test", local: false, tailcat: false, iroh: true }) {
+            .Err(_) => assert false,
+            .Ok(r) => {
+                let tell = [(2u8, "vnMadeUp")]
+                // Its way is there after the first second. Each dial takes half a second to fail: at 1.5, 3, 5.5 and 10 s.
+                let n = asks(r, false, tell, 7500)
+                let soon = r.soon(2)
+                r.close()
+                assert n == 3 && soon
+            }
+        }
+    }
+}
+
 test "hurry while a dial is under way: once that ends in nothing the device is dialled again, and not a minute later; once, not for ever" {
     provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Lame, nearby.Nobody } {
         match move try Road.open(Options { name: "Test", local: false, tailcat: false, iroh: true }) {
@@ -249,6 +322,7 @@ test "hurry while a dial is under way: once that ends in nothing the device is d
                 r.auto(false, true, 1, false, tell)
                 for _ in 0..200u64 { if r.tried(2) == "trying" { break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) }
                 let first = r.tried(2) == "trying"
+                begun_long_ago(r)
                 // One round of the caller's asks for it, and the next, at once, no more.
                 r.auto(false, true, 1, true, tell)
                 r.auto(false, true, 1, false, tell)
@@ -280,6 +354,8 @@ test "for as long as somebody waits a device that gives no answer is dialled aga
             .Ok(r) => {
                 let tell = [(2u8, "vnMadeUp")]
                 // The first round and what became of it.
+                r.auto(false, true, 1, false, tell)
+                begun_long_ago(r)
                 let round = asks(r, false, tell, 2500)
                 // Each takes half a second to fail: at 0.5, 3, 6.5 and 10 s.
                 let one = asks(r, true, tell, 1000)

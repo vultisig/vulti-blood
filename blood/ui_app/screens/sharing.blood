@@ -68,18 +68,28 @@ fn App.share_high(s: App) -> f32 { std.num.max(s.page_high() - 52.0 - 36.0 - 4.0
 // ------------------------------------------------------------- the rows
 
 /// A switch with a line under its label. Off for good (`on: false` in `live`), it says so and is no button.
-fn switch_row(s: App, mut v: ui.View<Msg>, key: str, one: str, two: str, on: bool, live: bool, c: app.look.Ink, move msg: Msg) {
+fn switch_row(s: App, mut v: ui.View<Msg>, key: str, one: str, two: str, on: bool, live: bool, c: app.look.Ink, move msg: Msg, grows: bool = false) {
     if two.is_empty() {
-        v.stack(key, ui.Box { h: .Fixed { pt: SWITCH_ROW } }) { mut v =>
+        let grow = grows && s.narrow()
+        v.stack(key, if grow { ui.Box { min_h: SWITCH_ROW } } else { ui.Box { h: .Fixed { pt: SWITCH_ROW } } }) { mut v =>
             if !live { v.describe(ui.DISABLED, "") }
             // Virtualized share rows have precomputed heights.
-            toggle(s, mut v, "t", one, on, if live { move msg } else { .Tick }, live, true)
+            toggle(s, mut v, "t", one, on, if live { move msg } else { .Tick }, live, !grow)
         }
         return
     }
-    v.stack(key, ui.Box { h: .Fixed { pt: TWO_LINES } }) { mut v =>
+    let grow = grows && s.narrow()
+    v.stack(key, if grow { ui.Box { min_h: TWO_LINES } } else { ui.Box { h: .Fixed { pt: TWO_LINES } } }) { mut v =>
         let said = if two.is_empty() { one.clone() } else { "$one, $two" }
-        v.row("words", ui.Box { h: .Fill, align: .Center }) { mut v => v.decorative(); two_lines_or_one(mut v, one, two, s.room(70.0), if live { c.word } else { c.dim }, c) }
+        if grow {
+            v.col("words", ui.Box { w: .Fixed { pt: s.room(56.0) }, min_h: TWO_LINES, gap: 2.0, justify: .Center, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
+                v.decorative()
+                app.look.wrap(mut v, "one", one, app.look.BODY, if live { c.word } else { c.dim })
+                v.decorative()
+                app.look.wrap(mut v, "two", two, app.look.SMALL, c.dim)
+                v.decorative()
+            }
+        } else { v.row("words", ui.Box { h: .Fill, align: .Center }) { mut v => v.decorative(); two_lines_or_one(mut v, one, two, s.room(70.0), if live { c.word } else { c.dim }, c) } }
         share_switch(s, mut v, said, on, live, move msg, true)
     }
 }
@@ -97,8 +107,7 @@ fn share_switch(s: App, mut v: ui.View<Msg>, said: str, on: bool, live: bool, mo
     let c = app.look.ink(s.dark)
     v.stack("switch", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         if !live { v.describe(ui.DISABLED, "") }
-        // Clear on the button itself: a colour round it does not reach its text.
-        v.button_box("on", said, .Fill, .Fill, v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), radius: 6.0 }), if live { move msg } else { .Tick })
+        app.look.press(mut v, "on", said, ui.Style { radius: 6.0 }, if live { move msg } else { .Tick })
         v.describe_switch(on)
         // `first`: beside the first of two lines, as a `Toggle` in a form.
         v.row("face", ui.Box { h: .Fill, align: if first { ui.Align.Start } else { ui.Align.Center }, justify: .End, pad: ui.Insets { left: 0.0, top: if first { 10.0 } else { 0.0 }, right: 0.0, bottom: 0.0 } }) { mut v =>
@@ -137,7 +146,7 @@ fn share_choice(s: App, mut v: ui.View<Msg>, member: str, title: str, live: bool
     v.col("choice", ui.Box { gap: 10.0 }) { mut v =>
         app.look.section(mut v, "s", title, c) { mut v =>
             let all = app.shares.everything(state)
-            switch_row(s, mut v, "all", s.t("Everything"), "", all, live, c, .Sharing { msg: .Give { member: member.clone(), give: .Everything { on: !all } } })
+            switch_row(s, mut v, "all", s.t("Everything"), "", all, live, c, .Sharing { msg: .Give { member: member.clone(), give: .Everything { on: !all } } }, true)
             for k in app.shares.kinds() {
                 let (n, m): (u64, u64) = (0, 0)
                 if s.sharing.given is .Some(g) { g.kinds.for_each { (id: str, kind: str) -> () => if kind == k.kind { m += 1; if g.gets(member, id) { n += 1 } } } }
@@ -224,7 +233,7 @@ pub fn draw_member(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     over(s, mut v, m.name, c, { _v => () }) { mut v =>
         if !s.error.is_empty() { app.look.wrap(mut v, "error", s.error, app.look.CALLOUT, c.error) }
         titled(mut v, "same", "", s.member_line(m), c) { mut v =>
-            switch_row(s, mut v, "own", s.t("Same as everyone else"), s.words.with(if m.own { "Off: {0} gets only what you choose here" } else { "{0} gets what Sharing chooses by default" }, [m.name.clone()]), !m.own, true, c, .Sharing { msg: .Give { member: id.clone(), give: .Own { on: !m.own } } })
+            switch_row(s, mut v, "own", s.t("Same as everyone else"), s.words.with(if m.own { "Off: {0} gets only what you choose here" } else { "{0} gets what Sharing chooses by default" }, [m.name.clone()]), !m.own, true, c, .Sharing { msg: .Give { member: id.clone(), give: .Own { on: !m.own } } }, true)
         }
         share_choice(s, mut v, id, s.words.with("What {0} gets", [m.name.clone()]), m.own, c)
         app.system.draw_bot(s, mut v, id, c)
