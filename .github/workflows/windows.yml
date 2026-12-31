@@ -74,6 +74,7 @@ jobs:
         with: { name: "programs-${{ matrix.arch }}", path: programs }
       - { name: The keys' calls, if: "!cancelled()", run: 'checks/windows/runner.sh $P keys' }
       - { name: The port of the keys, if: "!cancelled()", run: 'checks/windows/runner.sh $P port' }
+      - { name: The times of the app's files, if: "!cancelled()", run: 'checks/windows/runner.sh $P times' }
       - { name: The helpers' door, if: "!cancelled()", run: 'checks/windows/runner.sh $P door' }
       - { name: The accounts of one PC, if: "!cancelled()", run: 'checks/windows/runner.sh $P accounts' }
       - { name: "Pictures, codes in photos, PDF", if: "!cancelled()", run: 'checks/windows/runner.sh $P pictures' }

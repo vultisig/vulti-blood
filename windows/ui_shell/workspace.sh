@@ -46,6 +46,15 @@ fi
 sed -i 's/std\.os\.save_atomic(/app.win.save_atomic(/g; s/std\.os\.rmdir(/app.win.rmdir(/g; s/if mode != 384 { std\.os\.fchmod(fd\.borrow()\.raw_fd(), mode)? }; /let _ = mode; /' "$to"/app/core/*.blood
 # app.win's writes by the files' own service, which this one caller does not hold.
 sed -i '/^pub fn write_in(/s/needs { std\.os\.Libc }/needs { std.sys.Fs, std.os.Libc }/' "$to/app/core/filer.blood"
+# A file's time of creation is evened out with its others: it is the moment of its last save here.
+python3 - "$to/app/core/device.blood" <<'P'
+import sys
+p = sys.argv[1]; t = open(p).read()
+for a, b in [('        let at = std.sys.FileTime.At { value: std.time.Timestamp { ns: newest } }\n', ''), ('let _ = try std.sys.Fs.set_times("$root/$n", at, at)', 'app.win.one_time("$root/$n", newest)')]:
+    if t.count(a) != 1: sys.exit("core/device.blood's one_time is not as it was")
+    t = t.replace(a, b)
+open(p, "w").write(t)
+P
 if grep -nE 'std\.os\.(save_atomic|rmdir|fchmod)\(' "$to"/app/core/*.blood | grep -v '//' >&2; then echo "a call that Windows has not is left" >&2; exit 1; fi
 cp "$here"/shell/*.blood "$to/shell/ui_shell/"
 # Not here: the shared test of the bell, which asks a pipe by poll (ours is an event of the kernel's), and the root of Apple's probe, which is no program of Windows'.
