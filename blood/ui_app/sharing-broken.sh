@@ -178,7 +178,7 @@ owner: a member by its id alone~app/core/share.blood~s/app.pair.same(x.identity,
 owner: its own device is asked about~app/core/share.blood~s/^    if mine \&\& (m.maybe/    if false \&\& (m.maybe/~a device of the vault itself
 owner: a member of another vault is told it is none~app/core/share.blood~s/^    if id.is_empty() || (m.maybe("mark") ?? "") != mark {/    if id.is_empty() {/~a device of the vault itself
 owner: a bot gets the passwords~app/core/share.blood~s/ agent, ask: agent }/ agent }/~a device of the vault itself
-owner: it waits for ever~app/core/share.blood~s/^                if h.step == .Sending \&\& s.now >= h.until.*$//~a device of the vault itself
+owner: it waits for ever~app/core/share.blood~s/^                if h.all_went() \&\& s.now >= h.quiet + LAST.*$//~a device of the vault itself
 owner: a lock does not end it~app/groups/sharing.blood~s/^    if s.sharing.share.on() { s.sharing.unshared.push.*$//~a device of the vault itself
 share: up to date with what it does not have~app/core/shares.blood~s/^        t.for_member(m.id)$//~a member: its line
 share: what was reckoned stays after a lock~app/groups/sharing.blood~s/auto: move auto, news: s.sharing.news }/auto: move auto, news: s.sharing.news, given: std.mem.replace(mut s.sharing.given, .None) }/~the switch on an entry
