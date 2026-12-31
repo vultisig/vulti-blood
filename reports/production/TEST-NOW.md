@@ -83,9 +83,10 @@ A row is changed to "red, checked" with the commit when its mend is on main and 
 the mend (Linux on these very files: 20 of 20). Every package on this page is of a tree that has it (on
 Windows the mend itself was not run).
 
-**An AI agent that asks for access and gets Cancel hears nothing** (waited 100 s): mended in the Linux files above
-(5aa9e50d2). The fault is in the desktop code the Mac and Windows share, so their packages without that commit should
-have it (by reading; seen on Linux alone); the four Windows files above have it (eb2eaeef1 is in main bb23007d).
+**An AI agent that asked for access and got Cancel heard nothing** (waited 100 s): mended on main since bb23007d
+(eb2eaeef1), so in the Windows files above and in every package of 4423 or later, and in the Linux files above by
+5aa9e50d2. The Mac's app installed now (2c94b1300)
+has the mend as well. Seen on Linux alone: on the Mac and Windows it is by reading.
 
 **The installed `org.vulti.blood` (26.45, build 4420) may be installed over or removed** on the Mac, the iPhone, the
 Apple Watch and the Pixel: the owner, asked whether its vaults are test vaults that may be replaced or lost, said
