@@ -2383,6 +2383,33 @@ inside), built from `vulti-wip/ext-hosts-at-start` `541e879c` plus the six trial
 bytes as the one in Brave's folder; the released app's two files there have the same sha256 before and after. The
 owner's five steps in `chrome-try.md` can be taken now; real Touch ID and the shipping app with a vault are theirs.
 
+**145, the Mac's test build** (Mac, 31 Dec, 10:28 to 10:45 +04; `scripts/test-now/mac.sh` at
+`vulti-wip/mac-extensions-now` `2cad3ccb`, its first run on a Mac; a checkout and folder of the Mac session's own).
+**The app and the image are built and signed; NOTHING is installed. Safari's extension and AutoFill are NOT in it,
+and the script ends 1 at its last lines.**
+- app `Vulti Blood.app`, `org.vulti.blood` 26.46 (4422), team 243DQ8379V, hardened, the profile inside (taken from the
+  installed app; `profiles.py`: "app: fits", "autofill: fits", "both are here"), app group and keychain group
+  `243DQ8379V.org.vulti.blood.shared`; in it: `vulti-blood`, `vulti-mcp`, `vulti-native-host`,
+  `Resources/BrowserExtension`, the words. About 16.5 MB. Program sha256
+  `454c8392581b0631f1b1d34321ac8165f1bb91e9b254244091e0f34a023deb4e`; `Vulti-Blood-26.46-4422-local.dmg` 10,027,922
+  bytes, sha256 `09a3f35bc151653b14634c1ed9e59137a17b6fc9b505831445861a017703ef3e`. Compiler built here:
+  `blood 0.0.27 (#2c0dcd19, store vintage #b6a0044a)`. macOS 26.6.
+- **Fault 1: both extension builds end with `extension: it is another version than blood/ext/browser` and `bundle:
+  taken away again`** (`autofill.log`, `safari.log`): the two .appex ARE made and signed (Safari 385,188 bytes,
+  AutoFill 126,227), then `bundle.sh` refuses them (`own.py check`), so the app is made without either.
+- **Fault 2: `mac.sh: line 72: bad substitution: no closing "}"`**: the last here-document (the apostrophe in
+  "An installed app's vault" inside `${profile:-...}`), so no summary is printed and the exit is 1; the figures above
+  were read by hand.
+- Fault 3: `tools.sh`'s `curl` has no stall limit: the seed's download stood still at 47 MB and ended `curl: (56)
+  Recv failure: Operation timed out` after about 25 minutes; the same file fetched by the iOS agent was copied, its
+  SHA-256 checked against the pin, and unpacked by hand. The owner said yes to that download.
+- Before (condition 3; `installed.txt` is kept beside the build, not copied here: it lists the owner's file names):
+  `/Applications/Vulti Blood.app` 26.45 (4420), `org.vulti.blood`, team 243DQ8379V, the same app group and keychain
+  group, with `VultiAutoFill.appex`; running since 17 h. Its data: the folder `Vulti Blood` in Application Support and
+  the group container `243DQ8379V.org.vulti.blood.shared`. The owner: only test vaults.
+- Not done: any install; the "Check first" list (it needs the app started under `org.vulti.blood`, which is the
+  installed app's vault: the owner is asked).
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
