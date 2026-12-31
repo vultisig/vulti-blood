@@ -1,0 +1,197 @@
+// This machine's own addresses, as Tailscale's library tells them to the other device: a port of netmon.LocalAddresses (net/netmon/state.go) at the version
+// tailcat v0.8.0 pins. Blood's `std` tells IPv4 alone, and not of which interface.
+//
+// Where the list comes from: the C library asks getifaddrs, whose answer is pointers, which Blood lets only the root of a program or library read. A program in
+// Blood reads /proc/net/if_inet6 on Linux, and on Apple's systems the kernel's table by sysctl, as Go's own net does (internal/routebsd).
+namespace libtailcat
+
+@target(os: "linux", os: "macos")
+shareable extern service AddressesC {
+    fn getifaddrs(mut out: Option<std.ffi.Ptr<u8>>) -> i32 = "getifaddrs"
+    fn freeifaddrs(all: std.ffi.Ptr<u8>) = "freeifaddrs"
+}
+
+/// Apple's own call for it, which a program provides at its root, with `Trust.Here` or beside a `Trust` of its own whose `ends` is `interfaces`.
+@target(os: "macos")
+pub shareable extern service Interfaces {
+    priv fn sysctl(@ptr name: [i32], n: u32, @ptr mut into: [u8], mut len: u64, new: u64, new_len: u64) -> i32 = "sysctl"
+}
+
+/// `Trust.System`, and on Apple's systems the addresses told in full.
+pub layer Trust.Here: Trust needs { Interfaces } {
+    fn who() -> Who { .System }
+    fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
+    fn ends() -> Vec<u8> { interfaces() }
+}
+
+/// For `Trust.ends`.
+pub fn interfaces() -> Vec<u8> needs { Interfaces } {
+    if !(std.os.target() is .MacOs) { return [] }
+    // CTL_NET, PF_ROUTE, 0, any family, NET_RT_IFLIST, every interface.
+    let what: [i32; 6] = [4, 17, 0, 0, 3, 0]
+    let room = 1u64 << 16
+    while room <= 1 << 22 {
+        let b: Vec<u8> = Vec.filled<u8>(room, 0)
+        let n = room
+        if Interfaces.sysctl(what, 6, mut b, mut n, 0, 0) == 0 { return chosen(from_table(b[..std.num.min(n, room)])) }
+        room = room * 4
+    }
+    []
+}
+
+/// The kernel's table, message by message (`parseRIB`): RTM_IFINFO names an interface, RTM_NEWADDR is one address of it. What does not fit ends it.
+fn from_table(b: [u8]) -> Vec<Place> {
+    let out: Vec<Place> = []
+    let names: Vec<(u16, Vec<u8>, u8)> = []
+    let at: u64 = 0
+    while at + 16 <= b.len() {
+        let n = little(b, at).to_u64()
+        if n < 16 || at + n > b.len() { break }
+        let m = b[at..at + n]
+        at = at + n
+        if m[2] != 5 { continue }
+        let (flags, index) = (m[8], little(m, 12))
+        if m[3] == 0x0e && n >= 0x70 {
+            let name: Vec<u8> = []
+            // RTA_IFP: a sockaddr_dl, its name's length at 5 and the name at 8.
+            if m[4] & 0x10 != 0 && n >= 0x78 {
+                let len = m[0x75].to_u64()
+                if len != 0xff && 0x78 + len <= n { name.push_bytes(m[0x78..0x78 + len]) }
+            }
+            names.push((index, name, flags))
+        } else if m[3] == 0x0c && n >= 0x14 {
+            let (ip, mask) = addresses(m[0x14..], m[4])
+            let .Some(a) = ip else { continue }
+            let .Some(k) = mask else { continue }
+            for x in names { if x.0 == index { out.push(Place { name: x.1.clone(), up: x.2 & UP != 0, loops: x.2 & LOOPS != 0, ip: a, mask: k }); break } }
+        }
+    }
+    out
+}
+
+fn little(b: [u8], at: u64) -> u16 { b[at].to_u16() | (b[at + 1].to_u16() << 8) }
+
+/// The interface's address and mask out of what follows a RTM_NEWADDR's head: one sockaddr for each bit of `which`, at every fourth byte.
+fn addresses(b: [u8], which: u8) -> (Option<[u8; 16]>, Option<[u8; 16]>) {
+    let ip: Option<[u8; 16]> = .None
+    let mask: Option<[u8; 16]> = .None
+    let at: u64 = 0
+    for i in 0..8u8 {
+        if which & (1u8 << i) == 0 { continue }
+        if at + 4 > b.len() { break }
+        let len = b[at].to_u64()
+        let to = std.num.min(at + len, b.len())
+        let family = b[at + 1]
+        // Of a mask the kernel leaves out the zeros at its end, and may leave out the family: by its length then, as Go.
+        let six = family == 30 || family != 2 && len == 28
+        if i == 2 || i == 5 && (family == 2 || family == 30) {
+            let v: [u8; 16] = [0; 16]
+            if six { for k in 0..16u64 { if at + 8 + k < to { v[k] = b[at + 8 + k] } } } else {
+                v[10] = 0xff
+                v[11] = 0xff
+                for k in 0..4u64 { if at + 4 + k < to { v[12 + k] = b[at + 4 + k] } }
+            }
+            if i == 2 { mask = .Some(v) } else { ip = .Some(v) }
+        }
+        at = at + if len == 0 { 4 } else { (len + 3) / 4 * 4 }
+    }
+    (ip, mask)
+}
+
+/// /proc/net/if_inet6: the address, the interface's number, the prefix's bits, the scope and the flags, all in hex, and the name. It has those that are up.
+fn from_proc(text: str) -> Vec<Place> {
+    let out: Vec<Place> = []
+    for l in text.lines() {
+        let f = l.split_whitespace()
+        if f.len() < 6 { continue }
+        let ip: [u8; 16] = [0; 16]
+        let raw = std.text.from_hex(f[0]) catch { _ => continue }
+        if raw.len() != 16 { continue }
+        let _ = std.slice.copy_bytes(mut ip, raw)
+        let bits = 0u64
+        for c in std.bytes.of_str(f[2]) { bits = bits * 16 + (std.enc.hex_nibble(c) ?? 0).to_u64() }
+        let mask: [u8; 16] = [0; 16]
+        for i in 0..std.num.min(bits, 128) { mask[i / 8] = mask[i / 8] | (0x80u8 >> (i % 8).to_u8()) }
+        out.push(Place { name: std.bytes.of_str(f[5]), up: true, loops: f[5] == "lo", ip, mask })
+    }
+    out
+}
+
+/// One address of an interface. IPv4 in IPv6.
+struct Place { name: Vec<u8>, up: bool, loops: bool, ip: [u8; 16], mask: [u8; 16] }
+
+/// For the C library.
+fn by_c() -> Vec<u8> needs { AddressesC, std.Unsafe } { if std.os.target() is .Linux | .MacOs { chosen(listed()) } else { [] } }
+
+// struct ifaddrs, the same on both for 64 bits: next 0, name 8, flags 16, address 24, netmask 32.
+const UP: u8 = 0x1
+const LOOPS: u8 = 0x8
+
+fn listed() -> Vec<Place> needs { AddressesC, std.Unsafe } {
+    let out: Vec<Place> = []
+    let head: Option<std.ffi.Ptr<u8>> = .None
+    if AddressesC.getifaddrs(mut head) != 0 { return out }
+    let .Some(all) = head else { return out }
+    let at = all
+    while !at.is_null() {
+        let sa = pointer(at, 24)
+        if !sa.is_null() && ip_of(sa, sa) is .Some(ip) {
+            let mask = if pointer(at, 32).is_null() { [0xffu8; 16] } else { ip_of(sa, pointer(at, 32)) ?? [0xff; 16] }
+            let flags = at.read_at(16)
+            let name: Vec<u8> = []
+            let n = pointer(at, 8)
+            if !n.is_null() { for i in 0..64u64 { let c = n.read_at(i); if c == 0 { break }; name.push(c) } }
+            out.push(Place { name, up: flags & UP != 0, loops: flags & LOOPS != 0, ip, mask })
+        }
+        at = pointer(at, 0)
+    }
+    AddressesC.freeifaddrs(all)
+    out
+}
+
+fn pointer(p: std.ffi.Ptr<u8>, at: u64) -> std.ffi.Ptr<u8> needs { std.Unsafe } {
+    let a: u64 = 0
+    for i in 0..8u64 { a = a | (p.read_at(at + i).to_u64() << (8 * i)) }
+    std.ffi.Ptr.from_raw<u8>(a)
+}
+
+/// The address in `sa`, or the mask, whose own family macOS leaves out: `kind` has it.
+fn ip_of(kind: std.ffi.Ptr<u8>, sa: std.ffi.Ptr<u8>) -> Option<[u8; 16]> needs { std.Unsafe } {
+    let apple = std.os.target() is .MacOs
+    let family = if apple { kind.read_at(1) } else { kind.read_at(0) }
+    let ip: [u8; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 0, 0, 0, 0]
+    // macOS cuts a mask after its last byte that is not 0, and says so in the first one.
+    let len = if apple { sa.read_at(0).to_u64() } else { 28u64 }
+    if family == 2 {
+        for i in 0..4u64 { ip[12 + i] = if 4 + i < len { sa.read_at(4 + i) } else { 0 } }
+        return .Some(ip)
+    }
+    if family != (if apple { 30u8 } else { 10 }) { return .None }
+    for i in 0..16u64 { ip[i] = if 8 + i < len { sa.read_at(8 + i) } else { 0 } }
+    .Some(ip)
+}
+
+/// Which of them the other device hears, 16 bytes each: not those of Tailscale's own networks, of ZeroTier or NetBird, or of a link alone, and at most two of one
+/// IPv6 network. If that leaves none: IPv4 of a link alone and IPv6 of one site alone, for some clouds translate those. If there is none at all: loopback.
+fn chosen(all: [Place]) -> Vec<u8> {
+    let regular: Vec<u8> = []
+    let second: Vec<u8> = []
+    let loops: Vec<u8> = []
+    let nets: Vec<(Vec<u8>, [u8; 16])> = []
+    for p in all {
+        if !p.up || std.bytes.starts_with(p.name, "zt") || std.bytes.eq(p.name, "wt0") { continue }
+        let four = std.bytes.eq(p.ip[0..12], [0u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff])
+        let (a, b, c) = (p.ip[12], p.ip[13], p.ip[14])
+        // 100.64.0.0/10 without the part that ChromeOS uses, and fd7a:115c:a1e0::/48.
+        if four && a == 100 && b & 0xc0 == 64 && !(b == 115 && c & 0xfe == 92) || std.bytes.eq(p.ip[0..6], [0xfdu8, 0x7a, 0x11, 0x5c, 0xa1, 0xe0]) { continue }
+        if p.loops || four && a == 127 || p.ip == [0u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] { loops.push_bytes(p.ip); continue }
+        if four { if a == 169 && b == 254 { second.push_bytes(p.ip) } else { regular.push_bytes(p.ip) }; continue }
+        if p.ip[0] == 0xfe && p.ip[1] & 0xc0 == 0x80 { continue }
+        if p.ip[0] & 0xfe == 0xfc { second.push_bytes(p.ip); continue }
+        let net = p.ip
+        for i in 0..16u64 { net[i] = net[i] & p.mask[i] }
+        if nets.filter({ n => n.0 == p.name && n.1 == net }).len() < 2 { regular.push_bytes(p.ip) }
+        nets.push((p.name.clone(), net))
+    }
+    if regular.len() > 0 { regular } else if second.len() > 0 { second } else { loops }
+}

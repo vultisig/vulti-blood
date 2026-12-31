@@ -141,6 +141,9 @@ struct Session {
     joined: bool,
     way: str,
     looked: u64,
+    /// How often a direct way was asked for, and when it is again.
+    sought: u64,
+    seek_at: u64,
     got: std.VecDeque<Vec<u8>>,
     taken: u64,
     over: bool,
@@ -556,7 +559,7 @@ fn settle(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
 fn session(id: u64, sid: str, host: bool, now: u64) -> Session {
     Session {
         id, sid: sid.clone(), host, waits: host, hello: [], address: "", began: now, spots: [], dial_at: 0, vn: "", far_at: 0, race: Race {}, refusal: [],
-        joined: false, way: "", looked: 0, got: std.VecDeque.new<Vec<u8>>(), taken: 0, over: false,
+        joined: false, way: "", looked: 0, sought: 0, seek_at: 0, got: std.VecDeque.new<Vec<u8>>(), taken: 0, over: false,
         auto: false, instance: [], device: 0, first_by: 0, given: true, said: 0, again: 0, near: .None, seen: false, doubt: 0, lost: false,
     }
 }
@@ -935,6 +938,10 @@ fn let_go_of(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.N
 }
 
 /// How the session goes is looked at often after something moved, and seldom on a quiet link.
+/// Two devices that call each other at the same moment miss one another's first pings, for their routers let nobody in yet, and would try again 5 s later. So the
+/// side that dialed asks for a direct way until there is one: at once, and again after so long; the last one from then on. Tailcat.swift asks after 1, 3 and 6 s,
+/// then every 15 (`routeChecks`).
+const SEEK: [u64; 5] = [250, 750, 2000, 3000, 15_000]
 fn way_every(moved: u64, now: u64) -> u64 { if now < moved + 10_000 { 250 } else { 1000 } }
 
 /// Until when nothing has to be looked at, unless something comes: what is due, and what the thread waits for, `fds` (reading, writing).
@@ -1038,6 +1045,11 @@ fn turn(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
                 let way = h.pipe.route(s.net)
                 if way != x.way { s.news = true }
                 x.way = way
+                if x.way == "relay" && !x.host && now >= x.seek_at {
+                    h.pipe.seek(s.net)
+                    x.seek_at = now + SEEK[std.num.min(x.sought, SEEK.len() - 1)]
+                    x.sought = x.sought + 1
+                }
                 x.looked = now
             }
             if x.got.len() != had {
