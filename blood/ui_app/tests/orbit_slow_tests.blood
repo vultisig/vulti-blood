@@ -103,7 +103,7 @@ test "a window that nobody can see draws nothing, and looks now and then whether
         s.words.os = os
         s.screen = .Locked
         s.sighted(false)
-        assert s.window_frames() == (if os == .Mac { Wakes.None } else { Wakes.Look })
+        assert s.window_frames() == (if os == .Mac || os == .Windows { Wakes.None } else { Wakes.Look })
         s.sighted(true)
         assert s.window_frames() == .Each
         s.still = true

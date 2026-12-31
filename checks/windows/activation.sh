@@ -16,7 +16,7 @@ typedef DWORD HANDLE;
 enum { TRUE = 1, FALSE = 0, PROCESS_QUERY_LIMITED_INFORMATION = 4096, CSTR_EQUAL = 2, SW_RESTORE = 9 };
 static HWND foreground, restored;
 static unsigned opened, closed;
-static HWND gone; static DWORD cloak; static int is_shown, no_dwm, locked, desks;
+static DWORD cloak; static int is_shown, no_dwm, locked, desks;
 static DWORD GetCurrentProcessId(void) { return 7; }
 static HANDLE GetCurrentProcess(void) { return 7; }
 static HANDLE OpenProcess(int flags, int inherit, DWORD pid) {
@@ -36,7 +36,6 @@ static int CompareStringOrdinal(wchar_t *a, int n, wchar_t *b, int m, int ignore
 }
 static DWORD GetWindowThreadProcessId(HWND w, DWORD *pid) { *pid = w->pid; return *pid; }
 static int IsIconic(HWND w) { return w->pid == 7 && !is_shown; }
-static int IsWindow(HWND w) { return w != gone; }
 // Another virtual desktop cloaks a window; at the lock and before a question for rights the desktop that has the input is not this program's to open.
 typedef void *HDESK;
 enum { DWMWA_CLOAKED = 14, DESKTOP_READOBJECTS = 1 };
@@ -81,7 +80,7 @@ int main(void) {
     cloak = 2; assert(vw_hidden()); no_dwm = 1; assert(!vw_hidden());   // on another desktop; Windows does not say
     no_dwm = 0; cloak = 0; locked = 1; assert(vw_hidden());             // the lock
     locked = 0; assert(!vw_hidden() && !desks);
-    gone = &windows[6]; count = 6; assert(!vw_hidden());                // its window went, and there is no other yet
+    count = 6; assert(!vw_hidden());                // its window went, and there is no other yet
 }
 C
 "${CC:-cc}" -std=c17 -Wall -Wextra -Werror -O2 "$t/test.c" -o "$t/activate"

@@ -299,12 +299,12 @@ fn App.motion_active(s: App) -> bool { s.home_moves() || s.intro_moves() || s.he
 /// Something moves that wants every picture the display can show. The steady rings do not.
 fn App.motion_quick(s: App) -> bool { (s.home_moves() && (s.orbit.lively() || s.picker.progress < 1.0)) || s.intro_moves() || s.help_moves() || s.wave.live }
 
-/// What a computer's window wakes for so that things move. `Look`: nobody can see it, and it is asked now and then whether that is over; a Mac says so by
-/// itself (`ui_shell.lock_on`).
+/// What a computer's window wakes for so that things move. `Look`: nobody can see it, and it is asked now and then whether that is over, which draws it; a Mac says so
+/// by itself (`ui_shell.lock_on`), and so does what watches for it on Windows (windows/ui_shell/c/system.c, `vw_sight`).
 @derive(Copy, Eq, Show)
 enum Wakes { None, Each, Steady, Look }
 fn App.window_frames(s: App) -> Wakes {
-    if !s.window || !s.motion_active() { .None } else if !s.sight { if s.words.os == .Mac { .None } else { .Look } } else if s.motion_quick() { .Each } else { .Steady }
+    if !s.window || !s.motion_active() { .None } else if !s.sight { if s.words.os == .Mac || s.words.os == .Windows { .None } else { .Look } } else if s.motion_quick() { .Each } else { .Steady }
 }
 
 /// Whether this display tick is to be drawn: each one while something is quick, else about 30 a second. A tick comes a little early or late.

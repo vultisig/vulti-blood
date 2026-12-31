@@ -1,5 +1,5 @@
 // rings.exe APP.EXE      whether the rings of the first page move while the window can be seen, stand while it is minimised, and go on after (decision 92; windows/ui_shell/c/system.c,
-// vw_hidden), and never move where Windows' own animations are off. Told by two pictures of the window, 0.7 s apart, and by the processor time in 5 s. For an account whose app has no vault.
+// vw_hidden), and never move where Windows' own animations are off. Told by two pictures of the window, 0.7 s apart (or up to 6 s, where no graphics card draws them), and by the processor time in 5 s. For an account whose app has no vault.
 // Windows' setting for animations is put on, then off, and as it was at the end.
 #include <windows.h>
 #include <stdio.h>
@@ -18,7 +18,7 @@ static unsigned *shot(RECT r) {
 // How many points of the window are not as they were 0.7 s before; `many`: how many colours it has, for a page that is not there moves nothing either.
 static int moved(int *many) {
     RECT r; POINT o = { 0, 0 }; GetClientRect(g_w, &r); ClientToScreen(g_w, &o); OffsetRect(&r, o.x, o.y); r.top += 40; r.right = min(r.right, GetSystemMetrics(SM_CXSCREEN)); r.bottom = min(r.bottom, GetSystemMetrics(SM_CYSCREEN)); r.left = max(r.left, 0); r.top = max(r.top, 0);
-    unsigned *a = shot(r); Sleep(700); unsigned *b = shot(r); size_t n = (size_t)(r.right - r.left) * (r.bottom - r.top); int k = 0; static unsigned char seen[1 << 15]; memset(seen, 0, sizeof seen); *many = 0;
+    size_t n = (size_t)(r.right - r.left) * (r.bottom - r.top); unsigned *a = shot(r), *b = NULL; for (int i = 0; i < 8; i++) { Sleep(700); free(b); b = shot(r); if (memcmp(a, b, n * 4)) break; } int k = 0; static unsigned char seen[1 << 15]; memset(seen, 0, sizeof seen); *many = 0;
     for (size_t i = 0; i < n; i++) { if ((a[i] ^ b[i]) & 0xFFFFFF) k++; unsigned c = (b[i] >> 3 & 31) | (b[i] >> 11 & 31) << 5 | (b[i] >> 19 & 31) << 10; if (!seen[c]) { seen[c] = 1; ++*many; } } free(a); free(b); return k; }
 static bool start(const char *app) {
     STARTUPINFOA si = { sizeof si }; PROCESS_INFORMATION p; char line[1024]; snprintf(line, sizeof line, "\"%s\"", app); g_w = NULL; g_job = CreateJobObjectW(NULL, NULL);
@@ -34,9 +34,9 @@ int main(int n, char **a) {
     animations(TRUE); int c = 0, k; double seen = 0, hidden = 0, after = 0;
     if (start(a[1])) {
         k = moved(&c); seen = cost(); printf("     seen: %d points other after 0.7 s, %d colours, %.0f ms of a processor in 5 s\n", k, c, seen); is(c > 20 && k > 100, "the rings move while the window can be seen");
-        ShowWindow(g_w, SW_MINIMIZE); Sleep(2500); hidden = cost(); printf("     minimised: %.0f ms\n", hidden); is(IsIconic(g_w) && hidden * 4 < seen, "minimised, nothing is drawn");
+        ShowWindow(g_w, SW_MINIMIZE); Sleep(2500); hidden = cost(); printf("     minimised: %.0f ms\n", hidden); is(IsIconic(g_w) && hidden < 150, "minimised, nothing is drawn");
         ShowWindow(g_w, SW_RESTORE); SetForegroundWindow(g_w); Sleep(4000); k = moved(&c); after = cost(); printf("     there again: %d points, %d colours, %.0f ms\n", k, c, after); is(c > 20 && k > 100, "there again, they go on");
-        ShowWindow(g_w, SW_MINIMIZE); Sleep(2500); hidden = cost(); printf("     minimised once more: %.0f ms\n", hidden); is(hidden * 4 < after, "and stand once more"); stop();
+        ShowWindow(g_w, SW_MINIMIZE); Sleep(2500); hidden = cost(); printf("     minimised once more: %.0f ms\n", hidden); is(hidden < 150, "and stand once more"); stop();
     } else is(false, "the app shows a window");
     animations(FALSE);
     if (start(a[1])) { k = moved(&c); double still = cost(); printf("     without animations: %d points, %d colours, %.0f ms\n", k, c, still); is(c > 20 && k < 100, "where Windows' animations are off they stand"); stop(); } else is(false, "the app shows a window without animations");
