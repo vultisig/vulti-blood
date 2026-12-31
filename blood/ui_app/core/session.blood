@@ -335,8 +335,7 @@ pub fn Open.keep(mut o: Open, now: u64) needs { std.tasks.Tasks, app.device.Disk
 /// To the disk, with the decoy's slot if that changed, and what follows a write.
 fn Open.write(mut o: Open, move decoy: Option<app.stored.Sealed>, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     // First what lies beside the slots, so that the round is the last that writes: it says of no file that it is newer than another.
-    app.beside.note_seen(o.stored, now)
-    if app.beside.is_main(o.stored) { app.beside.note_have(o.contents, now) }
+    app.beside.note_seen(o.stored, now, if o.stored.decoy { .None } else { .Some(app.beside.have(o.contents, now)) })
     let own = try { o.stored.saved_with(move decoy)? } catch { e => {
         // Nobody knows what is there now.
         o.stored.on_disk = .None
