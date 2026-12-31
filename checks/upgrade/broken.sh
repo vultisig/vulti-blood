@@ -22,9 +22,9 @@ one() {   # one <name: why> <file> <edit> [kinds]
     for x in "$w"/jars/*; do ln -sfn "$x" "$d/jars/"; done; for x in "$w"/cores/*; do [ "$(basename "$x")" = blood ] || ln -sfn "$x" "$d/cores/"; done
     ln -sfn "$w/clock.so" "$d/clock.so"; ln -sfn "$w/pin" "$d/pin"
     export HEAP=1500m NO_PICTURE=1
-    timeout 300 "$here/run.sh" "$d" upgrade v26.9 1-3 25 > "$d/upgrade" 2>&1 || true
-    timeout 300 "$here/run.sh" "$d" logs v26.9,blood,v26.9 1-120 > "$d/logs" 2>&1 || true
-    runs="upgrade logs"; [ "${4:-}" != kinds ] || { runs="$runs kinds"; timeout 300 env -u NO_PICTURE "$here/run.sh" "$d" kinds v26.9,blood 1-1 > "$d/kinds" 2>&1 || true; }
+    EDITED=1 timeout 300 "$here/run.sh" "$d" upgrade v26.9 1-3 25 > "$d/upgrade" 2>&1 || true
+    EDITED=1 timeout 300 "$here/run.sh" "$d" logs v26.9,blood,v26.9 1-120 > "$d/logs" 2>&1 || true
+    runs="upgrade logs"; [ "${4:-}" != kinds ] || { runs="$runs kinds"; timeout 300 env -u NO_PICTURE EDITED=1 "$here/run.sh" "$d" kinds v26.9,blood 1-1 > "$d/kinds" 2>&1 || true; }
     if judge "$d" $runs; then echo "MISSED  $1 ($said )"; else echo "caught  $1 ($said )"; fi
     rm -rf "$d/core"
 }
