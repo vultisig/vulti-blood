@@ -61,7 +61,7 @@ pub fn forget_list(s: app.App, mark: str) needs { app.host.Host } { if s.words.o
 fn told_all(s: app.App) -> bool { s.system.front == 0 || std.hot.with_box<std.sync.Shared<std.sync.Mutex<app.doors.Table>>, bool>(s.system.front) { d => app.doors.none_left(d) } }
 
 /// Whether a helper may ask or waits: the loop looks often then.
-pub fn waits(s: app.App) -> bool { s.system.switches || s.system.turned != s.open.version || (s.system.front != 0 && !s.belled) || ssh_waits(s) || browsers_wait(s) || bots_wait(s) || accounts_wait(s) }
+pub fn waits(s: app.App) -> bool { s.system.switches || s.system.turned != s.open.version || (s.system.front != 0 && !s.belled) || agent_waits(s) || ssh_waits(s) || browsers_wait(s) || bots_wait(s) || accounts_wait(s) }
 
 /// Each turn: what the helpers asked meanwhile.
 pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } {
