@@ -1,0 +1,26 @@
+/// Linux's word that this computer has another address or another way out: Wi-Fi, a cable, a VPN, or the same network again after a sleep. The groups are Go's.
+namespace app.net_linux
+
+pub shareable extern service Netlink {
+    priv fn socket(family: i32, kind: i32, of: i32) -> i32 = "socket"
+    priv fn bind(fd: i32, @ptr at: [u8], n: u32) -> i32 = "bind"
+    priv fn close(fd: i32) -> i32 = "close"
+}
+
+const AF_NETLINK: i32 = 16
+const SOCK_RAW: i32 = 3
+const SOCK_CLOEXEC: i32 = 0x80000
+/// RTMGRP_IPV4_IFADDR, IPV4_ROUTE, IPV6_IFADDR and IPV6_ROUTE.
+const GROUPS: u32 = 0x10 | 0x40 | 0x100 | 0x400
+
+/// For `road.Options.changes`, until the program ends. -1: the system tells nothing, and the road looks by itself.
+pub fn hears() -> i32 needs { Netlink } {
+    let fd = Netlink.socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, 0)
+    if fd < 0 { return -1 }
+    // struct sockaddr_nl, in this machine's order; every Linux of ours is little-endian.
+    let at: [u8; 12] = [0; 12]
+    at[0] = AF_NETLINK.to_u8()
+    for i in 0..4u64 { at[8 + i] = (GROUPS >> (8 * i).to_u32() & 0xFF).to_u8() }
+    if Netlink.bind(fd, at, 12) != 0 { let _ = Netlink.close(fd); return -1 }
+    fd
+}

@@ -1,0 +1,76 @@
+# Tailcat in Blood against Go's own, round by round
+
+Decision 94's rig, and one machine alone. `checks/net/libtailcat/climb/run.sh` and `here.sh`; the numbers are medians over Go to Go's, under 1 is better. Ours is on the pinned Blood 0.0.27.
+Rig: two machines 91 ms apart there and back, the relay on a third, 12 and 86 ms from them.
+
+| round | what was worst | cause, and how it was shown | change | after |
+|---|---|---|---|---|
+| 1 | here, direct, Go to ours: 1 MB 4.6 to 17.6, 16 MB 3.8 to 5.0 | up to 130 packets in a row lost at our UDP socket, whose buffer was the system's 200 KB: a trace of every segment | 7 MB asked for, as Go does (`widened`) | 1 MB 1.09 to 1.25, 16 MB 1.14 to 1.52 |
+| 2 | rig, direct: 16 MB 2.38 to 2.45 | at most 1 MB under way in one connection: 1.55 s is 16 round trips. Go's most is 8 MB. By arithmetic, then by the simulator | a window that doubles while it holds the stream back, to 8 MB; all together below 256 MB dialled, 64 MB dialling; 2 s of quiet give the memory back | with round 3, below |
+| 3 | rig, a steady stream: 15 to 32 times Go's bytes sent back | an acknowledgement for each second segment, where Go sends one for all that it read in one go | the same | 1.2 to 5.7 |
+| 4 | one machine, direct, ours to Go's: a stream 1.92, its processor time 1.5 to 2 | a call to the system for each packet, and Go's side could take none of them in bundles: its processor time fell with ours when both were bundled | UDP_SEGMENT on Linux, as magicsock does it | 0.87, 0.7; on the rig the sender's processor time 1.43 to 0.60 to 0.89 for ours to ours |
+| 5 | the ceiling of 64 MB, set for the phones' sake, made 16 MB 1.9 to 2.4 | connections whose device had vanished kept their part of it: in the simulator the twelfth transfer took 29.8 s | who is done or gone gives it back | 0.60 to 0.98 on one machine; 1.4 s |
+| 6 | by relay, 100 KB from ours: 1.09 to 1.23 | 16 KB in one TLS record: the relay reads none before it has all, and a connection that begins carries 14 KB in one time there and back | 4 KB, as Go's client writes | 0.96 to 0.99 (10 rounds); 100 KB from Go to ours, down: 1.17, open |
+| 7 | rig, a stream from Go to ours: 1.3 to 2.8 | two causes. A window that opened by megabytes at once was answered with 2 MB at line rate, which were lost (a trace). And Go's sender fills whatever window it is offered: 6.3 MB into our 8, 1,400 packets lost, and on from a threshold of 458 packets (its own counters, read while it ran); into its own receiver's 4 MB it does not | the window opens with what comes; 4 MB offered, and 8 only to one that is known to be ours | see below |
+| 8 | a message after a rest, over 12 KB: as slow as Go's, 2 trips for 20 KB and 3 for 60 | TCP begins with 10 packets, and again after each silence, in Go's as in ours; counted in the simulator, then on the rig | 64 KB at once; near a relay 28 packets, for it holds 32 for a device; where packets were lost no more than went well | direct, 91 ms apart, 60 KB: 275 ms to 94, both ways, when ours sends. By relay 303 to 267: there the system's own TCP to the relay begins small as well |
+
+Open: a long stream from Go to ours. 11 rounds of 20 s: 0.99 before the clocks and 1.17 with them, that is alike; but Go's sender has more timeouts to ours than to its own (22 to 3, then 28 to 4), and its slowest runs are slower.
+
+What was tried and did not do what it was for: TCP timestamps (kept, as Go has them; Go's timeout falls to its floor of 200 ms all the same); that a window which stands still while a piece is missing holds a lossy
+stream back (mended, but the simulator shows no gain); and the first runs with loss, which lost whole bundles for one packet and said ours was up to 12 times slower.
+
+An acknowledgement that waits for no clock came before the first round: `relay-speed.md`.
+
+## The rig, first table
+
+By relay, 20 rounds: dial 0.99 to 1.00 (Go 472 ms), first byte 0.99 to 1.00 (569), an ask 0.99 to 1.00 (97).
+
+Direct by IPv4, 8 rounds, ms:
+
+| | Go to Go | Go to ours | ours to Go | ours to ours |
+|---|---|---|---|---|
+| dial | 462 | 1.01 | 0.99 | 1.00 |
+| first byte | 554 | 1.00 | 0.99 | 1.00 |
+| direct after | 92 | 1.00 | 1.00 | 0.99 |
+| 100 KB up, down | 367, 367 | 1.00, 1.00 | 0.99, 0.99 | 0.99, 0.99 |
+| 1 MB up, down | 378, 374 | 0.98, 1.04 | 1.02, 0.99 | 1.02, 1.04 |
+| 16 MB up, down | 650, 1156 | 2.45, 1.31 | 2.38, 1.78 | 2.38, 1.32 |
+
+## The rig, direct by IPv4, after rounds 2 and 3
+
+6 rounds; the stream over 20 s, two rounds, both given.
+
+| | Go to Go | Go to ours | ours to Go | ours to ours |
+|---|---|---|---|---|
+| dial, ms | 476 | 1.01 | 0.99 | 0.96 |
+| first byte, ms | 568 | 1.01 | 0.99 | 0.96 |
+| direct after, ms | 92 | 1.00 | 1.00 | 1.00 |
+| 100 KB up, down, ms | 371, 370 | 0.99, 0.99 | 0.99, 0.99 | 0.99, 0.99 |
+| 1 MB up, down, ms | 384, 383 | 0.99, 1.02 | 1.02, 0.97 | 1.01, 1.01 |
+| 16 MB up, down, ms (worst) | 696 (754), 1178 (1271) | 0.87 (1307), 0.55 (663) | 0.94 (719), 0.99 (2997) | 0.77 (547), 0.46 (544) |
+| stream up, Mbit/s | 267, 267 | 229, 128 | 343, 332 | 692, 683 |
+| stream down, Mbit/s | 261, 193 | 346, 342 | 229, 171 | 691, 510 |
+| sender's processor for a MB, up | 6.3, 6.6 ms | 1.29, 4.32 | 1.43, 1.57 | 1.43, 1.34 |
+| taker's processor for a MB, up | 12.6, 13.0 ms | 0.55, 0.96 | 1.25, 1.31 | 0.63, 0.63 |
+| memory at the end, dialling, dialled, MB | 46, 100 | | | 0.69, 0.65 |
+
+Up is from the one that dials. Still above 1: **Go sends a long stream to ours slower than to its own** (1.13 to 2.09), and the processor time of ours when it sends. In the worst of these runs Go spent 4 times its own
+processor time and sent no more bytes than usual, so it was not loss; my guess, not shown yet, is the number of acknowledgements it has to work through: its own taker reads up to 64 packets as one from the system
+(UDP GRO) and answers once for them, ours reads them one by one. By relay: the run was longer than the rig's ten minutes and gave nothing; to be split.
+
+## The rig, a path that loses packets
+
+One machine between two of its own networks, 50 ms there and back, single packets lost (`lossy.sh`). 1 %, 4 to 5 rounds: every pairing 2 to 3 Mbit/s, 1 MB 1.0 to 2.7 s; ours and Go's differ less than their own rounds do.
+3 %, 1 to 2 rounds: about 1 Mbit/s for all. Both use CUBIC, which takes each loss for a full path.
+
+## The rig, direct by IPv6 alone
+
+10 and 3 rounds. Go to Go stayed on the relay each time; every pairing with ours went direct in 92 ms, 100 KB 366 to 373 ms, 16 MB 544 to 1158. **No win over Go is claimed by it:** our test relay has no IPv6 address, which may be why Go did not.
+
+## With no bundles on either side, as on a Mac or an iPhone
+
+One machine, on four cores and on one: the stream's time 0.47 to 0.93, processor time for a MB 0.32 to 1.03 of Go's. It is an x86; no ARM core was measured.
+
+## One machine, after round 1
+
+15 rounds, ours to ours: by relay 100 KB 0.48 to 0.55, 1 MB 0.41 to 0.52, 16 MB 0.46 to 0.49; direct 100 KB 0.48 to 0.50, 1 MB 0.91 to 1.00, 16 MB 1.10 to 1.31. 16 MB that ours sends to Go, direct: 1.58.
