@@ -50,6 +50,10 @@ pub layer Two(move own: str, move group: str): app.device.Disk needs { std.sys.F
         let .Some((root, at)) = place(own, group, folder) else { return [] }
         provide { app.device.Folder(if at.is_empty() { std.path.parent(root) ?? "" } else { root.clone() }) } { app.device.Disk.names(if at.is_empty() { root[(root.rfind("/") ?? 0) + 1..].clone() } else { at.clone() }) }
     }
+    fn checked_names(folder: str) -> Option<Vec<str>> {
+        let (root, at) = place(own, group, folder)?
+        provide { app.device.Folder(if at.is_empty() { std.path.parent(root) ?? "" } else { root.clone() }) } { app.device.Disk.checked_names(if at.is_empty() { root[(root.rfind("/") ?? 0) + 1..].clone() } else { at.clone() }) }
+    }
     fn moved() { drop_moved(own, group) }
     fn strays() -> Vec<str> { strays_in(own) }
     fn set_aside(to: str) -> Option<str> { aside_two(own, group, to) }
@@ -86,6 +90,7 @@ pub layer Two(move own: str, move group: str): app.device.Disk needs { std.sys.F
 
 fn lock_of(own: str, group: str, name: str) -> Option<std.os.Fd> needs { std.sys.Fs } {
     let (root, at) = place(own, group, name)?
+    if !app.device.stands(root) { return .None }
     let _ = try std.sys.Fs.make_dir_all(root)
     let path = "$root/${at[0..at.rfind(".") ?? at.len()]}.lock"
     try {
@@ -95,10 +100,17 @@ fn lock_of(own: str, group: str, name: str) -> Option<std.os.Fd> needs { std.sys
     } catch { _ => .None }
 }
 
-/// What of a vault lies at a root: all that no other app of ours, and no other vault, needs. The slots last: while they are there, so is the vault.
-pub const ALL: [str; 18] = ["main", "member", "blobs", "no-vault", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "ssh-root.bin", "ssh-device", "ssh-keys.json", "front", "active-vault", "second-vault", "slots.aside", "homes", "main.vault", "main.roster", "slots"]
+/// This device has had a vault: an empty file in the app's own folder, one for the device, from the first save on until Delete vault or "Start anew". Every slot says
+/// as much while it is there; the mark is for the start that finds neither slots nor keys (`run_keys`). A decoy's save finds it there.
+pub const HAD: str = "had-vault"
+pub fn mark_had() needs { app.device.Disk } { if app.device.Disk.read(HAD).is_none() { let _ = app.device.Disk.write(HAD, []) } }
 
-/// Moves `names`, those that are there, out of each root into `<root>/<to>`: `to`, `to-2` and so on, the first that no root has.
+/// What of a vault lies at a root: all that no other app of ours, and no other vault, needs. The slots last: while they are there, so is the vault.
+pub const ALL: [str; 19] = ["had-vault", "main", "member", "blobs", "no-vault", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "ssh-root.bin", "ssh-device", "ssh-keys.json", "front", "active-vault", "second-vault", "slots.aside", "homes", "main.vault", "main.roster", "slots"]
+
+/// Moves `names`, those that are there, out of each root into `<root>/<to>`: `to`, `to-2` and so on, the first that no root has. All of them or none: at the
+/// first that does not go (Windows moves no folder with a file in it that another program holds) those that went are put back, or a vault that opens again
+/// once the file is free would be without its slots.
 pub fn aside(from: [(str, Vec<str>)], to: str) -> Option<str> needs { std.sys.Fs } {
     let name = to.clone()
     for i in 2..1000u64 {
@@ -107,21 +119,28 @@ pub fn aside(from: [(str, Vec<str>)], to: str) -> Option<str> needs { std.sys.Fs
         if free { break }
         name = "$to-$i"
     }
+    let went: Vec<(str, str)> = []
     let all = true
     for r in from {
         if r.0.is_empty() { continue }
         for n in r.1 {
-            if absent("${r.0}/$n") { continue }
-            try { std.sys.Fs.make_dir_all("${r.0}/$name")?; std.sys.Fs.rename("${r.0}/$n", "${r.0}/$name/$n")? } catch { _ => { all = false } }
+            if !all || absent("${r.0}/$n") { continue }
+            let to = "${r.0}/$name/$n"
+            try { std.sys.Fs.make_dir_all("${r.0}/$name")?; std.sys.Fs.rename("${r.0}/$n", to)?; went.push((to, "${r.0}/$n")) } catch { _ => { all = false } }
         }
     }
-    if all { .Some(name) } else { .None }
+    if all { return .Some(name) }
+    for i in 0..went.len() { let (now, before) = went[went.len() - 1 - i].clone(); let _ = try std.sys.Fs.rename(now, before) }
+    // Only where nothing is in it.
+    for r in from { if !r.0.is_empty() { let _ = try std.sys.Fs.remove("${r.0}/$name") } }
+    .None
 }
 /// The app's own folder and the group's. The group's first, for the slots are in the other.
 fn aside_two(own: str, group: str, to: str) -> Option<str> needs { std.sys.Fs } {
     let shared = COPIED.to_vec()
     for n in IN_GROUP { shared.push(n.clone()) }
-    for n in ["front", ACTIVE, "second-vault", "homes", MOVED] { shared.push(n.clone()) }
+    // What came since that list was made: 26.9's two, and the note of a vault with no code (decision 81).
+    for n in ["locked-bots.bin", "locked-grants.json", "alone.bin", "front", ACTIVE, "second-vault", "homes", MOVED] { shared.push(n.clone()) }
     // In a build without a group all is at the root.
     let mine: Vec<str> = if group.is_empty() { shared.clone() } else { [] }
     for n in ALL { mine.push(n.clone()) }
@@ -129,8 +148,7 @@ fn aside_two(own: str, group: str, to: str) -> Option<str> needs { std.sys.Fs } 
     aside([(group.clone(), shared), (own.clone(), mine)], to)
 }
 
-/// What builds of ours call their folder, and what some had in it.
-const OURS: [str; 3] = ["Vulti Blood", "Vulti Blood Screens", "Vulti Blood Lab"]
+/// What some builds of ours had in their folder. What they call it: `app.build_kind.folders`.
 const UNDER: [str; 3] = ["", "/enclave", "/test"]
 
 /// A build that calls its folder by another name than the one before it finds nothing in its own. An iPhone's folders are this app's alone; on a Mac those beside
@@ -143,7 +161,7 @@ pub fn strays_in(own: str) -> Vec<str> needs { std.sys.Fs } {
 /// Those of our own names under `up` with a vault's slots and no note that it was deleted; but for `own`.
 pub fn strays_beside(up: str, own: str) -> Vec<str> needs { std.sys.Fs } {
     let out: Vec<str> = []
-    for n in OURS { for m in UNDER { if "$up/$n$m" != own && holds("$up/$n$m") { out.push("$n$m") } } }
+    for n in app.build_kind.folders() { for m in UNDER { if "$up/$n$m" != own && holds("$up/$n$m") { out.push("$n$m") } } }
     out
 }
 fn holds(at: str) -> bool needs { std.sys.Fs } {
@@ -180,12 +198,12 @@ fn place(own: str, group: str, name: str) -> Option<(str, str)> {
 }
 
 /// Beside the slots: what tells by its time whether an unlock was the vault's or its decoy's, or that something was written while locked.
-pub const BESIDE: [str; 16] = ["main/help-done.json", "ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "main/activity.bin", "main/uses.bin", "main/main.log", "main/inbox.log", "main/activity-peers.json", "main/news.json", "main/relay.json", "main/roster.json", "main/done.json"]
+pub const BESIDE: [str; 20] = ["main/help-done.json", "ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "main/activity.bin", "main/uses.bin", "main/main.log", "main/inbox.log", "main/activity-peers.json", "main/news.json", "main/relay.json", "main/roster.json", "main/done.json", "main/alone.bin", "passkeys.json", "main/device.bin", "main/device.json"]
 /// Of these, what a session of the main vault writes and no other session does. Each round over the slots writes them again: the numbers that a disk gives
 /// its files count up, and would say which files the last session wrote. The first go among the slots; the others after them and in this
-/// order, as the main vault's session writes them once it is saved: the SSH agent's, then the stores of Get.
-pub const AMONG: [str; 4] = ["main/main.log", "main/roster.json", "main/activity.bin", "main/done.json"]
-pub const AFTER: [str; 6] = ["ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin"]
+/// order, as the main vault's session writes them once it is saved: the SSH agent's, then the stores of Get, then a phone's list of passkeys.
+pub const AMONG: [str; 5] = ["main/main.log", "main/roster.json", "main/activity.bin", "main/done.json", "main/alone.bin"]
+pub const AFTER: [str; 7] = ["ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "passkeys.json"]
 
 /// The same bytes as they are there: nothing is written, or the file would be newer than what no other session writes.
 pub fn put_new(name: str, bytes: [u8]) -> bool needs { app.device.Disk } { app.device.Disk.read(name) == .Some(bytes.to_vec()) || put(name, bytes) }
@@ -322,6 +340,7 @@ pub layer Shut: app.device.Disk {
     fn soon(_name: str, _bytes: [u8]) -> Option<bool> { .Some(false) }
     fn remove(_name: str) { }
     fn names(_folder: str) -> Vec<str> { [] }
+    fn checked_names(_folder: str) -> Option<Vec<str>> { .None }
     fn changed(_name: str) -> u64 { 0 }
 }
 /// A vault that came with the released app's "Add another vault" and was not opened here yet: that app offers to remove it, until its first unlock, the decoy's too.
@@ -424,6 +443,10 @@ pub layer Selected(move home: Home): app.device.Disk needs { std.sys.Fs, std.os.
     fn names(folder: str) -> Vec<str> {
         let (a, g) = home.roots(folder) ?? return []
         provide { Two(a, g) } { app.device.Disk.names(folder) }
+    }
+    fn checked_names(folder: str) -> Option<Vec<str>> {
+        let (a, g) = home.roots(folder)?
+        provide { Two(a, g) } { app.device.Disk.checked_names(folder) }
     }
     fn changed(name: str) -> u64 {
         let (a, g) = home.roots(name) ?? return 0

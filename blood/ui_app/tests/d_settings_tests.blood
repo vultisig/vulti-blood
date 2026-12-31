@@ -39,7 +39,9 @@ test "a line's bold, code and links; what is not whole stays as it is; a link go
     assert app.help.target(d, "#name") is .Subject { id } && id == "name"
     assert app.help.target(d, "privacy") is .Privacy && app.help.target(d, "terms") is .Terms
     assert app.help.target(d, "https://vulti.org/x") is .Site { url } && url == "https://vulti.org/x"
-    for no in ["#nowhere", "", "javascript:alert(1)", "http://vulti.org", "file:///etc/passwd", "HTTPS://x", "vulti://x"] { assert app.help.target(d, no) is .Nowhere }
+    // The mail addresses, as they should be and as the site's page has them.
+    for to in ["mailto:info@vultisig.com", "https://vulti.org/mailto:info@vultisig.com"] { assert app.help.target(d, to) is .Mail { url } && url == "mailto:info@vultisig.com" }
+    for no in ["#nowhere", "mailto:", "MAILTO:a@b", "", "javascript:alert(1)", "http://vulti.org", "file:///etc/passwd", "HTTPS://x", "vulti://x"] { assert app.help.target(d, no) is .Nowhere }
 }
 
 fn shown(mut w: app.walk.Walk, t: str) -> bool { w.draw(); for n in w.tree() { if n.text.contains(t) { return true } }; false }
@@ -100,9 +102,9 @@ test "A failed browser launch is reported in the Help window that asked" {
         let secondary = app.system.help_source(s, true)
         let primary: Option<app.system.HelpSource> = if os.desktop() { app.system.help_source(s) } else { .None }
         provide { app.host.Quiet } { app.system.open_help_site(mut s, "", true, secondary) }
-        assert s.error.is_empty() && s.system.about.browser_failed == os.desktop()
+        assert s.error.is_empty() && s.system.about.browser_failed == os.computer()
         provide { app.host.Quiet } { app.system.open_help_site(mut s, "", false, primary) }
-        assert s.error == (if os.desktop() { "Open in browser — Failed" } else { "" })
+        assert s.error == (if os.computer() { "Open in browser — Failed" } else { "" })
         if !os.desktop() { continue }
         let k = app.walk.Walk.new(move s, "")
         let _ = k.scene.step_with(k.s, mut k.shell, ui.OutlineText {}, draw_window)
@@ -158,9 +160,12 @@ test "Settings and the steps for each browser at every size of the window; a bro
             ("Password health", ["Check for breached passwords"]),
             ("Decoy", ["Use retired logins as decoy"]),
             ("SSH agent", ["ssh and git sign"]),
-            ("AutoFill", ["Safari and apps", "Turn on Vulti in System Settings › General › AutoFill & Passwords.", "On. Click Vulti in Safari's toolbar on a login page.", "Firefox"])
+            // Safari and what the system fills in are a Mac's.
+            ("AutoFill", if w.s.words.os == .Linux || w.s.words.os == .Windows { ["Firefox"] } else { ["Safari and apps", "Turn on ${app.own_name.NAME} and set up codes.", "On", "Firefox"] })
         ]
         for (title, lines) in pages {
+            // The SSH agent is a Mac's (`Os.agent`): elsewhere Settings has no row for it.
+            if title == "SSH agent" && !w.s.words.os.agent() { assert !shown(mut w, title); continue }
             assert w.press(title) == "" && w.s.path.len() == 2
             for t in lines {
                 if !shown(mut w, t) { wrong.push("${size.0}: no $t") }
@@ -179,7 +184,7 @@ test "Settings and the steps for each browser at every size of the window; a bro
             let out = app.d_agent_tests.cut_off(w)
             if n < 7 || n == app.system.SAFARI {
                 // Its last lines may be under the fold; its button is not.
-                if !w.outside().is_empty() || !shown(mut w, "Add Vulti to ") { wrong.push("${size.0} by ${size.1}, $n: $out") }
+                if !w.outside().is_empty() || !shown(mut w, "Add ${app.own_name.NAME} to ") { wrong.push("${size.0} by ${size.1}, $n: $out") }
                 assert w.press("Done") == "" && w.s.sheet == .None
             }
         }
@@ -261,6 +266,172 @@ test "the extension's two copies are exactly the bundle's, written when they dif
     // The real extension's key gives the id that the Swift has written down (BrowserService.swift:16).
     let key = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAp3pSMNr34gj/KXDooaegTHB/KKDmZTVZPioMTzfml2plxl21kk9TMKlJdf5hp2eHzJ2M9eAVamKH9KHgO58ksWBBt5rpjsLVQrv+1NRW+lw/tGxvxqdtOVoXNNbDSSkXtc0ea4vIbucnMNkdVGsWR4RttAeXvFDCNZLQe9FuMf0WPGWtr+5EeMYqlzMpxfYj1RjkDw8S0aMRmWbOf0yufQeRfoUWa6+dwuFnBAo0HjLtF+NPtMVH0cbOKgFB9UkWhn++U2BQ8LqPsqASoJ4zQvE06eVQFPrnyDjC1QlVFRjFK44AB8Ban70HG7a93kxynrlDE3n7nuWLVaPtXOpKnwIDAQAB"
     assert (app.extension.chrome_id(std.bytes.of_str("{\"key\":\"$key\"}")) ?? "") == "lpoabbcehnneneflmhfkmfahdhieedgm"
+}
+
+test "the links of the steps: the address is copied and the browser started; what Safari and the browser refuse is said, on a Mac too" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("links")?
+        defer dir.close_quiet()
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        for n in 0..ui_shell.open.BROWSERS.len() {
+            let b = ui_shell.open.BROWSERS[n]
+            let s = app.App.new(app.words.Words.english())
+            s.screen = .Unlocked
+            s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
+            s.sheet = .System { sheet: .Steps { browser: n } }
+            let w = app.walk.Walk.new(move s, "")
+            assert shown(mut w, b.page) && w.press("Copy Address, Open ${b.name}") == ""
+            assert w.s.todo.len() == 2 && w.s.todo[0] is .CopyPlain { text } && text == b.page && w.s.todo[1] is .System { work: .StepDo { browser: which, folder: false } } && which == n
+            provide { app.host.Desk(dir.path().clone(), table) } { app.system.step_does(mut w.s, n, false) }
+            // Firefox alone takes its page's address.
+            let want = "in ${b.id} ${if b.firefox { b.page.clone() } else { "" }}"
+            assert w.s.error.is_empty() && std.sync.Shared.with_mutex<app.host.Table, bool>(table, |mut t: app.host.Table| -> bool { t.asked.contains(want) })
+            provide { app.host.Quiet } { app.system.step_does(mut w.s, n, false) }
+            assert !w.s.error.is_empty()
+            w.s.close()
+        }
+        for (a, fine) in [(0u64, true), (1, false), (2, false)] {
+            let s = app.App.new(app.words.Words.english())
+            s.screen = .Unlocked
+            s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
+            s.sheet = .System { sheet: .Steps { browser: app.system.SAFARI } }
+            provide { app.host.Quiet } { app.system.step_does(mut s, app.system.SAFARI, false) }
+            assert s.asks.len() == 1 && s.asks[0].job is .Some(j) && j is .SafariSettings { extension } && extension == app.own_name.SAFARI
+            app.system.safari_reply(mut s, if a == 0 { .Yes } else if a == 1 { .No } else { .Failed })
+            assert s.error.contains("In Safari, choose Settings, then Extensions.") != fine
+            // Steps that were closed meanwhile: nothing is said.
+            s.error = ""
+            s.sheet = .None
+            app.system.safari_reply(mut s, .No)
+            assert s.error.is_empty()
+        }
+        // A link of the help on a Mac: a mail is a mail, and what does not open is said.
+        for to in ["https://vulti.org/x", "https://vulti.org/mailto:a@b.example"] {
+            let s = app.App.new(app.words.Words.english())
+            s.screen = .Unlocked
+            s.path = [.Settings, .System { page: .Help { paper: .Privacy } }]
+            s.system.about.doc = .Some(doc())
+            app.system.follow(mut s, to, false)
+            let .System { work: .Site { url, window, source } } = s.todo[0] else { assert false; return }
+            provide { app.host.Desk(dir.path().clone(), table) } { app.system.open_help_site(mut s, url.clone(), window, source.clone()) }
+            let want = if to.contains("mailto") { "mail mailto:a@b.example" } else { "site $to" }
+            assert s.error.is_empty() && std.sync.Shared.with_mutex<app.host.Table, bool>(table, |mut t: app.host.Table| -> bool { t.asked.contains(want) })
+            provide { app.host.Quiet } { app.system.open_help_site(mut s, url.clone(), window, source.clone()) }
+            assert !s.error.is_empty()
+        }
+    }
+}
+
+test "the extension's folder in Downloads: written, renewed, and nothing of a person's is touched; its id is the same wherever it lies" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("downloads")?
+        defer dir.close_quiet()
+        let (from, own, down) = ("${dir.path()}/bundle", "${dir.path()}/support", "${dir.path()}/Downloads")
+        for d in ["$from/icons", own.clone(), down.clone()] { std.sys.Fs.make_dir_all(d)? }
+        std.sys.Fs.write("$from/manifest.json", std.bytes.of_str(MANIFEST))?
+        std.sys.Fs.write("$from/background.js", std.bytes.of_str("one"))?
+        std.sys.Fs.write("$from/icons/a.png", [1, 2, 3])?
+        assert app.extension.out(own, down, false, true) is .Failed && app.extension.install(from, own) == .Some(false)
+        for firefox in [false, true] {
+            let to = "$down/${app.extension.out_name(firefox)}"
+            let mine = "$own/${if firefox { app.extension.FIREFOX_FOLDER } else { app.extension.FOLDER }}"
+            std.sys.Fs.write("$from/background.js", std.bytes.of_str("one"))?
+            let _ = app.extension.install(from, own)
+            // Looked for alone: nothing is made.
+            assert app.extension.out(own, down, firefox, false) is .No && !(std.sys.Fs.exists(to)?)
+            assert app.extension.out(own, down, firefox, true).text() == to && app.extension.same(app.extension.contents(to)?, app.extension.contents(mine)?)
+            assert app.extension.chrome_id(std.sys.Fs.read("$to/manifest.json")?) == app.extension.chrome_id(std.sys.Fs.read("$mine/manifest.json")?)
+            // A new version: the extension's files are the new ones, and what a person laid beside them stays.
+            std.sys.Fs.write("$to/my notes.txt", std.bytes.of_str("mine"))?
+            std.sys.Fs.write("$from/background.js", std.bytes.of_str("two"))?
+            assert app.extension.install(from, own) == .Some(true)
+            assert app.extension.out(own, down, firefox, false).text() == to && std.sys.Fs.read_text("$to/background.js")? == "one"
+            assert app.extension.out(own, down, firefox, true).text() == to && std.sys.Fs.read_text("$to/background.js")? == "two" && std.sys.Fs.read_text("$to/my notes.txt")? == "mine"
+            // A folder inside it that is a link: nothing is written through it.
+            std.sys.Fs.remove_tree("$to/icons")?
+            std.sys.Fs.make_dir_all("$down/elsewhere")?
+            std.os.symlink("$down/elsewhere", "$to/icons")?
+            assert app.extension.out(own, down, firefox, true) is .Failed && std.sys.Fs.list("$down/elsewhere")?.is_empty()
+            // Something else of that name: it stays, whether a folder or a file.
+            std.sys.Fs.remove_tree(to)?
+            assert app.extension.out(own, down, firefox, false) is .No
+            std.sys.Fs.make_dir_all(to)?
+            std.sys.Fs.write("$to/holiday.jpg", [7])?
+            assert app.extension.out(own, down, firefox, true) is .Failed && app.extension.out(own, down, firefox, false) is .No && std.sys.Fs.list(to)?.len() == 1
+            std.sys.Fs.remove_tree(to)?
+            std.sys.Fs.write(to, [7])?
+            assert app.extension.out(own, down, firefox, true) is .Failed && std.sys.Fs.read(to)?.len() == 1
+            std.sys.Fs.remove(to)?
+            std.sys.Fs.make_dir_all(to)?
+            assert app.extension.out(own, down, firefox, true).text() == to
+        }
+        assert app.extension.out(own, "", false, true) is .Failed && app.extension.out(own, "", false, false) is .No
+    }
+}
+
+test "a press on a browser puts the folder in Downloads; the steps say where it is, and that it has to stay; one that was taken away is put back on request alone" {
+    for (browser, firefox, label) in [(0u64, false, "Show Folder"), (6, true, "Show File")] { provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("steps")?
+        defer dir.close_quiet()
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        let from = "${dir.path()}/bundle/BrowserExtension"
+        std.sys.Fs.make_dir_all(from)?
+        std.sys.Fs.write("$from/manifest.json", std.bytes.of_str(MANIFEST))?
+        std.sys.Fs.write("$from/background.js", std.bytes.of_str("one"))?
+        provide { app.host.Desk(dir.path().clone(), table) } {
+            {
+                let name = app.extension.out_name(firefox)
+                let to = "${dir.path()}/Downloads/$name"
+                let s = app.App.new(app.words.Words.english())
+                app.system.at_start(mut s)
+                // Nobody asked: nothing is in Downloads.
+                assert !(std.sys.Fs.exists(to)?)
+                s.screen = .Unlocked
+                s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
+                app.system.browsers_turn(mut s)
+                assert s.system.browsers.gone.is_empty()
+                app.system.open_steps(mut s, browser)
+                assert s.system.browsers.out == .There && std.sys.Fs.exists("$to/manifest.json")?
+                // The press shows it in the file window too.
+                assert std.sync.Shared.with_mutex<app.host.Table, bool>(table, |mut t: app.host.Table| -> bool { t.asked.contains("show ${if firefox { "$to/manifest.json" } else { to }}") })
+                let w = app.walk.Walk.new(move s, "")
+                assert app.screens_tests.seen(mut w).contains("$name in Downloads")
+                if !firefox { assert app.screens_tests.seen(mut w).contains("$name in Downloads. Keep it there.") }
+                assert named(w.s, browser) == name
+                assert w.press(label) == ""
+                // The next start brings it to this version; a folder that is gone stays gone.
+                std.sys.Fs.write("$from/background.js", std.bytes.of_str("two $firefox"))?
+                let next = app.App.new(app.words.Words.english())
+                app.system.at_start(mut next)
+                assert std.sys.Fs.read_text("$to/background.js")? == "two $firefox"
+                std.sys.Fs.remove_tree(to)?
+                let late = app.App.new(app.words.Words.english())
+                app.system.at_start(mut late)
+                assert !(std.sys.Fs.exists(to)?)
+                w.s.sheet = .None
+                w.s.system.browsers.asked = false
+                app.system.browsers_turn(mut w.s)
+                assert w.s.system.browsers.gone == name && app.screens_tests.seen(mut w).contains("$name is no longer in Downloads. Choose your browser here to put it back.")
+                app.system.open_steps(mut w.s, browser)
+                assert w.s.system.browsers.out == .Gone && !(std.sys.Fs.exists(to)?) && app.screens_tests.seen(mut w).contains("$name is no longer in Downloads, so Vulti has stopped in")
+                assert w.press("Put Back") == ""
+                app.system.step_does(mut w.s, browser, true)
+                assert w.s.system.browsers.out == .There && w.s.error.is_empty() && std.sys.Fs.exists("$to/background.js")?
+                // Downloads cannot be written: the app's own folder is shown, as before.
+                std.sys.Fs.remove_tree(to)?
+                std.sys.Fs.write(to, [1])?
+                app.system.step_does(mut w.s, browser, true)
+                assert w.s.system.browsers.out == .Failed && w.s.error.is_empty() && app.screens_tests.seen(mut w).contains("Vulti Extension")
+                // The button shows the app's own folder then, and the step and its drawing name that one.
+                let own = if firefox { app.extension.FIREFOX_FOLDER.clone() } else { app.extension.FOLDER.clone() }
+                assert named(w.s, browser) == own && std.sync.Shared.with_mutex<app.host.Table, bool>(table, |mut t: app.host.Table| -> bool { t.asked.contains("show ${app.system.folder_of(w.s)}/$own${if firefox { "/manifest.json" } else { "" }}") })
+                std.sys.Fs.remove(to)?
+                w.s.close()
+            }
+        }
+    } }
 }
 
 test "an older copy of the extension is renewed once at each start, and the steps say so; a phone has none" {
@@ -383,4 +554,12 @@ test "Settings Source opens the public repository without loading the docs" {
     let w = app.walk.Walk.new(move s, "")
     assert w.press("Source") == ""
     assert w.s.todo.len() == 1 && w.s.todo[0] is .System { work: .Site { url, window: false, source: .Some(_) } } && url == "https://github.com/vultisig/vulti"
+}
+
+/// The folder that the second step names, in its line and in its drawing alike; else "".
+fn named(s: app.App, browser: u64) -> str {
+    let (line, picture) = app.system.steps(s, browser)[1]
+    let found = ""
+    for m in picture.drawn(s.words, app.look.ink(false), false).marks { if m is .Text { text, .. } { if text.contains("Extension") && line.contains(text) && text.len() > found.len() { found = text.clone() } } }
+    found
 }

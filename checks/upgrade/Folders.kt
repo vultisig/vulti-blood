@@ -84,6 +84,20 @@ fun deskback(dir: File, n: String, made: File, app: File, home: String) {
     if (home != "flat") check(v.call("stuck", app.path) == false) { "$n: the released app says that it cannot read its storage" }
     returned(v, n, made, v.call("fromDisk", net, m, app.path, home.toIntOrNull())!!, true, app.name.endsWith("waiting") || app.name.endsWith("homes"))
 }
+/** A store that a build of ours wrote under the released names, its vault opened here with the picture key alone, one login added, and written there again. */
+@Suppress("UNCHECKED_CAST")
+fun older(dir: File, n: String, made: File, app: File, picture: File, name: String, decoy: Boolean) {
+    val v = versions(dir, listOf(n)).getValue(n); val net = Net()
+    val m = java.io.ObjectInputStream(File(made, "export.ser").inputStream()).use { it.readObject() } as HashMap<String, Any?>
+    val d = v.call("fromDisk", net, m, app.path, null)!!
+    val s = v.call("open", d, v.call("keyOfPicture", picture.readBytes()), name)!!
+    println("opened, ${v.text("dump", s).keys.count { it.startsWith("entries/") }} entries")
+    v.call("addLogin", s, "older.example", "you", "Older-1!word")
+    if (decoy) println("the decoy's slot written: ${v.call("inDecoy", s)}")
+    v.call("lock", d)
+    // What this version does not know by name it leaves where it is; its slots it writes whole.
+    File(app, "slots").deleteRecursively(); v.call("toDisk", d, app.path, null)
+}
 private fun returned(v: Version, n: String, made: File, d: Any, quick: Boolean, waits: Boolean = false) {
     val key = v.call("key", File(made, "code.txt").readText(), PASS)
     if (quick) check((v.call("get", d, "back.example") as List<*>).any { "$it".contains("Back-1!word") }) { "$n: Get does not find the login made in the app" }

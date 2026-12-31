@@ -37,10 +37,10 @@ test "Android Settings follows both scaled fonts without shrinking the press or 
                     assert title.h > 0.0 && detail.h > 0.0 && title.y >= hit.y
                     assert title.y + title.h <= detail.y && detail.y + detail.h <= hit.y + hit.h
                     assert hit.y >= bottom && hit.x >= 0.0 && hit.w >= 48.0
-                    assert hit.x + hit.w + 8.0 <= help.x && help.x + help.w <= room
+                    // On Apple's systems the row itself opens the guide.
+                    if os == .Android { assert hit.x + hit.w + 8.0 <= help.x && help.x + help.w <= room } else { assert help.w == 0.0 && hit.x + hit.w <= room }
                     assert title.x + title.w <= hit.x + hit.w && detail.x + detail.w <= hit.x + hit.w
                     if os == .Android { assert hit.h >= 48.0 && help.w == 48.0 }
-                    else { assert help.w == (if os == .Ios { 44.0f32 } else { 32.0 }) }
                     let control = scene.control(button) ?? { assert false; return }
                     assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(control)
                     assert scene.pick(.Control, hit.x + hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(control)

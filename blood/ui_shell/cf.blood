@@ -63,6 +63,13 @@ pub shareable extern service Sys {
     priv fn error_code(e: Ref) -> i64 = "CFErrorGetCode"
 }
 
+/// Lists that are filled one by one.
+@target(os: "macos")
+pub shareable extern service Lists {
+    priv fn make(alloc: Option<Ref>, room: i64, each: Global) -> Option<Own> = "CFArrayCreateMutable"
+    priv fn append(list: Ref, value: Ref) = "CFArrayAppendValue"
+}
+
 pub fn Own.lend(o: Own) -> Ref { Ref { raw: o.raw } }
 
 /// The object's address, for a call of `ui`'s that takes one (`MacUnsafeHost.surface_attach`). It owns nothing: the
@@ -161,6 +168,10 @@ pub fn number(v: i64) -> Own needs { Sys } fails { Refused } {
 pub fn dict() -> Own needs { Sys } fails { Refused } {
     made(move Sys.dict(.None, 0, global(c"kCFTypeDictionaryKeyCallBacks")?, global(c"kCFTypeDictionaryValueCallBacks")?))?
 }
+
+/// An empty list that keeps what is added.
+pub fn list() -> Own needs { Sys, Lists } fails { Refused } { made(move Lists.make(.None, 0, global(c"kCFTypeArrayCallBacks")?))? }
+pub fn Own.add(l: Own, value: Ref) needs { Lists } { Lists.append(l.lend(), value) }
 
 pub fn Own.put(d: Own, key: std.ffi.CStr, value: Ref) needs { Sys } fails { Refused } { Sys.dict_set(d.lend(), constant(key)?, value) }
 

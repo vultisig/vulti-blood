@@ -1,0 +1,41 @@
+# The pinned compiler, built once on a machine of GitHub's and kept as the run's artifact, so that a session or a machine fetches it in seconds
+# (checks/ci/fetch-compiler.sh) instead of building it for seven minutes and 8 GB. checks/ci/tools.sh builds it from release/pins by the recipe and
+# stops unless its SHA-256 is BLOOD_COMPILER_SHA256; the std store of the pinned toolkit is built with it and goes along.
+# Under decision 68's limits: this repository's files and the public sources release/pins names, no secret, nothing signed, published or released
+# (an artifact is the run's own, read with a login to this repository, and goes after 90 days), actions pinned by commit id, read-only.
+# When: by hand, and whenever main's release/pins or the tools script changes.
+name: compiler
+on:
+  push:
+    branches: [main]
+    paths: ["release/pins", "checks/ci/tools.sh", ".github/workflows/compiler.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: compiler-${{ github.ref }}
+  cancel-in-progress: true
+env: { VT: /opt/vt-gate }
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false }
+      - run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
+      - name: The compiler of release/pins, by the recipe, and the toolkit's std store
+        run: VB_NO_FETCH=1 checks/ci/tools.sh
+      - id: name
+        name: One file, named by the pins
+        run: |
+          bin=$(sed -n 's/^BLOOD_COMPILER_SHA256=//p' release/pins); ui=$(sed -n 's/^BLOOD_UI=//p' release/pins)
+          cd "$VT" && sha256sum compiler/blood && tar -cf "$RUNNER_TEMP/blood.tar" compiler/blood std std-of && sha256sum "$RUNNER_TEMP/blood.tar"
+          echo "name=blood-$(echo "$bin" | cut -c1-16)-$(echo "$ui" | cut -c1-12)-std2" >> "$GITHUB_OUTPUT"   # std2: the std store of the compiler's own tree
+          { echo "### $(compiler/blood --version)"; echo; echo "compiler SHA-256 \`$bin\` (release/pins), toolkit \`$ui\`"; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with:
+          name: ${{ steps.name.outputs.name }}
+          path: ${{ runner.temp }}/blood.tar
+          retention-days: 90
+          if-no-files-found: error

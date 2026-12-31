@@ -230,7 +230,7 @@ fn longest(all: [str]) -> str {
     std.text.from_utf8_slice(best) ?? ""
 }
 
-fn chars_in(t: str) -> u64 { let n: u64 = 0; for i in 0..t.len() { if t.byte(i) & 0xC0 != 0x80 { n += 1 } }; n }
+pub fn chars_in(t: str) -> u64 { let n: u64 = 0; for i in 0..t.len() { if t.byte(i) & 0xC0 != 0x80 { n += 1 } }; n }
 
 fn labelled(line: str) -> bool {
     let u = line.upper()
@@ -512,6 +512,12 @@ fn preview_text(data: [u8]) -> str {
         if start < end && (try std.bytes.utf8_step(data, start)) is .Ok(_) { end = start }
     }
     std.text.from_utf8_lossy(data[from..end])
+}
+
+/// All of a text file, by the same rules (`String(bytes, UTF_8)`, Vault.kt; and UTF-16 that says so). The caller wipes it.
+pub fn whole_text(data: [u8]) -> str {
+    let (from, order) = preview_encoding(data)
+    if order is .Some(little) { preview_utf16(data[from..], data.len() - from, little) } else { std.text.from_utf8_lossy(data[from..]) }
 }
 
 /// `FilePeek.make` of a text: its first twelve lines, and an ellipsis when there is more. "" for none.

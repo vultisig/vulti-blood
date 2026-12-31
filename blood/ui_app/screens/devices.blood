@@ -61,13 +61,14 @@ pub fn settings_devices(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         row_button(s, mut v, "device", "Add device", .Link, s.can_add_device(), c, .AddDevice)
         app.system.help_button(s, mut v, .NewDevice, c)
     } }
-    footer(mut v, "adds", s.t(if s.open.stored.one_device() { "Adds a second device. Needs only the new one. Your code and key stop working." }
+    footer(mut v, "adds", s.t(if s.open.stored.no_code() { "Adds a second device. Needs only the new one. Your picture stops working." }
+        else if s.open.stored.one_device() { "Adds a second device. Needs only the new one. Your code and key stop working." }
         else if s.open.stored.roster.len() == 2 { "Adds a third device. Needs your other device and the new one. Your emergency key stops working." }
         else { "Replaces a lost device. Needs your other device and the new one. The lost device can no longer unlock the vault." }), c)
 }
 
 /// A vault on one device needs to be opened with its key for it. An unlock's link ends with the vault.
-fn App.can_add_device(s: App) -> bool { s.open.there() && (s.key_share != 0 || !s.open.stored.one_device()) && !s.sharing.adding.on() }
+fn App.can_add_device(s: App) -> bool { s.open.there() && (s.key_share != 0 || !s.open.stored.one_device() || app.system.wants_code(s)) && !s.sharing.adding.on() && !app.system.adding_watch(s) }
 
 // ----------------------------------------------------------------- rename
 

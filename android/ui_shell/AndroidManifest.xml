@@ -5,6 +5,8 @@
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
   <uses-permission android:name="android.permission.CAMERA"/>
   <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
+  <!-- The permission alone would say that the app needs a camera at the back. -->
+  <uses-feature android:name="android.hardware.camera" android:required="false"/>
   <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
@@ -17,9 +19,10 @@
     <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize"
         android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|fontScale|density">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-      <!-- A code of Vulti's that the camera app read. Not verified: the site names the released app alone, until the owner adds this one (decision 73).
-           `otpauth` links are the released app's (decisions 42 and 73). -->
+      <!-- A code of Vulti's that the camera app read. Not verified: the site names the released app alone, until the owner adds this one (decision 73). -->
       <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="vulti.org" android:path="/c"/></intent-filter>
+      <!-- A site's link for setting up codes, as the released app takes it: Android asks which app (decision 90). -->
+      <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="otpauth"/></intent-filter>
     </activity>
     <activity android:name=".FillActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@style/Over" android:windowSoftInputMode="adjustResize"
         android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|fontScale|density"/>

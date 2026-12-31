@@ -117,13 +117,13 @@ fn preview_hint(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let hint = if s.words.os.phone() {
         let inset: f32 = if s.words.os == .Ios { 40.0 } else { 20.0 }
         let room = std.num.max(1.0, s.column() - inset)
-        app.look.fit(mut v, s.t("Open"), app.look.font(10.0, ui.FACE_REGULAR), room)
+        app.look.fit(mut v, s.t("Open"), app.look.font(app.look.SMALL, ui.FACE_REGULAR), room)
     } else { s.t("Click to open") }
-    app.look.say(mut v, "hint", hint, 10.0, ui.FACE_REGULAR, c.dim)
+    app.look.say(mut v, "hint", hint, app.look.SMALL, ui.FACE_REGULAR, c.dim)
 }
 
 fn App.file_image(s: App, f: vault.entry.FileRef) -> Option<Shown> {
-    if !s.words.os.desktop() || s.items.here != f.blob || app.b.peek_of(f.name, f.mime) != .Image { return .None }
+    if !s.words.os.desktop() || s.items.here != f.blob || !(app.b.peek_of(f.name, f.mime) is .Image | .Pdf) { return .None }
     let p = s.picture(.Peek, f.blob)?
     if p.id.is_none() || p.w <= 0.0 || p.h <= 0.0 { return .None }
     .Some(p)
@@ -150,14 +150,14 @@ fn enlarge_file(mut s: App, id: str, image: ui.ImageId, key: str) {
 
 @inline
 fn peek_box(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, tall: f32, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
-    // Linux and Windows can enlarge the image already in the window.
+    // Linux and Windows can enlarge the image already in the window, and open a text whole.
     // A reader still hears the title, never the file contents.
     let image = s.file_image(f)
-    let opens = !s.words.os.desktop() || image.is_some()
+    let opens = !s.words.os.desktop() || image.is_some() || app.b.peek_of(f.name, f.mime) == .Text
     let title = s.words.with("Preview of {0}", [if f.label.is_empty() { f.name.clone() } else { f.label.clone() }])
     // A panoramic image may be only a few points high. Keep its size
     // while giving the whole preview the usual phone action height.
-    let height = if opens { std.num.max(s.detail_touch(), tall + 6.0 + 14.0) } else { tall }
+    let height = if opens { std.num.max(s.detail_touch(), tall + 6.0 + std.num.max(14.0, app.look.line_of(app.look.SMALL))) } else { tall }
     v.stack("peek", ui.Box { h: .Fixed { pt: height } }) { mut v =>
         if opens {
             let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
@@ -348,7 +348,7 @@ fn look_at_file(mut s: App) needs { app.device.Disk } {
     let .Some(f) = s.open.contents.entries[i].file else { return }
     let id = f.blob.clone()
     let kind = app.b.peek_of(f.name, f.mime)
-    let ref_ = f.clone()
+    let ref_ = f.twin()
     file_presence(mut s.items, if app.blobs.has(id) { id.clone() } else { "" })
     if !s.items.here.is_empty() { want_pictures(mut s) }
     if s.items.here.is_empty() || kind != .Text || s.items.peek_of == id { app.session.wipe_file(mut ref_); return }
@@ -363,13 +363,13 @@ fn look_at_file(mut s: App) needs { app.device.Disk } {
 fn export_file(mut s: App) { open_file(mut s, false) }
 
 /// Open: the same, for Quick Look. One at a time.
-fn look_file(mut s: App) { if !s.words.os.desktop() && !s.items.looking { s.items.no_preview = false; open_file(mut s, true) } }
+fn look_file(mut s: App) { if s.words.os.desktop() { open_text(mut s) } else if !s.items.looking { s.items.no_preview = false; open_file(mut s, true) } }
 
 fn open_file(mut s: App, look: bool) {
     let .Some(i) = s.file_page() else { return }
     let .Some(f) = s.open.contents.entries[i].file else { return }
     if s.items.busy || s.items.here != f.blob { return }
-    let g = f.clone()
+    let g = f.twin()
     s.items.busy = true
     s.error = ""
     let _ = s.start(.Vault, .Items { job: .ExportFile { file: move g, look } })
@@ -432,5 +432,6 @@ fn leave_file(mut s: App) {
     std.text.zeroize(mut s.items.peek)
     s.items.peek = ""
     s.items.peek_of = ""
+    s.items.text.wipe()
     file_presence(mut s.items, "")
 }

@@ -120,10 +120,9 @@ A wipe of a copy leaves the secret where it was, and nothing says so. What 0.0.2
 ## Tests, before each push
 
 ```sh
-# once: the toolkit with our gaps closed, and its std, built by the stock 0.0.23 compiler (40 s)
-git clone -b vulti/ui-all https://github.com/vultisig/blood <src>
-(cd <src> && git checkout <PIN of workspace.sh> && blood build --std-store <std>)     # again whenever A moves the pin
-. <env of Blood 0.0.23>; export BLOOD_SRC=<src> BLOOD_STD_STORE=<std>
+# once: the pinned compiler (release/pins; reports/fork/move-0.0.27/compiler.md has the recipe), its OWN std store, and a clone that has the toolkit's commit
+(cd <the tree of BLOOD_COMPILER> && blood build --std-store <std>)     # never in the toolkit's tree: its std is an older one
+export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_SRC=<a clone of vultisig/blood> BLOOD_STD_STORE=<std>
 blood/ui_app/workspace.sh $W                      # once, and after a change of the core
 (cd $W && blood check app && blood build app.main --release -o $OUT)
 blood/ui_app/test.sh $W                           # every test
@@ -140,7 +139,7 @@ blood/ui_app/pair.sh $OUT <that folder> <new>     # two devices: 185 good
 - Blood keeps some 90 MB of cache for every workspace folder it has seen. A script that makes many sets `BLOOD_CACHE_DIR` inside its own folder and removes it at the end (`broken.sh`).
 - A test counts its own group's jobs, not `s.jobs.len()`: the others start theirs.
 - Push: your files by name, never `git add -A`; commit, then `push.sh <a workspace of its own>`: it rebases, builds, runs the fast tests and pushes only what is green. Never by force.
-- `push.sh` also asks the fork's 0.0.25 (`next.sh`), which refuses what 0.0.23 lets through: `for b in all { let x = b; x.zeroize() }` wipes a copy, and the secret stays; so does a `match` or `if .. is` over a value that is borrowed or used later. Write `for b in mut all { b.zeroize() }`, or `match move ..`. `let x = all[0]; x.zeroize()` is wrong too; no compiler says so, `next.sh` looks for it as text. `next.known` names the functions known on the day this began; take yours out as you mend it, and add none.
+- `for b in all { let x = b; x.zeroize() }` wipes a copy, and the secret stays: since 0.0.27 the gate's own compiler refuses it, and the same in a `match` or `if .. is` over a borrowed value. Write `for b in mut all { b.zeroize() }`, or `match move ..`. `let x = all[0]; x.zeroize()` does the same and no compiler refuses it: `push.sh` looks for that as text (`next.sh`).
 - Landed: `push.sh` runs no slow test, so whoever has pushed under `blood/` runs `slow.sh <a workspace of its own>` on what is on main then (seven minutes on 4 idle cores; one after another, so that a pass is a pass), and says within the hour what it said: "slow: 11 tests, 0 failed", or which failed. A red one is mended or reported before anything else of yours.
 
 ## The window

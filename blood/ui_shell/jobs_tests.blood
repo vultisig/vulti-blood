@@ -21,6 +21,7 @@ layer Images.One(ok: bool): ui_shell.picture.Images {
     fn read(image: [u8], barcodes: bool) -> Option<ui_shell.picture.Read> { if ok { .Some(ui_shell.picture.Read { lines: ["4242"], barcode: .None }) } else { .None } }
 }
 layer List.One(ok: bool): ui_shell.listed.List {
+    fn on() -> Option<bool> { .Some(ok) }
     fn replace(passkeys: [ui_shell.listed.Passkey], codes: [ui_shell.listed.Code]) -> bool { ok }
     fn add(passkeys: [ui_shell.listed.Passkey], codes: [ui_shell.listed.Code]) -> bool { ok }
     fn codes(site: Option<str>) -> Vec<ui_shell.listed.Code> { [] }
@@ -31,7 +32,8 @@ layer Elsewhere.One(on: Option<bool>): ui_shell.open.Elsewhere {
     fn has(app: str) -> bool { false }
     fn open(url: str, app: Option<str>) -> bool { false }
     fn reveal(path: str) -> bool { false }
-    fn safari_settings(extension: str) {}
+    fn launch(app: str) -> bool { false }
+    fn safari_settings(extension: str) -> bool { on ?? false }
     fn safari_on(extension: str) -> Option<bool> { on }
     fn autofill_settings() -> bool { on ?? false }
 }
@@ -46,6 +48,7 @@ layer Web.One(ok: bool): ui_shell.fetch.Web {
     fn get(r: ui_shell.fetch.Request, gone: Option<ui_shell.wait.Semaphore>) -> Option<Vec<u8>> { if ok && gone is .Some(_) { .Some(std.bytes.of_str(r.url)) } else { .None } }
 }
 layer Person.Nobody(ok: bool, camera: bool, log: u64): Person {
+    fn passed(_reason: str) -> bool { ok }
     fn look(path: str, gone: ui_shell.wait.Semaphore) -> bool { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("look $path") }; ok }
     fn camera_allowed() -> bool { ok }
     fn camera(bell: Option<ui_shell.bell.Bell>) -> Option<ui_shell.camera.Running> { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("camera") }; if camera { .Some(ui_shell.camera.no_camera()) } else { .None } }
@@ -105,13 +108,17 @@ test "pictures, lists and questions" { provide { std.os.Libc, std.sys.SystemFs }
     assert said("", true, log, .Read { image: b"x", barcodes: true }) == "read 1" && said("", false, log, .Read { image: b"x", barcodes: true }) == "no"
     assert said("", true, log, .Photos { most: 20 }) == "photos 1 1" && said("", true, log, .Photos { most: 1 }) == "failed"
     assert said("", true, log, .Touch { reason: "x" }) == "no"
+    // What the first run asks. Who turned the check away has refused nothing for good, and it is not made for a look.
+    assert said("", true, log, .Allow { what: .Person, ask: true, reason: "x" }) == "yes" && said("", false, log, .Allow { what: .Person, ask: true, reason: "x" }) == "unknown"
+    assert said("", true, log, .Allow { what: .Person, ask: false, reason: "" }) == "unknown"
+    assert said("", true, log, .Allow { what: .Fill, ask: false, reason: "" }) == "yes" && said("", false, log, .Allow { what: .Fill, ask: false, reason: "" }) == "no"
     assert said("", true, log, .Exchange { token: Vec.filled(16, 1) }) == "bytes 16" && said("", false, log, .Exchange { token: Vec.filled(16, 1) }) == "failed"
     // No token is not asked about.
     assert said("", true, log, .Exchange { token: [1, 2] }) == "failed"
     assert said("", true, log, .SafariOn { extension: "x" }) == "yes" && said("", false, log, .SafariOn { extension: "x" }) == "unknown"
     for ok in [true, false] {
         let want = if ok { "yes" } else { "no" }
-        assert said("", ok, log, .AskToNotify) == want && said("", ok, log, .AutofillSettings) == want && said("", ok, log, .ListClear) == want && said("", ok, log, a_list()) == want
+        assert said("", ok, log, .AskToNotify) == want && said("", ok, log, .AutofillSettings) == want && said("", ok, log, .SafariSettings { extension: "x" }) == want && said("", ok, log, .ListClear) == want && said("", ok, log, a_list()) == want
         assert said("", ok, log, .ListAdd { passkey: ui_shell.listed.Passkey { site: "", user: "", id: [], handle: [] } }) == want
     }
 } }

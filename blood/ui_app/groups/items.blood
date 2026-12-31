@@ -36,6 +36,8 @@ namespace app.items
     Gallery { id: str, at: u64, file: Option<(ui.ImageId, str)> = .None }
     /// A network's join code (`WifiQRSheet`).
     WifiCode { id: str }
+    /// A text file, whole (screens/file_text.blood).
+    Text { id: str }
     /// The camera, for a photo to keep (screens/desktop.blood).
     TakePhoto
 }
@@ -101,13 +103,18 @@ pub enum Msg {
     /// Join a network: an entry's, or "" the one that Get found.
     Join { id: str }
     DropPhoto { at: u64 }
-    ShowCode { share: bool }
+    ShowCode
     CloseCode
     CopyCode
+    /// The code has been on the screen for a moment: Done closes it now.
+    Settled
     ShareMember
     CloseMember
     AskOwner
     Gallery { at: u64 }
+    /// The text file that is open: up or down by points, and all of it copied.
+    ScrollText { by: f32 }
+    CopyText
     Step { forth: bool, origin: Option<(u64, u64)> = .None }
     PickPhotos
     TakePhoto
@@ -125,12 +132,13 @@ pub enum Job {
     Report { of: u64, now: u64, entries: std.bytes.Bytes, used: Vec<(u8, str)>, ranges: std.BTreeMap<str, str>, version: u64, check: bool }
     /// A new file into the blob store.
     SealFile { data: Vec<u8>, name: str, label: str, notes: str, folder: str }
+    ReadText { file: vault.entry.FileRef }
     PeekFile { file: vault.entry.FileRef }
     /// A file to be shown as a picture.
     ReadPicture { key: str, file: vault.entry.FileRef, kind: app.View, pdf: bool }
     /// Several photos at once, each a file of its own.
     MemberCode { id: str, host: str, username: str, theirs: Option<vault.entry.Totp>, reason: str, open: bool }
-    JoinCode { theirs: app.pieces.Piece, reason: str, share: bool, now: u64 }
+    JoinCode { theirs: app.pieces.Piece, reason: str, now: u64 }
     SealMany { photos: Vec<Vec<u8>>, now: u64, folder: str }
     /// A picture for the note that is open.
     SealNotePicture { photos: Vec<Vec<u8>>, now: u64 }
@@ -154,11 +162,12 @@ pub enum Answer {
     FileSealed { data: Vec<u8>, file: vault.entry.FileRef, notes: str }
     /// Not sealed: the file goes back to its form.
     FileNot { data: Vec<u8>, fault: app.call.Fault }
+    WholeText { blob: str, text: str }
     Peek { blob: str, text: str }
     /// Opened; empty when it could not be.
     PictureRead { key: str, kind: app.View, pdf: bool, data: Vec<u8> }
     MemberCode { id: str, open: bool, got: app.MemberGot }
-    CodeJoined { theirs: app.pieces.Piece, share: bool, got: app.Joined }
+    CodeJoined { theirs: app.pieces.Piece, got: app.Joined }
     ManySealed { files: Vec<vault.entry.FileRef>, folder: str, fault: Option<app.call.Fault> }
     NotePictureSealed { files: Vec<vault.entry.FileRef>, fault: Option<app.call.Fault> }
     PhotosSealed { turn: u64, photos: Vec<Vec<u8>>, files: Vec<vault.entry.FileRef>, fault: Option<app.call.Fault> }
@@ -198,7 +207,7 @@ pub enum Do {
     LinkTo { id: str }
     /// A setup link waited for the vault, or for another sheet to close.
     OfferLink
-    ShowCode { share: bool }
+    ShowCode
     CloseCode
     CodePicked
     CameraSettings { turn: u64 }
@@ -325,6 +334,8 @@ pub struct State {
     busy: bool = false
     /// The blob of the file whose page is on, when this device holds it.
     here: str = ""
+    /// The text file that is open, whole. SECRET.
+    text: app.FileText = app.FileText {}
     /// The first lines of a text file, and the blob they are of. SECRET.
     peek: str = ""
     peek_of: str = ""
@@ -352,9 +363,10 @@ pub struct State {
 pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
     // Another device's ask lies over every screen, locked or open.
     match msg {
-        .ShowCode { share } => { s.todo.push(.Items { work: .ShowCode { share } }); return }
+        .ShowCode => { s.todo.push(.Items { work: .ShowCode }); return }
         .CloseCode => { s.todo.push(.Items { work: .CloseCode }); return }
         .CopyCode => { app.copy_ask(mut s, mut c); return }
+        .Settled => { s.items.asked.fresh = false; return }
         .ShareMember => { s.todo.push(.Items { work: .ShareMember }); return }
         .CloseMember => { s.todo.push(.Items { work: .CloseMember }); return }
         .AskOwner => { s.todo.push(.Items { work: .AskOwner }); return }
@@ -456,6 +468,8 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .CameraSettings { turn } => app.request_camera_settings(mut s, turn),
         .DropPhoto { at } => app.drop_photo(mut s, at),
         .Gallery { at } => app.open_gallery(mut s, at),
+        .ScrollText { by } => app.scroll_text(mut s, by),
+        .CopyText => if s.items.text.read { s.todo.push(.CopyPlain { text: s.items.text.text.clone() }) },
         .Step { forth, origin } => app.step_gallery(mut s, forth, origin),
         .PickPhotos => { s.menu = 0; app.pick_photos(mut s) }
         .TakePhoto => app.take_photo(mut s),
@@ -465,7 +479,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .PlaceCode { at, id } => app.choose_place(mut s, at, id),
         .ScanStill { what, turn } => app.scan_still(mut s, what, turn),
         .ToEdit { at } => s.items.covered.retain { x => x != at },
-        .ShowCode { .. } | .CloseCode | .CopyCode | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .Join { .. } | .PasteCode | .NoSearch | .Typing { .. } | .NoGet => ()
+        .ShowCode | .CloseCode | .CopyCode | .Settled | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .Join { .. } | .PasteCode | .NoSearch | .Typing { .. } | .NoGet => ()
     }
 }
 
@@ -483,7 +497,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .Delete { id } => app.delete_entry(mut s, id, .Nothing),
         .OpenSite { id } => {
             let .Some(i) = s.entry(id) else { return }
-            let .Some(url) = app.site_url(s.open.contents.entries[i]) else { return }
+            let .Some(url) = app.site_url(s.open.contents.entries[i]) else { fail app.failed() }
             if !app.host.Host.now(.Site { url }).yes() { fail app.failed() }
         }
         .SaveFile { id } => app.file_edited(mut s, id)?,
@@ -496,7 +510,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .OfferLink => app.offer_link(mut s),
         .Given => app.take_given(mut s),
         .Shown => s.version += 1,
-        .ShowCode { share } => app.show_code(mut s, share),
+        .ShowCode => app.show_code(mut s),
         .CloseCode => app.close_code(mut s),
         .SayTimes => app.say_times(mut s),
         .CodePicked => app.code_picked(mut s),
@@ -555,7 +569,7 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
             let got = app.member_code(host, username, t, reason, open)?
             .MemberCode { id, open, got: move got }
         }
-        .JoinCode { theirs, reason, share, now } => { let p = move theirs; errdefer p.wipe(); let got = app.join_code(p, reason, now)?; .CodeJoined { theirs: move p, share, got: move got } }
+        .JoinCode { theirs, reason, now } => { let p = move theirs; errdefer p.wipe(); let got = app.join_code(p, reason, now)?; .CodeJoined { theirs: move p, got: move got } }
         .SealMany { photos, now, folder } => {
             let p = move photos
             let r: Result<Vec<vault.entry.FileRef>, app.call.Fault> = try app.seal_photos(p, now)
@@ -580,6 +594,13 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
             let d = try { app.blobs.open(f)? } catch { _ => return .Peek { blob: f.blob.clone(), text: "" } }
             defer d.zeroize()
             .Peek { blob: f.blob.clone(), text: app.b.head_of(d) }
+        }
+        .ReadText { file } => {
+            let f = move file
+            defer app.session.wipe_file(mut f)
+            let d = try { app.blobs.open(f)? } catch { _ => return .WholeText { blob: f.blob.clone(), text: "" } }
+            defer d.zeroize()
+            .WholeText { blob: f.blob.clone(), text: app.b.whole_text(d) }
         }
         .ExportFile { file, look } => {
             let f = move file
@@ -620,7 +641,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
         .PhotosSealed { turn, photos, files, fault } => app.photos_sealed(mut s, turn, move photos, move files, fault)?,
         .PictureRead { key, kind, pdf, data } => app.picture_read(mut s, move key, kind, pdf, move data),
         .MemberCode { id, open, got } => app.got_member_code(mut s, id, move got, open),
-        .CodeJoined { theirs, share, got } => app.joined_code(mut s, move theirs, share, move got),
+        .CodeJoined { theirs, got } => app.joined_code(mut s, move theirs, move got),
         .ManySealed { files, folder, fault } => app.photos_saved(mut s, move files, folder, fault)?,
         .NotePictureSealed { files, fault } => app.note_picture_sealed(mut s, move files, fault)?,
         .Gathered { items, skipped, held, fault, target } => app.gathered(mut s, move items, skipped, move held, fault, target)?,
@@ -631,6 +652,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
             let t = move text
             if s.items.peek_of == blob { std.text.zeroize(mut s.items.peek); s.items.peek = t } else { std.text.zeroize(mut t) }
         }
+        .WholeText { blob, text } => app.text_read(mut s, blob, move text),
         .FileOut { name, data, look, of } => if look { app.look_out(mut s, move name, move data, of)? } else { app.save_out(mut s, move name, move data) },
         .NotOut { fault } => { s.items.busy = false; fail fault }
         .CodesRead { turn, codes, skipped, plan, fault } => app.codes_read(mut s, turn, move codes, move skipped, move plan, fault)?,
@@ -669,14 +691,14 @@ pub fn drop_answer(move a: Answer) {
         .PhotosSealed { photos, files, .. } => { let (p, f) = (move photos, move files); app.wipe_photos(mut p); for x in mut f { app.session.wipe_file(mut x) } }
         .PictureRead { data, .. } => { let d = move data; d.zeroize() }
         .MemberCode { got, .. } => { let g = move got; if g.code is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
-        .CodeJoined { theirs, got, .. } => { let (p, j) = (move theirs, move got); p.wipe(); if j.code is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
+        .CodeJoined { theirs, got } => { let (p, j) = (move theirs, move got); p.wipe(); if j.code is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
         .ManySealed { files, .. } => { let f = move files; for x in mut f { app.session.wipe_file(mut x) } }
         .Gathered { held, .. } => { let h = move held; app.drops.wipe(mut h) }
         .ImageRead { data } => if move data is .Some(b) { let d = move b; d.zeroize() }
         .GivenSealed { sealed } => { let g = move sealed; for x in mut g.files { app.session.wipe_file(mut x) } }
         .GivenKept { .. } => ()
         .NotePictureSealed { files, .. } => { let f = move files; for x in mut f { app.session.wipe_file(mut x) } }
-        .Peek { text, .. } => { let t = move text; std.text.zeroize(mut t) }
+        .Peek { text, .. } | .WholeText { text, .. } => { let t = move text; std.text.zeroize(mut t) }
         .FileOut { data, .. } => { let d = move data; d.zeroize() }
     }
 }
@@ -713,6 +735,7 @@ pub fn close_form(mut s: app.App) {
     // A photo from an iPhone may have waited for it.
     if s.items.phone { s.todo.push(.Items { work: .Eye }) }
     app.eye_close(mut s)
+    s.items.text.wipe()
     s.items.pictures.zoom = app.PreviewZoom {}
     s.items.typing = .None
     app.empty(mut s.items.name)
@@ -807,6 +830,7 @@ pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink
         .ImportCodes => app.draw_import_codes(s, mut v, c)
         .Gallery { at, .. } => app.draw_gallery(s, mut v, at)
         .WifiCode { id } => app.draw_wifi_code(s, mut v, id, c)
+        .Text { id } => app.draw_text(s, mut v, id, c)
         .TakePhoto => app.draw_take_photo(s, mut v, c)
     }
 }

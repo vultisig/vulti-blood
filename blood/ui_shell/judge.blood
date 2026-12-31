@@ -1,0 +1,41 @@
+/// Whether Apple trusts a server's certificates: `ChainJudge.isTrusted` (blood/net/libtailcat/apple/ChainJudge.swift), by Security's C functions. For an
+/// iPhone, which does not tell its roots, only whether it trusts a chain (reports/net/ios-roots.md). It adds nothing of its own: no pin, no exception, no root.
+namespace ui_shell.judge
+
+@target(os: "macos")
+pub shareable extern service Sec {
+    priv fn certificate(alloc: Option<ui_shell.cf.Ref>, der: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own> = "SecCertificateCreateWithData"
+    /// `server`: the certificate is a server's, not a client's.
+    priv fn policy(server: u8, host: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own> = "SecPolicyCreateSSL"
+    priv fn trust(certificates: ui_shell.cf.Ref, policies: ui_shell.cf.Ref, mut out: Option<ui_shell.cf.Slot>) -> i32 = "SecTrustCreateWithCertificates"
+    priv fn evaluate(trust: ui_shell.cf.Ref, error: Option<ui_shell.cf.Ref>) -> u8 = "SecTrustEvaluateWithError"
+}
+
+/// `chain`: DER, the server's own first. For a TLS server at `host`, now. It blocks, and may ask the network: never on the main thread.
+/// When in doubt, and when anything cannot be made or read, no.
+pub fn trusts(chain: Vec<Vec<u8>>, host: str) -> bool needs { ui_shell.cf.Sys, ui_shell.cf.Lists, Sec } {
+    if chain.is_empty() || host.is_empty() { return false }
+    try { asked(chain, host)? } catch { ui_shell.cf.Refused {} => false }
+}
+
+fn asked(chain: Vec<Vec<u8>>, host: str) -> bool needs { ui_shell.cf.Sys, ui_shell.cf.Lists, Sec } fails { ui_shell.cf.Refused } {
+    let all = ui_shell.cf.list()?
+    defer all.drop()
+    for der in chain {
+        let data = ui_shell.cf.data(der.view_of())?
+        defer data.drop()
+        // One that the system cannot read is not left out in silence.
+        let .Some(one) = move Sec.certificate(.None, data.lend()) else { return false }
+        all.add(one.lend())
+        one.drop()
+    }
+    let name = ui_shell.cf.text(host)?
+    defer name.drop()
+    let .Some(policy) = move Sec.policy(1, name.lend()) else { return false }
+    defer policy.drop()
+    let out: Option<ui_shell.cf.Slot> = .None
+    let status = Sec.trust(all.lend(), policy.lend(), mut out)
+    let .Some(trust) = move ui_shell.cf.taken(out) else { return false }
+    defer trust.drop()
+    status == 0 && Sec.evaluate(trust.lend(), .None) == 1
+}

@@ -1,7 +1,7 @@
 //! The reference is a copy (src/reference/): each file is byte for byte
 //! the one at the pinned commit of the local Vulti clone (`VULTI_CLONE`, else ../vulti; Vulti's main;
-//! the port before the hardening was of 336499a3). Skipped, with a
-//! note, where that clone is not there.
+//! the port before the hardening was of 336499a3). Where that clone
+//! is not there the test fails, unless VB_ALLOW_SKIP=1 says to pass over it.
 
 use std::process::Command;
 
@@ -13,7 +13,13 @@ fn the_copy_is_the_pinned_source() {
     let root = vb_kit::repo_root();
     let clone = std::env::var_os("VULTI_CLONE").map_or(root.join("../vulti"), Into::into);
     if !clone.is_dir() {
-        println!("{} is not there: skipped", clone.display());
+        // A test that checked nothing must not look like one that passed (as harness-picture_gallery's does not).
+        assert!(
+            std::env::var("VB_ALLOW_SKIP").as_deref() == Ok("1"),
+            "no Vulti clone at {}: nothing was checked (scripts/check.sh makes one; VB_ALLOW_SKIP=1 to pass over it)",
+            clone.display()
+        );
+        println!("SKIPPED: {} is not there", clone.display());
         return;
     }
     for f in FILES {

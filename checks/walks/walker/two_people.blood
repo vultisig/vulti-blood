@@ -39,6 +39,8 @@ fn World.note_given(mut w: World, i: u64) {
 /// The other's device is asked for each login of `i`'s. `whole`: they have just talked, and all that is given has to be there and no more.
 fn World.leaks(mut w: World, i: u64, whole: bool) -> Option<str> {
     let j = 1 - i
+    // A vault was deleted: from then on nobody notes what is given (`look`).
+    if w.ended { return .None }
     let now = if whole { w.devs[i].gives() } else { [] }
     let asked: Vec<str> = []
     let mine = if w.devs[i].w.s.open.there() { w.devs[i].facts() } else { w.devs[i].last.clone() }

@@ -42,8 +42,10 @@ pub struct Ship {
 /// Nobody, for a test.
 pub fn none() -> Ship { Ship { member: "", from: "", seq: 0, key: [], roster: [], mark: "" } }
 /// This device is a member exactly when it has one.
-pub fn ship() -> Option<Ship> needs { app.device.Disk } {
-    let b = app.device.Disk.read(SHIP)?
+pub fn ship() -> Option<Ship> needs { app.device.Disk } { ship_in(app.device.Disk.read(SHIP)?) }
+/// The same before anything is taken in. The fault: it cannot be read, and nobody knows whether there is one.
+pub fn ship_surely() -> Option<Ship> needs { app.device.Disk } fails { app.call.Fault } { if app.stored.sure_read(SHIP)? is .Some(b) { ship_in(b) } else { .None } }
+fn ship_in(b: [u8]) -> Option<Ship> {
     let m = try { app.link.read(b)? } catch { app.call.Fault { .. } => return .None }
     if app.beside.number(m, "v") != 1 || !m.has("seq") { return .None }
     let (key, roster) = try { (m.bytes("key")?, m.map("roster")?) } catch { app.call.Fault { .. } => return .None }
@@ -105,27 +107,36 @@ pub fn queued() -> Vec<Queued> needs { app.device.Disk } {
     let room: u64 = app.inbox.ROOM
     for x in all {
         if out.len() == 256 { break }
+        // Whether it is to stay here could not be said once it went: it would go again and again.
+        if app.device.Disk.checked_read("$DIR/inbox/${x.1}.mine").is_none() { continue }
         let b = app.device.Disk.read("$DIR/inbox/${x.1}.bin") ?? continue
         if b.len() <= 8 || b.len() - 8 > 65536 { continue }
         let cost = b.len() + 2048
         if cost > room && !out.is_empty() { break }
         room -= std.num.min(room, cost)
-        let notes = std.text.from_utf8_slice(app.device.Disk.read("$DIR/inbox/${x.1}.notes") ?? []) ?? ""
+        // Not to be read now: it goes another time, with its notes. Sent without them they would be gone.
+        let .Some(kept) = app.device.Disk.checked_read("$DIR/inbox/${x.1}.notes") else { continue }
+        let notes = std.text.from_utf8_slice(kept ?? []) ?? ""
         let good = try { let _ = app.link.read(std.bytes.of_str(notes))?; true } catch { app.call.Fault { .. } => false }
         out.push(Queued { name: x.1.clone(), save: b[8..].to_vec(), notes: if good { notes } else { "{}" } })
     }
     out
 }
 /// The owner's device has them, or has seen them: it does not say which it took, and may not, since that would tell of logins that are not shared. A login of
-/// ours goes no more, and stays here (`.mine`) until a package has it (`arrived`); anything else goes.
-pub fn delivered(names: [str], now: u64) needs { app.device.Disk } {
+/// ours goes no more, and stays here (`.mine`) until a package has it (`arrived`); anything else goes. How many are done with: the others go another time.
+pub fn delivered(names: [str], now: u64) -> u64 needs { app.device.Disk } {
+    let done: u64 = 0
     for n in names {
-        let stays = app.device.Disk.read("$DIR/inbox/$n.mine").is_some()
+        // Not to be told now: it stays as it is, and goes over once more. The owner's device knows it by its record.
+        let .Some(kept) = app.device.Disk.checked_read("$DIR/inbox/$n.mine") else { continue }
+        let stays = kept.is_some()
         // The disk cannot say that it went: it goes again, and nothing of it is lost here. Sent twice it is one.
         if stays && !app.device.Disk.write("$DIR/inbox/$n.sent", std.bytes.of_str("$now")) { continue }
         for end in ["bin", "note", "meta", "notes"] { if !(stays && end == "note") { app.device.Disk.remove("$DIR/inbox/$n.$end") } }
         if !stays { app.device.Disk.remove("$DIR/inbox/$n.mine") }
+        done += 1
     }
+    done
 }
 
 /// A login that this device saved for the owner and sent, and that no package has shown yet. `at`: when it went, as its mark says; 0: it does not.
@@ -144,7 +155,11 @@ pub fn sent() -> Vec<Sent> needs { app.device.Disk } {
 /// After this long the person is asked whether it is still wanted.
 pub const SENT_FOR: u64 = 30 * 86400
 /// It is wanted still: asked again after as long. False: the disk refused.
-pub fn keep_sent(name: str, now: u64) -> bool needs { app.device.Disk } { app.filer.last(name) != name || app.device.Disk.read("$DIR/inbox/$name.sent").is_none() || app.device.Disk.write("$DIR/inbox/$name.sent", std.bytes.of_str("$now")) }
+pub fn keep_sent(name: str, now: u64) -> bool needs { app.device.Disk } {
+    if app.filer.last(name) != name { return true }
+    // Gone meanwhile, a new mark would be a row without a login.
+    match app.device.Disk.checked_read("$DIR/inbox/$name.sent") { .Some(.Some(_)) => app.device.Disk.write("$DIR/inbox/$name.sent", std.bytes.of_str("$now")), .Some(.None) => true, .None => false }
+}
 /// The person does not want it any more. False: something of it is there still. The login first, so that none is left of which nothing is said.
 pub fn drop_sent(name: str) -> bool needs { app.device.Disk } { if app.filer.last(name) != name { return true }; for end in ["mine", "sent", "note"] { if app.device.Disk.checked_remove("$DIR/inbox/$name.$end").is_none() { return false } }; true }
 
@@ -301,7 +316,7 @@ pub fn accept_from(p: Package, sealed: [u8], was: Option<Ship>, own: [u8], from:
     mac.wire.put_texts(mut marks, none)
     app.quick.entries_into(STORE, p.entries, marks)?
     if !app.device.Disk.write(VAULT, p.vault) { fail app.stored.unwritten() }
-    if app.device.Disk.read("$DIR/activity.bin").is_none() { app.lockbox.empty_at("$DIR/activity.bin") }
+    if app.device.Disk.checked_read("$DIR/activity.bin") is .Some(.None) { app.lockbox.empty_at("$DIR/activity.bin") }
     let s = Ship { member: p.member.clone(), from: p.from.clone(), seq: p.seq, key: own.to_vec(), roster: p.roster.clone(), owner, mark: app.auto.mark_of(p.vault), version: p.version, book }
     if !app.device.Disk.write(PACKAGE, sealed) || !s.save() { fail app.stored.unwritten() }
     let keys: Vec<str> = []
@@ -323,15 +338,18 @@ pub fn accept_from(p: Package, sealed: [u8], was: Option<Ship>, own: [u8], from:
 // ------------------------------------------------- one that came by itself
 
 const MAGIC: str = "VWS1"
-fn waits() -> Option<(Vec<u8>, u64, u64)> needs { app.device.Disk } {
-    let b = app.device.Disk.read(PENDING)?
+fn waits() -> Option<(Vec<u8>, u64, u64)> needs { app.device.Disk } { waits_in(app.device.Disk.read(PENDING)?) }
+fn waits_in(move b: Vec<u8>) -> Option<(Vec<u8>, u64, u64)> {
     if b.len() < 20 || b[0..4] != std.bytes.of_str(MAGIC) { return .Some((b, 0, 0)) }
     .Some((b[20..].to_vec(), std.bytes.load_u64_be(b, 4), std.bytes.load_u64_be(b, 12)))
 }
 /// It counts only if it is newer than what waits and than what is in use (`storePending`). False: not written.
 pub fn store(sealed: [u8], version: u64, seq: u64) -> bool needs { app.device.Disk } {
-    let s = ship() ?? { return true }
-    if waits() is .Some(w) { if !(version > w.1 || (version == w.1 && seq > w.2)) { return true } }
+    // What it is measured by cannot be read: not written, so that it comes again.
+    let .Ok((found, there)) = try { (ship_surely()?, app.stored.sure_read(PENDING)?) } else { return false }
+    let s = found ?? { return true }
+    let waiting: Option<(Vec<u8>, u64, u64)> = if there is .Some(x) { waits_in(x.clone()) } else { .None }
+    if waiting is .Some(w) { if !(version > w.1 || (version == w.1 && seq > w.2)) { return true } }
     if !s.older(version, seq) { return true }
     let b = std.bytes.Bytes.with_capacity(20 + sealed.len())
     b.push_str(MAGIC)
@@ -343,6 +361,8 @@ pub fn store(sealed: [u8], version: u64, seq: u64) -> bool needs { app.device.Di
 /// After a Get's user check, before its lookup (`QuickRefresher.member`). What does not count is deleted.
 pub fn refresh() -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
     let w = waits() ?? { return false }
+    // Whose it is cannot be told now: at the next Get.
+    if app.device.Disk.checked_read(SHIP).is_none() || app.device.Disk.checked_read(app.stored.MAIN).is_none() { return false }
     let went: Result<bool, app.call.Fault> = try {
         let s = ship() ?? { fail app.inbox.broken("no membership") }
         let p = open(w.0, s.key)?

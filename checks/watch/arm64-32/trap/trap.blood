@@ -1,0 +1,16 @@
+/// A call that traps on purpose, for checks/watch/arm64-32 alone: past the end of an array, a sum that does not fit, a division by nothing, and a trap while
+/// it holds memory. With 0 it gives an answer.
+namespace mac.trap_test
+
+@inline(never) fn at(all: [u32], n: u64) -> u32 { all[n] }
+@export("vb_mac_test_trap")
+pub fn vb_mac_test_trap(how: u64, mut out: [u8]) -> i32 {
+    let few: [u32; 4] = [7, 7, 7, 7]
+    let much = std.bytes.Bytes.with_capacity(4096)
+    much.push_str("held when it traps")
+    let n = how.black_box()
+    let got: u32 = if n == 1 { at(few, 4 + n) } else if n == 2 { (0xffffffffu32).black_box() + n.to_u32() } else if n == 3 { 7u32 / (n - 3).to_u32() } else { at(few, 0) }
+    out[0] = got.to_u8()
+    out[1] = much.len().to_u8()
+    2
+}

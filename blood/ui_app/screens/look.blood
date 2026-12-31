@@ -28,23 +28,24 @@ namespace app.look
 
 fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
 
-/// Common.swift:286 to 303.
+/// Common.swift:286 to 303, but for `soft`, `dim` and `note`: the released app's greys are from 3.7 to 6.8 on their grounds in the light theme, and the owner
+/// found them hard to read (2026-12-31). Here none is under 4.5 on any ground, nor under 7 on a page or in a box (`tests/readable_tests.blood`).
 pub fn ink(dark: bool) -> Ink {
     if dark {
         Ink {
             primary: rgb(0xFF4A55), on_primary: rgb(0x26000A), container: rgb(0x7A1020), on_container: rgb(0xFFDAD9)
-            surface: rgb(0x120809), text: rgb(0xEFD5D7), soft: rgb(0xB39C9E), line: rgb(0x503A3C)
+            surface: rgb(0x120809), text: rgb(0xEFD5D7), soft: rgb(0xBFA9AB), line: rgb(0x503A3C)
             card: rgb(0x1E1112), high: rgb(0x251617), error: rgb(0xF0A0F5), review: rgb(0xFFB951), green: rgb(0x6DD58C), decoy: rgb(0xA8BCE8)
-            box: rgb(if app.this_os.OS == .Ios { 0x281D1F } else { 0x190F10 }), rule: rgb(if app.this_os.OS == .Ios { 0x433839 } else { 0x241B1C }), raised: rgb(0x26191B), word: rgb(if app.this_os.OS == .Ios { 0xFAF7F7 } else { 0xDBD9DA }), dim: rgb(0x979292), note: rgb(0x948F8F)
+            box: rgb(if app.this_os.OS == .Ios { 0x281D1F } else { 0x190F10 }), rule: rgb(if app.this_os.OS == .Ios { 0x433839 } else { 0x241B1C }), raised: rgb(0x26191B), word: rgb(if app.this_os.OS == .Ios { 0xFAF7F7 } else { 0xDBD9DA }), dim: rgb(0xB2ADAD), note: rgb(0xB2ADAD)
             faint: rgb(0x524A4B), track: rgb(0x2C2122), notch: rgb(0x403637), picked: rgb(0xFF4F59), on_picked: rgb(0xFFFDFD), pale: rgb(0x261214), bar: rgb(0x222325), shine: rgb(0x473033)
             head: rgb(0x1F2224), foot: rgb(0x24282A), edge: rgb(0x393D3F), quiet: rgb(0x302A2C), off: rgb(0x83393D), idle: rgb(0x2E2626), round: rgb(0xFF2C4B), on_round: rgb(0xFFCDDA)
         }
     } else {
         Ink {
             primary: rgb(0xB3122A), on_primary: rgb(0xFFF7F7), container: rgb(0xFFB3B3), on_container: rgb(0x5F0A17)
-            surface: rgb(0xFEF5F6), text: rgb(0x392628), soft: rgb(0x665254), line: rgb(0xBAA3A5)
+            surface: rgb(0xFEF5F6), text: rgb(0x392628), soft: rgb(0x5A4749), line: rgb(0xBAA3A5)
             card: rgb(0xF6E1E2), high: rgb(0xF1DADC), error: rgb(0x8B1D8F), review: rgb(0x9A5B00), green: rgb(0x1E8E3E), decoy: rgb(0x4A5F8C)
-            box: rgb(0xF7EEEF), rule: rgb(0xECE3E4), raised: rgb(0xFFFBFC), word: rgb(0x252425), dim: rgb(0x7C7778), note: rgb(0x807B7C)
+            box: rgb(0xF7EEEF), rule: rgb(0xECE3E4), raised: rgb(0xFFFBFC), word: rgb(0x252425), dim: rgb(0x514D4E), note: rgb(0x514D4E)
             faint: rgb(0xB9B2B3), track: rgb(0xE5DCDD), notch: rgb(0xCFC6C7), picked: rgb(0xAF1328), on_picked: rgb(0xFEFEFE), pale: rgb(0xF4E3E5), bar: rgb(0xFDFCFC), shine: rgb(0xFFFFFF)
             head: rgb(0xFEFDFD), foot: rgb(0xFFFFFF), edge: rgb(0xE6E6E6), quiet: rgb(0xFCF5F5), off: rgb(0xE2A0A5), idle: rgb(0xDCD5D6), round: rgb(0xC20021), on_round: rgb(0xFFF7F7)
         }
@@ -100,10 +101,10 @@ pub fn encoded_rgb(d: ui.Color) -> (f32, f32, f32) {
 
 pub const BODY: f32 = 13.0
 pub const CALLOUT: f32 = 12.0
-/// `.subheadline`.
-pub const SUB: f32 = 11.0
-/// `.footnote`, `.caption` and `.caption2` are one size on a Mac.
-pub const SMALL: f32 = 10.0
+/// `.subheadline`, and `.footnote`, `.caption` and `.caption2`: 11 and 10 in the released app, which the owner found hard to read (2026-12-31).
+/// The iPhone's stay what they were: `phone_point` makes 14 and 13 of them.
+pub const SUB: f32 = if app.this_os.OS == .Ios { 11.0 } else { 12.0 }
+pub const SMALL: f32 = if app.this_os.OS == .Ios { 10.0 } else { 12.0 }
 pub const TITLE: f32 = 17.0
 
 /// How high SwiftUI makes a line of the system's face on a Mac: whole points, one more than the face's own in most sizes.
@@ -193,11 +194,11 @@ pub fn guide<Msg>(mut v: ui.View<Msg>, title: str, hint: str, c: Ink) {
             middle(mut v, "title", title, TITLE, ui.FACE_SEMIBOLD, c.word)
             v.describe_heading()
         }
-        if !hint.is_empty() { middle(mut v, "hint", hint, CALLOUT, ui.FACE_REGULAR, c.soft) }
+        if !hint.is_empty() { middle(mut v, "hint", hint, BODY, ui.FACE_REGULAR, c.word) }
     }
 }
 
-pub fn hint<Msg>(mut v: ui.View<Msg>, key: str, text: str, c: Ink) { middle(mut v, key, text, CALLOUT, ui.FACE_REGULAR, c.soft) }
+pub fn hint<Msg>(mut v: ui.View<Msg>, key: str, text: str, c: Ink) { middle(mut v, key, text, BODY, ui.FACE_REGULAR, c.word) }
 
 /// `Badge`: what the screen is about, at a glance.
 pub fn badge<Msg>(mut v: ui.View<Msg>, name: str, c: Ink) {
@@ -239,7 +240,7 @@ pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, face: Face, on: bo
     let pt: f32 = match face { .Primary | .Get | .Secondary | .Word => 15.0, _ => BODY }
     let (sign_w, _): (f32, f32) = if sign.is_empty() { (0.0, 0.0) } else { sign_box(sign, pt, weight) }
     let words = v.measure_text(label, font(pt, letters)) + if sign.is_empty() { 0.0 } else { sign_w + LABEL_GAP }
-    let (w, h): (f32, f32) = match face { .Primary | .Secondary => (WIDE, 56.0), .Get => (std.num.max(96.0, words + 52.0), 60.0), .Quiet => (WIDE, 44.0), .Word => (std.num.max(120.0, words), 44.0), .Filled | .Pale => (std.num.max(least, words + 24.0), 24.0), _ => (0.0, 26.0) }
+    let (w, h): (f32, f32) = match face { .Primary | .Secondary => (std.num.max(WIDE, words + 28.0), 56.0), .Get => (std.num.max(96.0, words + 52.0), 60.0), .Quiet => (WIDE, 44.0), .Word => (std.num.max(120.0, words), 44.0), .Filled | .Pale => (std.num.max(least, words + 24.0), 24.0), _ => (0.0, 26.0) }
     let (bg, fg) = match face { .Primary | .Get => (c.primary, c.on_primary), .Filled => (c.primary, if on { c.on_picked } else { mixed(c.off, ui.Color.from_rgb(0xFFFFFF, 1.0), 0.5) }), .Pale => (c.quiet, c.primary), .Danger => (ui.Color.clear(), c.error), _ => (ui.Color.clear(), c.primary) }
     let wide: ui.Sizing = if w > 0.0 { .Fixed { pt: w } } else if sign.is_empty() { .Hug } else { .Fixed { pt: words } }
     let shape: ui.CornerShape = if bar { .Rounded } else { .Capsule }

@@ -27,11 +27,10 @@ extern service KeptC {
     fn hears() -> i64 = "tcb_net_hears"
     fn heard(at: i64) -> i32 = "tcb_net_heard"
     fn hears_no_more(at: i64) = "tcb_net_hears_no_more"
-    fn six(mut into: [u8]) -> u64 = "tcb_net_six"
 }
 
 /// `from_env` is 1 in a build for tests alone, where SSL_CERT_FILE counts on every system (build.sh --test-roots).
-layer InC.Kept: Kept needs { KeptC, std.sys.Env } {
+layer InC.Kept: Kept needs { KeptC, std.sys.Env, AddressesC, std.Unsafe } {
     fn roots() -> u64 { KeptC.roots() }
     fn swap(h: u64) -> u64 { KeptC.swap(h) }
     fn reading() -> i32 { KeptC.reading() }
@@ -41,11 +40,7 @@ layer InC.Kept: Kept needs { KeptC, std.sys.Env } {
     fn hears() -> i64 { KeptC.hears() }
     fn heard(at: i64) -> bool { KeptC.heard(at) != 0 }
     fn hears_no_more(at: i64) { KeptC.hears_no_more(at) }
-    fn six() -> Vec<u8> {
-        let room: [u8; 512] = [0; 512]
-        let n = std.num.min(KeptC.six(mut room), 512)
-        room[..n].to_vec()
-    }
+    fn ends() -> Vec<u8> { by_c() }
     /// Tailscale's own name for it.
     fn relay_only() -> bool { if std.sys.Env.var("TS_DEBUG_NEVER_DIRECT_UDP") is .Some(v) { v == "1" || v == "true" } else { false } }
 }

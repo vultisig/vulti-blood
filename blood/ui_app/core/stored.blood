@@ -20,10 +20,14 @@ pub struct Stored {
     log: u64 = 0
     names: Vec<(u8, str)> = []
     decoy: bool = false
+    /// A decoy just made in the place of one that is not there or is damaged.
+    anew: bool = false
     /// The epoch at which the code (`key`) and the picture key (`spare`) are not checked yet.
     key_unchecked: Option<u32> = .None
     spare_unchecked: Option<u32> = .None
     recent: std.Map<str, u64>
+    /// Found when it was opened: it has no code, and what its backups need is gone from the slot (core/alone_key.blood).
+    boxes_lost: bool = false
     /// Fields of the slot this app does not read: name and JSON.
     others: Vec<(str, str)> = []
     /// What the slot's file is, as this object read or wrote it last. None: not known, or it has a later key change's share.
@@ -44,6 +48,10 @@ fn mark_of(blob: [u8]) -> Vec<u8> {
     b.push_bytes(blob[blob.len() - n..])
     b.into_vec()
 }
+
+/// Room for the log's bytes: what a slot of this length can have in it (its length begins the mark; the log is in there in base64), and a save more. A room that is
+/// too small is asked for again four times as large, and is zeroed and wiped as a whole: of a big vault's log that was most of a tenth of a second.
+fn Stored.log_room(s: Stored) -> u64 { if s.on_disk is .Some(d) { std.bytes.load_u64_le(d.mark, 0) / 4 * 3 + 65536 } else { 65536 } }
 
 /// Whether Recent is in the slot as it is here: for that alone it is written at Lock (`saveRecent`, Storage.swift:542).
 pub fn Stored.recent_is_kept(s: Stored) -> bool {
@@ -131,7 +139,8 @@ fn file_of(slot: u64) -> str fails { app.call.Fault } {
 fn prepare() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     // Each filler is written separately. A failed first save may have left
     // only a prefix. Resume without removing any existing slot.
-    let present = app.device.Disk.names("slots").len()
+    // How many there are is not known where they cannot be listed: none is added to them, and nothing is saved.
+    let present = (app.device.Disk.checked_names("slots") ?? { fail unread() }).len()
     if present >= 5 { return }
     let n: [u8; 1] = [0]
     try { key_shares.fill_bytes(mut n)? } catch { _ => { fail bad() } }
@@ -168,7 +177,8 @@ fn level() needs { app.device.Disk, key_shares.Vc } { app.device.Disk.alone(WRIT
 /// waited for until all are on the medium: a wait at the changed one alone would single it out.
 fn round(new: [Sealed]) -> bool needs { app.device.Disk, key_shares.Vc } {
     let files: Vec<str> = []
-    for f in app.device.Disk.names("slots") { files.push("slots/$f") }
+    // Without the others the changed one alone would be written, and so be told from them.
+    for f in app.device.Disk.checked_names("slots") ?? { return false } { files.push("slots/$f") }
     for n in new { if !files.contains(n.file) { files.push(n.file.clone()) } }
     let log: Option<u64> = .None
     for i in 0..new.len() { if new[i].main { log = .Some(i) } }
@@ -204,14 +214,26 @@ fn after() needs { app.device.Disk } { for f in app.places.AFTER { same_again(f)
 pub fn root_again() needs { app.device.Disk } { same_again(app.places.AFTER[2]) }
 pub fn agent_again() needs { app.device.Disk } { for f in app.places.AFTER[..3] { same_again(f) } }
 pub fn stores_again() needs { app.device.Disk } { for f in app.places.AFTER[3..] { same_again(f) } }
+/// What comes after the stores, where these are made new.
+pub fn list_again() needs { app.device.Disk } { for f in app.places.AFTER[6..] { same_again(f) } }
 /// A new file with the same bytes, if there is one.
 fn same_again(file: str) needs { app.device.Disk } { app.device.Disk.alone(file) { if app.device.Disk.read(file) is .Some(b) { let _ = app.device.again(file, b) } } }
 
 // ---------------------------------------------------------------- reading
 
+/// A file of ours, or none where there is none. One that cannot be read is refused, never taken for one that is not there: whoever writes, clears or
+/// begins anew where there is none asks this, not `read`.
+pub fn sure_read(name: str) -> Option<Vec<u8>> needs { app.device.Disk } fails { app.call.Fault } {
+    let .Some(found) = app.device.Disk.checked_read(name) else { fail unread() }
+    found
+}
+/// The same for a slot.
+fn slot_file(slot: u64) -> Option<Vec<u8>> needs { app.device.Disk } fails { app.call.Fault } { sure_read(file_of(slot)?)? }
+pub fn unread() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: app.places.UNREAD_SAID } }
+
 /// What a slot holds, opened. SECRET.
 fn opened(slot: u64) -> Option<Vec<u8>> needs { app.device.Disk } fails { app.call.Fault } {
-    let .Some(blob) = app.device.Disk.read(file_of(slot)?) else { return .None }
+    let .Some(blob) = slot_file(slot)? else { return .None }
     .Some(opened_of(slot, blob)?)
 }
 fn opened_of(slot: u64, blob: [u8]) -> Vec<u8> fails { app.call.Fault } {
@@ -236,13 +258,30 @@ fn load(slot: u64, name: str) -> Option<Stored> needs { app.device.Disk } fails 
 
 /// `log`: with its log, the largest part of it. Without, its number is 0.
 fn load_with(slot: u64, name: str, log: bool) -> Option<Stored> needs { app.device.Disk } fails { app.call.Fault } {
-    let .Some(blob) = app.device.Disk.read(file_of(slot)?) else { return .None }
+    let .Some(blob) = slot_file(slot)? else { return .None }
     .Some(load_from(slot, blob, name, log)?)
 }
 fn load_from(slot: u64, blob: [u8], name: str, log: bool) -> Stored fails { app.call.Fault } {
     let plain = opened_of(slot, blob)?
     defer plain.zeroize()
+    try { loaded(slot, blob, plain, name, log)? } catch { e => if e.tag == app.call.MALFORMED || e.tag == app.call.OTHER { fail app.call.Fault { tag: app.call.OTHER, why: NEWER } } else { fail e } }
+}
+
+/// The seal vouches for every byte of a slot. One that it does not open is damaged. One that it opens is as a program wrote it: if this version cannot read
+/// it, a later one did, and it is never written over. (A later version that sealed in another way could not be told from damage: a slot shows nothing
+/// of itself to one who has not its key.)
+pub const NEWER: str = "This vault was written by a newer version of Vulti. Update Vulti on this device."
+
+/// Whether the file is no slot any more. A fault of another kind says nothing of the file.
+fn is_damaged(slot: u64, blob: [u8]) -> bool {
+    // A nonce and a tag.
+    if blob.len() < 40 { return true }
+    try { let p = opened_of(slot, blob)?; p.zeroize(); false } catch { e => e.tag == app.call.OTHER && e.why == "decryption failed" }
+}
+
+fn loaded(slot: u64, blob: [u8], plain: [u8], name: str, log: bool) -> Stored fails { app.call.Fault } {
     let .Some(d) = key_shares.sjson.Doc.parse_text(plain, key_shares.sjson.Limits {}) else { fail bad() }
+    if d.root().get("v") is .Some(v) { if v.as_u64() != .Some(1) { fail bad() } }
     let s = Stored.empty()
     errdefer s.end()
     let share = bytes_at(d, "share")?
@@ -263,7 +302,7 @@ fn load_from(slot: u64, blob: [u8], name: str, log: bool) -> Stored fails { app.
         let it = r.members()
         while it.next(r) is .Some(m) { if m.name.own() is .Some(id) { if m.value.as_u64() is .Some(at) { s.recent.insert(id, at) } } }
     }
-    for k in ["addrs", "tcs", "tcs_at", "backup", "prev", "held_from"] {
+    for k in ["addrs", "tcs", "tcs_at", "backup", "alone", "prev", "held_from"] {
         if d.root().get(k) is .Some(v) { s.others.push((k.clone(), std.text.from_utf8_slice(v.raw()) ?? "null")) }
     }
     s.slot = slot
@@ -292,6 +331,8 @@ fn read_roster(d: key_shares.sjson.Doc, mut s: Stored) fails { app.call.Fault } 
 
 /// What a typed name opens here: the vault of that name, or else the decoy, or
 /// nothing on a device with none. Two uses of the device's key, always.
+/// Where the name's own slot cannot be read, nobody knows whether a vault is there: refused, and the decoy does not open for it.
+/// Not before the decoy's slot was read and opened too, as for a name that is no vault's: the time says nothing of the name.
 pub struct Found { slot: u64, decoy_slot: u64, vault: Option<Stored> }
 
 pub fn find(name: str) -> Found needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
@@ -299,7 +340,12 @@ pub fn find(name: str) -> Found needs { app.device.Disk, app.device.Keys } fails
     errdefer app.call.end(slot)
     let decoy_slot = slot_of_decoy()?
     errdefer app.call.end(decoy_slot)
-    let real = load(slot, name)?
+    let real: Option<Stored> = .None
+    let known = true
+    match app.device.Disk.checked_read(file_of(slot)?) {
+        .Some(file) => { if file is .Some(blob) { real = .Some(load_from(slot, blob, name, true)?) } }
+        .None => { known = false }
+    }
     if move real is .Some(r) {
         let v = move r
         v.decoy_slot = decoy_slot
@@ -308,12 +354,37 @@ pub fn find(name: str) -> Found needs { app.device.Disk, app.device.Keys } fails
     let other = load(decoy_slot, name)?
     if move other is .Some(r) {
         let v = move r
+        if !known { v.end_keeping_slot(); fail unread() }
         v.decoy = true
         // The empty slot of the name is not needed any more.
         app.call.end(slot)
         return Found { slot: 0, decoy_slot, vault: .Some(move v) }
     }
+    if !known { fail unread() }
     Found { slot, decoy_slot, vault: .None }
+}
+
+/// The vault as its slot has it now, by the slots that `s` holds already: the device's key is not asked. A phone's answers for seconds after the person's
+/// check, and a run with another device, or two copies of a picture, take longer. The slots go over to it; `s` is to be ended. Where it fails `s` has them still.
+pub fn Stored.reread(mut s: Stored) -> Stored needs { app.device.Disk } fails { app.call.Fault } {
+    if s.slot == 0 { fail bad() }
+    let there = load(s.slot, s.name)?
+    let .Some(found) = move there else { fail app.call.Fault { tag: app.call.OTHER, why: "no vault" } }
+    let v = found
+    v.decoy = s.decoy
+    v.decoy_slot = std.mem.replace(mut s.decoy_slot, 0)
+    s.slot = 0
+    v
+}
+
+/// `s` without all but its name and its slots, which go over to it, for `reread` later. SECRET.
+pub fn Stored.place(mut s: Stored) -> Stored {
+    let v = Stored.empty()
+    v.name = vault.text.own(s.name)
+    v.decoy = s.decoy
+    v.slot = std.mem.replace(mut s.slot, 0)
+    v.decoy_slot = std.mem.replace(mut s.decoy_slot, 0)
+    v
 }
 
 // ---------------------------------------------------------------- writing
@@ -333,19 +404,24 @@ fn put(mut b: std.bytes.Bytes, key: str, value: [u8]) {
     b.push_byte('"')
 }
 
+pub const TAKEN: str = "This device already has a vault"
+
 /// The slot's share, when that is the same vault's at a later key change than
 /// `s`'s: `s` is a copy from before it, and must not put the older one back.
+/// Another vault that lies there is never written over by a vault: refused. Only a decoy goes over another one's (`decoy_of`).
 fn newer_in_slot(s: Stored) -> Option<Stored> needs { app.device.Disk } fails { app.call.Fault } {
     let .Some(found) = app.device.Disk.checked_read(file_of(s.slot)?) else { fail unwritten() }
     let .Some(blob) = move found else { return .None }
     // As this object left it, or found it: then its share is no later than `s`'s, which only goes up.
     if s.on_disk is .Some(d) { if std.bytes.eq(d.mark, mark_of(blob)) { return .None } }
-    let there = load_from(s.slot, blob, s.name, false)?
+    // A damaged one is written over by a decoy that was made anew for it, and by nothing else: what it had, a later share perhaps, is not known.
+    let there = try { load_from(s.slot, blob, s.name, false)? } catch { e => if s.anew && is_damaged(s.slot, blob) { return .None } else { fail e } }
     // The slot's number is `s`'s own.
     there.slot = 0
-    let later = there.epoch()? > s.epoch()? && blob_of_vault(there.vault)? == blob_of_vault(s.vault)?
-    if later { return .Some(move there) }
+    let same = blob_of_vault(there.vault)? == blob_of_vault(s.vault)?
+    if same && there.epoch()? > s.epoch()? { return .Some(move there) }
     there.end()
+    if !same && !s.decoy { fail app.call.Fault { tag: app.call.OTHER, why: TAKEN } }
     .None
 }
 
@@ -370,7 +446,7 @@ pub struct Sealed { file: str, bytes: std.bytes.Bytes, log: Vec<u8> = [], on_dis
 
 /// Nothing is written yet. SECRET is nothing of it.
 pub fn Stored.sealed(s: Stored) -> Sealed needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
+    let log = app.call.bytes(s.log_room(), |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
     if move newer_in_slot(s)? is .Some(n) {
         let at = move n
         defer at.end()
@@ -393,13 +469,14 @@ fn write_held(new: [Sealed]) needs { app.device.Disk, key_shares.Vc } fails { ap
     prepare()?
     if !round(new) { fail unwritten() }
     app.device.Disk.remove(NO_VAULT)
+    app.places.mark_had()
 }
 
 fn Stored.write_at(keys: Stored, s: Stored, slot: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let done: Result<(), app.call.Fault> = .Err(unwritten())
     app.device.Disk.alone(WRITING) {
         done = try {
-            let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
+            let log = app.call.bytes(s.log_room(), |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
             if !app.device.Disk.write(file_of(slot)?, body(keys.sealed_in(s, slot, log)?)) { fail unwritten() }
         }
     }
@@ -488,8 +565,45 @@ pub const ROSTER: str = "main/roster.count"
 /// The note that the main vault was deleted here: empty, and gone with the next vault that is saved (Storage.swift:322-335, 480, 615).
 pub const NO_VAULT: str = "no-vault"
 /// `hasNoVault`: this device is known to hold no vault. Not a secret: a locked home that offers Get says as much.
-pub fn has_no_vault() -> bool needs { app.device.Disk } { app.device.Disk.read(NO_VAULT).is_some() || app.device.Disk.names("slots").is_empty() }
+pub fn has_no_vault() -> bool needs { app.device.Disk } {
+    if app.device.Disk.read(NO_VAULT).is_some() { return true }
+    let .Some(all) = app.device.Disk.checked_names("slots") else { return false }
+    all.is_empty()
+}
 
+/// Said where `MAIN` cannot be read, with the ways to the vault that there are all the same.
+pub const MAIN_UNREAD: str = "This vault's file on this device can't be read. Nothing was changed. Close Vulti and open it again. If this stays, your vault still opens on your other devices, and a backup with its key opens on a new one."
+/// The note that `MAIN` could not be read at a start of the app. Empty, and gone with the first start that reads it.
+const UNREAD_BEFORE: str = "main/unread"
+/// Whether the main vault's file can be read, there or not. `Once`: this is the first start at which it cannot, or nobody can tell. `Again`: nor could it be
+/// at an earlier one: whoever began anew then would not do so for one bad moment.
+@derive(Copy, Eq, Show) pub enum Unread { No, Once, Again }
+/// Asked at each start, and when another vault of this device comes to the front. `noted`: this run of the app has made such a note already, so that one that
+/// is there may be its own.
+/// `there`: what `main_there` said, asked once for this and for whether there is one: of two reads the second alone may fail.
+pub fn main_unread(there: Option<bool>, mut noted: bool) -> Unread needs { app.device.Disk } {
+    let before = app.device.Disk.checked_read(UNREAD_BEFORE)
+    if there.is_some() { if !(before is .Some(.None)) { app.device.Disk.remove(UNREAD_BEFORE) }; return .No }
+    match before {
+        .Some(.Some(_)) => if noted { .Once } else { .Again }
+        .Some(.None) => { noted = true; let _ = app.device.Disk.write(UNREAD_BEFORE, []); .Once }
+        .None => .Once
+    }
+}
+
+/// Whether it is long enough since the first start that could not, by the note's own time, for `Again` to say that the person came back to it: a phone makes
+/// the app anew by itself, at another language or for want of memory. A clock that was set meanwhile counts as time that went by. 0, a time that is not
+/// known, does too.
+pub fn unread_since(now: u64) -> bool needs { app.device.Disk } {
+    let first = app.device.Disk.changed(UNREAD_BEFORE)
+    (if now > first { now - first } else { first - now }) >= UNREAD_APART
+}
+const UNREAD_APART: u64 = 120
+
+/// There is no main vault, for sure: before one is taken in.
+pub fn no_main() -> bool needs { app.device.Disk } { main_there() == .Some(false) }
+/// Whether there is a main vault. None: its file cannot be read.
+pub fn main_there() -> Option<bool> needs { app.device.Disk } { let f = app.device.Disk.checked_read(MAIN)?; .Some(f.is_some()) }
 pub fn has_main() -> bool needs { app.device.Disk } { app.device.Disk.read(MAIN).is_some() }
 pub fn main_one_device() -> bool needs { app.device.Disk } {
     // Read whether it counts or not: a session of the vault reads it too, and when it was last read is on the disk.
@@ -509,12 +623,13 @@ pub fn main_one_device() -> bool needs { app.device.Disk } {
 }
 
 pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fault } {
-    // Before anything asks which of the two was opened.
+    // Before anything asks which of the two was opened. In a decoy too: the file still there after an unlock would tell it.
     if app.device.Disk.read(app.places.UNOPENED).is_some() { app.device.Disk.remove(app.places.UNOPENED) }
     if s.decoy { return }
     let blob = blob_of_vault(s.vault)?
-    // Another vault than before: what lay beside that one was its own (`setMain`).
-    let new = app.device.Disk.read(MAIN) != .Some(blob.clone())
+    // Another vault than before: what lay beside that one was its own (`setMain`). Where it cannot be read nobody knows which it is: refused, and nothing is cleared.
+    let .Some(was) = app.device.Disk.checked_read(MAIN) else { fail app.call.Fault { tag: app.call.OTHER, why: MAIN_UNREAD } }
+    let new = was != .Some(blob.clone())
     if new {
         for n in app.device.Disk.names(app.inbox.FOLDER) { if n.ends_with(".note") || n.ends_with(".notes") { app.device.Disk.remove("${app.inbox.FOLDER}/$n") } }
         app.beside.clear()
@@ -525,10 +640,24 @@ pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fau
     if new { app.beside.keep_empty_log()? }
 }
 
+/// What lies in the slot of `real`'s decoy. A damaged one is as none: the vault does not depend on it, and its next save makes the decoy anew. One that a
+/// later version wrote is refused, and so is one that cannot be read: what it holds is not known.
+fn held_decoy(real: Stored) -> Option<Stored> needs { app.device.Disk } fails { app.call.Fault } {
+    if real.decoy || real.decoy_slot == 0 { return .None }
+    let .Some(blob) = slot_file(real.decoy_slot)? else { return .None }
+    try { .Some(load_from(real.decoy_slot, blob, real.name, true)?) } catch { e => if is_damaged(real.decoy_slot, blob) { .None } else { fail e } }
+}
+
+/// Whether there is one that can be read.
+pub fn Stored.has_decoy(s: Stored) -> bool needs { app.device.Disk } fails { app.call.Fault } {
+    let held = held_decoy(s)?
+    if move held is .Some(h) { let d = move h; d.end_keeping_slot(); true } else { false }
+}
+
 /// The decoy vault of `real` as it is stored here, or a new and empty copy of it.
 /// Its vault is `v`, the caller's: end it by `end_keeping_vault`.
 pub fn decoy_of(real: Stored, v: u64) -> Stored needs { app.device.Disk } fails { app.call.Fault } {
-    let held = load(real.decoy_slot, real.name)?
+    let held = held_decoy(real)?
     if move held is .Some(h) {
         let d = move h
         if blob_of_vault(d.vault)? == blob_of_vault(v)? {
@@ -542,6 +671,7 @@ pub fn decoy_of(real: Stored, v: u64) -> Stored needs { app.device.Disk } fails 
     }
     let d = Stored.empty()
     errdefer d.end_keeping_vault()
+    d.anew = true
     d.name = real.name.clone()
     d.slot = real.decoy_slot
     d.device = real.device
@@ -552,6 +682,9 @@ pub fn decoy_of(real: Stored, v: u64) -> Stored needs { app.device.Disk } fails 
     defer share.zeroize()
     d.share = app.call.made(|mut out| mac.key.vb_mac_key_share_from_bytes(share, mut out))?
     d.log = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
+    d.put_other(ALONE, other_field(real.others, ALONE))
+    // The vault's first backup is behind it: a decoy that owed one alone would tell itself (`backed_up`).
+    if real.picture_only() { if app.backup.kept(real).mark is .Some(m) { d.put_mark(app.backup.Mark { at: m.at, newest: 0, count: 0 }) } }
     d.decoy = true
     d
 }
@@ -581,21 +714,31 @@ pub fn remove_all() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fa
     if move done is .Err(e) { fail move e }
 }
 
+/// What lies in `folder`; `listed` is false from there on where that cannot be told.
+fn names_or(mut listed: bool, folder: str) -> Vec<str> needs { app.device.Disk } { app.device.Disk.checked_names(folder) ?? { listed = false; return [] } }
+
 fn all_held() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let before = app.device.Disk.names("slots")
+    // A folder that cannot be listed: what can go goes all the same, and it is said that not all did.
+    let listed = true
+    let before = names_or(mut listed, "slots")
     // What needs no name and shows a vault first: a disk that fails half way has less of it left.
     for n in before { app.device.Disk.remove("slots/$n") }
     for f in [MAIN, ROSTER] { app.device.Disk.remove(f) }
     app.quick.erase()
     app.beside.clear()
     for f in ["quick-decoy.bin", app.fill.CODES_OUT, app.inbox.DONE] { app.device.Disk.remove(f) }
-    for n in app.device.Disk.names(app.inbox.FOLDER) { app.device.Disk.remove("${app.inbox.FOLDER}/$n") }
-    for n in app.device.Disk.names("blobs") { app.device.Disk.remove("blobs/$n") }
-    let still = app.device.Disk.read(MAIN).is_some()
-    let now = app.device.Disk.names("slots")
-    for n in before { if now.contains(n) { still = true } }
+    let waiting = names_or(mut listed, app.inbox.FOLDER)
+    for n in waiting { app.device.Disk.remove("${app.inbox.FOLDER}/$n") }
+    let blobs = names_or(mut listed, "blobs")
+    for n in blobs { app.device.Disk.remove("blobs/$n") }
+    let still = !no_main()
+    for (folder, had) in [("slots", before), (app.inbox.FOLDER.clone(), waiting), ("blobs", blobs)] {
+        let now = names_or(mut listed, folder)
+        for n in had { if now.contains(n) { still = true } }
+    }
+    if !listed { fail unread() }
     if still { fail unwritten() }
-    let _ = app.device.Disk.write(NO_VAULT, [])
+    let _ = app.device.Disk.write(NO_VAULT, []); app.device.Disk.remove(app.places.HAD)
     app.device.Disk.moved()
     // Without room for them the vaults are gone all the same.
     try { prepare()? } catch { _ => () }
@@ -620,7 +763,7 @@ fn Stored.remove_held(s: Stored) -> bool needs { app.device.Disk, key_shares.Vc 
             if app.device.Disk.checked_remove(f).is_none() { fail unwritten() }
         }
         app.beside.clear()
-        let _ = app.device.Disk.write(NO_VAULT, [])
+        let _ = app.device.Disk.write(NO_VAULT, []); app.device.Disk.remove(app.places.HAD)
         app.device.Disk.moved()
     }
     let all = true

@@ -101,7 +101,7 @@ fn with_login(file: str, host: str, e: vault.entry.Entry) -> Vec<u8> needs { app
     mac.wire.put_flag(mut c, false)
     mac.wire.put_text(mut c, "")
     // "": one that has nothing in it yet.
-    let there = if file.is_empty() { Option<Vec<u8>>.None } else { app.device.Disk.read(file) }
+    let there = if file.is_empty() { Option<Vec<u8>>.None } else { app.stored.sure_read(file)? }
     let s = if there is .Some(b) { app.call.made(|mut out| mac.quick.vb_mac_quick_store_from_bytes(b, mut out))? } else { app.call.made(|mut out| mac.quick.vb_mac_quick_store_new(mut out))? }
     defer app.call.end(s)
     let w = if e.edit_of is .Some(was) { app.call.made(|mut out| mac.quick.vb_mac_quick_store_upsert_edit_begin(s, host, was, c, mut out))? }

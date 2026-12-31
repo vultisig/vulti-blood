@@ -234,11 +234,11 @@ async function getPending(tabId, host) {
 // browser drops a tab's badge whenever the tab loads a page, so it is put
 // back for each page of the site while the login waits.
 // In the colour of the vault in front, whose save it will be (the popup's light accents).
-const BADGE = { gold: "#7d581d", teal: "#206967", blue: "#2a5fa5", violet: "#753ec9", magenta: "#a13183", red: "#a93830", green: "#246c33", grey: "#5c5f66" }; // colours: ok
+const BADGE = { gold: "#7d581d", teal: "#206967", blue: "#2a5fa5", violet: "#753ec9", magenta: "#a13183", red: "#b3122a", green: "#246c33", grey: "#5c5f66" }; // colours: ok
 async function showPendingBadge(tabId) {
   chrome.action.setBadgeText({ tabId, text: "+" }).catch(() => {});
   const front = vaultsOf(await native({ type: "status" }).catch(() => null)).find((v) => v.active);
-  chrome.action.setBadgeBackgroundColor({ tabId, color: BADGE[front?.colour] || BADGE.gold })?.catch(() => {});
+  chrome.action.setBadgeBackgroundColor({ tabId, color: BADGE[front?.colour] || BADGE.red })?.catch(() => {});
 }
 
 async function clearPending(tabId) {
@@ -1155,21 +1155,30 @@ async function fillAskedCode(tab, ask, code) {
 // fills the code into the page, popup open or not. Each ask keeps the
 // worker awake; it gives up with the ask (OWN_ASK_MS).
 const OWN_ASK_MS = 2 * 60 * 1000;
+// Where an ask stands. The worker and the popup both want to know, each second: what one has under way is the other's too.
+const asksOut = new Map();
+function askState(id) {
+  if (!asksOut.has(id)) asksOut.set(id, native({ type: "code-ask-status", id }).finally(() => asksOut.delete(id)));
+  return asksOut.get(id).then((reply) => ({ ...reply }));
+}
+// The app knows nothing of it any more: another vault is in front, or the app was started again.
+const askOver = (reply) => reply.error === "gone" || reply.error === "unknown ask";
 async function awaitOwnCode(tab, ask) {
   while (Date.now() - ask.at < OWN_ASK_MS) {
     await new Promise((r) => setTimeout(r, 1000));
     const now = (await chrome.storage.session.get(askKey(tab.id)))[askKey(tab.id)];
     // Another ask took the tab's place, or the tab closed.
     if (!now || now.id !== ask.id) return;
-    const reply = await native({ type: "code-ask-status", id: ask.id }).catch(() => null);
-    if (!reply?.ok) return;
+    const reply = await askState(ask.id);
+    // One poll that failed is no answer: the next one may be.
+    if (!reply.ok) { if (askOver(reply)) return; continue; }
     if (reply.state === "given") {
       const filled = await fillAskedCode(tab, ask, reply.code).catch(() => false);
       // Kept with the ask for as long as the code lasts: the popup shows it
       // whenever it is opened, whatever the app says of the ask by then.
       const until = Date.now() + (reply.remaining > 0 ? reply.remaining : 30) * 1000;
       await chrome.storage.session.set({ [askKey(tab.id)]: { ...ask, filled: true, filledCode: filled,
-        given: { code: String(reply.code), until, ...(typeof reply.next === "string" && reply.next ? { next: reply.next } : {}) } } });
+        given: { code: String(reply.code), until, ...(typeof reply.next === "string" && reply.next ? { next: reply.next, period: reply.period > 0 ? reply.period : 30 } : {}) } } });
       return;
     }
     if (reply.state !== "asking") return;
@@ -1412,7 +1421,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       // Run out, and the app gave the code after it: that one, for what is left of it.
       const period = credential.totp.period > 0 ? credential.totp.period : 30;
       if (typeof credential.totp.next === "string" && left > 3 - period) {
-        return fill(tab, mine.host, { ...credential, totp: { code: credential.totp.next, remaining: left + period } });
+        return fill(tab, mine.host, { ...credential, totp: { code: credential.totp.next, remaining: left + period, period } });
       }
       // Run out while the user picked: not put in the page; the popup says so.
       const result = await fill(tab, mine.host, { ...credential, totp: null });
@@ -1433,13 +1442,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       // The code the worker already took and filled: shown while it lasts, then nothing more of this ask.
       if (ask.own && ask.given) {
         const left = Math.ceil((ask.given.until - Date.now()) / 1000);
-        if (left > 0) return { ok: true, state: "given", code: ask.given.code, remaining: left, ...(ask.given.next ? { next: ask.given.next } : {}),
+        if (left > 0) return { ok: true, state: "given", code: ask.given.code, remaining: left, ...(ask.given.next ? { next: ask.given.next, period: ask.given.period } : {}),
           username: ask.username, own: true, filledCode: ask.filledCode === true };
-        if (ask.given.next && left > -27) return { ok: true, state: "given", code: ask.given.next, remaining: left + 30, username: ask.username, own: true, filledCode: ask.filledCode === true };
+        if (ask.given.next && left > 3 - ask.given.period) return { ok: true, state: "given", code: ask.given.next, remaining: left + ask.given.period, period: ask.given.period, username: ask.username, own: true, filledCode: ask.filledCode === true };
         await chrome.storage.session.remove(askKey(tab.id));
         return { ok: true, state: "none" };
       }
-      const reply = await native({ type: "code-ask-status", id: ask.id });
+      const reply = await askState(ask.id);
+      // Not answered: the ask goes on, and the popup asks again. `away`: why, for when it lasts.
+      if (!reply.ok && !askOver(reply)) return { ok: true, state: "asking", away: String(reply.error || ""), username: ask.username, ...(ask.own ? { own: true } : {}) };
+      if (reply.error === "unknown ask") { await chrome.storage.session.remove(askKey(tab.id)); return { ok: true, state: "ended", username: ask.username, ...(ask.own ? { own: true } : {}) }; }
       // "gone": the ask was the other vault's. Said once: the ask is dropped here, so the popup,
       // which starts again on hearing it, is not told the same on every start.
       if (reply.error === "gone") await chrome.storage.session.remove(askKey(tab.id));

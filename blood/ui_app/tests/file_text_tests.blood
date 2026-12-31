@@ -1,0 +1,33 @@
+/// A text file, whole, on Linux and Windows (screens/file_text.blood).
+namespace app.file_text_tests
+
+fn rows(t: str, cols: u64) -> Vec<str> { let out: Vec<str> = []; for (a, b) in app.text_rows(t, cols) { out.push(t[a.to_u64()..b.to_u64()].clone()) }; out }
+
+test "a text's rows: at its lines' ends, after a space, in the middle of a long word; a character is never cut" {
+    assert rows("", 10) == [""] && rows("one", 10) == ["one"] && rows("one\n", 10) == ["one"] && rows("\n\nx", 10) == ["", "", "x"]
+    assert rows("one\r\ntwo\r\n", 10) == ["one", "two"]
+    assert rows("the lamp is on", 8) == ["the ", "lamp is ", "on"]
+    assert rows("abcdefghij", 4) == ["abcd", "efgh", "ij"]
+    assert rows("ééééé", 4) == ["éééé", "é"] && rows("ab 日本語日本", 5) == ["ab ", "日本語日本"]
+}
+
+test "nothing of a text is lost or doubled between its rows but the ends of its lines" {
+    let t = "a lamp  and\ta long-winded-word-without-a-break\n\n  two spaces first\nend ".repeat(20)
+    for cols in [4u64, 7, 31, 200] {
+        let r = app.text_rows(t, cols)
+        let at: u64 = 0
+        for (a, b) in r {
+            assert a.to_u64() == at || (a.to_u64() == at + 1 && t.byte(at) == '\n')
+            assert a <= b && b.to_u64() - a.to_u64() <= std.num.max(cols, 4)
+            at = b.to_u64()
+        }
+        assert at == t.len()
+    }
+}
+
+test "all of a file is read: past its first lines, with a mark of its kind or none, and what is no text of ours is shown as it can be" {
+    let long = "line\n".repeat(5000)
+    assert app.b.whole_text(std.bytes.of_str(long)) == long
+    assert app.b.whole_text(b"\xef\xbb\xbfhi") == "hi" && app.b.whole_text(b"\xff\xfeh\x00i\x00") == "hi" && app.b.whole_text(b"\xfe\xff\x00h\x00i") == "hi"
+    assert app.b.whole_text(b"a\xffb") == "a�b" && app.b.whole_text(b"") == ""
+}

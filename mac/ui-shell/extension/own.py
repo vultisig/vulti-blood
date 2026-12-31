@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The browser extension as the experiment's own, so that it never talks to the real app, nor the real one to the experiment.
 
-  own.py make [EXTENSION] TO   copies the extension to TO (which must not be there) with our key, name and host. EXTENSION: blood/ext/browser, also when it is left out
+  own.py make [EXTENSION] TO   copies the extension to TO (which must not be there) with our key, name and host. EXTENSION: blood/ext/browser; any other is not taken, and that is
   own.py check BUNDLE          fails unless BUNDLE's copy is that, and nothing of the real app's is anywhere in BUNDLE
 
 key.pub is the public half of a key made for this alone (2026-12-26). A browser makes the extension's id of it. The private half was
@@ -9,13 +9,16 @@ never written down: it would only be needed to publish the extension, which is n
 Where the source comes from: blood/ext/browser.md.
 The host is named in blood/ui_app/core/own_name.blood, and blood/ui_app/core/extension.blood takes the id from the manifest that is made here.
 """
-import base64, hashlib, json, re, shutil, subprocess, sys
+import base64, hashlib, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "blood/ext/browser"
-# From the one place that knows them, also in a release build.
-HOST, NAME = [subprocess.run(["sh", str(ROOT / "mac/ui-shell/own-name.sh"), n], capture_output=True, text=True, check=True).stdout.strip() for n in ("HOST", "NAME")]
+# From the one place that knows them; a release build takes them from the environment, as the app beside it does (release/names.py).
+if os.environ.get("VB_KIND") == "release":
+    HOST, NAME = [os.environ.get(n) or sys.exit(f"extension: {n} is not set: release/README.md") for n in ("VULTI_HOST_NAME", "VULTI_APP_NAME")]
+else:
+    HOST, NAME = [subprocess.run(["sh", str(ROOT / "mac/ui-shell/own-name.sh"), n], capture_output=True, text=True, check=True).stdout.strip() for n in ("HOST", "NAME")]
 KEY = (Path(__file__).parent / "key.pub").read_text().strip()
 # The real app's, at 3f6bfc16: BrowserService.swift 13 to 25, extension/manifest.json and background.js.
 REAL_HOST = "com.vulti.host"
@@ -43,9 +46,9 @@ def make(src, to):
         die(f"{to} is there already")
     if any(p.is_symlink() for p in src.rglob("*")):
         die("there is a link in the extension")
-    if json.loads((src / "manifest.json").read_text()).get("version") != json.loads((SOURCE / "manifest.json").read_text())["version"]:
-        # The scripts were given the released app's folder until its source was here: that one is older, and lacks what ours has.
-        print(f"extension: {src} is another version; taken from blood/ext/browser", file=sys.stderr)
+    if any(not (src / p.relative_to(SOURCE)).is_file() or p.read_bytes() != (src / p.relative_to(SOURCE)).read_bytes() for p in SOURCE.rglob("*") if p.is_file()):
+        # Scripts give the released app's folder, whose version can be the same as ours.
+        print(f"extension: {src} is not blood/ext/browser; taken from there", file=sys.stderr)
         src = SOURCE
     shutil.copytree(src, to, ignore=shutil.ignore_patterns(".DS_Store"))
     m = json.loads((to / "manifest.json").read_text())
@@ -57,6 +60,11 @@ def make(src, to):
     # The add-on's id for Firefox is put in by the app when it installs the copy.
     (to / "manifest.json").write_text(json.dumps(m, indent=2, ensure_ascii=False) + "\n")
     (to / "background.js").write_text(js.replace(REAL_LINE, OUR_LINE))
+
+
+def said(folder):
+    """The version of the extension in a folder, and the number of what its worker and popup say to each other."""
+    return "{}, API {}".format(json.loads((folder / "manifest.json").read_text()).get("version"), "/".join(re.findall(r"\bconst API\s*=\s*(\d+)", (folder / "background.js").read_text())) or "none")
 
 
 def check(bundle):
@@ -82,6 +90,13 @@ def check(bundle):
             wrong.append("the extension's key is not the experiment's")
         elif id_of(KEY) in REAL_IDS:
             wrong.append("the experiment's key is the real app's")
+        # The blanks are out of the copy in Safari's extension (mac/ext/browser/slim.mjs).
+        theirs, ours = said(ext), said(SOURCE)
+        if theirs != ours:
+            wrong.append(f"{ext.relative_to(bundle)} is another version ({theirs}) than blood/ext/browser ({ours})")
+        red = subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("icons.py")), "check", str(ext)], capture_output=True, text=True)
+        if red.returncode:
+            wrong.append(red.stderr.strip())
         if re.findall(r"NATIVE_HOST\s*=\s*([^;\n]*)", js) != [f'"{HOST}"']:
             wrong.append(f"background.js does not ask for {HOST} alone")
     if wrong:

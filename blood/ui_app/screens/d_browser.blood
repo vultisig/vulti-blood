@@ -78,11 +78,16 @@ pub enum Answer {
     Done
 }
 
+/// A user name too: it says whose login it is. One of up to 23 bytes that is not in a block of its own (`vault.text.own`, not `clone`) is left behind by each move.
+pub fn gone(move t: str) { let x = move t; std.text.zeroize(mut x) }
+
 pub fn Want.wipe(mut w: Want) {
     match move std.mem.replace(mut w, .Status) {
-        .Save { password, .. } => { let p = password; std.text.zeroize(mut p) }
-        .Edit { password, .. } => { let p = password; std.text.zeroize(mut p) }
-        .AddCode { code, .. } => { let c = code; std.text.zeroize(mut c.secret) }
+        .Save { password, username, .. } => { gone(move password); gone(move username) }
+        .Edit { password, username, before, .. } => { gone(move password); gone(move username); gone(move before) }
+        .AddCode { code, username, .. } => { let c = code; std.text.zeroize(mut c.secret); gone(move username) }
+        .Used { username, .. } => gone(move username)
+        .CodeAsk { username, .. } => gone(move username)
         _ => ()
     }
 }
@@ -180,6 +185,7 @@ fn put_login(mut o: Out, l: Login, now: u64, mark: str) {
 }
 
 pub fn Login.wipe(mut l: Login) {
+    std.text.zeroize(mut l.username)
     std.text.zeroize(mut l.password)
     if std.mem.replace(mut l.totp, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) }
 }
@@ -309,7 +315,7 @@ fn wanted(m: key_shares.sjson.Val, from_browser: bool) -> Result<Want, std.bytes
             let password = text(m, "password")
             if password.is_empty() { return .Err(failed("empty password")) }
             let before = text(m, "username")
-            let username = if m.get("new_username") is .Some(x) { x.own() ?? before.clone() } else { before.clone() }
+            let username = if m.get("new_username") is .Some(x) { x.own() ?? vault.text.own(before) } else { vault.text.own(before) }
             .Ok(.Edit { host, before, username, password, site: text(m, "new_host").trim().clone() })
         }
         "add-code" => if setup_code(m, host) is .Some(code) { .Ok(.AddCode { code, host, username: text(m, "username") }) } else { .Err(failed("no-code")) }
@@ -410,13 +416,14 @@ pub fn served(move a: Answer, mark: str) -> std.bytes.Bytes {
                 o.raw("}")
             }
             o.raw("]")
-            for f in mut found { std.text.zeroize(mut f.password) }
+            for f in mut found { std.text.zeroize(mut f.password); std.text.zeroize(mut f.username) }
         }
         .Saved { locked, site } => { o.flag("locked", locked); if !site.is_empty() { o.text("site", site) } }
         .CodeAdded { username, locked, code, now } => {
             o.flag("locked", locked)
             o.text("username", username)
             if code is .Some(k) { let c = k; put_code(mut o, c, now); std.text.zeroize(mut c.secret) }
+            gone(move username)
         }
         .Pick { usernames } => {
             let p = Out.ok(false)
@@ -425,6 +432,7 @@ pub fn served(move a: Answer, mark: str) -> std.bytes.Bytes {
             p.raw("[")
             for u in usernames { p.name(""); p.quoted(u) }
             p.raw("]")
+            for u in move usernames { gone(move u) }
             return p.end()
         }
         .Cards { all } => {

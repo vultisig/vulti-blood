@@ -1,0 +1,99 @@
+#!/bin/sh
+# keys.sh         Over a vault no key of the device is made, and what is missing is named: DeviceKeys.java's `begin`, as it is, on JDK 17 with a keystore
+# made up here. Not a phone's keystore: that one is to be seen on a phone.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd) d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+a=$d/android/security/keystore; mkdir -p "$a" "$d/android/content" "$d/com/vulti/blood"
+cp "$here/../java/com/vulti/blood/DeviceKeys.java" "$d/com/vulti/blood/"
+printf 'package android.content; public class Context { public java.io.File dir; public java.io.File getNoBackupFilesDir() { return dir; } }' > "$d/android/content/Context.java"
+printf 'package android.security.keystore; public class KeyInfo implements java.security.spec.KeySpec { public int getSecurityLevel() { return 1; } }' > "$a/KeyInfo.java"
+for e in KeyPermanentlyInvalidatedException UserNotAuthenticatedException; do printf 'package android.security.keystore; public class %s extends java.security.InvalidKeyException {}' $e > "$a/$e.java"; done
+cat > "$a/KeyProperties.java" <<'J'
+package android.security.keystore;
+public class KeyProperties {
+    public static final int PURPOSE_ENCRYPT = 1, PURPOSE_DECRYPT = 2, PURPOSE_SIGN = 4, PURPOSE_AGREE_KEY = 64, AUTH_BIOMETRIC_STRONG = 15, AUTH_DEVICE_CREDENTIAL = 32768, SECURITY_LEVEL_STRONGBOX = 2, SECURITY_LEVEL_TRUSTED_ENVIRONMENT = 1;
+    public static final String DIGEST_SHA256 = "SHA-256", KEY_ALGORITHM_EC = "EC", KEY_ALGORITHM_AES = "AES", BLOCK_MODE_GCM = "GCM", ENCRYPTION_PADDING_NONE = "NoPadding";
+}
+J
+cat > "$a/KeyGenParameterSpec.java" <<'J'
+package android.security.keystore;
+public class KeyGenParameterSpec implements java.security.spec.AlgorithmParameterSpec {
+    public String alias; public int purposes, bits; public boolean asks, strong; public String modes = "", pads = "";
+    public static class Builder {
+        KeyGenParameterSpec s = new KeyGenParameterSpec();
+        public Builder(String alias, int purposes) { s.alias = alias; s.purposes = purposes; }
+        public Builder setAlgorithmParameterSpec(java.security.spec.AlgorithmParameterSpec p) { return this; }
+        public Builder setIsStrongBoxBacked(boolean b) { s.strong = b; return this; }
+        public Builder setUserAuthenticationRequired(boolean b) { s.asks = b; return this; }
+        public Builder setUserAuthenticationParameters(int a, int b) { return this; }
+        public Builder setDigests(String... d) { return this; }
+        public Builder setKeySize(int n) { s.bits = n; return this; }
+        public Builder setBlockModes(String... m) { s.modes = String.join(",", m); return this; }
+        public Builder setEncryptionPaddings(String... p) { s.pads = String.join(",", p); return this; }
+        public KeyGenParameterSpec build() { return s; }
+    }
+}
+J
+cat > "$d/com/vulti/blood/T.java" <<'J'
+package com.vulti.blood;
+import java.io.*; import java.security.*; import java.util.*; import javax.crypto.*; import javax.crypto.spec.SecretKeySpec;
+import android.security.keystore.KeyGenParameterSpec;
+public class T {
+    static final Set<String> has = new TreeSet<>(); static int makes; static boolean silent;
+    static final KeyPair pair; static { try { KeyPairGenerator g = KeyPairGenerator.getInstance("EC"); g.initialize(256); pair = g.generateKeyPair(); } catch (Exception e) { throw new Error(e); } }
+    static final SecretKey wrap = new SecretKeySpec(new byte[32], "AES");
+    static class Cert extends java.security.cert.Certificate {
+        Cert() { super("made up"); } public byte[] getEncoded() { return new byte[0]; } public void verify(PublicKey k) {} public void verify(PublicKey k, String p) {}
+        public String toString() { return ""; } public PublicKey getPublicKey() { return pair.getPublic(); }
+    }
+    public static class Store extends KeyStoreSpi {
+        public Key engineGetKey(String a, char[] p) throws UnrecoverableKeyException { if (silent) throw new UnrecoverableKeyException(); return !has.contains(a) ? null : a.endsWith("pq") ? wrap : pair.getPrivate(); }
+        public void engineLoad(InputStream i, char[] p) throws IOException { if (silent) throw new IOException(); } public void engineStore(OutputStream o, char[] p) {}
+        public java.security.cert.Certificate engineGetCertificate(String a) { return has.contains(a) ? new Cert() : null; }
+        public java.security.cert.Certificate[] engineGetCertificateChain(String a) { return new java.security.cert.Certificate[] {new Cert()}; }
+        public KeyStore.Entry engineGetEntry(String a, KeyStore.ProtectionParameter p) { return !has.contains(a) ? null : a.endsWith("pq") ? new KeyStore.SecretKeyEntry(wrap) : new KeyStore.PrivateKeyEntry(pair.getPrivate(), engineGetCertificateChain(a)); }
+        public boolean engineEntryInstanceOf(String a, Class<? extends KeyStore.Entry> c) { return c.isInstance(engineGetEntry(a, null)); }
+        public Date engineGetCreationDate(String a) { return null; } public void engineDeleteEntry(String a) { has.remove(a); }
+        public void engineSetKeyEntry(String a, Key k, char[] p, java.security.cert.Certificate[] c) {} public void engineSetKeyEntry(String a, byte[] k, java.security.cert.Certificate[] c) {} public void engineSetCertificateEntry(String a, java.security.cert.Certificate c) {}
+        public Enumeration<String> engineAliases() { return Collections.enumeration(has); } public boolean engineContainsAlias(String a) { return has.contains(a); } public int engineSize() { return has.size(); }
+        public boolean engineIsKeyEntry(String a) { return true; } public boolean engineIsCertificateEntry(String a) { return false; } public String engineGetCertificateAlias(java.security.cert.Certificate c) { return null; }
+    }
+    static String made(java.security.spec.AlgorithmParameterSpec p) { String a = ((KeyGenParameterSpec) p).alias; has.add(a); makes++; return a; }
+    public static class Gen extends KeyGeneratorSpi {
+        java.security.spec.AlgorithmParameterSpec p;
+        protected void engineInit(SecureRandom r) {} protected void engineInit(int n, SecureRandom r) {} protected void engineInit(java.security.spec.AlgorithmParameterSpec p, SecureRandom r) { this.p = p; }
+        protected SecretKey engineGenerateKey() { made(p); return wrap; }
+    }
+    public static class Pairs extends KeyPairGeneratorSpi {
+        java.security.spec.AlgorithmParameterSpec p;
+        public void initialize(int n, SecureRandom r) {} public void initialize(java.security.spec.AlgorithmParameterSpec p, SecureRandom r) { this.p = p; }
+        public KeyPair generateKeyPair() { made(p); return pair; }
+    }
+    public static class Info extends KeyFactorySpi {
+        protected PublicKey engineGeneratePublic(java.security.spec.KeySpec k) { return null; } protected PrivateKey engineGeneratePrivate(java.security.spec.KeySpec k) { return null; } protected Key engineTranslateKey(Key k) { return k; }
+        protected <T extends java.security.spec.KeySpec> T engineGetKeySpec(Key k, Class<T> c) { return c.cast(new android.security.keystore.KeyInfo()); }
+    }
+    public static class Wraps extends SecretKeyFactorySpi {
+        protected SecretKey engineGenerateSecret(java.security.spec.KeySpec k) { return wrap; } protected java.security.spec.KeySpec engineGetKeySpec(SecretKey k, Class<?> c) { return new android.security.keystore.KeyInfo(); } protected SecretKey engineTranslateKey(SecretKey k) { return k; }
+    }
+    static void ok(boolean b, String what) { if (!b) throw new AssertionError(what); System.out.println("PASS " + what); }
+    static String lost(byte[] b) { return b[0] == DeviceKeys.LOST ? new String(b, 1, b.length - 1) : "ready"; }
+    public static void main(String[] args) throws Exception {
+        Security.addProvider(new Provider("AndroidKeyStore", "1", "") {{ put("KeyStore.AndroidKeyStore", Store.class.getName()); put("KeyGenerator.AES", Gen.class.getName()); put("KeyPairGenerator.EC", Pairs.class.getName()); put("SecretKeyFactory.AES", Wraps.class.getName()); put("KeyFactory.EC", Info.class.getName()); }});
+        android.content.Context c = new android.content.Context(); c.dir = new File(args[0]); byte[] fresh = new byte[32];
+        ok(!DeviceKeys.any(), "no key of ours: none is said to be there");
+        ok(lost(DeviceKeys.begin(c, true, fresh)).equals("vulti-identity\nidentity-pq.bin\nquick key\n") && makes == 0 && c.dir.list().length == 0, "a vault and no key at all: all three are named, and nothing is made");
+        ok(DeviceKeys.begin(c, false, fresh)[0] == DeviceKeys.READY && has.contains("vulti-quick-tee") && DeviceKeys.any(), "no vault: they are made");
+        int n = makes;
+        ok(DeviceKeys.begin(c, true, fresh)[0] == DeviceKeys.READY && makes == n, "a vault and its keys: they are found");
+        has.remove("vulti-quick-tee");
+        ok(lost(DeviceKeys.begin(c, true, fresh)).equals("quick key\n") && makes == n && !has.contains("vulti-quick-tee"), "the phone's lock was taken away, and the quick key with it: it is named, and no other is made");
+        silent = true;
+        boolean threw = false; try { DeviceKeys.begin(c, true, fresh); } catch (Exception e) { threw = true; }
+        ok(threw && makes == n && !DeviceKeys.any(), "a keystore that does not answer: an error, never a missing key");
+    }
+}
+J
+mkdir "$d/out" "$d/kept"
+javac -nowarn -d "$d/out" $(find "$d" -name '*.java') && java -ea -cp "$d/out" com.vulti.blood.T "$d/kept"

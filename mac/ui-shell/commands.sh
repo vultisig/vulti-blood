@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs the two probe programs, as built, with every command they have, and fails if one answers with its help text. This is
 # what the first Mac run was missing: every command printed the help.
-#   BLOOD_SRC=<clone of github.com/anomalyco/blood at v0.0.23> mac/ui-shell/commands.sh
+#   BLOOD_SRC=<clone of vultisig/blood that has release/pins' BLOOD_UI> mac/ui-shell/commands.sh
 # On Linux, where the programs are built over stand-ins for Apple's functions that all answer 0: a Mac that has nothing. So a
 # command may say "no" to everything here; that it is the right command is what is looked at. No command is left out: the list
 # is read from the sources.
@@ -26,10 +26,10 @@ if [ $# -ge 3 ]; then
     exit $bad
 fi
 [ "$(uname -s)" = Linux ] || { echo "commands: on a Mac, name the program, its main.blood and the commands" >&2; exit 1; }
-: "${BLOOD_SRC:?a clone of upstream at v0.0.23}"
+: "${BLOOD_SRC:?a clone of vultisig/blood}"
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
-git -C "$BLOOD_SRC" archive v0.0.23 pkg/objc | tar -xf - -C "$w"
+git -C "$BLOOD_SRC" archive "$(sed -n 's/^BLOOD_UI=//p' "$root/release/pins")" pkg/objc | tar -xf - -C "$w"
 cp -r "$root/blood/ui_shell" "$root/blood/ui_keys" "$w/"
 echo 'Workspace { members: ["pkg/objc", "ui_shell", "ui_keys"] }' > "$w/workspace.blood"
 # Apple's functions may be called here, and each package brings its stand-ins.
@@ -67,7 +67,7 @@ blood build ui_shell.main --release -o "$w/shell"
 blood build ui_keys.main --release -o "$w/keys"
 for n in $(names ui_shell/main.blood); do
     # The sockets: a folder that is not there, so that nothing waits.
-    case "$n" in peer-serve|peer-call|door|account-door) try "$w/shell" "$n" "$w/none/none/s" /bin/ls x ;; qr|cryptokit|picture|page) try "$w/shell" "$n" /none /none ;; *) try "$w/shell" "$n" ;; esac
+    case "$n" in peer-serve|peer-call|door|account-door) try "$w/shell" "$n" "$w/none/none/s" /bin/ls x ;; qr|cryptokit|picture|page|judge) try "$w/shell" "$n" /none /none ;; *) try "$w/shell" "$n" ;; esac
 done
 for n in $(names ui_keys/main.blood); do case "$n" in move) try "$w/keys" move "$w/m" G ;; *) try "$w/keys" "$n" ;; esac; done
 # The threads of `jobs` are real here too: nothing else in that command asks Apple anything.

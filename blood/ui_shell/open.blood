@@ -1,7 +1,7 @@
 /// Other programs: a site in the browser, System Settings, a browser's extensions page, Finder, and Vulti's extension in
 /// Safari (apple/Shared/UI/BrowserExtensionViews.swift, VaultViews.swift:1068 and 1820, apple/Mac/QRScanner.swift:142,
-/// apple/Mac/ExtensionInstall.swift:113). On the main thread, where a click is; only `safari_on` and `autofill_settings`
-/// wait, and are asked by `jobs`.
+/// apple/Mac/ExtensionInstall.swift:113). On the main thread, where a click is; only `safari_on`, `safari_settings` and
+/// `autofill_settings` wait, and are asked by `jobs`.
 namespace ui_shell.open
 
 /// A browser that takes Vulti's extension from a folder. Safari has a row of its own.
@@ -19,13 +19,20 @@ pub const BROWSERS: [Browser; 7] = [
 ]
 
 const CAMERA_SETTINGS: str = "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera"
+const NETWORK_SETTINGS: str = "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork"
+/// AutoFill & Passwords. System Settings opens on another page if a macOS has no page of that name.
+const PASSWORDS: str = "x-apple.systempreferences:com.apple.Passwords-Settings.extension"
+const SAFARI: str = "com.apple.Safari"
 
 pub service Elsewhere {
     fn has(app: str) -> bool
     /// With the program `app`, or the one that macOS has for it.
     fn open(url: str, app: Option<str>) -> bool
+    /// The program alone.
+    fn launch(app: str) -> bool
     fn reveal(path: str) -> bool
-    fn safari_settings(extension: str)
+    /// Whether Safari showed the extension's settings: it has none of an extension that it does not know. Waits.
+    fn safari_settings(extension: str) -> bool
     /// Whether the extension is on in Safari; none if macOS does not say. Waits.
     fn safari_on(extension: str) -> Option<bool>
     /// System Settings, AutoFill & Passwords. Waits.
@@ -55,6 +62,15 @@ fn starts(b: [u8], with_: str) -> bool {
 }
 
 pub fn camera_settings() -> bool needs { Elsewhere } { Elsewhere.open(CAMERA_SETTINGS, .None) }
+pub fn network_settings() -> bool needs { Elsewhere } { Elsewhere.open(NETWORK_SETTINGS, .None) }
+/// Safari's settings at the extension; else Safari itself, and false: the person is told where to look.
+pub fn safari_settings(extension: str) -> bool needs { Elsewhere } {
+    if Elsewhere.safari_settings(extension) { return true }
+    let _ = Elsewhere.launch(SAFARI)
+    false
+}
+/// macOS opens the page itself for an app whose AutoFill extension it knows; else by the page's address.
+pub fn autofill_settings() -> bool needs { Elsewhere } { Elsewhere.autofill_settings() || Elsewhere.open(PASSWORDS, .None) }
 
 /// Those on this Mac, in the order of `BROWSERS`.
 pub fn browsers() -> Vec<Browser> needs { Elsewhere } {
@@ -82,8 +98,9 @@ extern service Kit {
     @objc("openURL:") priv fn go(w: ui_shell.cf.Ref, u: ui_shell.cf.Ref) -> bool
     @objc("configuration") priv fn how(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
     @objc("openURLs:withApplicationAtURL:configuration:completionHandler:") priv fn go_with(w: ui_shell.cf.Ref, all: ui_shell.cf.Ref, app: ui_shell.cf.Ref, how: ui_shell.cf.Ref, done: Option<ui_shell.cf.Ref>)
+    @objc("openApplicationAtURL:configuration:completionHandler:") priv fn start(w: ui_shell.cf.Ref, app: ui_shell.cf.Ref, how: ui_shell.cf.Ref, done: Option<ui_shell.cf.Ref>)
     @objc("activateFileViewerSelectingURLs:") priv fn show(w: ui_shell.cf.Ref, all: ui_shell.cf.Ref)
-    @objc("showPreferencesForExtensionWithIdentifier:completionHandler:") priv fn safari(c: objc.ObjcClass, id: ui_shell.cf.Ref, done: Option<ui_shell.cf.Ref>)
+    @objc("showPreferencesForExtensionWithIdentifier:completionHandler:") priv fn safari(c: objc.ObjcClass, id: ui_shell.cf.Ref, done: objc.OnceBlock<fn(u64) -> ()>)
     @objc("getStateOfSafariExtensionWithIdentifier:completionHandler:") priv fn state(c: objc.ObjcClass, id: ui_shell.cf.Ref, done: objc.OnceBlock<fn(Option<ui_shell.cf.Ref>, u64) -> ()>)
     @objc_block("once") priv fn stated(f: (Option<ui_shell.cf.Ref>, u64) -> ()) -> objc.OnceBlock<fn(Option<ui_shell.cf.Ref>, u64) -> ()>
     @objc("isEnabled") priv fn is_on(s: ui_shell.cf.Ref) -> bool
@@ -93,6 +110,8 @@ extern service Kit {
 
 /// A program that never answers must not hold a worker for ever.
 const PATIENCE: u64 = 20_000
+/// For a page that a person waits for: then the other way is tried.
+const SOON: u64 = 4_000
 
 pub layer Elsewhere.Live: Elsewhere needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime, objc.AutoreleasePool } {
     fn has(app: str) -> bool {
@@ -105,30 +124,45 @@ pub layer Elsewhere.Live: Elsewhere needs { Kit, ui_shell.cf.Sys, ui_shell.wait.
         objc.with_autorelease_pool() { ok = opened(url, app) ?? false }
         ok
     }
+    fn launch(app: str) -> bool {
+        let ok = false
+        objc.with_autorelease_pool() { ok = started(app) ?? false }
+        ok
+    }
     fn reveal(path: str) -> bool {
         let ok = false
         objc.with_autorelease_pool() { ok = shown(path) ?? false }
         ok
     }
-    fn safari_settings(extension: str) {
-        if (try ui_shell.cf.text(extension)) is .Ok(id) {
-            Kit.safari(Kit.safari_class(), id.lend(), .None)
-            id.drop()
-        }
+    fn safari_settings(extension: str) -> bool {
+        let .Ok(id) = (try ui_shell.cf.text(extension)) else { return false }
+        defer id.drop()
+        came_open(|b| Kit.safari(Kit.safari_class(), id.lend(), b))
     }
     fn safari_on(extension: str) -> Option<bool> { asked(extension) ?? .None }
-    fn autofill_settings() -> bool {
-        let .Some(done) = ui_shell.wait.Semaphore.new() else { return false }
-        let .Some(fine) = ui_shell.wait.Semaphore.new() else { return false }
-        let b = Kit.opened() { error =>
-            if error == 0 { fine.signal() }
-            done.signal()
-        }
-        Kit.autofill(Kit.settings_class(), b)
-        let _ = done.wait(PATIENCE)
-        objc.once_block_release(move b)
-        fine.came()
+    fn autofill_settings() -> bool { came_open(|b| Kit.autofill(Kit.settings_class(), b)) }
+}
+
+/// Whether what `ask` starts answers in time and without an error.
+fn came_open(ask: objc.OnceBlock<fn(u64) -> ()> -> ()) -> bool needs { Kit, ui_shell.wait.Dispatch, objc.BlockRuntime } {
+    let .Some(done) = ui_shell.wait.Semaphore.new() else { return false }
+    let .Some(fine) = ui_shell.wait.Semaphore.new() else { return false }
+    let b = Kit.opened() { error =>
+        if error == 0 { fine.signal() }
+        done.signal()
     }
+    ask(b)
+    let _ = done.wait(SOON)
+    objc.once_block_release(move b)
+    fine.came()
+}
+
+fn started(app: str) -> bool needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let .Some(w) = Kit.space(Kit.space_class()) else { return false }
+    let .Some(p) = program(app)? else { return false }
+    let .Some(how) = Kit.how(Kit.how_class()) else { return false }
+    Kit.start(w, p, how, .None)
+    true
 }
 
 fn program(id: str) -> Option<ui_shell.cf.Ref> needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {

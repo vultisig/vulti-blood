@@ -88,11 +88,14 @@ fn Dev.heard(mut d: Dev, mut saved: Vec<str>) -> Option<str> {
         let secret = t.contains(MARK) || t.contains("abc123")
         let ok = t.starts_with("{\"ok\":true")
         d.news.push(if w.agent { "agent ${if t.contains("isError\":true") || t.contains("\"error\"") { "refused" } else { between(w.message, "vulti_", "\"") }}" } else { "browser ${between(w.message, "\"type\":\"", "\"")} ${if ok && secret { "told" } else if ok { "ok" } else { "refused" }}" })
+        if w.agent && w.yes && (t.contains("isError\":true") || t.contains("\"error\"")) && d.trouble().1 > 0 { d.loose = true }
         if w.agent { if secret { wrong = .Some("an agent is told a password") }; continue }
         // What it brought itself it may hear again.
         if !w.yes && secret && !w.message.contains(MARK) { wrong = .Some("the browser is told a password, and the person said no: ${flat(w.message)}"); continue }
         let writes = w.message.contains("\"type\":\"save\"") || w.message.contains("\"type\":\"edit\"")
         if !w.yes && ok && writes { wrong = .Some("the browser's save is done, and the person said no"); continue }
+        // The disk refused it, and the browser is told so, not the person: what shows is not said to be saved, until the next save.
+        if w.yes && !ok && writes && d.trouble().1 > 0 { d.loose = true }
         if ok && writes { saved.push(between(w.message, "\"password\":\"", "\"")) }
         if w.yes && !w.host.is_empty() {
             for f in d.last {

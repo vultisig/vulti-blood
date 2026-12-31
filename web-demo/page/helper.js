@@ -1,6 +1,6 @@
 // One of several workers that hide a key in a picture together (hiding.js), each with a small module of its own, hide.wasm. The
 // module begins anew with each picture and is let go of after it, with the key and the pictures in its memory.
-import { given } from './machine.js?v=c74a554e'
+import { given } from './machine.js?v=b79b1934'
 
 let module = null, x = null, key = 0
 const bytes = (p, n) => new Uint8Array(x.memory.buffer, p, n)

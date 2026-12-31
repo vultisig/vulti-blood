@@ -387,3 +387,29 @@ test "what the account saves goes to the vault's inbox, and into the vault, shar
         t.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
+
+test "a save that this disk does not let go is taken to the owner's inbox once, and not over and over" {
+    provide { std.sys.Host, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = taken()?
+        let inbox = "inbox/${t.mark()}"
+        let kept: Vec<str> = []
+        for host in ["oak.example", "fir.example"] { kept.push(kept_for(t, host)) }
+        assert !kept.contains("") && copies(t, inbox) == 0
+        // Whether the first is to stay cannot be told: it does not go, and the other does.
+        provide { app.decoy_slot_tests.Mute(t.b.f, "${kept[0]}.mine"), ui_shell.shared.Folder.As(t.root.clone(), BOB, t.mac) } { provide { app.accounts.Beside } { assert app.accounts.deliver(T0 + 9) == 1 } }
+        assert copies(t, inbox) == 1
+        // That it went cannot be written down: one copy, and this ends.
+        provide { app.unread_tests.Refuses(t.b.f, ".sent", false, false), ui_shell.shared.Folder.As(t.root.clone(), BOB, t.mac) } { provide { app.accounts.Beside } { assert app.accounts.deliver(T0 + 9) == 1 } }
+        assert copies(t, inbox) == 2
+        provide { app.device.Memory(t.b.f) } { assert app.member.queued().len() == 1 && app.device.Disk.read("${kept[0]}.mine").is_some() && app.member.sent().len() == 1 }
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+fn copies(t: Two, inbox: str) -> u64 needs { std.sys.Fs, std.sys.FsSys, std.os.Libc, std.sys.Random } { let n: u64 = 0; for f in t.list(inbox) { if f.ends_with(".bin") { n += 1 } }; n }
+/// Saved by Bob for the owner, and his to keep: its files without their endings; "" if it was refused.
+fn kept_for(t: Two, host: str) -> str needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random } {
+    provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k) } { try {
+        let at = app.inbox.add_at(app.inbox.MEMBER, login(host, "bob"), app.device.Keys.public(), T0 + 8)?.1
+        if app.device.Disk.write("$at.mine", [1]) { at } else { "" }
+    } catch { app.call.Fault { .. } => "" } }
+}

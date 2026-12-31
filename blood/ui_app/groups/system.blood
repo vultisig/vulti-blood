@@ -56,6 +56,10 @@ pub struct State {
     /// Docs, Privacy, Terms and the version (screens/d_docs.blood); the browsers here (screens/d_browsers.blood).
     about: About = About {}
     browsers: Browsers = Browsers {}
+    /// What the system allows, as the first run asks for it (screens/d_first.blood).
+    allowed: Permits = Permits {}
+    /// The app has just started: its first turn looks whether this is a first run.
+    starts: bool = false
     settings_text: SettingsText = SettingsText {}
     /// Changes that helpers asked for, while they are saved (screens/d_work.blood).
     telling: Vec<Telling> = []
@@ -73,6 +77,9 @@ pub struct State {
     bots: Bots = Bots {}
     /// The vault's co-signers (screens/d_cosign.blood).
     cosign: Cosign = Cosign {}
+    /// A phone's watch: the host of its engine (core/watch_host.blood), and what this device asks of it (screens/d_watch.blood).
+    watch: app.Watch = app.Watch {}
+    wrist: Wrist = Wrist {}
     /// New emergency keys (screens/d_export.blood): the run with the vault's other devices, those that were left, and the key just made.
     export: app.export.Exporting = app.export.none()
     exports_left: Vec<app.export.Exporting> = []
@@ -84,7 +91,17 @@ pub struct State {
 @derive(Eq) pub enum Page { Preferences { section: app.Preference }, Help { paper: Paper }, BotAlways { member: str }, BotGrant { id: str }, KeyForm { removing: u8 } }
 @derive(Eq) pub enum Sheet { AgentAccess, AgentSite, BotAsk, Steps { browser: u64 }, AskCosigner { id: u8 } }
 /// A screen in place of the home or the list. `kind` is the name the Swift app gives it.
-@derive(Eq) pub enum Screen { KeyCode, KeyMaking }
+@derive(Eq) pub enum Screen {
+    KeyCode, KeyMaking
+    /// A phone's first run (screens/d_first.blood).
+    Welcome, Permissions, FillSteps
+    /// Add device: a watch, or a phone or computer; the watch's steps; the code for the vault's other device; and that device's side.
+    WatchChoice, WatchAdd, WatchScan, WatchHelp
+    /// Who opened it, for a moment.
+    WatchOpened { title: str }
+    /// A one-device vault's code: its watch did not answer, or `hint` says what wants it.
+    CodeOpen { hint: str, code: bool }
+}
 /// The access sheet's ticks.
 pub enum Tick { One { id: str }, AtRisk, All, None }
 /// A bot's ask for logins (its sheet: a tick, for how long, Allow, Decline), and its Logins on its page.
@@ -102,6 +119,8 @@ pub enum Msg {
     Preferences { section: app.Preference }
     /// Settings, "Check for breached passwords".
     Breach { on: bool }
+    /// Password health, "Try again": what never came is asked for once more.
+    BreachAgain
     /// Settings, "Use iroh as well as tailcat".
     Iroh { on: bool }
     Bot { msg: BotMsg }
@@ -139,12 +158,17 @@ pub enum Msg {
     /// The alert's OK.
     ErrorSeen
     AutofillSettings
+    /// The first run: Continue, and a row of what the system is to allow.
+    FirstRunNext
+    Permit { what: ui_shell.jobs.Permission }
     /// How to add the extension to a browser, and what its steps do.
     Steps { browser: u64 }
     StepDo { browser: u64, folder: bool }
+    StepShow { index: u64 }
     /// Remove, on a co-signer's row, and on its question.
     AskCosigner { id: u8 }
     RemoveCosigner { id: u8 }
+    Watch { msg: WatchMsg }
     /// Export emergency key: its form, what the key goes into, and Export; and new keys for a vault on one device.
     KeyForm
     KeyKind { picture: bool }
@@ -158,7 +182,7 @@ pub enum Msg {
     CopyPrompt
 }
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { ShareAccount { id: u32 }, Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str, window: bool, source: Option<HelpSource> = .None }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, Iroh { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str }, RemoveCosigner { id: u8 }, ExportKey, NewKeys { removing: u8 } }
+pub enum Do { FirstRunDone, AppSettings, ShareAccount { id: u32 }, Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str, window: bool, source: Option<HelpSource> = .None }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, Iroh { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str }, RemoveCosigner { id: u8 }, ExportKey, NewKeys { removing: u8 }, AddWatch, AskWatchAgain }
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
     /// The person's yes to a helper's ask, and what the locked store has for it.
@@ -175,7 +199,7 @@ pub enum Job {
 }
 pub enum Answer { Accounts { came: AccountAnswer }, Looked { n: u64, seen: app.browse.Seen, why: str }, Ssh { answer: SshAnswer }, Bot { n: u64, yes: bool }, Box { events: std.bytes.Bytes }, KeySealed { sealed: app.export.Sealed, why: str }, NewKeys { made: app.renew.Made } }
 
-pub fn Screen.kind(s: Screen) -> str { match s { .KeyCode => "showqr", .KeyMaking => "working" } }
+pub fn Screen.kind(s: Screen) -> str { match s { .KeyCode | .WatchScan => "showqr", .KeyMaking | .WatchAdd | .WatchHelp | .WatchOpened { .. } => "working", .WatchChoice => "adddevicechoice", .Welcome | .Permissions => "firstrun", .FillSteps => "firstfill", .CodeOpen { .. } => "codeopen" } }
 
 fn help_window_on(mut s: app.App, on: bool) {
     s.system.about.browser_failed = false
@@ -234,12 +258,20 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .ErrorSeen => s.error = ""
         .Preferences { section } => s.path.push(.System { page: .Preferences { section } })
         .AutofillSettings => ask_autofill_settings(mut s)
+        .FirstRunNext => first_run_next(mut s)
+        .Permit { what } => permit(mut s, what)
         .Steps { browser } => s.todo.push(.System { work: .Steps { browser } })
-        .StepDo { browser, folder } => if step_live(s, browser) { s.todo.push(.System { work: .StepDo { browser, folder } }) }
+        .StepDo { browser, folder } => if step_live(s, browser) {
+            if !folder { copy_address(mut s, browser) }
+            s.todo.push(.System { work: .StepDo { browser, folder } })
+        }
+        .StepShow { index } => { let count = s.system.browsers.play.count; if steps_open(s) && index < count && !s.still { s.system.browsers.play = Playback { panel: index, count, single: true } } }
         .Bot { msg } => on_bot(mut s, move msg)
         .AskCosigner { id } => ask_cosigner(mut s, id)
         .RemoveCosigner { id } => if s.sheet == (app.Sheet.System { sheet: .AskCosigner { id } }) { s.sheet = .None; remove_cosigner(mut s, id, mut c) }
+        .Watch { msg } => on_watch(mut s, msg)
         .Breach { on } => s.todo.push(.System { work: .Breach { on } })
+        .BreachAgain => look_anew(mut s)
         .Iroh { on } => s.todo.push(.System { work: .Iroh { on } })
         .KeyForm => key_form(mut s, 0, mut c)
         .ShowCopy { picture } => if s.step == .Made && s.sharing.pics.live.on && !s.code.is_empty() && !s.hiding && !s.big && (s.screen == .EmergencyKey || s.screen == .EmergencyPicture) {
@@ -280,13 +312,17 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .BotDecline => decline_bot(mut s)
         .Breach { on } => switch_breach(mut s, on)
         .Iroh { on } => switch_iroh(mut s, on)
+        .FirstRunDone => { let _ = app.host.Host.now(.SetFlag { key: FIRST_RUN, on: true }) }
+        .AppSettings => { let _ = app.host.Host.now(.AppSettings) }
         .BotAsk { member, first } => set_ask(mut s, member, first)?
         .BotAlways { member, id, on } => set_always(mut s, member, id, on)?
         .BotEnd { id } => end_bot(mut s, id)?
         .RemoveCosigner { id } => cosigner_removed(mut s, id, s.open.stored.decoy)?
         .ExportKey => export_key(mut s)?
         .ShareAccount { id } => share_account(mut s, id)?
-        .NewKeys { removing } => new_keys(mut s, removing)?
+        .NewKeys { removing } => if !code_first(mut s, .Keys { removing }) { new_keys(mut s, removing)? }
+        .AddWatch => add_watch(mut s)
+        .AskWatchAgain => ask_again(mut s)
         .LoadHelp => load_help(mut s)
         // `Host` opens http and https alone.
         .Site { url, window, source } => open_help_site(mut s, move url, window, source),
@@ -304,7 +340,7 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
     match move j {
         // A refusal is an answer: the helper waits for one.
         .Ssh { job } => .Ssh { answer: run_ssh(move job) }
-        .Box { unlocked, device } => { app.lockbox.ensure(); .Box { events: app.lockbox.read(unlocked, device) ?? std.bytes.Bytes.new() } }
+        .Box { unlocked, device } => .Box { events: app.lockbox.left(unlocked, device) }
         .SealKey { seal } => match move try app.export.seal(move seal) { .Ok(sealed) => .KeySealed { sealed, why: "" }, .Err(e) => .KeySealed { sealed: app.export.Sealed {}, why: if e.why.is_empty() { "Failed" } else { e.why } } }
         .NewKeys { a, b } => { defer app.call.end(a); defer app.call.end(b); .NewKeys { made: app.renew.reshare(a, b)? } }
         .Accounts { work } => .Accounts { came: run_accounts(move work) }
@@ -325,21 +361,34 @@ pub fn drop_answer(move a: Answer) { match move a { .Accounts { .. } => (), .Loo
 pub fn filled(mut _s: app.App) { }
 /// Lock, Delete vault, the end of the app.
 /// The doors stay open, and so do the asks that wait at them.
-pub fn close(mut s: app.App) { s.system.homes = []; s.system.lapsed = true; s.system.filter = ui.TextField {}; end_all_allowed(mut s); close_bots(mut s); forget_ranges(mut s) }
+pub fn close(mut s: app.App) { wrist_done(mut s); s.system.homes = []; s.system.lapsed = true; s.system.filter = ui.TextField {}; end_all_allowed(mut s); close_bots(mut s); forget_ranges(mut s) }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Preferences { section } => app.draw_preference(s, mut v, section, c), .Help { paper } => draw_help_page(s, mut v, paper, c), .BotAlways { member } => draw_bot_always(s, mut v, member, c), .KeyForm { removing } => draw_key_form(s, mut v, removing, c), .BotGrant { id } => draw_bot_grant(s, mut v, id, c) } }
 pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) { match t { .AgentAccess => { draw_access(s, mut v, c); if s.system.picking { draw_minutes(s, mut v, c) } }, .AgentSite => draw_site(s, mut v, c), .Steps { browser } => draw_steps(s, mut v, browser, c), .BotAsk => draw_bot_ask(s, mut v, c), .AskCosigner { id } => app.draw_asked_now(s, mut v, c) } }
 pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.Ink) {
-    v.key(.Escape, ui.Mods {}, .Done)
-    match t { .KeyCode => draw_key_code(s, mut v, c), .KeyMaking => draw_key_making(s, mut v, c) }
+    if t != .Welcome && t != .Permissions && t != .FillSteps { v.key(.Escape, ui.Mods {}, .Done) }
+    match t {
+        .KeyCode => draw_key_code(s, mut v, c), .KeyMaking => draw_key_making(s, mut v, c)
+        .Welcome => draw_welcome(s, mut v, c), .Permissions => {
+            draw_permissions(s, mut v, c)
+            // The browsers' steps, over the page as over Settings.
+            if s.sheet is .System { sheet: .Steps { browser } } { draw_steps(s, mut v, browser, c) }
+        }
+        .FillSteps => draw_fill_steps(s, mut v, c)
+        .WatchChoice => draw_watch_choice(s, mut v, c), .WatchAdd => draw_watch_add(s, mut v, c), .WatchScan => draw_watch_scan(s, mut v, c)
+        .WatchHelp => draw_waiting(s, mut v, "Adding a co-signer", "Now answer on the co-signer", c)
+        .WatchOpened { title } => draw_watch_opened(s, mut v, title, c), .CodeOpen { hint, code } => draw_code_open(s, mut v, hint, code, c)
+    }
 }
 
 /// What the group asked the system for (`App.ask`), so that the answer finds its way.
-pub enum Wanted { Nothing, SafariOn, AutofillSettings { n: u64, page: u64 }, Help, Range { prefix: str, turn: u64 }, Shot { url: str, window: bool, n: u64 } }
+pub enum Wanted { Nothing, Allow { what: ui_shell.jobs.Permission, asked: bool }, SafariOn, SafariSettings, AutofillSettings { n: u64, page: u64 }, Help, Range { prefix: str, turn: u64 }, Shot { url: str, window: bool, n: u64 } }
 
 /// The answer to it. Its bytes are this function's to wipe.
 pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    if w is .Allow { what, asked } { allow_reply(mut s, what, asked, a) }
     if w is .AutofillSettings { n, page } { autofill_reply(mut s, n, page, a) }
+    if w is .SafariSettings { safari_reply(mut s, a) }
     if w is .SafariOn { s.system.browsers.safari = if a is .Yes { .Some(true) } else if a is .No { .Some(false) } else { .None } }
     if w is .Help { if a is .Bytes { bytes } { help_came(mut s, bytes) } else { help_came(mut s, []) } }
     if w is .Shot { url, window, n } { shot_came(mut s, url, window, n, move a); return }

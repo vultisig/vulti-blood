@@ -30,7 +30,12 @@ int to_blood(Buf *b, uint16_t type, Slice *s);               /* in place, as not
 int to_uniffi(const uint8_t *p, size_t n, uint16_t type, Buf *out);
 
 /* ---- objects: a handle is the address of one of these */
-typedef struct Obj { atomic_long refs; pthread_mutex_t lock; uint64_t number; uint16_t kind; uint64_t identity; atomic_uint coming; } Obj;
+typedef struct Obj {
+    atomic_long refs; pthread_mutex_t lock; uint64_t number; uint16_t kind; uint64_t identity; atomic_uint coming;
+    /* An answer of this object that never changes, as UniFFI's bytes. PUBLIC values alone, never a secret: it is freed and not wiped. From malloc, set before
+     * the first handle is given out and never after, as `number` is, so it is read without the lock. NULL: ask the core. Nobody sets it here; the watch does. */
+    uint8_t *kept; size_t kept_n;
+} Obj;
 uint64_t obj_new(uint64_t number, uint16_t kind);
 uint64_t obj_clone(uint64_t handle);
 void obj_drop(uint64_t handle);

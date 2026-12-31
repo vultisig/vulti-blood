@@ -1,0 +1,62 @@
+harness-ct/tools/static_arm64.py mldsa <0.0.22 lib> <0.0.27 lib>: aarch64-unknown-linux-gnu, own back end; left column blood 0.0.22 (#22a8a91f), right column 0.0.27 fork 907a23072 (#df019716); 2026-12-30
+function | lib.a: instructions, branches / divisions / indexed / selects | lib.a: instructions, branches / divisions / indexed / selects
+Entries.zero | inlined | 4, 0 / 0 / 0 / 0
+Matrix.zero | inlined | 4, 0 / 0 / 0 / 0
+Poly.copy_from | inlined | 7, 0 / 0 / 0 / 0
+Poly.wipe | inlined | 11, 0 / 0 / 0 / 0
+Poly.zero | inlined | 4, 0 / 0 / 0 / 0
+PolyVec.wipe | inlined | 49, 0 / 0 / 0 / 0
+PolyVec.zero | inlined | 4, 0 / 0 / 0 / 0
+absorb4 | 70, 7 / 0 / 0 / 0 | 122, 10 / 0 / 9 / 3
+add_to | 161, 0 / 0 / 0 / 0 | 163, 0 / 0 / 0 / 0
+caddq | inlined | 5, 0 / 0 / 0 / 0
+caddq_all | 17, 1 / 0 / 0 / 0 | 18, 1 / 0 / 0 / 0
+clear4 | inlined | 21, 0 / 0 / 0 / 0
+decompose | inlined | 16, 0 / 0 / 0 / 1
+eta_block | 248, 7 / 0 / 18 / 1 | 249, 7 / 0 / 18 / 1
+expand_a | inlined | 44, 2 / 0 / 0 / 0
+expand_mask | inlined | 26, 0 / 0 / 0 / 0
+expand_s | 256, 38 / 0 / 0 / 1 | 275, 36 / 0 / 0 / 1
+fqmul | inlined | 10, 0 / 0 / 0 / 0
+freeze | inlined | 9, 0 / 0 / 0 / 0
+hint_poly | 45, 1 / 0 / 0 / 0 | 45, 1 / 0 / 0 / 0
+inv_ntt | 576, 12 / 0 / 5 / 0 | 577, 12 / 0 / 5 / 0
+keccak4 | 490, 3 / 0 / 0 / 0 | 510, 5 / 0 / 0 / 0
+message_rep | 134, 7 / 0 / 10 / 4 | 100, 7 / 0 / 0 / 0
+mont_reduce | inlined | 8, 0 / 0 / 0 / 0
+mul_acc | 29, 1 / 0 / 0 / 0 | 30, 1 / 0 / 0 / 0
+mul_by | 24, 1 / 0 / 0 / 0 | 24, 1 / 0 / 0 / 0
+mul_to | 26, 1 / 0 / 0 / 0 | 27, 1 / 0 / 0 / 0
+next_entries | 175, 6 / 0 / 10 / 0 | 10, 1 / 0 / 0 / 0
+norm_exceeds | 31, 1 / 0 / 0 / 0 | 31, 1 / 0 / 0 / 0
+ntt | 488, 12 / 0 / 0 / 0 | 489, 12 / 0 / 0 / 0
+pack | 1587, 12 / 0 / 0 / 0 | 626, 59 / 0 / 7 / 2
+pack_bits | 47, 4 / 0 / 1 / 1 | 48, 4 / 0 / 1 / 1
+pack_hint | inlined | 427, 85 / 0 / 12 / 0
+power2round | inlined | 6, 0 / 0 / 0 / 0
+reduce | 17, 1 / 0 / 0 / 0 | 18, 1 / 0 / 0 / 0
+reduce32 | inlined | 5, 0 / 0 / 0 / 0
+row_times | 51, 1 / 0 / 0 / 0 | 51, 1 / 0 / 0 / 0
+sample_in_ball | 150, 5 / 0 / 13 / 3 | 121, 5 / 0 / 4 / 0
+sample_mask | inlined | 114, 5 / 0 / 0 / 0
+sample_mask4 | inlined | 290, 2 / 0 / 0 / 1
+sample_uniform4 | inlined | 186, 5 / 0 / 10 / 0
+seam.status | 9, 1 / 0 / 1 / 0 | 10, 1 / 0 / 1 / 0
+seam.vd_field | 148, 14 / 0 / 1 / 4 | 148, 14 / 0 / 1 / 4
+seam.vd_keygen | 542, 10 / 0 / 6 / 5 | 614, 15 / 0 / 0 / 1
+seam.vd_ntt | 157, 3 / 0 / 0 / 0 | 168, 5 / 0 / 2 / 0
+seam.vd_sign | 58, 5 / 0 / 1 / 0 | 55, 5 / 0 / 1 / 0
+seam.vd_sign_internal | 116, 6 / 0 / 7 / 2 | 14, 1 / 0 / 1 / 0
+seam.vd_sizes | 13, 1 / 0 / 0 / 0 | 13, 1 / 0 / 0 / 0
+seam.vd_verify | 31, 2 / 0 / 1 / 0 | 31, 2 / 0 / 1 / 0
+seam.vd_verify_internal | 24, 1 / 0 / 1 / 0 | 24, 1 / 0 / 1 / 0
+sign_internal | inlined | 49, 3 / 0 / 0 / 0
+sign_mu | 2391, 70 / 0 / 8 / 23 | 1924, 31 / 0 / 0 / 2
+split_t | 39, 1 / 0 / 0 / 0 | 40, 1 / 0 / 0 / 0
+split_w | 44, 1 / 0 / 0 / 0 | 45, 1 / 0 / 0 / 0
+sub_from | 161, 0 / 0 / 0 / 0 | 163, 0 / 0 / 0 / 0
+unpack | 1564, 12 / 0 / 0 / 0 | 1718, 16 / 0 / 0 / 0
+unpack_bits | 66, 9 / 0 / 5 / 1 | 40, 4 / 0 / 2 / 1
+use_hint | inlined | 22, 1 / 0 / 0 / 2
+vec_exceeds | 42, 1 / 0 / 0 / 0 | 70, 9 / 0 / 0 / 0
+verify_any | 789, 45 / 0 / 17 / 4 | 763, 50 / 0 / 11 / 2

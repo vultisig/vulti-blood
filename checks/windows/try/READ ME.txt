@@ -1,0 +1,27 @@
+VULTI BLOOD, TEST BUILD FOR WINDOWS. Made-up vaults only: nobody outside has reviewed it, and it is not signed.
+
+INSTALL
+1. Run the setup .exe (or the .msi; one of the two, not both). No administrator is needed.
+2. "Windows protected your PC" may come, for the file is not signed: "More info", then "Run anyway".
+3. PC with Windows Hello: start "Vulti Blood Screens" from the Start menu.
+   PC without: double-click "Start without Windows Hello.cmd", EVERY time.
+   Stay with one way: a vault made one way does not open the other way.
+
+It installs for your account alone, as "Vulti Blood Screens", beside the released Vulti and touches nothing of it.
+Its files: %LOCALAPPDATA%\Vulti Blood Screens. To begin anew: uninstall it in Windows' Settings, then delete that folder.
+
+TRY FIRST
+1. Continue; Add vault, "This computer and a picture key", Continue; a made-up name; Create vault.
+2. Choose a picture. Save it twice, in two places, then Next, and choose one of the two again.
+3. Save a backup, then Not now.
+4. Add, Login: a site, a name, a password. Save.
+5. Lock. Unlock: the picture, the vault's name, Open. The login is there.
+6. Settings: "On trial" is iroh, on at first.
+7. Close it, start it again, unlock once more.
+8. A file, a PDF, a note, a photo; copy a password and look at what Win+V shows.
+
+KNOWN
+- Screenshots and screen sharing show the window. Take pictures of what is wrong.
+- Windows Hello, camera, Wi-Fi, a graphics card and two real devices have never been tried by a person on Windows.
+- It reaches other devices by public relays, as the released app does.
+- SHA256SUMS has the sums of the two installers.

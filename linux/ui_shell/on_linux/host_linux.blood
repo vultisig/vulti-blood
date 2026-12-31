@@ -4,6 +4,9 @@ namespace app.host_linux
 
 /// This app's own names on Linux, apart from the released app's (vulti, /opt/vulti, org.vulti.desktop.verify) as on the Mac (app.own_name).
 pub const ENTRY: str = "vulti-blood"
+/// The desktop's name for it: its .desktop file, icon and windows. It sorts after `vulti.desktop`: where the person never chose, a desktop opens an `otpauth:`
+/// link with the first of the two, which is to stay the released app (checks/linux/side.py).
+pub const DESKTOP: str = "vultiblood"
 pub const ACTION: str = "org.vulti.blood.desktop.verify"
 pub const RING: str = "vulti-blood"
 
@@ -16,6 +19,8 @@ pub struct Asked { n: u64, job: ui_shell.jobs.Job }
 /// What a thread for them is given. There are a few: a dialog may keep one for as long as it stands open.
 pub struct Hand { live_web: bool, line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, bell: Option<ui_shell.bell.Bell>, root: str, data: str, buses: linux_shell.ask.Buses }
 pub const HANDS: u64 = 3
+/// And as many again for what the web is asked, which may keep them a minute each: a dialog never waits for a page. As many as the breach check asks at once.
+pub const WEB_HANDS: u64 = 4
 
 /// Where things lie. `own`: the app's folder. `res`: the program's resources (words, symbols, the extension); "" outside an installation.
 pub struct Places { english: bool, own: str, res: str, home: str, data: str, buses: linux_shell.ask.Buses }
@@ -41,13 +46,15 @@ pub fn on_its_own(move t: std.sys.Thread<()>) { match move std.hot.try_box_new_s
 /// The toolkit's Linux host starts the desktop's opener (system_linux.inc): links of three kinds and whole paths, nothing else.
 pub shareable extern service Opener {
     priv fn open_with(what: [u8]) -> u64 = "blood_linux_open_with_desktop"
+    priv fn firefox(page: [u8]) -> u64 = "blood_linux_open_in_firefox"
     priv fn pasted_image(window: u64, mut out: [u8]) -> u64 = "blood_linux_clipboard_image"
 }
+fn has_extension(res: str) -> bool needs { std.sys.Fs } { !res.is_empty() && (try { std.sys.Fs.exists("$res/extension/manifest.json")? } catch { _ => false }) }
 fn opened(what: str) -> bool needs { Opener } { Opener.open_with(std.bytes.of_str(what)) == 1 }
 
-pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move at: Places, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, shown: std.sync.Shared<std.sync.Mutex<app.remind_linux.Notices>>): app.host.Host needs { std.sys.Fs, std.os.Libc, std.sys.Env, std.sys.Clock, std.sys.Net, Opener, ui.WindowHost } {
+pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, web: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move at: Places, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, shown: std.sync.Shared<std.sync.Mutex<app.remind_linux.Notices>>): app.host.Host needs { std.sys.Fs, std.os.Libc, std.sys.Env, std.sys.Clock, std.sys.Net, Opener, ui.WindowHost } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
-        submit(line, desk, move job)
+        if job is .Fetch { .. } | .BreachRange { .. } { submit(web, desk, move job) } else { submit(line, desk, move job) }
     }
     fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { taken(desk, ticket) }
     fn leave(ticket: u64) {
@@ -58,7 +65,7 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.S
         match ask {
             .Site { url } => yes((url.lower().starts_with("https://") || url.lower().starts_with("http://")) && opened(url))
             .Mail { url } => yes(url.lower().starts_with("mailto:") && opened(url))
-            .Finder { path } => yes(path.starts_with("/") && opened(std.path.parent(path) ?? "/"))
+            .Finder { path } => yes(path.starts_with("/") && opened(app.browsers_linux.shown(path, at.own) ?? (std.path.parent(path) ?? "/")))
             .Device => { let n = try { std.sys.Fs.read_text("/proc/sys/kernel/hostname")?.trim().clone() } catch { _ => "" }; let c = n[0..n.find(".") ?? n.len()].clone(); .Text { text: if c.is_empty() { "PC" } else { c } } }
             .Person => .Text { text: std.sys.Env.var("USER") ?? "" }
             .Tongue => .Text { text: "${at.res}\n${tongues()}" }
@@ -78,21 +85,28 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.S
                 .Some(text) => .Text { text: move text }
                 .None => pasted_picture(window)
             }
+            .Permits => .Text { text: "" }
             .Joins => can_join(desk)
             .CameraShot { camera } => shot(desk, camera.number())
             .CameraPreview { camera } => preview(desk, camera.number())
             .CameraSees { camera, on } => sees(desk, camera.number(), on)
             // Without a viewer, never create a decrypted Quick Look copy.
             // Keep LookGone below for cleanup after earlier versions.
-            .LookCopy { .. } | .SiteIn { .. } => .No
-            .Has { app: which } => yes(app.browsers_linux.has(app.browsers_linux.places(at.home), which))
-            // An app that is not installed (no helper beside it) tells no browser of itself.
+            .LookCopy { .. } => .No
+            // Without the extension in the package there is nothing to add to a browser.
+            .Has { app: which } => yes(has_extension(at.res) && app.browsers_linux.has(which, at.home, app.browsers_linux.config_home(at.home)))
+            // At every start: the extension where a browser can load it, and to each browser that is here who may answer it. An app that is not installed (no
+            // helper beside it) tells no browser of itself. Yes: an older copy was replaced.
             .InstallExtension => {
-                let programs = std.path.parent(try { std.os.self_path()? } catch { _ => "" }) ?? ""
-                let helper = "$programs/vulti-native-host"
-                yes(!at.res.is_empty() && (try { std.sys.Fs.exists(helper)? } catch { _ => false }) && app.browsers_linux.install(app.browsers_linux.places(at.home), "${at.res}/extension", at.own, helper))
+                let helper = "${std.path.parent(try { std.os.self_path()? } catch { _ => "" }) ?? ""}/vulti-native-host"
+                if !has_extension(at.res) || !(try { std.sys.Fs.exists(helper)? } catch { _ => false }) { return .No }
+                let _ = app.browsers_linux.register("${at.res}/extension", helper, at.home, app.browsers_linux.config_home(at.home))
+                yes(app.extension.install("${at.res}/extension", at.own) == .Some(true))
             }
-            .Exchange | .CameraSettings | .SafariSettings { .. } | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraView { .. } => .No
+            .ExtensionOut { firefox, put } => app.extension.out(at.own, app.browsers_linux.downloads(at.home, app.browsers_linux.config_home(at.home)), firefox, put)
+            // Firefox opens its page by its address. The others take no such address from outside, and the steps name it (app.system `steps`).
+            .SiteIn { url, app: which } => yes(which == app.browsers_linux.FIREFOX && Opener.firefox(std.bytes.of_str(url)) == 1)
+            .Exchange | .CameraSettings | .AppSettings | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraView { .. } => .No
             .Remind { oldest, now, body } => yes(app.remind_linux.schedule(at.own, at.buses, shown, now, oldest, body)),
             // Files in the app's own folder: nothing secret, and a link in it is not followed out of it.
             .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } | .Boot | .LookGone =>
@@ -209,7 +223,7 @@ fn deliver(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, move a: ui_shell
 }
 
 /// Until there will be no more.
-pub fn work(move h: Hand) needs { app.trash_linux.MoveFile, std.sys.Poll, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, app.camera_linux.V4l2, std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
+pub fn work(move h: Hand) needs { app.trash_linux.MoveFile, app.pdf_linux.Tool, std.sys.Poll, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, app.camera_linux.V4l2, std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
     let Hand { live_web, line, desk, bell, root, data, buses } = move h
     check_join(desk, buses, bell)
     loop {
@@ -243,7 +257,7 @@ fn picked(at: linux_shell.ask.Buses, desk: std.sync.Shared<std.sync.Mutex<Desk>>
 // The portal filters by filename. Validate photos on this worker
 // without decoding pixels twice. Save still converts the original.
 fn picked_file(ask: ui_shell.panel.Ask, move path: str, move bytes: Vec<u8>) -> ui_shell.jobs.Answer {
-    if ask.kind == .Image && ask.check_image && image.probe(bytes, image.Caps.default()).is_none() {
+    if ask.kind == .Image && ask.check_image && image.probe(bytes, image.Caps { max_pixels: image.MAX_REDUCED_PIXELS }).is_none() {
         let bad = move bytes
         bad.zeroize()
         return .Failed
@@ -251,7 +265,9 @@ fn picked_file(ask: ui_shell.panel.Ask, move path: str, move bytes: Vec<u8>) -> 
     .File { path, bytes: move bytes }
 }
 
-fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.Buses, desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, live_web: bool) -> ui_shell.jobs.Answer needs { app.trash_linux.MoveFile, std.sys.Poll, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
+fn bytes_or_failed(move b: Option<Vec<u8>>) -> ui_shell.jobs.Answer { match move b { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed } }
+
+fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.Buses, desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, live_web: bool) -> ui_shell.jobs.Answer needs { app.trash_linux.MoveFile, app.pdf_linux.Tool, std.sys.Poll, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
     match move job {
         .Open { ask, most } => match move picked(at, desk, n, ask) {
             .Err(closed) => if closed { .Cancelled } else { .Failed }
@@ -287,12 +303,13 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
         .Read { image, barcodes } => app.picture_desktop.run(.Read { image: move image, barcodes })
         .Png { pixels } => app.picture_desktop.run(.Png { pixels: move pixels })
         .Jpeg { pixels } => app.picture_desktop.run(.Jpeg { pixels: move pixels })
-        .Page { pdf, side } => app.host.by_itself(root, .Page { pdf: move pdf, side })
+        .Page { pdf, side: _, page } => { let b = move pdf; defer b.zeroize(); match move app.pdf_linux.drawn(b, page) { .Some(pixels) => .Pixels { pixels: move pixels }, .None => .No } }
         .Write { bookmark, name, bytes } => app.folder_desktop.run(.Write { bookmark: move bookmark, name, bytes: move bytes })
         .CameraStop { .. } => .Yes
-        // A window over a synthetic folder never reaches the web, even with the .25 experiment enabled.
-        .Fetch { url, accept, most } => if !live_web { .Failed } else { match move app.web_linux.page(url, accept, most) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed } }
-        .Look { .. } | .Camera | .BreachRange { .. } => .Failed
+        // A window over a synthetic folder never reaches the web.
+        .Fetch { url, accept, most } => if !live_web { .Failed } else { provide { app.web_linux.Reader(desk, n) } { bytes_or_failed(ui_shell.fetch.page(url, accept, most, .None)) } }
+        .BreachRange { prefix } => if !live_web { .Failed } else { provide { app.web_linux.Reader(desk, n) } { bytes_or_failed(ui_shell.fetch.breach_range(prefix, .None)) } }
+        .Look { .. } | .Camera => .Failed
         // Not on Linux: the system's AutoFill and its list, Safari, a photo library, Touch ID (`Keys.person` asks polkit), a share menu.
         .List { passkeys, logins } => { app.host.spent(.List { passkeys: move passkeys, logins: move logins }); .Failed }
         .Join { ssid, password } => {
@@ -305,6 +322,7 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
         // Apple's own way for logins from app to app.
         .Exchange { token } => { let b = move token; b.zeroize(); .Failed }
         .Share { what, at: _ } => { what.wipe(); .Failed }
-        .ListAdd { .. } | .ListPick { .. } | .ListClear | .SafariOn { .. } | .AutofillSettings | .Touch { .. } => .Failed
+        .ToPhotos { name: _, bytes } => { let b = move bytes; b.zeroize(); .Failed }
+        .ListAdd { .. } | .ListPick { .. } | .ListClear | .SafariOn { .. } | .Allow { .. } | .AutofillSettings | .SafariSettings { .. } | .Touch { .. } => .Failed
     }
 }

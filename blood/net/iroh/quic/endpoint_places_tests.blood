@@ -185,3 +185,36 @@ test "parts on several threads never let in one too many, and give every place b
         assert !is_over && is_all_back && entered > 0
     }
 }
+
+/// VULTI: a friend's first packet, as `start`, by `receive_friends`.
+priv fn start_friend(mut n: TestNet, k: u64, from: std.sys.SocketAddr) -> bool {
+    let before = n.server.connection_count()
+    let b = Batch.new()
+    b.push(first_packet(id_of(made_up(k)).view_of(), std.bytes.Bytes.new()), from)
+    n.server.receive_friends(mut b, at_ms(n.ms))
+    n.server.connection_count() > before
+}
+
+test "a friend gets in whatever strangers hold, and has 32 places of its own, which count for nobody else" {
+    // All connections are taken; then all handshakes.
+    for is_full in [true, false] {
+        let nets = part_nets(if is_full { ServerConfig { max_connections: 4, ..limited(.Never, 64)? } } else { ServerConfig { max_handshakes: 4, ..limited(.Never, 64)? } }, 1)?
+        defer wipe_nets(move nets)
+        for k in 0..4u64 { assert start(mut nets[0], k, host(k + 1, 1000), false) is .LetIn }
+        let taken = taken_places(nets[0].server.places)
+        assert !(start(mut nets[0], 5, host(9, 1), false) is .LetIn)
+        // A friend, though all have the same address, as behind a relay; another is not kept out by the first.
+        for k in 0..32u64 { assert start_friend(mut nets[0], 100 + k, host(9, 1)) }
+        assert !start_friend(mut nets[0], 200, host(9, 1)) && start_friend(mut nets[0], 201, host(9, 2))
+        assert taken_places(nets[0].server.places) == taken && nets[0].server.connection_count() == 37
+        // Its handshake is complete, it goes: nothing of the counts moves, and it has a place again.
+        settle_connection(mut nets[0].server, 4)
+        assert !nets[0].server.slots[4].is_new && !nets[0].server.slots[4].is_refused && taken_places(nets[0].server.places) == taken
+        remove_connection(mut nets[0].server, 4)
+        assert taken_places(nets[0].server.places) == taken && start_friend(mut nets[0], 202, host(9, 1))
+        // Strangers are no better off, and the place that a friend had is an ordinary one afterwards.
+        assert !(start(mut nets[0], 6, host(8, 1), false) is .LetIn)
+        remove_connection(mut nets[0].server, 0)
+        assert start(mut nets[0], 7, host(8, 1), false) is .LetIn && taken_places(nets[0].server.places) == taken
+    }
+}

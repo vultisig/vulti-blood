@@ -85,6 +85,7 @@ fn draw_replace_key(s: App, mut v: ui.View<Msg>, name: str, code: bool, c: app.l
 /// and roster from before.
 fn App.add_device(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if !s.can_add_device() { return }
+    s.had_code = !s.open.stored.no_code()
     if s.key_share != 0 { s.add_with_key(app.stored.copy_share(s.key_share)?); return }
     let name = vault.text.own(s.open.stored.name)
     defer std.text.zeroize(mut name)
@@ -249,17 +250,25 @@ fn App.add_failed(mut s: App, e: app.call.Fault) needs { app.link.Link } {
 }
 
 fn App.add_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if s.sharing.adding.step == .NameAsks {
+        s.sharing.adding.step = .NameAsked
+        s.check_person(s.t("Pair this device"), "", .PairName)
+        return true
+    }
     if s.sharing.adding.step == .ThirdReady {
+        // A save that is out has the vault on loan, with the slot that goes over to the run below.
+        if s.saving() { return false }
         // Only continue after the imported records and attachments are durable.
         if !s.open.there() || s.open.stored.roster.len() != 2 { fail app.call.Fault { tag: app.call.OTHER, why: "No vault" } }
         let decoy: Vec<u8> = if s.open.contents.decoy is .Some(d) { d.vault.clone() } else { [] }
-        let v = s.held(s.open.stored.name)?
-        let side = s.sharing.adding.sides.remove(0) ?? { let old = move v; old.end(); fail app.call.Fault { tag: app.call.OTHER, why: "Connection closed" } }
-        let next = app.adding.resume_three(move v, move side, move decoy, app.link.Link.name())?
+        // Asked before the vault closes: a third device that has gone leaves it open.
+        if s.sharing.adding.sides.is_empty() || !s.sharing.adding.sides[0].open() { fail app.call.Fault { tag: app.call.OTHER, why: "Connection closed" } }
+        let v = s.open.stored.reread()?
+        let side = s.sharing.adding.sides.remove(0) ?? app.pair.Side { ch: app.link.Channel {}, pin: [] }
         s.sharing.adding.end()
         s.stop()
         s.close()
-        s.sharing.adding = move next
+        s.sharing.adding = app.adding.resume_three(move v, move side, move decoy, app.link.Link.name())?
         s.add_screen()
         return true
     }
@@ -299,7 +308,7 @@ fn App.add_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, ap
         if s.incoming.same { s.screen = .RestoreOffer; return true }
         s.screen = .Finished { title: s.t("Device added"), hint: s.t(match a.role {
             .Host => if a.stored.roster.len() == 3 && a.third { "The vault has three devices now. Any two open it; an emergency key is optional" } else { "Your lost device can no longer unlock the vault" }
-            .Keyed => if a.one { "Your vault is on two devices now, and your old code and key no longer open it" } else if a.stored.roster.len() == 2 { "Your vault has two devices again. Export a new emergency key with both of them" } else { "Add your third device the same way, then export a new emergency key" }
+            .Keyed => if a.one && !s.had_code { "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups." } else if a.one { "Your vault is on two devices now, and your old code and key no longer open it" } else if a.stored.roster.len() == 2 { "Your vault has two devices again. Export a new emergency key with both of them" } else { "Add your third device the same way, then export a new emergency key" }
             .Other => "Your lost device can no longer unlock the vault"
             .New => "Unlock with one of your devices to bring your passwords over"
         }) }

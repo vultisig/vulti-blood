@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Vulti Blood
+GenericName=Password Manager
+Comment=Passwords and codes, kept across your devices (an experiment, for test vaults)
+# %u: an otpauth:// setup link, as the released app takes them.
+Exec=/opt/vulti-blood/bin/vulti-blood %u
+Icon=vultiblood
+Terminal=false
+Categories=Utility;Security;
+Keywords=password;passwords;vault;2fa;otp;authenticator;
+MimeType=x-scheme-handler/otpauth;
+StartupWMClass=vultiblood
+StartupNotify=true

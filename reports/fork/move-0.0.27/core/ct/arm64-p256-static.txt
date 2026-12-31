@@ -1,0 +1,97 @@
+harness-ct/tools/static_arm64.py p256 <0.0.22 lib> <0.0.27 lib>: aarch64-unknown-linux-gnu, own back end; left column blood 0.0.22 (#22a8a91f), right column 0.0.27 fork 907a23072 (#df019716); 2026-12-30
+function | lib.a: instructions, branches / divisions / indexed / selects | lib.a: instructions, branches / divisions / indexed / selects
+Scalar.add | 42, 0 / 0 / 0 / 2 | 42, 0 / 0 / 0 / 2
+Scalar.invert | 24, 0 / 0 / 0 / 0 | 26, 0 / 0 / 0 / 0
+Scalar.mul | 16, 0 / 0 / 0 / 0 | 18, 0 / 0 / 0 / 0
+Scalar.sub | 28, 0 / 0 / 0 / 1 | 28, 0 / 0 / 0 / 1
+add | 854, 0 / 0 / 0 / 71 | 867, 0 / 0 / 0 / 71
+add_affine | 672, 0 / 0 / 0 / 57 | 674, 0 / 0 / 0 / 57
+canon_of | inlined | 32, 2 / 0 / 0 / 0
+clear_below | 17, 0 / 0 / 0 / 0 | 17, 0 / 0 / 0 / 0
+clear_ecdh | 17, 0 / 0 / 0 / 0 | 17, 0 / 0 / 0 / 0
+csel | inlined | 13, 0 / 0 / 0 / 0
+curve_rhs | 130, 0 / 0 / 0 / 10 | 131, 0 / 0 / 0 / 10
+decode | 386, 15 / 0 / 0 / 25 | 383, 15 / 0 / 0 / 25
+decode_key | inlined | 39, 2 / 0 / 0 / 0
+der_get_int | 67, 11 / 0 / 0 / 0 | 67, 11 / 0 / 0 / 0
+der_of_sig | 107, 9 / 0 / 8 / 0 | 69, 5 / 0 / 0 / 0
+der_put_int | 208, 39 / 0 / 4 / 1 | 171, 34 / 0 / 1 / 1
+digit | inlined | 38, 4 / 0 / 1 / 0
+divsteps | 38, 1 / 0 / 0 / 0 | 38, 1 / 0 / 0 / 0
+double | 592, 0 / 0 / 0 / 53 | 605, 0 / 0 / 0 / 53
+drbg_step | 341, 5 / 0 / 0 / 0 | 304, 5 / 0 / 0 / 0
+ecdh | 20, 2 / 0 / 0 / 2 | 20, 2 / 0 / 0 / 2
+ecdh_frame | 290, 11 / 0 / 0 / 12 | 284, 7 / 0 / 0 / 13
+encode | 165, 5 / 0 / 0 / 13 | 168, 5 / 0 / 0 / 13
+eq | inlined | 11, 0 / 0 / 0 / 1
+expand_xmd | 559, 20 / 0 / 16 / 2 | 312, 8 / 0 / 1 / 2
+fadd | inlined | 35, 0 / 0 / 0 / 3
+fmul | inlined | 1, 0 / 0 / 0 / 0
+fold | inlined | 29, 0 / 0 / 0 / 4
+fp_fold | inlined | 12, 0 / 0 / 0 / 1
+fp_from | inlined | 59, 0 / 0 / 0 / 6
+fp_mul | 157, 0 / 0 / 0 / 22 | 157, 0 / 0 / 0 / 22
+fp_ones | inlined | 358, 0 / 0 / 0 / 0
+fp_pow_c1 | 676, 1 / 0 / 0 / 0 | 722, 1 / 0 / 0 / 0
+fp_pow_sqrt | 367, 2 / 0 / 0 / 0 | 379, 2 / 0 / 0 / 0
+fp_reduce | inlined | 63, 0 / 0 / 0 / 7
+fp_sqr | 110, 0 / 0 / 0 / 12 | 110, 0 / 0 / 0 / 12
+fp_sqrs | inlined | 22, 2 / 0 / 0 / 0
+fq_mul | 230, 0 / 0 / 0 / 33 | 230, 0 / 0 / 0 / 33
+from_mont | inlined | 12, 0 / 0 / 0 / 0
+fsqr | inlined | 1, 0 / 0 / 0 / 0
+fsqrt | 28, 0 / 0 / 0 / 1 | 28, 0 / 0 / 0 / 1
+fsub | inlined | 19, 0 / 0 / 0 / 1
+ftriple | inlined | 59, 0 / 0 / 0 / 6
+identity | inlined | 8, 0 / 0 / 0 / 0
+is_odd | inlined | 56, 0 / 0 / 0 / 10
+is_zero | inlined | 8, 0 / 0 / 0 / 1
+limbs_of | inlined | 19, 1 / 0 / 0 / 0
+lt | 16, 0 / 0 / 0 / 7 | 16, 0 / 0 / 0 / 7
+mac | inlined | 7, 0 / 0 / 0 / 1
+madd | inlined | 34, 0 / 0 / 0 / 2
+mask_of | inlined | 2, 0 / 0 / 0 / 0
+minv | 767, 1 / 0 / 0 / 16 | 766, 1 / 0 / 0 / 16
+mmul | 219, 0 / 0 / 0 / 33 | 219, 0 / 0 / 0 / 33
+mneg | inlined | 21, 0 / 0 / 0 / 1
+mont_mul | inlined | 219, 0 / 0 / 0 / 33
+msub | inlined | 23, 0 / 0 / 0 / 1
+mul | 575, 5 / 0 / 1 / 10 | 373, 6 / 0 / 1 / 3
+mul_base | 499, 5 / 0 / 2 / 20 | 405, 6 / 0 / 2 / 13
+point_eq | 49, 0 / 0 / 0 / 2 | 48, 0 / 0 / 0 / 2
+point_of | inlined | 26, 0 / 0 / 0 / 0
+reduce_once | inlined | 27, 0 / 0 / 0 / 1
+reduce_small | inlined | 26, 0 / 0 / 0 / 1
+reduce_wide | 148, 7 / 0 / 0 / 3 | 113, 1 / 0 / 0 / 3
+scalar_into | 21, 1 / 0 / 0 / 1 | 21, 1 / 0 / 0 / 1
+scalar_of_digest | 100, 5 / 0 / 0 / 2 | 71, 1 / 0 / 0 / 2
+seam.arith | 282, 19 / 0 / 0 / 5 | 301, 19 / 0 / 0 / 5
+seam.code | inlined | 5, 0 / 0 / 1 / 0
+seam.put | 29, 1 / 0 / 0 / 0 | 28, 1 / 0 / 0 / 0
+seam.put_point | 50, 1 / 0 / 1 / 1 | 47, 1 / 0 / 1 / 1
+seam.vp_ecdh | 16, 1 / 0 / 1 / 0 | 16, 1 / 0 / 1 / 0
+seam.vp_expand_xmd | 24, 1 / 0 / 1 / 0 | 22, 0 / 0 / 0 / 1
+seam.vp_field | 13, 0 / 0 / 0 / 0 | 4, 0 / 0 / 0 / 0
+seam.vp_hash_to_curve | 235, 4 / 0 / 1 / 3 | 225, 2 / 0 / 2 / 3
+seam.vp_mul | 125, 4 / 0 / 1 / 2 | 161, 3 / 0 / 3 / 4
+seam.vp_mul_base | 85, 3 / 0 / 1 / 2 | 101, 2 / 0 / 2 / 3
+seam.vp_point | 68, 5 / 0 / 1 / 0 | 70, 5 / 0 / 1 / 0
+seam.vp_point_add | 188, 4 / 0 / 1 / 2 | 178, 4 / 0 / 1 / 2
+seam.vp_point_eq | 206, 8 / 0 / 1 / 3 | 202, 8 / 0 / 1 / 3
+seam.vp_scalar | 12, 0 / 0 / 0 / 0 | 4, 0 / 0 / 0 / 0
+seam.vp_scalar_type | 307, 20 / 0 / 1 / 5 | 325, 20 / 0 / 1 / 5
+seam.vp_sig_der | 26, 3 / 0 / 1 / 0 | 25, 3 / 0 / 1 / 0
+seam.vp_sign | 81, 6 / 0 / 1 / 0 | 81, 6 / 0 / 1 / 0
+seam.vp_verify | 111, 10 / 0 / 1 / 1 | 104, 8 / 0 / 1 / 1
+sig_of_der | 121, 20 / 0 / 0 / 0 | 122, 20 / 0 / 0 / 0
+sig_scalars | 71, 5 / 0 / 0 / 2 | 63, 5 / 0 / 0 / 2
+sign_frame | 612, 9 / 0 / 0 / 17 | 575, 7 / 0 / 0 / 17
+sign_prehash | 21, 2 / 0 / 0 / 2 | 21, 2 / 0 / 0 / 2
+sswu | 513, 0 / 0 / 0 / 39 | 529, 0 / 0 / 0 / 39
+sub_limbs | inlined | 12, 0 / 0 / 0 / 1
+times_16 | 479, 1 / 0 / 0 / 34 | 455, 1 / 0 / 0 / 34
+to_affine | inlined | 31, 0 / 0 / 0 / 1
+to_mont | inlined | 3, 0 / 0 / 0 / 0
+verify_prehash | 271, 5 / 0 / 0 / 10 | 280, 5 / 0 / 0 / 10
+wide_mul | inlined | 99, 0 / 0 / 0 / 15
+wipe_point | inlined | 10, 0 / 0 / 0 / 0

@@ -39,7 +39,7 @@ test "sheet uses Android nonlinear sizes and grows above the normal touch height
     std.bytes.store_u32_le_slice(mut curve, 68u64, 0x41f00000u32)
     assert s.scale_text(curve)
     assert s.sizes.title == 30.0 && s.sizes.action == 28.0 && s.sizes.callout == 24.0
-    assert s.sizes.body == 26.0 && s.sizes.small == 20.0
+    assert s.sizes.body == 26.0 && s.sizes.small == 24.0
     assert s.sizes.field_height() > 56.0 && s.sizes.row_height(true) > 72.0 && s.sizes.value_height() > 52.0
     assert !s.scale_text(curve)
     std.bytes.store_u32_le_slice(mut curve, 52u64, 0x7fc00000u32)

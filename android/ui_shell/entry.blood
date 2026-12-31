@@ -30,6 +30,7 @@ struct Kept {
     threads: Vec<std.sys.Thread<()>>
     /// The way to other devices, and this one's own identity on it. None in it: the app opens all the same, with none in reach.
     way: Vec<road.Road>
+    away: Away = Away {}
     changes: app.phone.Changes
     held: app.net_identity.Held
     logged: std.sync.Shared<std.sync.Mutex<str>>
@@ -159,7 +160,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
         let held: app.net_identity.Held = provide { app.phone.Network } { app.net_identity.begin(app.phone.network(), folder) }
         let called = app.phone.called()
         let changes = app.phone.Changes.empty()
-        provide { std.Unsafe, std.sys.Threads.Live, libtailcat.Trust.System } { if move app.phone.open_road(folder, called, held.text, mut changes) is .Some(w) { way.push_linear(move w) } }
+        provide { std.Unsafe, std.sys.Threads.Live, libtailcat.Trust.System } { if move app.phone.open_road(folder, called, held, mut changes) is .Some(w) { way.push_linear(move w) } }
         if way.is_empty() { changes.finish() }
         let kept = match std.hot.try_box_new_shared<Kept>(Kept {
             folder: folder.clone()
@@ -199,6 +200,7 @@ pub fn droid_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still
     provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.phone.Java } {
         std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
             provide { app.phone.Network } {
+                if ev.kind == ui.android.EV_EXTERNAL && k.away.back(ev.a, app.phone.since_start_ms()) && !k.way.is_empty() { k.way[0].woke() }
                 if k.way.is_empty() { provide { app.link.Offline("") } { hear(mut k, h, ev, text, still) } }
                 else { provide { app.link.Real(k.way[0], k.held, app.phone.network(), k.logged) } { hear(mut k, h, ev, text, still) } }
             }
@@ -215,13 +217,15 @@ fn hear(mut k: Kept, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -
 }
 
 /// What the keyboard is for: the toolkit's own fields say it themselves; those that `fields.blood` makes out of what is typed are plain ones.
-fn typing_now(d: Droid) -> u32 {
-    let own = d.view.typing()
+fn typing_now(d: Droid) -> u32 { typing_for(d.front.s, d.view.typing(), d.view.inner.window.eph.focus) }
+fn typing_for(s: App, own: u32, focus: ui.Id) -> u32 {
     if own != ui.android.TYPING_NONE { return own }
-    let .Some(at) = d.front.s.items.typing else { return own }
+    let .Some(at) = s.items.typing else { return own }
+    // One of the toolkit's own (`PLAIN` and more), named before it has the focus: Home's Get and the search.
+    if at >= s.typed.len() { return own }
     // The app names a field when it puts the person there, also a secret one, and also where the keys never came to it. A secret one says so
     // itself (`own`); a plain keyboard for it would be told a passphrase as ordinary text.
-    if d.front.s.secure_now(at) || d.view.inner.window.eph.focus != d.front.s.field_id(at) { own } else { ui.android.TYPING_TEXT }
+    if s.secure_now(at) || focus != s.field_id(at) { own } else { ui.android.TYPING_TEXT }
 }
 
 // Remember the original control. A fresh row can occupy the same point
@@ -570,6 +574,18 @@ fn phone_cue(before: Feedback, after: Feedback, tap: bool) -> u8 {
     if after.copies > before.copies { return 2 }
     if tap && after.menu && !before.menu { return 1 }
     0
+}
+
+/// Since when the app is out of sight, in milliseconds since the phone started with its sleep counted; 0: it is not. A phone that dozes, or that changed its
+/// network meanwhile, leaves sockets behind that nobody says are dead: the road begins anew (`Road.woke`). Not after a moment under Android's own question for
+/// the PIN, or an unlock that is under way would lose the way it came by.
+struct Away { since: u64 = 0 }
+const AWAY_MS: u64 = 5000
+fn Away.back(mut w: Away, what: i32, now: u64) -> bool {
+    if what == app.phone.HIDDEN || what == app.phone.COVERED { if w.since == 0 { w.since = std.num.max(now, 1) }; return false }
+    if what != app.phone.SHOWN { return false }
+    let since = std.mem.replace(mut w.since, 0)
+    since != 0 && now >= since + AWAY_MS
 }
 
 /// Android sends one HIDDEN. A pairing, share, sync or prompt can finish

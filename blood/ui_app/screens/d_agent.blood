@@ -241,6 +241,16 @@ fn agent_message(mut s: app.App, n: u64, move body: std.bytes.Bytes) needs { std
     go(mut s, n, move t)
 }
 
+/// The question's own sheet is up.
+fn sheet_up(s: app.App) -> bool { if s.sheet is .System { sheet } { sheet == .AgentAccess || sheet == .AgentSite } else { false } }
+
+/// A sheet that was closed is a no, one can be shown now, or the time is over: each is for the next turn, and no bell rings for it.
+pub fn agent_waits(s: app.App) -> bool {
+    if s.system.grant is .Some(g) { if s.now * 1000 >= g.until_ms { return true } }
+    if s.system.asking is .Some(a) { return if a.since != 0 { !sheet_up(s) } else { s.sheet == .None && s.screen == .Unlocked } }
+    false
+}
+
 pub fn agent_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } {
     // The vault was locked: the tools forget its passwords, and a question that was up is a no.
     if s.system.lapsed {
@@ -249,8 +259,7 @@ pub fn agent_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, key_
         answer_agent(mut s, .None)
     }
     if s.system.asking is .Some(a) {
-        let mine = if s.sheet is .System { sheet } { sheet == .AgentAccess || sheet == .AgentSite } else { false }
-        if a.since != 0 && !mine { answer_agent(mut s, .None) }
+        if a.since != 0 && !sheet_up(s) { answer_agent(mut s, .None) }
     }
     // The window has another height by now.
     if s.system.asking.is_some() && s.system.rows_room != list_room(s) { lay_rows(mut s, false) }
@@ -274,6 +283,8 @@ pub fn agent_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, key_
     }
 }
 
+/// The question is up and its Allow cannot be pressed yet: the seconds are counted, or it would stay grey in a window in which nothing moves.
+pub fn answers_soon(s: app.App) -> bool { if s.system.asking is .Some(a) { a.since != 0 && !may_answer(s) } else { false } }
 /// Whether an answer may be given now: the sheet has been up for a moment.
 pub fn may_answer(s: app.App) -> bool { if s.system.asking is .Some(a) { a.since != 0 && s.now >= a.since + MOMENT } else { false } }
 

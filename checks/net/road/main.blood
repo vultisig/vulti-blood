@@ -113,6 +113,7 @@ fn one(r: road.Road, w: [str], line: str) -> str needs { std.sys.Net, std.sys.Po
             pause()
         }
     }
+    if w[0] == "woke" { r.woke(); return "woke" }
     if w[0] == "counted" { let (t, i) = r.counted(); return "tailcat ${t.first} ${t.also} ${t.late} ${t.failed} iroh ${i.first} ${i.also} ${i.late} ${i.failed}" }
     if w[0] == "irohkey" { return if r.iroh_key() is .Some(k) { "key $k" } else { "nothing new" } }
     if w[0] == "lost" { return if r.not_found(sid) { "not found" } else { "no" } }

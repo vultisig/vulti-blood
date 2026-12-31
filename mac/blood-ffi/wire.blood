@@ -118,12 +118,13 @@ fn In.entry_into(mut i: In, mut e: vault.entry.Entry) -> Option<()> {
     if i.flag()? { e.file = .Some(i.file()?) }
     if i.flag()? { e.totp = .Some(i.totp()?) }
     if i.flag()? { e.passkey = .Some(i.passkey()?) }
-    e.edit_of = i.optional_text()?
+    // Set only when it is there: an absent one that `optional_text` gives back has in its unused bytes what the stack had, a piece of the password just read.
+    if i.flag()? { e.edit_of = .Some(i.secret()?) }
     let past = i.count(12)?
     e.password_history = Vec.with_capacity(past)
     for _ in 0..past { e.password_history.push(vault.entry.PastPassword { password: i.secret()?, replaced_at: i.u64()? }) }
     if i.flag()? { e.item = .Some(i.item()?) }
-    e.login_url = i.optional_text()?
+    if i.flag()? { e.login_url = .Some(i.secret()?) }
     if i.flag()? && e.totp.is_none() { e.totp = .Some(owner_marker()) }
     e.retired_at = i.u64()?
     if i.flag()? { e.second_factor = .Some(vault.entry.SecondFactor { method: i.text()?, detail: i.secret()? }) }

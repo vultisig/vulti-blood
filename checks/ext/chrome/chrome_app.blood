@@ -71,6 +71,7 @@ layer Both(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, other: std.
     fn write(name: str, bytes: [u8]) -> bool { app.device.Disk.write(name, bytes) }
     fn remove(name: str) { app.device.Disk.remove(name) }
     fn names(folder: str) -> Vec<str> { app.device.Disk.names(folder) }
+    fn checked_names(folder: str) -> Option<Vec<str>> { app.device.Disk.checked_names(folder) }
     fn changed(name: str) -> u64 { app.device.Disk.changed(name) }
 }
 /// The two change places: what `Home.other` does, and the window that opens over it.
@@ -87,6 +88,8 @@ fn made(m: key_shares.sjson.Val, d: std.sync.Shared<std.sync.Mutex<app.doors.Tab
     s.now = now
     let f = app.stored.find("blood test one")?
     s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, now - 100)?
+    // With a code, as the released app makes one: its backup is not asked for first.
+    s.alone.with_code = true
     app.commit(mut s)?
     let all: Vec<vault.entry.Entry> = []
     let recent: Vec<str> = []
@@ -208,6 +211,8 @@ fn two(m: key_shares.sjson.Val, d: std.sync.Shared<std.sync.Mutex<app.doors.Tabl
             answer = text(doc.root(), "what")
             since = app.device.Now.seconds()
         }
+        // The code that was shared is shown there too, until Done, which is dead for a moment first.
+        if !member && t.a.w.s.items.asked.code.is_some() { let _ = t.a.w.press("Done") }
         // The person answers once the question is on their screen.
         if !answer.is_empty() {
             let there = t.a.seen().contains(if member { "asks for the 2FA code" } else { " · 2FA" })

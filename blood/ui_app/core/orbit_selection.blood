@@ -161,6 +161,10 @@ pub layer Mounted(routes: std.sync.Shared<std.sync.Mutex<Mount>>): app.device.Di
         let (a, g) = snapshot(routes).roots(name)?
         provide { Two(a, g) } { app.device.Disk.read(name) }
     }
+    fn read_other(name: str) -> Option<Vec<u8>> {
+        let (a, g) = snapshot(routes).across()?.after.roots(name)?
+        provide { Two(a, g) } { app.device.Disk.read(name) }
+    }
     fn write(name: str, bytes: [u8]) -> bool {
         let (a, g) = snapshot(routes).roots(name) ?? return false
         provide { Two(a, g) } { app.device.Disk.write(name, bytes) }
@@ -180,6 +184,10 @@ pub layer Mounted(routes: std.sync.Shared<std.sync.Mutex<Mount>>): app.device.Di
     fn names(folder: str) -> Vec<str> {
         let (a, g) = snapshot(routes).roots(folder) ?? return []
         provide { Two(a, g) } { app.device.Disk.names(folder) }
+    }
+    fn checked_names(folder: str) -> Option<Vec<str>> {
+        let (a, g) = snapshot(routes).roots(folder)?
+        provide { Two(a, g) } { app.device.Disk.checked_names(folder) }
     }
     fn changed(name: str) -> u64 {
         let (a, g) = snapshot(routes).roots(name) ?? return 0

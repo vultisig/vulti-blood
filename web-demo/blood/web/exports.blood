@@ -55,7 +55,7 @@ pub fn vd_step(w: u64, dev: u32, now_ns: u64, kind: u32, mods: u32, a: i32, b: i
         let i = 0u64
         if std.mem.replace(mut x.fill, .None) is .Some(s0) {
             let s = move s0
-            provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), app.device.Scrap(x.kits[i].paper), app.device.Png, app.device.Untouched, Clock, Desktop(x.kits[i].table, x.kits[i].panel, x.kits[i].files), Bus(x.air, i, x.kits[i].name.clone()) } {
+            provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), app.device.Scrap(x.kits[i].paper), app.device.Png, app.device.Untouched, Clock, Desktop(x.kits[i].table, x.kits[i].panel, x.kits[i].files), Ways(x.air, i, x.kits[i].name.clone(), x.kits[i].far) } {
                 provide { Disks(x.common, x.kits[i].account, x.kits[i].homes) } { provide { OneByOne(x.kits[i].waiting) } { s = step_fill(move s, x.canvas, now_ns, kind, mods, a, b) } }
             }
             frame_head(s.shell.core.fb, s.text.len(), mut head)
@@ -88,7 +88,7 @@ pub fn vd_step(w: u64, dev: u32, now_ns: u64, kind: u32, mods: u32, a: i32, b: i
         let i = dev.to_u64()
         // A job runs in a turn of its own, after the frame that says so.
         std.sync.Shared.with_mutex<Queue, ()>(x.kits[i].waiting, |mut q: Queue| { q.open = true; q.shut = 0 })
-        provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), app.device.Scrap(x.kits[i].paper), app.device.Png, app.device.Untouched, Clock, Desktop(x.kits[i].table, x.kits[i].panel, x.kits[i].files), Bus(x.air, i, x.kits[i].name.clone()), News(x.kits[i].panel) } {
+        provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), app.device.Scrap(x.kits[i].paper), app.device.Png, app.device.Untouched, Clock, Desktop(x.kits[i].table, x.kits[i].panel, x.kits[i].files), Ways(x.air, i, x.kits[i].name.clone(), x.kits[i].far), News(x.kits[i].panel) } {
             provide { Disks(x.common, x.kits[i].account, x.kits[i].homes) } { provide { OneByOne(x.kits[i].waiting) } { x.devs[i].step(x.canvas, now_ns, kind, mods, a, b) } }
         }
         x.devs[i].head(mut head)
@@ -218,12 +218,12 @@ pub fn vd_type(w: u64, dev: u32, text: [u8]) { on_world(w, ()) { mut x =>
             let s = move std.mem.replace(mut x.fill, .None) ?? { return }
             let Sheet { f, win, shell, text: was, heard, at_ns, shown } = move s
             let t = Told { f: move f, heard: move heard }
-            win.input_with(mut t, .Commit { text: std.text.from_utf8_lossy(text) }, draw_fill, told_fill)
+            with_typed(text) { e => win.input_with(mut t, e, draw_fill, told_fill) }
             let Told { f: g, heard: all } = move t
             x.fill = .Some(Sheet { f: move g, win: move win, shell: move shell, text: move was, heard: move all, at_ns, shown })
             return
         }
-        if dev.to_u64() < x.devs.len() { x.devs[dev.to_u64()].typed(std.text.from_utf8_lossy(text)) }
+        if dev.to_u64() < x.devs.len() { x.devs[dev.to_u64()].typed(text) }
     } }
 
 /// What was copied, once.
@@ -523,7 +523,7 @@ pub fn vd_sys(w: u64, dev: u32, what: u32, a: i32, b: i32, c: i32, text: [u8]) -
         if what == 5 { x.devs[i].quit = !app.system.stays(x.devs[i].s); x.devs[i].send(.MainClosed) }
         if what == 6 {
             if x.devs[i].quit {
-                provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), app.device.Scrap(x.kits[i].paper), app.device.Png, app.device.Untouched, Clock, Desktop(x.kits[i].table, x.kits[i].panel, x.kits[i].files), Bus(x.air, i, x.kits[i].name.clone()) } {
+                provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), app.device.Scrap(x.kits[i].paper), app.device.Png, app.device.Untouched, Clock, Desktop(x.kits[i].table, x.kits[i].panel, x.kits[i].files), Ways(x.air, i, x.kits[i].name.clone(), x.kits[i].far) } {
                     provide { Disks(x.common, x.kits[i].account, x.kits[i].homes) } { provide { OneByOne(x.kits[i].waiting) } { x.devs[i].again(x.kits[i].desk) } }
                 }
             } else { x.devs[i].send(.Sys { ev: .Reopen { visible: false } }) }
@@ -531,7 +531,7 @@ pub fn vd_sys(w: u64, dev: u32, what: u32, a: i32, b: i32, c: i32, text: [u8]) -
         if what == 7 { x.devs[i].quit = true; x.devs[i].send(.MainClosed) }
         if what == 8 { x.devs[i].send(.Sys { ev: .DatePicked { slot: app.DAY_SLOT, day: ui.Day { year: a.to_u32(), month: b.to_u32(), day: c.to_u32() } } }) }
         // Nobody touched it for `a` seconds.
-        if what == 9 { x.devs[i].s.touched_at = x.devs[i].s.touched_at - std.num.min(a.to_u64(), x.devs[i].s.touched_at); x.devs[i].s.synced_at = x.devs[i].s.synced_at - std.num.min(a.to_u64(), x.devs[i].s.synced_at); x.devs[i].looked_at = 0 }
+        if what == 9 { x.devs[i].s.touched_at = x.devs[i].s.touched_at - std.num.min(a.to_u64(), x.devs[i].s.touched_at); x.devs[i].s.synced_at = x.devs[i].s.synced_at - std.num.min(a.to_u64(), x.devs[i].s.synced_at); x.devs[i].s.opened_at = x.devs[i].s.opened_at - std.num.min(a.to_u64(), x.devs[i].s.opened_at); x.devs[i].looked_at = 0 }
         if what == 10 { x.devs[i].send(.System { msg: .HelpWindow { on: a != 0 } }) }
         if what == 11 { x.devs[i].send(.Sys { ev: .OpenLink { link: t.clone() } }) }
         if what == 12 { x.devs[i].s.still = b != 0; x.devs[i].send(.Look { dark: a != 0 }) }

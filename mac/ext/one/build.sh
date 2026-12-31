@@ -11,7 +11,7 @@ out=${1:?a new folder}; for=${2:?mac, linux or ir}
 [ ! -e "$out" ] || { echo "one: $out is there already" >&2; exit 1; }
 mkdir -p "$out"; out=$(cd "$out" && pwd); ws=$out/ws
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "one: needs blood 0.0.23" >&2; exit 1 ;; esac
+case "$(blood --version)" in "blood 0.0.27 "*) ;; *) echo "one: needs blood 0.0.27" >&2; exit 1 ;; esac
 case $for in linux) ;; *) export VB_FOR=macos ;; esac
 "$root/blood/ui_app/workspace.sh" "$ws" > /dev/null
 cp "$fill/fill_ext.blood" "$here/one.blood" "$ws/app/"
@@ -37,7 +37,7 @@ cd "$ws"
 case $for in
 ir) blood build app.main --release --target macos-arm64 --emit ir -o "$out/ir"
     grep -lq 'vulti_fill_open' "$out"/ir/*.ll && grep -hq 'define.*vulti_app_main' "$out"/ir/*.ll && echo "one: compiled for arm64 macOS, the app's main and AutoFill's calls in it; not linked" ;;
-mac) # What ships has no tests' driver (mac/ui-shell/keys/no_driver.c).
+mac) # What ships has no tests' driver (mac/ui-shell/keys/no_driver.c). Awake.m is the program's own: out of an archive nobody would take it.
     python3 -I - app/core/by_words.blood <<'P'
 import sys
 p = sys.argv[1]; t = open(p).read(); mark = '\n@target(os: "macos")\n@c_fn("vulti_app_driver")\n'
@@ -48,7 +48,7 @@ P
     ar rs shell/ui_keys/vendor/lib/libvulti_keys.a "$ws/driver.o" 2> /dev/null
     blood build app.one --release --emit cdylib --rt-prefix vulti_fill --emit-header "$out/vulti_fill.h" -o "$out/libvulti_blood.dylib"
     install_name_tool -id @rpath/libvulti_blood.dylib "$out/libvulti_blood.dylib"
-    xcrun clang -arch arm64 -mmacosx-version-min=15.0 -Oz "$here/main.c" "$out/libvulti_blood.dylib" -Wl,-rpath,@executable_path/../Frameworks -Wl,-dead_strip -o "$out/vulti-app"
+    xcrun clang -arch arm64 -mmacosx-version-min=15.0 -Oz -fobjc-arc "$here/main.c" "$root/mac/ui-shell/keys/Awake.m" -framework Foundation "$out/libvulti_blood.dylib" -Wl,-rpath,@executable_path/../Frameworks -Wl,-dead_strip -o "$out/vulti-app"
     ls -l "$out/libvulti_blood.dylib" "$out/vulti-app" ;;
 linux) blood build app.one --release --emit cdylib --rt-prefix vulti_fill --emit-header "$out/vulti_fill.h" -o "$out/libvulti_blood.so"
     # Each with the path it was linked by, beside it.

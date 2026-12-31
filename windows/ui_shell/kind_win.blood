@@ -6,6 +6,8 @@ namespace app
 /// What the app says its version is.
 pub fn version_said(version: str) -> str { "$version, an experiment" }
 
+const STAND_INS: bool = true
+
 /// With VULTI_TEST_KEYS=1 this device's keys are a STAND-IN: software keys in a file of `folder` and nobody asked, for a machine without Hello, and FOR
 /// TEST VAULTS ALONE. The app never falls back to them by itself. `.None`: the variable is not set, and the keys are Windows' own.
 fn stand_in(folder: str) -> Option<u8> needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
@@ -18,11 +20,11 @@ fn stand_in(folder: str) -> Option<u8> needs { app.leave.C, std.sys.Stdio, std.s
     defer std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
     let all = std.sync.Shared.new_mutex<app.keys_win.All>(app.keys_win.All {})
     defer std.sync.Shared.release_mutex<app.keys_win.All>(move all)
-    .Some(provide { app.device.Guarded(keys), app.keys_win.Cng } { opened(folder, all, false) })
+    .Some(provide { app.device.Guarded(keys), app.keys_win.Cng, app.accounts_win.Shared, app.ends_win.Adapters, app.device.Codecs } { opened(folder, all, false) })
 }
 
 /// The app over the stand-in keys, with the network open.
-fn stand_in_road(folder: str, bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { beside(folder, bell) }
+fn stand_in_road(folder: str, bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.leave.C, std.sys.Threads, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { beside(folder, bell) }
 
 /// The same with no other device in reach: what would be sent lies in a folder.
 fn stand_in_alone(folder: str, called: str, bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.leave.C, app.device.Disk, app.device.Board, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, std.sys.Threads, ui_shell.keychain.Items, libtailcat.Trust, app.device.Keys, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe, app.keys_win.Cng } {

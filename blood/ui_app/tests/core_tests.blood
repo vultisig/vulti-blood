@@ -34,6 +34,8 @@ test "made, saved, locked, opened with the picture's key and with the code" {
         let f = app.stored.find(name)?
         assert f.vault.is_none()
         let a = app.keys.alone(name, f.slot, f.decoy_slot, T0)?
+        // With a code, as the released app makes one: its backup is not asked for first.
+        a.with_code = true
         // Nothing is written before both keys are checked.
         assert app.device.Disk.names("slots").is_empty() && !app.stored.has_main()
         let text = a.seal_code(PHRASE)?
@@ -90,6 +92,8 @@ fn two_vaults() -> (u64, u64) needs { std.tasks.Tasks, app.device.Disk, app.devi
     for name in ["blood test two", NAME] {
         // `find` would give the decoy for a name that no vault here has.
         let a = app.keys.alone(name, app.stored.slot_for(name)?, app.stored.slot_of_decoy()?, T0)?
+        // With a code, as the released app makes one: its backup is not asked for first.
+        a.with_code = true
         codes.push(app.keys.open_code(a.seal_code(PHRASE)?, PHRASE)?)
         let o = a.commit(T0)?
         a.end()
@@ -176,6 +180,7 @@ layer Stuck(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.devic
     fn write(_name: str, _bytes: [u8]) -> bool { false }
     fn remove(_name: str) { }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(files) } { app.device.Disk.checked_names(folder) } }
 }
 
 test "Delete vault: that vault goes, and another of the device stays" {
@@ -208,6 +213,8 @@ test "the picture's key is hidden, found again and opens; another picture holds 
     provide { std.sys.Host, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(s) } { try {
         let f = app.stored.find(NAME)?
         let a = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+        // With a code, as the released app makes one: its backup is not asked for first.
+        a.with_code = true
         let plain = app.keys.gallery(2, 1024)?
         assert plain.rgba.len() == 4 * 1024 * 1024 && app.keys.gallery_count() > 10
         assert (try { app.keys.find(plain)?; "" } catch { e => e.why }) == "no key in this picture"
@@ -347,4 +354,16 @@ test "a new passphrase is counted as the released app counts it: by what a perso
     for p in ["1234567", "  1234567\n", "\u{200B}1234567 \u{200B}", ""] { assert short(p) }
     for p in ["12345678", "e\u{301}2345678", "1234 678", "\u{1F1E6}\u{1F1EA}2345678", "\u{fc}\u{fc}\u{fc}\u{fc}\u{fc}\u{fc}\u{fc}\u{fc}"] { assert app.keys.problem(p, "Blood Test one").is_none() }
     assert app.keys.problem(" blood  test ONE ", "Blood Test one") == .Some(.Name)
+}
+
+/// A guest of a test's own: it scanned `qr`, so the way there is known (`Link.dial`), and it says its first word.
+pub fn dialled(qr: str, who: [u8]) -> app.pair.Side needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    app.link.Link.dial(std.enc.hex_str(app.pair.offer_of(qr)?.sid), "")
+    app.pair.dial(qr, who)?
+}
+
+/// A device that scanned a setup's code, as `dialled`.
+pub fn joins(qr: str, name: str, slot: u64, decoy_slot: u64, called: str) -> app.setup.Setup needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    app.link.Link.dial(std.enc.hex_str(app.pair.offer_of(qr)?.sid), "")
+    app.setup.guest(qr, name, slot, decoy_slot, called)?
 }

@@ -1,16 +1,39 @@
 // "site · username · 2FA": a code whose halves lie on two devices (docs/SPEC.md 6.23). Another device's Get sent its half:
-// Show code here joins it with this one's, and shows it here and there (`CodeAskSheet`, RootView.swift 1668-1737;
+// Share or Show code here joins it with this one's, and shows it here and there (`CodeAskSheet`, RootView.swift 1668-1737;
 // AppModel.swift 503-535 and 724-801). And the way of the halves between the vault's devices (core/pieces.blood).
 //
 // The halves live as long as the app does, locked or open. A code joined here goes from the sheet at Lock.
 namespace app
 
 /// The ask that is up, if any. `back`: a code field waits there. SECRET.
-pub struct CodeAsk { piece: Option<app.pieces.Piece> = .None, back: bool = false, code: Option<vault.entry.Totp> = .None, failed: bool = false, busy: bool = false }
+pub struct CodeAsk { piece: Option<app.pieces.Piece> = .None, back: bool = false, code: Option<vault.entry.Totp> = .None, failed: bool = false, busy: bool = false
+    /// The code came up a moment ago: until `Settled`, nothing closes the page. Where Share or Show code was, another button may lie now, and a second tap
+    /// or a key that is held down would press it. `came`: when that was, in seconds.
+    fresh: bool = false, timed: bool = false, came: u64 = 0
+    /// Another half that came while a code is shown: its ask is up after Done.
+    next: Option<app.pieces.Piece> = .None
+}
+/// So long the page stays after the code came up, in nanoseconds; and in whole seconds, should its end never be told.
+const STAYS_NS: i64 = 700000000
+const STAYS_FOR: u64 = 2
+fn CodeAsk.stays(a: CodeAsk, now: u64) -> bool { a.fresh && now < a.came + STAYS_FOR }
+/// After each message: the time begins when the window has the code to draw.
+pub fn tend_code_ask(mut s: App, mut c: ui.Cmds<Msg>) { if s.items.asked.fresh && !s.items.asked.timed { s.items.asked.timed = true; c.after(std.time.Duration { ns: STAYS_NS }, .Items { msg: .Settled }) } }
 
-/// The joined code goes; the ask stays.
-pub fn CodeAsk.forget(mut a: CodeAsk) { if move std.mem.replace(mut a.code, .None) is .Some(t) { let x = move t; std.text.zeroize(mut x.secret) } }
+/// The joined code goes; the ask stays, or the one that waited for it takes its place.
+pub fn CodeAsk.forget(mut a: CodeAsk) {
+    if move std.mem.replace(mut a.code, .None) is .Some(t) { let x = move t; std.text.zeroize(mut x.secret) }
+    a.fresh = false
+    a.timed = false
+    if move std.mem.replace(mut a.next, .None) is .Some(p) {
+        if move std.mem.replace(mut a.piece, .None) is .Some(q) { let x = move q; x.wipe() }
+        a.back = p.back
+        a.failed = false
+        a.piece = .Some(move p)
+    }
+}
 fn CodeAsk.drop(mut a: CodeAsk) {
+    if move std.mem.replace(mut a.next, .None) is .Some(p) { let x = move p; x.wipe() }
     a.forget()
     if move std.mem.replace(mut a.piece, .None) is .Some(p) { let x = move p; x.wipe() }
     a = CodeAsk {}
@@ -31,6 +54,7 @@ pub fn heard_code(mut s: App, m: app.link.In, from: u8) -> bool needs { app.devi
     if !m.t().starts_with("code_") { return false }
     if heard_own_ask(mut s, m) { return true }
     let w = code_who(s)
+    ask_over(mut s, app.pieces.answered_id(m), w.me)
     let .Some(e) = move s.items.split.heard(m, from, w, s.now) else { return false }
     match move e {
         .Nothing => ()
@@ -42,9 +66,24 @@ pub fn heard_code(mut s: App, m: app.link.In, from: u8) -> bool needs { app.devi
     true
 }
 
+/// Another device answered the ask `id`: here it is over too, if it is up and has no code yet, or waits behind one.
+fn ask_over(mut s: App, id: str, me: u8) {
+    if id.is_empty() { return }
+    if if s.items.asked.next is .Some(n) { n.id == id && n.back } else { false } { if move std.mem.replace(mut s.items.asked.next, .None) is .Some(n) { let x = move n; x.wipe() }; s.items.split.settled(id, me) }
+    if s.items.asked.code.is_some() || s.items.asked.busy || !s.items.asked.back || !(if s.items.asked.piece is .Some(a) { a.id == id } else { false }) { return }
+    s.items.split.settled(id, me)
+    s.items.asked.drop()
+    s.version += 1
+}
+
 /// Over any screen. Another login's takes the place of the one that is up, which counts as set aside.
 fn code_arrived(mut s: App, move piece: app.pieces.Piece, me: u8) {
     let p = move piece
+    if s.items.asked.code.is_some() {
+        // A code is being read here: it stays until Done. Of several that come meanwhile, the last.
+        if move std.mem.replace(mut s.items.asked.next, .Some(move p)) is .Some(q) { let x = move q; x.wipe() }
+        return
+    }
     if s.items.asked.piece is .Some(a) { if a.host != p.host || a.username != p.username { let (h, u) = (a.host.clone(), a.username.clone()); s.items.split.shown(h, u, me) } }
     s.items.asked.drop()
     let back = p.back
@@ -109,7 +148,7 @@ fn code_picked(mut s: App) needs { app.device.Disk, key_shares.Vc } {
 /// A browser's Get while locked: each login's half waits until it is filled (BrowserService.swift 256).
 pub fn hold_codes(mut s: App, page: str, all: [app.browser.Login]) {
     let halves: Vec<app.pieces.Piece> = []
-    for l in all { if l.totp is .Some(t) { if t.piece != 0 { halves.push(app.pieces.Piece { host: if l.home.is_empty() { page.clone() } else { l.home.clone() }, username: l.username.clone(), totp: t.clone(), at: s.now }) } } }
+    for l in all { if l.totp is .Some(t) { if t.piece != 0 { halves.push(app.pieces.Piece { host: if l.home.is_empty() { page.clone() } else { l.home.clone() }, username: vault.text.own(l.username), totp: t.twin(), at: s.now }) } } }
     s.items.split.hold(page, move halves, s.now)
 }
 /// It was filled there: the ask to send its code back, by its id; "": none.
@@ -160,27 +199,27 @@ fn read_totp(f: |mut [u8]| -> i32) -> Option<vault.entry.Totp> {
     i.totp()
 }
 
-fn show_code(mut s: App, share: bool) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+/// The sheet's one button. It says Share when a code field waits there, which is filled; the code is shown here as well (the owner, 2026-12-31; the released
+/// app has two: Share, which closes, and Show code, which does both).
+fn show_code(mut s: App) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
     // By its place each time: a name for it would be a copy, half a code and all, once `s` changes below.
-    if s.items.asked.busy || s.items.asked.failed || (s.items.asked.code.is_some() && !share) || (share && !s.items.asked.back) { return }
+    if s.items.asked.busy || s.items.asked.failed || s.items.asked.code.is_some() { return }
     let .Some(p) = s.piece_asked() else { return }
     defer p.wipe()
     // It is good for ten minutes after it came.
     if s.now >= p.at + app.pieces.KEEP_FOR { ask_failed(mut s); return }
-    if move s.code_asked() is .Some(t) { code_joined(mut s, move t, share); return }
     if s.open.there() {
-        if move code_here(s, p) is .Some(x) { code_joined(mut s, move x, share) } else { ask_failed(mut s) }
+        if move code_here(s, p) is .Some(x) { code_joined(mut s, move x) } else { ask_failed(mut s) }
         return
     }
     let wait = app.throttle.check()
     if wait > 0 { s.error = app.throttle.said(s.words, wait); return }
     s.items.asked.busy = true
     let reason = s.words.with(if p.totp.fixed { "Show the CVV for {0}" } else { "Show the code for {0}" }, [p.host.clone()])
-    let _ = s.start(.App, .Items { job: .JoinCode { theirs: twin_of(p), reason, share, now: s.now } })
+    let _ = s.start(.App, .Items { job: .JoinCode { theirs: twin_of(p), reason, now: s.now } })
 }
 fn twin_of(p: app.pieces.Piece) -> app.pieces.Piece { app.pieces.Piece { id: p.id.clone(), host: p.host.clone(), username: p.username.clone(), totp: p.totp.twin(), at: p.at, back: p.back } }
 fn App.piece_asked(s: App) -> Option<app.pieces.Piece> { if s.items.asked.piece is .Some(q) { .Some(twin_of(q)) } else { .None } }
-fn App.code_asked(s: App) -> Option<vault.entry.Totp> { if s.items.asked.code is .Some(t) { .Some(t.twin()) } else { .None } }
 fn ask_failed(mut s: App) { s.items.asked.failed = true; s.items.asked.busy = false }
 
 /// The two halves as one: the core's.
@@ -212,7 +251,7 @@ fn join_code(p: app.pieces.Piece, reason: str, now: u64) -> Joined needs { app.d
 }
 
 /// Its answer: for the ask that is up, if that is still the same one.
-fn joined_code(mut s: App, move theirs: app.pieces.Piece, share: bool, move got: Joined) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+fn joined_code(mut s: App, move theirs: app.pieces.Piece, move got: Joined) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
     let (p, j) = (move theirs, move got)
     defer { p.wipe(); if j.code is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
     if j.yes { app.throttle.record(j.had) }
@@ -220,31 +259,28 @@ fn joined_code(mut s: App, move theirs: app.pieces.Piece, share: bool, move got:
     if a.id != p.id || a.at != p.at { return }
     s.items.asked.busy = false
     if !j.yes { return }
-    if j.code is .Some(t) { code_joined(mut s, t.clone(), share) } else { ask_failed(mut s) }
+    if j.code is .Some(t) { code_joined(mut s, t.clone()) } else { ask_failed(mut s) }
 }
 
-/// Share fills the field that waits there and closes; Show code shows it here, and there.
-fn code_joined(mut s: App, move whole: vault.entry.Totp, share: bool) needs { app.device.Disk } {
+/// It goes to the field that waits there, and is shown there and here.
+fn code_joined(mut s: App, move whole: vault.entry.Totp) needs { app.device.Disk } {
     let t = move whole
     let me = code_who(s).me
     let .Some(p) = s.piece_asked() else { std.text.zeroize(mut t.secret); return }
     defer p.wipe()
     let gave = s.items.asked.back && s.items.split.give_back(p.id, t, s.now)
-    if share && gave {
-        std.text.zeroize(mut t.secret)
-        s.items.split.shown(p.host, p.username, me)
-        s.items.asked.drop()
-        return
-    }
-    if !share { s.items.split.show_there(t, p.totp, s.now) }
+    s.items.split.show_there(t, p.totp, s.now)
     // It has the code: only Done is left, and closing declines nothing.
     if gave { s.items.asked.back = false }
     s.items.asked.forget()
     s.items.asked.code = .Some(move t)
+    s.items.asked.fresh = true
+    s.items.asked.timed = false
+    s.items.asked.came = s.now
     s.items.split.shown(p.host, p.username, me)
 }
 
-/// Copy on Show code's card.
+/// Copy on the code's card.
 fn copy_ask(mut s: App, mut c: ui.Cmds<Msg>) {
     let .Some(t) = s.items.asked.code else { return }
     let .Some(k) = s.code_seen(t) else { return }
@@ -255,19 +291,29 @@ fn copy_ask(mut s: App, mut c: ui.Cmds<Msg>) {
 
 /// Done, Esc: a device whose field still waits hears that there is no code.
 fn close_code(mut s: App) needs { app.device.Disk } {
+    if s.items.asked.stays(s.now) { return }
     let .Some(a) = s.items.asked.piece else { return }
     let (id, host, username) = (a.id.clone(), a.host.clone(), a.username.clone())
     if s.items.asked.back { s.items.split.deny(id, s.now) }
-    s.items.split.shown(host, username, code_who(s).me)
+    let next = move std.mem.replace(mut s.items.asked.next, .None)
+    // One of the same login is not answered by this: it is asked next.
+    if !(if next is .Some(n) { n.host == host && n.username == username } else { false }) { s.items.split.shown(host, username, code_who(s).me) }
     s.items.asked.drop()
+    if move next is .Some(p) { if s.now < p.at + app.pieces.KEEP_FOR { let back = p.back; s.items.asked = CodeAsk { piece: .Some(move p), back } } else { let x = move p; x.wipe() } }
 }
 
 // ------------------------------------------------------------------- drawn
 
 /// What is good now of the code `t`: a whole one, or this device's half once the other device showed it. SECRET.
-pub struct CodeSeen { text: str, left: Option<u64>, period: u64, there: bool }
+pub struct CodeSeen { text: str, left: Option<u64>, period: u64, there: bool, by: str = "" }
 fn App.code_seen(s: App, t: vault.entry.Totp) -> Option<CodeSeen> {
     if t.piece != 0 {
+        if app.system.code_of_watch(s, t) is .Some(w) {
+            let (whole, by) = w
+            defer std.text.zeroize(mut whole.secret)
+            let k = code_now(whole, s.now)?
+            return .Some(CodeSeen { text: k.text, left: if whole.fixed { .None } else { .Some(k.left.to_u64()) }, period: k.period.to_u64(), there: true, by })
+        }
         let c = s.items.split.shown_there(t)?
         let (text, left) = c.current(s.now)?
         return .Some(CodeSeen { text, left, period: c.period, there: true })
@@ -285,7 +331,9 @@ fn code_card(s: App, mut v: ui.View<Msg>, t: vault.entry.Totp, large: bool, move
             app.look.say(mut v, "label", if t.fixed { "CVV" } else { s.t("One-time code") }, app.look.SMALL, ui.FACE_REGULAR, c.soft)
             if seen is .Some(k) {
                 app.look.say(mut v, "value", grouped(k.text), if large { 26.0 } else { 15.0 }, ui.FACE_TABULAR_MONO, c.text)
-                if k.there { app.look.say(mut v, "from", s.words.with("from {0}", [s.t("your other device")]), app.look.SMALL, ui.FACE_REGULAR, c.soft) }
+                if k.there { app.look.say(mut v, "from", s.words.with("from {0}", [if k.by.is_empty() { s.t("your other device") } else { k.by.clone() }]), app.look.SMALL, ui.FACE_REGULAR, c.soft) }
+            } else if !app.system.code_asked_of(s, t).is_empty() {
+                app.look.wrap(mut v, "asking", s.words.with("Asking {0}…", [app.system.code_asked_of(s, t)]), app.look.BODY, c.soft)
             } else if t.piece != 0 {
                 app.look.wrap(mut v, "where", s.t(if s.main_one { "Open the vault with your key to see it" } else { "On your other device: open Vulti there" }), app.look.BODY, c.soft)
             } else { app.look.say(mut v, "value", s.t("Invalid code"), app.look.BODY, ui.FACE_REGULAR, c.error) }
@@ -321,15 +369,14 @@ pub fn draw_code_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 } else if a.failed {
                     app.look.middle(mut v, "none", s.t(if p.totp.fixed { "No CVV here for this card. It comes after this device's next unlock." } else { "No code here for this login. It comes after this device's next unlock." }), app.look.CALLOUT, ui.FACE_REGULAR, c.soft)
                 }
-                let show = s.t(if p.totp.fixed { "Show CVV" } else { "Show code" })
-                if a.back && !a.failed {
-                    // A code field waits there: Share fills it and closes; closing declines.
-                    v.key(.Enter, ui.Mods {}, .Items { msg: .ShowCode { share: true } })
-                    app.look.button(mut v, "share", s.t("Share"), .Primary, !a.busy, c, .Items { msg: .ShowCode { share: true } })
-                    if a.code.is_none() { app.look.button(mut v, "show", show, .Secondary, !a.busy, c, .Items { msg: .ShowCode { share: false } }) }
+                let asks = a.code.is_none() && !a.failed
+                if asks && a.back {
+                    // A code field waits there: closing declines.
+                    v.key(.Enter, ui.Mods {}, .Items { msg: .ShowCode })
+                    app.look.button(mut v, "share", s.t("Share"), .Primary, !a.busy, c, .Items { msg: .ShowCode })
                 } else {
-                    if a.code.is_none() && !a.failed { app.look.button(mut v, "show", show, .Primary, !a.busy, c, .Items { msg: .ShowCode { share: false } }) }
-                    app.look.button(mut v, "done", s.t("Done"), .Secondary, true, c, .Items { msg: .CloseCode })
+                    if asks { app.look.button(mut v, "show", s.t(if p.totp.fixed { "Show CVV" } else { "Show code" }), .Primary, !a.busy, c, .Items { msg: .ShowCode }) }
+                    app.look.button(mut v, "done", s.t("Done"), .Secondary, !a.stays(s.now), c, .Items { msg: .CloseCode })
                 }
             }
         }

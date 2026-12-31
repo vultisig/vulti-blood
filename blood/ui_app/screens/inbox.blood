@@ -217,11 +217,15 @@ fn draw_inbox(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 /// `AppModel.deviceName`: as it called itself in a session, else as the open vault calls it, else its number.
 fn App.tried_name(s: App, x: app.tries.Try) -> str {
-    let heard = s.sharing.auto.tries.name(x.pin)
+    if x.key >= app.tries.OWNERS && s.sharing.auto.tries.name(x.pin).is_empty() { return s.t("Owner's device") }
+    s.known_name(x.pin, x.key)
+}
+/// The same of one of this vault's devices, tried or connected.
+pub fn App.known_name(s: App, pin: [u8], id: u64) -> str {
+    let heard = s.sharing.auto.tries.name(pin)
     if !heard.is_empty() { return heard }
-    if x.key >= app.tries.OWNERS { return s.t("Owner's device") }
-    if s.open.there() { for n in s.open.stored.names { if n.0.to_u64() == x.key && !n.1.is_empty() { return n.1.clone() } } }
-    s.words.with("Device {0}", ["${x.key}"])
+    if s.open.there() { for n in s.open.stored.names { if n.0.to_u64() == id && !n.1.is_empty() { return n.1.clone() } } }
+    s.words.with("Device {0}", ["$id"])
 }
 
 @inline

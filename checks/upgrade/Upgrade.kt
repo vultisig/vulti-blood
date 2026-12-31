@@ -191,6 +191,7 @@ fun main(a: Array<String>) {
         "folders" -> folders(dir, File(a[2]), a[3].split(","), a[4].toLong(), a[5].toInt())
         "desk" -> desk(dir, File(a[2]), a[3].split(","), a[4].toLong(), a[5].toInt())
         "deskback" -> deskback(dir, a[2], File(a[3]), File(a[4]), a[5])
+        "older" -> older(dir, a[2], File(a[3]), File(a[4]), File(a[5]), a[6], a.size > 7)
         "kinds" -> kinds(dir, a[2].split(","), range(a[3]))
         "large" -> large(dir, a[2], a[3].toInt())
         "reach" -> reach(dir, a[2], File(a[3]))

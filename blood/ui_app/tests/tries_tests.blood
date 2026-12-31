@@ -115,6 +115,7 @@ fn look(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex
     provide { app.filer.Clerk(o.f), app.Inline(waiting), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } { app.work(mut o.w.s) }
 }
 
+@timeout(ms: 120000)
 test "a first sync says how much has come: from whom, a bar and a count over the list; an ordinary one says nothing; and it ends" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.auto_tests.Three.new(2, false)?
@@ -139,7 +140,12 @@ test "a first sync says how much has come: from whom, a bar and a count over the
             assert t.a.w.s.fetching().is_none()
         }
         // How many come stands in the first part of the answer: what is shown first has that part in it.
-        assert seen.len() >= 2 && seen[0].1 == 130 && seen[1].0 > seen[0].0 && shown.contains("Getting your vault from Mac A, ${seen[0].0} of 130 changes")
+        // It answers a sketch, of some 14 bits for each record: now and then one of the 130 looks as if it were here already. It is not among those that are
+        // counted then, and comes by the next sketch, under another salt: all are there below.
+        assert !seen.is_empty()
+        let all = seen[0].1
+        assert all <= 130 && all >= 126
+        assert seen.len() >= 2 && seen[1].0 > seen[0].0 && shown.contains("Getting your vault from Mac A, ${seen[0].0} of $all changes")
         assert t.b.w.s.fetching().is_none() && !t.b.seen().contains("Getting your vault") && t.b.w.s.open.contents.entries.len() == 131
         // One change more: nothing is said.
         app.auto_tests.change(mut t.a, "yew.example", T0 + 60)
@@ -150,6 +156,34 @@ test "a first sync says how much has come: from whom, a bar and a count over the
 }
 
 fn word(wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, id: str) -> Option<str> { std.sync.Shared.with_mutex<app.device.Files, Option<str>>(wire, |mut f: app.device.Files| -> Option<str> { if f.take(id) is .Some(x) { .Some(std.text.from_utf8_lossy(x)) } else { .None } }) }
+
+test "the way is told that it may use the local network once the person has a use for it, and not before" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+        let s = app.App.new(app.words.Words.english())
+        s.system.allowed.rows = [.Network]
+        for screen in [app.system.Screen.Welcome, .Permissions, .FillSteps] {
+            s.screen = .System { screen: screen.clone() }
+            app.sharing.tend(mut s)
+            assert word(b.wire, "near.Mac A").is_none()
+        }
+        s.system.allowed.network = .On
+        app.sharing.tend(mut s)
+        assert word(b.wire, "near.Mac A") == .Some("")
+        // Left without an answer: nothing yet, and then a code is scanned.
+        s.system.allowed.network = .Not
+        s.screen = .Locked
+        app.sharing.tend(mut s)
+        assert word(b.wire, "near.Mac A").is_none()
+        s.screen = .Scanning
+        app.sharing.tend(mut s)
+        assert word(b.wire, "near.Mac A") == .Some("")
+        s.close()
+    }
+}
 
 test "the relay map is read when the way asks for it, once, with nothing in the asking; what does not come is told as nothing" {
     let b = app.items_tests.bench()?

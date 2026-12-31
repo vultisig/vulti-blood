@@ -265,16 +265,25 @@ test "desktop extension buttons leave the sheet up for retry and stop after dism
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
     for os in [app.os.Os.Windows, .Linux] {
-        for (browser, folder, label) in [(0u64, false, "Open Extensions"), (0, true, "Show Folder"), (6, true, "Show File")] {
+        for (browser, folder, label) in [(0u64, false, "Copy Address, Open Chrome"), (6, false, "Copy Address, Open Firefox"), (0, true, "Show Folder"), (6, true, "Show File")] {
             let s = app.App.new(app.words.Words.english())
             s.words.os = os
             s.screen = .Unlocked
             s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
             s.sheet = .System { sheet: .Steps { browser } }
             let w = app.walk.Walk.new(move s, "")
-            // No program can open that page of a browser on Linux: the step says it, and has no button.
-            if os == .Linux && !folder { assert w.press(label) != ""; w.s.close(); continue }
+            // Chromium's take that address from no other program: it is copied, and said. On Linux the browser is not started.
+            if !folder { assert seen(mut w).contains(ui_shell.open.BROWSERS[browser].page) }
+            if os == .Linux && !folder && browser == 0 {
+                assert w.press(label) != "" && w.press("Copy Address") == ""
+                assert w.s.todo.len() == 2 && w.s.todo[0] is .CopyPlain { text } && text == "chrome://extensions"
+                provide { app.host.Quiet } { app.system.step_does(mut w.s, browser, folder) }
+                assert w.s.error.is_empty()
+                w.s.close()
+                continue
+            }
             assert w.press(label) == "" && app.system.step_live(w.s, browser)
+            if !folder { assert w.s.todo.len() == 2 && w.s.todo[0] is .CopyPlain { text } && text == ui_shell.open.BROWSERS[browser].page; let _ = try { let _ = w.s.todo.remove(0)?; true } catch { _ => false } }
             assert w.s.todo.len() == 1 && w.s.todo[0] is .System { work: .StepDo { browser: n, folder: f } } && n == browser && f == folder
             w.s.todo = []
             provide { app.host.Quiet } { app.system.step_does(mut w.s, browser, folder) }
@@ -282,7 +291,7 @@ test "desktop extension buttons leave the sheet up for retry and stop after dism
             w.send(.System { msg: .StepDo { browser, folder } })
             assert w.s.todo.is_empty()
             w.send(.System { msg: .ErrorSeen })
-            assert w.press(label) == "" && w.s.todo.len() == 1
+            assert w.press(label) == "" && w.s.todo.len() == if folder { 1u64 } else { 2 }
             w.s.todo = []
             provide { app.host.Told(table) } { app.system.step_does(mut w.s, browser, folder) }
             assert app.system.step_live(w.s, browser)

@@ -45,6 +45,7 @@ fn two() -> Two needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails {
         t.a.now = T0
         let f = app.stored.find(NAME)?
         t.a.alone = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+        t.a.alone.with_code = true
         t.code = t.a.alone.seal_code(PHRASE)?
         app.commit(mut t.a)?
         t.a.open.save_all([app.core_tests.login("amber.example", "ada", "Test-1!amber lamp", "", T0 + 1)?], T0 + 2)?
@@ -212,7 +213,7 @@ test "a run that is left, broken or answered by a stranger leaves the vault as i
         assert c.screen == (app.Screen.Failed { why: "No vault on this device" }) && t.a.flow.on()
         // One that answers the session anyway, with no vault: the pins keep it out.
         let bare = app.call.text(2048, |mut out| mac.pairing.vb_mac_split_qr(t.a.flow.qr, mut out))?
-        provide { app.device.Guarded(kc), app.link.Wire(t.wire, "Stranger") } { let side = app.pair.dial(bare, app.pair.allowed(.None))?; side.end() }
+        provide { app.device.Guarded(kc), app.link.Wire(t.wire, "Stranger") } { let side = app.core_tests.dialled(bare, app.pair.allowed(.None))?; side.end() }
         t.both(3)
         assert t.a.screen is .Failed { .. } && !t.a.open.there() && !t.a.flow.on()
         c.close()

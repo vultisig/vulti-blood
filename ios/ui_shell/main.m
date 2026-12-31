@@ -1,6 +1,7 @@
 // The iPhone app's frame: one scene, one BloodView, what covers it in the app switcher, and what wakes it. Everything a person sees is
 // Blood's (entry.blood). EXPERIMENT, for test vaults alone.
 #import "BloodView.h"
+#import "WatchSeam.h"
 #import "BloodApp.h"
 #include <stdlib.h>
 void ui_metal_begin_early(void);     // pkg/ui/mac/ui_abi.h
@@ -8,7 +9,7 @@ void ui_metal_begin_early(void);     // pkg/ui/mac/ui_abi.h
 void vb_drive(BloodView *view);     // drive.m: works the app by a script, in the simulator's builds alone
 #endif
 
-// entry.blood's numbers for BloodView.post.
+// entry.blood's numbers for BloodView.post; the watch's, from 20, are WatchSeam.m's.
 enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12, FindList = 13, PhotoLeft = 14, PhotoRight = 15 };
 
 #if !TARGET_OS_SIMULATOR
@@ -147,9 +148,9 @@ static NSString *VBReadyFolder(NSString *home) {
     pinch.delegate = self;
     [view addGestureRecognizer:pinch];
     // The kind alone (decision 63): `why` may be a trap's text, which has values in it.
-    view.failed = ^(NSString *why) { (void)why; NSLog(@"Vulti Blood: the view failed, trap %d", (int)blood_last_trap_code()); };
+    view.failed = ^(NSString *why) { (void)why; NSLog(@"Vulti Blood: the view failed, trap %d", (int)blood_last_trap_code()); vb_watch_end(); };
     __weak Page *page = self;
-    view.opened = ^(uint64_t handle) { [page listen:vulti_ios_bell(handle)]; dispatch_async(dispatch_get_main_queue(), ^{ [page deliverSetup]; }); };
+    view.opened = ^(uint64_t handle) { [page listen:vulti_ios_bell(handle)]; dispatch_async(dispatch_get_main_queue(), ^{ [page deliverSetup]; if (page.blood) vb_watch_begin(page.blood); }); };
     [self registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ] withHandler:^(id<UITraitEnvironment> now, UITraitCollection *was) {
         (void)was;
         [page.blood post:now.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? Dark : Light bytes:nil];
@@ -265,10 +266,15 @@ static NSString *VBReadyFolder(NSString *home) {
 // The picture that iOS keeps for the app switcher is taken after this: a plain window lies over everything, sheets too (AppCover,
 // VultiPhoneApp.swift). And the vault locks, with a little of the background's time so that `bye` goes out (lockInBackground).
 - (void)sceneDidEnterBackground:(UIScene *)scene {
+#ifdef VB_CAPTURE_allowed
+    // release/capture: these builds may be captured, the app switcher's picture too. The vault locks all the same.
+    BOOL bare = YES;
+#else
     BOOL bare = NO;
+#endif
 #ifdef VB_DRIVE
     // The broken copy, for the check of what iOS keeps (run.sh, NO_COVER=1): without the cover the kept picture must show the app.
-    bare = getenv("VB_NO_COVER") != NULL;
+    bare = bare || getenv("VB_NO_COVER") != NULL;
 #endif
     if (!_cover && !bare) {
         UIWindow *w = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];

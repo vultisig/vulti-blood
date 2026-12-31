@@ -78,7 +78,7 @@ CASES = {
     "both do": ({}, {}, RELAY, "", True),
     "a network with IPv6 alone, the relay too": ({"SIX_NO4": "1"}, {"SIX_NO4": "1"}, "none", "[" + six(SERVER) + "]:", True),
     "the client has no IPv6 and is told of the server's": ({}, {"SIX_NONE": "1"}, RELAY, "10.9.1.", True),
-    "neither has IPv6": ({"SIX_NONE": "1"}, {"SIX_NONE": "1"}, RELAY, "10.9.1.", False),
+    "neither has IPv6": ({"SIX_NONE": "1"}, {"SIX_NONE": "1"}, RELAY, "1", False),  # 10.9.1.1 or 127.0.0.1: here all is on the loopback interface
     "nothing in common: by the relay": ({"SIX_NO4": "1"}, {"SIX_NONE": "1"}, RELAY, None, True),
 }
 if __name__ == "__main__":

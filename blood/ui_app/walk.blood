@@ -127,7 +127,7 @@ pub fn Walk.settle(mut w: Walk) needs { app.device.Disk, app.device.Keys, app.de
     for _ in 0..16 {
         w.draw()
         if w.once { return }
-        if w.s.todo.is_empty() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
+        if w.s.todo.is_empty() && !w.s.first_backup_due() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
         app.work(mut w.s)
         w.forget_drawn()
         // As the window does after it (`main.window`).
@@ -148,7 +148,7 @@ fn Walk.settle_beside(mut w: Walk) needs { app.device.Disk, app.device.Keys, app
         if now - from > w.longest { w.longest = now - from }
         if now - from >= FELT { w.held = now }
         if w.once || now - began > 60000000000 { return }
-        if w.s.todo.is_empty() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
+        if w.s.todo.is_empty() && !w.s.first_backup_due() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
         // Nothing but jobs that are out: the window sleeps till one rings.
         if w.s.waits() && !w.s.polls() { try { std.tasks.sleep(std.time.Duration { ns: 1000000 })? } catch { std.tasks.Cancelled { .. } => () } }
         from = std.perf.now_ns()
@@ -211,7 +211,9 @@ pub fn Walk.press(mut w: Walk, text: str) -> str {
     ""
 }
 
-pub fn Walk.type_into(mut w: Walk, name: str, text: str) -> str {
+pub fn Walk.type_into(mut w: Walk, name: str, text: str) -> str { w.put_into(name, text, false) }
+/// `whole`: in one piece.
+fn Walk.put_into(mut w: Walk, name: str, text: str, whole: bool) -> str {
     w.draw()
     let all = w.fields()
     let at: Option<u64> = .None
@@ -235,6 +237,15 @@ pub fn Walk.type_into(mut w: Walk, name: str, text: str) -> str {
     if w.scene.focused() != id { return "no focus" }
     // Everything that is there is replaced, a character at a time, as keys do it.
     w.scene.input_with(mut w.s, .Key { key: .Char { ch: 97 }, mods: ui.Mods { cmd: true } }, app.draw, on)
+    if whole {
+        let one = ""
+        one.push(text)
+        // Wiped here, as each system's window does it.
+        let e = ui.Input.Commit { text: move one }
+        w.scene.input_with(mut w.s, e, app.draw, on)
+        match move e { .Commit { text: t, .. } => { let x = move t; std.text.zeroize(mut x) }, _ => () }
+        return ""
+    }
     let k: u64 = 0
     while k < text.len() {
         let d = std.text.decode_char(text, k)
@@ -328,6 +339,18 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
         "lock" => { w.send(.Lock); w.settle(); (true, "") }
         // Lock over what the button begins, without a turn between that would wait for it (never.py).
         "lockover" => { w.once = true; let why = w.press(part(a, 1)); w.once = false; w.send(.Lock); w.settle(); (why == "", why) }
+        // Save, and Lock as soon as Get's store is begun for it: with VULTI_KEY_HOLDS that is always over the store (onlooker.py).
+        "lockstore" => {
+            w.once = true
+            let why = w.press("Save")
+            let turns: u64 = 0
+            while turns < 2000 && (w.s.saving() || w.s.sheet != .None || w.s.quick_of != w.s.open.version) { turns += 1; std.sys.Clock.sleep(std.time.Duration { ns: 5000000 }); app.work(mut w.s) }
+            w.once = false
+            let begun = w.s.quick_of == w.s.open.version
+            w.send(.Lock)
+            w.settle()
+            (why == "" && begun, "$why $turns turns")
+        }
         "press" | "click" => { let why = w.press(part(a, 1)); w.settle(); (why.is_empty(), why) }
         // Get held for its half second (`get_held_tests`): it looks in what the decoy shows.
         "gethold" => {
@@ -346,13 +369,23 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
             w.settle()
             (why.is_empty(), why)
         }
-        // typefile FIELD FILE: as `type`, from a file, so that no script and no log has a secret in it.
-        "typefile" => {
+        // typefile FIELD FILE: as `type`, from a file, so that no script and no log has a secret in it. pastefile: the same in one piece.
+        "typefile" | "pastefile" => {
             let t = try { std.sys.Fs.read_text("${w.dir}/${last(part(a, 2))}")? } catch { _ => return (false, "no file") }
             defer std.text.zeroize(mut t)
-            let why = w.type_into(part(a, 1), t)
+            let why = w.put_into(part(a, 1), t, a[0] == "pastefile")
             w.settle()
             (why.is_empty(), why)
+        }
+        // A vault as the versions before this one made it, with a code beside its picture: `withcode <passphrase> <file>`, while the picture is up.
+        "withcode" => {
+            if !w.s.alone.there() || w.s.screen != .EmergencyPicture { return (false, "no new vault") }
+            let code = try { w.s.alone.seal_code(part(a, 1))? } catch { e => return (false, e.why) }
+            defer std.text.zeroize(mut code)
+            w.s.alone.with_code = true
+            let .Some(b) = app.device.code_png(code) else { return (false, "no picture of it") }
+            let ok = try { std.sys.Fs.write("${w.dir}/${last(part(a, 2))}", b)?; true } catch { _ => false }
+            (ok, if ok { "saved" } else { "not written" })
         }
         "savekey" => {
             let png = if w.s.screen == .EmergencyKey { app.device.code_png(w.s.code) } else if !w.s.shown_code().is_empty() { app.device.code_png(w.s.shown_code()) } else if w.s.picture is .Some(p) { app.device.png_of(p) } else { Option<Vec<u8>>.None }
@@ -366,6 +399,24 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
             w.send(.Image { bytes: b })
             w.settle()
             (true, "")
+        }
+        // longlog COUNT: the summary of the log is one of COUNT records that no other device has, as of a vault that was used for long, until the log changes or the
+        // vault is opened or locked. 14000 are more than a frame. In a locked app's first lines, before it has met another device.
+        "longlog" => {
+            let t = std.text.with_capacity(1 << 21)
+            t.push("{\"records\":[")
+            for i in 0..std.num.parse_u64(part(a, 1)) ?? 1 { t.push("${if i > 0 { "," } else { "" }}\"${std.enc.hex_str(std.crypto.sha256(std.bytes.of_str("record $i")))}\"") }
+            t.push("],\"retired\":[]}")
+            w.s.sharing.auto.held = .Some(std.bytes.of_str(t))
+            (true, "${t.len()} bytes")
+        }
+        // forget: this device's sessions of automatic sync are gone without a "bye", as of a phone whose system took them. With the relays away meanwhile the others do
+        // not hear of it.
+        "forget" => {
+            let n = w.s.sharing.auto.runs.len()
+            w.s.sharing.auto.runs = []
+            app.link.Link.keep([])
+            (n > 0, "$n sessions")
         }
         // benchlogins COUNT: the made-up logins of the Swift app's own run (reports/handoff/mac/baseline-time/BaselineDriver.swift), one save.
         "benchlogins" => {
@@ -434,10 +485,10 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
         }
         "state" => (true, "screen ${w.s.screen.kind()}, hasMain ${w.s.has_main}, entries ${w.s.open.contents.entries.len()}, error ${if w.s.error.is_empty() { "-" } else { w.s.error.clone() }}, checkError ${if w.s.check_error.is_empty() { "-" } else { w.s.check_error.clone() }}")
         "expect" => {
-            // With a time it waits for it, while anything may still come.
+            // With a time it waits for it, while anything may still come: from another device too, as `until` does.
             let from = std.sys.Clock.wall()
             let most = (std.num.parse_f64(part(a, 2)) ?? 0.0) * 1000000000.0
-            while w.find(part(a, 1)).is_none() && w.s.waits() && (std.sys.Clock.wall().ns - from.ns).to_f64() < most { w.until("0.05", |_s| false) }
+            while w.find(part(a, 1)).is_none() && (w.s.waits() || w.s.sharing.auto.on) && (std.sys.Clock.wall().ns - from.ns).to_f64() < most { w.until("0.05", |_s| false) }
             (w.find(part(a, 1)).is_some(), "")
         }
         "expectnot" => (w.find(part(a, 1)).is_none(), "")

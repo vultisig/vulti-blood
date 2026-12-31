@@ -13,6 +13,17 @@ fi
 # A signed update can keep the same entitlements but silently select an
 # empty vault or a different item within the same Keychain access group.
 # Check the assembled Blood app together with the two native callers.
+# A phone has the app installed under its own id. A TEST build gets trial names (release/names.py), which this check refuses below: a trial on a
+# phone needs an app id and profile of its own. The installed app's names come only on purpose: a release build, or VB_OVER_INSTALLED=yes on the
+# owner's word, and then this says what the build will do.
+if [ "${VB_KIND:-test}" != release ]; then
+    if [ "${VB_OVER_INSTALLED:-}" = yes ]; then
+        echo "THIS TEST BUILD HAS THE INSTALLED APP'S NAMES (VB_OVER_INSTALLED=yes): INSTALLED ON A PHONE IT GOES OVER THAT APP'S VAULT AND KEYS" >&2
+    else
+        echo "A device build has the installed app's names only on purpose: VB_KIND=release, or VB_OVER_INSTALLED=yes on the owner's word. A test build is for the simulator." >&2
+        exit 1
+    fi
+fi
 own="$1/app/core/own_name.blood"
 test -s "$own" || { echo "Missing device identity" >&2; exit 1; }
 here=$(cd "$(dirname "$0")" && pwd)

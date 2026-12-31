@@ -20,6 +20,8 @@ pub service List {
     fn codes(site: Option<str>) -> Vec<Code>
     fn remove(codes: [Code]) -> bool
     fn clear() -> bool
+    /// Whether macOS has the app's AutoFill extension switched on. None: it does not say.
+    fn on() -> Option<bool> { .None }
 }
 
 /// `codeLabels`: one name for each site. Its only login's; of several, the one last signed in with (`picked`); else the site.
@@ -86,6 +88,8 @@ extern service Kit {
     @objc("removeCredentialIdentityEntries:completion:") priv fn remove(s: ui_shell.cf.Ref, all: ui_shell.cf.Ref, done: objc.OnceBlock<fn(bool, u64) -> ()>)
     @objc("removeAllCredentialIdentitiesWithCompletion:") priv fn clear(s: ui_shell.cf.Ref, done: objc.OnceBlock<fn(bool, u64) -> ()>)
     @objc("getCredentialIdentitiesForService:credentialIdentityTypes:completionHandler:") priv fn had(s: ui_shell.cf.Ref, of: Option<ui_shell.cf.Ref>, kinds: u64, done: objc.OnceBlock<fn(Option<ui_shell.cf.Ref>) -> ()>)
+    @objc("getCredentialIdentityStoreStateWithCompletion:") priv fn state(s: ui_shell.cf.Ref, done: objc.OnceBlock<fn(Option<ui_shell.cf.Ref>) -> ()>)
+    @objc("isEnabled") priv fn is_on(s: ui_shell.cf.Ref) -> bool
     @objc_block("once") priv fn told(f: (bool, u64) -> ()) -> objc.OnceBlock<fn(bool, u64) -> ()>
     @objc_block("once") priv fn given(f: Option<ui_shell.cf.Ref> -> ()) -> objc.OnceBlock<fn(Option<ui_shell.cf.Ref>) -> ()>
     @objc("serviceIdentifier") priv fn its_service(o: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
@@ -95,6 +99,8 @@ extern service Kit {
 
 /// `ASCredentialIdentityTypesOneTimeCode`; `ASCredentialServiceIdentifierTypeDomain`.
 const CODES: u64 = 4
+/// A system that never answers must not hold a worker for ever.
+const PATIENCE: u64 = 20_000
 const DOMAIN: i64 = 0
 
 /// What is done to the list with some identities.
@@ -114,6 +120,20 @@ pub layer List.Live: List needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, 
         let _ = done.wait(ui_shell.wait.FOREVER)
         objc.once_block_release(move b)
         fine.came()
+    }
+    fn on() -> Option<bool> {
+        let .Some(s) = Kit.store(Kit.store_class()) else { return .None }
+        let .Some(done) = ui_shell.wait.Semaphore.new() else { return .None }
+        let .Some(told) = ui_shell.wait.Semaphore.new() else { return .None }
+        let .Some(yes) = ui_shell.wait.Semaphore.new() else { return .None }
+        let b = Kit.given() { state =>
+            if state is .Some(x) { told.signal(); if Kit.is_on(x) { yes.signal() } }
+            done.signal()
+        }
+        Kit.state(s, b)
+        let _ = done.wait(PATIENCE)
+        objc.once_block_release(move b)
+        if told.came() { .Some(yes.came()) } else { .None }
     }
     fn codes(site: Option<str>) -> Vec<Code> {
         let out: Vec<Code> = []

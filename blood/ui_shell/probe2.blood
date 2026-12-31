@@ -210,7 +210,7 @@ fn others(change: str) needs { std.sys.Stdio, ui_shell.open.Elsewhere, std.tasks
         "site" => say("the page is opened", ui_shell.open.site("https://example.com/"))
         "camera" => say("the camera's settings are opened", ui_shell.open.camera_settings())
         "autofill" => say("the AutoFill settings are opened", in_a_task(.AutofillSettings) is .Yes)
-        "safari" => ui_shell.open.Elsewhere.safari_settings("org.vulti.blood.probe.safari")
+        "safari" => say("Safari shows its settings at the extension", in_a_task(.SafariSettings { extension: "org.vulti.blood.probe.safari" }) is .Yes)
         "reveal" => say("Finder shows a file", ui_shell.open.Elsewhere.reveal("/etc/hosts"))
         "page" => for b in ui_shell.open.browsers() { say("${b.name}'s extensions page is opened", b.extensions()) }
         _ => ()

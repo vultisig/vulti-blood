@@ -1,6 +1,13 @@
 // The way to other devices with macOS's own Bonjour, in the place of core/open_road.blood.
 namespace app
 
+/// Whether this app has iroh, as the layer below says (`Iroh.isLinked`): without it an address of iroh's alone is of no use (core/addresses.blood).
+pub const HAS_IROH: bool = true
+
 pub fn open_road(move o: road.Options) -> road.Road needs { std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } fails { libtailcat.Bad } {
-    provide { nearby_apple.Calls, nearby_apple.Sd.Live, nearby_apple.System, road.Bell.Pipe, road.second.None } { road.Road.open_ringing(move o)? }
+    provide { nearby_apple.Calls } { ringing(move o)? }
+}
+/// Since 0.0.27 a function gives out a layer over the system's calls only if it was handed those.
+fn ringing(move o: road.Options) -> road.Road needs { nearby_apple.Calls, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } fails { libtailcat.Bad } {
+    provide { nearby_apple.Sd.Live, nearby_apple.System, road.Bell.Pipe, iroh_app.Iroh } { road.Road.open_ringing(move o)? }
 }
