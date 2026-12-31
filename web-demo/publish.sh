@@ -17,6 +17,8 @@ elif [ -n "$(git ls-remote "$remote" refs/heads/gh-pages)" ]; then echo "gh-page
 git -C "$root" archive "$rev" web-demo/page web-demo/stamp.py | tar -xf - -C "$t"
 line=$(python3 "$t/web-demo/stamp.py" --check) || { echo "$line" >&2; exit 1; }
 node "$here/paste.cjs" "$t/web-demo/page" || { echo "the paste check fails: not published" >&2; exit 1; }
+# Right after a paste as well: a copy that is let go of unwiped is there in one of three then, after a Lock only now and then.
+NOW=1 RUNS=6 node "$here/paste.cjs" "$t/web-demo/page" || { echo "a paste leaves a copy: not published" >&2; exit 1; }
 node "$here/looks.cjs" "$t/web-demo/page" || { echo "what the page draws does not fit: not published" >&2; exit 1; }
 cp -R "$t/web-demo/page/." "$t/site/"; : > "$t/site/.nojekyll"; chmod 644 "$t/site"/*.*
 git -C "$t/site" add -A
