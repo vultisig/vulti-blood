@@ -38,7 +38,7 @@ done; is "a photo is upright, however the camera was held" 8 $n
 is "its longest side at most what is asked, and never larger than it was" "1000x4 64x48 32x24" "$(ask at "$f/long.jpg" 1000 '0,0' at "$f/held-1.jpg" 5000 '0,0' at "$f/held-6.jpg" 32 '0,0' | cut -d' ' -f1 | paste -sd' ')"
 is "a photo to keep is upright and says nothing of its maker" "400x300, fits, tells nothing" "$(ask photo "$f/held.jpg" 26214400)"
     is "a profile that is sRGB's own changes nothing" "64x48 ff0000 00ff00 0000ff ffffff" "$(ask at "$f/srgb.png" 100 '8,8;56,8;8,40;56,40')"
-    is "a PDF's first page, on white" "600x300 ff0000 ffffff" "$(ask page "$f/page.pdf" 600 '150,150;450,150')"
+    is "a PDF's first page, on white, and sharp enough to fill the window whatever is asked for" "1600x800 ff0000 ffffff" "$(ask page "$f/page.pdf" 560 '400,400;1200,400')"
     is "one with a password, and what is no PDF" "no no" "$(ask page "$f/locked.pdf" 600 '0,0' page "$f/words.txt" 600 '0,0' | paste -sd' ')"
 fi
 echo "$good good, $bad bad"; [ $bad = 0 ]

@@ -18,6 +18,8 @@ echo 'Package { name: "app", src: ".", ffi: .Some { value: Ffi { symbols: [] } }
     sed -n '/^    fn checked_names(folder: str) .*names_in(/p' "$ws/app/core/device.blood"
     echo '}'
     sed -n '/^\(pub \)\{0,1\}fn names_in(/,/^}/p' "$ws/app/core/device.blood"
+    # `stands` and what it asks, to the end of each: on one line, or up to its own closing brace.
+    awk '/^(pub )?fn (stands|folder_over|parts|is_folder)\(/ { on = 1 } on { print } on && (/^}/ || /^(pub )?fn .*}$/) { on = 0 }' "$ws/app/core/device.blood"
 } >app/device.blood
 {
     echo 'namespace app.phone'

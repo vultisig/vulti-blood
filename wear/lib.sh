@@ -27,7 +27,7 @@ if [ -n "$cc" ]; then B=$(ls -d "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/b
 else CC=clang NM=nm STRIP=strip more="-lm -ldl -lpthread"; fi
 absent= extra=
 if [ -n "$calls" ]; then python3 "$here/stubs.py" "$kt" "$appkt" "$calls" "$w"; absent="-include $w/absent.h" extra="$w/absent.c $here/same.c"
-    for n in func_cosigner_first_id func_cosigner_last_id constructor_keyshare_from_bytes func_enroll_cosigner method_keyshare_device_id method_keyshare_epoch; do
+    for n in func_cosigner_first_id func_cosigner_last_id constructor_keyshare_from_bytes func_enroll_cosigner method_keyshare_device_id method_keyshare_epoch method_keyshare_vault_public_key; do
         echo "#define uniffi_vulti_ffi_fn_$n vw_real_$n"
     done >> "$w/absent.h"
 fi

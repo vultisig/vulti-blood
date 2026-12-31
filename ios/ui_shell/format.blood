@@ -26,10 +26,12 @@ fn phone_format(ask: app.host.Now) -> Option<app.host.Said> needs { ui_shell.wor
 fn system_format(ask: app.host.Now) -> Option<app.host.Said> needs { std.Unsafe, std.os.Libc } {
     match ask {
         .Ago { .. } | .Day { .. } | .DayAndTime { .. } | .Time { .. } | .When { .. } | .Size { .. } | .Number { .. } => {
-            provide { objc.Runtime, objc.DarwinAutoreleasePool, ui_shell.cf.Sys, ui_shell.words.Cf, ui_shell.words.Words.Live, ui_shell.words.Calendar.Live } {
-                phone_format(ask)
-            }
+            provide { objc.Runtime, ui_shell.cf.Sys, ui_shell.words.Cf } { foundation_format(ask) }
         }
         _ => .None
     }
+}
+/// Since 0.0.27 a function gives out a layer over the system's calls only if it was handed those.
+fn foundation_format(ask: app.host.Now) -> Option<app.host.Said> needs { std.Unsafe, std.os.Libc, objc.Runtime, ui_shell.cf.Sys, ui_shell.words.Cf } {
+    provide { objc.DarwinAutoreleasePool, ui_shell.words.Words.Live, ui_shell.words.Calendar.Live } { phone_format(ask) }
 }

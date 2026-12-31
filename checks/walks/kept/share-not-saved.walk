@@ -1,0 +1,14 @@
+seed	600222	4
+W	setup
+B	add	amber.example	ada	Zq72-lamp!	note 41
+W	share	B
+B	look	17
+B	disk	full
+B	press	Shared	0
+W	share	B
+B	disk	good
+B	kill
+B	start
+B	open
+W	pass	60
+W	share	B

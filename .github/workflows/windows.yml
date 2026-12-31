@@ -58,6 +58,13 @@ jobs:
         env: { LICENSE: "${{ github.workspace }}/LICENSE", SYMBOLS: /opt/win/symbols.otf, VULTI_SRC: /tmp/vulti, ONLY: "${{ inputs.only }}" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with: { name: "programs-${{ matrix.arch }}", path: "${{ runner.temp }}/out", retention-days: 1, if-no-files-found: error }
+      # What a person installs and tries (reports/production/TEST-NOW.md): the test build alone, the very files that the steps below install, unsigned, with no vault.
+      - name: The test build for a person
+        run: |
+          d="$RUNNER_TEMP/try"; mkdir "$d"; for x in exe msi; do cp "$RUNNER_TEMP/out/setup-0.0.1.$x" "$d/Vulti-Blood-Screens-TEST-${ARCH}$([ $x = exe ] && echo -setup).$x"; done; cp checks/windows/try/* "$d/"
+          (cd "$d" && sha256sum Vulti-* | tee SHA256SUMS); { echo "Test build, $ARCH, commit $(git rev-parse HEAD):"; echo '```'; cat "$d/SHA256SUMS"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with: { name: "vulti-blood-TEST-windows-${{ matrix.arch }}", path: "${{ runner.temp }}/try", retention-days: 14, if-no-files-found: error }
   windows:
     needs: build
     if: "!cancelled()"
@@ -74,6 +81,7 @@ jobs:
         with: { name: "programs-${{ matrix.arch }}", path: programs }
       - { name: The keys' calls, if: "!cancelled()", run: 'checks/windows/runner.sh $P keys' }
       - { name: The port of the keys, if: "!cancelled()", run: 'checks/windows/runner.sh $P port' }
+      - { name: The times of the app's files, if: "!cancelled()", run: 'checks/windows/runner.sh $P times' }
       - { name: The helpers' door, if: "!cancelled()", run: 'checks/windows/runner.sh $P door' }
       - { name: The accounts of one PC, if: "!cancelled()", run: 'checks/windows/runner.sh $P accounts' }
       - { name: "Pictures, codes in photos, PDF", if: "!cancelled()", run: 'checks/windows/runner.sh $P pictures' }
@@ -84,6 +92,7 @@ jobs:
       - { name: The release build as a person uses it, if: "!cancelled()", run: 'checks/windows/runner.sh $P hand' }
       - { name: The browsers, if: "!cancelled()", run: 'checks/windows/runner.sh $P browsers' }
       - { name: A login filled by the app itself, if: "!cancelled()", run: 'checks/windows/runner.sh $P fill' }
+      - { name: Start anew over a file that another program holds, if: "!cancelled()", run: 'checks/windows/runner.sh $P anew' }
       - { name: A disk that never answers, if: "!cancelled()", run: 'checks/windows/runner.sh $P never' }
       - { name: A fault leaves no dump, if: "!cancelled()", run: 'checks/windows/runner.sh $P fault' }
       - { name: The toolkit's own test, if: "!cancelled()", run: 'checks/windows/runner.sh $P toolkit' }

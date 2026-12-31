@@ -83,11 +83,12 @@ def one(ours):
     try: a.wait(8)
     except Exception: a.kill()
     e.x.close(); d.close(); time.sleep(1); return out
-os.makedirs(W); R = {"released 26.9": [], "blood": []}
-try:
-    for i in range(N):
-        for k in R:
-            shutil.rmtree(W + "/pol", True); r = one(k == "blood"); R[k].append(r); print(k, r, flush=True)
-finally: shutil.rmtree(W, True)
-for s in R["blood"][0]:
-    print(f"{s:28}", " | ".join(f"{k}: {st.median(r[s][0] for r in v):.0f} ms ({st.median(r[s][1] or 0 for r in v):.0f}), processor {st.median(r[s][2] for r in v):.0f} ms" for k, v in R.items()))
+if __name__ == "__main__":
+    os.makedirs(W); R = {"released 26.9": [], "blood": []}
+    try:
+        for i in range(N):
+            for k in R:
+                shutil.rmtree(W + "/pol", True); r = one(k == "blood"); R[k].append(r); print(k, r, flush=True)
+    finally: shutil.rmtree(W, True)
+    for s in R["blood"][0]:
+        print(f"{s:28}", " | ".join(f"{k}: {st.median(r[s][0] for r in v):.0f} ms ({st.median(r[s][1] or 0 for r in v):.0f}), processor {st.median(r[s][2] for r in v):.0f} ms" for k, v in R.items()))

@@ -18,7 +18,7 @@ if [ "$step" = all ] || [ "$step" = build ]; then
     cp "$root/mac/swift/Sources/CVbMac/vb_mac.h" "$s/vulti_ffiFFI/"; cp "$app/bindings/swift/vulti_ffiFFI.h" "$s/rust_ffiFFI/"
     printf 'module vulti_ffiFFI {\n    header "vb_mac.h"\n    export *\n}\n' > "$s/vulti_ffiFFI/module.modulemap"
     printf 'module rust_ffiFFI {\n    header "vulti_ffiFFI.h"\n    export *\n}\n' > "$s/rust_ffiFFI/module.modulemap"
-    for t in WatchTalk SpeedBlood; do cp "$root/mac/swift/DropIn/vulti_ffi.swift" "$here/linux/Compat.swift" "$s/$t/"; done
+    for t in WatchTalk SpeedBlood; do cp "$root/mac/swift/DropIn/vulti_ffi.swift" "$here/linux/Compat.swift" "$s/$t/"; python3 "$root/watch/kept-facts.py" "$s/$t/vulti_ffi.swift"; done
     for t in RustCore SpeedRust; do sed 's/vulti_ffiFFI/rust_ffiFFI/g' "$app/bindings/swift/vulti_ffi.swift" > "$s/$t/vulti_ffi.swift"; done
     cp "$here/linux/Compat.swift" "$s/SpeedRust/"
     for t in SpeedBlood SpeedRust; do cp "$root/watch/Speed.swift" "$s/$t/"; done

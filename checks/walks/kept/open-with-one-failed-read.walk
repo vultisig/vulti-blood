@@ -1,0 +1,6 @@
+seed	5	1
+W	setup
+A	lock
+A	disk	blink	0	slots/
+A	open
+A	disk	good

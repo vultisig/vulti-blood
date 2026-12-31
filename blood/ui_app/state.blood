@@ -507,6 +507,8 @@ pub struct App {
     look_idle: bool = false
     /// A change of the person's was refused by the disk, and no save went well since.
     unsaved: bool = false
+    /// The last save was refused, whoever's it was: what is shown is not on the disk, and nothing of it is given to anybody (`app.share.pack_from`).
+    refused: bool = false
     /// Since when a Lock waits for a save, in Unix seconds. 0: none does.
     lock_from: u64 = 0
     /// When a save that Lock came over is given up. 0: none is out.
@@ -665,6 +667,7 @@ pub fn App.close(mut s: App) {
     s.clear_backup()
     s.lock_from = 0
     s.unsaved = false
+    s.refused = false
     s.forget_pictures = true
     s.forget_drawn = true
     s.let_key = true
@@ -1551,6 +1554,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.w = info.w
             s.tall = info.h
             s.fit_height()
+            lay_text(mut s)
             // fit_height handles height changes. fit_list checks the viewport and
             // headers after dispatch. Only letter tiles reflow inside the list.
             if old_h == s.h && across != s.tiles_across() && s.open.there() { s.lay_out() }

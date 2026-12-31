@@ -27,6 +27,16 @@ def arm(n):
             f" bl __real_{n}\n{at('vb_regs')}{q}{z} add x16, x16, 512\n{x}{at('vb_save')} ldp x17, x30, [x16]\n mov sp, x17\n{at('vb_busy')} stlr wzr, [x16]\n ret\n")
 
 
+def arm32(n):
+    at = lambda s: f" movw r12, #:lower16:({s} - (9f + 8))\n movt r12, #:upper16:({s} - (9f + 8))\n9: add r12, pc, r12\n"
+    c = "".join(f" ldr r6, [r5, {4 * i}]\n str r6, [sp, {4 * i}]\n" for i in range(ARGS))
+    z = "".join(f" vmov.i8 q{i}, 0\n" for i in (*range(4), *range(8, 16)))
+    return (f" .globl __wrap_{n}\n .type __wrap_{n}, %function\n__wrap_{n}:\n push {{r4, r5, r6, lr}}\n{at('vb_busy')} mov r5, 1\n1: ldrex r4, [r12]\n cmp r4, 0\n bne 2f\n"
+            f" strex r4, r5, [r12]\n cmp r4, 0\n bne 1b\n dmb ish\n b 3f\n2: clrex\n pop {{r4, r5, r6, lr}}\n b __real_{n}\n3:\n{at('vb_save')} str sp, [r12]\n add r5, sp, 16\n"
+            f"{at('vb_top')} mov sp, r12\n{c} bl __real_{n}\n{at('vb_regs')} vstmia r12!, {{d0-d15}}\n vstmia r12!, {{d16-d31}}\n{z} add r12, r12, 256\n stm r12, {{r0-r3, lr}}\n"
+            f"{at('vb_save')} ldr sp, [r12]\n{at('vb_busy')} mov r4, 0\n dmb ish\n str r4, [r12]\n pop {{r4, r5, r6, pc}}\n")
+
+
 def intel(n):
     c = "".join(f" movq {8 + 8 * i}(%rsp), %r10\n movq %r10, {8 * i}(%r11)\n" for i in range(ARGS))
     v = "".join(f" movdqu %xmm{i}, {16 * i}+vb_regs(%rip)\n" for i in range(16))
@@ -76,7 +86,7 @@ else:
     arch, nm, obj, out = sys.argv[1:]
     names = sorted(set(re.findall(r" U (vb_mac_\w+)", subprocess.run([nm, obj], check=True, capture_output=True, text=True).stdout)))
     assert names
-    one = {"aarch64": arm, "x86_64": intel}[arch]
-    open(out, "w").write(" .bss\n .balign 4096\n .globl vb_deep\nvb_deep: .zero %d\n .globl vb_top\nvb_top: .zero 4096\n .globl vb_regs\nvb_regs: .zero 1024\nvb_save: .zero 64\nvb_busy: .zero 64\n .text\n .balign 16\n" % (DEEP + 4096)
+    one = {"aarch64": arm, "arm": arm32, "x86_64": intel}[arch]
+    open(out, "w").write((" .syntax unified\n .arm\n .fpu neon\n" if arch == "arm" else "") + " .bss\n .balign 4096\n .globl vb_deep\nvb_deep: .zero %d\n .globl vb_top\nvb_top: .zero 4096\n .globl vb_regs\nvb_regs: .zero 1024\nvb_save: .zero 64\nvb_busy: .zero 64\n .text\n .balign 16\n" % (DEEP + 4096)
                          + "".join(map(one, names)) + ' .section .note.GNU-stack,"",%progbits\n')
     print(" ".join(f"-Wl,--wrap={n}" for n in names))

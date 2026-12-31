@@ -63,17 +63,18 @@ if look "the program" env -u BLOOD_JOBS blood build app.main --release --symbols
     if look "devices.sh" "$here/devices.sh" "$ws.eye" "$ws.eye.devices"; then look "onlooker.py" python3 "$here/../ui_secure/app/onlooker.py" "$ws.eye" "$ws.eye.devices" || {
         # Red, the devices' folder stays: what it saw may lie in that folder, not in the program. Test vaults only.
         rm -rf "$ws.onlooker-red"; mv "$ws.eye.devices" "$ws.onlooker-red"; echo "slow: the devices are kept in $ws.onlooker-red"; }; fi
+    # The same beside other work: a save takes the vault longer than its decoy, and on a busy machine that would show.
+    if [ -d "$ws.eye.devices" ]; then look "onlooker.py, beside other work" python3 "$here/../ui_secure/app/onlooker.py" busy "$ws.eye" "$ws.eye.devices" two || :; fi
     # Nothing of a test in a release build of the same app, and the check that says so can still fail (release/gate.sh; some four minutes).
     look "release gate" sh "$here/../../release/gate.sh" "$ws.eye" "$ws.eye.release" || :
     if look "walk.sh" "$here/walk.sh" "$ws.eye" "$ws.eye.walk"; then look "steps.py" python3 "$here/../ui_secure/app/steps.py" "$ws.eye" "$ws.eye.walk" || :; look "pasted.py" python3 "$here/pasted.py" "$ws.eye" "$ws.eye.walk" || :; look "never.py" python3 "$here/never.py" "$ws.eye" "$ws.eye.walk" || :; look "files_tell.py" python3 "$here/../ui_secure/app/files_tell.py" "$ws.eye" "$ws.eye.walk" || :; fi
 fi
 rm -rf "$ws.eye" "$ws.eye.devices" "$ws.eye.walk"
 # The iPhone's own entry, worked by its scripts without a screen: a vault is made with its picture alone, and opened again (ios/ui_shell/check/walk.sh; five
-# minutes, with the 0.0.25 compiler that next.sh builds once). It says nothing of UIKit, the sheets or the Keychain.
-R=${VB_NEXT:-$HOME/.cache/vulti-blood-0.0.25}; ios=$here/../../ios/ui_shell
+# minutes). It says nothing of UIKit, the sheets or the Keychain.
+ios=$here/../../ios/ui_shell
 iphone() {
-    [ -x "$R/app-check-bin/blood" ] || { echo "no 0.0.25 compiler in $R: next.sh builds it, once"; return 1; }
-    ( unset BLOOD_JOBS BLOOD_DB; export PATH="$R/app-check-bin:$PATH" BLOOD_STD_STORE="$R/app-check-std" BLOOD_CACHE_DIR="$R/use/iphone"
+    ( unset BLOOD_JOBS BLOOD_DB
       sh "$ios/check/types.sh" "$ws.iphone" && sh "$ios/check/walk.sh" "$ws.iphone" "$ws.iphone.walk" "$ios/scripts/first.txt" "$ios/scripts/again.txt" ) || return 1
     echo "made and opened again; no UIKit, no Keychain"
 }

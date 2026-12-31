@@ -29,11 +29,13 @@ fn taken(at: u64) -> Option<(Vec<u8>, u64, u64)> needs { Codecs } {
 fn as_pixels(at: u64) -> Option<ui_shell.picture.Pixels> needs { Codecs } { match move taken(at) { .Some(t) => { let (rgba, width, height) = move t; .Some(ui_shell.picture.Pixels { width, height, rgba }) }, .None => .None } }
 fn as_file(at: u64) -> Option<Vec<u8>> needs { Codecs } { match move taken(at) { .Some(t) => { let (b, _, _) = move t; .Some(b) }, .None => .None } }
 
+/// The longer side of a page in pixels, as on Linux: the screens ask for the small one beside a file, and it can be opened to fill the window.
+const PAGE_SIDE: u64 = 1600
 /// One page per request. Keep no native document or decrypted stream between turns.
 pub fn pdf_page(data: [u8], side: u64, page: u64) -> Option<ui_shell.picture.Pixels> needs { Codecs } {
     if data.is_empty() || data.len() >= 2147483648 || side == 0 || side > 8192 || page >= 4294967295 { return .None }
     let count: [u32; 1] = [0]
-    let p = as_pixels(Codecs.page_at(data, side, page, mut count))?
+    let p = as_pixels(Codecs.page_at(data, std.num.max(side, PAGE_SIDE), page, mut count))?
     if count[0].to_u64() <= page { p.wipe(); return .None }
     p.pages = count[0].to_u64()
     .Some(move p)

@@ -114,7 +114,11 @@ fn draw_under_pills(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 if all.is_empty() { v.row("none", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => app.look.say(mut v, "t", s.t("Not shared with anyone yet"), app.look.BODY, ui.FACE_REGULAR, c.dim) } }
                 for i in 0..all.len() {
                     if i > 0 { row_rule(mut v, "r$i", c) }
-                    v.row_ix(i, ui.Box { h: .Fixed { pt: PILL_MEMBER }, align: .Center }) { mut v => two_lines(mut v, all[i].name, s.member_line(all[i]), s.list_room(0.0), c) }
+                    let line = s.member_line(all[i])
+                    v.row_ix(i, ui.Box { h: .Fixed { pt: PILL_MEMBER }, align: .Center }) { mut v => two_lines(mut v, all[i].name, line, s.list_room(0.0), c) }
+                    // Its two lines are drawn for the eye alone.
+                    v.describe_name("${all[i].name}, $line")
+                    v.describe_role(.Label)
                 }
             }
         }

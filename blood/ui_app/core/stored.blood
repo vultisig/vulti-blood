@@ -467,6 +467,7 @@ fn write_held(new: [Sealed]) needs { app.device.Disk, key_shares.Vc } fails { ap
     prepare()?
     if !round(new) { fail unwritten() }
     app.device.Disk.remove(NO_VAULT)
+    app.places.mark_had()
 }
 
 fn Stored.write_at(keys: Stored, s: Stored, slot: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
@@ -577,9 +578,10 @@ const UNREAD_BEFORE: str = "main/unread"
 @derive(Copy, Eq, Show) pub enum Unread { No, Once, Again }
 /// Asked at each start, and when another vault of this device comes to the front. `noted`: this run of the app has made such a note already, so that one that
 /// is there may be its own.
-pub fn main_unread(mut noted: bool) -> Unread needs { app.device.Disk } {
+/// `there`: what `main_there` said, asked once for this and for whether there is one: of two reads the second alone may fail.
+pub fn main_unread(there: Option<bool>, mut noted: bool) -> Unread needs { app.device.Disk } {
     let before = app.device.Disk.checked_read(UNREAD_BEFORE)
-    if app.device.Disk.checked_read(MAIN).is_some() { if !(before is .Some(.None)) { app.device.Disk.remove(UNREAD_BEFORE) }; return .No }
+    if there.is_some() { if !(before is .Some(.None)) { app.device.Disk.remove(UNREAD_BEFORE) }; return .No }
     match before {
         .Some(.Some(_)) => if noted { .Once } else { .Again }
         .Some(.None) => { noted = true; let _ = app.device.Disk.write(UNREAD_BEFORE, []); .Once }
@@ -597,7 +599,9 @@ pub fn unread_since(now: u64) -> bool needs { app.device.Disk } {
 const UNREAD_APART: u64 = 120
 
 /// There is no main vault, for sure: before one is taken in.
-pub fn no_main() -> bool needs { app.device.Disk } { app.device.Disk.checked_read(MAIN) is .Some(.None) }
+pub fn no_main() -> bool needs { app.device.Disk } { main_there() == .Some(false) }
+/// Whether there is a main vault. None: its file cannot be read.
+pub fn main_there() -> Option<bool> needs { app.device.Disk } { let f = app.device.Disk.checked_read(MAIN)?; .Some(f.is_some()) }
 pub fn has_main() -> bool needs { app.device.Disk } { app.device.Disk.read(MAIN).is_some() }
 pub fn main_one_device() -> bool needs { app.device.Disk } {
     // Read whether it counts or not: a session of the vault reads it too, and when it was last read is on the disk.
@@ -732,7 +736,7 @@ fn all_held() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } 
     }
     if !listed { fail unread() }
     if still { fail unwritten() }
-    let _ = app.device.Disk.write(NO_VAULT, [])
+    let _ = app.device.Disk.write(NO_VAULT, []); app.device.Disk.remove(app.places.HAD)
     app.device.Disk.moved()
     // Without room for them the vaults are gone all the same.
     try { prepare()? } catch { _ => () }
@@ -757,7 +761,7 @@ fn Stored.remove_held(s: Stored) -> bool needs { app.device.Disk, key_shares.Vc 
             if app.device.Disk.checked_remove(f).is_none() { fail unwritten() }
         }
         app.beside.clear()
-        let _ = app.device.Disk.write(NO_VAULT, [])
+        let _ = app.device.Disk.write(NO_VAULT, []); app.device.Disk.remove(app.places.HAD)
         app.device.Disk.moved()
     }
     let all = true
