@@ -62,12 +62,12 @@ wear	E	run	-	-	release/build.sh wear ends 0 (4438); same bytes twice only on 0.0
 wear	V	run	-	-	Cases, residue, ct on 0.0.27 (0dda65b3, same library bytes). 26.9 engine tests were on 0.0.25: rerun checks/wear/engine.sh on 565f42c7.
 windows	F	nobody	-	-	No row-by-row feature walk: reports/ledger.md has 2 of 204 built-with-evidence, rest part. Windows session on the runner. Extension comes from stores (owner).
 windows	U	nobody	-	-	No released<->Blood move or sync run on Windows (engine runs are Linux). Windows session: checks/upgrade move.py on the runner beside the 26.9 installer it builds. Side by side files: 15 checks.
-windows	I	red	reports/production/windows.md	The released store taken over in place (decision 74): not begun here.	MSI now exists (upgrade code from env); the store take-over is missing. Windows session.
-windows	S	red	reports/review-2026-12-30/secure.md	a picture with the emergency key in it is encoded without a wipe	Not mended: pictures_win.blood still calls plain png_encode; blood/ui_secure/pictures/callers.patch unapplied though pin has the codecs. Windows/secure session.
+windows	I	red	reports/production/windows.md	The released store taken over in place (decision 74): not begun here.	Store take-over missing; not owed now: decision 77 puts upgrade in place last.
+windows	S	red	reports/review-2026-12-30/secure.md	a picture with the emergency key in it is encoded without a wipe	Picture wipe and card reader mended on vulti-wip/pictures-wiped 87d2585aa, not on main; its Windows run 53037458544 has no result.
 windows	T	green	reports/production/windows.md	`release/check.py` finds 0 of 53 marks. The same bytes here and on GitHub	Release build x64 and arm64 on 0.0.27; identity sealed by DPAPI. Plain-file red mended. TEST packages keep stand-in keys by design.
 windows	C	green	reports/production/windows.md	| The core's cases against the Rust: 3,560,991 each | 0 wrong | 0 wrong |	Real Windows x64 and arm64, pin 565f42c7.
 windows	P	red	reports/production/windows.md	Slower on x64: `newLogin` 1.73 (a microsecond), the list by date 1.38	Core rows still over the Rust (x64, arm64), no mend landed. App start, size beat released. Core session.
-windows	M	run	-	-	Workflow (cases, scripts 520, installers, dead disk) last whole green on 4436: rerun on current build. No walks, fuzz, two-PC, bad-network or kill run on Windows.
+windows	M	run	-	-	Windows session: workflow with walk (520/520 at 4436) and a kill running on 4440 (run 53036535968). Then fuzz, two PCs, bad network, kill mid-save.
 windows	H	device	-	-	Windows 11 PC with TPM and Hello: release build makes a vault, camera, Wi-Fi, graphics card, SmartScreen (needs-windows.md).
 windows	D	run	-	-	Follow release/README + windows/pkg/toolchain/get.sh on a fresh machine; workflow builds from pins but the docs have not been followed clean.
 windows	E	green	reports/production/windows.md	`release/check.py` finds 0 of 53 marks. The same bytes here and on GitHub	One command, EXE and MSI same bytes on two machines (3733c8613), pins in release/pins, steps in release-steps.md W. owner: signing.
