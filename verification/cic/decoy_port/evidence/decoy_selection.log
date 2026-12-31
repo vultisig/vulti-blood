@@ -1,21 +1,27 @@
-K2 direct-lib [pCIC]: 12 target(s), 471 linked fn(s) (admit=6395ms select=39ms inspect=983ms link=203ms)
+K2 direct-lib [pCIC]: 18 target(s), 477 linked fn(s) (admit=7226ms select=29ms inspect=1615ms link=284ms)
   tier: L2-BIR (interim M2 VCG, llvm-unverified)
   prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
-PROVED vproof.blood_admit [pCIC total]: goals=3/3 paths=2 traps=0 safety=0 steps=61041 taint=public time=667168us
-PROVED vproof.blood_clear [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=36478 taint=public time=274964us
-PROVED vproof.blood_find [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=77589 taint=public time=857661us
-PROVED vproof.blood_switch [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=16156 taint=public time=99625us
-PROVED vproof.same_admit [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=17461 taint=public time=120672us
-PROVED vproof.same_clear [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=18394 taint=public time=127169us
-PROVED vproof.same_find [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=34535 taint=public time=255802us
-PROVED vproof.same_switch [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=20110 taint=public time=126344us
-PROVED vproof.swift_admit [pCIC total]: goals=3/3 paths=2 traps=0 safety=0 steps=60641 taint=public time=650157us
-PROVED vproof.swift_clear [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=36096 taint=public time=297065us
-PROVED vproof.swift_find [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=78435 taint=public time=1357548us
-PROVED vproof.swift_switch [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=24711 taint=public time=183477us
-MODULAR_CLOSURE ok (10 callee edge(s), all proved in this run)
-BOUNDARY ok=true headlines=51 spec_consts=36 contract_consts=51 axioms=[Classical.choice, Quot.sound, propext] time=11ms
-VC_LOCK root=ce7c197fc0ec4c8ed775b5a732f15622e4b3d5390756c0ca13cf815b6cdde1ff receipts=39 theorems=0 prove_total=13775ms
-SPEC_LOCK root=5aea7b3e3ee2e5ff466b114c28050254e3d62717967492b20c49347c12e7e031 spec_consts=36
+PROVED vproof.blood_admit [pCIC total]: goals=3/3 paths=2 traps=0 safety=0 steps=61041 taint=public time=892286us
+PROVED vproof.blood_clear [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=36478 taint=public time=386529us
+PROVED vproof.blood_clear_unread [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=64 taint=public time=513us
+PROVED vproof.blood_find [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=77589 taint=public time=1260066us
+PROVED vproof.blood_refuse_unread [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=51327 taint=public time=574998us
+PROVED vproof.blood_switch [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=16156 taint=public time=141244us
+PROVED vproof.same_admit [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=17461 taint=public time=175576us
+PROVED vproof.same_clear [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=18394 taint=public time=188339us
+PROVED vproof.same_clear_unread [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=21982 taint=public time=337207us
+PROVED vproof.same_find [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=34535 taint=public time=364355us
+PROVED vproof.same_refuse_unread [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=27153 taint=public time=402406us
+PROVED vproof.same_switch [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=20110 taint=public time=183578us
+PROVED vproof.swift_admit [pCIC total]: goals=3/3 paths=2 traps=0 safety=0 steps=60641 taint=public time=843414us
+PROVED vproof.swift_clear [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=36096 taint=public time=362085us
+PROVED vproof.swift_clear_unread [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=29046 taint=public time=286192us
+PROVED vproof.swift_find [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=78435 taint=public time=936846us
+PROVED vproof.swift_refuse_unread [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=79 taint=public time=628us
+PROVED vproof.swift_switch [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=24711 taint=public time=224276us
+MODULAR_CLOSURE ok (14 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=72 spec_consts=54 contract_consts=72 axioms=[Classical.choice, Quot.sound, propext] time=15ms
+VC_LOCK root=18bdb29e407a2e1c029ee98fb649d3acd9e0100ae3826d46824c92c76a75b2a7 receipts=54 theorems=0 prove_total=14745ms
+SPEC_LOCK root=96a3d796eb6f82b80f29e251a4316effd7513b3f89bf3299b3ad5bf5d3e1678a spec_consts=54
   wrote spec lock -> decoy_selection.spec.lock
-  wrote .bproof (1505159 B) -> decoy_selection.bproof
+  wrote .bproof (1522154 B) -> decoy_selection.bproof

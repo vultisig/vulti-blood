@@ -4,9 +4,15 @@ same_find.verified
 swift_admit.verified
 blood_admit.verified
 same_admit.verified
+swift_refuse_unread.verified
+blood_refuse_unread.verified
+same_refuse_unread.verified
 swift_switch.verified
 blood_switch.verified
 same_switch.verified
 swift_clear.verified
 blood_clear.verified
 same_clear.verified
+swift_clear_unread.verified
+blood_clear_unread.verified
+same_clear_unread.verified
