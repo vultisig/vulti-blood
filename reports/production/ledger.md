@@ -1,10 +1,10 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main cff098ac (2026-12-31T20:28:09+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main 24bde638 (2026-12-31T20:52:34+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no owner of one (who should: below). **as released**: the released app has it alike and decision 55 keeps it. Column **E** is the owner's: shown, not counted. The extensions rewritten in Blood are a plan and no condition: left out. 
 
-**17 green, 0 as released, 25 red, 42 run, 29 device, 43 nobody.**
+**17 green, 0 as released, 25 red, 40 run, 31 device, 43 nobody.**
 
 ## Where we stand on the six steps (decision 77)
 
@@ -27,7 +27,7 @@ Built by `checks/ledger/production.py` from main cff098ac (2026-12-31T20:28:09+0
 
 | Platform | F | U | I | S | T | C | P | L | M | H | R | D | E | V | Rows built / fully evidenced |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Mac | run | run | run | 🔴 heap | run | run | 🔴 | run | run | device | 🔴 | run | 🔴 | run | 205 / 0 of 219 |
+| Mac | run | device | device | 🔴 heap | run | run | 🔴 | run | run | device | 🔴 | run | 🔴 | run | 205 / 0 of 219 |
 | iPhone | 🔴 | device | device | 🔴 heap | run | run | nobody | run | run | device | 🔴 | run | 🔴 | run | 6 / 0 of 201 |
 | Apple Watch | 🔴 | run | run | nobody heap | nobody | run | 🔴 | run | run | device | 🔴 | run | 🔴 | run | 0 / 0 of 10 |
 | Android | 🔴 | device | 🔴 | 🔴 heap | 🟢 | run | device | nobody | nobody | device | device | run | run | run | 7 / 0 of 196 |
@@ -83,7 +83,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### F: Features of the releases to 26.9
 
-- run Mac: Old rows 82/86/87 since built, by code read. 205/219 built, 33 run on a Mac (reports/ledger.md). Mac agent: TEST-NOW "Mac" and extension steps on 4439.
+- run Mac: Mac queue 178 (Mac offline since 31 Dec 20:35). Old rows 82/86/87 since built, by code read. 205/219 built, 33 run on a Mac (reports/ledger.md). Mac agent: TEST-NOW "Mac" and extension steps on 4439.
 - 🔴 iPhone: System AutoFill suggestions missing; live entry refuses the List jobs (entry.blood). iOS/shell session to build. (`reports/production/TEST-NOW.md` 5dbca7a5)
 - 🔴 Apple Watch: Watch at setup is missing. Engine of 26.9 passes on Linux; the watch app with it has not been built (W4 ran, W5a not). Watch/screens sessions. (`reports/production/TEST-NOW.md` 7255c149)
 - 🔴 Android: Released Android app co-signs with a watch; the Blood phone app has no watch link. No landing adds it. Android session. (`reports/production/TEST-NOW.md` 6890cae6)
@@ -98,7 +98,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### U: Moves across and back, mixed devices sync, side by side nothing fights (decision 73; ships first)
 
-- run Mac: Linux 27/27 each with 26.6-26.9; large-vault red mended (all runs again on 4436). Mac agent: for-devices.md U2, U3 and side by side with released app.
+- device Mac: device, owner present: it touches the released app on the owner's Mac (side by side; its folder read in place). Linux part shown.
 - device iPhone: iPhone and Mac unlocked together on 4422 (owner). Never with released app: for-devices.md U4 (pair, sync, back, side by side) on the iPhone Air.
 - run Apple Watch: Stored share read and answered both ways on Linux. Run watch-apple.md entry W steps 4-5 in paired simulators (with released iPhone app).
 - device Android: Android phone: released 26.9 beside ours: pair both ways, restore our backup and kit in 26.9, use both installed (android-app.md "Not done"). Emulator only showed 26.9 backup into ours.
@@ -113,7 +113,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### I: Upgrade in place of the released app, its store read where it lies (decision 74)
 
-- run Mac: Linux only (released folders opened in place 180/180 at 4436); no Swift files or keychain. Mac agent: for-devices.md U1, U7; real ids are owner:.
+- device Mac: device, owner present: it touches the released app on the owner's Mac (side by side; its folder read in place). Linux part shown.
 - device iPhone: Own build over own build kept the vault (4422). Over released app needs its ids and signing (owner:); meanwhile U4 in simulator: released Swift app files.
 - run Apple Watch: Run watch-apple.md entry W step 5: Rust watch app, Blood over it, back, in simulator. On a watch needs released id and team (owner:).
 - 🔴 Android: Update would switch AutoFill off; core/released.blood (released store) called by no build; x86-64 missing. Manifest still names .Fill/.Passkeys. Android session. (`reports/production/as-update.md` 77ff60df)
@@ -139,8 +139,8 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### T: No stand-in or test door
 
-- run Mac: release/gate.sh IR 0 of 46 (release/green, Linux). No built Mac app of current main swept: check.py and switches.py on a Mac; release/build.sh mac not on main.
-- run iPhone: Script reads now behind VB_DRIVE (simulator). No built iPhone app of main swept: release/check.py on the device .app; no release/build.sh ios yet.
+- run Mac: Mac queue 178 (Mac offline since 31 Dec 20:35). release/gate.sh IR 0 of 46 (release/green, Linux). No built Mac app of current main swept: check.py and switches.py on a Mac; release/build.sh mac not on main.
+- run iPhone: iOS queue 67 (Mac offline since 31 Dec 20:35). Script reads now behind VB_DRIVE (simulator). No built iPhone app of main swept: release/check.py on the device .app; no release/build.sh ios yet.
 - nobody Apple Watch: None found by reading only; release/check.py has no watch kind. Release + watch sessions: add it and sweep VultiWatch.app.
 - 🟢 Android: release/build.sh android at 516df56c (4439); keystore identity (tests/network.sh) mends the plain file. (`reports/production/TEST-NOW.md` cff098ac)
 - 🟢 Wear: 4438, main 7c86390a; exports held to the 701 names. The 32-bit file is test-only and not a release build. (`reports/production/TEST-NOW.md` b8e18440)
@@ -152,8 +152,8 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### C: Core = Rust, building compiler
 
-- run Mac: Core 0 wrong on Linux x86-64/arm64 by the pin; nothing run on an Apple system on 0.0.27. Mac agent: mac/differential/run.sh on the Mac.
-- run iPhone: Nothing of the core run on an Apple system on 0.0.27. iOS agent: the 24 parts in the iOS simulator (fork ios-core.md on vulti/targets).
+- run Mac: Mac queue 178 (Mac offline since 31 Dec 20:35). Core 0 wrong on Linux x86-64/arm64 by the pin; nothing run on an Apple system on 0.0.27. Mac agent: mac/differential/run.sh on the Mac.
+- run iPhone: iOS queue 67 (Mac offline since 31 Dec 20:35). Nothing of the core run on an Apple system on 0.0.27. iOS agent: the 24 parts in the iOS simulator (fork ios-core.md on vulti/targets).
 - run Apple Watch: arm64_32 all 24 parts 1,780,458 cases 0 wrong, emulated (826127a6); arm64 0.0.27 on Linux. Owed: on watchOS simulator (ios-core.md), iOS agent.
 - run Android: No core differential for the android-arm64 library on the pin (linux aarch64 and Wear calls only). Run mac/blood-ffi/build.sh --target android-arm64, cases under Android libc (as checks/wear/arm.sh).
 - 🔴 Wear: 32-bit core is not on the pinned compiler. arm64: 503,836 cases 0 wrong. Targets session: land armv7 in the pin. (`reports/production/TEST-NOW.md` b8e18440)
@@ -178,8 +178,8 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### L: Look as the Mac app
 
-- run Mac: Thin words: ui-text is in pinned toolkit 7877893d (move-0.0.27/toolkit.md), never pictured. Mac agent: render.md 5k/5l and pictures beside Swift app on 4439.
-- run iPhone: No current iPhone pictures beside the Mac app. iOS agent: simulator pictures of 4439 (light, dark, large text), then owner on the iPhone.
+- run Mac: Mac queue 178 (Mac offline since 31 Dec 20:35). Thin words: ui-text is in pinned toolkit 7877893d (move-0.0.27/toolkit.md), never pictured. Mac agent: render.md 5k/5l and pictures beside Swift app on 4439.
+- run iPhone: iOS queue 67 (Mac offline since 31 Dec 20:35). No current iPhone pictures beside the Mac app. iOS agent: simulator pictures of 4439 (light, dark, large text), then owner on the iPhone.
 - run Apple Watch: Released SwiftUI in red (cb56c259e), never built or seen. iOS agent: W4 icon check and W5a, then simulator pictures.
 - nobody Android: No picture comparison with the Mac Blood screens (android-app.md "Not done"). Android session: capture screens and lay beside Mac.
 - device Wear: Real round watch: released screens with the red icon and signs, beside released. Only emulator pictures.
@@ -191,8 +191,8 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### M: Massive testing
 
-- run Mac: Gate, walks, fuzz are Linux (slow gate whole on 666d275e). Mac agent: 2-3 real devices, checks/net/two, large-vault.sh; full disk/kill on a Mac has no script.
-- run iPhone: blood test app --release 68/68 on 30 Dec (branch, 0.0.25); Linux gate covers entry. Run on current main; 2-3 devices, bad network, kill on the iPhone.
+- run Mac: Mac queue 178 (Mac offline since 31 Dec 20:35). Gate, walks, fuzz are Linux (slow gate whole on 666d275e). Mac agent: 2-3 real devices, checks/net/two, large-vault.sh; full disk/kill on a Mac has no script.
+- run iPhone: iOS queue 67 (Mac offline since 31 Dec 20:35). blood test app --release 68/68 on 30 Dec (branch, 0.0.25); Linux gate covers entry. Run on current main; 2-3 devices, bad network, kill on the iPhone.
 - run Apple Watch: Linux engine 645 checks, 36/36 broken caught. Run entry W step 3 (harness 10 times) and 4; drop/kill/bad radio on a watch has no script.
 - nobody Android: Shown: 61 scripts on the emulator, two-device walk. No full disk, killed mid-save or bad-network check of the Android shell. Android session.
 - nobody Wear: No fuzz, bad-network, full-disk or killed-mid-save run of the watch app; moves and two-emulator walks only. Wear session.
@@ -232,8 +232,8 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### D: Docs, clean build
 
-- run Mac: README/compiler reds mended (31140ce9 scripts/check.sh, 13a8dcf8; Linux only). No app build from a clean Mac: scripts/test-now/mac.sh on a fresh machine or user.
-- run iPhone: README/compiler reds mended for libraries (31140ce9, 13a8dcf8). scripts/test-now/iphone.sh has not run to its end on a Mac: iOS agent, clean checkout.
+- run Mac: Mac queue 178 (Mac offline since 31 Dec 20:35). README/compiler reds mended (31140ce9 scripts/check.sh, 13a8dcf8; Linux only). No app build from a clean Mac: scripts/test-now/mac.sh on a fresh machine or user.
+- run iPhone: iOS queue 67 (Mac offline since 31 Dec 20:35). README/compiler reds mended for libraries (31140ce9, 13a8dcf8). scripts/test-now/iphone.sh has not run to its end on a Mac: iOS agent, clean checkout.
 - run Apple Watch: TEST-NOW W0-W4 ran on the Mac (W2 part failed, script mended since). Run W0-W5a whole from a clean checkout: iOS agent.
 - run Android: Follow release/README on a fresh machine for android; README-fails and three-compilers reds (30 Dec) mended (87117aba one-compiler) but no clean-machine run since.
 - run Wear: Build by release/build.sh wear on a fresh machine from the docs; needs a released-app checkout and Gradle. Never shown.
@@ -258,8 +258,8 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### V: Re-proved on Blood 0.0.27
 
-- run Mac: 42 of 45 harnesses on main (ledger); gallery mend 039b3761 since. All 45 and the Mac library on an Apple system owed: mac/differential/run.sh.
-- run iPhone: 42 of 45 harnesses on main; nothing on iOS by 0.0.27. iOS agent: core parts in simulator (ios-core.md); session: all 45.
+- run Mac: Mac queue 178 (Mac offline since 31 Dec 20:35). 42 of 45 harnesses on main (ledger); gallery mend 039b3761 since. All 45 and the Mac library on an Apple system owed: mac/differential/run.sh.
+- run iPhone: iOS queue 67 (Mac offline since 31 Dec 20:35). 42 of 45 harnesses on main; nothing on iOS by 0.0.27. iOS agent: core parts in simulator (ios-core.md); session: all 45.
 - run Apple Watch: Linux/emulation on 0.0.27: cases, engine 1,098 checks, 36/36 broken (watch.md). Not on watchOS: simulator run; watch/speed.sh.
 - run Android: App, 61 scripts on the pin (4439) and suite 849/850 on 0.0.27; core differential for the Android library and engine checks not rerun on 565f42c7.
 - run Wear: Cases, residue, ct on 0.0.27 (0dda65b3, same library bytes). 26.9 engine tests were on 0.0.25: rerun checks/wear/engine.sh on 565f42c7.
