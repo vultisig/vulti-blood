@@ -409,6 +409,37 @@ test "a session whose address Bonjour takes back: kept while somebody is there, 
     }
 }
 
+test "a machine so busy that the road's thread sleeps past the three seconds: an answer that is there by then counts" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, nearby.Nobody } {
+        match move try std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {}) {
+            .Err(_) => assert false,
+            .Ok(at) => {
+                let port = std.sys.Net.local_port(at) catch { _ => 0 }
+                match move try Road.open(Options { name: "Test", tailcat: false, local: false }) {
+                    .Err(_) => assert false,
+                    .Ok(r) => {
+                        let stays = r.all.with_mutex({ mut s =>
+                            let x = session(77, "auto-busy", false, ms())
+                            x.joined = true
+                            x.near = .Some(std.sys.SocketAddr.localhost(port))
+                            // Asked long ago.
+                            x.doubt = 1
+                            s.sessions.push(x)
+                            match move road.pipe.Pipe.dial(std.sys.SocketAddr.localhost(port)) { .Ok(p) => s.probes.push_linear(Probe { id: 77, pipe: p }), .Err(_) => () }
+                            std.sys.Clock.sleep(std.time.nanos(50_000_000))
+                            doubts(mut s, ms())
+                            s.sessions.any({ y => y.id == 77 && !y.over && y.doubt == 0 })
+                        })
+                        r.close()
+                        assert stays
+                    }
+                }
+                std.sys.Net.close_quiet(move at)
+            }
+        }
+    }
+}
+
 test "a listening socket is given up for what one that is over says, and for nothing that may pass" {
     for code in [std.os.ECONNABORTED, std.os.ECONNRESET, std.os.EINTR, std.os.EMFILE, std.os.ENFILE, std.os.ENOBUFS, std.os.ENOMEM, std.os.ENETUNREACH, std.os.EHOSTUNREACH, std.os.EPROTO, std.os.EPERM, std.os.ETIMEDOUT, std.os.EAGAIN, std.os.ENOTSUP] {
         assert after(std.sys.io_of(code, "").kind) == .Waits
