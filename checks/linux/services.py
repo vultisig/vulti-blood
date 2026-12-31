@@ -33,7 +33,8 @@ def buses():
 
 def keyring():
     ok("no keyring runs: it says so, and not that a key is missing", p("keyring", "get", "a") == "no keyring", p("keyring", "get", "a"))
-    d = start("gnome-keyring-daemon", "--foreground", "--unlock", "--components=secrets", stdin=sp.PIPE); d.stdin.write("test-password"); d.stdin.close(); time.sleep(1)
+    def daemon(): d = start("gnome-keyring-daemon", "--foreground", "--unlock", "--components=secrets", stdin=sp.PIPE); d.stdin.write("test-password"); d.stdin.close(); time.sleep(1); return d
+    d = daemon()
     ok("nothing is there yet", p("keyring", "get", "a") == "missing", p("keyring", "get", "a"))
     ok("a secret is kept and read", (p("keyring", "put", "a", "test-word-1"), p("keyring", "get", "a")) == ("kept", "there test-word-1"), p("keyring", "get", "a"))
     st = lambda *a, **k: go("secret-tool", *a, **k)
@@ -41,10 +42,20 @@ def keyring():
     w = start("dbus-monitor", "--session", "--monitor"); time.sleep(0.3); p("keyring", "put", "seen", "Unseen-word-1"); p("keyring", "get", "seen"); m = dbus.lowlevel.SignalMessage("/x", "x.y", "Z"); m.append(dbus.ByteArray(b"Seen-word-2")); session.send_message(m); session.flush(); time.sleep(0.3); w.terminate(); saw = w.stdout.read()
     hexed = lambda s: " ".join(f"{c:02x}" for c in s.encode()); ok("nobody on the bus sees a secret", "dh-ietf1024-sha256-aes128-cbc-pkcs7" in saw and "Seen-word-2" in saw and "Unseen-word-1" not in saw and hexed("Unseen-word-1") not in " ".join(saw.split()) and saw.count("CreateItem") >= 1, saw[-300:])
     # One session in 256 has a shared number that begins with a zero byte: many sessions, each read right. One after another, as the app
-    # opens them: with four at once GNOME Keyring 46.1 aborts by itself in most runs, whichever code asks (31 December).
+    # opens them. GNOME Keyring 46.1 aborts by itself (signal 5, "assertion 'client' failed") about once in 14,000 sessions, and in most runs with four at
+    # once, whichever code asks (reports/production/notices.md). So a daemon that ended so is started again, three times at most, and that session asked
+    # once more; a wrong answer from a daemon that lives is a fault at once.
+    gone = 0
+    def read():
+        nonlocal d, gone
+        while True:
+            if p("keyring", "get", "seen") == "there Unseen-word-1": return True
+            time.sleep(0.3)
+            if d.poll() != -signal.SIGTRAP or gone == 3: return False
+            gone += 1; d = daemon()
     t = time.time(); n = 1200
-    good = sum(p("keyring", "get", "seen") == "there Unseen-word-1" for _ in range(n))
-    ok(f"{n} sessions, each with a key of its own", good == n, good); print(f"      {1000 * (time.time() - t) / n:.1f} ms each, the program's start with it"); p("keyring", "drop", "seen")
+    good = next((i for i in range(n) if not read()), n)   # the first that is wrong ends it
+    ok(f"{n} sessions, each with a key of its own", good == n, good); print(f"      {1000 * (time.time() - t) / n:.1f} ms each, the program's start with it; the daemon ended by itself {gone} times"); p("keyring", "drop", "seen")
     ok("libsecret reads it", st("lookup", "app", "vulti-test", "name", "a") == "test-word-1", st("lookup", "app", "vulti-test", "name", "a"))
     ok("written again, there is one", p("keyring", "put", "a", "test-word-2") == "kept" and st("search", "--all", "app", "vulti-test").count("secret =") == 1 and p("keyring", "get", "a") == "there test-word-2", st("search", "--all", "app", "vulti-test"))
     st("store", "--label=Vulti", "app", "vulti-test", "name", "b", "xdg:schema", "org.vulti.Desktop", stdin="from libsecret")

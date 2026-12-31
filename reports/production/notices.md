@@ -62,14 +62,14 @@ A limit that stays: the writer is a model, and nobody can say what its training 
 |---|---|
 | Against the old code, the same inputs | 400 public numbers, 1,600 keys, 14 numbers at the ends of the range, 300 lengths locked and opened, 76,800 altered: no difference |
 | The package's own tests | 18 of 18 |
-| `checks/linux/services.py`, `keyring` and `plain`: GNOME Keyring 46.1 and secret-tool 0.21.4 | 16 of 16, three times over, 1,200 sessions in each |
+| `checks/linux/services.py`, `keyring` and `plain`: GNOME Keyring 46.1 and secret-tool 0.21.4 | 15 of 15, 1,200 sessions in each run; a daemon killed twice on the way is started again, killed four times it is a fault |
 | SecretStorage itself, on the same keyring | each reads what the other kept, encrypted: 200 of 200 |
 | `checks/linux/keyring_broken.py` | six broken copies, six seen |
 | `checks/linux/keyring_ct.py`: under valgrind on x86-64, release build, the secrets as undefined memory | no branch and no address by the secret number, the shared one, the key or the text; when opening, by the verdict on the padding alone. Five leaks planted, five seen |
 
 The same look at the old code told of two branches in its reduction. Not looked at: other processors, a build without optimisation, and what is left in memory afterwards.
 
-With four clients at once GNOME Keyring 46.1 aborts by itself (old code 5 runs of 6, new 4 of 6; one or two at a time none of 16). The check opened its 1,200 sessions four at a time; it now opens them one after another, as the app does.
+**GNOME Keyring 46.1 aborts by itself now and then** (signal 5, "gkd_secret_service_get_pkcs11_session: assertion 'client' failed"), whichever code asks. 120 runs of 1,200 sessions with each code, one client at a time: the daemon ended in 9 with the old code and in 10 with the new, about once in 14,000 sessions, and no session read a wrong secret. With four clients at once it ended in most runs. The check opened its sessions four at a time; it now opens them one after another, starts a daemon that ended so again (three times at most, and says how often), and takes a wrong answer from a living one as a fault. In the app such an end reads as "the keyring did not answer", never as a missing key.
 
 ## To be seen on a Mac
 
