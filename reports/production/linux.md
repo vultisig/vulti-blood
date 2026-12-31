@@ -118,6 +118,15 @@ The released app asks one after the other, this one four at once, as the Mac's.
 
 **Found by `daily.py` and mended, in the shared app:** in a note, Bold on an empty line, then a word, gave `****word`. The two marks alone are a horizontal rule, out of which our editor moved the caret; the released app leaves it between them. A test, red before.
 
+### The decoy, long lists, codes and photos
+
+On the x64 program of build 4435, X11 and Wayland, no network, test words:
+
+- `checks/linux/decoy.py`, new, 37 of 37 on both. Get held, what the decoy shows, six pages of Settings with the same words in both, each one's activity, retired logins, a new key in the decoy and in the vault, and Delete vault from the decoy. How long each unlock takes is not measured here.
+- `checks/linux/more.py`, new, 46 of 46 on X11 and 40 of 40 on Wayland, where no files are dropped and the window's least size is not asked. Letters from 40 rows, several accounts of a site, labels that fold, four photos on an ID, a note's box, link and picture, codes from a picture, from two of Google's transfer pictures and from Aegis, 2FAS and link files, files dropped from another program, Return and Esc.
+
+Every one-time code is held against one that the check computes itself. The export files and transfer pictures are written by the check: none was made by those apps. Its QR codes are drawn by segno 1.6.1 from PyPI, `segno-1.6.1-py3-none-any.whl`, SHA-256 `e90c6ff82c633f757a96d4b1fb06cc932589b5237f33be653f52252544ac64df`, a tool of the check alone.
+
 ## AppImage
 
 For testing only, no release package: AppImage's own runtime, somebody else's code, stands in front of the program, and the released app has none. `linux/pkg/appimage.sh` repacks the `.deb`'s program and names the runtime by its SHA-256. `vault.py` 39 of 39 on X11, as root. It has no unlock by the computer's password, no folder shared by accounts, no daily reminder and no menu entry; the browser's link to the app holds while the app is open. No agent can be connected to it: its helper's path is gone with the mount, and the health page says so in place of the line (`vulti-wip/agent-helper-path`; up to 4430 it gave a line that cannot work).
@@ -227,4 +236,4 @@ The package tests: `.deb` 15 of 15, 4435 over 4430 by apt among them, `.rpm` 13 
 - The breach check and Help against the real servers.
 - Firefox and Flatpak browsers: the files are written and tested as files, no such browser has run.
 - Real polkit, logind, NetworkManager, portal, camera, graphics card, a PC without AVX.
-- The features row by row: 143 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 91 of them whole. Most of what is left needs another system's part, or a page not yet walked.
+- The features row by row: 163 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 108 of them whole. Most of what is left needs another system's part, or a page not yet walked.
