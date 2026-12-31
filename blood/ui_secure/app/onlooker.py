@@ -125,7 +125,10 @@ ALONE = "wait\tlocked\t8\npress\tUnlock\nwait\tkeyopen\t3\ndrop\tpicture.png\nwa
 HOST = "wait\tlocked\t8\npress\tUnlock\nwait\tnamefalse\t3\ntype\tVault name\t{name}\npress\tUnlock\nwait\thosting\t10\nsavekey\tu.png\nwait\tunlocked\t20\nexpect\tLinked to Mac B\t5\nsleep\t1  <- open"
 LOCK = "press\tLock\nwait\tlocked\t5  <- lock"
 GET = "type\t#0\t{site}\n{get}\nexpect\tCopy password\t3  <- Get\npress\tCopy password  <- Get, copied"
-MORE = f"{save('new.example', 'Onlooker pass 77 x')}\nwaitentries\t{{n}}\t10\nsleep\t1  <- save\nopenentry\tnew.example\npress\tCopy password  <- copy\nnav\tback\npress\tHelp: Your vault\npress\tGot it  <- help\nopenentry\tnew.example\npress\tEdit\ntype\t#2\tOnlooker pass 78 y\npress\tSave\nnav\tback\nsleep\t1  <- change"
+# {still}: seconds from a save to the look, in which the device stands still. Two devices tell each other what they have by a sketch, which hides a new record once in
+# some thousand times by design; they see that and send another, once nothing has moved for up to 2 s. Held after 1 s a device could not, and the other waited for
+# that save until the script gave up (one session in some thousand, 2026-12-31: "FAIL waitentries 2  1 entries", idle too).
+MORE = f"{save('new.example', 'Onlooker pass 77 x')}\nwaitentries\t{{n}}\t10\nsleep\t{{still}}  <- save\nopenentry\tnew.example\npress\tCopy password  <- copy\nnav\tback\npress\tHelp: Your vault\npress\tGot it  <- help\nopenentry\tnew.example\npress\tEdit\ntype\t#2\tOnlooker pass 78 y\npress\tSave\nnav\tback\nsleep\t{{still}}  <- change"
 SYNC = "waitentries\t{m}\t10\nsleep\t1  <- sync"
 SITE = {False: "amber.example", True: "copper.example"}; SEED = [save("ember.example", "Ember pass 1"), "waitentries\t{n}\t10"]; SHOW = ["openentry\t{site}", "press\tShow in decoy", "nav\tback"]
 # How many logins are open: in the vault, and in the decoy after a session of the vault, which leaves it what it shows, and after one of its own.
@@ -139,7 +142,7 @@ def fill(t, **k):
 def session(d, two, real, kind, n=0, looks=True):
     """One session in a copy of `d`'s devices, with everything it left behind at each step. `kind`: what is done in it."""
     name = REAL if real else OTHER; site = SITE[two]
-    k = dict(name=name, n=n + 1, m=n + 2, site=site, get="press\tGet" if real else "gethold")
+    k = dict(name=name, n=n + 1, m=n + 2, site=site, still=4 if two else 1, get="press\tGet" if real else "gethold")
     if kind == "cut":
         s = "\n".join([ALONE, save("new.example", "Onlooker pass 77 x").removesuffix("press\tSave") + "lockstore", "wait\tlocked\t5\nsleep\t1  <- lock over the store"])
         return walk(d / "a", fill(s, **k), "Mac A", d / "link", looks, holds=True)
@@ -151,7 +154,7 @@ def session(d, two, real, kind, n=0, looks=True):
     if kind == "show": a += SHOW + ["sleep\t3"]; b += ["sleep\t3"]
     if kind == "work":
         # Each takes in what the other saved.
-        a += [MORE, SYNC]; b += [f"waitentries\t{n + 1}\t10\nsleep\t1  <- sync", "waitentry\tnew.example\tOnlooker pass 78 y\t10", save("far.example", "Far pass 5") + f"\nwaitentries\t{n + 2}\t10\nsleep\t3  <- save"]
+        a += [MORE, SYNC]; b += [f"waitentries\t{n + 1}\t10\nsleep\t1  <- sync", "waitentry\tnew.example\tOnlooker pass 78 y\t10", save("far.example", "Far pass 5") + f"\nwaitentries\t{n + 2}\t10\nsleep\t{{still}}  <- save"]
     a += [LOCK]; b += [LOCK]
     if kind == "work": a += [GET]; b += [GET]
     # The code goes from one folder to the other as a camera sees it.
