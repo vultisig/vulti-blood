@@ -85,6 +85,19 @@ vb_compiler() {
     if vb_release && [ -z "${VB_REHEARSAL:-}" ] && [ "$(uname -sm)" = "Linux x86_64" ] && [ -n "${VB_PIN_BLOOD_COMPILER_SHA256:-}" ]; then
         [ "$(sha256sum < "$(readlink -f "$b")" | cut -c1-64)" = "$VB_PIN_BLOOD_COMPILER_SHA256" ] || vb_die "$b is not the pinned compiler's bytes (release/pins)"
     fi
+    vb_std
+}
+# vb_std_said: which std a store was built from: the names under STORE/k2-std, with blanks between; "none" where there is no store.
+vb_std_said() { if [ -d "${BLOOD_STD_STORE:-/nonexistent}/k2-std" ]; then ls "$BLOOD_STD_STORE/k2-std" | tr '\n' ' ' | sed 's/ $//'; else echo none; fi; }
+# The std of a release build is the pinned compiler's own and no other (release/pins: BLOOD_STD_KEY): a store built from another tree, the toolkit's
+# above all, has another std. A rehearsal keeps the store it was given, and says which in BUILT-WITH.
+vb_std() {
+    vb_release || return 0
+    [ -z "${VB_REHEARSAL:-}" ] || return 0
+    [ -n "${VB_PIN_BLOOD_STD_KEY:-}" ] || vb_die "release/pins names no std (BLOOD_STD_KEY)"
+    [ -n "${BLOOD_STD_STORE:-}" ] || vb_die "BLOOD_STD_STORE is not set: the std store built by the pinned compiler from its own tree"
+    said=$(vb_std_said)
+    [ "$said" = "$VB_PIN_BLOOD_STD_KEY" ] || vb_die "BLOOD_STD_STORE=$BLOOD_STD_STORE is of the std '$said', not the pinned compiler's own (release/pins: BLOOD_STD_KEY). Build it with the pinned compiler in a checkout of the compiler's commit, not the toolkit's"
 }
 # What makes the machine code (release/pins: LIBLLVM, COMPILER_CC, CLANG, LLD). Blood takes the newest libLLVM and clang a machine has, and other ones
 # give other code than was counted and read: a release build names them, and stops where they are not the pinned ones. A script that needs another
@@ -131,6 +144,7 @@ vb_built_with() {
     [ -z "$b" ] || echo "blood=$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 "$b" --version) sha256=$(sha256sum < "$(readlink -f "$b")" | cut -c1-64)"
     echo "libllvm=${BLOOD_LIBLLVM:-the newest on the machine} sha256=$([ -f "${BLOOD_LIBLLVM:-/nonexistent}" ] && sha256sum < "$BLOOD_LIBLLVM" | cut -c1-64)"
     echo "release_cc=${BLOOD_RELEASE_CC:-what Blood chooses}"
+    echo "std=$(vb_std_said)"
     echo "toolkit=${UI_REV:-what each script chose}"
     # What the platform's script says it compiled and linked its C with (vb_made_by); where it says nothing, what this shell would have given Blood,
     # which is NOT proof of what a script that sets BLOOD_CC itself used.

@@ -2,8 +2,8 @@
 namespace app.places_tests
 
 /// Every name the app uses, with the place of it in the Swift: O the app's own folder, G the app group's.
-const TABLE: [(str, str); 41] = [
-    ("slots", "O slots"), ("slots/0a1b", "O slots/0a1b"), ("blobs/77", "O blobs/77"), ("ssh-keys.json", "O ssh-keys.json"), ("ssh-device", "O ssh-device"), ("help.json", "O help.json"), ("no-vault", "O no-vault"),
+const TABLE: [(str, str); 42] = [
+    ("slots", "O slots"), ("slots/0a1b", "O slots/0a1b"), ("blobs/77", "O blobs/77"), ("ssh-keys.json", "O ssh-keys.json"), ("ssh-device", "O ssh-device"), ("help.json", "O help.json"), ("no-vault", "O no-vault"), ("passkeys.json", "O passkeys.json"),
     ("quick.bin", "G quick.bin"), ("quick-memo.bin", "G quick-memo.bin"), ("quick-decoy.bin", "G quick-decoy.bin"), ("ssh-root.bin", "G ssh-root.bin"),
     ("main", "G "), ("main/vault.bin", "G vault.bin"), ("main/roster.count", "G roster.count"), ("main/activity.bin", "G activity.bin"), ("main/uses.bin", "G uses.bin"),
     ("main/inbox", "G inbox"), ("main/inbox/A-1.bin", "G inbox/A-1.bin"), ("main/inbox/A-1.meta", "G inbox/A-1.meta"), ("main/done.json", "G done.json"), ("main/peers.json", "G peers.json"),
@@ -209,11 +209,15 @@ test "a Lock while Get's store is being made: nothing is newer than the slots af
                 a.end()
                 // The SSH agent's files are there, as on any device whose main vault has made Get's store.
                 for n in app.places.AFTER[..3] { assert app.device.Disk.write(n, [1, 2, 3]) }
+                assert app.device.Disk.write("passkeys.json", [1, 2, 3])
                 for i in 0..4 { o.save(app.core_tests.login("elm$i.example", "ada", "Test-1!saved", "", 1766700005)?, 1766700006)? }
                 // And Get's stores.
                 let first = app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_new(mut out))?
                 defer app.call.end(first)
+                let list = made_as(own, group)[6]
                 assert app.run(.Quick { work: app.quick.work_of(o, first) }) is .Rebuilt { .. }
+                // New stores: a phone's list of passkeys is made after them in the same job, or Lock could come before it.
+                assert made_as(own, group)[6] != list
                 app.places.even()
                 assert told(own, group) == 1
                 let was = made_as(own, group)
