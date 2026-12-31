@@ -156,6 +156,27 @@ test "Get's store is made in turns: a few sites at a time, how far it is is said
     }
 }
 
+test "a key that became another before the store was done: what the old one answered is not taken for the new one's" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+        let w = app.items_tests.opened()?
+        w.settle()
+        let u = w.s.open.unlocked
+        let work = app.quick.work_of(w.s.open, w.s.memo)
+        defer work.wipe()
+        work.key = w.s.memo_key.clone()
+        let other = app.core_tests.soft_of(2)?
+        b.keys.with_mutex { mut x => x.key = other.key; x.public = other.public.clone() }
+        let _ = app.quick.rebuild(work)?
+        // For the new key the kept memo is nothing.
+        let m = app.quick.memo(u)?
+        defer app.call.end(m)
+        assert app.quick.known(app.quick.work_of(w.s.open, m))?.0 == 0
+        w.s.end_app()
+    }
+}
+
 test "the device's quick key becomes another with the vault open: Get's store is made for the new one, though no login changed" {
     let b = app.items_tests.bench()?
     defer b.end()

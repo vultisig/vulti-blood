@@ -213,7 +213,7 @@ fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
     try {
         // Another key than the one that answered (a phone's lock was removed and set again): its answers are nothing for this one, nor is the store on the disk.
         let key = app.device.Keys.public()
-        if s.memo != 0 && s.memo_key != key { s.let_go(s.memo); s.memo = 0; s.quick_had = []; s.quick_part = Turns {} }
+        if s.memo != 0 && s.memo_key != key { s.let_go(s.memo); s.memo = 0; s.quick_had.zeroize(); s.quick_had = []; s.quick_part = Turns {} }
         if s.memo == 0 { s.memo = app.quick.memo(s.open.unlocked)?; s.memo_key = key.clone() }
         if s.quick_part.total == 0 { s.quick_at = s.now }
         s.quick_turn = s.now
@@ -221,6 +221,7 @@ fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
         // One that fails leaves nothing known.
         w.had = std.mem.replace(mut s.quick_had, [])
         w.most = s.quick_most
+        w.key = move key
         let _ = s.start(.Vault, .Quick { work: move w })
     } catch { e => s.error = s.said(e) }
 }
