@@ -30,20 +30,22 @@ run)
     [ "$(uname -m)" = aarch64 ] || { echo "arm64: this is $(uname -m)" >&2; exit 2; }
     for b in own clang; do cc -O2 -Wall -Wextra -I"$d/$b" "$root/mac/blood-ffi/test.c" "$d/$b/libvulti_blood.a" -o "$d/$b/test" -lm -lpthread -ldl; done
     rm -rf "$d/out"; mkdir "$d/out"; export d
+    # The program's own verdict: the one line that begins "N cases,". It prints the depth of its stack after it. None, or two: no verdict.
+    verdict() { [ "$(grep -cE '^[0-9]+ cases, ' "$1")" = 1 ] && grep -E '^[0-9]+ cases, ' "$1" || echo "no verdict: $(tail -1 "$1")"; }
     one() { # part seed back-end
         f=$d/out/$1-$2-$3 t=$(date +%s) rc=0
         gzip -dc "$d/cases/$1-$2.gz" | timeout 3600 "$d/$3/test" > "$f" 2>&1 || rc=$?
-        l=$(tail -1 "$f"); echo "$rc" > "$f.rc"
+        l=$(verdict "$f")
         if [ $rc = 0 ] && echo "$l" | grep -qE '^[1-9][0-9]* cases, [0-9]+ damaged arguments, 0 traps, 0 wrong$'; then v=ok; else v=FAILED; fi
         echo "$v $1 seed $2 $3: exit $rc: $l ($(( $(date +%s) - t )) s)" | tee "$f.said"
     }
-    export -f one
+    export -f one verdict
     want=0; list=; for p in $(parts); do for s in 1 2; do for b in own clang; do want=$((want + 1)); list="$list$p $s $b
 "; done; done; done
     printf %s "$list" | xargs -P4 -L1 bash -c 'one "$@"' _ || :
     bad=$(cat "$d"/out/*.said | grep -cv '^ok ' || :); have=$(cat "$d"/out/*.said | wc -l)
     for p in $(parts); do for s in 1 2; do
-        [ "$(tail -1 "$d/out/$p-$s-own" | cut -d' ' -f1)" = "$(tail -1 "$d/out/$p-$s-clang" | cut -d' ' -f1)" ] || { echo "FAILED $p seed $s: the back ends had other numbers of cases"; bad=$((bad + 1)); }
+        [ "$(verdict "$d/out/$p-$s-own" | cut -d' ' -f1)" = "$(verdict "$d/out/$p-$s-clang" | cut -d' ' -f1)" ] || { echo "FAILED $p seed $s: the back ends had other numbers of cases"; bad=$((bad + 1)); }
     done; done
     all=$(cat "$d"/out/*.said | sed -n 's/.*exit [0-9]*: \([0-9]*\) cases.*/\1/p' | awk '{ n += $1 } END { print n + 0 }')
     [ "$bad" = 0 ] && [ "$have" = "$want" ] && word=green || word=FAILED
