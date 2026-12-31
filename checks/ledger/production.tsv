@@ -13,7 +13,7 @@ mac	H	device	reports/production/TEST-NOW.md	**Runs now:** `libvulti_blood.dylib`
 mac	R	red	reports/production/store-rules.md	| Mac | no | part | part | no |	apple-store manifest wired into no build; Mac bundle carries no notices; no VoiceOver heard. No later mend for Mac.
 mac	D	run	-	-	Mac queue 178 (Mac offline since 31 Dec 20:35). README/compiler reds mended (31140ce9 scripts/check.sh, 13a8dcf8; Linux only). No app build from a clean Mac: scripts/test-now/mac.sh on a fresh machine or user.
 mac	E	red	reports/production/release.md	build of the Mac or iPhone app, and the switches asked of one.	release/build.sh on main has no mac; rehearsal is on vulti-wip/release-apple, 4 of 37 files differed. Release session + Mac agent land it. owner: signing.
-mac	V	run	-	-	Mac queue 178 (Mac offline since 31 Dec 20:35). 42 of 45 harnesses on main (ledger); gallery mend 039b3761 since. All 45 and the Mac library on an Apple system owed: mac/differential/run.sh.
+mac	V	run	-	-	Mac queue 178 (Mac offline since 31 Dec 20:35). All 45 harnesses passed on x86-64 (24bde638e; 3 pictures on a branch). The Mac library on an Apple system owed: mac/differential/run.sh.
 ios	F	red	reports/production/TEST-NOW.md	there are no suggestions above the keyboard.	System AutoFill suggestions missing; live entry refuses the List jobs (entry.blood). iOS/shell session to build.
 ios	U	device	-	-	iPhone and Mac unlocked together on 4422 (owner). Never with released app: for-devices.md U4 (pair, sync, back, side by side) on the iPhone Air.
 ios	I	device	-	-	Own build over own build kept the vault (4422). Over released app needs its ids and signing (owner:); meanwhile U4 in simulator: released Swift app files.
@@ -27,7 +27,7 @@ ios	H	device	reports/production/TEST-NOW.md	on the owner's iPhone Air, over 4422
 ios	R	red	reports/production/store-rules.md	| iPhone + extensions | no | part | no evidence | no |	No privacy manifest in the build, no notices, no VoiceOver run; only radio usage texts take apple-store strings. __getdirentries64 not rechecked.
 ios	D	run	-	-	iOS queue 67 (Mac offline since 31 Dec 20:35). README/compiler reds mended for libraries (31140ce9, 13a8dcf8). scripts/test-now/iphone.sh has not run to its end on a Mac: iOS agent, clean checkout.
 ios	E	red	reports/production/release.md	build of the Mac or iPhone app, and the switches asked of one.	No ios in release/build.sh on main; no release build of the iPhone app ever. Release session + iOS agent. owner: profiles, signing.
-ios	V	run	-	-	iOS queue 67 (Mac offline since 31 Dec 20:35). 42 of 45 harnesses on main; nothing on iOS by 0.0.27. iOS agent: core parts in simulator (ios-core.md); session: all 45.
+ios	V	run	-	-	iOS queue 67 (Mac offline since 31 Dec 20:35). All 45 harnesses passed on x86-64 (24bde638e; 3 on a branch); nothing on iOS by 0.0.27. iOS agent: core parts in simulator (ios-core.md); session: all 45.
 watch	F	red	reports/production/TEST-NOW.md	at setup is not there.	Watch at setup is missing. Engine of 26.9 passes on Linux; the watch app with it has not been built (W4 ran, W5a not). Watch/screens sessions.
 watch	U	run	-	-	Stored share read and answered both ways on Linux. Run watch-apple.md entry W steps 4-5 in paired simulators (with released iPhone app).
 watch	I	run	-	-	Run watch-apple.md entry W step 5: Rust watch app, Blood over it, back, in simulator. On a watch needs released id and team (owner:).
