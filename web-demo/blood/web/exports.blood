@@ -531,7 +531,7 @@ pub fn vd_sys(w: u64, dev: u32, what: u32, a: i32, b: i32, c: i32, text: [u8]) -
         if what == 7 { x.devs[i].quit = true; x.devs[i].send(.MainClosed) }
         if what == 8 { x.devs[i].send(.Sys { ev: .DatePicked { slot: app.DAY_SLOT, day: ui.Day { year: a.to_u32(), month: b.to_u32(), day: c.to_u32() } } }) }
         // Nobody touched it for `a` seconds.
-        if what == 9 { x.devs[i].s.touched_at = x.devs[i].s.touched_at - std.num.min(a.to_u64(), x.devs[i].s.touched_at); x.devs[i].s.synced_at = x.devs[i].s.synced_at - std.num.min(a.to_u64(), x.devs[i].s.synced_at); x.devs[i].looked_at = 0 }
+        if what == 9 { x.devs[i].s.touched_at = x.devs[i].s.touched_at - std.num.min(a.to_u64(), x.devs[i].s.touched_at); x.devs[i].s.synced_at = x.devs[i].s.synced_at - std.num.min(a.to_u64(), x.devs[i].s.synced_at); x.devs[i].s.opened_at = x.devs[i].s.opened_at - std.num.min(a.to_u64(), x.devs[i].s.opened_at); x.devs[i].looked_at = 0 }
         if what == 10 { x.devs[i].send(.System { msg: .HelpWindow { on: a != 0 } }) }
         if what == 11 { x.devs[i].send(.Sys { ev: .OpenLink { link: t.clone() } }) }
         if what == 12 { x.devs[i].s.still = b != 0; x.devs[i].send(.Look { dark: a != 0 }) }
