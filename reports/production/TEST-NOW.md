@@ -5,9 +5,9 @@ session. **Test builds, for made-up vaults only**: no cryptographer has reviewed
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
 **Where main is** (session A, 31 December 07:59 UTC): the sixth landing, **bb23007d8d9965c6b046df737f0f7e41137b4e6a, build 4423**.
-**Every platform's package is built again from that one commit**; until its row says 4423, a row is of the package before
-it. The fast gate has run on it (903 of 903); **the slow gate has not passed on it: `release/green` is the older 140106db0**.
-The seventh landing, build 4424, is in its gate.
+**The next packages are built from the seventh landing, build 4424**, one round for all (from this one if the seventh is not on
+main by 09:00 UTC); until its row says so, a row is of the package before. The fast gate has run on it (903 of 903); **the slow gate has not passed on it: `release/green` is the older 140106db0**.
+The seventh is in its gate.
 Blood 0.0.27: compiler 565f42c7 `f77f9ca7…b712b`, toolkit 7877893d. A row that names an earlier commit is of a
 package that is being rebuilt.
 A row says **awaited** where its session has not sent its package yet: that is not a package, do not go looking.
@@ -15,7 +15,7 @@ A row says **awaited** where its session has not sent its package yet: that is n
 **Build numbers.** The packages from before the sixth landing are all 26.46, build **4422**, so among them only the sum tells one from
 another. Those of the sixth are **4423**, and it goes up by one for every landing packages are given out from.
 
-Status at 31 December 08:05 UTC: 4423 is there for the browser extensions; the other platforms' are asked for. The Mac and the
+Status at 31 December 08:05 UTC: 4423 is there for the browser extensions; the other platforms' come with the seventh landing. The Mac and the
 iPhone have 26.46 (4422) installed.
 
 ## The packages
@@ -32,7 +32,7 @@ iPhone have 26.46 (4422) installed.
 | Browser extensions | not downloadable: built by the commands in "Extensions" below, on any machine with git and python3; **with the red icon** | on the release session's Linux (the sums follow the commit's time): chrome = edge `c3a48ff2b59b9eba9cc331064443c66cc6863d5745b486933a323c30c5939a7f`, firefox `7faeebb3ece07966da9a1c958a9f9e2fa5d6887137ee7dc66cbb5a42d9ef79bc`, try `4321a1fd48f43b1d4b69fd5e7ccbfa7a09b51e6776917c6d9f7ba23aa2cd6e3c` (a Mac's zlib may pack to other bytes; the files inside are the same) | **main bb23007d** | **26.46.4423.** `release/build.sh extensions` twice and the commands below once: the same sums (the try file by the commands alone); check 0 of 52; the icons taken back out of all four files: red. The mend's own tests and 174 of 174 in Chromium on Linux were the extensions session's, on its branch. On a Mac: nothing run yet |
 | Mac | built by the Mac agent: `sh scripts/test-now/mac.sh`, "Mac" below; it ends with the path of the .app and of a `-local.dmg` and their SHA-256 | printed by the script. Installed first: program `741102278b0dacb76551fff82006d534d0bf667551a42c036c84bc9d6478b91c` | next: main bb23007d (build 4423). Installed first: 56922ef5b. **Runs now, by the coordinating session's word from the relay, not seen by us: 2c94b1300** (`vulti-wip/mac-workspace-quote`), program `120fea527091ad35ff3262a175ba5dea34de272c24fb2569bf7fd84ead50dc0e` | 26.46 (4422), `org.vulti.blood`, first installed over 26.45 (4420) by the owner's word ("you can replace vulti blood on mac, it's test ony"), with Safari's extension and AutoFill; it kept its vault (the relay's word). 2c94b1300 has the red extension icon, and its window can be seen in screenshots (read in its source). The first run's app (`454c8392…`) is not to be installed. The "Check first" list: not told yet |
 | iPhone | built by the iOS agent: `sh scripts/test-now/iphone.sh DEVICE`, "iPhone" below; it ends with the path of `VultiBlood.app`, its SHA-256 and the two lines that install and start it | printed by the script. Installed: program `ba87d89092bd7b10cac53daf0abfeff6b53ff8307a484d8d31ab1f2aa2b3a61a` | next: main bb23007d (build 4423). **Runs now, by the coordinating session's word from the relay, not seen by us: c890c5644 with the reworded message in `workspace.sh`**, the same app code as the Mac's 2c94b1300 | 26.46 (4422), `org.vulti.blood`, on the owner's iPhone Air, over f90621f26 of the same number (`8e2b51a3…`), on the owner's yes; data kept; up for the 14 s it was watched. **What its screen shows, and the unlock with the Mac on this build: not told yet** (on f90621f26 the owner said "ios-mac unlocked"). Screenshots and shared screens work in it (read in its source). There is no trial build for a phone |
-| Apple Watch | built by the iOS agent: steps W0 to W6 in "Apple Watch" below | | main 140106db0, with a compiler of its own for the watch (vulti/targets-watch 7db3d811; the one the Mac has, 58cbbf01 with one line changed, does as well) | W1 to W4 run on the Mac: no real watch is seen by it (W1 lists simulators: do not take one for `WATCH`); W2's second part stopped (`sys/random.h` not in the watchOS 27.2 SDK), its sizes asked by hand; W3 and W4 made the compiler, the std and the arm64_32 library. **Next: the red icon lines and W5a. W5 and W6 not begun**: they wait for a real watch and the owner's yes (W5 writes to the account). Useful only with the iPhone app of this tree under `org.vulti.blood` ("iPhone" below, built with the watch app inside) |
+| Apple Watch | built by the iOS agent: steps W0 to W6 in "Apple Watch" below | | main 140106db0, with a compiler of its own for the watch (vulti/targets-watch 826127a6; the one the Mac has, 58cbbf01 with one line changed, does for this test) | W1 to W4 run on the Mac: no real watch is seen by it (W1 lists simulators: do not take one for `WATCH`); W2's second part stopped (`sys/random.h` not in the watchOS 27.2 SDK), its sizes asked by hand; W3 and W4 made the compiler, the std and the arm64_32 library. **Next: the red icon lines and W5a. W5 and W6 not begun**: they wait for a real watch and the owner's yes (W5 writes to the account). Useful only with the iPhone app of this tree under `org.vulti.blood` ("iPhone" below, built with the watch app inside) |
 
 ## Which std library a package was built with (31 December 07:40 UTC)
 
@@ -473,12 +473,12 @@ Check first:
 Known: the watch pages have never run on a phone; whether iroh and the relay's certificate check have is not told (the first unlock with the Mac: which road, not said). Unreviewed.
 
 ### Apple Watch
-(the Apple Watch session; its file is `reports/watch/test-now.md` on `vulti-wip/watch-phone`, 4dfeef295.)
+(the Apple Watch session; its file is `reports/watch/test-now.md` on `vulti-wip/watch-phone`, aa2ea808c.)
 
 **Next: W4's red icon lines (the three at its end), then W5a, the unsigned build; neither needs a watch, the owner or Apple's
 account.** Into the RESULTS: `build-unsigned.txt` whole if it fails; else its last 20 lines, the size of `VultiWatch` in
 `$W/dd-unsigned/…/VultiWatch.app` and `nm` of it `| grep -c vb_mac_`. W2 may be run once more, a minute: its script is
-mended. The compiler already built in W3 stays.
+mended. The compiler already built in W3 stays for this test.
 
 2026-12-31. For the iOS agent, from a clean checkout of the train's tree (071fb4fd0). `arm64_32`: every watch from Series 4 on runs it. `armv7k` is not
 built: those watches (to Series 3) stop at watchOS 8, below the released app's own floor. Development signing only; nothing is uploaded. Test vaults only.
@@ -514,10 +514,11 @@ cat $W/watch.txt; export WATCH=$(head -1 $W/watch.txt | cut -d' ' -f1)
 git fetch origin vulti-wip/watch-phone; mkdir -p $W/look/watch; git show FETCH_HEAD:watch/arm64-32-mac.sh > $W/look/watch/arm64-32-mac.sh
 sh $W/look/watch/arm64-32-mac.sh $W/look/out sdk 2>&1 | tee $W/sdk.txt
 
-# W3. The compiler for this target (once; not the app's compiler). One already built from 58cbbf01 with the perl line does as well: go on with W4
+# W3. The compiler for this target (once; not the app's compiler). One already built from 58cbbf01 (with the perl line) or 7db3d811
+#     does as well for this test: go on with W4. For the next build: git -C $BLOOD worktree remove --force ${W:?W0 first}/src; rm -rf ${W:?}/bin ${W:?}/std ${W:?}/cache ${W:?}/cache-seed ${V:?}, then W3 and W4
 curl -fL -o $W/seed.tgz https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-macos-arm64.tar.gz
 echo "cc95dee3f8a31e936fe7514a99278d6b0498cbb72079a117b37cb08515e1ce2a  $W/seed.tgz" | shasum -a 256 -c && tar xzf $W/seed.tgz -C $W/seed
-git -C $BLOOD fetch origin vulti/targets-watch && git -C $BLOOD worktree add --detach $W/src 7db3d8119f0358743f03ed02bd8f1bb2ceaa6f70
+git -C $BLOOD fetch origin vulti/targets-watch && git -C $BLOOD worktree add --detach $W/src 826127a618393ef7feab27199bdf5f9004081d37
 unset BLOOD_STD_STORE BLOOD_DB BLOOD_CPU BLOOD_LTO BLOOD_CC BLOOD_RELEASE_CC BLOOD_LIBLLVM; export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 mkdir -p $W/bin; (cd $W/src && BLOOD_CACHE_DIR=$W/cache-seed $W/seed/blood build --release blood.drive.main -o $W/bin/blood)
 (cd $W/src && BLOOD_CACHE_DIR=$W/cache $W/bin/blood build --std-store $W/std)
@@ -571,7 +572,8 @@ Check first:
 3. Choose it: the watch asks "Help … unlock?"; yes: "Added", then "Ready"; the iPhone says "… added".
 4. Lock, Unlock, the name, both apps in front: "Unlocked with … (UWB)" or "(Bluetooth)". Seconds from the tap to the list, three times.
 5. The same more than 3 m away: the code to scan comes after about 3 s, and the vault does not open.
-6. A login with a 2FA code, vault locked: Get shows the code, "from …"; compare it with another authenticator.
+6. A login with a 2FA code, vault locked: Get on the iPhone shows the code, "from …"; the same as another authenticator's at that moment? The watch itself shows no code, only "Code sent":
+   it gives its piece, and the iPhone makes the code by its own clock.
 7. Watch off the wrist, or its app closed: no answer.
 8. Quit the watch app, start it again: "Ready", and it still helps.
 9. On the watch, stop helping: it goes from the iPhone's list.
@@ -582,8 +584,8 @@ Known not to work, or not known:
 - Without the iPhone app of this tree, under `org.vulti.blood`, the watch app shows its first screen and nothing more. The iPhone app now on the owner's phone has no watch part.
   It may be replaced (decision 89, under decision 82's conditions). Until it is, W6 shows checks 1 and 10 alone. W0 to W6 install nothing on the phone.
 - The core is a library for `arm64_32` on the Mac, but no app has been linked with it yet (W5a says), and it has never run on a watch.
-- Blood's own time of day is wrong on this target with the compiler of W3 (off by 179 years). The watch app does not use it: the core may not ask for a clock,
-  and all dates come from the Swift. A date that looks wrong on the watch is a finding all the same. The targets session mends it; the library is built again then.
+- Blood's own time of day is off by 179 years in what the Mac's present watch compiler makes (58cbbf01, 7db3d811); 826127a6 has it right. The watch app does
+  not use it: all its dates come from the Swift.
 - A processor fault in the core ends the app with no message of ours.
 - After new keys the watch is left out and has to be added again. "This device, a watch and a QR code" at setup is not there.
 - The speed on a watch is not known. The released Vulti app and its watch app are other apps, and are not touched.
