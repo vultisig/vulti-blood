@@ -60,6 +60,7 @@
   "In the original vault, choose Add device, then Scan backup QR.": "No cofre original, escolha Adicionar dispositivo e depois Escanear QR do backup.",
   "It lies in the folder “{0}”, where another version of Vulti kept it. Nothing was changed. Put that version back to open it.": "Ele está na pasta “{0}”, onde outra versão do Vulti o guardava. Nada foi alterado. Volte a essa versão para abri-lo.",
   "It offers to save a new login.": "Ele oferece salvar um login novo.",
+  "It was sent, but the owner has not shown it since. Remove it, and this device no longer has it.": "Foi enviado, mas o proprietário não o mostrou desde então. Se você remover, este dispositivo não o terá mais.",
   "Keep newer changes in this vault.": "As alterações mais recentes deste cofre são mantidas.",
   "Keep this vault separate.": "Mantenha este cofre separado.",
   "Keep two vaults on this device. Each has its own code, decoy and Inbox.": "Mantenha dois cofres neste dispositivo. Cada um tem o próprio código, isca e caixa de entrada.",
@@ -71,7 +72,9 @@
   "Making a new key": "Criando uma nova chave",
   "Neither its files nor its keys are where this version looks for them. Nothing was changed. If you had a vault on this device, put the version before back: it may still open it.": "Nem os arquivos nem as chaves estão onde esta versão os procura. Nada foi alterado. Se você tinha um cofre neste dispositivo, volte à versão anterior: talvez ela ainda consiga abri-lo.",
   "New key checked": "Nova chave conferida",
+  "New password, saved {0}": "Nova senha, salva: {0}",
   "No code came. Open Vulti on your other device, then try again.": "Nenhum código chegou. Abra o Vulti no seu outro dispositivo e tente novamente.",
+  "Not taken in for 30 days. Keep it here?": "Não aceito há 30 dias. Manter aqui?",
   "Off. Tap to turn it on in Settings.": "Desativado. Toque para ativar em Ajustes.",
   "On a login page, click it or press ⌘⇧L.": "Em uma página de login, clique nele ou pressione ⌘⇧L.",
   "On {0}, click Load Temporary Add-on.": "Em {0}, clique em “Carregar extensão temporária”.",
@@ -83,6 +86,7 @@
   "Pairing replaces the original vault’s emergency key.": "O pareamento substitui a chave de emergência do cofre original.",
   "Passkeys": "Chaves de acesso",
   "Passkeys, passwords and codes": "Chaves de acesso, senhas e códigos",
+  "Password changed {0}": "Senha alterada: {0}",
   "Pick a colour for this vault": "Escolha uma cor para este cofre",
   "Pin {0}.": "Fixe o {0}.",
   "Preparing to pair": "Preparando o pareamento",
@@ -101,6 +105,8 @@
   "Save a backup…": "Salvar um backup…",
   "Save a second copy": "Salvar uma segunda cópia",
   "Scan backup QR": "Escanear QR do backup",
+  "Sender unknown": "Remetente desconhecido",
+  "Sent, waiting for the owner": "Enviado, aguardando o proprietário",
   "Set Up Codes In": "Configurar códigos em",
   "Set up this device": "Configure este dispositivo",
   "Show QR code": "Mostrar código QR",
@@ -169,5 +175,6 @@
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "O seu cofre está agora em dois dispositivos, e a imagem antiga não o abre mais. Apague os backups antigos.",
   "the picture no longer opens this vault's backups: make a new key": "A sua imagem não abre mais os backups deste cofre: crie uma nova chave",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0} não está mais em Downloads, por isso o Vulti parou no {1}. Coloque-a de volta e recarregue o Vulti naquela página.",
-  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} não está mais em Downloads. Escolha seu navegador aqui para colocá-la de volta."
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} não está mais em Downloads. Escolha seu navegador aqui para colocá-la de volta.",
+  "{0}'s saves waiting for review ({1})": "Salvo por {0}, aguardando revisão ({1})"
 }

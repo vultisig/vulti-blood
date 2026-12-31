@@ -514,6 +514,8 @@ pub struct App {
     frontmost: bool = true
     /// Somebody can see the window (`App.sighted`), whether or not it is in front.
     sight: bool = true
+    /// The processor draws the window, for there is no graphics card: nothing moves without end then.
+    by_processor: bool = false
     still: bool = false
     /// The window is to ask how long nobody has touched anything.
     look_idle: bool = false

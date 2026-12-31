@@ -1,0 +1,175 @@
+# A save for the owner whose notes cannot be read at the moment goes another time, with its notes.
+seed	9000316	4
+W	setup
+W	share	A
+B	disk	full
+A	press	blood test walk	0
+B	lock
+B	home
+B	add	sub.falcon.example:8443	ada	Zq71 long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long end	note 15	theirs
+B	press	OK	0
+B	hold
+B	scan	A
+A	look	2
+W	ill	swap	0
+W	ill	break	1
+A	look	1
+W	pass	6
+W	pass	9
+B	press	Cancel	0
+A	look	0
+W	share	A
+B	press	Unlock	0
+W	share	B
+B	press	Cancel	0
+B	press	Help: How Vulti works	0
+A	type	0	plain 135
+A	press	Files	0
+B	free
+W	pass	9
+W	carry	B	A
+B	press	Got it	0
+A	disk	once	15
+W	pass	4
+B	disk	good
+B	disk	blink	4	slots/
+B	open
+B	disk	good
+A	add	https://login.delta.example/start?x=1	bob@mail.example	Zq72-lamp!128	note 51
+B	key	tab
+B	add	ember.co.uk		Zq73-lamp!529	note 33
+A	kill
+B	open
+B	look	3
+A	disk	blink	1	slots/5641b7a68e34f5b745fbe19190edde871b873ef39a6927de439ab057f353051d
+A	start
+A	disk	good
+A	kill
+A	start
+A	disk	blink	8	slots/
+A	open
+A	disk	good
+B	look	2
+B	page	sharing	0
+A	kill
+B	look	29
+B	quit
+B	start
+B	disk	blink	2	panel/image
+B	lock
+B	home
+B	add	login.delta.example	bob@mail.example	Zq74-lamp!6	note 10	theirs
+B	add	AMBER.example	é ✓ 漢字	Zq75-lamp!702	note 47	theirs
+B	add	login.delta.example	bob@mail.example	Zq76-lamp!756	note 18	theirs
+W	share	A
+W	pass	6
+A	look	0
+W	share	B
+B	open
+A	disk	blink	0	quick-memo.bin
+A	start
+A	disk	good
+A	kill
+A	start
+A	press	Add	0
+W	ill	drop	3
+B	add	xn--bcher-kva.example	é ✓ 漢字	Zq77-lamp!334	note 64
+B	disk	good
+A	idle	899
+W	share	B
+A	add	garnet		Zq78é漢👩‍💻	note 8
+B	quit
+A	open
+A	press	Lock	0
+B	start
+B	open
+W	pass	4
+W	ill	double	1
+B	look	2
+A	type	0	 
+B	press	Label, No label	0
+B	press	Travel	0
+B	press	Retire	0
+B	move	16	4
+W	share	B
+A	disk	blink	1	slots/
+A	open
+A	disk	good
+W	share	A
+B	wheel	-300
+B	type	0	aaaa漢漢漢漢漢漢漢é漢
+B	disk	blind	slots/
+B	open
+B	disk	good
+W	ill	swap	8
+A	add	amber.example	O'Brien; DROP	Zq79-lamp!815	note 55
+A	size	2
+W	pass	9
+B	key	delete
+B	quit
+B	disk	blink	1	main/
+B	start
+B	disk	good
+B	kill
+B	start
+A	backup
+A	size	5
+A	lock
+A	home
+A	add	https://login.delta.example/start?x=1	ada	Zq710-lamp!732	note 83	theirs
+A	add	bridge.example	ada	Zq711-lamp!970	note 25	theirs
+W	forge	A	label	18
+A	disk	blink	3	slots/
+A	open
+A	disk	good
+A	kill
+A	start
+B	lock
+B	home
+B	add	xn--bcher-kva.example	  two words 	Zq712-lamp!946	note 19	theirs
+B	add	sub.falcon.example:8443	O'Brien; DROP	Zq713-lamp!654	note 40	theirs
+B	add	garnet		Zq714-lamp!419	note 76	theirs
+W	share	A
+B	home
+B	clock	2600000
+B	press	Inbox	0
+B	press	Keep it	0
+B	press	Remove	0
+A	press	Passwords	0
+W	ill	vanish	11
+A	look	0
+A	press	Copy username	0
+W	share	A
+A	page	sharing	1
+B	hold
+B	open
+A	press	Notes, None yet	0
+W	pass	4
+B	open
+B	disk	blink	1	slots/
+B	open
+B	disk	good
+B	free
+A	press	Back	0
+A	disk	blink	0	main/member/inbox/EA632D6F-3C17-490B-B26B-6CA986BF8A16.notes
+B	lock
+B	home
+B	add	sub.falcon.example	O'Brien; DROP	Zq715-lamp!47	note 16	theirs
+B	add	amber.example	O'Brien; DROP	Zq716-lamp!760	note 32	theirs
+B	add	ember.co.uk		Zq717-lamp!410	note 51	theirs
+B	kill
+B	start
+A	page	sharing	2
+B	lock
+B	home
+B	add	sub.falcon.example	O'Brien; DROP	Zq718-lamp!808	note 55	theirs
+B	add	ember.co.uk		Zq719é漢👩‍💻	note 56	theirs
+B	add	sub.falcon.example	O'Brien; DROP	Zq720-lamp!547	note 98	theirs
+W	forge	B	same	10
+W	share	A
+B	home
+B	clock	2600000
+B	press	Inbox	0
+B	press	Remove	0
+B	press	Cancel	0
+W	share	B

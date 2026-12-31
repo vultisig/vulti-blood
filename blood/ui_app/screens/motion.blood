@@ -94,10 +94,10 @@ const PACES: (f32, f32) = (0.26179939, -0.15707963)
 /// The badges where they are at this moment: on the rings, with what the sky and a finger do to them.
 fn App.badges(s: App) -> [app.sky.Badge; 7] {
     let plain = app.sketch.alone(s.orbit.seconds)
-    if s.still { plain } else { s.sky.badges(plain, PACES) }
+    if s.still || s.by_processor { plain } else { s.sky.badges(plain, PACES) }
 }
-/// Reduce Motion has no sky; an alert over the home has it stand back at once.
-fn App.sky_shown(s: App) -> bool { !s.still && s.error.is_empty() }
+/// Reduce Motion has no sky, nor has a window that the processor draws, whose rings rest: it would stop half way. An alert over the home has it stand back at once.
+fn App.sky_shown(s: App) -> bool { !s.still && !s.by_processor && s.error.is_empty() }
 fn App.round(s: App) -> app.sketch.Round {
     let badges = s.badges()
     if !s.sky_shown() { return app.sketch.Round { badges, under: [], moon: .None, of: 7, away: false, glow: 0.0 } }
@@ -396,12 +396,13 @@ fn App.motion_active(s: App) -> bool { s.home_moves() || s.intro_moves() || s.he
 /// Something moves that wants every picture the display can show. The steady rings do not.
 fn App.motion_quick(s: App) -> bool { (s.home_moves() && (s.orbit.lively() || s.sky.quick() || s.picker.progress < 1.0)) || s.intro_moves() || s.help_moves() || s.wave.live }
 
-/// What a computer's window wakes for so that things move. `Look`: nobody can see it, and it is asked now and then whether that is over; a Mac says so by
-/// itself (`ui_shell.lock_on`).
+/// What a computer's window wakes for so that things move. `Look`: nobody can see it, and it is asked now and then whether that is over, which draws it; a Mac says so
+/// by itself (`ui_shell.lock_on`), and so does what watches for it on Windows (windows/ui_shell/c/system.c, `vw_sight`).
 @derive(Copy, Eq, Show)
 enum Wakes { None, Each, Steady, Look }
+/// Where the processor draws the window the rings set off and then rest: 30 whole pictures a second would take all of it. What ends by itself plays there too.
 fn App.window_frames(s: App) -> Wakes {
-    if !s.window || !s.motion_active() || s.rests() { .None } else if !s.sight { if s.words.os == .Mac { .None } else { .Look } } else if s.motion_quick() { .Each } else { .Steady }
+    if !s.window || !s.motion_active() || s.rests() { .None } else if !s.sight { if s.words.os == .Mac || s.words.os == .Windows { .None } else { .Look } } else if s.motion_quick() { .Each } else if s.by_processor { .None } else { .Steady }
 }
 
 /// Linux does not say yet whether a window is minimised. There the home rests once nothing was pressed or typed in the window, and its size and focus stayed as
@@ -419,7 +420,7 @@ fn App.advance_motion(mut s: App, now: u64) {
         s.untouched = std.num.min(s.untouched + took, REST)
         s.orbit.step(now)
         s.sky.full = s.sky_room(s.w, s.tall).clear.is_empty()
-        s.sky.step(now, took, s.plain_angles(), PACES)
+        if !s.by_processor { s.sky.step(now, took, s.plain_angles(), PACES) }
         s.picker.advance(now)
     }
     if s.intro_moves() {

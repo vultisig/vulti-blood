@@ -38,9 +38,9 @@ Built so on 30 December 2026 with Blood 0.0.25 (`f81cf33e`) and the toolkit `ddd
 
 ## What moves
 
-The home moves while it can be seen, as on the other computers. Not on a PC without a graphics driver, where the processor draws everything (Mesa's lavapipe): there the toolkit asks for less motion and the home stands still, on purpose. Nor for who asked the desktop for less motion.
+The home moves while it can be seen, as on the other computers. On a PC without a graphics driver, where the processor draws everything (Mesa's lavapipe), its rings set off and then rest, for else they would keep the processor busy for ever; what ends by itself, as the flight to the next page, plays there too. So on Windows. For who asked the desktop for less motion nothing of it moves.
 
-In a minimised window it stands still too, and the app looks twice a second whether it is seen again: X11's `_NET_WM_STATE_HIDDEN` and Wayland's `suspended` say so (`blood_linux_out_of_sight`, from the toolkit `1a0c7a7e` on; an older one says nothing). A window that others cover on X11 goes on, for X11 does not say it.
+In a minimised window it stands still too, and the app looks twice a second whether it is seen again: X11's `_NET_WM_STATE_HIDDEN` and Wayland's `suspended` say so (`blood_linux_out_of_sight`). Both from the toolkit's branch `vulti/linux-hidden` on; with an older one the home stands still where the processor draws, and a minimised window goes on. A window that others cover on X11 goes on, for X11 does not say it.
 
 ## Where things lie
 

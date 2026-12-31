@@ -290,3 +290,10 @@ test "sky: in a window as narrow as a phone's with the largest text it stays in 
         }
     }
 }
+
+test "sky: a window that the processor draws has none of it, so that nothing stops half way where the rings rest" {
+    let (s, now) = (watched(START), START)
+    s.by_processor = true
+    on(mut s, mut now, 60.0)
+    assert !s.sky_shown() && !s.sky_plays() && s.sky.at == 0.0 && s.round().under.is_empty() && !s.round().away && s.window_frames() == .None
+}

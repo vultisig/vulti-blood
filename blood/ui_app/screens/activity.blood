@@ -17,6 +17,7 @@ fn App.event_line(s: App, e: app.session.Event) -> str {
     let line = match e.kind {
         "login_ask" => s.words.count(n, "{1} asked for {0} logins", [e.name.clone()])
         "login_allowed" => s.words.count(n, "{0} logins allowed for {1} for {2}", [e.name.clone(), s.ask_time(std.num.parse_u64(e.site) ?? 1440)])
+        "saves_held" => s.words.with("{0}'s saves waiting for review ({1})", [e.name.clone(), "$n"])
         "login_declined" => s.words.with("Declined {0}'s ask", [e.name.clone()])
         "login_ended" => s.words.with("Ended {0}'s access", [e.name.clone()])
         "login_used" => if e.site == UNNAMED_KEY { s.words.with("{0} used a secret key", [e.name.clone()]) } else { s.words.with("{0} used {1}", [e.name.clone(), e.site.clone()]) }

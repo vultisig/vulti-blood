@@ -33,6 +33,8 @@ python3 "$here/symbols.py" || { echo "push: a symbol without a shape" >&2; exit 
 python3 "$root/checks/sh32.py" || { echo "push: a script that the sh of a Mac cannot read" >&2; exit 1; }
 # Every icon and the app's own mark are Vulti Blood's red shield (decision 90): under a second.
 sh "$root/checks/brand.sh" || { echo "push: an icon that is not the red shield" >&2; exit 1; }
+# What the Windows runs compile first of all, against stand-ins: a call of system.c that has none there would end each of them in the build.
+bash "$root/checks/windows/activation.sh" || { echo "push: checks/windows/activation.sh" >&2; exit 1; }
 # Every text is in all ten languages. VULTI_SRC: the clone of the released app, beside Blood's.
 vulti=${VULTI_SRC:-$(dirname "$BLOOD_SRC")/vulti}
 [ -d "$vulti/i18n" ] || { echo "push: no clone of the released app at $vulti (VULTI_SRC): its words can't be compared" >&2; exit 2; }
@@ -86,6 +88,8 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
         fi
     fi
     rm -rf "$ws"; "$here/workspace.sh" "$ws"; held "$ws"
+    # A line of the lists of broken copies that breaks nothing any more proves nothing: whoever changed the code under it mends the line (three seconds).
+    said=$(sh "$here/stale.sh" "$ws" 2>&1) || { echo "$said" >&2; echo "push: a broken copy that breaks nothing (stale.sh); nothing is pushed" >&2; exit 1; }
     now=$(files)
     if [ -n "$tested" ]; then short=1; fi
     if [ "$now" = "$tested" ]; then
