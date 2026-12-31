@@ -36,10 +36,11 @@ cat $W/watch.txt; export WATCH=$(head -1 $W/watch.txt | cut -d' ' -f1)
 git fetch origin vulti-wip/watch-phone; mkdir -p $W/look/watch; git show FETCH_HEAD:watch/arm64-32-mac.sh > $W/look/watch/arm64-32-mac.sh
 sh $W/look/watch/arm64-32-mac.sh $W/look/out sdk 2>&1 | tee $W/sdk.txt
 
-# W3. The compiler for this target (once; not the app's compiler). One already built from 58cbbf01 with the perl line does as well: go on with W4
+# W3. The compiler for this target (once; not the app's compiler). Built from an earlier head (58cbbf01, 7db3d811)? Build it again, then W4 again: those read the time of day wrongly.
+#     First: git -C $BLOOD worktree remove --force $W/src; rm -rf $W/bin $W/std $W/cache $W/cache-seed $V
 curl -fL -o $W/seed.tgz https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-macos-arm64.tar.gz
 echo "cc95dee3f8a31e936fe7514a99278d6b0498cbb72079a117b37cb08515e1ce2a  $W/seed.tgz" | shasum -a 256 -c && tar xzf $W/seed.tgz -C $W/seed
-git -C $BLOOD fetch origin vulti/targets-watch && git -C $BLOOD worktree add --detach $W/src 7db3d8119f0358743f03ed02bd8f1bb2ceaa6f70
+git -C $BLOOD fetch origin vulti/targets-watch && git -C $BLOOD worktree add --detach $W/src 826127a618393ef7feab27199bdf5f9004081d37
 unset BLOOD_STD_STORE BLOOD_DB BLOOD_CPU BLOOD_LTO BLOOD_CC BLOOD_RELEASE_CC BLOOD_LIBLLVM; export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 mkdir -p $W/bin; (cd $W/src && BLOOD_CACHE_DIR=$W/cache-seed $W/seed/blood build --release blood.drive.main -o $W/bin/blood)
 (cd $W/src && BLOOD_CACHE_DIR=$W/cache $W/bin/blood build --std-store $W/std)
@@ -93,7 +94,8 @@ xcrun devicectl device process launch --device $WATCH org.vulti.blood.watch
 3. Choose it: the watch asks "Help … unlock?"; yes: "Added", then "Ready"; the iPhone says "… added".
 4. Lock, Unlock, the name, both apps in front: "Unlocked with … (UWB)" or "(Bluetooth)". Seconds from the tap to the list, three times.
 5. The same more than 3 m away: the code to scan comes after about 3 s, and the vault does not open.
-6. A login with a 2FA code, vault locked: Get shows the code, "from …"; compare it with another authenticator.
+6. A login with a 2FA code, vault locked: Get on the iPhone shows the code, "from …"; the same as another authenticator's at that moment? The watch itself shows no code, only "Code sent":
+   it gives its piece, and the iPhone makes the code by its own clock.
 7. Watch off the wrist, or its app closed: no answer.
 8. Quit the watch app, start it again: "Ready", and it still helps.
 9. On the watch, stop helping: it goes from the iPhone's list.
@@ -104,8 +106,6 @@ xcrun devicectl device process launch --device $WATCH org.vulti.blood.watch
 - Without the iPhone app of this tree, under `org.vulti.blood`, the watch app shows its first screen and nothing more. The iPhone app now on the owner's phone has no watch part.
   It may be replaced (decision 89, under decision 82's conditions). Until it is, W6 shows checks 1 and 10 alone. W0 to W6 install nothing on the phone.
 - The core is a library for `arm64_32` on the Mac, but no app has been linked with it yet (W5a says), and it has never run on a watch.
-- Blood's own time of day is wrong on this target with the compiler of W3 (off by 179 years). The watch app does not use it: the core may not ask for a clock, and all dates come from
-  the Swift. A date that looks wrong on the watch is a finding all the same. The compiler's mend is on its way; the library is built again with it before anything but a test.
 - A processor fault in the core ends the app with no message of ours.
 - After new keys the watch is left out and has to be added again. "This device, a watch and a QR code" at setup is not there.
 - The speed on a watch is not known. The released Vulti app and its watch app are other apps, and are not touched.
