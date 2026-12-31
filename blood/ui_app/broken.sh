@@ -105,6 +105,8 @@ a revealed value stays when its login has gone~app/state.blood~s/else { s.hide()
 the list behind Settings takes the sheet's width~app/state.blood~s/std.num.min(COLUMN, s.w - 2.0 \* ASIDE)/std.num.min(COLUMN, s.page_wide() - 2.0 * ASIDE)/~the list behind Settings
 hung disk: the vault is ended under a save that is out~app/jobs.blood~s/if s.old_waits() \&\& !s.saving() {/if s.old_waits() {/~a save that hangs at any of its files
 hung disk: a refusal after Lock is not told~app/saves.blood~s/^    if !s.open.there() \&\& fault.is_some() \&\& then.by_person() .*$//~a save that hangs at any of its files
+hung disk: a round that is given up keeps its times~app/saves.blood~s/^    if s.cut \&\& .*$//~a round that is given up
+hung disk: what the app notes of a sync is told as the person's~app/groups/sharing.blood~s/s.change(\[e.twin()\], .Told { n: 0 })/s.change([e.twin()], .Nothing)/~a round that is given up
 full disk: what is lost at Lock is not told~app/jobs.blood~s/catch { _ => lost = unsaved }/catch { _ => () }/~a disk that refuses: the vault locks
 full disk: the app's own saves are told of~app/saves.blood~s/{ .Told { .. } | .First { .. } | .TakenIn { .. } => false, _ => true }/{ _ => true }/~a save that the disk refused, and room again
 full disk: a refused save begins again at once~app/saves.blood~s/^    if fault.is_some() { s.own_uses.seen = s.open.version }$//~a disk that refuses: a save is not
