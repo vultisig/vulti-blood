@@ -311,7 +311,8 @@ pub fn refresh(now: u64) -> bool needs { app.device.Disk, app.device.Keys, key_s
 }
 
 /// What was saved here for the owner goes to the vault's inbox; once there it leaves this account's own. How many.
-pub fn deliver() -> u64 needs { app.device.Disk, std.sys.Random } {
+/// `now`: 0 where the caller does not know it; the file's own time says it then.
+pub fn deliver(now: u64) -> u64 needs { app.device.Disk, std.sys.Random } {
     let n: u64 = 0
     let s = app.member.ship() ?? { return n }
     if me().is_none() || owner_of(s).is_none() || !is_mark(s.mark) { return n }
@@ -325,9 +326,10 @@ pub fn deliver() -> u64 needs { app.device.Disk, std.sys.Random } {
             if !write("inbox/${s.mark}/$name.bin", q.save) { break }
             gone.push(q.name.clone())
         }
-        app.member.delivered(gone)
+        // One that this disk does not let go is still queued: it goes another time, not again now.
+        let done = app.member.delivered(gone, now)
         n += gone.len()
-        if gone.is_empty() || gone.len() < all.len() { return n }
+        if gone.is_empty() || gone.len() < all.len() || done < gone.len() { return n }
     }
 }
 
@@ -351,5 +353,5 @@ pub fn look() -> Look needs { app.device.Disk, app.device.Keys, std.sys.Random }
     if app.share.is_key(key) && name_of(mine) is .Some(n) { write_card(mine, n, key) }
     // It leaves on the window's thread; then it is looked at again.
     if is_removed() { return Look { removed: true } }
-    Look { delivered: deliver(), offers: offers() }
+    Look { delivered: deliver(0), offers: offers() }
 }

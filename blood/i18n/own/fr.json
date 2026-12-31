@@ -60,6 +60,7 @@
   "In the original vault, choose Add device, then Scan backup QR.": "Dans le coffre d’origine, choisissez Ajouter un appareil, puis Scanner le QR de sauvegarde.",
   "It lies in the folder “{0}”, where another version of Vulti kept it. Nothing was changed. Put that version back to open it.": "Il se trouve dans le dossier « {0} », où une autre version de Vulti le conservait. Rien n’a été modifié. Remettez cette version pour l’ouvrir.",
   "It offers to save a new login.": "Il propose d’enregistrer un nouvel identifiant.",
+  "It was sent, but the owner has not shown it since. Remove it, and this device no longer has it.": "Il a été envoyé, mais le propriétaire ne l’a pas montré depuis. Si vous le supprimez, cet appareil ne l’aura plus.",
   "Keep newer changes in this vault.": "Les modifications plus récentes de ce coffre sont conservées.",
   "Keep this vault separate.": "Gardez ce coffre séparé.",
   "Keep two vaults on this device. Each has its own code, decoy and Inbox.": "Gardez deux coffres sur cet appareil. Chacun a son propre code, son leurre et sa boîte de réception.",
@@ -71,7 +72,9 @@
   "Making a new key": "Création d’une nouvelle clé",
   "Neither its files nor its keys are where this version looks for them. Nothing was changed. If you had a vault on this device, put the version before back: it may still open it.": "Ni ses fichiers ni ses clés ne sont là où cette version les cherche. Rien n’a été modifié. Si vous aviez un coffre sur cet appareil, remettez la version précédente : elle peut peut-être encore l’ouvrir.",
   "New key checked": "Nouvelle clé vérifiée",
+  "New password, saved {0}": "Nouveau mot de passe, enregistré : {0}",
   "No code came. Open Vulti on your other device, then try again.": "Aucun code reçu. Ouvrez Vulti sur votre autre appareil, puis réessayez.",
+  "Not taken in for 30 days. Keep it here?": "Pas accepté depuis 30 jours. Le garder ici ?",
   "Off. Tap to turn it on in Settings.": "Désactivé. Touchez pour l’activer dans Réglages.",
   "On a login page, click it or press ⌘⇧L.": "Sur une page de connexion, cliquez dessus ou appuyez sur ⌘⇧L.",
   "On {0}, click Load Temporary Add-on.": "Sur {0}, cliquez sur « Charger un module complémentaire temporaire ».",
@@ -83,6 +86,7 @@
   "Pairing replaces the original vault’s emergency key.": "L’association remplace la clé d’urgence du coffre d’origine.",
   "Passkeys": "Clés d’identification",
   "Passkeys, passwords and codes": "Clés d’identification, mots de passe et codes",
+  "Password changed {0}": "Mot de passe modifié : {0}",
   "Pick a colour for this vault": "Choisissez une couleur pour ce coffre",
   "Pin {0}.": "Épinglez {0}.",
   "Preparing to pair": "Préparation de l’association",
@@ -101,6 +105,8 @@
   "Save a backup…": "Enregistrer une sauvegarde…",
   "Save a second copy": "Enregistrer une deuxième copie",
   "Scan backup QR": "Scanner le QR de sauvegarde",
+  "Sender unknown": "Expéditeur inconnu",
+  "Sent, waiting for the owner": "Envoyé, en attente du propriétaire",
   "Set Up Codes In": "Configurer les codes dans",
   "Set up this device": "Configurer cet appareil",
   "Show QR code": "Afficher le code QR",
@@ -169,5 +175,6 @@
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "Votre coffre est maintenant sur deux appareils, et votre ancienne image ne l’ouvre plus. Supprimez les anciennes sauvegardes.",
   "the picture no longer opens this vault's backups: make a new key": "Votre image n’ouvre plus les sauvegardes de ce coffre : créez une nouvelle clé",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0} n’est plus dans Téléchargements : Vulti ne fonctionne plus dans {1}. Remettez-le, puis rechargez Vulti sur cette page.",
-  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} n’est plus dans Téléchargements. Choisissez votre navigateur ici pour le remettre."
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0} n’est plus dans Téléchargements. Choisissez votre navigateur ici pour le remettre.",
+  "{0}'s saves waiting for review ({1})": "Enregistré par {0}, en attente de vérification ({1})"
 }

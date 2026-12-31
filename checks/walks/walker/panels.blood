@@ -23,6 +23,7 @@ pub layer Panels(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, table
             .Jpeg { pixels } => { let p = move pixels; let n = p.width; p.wipe(); .Bytes { bytes: [0xFF, 0xD8, (n & 255).to_u8(), 0xFF, 0xD9] } }
             .Look { .. } | .AskToNotify | .ListAdd { .. } | .ListPick { .. } | .ListClear => .Yes
             .SafariOn { .. } => .Unknown
+            .Join { ssid, password } => { let p = move password; std.text.zeroize(mut p); if ssid.len() % 2 == 0 { .Text { text: "it did not connect ({0})\n1168" } } else { .Yes } }
             j => return provide { app.filer.Clerk(files) } { app.host.Host.start(move j) }
         }
         std.sync.Shared.with_mutex<app.host.Table, u64>(table, |mut t: app.host.Table| -> u64 { t.last += 1; t.came.push((OURS + t.last, move a)); OURS + t.last })
@@ -42,6 +43,7 @@ pub layer Panels(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, table
             .Ago { at, now } => .Text { text: "${std.num.max(now - at, 0) / 60} min ago" }
             .Size { bytes } => .Text { text: "$bytes bytes" }
             .Number { n, .. } => .Text { text: "$n" }
+            .Joins => .Yes
             .Site { .. } | .Mail { .. } | .Remind { .. } | .OpenAtLogin { .. } | .LookGone => .Yes
             _ => .No
         }

@@ -39,18 +39,18 @@ test "orbit vault switch requires a locked idle home and honours reduced motion"
     assert w.s.picker.request == .Switch
 }
 
-test "orbit vault picker wakes after Home settles and releases the frame clock" {
+test "orbit vault picker takes every picture of the display while it opens, and then gives that back" {
     let s = App.new(app.words.Words.english())
     s.screen = .Locked
     s.has_main = true
     s.vaults = app.device.VaultInfo { active: 1 }
     s.orbit.left = 0.0
-    assert !s.home_moves()
+    assert s.home_moves() && !s.motion_quick()
     s.choose_vault(.Add)
-    assert s.home_moves()
+    assert s.motion_quick()
     s.advance_motion(1000000000)
     s.advance_motion(1150000000)
     assert s.picker.progress > 0.0 && s.picker.progress < 1.0
     s.advance_motion(1350000000)
-    assert s.picker.progress == 1.0 && !s.home_moves() && !s.orbit.turns()
+    assert s.picker.progress == 1.0 && s.home_moves() && !s.motion_quick()
 }

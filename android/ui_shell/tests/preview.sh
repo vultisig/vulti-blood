@@ -20,7 +20,7 @@ Workspace {
 BLOOD
 cd "$tmp/app"
 echo 'Package { name: "app", src: ".", deps: [Dep { name: "ui", allow_ffi: true }, Dep { name: "ui.android" }] }' > package.blood
-sed '/^fn draw_file_preview(/,$d' "$here/../preview.blood" > preview.blood
+sed '/^fn draw_file_preview(/,$d' "$root/blood/ui_app/screens/file_view.blood" > preview.blood
 cp "$root/blood/ui_app/screens/photo_zoom.blood" .
 sed -n '/^fn stop_pinch(/,/^}/p; /^fn preview_pinch(/,/^}/p' "$here/../entry.blood" >> preview.blood
 {

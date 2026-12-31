@@ -84,6 +84,8 @@ pub struct State {
     // The Inbox (screens/inbox.blood).
     /// How many saves wait for the vault; it stays when the vault locks.
     unsynced: u64 = 0
+    /// And of those that went, how many no package has shown yet.
+    sent: u64 = 0
     inbox: Option<app.Inbox> = .None
     /// It is being opened: the user check, and a use of the key for each note.
     inbox_opening: bool = false
@@ -159,6 +161,8 @@ pub struct State {
     AskCsv
     /// "Remove the shared logins from this device?"
     AskLeave
+    /// "Remove <site>?", of what was sent and the owner has not shown: over the Inbox, and back to it.
+    AskDropSent { name: str }
     /// "CSV saved": to the Trash, or kept.
     CsvSaved
     /// Import passwords: what will be added.
@@ -250,6 +254,9 @@ pub enum Msg {
     Inbox
     InboxDone
     InboxAll
+    /// What was sent long ago and not shown by the owner since: still wanted, or not, which is asked about; and the answer to that.
+    Sent { name: str, keep: bool }
+    DropSent
     InboxUnlock
     InboxScan
     Remind { on: bool }
@@ -258,7 +265,7 @@ pub enum Msg {
 }
 
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { CopyLater, Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Refresh { yes: bool }, LinkCode, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, ShareCode, ChooseImage, Leave, SaveTo, WithMe
+pub enum Do { CopyLater, Sent { name: str, keep: bool }, Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Refresh { yes: bool }, LinkCode, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, ShareCode, ChooseImage, Leave, SaveTo, WithMe
     /// Records or addresses came that the vault's log or slot has: it is read again and saved. `synced`: with which device.
     Again { synced: Option<(u8, str)> }
     Synced { id: u8, name: str }
@@ -466,7 +473,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .PickImport => { s.menu = 0; begin(mut s, .PickImport) }
         .Import => if s.sharing.plan is .Some(p) { if p.count > 0 && s.sharing.imported.is_none() { begin(mut s, .Import) } },
         .TrashImport => if s.sharing.plan.is_some() && s.sharing.imported.is_some() && !s.sharing.file_gone { begin(mut s, .TrashImport) },
-        .ChooseImage | .RestoreFile | .RestoreCancel | .GoOn | .Refresh { .. } | .LinkCode | .KeyForm { .. } | .KeyDrag { .. } | .OtherPicture | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet | .AskLeave | .Leave | .SaveTo { .. } | .OpenShared { .. } | .WithMe => (),
+        .ChooseImage | .RestoreFile | .RestoreCancel | .GoOn | .Refresh { .. } | .LinkCode | .KeyForm { .. } | .KeyDrag { .. } | .OtherPicture | .Inbox | .Sent { .. } | .DropSent | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet | .AskLeave | .Leave | .SaveTo { .. } | .OpenShared { .. } | .WithMe => (),
         .ReplaceCancel => if s.sharing.replacing.is_some() { s.stop(); s.rest() },
         // Only from its page, and only a member there is.
         .Give { member, give } => if on_share_page(s) { begin(mut s, .Give { member, give }) },
@@ -508,6 +515,16 @@ fn keep_csv(mut s: app.App) {
     if std.mem.replace(mut s.sharing.csv, .None) is .Some(f) { s.sharing.said = s.words.with("Delete {0} when you are done with it.", [f.0]) }
 }
 
+/// What was sent is kept, or goes. The Inbox shows it as done once the disk has said yes; else that it did not.
+fn sent(mut s: app.App, name: str, keep: bool) needs { app.device.Disk, app.host.Host } {
+    let good = if keep { app.member.keep_sent(name, s.now) } else { app.member.drop_sent(name) }
+    if !good { s.error = s.t(s.said(app.stored.unwritten())) }
+    else if keep { if move std.mem.replace(mut s.sharing.inbox, .None) is .Some(i) { let x = move i; for r in mut x.rows { if r.kind == "sent" && r.name == name { r.at = s.now } }; s.sharing.inbox = .Some(move x) } }
+    // A row that is gone from the disk goes from the page.
+    s.count_unsynced()
+    s.version += 1
+}
+
 /// Escape, Cancel or Done on a sheet of the group. False: the sheet stays.
 pub fn cancelled(mut s: app.App, t: Sheet) -> bool {
     match t {
@@ -517,6 +534,7 @@ pub fn cancelled(mut s: app.App, t: Sheet) -> bool {
         .AskCsv | .AskRemove { .. } => (),
         // The locked home and what Get found stay.
         .AskLeave => { s.sheet = .None; return false }
+        .AskDropSent { .. } => { s.sheet = if s.sharing.inbox.is_some() { .Sharing { sheet: .Inbox } } else { .None }; return false }
         // The locked home stays as it is under it, what is typed there too.
         .Inbox => { app.close_inbox(mut s); return false }
     }
@@ -555,6 +573,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .Take => {
             if !s.open.there() || s.open.stored.holds_out() { return }
             let t = app.inbox.into_log(s.open)?
+            app.shares.note_from(mut s.open, t.own)
             // Those of members, which another device carried here, by the checks of who may.
             let theirs = app.share.Taking {}
             defer theirs.end()
@@ -568,6 +587,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
             return
         }
         .Inbox => { s.open_inbox(); return }
+        .Sent { name, keep } => { sent(mut s, name, keep); return }
         .Remind { on } => { s.set_remind(on); return }
         // The round itself is it (`tend`).
         .Meet => return
@@ -640,7 +660,7 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
             return true
         }
         .TrashImport => if s.sharing.plan is .Some(p) { s.ask(.Vault, .Trash { path: p.path.clone() }, .Sharing { wanted: .Trashed { import: true } }); return true },
-        .RestoreFile | .ChooseImage | .GoOn | .Refresh { .. } | .LinkCode | .Unsynced | .Inbox | .Remind { .. } | .Meet | .Again { .. } | .Synced { .. } | .Take | .KeyFile { .. } | .Leave | .SaveTo | .WithMe => (),
+        .RestoreFile | .ChooseImage | .GoOn | .Refresh { .. } | .LinkCode | .Unsynced | .Sent { .. } | .Inbox | .Remind { .. } | .Meet | .Again { .. } | .Synced { .. } | .Take | .KeyFile { .. } | .Leave | .SaveTo | .WithMe => (),
         .StillHave { id } => {
             // Only a device of this vault, whatever the message says.
             let there = false
@@ -911,7 +931,7 @@ pub fn close(mut s: app.App) {
     let auto = std.mem.replace(mut s.sharing.auto, app.auto.Auto {})
     let (unjoined, ship) = (std.mem.replace(mut s.sharing.unjoined, []), std.mem.replace(mut s.sharing.ship, .None))
     let (left, finishing, unrenamed, unshared) = (std.mem.replace(mut s.sharing.left, []), std.mem.replace(mut s.sharing.finishing, []), std.mem.replace(mut s.sharing.unrenamed, []), std.mem.replace(mut s.sharing.unshared, []))
-    s.sharing = State { left: move left, finishing: move finishing, unrenamed: move unrenamed, unshared: move unshared, unjoined: move unjoined, ship: move ship, updated: s.sharing.updated, to_shared: s.sharing.to_shared, share_runs: s.sharing.share_runs, share_seq: s.sharing.share_seq, unsynced: s.sharing.unsynced, reminded: s.sharing.reminded, notify_asked: s.sharing.notify_asked, remind: s.sharing.remind, auto: move auto, news: s.sharing.news }
+    s.sharing = State { left: move left, finishing: move finishing, unrenamed: move unrenamed, unshared: move unshared, unjoined: move unjoined, ship: move ship, updated: s.sharing.updated, to_shared: s.sharing.to_shared, share_runs: s.sharing.share_runs, share_seq: s.sharing.share_seq, unsynced: s.sharing.unsynced, sent: s.sharing.sent, reminded: s.sharing.reminded, notify_asked: s.sharing.notify_asked, remind: s.sharing.remind, auto: move auto, news: s.sharing.news }
 }
 
 /// Back to the home screen (`App.stop`): a restore that is left goes. One whose vault
@@ -1027,7 +1047,7 @@ pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setu
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Backup => app.draw_backup(s, mut v, c), .Rename => app.draw_rename(s, mut v, c), .Share => app.draw_share(s, mut v, c), .ShareKind { kind, member } => app.draw_share_kind(s, mut v, kind, member, c), .Member { id } => app.draw_member(s, mut v, id, c) } }
 pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) {
-    match t { .AskCsv => app.draw_asked_now(s, mut v, c), .CsvSaved => app.draw_asked_now(s, mut v, c), .Import => if s.sharing.plan is .Some(p) { app.draw_import(s, mut v, p, c) }, .Inbox => app.draw_inbox(s, mut v, c), .AskRemove { id } => app.draw_asked_now(s, mut v, c), .AskLeave => app.draw_asked_now(s, mut v, c) }
+    match t { .AskCsv => app.draw_asked_now(s, mut v, c), .CsvSaved => app.draw_asked_now(s, mut v, c), .Import => if s.sharing.plan is .Some(p) { app.draw_import(s, mut v, p, c) }, .Inbox => app.draw_inbox(s, mut v, c), .AskRemove { id } => app.draw_asked_now(s, mut v, c), .AskLeave | .AskDropSent { .. } => app.draw_asked_now(s, mut v, c) }
 }
 pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.Ink) {
     v.key(.Escape, ui.Mods {}, .Done)
