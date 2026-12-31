@@ -115,6 +115,9 @@ auto: later saves wait for the next session~app/core/auto.blood~s/else if r.answ
 frame: a long summary ends the session~app/core/auto.blood~s/^        if !goes { return }$//~summary is more than a frame
 frame: a hello goes whole or not at all~app/core/auto.blood~s/^    while !r\.ch\.takes(m\.b\.len() + 1) \&\& /    while false \&\& /~more than a frame goes in parts
 frame: what was left out of a hello counts as said~app/core/auto.blood~s/^    if rest { r\.said_asks = \(.*\) } else { done = \[\] }$/    r.said_asks = \1/~more than a frame goes in parts
+large: a vault too large for a package ends the session~app/core/auto.blood~s/if e\.tag == app\.call\.OTHER { r\.large = h\.clone() } else { fail e\.clone() }/fail e.clone()/~more than one package
+large: it is said again though nothing changed~app/core/auto.blood~s/^    if sealed\.is_none() \&\& !first/    if same \&\& !first/~more than one package
+large: package and news are one message to every device~app/core/auto.blood~s/if r\.ch\.takes(p\.b\.len() + m\.b\.len()) {/if true {/~more than one package
 auto: a change here is not brought~app/core/auto.blood~s/if r.version != s.open.version || r.kept_n != s.sharing.kept_n {/if false {/~an open device and a locked one
 auto: the other's saves are not carried~app/core/auto.blood~s/^    let want = copies(mut s, mut r, m)$/    let want: Vec<str> = []/~two locked devices carry
 auto: a copy counts as this device's own~app/core/inbox.blood~s/if d.root().get("carried") is .Some(c) { c.as_bool() ?? false } else { false }/false/~two locked devices carry

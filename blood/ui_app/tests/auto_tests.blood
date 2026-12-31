@@ -201,6 +201,90 @@ test "a member's hello holds as many saves as go into one frame, the oldest firs
     assert app.joined.put_saves(mut o, all[0..20]).len() == 20
 }
 
+fn waits(o: app.setup_screens_tests.One) -> Vec<u8> { provide { app.device.Memory(o.f) } { app.device.Disk.read(app.beside.PACKAGE) ?? [] } }
+/// Its notes as long as that, in ASCII: so its package grows by the same.
+fn put_notes(mut o: app.setup_screens_tests.One, host: str, n: u64, at: u64) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } {
+    let all: Vec<vault.entry.Entry> = []
+    for e in o.w.s.open.contents.entries { if e.host == host { all.push(e.clone()) } }
+    assert all.len() == 1
+    all[0].notes = "n".repeat(n)
+    all[0].updated_at = at
+    provide { app.device.Memory(o.f) } { assert try { o.w.s.open.save(all[0], at)?; true } catch { app.call.Fault { .. } => false } }
+    o.w.s.fill()
+}
+
+@timeout(ms: 90000)
+test "a vault that is more than one package holds: the link stays, all but the package goes, and Get there keeps what it had" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let most: u64 = 524288 + seal.OVERHEAD
+        let t = Three.new(2, false)?
+        change(mut t.a, "old.example", T0 + 5)
+        for i in 0..24 { change(mut t.a, "small$i.example", T0 + 10) }
+        for i in 0..9 { change(mut t.a, "big$i.example", T0 + 6); put_notes(mut t.a, "big$i.example", 50000, T0 + 7) }
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert steps(t.a) == "kept " && steps(t.b) == "kept "
+        let n = waits(t.b).len()
+        assert n > 450000 && n < most
+        // One byte under what a package holds, and all of it.
+        let pad = 50000 + (most - n)
+        for (less, at) in [(1u64, T0 + 20), (0, T0 + 30)] {
+            put_notes(mut t.a, "big0.example", pad - less, at)
+            t.pass(4)
+            assert waits(t.b).len() == most - less && steps(t.a) == "kept " && steps(t.b) == "kept "
+        }
+        // To a device that has not said that it reads pieces, as a released one: with thirty changes and eight lists beside it, it is more
+        // than a frame, and goes by itself.
+        let full = waits(t.b)
+        let third = provide { app.device.Guarded(t.c.k) } { app.device.Keys.public() }
+        for r in mut t.a.w.s.sharing.auto.runs { r.ch.pieces = false; let ask = app.relay.Ask { key: third.clone(), seen: T0 }; r.asks = [ask.clone(), ask.clone(), ask.clone(), ask.clone(), ask.clone(), ask.clone(), ask.clone(), ask] }
+        put_notes(mut t.a, "big0.example", pad, T0 + 35)
+        t.pass(4)
+        assert waits(t.b).len() == most && waits(t.b) != full && steps(t.a) == "kept " && steps(t.b) == "kept "
+        assert provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k) } { app.relay.held(app.device.Keys.public()).lists.len() } == 1
+        // One byte over: none goes, and the one that waits stays.
+        let last = waits(t.b)
+        put_notes(mut t.a, "big0.example", pad + 1, T0 + 40)
+        save(mut t.b, "fir.example", t.wire)
+        t.pass(12)
+        assert steps(t.a) == "kept " && steps(t.b) == "kept " && waits(t.b) == last
+        assert there(t.a, "fir.example") && waiting(t.b) == 0
+        let had = news(t.b)
+        change(mut t.a, "elm.example", T0 + 50)
+        t.pass(4)
+        assert news(t.b) == had + 1 && waits(t.b) == last
+        // Nothing new: nothing is said, tried or written.
+        let quiet: fn(Three) -> str = { t => "${t.a.w.s.sharing.auto.last_seq} ${t.b.w.s.sharing.auto.synced_at}" }
+        let q = quiet(t).clone()
+        t.pass(20)
+        // Read again, with nothing in it that the other one would be told.
+        t.a.w.s.open.version += 1
+        t.pass(20)
+        assert quiet(t) == q && steps(t.a) == "kept " && steps(t.b) == "kept "
+        // A new session begins the same way.
+        t.a.w.send(.Lock)
+        t.rounds(3)
+        assert steps(t.a) == "" && app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.rounds(3)
+        provide { app.link.Wire(t.wire, "Mac A") } { t.a.w.s.hang_up("bye") }
+        t.rounds(2)
+        app.adding_tests.lock(mut t.b, t.wire)
+        change(mut t.a, "ash.example", T0 + 70)
+        save(mut t.b, "oak.example", t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert steps(t.a) == "kept " && steps(t.b) == "kept " && waits(t.b).is_empty()
+        assert there(t.a, "oak.example") && waiting(t.b) == 0
+        assert get(mut t.b, "elm.example", t.wire) == "x Test-1!amber" && get(mut t.b, "old.example", t.wire) == "x Test-1!amber" && get(mut t.b, "ash.example", t.wire) == "none"
+        // It fits again: a package goes by itself.
+        put_notes(mut t.a, "big0.example", 10, T0 + 80)
+        t.pass(9)
+        assert !waits(t.b).is_empty() && get(mut t.b, "ash.example", t.wire) == "x Test-1!amber"
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "a package that waits for Get goes with an unlock: Get after it finds what the vault has, and not what it had" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(2, false)?

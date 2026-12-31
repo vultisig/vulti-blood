@@ -103,6 +103,8 @@ pub struct Run {
     took: u64 = 0
     /// What the last answer held, and what went beside it.
     sent: Vec<u8> = []
+    /// More than a package holds: none is tried again until it changes.
+    large: Vec<u8> = []
     beside: str = ""
     version: u64 = 0
 
@@ -1233,6 +1235,8 @@ fn send_bots(mut s: app.App) needs { app.link.Link } {
 }
 
 /// What Get finds on the locked device, as it does here (`push`): a package sealed to its key, or that it is the same.
+/// A vault that is more than one package holds has none: Get there keeps what its own last unlock made, for a package takes the
+/// place of all of it and a shorter one would take logins away. `device_same` carries the rest then, as it is the one answer without a package.
 /// `answer`: the device waits for it, so one goes even when nothing beside it changed.
 fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     r.version = s.open.version
@@ -1267,11 +1271,9 @@ fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.devic
     let last = (0u64, false)
     for p in s.sharing.auto.packages { if p.0 == r.peer { last = (p.1, p.2 == h) } }
     let same = if first { last.1 && last.0 == r.held_seq && last.0 > 0 } else { r.sent == h }
-    if same && !first && !answer && r.beside == sum { return }
-    let m = app.link.message(if same { "device_same" } else { "device_package" })
-    if !same {
-        s.sharing.auto.last_seq = std.num.max(s.now, std.num.max(s.sharing.auto.last_seq, std.num.max(r.held_seq, last.0)) + 1)
-        let seq = s.sharing.auto.last_seq
+    let sealed: Option<Vec<u8>> = .None
+    if !same && r.large != h {
+        let seq = std.num.max(s.now, std.num.max(s.sharing.auto.last_seq, std.num.max(r.held_seq, last.0)) + 1)
         // Its own piece of each code, never the whole one.
         let pieces = app.call.checked(room + 256, |mut out| mac.activity.vb_mac_unlocked_vault_code_pieces(s.open.unlocked, all, r.peer.to_u64(), mut out))?
         defer pieces.zeroize()
@@ -1281,10 +1283,22 @@ fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.devic
         b.push_u64_le(seq)
         b.push_bytes(pieces.view_of()[1..])
         b.push_bytes(marks)
-        m.bytes("package", app.call.bytes(1024 + 2 * b.len(), |mut out| mac.pairing.vb_mac_seal_device_package(r.key, b, mut out))?)
-        s.sharing.auto.packages.retain { p => p.0 != r.peer }
-        s.sharing.auto.packages.push((r.peer, seq, h.clone()))
+        let went: Result<Vec<u8>, app.call.Fault> = try app.call.bytes(1024 + 2 * b.len(), |mut out| mac.pairing.vb_mac_seal_device_package(r.key, b, mut out))
+        match move went {
+            .Ok(x) => {
+                sealed = .Some(move x)
+                s.sharing.auto.last_seq = seq
+                s.sharing.auto.packages.retain { p => p.0 != r.peer }
+                s.sharing.auto.packages.push((r.peer, seq, h.clone()))
+            }
+            // The one thing it refuses this way: too many logins for one package.
+            .Err(e) => if e.tag == app.call.OTHER { r.large = h.clone() } else { fail e.clone() }
+        }
     }
+    if sealed.is_none() && !first && !answer && r.beside == sum { return }
+    if same || sealed.is_some() { r.sent = h }
+    let m = app.link.message("device_same")
+    let head = m.b.len()
     if r.took > 0 { m.num("took", r.took) }
     // The vault's members, so that it lets them in while it is locked; and the shared logins with a code.
     m.raw("members", std.bytes.of_str(s.sharing.kept_members))
@@ -1304,8 +1318,16 @@ fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.devic
         for p in mut plans { lists.push(p.sealed(s.now)); p.wipe() }
         m.raw("relay", app.relay.lists_json(lists))
     }
+    if sealed is .Some(x) {
+        let p = app.link.message("device_package")
+        p.bytes("package", x)
+        if r.ch.takes(p.b.len() + m.b.len()) { p.b.push_bytes(m.b.view_of()[head..]); m = p } else {
+            // Together they are more than a frame, and a released device reads no pieces: the package goes first, by itself.
+            if r.took > 0 { p.num("took", r.took) }
+            r.ch.send(move p)?
+        }
+    }
     r.ch.send(move m)?
-    r.sent = h
     r.beside = sum
 }
 
