@@ -35,7 +35,7 @@ fn real_app() -> u8 needs { app.tpm_linux.Device, std.sys.Process, std.sys.Stdio
         let called = "${std.sys.Env.var("USER") ?? "user"}@${try { std.sys.Fs.read_text("/proc/sys/kernel/hostname")?.trim().clone() } catch { _ => "PC" }}"
         let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, "")
         app.by_proxy(mut o)
-        app.with_iroh(mut o, app.net_identity.Held {}, app.host.Host.now(.Flag { key: app.system.IROH_OFF }).yes())
+        app.with_iroh(mut o, app.net_identity.Held {})
         o.later = true
         o.changes = provide { app.net_linux.Netlink } { app.net_linux.hears() }
         match move (try open_road(move o)) {

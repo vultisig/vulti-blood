@@ -1,0 +1,14 @@
+{
+  "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} password saved on this Mac hasn't synced yet. Open Vulti on your other devices to sync it.",
+    "other": "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them."
+  },
+  "{0} passwords saved on this computer haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} password saved on this computer hasn't synced yet. Open Vulti on your other devices to sync it.",
+    "other": "{0} passwords saved on this computer haven't synced yet. Open Vulti on your other devices to sync them."
+  },
+  "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them.": {
+    "one": "{0} password saved on this phone hasn't synced yet. Open Vulti on your other devices to sync it.",
+    "other": "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them."
+  }
+}

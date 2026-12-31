@@ -18,7 +18,7 @@ pub struct Options {
     pub reads_map: bool = false,
     pub local: bool = true,
     pub tailcat: bool = true,
-    /// Iroh beside tailcat, if this build has it (`second.Second`): the device's own switch, "Use iroh as well as tailcat".
+    /// Iroh beside tailcat, if this build has it (`second.Second`).
     pub iroh: bool = false,
     /// SECRET: what `iroh_key` gave last. Empty: a new one is made.
     pub iroh_key: str = "",

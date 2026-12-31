@@ -1,0 +1,97 @@
+// A phone that is left finishes sending what was just saved (decision 97, reports/net/phone-away.md): the vault locks at once, as ever, and this device goes
+// on as the LOCKED one that it is then: what goes is the sealed log and the sealed saves, in the sessions that any locked device has. Nothing of the open
+// vault is asked for, or held back for it: this begins only once the vault is closed and all that a job still had of it has been let go of.
+//
+// - Only after a change made here, once for each, and only with another device in the vault.
+// - It ends when every other device has said that it holds all of it, or after `LEAVE_MOST`; or as the app is in front again.
+// The system's side: ios/ui_shell/main.m (`endWhenNotSharing`), android's Leaving.java. A computer's app goes on by itself and needs none of this.
+namespace app.auto
+
+/// Seconds, at the longest.
+pub const LEAVE_MOST: u64 = 20
+/// For so long nothing more is asked for by a device that has it all: a file is asked for a moment after the record that names it.
+const LEAVE_CALM: u64 = 2
+
+pub struct Leave {
+    /// The app is not in front. Said by the phones' entries alone.
+    away: bool = false
+    /// Something was changed on this device that no run has taken care of.
+    owes: bool = false
+    /// It goes on until then; 0: not.
+    until: u64 = 0
+    /// The others are dialled at once, in the next round.
+    hurry: bool = false
+    /// It is over, and on an iPhone nothing more is begun until the app is in front: its sockets go to sleep with it.
+    rests: bool = false
+    /// Since when each other device has had all of it.
+    calm: Vec<(u8, u64)> = []
+    looked: u64 = 0
+    /// When the app was left, or its vault was last seen open since: what is left of that is waited for from then on.
+    since: u64 = 0
+}
+
+/// A person's change is in the vault, or a save of theirs waits beside it.
+pub fn changed(mut s: app.App) { s.sharing.auto.leave.owes = true }
+pub fn left(mut s: app.App) { s.sharing.auto.leave.away = true; s.sharing.auto.leave.since = s.now }
+pub fn back(mut s: app.App) { let owes = s.sharing.auto.leave.owes; s.sharing.auto.leave = Leave { owes } }
+/// Whether the system is asked for its time still: until the run is over, the moment before it begins with it. Not for a vault that is open yet: whatever holds
+/// its lock off (`App.in_flow`) asks for itself, as ever. A disk that does not answer holds the beginning up, but not for ever: then it goes the next time.
+pub fn leaves(s: app.App) -> bool { !s.open.there() && s.sharing.auto.leave.away && (s.sharing.auto.leave.until != 0 || (s.sharing.auto.leave.owes && s.now < s.sharing.auto.leave.since + LEAVE_MOST)) }
+
+/// Before a round. `mine`: this device's vault is known here, and nothing keeps it from the others.
+fn leave_begins(mut s: app.App, mine: bool) needs { app.device.Disk } {
+    let l = s.sharing.auto.leave
+    if s.open.there() { if l.away { s.sharing.auto.leave.since = s.now }; return }
+    if !leaves(s) || l.until != 0 { return }
+    // What a job has on loan of the vault is ended in a later turn, by a job again: so none at all is out.
+    if s.saving() || s.old_waits() || !s.dropped.is_empty() || !s.none_out() { return }
+    let more = if own(s) is .Some(o) { mine && o.roster.any({ r => r.0 != o.me }) } else { false }
+    if !more { s.sharing.auto.leave.owes = false; return }
+    s.sharing.auto.leave.until = s.now + LEAVE_MOST
+    s.sharing.auto.leave.hurry = true
+    s.sharing.auto.leave.calm = []
+}
+
+/// After a round, once a second.
+fn leave_ends(mut s: app.App) needs { app.device.Disk, app.link.Link } {
+    if s.sharing.auto.leave.until == 0 || s.sharing.auto.leave.looked == s.now { return }
+    s.sharing.auto.leave.looked = s.now
+    if s.now < s.sharing.auto.leave.until && !all_have(mut s) { return }
+    s.sharing.auto.leave.until = 0
+    s.sharing.auto.leave.owes = false
+    if s.words.os != .Ios { return }
+    s.sharing.auto.leave.rests = true
+    end_all(mut s)
+}
+
+/// Every other device of the vault has a session here, and has had all that this one holds for `LEAVE_CALM`.
+fn all_have(mut s: app.App) -> bool needs { app.device.Disk } {
+    let .Some(o) = own(s) else { return true }
+    let need = if summary(mut s) is .Some(b) { both(ids_of(b)) } else { std.Set.new() }
+    let saves: Vec<str> = [c.hash.clone() for c in app.inbox.carried()]
+    let all = true
+    for d in o.roster {
+        if d.0 == o.me { continue }
+        let since = 0u64
+        if s.sharing.auto.runs.any({ r => r.peer == d.0 && r.has_all(need, saves) }) {
+            since = s.now
+            for c in s.sharing.auto.leave.calm { if c.0 == d.0 { since = c.1 } }
+        }
+        s.sharing.auto.leave.calm.retain { c => c.0 != d.0 }
+        if since != 0 { s.sharing.auto.leave.calm.push((d.0, since)) }
+        if since == 0 || s.now < since + LEAVE_CALM { all = false }
+    }
+    all
+}
+
+/// By the other's own word: its list of the log's records. A batch of saves that it has not answered yet is not there.
+fn Run.has_all(r: Run, need: std.Set<str>, saves: [str]) -> bool {
+    if r.step != .Kept || elsewhere(r) || !r.going.is_empty() || !r.files.settled() { return false }
+    if r.role == .Guest && !r.both_locked && r.batch.is_some() { return false }
+    for h in saves { if !r.known.contains(h) { return false } }
+    if need.is_empty() { return true }
+    if !r.heard_summary { return false }
+    let has = both(r.theirs)
+    for id in need.items_view() { if !has.contains(id) { return false } }
+    true
+}

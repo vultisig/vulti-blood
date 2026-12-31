@@ -286,7 +286,7 @@ fn begin_road(mut k: Kept) needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.
     let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")
     // iOS tells of another network; the road alone reads it, and it stays until the app ends.
     o.changes = ui_shell.notice.hears(ui_shell.notice.NETWORK)
-    app.with_iroh(mut o, k.identity, app.host.stored(k.folder, .Flag { key: app.system.IROH_OFF }).yes())
+    app.with_iroh(mut o, k.identity)
     provide { AskApple } {
         match move (try open_road(move o)) {
             .Ok(w) => k.way.push_linear(move w),
@@ -687,6 +687,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
                 d.front.s.items.scans.suspended = false
                 if d.front.s.screen == .Scanning && d.front.s.items.scans.waits.is_some() { d.front.s.rest() }
                 eye_of_scan(mut d.front.s)
+                app.auto.back(mut d.front.s)
                 if d.front.background.advance(d.front.s.in_flow(), true) { queue_lock(notices) }
             }
             DARK | LIGHT | TRANSPARENCY => {
@@ -1018,16 +1019,18 @@ fn left(h: u64) {
         d.front.s.system.about.site_visit += 1
         d.front.s.system.browsers.settings_ask = 0
         d.front.s.items.scans.suspend(d.front.s.screen == .Scanning)
+        app.auto.left(mut d.front.s)
         if d.front.background.leave(d.front.s.in_flow()) { d.kept } else { 0 }
     })
     if at != 0 { std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| queue_lock(k.told)) }
 }
 
-/// Whether something is under way that the background must not end: main.m keeps iOS's time for it, and looks again.
+/// Whether something is under way that the background must not end: main.m keeps iOS's time for it, and looks again. With the vault locked too, what was
+/// just saved goes out (`app.auto.leaves`, 20 seconds at the most).
 @export("vulti_ios_busy") pub fn phone_busy(h: u64) -> bool { busy(h) }
 fn busy(h: u64) -> bool {
     if h == 0 { return false }
-    std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool { d.front.s.in_flow() })
+    std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool { d.front.s.in_flow() || app.auto.leaves(d.front.s) })
 }
 
 fn ended(move k: Kept) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
