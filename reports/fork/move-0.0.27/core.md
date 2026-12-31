@@ -137,7 +137,19 @@ Not measured: arm64 (emulation says nothing), a Mac, the primitive harnesses' ow
 
 ### On main 0cd6dad7, five runs, and the causes (2026-12-31)
 
-`core/speed-main-pin.md` has all 89 rows, own back end, the same sources by 0.0.22 and by the pin. 0.0.27 is 4 % slower over all rows (geometric mean). **Over the Rust:** newLogin 1.72, totpFromSecret 1.22, parseOtpauth 1.12, HiddenPicture.hide 1.09 (runs 0.97 to 1.12), EmergencyKey.fromPicture 1.05, siteLabels 1.04 (0.97 to 1.04), KeyShare.fromBytes 1.01 (0.97 to 1.02). On 0.0.22 here these are over or at the Rust's time too. **Slower than 0.0.22 by more than 3 %:** 40 rows, 20 of them without an overlap of runs.
+`core/speed-main-pin.md` has all 89 rows, own back end, the same sources by 0.0.22 and by the pin. 0.0.27 is 4 % slower over all rows (geometric mean). Seven rows are over the Rust by their medians; on 0.0.22 here these are over or at the Rust's time too:
+
+| Call | Rust µs | Blood 0.0.27 µs | of the Rust (runs) | |
+|---|--:|--:|--:|---|
+| newLogin | 0.87 | 1.50 | 1.72 (1.70 to 1.75) | open |
+| totpFromSecret | 0.18 | 0.22 | 1.22 (1.10 to 1.22) | open |
+| parseOtpauth | 0.58 | 0.66 | 1.12 (1.10 to 1.12) | open |
+| HiddenPicture.hide, 1024 x 1024 | 14,069,229 | 15,225,535 | 1.09 (0.97 to 1.12) | open |
+| EmergencyKey.fromPicture | 752,209 | 776,053 | 1.05 (1.02 to 1.08) | open |
+| siteLabels | 0.27 | 0.28 | 1.04 (0.97 to 1.04) | equal within noise |
+| KeyShare.fromBytes | 166.50 | 168.80 | 1.01 (0.97 to 1.02) | equal within noise |
+
+**Slower than 0.0.22 by more than 3 %:** 40 rows, 20 of them without an overlap of runs.
 
 Three causes, each tried on a scratch copy; nothing in a port or in the compiler was changed:
 
@@ -155,7 +167,9 @@ Three causes, each tried on a scratch copy; nothing in a port or in the compiler
 2. **`EntryIndex.view`:** 26 % more instructions a call. `Index.listed`, asked once or twice for each row, is no longer inlined by 0.0.27. With `@inline(always)` on it and the 128-bit form, medians of 3: by name, 1,000 logins 26.2 to 22.3 µs (0.0.22: 20.1); a search 9.7 to 7.9 (7.1); 10,000 logins at or under 0.0.22's time but for "amber" and by date, 2 % over.
 3. **newLogin does work twice:** `new_login_` cleans the site, then `password_import.new_login` cleans it again and makes an id that is thrown away. Without the second time: 1,570 to 1,230 ns, 17 % fewer instructions. This one is not of 0.0.27. Its one call for random bytes (16, 0.26 µs) is not the cause: the Rust draws as many.
 
-What is left without a cause: totpFromSecret and parseOtpauth above the Rust also on 0.0.22; the two picture rows and KeyShare.fromBytes, whose ratios hardly differ between the compilers; VaultLog.deltaPartsFor (1.23 of 0.0.22), VaultLog.sketch and fingerprint, totpCode, one save's entryIndex; and why newLogin was 0.77 of the Rust on the core session's machine.
+4. **totpFromSecret and parseOtpauth, a profile each.** The setup key's letters are decoded one by one, and `percent_decode` pushes each byte alone also where there is no `%`. `core/totp-speed.patch` (an offer, not in the port) reads eight letters at a time and copies a text up to its first `%` in one piece, into the same blocks with the same wipes. In turns, beside the arm64 runs, medians in ns: parseOtpauth 679 to 583, with the 128-bit form 567 (the Rust: about 580); totpFromSecret 224 to 214, with it 204 (the Rust: about 180). The port's own 40 tests pass with it; the differential and the memory searches: not run on it. What totpFromSecret has left over the Rust is the way into the library and out (about 27 ns, a call that refuses at once) and the writing over 1 KiB of stack (6 ns).
+
+What is left without a cause: the two picture rows and KeyShare.fromBytes, whose ratios hardly differ between the compilers; VaultLog.deltaPartsFor (1.23 of 0.0.22), VaultLog.sketch and fingerprint, totpCode, one save's entryIndex; and why newLogin was 0.77 of the Rust on the core session's machine.
 
 ## 5. Constant time
 
