@@ -40,11 +40,11 @@ def keyring():
     # What a program that reads the bus sees: the agreed way asked for, and neither secret. The same watch does see what is sent plainly.
     w = start("dbus-monitor", "--session", "--monitor"); time.sleep(0.3); p("keyring", "put", "seen", "Unseen-word-1"); p("keyring", "get", "seen"); m = dbus.lowlevel.SignalMessage("/x", "x.y", "Z"); m.append(dbus.ByteArray(b"Seen-word-2")); session.send_message(m); session.flush(); time.sleep(0.3); w.terminate(); saw = w.stdout.read()
     hexed = lambda s: " ".join(f"{c:02x}" for c in s.encode()); ok("nobody on the bus sees a secret", "dh-ietf1024-sha256-aes128-cbc-pkcs7" in saw and "Seen-word-2" in saw and "Unseen-word-1" not in saw and hexed("Unseen-word-1") not in " ".join(saw.split()) and saw.count("CreateItem") >= 1, saw[-300:])
-    # One session in 256 has a shared number that begins with a zero byte: many sessions, each read right.
-    from concurrent.futures import ThreadPoolExecutor
+    # One session in 256 has a shared number that begins with a zero byte: many sessions, each read right. One after another, as the app
+    # opens them: with four at once GNOME Keyring 46.1 aborts by itself in most runs, whichever code asks (31 December).
     t = time.time(); n = 1200
-    with ThreadPoolExecutor(4) as x: good = sum(x.map(lambda i: p("keyring", "get", "seen") == "there Unseen-word-1", range(n)))
-    ok(f"{n} sessions, each with a key of its own", good == n, good); print(f"      {1000 * (time.time() - t) / n * 4:.1f} ms each, the program's start with it"); p("keyring", "drop", "seen")
+    good = sum(p("keyring", "get", "seen") == "there Unseen-word-1" for _ in range(n))
+    ok(f"{n} sessions, each with a key of its own", good == n, good); print(f"      {1000 * (time.time() - t) / n:.1f} ms each, the program's start with it"); p("keyring", "drop", "seen")
     ok("libsecret reads it", st("lookup", "app", "vulti-test", "name", "a") == "test-word-1", st("lookup", "app", "vulti-test", "name", "a"))
     ok("written again, there is one", p("keyring", "put", "a", "test-word-2") == "kept" and st("search", "--all", "app", "vulti-test").count("secret =") == 1 and p("keyring", "get", "a") == "there test-word-2", st("search", "--all", "app", "vulti-test"))
     st("store", "--label=Vulti", "app", "vulti-test", "name", "b", "xdg:schema", "org.vulti.Desktop", stdin="from libsecret")

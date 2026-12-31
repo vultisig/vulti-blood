@@ -4,7 +4,7 @@
 
 ## One list, held to the programs
 
-`THIRD-PARTY-NOTICES.md` stays the one text. `checks/notices/parts.txt` says for each of its 39 rows which apps link that work and by which of Blood's function names it is known in a program. `checks/notices/parts.py` makes an app's own copy from the two, and compares a program with it:
+`THIRD-PARTY-NOTICES.md` stays the one text. `checks/notices/parts.txt` says for each of its 40 rows which apps link that work and by which of Blood's function names it is known in a program. `checks/notices/parts.py` makes an app's own copy from the two, and compares a program with it:
 
 - something is linked that nobody told of, or whose row this app lacks: **the build stops**;
 - a row for what is not linked: said by a build on a Mac, a fault in `linked.sh`.
@@ -49,12 +49,30 @@ Made by `apple-store/privacy.py` for the iPhone app, both extensions and their f
 
 The Mac app gets no manifest: Apple asks for one on iOS and watchOS, and the released Mac app has none. The watch app keeps the released one and is held to it.
 
+## The keyring's session, written anew
+
+`linux/ui_shell/shell/agreed.blood` said "as libsecret does it" and named three of libsecret's files (LGPL 2.1). No such file had been opened by the record, and it could not be said that none was remembered. So on 31 December it was written anew from texts opened for it: **SecretStorage 3.5.0** (PyPI, `secretstorage-3.5.0.tar.gz`, SHA-256 `f04b8e4689cbce351744d5537bf6b1329c6fc68f91fa666f60a380edddcd11be`; BSD-3-Clause by the `LICENSE` in it; its row is in the notices), and RFC 2409, 5869, 5652 and 3602 (Ubuntu's `doc-rfc` packages, 20230121-1). The Secret Service's own text was not opened: its host is refused here. Neither libsecret nor the old file was opened for it, but for the old one's first nine lines and a listing of its signatures, which showed eight of its one-line helpers, and three lines that `keyring_broken.py` quotes.
+
+A limit that stays: the writer is a model, and nobody can say what its training held. This says what was opened.
+
+- **AES**: locking is `std.crypto`'s. It cannot open a block, and nor can the core, so the old file's block decryption stands as it was, in `block.blood`, moved by line numbers. libsecret has its AES from libgcrypt (its Ubuntu package depends on it), so the doubt was not about that part.
+- **Nothing else changed**: the random draws, the call, the refusals and the fall to the plain way are as before; in `keyring.blood` the comment alone.
+
+| Run | Result |
+|---|---|
+| Against the old code, the same inputs | 400 public numbers, 1,600 keys, 14 numbers at the ends of the range, 300 lengths locked and opened, 76,800 altered: no difference |
+| The package's own tests | 18 of 18 |
+| `checks/linux/services.py`, `keyring` and `plain`: GNOME Keyring 46.1 and secret-tool 0.21.4 | 16 of 16, three times over, 1,200 sessions in each |
+| SecretStorage itself, on the same keyring | each reads what the other kept, encrypted: 200 of 200 |
+| `checks/linux/keyring_broken.py` | six broken copies, six seen |
+
+With four clients at once GNOME Keyring 46.1 aborts by itself (old code 5 runs of 6, new 4 of 6; one or two at a time none of 16). The check opened its 1,200 sessions four at a time; it now opens them one after another, as the app does.
+
 ## To be seen on a Mac
 
 `scripts/test-now/iphone.sh` and `mac.sh` as they are. New lines to report: every one that begins with `notices:` or `privacy:`. Expected for the iPhone: the app with FileTimestamp C617.1+3B52.1 and SystemBootTime 35F9.1; no fault. If `privacy:` stops the build at a call that has no reason, send the line: the reason is a person's to choose. On the phone and the Mac: Docs, "Open-source components", opens and scrolls.
 
 ## For the owner
 
-- **`linux/ui_shell/shell/agreed.blood`** says it agrees a key with the keyring "as libsecret does it" and names three of libsecret's files. libsecret is under the LGPL 2.1. If the code was written with those files open, the notices need a row for it, and whether that is enough is a question for a lawyer; if it was written from the Secret Service's own description, the comment should say so. The Linux session knows which. No row was made.
 - "Written after" rows (RustCrypto, ZXing and others) give notice of originals that were read and not copied. Whether that is needed is a lawyer's question; giving it is the careful side.
 - The watch shows no notices, as the released one does not; the file is in it.
