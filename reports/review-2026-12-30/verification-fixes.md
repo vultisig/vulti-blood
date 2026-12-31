@@ -125,3 +125,9 @@ Two things follow for the move:
 - Delete vault in the decoy now takes the slots' lock (`6272c856`); the lines here that said it did not are corrected.
 - `pin-inputs.py --since <commit>` updates the bundles' whole-file pins for sources changed since that commit. After any later change to a pinned source: run it, then the stagers; a stager that stops names the line that moved.
 - `blood/net/iroh/server` is gone; `network/README.md` no longer points into it, and its recorded count of 907 network tests is of the older tree.
+
+## The certificates out of the tree (done)
+
+As proposed in section 5, with one change that made it smaller: the certificates are fetched into the places where the scripts already read them, and Git ignores them there. So no run script changed. `verification/evidence.py fetch` takes the one archive from the branch `vulti-evidence` (3.6 MB for 96 certificates), refuses it unless its SHA-256 is the one in `verification/evidence.sha256`, and refuses any member that `inputs.json` does not name with that content. `check-evidence.py` and `pin-inputs.py` say to fetch when the certificates are absent. Tried: a fetch into an empty tree, then `check-evidence.py` green; a wrong digest in `evidence.sha256`, refused with nothing written.
+
+Packed anew on 31 December from the tree of `vulti-wip/app-0.0.27-c` 6df300b7 (the same certificates as `app-0.0.27-d` dcdae436) after the certificates regenerated since (history, pair_port, isolation, decoy_restore, decoy_selection, storage, slot_history, slot_faults, slot_authority): 96 certificates, 3.6 MB, SHA-256 `c6e2a212…288b`. A replay runs `evidence.py verify` first and fails when a certificate is missing or is not the named one.

@@ -10,6 +10,8 @@ def require(ok, why):
     if not ok: sys.exit(why)
 def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 manifest=json.loads((here/'inputs.json').read_text())
+if not any(certs.rglob('*.bproof')):
+    sys.exit('The certificates are not in the tree. Run: python3 -B verification/evidence.py fetch')
 for p,h in manifest.items():
     if p.startswith('verification/'):
         file=here.parent/p
