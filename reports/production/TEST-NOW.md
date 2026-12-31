@@ -43,14 +43,15 @@ call that reads a folder. A store says which std it is by the one folder under `
 
 | Package | Std |
 |---|---|
-| The wasm page | **std: the compiler's** (built in a clean checkout of 565f42c7; the wasm session) |
-| Windows | **std: the compiler's** (`windows/pkg/toolchain/get.sh` builds the store at the compiler's pin; the Windows session, by the scripts) |
-| Mac, iPhone (`scripts/test-now`) | the compiler's, by session A's reading; the shell session is asked to confirm |
-| Apple Watch | its own compiler's tree (W3); asked whether that tree has the two mends |
-| Android | **asked, not answered yet**: until it is, take it as unknown |
-| Wear OS | **asked, not answered yet**: until it is, take it as unknown |
-| Linux | **asked, not answered yet** |
+| The wasm page | **std: the compiler's** (a clean checkout of 565f42c7; its store shows `afceeaef…`) |
+| Windows | **std: the compiler's** (`get.sh` builds the store at the compiler's pin; its store shows `afceeaef…`) |
+| Wear OS, both APKs | **std: the compiler's** (the 64-bit one's store built in a worktree of 565f42c7; the 32-bit one's in its own compiler's tree, whose std is the same; the files looked at: no 20 ms slice in them). Nothing to rebuild |
+| Mac, iPhone (`scripts/test-now`) | **std: the compiler's** (`tools.sh` builds the compiler and then the store in a checkout of the compiler's pin; the shell session, by the lines; not run on a Mac). **Build by `scripts/test-now` only**: the words for a build by hand in `ios/ui_shell/build.sh`, `blood/ui_app/workspace.sh` and `CONTRIBUTING.md` still name the toolkit's tree and give the older std |
+| Apple Watch | **std: the compiler's** (W3 builds the store in the watch compiler's own tree, whose whole `std/` is the same as 565f42c7's; read from git) |
+| Android | **asked twice, not answered yet: unknown** |
+| Linux | **asked twice, not answered yet: unknown** |
 | Browser extension zips | none: no Blood code in them |
+| GitHub's gate (`checks/ci/tools.sh`) | **OLDER**: it builds the store in the toolkit's tree; the speed-of-work session mends it |
 
 ## The icon: red for Vulti Blood everywhere (the owner, 31 December)
 
