@@ -1629,6 +1629,12 @@ to 175 hold word for word with this commit. New to look at: (1) ten times: lock 
 seconds from ask to shown, and from Share to seen. (3) `blood/ui_app/compare.sh VULTI_UI NEW 5 "1000 10000"` with a release build and nothing else running. Known: a share's
 page may stay "Sending" now and then (2 in 25); its mend comes in 4437. The iPhone's log (iOS queue 64 and the ask of 10:06 UTC) is read before anything is installed there.
 
+**177. THE PIXEL: WHAT AN UNLOCK WITH MANY LOGINS TAKES IN THE CORE (2026-12-31, core session). One command, no app, nothing installed.** Branch `vulti-wip/phone-unlock`, commit
+`f49551fca4c40f9ff9040e031f963c16abfb93dc`, in a worktree of its own; Blood as for the Android library, `ANDROID_NDK_HOME` set, the Pixel on adb, awake, cool, nothing else running on it:
+`mac/differential/unlock.sh phone`. It builds the core for arm64 (some minutes), puts one program into `/data/local/tmp/vb-unlock`, makes test vaults of 1,000 and 10,000 made-up
+logins there, opens them with 1, 2, 4, 6, all but one and all threads, and takes its folder away again. If `adb` or `taskset` says no, write what it said. Then the same on
+this Mac: `mac/differential/unlock.sh here`. Please put both outputs whole, with the phone's and the Mac's model, into `reports/handoff/mac/unlock-many.md`.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
