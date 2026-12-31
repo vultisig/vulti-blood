@@ -215,6 +215,8 @@ linear struct State {
     heard: u64,
     /// Something for the caller to look at.
     news: bool,
+    /// What went wrong, for `Road.notes`.
+    notes: Vec<str>,
     /// `Road.woke` was called.
     woke: bool,
     closing: bool,
@@ -246,7 +248,7 @@ pub fn Road.open_ringing(move o: Options) -> Road needs { std.sys.Net, std.sys.P
     let all = std.sync.Shared.new_mutex<State>(State {
         o, net, server: 0, listener: 0, token: 0, address: "", failed: false, want_server, calls: [], sync_calls: [], since: 0, far, graces: Vec.new_linear<Grace>(), auto: Auto {}, sync_tcp: Vec.new_linear<std.os.Fd>(), knocks: Vec.new_linear<Knock>(), asked: 0, late: false, identity, fresh: false, wanted_map: "", map: .None,
         last: 0, sessions: [], held: Vec.new_linear<Held>(), tries: Vec.new_linear<Try>(), doors: Vec.new_linear<Door>(), leaving: Vec.new_linear<Leaving>(), tcp: Vec.new_linear<std.os.Fd>(),
-        announced: 0, announce_at: 0, look_at: 0, looking: 0, found: [], port: 0, waited: 0, moved: 0, wanted: [], trouble: "", dial_trouble: "", heard: 0, changed: false, news: false, woke: false, closing: false, wake: Vec.new_linear<std.sys.Waker>(),
+        announced: 0, announce_at: 0, look_at: 0, looking: 0, found: [], port: 0, waited: 0, moved: 0, wanted: [], trouble: "", dial_trouble: "", heard: 0, changed: false, news: false, notes: [], woke: false, closing: false, wake: Vec.new_linear<std.sys.Waker>(),
     })
     let runner = Vec.new_linear<std.sys.Thread<()>>()
     match move std.sys.Thread.spawn(all.share(), std.sys.Thread.Options { name: .Some("road") }, { move s => run(move s) }) {
@@ -290,6 +292,13 @@ pub fn Road.close(move r: Road) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     let_go_of(move all)
     net.close()
 }
+
+/// What went wrong since the last time, a line each, for the log of a test build: the step and the system's word or number for it. No address, no name, no key.
+pub fn Road.notes(r: Road) -> Vec<str> { r.all.with_mutex({ mut s => std.mem.replace(mut s.notes, []) }) }
+
+/// Nobody may ever ask for them.
+const MOST_NOTES: u64 = 64
+fn State.note(mut s: State, move t: str) { if s.notes.len() < MOST_NOTES { s.notes.push(move t); s.news = true } }
 
 /// The program was asleep and runs again. An iPhone takes the sockets of an app that sleeps, and says nothing: so the local network is begun anew, the relays
 /// are asked whether they are there, and every device is dialled. The sessions stay; one whose socket is gone ends by itself.
@@ -620,11 +629,11 @@ fn seek(mut s: State, k: u64, now: u64) needs { std.sys.Net, std.sys.Poll, std.s
             let o = s.sessions[k].spots[i].clone()
             if o.done || o.trying || now < o.after || s.sessions[k].hello.len() == 0 || asked_already(s.sessions[k], i) { continue }
             match move road.pipe.Pipe.dial(o.at) {
-                .Some(p) => {
+                .Ok(p) => {
                     s.sessions[k].spots[i].trying = true
                     s.tries.push_linear(Try { id, pipe: p, spot: i.cast_signed(), since: now, asked: 0 })
                 },
-                .None => s.sessions[k].spots[i].after = now + AGAIN,
+                .Err(_) => s.sessions[k].spots[i].after = now + AGAIN,
             }
         }
     }
@@ -898,7 +907,7 @@ fn rests(s: State, now: u64, mut fds: Vec<(i32, bool, bool)>) -> u64 needs { nea
     let shows = s.sessions.any({ x => x.waits })
     if s.auto.can_dial(shows) {
         t = std.num.min(t, s.auto.next_round)
-        if s.auto.hurry && s.auto.dials.len() > 0 { t = std.num.min(t, s.auto.hurried + HURRY) }
+        if s.auto.waits_to_dial() { t = std.num.min(t, s.auto.hurried + HURRY) }
         for h in s.auto.seen { if h.busy { if h.next < h.at.len() { t = std.num.min(t, h.next_at) } else { busy = true } } else { t = std.num.min(t, h.due) } }
     }
     let near: Vec<i32> = []
@@ -1011,7 +1020,7 @@ fn host(mut s: State, now: u64) needs { std.sys.Net, nearby.Nearby } {
                 s.port = std.sys.Net.local_port(fd) catch { std.sys.IoError { .. } => 0 }
                 s.tcp.push_linear(move fd)
             },
-            .None => s.announce_at = now + 5000,
+            .None => { s.note("listen, a code's: failed"); s.announce_at = now + 5000 },
         }
     }
     if s.tcp.len() > 0 && s.announced == 0 && now >= s.announce_at {
@@ -1019,7 +1028,8 @@ fn host(mut s: State, now: u64) needs { std.sys.Net, nearby.Nearby } {
         if s.announced == 0 { s.announce_at = now + 5000 }
     }
     while s.announced != 0 && move nearby.Nearby.next(s.announced) is .Some(e) {
-        if e is .Failed { .. } {
+        if e is .Failed { code } {
+            s.note("bonjour announce, a code's: $code")
             nearby.Nearby.end(s.announced)
             s.announced = 0
             s.announce_at = now + 5000
@@ -1032,7 +1042,7 @@ fn host(mut s: State, now: u64) needs { std.sys.Net, nearby.Nearby } {
         for _ in 0..room {
             match move try std.sys.Net.accept_nonblocking(l) {
                 .Ok(fd) => came.push_linear(Door { pipe: road.pipe.Pipe.accepted(move fd), since: now }),
-                .Err(e) => { if after(e.kind) == .Dead { dead = true }; break },
+                .Err(e) => { if after(e.kind) == .Dead { dead = true; s.note("accept, a code's: ${e.kind.message()}") }; break },
             }
         }
     }
@@ -1093,7 +1103,8 @@ fn look(mut s: State, now: u64) needs { nearby.Nearby } {
                 if s.found.len() < 64 { s.found.push(it) }
             },
             .Lost { instance } => s.found.retain { f => f.instance != instance },
-            .Failed { .. } => {
+            .Failed { code } => {
+                s.note("bonjour look: $code")
                 nearby.Nearby.end(s.looking)
                 s.looking = 0
                 s.look_at = now + 5000

@@ -103,6 +103,8 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
         way.keep(all)
         // What is wrong at the relay goes to the log alone, once, as in the Swift app (Tailcat.swift:886). It names no address and no key.
         if news(logged, way.trouble()) is .Some(t) { std.sys.Stdio.eprintln("[vulti] relay: $t") }
+        // What failed, by its step and the system's number: in a test build alone.
+        if !app.build_kind.RELEASE { for n in way.notes() { std.sys.Stdio.eprintln("[vulti] road: $n") } }
         // It could not be kept: the address is another at the next start, and nothing is said of it, as in the Swift app.
         if way.identity() is .Some(i) { let t = i; let _ = app.net_identity.keep(store, held, t); std.text.zeroize(mut t) }
         if way.iroh_key() is .Some(k) { let t = k; let _ = app.net_identity.keep_iroh(store, held, t); std.text.zeroize(mut t) }

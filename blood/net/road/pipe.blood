@@ -22,12 +22,14 @@ pub linear struct Pipe {
     pub open: bool,
     /// Nothing comes any more.
     pub over: bool,
+    /// Why the dial of a socket failed, in the system's words; "" for anything else.
+    pub why: str,
 }
 
 pub fn Pipe.over_tailcat(move w: road.way.Way) -> Pipe {
     let cat = Vec.new_linear<road.way.Way>()
     cat.push_linear(move w)
-    Pipe { fd: Vec.new_linear<std.os.Fd>(), t: tcp([]), cat, open: false, over: false }
+    Pipe { fd: Vec.new_linear<std.os.Fd>(), t: tcp([]), cat, open: false, over: false, why: "" }
 }
 
 fn tcp(move dialing: Vec<std.sys.Poller>) -> Tcp { Tcp { dialing, out: std.bytes.Bytes.new(), into: std.bytes.Bytes.new(), ended: 0 } }
@@ -36,7 +38,7 @@ fn over_tcp(move fd: std.os.Fd, move dialing: Vec<std.sys.Poller>) -> Pipe {
     let own = Vec.new_linear<std.os.Fd>()
     let open = dialing.len() == 0
     own.push_linear(move fd)
-    Pipe { fd: own, t: tcp(move dialing), cat: Vec.new_linear<road.way.Way>(), open, over: false }
+    Pipe { fd: own, t: tcp(move dialing), cat: Vec.new_linear<road.way.Way>(), open, over: false, why: "" }
 }
 
 /// One that was accepted, already not blocking.
@@ -48,12 +50,12 @@ pub fn Pipe.said(p: Pipe) -> str {
     ""
 }
 
-/// `None` when it fails at once.
-pub fn Pipe.dial(at: std.sys.SocketAddr) -> Option<Pipe> needs { std.sys.Net, std.sys.Poll } {
+/// The system's words when it fails at once.
+pub fn Pipe.dial(at: std.sys.SocketAddr) -> Result<Pipe, str> needs { std.sys.Net, std.sys.Poll } {
     match move try std.sys.Net.connect_start(at) {
-        .Err(_) => .None,
+        .Err(e) => .Err(e.kind.message()),
         .Ok(started) => match move started {
-            .Connected { fd } => .Some(over_tcp(move fd, [])),
+            .Connected { fd } => .Ok(over_tcp(move fd, [])),
             .InProgress { fd } => {
                 let watch: Option<std.sys.Poller> = try {
                     let p = std.sys.Poll.open()?
@@ -61,10 +63,10 @@ pub fn Pipe.dial(at: std.sys.SocketAddr) -> Option<Pipe> needs { std.sys.Net, st
                     .Some(p)
                 } catch { std.sys.IoError { .. } => .None }
                 match watch {
-                    .Some(p) => .Some(over_tcp(move fd, [p])),
+                    .Some(p) => .Ok(over_tcp(move fd, [p])),
                     .None => {
                         std.sys.Net.close_quiet(move fd)
-                        .None
+                        .Err("no poller")
                     },
                 }
             },
@@ -118,7 +120,7 @@ pub fn Pipe.step(mut p: Pipe, mut got: std.VecDeque<Vec<u8>>, most: u64) needs {
     for fd in p.fd {
         if over { break }
         if p.t.dialing.len() > 0 {
-            match arrived(fd, mut p.t) { 0 => break, 1 => open = true, _ => { over = true; break } }
+            match arrived(fd, mut p.t, mut p.why) { 0 => break, 1 => open = true, _ => { over = true; break } }
         }
         if !push(fd, mut p.t) { over = true }
         while !over {
@@ -136,7 +138,7 @@ pub fn Pipe.step(mut p: Pipe, mut got: std.VecDeque<Vec<u8>>, most: u64) needs {
 }
 
 /// 0 not yet, 1 connected, 2 failed.
-fn arrived(fd: std.os.Fd, mut t: Tcp) -> u8 needs { std.sys.Net, std.sys.Poll } {
+fn arrived(fd: std.os.Fd, mut t: Tcp, mut why: str) -> u8 needs { std.sys.Net, std.sys.Poll } {
     let ready = false
     for w in mut t.dialing {
         let events: Vec<std.sys.PollEvent> = []
@@ -144,7 +146,7 @@ fn arrived(fd: std.os.Fd, mut t: Tcp) -> u8 needs { std.sys.Net, std.sys.Poll } 
     }
     if !ready { return 0 }
     unwatch(mut t)
-    try { std.sys.Net.connect_finish(fd)?; 1 } catch { std.sys.IoError { .. } => 2 }
+    try { std.sys.Net.connect_finish(fd)?; 1 } catch { std.sys.IoError { kind, .. } => { why = kind.message(); 2 } }
 }
 
 fn unwatch(mut t: Tcp) needs { std.sys.Poll } {
