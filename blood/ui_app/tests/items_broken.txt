@@ -106,7 +106,7 @@ photos: one alone skips the form~app/screens/pictures.blood~s/if !s.items.many \
 codes: the locked store has no half~app/core/quick.blood~s/    let b = made(halves.view_of()\[1..\], /    let b = made(w.entries, /~two devices, both locked
 codes: a whole code goes out~app/core/pieces.blood~s/if t.piece == 0 || now >= at + KEEP_FOR/if now >= at + KEEP_FOR/~a half's message
 codes: a half is taken for whole~app/core/pieces.blood~s/ || piece < 1 || piece > 255/ || piece > 255/~a half's message
-codes: a half is sent for ever~app/core/pieces.blood~s/    for x in m.sent { if now < x.at + KEEP_FOR { all.push/    for x in m.sent { if true { all.push/~a half is sent again
+codes: a half is sent for ever~app/core/pieces.blood~s/^fn Sent.on(x: Sent, now: u64) -> bool { .*/fn Sent.on(x: Sent, now: u64) -> bool { true }/~a half is sent again
 codes: one device's word ends it for all~app/core/pieces.blood~s/if d == 0 || p.any_ack { p.waiting = \[\] }/if true { p.waiting = [] }/~a half is sent again
 codes: another ask for each time it comes~app/core/pieces.blood~s/{ m.send(from, ack(id, w.me)) }; return .None }/{ m.send(from, ack(id, w.me)) } }/~a half's message
 codes: the code goes to every device~app/core/pieces.blood~s/for x in go { m.send(x.0, /for x in go { m.send(0, /~Show code there
@@ -267,3 +267,6 @@ co-signers: a lock reads the roster~app/screens/d_cosign.blood~s/^        if std
 watch: one that left is forgotten where the roster cannot be read~app/core/watch_host.blood~s/^        if read is .Err(_) { wait.push(g.clone()); continue }$/        if read is .Err(_) { continue }/~a watch that has left, and
 readable: the greys of the released app~app/screens/look.blood~s/dim: rgb(0x514D4E)/dim: rgb(0x7C7778)/~no grey is under 4.5 on any ground
 readable: ten points again~app/screens/look.blood~/^pub const SMALL/s/12\.0/10.0/~no grey is under 4.5 on any ground
+codes: an answered ask goes out again~app/core/pieces.blood~s/        m.over(id)$//~three devices: an answered ask
+codes: one that answered is asked again~app/core/pieces.blood~s/ \&\& (to == 0 || x.any_ack || x.waiting.contains(to))//~until each other device has shown it
+codes: an ask that another device answered stays up~app/screens/split_codes.blood~s/^    ask_over(mut s, .*//~a second tap where Share

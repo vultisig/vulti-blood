@@ -460,7 +460,7 @@ fn App.attach(mut s: App, move ch: app.link.Channel, peer: u8, pin: [u8]) needs 
     let was = std.mem.replace(mut s.flow, Flow { stored: app.stored.Stored.empty(), turn: .Linked, ch: move ch, peer, pin: pin.to_vec() })
     s.flow.told = s.log_version()
     s.flow.says_where = s.flow.ch.host
-    try { for m in s.waiting_own() { s.flow.ch.send_whole(m)? }; s.send_summary()? } catch { app.call.Fault { .. } => s.flow.end() }
+    try { for m in s.waiting_own(s.flow.peer) { s.flow.ch.send_whole(m)? }; s.send_summary()? } catch { app.call.Fault { .. } => s.flow.end() }
     if was.on() { let new = std.mem.replace(mut s.flow, move was); if new.on() { s.sharing.links.push(move new) } }
     s.version_up()
 }
@@ -754,7 +754,7 @@ fn App.linked_again(mut s: App, u: u64) needs { std.tasks.Tasks, app.device.Disk
     s.rest()
     s.send_summary()?
     app.system.tell_cosigners(mut s)
-    if s.is_own_device() { for m in s.waiting_own() { s.flow.ch.send_whole(m)? } }
+    if s.is_own_device() { for m in s.waiting_own(s.flow.peer) { s.flow.ch.send_whole(m)? } }
 }
 
 fn App.opened_by_other(mut s: App, u: u64) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
@@ -783,7 +783,7 @@ fn App.link_up(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.link.Li
     s.flow.told = s.log_version()
     s.send_summary()?
     app.system.tell_cosigners(mut s)
-    if s.is_own_device() { for m in s.waiting_own() { s.flow.ch.send_whole(m)? } }
+    if s.is_own_device() { for m in s.waiting_own(s.flow.peer) { s.flow.ch.send_whole(m)? } }
 }
 
 // ------------------------------------------------------------------ the link
@@ -797,11 +797,12 @@ fn App.is_own_device(s: App) -> bool {
 }
 
 /// What still waits for the vault's other devices: a way to one has just opened (`CodePieces.opened`). It goes first.
-pub fn App.waiting_own(s: App) -> Vec<Vec<u8>> {
+/// `to`: that device.
+pub fn App.waiting_own(s: App, to: u8) -> Vec<Vec<u8>> {
     let out = app.system.open_ssh_asks(s)
     if app.system.help_message(s) is .Some(data) { out.push(data) }
     for m in app.system.bot_answers(s) { out.push(m.clone()) }
-    for m in s.items.split.waiting(s.now) { out.push(m.clone()) }
+    for m in s.items.split.waiting(to, s.now) { out.push(m.clone()) }
     if s.items.scans.message(s.now) is .Some(m) { out.push(m) }
     for m in s.items.asks.own_messages(s.now) { out.push(m.clone()) }
     out
