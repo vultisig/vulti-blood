@@ -241,3 +241,14 @@ test "left with an ask on it the vault does not stay open for ever" {
     woken(mut f, app.autolock.AFTER + app.autolock.ASK + 1)
     assert f.s.locks == 1
 }
+
+test "the network begins anew after five seconds out of sight and no sooner, once, and never at the start" {
+    let w = Away {}
+    assert !w.back(app.phone.SHOWN, 100)
+    assert !w.back(app.phone.HIDDEN, 1000) && !w.back(app.phone.SHOWN, 5999)
+    assert !w.back(app.phone.HIDDEN, 10000) && w.back(app.phone.SHOWN, 15000) && !w.back(app.phone.SHOWN, 90000)
+    // Under a picker, then left altogether: from the first on. What else is heard is nothing to it.
+    assert !w.back(app.phone.COVERED, 20000) && !w.back(app.phone.HIDDEN, 24000) && !w.back(app.phone.RANG, 24500) && w.back(app.phone.SHOWN, 25000)
+    // Before the phone's first millisecond, too.
+    assert !w.back(app.phone.HIDDEN, 0) && w.back(app.phone.SHOWN, 6000)
+}
