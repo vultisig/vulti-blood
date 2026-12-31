@@ -129,9 +129,16 @@ pub fn powi(x: f32, n: u32) -> f32 {
     r
 }
 
+/// The Rust's `rem_euclid`: `x % y`, and `|y|` more where that is below 0. Std's own gives 0 where the sum
+/// rounds up to `|y|` (Blood 0.0.27; 0.0.22 did not); the Rust gives `|y|`.
+pub fn rem_euclid(x: f32, y: f32) -> f32 {
+    let r = x % y
+    if r < 0.0 { r + y.abs() } else { r }
+}
+
 fn hsl(h: f32, s: f32, l: f32) -> [f32; 3] {
     let c = (1.0 - (2.0 * l - 1.0).abs()) * s
-    let hp = h.rem_euclid(360.0) / 60.0
+    let hp = rem_euclid(h, 360.0) / 60.0
     let x = c * (1.0 - (hp % 2.0 - 1.0).abs())
     let (r, g, b): (f32, f32, f32) = match hp.to_u32() {
         0 => (c, x, 0.0),
@@ -1844,7 +1851,7 @@ fn forest(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> 
         for y in 0..h {
             for x in 0..w {
                 let u = x.to_f32() + ang * y.to_f32()
-                let bi = u.rem_euclid(wf).to_u64() % w
+                let bi = rem_euclid(u, wf).to_u64() % w
                 let b = smooth(0.6, 1.6, beams.px[bi])
                 let i = y * w + x
                 c.px[i] = mix(c.px[i], [0.98, 0.96, 0.88], 0.18 * b * (1.0 - y.to_f32() / hf))
