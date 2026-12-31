@@ -133,14 +133,17 @@ test "files of a locked device in the middle of it: the way in use is cut or sta
             assert lanes_kept(t.a) == (2, "conn2") && lanes_kept(t.b) == (2, "conn2")
             let all: Vec<str> = []
             for k in 0..4u64 { all.push(app.auto_tests.save_file(mut t.b, 2_000_000 + k, t.wire)) }
-            let n = 0u64
+            let (n, seen_one) = (0u64, false)
             while n < 300 && !(all.all({ id => app.auto_tests.has_blob(t.a, id) })) {
                 n += 1
                 if n % 10 == 0 { t.pass(1) } else { tick(mut t, 1) }
-                // The first is there, and the rest under way.
-                if app.auto_tests.has_blob(t.a, all[0]) && lanes_kept(t.b).1 == "conn2" { put(t, if cut { "over.conn2" } else { "still.conn2" }, "") }
+                // The first is there, whichever that is, and the rest under way.
+                let there = all.filter({ id => app.auto_tests.has_blob(t.a, id) }).len()
+                if there == 1 { seen_one = true }
+                if there == 1 && lanes_kept(t.b).1 == "conn2" { put(t, if cut { "over.conn2" } else { "still.conn2" }, "") }
             }
             for id in all { assert app.auto_tests.has_blob(t.a, id) }
+            assert seen_one
             assert lanes_kept(t.b).1 == "conn1"
             // The other side goes over too when it has something that waits; a cut it hears of itself.
             if cut { assert lanes_kept(t.a).1 == "conn1" }
