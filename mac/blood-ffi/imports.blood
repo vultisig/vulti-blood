@@ -109,12 +109,17 @@ fn wipe_totps(mut codes: Vec<Option<totp.Totp>>) {
     }
 }
 
-/// `new_id`: 16 random bytes in hex. `.None` when the system has none, where
-/// the Rust panics.
-fn new_id() -> Option<str> needs { std.sys.Random } {
+/// An id's 16 random bytes. `.None` when the system has none, where the Rust
+/// panics.
+fn drawn() -> Option<Vec<u8>> needs { std.sys.Random } {
     let got = try { Option.Some(std.sys.Random.bytes(16)?) } catch { std.os.Errno { .. } => .None }
     let b = got?
-    if b.len() != 16 { return .None }
+    if b.len() == 16 { .Some(move b) } else { .None }
+}
+
+/// `new_id`: them in hex.
+fn new_id() -> Option<str> needs { std.sys.Random } {
+    let b = drawn()?
     let out = std.bytes.Bytes.with_capacity(32)
     for x in b {
         out.push_byte(std.enc.hex_digit_lower((x >> 4).to_u64()))
@@ -374,6 +379,16 @@ pub fn vb_mac_new_login(site: [u8], username: [u8], password: [u8], notes: [u8],
     provide { std.sys.Random.Live } { new_login_(site, username, password, notes, quick, code, page, now, mut out) }
 }
 
+/// A cleaned site as a login has it. Its registrable domain is looked for where it begins with "www." alone: `without_www` asks for it nowhere else.
+fn stored(clean: str) -> str { password_import.text.own(password_import.sites.without_www(clean, if clean.starts_with("www.") { site_of(clean) } else { .None })) }
+
+/// Whether `s` is of a-z, 0-9, '-' and '.' alone: `sites.clean` gives such a one back as it is.
+fn is_clean(s: str) -> bool {
+    let b: [u8] = s
+    for c in b { if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.') { return false } }
+    true
+}
+
 @inline(never)
 fn new_login_(site: [u8], username: [u8], password: [u8], notes: [u8], quick: u64, code: [u8], page: [u8], now: u64, mut out: [u8]) -> i32 needs { std.sys.Random } {
     let (.Some(s), .Some(u), .Some(p), .Some(m), .Some(a)) = (text(site), text(username), vault.text.of_bytes(password), vault.text.of_bytes(notes), text(page)) else { return NONE }
@@ -388,9 +403,12 @@ fn new_login_(site: [u8], username: [u8], password: [u8], notes: [u8], quick: u6
         e.totp = .Some(move t)
     }
     if !i.done() || quick > 1 { return NONE }
-    let clean = password_import.sites.clean(s)
     // As `password_import.new_login` makes them, which would clean the site a second time and make an id that is not used.
-    e.host = password_import.text.own(password_import.sites.without_www(clean, site_of(clean)))
+    if is_clean(s) { e.host = stored(s) } else {
+        let clean = password_import.sites.clean(s)
+        e.host = stored(clean)
+        std.text.zeroize(mut clean)
+    }
     e.username = password_import.text.own(password_import.text.trim(u))
     e.quick = quick == 1
     e.created_at = now
@@ -399,16 +417,19 @@ fn new_login_(site: [u8], username: [u8], password: [u8], notes: [u8], quick: u6
     std.text.zeroize(mut s)
     std.text.zeroize(mut a)
     std.text.zeroize(mut u)
-    std.text.zeroize(mut clean)
     let b = std.bytes.Bytes.with_capacity(mac.wire.room_of(e) + 32)
     defer b.zeroize()
     // Asked before the id is drawn, which is 32 long.
     e.id = "00000000000000000000000000000000"
     mac.wire.put_entry(mut b, e)
     if b.len() > out.len() { return TOO_SMALL }
-    let .Some(id) = new_id() else { return NONE }
+    let .Some(id) = drawn() else { return NONE }
     let n = mac.wire.put(b, mut out)
-    let _ = std.slice.copy_bytes(mut out[4..36], id)
+    for i in 0..16 {
+        let x = id[i]
+        out[4 + 2 * i] = std.enc.hex_digit_lower((x >> 4).to_u64())
+        out[5 + 2 * i] = std.enc.hex_digit_lower((x & 15).to_u64())
+    }
     n
 }
 
