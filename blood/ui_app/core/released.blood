@@ -78,11 +78,11 @@ pub layer Store(move root: str, move home: str): app.device.Disk needs { std.sys
     fn remove(name: str) { if under(home, name) is .Some(f) { provide { app.device.Folder(root.clone()) } { app.device.Disk.remove(f) } } }
     fn names(folder: str) -> Vec<str> {
         let .Some(f) = under(home, folder) else { return [] }
-        let all = provide { app.device.Folder(root.clone()) } { app.device.Disk.names(f) }
-        if folder != app.inbox.FOLDER { return all }
-        let out: Vec<str> = []
-        for n in all { if !n.starts_with(".") && !n.ends_with(".tmp") { out.push(if n.contains(".") { n.clone() } else { "$n.bin" }) } }
-        out
+        named(folder, provide { app.device.Folder(root.clone()) } { app.device.Disk.names(f) })
+    }
+    fn checked_names(folder: str) -> Option<Vec<str>> {
+        let f = under(home, folder)?
+        .Some(named(folder, (provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_names(f) })?))
     }
     fn changed(name: str) -> u64 { let .Some(f) = under(home, name) else { return 0 }; provide { app.device.Folder(root.clone()) } { app.device.Disk.changed(f) } }
     fn alone(name: str, f: || -> ()) { let at = under(home, name) ?? return; provide { app.device.Folder(base(root, home, name)) } { app.device.Disk.alone(leaf(home, at), f) } }
@@ -96,6 +96,13 @@ pub layer Store(move root: str, move home: str): app.device.Disk needs { std.sys
     fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { app.device.given_whole(path, most) }
 }
 
+/// The app's names of what lies in `folder`.
+fn named(folder: str, all: Vec<str>) -> Vec<str> {
+    if folder != app.inbox.FOLDER { return all.clone() }
+    let out: Vec<str> = []
+    for n in all { if !n.starts_with(".") && !n.ends_with(".tmp") { out.push(if n.contains(".") { n.clone() } else { "$n.bin" }) } }
+    out
+}
 fn once(name: str) -> bool { for n in ONCE { if n == name { return true } }; false }
 /// The released name under the root.
 fn under(home: str, name: str) -> Option<str> { let f = of(name)?; .Some(if home.is_empty() || once(name) { f } else { "$home/$f" }) }

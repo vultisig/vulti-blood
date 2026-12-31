@@ -57,6 +57,7 @@ layer Files(move folder: app.places.Home): app.device.Disk needs { Mac, std.sys.
     }
     fn remove(name: str) { provide { app.places.Selected(folder.clone()) } { app.device.Disk.remove(name) } }
     fn names(of: str) -> Vec<str> { provide { app.places.Selected(folder.clone()) } { app.device.Disk.names(of) } }
+    fn checked_names(of: str) -> Option<Vec<str>> { provide { app.places.Selected(folder.clone()) } { app.device.Disk.checked_names(of) } }
     fn changed(name: str) -> u64 { provide { app.places.Selected(folder.clone()) } { app.device.Disk.changed(name) } }
     fn alone(name: str, f: || -> ()) { provide { app.places.Selected(folder.clone()) } { app.device.Disk.alone(name) { f() } } }
 }

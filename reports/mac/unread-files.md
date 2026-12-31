@@ -17,7 +17,7 @@ Rule: a file that cannot be read is refused, never taken for one that is not the
 | stored `newer_in_slot` | a vault being made went over another one's slot | refused | yes |
 | devices `free_slot` | a rename took the slot for free | refused | yes |
 | stored `set_main` | the vault counted as new here: notes, roster, relay and what came for the lock were cleared | refused, nothing cleared | yes |
-| stored `remove_all` | said the main vault's file was gone | said to be there still | no, only the question it asks (`no_main`) |
+| stored `remove_all` | said the main vault's file was gone | said to be there still | the question it asks (`no_main`), and folders below |
 | beside `note_seen` | the roster's file written without members, codes and tags; news cleared | not written, nothing cleared | yes |
 | beside `keep_empty_log` | an empty log over the log's copy | not written | yes |
 | beside `take_records`, `merge_inbox_log` | records that came while locked written over, or removed at the second read | they stay | yes |
@@ -64,3 +64,17 @@ Two lose something small, and are left:
 
 - fill `leave_code`: a code that comes back while the file cannot be read goes over older ones. Each lasts a minute, and not writing would lose the new one.
 - d_help: a help tip that was put away may come back.
+
+## Folders that cannot be listed, a copy's two files, and the backup written by itself
+
+`Disk.checked_names` is to `names` what `checked_read` is to `read`; every layer of the disk has it. A folder that is not there has nothing in it.
+
+| Where | Now | Tried by a test |
+|---|---|---|
+| stored `remove_all` ("Delete vault" from the decoy) | what can go goes; where a folder could not be listed, or a file is still there, it is said and not reported as done | yes |
+| stored `prepare`, `round` | nothing is saved among slots that cannot be listed, and none is added | yes |
+| stored `has_no_vault` | slots that cannot be listed may be a vault's | yes |
+| inbox `keep_copy` | what is said of a copy is written before the copy; if either is not written both are taken back and the caller hears it | yes, at each place |
+| backup `seal_over`, for the backup written by itself | a file that cannot be read now ends the run and the last backup stays; one that is not there is counted as missing, as before | yes; the screen's part, `write_auto`, not compiled here |
+
+`places.even`, own_keys, member and the blobs' lists still ask `names`: nothing is removed or written over for an empty answer.

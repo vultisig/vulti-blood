@@ -28,6 +28,7 @@ layer NoSlots(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.
     fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
     fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(d) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(d) } { app.device.Disk.checked_names(folder) } }
     fn changed(_name: str) -> u64 { 0 }
 }
 /// Another vault's picture.

@@ -57,6 +57,7 @@ pub layer Bad(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, t: std.s
         if !dead { provide { app.device.Memory(files) } { app.device.Disk.remove(name) } }
     }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(files) } { app.device.Disk.checked_names(folder) } }
     fn changed(name: str) -> u64 { provide { app.device.Memory(files) } { app.device.Disk.changed(name) } }
     fn given(path: str) -> app.device.Given { provide { app.device.Memory(files) } { app.device.Disk.given(path) } }
     fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { provide { app.device.Memory(files) } { app.device.Disk.given_bytes(path, most) } }

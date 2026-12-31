@@ -53,6 +53,7 @@ pub layer Beside: app.device.Disk needs { app.device.Disk, ui_shell.shared.Folde
     fn set_aside(to: str) -> Option<str> { app.device.Disk.set_aside(to) }
     fn remove(name: str) { app.device.Disk.remove(name) }
     fn names(folder: str) -> Vec<str> { app.device.Disk.names(folder) }
+    fn checked_names(folder: str) -> Option<Vec<str>> { app.device.Disk.checked_names(folder) }
     fn changed(name: str) -> u64 { app.device.Disk.changed(name) }
     fn alone(name: str, f: || -> ()) { app.device.Disk.alone(name, f) }
     fn one_time(names: [str]) { app.device.Disk.one_time(names) }
