@@ -87,4 +87,4 @@ for n in range(N):
     if fine: shutil.rmtree(d)
 for k, v in sorted(all_.items()):
     g = [x for x in v if x is not None]; print(f"{k}: {len(g)} of {len(v)}" + (f", median {statistics.median(g):.1f} s, worst {max(g):.1f}" if g else ""))
-print(f"moved: {'FAILED' if bad else 'ok'}: {sum(map(len, all_.values())) - bad} of {sum(map(len, all_.values()))}"); os._exit(bad > 0)
+print(f"moved: {'FAILED' if bad else 'ok'}: {sum(map(len, all_.values())) - bad} of {sum(map(len, all_.values()))}", flush=True); os._exit(bad > 0)
