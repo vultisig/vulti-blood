@@ -103,7 +103,7 @@ pub enum Msg {
     /// Join a network: an entry's, or "" the one that Get found.
     Join { id: str }
     DropPhoto { at: u64 }
-    ShowCode { share: bool }
+    ShowCode
     CloseCode
     CopyCode
     ShareMember
@@ -136,7 +136,7 @@ pub enum Job {
     ReadPicture { key: str, file: vault.entry.FileRef, kind: app.View, pdf: bool }
     /// Several photos at once, each a file of its own.
     MemberCode { id: str, host: str, username: str, theirs: Option<vault.entry.Totp>, reason: str, open: bool }
-    JoinCode { theirs: app.pieces.Piece, reason: str, share: bool, now: u64 }
+    JoinCode { theirs: app.pieces.Piece, reason: str, now: u64 }
     SealMany { photos: Vec<Vec<u8>>, now: u64, folder: str }
     /// A picture for the note that is open.
     SealNotePicture { photos: Vec<Vec<u8>>, now: u64 }
@@ -165,7 +165,7 @@ pub enum Answer {
     /// Opened; empty when it could not be.
     PictureRead { key: str, kind: app.View, pdf: bool, data: Vec<u8> }
     MemberCode { id: str, open: bool, got: app.MemberGot }
-    CodeJoined { theirs: app.pieces.Piece, share: bool, got: app.Joined }
+    CodeJoined { theirs: app.pieces.Piece, got: app.Joined }
     ManySealed { files: Vec<vault.entry.FileRef>, folder: str, fault: Option<app.call.Fault> }
     NotePictureSealed { files: Vec<vault.entry.FileRef>, fault: Option<app.call.Fault> }
     PhotosSealed { turn: u64, photos: Vec<Vec<u8>>, files: Vec<vault.entry.FileRef>, fault: Option<app.call.Fault> }
@@ -205,7 +205,7 @@ pub enum Do {
     LinkTo { id: str }
     /// A setup link waited for the vault, or for another sheet to close.
     OfferLink
-    ShowCode { share: bool }
+    ShowCode
     CloseCode
     CodePicked
     CameraSettings { turn: u64 }
@@ -361,7 +361,7 @@ pub struct State {
 pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
     // Another device's ask lies over every screen, locked or open.
     match msg {
-        .ShowCode { share } => { s.todo.push(.Items { work: .ShowCode { share } }); return }
+        .ShowCode => { s.todo.push(.Items { work: .ShowCode }); return }
         .CloseCode => { s.todo.push(.Items { work: .CloseCode }); return }
         .CopyCode => { app.copy_ask(mut s, mut c); return }
         .ShareMember => { s.todo.push(.Items { work: .ShareMember }); return }
@@ -476,7 +476,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .PlaceCode { at, id } => app.choose_place(mut s, at, id),
         .ScanStill { what, turn } => app.scan_still(mut s, what, turn),
         .ToEdit { at } => s.items.covered.retain { x => x != at },
-        .ShowCode { .. } | .CloseCode | .CopyCode | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .Join { .. } | .PasteCode | .NoSearch | .Typing { .. } | .NoGet => ()
+        .ShowCode | .CloseCode | .CopyCode | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .Join { .. } | .PasteCode | .NoSearch | .Typing { .. } | .NoGet => ()
     }
 }
 
@@ -507,7 +507,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .OfferLink => app.offer_link(mut s),
         .Given => app.take_given(mut s),
         .Shown => s.version += 1,
-        .ShowCode { share } => app.show_code(mut s, share),
+        .ShowCode => app.show_code(mut s),
         .CloseCode => app.close_code(mut s),
         .SayTimes => app.say_times(mut s),
         .CodePicked => app.code_picked(mut s),
@@ -566,7 +566,7 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
             let got = app.member_code(host, username, t, reason, open)?
             .MemberCode { id, open, got: move got }
         }
-        .JoinCode { theirs, reason, share, now } => { let p = move theirs; errdefer p.wipe(); let got = app.join_code(p, reason, now)?; .CodeJoined { theirs: move p, share, got: move got } }
+        .JoinCode { theirs, reason, now } => { let p = move theirs; errdefer p.wipe(); let got = app.join_code(p, reason, now)?; .CodeJoined { theirs: move p, got: move got } }
         .SealMany { photos, now, folder } => {
             let p = move photos
             let r: Result<Vec<vault.entry.FileRef>, app.call.Fault> = try app.seal_photos(p, now)
@@ -638,7 +638,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
         .PhotosSealed { turn, photos, files, fault } => app.photos_sealed(mut s, turn, move photos, move files, fault)?,
         .PictureRead { key, kind, pdf, data } => app.picture_read(mut s, move key, kind, pdf, move data),
         .MemberCode { id, open, got } => app.got_member_code(mut s, id, move got, open),
-        .CodeJoined { theirs, share, got } => app.joined_code(mut s, move theirs, share, move got),
+        .CodeJoined { theirs, got } => app.joined_code(mut s, move theirs, move got),
         .ManySealed { files, folder, fault } => app.photos_saved(mut s, move files, folder, fault)?,
         .NotePictureSealed { files, fault } => app.note_picture_sealed(mut s, move files, fault)?,
         .Gathered { items, skipped, held, fault, target } => app.gathered(mut s, move items, skipped, move held, fault, target)?,
@@ -688,7 +688,7 @@ pub fn drop_answer(move a: Answer) {
         .PhotosSealed { photos, files, .. } => { let (p, f) = (move photos, move files); app.wipe_photos(mut p); for x in mut f { app.session.wipe_file(mut x) } }
         .PictureRead { data, .. } => { let d = move data; d.zeroize() }
         .MemberCode { got, .. } => { let g = move got; if g.code is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
-        .CodeJoined { theirs, got, .. } => { let (p, j) = (move theirs, move got); p.wipe(); if j.code is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
+        .CodeJoined { theirs, got } => { let (p, j) = (move theirs, move got); p.wipe(); if j.code is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
         .ManySealed { files, .. } => { let f = move files; for x in mut f { app.session.wipe_file(mut x) } }
         .Gathered { held, .. } => { let h = move held; app.drops.wipe(mut h) }
         .ImageRead { data } => if move data is .Some(b) { let d = move b; d.zeroize() }

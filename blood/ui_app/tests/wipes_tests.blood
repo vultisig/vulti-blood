@@ -139,7 +139,7 @@ const CASES: [str; 42] = ["found when it is there", "made here", "Put.Add", "Put
         22 => { let f = app.browser.Fill { rotation: "", form: "", username: "", current: secret(k), new: .Some(secret(k)), code: .Some(secret(k)) }; f.wipe() }
         23 => app.items.drop_answer(.FileSealed { data: [], file: file(k), notes: secret(k) })
         24 => app.items.drop_answer(.MemberCode { id: "", open: false, got: app.MemberGot { yes: true, had: true, code: .Some(totp(k)) } })
-        25 => app.items.drop_answer(.CodeJoined { theirs: app.pieces.Piece { host: "", username: "", totp: totp(k), at: 0 }, share: false, got: app.Joined { yes: true, had: true, code: .Some(totp(k)) } })
+        25 => app.items.drop_answer(.CodeJoined { theirs: app.pieces.Piece { host: "", username: "", totp: totp(k), at: 0 }, got: app.Joined { yes: true, had: true, code: .Some(totp(k)) } })
         26 => { let t = totp(k); if app.code_now(t, T0) is .Some(c) { let x = c; std.text.zeroize(mut x.text) }; std.text.zeroize(mut t.secret) }
         27 => { let g = app.fill.Got { found: [found(k)] }; g.wipe() }
         28 => { let g = app.fill.Got { made: .Some(passkey(k)), keys: [passkey(k)] }; g.wipe() }

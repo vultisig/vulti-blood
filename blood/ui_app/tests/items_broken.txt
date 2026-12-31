@@ -114,7 +114,9 @@ codes: a second answer counts~app/core/pieces.blood~s/        if b.value.is_some
 codes: any CVV is taken~app/core/pieces.blood~s/ || v.char_count() > MOST_FIXED//~a card's CVV
 codes: a Deny undoes a code~app/core/pieces.blood~s/        if w.came.is_some() { return .None }//~a field that waits
 codes: all of a site's halves go at once~app/core/pieces.blood~s/ || (!picked \&\& h.host != host)//~a field that waits
-codes: shown here alone~app/screens/split_codes.blood~s/    if !share { s.items.split.show_there.*//~two devices, both locked
+codes: shown here alone~app/screens/split_codes.blood~s/^    s.items.split.show_there.*//~two devices, both locked
+codes: Share fills nothing there~app/screens/split_codes.blood~s/    let gave = s.items.asked.back \&\& .*/    let gave = false/~an ask for a login
+codes: Done after Share takes it back~app/screens/split_codes.blood~s/    if gave { s.items.asked.back = false }//~an ask for a login
 codes: a joined code outlives a Lock~app/groups/items.blood~s/^    asked.forget()$//~one open, one locked
 codes: an old half is good for ever~app/screens/split_codes.blood~s/if s.now >= p.at + app.pieces.KEEP_FOR {/if false {/~an ask for a login
 codes: closing says nothing~app/screens/split_codes.blood~s/    if s.items.asked.back { s.items.split.deny(id, s.now) }//~an ask for a login

@@ -43,6 +43,14 @@ test "a page's 2FA field while both devices are locked: the other one shows who 
         let got = door(mut t.b, d, asks, t.wire)
         let code = (app.code_now(app.pieces_tests.code(0, app.pieces_tests.WHOLE), t.b.w.s.now) ?? app.Code { text: "none", period: 0, left: 0 }).text
         assert got.contains(r#""state":"given""#) && part(got, r#""code":""#, "\"") == code
+        // The one that shared it shows it too, and its Done takes nothing back there.
+        let seen = t.a.seen()
+        assert seen.contains(app.grouped(code)) && !seen.contains("AXButton Share") && t.a.w.press("Done") == ""
+        t.a.turn(t.wire)
+        t.rounds(2)
+        assert t.a.w.s.items.asked.piece.is_none()
+        let still = door(mut t.b, d, asks, t.wire)
+        assert still.contains(r#""state":"given""#) && part(still, r#""code":""#, "\"") == code
         // A number that is nobody's.
         assert !door(mut t.b, d, r#"{"type":"code-ask-status","id":"none"}"#, t.wire).contains("given")
         app.system.close_front(mut t.b.w.s)
