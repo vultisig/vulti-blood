@@ -10,10 +10,11 @@ $new = '2001:db8:77::1', '2001:db8:77::2', '2001:db8:77::3'
 $r = Ask; $w = Listed; Is "as Windows lists them: $($w.Count)" (($r.has -join ' ') -eq ($w -join ' ')) "`n  app     $($r.has -join ' ')`n  Windows $($w -join ' ')"
 Is 'something is told, and no loopback' ($r.tells.Count -gt 0 -and -not ($r.tells | Where-Object { $_ -eq '::1' -or $_ -like '127.*' })) ($r.tells -join ' ')
 Is 'none of a link alone' (-not ($r.tells | Where-Object { $_ -like 'fe80:*' }))
-$on = (Get-NetAdapter | Where-Object Status -eq 'Up' | Select-Object -First 1).ifIndex
+# The adapter by which this PC reaches the network.
+$on = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object { $_.RouteMetric + $_.InterfaceMetric })[0].ifIndex
 try {
     foreach ($a in $new) { [void](New-NetIPAddress -InterfaceIndex $on -IPAddress $a -PrefixLength 64 -SkipAsSource $true -PolicyStore ActiveStore) }
     $r = Ask; $w = Listed; Is 'three more of IPv6 are read, each with the length of its network' (($r.has -join ' ') -eq ($w -join ' ') -and @($new | Where-Object { $r.has -contains "$_/64" }).Count -eq 3) ($r.has -join ' ')
     Is 'and two of them are told, for they are of one network' (@($new | Where-Object { $r.tells -contains $_ }).Count -eq 2) ($r.tells -join ' ')
-} finally { foreach ($a in $new) { Remove-NetIPAddress -IPAddress $a -Confirm:$false -ErrorAction SilentlyContinue } }
+} catch { Is 'three made-up addresses can be put on an adapter' $false "(number $on): $_"; Get-NetAdapter | ForEach-Object { "      $($_.ifIndex) $($_.Name): $($_.Status)" } } finally { foreach ($a in $new) { Remove-NetIPAddress -IPAddress $a -Confirm:$false -ErrorAction SilentlyContinue } }
 "$script:good good, $script:bad bad"; exit [int]($script:bad -gt 0)
