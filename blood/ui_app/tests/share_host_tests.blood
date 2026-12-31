@@ -493,6 +493,29 @@ test "all went and the last word does not come: after ten seconds the page says 
     } catch { e => why(e) } }
 }
 
+test "Lock while it is not confirmed: the code, the way to the member and the page are gone with the vault" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k5 = app.core_tests.soft_of(5)?
+        let t = app.backup_tests.stage()?
+        let e = eve(move k5)
+        assert package_with(mut t, mut e, 3)
+        t.turn(112)
+        assert app.backup_tests.seen(mut t.w).contains(UNSURE)
+        let (session, name) = (t.w.s.sharing.share.side.ch.session, t.w.s.sharing.share.name.clone())
+        assert session != 0 && mac.patient.state(session) != .Gone && name == "Eve's phone"
+        t.w.send(.Lock)
+        for i in 0..3 { t.turn(113 + i) }
+        let h = t.w.s.sharing.share
+        assert kind(t) == "locked" && !h.on() && t.w.s.sharing.unshared.is_empty() && t.w.s.sharing.sending.is_none()
+        assert h.side.qr == "" && h.side.bare == "" && h.side.half == 0 && !h.side.ch.there() && mac.patient.state(session) == .Gone
+        // It is told nothing that would undo what it has.
+        let last = e.next(t.f)
+        assert last.t() == "" && last.maybe("error").is_none()
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "not a word after the package: after ten seconds the page says that it is not confirmed and where to confirm, and goes on when they do" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let k5 = app.core_tests.soft_of(5)?
