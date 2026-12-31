@@ -1647,6 +1647,11 @@ LAST, for it takes hours (some 590 broken copies are built), overnight: (C, V) t
 `(cd mac/differential && CARGO_TARGET_DIR=$PWD/../../target/mac-cases cargo build --release --locked)`, then `sh mac/differential/run.sh 1`. Wanted: "as expected" as the last line, the "N of M caught"
 line and every "cases, .. wrong" line. It was written for Linux and nobody has run it on a Mac: where a line fails, its output, not a way round it. Part names after the 1 (`list slice totp`) cut it short.
 
+**179. THE PIXEL: HIDING A KEY IN A PICTURE, TIMED (2026-12-31 21:35 UTC, re-proof session). One program, no app, nothing installed; with 177.** Branch `vulti-wip/picture-speed` e38b01106 in a worktree of its own, the pin's Blood first on PATH,
+`ANDROID_NDK_HOME` at NDK r29, the Pixel on adb, awake and cool:
+`mac/blood-ffi/build.sh --target aarch64-linux-android -o /tmp/picture-time && "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/aarch64-linux-android31-clang -O2 -I/tmp/picture-time mac/differential/picture-time/time.c /tmp/picture-time/libvulti_blood.a -o /tmp/picture-time/time -lm -ldl && adb push /tmp/picture-time/time /data/local/tmp/picture-time && adb shell 'chmod 755 /data/local/tmp/picture-time; /data/local/tmp/picture-time 3 1; rm /data/local/tmp/picture-time'`
+A made-up key and the app's own gallery picture. All lines back, please; "a key" at each read back is what has to hold, the number of the bytes may differ from Linux's.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
