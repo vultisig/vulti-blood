@@ -5,7 +5,7 @@
 set -eu
 here=$(cd "$(dirname "$0")/../.." && pwd); w=$(mktemp -d); trap 'rm -rf "${w:?}"' EXIT; mkdir "$w/vulti" "$w/tree" "$w/bin"
 git -C "$1" archive HEAD > "$w/a.tar"; tar -xf "$w/a.tar" -C "$w/vulti"
-(cd "$here" && tar -cf - watch mac/swift ios/ui_shell/Assets.xcassets blood/ui_app/screens/look.blood release/version THIRD-PARTY-NOTICES.md) | tar -xf - -C "$w/tree"
+(cd "$here" && tar -cf - watch mac/swift ios/ui_shell/Assets.xcassets blood/ui_app/screens/look.blood release/version apple-store NOTICE THIRD-PARTY-NOTICES.md) | tar -xf - -C "$w/tree"
 stand_in() { printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = %s ] && %s; shift; done\n' "$2" "$3" > "$1"; chmod +x "$1"; }
 mkdir "$w/tree/mac/blood-ffi"; stand_in "$w/tree/mac/blood-ffi/build.sh" -o 'mkdir -p "$2" && : > "$2/libvulti_blood.a"'
 stand_in "$w/bin/xcodebuild" -output 'mkdir -p "$2"'; stand_in "$w/bin/lipo" -output ': > "$2"'
@@ -13,7 +13,7 @@ PATH=$w/bin:$PATH sh "$w/tree/watch/drop-in.sh" "$w/vulti" watchos-arm64_32 > "$
 b=$w/vulti/bindings/blood; p=$w/vulti/apple/Vulti.xcodeproj/project.pbxproj
 . "$here/release/version"
 grep -q "MARKETING_VERSION = $VERSION;" "$p" && grep -q "CURRENT_PROJECT_VERSION = $BUILD;" "$p" || { echo "drop-in: another version than release/version's"; exit 1; }
-cmp -s "$b/THIRD-PARTY-NOTICES.md" "$here/THIRD-PARTY-NOTICES.md" && [ "$(grep -c 'THIRD-PARTY-NOTICES.md in Resources' "$p")" = 2 ] || { echo "drop-in: no notices in the watch app"; exit 1; }
+for n in NOTICE THIRD-PARTY-NOTICES.md; do cmp -s "$b/words/$n" "$here/$n" || { echo "drop-in: no $n beside the watch's words"; exit 1; }; done
 [ "$(grep -c 'Written by watch/kept-facts.py' "$b/vulti_ffi.swift")" = 3 ] || { echo "drop-in: the wrapper is not as kept-facts.py makes it"; exit 1; }
 twice=$(grep -oE '^		[0-9A-F]{24} /\*.*\*/ = \{' "$p" | cut -c3-26 | sort | uniq -d); [ -z "$twice" ] || { echo "drop-in: an id is there twice: $twice"; exit 1; }
 echo "drop-in: every text step passes; $(tail -1 "$w/said" | cut -c1-40)"

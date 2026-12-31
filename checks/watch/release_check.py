@@ -45,7 +45,7 @@ info = plistlib.loads(said.encode()); info |= {"MinimumOSVersion": of("watchOS")
 def bundle(at, plist=info, program=None):
     app = at / "VultiWatch.app"; app.mkdir(parents=True)
     (app / "Info.plist").write_bytes(plistlib.dumps(plist, fmt=plistlib.FMT_BINARY)); (app / "PkgInfo").write_text("APPL????"); (app / "Assets.car").write_bytes(b"BOMStore")
-    shutil.copytree(co / "i18n/words", app / "words"); shutil.copy(co / "i18n/core.json", app); shutil.copy(co / "apple/Privacy/PrivacyInfo.xcprivacy", app); shutil.copy(root / "THIRD-PARTY-NOTICES.md", app)
+    shutil.copytree(co / "i18n/words", app / "words"); shutil.copy(co / "i18n/core.json", app); shutil.copy(co / "apple/Privacy/PrivacyInfo.xcprivacy", app); [shutil.copy(root / n, app / "words") for n in ("NOTICE", "THIRD-PARTY-NOTICES.md")]
     for l in (co / "apple/Watch").glob("*.lproj"): shutil.copytree(l, app / l.name)
     (app / "VultiWatch").write_bytes(program or whole()); return app
 
@@ -80,8 +80,9 @@ CASES = [
     ("XCTest loaded", X(lambda: whole(loads=("/usr/lib/libSystem.B.dylib", "@rpath/XCTest.framework/XCTest"))), "loads @rpath/XCTest"),
     ("a Debug build's library beside it", W("VultiWatch.debug.dylib"), "VultiWatch.debug.dylib: a file that is not"),
     ("a vault left in the bundle", W("words/vault.bin"), "words/vault.bin: a file that is not"),
-    ("no notices", D("THIRD-PARTY-NOTICES.md"), "has no THIRD-PARTY-NOTICES.md"),
-    ("other notices", W("THIRD-PARTY-NOTICES.md", b"none " * 400), "is not this repository's"),
+    ("no notices", D("words/THIRD-PARTY-NOTICES.md"), "has no THIRD-PARTY-NOTICES.md"),
+    ("other notices", W("words/THIRD-PARTY-NOTICES.md", b"none " * 400), "is not this repository's"),
+    ("no NOTICE", D("words/NOTICE"), "has no NOTICE"),
     ("no privacy manifest", D("PrivacyInfo.xcprivacy"), "PrivacyInfo.xcprivacy is missing"),
     ("the timing program in it", ADD(b"KeyShare.deviceId, epoch, vaultPublicKey"), "timing program"),
     ("the first-call program in it", ADD(b"smoke: FAILED"), "first-call program"),

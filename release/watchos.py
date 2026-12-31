@@ -9,7 +9,7 @@ CPUS = {(0x0100000C, 0): "arm64", (0x0200000C, 1): "arm64_32", (0x0100000C, 2): 
 WANTED = {"arm64", "arm64_32"}                                  # App Store Connect refuses a watch app without arm64_32
 WRAPPER = b"vb_mac_new_pq_identity_seed"                        # the Swift over Blood's core names each call it makes
 # Everything that is in it, and nothing else: a file that this does not know is looked at by a person first.
-FILES = [r"Info\.plist", r"PkgInfo", r"Assets\.car", r"core\.json", r"words/[A-Za-z-]+\.json", r"PrivacyInfo\.xcprivacy", r"THIRD-PARTY-NOTICES\.md", r"[A-Za-z-]+\.lproj/InfoPlist\.strings",
+FILES = [r"Info\.plist", r"PkgInfo", r"Assets\.car", r"core\.json", r"words/[A-Za-z-]+\.json", r"PrivacyInfo\.xcprivacy", r"words/(NOTICE|THIRD-PARTY-NOTICES\.md)", r"[A-Za-z-]+\.lproj/InfoPlist\.strings",
          r"AppIcon[\w@~.-]*\.png", r"_CodeSignature/CodeResources", r"embedded\.mobileprovision", r"META-INF/.*", r"SC_Info/.*"]
 
 
@@ -37,7 +37,7 @@ def program(b):
 
 
 def faults(where, phone, notices, version):
-    """`phone`: the identifier of the phone's app that it belongs to; `notices`: the bytes of the repository's file; `version`: (VERSION, BUILD)."""
+    """`phone`: the identifier of the phone's app that it belongs to; `notices`: the bytes of the repository's files by name; `version`: (VERSION, BUILD)."""
     out, apps = [], []
     for p in sorted(Path(where).rglob("Info.plist")) if Path(where).is_dir() else []:
         try: d = plistlib.loads(p.read_bytes())
@@ -57,9 +57,9 @@ def faults(where, phone, notices, version):
             if f.is_file() and str(f.relative_to(app)) != name and not any(re.fullmatch(x, str(f.relative_to(app))) for x in FILES): said(f"{f.relative_to(app)}: a file that is not one of its own")
         for need in ("PrivacyInfo.xcprivacy", "Assets.car", "core.json", "words/en.json"):
             if not (app / need).is_file(): said(f"{need} is missing")
-        note = app / "THIRD-PARTY-NOTICES.md"
-        if not note.is_file(): said("has no THIRD-PARTY-NOTICES.md in it")
-        elif note.read_bytes() != notices: said("its THIRD-PARTY-NOTICES.md is not this repository's")
+        for n, want in notices.items():                         # beside the word lists: watch/drop-in.sh
+            if not (app / "words" / n).is_file(): said(f"has no {n} in its words")
+            elif (app / "words" / n).read_bytes() != want: said(f"its {n} is not this repository's")
         if not name or not (app / name).is_file(): said(f"its program {name!r} is not there"); continue
         b = (app / name).read_bytes(); had = set()
         try:

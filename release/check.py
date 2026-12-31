@@ -241,7 +241,7 @@ class Look:
         import watchos
         r = subprocess.run([sys.executable, str(here / "names.py"), "--say", "PHONE_ID"], capture_output=True, text=True, env=dict(os.environ, VB_KIND="release"))
         if r.returncode: self.faults.append(f"names.py --say PHONE_ID: {r.stderr.strip()[:120]}"); return
-        self.faults += watchos.faults(p, r.stdout.strip(), (here.parent / "THIRD-PARTY-NOTICES.md").read_bytes(), version())
+        self.faults += watchos.faults(p, r.stdout.strip(), {n: (here.parent / n).read_bytes() for n in ("NOTICE", "THIRD-PARTY-NOTICES.md")}, version())
 
     def deb(self, p):
         v, n = version()

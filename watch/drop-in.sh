@@ -33,7 +33,7 @@ python3 "$here/project.py" "$to" --floor "${FLOOR:-10.4}"
 # The red icon and signs, not the released app's gold (the owner, 31 December).
 python3 "$here/brand-watch.py" "$to"
 rm -rf "${to:?}/bindings/blood"; mkdir -p "$to/bindings/blood"
-cp "$swift/DropIn/vulti_ffi.swift" "$root/THIRD-PARTY-NOTICES.md" "$to/bindings/blood/"
+cp "$swift/DropIn/vulti_ffi.swift" "$to/bindings/blood/"
 python3 "$here/kept-facts.py" "$to/bindings/blood/vulti_ffi.swift"   # a share's id, epoch and vault key are asked for once
 # Without its `public`, or the linker keeps all 331 functions: 3.1 MB in the place of 9.9 (reports/handoff/ios/watch-2.md).
 python3 "$here/internal-wrapper-local.py" "$to/bindings/blood/vulti_ffi.swift"
