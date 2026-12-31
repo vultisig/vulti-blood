@@ -155,6 +155,8 @@ fn upwards(a: Seen, b: Seen) -> bool { b.pane == a.pane && b.y + b.h <= a.y && b
 
 fn place(all: Vec<Seen>, id: u64) -> u64 { for i in 0..all.len() { if all[i].id == id { return i } }; all.len() }
 
+const OF_A_ROW: [str; 4] = ["Reveal", "Show", "Discard", "Change password on site"]
+
 /// What is wrong with the screen as it is. `secrets`: what is typed, stored or shown in it.
 pub fn faults(mut w: app.walk.Walk, secrets: Vec<str>) -> Vec<str> {
     let all = read(mut w)
@@ -165,6 +167,10 @@ pub fn faults(mut w: app.walk.Walk, secrets: Vec<str>) -> Vec<str> {
         if n.role == 6 && n.off() { out.push("role: the button '${n.name()}' is plain text while it may not be pressed") }
         if n.role == 6 && !n.name().is_empty() {
             for b in all { if b.role == 7 && b.id != n.id && within(n, b) && b.name().contains(n.name()) { out.push("twice: '${n.name()}' on the button '${b.name()}'"); break } }
+        }
+        // Two buttons of one name do two things, and nobody can tell which. A field's own and a row's are told apart by what stands before them.
+        if n.role == 7 && !n.name().contains(", ") && OF_A_ROW.all({ x => x != n.name() }) {
+            for b in all[i + 1..all.len()] { if b.role == 7 && b.name() == n.name() { out.push("same: two buttons are called '${n.name()}'"); break } }
         }
         // macOS reads a group by its label; a value alone on one is not said for sure.
         if n.role == 0 && n.label.is_empty() && !n.value.is_empty() { out.push("role: a group has '${n.value}' as its value and no name") }

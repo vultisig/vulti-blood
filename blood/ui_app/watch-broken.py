@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""watch-broken.py ASSEMBLED     tests/d_watch_tests.blood against screens/d_watch.blood (and what calls it) broken in one place at a time. ASSEMBLED: a
+"""watch-broken.py ASSEMBLED     tests/d_watch_tests.blood against screens/d_watch.blood and d_watch_setup.blood (and what calls it) broken in one place at a time. ASSEMBLED: a
 workspace of workspace.sh; its app is changed for the run and put back. All the faults are built into one program, which has every test once for each of them
 with that one switched on: a build of the whole app takes minutes. Every one has to fail a test, and with none on all have to pass."""
 import os, re, subprocess, sys
 from pathlib import Path
 at = Path(sys.argv[1]); only = sys.argv[2:]
 W, C, F, S, D, L, P, H = "screens/d_watch.blood", "screens/d_cosign.blood", "flow.blood", "state.blood", "screens/devices.blood", "screens/list.blood", "screens/split_codes.blood", "screens/way_in.blood"
+N, K = "screens/d_watch_setup.blood", "work.blood"
 # What, where, the expression as it is, the one in its place.
 COPIES = [
     ("one that is removed here keeps its session", C, "s.system.watch.drop_removed()\n", "if !BROKEN { s.system.watch.drop_removed() }\n", None),
@@ -54,6 +55,20 @@ COPIES = [
     ("the foot does not say who opened it", L, "s.open.stored.one_device() && !s.system.cosign.rows.is_empty() {\n", "s.open.stored.one_device() && !s.system.cosign.rows.is_empty() && !BROKEN {\n", None),
     ("the code's origin is another device's", P, "if k.by.is_empty() {", "if k.by.is_empty() || BROKEN {", None),
     ("the home says it needs the key", H, "if app.system.watch_opens(s) { \"Unlock with", "if app.system.watch_opens(s) && !BROKEN { \"Unlock with", None),
+    ("setup: a watch that is not paired can be chosen", N, "&& s.system.watch.paired }", "&& (s.system.watch.paired || BROKEN) }", None),
+    ("setup: every system has the row", N, "s.words.os == .Ios &&", "(s.words.os == .Ios || BROKEN) &&", None),
+    ("setup: the code is not kept as a code", N, "s.alone.with_code = true", "s.alone.with_code = !BROKEN", None),
+    ("setup: the picture passes for the code", N, "if picture != wanted {", "if picture != wanted && !BROKEN {", None),
+    ("setup: the vault is saved before its code is read back", K, "app.system.begin_with_watch(mut s, n, f.slot, f.decoy_slot)?; return }", "app.system.begin_with_watch(mut s, n, f.slot, f.decoy_slot)?; if BROKEN { let _ = s.alone.stored.saved_with(.None)? }; return }", None),
+    ("setup: the spare's key is lost with the new vault", K, "    app.system.keep_spare(mut s)\n", "    if !BROKEN { app.system.keep_spare(mut s) }\n", None),
+    ("setup: the watch is passed over", K, "{ app.system.add_at_setup(mut s); return }", "{ if BROKEN { s.screen = .KeepBackup } else { app.system.add_at_setup(mut s) }; return }", None),
+    ("setup: Cancel at the watch ends it", N, "        return .Some(.System { screen: .WatchLater { why: \"\" } })\n", "        if BROKEN { setup_over(mut s); return .None }\n        return .Some(.System { screen: .WatchLater { why: \"\" } })\n", None),
+    ("setup: a failure ends it", W, "if s.system.wrist.setup { s.stop(); s.screen = .System { screen: .WatchLater", "if s.system.wrist.setup && !BROKEN { s.stop(); s.screen = .System { screen: .WatchLater", None),
+    ("setup: a no is told as a failure", W, 'if e.why == "Denied"', 'if e.why == "Denied" && !BROKEN', None),
+    ("setup: Cancel at the spare loses its key", N, "{ s.system.wrist.spare = std.mem.replace(mut s.alone.picture, 0); return", "{ if !BROKEN { s.system.wrist.spare = std.mem.replace(mut s.alone.picture, 0) }; return", None),
+    ("setup: the backup's page is passed over", N, "return .Some(.KeepBackup) }", "return .Some(if BROKEN { .Unlocked } else { .KeepBackup }) }", None),
+    ("setup: Lock leaves it on", S, "cell.clear() }\n    app.system.setup_over(mut s)\n", "cell.clear() }\n    if !BROKEN { app.system.setup_over(mut s) }\n", None, "{ s.end_proof(); app.system.setup_over(mut s) }", "{ s.end_proof(); if !BROKEN { app.system.setup_over(mut s) } }"),
+    ("setup: it is still on after its last page", S, "s.open.stored.boxes_lost { return }\n    app.system.setup_over(mut s)\n", "s.open.stored.boxes_lost { return }\n    if !BROKEN { app.system.setup_over(mut s) }\n", None),
 ]
 app = at / "app"; T = app / "tests/d_watch_tests.blood"
 before = {f: (app / f).read_text() for f in {c[1] for c in COPIES} | {"groups/system.blood"}}; before["tests/d_watch_tests.blood"] = T.read_text()
@@ -69,7 +84,7 @@ for n, c in enumerate(COPIES, 1):
 put(W, "pub struct Wrist {\n", "pub struct Wrist {\n    broken: u64 = 0\n", "the switch")
 # Each test a function of the fault that is on, and a test of it for each fault.
 NEEDS = "key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc"
-whole = now["tests/d_watch_tests.blood"].replace("let t = app.two_tests.two()?\n", "let t = app.two_tests.two()?\n        t.a.system.wrist.broken = broken\n        t.b.system.wrist.broken = broken\n").replace("let t = pictured()?\n", "let t = pictured()?\n        t.a.system.wrist.broken = broken\n")
+whole = now["tests/d_watch_tests.blood"].replace("let t = app.two_tests.two()?\n", "let t = app.two_tests.two()?\n        t.a.system.wrist.broken = broken\n        t.b.system.wrist.broken = broken\n").replace("let t = pictured()?\n", "let t = pictured()?\n        t.a.system.wrist.broken = broken\n").replace("let t = fresh()?\n", "let t = fresh()?\n        t.a.system.wrist.broken = broken\n")
 parts = re.findall(r'(?ms)^test "([^"]*)" \{\n    provide \{([^}]*)\} \{ try \{\n(.*?)^    \} catch \{ e => app\.devices_tests\.told\(e\) \} \}\n\}\n', whole)
 if len(parts) != len(re.findall(r'(?m)^test "', whole)): sys.exit("a test is not of the form this reads")
 rest = re.sub(r'(?ms)^test "[^"]*" \{\n.*?^\}\n', "", whole)
@@ -80,7 +95,7 @@ for k in [0] + wanted:
 now["tests/d_watch_tests.blood"] = rest
 try:
     for f, t in now.items(): (app / f).write_text(t)
-    r = subprocess.run(["blood", "test", "app.d_watch_tests"], cwd=at, capture_output=True, text=True, stdin=subprocess.DEVNULL); out = r.stdout + r.stderr
+    r = subprocess.run(["blood", "test", "app.d_watch_tests", "--all-reaching"], cwd=at, capture_output=True, text=True, stdin=subprocess.DEVNULL); out = r.stdout + r.stderr
 finally:
     for f, t in before.items(): (app / f).write_text(t)
 m = re.search(r"passed=(\d+) failed=(\d+) skipped=\d+ refused=(\d+)", out)

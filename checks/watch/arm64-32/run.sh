@@ -15,12 +15,13 @@ if [ ! -e "$w/host" ]; then
     parts=; while [ "$1" != -- ]; do parts="$parts $1"; shift; done; shift
     # The package is put together, and the header made, by a build for this machine; the target's own archive would need Apple's linker.
     "$ffi/build.sh" "$@" -o "$w/b" > "$w/build.log" 2>&1 || { tail -5 "$w/build.log"; exit 1; }
+    cp "$here/clock/clock.blood" "$w/b/src/vulti_mac/mac/"; sed -i "s/caps: \[/caps: [.Clock, /" "$w/b/src/vulti_mac/package.blood"; grep -q "\.Clock" "$w/b/src/vulti_mac/package.blood"
     (cd "$w/b/src/vulti_mac" && blood build vulti_mac --release --target watchos-arm64_32 --emit staticlib,ir -o "$w/ir") >> "$w/build.log" 2>&1 || { tail -5 "$w/build.log"; exit 1; }
     find "$w/ir" -name '*.ll' | W="$w" xargs -P "${JOBS:-4}" -I{} sh -c 'clang-18 -target arm64_32-apple-watchos10.4 -mcpu=apple-s4 -O2 -w -c "$1" -o "$W/o/$(basename "$1" .ll).o"' _ {}
     clang-18 -target $T -mcpu=apple-s4 -O2 -ffreestanding -I"$w/b" -c "$here/entry.c" -o "$w/o/entry.o"
     llvm-nm-18 -u "$w"/o/*.o | awk 'NF == 1 && $1 !~ /:$/ { print $1 }' | sort -u > "$w/u"; llvm-nm-18 --defined-only "$w"/o/*.o | awk 'NF == 3 { print $3 }' | sort -u > "$w/d"
     printf -- "--- !tapi-tbd\ntbd-version: 4\ntargets: [ arm64_32-watchos ]\ninstall-name: '/usr/lib/libSystem.B.dylib'\nexports:\n  - targets: [ arm64_32-watchos ]\n    symbols: [ %s, dyld_stub_binder ]\n...\n" "$(comm -23 "$w/u" "$w/d" | paste -sd, -)" > "$w/libSystem.tbd"
-    ld64.lld-18 -arch arm64_32 -platform_version watchos 10.4 10.4 -dead_strip -u _w32_call -u _blood_thread_enter -u _blood_thread_leave -u _blood_last_trap_code "$w"/o/*.o "$w/libSystem.tbd" -o "$w/program"
+    ld64.lld-18 -arch arm64_32 -platform_version watchos 10.4 10.4 -dead_strip -u _w32_call -u _w32_clock -u _blood_thread_enter -u _blood_thread_leave -u _blood_last_trap_code "$w"/o/*.o "$w/libSystem.tbd" -o "$w/program"
     { llvm-objdump-18 --macho --bind "$w/program" | awk '$3 ~ /^0x/ { print $3, $NF, $5 }'; llvm-objdump-18 --macho --lazy-bind "$w/program" | awk '$3 ~ /^0x/ { print $3, $NF, 0 }'; } > "$w/binds"
     llvm-nm-18 --defined-only "$w/program" | awk 'NF == 3 { print $1, $3 }' > "$w/names"
     mkdir -p "$w/h"; cp "$w/b/vb_mac.h" "$w/h/"; python3 "$here/host.py" "$w/b/dispatch.h" > "$w/h/dispatch.h"; cp "$ffi/test.c" "$w/h/"

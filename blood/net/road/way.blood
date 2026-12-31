@@ -122,6 +122,8 @@ pub fn Way.is_direct(w: Way, net: libtailcat.Net) -> bool needs { std.sys.Clock,
     conn != 0 && if far != 0 { road.second.Second.is_direct(far, conn) } else { net.is_direct(conn) }
 }
 
+pub fn Way.is_iroh(w: Way) -> bool { w.stop.with_mutex({ mut s => s.far != 0 }) }
+
 /// Has it look for a direct way now, on the side that dialed; never waits. Iroh does that by itself.
 pub fn Way.seek(w: Way, net: libtailcat.Net) needs { std.sys.Clock, std.sys.Random } {
     let (conn, far) = w.stop.with_mutex({ mut s => (s.conn, s.far) })

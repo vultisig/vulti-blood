@@ -210,12 +210,11 @@ test "scaled windows both ways" {
     assert told(mut t) == (1048576 - 10) / 32
 }
 
-test "data in order: an ACK for every second segment at once, and for the rest as soon as this side has its turn" {
+test "data in order: one ACK for all that is read in one go, as soon as this side has its turn" {
     let t = dialled(tcp6.Options {})?
     give(mut t, 1, 1, ACK, 60000, bytes(1000))
     give(mut t, 1001, 1, ACK, 60000, bytes(1000))
     assert said(mut t) == ". 1 2001 0"
-    // Three read in one go: two ACKs. And short ones after long ones do not wait for a clock.
     give(mut t, 2001, 1, ACK, 60000, bytes(400))
     give(mut t, 2401, 1, ACK, 60000, bytes(300))
     give(mut t, 2701, 1, ACK, 60000, bytes(300))

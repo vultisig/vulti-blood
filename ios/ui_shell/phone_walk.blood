@@ -39,6 +39,7 @@ pub fn Rig.type(mut r: Rig, text: str) needs { std.sys.Net, std.sys.Poll, std.sy
 
 /// A line of a script; drive.m has the same words in the simulator. False: there is no such thing, or it did not come.
 ///   press NAME, type TEXT, until NAME (two minutes at most), wait MS, picture (one is chosen), choose FILE (one that the app saved), leave (the app goes to the background)
+///   time ROW / LINE / NAME (how long from LINE until NAME)
 ///   shot NAME (nothing here: the simulator's picture), out NAME (as leave: in the simulator the app goes to the background and comes back)
 pub fn Rig.go(mut r: Rig, line: str) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Stdio, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
     let gap = line.find(" ") ?? line.len()
@@ -48,6 +49,26 @@ pub fn Rig.go(mut r: Rig, line: str) -> bool needs { std.sys.Net, std.sys.Poll, 
         "press" => r.press(rest)
         "type" => { r.type(rest); true }
         "until" => { for _ in 0..12000 { if r.has(rest) { break }; r.pause(10) }; r.has(rest) }
+        // time ROW / LINE / NAME: drive.m's, without a screen: how long until NAME is there, and the longest turn.
+        "time" => {
+            let of = rest.split(" / ")
+            if of.len() != 3 { return false }
+            let from = std.sys.Clock.wall().ns
+            let (longest, there): (i64, bool) = (0, false)
+            let began = r.go(of[1])
+            longest = std.sys.Clock.wall().ns - from
+            for _ in 0..120000 {
+                if !began { break }
+                if r.has(of[2]) { there = true; break }
+                let at = std.sys.Clock.wall().ns
+                let _ = r.tick()
+                longest = std.num.max(longest, std.sys.Clock.wall().ns - at)
+                std.sys.Clock.sleep(std.time.nanos(1000000))
+            }
+            let took = std.sys.Clock.wall().ns - from
+            std.sys.Stdio.eprintln("drive: time ${of[0]}: ${took / 1000000}, stood still ${longest / 1000000}")
+            there
+        }
         "wait" => { r.pause(std.num.parse_u64(rest) ?? 0); true }
         "tree" => true
         "shot" => true

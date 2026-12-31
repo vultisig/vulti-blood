@@ -90,6 +90,72 @@ test "the app that comes to the front begins the local network anew and dials at
     }
 }
 
+test "somebody looks again, or the network is another: a device without a session is dialled at once and one with a session is not; not twice in five seconds" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Lame, nearby.Nobody } {
+        match move try Road.open(Options { name: "Test", local: false, tailcat: false, iroh: true }) {
+            .Err(_) => assert false,
+            .Ok(r) => {
+                r.auto(false, true, 1, false, [(2u8, "vnMadeUp"), (3u8, "vnMadeUpToo")])
+                begun_long_ago(r)
+                let (early, late, twice, near) = r.all.with_mutex({ mut s => {
+                    let now = 200_000u64
+                    s.auto.next_round = now + 30_000
+                    s.auto.dials = [Dialled { id: 2, address: "vnMadeUp", busy: false, state: 2, race: Race {} }, Dialled { id: 3, address: "vnMadeUpToo", busy: true, state: 0, race: Race {} }]
+                    renew(mut s, now)
+                    let first = s.auto.next_round == now && s.auto.dials[1].busy && s.auto.soon(2, now)
+                    // The round began, and the network says another word.
+                    s.auto.next_round = now + ROUND
+                    renew(mut s, now + 1000)
+                    let still = s.auto.next_round == now + ROUND
+                    renew(mut s, now + 6000)
+                    let again = s.auto.next_round == now + 6000
+                    // After a sleep the relays go first.
+                    s.auto.next_round = now + 6000 + HEAD_START
+                    renew(mut s, now + 6000)
+                    let waits = s.auto.next_round == now + 6000 + HEAD_START
+                    s.auto.dials = []
+                    (first, still, again, waits)
+                } })
+                r.auto(false, true, 1, false, [])
+                // By the call itself.
+                r.all.with_mutex({ mut s => s.auto.next_round = ms() + 30_000 })
+                r.front()
+                let heard = false
+                for _ in 0..300u64 { if r.all.with_mutex({ mut s => !s.front }) { heard = true; break }; std.sys.Clock.sleep(std.time.nanos(1_000_000)) }
+                r.close()
+                assert early && late && twice && near
+                assert heard
+            }
+        }
+    }
+}
+
+test "a wait that ends seconds too late was a sleep, by the clock that stands still in it as by the other; a busy machine and a clock set back are none" {
+    // Linux and a Mac: the wait took its 10 s, and two minutes went by.
+    assert stood_still(10_000, 130_000, 10_000)
+    // Windows, and a program that was stopped: both clocks went on.
+    assert stood_still(70_000, 70_000, 10_000)
+    // Woken early by something that came, after a sleep.
+    assert stood_still(20, 60_020, 10_000)
+    assert !stood_still(10_000, 10_000, 10_000) && !stood_still(3, 3, 10_000) && !stood_still(12_000, 12_000, 10_000)
+    assert !stood_still(10_000, -3_600_000, 10_000)
+}
+
+test "the road's own sight of a sleep and the system's word for it are one sleep, and the next is another" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Lame, nearby.Nobody } {
+        match move try Road.open(Options { name: "Test", local: false, tailcat: false, iroh: true }) {
+            .Err(_) => assert false,
+            .Ok(r) => {
+                r.auto(false, true, 1, false, [])
+                begun_long_ago(r)
+                let (first, same, next) = r.all.with_mutex({ mut s => { let a = s.wakes_now(50_000); let b = s.wakes_now(51_000); let c = s.wakes_now(60_000); s.woken_at = 0; (a, b, c) } })
+                r.close()
+                assert first && !same && next
+            }
+        }
+    }
+}
+
 test "a road that was opened without the local network announces nothing and looks for nobody, until it is told that it may" {
     provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, Town } {
         let r = Road.open(Options { name: "Test", tailcat: false, local: false }) catch { _ => { assert false; return } }
@@ -386,6 +452,44 @@ test "a session that ends while its device is dialled anew leaves that dial alon
                 r.close()
                 assert before
                 assert after_
+            }
+        }
+    }
+}
+
+/// When device 2 is dialled after its session, begun then, ended at 200 s in the round of 150 s.
+fn due_after(r: Road, began: u64, opens: u64) -> u64 {
+    r.all.with_mutex({ mut s => {
+        let now = 200_000u64
+        s.auto.early = 150_000 + ROUND
+        s.auto.opens = opens
+        s.auto.starts = []
+        s.auto.dials = [Dialled { id: 2, address: "vnMadeUp", busy: true, state: 0, race: Race {} }]
+        let x = session(900, "auto-old", false, began)
+        x.auto = true
+        x.device = 2
+        s.sessions.push(x)
+        parted(mut s, s.sessions.len() - 1, now)
+        let _ = try s.sessions.remove(s.sessions.len() - 1)
+        let due = s.auto.hurried(s.auto.dials[0])
+        s.auto.dials = []
+        due
+    } })
+}
+
+test "a session of the round before ends as the vault is opened: that is no failed try, so its device is dialled at once, but not before the local network's second" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Lame, nearby.Nobody } {
+        match move try Road.open(Options { name: "Test", local: false, tailcat: false, iroh: true }) {
+            .Err(_) => assert false,
+            .Ok(r) => {
+                // The round began at 150 s.
+                let old = due_after(r, 149_000, 150_000)
+                let held = due_after(r, 149_000, 200_700)
+                let new = due_after(r, 151_000, 150_000)
+                r.close()
+                assert old == 200_000
+                assert held == 200_700
+                assert new == 201_000
             }
         }
     }

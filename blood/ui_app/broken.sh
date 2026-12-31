@@ -49,6 +49,13 @@ packed ones go to who reads none~app/core/link.blood~s/c.packs = c.raw \&\& one(
 a file goes before a change~app/core/link.blood~s/let first = try { Option<Out>.Some(if c.waits.is_empty() {/let first = try { Option<Out>.Some(if !c.files.is_empty() {/~two queues
 what waits goes to a device that is removed~app/flow.blood~s/^    if s.flow.ch.holds() \&\& .*$//~what waits for a device
 a new login's use does not go with it~app/core/uses.blood~s/^    if !coming.is_empty() { live.insert(coming.clone()) }$//~a login that was used here
+an unlock ends a handshake~app/core/auto.blood~s/^        if goes_through(us, r) {.*$//~an unlock while two devices
+a device that the vault has no more goes through an unlock~app/core/auto.blood~s/ \&\& (r.peer == 0 || id_of(o, r.pin) == r.peer)$//; s/^    if r.open { if own(s) is .Some(now) .*$//~an unlock while two devices
+a session begun for one vault goes on for another~app/core/auto.blood~s/if now.mark != o.mark || id_of(now, r.pin)/if id_of(now, r.pin)/~while two devices shake hands
+a lock leaves the handshake~app/core/auto.blood~s/^    let us = if !paused \&\& now_open \&\& .*$/    let us = own(s)/~while two devices shake hands
+the open vault's list is not asked before the first word~app/core/auto.blood~s/^    if r.open { if own(s) is .Some(now) .*$//~an unlock while two devices
+who opened the vault waits for the other's dial~app/core/auto.blood~s/at != 0 \&\& s.now <= at + JUST/false/~a vault that was opened a moment ago
+it never waits for the other's dial~app/core/auto.blood~s/at != 0 \&\& s.now <= at + JUST/at != 0/~a vault that was opened a moment ago
 a deleted login is news of its uses for ever~app/core/uses.blood~s/if live.contains(id) { own.push/if true { own.push/~a login that was used here
 the code tells its text~app/screens/joining.blood~s/app.look.code(mut v, qr, s.t("Vulti code"), s.code_side(), c)/app.look.code(mut v, qr, qr, s.code_side(), c)/~a code for another
 Get shows the password~app/screens/way_in.blood~s/f.password, true, c)/f.password, false, c)/~Get while locked
@@ -480,7 +487,7 @@ dates: a turn does not ask~app/work.blood~s/^    if app.dates.tell(.*$//~a turn 
 dates: how long ago is never asked again~app/core/dates.blood~s/if kind == .Ago { now \/ 60 } else { 0 }/0/~how long ago: what
 dates: a day and a moment are one~app/core/dates.blood~s/.DayTime => 1/.DayTime => 0/~how long ago: what
 dates: the book grows for ever~app/core/dates.blood~s/^            if b.have.len() >= MOST .*$//~a book holds
-wipe: a save's password, a copy of it~app/core/browse.blood~/^pub fn Put.wipe/,/^}/{s/match move std.mem.replace(mut p, .Add {[^}]*}) {/match p {/;s/gone(move \([a-z]*\))/gone(\1.clone())/g;s/let x = move code/let x = code.clone()/;}~a wipe leaves nothing
+wipe: a save's password, a copy of it~app/core/browse.blood~/^pub fn Put.wipe/,/^}/{s/match move std.mem.replace(mut p, .Add {[^}]*}) {/match p {/;s/gone(move password)/gone(password.clone())/g;s/gone(move username)/gone(username.clone())/g;s/gone(move before)/gone(before.clone())/g;s/let x = move code/let x = code.clone()/;}~a wipe leaves nothing
 wipe: what goes back to the page, a copy of it~app/core/fill.blood~s/match move std.mem.replace(mut e, .Cancel) {/match e {/; s/let p = move password;/let p = password;/; s/let c = move code;/let c = code;/~a wipe leaves nothing
 wipe: the codes the system lists are copied~app/core/fill.blood~s/let .Some(t) = e.totp else { continue }/let t = e.totp ?? continue/~a wipe leaves nothing
 wipe: the half that is left is copied~app/core/fill.blood~s/let .Some(t) = l.totp else { return "" }/let t = l.totp ?? { return "" }/~a wipe leaves nothing
@@ -621,7 +628,7 @@ L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"
 n=0
-while IFS= read -r line; do echo "$line" >> "$to/part$((n % 3))"; n=$((n + 1)); done < "$to/list"
+while IFS= read -r line; do printf '%s\n' "$line" >> "$to/part$((n % 3))"; n=$((n + 1)); done < "$to/list"
 one() {
     k=$1; ws=$to/ws$k; rm -rf "$ws"; mkdir -p "$ws"
     for part in "$from"/*; do case $part in */ports) ;; *) cp -R "$part" "$ws/";; esac; done

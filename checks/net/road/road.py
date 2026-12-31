@@ -543,7 +543,12 @@ def sync_far():
     x, y, how = pair(a, b, 6000)
     ok("  ended, and in a hurry: soon again", how == "host guest 2", how)
     b(f"auto 0 1 1 0 2:{a.address_file}"), b("keep"), a("keep")
-    ok("  without hurry: not before the minute", b("met 7000") == "nobody")
+    # Until a minute after the round began it is tried again after 1, 2, 4 and 8 s (START in auto.blood), and then each minute alone.
+    x, y, how = pair(a, b, 9000)
+    ok("  without hurry: soon again too while the round is young", how == "host guest 2", how)
+    time.sleep(max(0, began + 62 - time.monotonic()))
+    b("keep"), a("keep")
+    ok("  and later not before the minute", b("met 7000") == "nobody")
     # Left out of the list while it is dialled: a session came another way.
     a("auto 0 0 2 0")
     b(f"auto 0 1 2 1 2:{a.address_file}")
@@ -554,7 +559,8 @@ def sync_far():
     began = time.monotonic()
     b(f"auto 0 1 3 1 3:{gone.address_file}")
     said = b("tried 3 trying 3000"), b("tried 3 no 0")
-    time.sleep(11)
+    # It ends after 10 s and is dialled again a second later: looked at between the two.
+    time.sleep(max(0, began + 10.5 - time.monotonic()))
     ok("a device that is not there: trying, then no answer after 10 s", said[0] == "tried trying" and b("tried 3 x 0") == "tried no answer", str(said))
     b(f"auto 0 1 4 1 3:{gone.address_file}"), b("tried 3 trying 3000"), b("auto 0 1 4 1")
     ok("  no longer to be dialled: nothing is said of it", b("tried 3 - 1000") == "tried")
@@ -562,16 +568,22 @@ def sync_far():
 
 
 def sync_both():
-    """The local network has a second's start; a code on screen comes first; what says nothing goes."""
+    """Tailcat does not wait for the local network, and goes direct by itself; a code on screen comes first; what says nothing goes."""
     a, b = Road("lt"), Road("lt", "Phone")
     a.address(), b.address()
     a("auto 1 0 1 0")
     time.sleep(3)
+    began = time.monotonic()
     b(f"auto 0 1 1 0 2:{a.address_file}")
     x, y, how = pair(a, b)
-    ok("both ways there: the local network first", how == "host guest 0" and b(f"way {y} local 500") == "way local", how)
-    x2, y2, how = pair(a, b, 3000)
-    ok("  then tailcat, unless the caller leaves the device out", how == "host guest 2", how)
+    first = time.monotonic() - began
+    # Whichever it is: tailcat by loopback, as a rule. The caller leaves a device out that has a session, here at once.
+    ok("both ways there: neither waits for the other", how in ("host guest 0", "host guest 2") and first < 0.5, f"{how} after {first:.2f} s")
+    if how.endswith("2"):
+        b("auto 0 1 1 0")
+        ok("  tailcat's goes direct by itself", b(f"way {y} direct 8000") == "way direct")
+        x, y, how = pair(a, b, 3000)
+        ok("  the local network's comes too", how == "host guest 0" and b(f"way {y} local 500") == "way local", how)
     b("auto 0 0 2 0"), a("keep"), b("keep")
     # Nothing is sent: the guest waits 10 s for the offer, the host 15 for its answer.
     a("auto 1 0 2 0")

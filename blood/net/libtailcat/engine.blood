@@ -42,6 +42,10 @@ pub service Kept {
     /// This machine's addresses that the other device hears, 16 bytes each (`chosen`). None if nobody tells: then std is asked, which has IPv4 alone, and
     /// the relay tells the one of IPv6 that it sees, by STUN.
     fn ends() -> Vec<u8>
+    /// Asks the system for room for what comes to this socket and leaves it (`widened`).
+    fn widen(fd: std.os.Fd)
+    /// Whether datagrams of `size` bytes can go many at a time from now on (`bundled`).
+    fn bundle(fd: std.os.Fd, size: i32) -> bool
 }
 
 /// Reading them takes 0.1 s on a Mac. Go does not on a Mac, where it asks the system at each connection, and keeps them for good
@@ -56,6 +60,9 @@ const JUDGE_MS: u64 = 8_000
 /// Until a relay's TCP connection stands. After it the node counts (10 s to be let in).
 const DIAL_MS: u64 = 5_000
 const PIECE: u64 = 65_536
+/// Of that in one record of TLS: the relay reads none of it before all is there, and a connection that begins, or was idle, carries some 14 KB in one time there
+/// and back. Go's client writes as much at a time.
+const RECORD: u64 = 4096
 
 /// A thread of its own for what is boxed in `h` (api.blood's Handle).
 pub shareable service Thread {
@@ -493,7 +500,7 @@ pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { Judge, Kept, std
         (s.area.clone(), s.closed)
     })
     if shut || area.nodes.len() == 0 { return }
-    let air = Air { fd: open_air(mut poller, false), fd6: open_air(mut poller, true), port6: 0, left: [], port: 0, looked: 0, ends: [], servers: [], hears: listen_to_system(mut poller), told: false, told_at: 0, by_app: false }
+    let air = Air { fd: open_air(mut poller, false), fd6: open_air(mut poller, true), port6: 0, size4: 0, size6: 0, left: [], port: 0, looked: 0, ends: [], servers: [], hears: listen_to_system(mut poller), told: false, told_at: 0, by_app: false }
     defer close_air(move air, mut poller)
     let k: u64 = 0
     while !is_closed(p) {
@@ -569,6 +576,9 @@ linear struct Air {
     /// The same for IPv6, on a system that has it.
     fd6: Option<std.os.Fd>,
     port6: u16,
+    /// `Kept.bundle`'s size for either socket, 0 before it was used, -1 where there is none.
+    size4: i64,
+    size6: i64,
     /// What the network did not take yet.
     left: Vec<tailcat.Datagram>,
     port: u16,
@@ -617,6 +627,7 @@ fn open_air(mut poller: std.sys.Poller, six: bool) -> Option<std.os.Fd> needs { 
     let fd = std.sys.bind_udp(if six { std.sys.SocketAddr.unspecified_v6(0) } else { std.sys.SocketAddr.unspecified(0) }) catch { _ => return .None }
     let ok = try {
         std.sys.Net.set_nonblocking(fd, true)?
+        Kept.widen(fd)
         std.sys.Poll.register_fd(mut poller, fd.borrow(), std.sys.Token { raw: if six { 5 } else { 3 } }, std.sys.Interest.of(.Readable))?
         true
     } catch { _ => false }
@@ -727,21 +738,65 @@ fn look_at_network(p: std.sync.Shared<std.sync.Mutex<State>>, mut a: Air, now: u
 }
 
 /// Sends what the network takes. The addresses the system would not send to.
-fn send_air(mut a: Air) -> Vec<disco.End> needs { std.sys.Net } {
+fn send_air(mut a: Air) -> Vec<disco.End> needs { std.sys.Net, Kept } {
     let bad: Vec<disco.End> = []
     // What either kind does not take now waits; the other goes on.
     let (full4, full6) = (false, false)
     let left: Vec<tailcat.Datagram> = []
-    for d in std.mem.replace(mut a.left, []) {
-        let six = disco.is_v6(d.to)
-        if six && full6 || !six && full4 { left.push(d.clone()); continue }
-        let to = addr_of(d.to)
-        let (went, full) = if six { if a.fd6 is .Some(f) { sent_to(f, to, d.data) } else { (false, false) } } else if a.fd is .Some(f) { sent_to(f, to, d.data) } else { (false, false) }
-        if full { if six { full6 = true } else { full4 = true }; left.push(d.clone()) } else if !went && !bad.contains(d.to) { bad.push(d.to) }
+    let all = std.mem.replace(mut a.left, [])
+    let i: u64 = 0
+    while i < all.len() {
+        let six = disco.is_v6(all[i].to)
+        let n: u64 = 1
+        if !(if six { full6 } else { full4 }) {
+            if (if six { a.fd6.is_some() && a.size6 >= 0 } else { a.fd.is_some() && a.size4 >= 0 }) { n = alike(all, i) }
+            let (went, full) = if six { if a.fd6 is .Some(f) { sent(f, all, i, n, mut a.size6) } else { (false, false) } } else if a.fd is .Some(f) { sent(f, all, i, n, mut a.size4) } else { (false, false) }
+            if full { if six { full6 = true } else { full4 = true } } else {
+                if !went {
+                    // Not in one go, so each by itself: `size` says now that there is no other way.
+                    if n > 1 { continue }
+                    if !bad.contains(all[i].to) { bad.push(all[i].to) }
+                }
+                i += n
+                continue
+            }
+        }
+        for k in i..i + n { left.push(all[k].clone()) }
+        i += n
     }
     a.left = left
     bad
 }
+
+/// How many from `i` can go in one: to the same place and as long as the first, but for a shorter one at the end. At most 64, as Linux has it, and what one datagram may hold.
+fn alike(all: [tailcat.Datagram], i: u64) -> u64 {
+    let (n, size) = (1u64, all[i].data.len())
+    let room = 65_000u64.saturating_sub(size)
+    while n < 64 && i + n < all.len() {
+        let len = all[i + n].data.len()
+        if len == 0 || len > size || len > room || all[i + n].to != all[i].to { break }
+        n += 1
+        room -= len
+        if len < size { break }
+    }
+    n
+}
+
+/// `n` of them from `i`: whether they went, and whether there is no room now. `size`: Air's.
+fn sent(f: std.os.Fd, all: [tailcat.Datagram], i: u64, n: u64, mut size: i64) -> (bool, bool) needs { std.sys.Net, Kept } {
+    let to = addr_of(all[i].to)
+    let len = all[i].data.len().to_i64()
+    if size >= 0 && (n > 1 && size != len || size > 0 && len > size) { size = if Kept.bundle(f, len.to_i32()) { len } else { unbundled(f) } }
+    if n == 1 { return sent_to(f, to, all[i].data) }
+    if size < 0 { return (false, false) }
+    let whole: Vec<u8> = Vec.with_capacity<u8>(n * all[i].data.len())
+    for k in i..i + n { whole.push_bytes(all[k].data) }
+    let (went, full) = sent_to(f, to, whole)
+    // A card or a way that cannot do it. What went before is not touched by it.
+    if !went && !full { size = unbundled(f) }
+    (went, full)
+}
+fn unbundled(f: std.os.Fd) -> i64 needs { Kept } { let _ = Kept.bundle(f, 0); -1 }
 
 /// Whether it went, and whether there is no room now.
 fn sent_to(f: std.os.Fd, to: std.sys.SocketAddr, data: [u8]) -> (bool, bool) needs { std.sys.Net } {
@@ -750,7 +805,7 @@ fn sent_to(f: std.os.Fd, to: std.sys.SocketAddr, data: [u8]) -> (bool, bool) nee
 }
 
 /// Sends what there is, and asks to be woken for more of either kind. False if the system does not do that.
-fn flush_air(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut a: Air) -> bool needs { std.sys.Net, std.sys.Poll } {
+fn flush_air(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut a: Air) -> bool needs { std.sys.Net, std.sys.Poll, Kept } {
     let bad = send_air(mut a)
     if bad.len() > 0 { p.with_mutex({ mut s => if !s.closed { for e in bad { s.node[0].no_way(e) } } }) }
     let (four, six) = (false, false)
@@ -1138,7 +1193,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
             return up
         }
         while ready && tx.len() > 0 && l.wire.len() < PIECE {
-            let k = std.num.min(tx.len(), PIECE)
+            let k = std.num.min(tx.len(), RECORD)
             l.cover.send(tx.view_of()[..k], mut l.wire) catch { _ => fail Lost {} }
             tx.consume(k)
         }

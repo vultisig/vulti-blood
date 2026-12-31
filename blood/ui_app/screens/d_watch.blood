@@ -5,8 +5,7 @@
 //
 // What the watch says comes by `s.system.watch` (core/watch_host.blood) and is looked at once in every round (`wrist_turn`). Its clock is in
 // milliseconds. A device without a watch asks nothing and offers nothing.
-//
-// NOT here: "This device, a watch and a QR code" at setup.
+// "This device, a watch and a QR code" at setup is screens/d_watch_setup.blood.
 namespace app.system
 
 /// "Unlocked with": how long it is read.
@@ -66,6 +65,8 @@ pub struct Wrist {
     code: WatchCode = WatchCode {}
     /// The open vault, its version and the session that the pieces were made for.
     given: Given = Given {}
+    /// A setup with a watch is on, from its code to its backup; and the picture's key, for the spare. SECRET.
+    setup: bool = false, spare: u64 = 0
 }
 
 fn watch_now(s: app.App) -> u64 { s.system.watch.now }
@@ -110,13 +111,16 @@ pub fn wrist_dress(mut s: app.App) -> bool needs { app.link.Link } fails { app.c
     /// The watch did not answer: once more; and the picture key instead.
     Again
     Picture
+    /// Setup: the spare picture key.
+    Spare
 }
 fn on_watch(mut s: app.App, m: WatchMsg) {
     match m {
         .Add => if can_add_watch(s) && (s.screen == .Unlocked || s.screen == (app.Screen.System { screen: .WatchChoice })) { s.path = []; s.todo.push(.System { work: .AddWatch }) }
         .Phone => if s.screen == (app.Screen.System { screen: .WatchChoice }) { s.rest(); s.todo.push(.AddDevice) }
-        .Again => if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.todo.push(.System { work: .AskWatchAgain }) } }
+        .Again => if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.todo.push(.System { work: .AskWatchAgain }) } else if screen is .WatchLater { .. } { add_at_setup(mut s) } }
         .Picture => if s.screen is .System { screen } { if screen is .CodeOpen { .. } { s.screen = .KeyOpen } }
+        .Spare => make_spare(mut s)
     }
 }
 
@@ -162,6 +166,7 @@ pub fn wrist_ends(mut s: app.App) {
     for a in mut s.system.wrist.left { a.end() }
     for h in mut s.system.wrist.helping { h.end() }
     s.system.wrist.code.wipe()
+    setup_over(mut s)
     s.system.wrist = Wrist {}
     s.system.watch.wipe()
 }
@@ -170,6 +175,7 @@ pub fn wrist_ends(mut s: app.App) {
 
 /// Add your watch (`addCosigner`): the person first.
 fn add_watch(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    if s.system.wrist.setup { add_at_setup_go_on(mut s); return }
     if !can_add_watch(s) { return }
     if code_first(mut s, .Watch) { return }
     if s.open.stored.one_device() && s.key_share == 0 { return }
@@ -312,6 +318,7 @@ fn watch_added(mut s: app.App, move e: app.cosigners.Entry) needs { app.device.D
     a.end()
     keep_cosigner(mut s, e)
     s.stop()
+    if s.system.wrist.setup { s.screen = .System { screen: .WatchSpare }; return }
     s.screen = .Finished { title: s.words.with("{0} added", [e.name.clone()]), hint: s.t("It helps you unlock while it's near and showing Vulti") }
 }
 /// `keepCosigner`
@@ -325,6 +332,8 @@ fn keep_cosigner(mut s: app.App, e: app.cosigners.Entry) needs { app.device.Disk
 fn watch_failed(mut s: app.App, e: app.call.Fault) needs { app.link.Link } {
     // `FailureText`: whoever does not answer in time is not found.
     let why = if e.why == "Timed out" { s.t("Other device not found") } else { s.t(s.said(e)) }
+    // At setup the vault is there and open: its step again. A no says nothing more.
+    if s.system.wrist.setup { s.stop(); s.screen = .System { screen: .WatchLater { why: if e.why == "Denied" { "" } else { why } } }; return }
     s.fail(why)
 }
 /// The other device of a run that is over hears of it.
