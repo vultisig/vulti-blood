@@ -20,11 +20,12 @@ for k in range(a["rounds"]):
     for w, name in (("lock1", "code asked to shown: after a lock"), ("lock2", "code asked to shown: after a lock"), ("restart1", "the same, the asking app just started"), ("restart2", "the same, the asking app just started"),
                     ("frozenK", "the same, the open one was frozen for 60 s"), ("frozenL", "the same, the asking one was frozen for 60 s"), ("cutK", "the same, the open one had no network for 30 s"), ("cutL", "the same, the asking one had none for 30 s")):
         c = E.get((K, k, f"{w}.clear"))
-        if c and not c["ok"]: rows.setdefault(name, []).append((k, "an older one was still up")); continue
+        q = E.get((L, k, f"{w}.asks"))
+        if c and not c["ok"] and (not q or c["ms"] < q["ms"]): rows.setdefault(name, []).append((k, "an older one was still up")); continue
         row(name, k, (L, k, f"{w}.asks"), (K, k, f"{w}.shown"))
 print(f"VULTI_NET={a['mode']}, {a['rounds']} rounds. The way, at each look: " + ", ".join(f"{w} {len(v)}" for w, v in ways.items()))
 for h in H: print(f"the clock of {h['me']}: {h['clock']}")
-print("\n| | n | median | worst | never in its time (a login 18 s, a code 28 s) |\n|---|---|---|---|---|")
+print("\n| | n | median | worst | never in its time (a link 70 s, a login 15 s, a code 24 s) |\n|---|---|---|---|---|")
 for n, r in rows.items():
     good = [v for _, v in r if isinstance(v, float)]; never = [k for k, v in r if v is None]; odd = [(k, v) for k, v in r if isinstance(v, str)]; bad += len(never) + len(odd)
     print(f"| {n} | {len(r)} | " + (f"{statistics.median(good):.2f} s | {max(good):.2f} s" if good else "- | -") + f" | {len(never)}" + (f" (rounds {', '.join(map(str, sorted(set(never))))})" if never else "") + (f"; odd: {odd}" if odd else "") + " |")

@@ -13,7 +13,7 @@ for n in range(times):
         (d / f"{w}.txt").write_text("wait\tlocked\t8\ndrop\t/x/picture.png\nwait\temergencyopen\t20\ntype\tVault name\tblood test one\npress\tOpen\nwait\tunlocked\t10\npress\tInbox\n" + f"sleep\t0.2\nexpectnot\tMac {o}, Failed\nexpectnot\tMac {o}, Connected\n" * LOOKS + "end\n")
     for i, w in enumerate(order):
         if i: time.sleep(max(0, began[order[0]] / 1000 + gap - time.time()))
-        began[w] = now(); ps[w] = subprocess.Popen([ui, "walk", str(d / w), str(d / f"{w}.txt")], stdout=open(d / f"{w}.log", "wb"), stderr=subprocess.STDOUT, start_new_session=True, env={**os.environ, "VULTI_STAMPS": "1", "VULTI_NAME": f"Mac {w.upper()}", "VULTI_XFER": str(d / w / "kit"), "VULTI_LINK": str(d / "nobody")})
+        began[w] = now(); ps[w] = subprocess.Popen([ui, "walk", str(d / w), str(d / f"{w}.txt")], stdout=open(d / f"{w}.log", "wb"), stderr=subprocess.STDOUT, start_new_session=True, env={"VULTI_THREADS": "1", **os.environ, "VULTI_STAMPS": "1", "VULTI_NAME": f"Mac {w.upper()}", "VULTI_XFER": str(d / w / "kit"), "VULTI_LINK": str(d / "nobody")})
     linked = {}; failed = {}; t0 = began[order[1]]
     while len(linked) < 2 and now() < t0 + 85000 and any(p.poll() is None for p in ps.values()):
         time.sleep(.2)

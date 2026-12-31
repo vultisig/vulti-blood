@@ -32,6 +32,8 @@ def cut(on):
 def off():
     """How far this clock is from the true time, as the system knows it: said beside the results, since one machine's times are compared with the other's."""
     try: t = subprocess.run(["chronyc", "-c", "tracking"], capture_output=True, text=True, timeout=5).stdout.split(","); return {"offset_ms": float(t[4]) * 1000, "error_ms": (float(t[10]) / 2 + float(t[11])) * 1000, "from": t[1]}
+    except Exception: pass
+    try: t = dict(l.strip().split(": ", 1) for l in subprocess.run(["timedatectl", "timesync-status"], capture_output=True, text=True, timeout=5).stdout.splitlines() if ": " in l); return {"offset": t["Offset"], "delay": t["Delay"], "jitter": t["Jitter"]}
     except Exception as e: return {"unknown": type(e).__name__}
 events = []; lock = threading.Lock(); wrong = []
 def note(k, name, ms, ok=True, said=""):
@@ -40,7 +42,7 @@ class App:
     """One run of the app by a script: (name or None, line) each; `name` has the moment at which that line was done."""
     def __init__(self, k, tag, steps):
         self.k, self.steps, self.log = k, steps, out / f"{me}-{k:02d}-{tag}.log"; f = out / f"{me}-{k:02d}-{tag}.txt"; f.write_text("\n".join(l for _, l in steps) + "\n")
-        env = {**os.environ, "VULTI_NET": mode, "VULTI_STAMPS": "1", "VULTI_XFER": str(half / "kit"), "VULTI_LINK": str(out / "nobody"), "VULTI_NAME": f"Mac {me.upper()}"}
+        env = {**os.environ, "VULTI_NET": mode, "VULTI_THREADS": "1", "VULTI_STAMPS": "1", "VULTI_XFER": str(half / "kit"), "VULTI_LINK": str(out / "nobody"), "VULTI_NAME": f"Mac {me.upper()}"}
         note(k, f"{tag}.launched", now()); self.p = subprocess.Popen([ui, "walk", str(half), str(f)], stdout=open(self.log, "wb"), stderr=subprocess.STDOUT, start_new_session=True, group=GID, extra_groups=[], env=env)
     def end(self, most):
         try: self.p.wait(most)
