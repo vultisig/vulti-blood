@@ -1,132 +1,23 @@
-# The Windows app on a real Windows (decision 68). Built on Linux, as it is built by hand, then run on windows-2025 and, for ARM processors, on windows-11-arm. No secrets, nothing signed, published or
-# released; test vaults and made-up keys alone, and no file with one leaves the machine. Not here, for want of a TPM, a camera and a person: Windows Hello, the
-# TPM's keys, Wi-Fi. What each step says: checks/windows/runner.sh.
+# A question to GitHub's Windows, on this branch alone and never for main: which key do its browsers give the extension?
 name: windows
-on:
-  push:
-    branches: [main]
-    paths: ["windows/**", "checks/windows/**", ".github/workflows/windows.yml"]
-  workflow_dispatch:
-    inputs: { only: { description: "the steps to run, by runner.sh's names; empty: all", default: "" } }
-permissions:
-  contents: read
-concurrency:
-  group: windows-${{ github.ref }}
-  cancel-in-progress: true
+on: { workflow_dispatch: { inputs: { only: { description: "not used here", default: "" } } } }
+permissions: { contents: read }
 jobs:
-  build:
-    strategy: { fail-fast: false, matrix: { arch: [x64, arm64] } }
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    env: { WIN: /opt/win, ARCH: "${{ matrix.arch }}" }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
-        with: { persist-credentials: false }
-      - run: sudo mkdir -p /opt/win && sudo chown "$USER" /opt/win && sudo apt-get install -qq -y nsis wixl msitools faketime libllvm20 clang-18 > /dev/null
-      - id: tools
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
-        with:
-          path: |
-            /opt/win/seed
-            /opt/win/mingw
-            /opt/win/sdk
-            /opt/win/fork
-          key: windows-tools-${{ hashFiles('windows/pkg/toolchain/get.sh', 'release/pins') }}
-      - name: Tools
-        run: windows/pkg/toolchain/get.sh
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
-        if: steps.tools.outputs.cache-hit != 'true'
-        with:
-          path: |
-            /opt/win/seed
-            /opt/win/mingw
-            /opt/win/sdk
-            /opt/win/fork
-          key: windows-tools-${{ hashFiles('windows/pkg/toolchain/get.sh', 'release/pins') }}
-      - name: The font of symbols
-        run: |
-          python3 -m venv /opt/win/py
-          printf '%s\n' 'fonttools==4.61.1 --hash=sha256:10d88e55330e092940584774ee5e8a6971b01fc2f4d3466a1d6c158230880796' 'skia-pathops==0.9.0 --hash=sha256:6a844c95984b60bc4c24de5a4c6eac51a040403e2f0ca42330695f9b1352e6ed' > /tmp/r.txt
-          /opt/win/py/bin/pip install -q --require-hashes --only-binary :all: -r /tmp/r.txt
-          PATH=/opt/win/py/bin:$PATH python windows/ui_shell/symbols.py android/ui_shell/res/drawable /opt/win/symbols.otf
-      - name: The released app's words
-        run: |
-          git init -q /tmp/vulti && cd /tmp/vulti && git remote add origin https://github.com/vultisig/vulti
-          for i in 1 2 3 4; do git fetch -q --depth 1 --filter=blob:none origin fd40ba83ed9e228facafff53b1f6b2c90b1c0f21 && break; sleep 15; done   # v26.9: release/pins
-      - name: The programs
-        run: PATH=/opt/win/py/bin:$PATH checks/windows/runner-build.sh "$RUNNER_TEMP/out"   # the installer reads the font: fontTools
-        env: { LICENSE: "${{ github.workspace }}/LICENSE", SYMBOLS: /opt/win/symbols.otf, VULTI_SRC: /tmp/vulti, ONLY: "${{ inputs.only }}" }
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
-        with: { name: "programs-${{ matrix.arch }}", path: "${{ runner.temp }}/out", retention-days: 1, if-no-files-found: error }
-      # What a person installs and tries (reports/production/TEST-NOW.md): the test build alone, the very files that the steps below install, unsigned, with no vault.
-      - name: The test build for a person
-        run: |
-          d="$RUNNER_TEMP/try"; mkdir "$d"; for x in exe msi; do cp "$RUNNER_TEMP/out/setup-0.0.1.$x" "$d/Vulti-Blood-Screens-TEST-${ARCH}$([ $x = exe ] && echo -setup).$x"; done; cp checks/windows/try/* "$d/"
-          (cd "$d" && sha256sum Vulti-* | tee SHA256SUMS); { echo "Test build, $ARCH, commit $(git rev-parse HEAD):"; echo '```'; cat "$d/SHA256SUMS"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
-        with: { name: "vulti-blood-TEST-windows-${{ matrix.arch }}", path: "${{ runner.temp }}/try", retention-days: 14, if-no-files-found: error }
-  windows:
-    needs: build
-    if: "!cancelled()"
-    strategy: { fail-fast: false, matrix: { include: [{ arch: x64, os: windows-2025, rust: "D:/rust" }, { arch: arm64, os: windows-11-arm, rust: "C:/rust" }] } }
+  keys:
+    strategy: { fail-fast: false, matrix: { os: [windows-2025, windows-11-arm] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
-    defaults: { run: { shell: bash } }
-    env: { P: programs, RUST: "${{ matrix.rust }}", ONLY: "${{ inputs.only }}" }
-    steps:
-      - run: git config --global core.autocrlf false && git config --global core.longpaths true
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
-        with: { persist-credentials: false }
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
-        with: { name: "programs-${{ matrix.arch }}", path: programs }
-      - { name: The keys' calls, if: "!cancelled()", run: 'checks/windows/runner.sh $P keys' }
-      - { name: The port of the keys, if: "!cancelled()", run: 'checks/windows/runner.sh $P port' }
-      - { name: The times of the app's files, if: "!cancelled()", run: 'checks/windows/runner.sh $P times' }
-      - { name: The helpers' door, if: "!cancelled()", run: 'checks/windows/runner.sh $P door' }
-      - { name: The accounts of one PC, if: "!cancelled()", run: 'checks/windows/runner.sh $P accounts' }
-      - { name: "Pictures, codes in photos, PDF", if: "!cancelled()", run: 'checks/windows/runner.sh $P pictures' }
-      - { name: A page of the web, if: "!cancelled()", run: 'checks/windows/runner.sh $P web' }
-      - { name: The app's scripts, if: "!cancelled()", run: 'checks/windows/runner.sh $P walk' }
-      - { name: The MSI, if: "!cancelled()", run: 'checks/windows/runner.sh $P msi' }
-      - { name: The installer, if: "!cancelled()", run: 'checks/windows/runner.sh $P installer' }
-      - { name: The release build as a person uses it, if: "!cancelled()", run: 'checks/windows/runner.sh $P hand' }
-      - { name: The browsers, if: "!cancelled()", run: 'checks/windows/runner.sh $P browsers' }
-      - { name: A login filled by the app itself, if: "!cancelled()", run: 'checks/windows/runner.sh $P fill' }
-      - { name: Start anew over a file that another program holds, if: "!cancelled()", run: 'checks/windows/runner.sh $P anew' }
-      - { name: A disk that never answers, if: "!cancelled()", run: 'checks/windows/runner.sh $P never' }
-      - { name: A fault leaves no dump, if: "!cancelled()", run: 'checks/windows/runner.sh $P fault' }
-      - { name: The toolkit's own test, if: "!cancelled()", run: 'checks/windows/runner.sh $P toolkit' }
-      - { name: The window, if: "!cancelled()", run: 'checks/windows/runner.sh $P window' }
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
-        if: "!cancelled()"
-        with: { name: "first-page-${{ matrix.arch }}", path: programs/pictures, retention-days: 7, if-no-files-found: ignore }
-      - { name: The released app's crates, id: rust, if: "!cancelled()", run: 'checks/windows/runner.sh $P rust' }
-      - { name: The core's cases against the Rust, if: "!cancelled() && steps.rust.outcome == 'success'", run: 'checks/windows/runner.sh $P cases' }
-      - { name: Speed beside the Rust, if: "!cancelled() && steps.rust.outcome == 'success'", run: 'checks/windows/runner.sh $P speed' }
-  # The released app of v26.9, built here from its public source as its own workflow builds it (.github/workflows/desktop.yml there), and this one beside it. By hand alone: only: beside.
-  beside:
-    needs: build
-    if: "!cancelled() && contains(inputs.only, 'beside')"
-    runs-on: windows-2025
-    timeout-minutes: 90
+    timeout-minutes: 15
     defaults: { run: { shell: bash } }
     steps:
-      - run: git config --global core.autocrlf false && git config --global core.longpaths true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
-        with: { name: programs-x64, path: programs }
-      - name: The released app's source
-        run: |
-          git init -q /d/vulti && cd /d/vulti && git remote add origin https://github.com/vultisig/vulti
-          for i in 1 2 3 4; do git fetch -q --depth 1 origin fd40ba83ed9e228facafff53b1f6b2c90b1c0f21 && break; sleep 15; done
-          git checkout -q FETCH_HEAD
-      - name: The released app
-        run: |
-          cd /d/vulti && sh scripts/ci-java.sh fetch "$RUNNER_TEMP" && mkdir -p /d/java && /c/Windows/System32/tar.exe -xf "$(cygpath -w "$RUNNER_TEMP"/OpenJDK17U-jdk_*.zip)" -C "$(cygpath -w /d/java)"
-          export JAVA_HOME=$(cygpath -w /d/java/jdk-17*) ORG_GRADLE_PROJECT_vultiVersion=26.9
-          cargo build --release --locked -p vulti-ffi -p vulti-relay && mkdir -p desktop/native/win32-x86-64 desktop/appResources/windows-x64
-          cp target/release/vulti_ffi.dll desktop/native/win32-x86-64/ && cp target/release/vulti-relay.exe desktop/appResources/windows-x64/
-          sh scripts/build-tailcat.sh host; sh scripts/build-vulti-net.sh host || echo "libvulti_net was not built: the app goes without it, as its workflow allows"
-          cd desktop && ./gradlew packageMsi packageExe --no-daemon && mkdir -p /d/released && cp build/compose/binaries/main/msi/*.msi /d/released/vulti.msi && cp build/compose/binaries/main/exe/*.exe /d/released/vulti.exe && ls -l /d/released
-      - { name: The two beside each other, run: 'bash checks/windows/beside.sh /d/released/vulti.msi programs | tee "$RUNNER_TEMP/said"; r=${PIPESTATUS[0]}; cat "$RUNNER_TEMP/said" >> "$GITHUB_STEP_SUMMARY"; exit $r' }
+      - run: |
+          for key in Ctrl+Shift+L Alt+Shift+L Ctrl+Shift+N; do
+            rm -rf c f; cp -r blood/ext/browser c; sed -i "s/\"Ctrl+Shift+L\"/\"$key\"/" c/manifest.json; cp -r c f
+            node -e 'const fs=require("fs"),m=JSON.parse(fs.readFileSync("f/manifest.json"));delete m.key;m.background={scripts:["background.js"]};m.browser_specific_settings={gecko:{id:"vulti-blood@vulti.app",strict_min_version:"140.0"}};fs.writeFileSync("f/manifest.json",JSON.stringify(m))'
+            for b in "/c/Program Files/Google/Chrome/Application/chrome.exe" "/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" "/c/Program Files/Mozilla Firefox/firefox.exe"; do
+              echo "== $key $b"; [ -f "$b" ] || { echo "not here"; continue; }
+              case $b in *firefox*) k=firefox d=f;; *) k=chromium d=c;; esac
+              node checks/ext/keys.mjs $k "$(cygpath -w "$b")" $d 2>&1 | tail -n +4 || true
+            done
+          done
