@@ -173,6 +173,26 @@ fn carried(mut n: tcp6.sim.Net, x: tcp6.Id, as_: Option<tcp6.Id>, size: u64) -> 
     if got == size { y } else { .None }
 }
 
+test "a peer is offered 4 MB, and one of ours all there is" {
+    provide { std.sys.Random.Fixed } {
+        let o = tcp6.Options { widest: 8 << 20, offers: 4 << 20, connections: 4 }
+        let took: Vec<u64> = []
+        for ours in [false, true] {
+            let n = tcp6.sim.Net.new(tcp6.sim.Faults { delay_ms: 50 }, 1, o, o) catch { _ => { assert false; return } }
+            n.b.listen(1)
+            let x = n.a.connect(tcp6.sim.B, 1, n.now)
+            let y = carried(mut n, x, .None, 1000)
+            if y is .Some(e) { if ours { n.b.ours(e) } } else { assert false }
+            let began = n.now
+            assert carried(mut n, x, y, 64 << 20).is_some()
+            took.push(n.now - began)
+            assert n.b.memory() <= (if ours { 8u64 } else { 4 }) << 20
+        }
+        // 64 MB are 16 times 4 and 8 times 8.
+        assert took[0] >= 1600 && took[1] + 500 <= took[0]
+    }
+}
+
 /// How long `size` bytes take one way, and the most that the taker's side kept and promised.
 fn one_way(widest: u64, together: u64, size: u64) -> (u64, u64) {
     provide { std.sys.Random.Fixed } {

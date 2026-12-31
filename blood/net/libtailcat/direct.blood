@@ -451,6 +451,13 @@ pub fn Net.is_direct(_n: Net, conn: u64) -> bool needs { std.sys.Clock } {
     r
 }
 
+/// The program knows by its own protocol that the other end of `conn` is this library, and not Go's: it is offered more room at a time.
+pub fn Net.ours(_n: Net, conn: u64) needs { std.sys.Clock } {
+    let c = begin(conn, 0, [.Conn]) catch { _ => return }
+    c.p.with_mutex({ mut s => { let ids: Vec<tcp6.Id> = []; for i in s.items { if i.serial == c.serial { if i.conn is .Some(id) { ids.push(id) } } }; if !s.closed { for id in ids { s.node[0].ours(id) } } } })
+    c.done()
+}
+
 /// Has a client look for a direct way now, and not only at its next turn, up to five seconds later: the disco ping of `route`, whose answer nobody waits for.
 /// Nothing on a server's connection: the one that dialed asks.
 pub fn Net.seek(_n: Net, conn: u64) needs { std.sys.Clock, std.sys.Random } {
