@@ -976,3 +976,15 @@ iPhone test builds: "ok". Which Apple Watch, and may the iOS agent register `org
   older armv7k); the iOS agent reads the exact model off the paired watch. `org.vulti.blood.watch` is a name
   derived from `org.vulti.blood`, which decision 82 gave to the agents; the agent may register it for development.
   No upload, no publication.
+
+## 85. Three held items are allowed (2026-12-31)
+
+The coordinator asked: "Do you allow the three permission-blocked items: the Fedora hosts, the Windows report and
+relay run, and the secure session's push?" The owner: "Allow all three".
+
+- The environment may reach `dl.fedoraproject.org` and `download.fedoraproject.org`, for the .rpm test on a
+  pinned Fedora image (decision 59's rules: official source, pinned version, SHA-256 in the report).
+- The Windows session's report branch may come to main, and it may make one limited run by the public relays on
+  each Windows processor (decisions 25 and 68: test keys only, no load, no malformed traffic).
+- The secure session may push its write-up and check of the short-text mend in OUR toolkit. Nothing about the
+  released app goes into it.
