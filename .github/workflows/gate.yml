@@ -14,6 +14,12 @@ on:
   schedule:
     - cron: "17 2 * * *"
   workflow_dispatch:
+    inputs:
+      which:
+        description: "By hand: all of it, or one job (fast, slow, others)"
+        default: all
+        type: choice
+        options: [all, fast, slow, others]
 permissions:
   contents: read
 concurrency:
@@ -22,6 +28,7 @@ concurrency:
 env: { VT: /opt/vt-gate, BLOOD_CACHE_DIR: /opt/vt-gate/cache, VB_DB: /opt/vt-gate/db }
 jobs:
   fast:
+    if: github.event_name != 'workflow_dispatch' || inputs.which == 'all' || inputs.which == 'fast'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -69,7 +76,7 @@ jobs:
             /opt/vt-gate/db
           key: gate-stores-${{ hashFiles('checks/ci/tools.sh', 'blood/ui_app/workspace.sh') }}-${{ github.sha }}
   slow:
-    if: github.event_name != 'push'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.which == 'all' || inputs.which == 'slow'))
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
@@ -89,7 +96,7 @@ jobs:
   # and the job by name in that run:
   #   gh api repos/vultisig/vulti-blood/actions/runs/<id>/jobs --jq '.jobs[] | .name + ": " + (.conclusion // .status)'
   others:
-    if: github.event_name != 'push'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.which == 'all' || inputs.which == 'others'))
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
