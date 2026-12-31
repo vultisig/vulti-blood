@@ -14,7 +14,7 @@ case $(realpath -m "$out")/ in "$(realpath "$vb_root")"/*) vb_die "OUT is inside
 vb_clean; named=
 # The notices name what is in the tree and what the apps are made from; every package carries them (release/check.py looks).
 sh "$vb_root/checks/notices/check.sh" > /dev/null || vb_die "checks/notices/check.sh fails: the notices are not true to the tree"
-vb_llvm
+vb_llvm; vb_toolkit
 case $platform in
     linux-amd64|linux-arm64) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/linux.sh" "${platform#linux-}" "$out"; kind=linux ;;
     windows-x64|windows-arm64) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/windows.sh" "${platform#windows-}" "$out"; kind=windows ;;

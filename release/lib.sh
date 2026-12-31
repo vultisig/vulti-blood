@@ -114,6 +114,15 @@ vb_llvm() {
     BLOOD_RELEASE_CC=libllvm; BLOOD_LIBLLVM=$VB_PIN_LIBLLVM; BLOOD_CC=${BLOOD_CC:-$VB_PIN_COMPILER_CC}; BLOOD_TOOLCHAIN_AUTO=0
     export BLOOD_RELEASE_CC BLOOD_LIBLLVM BLOOD_CC BLOOD_TOOLCHAIN_AUTO
 }
+# The toolkit of a release build is release/pins' and no script's own: every workspace script takes UI_REV when it is set, so it is set here, over
+# whatever the environment or a script's own line for this compiler says (the wasm session: a workspace script still named an older commit and
+# nothing stopped it). A rehearsal keeps what it was given: its compiler may be one the pinned toolkit does not build with.
+vb_toolkit() {
+    vb_release || return 0
+    [ -z "${VB_REHEARSAL:-}" ] || return 0
+    [ -n "${VB_PIN_BLOOD_UI:-}" ] || vb_die "release/pins names no toolkit (BLOOD_UI)"
+    unset UI_TREE; UI_REV=$VB_PIN_BLOOD_UI; export UI_REV
+}
 # What this build was made with, a line each: written beside the packages (BUILT-WITH), and release/check.py holds it against release/pins.
 vb_built_with() {
     b=$(command -v blood 2> /dev/null || true)
@@ -122,6 +131,7 @@ vb_built_with() {
     [ -z "$b" ] || echo "blood=$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 "$b" --version) sha256=$(sha256sum < "$(readlink -f "$b")" | cut -c1-64)"
     echo "libllvm=${BLOOD_LIBLLVM:-the newest on the machine} sha256=$([ -f "${BLOOD_LIBLLVM:-/nonexistent}" ] && sha256sum < "$BLOOD_LIBLLVM" | cut -c1-64)"
     echo "release_cc=${BLOOD_RELEASE_CC:-what Blood chooses}"
+    echo "toolkit=${UI_REV:-each script's own choice}" | tr "'" ' '
     # What the platform's script says it compiled and linked its C with (vb_made_by); where it says nothing, what this shell would have given Blood,
     # which is NOT proof of what a script that sets BLOOD_CC itself used.
     if [ -s "${1:-/nonexistent}" ]; then cat "$1"; else
