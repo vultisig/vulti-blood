@@ -1,36 +1,30 @@
 # Third-party notices
 
-Vulti Blood is an experiment: unaudited, nothing ships. Its own code is under the Apache License 2.0
-(`LICENSE`). This file names the work of others that a built app, extension, installer or the web demo
-holds, or that parts of this repository were written from, with each one's licence; the licences' words are
-at the end. It was made by reading the build and link scripts (`reports/production/store-rules.md` says
-which, and what was not checked). `checks/notices/check.sh` keeps it and the tree together.
-
-Whoever ships a build has to carry this file with it, and show it where the released app shows its
-licences. No package carries it yet but the web demo and the Linux one, each in part: see the report.
+Vulti Blood is an experiment: unaudited, nothing ships. Its own code is under the Apache License 2.0 (the file
+`LICENSE`). This file names the work of others that an app, extension, installer or the web page holds, or that
+its parts were written from, with each one's licence; the licences' words are at the end. The copy inside a Mac,
+iPhone, watch or web build has the rows of that build alone, and that build is compared with them.
 
 "Written after" below means: no line was copied, but the Blood code was written with the original open,
 to give the same bytes and the same checks in the same order. Whether that makes it a derived work is a
 lawyer's question; the notice is given either way, as the released app gives it for the originals.
 
-## 1. In every app: Blood
+## 1. Blood
 
 | What | From | Licence |
 |---|---|---|
 | The compiler's runtime, the standard library (`std`) and the packages `abi`, `ui`, `gpu`, `color`, `motion`, `image`, `objc`, `cbor`, `verify`, compiled into each program; the toolkit's C, Objective-C, Java, JavaScript and shaders, compiled or packed beside it (`blood/ui_app/workspace.sh`) | [Blood](https://github.com/anomalyco/blood), by way of the fork [vultisig/blood](https://github.com/vultisig/blood). Copyright (c) 2026 Anomaly | MIT |
 | `blood/net/tls`, from Blood's `pkg/tls` | the same | MIT (`blood/net/tls/LICENSE`) |
 
-Blood's own `THIRD-PARTY-NOTICES.md` (read at the fork's commit `f29d7ce1`, the app's toolkit pin) names what
-Blood in turn took from others. Of that, these are in `std`, the runtime or the packages above, and so may be
-in a built app (which functions a given build reaches was not traced):
+Blood in turn took these from others (its own `THIRD-PARTY-NOTICES.md` names them):
 
 | What in Blood | From | Licence |
 |---|---|---|
-| Unicode tables: `std/unicode.blood`, `std/url/idna/data.blood` | Copyright © 1991-2026 Unicode, Inc. | Unicode License V3 |
+| Unicode tables: `std/unicode.blood`, `std/url/idna/data.blood`, `std/text/norm_data.blood` | Copyright © 1991-2026 Unicode, Inc. | Unicode License V3 |
 | `std/compress/deflate/encode/dp.blood`, `dispatch.blood`: the match planner, written again from Zstandard's | Copyright (c) Meta Platforms, Inc. and affiliates | BSD (Zstandard's) |
 | `std/compress/deflate/encode/mid.blood`: the lazy match search, written again from libdeflate's | Copyright 2016 Eric Biggers; Copyright 2024 Google LLC | MIT |
-| `compiler/llvm/runtime/wasm_math.blood` (the web demo alone): from musl's `fmaf.c`, `fmod.c` | Copyright © 2005-2020 Rich Felker, et al. | MIT |
-| `std/math/special.blood`, `std/math/exp.blood`: coefficients from FDLIBM | Copyright (C) 1993 by Sun Microsystems, Inc. | FDLIBM's notice |
+| `compiler/llvm/runtime/wasm_math.blood` (the wasm app alone): from musl's `fmaf.c`, `fmod.c` | Copyright © 2005-2020 Rich Felker, et al. | MIT |
+| `std/math/exp.blood`, `trig.blood`, `atan.blood`, `special.blood`: coefficients from FDLIBM | Copyright (C) 1993 by Sun Microsystems, Inc. | FDLIBM's notice |
 | `std/text/f32.blood`, `f64.blood`: after Żmij | Copyright (c) 2025 Victor Zverovich | MIT |
 | the same two files: after Dragonbox | Copyright 2020-2025 Junekey Jeon | Apache-2.0 with LLVM Exceptions |
 | `pkg/image`: loop filters, colour coefficients and upsampling after image-rs 0.24.8 | Copyright (c) PistonDevelopers and image-rs contributors | MIT (of MIT or Apache-2.0) |
@@ -38,9 +32,7 @@ in a built app (which functions a given build reaches was not traced):
 | Linux alone, the same folder: `text-input-unstable-v3` | Copyright © 2012, 2013 Intel Corporation; Copyright © 2015, 2016 Jan Arne Petersen; Copyright © 2017, 2018 Red Hat, Inc.; Copyright © 2018 Purism SPC | HPND-sell-variant (the file's own header; Blood's notice file calls it MIT, and does not name fractional-scale or viewporter) |
 | Linux alone: `pkg/ui/linux/protocols/`: generated from wlr-protocols (`wlr-layer-shell-unstable-v1`) | Copyright © 2017 Drew DeVault | HPND-sell-variant |
 
-## 2. In every app: the network
-
-`blood/net/iroh` is in no app's build yet (no app package depends on it); its rows are here for when it is.
+## 2. The network
 
 | What here | From | Licence |
 |---|---|---|
@@ -56,7 +48,7 @@ in a built app (which functions a given build reaches was not traced):
 | `blood/net/bonjour`: written beside JmDNS 3.6.5 (jmdns), which the released desktop app uses | Arthur van Hoff, Rick Blair and the JmDNS authors (the line was not read from the package: owed) | Apache-2.0 |
 | `blood/psl/list.blood`, `table.blood`: the Public Suffix List, as data | Mozilla | MPL-2.0. Unchanged but for its form; source: <https://github.com/publicsuffix/list>, and `blood/psl/list.blood` here |
 
-## 3. In every app: the core, written after the released app's Rust
+## 3. The core, written after the released app's Rust
 
 The core is a port of [Vulti](https://github.com/vultisig/vulti)'s `vulti-core` (Apache-2.0, the same
 authors). Where that calls a library, the Blood was written after the library:
@@ -76,7 +68,7 @@ authors). Where that calls a library, the Blood was written after the library:
 | `blood/pkg_ocr`: the operations that run the card reader's two networks | ONNX Runtime 1.32.0 (what its file format and its operations mean). Copyright (c) Microsoft Corporation | MIT |
 | the two networks themselves (`det.ort`, `rec.ort`) and the dictionary, where a build packs them; they are not in this repository | PaddleOCR PP-OCRv3. Copyright (c) 2016 PaddlePaddle Authors | Apache-2.0 |
 
-## 5. One platform alone
+## 5. By platform
 
 | Platform | What | From | Licence |
 |---|---|---|---|
@@ -86,8 +78,8 @@ authors). Where that calls a library, the Blood was written after the library:
 | Windows | the browser extension's folder, copied into the installer | the released app, [Vulti](https://github.com/vultisig/vulti) | Apache-2.0 |
 | Android, Wear, Linux, Windows | the symbols: `android/ui_shell/res/drawable/symbol_*.xml`, and `symbols.otf` made from them (`linux/ui_shell/symbols.py`). Most shapes are Material Icons, by way of the released Android app's `Icons.kt` (`android/ui_shell/symbols.py`); the rest were drawn here. They carry Apple's symbol NAMES, none of Apple's drawings | Material Icons. Copyright Google LLC | Apache-2.0 |
 | Wear OS | `wear/app.sh` makes the watch app from the released watch APK with the core's library exchanged; everything else in it is the released app's: its Kotlin, Jetpack Compose and Material 3 (BOM 2026.06.01), androidx.activity 1.12.4, Kotlin's library, JNA 5.17.0 with `libjnidispatch.so` | The Android Open Source Project; JetBrains s.r.o. and Kotlin contributors; JNA: Timothy Wall and contributors. The copyright lines were not read from the packages: owed | Apache-2.0 (JNA: of Apache-2.0 or LGPL-2.1-or-later). Their texts are in the released app's `site/licences.txt`, not here: owed |
-| Mac, iPhone, Windows, Linux | the words in 11 languages (`i18n/words`), the extensions' strings and the browser extension's files, taken at build time from the released app | [Vulti](https://github.com/vultisig/vulti), the same authors | Apache-2.0 |
-| Web demo | `web-demo/page/draw.js`: follows Blood's `pkg/ui/web/js/render.js` | Copyright (c) 2026 Anomaly | MIT (`web-demo/page/LICENSES.txt`) |
+| Mac, iPhone, Apple Watch, Windows, Linux, wasm app | the words in 11 languages (`i18n/words`), the extensions' strings and the browser extension's files, taken at build time from the released app | [Vulti](https://github.com/vultisig/vulti), the same authors | Apache-2.0 |
+| Wasm app | `web-demo/page/draw.js`: follows Blood's `pkg/ui/web/js/render.js` | Copyright (c) 2026 Anomaly | MIT (`web-demo/page/LICENSES.txt`) |
 
 ## 6. The licences' words
 
@@ -115,10 +107,10 @@ holder and year named in that component's entry:
 
 ### Apache License 2.0
 
-For each part above marked Apache-2.0: the words of `LICENSE` in this repository (Apache License, Version 2.0,
-<https://www.apache.org/licenses/LICENSE-2.0>), with the copyright line of its row. None of those parts came
-with a NOTICE file that was read here but wgpu-native's crates, whose notices are in `linux/pkg/files/copyright`;
-ZXing's, PaddleOCR's and gVisor's own NOTICE files were not looked for: owed.
+For each part above marked Apache-2.0: the words of the file `LICENSE` that lies beside this one (Apache License, Version 2.0,
+<https://www.apache.org/licenses/LICENSE-2.0>), with the copyright line of its row. Their own NOTICE
+files: wgpu-native's crates' are in `linux/pkg/files/copyright`. ZXing 3.5.3's names Barcode4J, whose work is in its
+PDF417 and Data Matrix writers; neither is in `blood/pkg_zxing`. PaddleOCR 2.6 and gVisor have none.
 
 ### LLVM Exceptions to the Apache 2.0 License (Dragonbox)
 
