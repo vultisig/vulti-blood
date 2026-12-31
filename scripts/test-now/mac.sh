@@ -10,6 +10,8 @@
 set -eu
 . "$(dirname "$0")/tools.sh"
 old="/Applications/Vulti Blood.app"
+# Which app macOS gives a setup link for a 2FA code to: only asked, no link is opened and nothing is set.
+ask_codes='ObjC.import("AppKit"); var u = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString("otpauth://totp/x")); u.isNil() ? "none" : ObjC.unwrap(u.path)'
 { echo "== what is installed now, before anything is changed ($(date -u +%Y-%m-%dT%H:%MZ))"
   if [ -d "$old" ]; then
       for k in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion VultiAppGroup VultiSharedKeychainGroup; do echo "$k: $(/usr/libexec/PlistBuddy -c "Print :$k" "$old/Contents/Info.plist" 2> /dev/null || echo none)"; done
@@ -17,6 +19,7 @@ old="/Applications/Vulti Blood.app"
   else echo "no $old"; fi
   # Names, sizes and times alone; no file is opened.
   for d in "$HOME/Library/Application Support/Vulti Blood" "$HOME/Library/Group Containers/$team.org.vulti.blood.shared"; do echo "== $d"; ls -lR "$d" 2>&1 | head -60; done
+  echo "== setup links for 2FA codes go to: $(osascript -l JavaScript -e "$ask_codes" 2>&1)"
 } > "$out/installed.txt"
 # The profiles that are here already, in the installed app and where Xcode keeps them: nothing is registered or downloaded.
 look() { python3 "$root/scripts/test-now/profiles.py" "$team" org.vulti.blood "$out/profiles" ${PROFILE:+--app "$PROFILE"} ${AUTOFILL_PROFILE:+--autofill "$AUTOFILL_PROFILE"} ${SIGN:+--sign "$SIGN"} \
@@ -48,7 +51,7 @@ sh "$root/mac/ui-shell/helpers.sh" --folder "Vulti Blood" "$out/helpers"
 bundle() { # the program, the folder, more
     exe=$1 to=$2; shift 2
     sh "$root/mac/ui-shell/bundle.sh" --screens --version "$VERSION" --build "$BUILD" --exe "$exe" --helper "$out/helpers/vulti-mcp" --helper "$out/helpers/vulti-native-host" \
-        --words "$VULTI_WORDS" --sign "$sign" ${profile:+--profile "$profile"} --out "$to" "$@"
+        --words "$VULTI_WORDS" --links --sign "$sign" ${profile:+--profile "$profile"} --out "$to" "$@"
 }
 # Safari's extension reaches the app through the group's folder, which the app has with its profile alone; AutoFill has one of its own, and its rules in the app's library.
 # If one of the two cannot be built, the app is made without it: the log is kept, and the last lines say so.
@@ -68,6 +71,7 @@ fi
 [ "$with" != none ] || bundle "$out/build/vulti-ui" "$out/app" --extension "$root/blood/ext/browser"
 app="$out/app/Vulti Blood.app"
 [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = org.vulti.blood ] || die "the bundle has another identifier"
+python3 "$root/scripts/test-now/setup-codes.py" mac "$app" || die "macOS would not offer it under Set Up Codes In"
 sh "$root/mac/ui-shell/dmg.sh" --local "$app" "$out/Vulti-Blood-$VERSION-$BUILD-local.dmg"
 # The texts first: macOS's sh (bash 3.2) reads an apostrophe inside ${...:-...} of a here-document as the start of a quotation, and ends the script.
 commit=$(git -C "$root" rev-parse HEAD); sum=$(shasum -a 256 "$app/Contents/MacOS/vulti-blood" | cut -c1-64); missing=$(grep '^MISSING: ' "$out/profiles.txt" | cut -c10- || :)
@@ -93,4 +97,8 @@ macOS takes an extension from any copy of the app that it knows, so the other tw
   R=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
   "\$R" -u "$out/Vulti Blood (before).app"; "\$R" -u "$app"; "\$R" -f "$old"; open "$old"
   pluginkit -m -v -i org.vulti.blood.safari; pluginkit -m -v -i org.vulti.blood.autofill       (each once, in /Applications; none, if the app was made without it)
+2FA codes: the app is now OFFERED under System Settings, AutoFill & Passwords, Verification Codes, Set Up Codes In; quit System Settings first, and log out
+and in if it is still not in the list. It must not take the links from the app that had them ("setup links" in installed.txt). Ask again:
+  osascript -l JavaScript -e '$ask_codes'
+If that says another app than before, choose the one from before in that list, and write it into the RESULTS.
 X
