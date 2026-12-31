@@ -501,7 +501,8 @@ fn Adding.send_packed(mut a: Adding) -> bool needs { app.link.Link } fails { app
     if a.part_at == a.parts.len() || !a.sides[last].ch.room() { return false }
     let l = app.link.message("log")
     l.num("of", a.parts.len())
-    l.log("delta", std.mem.replace(mut a.parts[a.part_at], []))
+    l.log("delta", a.parts[a.part_at])
+    a.parts[a.part_at] = []
     a.sides[last].ch.send(move l)?
     a.part_at += 1
     if a.part_at == a.parts.len() {
