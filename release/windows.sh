@@ -16,6 +16,14 @@ case $arch in
 esac
 WIN=${WIN:-/opt/win}; export WIN
 for f in mingw/bin/clang mingw/bin/llvm-objdump "sdk/c/um/$arch" overlay.yaml; do [ -e "$WIN/$f" ] || vb_die "$WIN/$f is not there: windows/pkg/toolchain/get.sh fetches the tools"; done
+# The C compiler, its linker and archiver, and the libraries that do their work: the pinned bytes, in a release build.
+if vb_release; then
+    vb_held "$WIN/mingw/$VB_PIN_WIN_CLANG" "$VB_PIN_WIN_CLANG_SHA256" WIN_CLANG
+    vb_held "$WIN/mingw/$VB_PIN_WIN_LLD" "$VB_PIN_WIN_LLD_SHA256" WIN_LLD
+    vb_held "$WIN/mingw/$VB_PIN_WIN_AR" "$VB_PIN_WIN_AR_SHA256" WIN_AR
+    vb_held "$WIN/mingw/$VB_PIN_WIN_LIBCLANG" "$VB_PIN_WIN_LIBCLANG_SHA256" WIN_LIBCLANG
+    vb_held "$WIN/mingw/$VB_PIN_WIN_LIBLLVM" "$VB_PIN_WIN_LIBLLVM_SHA256" WIN_LIBLLVM
+fi
 : "${BLOOD_SRC:?a clone of the fork with the Windows toolkit}" "${BLOOD_STD_STORE:?the store of its std}"
 case $(makensis -VERSION 2> /dev/null) in "v$VB_PIN_NSIS"*) ;; *) vb_die "makensis is not $VB_PIN_NSIS (release/pins)" ;; esac
 for x in wixl msibuild faketime; do command -v $x > /dev/null || vb_die "no $x: the MSI needs Ubuntu 24.04's wixl, msitools and faketime (reports/windows/tools.md)"; done
@@ -23,6 +31,8 @@ for x in wixl msibuild faketime; do command -v $x > /dev/null || vb_die "no $x: 
 name=$(vb_name NAME); vb_name ID > /dev/null; vb_name HOST > /dev/null
 VULTI_WINDOWS_UPGRADE_CODE=$(vb_id VULTI_WINDOWS_UPGRADE_CODE 9c0c64f4-6d2c-4c1e-9f6b-3b1f1c0f7a11 "the MSI's upgrade code"); export VULTI_WINDOWS_UPGRADE_CODE
 w=$out/work; rm -rf "$w"; mkdir -p "$w/app" "$w/src"
+# For BUILT-WITH.
+vb_made_by "$w" cc "$WIN/mingw/$VB_PIN_WIN_CLANG"; vb_made_by "$w" ld "$WIN/mingw/$VB_PIN_WIN_LLD"; vb_made_by "$w" ar "$WIN/mingw/$VB_PIN_WIN_AR"
 SOURCE_DATE_EPOCH=$(vb_epoch); BLOOD_CC=$vb_root/windows/pkg/toolchain/cc.sh; ARCH=$arch
 # A cache of this kind and processor alone: the C compiler's flags are the wrapper's, which Blood does not see.
 if [ -n "${BLOOD_CACHE_DIR:-}" ]; then BLOOD_CACHE_DIR=$(realpath -m "$BLOOD_CACHE_DIR")/windows-$arch-$VB_KIND; else BLOOD_CACHE_DIR=$w/cache; fi

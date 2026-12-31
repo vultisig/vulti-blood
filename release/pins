@@ -1,29 +1,24 @@
 # The one place for the compiler, the toolkit and every tool a release build downloads.
 # Read by release/lib.sh; `release/tools.sh` fetches each and refuses one whose SHA-256 is not the one here.
-# A line is NAME=value; nothing else is read. NOT FINAL: the commits are those the coordinating session gave on 2026-12-30
-# (the compiler suite and the core re-proof on them are still being counted); nothing built from them is for handing out.
+# A line is NAME=value; nothing else is read. The compiler and the toolkit are THE PINS since 2026-12-31 (the coordinating session); main's
+# app moves to them in session A's step. Nothing built from them is for handing out before the owner says so (reports/production/release-steps.md).
 
 # Blood: github.com/vultisig/blood
 BLOOD=0.0.27
 BLOOD_REPO=https://github.com/vultisig/blood
-# The ONE compiler for every platform: the head of vulti/targets-0.0.27 once it has vulti/all-0.0.27's 84a96f9c9 merged in.
-# HELD-CANDIDATE (the coordinator, 2026-12-30 19:26): vulti/targets-0.0.27 at 565f42c7, one commit on 0dda65b3 (a constant in a comptime question
-# about the target; compiler/comptime/nondet.blood, compiler/llvm/unit/prune.blood), the recipe unchanged. Its hash is the fork session's, to be
-# confirmed by three builds by the recipe; nothing is final and no release is built twice until the coordinator says. Before it: 0dda65b3,
-# eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f (four builds agreed); each platform shows its bytes against that one's.
+# The ONE compiler for every platform. THE PIN (the coordinator, 2026-12-31): vulti/targets-0.0.27 at 565f42c7, its hash confirmed by six builds
+# by the recipe in six sessions; its suite, std and the core's bytes against the commit before: reports/fork/move-0.0.27/compiler.md (main 17e85f04).
 # Empty, a release build that is not a rehearsal stops.
 BLOOD_COMPILER=565f42c7b3009970a736a6168a2c240641a4c5e0
-# vulti/ui-0.0.27: the toolkit, one for every platform
-# PROPOSED (the coordinator, 2026-12-30 21:27; its suite 2,483 of 2,484, the known one): 7877893d, two commits on 83bd1933 (the memory mend: a short
-# text that comes in one piece stays in no slot of the scene; pkg/ui/step.blood, slab/field.blood, view.blood, android/view.blood, ios/surface.blood,
-# and tests). Shared code: EVERY platform rebuilds on it; nothing built on 83bd1933 or before counts for the toolkit's part. Has UI_RELEASE (from
-# 263af0cc) and both X11 mends; the branch is closed.
+# vulti/ui-0.0.27: the toolkit, one for every platform. THE PIN (the coordinator, 2026-12-31): 7877893d, the branch closed; its suite 2,483 of
+# 2,484 (the known #embed). Has UI_RELEASE (from 263af0cc), both X11 mends and the short-text memory mend (be8fc4e4), which is shared code:
+# nothing built on an earlier head counts for the toolkit's part.
 BLOOD_UI=7877893dc797fd17790989e0188a7ae305290cde
 # upstream's release that builds the compiler (reports/fork/move-0.0.27/compiler.md)
 BLOOD_SEED_URL=https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
 BLOOD_SEED_SHA256=cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a
 # the compiler that comes out, Linux x86-64 (the same bytes wherever it is built)
-# 51,366,240 bytes, `blood 0.0.27 (#a0f86f39 …)`; by libLLVM 20.1 and clang-18
+# the compiler that comes out, Linux x86-64 (the same bytes wherever it is built): 51,366,240 bytes, `blood 0.0.27 (#a0f86f39 …)`
 BLOOD_COMPILER_SHA256=f77f9ca7f8b27d60757b2b9268a34e229b819e658cc873dbdb2f5792b49b712b
 
 # The released app's repository: the translators' words and the browser extension's source come from it.
@@ -40,6 +35,8 @@ WGPU_ARM64_SHA256=015fcdf1dbae82e614a783cc38017e5399ae0927a889fe9b69c9b664bc61b4
 # The symbols' font is made with these (PyPI, x86-64 wheels for Python 3.13 and abi3)
 FONTTOOLS=4.61.1
 FONTTOOLS_SHA256=64102ca87e84261419c3747a0d20f396eb024bdbeb04c2bfb37e2891f5fadcb5
+# The same version's wheel for Python 3.12 (Ubuntu 24.04, the workflows' machine); the one above is for 3.13.
+FONTTOOLS_312_SHA256=10d88e55330e092940584774ee5e8a6971b01fc2f4d3466a1d6c158230880796
 SKIA_PATHOPS=0.9.0
 SKIA_PATHOPS_SHA256=6a844c95984b60bc4c24de5a4c6eac51a040403e2f0ca42330695f9b1352e6ed
 
@@ -86,6 +83,11 @@ ANDROID_BUILD_TOOLS_SHA256=5d9ac77fb6ff43d9da518a337b4fcf8f9097113df531d99ccefe8
 # NDK r29 (29.0.14206865): what Blood links the phone's library with
 ANDROID_NDK_URL=https://dl.google.com/android/repository/android-ndk-r29-linux.zip
 ANDROID_NDK_SHA256=4abbbcdc842f3d4879206e9695d52709603e52dd68d3c1fff04b3b5e7a308ecf
+# The C compiler for Android IS the NDK's own clang (decided by the coordinator, 2026-12-30): BLOOD_CC is unset there, not clang-18; the Blood code is by
+# libLLVM 20.1 as everywhere. release/android.sh refuses another NDK or another clang. The clang is toolchains/llvm/prebuilt/linux-x86_64/bin/clang-21, 21.0.0, build 13989888.
+ANDROID_NDK_VERSION=29.0.14206865
+ANDROID_NDK_CLANG=toolchains/llvm/prebuilt/linux-x86_64/bin/clang-21
+ANDROID_NDK_CLANG_SHA256=d326ed4fc4f71e5315b9ce388fc23ec792f81652ca7b29e66294de6ed2520844
 # bundletool, the project's own release jar: github.com/google/bundletool. The sum is of the file that URL gave on 2026-12-30; no second source was at hand.
 BUNDLETOOL=1.18.3
 BUNDLETOOL_URL=https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
@@ -93,13 +95,65 @@ BUNDLETOOL_SHA256=a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e
 # javac and d8 run on a JDK of this major version, which is not downloaded here: the build log names the one used (17.0.21 gave the sums of reports/production/android.md).
 JDK=17
 
-# What makes the machine code (the fork session, 2026-12-30): Blood's back end is the libLLVM it loads, and clang for the C and the ThinLTO libraries;
-# with another of either the same source gives other code, not only another layout. The compiler pinned above is built with
-#   BLOOD_CC=/usr/bin/clang-18 BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=<LIBLLVM> BLOOD_TOOLCHAIN_AUTO=0, an empty BLOOD_CACHE_DIR
-# DECIDED for this pin (the coordinator, 2026-12-30; LLVM 23 was measured and gave no gain): the apps' Blood code by libLLVM 20.1 and clang-18, exactly as the
-# compiler's recipe and the proofs; clang 23 (CLANG above) only for a toolkit's host C, through a BLOOD_CC wrapper. release/lib.sh vb_llvm sets and checks them.
-# PROPOSED VALUES until the fork's suite and the core re-proof have reported on this compiler commit.
+# WHAT MAKES THE MACHINE CODE, per platform (accepted by the coordinator, 2026-12-30; each row from the session that builds it, the sums measured).
+# With another of any of these the same source gives other code, not only another layout: counts, sizes and the constant-time reading are true
+# for these. Each is held by SHA-256 of the real file, and a release build that is not a rehearsal stops at another or at an empty name.
+#
+#   platform         Blood's own code        C (the toolkit's hosts, the app's own, the core's C objects)   link                     refused by
+#   the compiler     seed (upstream 0.0.27)  clang 18.1.3 (COMPILER_CC)                                     lld 18.1.3               the recipe; its hash above
+#   Linux amd64      libLLVM 20.1.2          clang 23.1.8 (LINUX_CC; clang 18 has no #embed); no core C     lld 23.1.8 (LINUX_LD)    linux/pkg/cc.sh
+#   Linux arm64      libLLVM 20.1.2          the same clang, --target=aarch64-linux-gnu, a sysroot of       the same lld             linux/pkg/cc.sh, arm64.sh
+#                                            fixed .debs (linux/pkg/arm64.debs, SHA-256 each)
+#   Windows x64/arm  libLLVM 20.1.2          llvm-mingw 20250709's clang 20.1.8 (WIN_CLANG), all C          its lld 20.1.8, llvm-ar  release/windows.sh
+#   Android          libLLVM 20.1.2          the NDK r29's clang 21.0.0 (ANDROID_NDK_CLANG), BLOOD_CC unset its ld.lld 21.0.0        release/android.sh
+#   Wear             libLLVM 20.1.2          the same NDK clang (no toolkit)                                the same                 release/wear.sh
+#   wasm             clang 18.1.3 from .ll, ThinLTO: THE WASM CODE GENERATOR IS LLVM 18.1.3, not libLLVM    wasm-ld 18.1.3           release/wasm.sh
+#                    20.1 (which makes the std store alone); no C goes into the module
+#   Mac, iPhone      not in this table yet: the Mac agents' answer (Xcode's clang) is outstanding
+#
+# Four C compilers, each for a reason: 18 builds the compiler (another would change its announced hash) and the wasm; 23 the Linux toolkit (#embed);
+# 20 comes with llvm-mingw's runtime and headers, which the Windows workflow fetches by this pin; 21 is the NDK's own (decided for Android and Wear).
+# Blood takes the newest lld, wasm-ld and libLLVM it finds on a machine unless they are named: release/lib.sh vb_llvm names libLLVM and clang-18
+# (BLOOD_RELEASE_CC=libllvm, BLOOD_LIBLLVM, BLOOD_CC, BLOOD_TOOLCHAIN_AUTO=0); a platform's script names its own C compiler after that.
 LIBLLVM=/usr/lib/x86_64-linux-gnu/libLLVM.so.20.1
 LIBLLVM_PACKAGE=libllvm20_1:20.1.2-0ubuntu1
 LIBLLVM_SHA256=4b93481bd1c9d42c0951275dd275d4a9d30db78c309ae2cc0405669bc6dbbf8a
+# The compiler's own recipe, and the default BLOOD_CC of a release build: Ubuntu 24.04's clang-18 1:18.1.3-1ubuntu1, lld-18 the same
 COMPILER_CC=/usr/bin/clang-18
+COMPILER_CC_FILE=/usr/lib/llvm-18/bin/clang
+COMPILER_CC_SHA256=8ef402d453d1ba4902e4ee0f0f847f6cfa01400c95aa43c24e97818b9c0e3f45
+COMPILER_LD_FILE=/usr/lib/llvm-18/bin/lld
+COMPILER_LD_SHA256=7ad9a0e8fe6d0e79b71172d731e33872c0274e49fceb7b516d774876d5a58ade
+# Linux: apt.llvm.org's clang-23 and lld-23, 1:23.1.8~++20261215074230+8bd1f7f0e771 (read by linux/pkg/cc.sh; CLANG, CLANG_VERSION and LLD above are
+# the same two by name and version, for the script that was there before it)
+LINUX_CC=/usr/lib/llvm-23/bin/clang
+LINUX_CC_SHA256=54e51b11126d501989ae7af676af5100795161aba2d75d8c7517efe8158ba81b
+LINUX_LD=/usr/lib/llvm-23/bin/lld
+LINUX_LD_SHA256=843959e62ef5a572422e6bcaa078f8647146c5b877a5d683cfa3b8c4a92a4dcd
+# Windows: inside the unpacked WIN_MINGW archive (its SHA-256 above), "clang version 20.1.8", "LLD 20.1.8"; windows/pkg/toolchain/cc.sh starts them
+WIN_CLANG=bin/clang-20
+WIN_CLANG_SHA256=9136dc6ecb45ab9398bb3eda78a1c61fef4fa794cfafcc9bd1cb9f3c845f7959
+WIN_LLD=bin/lld
+WIN_LLD_SHA256=7dbdc03bd410ae8288908c5e8d9d5725c9deed6e35c6c9c8e5a1ee251a5a3717
+WIN_AR=bin/llvm-ar
+WIN_AR_SHA256=5dbdca7c3c12f190f9b817f9c5da93585cc2340fa2bd511d030bd75e1ad910bd
+# The three above are small starters: the code comes out of these two libraries beside them.
+WIN_LIBCLANG=lib/libclang-cpp.so.20.1
+WIN_LIBCLANG_SHA256=7ab281d8ad5bec7ecad4fee4411304754caf31ca2797af7dc4107f01a9855776
+WIN_LIBLLVM=lib/libLLVM.so.20.1
+WIN_LIBLLVM_SHA256=7aaadd7091cb4ad366565ab9659a3770f9e3d96dbdcebab08c9a17d8ff0189de
+# Android and Wear: the linker and the strip of the NDK pinned above (ANDROID_NDK_CLANG is there), "LLD 21.0.0"
+ANDROID_NDK_LLD=toolchains/llvm/prebuilt/linux-x86_64/bin/lld
+ANDROID_NDK_LLD_SHA256=9f7df260a1a6cd02e3274c1d57ff22b2745791b85fb38a958051ebcd31e42900
+ANDROID_NDK_STRIP=toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-objcopy
+ANDROID_NDK_STRIP_SHA256=1cdde2768f3c94aa5db19361f6857ffe80a1c3c7f87574b64df5da256c4ac959
+# wasm: the code generator and the linker (the wasm session's trace of a whole build; a newer wasm-ld on the path was taken when none was named),
+# and the two libraries they load: Ubuntu 24.04's clang-18, lld-18, libllvm18, libclang-cpp18, all 1:18.1.3-1ubuntu1
+WASM_CC=/usr/lib/llvm-18/bin/clang
+WASM_CC_SHA256=8ef402d453d1ba4902e4ee0f0f847f6cfa01400c95aa43c24e97818b9c0e3f45
+WASM_LD=/usr/lib/llvm-18/bin/lld
+WASM_LD_SHA256=7ad9a0e8fe6d0e79b71172d731e33872c0274e49fceb7b516d774876d5a58ade
+WASM_LIBLLVM=/usr/lib/llvm-18/lib/libLLVM.so.1
+WASM_LIBLLVM_SHA256=5c3a63957e28c15cdf1503892074f032d29b72e36a9824a77dfa87e48a0dafb0
+WASM_LIBCLANG=/usr/lib/llvm-18/lib/libclang-cpp.so.18.1
+WASM_LIBCLANG_SHA256=b9592746f7f8ff1156680fb1fad5faf5486df7a67aca8327cc959463416c6718

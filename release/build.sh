@@ -32,7 +32,7 @@ case $platform in
 esac
 out=$(cd "$out" && pwd)
 if [ -n "$named" ]; then for f in "$out"/*; do [ -f "$f" ] && mv "$f" "$(dirname "$f")/REHEARSAL-$(basename "$f")"; done; fi
-vb_built_with > "$out/BUILT-WITH"
+vb_built_with "$out/work/c-compilers" > "$out/BUILT-WITH"
 (cd "$out" && find . -maxdepth 1 -type f ! -name SHA256SUMS | LC_ALL=C sort | xargs sha256sum > SHA256SUMS)
 echo "release: $platform at $(git -C "$vb_root" rev-parse HEAD), version $VB_VERSION build $VB_BUILD"; cat "$out/SHA256SUMS"
 # The gate: nothing of a test in what was built.
