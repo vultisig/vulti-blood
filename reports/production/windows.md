@@ -48,8 +48,11 @@ Run 52843577854, on `be541d788`: the same compiler and toolkit, before the setup
 - The two times are not of one kind. The released app's is when its first button is seen. Ours lets no program picture its window, so it is when Windows lets the
   window go, which the toolkit holds back until its first frame; what that frame shows was not seen.
 - Neither app changes a file, an entry of the registry or a shortcut of the other, by EXE or by MSI: 15 checks.
-- Wakings on x64: about 75 of them are "road", the network's thread, while no relay is in reach; about 28 are Blood's own thread pool, which reads no process clock on
-  Windows. The fork session's mend for the next pin takes those 28 to 1 on a real x64 (52878373291 against 52878370742). It is not in this pin; arm64 is being counted.
+- At rest for 5 s, the release build before a vault, five starts, its middle count of wakings: x64 108, arm64 76; processor time 0 to 16 ms on both (52881569059). About 75
+  (x64) and 38 (arm64) of them are "road", the network's thread, while no relay is in reach; about 30 are Blood's own thread pool, which reads no process clock on Windows.
+  The fork session's mend for the next pin, not in this one, takes those 30 to 1: x64 82, arm64 46 (52882512584).
+- The page of the very first start moves its drawings for ten seconds. With no graphics card and Windows' animations on (the arm64 machine) that takes about two processors
+  for as long as it moves, 26 s of processor time in the first 8 s, and about 7.4 s at every later start. On a PC with a graphics card: not measured.
 - Not compared: unlock, search, saving, a large vault, a PC with a graphics card, arm64 (26.9 has no arm64).
 
 The core beside the Rust, 89 calls, its time as a part of the Rust's, the middle one (52868726755): arm64 (Cobalt 200) 0.48, 86 faster; x64 (EPYC 7763) as we ship it, for
