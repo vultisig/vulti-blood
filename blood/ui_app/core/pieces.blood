@@ -44,9 +44,10 @@ pub fn Shown.current(c: Shown, now: u64) -> Option<(str, Option<u64>)> {
 /// Where a half sent with `back` stands (`BackState`).
 @derive(Eq) pub enum Back { Asking, Given { code: str, left: u64, next: str, period: u64 }, Declined, Ended }
 
-/// `waiting`: who has not shown it or set it aside. `back`: a code field waits for it here, no longer than `BACK_WAIT`. `answered`: one of them has.
-struct Sent { id: str, message: Vec<u8>, at: u64, waiting: Vec<u8>, any_ack: bool, back: bool = false, answered: bool = false }
-fn Sent.on(x: Sent, now: u64) -> bool { now < x.at + (if x.back { BACK_WAIT } else { KEEP_FOR }) }
+/// `waiting`: who has not shown it or set it aside. `back`: a code field waits for it here, no longer than `BACK_WAIT` after `since`, when it was asked: a half that
+/// a phone's AutoFill sheet left is older, and asked when the person opens the app. `answered`: one of them has.
+struct Sent { id: str, message: Vec<u8>, at: u64, waiting: Vec<u8>, any_ack: bool, back: bool = false, since: u64 = 0, answered: bool = false }
+fn Sent.on(x: Sent, now: u64) -> bool { now < x.at + KEEP_FOR && (!x.back || now < x.since + BACK_WAIT) }
 struct Seen { id: str, at: u64, shown: bool, host: str, username: str }
 struct Both { id: str, totp: vault.entry.Totp, at: u64, value: Option<Shown> = .None }
 struct Here { id: str, totp: vault.entry.Totp, at: u64, from: u8, answer: Vec<u8> = [] }
@@ -197,7 +198,7 @@ pub fn Model.post(mut m: Model, id: str, host: str, username: str, t: vault.entr
         o.raw("ask", j)
     }
     let message = whole(move o)
-    m.sent.push(Sent { id: id.clone(), message: message.clone(), at, waiting: w.others.clone(), any_ack: w.others.is_empty(), back: back && !t.fixed })
+    m.sent.push(Sent { id: id.clone(), message: message.clone(), at, waiting: w.others.clone(), any_ack: w.others.is_empty(), back: back && !t.fixed, since: now })
     if back && !t.fixed { m.wanted.push(Wanted { id: id.clone(), at }) }
     if both { m.both.push(Both { id: id.clone(), totp: t.clone(), at }) }
     m.send(0, move message)
@@ -257,7 +258,7 @@ pub fn Model.waiting(m: Model, to: u8, now: u64) -> Vec<Vec<u8>> {
 /// answered, whichever else has not heard of it, and that for `BACK_WAIT` alone; or an answer given here.
 pub fn Model.asked_at(m: Model, now: u64) -> u64 {
     let at: u64 = 0
-    for x in m.sent { if x.on(now) && now < x.at + BACK_WAIT && !x.answered { at = std.num.max(at, x.at) } }
+    for x in m.sent { if x.on(now) && now < x.since + BACK_WAIT && !x.answered { at = std.num.max(at, x.since) } }
     for x in m.made { if now < x.at + BACK_FOR { at = std.num.max(at, x.at) } }
     at
 }

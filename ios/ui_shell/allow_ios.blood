@@ -1,0 +1,89 @@
+// What a phone's first run asks the system for (blood/ui_app/screens/d_first.blood): Face ID; and whether it fills in. Each answer comes when the person has given
+// it, into a slot that is asked at each frame: the main thread waits for nobody.
+namespace ui_shell.auth
+
+/// `LAPolicyDeviceOwnerAuthenticationWithBiometrics`: with the passcode instead, a yes would say nothing of Face ID.
+const BIOMETRICS: i64 = 1
+
+/// `context`: the LAContext, which is kept until its answer is taken; 0: none.
+struct Permit { answered: Option<bool> = .None, context: u64 = 0 }
+
+extern service Fills {
+    @objc_class("ASCredentialIdentityStore") priv fn store_class() -> objc.ObjcClass
+    @objc("sharedStore") priv fn store(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("getCredentialIdentityStoreStateWithCompletion:") priv fn state(s: ui_shell.cf.Ref, done: objc.OnceBlock<fn(Option<ui_shell.cf.Ref>) -> ()>)
+    @objc_block("once") priv fn stated(f: Option<ui_shell.cf.Ref> -> ()) -> objc.OnceBlock<fn(Option<ui_shell.cf.Ref>) -> ()>
+    @objc("isEnabled") priv fn is_on(s: ui_shell.cf.Ref) -> bool
+    @objc("sharedApplication") priv fn app(c: objc.ObjcClass) -> ui_shell.cf.Ref
+    @objc("applicationState") priv fn app_state(a: ui_shell.cf.Ref) -> i64
+}
+
+fn permit_said(slot: u64, ok: bool) {
+    loop {
+        match move std.hot.try_box_claim<Permit>(slot) {
+            .Invalid => return
+            .Busy => continue
+            .Claimed { value } => {
+                let p = move value
+                if p.answered.is_none() { p.answered = .Some(ok) }
+                let _ = std.hot.try_box_put<Permit>(slot, move p)
+                return
+            }
+        }
+    }
+}
+
+/// None: no answer yet. `abandon`: nobody wants it any more.
+pub fn phone_permitted(slot: u64, abandon: bool) -> Option<bool> needs { std.Unsafe, std.os.Libc } {
+    loop {
+        match move std.hot.try_box_claim<Permit>(slot) {
+            .Invalid => return .Some(false)
+            .Busy => { if !abandon { return .None }; continue }
+            .Claimed { value } => {
+                let ready = value.answered.is_some()
+                let _ = std.hot.try_box_put<Permit>(slot, move value)
+                if !abandon && !ready { return .None }
+                if move std.hot.try_box_into_inner<Permit>(slot) is .Some(p) {
+                    if ui_shell.cf.at_address(p.context) is .Some(c) { provide { La, ui_shell.cf.Sys } { La.invalidate(c); ui_shell.cf.claim(c).drop() } }
+                    return p.answered
+                }
+                if !abandon { return .None }
+            }
+        }
+    }
+}
+
+/// Face ID, by using it once: iOS asks whether the app may at the first use and at no other time. 0: this phone has none set up, or it was refused before.
+pub fn phone_person(reason: str) -> u64 needs { std.Unsafe, std.os.Libc } { provide { La, ui_shell.cf.Sys, objc.BlockSys } { person_with_block(reason) } }
+fn person_with_block(reason: str) -> u64 needs { La, ui_shell.cf.Sys, objc.BlockSys } { provide { objc.DarwinBlockRuntime } { person(reason) } }
+fn person(reason: str) -> u64 needs { La, ui_shell.cf.Sys, objc.BlockRuntime } {
+    let words = try { ui_shell.cf.text(reason)? } catch { _ => return 0 }
+    defer words.drop()
+    let .Some(c) = move La.make(La.context()) else { return 0 }
+    if !La.able(c.lend(), BIOMETRICS, .None) { c.drop(); return 0 }
+    let at = c.park()
+    let slot = std.hot.box_new_shared<Permit>(Permit { context: ui_shell.cf.address_of(at) })
+    let b = La.reply() { ok, _error => permit_said(slot, ok) }
+    La.ask(at, BIOMETRICS, words.lend(), b)
+    objc.once_block_release(move b)
+    slot
+}
+
+/// Whether the app fills in: passwords, passkeys and codes are one switch. Looked at alone; it is turned on in Settings.
+pub fn phone_fills() -> u64 needs { std.Unsafe, std.os.Libc } { provide { Fills, ui_shell.cf.Sys, objc.BlockSys } { fills_with_block() } }
+fn fills_with_block() -> u64 needs { Fills, ui_shell.cf.Sys, objc.BlockSys } { provide { objc.DarwinBlockRuntime } { fills() } }
+fn fills() -> u64 needs { Fills, objc.BlockRuntime } {
+    let .Some(store) = Fills.store(Fills.store_class()) else { return 0 }
+    let slot = std.hot.box_new_shared<Permit>(Permit {})
+    let b = Fills.stated() { state => permit_said(slot, if state is .Some(s) { Fills.is_on(s) } else { false }) }
+    Fills.state(store, b)
+    objc.once_block_release(move b)
+    slot
+}
+
+/// The app is in front and nothing of the system's lies over it (`UIApplicationStateActive`).
+pub fn phone_active() -> bool needs { std.Unsafe, std.os.Libc } { provide { Fills, objc.Runtime } {
+    // By its name: the tests run on a Mac, which has none.
+    let .Some(c) = objc.Runtime.get_class(c"UIApplication") else { return true }
+    Fills.app_state(Fills.app(c)) == 0
+} }
