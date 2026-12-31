@@ -1,15 +1,15 @@
 #!/bin/sh
 # The probes of blood/ui_shell: what the Mac app asks of macOS, from Blood with no Swift.
-#   BLOOD_SRC=<clone of github.com/anomalyco/blood at v0.0.23> mac/ui-shell/build.sh [output folder]
+#   BLOOD_SRC=<clone of vultisig/blood that has release/pins' BLOOD_UI> mac/ui-shell/build.sh [output folder]
 # Checks them, runs the tests that need no Mac, and
-#   on a Mac (Apple silicon, Xcode's command line tools, Blood 0.0.23) builds <folder>/ui-shell-probe;
+#   on a Mac (Apple silicon, Xcode's command line tools, Blood 0.0.27) builds <folder>/ui-shell-probe;
 #   elsewhere compiles for macos-arm64 and lists what a Mac would still have to link. It cannot run there.
 # Nothing is downloaded. The working tree's blood/ui_shell is what is built.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); out=${1:-$root/target/ui-shell}
-: "${BLOOD_SRC:?a clone of upstream at v0.0.23}"
+: "${BLOOD_SRC:?a clone of vultisig/blood}"
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "build: needs blood 0.0.23" >&2; exit 1 ;; esac
+case "$(blood --version)" in "blood 0.0.27 "*) ;; *) echo "build: needs blood 0.0.27" >&2; exit 1 ;; esac
 pkg=$root/blood/ui_shell
 # The list the `names` probe looks up must be every constant the sources name.
 used=$(cat "$pkg"/[!n]*.blood | grep -v '^ *//' | grep -oE 'c"(k[A-Z]|AV|VN|NS)[A-Za-z0-9]+"' | sort -u)
@@ -21,7 +21,7 @@ for j in $(sed -n '/^pub enum Job {/,/^}/p' "$pkg/jobs.blood" | grep -oE '^    [
 done
 mkdir -p "$out"; out=$(cd "$out" && pwd); src=$(mktemp -d "$out/src.XXXXXX")
 trap 'rm -rf "$src"' EXIT
-git -C "$BLOOD_SRC" archive v0.0.23 pkg/objc | tar -xf - -C "$src"
+git -C "$BLOOD_SRC" archive "$(sed -n 's/^BLOOD_UI=//p' "$root/release/pins")" pkg/objc | tar -xf - -C "$src"
 mkdir "$src/ui_shell"; cp "$pkg"/*.blood "$src/ui_shell/"
 echo 'Workspace { members: ["pkg/objc", "ui_shell"] }' > "$src/workspace.blood"
 cd "$src" && blood check ui_shell && blood test ui_shell
