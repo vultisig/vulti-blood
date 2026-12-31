@@ -27,6 +27,8 @@ is() { [ -f "$1" ] && [ "$(sha256sum < "$1" | cut -c1-64)" = "$2" ]; }
 [ -d src/.git ] || { git init -q src; git -C src remote add origin "$REPO"; }
 for c in $COMMIT $UI; do git -C src cat-file -e "$c^{commit}" 2> /dev/null || git -C src fetch -q --depth 1 origin "$c"; done
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1; unset BLOOD_STD_STORE BLOOD_DB BLOOD_CPU BLOOD_LTO BLOOD_JOBS
+GCC13=/usr/lib/gcc/x86_64-linux-gnu/13
+gcc13() { [ -e $GCC13/crtbegin.o ] && [ "$(dpkg-query -W -f '${Version}' libgcc-13-dev 2> /dev/null)" = "$GCC13_DEV" ] || { sudo apt-get update -qq && sudo apt-get install -y -qq "libgcc-13-dev=$GCC13_DEV" > /dev/null; }; }
 if ! is compiler/blood "$BIN"; then
     # The recipe's three: where one is missing, from Ubuntu's own archive; another libLLVM gives another compiler, which the sum below refuses.
     if [ ! -x /usr/bin/clang-18 ] || [ ! -x /usr/bin/ld.lld-18 ] || [ ! -e $LLVM ]; then sudo apt-get update -qq && sudo apt-get install -y -qq clang-18 lld-18 libllvm20 > /dev/null; fi
@@ -37,8 +39,7 @@ if ! is compiler/blood "$BIN"; then
     # clang links with the start files and libgcc of the NEWEST gcc on the machine. The pin was made where that is gcc 13 (.comment: "GCC: (Ubuntu
     # 13.3.0-6ubuntu2~24.04.2)"); GitHub's image also has gcc 14's, and the same recipe gave other bytes there (67aface4..., 2026-12-31). So
     # clang-18 is told gcc 13's folder, through a program of that name, and libgcc-13-dev is the archive's current one.
-    GCC13=/usr/lib/gcc/x86_64-linux-gnu/13
-    [ -e $GCC13/crtbegin.o ] && [ "$(dpkg-query -W -f '${Version}' libgcc-13-dev 2> /dev/null)" = "$GCC13_DEV" ] || { sudo apt-get update -qq && sudo apt-get install -y -qq "libgcc-13-dev=$GCC13_DEV" > /dev/null; }
+    gcc13
     mkdir -p cc; printf '#!/bin/sh\nexec /usr/bin/clang-18 --gcc-install-dir=%s "$@"\n' $GCC13 > cc/clang-18; chmod +x cc/clang-18
     (cd fresh && BLOOD_CACHE_DIR=$V/cache-fresh BLOOD_CC=$V/cc/clang-18 BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=$LLVM \
         "$seedbin" build --release blood.drive.main -o "$V/compiler/blood.new" > "$V/compiler.out" 2>&1) || { tail -8 "$V/compiler.out" >&2; exit 1; }
@@ -51,7 +52,11 @@ if [ "$(cat std-of 2> /dev/null)" != "$BIN $COMMIT" ]; then
     # With the release's three names (release/lib.sh), and clang-18 by its own path: the store's bytes go by them (the C compiler's path too:
     # through the program above it is another store), and so does the digest release/pins may name. Two machines gave one digest this way
     # (9adef10b..., 2026-12-31); the app's debug build comes out the same bytes with a store built with or without them.
-    (cd ui && BLOOD_CACHE_DIR=$V/cache-std BLOOD_CC=/usr/bin/clang-18 BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=$LLVM "$V/compiler/blood" build --std-store "$V/std" > "$V/std.out" 2>&1) || { tail -5 "$V/std.out" >&2; exit 1; }
+    # The store has one linked file, the dev runtime, and with it the same question of gcc 13's start files as the compiler above: on GitHub's image,
+    # which has gcc 14 too, the store was 537eb410... (run 52922916266). Here clang is told by its own variable, so that BLOOD_CC stays
+    # /usr/bin/clang-18, whose path is an input: that gives the pin's 77a32e76... ('#' keeps clang quiet about it, '+' adds the option).
+    gcc13
+    (cd ui && CCC_OVERRIDE_OPTIONS="#+--gcc-install-dir=$GCC13" BLOOD_CACHE_DIR=$V/cache-std BLOOD_CC=/usr/bin/clang-18 BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=$LLVM "$V/compiler/blood" build --std-store "$V/std" > "$V/std.out" 2>&1) || { tail -5 "$V/std.out" >&2; exit 1; }
     echo "$BIN $COMMIT" > std-of; git -C src worktree remove --force "$V/ui"; rm -rf cache-std
 fi
 # The std store by its bytes too, where release/pins has BLOOD_STD_SHA256: the digest of its files' digests, in the order of their names
