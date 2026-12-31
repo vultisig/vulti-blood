@@ -241,6 +241,8 @@ let asking = false;
 let askTimer = null;
 // The ask is this device's own (a code that needs two devices), not a member's of the owner.
 let askOwn = false;
+// So many polls after one another had no answer of the app.
+let askMissed = 0;
 
 function askStatus(text, error = false) { show($("account-status"), text, error); }
 
@@ -251,7 +253,10 @@ async function pollAsk() {
   if (reply.own) askOwn = true;
   if (reply.state === "asking") {
     asking = true;
-    askStatus(askOwn ? tr("Asked. Press Share in Vulti on your other device.") : tr("Asking the owner's devices…"));
+    askMissed = reply.away ? askMissed + 1 : 0;
+    // The app is busy, or gone: after some seconds that is said, and it is asked on.
+    if (askMissed > 4) askStatus(say(reply.away), true);
+    else askStatus(askOwn ? tr("Asked. Press Share in Vulti on your other device.") : tr("Asking the owner's devices…"));
     codeButtons();
     askTimer = setTimeout(pollAsk, 1000);
     return;
