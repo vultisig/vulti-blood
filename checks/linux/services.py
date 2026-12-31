@@ -42,7 +42,7 @@ def keyring():
     w = start("dbus-monitor", "--session", "--monitor"); time.sleep(0.3); p("keyring", "put", "seen", "Unseen-word-1"); p("keyring", "get", "seen"); m = dbus.lowlevel.SignalMessage("/x", "x.y", "Z"); m.append(dbus.ByteArray(b"Seen-word-2")); session.send_message(m); session.flush(); time.sleep(0.3); w.terminate(); saw = w.stdout.read()
     hexed = lambda s: " ".join(f"{c:02x}" for c in s.encode()); ok("nobody on the bus sees a secret", "dh-ietf1024-sha256-aes128-cbc-pkcs7" in saw and "Seen-word-2" in saw and "Unseen-word-1" not in saw and hexed("Unseen-word-1") not in " ".join(saw.split()) and saw.count("CreateItem") >= 1, saw[-300:])
     # One session in 256 has a shared number that begins with a zero byte: many sessions, each read right. One after another, as the app
-    # opens them. GNOME Keyring 46.1 aborts by itself (signal 5, "assertion 'client' failed") about once in 14,000 sessions, and in most runs with four at
+    # opens them. GNOME Keyring 46.1 aborts by itself (signal 5, "assertion 'client' failed") about once in 10,000 to 20,000 sessions, and in most runs with four at
     # once, whichever code asks (reports/production/notices.md). So a daemon that ended so is started again, three times at most, and that session asked
     # once more; a wrong answer from a daemon that lives is a fault at once.
     gone = 0
