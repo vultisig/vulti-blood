@@ -104,7 +104,7 @@ beside: the decoy is written there~app/core/beside.blood~s/^    if s.decoy { ret
 auto: a stranger is spoken to~app/core/auto.blood~s/(id_of(o, x.pin) == 0 \&\& !owner)/false/; s/} else { others(o) })?/} else { app.pair.allowed(.None) })?/~nobody else
 auto: another vault is served~app/core/auto.blood~s/^    if (m.maybe("mark") ?? "") != o.mark { none(mut r); return }$//~nobody else
 auto: silence never ends it~app/core/auto.blood~s/ \&\& s.now >= r.until \&\& r.step != .Yield { fail/ \&\& s.now >= r.until + 9999 { fail/~nobody else
-auto: it comes in beside a code~app/core/auto.blood~s/let there = !paused \&\& !busy(s) \&\& /let there = !paused \&\& /~nobody else
+auto: it comes in beside a code~app/core/auto.blood~s/let there = !paused \&\& !rests \&\& !busy(s) \&\& /let there = !paused \&\& !rests \&\& /~nobody else
 auto: a second session with one device~app/core/auto.blood~s/^    if stands(s, r.peer) { over(mut r); return }$//; s/if r.peer == 0 || stands(s, r.peer) {/if r.peer == 0 {/; s/if s.linked_to(id) \&\& !s.end_silent(.*) { over(mut r); return }$//~two open devices are linked
 auto: the third device's link takes the first's place~app/flow.blood~s/if new.on() { s.sharing.links.push(move new) }/new.end()/~a third open device gets
 auto: a link that ended stays~app/flow.blood~s/if now.on() { if s.flow.on() { s.sharing.links.push(move now) } else { s.flow = move now } }/if now.on() { s.sharing.links.push(move now) }/~a third open device gets
@@ -219,6 +219,14 @@ mine: Search is not looked for in the names~app/screens/with_me.blood~s/ if q.is
 mine: Send code twice~app/screens/share.blood~s/if code.is_empty() || s.sharing.sending_code || /if code.is_empty() || /~Send code: the
 mine: a menu that did not come is not told~app/groups/sharing.blood~s/s.version += 1; if bad { fail app.call.Fault/s.version += 1; if false { fail app.call.Fault/~Send code: the
 mine: the menu is elsewhere~app/screens/share.blood~s/let y = s.h \* 0.5 + s.share_side() \* 0.5/let y = s.h * 0.5/~Send code: the
+leaving: it begins while the vault is open~app/core/leaving.blood~s/ || s.open.there() || s.saving() { return }/ { return }/~it does not begin while
+leaving: it does not wait until the others have it~app/core/leaving.blood~s/ \&\& !all_have(mut s) { return }/ \&\& false { return }/~left with a change: the vault
+leaving: it has no end with nobody there~app/core/leaving.blood~s/if s.now < s.sharing.auto.leave.until \&\& !all_have/if !all_have/~left with a change and nobody
+leaving: again each time for one change~app/core/leaving.blood~/^    s.sharing.auto.leave.owes = false$/d~left with a change
+leaving: an iPhone begins anew as it goes to sleep~app/core/leaving.blood~s/^    s.sharing.auto.leave.rests = true$//~left with a change: the vault
+leaving: a vault on one device asks for the time too~app/core/leaving.blood~s/if !more { s.sharing.auto.leave.owes = false; return }/if !more { return }/~it does not begin while
+leaving: a save in the app is not told~app/saves.blood~s/if fault.is_none() \&\& then.by_person() { app.auto.changed(mut s) }//~a person's save in the app
+leaving: a save made while locked is not told~app/screens/inbox.blood~s/if all.len() > s.sharing.unsynced { app.auto.changed(mut s) }//~a person's save in the app
 inbox: a name is not remembered~app/core/auto.blood~s/s.sharing.auto.names.learn(r.pin, called(s, r))/false/~the Inbox says who
 inbox: nobody connected is not said~app/screens/inbox.blood~s/if rows.is_empty() { inbox_note(mut v, s.t("Not connected."), c) }/if rows.is_empty() { }/~the Inbox says who
 tries: a piece of a code goes to another person~app/core/auto.blood~s/r.step == .Kept \&\& !elsewhere(r) \&\& (to == 0/r.step == .Kept \&\& r.role != .Member \&\& (to == 0/~a message for one of this vault

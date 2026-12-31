@@ -1,0 +1,119 @@
+/// The app is left with something just saved (core/leaving.blood): it goes out with the vault locked, once, for no longer than it takes.
+namespace app.leaving_tests
+
+const T0: u64 = 1766700000
+
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+fn on(o: app.setup_screens_tests.One) -> bool { o.w.s.sharing.auto.leave.until != 0 }
+fn records_wait(o: app.setup_screens_tests.One) -> bool { provide { app.device.Memory(o.f) } { app.device.Disk.read(app.beside.INBOX_LOG).is_some() } }
+/// Nothing that an open vault has is at hand: no entry, no key, no field, and no job that still has it on loan.
+fn bare(o: app.setup_screens_tests.One) -> bool {
+    let s = o.w.s
+    !s.open.there() && s.open.contents.entries.is_empty() && s.key_share == 0 && s.got.is_none() && s.reveal.is_empty() && s.none_out() && s.screen == .Locked
+}
+/// The phone's entry: left, and then the lock.
+fn leave(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    app.auto.left(mut o.w.s)
+    app.adding_tests.lock(mut o, wire)
+}
+
+@timeout(ms: 120000)
+test "left with a change: the vault is locked, the change is on the open device and on the locked one, and it ends as soon as each says so" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for os in [app.os.Os.Android, .Ios] {
+            for locked in [false, true] {
+                let t = app.auto_tests.Three.new(2, false)?
+                t.b.w.s.words.os = os
+                app.auto_tests.change(mut t.b, "elm.example", T0 + 10)
+                app.auto.changed(mut t.b.w.s)
+                if locked { app.adding_tests.lock(mut t.a, t.wire) }
+                assert !records_wait(t.a) && !app.auto_tests.there(t.a, "elm.example")
+                leave(mut t.b, t.wire)
+                assert app.auto.leaves(t.b.w.s) && bare(t.b)
+                t.meet("Mac A", "Phone B")
+                let took: u64 = 0
+                while app.auto.leaves(t.b.w.s) && took < 60 { t.pass(1); took += 1; assert bare(t.b) }
+                if took >= app.auto.LEAVE_MOST { std.sys.Stdio.eprintln("$os locked=$locked took $took") }
+                assert took < app.auto.LEAVE_MOST && !on(t.b)
+                assert if locked { records_wait(t.a) } else { app.auto_tests.there(t.a, "elm.example") }
+                // An iPhone says that it goes, and begins nothing more; an Android phone goes on as long as it is let.
+                assert (app.auto_tests.steps(t.b) == "") == (os == .Ios) && t.b.w.s.sharing.auto.leave.rests == (os == .Ios)
+                // In front again it is as ever.
+                app.auto.back(mut t.b.w.s)
+                t.meet("Mac A", "Phone B")
+                t.pass(9)
+                assert app.auto_tests.steps(t.b) == "kept " && !app.auto.leaves(t.b.w.s)
+                t.end()
+            }
+        }
+    } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "left with a change and nobody there: twenty seconds and no more, and once for a change" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        t.b.w.s.words.os = .Ios
+        app.auto_tests.change(mut t.b, "elm.example", T0 + 10)
+        app.auto.changed(mut t.b.w.s)
+        leave(mut t.b, t.wire)
+        let took: u64 = 0
+        while app.auto.leaves(t.b.w.s) && took < 60 { t.pass(1); took += 1 }
+        assert took >= app.auto.LEAVE_MOST - 1 && took <= app.auto.LEAVE_MOST + 1
+        // In front, and left again with nothing new.
+        app.auto.back(mut t.b.w.s)
+        t.pass(2)
+        app.auto.left(mut t.b.w.s)
+        t.pass(2)
+        assert !app.auto.leaves(t.b.w.s) && !on(t.b)
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "it does not begin while the vault is open or the app is in front, ends as it is in front again, and never is for a vault on one device" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.auto.changed(mut t.b.w.s)
+        t.pass(3)
+        assert !on(t.b) && !app.auto.leaves(t.b.w.s)
+        // Left in the middle of something that holds the lock off: not yet.
+        app.auto.left(mut t.b.w.s)
+        t.pass(3)
+        assert t.b.w.s.open.there() && !on(t.b) && app.auto.leaves(t.b.w.s)
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.pass(1)
+        assert on(t.b)
+        app.auto.back(mut t.b.w.s)
+        assert !on(t.b) && !app.auto.leaves(t.b.w.s)
+        // Not taken care of: the next time, then.
+        app.auto.left(mut t.b.w.s)
+        t.pass(1)
+        assert on(t.b)
+        // Alone in its vault: nobody to send to.
+        app.auto.back(mut t.b.w.s)
+        let own = provide { app.device.Guarded(t.b.k) } { std.enc.base64_str(app.device.Keys.identity(), .Standard) }
+        provide { app.device.Memory(t.b.f) } { app.beside.change() { mut k => k.set("roster", std.bytes.of_str("{\"2\":\"$own\"}")); true } }
+        app.auto.left(mut t.b.w.s)
+        t.pass(1)
+        assert !on(t.b) && !app.auto.leaves(t.b.w.s)
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a person's save in the app is a change to send, and so is one made while locked" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        t.b.w.s.sharing.auto.leave.owes = false
+        t.pass(2)
+        assert !t.b.w.s.sharing.auto.leave.owes
+        t.b.w.send(.Add)
+        assert t.b.w.type_into("Site", "oak.example") == "" && t.b.w.type_into("Password", "Test-1!oak") == "" && t.b.w.press("Save") == ""
+        t.rounds(4)
+        assert app.auto_tests.there(t.b, "oak.example") && t.b.w.s.sharing.auto.leave.owes
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.b.w.s.sharing.auto.leave.owes = false
+        app.auto_tests.save(mut t.b, "fir.example", t.wire)
+        assert t.b.w.s.sharing.auto.leave.owes
+        t.end()
+    } catch { e => why(e) } }
+}

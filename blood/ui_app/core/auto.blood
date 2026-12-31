@@ -207,6 +207,8 @@ pub struct Auto {
     named: bool = false
     /// How many changes and packages there were.
     last_n: u64 = 0
+    /// The phone's app was left with something to send (leaving.blood).
+    leave: Leave = Leave {}
     /// What the others called themselves.
     names: app.called.Names = app.called.Names {}
 }
@@ -421,7 +423,9 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     if !paused && now_open { keep_lists(mut s); read_boxes(mut s) }
     let theirs = s.sharing.ship.is_some()
     let mine = !paused && s.has_main && own(s).is_some()
-    let there = !paused && !busy(s) && (mine || theirs)
+    if !paused { leave_begins(mut s, mine && !busy(s)) }
+    let rests = s.sharing.auto.leave.rests
+    let there = !paused && !rests && !busy(s) && (mine || theirs)
     if !paused { say_known(mut s) }
     s.sharing.auto.on = there
     let dial: Vec<(u8, str)> = []
@@ -434,7 +438,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     }
     // While a code of ours is on the screen the others of this vault are still told of it, each on a connection of its own
     // (docs/APP-PROTOCOL.md "On a connection of its own"): nobody finds this device meanwhile.
-    let asks = !paused && !there && s.has_main && tells_of_scan(s)
+    let asks = !paused && !rests && !there && s.has_main && tells_of_scan(s)
     if asks {
         let b = book(mut s)
         for t in b.tcs { if s.items.scans.wants(t.0, s.now) { dial.push((t.0, t.1.clone())) } }
@@ -465,13 +469,14 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     if s.sharing.ship.is_none() { for r in mut s.sharing.auto.runs { if r.role == .Shared { bye(mut r) } } }
     s.sharing.auto.runs.retain { r => r.step != .Over || r.way != 0 }
     send_bots(mut s)
+    leave_ends(mut s)
     if s.sharing.auto.synced_at != had { s.sharing.auto.synced_said = app.host.Host.now(.Time { at: s.sharing.auto.synced_at.to_i64() }).text() }
     let to = connected(s)
     if to != s.sharing.connected { s.sharing.connected = to; s.version += 1 }
 }
 
-/// Half a code, or an ask for one, or one to scan, waits to go: the others are dialled at once.
-fn hurries(mut s: app.App) -> bool { let a = std.mem.replace(mut s.items.split.hurry, false); let b = std.mem.replace(mut s.items.scans.hurry, false); std.mem.replace(mut s.items.asks.hurry, false) || a || b }
+/// Half a code, or an ask for one, or one to scan, waits to go, or the app was left: the others are dialled at once.
+fn hurries(mut s: app.App) -> bool { let a = std.mem.replace(mut s.items.split.hurry, false); let b = std.mem.replace(mut s.items.scans.hurry, false); let l = std.mem.replace(mut s.sharing.auto.leave.hurry, false); std.mem.replace(mut s.items.asks.hurry, false) || a || b || l }
 
 /// Another device of this vault is still to hear of the code that is on the screen here, or that it is gone.
 fn tells_of_scan(s: app.App) -> bool needs { app.device.Disk } {

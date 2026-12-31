@@ -52,6 +52,7 @@ pub fn App.count_unsynced(mut s: App) needs { app.device.Disk, app.host.Host } {
     let all = app.inbox.listed()
     let news = if s.open.there() { 0 } else { app.beside.news() }
     let sent = app.member.sent()
+    if all.len() > s.sharing.unsynced { app.auto.changed(mut s) }
     if s.sharing.unsynced != all.len() || s.sharing.news != news || s.sharing.sent != sent.len() { s.sharing.unsynced = all.len(); s.sharing.news = news; s.sharing.sent = sent.len(); s.version += 1 }
     if move std.mem.replace(mut s.sharing.inbox, .None) is .Some(was) {
         let i = move was

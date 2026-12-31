@@ -60,7 +60,7 @@ pub fn Three.meet(mut t: Three, host: str, guest: str) {
 }
 
 /// A save on a locked device, at its time.
-fn save(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+pub fn save(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     provide { app.device.Memory(o.f), app.device.Guarded(o.k) } { assert try { let _ = app.inbox.add(login(site, "ada")?, app.device.Keys.public(), o.now)?; true } catch { app.call.Fault { .. } => false } }
     o.w.s.todo.push(.Sharing { work: .Unsynced })
     o.turn(wire)

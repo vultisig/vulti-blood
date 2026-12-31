@@ -43,6 +43,8 @@
       <intent-filter><action android:name="android.service.autofill.AutofillService"/></intent-filter>
       <meta-data android:name="android.autofill" android:resource="@xml/autofill"/>
     </service>
+    <!-- For some seconds after the app was left, with the vault locked: what was just saved goes out. -->
+    <service android:name=".Leaving" android:exported="false"/>
     <receiver android:name=".Reminder" android:exported="false">
       <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
         <action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>
