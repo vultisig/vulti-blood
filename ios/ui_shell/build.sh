@@ -33,7 +33,7 @@ looks=; [ "${VB_LOOKS:-}" != 1 ] || { extra="$extra -DVB_LOOKS" looks='-framewor
 capture=$(vb_name CAPTURE)      # release/capture: "allowed" leaves out main.m's cover in the app switcher
 cc() { xcrun -sdk "$sdk" clang -target "$target" "-DVB_CAPTURE_$capture=1" "$@"; }
 if vb_release; then more="$more $w/app/no_switches.c"; fi
-for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" "$here/WatchSeam.m" $more; do
+for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" "$here/WatchSeam.m" "$root/mac/ui-shell/no_dumps_apple.c" $more; do
     cc -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra -I"$o" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$f" -o "$o/$(basename "${f%.*}").o"
 done
 rm -rf "$app"; mkdir -p "$app"
