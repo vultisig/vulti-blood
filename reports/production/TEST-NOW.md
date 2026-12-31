@@ -406,6 +406,9 @@ git clone $VULTI $V && git -C $V checkout --detach fd40ba83ed9e228facafff53b1f6b
 lipo -info $T/target/watch/device/libvulti_blood.a        # arm64_32
 
 # W5. Build and sign for development: org.vulti.blood.watch, companion org.vulti.blood
+# WARNING: build ONLY the scheme VultiWatch. The same project has the scheme VultiPhone, which makes an iPhone app under
+# org.vulti.blood too (with the Rust core): built and run from there it would REPLACE THE INSTALLED APP. And while the owner's
+# word is out, no build made with VULTI_WATCH goes onto the phone either.
 . $T/release/version
 (cd $V/apple && xcodebuild -project Vulti.xcodeproj -scheme VultiWatch -configuration Release -destination "platform=watchOS,id=$WATCH" -derivedDataPath $W/dd \
    ARCHS=arm64_32 ONLY_ACTIVE_ARCH=NO DEVELOPMENT_TEAM=243DQ8379V MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=$BUILD \
@@ -424,6 +427,15 @@ If the iPhone app is built after W4, give its `ios/lab/project.sh` these, and th
 ```sh
 export VULTI_WATCH=$V VB_WATCH_ARCHS=arm64_32 VB_WATCH_FLOOR=10.4
 ```
+
+(While the iPhone's app may not be replaced, W6 can show checks 1 and 10 alone: the watch app starts, says "Add on
+your iPhone", and stays up. That is the first run of the core on a real watch. W6 installs, replaces and starts
+nothing on the phone and touches nothing of `org.vulti.blood`: its two commands name the watch and the one app
+`org.vulti.blood.watch`. Xcode reaches the watch through the phone, so the phone must be connected, trusted and in
+Developer Mode; W5, not W6, writes to the Apple developer account: the watch as a test device, and the id
+`org.vulti.blood.watch` with a development profile, which decision 84 allows. The system may refuse the watch app, or
+take it off again, because the phone's app does not carry it: not known, and a result worth writing down. From the
+commands and the sources; nobody has run it on devices.)
 
 Check first:
 
