@@ -143,6 +143,7 @@ fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Content
         .Sharing { then } => app.sharing.saved(mut s, then.clone(), fault.is_none())
     }
     // A save writes the whole vault: one that went well has what those before it were refused.
+    s.refused = fault.is_some()
     if fault.is_none() { s.unsaved = false } else if then.by_person() && !(fault is .Some(f) && f.why == BACKUP_FIRST) { s.unsaved = true }
     // What was refused is tried with the next change, not in the next turn: at once it would be refused again, for ever.
     if fault.is_some() { s.own_uses.seen = s.open.version }
@@ -227,5 +228,5 @@ fn Do.beside(d: Do) -> bool {
 
 /// The same of an answer.
 fn Answer.beside(a: Answer) -> bool {
-    match a { .Saved { .. } | .Closed { .. } | .Got { .. } | .Hidden { .. } | .Sealed { .. } | .Rebuilt { .. } | .Done | .OwnKeys { .. } => true, _ => false }
+    match a { .Saved { .. } | .Closed { .. } | .Got { .. } | .Hidden { .. } | .Sealed { .. } | .Rebuilt { .. } | .QuickPart { .. } | .Done | .OwnKeys { .. } => true, _ => false }
 }

@@ -10,7 +10,7 @@ fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refu
 fn come(mut t: app.auto_tests.Three, mut e: app.share_host_tests.Eve, host: str, member: str, mark: str) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     t.met += 1
     let id = "eve${t.met}"
-    std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("met.$host", std.bytes.of_str("$id host\n")))
+    std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| { f.set("met.$host", std.bytes.of_str("$id host\n")); f.set("met.sid.$id", []) })
     t.pass(1)
     e.side.end()
     e.side.ch = app.link.Channel { sid: id, host: false }

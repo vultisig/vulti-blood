@@ -83,6 +83,46 @@ fn answers(points: [u8]) -> std.bytes.Bytes needs { app.device.Keys } fails { ap
     b
 }
 
+/// The same for a store, whose sites may be many: what the key answered before it stopped goes along, and that it stopped. The core keeps those answers in
+/// the memo and refuses (`vb_mac_quick_rebuild_finish`), so the next try asks for the rest alone. `most`: no more than so many now.
+/// And whether `most` ended it.
+fn answers_so_far(points: [u8], most: u64) -> (std.bytes.Bytes, bool) needs { app.device.Keys } fails { app.call.Fault } {
+    let i = mac.wire.In.new(points)
+    let n = i.count(4) ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "points" } }
+    let got = Vec.with_capacity(32 * n)
+    defer got.zeroize()
+    let stopped = false
+    for k in 0..n {
+        if k == most { break }
+        let p = i.bytes() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "points" } }
+        let x: [u8; 32] = [0; 32]
+        defer std.mem.volatile_zero(mut x)
+        if !app.device.Keys.ecdh(p, mut x) { stopped = true; break }
+        got.push_bytes(x)
+    }
+    let b = std.bytes.Bytes.with_capacity(32 + 36 * n)
+    b.push_u32_le((got.len() / 32).to_u32())
+    for k in 0..got.len() / 32 { b.push_u32_le(32); b.push_bytes(got[32 * k..32 * k + 32]) }
+    let part = !stopped && n > most
+    if stopped || part { b.push_byte(1); b.push_u32_le(7); b.push_str("stopped") } else { b.push_byte(0) }
+    (move b, part)
+}
+
+/// The tag of a store that is not finished, for want of nothing but another turn (`Work.most`).
+pub const PART: u8 = 250
+pub const ALL: u64 = 0xFFFFFFFF
+
+/// The order in which these files come after a round (`app.places.AFTER`) is the same when the stores are made anew, and when they need not be.
+pub fn Work.agent_first(w: Work) needs { app.device.Disk } { if w.agent { app.stored.agent_again() } }
+
+/// How many of the sites of a store of these the memo has answers for, and how many there are.
+pub fn known(w: Work) -> (u64, u64) fails { app.call.Fault } {
+    let all = sites(w.entries)?
+    let b = app.call.answer(8, |mut out| mac.quick.vb_mac_quick_key_memo_count(w.memo, mut out))?
+    if b.len() != 8 { fail app.call.Fault { tag: app.call.BROKEN, why: "memo" } }
+    (std.num.min(std.bytes.load_u64_le(b.view_of(), 0), all), all)
+}
+
 /// The memo kept from the last time this vault was open, or an empty one.
 pub fn memo(unlocked: u64) -> u64 needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
     if app.device.Disk.read(MEMO) is .Some(b) {
@@ -94,7 +134,9 @@ pub fn memo(unlocked: u64) -> u64 needs { app.device.Disk, app.device.Keys } fai
 
 /// What a rebuild needs, on its own: it goes to another thread. SECRET: `wipe` it.
 /// `had`: what the store on the disk was made of (`made_of`), as this open vault made it last; empty: it is not known.
-pub struct Work { entries: std.bytes.Bytes, decoy: std.bytes.Bytes, recent: std.bytes.Bytes, memo: u64, unlocked: u64, me: u8, had: Vec<u8> = [] }
+pub struct Work { entries: std.bytes.Bytes, decoy: std.bytes.Bytes, recent: std.bytes.Bytes, memo: u64, unlocked: u64, me: u8, had: Vec<u8> = [], most: u64 = ALL, agent: bool = false, key: Vec<u8> = [] }
+/// The public half of the key that the memo is of: the device may have another by the end of the store.
+fn Work.sealed_for(w: Work) -> Vec<u8> needs { app.device.Keys } { if w.key.is_empty() { app.device.Keys.public() } else { w.key.clone() } }
 
 /// All that the two stores are made of, as one number: the logins, what the decoy shows, and which are marked as Recent, in no order. A login that is
 /// opened again changes none of it, and then no store is made (`orderStale`, UnlockedDevice.swift:576). SECRET: kept in memory, as long as the vault is open.
@@ -136,17 +178,18 @@ fn decoy_of(o: app.session.Open) -> std.bytes.Bytes {
 
 fn there(file: str) -> bool needs { app.device.Disk } { app.device.Disk.read(file).is_some() }
 
-/// Writes the store (`QuickTier.rebuild`): one use of the key for each new site. The vault may
+/// Writes the store (`QuickTier.rebuild`): one use of the key for each new site, `Work.most` of them at a time (`PART`). The vault may
 /// be locked meanwhile: its objects are gone then, and nothing is written. What it is made of, for the next one's `had`.
 pub fn rebuild(w: Work) -> Vec<u8> needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let now = made_of(w)?
-    if now == w.had && there(STORE) && there(DECOY) { return now }
+    if now == w.had && there(STORE) && there(DECOY) { w.agent_first(); return now }
     // This device's half of each code (UnlockedDevice.swift 161): of a whole one the core would keep nothing. One kept on one device stays whole.
     let halves = app.call.checked(w.entries.len() + 1024, |mut out| mac.activity.vb_mac_unlocked_vault_code_pieces(w.unlocked, w.entries, w.me.to_u64(), mut out))?
     defer halves.zeroize()
-    let b = made(halves.view_of()[1..], w.recent, w.memo, w.unlocked)?
+    let b = made(halves.view_of()[1..], w.recent, w.memo, w.unlocked, w.most)?
     still(w.unlocked)?
-    let kept = app.call.plain(65536, |mut out| mac.quick.vb_mac_quick_key_memo_seal(w.memo, w.unlocked, app.device.Keys.public(), mut out))?
+    let kept = app.call.plain(65536, |mut out| mac.quick.vb_mac_quick_key_memo_seal(w.memo, w.unlocked, w.sealed_for(), mut out))?
+    w.agent_first()
     if !(app.places.put(STORE, b) && app.places.put(MEMO, kept)) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
     // Locked just now, or a full disk: the one from before stays until the next unlock makes it (QuickTier.swift:940).
     // Then it is not known what the two were made of, and the next change makes both.
@@ -158,7 +201,7 @@ pub fn rebuild(w: Work) -> Vec<u8> needs { app.device.Disk, app.device.Keys, key
 fn decoy_store(w: Work, kept: [u8]) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let halves = app.call.checked(w.decoy.len() + 1024, |mut out| mac.activity.vb_mac_unlocked_vault_code_pieces(w.unlocked, w.decoy, w.me.to_u64(), mut out))?
     defer halves.zeroize()
-    let memo = app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_open(w.unlocked, app.device.Keys.public(), kept, mut out))?
+    let memo = app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_open(w.unlocked, w.sealed_for(), kept, mut out))?
     defer app.call.end(memo)
     // No marks of Recent: that follows the real vault.
     let none = std.bytes.Bytes.new()
@@ -177,7 +220,8 @@ pub fn entries_into(file: str, entries: [u8], recent: [u8]) needs { app.device.D
 
 /// Locked meanwhile: it ends here, and what it held of the logins is wiped sooner. The Swift goes on to the end
 /// (UnlockedDevice.swift:752-800). 0: it is of no open vault.
-fn still(unlocked: u64) fails { app.call.Fault } { if unlocked != 0 && mac.patient.state(unlocked) == .Gone { fail app.call.Fault { tag: app.call.OTHER, why: "locked" } } }
+pub fn gone(unlocked: u64) -> bool { unlocked != 0 && mac.patient.state(unlocked) == .Gone }
+fn still(unlocked: u64) fails { app.call.Fault } { if gone(unlocked) { fail app.call.Fault { tag: app.call.OTHER, why: "locked" } } }
 
 /// How many sites and names a store of these has a place for (`quickSites`, QuickTier.swift:968): counted by the core, which works out no
 /// point for it. (A rebuild with an empty memo tells it too, at the price of one for each.)
@@ -188,17 +232,17 @@ pub fn sites(entries: [u8]) -> u64 fails { app.call.Fault } {
 }
 
 /// The bytes of a store of these entries: `recent` marks the ids of those in Recent.
-fn made(entries: [u8], recent: [u8], memo: u64, unlocked: u64) -> Vec<u8> needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+fn made(entries: [u8], recent: [u8], memo: u64, unlocked: u64, most: u64 = ALL) -> Vec<u8> needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     // Filler up to the next sixteen, so that the store's size does not tell how many sites there are.
     let sites = sites(entries)?
     still(unlocked)?
     let r = app.call.made(|mut out| mac.quick.vb_mac_quick_store_rebuild_ranked_begin(memo, entries, recent, 16 - sites % 16, mut out))?
     defer app.call.end(r)
     still(unlocked)?
-    let a = answers(points_of(r)?)?
+    let (a, part) = answers_so_far(points_of(r)?, most)?
     defer a.zeroize()
     still(unlocked)?
-    let store = app.call.made(|mut out| mac.quick.vb_mac_quick_rebuild_finish(r, a, mut out))?
+    let store = try { app.call.made(|mut out| mac.quick.vb_mac_quick_rebuild_finish(r, a, mut out))? } catch { e => { fail if part { app.call.Fault { tag: PART, why: "part" } } else { e } } }
     defer app.call.end(store)
     app.call.bytes(65536, |mut out| mac.quick.vb_mac_quick_store_to_bytes(store, mut out))?
 }

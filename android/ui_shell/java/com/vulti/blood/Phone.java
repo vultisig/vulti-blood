@@ -2,6 +2,8 @@ package com.vulti.blood;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
@@ -27,6 +29,7 @@ import android.text.format.DateUtils;
 import android.text.format.Formatter;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -59,9 +62,9 @@ final class Phone {
 
     // What `ask` is asked. phone.blood: `Op`.
     private static final int KEYS = 1, AGREE = 2, SIGN = 3, PERSON = 4, QUICK = 5, SITE = 7, MAIL = 8, WHEN = 9, SIZE = 10, NUMBER = 11, NAME = 12, REMIND = 13, VERSION = 14,
-            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48, CAMERA_CURRENT = 49, KEYBOARD = 50, NETWORK = 51, NETWORK_KEEP = 52;
+            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48, CAMERA_CURRENT = 49, KEYBOARD = 50, NETWORK = 51, NETWORK_KEEP = 52, UPDATED = 53, BELL = 54;
     // The jobs of START. phone.blood: `start`.
-    private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21;
+    private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21, GALLERY = 22;
     // What an answer begins with. phone.blood: `answered`.
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13, BYTES = 10;
     private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15;
@@ -137,8 +140,8 @@ final class Phone {
                 case AGREE: return DeviceKeys.agree(a);
                 case SIGN: return DeviceKeys.sign(a);
                 case QUICK: return DeviceKeys.quietly();
-                case NETWORK: return DeviceKeys.network(app);
-                case NETWORK_KEEP: DeviceKeys.network(app, a); return yes(true);
+                case NETWORK: return DeviceKeys.network(app, a.length != 0);
+                case NETWORK_KEEP: DeviceKeys.network(app, b.length != 0, a); return yes(true);
                 case PERSON: return yes(person(text(a)));
                 case SITE: return yes(go(new Intent(Intent.ACTION_VIEW, Uri.parse(text(a))).addCategory(Intent.CATEGORY_BROWSABLE)));
                 case MAIL: return yes(go(new Intent(Intent.ACTION_SENDTO, Uri.parse(text(a)))));
@@ -150,6 +153,7 @@ final class Phone {
                     return bytes(said == null || said.isBlank() ? Build.MODEL : said);
                 }
                 case REMIND: Reminder.set(app, read(a).getLong(), text(b)); return yes(true);
+                case UPDATED: return yes(ran && updated());
                 case VERSION: return bytes(app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName);
                 case WAKE: {
                     // Whoever asks is woken: the app's own view, or the sheet over another app.
@@ -201,6 +205,7 @@ final class Phone {
                 }
                 case LOOK: return ByteBuffer.allocate(8).putLong(Nearby.look(app, text(a))).array();
                 case NEXT: return Nearby.next(read(a).getLong());
+                case BELL: return Nearby.bell(read(a).getLong());
                 case END: Nearby.end(read(a).getLong()); return yes(true);
                 case CHANGES: return Nearby.changes(app, a);
                 case GIVE: given.set(a.clone()); return yes(true);
@@ -274,10 +279,22 @@ final class Phone {
     static boolean debuggable(Context c) { return (c.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0; }
     /** The library; and in an app that is given out nothing is left behind by a crash. */
     static void load() {
+        if (!looked) { looked = true; ran = holds(app.getNoBackupFilesDir()) || holds(app.getFilesDir()) || holds(new File(app.getDataDir(), "shared_prefs")) || DeviceKeys.any(); }
         System.loadLibrary("app");
         if (debuggable(app)) return;
         quiet();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> Runtime.getRuntime().halt(1));
+    }
+    /** Before anything of ours is written: the app, this one or the one before it, has run here. A store may update an app that nobody opened yet. */
+    private static boolean looked, ran;
+    private static boolean holds(File folder) {
+        File[] all = folder.listFiles();
+        // An empty file is no trace of a run.
+        return all != null && Arrays.stream(all).anyMatch(f -> f.isDirectory() || f.length() != 0);
+    }
+    private static boolean updated() throws Exception {
+        android.content.pm.PackageInfo p = app.getPackageManager().getPackageInfo(app.getPackageName(), 0);
+        return p.firstInstallTime != p.lastUpdateTime;
     }
     private static final ThreadLocal<byte[]> given = new ThreadLocal<>();
     static byte[] given() { byte[] b = given.get(); given.remove(); return b == null ? new byte[0] : b; }
@@ -686,6 +703,7 @@ final class Phone {
                 synchronized (backups) { replace(Uri.parse(text(tree)), text(name), b); }
                 return said(YES);
             }
+            case GALLERY: gallery(text(a), b); return said(YES);
             case WHERE: return said(TEXT, folder(Uri.parse(text(b))), new byte[0]);
             case FETCH: { ByteBuffer r = read(a); long most = r.getLong(); byte[] accept = new byte[r.remaining()]; r.get(accept); return said(BYTES, "", web(text(b), most, true, accept.length == 0 ? null : new String[] {"Accept", text(accept)})); }
             case RANGE: return said(BYTES, "", web("https://api.pwnedpasswords.com/range/" + text(b), 1 << 20, false, "Add-Padding", "true", "User-Agent", "Vulti"));
@@ -944,6 +962,26 @@ final class Phone {
 
     private static void write(Uri u, byte[] b) throws IOException {
         try (OutputStream out = app.getContentResolver().openOutputStream(u, "wt")) { if (out == null) throw new IOException(); out.write(b); }
+    }
+
+    /** Into the shared Pictures folder; no permission is needed for it from Android 10. Nothing stays of one that did not get there whole. */
+    private static void gallery(String name, byte[] b) throws IOException {
+        ContentResolver to = app.getContentResolver();
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.Images.Media.DISPLAY_NAME, name);
+        v.put(MediaStore.Images.Media.MIME_TYPE, name.endsWith(".png") ? "image/png" : "image/jpeg");
+        v.put(MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES);
+        v.put(MediaStore.Images.Media.IS_PENDING, 1);
+        Uri u = to.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
+        if (u == null) throw new IOException();
+        boolean whole = false;
+        try {
+            write(u, b);
+            v.clear();
+            v.put(MediaStore.Images.Media.IS_PENDING, 0);
+            whole = to.update(u, v, null, null) == 1;
+        } finally { if (!whole) to.delete(u, null, null); }
+        if (!whole) throw new IOException();
     }
 
     private static String called(Uri u) {

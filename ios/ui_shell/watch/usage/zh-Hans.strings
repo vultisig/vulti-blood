@@ -1,0 +1,2 @@
+NSBluetoothAlwaysUsageDescription = "Vulti 会在手表协助你解锁时检查它是否在附近。";
+NSNearbyInteractionUsageDescription = "Vulti 会测量你的手表有多近，仅当它在你身边时才协助你解锁。";

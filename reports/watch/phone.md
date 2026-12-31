@@ -25,6 +25,7 @@ All it needs of the core is in the Mac library; nothing of key handling, formats
    Once it is ready `offer_watch(other, now)`; at `Part` its part is asked for and given with `part(..)`; for a key in hand it is `sealed_part(..)`.
    `Added`: keep it with `added(..)`, tell the other device (`Asking.done`), and call `home` again.
 9. The other device: `Helper.linked` on each open link of the real vault, or `Helper.scanned` after a scan whose first message is `cosign_request`.
+   Never in the decoy vault: over a link `linked` sees to it, after a scan the app refuses (`stored.decoy`).
 
 ## The system's side
 
@@ -54,8 +55,8 @@ Blood. The link and the radios are memory; the identities are software keys.
 | With the watch on Blood | 12 rounds, 1,098 checks, 0 wrong |
 | Broken copies (`phone/broken.py`) | 37 of 37 caught, the watch on Rust; 9 of them by the searches below alone |
 | Every block the library frees, searched (`phone/freed.c`) | about 105,000 blocks in 2 rounds, 0 with a secret |
-| The stack after each call, 160 KiB deep | about 10,000 calls, 0 with a secret |
-| On the fork's Blood 0.0.27 (f26e8fb6, compiler `ac131dc7…`), no line changed | 1,098 checks with the watch on Rust, 0 wrong; an unlock 0.52 to 0.57, a code 0.93 to 0.95, a session 0.68 to 0.83; both searches 0 |
+| The stack after each call, on a stack of its own (`phone/freed.c`, as `checks/wear/apart.py`) | 10,329 calls, 0 with a secret |
+| On the fork's Blood 0.0.27 (f26e8fb6, compiler `ac131dc7…`), no line changed | 1,098 checks with the watch on Rust, 0 wrong; an unlock 0.55 to 0.56, a code 0.70 to 0.72, a session 0.81 to 0.86; both searches 0 |
 | Speed (`Wrist.. <n> --speed`; the released asking code and session on Rust, the same watch; medians of 100, 3 runs) | an unlock 0.56 to 0.57 of the time, a code 0.71 to 0.73, a session 0.76 to 0.91 (medians of 20) |
 
 A round: joining; unlocks by Bluetooth, by UWB, and where one side has no UWB; the second vault; too far, not in front, another vault's
@@ -71,7 +72,15 @@ in any order, wrong ones too, got the same answers.
 Looked for, as bytes, reversed and as base64 or text: the whole code, the phone's and the watch's piece of it, the enrolment's seed, the secret numbers of
 all three devices' shares, and what is constant in their partials. The search of freed blocks was blind at first, since Blood keeps small blocks for
 itself; seeing, it found two places in the engine, both mended: a code taken out of a list stayed in the list's block (a short text lies in its
-value), and the entries when no id was left. The search of the stack sees what a call leaves deep down (a planted code is found); what the next
-small call writes over is gone before it looks. Memory that is still in use is not searched: there the engine keeps what it needs.
+value), and the entries when no id was left. Each call runs on a stack
+of its own that nothing else writes to, with the vector registers empty before it. A planted code 4 KB down is found; one right below is gone, because the
+engine's own next steps in the same call write over it. **In registers something is left:** in 446 of the 10,329 calls 8 bytes or more of the enrolment's
+seed, from copying it and from reading its base64. The next code that uses those registers writes over them.
+The fork's compiler from abfcd1d6 on empties them before each exported function returns: **0 in 7,597 calls** with it. That holds for a library, as the watch's
+core is. **In the iPhone app the engine is Blood called by Blood, with no exported function between: there nothing empties them.** Memory that is still in use is not searched: there the engine keeps what it needs.
+
+**Changed on 30 December, evening** (Blood 0.0.27, abfcd1d6): a watch that is added again while its session is open (the screens' session found it): the session is the
+new number's from then on, and gets its pieces (`Phone.home`); while its own number is still a live one it keeps that, or two records of one watch take turns. With the
+released watch's Swift, on Rust and on Blood: **12 rounds, 1,170 checks each, 0 wrong**; both searches 0 secrets, registers 0. Broken copies: 39 of 39 caught, two of them new.
 
 Not tested: a real WatchConnectivity, UWB or Bluetooth; Secure Enclave keys; the app around the engine; an emergency key as the second member.

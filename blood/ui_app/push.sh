@@ -2,12 +2,13 @@
 # The one way to push a change of this folder: what is pushed is what was tested, on top of what is on main now.
 #   push.sh <a workspace of its own; it is made anew>
 # Rebases the commits of this checkout on origin/main, builds the program, for this system and for a Mac (a check alone misses what only a build
-# refuses), runs the fast tests and AutoFill's library as C calls it, and pushes to main if all of them pass. Beside them the fork's next compiler looks at
-# the same sources (next.sh): what it refuses and 0.0.23 lets through is not pushed, but for the functions in next.known.
+# refuses), runs the fast tests and AutoFill's library as C calls it, and pushes to main if all of them pass. A copy
+# that is wiped in a secret's place is looked for as text (next.sh).
 # When main moved meanwhile: ours was green and theirs was, so only the two together are new. Rebased, both builds and AutoFill's library again, and of the
 # tests those in the files that either side changed: less than a minute, then pushed. ALL tests run right after, on what was pushed. If those are red (exit 4),
 # whoever pushed mends or reverts it AT ONCE, before anything else.
-# Never forces. The slow tests are slow.sh's: whoever has pushed runs it after this.
+# Never forces. The slow tests and the core's own are slow.sh's, after this: main is a landing that passed the fast gate; release/green names the last commit
+# whose slow gate passed whole, and what is built for a person is built from that one.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); ws=${1:?the workspace to make}
 root=$(git -C "$here" rev-parse --show-toplevel)
@@ -90,9 +91,16 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     fi
     # What only a Mac links is compiled beside the tests, up to Apple's linker: nothing else here would notice a mistake in it.
     rm -rf "$ws.mac"; VB_FOR=macos "$here/workspace.sh" "$ws.mac" > /dev/null; held "$ws.mac"
-    (cd "$ws.mac" && env ${db_mac:+BLOOD_DB="$db_mac"} blood build app.main --target macos-arm64 --emit ir -o "$ws.mac/ir") > "$out" 2>&1 & mac=$!
+    # Both: a build to IR compiles only what the program reaches (a function nothing calls went through with a type error, 2026-12-31), and a
+    # check sees every function: also the body of one marked for another system (@target on a @c_fn; tried with a type error in one marked
+    # macos, windows, linux: refused here each time). The mark goes on nothing else that has a body. The check first: the IR is no input of it.
+    # The packages beside the app are named: `blood check app` alone passes over a function of theirs that nothing calls (tried in each).
+    (cd "$ws.mac" && "$here/kept.sh" push-mac-types "$ws.mac" blood check app shell/ui_shell shell/ui_keys apple_glass \
+        && env ${db_mac:+BLOOD_DB="$db_mac"} "$here/kept.sh" push-mac "$ws.mac" blood build app.main --target macos-arm64 --emit ir -o "$ws.mac/ir") > "$out" 2>&1 & mac=$!
     "$fill/test.sh" "$ws.fill" > "$out.fill" 2>&1 & autofill=$!
     "$here/others.sh" "$ws.others" > "$out.others" 2>&1 & others=$!
+    # The core's own tests (scripts/check.sh and check-others.sh) are the slow gate's, which runs after the landing: here it is said which of them the push owes.
+    echo "push: the core's own tests are NOT run here; owed to the slow gate: $(PATH="$(dirname "${VB_ROOT_BLOOD:-$HOME/.blood/bin/blood}"):$PATH" python3 "$root/scripts/changed.py" origin/main 2> /dev/null | tr '\n' ' ' || :)"
     # Once: when main moved, what came was looked at by whoever pushed it.
     next=; if [ -z "$short" ]; then "$here/next.sh" "$ws.next" > "$out.next" 2>&1 & next=$!; fi
     # The walks of checks/walks still build, and a few go.
@@ -101,11 +109,11 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     (cd "$ws" && env ${db_app:+BLOOD_DB="$db_app"} blood build app.main -o "$ws/built") || { echo "push: it does not build; nothing is pushed" >&2; good=0; }
     # What compiles beside the debug build is waited for BEFORE the tests begin: tests that wait on clocks ran out of time with four compilers beside them
     # (one of 27 s under a limit of 30, in 3 of 4 runs on 2026-12-30). On cores that are busy either way it costs nothing; with everything cached, a minute.
-    wait $mac || { cat "$out" >&2; echo "push: the Mac's part does not compile; nothing is pushed" >&2; good=0; }
+    if wait $mac; then grep '^kept:' "$out" || :; echo "push: the Mac's part: type-checked (every function of app, shell/ui_shell, shell/ui_keys, apple_glass) and compiled to IR (macos-arm64, what the program reaches); not linked or run"; else cat "$out" >&2; echo "push: the Mac's part does not compile; nothing is pushed" >&2; good=0; fi
     wait $steps || { cat "$out.steps" >&2; echo "push: the walks (checks/walks/gate.sh); nothing is pushed" >&2; good=0; }
-    if wait $others; then tail -1 "$out.others"; else cat "$out.others" >&2; echo "push: the Windows, the Android or the iPhone app; nothing is pushed" >&2; good=0; fi
+    if wait $others; then grep -E '^(kept|others):' "$out.others"; else cat "$out.others" >&2; echo "push: the Windows, the Android or the iPhone app; nothing is pushed" >&2; good=0; fi
     wait $autofill || { cat "$out.fill" >&2; echo "push: AutoFill's library ($fill) fails; nothing is pushed" >&2; good=0; }
-    if [ -n "$next" ]; then wait $next || { good=0; echo "push: Blood 0.0.25 (next.sh); nothing is pushed" >&2; }; cat "$out.next" >&2; fi
+    if [ -n "$next" ]; then wait $next || { good=0; echo "push: a copy is wiped in place of a secret (next.sh); nothing is pushed" >&2; }; cat "$out.next" >&2; fi
     # Two and three devices, as programs of their own: on 2026-12-27 a fault of theirs that no test here has was pushed. Then on their folder, whether the disk
     # tells a session of the vault from one of its decoy (ui_secure/app/onlooker.py; with one device, a minute and a half: slow.sh has both).
     rm -rf "$ws.devices"; walks=

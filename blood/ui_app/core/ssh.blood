@@ -118,13 +118,15 @@ fn others() -> Vec<Listed> needs { app.device.Disk } {
 /// This device has no main vault any more. A disk that takes no write may still let go: then the whole list goes, and another home's keys are in it again at its
 /// next unlock (`keep`). False: something of this vault's is still there.
 pub fn clear() -> bool needs { app.device.Disk } {
-    let left = others()
+    // Which of a list that cannot be read are the other home's is not known: the whole of it goes, as above.
+    let left = if app.device.Disk.checked_read(LIST).is_some() { others() } else { [] }
     if left.is_empty() || !app.places.put(LIST, encode(left)) { app.device.Disk.remove(LIST) }
     app.device.Disk.remove(ROOT)
     app.device.Disk.remove(ME)
-    let now = if app.device.Disk.read(LIST) is .Some(b) { decode(b) } else { [] }
+    let .Some(list) = app.device.Disk.checked_read(LIST) else { return false }
+    let now = if list is .Some(b) { decode(b) } else { [] }
     let home = number()
-    !now.any { k => k.home == home } && app.device.Disk.read(ROOT).is_none() && app.device.Disk.read(ME).is_none()
+    !now.any { k => k.home == home } && app.device.Disk.checked_read(ROOT) is .Some(.None) && app.device.Disk.checked_read(ME) is .Some(.None)
 }
 pub fn me() -> u8 needs { app.device.Disk } { let n = std.num.parse_u64(std.text.from_utf8_slice(app.device.Disk.read(ME) ?? []) ?? "") ?? 0; if n > 255 { 0 } else { n.to_u8() } }
 
@@ -132,6 +134,8 @@ pub fn me() -> u8 needs { app.device.Disk } { let n = std.num.parse_u64(std.text
 /// root leaves no share behind. False: not written.
 pub fn keep(o: app.session.Open) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
     let me = o.stored.device
+    // The list has another home's keys, and the vault's file says whose these are: with one of them unread nothing is written.
+    if app.device.Disk.checked_read(LIST).is_none() || app.device.Disk.checked_read(app.stored.MAIN).is_none() { return false }
     let all = others()
     for k in move keys_in(o.contents.entries, me) {
         let key = move k

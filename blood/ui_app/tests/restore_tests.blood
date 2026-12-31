@@ -418,6 +418,30 @@ test "backup first: recover records and an attachment without choosing the backu
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
+test "the run for the third device waits for a save that has the vault on loan: the slot goes over to it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = fresh(4, 0)?
+        app.setup_screens_tests.asked_again(t.k)
+        provide { app.device.Memory(t.f), app.device.Guarded(t.k), app.link.Wire(t.f, "Mac A") } {
+            let s = app.screens_tests.full(0)?
+            let slot = s.open.stored.slot
+            s.sharing.adding.step = .ThirdReady
+            for what in ["save", "close"] {
+                s.running = [app.Running { id: 1, span: .Vault, what: what.clone() }]
+                assert s.saving()
+                s.poll_adding()
+                assert s.sharing.adding.step == .ThirdReady && s.open.there() && s.open.stored.slot == slot && s.error.is_empty()
+            }
+            // It is back: the run is looked at, and this one has nobody in it.
+            s.running = []
+            s.poll_adding()
+            assert !s.sharing.adding.on() && !s.error.is_empty()
+            s.close()
+        }
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
 @tag("slow") @timeout(ms: 600000)
 test "backup first: two and three devices scan once each and complete the selected setup" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
@@ -451,6 +475,7 @@ test "backup first: two and three devices scan once each and complete the select
                 assert t.w.s.screen == .Locked && !t.w.s.has_main && t.w.s.incoming.file.is_empty() && !t.w.s.sharing.adding.on()
                 assert provide { app.device.Memory(t.f) } { !app.stored.has_main() && app.device.Disk.names("slots").is_empty() }
             } else if devices == 3 {
+                app.setup_screens_tests.late(t.k)
                 phone.scan(qr, t.f)
                 for _ in 0..24 { t.turn(104); phone.turn(t.f) }
                 // Both devices continue without a second approval or scan.

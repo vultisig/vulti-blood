@@ -1,6 +1,8 @@
 # The app's fast gate on a machine of GitHub's, so that a red main is seen within minutes whoever pushed (checks/ci/fast.sh says what it runs and what it
 # leaves to blood/ui_app/push.sh). By night the same with nothing kept from before, and the slow tests. Under decision 68's limits: this repository's
 # code only, no secrets, nothing signed, published or released, actions pinned by commit id, read-only; test vaults and made-up keys alone.
+# By night also: the core's tests with the slow vectors (in the slow job) and the 24 harnesses outside the root workspace (the others job).
+# The compiler is the pinned one, built on the runner from release/pins by the recipe and refused unless its SHA-256 is the pin's (checks/ci/tools.sh).
 # Kept between runs (actions/cache, written by main alone): the tools by their pins, and Blood's stores, which answer by the content of each source
 # (blood/ui_app/db.sh). The nightly run takes neither store, so what a store could hide shows within a day.
 # On main at every push; on a branch only by hand (Run workflow): each run holds one runner for 7 to 12 minutes, and main's own run should not wait behind
@@ -13,14 +15,22 @@ on:
   schedule:
     - cron: "17 2 * * *"
   workflow_dispatch:
+    inputs:
+      which:
+        description: "By hand: all of it, or one job (fast, slow, others)"
+        default: all
+        type: choice
+        options: [all, fast, slow, others]
 permissions:
   contents: read
 concurrency:
-  group: gate-${{ github.event_name }}-${{ github.ref }}
+  # A run by hand of one job must not end a run by hand of another (it did, 2026-12-31: 'fast' ended 'others' after 97 minutes).
+  group: gate-${{ github.event_name }}-${{ github.ref }}-${{ inputs.which }}
   cancel-in-progress: true
 env: { VT: /opt/vt-gate, BLOOD_CACHE_DIR: /opt/vt-gate/cache, VB_DB: /opt/vt-gate/db }
 jobs:
   fast:
+    if: github.event_name != 'workflow_dispatch' || inputs.which == 'all' || inputs.which == 'fast'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -31,24 +41,22 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
-            /opt/vt-gate/dl
-            /opt/vt-gate/seed
+            /opt/vt-gate/compiler
             /opt/vt-gate/src
             /opt/vt-gate/std
             /opt/vt-gate/std-of
-          key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'blood/ui_app/workspace.sh') }}
+          key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
       - name: Tools
         run: checks/ci/tools.sh
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         if: steps.tools.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
         with:
           path: |
-            /opt/vt-gate/dl
-            /opt/vt-gate/seed
+            /opt/vt-gate/compiler
             /opt/vt-gate/src
             /opt/vt-gate/std
             /opt/vt-gate/std-of
-          key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'blood/ui_app/workspace.sh') }}
+          key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
       - name: Blood's stores from the last run on main
         if: github.event_name == 'push'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
@@ -56,8 +64,8 @@ jobs:
           path: |
             /opt/vt-gate/cache
             /opt/vt-gate/db
-          key: gate-stores-${{ hashFiles('checks/ci/tools.sh', 'blood/ui_app/workspace.sh') }}-${{ github.sha }}
-          restore-keys: gate-stores-${{ hashFiles('checks/ci/tools.sh', 'blood/ui_app/workspace.sh') }}-
+          key: gate-stores-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}-${{ github.sha }}
+          restore-keys: gate-stores-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}-
       - name: The fast part
         run: . "$VT/env.sh" && checks/ci/fast.sh "$RUNNER_TEMP/ws"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
@@ -66,16 +74,75 @@ jobs:
           path: |
             /opt/vt-gate/cache
             /opt/vt-gate/db
-          key: gate-stores-${{ hashFiles('checks/ci/tools.sh', 'blood/ui_app/workspace.sh') }}-${{ github.sha }}
+          key: gate-stores-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}-${{ github.sha }}
   slow:
-    if: github.event_name != 'push'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.which == 'all' || inputs.which == 'slow'))
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
       - run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            /opt/vt-gate/compiler
+            /opt/vt-gate/src
+            /opt/vt-gate/std
+            /opt/vt-gate/std-of
+          key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
       - name: Tools
         run: checks/ci/tools.sh
-      - name: The slow tests, the walks, what stays in memory
-        run: . "$VT/env.sh" && VB_DB=off blood/ui_app/slow.sh "$RUNNER_TEMP/ws"
+      - name: The core's tools (Blood 0.0.22 and Rust, each by its SHA-256)
+        run: checks/ci/core-tools.sh
+      - name: The slow tests, the walks, what stays in memory; then the core's tests with the slow vectors
+        run: . "$VT/env.sh" && . "$VT/core-env.sh" && VB_DB=off blood/ui_app/slow.sh "$RUNNER_TEMP/ws"
+  # By night, and by hand: the 24 harnesses outside the root workspace, all of them (scripts/check-others.sh; harness-ct is not one of them:
+  # it is no test harness and wants valgrind). 137 minutes on 4 cores when measured (reports/speed-of-work). Its table and verdict are
+  # the run's summary. Read the last night's before a landing:
+  #   gh api 'repos/vultisig/vulti-blood/actions/workflows/gate.yml/runs?event=schedule&per_page=1' --jq '.workflow_runs[0] | .conclusion, .head_sha, .html_url'
+  # and the job by name in that run:
+  #   gh api repos/vultisig/vulti-blood/actions/runs/<id>/jobs --jq '.jobs[] | .name + ": " + (.conclusion // .status)'
+  others:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.which == 'all' || inputs.which == 'others'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false }
+      - run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
+      - id: coretools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            /opt/vt-gate/blood22
+            /opt/vt-gate/rust
+          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh', 'BLOOD_VERSION.sha256') }}
+      - name: The core's tools (Blood 0.0.22 and Rust, each by its SHA-256)
+        run: checks/ci/core-tools.sh
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        if: steps.coretools.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        with:
+          path: |
+            /opt/vt-gate/blood22
+            /opt/vt-gate/rust
+          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh', 'BLOOD_VERSION.sha256') }}
+      # What cargo downloads, by the lock files: sources only, nothing built. Every build of the night is from nothing.
+      - id: crates
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/vulti-mirror.git
+          key: gate-crates-${{ hashFiles('**/Cargo.lock') }}
+      - name: The 24 harnesses outside the root workspace
+        run: . "$VT/core-env.sh" && CARGO_TARGET_DIR="$RUNNER_TEMP/others" scripts/check-others.sh
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        if: "!cancelled() && steps.crates.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'"
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/vulti-mirror.git
+          key: gate-crates-${{ hashFiles('**/Cargo.lock') }}

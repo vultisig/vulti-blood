@@ -1355,6 +1355,47 @@ scripts, the wasm page. Linux: fast 844/844, slow 17/17, walk 520/0. Mac compile
 second half can run now: the same paste check on a build of fa7dc2359: 0 wanted. Linux: fast 844/844, slow 17/17,
 walk 520/0, the paste check green. Mac compiled to IR only (uncalled functions not type-checked), never linked.
 
+**141. main is green: aa915b8dc (2026-12-31 05:20 UTC), batch 5. Do NOT start a big build from it: ONE landing
+follows near 10:30 UTC that moves everything to Blood 0.0.27 (compiler 565f42c7b, toolkit 7877893d) with the
+night's mends; entry 142 will name it "pins moved, build this".** Until then: answer the waiting entries that need
+no build (installed-names.md, the paste check of entry 140). Two faults are known on aa915b8dc and mended in that
+landing: one of the watch screens (do not build the watch from it), and the order and times of files after a Lock
+over Get's store. The Mac type-checks here, with its packages; it was not linked or run.
+
+**142. START HERE from now on: `reports/production/TEST-NOW.md` on main.** One page, a row per platform: where the
+package is, its SHA-256, how to install, what to try first, what is known not to work. Run it top to bottom and
+write what you saw under each row's name in your RESULTS file. Ready now: the browser extension (load it in Brave
+as the page says). The other rows fill in during the morning of 31 December (UTC); the Mac's own build row comes
+with the landing near 08:00 UTC. This replaces the waiting entries that ask for a build; the ones that ask for a
+fact (installed-names.md) still stand.
+
+**143. STOP entry 132 (Safari) until the owner has allowed two development profiles.** Entry 132 said Safari needs
+no profile: the extension needs none, but the app does, or there is no shared folder and Safari finds no app.
+Wanted on team 243DQ8379V, development only: `org.vulti.blood.try` and `org.vulti.blood.try.autofill` (AutoFill,
+App Groups, Keychain Sharing). Register nothing until an entry here says the owner has allowed it. Brave/Chrome
+needs none of this: do that row of TEST-NOW.md now.
+
+**144. Replacing `org.vulti.blood`: entries 122 and 123 are lifted ONLY when the owner has said that the vaults in the
+installed build 26.45 (4420) are test vaults.** That word is asked for and not yet given. Until an entry here says
+it is given: build everything, install only what installs beside it (the trial builds), and do not install over
+or remove `org.vulti.blood` on any device. When it is given, decision 82's conditions hold: test vaults only,
+version above the one replaced, what was installed written into RESULTS first, nothing uploaded or notarized.
+
+**145. The owner has spoken: "yes they are trial vaults" (decision 89). Entry 144 is answered: `org.vulti.blood`
+may be installed over or removed** on the Mac, iPhone, Watch and Pixel, under decision 82's conditions: test vaults
+only, a version above the one replaced, what was installed written into RESULTS first (the scripts write
+installed.txt), nothing uploaded or notarized. The released app `org.vulti.app` is not touched. Run your part of
+`reports/production/TEST-NOW.md` top to bottom, install lines included.
+
+**146. PINS MOVED, BUILD THIS: main is 75a4fb6ef (2026-12-31 06:17 UTC), on Blood 0.0.27 (compiler 565f42c7b,
+toolkit 7877893d).** Fast gate only (902 of 902; the slow gate runs behind it and moves `release/green`). In it:
+the Mac's build scripts with Safari and AutoFill, a share taken by its scanned code, the night's mends. Build the
+Mac app and the extensions from this commit, by `reports/production/TEST-NOW.md`. The Mac type-checks here; it was
+not linked or run by anybody but you.
+
+**147. main is 140106db0 (third landing): the same program as 75a4fb6ef for the Mac** (nothing under `blood/`
+differs); either will do. It adds the iPhone for a real phone and the mended watch scripts.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
@@ -2341,6 +2382,49 @@ inside), built from `vulti-wip/ext-hosts-at-start` `541e879c` plus the six trial
 `com.vulti.blood.try.host.json` now lies in `.../Google/Chrome/NativeMessagingHosts/` too, copied by hand, the same
 bytes as the one in Brave's folder; the released app's two files there have the same sha256 before and after. The
 owner's five steps in `chrome-try.md` can be taken now; real Touch ID and the shipping app with a vault are theirs.
+
+**145, the Mac's test build** (Mac, 31 Dec, 10:28 to 10:45 +04; `scripts/test-now/mac.sh` at
+`vulti-wip/mac-extensions-now` `2cad3ccb`, its first run on a Mac; a checkout and folder of the Mac session's own).
+**The app and the image are built and signed; NOTHING is installed. Safari's extension and AutoFill are NOT in it,
+and the script ends 1 at its last lines.**
+- app `Vulti Blood.app`, `org.vulti.blood` 26.46 (4422), team 243DQ8379V, hardened, the profile inside (taken from the
+  installed app; `profiles.py`: "app: fits", "autofill: fits", "both are here"), app group and keychain group
+  `243DQ8379V.org.vulti.blood.shared`; in it: `vulti-blood`, `vulti-mcp`, `vulti-native-host`,
+  `Resources/BrowserExtension`, the words. About 16.5 MB. Program sha256
+  `454c8392581b0631f1b1d34321ac8165f1bb91e9b254244091e0f34a023deb4e`; `Vulti-Blood-26.46-4422-local.dmg` 10,027,922
+  bytes, sha256 `09a3f35bc151653b14634c1ed9e59137a17b6fc9b505831445861a017703ef3e`. Compiler built here:
+  `blood 0.0.27 (#2c0dcd19, store vintage #b6a0044a)`. macOS 26.6.
+- **Fault 1: both extension builds end with `extension: it is another version than blood/ext/browser` and `bundle:
+  taken away again`** (`autofill.log`, `safari.log`): the two .appex ARE made and signed (Safari 385,188 bytes,
+  AutoFill 126,227), then `bundle.sh` refuses them (`own.py check`), so the app is made without either.
+- **Fault 2: `mac.sh: line 72: bad substitution: no closing "}"`**: the last here-document (the apostrophe in
+  "An installed app's vault" inside `${profile:-...}`), so no summary is printed and the exit is 1; the figures above
+  were read by hand.
+- Fault 3: `tools.sh`'s `curl` has no stall limit: the seed's download stood still at 47 MB and ended `curl: (56)
+  Recv failure: Operation timed out` after about 25 minutes; the same file fetched by the iOS agent was copied, its
+  SHA-256 checked against the pin, and unpacked by hand. The owner said yes to that download.
+- Before (condition 3; `installed.txt` is kept beside the build, not copied here: it lists the owner's file names):
+  `/Applications/Vulti Blood.app` 26.45 (4420), `org.vulti.blood`, team 243DQ8379V, the same app group and keychain
+  group, with `VultiAutoFill.appex`; running since 17 h. Its data: the folder `Vulti Blood` in Application Support and
+  the group container `243DQ8379V.org.vulti.blood.shared`. The owner: only test vaults.
+- Not done: any install; the "Check first" list (it needs the app started under `org.vulti.blood`, which is the
+  installed app's vault: the owner is asked).
+
+**145, rebuilt and INSTALLED on the Mac** (31 Dec, 10:33 to 10:35 +04; `vulti-wip/mac-now-mend` `56922ef5b`; the
+script ends 0 with its summary; `sh -n` and macOS's own `bash -n` pass). The owner to the Mac session: "you can
+replace vulti blood on mac, it's test ony".
+- `Vulti Blood.app` 26.46 (4422), `org.vulti.blood`; **with Safari's extension and AutoFill; missing: nothing**;
+  profile: the installed app's own (`profiles/app.provisionprofile`). `Contents/PlugIns`: `VultiAutoFill.appex`
+  (`org.vulti.blood.autofill`, its profile inside) and `VultiSafari.appex` (`org.vulti.blood.safari`), team 243DQ8379V;
+  `codesign --verify --deep --strict`: valid, with both inside. Program sha256
+  `741102278b0dacb76551fff82006d534d0bf667551a42c036c84bc9d6478b91c`; `Vulti-Blood-26.46-4422-local.dmg` sha256
+  `34ca2d5c0d60729a087fc4dac07e932fe79de200bc7c2bd3e05cfd96b656f56c`.
+- Installed by the script's own lines: the old app quit by its id, MOVED to `Vulti Blood (before).app` beside the
+  build (26.45 (4420), not deleted), the new one copied to /Applications, both other copies forgotten by Launch
+  Services, started. It runs; no crash report. `pluginkit`: `org.vulti.blood.safari(26.46)` and
+  `org.vulti.blood.autofill(26.46)`, each once, both in /Applications. The data folder was not touched by the Mac
+  session (last changed 30 Dec 17:04 before the start).
+- "Check first" is the owner's now (what the window shows, Touch ID, the lid, the iPhone beside it).
 
 ## Needs the owner
 

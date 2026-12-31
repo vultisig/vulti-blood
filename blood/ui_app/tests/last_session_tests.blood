@@ -4,7 +4,7 @@ namespace app.last_session_tests
 const T0: u64 = 1766700000
 /// What the main vault's sessions write beside the slots: here by name, so that one the app forgets is missed.
 const AMONG: [str; 4] = ["main/main.log", "main/roster.json", "main/activity.bin", "main/done.json"]
-const AFTER: [str; 6] = ["ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin"]
+const AFTER: [str; 7] = ["ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "passkeys.json"]
 
 fn says(all: [str], f: str, after: u64, before: u64) -> bool {
     let at: Option<u64> = .None
@@ -50,8 +50,8 @@ test "a session of the vault and one of its decoy leave the files beside the slo
         let m = app.quick.memo(made.unlocked)?
         assert app.run(.Quick { work: app.quick.work_of(made, m) }) is .Rebuilt { .. }
         assert left_out(said) == ""
-        // All that is looked at is there. This vault has no signing root: something in its place.
-        assert app.ssh.keep(made) && app.device.Disk.write("ssh-root.bin", [1])
+        // All that is looked at is there. This vault has no signing root, and only a phone has the list of passkeys: something in their place.
+        assert app.ssh.keep(made) && app.device.Disk.write("ssh-root.bin", [1]) && app.device.Disk.write("passkeys.json", [1])
         assert app.run(.Quick { work: app.quick.work_of(made, m) }) is .Rebuilt { .. }
         assert left_out(said) == ""
         for n in AMONG { assert app.device.Disk.read(n).is_some() }

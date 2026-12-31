@@ -1,0 +1,25 @@
+namespace app.phone
+
+fn pixels_of(png: [u8]) -> Option<app.keys.Pixels> { provide { app.device.Png } { app.device.Pictures.pixels(png) } }
+
+// Sharp codes are where ZXing's search for the corners now and then goes wrong: about 7 in 100 (14 of 200 made here).
+test "a code image that an app saved is read, whichever key it holds" {
+    let seed: u64 = 12345
+    for _ in 0..60 {
+        let hex: str = ""
+        for _ in 0..614 {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407)
+            let d = (seed >> 60).to_u8()
+            hex.push(std.text.from_utf8_lossy([if d < 10 { 48 + d } else { 55 + d }]))
+        }
+        let text = "VULTIK1:$hex"
+        let .Some(p) = pixels_of(app.device.code_png(text) ?? []) else { assert false; return }
+        let .Bytes { bytes } = code_of(.Pixels { pixels: ui_shell.picture.Pixels { width: p.width, height: p.height, rgba: p.rgba.clone() } }) else { assert false; return }
+        assert pairing.unlink_qr(std.text.from_utf8_lossy(bytes)) == text
+    }
+}
+
+test "a picture without a code still has none" {
+    let blank = ui_shell.picture.Pixels { width: 200, height: 200, rgba: Vec.filled(160000, 255) }
+    assert code_of(.Pixels { pixels: move blank }) is .No
+}

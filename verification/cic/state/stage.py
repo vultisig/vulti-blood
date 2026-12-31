@@ -58,10 +58,13 @@ elif group=='projected':
         'state':['open: app.session.Open'],
         'core/session':['stored: app.stored.Stored','unlocked: u64 = 0'],
         'core/stored':['decoy: bool = false'],
-        'core/device':['strict: bool = false, mine: bool = false, kept: bool = false'],
     }.items():
         for field in fields:
             assert field in (base/(file+'.blood')).read_text()
+    # Soft has more fields than the three Soft.may reads (holds, since dd9d1b3e): each of the three is asked for in its declaration.
+    soft,=[l for l in (base/'core/device.blood').read_text().splitlines() if l.startswith('pub struct Soft {')]
+    for field in ['strict: bool = false','mine: bool = false','kept: bool = false']:
+        assert soft.count(field)==1
     body.extend(['struct Stored { decoy: bool }','struct Open { stored: Stored, unlocked: u64 }',
                  'struct App { open: Open }','struct Soft { strict: bool, mine: bool, kept: bool }',
                  'struct Entry { deleted: bool, retired_at: u64 }'])

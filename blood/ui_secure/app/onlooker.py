@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Whether the disk tells, after any step, that the open vault was the decoy. Linux.
-  onlooker.py [-v] <vulti-ui> <folder devices.sh made> [one|two]      with one device or two alone; both take five minutes on 4 cores
+  onlooker.py [-v] [busy] <vulti-ui> <folder devices.sh made> [one|two]      with one device or two alone; both take five minutes on 4 cores
+  busy: beside twice as many busy loops as there are cores. A save takes the vault longer than its decoy, and on a machine with other work that shows.
 The same steps from the same files, many times each: once by the vault's name, once by another. After each step it looks at the folder as somebody who
 finds the disk may, without the bytes in the files:
   there    which files there are            size    of each
@@ -13,9 +14,9 @@ What only chance orders differs from run to run, so each value of each file is c
 followed the name is looked at again in twice as many NEW runs, and counts only if it does there too. Ends with 1 if one does.
 Not seen here: the time of creation, which Linux lets nobody set. Counted and not wrong: the sizes in GROWS, which tell only somebody who has a copy of the
 folder from before the session as well, and to them the bytes that changed say the same."""
-import collections, concurrent.futures, ctypes, json, math, os, shutil, struct, subprocess, sys, tempfile, threading, time
+import atexit, collections, concurrent.futures, ctypes, json, math, os, shutil, struct, subprocess, sys, tempfile, threading, time
 from pathlib import Path
-loud = "-v" in sys.argv; args = [a for a in sys.argv[1:] if a != "-v"]; app, made = (Path(a).resolve() for a in args[:2])
+loud = "-v" in sys.argv; busy = "busy" in sys.argv; args = [a for a in sys.argv[1:] if a not in ("-v", "busy")]; app, made = (Path(a).resolve() for a in args[:2])
 BOTH = {"one": [False], "two": [True]}.get("".join(args[2:]), [False, True])
 room = Path(tempfile.mkdtemp(prefix="onlooker")); REAL, OTHER = "blood test one", "some other name"
 RUNS = int(os.environ.get("ONLOOKER_RUNS", 10))
@@ -90,13 +91,17 @@ class Eye:
 # With two devices one goes on only when the other was looked at: else what it does next falls into this step of the other or the next, as the machine is
 # busy, and a session of the vault takes other times than one of the decoy.
 # The first save of the one, too, waits until the other was looked at after opening: that is how two in three folders were red on 2026-12-27.
-AFTER = {"Mac A, open": "Mac B, open", "Mac A, save": "Mac B, sync", "Mac A, sync": "Mac B, save", "Mac B, save": "Mac A, sync"}
+# Mac B's own save waits for the look at Mac A after its change: what came sooner than that look counted as a part of the change, and a save takes the vault
+# longer than its decoy, so on a machine with other work the next step had one in the vault alone (2026-12-30: 22 values, all of that one save).
+AFTER = {"Mac A, open": "Mac B, open", "Mac A, save": "Mac B, sync", "Mac B, sync": "Mac A, change", "Mac A, sync": "Mac B, save", "Mac B, save": "Mac A, sync"}
 
-def walk(d, script, called, link, looks, seen=None):
+def walk(d, script, called, link, looks, seen=None, holds=False):
     """One device's walk; what is on its disk at each step of `looks`, by its name. `seen`: the steps that were looked at, of both devices."""
     lines = script.strip().split("\n"); steps = [l.split("  <- ")[0] for l in lines]
     (d / "s.txt").write_text("\n".join(steps) + "\n"); began = time.time_ns(); eye = Eye(d); out = {}
     env = dict(os.environ, VULTI_STOPS="1", VULTI_NAME=called, VULTI_LINK=str(link))
+    # The jobs beside the window, and a key that keeps Get's store waiting until Lock comes.
+    if holds: env |= dict(VULTI_THREADS="1", VULTI_KEY_HOLDS="1")
     p = subprocess.Popen([app, "walk", d, d / "s.txt"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env); end = time.time() + 120
     try:
         for l in lines:
@@ -135,6 +140,9 @@ def session(d, two, real, kind, n=0, looks=True):
     """One session in a copy of `d`'s devices, with everything it left behind at each step. `kind`: what is done in it."""
     name = REAL if real else OTHER; site = SITE[two]
     k = dict(name=name, n=n + 1, m=n + 2, site=site, get="press\tGet" if real else "gethold")
+    if kind == "cut":
+        s = "\n".join([ALONE, save("new.example", "Onlooker pass 77 x").removesuffix("press\tSave") + "lockstore", "wait\tlocked\t5\nsleep\t1  <- lock over the store"])
+        return walk(d / "a", fill(s, **k), "Mac A", d / "link", looks, holds=True)
     if not two:
         s = "\n".join([ALONE] + ([MORE] if kind == "work" else SEED[:1] if kind == "seed" else SHOW if kind == "show" else []) + [LOCK] + ([GET] if kind == "work" else []))
         return {f"{a}": v for a, v in walk(d / "a", fill(s, **k), "Mac A", d / "link", looks).items()}
@@ -199,15 +207,22 @@ def short(v):
     """The values, and how many runs had each."""
     c = collections.Counter(v); return str(v[0]) if len(c) == 1 else " ".join(f"{k}x{c[k]}" for k in sorted(c)[:12])
 
+def keeps_reading_times():
+    """Whether this disk says when a file was read, as `noatime` does not: then nothing here could see a reading."""
+    f = room / "read"; f.write_bytes(b"x"); os.utime(f, (10**9, 10**9)); f.read_bytes(); t = f.stat().st_atime; f.unlink(); return t > 10**9
+if not keeps_reading_times(): sys.exit(f"onlooker: {room} is on a disk that does not keep the time of reading")
+loops = [subprocess.Popen([sys.executable, "-c", "while True: pass"]) for _ in range(2 * os.cpu_count() if busy else 0)]
+atexit.register(lambda: [p.kill() for p in loops])
+
 began = time.time()
 with concurrent.futures.ThreadPoolExecutor(4) as pool:
     jobs = {(two, last): pool.submit(start, two, last) for two in BOTH for last in ("vault", "decoy")}
     STARTS = {k: j.result() for k, j in jobs.items()}
 wrong = looked = 0
 for two in BOTH:
-    for kind in ("alone", "work"):
+    for kind in ("alone", "work") if two else ("alone", "work", "cut"):
         steps, said = compare(two, kind, RUNS, 0); looked += len(said)
-        where = f"{'two devices' if two else 'one device'}, {'opened and locked' if kind == 'alone' else 'worked in'}"
+        where = f"{'two devices' if two else 'one device'}, {dict(alone='opened and locked', work='worked in', cut='locked while the store of Get is being made')[kind]}"
         maybe = [k for k, v in said.items() if v[0] < 0.01]
         again = compare(two, kind, 2 * RUNS, RUNS)[1] if maybe else {}
         sure = [k for k in maybe if again.get(k, (1,))[0] < 1e-4]
@@ -215,5 +230,5 @@ for two in BOTH:
         print(f"{where}: {len(steps)} looks, {len(said)} values, {len(maybe)} looked at again, {len(sure)} follow the name; {len(grows)} sizes that grew", flush=True)
         for s, f, what in sure: print(f"  after {s}: {f} {what}: the vault {short(again[s, f, what][1])}, the decoy {short(again[s, f, what][2])}")
         if loud: [print(f"    only once: {k} {said[k][0]:.4f}: {short(said[k][1])}, {short(said[k][2])}") for k in maybe if k not in sure and k not in grows]
-print(f"{looked} values, {wrong} tell the vault from its decoy, {time.time() - began:.0f} s")
+print(f"{looked} values, {wrong} tell the vault from its decoy, {time.time() - began:.0f} s{', beside busy cores' if busy else ''}")
 shutil.rmtree(room); sys.exit(1 if wrong else 0)

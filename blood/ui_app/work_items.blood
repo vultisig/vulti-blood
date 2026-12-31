@@ -419,7 +419,7 @@ fn items_go(mut s: App) {
         .AddCode => return,
         .Gallery { .. } => return,
         .Move { .. } => return,
-        .WifiCode { .. } | .TakePhoto => return,
+        .WifiCode { .. } | .TakePhoto | .Text { .. } => return,
     }
     s.close_form()
     s.fill()

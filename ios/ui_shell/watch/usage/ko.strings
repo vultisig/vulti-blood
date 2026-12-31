@@ -1,0 +1,2 @@
+NSBluetoothAlwaysUsageDescription = "Vulti는 워치가 잠금 해제를 도울 때 가까이 있는지 확인합니다.";
+NSNearbyInteractionUsageDescription = "Vulti는 워치가 얼마나 가까운지 측정하여 곁에 있을 때만 잠금 해제를 돕게 합니다.";
