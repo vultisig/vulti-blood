@@ -23,9 +23,10 @@ fn page(s: App, mut v: ui.View<Msg>, gap: f32, body: |mut ui.View<Msg>| -> ()) {
 
 fn say_button(s: App, mut v: ui.View<Msg>, key: str, en: str, face: app.look.Face, on: bool, c: app.look.Ink, move msg: Msg) {
     if s.words.os.phone() && (face == .Pale || face == .Filled) {
-        let (pt, pad, high) = sheet_letters(s.words.os == .Ios, s.phone_action_pt)
+        let ios = s.words.os == .Ios
+        let (pt, pad, high) = sheet_letters(ios, s.phone_action_pt)
         let wide = sheet_one(s.sheet_wide(), v.measure_text(s.t(en), app.look.font(pt, ui.FACE_SEMIBOLD)) + pad)
-        app.look.sheet_action(mut v, key, s.t(en), face == .Filled, on, c, move msg, wide, high, pt, s.words.os == .Ios)
+        app.look.sheet_action(mut v, key, s.t(en), face == .Filled, on, c, move msg, wide, high, pt, ios)
         return
     }
     app.look.button(mut v, key, s.t(en), face, on, c, move msg)
