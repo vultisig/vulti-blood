@@ -274,7 +274,7 @@ If it says "This browser could not start the demo", send the console's line.
 
 **The artifact is this module since December 30, 22:26 UTC** (commit `ff3205e50`, by which the page's last line names compiler and toolkit and says that they are proposed, not final; built again, the same module; the archive with that line: 4,518,327 bytes, SHA-256 `06043e02d54940d5eedce4ae9b976ee5aeb656a6534496d0f6d53fe11b5757cf`). On its very files before the update: a vault on one device made by the build that was there (`c74a554e`, app `ad9ec761`, the same bytes by SHA-256) opens by its picture and by its code, with its login; `stays` 30, `kept` 23, `logins` 18, `three` 28, 0 bad; in the host's own viewer on this machine: a vault, a backup, loaded again, unlocked, no error. After it: all 22 files there have the SHA-256 of ours. Nobody has opened it on claude.ai yet, as far as is known here.
 
-**The committed module since December 31** is by these two, from main `bd06abde7`: Build `aa3c1eed`, 9,669,081 bytes, SHA-256 `066a9149a4bd6b9864476ec247c3274138dfef1a87ba10984e2d2798fe731c12`. A login saved, both devices locked, then any 8 bytes of its password looked for in the module's memory, three times each: pasted 12 characters 0, pasted 24 characters 0, typed 12 characters 0. The artifact's files, by the same check: 0.
+**The committed module since December 31** is by these two, from main `bd06abde7`: Build `aa3c1eed`, 9,669,081 bytes, SHA-256 `066a9149a4bd6b9864476ec247c3274138dfef1a87ba10984e2d2798fe731c12`. A login saved, both devices locked, then any 8 bytes of its password looked for in the module's memory, three times each: pasted 12 characters 0, pasted 24 characters 0, typed 12 characters 0. The module before it: 20 places and more after a paste of 12. The artifact's files, by the same check: 0.
 
 **The module's code is made by LLVM 18.1, not by libLLVM 20.1,** whatever `BLOOD_RELEASE_CC` says (seen with `strace` over a whole release build): clang 18.1.3 compiles 1,429 files of LLVM's own language, `wasm-ld` 18.1.3 optimizes and links them; libLLVM 20.1 is opened for the std store only. No C goes into the module.
 
@@ -314,11 +314,15 @@ node web-demo/drops.cjs                                # 383 drops, two minutes
 
 ## A public link
 
-NOT published yet. `web-demo/publish.sh` puts `web-demo/page` of main on the branch `gh-pages`, a commit more each time, never replaced; without `--push` it only shows what would change. Tried against a repository on this machine, and the page then opened from a folder of a plain web server, as Pages has it: three steps of the guide, no error.
+**Public since December 31, 02:12 UTC, by the owner's word ("Push gh-pages"):** https://vultisig.github.io/vulti-blood/ (all devices) and https://vultisig.github.io/vulti-blood/app.html (the full app), branch `gh-pages` at `a797baf29`, Build `aa3c1eed` of commit `86a94973f`. GitHub says that it was deployed; the address itself was not opened from this machine, which may not reach it. On that build: `index.html` 736 checks in 45 walks, 80 with keys, 23 long, `drops.cjs` 383 of 383; the app's page 515 and 23; `host.cjs` 22 and 21; walks from a subfolder of a plain web server, as Pages has it: 0 bad.
+
+`web-demo/publish.sh` puts `web-demo/page` of a commit there, a commit more each time, never replaced; without `--push` it only shows what would change. It refuses a commit that is not on main, and a page whose memory still holds 8 bytes of a password after both devices are locked (`paste.cjs`: pasted 12 and 24 characters, typed 12, three times each; the page of December 30 fails it). The first push came before these two rules.
+
+- The full app keeps its vaults in the browser under the address `vultisig.github.io`, which every project page of that account shares: another page there could read them. Test vaults only.
 
 - Nothing in it needs `SharedArrayBuffer` or a header of its own. The content policy stands in the page and does not bind the workers; Pages cannot send it as a header.
 - Pages picks the compression itself; `.br` files of ours it would not serve as such. So a visitor loads between 3.0 MB (brotli) and 10.1 MB (none). Not measured: this machine may not reach `vultisig.github.io`.
-- Read again before publishing: the text files, and the texts in both modules, for paths, names, addresses and keys. Nothing but the licence's names, `vulti.org` and format words such as "BEGIN OPENSSH PRIVATE KEY", with no key after it.
+- Read before the first push: the text files, and the texts in both modules, for paths, names, addresses and keys. Nothing but the licence's names, `vulti.org` and format words such as "BEGIN OPENSSH PRIVATE KEY", with no key after it.
 
 ## For the site, on the owner's word
 
