@@ -60,4 +60,13 @@ cp "$root/windows/ui_shell/c/pictures.c" "$t/"; for x in read read-control; do c
 c -c "$here/hold.c" -o "$t/ho.o"; link "$t/ho.o" -o "$out/hold.exe"
 c -c "$here/strike.c" -o "$t/k.o"; link "$t/k.o" -o "$out/strike.exe"
 c -c "$here/cng.c" -o "$t/k.o"; link "$t/k.o" -o "$out/cng.exe"; c -c "$here/caller.c" -o "$t/c.o"; link "$t/c.o" -o "$out/caller.exe" -lws2_32; c -c "$here/as.c" -o "$t/as.o"; link "$t/as.o" -o "$out/as.exe"; c -c "$here/signs.c" -o "$t/signs.o"; link "$t/signs.o" -o "$out/signs.exe" -lversion; c -c "$here/hang.c" -o "$t/h.o"; link "$t/h.o" -o "$out/hang.exe"
+# The released version's own engine and checks/upgrade's driver over it, for moves.py: JVM code, the same for every system. The compiler and the two libraries are tools of the check.
+case " ${ONLY:-} " in *" beside "*) (u=$root/checks/upgrade j=$out/moves; mkdir -p "$t/w/jars/shared" "$t/w/lib" "$t/w/v26.9" "$j"
+    get() { curl -fsSL --retry 6 --retry-delay 20 -o "$2" "$1"; echo "$3  $2" | sha256sum -c > /dev/null; }
+    get https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-compiler-2.4.21.zip "$t/kotlin.zip" 7cc140e76daf416a0424a5557f99afd7ca89ebd463ea1101261e3e01c33e75cd; unzip -q "$t/kotlin.zip" -d "$t"
+    get https://repo1.maven.org/maven2/net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar "$j/jna.jar" b3a9408e7c51e08ef0e3bfcc08f443f6ec0f6191ba8cd7c18d53d2b22e5bdbc0
+    get https://repo1.maven.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar "$j/zxing.jar" 8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82; cp "$j/zxing.jar" "$t/w/lib/zxing-core-3.5.3.jar"
+    export JAVA_HOME=${JAVA_HOME_17_X64:-$JAVA_HOME} JNA=$j/jna.jar; export PATH=$JAVA_HOME/bin:$t/kotlinc/bin:$PATH
+    git -C "$VULTI_SRC" archive fd40ba83ed9e228facafff53b1f6b2c90b1c0f21 android bindings desktop i18n | tar -x -C "$t/w/v26.9"
+    javac -d "$t/w/jars/shared" "$u/Side.java" "$u/Net.java"; sh "$u/jar.sh" engine "$t/w/v26.9" "$t/w/jars/v26.9.jar"; sh "$u/build.sh" "$t/w" v26.9; cp -r "$t"/w/jars/*.jar "$t/w/jars/shared" "$t/w/v26.9/i18n" "$j/") ;; esac
 ls -l "$out"; vb_built_with; "$W/mingw/bin/ld.lld" --version
