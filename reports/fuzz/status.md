@@ -31,6 +31,9 @@ This page is about the port. What concerns the released app goes to the coordina
 (`irohpage` with the package that mends the fourth and the fifth fault, by now on main. The core was main's own; no port was changed for it.) The compiler was built here by the recipe in `../fork/move-0.0.27/compiler.md` and is the file named there, `f77f9ca7...712b`: a second build of the same bytes.
 Its seed: `blood-0.0.27-linux-x86_64.tar.gz` from github.com/anomalyco/blood, release v0.0.27, SHA-256 `cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a`. Since then the long run searches with this compiler.
 
+**31 December, the move to 0.0.27 with the night's mends, `071fb4fd0`** (compiler `565f42c7`, `f77f9ca7...712b`; toolkit `7877893d`): the six programs build, the nine inputs in `found/` are green, and 148,257 kept inputs of 97 targets give no trap and no difference from the Rust.
+`checks/walks/gate.sh` did not build there, for a sheet had no name in the walker; on `238107777`, which names it and changes nothing the fuzzers are built from, it is green with its five kept walks. Linux x86-64 alone; the `twin` program (the network code beside its original) was not built from it.
+
 **31 December, 05:23 UTC: the long run is stopped**, by the coordinating session's order; no new target or search from here. The counts below are the last. The inputs in `checks/fuzz/corpus` are those packed until 30 December; what the run added on the 31st is not packed.
 
 **31 December, the app's storage, read and walked, not fuzzed:** a file that cannot be read for a moment was taken for one that is not there. The core session mends it (`vulti-wip/slot-unreadable`, `vulti-wip/listed-folders`; not on main yet). `checks/walks` has a disk whose reads fail since `fecbe440b`, on a branch with that mend.
