@@ -126,7 +126,7 @@ nft "table inet bad {{ chain o {{ type filter hook output priority 0; }}; chain 
 mkdir -p /etc/netns/{n}; grep ^nameserver /run/systemd/resolve/resolv.conf > /etc/netns/{n}/resolv.conf 2>/dev/null || :""")
     m.write(f"/etc/netns/{n}/hosts", hosts)
 def unhome(m):
-    if hasattr(m, "ns"): m.sh(f"ip netns pids {m.ns} 2>/dev/null | xargs -r kill -9; ip netns del {m.ns}; ip link del {m.ns}o 2>/dev/null; nft delete table ip {m.ns}; rm -rf /etc/netns/{m.ns}", must=False)
+    if hasattr(m, "ns"): m.sh(f"rm -rf /dev/shm/trav-{m.name} /dev/shm/trav-{m.name}.pcap; ip netns pids {m.ns} 2>/dev/null | xargs -r kill -9; ip netns del {m.ns}; ip link del {m.ns}o 2>/dev/null; nft delete table ip {m.ns}; rm -rf /etc/netns/{m.ns}", must=False)
 
 # ---- what goes wrong on the way, in the app's own network alone
 def bad(m, rules): m.sh(f"ip netns exec {m.ns} nft 'flush chain inet bad o; flush chain inet bad i; " + "; ".join(f"add rule inet bad {c} {x} drop" for x in rules for c in "oi") + "'")
@@ -186,29 +186,29 @@ class Script:
             x = R[i] if len(R) > i else None; g[k] = None if not x or not x[0] else (int(x[3].split("from=")[1].split()[0]) - s.m.off if "from=" in x[3] else x[2])
         return g
 def say(what, v, **more):
-    g = sorted(x for x in v if x is not None); d = dict(place=place, way=way, public=PUBLIC, logins=LOGINS, build=ui.name, what=what, n=len(v), came=len(g), median=round(statistics.median(g)) if g else None, worst=round(g[-1]) if g else None, all=[None if x is None else round(x) for x in v], sure=round(a.sure + b.sure, 1), at=time.strftime("%FT%TZ", time.gmtime()), **more)
+    g = sorted(x for x in v if x is not None); d = dict(place=place, way=way, public=PUBLIC, logins=LOGINS, build=ui.name, disk="memory", what=what, n=len(v), came=len(g), median=round(statistics.median(g)) if g else None, worst=round(g[-1]) if g else None, all=[None if x is None else round(x) for x in v], sure=round(a.sure + b.sure, 1), at=time.strftime("%FT%TZ", time.gmtime()), **more)
     with open(new / "results.jsonl", "a") as f: f.write(json.dumps(d) + "\n")
     print(f"{way:3} {what}: {len(g)} of {len(v)}, median {d['median']} ms, worst {d['worst']} ms   {d['all']}", flush=True)
 def both(sa, sb, name, ha=None, hb=None, most=600):
     ha, hb = ha or f"{a.dir}/a", hb or f"{b.dir}/b"; pa, pb = walk(a, ha, name + "-a", sa.text()), walk(b, hb, name + "-b", sb.text()); return pa, pb
 def trace(on):
     """The heads of all packets of both homes, for a slow one: when each went and came and how long it was; what is in them is sealed."""
-    for m in M.values(): m.sh(f"cat {m.dir}/dump.pid 2>/dev/null | xargs -r kill 2>/dev/null; rm -f {m.dir}/dump.pid; sleep .2; " + (f"cd {m.dir}; (ip netns exec {m.ns} tcpdump -Z root -ni in0 -s 100 -w dump.pcap >/dev/null 2>&1 & echo $! > dump.pid)" if on else ":"), must=False)
+    for m in M.values(): m.sh(f"cat {m.dir}/dump.pid 2>/dev/null | xargs -r kill 2>/dev/null; rm -f {m.dir}/dump.pid; sleep .2; " + (f"cd {m.dir}; (ip netns exec {m.ns} tcpdump -Z root -ni in0 -s 100 -w /dev/shm/trav-{m.name}.pcap >/dev/null 2>&1 & echo $! > dump.pid)" if on else ":"), must=False)
 def keep(name, v, most, **more):
     """Both sides' logs, lines and packets, when one took longer than `most` ms or did not come."""
     if all(x is not None and x <= most for x in v): return
     d = new / "slow" / f"{time.strftime('%m%dT%H%M%S', time.gmtime())}-{ui.name}-{way}-{name}"; d.mkdir(parents=True)
     for w, m in M.items():
         shutil.copy(new / f"{name}-{w}.log", d)
-        for f in (f"run/{name}-{w}.txt", "dump.pcap"): (d / (w + "-" + f.split("/")[-1])).write_bytes(subprocess.run(m.argv(f"cat {m.dir}/{f}"), capture_output=True).stdout)
+        for f in (f"{m.dir}/run/{name}-{w}.txt", f"/dev/shm/trav-{w}.pcap"): (d / (w + "-" + f.split("/")[-1])).write_bytes(subprocess.run(m.argv(f"cat {f}"), capture_output=True).stdout)
     (d / "values.json").write_text(json.dumps(dict(ms=v, most=most, ahead={w: m.off for w, m in M.items()}, **more))); print(f"     kept: {d}", flush=True)
 def finish(pa, pb, sa, sb, name, most=600):
     end(pa, most); end(pb, 60); ga, gb = sa.read(name + "-a"), sb.read(name + "-b")
     if sa.wrong or sb.wrong: print("     wrong:", len(sa.wrong) + len(sb.wrong), (sa.wrong + sb.wrong)[:4], flush=True)
     return ga, gb
 def fresh():
-    """Each part begins with the vault as it was made."""
-    for w, m in M.items(): m.sh(f"rm -rf {m.dir}/run {m.dir}/{w}; cp -a {m.dir}/vault {m.dir}/{w}")
+    """Each part begins with the vault as it was made. It lies in memory: on the rented machines one fsync after a copy took up to a second, and a save has several."""
+    for w, m in M.items(): m.sh(f"rm -rf {m.dir}/run {m.dir}/{w} /dev/shm/trav-{w}; cp -a {m.dir}/vault /dev/shm/trav-{w}; ln -s /dev/shm/trav-{w} {m.dir}/{w}; mkdir {m.dir}/run; sync")
 
 def make():
     x = {}
@@ -314,7 +314,7 @@ def away():
         for j, (s, e, what) in enumerate(LEGS):
             x = c if j == 1 else m
             if j:
-                y = m if j == 1 else c; tar = subprocess.run(y.argv(f"tar -C {y.dir} -czf - {mover}"), capture_output=True, check=True).stdout; y.sh(f"rm -rf {y.dir}/{mover}"); x.sh(f"mkdir -p {x.dir}/run; rm -rf {x.dir}/{mover}"); subprocess.run(x.argv(f"tar -C {x.dir} -xzf -"), input=tar, check=True); late = now() - T - s * 1000
+                y = m if j == 1 else c; tar = subprocess.run(y.argv(f"tar -C {y.dir} -czhf - {mover}"), capture_output=True, check=True).stdout; y.sh(f"rm -rf {y.dir}/{mover}"); x.sh(f"mkdir -p {x.dir}/run; rm -rf {x.dir}/{mover}"); subprocess.run(x.argv(f"tar -C {x.dir} -xzf -"), input=tar, check=True); late = now() - T - s * 1000
                 if late > 0: print(f"     the folder came {late} ms late", flush=True)
             L = Script(x)
             if j: L.l.insert(0, f"at\t{int(T + s * 1000 + x.off)}")

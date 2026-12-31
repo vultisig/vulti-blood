@@ -3,6 +3,9 @@
 Middle / worst in seconds, and how many came where that is not all. The traveller: the longest that a login saved in that step took, the worst of the rounds."""
 import json, statistics, sys
 R = [json.loads(l) for f in sys.argv[1:] for l in open(f)]
+# At rest only what was measured with the apps' folders in memory, where there is such a row: the rented machines' disks stand still for a second now and then.
+new = {(r["place"], r["public"], r["build"], r["way"], r["what"]) for r in R if r.get("disk")}
+R = [r for r in R if r.get("disk") or (r["place"], r["public"], r["build"], r["way"], r["what"]) not in new]
 WAYS = {"t": "tailcat", "tr": "tailcat, relay alone", "i": "iroh", "ti": "both"}; order = lambda v: list(dict.fromkeys(v))
 s = lambda ms: f"{ms / 1000:.2f}" if ms < 10000 else f"{ms / 1000:.1f}"
 def cell(rows, worst=False):
