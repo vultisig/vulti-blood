@@ -4,9 +4,9 @@ Reds first; then the open cells that need work of ours. Details and sources per 
 
 | Platform | Red | Also open |
 |---|---|---|
-| Mac | speed over the Rust; no notices/manifest, VoiceOver unheard | released-device and features runs on a Mac; stress; clean build |
-| iPhone | AutoFill suggestions and list; exports in `tmp`; notices, store files | a device walk; pairing with a released app; no timing program |
-| Apple Watch | no watch at setup; two calls over the Rust; notices | app build, simulator pairing, a real watch; no secret or test-door sweep |
+| Mac | speed over the Rust | released-device and features runs on a Mac; stress; clean build |
+| iPhone | AutoFill suggestions and list; exports in `tmp` | a device walk; pairing with a released app; timing not run |
+| Apple Watch | no watch at setup; two calls over the Rust | app build, simulator pairing, a real watch; no secret or test-door sweep |
 | Android | no watch link; in-place upgrade; clipboard kept by a frozen app, pictures' wipe | a phone; look; walks; clean build |
 | Wear | 32-bit build off the pin (upgrade, core, speed) | a real watch; clean build |
 | Windows | released store not taken over; picture wipe patch unapplied; core speed | a PC with TPM and Hello; features and walks |

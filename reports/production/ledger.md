@@ -1,20 +1,20 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main e3c400a5 (2026-12-31T21:43:19+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main 6abd2931 (2026-12-31T21:57:27+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no owner of one (who should: below). **as released**: the released app has it alike and decision 55 keeps it. Column **E** is the owner's: shown, not counted. The extensions rewritten in Blood are a plan and no condition: left out. 
 
-**23 green, 0 as released, 28 red, 40 run, 38 device, 27 nobody.**
+**23 green, 0 as released, 25 red, 41 run, 40 device, 27 nobody.**
 
 ## Where we stand on the six steps (decision 77)
 
 | Step | Cells | 🟢 | 🔴 | open |
 |---|---|--:|--:|--:|
-| 1. Main green | gate | met at `658cd59e`; 1133 commits outside reports and checks since | | |
+| 1. Main green | gate | met at `658cd59e`; 1146 commits outside reports and checks since | | |
 | 2. Pins to Blood 0.0.27 (compiler suite, core re-proof) | C, V | 10 | 1 | 13 |
 | 3. Upgrade and mixed-fleet runs committed | U, I | 0 | 4 | 20 |
 | 4. Release check green per platform | T | 7 | 1 | 4 |
-| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, V | 23 | 24 | 97 |
+| 5. Separate apps first | F, U, S, T, C, P, L, M, H, R, D, V | 23 | 21 | 100 |
 | 6. Upgrade in place | I, H | 0 | 4 | 20 |
 
 **Current step: 2. Pins to Blood 0.0.27 (compiler suite, core re-proof)** (the first whose cells are not all green).
@@ -27,9 +27,9 @@ Built by `checks/ledger/production.py` from main e3c400a5 (2026-12-31T21:43:19+0
 
 | Platform | F | U | I | S | T | C | P | L | M | H | R | D | E | V | Rows built / fully evidenced |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Mac | run | device | device | run heap | run | run | 🔴 | run | run | device | 🔴 | run | 🔴 | run | 205 / 0 of 219 |
-| iPhone | 🔴 | device | device | 🔴 heap | run | run | run | device | run | device | 🔴 | run | 🔴 | run | 6 / 0 of 201 |
-| Apple Watch | 🔴 | run | run | nobody heap | nobody | run | 🔴 | 🟢 | run | device | 🔴 | run | 🔴 | run | 0 / 0 of 10 |
+| Mac | run | device | device | run heap | run | run | 🔴 | run | run | device | device | run | 🔴 | run | 205 / 0 of 219 |
+| iPhone | 🔴 | device | device | 🔴 heap | run | run | run | device | run | device | device | run | 🔴 | run | 6 / 0 of 201 |
+| Apple Watch | 🔴 | run | run | nobody heap | nobody | run | 🔴 | 🟢 | run | device | device | run | 🔴 | run | 0 / 0 of 10 |
 | Android | 🔴 | device | 🔴 | 🔴 heap | 🟢 | run | device | run | nobody | device | device | run | run | run | 7 / 0 of 196 |
 | Wear | device | device | 🔴 | nobody heap | 🟢 | 🔴 | 🔴 | 🟢 | nobody | device | device | run | run | run | 0 / 0 of 10 |
 | Windows | nobody | nobody | 🔴 | 🔴 heap | 🟢 | 🟢 | 🔴 | device | run | device | device | run | 🟢 | 🟢 | 2 / 0 of 204 |
@@ -38,7 +38,7 @@ Built by `checks/ledger/production.py` from main e3c400a5 (2026-12-31T21:43:19+0
 | Chrome ext. | run | nobody | nobody | nobody heap | 🟢 | 🟢 | 🔴 | 🟢 | nobody | device | device | run | 🟢 | 🟢 | 7 / 0 of 29 |
 | Edge ext. | run | nobody | nobody | nobody heap | 🟢 | 🟢 | 🔴 | 🟢 | nobody | device | device | run | 🟢 | 🟢 |  |
 | Firefox ext. | run | nobody | nobody | nobody heap | 🟢 | 🟢 | 🔴 | 🟢 | nobody | device | device | run | 🟢 | 🟢 |  |
-| Wasm app | 🔴 | nobody | nobody | 🔴 heap | 🔴 | nobody | 🔴 | run | nobody | device | device | run | run | nobody | 157 / 0 of 221 |
+| Wasm app | 🔴 | nobody | nobody | 🔴 heap | 🔴 | nobody | 🔴 | run | nobody | device | run | run | run | nobody | 157 / 0 of 221 |
 
 Columns: **F** features of the releases to 26.9; **U** moves across and back, mixed devices sync, side by side nothing fights (decision 73; ships first); **I** upgrade in place of the released app, its store read where it lies (decision 74); **S** secrets, lock, decoy, no dumps; **T** no stand-in or test door; **C** core = rust, building compiler; **P** speed and size; **L** look as the mac app; **M** massive testing; **H** real hardware; **R** store rules; **D** docs, clean build; **E** owner's steps: release build, signing, store files (shown, not counted); **V** re-proved on blood 0.0.27. **S** marked *heap*: the stack has not been searched with a stack of its own.
 
@@ -48,9 +48,9 @@ Reds first; then the open cells that need work of ours. Details and sources per 
 
 | Platform | Red | Also open |
 |---|---|---|
-| Mac | speed over the Rust; no notices/manifest, VoiceOver unheard | released-device and features runs on a Mac; stress; clean build |
-| iPhone | AutoFill suggestions and list; exports in `tmp`; notices, store files | a device walk; pairing with a released app; no timing program |
-| Apple Watch | no watch at setup; two calls over the Rust; notices | app build, simulator pairing, a real watch; no secret or test-door sweep |
+| Mac | speed over the Rust | released-device and features runs on a Mac; stress; clean build |
+| iPhone | AutoFill suggestions and list; exports in `tmp` | a device walk; pairing with a released app; timing not run |
+| Apple Watch | no watch at setup; two calls over the Rust | app build, simulator pairing, a real watch; no secret or test-door sweep |
 | Android | no watch link; in-place upgrade; clipboard kept by a frozen app, pictures' wipe | a phone; look; walks; clean build |
 | Wear | 32-bit build off the pin (upgrade, core, speed) | a real watch; clean build |
 | Windows | released store not taken over; picture wipe patch unapplied; core speed | a PC with TPM and Hello; features and walks |
@@ -123,6 +123,10 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - Firefox ext., accessibility: device; any computer, a reader over the popup with an app behind it
 - Wasm app, accessibility: device; VoiceOver with Safari; the member's row is told now
 - Wasm app, input: device; a phone's keyboard on the page; Chromium by script is green
+- Mac, R: red; the manifest is right and is in no bundle: one line in each build script
+- iPhone, R: red; the manifest is right and is in no bundle: one line in each build script
+- Apple Watch, R: device; Wear: notices are in the package; a reader once. Watch: whether its package carries the notices was not looked at
+- Wasm app, R: device; no store takes it; the licence files are on the page; a reader once
 
 ## What each cell rests on
 
@@ -188,7 +192,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - run iPhone: iOS queue 67 (Mac offline since 31 Dec 20:35). Script reads now behind VB_DRIVE (simulator). No built iPhone app of main swept: release/check.py on the device .app; no release/build.sh ios yet.
 - nobody Apple Watch: None found by reading only; release/check.py has no watch kind. Release + watch sessions: add it and sweep VultiWatch.app.
 - 🟢 Android: release/build.sh android at 516df56c (4439); keystore identity (tests/network.sh) mends the plain file. (`reports/production/TEST-NOW.md` cff098ac)
-- 🟢 Wear: 4438, main 7c86390a; exports held to the 701 names. The 32-bit file is test-only and not a release build. (`reports/production/TEST-NOW.md` b8e18440)
+- 🟢 Wear: 4438, main 7c86390a; exports held to the 701 names. The 32-bit file is test-only and not a release build. (`reports/production/TEST-NOW.md` 966777fc)
 - 🟢 Windows: Release build x64 and arm64 on 0.0.27; identity sealed by DPAPI. Plain-file red mended. TEST packages keep stand-in keys by design. (`reports/production/windows.md` 4d0684da)
 - 🟢 Linux: x86-64 release build 0 of 52, 0 faults, switches write 0 bytes. arm64 package of 4438: TEST-NOW says check 0. (`reports/production/release.md` 12ad6824)
 - device Safari ext.: Mac: release/build.sh mac then release/check.py over the .appex; no Apple release build has ever run (`reports/ext/try-it.md` 66a24c88)
@@ -201,7 +205,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - run iPhone: iOS queue 67 (Mac offline since 31 Dec 20:35). Nothing of the core run on an Apple system on 0.0.27. iOS agent: the 24 parts in the iOS simulator (fork ios-core.md on vulti/targets).
 - run Apple Watch: arm64_32 all 24 parts 1,780,458 cases 0 wrong, emulated (826127a6); arm64 0.0.27 on Linux. Owed: on watchOS simulator (ios-core.md), iOS agent.
 - run Android: No core differential for the android-arm64 library on the pin (linux aarch64 and Wear calls only). Run mac/blood-ffi/build.sh --target android-arm64, cases under Android libc (as checks/wear/arm.sh).
-- 🔴 Wear: 32-bit core is not on the pinned compiler. arm64: 503,836 cases 0 wrong. Targets session: land armv7 in the pin. (`reports/production/TEST-NOW.md` b8e18440)
+- 🔴 Wear: 32-bit core is not on the pinned compiler. arm64: 503,836 cases 0 wrong. Targets session: land armv7 in the pin. (`reports/production/TEST-NOW.md` 966777fc)
 - 🟢 Windows: Real Windows x64 and arm64, pin 565f42c7. (`reports/production/windows.md` 1a336828)
 - 🟢 Linux: Pin 565f42c7: 7.1M cases x86-64 and arm64, 0 wrong; slow gate core 348/0 and 24 harnesses 285/0. (`reports/fork/move-0.0.27/core.md` 566b3583)
 - nobody Safari ext.: does not apply: Blood part is a socket relay with no core crypto; no report says so (`reports/ext/report.md` 8820301d)
@@ -260,12 +264,13 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### R: Store rules
 
-- 🔴 Mac, iPhone: the manifest is right and is in no bundle: one line in each build script (`reports/ui/ledger-ui.md` 31219f58)
-- 🔴 Apple Watch: notices mended on vulti-wip/linked-notices 64b1ce885 (also apple-notices; coordinator to choose), not on main, built on no Mac; then device (`reports/production/store-rules.md` b3052a53)
-- device Apple Watch, Wear: Wear: notices are in the package; a reader once. Watch: whether its package carries the notices was not looked at (`reports/ui/ledger-ui.md` 31219f58)
+- device Mac: notices in the bundle and shown (6abd29316), no manifest asked; built by no Mac (Mac queue); VoiceOver unheard (`reports/production/notices.md` 8abf2465)
+- device iPhone: notices and privacy manifest made by the build (6abd29316), compared on Linux only; Mac agent: test-now/iphone.sh; VoiceOver (`reports/production/notices.md` 8abf2465)
+- device Apple Watch: notices carried (6abd29316), shown nowhere as released; built by no Mac; a reader once on a watch (`reports/production/notices.md` 4597efb7)
 - device Android, Windows, Linux: the reds of 30 December are mended (notices in every package, the Wayland protocols named, Android's reader tree); a screen reader once on each (`reports/ui/ledger-ui.md` 31219f58)
+- device Wear: Wear: notices are in the package; a reader once. Watch: whether its package carries the notices was not looked at (`reports/ui/ledger-ui.md` 31219f58)
 - device Safari ext., Chrome ext., Edge ext., Firefox ext.: the owner, at the upload: confirm the data form; the reasons exist; popup: 43 controls, all named (`reports/ui/ledger-ui.md` ab404fd9)
-- device Wasm app: no store takes it; the licence files are on the page; a reader once (`reports/ui/ledger-ui.md` 31219f58)
+- run Wasm app: notices are published with the next publishing (wasm session); then a screen reader once (`reports/production/notices.md` 8abf2465)
 
 ### D: Docs, clean build
 

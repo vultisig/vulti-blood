@@ -65,6 +65,8 @@ for line in (HERE / "production.tsv").read_text().splitlines():
 
 # The accessibility session's own lines (the same format): its L and R are cells, its four topics a table of their own.
 TOPICS = ["accessibility", "input", "text", "languages"]
+own = set(cells)  # a newer line of production.tsv stands in place of theirs
+
 ui = {}
 UI = "reports/ui/ledger-ui.tsv"
 for line in (git("show", f"{REF}:{UI}").splitlines() if UI in tracked else []):
@@ -77,7 +79,7 @@ for line in (git("show", f"{REF}:{UI}").splitlines() if UI in tracked else []):
             continue
         if where is None:
             stale.append((p, item, path))
-        elif item in ITEMS:
+        elif item in ITEMS and (p, item) not in own:
             cells.setdefault((p, item), []).append((colour, *where, note))
         else:
             ui[(p, item)] = (colour, note)

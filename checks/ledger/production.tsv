@@ -139,8 +139,11 @@ wasm	H	device	reports/production/TEST-NOW.md	**Not run: Safari, a phone, pairing
 wasm	D	run	-	-	Follow demo.md "Build it" / release/build.sh wasm on a clean machine; README still says 0.0.22. Release + wasm sessions
 wasm	E	run	reports/web/demo.md	twice with empty caches the same bytes	release/build.sh wasm twice, not a rehearsal, on 4438+ and report sums; twice-same shown only on a 0.0.27 candidate. No wasm step in release-steps.md
 wasm	V	nobody	reports/web/demo.md	**Release build 4438** (main `7c86390a6`	Part: 4438 suites on 0.0.27, 0 bad; code by LLVM 18.1; core not re-proved on wasm32. Core + wasm sessions
-watch	R	red	reports/production/store-rules.md	### 2a. Notices and privacy manifest in the Apple bundles	notices mended on vulti-wip/linked-notices 64b1ce885 (also apple-notices; coordinator to choose), not on main, built on no Mac; then device
 mac	L	run	-	-	Thin words: ui-text is in pinned toolkit 7877893d (move-0.0.27/toolkit.md), never pictured. Mac agent: render.md 5k/5l and pictures beside Swift app on 4439.
 chrome,edge,firefox	P	red	reports/speed-of-work/extension-and-web.md	The zip is 8 % larger than the released one (98,846 bytes, 91,151)	speed: no difference beside released 26.9 on Linux (40 rounds; two rows not run in Firefox); red by size only, if the zip counts
 wasm	P	red	reports/speed-of-work/extension-and-web.md	| Imported | 4,430 | 4,116 |	1,000 logins: import 4.4 s, opening 3.4-3.9 s, page stands still; P-384 slower than the Rust crate. Web session, then core.
 ios	P	run	reports/speed-of-work/iphone.md	**No iPhone and no simulator has run this yet.**	iOS agent: ios/ui_shell/time.sh on vulti-wip/speed-rows 0342bd637; a phone needs a trial app id (owner:).
+mac	R	device	reports/production/notices.md	| Mac | `Contents/Resources/Notices/`	notices in the bundle and shown (6abd29316), no manifest asked; built by no Mac (Mac queue); VoiceOver unheard
+ios	R	device	reports/production/notices.md	Made by `apple-store/privacy.py` for the iPhone app	notices and privacy manifest made by the build (6abd29316), compared on Linux only; Mac agent: test-now/iphone.sh; VoiceOver
+watch	R	device	reports/production/notices.md	| Apple Watch | `words/` in the watch app	notices carried (6abd29316), shown nowhere as released; built by no Mac; a reader once on a watch
+wasm	R	run	reports/production/notices.md	**The public page has them after its next publishing**	notices are published with the next publishing (wasm session); then a screen reader once
