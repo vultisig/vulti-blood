@@ -23,6 +23,8 @@ priv const MAX_DATAGRAM_FRAME_SIZE: u64 = 0x20
 /// VULTI: draft-ietf-quic-multipath-21 section 2.1, and iroh's way through routers (noq-proto 1.7.0).
 priv const INITIAL_MAX_PATH_ID: u64 = 0x3e
 priv const MOST_NAT_ADDRESSES: u64 = 0x3d7f91120401
+/// VULTI: draft-seemann-quic-address-discovery section 4, as noq-proto 1.7.0 has it.
+priv const ADDRESS_REPORTS: u64 = 0x9f81a176
 
 /// A preferred address without its connection ID: two addresses and ports, a length and a token.
 priv const PREFERRED_ADDRESS_FIXED_LEN: u64 = 41
@@ -81,6 +83,7 @@ priv fn parameter_name(id: u64) -> str {
         MAX_DATAGRAM_FRAME_SIZE => "max_datagram_frame_size"
         INITIAL_MAX_PATH_ID => "initial_max_path_id"
         MOST_NAT_ADDRESSES => "max_remote_nat_traversal_addresses"
+        ADDRESS_REPORTS => "address_discovery"
         _ => "0x${std.text.fmt_hex_u64(id, 1)}"
     }
 }
@@ -140,6 +143,8 @@ pub struct TransportParameters {
     pub initial_max_path_id: Option<u64> = .None
     /// VULTI: how many addresses of the other side the sender will try. 0: it doesn't know iroh's way through routers.
     pub most_nat_addresses: u64 = 0
+    /// VULTI: 0: the sender tells the other side at which address it sees it. 1: it wants to be told that. 2: both.
+    pub address_reports: Option<u64> = .None
 }
 
 /// Without the token, as for `PreferredAddress`.
@@ -153,7 +158,7 @@ impl std.Show for TransportParameters {
         s.push("disable_active_migration: ${x.disable_active_migration}, preferred_address: ${x.preferred_address}, ")
         s.push("active_connection_id_limit: ${x.active_connection_id_limit}, initial_source_connection_id: ${x.initial_source_connection_id}, ")
         s.push("retry_source_connection_id: ${x.retry_source_connection_id}, max_datagram_frame_size: ${x.max_datagram_frame_size}, ")
-        s.push("initial_max_path_id: ${x.initial_max_path_id}, most_nat_addresses: ${x.most_nat_addresses}, .. }")
+        s.push("initial_max_path_id: ${x.initial_max_path_id}, most_nat_addresses: ${x.most_nat_addresses}, address_reports: ${x.address_reports}, .. }")
     }
 }
 
@@ -182,6 +187,7 @@ priv fn check_parameters(p: TransportParameters, from: Side) fails { ParameterEr
     check_range(p.max_datagram_frame_size, 0, bquic.MAX_VARINT, MAX_DATAGRAM_FRAME_SIZE)?
     check_range(p.initial_max_path_id ?? 0, 0, std.u32.MAX.to_u64(), INITIAL_MAX_PATH_ID)?
     check_range(p.most_nat_addresses, 0, 255, MOST_NAT_ADDRESSES)?
+    check_range(p.address_reports ?? 0, 0, 2, ADDRESS_REPORTS)?
     if p.preferred_address is .Some(a) {
         // Neither this connection ID nor the server's own may be empty.
         if a.connection_id.len() == 0 || p.initial_source_connection_id.len() == 0 { fail .Invalid { id: PREFERRED_ADDRESS } }
@@ -220,6 +226,7 @@ pub fn TransportParameters.encode(p: TransportParameters, from: Side, mut out: s
     push_int_parameter(mut out, MAX_DATAGRAM_FRAME_SIZE, p.max_datagram_frame_size, 0)
     // The value that is never sent stands for none.
     if p.initial_max_path_id is .Some(most) { push_int_parameter(mut out, INITIAL_MAX_PATH_ID, most, std.u64.MAX) }
+    if p.address_reports is .Some(role) { push_int_parameter(mut out, ADDRESS_REPORTS, role, std.u64.MAX) }
     // One byte, not a varint.
     if p.most_nat_addresses > 0 { push_bytes_parameter(mut out, MOST_NAT_ADDRESSES, [p.most_nat_addresses.to_u8()]) }
 }
@@ -309,6 +316,7 @@ priv fn read_parameter(mut p: TransportParameters, id: u64, value: [u8]) fails {
         RETRY_SOURCE_CONNECTION_ID => p.retry_source_connection_id = .Some(read_cid(id, value)?)
         MAX_DATAGRAM_FRAME_SIZE => p.max_datagram_frame_size = read_int(id, value)?
         INITIAL_MAX_PATH_ID => p.initial_max_path_id = .Some(read_int(id, value)?)
+        ADDRESS_REPORTS => p.address_reports = .Some(read_int(id, value)?)
         MOST_NAT_ADDRESSES => {
             if value.len() != 1 || value[0] == 0 { fail .Invalid { id } }
             p.most_nat_addresses = value[0].to_u64()

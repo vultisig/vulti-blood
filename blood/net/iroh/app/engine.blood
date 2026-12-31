@@ -53,6 +53,8 @@ linear struct Relay {
     gone: u64
     said: bool
     used: u64
+    /// The addresses of its name.
+    places: Vec<std.sys.SocketAddr> = []
 }
 
 /// One question to a relay, how far it is.
@@ -123,6 +125,8 @@ linear struct Engine {
     /// None or one: see `air`. And where relays saw us.
     air: Vec<Air>
     seen_at: Vec<std.sys.SocketAddr> = []
+    asks: Vec<Ask>
+    asked_at: u64 = 0
 }
 
 /// fd15:707a:510b::, iroh's prefix for addresses that stand for a relay and a key, and the peer's place in `peers`.
@@ -198,7 +202,7 @@ fn run(hub: iroh_stream.Hub, node: iroh_node.Node, move key: std.crypto.Secret<[
     let e = Engine {
         node, pump: owner.pump(), key: move key, id, o: o.clone(), told: told.share(), poller, desk: Desk.new(move wake), relays: Vec.new_linear<Relay>(),
         home: iroh_relay.Home.new(), pings: Vec.new_linear<Ping>(), roots: Vec.new_linear<(std.sync.Shared<tls.TrustStore>, u64)>(), endpoint: move endpoint,
-        guests: Vec.new_linear<Guest>(), dials: Vec.new_linear<Dial>(), heard: bquic.Batch.new(), out: bquic.Batch.new(), air: Vec.new_linear<Air>(),
+        guests: Vec.new_linear<Guest>(), dials: Vec.new_linear<Dial>(), heard: bquic.Batch.new(), out: bquic.Batch.new(), air: Vec.new_linear<Air>(), asks: Vec.new_linear<Ask>(),
     }
     if o.paths > 0 { e.open_air() }
     while e.turn(owner) {}
@@ -230,6 +234,7 @@ fn Engine.turn(mut e: Engine, owner: iroh_stream.EndpointOwner) -> bool needs { 
     if !e.heard.items.is_empty() { e.hear() }
     e.expire()
     e.events()
+    e.ask_where()
     e.mind_ways()
     let busy = e.move_bytes()
     e.send()
@@ -376,7 +381,7 @@ fn Engine.take_answers(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys
 }
 
 fn Engine.take_answer(mut e: Engine, move a: Answer) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Fs, libtailcat.Trust } {
-    let Answer { mark, fd, trusted } = move a
+    let Answer { mark, fd, trusted, places } = move a
     for i in 0..e.relays.len_linear() {
         if e.relays[i].mark != mark { continue }
         if e.relays[i].asked {
@@ -393,6 +398,7 @@ fn Engine.take_answer(mut e: Engine, move a: Answer) needs { std.sys.Net, std.sy
             return
         }
         fd.drain_with { move f => e.relays[i].fd.push_linear(move f) }
+        e.relays[i].places = places
         return
     }
     for i in 0..e.pings.len_linear() {
@@ -666,7 +672,7 @@ fn Engine.look_again(mut e: Engine) needs { std.sys.Clock } {
     }
     e.way_is_back(.None)
     e.choose_at = t.ns
-    if !e.air.is_empty_linear() { e.air[0].looked = 0; e.air[0].weighed = 0 }
+    if !e.air.is_empty_linear() { e.air[0].looked = 0; e.air[0].weighed = 0; e.asked_at = 0; e.seen_at.clear() }
 }
 
 /// Has the connections by this relay, or all, ask at once whether the other side is there. After some seconds without a way the next
@@ -927,6 +933,12 @@ fn Engine.send(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock }
             e.dials[i].conn.sent(mut e.out, e.out.items.len(), now())
         }
     }
+    for i in 0..e.asks.len_linear() {
+        while e.asks[i].conn.transmit(mut e.out, now()) {
+            e.pack()
+            e.asks[i].conn.sent(mut e.out, e.out.items.len(), now())
+        }
+    }
     for i in 0..e.relays.len_linear() { e.flush(i) }
 }
 
@@ -1019,6 +1031,7 @@ fn Engine.wait(mut e: Engine, busy: bool) needs { std.sys.Poll, std.sys.Clock } 
     }
     if e.endpoint.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) }
     for i in 0..e.dials.len_linear() { if e.dials[i].conn.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
+    for i in 0..e.asks.len_linear() { if e.asks[i].conn.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
     for i in 0..e.guests.len_linear() { if !e.guests[i].open && !e.guests[i].over { until = std.num.min<u64>(until, e.guests[i].since + SILENT_NS + 1) } }
     let ready: Vec<std.sys.PollEvent> = []
     let _ = try std.sys.Poll.wait(mut e.poller, mut ready, .Some(if at_once { 0 } else { until.saturating_sub(t) }))
@@ -1047,7 +1060,8 @@ fn Engine.goodbye(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
 
 fn Engine.dismantle(move e: Engine) needs { std.sys.Clock, std.sys.Net, std.sys.Poll } {
     e.shut_air()
-    let Engine { key, told, poller, desk, relays, pings, roots, endpoint, guests, dials, air, .. } = move e
+    let Engine { key, told, poller, desk, relays, pings, roots, endpoint, guests, dials, air, asks, .. } = move e
+    asks.drain_with { move a => let Ask { conn, .. } = move a; conn.wipe() }
     air.drain_with { move a => let Air { fds, .. } = move a; fds.drain_with { move f => std.sys.Net.close_quiet(move f) } }
     relays.drain_with { move r => close_relay(move r) }
     pings.drain_with { move p => close_ping(move p) }

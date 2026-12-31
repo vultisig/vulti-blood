@@ -103,7 +103,11 @@ fn Engine.hear_air(mut e: Engine) needs { std.sys.Net, std.sys.Clock } {
             } }
             if k + 1 == MOST_HEARD { e.air[0].ready = true }
             let bytes = buf.view_of()
-            if is_made_up(got.addr) || bytes.len == 0 || bytes[0] & 0x80 != 0 { continue }
+            if is_made_up(got.addr) || bytes.len == 0 { continue }
+            // Only a relay that we ask begins with us here.
+            let asked = false
+            for i in 0..e.asks.len_linear() { if e.asks[i].at == got.addr { asked = true } }
+            if bytes[0] & 0x80 != 0 && !asked { continue }
             let mine = false
             for i in 0..e.dials.len_linear() {
                 if mine || !e.dials[i].conn.is_for(bytes) { continue }
@@ -111,6 +115,13 @@ fn Engine.hear_air(mut e: Engine) needs { std.sys.Net, std.sys.Clock } {
                 let one = bquic.Batch.new()
                 one.push(bytes, got.addr)
                 e.dials[i].conn.receive(mut one, t)
+            }
+            for i in 0..e.asks.len_linear() {
+                if mine || e.asks[i].at != got.addr { continue }
+                mine = true
+                let one = bquic.Batch.new()
+                one.push(bytes, got.addr)
+                e.asks[i].conn.receive(mut one, t)
             }
             if !mine && e.endpoint.expects(bytes) { host.push(bytes, got.addr) }
         }
@@ -265,3 +276,74 @@ fn settle(mut c: bquic.Connection, ways: Vec<bquic.WayStats>, to: u32, t: std.ti
 
 /// Whether what the app sends on connection of `ways` goes directly now.
 fn goes_direct(ways: Vec<bquic.WayStats>) -> bool { ways.any({ x => x.is_used && !is_made_up(x.address) }) }
+
+// ---- where others see us
+
+/// The relays' port for it (iroh-relay 1.7.0, DEFAULT_RELAY_QUIC_PORT), and its protocol.
+const ASK_PORT: u16 = 7842
+const ALPN_ASK: str = "/iroh-qad/0"
+/// How long an answer counts while a connection has no direct way, and how long one may take.
+const ASK_NS: u64 = 60_000_000_000
+const ASK_WAIT_NS: u64 = 5_000_000_000
+
+/// A question to our own relay: at which address does it see this socket? What it says is only tried, and nothing else hangs on it.
+linear struct Ask { at: std.sys.SocketAddr, conn: bquic.Connection, since: u64 }
+
+/// Asks while a connection could use a direct way and has none. iroh asks when it starts and keeps the connection: here nothing is asked of a node at rest.
+fn Engine.ask_where(mut e: Engine) needs { std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Fs } {
+    if e.air.is_empty_linear() { return }
+    let t = now()
+    let i = e.asks.len_linear()
+    while i > 0 {
+        i -= 1
+        while e.asks[i].conn.event() is .Some(_) {}
+        if e.asks[i].conn.deadline() is .Some(at) && at <= t { e.asks[i].conn.expire(t) }
+        if e.asks[i].conn.seen_at() is .Some(a) {
+            if !e.seen_at.contains(a) {
+                e.seen_at.retain { x => (x.ip() is .V4(_)) != (a.ip() is .V4(_)) }
+                e.seen_at.push(a)
+                e.air[0].looked = 0
+                e.air[0].weighed = 0
+            }
+            if e.asks[i].conn.close_cause() is .None { e.asks[i].conn.disconnect(1, "finished", t) }
+        }
+        if e.asks[i].conn.deadline() is .None || t.ns > e.asks[i].since + ASK_WAIT_NS {
+            let old = e.asks.swap_remove(i) ?? return
+            let Ask { conn, .. } = move old
+            conn.wipe()
+        }
+    }
+    if !e.asks.is_empty_linear() || (e.asked_at != 0 && t.ns < e.asked_at + ASK_NS) || !e.lacks_way() { return }
+    let home: Option<u64> = .None
+    for k in 0..e.relays.len_linear() { if e.relays[k].home && e.relays[k].url.tls && !e.relays[k].places.is_empty() { home = .Some(k) } }
+    let .Some(k) = home else { return }
+    e.asked_at = t.ns
+    let host = e.relays[k].url.name()
+    for six in [false, true] {
+        for a in e.relays[k].places.clone() {
+            if (a.ip() is .V6(_)) != six { continue }
+            e.ask_one(host, a.with_port(ASK_PORT))
+            break
+        }
+    }
+}
+
+/// Whether some connection could have a direct way and has none.
+fn Engine.lacks_way(e: Engine) -> bool {
+    for i in 0..e.dials.len_linear() { if !e.dials[i].over && !e.dials[i].direct { return true } }
+    for i in 0..e.guests.len_linear() { if e.guests[i].open && !e.guests[i].over && !e.guests[i].direct { return true } }
+    false
+}
+
+fn Engine.ask_one(mut e: Engine, host: str, at: std.sys.SocketAddr) needs { std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Fs } {
+    let .Ok(name) = (try tls.ServerName.parse(host)) else { return }
+    let seed = random32() catch { _ => return }
+    let shared = e.trusted()
+    let roots = shared.with({ r => r.clone() })
+    shared.release()
+    let config = bquic.ClientConfig { server_name: name, roots, alpn: [ALPN_ASK], limits: bquic.Limits { bidi_streams: 0, uni_streams: 0, asks_address: true } }
+    let made: Option<bquic.Connection> = try bquic.Connection.client(move config, at, seed, now(), std.sys.Clock.wall())
+    std.mem.volatile_zero(mut seed)
+    let .Some(conn) = move made else { return }
+    e.asks.push_linear(Ask { at, conn: move conn, since: now().ns })
+}

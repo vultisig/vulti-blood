@@ -4,7 +4,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); d=$1 relay=$2 ours=$3 rust=$4 out=$5 pairs=$6; shift 6
 mkdir -p certs; "$here/../relay/certs.sh" certs > /dev/null 2>&1
-printf 'enable_relay = true\nhttp_bind_addr = "127.0.0.1:4101"\nenable_metrics = false\nenable_quic_addr_discovery = false\n[tls]\nhttps_bind_addr = "127.0.0.1:4100"\nhostname = "localhost"\ncert_mode = "Manual"\nmanual_cert_path = "%s/certs/good.pem"\nmanual_key_path = "%s/certs/good.key"\nprod_tls = false\n' "$PWD" "$PWD" > relay.toml
+printf 'enable_relay = true\nhttp_bind_addr = "127.0.0.1:4101"\nenable_metrics = false\nenable_quic_addr_discovery = true\n[tls]\nhttps_bind_addr = "127.0.0.1:4100"\nquic_bind_addr = "127.0.0.1:7842"\nhostname = "localhost"\ncert_mode = "Manual"\nmanual_cert_path = "%s/certs/good.pem"\nmanual_key_path = "%s/certs/good.key"\nprod_tls = false\n' "$PWD" "$PWD" > relay.toml
 "$relay" --config-path relay.toml > relay.log 2>&1 & r=$!; python3 -I "$here/../app/slow.py" "$d" 127.0.0.1:4200=127.0.0.1:4100 & s=$!; trap 'kill $r $s 2>/dev/null' EXIT; sleep 0.6
 lib() { case $1 in ours | ways) echo "$ours" ;; *) echo "$rust" ;; esac; }
 for p in $(echo "$pairs" | tr , ' '); do

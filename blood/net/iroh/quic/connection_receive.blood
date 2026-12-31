@@ -325,6 +325,11 @@ priv fn take_frame(mut c: Connection, payload: [u8], frame: Frame, frame_type: u
             start_draining(mut c, .Application { code, reason: kept_reason(chunk_bytes(payload, reason)) })
         }
         .HandshakeDone => confirm(mut c, at)
+        // VULTI: only the newest counts, and only if we asked.
+        .ObservedAddress { sequence, address } => {
+            if !c.streams.limits.asks_address { fail FrameError { error: .ProtocolViolation, frame_type } }
+            if !(c.seen_at is .Some(last) && sequence <= last.sequence) { c.seen_at = .Some(OwnAddress { address: plain(address), sequence }) }
+        }
         // VULTI
         _ => take_way_frame(mut c, payload, frame, at) catch { error => fail FrameError { error, frame_type } }
     }

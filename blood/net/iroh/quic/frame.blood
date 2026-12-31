@@ -76,6 +76,8 @@ priv enum Frame {
     AddAddress { sequence: u64, address: std.sys.SocketAddr }
     RemoveAddress { sequence: u64 }
     ReachOut { round: u64, address: std.sys.SocketAddr }
+    /// Where the sender sees the receiver.
+    ObservedAddress { sequence: u64, address: std.sys.SocketAddr }
 }
 
 /// Why a payload is invalid, with what to put in the CONNECTION_CLOSE frame (RFC 9000 section

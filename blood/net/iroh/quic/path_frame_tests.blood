@@ -20,6 +20,8 @@ priv fn golden_path_frames() -> Vec<(Vec<u8>, Frame)> {
         (b"\x80\x3d\x7f\x92\x05\xc0\x00\x02\x01\x12\x34", .ReachOut { round: 5, address: v4 }),
         (b"\x80\x3d\x7f\x93\x05ABCDEFGHIJKLMNOP\x12\x34", .ReachOut { round: 5, address: v6 }),
         (b"\x80\x3d\x7f\x94\x05", .RemoveAddress { sequence: 5 }),
+        (b"\x80\x9f\x81\xa6\x05\xc0\x00\x02\x01\x12\x34", .ObservedAddress { sequence: 5, address: v4 }),
+        (b"\x80\x9f\x81\xa7\x05ABCDEFGHIJKLMNOP\x12\x34", .ObservedAddress { sequence: 5, address: v6 }),
     ]
 }
 
@@ -63,5 +65,5 @@ test "VULTI: a path's number is below 2^32, and a type is written as short as it
     assert first_error(b"\x40\x3e\x00\x00\x00\x00\x00") == .Some(.ProtocolViolation)
     assert first_error(b"\x80\x00\x3e\x7a\x01") == .Some(.ProtocolViolation)
     // Their neighbours are nobody's.
-    for wire in [b"\x3d\x00\x00\x00"[..], b"\x40\x40\x00\x00", b"\x7e\x74\x00\x00", b"\x7e\x7d\x00\x00", b"\x80\x3d\x7f\x8f\x00", b"\x80\x3d\x7f\x95\x00"] { assert first_error(wire) == .Some(.FrameEncodingError) }
+    for wire in [b"\x3d\x00\x00\x00"[..], b"\x40\x40\x00\x00", b"\x7e\x74\x00\x00", b"\x7e\x7d\x00\x00", b"\x80\x3d\x7f\x8f\x00", b"\x80\x3d\x7f\x95\x00", b"\x80\x9f\x81\xa5\x00", b"\x80\x9f\x81\xa8\x00"] { assert first_error(wire) == .Some(.FrameEncodingError) }
 }

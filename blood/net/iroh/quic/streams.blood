@@ -40,6 +40,8 @@ pub struct Limits {
     pub paths: u32 = 0
     /// VULTI: how many addresses of the peer to try at most, up to 255, to get through routers: see `reach`. 0: that isn't offered.
     pub nat_addresses: u64 = 0
+    /// VULTI: ask the peer at which address it sees us: see `Connection.seen_at`.
+    pub asks_address: bool = false
 }
 
 /// The most streams of a kind that `Limits` may allow. A single frame can open them all.

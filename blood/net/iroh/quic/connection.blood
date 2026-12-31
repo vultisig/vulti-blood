@@ -262,6 +262,8 @@ pub linear struct Connection {
     priv carries: bool = true
     /// VULTI: how this side and the peer find each other behind routers, and how long the peer may be silent on a path that was found so.
     priv reach: Reach = Reach {}
+    /// Where the peer said that it sees us.
+    priv seen_at: Option<OwnAddress> = .None
     pub reach_idle: std.time.Duration = std.time.Duration { ns: 15_000_000_000 }
 }
 

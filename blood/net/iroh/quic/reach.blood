@@ -92,6 +92,9 @@ pub fn Connection.their_addresses(c: Connection) -> Vec<std.sys.SocketAddr> {
     out
 }
 
+/// Where the peer sees us, if `Limits.asks_address` was set and it has said so. That is its word alone.
+pub fn Connection.seen_at(c: Connection) -> Option<std.sys.SocketAddr> { if c.seen_at is .Some(a) { .Some(a.address) } else { .None } }
+
 /// Whether both sides know the way through routers. From `Connected` on.
 pub fn Connection.knows_reach(c: Connection) -> bool { c.reach.agreed }
 
