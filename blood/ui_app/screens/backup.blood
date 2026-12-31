@@ -67,7 +67,7 @@ fn row_button(s: App, mut v: ui.View<Msg>, key: str, en: str, face: app.look.Fac
         }
         return
     }
-    v.row(key, ui.Box { h: .Fixed { pt: 44.0 }, align: .Center }) { mut v => form_button(mut v, "b", s.t(en), face, on, c, move msg, sign) }
+    v.row(key, ui.Box { min_h: 44.0, align: .Center }) { mut v => form_button(mut v, "b", s.t(en), face, on, c, move msg, sign) }
 }
 
 /// The button itself, with a symbol before its words where it has one.
@@ -76,6 +76,13 @@ fn form_button(mut v: ui.View<Msg>, key: str, label: str, face: app.look.Face, o
     let ground = if face == .Danger { ui.Color.over_srgb(c.box, c.error, 0.053) } else { c.pale }
     let sign_w: f32 = if sign.is_empty() { 0.0 } else { app.look.row_sign_wide(sign, app.look.BODY) }
     let wide = v.measure_text(label, app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 24.0 + sign_w
+    // Its box leaves 30 at each side; on a small phone the longest reaches a little into that.
+    let room = v.vp().w - 60.0
+    if wide > room + 12.0 {
+        let st = v.style(ui.Style { radius: 6.0, bg: .Some(ground), pressed_bg: if on { .Some(ui.Color.over_srgb(ground, ink, 0.095)) } else { .None }, opacity: if on { 1.0 } else { 0.4 } })
+        app.look.grown(mut v, key, label, ui.Box { w: .Fixed { pt: room }, min_h: 24.0, style: st, justify: .Center, pad: ui.Insets.xy(12.0, 4.0) }, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_REGULAR), color: .Some(ink) }), on, move msg)
+        return
+    }
     v.stack(key, ui.Box.fixed(wide, 24.0)) { mut v =>
         if on { app.look.press(mut v, "do", label, ui.Style { radius: 6.0, bg: .Some(ground), pressed_bg: .Some(ui.Color.over_srgb(ground, ink, 0.095)) }, move msg) }
         else { v.rect("bg", ui.Box { style: v.style(ui.Style { radius: 6.0, bg: .Some(ground) }), w: .Fill, h: .Fill }) }
@@ -152,18 +159,24 @@ fn App.kept_folder(s: App) -> str { let n = if s.sharing.folder is .Some(f) { f.
 
 /// The lines over the list, and how high they are: the list gets the rest.
 pub fn App.banners_height(s: App) -> f32 {
-    let h: f32 = if s.backup_due() { s.banner_height(s.due_line()) } else { 0.0 }
+    let h: f32 = if s.backup_due() { s.banner_height(s.due_line(), "Back up", "Not now") } else { 0.0 }
     for d in s.lost_devices() { h += s.banner_height(s.lost_line(d)) }
-    if s.asks_copy() { h += s.banner_height(s.copy_line()) }
+    if s.asks_copy() { h += s.banner_height(s.copy_line(), "Check a copy", "Later") }
     h
 }
 
+/// Its two answers stand one over the other where they are too long for a line: 24 more, and the 10 between them. Counted as the lines are, not measured.
+fn App.answers_stand(s: App, yes: str, no: str) -> bool {
+    let n = s.t(yes).char_count() + s.t(no).char_count()
+    n.to_f32() * 6.9 + 64.0 > s.list_column() - 52.0
+}
+
 /// 10 round the text and the buttons, 10 between them, and 10 under it all.
-fn App.banner_height(s: App, line: str) -> f32 {
+fn App.banner_height(s: App, line: str, yes: str = "", no: str = "") -> f32 {
     // About 6.9 points a character at 13: two lines on a narrow window, three on the smallest.
     let across = std.num.max(s.list_column() - 50.0, 120.0)
     let lines = (line.len().to_f32() * 6.9 / across).to_u64() + 1
-    lines.to_f32() * 16.0 + 64.0
+    lines.to_f32() * 16.0 + 64.0 + if s.answers_stand(yes, no) { 34.0 } else { 0.0 }
 }
 
 fn App.due_line(s: App) -> str {
@@ -186,19 +199,21 @@ pub fn draw_banners(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 fn asks_banner(s: App, mut v: ui.View<Msg>, key: str, sign: str, line: str, yes: (str, bool, Msg), no: (str, Msg), c: app.look.Ink) {
-    v.col(key, ui.Box { h: .Fixed { pt: s.banner_height(line) }, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: 10.0 } }) { mut v =>
+    v.col(key, ui.Box { h: .Fixed { pt: s.banner_height(line, yes.0, no.0) }, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: 10.0 } }) { mut v =>
         v.col("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: app.look.BOX_ROUND, pad: ui.Insets.all(10.0) }), h: .Fill, gap: 10.0 }) { mut v =>
             v.row("why", ui.Box { gap: 11.0 }) { mut v =>
                 // The sign's own picture stands a little low.
                 v.row("sign", ui.Box { w: .Fixed { pt: 17.5 }, h: .Fixed { pt: 16.0 }, align: .Center, justify: .Center, pad: ui.Insets { left: 0.0, top: 2.5, right: 0.0, bottom: 0.0 } }) { mut v => app.look.symbol(mut v, "s", sign, app.look.BODY, c.review) }
                 app.look.wrap(mut v, "t", line, app.look.BODY, c.review)
             }
-            v.row("do", ui.Box { gap: 16.0 }) { mut v =>
-                form_button(mut v, "save", s.t(yes.0), .Link, yes.1, c, yes.2.clone())
-                form_button(mut v, "not", s.t(no.0), .Link, true, c, no.1.clone())
-            }
+            if s.answers_stand(yes.0, no.0) { v.col("do", ui.Box { gap: 10.0 }) { mut v => answers(s, mut v, yes, no, c) } } else { v.row("do", ui.Box { gap: 16.0 }) { mut v => answers(s, mut v, yes, no, c) } }
         }
     }
+}
+
+fn answers(s: App, mut v: ui.View<Msg>, yes: (str, bool, Msg), no: (str, Msg), c: app.look.Ink) {
+    form_button(mut v, "save", s.t(yes.0), .Link, yes.1, c, yes.2.clone())
+    form_button(mut v, "not", s.t(no.0), .Link, true, c, no.1.clone())
 }
 
 // ----------------------------------------------------------------- sheets

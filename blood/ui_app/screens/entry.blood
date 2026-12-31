@@ -182,9 +182,10 @@ fn plain_row(mut v: ui.View<Msg>, key: str, label: str, value: str, c: app.look.
     }
 }
 
-fn edit_width(s: App, mut v: ui.View<Msg>) -> f32 {
-    v.measure_text(s.t("Edit"), app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)) + 16.0
-}
+/// Edit by its word; by its sign, with the same name, where Back, Open site and a title leave no room for the word.
+fn edit_sign(s: App, mut v: ui.View<Msg>) -> str { if edit_word(s, mut v) + 150.0 > s.w { "pencil" } else { "" } }
+fn edit_word(s: App, mut v: ui.View<Msg>) -> f32 { v.measure_text(s.t("Edit"), app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)) + 16.0 }
+fn edit_width(s: App, mut v: ui.View<Msg>) -> f32 { if edit_sign(s, mut v).is_empty() { edit_word(s, mut v) } else { 36.0 } }
 
 fn can_open_site(e: vault.entry.Entry) -> bool {
     (e.passkey.is_none() || !e.password.is_empty()) && site_url(e).is_some()
@@ -212,6 +213,7 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
         (if site { 36.0 } else { 0.0 }) + (if edit { edit_width(s, mut v) } else { 0.0 }) +
             (if site && edit { action_gap(s, c.page_glass) } else { 0.0 })
     } else { 0.0 }
+    let sign = edit_sign(s, mut v)
     over(s, mut v, app.listing.site_name(e.host), c, { mut v =>
         if site {
             let desktop = s.words.os.desktop()
@@ -219,7 +221,7 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
             let request = if desktop { Msg.DesktopSite { id: e.id.clone(), opening: s.opened_n, changed: e.updated_at } } else { Msg.OpenSite }
             bar_button(s, mut v, key, s.t("Open site"), "safari", c.primary, c, move request)
         }
-        if edit { bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .EditEntry) }
+        if edit { bar_button(s, mut v, "edit", s.t("Edit"), sign, c.primary, c, .EditEntry) }
     }, trailing) { mut v =>
         if e.retired_at > 0 {
             app.look.section(mut v, "retired", "", c) { mut v =>

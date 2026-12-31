@@ -227,10 +227,13 @@ fn list_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             let short = app.look.fit(mut v, full, font, std.num.max(12.0, room - right - extra - 38.0))
             v.row("keyStatus", ui.Box { w: .Fill, h: .Fill, gap: 8.0, align: .Center, justify: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right, bottom: 0.0 } }) { mut v =>
                 let ink = if s.open.stored.one_device() { app.look.plain(s.dark, c.bar, if s.dark { 0.55 } else { 0.5 }) } else { c.review }
-                app.look.symbol(mut v, "key", "key.fill", app.look.SMALL, ink)
-                app.look.say(mut v, "with", short, app.look.SMALL, ui.FACE_REGULAR, ink)
-                v.describe_name(full)
-                if add { bare_button(s, mut v, "device", "Add device", app.look.SMALL, c, .AddDevice) }
+                // Where the button leaves no room for what the key says, the button stands alone.
+                if !add || room - right - extra - 38.0 >= 24.0 {
+                    app.look.symbol(mut v, "key", "key.fill", app.look.SMALL, ink)
+                    app.look.say(mut v, "with", short, app.look.SMALL, ui.FACE_REGULAR, ink)
+                    v.describe_name(full)
+                }
+                if add { bare_button(s, mut v, "device", "Add device", app.look.SMALL, c, .AddDevice, room) }
             }
         } else if s.open.stored.one_device() && !s.system.cosign.rows.is_empty() {
             app.system.draw_opened_with_watch(s, mut v, c, room, side)
@@ -241,11 +244,12 @@ fn list_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 /// `Button` with `.press` and nothing of its own: its words, as large as they are.
-fn bare_button(s: App, mut v: ui.View<Msg>, key: str, en: str, pt: f32, c: app.look.Ink, move msg: Msg) {
-    let t = s.t(en)
-    v.stack(key, ui.Box.fixed(v.measure_text(t, app.look.font(pt, ui.FACE_REGULAR)), app.look.line_of(pt))) { mut v =>
+fn bare_button(s: App, mut v: ui.View<Msg>, key: str, en: str, pt: f32, c: app.look.Ink, move msg: Msg, room: f32 = 1000.0) {
+    let (t, font) = (s.t(en), app.look.font(pt, ui.FACE_REGULAR))
+    let short = app.look.fit(mut v, t, font, room)
+    v.stack(key, ui.Box.fixed(v.measure_text(short, font), app.look.line_of(pt))) { mut v =>
         app.look.press(mut v, "do", t, ui.Style {}, move msg)
-        v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center }) { mut v => v.decorative(); app.look.say(mut v, "t", t, pt, ui.FACE_REGULAR, c.primary); v.decorative() }
+        v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center }) { mut v => v.decorative(); app.look.say(mut v, "t", short, pt, ui.FACE_REGULAR, c.primary); v.decorative() }
     }
 }
 
@@ -343,7 +347,7 @@ fn draw_over(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 if !s.pills_two() || !s.pills_tight() { mode_switch(s, mut v, c) }
             }
             draw_decoy_line(s, mut v, c)
-            if s.pills_two() { v.row("two", ui.Box { h: .Fixed { pt: if s.words.os.phone() { s.phone_pills().side } else { 30.0 } }, gap: 8.0, align: .Center, justify: .End }) { mut v => with_me_pill(s, mut v, c); if s.pills_tight() { mode_switch(s, mut v, c) } } }
+            if s.pills_two() { v.row("two", ui.Box { h: .Fixed { pt: if s.words.os.phone() { s.phone_pills().side } else { 30.0 } }, gap: 8.0, align: .Center, justify: .End }) { mut v => if s.words.os.phone() && s.phone_pills().below { app.system.help_button(s, mut v, s.pill_topic(), c, s.phone_pills().side) }; with_me_pill(s, mut v, c); if s.pills_tight() { mode_switch(s, mut v, c) } } }
         }
     }
     // Each of these keeps 16 to 20 beside it.

@@ -166,4 +166,4 @@ fn App.delete_hint(s: App, id: str) -> str {
 fn return_key(mut v: ui.View<Msg>, on: bool, move msg: Msg) { if on { v.key(.Enter, ui.Mods {}, move msg) } }
 
 /// A sheet's width: as the Swift asks for, or what the window has.
-fn App.wide(s: App, w: f32) -> f32 { std.num.min(w, std.num.max(s.w - 32.0, 200.0)) }
+fn App.wide(s: App, w: f32) -> f32 { std.num.min(w, std.num.max(s.w - 32.0, 120.0)) }

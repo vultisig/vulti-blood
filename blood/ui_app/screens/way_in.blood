@@ -75,6 +75,16 @@ fn App.home_box(s: App) -> ui.Box {
     }
 }
 
+/// Whether two buttons of a word have room side by side: 120 each, 12 between them, 16 at each side.
+fn App.two_words(s: App) -> bool { s.w >= 284.0 }
+
+fn home_words(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.has_main { app.look.button(mut v, "unlock", s.t("Unlock"), .Word, true, c, .AskUnlock, "lock.fill") }
+    if !s.unread { app.look.button(mut v, "scan", s.t("Scan"), .Word, true, c, .Scan, "qrcode.viewfinder") }
+    // Get leads here, and Add vault is in Unlock's place (RootView.swift 1008).
+    if s.only_shared() { app.look.button(mut v, "addvault", s.t("Add vault"), .Word, true, c, .AskCreate, "plus") }
+}
+
 fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if s.picker.page != .None { draw_vault_picker(s,mut v,c); return }
     if s.vaults.pending { app.look.hint(mut v,"returning",s.t("Closing…"),c); return }
@@ -92,12 +102,7 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         // `ShareLines` has its place also with nothing in it.
         v.col("shares", ui.Box { align: .Center }) { mut v => app.system.share_lines(s, mut v, c) }
         v.col("foot", ui.Box { gap: 12.0, align: .Center }) { mut v =>
-            v.row("words", ui.Box { w: .Hug, gap: 12.0 }) { mut v =>
-                if s.has_main { app.look.button(mut v, "unlock", s.t("Unlock"), .Word, true, c, .AskUnlock, "lock.fill") }
-                if !s.unread { app.look.button(mut v, "scan", s.t("Scan"), .Word, true, c, .Scan, "qrcode.viewfinder") }
-                // Get leads here, and Add vault is in Unlock's place (RootView.swift 1008).
-                if s.only_shared() { app.look.button(mut v, "addvault", s.t("Add vault"), .Word, true, c, .AskCreate, "plus") }
-            }
+            if s.two_words() { v.row("words", ui.Box { w: .Hug, gap: 12.0 }) { mut v => home_words(s, mut v, c) } } else { v.col("words", ui.Box { w: .Hug, align: .Center }) { mut v => home_words(s, mut v, c) } }
             if s.route.enabled && s.route.other && (s.vaults.active == 0 || !s.has_main) {
                 app.look.button(mut v, "switch", s.t("Switch vault"), .Word, true, c, .BackupAction { action: .Switch }, "arrow.left.arrow.right")
             }
@@ -312,9 +317,10 @@ fn get_input(e: ui.InputEvent) -> ui.Reply<Msg> {
 
 /// A row of a found card: a small label over its value, and its signs, 32 each (RootView.swift:1564 to 1590).
 fn card_row(s: App, mut v: ui.View<Msg>, key: str, label: str, value: str, hidden: bool, c: app.look.Ink, mask: str = "••••••••••") {
-    v.row(key, ui.Box { gap: 18.0, align: .Center, pad: ui.Insets.xy(18.0, 12.0) }) { mut v =>
+    let gap: f32 = if s.w < 260.0 { 6.0 } else { 18.0 }
+    v.row(key, ui.Box { gap, align: .Center, pad: ui.Insets.xy(18.0, 12.0) }) { mut v =>
         let masked = hidden && s.reveal != key
-        let room = s.wide(480.0) - 36.0 - if hidden { 100.0 } else if key == "network" { 82.0 } else { 50.0 }
+        let room = s.wide(480.0) - 36.0 - if hidden { 64.0 + 2.0 * gap } else if key == "network" { 64.0 + gap } else { 32.0 + gap }
         v.col("words", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
             let focus = hidden && !masked && key == "password" && s.seen.is_some()
             if !focus { app.look.say(mut v, "label", label, app.look.SMALL, ui.FACE_REGULAR, c.soft) }

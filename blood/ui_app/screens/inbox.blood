@@ -250,11 +250,12 @@ fn inbox_pending(s: App, mut v: ui.View<Msg>, i: Inbox, c: app.look.Ink) {
         for k in 0..lines.len() { app.look.hint(mut v, "l$k", lines[k], c) }
     }
     if locked && own {
-        v.row("leave", ui.Box { gap: 12.0, justify: .Center }) { mut v =>
-            say_button(s, mut v, "unlock", "Unlock", .Word, true, c, .Sharing { msg: .InboxUnlock })
-            say_button(s, mut v, "scan", "Scan", .Word, true, c, .Sharing { msg: .InboxScan })
-        }
+        if s.two_words() { v.row("leave", ui.Box { gap: 12.0, justify: .Center }) { mut v => inbox_leave(s, mut v, c) } } else { v.col("leave", ui.Box { align: .Center }) { mut v => inbox_leave(s, mut v, c) } }
     }
+}
+fn inbox_leave(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    say_button(s, mut v, "unlock", "Unlock", .Word, true, c, .Sharing { msg: .InboxUnlock })
+    say_button(s, mut v, "scan", "Scan", .Word, true, c, .Sharing { msg: .InboxScan })
 }
 
 /// `PendingText.lines`, on a Mac. 
