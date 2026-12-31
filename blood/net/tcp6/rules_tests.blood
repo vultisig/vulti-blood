@@ -196,15 +196,18 @@ test "scaled windows both ways" {
     assert told(mut t) == (1048576 - 10) / 32
 }
 
-test "data in order: an ACK for every second segment, or after 40 ms" {
+test "data in order: an ACK for every second segment at once, and for the rest as soon as this side has its turn" {
     let t = dialled(tcp6.Options {})?
     give(mut t, 1, 1, ACK, 60000, bytes(1000))
-    assert said(mut t) == ""
     give(mut t, 1001, 1, ACK, 60000, bytes(1000))
     assert said(mut t) == ". 1 2001 0"
-    give(mut t, 2001, 1, ACK, 60000, bytes(1000))
-    assert wait(mut t) == 40
+    // Three read in one go: two ACKs. And short ones after long ones do not wait for a clock.
+    give(mut t, 2001, 1, ACK, 60000, bytes(400))
+    give(mut t, 2401, 1, ACK, 60000, bytes(300))
+    give(mut t, 2701, 1, ACK, 60000, bytes(300))
+    assert t.s.next() == .Some(0)
     assert said(mut t) == ". 1 3001 0"
+    assert said(mut t) == ""
     // With an answer to send there is no ACK of its own.
     give(mut t, 3001, 1, ACK, 60000, bytes(5))
     assert write(mut t, 7) == 7
@@ -809,6 +812,55 @@ test "an old handle does not reach a new connection" {
     assert t.s.write(i, [1]) == 0 && t.s.write(j, [1]) == 1
     // Not after another use of the slot either, nor on a slot that never was.
     assert t.s.state(tcp6.Id { slot: 77, no: 0 }) == .Gone
+}
+
+test "a connection that is reset before it was accepted is handed out all the same, with what it brought" {
+    for fin in [false, true] {
+        let t = stack(tcp6.Options { backlog: 2 })?
+        t.s.listen(80)
+        t.own = 80
+        give(mut t, 0, 0, SYN, 60000, [])
+        t.ours = first(mut t)?.seq
+        give(mut t, 1, 1, ACK, 60000, bytes(300))
+        give(mut t, 301, 1, if fin { FIN | ACK } else { ACK }, 60000, bytes(7))
+        let after_ = if fin { 309u64 } else { 308u64 }
+        give(mut t, after_, 1, RST | ACK, 60000, [])
+        // Another on the same pair is another connection, and does not touch what the first brought.
+        t.theirs = t.theirs + 100_000
+        give(mut t, 0, 0, SYN, 60000, [])
+        let _ = said(mut t)
+        t.id = t.s.accept(80)
+        assert t.id.is_some()
+        assert state(t) == .Reset
+        assert t.s.peer(id(t)) == .Some((PEER, 80))
+        let all = text(mut t, 9999)
+        assert all.len() == 307
+        assert std.bytes.eq(all[..300], bytes(300))
+        assert text(mut t, 9999).len() == 0
+        assert t.s.accept(80) == .None
+        t.s.release(id(t))
+        assert state(t) == .Gone
+    }
+}
+
+test "of those not accepted yet: one reset in its handshake is forgotten, one reset later takes its place in the backlog, and nobody who listens no more sends a second reset" {
+    let t = stack(tcp6.Options { backlog: 1 })?
+    t.s.listen(80)
+    t.own = 80
+    give(mut t, 0, 0, SYN, 60000, [])
+    t.ours = first(mut t)?.seq
+    give(mut t, 1, 0, RST, 0, [])
+    assert t.s.accept(80) == .None
+    t.port = 81
+    give(mut t, 0, 0, SYN, 60000, [])
+    t.ours = first(mut t)?.seq
+    give(mut t, 1, 1, ACK, 60000, bytes(5))
+    give(mut t, 6, 1, RST | ACK, 0, [])
+    t.port = 82
+    give(mut t, 0, 0, SYN, 60000, [])
+    assert said(mut t) == ""
+    t.s.unlisten(80)
+    assert said(mut t) == ""
 }
 
 test "the backlog and the most connections" {
