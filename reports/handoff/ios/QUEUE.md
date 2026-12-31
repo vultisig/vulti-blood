@@ -402,6 +402,16 @@ phone (both workspaces type-check on Blood 0.0.27) and the watch scripts as mend
 iPhone and watch from it, by `reports/production/TEST-NOW.md`; f90621f26 and 26080f66c are no longer needed.
 Not linked and not on a phone by anybody but you; fast gate only.
 
+**46. NEXT, WITH NO WATCH AND NOTHING ASKED OF APPLE'S ACCOUNT (2026-12-31 07:52 UTC): W4's red icon lines (the
+three at its end), then W5a, the unsigned build**, in "Apple Watch" of `reports/production/TEST-NOW.md`. It is the
+first link of an app with the 32-bit core. The compiler you built from 58cbbf01 with the one line changed does as
+well as 7db3d8119. Into the RESULTS: `build-unsigned.txt` whole if it fails; else its last 20 lines, the size of
+`VultiWatch` and `nm ... | grep -c vb_mac_`. W5 and W6 still wait for a real Apple Watch and the owner's yes in your
+session.
+**iPhone:** what it runs (c890c5644 with the reworded message, 4422) has the app code of 4423, so 4423 is not
+installed. The next one is build 4424; its commit comes here when its gate is through. No iPhone build from main
+until then: main's `workspace.sh` does not parse in macOS's shell.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
