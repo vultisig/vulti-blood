@@ -32,7 +32,7 @@ fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         // On a PC the breached and the old count too, as in the released desktop app and in the list's row.
         if s.words.os.desktop() { p.change = r.at_risk.to_u64() }
         draw_looked_up(s, mut v, c)
-        titled_over(mut v, "sum", s.t("Reused and weak passwords"), s.t("Click Reused or Weak to see those logins."), 0.0, c, 0.0) { mut v =>
+        titled_over(mut v, "sum", s.t("Reused and weak passwords"), if s.words.os.phone() { "" } else { s.t("Click Reused or Weak to see those logins.") }, 0.0, c, 0.0) { mut v =>
             if p.reused == 0 { plain_row(mut v, "reused", s.t("Reused"), s.t("None"), c) }
             else { link_row(s, mut v, "reused", s.t("Reused"), "${s.words.count(p.reused, "{0} logins", [])} · ${s.words.count(p.passwords, "{0} passwords", [])}", c.word, c, .Items { msg: .Page { page: .Same } }) }
             row_rule(mut v, "r1", c)
