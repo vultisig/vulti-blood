@@ -13,6 +13,9 @@
 - Why this branch: `vulti/all-0.0.27` has no `android-x64`, so that platform would need a second compiler. The targets change 33 files (+419, −58), 253 lines of them outside tests, all read. What reaches the targets that were there before: std answers the CPU it was built for as a constant; the Apple app targets read a directory with the public `getattrlistbulk`; code that asks `cpu_has` is kept per target.
 - 84a96f9c built its own tree again: 50,915,808 bytes, `55c0016b…9086`. The two differ, since the first is upstream's machine code for our source and the second is ours. Whether a third build equals the second was not tried.
 
+**The std store is the compiler's, for everything built with it:** `blood build --std-store` in the tree of 565f42c7, never in the toolkit's. The toolkit (7877893d) has no std of its own; the one in its tree is the fork's at abfcd1d6, where it was cut, without the 14 files changed since (the wait inside an export frame, the target's processor as a constant, folders on Apple app systems).
+Its digest, with the three names of the recipe set: `77a32e766a34457d50abc3d8ebf4ed95f9271d0442a1abac25f447b40684e7b7`, 41 files, by `(cd STORE && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum)`; the release session's build, and here twice, in two folders. The toolkit's tree gives `9adef10b…affa8` (the release session): not that one.
+
 ## The recipe that gives this compiler on every machine
 
 Ubuntu 24.04, x86-64, with `clang-18` and `lld-18` 1:18.1.3-1ubuntu1 and `libllvm20` 1:20.1.2-0ubuntu1~24.04.3 (`libLLVM.so.20.1`, SHA-256 `4b93481bd1c9d42c0951275dd275d4a9d30db78c309ae2cc0405669bc6dbbf8a`). clang 23, lld 23 and libllvm23 may be installed beside them.
