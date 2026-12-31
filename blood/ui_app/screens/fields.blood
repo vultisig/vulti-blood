@@ -14,6 +14,11 @@ fn row_name(mut v: ui.View<Msg>, label: str, c: app.look.Ink) {
     v.decorative()
 }
 
+/// In a narrow window a field's name stands over it, or there would be no room to type.
+fn name_over(mut v: ui.View<Msg>, key: str, label: str, c: app.look.Ink) {
+    v.col("$key-name", ui.Box { pad: ui.Insets { left: 0.0, top: 8.0, right: 0.0, bottom: 0.0 } }) { mut v => app.look.wrap(mut v, "name", label, app.look.SMALL, c.dim); v.decorative() }
+}
+
 /// A secret field, a field that shows what is in it (`masks` false), or notes (`lines`): a row of a form's box, or with `h` over 50 and
 /// one line a field of a page, which has a box of its own.
 /// The secure field tells a screen reader dots alone, and its messages carry dots, also while the eye shows the text.
@@ -61,6 +66,8 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
         v.style(app.look.capsule_field(s.items.typing == .Some(at), c))
     } else { v.style(ui.Style { pad: if under { KEY_PAD } else { ui.Insets.xy(0.0, if lines { 10.0 } else { 0.0 }) } }) }
     let high = if page { h } else if lines { h + 4.0 } else { LINE }
+    let over = s.narrow() && !page && !leading && !lines
+    if over { name_over(mut v, "t$at", prompt, c) }
     v.row("t$at", ui.Box { style: st, h: if lines { ui.Sizing.Hug } else { ui.Sizing.Fixed { pt: high } }, min_h: high, gap: if page { 10.0 } else { 8.0 }, align: if lines { ui.Align.Start } else { ui.Align.Center } }) { mut v =>
         if !sign.is_empty() { app.look.symbol(mut v, "sign", sign, 15.0, c.soft) }
         if under {
@@ -78,7 +85,7 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
             }
             return
         }
-        if !page && !leading { row_name(mut v, prompt, c) }
+        if !page && !leading && !over { row_name(mut v, prompt, c) }
         if s.secure_now(at) && masks && !lines {
             if t.cell is .Some(cell) {
                 // On a phone the whole height of the row takes the tap; the text and its caret stay as high as a line.
@@ -189,9 +196,11 @@ fn key_lines(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, cell:
 
 /// A plain field, in a form.
 fn plain(s: App, mut v: ui.View<Msg>, at: u64, label: str, c: app.look.Ink) {
+    let leading = s.phone_form() && (at == SITE || at == USER)
+    let over = s.narrow() && !leading
+    if over { name_over(mut v, "f$at", label, c) }
     v.row("f$at", ui.Box { h: .Fixed { pt: LINE }, gap: 8.0, align: .Center }) { mut v =>
-        let leading = s.phone_form() && (at == SITE || at == USER)
-        if !leading { row_name(mut v, label, c) }
+        if !leading && !over { row_name(mut v, label, c) }
         let st = if leading { v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(c.word), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) }) } else { right_text(mut v, c) }
         v.text_field("in", if leading { label } else { "" }, s.fields[at], ui.FieldSpec { style: st, h: .Fixed { pt: app.look.line_of(app.look.BODY) } }) { move change => .Edit { at, change: move change } }
         v.describe_name(label)
@@ -206,8 +215,10 @@ fn name_field(s: App, mut v: ui.View<Msg>, label: str, c: app.look.Ink) {
     let touch = s.detail_touch()
     let high = std.num.max(touch, LINE)
     let field = if touch > 0.0 { high } else { app.look.line_of(app.look.BODY) }
+    if s.narrow() { name_over(mut v, "named", label, c) }
     v.row("named", ui.Box { h: .Fixed { pt: high }, gap: 8.0, align: .Center }) { mut v =>
-        if touch > 0.0 {
+        if s.narrow() { }
+        else if touch > 0.0 {
             // Reserve at least half the row after the sheet, section and gap.
             let insets: f32 = if s.words.os == .Ios { 80.0 } else { 60.0 }
             let room = std.num.max(1.0, (s.sheet_wide() - insets - 8.0) * 0.5)

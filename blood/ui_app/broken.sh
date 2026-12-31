@@ -454,7 +454,7 @@ setup: Unix quotes on Windows~app/screens/d_setup.blood~s/helper.ends_with(.*vul
 setup: the Mac's text on Linux~app/screens/d_setup.blood~s/ || helper.ends_with("\/bin\/vulti-mcp")//~on Linux the text
 setup: a path with a space is not quoted~app/screens/d_setup.blood~s/helper.contains(" ")/false/~text for each agent
 setup: the page has no such section~app/screens/health.blood~s/^            app.system.draw_setup(s, mut v, c)$//~the health page: an agent
-reach: an agent's All and None are not there~app/screens/d_agent.blood~s/^            app.look.button(mut v, "\(all\|none\)".*$//~an agent's two questions
+reach: an agent's All and None are not there~app/screens/d_agent.blood~s/^ *app.look.button(mut v, "\(all\|none\)".*$//~an agent's two questions
 reach: an agent's Allow is not there~app/screens/d_agent.blood~s/^            app.look.button(mut v, "allow".*$//~an agent's two questions
 reach: an SSH ask cannot be allowed for a while~app/screens/d_ssh.blood~s/^                app.look.button(mut v, "allow".*$//~another device's SSH ask
 reach: a bot's page is not under Sharing~app/screens/sharing.blood~s/^        app.system.draw_bot(s, mut v, id, c)$//~a bot: its ask is ticked
