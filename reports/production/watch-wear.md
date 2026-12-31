@@ -2,33 +2,33 @@
 
 2026-12-30, for `BRIEF.md`. The Apple rows are the Apple Watch session's (`watch-apple.md`). No cryptographer has read any of it. **No real watch has run any of it: everything below is Linux, qemu or Google's emulator.**
 
-**In short:** on Wear OS a person gets the released app 26.9, its Kotlin screens and engine, with the Blood core in the place of the Rust (decisions 58, 65, 71), as an app of its own or, when the owner says so, in the released one's place (`../wear/release.md`). The Blood screens (`watch/wear-preview`) stay a preview and are not packaged. The figures are of the core on **Blood 0.0.27**, `vulti/targets-0.0.27` `0dda65b3`, compiler SHA-256 `eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f` (proposed, not final; the candidate `565f42c7`, `f77f9ca7…`, gives the same library to the byte), Blood's code by libLLVM 20.1, the C and the link by the NDK's own clang (r29, clang-21, as decided), core source `28fb4b46`, unless a line names another. **No row is green.**
+**In short:** on Wear OS a person gets the released app 26.9, its Kotlin screens and engine, with the Blood core in the place of the Rust (decisions 58, 65, 71), as an app of its own or, when the owner says so, in the released one's place (`../wear/release.md`). The Blood screens (`watch/wear-preview`) stay a preview and are not packaged. The figures are of the release tree of 31 December (`071fb4fd`; the landed `75a4fb6e` gives the same package to the byte), whose core has the core session's mend of `wire.blood`: **Blood 0.0.27**, `565f42c7`, compiler SHA-256 `f77f9ca7f8b27d60757b2b9268a34e229b819e658cc873dbdb2f5792b49b712b`, Blood's code by libLLVM 20.1, the C and the link by the NDK's own clang (r29, clang-21), core library `25198850…52f1`, unless a line names another. **No row is green.**
 
 ## The bar
 
 | Row | State | What it rests on |
 |---|---|---|
 | Features | **all of 26.9**: its program is untouched | the released app, rebuilt from `fd40ba83`, one library exchanged |
-| Core against the Rust | arm64-v8a: nothing differs. **armeabi-v7a: not built**, the compiler has no such target yet | "On 0.0.27" below; `../wear/linux.md` |
+| Core against the Rust | arm64-v8a: nothing differs. armeabi-v7a: nothing differs, but on a compiler that is no pin ("32-bit ARM" below) | "On 0.0.27" below; `../wear/linux.md` |
 | Speed | 21 of the watch's 22 calls at or under the Rust, in instructions; all together 0.467. **One exception, accepted by the coordinating session:** `packSummary` when it is a process's first call, 0.4 million instructions once, as the runtime reads its settings; after that 6,588 against 6,911. `deviceId` and `epoch` 100 against 100. **No time from a watch** | below |
-| Size | library 1,409,248 bytes (the packages, made before point 3 below remembered the key: 1,408,976) against 6,405,728; the app for one arm64 watch 4,150,920 against 9,135,582, both signed | built here |
+| Size | library 1,411,520 bytes against 6,405,728; the app for one arm64 watch 4,155,016 (before the red icon) against 9,135,582, both signed | built here |
 | Upgrade and back | 0.0.27, the packages of `wear/release.sh`, on one emulator of Wear OS 4: under the released id over one another, 26.6 Rust, Blood, 26.9 Rust, Blood, 26.9 Rust: the identity's file stayed the same and opened each time (the app opens its Bluetooth service only then). Under its own id beside the released app: an identity of its own, the released one's untouched, each opens its service when in front. **A watch that already helps a vault, too:** joined with the released Rust, Blood over it, the Rust, Blood: the vault opened each time ("In two emulators") | emulator; the recorded calls |
 | Pairs and syncs with a released device | the engine's co-signer and watch tests of 26.9 with both cores asked; a released phone whose watch already helps takes the Blood watch app beside it and lets the first go (below); a Rust phone with a Blood watch at the core's interface. **Over Bluetooth between two emulators** ("In two emulators"); never between real devices | below |
 | Secrets | nothing found in the core's memory after the watch's calls; nothing unexplained in the instructions they run (both below, arm64, with what they do not see). The layer in C gives back no block and keeps no buffer unwiped (`checks/wear/wiped.sh`: 2,537 blocks over 1,653 calls; both broken copies caught). The Kotlin's own copies are as in the released app | Linux |
 | No test door | the library exports the 701 names of the app's Kotlin and nothing else (held against it at each build). The preview is another package | `wear/lib.sh` |
-| Look | the app: the released one. Blood screens: below | |
+| Look | the released screens in the Blood apps' red: launcher icon and the six colours (`wear/red.py`); a package with the released gold in it stops the build. Seen on the emulator, icon and first screen | [picture](watch-wear-red.png) |
 | Massive testing, real hardware | **none on hardware** | `../wear/watch-entry.md` |
 | Store rules | the released app's own manifest and texts. Play wants arm64-v8a, there; a 32-bit watch gets nothing until armeabi-v7a is built | |
 
 ## On 0.0.27
 
-On `0dda65b3` with the NDK's clang; the engine tests are x86-64, there clang-18.
+The engine tests are x86-64, there with clang-18.
 
 | | |
 |---|---|
 | Cases, arm64 library under Android 13's own C library | 503,836, 0 wrong, 0 traps |
 | A phone and a watch across the two cores | 60 rounds, 3,360 checks, 0 wrong, each core as the watch |
-| 26.9's own engine tests, part `cosign`, both cores asked | 132 of 132; the watch's 22 calls 1,507 times, 0 other answers |
+| 26.9's own engine tests, part `cosign`, both cores asked | 132 of 132; the watch's 22 calls 1,505 times, 0 other answers |
 | The recorded calls of 26.9 played to the arm64 library | 1,190, 0 wrong |
 
 **Correction.** Until today this page said four calls cost more than the Rust. `packSummary` was a fifth, on 0.0.25 too: 213,700 instructions a call against 18,400, and I had passed over it. The first call of a process that allocates in a certain way reads the environment for the runtime's settings, once, 0.4 million instructions; here that fell on `packSummary`. Its second call: 6,588 against 6,911.
@@ -46,7 +46,9 @@ The Mac's search (`mac/blood-ffi/residue_*.c`) for the parts the watch calls: ke
 
 **Registers.** On `907a2307` pieces of 8 bytes of a secret stayed in some after a call. The compiler now clears them when an exported function returns: on `0dda65b3` the search finds none, on either machine.
 
-**The whole core:** all 15 programs of the search, both machines: 14 find nothing. `calls` found seven arguments of six calls left behind, none of them of a call the watch makes; the core session read each and accepted them as no secret (`mac/blood-ffi/residue_calls_allowed.h`). With them allowed it finds nothing on either machine.
+**The whole core:** all 15 programs of the search, both machines: nothing left behind. `calls` once found seven arguments of six calls left behind, none of them of a call the watch makes; the core session read each and accepted them as no secret (`mac/blood-ffi/residue_calls_allowed.h`). With them allowed it finds nothing on either machine.
+
+**Pieces of 8 bytes in freed blocks** (`mac/blood-ffi/freed/pieces.sh`, x86-64): 0 places. A copy whose entries are not wiped: 5 places. The core before the mend gives 0 as well, as its fault showed in unoptimised builds only.
 
 The search does not see Java's copies.
 
@@ -130,14 +132,14 @@ Small: a title with a line break or another control character shows Ready in the
 
 ## Next
 
-1. armeabi-v7a, when the targets session has a first program running.
+1. armeabi-v7a: the whole set again on the commit the targets session keeps, then into a pin.
 2. A real watch: `../wear/watch-entry.md`.
 3. Nothing of speed is left. `deviceId` and `epoch` took 2,800 instructions. The wipe was 185 of them, not the cause, as this page used to say: the core lends the share whole. Both are public and fixed, so `wear/same.c` asks for them once, when a share is made (`fromBytes`, `enrollCosigner`; both stay under the Rust with it: 0.639, 0.381). Two broken copies of that caught: 84 and 123 wrong of 1,190.
    `vaultPublicKey` likewise since 31 Dec, in the object's `kept` (`android/bindings/vu.h`): 4,200 to 400 instructions, the Rust 5,400; `fromBytes` 0.642. A copy that keeps a wrong byte: 14 wrong, all 14 of its calls. valgrind (x86-64): no bad read or free, and the kept bytes go with their object.
 
-## 32-bit ARM (`armeabi-v7a`): the core alone, on a compiler that is not the pin (`vulti/targets-armv7` 785be8af)
+## 32-bit ARM (`armeabi-v7a`): the core alone, on a compiler that is not the pin (`vulti/targets-armv7`)
 
-Nothing of it ships. Under qemu-arm with Android 13's own 32-bit linker and C library:
+Nothing of it ships but a test package that says so. Under qemu-arm with Android 13's own 32-bit linker and C library, on `fbe51aef`:
 
 | What | Count |
 |---|---|
@@ -146,7 +148,7 @@ Nothing of it ships. Under qemu-arm with Android 13's own 32-bit linker and C li
 | the phone on the Rust, the watch on Blood | 3,360 checks, 0 wrong |
 | `threads.c`, three modes of 40 rounds | right |
 | memory after the watch's three parts (`residue.sh armeabi-v7a`) | nothing left |
-| instructions, all calls | 0.581 of the released 32-bit Rust (before `vaultPublicKey` was kept) |
+| instructions, all calls | 0.581 of the released 32-bit Rust |
 
-**Not done: speed.** `splitQr` 8,015 against 6,616, and 3,763 against 2,887 without a dot; a summary that cannot be packed 7,049 against 6,951. Causes: each thread-local is a call of its own, 39 in one `splitQr`; a division helper when a buffer grows; `splitQr` looks for its first dot twice and wipes several copies. `vaultPublicKey` was 7,673 against about 7,150, now some 500.
+**Speed, on `756b3179`** (its recorded calls 0 wrong; the rest of the set not yet run there): every call at or under the Rust but `packSummary`'s first of a process, 557,000 once, accepted for 32-bit too. `splitQr` 3,263 against 6,616, without a dot 2,442 against 2,887; `packSummary` 13,399 against 31,290, one that cannot be packed 6,415 against 6,951; `vaultPublicKey` some 500 against 7,130. It took one block for the runtime's thread-locals, the core session's `splitQr`, and the kept key.
 **Not run:** constant time, the other memory programs, a package, an emulator, a watch.
