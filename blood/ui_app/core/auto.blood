@@ -732,8 +732,8 @@ fn yielded(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys,
     for x in mut s.sharing.auto.runs { if x.peer == r.peer && x.step == .Kept { bye(mut x) } }
     let _ = s.end_silent(r.peer, owed_since(s))
     let .Some(o) = main_own() else { over(mut r); return }
-    // Opened meanwhile: by the list of the vault that is open now, before the first word of it.
-    if r.open { if own(s) is .Some(now) { if id_of(now, r.pin) != r.peer { over(mut r); return } } }
+    // Opened meanwhile: by the mark and the list of the vault that is open now, before the first word of it.
+    if r.open { if own(s) is .Some(now) { if now.mark != o.mark || id_of(now, r.pin) != r.peer { over(mut r); return } } }
     let h = app.link.message("sync_hello")
     h.text("mark", o.mark)
     h.num("device", o.me.to_u64())
