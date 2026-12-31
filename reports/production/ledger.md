@@ -1,6 +1,6 @@
 # Towards production: the bar, platform by item
 
-Built by `checks/ledger/production.py` from main 41cdd72f (2026-12-31T21:58:16+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
+Built by `checks/ledger/production.py` from main a32dd4c2 (2026-12-31T22:05:34+00:00); do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says ready, secure, verified or equivalent.
 
 🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. **run**: a check exists and has not been run or reported there. **device**: needs a device (which and what: below). **nobody**: no check or no owner of one (who should: below). **as released**: the released app has it alike and decision 55 keeps it. Column **E** is the owner's: shown, not counted. The extensions rewritten in Blood are a plan and no condition: left out. 
 
@@ -181,7 +181,7 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 - 🔴 Android: Clipboard mended on vulti-wip/android-clip (tried on Android 12, 14, 16), decided: secure reads it, then one toolkit push (waits for the owner's yes in the render session). Red until a landing has the pin. (`reports/production/TEST-NOW.md` cff098ac)
 - nobody Wear: Core memory search clean (arm64); no search of watch disk, logcat or dumps of the built app. Wear session (emulator).
 - 🔴 Windows: Picture wipe and card reader mended on vulti-wip/pictures-wiped 87d2585aa, not on main; its Windows run 53037458544 has no result. (`reports/review-2026-12-30/secure.md` 4d36532d)
-- 🔴 Linux: A press on Lock could be lost (3 of 8 new keys): mended on branches, not on main. Picture callers.patch unapplied. (`reports/production/TEST-NOW.md` 78f109a8)
+- 🔴 Linux: A press on Lock could be lost (3 of 8 new keys): mended on branches, not on main. Picture callers.patch unapplied. (`reports/production/TEST-NOW.md` a32dd4c2)
 - nobody Safari ext.: No search of Safari extension storage, logs or socket traffic for secrets on current code; no check. Secure session
 - nobody Chrome ext., Edge ext., Firefox ext.: No search of extension storage, memory, clipboard or console against released 26.9; no check. Secure session
 - 🔴 Wasm app: Judged on vulti-wip/wasm-rows 5516136c3 (not on main): experiment as the honest end. (`reports/web/demo.md` 96b04d94)
@@ -249,8 +249,8 @@ What the decoy-guards proof does **not** show (`verification/cic/isolation/READM
 
 ### H: Real hardware
 
-- device Mac: Owner's Mac runs 4427 (0.0.27), owner earlier "all works"; no counts. Install 4439, do TEST-NOW "Mac, Check first" and write each result. (`reports/production/TEST-NOW.md` 41cdd72f)
-- device iPhone: iPhone Air runs 4427 (0.0.27); only "unlocked" reported. Install 4439, do TEST-NOW "iPhone, Check first" (10 points) and write results. (`reports/production/TEST-NOW.md` 41cdd72f)
+- device Mac: Owner's Mac runs 4427 (0.0.27), owner earlier "all works"; no counts. Install 4439, do TEST-NOW "Mac, Check first" and write each result. (`reports/production/TEST-NOW.md` a32dd4c2)
+- device iPhone: iPhone Air runs 4427 (0.0.27); only "unlocked" reported. Install 4439, do TEST-NOW "iPhone, Check first" (10 points) and write results. (`reports/production/TEST-NOW.md` a32dd4c2)
 - device Apple Watch: No physical watch seen by the Mac. Pair the owner's watch (Developer Mode), run TEST-NOW W5, W6 and its 10 checks. owner: yes to registering. (`reports/production/TEST-NOW.md` 24644ee2)
 - device Android: arm64 phone: android-app.md steps 1-10 with a test vault; the 4439 arm64 files have been started by nobody.
 - device Wear: Real Wear OS watch: reports/wear/watch-entry.md and TEST-NOW Wear steps; nobody has run it on one.
