@@ -1,0 +1,19 @@
+# ends.ps1 KEYS-PORT.EXE      the addresses that the app tells the other device, on this PC: read as Windows' own list has them (Get-NetIPAddress), and those of IPv6
+# told, at most two of one network. For a machine that nobody uses, as an administrator: three made-up addresses of 2001:db8::/32 are put on an adapter and taken off.
+param([string]$exe)
+$ErrorActionPreference = 'Stop'; $script:good = 0; $script:bad = 0
+function Is($what, $yes, $else = '') { if ($yes) { $script:good++; "ok   $what" } else { $script:bad++; "FAIL $what $else" } }
+function Same($a) { [Net.IPAddress]::Parse(($a -replace '%.*$', '')).ToString() }
+function Ask { $o = @(& $exe ends | ForEach-Object { $_.Trim() }); @{ has = @($o -like 'has *' | ForEach-Object { $a, $n = $_.Substring(4).Split('/'); $a = Same $a; if ($a -notmatch ':') { $n = [int]$n - 96 }; "$a/$n" } | Sort-Object); tells = @($o -like 'tells *' | ForEach-Object { Same $_.Substring(6) }) } }
+function Listed { @(Get-NetIPAddress | ForEach-Object { "$(Same $_.IPAddress)/$($_.PrefixLength)" } | Sort-Object) }
+$new = '2001:db8:77::1', '2001:db8:77::2', '2001:db8:77::3'
+$r = Ask; $w = Listed; Is "as Windows lists them: $($w.Count)" (($r.has -join ' ') -eq ($w -join ' ')) "`n  app     $($r.has -join ' ')`n  Windows $($w -join ' ')"
+Is 'something is told, and no loopback' ($r.tells.Count -gt 0 -and -not ($r.tells | Where-Object { $_ -eq '::1' -or $_ -like '127.*' })) ($r.tells -join ' ')
+Is 'none of a link alone' (-not ($r.tells | Where-Object { $_ -like 'fe80:*' }))
+$on = (Get-NetAdapter | Where-Object Status -eq 'Up' | Select-Object -First 1).ifIndex
+try {
+    foreach ($a in $new) { [void](New-NetIPAddress -InterfaceIndex $on -IPAddress $a -PrefixLength 64 -SkipAsSource $true -PolicyStore ActiveStore) }
+    $r = Ask; $w = Listed; Is 'three more of IPv6 are read, each with the length of its network' (($r.has -join ' ') -eq ($w -join ' ') -and @($new | Where-Object { $r.has -contains "$_/64" }).Count -eq 3) ($r.has -join ' ')
+    Is 'and two of them are told, for they are of one network' (@($new | Where-Object { $r.tells -contains $_ }).Count -eq 2) ($r.tells -join ' ')
+} finally { foreach ($a in $new) { Remove-NetIPAddress -IPAddress $a -Confirm:$false -ErrorAction SilentlyContinue } }
+"$script:good good, $script:bad bad"; exit [int]($script:bad -gt 0)
