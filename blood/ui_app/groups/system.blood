@@ -159,6 +159,7 @@ pub enum Msg {
     ErrorSeen
     AutofillSettings
     /// The first run: Continue, and a row of what the system is to allow.
+    FirstRunBack
     FirstRunNext
     Permit { what: ui_shell.jobs.Permission }
     /// How to add the extension to a browser, and what its steps do.
@@ -259,6 +260,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .Preferences { section } => s.path.push(.System { page: .Preferences { section } })
         .AutofillSettings => ask_autofill_settings(mut s)
         .FirstRunNext => first_run_next(mut s)
+        .FirstRunBack => first_run_back(mut s)
         .Permit { what } => permit(mut s, what)
         .Steps { browser } => s.todo.push(.System { work: .Steps { browser } })
         .StepDo { browser, folder } => if step_live(s, browser) {
@@ -366,10 +368,17 @@ pub fn close(mut s: app.App) { wrist_done(mut s); s.system.homes = []; s.system.
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Preferences { section } => app.draw_preference(s, mut v, section, c), .Help { paper } => draw_help_page(s, mut v, paper, c), .BotAlways { member } => draw_bot_always(s, mut v, member, c), .KeyForm { removing } => draw_key_form(s, mut v, removing, c), .BotGrant { id } => draw_bot_grant(s, mut v, id, c) } }
 pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) { match t { .AgentAccess => { draw_access(s, mut v, c); if s.system.picking { draw_minutes(s, mut v, c) } }, .AgentSite => draw_site(s, mut v, c), .Steps { browser } => draw_steps(s, mut v, browser, c), .BotAsk => draw_bot_ask(s, mut v, c), .AskCosigner { id } => app.draw_asked_now(s, mut v, c) } }
 pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.Ink) {
-    if t != .Welcome && t != .Permissions && t != .FillSteps { v.key(.Escape, ui.Mods {}, .Done) }
+    // In the first run Escape, a phone's Back, is one page back and never past it.
+    if t == .Permissions || t == .FillSteps { v.key(.Escape, ui.Mods {}, .System { msg: .FirstRunBack }) }
+    else if t != .Welcome { v.key(.Escape, ui.Mods {}, .Done) }
     match t {
         .KeyCode => draw_key_code(s, mut v, c), .KeyMaking => draw_key_making(s, mut v, c)
-        .Welcome => draw_welcome(s, mut v, c), .Permissions => draw_permissions(s, mut v, c), .FillSteps => draw_fill_steps(s, mut v, c)
+        .Welcome => draw_welcome(s, mut v, c), .Permissions => {
+            draw_permissions(s, mut v, c)
+            // The browsers' steps, over the page as over Settings.
+            if s.sheet is .System { sheet: .Steps { browser } } { draw_steps(s, mut v, browser, c) }
+        }
+        .FillSteps => draw_fill_steps(s, mut v, c)
         .WatchChoice => draw_watch_choice(s, mut v, c), .WatchAdd => draw_watch_add(s, mut v, c), .WatchScan => draw_watch_scan(s, mut v, c)
         .WatchHelp => draw_waiting(s, mut v, "Adding a co-signer", "Now answer on the co-signer", c)
         .WatchOpened { title } => draw_watch_opened(s, mut v, title, c), .CodeOpen { hint, code } => draw_code_open(s, mut v, hint, code, c)

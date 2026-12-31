@@ -87,14 +87,21 @@ fn browsers_turn(mut s: app.App) needs { app.host.Host } {
     if !in_settings(s) { s.system.browsers.asked = false; return }
     if s.system.browsers.asked || s.sheet != .None { return }
     s.system.browsers.asked = true
-    s.system.browsers.here = []
-    for i in 0..ui_shell.open.BROWSERS.len() { if app.host.Host.now(.Has { app: ui_shell.open.BROWSERS[i].id.clone() }).yes() { s.system.browsers.here.push(i) } }
+    look_for_browsers(mut s)
     s.system.browsers.gone = if out_gone(false) { app.extension.out_name(false) } else if out_gone(true) { app.extension.out_name(true) } else { "" }
     s.ask(.App, .SafariOn { extension: app.own_name.SAFARI.clone() }, .System { wanted: .SafariOn })
 }
 
+fn look_for_browsers(mut s: app.App) needs { app.host.Host } {
+    s.system.browsers.here = []
+    for i in 0..ui_shell.open.BROWSERS.len() { if app.host.Host.now(.Has { app: ui_shell.open.BROWSERS[i].id.clone() }).yes() { s.system.browsers.here.push(i) } }
+}
+
+/// The steps are opened from Settings and from the first run's page.
+fn has_steps(s: app.App) -> bool { in_settings(s) || s.screen == (app.Screen.System { screen: .Permissions }) }
+
 fn open_steps(mut s: app.App, n: u64) needs { app.host.Host } {
-    if !in_settings(s) || (n != SAFARI && n >= ui_shell.open.BROWSERS.len()) { return }
+    if !has_steps(s) || (n != SAFARI && n >= ui_shell.open.BROWSERS.len()) { return }
     s.close_form()
     s.sheet = .System { sheet: .Steps { browser: n } }
     s.system.browsers.play = Playback { count: steps(s, n).len() }
@@ -112,7 +119,7 @@ fn open_steps(mut s: app.App, n: u64) needs { app.host.Host } {
 /// Desktop launch requests may wait in the work queue after a sheet is dismissed.
 fn step_live(s: app.App, n: u64) -> bool {
     if !s.words.os.desktop() { return true }
-    s.window && in_settings(s) && n < ui_shell.open.BROWSERS.len() &&
+    s.window && has_steps(s) && n < ui_shell.open.BROWSERS.len() &&
         s.sheet == (app.Sheet.System { sheet: .Steps { browser: n } }) && !s.asked_over()
 }
 
@@ -176,7 +183,7 @@ fn told(mut v: ui.View<app.Msg>, sign: str, title: str, detail: str, color: ui.C
 /// The same as a button or a switch (`on`): pressed on all of it, and read as one.
 fn told_press(mut v: ui.View<app.Msg>, key: str, sign: str, title: str, detail: str, color: ui.Color, on: Option<bool>, c: app.look.Ink, move msg: app.Msg, scale: Option<SettingsText> = .None) {
     v.stack(key, ui.Box { w: .Fill }) { mut v =>
-        v.button_box("do", "$title, $detail", .Fill, .Fill, v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), corners: .Squircle, radius: app.look.BOX_ROUND, hover_bg: .Some(if on.is_some() { c.primary.with_alpha(0.08) } else { ui.Color.clear() }), pressed_bg: .Some(if on.is_some() { c.primary.with_alpha(0.16) } else { ui.Color.clear() }) }), move msg)
+        app.look.press(mut v, "do", "$title, $detail", ui.Style { corners: .Squircle, ..if on.is_some() { app.look.tint(c.primary, app.look.BOX_ROUND) } else { ui.Style { radius: app.look.BOX_ROUND } } }, move msg)
         if on is .Some(x) { v.describe_switch(x) }
         // A switch stands beside the first line (`Toggle` in a form).
         v.row("face", ui.Box { min_h: if scale.is_some() { 48.0 } else { 0.0 }, gap: 10.0, align: if on.is_some() { ui.Align.Start } else { ui.Align.Center }, pad: ui.Insets.xy(if on.is_some() { 10.0 } else { 0.0 }, 10.0) }) { mut v =>
@@ -216,17 +223,18 @@ pub fn draw_autofill(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             help_button(s, mut v, .Chrome, c)
         }
         // One for each browser on this Mac, as many beside one another as there is room for.
-        if !few && !s.system.browsers.here.is_empty() {
-            let room = s.column() - 48.0
-            let each = std.num.max((room / 92.0).to_u64(), 1)
-            v.col("browsers", ui.Box { pad: ui.Insets { left: 24.0, top: 0.0, right: 0.0, bottom: 4.0 } }) { mut v =>
-                let i: u64 = 0
-                while i < s.system.browsers.here.len() {
-                    let to = std.num.min(i + each, s.system.browsers.here.len())
-                    v.row_ix(i, ui.Box { gap: 4.0 }) { mut v => for n in s.system.browsers.here[i..to] { app.look.button(mut v, "b$n", ui_shell.open.BROWSERS[n].name, .Link, true, c, .System { msg: .Steps { browser: n } }) } }
-                    i = to
-                }
-            }
+        if !few && !s.system.browsers.here.is_empty() { browser_buttons(s, mut v, s.column() - 48.0, 24.0, c) }
+    }
+}
+
+fn browser_buttons(s: app.App, mut v: ui.View<app.Msg>, room: f32, left: f32, c: app.look.Ink) {
+    let each = std.num.max((room / 92.0).to_u64(), 1)
+    v.col("each", ui.Box { pad: ui.Insets { left, top: 0.0, right: 0.0, bottom: 4.0 } }) { mut v =>
+        let i: u64 = 0
+        while i < s.system.browsers.here.len() {
+            let to = std.num.min(i + each, s.system.browsers.here.len())
+            v.row_ix(i, ui.Box { gap: 4.0 }) { mut v => for n in s.system.browsers.here[i..to] { app.look.button(mut v, "b$n", ui_shell.open.BROWSERS[n].name, .Link, true, c, .System { msg: .Steps { browser: n } }) } }
+            i = to
         }
     }
 }

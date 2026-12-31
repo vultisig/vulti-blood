@@ -20,7 +20,7 @@ fn stand_in(folder: str) -> Option<u8> needs { app.leave.C, std.sys.Stdio, std.s
     defer std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
     let all = std.sync.Shared.new_mutex<app.keys_win.All>(app.keys_win.All {})
     defer std.sync.Shared.release_mutex<app.keys_win.All>(move all)
-    .Some(provide { app.device.Guarded(keys), app.keys_win.Cng, app.accounts_win.Shared, app.device.Codecs } { opened(folder, all, false) })
+    .Some(provide { app.device.Guarded(keys), app.keys_win.Cng, app.accounts_win.Shared, app.ends_win.Adapters, app.device.Codecs } { opened(folder, all, false) })
 }
 
 /// The app over the stand-in keys, with the network open.

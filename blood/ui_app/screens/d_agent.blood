@@ -283,6 +283,8 @@ pub fn agent_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, key_
     }
 }
 
+/// The question is up and its Allow cannot be pressed yet: the seconds are counted, or it would stay grey in a window in which nothing moves.
+pub fn answers_soon(s: app.App) -> bool { if s.system.asking is .Some(a) { a.since != 0 && !may_answer(s) } else { false } }
 /// Whether an answer may be given now: the sheet has been up for a moment.
 pub fn may_answer(s: app.App) -> bool { if s.system.asking is .Some(a) { a.since != 0 && s.now >= a.since + MOMENT } else { false } }
 
@@ -390,8 +392,7 @@ fn draw_access(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             // `Picker`: a pop-up button.
             let name = minutes_name(s)
             v.stack("pick", ui.Box { w: .Fixed { pt: v.measure_text(name, app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 54.0 }, h: .Fixed { pt: 26.0 } }) { mut v =>
-                let st = v.style(ui.Style { radius: 6.0, bg: .Some(c.high), color: .Some(ui.Color.clear()), border_w: 1.0, border: .Some(c.line.with_alpha(0.6)), hover_bg: .Some(c.primary.with_alpha(0.12)) })
-                v.button_box("do", "${s.t("For")}, $name", .Fill, .Fill, st, .System { msg: .PickMinutes { open: true } })
+                app.look.press(mut v, "do", "${s.t("For")}, $name", ui.Style { radius: 6.0, bg: .Some(c.high), border_w: 1.0, border: .Some(c.line.with_alpha(0.6)), hover_bg: .Some(c.primary.with_alpha(0.12)) }, .System { msg: .PickMinutes { open: true } })
                 v.describe_role(.PopUpButton)
                 v.row("face", ui.Box { w: .Fill, h: .Fill, gap: 6.0, align: .Center, justify: .Center }) { mut v =>
                     app.look.symbol(mut v, "duration", minutes_icon(s.system.minutes), 12.0, c.primary)

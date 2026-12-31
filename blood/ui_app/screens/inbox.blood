@@ -111,8 +111,7 @@ pub fn App.inbox_opened(mut s: App, move got: Option<Inbox>, locked: bool) {
 fn inbox_button(s: App, mut v: ui.View<Msg>, side: f32, pt: f32, ink: ui.Color, c: app.look.Ink) {
     let n = s.sharing.unsynced + s.sharing.news
     v.stack("inbox", ui.Box.fixed(side, side)) { mut v =>
-        let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) })
-        v.button_box("do", if n > 0 { s.words.with("Inbox, {0} pending", ["$n"]) } else { s.t("Inbox") }, .Fill, .Fill, st, .Sharing { msg: .Inbox })
+        app.look.press(mut v, "do", if n > 0 { s.words.with("Inbox, {0} pending", ["$n"]) } else { s.t("Inbox") }, ui.Style { radius: 6.0 }, .Sharing { msg: .Inbox })
         v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center, justify: .Center }) { mut v =>
             v.decorative()
             app.look.symbol_as(mut v, "icon", if n > 0 { "tray.full" } else { "tray" }, pt, 1u8, ink)

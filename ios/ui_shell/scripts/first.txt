@@ -17,8 +17,7 @@ until Set up this device
 wait 500
 shot allowed
 press Continue
-until Got it
-press Got it
+until Add vault
 press Add vault
 press This device and a picture key. Use the picture each time you open the vault
 press Continue

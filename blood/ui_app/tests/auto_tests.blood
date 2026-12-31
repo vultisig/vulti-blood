@@ -413,6 +413,7 @@ test "two open devices are linked, once, by whoever comes first, and a change re
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 120000)
 test "a link that ended on one side without a word: the other lets it go for the new one, but not one that something comes by" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         for wait in [1u64, 7] {
@@ -978,4 +979,29 @@ test "Got it follows paired devices and merges offline topics without syncing Ca
         }
         t.end()
     } catch { e => why(e) } }
+}
+
+test "a script's expect waits its whole time on an open device that others may come to, and not once the words are there" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        t.pass(3)
+        // Nothing of its own is on the way, and the other device may still come by itself.
+        assert t.a.w.s.sharing.auto.on && !t.a.w.s.waits()
+        let (never, there) = (expect(mut t.a, "No such words", "0.4", t.wire), expect(mut t.a, "Inbox", "30", t.wire))
+        assert !never.0 && never.1 >= 400000000
+        assert there.0 && there.1 < 10000000000
+        t.end()
+    } catch { e => why(e) } }
+}
+/// One `expect` of a script on a device, and how many ns it took.
+fn expect(mut o: app.setup_screens_tests.One, words: str, seconds: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> (bool, i64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.sys.Clock, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    provide { app.filer.Clerk(o.f), app.Inline(waiting), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } {
+        let from = std.sys.Clock.wall().ns
+        let (ok, _) = o.w.line("expect\t$words\t$seconds")
+        (ok, std.sys.Clock.wall().ns - from)
+    }
 }

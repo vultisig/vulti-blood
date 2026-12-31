@@ -90,6 +90,25 @@ test "the app that comes to the front begins the local network anew and dials at
     }
 }
 
+test "a road that was opened without the local network announces nothing and looks for nobody, until it is told that it may" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, Town } {
+        let r = Road.open(Options { name: "Test", tailcat: false, local: false }) catch { _ => { assert false; return } }
+        r.auto(true, true, 1, false, [])
+        std.sys.Clock.sleep(std.time.nanos(500_000_000))
+        let (quiet, looks) = r.all.with_mutex({ mut s => (s.sync_tcp.len() == 0 && s.tcp.len() == 0 && s.auto.announced == 0, s.looking) })
+        r.near()
+        let port = announced(r, 0)
+        let (now_looks, round) = r.all.with_mutex({ mut s => (s.looking, s.auto.names.len()) })
+        // Said each round of the app's: nothing begins anew.
+        for _ in 0..5u64 { r.near(); std.sys.Clock.sleep(std.time.nanos(20_000_000)) }
+        let same = r.all.with_mutex({ mut s => s.auto.announced == port && s.auto.names.len() == round })
+        let good = port != 0 && takes(r, port)
+        r.close()
+        assert quiet && looks == 0
+        assert now_looks != 0 && same && good
+    }
+}
+
 /// How many have come to `at` in so many hundredths of a second.
 fn callers(at: std.os.Fd, most: u64, mut kept: Vec<std.os.Fd>, wait: u64) needs { std.sys.Net, std.sys.Clock } {
     for _ in 0..wait {

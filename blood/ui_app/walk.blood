@@ -485,10 +485,10 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
         }
         "state" => (true, "screen ${w.s.screen.kind()}, hasMain ${w.s.has_main}, entries ${w.s.open.contents.entries.len()}, error ${if w.s.error.is_empty() { "-" } else { w.s.error.clone() }}, checkError ${if w.s.check_error.is_empty() { "-" } else { w.s.check_error.clone() }}")
         "expect" => {
-            // With a time it waits for it, while anything may still come.
+            // With a time it waits for it, while anything may still come: from another device too, as `until` does.
             let from = std.sys.Clock.wall()
             let most = (std.num.parse_f64(part(a, 2)) ?? 0.0) * 1000000000.0
-            while w.find(part(a, 1)).is_none() && w.s.waits() && (std.sys.Clock.wall().ns - from.ns).to_f64() < most { w.until("0.05", |_s| false) }
+            while w.find(part(a, 1)).is_none() && (w.s.waits() || w.s.sharing.auto.on) && (std.sys.Clock.wall().ns - from.ns).to_f64() < most { w.until("0.05", |_s| false) }
             (w.find(part(a, 1)).is_some(), "")
         }
         "expectnot" => (w.find(part(a, 1)).is_none(), "")

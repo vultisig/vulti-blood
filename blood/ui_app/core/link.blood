@@ -26,6 +26,8 @@ pub service Link {
     /// relay). `round`: another number after a lock or an unlock: it is found under a new name from then on. `hurry`: a
     /// person waits: dial at once.
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]);
+    /// The local network may be used from now on. A way that has it since it began takes no notice.
+    fn near() {}
     /// The addresses of this vault's devices, all of them, each round: strangers do not keep them out (iroh).
     fn known(_addresses: [str]) {}
     /// A connection of automatic sync that is there, once: the name to call it by (as a `sid`), whether this side is
@@ -88,6 +90,7 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
     fn way(sid: str) -> str { way.way(sid) }
     // Port 47824 (Road.auto).
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { way.auto(host, guest, round, hurry, dial) }
+    fn near() { way.near() }
     fn known(addresses: [str]) { way.known(addresses) }
     fn met() -> Option<(str, bool, u8)> { way.met() }
     fn done(sid: str, again: Option<u64>) { way.done(sid, again) }
@@ -123,6 +126,9 @@ pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_
     fn not_found(sid: str) -> bool { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.not_found(sid) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.not_found(sid) } } }
     fn way(sid: str) -> str { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.way(sid) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.way(sid) } } }
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.auto(host, guest, round, hurry, dial) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.auto(host, guest, round, hurry, dial) } } }
+    // The tests' driver, which alone has a folder here, says with its letters which ways there are: `i` or `tr` is without the local network to the end, or
+    // two on one machine would never use the relay (blood/ui_app/main.blood, VULTI_NET).
+    fn near() { if !root.is_empty() { return }; if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.near() } } }
     fn known(addresses: [str]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.known(addresses) } } }
     fn met() -> Option<(str, bool, u8)> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.met() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.met() } } }
     fn done(sid: str, again: Option<u64>) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.done(sid, again) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.done(sid, again) } } }
@@ -159,6 +165,8 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
         let t = if b is .Some(x) { std.text.from_utf8_slice(x) ?? "" } else { "" }
         if t == "wait" { .None } else { .Some(t) }
     }
+    // A test reads "near.<name>".
+    fn near() { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("near.$called", [])) }
     fn dial(sid: str, address: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("dial.$sid", std.bytes.of_str(address))) }
     fn over(sid: str) -> bool { std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { f.get("over.$sid").is_some() }) }
     fn not_found(sid: str) -> bool { std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { f.get("over.$sid") == .Some(std.bytes.of_str("nobody")) }) }

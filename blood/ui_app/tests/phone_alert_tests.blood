@@ -7,7 +7,7 @@ struct AlertSample {
 
 fn alert_sample(a: AlertSample, mut v: ui.View<u64>) {
     v.col("panel", ui.Box { w: .Fixed { pt: a.width } }) { mut v =>
-        app.look.phone_alert(mut v, a.width, a.side, a.pt, "Cancel", a.label, a.on, true, app.look.ink(a.dark), 1u64, 2u64)
+        app.look.alert_pair(mut v, a.width, a.side, a.pt, "Cancel", a.label, a.on, true, app.look.ink(a.dark), 1u64, 2u64)
     }
 }
 

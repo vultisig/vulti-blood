@@ -1,6 +1,6 @@
 # The relay's speed
 
-What the owner saw on 2026-12-31: an ask by the relay came to the phone only after a long wait. All figures here: Linux, one machine, our own copy of the
+What the owner saw on 2026-12-31: an ask by the relay came to the phone only after a long wait. All figures here: Linux, one machine, Blood 0.0.23 (the pinned 0.0.27: see "On the pinned 0.0.27"), our own copy of the
 relay behind a forwarder that holds each byte back (`checks/net/libtailcat/dialtime.py`), test keys. No run went over a public relay.
 
 ## 2. The dial of a kept address
@@ -55,7 +55,37 @@ the same; the released app gets over it by asking (`Tailcat.swift`, `routeChecks
 0.25, 1, 3 and 6 s, then every 15 s while it is on the relay (`SEEK` in `road.blood`, `Net.seek`). No new message on the wire.
 
 A phone on cellular with a Mac at home goes direct by IPv4 only where the phone's network or the home's router allows it, with Go as with ours. By IPv6 it often would;
-**this machine has no IPv6, so that is not tested**. A Blood program tells the address by IPv6 that STUN names, Go all the machine has (`parity-2.md`, row 23).
+**this machine has no IPv6, so that is not tested**.
+
+### The addresses that are told
+
+A program in Blood told the other device its IPv4 addresses and, by IPv6, only the one that STUN names; Go tells all the machine has. Now it is Go's function,
+`netmon.LocalAddresses`, line by line (`blood/net/libtailcat/interfaces.blood`): no loopback, no IPv6 of a link alone, none of Tailscale's, ZeroTier's or NetBird's, at most
+two of one IPv6 network on an interface; IPv4 of a link and IPv6 of a site alone only if there is nothing better. A temporary address is told like any other, as Go does. This
+also **takes away** two kinds of IPv4 address that ours told and Go does not: 100.64.0.0/10, which many phone networks give, and 169.254.0.0/16 beside others.
+
+| where | how the list is read | checked |
+|---|---|---|
+| the C library | getifaddrs | 5000 of 5000 made-up systems tell what Go's function tells |
+| a program in Blood, Linux | `/proc/net/if_inet6`, and std for IPv4, which has no interface names, so ZeroTier's IPv4 is told | the IPv6 part 5000 of 5000 |
+| a program in Blood, Mac and iPhone | the kernel's table by sysctl, as Go's `net` | 5000 of 5000 tables, laid out as Go's reader expects them, read by Go's own `internal/routebsd` too. **Never run on a Mac**: `checks/net/libtailcat/ends/mac.sh OUT` compares it with getifaddrs there and prints only how many |
+| Android | nothing new: `/proc/net` is closed to apps there | |
+
+On Apple's systems the app has to provide the call: `libtailcat.Interfaces`, with `Trust.Here` in the place of `Trust.System`, or `fn ends() -> Vec<u8> { libtailcat.interfaces() }`
+in its own `Trust` (`relay-speed/interfaces.patch`). Without that it stays as it was.
+
+IPv4 and IPv6 are tried at once and the quicker one is taken, with 10 points for IPv6, as Go (`Path.better`); that was so before.
+
+### What to ask of the devices
+
+With the released app and then with ours, on the same two networks, phone on cellular and Mac on Wi-Fi:
+
+1. After a session has stood for 10 s: "direct" or "relay"?
+2. Has the phone's network IPv6, and has the Mac's? (Any page that shows one's address.)
+3. The same with the phone on another Wi-Fi.
+4. Once, on the Mac: `checks/net/libtailcat/ends/mac.sh /tmp/ends`, its one line.
+
+"direct" with the released app and "relay" with ours is a fault of ours. "relay" with both is the networks'.
 
 ## 4. What an open connection carries
 
@@ -68,19 +98,53 @@ at 40 and 100 ms took 248 and 608 ms, the others 330 and 811.
 | 100 ms | 203 ms | 203 ms | 811 ms |
 | 200 ms | 403 ms | 403 ms | 1610 ms |
 
-So neither a delayed acknowledgement nor Nagle's rule is seen. 1 MB and 16 MB: one run each at 100 ms, too few to be a result.
+So neither a delayed acknowledgement nor Nagle's rule is seen here. Large ones, one way and until the other side has all, seconds; 1 MB medians of 7, 16 MB two runs:
 
-| 100 ms | 1 MB up, down | 16 MB up, down |
+| who sends, who takes | 1 MB, 40 ms | 100 ms | 200 ms | 16 MB, 100 ms |
+|---|---|---|---|---|
+| Blood to Blood | 0.35 | 0.83 | 1.63 | 3.3 (one run each way) |
+| Blood to Go | 0.35 | 0.83 | 1.63 | 3.3 |
+| Go to Blood | 2.1 | 3.8 to 4.3 | 6.0 to 8.4 | 26 to 35 |
+| Go to Go | 2.1 to 2.3 | 5.5 to 5.7 | 9.3 to 10.9 | 85 to 92 |
+
+What Go sends is slow, whoever takes it: from a device with the released app nothing here can change that. 
+
+**Ten small writes in 445 ms and not 203**, seen four times at 100 ms, each after 16 MB from a Go client to a Blood server. By reading: after losses Go's window is a few segments, so the
+rest of the ten waits for an acknowledgement, a second round trip (Go to Go showed that once too: 406 ms). Ours comes 40 ms late on top: after long segments it counts bytes and not segments,
+so short ones wait for the clock. `relay-speed/short-segments.patch` acknowledges every second segment however short; its test fails without it. **Not applied:** in 6 more runs without the
+patch and 6 with it (16 MB twice in each, 8 times ten writes after each) all took 202 to 204 ms, so what it gains was never measured. At most 40 ms, now and then, with a released app that sends.
+
+## 1. A server that has just begun
+
+`START=1 ... dialtime`: a Go client dials as soon as the server's start has returned, and again a second later; medians of 7. The road's own start (reading what is kept, the relay
+map, the roots of the system) is not in it.
+
+| round trip to the relay | Go serves: first dial, a second later | Blood serves |
 |---|---|---|
-| Go to Go | 5.1, 5.5 s | 85, 87 s |
-| Blood dials Go | 0.8, 4.3 s | 3.3, 35 s |
-| Go dials Blood | 3.8, 1.0 s | 29, 3.3 s |
+| 40 ms | 4251, 334 ms | 335, 334 ms |
+| 100 ms | 4610, 812 ms | 813, 813 ms |
+| 200 ms | 6211, 1614 ms | 1614, 1613 ms |
 
-The slow ones are those that Go sends.
+## On the pinned 0.0.27
+
+2026-12-31, at 1273b01fe, the compiler (`f77f9ca7…`) and std store built by `checks/ci/tools.sh`, both as pinned.
+
+| | |
+|---|---|
+| tests | libtailcat 5, tailcat 38, disco 8, tcp6 73, road 17, bonjour 17, relaymap 19, tcaddr 4, derp 11, wireguard 24, tls 9, secure 14, nacl 7, nearby 6: all pass. `here` has none. For `here` and `nearby` the test command also refuses four packages' own command-line tools, as 0.0.23 refuses three; no test is among them |
+| the road's 19 parts, `live.sh`, `live.sh ... six`, homes | 19 of 19 (137 checks), 60 of 60, 7 of 7, 5 of 5 |
+| dial at 40, 100, 200 ms | 328, 810, 1610 ms (0.0.23: 333, 813, 1613) |
+| the host's first word; an ask on an open connection | 410, 1013, 2013; 82, 203, 403 ms (415, 1016, 2016; 2.0 to 2.1 round trips) |
+| from an ask to a session, 100 ms | nothing under way 0.81 s, second ask 0.81, somebody waits on 2.81, off or asleep 0.82 to 3.82 (24 runs); worst at 200 ms 4.62 |
+| relay to direct | 0.25 s, 2 of 2 |
+| 100 KB, 1 MB sent by ours, 100 ms | 0.81, 0.83 s |
+
+None moved by more than 5 %, but for single asks that came a whole second earlier or later: whether the redial or the phone's return is first is chance, and the range is the same.
+Speed without a delay (16 MiB there and back on loopback) scatters by a factor of two from run to run on either compiler, so it tells nothing here.
 
 ## Not measured yet
 
-1 (start) but for the server's start on Linux; the large sizes with enough runs, and Blood to Blood; anything against the released iroh; an address whose relay has
+1, the road's whole start, and all of it on a Mac; anything against the released iroh; an address whose relay has
 changed; IPv6; a run between two devices.
 
 **For the owner, no change made:** a phone whose app wakes without being told of it (`woke`) stays out of reach for up to 2 minutes, as with Tailscale's own.

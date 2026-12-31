@@ -31,7 +31,7 @@ test "sheet uses Android nonlinear sizes and grows above the normal touch height
     let s = Sheet {}
     let curve: [u8; 404] = [0u8; 404]
     assert s.sizes.field_height() == 56.0 && s.sizes.row_height(true) == 72.0 && s.sizes.value_height() == 52.0
-    // 10, 12, 13, 15, 17 sp to 20, 24, 26, 28, 30 dp
+    // 10, 12, 13, 15, 17 sp to 20, 24, 26, 28, 30 dp; the small words are 12 on Android
     std.bytes.store_u32_le_slice(mut curve, 40u64, 0x41a00000u32)
     std.bytes.store_u32_le_slice(mut curve, 48u64, 0x41c00000u32)
     std.bytes.store_u32_le_slice(mut curve, 52u64, 0x41d00000u32)

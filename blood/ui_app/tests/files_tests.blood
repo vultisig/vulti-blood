@@ -30,7 +30,7 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
             .Photo { image, .. } => { let b = move image; b.zeroize(); 8 }
             // A picture's pixels, as many as "picture/pixels" says; and what was asked of Photos.
             .Pixels { image, side } => pixels_asked(files, "pixels", move image, side)
-            .Page { pdf, side } => pixels_asked(files, "page", move pdf, side)
+            .Page { pdf, side, .. } => pixels_asked(files, "page", move pdf, side)
             // Pixels as a JPEG: five bytes, of which the third tells one from another.
             .Jpeg { pixels } => { let p = move pixels; let n = p.width; p.wipe(); (1 << 50) + n }
             .Photos { most, camera } => {
@@ -174,15 +174,23 @@ test "files: added from the panel into the folder that is open, sealed in the st
             assert has(desktop, "AXButton Export") && !desktop.contains("AXButton Open") && !desktop.contains("No preview")
             // In the app and from memory: no copy for another program. Whole, and told to a reader; gone from memory with its page.
             w.send(.Items { msg: .OpenFile })
-            assert !w.s.items.busy && !w.s.items.looking && looks() == 0 && w.s.items.text.of == f.blob
+            assert !w.s.items.busy && !w.s.items.looking && looks() == 0 && w.s.items.preview.blob == f.blob
             w.settle()
             let whole = seen(mut w)
-            assert w.s.items.text.read && whole.contains("second line of the made-up letter") && has(whole, "AXButton Copy") && has(whole, "AXButton Done")
+            let .Some(shown) = w.s.items.preview.text else { assert false; return }
+            assert shown.1.with_bytes(|b| std.text.from_utf8_lossy(b).contains("second line of the made-up letter")) == .Some(true)
+            assert has(whole, "AXButton Copy")
+            assert has(whole, "AXButton Done")
+            // Copy takes all of it from the file, not the part that is shown.
+            w.send(.Items { msg: .CopyText })
+            w.settle()
+            assert w.s.plain.contains("second line of the made-up letter")
             w.send(.Cancel)
-            assert w.s.sheet == .None && w.s.items.text.text.is_empty() && w.s.items.text.rows.is_empty()
+            assert w.s.sheet == .None && w.s.items.preview.text.is_none() && !shown.1.is_live()
             // What comes for a page that is gone is not kept.
+            let had = w.s.todo.len()
             app.items.land(mut w.s, .WholeText { blob: f.blob.clone(), text: "late" })?
-            assert w.s.items.text.text.is_empty()
+            assert w.s.todo.len() == had
         }
         w.s.words.os = original
         // A press on it opens Quick Look, as Open does.

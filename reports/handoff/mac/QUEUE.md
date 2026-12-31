@@ -1586,6 +1586,43 @@ of 4427; your logging on top, local only.
    open the phone's app 30 s later: the ask within 5 s; (e) an answered ask does not come up again. Your log's times for each.
 Known, mended in 4430: from a relay to a direct way takes some 6 s; a session may drop when a thread starves and stands again within a second.
 
+**170. NOT A HOLD: 4430 TAKES THE PLACE OF 4429 (2026-12-31 11:15 UTC): main `6e5d76349aae40c8b8c8ea367f5f2ac420ea9f64`, fast gate 936 of 936.**
+If 4429 is not installed yet, build 4430 instead: 169 and 168 hold word for word, with this commit. If 4429 is on the Mac already, let the owner finish
+its tests, then 4430. New in it: the guides with pictures (Settings, AutoFill, each browser and Safari; bringing passwords in), a relay left for a
+direct way within a second where the networks allow it, "No code came. Open Vulti on your other device, then try again."
+Look at, on a real Mac for the first time: each guide in light and dark, its button (does it open what it says, is the folder named "Vulti
+Extension"), the first start of a fresh copy with a home of its own (not the owner's vault).
+Known and open: sharing with another person may stay at "working" though the other side has it (3 of 125, not proven): if seen, the time and the log.
+
+**171. IPv6 ON A REAL MAC (2026-12-31 11:20 UTC); short, after 170's install.** From `vulti-wip/ipv6` 6bedd17c6, no app needed:
+`checks/net/libtailcat/ends/mac.sh /tmp/ends`. It compares how ours reads this Mac's addresses with how Go does and prints one line of counts, no
+address. That line into your results. It decides whether 4431 can go direct over IPv6; the layouts were checked by reading alone.
+WITH 4431, NOT NOW: the Mac's first-run rows, on a fresh user or a home of its own with no vault: (a) no question for the local network before its
+row is pressed or a device is paired; (b) press and allow: green; press and refuse: "Off" after up to 30 s; (c) after Off a press opens Privacy,
+Local Network; (d) Touch ID, filling in, Safari. Never by deleting the owner's vault or resetting a permission of the Mac's.
+
+**172. 4431 IN PLACE OF 4430, IF THAT IS NOT INSTALLED YET (2026-12-31 11:52 UTC): main `5e35b2108364f8ba011dcba88f51e5b6179ebdd3`, fast gate 940 of
+940.** 168 to 171 hold word for word with this commit; 171's rows of the Mac's first run are in it, and so is IPv6: run 171's `ends/mac.sh` FIRST, from
+this commit: if its line shows a difference between ours and Go's, install 4430 instead and send the line. If 4430 is on the Mac already, leave it
+until the owner has made its tests. (The change that did not reach the other device in 1 of 40 runs was the check's own doing: it froze the
+first device 1 s after its save. No mend of the app waits for it.)
+
+**173. 4432 IN PLACE OF 4431, IF NEITHER 4430 NOR 4431 IS INSTALLED YET (2026-12-31 12:47 UTC): main `eea51d6ff3992494bdf7b8add516623eac87f77e`, fast gate 941
+of 941.** 172 holds word for word with this commit. New to look at, on the first run's page: press a row, change the thing in System Settings (filling in; the
+local network; Safari's extension), come back to the window: does the row change by itself? For the local network also: refused first, then allowed there: does
+the row follow without a new start of the app? No setting of the owner's is changed for this without their word.
+
+**174. 4433 IN PLACE OF 4432, IF NONE OF 4430 TO 4432 IS INSTALLED YET (2026-12-31 13:32 UTC): main `19a3da7df9d2fd5ce7b9ed9d394a5b838409469d`, fast gate 953 of 953; slow gate still
+runs.** 172 and 173 hold word for word with this commit. New to look at: the home page's rings (decision 92). (1) They never stop while the window can be seen, also with
+another program in front; they stand when it is minimised, covered whole, on another desktop or the screen is locked, and go on from there. (2) The flight plays each time,
+there and back: Help, Scan, Add, Unlock, an unlock through another device, a lock by itself. (3) Activity Monitor: processor and energy with the home page seen for two
+minutes, and minimised for two minutes; the memory of both. Numbers, please: the owner is told what it costs.
+
+**175. 4434 IN PLACE OF 4433, IF NONE OF 4430 TO 4433 IS INSTALLED YET (2026-12-31 14:33 UTC): main `7fd06ccdd4f0aa4210edd40486739efd00f28778`, fast gate 960 of 960; slow gate still
+runs.** 172 to 174 hold word for word with this commit. New to look at: the asks and shares have ONE button, "Share" (decision 91): ask from the extension for a login and for
+a code, press Share on the other device; what the asker then sees, and in how many seconds. Known and mended in 4435, which follows today: every second ask takes some 0.7 s
+longer. If the owner is about to install, install 4434 now; do not wait for 4435.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
