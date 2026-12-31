@@ -10,4 +10,8 @@ rm -rf "$to"; mkdir -p "$to"
 for w in "1 2 60 1" "3 1 60 1 harsh" "6 2 60 1 blind" "4 1 60 2" "5 1 40 4"; do
     "$to/walker" many $w > "$to/said" 2>&1 || { grep -a "BEGIN\|trap" "$to/said" | cut -c1-300; echo "walks: walker many $w"; exit 1; }
 done
+# Each was a fault once: its shortest walk.
+for w in "$here"/kept/*.walk; do
+    "$to/walker" again "$w" > "$to/said" 2>&1 || { tail -n 3 "$to/said" | cut -c1-300; echo "walks: $w"; exit 1; }
+done
 echo "walks: they build, and the short ones are well"

@@ -243,6 +243,7 @@ class Driver : Side {
             "device" -> Device(a[0] as String, net(a[1] as Net))
             // As the apps are: tailcat on, any interface; what is on the local network is what the controller says.
             "deviceReal" -> Device(a[0] as String, net(a[1] as Net), config = EngineConfig(tailcat = a[2] as Boolean, autoDialMs = 5_000))
+            "net" -> net(a[0] as Net)
             // The relay a device of the test would have found nearest: ours, on this machine (DERPRegion).
             "relay" -> { val o = Tailcat; field(o, "relay").set(null, Json.parse(a[0] as String)); field(o, "relayAt").set(null, System.currentTimeMillis()); Tailcat.available }
             "tcOf" -> d!!.vaults.tailcat()?.address(waitMs = 30_000)
@@ -329,10 +330,14 @@ class Driver : Side {
                 fun there(n: String) = java.io.File(base, n).list().orEmpty().filter { x -> x.all { it in "0123456789abcdef" } }
                 copy(s, new.store, there("slots"), there("blobs")); new }
             "addLogin" -> { (a[0] as VaultSession).addAll(listOf(login(a[1] as String, a[2] as String, a[3] as String, true, nowSeconds()))); null }
+            // One login more or less in the decoy: this writes the decoy's slot as well.
+            "inDecoy" -> { val s = a[0] as VaultSession; val had = s.decoySlot != null; s.setInDecoy(s.contents.entries.first { !it.deleted && it.file == null && it.item == null }, true); had }
             "saveLocked" -> { d!!.biometrics(); d.quick.saveLocked(a[1] as String, a[2] as String, a[3] as String, null).id }
             "saveLockedItem" -> { d!!.biometrics(); d.quick.saveLockedItem("card", a[1] as String, mapOf("number" to "378282246310005"), "locked").id }
             "unsynced" -> d!!.vaults.unsyncedCount()
             "backup" -> java.io.ByteArrayOutputStream().also { (a[0] as VaultSession).writeBackup(it, a[1] as Boolean) }.toByteArray()
+            // What a released app says of a restore that it refuses.
+            "describe" -> RestoreOnNewDevice.describe(a[0] as Throwable)
             "restore" -> plain((a[0] as VaultSession).restoreBackup(java.io.ByteArrayInputStream(a[1] as ByteArray)))
             "restoreNew" -> { d!!.biometrics(); val b = a[1] as ByteArray
                 val p = RestoreOnNewDevice.prepare(RestoreOnNewDevice.head(b.inputStream()), a[2] as EmergencyKey, a[3] as EmergencyKey, d.vaults.locate(a[4] as String), ownIdentity(d.identity)).setup

@@ -41,7 +41,8 @@ fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: w
 
 /// The person said yes to "Get shared logins?".
 pub fn begin(mut s: app.App, qr: str, route: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
-    let was = app.member.ship()
+    // One that cannot be read is refused: taken for none, this device would say that it is new, and the owner would end what it is.
+    let was = app.member.ship_surely()?
     let from = if was is .Some(x) { x.from.clone() } else { s.t("their device") }
     let sid = std.enc.hex_str(app.pair.offer_of(qr)?.sid)
     // The code has its device's one key, so whoever shows it may answer; who that is comes with the package.

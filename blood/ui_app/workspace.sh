@@ -127,6 +127,12 @@ fi
 python3 - "$to/shell/ui_shell" <<'P'
 import re, sys
 from pathlib import Path
+# The probe of these services is a program of its own (blood/ui_shell/main.blood). Its `main` goes, as ui_keys' does: in this program it would be a function
+# that nobody calls, and 0.0.27 refuses one that opens std.Unsafe.
+for name, cut in (("main.blood", r"(?ms)^pub fn main\(\).*?^}\n"), ("package.blood", r'(?m)^    entry: "ui_shell\.main"\n')):
+    f = Path(sys.argv[1], name); t, n = re.subn(cut, "", f.read_text())
+    if n != 1: sys.exit("workspace: the services' probe is not as it was: " + name)
+    f.write_text(t)
 for f in Path(sys.argv[1]).glob("*.blood"):
     t = f.read_text()
     n = re.sub(r'(?m)^(?<!@target\(os: "macos"\)\n)@c_fn\(', '@target(os: "macos")\n@c_fn(', t)

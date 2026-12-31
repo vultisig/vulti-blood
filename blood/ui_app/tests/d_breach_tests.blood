@@ -88,18 +88,24 @@ fn play(n: std.sync.Shared<std.sync.Mutex<Net>>) needs { std.sys.Fs, std.os.Libc
         n.with_mutex { mut x => x.bodies = [(whole.clone(), "${digest[5..]}:12\r\n")] }
         app.system.on(mut s, .Breach { on: true }, mut c)
         turns(mut s)
-        assert n.with_mutex(|mut x: Net| -> u64 { x.out.len() }) == 4 && seen(s, "bob", "bank.com") == 0
+        // Linux has the rest wait in its host's line, which opens four connections itself.
+        let once: u64 = if s.words.os == .Linux { 5 } else { 4 }
+        assert n.with_mutex(|mut x: Net| -> u64 { x.out.len() }) == once && seen(s, "bob", "bank.com") == 0
         n.with_mutex { mut x => x.hold = false }
         turns(mut s)
         let all = asked(n)
-        assert all.len() == 5 && n.with_mutex(|mut x: Net| -> u64 { x.most }) == 4
+        assert all.len() == 5 && n.with_mutex(|mut x: Net| -> u64 { x.most }) == once
         for p in wanted { assert all.contains(p) }
         for p in all { assert p.len() == 5; for c in std.bytes.of_str(p) { assert (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f') } }
         // Counted here; and one that never came leaves the check incomplete, and is not asked for again by itself.
         assert seen(s, "bob", "bank.com") == 12 && seen(s, "ada", "bank.com") == 0 && s.system.breach.incomplete
         turns(mut s)
         assert asked(n).is_empty()
-        // The next change asks for that one alone.
+        // "Try again" asks for that one alone, and as long as it does not come the check stays incomplete.
+        app.system.on(mut s, .BreachAgain, mut c)
+        turns(mut s)
+        assert asked(n) == [wanted[2].clone()] && s.system.breach.incomplete && seen(s, "bob", "bank.com") == 12
+        // So does the next change.
         n.with_mutex { mut x => x.down = [] }
         let f = app.core_tests.login("seventh.example", "ada", "a fifth password", "", T0 + 4)?
         s.open.save(f, T0 + 103)?
@@ -114,7 +120,7 @@ fn play(n: std.sync.Shared<std.sync.Mutex<Net>>) needs { std.sys.Fs, std.os.Libc
         n.with_mutex { mut x => x.hold = true }
         app.system.on(mut s, .Breach { on: true }, mut c)
         turns(mut s)
-        assert !s.system.breach.out.is_empty() && asked(n).len() == 4
+        assert !s.system.breach.out.is_empty() && asked(n).len() == once
         s.close()
         turns(mut s)
         n.with_mutex { mut x => x.hold = false }

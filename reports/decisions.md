@@ -988,3 +988,39 @@ relay run, and the secure session's push?" The owner: "Allow all three".
   each Windows processor (decisions 25 and 68: test keys only, no load, no malformed traffic).
 - The secure session may push its write-up and check of the short-text mend in OUR toolkit. Nothing about the
   released app goes into it.
+
+## 86. The wasm page is public on GitHub Pages (2026-12-31)
+
+As the wasm session reports it: the owner, to that session: "Push gh-pages". The branch `gh-pages` of
+vultisig/vulti-blood holds `web-demo/page`: all devices at the first address, the full app at `app.html`.
+An experiment, for test vaults only. It follows decision 79; the private page stays.
+
+The rules since then are the coordinator's: published only from what is on main, and only if the paste check
+finds nothing (`web-demo/publish.sh` refuses otherwise). The line "An experiment, for test vaults only" stands on
+both addresses. To know: the page's stored vaults lie under an address that all project pages of the account
+share; a custom host of its own would end that.
+
+## 87. The released app's faults are mended as we go (2026-12-31)
+
+The coordinator had asked how the faults found in the released app are to be mended, and whether it should
+prepare a branch. The owner: "it's ok, the app isn't public yet, just fix it as yougo".
+
+The coordinator reads it so, and the owner may correct it:
+
+- Faults found in the released app are mended without waiting for a word each time: in vultisig/vulti on new
+  `harden-*` branches (the pushing rule as it stands: new branches only, no main, no force, no pull request), in
+  both paths where the app has two. Swift cannot be built or run in the cloud: each such mend is listed under
+  "Needs a Mac" with its commands.
+- What the port held back for that reason may land: the held saves' mend and the proof pair that waited.
+- Unchanged: no cryptographic primitive, format, derivation, nonce or parameter is changed; nothing a released
+  version stored becomes unreadable; test vaults only; commit words say what the code now does and give no path
+  to misuse (decision 24); nothing is uploaded, signed or published.
+
+## 88. The released app is left alone; the work is the Blood apps (2026-12-31)
+
+The owner: "forget the legacy app, just focus on blood".
+
+This replaces the coordinator's reading in decision 87: no session mends the released app, and nothing is
+pushed to vultisig/vulti. Faults are mended in the Blood apps as they are found, without a word each time. What
+the port held back to keep in step with the released app may land. The limits on cryptography, stored data, test
+vaults and publication stand as before.

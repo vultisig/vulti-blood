@@ -85,7 +85,8 @@ fn accounts_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.d
         let ids: Vec<u32> = [m.uid for m in mac_members(s)]
         if !ids.is_empty() { if mark(s) is .Some(m) { begin_job(mut s, .Vault, .Inbox { mark: m, members: ids }); return } }
     }
-    if s.system.accounts.kept != .Some(s.open.version) || s.system.accounts.seen {
+    // Not from what the disk refused: with the save that goes well.
+    if !s.refused && (s.system.accounts.kept != .Some(s.open.version) || s.system.accounts.seen) {
         let look = s.system.accounts.kept == .Some(s.open.version)
         s.system.accounts.kept = .Some(s.open.version)
         s.system.accounts.seen = false

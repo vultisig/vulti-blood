@@ -334,6 +334,14 @@ test "the bar, its keys, a box that is ticked and a link that opens; Delete asks
             key(mut w, .Backspace, false, false)
             if k != 0 { key(mut w, .Char { ch: k }, true, shift); assert text(w) == want; key(mut w, .Char { ch: 97 }, true, false); key(mut w, .Backspace, false, false) }
         }
+        // What is typed next comes between the marks, on an empty line too, where `****` by itself is a rule.
+        for (name, want) in [("Bold", "**x**"), ("Italic", "*x*"), ("Strikethrough", "~~x~~"), ("Code", "`x`")] {
+            assert w.press(name) == ""
+            typed(mut w, "x")
+            assert text(w) == want
+            key(mut w, .Char { ch: 97 }, true, false)
+            key(mut w, .Backspace, false, false)
+        }
         assert !has(t, "AXButton Link")
         key(mut w, .Char { ch: 107 }, true, false)
         assert text(w) == "[link](https://)"

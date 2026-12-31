@@ -12,7 +12,7 @@ fn switch_phone(h: u64) -> bool needs { std.Unsafe, std.sys.Net, std.sys.Poll, s
     let incoming = std.hot.with_box_mut<Phone, IncomingBackup>(h, |mut d: Phone| -> IncomingBackup {
         std.mem.replace(mut d.front.s.route.next, IncomingBackup {})
     })
-    let transition = std.hot.with_box_mut<Phone, VaultTransition>(h, |mut d: Phone| -> VaultTransition { d.front.s.route.transition })
+    let transition = std.hot.with_box_mut<Phone, VaultTransition>(h, |mut d: Phone| -> VaultTransition { std.mem.replace(mut d.front.s.route.transition, VaultTransition {}) })
     let (routes, launch, bell) = std.hot.with_box_mut<Kept, (std.sync.Shared<std.sync.Mutex<app.places.Mount>>, Vec<u8>, Option<ui_shell.bell.Bell>)>(at, |mut k: Kept| {
         (k.routes.share(), k.launch.clone(), k.bell)
     })
@@ -31,10 +31,11 @@ fn switch_phone(h: u64) -> bool needs { std.Unsafe, std.sys.Net, std.sys.Poll, s
     std.hot.with_box_mut<Phone, ()>(h, |mut d: Phone| {
         if !ok || !switched {
             pending.file.zeroize()
+            transition.code.wipe()
             d.front.s.error = d.front.s.t("Could not switch vaults. Check the backup and try again.")
             d.front.s.rest()
         } else if orbit {
-            d.front.s.arrive(transition)
+            d.front.s.arrive(std.mem.replace(mut transition, VaultTransition {}))
         } else if create {
             d.front.s.incoming = std.mem.replace(mut pending, IncomingBackup {})
             d.front.s.incoming.same = d.front.s.has_main
