@@ -168,7 +168,7 @@ test "write_near: little stands here, and the room for what is under way grows w
         }
         most = std.num.max(most, t.s.writable(i) + t.s.unsent(i))
         t.now += 20
-        give(mut t, 1, acked.to_u32(), ACK, 60000, [])
+        give(mut t, 1, acked, ACK, 60000, [])
         assert t.s.near(i) <= 32768
     }
     assert most > 32768 && acked > 100_000
