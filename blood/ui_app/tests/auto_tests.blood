@@ -449,6 +449,9 @@ test "a change goes over an open link at once, and the other side need not ask f
         t.meet("Phone B", "Mac A")
         t.pass(6)
         assert t.a.w.s.linked_to(2) && t.b.w.s.linked_to(1) && knows_all(t.a) && knows_all(t.b)
+        // Long at rest.
+        t.pass(10)
+        let (began_a, began_b) = (t.a.w.s.flow.ch.sent, t.b.w.s.flow.ch.sent)
         change(mut t.a, "elm.example", T0 + 10)
         t.a.turn(t.wire)
         // From here on A stands still: what B asked would have no answer.
@@ -457,6 +460,9 @@ test "a change goes over an open link at once, and the other side need not ask f
         assert there(t.b, "elm.example") && knows_all(t.b)
         t.pass(3)
         assert knows_all(t.a)
+        // The record and a fingerprint, and a fingerprint back: no sketch, whose answer would be the whole of it a second time.
+        let (one, two) = (t.a.w.s.flow.ch.sent - began_a, t.b.w.s.flow.ch.sent - began_b)
+        if one != 2 || two != 1 { std.sys.Stdio.eprintln("sent for one save: $one, back: $two"); assert false }
         change(mut t.b, "oak.example", T0 + 20)
         t.b.turn(t.wire)
         t.a.turn(t.wire)
@@ -473,6 +479,25 @@ test "a change goes over an open link at once, and the other side need not ask f
         t.b.turn(t.wire)
         t.b.turn(t.wire)
         assert !there(t.b, "yew.example") && t.a.w.s.flow.has.is_none()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "it is wrong of what the other side has, which has less: the two fingerprints differ, and a sketch finds the record" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        t.meet("Phone B", "Mac A")
+        t.pass(6)
+        change(mut t.a, "elm.example", T0 + 10)
+        // It believes that this one is there already.
+        t.a.w.s.flow.has = try { .Some(app.summary_of(t.a.w.s.open.stored.log)?) } catch { app.call.Fault { .. } => .None }
+        // It sends nothing of itself.
+        t.a.turn(t.wire)
+        t.b.turn(t.wire)
+        t.b.turn(t.wire)
+        assert !there(t.b, "elm.example")
+        t.pass(5)
+        assert there(t.b, "elm.example") && knows_all(t.a) && knows_all(t.b) && t.a.w.s.linked_to(2)
         t.end()
     } catch { e => why(e) } }
 }
