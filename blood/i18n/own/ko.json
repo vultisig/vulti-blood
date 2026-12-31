@@ -60,6 +60,7 @@
   "In the original vault, choose Add device, then Scan backup QR.": "원래 보관함에서 ‘기기 추가’를 선택한 다음 ‘백업 QR 스캔’을 선택하세요.",
   "It lies in the folder “{0}”, where another version of Vulti kept it. Nothing was changed. Put that version back to open it.": "다른 버전의 Vulti가 보관하던 폴더 ‘{0}’에 있습니다. 변경된 내용은 없습니다. 열려면 그 버전으로 되돌리세요.",
   "It offers to save a new login.": "새 로그인을 저장할지 물어봅니다.",
+  "It was sent, but the owner has not shown it since. Remove it, and this device no longer has it.": "보냈지만 그 후 소유자가 표시하지 않았습니다. 제거하면 이 기기에 더 이상 남지 않습니다.",
   "Keep newer changes in this vault.": "이 보관함의 더 최근 변경 사항은 유지됩니다.",
   "Keep this vault separate.": "이 보관함을 별도로 유지합니다.",
   "Keep two vaults on this device. Each has its own code, decoy and Inbox.": "이 기기에 보관함을 두 개 둘 수 있습니다. 각각 자체 코드, 미끼, 수신함이 있습니다.",
@@ -71,7 +72,9 @@
   "Making a new key": "새 키 만드는 중",
   "Neither its files nor its keys are where this version looks for them. Nothing was changed. If you had a vault on this device, put the version before back: it may still open it.": "파일도 키도 이 버전이 찾는 위치에 없습니다. 변경된 내용은 없습니다. 이 기기에 보관함이 있었다면 이전 버전으로 되돌리세요. 아직 열 수 있을지도 모릅니다.",
   "New key checked": "새 키 확인됨",
+  "New password, saved {0}": "새 비밀번호, 저장: {0}",
   "No code came. Open Vulti on your other device, then try again.": "코드가 오지 않았습니다. 다른 기기에서 Vulti를 연 다음 다시 시도하세요.",
+  "Not taken in for 30 days. Keep it here?": "30일 동안 받아들여지지 않았습니다. 여기에 보관할까요?",
   "Off. Tap to turn it on in Settings.": "꺼져 있습니다. 탭하여 설정에서 켜세요.",
   "On a login page, click it or press ⌘⇧L.": "로그인 페이지에서 클릭하거나 ⌘⇧L을 누르세요.",
   "On {0}, click Load Temporary Add-on.": "{0}에서 “임시 부가 기능 로드”를 클릭하세요.",
@@ -83,6 +86,7 @@
   "Pairing replaces the original vault’s emergency key.": "페어링하면 원래 보관함의 비상 키가 교체됩니다.",
   "Passkeys": "패스키",
   "Passkeys, passwords and codes": "패스키, 암호 및 코드",
+  "Password changed {0}": "비밀번호 변경: {0}",
   "Pick a colour for this vault": "이 보관함의 색상을 선택하세요",
   "Pin {0}.": "{0}을(를) 고정하세요.",
   "Preparing to pair": "페어링 준비 중",
@@ -101,6 +105,8 @@
   "Save a backup…": "백업 저장…",
   "Save a second copy": "두 번째 사본 저장",
   "Scan backup QR": "백업 QR 스캔",
+  "Sender unknown": "보낸 사람 알 수 없음",
+  "Sent, waiting for the owner": "보냄, 소유자 대기 중",
   "Set Up Codes In": "코드 설정 위치",
   "Set up this device": "이 기기 설정",
   "Show QR code": "QR 코드 보기",
@@ -169,5 +175,6 @@
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "이제 보관함이 두 기기에 있으며 이전 이미지로는 열리지 않습니다. 이전 백업을 삭제하세요.",
   "the picture no longer opens this vault's backups: make a new key": "이미지로 이 보관함의 백업을 더 이상 열 수 없습니다. 새 키를 만드세요",
   "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "{0}이(가) 더 이상 다운로드에 없어 {1}에서 Vulti가 중지되었습니다. 다시 넣은 다음 그 페이지에서 Vulti를 새로고침하세요.",
-  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0}이(가) 더 이상 다운로드에 없습니다. 여기서 브라우저를 선택하면 다시 넣을 수 있습니다."
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "{0}이(가) 더 이상 다운로드에 없습니다. 여기서 브라우저를 선택하면 다시 넣을 수 있습니다.",
+  "{0}'s saves waiting for review ({1})": "{0}의 저장, 검토 대기 중({1})"
 }

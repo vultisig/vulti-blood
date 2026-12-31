@@ -201,7 +201,7 @@ pub fn land(mut s: app.App, t: Took) needs { app.device.Disk, app.link.Link } fa
     s.sharing.joining.from = t.from.clone()
     s.sharing.joining.joined = t.joined
     // The owner took them in before it sent the package; when this device moves, they went with the old one.
-    app.member.delivered(s.sharing.joining.sent)
+    let _ = app.member.delivered(s.sharing.joining.sent, s.now)
     app.member.found_at(s.sharing.joining.route, s.sharing.joining.side.pin, s.now)
     app.member.heard(s.sharing.joining.where_, s.sharing.joining.side.pin, s.now)
     app.member.prune()
