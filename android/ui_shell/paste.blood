@@ -115,9 +115,14 @@ fn paste_chosen(mut d: Droid, h: u64, now: u64) needs { ui.WindowHost } {
         }
         return
     }
-    let key = ui.engine.HostEvent { kind: ui.engine.EV_KEY, mods: 1, a: 118, b: 0, t_ns: now }
-    ui.engine.sync_field_clipboard_in(mut d.view.inner.window, h, key)
-    ui.android.route_text_with(mut d.view.inner.window, mut d.front, key, [], picture_of, heard)
+    let none: Vec<u8> = []
+    let size = ui.WindowHost.clipboard_read(h, mut none)
+    if size == 0 || size > ui.SECRET_CAP { return }
+    let b = Vec.filled(size, 0u8)
+    defer b.zeroize()
+    let got = ui.WindowHost.clipboard_read(h, mut b)
+    if got == 0 || got > size { return }
+    put_pasted(mut d.view.inner.window, mut d.front, mut b[..got], d.view.typing() == ui.android.TYPING_SECRET, now)
 }
 
 fn phone_text_size(curve: [u8], current: f32, sp: f32) -> f32 {
@@ -190,4 +195,12 @@ fn draw_paste(f: Front, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.describe_role(.MenuItem)
         v.describe_name(title)
     }
+}
+
+/// What was on the clipboard, into the field that has the focus, as the keyboard's own text comes: into a secret field without a text of it on the way.
+/// (The toolkit's Ctrl+V is a desktop window's: here nothing keeps for the field what was read for it.)
+fn put_pasted(mut w: ui.Scene<Msg>, mut f: Front, mut b: [u8], secret: bool, now: u64) {
+    // One line; a secret field sees to that itself.
+    if !secret { for i in 0..b.len() { if b[i] < 32 { b[i] = 32 } } }
+    ui.android.route_text_with(mut w, mut f, ui.engine.HostEvent { kind: ui.engine.EV_COMMIT, mods: 0, a: 0, b: 0, t_ns: now }, b, picture_of, heard)
 }

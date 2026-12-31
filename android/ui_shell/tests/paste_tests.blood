@@ -37,6 +37,11 @@ struct Front {
 struct Droid { view: Surface = Surface {}, front: Front = Front {} }
 fn picture_of() {}
 fn heard() {}
+fn put_pasted(mut w: ui.Scene, mut _f: Front, mut b: [u8], secret: bool, _now: u64) {
+    assert secret && std.text.from_utf8_lossy(b) == "synthetic"
+    w.reads += 1
+    w.routes += 1
+}
 
 fn touch(mut d: Droid, kind: u32, x: i32) -> bool {
     let e = ui.engine.HostEvent { kind, a: x, b: 0, mods: 0, t_ns: 12 }
