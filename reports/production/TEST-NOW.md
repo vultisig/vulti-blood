@@ -9,7 +9,7 @@ the owner's identities, uploaded to a store or published beyond workflow artifac
 New since 4430: Share as one button, two devices opened together linked within seconds, a member's save that waits for the owner,
 the first run on every system, buttons and the file viewer by one code. Fast gate 980 of 980; the slow gate has not run on it
 (it is green in every part on 4431, 4432 and 4436). Compiler 565f42c7, toolkit 7877893d. Begun 31 December 15:45 UTC.
-**A line that names a 4430 file is waiting for its 4435: the 4430 is good to take until then.**
+**Every line is of 4435 but two: Wear OS and the web app's address stay at 4430 until the next candidate.**
 
 **4436 does not take this round's place.** Its slow gate and its Windows workflow are green in every part, but one of the further checks asked of a
 candidate has a finding. It is not new (4424 has it too) and is being mended; the candidate is sought on the landing with that mend, 4437 or
