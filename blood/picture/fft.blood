@@ -29,7 +29,8 @@ pub fn C.mul(c: C, o: C) -> C {
     C.new(c.re * o.re - c.im * o.im, c.re * o.im + c.im * o.re)
 }
 
-/// Twiddle factors for transforms of length `n`.
+/// Twiddle factors for transforms of length `n`: for each length 2, 4 .. `n`
+/// its own, one after the other, so that a block reads them in a row.
 pub struct Plan {
     priv n: u64
     priv tw: Vec<C>
@@ -51,7 +52,17 @@ pub fn Plan.new(n: u64) -> Plan needs { picture.Libm } {
         tw.push(t)
         tw_inv.push(t.conj())
     }
-    Plan { n, tw: move tw, tw_inv: move tw_inv }
+    Plan { n, tw: staged(tw, n), tw_inv: staged(tw_inv, n) }
+}
+
+fn staged(tw: [C], n: u64) -> Vec<C> {
+    let out: Vec<C> = Vec.with_capacity(n)
+    let len: u64 = 2
+    while len <= n {
+        for i in 0..len / 2 { out.push(tw[i * (n / len)]) }
+        len = len << 1
+    }
+    out
 }
 
 /// `a` transformed in place; left as it is unless it is `n` long.
@@ -72,9 +83,9 @@ pub fn Plan.run(p: Plan, mut a: [C], inverse: bool) {
     let len: u64 = 2
     while len <= n {
         let half = len / 2
-        let step = n / len
+        let own = tw[half - 1..len - 1]
         for b in 0..n / len {
-            butterflies(mut a[b * len..(b + 1) * len], half, tw, step)
+            butterflies(mut a[b * len..(b + 1) * len], half, own)
         }
         len = len << 1
     }
@@ -89,10 +100,18 @@ pub fn Plan.run(p: Plan, mut a: [C], inverse: bool) {
 
 /// One block: its lower half against its upper, turned.
 @inline
-fn butterflies(mut block: [C], half: u64, tw: [C], step: u64) {
+fn butterflies(mut block: [C], half: u64, tw: [C]) {
+    if tw.len() < half || block.len() < 2 * half { return }
+    if half == 1 {
+        let u = block[0]
+        let v = block[1].mul(tw[0])
+        block[0] = u.add(v)
+        block[1] = u.sub(v)
+        return
+    }
     for i in 0..half {
         let u = block[i]
-        let v = block[i + half].mul(tw[i * step])
+        let v = block[i + half].mul(tw[i])
         block[i] = u.add(v)
         block[i + half] = u.sub(v)
     }
@@ -138,25 +157,34 @@ pub fn fft2_part(
     let b: u64 = 16
     let ph = Plan.new(h)
     let t: Vec<C> = std.Vec.filled(w * h, C.new(0.0, 0.0))
-    let y0: u64 = 0
-    while y0 < h {
-        for x in 0..w {
-            for y in y0..std.num.min(y0 + b, h) { t[x * h + y] = a[y * w + x] }
-        }
-        y0 = y0 + b
-    }
     let per_h = picture.par.run_len(t.len(), h)
+    let from: [C] = a
+    picture.par.runs(mut t, h, per_h) { (i: u64, mut run: [C]) -> () =>
+        let cols = run.len() / h
+        let y0: u64 = 0
+        while y0 < h {
+            for n in 0..cols {
+                for y in y0..std.num.min(y0 + b, h) { run[n * h + y] = from[y * w + i * per_h + n] }
+            }
+            y0 = y0 + b
+        }
+    }
     picture.par.runs(mut t, h, per_h) { (i: u64, mut run: [C]) -> () =>
         for n in 0..run.len() / h { if cols_out[i * per_h + n] { ph.run(mut run[n * h..(n + 1) * h], inverse) } }
     }
-    let x0: u64 = 0
-    while x0 < w {
-        let xs: Vec<u64> = Vec.with_capacity(b)
-        for x in x0..std.num.min(x0 + b, w) { if cols_out[x] { xs.push(x) } }
-        for y in 0..h {
-            for x in xs { a[y * w + x] = t[x * h + y] }
+    // The array may be longer than `w x h`: only that much comes back.
+    let turned = t.view_of()
+    let per_a = picture.par.run_len(w * h, w)
+    picture.par.runs(mut a[0..w * h], w, per_a) { (i: u64, mut run: [C]) -> () =>
+        let x0: u64 = 0
+        while x0 < w {
+            let xs: Vec<u64> = Vec.with_capacity(b)
+            for x in x0..std.num.min(x0 + b, w) { if cols_out[x] { xs.push(x) } }
+            for n in 0..run.len() / w {
+                for x in xs { run[n * w + x] = turned[x * h + i * per_a + n] }
+            }
+            x0 = x0 + b
         }
-        x0 = x0 + b
     }
 }
 

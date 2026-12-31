@@ -112,28 +112,37 @@ fn add_scaled(mut a: [f32], kv: f32, b: [f32]) {
     for i in 0..n { a[i] = a[i] + kv * b[i] }
 }
 
+/// Four of [`add_scaled`], one after the other for each value: the same sums in the same order.
+@inline
+fn add_scaled4(mut a: [f32], k: [f32], b0: [f32], b1: [f32], b2: [f32], b3: [f32]) {
+    let n = std.num.min(std.num.min(a.len(), b0.len()), std.num.min(b1.len(), std.num.min(b2.len(), b3.len())))
+    let (k0, k1, k2, k3) = (k[0], k[1], k[2], k[3])
+    for i in 0..n { a[i] = a[i] + k0 * b0[i] + k1 * b1[i] + k2 * b2[i] + k3 * b3[i] }
+}
+
 /// One row blurred into `out`: tap by tap over the whole row, each pixel
 /// summing its taps in the same order as one pixel at a time (so the same
-/// result), with the edge clamped only where a tap falls off the row.
-fn blur_row(mut out: [f32], row: [f32], taps: [f32], r: i64) {
-    let w = row.len().to_i64()
-    for j in 0..taps.len() {
-        let kv = taps[j]
-        let d = j.to_i64() - r
-        // x + d inside the row for x in lo..hi
-        let lo = std.num.clamp(-d, 0, w)
-        let hi = std.num.clamp(w - d, lo, w)
-        for x in 0..lo {
-            out[x.to_u64()] = out[x.to_u64()] + kv * row[std.num.clamp(x + d, 0, w - 1).to_u64()]
-        }
-        for x in hi..w {
-            out[x.to_u64()] = out[x.to_u64()] + kv * row[std.num.clamp(x + d, 0, w - 1).to_u64()]
-        }
-        if lo < hi {
-            add_scaled(mut out[lo.to_u64()..hi.to_u64()], kv, row[(lo + d).to_u64()..(hi + d).to_u64()])
-        }
+/// result). `wide` is room for the row with `r` more of its first and its
+/// last value at its ends, where the taps that fall off it read.
+fn blur_row(mut out: [f32], row: [f32], taps: [f32], r: u64, mut wide: [f32]) {
+    let w = row.len()
+    if w == 0 || out.len() < w || wide.len() < w + 2 * r { return }
+    for i in 0..r {
+        wide[i] = row[0]
+        wide[r + w + i] = row[w - 1]
     }
+    let _ = std.slice.copy_from(mut wide[r..r + w], row)
+    let from: [f32] = wide
+    let fours = taps.len() / 4 * 4
+    let j: u64 = 0
+    while j < fours {
+        add_scaled4(mut out, taps[j..j + 4], from[j..j + w], from[j + 1..j + 1 + w], from[j + 2..j + 2 + w], from[j + 3..j + 3 + w])
+        j = j + 4
+    }
+    for t in fours..taps.len() { add_scaled(mut out, taps[t], from[t..t + w]) }
 }
+
+fn row_at(top: i64, j: u64, h: i64) -> u64 { std.num.clamp(top + j.to_i64(), 0, h - 1).to_u64() }
 
 /// Separable Gaussian blur, edges extended. Past `MAX_SIGMA`, infinity
 /// too, it is the blur at `MAX_SIGMA`.
@@ -155,8 +164,9 @@ pub fn Gray.blur(g: Gray, sigma: f32) -> Gray needs { picture.Work } {
     let gw = g.w
     let per = picture.par.run_len(px.len(), gw)
     picture.par.runs(mut tmp, gw, per) { (i: u64, mut run: [f32]) -> () =>
+        let wide: Vec<f32> = std.Vec.filled(gw + 2 * r.to_u64(), 0.0)
         for n in 0..run.len() / gw {
-            blur_row(mut run[n * gw..(n + 1) * gw], px[(i * per + n) * gw..(i * per + n + 1) * gw], taps, r)
+            blur_row(mut run[n * gw..(n + 1) * gw], px[(i * per + n) * gw..(i * per + n + 1) * gw], taps, r.to_u64(), mut wide)
         }
     }
     let mid = tmp.view_of()
@@ -164,13 +174,30 @@ pub fn Gray.blur(g: Gray, sigma: f32) -> Gray needs { picture.Work } {
     picture.par.runs(mut out, gw, per) { (i: u64, mut run: [f32]) -> () =>
         for n in 0..run.len() / gw {
             let y = (i * per + n).to_i64()
-            for j in 0..taps.len() {
+            let top = y - r
+            let fours = taps.len() / 4 * 4
+            let j0: u64 = 0
+            while j0 < fours {
+                let (a, b, c, d) = (row_at(top, j0, h) * gw, row_at(top, j0 + 1, h) * gw, row_at(top, j0 + 2, h) * gw, row_at(top, j0 + 3, h) * gw)
+                add_scaled4(mut run[n * gw..(n + 1) * gw], taps[j0..j0 + 4], mid[a..a + gw], mid[b..b + gw], mid[c..c + gw], mid[d..d + gw])
+                j0 = j0 + 4
+            }
+            for j in fours..taps.len() {
                 let yy = std.num.clamp(y + j.to_i64() - r, 0, h - 1).to_u64()
                 add_scaled(mut run[n * gw..(n + 1) * gw], taps[j], mid[yy * gw..(yy + 1) * gw])
             }
         }
     }
     Gray { w: g.w, h: g.h, px: move out }
+}
+
+/// The two pixels of `n` a point is between, and how far it is from the first: as `sample_clamped` has them.
+@derive(Copy) struct Between { a: u32, b: u32, f: f32 }
+
+fn between(x: f32, n: u64) -> Between {
+    let c = std.f32.clamp(x, 0.0, std.f32.max((n - 1).to_f32() - 1e-3, 0.0))
+    let a = std.num.min(c.to_u64(), n - 1)
+    Between { a: a.to_u32(), b: std.num.min(a + 1, n - 1).to_u32(), f: c - a.to_f32() }
 }
 
 /// Resize to `nw x nh`, low-passing first when shrinking. Of an empty
@@ -182,12 +209,22 @@ pub fn Gray.resize(g: Gray, nw: u64, nh: u64) -> Gray needs { picture.Work } {
     let fy = g.h.to_f32() / nh.to_f32()
     let f = std.f32.max(fx, fy)
     let src = if f > 1.0 { g.blur(0.5 * f) } else { g.clone() }
-    for y in 0..nh {
-        let sy = (y.to_f32() + 0.5) * fy - 0.5
-        let row = out.px.slice_mut(y * nw, (y + 1) * nw)
-        for x in 0..nw {
-            let sx = (x.to_f32() + 0.5) * fx - 0.5
-            row[x] = src.sample_clamped(sx, sy)
+    // `sample_clamped`, what it works out for a column once and for a row once.
+    let at: Vec<Between> = Vec.with_capacity(nw)
+    for x in 0..nw { at.push(between((x.to_f32() + 0.5) * fx - 0.5, src.w)) }
+    let per = picture.par.run_len(out.px.len(), nw)
+    picture.par.runs(mut out.px, nw, per) { (i: u64, mut run: [f32]) -> () =>
+        for n in 0..run.len() / nw {
+            let v = between(((i * per + n).to_f32() + 0.5) * fy - 0.5, src.h)
+            let (from0, from1) = (v.a.to_u64() * src.w, v.b.to_u64() * src.w)
+            let top = src.px[from0..from0 + src.w]
+            let low = src.px[from1..from1 + src.w]
+            for x in 0..nw {
+                let h = at[x]
+                let a = top[h.a.to_u64()] * (1.0 - h.f) + top[h.b.to_u64()] * h.f
+                let b = low[h.a.to_u64()] * (1.0 - h.f) + low[h.b.to_u64()] * h.f
+                run[n * nw + x] = a * (1.0 - v.f) + b * v.f
+            }
         }
     }
     out

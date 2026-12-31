@@ -16,7 +16,7 @@ fn mean(g: picture.image.Gray) -> f32 {
 
 test "jpeg keeps the size and, at 100, the picture" {
     let g = ramp(21, 13)
-    provide { picture.Libmf } {
+    provide { std.tasks.PoolTasks, picture.Libmf } {
         let j = jpeg(g, 100)
         assert j.w == 21 && j.h == 13
         for i in 0..g.px.len() { assert (j.px[i] - g.px[i]).abs() < 0.02 }

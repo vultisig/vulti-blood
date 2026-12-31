@@ -52,3 +52,13 @@ damage-far-stronger
 gallery/attack.blood
         .Jpeg60 => jpeg(g, 60),
         .Jpeg60 => jpeg(g, 1),
+
+folds-by-another-order
+read.blood
+locate(folds[i], layout.pilot
+locate(folds[i / 2], layout.pilot
+
+folds-count-the-centre
+read.blood
+looks.push(Look { u, v, r, cells: whole.cells() })
+looks.push(Look { u, v, r, cells: r.cells() })
