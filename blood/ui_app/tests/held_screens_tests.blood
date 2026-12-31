@@ -96,6 +96,7 @@ layer Refuses(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.dev
     fn write(_name: str, _bytes: [u8]) -> bool { false }
     fn remove(_name: str) { }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn checked_names(folder: str) -> Option<Vec<str>> { provide { app.device.Memory(files) } { app.device.Disk.checked_names(folder) } }
     fn changed(name: str) -> u64 { provide { app.device.Memory(files) } { app.device.Disk.changed(name) } }
 }
 fn sent(t: app.auto_tests.Three) -> u64 { provide { app.device.Memory(t.c.f) } { app.member.sent().len() } }

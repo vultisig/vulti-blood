@@ -238,3 +238,19 @@ test "a member's save shares a login that is new with them, and no other" {
         t.end()
     } catch { e => why(e) } }
 }
+
+test "what cannot be read at the moment is not taken for gone: a save stays, and goes once more" {
+    let d = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    let at = "${app.member.DIR}/inbox/aa"
+    provide { app.device.Memory(d) } { for end in ["bin", "note", "mine"] { assert app.device.Disk.write("$at.$end", [1]) } }
+    provide { app.decoy_slot_tests.Mute(d, at) } { app.member.delivered(["aa"], T0) }
+    provide { app.device.Memory(d) } {
+        assert app.device.Disk.read("$at.bin").is_some() && app.device.Disk.read("$at.mine").is_some() && app.member.sent().is_empty()
+        app.member.delivered(["aa"], T0)
+        assert app.device.Disk.read("$at.bin").is_none() && app.device.Disk.read("$at.mine").is_some() && app.member.sent().len() == 1
+    }
+    // Neither is it said to be kept on when its mark was not looked at.
+    provide { app.decoy_slot_tests.Mute(d, at) } { assert app.member.keep_sent("aa", T0 + 9) }
+    provide { app.device.Memory(d) } { assert app.member.sent()[0].at == T0 + 9 }
+}
