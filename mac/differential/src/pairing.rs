@@ -430,6 +430,9 @@ fn texts(r: &mut Rng, scale: u64) {
     }
     // A byte that is no text where a dot would be, and names as no code of ours has them.
     for bad in [&b"x\xff6D61696E"[..], b"x.6D61696E\xffMFRGG", b"x\xff.6D61696E", b"x.6D61696E.MFRGG\xff"] { case("split_qr", &[bad], &[], None); }
+    // Each place in a word and in four of them. 0xAE is a dot's byte with the top bit.
+    for at in 0..41 { for odd in [0xAEu8, 0xFF] { let mut b = vec![b'A'; 41]; b[at] = odd; case("split_qr", &[&b], &[], None); b.extend(b".6D61"); case("split_qr", &[&b], &[], None); } }
+    for n in 0..41 { split(&"A".repeat(n)); split(&format!("{}.6D61", "A".repeat(n))); split(&format!("{}.6D61.MFRGG", "A".repeat(n))); }
     for (n, tail) in [(63, ""), (64, ""), (65, ""), (64, ".MFRGG"), (65, ".MFRGG")] { split(&format!("VULTI1:x.{}{tail}", "61".repeat(n))); }
     for before in ["", " ", "\n", "\u{a0}", "h", "H", "https://vulti.org/c", "https://vulti.org/c#", "HTTP://vulti.org/C#", "https://vulti.org/c# ", " http://vulti.org/c#"] {
         for after in ["", ".MFRGG", " ", ".MFRGG "] { split(&format!("{before}VULTI1:00.6D61696E{after}")); }

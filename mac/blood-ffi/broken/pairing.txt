@@ -8,6 +8,9 @@ split_qr|mac/pairing_calls.blood|s/(c == ' ' \&\& before == ' ')/false/
 split_qr|mac/pairing_calls.blood|s/^    before != ' ' \&\& (if/    (if/
 split_qr|mac/pairing_calls.blood|s/(c >= 'A' \&\& c <= 'Z') || (c ==/(c ==/
 split_qr|mac/pairing_calls.blood|s/c == 0x7F || //
+split_qr|mac/pairing_calls.blood|s/dots(std.bytes.load_u64_le(b, at + 24))/dots(std.bytes.load_u64_le(b, at + 16))/
+split_qr|mac/pairing_calls.blood|s/ | w) \& 0x8080808080808080/) \& 0x8080808080808080/
+split_qr|mac/pairing_calls.blood|s/if out.len() < 5 + said.len() { return TOO_SMALL }/if out.len() < 5 + said.len() { return NONE }/
 split_qr|mac/pairing_calls.blood|s/if ascii { out.len() <= 64 }/if ascii { out.len() <= 65 }/
 split_qr|mac/pairing_calls.blood|s/ else { is_normal(out) }/ else { true }/
 split_qr|mac/pairing_calls.blood|s/std.bytes.eq(normal, name)/true/

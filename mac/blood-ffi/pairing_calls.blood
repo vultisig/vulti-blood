@@ -124,14 +124,22 @@ const QR_LINKS: [str; 2] = ["https://vulti.org/c#", "http://vulti.org/c#"]
 const MAX_NAME: u64 = 256
 const MAX_ROUTE: u64 = 600
 
+/// The top bit of the first byte of eight that is a dot or not ASCII, or 0. A byte above that one may be marked wrongly.
+@inline(always) @overflow(wrap)
+fn dots(w: u64) -> u64 { (((w ^ 0x2E2E2E2E2E2E2E2E) - 0x0101010101010101) | w) & 0x8080808080808080 }
+
 /// Where the first dot or byte that is not ASCII is, from `from` on, or the length.
-@inline(never) @overflow(wrap)
+@inline(never)
 fn dot_from(b: [u8], from: u64) -> u64 {
     let at = from
-    while at + 8 <= b.len() {
-        let w = std.bytes.load_u64_le(b, at)
-        let x = w ^ 0x2E2E2E2E2E2E2E2E
-        if ((((x - 0x0101010101010101) & ~x) | w) & 0x8080808080808080) != 0 { break }
+    while b.len() - at >= 32 {
+        let x = dots(std.bytes.load_u64_le(b, at)) | dots(std.bytes.load_u64_le(b, at + 8)) | dots(std.bytes.load_u64_le(b, at + 16)) | dots(std.bytes.load_u64_le(b, at + 24))
+        if x != 0 { break }
+        at += 32
+    }
+    while b.len() - at >= 8 {
+        let x = dots(std.bytes.load_u64_le(b, at))
+        if x != 0 { return at + x.trailing_zeros() / 8 }
         at += 8
     }
     while at < b.len() && b[at] != '.' && b[at] < 0x80 { at += 1 }
@@ -201,6 +209,14 @@ fn put_base32(text: [u8], mut out: [u8]) -> bool {
     true
 }
 
+/// `malformed`, written where it goes: each of a phone's offers to its watch is looked at like this first.
+fn no_name(mut out: [u8]) -> i32 {
+    let said = "sealed data is malformed"
+    if out.len() < 5 + said.len() { return TOO_SMALL }
+    out[0] = MALFORMED
+    1 + give(said, mut out[1..])
+}
+
 /// The answer's length, or none for a code that `split_qr_whole` is to look at; then `out` has nothing of it.
 fn split_plain(scanned: [u8], mut out: [u8]) -> Option<i32> {
     let all = scanned.len()
@@ -209,7 +225,7 @@ fn split_plain(scanned: [u8], mut out: [u8]) -> Option<i32> {
     let from = behind_link(scanned)
     let dot = dot_from(scanned, from)
     // A code without a vault's name, as a phone offers its watch.
-    if dot == all { return .Some(malformed(mut out)) }
+    if dot == all { return .Some(no_name(mut out)) }
     if scanned[dot] != '.' { return .None }
     let end = dot_from(scanned, dot + 1)
     if end < all && scanned[end] != '.' { return .None }
