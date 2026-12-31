@@ -439,6 +439,17 @@ test "an ask that has its answer goes to nobody any more: the one that answered 
     }
 }
 
+test "a half that a phone's AutoFill sheet left is asked for two minutes from when the app was opened, not from the sheet; never past its ten" {
+    provide { key_shares.Os, key_shares.System } {
+        for (opened, over) in [(200u64, 320u64), (550, 600)] {
+            let m = app.pieces.Model {}
+            assert m.post("sheet", "elm.example", "ada", code(1, "AAAA"), T0, true, false, [], who(1, [2]), T0 + opened)
+            assert m.waiting(2, T0 + over - 1).len() == 1 && m.has_waiting(T0 + over - 1) && m.asked_at(T0 + opened) == T0 + opened
+            assert m.waiting(2, T0 + over).is_empty() && !m.has_waiting(T0 + over)
+        }
+    }
+}
+
 test "three devices: an answered ask comes up on none, neither on the one that answered and started anew nor on the one that was away; one that waits does" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { for answered in [true, false] { try {
         let t = app.auto_tests.Three.new(3, true)?
