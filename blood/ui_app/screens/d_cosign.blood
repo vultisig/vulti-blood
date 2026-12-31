@@ -12,8 +12,10 @@ pub struct Cosign {
     decoy_removed: Vec<u8> = []
     /// This device's side of a co-signer that another one adds, by that device: over an open link nobody is asked anything (`CosignLinkHelp`).
     helping: Vec<app.wrist.Helper> = []
-    /// Locked, a vault on this device alone has one: Unlock is by the watch (screens/d_watch.blood). And that was looked at since.
+    /// The vault of this device has one: where it is on this device alone, Unlock is by the watch (screens/d_watch.blood). And whether that is known.
     helped: bool = false, seen: bool = false
+    /// The vault was open in the round before.
+    was_open: bool = false
 }
 
 fn cosigner(s: app.App, id: u8) -> Option<app.cosigners.Row> { for r in s.system.cosign.rows { if r.id == id { return .Some(r.clone()) } }; .None }
@@ -23,18 +25,25 @@ pub fn ask_cosigner(mut s: app.App, id: u8) { if s.open.there() && cosigner(s, i
 /// Each round: the rows, and what the linked devices have not heard.
 fn cosign_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, app.Worker, key_shares.Vc } {
     wrist_turn(mut s)
-    if s.open.there() { s.system.cosign.seen = false }
-    else if !std.mem.replace(mut s.system.cosign.seen, true) {
-        s.system.cosign.helped = s.main_one && (if app.beside.kept() is .Some(k) { !app.cosigners.live(app.cosigners.read(k)).is_empty() } else { false })
-        s.version += 1
+    // Read at the start, and known while the vault is open: at a lock nothing is read here, for a disk that does not answer would hold the window
+    // (checks/windows/never.sh). Only where they changed in the vault's last round it is not known.
+    if !s.open.there() {
+        if std.mem.replace(mut s.system.cosign.was_open, false) && s.system.cosign.of == 0 { s.system.cosign.seen = false }
+        if !std.mem.replace(mut s.system.cosign.seen, true) {
+            s.system.cosign.helped = if app.beside.kept() is .Some(k) { !app.cosigners.live(app.cosigners.read(k)).is_empty() } else { false }
+            s.version += 1
+        }
     }
     if !s.open.there() { s.system.cosign.rows = []; s.system.cosign.of = 0; no_helping(mut s); return }
     if s.system.cosign.of != s.open.unlocked {
         s.system.cosign.of = s.open.unlocked
         let hidden: Vec<u8> = if s.open.stored.decoy { s.system.cosign.decoy_removed.clone() } else { [] }
         s.system.cosign.rows = try { app.cosigners.rows(s.open.stored.epoch()?, hidden) } catch { app.call.Fault { .. } => [] }
+        // The decoy changes nothing of what the locked page offers: it would tell.
+        if !s.open.stored.decoy { s.system.cosign.helped = !s.system.cosign.rows.is_empty(); s.system.cosign.seen = true }
         s.version += 1
     }
+    s.system.cosign.was_open = true
     if std.mem.replace(mut s.system.cosign.say, false) { tell_cosigners(mut s); s.each_link() { mut s => tell_cosigners(mut s) } }
 }
 

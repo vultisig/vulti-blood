@@ -95,7 +95,8 @@ fn talks(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, pe
 }
 
 test "a browser and a device with two vaults" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
-    let k = app.core_tests.soft()?
+    let k = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft()?)
+    defer std.sync.Shared.release_mutex<app.device.Soft>(move k)
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
     let person = std.sync.Shared.new_mutex<app.d_work_tests.Person>(app.d_work_tests.Person { says: true, asked: [] })
