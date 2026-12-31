@@ -59,7 +59,7 @@ if not rust:
     # The notices of what the app is made from, in its bundle (drop-in.sh puts the file there). Beside the word list, in the watch target's resources.
     word = re.findall(r"\t\t([0-9A-F]{24}) /\* core\.json in Resources \*/", p); mine = sorted({w for w in word if w in held})
     if len(mine) != 1: die(f"the watch target has core.json {len(mine)} times")
-    ref, made, note = "B100D0000000000000000003", "B100D0000000000000000004", "THIRD-PARTY-NOTICES.md"
+    ref, made, note = "B100D00000000000000000A1", "B100D00000000000000000A2", "THIRD-PARTY-NOTICES.md"
     line = f"\t\t{mine[0]} /* core.json in Resources */ = {{isa = PBXBuildFile;"
     p = once(p, line, f"\t\t{made} /* {note} in Resources */ = {{isa = PBXBuildFile; fileRef = {ref} /* {note} */; }};\n" + line, "the notices' build file")
     p = once(p, f"\t\t\t\t{mine[0]} /* core.json in Resources */,\n", f"\t\t\t\t{mine[0]} /* core.json in Resources */,\n\t\t\t\t{made} /* {note} in Resources */,\n", "the watch's resources")
