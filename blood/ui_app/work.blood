@@ -660,7 +660,7 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     }
     // The link first: it reads the log, which the save has at work.
     // The vault is open, whatever became of the other device meanwhile: it may have locked again. Then there is no link, as in the Swift (`attachLink`).
-    if how is .Other { try { s.link_up()? } catch { app.call.Fault { .. } => s.flow.end() } }
+    if how is .Other { try { s.link_up()? } catch { app.call.Fault { .. } => s.hang_up("could not go on") } }
     if how is .Made { key } { if key != 0 { s.new_key(key) } }
     if s.sharing.adding.step == .ThirdFiles { s.screen = .Working { title: s.t("Restoring files") } }
     if how is .Shown { app.system.show_key(mut s) }
