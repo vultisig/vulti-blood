@@ -18,7 +18,7 @@ Asked for by the owner on 2026-12-31. First table, Linux, main at build 4434 (th
 | the same, 1,000 logins | 166 / 172 | 2,967 / 3,041 | 707 | 500 | the same |
 | The picture key read from its picture (2048 x 1536) | 874 / 924 | 8,335 / 8,437 | about the same, core against core | 500 | **processor**: finding the key; about a third of it is memory being asked for and given back |
 | Both apps started together to linked, by relay | 2,700 to 6,000, **1 in 10 over 60,000** | not measured |  | link + 500 | **a wait**: the next try came with the minute. Mended, 92 of 92 under 7 s, in build 4435. The rest: see below |
-| A code from the other device, asked for in the browser, to filled in | 539 / 863 | 640 / 1,013 |  | 150 | **a timer**: the browser's worker asks the app once a second; the rest takes 50 |
+| A code from the other device, asked for in the browser, to filled in | 539 / 863 | 640 / 1,013 |  | 150 | **a timer**: the browser's worker asked the app once a second. Mended on `vulti-wip/told-at-once`, from Share to the code 15 to 18 where it was 504, in one program without a network (the extensions session's figures); waits to land |
 | A code asked for by the other device, by relay, to shown (crossing 100) | 160, **every 2nd or 3rd 680 to 1,020** | not measured |  | 250 | **a fault**: a good session was let go after each answer. Mended, 122 to 174; waits to land |
 | Saved here to seen on the other device, by relay (crossing 100) | 428 / 571 | 929 / 1,059 (disk alone) | 310 on one machine | 250 | **the link**: asked for and sent twice, and **the disk**: some 100 forced writes in a row. The first is mended, 216 to 230; waits to land |
 | Unlock pressed to the code shown, 10,000 logins | 162 / 167 | 808 / 867 | 249 | 100 | **processor**, on the window's own thread: nothing moves meanwhile |
@@ -35,7 +35,8 @@ on the same machine); 0.71, 0.62 and 0.63 at 1,000. More than four cores: not me
 (`reports/archive/mac/speed-mac-4/med-main.txt`). A phone is asked for in the Mac's queue, 177.
 
 **The picture key.** Bit for bit the Rust's arithmetic, and as fast as the Rust (0.95 to 1.12 of it), so what is slow is the method, not the port. Taking the
-memory for the transform once instead of twice gives some 6% (`vulti-wip/picture-memory`); more needs another arithmetic, which would have to be proved anew.
+memory for the transform once instead of twice was tried: 895 against 907, median of twelve each in turns, and nothing on the slow core, so it was dropped. Half the
+time or less needs another arithmetic, which would have to be proved anew.
 
 **Both started to linked** (the shell session's parts, both programs warm, ways cut to the relay): 3,650 to 3,750, worst 4,000, of which 650 are the test's own;
 reading the picture of the other device some 1,140; open to linked 1,830 to 2,440, and in that a fixed wait of 1,000 before the first dial. Cold: 1,590 to 1,740
@@ -64,9 +65,8 @@ X11, no graphics card, so a real computer is faster. From the press to the pixel
 ## What is worth mending next, by what a person feels
 
 1. The save for "Recent" at each login opened (behind: 0.7 s and 70 to 95 MB written at 10,000 logins; likely what holds a file's preview up).
-2. The browser's one-second question to the app (490 of 539 ms), the extensions session's.
-3. The fixed second before the first dial, the shell session's.
-4. The save itself: some 100 forced writes one after another, and 49 ms of disk on the window's own thread.
+2. The fixed second before the first dial, the shell session's.
+3. The save itself: some 100 forced writes one after another, and 49 ms of disk on the window's own thread.
 
 ## Not in it yet
 
