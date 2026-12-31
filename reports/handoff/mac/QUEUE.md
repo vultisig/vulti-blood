@@ -1404,6 +1404,20 @@ device began), so 69ecadc3 to 5aee4744 must not be used for those.
 Toolkit `vulti/ui-all` is `fa05cf9d` (the smoke test's import mended).
 
 
+**148. BUILD THIS: main is 666d275e4740c923fb27918fe261bd601ab25e82 (2026-12-31 08:17 UTC), build 4424, the seventh landing**; fast gate
+907 of 907, slow gate running. Skip 4423. `sh scripts/test-now/mac.sh` as in `reports/production/TEST-NOW.md`, over the
+4422 there (test vaults, decisions 82 and 89), what was installed written into RESULTS first. The mend of `workspace.sh`
+is in it; if it stops at a line, send the line. New on a Mac and never tried on one:
+- Settings, the browser extension: puts "Vulti Blood Extension" into Downloads and shows it in Finder. The browser runs
+  from that folder, so it stays there. Its id must be `giombcnemgpojlaibciioemelcgpcjmm`.
+- "Copy Address, Open Brave": the address is on the clipboard, Brave comes to the front.
+- the Safari button: up to 4 s, then Safari's extension settings or Safari itself. The AutoFill button: System Settings
+  at its page. The mail links.
+Also, from `vulti-wip/ext-keys` 64d7a1dcd: `node checks/ext/keys.mjs chromium PROGRAM blood/ext/browser` with Brave's,
+Chrome's and Edge's program where there (a hidden browser with a profile of its own): four "ok"? And `release/std.py` of
+`vulti-wip/release-std-hosts` d3d3bcf29 on the store used: does it give `fab30d41...`? Wanted back: the program's
+SHA-256, the last lines, those answers.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
