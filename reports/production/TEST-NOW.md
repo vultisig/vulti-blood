@@ -26,7 +26,7 @@ The Mac and the iPhone get 4444, and 4439 (main 516df56c) if Xcode does not buil
 | Browser extension | the app lays it in Downloads by itself; the zips by the commands in "Extensions" (26.46.4443, attached in the release session's chat too: chrome = edge `76f3c498c492040100c16c7faa722d3410ea5b8d02f21aaadac90675e363d9d3`, 98,633 bytes, 4438: 98,846; firefox `3d2a8fa0…`, try `50deba45…`) | "Extensions" below: Settings, AutoFill, the browser; after a new app also Reload on its card | 1. A login whose code is on the other device: Get, close the popup, wait a minute, Share there: the code is in the page about at once. 2. The same with the popup open, but unlock the vault here instead: the code comes by itself, in popup and page. 3. Get on a sign-in page with the vault locked; then, with it open, change a password with Generate | **done (4443)**, main 2375bfc6; zips built twice, the same bytes, check 0, red, the notices in each. The extension's own files are 4438's, only version and notices differ. Walked at 4438, on Linux with an app of that commit, from the same source under test names: vault open 174 of 174 sites in Chromium (one of them alone again), Edge and Firefox; locked, every site that does not need an open vault; two vaults 12 of 12; a code from another device with the popup closed 16 of 16 in Chromium and Edge, 14 of 15 in Firefox (one code slow, but filled). Not run: Safari, a Mac, Windows, Brave |
 | Mac | built by the Mac agent (its queue) | its script's last lines | "Mac" below, "Check first"; and in Safari and in Brave, the extension newly loaded, a login whose code lives on the phone: ask for the code, close the popup, wait 60 s, press Share on the phone, open the popup: the code is there within about 1 s, no "app did not answer" | next: 4444, main 522376d461d139e7c0233ef597fa35dd4745059b, on both or on neither. What it runs now: last told to us 4427 |
 | iPhone | built by the iOS agent (its queue) | its script's last lines | "iPhone" below, "Check first"; and new in 4439, on no iPhone yet: save something, leave the app at once: the other device has it within 20 s though the phone is locked | as the Mac, one commit for both |
-| Apple Watch | the unsigned build, no package (W5a) | | | needs a real watch and the owner's yes |
+| Apple Watch | the unsigned build, no package (W5a), asked of the iOS agent on 4444 (its queue, 71: `reports/production/watch-apple.md`) | | | needs a real watch and the owner's yes |
 
 **Being built: the round of 26.46 (4443), main `2375bfc61767e0eb69799882be7045000c1317b7`** (gate 1025 of 1025, Linux), every platform but the web page, which follows with a
 later build. A row says 4443 when its package is there; until then its 4438 or 4439 holds.
@@ -624,6 +624,8 @@ sh $W/look/checks/brand.sh $V/apple/Watch/Assets.xcassets/AppIcon.appiconset/ico
 (cd $V/apple && xcodebuild -project Vulti.xcodeproj -scheme VultiWatch -configuration Release -destination generic/platform=watchOS -derivedDataPath $W/dd-unsigned \
    ARCHS=arm64_32 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build) 2>&1 | tee $W/build-unsigned.txt | tail -20
 lipo -info $W/dd-unsigned/Build/Products/Release-watchos/VultiWatch.app/VultiWatch        # arm64_32
+# What a release may not hold, and what a watch app must say. "0 found, 0 other faults"; else the whole output. The word is for the one slice
+VB_REHEARSAL=yes python3 $T/release/check.py watch $W/dd-unsigned/Build/Products/Release-watchos/VultiWatch.app
 
 # W5. Build and sign for development: org.vulti.blood.watch, companion org.vulti.blood
 # ONLY the scheme VultiWatch: VultiPhone in the same project makes an iPhone app under org.vulti.blood, which would replace the installed one
@@ -675,5 +677,6 @@ Known not to work, or not known:
 - Blood's own time of day is off by 179 years in what the Mac's present watch compiler makes (58cbbf01, 7db3d811); 826127a6 has it right. The watch app does
   not use it: all its dates come from the Swift.
 - A processor fault in the core ends the app with no message of ours.
-- After new keys the watch is left out and has to be added again. "This device, a watch and a QR code" at setup is not there.
+- After new keys the watch is left out and has to be added again. "This device, a watch and a QR code" at setup is in the
+  iPhone app since 4444; tested on Linux with a stand-in for the watch, never on an iPhone.
 - The speed on a watch is not known. The released Vulti app and its watch app are other apps, and are not touched.
