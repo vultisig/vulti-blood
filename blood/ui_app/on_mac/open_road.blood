@@ -9,5 +9,6 @@ pub fn open_road(move o: road.Options) -> road.Road needs { std.Unsafe, std.sys.
 }
 /// Since 0.0.27 a function gives out a layer over the system's calls only if it was handed those.
 fn ringing(move o: road.Options) -> road.Road needs { nearby_apple.Calls, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } fails { libtailcat.Bad } {
-    provide { nearby_apple.Sd.Live, nearby_apple.System, road.Bell.Pipe, iroh_app.Iroh(app.build_kind.IROH_DIRECT) } { road.Road.open_ringing(move o)? }
+    if app.build_kind.IROH_DIRECT { return provide { nearby_apple.Sd.Live, nearby_apple.System, road.Bell.Pipe, iroh_app.IrohDirect } { road.Road.open_ringing(move o)? } }
+    provide { nearby_apple.Sd.Live, nearby_apple.System, road.Bell.Pipe, iroh_app.Iroh } { road.Road.open_ringing(move o)? }
 }

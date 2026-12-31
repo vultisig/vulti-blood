@@ -313,6 +313,16 @@ priv fn carrying_window(c: Connection) -> u64 {
     c.recovery.window.size
 }
 
+/// VULTI, not of noq: something came by a path where nothing of ours was answered lately. Asks there at once, and not when its next probe would be,
+/// which may be seconds off: the answer says that the path is good again. No more often than probes begin.
+priv fn ask_back(mut c: Connection) {
+    if c.ways.others.is_empty() || c.recovery.pto_count < 2 || !c.confirmed || c.way.until is .Some(_) || c.probing { return }
+    let due = later(c.recovery.spaces[2].last_eliciting_at, pto_interval(c.recovery, .Application))
+    if c.clock < due { return }
+    probe_space(mut c, .Application)
+    c.probing = true
+}
+
 /// 0: it can't. A path from which nothing is acknowledged any more comes after every other that is known to work.
 priv fn way_rank(w: WayState, p: Path, ids: PeerIds, r: Recovery) -> u64 {
     if w.until is .Some(_) || !p.validated || ids.active.is_empty() { return 0 }

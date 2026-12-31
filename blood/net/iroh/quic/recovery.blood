@@ -365,6 +365,8 @@ priv fn timer_fired(mut r: Recovery, now: std.time.Instant) -> Option<TimerEvent
 /// with. If there are none, probe with a PING. The packets stay in flight.
 priv fn resend_oldest(mut r: Recovery, space: Space) {
     r.resend.clear()
+    // VULTI: nor anything that was acknowledged: what is still there may be of another path, and its numbers are not this one's.
+    r.acked.clear()
     copy_oldest(r.spaces[space_index(space)], 2, mut r.resend)
 }
 

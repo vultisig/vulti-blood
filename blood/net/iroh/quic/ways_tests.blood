@@ -403,6 +403,46 @@ test "VULTI: a peer that leaves gaps for ever is remembered up to a limit, and o
     assert asked > 0
 }
 
+/// How long until all of `want` has gone both ways; `limit` if it doesn't.
+priv fn steps_until(mut p: Roads, limit: u64) -> u64 {
+    let from = p.ms
+    while p.ms < from + limit {
+        run_until(mut p, p.ms + 5)
+        if p.got[0] == p.want && p.got[1] == p.want { return p.ms - from }
+    }
+    limit
+}
+
+test "VULTI: a client that has moved goes on by the relay's path as soon as that is back" {
+    for back in [100u64, 300, 1000, 2000, 5000] {
+        for seed in 1..4 {
+            let p = reaching_roads(seed)?
+            defer end_roads(move p)
+            p.roads[0].delay = 45
+            p.roads[1].delay = 45
+            assert open_road(mut p, 1, false, 15_000) == .Some(1)
+            run_until(mut p, 1500)
+            let id = p.id ?? return
+            p.c.set_way(0, true, std.time.millis(30_000))
+            p.c.set_way(1, false, std.time.millis(15_000))
+            let _ = p.e.with(id) { mut c => c.set_way(0, true, std.time.millis(30_000)); c.set_way(1, false, std.time.millis(15_000)) }
+            for _ in 0..20 { p.want += 100; assert steps_until(mut p, 3000) < 400 }
+            // Another network: both ways are gone, the app says so, and the relay's comes back.
+            p.roads[0].dead = true
+            p.roads[1].dead = true
+            p.want += 100
+            run_until(mut p, p.ms + 30)
+            p.c.way_changed(at_ms(p.ms))
+            run_until(mut p, p.ms + back)
+            p.roads[0].dead = false
+            p.c.way_changed(at_ms(p.ms))
+            assert steps_until(mut p, 40_000) < 2000
+            for _ in 0..5 { p.want += 100; assert steps_until(mut p, 3000) < 400 }
+            assert p.faults.is_empty()
+        }
+    }
+}
+
 test "VULTI: numbers that are used up stay so, in any order" {
     let n = WayNumbers {}
     let so_far: Vec<u32> = []

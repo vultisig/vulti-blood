@@ -182,6 +182,7 @@ priv fn read_packet(mut c: Connection, mut reader: PacketReader, mut batch: Batc
         c.asked = false
         c.beat_from = std.num.max<std.time.Instant>(c.beat_from, at)
         c.way.heard_at = std.num.max<std.time.Instant>(c.way.heard_at, at)
+        ask_back(mut c)
     }
     true
 }
