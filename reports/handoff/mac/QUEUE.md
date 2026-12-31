@@ -2410,6 +2410,22 @@ and the script ends 1 at its last lines.**
 - Not done: any install; the "Check first" list (it needs the app started under `org.vulti.blood`, which is the
   installed app's vault: the owner is asked).
 
+**145, rebuilt and INSTALLED on the Mac** (31 Dec, 10:33 to 10:35 +04; `vulti-wip/mac-now-mend` `56922ef5b`; the
+script ends 0 with its summary; `sh -n` and macOS's own `bash -n` pass). The owner to the Mac session: "you can
+replace vulti blood on mac, it's test ony".
+- `Vulti Blood.app` 26.46 (4422), `org.vulti.blood`; **with Safari's extension and AutoFill; missing: nothing**;
+  profile: the installed app's own (`profiles/app.provisionprofile`). `Contents/PlugIns`: `VultiAutoFill.appex`
+  (`org.vulti.blood.autofill`, its profile inside) and `VultiSafari.appex` (`org.vulti.blood.safari`), team 243DQ8379V;
+  `codesign --verify --deep --strict`: valid, with both inside. Program sha256
+  `741102278b0dacb76551fff82006d534d0bf667551a42c036c84bc9d6478b91c`; `Vulti-Blood-26.46-4422-local.dmg` sha256
+  `34ca2d5c0d60729a087fc4dac07e932fe79de200bc7c2bd3e05cfd96b656f56c`.
+- Installed by the script's own lines: the old app quit by its id, MOVED to `Vulti Blood (before).app` beside the
+  build (26.45 (4420), not deleted), the new one copied to /Applications, both other copies forgotten by Launch
+  Services, started. It runs; no crash report. `pluginkit`: `org.vulti.blood.safari(26.46)` and
+  `org.vulti.blood.autofill(26.46)`, each once, both in /Applications. The data folder was not touched by the Mac
+  session (last changed 30 Dec 17:04 before the start).
+- "Check first" is the owner's now (what the window shows, Touch ID, the lid, the iPhone beside it).
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
