@@ -11,7 +11,7 @@ jobs:
   eye:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] } }
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8] } }
     steps:
       - id: cpu
         run: grep -m1 'model name' /proc/cpuinfo; echo "it=1" >> "$GITHUB_OUTPUT"
@@ -33,24 +33,12 @@ jobs:
         run: checks/ci/tools.sh
       # The six runs that ended at the link's 5 s were all on this processor, and in each the part with one device had gone before; with two devices alone and 60 s
       # the longest wait there was 0.3 s. So: both parts, the script as it was, then the one that waits.
-      - name: Three whole runs on 4437, with a clock at each step of both devices
+      - name: Two whole runs on 4437 with the onlooker as mended, idle and busy
         if: steps.cpu.outputs.it == '1'
         run: |
-          . "$VT/env.sh"; t="$RUNNER_TEMP"; blood/ui_app/workspace.sh "$t/ws" > /dev/null; export VULTI_STAMPS=1
+          . "$VT/env.sh"; t="$RUNNER_TEMP"; blood/ui_app/workspace.sh "$t/ws" > /dev/null
           (cd "$t/ws" && blood build app.main --release --symbols -o "$t/ui" | tail -1)
           blood/ui_app/devices.sh "$t/ui" "$t/devices" | tail -1
-          git fetch -q --depth 1 origin fb462cf0ef3a654aa1565b189d7fd51f64f923f7; git show FETCH_HEAD:blood/ui_secure/app/onlooker.py > "$t/old5.py"
-          python3 - "$t" <<'P'
-          import sys; t=sys.argv[1]; new=open("blood/ui_secure/app/onlooker.py").read(); old=open(t+"/old5.py").read()
-          tell='; ".join(bad or [said[-600:]]))'
-          def more(s, to):
-              assert s.count(tell) == 1; s=s.replace(tell, '; ".join(bad) + " IN " + str(d) + chr(10) + said[-3000:])')
-              s=s.replace("        x, y = x.result(), y.result()", "        ex = []\n        for q in (x, y):\n            try: q.result()\n            except SystemExit as e: ex.append(str(e))\n        if ex: raise SystemExit(chr(10).join(ex) + chr(10) + chr(10).join(open(p).read() for p in (d / 'a/said', d / 'b/said')))\n        x, y = x.result(), y.result()")
-              s=s.replace("said = p.communicate()[0].decode(errors=\"replace\");", "said = p.communicate()[0].decode(errors=\"replace\"); (d / 'said').write_text(called + chr(10) + said);")
-              open(to,"w").write(s)
-          more(old, t+"/old5.py"); more(old.replace("Linked to Mac B\\t5\\n","Linked to Mac B\\t60\\n").replace("Linked to Mac A\\t5\\n","Linked to Mac A\\t60\\n"), t+"/old60.py")
-          more(new.replace("\\t60\\n","\\t5\\n"), t+"/new5.py"); more(new, t+"/new60.py")
-          P
-          grep -c 't60.n' "$t"/old60.py "$t"/new5.py
-          for w in new60 old5 new60; do timeout 1500 python3 "$t/$w.py" $([ $(( ${{ matrix.n }} % 2 )) = 1 ] || echo busy) "$t/ui" "$t/devices" > "$t/said" 2>&1 || :
-            echo "EYE ${{ matrix.n }} $w: $(tail -1 "$t/said")"; grep -v "^  after" "$t/said" | cut -c1-300 | head -90; done
+          git fetch -q --depth 1 origin 1c57ce74d9f77eedc99ae3db276b89aff5d9aa4a; git show FETCH_HEAD:blood/ui_secure/app/onlooker.py > "$t/onlooker.py"
+          for w in busy ""; do python3 "$t/onlooker.py" $w "$t/ui" "$t/devices" > "$t/said" 2>&1 || :
+            echo "EYE ${{ matrix.n }} ${w:-idle}: $(tail -1 "$t/said")"; cut -c1-300 "$t/said" | head -60; done
