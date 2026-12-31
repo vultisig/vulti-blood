@@ -32,7 +32,7 @@
 +        } else { delete_row(s, mut v, c) }
      }
 @@ -131,4 +141,5 @@
-     let height = if opens { std.num.max(s.detail_touch(), tall + 6.0 + 14.0) } else { tall }
+     let height = if opens { std.num.max(s.detail_touch(), tall + 6.0 + std.num.max(14.0, app.look.line_of(app.look.SMALL))) } else { tall }
 +    let live = !s.handset || phone_file_live(s)
      v.stack("peek", ui.Box { h: .Fixed { pt: height } }) { mut v =>
 -        if opens {

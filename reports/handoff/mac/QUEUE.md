@@ -1458,6 +1458,58 @@ Brave: first on Wi-Fi, then with the phone's Wi-Fi off. Log for each way that is
 relay, iroh), v4 or v6, begun, answered, closed by whom and why, and how long; no address and no name. If it costs no
 time, make that build from 4b24db1de (4426), so that the owner installs once.
 
+**153. TO 152, CORRECTED (2026-12-31 09:08 UTC).** The try over cellular was a QR scan and the app said "(local)": by the
+code that is a connection to an address that Bonjour found, so not 4G; most likely the USB cable to the Mac, a network of
+its own. **So it is not shown that the relay's way works.** In every sample: cable in or out, screen on or off, app in
+front or not. In the owner's one round the cable is OUT both times, and "Wi-Fi off" means off in iOS Settings (Control
+Center only disconnects it). Before that round, without the owner: the same with the cable in and out, if you can; does
+the phone's announcement come and go with it, and on which interfaces (`dns-sd -B` shows the number)?
+
+**154. YOUR LOGGING BUILD FROM `vulti-wip/iphone-link` 11c7f2879 (2026-12-31 09:12 UTC), and the iPhone's from it too.**
+It is main with the first mend: the app coming to the front begins the road anew (`reports/ios/after-sleep.md`). Not shown
+to be the owner's fault. New by reading: a session that goes over the USB cable is held as connected for up to 50 s after
+the cable is pulled, and it takes one to two minutes until another way is tried. So in every try: install, PULL THE CABLE,
+wait two minutes, then begin. Log for each session's end: which side, and by "bye", 50 s of silence, a send that failed,
+or the socket's own end. Then the owner's one round as in 152 and 153. If the owner's app says "local" with no cable and
+Wi-Fi off in iOS Settings, that is a finding of its own.
+
+**155. THE OWNER'S WORD (2026-12-31 09:15 UTC): the cable was in at the "(local)" scan; unplugged, the scan went by
+"relay".** So the label is right and the QR unlock works over the relay. Do not ask for it again. Still open, for the one
+round of 154: the automatic link and "Show code" with the Mac locked and no cable, on Wi-Fi and on cellular.
+
+**156. FIRST OF ALL, A MINUTE'S LOOK (2026-12-31 09:18 UTC): macOS has its own Local Network switch for each app.** With the
+Mac locked only the locked one's connection counts (docs/APP-PROTOCOL.md 2322; an open guest gets `sync_none`): THE MAC MUST
+REACH THE PHONE. A scan, and both open, work by the phone reaching the Mac. That is just what the owner sees. An app that
+macOS does not let onto the local network fails there with "no route to host" (65), while Terminal's tools and two copies on
+one Mac are let through.
+- Look, change nothing: System Settings, Privacy and Security, Local Network: is Vulti Blood there, how often, on or off?
+  If it is off or not there, tell the relay; the owner turns it on, or says that you may.
+- Then the logging build on the Mac logs, with no address and no name: each automatic instance found (count, v4, v6 or fe80,
+  interface number); each dial to it, with errno at the start and at the end; each relay dial of a device (tailcat or iroh,
+  open or why not, ms); then each step: offer, hello, finish, the wait of up to 3 s for the higher number, sync_hello,
+  device_hello, Kept, code_piece; and the end's reason, `sync_none` by name. On the phone: each connection its listener
+  takes, accept errors by number, each step, and its relay's state.
+
+**157. THE OWNER'S TRY (2026-12-31 09:24 UTC), 4422 on both, no cable:** scan unlocked by the relay; Mac locked; a code asked
+for in the extension; nothing on the iPhone. So the fault is there without the cable, and the locked Mac does not reach the
+phone by the relay either. The cloud tries the same between two copies with no local network in common. Yours: 156's look at
+the switch, then the logging build with the relay dials of the locked Mac first: is there a kept address for the phone, is
+it dialled when the code is asked for, and with what end?
+
+**158. ONE COMMIT FOR BOTH DEVICES (2026-12-31 09:35 UTC): 940694800cff9abc901a2f8778b7d28d832562d9, `vulti-wip/link-two`**: main
+with the AutoFill guide, the road begun anew at the front (11c7f2879) and your cc6923863. Its full suite and its landing are
+under way in the cloud; build from it meanwhile, your logging on top. It says build 4426: tell it by the program's SHA-256.
+**The owner's last try:** with no cable nothing came; when the cable was plugged in, "Show code" appeared on the iPhone. So
+from the connection on all is well, and what fails is the locked Mac REACHING the phone without the cable. In your log look
+there first: the dials by Wi-Fi (errno; 156's switch) and by the relay (is the phone's address kept, is it dialled, what
+comes back). Which Mac build was that try on? Write it into RESULTS.
+
+**159. TO 158, CORRECTED (2026-12-31 09:40 UTC):** the iPhone's inbox still said "relay" when "Show code" appeared, so the
+request most likely came by the relay, late, and the cable was a coincidence. The question is the TIME from the ask to
+"Show code" by the relay, and what it is spent on. In the log: the moment of the ask, each dial after it with its end, and
+the moment the phone is told. Your Mac's log of the owner's last try may have it already: please look there first, before
+the owner is asked for another round.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
@@ -2499,6 +2551,14 @@ known to the Mac session.** The number is still 26.46 (4422): tell builds apart 
   takes it; a release build here would be refused. Asked of the cloud.
 - The owner on the Mac build before (`56922ef5b`): "all works". Still to be tried by the owner: the extension in Brave
   (one-time code, save offer, Shields on and off).
+
+- **Automatic link dropped at once (owner's test, Mac and iPhone).** Mended on `vulti-wip/large-summary` (cc6923863), for main and for the next iPhone build.
+  - Cause, logged on the owner's Mac at 2c94b1300: the guest of a session sent its log's summary before the host had said that it reads pieces; over a frame, `send` refused it ("message too large") and the session ended.
+  - Now such a summary waits for the host's first sealed frame. No format or cryptography changed.
+  - The new test in `pieces_tests` fails on 2c94b1300 and passes with the mend; auto, link, pieces and two tests 48 of 48. The full suite was not run.
+  - Not proven: that it is all of it. The iPhone, without the mend, still closed a session of the mended Mac after 3 s; tries that end at hello or offer are not explained.
+  - Separate and open: a device package over 524,288 bytes (6,000 made-up logins; 3,000 fit) also ends the session, in `push`.
+  - The owner's Mac runs a local test build with the mend and a log of why sessions end (steps, counts, reasons). The next build replaces it.
 
 ## Needs the owner
 
