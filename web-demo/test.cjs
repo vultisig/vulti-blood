@@ -38,7 +38,7 @@ async function visit(browser, base, name, options, walk) {
     p, settled, dev: (d, f) => p.evaluate(([d, f]) => { const x = demo.all[d]; return f === 'text' ? x.tree().screen + ' | ' + x.tree().nodes.map(n => n.text).filter(Boolean).join(' · ') : x[f] }, [d, f]),
     spot: (d, text) => p.evaluate(([d, text, PRESSED]) => {
       const x = demo.all[d], n = x.tree().nodes.filter(n => n.text && !(n.flags & 8) && (PRESSED.includes(n.role) || [0, 8, 72].includes(n.role)))
-      const m = n.find(q => q.text === text) || n.find(q => q.text.startsWith(text))
+      const m = text === 'Show code' ? n.find(q => q.text === text && q.y + q.h < x.height - 90) : n.find(q => q.text === text) || n.find(q => q.text.startsWith(text))
       if (!m) return null
       const r = x.screen.getBoundingClientRect(), z = r.width / x.width
       return [r.x + (m.x + m.w / 2) * z, r.y + (m.y + m.h / 2) * z, m.y + m.h / 2 > x.height - (x.tree().nodes.some(q => /^software key$/.test(q.text) && q.y > x.height - 30) ? 20 : 0) ? m.y + m.h / 2 - x.height / 2 : 0]
@@ -74,7 +74,7 @@ async function visit(browser, base, name, options, walk) {
   check('no request after it was loaded', asked.length === loaded, `${loaded} while loading; ${asked.slice(loaded).join(' ')}`)
   check('only its own folder was asked', asked.every(u => u.startsWith(base + '/')))
   check('every file is asked for by its build', asked.filter(u => !u.endsWith('/' + ENTRY) && !(OWN && PLAIN.test(u))).every(u => /\?v=[0-9a-f]{8}$/.test(u)))
-if (APP) check('in the browser\'s storage: the app\'s own database alone', await p.evaluate(async own => localStorage.length + sessionStorage.length + document.cookie.length + (await caches.keys().catch(() => [])).filter(k => !own || !k.startsWith('vulti-blood ')).length === 0 && ((await indexedDB.databases?.()) || []).every(x => x.name === 'vulti-blood-wasm'), OWN))
+if (APP) check('in the browser\'s storage: the app\'s own database, and a word that there was a vault', await p.evaluate(async own => Object.keys(localStorage).filter(k => k !== 'vulti-blood-wasm-kept' || localStorage[k] !== '1').length + sessionStorage.length + document.cookie.length + (await caches.keys().catch(() => [])).filter(k => !own || !k.startsWith('vulti-blood ')).length === 0 && ((await indexedDB.databases?.()) || []).every(x => x.name === 'vulti-blood-wasm'), OWN))
   else check('nothing in the browser\'s storage', await p.evaluate(async () => localStorage.length + sessionStorage.length + document.cookie.length + ((await indexedDB.databases?.()) || []).length + (await caches.keys().catch(() => [])).length) === 0)
   check('no error, no warning', !wrong.length, wrong.join(' / '))
   check('no call for a system\'s window', (await p.evaluate(() => demo.ask('info'))).reached.length === 0)

@@ -2,8 +2,8 @@
 
 Vulti Blood is an experiment: unaudited, nothing ships. Its own code is under the Apache License 2.0 (the file
 `LICENSE`). This file names the work of others that an app, extension, installer or the web page holds, or that
-its parts were written from, with each one's licence; the licences' words are at the end. The copy inside a Mac,
-iPhone, watch or web build has the rows of that build alone, and that build is compared with them.
+its parts were written from, with each one's licence; the licences' words are at the end. The copy inside a
+build has the rows of that build alone, and that build is compared with them.
 
 "Written after" below means: no line was copied, but the Blood code was written with the original open,
 to give the same bytes and the same checks in the same order. Whether that makes it a derived work is a
@@ -65,7 +65,7 @@ authors). Where that calls a library, the Blood was written after the library:
 | What here | Written after | Licence |
 |---|---|---|
 | `blood/pkg_zxing` | ZXing core 3.5.3. Copyright ZXing authors | Apache-2.0 |
-| `blood/pkg_ocr`: the operations that run the card reader's two networks | ONNX Runtime 1.32.0 (what its file format and its operations mean). Copyright (c) Microsoft Corporation | MIT |
+| `blood/pkg_ocr`: the operations that run the card reader's two networks; in no app yet | ONNX Runtime 1.32.0 (what its file format and its operations mean). Copyright (c) Microsoft Corporation | MIT |
 | the two networks themselves (`det.ort`, `rec.ort`) and the dictionary, where a build packs them; they are not in this repository | PaddleOCR PP-OCRv3. Copyright (c) 2016 PaddlePaddle Authors | Apache-2.0 |
 
 ## 5. By platform
@@ -107,8 +107,8 @@ holder and year named in that component's entry:
 
 ### Apache License 2.0
 
-For each part above marked Apache-2.0: the words of the file `LICENSE` that lies beside this one (Apache License, Version 2.0,
-<https://www.apache.org/licenses/LICENSE-2.0>), with the copyright line of its row. Their own NOTICE
+For each part above marked Apache-2.0: the words of the Apache License, Version 2.0
+(<https://www.apache.org/licenses/LICENSE-2.0>), which every package has beside this file: `LICENSE`, `LICENSE.txt`, or on Linux in `copyright`; with the copyright line of its row. Their own NOTICE
 files: wgpu-native's crates' are in `linux/pkg/files/copyright`. ZXing 3.5.3's names Barcode4J, whose work is in its
 PDF417 and Data Matrix writers; neither is in `blood/pkg_zxing`. PaddleOCR 2.6 and gVisor have none.
 

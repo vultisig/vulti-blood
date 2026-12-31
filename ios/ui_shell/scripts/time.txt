@@ -1,0 +1,35 @@
+# The rows of time.sh, after first.txt, on the TEST vault "phone one", whose folder holds open/csv/many.csv with 1,000 made-up logins.
+until Unlock
+press Unlock
+until Choose your key
+press Choose your key
+time picture key read / choose Picture.png / Vault name
+press Vault name
+type phone one
+time opened, 1 login / press Open / Lock
+wait 3000
+press Add
+wait 500
+time CSV of 1,000 read and shown / press Import Passwords… / Import
+wait 500
+time 1,000 logins imported / press Import / Imported 1000 logins
+wait 4000
+press Done
+wait 1000
+time locked / press Lock / Unlock
+wait 3000
+press Unlock
+until Choose your key
+press Choose your key
+time picture key read, again / choose Picture.png / Vault name
+press Vault name
+type phone one
+time opened, 1,001 logins / press Open / Lock
+wait 6000
+time Settings / press Settings / Backup and export
+press Done
+wait 1000
+press Search
+time six letters in Search / type site77 / site770.example, ada770
+wait 1000
+time login opened / press site770.example, ada770 / Copy password

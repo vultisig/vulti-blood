@@ -44,6 +44,8 @@ pub layer Late(way: road.Road, held: std.sync.Shared<std.sync.Mutex<app.net_iden
     fn not_found(sid: str) -> bool { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.not_found(sid) } }
     fn way(sid: str) -> str { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.way(sid) } }
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.auto(host, guest, round, hurry, dial) } }
+    fn woke() { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.woke() } }
+    fn front() { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.front() } }
     fn known(addresses: [str], ours: u64) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.known(addresses, ours) } }
     fn met() -> Option<(str, bool, u8)> { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.met() } }
     fn done(sid: str, again: Option<u64>) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.done(sid, again) } }

@@ -1,0 +1,32 @@
+namespace ways.ways_tests
+
+fn clean(c: ways.sim.Count) -> bool { c.lost + c.doubled + c.damaged + c.refused + c.kept == 0 }
+
+test "many faults at once: nothing is lost, doubled or out of order" {
+    let c = ways.sim.run(1, 60, ways.sim.Plan {})
+    assert clean(c)
+    assert c.changes > 60 && c.dropped > 50
+}
+
+test "the same with much under way, and with one way at rest" {
+    let c = ways.sim.run(2, 20, ways.sim.Plan { much: true })
+    assert clean(c)
+    let d = ways.sim.run(3, 60, ways.sim.Plan { standing: false })
+    assert clean(d)
+}
+
+test "one fault: hardly ever without service for a second and a half" {
+    let c = ways.sim.run(4, 60, ways.sim.Plan { single: true })
+    assert clean(c)
+    assert c.ended == 0 && c.late * 1000 <= c.posted
+}
+
+test "what goes once ends the link rather than be lost" {
+    let c = ways.sim.run(5, 60, ways.sim.Plan { once: true })
+    assert clean(c)
+    assert c.ended > 5
+}
+
+test "hostile words" { assert ways.fuzz(1, 5000).wrong == 0 }
+
+test "each rule by its own small case" { assert ways.tool.same() == 0 }

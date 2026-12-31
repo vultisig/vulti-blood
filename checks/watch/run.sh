@@ -66,7 +66,7 @@ if want broken; then
             w=$(awk -v f="$fn" '$1 == f && NF == 7 { print $6 + $7 }' "$d/out")
             x=$(LD_LIBRARY_PATH="$d" timeout 60 "$talk" talk 6 2>/dev/null | sed -n 's/^blood: .* \([0-9]*\) wrong$/\1/p') || true
             if [ "${w:-0}" -gt 0 ]; then echo "caught  $fn: $w cases wrong; talk: ${x:-stopped}"; else echo "MISSED  $fn  $file; talk: ${x:-stopped}"; fi
-        } || echo "NOT BUILT $fn"; rm -rf "$d/src" "$d/ports" "$d/libvulti_blood.a") > "$d.said" 2>&1 &
+        } || echo "NOT BUILT $fn"; rm -rf "${d:?}/src" "${d:?}/ports" "${d:?}/libvulti_blood.a") > "$d.said" 2>&1 &
         [ $((n % ${JOBS:-2})) -ne 0 ] || wait
     done < "$t/list"; wait
     for i in $(seq 1 $n); do cat "$t/broken$i.said"; done | tee "$t/broken.said"

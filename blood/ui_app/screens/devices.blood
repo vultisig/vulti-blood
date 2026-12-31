@@ -152,12 +152,12 @@ pub fn App.link_line(s: App) -> str {
     if all.all({ x => x.2 == way }) { return bracketed("${std.text.join([x.1.clone() for x in all], ", ")} (${if all[0].2.is_empty() { "" } else { s.t(all[0].2) }})") }
     std.text.join([bracketed("${x.1} (${if x.2.is_empty() { "" } else { s.t(x.2) }})") for x in all], ", ")
 }
-/// `LinkStatus` (Common.swift 219): a dot and whom it is linked to, or "Show code", and when that last brought something. A press shows the
+/// `LinkStatus` (Common.swift 219): a dot and whom it is linked to, or "Show QR", and when that last brought something. A press shows the
 /// code again, for one more device (VaultViews.swift 611).
 fn link_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink, room: f32, balance: f32) {
     let line = s.link_line()
-    // Linked to nobody it says what a press does, not how the link is (decision 97). "Show code" is the 2FA code's in the Chinese table.
-    let to = if line.is_empty() { s.t(if s.words.language == "zh-Hans" { "Show QR" } else { "Show code" }) } else { s.words.with("Linked to {0}", [line]) }
+    // Linked to nobody it says what a press does, not how the link is (decision 97). It opens the QR code; "Show code" is what gives a 2FA code.
+    let to = if line.is_empty() { s.t("Show QR") } else { s.words.with("Linked to {0}", [line]) }
     let at = if s.sharing.linked_said.is_empty() { "" } else { s.words.with("Synced {0}", [s.sharing.linked_said.clone()]) }
     let progress = s.file_progress()
     if progress is .Some(p) {

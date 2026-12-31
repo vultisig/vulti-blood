@@ -398,7 +398,8 @@ pub fn App.heed(mut s: App) needs { app.notices.Notices, app.device.Disk, app.de
             }
             s.heeding = true
             return
-        } else { app.system.came_to_front(mut s) }
+        }
+        if e == .Woke { app.link.Link.woke() } else { app.system.came_to_front(mut s) }
     }
 }
 
@@ -407,6 +408,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
         .Create => create(mut s)?,
         .MakeCode => {
             let p = s.typed[PHRASE].text()
+            if s.step == .Code { let _ = s.start(.Run, .Seal { share: s.alone.code, spare: s.alone.sealed_spare.clone(), passphrase: p, name: s.alone.stored.name.clone(), decoy: 0 }); return }
             let _ = s.start(.Run, .Seal { share: s.setup_key, spare: [], passphrase: p, name: s.open.stored.name.clone(), decoy: 0 })
         }
         .Hide { picture } => { let _ = s.start(.Run, .Hide { key: s.picture_key(), gallery: picture }) }
@@ -541,6 +543,7 @@ pub fn App.create_go_on(mut s: App, n: str) needs { app.device.Disk, app.device.
         had.end()
         fail app.call.Fault { tag: app.call.OTHER, why: s.t("This device already has a vault") }
     }
+    if s.devices == app.system.WITH_WATCH { app.system.begin_with_watch(mut s, n, f.slot, f.decoy_slot)?; return }
     if s.devices > 1 { s.begin_setup(n, f.slot, f.decoy_slot)?; return }
     s.alone = app.keys.alone(n, f.slot, f.decoy_slot, s.now)?
     s.clear_fields()
@@ -562,6 +565,7 @@ fn commit(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys,
     s.opened_at = s.now
     s.let_go(s.key_share)
     s.key_share = std.mem.replace(mut s.alone.code, 0)
+    app.system.keep_spare(mut s)
     s.stop()
     s.has_main = true
     s.main_one = true
@@ -569,6 +573,7 @@ fn commit(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys,
     s.fill()
     // An empty one too: without a backup a lost device is a lost vault, and what comes later is easy to forget (decision 83).
     s.came_from = if s.sharing.after.is_empty() { .New } else { .Restored }
+    if s.system.wrist.setup { app.system.add_at_setup(mut s); return }
     s.screen = .KeepBackup
 }
 
@@ -620,6 +625,7 @@ fn checked(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.dev
     }
     if s.step == .Made { app.system.made_checked(mut s, key, picture)?; return }
     if !app.system.fits_alone(s, key) { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }
+    if s.step == .Code || s.step == .CheckSpare { if app.system.setup_key_read(mut s, picture)? { s.finish_creation() }; return }
     if !picture || s.step != .CheckPicture { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }
     s.check_error = ""
     // A decoy's new picture opens nothing: no backup is tried with it.

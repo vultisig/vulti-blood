@@ -24,6 +24,9 @@ pub fn watch(name: std.ffi.CStr) -> Option<Watch> needs { Sys } {
     .Some(Watch { token, hears })
 }
 
+/// The same for as long as the program runs: the descriptor alone. -1: the system would not have it.
+pub fn hears(name: std.ffi.CStr) -> i32 needs { Sys } { match move watch(name) { .Some(w) => { let Watch { hears, .. } = w; hears }, .None => -1 } }
+
 /// For the window to wait on.
 pub fn Watch.fd(w: Watch) -> i32 { w.hears }
 
