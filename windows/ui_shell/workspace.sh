@@ -71,6 +71,8 @@ for d in ["app", "shell/ui_shell"]:
         t = f.read_text()
         # Where it is given out, its layer over Windows' own calls; where it is asked for, its name.
         n = re.sub(r"(\bprovide \{[^{}]*?)\bstd\.os\.Libc\b(?!\.|, ui_shell\.bell)", r"\1std.os.Libc, ui_shell.bell.Kernel, ui_shell.bell.Live", t)
+        # std.sys.Host gives that one out with all the rest, and says no name of it.
+        n = re.sub(r"(\bprovide \{(?![^{}]*ui_shell\.bell)[^{}]*?)\bstd\.sys\.Host\b", r"\1std.sys.Host, ui_shell.bell.Kernel, ui_shell.bell.Live", n)
         n = re.sub(r"\bstd\.os\.Libc\b(?!\.|, ui_shell\.bell)", "std.os.Libc, ui_shell.bell.Events", n)
         if n != t: f.write_text(n)
 P
