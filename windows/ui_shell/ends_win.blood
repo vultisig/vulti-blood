@@ -1,0 +1,49 @@
+// This PC's own addresses for the other device to try, IPv6 too, as Go tells them on Windows: c/addresses.c lists them, libtailcat's `chosen` says which.
+namespace app.ends_win
+
+pub shareable extern service Adapters {
+    fn list(mut to: [u8]) -> i64 = "vw_addresses"
+}
+
+/// The same, for a test to answer.
+service List { fn list(mut to: [u8]) -> i64 }
+layer Asked: List needs { Adapters } { fn list(mut to: [u8]) -> i64 { Adapters.list(mut to) } }
+
+/// `Trust.System`, and the addresses told in full.
+pub layer Here: libtailcat.Trust needs { Adapters } {
+    fn who() -> libtailcat.Who { .System }
+    fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
+    fn ends() -> Vec<u8> { ends() }
+}
+
+/// None if Windows does not say: then the engine asks std, which has IPv4 alone.
+pub fn ends() -> Vec<u8> needs { Adapters } { provide { Asked } { listed() } }
+fn listed() -> Vec<u8> needs { List } {
+    let room = 8192u64
+    for _ in 0..4 {
+        let b: Vec<u8> = Vec.filled<u8>(room, 0)
+        let n = List.list(mut b)
+        if n <= 0 { return [] }
+        if n.to_u64() <= room { return libtailcat.chosen(read(b[..n.to_u64()])) }
+        room = n.to_u64() + 4096
+    }
+    []
+}
+
+/// What c/addresses.c wrote. What does not fit ends it.
+fn read(b: [u8]) -> Vec<libtailcat.Place> {
+    let out: Vec<libtailcat.Place> = []
+    let at: u64 = 0
+    while at + 19 <= b.len() {
+        let (bits, flags, k) = (b[at + 16].to_u64(), b[at + 17], b[at + 18].to_u64())
+        if at + 19 + k > b.len() { break }
+        let (ip, mask): ([u8; 16], [u8; 16]) = ([0; 16], [0; 16])
+        for i in 0..16u64 { ip[i] = b[at + i] }
+        for i in 0..std.num.min(bits, 128) { mask[i / 8] = mask[i / 8] | (0x80u8 >> (i % 8).to_u8()) }
+        let name: Vec<u8> = []
+        name.push_bytes(b[at + 19..at + 19 + k])
+        out.push(libtailcat.Place { name, up: flags & 1 != 0, loops: flags & 2 != 0, ip, mask })
+        at = at + 19 + k
+    }
+    out
+}

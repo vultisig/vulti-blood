@@ -47,7 +47,7 @@ fn real_app() -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.sys.Fs,
     if stand_in(folder) is .Some(code) { return code }
     let all = std.sync.Shared.new_mutex<app.keys_win.All>(app.keys_win.All {})
     let drawn = std.sync.Shared.new_mutex<bool>(false)
-    let code = provide { app.keys_win.Cng, app.accounts_win.Shared, app.device.Codecs } { with_keys(folder, all, drawn) }
+    let code = provide { app.keys_win.Cng, app.accounts_win.Shared, app.ends_win.Adapters, app.device.Codecs } { with_keys(folder, all, drawn) }
     provide { app.keys_win.Cng } { std.sync.Shared.with_mutex<app.keys_win.All, ()>(all, |mut a: app.keys_win.All| a.end()) }
     std.sync.Shared.release_mutex<app.keys_win.All>(move all)
     std.sync.Shared.release_mutex<bool>(move drawn)
@@ -59,7 +59,7 @@ fn real_app() -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.sys.Fs,
 fn slashed(folder: str) -> str { folder.replace("\\", "/") }
 
 /// What calls Windows itself is handed on by name from here: since 0.0.27 a function gives out a layer over such a thing only if it was handed the thing.
-fn with_keys(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, drawn: std.sync.Shared<std.sync.Mutex<bool>>) -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe, app.keys_win.Cng, app.accounts_win.Shared, app.device.Codecs } {
+fn with_keys(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, drawn: std.sync.Shared<std.sync.Mutex<bool>>) -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe, app.keys_win.Cng, app.accounts_win.Shared, app.ends_win.Adapters, app.device.Codecs } {
     provide { app.device.Folder(slashed(folder)), app.keys_win.Hello } { provide { app.keys_win.Real(names(folder), all, drawn) } { opened(folder, all, true) } }
 }
 
@@ -69,12 +69,12 @@ fn mutex_name() -> str { "Local\\${app.own_name.ID}" }
 fn names(folder: str) -> app.keys_win.Names { app.keys_win.Names.own(folder.replace("\\", "/")) }
 
 /// `real`: with this device's own keys, which are in `all`; else with a test build's stand-in (kind_win.blood).
-fn opened(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, real: bool) -> u8 needs { app.leave.C, app.device.Keys, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe, app.keys_win.Cng, app.accounts_win.Shared, app.device.Codecs } {
+fn opened(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, real: bool) -> u8 needs { app.leave.C, app.device.Keys, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe, app.keys_win.Cng, app.accounts_win.Shared, app.ends_win.Adapters, app.device.Codecs } {
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
     let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
     defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
-    provide { app.device.Folder(slashed(folder)), app.device.Scrap(paper), app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System, app.keys_win.Items(folder.clone(), real) } {
+    provide { app.device.Folder(slashed(folder)), app.device.Scrap(paper), app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), table), std.sys.Threads.Live, app.ends_win.Here, app.keys_win.Items(folder.clone(), real) } {
         // The other accounts of this PC, where Windows tells which one this is; else the app is as with one account.
         provide { app.device.Shown } { if app.accounts_win.begin(app.own_name.NAME) { provide { app.accounts_win.Live } { provide { app.accounts.Beside } { on_road(folder, all, real) } } } else { on_road(folder, all, real) } }
     }

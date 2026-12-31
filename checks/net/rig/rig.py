@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# rig.py run a|b|c 'command' [seconds]   runs it there as root, prints what it says, ends with its code
-# rig.py put FILE NAME                   the file is /srv/NAME on all three machines
+# rig.py run a|b|c|d|e|f 'command' [seconds]   runs it there as root, prints what it says, ends with its code
+# rig.py put FILE NAME                   the file is /srv/NAME on all of them
 # RIG=https://host   RIG_WHO=the name its public half was given   RIG_KEY=openssl genpkey -algorithm ed25519 -out key
 # The public half, for the coordinator: openssl pkey -in key -pubout
 import base64, hashlib, json, os, secrets, subprocess, sys, tempfile, time, urllib.request, urllib.error
@@ -29,7 +29,7 @@ def put(path, name):
     b = open(path, "rb").read(); h = hashlib.sha256(b).hexdigest(); at, once = str(int(time.time())), secrets.token_hex(16)
     ask("PUT", "/file/" + h, b, {"X-Who": WHO, "X-At": at, "X-Once": once, "X-Sig": sign(f"file {h} {at} {once}".encode())}, 1)
     assert name.replace("-", "").replace("_", "").replace(".", "").isalnum()
-    return run("c", f"cd /srv/rig/files && cp {h} /srv/{name} && for m in a b; do scp -q -p {h} $m:/srv/{name}; done")
+    return run("c", f"cd /srv/rig/files && cp {h} /srv/{name} && for m in a b d e f; do scp -q -p {h} $m:/srv/{name}; done")
 if __name__ == "__main__":
     a = sys.argv[1:]
     sys.exit(run(a[1], a[2], int(a[3]) if len(a) > 3 else 600) if a[0] == "run" else put(a[1], a[2]))

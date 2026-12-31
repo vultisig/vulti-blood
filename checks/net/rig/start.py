@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# start.py c|ab PUBLIC-KEY-FILE   prints a rented machine's first-start file: the desk's (c), or that of the two it reaches (ab, with
+# start.py c|ab|relay PUBLIC-KEY-FILE   prints a rented machine's first-start file: the desk's (c), or that of one it reaches (ab, or relay with TCP 3300 to 3500 and 8443 open too, with
 # the desk's own ssh key and address: start.py ab KEY-FILE ADDRESS). Nothing in it is secret.
 import base64, os, sys
 here = os.path.dirname(os.path.abspath(__file__)); kind, key = sys.argv[1], open(sys.argv[2]).read().strip()
@@ -12,5 +12,5 @@ if kind == "c":
         + file("/srv/rig/begin", "ip=$(curl -s http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address)\nprintf '%s {\\n reverse_proxy 127.0.0.1:8000\\n}\\n' \"$(echo $ip | tr . -).sslip.io\" > /etc/caddy/Caddyfile\n[ -f /root/.ssh/id_ed25519 ] || ssh-keygen -q -t ed25519 -N '' -C rig -f /root/.ssh/id_ed25519\nsystemctl daemon-reload; systemctl enable --now rig; systemctl restart caddy\n")
     more, run = "caddy, ", "bash /srv/rig/begin"
 else:
-    files = file("/etc/wall.nft", wall(f"ip saddr {sys.argv[3]} tcp dport 22 accept;")); more, run = "", "mkdir -p /root/.ssh; echo '" + key + "' >> /root/.ssh/authorized_keys; chmod 600 /root/.ssh/authorized_keys"
+    files = file("/etc/wall.nft", wall(f"ip saddr {sys.argv[3]} tcp dport 22 accept;" + (" tcp dport { 3300-3500, 8443 } accept;" if kind == "relay" else ""))); more, run = "", "mkdir -p /root/.ssh; echo '" + key + "' >> /root/.ssh/authorized_keys; chmod 600 /root/.ssh/authorized_keys"
 print("#cloud-config\nssh_pwauth: false\npackage_update: true\npackages: [" + more + "nftables, iproute2, iperf3, tcpdump, xvfb, python3]\nwrite_files:\n" + files + "runcmd:\n- [bash, -c, \"" + (common + "; " + run).replace("\\", "\\\\").replace('"', '\\"') + "\"]")
