@@ -78,3 +78,9 @@ Two lose something small, and are left:
 | backup `seal_over`, for the backup written by itself | a file that cannot be read now ends the run and the last backup stays; one that is not there is counted as missing, as before | yes; the screen's part, `write_auto`, not compiled here |
 
 `places.even`, own_keys, member and the blobs' lists still ask `names`: nothing is removed or written over for an empty answer.
+
+## The main vault's file that never reads again
+
+At the first start that cannot read `main/vault.bin` the app says so, and notes it in `main/unread`. A start that reads it, or finds none, takes the note
+away. Where a later start cannot read it either, the page that a missing key has is shown, with "Start anew on this device": it moves the old files aside
+and deletes none. The core's part is tried by a test; the page has tests in own_keys_tests, not run here.

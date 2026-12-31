@@ -28,7 +28,7 @@ test "the main vault's file: an unlock is refused, and what lies beside the vaul
             defer o.end()
             for f in ["main/inbox/a1.note", app.relay.FILE, app.inbox.PEERS, app.beside.INBOX_LOG] { assert app.device.Disk.write(f, text("kept")) }
             provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } {
-                assert why(try o.stored.set_main()) == app.places.UNREAD_SAID
+                assert why(try o.stored.set_main()) == app.stored.MAIN_UNREAD
                 assert !app.stored.no_main()
             }
             for f in ["main/inbox/a1.note", app.relay.FILE, app.inbox.PEERS, app.beside.INBOX_LOG] { assert app.device.Disk.read(f) == .Some(text("kept")) }
@@ -491,4 +491,27 @@ test "a folder of a real disk" {
         }
         let _ = try { std.sys.Fs.remove("$root/slots")?; std.sys.Fs.remove(root)? }
     }) }
+}
+
+test "the main vault's file at the starts of the app: the first that cannot read it notes it, the next one says again, and one that reads it forgets" {
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d) } {
+        let start = false
+        // None there, on a new device: nothing is noted.
+        assert app.stored.main_unread(mut start) == .No && !start && app.device.Disk.names("main").is_empty()
+        assert app.device.Disk.write(app.stored.MAIN, text("a vault"))
+        provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } {
+            // Another vault to the front and back again is no other start.
+            assert app.stored.main_unread(mut start) == .Once && start && app.stored.main_unread(mut start) == .Once
+            let next = false
+            assert app.stored.main_unread(mut next) == .Again && !next && app.stored.main_unread(mut next) == .Again
+        }
+        let good = false
+        assert app.stored.main_unread(mut good) == .No && app.device.Disk.names("main") == ["vault.bin"]
+        provide { app.decoy_slot_tests.Mute(d, app.stored.MAIN) } { let after = false; assert app.stored.main_unread(mut after) == .Once }
+        // A note that cannot be read, or not be written, is no reason to say again.
+        provide { app.decoy_slot_tests.Mute(d, "main/") } { let last = false; assert app.stored.main_unread(mut last) == .Once && !last }
+        assert app.device.Disk.read(app.stored.MAIN) == .Some(text("a vault"))
+    }
 }
