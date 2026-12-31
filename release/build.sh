@@ -26,7 +26,8 @@ case $platform in
         VB_NAME=$(vb_name NAME) VB_HOST=$(vb_name HOST) \
             VB_GECKO=$(sed -n 's/^pub const FIREFOX_ID: str = "\(.*\)"$/\1/p' "$vb_root/blood/ui_app/core/extension.blood") VB_EXT_VERSION=$VB_VERSION.$VB_BUILD SOURCE_DATE_EPOCH=$(vb_epoch) \
             python3 -I "$here/extensions.py" "$out/work/src/browser" "$out"; kind=ext ;;
-    wear) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; notfor=0; sh "$here/wear.sh" "$out" || notfor=$?; [ "$notfor" = 0 ] || [ "$notfor" = 3 ] || exit "$notfor"; kind=wear ;;
+    wear) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; notfor=0; sh "$here/wear.sh" "$out" || notfor=$?; [ "$notfor" = 0 ] || [ "$notfor" = 3 ] || exit "$notfor"; kind=wear
+        . "$here/tools.sh"; vb_android ;;   # as for android: the check reads the bundle's manifest back with the pinned bundletool
     wasm) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/wasm.sh" "$out"; kind=web ;;
     *) vb_die "no release build for $platform yet" ;;
 esac
