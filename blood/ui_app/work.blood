@@ -176,14 +176,15 @@ fn App.uses_due(s: App) -> bool { s.open.there() && !s.saving() && (s.own_uses.o
 /// and after each change of what the vault holds. Beside the window; one that cannot be written is nobody's trouble.
 fn App.share_uses(mut s: App) {
     if !s.uses_due() { return }
-    let all = s.uses_to_share()
+    let all = s.uses_to_share("")
     if !all.is_empty() { s.change(all, .Told { n: 0 }) }
 }
-fn App.uses_to_share(mut s: App) -> Vec<vault.entry.Entry> {
+/// `coming`: as in `app.uses.plan`.
+fn App.uses_to_share(mut s: App, coming: str) -> Vec<vault.entry.Entry> {
     if s.own_uses.of != s.open.unlocked { s.own_uses = app.uses.Mine { of: s.open.unlocked } }
     s.own_uses.seen = s.open.version
     let m = std.mem.replace(mut s.own_uses, app.uses.Mine {})
-    let all = app.uses.plan(mut m, s.open.contents, s.open.stored.recent, s.open.stored.device, s.now)
+    let all = app.uses.plan(mut m, s.open.contents, s.open.stored.recent, s.open.stored.device, s.now, coming)
     s.own_uses = m
     all
 }
