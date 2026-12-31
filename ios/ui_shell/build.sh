@@ -1,6 +1,6 @@
 #!/bin/sh
 # build.sh sim|device OUT      makes "OUT/Vulti Blood.app" without an Xcode project. On a Mac with Xcode. Nothing is installed, registered or launched.
-#   BLOOD_SRC         a clone of vultisig/blood that has workspace.sh's PIN      BLOOD_STD_STORE   made from that commit: blood build --std-store FOLDER
+#   BLOOD_SRC         a clone of vultisig/blood that has workspace.sh's PIN      BLOOD_STD_STORE   the compiler's own std: blood build --std-store FOLDER, in the tree of release/pins' BLOOD_COMPILER
 #   WORDS             i18n/words of vultisig/vulti at 3f6bfc16; without it the app speaks English
 #   VB_DEBUG=1        not stripped, with every name in it
 #   VB_METALLIB       1: the build fails if the shaders cannot be compiled here. 0: they are left for the app's first start. Unset: compiled where this Mac can.

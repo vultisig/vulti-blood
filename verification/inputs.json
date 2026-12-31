@@ -460,7 +460,7 @@
   "ui_app/tests/screens_tests.blood": "9413686eed30578469275fbf3f8ae7fd04cd46cb54de36601f4f6f6ff940ec97",
   "ui_app/tests/slot_lock_tests.blood": "6bad25a09a20fb0f628fcc86fa4c8091e99ca95e5c903698ba883f763d08e1db",
   "ui_app/work.blood": "4f62027de76256d8ac64684ed3b2215e5fe5ad7e7495de4deafde0198a6eb51b",
-  "ui_app/workspace.sh": "645ef62bf770352c28fb553168caf780307efd3a5a44d92573d7711a068b46e9",
+  "ui_app/workspace.sh": "559cb55a14434422503089e62ff8d542238a2dbaf0489934f5f5297308a3ebb3",
   "ui_keys/move.blood": "2465c133b52c1d846fced673a8b39f1037bbf2532cd6ff71181ae8ace8ced8fc",
   "unlock/shares_error.blood": "71090dc736320786e87e3f5ba69a3f1b1cca64c8aa1f05ce582c51cc3ce9323c",
   "unlock/shares_lagrange_ed.blood": "5e401c7113122c776e65be0836b9bcf3230817c215ef27943c92c9294c8fa8d4",
