@@ -102,6 +102,8 @@ The released app asks one after the other, this one four at once, as the Mac's.
 
 **Found by it and mended, in the shared app, for every desktop:** the person closes the question, and the agent hears nothing: the app says no in its next turn of work, and nothing asked for that turn (100 s and more, also in the packages of 75a4fb6ef). The tests called the turn themselves. Now the app knows that it is owed, and three lines in the tests say when. The mend alone is `vulti-wip/agent-no`.
 
+`checks/linux/fill.py`, new: Chromium 159 and the app of the release package on one desktop, the package's extension, helper and socket between them, on pages that stand in for sites: filled and signed in, locked and unlocked, searched, copied, added, changed, "Save?", a password made in the page, a card, a setup key saved and its code filled, a login filled on another address. 33 of 33 on both desktops. What the site got is read at the site. No Firefox, no real site.
+
 **Found by `share.py` and mended, in the shared app, for every platform:** nobody could take another person's share. The app said its first word before it had named the session to the network, which refuses that; "Connection lost" stood there 0.3 s after the scan. The tests' link in memory took every word; now it is as strict as the network, and with it the old order fails three tests. That mend is a branch of its own, `vulti-wip/share-scan`. A row without a name for a screen reader, under "Shared with", has one. And on Linux alone automatic sync was not given the addresses it may dial.
 
 **Found by `daily.py` and mended, in the shared app:** in a note, Bold on an empty line, then a word, gave `****word`. The two marks alone are a horizontal rule, out of which our editor moved the caret; the released app leaves it between them. A test, red before.
@@ -194,4 +196,4 @@ Of the Linux workspace's tests picked by name, 120 of 122 pass. The two others f
 - The breach check and Help against the real servers.
 - Firefox and Flatpak browsers: the files are written and tested as files, no such browser has run.
 - Real polkit, logind, NetworkManager, portal, camera, graphics card, a PC without AVX.
-- The features row by row: 132 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 74 of them whole. Most of what is left needs a browser's page, a bot or a third device.
+- The features row by row: 141 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 79 of them whole. Most of what is left needs a bot or a third device.

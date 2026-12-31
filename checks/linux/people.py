@@ -24,9 +24,9 @@ def wait(f, t=20):
     return False
 class One(desk.Desk):
     all = []; net = None
-    def __init__(s, how, folder, host, app, own_net=True):
+    def __init__(s, how, folder, host, app, own_net=True, size=(1000, 900)):
         """`own_net`: all in the first one's empty network. Without: in the network that this program runs in (closed.py)."""
-        super().__init__(how, keep=folder); s.host, s.app_, s.own_net = host, app, own_net; s.person(True); s.reader(); One.all.append(s); s.begin()
+        super().__init__(how, size, keep=folder); s.host, s.app_, s.own_net = host, app, own_net; s.person(True); s.reader(); One.all.append(s); s.begin()
     def begin(s):
         """The app, on a computer with a name of its own."""
         own = ("unshare", "--uts", "sh", "-c", f'hostname {s.host}; exec "$@"', "sh", s.app_)

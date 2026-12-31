@@ -151,7 +151,7 @@ class Desk:
         """Where a Wayland window's corner is: the window itself is not told. None: it is not on the screen yet, though a reader may have its tree."""
         if s.how == "x11": return 0, 0
         def find(n):
-            if n.get("pid") and n.get("app_id") is not None: return n["rect"]["x"] + n["window_rect"]["x"], n["rect"]["y"] + n["window_rect"]["y"]
+            if n.get("pid") and n.get("app_id") is not None and "chrom" not in n["app_id"]: return n["rect"]["x"] + n["window_rect"]["x"], n["rect"]["y"] + n["window_rect"]["y"]   # fill.py has a browser beside it
             for k in n.get("nodes", []) + n.get("floating_nodes", []):
                 r = find(k)
                 if r: return r
