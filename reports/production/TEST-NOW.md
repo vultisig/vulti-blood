@@ -38,14 +38,14 @@ Ruled by the coordinating session: THE std is the pinned compiler's own, built f
 every platform and in every gate. A store built from the toolkit's tree (7877893d) has an OLDER std in 14 files: a
 library's waiting thread wakes every 20 ms for ever (a phone's or a watch's battery), and Apple's targets lack the newer
 call that reads a folder. A store says which std it is by the one folder under `STORE/k2-std`: the compiler's is
-`afceeaef8cd7…`, the older `bfb68fb0cdff…`. A release build refuses another from `vulti-wip/release-std` 83fd0d15 on
-(with session A; not on main yet).
+`afceeaef8cd7…`, the older `bfb68fb0cdff…`. A release build by `release/build.sh` refuses another: on main since
+31 December 07:22 UTC (the same name in five sessions' stores, the same digest on three machines).
 
 | Package | Std |
 |---|---|
 | The wasm page | **std: the compiler's** (a clean checkout of 565f42c7; its store shows `afceeaef…`) |
 | Windows | **std: the compiler's** (`get.sh` builds the store at the compiler's pin; its store shows `afceeaef…`) |
-| Wear OS, both APKs | **std: the compiler's** (the 64-bit one's store built in a worktree of 565f42c7; the 32-bit one's in its own compiler's tree, whose std is the same; the files looked at: no 20 ms slice in them). Nothing to rebuild |
+| Wear OS, both APKs | **std: the compiler's** (the 64-bit one's store shows `afceeaef…`; the 32-bit one's was built in its own compiler's tree, whose std is the same; the files looked at: no 20 ms slice in them). Nothing to rebuild |
 | Mac, iPhone (`scripts/test-now`) | **std: the compiler's** (`tools.sh` builds the compiler and then the store in a checkout of the compiler's pin; the shell session, by the lines; not run on a Mac). **Build by `scripts/test-now` only**: the words for a build by hand in `ios/ui_shell/build.sh`, `blood/ui_app/workspace.sh` and `CONTRIBUTING.md` still name the toolkit's tree and give the older std |
 | Apple Watch | **std: the compiler's** (W3 builds the store in the watch compiler's own tree, whose whole `std/` is the same as 565f42c7's; read from git) |
 | Android | **asked twice, not answered yet: unknown** |
@@ -400,6 +400,10 @@ git fetch origin vulti-wip/capture-2 && git checkout 6dc7afb6e     # until it is
 # the profile inside the installed app is used if there is one; else PROFILE=<a macOS development profile for org.vulti.blood>
 sh scripts/test-now/mac.sh
 ```
+
+After the script has run, one more line into the RESULTS: `ls ~/vulti-test-now/blood/fork/std/k2-std` (or
+`$W/blood/fork/std/k2-std` where `W` was set). It names the std the store was built from; on Linux the pinned pair gives
+`afceeaef8cd7…`, and what a Mac-built store shows is not known yet.
 
 It installs nothing. It writes what is installed now into `installed.txt` FIRST (version, groups, entitlements, names
 of files: copy it into the RESULTS, condition 3 above), and ends with the path of the .app and of a `-local.dmg`,
