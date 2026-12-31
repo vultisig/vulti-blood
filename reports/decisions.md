@@ -1126,3 +1126,6 @@ best automatically. No excuses."
   changes beyond 95; a released app on the other side links as before and is asked nothing it does not know; at rest one way is held and the
   others are known, not kept awake (battery).
 - Shown by a fault run on the rented machines: each way cut, slowed, made lossy, and given back, alone and in pairs, at rest and in mid-transfer.
+- Taken by the coordinating session on the design (`reports/net/ways.md`): it is a new part of the protocol, inside the sealed channel and only between two devices that
+  both know it. A message not yet acknowledged is kept unsealed, at most 1 MB in all, in wiped memory, 30 s at the longest, and gone at a lock; larger things are read again
+  from their source. A phone holds no second way at rest until its cost to the battery is measured.
