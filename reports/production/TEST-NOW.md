@@ -214,8 +214,6 @@ Known: leaving the app locks the vault, by design. Screenshots and recordings wo
 phone, a fingerprint, a real browser, the camera on a phone, TalkBack, pairing with the released 26.9. A picture-key
 vault was not made to its end on the slow emulator. Tried on the emulator with an earlier tree of the same day: a
 vault on three devices, AutoFill, a 26.9 backup restored, passkeys.
-After a session of the real vault the list of passkeys is newer than the vault's other files, after a decoy's it is
-not: mended on `vulti-wip/android-list-time`, not in these files.
 
 ### The wasm app
 (the wasm session)
