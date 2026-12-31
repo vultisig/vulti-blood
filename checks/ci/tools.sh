@@ -1,28 +1,39 @@
 #!/bin/bash
 # tools.sh      for .github/workflows/gate.yml, and for any new Linux x86-64 machine: what the app's gate needs, in $VT (default /opt/vt-gate). What is there stays.
-#   - Blood 0.0.23, upstream's own release (the gate's compiler until the pins move), by its SHA-256
-#   - a clone of github.com/vultisig/blood with the toolkit's commit that blood/ui_app/workspace.sh names for it, and that commit's std store
+# Everything by release/pins and by nothing else:
+#   - THE compiler: built here from github.com/vultisig/blood at BLOOD_COMPILER with upstream's own release as the seed (BLOOD_SEED_URL, by
+#     BLOOD_SEED_SHA256), by the recipe of reports/fork/move-0.0.27/compiler.md: a fresh checkout, an empty cache, clang-18 and lld-18 1:18.1.3,
+#     libLLVM.so.20.1 of libllvm20 1:20.1.2 (Ubuntu 24.04's own packages). What comes out must be BLOOD_COMPILER_SHA256, or this stops.
+#   - the toolkit BLOOD_UI in the same clone, and that commit's std store (blood/ui_app/workspace.sh wants both)
 # Then: . $VT/env.sh
-# Some two minutes and 0.5 GB the first time; nothing is built that is there. No secret is used; both sources are public.
-set -eu; here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); V=${VT:-/opt/vt-gate}; mkdir -p "$V"/{dl,seed}; cd "$V"
-URL=https://github.com/anomalyco/blood/releases/download/v0.0.23/blood-0.0.23-linux-x86_64.tar.gz
-SUM=22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a
-BIN=94a976eface5c6d2aa6e47ecc67791e0efbd041c6cc01b56c430428855e3d654
-# The first PIN= of workspace.sh is the toolkit of 0.0.23.
-PIN=$(sed -n 's/^PIN=\([0-9a-f]\{40\}\)$/\1/p' "$root/blood/ui_app/workspace.sh" | head -1); [ -n "$PIN" ] || { echo "tools: workspace.sh names no toolkit" >&2; exit 1; }
-[ -e dl/blood.tgz ] || { curl -fsSL --retry 4 --proto '=https' -o dl/blood.tgz.part "$URL"; echo "$SUM  dl/blood.tgz.part" | sha256sum -c --quiet; mv dl/blood.tgz.part dl/blood.tgz; }
-[ -x seed/blood ] || { tar xzf dl/blood.tgz -C seed; f=$(find seed -name blood -type f -perm -u+x | head -1); [ "$f" = seed/blood ] || ln -s "$V/$f" seed/blood; }
-[ "$(sha256sum < seed/blood | cut -c1-64)" = $BIN ] || { echo "tools: $V/seed/blood is not Blood 0.0.23 as released" >&2; exit 1; }
-[ -d src/.git ] || { git init -q src; git -C src remote add origin https://github.com/vultisig/blood; }
-git -C src cat-file -e "$PIN^{commit}" 2> /dev/null || git -C src fetch -q --depth 1 origin "$PIN"
-export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1; unset BLOOD_STD_STORE BLOOD_DB
-if [ "$(cat std-of 2> /dev/null)" != "$PIN" ]; then
-    git -C src checkout -q --detach "$PIN"; rm -rf std
-    (cd src && BLOOD_CACHE_DIR=$V/cache-std ../seed/blood build --std-store "$V/std" > "$V/std.out" 2>&1) || { tail -5 "$V/std.out" >&2; exit 1; }
-    echo "$PIN" > std-of; rm -rf cache-std
+# The first time some ten minutes, 8 GB of memory at the peak and 1 GB kept; nothing is built that is there. No secret is used; all sources are public.
+# The compiler of BLOOD_VERSION for the core's tests is another: checks/ci/core-tools.sh.
+set -eu; here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); V=${VT:-/opt/vt-gate}; mkdir -p "$V"/{dl,seed,compiler}; cd "$V"
+pin() { v=$(sed -n "s/^$1=//p" "$root/release/pins" | head -1); [ -n "$v" ] || { echo "tools: release/pins has no $1" >&2; exit 1; }; printf %s "$v"; }
+URL=$(pin BLOOD_SEED_URL); SUM=$(pin BLOOD_SEED_SHA256); COMMIT=$(pin BLOOD_COMPILER); BIN=$(pin BLOOD_COMPILER_SHA256); UI=$(pin BLOOD_UI); REPO=$(pin BLOOD_REPO)
+LLVM=/usr/lib/x86_64-linux-gnu/libLLVM.so.20.1; LLVM_SUM=4b93481bd1c9d42c0951275dd275d4a9d30db78c309ae2cc0405669bc6dbbf8a
+is() { [ -f "$1" ] && [ "$(sha256sum < "$1" | cut -c1-64)" = "$2" ]; }
+[ -d src/.git ] || { git init -q src; git -C src remote add origin "$REPO"; }
+for c in $COMMIT $UI; do git -C src cat-file -e "$c^{commit}" 2> /dev/null || git -C src fetch -q --depth 1 origin "$c"; done
+export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1; unset BLOOD_STD_STORE BLOOD_DB BLOOD_CPU BLOOD_LTO BLOOD_JOBS
+if ! is compiler/blood "$BIN"; then
+    # The recipe's three: where one is missing, from Ubuntu's own archive; another libLLVM gives another compiler, which the sum below refuses.
+    if [ ! -x /usr/bin/clang-18 ] || [ ! -x /usr/bin/ld.lld-18 ] || [ ! -e $LLVM ]; then sudo apt-get update -qq && sudo apt-get install -y -qq clang-18 lld-18 libllvm20 > /dev/null; fi
+    is $LLVM $LLVM_SUM || echo "tools: $LLVM is not the recipe's (libllvm20 1:20.1.2-0ubuntu1~24.04.3): $(dpkg-query -W -f '${Version}' libllvm20 2> /dev/null)" >&2
+    [ -e "dl/$SUM.tgz" ] || { curl -fsSL --retry 4 --proto '=https' -o dl/seed.part "$URL"; echo "$SUM  dl/seed.part" | sha256sum -c --quiet; mv dl/seed.part "dl/$SUM.tgz"; }
+    rm -rf seed fresh cache-fresh; mkdir seed; tar xzf "dl/$SUM.tgz" -C seed; seedbin=$(find "$V/seed" -name blood -type f -perm -u+x | head -1)
+    git -C src worktree prune; git -C src worktree add -q --detach "$V/fresh" "$COMMIT"       # a new checkout, never one that was built in
+    (cd fresh && BLOOD_CACHE_DIR=$V/cache-fresh BLOOD_CC=/usr/bin/clang-18 BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=$LLVM \
+        "$seedbin" build --release blood.drive.main -o "$V/compiler/blood.new" > "$V/compiler.out" 2>&1) || { tail -8 "$V/compiler.out" >&2; exit 1; }
+    is compiler/blood.new "$BIN" || { echo "tools: the compiler built here is $(sha256sum < compiler/blood.new | cut -c1-64), release/pins names $BIN" >&2; exit 1; }
+    mv compiler/blood.new compiler/blood
+    git -C src worktree remove --force "$V/fresh"; rm -rf cache-fresh seed "dl/$SUM.tgz" std std-of
 fi
-mkdir -p bin; ln -sfn "$V/seed/blood" bin/blood
-cat > env.sh <<E
-export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_SRC=$V/src BLOOD_STD_STORE=$V/std BLOOD_CACHE_DIR=\${BLOOD_CACHE_DIR:-$V/cache} PATH=$V/bin:\$PATH
-E
-echo "tools: $(bin/blood --version), toolkit $PIN, in $V"
+if [ "$(cat std-of 2> /dev/null)" != "$BIN $UI" ]; then
+    git -C src worktree prune; rm -rf ui std; git -C src worktree add -q --detach "$V/ui" "$UI"
+    (cd ui && BLOOD_CACHE_DIR=$V/cache-std "$V/compiler/blood" build --std-store "$V/std" > "$V/std.out" 2>&1) || { tail -5 "$V/std.out" >&2; exit 1; }
+    echo "$BIN $UI" > std-of; git -C src worktree remove --force "$V/ui"; rm -rf cache-std
+fi
+mkdir -p bin; ln -sfn "$V/compiler/blood" bin/blood
+echo "export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_SRC=$V/src BLOOD_STD_STORE=$V/std BLOOD_CACHE_DIR=\${BLOOD_CACHE_DIR:-$V/cache} PATH=$V/bin:\$PATH" > env.sh
+echo "tools: $(bin/blood --version), SHA-256 $BIN, toolkit $UI, in $V"
