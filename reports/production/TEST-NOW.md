@@ -8,7 +8,7 @@ Built from the train's tree `vulti-wip/app-0.0.27-d` **071fb4fd0** (Blood 0.0.27
 toolkit 7877893d). Rebuilt from main's landing commit at about 08:00 UTC on 31 December; the rows are replaced then.
 A row says **awaited** where its session has not sent its package yet: that is not a package, do not go looking.
 
-Status at 31 December 05:55 UTC: extensions built, the wasm page's row filled; the others awaited from their sessions.
+Status at 31 December 06:00 UTC: Windows, the wasm page and the extensions are there; the others awaited from their sessions.
 
 ## The packages
 
@@ -17,7 +17,7 @@ Status at 31 December 05:55 UTC: extensions built, the wasm page's row filled; t
 | Linux .deb, .rpm, x64 | awaited (Linux session) | | | |
 | Linux .deb, .rpm, arm64 | awaited (Linux session) | | | |
 | Linux AppImage | awaited: whether there is one | | | |
-| Windows EXE, MSI, x64 and arm64 | awaited (Windows session: workflow artifacts) | | | |
+| Windows EXE, MSI, x64 and arm64 | workflow run [52902968845](https://github.com/vultisig/vulti-blood/actions/runs/52902968845), artifacts `programs-x64` and `programs-arm64` (a GitHub sign-in is needed; gone after 2027-01-01 04:50 UTC). In each take `setup-0.0.1.exe` OR `setup-0.0.1.msi` and nothing else | x64 EXE `646fd052e6f54429115d4950f0d6332362a0c498fe305ad36f249a565d003d30`, x64 MSI `04fcd3dfc623b445463793f9478ac2c9d9427b89d223fae52f88ca01940602e2`, arm64 EXE `59c09193224245b3b205ec408bc7d2db03c3b545de7b87f0e7b9de0d34dd311e`, arm64 MSI `0aa4cc8222ec4b839f1e624d54b83a3ca7bed93b47d6d5eae7c9a85d1fd7df29` | 308fc8f7b (the final pins; an ancestor of the train's 071fb4fd0, not the train itself, which does not build for Windows without one more commit) | every step green on both processors; each of the four installed and used in its window by a script on GitHub's PCs, 55 good, 0 bad; **no person has** |
 | Android APK, arm64 | awaited (Android session) | | | |
 | The wasm app | <https://vultisig.github.io/vulti-blood/app.html> (the full app); <https://vultisig.github.io/vulti-blood/> (laptop, phones and a watch in one page, made-up data, keeps nothing) | a folder is served, no archive: `demo.wasm` `066a9149a4bd6b9864476ec247c3274138dfef1a87ba10984e2d2798fe731c12`, 9,669,081 bytes | branch `gh-pages` a797baf29, from commit 86a94973f (compiler 565f42c7, toolkit 7877893d). **Older than the train**: 130 files of app and core changed since | deployed, by GitHub's word; **nobody here has opened the address**; the same files were walked on a local server. Renewed from main once the train has landed (the wasm session) |
 | Wear OS | awaited (Wear session) | | | |
@@ -32,7 +32,31 @@ Status at 31 December 05:55 UTC: extensions built, the wasm page's row filled; t
 Awaited.
 
 ### Windows
-Awaited.
+(the Windows session)
+
+It installs as **"Vulti Blood Screens"**, for the account alone, no administrator; beside the released Vulti and
+beside "Vulti Blood", touching neither. The EXE and the MSI refuse each other: choose one.
+
+Install:
+1. Download the artifact for the processor, unzip, run the setup file.
+2. It is not signed, so SmartScreen may say "Windows protected your PC": "More info", then "Run anyway".
+3. On a PC WITH Windows Hello: start "Vulti Blood Screens" from the Start menu. On a PC WITHOUT, in a Command Prompt,
+   every time: `set VULTI_TEST_KEYS=1 & "%LOCALAPPDATA%\Programs\Vulti Blood Screens\vulti.exe"` (stand-in keys in
+   a plain file: made-up vaults only). Stay with one way: a vault made one way does not open the other.
+
+Try first (made-up data only):
+1. Add vault > "This computer and a picture key" > Continue; a made-up name > Create vault.
+2. Choose a picture, save it twice in two places, Next, choose one of the two again.
+3. Save a backup, Not now.
+4. Add a login; lock; unlock with the picture and the vault's name; the login is there.
+5. Unlock with the same picture and another name: a decoy opens.
+6. Close, start again, unlock.
+7. A file, a PDF, a photo, a note; copy a password and look at what Win+V shows.
+
+Known: Windows Hello itself has never been tried by a person with this app: with it, this is the first time. Never
+tried by a person: the camera, Wi-Fi, a real graphics card, Narrator, two devices of the app talking by relay on
+Windows. Unsigned, unreviewed. It reaches public relays when used. It asks Windows to leave its window out of
+screenshots.
 
 ### Android
 Awaited. Know before you install: a package named `org.vulti.blood` that is signed with another key than the app on
