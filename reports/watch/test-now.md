@@ -36,8 +36,8 @@ cat $W/watch.txt; export WATCH=$(head -1 $W/watch.txt | cut -d' ' -f1)
 git fetch origin vulti-wip/watch-phone; mkdir -p $W/look/watch; git show FETCH_HEAD:watch/arm64-32-mac.sh > $W/look/watch/arm64-32-mac.sh
 sh $W/look/watch/arm64-32-mac.sh $W/look/out sdk 2>&1 | tee $W/sdk.txt
 
-# W3. The compiler for this target (once; not the app's compiler). Built from an earlier head (58cbbf01, 7db3d811)? Build it again, then W4 again: those read the time of day wrongly.
-#     First: git -C $BLOOD worktree remove --force $W/src; rm -rf $W/bin $W/std $W/cache $W/cache-seed $V
+# W3. The compiler for this target (once; not the app's compiler). One already built from 58cbbf01 (with the perl line) or 7db3d811
+#     does as well for this test: go on with W4. For the next build: git -C $BLOOD worktree remove --force $W/src; rm -rf $W/bin $W/std $W/cache $W/cache-seed $V, then W3 and W4
 curl -fL -o $W/seed.tgz https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-macos-arm64.tar.gz
 echo "cc95dee3f8a31e936fe7514a99278d6b0498cbb72079a117b37cb08515e1ce2a  $W/seed.tgz" | shasum -a 256 -c && tar xzf $W/seed.tgz -C $W/seed
 git -C $BLOOD fetch origin vulti/targets-watch && git -C $BLOOD worktree add --detach $W/src 826127a618393ef7feab27199bdf5f9004081d37
