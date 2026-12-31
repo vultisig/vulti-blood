@@ -186,6 +186,7 @@ only says so for its own keys?
 
 - **Windows:** DPAPI for this account, as the ML-DSA seed is (`windows/ui_shell/keys_win.blood`, on the Windows session's branch), with its own entropy text
   (`vulti/secret/v1\0tailcat.identity`). Whatever runs as this person can open it.
+- **Windows, names alone (30 December):** the two keys in Windows' own store are named by the app's id, so that no two of our apps on one account share or remove them; provider, type, protection and use are as they were.
 - **Linux:** an item of the system's keyring (Secret Service), beside the seed (`linux/ui_shell/on_linux/identity_linux.blood`). Whatever runs as this person can
   read it while the keyring is open.
 
@@ -270,11 +271,7 @@ ask for their first backup, or neither: a page that a device in use shows in one
 **Run** (Linux x86-64, compiler 0.0.22, both back ends): `checks/picture-backup/run.py`, 20 checks, and ten broken copies of
 the library, each caught; the unchanged cores of 26.6 to 26.9 open such a backup with the code and the picture; the search
 of memory, after each call and with freed blocks held, finds nothing that is not allowed. **Not run:** the compiler the apps
-<<<<<<< HEAD
-ship with, arm64, the apps' screens on a device. The app's storage half: `checks/picture-backup/app-core/run.sh`, fifteen tests, the
-=======
-ship with, arm64, the apps' screens (not built when this was written). The app's storage half: `checks/picture-backup/app-core/run.sh`, sixteen tests, the
->>>>>>> 7cbcdb92
+ship with, arm64, the apps' screens on a device. The app's storage half: `checks/picture-backup/app-core/run.sh`, sixteen tests, the
 disk refusing at each write of a new key and of a first vault among them, and 30 broken copies. Nobody outside has read it.
 
 ### 11.4 This device's keys in a TPM, on Linux: written, and OFF

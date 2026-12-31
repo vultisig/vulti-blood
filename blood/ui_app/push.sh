@@ -70,6 +70,8 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     onto || { echo "push: a conflict to mend" >&2; exit 1; }
     # Asked with what goes out, after each merge: a commit that once is in main's history can't be taken out of it.
     python3 "$here/kept_out.py" HEAD || { echo "push: nothing is pushed" >&2; exit 1; }
+    # A merge that was left half done.
+    if git -C "$root" grep -nE '^(<{7}|>{7}) ' HEAD -- >&2; then echo "push: a conflict's marks are in the tree" >&2; exit 1; fi
     if [ -n "$tested" ]; then
         # Nothing came that the program is built from: pushed at once, before main moves again.
         if ! git -C "$root" diff --name-only "$commit" HEAD | grep -qE '^(blood|mac/blood-ffi|mac/ui-shell/extensions/fill)/'; then
