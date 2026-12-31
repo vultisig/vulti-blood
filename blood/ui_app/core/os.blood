@@ -104,5 +104,6 @@ pub fn Os.says(o: Os, en: str) -> str {
     en.clone()
 }
 
-/// Keys as they are named on this system, in a text that is translated already: the browsers' shortcut is the only one the screens name.
-pub fn Os.keys(o: Os, text: str) -> str { if !o.apple() && text.contains("⌘⇧L") { text.replace("⌘⇧L", "Ctrl+Shift+L") } else { text.clone() } }
+/// Keys as they are named on this system, in a text that is translated already: the browsers' shortcut is the only one the screens name. It is the one of
+/// blood/ext/browser/manifest.json (checks/ext/keys.mjs): Chrome and Edge 159 keep Ctrl+Shift+L for themselves and leave the extension without a key.
+pub fn Os.keys(o: Os, text: str) -> str { if !o.apple() && text.contains("⌘⇧L") { text.replace("⌘⇧L", "Alt+Shift+L") } else { text.clone() } }

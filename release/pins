@@ -154,6 +154,10 @@ LINUX_LIBCLANG=/usr/lib/x86_64-linux-gnu/libclang-cpp.so.23.1
 LINUX_LIBCLANG_SHA256=1014405c08a0050a454a2984376a71ea35bf3ddaa707e1b600cf2a235f638e77
 LINUX_LIBLLVM=/usr/lib/x86_64-linux-gnu/libLLVM.so.23.1
 LINUX_LIBLLVM_SHA256=8d77932b4b4918544c901b442399e7723ec1c4d9520103b9543e654bf10bc82f
+# Linux x86-64: gcc's start files and libgcc, which clang links into every program, and it takes them from the NEWEST gcc on the machine: with gcc 14 beside
+# 13 (GitHub's image) the same source gave other bytes (speed-of-work's run 52927008997). libgcc-13-dev 13.3.0-6ubuntu2~24.04.2; the digest of
+# crtbeginS.o crtendS.o crtbegin.o crtend.o libgcc.a libgcc_eh.a, one after the other, as `CLANG --print-file-name` finds them (lib.sh, vb_start_files).
+LINUX_START_SHA256=0446362e29786d3e98c05a075951edfdc520c1e73dfa1b32acb4f95fbbf7499e
 # Windows: inside the unpacked WIN_MINGW archive (its SHA-256 above), "clang version 20.1.8", "LLD 20.1.8"; windows/pkg/toolchain/cc.sh starts them
 WIN_CLANG=bin/clang-20
 WIN_CLANG_SHA256=9136dc6ecb45ab9398bb3eda78a1c61fef4fa794cfafcc9bd1cb9f3c845f7959
