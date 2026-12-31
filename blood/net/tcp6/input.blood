@@ -34,6 +34,7 @@ priv fn offered(mut c: Conn, l: Limits, s: Segment) {
     c.counted = c.rnxt
     // As the SYN has it, unscaled.
     c.edge = plus(c.rnxt, std.num.min(std.num.min(l.receive, NARROW), 65535))
+    c.edge_at = c.rnxt
     c.mss = std.num.clamp((s.mss ?? NO_MSS.to_u16()).to_u64(), LEAST_MSS, MSS)
     c.scales = s.scale.is_some()
     c.shift = s.scale ?? 0

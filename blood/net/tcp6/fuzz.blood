@@ -86,7 +86,7 @@ priv fn sense(s: Stack, c: Conn) -> u64 {
     if c.phase is .Synced && past(c.max, c.una) > c.out.len + 1 { return 11 }
     if c.inn.len > c.wide_in || c.out.len > c.wide_out { return 12 }
     if c.phase is .Synced && before(c.edge, c.rnxt) { return 13 }
-    if c.phase is .Synced && c.inn.len + past(c.edge, c.rnxt) > c.wide_in + 1 { return 14 }
+    if c.phase is .Synced && !(c.owner is .Nobody) && c.inn.len + past(c.edge, c.rnxt) > c.wide_in + 1 { return 14 }
     let at = c.rnxt
     for p in c.pieces {
         if !before(at, p.from) || !before(p.from, p.to) || before(c.edge, p.to) { return 15 }

@@ -135,6 +135,28 @@ test "what a long transfer took is given back when it is quiet, and the connecti
     }
 }
 
+test "devices that vanish do not keep the room of those that come after" {
+    provide { std.sys.Random.Fixed } {
+        let o = tcp6.Options { widest: 8 << 20, together: 64 << 20, connections: 256 }
+        let n = tcp6.sim.Net.new(tcp6.sim.Faults { delay_ms: 50 }, 1, o, o) catch { _ => { assert false; return } }
+        n.b.listen(1)
+        let took: Vec<u64> = []
+        for k in 0..12u64 {
+            let began = n.now
+            let x = n.a.connect(tcp6.sim.B, 1, n.now)
+            let y = carried(mut n, x, .None, 16 << 20)
+            assert y.is_some()
+            took.push(n.now - began)
+            // This side is done with it; the other one is gone, and another device comes.
+            if y is .Some(e) { n.b.release(e) }
+            let next = tcp6.sim.A
+            next[15] = (100 + k).to_u8()
+            n.a = tcp6.Stack.new(next, o) catch { _ => { assert false; return } }
+        }
+        assert took[11] <= took[0] + 200
+    }
+}
+
 /// `size` bytes from `a` on `x`, all read by `b`; what `b` has it as.
 fn carried(mut n: tcp6.sim.Net, x: tcp6.Id, as_: Option<tcp6.Id>, size: u64) -> Option<tcp6.Id> {
     let piece: Vec<u8> = Vec.filled<u8>(65536, 7)

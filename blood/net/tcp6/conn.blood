@@ -131,6 +131,8 @@ priv struct Conn {
     wants: u64,
     /// When to look whether the room that much traffic took can be given back.
     rest_at: u64,
+    /// `rnxt` when `edge` was moved last.
+    edge_at: u32,
     /// The handshake was done once: whoever listens gets it, whatever became of it since.
     stood: bool,
     heard: u64,
@@ -166,7 +168,7 @@ priv fn conn(owner: Owner, phase: Phase, peer: [u8; 16], peer_port: u16, port: u
         // RFC 6582 section 3.2: the first sequence number; here always the one after.
         recover: iss.wrapping_add(1), again: false, sacks: true, sacked: [], high: iss, rescue: iss, mark: iss, sent_at: now, spoke_at: now,
         srtt: 0, rttvar: 0, rto: FIRST_RTO, timed: .None, tries: 0, since: now,
-        rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, wide_in: 0, wide_out: 0, flow: 0, counted: 0, flow_at: now, wants: 0, rest_at: NEVER, stood: false, heard: now,
+        rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, wide_in: 0, wide_out: 0, flow: 0, counted: 0, flow_at: now, wants: 0, rest_at: NEVER, edge_at: 0, stood: false, heard: now,
         ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, end_at: NEVER, burst: 0, burst_at: 0, more_at: NEVER,
         told_at: 0, told: 0,
     }
@@ -209,14 +211,19 @@ priv fn due(c: Conn) -> u64 {
 priv fn window(mut c: Conn, l: Limits) -> u16 {
     if c.pieces.len() == 0 {
         let to = plus(c.rnxt, room(c, l))
-        if gain(c, to) >= std.num.min(c.wide_in / 2, MSS) { c.edge = to }
+        if gain(c, to) >= std.num.min(c.wide_in / 2, MSS) {
+            c.edge = to
+            c.edge_at = c.rnxt
+        }
     }
     std.num.min(past(c.edge, c.rnxt) >> c.own_shift.to_u64(), 65535).to_u16()
 }
 
-/// What could come now.
+/// What could come now. Beyond the size that a connection begins with it opens by two bytes for each that came, and not at once: into a window that opens by
+/// megabytes a sender that waited for it sends them in one go, faster than any network, which loses them (measured: 2 MB at a time from Go's).
 priv fn room(c: Conn, l: Limits) -> u64 {
-    std.num.min(c.wide_in - std.num.min(c.inn.len, c.wide_in), 65535u64 << c.own_shift.to_u64())
+    let most = std.num.max(l.receive, if before(c.rnxt, c.edge) { past(c.edge, c.rnxt) } else { 0 } + 2 * past(c.rnxt, c.edge_at))
+    std.num.min(std.num.min(c.wide_in - std.num.min(c.inn.len, c.wide_in), most), 65535u64 << c.own_shift.to_u64())
 }
 
 priv fn gain(c: Conn, to: u32) -> u64 { if before(to, c.edge) { 0 } else { past(to, c.edge) } }

@@ -205,6 +205,14 @@ priv fn enter(mut s: Stack, move c: Conn) -> u32 {
 /// After anything was done to a connection: when to look again, and whether it is over.
 priv fn settle(mut s: Stack, i: u64) {
     s.dues[i] = due(s.conns[i])
+    // One that the program is done with, or that only waits out its time, needs no more than what is still to go: the other device may be gone for good, and then it
+    // stands here for a while. The rest is free for the others.
+    if (s.conns[i].phase is .TimeWait || s.conns[i].owner is .Nobody) && s.conns[i].inn.len == 0 {
+        let (inn, out) = (std.num.min(s.conns[i].wide_in, NARROW), std.num.min(s.conns[i].wide_out, s.conns[i].out.len))
+        s.promised = s.promised - (s.conns[i].wide_in - inn) - (s.conns[i].wide_out - out)
+        s.conns[i].wide_in = inn
+        s.conns[i].wide_out = out
+    }
     if !(s.conns[i].phase is .Dead) { return }
     unpair(mut s, i)
     // One that said its word, and was gone before a busy program took it, is handed out with that word, as gVisor's: its reset leaves `acceptQueue` alone.
