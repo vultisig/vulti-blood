@@ -1,0 +1,87 @@
+/// The setup with a watch, a page at a time, for leftovers_watch.py, which reads this process's memory from outside. In an ordinary run it does nothing.
+namespace app.d_watch_tests
+
+/// Stops here until it is told to go on; the other program reads this one's memory meanwhile.
+fn hold(at: str, page: str) needs { std.sys.Fs, std.sys.Clock } {
+    let _ = try std.sys.Fs.write("$at/at", std.bytes.of_str(page))
+    for _ in 0..60000 { if try { std.sys.Fs.exists("$at/go-$page")? } catch { _ => true } { return }; std.sys.Clock.sleep(std.time.Duration { ns: 5000000 }) }
+    assert false
+}
+/// A secret, for the other program to look for. This one keeps none.
+fn tell(at: str, name: str, move b: Vec<u8>) needs { std.sys.Fs } { let x = b; let _ = try std.sys.Fs.write("$at/$name", x); x.zeroize() }
+
+fn phrase(mut t: app.two_tests.Two, at: str, both: bool) needs { std.sys.Fs } { let p = try { std.sys.Fs.read_text("$at/passphrase")? } catch { _ => "" }; t.a.typed[app.PHRASE].set(p); if both { t.a.typed[app.PHRASE_AGAIN].set(p) }; std.text.zeroize(mut p) }
+fn closed(mut t: app.two_tests.Two, mut w: Wrist, at: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.sys.Clock, std.os.Libc } fails { app.call.Fault } { locked(mut t, mut w)?; let _ = seen(mut t.a); hold(at, "locked") }
+
+test "left over: one run of the setup, for leftovers_watch.py; without VULTI_LEFT it does nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let .Some(at) = std.sys.Env.var("VULTI_LEFT") else { return }
+        let way = std.sys.Env.var("VULTI_LEFT_WAY") ?? ""
+        let t = fresh()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        state(mut t, PAIRED | APP_)
+        chosen(mut t, mut w)?
+        // The secrets go out while the vault is nowhere but here: shares 1, 4 and 5, and the picture's key.
+        tell(at, "share1", mac.key.scalars_for_tests(t.a.alone.stored.share)?)
+        tell(at, "share4", mac.key.scalars_for_tests(t.a.alone.code)?)
+        let back = mac.emergency.read_back_for_tests(t.a.alone.picture)?
+        let five = app.call.made(|mut out| mac.emergency.vb_mac_emergency_key_share_for(back, t.a.alone.stored.share, mut out))?
+        tell(at, "share5", mac.key.scalars_for_tests(five)?)
+        app.call.end(five); app.call.end(back)
+        tell(at, "picture", app.call.plain(64, |mut out| mac.emergency.vb_mac_hidden_picture_bytes(t.a.alone.picture, mut out))?)
+        // The passphrase comes from a file, so that no source and no script has it.
+        phrase(mut t, at, true)
+        let _ = seen(mut t.a)
+        hold(at, "the passphrase typed")
+        if way == "form" { do(mut t, .Done); go(mut t, mut w, 2)?; hold(at, "locked"); t.end(); return }
+        do(mut t, .Submit)
+        go(mut t, mut w, 2)?
+        assert t.a.screen == .EmergencyKey
+        tell(at, "code", std.bytes.of_str(t.a.code))
+        let _ = seen(mut t.a)
+        hold(at, "the code shown")
+        if way == "code" { do(mut t, .Done); go(mut t, mut w, 2)?; hold(at, "locked"); t.end(); return }
+        do(mut t, .ToCheck)
+        do(mut t, .Image { bytes: app.device.code_png(t.a.code) ?? [] })
+        go(mut t, mut w, 1)?
+        phrase(mut t, at, false)
+        do(mut t, .Submit)
+        go(mut t, mut w, 3)?
+        assert t.a.screen == (app.Screen.System { screen: .WatchAdd })
+        let _ = seen(mut t.a)
+        hold(at, "open, the watch is waited for")
+        if way == "watch" { closed(mut t, mut w, at)?; t.end(); return }
+        state(mut t, REACH | PAIRED | APP_)
+        go(mut t, mut w, 8)?
+        assert t.a.screen == (app.Screen.System { screen: .WatchSpare }) && kept(t).len() == 1
+        let _ = seen(mut t.a)
+        hold(at, "the watch has joined")
+        if way == "spare page" { closed(mut t, mut w, at)?; t.end(); return }
+        if way == "spare" || way == "spare shown" {
+            watch(mut t, .Spare)
+            // The real one: the key is hidden in a picture of the gallery.
+            do(mut t, .Hide { picture: 0 })
+            for _ in 0..4 { go(mut t, mut w, 1)?; if t.a.picture.is_some() { break } }
+            assert t.a.picture.is_some()
+            let _ = seen(mut t.a)
+            hold(at, "the spare is made")
+            if way == "spare shown" { closed(mut t, mut w, at)?; t.end(); return }
+            do(mut t, .ToCheck)
+            let key = mac.emergency.read_back_for_tests(t.a.alone.picture)?
+            read(mut t, key, true)
+        } else { do(mut t, .Done) }
+        assert t.a.screen == .KeepBackup
+        let _ = seen(mut t.a)
+        hold(at, "the backup page")
+        if way != "list" { closed(mut t, mut w, at)?; t.end(); return }
+        do(mut t, .NotNow)
+        do(mut t, .NotNow)
+        assert t.a.screen == .Unlocked
+        let _ = seen(mut t.a)
+        hold(at, "the list")
+        closed(mut t, mut w, at)?
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}

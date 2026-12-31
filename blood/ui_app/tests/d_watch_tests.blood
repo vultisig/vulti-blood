@@ -953,3 +953,90 @@ test "setup with a watch that is not added: a no on the watch, one that is gone 
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }
+
+/// Nobody has touched anything for `idle` ms; what comes of it. True: it is locked, and nothing of the setup is left.
+fn left_alone(mut t: app.two_tests.Two, mut w: Wrist, idle: u64) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let spare = t.a.system.wrist.spare
+    t.a.opened_at = 0; t.a.synced_at = 0
+    t.a.check_idle(idle)
+    go(mut t, mut w, 3)?
+    if t.a.open.there() { return false }
+    assert t.a.screen == .Locked && !t.a.system.wrist.setup && t.a.system.wrist.spare == 0 && t.a.system.wrist.adding.is_empty() && t.a.key_share == 0
+    // The core has none under that number any more.
+    if spare != 0 { assert try { app.call.end(mac.emergency.read_back_for_tests(spare)?); false } catch { app.call.Fault { .. } => true } }
+    true
+}
+/// A new vault with its code read back, at the watch's step.
+fn begun(mut t: app.two_tests.Two, mut w: Wrist) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    chosen(mut t, mut w)?
+    let code = coded(mut t, mut w)?
+    defer std.text.zeroize(mut code)
+    proven(mut t, mut w, code)?
+    go(mut t, mut w, 4)?
+    assert t.a.screen == (app.Screen.System { screen: .WatchAdd })
+}
+
+test "a setup with a watch that is left alone locks on each of its pages; a watch that never answers holds it off no longer than an ask" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for page in 0..4 {
+            let t = fresh()?
+            errdefer app.two_tests.Two.end(move t)
+            let w = Wrist.new()?
+            defer w.end()
+            // It is not in reach, and never comes.
+            state(mut t, PAIRED | APP_)
+            begun(mut t, mut w)?
+            assert !left_alone(mut t, mut w, app.autolock.AFTER)?
+            if page == 0 {
+                assert !left_alone(mut t, mut w, app.autolock.AFTER + 1)? && !left_alone(mut t, mut w, app.autolock.AFTER + app.autolock.ASK)? && t.a.screen == (app.Screen.System { screen: .WatchAdd })
+                assert left_alone(mut t, mut w, app.autolock.AFTER + app.autolock.ASK + 1)?
+            } else {
+                // Add your watch, Make a spare key, Back up your vault: as anywhere else.
+                for _ in 0..page { do(mut t, .Done) }
+                assert t.a.screen == (if page == 1 { later("") } else if page == 2 { app.Screen.System { screen: .WatchSpare } } else { .KeepBackup })
+                assert !left_alone(mut t, mut w, app.autolock.AFTER)? && left_alone(mut t, mut w, app.autolock.AFTER + 1)?
+            }
+            t.end()
+        }
+        // One that answers is at work: its steps have times of their own, and the vault stays open for them.
+        let t = fresh()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        w.slow = true
+        state(mut t, REACH | PAIRED | APP_)
+        begun(mut t, mut w)?
+        assert w.asked("cosign_enroll") == 1
+        t.a.system.wrist.adding[0].way = .Part
+        assert !left_alone(mut t, mut w, 2 * (app.autolock.AFTER + app.autolock.ASK))?
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "a setup with a watch whose backup was put off is reminded of it as any vault with a code: once there is a login, and again at the next opening" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = fresh()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        state(mut t, REACH | PAIRED | APP_)
+        chosen(mut t, mut w)?
+        let text = coded(mut t, mut w)?
+        defer std.text.zeroize(mut text)
+        proven(mut t, mut w, text)?
+        go(mut t, mut w, 8)?
+        do(mut t, .Done)
+        assert t.a.screen == .KeepBackup
+        do(mut t, .NotNow)
+        do(mut t, .NotNow)
+        // Nothing is in it yet that could be lost.
+        assert t.a.screen == .Unlocked && !t.a.backup_due()
+        code(mut t)?
+        assert t.a.backup_due() && has(seen(mut t.a), "AXButton Back up")
+        locked(mut t, mut w)?
+        unlock(mut t)
+        go(mut t, mut w, 5, 400)?
+        assert t.a.open.there() && t.a.screen == .Unlocked && t.a.backup_due() && has(seen(mut t.a), "AXButton Back up")
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
