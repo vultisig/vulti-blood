@@ -533,6 +533,11 @@ ios/ui_shell with Xcode for the simulator; take pictures of the list, a login an
 accessibility-extra-extra-extra-large, changing it while the app is open. Right is: sharp, whole to all four edges, a tap lands where it is drawn at the bottom right, the keyboard
 covers no field, VoiceOver's frame lies on its row, and large is as it was before. A compiler error of BloodView.m or main.m whole, please; Apple's compiler has not seen these lines.
 
+**67. THE LEDGER'S ROWS FOR THE IPHONE THAT NEED NO PHONE (2026-12-31 21:00 UTC). After 66; none needs the owner; in this order, each reported when it is through, a failure with its output.** The row and its reason
+stand in `reports/production/ledger.md` under the letter. On main at 4440 or newer, in a worktree of your own, test vaults alone. (C, V) the core's parts in the simulator on the pin, as the fork's ios-core.md has it.
+(L) pictures in the simulator: light, dark, large text (with 66). (M) `blood test app --release` on current main. (T) the built .app swept by `release/check.py`. (D) `scripts/test-now/iphone.sh` from a clean clone, and
+for the watch W0 to W5a of TEST-NOW. (U) entry W, steps 4 and 5, of `reports/production/watch-apple.md` in paired simulators, but without the released app's own data or accounts.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
