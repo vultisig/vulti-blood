@@ -67,7 +67,8 @@ for c in all["choices"]:
     print(f"{'ok' if good(c) else 'FAILED':9} {c['name']}", flush=True)
     if not good(c):
         bad += 1
-        print("          " + (c["refusal"] or c["observation"]["detail"] or c["observation"]["stop"]).splitlines()[0][:400], flush=True)
+        # All that it said: its own words come first, and the check that failed after them (2026-12-31: only "15 places: 3 with the old picture" stood here).
+        for l in (c["refusal"] or c["observation"]["detail"] or c["observation"]["stop"]).splitlines()[:12]: print("          " + l[:400], flush=True)
         again = run(c["name"])
         print("          once more: " + ("it passed" if again["ok"] and again["picked"] == 1 else "it failed again"), flush=True)
 print(f"slow: {len(all['choices'])} tests, {bad} failed")
