@@ -28,14 +28,36 @@ fn press_row(mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.look.Ink, 
 @inline
 fn press_apart(mut v: ui.View<Msg>, key: str, said: str, h: f32, gap: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> ()) {
     v.stack(key, ui.Box { h: .Fixed { pt: h } }) { mut v =>
-        let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(app.look.row_press(c)) })
-        v.button_box("do", said, .Fill, .Fill, st, move msg)
+        app.look.press(mut v, "do", said, app.look.row_ground(c), move msg)
         v.row("face", ui.Box { h: .Fill, gap: gap, align: .Center }) { mut v => body(mut v) }
+    }
+}
+
+/// The same in a narrow window, higher where its words need more lines.
+@inline
+fn press_grown(mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> ()) {
+    v.stack(key, ui.Box { min_h: h }) { mut v =>
+        app.look.press(mut v, "do", said, app.look.row_ground(c), move msg)
+        v.row("face", ui.Box { min_h: h, align: .Center, pad: ui.Insets.xy(0.0, 6.0) }) { mut v => body(mut v) }
+    }
+}
+/// A label, what it stands at under it, and an arrow.
+fn link_grown(mut v: ui.View<Msg>, key: str, label: str, value: str, sign: str, ink: ui.Color, h: f32, c: app.look.Ink, move msg: Msg) {
+    press_grown(mut v, key, if value.is_empty() { label.clone() } else { "$label, $value" }, h, c, move msg) { mut v =>
+        // As wide as the widest of them, so that the names begin in one line.
+        if !sign.is_empty() { v.row("icon", ui.Box { w: .Fixed { pt: 30.0 }, align: .Center }) { mut v => app.look.symbol(mut v, "s", sign, app.look.BODY, c.primary) } }
+        v.col("words", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
+            app.look.wrap(mut v, "label", label, app.look.BODY, ink)
+            v.decorative()
+            if !value.is_empty() { app.look.wrap(mut v, "value", value, app.look.SMALL, c.dim); v.decorative() }
+        }
+        app.look.go(mut v, c, 6.0)
     }
 }
 
 /// `NavigationLink`: a label, a value at the end and a chevron.
 fn link_row(s: App, mut v: ui.View<Msg>, key: str, label: str, value: str, ink: ui.Color, c: app.look.Ink, move msg: Msg, sign: str = "") {
+    if s.narrow() { link_grown(mut v, key, label, value, sign, ink, std.num.max(36.0, s.detail_touch()), c, move msg); return }
     press_apart(mut v, key, if value.is_empty() { label.clone() } else { "$label, $value" }, std.num.max(36.0, s.detail_touch()), if sign.is_empty() { 10.0 } else { 0.0 }, c, move msg) { mut v =>
         if !sign.is_empty() { app.look.row_sign(mut v, sign, app.look.BODY, ink) }
         let font = app.look.font(app.look.BODY, ui.FACE_REGULAR)
@@ -70,8 +92,7 @@ fn login_row(s: App, mut v: ui.View<Msg>, i: u64, line: str, c: app.look.Ink, h:
     // What does not fit on its line goes on under it, and the row is higher.
     if h < app.ROW && v.measure_text(under, app.look.font(app.look.SMALL, ui.FACE_REGULAR)) > room {
         v.stack("open", ui.Box { min_h: h }) { mut v =>
-            let clear = ui.Color.clear()
-            v.button_box("do", said, .Fill, .Fill, v.style(ui.Style { radius: 6.0, bg: .Some(clear), color: .Some(clear), hover_bg: .Some(clear), pressed_bg: .Some(app.look.row_press(c)) }), .Open { id: e.id.clone() })
+            app.look.press(mut v, "do", said, app.look.row_ground(c), .Open { id: e.id.clone() })
             v.row("face", ui.Box { gap: 10.0, align: .Center, pad: ui.Insets.xy(0.0, 4.0) }) { mut v =>
                 v.col("text", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
                     app.look.say(mut v, "one", app.look.fit(mut v, site, app.look.font(app.look.BODY, ui.FACE_REGULAR), room), app.look.BODY, ui.FACE_REGULAR, c.word)
@@ -94,6 +115,14 @@ fn login_row(s: App, mut v: ui.View<Msg>, i: u64, line: str, c: app.look.Ink, h:
 /// A word or two in gold that does something, with a symbol before it (`Label`, `.vultiLink`).
 fn do_row(s: App, mut v: ui.View<Msg>, key: str, sign: str, label: str, size: f32, c: app.look.Ink, move msg: Msg) {
     let h: f32 = if size < app.look.BODY { 13.0 } else { 36.0 }
+    if s.narrow() {
+        press_grown(mut v, key, label, std.num.max(h, s.detail_touch()), c, move msg) { mut v =>
+            if !sign.is_empty() { app.look.row_sign(mut v, sign, size, c.primary) }
+            app.look.wrap(mut v, "t", label, size, c.primary)
+            v.decorative()
+        }
+        return
+    }
     press_apart(mut v, key, label, std.num.max(h, s.detail_touch()), 0.0, c, move msg) { mut v =>
         if !sign.is_empty() { app.look.row_sign(mut v, sign, size, c.primary) }
         let short = app.look.fit(mut v, label, app.look.font(size, ui.FACE_REGULAR), s.room(30.0))
@@ -104,9 +133,8 @@ fn do_row(s: App, mut v: ui.View<Msg>, key: str, sign: str, label: str, size: f3
 
 // The words and their padding form a single control. A long translation
 // increases the row height, while short labels retain the original font.
-fn phone_plain_label<M>(mut v: ui.View<M>, key: str, name: str, high: f32, on: bool, tint: ui.Color, move msg: M, menu: bool, width: ui.Sizing) {
-    let pt = app.look.BODY
-    let pad = (high - app.look.line_of(pt)) / 2.0
+fn phone_plain_label<M>(mut v: ui.View<M>, key: str, name: str, high: f32, on: bool, tint: ui.Color, move msg: M, menu: bool, width: ui.Sizing, pt: f32 = app.look.BODY) {
+    let pad = (std.num.max(high, app.look.line_of(pt) + 16.0) - app.look.line_of(pt)) / 2.0
     let st = ui.Style {
         font: app.look.font(pt, ui.FACE_REGULAR), color: .Some(tint), bg: .Some(ui.Color.clear())
         pad: ui.Insets.xy(0.0, pad), opacity: if on { 1.0 } else { 0.4 }
@@ -115,9 +143,9 @@ fn phone_plain_label<M>(mut v: ui.View<M>, key: str, name: str, high: f32, on: b
     app.look.wrapped_action(mut v, key, name, on, st, move msg, menu, width)
 }
 
-fn phone_plain_action<M>(mut v: ui.View<M>, row: str, key: str, name: str, high: f32, on: bool, tint: ui.Color, move msg: M, menu: bool = false) {
+fn phone_plain_action<M>(mut v: ui.View<M>, row: str, key: str, name: str, high: f32, on: bool, tint: ui.Color, move msg: M, menu: bool = false, pt: f32 = app.look.BODY) {
     v.row(row, ui.Box { min_h: high, align: .Center }) { mut v =>
-        phone_plain_label(mut v, key, name, high, on, tint, move msg, menu, .Fill)
+        phone_plain_label(mut v, key, name, high, on, tint, move msg, menu, .Fill, pt)
     }
 }
 
@@ -147,7 +175,7 @@ fn phone_detail_end(mut v: ui.View<Msg>, room: f32, high: f32, retire: bool, fir
 fn delete_row(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     app.look.section(mut v, "end", "", c) { mut v =>
         if s.words.os.phone() {
-            phone_plain_action(mut v, "delete", "b", s.t("Delete"), s.detail_touch(), true, c.error, .AskDelete)
+            phone_plain_action(mut v, "delete", "b", s.t("Delete"), s.detail_touch(), true, c.error, .AskDelete, false, s.preview_body_pt)
         } else {
             v.row("delete", ui.Box { h: .Fixed { pt: 36.0 }, align: .Center }) { mut v => say_button(s, mut v, "b", "Delete", .Danger, true, c, .AskDelete) }
         }
@@ -169,4 +197,4 @@ fn App.delete_hint(s: App, id: str) -> str {
 fn return_key(mut v: ui.View<Msg>, on: bool, move msg: Msg) { if on { v.key(.Enter, ui.Mods {}, move msg) } }
 
 /// A sheet's width: as the Swift asks for, or what the window has.
-fn App.wide(s: App, w: f32) -> f32 { std.num.min(w, std.num.max(s.w - 32.0, 200.0)) }
+fn App.wide(s: App, w: f32) -> f32 { std.num.min(w, std.num.max(s.w - 32.0, 120.0)) }

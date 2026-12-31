@@ -173,45 +173,98 @@ fn Counted.add(mut c: Counted, e: vault.entry.Entry, authenticated: bool) {
 /// Opens the records of `log` that were not opened yet, on all cores: each is on its own, and what is
 /// kept of them is put in after, one by one in the log's order. This is most of a first reconcile.
 /// `AT_ONCE` at a time, read where the log has them, so that a large vault is not in memory twice.
-fn open_ahead(mut u: vault.UnlockedVault, log: sync.VaultLog) needs { std.tasks.Tasks } {
+/// At most `most` of them. Whether it is worth going on: some opened, and more were not looked at.
+fn open_ahead(mut u: vault.UnlockedVault, log: sync.VaultLog, most: u64) -> bool needs { std.tasks.Tasks } {
     let names: Vec<str> = []
-    log.records.for_each { id, _ => if u.known(id).is_none() { names.push(id.clone()) } }
-    if names.len() < 2 { return }
+    let (open, shut): (u64, u64) = (0, 0)
+    log.records.for_each { id, _ => if u.known(id).is_none() { shut += 1; if names.len() < most { names.push(id.clone()) } } }
+    if names.len() < 2 { return false }
     let made = try u.ready()
     // Cannot be: the key was checked when the session was made. The records are then opened one by one.
-    let .Ok(r) = move made else { return }
+    let .Ok(r) = move made else { return false }
     let ready = move r
-    u.expect(names.len())
-    let some: Vec<vault.Ahead> = Vec.with_capacity(std.num.min(names.len(), AT_ONCE))
+    // For all that are to come: the list may not grow from one part to the next.
+    u.expect(shut)
+    // One core is left to the window, whose pictures come late with all of them at work. Of fewer than six none is to spare: a quarter of the time.
+    let w = std.tasks.Tasks.width()
+    let hands = std.num.min(if w < 6 { w } else { w - 1 }, MOST_HANDS)
+    let all: Vec<Hand> = []
+    // Each at its full size: a list that grows leaves what it held behind.
+    for _ in 0..hands { all.push(Hand { some: Vec.with_capacity(std.num.min(names.len(), AT_ONCE)) }) }
     let from: u64 = 0
     while from < names.len() {
         let to = std.num.min(from + AT_ONCE, names.len())
-        some.clear()
-        for i in from..to { some.push(vault.Ahead { id: std.mem.take(mut names[i]) }) }
         let session: vault.UnlockedVault = u
-        std.tasks.par_for_chunks_mut(mut some[..], 4, |_, mut few| {
-            open_some(session, ready, log, mut few)
+        let next = std.sync.Atomic.new(move from)
+        std.tasks.par_for_chunks_mut(mut all[..], 1, |_, mut one| {
+            open_next(session, ready, log, names[..to], next, mut one[0])
             // This thread's stack: the caller overwrites its own alone.
             unlock.cover_stack()
         })
-        for i in 0..some.len() { u.keep_ahead(mut some[i]) }
+        // In the log's order: each hand's are in it.
+        loop {
+            let first: u64 = hands
+            for i in 0..hands { if all[i].kept < all[i].some.len() && (first == hands || all[i].places[all[i].kept] < all[first].places[all[first].kept]) { first = i } }
+            if first == hands { break }
+            let at = all[first].kept
+            if all[first].some[at].opened { open += 1 }
+            u.keep_ahead(mut all[first].some[at])
+            all[first].kept = at + 1
+        }
+        for i in 0..hands { all[i].some.clear(); all[i].places.clear(); all[i].kept = 0 }
         from = to
     }
     ready.release()
+    open > 0 && shut > names.len()
 }
 
 const AT_ONCE: u64 = 1024
+/// As many threads at once at most: each has room for all of `AT_ONCE`.
+const MOST_HANDS: u64 = 16
+/// A thread takes as many of the next records at a time.
+const AT_A_TIME: u64 = 4
+
+/// What one thread opened, and where in the log's order each was. SECRET till it is kept.
+struct Hand { some: Vec<vault.Ahead>, places: Vec<u64> = [], kept: u64 = 0 }
 
 @inline(never)
-fn open_some(u: vault.UnlockedVault, ready: vault.seal3.Ready, log: sync.VaultLog, mut some: [vault.Ahead]) {
-    for i in 0..some.len() {
-        if log.records.get_view(some[i].id) is .Some(h) { if h.view_of() is .Some(b) { u.open_ahead(ready, b, mut some[i]) } }
+fn open_next(u: vault.UnlockedVault, ready: vault.seal3.Ready, log: sync.VaultLog, names: [str], next: std.sync.Atomic<u64>, mut hand: Hand) {
+    loop {
+        let at = next.fetch_add(AT_A_TIME, .Relaxed)
+        if at >= names.len() { return }
+        for i in at..std.num.min(at + AT_A_TIME, names.len()) {
+            hand.places.push(i)
+            hand.some.push(vault.Ahead { id: names[i].clone() })
+            if log.records.get_view(names[i]) is .Some(h) { if h.view_of() is .Some(b) { u.open_ahead(ready, b, mut hand.some[hand.some.len() - 1]) } }
+        }
     }
+}
+
+/// Opens at most `most` more of the log's records, as the first reconcile would, which then finds them open: so that the app can end it between two parts.
+/// True: there are more. False: the reconcile is next. It opens what is left: nothing, or all if a whole part did not open.
+@export("vb_mac_unlocked_vault_open_some")
+pub fn vb_mac_unlocked_vault_open_some(h: u64, log: u64, most: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    if out.len() < 1 { return TOO_SMALL }
+    provide { std.tasks.PoolTasks } { open_some_(h, log, most, mut out) }
+}
+
+@inline(never)
+fn open_some_(h: u64, log: u64, most: u64, mut out: [u8]) -> i32 needs { std.tasks.Tasks } {
+    let more = false
+    let there = std.hot.try_with_box_mut<mac.session.Unlocked, bool>(h, |mut u| {
+        std.hot.try_with_box<sync.VaultLog, bool>(log, |l| {
+            more = open_ahead(mut u.session, l, std.num.max(most, 2))
+            true
+        }) ?? false
+    })
+    if !(there ?? false) { return mac.held.CLOSED }
+    mac.key.tag(if more { 1 } else { 0 }, mut out)
 }
 
 /// The most the answer of a reconcile of `log` takes. Opens what was not opened yet.
 fn room_for(mut u: vault.UnlockedVault, log: sync.VaultLog) -> u64 needs { std.tasks.Tasks } {
-    open_ahead(mut u, log)
+    let _ = open_ahead(mut u, log, log.records.len())
     let c = Counted {}
     log.records.for_each { id, blob =>
         if u.known(id) is .Some(i) {

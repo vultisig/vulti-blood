@@ -84,6 +84,26 @@ test "backgrounding defers the lock during pairing but not once linked" {
     }
 }
 
+test "iOS keeps its time for what was just saved, and lets go of it as the app comes back" {
+    provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let dir = std.r#test.TempDir.with_prefix("phone")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let r = app.phone_walk.Rig.open(dir.join("test")?)
+        assert r.h != 0
+        app.phone_left(r.h)
+        assert !app.phone_busy(r.h)
+        std.hot.with_box_mut<app.Phone, ()>(r.h, |mut d: app.Phone| { app.auto.changed(mut d.front.s) })
+        assert app.phone_busy(r.h)
+        // No vault here, so nobody to send to: the next round says so, and the time is given back.
+        let _ = r.tick()
+        let _ = r.tick()
+        assert !app.phone_busy(r.h)
+        std.hot.with_box_mut<app.Phone, ()>(r.h, |mut d: app.Phone| { app.auto.changed(mut d.front.s); app.auto.back(mut d.front.s) })
+        assert !app.phone_busy(r.h)
+        assert r.close()
+    }
+}
+
 test "Reduce Motion snaps geometry and restores the iOS scene preference" {
     let phone = ui.ios.Surface.new<u8>(16, .Light)
     app.phone_motion(mut phone.window, true)

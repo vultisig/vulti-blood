@@ -55,14 +55,14 @@ test "a device that is refused at the open vault's code: told, and the vault is 
         assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
         app.adding_tests.lock(mut t.b, t.wire)
         t.rounds(2)
-        assert t.a.seen().contains("AXButton Not linked") && t.a.w.press("Not linked") == ""
+        assert t.a.seen().contains("AXButton Show code") && t.a.w.press("Show code") == ""
         t.a.turn(t.wire)
         assert app.refresh_tests.change(mut t.b, 201, true)
         t.b.scan(t.a.w.s.shown_code(), t.wire)
         for _ in 0..4 { t.rounds(1) }
         assert t.a.kind() == "failed" && t.a.seen().contains("Not one of your devices") && t.a.w.s.open.there() && !t.b.w.s.open.there()
         t.a.w.send(.Done)
-        assert t.a.kind() == "unlocked" && t.a.seen().contains("AXButton Not linked")
+        assert t.a.kind() == "unlocked" && t.a.seen().contains("AXButton Show code")
         t.end()
     } catch { e => why(e) } }
 }

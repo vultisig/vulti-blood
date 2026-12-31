@@ -302,7 +302,7 @@ fn loaded(slot: u64, blob: [u8], plain: [u8], name: str, log: bool) -> Stored fa
         let it = r.members()
         while it.next(r) is .Some(m) { if m.name.own() is .Some(id) { if m.value.as_u64() is .Some(at) { s.recent.insert(id, at) } } }
     }
-    for k in ["addrs", "tcs", "tcs_at", "backup", "alone", "prev"] {
+    for k in ["addrs", "tcs", "tcs_at", "backup", "alone", "prev", "held_from"] {
         if d.root().get(k) is .Some(v) { s.others.push((k.clone(), std.text.from_utf8_slice(v.raw()) ?? "null")) }
     }
     s.slot = slot

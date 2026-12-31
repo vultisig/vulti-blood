@@ -31,8 +31,8 @@ const SAME: str = "="
 const ANDROID_FILL: str = "Choose Vulti as your autofill service in Settings. In Chrome, also allow another service."
 const NO_CAMERA: str = "Vulti is not allowed to use the camera. Turn on Camera in Settings."
 const SCAN_BY_PHONE: str = "Scan it with your phone's Camera app, then choose Vulti."
-const UNSYNCED: str = "{0} passwords saved on this phone haven't synced yet. Open Vulti near your other devices to sync them."
-const UNSYNCED_PC: str = "{0} passwords saved on this computer haven't synced yet. Open Vulti near your other devices to sync them."
+const UNSYNCED: str = "{0} passwords saved on this phone haven't synced yet. Open Vulti on your other devices to sync them."
+const UNSYNCED_PC: str = "{0} passwords saved on this computer haven't synced yet. Open Vulti on your other devices to sync them."
 const KEY_HERE: str = "The key is in this device and never leaves it."
 const DELETES: str = "Deletes it from all your devices, and the key from this device. Nothing signs with it again."
 const KEY_STAYS: str = "The SSH key was not deleted from this device."
@@ -41,7 +41,7 @@ const TAP_SHARE: str = "To add someone, tap Show share code. They scan it with t
 
 /// The Mac's text; then iOS's, Android's, Linux's and Windows's.
 pub const ROWS: [(str, [str; 4]); 38] = [
-    ("Turn on Touch ID for Vulti", ["Turn on Face ID for Vulti", NONE, NONE, NONE])
+    ("Turn on Touch ID for Vulti", ["Turn on Face ID for Vulti", "Fingerprint", NONE, NONE])
     ("Allow notifications in System Settings to receive reminders.", [NONE, NONE, NONE, NONE])
     ("SSH agent is on. To open Vulti at login, check Login Items in System Settings.", [NONE, NONE, NONE, NONE])
     ("SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.", [NONE, NONE, NONE, NONE])
@@ -75,7 +75,7 @@ pub const ROWS: [(str, [str; 4]); 38] = [
     ("That's a passkey sign-in code. Scan it with your iPhone's Camera app, then choose Vulti.", ["That's a passkey sign-in code. Scan it with the Camera app, then choose Vulti.", "That's a passkey sign-in code: scan it here, in the camera app.", SCAN_BY_PHONE, SCAN_BY_PHONE])
     // This device.
     ("Not in your vault on this Mac yet.", ["Not in your vault on this phone yet.", "Not in your vault on this phone yet.", "Not in your vault on this computer yet.", "Not in your vault on this computer yet."])
-    ("{0} passwords saved on this Mac haven't synced yet. Open Vulti near your other devices to sync them.", [UNSYNCED, UNSYNCED, UNSYNCED_PC, UNSYNCED_PC])
+    ("{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.", [UNSYNCED, UNSYNCED, UNSYNCED_PC, UNSYNCED_PC])
     ("Other accounts on this computer", [NONE, NONE, SAME, SAME])
     ("For an agent on this Mac. Chat websites (chatgpt.com, grok.com, Kimi, DeepSeek) cannot run it; their models can, through a tool like these. No tool gives the agent a password: the Vulti extension fills them in on each site, where an agent that reads the page can see them. Every new password waits under pending saves until the agent says the site took it.", [NONE, NONE, "", ""])
     // A file that is thrown away: a phone has no trash.

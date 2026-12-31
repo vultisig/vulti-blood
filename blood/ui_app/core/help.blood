@@ -16,6 +16,21 @@ pub struct Subject { id: str, group: str, title: str, desc: str, use_: Vec<Block
 pub struct Leaf { title: str, intro: Vec<str>, updated: str, note: str, body: Vec<Block> }
 pub struct Doc { intro: str, subjects: Vec<Subject>, privacy: Leaf, terms: Leaf }
 
+/// What the released app's text says of a thing that is not so here, and what stands there instead: nobody chooses the link's way (decision 97). The file itself is
+/// the site's and is not changed. help-check.py reads these lines and says when the site's text has none of them any more.
+pub const OURS: [(str, str); 3] = [
+    (" Settings, **On trial** turns iroh off and counts which one connected first.", "")
+    ("**A second way to connect, on trial:**", "**A second way to connect:**")
+    (" Settings, On trial has a switch and counts for each.", "")
+]
+/// Its sentences that name the switch in other words than those: a line of them is left out whole, for there is no such switch.
+const NOT_HERE: str = "On trial"
+fn ours(text: str) -> Option<str> {
+    let t = text.clone()
+    for o in OURS { t = t.replace(o.0, o.1) }
+    if t.contains(NOT_HERE) { .None } else { .Some(t) }
+}
+
 fn words(v: key_shares.sjson.Val) -> Option<Vec<str>> {
     if !v.is_array() { return .None }
     let out: Vec<str> = []
@@ -24,12 +39,15 @@ fn words(v: key_shares.sjson.Val) -> Option<Vec<str>> {
     .Some(out)
 }
 
+/// A list's lines, as this app says them.
+fn said(v: key_shares.sjson.Val) -> Option<Vec<str>> { .Some([t for l in words(v)? if ours(l) is .Some(t)]) }
+
 /// A kind of block that this version does not know is left out.
 fn block(v: key_shares.sjson.Val) -> Option<Option<Block>> {
     if v.get("h") is .Some(x) { return .Some(.Some(.Heading { text: x.own()? })) }
-    if v.get("p") is .Some(x) { return .Some(.Some(.Para { text: x.own()? })) }
-    if v.get("ul") is .Some(x) { return .Some(.Some(.List { items: words(x)?, numbered: false })) }
-    if v.get("ol") is .Some(x) { return .Some(.Some(.List { items: words(x)?, numbered: true })) }
+    if v.get("p") is .Some(x) { return .Some(if ours(x.own()?) is .Some(text) { .Some(.Para { text }) } else { .None }) }
+    if v.get("ul") is .Some(x) { return .Some(.Some(.List { items: said(x)?, numbered: false })) }
+    if v.get("ol") is .Some(x) { return .Some(.Some(.List { items: said(x)?, numbered: true })) }
     if v.get("table") is .Some(x) {
         let r = x.get("rows")?
         if !r.is_array() { return .None }

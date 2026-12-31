@@ -77,6 +77,7 @@ fn read(b: [u8]) -> Option<Got> {
 fn kind(t: app.backup_tests.Stage) -> str { t.w.s.screen.kind() }
 fn state(t: app.backup_tests.Stage) -> mac.sharing.State { app.shares.state(t.w.s.open) }
 fn events(t: app.backup_tests.Stage, kind: str, name: str) -> u32 { let n: u32 = 0; for a in t.w.s.open.contents.activity { if a.kind == kind && a.name == name { n += std.num.max(a.count, 1) } }; n }
+fn from_of(t: app.backup_tests.Stage, record: str) -> app.shares.Sender { app.shares.sender(state(t), app.shares.from(t.w.s.open), record) }
 fn mark(t: app.backup_tests.Stage) -> str { try { std.enc.hex_str(app.inbox.mark_of(app.stored.blob_of_vault(t.w.s.open.stored.vault)?)) } catch { app.call.Fault { .. } => "" } }
 
 /// The pages to the code: the share's own, from Settings.
@@ -115,6 +116,8 @@ test "a new person's device: the code, Share, the package it opens, a file, and 
         t.w.s.fill()
 
         let e = eve(move k5)
+        // Whose page has "Send code…".
+        t.w.s.words.os = .Mac
         let code = show(mut t, 100)
         let x = app.backup_tests.seen(mut t.w)
         assert kind(t) == "sharing" && x.contains("AXHeading Scan with their device") && x.contains("AXImage Vulti code") && x.contains("Keep this open until they answer.") && !x.contains(code)
@@ -169,7 +172,7 @@ test "a new person's device: the code, Share, the package it opens, a file, and 
     } catch { e => why(e) } }
 }
 
-test "a member again: no question, its saves join and are its own, one that changes what it may not is dropped" {
+test "a member again: no question, its saves join and are its own, one that would change what it may not waits for the owner" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let (k5, k7, k1) = (app.core_tests.soft_of(5)?, app.core_tests.soft_of(7)?, app.core_tests.soft_of(1)?)
         let t = app.backup_tests.stage()?
@@ -188,7 +191,11 @@ test "a member again: no question, its saves join and are its own, one that chan
         assert meet(mut t, mut e, 101, hello("Eve's phone", e.public, "a1a1", mark(t), "", T0 + 2000, [new.clone(), edit, [1, 2, 3]]))
         // One of them is looked at in each round.
         for _ in 0..5 { t.turn(102) }
-        assert kind(t) == "working" && t.w.s.open.contents.entries.len() == before + 1 && t.w.s.open.contents.pending.is_empty() && events(t, "saves_taken", "Eve's phone") == 3
+        // The edit changes nothing and is not lost: the owner sees it, and whose it is. What does not open is neither taken nor shown.
+        assert kind(t) == "working" && t.w.s.open.contents.entries.len() == before + 1 && events(t, "saves_taken", "Eve's phone") == 1 && events(t, "saves_held", "Eve's phone") == 1
+        let waits = t.w.s.open.contents.pending
+        assert waits.len() == 1 && waits[0].host == "ant.example" && waits[0].matches == [app.share_tests.id_of(t, "ant.example")]
+        assert from_of(t, waits[0].record) == .Member { id: "a1a1", name: "Eve's phone" }
         let id = app.share_tests.id_of(t, "new.example")
         assert state(t).ids == [id.clone()] && t.w.s.is_shared(id)
         let p = e.next(t.f)
@@ -212,6 +219,64 @@ test "a member again: no question, its saves join and are its own, one that chan
         assert f.next(t.f).t() == "share_removed" && kind(t) == "failed" && app.backup_tests.seen(mut t.w).contains("AXHeading No longer shared") && state(t).members.len() == 1
         t.turn(121)
         f.end()
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// Eve scans the code again with these saves, and gets the package. What is in it, by site and password.
+fn again(mut t: app.backup_tests.Stage, mut e: Eve, at: u64, saves: Vec<Vec<u8>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let n = saves.len()
+    if !meet(mut t, mut e, at, hello("Eve's phone", e.public, "a1a1", mark(t), "", 0, saves)) { return "not met" }
+    for _ in 0..2 * n + 3 { t.turn(at + 1) }
+    let g = e.open(e.next(t.f))
+    let _ = e.send(app.link.message("share_done"), t.f)
+    t.turn(at + 2)
+    let _ = t.w.press("Done")
+    t.turn(at + 3)
+    let out: Vec<str> = []
+    for x in g.all { out.push("${x.host} ${x.password}") }
+    out.sort()
+    std.text.join(out, ", ")
+}
+fn settled(mut t: app.backup_tests.Stage, at: u64, move how: app.session.Settled) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let record = t.w.s.open.contents.pending[0].record.clone()
+    t.w.send(.Settle { record, how: move how })
+    for _ in 0..3 { t.turn(at) }
+}
+
+test "a member's save that waits: Update leaves the owner's login unshared, Keep both shares the new one alone, Discard ends it for good; twenty wait and no more" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k5 = app.core_tests.soft_of(5)?
+        let t = app.backup_tests.stage()?
+        assert app.share_tests.stock(mut t)
+        let e = eve(move k5)
+        let m = app.share_tests.member("a1a1", "Eve's phone")
+        m.key = e.public.clone()
+        m.identity = std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(e.k, |mut k: app.device.Soft| -> Vec<u8> { k.identity.clone() })
+        assert app.share_tests.join(mut t, [m])
+        t.turn(100)
+        let ant = app.share_tests.id_of(t, "ant.example")
+        // Discard: sent again it does not come again, and it is told once.
+        let one = seal(t, "ant.example", "bob", "Test-1!first")
+        assert again(mut t, mut e, 110, [one.clone()]) == "" && t.w.s.open.contents.pending.len() == 1
+        assert again(mut t, mut e, 120, [one.clone()]) == "" && t.w.s.open.contents.pending.len() == 1 && events(t, "saves_held", "Eve's phone") == 1
+        settled(mut t, 130, .Reject)
+        assert t.w.s.open.contents.pending.is_empty()
+        assert again(mut t, mut e, 140, [one]) == "" && t.w.s.open.contents.pending.is_empty() && state(t).ids.is_empty()
+        // Update: the owner's login has it, and Eve gets nothing of it.
+        assert again(mut t, mut e, 150, [seal(t, "ant.example", "bob", "Test-1!second")]) == ""
+        settled(mut t, 160, .Update { id: ant.clone() })
+        assert t.w.s.open.contents.entries[t.w.s.entry(ant) ?? 0].password == "Test-1!second" && state(t).ids.is_empty() && again(mut t, mut e, 170, []) == ""
+        // Keep both: the one that is Eve's is shared with her, and the owner's is not.
+        assert again(mut t, mut e, 180, [seal(t, "ant.example", "bob", "Test-1!third")]) == ""
+        settled(mut t, 190, .AddAsNew)
+        assert state(t).ids.len() == 1 && state(t).ids[0] != ant && again(mut t, mut e, 200, []) == "ant.example Test-1!third"
+        // Twenty of hers wait; more are not taken.
+        let many: Vec<Vec<u8>> = []
+        for i in 0..23u64 { many.push(seal(t, "zebra.example", "ada", "Test-1!many $i")) }
+        let _ = again(mut t, mut e, 210, many)
+        assert t.w.s.open.contents.pending.len() == 20
         e.end()
         t.end()
     } catch { e => why(e) } }
@@ -351,6 +416,7 @@ fn asked(mut t: app.backup_tests.Stage, table: std.sync.Shared<std.sync.Mutex<ap
 test "Send code: the system's menu gets the code once, at the button; sent or closed says nothing, and one that did not come is told" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.backup_tests.stage()?
+        t.w.s.words.os = .Mac
         let code = show(mut t, 100)
         // The menu's place is the button's own, near enough to point at it.
         for size in [(460.0f32, 600.0f32), (900.0, 700.0), (460.0, 1200.0), (1600.0, 900.0)] {

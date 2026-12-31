@@ -1,4 +1,4 @@
-# The rig's desk, on the first of three rented machines (README.md). It runs what a known key has signed, there or by ssh on the two others.
+# The rig's desk, on the first of the rented machines (README.md). It runs what a known key has signed, there or by ssh on the others.
 # Nothing secret is kept on these machines and nothing of a person's: test keys and test vaults only.
 import base64, hashlib, http.server, json, os, re, secrets, subprocess, tempfile, threading, time
 
@@ -50,7 +50,7 @@ class Desk(http.server.BaseHTTPRequestHandler):
         body = self.rfile.read(n)
         if not signed(self.headers, body): return self.say(403)
         j = json.loads(body)
-        if not fresh(j["at"], j["once"]) or j["on"] not in ("a", "b", "c"): return self.say(409)
+        if not fresh(j["at"], j["once"]) or j["on"] not in ("a", "b", "c", "d", "e", "f"): return self.say(409)
         job = secrets.token_hex(16); os.makedirs(f"{HOME}/jobs/{job}")
         threading.Thread(target=work, args=(job, j), daemon=True).start()
         self.say(200, job.encode())

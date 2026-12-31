@@ -296,13 +296,16 @@ static NSString *VBReadyFolder(NSString *home) {
     [self endWhenNotSharing];
 }
 
-// A pair, a share or a sync waits while the person is in another app (pasting a code there): the time iOS allows goes to it.
+// A pair, a share or a sync waits while the person is in another app (pasting a code there): the time iOS allows goes to it. So does what was just saved,
+// with the vault locked. No display link runs meanwhile: the app is woken here once a second, for its own times.
 - (void)endWhenNotSharing {
     __weak Scene *me = self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         Scene *s = me;
         if (!s || s->_task == UIBackgroundTaskInvalid) return;
-        if (vulti_ios_busy(((Page *)s.window.rootViewController).blood.handle)) [s endWhenNotSharing]; else [s endTask];
+        BloodView *view = ((Page *)s.window.rootViewController).blood;
+        [view wake];
+        if (vulti_ios_busy(view.handle)) [s endWhenNotSharing]; else [s endTask];
     });
 }
 

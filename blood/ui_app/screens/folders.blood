@@ -257,12 +257,15 @@ fn folder_row(s: App, mut v: ui.View<Msg>, n: u64, c: app.look.Ink) {
     v.row("folder-$path", ui.Box { h: .Fixed { pt: PLAIN_ROW }, gap: 4.0, align: .Center }) { mut v =>
         menu_row(s, mut v, "open", "$name, $count", PLAIN_ROW, c, .Folder { path: path.clone() }, .Items { msg: .Folder { path: path.clone() } }) { mut v =>
             sign_at(mut v, "folder.fill", 22.0, c.primary)
-            let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.list_room(220.0))
-            app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_REGULAR, c.text)
-            v.decorative()
-            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            app.look.say(mut v, "count", count, app.look.SMALL, ui.FACE_REGULAR, c.dim)
-            v.decorative()
+            if s.narrow() { two_lines(mut v, name, count, s.list_room(48.0), c); v.spacer("gap", .Fill, .Fixed { pt: 1.0 }) }
+            else {
+                let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.list_room(220.0))
+                app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_REGULAR, c.text)
+                v.decorative()
+                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                app.look.say(mut v, "count", count, app.look.SMALL, ui.FACE_REGULAR, c.dim)
+                v.decorative()
+            }
             app.look.go(mut v, c, 8.0)
         }
     }
@@ -274,7 +277,7 @@ fn file_row(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     v.row("file-${e.id}", ui.Box { h: .Fixed { pt: ROW }, gap: 4.0, align: .Center }) { mut v =>
         menu_row(s, mut v, "open", "$one, $two", ROW, c, .Entry { id: e.id.clone() }, .Open { id: e.id.clone() }) { mut v =>
             sign_at(mut v, sign, if e.file is .Some(_) { 0.0 } else { 22.0 }, c.dim)
-            two_lines(mut v, one, two, s.list_room(130.0), c)
+            two_lines(mut v, one, two, s.list_room(if s.narrow() { 48.0 } else { 130.0 }), c)
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             app.look.go(mut v, c)
         }
@@ -331,9 +334,9 @@ fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
             for n in 0..s.items.tree.all.len() + 1 {
                 let path = if n == 0 { "" } else { s.items.tree.all[n - 1].clone() }
                 let name = if n == 0 { s.t("Files") } else { path.clone() }
-                if s.words.os == .Ios {
+                if s.words.os.phone() {
                     let on = phone_folder_ready(s) && s.sheet_no != 0 && here.is_some() && here != .Some(path.clone())
-                    ios_move_row(mut v, path, name, on, c.primary, .Items { msg: .MoveTo { id: id.clone(), folder: path.clone(), sheet_no: s.sheet_no } })
+                    phone_move_row(mut v, path, name, on, c.primary, .Items { msg: .MoveTo { id: id.clone(), folder: path.clone(), sheet_no: s.sheet_no } }, s.detail_touch(), s.preview_body_pt)
                     continue
                 }
                 v.row_ix(n, ui.Box { h: .Fixed { pt: 36.0 }, gap: 8.0, align: .Center }) { mut v =>
@@ -349,6 +352,6 @@ fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
 
 // Keep the path as the row identity when the destination list reorders.
 // The entire wrapped label is one menu command, including its padding.
-fn ios_move_row<M>(mut v: ui.View<M>, path: str, name: str, on: bool, tint: ui.Color, move msg: M) {
-    phone_plain_action(mut v, "move-$path", "to", name, 44.0, on, tint, move msg, true)
+fn phone_move_row<M>(mut v: ui.View<M>, path: str, name: str, on: bool, tint: ui.Color, move msg: M, high: f32 = 44.0, pt: f32 = app.look.BODY) {
+    phone_plain_action(mut v, "move-$path", "to", name, high, on, tint, move msg, true, pt)
 }

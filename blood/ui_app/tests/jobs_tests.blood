@@ -429,3 +429,49 @@ test "a window at rest after an unlock: each tick is a turn until the locked dev
         provide { app.device.Fixed(1766700200) } { s.end_app() }
     }
 }
+
+/// Puts `delta` into the log, in one call, as what another device sends is.
+fn came(log: u64, vault: u64, delta: [u8]) -> bool { try { let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(log, vault, delta, mut out))?; true } catch { app.call.Fault { .. } => false } }
+
+test "how far a log has come is asked while many records come in on another thread: it is what it was or what it is then" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.backup_tests.stage()?
+        let v = t.w.s.open.stored.vault
+        let few = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(t.w.s.open.stored.log, mut out))?
+        let many = app.call.made(|mut out| mac.log.vb_mac_vault_log_from_bytes(few, mut out))?
+        let has = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_summary(many, mut out))?
+        for i in 0..100u64 {
+            let f = app.shares.entries_frame([app.core_tests.login("site$i.example", "x", "Test-1!many $i", "", 1700000000)?])
+            app.session.add(many, app.call.bytes(8192, |mut out| mac.opening.vb_mac_vault_seal_entry(v, f.view_of()[4..], mut out))?)?
+        }
+        let delta = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_delta_for(many, has, mut out))?
+        let last = app.session.log_size(many)?
+        app.call.end(many)
+        for _ in 0..100 {
+            let log = app.call.made(|mut out| mac.log.vb_mac_vault_log_from_bytes(few, mut out))?
+            let first = app.session.log_size(log)?
+            assert last == first + 100
+            let good = false
+            scope {
+                let one = fork { came(log, v, delta) }
+                loop { let n = app.session.log_size(log)?; assert n == first || n == last; if n == last { break } }
+                good = std.tasks.Task.join_ok(move one)
+            }
+            app.call.end(log)
+            assert good
+        }
+        t.end()
+    } catch { app.call.Fault { .. } => { assert false } } }
+}
+
+test "how far a log has come ends with a number that is too low, and not with none, where records never stop coming in" {
+    let (n, asked, lives) = (40u64, 0u64, 340u64)
+    // Five more each time it is asked, and 300 beside those that live.
+    let got = app.session.steady(|| { asked += 1; n += 5; n }, || { lives += 5; lives })
+    assert got == 45 && got < n && asked < 1000
+    // They stop: the true one, five of them retired.
+    n = 40
+    asked = 0
+    lives = 35
+    assert app.session.steady(|| { asked += 1; if asked < 4 { n += 5 }; n }, || { lives += 5; lives }) == 60
+}

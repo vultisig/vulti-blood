@@ -16,7 +16,7 @@ The map is made from the tree each time, not kept in a list:
   * a file under blood/<m>/, m one of the modules the root's tests load (scripts/build-blood.sh --list), reaches harness-<m>'s package, every
     root package whose sources name the library of m (Lib::...("m"), libvb_m), and those that depend on them; any other module is not placed;
   * a file under harness-<x>/ of a harness outside the root workspace, or under blood/<x>/ of its module, reaches no test here: ELSEWHERE;
-  * anything else (Cargo.toml, Cargo.lock, BLOOD_VERSION, scripts/, seam/, vectors/, a module with no harness, a new top folder ...) is not placed. One file not placed: WHOLE.
+  * anything else (Cargo.toml, Cargo.lock, release/pins, scripts/, seam/, vectors/, a module with no harness, a new top folder ...) is not placed. One file not placed: WHOLE.
 """
 import json, os, re, subprocess, sys
 

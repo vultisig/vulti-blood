@@ -9,7 +9,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); out=${1:-$root/target/ui-shell}
 : "${BLOOD_SRC:?a clone of vultisig/blood}"
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-case "$(blood --version)" in "blood 0.0.27 "*) ;; *) echo "build: needs blood 0.0.27" >&2; exit 1 ;; esac
+"$root/scripts/compiler.sh" build
 pkg=$root/blood/ui_shell
 # The list the `names` probe looks up must be every constant the sources name.
 used=$(cat "$pkg"/[!n]*.blood | grep -v '^ *//' | grep -oE 'c"(k[A-Z]|AV|VN|NS)[A-Za-z0-9]+"' | sort -u)

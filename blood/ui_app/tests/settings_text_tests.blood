@@ -134,3 +134,29 @@ test "Android Help offline actions wrap inside the padded page" {
         }
     }
 }
+
+fn draw_action(on: bool, mut v: ui.View<app.Msg>) {
+    let c = app.look.ink(false)
+    let all: [(str, Option<ui.Color>); 3] = [("filled", .Some(c.primary)), ("clear", .Some(ui.Color.clear())), ("bare", .None)]
+    for (key, bg) in all {
+        app.look.wrapped_action(mut v, key, "Get", on, ui.Style { font: app.look.font(15.0, ui.FACE_SEMIBOLD), color: .Some(c.primary), bg, pad: ui.Insets.xy(12.0, 16.0) }, .Cancel)
+    }
+}
+
+test "a wrapped action with a ground is a box with its words in it, for the toolkit draws none behind a text" {
+    for on in [true, false] {
+        let scene = ui.Scene.open<app.Msg>(96, 300.0, 400.0)
+        let sh = ui.FakeShell {}
+        let _ = scene.step_with(on, mut sh, ui.OutlineText {}, draw_action)
+        let hit = scene.rect_of(ui.key("filled")) ?? ui.Rect.zero()
+        let words = scene.rect_of(ui.key("filled").child("t")) ?? ui.Rect.zero()
+        assert hit.w == 300.0 && hit.h >= 48.0
+        assert words.w == 276.0 && words.x == 12.0 && words.y == hit.y + 16.0
+        assert scene.rect_of(ui.key("clear").child("t")).is_none() && scene.rect_of(ui.key("bare").child("t")).is_none()
+        if on {
+            let control = scene.control(ui.key("filled")) ?? { assert false; return }
+            assert scene.pick(.Control, 150.0, hit.y + hit.h / 2.0) == .Some(control)
+            assert scene.pick(.Control, 2.0, hit.y + 2.0) == .Some(control)
+        }
+    }
+}

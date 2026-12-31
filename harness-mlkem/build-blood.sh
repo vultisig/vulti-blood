@@ -5,7 +5,7 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 PATH="$PATH:$HOME/.blood/bin"
 export PATH BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else the installed one; the hash tells the fork from upstream's
+"$root/scripts/compiler.sh" harness-mlkem   # release/pins' compiler and no other (VB_BLOOD=<version>: a trial)
 out="$root/target/m-mlkem/blood"
 # The archive in a directory of its own: with both in one, ld takes the .dylib.
 mkdir -p "$out/static"

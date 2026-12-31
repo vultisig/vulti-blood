@@ -29,6 +29,13 @@ pub fn inbox_msg(mut s: App, m: app.sharing.Msg, mut c: ui.Cmds<Msg>) -> bool {
         }
         .InboxDone => close_inbox(mut s)
         .InboxAll => if move std.mem.replace(mut s.sharing.inbox, .None) is .Some(i) { let x = move i; x.all = true; s.sharing.inbox = .Some(move x) }
+        .Sent { name, keep } => if s.sharing.inbox.is_some() {
+            if keep { s.todo.push(.Sharing { work: .Sent { name: name.clone(), keep } }) } else { s.sheet = .Sharing { sheet: .AskDropSent { name: name.clone() } } }
+        }
+        .DropSent => if s.sheet is .Sharing { sheet } { if sheet is .AskDropSent { name } {
+            s.todo.push(.Sharing { work: .Sent { name: name.clone(), keep: false } })
+            s.sheet = if s.sharing.inbox.is_some() { .Sharing { sheet: .Inbox } } else { .None }
+        } }
         .InboxUnlock => if s.sharing.inbox.is_some() { close_inbox(mut s); turned(mut s, .AskUnlock, mut c) }
         .InboxScan => if s.sharing.inbox.is_some() && !s.open.there() { close_inbox(mut s); turned(mut s, .Scan, mut c) }
         .Remind { on } => s.todo.push(.Sharing { work: .Remind { on } })
@@ -44,16 +51,20 @@ pub fn inbox_msg(mut s: App, m: app.sharing.Msg, mut c: ui.Cmds<Msg>) -> bool {
 pub fn App.count_unsynced(mut s: App) needs { app.device.Disk, app.host.Host } {
     let all = app.inbox.listed()
     let news = if s.open.there() { 0 } else { app.beside.news() }
-    if s.sharing.unsynced != all.len() || s.sharing.news != news { s.sharing.unsynced = all.len(); s.sharing.news = news; s.version += 1 }
+    let sent = app.member.sent()
+    if all.len() > s.sharing.unsynced { app.auto.changed(mut s) }
+    if s.sharing.unsynced != all.len() || s.sharing.news != news || s.sharing.sent != sent.len() { s.sharing.unsynced = all.len(); s.sharing.news = news; s.sharing.sent = sent.len(); s.version += 1 }
     if move std.mem.replace(mut s.sharing.inbox, .None) is .Some(was) {
         let i = move was
         let names: Vec<str> = []
         for x in all { names.push(x.name()) }
+        let went: Vec<str> = []
+        for x in sent { went.push(x.name.clone()) }
         // A row of what changed elsewhere is of no save here.
-        for r in mut i.rows { if !r.name.is_empty() && !names.contains(r.name) { r.wipe(); r.name = "gone" } }
-        i.rows.retain { r => r.name.is_empty() || names.contains(r.name) }
+        for r in mut i.rows { if !r.name.is_empty() && !(if r.kind == "sent" { went.contains(r.name) } else { names.contains(r.name) }) { r.wipe(); r.name = ""; r.kind = "gone" } }
+        i.rows.retain { r => r.kind != "gone" }
         let mine: u64 = 0
-        for r in i.rows { if !r.name.is_empty() { mine += 1 } }
+        for r in i.rows { if !r.name.is_empty() && r.kind != "sent" { mine += 1 } }
         i.more = names.len() - mine + i.unlisted
         s.sharing.inbox = .Some(move i)
     }
@@ -65,7 +76,7 @@ pub fn App.count_unsynced(mut s: App) needs { app.device.Disk, app.host.Host } {
     }
     if s.sharing.reminded == .Some((n, oldest)) { return }
     s.sharing.reminded = .Some((n, oldest))
-    let body = s.words.count(n, "{0} passwords saved on this Mac haven't synced yet. Open Vulti near your other devices to sync them.", [])
+    let body = s.words.count(n, "{0} passwords saved on this Mac haven't synced yet. Open Vulti on your other devices to sync them.", [])
     let _ = app.host.Host.now(.Remind { oldest: if n > 0 { .Some(oldest.to_i64()) } else { .None }, now: s.now.to_i64(), body })
 }
 
@@ -87,7 +98,7 @@ pub fn App.open_inbox(mut s: App) needs { app.device.Disk, app.host.Host } {
     s.count_unsynced()
     let locked = !s.open.there()
     let used = if locked { [] } else { app.inbox.used_elsewhere(s.open.contents, s.open.stored.device, s.now) }
-    if s.sharing.unsynced == 0 && (!locked || (app.beside.news_notes().is_empty() && app.relay.news_uses().is_empty())) {
+    if s.sharing.unsynced == 0 && s.sharing.sent == 0 && (!locked || (app.beside.news_notes().is_empty() && app.relay.news_uses().is_empty())) {
         // A count with no list to open: said as a count.
         s.inbox_opened(.Some(Inbox { used: move used, more: s.sharing.news, unlisted: s.sharing.news }), locked)
         return
@@ -111,8 +122,7 @@ pub fn App.inbox_opened(mut s: App, move got: Option<Inbox>, locked: bool) {
 fn inbox_button(s: App, mut v: ui.View<Msg>, side: f32, pt: f32, ink: ui.Color, c: app.look.Ink) {
     let n = s.sharing.unsynced + s.sharing.news
     v.stack("inbox", ui.Box.fixed(side, side)) { mut v =>
-        let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) })
-        v.button_box("do", if n > 0 { s.words.with("Inbox, {0} pending", ["$n"]) } else { s.t("Inbox") }, .Fill, .Fill, st, .Sharing { msg: .Inbox })
+        app.look.press(mut v, "do", if n > 0 { s.words.with("Inbox, {0} pending", ["$n"]) } else { s.t("Inbox") }, ui.Style { radius: 6.0 }, .Sharing { msg: .Inbox })
         v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center, justify: .Center }) { mut v =>
             v.decorative()
             app.look.symbol_as(mut v, "icon", if n > 0 { "tray.full" } else { "tray" }, pt, 1u8, ink)
@@ -172,10 +182,8 @@ fn draw_inbox(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             }
             inbox_section(s, mut v, "waits", "Pending Items", c) { mut v => inbox_pending(s, mut v, i, c) }
             inbox_section(s, mut v, "link", "Connection", c) { mut v =>
-                let tries = s.sharing.auto.tries.waiting(s.sharing.connected)
-                let rows: Vec<(str, str, bool)> = []
-                for x in s.sharing.connected { rows.push((x.0.clone(), bracketed(s.words.with("Connected ({0})", [if x.1.is_empty() { "" } else { s.t(x.1) }])), true)) }
-                for x in tries { rows.push((s.tried_name(x), x.line(s.words), false)) }
+                // Who is there, and nothing of who is not: the link looks for them by itself, and nobody has to do anything about it (decision 97).
+                let rows = [(x.0.clone(), bracketed(s.words.with("Connected ({0})", [if x.1.is_empty() { "" } else { s.t(x.1) }]))) for x in s.sharing.connected]
                 if rows.is_empty() { inbox_note(mut v, s.t("Not connected."), c) }
                 else {
                     inbox_card(mut v, c) { mut v => for k in 0..rows.len() {
@@ -183,7 +191,7 @@ fn draw_inbox(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                         let how = x.1
                         if k > 0 { v.row("r$k", ui.Box { pad: ui.Insets.xy(16.0, 0.0) }) { mut v => app.look.rule(mut v, "in", c) } }
                         v.row_ix(k, ui.Box { min_h: 42.0, gap: 12.0, align: .Center, pad: ui.Insets.xy(16.0, 10.0) }) { mut v =>
-                            app.look.symbol(mut v, "dot", "circle.fill", 8.0, if x.2 { c.primary } else { c.line })
+                            app.look.symbol(mut v, "dot", "circle.fill", 8.0, c.primary)
                             let f = app.look.font(app.look.CALLOUT, ui.FACE_REGULAR)
                             app.look.say(mut v, "name", app.look.fit(mut v, x.0, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.wide(420.0) - 116.0 - v.measure_text(how, f)), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
                             v.decorative()
@@ -196,8 +204,6 @@ fn draw_inbox(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                     } }
                 }
                 if !s.sharing.auto.synced_said.is_empty() { app.look.hint(mut v, "last", s.words.with("Last synced {0}.", [s.sharing.auto.synced_said.clone()]), c) }
-                let more = app.tries.hint(tries, !s.sharing.connected.is_empty(), s.words)
-                if !more.is_empty() { app.look.hint(mut v, "open", more, c) }
             }
         }
         v.row("buttons", ui.Box { justify: .Center }) { mut v => say_button(s, mut v, "done", "Done", .Primary, true, c, .Sharing { msg: .InboxDone }) }
@@ -205,14 +211,9 @@ fn draw_inbox(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
-/// `AppModel.deviceName`: as it called itself in a session, else as the open vault calls it, else its number.
-fn App.tried_name(s: App, x: app.tries.Try) -> str {
-    if x.key >= app.tries.OWNERS && s.sharing.auto.tries.name(x.pin).is_empty() { return s.t("Owner's device") }
-    s.known_name(x.pin, x.key)
-}
-/// The same of one of this vault's devices, tried or connected.
+/// `AppModel.deviceName`, of one of this vault's devices: as it called itself in a session, else as the open vault calls it, else its number.
 pub fn App.known_name(s: App, pin: [u8], id: u64) -> str {
-    let heard = s.sharing.auto.tries.name(pin)
+    let heard = s.sharing.auto.names.of(pin)
     if !heard.is_empty() { return heard }
     if s.open.there() { for n in s.open.stored.names { if n.0.to_u64() == id && !n.1.is_empty() { return n.1.clone() } } }
     s.words.with("Device {0}", ["$id"])
@@ -242,18 +243,37 @@ fn inbox_pending(s: App, mut v: ui.View<Msg>, i: Inbox, c: app.look.Ink) {
     // By time, the vault's own and the shared logins' together.
     let order: Vec<(u64, u64)> = []
     let (own, shared) = (i.more > 0, false)
-    for k in 0..i.rows.len() { order.push((i.rows[k].at, k)); if i.rows[k].shared { shared = true } else { own = true } }
+    for k in 0..i.rows.len() { order.push((i.rows[k].at, k)); if i.rows[k].kind == "sent" { continue }; if i.rows[k].shared { shared = true } else { own = true } }
     order.sort_by(|a: (u64, u64), b: (u64, u64)| b.0.cmp(a.0))
     if !order.is_empty() { inbox_card(mut v, c) { mut v => for k in 0..order.len() { inbox_row(s, mut v, k, i.rows[order[k].1], false, c) } } }
+    for k in 0..i.rows.len() { let r = i.rows[k]; if r.kind == "sent" && r.at != 0 && s.now >= r.at + app.member.SENT_FOR { sent_long(s, mut v, k, r, c) } }
     if i.more > 0 { app.look.hint(mut v, "more", s.words.with(if i.rows.is_empty() { "{0} pending" } else { "and {0} more" }, ["${i.more}"]), c) }
     v.col("lines", ui.Box { gap: 2.0, pad: ui.Insets.xy(6.0, 0.0) }) { mut v =>
         let lines = s.pending_lines(own, shared)
         for k in 0..lines.len() { app.look.hint(mut v, "l$k", lines[k], c) }
     }
     if locked && own {
-        v.row("leave", ui.Box { gap: 12.0, justify: .Center }) { mut v =>
-            say_button(s, mut v, "unlock", "Unlock", .Word, true, c, .Sharing { msg: .InboxUnlock })
-            say_button(s, mut v, "scan", "Scan", .Word, true, c, .Sharing { msg: .InboxScan })
+        if s.two_words() { v.row("leave", ui.Box { gap: 12.0, justify: .Center }) { mut v => inbox_leave(s, mut v, c) } } else { v.col("leave", ui.Box { align: .Center }) { mut v => inbox_leave(s, mut v, c) } }
+    }
+}
+fn inbox_leave(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    say_button(s, mut v, "unlock", "Unlock", .Word, true, c, .Sharing { msg: .InboxUnlock })
+    say_button(s, mut v, "scan", "Scan", .Word, true, c, .Sharing { msg: .InboxScan })
+}
+
+fn ask_drop_sent(s: App, name: str) -> AskBox {
+    let site = ""
+    if s.sharing.inbox is .Some(i) { for r in i.rows { if r.kind == "sent" && r.name == name { site = s.inbox_title(r) } } }
+    AskBox { title: s.words.with("Remove {0}?", [site]), text: s.t("It was sent, but the owner has not shown it since. Remove it, and this device no longer has it."), go: "Remove", on: true, msg: .Sharing { msg: .DropSent } }
+}
+
+/// It went, and the owner has not shown it since: nobody but the person knows whether it is wanted still.
+fn sent_long(s: App, mut v: ui.View<Msg>, k: u64, r: app.inbox.Row, c: app.look.Ink) {
+    v.col("long$k", ui.Box { gap: 8.0, pad: ui.Insets.xy(6.0, 0.0) }) { mut v =>
+        app.look.wrap(mut v, "t", "${s.inbox_title(r)}: ${s.t("Not taken in for 30 days. Keep it here?")}", app.look.CALLOUT, c.soft)
+        v.row("do", ui.Box { gap: 16.0 }) { mut v =>
+            app.look.button(mut v, "keep", s.t("Keep it"), .Link, true, c, .Sharing { msg: .Sent { name: r.name.clone(), keep: true } })
+            app.look.button(mut v, "drop", s.t("Remove"), .Link, true, c, .Sharing { msg: .Sent { name: r.name.clone(), keep: false } })
         }
     }
 }
@@ -286,7 +306,7 @@ fn App.inbox_title(s: App, r: app.inbox.Row) -> str {
 fn App.inbox_what(s: App, r: app.inbox.Row) -> str {
     match r.kind {
         "add" => s.t("Added"), "edit" => s.t("Edited"), "retire" => s.t("Retire asked"), "passkey" => s.t("Passkey added"), "file" => s.t("File added")
-        "carried" => s.t("Not in the vault yet"), "review" => s.t("Waiting for review")
+        "sent" => s.t("Sent, waiting for the owner"), "carried" => s.t("Not in the vault yet"), "review" => s.t("Waiting for review")
         "used" => if r.by.is_empty() { s.t("Used") } else { s.words.with("Used on {0}", [r.by.clone()]) }
         _ => s.t("Saved change")
     }
@@ -297,12 +317,25 @@ fn inbox_row(s: App, mut v: ui.View<Msg>, k: u64, r: app.inbox.Row, quiet: bool,
     if k > 0 { v.row("r$k", ui.Box { pad: ui.Insets.xy(16.0, 0.0) }) { mut v => app.look.rule(mut v, "in", c) } }
     let title = s.inbox_title(r)
     let what = if r.site.is_some() || r.kind == "carried" { s.inbox_what(r) } else { "" }
-    let ago = app.devices.ago(s.words, r.at, s.now)
+    let ago = if r.kind == "sent" && r.at == 0 { "" } else { app.devices.ago(s.words, r.at, s.now) }
     let when = if r.kind == "carried" { s.words.with("Came {0}", [ago]) } else { ago }
     // The panel's width less its own room and the row's. The right side is cut where the left would have no room.
     let room = s.wide(420.0) - 40.0 - 32.0 - 12.0
     let face = app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM)
     let short = app.look.fit(mut v, what, face, room * 0.55)
+    if s.narrow() {
+        // What it is and when, under the name.
+        v.col_ix(k, ui.Box { gap: 2.0, pad: ui.Insets.xy(16.0, 12.0) }) { mut v =>
+            app.look.wrap(mut v, "site", title, app.look.BODY, c.text)
+            v.decorative()
+            if !r.username.is_empty() { app.look.wrap(mut v, "user", r.username, app.look.CALLOUT, c.soft); v.decorative() }
+            if !what.is_empty() { app.look.wrap(mut v, "what", what, app.look.CALLOUT, if quiet { c.soft } else { c.review }); v.decorative() }
+            app.look.wrap(mut v, "when", when, app.look.SMALL, c.soft)
+            v.decorative()
+        }
+        inbox_said(mut v, title, r.username, what, when)
+        return
+    }
     let left = room - std.num.max(v.measure_text(short, face), v.measure_text(when, app.look.font(app.look.SMALL, ui.FACE_REGULAR))) - 2.0
     v.row_ix(k, ui.Box { gap: 12.0, align: .Start, pad: ui.Insets.xy(16.0, 12.0) }) { mut v =>
         v.col("a", ui.Box { gap: 2.0 }) { mut v =>
@@ -316,8 +349,11 @@ fn inbox_row(s: App, mut v: ui.View<Msg>, k: u64, r: app.inbox.Row, quiet: bool,
             v.decorative()
         }
     }
-    let said = title
-    for t in [r.username.clone(), what, when] { if !t.is_empty() { said.push(", $t") } }
+    inbox_said(mut v, title, r.username, what, when)
+}
+fn inbox_said(mut v: ui.View<Msg>, title: str, who: str, what: str, when: str) {
+    let said = title.clone()
+    for t in [who.clone(), what.clone(), when.clone()] { if !t.is_empty() { said.push(", $t") } }
     v.describe(0, said)
     v.describe_role(.Label)
 }

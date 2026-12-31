@@ -47,6 +47,7 @@ pub layer Late(way: road.Road, held: std.sync.Shared<std.sync.Mutex<app.net_iden
     fn known(addresses: [str]) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.known(addresses) } }
     fn met() -> Option<(str, bool, u8)> { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.met() } }
     fn done(sid: str, again: Option<u64>) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.done(sid, again) } }
+    fn soon(id: u8) -> bool { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.soon(id) } }
     fn tried(id: u8) -> str { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.tried(id) } }
     fn map_wanted() -> Option<str> { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.map_wanted() } }
     fn map_read(text: str) { provide { app.link.Real(way, app.net_identity.Held {}, store, logged) } { app.link.Link.map_read(text) } }

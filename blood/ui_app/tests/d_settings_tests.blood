@@ -23,6 +23,15 @@ test "help.json is read whole or not at all; a kind of block that is new is left
     }
 }
 
+test "the help speaks of no switch for the link's way: the site's sentences about it go, the rest stays, and a line that names it in other words is left out" {
+    let old = "Apart, they use tailcat, and iroh beside it. Settings, **On trial** turns iroh off and counts which one connected first."
+    let listed = "**A second way to connect, on trial:** iroh beside tailcat. Settings, On trial has a switch and counts for each. iroh uses free public relays."
+    let d = app.help.read(std.bytes.of_str(HELP.replace("{\"p\":\"Only when it is open.\"}", "{\"p\":\"$old\"},{\"p\":\"See On trial.\"}").replace("{\"ul\":[\"a\",\"b\"]}", "{\"ul\":[\"a\",\"$listed\",\"Turn it off under On trial.\"]}"))) ?? { assert false; return }
+    assert d.subjects[0].tech.len() == 2
+    assert d.subjects[0].tech[1] is .Para { text } && text == "Apart, they use tailcat, and iroh beside it."
+    assert d.subjects[1].use_[0] is .List { items, .. } && items == ["a", "**A second way to connect:** iroh beside tailcat. iroh uses free public relays."]
+}
+
 fn said(r: app.help.Run) -> str { "${match r.look { .Plain => "", .Bold => "b:", .Code => "c:", .Link => "l:" }}${r.text}" }
 
 test "a line's bold, code and links; what is not whole stays as it is; a link goes to a page of ours, to https, or nowhere" {
@@ -277,6 +286,7 @@ test "the links of the steps: the address is copied and the browser started; wha
         for n in 0..ui_shell.open.BROWSERS.len() {
             let b = ui_shell.open.BROWSERS[n]
             let s = app.App.new(app.words.Words.english())
+            s.words.os = .Mac
             s.screen = .Unlocked
             s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
             s.sheet = .System { sheet: .Steps { browser: n } }
@@ -293,6 +303,7 @@ test "the links of the steps: the address is copied and the browser started; wha
         }
         for (a, fine) in [(0u64, true), (1, false), (2, false)] {
             let s = app.App.new(app.words.Words.english())
+            s.words.os = .Mac
             s.screen = .Unlocked
             s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
             s.sheet = .System { sheet: .Steps { browser: app.system.SAFARI } }
@@ -309,6 +320,7 @@ test "the links of the steps: the address is copied and the browser started; wha
         // A link of the help on a Mac: a mail is a mail, and what does not open is said.
         for to in ["https://vulti.org/x", "https://vulti.org/mailto:a@b.example"] {
             let s = app.App.new(app.words.Words.english())
+            s.words.os = .Mac
             s.screen = .Unlocked
             s.path = [.Settings, .System { page: .Help { paper: .Privacy } }]
             s.system.about.doc = .Some(doc())

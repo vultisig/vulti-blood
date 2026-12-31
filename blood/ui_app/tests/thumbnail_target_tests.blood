@@ -14,7 +14,7 @@ fn thumbnail_sample(x: ThumbnailSample, mut v: ui.View<Msg>) {
     }
 }
 
-test "phone previews keep a full touch target for panoramas and retain the individual file title" {
+test "previews keep a full touch target for panoramas and retain the individual file title" {
     for os in [app.os.Os.Android, .Ios, .Mac, .Linux, .Windows] {
         let wide: f32 = if os.phone() { 120.0 } else { 280.0 }
         let scene = ui.Scene.open<Msg>(64, wide, 320.0)
@@ -30,11 +30,6 @@ test "phone previews keep a full touch target for panoramas and retain the indiv
                 let high = (scene.rect_of(box) ?? ui.Rect.zero()).h
                 let image = scene.rect_of(face.child("picture")) ?? ui.Rect.zero()
                 assert image.h == tall && image.y + image.h <= high
-                if os.desktop() {
-                    assert high == tall && scene.control(button).is_none()
-                    assert scene.rect_of(face.child("hint")).is_none()
-                    continue
-                }
                 let hint = scene.rect_of(face.child("hint")) ?? ui.Rect.zero()
                 assert hint.w > 0.0 && hint.x >= 0.0 && hint.x + hint.w <= wide
                 assert hint.y >= image.y + image.h && hint.y + hint.h <= high

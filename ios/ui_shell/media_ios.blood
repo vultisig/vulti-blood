@@ -56,7 +56,7 @@ fn media_with(move job: Job) -> Answer needs { ui_shell.picture.Images } {
             defer image.zeroize()
             match move ui_shell.picture.Images.pixels(image, side) { .Some(pixels) => .Pixels { pixels: move pixels }, .None => .No }
         }
-        .Page { pdf, side } => {
+        .Page { pdf, side, .. } => {
             defer pdf.zeroize()
             match move ui_shell.picture.Images.page(pdf, side) { .Some(pixels) => .Pixels { pixels: move pixels }, .None => .No }
         }

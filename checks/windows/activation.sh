@@ -1,5 +1,5 @@
 #!/bin/bash
-# Synthetic Win32 window list. Run on Linux without a desktop or Wine.
+# Synthetic Win32 window list: which window is brought to the front, and when nobody can see it (vw_hidden). Run on Linux without a desktop or Wine.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 t=$(mktemp -d)
@@ -16,6 +16,7 @@ typedef DWORD HANDLE;
 enum { TRUE = 1, FALSE = 0, PROCESS_QUERY_LIMITED_INFORMATION = 4096, CSTR_EQUAL = 2, SW_RESTORE = 9 };
 static HWND foreground, restored;
 static unsigned opened, closed;
+static DWORD cloak; static int is_shown, no_dwm, locked, desks;
 static DWORD GetCurrentProcessId(void) { return 7; }
 static HANDLE GetCurrentProcess(void) { return 7; }
 static HANDLE OpenProcess(int flags, int inherit, DWORD pid) {
@@ -34,7 +35,14 @@ static int CompareStringOrdinal(wchar_t *a, int n, wchar_t *b, int m, int ignore
     assert(ignore_case && n == m); return wcsncmp(a,b,n) == 0 ? CSTR_EQUAL : 1;
 }
 static DWORD GetWindowThreadProcessId(HWND w, DWORD *pid) { *pid = w->pid; return *pid; }
-static int IsIconic(HWND w) { return w->pid == 7; }
+static int IsIconic(HWND w) { return w->pid == 7 && !is_shown; }
+// Another virtual desktop cloaks a window; at the lock and before a question for rights the desktop that has the input is not this program's to open.
+typedef void *HDESK;
+enum { DWMWA_CLOAKED = 14, DESKTOP_READOBJECTS = 1 };
+#define SUCCEEDED(h) ((h) >= 0)
+static int DwmGetWindowAttribute(HWND w, int what, void *to, DWORD n) { assert(w && what == DWMWA_CLOAKED && n == sizeof(DWORD)); *(DWORD *)to = cloak; return no_dwm ? -1 : 0; }
+static HDESK OpenInputDesktop(DWORD how, int inherit, DWORD rights) { assert(!how && !inherit && rights == DESKTOP_READOBJECTS); if (locked) return NULL; desks++; return &desks; }
+static void CloseDesktop(HDESK d) { assert(d == &desks); desks--; }
 static void ShowWindow(HWND w, int mode) { assert(mode == SW_RESTORE); restored = w; }
 static void SetForegroundWindow(HWND w) { foreground = w; }
 static Window windows[] = {
@@ -65,6 +73,14 @@ int main(void) {
     bring_window();
     assert(foreground == &windows[6] && restored == foreground);
     assert(opened && opened == closed);
+    // Before there is a window it counts as seen; the window is looked for until it is there.
+    count = 6; assert(!vw_hidden());
+    count = 7; assert(vw_hidden());                                     // minimised
+    is_shown = 1; assert(!vw_hidden());
+    cloak = 2; assert(vw_hidden()); no_dwm = 1; assert(!vw_hidden());   // on another desktop; Windows does not say
+    no_dwm = 0; cloak = 0; locked = 1; assert(vw_hidden());             // the lock
+    locked = 0; assert(!vw_hidden() && !desks);
+    count = 6; assert(!vw_hidden());                // its window went, and there is no other yet
 }
 C
 "${CC:-cc}" -std=c17 -Wall -Wextra -Werror -O2 "$t/test.c" -o "$t/activate"

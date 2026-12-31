@@ -191,16 +191,25 @@ fn login_of(code: vault.entry.Totp, now: u64) -> vault.entry.Entry needs { std.s
     i.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "entry" } }
 }
 
-/// Where the person put the code `i`: what they chose, else the first login that fits.
+/// Where the person put the code `i`; none: it makes a new login, and the sheet says so.
 fn App.chosen(s: App, i: u64) -> Option<str> {
     for c in s.items.codes.choice { if c.0 == i { return .Some(c.1.clone()) } }
     .None
+}
+
+/// Whether the code `i` can go to the login `id`: that has no code, and no other code of this import goes there.
+fn App.may_take(s: App, i: u64, id: str) -> bool {
+    if s.takes_code(id).is_none() { return false }
+    for c in s.items.codes.choice { if c.0 != i && c.1 == id { return false } }
+    for n in 0..s.items.codes.plan.len() { if n != i { if s.items.codes.plan[n] is .Attach { id: x } { if x == id { return false } } } }
+    true
 }
 
 fn choose_place(mut s: App, at: u64, id: str) {
     if at >= s.items.codes.plan.len() { return }
     let .Choose { ids } = s.items.codes.plan[at] else { return }
     if !id.is_empty() && !ids.contains(id) { return }
+    if !id.is_empty() && !s.may_take(at, id) { return }
     s.items.codes.choice.retain { c => c.0 != at }
     s.items.codes.choice.push((at, id.clone()))
     s.items.codes.open = .None
@@ -288,12 +297,15 @@ fn code_place(s: App, mut v: ui.View<Msg>, i: u64, wide: f32, c: app.look.Ink) {
             .New { .. } => plain_row(mut v, "to", s.t("New login"), app.look.fit(mut v, app.b.site_from(t.issuer), body, room), c)
             .Choose { ids } => {
                 // STAND-IN for the Mac's pop-up menu: the logins that fit, under the row.
-                let to = s.chosen(i) ?? (if ids.is_empty() { "" } else { ids[0].clone() })
+                // What stands here is what Import does: nothing is taken for chosen that the person did not choose.
+                let to = s.chosen(i) ?? ""
+                if s.takes_code(to).is_none() { to = "" }
                 let name = app.look.fit(mut v, if to.is_empty() { s.t("New login") } else { s.login_name(to) }, body, room)
                 link_row(s, mut v, "to", s.t("Add to"), name, c.word, c, .Items { msg: .OpenPlace { at: i } })
                 if d.open == .Some(i) {
                     for n in 0..ids.len() + 1 {
                         let id = if n < ids.len() { ids[n].clone() } else { "" }
+                        if !id.is_empty() && !s.may_take(i, id) { continue }
                         let name = if id.is_empty() { s.t("New login") } else { s.login_name(id) }
                         v.row("p$n", ui.Box { h: .Fixed { pt: 30.0 }, align: .Center }) { mut v =>
                             app.look.button(mut v, "to", app.look.fit(mut v, name, body, wide - 60.0), .Link, id != to, c, .Items { msg: .PlaceCode { at: i, id } })

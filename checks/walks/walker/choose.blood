@@ -58,6 +58,16 @@ pub fn World.choose(mut w: World) -> str {
     if w.apart {
         if w.lot.once(8) { return "W\tpass\t${1 + w.lot.below(9)}" }
         if w.lot.once(18) { return "W\tshare\t$me" }
+        if w.devs[i].up && w.devs[i].w.s.sharing.ship.is_some() && w.lot.once(16) {
+            w.stock.push("$me\thome")
+            for _ in 0..1 + w.lot.below(3) { let l = w.for_owner(i); w.stock.push(l) }
+            if w.lot.once(3) { let what = w.one_of(["label", "labelled", "same", "retire"]); w.stock.push("W\tforge\t$me\t$what\t${w.lot.below(20)}") }
+            if w.lot.once(4) { w.stock.push("$me\tkill"); w.stock.push("$me\tstart") }
+            if !w.lot.once(4) { w.stock.push("W\tshare\t${letter(1 - i)}") }
+            // Over a month later the Inbox asks whether it is wanted still.
+            if w.lot.once(6) { for l in ["home", "clock\t2600000", "press\tInbox\t0", "press\t${w.one_of(["Remove", "Remove", "Keep it"])}\t0", "press\t${w.one_of(["Remove", "Remove", "Cancel"])}\t0"] { w.stock.push("$me\t$l") } }
+            return "$me\tlock"
+        }
         if w.harsh && w.lot.once(25) { return "W\till\t${w.one_of(["drop", "double", "swap", "break", "vanish"])}\t${w.lot.below(12)}" }
         // What is shared, by kind and one by one.
         let t = w.devs[i].w.s
@@ -121,6 +131,19 @@ pub fn World.choose(mut w: World) -> str {
     if s.sheet == (app.Sheet.System { sheet: .BotAsk }) || s.sheet == (app.Sheet.System { sheet: .AgentAccess }) {
         if w.lot.once(2) { return "$me\tpress\t${w.one_of(["All", "Allow", "Allow"])}\t0" }
     }
+    // A file, whole: opened from its page, and its parts turned.
+    if there && !form && s.file_page().is_some() && w.lot.once(3) { return "$me\tview" }
+    if there && !form && screen == "unlocked" && w.lot.once(40) {
+        let of = w.one_of(["text", "picture", "long", "long", "pdf", "torn"])
+        w.stock.push("$me\tlook\tfile")
+        w.stock.push("$me\tview")
+        return "$me\tdropped\t$of"
+    }
+    if s.sheet == (app.Sheet.Items { sheet: .FilePreview }) && !w.lot.once(4) {
+        let all: Vec<(str, u64, u64)> = []
+        for x in pressables(w.devs[i].w) { if x.0 != "Done" { all.push(x.clone()) } }
+        if !all.is_empty() { let x = all[w.lot.below(all.len())].clone(); return "$me\tpress\t${x.0}\t${x.1}" }
+    }
     // The pages of what is shared: into them, and not only past them.
     if there && !form && s.path.len() > 1 && s.path[1] is .Sharing { .. } && w.lot.once(2) {
         let p = pressables(w.devs[i].w)
@@ -129,6 +152,11 @@ pub fn World.choose(mut w: World) -> str {
     if there && !form && screen == "unlocked" && !app.shares.state(s.open).members.is_empty() && w.lot.once(12) { return "$me\tpage\tsharing\t${if w.lot.once(3) { "" } else { "${w.lot.below(3)}" }}" }
     let busy = w.devs[i].w.s.system.grant.is_some()
     if !w.apart && w.lot.once(if busy { 5 } else { 9 }) { let l = w.helper_line(there, form, busy); if !l.is_empty() { return "$me\t$l" } }
+    if (there && screen == "unlocked" || screen == "locked") && !form {
+        if there && w.lot.once(45) { return "$me\tbackup" }
+        if w.lot.once(if there { 45 } else { 90 }) { return "$me\trestore" }
+        if w.apart && w.lot.once(40) { return "W\tcarry\t$me\t${letter(1 - i)}" }
+    }
     if there && screen == "unlocked" {
         // Some vaults are large, with several logins of one site: a list has other ways then.
         if !form && s.open.contents.entries.len() < 60 && w.lot.once(160) { return "$me\tmany\t${40 + w.lot.below(160)}" }
@@ -152,7 +180,7 @@ pub fn World.choose(mut w: World) -> str {
             let text = "Nb${w.made} ${w.one_of(["slow heron", "é漢 🔑", "**bold** and _it_", "- [ ] a box", "# A heading", "https://example.com/x"])}"
             return match w.lot.below(12) {
                 0 | 1 | 2 => "$me\tnote\t$text", 3 | 4 => "$me\tmore\t${w.lot.below(20)}\t$text", 5 => "$me\tmore\t${w.lot.below(20)}\t"
-                6 => "$me\tdropped\t${w.one_of(["text", "picture"])}", 7 => "$me\tfolder\tBox ${w.lot.below(6)}", 8 => "$me\trow\tfolder\t${w.lot.below(6)}\t${w.lot.below(4)}"
+                6 => "$me\tdropped\t${w.one_of(["text", "picture", "long", "long", "pdf", "torn"])}", 7 => "$me\tfolder\tBox ${w.lot.below(6)}", 8 => "$me\trow\tfolder\t${w.lot.below(6)}\t${w.lot.below(4)}"
                 _ => "$me\trow\tentry\t${w.lot.below(60)}\t${w.lot.below(12)}"
             }
         }
@@ -194,6 +222,16 @@ fn is_secret(w: app.walk.Walk, k: u64) -> bool {
     false
 }
 
+/// A login for the owner of what is shared with `i`, saved while it is locked: often one of theirs that is not shared, which the owner is asked about then
+/// (decision 72). By chance alone it hardly ever comes.
+fn World.for_owner(mut w: World, i: u64) -> str {
+    let given = w.devs[1 - i].last.clone()
+    let some: Vec<str> = []
+    for f in given { if f.login.contains("|") && !f.password.is_empty() && f.login.is_ascii() { some.push(f.login.clone()) } }
+    let l = if some.is_empty() || w.lot.once(4) { "${w.one_of(SITES)}|${w.one_of(USERS)}" } else { some[w.lot.below(some.len())].clone() }
+    let k = l.find("|") ?? 0
+    "${letter(i)}\tadd\t${l[..k]}\t${l[k + 1..]}\t${w.secret()}\tnote ${w.lot.below(100)}\ttheirs"
+}
 fn World.add_line(mut w: World, me: str) -> str { "$me\tadd\t${w.one_of(SITES)}\t${w.one_of(USERS)}\t${w.secret()}\tnote ${w.lot.below(100)}" }
 
 const PAGES: [str; 8] = ["amber.example", "bridge.example", "copper.example", "www.amber.example", "delta.example", "none.example", "ember.co.uk", "garnet"]

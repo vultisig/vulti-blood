@@ -1,0 +1,4 @@
+Package {
+    name: "stdsame"
+    version: "0.1.0"
+}

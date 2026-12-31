@@ -46,11 +46,9 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
     fn pairing_display(on: bool) { ui_shell.app.pairing_display(on) }
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         if job is .Allow { what: .Network, ask, .. } {
-            if !ask { return 0 }
+            if !ask || std.sync.Shared.with_mutex<Desk, bool>(desk, |mut d: Desk| -> bool { d.echo.is_some() }) { return 0 }
             let e = app.echo_begin(app.echo_name(), app.MAC_REFUSED_FOR)
-            let (had, n) = std.sync.Shared.with_mutex<Desk, (Option<(u64, u64)>, u64)>(desk, |mut d: Desk| -> (Option<(u64, u64)>, u64) { d.last += 1; (std.mem.replace(mut d.echo, .Some((d.last, e))), d.last) })
-            if had is .Some(x) { let _ = app.echo_answer(x.1, 0, true, true) }
-            return n
+            return std.sync.Shared.with_mutex<Desk, u64>(desk, |mut d: Desk| -> u64 { d.last += 1; d.echo = .Some((d.last, e)); d.last })
         }
         // Safari's is asked for by the name of its extension, which the app knows.
         let job = if job is .Allow { what: .Extension, .. } { ui_shell.jobs.Job.SafariOn { extension: app.own_name.SAFARI.clone() } } else { move job }
@@ -86,6 +84,8 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
             }
             // The one that a no to is macOS's: the local network.
             .AppSettings => yes(ui_shell.open.network_settings())
+            .Hidden => yes(ui_shell.app.hidden())
+            .ByProcessor => .No
             .Joins | .Pasted { .. } | .CameraShot { .. } => .No
             .CameraSettings => yes(ui_shell.open.camera_settings())
             .CameraSees { camera, on } => {

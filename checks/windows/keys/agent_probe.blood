@@ -1,0 +1,12 @@
+// keys-port.exe agent      from the folder of an installed app: the texts of "Let an agent change them" (screens/d_setup.blood) as the app there has them, by what Windows says
+// of the program's own folder. `=== NAME` before each. checks/windows/agent.mjs does what they say.
+namespace app.host
+
+pub fn agent_texts() -> u8 needs { std.sys.Stdio, Win32 } {
+    let t = asked(TONGUE, "", 0) ?? ""
+    let helper = app.system.helper_of(t[0..t.find("\n") ?? t.len()])
+    app.say("=== Claude\n${app.system.Setup.Claude.prompt(helper)}")
+    app.say("=== Codex\n${app.system.Setup.Codex.prompt(helper)}")
+    app.say("=== Other\n${app.system.Setup.Other.prompt(helper)}")
+    0
+}
