@@ -27,6 +27,8 @@ The programs that run against a released device, in a network of this machine al
         move.py  VULTI_UI W v26.9 NEW/run               # a vault moves across and back: backup with the kit, Add device, files
         large.py VULTI_UI W v26.9 NEW/run 10000 [released]
         reach.py VULTI_UI W v26.9 NEW/run tailcat tailcat,tailscale,local     # each way there is, the released device showing the codes with `hosted`
+        silent.py VULTI_UI W NEW/run FIRST SECOND 4      # FIRST, SECOND: app or v26.9; every connection goes silent: how long until both are level again
+        two.py  APPLE_UI W v26.9 NEW/run                # two vaults, both on one released device (26.7 on) and both in the app
 
 `VULTI_UI` is the app as `blood/ui_app/workspace.sh` makes it, `blood build app.main --release`. `APPLE_UI` is that with `apple.patch` on `app/main.blood` (patch -p0 in the
 workspace): the test driver's disk is `<folder>/own` and `<folder>/group`, found by `app.places.select_home`. `DESK_UI` with `desk.patch`: the released store under its own
@@ -38,5 +40,6 @@ Versions: `v26.6` to `v26.9`; `pin`, 3f6bfc16 with its Rust; `blood`, 3f6bfc16's
 |---|---|
 | `Driver.kt` | compiled once with each version's own engine and engine-test; only Java types cross (`Side.java`) |
 | `Upgrade.kt`, `Mixed.kt`, `Kinds.kt`, `Folders.kt`, `Reach.kt`, `Serve.kt` | the controller, one process, a class loader for each version |
+| `Two.kt` | a released device with its two homes, compiled into the driver of 26.7 and later |
 | `Net.java` | the local network, with connections cut at a random byte |
 | `clock.c` | the time of day as the controller says: two versions open a vault in one instant |

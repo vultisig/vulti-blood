@@ -31,7 +31,7 @@ vt_is() { # vt_is <compiler> <version>
 }
 
 vt_core() { # the compiler of the core packages, on PATH
-    vt_is blood "${VB_BLOOD:-$(sed -n 's/^blood \([0-9.]*\) .*/\1/p' "$vt_top/BLOOD_VERSION")}"
+    vt_pinned=$(sed -n 's/^blood \([0-9.]*\) .*/\1/p' "$vt_top/BLOOD_VERSION"); vt_is blood "${VB_BLOOD:-$vt_pinned}"
 }
 
 vt_proof() { # the compiler that builds the proof tools of fe71aaef, on PATH

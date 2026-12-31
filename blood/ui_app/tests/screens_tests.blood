@@ -26,11 +26,15 @@ fn holds(t: Option<ui.SecretText>, want: str) -> bool { if t is .Some(x) { x.wit
 
 pub fn write(mut w: app.walk.Walk, name: str, text: str) { assert w.type_into(name, text) == "" }
 
+/// A test that makes its vault once more in the same files: the one from before goes first. The app writes no vault over another one.
+pub fn make_room(slot: u64) needs { app.device.Disk } fails { app.call.Fault } { app.device.Disk.remove(app.stored.file_of(slot)?) }
+
 /// An open vault with logins and a card, all of a test's own.
 pub fn full(n: u64) -> app.App needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let s = app.App.new(app.words.Words.english())
     s.now = T0 + 100
     let f = app.stored.find("blood test one")?
+    make_room(f.slot)?
     s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
     // With a code, as the released app makes one: its backup is not asked for first.
     s.alone.with_code = true
@@ -494,6 +498,7 @@ layer Full(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device
     fn write(_name: str, _bytes: [u8]) -> bool { false }
     fn remove(_name: str) { }
     fn names(_folder: str) -> Vec<str> { ["x"] }
+    fn checked_names(_folder: str) -> Option<Vec<str>> { .Some(["x"]) }
 }
 
 test "a save that is refused says so in the form, which keeps what was typed; a row out of view is reached" {

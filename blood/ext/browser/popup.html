@@ -4,29 +4,30 @@
     <meta charset="utf-8" />
     <title>Vulti</title>
     <style>
-      /* The apps' colours (desktop Theme.kt): warm paper, gold actions. */
+      /* The app's colours (blood/ui_app/screens/look.blood `ink`): red actions on its paper. */
       :root {
         color-scheme: light dark;
-        --bg: #fff8f4; --fg: #3a3125; --muted: #695d4f; --line: #e9dccb;
-        --card: #f7ecdf; --field: #ffffff;
-        --gold: #7d581d; --on-gold: #fff8f2; --tonal: #ffdeb4; --on-tonal: #644206;
-        --error: #a73b21;
+        --bg: #fef5f6; --fg: #392628; --muted: #665254; --line: #ece3e4;
+        --card: #f6e1e2; --field: #fffbfc;
+        --accent: #b3122a; --on-accent: #fff7f7; --tonal: #ffb3b3; --on-tonal: #5f0a17;
+        --error: #8b1d8f;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #120d08; --fg: #f3e3d1; --muted: #b7a998; --line: #2d2419;
-          --card: #1f1810; --field: #18120b;
-          --gold: #e9c088; --on-gold: #3f2c0a; --tonal: #4a3820; --on-tonal: #ffdeb4;
-          --error: #f97758;
+          --bg: #120809; --fg: #efd5d7; --muted: #b39c9e; --line: #241b1c;
+          --card: #1e1112; --field: #190f10;
+          --accent: #ff4a55; --on-accent: #26000a; --tonal: #7a1020; --on-tonal: #ffdad9;
+          --error: #f0a0f5;
         }
       }
       /* The vault colours (docs/SPEC.md 6.37): a device with two vaults gives
-         each one of these eight, with the apps' own numbers (HomeTones in
-         Homes.kt; scripts/colours.py checks they match). Each has an accent and the
+         each one of these eight; the accents are the app's own (blood/ui_app/screens/orbit_art.blood
+         `vault_colour`; mac/ui-shell/extension/test.sh checks they match). Each has an accent and the
          text on it, and on the body the paper, text, cards and lines tinted with it.
-         Any other name is gold. */
-      /* vault colours: scripts/colours.py write */
-      [data-vault] { --vault: #7d581d; --on-vault: #fff8f2; }
+         Any other name is red, as a device's first vault is. */
+      [data-vault] { --vault: #b3122a; --on-vault: #fff7f7; }
+      [data-vault="gold"] { --vault: #7d581d; --on-vault: #fff8f2; }
+      body[data-vault="gold"] { --bg: #fff8f4; --fg: #3a3125; --muted: #695d4f; --line: #e9dccb; --card: #f7ecdf; --field: #ffffff; }
       [data-vault="teal"] { --vault: #206967; --on-vault: #e9fdfd; }
       body[data-vault="teal"] { --bg: #eafdfd; --fg: #253535; --muted: #4e6362; --card: #d2f5f4; --line: #c0e1e0; --field: #ffffff; }
       [data-vault="blue"] { --vault: #2a5fa5; --on-vault: #f6faff; }
@@ -35,14 +36,14 @@
       body[data-vault="violet"] { --bg: #fbf8ff; --fg: #372e45; --muted: #655a75; --card: #f2ecfb; --line: #dfd7ea; --field: #ffffff; }
       [data-vault="magenta"] { --vault: #a13183; --on-vault: #fef7fc; }
       body[data-vault="magenta"] { --bg: #fef7fc; --fg: #402c3b; --muted: #705869; --card: #fae9f6; --line: #e9d5e4; --field: #ffffff; }
-      [data-vault="red"] { --vault: #a93830; --on-vault: #fff8f7; }
-      body[data-vault="red"] { --bg: #fff8f7; --fg: #422d2c; --muted: #715958; --card: #fbebe9; --line: #ead6d5; --field: #ffffff; }
       [data-vault="green"] { --vault: #246c33; --on-vault: #eefdf1; }
       body[data-vault="green"] { --bg: #eefdf1; --fg: #263629; --muted: #506454; --card: #d9f5df; --line: #c6e2cb; --field: #ffffff; }
       [data-vault="grey"] { --vault: #5c5f66; --on-vault: #f9f9fa; }
       body[data-vault="grey"] { --bg: #f9f9fa; --fg: #323234; --muted: #5e5f60; --card: #edeeef; --line: #dadadc; --field: #ffffff; }
       @media (prefers-color-scheme: dark) {
-        [data-vault] { --vault: #e9c088; --on-vault: #563b0f; }
+        [data-vault] { --vault: #ff4a55; --on-vault: #26000a; }
+        [data-vault="gold"] { --vault: #e9c088; --on-vault: #563b0f; }
+        body[data-vault="gold"] { --bg: #120d08; --fg: #f3e3d1; --muted: #b7a998; --line: #2d2419; --card: #1f1810; --field: #18120b; }
         [data-vault="teal"] { --vault: #69d8d4; --on-vault: #124846; }
         body[data-vault="teal"] { --bg: #080f0f; --fg: #c8edeb; --muted: #95b0b0; --card: #101b1b; --line: #182626; --field: #0c1515; }
         [data-vault="blue"] { --vault: #adc9ee; --on-vault: #174075; }
@@ -51,16 +52,13 @@
         body[data-vault="violet"] { --bg: #110c18; --fg: #eae2f6; --muted: #b1a7bf; --card: #1d1628; --line: #282034; --field: #171120; }
         [data-vault="magenta"] { --vault: #ecb7de; --on-vault: #711d5b; }
         body[data-vault="magenta"] { --bg: #150b12; --fg: #f4e0ef; --muted: #bca4b6; --card: #24141f; --line: #301e2b; --field: #1c0f18; }
-        [data-vault="red"] { --vault: #eebab7; --on-vault: #78211b; }
-        body[data-vault="red"] { --bg: #160b0a; --fg: #f5e1df; --muted: #bda6a4; --card: #241514; --line: #311f1e; --field: #1d100f; }
         [data-vault="green"] { --vault: #80da92; --on-vault: #154a1f; }
         body[data-vault="green"] { --bg: #08100a; --fg: #ceedd4; --muted: #98b19d; --card: #101c13; --line: #19271c; --field: #0c160e; }
         [data-vault="grey"] { --vault: #c5c7cb; --on-vault: #3e4045; }
         body[data-vault="grey"] { --bg: #0e0e0e; --fg: #e5e5e7; --muted: #aaabad; --card: #19191a; --line: #232324; --field: #131314; }
       }
-      /* end of vault colours */
-      /* Two vaults: the whole popup wears the colour of the one in front where it was gold. */
-      body[data-vault] { --gold: var(--vault); --on-gold: var(--on-vault);
+      /* Two vaults: the whole popup wears the colour of the one in front where it was red. */
+      body[data-vault] { --accent: var(--vault); --on-accent: var(--on-vault);
         --tonal: color-mix(in srgb, var(--vault) 20%, var(--bg)); --on-tonal: var(--fg); }
       * { box-sizing: border-box; }
       body { margin: 0; width: 320px; background: var(--bg); color: var(--fg);
@@ -93,24 +91,24 @@
       button:disabled { cursor: default; opacity: 0.6; }
       .pill { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
               height: 44px; border-radius: 22px; font-size: 15px; font-weight: 600; }
-      .primary { background: var(--gold); color: var(--on-gold); }
+      .primary { background: var(--accent); color: var(--on-accent); }
       .tonal { background: var(--tonal); color: var(--on-tonal); }
       /* A less used action under the others: no fill, smaller, muted. */
       .quiet { background: none; color: var(--muted); height: 34px; font-size: 13px; font-weight: 500; }
       .quiet svg { width: 15px; height: 15px; }
-      .quiet:not(:disabled):hover { color: var(--gold); filter: none; }
+      .quiet:not(:disabled):hover { color: var(--accent); filter: none; }
       .pill .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .pill { padding: 0 16px; }
       .pill:not(:disabled):hover { filter: brightness(1.06); }
       .pill:focus-visible, .row:focus-visible, .word:focus-visible {
-        outline: 2px solid var(--gold); outline-offset: 2px; }
+        outline: 2px solid var(--accent); outline-offset: 2px; }
       .pair { display: flex; gap: 8px; }
       .pair .pill { height: 36px; font-size: 14px; }
       /* The apps' own icons (filled), for Copy, Show and Generate. */
       svg.glyph { fill: currentColor; stroke: none; }
       .word.copy, .word.icon { padding: 6px; line-height: 0; }
       .word.copy svg, .word.icon svg { width: 18px; height: 18px; }
-      .word { background: none; color: var(--gold); font-weight: 600; padding: 6px 8px; border-radius: 8px; }
+      .word { background: none; color: var(--accent); font-weight: 600; padding: 6px 8px; border-radius: 8px; }
 
       .hint { margin: 0; color: var(--muted); text-align: center; font-size: 12px; }
       /* Generate's options, under the password once Generate is used. */
@@ -128,12 +126,12 @@
       .list { display: flex; flex-direction: column; background: var(--card); border-radius: 14px; overflow: hidden; }
       #list-page .list { max-height: 380px; overflow-y: auto; }
       .row .chev { width: 16px; height: 16px; color: var(--muted); }
-      .row .recent { width: 14px; height: 14px; color: var(--gold); }
+      .row .recent { width: 14px; height: 14px; color: var(--accent); }
       .bar b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .done { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 14px;
               background: var(--card); font-weight: 600; }
       .done::before { content: "✓"; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
-                      background: var(--gold); color: var(--on-gold); font-size: 12px; flex: none; }
+                      background: var(--accent); color: var(--on-accent); font-size: 12px; flex: none; }
       .done.none { font-weight: 400; color: var(--muted); }
       .done.none::before { content: "–"; background: var(--line); color: var(--muted); }
       .detail { display: flex; align-items: center; gap: 2px; padding: 8px 6px 8px 12px; }
@@ -143,7 +141,7 @@
       .detail span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
       .detail span:not(.masked) { user-select: all; }
       #d-pass:not(.masked) { font-family: ui-monospace, "SF Mono", Menlo, monospace; white-space: normal; word-break: break-all; }
-      .center { display: flex; justify-content: center; padding: 16px 0; color: var(--gold); }
+      .center { display: flex; justify-content: center; padding: 16px 0; color: var(--accent); }
       .list h2 { margin: 0; padding: 10px 12px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
       .row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; text-align: left;
              background: none; color: var(--fg); }
@@ -160,7 +158,7 @@
                 font-variant-numeric: tabular-nums; }
       .code-row .pill { width: auto; height: 34px; padding: 0 16px; font-size: 14px; }
       .meter { height: 3px; border-radius: 2px; background: var(--line); margin-top: 10px; overflow: hidden; }
-      .meter i { display: block; height: 100%; background: var(--gold); transition: width 1s linear; }
+      .meter i { display: block; height: 100%; background: var(--accent); transition: width 1s linear; }
       .card.expired .digits { color: var(--muted); text-decoration: line-through; }
       .card.renewing .digits { color: var(--muted); }
       .card.elsewhere .digits { font: 500 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; letter-spacing: 0; padding: 4px 0; }
@@ -178,7 +176,7 @@
       .field { display: flex; align-items: center; gap: 4px; height: 42px; background: var(--field);
                border: 1px solid var(--line); border-radius: 12px; padding: 0 5px 0 12px;
                transition: border-color 0.15s, box-shadow 0.15s; }
-      .field:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 18%, transparent); }
+      .field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
       input { font: inherit; font-size: 14px; flex: 1; min-width: 0; height: 100%; border: 0; padding: 0;
               background: none; color: var(--fg); outline: none; }
       input::placeholder { color: var(--muted); opacity: 0.8; }
@@ -188,20 +186,20 @@
       /* Generate, Show (icons), Get inside a field: small tonal chips, the same height, centred. */
       .field .word { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
                      height: 30px; padding: 0 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
-                     background: var(--card); color: var(--gold); }
+                     background: var(--card); color: var(--accent); }
       .field .word:not(:disabled):hover { background: var(--tonal); color: var(--on-tonal); }
       .field .word.icon { width: 30px; padding: 0; }
       .field .word .spin { width: 13px; height: 13px; border-width: 2px; }
       form { display: flex; flex-direction: column; gap: 10px; }
       [hidden] { display: none !important; }
       /* The search field above Get and Add: anything, not only this page's site. */
-      /* A search bar, as tall and round as the buttons under it; Get is a small gold pill inside. */
+      /* A search bar, as tall and round as the buttons under it; Get is a small red pill inside. */
       #search-box { height: 44px; border-radius: 22px; padding: 0 6px 0 14px; gap: 8px; background: var(--card); border-color: transparent; }
       #search-box:focus-within { background: var(--field); }
       #search-box > svg { color: var(--muted); width: 16px; height: 16px; }
       #search::-webkit-search-cancel-button { display: none; }
-      #search-box .word { height: 32px; padding: 0 14px; border-radius: 16px; background: var(--gold); color: var(--on-gold); font-size: 13px; }
-      #search-box .word:not(:disabled):hover { background: var(--gold); color: var(--on-gold); filter: brightness(1.08); }
+      #search-box .word { height: 32px; padding: 0 14px; border-radius: 16px; background: var(--accent); color: var(--on-accent); font-size: 13px; }
+      #search-box .word:not(:disabled):hover { background: var(--accent); color: var(--on-accent); filter: brightness(1.08); }
       .row small { display: block; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .row .two { flex: 1; min-width: 0; }
       /* Every button answers the click: it sinks a little and darkens while held. */

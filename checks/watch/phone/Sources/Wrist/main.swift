@@ -182,6 +182,21 @@ func whole(_ n: Int) async throws {
     p.room.near = false; got = await p.code(v); p.room.near = true
     check(got == .noCode, "too far: no code")
 
+    // Added again under another number while its session is open (after a key change; or its old number was just taken out).
+    if n % 2 == 0 {
+        let old = k
+        guard let new = try await p.join(v, mark: "home", taken: Array(6...old.id)) else { return }
+        check(new.id == old.id + 1 && p.phone.connected == old.id, "added again: a new number, and the session from before is still open")
+        p.phone.home("home", [new])
+        check(p.phone.connected == new.id && p.watch.connected, "added again: the session is the new number's")
+        p.phone.givePieces(v, mark: "home"); _ = await settled()
+        check(await p.unlock(v, mark: "home") == .unlocked(id: new.id, name: "Al's watch", near: "ble", opens: true), "added again: it unlocks over that session")
+        check(await p.code(v) == .code(secret: BloodVault.secret, whole: true, id: new.id, name: "Al's watch"), "added again: and gives its piece")
+        // Both numbers in the records, till they are put together: the session's own stays, or it changes at each look and the pieces go again.
+        for all in [[new, old], [old, new], [new, old]] { p.phone.home("home", all); check(p.phone.connected == new.id, "two records of one watch: the session keeps its number") }
+        p.phone.home("home", [new]); k = new
+    }
+
     // The key changes: the watch's share is of the old one.
     try v.newKeys()
     let before = p.phone.sent
@@ -321,6 +336,6 @@ await withTaskGroup(of: Void.self) { g in
         g.addTask { do { try await whole(n); try await two(n); try await refused(n) } catch { check(false, "round \(n) stopped: \(error)") } }
     }
 }
-if looking { let (n, all) = found(); check(n == 0, "blocks freed by the library with a secret in them: \(n)"); print("freed: \(all) blocks looked at, \(n) with a secret; the stack after \(onStack().times) calls, \(onStack().deep) bytes deep in the mean: \(onStack().found)"); check(onStack().found == 0 && onStack().deep > 1000, "secrets on the stack") }
+if looking { let (n, all) = found(); check(n == 0, "blocks freed by the library with a secret in them: \(n)"); print("freed: \(all) blocks looked at, \(n) with a secret; the stack after \(onStack().times) calls, \(onStack().deep) bytes deep in the mean: \(onStack().found). In registers after a call, which is said and not counted as wrong: \(onStack().registers)"); check(onStack().found == 0 && onStack().deep > 1000, "secrets on the stack") }
 print("phone: \(rounds) rounds, \(good + bad) checks, \(bad) wrong; \(String(format: "%.1f", Date().timeIntervalSince(from))) s")
 exit(bad == 0 ? 0 : 1)

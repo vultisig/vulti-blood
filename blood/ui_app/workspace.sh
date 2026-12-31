@@ -26,11 +26,11 @@ if [ -z "${UI_REV:-}" ] && command -v blood >/dev/null 2>&1; then
             if [ "${VB_FOR:-}" = web ]; then PIN=d72370d7309c04b6323f345bdbed611d1b1b61e3; fi
             ;;
         # One toolkit for every platform (vulti/ui-0.0.27).
-        'blood 0.0.27 '*) PIN=63b83b6fe90aa7a067163f10c734429a6491b031 ;;
+        'blood 0.0.27 '*) PIN=7877893dc797fd17790989e0188a7ae305290cde ;;
     esac
 fi
 : "${BLOOD_SRC:?a clone of vultisig/blood with the selected UI commit}"
-: "${BLOOD_STD_STORE:?the store of its own std: blood build --std-store <folder>, in BLOOD_SRC}"
+: "${BLOOD_STD_STORE:?the std store of the pinned compiler: blood build --std-store <folder>, in the tree of BLOOD_COMPILER (release/pins), not in that of the toolkit, whose std is older}"
 to=${1:?the folder to make}; shift
 root=$(git -C "$here" rev-parse --show-toplevel)
 vb_root=$root; . "$root/release/lib.sh"; vb_clean
@@ -127,6 +127,12 @@ fi
 python3 - "$to/shell/ui_shell" <<'P'
 import re, sys
 from pathlib import Path
+# The probe of these services is a program of its own (blood/ui_shell/main.blood). Its `main` goes, as ui_keys' does: in this program it would be a function
+# that nobody calls, and 0.0.27 refuses one that opens std.Unsafe.
+for name, cut in (("main.blood", r"(?ms)^pub fn main\(\).*?^}\n"), ("package.blood", r'(?m)^    entry: "ui_shell\.main"\n')):
+    f = Path(sys.argv[1], name); t, n = re.subn(cut, "", f.read_text())
+    if n != 1: sys.exit("workspace: the services' probe is not as it was: " + name)
+    f.write_text(t)
 for f in Path(sys.argv[1]).glob("*.blood"):
     t = f.read_text()
     n = re.sub(r'(?m)^(?<!@target\(os: "macos"\)\n)@c_fn\(', '@target(os: "macos")\n@c_fn(', t)

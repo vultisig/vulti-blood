@@ -24,9 +24,9 @@ const send = async (msg) => {
 // large and in its colour, the other small beside it. A press on the
 // other brings it to the front, while Vulti is locked. The popup wears
 // the colour of the one in front. The colours' values are in popup.html;
-// a name this build does not know is drawn as gold.
-const VAULT_COLOURS = ["gold", "teal", "blue", "violet", "magenta", "red", "green", "grey"];
-const vaultColour = (name) => (VAULT_COLOURS.includes(name) ? name : "gold");
+// a name this build does not know is drawn as red.
+const VAULT_COLOURS = ["red", "teal", "blue", "violet", "magenta", "gold", "green", "grey"];
+const vaultColour = (name) => (VAULT_COLOURS.includes(name) ? name : "red");
 // The mark of the vault the popup shows: what it asks about a row goes with the row's own, else with this.
 let shownMark = "";
 const markOf = (row) => (typeof row?.mark === "string" && row.mark ? row.mark : shownMark) || undefined;

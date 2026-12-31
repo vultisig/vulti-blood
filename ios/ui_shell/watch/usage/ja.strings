@@ -1,0 +1,2 @@
+NSBluetoothAlwaysUsageDescription = "Vultiは、ウォッチがロック解除を手伝うときに、近くにあることを確認します。";
+NSNearbyInteractionUsageDescription = "Vultiはウォッチとの距離を測り、手元にあるときだけロック解除を手伝うようにします。";

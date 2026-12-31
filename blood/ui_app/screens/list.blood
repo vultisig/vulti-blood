@@ -232,6 +232,8 @@ fn list_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 v.describe_name(full)
                 if add { bare_button(s, mut v, "device", "Add device", app.look.SMALL, c, .AddDevice) }
             }
+        } else if s.open.stored.one_device() && !s.system.cosign.rows.is_empty() {
+            app.system.draw_opened_with_watch(s, mut v, c, room, side)
         } else {
             link_status(s, mut v, c, room, side)
         }
@@ -320,7 +322,12 @@ fn draw_preparing(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("preparing", ui.Box { h: .Fixed { pt: PREPARING }, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: 10.0 } }) { mut v =>
         v.row("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: app.look.BOX_ROUND }), h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
             ui.kit.spinner(mut v, "busy", 14.0, c.primary)
-            app.look.say(mut v, "t", app.look.fit(mut v, s.t("Preparing Get and AutoFill for these logins…"), app.look.font(app.look.BODY, ui.FACE_REGULAR), s.list_column() - 60.0), app.look.BODY, ui.FACE_REGULAR, c.dim)
+            let Turns { done, total } = s.quick_part
+            let count = if total == 0 { "" } else { s.words.with("{0} of {1}", ["$done", "$total"]) }
+            let font = app.look.font(app.look.BODY, ui.FACE_REGULAR)
+            let wide = if count.is_empty() { 0.0 } else { v.measure_text(count, font) + 10.0 }
+            app.look.say(mut v, "t", app.look.fit(mut v, s.t("Preparing Get and AutoFill for these logins…"), font, s.list_column() - 60.0 - wide), app.look.BODY, ui.FACE_REGULAR, c.dim)
+            if !count.is_empty() { v.spacer("gap", .Fill, .Fixed { pt: 1.0 }); app.look.say(mut v, "n", count, app.look.BODY, ui.FACE_REGULAR, c.dim) }
         }
     }
 }

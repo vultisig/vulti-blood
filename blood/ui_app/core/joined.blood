@@ -41,7 +41,8 @@ fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: w
 
 /// The person said yes to "Get shared logins?".
 pub fn begin(mut s: app.App, qr: str, route: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
-    let was = app.member.ship()
+    // One that cannot be read is refused: taken for none, this device would say that it is new, and the owner would end what it is.
+    let was = app.member.ship_surely()?
     let from = if was is .Some(x) { x.from.clone() } else { s.t("their device") }
     let sid = std.enc.hex_str(app.pair.offer_of(qr)?.sid)
     // The code has its device's one key, so whoever shows it may answer; who that is comes with the package.
@@ -168,8 +169,8 @@ pub fn taken(t: Take) -> Took needs { app.device.Disk, app.device.Keys, key_shar
     let there = false
     for r in p.roster { if app.pair.same(r.1, t.pin) { there = true } }
     if !there { fail no("Mismatch: roster") }
-    if app.device.Disk.read(app.stored.MAIN) == .Some(p.vault.clone()) { fail no(app.share.OWN) }
-    let was = app.member.ship()
+    if app.stored.sure_read(app.stored.MAIN)? == .Some(p.vault.clone()) { fail no(app.share.OWN) }
+    let was = app.member.ship_surely()?
     // For another vault than this member's: the owner chose Share with that one open, and the device moves to it.
     let moves = if was is .Some(w) { w.mark != app.auto.mark_of(p.vault) } else { false }
     if moves && !t.known { fail no("unknown device") }

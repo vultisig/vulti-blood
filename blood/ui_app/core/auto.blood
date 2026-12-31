@@ -231,7 +231,7 @@ fn say_known(mut s: app.App) needs { app.device.Disk, app.link.Link } {
 
 /// A run by a code comes first.
 fn busy(s: app.App) -> bool {
-    (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.system.export.on() || !s.system.exports_left.is_empty() || !s.sharing.finishing.is_empty()
+    (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.system.export.on() || !s.system.exports_left.is_empty() || app.system.wrist_shows(s) || !s.sharing.finishing.is_empty()
 }
 
 /// Who this device is, and the devices of its vault: from the open vault, or as they are kept beside it.
@@ -1086,6 +1086,8 @@ fn send_codes(mut s: app.App) needs { app.link.Link } {
 
 /// A new package whenever what it is given changed; and the end, once it is a member no more.
 fn serves_member(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
+    // What the disk refused is neither given nor taken away yet: with the save that goes well.
+    if s.refused { return }
     let state = app.shares.state(s.open)
     let k = state.place(r.member)
     let still = if k is .Some(i) { app.pair.same(state.members[i].identity, r.pin) && state.members[i].key == r.key } else { false }

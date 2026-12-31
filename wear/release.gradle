@@ -1,5 +1,5 @@
-// Given to Gradle by wear/release.sh (--init-script): what the Blood watch app has otherwise than the released one. No file of the released app is
-// edited. Read before the project's own build file is, applied after it: finalizeDsl is AGP's own place for that.
+// Given to Gradle by wear/release.sh (--init-script): what the Blood watch app has otherwise than the released one. Of the released app's files
+// only the six colours of its screen are edited, in the build's own copy (red.py). Read before the project's own build file is, applied after it: finalizeDsl is AGP's own place for that.
 def id = System.getenv("WEAR_ID"), name = System.getenv("WEAR_VERSION"), code = System.getenv("WEAR_CODE") as Integer
 def abis = System.getenv("WEAR_ABIS").split(" ") as List, notices = System.getenv("WEAR_NOTICES")
 allprojects { p ->
@@ -15,6 +15,8 @@ allprojects { p ->
             android.sourceSets.getByName("main").assets.srcDir(notices)
             // For an emulator, which has no wrist sensor: the released app takes a debuggable build as worn there, and any paired device as its phone.
             if (System.getenv("WEAR_FOR_EMULATOR") == "yes") android.buildTypes.getByName("release").debuggable = true
+            // The red launcher icon, over the released app's of the same names.
+            android.sourceSets.getByName("release").res.srcDir(System.getenv("WEAR_RED"))
             android.sourceSets.getByName("release").manifest.srcFile(System.getenv("WEAR_LABEL"))
         }
     }

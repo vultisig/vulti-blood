@@ -7,6 +7,8 @@ d=$(mktemp -d "${1:-${TMPDIR:-/tmp}}/nearby.XXXXXXXX")
 trap 'rm -rf "$d"' EXIT
 cd "$d"
 sed -n '/^import java\./p; /^final class Nearby {/,/Android owns the pipe/ { /Android owns the pipe/!p; }' "$src" > Test.java
+mkdir -p android/system
+printf 'package android.system; public class Os { public static int write(java.io.FileDescriptor f, byte[] b, int at, int n) throws java.io.IOException { new java.io.FileOutputStream(f).write(b, at, n); return n; } public static int read(java.io.FileDescriptor f, byte[] b, int at, int n) throws java.io.IOException { return new java.io.FileInputStream(f).read(b, at, n); } }' > android/system/Os.java
 cat >>Test.java <<'JAVA'
     static void drained() throws Exception {
         CountDownLatch barrier = new CountDownLatch(RESOLVERS);
@@ -18,6 +20,23 @@ cat >>Test.java <<'JAVA'
         assert barrier.await(10, TimeUnit.SECONDS);
     }
     static void stop() { resolver.shutdownNow(); }
+}
+// A pipe of the system's: a file of the kernel that two streams share.
+class ParcelFileDescriptor {
+    static java.util.List<ParcelFileDescriptor> open = new java.util.ArrayList<>();
+    static int made;
+    final java.io.RandomAccessFile f;
+    ParcelFileDescriptor(java.io.RandomAccessFile f) { this.f = f; open.add(this); }
+    static ParcelFileDescriptor[] createPipe() throws IOException {
+        java.io.File p = new java.io.File("pipe" + ++made);
+        try { if (new ProcessBuilder("mkfifo", p.getPath()).start().waitFor() != 0) throw new IOException(); } catch (InterruptedException e) { throw new IOException(e); }
+        ParcelFileDescriptor both = new ParcelFileDescriptor(new java.io.RandomAccessFile(p, "rw"));
+        p.delete();
+        return new ParcelFileDescriptor[] {both, new ParcelFileDescriptor(both.f)};
+    }
+    java.io.FileDescriptor getFileDescriptor() throws IOException { return f.getFD(); }
+    int getFd() { return 7; }
+    void close() throws IOException { f.close(); open.remove(this); }
 }
 class Build { static class VERSION { static int SDK_INT; } }
 class Context {
@@ -139,6 +158,29 @@ class Test {
         Nearby.drained();
         assert Nearby.next(h) == null && n.calls.isEmpty();
         assert n.removed.get() == (api >= 34 ? 5 : 0);
+        bell(context, i);
+    }
+    /** It rings while there is an event and only then, whether it was asked for before the event or after. */
+    static void bell(Context context, NsdServiceInfo i) throws Exception {
+        for (boolean first : new boolean[] {true, false}) {
+            long h = Nearby.look(context, "_test._tcp");
+            NsdManager.DiscoveryListener l = context.nsd.listener;
+            if (first) assert ByteBuffer.wrap(Nearby.bell(h)).getInt() == 7;
+            l.onServiceLost(i);
+            l.onServiceLost(i);
+            assert ByteBuffer.wrap(Nearby.bell(h)).getInt() == 7 && ParcelFileDescriptor.open.size() == 2;
+            java.io.InputStream in = new java.io.FileInputStream(ParcelFileDescriptor.open.get(0).getFileDescriptor());
+            assert in.available() == 1 : in.available();
+            assert Nearby.next(h)[0] == 3 && in.available() == 1;
+            assert Nearby.next(h)[0] == 3 && in.available() == 0;
+            assert Nearby.next(h) == null && in.available() == 0;
+            l.onServiceLost(i);
+            assert in.available() == 1;
+            Nearby.end(h);
+            assert ParcelFileDescriptor.open.isEmpty() && Nearby.bell(h) == null;
+            l.onServiceLost(i);
+        }
+        System.out.println("The bell rings while there is an event, and is closed at the end");
     }
     public static void main(String[] args) throws Exception {
         try {

@@ -167,7 +167,8 @@ fn go(mut s: app.App, mut h: Host) needs { app.device.Disk, app.device.Keys, app
                 let why = std.mem.replace(mut s.error, "")
                 fail no(if why.is_empty() { "not saved" } else { why })
             }
-            .Saved => { seal(mut s, mut h)?; h.step = .Sealing; return }
+            // An earlier change was refused by the disk: with this save all of it is there, or nothing goes.
+            .Saved => if s.refused { h.step = .Saving; keep(mut s, .None, .Sharing { then: .Shared { n: h.n } }); return } else { seal(mut s, mut h)?; h.step = .Sealing; return }
             .Sending => {
                 let came = h.side.ch.next()?
                 if move came is .Some(got) { let m = move got; defer m.wipe(); told(mut s, mut h, m)?; continue }
@@ -310,8 +311,9 @@ pub fn pack(mut s: app.App, n: u64, m: mac.sharing.Member, after: u64) -> Pack n
     p.entries = app.shares.entries_frame(s.open.contents.entries)
     p
 }
-/// The same without the entries; `from`: who shares it.
+/// The same without the entries; `from`: who shares it. Never of a state that the disk refused: after another start the vault would not know what it gave.
 pub fn pack_from(mut s: app.App, n: u64, m: mac.sharing.Member, after: u64, from: str) -> Pack needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    if s.refused { fail app.stored.unwritten() }
     let seq = std.num.max(s.now, std.num.max(s.sharing.share_seq, after) + 1)
     s.sharing.share_seq = seq
     let head = std.bytes.Bytes.new()

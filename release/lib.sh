@@ -85,17 +85,74 @@ vb_compiler() {
     if vb_release && [ -z "${VB_REHEARSAL:-}" ] && [ "$(uname -sm)" = "Linux x86_64" ] && [ -n "${VB_PIN_BLOOD_COMPILER_SHA256:-}" ]; then
         [ "$(sha256sum < "$(readlink -f "$b")" | cut -c1-64)" = "$VB_PIN_BLOOD_COMPILER_SHA256" ] || vb_die "$b is not the pinned compiler's bytes (release/pins)"
     fi
+    vb_std
+}
+# vb_std_said: which std a store was built from: the names under STORE/k2-std, with blanks between; "none" where there is no store.
+vb_std_said() { if [ -d "${BLOOD_STD_STORE:-/nonexistent}/k2-std" ]; then ls "$BLOOD_STD_STORE/k2-std" | tr '\n' ' ' | sed 's/ $//'; else echo none; fi; }
+# vb_std_sources: the digest of the std's own files that the store holds, the same on every host (release/std.py); "unread" where it cannot be read.
+vb_std_sources() { python3 -B "$vb_root/release/std.py" "${BLOOD_STD_STORE:-/nonexistent}" 2> /dev/null || echo unread; }
+# The std of a release build is the pinned compiler's own and no other (release/pins: BLOOD_STD_SOURCES): a store built from another tree, the toolkit's
+# above all, has another std. A rehearsal keeps the store it was given, and says which in BUILT-WITH.
+vb_std() {
+    vb_release || return 0
+    [ -z "${VB_REHEARSAL:-}" ] || return 0
+    [ -n "${VB_PIN_BLOOD_STD_SOURCES:-}" ] && [ -n "${VB_PIN_BLOOD_STD_KEY:-}" ] || vb_die "release/pins names no std (BLOOD_STD_SOURCES, BLOOD_STD_KEY)"
+    [ -n "${BLOOD_STD_STORE:-}" ] || vb_die "BLOOD_STD_STORE is not set: the std store built by the pinned compiler from its own tree"
+    said=$(vb_std_sources)
+    [ "$said" = "$VB_PIN_BLOOD_STD_SOURCES" ] || vb_die "BLOOD_STD_STORE=$BLOOD_STD_STORE was built from another std ($said), not the pinned compiler's own (release/pins: BLOOD_STD_SOURCES). Build it with the pinned compiler in a checkout of the compiler's commit, not the toolkit's"
+    # Its name says which compiler made it, too; the pin is Linux's.
+    [ "$(uname -sm)" = "Linux x86_64" ] || return 0
+    said=$(vb_std_said)
+    [ "$said" = "$VB_PIN_BLOOD_STD_KEY" ] || vb_die "BLOOD_STD_STORE=$BLOOD_STD_STORE has the name '$said': the std is right, but another compiler than the pinned one built it (release/pins: BLOOD_STD_KEY)"
 }
 # What makes the machine code (release/pins: LIBLLVM, COMPILER_CC, CLANG, LLD). Blood takes the newest libLLVM and clang a machine has, and other ones
 # give other code than was counted and read: a release build names them, and stops where they are not the pinned ones. A script that needs another
 # C compiler for its C (the Linux toolkit: #embed; Windows: the cross clang) sets BLOOD_CC itself, after this, and says so in BUILT-WITH.
+# vb_held FILE SHA256 NAME: the file has the pinned bytes, or the build stops; an empty pin stops it too. For every tool of release/pins' table.
+vb_held() {
+    [ -n "$2" ] || vb_die "release/pins names no SHA-256 for $3"
+    [ -f "$1" ] || vb_die "$1 is not there (release/pins: $3)"
+    [ "$(sha256sum < "$1" | cut -c1-64)" = "$2" ] || vb_die "$1 is not the pinned bytes (release/pins: $3)"
+}
+# vb_loads PROGRAM LIBRARY...: the starter loads these very files (a held library is no use if another one is found first).
+vb_loads() {
+    p=$1; shift; got=$(ldd "$p" | awk '{print $3}' | while read -r f; do [ -z "$f" ] || readlink -f "$f"; done)
+    for l; do printf '%s\n' "$got" | grep -qxF "$(readlink -f "$l")" || vb_die "$p does not load $l (release/pins)"; done
+}
+# vb_start_files WORK SHA256 COMPILER [WORD...]: gcc's start files and libgcc that this very command would link are the pinned ones, or the build stops:
+# a newer gcc on the machine is taken without a word. Says so in BUILT-WITH.
+vb_start_files() {
+    w_=$1 want_=$2; shift 2; [ -n "$want_" ] || vb_die "release/pins names no SHA-256 for the start files"
+    first_=$("$@" --print-file-name=crtbeginS.o)
+    for f_ in crtbeginS.o crtendS.o crtbegin.o crtend.o libgcc.a libgcc_eh.a; do
+        [ -f "$("$@" --print-file-name=$f_)" ] || vb_die "$1 finds no $f_ (release/pins: LINUX_START_SHA256)"
+    done
+    got_=$(for f_ in crtbeginS.o crtendS.o crtbegin.o crtend.o libgcc.a libgcc_eh.a; do cat "$("$@" --print-file-name=$f_)"; done | sha256sum | cut -c1-64)
+    [ "$got_" = "$want_" ] || vb_die "$1 would link the start files of $(dirname "$first_"), not the pinned gcc's (release/pins: LINUX_START_SHA256): build on a machine whose newest gcc is that one"
+    echo "start_files=$(dirname "$first_") sha256=$got_" >> "$w_/c-compilers"
+}
+# vb_made_by WORK ROLE FILE: a line for BUILT-WITH on a C compiler, linker or other tool that a platform's script used (WORK/c-compilers).
+vb_made_by() { echo "$2=$3 sha256=$(sha256sum < "$3" | cut -c1-64) $( ("$3" --version 2> /dev/null || true) | head -1)" >> "$1/c-compilers"; }
 vb_llvm() {
     vb_release || return 0
     [ -f "$VB_PIN_LIBLLVM" ] || vb_die "$VB_PIN_LIBLLVM is not there (release/pins: LIBLLVM, $VB_PIN_LIBLLVM_PACKAGE)"
     [ "$(sha256sum < "$VB_PIN_LIBLLVM" | cut -c1-64)" = "$VB_PIN_LIBLLVM_SHA256" ] || vb_die "$VB_PIN_LIBLLVM is not the pinned library's bytes (release/pins)"
     [ -x "$VB_PIN_COMPILER_CC" ] || vb_die "$VB_PIN_COMPILER_CC is not there (release/pins: COMPILER_CC)"
+    [ "$(readlink -f "$VB_PIN_COMPILER_CC")" = "$VB_PIN_COMPILER_CC_FILE" ] || vb_die "$VB_PIN_COMPILER_CC does not lead to $VB_PIN_COMPILER_CC_FILE (release/pins)"
+    vb_held "$VB_PIN_COMPILER_CC_FILE" "$VB_PIN_COMPILER_CC_SHA256" COMPILER_CC
+    vb_held "$VB_PIN_COMPILER_LIBCLANG" "$VB_PIN_COMPILER_LIBCLANG_SHA256" COMPILER_LIBCLANG; vb_held "$VB_PIN_COMPILER_LIBLLVM" "$VB_PIN_COMPILER_LIBLLVM_SHA256" COMPILER_LIBLLVM
+    vb_loads "$VB_PIN_COMPILER_CC_FILE" "$VB_PIN_COMPILER_LIBCLANG" "$VB_PIN_COMPILER_LIBLLVM"
     BLOOD_RELEASE_CC=libllvm; BLOOD_LIBLLVM=$VB_PIN_LIBLLVM; BLOOD_CC=${BLOOD_CC:-$VB_PIN_COMPILER_CC}; BLOOD_TOOLCHAIN_AUTO=0
     export BLOOD_RELEASE_CC BLOOD_LIBLLVM BLOOD_CC BLOOD_TOOLCHAIN_AUTO
+}
+# The toolkit of a release build is release/pins' and no script's own: every workspace script takes UI_REV when it is set, so it is set here, over
+# whatever the environment or a script's own line for this compiler says (the wasm session: a workspace script still named an older commit and
+# nothing stopped it). A rehearsal keeps what it was given: its compiler may be one the pinned toolkit does not build with.
+vb_toolkit() {
+    vb_release || return 0
+    [ -z "${VB_REHEARSAL:-}" ] || return 0
+    [ -n "${VB_PIN_BLOOD_UI:-}" ] || vb_die "release/pins names no toolkit (BLOOD_UI)"
+    unset UI_TREE; UI_REV=$VB_PIN_BLOOD_UI; export UI_REV
 }
 # What this build was made with, a line each: written beside the packages (BUILT-WITH), and release/check.py holds it against release/pins.
 vb_built_with() {
@@ -105,7 +162,13 @@ vb_built_with() {
     [ -z "$b" ] || echo "blood=$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 "$b" --version) sha256=$(sha256sum < "$(readlink -f "$b")" | cut -c1-64)"
     echo "libllvm=${BLOOD_LIBLLVM:-the newest on the machine} sha256=$([ -f "${BLOOD_LIBLLVM:-/nonexistent}" ] && sha256sum < "$BLOOD_LIBLLVM" | cut -c1-64)"
     echo "release_cc=${BLOOD_RELEASE_CC:-what Blood chooses}"
-    echo "cc=${BLOOD_CC:-cc of the machine} $( (${BLOOD_CC:-cc} --version 2> /dev/null || true) | head -1)"
-    echo "clang=$( ($VB_PIN_CLANG --version 2> /dev/null || true) | head -1)"
-    echo "lld=$( ($VB_PIN_LLD --version 2> /dev/null || true) | head -1)"
+    echo "std=$(vb_std_said)"
+    echo "std_sources=$([ "$(vb_std_said)" = none ] && echo none || vb_std_sources)"
+    echo "host=$(uname -sm)"
+    echo "toolkit=${UI_REV:-what each script chose}"
+    # What the platform's script says it compiled and linked its C with (vb_made_by); where it says nothing, what this shell would have given Blood,
+    # which is NOT proof of what a script that sets BLOOD_CC itself used.
+    if [ -s "${1:-/nonexistent}" ]; then cat "$1"; else
+        echo "cc=${BLOOD_CC:-cc of the machine} $( (${BLOOD_CC:-cc} --version 2> /dev/null || true) | head -1) (this shell's; the platform's script named none)"
+    fi
 }

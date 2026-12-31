@@ -21,6 +21,30 @@ fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, 
     typed_field(s, mut v, at, prompt, "", sign, h, lines, masks, false, c)
 }
 
+/// What a field that is typed into does with a key, a tap or a text. The text goes on as it came, without a copy: who takes it wipes it.
+fn typed_heard(at: u64, secure: bool, move e: ui.InputEvent) -> ui.Reply<Msg> {
+    let x = move e
+    if x.kind is .Text { .. } {
+        let (k, t) = (std.mem.replace(mut x.kind, .Mods), "")
+        match move k { .Text { text } => t = move text, _ => () }
+        return ui.Reply.Send(.Type { at, text: move t })
+    }
+    match x.kind {
+        .Key { key: .Enter, .. } => ui.Reply.Send(.Next { at })
+        .Key { key, .. } => if secure { ui.Reply.Pass } else { match key {
+            .Space => if x.mods.cmd || x.mods.ctrl { ui.Reply.Pass } else { ui.Reply.Send(.Type { at, text: " " }) }
+            .Backspace => ui.Reply.Send(.Erase { at })
+            .Enter => ui.Reply.Send(.Next { at })
+            .Char { ch: 97 } => if x.mods.cmd { ui.Reply.Send(.All { at }) } else { ui.Reply.Pass }
+            _ => ui.Reply.Pass
+        } }
+        .Down { button: .Left, .. } => if secure { ui.Reply.Pass } else { ui.Reply.Take }
+        .Focus => ui.Reply.Send(.Items { msg: .Typing { at: .Some(at) } })
+        .Blur => ui.Reply.Send(.Items { msg: .Typing { at: .None } })
+        _ => ui.Reply.Pass
+    }
+}
+
 /// `hint`: what stands in a form's field while it is empty (`prompt:`); `wand`: Generate password after the eye.
 fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sign: str, h: f32, lines: bool, hidden: bool, wand: bool, c: app.look.Ink) {
     let t = s.typed[at]
@@ -65,7 +89,7 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
                 if !page { v.describe_name(prompt) }
                 // Here, since a key comes to the field that has the focus and not to what is round it.
                 v.on_key(.Enter, ui.Mods {}, .Next { at }) // `.onSubmit`: RootView.swift:715, 718
-                v.on_input { move e => match e.kind { .Focus => ui.Reply.Send(.Items { msg: .Typing { at: .Some(at) } }), .Blur => ui.Reply.Send(.Items { msg: .Typing { at: .None } }), _ => ui.Reply.Pass } }
+                v.on_input_masked(ui.InputMask.focus_change()) { move e => match e.kind { .Focus => ui.Reply.Send(.Items { msg: .Typing { at: .Some(at) } }), .Blur => ui.Reply.Send(.Items { msg: .Typing { at: .None } }), _ => ui.Reply.Pass } }
             }
             // A setup key is shown as it is typed (`TextField`, VaultViews.swift:1707): nothing to reveal.
             if !hidden || at == KEY { return }
@@ -122,23 +146,10 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
         return
     }
     let secure = s.secure_now(at) && masks && !lines
-    v.on_input { move e =>
-        match move e.kind {
-            .Text { text } => if secure { ui.Reply.Pass } else { ui.Reply.Send(.Type { at, text: text.clone() }) }
-            .Key { key: .Enter, .. } => ui.Reply.Send(.Next { at })
-            .Key { key, .. } => if secure { ui.Reply.Pass } else { match key {
-                .Space => if e.mods.cmd || e.mods.ctrl { ui.Reply.Pass } else { ui.Reply.Send(.Type { at, text: " " }) }
-                .Backspace => ui.Reply.Send(.Erase { at })
-                .Enter => ui.Reply.Send(.Next { at })
-                .Char { ch: 97 } => if e.mods.cmd { ui.Reply.Send(.All { at }) } else { ui.Reply.Pass }
-                _ => ui.Reply.Pass
-            } }
-            .Down { button: .Left, .. } => if secure { ui.Reply.Pass } else { ui.Reply.Take }
-            .Focus => ui.Reply.Send(.Items { msg: .Typing { at: .Some(at) } })
-            .Blur => ui.Reply.Send(.Items { msg: .Typing { at: .None } })
-            _ => ui.Reply.Pass
-        }
-    }
+    // Not asked for: a handler is given a copy of the text, which nobody wipes if it is not passed on. A secure field takes its text itself.
+    let kinds = ui.InputMask.all().without(.Composing)
+    if secure { kinds = kinds.without(.Text) }
+    v.on_input_masked(kinds) { move e => typed_heard(at, secure, move e) }
     // The secure field in it is the stop.
     if secure { v.no_tab_stop() }
     // `TextField`, `TextEditor`: a field by its prompt, with what is in it if that shows anyway.

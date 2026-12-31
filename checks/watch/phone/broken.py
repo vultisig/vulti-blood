@@ -35,6 +35,8 @@ ALL = [
     (H, "if h.id == 0 || h.run != run { fail no(t) }", "if h.id == 0 { fail no(t) }", "another run's message"),
     (H, "if a.run.is_empty() { o.bytes(\"challenge\"", "if false { o.bytes(\"challenge\"", "no challenge after a scan"),
     (H, "std.bytes.eq(e.pin[0..65], new.pin[0..65])", "std.bytes.eq(e.pin, new.pin)", "the same device in the records"),
+    (W, "if !p.helping.is_empty() && !p.has_number(p.helping[0].id, p.helping[0].pin) {", "if false {", "a watch added again keeps its old number"),
+    (W, "if !p.helping.is_empty() && !p.has_number(p.helping[0].id, p.helping[0].pin) {", "if !p.helping.is_empty() {", "two records of one watch take turns"),
     # Seen by freed.c alone.
     (W, "{ let x = it; x.mine.zeroize() } }\nfn Phone.no_code", "{ let x = it; let _ = x.id } }\nfn Phone.no_code", "a code's piece is not wiped"),
     (W, "    let v = out.view_of().to_vec()\n    out.zeroize()\n", "    let v = out.view_of().to_vec()\n", "the pieces' text is not wiped"),
@@ -46,7 +48,7 @@ ALL = [
     (W, "    defer both.zeroize()\n", "", "the two partials are not wiped"),
     # For the search of the stack.
     (W, "    if move whole is .Some(t) { p.stop_code(); p.news.push(.Code { frame: move t, id, name }) } else { p.no_code() }\n}",
-        "    if move whole is .Some(t) { left(t); p.stop_code(); p.news.push(.Code { frame: move t, id, name }) } else { p.no_code() }\n}\n@inline(never) fn left(t: [u8]) { let a: [u8; 32768] = [0; 32768]; for i in 0..64 { if i < t.len() { a[i] = t[i] } }; let at: u64 = t.len(); let _ = a[at.black_box() % 32768].black_box() }", "a code is left 32 KB down the stack"),
+        "    if move whole is .Some(t) { left(t); p.stop_code(); p.news.push(.Code { frame: move t, id, name }) } else { p.no_code() }\n}\n@inline(never) fn left(t: [u8]) { let a: [u8; 4096] = [0; 4096]; for i in 0..64 { if i < t.len() { a[i] = t[i] } }; let at: u64 = t.len(); let _ = a[at.black_box() % 4096].black_box() }", "a code is left 4 KB down the stack"),
 ]
 def one(n):
     f, old, new, what = ALL[n]; d = root / f"target/watch-phone-broken/{n}"

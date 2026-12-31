@@ -1,0 +1,2 @@
+NSBluetoothAlwaysUsageDescription = "Vulti controleert of je horloge dichtbij is als het je helpt ontgrendelen.";
+NSNearbyInteractionUsageDescription = "Vulti meet hoe dichtbij je horloge is, zodat het je alleen helpt ontgrendelen als je het bij je hebt.";

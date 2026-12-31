@@ -8,13 +8,14 @@ EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any 
 | `main.m` | the scene, the cover in the app switcher, what wakes the app |
 | `workspace.sh`, `package.blood` | `blood/ui_app`'s workspace, made one iOS library. The toolkit is branch `vulti/ui-ios` of `vultisig/blood` at `PIN` |
 | `build.sh` | the app without an Xcode project: the simulator's, or an unsigned one for a phone |
+| `watch_out.blood`, `WatchSeam.m`, `watch/` | the phone's side of its Apple Watch over `blood/watch_phone`: the link, the two radios, the watch app in the iPhone app; its host and screens are `blood/ui_app`'s (`core/watch_host.blood`, `screens/d_watch.blood`). `reports/ios/watch-phone.md` |
 | `run.sh`, `drive.m`, `scripts/` | works it in a simulator by a script, with pictures |
 | `phone_walk.blood`, `entry_tests.blood` | the same scripts on any computer, without a screen |
 | `check/idle.sh` | counts how often the job threads wake with nothing to do |
 | `check/` | reads the Objective-C on a computer without Xcode, against headers that are NOT Apple's |
 
 ```sh
-export BLOOD_SRC=<vultisig/blood with vulti/ui-ios> BLOOD_STD_STORE=<its std>
+export BLOOD_SRC=<vultisig/blood with vulti/ui-ios> BLOOD_STD_STORE=<std of the pinned compiler>
 ios/ui_shell/workspace.sh $W && cd $W
 blood test app
 cd - && ios/ui_shell/check/walk.sh $W /tmp/new-folder ios/ui_shell/scripts/first.txt ios/ui_shell/scripts/again.txt      # Linux
@@ -24,7 +25,7 @@ cd - && ios/ui_shell/check/walk.sh $W /tmp/new-folder ios/ui_shell/scripts/first
 
 ### Testing the iOS toolkit checkout
 
-Set `UI_REV` to a commit in `BLOOD_SRC` or use `UI_TREE` to select a working checkout. With `UI_TREE`, the checkout supplies the revision and the local copies of UI, color, GPU and motion where present. Keep the standard library store compatible with that revision.
+Set `UI_REV` to a commit in `BLOOD_SRC` or use `UI_TREE` to select a working checkout. With `UI_TREE`, the checkout supplies the revision and the local copies of UI, color, GPU and motion where present. The standard library store stays that of the pinned compiler (BLOOD_COMPILER in `release/pins`), never the toolkit's.
 
 With `BLOOD_SRC` and `BLOOD_STD_STORE` set, run `sh ios/ui_shell/check/toolkit.sh /path/to/clean-ios-checkout /new/scratch-folder` to compare the pinned and working copies and check rejection of a desktop toolkit.
 

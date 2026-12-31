@@ -13,13 +13,15 @@ unzip -q -o "$(vb_fetch WGPU_$wgpu)" 'include/*' lib/libwgpu_native.so -d "$w/wg
 # Which compiler and which linker, held to release/pins: linux/pkg/cc.sh.
 cc=$(VB_CC_HELD=1 sh "$vb_root/linux/pkg/cc.sh")
 if command -v vb_made_by > /dev/null && [ -n "${VB_PIN_LINUX_CC:-}" ]; then vb_made_by "$w" cc "$VB_PIN_LINUX_CC"; vb_made_by "$w" ld "$VB_PIN_LINUX_LD"; fi
+vb_start_files "$w" "$VB_PIN_LINUX_START_SHA256" $cc
 # -DUI_RELEASE: the toolkit (vulti/ui-0.0.27 from 263af0cc) leaves the switches of its tests and measurements out of its C; an older toolkit does not know it,
 # and release/forbidden.tsv has their names. Blood does not see this flag: the build below has a folder and a cache of its own.
 printf '#!/bin/sh\nexec %s -DUI_RELEASE -I"%s" -Wno-unused-command-line-argument -L"%s" "$@"\n' "$cc" "$w/wgpu/include" "$w/wgpu/lib" > "$w/cc"; chmod +x "$w/cc"
 BLOOD_CC=$w/cc sh "$vb_root/linux/ui_shell/build.sh" "$w/app"
 # None of them hears the runtime's switches. The app ends by itself when it is told words it does not know, the helpers when nobody speaks to them.
-python3 "$here/switches.py" "$w/app/vulti-blood" no such words
-for h in vulti-mcp vulti-native-host; do python3 "$here/switches.py" "$w/app/helpers/$h"; done
+# The renderer's library is beside it only once it is packed (linux/pkg/build.sh): without its folder here the app does not start, and nothing is asked.
+LD_LIBRARY_PATH=$w/wgpu/lib python3 "$here/switches.py" --ends 2 "$w/app/vulti-blood" no such words
+for h in vulti-mcp vulti-native-host; do python3 "$here/switches.py" --ends 0 "$w/app/helpers/$h"; done
 # The toolkit builds a program without a window when a header is missing, and says nothing: stop here, not at the package.
 sh "$vb_root/linux/pkg/window.sh" "$w/app/vulti-blood"
 # The words: the translators' tables of the released app, at the pinned commit.

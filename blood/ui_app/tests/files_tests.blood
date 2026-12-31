@@ -356,6 +356,7 @@ layer Only(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move yes: s
     }
     fn remove(name: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { let _ = f.take(name) }) }
     fn names(folder: str) -> Vec<str> { ["x"] }
+    fn checked_names(folder: str) -> Option<Vec<str>> { .Some(["x"]) }
 }
 
 test "Change password on site opens that site's address, and says so when nothing opens" {

@@ -7,12 +7,12 @@ namespace app
 pub fn App.gets(s: App) -> bool { s.has_main || s.sharing.ship.is_some() }
 /// Whose the shared logins are; "" with none.
 pub fn App.shares_from(s: App) -> str { if s.sharing.ship is .Some(x) { x.from.clone() } else { "" } }
-/// `sharedOnly`: its only logins are shared ones.
-pub fn App.only_shared(s: App) -> bool { !s.has_main && s.sharing.ship.is_some() }
+/// `sharedOnly`: its only logins are shared ones. Not where a vault of its own may lie that cannot be read.
+pub fn App.only_shared(s: App) -> bool { !s.has_main && !s.unread && s.sharing.ship.is_some() }
 /// Whether the login of the locked form goes to their owner (`toShared`).
 fn App.saves_to_owner(s: App) -> bool {
     if s.sharing.ship.is_none() || s.open.there() { return false }
-    if s.was is .Some(f) { f.shared } else { !s.has_main || s.sharing.to_shared }
+    if s.was is .Some(f) { f.shared } else { s.only_shared() || s.sharing.to_shared }
 }
 
 /// Its own messages. False: it is none of them.
@@ -26,7 +26,7 @@ pub fn with_me_msg(mut s: App, m: app.sharing.Msg) -> bool {
             s.items.busy = true
             s.items.no_preview = false
             s.error = ""
-            let g = f.clone()
+            let g = f.twin()
             let _ = s.start(.Vault, .Sharing { job: .OpenShared { file: move g, look } })
         }
         .WithMe => if s.open.there() && s.sharing.ship.is_some() {
@@ -66,7 +66,7 @@ fn App.shared_file(s: App) -> Option<vault.entry.FileRef> {
     let n = s.found()?
     let .Some(all) = s.got else { return .None }
     if !all[n].shared { return .None }
-    if all[n].at is .Some(f) { .Some(f.clone()) } else { .None }
+    if all[n].at is .Some(f) { .Some(f.twin()) } else { .None }
 }
 
 /// Each round: whether it is on this device by now; and once its card is gone what was read of it goes, and Quick Look.

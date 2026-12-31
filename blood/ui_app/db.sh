@@ -25,6 +25,9 @@ name=$name-$at
 # A store grows with every state of the sources it has seen (the app's: 3 GB after two runs, 4.3 GB after seven): over VB_DB_GB (8) it begins again.
 if [ -d "$root/$sum/$name" ] && [ "$(du -sm "$root/$sum/$name" | cut -f1)" -gt $((${VB_DB_GB:-8} * 1024)) ]; then rm -rf "$root/$sum/$name"; fi
 mkdir -p "$root/$sum/$name"; touch "$root/$sum/$name"
+# Blood 0.0.27 refuses a store that group or others may write ("it must be a directory you own and not writable by group or others"); where
+# new folders are made so (umask 002, as on GitHub's machines) the gate stopped at its first build (2026-12-31).
+chmod go-w "$root/$sum/$name" "$root/$sum" 2> /dev/null || :
 find "$root" -mindepth 2 -maxdepth 2 -type d -mtime +"${VB_DB_DAYS:-7}" -exec rm -rf {} + 2> /dev/null || :
 find "$root" -mindepth 1 -maxdepth 1 -type d -empty -delete 2> /dev/null || :
 echo "$root/$sum/$name"

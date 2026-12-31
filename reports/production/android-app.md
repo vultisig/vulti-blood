@@ -51,7 +51,8 @@ In the night to 31 December, each with a test that was red before:
 ## The packaging
 
 The release session's: `android.md` beside this. The manifest here has the released app's backup rules, right-to-left, own names for AutoFill, passkeys and the
-share sheet, no claim of `otpauth:` and no verified link (decision 73).
+share sheet, and no verified link (decision 73). From 1064ab275 on the app is offered for `otpauth:` links beside other apps, as 26.9 is (decision 90): on the
+emulator Android asked which app, and the link opened "Add code to" after the unlock. From b4bd24b96 on the screens can be pictured and recorded (`release/capture`).
 
 The package for people was made once by `release/build.sh android` with the pinned tools: org.vulti.blood 26.46 (4421), unsigned, APK 13,870,917 bytes
 (SHA-256 `5dbfecd3…f699`), bundle 8,010,618 bytes (`88ee2b69…8c19`); the check looks for 52 needles and finds none. It is installed nowhere.
@@ -97,11 +98,23 @@ checked here with another library (P-256 by Python's `cryptography`).
 4. The same key asked for twice: "Already saved in Vulti". A no at the PIN: the page is told that the person cancelled.
 5. The entry deleted: no longer offered.
 
-Android waits 3 seconds for the list. From a process that Android had ended, a build made as for people answered in 1.8 to 2.2 s (4 of 4). A build that can be debugged
-took longer than 3 s each of the 2 times it was measured, and the page was told that there is no passkey: at a trial with such a build, open the app first. A phone's own time is not known.
+Android waits 3 seconds for the list, from the page's request on. Cold, from a process that Android had ended, on this emulator without hardware help:
+
+| build | from the request to the answer |
+|---|---|
+| an app that answers at once with nothing (what Android itself takes) | 1.60 to 1.98 s, 7 runs |
+| ours, as for people | 1.59 to 2.15 s, 6 runs |
+| ours, one that can be debugged | later than 3 s, 2 of 2 |
+
+Between Android's call and the answer ours takes about 0.15 s (106 to 306 ms, 10 runs): the browser's certificate, the library, the list. No screen, no network and no quick store
+is opened for it. Loading the library while Android still binds the service was tried and gained nothing. A phone's own time is not known.
+When the 3 seconds pass, Android shows no sheet and tells the page "No credentials available", the same as for none; the service is not asked again and cannot change it. The process
+runs by then, and the next try is answered in about half a second. At a trial with a build that can be debugged, open the app first.
 
 ## Not done, or not shown
 
+- A Lock right after a save, on the slow emulator: Lock gives its own save 10 seconds, one round over the slots takes about 9 there, and the home said "Could not save the
+  vault". Nothing was lost: the login was there at the next unlock. A phone's own time is not known.
 - A vault that opens by its picture, made on the phone, to its end. Hiding the key takes 74 s of processor time on this machine and more than an hour in the emulator, which has no hardware help
   here. Two tries ended while it hid the key: the second in the emulator's own Vulkan library, the first left no trace.
 - With the released app: a backup of the phone's restored in 26.9, which needs a key exported on the phone; pairing, both ways. Two Blood devices joining over the local

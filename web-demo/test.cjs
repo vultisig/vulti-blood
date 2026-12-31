@@ -538,6 +538,8 @@ const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('
   if (APP) keys.splice(0, keys.length, Object.assign(() => visit(browser, base, 'kept', { ...plain, acceptDownloads: true }, make.kept), { called: 'kept' }))
   if (process.env.KEYS) await run(process.env.WAYS ? keys.filter(x => process.env.WAYS.split(',').includes(x.called)) : keys, 2)
   await browser.close(); server.close()
+  // What is drawn, not what the tree says (looks.cjs): of this very folder, whatever was asked for besides. Chromium's, for it is asked of the page's worker.
+  if (!process.env.BASE && !process.env.BROWSER) { const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'looks.cjs'), HERE], { encoding: 'utf8', timeout: 110000 }); check('every text is drawn at its size and fits its place', r.status === 0, r.stdout.split('\n').filter(l => l.startsWith('FAIL')).join(' ').slice(0, 400)) }
   console.log(`${good} good, ${bad} bad`)
   process.exit(bad ? 1 : 0)
 })()

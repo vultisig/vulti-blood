@@ -348,7 +348,7 @@ fn look_at_file(mut s: App) needs { app.device.Disk } {
     let .Some(f) = s.open.contents.entries[i].file else { return }
     let id = f.blob.clone()
     let kind = app.b.peek_of(f.name, f.mime)
-    let ref_ = f.clone()
+    let ref_ = f.twin()
     file_presence(mut s.items, if app.blobs.has(id) { id.clone() } else { "" })
     if !s.items.here.is_empty() { want_pictures(mut s) }
     if s.items.here.is_empty() || kind != .Text || s.items.peek_of == id { app.session.wipe_file(mut ref_); return }
@@ -369,7 +369,7 @@ fn open_file(mut s: App, look: bool) {
     let .Some(i) = s.file_page() else { return }
     let .Some(f) = s.open.contents.entries[i].file else { return }
     if s.items.busy || s.items.here != f.blob { return }
-    let g = f.clone()
+    let g = f.twin()
     s.items.busy = true
     s.error = ""
     let _ = s.start(.Vault, .Items { job: .ExportFile { file: move g, look } })

@@ -240,7 +240,10 @@ fn Walk.put_into(mut w: Walk, name: str, text: str, whole: bool) -> str {
     if whole {
         let one = ""
         one.push(text)
-        w.scene.input_with(mut w.s, .Commit { text: move one }, app.draw, on)
+        // Wiped here, as each system's window does it.
+        let e = ui.Input.Commit { text: move one }
+        w.scene.input_with(mut w.s, e, app.draw, on)
+        match move e { .Commit { text: t, .. } => { let x = move t; std.text.zeroize(mut x) }, _ => () }
         return ""
     }
     let k: u64 = 0
@@ -336,6 +339,18 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
         "lock" => { w.send(.Lock); w.settle(); (true, "") }
         // Lock over what the button begins, without a turn between that would wait for it (never.py).
         "lockover" => { w.once = true; let why = w.press(part(a, 1)); w.once = false; w.send(.Lock); w.settle(); (why == "", why) }
+        // Save, and Lock as soon as Get's store is begun for it: with VULTI_KEY_HOLDS that is always over the store (onlooker.py).
+        "lockstore" => {
+            w.once = true
+            let why = w.press("Save")
+            let turns: u64 = 0
+            while turns < 2000 && (w.s.saving() || w.s.sheet != .None || w.s.quick_of != w.s.open.version) { turns += 1; std.sys.Clock.sleep(std.time.Duration { ns: 5000000 }); app.work(mut w.s) }
+            w.once = false
+            let begun = w.s.quick_of == w.s.open.version
+            w.send(.Lock)
+            w.settle()
+            (why == "" && begun, "$why $turns turns")
+        }
         "press" | "click" => { let why = w.press(part(a, 1)); w.settle(); (why.is_empty(), why) }
         // Get held for its half second (`get_held_tests`): it looks in what the decoy shows.
         "gethold" => {

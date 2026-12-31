@@ -93,6 +93,18 @@ test "pictures: a card's tiles are cut to four by three, once each; the gallery 
         assert seen(mut w).contains("Back · 2 of 2") && asked() == ""
         w.send(.Items { msg: .Step { forth: true } })
         assert seen(mut w).contains("2 of 2")
+        // A phone lets go of what is not beside the one that is looked at; a Mac keeps it for the page.
+        for os in [app.os.Os.Mac, app.os.Os.Android] {
+            let was = w.s.words.os
+            w.s.words.os = os
+            w.s.items.pictures.have.push(app.Shown { key: "gallery/far", id: ui.ImageId { raw: 900 }, w: 4.0, h: 3.0 })
+            let n = w.s.items.pictures.have.len()
+            app.want_gallery(mut w.s, 1)
+            assert w.s.items.pictures.have.len() == (if os == .Mac { n } else { n - 1 }) && w.s.items.pictures.gone.contains(ui.ImageId { raw: 900 }) == (os != .Mac)
+            w.s.items.pictures.have.retain { x => x.key != "gallery/far" }
+            w.s.items.pictures.gone.retain { x => x.raw != 900 }
+            w.s.words.os = was
+        }
         assert w.press("Done") == "" && w.s.sheet == .None
         for n in [2u64, 1 << 40] { w.send(.Items { msg: .Gallery { at: n } }); assert w.s.sheet == .None }
         // The list: none is kept. Lock with some there, and some on the way: none is kept either.

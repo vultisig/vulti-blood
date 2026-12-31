@@ -1,0 +1,2 @@
+NSBluetoothAlwaysUsageDescription = "Vulti vérifie que votre montre est à proximité quand elle vous aide à déverrouiller.";
+NSNearbyInteractionUsageDescription = "Vulti mesure la distance de votre montre, pour qu’elle ne vous aide à déverrouiller que si elle est avec vous.";

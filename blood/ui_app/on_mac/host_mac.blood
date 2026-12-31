@@ -49,7 +49,7 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
         match ask {
             .Site { url } => yes(ui_shell.open.site(url))
             .Mail { url } => yes(url.lower().starts_with("mailto:") && ui_shell.open.Elsewhere.open(url, .None))
-            .SiteIn { url, app } => yes(ui_shell.open.Elsewhere.open(url, .Some(app.clone())))
+            .SiteIn { url, app } => yes(if url.is_empty() { ui_shell.open.Elsewhere.launch(app) } else { ui_shell.open.Elsewhere.open(url, .Some(app.clone())) })
             .Has { app } => yes(ui_shell.open.Elsewhere.has(app))
             .Finder { path } => yes(ui_shell.open.Elsewhere.reveal(path))
             .Joins | .Pasted { .. } | .CameraShot { .. } => .No
@@ -88,7 +88,6 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
                 let .Some(p) = std.sync.Shared.with_mutex<Desk, Option<ui_shell.iphone.Behind>>(desk, |mut d: Desk| -> Option<ui_shell.iphone.Behind> { d.phone }) else { return .No }
                 match move p.photo() { .Some(bytes) => .Photo { bytes: move bytes }, .None => .No }
             }
-            .SafariSettings { extension } => { ui_shell.open.Elsewhere.safari_settings(extension); .Yes }
             .Ago { at, now } => told(ui_shell.words.ago(at, now))
             .Day { at } => told(ui_shell.words.Words.date(at, .Day))
             .DayAndTime { at } => told(ui_shell.words.Words.date(at, .DayTime))
@@ -124,6 +123,7 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
                 let _ = app.extension.hosts(from, library, "$inside/MacOS/vulti-native-host")
                 yes(replaced == .Some(true))
             }
+            .ExtensionOut { firefox, put } => app.extension.out(support, if library.ends_with("/Library/Application Support") { "${library[0..library.len() - 28]}/Downloads" } else { "" }, firefox, put)
             .Item { account } => {
                 let b = std.bytes.Bytes.with_capacity(1024)
                 defer b.zeroize()

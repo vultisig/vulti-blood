@@ -47,6 +47,8 @@ pub const STORE_IDS: str = ""
 /// The one identity whose windows may be pictured: the isolated Mac restore rehearsal's. A release build has none (release/names.py).
 pub const PICTURED: str = "org.vulti.blood.restoremac"
 
-/// Only the isolated Mac restore rehearsal allows screenshots and screen sharing.
-/// Both welcome and main use the same compiled identity checked by may_start.
-pub fn private_window() -> bool { PICTURED.is_empty() || ID != PICTURED }
+/// Whether the app's screens can be captured, "allowed" or "blocked": release/capture, written in by release/names.py. What nobody wrote in is blocked.
+pub const CAPTURE: str = "blocked"
+
+/// The windows and their sheets are left out of screenshots and shared screens. The phone's cover in the app switcher goes by the same switch.
+pub fn private_window() -> bool { CAPTURE != "allowed" && (PICTURED.is_empty() || ID != PICTURED) }
