@@ -520,8 +520,25 @@ fn holds(sorted: [str], x: str) -> bool {
     false
 }
 
+/// 96 KiB of the dead stack below the caller, as blood/unlock/stack.blood does it and says why. A slot is wiped where it lies, but a compiler
+/// may put a copy of its key into a frame: Blood 0.0.27 does (harness-quick/tests/wipes.rs).
+@inline(never)
+fn overwrite_stack() -> u64 {
+    let below: [u8; 98304] = [0; 98304]
+    std.mem.volatile_zero(mut below)
+    let at: u64 = 49152
+    below[at.black_box() % 98304].to_u64().black_box()
+}
+
 /// `rebuild`, each login whose entry id is in `recent` marked.
 pub fn Store.rebuild_ranked(entries: [quick.entry.Entry], recent: [str], decoys: u64, mut rng: Rng) -> Store needs { DeviceKey, quick.sites.Psl } fails { Error } {
+    defer { let _ = overwrite_stack().black_box() }
+    rebuild_(entries, recent, decoys, mut rng)?
+}
+
+/// Never inlined: its frame has to lie below what is overwritten after it.
+@inline(never)
+fn rebuild_(entries: [quick.entry.Entry], recent: [str], decoys: u64, mut rng: Rng) -> Store needs { DeviceKey, quick.sites.Psl } fails { Error } {
     let g = group(entries, recent)
     defer g.wipe()
     let store = Store.new()
