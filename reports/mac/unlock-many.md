@@ -35,7 +35,7 @@ on, none below.
 
 ## 2. In parts
 
-`unlocked_vault_open_some(unlocked, log, most)` on the same branch opens at most `most` more records and says how many of the log's are open; the reconcile then finds them open.
+`unlocked_vault_open_some(unlocked, log, most)` on the same branch opens at most `most` more records and says whether there are more; the reconcile then finds them open.
 
 | 10,000 logins | first part after | longest part | all |
 |---|--:|--:|--:|
@@ -44,10 +44,9 @@ on, none below.
 | 256 | 27 to 39 | 34 to 40 | 1,170 to 1,370 |
 | 64 | 9 to 12 | 14 to 16 | 1,700 to 1,800 |
 
-What it gives: a number that goes up, and a Lock that takes effect after a part and not after all. The first screen's logins cannot come first: a login's name lies inside its record, and
+What it gives: a Lock that takes effect after a part and not after all. The first screen's logins cannot come first: a login's name lies inside its record, and
 the log has them in the order of a hash. What came so far can be shown only as such: a newer version, or that a login was deleted, may be in a record that is still shut. That
-is so only for what came from another device since the last save here. So no list of what is open so far. Decided: a number in per cent, shown when it takes longer
-than half a second; a Lock or a Cancel takes effect between two parts. The app opens for a quarter of a second at a time, 512 records at once.
+is so only for what came from another device since the last save here. So no list of what is open so far. No number is shown. A Lock or a Cancel takes effect between two parts. The app opens for a quarter of a second at a time, 512 records at once.
 
 ## 3. The 0.32 ms itself
 

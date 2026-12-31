@@ -193,9 +193,7 @@ pub struct Open {
     noted: Vec<(str, u64)> = []
     /// Room for what the vault holds, by the last reading: too small a one is zeroed, wiped and asked for again four times as large.
     room: u64 = 65536
-    /// How many of the log's records `open_on` has opened.
-    opened: u64 = 0
-    /// How long it does so at a time, in nanoseconds.
+    /// How long `open_on` goes on at a time, in nanoseconds.
     opens_for: u64 = 250000000
 }
 
@@ -353,28 +351,15 @@ fn Open.write(mut o: Open, move decoy: Option<app.stored.Sealed>, now: u64) need
 }
 
 /// Opens records of the log, for the first reading, which is quick then; most of an unlock with many logins. It comes back after a quarter of a second, so
-/// that a Lock or a Cancel need not wait for all of them, and how far it is can be shown. True: all are open that open.
-pub fn Open.open_on(mut o: Open) -> bool needs { std.tasks.Tasks } fails { app.call.Fault } {
-    let (from, all) = (std.perf.now_ns(), o.records()?)
+/// that a Lock or a Cancel need not wait for all of them. True: the reading is next. No number is shown.
+pub fn Open.open_on(o: Open) -> bool needs { std.tasks.Tasks } fails { app.call.Fault } {
+    let from = std.perf.now_ns()
     loop {
-        let b = app.call.answer(8, |mut out| mac.reconcile.vb_mac_unlocked_vault_open_some(o.unlocked, o.stored.log, OPENS_AT_ONCE, mut out))?
-        if b.len() != 8 { fail app.call.Fault { tag: app.call.BROKEN, why: "open" } }
-        let n = std.bytes.load_u64_le(b, 0)
-        // No more than before: what is left does not open.
-        let done = n >= all || n <= o.opened
-        o.opened = std.num.max(o.opened, n)
-        if done { return true }
+        if app.call.flag(|mut out| mac.reconcile.vb_mac_unlocked_vault_open_some(o.unlocked, o.stored.log, OPENS_AT_ONCE, mut out))? != 1 { return true }
         if std.perf.now_ns() - from >= o.opens_for { return false }
     }
 }
 const OPENS_AT_ONCE: u64 = 512
-fn Open.records(o: Open) -> u64 fails { app.call.Fault } {
-    let b = app.call.answer(8, |mut out| mac.log.vb_mac_vault_log_count(o.stored.log, mut out))?
-    if b.len() != 8 { fail app.call.Fault { tag: app.call.BROKEN, why: "log" } }
-    std.bytes.load_u64_le(b, 0)
-}
-/// How much of it is open, of a hundred: of this log alone, a decoy's as the vault's.
-pub fn Open.opened_part(o: Open) -> u64 { let all = try { o.records()? } catch { _ => 0 }; if all == 0 { 0 } else { std.num.min(o.opened * 100 / all, 99) } }
 
 fn Open.read(mut o: Open, now: u64) needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
     let c = Contents {}

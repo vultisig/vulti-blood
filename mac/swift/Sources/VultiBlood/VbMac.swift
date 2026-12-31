@@ -3044,12 +3044,12 @@ public enum VBMac {
         }
     }
 
-    /// How many of the log's records are open now.
-    public static func unlockedVaultOpenSome(unlocked: UInt64, log: UInt64, most: UInt64) throws -> UInt64 {
+    /// Whether there are more.
+    public static func unlockedVaultOpenSome(unlocked: UInt64, log: UInt64, most: UInt64) throws -> Bool {
         return try library.require("vb_mac_unlocked_vault_open_some") {
             vb_mac_unlocked_vault_open_some(unlocked, log, most, $0, $1)
         } read: { r in
-            try r.u64()
+            try r.bool()
         }
     }
 

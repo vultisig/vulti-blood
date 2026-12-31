@@ -77,38 +77,37 @@ static uint64_t count(uint64_t l) { uint64_t n; if (vb_mac_vault_log_count(l, ou
 
 #ifdef PARTS   /* a library that has the call */
 static int wrong;
-static void not(int is, const char *what, long part, long got) { if (is) { printf("WRONG %s, parts of %ld: %ld\n", what, part, got); wrong++; } }
-static void spoil(uint64_t l, const uint8_t *bad) { uint8_t one[16]; if (vb_mac_vault_log_add(l, bad, 1300, one, 16) != 1 || vb_mac_vault_log_add(l, bad, 40, one, 16) != 1) stop("add", 0); }
+static void not(int is, const char *what, long part, long bad, long got) { if (is) { printf("WRONG %s, parts of %ld, %ld that do not open: %ld\n", what, part, bad, got); wrong++; } }
+/* Records that do not open: one cut short, the others no record at all. */
+static void spoil(uint64_t l, long bad) {
+    uint8_t one[16], b[1300]; memset(b, 'x', sizeof b); b[0] = 3;
+    for (long i = 0; i < bad; i++) { b[9] = i; if (vb_mac_vault_log_add(l, b, i ? sizeof b : 40, one, 16) != 1) stop("add", 0); }
+}
 static int parts(const char *name) {
-    Kept k = read_(name); uint64_t v = vault_(k), l = log_(k), logins = count(l), open, had;
-    /* Two records that do not open: a byte of one, and one cut short. */
-    Buf bad = {0}; add(&bad, "\3", 1); while (bad.n < 1300) add(&bad, "x", 1);
-    spoil(l, bad.p);
-    size_t need = 65536 + 768 * (size_t)(logins + 2); uint8_t *whole = calloc(1, need), *now = calloc(1, need);
-    uint64_t u = session(k, v); int32_t n = vb_mac_unlocked_vault_reconcile(u, v, l, NOW, whole, need), m; if (n < 9 || whole[0]) stop("reconcile", n);
-    end(u);
-    static const long sizes[] = {3, 7, 64, 1000, 1025, 1000000};
-    for (int i = 0; i < (int)(sizeof sizes / sizeof *sizes); i++) {
-        long part = sizes[i], most = part;
-        /* A reconcile changes the log: each has its own. With parts of 2 the two that do not open would be all that is tried. */
-        end(l); l = log_(k); spoil(l, bad.p); u = session(k, v); had = 0;
-        for (;;) {
-            m = vb_mac_unlocked_vault_open_some(u, l, part, out, 8); if (m != 8) stop("open some", m);
-            memcpy(&open, out, 8);
-            not(open < had, "fewer than before", part, open); not(open > had + most, "more than asked", part, open - had);
-            if (open == had) break;
-            /* All that are asked for, while there are so many; the two may be among them. */
-            not(open < logins && open + 2 < had + most, "fewer than asked", part, open - had);
-            had = open;
+    Kept k = read_(name); uint64_t v = vault_(k), l = log_(k), logins = count(l), u; end(l);
+    size_t need = 65536 + 768 * (size_t)(logins + 20); uint8_t *whole = calloc(1, need), *now = calloc(1, need);
+    static const long bads[] = {0, 2, 20}, sizes[] = {3, 7, 64, 1000, 1025, 1000000};
+    for (int j = 0; j < 3; j++) {
+        /* A reconcile changes the log: each has its own. */
+        long bad = bads[j]; l = log_(k); spoil(l, bad); u = session(k, v);
+        int32_t n = vb_mac_unlocked_vault_reconcile(u, v, l, NOW, whole, need), m; if (n < 9 || whole[0]) stop("reconcile", n);
+        end(u); end(l);
+        for (int i = 0; i < (int)(sizeof sizes / sizeof *sizes); i++) {
+            long part = sizes[i], calls = 0, all = logins + bad, most = 3 * all / part + 4;
+            l = log_(k); spoil(l, bad); u = session(k, v);
+            do { m = vb_mac_unlocked_vault_open_some(u, l, part, out, 1); calls++; if (m != 1 || out[0] > 1) stop("open some", m); } while (out[0] && calls <= most);
+            /* Nothing is refused: just as many as it takes, so none has more or fewer than were asked for. */
+            if (!bad) not(calls != (all + part - 1) / part, "another number of parts", part, bad, calls);
+            not(calls > most, "no end", part, bad, calls);
+            m = vb_mac_unlocked_vault_reconcile(u, v, l, NOW, now, need);
+            not(m != n || memcmp(whole, now, n - 8), "another answer", part, bad, m);   /* the last 8 are the list's number */
+            not(vb_mac_unlocked_vault_open_some(u, l, part, out, 1) != 1 || out[0], "more after all", part, bad, out[0]);
+            end(u); end(l);
         }
-        not(had != logins, "not all are open", part, had);
-        m = vb_mac_unlocked_vault_reconcile(u, v, l, NOW, now, need);
-        not(m != n || memcmp(whole, now, n - 8), "another answer", part, m);   /* the last 8 are the list's number */
-        end(u);
     }
-    u = session(k, v); not(vb_mac_unlocked_vault_open_some(u, l, 9, out, 7) != -2, "too little room", 9, 0); end(u);
-    not(vb_mac_unlocked_vault_open_some(u, l, 9, out, 8) != -3, "a session that was ended", 9, 0);
-    u = session(k, v); not(vb_mac_unlocked_vault_open_some(u, 0, 9, out, 8) != -3, "no log", 9, 0); end(u);
+    l = log_(k); u = session(k, v); not(vb_mac_unlocked_vault_open_some(u, l, 9, out, 0) != -2, "too little room", 9, 0, 0); end(u);
+    not(vb_mac_unlocked_vault_open_some(u, l, 9, out, 8) != -3, "a session that was ended", 9, 0, 0);
+    u = session(k, v); not(vb_mac_unlocked_vault_open_some(u, 0, 9, out, 8) != -3, "no log", 9, 0, 0); end(u);
     end(l); end(v); printf("%llu logins in parts: %d wrong\n", (unsigned long long)logins, wrong); return wrong != 0;
 }
 #endif

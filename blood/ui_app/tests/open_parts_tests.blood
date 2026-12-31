@@ -1,4 +1,4 @@
-/// A vault with many logins is opened in parts: the same as at once, how far it is, and a Cancel between two of them.
+/// A vault with many logins is opened in parts: the same as at once.
 namespace app.open_parts_tests
 
 const T0: u64 = 1766700000
@@ -27,7 +27,7 @@ fn begun(key: u64) -> (app.session.Open, Vec<u8>) needs { std.tasks.Tasks, app.d
 fn hosts(o: app.session.Open) -> Vec<str> { let out: Vec<str> = []; for e in o.contents.entries { out.push("${e.id} ${e.host} ${e.password}") }; out }
 
 @timeout(ms: 90000)
-test "opened in parts: each says how far it is, nothing is shown before the last, and then it is the vault that opens at once" {
+test "opened in parts: nothing is there before the last, and then it is the vault that opens at once" {
     provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { let went: Result<(), app.call.Fault> = try {
         let k = app.core_tests.soft_of(1)?
         let d = app.decoy_slot_tests.files()
@@ -37,12 +37,10 @@ test "opened in parts: each says how far it is, nothing is shown before the last
             defer app.call.end(key)
             let whole = app.decoy_slot_tests.shown(NAME, key, T0 + 30)?
             let (o, _) = begun(key)?
-            let (parts, last): (u64, u64) = (0, 0)
-            assert o.opened_part() == 0
+            let parts: u64 = 0
             while !o.open_on()? {
                 parts += 1
-                assert parts < 9 && o.opened_part() > last && o.opened_part() < 100 && o.contents.entries.is_empty()
-                last = o.opened_part()
+                assert parts < 9 && o.contents.entries.is_empty()
             }
             assert parts == 2 && o.contents.entries.is_empty()
             o.read(T0 + 30)?

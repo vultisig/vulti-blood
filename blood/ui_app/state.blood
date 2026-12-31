@@ -560,8 +560,6 @@ pub struct App {
     jobs: Vec<(u64, Job)> = []
     running: Vec<Running> = []
     last_job: u64 = 0
-    /// A vault with many logins that is being opened: how many parts have come, and how much of it is open, of a hundred (`opens_shown`).
-    opening: (u64, u64) = (0, 0)
     last_ask: u64 = 0
     /// Jobs handed out whose answers have not come, forgotten ones too.
     out: u64 = 0

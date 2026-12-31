@@ -173,15 +173,15 @@ fn Counted.add(mut c: Counted, e: vault.entry.Entry, authenticated: bool) {
 /// Opens the records of `log` that were not opened yet, on all cores: each is on its own, and what is
 /// kept of them is put in after, one by one in the log's order. This is most of a first reconcile.
 /// `AT_ONCE` at a time, read where the log has them, so that a large vault is not in memory twice.
-/// At most `most` of them. How many of the log's are open then.
-fn open_ahead(mut u: vault.UnlockedVault, log: sync.VaultLog, most: u64) -> u64 needs { std.tasks.Tasks } {
+/// At most `most` of them. Whether it is worth going on: some opened, and more were not looked at.
+fn open_ahead(mut u: vault.UnlockedVault, log: sync.VaultLog, most: u64) -> bool needs { std.tasks.Tasks } {
     let names: Vec<str> = []
     let (open, shut): (u64, u64) = (0, 0)
-    log.records.for_each { id, _ => if u.known(id).is_some() { open += 1 } else { shut += 1; if names.len() < most { names.push(id.clone()) } } }
-    if names.len() < 2 { return open }
+    log.records.for_each { id, _ => if u.known(id).is_none() { shut += 1; if names.len() < most { names.push(id.clone()) } } }
+    if names.len() < 2 { return false }
     let made = try u.ready()
     // Cannot be: the key was checked when the session was made. The records are then opened one by one.
-    let .Ok(r) = move made else { return open }
+    let .Ok(r) = move made else { return false }
     let ready = move r
     // For all that are to come: the list may not grow from one part to the next.
     u.expect(shut)
@@ -215,7 +215,7 @@ fn open_ahead(mut u: vault.UnlockedVault, log: sync.VaultLog, most: u64) -> u64 
         from = to
     }
     ready.release()
-    open
+    open > 0 && shut > names.len()
 }
 
 const AT_ONCE: u64 = 1024
@@ -240,28 +240,26 @@ fn open_next(u: vault.UnlockedVault, ready: vault.seal3.Ready, log: sync.VaultLo
     }
 }
 
-/// Opens at most `most` more of the log's records, as the first reconcile would, which then finds them open: so that the app can say how far it is, and end
-/// it between two parts. How many of the log's are open now. No more than before: the rest does not open, or as many as `most` do not, and
-/// the reconcile looks at the rest.
+/// Opens at most `most` more of the log's records, as the first reconcile would, which then finds them open: so that the app can end it between two parts.
+/// True: there are more. False: the reconcile is next. It opens what is left: nothing, or all if a whole part did not open.
 @export("vb_mac_unlocked_vault_open_some")
 pub fn vb_mac_unlocked_vault_open_some(h: u64, log: u64, most: u64, mut out: [u8]) -> i32 {
     defer unlock.cover_stack()
-    if out.len() < 8 { return TOO_SMALL }
+    if out.len() < 1 { return TOO_SMALL }
     provide { std.tasks.PoolTasks } { open_some_(h, log, most, mut out) }
 }
 
 @inline(never)
 fn open_some_(h: u64, log: u64, most: u64, mut out: [u8]) -> i32 needs { std.tasks.Tasks } {
-    let open: u64 = 0
+    let more = false
     let there = std.hot.try_with_box_mut<mac.session.Unlocked, bool>(h, |mut u| {
         std.hot.try_with_box<sync.VaultLog, bool>(log, |l| {
-            open = open_ahead(mut u.session, l, std.num.max(most, 2))
+            more = open_ahead(mut u.session, l, std.num.max(most, 2))
             true
         }) ?? false
     })
     if !(there ?? false) { return mac.held.CLOSED }
-    std.bytes.store_u64_le_slice(mut out, 0, open)
-    8
+    mac.key.tag(if more { 1 } else { 0 }, mut out)
 }
 
 /// The most the answer of a reconcile of `log` takes. Opens what was not opened yet.

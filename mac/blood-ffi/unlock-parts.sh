@@ -16,8 +16,9 @@ while IFS='|' read -r what edit; do
     else echo "NOT BUILT: $what"; bad=1; fi
 done <<'L'
 all of them at once|s/if names.len() < most { names.push/if true { names.push/
-one that does not open is counted|s/if all\[first\].some\[at\].opened { open += 1 }/open += 1/
+one that does not open counts as opened|s/if all\[first\].some\[at\].opened { open += 1 }/open += 1/
 the last of each few is left out|s/for i in at..std.num.min(at + AT_A_TIME, names.len())/for i in at..std.num.min(at + AT_A_TIME - 1, names.len())/
 what one thread opened is dropped|s/for i in 0..hands { if all\[i\].kept/for i in 0..std.num.max(hands - 1, 1) { if all[i].kept/
+it says that there are more to the end|s/    open > 0 \&\& shut > names.len()$/    open > 0/
 L
 [ $bad = 0 ] && echo "as expected" || { echo "NOT as expected"; exit 1; }
