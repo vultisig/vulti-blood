@@ -120,7 +120,9 @@ pub fn list_these(all: [Key]) needs { app.device.Disk } {
         b.push_str("}")
     }
     b.push_str("]")
-    let _ = app.device.Disk.write(LIST, b)
+    // The main vault's session writes it, and no other: anew each time, after Get's stores, and as old as all beside the slots (`app.places.AFTER`).
+    let _ = app.places.put(LIST, b)
+    app.places.even()
 }
 /// One more, made while the vault was locked; in the place of one with its id.
 fn list_one(k: Key) needs { app.device.Disk } { let all = listed_here(); all.retain { x => x.credential_id != k.credential_id }; all.push(k.clone()); list_these(all) }
