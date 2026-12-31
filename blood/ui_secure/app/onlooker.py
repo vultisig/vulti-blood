@@ -10,11 +10,12 @@ finds the disk may, without the bytes in the files:
   time     of change and of access, against the slots' one time: older, before, the same, after; whether something in a folder changed after it
   written  whether the step wrote the file
   says     in a file that anybody can read (JSON): its keys, and how far its times lie from one another and from the slots' one time
-What only chance orders differs from run to run, so each value of each file is compared over all runs (Mann and Whitney's test). What looks as if it
+What only chance orders differs from run to run, so each value of each file is compared over all runs: by rank (Mann and Whitney's test), and by how many
+of the very values the two have in common (names shuffled). What looks as if it
 followed the name is looked at again in twice as many NEW runs, and counts only if it does there too. Ends with 1 if one does.
 Not seen here: the time of creation, which Linux lets nobody set. Counted and not wrong: the sizes in GROWS, which tell only somebody who has a copy of the
 folder from before the session as well, and to them the bytes that changed say the same."""
-import atexit, collections, concurrent.futures, ctypes, json, math, os, shutil, struct, subprocess, sys, tempfile, threading, time
+import atexit, collections, concurrent.futures, ctypes, json, math, os, random, shutil, struct, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 loud = "-v" in sys.argv; busy = "busy" in sys.argv; args = [a for a in sys.argv[1:] if a not in ("-v", "busy")]; app, made = (Path(a).resolve() for a in args[:2])
 BOTH = {"one": [False], "two": [True]}.get("".join(args[2:]), [False, True])
@@ -193,7 +194,21 @@ def odds(x, y):
     v = n * m / 12 * (N + 1 - tie / (N * (N - 1)))
     return 1.0 if v <= 0 else math.erfc(abs(sum(at[a] for a in x) - n * (N + 1) / 2) / math.sqrt(v) / math.sqrt(2))
 
-def compare(two, kind, runs, first):
+def exact(x, y, most):
+    """How likely it is by chance alone that the two groups share so few of their very values: names shuffled up to `most` times, between runs that began
+    alike (every other one: `last`). Sees what lies on both sides of the other group's values, or beside them by one, which ranks do not."""
+    if x == y or len(set(x + y)) == 1: return 1.0
+    parts = [(x[k::2] + y[k::2], len(x[k::2])) for k in (0, 1)]; dice = random.Random(1)
+    def apart(v, n):
+        a = collections.Counter(v[:n]); b = collections.Counter(v[n:]); return sum(abs(a[k] - b[k]) for k in a | b)
+    here = sum(apart(v, n) for v, n in parts); as_far = 0
+    for i in range(1, most + 1):
+        for v, _ in parts: dice.shuffle(v)
+        as_far += sum(apart(v, n) for v, n in parts) >= here
+        if as_far >= 20: return as_far / i
+    return (as_far + 1) / (most + 1)
+
+def compare(two, kind, runs, first, keys=None):
     with concurrent.futures.ThreadPoolExecutor(2 if two else 4) as pool:
         jobs = [(real, pool.submit(one, two, kind, real, first + i)) for i in range(runs) for real in (True, False)]
         got = {True: [], False: []}
@@ -203,7 +218,7 @@ def compare(two, kind, runs, first):
         for f in sorted({f for r in got.values() for x in r for f in x[s]}):
             for what in sorted({w for r in got.values() for x in r for w in x[s].get(f, {})}):
                 x, y = ([r[s].get(f, {}).get(what, -10**12 if " to " in what else 0 if what == "there" or what.startswith("says") else -9) for r in got[real]] for real in (True, False))
-                said[s, f, what] = (odds(x, y), x, y)
+                said[s, f, what] = (min(odds(x, y), exact(x, y, 1000) if keys is None else exact(x, y, 30000) if (s, f, what) in keys else 1), x, y)
     return steps, said
 
 def short(v):
@@ -227,7 +242,7 @@ for two in BOTH:
         steps, said = compare(two, kind, RUNS, 0); looked += len(said)
         where = f"{'two devices' if two else 'one device'}, {dict(alone='opened and locked', work='worked in', cut='locked while the store of Get is being made')[kind]}"
         maybe = [k for k, v in said.items() if v[0] < 0.01]
-        again = compare(two, kind, 2 * RUNS, RUNS)[1] if maybe else {}
+        again = compare(two, kind, 2 * RUNS, RUNS, set(maybe))[1] if maybe else {}
         sure = [k for k in maybe if again.get(k, (1,))[0] < 1e-4]
         grows = [k for k in sure if k[2] == "size" and k[1].startswith(GROWS)]; sure = [k for k in sure if k not in grows]; wrong += len(sure)
         print(f"{where}: {len(steps)} looks, {len(said)} values, {len(maybe)} looked at again, {len(sure)} follow the name; {len(grows)} sizes that grew", flush=True)
