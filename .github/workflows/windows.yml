@@ -48,6 +48,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/out"; cd checks/windows/list
           [ $ARCH = arm64 ] || export BLOOD_CPU=x86-64-v2
           PATH=$WIN/fork:$PATH BLOOD_STD_STORE=$WIN/fork/std-store BLOOD_CACHE_DIR=$WIN/cache/fork BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_CC=$GITHUB_WORKSPACE/windows/pkg/toolchain/cc.sh BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=/usr/lib/x86_64-linux-gnu/libLLVM.so.20.1 blood build probe.main --target windows-$ARCH -o "$RUNNER_TEMP/out/list.exe"
+          cd "$GITHUB_WORKSPACE"; T=x86_64; [ $ARCH = x64 ] || T=aarch64; cc=windows/pkg/toolchain/cc.sh
+          bash $cc --target=$T-pc-windows-msvc -O2 -fms-runtime-lib=dll -Wno-everything -c checks/windows/as.c -o /tmp/as.o
+          bash $cc --target=$T-pc-windows-msvc -fms-runtime-lib=dll -fuse-ld=lld -Wl,/NODEFAULTLIB:libcmt /tmp/as.o -o "$RUNNER_TEMP/out/as.exe" -luser32 -lole32 -lshell32 -ladvapi32 -lkernel32 -llegacy_stdio_definitions -lmsvcrt -lucrt -lvcruntime
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with: { name: "programs-${{ matrix.arch }}", path: "${{ runner.temp }}/out", retention-days: 1, if-no-files-found: error }
   windows:
@@ -60,16 +63,11 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
         with: { name: "programs-${{ matrix.arch }}", path: programs }
       - run: |
-          export MSYS2_ARG_CONV_EXCL='*'; t=$RUNNER_TEMP/t; l=$PWD/programs/list.exe; mkdir -p "$t/empty" "$t/one" "$t/shut"; echo x > "$t/one/file"; echo x > "$t/shut/file"; w=$(cygpath -m "$t")
-          icacls "$(cygpath -w "$t/shut")" /inheritance:r /deny "*S-1-1-0:(OI)(CI)(RX)"; icacls "$(cygpath -w "$t/shut")"
-          echo "cmd says of the refused folder:"; cmd /c "dir /b $(cygpath -w "$t/shut")" || true; whoami /priv | grep -iE "Backup|Restore" || true
-          "$l" list "$w"; echo "the refused one, one by one:"; "$l" root "$w/shut"
-          echo "a drive that never was:"; "$l" root Q:/x/y; "$l" root Q:/y
-          echo "our folder is not there, what it lies in is:"; "$l" root "$(cygpath -m "$LOCALAPPDATA")/vulti-nobody-has-this"
-          echo "a server that is not there, by its share:"; timeout 60 "$l" root //127.0.0.1/none-such/x || true
-      - run: |
-          export MSYS2_ARG_CONV_EXCL='*'; l=$PWD/programs/list.exe; d=$(cygpath -w "$RUNNER_TEMP")
-          printf 'create vdisk file="%s\\v.vhd" maximum=64 type=expandable\r\nselect vdisk file="%s\\v.vhd"\r\nattach vdisk\r\ncreate partition primary\r\nformat fs=ntfs quick\r\nassign letter=Q\r\n' "$d" "$d" > "$RUNNER_TEMP/on.txt"
-          printf 'select vdisk file="%s\\v.vhd"\r\ndetach vdisk\r\n' "$d" > "$RUNNER_TEMP/off.txt"
-          diskpart /s "$d\on.txt" | tail -4; mkdir -p /q/x/y/main; echo x > /q/x/y/main/file; ls /q/x/y/main
-          echo "a disk taken away while the program runs:"; "$l" gone "$(cygpath -m "$RUNNER_TEMP")/go" Q:/x/y & h=$!; sleep 4; diskpart /s "$d\off.txt" | tail -3; touch "$RUNNER_TEMP/go"; wait $h
+          export MSYS2_ARG_CONV_EXCL='*'; d=/c/Users/Public/lp; mkdir -p "$d/r/shut/main" "$d/r/open"; cp programs/*.exe "$d/"; echo x > "$d/r/shut/file"; echo x > "$d/r/shut/main/none"; echo x > "$d/r/open/file"
+          W=Vb1x$RANDOM$RANDOM; net user vulti-a "$W" /add > /dev/null
+          icacls 'C:\Users\Public\lp\r\shut' /deny "vulti-a:(OI)(CI)(RX)" | tail -1
+          as() { "$d/as.exe" vulti-a "$W" "$@" 2>&1 | tr -d '\r'; }
+          echo "cmd as that account, the refused one:"; as 'C:\Windows\System32\cmd.exe' /c dir /b 'C:\Users\Public\lp\r\shut' || true
+          echo "ours, one that is open to it:"; as 'C:\Users\Public\lp\list.exe' root C:/Users/Public/lp/r/open
+          echo "ours, the refused one:"; as 'C:\Users\Public\lp\list.exe' root C:/Users/Public/lp/r/shut
+          net user vulti-a /delete > /dev/null
