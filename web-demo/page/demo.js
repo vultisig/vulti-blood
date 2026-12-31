@@ -1,8 +1,8 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=bb7bba1d'
-import { samples } from './samples.js?v=bb7bba1d'
-import { programs } from './programs.js?v=bb7bba1d'
-import { zip, unzip } from './zip.js?v=bb7bba1d'
+import { around } from './around.js?v=79fc63c9'
+import { samples } from './samples.js?v=79fc63c9'
+import { programs } from './programs.js?v=79fc63c9'
+import { zip, unzip } from './zip.js?v=79fc63c9'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12, action: 17 }
 const SHOW_MENU = 6
 
@@ -74,7 +74,7 @@ async function open() {
   const mine = ++run
   opened = false
   try {
-    worker ||= new Worker('worker.js?v=bb7bba1d' + (LINKING === 'on' ? '&link' : ''), { type: 'module' })
+    worker ||= new Worker('worker.js?v=79fc63c9' + (LINKING === 'on' ? '&link' : ''), { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -723,6 +723,8 @@ function camera() {
 const named = (d, text, set) => {
   text = tr(text)
   const ns = d.tree().nodes.filter(n => set.has(n.role) || (set === FIELD && n.role === 0 && n.text)).filter(n => !(n.flags & 8))
+  // A device that is linked to nobody says "Show code" at its foot, too: the code to link by. The one that is meant here comes a few seconds later, on a card.
+  if (text === tr('Show code')) return ns.find(n => n.text === text && n.y + n.h < d.height - 90)
   return ns.find(n => n.text === text) || ns.find(n => n.text.startsWith(text)) || ns.find(n => n.text.includes(text))
 }
 const has = (d, text) => d.tree().nodes.some(n => n.text.includes(text))

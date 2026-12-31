@@ -38,7 +38,7 @@ async function visit(browser, base, name, options, walk) {
     p, settled, dev: (d, f) => p.evaluate(([d, f]) => { const x = demo.all[d]; return f === 'text' ? x.tree().screen + ' | ' + x.tree().nodes.map(n => n.text).filter(Boolean).join(' · ') : x[f] }, [d, f]),
     spot: (d, text) => p.evaluate(([d, text, PRESSED]) => {
       const x = demo.all[d], n = x.tree().nodes.filter(n => n.text && !(n.flags & 8) && (PRESSED.includes(n.role) || [0, 8, 72].includes(n.role)))
-      const m = n.find(q => q.text === text) || n.find(q => q.text.startsWith(text))
+      const m = text === 'Show code' ? n.find(q => q.text === text && q.y + q.h < x.height - 90) : n.find(q => q.text === text) || n.find(q => q.text.startsWith(text))
       if (!m) return null
       const r = x.screen.getBoundingClientRect(), z = r.width / x.width
       return [r.x + (m.x + m.w / 2) * z, r.y + (m.y + m.h / 2) * z, m.y + m.h / 2 > x.height - (x.tree().nodes.some(q => /^software key$/.test(q.text) && q.y > x.height - 30) ? 20 : 0) ? m.y + m.h / 2 - x.height / 2 : 0]
