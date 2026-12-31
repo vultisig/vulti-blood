@@ -81,6 +81,12 @@ fn one(b: u64, w: [str]) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     if w[1] == "stopper" { return "${iroh_app.stopper(b)}" }
     if w[1] == "cancel" { iroh_app.cancel(b, n) }
     if w[1] == "known" { iroh_app.known(b, n, w[3..]) }
+    if w[1] == "also" { iroh_app.also_at(b, n, w[3..]) }
+    if w[1] == "times" {
+        let text = ""
+        for x in iroh_app.times(b, n) { text.push("${x.relay},${x.took_ns / 1000},${(std.sys.Clock.now() - x.at) / 1_000_000} ") }
+        return text
+    }
     if w[1] == "changed" { iroh_app.changed(b, n) }
     if w[1] == "finish" { iroh_app.finish(b, n) }
     if w[1] == "direct" { return "${iroh_app.is_direct(b, n)}" }

@@ -105,11 +105,8 @@ test "iroh's key: beside tailcat's, whole or not at all, and never over one that
         assert g.iroh == key && g.text == ONE
         let o = app.way_out("A Mac", 7, g.text)
         assert !o.iroh
-        app.with_iroh(mut o, g, false)
+        app.with_iroh(mut o, g)
         assert o.iroh && o.iroh_key == key
-        let off = app.way_out("A Mac", 7, g.text)
-        app.with_iroh(mut off, g, true)
-        assert !off.iroh && off.iroh_key.is_empty()
         g.wipe()
         assert g.iroh.is_empty()
         std.sync.Shared.with_mutex<Chain, ()>(c, |mut c: Chain| { c.read = ui_shell.keychain.LOCKED; c.calls = 0; c.asked = [] })
