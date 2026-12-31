@@ -1,5 +1,5 @@
 #!/bin/bash
-# both.sh TAILCAT_PEER VULTI_UI NEW_FOLDER MODE GAP|asks|seen|parts TIMES [busy]: together.py by tailcat's relay (tr), both ways (ti) or iroh (i), with the vault made in the same run, for its addresses
+# both.sh TAILCAT_PEER VULTI_UI NEW_FOLDER MODE GAP|asks|seen|faults|parts TIMES [busy]: together.py by tailcat's relay (tr), both ways (ti) or iroh (i), with the vault made in the same run, for its addresses
 # carry the relay's port. Run by ../iroh/app/pair.sh, whose four iroh relays are there then; tailcat's is DELAY ms away too.
 set -u; here=$(cd "$(dirname "$0")" && pwd); peer=$1 ui=$2 mode=$4 gap=$5 n=$6; mkdir "$3" || exit 2; d=$(cd "$3" && pwd); mkfifo "$d/in"; sleep 100000 > "$d/in" & k=$!
 "$peer" serve -file "$d/real.json" < "$d/in" > "$d/tailcat.txt" 2>&1 & r=$!; while [ ! -s "$d/real.json" ]; do sleep .1; done; sleep .2
@@ -13,6 +13,7 @@ export VULTI_AREA=$d/area.json VULTI_ROOTS=$d/root.pem VULTI_NET=$mode; b=; pyth
 [ "${7:-}" != busy ] || for _ in $(seq $((2 * $(nproc)))); do sh -c 'while :; do :; done' & b="$b $!"; done
 case "$gap" in
 asks) python3 -I "$here/asks.py" "$ui" "$d/v" "$d/g" "$n" 8 "$mode" ;;       # GAP asks: TIMES asks, by asks.py
+faults) python3 -I "$here/faults.py" "$ui" "$d/v" "$d/g" "$mode" $n ;;     # GAP faults: TIMES the cases, all= every one; run with WAY=a file
 seen) python3 -I "$here/seen.py" "$ui" "$d/v" "$d/g" "$n" "$mode" ;;         # GAP seen: saves alone, UI_B on the other side
 parts) python3 -I "$here/parts.py" "$ui" "$d/v" "$d/g" "$n" "$mode" ;;       # GAP parts: saves and asks, by parts.py
 *) python3 -I "$here/together.py" "$ui" "$d/v" "$d/g" "$gap" "$n" ;; esac; c=$?; kill $k $r $s $b 2> /dev/null; exit $c

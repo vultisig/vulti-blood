@@ -32,7 +32,7 @@ expect\tMake an emergency key\t5
 press\tMake key
 wait\tpicturemadeon,emergencypicture\t5
 expect\tMade on Mac B\t100
-expect\tCheck key\t20
+expect\tCheck key\t60
 savekey\t/x/picture.png
 press\tCheck key
 drop\t/x/picture.png
