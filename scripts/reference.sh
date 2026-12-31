@@ -37,18 +37,5 @@ target_is_ours() {
         echo "$1" > "$t/.checkout"
     fi
 }
-# The compiler on PATH (VB_ROOT_BLOOD first, ~/.blood/bin last) is BLOOD_VERSION's: version and store vintage, and where
-# BLOOD_VERSION.sha256 has a line for this system, its bytes. Run in the repository's root.
-compiler_is_pinned() {
-    if [ -n "${VB_ROOT_BLOOD:-}" ]; then
-        [ -x "$VB_ROOT_BLOOD" ] || { echo "VB_ROOT_BLOOD=$VB_ROOT_BLOOD is no program" >&2; return 2; }
-        PATH="$(cd "$(dirname "$VB_ROOT_BLOOD")" && pwd):$PATH"
-    fi
-    PATH="$PATH:$HOME/.blood/bin"; export PATH
-    command -v blood > /dev/null || { echo "no blood on PATH or in ~/.blood/bin (VB_ROOT_BLOOD=<the program of BLOOD_VERSION>)" >&2; return 2; }
-    want=$(sed 's/(#[0-9a-f]*, /(/' BLOOD_VERSION); have=$(blood --version | sed 's/(#[0-9a-f]*, /(/')
-    [ "$want" = "$have" ] || { echo "the compiler is '$have', BLOOD_VERSION wants '$want' (VB_ROOT_BLOOD=<the program>)" >&2; return 2; }
-    case "$(uname -sm)" in "Linux x86_64") sys=linux-x86_64 ;; *) return 0 ;; esac
-    sum=$(sed -n "s/^$sys \\([0-9a-f]\\{64\\}\\)\$/\\1/p" BLOOD_VERSION.sha256 2> /dev/null); [ -n "$sum" ] || return 0
-    [ "$(sha256sum < "$(command -v blood)" | cut -c1-64)" = "$sum" ] || { echo "this blood is not the build BLOOD_VERSION.sha256 names for $sys" >&2; return 2; }
-}
+# The compiler on PATH is release/pins' (scripts/compiler.sh), and these being gates, no trial with another is taken. Run in the repository's root.
+compiler_is_pinned() { PATH="$PATH:$HOME/.blood/bin"; export PATH; VB_GATE=1 scripts/compiler.sh "$1"; }

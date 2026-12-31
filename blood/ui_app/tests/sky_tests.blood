@@ -1,0 +1,299 @@
+// The home's sky (screens/sky.blood): what comes when, that it never jumps, never gets loud, and says nothing of the vault.
+namespace app.sky_tests
+
+const START: u64 = 7000000000
+
+fn watched(seed: u64) -> app.App {
+    let s = app.App.new(app.words.Words.english())
+    s.screen = .Locked
+    s.advance_motion(seed)
+    s
+}
+/// `seconds` more, in pictures of `ms`.
+fn on(mut s: app.App, mut now: u64, seconds: f64, ms: u64 = 33) { let n = (seconds * 1000.0 / ms.to_f64()).to_u64(); for _ in 0..n { now += ms * 1000000; s.advance_motion(now) } }
+
+fn room() -> app.sky.Room { app.sky.Room { w: 390.0, h: 760.0, x: 195.0, y: 150.0, k: 0.58, words: [ui.Rect { x: 0.0, y: 250.0, w: 390.0, h: 80.0 }], clear: [ui.Rect { x: 18.0, y: 340.0, w: 354.0, h: 110.0 }], dx: 0.0, dy: 0.0 } }
+
+test "sky: the stars, the comets, the line, the figures and what is rare come in their order, and never two acts at once" {
+    for k in 0u64..40u64 {
+        let sky = app.sky.Sky { seed: START + k * 1000003 }
+        // Something is there within two seconds, ten stars within ten, and more with time. (Those that would stand at the words are left out.)
+        for (at, n) in [(0.5f64, 0u64), (2.0, 2), (4.9, 9), (100.0, 50)] { sky.at = at; let all = sky.ground(room()).len(); assert (n == 0 && all == 0) || (n > 0 && all >= n) }
+        // Who waits half a minute for a prompt sees a comet by the 7th second, a figure by the 15th, one more comet, that a ring catches, and the badges in line.
+        assert app.sky.comet_from(sky.seed, 0) <= 6.7 && app.sky.act_of(sky.seed, 0) == .Figure && app.sky.act_from(sky.seed, 0) <= 15.0
+        assert app.sky.caught(sky.seed, 1) && app.sky.act_of(sky.seed, 1) == .Line && app.sky.act_of(sky.seed, 2) == .Scatter && app.sky.act_from(sky.seed, 1) < 31.0
+        // From then on something begins every 6 to 10 seconds, on no fixed beat, and no act before the last one is over.
+        let (least, most, some) = (100.0f64, 0.0f64, 0u64)
+        for i in 0u64..200u64 {
+            let (a, b) = (app.sky.act_from(sky.seed, i) - app.sky.comet_from(sky.seed, i), app.sky.comet_from(sky.seed, i + 1) - app.sky.act_from(sky.seed, i))
+            for gap in [a, b] { least = std.num.min(least, gap); most = std.num.max(most, gap) }
+            assert app.sky.act_from(sky.seed, i) + app.sky.act_long(app.sky.act_of(sky.seed, i)).to_f64() < app.sky.act_from(sky.seed, i + 1)
+            if app.sky.caught(sky.seed, i) { some += 1 }
+        }
+        assert least >= 6.0 && most <= 10.0 && most - least > 2.0 && some > 50 && some < 110
+        for round in 0u64..10u64 {
+            let (dark, lines) = (0u64, 0u64)
+            for i in 0u64..16u64 { match app.sky.act_of(sky.seed, 4 + 16 * round + i) { .Eclipse => dark += 1, .Line => lines += 1, _ => () } }
+            assert dark == 1 && lines == 3
+        }
+        // What `now` says is what the list says.
+        for i in 0u64..60u64 { sky.at = app.sky.act_from(sky.seed, i) + 1.0; let .Some(a) = sky.now() else { assert false; return }; assert a.n == i && a.act == app.sky.act_of(sky.seed, i) && std.f32.abs(a.t - 1.0) < 0.01 }
+    }
+}
+
+test "sky: each time another figure, in an order that differs from start to start" {
+    let firsts: Vec<u64> = []
+    for k in 0u64..30u64 {
+        let seed = START + k * 999983
+        let shown: Vec<u64> = []
+        for i in 0u64..150u64 { if app.sky.act_of(seed, i) == .Figure { shown.push(app.sky.figure_of(seed, i)) } }
+        for i in 1..shown.len() { assert shown[i] != shown[i - 1] }
+        // All of them, before any comes a second time but for the one that a new round moves.
+        let seen: Vec<u64> = []
+        for i in 0u64..12u64 { if !seen.contains(shown[i]) { seen.push(shown[i]) } }
+        assert seen.len() == 12
+        if !firsts.contains(shown[0] * 12 + shown[1]) { firsts.push(shown[0] * 12 + shown[1]) }
+    }
+    assert firsts.len() > 15
+    for f in app.sky.FIGURES {
+        assert f.0.len % 2 == 0 && f.0.len <= 32
+        for i in 0..f.1.len { assert f.1.byte(i) == 32 || (f.1.byte(i) >= 97 && (f.1.byte(i) - 97).to_u64() < f.0.len / 2) }
+    }
+}
+
+test "sky: an hour of it: no badge jumps or meets another, nothing is dropped, and it gets no louder" {
+    let (s, now) = (watched(START), START)
+    s.orbit.left = 0.0
+    let (was, early, late) = (s.badges(), 0.0f32, 0.0f32)
+    let (some, more, a_few, many) = (0.0f64, 0.0f64, 0.0f64, 0.0f64)
+    let minutes: Vec<u64> = []
+    for i in 0u64..109090u64 {
+        now += 33000000
+        s.advance_motion(now)
+        let all = s.badges()
+        for a in 0u64..7u64 {
+            assert std.f32.abs(app.sky.wound(all[a].angle - was[a].angle)) < 0.035
+            let (ax, ay) = (all[a].ring * std.f32.cos(all[a].angle), all[a].ring * std.f32.sin(all[a].angle))
+            assert ax > -146.0 && ax < 146.0 && ay > -120.0 && ay < 120.0
+            for b in a + 1..7u64 { assert std.f32.hypot(ax - all[b].ring * std.f32.cos(all[b].angle), ay - all[b].ring * std.f32.sin(all[b].angle)) > 31.0 }
+        }
+        was = all
+        if i % 7 != 0 { continue }
+        // What the page has of light at this moment: how much of it, and that all of it is drawn (a canvas takes 256 strokes).
+        let (ground, round) = (s.sky.ground(room()), s.sky.under(all))
+        assert ground.len() < 256 && round.len() < 200
+        let light = 0.0f32
+        for x in ground { assert x.a >= 0.0 && x.a <= 0.95; light += x.a * x.w * (std.f32.hypot(x.x1 - x.x0, x.y1 - x.y0) + x.w) }
+        for x in round { assert x.a >= 0.0 && x.a <= 0.95; light += x.a * x.w * (std.f32.hypot(x.x1 - x.x0, x.y1 - x.y0) + x.w) }
+        if s.sky.at < 180.0 { early = std.num.max(early, light) } else { late = std.num.max(late, light) }
+        if s.sky.at > 90.0 && s.sky.at < 180.0 { some += light.to_f64(); a_few += 1.0 }
+        if s.sky.at > 180.0 { more += light.to_f64(); many += 1.0 }
+        // No minute is as one before it was.
+        if i % 1820 == 0 {
+            let mark = 0u64
+            for x in ground { mark = mark.wrapping_mul(1099511628211) ^ std.f32.to_bits(x.x1).to_u64() }
+            assert !minutes.contains(mark)
+            minutes.push(mark)
+        }
+    }
+    assert minutes.len() >= 59 && late < early * 1.5 && more / many < 1.25 * some / a_few
+}
+
+test "sky: it is the same with no vault, one, two, a decoy and whatever waits" {
+    let plain = watched(START)
+    let other = watched(START)
+    other.has_main = true
+    other.vaults = app.device.VaultInfo { active: 2, other: 3 }
+    other.picker.unread = 7
+    other.sharing.with_me_on = true
+    other.route.other = true
+    let (a, b) = (START, START)
+    for _ in 0..80 {
+        on(mut plain, mut a, 5.0)
+        on(mut other, mut b, 5.0)
+        assert plain.sky.at == other.sky.at && plain.sky.seed == other.sky.seed && plain.sky.seed == START | 1
+        let (x, y) = (plain.sky.ground(room()), other.sky.ground(room()))
+        assert x.len() == y.len()
+        for i in 0..x.len() { let (p, q) = (x[i], y[i]); assert p.x0 == q.x0 && p.y1 == q.y1 && p.a == q.a }
+        let (m, n) = (plain.badges(), other.badges())
+        for i in 0u64..7u64 { assert m[i].angle == n[i].angle && m[i].lit == n[i].lit }
+    }
+}
+
+test "sky: a flick spins a ring and runs down to its pace, a tap has a badge hop, and with a second vault the swipe wins" {
+    let (s, now) = (watched(START), START)
+    s.orbit.left = 0.0
+    on(mut s, mut now, 5.0)
+    assert !s.motion_quick()
+    let at = s.badges()[0].angle
+    let (x, y) = (82.0 * std.f32.cos(at), 82.0 * std.f32.sin(at))
+    s.sky.touch(.Grab { x, y }, now, s.badges(), true)
+    assert s.motion_quick()
+    // A quarter turn in a quarter of a second, and let go on the way.
+    for i in 1u64..16u64 {
+        now += 16000000
+        let a = at + i.to_f32() * 0.1
+        s.sky.touch(.Pull { x: 82.0 * std.f32.cos(a), y: 82.0 * std.f32.sin(a) }, now, s.badges(), true)
+        s.advance_motion(now)
+        // It stays under the finger.
+        assert std.f32.abs(app.sky.wound(s.badges()[0].angle - a)) < 0.08
+    }
+    s.sky.touch(.Let { x, y, tap: false }, now, s.badges(), true)
+    let before = s.badges()[0].angle
+    on(mut s, mut now, 0.1, 16)
+    assert app.sky.wound(s.badges()[0].angle - before) > 0.4
+    on(mut s, mut now, 8.0, 16)
+    before = s.badges()[0].angle
+    on(mut s, mut now, 1.0, 20)
+    assert std.f32.abs(app.sky.wound(s.badges()[0].angle - before) - 0.262) < 0.01 && s.sky.speed == [0.0, 0.0]
+    // Held still, then let go: no flick.
+    s.sky.touch(.Grab { x: 117.0, y: 0.0 }, now, s.badges(), true)
+    s.sky.touch(.Pull { x: 116.0, y: 12.0 }, now + 16000000, s.badges(), true)
+    s.sky.touch(.Let { x: 116.0, y: 12.0, tap: false }, now + 500000000, s.badges(), true)
+    assert s.sky.speed == [0.0, 0.0]
+    // A tap.
+    let b = s.badges()[4]
+    s.sky.touch(.Grab { x: b.ring * std.f32.cos(b.angle), y: b.ring * std.f32.sin(b.angle) }, now, s.badges(), true)
+    s.sky.touch(.Let { x: b.ring * std.f32.cos(b.angle) + 6.0, y: b.ring * std.f32.sin(b.angle), tap: true }, now, s.badges(), true)
+    assert s.sky.hop == 4 && s.motion_quick()
+    let quiet = s.sky.under(s.badges()).len()
+    on(mut s, mut now, 0.2, 16)
+    assert s.badges()[4].out > 3.0 && s.badges()[3].out == 0.0
+    on(mut s, mut now, 0.1, 16)
+    assert s.sky.under(s.badges()).len() == quiet + 1
+    on(mut s, mut now, 1.2, 16)
+    assert s.badges()[4].out == 0.0 && !s.motion_quick()
+    // With two vaults a pull is the swipe's.
+    s.sky.touch(.Grab { x: 82.0, y: 0.0 }, now, s.badges(), false)
+    s.sky.touch(.Pull { x: 60.0, y: 50.0 }, now + 16000000, s.badges(), false)
+    assert s.sky.held == 0 && s.sky.speed == [0.0, 0.0]
+}
+
+test "sky: by the pointer on the screen: a pull on the ring spins it, a tap on a badge has it hop, the buttons keep what they have" {
+    for vault in [false, true] {
+        let s = watched(START)
+        s.has_main = vault
+        if vault { s.vaults = app.device.VaultInfo { active: 1 } }
+        s.orbit.left = 0.0
+        let w = app.walk.Walk.new(move s, "")
+        w.resize(640.0, 760.0)
+        let (x, y, k) = w.s.shield()
+        let b = w.s.badges()[5]
+        let (px, py) = (x + k * b.ring * std.f32.cos(b.angle), y + k * b.ring * std.f32.sin(b.angle))
+        app.d_note_tests.click(mut w, px, py)
+        assert w.s.sky.hop == 5 && w.s.wave.live == false
+        w.scene.input_with(mut w.s, .Move { x: x + k * 82.0, y }, app.draw, app.walk.on)
+        w.scene.input_with(mut w.s, .Down { x: x + k * 82.0, y }, app.draw, app.walk.on)
+        w.scene.input_with(mut w.s, .Move { x: x + k * 80.0, y: y + k * 20.0 }, app.draw, app.walk.on)
+        assert w.s.sky.held == 1 && w.s.sky.turn[0] > 0.1
+        w.scene.input_with(mut w.s, .Up { x: x + k * 80.0, y: y + k * 20.0 }, app.draw, app.walk.on)
+        assert w.s.sky.held == 0
+        if vault { assert w.press("Add another vault") == "" && w.s.picker.page == .Another }
+    }
+}
+
+test "sky: an alert and Reduce Motion have none of it at once, and the home that is come back to begins anew" {
+    let (s, now) = (watched(START), START)
+    on(mut s, mut now, 60.0)
+    assert !s.round().under.is_empty() && s.sky_shown()
+    s.error = "No"
+    assert s.round().under.is_empty() && !s.sky_shown()
+    s.error = ""
+    s.still = true
+    assert s.round().under.is_empty() && !s.sky_shown()
+    let (a, b) = (s.badges(), app.sketch.alone(s.orbit.seconds))
+    for i in 0u64..7u64 { assert a[i].angle == b[i].angle && a[i].lit == 0.0 }
+    s.still = false
+    // Out of sight for an hour: it goes on from there.
+    let at = s.sky.at
+    s.sighted(false)
+    now += 3600000000000
+    s.sighted(true)
+    s.advance_motion(now)
+    assert s.sky.at == at
+    // Back within three minutes its stars are there, and nothing is going on, so that the flight ends where the badges are.
+    for wait in [2u64, 170, 200] {
+        on(mut s, mut now, 13.0)
+        let (seed, was) = (s.sky.seed, s.sky.at)
+        s.focus_changed(.Scan, .Other, true, .None)
+        assert s.sky.now().is_none() && s.sky.comet().is_none() && s.sky.scattered() == 0.0
+        now += wait * 1000000000
+        s.advance_motion(now)
+        assert (s.sky.seed == seed && s.sky.at >= was && s.sky.at < was + 20.0) == (wait < 180)
+        assert (s.sky.at == 0.0) == (wait > 180)
+    }
+}
+
+fn told(w: app.walk.Walk) -> str { let out = ""; for n in w.tree() { if !n.text.is_empty() || n.role != 0 { out.push("${n.role} ${n.text}\n") } }; out }
+
+test "sky: a screen reader is told the same after three minutes as at first" {
+    let s = watched(START)
+    let w = app.walk.Walk.new(move s, "")
+    w.resize(390.0, 760.0)
+    let first = told(w)
+    let now = START
+    for _ in 0..12 { on(mut w.s, mut now, 15.0); w.draw(); assert told(w) == first }
+}
+
+test "sky: a figure has free ground clear of the words, and where there is none the badges have its turn" {
+    for (w, h, vault, figure) in [(390.0f32, 844.0f32, false, true), (390.0, 844.0, true, true), (308.0, 600.0, true, false), (1100.0, 760.0, true, true)] {
+        let s = watched(START)
+        s.has_main = vault
+        if vault { s.vaults = app.device.VaultInfo { active: 1 } }
+        s.w = w; s.h = h; s.tall = h
+        let now = START
+        on(mut s, mut now, 17.5)
+        let .Some(a) = s.sky.now() else { assert false; return }
+        assert a.act == (if figure { app.sky.Act.Figure } else { .Scatter })
+        let room = s.sky_room(w, h)
+        assert room.clear.is_empty() != figure
+        for r in room.clear { for (x, y) in [(r.x, r.y), (r.x + r.w, r.y), (r.x, r.y + r.h), (r.x + r.w, r.y + r.h), (r.x + r.w / 2.0, r.y), (r.x + r.w / 2.0, r.y + r.h)] { assert room.free(x, y) > 0.8 } }
+        // Nothing bright near words, whatever is on.
+        for _ in 0..60 {
+            on(mut s, mut now, 1.0)
+            for i in s.sky.ground(room) { for r in room.words { if i.x1 > r.x - 11.0 && i.x1 < r.x + r.w + 11.0 && i.y1 > r.y - 11.0 && i.y1 < r.y + r.h + 11.0 { assert i.a < 0.08 } } }
+        }
+    }
+}
+
+test "sky: a tap in the free ground makes a ripple and a star that stays, and nothing that is pressed is held up" {
+    let w = app.walk.Walk.new(watched(START), "")
+    w.resize(390.0, 844.0)
+    let room = w.s.sky_room(390.0, 844.0)
+    let (x, y) = (195.0f32, room.clear[0].y + 40.0)
+    app.d_note_tests.click(mut w, x, y - room.dy)
+    assert w.s.sky.tapped == 1 && w.s.sky.tap_x[0] == x && w.s.motion_quick()
+    let now = START
+    on(mut w.s, mut now, 3.0)
+    assert w.s.sky.tapped == 1
+    // More taps than it keeps: the oldest go.
+    for i in 0..20 { w.s.sky.tap(100.0 + i.to_f32(), 300.0) }
+    assert w.s.sky.ground(room).len() < 256
+    assert w.press("Add vault") == "" && w.s.screen != .Locked
+}
+
+test "sky: in a window as narrow as a phone's with the largest text it stays in the window, and clear of the words" {
+    for (w, h) in [(300.0f32, 585.0f32), (260.0, 507.0), (195.0, 380.0)] {
+        for vault in [false, true] {
+            let s = watched(START)
+            s.has_main = vault
+            if vault { s.vaults = app.device.VaultInfo { active: 1 } }
+            s.w = w; s.h = h; s.tall = h
+            let now = START
+            for _ in 0..90 {
+                on(mut s, mut now, 1.0)
+                let room = s.sky_room(w, h)
+                for r in room.clear { assert r.x >= 0.0 && r.x + r.w <= w && r.y >= 0.0 && r.y + r.h <= h }
+                if s.sky.scattered() == 1.0 { for (x, y, _) in s.sky.loose(room, s.badges()) { assert x > 10.0 && x < w - 10.0 && y > 10.0 && y < h - 10.0 } }
+                assert s.sky.ground(room).len() < 256
+            }
+        }
+    }
+}
+
+test "sky: a window that the processor draws has none of it, so that nothing stops half way where the rings rest" {
+    let (s, now) = (watched(START), START)
+    s.by_processor = true
+    on(mut s, mut now, 60.0)
+    assert !s.sky_shown() && !s.sky_plays() && s.sky.at == 0.0 && s.round().under.is_empty() && !s.round().away && s.window_frames() == .None
+}

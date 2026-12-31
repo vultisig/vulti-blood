@@ -14,7 +14,7 @@
 #     Rust reference behind the seam, at the pin.
 #   * this repo's target/blood/libvb_*.dylib when they are built: each
 #     ported module's Blood library behind the same seam, the one to set
-#     beside the Rust reference. BLOOD_VERSION names the compiler when the
+#     beside the Rust reference. release/pins names the compiler when the
 #     file is there.
 #
 # Stripped: the size after local symbols and debug info are removed, on a
@@ -104,7 +104,7 @@ else
 fi
 
 bv=""
-[ -f "$here/BLOOD_VERSION" ] && bv="Blood $(head -1 "$here/BLOOD_VERSION"), "
+bv="Blood $(sed -n 's/^BLOOD=//p' "$here/release/pins"), "
 bfound=0
 for f in "$here"/target/blood/libvb_*.dylib "$here"/target/blood/libvb_*.so; do
   [ -f "$f" ] || continue

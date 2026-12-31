@@ -5,7 +5,7 @@
 # Three copies at once; about 10 s a line on 4 cores, so give it a word for a part of the list.
 set -u
 from=$(cd "$1" && pwd); mkdir -p "$2"; to=$(cd "$2" && pwd)
-case $(blood --version) in *" 0.0.27 "*) ;; *) echo "sharing-broken: Blood 0.0.27 is needed" >&2; exit 2;; esac
+"$(dirname "$0")/../../scripts/compiler.sh" sharing-broken || exit 2
 # The compiler's cache for the copies goes with them.
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_CACHE_DIR=$to/cache; trap 'rm -rf "$to/cache" "$to"/ws?' EXIT
 cat > "$to/list" <<'L'
@@ -301,6 +301,7 @@ last session: the log and the roster too~app/core/stored.blood~s/^    for f in a
 last session: another vault's moves no time~app/core/beside.blood~s/^            m.set_num("seen", now)$//~leave the files beside the slots alike
 last session: another vault's keeps the count~app/core/beside.blood~s/^            m.drop("news")$//~leave the files beside the slots alike
 last session: the time moves with no tags~app/core/beside.blood~s/ || number(m, "from") == 0 || / || /~or one that nobody noted a time for
+last session: the help that was read is left as it was~app/core/places.blood~/^pub const AMONG/s/, "main.help-done.json"\]/, "main\/main.log"]/~leave the files beside the slots alike
 last session: the box is not written again~app/core/places.blood~/^pub const AMONG/s/"main.activity.bin"/"main\/main.log"/~leave the files beside the slots alike
 last session: the list of taken saves is the newest~app/core/inbox.blood~s/^    app.stored.level()$//~leave the files beside the slots alike
 last session: an unlock writes the main vault's file anew~app/core/places.blood~s/app.device.Disk.read(name) == .Some(bytes.to_vec()) || put/put/~leave the files beside the slots alike

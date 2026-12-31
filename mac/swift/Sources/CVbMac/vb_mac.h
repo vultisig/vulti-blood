@@ -329,6 +329,13 @@ int32_t vb_mac_create_vault_unlocked(uint64_t share, uint8_t *out,
 int32_t vb_mac_restore_unlock(const uint8_t *head, size_t head_len, uint64_t a,
                               uint64_t b, uint8_t *out, size_t out_cap);
 
+int32_t vb_mac_restore_with_picture(const uint8_t *head, size_t head_len,
+                                    uint64_t picture, uint8_t *out,
+                                    size_t out_cap);
+
+int32_t vb_mac_backup_key_boxes(const uint8_t *head, size_t head_len,
+                                uint8_t *out, size_t out_cap);
+
 int32_t vb_mac_unlocked_vault_cosigner_pieces(uint64_t unlocked,
                                               const uint8_t *entries,
                                               size_t entries_len, uint64_t id,
@@ -411,6 +418,9 @@ int32_t vb_mac_device_entry(const uint8_t *seen, size_t seen_len, uint8_t *out,
 int32_t vb_mac_unlocked_vault_seal_entry(uint64_t h, uint64_t vault,
                                          const uint8_t *entry, size_t entry_len,
                                          uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_open_some(uint64_t h, uint64_t log, uint64_t most,
+                                        uint8_t *out, size_t out_cap);
 
 int32_t vb_mac_unlocked_vault_reconcile(uint64_t h, uint64_t vault,
                                         uint64_t log, uint64_t now,
@@ -503,6 +513,19 @@ int32_t vb_mac_unlocked_vault_backup_header(uint64_t unlocked, uint64_t vault,
                                             size_t blobs_len,
                                             uint64_t with_files, uint64_t now,
                                             uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_backup_header_with_keys(uint64_t unlocked,
+                                                      uint64_t vault,
+                                                      uint64_t share,
+                                                      uint64_t log,
+                                                      const uint8_t *blobs,
+                                                      size_t blobs_len,
+                                                      uint64_t with_files,
+                                                      uint64_t now,
+                                                      const uint8_t *boxes,
+                                                      size_t boxes_len,
+                                                      uint8_t *out,
+                                                      size_t out_cap);
 
 int32_t vb_mac_unlocked_vault_open_backup(uint64_t unlocked, uint64_t vault,
                                           const uint8_t *head, size_t head_len,

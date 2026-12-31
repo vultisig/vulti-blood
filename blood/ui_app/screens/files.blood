@@ -30,7 +30,8 @@ fn draw_file(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, f: vault.entry.F
     let here = s.items.here == f.blob
     let trailing = if s.words.os.phone() { edit_width(s, mut v) } else { 0.0 }
     let live = s.file_live()
-    over(s, mut v, f.label, c, { mut v => bar_button(s, mut v, "edit", s.t("Edit"), "", if live { c.primary } else { c.dim }, c, .Items { msg: .EditFile }, false, live, false, std.num.max(s.detail_touch(), 36.0)) }, trailing) { mut v =>
+    let sign = edit_sign(s, mut v)
+    over(s, mut v, f.label, c, { mut v => bar_button(s, mut v, "edit", s.t("Edit"), sign, if live { c.primary } else { c.dim }, c, .Items { msg: .EditFile }, false, live, false, std.num.max(s.detail_touch(), 36.0)) }, trailing) { mut v =>
         app.look.section(mut v, "head", "", c) { mut v =>
             if here { file_peek(s, mut v, f, c) }
             v.row("label", ui.Box { min_h: PLAIN_ROW, align: .Center }) { mut v => v.text_box("t", f.label, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_BOLD), color: .Some(c.word) })) }
