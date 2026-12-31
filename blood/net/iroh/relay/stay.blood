@@ -15,6 +15,8 @@ priv const DELAY_MAX_NS: i64 = 16_000_000_000
 /// Ours: while a connection hangs on this relay. With iroh's 16 seconds, and as much again by chance, a relay that was away for 15 left its
 /// connections without a word for 30, where they end. With what chance adds the next dial is 2 seconds off at the most.
 priv const DELAY_WANTED_NS: i64 = 1_000_000_000
+/// And in the first minute of it, when it is likely to be back at any moment.
+priv const DELAY_SOON_NS: i64 = 250_000_000
 
 @derive(Eq, Show, Copy)
 pub enum Turn {
@@ -35,6 +37,8 @@ priv struct Asked { data: [u8; 8], at: i64, until: i64 }
 pub struct Stay {
     /// A connection between two devices goes by this relay and waits for it, or it is our home and has not been away for long.
     pub wanted: bool = false
+    /// And that for less than a minute.
+    pub soon: bool = false
     priv stage: Stage = .Waiting
     /// When to dial, or to stop dialling.
     priv until: i64
@@ -170,7 +174,7 @@ pub fn Stay.lost(mut s: Stay, now: std.time.Instant) {
         s.delay = 0
         s.until = t
     } else {
-        s.delay = if s.delay == 0 { DELAY_MIN_NS } else { std.num.min<i64>(s.delay * 2, if s.wanted { DELAY_WANTED_NS } else { DELAY_MAX_NS }) }
+        s.delay = if s.delay == 0 { DELAY_MIN_NS } else { std.num.min<i64>(s.delay * 2, if s.wanted && s.soon { DELAY_SOON_NS } else if s.wanted { DELAY_WANTED_NS } else { DELAY_MAX_NS }) }
         let drawn = draw(mut s)
         s.until = t + s.delay + (std.bytes.load_u64_be(drawn, 0) % s.delay.cast_unsigned()).cast_signed()
     }

@@ -36,6 +36,9 @@ const SEEK_NS: u64 = 700_000_000
 const AWAY_NS: u64 = 3_000_000_000
 const AWAY_AGAIN_NS: u64 = 10_000_000_000
 const SHORT_NS: u64 = 600_000_000_000
+/// So long after the network is back a dial says its first word again after 0.3 and 0.6 s and not after QUIC's second: the other side comes back in this moment too.
+const JUST_BACK_NS: u64 = 10_000_000_000
+const SAY_AGAIN_NS: u64 = 300_000_000
 /// How many packets go in one message to the relay. Some 23 KB, of 64 that it takes.
 const MOST_AT_ONCE: u64 = 16
 
@@ -87,6 +90,8 @@ linear struct Dial {
     begun: u64
     asks: bool
     sought: bool = false
+    /// How often its first word was said again.
+    again: u64 = 0
     /// A person waits for this device.
     waits: bool = false
     peer: u64
@@ -110,6 +115,7 @@ linear struct Guest {
 
 linear struct Engine {
     seeker: Seeker = Seeker {}
+    back_at: u64 = 0
     bells: std.sync.Shared<std.sync.Mutex<Bells>>
     ends: Ends = Ends {}
     node: iroh_node.Node
@@ -333,6 +339,7 @@ fn Engine.tend(mut e: Engine) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, 
         let (all, gone) = (e.relays[i].gone + e.relays[i].wire.len(), e.relays[i].gone)
         // While the home is away nobody can reach us; after some minutes it is no short trouble any more.
         e.relays[i].stay.wanted = e.is_wanted(i) || (e.relays[i].home && (e.relays[i].away == 0 || t.ns < e.relays[i].away + SHORT_NS))
+        e.relays[i].stay.soon = e.relays[i].away == 0 || t.ns < e.relays[i].away + MINUTE_NS
         if e.relays[i].stay.is_up() { e.relays[i].away = 0; e.relays[i].asked_others = 0 } else if e.relays[i].away == 0 { e.relays[i].away = t.ns }
         else if e.is_away(i, t.ns) && t.ns >= e.relays[i].asked_others + AWAY_AGAIN_NS && !e.choosing {
             e.relays[i].asked_others = t.ns
@@ -558,6 +565,7 @@ fn Engine.take_events(mut e: Engine, i: u64, events: Vec<iroh_relay.Event>) need
             .Up { .. } => {
                 if e.relays[i].home && e.relays[i].away != 0 && now().ns >= e.relays[i].away + AWAY_NS {
                     e.told.with_mutex({ mut t => t.back += 1 })
+                    e.back_at = now().ns
                     ring(e.bells)
                 }
                 e.relays[i].stay.up(now())
@@ -786,6 +794,13 @@ fn Engine.dial(mut e: Engine, ticket: iroh_node.Ticket, address: str) needs { st
 /// at once, and so there is always one of the two that looks when both are there.
 fn Engine.seek(mut e: Engine) needs { std.sys.Clock, std.sys.Random } {
     let t = now().ns
+    if e.back_at != 0 && t < e.back_at + JUST_BACK_NS {
+        for i in 0..e.dials.len_linear() {
+            if e.dials[i].up || e.dials[i].over || e.dials[i].again >= 2 || t < e.dials[i].begun + (e.dials[i].again + 1) * SAY_AGAIN_NS { continue }
+            e.dials[i].again += 1
+            e.dials[i].conn.way_changed(now())
+        }
+    }
     for i in 0..e.dials.len_linear() {
         if e.dials[i].up || e.dials[i].over || e.dials[i].asks || e.dials[i].sought || t < e.dials[i].begun + SEEK_NS { continue }
         e.dials[i].sought = true
@@ -1146,6 +1161,7 @@ fn Engine.wait(mut e: Engine, busy: bool) needs { std.sys.Poll, std.sys.Clock } 
     if e.endpoint.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) }
     for i in 0..e.dials.len_linear() { if e.dials[i].conn.deadline() is .Some(at) { until = std.num.min<u64>(until, at.ns) } }
     for i in 0..e.guests.len_linear() { if !e.guests[i].open && !e.guests[i].over { until = std.num.min<u64>(until, e.guests[i].since + SILENT_NS + 1) } }
+    if e.back_at != 0 && t < e.back_at + JUST_BACK_NS { for d in e.dials { if !d.up && !d.over && d.again < 2 { until = std.num.min<u64>(until, d.begun + (d.again + 1) * SAY_AGAIN_NS) } } }
     for d in e.dials { if !d.up && !d.over && !d.asks && !d.sought { until = std.num.min<u64>(until, d.begun + SEEK_NS) } }
     let ready: Vec<std.sys.PollEvent> = []
     let _ = try std.sys.Poll.wait(mut e.poller, mut ready, .Some(if at_once { 0 } else { until.saturating_sub(t) }))
