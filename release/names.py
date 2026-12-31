@@ -15,7 +15,8 @@ The release names are the constants of blood/ui_app/core/own_name.blood, and now
             With REPLACES_RELEASED=yes (decision 74, the owner's alone): NAME, ID, HOST from VULTI_APP_NAME, VULTI_BUNDLE_ID, VULTI_HOST_NAME.
   trial     every other build, on every platform, the iPhone included. Derived from the release names, so that a test can never touch an
             installed app's folder or keys: "<NAME> Screens", "<ID>.screens" and what is made of the id (the phone's id, groups and key
-            service too), "….screens.host". TEAM and PICTURED stay.
+            service too), "….screens.host". TEAM stays.
+  PICTURED  the build's own ID: its window can be pictured; CAPTURE=blocked, or REPLACES_RELEASED=yes: "", it cannot.
             VB_TRIAL=try: the second trial set, for a build a person installs BESIDE the installed app on a real device (the Pixel, a Mac's
             browsers): "<NAME> Try", "<ID>.try", "….try.host", derived the same way. No other word is taken; a workspace records its word
             (the file `trial`) and --check holds it to that one."""
@@ -33,6 +34,14 @@ def env(name, what):
     return r.stdout.strip()
 
 
+def pictured(ident):
+    """PICTURED: the id whose windows are in screenshots and screen sharing (own_name.blood, private_window). CAPTURE=allowed: this build's own, the rule for
+    every Vulti Blood. CAPTURE=blocked: none, the rule for a build that takes the released app's place, which keeps its window out."""
+    said = os.environ.get("CAPTURE") or ("blocked" if os.environ.get("REPLACES_RELEASED") == "yes" else "allowed")
+    if said not in ("allowed", "blocked"): sys.exit(f"names: CAPTURE={said} is neither allowed nor blocked")
+    return ident if said == "allowed" else ""
+
+
 def names(platform=None, only=None):
     """`only`: the one name asked for; what it does not need of the environment is then not asked."""
     n = dict(re.findall(LINE, TREE.read_text()))
@@ -46,9 +55,9 @@ def names(platform=None, only=None):
         # The phone's too: a trial on a phone is another app, with its own id, folder, key service and groups (and needs its own profile).
         if "PHONE_ID" in n: n.update(PHONE_ID=ident, PHONE_GROUP=f"group.{ident}.shared", PHONE_SHARED=ident + ".shared", PHONE_KEYS=ident)
         if not n["HOST"].endswith(".host"): sys.exit("names: HOST does not end in .host")
-        n.update(NAME=name, ID=ident, SHARED=ident + ".shared", SAFARI=ident + ".safari", ACCOUNTS="/Users/Shared/" + name, HOST=n["HOST"][:-5] + "." + word + ".host")
+        n.update(NAME=name, ID=ident, SHARED=ident + ".shared", SAFARI=ident + ".safari", ACCOUNTS="/Users/Shared/" + name, HOST=n["HOST"][:-5] + "." + word + ".host", PICTURED=pictured(ident))
         return n
-    n["PICTURED"] = ""
+    n["PICTURED"] = pictured(n["ID"])
     if not release: return n     # VB_OVER_INSTALLED=yes in a test build: the installed app's names, the lab's team, no store
     if os.environ.get("REPLACES_RELEASED") == "yes":
         name, ident, host = env("VULTI_APP_NAME", "the name people see"), env("VULTI_BUNDLE_ID", "the app's identifier"), env("VULTI_HOST_NAME", "the browsers' native messaging host")
@@ -56,6 +65,7 @@ def names(platform=None, only=None):
             if re.search(r'["\\$\n]', v): sys.exit(f"release: {v!r} cannot be a name")
         n.update(NAME=name, ID=ident, SHARED=ident + ".shared", SAFARI=ident + ".safari", ACCOUNTS="/Users/Shared/" + name, HOST=host)
         if "PHONE_ID" in n: n.update(PHONE_ID=ident, PHONE_GROUP=f"group.{ident}.shared", PHONE_SHARED=ident + ".shared", PHONE_KEYS=ident)
+        n["PICTURED"] = pictured(ident)
     # A store gives an extension its id at the first upload (reports/production/release-steps.md, B): 32 letters a to p; "-" says: not in that store.
     stores = []
     for var, what in () if only not in (None, "STORE_IDS") else (("VULTI_CHROME_ID", "the extension's id in the Chrome Web Store, or -"), ("VULTI_EDGE_ID", "the extension's id in Edge Add-ons, or -")):
