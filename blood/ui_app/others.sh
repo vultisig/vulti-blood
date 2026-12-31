@@ -17,9 +17,10 @@ end=0
 red() { grep -v '^warning' "$to/$1.said" | head -40 >&2; echo "others: the $2 app does not compile" >&2; end=1; }
 made windows; made android
 db=$("$here/db.sh" push-windows "$to/windows")
-(cd "$to/windows" && env ${db:+BLOOD_DB="$db"} blood build app.main --target windows-x64 --emit ir -o "$to/windows/ir") > "$to/windows.said" 2>&1 || red windows Windows
+(cd "$to/windows" && env ${db:+BLOOD_DB="$db"} "$here/kept.sh" push-windows "$to/windows" blood build app.main --target windows-x64 --emit ir -o "$to/windows/ir") > "$to/windows.said" 2>&1 || red windows Windows
 rm -rf "$to/windows"
-(cd "$to/android" && blood check app) > "$to/android.said" 2>&1 || red android Android
+(cd "$to/android" && "$here/kept.sh" push-android "$to/android" blood check app) > "$to/android.said" 2>&1 || red android Android
 env -u BLOOD_DB PATH="$R/app-check-bin:$PATH" BLOOD_STD_STORE="$R/app-check-std" BLOOD_CACHE_DIR="$R/use/iphone" sh "$root/ios/ui_shell/check/types.sh" "$to/iphone" > "$to/iphone.said" 2>&1 || red iphone iPhone
+grep -h '^kept:' "$to/windows.said" "$to/android.said" "$to/iphone.said" 2> /dev/null || :
 [ $end = 1 ] || echo "others: Windows compiled to IR, Android and the iPhone checked; none linked or run"
 exit $end
