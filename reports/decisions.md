@@ -999,3 +999,19 @@ The rules since then are the coordinator's: published only from what is on main,
 finds nothing (`web-demo/publish.sh` refuses otherwise). The line "An experiment, for test vaults only" stands on
 both addresses. To know: the page's stored vaults lie under an address that all project pages of the account
 share; a custom host of its own would end that.
+
+## 87. The released app's faults are mended as we go (2026-12-31)
+
+The coordinator had asked how the faults found in the released app are to be mended, and whether it should
+prepare a branch. The owner: "it's ok, the app isn't public yet, just fix it as yougo".
+
+The coordinator reads it so, and the owner may correct it:
+
+- Faults found in the released app are mended without waiting for a word each time: in vultisig/vulti on new
+  `harden-*` branches (the pushing rule as it stands: new branches only, no main, no force, no pull request), in
+  both paths where the app has two. Swift cannot be built or run in the cloud: each such mend is listed under
+  "Needs a Mac" with its commands.
+- What the port held back for that reason may land: the held saves' mend and the proof pair that waited.
+- Unchanged: no cryptographic primitive, format, derivation, nonce or parameter is changed; nothing a released
+  version stored becomes unreadable; test vaults only; commit words say what the code now does and give no path
+  to misuse (decision 24); nothing is uploaded, signed or published.
