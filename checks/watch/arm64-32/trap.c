@@ -29,7 +29,7 @@ extern int32_t (*w32_clock)(uint64_t, uint32_t, uint32_t);
 static int32_t ask(uint64_t which, uint64_t *t) { static uint64_t at; int32_t n = w32_clock(which, (uint32_t)(uintptr_t)&at, 8); *t = at; return n; }
 static void clocks(void) {
     uint64_t got, was = 0; struct timespec now; int64_t off = 0; int32_t n;
-    for (int i = 0; i < 100; i++) { clock_gettime(CLOCK_REALTIME, &now); n = ask(0, &got); off = (int64_t)(got - ((uint64_t)now.tv_sec * 1000000000 + now.tv_nsec)); check(n == 8 && llabs(off) < 1000000000, "clock: the time of day"); }
+    for (int i = 0; i < 100; i++) { clock_gettime(CLOCK_REALTIME, &now); n = ask(0, &got); off = (int64_t)(got - ((uint64_t)now.tv_sec * 1000000000 + now.tv_nsec)); check(n == 8 && llabs(off) < 100000000, "clock: the time of day, to a tenth of a second"); }
     for (int i = 0; i < 100; i++) { n = ask(1, &got); check(n == 8 && got && got >= was, "clock: the monotonic one goes on"); was = got; }
     n = ask(2, &got); check(n == 8 && got >= 20000000 && got < 2000000000, "clock: a sleep of 20 ms");
     printf("clock: the time of day is off by %.3f s; a sleep of 20 ms took %.1f ms\n", off / 1e9, got / 1e6);
