@@ -4,7 +4,9 @@
 #   - THE compiler: built here from github.com/vultisig/blood at BLOOD_COMPILER with upstream's own release as the seed (BLOOD_SEED_URL, by
 #     BLOOD_SEED_SHA256), by the recipe of reports/fork/move-0.0.27/compiler.md: a fresh checkout, an empty cache, clang-18 and lld-18 1:18.1.3,
 #     libLLVM.so.20.1 of libllvm20 1:20.1.2 (Ubuntu 24.04's own packages). What comes out must be BLOOD_COMPILER_SHA256, or this stops.
-#   - the toolkit BLOOD_UI in the same clone, and that commit's std store (blood/ui_app/workspace.sh wants both)
+#   - the toolkit BLOOD_UI in the same clone (blood/ui_app/workspace.sh takes its packages from there), and the std store of the COMPILER's
+#     own tree, BLOOD_COMPILER: the toolkit's branch has an older std (14 files differ), and the gate must test the program with the std
+#     the pinned compiler stands on, as the gate's owner's machine and scripts/test-now/tools.sh build it
 # Then: . $VT/env.sh
 # The first time some ten minutes, 8 GB of memory at the peak and 1 GB kept; nothing is built that is there. No secret is used; all sources are public.
 # The compiler of BLOOD_VERSION for the core's tests is another: checks/ci/core-tools.sh.
@@ -44,13 +46,13 @@ if ! is compiler/blood "$BIN"; then
     mv compiler/blood.new compiler/blood
     git -C src worktree remove --force "$V/fresh"; rm -rf cache-fresh seed cc "dl/$SUM.tgz" std std-of
 fi
-if [ "$(cat std-of 2> /dev/null)" != "$BIN $UI" ]; then
-    git -C src worktree prune; rm -rf ui std; git -C src worktree add -q --detach "$V/ui" "$UI"
+if [ "$(cat std-of 2> /dev/null)" != "$BIN $COMMIT" ]; then
+    git -C src worktree prune; rm -rf ui std; git -C src worktree add -q --detach "$V/ui" "$COMMIT"
     # With the release's three names (release/lib.sh), and clang-18 by its own path: the store's bytes go by them (the C compiler's path too:
     # through the program above it is another store), and so does the digest release/pins may name. Two machines gave one digest this way
     # (9adef10b..., 2026-12-31); the app's debug build comes out the same bytes with a store built with or without them.
     (cd ui && BLOOD_CACHE_DIR=$V/cache-std BLOOD_CC=/usr/bin/clang-18 BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=$LLVM "$V/compiler/blood" build --std-store "$V/std" > "$V/std.out" 2>&1) || { tail -5 "$V/std.out" >&2; exit 1; }
-    echo "$BIN $UI" > std-of; git -C src worktree remove --force "$V/ui"; rm -rf cache-std
+    echo "$BIN $COMMIT" > std-of; git -C src worktree remove --force "$V/ui"; rm -rf cache-std
 fi
 # The std store by its bytes too, where release/pins has BLOOD_UI_STD_SHA256: the digest of its files' digests, in the order of their names
 # (it is the same on every build: two here gave one). Without that line the store stands on the compiler's sum and the toolkit's commit alone.
