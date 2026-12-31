@@ -2519,6 +2519,14 @@ known to the Mac session.** The number is still 26.46 (4422): tell builds apart 
 - The owner on the Mac build before (`56922ef5b`): "all works". Still to be tried by the owner: the extension in Brave
   (one-time code, save offer, Shields on and off).
 
+- **Automatic link dropped at once (owner's test, Mac and iPhone).** Mended on `vulti-wip/large-summary` (cc6923863), for main and for the next iPhone build.
+  - Cause, logged on the owner's Mac at 2c94b1300: the guest of a session sent its log's summary before the host had said that it reads pieces; over a frame, `send` refused it ("message too large") and the session ended.
+  - Now such a summary waits for the host's first sealed frame. No format or cryptography changed.
+  - The new test in `pieces_tests` fails on 2c94b1300 and passes with the mend; auto, link, pieces and two tests 48 of 48. The full suite was not run.
+  - Not proven: that it is all of it. The iPhone, without the mend, still closed a session of the mended Mac after 3 s; tries that end at hello or offer are not explained.
+  - Separate and open: a device package over 524,288 bytes (6,000 made-up logins; 3,000 fit) also ends the session, in `push`.
+  - The owner's Mac runs a local test build with the mend and a log of why sessions end (steps, counts, reasons). The next build replaces it.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
