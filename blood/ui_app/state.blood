@@ -847,7 +847,8 @@ fn App.bar_left(s: App) -> f32 { if s.words.os == .Android { 6.0 } else if s.wor
 /// The bar at the top of the window. As the system's own: where it has no room the search is a sign alone until it is pressed, and then the menus are one, ».
 pub fn App.bar_high(_s: App) -> f32 { 52.0 }
 /// Keep one search field across hosts. At phone widths it has its own row.
-fn App.bottom_search(s: App) -> bool { s.w <= 440.0 }
+/// A phone of 440 whose text is set smaller has up to 535 points, and stays a phone.
+fn App.bottom_search(s: App) -> bool { s.w <= if s.words.os.phone() { 540.0 } else { 440.0 } }
 fn App.iphone_list(s: App) -> bool { s.words.os == .Ios && s.bottom_search() }
 fn App.search_high(s: App) -> f32 { if s.iphone_list() { 48.0 } else if s.bottom_search() { 52.0 } else { 0.0 } }
 fn App.list_lead(s: App) -> f32 { if s.iphone_list() { 38.0 } else { ASIDE } }
