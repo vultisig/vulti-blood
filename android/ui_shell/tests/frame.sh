@@ -15,7 +15,7 @@ echo 'Package { name: "app", src: "." }' >app/package.blood
     sed -n '/^pub const REQ_WANTS_FRAME:/p' "$ws/pkg/ui/android/android.blood"
     sed -n '/^pub const EV_TICK:/p' "$ws/pkg/ui/window/core.blood"
     sed -n '/^@derive.* enum Presence /p' "$ws/app/main.blood"
-    sed -n '/^const \(SETTLE\|LIVELY\):/p; /^pub fn frame_time(/,/^}/p; /^struct Orbit {/,/^}/p; /^fn Orbit.step(/,/^}/p; /^fn Orbit.turns(/p; /^fn App.motion_active(/p; /^fn App.advance_motion(/,/^}/p' "$ws/app/screens/motion.blood"
+    sed -n '/^const \(SETTLE\|LIVELY\|STEADY_FRAME\):/p; /^pub fn frame_time(/,/^}/p; /^struct Orbit {/,/^}/p; /^fn Orbit.step(/,/^}/p; /^fn Orbit.lively(/p; /^fn App.motion_active(/p; /^fn App.motion_quick(/p; /^fn App.motion_due(/p; /^fn App.advance_motion(/,/^}/p' "$ws/app/screens/motion.blood"
     cat <<'BLOOD'
 struct Wave { live: bool = false, began: u64 = 0, back: bool = false, progress: f32 = 0.0, from: f32 = 0.0 }
 struct Play { running: bool = false, time: u64 = 0 }
@@ -59,6 +59,14 @@ test "an input requests a frame, only ticks advance and invalidate the illustrat
     assert event(mut d, Event { t_ns: 100 }) == 5u32
     assert event(mut d, Event { t_ns: 16000100 }) == 5u32
     assert d.front.s.orbit.seconds > 0.015 && d.view.inner.window.count == 2
+}
+
+test "the steady rings are drawn on every fourth tick of a fast display, and go on" {
+    let d = Droid {}
+    d.front.s.home = true
+    d.front.s.orbit.left = 0.0
+    for i in 0u64..1200u64 { assert event(mut d, Event { t_ns: 1000000000 + i * 8333333 }) == 5u32 }
+    assert d.view.inner.window.count > 290 && d.view.inner.window.count < 310
 }
 
 test "the last Help or transition frame redraws once without spinning" {

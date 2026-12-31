@@ -174,7 +174,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
             if !scripted && job is .Save { .. } { return app.phone_media.save(q, move job) }
             if job is .Open { ask, most } { return app.phone_media.document(q, ask, most) }
             if job is .Look { path } { return app.phone_media.preview(q, path) }
-            if job is .Photos { most, camera } { return app.phone_media.pick(q, most, camera) }
+            if job is .Photos { most, camera, .. } { return app.phone_media.pick(q, most, camera) }
             if job is .Share { .. } { return app.phone_media.share_sheet(q, move job) }
             if job is .AutofillSettings {
                 if PhoneActions.settings(true) is .Some(sent) { return app.phone_media.dispatched(q, sent) }
@@ -714,7 +714,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
         if move d.selection.take() is .Some(b) { say_to(mut d, .Image { bytes: move b }); d.front.said = true }
         let visible = d.front.background == .Visible
         if !visible { d.front.s.system.browsers.settings_ask = 0 }
-        if visible && d.front.s.motion_active() {
+        if visible && d.front.s.motion_due(ev.t_ns) {
             d.front.s.advance_motion(ev.t_ns)
             d.view.window.invalidate()
         }

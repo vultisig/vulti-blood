@@ -20,7 +20,7 @@ fn look(name: str) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks
             let t = app.layout.wrong(w)
             if !t.is_empty() { bad = "at $z: $t" }
         }
-        // At rest on every page: the motion of coming to it ends by itself, and after it no frame is asked for (decision 46).
+        // At rest on every page but the home: the motion of coming to it ends by itself, and after it no frame is asked for (decisions 46 and 92).
         if bad.is_empty() { bad = rest(mut w, works(name)) }
         w.s.close()
         bad
@@ -34,13 +34,14 @@ fn works(name: str) -> bool { for x in WORKS { if x == name { return true } }; f
 /// "" or what still moves; `works`: a spinner turns there, for the work under way, and nothing else does. A help sheet's drawings run longest, some 20 seconds.
 fn rest(mut w: app.walk.Walk, works: bool) -> str {
     let (now, frames) = (1000000000u64, 0u64)
-    while w.s.motion_active() && frames < 2400 { now += 16666667; w.s.advance_motion(now); frames += 1 }
-    if w.s.motion_active() { return "never at rest" }
+    while w.s.motion_quick() && frames < 2400 { now += 16666667; w.s.advance_motion(now); frames += 1 }
+    // The home alone goes on, at its steady pace (decision 92).
+    if w.s.motion_quick() || w.s.motion_active() != w.s.home_moves() { return "never at rest" }
     w.draw()
     frames = 0
     while w.scene.wants_frame() && frames < 400 { now += 16666667; w.scene.input_with(mut w.s, .Tick { now_ns: now }, app.draw, app.walk.on); w.draw(); frames += 1 }
     if (frames == 400) != works { return if works { "no spinner turns" } else { "the window never rests" } }
-    if w.s.motion_active() { "it moves again" } else { "" }
+    if w.s.motion_quick() || w.s.motion_active() != w.s.home_moves() { "it moves again" } else { "" }
 }
 
 test "no window gets smaller than the one that every page is tried in" {

@@ -1,0 +1,194 @@
+// Every way from the home to a page and back, and of opening a vault: does the flight play? (reports/ui/home-sky.md has the table.)
+namespace app.flight_tests
+
+/// How a page comes to be there: by the message of a button that was pressed; or by itself, once a check, another device or slow work is over: work puts
+/// it there and says so with `Now` (`App.on`).
+enum How { Click, Press { msg: app.Msg, put: Option<app.Screen> }, Self_ { screen: app.Screen } }
+
+struct Row { name: str, how: How, back: app.Msg, vault: bool = true }
+
+fn rows() -> Vec<Row> {
+    let hosting = app.Screen.Hosting
+    [
+        Row { name: "Unlock", how: .Press { msg: .AskUnlock, put: .None }, back: .Done }
+        Row { name: "Unlock, by the picture key", how: .Press { msg: .AskUnlock, put: .Some(.KeyOpen) }, back: .Done }
+        Row { name: "Unlock, through another device, after the check", how: .Self_ { screen: move hosting }, back: .Done }
+        Row { name: "Unlock, still working", how: .Self_ { screen: .Working { title: "Unlocking" } }, back: .Done }
+        Row { name: "Scan", how: .Press { msg: .Scan, put: .None }, back: .Done }
+        Row { name: "Add vault", how: .Press { msg: .AskCreate, put: .None }, back: .Done, vault: false }
+        Row { name: "Add (+)", how: .Press { msg: .Menu { which: app.MENU_ADD }, put: .None }, back: .MenuClosed }
+        Row { name: "Get", how: .Click, back: .Items { msg: .NoGet } }
+        Row { name: "Help (?)", how: .Press { msg: .System { msg: .Help { topic: app.system.TOPICS[0] } }, put: .None }, back: .System { msg: .HelpClose { got: false } } }
+        Row { name: "Add another vault", how: .Press { msg: .OrbitVault { choice: .Add }, put: .None }, back: .OrbitVault { choice: .Back } }
+        Row { name: "Inbox, after the check", how: .Self_ { screen: .Sharing { screen: .ShareCode } }, back: .Done }
+        Row { name: "A backup or a link opened", how: .Self_ { screen: .RestoreOffer }, back: .Done }
+        Row { name: "A failure", how: .Self_ { screen: .Failed { why: "No answer" } }, back: .Done }
+    ]
+}
+
+fn at_home(os: app.os.Os, vault: bool) -> app.walk.Walk needs { std.Unsafe } {
+    let s = app.App.new(app.words.Words.english())
+    s.words.os = os
+    s.screen = .Locked
+    s.has_main = vault
+    if vault { s.vaults = app.device.VaultInfo { active: 1 } }
+    let w = app.walk.Walk.new(move s, "")
+    if os.phone() { w.resize(390.0, 760.0) } else { w.resize(640.0, 760.0) }
+    w.send(.Now { at: 1 })
+    w.s.wave.live = false
+    w
+}
+
+/// "plays" or "does not", and it is over.
+fn flown(mut w: app.walk.Walk, back: bool) -> str {
+    let went = w.s.wave.live && w.s.wave.back == back
+    let now = 1000000000u64
+    for _ in 0..40 { w.s.advance_motion(now); now += 16666667 }
+    if w.s.wave.live { return "never ends" }
+    if went { "plays" } else { "does not" }
+}
+
+fn go(mut w: app.walk.Walk, how: How) {
+    match how {
+        .Press { msg, put } => {
+            w.send(msg.clone())
+            if put is .Some(x) { w.s.wave.live = false; w.s.wave.last = .Home; w.s.screen = x.clone(); w.send(.Now { at: 2 }) }
+        }
+        .Click => { let r = w.scene.rect_of(w.s.get_id()) ?? ui.Rect.zero(); app.d_note_tests.click(mut w, r.x + 20.0, r.y + 15.0) }
+        .Self_ { screen } => { w.s.screen = screen.clone(); w.send(.Now { at: 2 }) }
+    }
+}
+
+fn table() -> str needs { std.Unsafe } {
+    let out = ""
+    for r in rows() { for os in [app.os.Os.Ios, .Mac] {
+        let w = at_home(os, r.vault)
+        assert w.s.focus_scene() == .Home
+        go(mut w, r.how)
+        if w.s.focus_scene() == .Home { out.push("${r.name}: nothing comes\n"); continue }
+        let there = flown(mut w, false)
+        w.send(r.back.clone())
+        assert "${r.name}: ${w.s.focus_scene() == .Home}" == "${r.name}: true"
+        let back = flown(mut w, true)
+        out.push("${r.name}, ${if os.phone() { "phone" } else { "computer" }}: $there; back: $back\n")
+    } }
+    out
+}
+
+/// What does not play; "" is all well.
+fn silent(t: str) -> str { let out = ""; for l in t.split("\n") { if !l.is_empty() && !l.ends_with(": plays; back: plays") { out.push(l); out.push("\n") } }; out }
+
+test "the flight plays each time that the home gives way to a page, and each time that it is come back to" {
+    provide { std.Unsafe } { assert silent(table()) == "" }
+}
+
+test "the flight holds up no input: what stands under it is there to be pressed from the first moment, and a second page may come at once" {
+    provide { std.Unsafe } { for os in [app.os.Os.Ios, .Mac] {
+        let w = at_home(os, true)
+        w.send(.Scan)
+        w.draw()
+        assert w.s.wave.live && w.find("Cancel").is_some() && w.find("Unlock").is_none()
+        w.s.advance_motion(1000000000)
+        w.s.advance_motion(1100000000)
+        assert w.press("Cancel") == ""
+        // On its way back, and what is on the home is there already.
+        assert w.s.wave.live && w.s.wave.back && w.press("Add another vault") == "" && w.s.picker.page == .Another
+        w.s.advance_motion(1200000000)
+        w.s.advance_motion(1300000000)
+        assert w.s.wave.live && !w.s.wave.back && w.press("Cancel") == ""
+        assert w.s.wave.live && w.s.wave.back && w.press("Unlock") == ""
+        assert w.s.wave.live && !w.s.wave.back && w.s.screen == (app.Screen.VaultName { create: false })
+        // From the page of the name on, and the one from the home flies to its end.
+        let screen = app.Screen.Working { title: "Unlocking" }
+        w.s.advance_motion(1400000000)
+        w.s.advance_motion(1500000000)
+        let part = w.s.wave.progress
+        w.s.screen = move screen
+        w.send(.Now { at: 3 })
+        let at = w.s.wave.progress
+        assert w.s.wave.live && !w.s.wave.back && at == part && at > 0.0 && at < 1.0
+        assert flown(mut w, false) == "plays"
+    } }
+}
+
+test "a flight begins and ends where the home has the shield and its badges at that moment" {
+    provide { std.Unsafe } { for vault in [false, true] { for (os, wide, high) in [(app.os.Os.Ios, 390.0f32, 760.0f32), (.Android, 330.0, 560.0), (.Mac, 640.0, 760.0), (.Mac, 460.0, 600.0), (.Mac, 1200.0, 900.0)] {
+        let w = at_home(os, vault)
+        w.resize(wide, high)
+        w.s.orbit.left = 0.0
+        w.draw()
+        // Where the home is laid out, and where the flight takes it from.
+        let brand = w.s.base().child("page").child("mid").child("brand")
+        let at = w.scene.rect_of((if vault { brand.child("orbit") } else { brand }).child("art").child("mark")) ?? ui.Rect.zero()
+        let (x, y, k) = w.s.shield()
+        assert at.w > 0.0 && std.f32.abs(at.x + at.w / 2.0 - x) < 0.6 && std.f32.abs(at.y + at.h / 2.0 - y) < 0.6 && std.f32.abs(at.h - 270.0 * k) < 0.6
+        // The rings stand while it is away, and the flight has them in their places at its first picture and at its last.
+        let now = 1000000000u64
+        for _ in 0..50 { w.s.advance_motion(now); now += 33000000 }
+        let stood = w.s.orbit.seconds
+        w.send(.Scan)
+        w.s.advance_motion(now)
+        assert w.s.wave.live && w.s.wave.progress == 0.0 && w.s.orbit.seconds == stood
+        let c = app.look.ink(false)
+        let art = app.sketch.Sketch.new(c, false)
+        let f = app.Flight { x: 10.0, y: 700.0, limit: 900.0, p: 0.0 }
+        f.brand(mut art, w.s, c)
+        let seen = 0u64
+        for (name, radius, _, angle) in app.sketch.planets(stood) {
+            let (px, py) = (x + k * radius * std.f32.cos(angle), y + k * radius * std.f32.sin(angle))
+            for m in art.marks { if m is .Symbol { name: of, at, .. } { if of == name && std.f32.abs(at.x + at.w / 2.0 - px) < 0.1 && std.f32.abs(at.y + at.h / 2.0 - py) < 0.1 { seen += 1; break } } }
+        }
+        assert seen == 7u64
+        for _ in 0..40 { w.s.advance_motion(now); now += 16666667 }
+        assert w.s.orbit.seconds == stood
+        w.send(.Done)
+        assert w.s.wave.back
+        w.s.advance_motion(now)
+        assert w.s.orbit.seconds == stood
+    } } }
+}
+
+/// Into a vault and out of it. `lock`: how it is locked.
+fn vaults(phone: bool) -> str needs { std.Unsafe, std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.sys.Stdio } {
+    let out = ""
+    let on = if phone { "phone" } else { "computer" }
+    for (name, by) in [("Lock, by its button", 0u64), ("Lock, by itself after a while", 1), ("Lock, by the system or with the app away", 2)] {
+        app.screens_tests.with_vault(0) { mut w =>
+            if phone { w.s.words.os = .Ios; w.resize(390.0, 760.0) } else { w.resize(640.0, 760.0) }
+            w.send(.Now { at: w.s.now })
+            w.s.wave.live = false
+            if by == 0 { w.send(.Lock) }
+            w.s.close()
+            w.s.rest()
+            if by == 2 { w.s.shown_again() }
+            w.send(.Now { at: w.s.now })
+            assert w.s.focus_scene() == .Home
+            let went = flown(mut w, true)
+            out.push("$name, $on: $went; back: plays\n")
+        }
+    }
+    // Straight from the home, by another device or a watch; and from the page of a code, a key or the work between.
+    for (name, from) in [("Straight into the vault", app.Screen.Locked), ("The vault opens after the unlock page", .VaultName { create: false }), ("The vault opens after Unlocking", .Working { title: "Unlocking" })] {
+        app.screens_tests.with_vault(0) { mut w =>
+            if phone { w.s.words.os = .Ios; w.resize(390.0, 760.0) } else { w.resize(640.0, 760.0) }
+            w.s.screen = from.clone()
+            w.send(.Now { at: w.s.now })
+            w.s.wave.live = false
+            w.s.screen = .Unlocked
+            w.send(.Now { at: w.s.now })
+            let went = w.s.wave.live
+            let _ = flown(mut w, false)
+            out.push("$name, $on: ${if went { "plays" } else { "does not" }}; back: plays\n")
+        }
+    }
+    out
+}
+
+test "the flight plays each time that a vault opens and each time that it is locked, whoever locks it" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.Unsafe, std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        assert silent("${vaults(true)}${vaults(false)}") == ""
+    }
+}

@@ -226,10 +226,7 @@ fn photo_tiles(mut v: ui.View<Msg>, room: f32, touch: f32, count: u64, one: |mut
     }
 }
 
-fn photo_open(mut v: ui.View<Msg>, label: str, c: app.look.Ink, move msg: Msg) {
-    let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
-    v.button_box("do", label, .Fill, .Fill, st, move msg)
-}
+fn photo_open(mut v: ui.View<Msg>, label: str, c: app.look.Ink, move msg: Msg) { app.look.press(mut v, "do", label, app.look.tint(c.primary, 8.0), move msg) }
 
 fn photo_remove(mut v: ui.View<Msg>, label: str, c: app.look.Ink, touch: f32, move msg: Msg) {
     v.row("corner", ui.Box { w: .Fill, h: .Fill, align: .Start, justify: .End }) { mut v =>

@@ -7,4 +7,4 @@
 # The owner's word (decision 84): 26.46 (4421). The Blood apps on the owner's devices are 26.45 (4420), and a system takes a package as an update only
 # when its build number is higher: release/names.py --installed (in the gate) is red when BUILD is not above release/installed's.
 VERSION=26.46
-BUILD=4432
+BUILD=4434

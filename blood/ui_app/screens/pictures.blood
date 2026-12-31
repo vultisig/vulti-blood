@@ -6,10 +6,10 @@
 namespace app
 
 /// What a picture is for: it decides how large it is asked for.
-@derive(Copy, Eq) pub enum View { Tile, Peek, Gallery, Note }
-fn View.name(k: View) -> str { match k { .Tile => "tile", .Peek => "peek", .Gallery => "gallery", .Note => "note" } }
+@derive(Copy, Eq) pub enum View { Tile, Peek, Gallery, Note, Whole }
+fn View.name(k: View) -> str { match k { .Tile => "tile", .Peek => "peek", .Gallery => "gallery", .Note => "note", .Whole => "whole" } }
 /// Twice the points it is drawn at, or what the Swift asks for (ItemViews.swift:863, FileViews.swift:310).
-fn View.side(k: View) -> u64 { match k { .Tile => 300, .Peek => 840, .Gallery => 2048, .Note => 1280 } }
+fn View.side(k: View) -> u64 { match k { .Tile => 300, .Peek => 840, .Gallery => 2048, .Note => 1280, .Whole => 2048 } }
 
 /// A PDF's page: twice the 280 points it may be high (FileViews.swift:288).
 const PDF_SIDE: u64 = 560
@@ -86,6 +86,7 @@ fn superseded_picture(mut s: App, key: str) -> bool {
 
 /// The file is opened: its pixels are the system's to make.
 fn picture_read(mut s: App, move key: str, kind: View, pdf: bool, move data: Vec<u8>) {
+    if kind == .Whole { preview_read(mut s, move key, move data); return }
     if superseded_picture(mut s, key) { let old = move data; old.zeroize(); return }
     if data.is_empty() { no_picture(mut s, key); return }
     let job = if pdf { ui_shell.jobs.Job.Page { pdf: move data, side: PDF_SIDE } } else { ui_shell.jobs.Job.Pixels { image: move data, side: kind.side() } }
@@ -95,6 +96,10 @@ fn picture_read(mut s: App, move key: str, kind: View, pdf: bool, move data: Vec
 fn no_picture(mut s: App, key: str) { s.items.pictures.asked.retain { x => x != key }; if !s.items.pictures.none.contains(key) { s.items.pictures.none.push(key.clone()) } }
 
 fn picture_made(mut s: App, move key: str, kind: View, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
+    if kind == .Whole {
+        if !preview_current(s, key) { app.host.wipe(move a); return }
+        if a is .Pixels { pixels } { preview_pages(mut s, key, pixels.pages) }
+    }
     if superseded_picture(mut s, key) { app.host.wipe(move a); return }
     match move a {
         .Pixels { pixels } => {
@@ -160,7 +165,7 @@ fn want_pictures(mut s: App) {
 
 /// The photos of the item whose gallery is open.
 fn App.gallery(s: App) -> Vec<u64> {
-    let .Items { sheet: .Gallery { id, file: .None, .. } } = s.sheet else { return [] }
+    let .Items { sheet: .Gallery { id, .. } } = s.sheet else { return [] }
     let .Some(i) = s.entry(id) else { return [] }
     if s.open.contents.entries[i].item is .Some(it) { s.photos_of(it) } else { [] }
 }
@@ -224,21 +229,6 @@ fn fitted(p: Shown, w: f32, h: f32) -> ui.Size {
 }
 
 fn draw_gallery(s: App, mut v: ui.View<Msg>, at: u64) {
-    if s.sheet is .Items { sheet: .Gallery { id, file: .Some((image, key)), .. } } {
-        let back = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 1.0)) })
-        v.col("file-image", ui.Box { style: back, w: .Fill, h: .Fill }) { mut v =>
-            v.describe_dialog()
-            v.describe_name(s.t("Photo"))
-            v.key(.Escape, ui.Mods {}, .Cancel)
-            gallery_frame(s, mut v, s.w, s.h, 0, 0) { mut v, w, h =>
-                if s.displayed_file(id, image, key) is .Some(p) {
-                    v.image("image", fitted(p, w, h), p.id)
-                    v.describe_image(s.t("Photo"))
-                } else { gallery_unavailable(s, mut v) }
-            }
-        }
-        return
-    }
     let all = s.gallery()
     gallery_panel(s, mut v, at, all.len()) { mut v, w, h =>
         let .Some(f) = s.open.contents.entries[all[at]].file else { gallery_unavailable(s, mut v); return }
