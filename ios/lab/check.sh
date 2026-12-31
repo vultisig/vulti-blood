@@ -9,6 +9,7 @@ mkdir "$d/v"; for f in apple i18n bindings; do cp -R "$vulti/$f" "$d/v/"; done
 python3 "$root/watch/project.py" "$d/v" --floor 10.4 >/dev/null
 b=$d/v/bindings/blood; mkdir -p "$b/VultiBloodWatch.xcframework"; cp "$root/mac/swift/DropIn/vulti_ffi.swift" "$b/"
 python3 "$root/watch/internal-wrapper-local.py" "$b/vulti_ffi.swift" >/dev/null; python3 "$root/watch/words-watch-local.py" "$d/v" --apply >/dev/null
+python3 "$root/checks/notices/parts.py" put watch "$b/words" >/dev/null
 echo '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict/></plist>' > "$b/VultiBloodWatch.xcframework/Info.plist"
 export VB_PROJECT_ONLY=1 VULTI="$vulti" USER="${USER:-check}" LOGNAME="${LOGNAME:-check}"
 sh "$here/project.sh" "$d/without" >/dev/null; VULTI_WATCH=$d/v sh "$here/project.sh" "$d/with" >/dev/null

@@ -8,21 +8,20 @@ pub const DESC: str = "The work of others in this app, and the licences it comes
 /// The page, in place of the one that the site's help has for the released app.
 pub fn subject(group: str) -> app.help.Subject {
     let b: Vec<app.help.Block> = []
-    b.push(.Para { text: r#"Vulti Blood is an experiment: unaudited, nothing ships. Its own code is under the Apache License 2.0 (`LICENSE`). This file names the work of others that a built app, extension, installer or the web demo holds, or that parts of this repository were written from, with each one's licence; the licences' words are at the end. It was made by reading the build and link scripts (`reports/production/store-rules.md` says which, and what was not checked). `checks/notices/check.sh` keeps it and the tree together."# })
-    b.push(.Para { text: r#"Whoever ships a build has to carry this file with it, and show it where the released app shows its licences. No package carries it yet but the web demo and the Linux one, each in part: see the report."# })
+    b.push(.Para { text: r#"Vulti Blood is an experiment: unaudited, nothing ships. Its own code is under the Apache License 2.0 (the file `LICENSE`). This file names the work of others that an app, extension, installer or the web page holds, or that its parts were written from, with each one's licence; the licences' words are at the end. The copy inside a Mac, iPhone, watch or web build has the rows of that build alone, and that build is compared with them."# })
     b.push(.Para { text: r#""Written after" below means: no line was copied, but the Blood code was written with the original open, to give the same bytes and the same checks in the same order. Whether that makes it a derived work is a lawyer's question; the notice is given either way, as the released app gives it for the originals."# })
-    b.push(.Heading { text: r#"In every app: Blood"# })
+    b.push(.Heading { text: r#"Blood"# })
     b.push(.Table { head: [r#"What"#, r#"From"#, r#"Licence"#], rows: [
         [r#"The compiler's runtime, the standard library (`std`) and the packages `abi`, `ui`, `gpu`, `color`, `motion`, `image`, `objc`, `cbor`, `verify`, compiled into each program; the toolkit's C, Objective-C, Java, JavaScript and shaders, compiled or packed beside it (`blood/ui_app/workspace.sh`)"#, r#"[Blood](https://github.com/anomalyco/blood), by way of the fork [vultisig/blood](https://github.com/vultisig/blood). Copyright (c) 2026 Anomaly"#, r#"MIT"#],
         [r#"`blood/net/tls`, from Blood's `pkg/tls`"#, r#"the same"#, r#"MIT (`blood/net/tls/LICENSE`)"#],
     ] })
-    b.push(.Para { text: r#"Blood's own `THIRD-PARTY-NOTICES.md` (read at the fork's commit `f29d7ce1`, the app's toolkit pin) names what Blood in turn took from others. Of that, these are in `std`, the runtime or the packages above, and so may be in a built app (which functions a given build reaches was not traced):"# })
+    b.push(.Para { text: r#"Blood in turn took these from others (its own `THIRD-PARTY-NOTICES.md` names them):"# })
     b.push(.Table { head: [r#"What in Blood"#, r#"From"#, r#"Licence"#], rows: [
-        [r#"Unicode tables: `std/unicode.blood`, `std/url/idna/data.blood`"#, r#"Copyright © 1991-2026 Unicode, Inc."#, r#"Unicode License V3"#],
+        [r#"Unicode tables: `std/unicode.blood`, `std/url/idna/data.blood`, `std/text/norm_data.blood`"#, r#"Copyright © 1991-2026 Unicode, Inc."#, r#"Unicode License V3"#],
         [r#"`std/compress/deflate/encode/dp.blood`, `dispatch.blood`: the match planner, written again from Zstandard's"#, r#"Copyright (c) Meta Platforms, Inc. and affiliates"#, r#"BSD (Zstandard's)"#],
         [r#"`std/compress/deflate/encode/mid.blood`: the lazy match search, written again from libdeflate's"#, r#"Copyright 2016 Eric Biggers; Copyright 2024 Google LLC"#, r#"MIT"#],
-        [r#"`compiler/llvm/runtime/wasm_math.blood` (the web demo alone): from musl's `fmaf.c`, `fmod.c`"#, r#"Copyright © 2005-2020 Rich Felker, et al."#, r#"MIT"#],
-        [r#"`std/math/special.blood`, `std/math/exp.blood`: coefficients from FDLIBM"#, r#"Copyright (C) 1993 by Sun Microsystems, Inc."#, r#"FDLIBM's notice"#],
+        [r#"`compiler/llvm/runtime/wasm_math.blood` (the wasm app alone): from musl's `fmaf.c`, `fmod.c`"#, r#"Copyright © 2005-2020 Rich Felker, et al."#, r#"MIT"#],
+        [r#"`std/math/exp.blood`, `trig.blood`, `atan.blood`, `special.blood`: coefficients from FDLIBM"#, r#"Copyright (C) 1993 by Sun Microsystems, Inc."#, r#"FDLIBM's notice"#],
         [r#"`std/text/f32.blood`, `f64.blood`: after Żmij"#, r#"Copyright (c) 2025 Victor Zverovich"#, r#"MIT"#],
         [r#"the same two files: after Dragonbox"#, r#"Copyright 2020-2025 Junekey Jeon"#, r#"Apache-2.0 with LLVM Exceptions"#],
         [r#"`pkg/image`: loop filters, colour coefficients and upsampling after image-rs 0.24.8"#, r#"Copyright (c) PistonDevelopers and image-rs contributors"#, r#"MIT (of MIT or Apache-2.0)"#],
@@ -30,8 +29,7 @@ pub fn subject(group: str) -> app.help.Subject {
         [r#"Linux alone, the same folder: `text-input-unstable-v3`"#, r#"Copyright © 2012, 2013 Intel Corporation; Copyright © 2015, 2016 Jan Arne Petersen; Copyright © 2017, 2018 Red Hat, Inc.; Copyright © 2018 Purism SPC"#, r#"HPND-sell-variant (the file's own header; Blood's notice file calls it MIT, and does not name fractional-scale or viewporter)"#],
         [r#"Linux alone: `pkg/ui/linux/protocols/`: generated from wlr-protocols (`wlr-layer-shell-unstable-v1`)"#, r#"Copyright © 2017 Drew DeVault"#, r#"HPND-sell-variant"#],
     ] })
-    b.push(.Heading { text: r#"In every app: the network"# })
-    b.push(.Para { text: r#"`blood/net/iroh` is in no app's build yet (no app package depends on it); its rows are here for when it is."# })
+    b.push(.Heading { text: r#"The network"# })
     b.push(.Table { head: [r#"What here"#, r#"From"#, r#"Licence"#], rows: [
         [r#"`blood/net/iroh/quic`, all of it but our changes"#, r#"[deepso7/bquic](https://github.com/deepso7/bquic) at `fe89e484`. Copyright (c) 2026 Deepso"#, r#"MIT (`blood/net/iroh/quic/LICENSE`)"#],
         [r#"parts of `blood/net/iroh/quic/tls` and `quic/aes.blood`"#, r#"Blood, by way of bquic. Copyright (c) 2026 Anomaly"#, r#"MIT (`blood/net/iroh/quic/THIRD-PARTY-NOTICES.md` names the files)"#],
@@ -45,7 +43,7 @@ pub fn subject(group: str) -> app.help.Subject {
         [r#"`blood/net/bonjour`: written beside JmDNS 3.6.5 (jmdns), which the released desktop app uses"#, r#"Arthur van Hoff, Rick Blair and the JmDNS authors (the line was not read from the package: owed)"#, r#"Apache-2.0"#],
         [r#"`blood/psl/list.blood`, `table.blood`: the Public Suffix List, as data"#, r#"Mozilla"#, r#"MPL-2.0. Unchanged but for its form; source: <https://github.com/publicsuffix/list>, and `blood/psl/list.blood` here"#],
     ] })
-    b.push(.Heading { text: r#"In every app: the core, written after the released app's Rust"# })
+    b.push(.Heading { text: r#"The core, written after the released app's Rust"# })
     b.push(.Para { text: r#"The core is a port of [Vulti](https://github.com/vultisig/vulti)'s `vulti-core` (Apache-2.0, the same authors). Where that calls a library, the Blood was written after the library:"# })
     b.push(.Table { head: [r#"What here"#, r#"Written after"#, r#"Licence"#], rows: [
         [r#"`blood/p256`, `p384`, `xchacha`, `keys`, `totp`, `seal`, `seal3`"#, r#"RustCrypto: p256, p384 0.14, chacha20poly1305, sha2, sha1, hkdf, hmac. Copyright (c) The RustCrypto Project Developers"#, r#"MIT (of MIT or Apache-2.0)"#],
@@ -59,7 +57,7 @@ pub fn subject(group: str) -> app.help.Subject {
         [r#"`blood/pkg_ocr`: the operations that run the card reader's two networks"#, r#"ONNX Runtime 1.32.0 (what its file format and its operations mean). Copyright (c) Microsoft Corporation"#, r#"MIT"#],
         [r#"the two networks themselves (`det.ort`, `rec.ort`) and the dictionary, where a build packs them; they are not in this repository"#, r#"PaddleOCR PP-OCRv3. Copyright (c) 2016 PaddlePaddle Authors"#, r#"Apache-2.0"#],
     ] })
-    b.push(.Heading { text: r#"One platform alone"# })
+    b.push(.Heading { text: r#"By platform"# })
     b.push(.Table { head: [r#"Platform"#, r#"What"#, r#"From"#, r#"Licence"#], rows: [
         [r#"Linux"#, r#"`libwgpu_native.so`, beside the program (decision 62)"#, r#"[wgpu-native](https://github.com/gfx-rs/wgpu-native) and the crates in it; `linux/pkg/files/copyright` lists each with its text, made by `linux/pkg/notices.py`"#, r#"MIT or Apache-2.0, and the crates' own"#],
         [r#"Linux"#, r#"`linux/ui_shell/dbus`: written beside dbus-java 5.2.2, which the released desktop app uses"#, r#"Copyright (c) 2005-2006 Matthew Johnson; Copyright (c) 2017-2021 David M."#, r#"MIT"#],
@@ -67,8 +65,8 @@ pub fn subject(group: str) -> app.help.Subject {
         [r#"Windows"#, r#"the browser extension's folder, copied into the installer"#, r#"the released app, [Vulti](https://github.com/vultisig/vulti)"#, r#"Apache-2.0"#],
         [r#"Android, Wear, Linux, Windows"#, r#"the symbols: `android/ui_shell/res/drawable/symbol_*.xml`, and `symbols.otf` made from them (`linux/ui_shell/symbols.py`). Most shapes are Material Icons, by way of the released Android app's `Icons.kt` (`android/ui_shell/symbols.py`); the rest were drawn here. They carry Apple's symbol NAMES, none of Apple's drawings"#, r#"Material Icons. Copyright Google LLC"#, r#"Apache-2.0"#],
         [r#"Wear OS"#, r#"`wear/app.sh` makes the watch app from the released watch APK with the core's library exchanged; everything else in it is the released app's: its Kotlin, Jetpack Compose and Material 3 (BOM 2026.06.01), androidx.activity 1.12.4, Kotlin's library, JNA 5.17.0 with `libjnidispatch.so`"#, r#"The Android Open Source Project; JetBrains s.r.o. and Kotlin contributors; JNA: Timothy Wall and contributors. The copyright lines were not read from the packages: owed"#, r#"Apache-2.0 (JNA: of Apache-2.0 or LGPL-2.1-or-later). Their texts are in the released app's `site/licences.txt`, not here: owed"#],
-        [r#"Mac, iPhone, Windows, Linux"#, r#"the words in 11 languages (`i18n/words`), the extensions' strings and the browser extension's files, taken at build time from the released app"#, r#"[Vulti](https://github.com/vultisig/vulti), the same authors"#, r#"Apache-2.0"#],
-        [r#"Web demo"#, r#"`web-demo/page/draw.js`: follows Blood's `pkg/ui/web/js/render.js`"#, r#"Copyright (c) 2026 Anomaly"#, r#"MIT (`web-demo/page/LICENSES.txt`)"#],
+        [r#"Mac, iPhone, Apple Watch, Windows, Linux, wasm app"#, r#"the words in 11 languages (`i18n/words`), the extensions' strings and the browser extension's files, taken at build time from the released app"#, r#"[Vulti](https://github.com/vultisig/vulti), the same authors"#, r#"Apache-2.0"#],
+        [r#"Wasm app"#, r#"`web-demo/page/draw.js`: follows Blood's `pkg/ui/web/js/render.js`"#, r#"Copyright (c) 2026 Anomaly"#, r#"MIT (`web-demo/page/LICENSES.txt`)"#],
     ] })
     b.push(.Heading { text: r#"The licences' words"# })
     b.push(.Heading { text: r#"MIT License"# })
@@ -78,7 +76,7 @@ pub fn subject(group: str) -> app.help.Subject {
     b.push(.Para { text: r#"The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software."# })
     b.push(.Para { text: r#"THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."# })
     b.push(.Heading { text: r#"Apache License 2.0"# })
-    b.push(.Para { text: r#"For each part above marked Apache-2.0: the words of `LICENSE` in this repository (Apache License, Version 2.0, <https://www.apache.org/licenses/LICENSE-2.0>), with the copyright line of its row. None of those parts came with a NOTICE file that was read here but wgpu-native's crates, whose notices are in `linux/pkg/files/copyright`; ZXing's, PaddleOCR's and gVisor's own NOTICE files were not looked for: owed."# })
+    b.push(.Para { text: r#"For each part above marked Apache-2.0: the words of the file `LICENSE` that lies beside this one (Apache License, Version 2.0, <https://www.apache.org/licenses/LICENSE-2.0>), with the copyright line of its row. Their own NOTICE files: wgpu-native's crates' are in `linux/pkg/files/copyright`. ZXing 3.5.3's names Barcode4J, whose work is in its PDF417 and Data Matrix writers; neither is in `blood/pkg_zxing`. PaddleOCR 2.6 and gVisor have none."# })
     b.push(.Heading { text: r#"LLVM Exceptions to the Apache 2.0 License (Dragonbox)"# })
     b.push(.Para { text: r#"As an exception, if, as a result of your compiling your source code, portions of this Software are embedded into an Object form of such source code, you may redistribute such embedded portions in such Object form without complying with the conditions of Sections 4(a), 4(b) and 4(d) of the License."# })
     b.push(.Para { text: r#"In addition, if you combine or link compiled forms of this Software with software that is licensed under the GPLv2 ("Combined Software") and if a court of competent jurisdiction determines that the patent provision (Section 3), the indemnity provision (Section 9) or other Section of the License conflicts with the conditions of the GPLv2, you may retroactively and prospectively choose to deem waived or otherwise exclude such Section(s) of the License, but only in their entirety and only with respect to the Combined Software."# })

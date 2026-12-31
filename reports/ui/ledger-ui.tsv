@@ -42,7 +42,8 @@ watch,wear	L	green	reports/ui/ledger-ui.md	they show the released app's own scre
 safari,chrome,edge,firefox	L	green	reports/ui/ledger-ui.md	checked by `mac/ui-shell/extension/test.sh`	the released popup in the app's colours; the colours checked against the app's
 extblood	L	nobody	reports/ext/blood-plan.md	A plan: nothing of it is built	a plan, nothing is built
 extblood	R	nobody	reports/ext/blood-plan.md	A plan: nothing of it is built	a plan, nothing is built
-mac,ios	R	red	reports/ui/ledger-ui.md	**Found: no build of the Mac or the iPhone takes the privacy manifest in.**	the manifest is right and is in no bundle: one line in each build script
+mac	R	device	reports/ui/ledger-ui.md	**Store rules:**	a build on a Mac: the notices are in the bundle; VoiceOver once
+ios	R	device	reports/ui/ledger-ui.md	**Store rules:**	a build on a Mac: manifest and notices in the app and its extensions; `nm -u` names no __getdirentries64; VoiceOver once
 android,windows,linux	R	device	reports/ui/ledger-ui.md	**Store rules:**	the reds of 30 December are mended (notices in every package, the Wayland protocols named, Android's reader tree); a screen reader once on each
 wear,watch	R	device	reports/ui/ledger-ui.md	**Store rules:**	Wear: notices are in the package; a reader once. Watch: whether its package carries the notices was not looked at
 safari,chrome,edge,firefox	R	device	reports/ui/ledger-ui.md	every permission of ours has its reason in the released store notes	the owner, at the upload: confirm the data form; the reasons exist; popup: 43 controls, all named

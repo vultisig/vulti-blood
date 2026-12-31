@@ -29,6 +29,7 @@ case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not th
 app="$out/$name.app"
 if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
 (cd "$w" && blood build app --target "$blood" --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
+python3 "$root/checks/notices/parts.py" linked ios "$o/libapp.a"
 looks=; [ "${VB_LOOKS:-}" != 1 ] || { extra="$extra -DVB_LOOKS" looks='-framework BackgroundTasks'; }
 capture=$(vb_name CAPTURE)      # release/capture: "allowed" leaves out main.m's cover in the app switcher
 cc() { xcrun -sdk "$sdk" clang -target "$target" "-DVB_CAPTURE_$capture=1" "$@"; }
@@ -73,6 +74,8 @@ if [ -n "${WORDS:-}" ]; then
     fi
 fi
 cp -R "$here"/voice/*.lproj "$app/"
+# Whose work is in it, as the app's page "Open-source components" says it (checks/notices/parts.txt).
+python3 "$root/checks/notices/parts.py" put ios "$app"
 # Why it asks for the two radios, in the released app's words (watch/usage.py), after the other usage texts where the store's are there (apple-store/ios).
 for f in "$here"/watch/usage/*.strings; do
     l=$(basename "$f" .strings); more=$root/apple-store/ios/$l.lproj/InfoPlist.strings; mkdir -p "$app/$l.lproj"
@@ -130,11 +133,13 @@ xcrun --sdk "$sdk" actool "$root/mac/ui-shell/AppIcon.icon" --compile "$app" --p
 plutil -lint "$app/Info.plist" >/dev/null
 # What iOS does not have, or does not want named.
 xcrun nm -u "$app/vulti-blood" | grep -E '_(SecCode|SecStaticCode|SecRequirement|IOPM|IOService|IORegister|IODeregister|IOAllow|proc_pid|NSApplication|NSWorkspace)' && die "that is macOS's"
-xcrun nm -u "$app/vulti-blood" | grep -q getdirentries && echo "build: __getdirentries64 is in it (reports/ios/ui-plan.md)"
 [ -n "${VB_DEBUG:-}" ] || xcrun strip "$app/vulti-blood"
+# From what the program calls; it stops at a call that is not public, or that has no reason written.
+python3 "$root/apple-store/privacy.py" write "$app"
 if [ -n "${VB_WATCH_APP:-}" ]; then
     python3 "$here/watch/embed.py" "$VB_WATCH_APP" "$app" || exit 1
     [ "$kind" = device ] || for a in "$app"/Watch/*.app; do codesign --force --sign - "$a"; done
 fi
+python3 "$root/apple-store/privacy.py" check "$app"
 [ "$kind" = device ] || codesign --force --sign - "$app"
 echo "made: $app ($id)"; ls -l "$app/vulti-blood" | awk -v how="${VB_DEBUG:+not }stripped" '{ print $5 " bytes, " how }'
