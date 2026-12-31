@@ -3,15 +3,14 @@
 2026-12-31, Windows session. "Real" is GitHub's `windows-2025` (x64) and `windows-11-arm`: no TPM, no Windows Hello, no graphics card, nobody at the
 keyboard. Test vaults alone; an app that a check starts as a person does is kept by the firewall from every address but the machine's own. Nothing is signed.
 
-## On Blood 0.0.27: branch `windows-to-27`, 3733c8613, for main
+## On main, 75a4fb6ef, Blood 0.0.27
 
-The final pins: compiler `565f42c7` (`f77f9ca7…`), libLLVM 20.1, toolkit `7877893d`. The two rows by the window are run 52879955313, on that commit. The others are run
-52868726755, on `b5cd8ee67`: between the two lie one line of the script that prepares the tests, and the window test itself. Main at `2c0d0c6f5`, on 0.0.23, was green on
-x64; on arm64 the toolkit's own test ran out of its time there (52855923143), as in every run before with that older toolkit. On this one it passes.
+The final pins: compiler `565f42c7` (`f77f9ca7…`), its own std, libLLVM 20.1, toolkit `7877893d`. Every row without a run of its own is run 52914640361, the whole
+workflow, started by the push of that commit: every step passed on both.
 
 | Real Windows | x64 | arm64 |
 |---|--:|--:|
-| The core's cases against the Rust: 3,560,991 each | 0 wrong | 0 wrong |
+| The core's cases against the Rust: 3,561,719 each | 0 wrong | 0 wrong |
 | **An installed test build by its window alone**, from the EXE and from the MSI: a new vault with its picture alone, no way on before two copies of the picture are saved, one of them read back, the backup, a login, lock, unlock, "On trial" (iroh) switched off in Settings, a new start: the login is there and the switch still off | 55 of 55, twice | 55 of 55, twice |
 | An installed release build the same way, up to the page that asks for Windows Hello; it makes no vault without | 11, twice | 11, twice |
 | A login filled by the app itself, Chrome and Edge | 8 | 8 |
@@ -19,7 +18,9 @@ x64; on arm64 the toolkit's own test ran out of its time there (52855923143), as
 | App scripts | 520 | 520 |
 | Helpers' door; accounts of one PC; pictures and PDF; a page of the web; browsers | 27; 23; 19; 16; 14 | the same |
 | Keys; the port of them, two apps side by side in it | 27; 42 | 27; 42 |
-| A disk that never answers | 19 | 19 |
+| A disk that never answers; start anew while another program holds a file | 19; 24 | 19; 24 |
+| The times of the app's files, below | 14 | 14 |
+| The window is in screenshots and screen sharing (`release/capture`), as Windows itself answers, test and release build, EXE and MSI: run 52921903339, on `9ef8755e9`; without the switch the same check was red in all of them (52919157872) | 4 of 4 | 4 of 4 |
 | The toolkit's own test | 19 groups | 18 groups |
 | Whom the network trusts (`windows-relays`): Windows' root store decides; another name, an old one, a stranger's, one in Disallowed are refused. Run 52825848935, branch `windows-relays-try`, an earlier compiler and toolkit; that code is on main now | 8 | 8 |
 | Two throw-away devices of ours on one machine, by iroh's public relay euc1-1, one run a processor (decision 85), run 52882859096, the same branch: an address there, one dials the other, 100 KB each way at once, the end is told | 0.9 s, 0.38 s, 2.32 s, right | 0.8 s, 0.35 s, 2.25 s, right |
@@ -45,7 +46,7 @@ Run 52843577854, on `be541d788`: the same compiler and toolkit, before the setup
 | Processor time in 5 s, from 8 s after the start, ms | 0 (0 to 31) | 0 (0 to 16) |
 | Threads woken in 5 s, from 8 s after the start, before a vault | 119 (3 to 142) | 112 (109 to 112) |
 
-- The two times are not of one kind. The released app's is when its first button is seen. Ours lets no program picture its window, so it is when Windows lets the
+- The two times are not of one kind. The released app's is when its first button is seen. Ours let no program picture its window then, so it is when Windows lets the
   window go, which the toolkit holds back until its first frame; what that frame shows was not seen.
 - Neither app changes a file, an entry of the registry or a shortcut of the other, by EXE or by MSI: 15 checks.
 - **At rest**, the release build before a vault, 5 s counted from 25 s after the start, five starts, the middle one: 44 wakings on x64, 43 on arm64; processor time 0 to 16 ms
@@ -57,9 +58,10 @@ Run 52843577854, on `be541d788`: the same compiler and toolkit, before the setup
   for as long as it moves, 26 s of processor time in the first 8 s, and about 7.4 s at every later start. On a PC with a graphics card: not measured.
 - Not compared: unlock, search, saving, a large vault, a PC with a graphics card, arm64 (26.9 has no arm64).
 
-The core beside the Rust, 89 calls, its time as a part of the Rust's, the middle one (52868726755): arm64 (Cobalt 200) 0.48, 86 faster; x64 (EPYC 7763) as we ship it, for
-any PC, 0.56 and 81; built for PCs with AVX2, 0.47 and 84. Slower on x64: `newLogin` 1.73 (a microsecond), the list by date 1.38, "mail" typed 1.30 (each under 0.1 ms),
-hiding a key in a picture 1.16, reading it out 1.10, and three by a twentieth or less. On arm64: `newLogin` 1.60, reading a log of 1,000 logins 1.43, hiding a key 1.05.
+The core beside the Rust, 89 calls, its time as a part of the Rust's, the middle one (52914640361): arm64 (Cobalt 100) 0.47, 83 faster; x64 (EPYC 9V74) as we ship it, for
+any PC, 0.53 and 82; built for PCs with AVX2, 0.45 and 84. Slower on x64: `newLogin` 1.74 (a microsecond), "mail" typed 1.41, hiding a key in a picture 1.21, reading it
+out 1.12, and three by a fiftieth or less. On arm64: `newLogin` 1.61, reading a log of 1,000 logins 1.38, hiding a key 1.13, a plan of an import 1.10, two by less. The
+runners differ from run to run, and these with them: the list by date was 1.39 on another x64 machine an hour before (52909894733).
 
 ## Release build
 
@@ -77,8 +79,10 @@ hiding a key in a picture 1.16, reading it out 1.10, and three by a twentieth or
 
 - **A PDF is read by Windows' own reader (Windows.Data.Pdf) inside the app's process.** Linux gives it to a process that can do nothing else. A fault in Windows' reader
   would be a fault in the app here. Not begun: a process of its own for it.
-- Files' times: the app gives those of its folder one time of access and of change after each unlock, and NTFS keeps them so, also with a reader that has one open and after
-  the disk was taken away and brought back (a probe with the same calls, x64 and arm64, 52893692378). The time of creation it leaves as it is.
+- Files' times: after each unlock and each save the slots, their folder and the files beside them have one time, of making, access and change, after the vault's name and
+  after a decoy's (`checks/windows/times.sh`). After a lock the app reads `roster.json`, whichever name was open; Windows 11 dates that read, Server does not.
+  What NTFS keeps besides, and the app leaves alone: the time its own record of a file last changed, which Windows shows to a program that asks for it; the journal of
+  changes (USN), where it is on, with names and times; and the traces of files that are gone. Whoever has the disk can read those.
 
 ## Missing
 
