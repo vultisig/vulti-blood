@@ -104,6 +104,9 @@ shows it; NOTICE files of ZXing, PaddleOCR and gVisor; copyright lines read from
 
 ### 2a. Notices and privacy manifest in the Apple bundles and on the web page (31 December, `vulti-wip/linked-notices` d59d19ae, not on main yet)
 
+**Not to be landed (21:25 UTC): `vulti-wip/linked-notices` of the third-party session replaces this branch.** Its privacy manifest is written from the
+finished program; the one copied here is, by that session's reading, wrong for today's iPhone app. What follows is the record of what was tried.
+
 | Bundle | Gets | By | Run here (Linux) | Not run |
 |---|---|---|---|---|
 | Mac app | manifest, `NOTICE`, `THIRD-PARTY-NOTICES.md` in `Contents/Resources` | `mac/ui-shell/bundle.sh` | `bundle.sh --no-sign` with a stand-in program: all three in the bundle | signed, on a Mac |
