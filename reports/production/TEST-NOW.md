@@ -5,11 +5,20 @@ session. **Test builds, for made-up vaults only**: no cryptographer has reviewed
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
 **The packages are of the seventh landing, main 666d275e4740c923fb27918fe261bd601ab25e82, build 4424**, one round for every
-platform; until its row says 4424, a row is of the package before. The fast gate has run on it (907 of 907); **the slow gate
-has not: `release/green` is the older 140106db0**. Main itself has gone on since: the eighth landing is 1528748d, build
-4425, the ninth **4b24db1de52dde8dac0e98f7aa5d9cc41daa2248, build 4426** (fast gate 908 of
-908, no slow gate), the tenth 494f8586, build 4427 (session A, 31 December 09:28 UTC; no package of it). Of the eighth are the browser extensions' zips alone; the Mac's and the iPhone's commit is in the row below. The next whole
-round is a later landing, with the guides; the coordinating session names it.
+platform; until its row says 4424, a row is of the package before. **Both gates have passed on it: the fast one (907 of 907) and the slow one, whole
+(`release/green`).** Main itself has gone on since:
+
+- the eighth landing 1528748d, build 4425: the browser extensions' zips are of it;
+- the ninth 4b24db1d, 4426, and the tenth 494f8586, 4427: no package. **From 4425 to 4427 the slow gate is red** on one point, a
+  disk that hangs over a Lock; the Mac and the iPhone run a 4427 (their rows);
+- the eleventh **8d532ab8468bd50af0e0bb28312578735d68d9ed, 4428** (session A, 31 December 09:57 UTC): has the mend for that; fast gate
+  916 of 916, no slow gate yet, no package yet.
+
+**The Mac and the iPhone wait for 4429** (one Share button, the extension's mends, the redial of the link, the large vault), so
+that it is installed once; 4428 is skipped on them. The commit comes through the two Mac queues.
+
+The next whole round for the other platforms comes after the guides and the first-run page; the coordinating session names it.
+
 Blood 0.0.27: compiler 565f42c7 `f77f9ca7…b712b`, toolkit 7877893d. A row that names an earlier commit is of a
 package that is being rebuilt.
 A row says **awaited** where its session has not sent its package yet: that is not a package, do not go looking.
@@ -323,7 +332,17 @@ in `Google/Chrome/NativeMessagingHosts` (always) and in Brave's, Edge's and Mozi
 this was mended and has not been seen on a Mac). An older Vulti Blood extension loaded for an earlier test has the
 same id: remove it first. The released app's extension has another id and may stay.
 
-The app puts the folder a browser loads into Downloads; the paths above are its own copies. **The links to try on a Mac** (the
+The app puts the folder a browser loads into Downloads; the paths above are its own copies.
+
+**After every new version of the app, 4429 first of all, the extension has to be renewed in the browser as well:**
+1. Start the new app, Settings, AutoFill, Brave (or the browser it is): the folder is copied to Downloads again. Leave it there,
+   the browser runs the extension from it.
+2. In `brave://extensions` press the round arrow (Reload) on Vulti Blood's card. If the card is gone or red: Load unpacked,
+   the folder in Downloads.
+3. Reload the page with the login, then try. Without step 2 Brave goes on running the old one, and its faults look like the new
+   app's.
+
+**The links to try on a Mac** (the
 extensions session; a test vault; an app whose build says "with Safari's extension and AutoFill"; `<app>` is "Vulti Blood"
 or "Vulti Blood Try"). **None of it has been seen on a Mac.** Settings, AutoFill:
 1. Chrome (then Brave, Edge, Arc, Vivaldi, Firefox if there). Wanted: macOS may ask once for Downloads, allow; Finder comes
