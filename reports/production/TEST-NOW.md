@@ -8,8 +8,7 @@ Built from the train's tree `vulti-wip/app-0.0.27-d` **071fb4fd0** (Blood 0.0.27
 toolkit 7877893d). Rebuilt from main's landing commit at about 08:00 UTC on 31 December; the rows are replaced then.
 A row says **awaited** where its session has not sent its package yet: that is not a package, do not go looking.
 
-Status at 31 December 06:20 UTC: Windows, the wasm page, Wear, the extensions and the Mac, iPhone and Apple Watch
-commands are there; Linux and Android awaited.
+Status at 31 December 06:25 UTC: every platform is there but Linux, which is awaited.
 
 ## The packages
 
@@ -19,7 +18,7 @@ commands are there; Linux and Android awaited.
 | Linux .deb, .rpm, arm64 | awaited (Linux session) | | | |
 | Linux AppImage | awaited: whether there is one | | | |
 | Windows EXE, MSI, x64 and arm64 | workflow run [52902968845](https://github.com/vultisig/vulti-blood/actions/runs/52902968845), artifacts `programs-x64` and `programs-arm64` (a GitHub sign-in is needed; gone after 2027-01-01 04:50 UTC). In each take `setup-0.0.1.exe` OR `setup-0.0.1.msi` and nothing else | x64 EXE `646fd052e6f54429115d4950f0d6332362a0c498fe305ad36f249a565d003d30`, x64 MSI `04fcd3dfc623b445463793f9478ac2c9d9427b89d223fae52f88ca01940602e2`, arm64 EXE `59c09193224245b3b205ec408bc7d2db03c3b545de7b87f0e7b9de0d34dd311e`, arm64 MSI `0aa4cc8222ec4b839f1e624d54b83a3ca7bed93b47d6d5eae7c9a85d1fd7df29` | 308fc8f7b (the final pins; an ancestor of the train's 071fb4fd0, not the train itself, which does not build for Windows without one more commit) | every step green on both processors; each of the four installed and used in its window by a script on GitHub's PCs, 55 good, 0 bad; **no person has** |
-| Android APK, arm64 | awaited (Android session) | | | |
+| Android APK, arm64 | two APKs attached for the owner in the Android session's chat (no workflow makes them): `vulti-blood-26.46-4422-arm64-test.apk` (`org.vulti.blood`) and `vulti-blood-try-26.46-4422-arm64-test.apk` (`org.vulti.blood.try`, "Vulti Blood Try"). Rebuild of the first: `VULTI_ANDROID_ID=org.vulti.blood VULTI_APP_NAME="Vulti Blood" VULTI_CHROME_ID=- VULTI_EDGE_ID=- sh release/build.sh android OUT`, then `zipalign -P 16 4` and `apksigner` with any key (a signed file's hash differs by key); the unsigned one is `3e282b7385f0d0690d06225c78ada46f9a76c4be68da6d759e96ff7575367e50` | `org.vulti.blood`: `d3fc86f37eedd0d7ee3452dec85c504ed23db71c418f4546894bc91254b04161`; `org.vulti.blood.try`: `61cf8ac774439a36b07918c57d41e87c98985aaa3762dfc18ec48cb34a321b3d`; 14,125,469 bytes each | baf8e8a3c on `vulti-wip/android-train`: 071fb4fd0 and one commit (the train itself is red for Android by one mark) | 26.46 (4422), Android 12 or later, a throwaway key. The first ends 0 in the check (0 of 55); the try file's library is byte for byte the same. **Neither has been started on an arm64 phone** |
 | The wasm app | <https://vultisig.github.io/vulti-blood/app.html> (the full app); <https://vultisig.github.io/vulti-blood/> (laptop, phones and a watch in one page, made-up data, keeps nothing) | a folder is served, no archive: `demo.wasm` `066a9149a4bd6b9864476ec247c3274138dfef1a87ba10984e2d2798fe731c12`, 9,669,081 bytes | branch `gh-pages` a797baf29, from commit 86a94973f (compiler 565f42c7, toolkit 7877893d). **Older than the train**: 130 files of app and core changed since | deployed, by GitHub's word; **nobody here has opened the address**; the same files were walked on a local server. Renewed from main once the train has landed (the wasm session) |
 | Wear OS | two APKs attached for the owner in the Wear session's chat (no workflow makes them): `vulti-blood-wear-26.46-4422-test.apk` for a 64-bit watch, `vulti-blood-wear-26.46-4422-test-32bit.apk` for a 32-bit one. Rebuild of the first: `VULTI_ANDROID_ID=org.vulti.blood VULTI_APP_NAME="Vulti Blood" sh release/build.sh wear OUT`, then sign with any key (a signed file's hash differs by key) | 64-bit `de6419f932ad89db1c8dff92d28ba6798038dcc60fd9cf5262a240c21b158ab7`; 32-bit `50345a6ca1850c24e68af31109dd4d3ba47e78e01da001ef1d14220ec8e7e400` | 071fb4fd0. The 64-bit one by the pinned compiler; **the 32-bit one is a test-only build by another compiler** (vulti/targets-armv7 785be8afa, not the pin) | `release/build.sh wear` ends 0 on the 64-bit one (0 of 53); **nobody has run either on a real watch**; the 16 of 16 walk on two emulators was with build 4421, not these |
 | Browser extensions | not downloadable: built by the commands in "Extensions" below, on any machine with git and python3 | on the release session's Linux: chrome = edge `45a93118f4877a3a0aa3b1508ab843437511a795e4a27a96041c7e4003b33e8a`, firefox `3b2b162ea3e26ae2c5fb6dd07bb05067b026e56d77d75c3ac7b624d022a761f0`, try `4902a05c60d2a68c2bad6559d6eff987aef68b740d8c1a08c4fabf40b2942b04` (a Mac's zlib may pack to other bytes; the files inside are the same) | 071fb4fd0 | built, check 0 of 52; loaded in no browser from this commit |
@@ -70,10 +69,43 @@ Windows. Unsigned, unreviewed. It reaches public relays when used. It asks Windo
 screenshots.
 
 ### Android
-Package awaited (Android session). A package named `org.vulti.blood` that is signed with another key than the app on
-the Pixel is refused by Android as an update; it installs only after that app is removed, **and its vault and keys
-go with it**: allowed under the four conditions above. A package named `org.vulti.blood.try` installs beside it and
-touches nothing of it.
+(the Android session)
+
+**Which touches what.** The try file touches nothing that is installed (it goes over an earlier "Vulti Blood Try" and
+keeps that one's test vault). `org.vulti.blood` signed with another key is refused as an update: the app on the Pixel
+must be removed first, and **its vaults and keys are gone for good**; allowed under the four conditions above.
+Neither touches the released `org.vulti.app`.
+
+Before removing, into RESULTS (condition 3), and if any vault it shows is not a test vault: stop.
+
+```sh
+adb shell dumpsys package org.vulti.blood | grep -E "versionName|versionCode|firstInstallTime|lastUpdateTime"
+adb shell pm path org.vulti.blood        # then: adb pull THAT_PATH old.apk
+apksigner verify --print-certs old.apk
+```
+
+Install:
+1. `adb shell getprop ro.product.cpu.abi` (it must say `arm64-v8a`).
+2. For `org.vulti.blood` only, after the lines above: `adb uninstall org.vulti.blood`.
+3. `adb install -r FILE.apk`
+
+Try first, made-up data:
+1. Open it: the rings round the shield turn about 2.5 s, then rest. Settings must not say "software key".
+2. Add vault, "This device, a picture key and a QR code"; note how long the key takes to be hidden.
+3. Save the picture twice, then a backup.
+4. Add a login. Lock. Unlock with the picture: note the seconds.
+5. End the app from the recent apps, open it, Get the login with the fingerprint.
+6. Three large photos in one item.
+7. A second device: scan its code, lock, unlock with it.
+8. Android's settings, Passwords and accounts: choose it for AutoFill; fill a login on a test site.
+9. Android 14 or later: the same place, passkeys; webauthn.io in Chrome: make one, sign in.
+10. Passkeys cold: end the app, wait, sign in again; does Chrome offer it at the first try?
+
+Known: leaving the app locks the vault, by design. The screen cannot be pictured or recorded and a crash leaves no
+report, so write words, not pictures. No watch link. It reaches public relays when used. Never tried by us: a real
+phone, a fingerprint, a real browser, the camera on a phone, TalkBack, pairing with the released 26.9. A picture-key
+vault was not made to its end on the slow emulator. Tried on the emulator with an earlier tree of the same day: a
+vault on three devices, AutoFill, a 26.9 backup restored, passkeys.
 
 ### The wasm app
 (the wasm session)
