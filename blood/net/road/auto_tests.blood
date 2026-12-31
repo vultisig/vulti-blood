@@ -391,6 +391,44 @@ test "a session that ends while its device is dialled anew leaves that dial alon
     }
 }
 
+/// When device 2 is dialled after its session, begun then, ended at 200 s in the round of 150 s.
+fn due_after(r: Road, began: u64, opens: u64) -> u64 {
+    r.all.with_mutex({ mut s => {
+        let now = 200_000u64
+        s.auto.early = 150_000 + ROUND
+        s.auto.opens = opens
+        s.auto.starts = []
+        s.auto.dials = [Dialled { id: 2, address: "vnMadeUp", busy: true, state: 0, race: Race {} }]
+        let x = session(900, "auto-old", false, began)
+        x.auto = true
+        x.device = 2
+        s.sessions.push(x)
+        parted(mut s, s.sessions.len() - 1, now)
+        let _ = try s.sessions.remove(s.sessions.len() - 1)
+        let due = s.auto.hurried(s.auto.dials[0])
+        s.auto.dials = []
+        due
+    } })
+}
+
+test "a session of the round before ends as the vault is opened: that is no failed try, so its device is dialled at once, but not before the local network's second" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Lame, nearby.Nobody } {
+        match move try Road.open(Options { name: "Test", local: false, tailcat: false, iroh: true }) {
+            .Err(_) => assert false,
+            .Ok(r) => {
+                // The round began at 150 s.
+                let old = due_after(r, 149_000, 150_000)
+                let held = due_after(r, 149_000, 200_700)
+                let new = due_after(r, 151_000, 150_000)
+                r.close()
+                assert old == 200_000
+                assert held == 200_700
+                assert new == 201_000
+            }
+        }
+    }
+}
+
 test "somebody who asks has the hosts of this network looked at again, at once" {
     provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, Town } {
         match move try std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {}) {

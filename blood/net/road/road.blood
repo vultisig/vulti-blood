@@ -329,6 +329,7 @@ fn anew(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     s.auto.early = now + ROUND
     // The relays are dialled again first.
     s.auto.next_round = now + HEAD_START
+    s.auto.opens = s.auto.next_round
 }
 
 /// What is to be done with a listening socket that gave no connection.
