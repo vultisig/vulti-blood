@@ -82,23 +82,24 @@ priv struct OwnId {
 @derive(Copy)
 priv struct LeftWay { pub path: u32, pub code: u64, pub due: bool = true }
 
-/// Every path number that was ever used and is no longer: all below `below`, and those listed.
+/// Every path number that was ever used and is no longer: all from 1 to below `below`, and those listed.
 priv struct WayNumbers {
-    priv below: u32 = 0
+    /// Path 0 by itself: it is mostly there when all others have come and gone.
+    priv zero: bool = false
+    priv below: u32 = 1
     priv others: Vec<u32> = []
 }
 
-priv fn is_used_up(n: WayNumbers, path: u32) -> bool { path < n.below || n.others.contains(path) }
+priv fn is_used_up(n: WayNumbers, path: u32) -> bool { if path == 0 { n.zero } else { path < n.below || n.others.contains(path) } }
 
 priv fn use_up(mut n: WayNumbers, path: u32) {
+    if path == 0 { n.zero = true; return }
     if is_used_up(n, path) { return }
     n.others.push(path)
-    // Path 0 is never listed, so it can't stop this.
-    while true {
-        let next = std.num.max<u32>(n.below, 1)
-        if !n.others.contains(next) { return }
+    while n.others.contains(n.below) {
+        let next = n.below
         n.others.retain { x => x != next }
-        n.below = next + 1
+        n.below += 1
     }
 }
 
