@@ -354,7 +354,7 @@ fn Open.write(mut o: Open, move decoy: Option<app.stored.Sealed>, now: u64) need
 pub fn Open.open_on(o: Open) -> bool needs { std.tasks.Tasks } fails { app.call.Fault } {
     let from = std.perf.now_ns()
     // In a browser one thread does all, the window's work too, and has no clock here: it comes back after each few, and a picture comes in between.
-    let alone = std.tasks.Tasks.width() < 2
+    let alone = std.os.target() is .Wasm
     loop {
         if app.call.flag(|mut out| mac.reconcile.vb_mac_unlocked_vault_open_some(o.unlocked, o.stored.log, if alone { OPENS_ALONE } else { OPENS_AT_ONCE }, mut out))? != 1 { return true }
         if alone || std.perf.now_ns() - from >= o.opens_for { return false }
@@ -619,7 +619,8 @@ pub fn Open.seal_last(o: Open, mut all: Vec<vault.entry.Entry>, n: u64) needs { 
         let record = sealed(o.unlocked, o.stored.vault, all[at])?
         add(o.stored.log, record)?
         wipe_entry(mut all[at])
-        all.truncate(at)
+        // What `wipe` leaves (site, user name, ids) goes back zeroed too, as at the end of every list.
+        app.given_back.zeroed(|| all.truncate(at))
     }
 }
 
