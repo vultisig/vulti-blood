@@ -156,6 +156,36 @@ test "a package that waits for Get goes with an unlock: Get after it finds what 
     } catch { e => why(e) } }
 }
 
+test "a locked device brings its own save and a member's for the same site and user: the vault's own is read first, and is not shared by the other" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        // Two saves are made there; the copies of them, with another password, are a member's that it carries.
+        let put: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k) } {
+            let copies: Vec<app.inbox.Carried> = []
+            for site in ["oak.example", "fir.example"] {
+                let _ = app.inbox.add(app.core_tests.login(site, "ada", "Test-1!a member's", "", T0)?, app.device.Keys.public(), t.b.now)?
+                let c = app.inbox.carried()[0].clone()
+                app.inbox.drop([c.name.clone()])
+                c.member = "a1a1"
+                c.id = ""
+                copies.push(c)
+            }
+            for c in copies { assert app.inbox.keep_copy(c, "Eve's phone", app.device.Keys.public(), [], t.b.now) == .Kept }
+            let _ = app.inbox.add(login("oak.example", "ada")?, app.device.Keys.public(), t.b.now)?
+        } }
+        assert put is .Ok(_) && waiting(t.b) == 3
+        t.meet("Mac A", "Phone B")
+        t.pass(12)
+        assert waiting(t.b) == 0 && there(t.a, "oak.example") && there(t.a, "fir.example")
+        // Nobody can say whose the carried ones are: a new one is for all members, and only that.
+        let ids: Vec<str> = []
+        for e in t.a.w.s.open.contents.entries { if e.host == "fir.example" { ids.push(e.id.clone()) }; if e.host == "oak.example" { assert e.password == SECRET } }
+        assert ids.len() == 1 && app.shares.state(t.a.w.s.open).ids == ids
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "two locked devices carry each other's saves and records; the one that unlocks first brings the vault both" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(3, true)?
