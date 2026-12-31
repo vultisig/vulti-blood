@@ -49,7 +49,9 @@ fn File.write(f: File) -> bool needs { app.device.Disk } {
     m.set_num("v", 1)
     m.set("boxes", boxes.whole())
     if f.own is .Some(o) { m.set("own", std.bytes.of_str("{\"seq\":${o.0},\"hash\":\"${o.1}\"}")) }
-    app.device.Disk.write(FILE, m.whole())
+    let done = app.device.Disk.write(FILE, m.whole())
+    app.places.even()
+    done
 }
 
 /// Those of the other devices.
