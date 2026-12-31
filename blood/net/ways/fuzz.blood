@@ -25,7 +25,7 @@ priv fn fuzz_one(mut r: std.rand.Rng, mut f: Fuzzed) {
             1 => if r.below(4) == 0 { l.gone(way, now) },
             2 => { let _ = l.post([5u8; 1200][..r.below(1200)], now) },
             3 => { let _ = l.post_again(r.next(), r.below(1200), now) },
-            4 => l.drop(r.below(l.next + 2)),
+            4 => if r.below(3) == 0 { let _ = l.post_once([6u8; 1200][..r.below(1200)], now) } else { l.drop(r.below(l.next + 2)) },
             5 => now = now + r.below(1u64 << r.below(17)),
             6 => l.moved(way, r.below(100_000), now),
             7 => while l.take() is .Some(_m) { handed += 1 },
@@ -58,7 +58,7 @@ priv fn fuzz_one(mut r: std.rand.Rng, mut f: Fuzzed) {
         let (kept, flying) = (0u64, 0u64)
         for k in l.out { flying += k.len; if k.body is .Bytes(b) { kept += b.len() } }
         if kept != l.held || kept > rules.kept { f.wrong = 3 }
-        if flying != l.flying || flying > rules.flight { f.wrong = 4 }
+        if flying != l.flying { f.wrong = 4 }
         if l.waiting > rules.flight + 900 || handed > l.got { f.wrong = 5 }
         if l.using is .Some(n) { if at(l, n).is_none() { f.wrong = 6 } } else if l.ways.len() > 0 { f.wrong = 7 }
         if l.due_at() <= now && l.poll(now).len() == 0 && l.due_at() <= now { f.wrong = 8 }

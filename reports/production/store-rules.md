@@ -29,6 +29,8 @@ accepted it".
   Not looked at on any screen: how its long tables draw on a phone. With no network and no kept `help.json` there
   is no Docs list, so no page either.
 
+**Since (31 December, `notices.md`)**: gaps 1 to 3 are mended for Mac, iPhone, watch and wasm on `vulti-wip/linked-notices`, by files made in the build; no Mac has run it yet.
+
 ## The worst gaps
 
 1. **Notices.** `NOTICE` on main names six things. No package but the web demo and the Linux one carries any
@@ -100,11 +102,16 @@ shows it; NOTICE files of ZXing, PaddleOCR and gVisor; copyright lines read from
 
 ## 2. Per store
 
+### 2a. Notices and privacy manifest in the bundles
+
+On main since 4442 (6abd2931, `vulti-wip/linked-notices`): `reports/production/notices.md`. No Mac has built it: red until one has.
+`vulti-wip/apple-notices` was a second answer to the same task and is not landed.
+
 ### Apple (iPhone, extensions, Mac, watch)
 
 | | Line | Rests on |
 |---|---|---|
-| RED | No `PrivacyInfo.xcprivacy`; no script copies one into app or extension | `git ls-files` (0); `ios/ui_shell/build.sh:59-110`, `ios/ext/build.sh:54-75`, `ios/lab/project.yml:13-25`, `mac/ui-shell/bundle.sh:79-91` |
+| RED until landed and built on a Mac | Mended on main in 4442, see section 2a. Before: no `PrivacyInfo.xcprivacy`; no script copies one into app or extension | `git ls-files` (0); `ios/ui_shell/build.sh:59-110`, `ios/ext/build.sh:54-75`, `ios/lab/project.yml:13-25`, `mac/ui-shell/bundle.sh:79-91` |
 | RED | Required-reason APIs really called, undeclared: UserDefaults (`ios/ui_shell/main.m:325,348,375,382`; `blood/ui_shell/settings.blood:10-12`); file timestamps (`std` `stat`/`fstat`; `blood/ui_app/core/device.blood:68`, `places.blood:76`; `mac/ui-shell/keys/TestGroup.h:47-106`); boot time (`mach_absolute_time` in the toolkit's `metal_mac.m`, `clock_gettime` in `std/rt/libc.blood`; `mac/ui-shell/keys/AutoFillStatus.m:20`). The released manifest's three reasons (CA92.1, C617.1, 35F9.1) fit | as cited |
 | GREEN | Disk space and active keyboards: not called (0 hits in ours, `std`, toolkit) | grep |
 | GREEN | Tracking none, collected data none (nothing in code collects) | section 4 |

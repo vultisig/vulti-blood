@@ -581,6 +581,11 @@ pub struct App {
     copied_all: bool = false
     /// A save was shown in this turn.
     landed: bool = false
+    /// Something that came is still to be taken, which rang the bell already (`goes_on`).
+    more: bool = false
+    /// Changes came over a link and are in the log, and not in the list yet (`App.poll`): who shows as synced with. And when that was last done in a long one.
+    came: Option<(u8, str)> = .None
+    came_shown: u64 = 0
     frames: app.Frames = app.Frames {}
     /// When the vault was last read again (`catch_up`).
     behind_at: u64 = 0
@@ -1580,6 +1585,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if info.focused && !s.frontmost && s.words.book != 0 && s.words.os.desktop() { s.refresh_dates() }
             // Back from the system's settings, on a computer: a phone is told so by its own host (`shown_again`).
             if info.focused && !s.frontmost && !s.words.os.phone() { app.system.look_at_switches(mut s) }
+            // A phone is told by its own host, which begins the network anew (`Road.woke`).
+            if info.focused && !s.frontmost && !s.words.os.phone() { s.sharing.auto.front = true; s.rang = true }
             s.frontmost = info.focused
             if info.w < 1.0 || info.h < 1.0 { return }
             let below = s.bottom_search()
@@ -1653,7 +1660,7 @@ fn transfer_screen(screen: Screen) -> bool {
     }
 }
 
-fn App.in_flow(s: App) -> bool { (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.system.export.on() || app.system.wrist_on(s) || s.sharing.share.on() || s.sharing.joining.on() }
+fn App.in_flow(s: App) -> bool { (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.system.export.on() || app.system.wrist_on(s) || s.sharing.share.holds() || s.sharing.joining.on() }
 
 /// Nothing is revealed any more.
 pub fn App.hide(mut s: App) { leave_file(mut s); s.reveal = ""; s.unfit = ""; if s.seen is .Some(cell) { cell.clear() } }

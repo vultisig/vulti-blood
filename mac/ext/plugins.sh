@@ -63,7 +63,7 @@ $plist
 </dict></plist>
 P
 }
-clang() { xcrun clang -arch arm64 -mmacosx-version-min=15.0 -fobjc-arc -fapplication-extension -Oz -Wall -Wextra -Wno-unused-parameter -Wl,-dead_strip -e _NSExtensionMain "$@"; }
+clang() { xcrun clang -arch arm64 -mmacosx-version-min=15.0 -fobjc-arc -fapplication-extension -Oz -Wall -Wextra -Wno-unused-parameter -Wl,-dead_strip -e _NSExtensionMain "$@" "$here/../ui-shell/no_dumps_apple.c"; }
 finish() { # program, class, more entitlements
     x=$out/$1.appex
     { echo "$plist"; echo "<key>com.apple.security.app-sandbox</key><true/><key>com.apple.security.application-groups</key><array><string>$group</string></array>$3</dict></plist>"; } > "$src/$1.entitlements"

@@ -80,15 +80,22 @@ pub fn Pipe.route(p: Pipe, net: libtailcat.Net) -> str needs { std.sys.Clock, ro
     "local"
 }
 
+/// What carries it: "near", "tailcat" or "iroh".
+pub fn Pipe.by(p: Pipe) -> str { for w in p.cat { return if w.is_iroh() { "iroh" } else { "tailcat" } }; "near" }
+
 pub fn Pipe.seek(p: Pipe, net: libtailcat.Net) needs { std.sys.Clock, std.sys.Random } { for w in p.cat { w.seek(net) } }
+
+/// What was given to `send` and has not left yet.
+pub fn Pipe.queued(p: Pipe) -> u64 { for w in p.cat { return w.queued() }; p.t.out.len() }
 
 /// False when it is over, was ended, or the frame is too long.
 pub fn Pipe.send(mut p: Pipe, frame: [u8]) -> bool needs { std.sys.Net } {
     if p.over || frame.len() > MAX_FRAME { return false }
     for w in p.cat { return w.send(frame.to_vec()) }
     if p.t.ended != 0 { return false }
-    p.t.out.push_u32_be(frame.len().to_u32())
-    p.t.out.push_bytes(frame)
+    let (n, from) = road.way.head(frame)
+    p.t.out.push_u32_be(n)
+    p.t.out.push_bytes(frame[from..])
     if p.t.dialing.len() == 0 { for fd in p.fd { if !push(fd, mut p.t) { p.over = true } } }
     !p.over
 }
@@ -160,10 +167,12 @@ fn unwatch(mut t: Tcp) needs { std.sys.Poll } {
 fn frames(mut t: Tcp, mut got: std.VecDeque<Vec<u8>>, most: u64) -> bool {
     while got.len() < most && t.into.len() >= 4 {
         let n = std.bytes.load_u32_be(t.into.view_of(), 0).to_u64()
-        // Longer than allowed, or a raw frame (0x01), which nobody was told that this side reads.
+        // A raw frame, whose length's first byte is 1 (`road.way.RAW`); anything else that is longer than allowed is no frame.
+        let raw = n >> 24 == 1
+        if raw { n = n & 0xFFFFFF }
         if n > MAX_FRAME { return false }
         if t.into.len() < 4 + n { return true }
-        got.push_back(t.into.view_of()[4..4 + n].to_vec())
+        got.push_back(road.way.frame(raw, t.into.view_of()[4..4 + n]))
         t.into.consume(4 + n)
     }
     true

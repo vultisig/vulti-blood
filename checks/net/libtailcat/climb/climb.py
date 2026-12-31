@@ -1,5 +1,5 @@
 """Ours against Go's between two machines, driven from a third: climb.py WAY WHAT ROUNDS NAME=LIB.so ...   (the rig: run.sh)
-WAY: relay, 4 or 6, the direct way that has to be taken. WHAT: some of latency,bulk,big,steady,links with commas. The pairings NAME-NAME (who dials, who is dialled) take turns,
+WAY: relay, 4 or 6, the direct way that has to be taken. WHAT: some of latency,bulk,big,steady,stream (steady, but up alone),links with commas. The pairings NAME-NAME (who dials, who is dialled) take turns,
 all within each round. Every value goes to values.jsonl; the table has medians, the worst, and what it is of the first pairing's, which is Go to Go.
 HOSTS=a,b: ssh names of the dialler and the dialled; NS=x,y: namespaces instead, on this machine; HOSTS=here,here: this machine as it is."""
 import collections
@@ -97,12 +97,19 @@ for k in range(rounds):
             r = c("ask")
             for v in r.get("ask", []):
                 note(p, "ask, ms", v * 1000)
+        if "rest" in what:
+            # A message after a silence, there and its word back: over the way's time it is the number of trips.
+            for n in (300, 3000, 12_000, 30_000, 60_000):
+                for w in ("up", "down"):
+                    time.sleep(float(os.environ.get("REST", 3)))
+                    r = c("move", n=n, way=w)
+                    note(p, f"{n} bytes after a rest {w}, ms", r["took"] * 1000) if r.get("whole") else failed[p].append(("rest", str(r)))
         if "bulk" in what:
             move(p, c, 100_000, "100 KB"), move(p, c, 1_000_000, "1 MB")
         if "big" in what:
             move(p, c, 16_000_000, "16 MB")
-        if "steady" in what:
-            for w in ("up", "down"):
+        if "steady" in what or "stream" in what:
+            for w in ("up", "down") if "steady" in what else ("up",):
                 if w == "down" and not (c := linked(p)):
                     break
                 s = ends[1, p[1]]

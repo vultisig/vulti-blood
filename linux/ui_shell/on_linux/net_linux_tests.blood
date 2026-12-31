@@ -1,0 +1,14 @@
+namespace app.net_linux
+
+test "the system tells of its network: the descriptor is there, and says nothing while nothing changes" {
+    provide { std.sys.Host, Netlink, std.os.Libc } {
+        let fd = hears()
+        assert fd >= 0
+        // VULTI_NET_CHANGES=1: by hand, in a network of its own (`unshare -n`) whose loopback another program turns on and off.
+        let by_hand = std.sys.Env.var("VULTI_NET_CHANGES").is_some()
+        let any = false
+        for _ in 0..if by_hand { 100u64 } else { 1 } { if (provide { road.Bell.Pipe } { road.Bell.came(fd) }) { any = true }; if by_hand { std.sys.Clock.sleep(std.time.nanos(50_000_000)) } }
+        let _ = Netlink.close(fd)
+        assert any == by_hand
+    }
+}

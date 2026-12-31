@@ -39,6 +39,7 @@ namespace iroh_app
 
 pub layer IrohDirect: road.second.Second needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     fn there() -> bool { true }
+    fn finds_direct() -> bool { true }
     fn open() -> u64 { open(Options { relays: RELAYS.to_vec(), paths: PATHS }) }
     fn close(b: u64) { close(b) }
     fn key() -> [u8; 32] { new_key() }

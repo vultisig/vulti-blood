@@ -32,7 +32,7 @@ pub layer Stand: road.second.Second needs { std.sys.Net, std.sys.Poll, std.sys.C
         if up > 0 && ms() < up + num(std.sys.Fs.read_text("up-${me()}-$node") catch { _ => "" }) { return "" }
         iroh_app.address(b, node)
     }
-    fn known(b: u64, node: u64, addresses: [str]) { iroh_app.known(b, node, addresses) }
+    fn known(b: u64, node: u64, addresses: [str], ours: u64) { iroh_app.known(b, node, addresses, ours) }
     fn changed(b: u64, node: u64) { iroh_app.changed(b, node) }
     fn dial(b: u64, node: u64, address: str, kind: u8, limit: u64, stop: u64) -> u64 {
         let dead = var("STAND_DEAD")

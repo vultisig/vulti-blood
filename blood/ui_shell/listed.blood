@@ -70,7 +70,6 @@ pub fn pick(site: str, user: str) needs { List } {
 extern service Kit {
     @objc_class("ASCredentialIdentityStore") priv fn store_class() -> objc.ObjcClass
     @objc_class("ASPasskeyCredentialIdentity") priv fn passkey_class() -> objc.ObjcClass
-    @objc_class("ASOneTimeCodeCredentialIdentity") priv fn code_class() -> objc.ObjcClass
     @objc_class("ASCredentialServiceIdentifier") priv fn service_class() -> objc.ObjcClass
     @objc_class("NSMutableArray") priv fn array_class() -> objc.ObjcClass
     @objc("alloc") priv fn alloc(c: objc.ObjcClass) -> ui_shell.cf.Ref
@@ -97,6 +96,10 @@ extern service Kit {
     @objc("label") priv fn its_label(o: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
 }
 
+/// None before iOS 18 and macOS 15, which have no code suggestions: then the passkeys alone are listed, as in the Swift app. By its name: named as the other
+/// classes are, it would have to be there for the program to start at all.
+fn code_class() -> Option<objc.ObjcClass> needs { objc.Runtime } { objc.Runtime.get_class(c"ASOneTimeCodeCredentialIdentity") }
+
 /// `ASCredentialIdentityTypesOneTimeCode`; `ASCredentialServiceIdentifierTypeDomain`.
 const CODES: u64 = 4
 /// A system that never answers must not hold a worker for ever.
@@ -107,7 +110,7 @@ const DOMAIN: i64 = 0
 @derive(Copy, Eq)
 enum Act { Replace, Save, Remove }
 
-pub layer List.Live: List needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime, objc.AutoreleasePool } {
+pub layer List.Live: List needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.BlockRuntime, objc.AutoreleasePool } {
     fn replace(passkeys: [Passkey], codes: [Code]) -> bool { act(.Replace, passkeys, codes) }
     fn add(passkeys: [Passkey], codes: [Code]) -> bool { act(.Save, passkeys, codes) }
     fn remove(codes: [Code]) -> bool { act(.Remove, [], codes) }
@@ -142,7 +145,7 @@ pub layer List.Live: List needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, 
     }
 }
 
-fn act(how: Act, passkeys: [Passkey], codes: [Code]) -> bool needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime, objc.AutoreleasePool } {
+fn act(how: Act, passkeys: [Passkey], codes: [Code]) -> bool needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.BlockRuntime, objc.AutoreleasePool } {
     let ok = false
     objc.with_autorelease_pool() { ok = acted(how, passkeys, codes) ?? false }
     ok
@@ -154,7 +157,7 @@ fn domain(site: str) -> ui_shell.cf.Own needs { Kit, ui_shell.cf.Sys } fails { u
     match move Kit.service(Kit.alloc(Kit.service_class()), t.lend(), DOMAIN) { .Some(s) => s, .None => fail ui_shell.cf.Refused {} }
 }
 
-fn acted(how: Act, passkeys: [Passkey], codes: [Code]) -> bool needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } fails { ui_shell.cf.Refused } {
+fn acted(how: Act, passkeys: [Passkey], codes: [Code]) -> bool needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.BlockRuntime } fails { ui_shell.cf.Refused } {
     let .Some(s) = Kit.store(Kit.store_class()) else { return false }
     let .Some(all) = Kit.make(Kit.array_class()) else { return false }
     defer all.drop()
@@ -171,15 +174,15 @@ fn acted(how: Act, passkeys: [Passkey], codes: [Code]) -> bool needs { Kit, ui_s
         Kit.push(all.lend(), i.lend())
         i.drop()
     }
-    for c in codes {
+    if code_class() is .Some(kind) { for c in codes {
         let at = domain(c.site)?
         defer at.drop()
         let label = ui_shell.cf.text(c.label)?
         defer label.drop()
-        let .Some(i) = Kit.code(Kit.alloc(Kit.code_class()), at.lend(), label.lend(), .None) else { return false }
+        let .Some(i) = Kit.code(Kit.alloc(kind), at.lend(), label.lend(), .None) else { return false }
         Kit.push(all.lend(), i.lend())
         i.drop()
-    }
+    } }
     let .Some(done) = ui_shell.wait.Semaphore.new() else { return false }
     let .Some(fine) = ui_shell.wait.Semaphore.new() else { return false }
     let b = Kit.told() { ok, _error => if ok { fine.signal() }; done.signal() }
@@ -194,8 +197,9 @@ fn acted(how: Act, passkeys: [Passkey], codes: [Code]) -> bool needs { Kit, ui_s
 }
 
 /// The answer is one list, which is kept until it has been read here.
-fn read(site: Option<str>) -> Vec<Code> needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } fails { ui_shell.cf.Refused } {
+fn read(site: Option<str>) -> Vec<Code> needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.BlockRuntime } fails { ui_shell.cf.Refused } {
     let out: Vec<Code> = []
+    let .Some(kind) = code_class() else { return out }
     let .Some(s) = Kit.store(Kit.store_class()) else { return out }
     let .Some(done) = ui_shell.wait.Semaphore.new() else { return out }
     let of: Option<ui_shell.cf.Own> = match site { .Some(t) => { let d = domain(t)?; Option.Some(move d) }, .None => Option.None }
@@ -215,7 +219,7 @@ fn read(site: Option<str>) -> Vec<Code> needs { Kit, ui_shell.cf.Sys, ui_shell.w
     defer all.drop()
     for i in 0..Kit.count(all.lend()) {
         let o = Kit.at(all.lend(), i)
-        if !Kit.is_a(o, Kit.code_class()) { continue }
+        if !Kit.is_a(o, kind) { continue }
         let .Some(at) = Kit.its_service(o) else { continue }
         let .Some(id) = Kit.its_id(at) else { continue }
         let .Some(label) = Kit.its_label(o) else { continue }

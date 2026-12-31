@@ -21,6 +21,12 @@ test "one fault: hardly ever without service for a second and a half" {
     assert c.ended == 0 && c.late * 1000 <= c.posted
 }
 
+test "what goes once ends the link rather than be lost" {
+    let c = ways.sim.run(5, 60, ways.sim.Plan { once: true })
+    assert clean(c)
+    assert c.ended > 5
+}
+
 test "hostile words" { assert ways.fuzz(1, 5000).wrong == 0 }
 
 test "each rule by its own small case" { assert ways.tool.same() == 0 }

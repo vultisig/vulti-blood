@@ -118,45 +118,48 @@ fn keep(mut c: app.session.Contents, all: [vault.entry.Entry], mine: std.Map<str
     }
 }
 
+/// What a use is of has to be there.
+fn there() -> app.session.Contents { app.session.Contents { entries: [vault.entry.Entry { id: "one" }, vault.entry.Entry { id: "two" }, vault.entry.Entry { id: "three" }, vault.entry.Entry { id: "new" }] } }
+
 test "own uses: written when there is something new to tell, and at most times not (UnlockedDevice.swift:603 to 646)" {
-    let (c, m, mine) = (app.session.Contents {}, app.uses.Mine {}, std.Map.new<str, u64>())
+    let (c, m, mine) = (there(), app.uses.Mine {}, std.Map.new<str, u64>())
     // Nothing opened here: nothing.
-    assert app.uses.plan(mut m, c, mine, 1, T0).is_empty() && m.at == 0
+    assert app.uses.plan(mut m, c, mine, 1, T0, "").is_empty() && m.at == 0
     mine.insert("one", T0)
-    let a = app.uses.plan(mut m, c, mine, 1, T0)
+    let a = app.uses.plan(mut m, c, mine, 1, T0, "")
     assert a.len() == 2 && a[0].id == "vulti-recent-1" && a[0].notes == "[[\"one\",$T0]]" && a[1].id == "vulti-uses-1"
     assert a[0].created_at == T0 && a[0].updated_at == T0 + 1 && a[1].updated_at == T0 + 1
     // Until that save comes back, and after a refused one: not again.
-    assert app.uses.plan(mut m, c, mine, 1, T0 + 1).is_empty()
+    assert app.uses.plan(mut m, c, mine, 1, T0 + 1, "").is_empty()
     keep(mut c, a, mine, 1)
-    assert app.uses.plan(mut m, c, mine, 1, T0 + 2).is_empty()
+    assert app.uses.plan(mut m, c, mine, 1, T0 + 2, "").is_empty()
     assert app.uses.of(c, "one", T0 + 2)?.total == 1
     // The top one again within the hour: nothing. Another one: both records.
     mine.insert("one", T0 + 3599)
-    assert app.uses.plan(mut m, c, mine, 1, T0 + 3599).is_empty()
+    assert app.uses.plan(mut m, c, mine, 1, T0 + 3599, "").is_empty()
     mine.insert("two", T0 + 3599)
-    let b = app.uses.plan(mut m, c, mine, 1, T0 + 3599)
+    let b = app.uses.plan(mut m, c, mine, 1, T0 + 3599, "")
     assert b.len() == 2 && b[0].notes == "[[\"one\",${T0 + 3599}],[\"two\",${T0 + 3599}]]"
     keep(mut c, b, mine, 1)
     assert app.uses.of(c, "one", T0 + 3600)?.total == 1 && app.uses.of(c, "two", T0 + 3600)?.total == 1
     // An hour after the last that was counted: a use more.
     mine.insert("one", T0 + 7300)
-    let d = app.uses.plan(mut m, c, mine, 1, T0 + 7300)
+    let d = app.uses.plan(mut m, c, mine, 1, T0 + 7300, "")
     assert d.len() == 2
     keep(mut c, d, mine, 1)
     assert app.uses.of(c, "one", T0 + 7300)?.total == 2
 }
 
 test "own uses: what the vault knows of the other devices is kept in the record, and is no reason to write one" {
-    let (c, m, mine) = (app.session.Contents {}, app.uses.Mine {}, std.Map.new<str, u64>())
+    let (c, m, mine) = (there(), app.uses.Mine {}, std.Map.new<str, u64>())
     c.last_used = [("far", T0 + 50), ("one", T0 + 40)]
     c.recent = [("far", T0 + 50), ("one", T0 + 40)]
     // Used here before the other device did: only the history is new.
     mine.insert("one", T0)
-    let a = app.uses.plan(mut m, c, mine, 1, T0 + 60)
+    let a = app.uses.plan(mut m, c, mine, 1, T0 + 60, "")
     assert a.len() == 1 && a[0].id == "vulti-uses-1"
     mine.insert("two", T0 + 60)
-    let b = app.uses.plan(mut m, c, mine, 1, T0 + 60)
+    let b = app.uses.plan(mut m, c, mine, 1, T0 + 60, "")
     assert b.len() == 2 && b[0].notes == "[[\"two\",${T0 + 60}],[\"far\",${T0 + 50}],[\"one\",${T0 + 40}]]"
     // Two saves in one second are not of one time.
     assert b[0].created_at == a[0].created_at + 1
@@ -166,7 +169,7 @@ test "own uses: what the vault knows of the other devices is kept in the record,
     c.last_used = many
     c.recent = [("id599", T0 + 599)]
     mine.insert("new", T0 + 9000)
-    let e = app.uses.plan(mut m, c, mine, 1, T0 + 9000)
+    let e = app.uses.plan(mut m, c, mine, 1, T0 + 9000, "")
     assert e[0].id == "vulti-recent-1" && e[0].notes.starts_with("[[\"new\",${T0 + 9000}],[\"id599\"") && e[0].notes.split("],[").len() == 500 && !e[0].notes.contains("\"id0\"")
 }
 
@@ -346,4 +349,18 @@ test "in the decoy what was used is written into the decoy, and the vault it hid
             m.end()
         }
     }
+}
+
+test "a login that was used here and is deleted makes this device's Recent no news: it is not written again at each change" {
+    let c = app.session.Contents { entries: [vault.entry.Entry { id: "live", created_at: T0, updated_at: T0 }, vault.entry.Entry { id: "old", created_at: T0, updated_at: T0, retired_at: T0 + 1 }] }
+    let mine: std.Map<str, u64> = std.Map.new()
+    mine.insert("gone", T0)
+    mine.insert("old", T0)
+    let m = app.uses.Mine {}
+    assert app.uses.plan(mut m, c, mine, 1, T0 + 5, "").is_empty()
+    // The one that this save brings is not in the vault yet, and its use goes with it.
+    mine.insert("new", T0 + 4)
+    assert app.uses.plan(mut m, c, mine, 1, T0 + 5, "").is_empty() && !app.uses.plan(mut m, c, mine, 1, T0 + 5, "new").is_empty()
+    mine.insert("live", T0 + 3)
+    assert !app.uses.plan(mut m, c, mine, 1, T0 + 5, "").is_empty()
 }

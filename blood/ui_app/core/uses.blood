@@ -63,9 +63,15 @@ pub struct Mine {
 /// - Its history, when an entry has a use an hour or more after the last that was counted: the core says so.
 /// - Its Recent, when it has a use the vault has only older of, and not what it wrote last. The entry at the top of
 ///   the vault's Recent opened again within the hour changes nothing that is shown.
-pub fn plan(mut m: Mine, c: app.session.Contents, mine: std.Map<str, u64>, me: u8, now: u64) -> Vec<vault.entry.Entry> {
+/// `coming`: the login that the same save brings, not in `c` yet; "" when it brings none.
+pub fn plan(mut m: Mine, c: app.session.Contents, mine: std.Map<str, u64>, me: u8, now: u64, coming: str) -> Vec<vault.entry.Entry> {
     let own: Vec<(str, u64)> = []
-    mine.for_each { (id: str, at: u64) -> () => own.push((id.clone(), at)) }
+    // Of what is there: the vault says no last use of a login that was deleted or retired, so one of those would look for ever like a use that the vault lacks, and
+    // this record, up to 500 uses, was written and sent again after each change that came from anywhere.
+    let live: std.Set<str> = std.Set.new()
+    if !coming.is_empty() { live.insert(coming.clone()) }
+    for e in c.entries { if !e.deleted && e.retired_at == 0 && mine.lookup(e.id).is_some() { live.insert(e.id.clone()) } }
+    mine.for_each { (id: str, at: u64) -> () => if live.contains(id) { own.push((id.clone(), at)) } }
     if own.is_empty() { return [] }
     let at = std.num.max(now, m.at + 1)
     let out: Vec<vault.entry.Entry> = []

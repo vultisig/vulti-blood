@@ -14,7 +14,7 @@ fn heard(mut s: Model, move msg: Action, move cmds: ui.Cmds<Action>) -> ui.Cmds<
     cmds
 }
 
-test "iOS changed insets cancel a tap already down on the old layout" {
+test "iOS changed insets are told once and leave a tap that is down where it is" {
     for changed in [false, true] {
         let s = Model {}
         let scene = ui.Scene.open<Action>(64, 192.0, 192.0)
@@ -31,7 +31,6 @@ test "iOS changed insets cancel a tap already down on the old layout" {
         assert !app.phone_edges(mut scene, mut edge, data)
         let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 300, ..down }
         ui.ios.route_with(mut scene, mut s, up, draw, heard)
-        if changed { assert edge.right == 80.0 && s.taps == 0 }
-        else { assert edge.right == 0.0 && s.taps == 1 }
+        assert edge.right == (if changed { 80.0 } else { 0.0 }) && s.taps == 1
     }
 }

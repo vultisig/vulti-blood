@@ -1,4 +1,4 @@
-// The simulator as a program: ways sim SEED WORLDS all|much|one-ready|single|single-one    prints the counts; 1 if one is wrong
+// The simulator as a program: ways sim SEED WORLDS all|much|one-ready|single|single-one|once    prints the counts; 1 if one is wrong
 //                             ways fuzz SEED WORLDS
 //                             ways same                  what belongs to another link or device is refused; what is kept ends after its time
 namespace ways.tool
@@ -9,9 +9,9 @@ pub fn main() -> u8 {
             let a = std.os.args()
             if a.len() == 4 && a[0] == "sim" {
                 let single = a[3] == "single" || a[3] == "single-one"
-                let c = ways.sim.run(std.num.parse_u64(a[1])?, std.num.parse_u64(a[2])?, ways.sim.Plan { single, much: a[3] == "much", standing: a[3] != "one-ready" && a[3] != "single-one" })
+                let c = ways.sim.run(std.num.parse_u64(a[1])?, std.num.parse_u64(a[2])?, ways.sim.Plan { single, much: a[3] == "much", once: a[3] == "once", standing: a[3] != "one-ready" && a[3] != "single-one" })
                 std.sys.Stdio.write_out("$c\n")?
-                return if c.lost + c.doubled + c.damaged + c.refused + c.kept == 0 && (a[3] != "single" || c.late * 1000 <= c.posted) && c.ended * 50 <= c.worlds { 0 } else { 1 }
+                return if c.lost + c.doubled + c.damaged + c.refused + c.kept == 0 && (a[3] != "single" || c.late * 1000 <= c.posted) && (a[3] == "once" || c.ended * 50 <= c.worlds) { 0 } else { 1 }
             }
             if a.len() == 3 && a[0] == "fuzz" {
                 let f = ways.fuzz(std.num.parse_u64(a[1])?, std.num.parse_u64(a[2])?)
@@ -19,7 +19,7 @@ pub fn main() -> u8 {
                 return if f.wrong == 0 { 0 } else { 1 }
             }
             if a.len() == 1 && a[0] == "same" { return same() }
-            std.sys.Stdio.eprintln("usage: same | fuzz SEED WORLDS | sim SEED WORLDS all|much|one-ready|single|single-one")
+            std.sys.Stdio.eprintln("usage: same | fuzz SEED WORLDS | sim SEED WORLDS all|much|one-ready|single|single-one|once")
             2
         } catch {
             std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("ways: $path: $kind"); 1 },
