@@ -459,6 +459,11 @@ its own log is as long.
 `vulti-wip/landing-10`, build 4427: the same two mends of the link, and the texts that are easier to read. It is in its fast
 gate now. A build of 940694800 that has begun is finished and tried: for the link the two are the same.
 
+**54. THE ONE COMMIT FOR MAC AND iPHONE (2026-12-31 10:10 UTC): 895344604b046d6858b5ed51157af9c93286d04e, `vulti-wip/devices-4427`**: build
+4427 (174eff4e1) and the Inbox's mend 75d37401c, nothing else. In place of every hash named before for these two.
+The owner's yes as before. The phone's side of the ends at hello is what nobody has seen: if your build can log, each step
+of an automatic session and its end by reason, no name and no address, please have it in this one.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

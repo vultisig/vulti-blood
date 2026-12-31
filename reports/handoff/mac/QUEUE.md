@@ -1514,6 +1514,13 @@ the owner is asked for another round.
 `vulti-wip/landing-10`, build 4427: the same two mends of the link, and the texts that are easier to read. It is in its fast
 gate now. A build of 940694800 that has begun is finished and tried: for the link the two are the same.
 
+**161. THE ONE COMMIT FOR MAC AND iPHONE (2026-12-31 10:10 UTC): 895344604b046d6858b5ed51157af9c93286d04e, `vulti-wip/devices-4427`**: build
+4427 (174eff4e1) and the Inbox's mend 75d37401c, nothing else. In place of every hash named before for these two.
+In the log of the owner's round: the time from the ask to the phone being told (159), and the ends at hello, sync_hello and
+"sealed data is malformed" with which side ended it. Two entries of org.vulti.blood under Local Network: which program is
+the second (an old build elsewhere on the disk)? Look only. "Share" becomes one button that also shows the code (decision
+91): not in this build.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
