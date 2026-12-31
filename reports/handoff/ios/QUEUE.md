@@ -541,6 +541,9 @@ for the watch W0 to W5a of TEST-NOW. (U) entry W, steps 4 and 5, of `reports/pro
 **68. THE IPHONE: HIDING A KEY IN A PICTURE, TIMED (2026-12-31 21:35 UTC, re-proof session). Needs the phone, plugged in and unlocked, and no person.** Branch `vulti-wip/picture-speed` e38b01106: the trial app of yours (an id under `org.vulti.blood.`)
 compiles `mac/differential/picture-time/time.c` with `-DPICTURE_TIME_IN_APP` and calls `picture_time(3, 1)`; a made-up key, no vault. All its lines back, with the phone's model; "a key" at each read back is what has to hold.
 
+**69. THE IPHONE'S SPEED TABLE, IN THE SIMULATOR (2026-12-31 21:45 UTC, speed-of-work). Needs neither the owner nor the phone; some 20 minutes.** `reports/speed-of-work/iphone.md`, "For the Mac agent", as it stands there; Apple's compiler has not
+seen the program: its errors whole. On the phone itself only in a trial app beside the installed one, under the id `org.vulti.blood.screens` if its profile is there already; if it is not, register nothing, and say so.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
