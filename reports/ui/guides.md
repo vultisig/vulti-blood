@@ -97,27 +97,12 @@ otherwise: the shot is what settles it**, on the system version it is taken on.
 | T1 | Apple Watch: open the app, passcode, Wrist Detection | on the phone: I7 | with I7 |
 | T2 | Wear OS: put it on the watch, pair it | the watch app is the released one with our core (`wear/app.sh`); its screens are not ours | – |
 
-## Import: what the person does in the other app
+## Import: no other app's menus are named
 
-What we read is from `blood/password_import/password_import.blood` and `blood/code_import/code_import.blood`. **The steps are from memory, every one: to be checked where the shot is taken.**
-
-| From | Steps there |
-|---|---|
-| Apple Passwords | File, Export All Passwords to File; or without a file, Export to App |
-| Safari (older macOS) | File, Export, Passwords |
-| Chrome (Brave and Edge alike) | Settings, Password Manager, Settings, Export passwords, Download file |
-| Firefox | Passwords, the ⋯ menu, Export passwords |
-| 1Password | File, Export, the account; format CSV |
-| Bitwarden | Tools, Export vault; format .csv, not .json |
-| Dashlane | Settings, Export data, CSV |
-| RoboForm | Options, Account & Data, Export, CSV |
-| Keeper | Settings, Export, .csv |
-| Google Authenticator | menu, Transfer accounts, Export accounts: codes to scan |
-| Aegis | Settings, Import & Export, Export; not encrypted |
-| 2FAS | Settings, Backup, Export; no password |
-| A text file of `otpauth://` lines | – |
-
-Not read, so no guide: LastPass and KeePass are not among the apps that the importer names. A CSV of theirs whose columns have the same names may go through; not tried.
+2026-12-31: the official help page of each app that the importer reads was asked for and refused by this environment's network (support.apple.com,
+support.google.com, support.mozilla.org, support.1password.com, bitwarden.com, support.dashlane.com, docs.keeper.io, help.roboform.com). A person follows
+such steps one by one, so none is told from memory. The guide says: in Apple's Passwords, Export to app (the released app's own words); export a CSV
+from your other app; choose the file here, then delete it. Steps for each app want those pages read, with the address and the day written here.
 
 ## The help text: size and contrast
 
