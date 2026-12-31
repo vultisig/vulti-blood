@@ -352,7 +352,9 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     // Just before the step, and not as at the last look: over a dead disk nobody looks.
     let before = if (a[1] == "agent" || a[1] == "restore") && w.devs[i].up && w.devs[i].w.s.open.there() { w.devs[i].facts() } else { [] }
     // Whoever saved it, the owner deleted it.
-    if w.apart && w.model.asked { if w.devs[i].w.s.sheet is .AskDelete { id } { for f in w.devs[i].facts() { if f.id == id && !f.password.is_empty() { w.binned.push(f.password.clone()) } } } }
+    if w.apart && w.model.asked { if w.devs[i].w.s.sheet is .AskDelete { id } { for f in w.devs[i].facts() { if f.id == id && !f.password.is_empty() { w.binned.push(f.password.clone()) } }
+        // What it was before the owner changed it goes with it.
+        for e in w.devs[i].w.s.open.contents.entries { if e.id == id { for h in e.password_history { if !h.password.is_empty() { w.binned.push(h.password.clone()) } } } } } }
     // Deleted by hand: what was saved for that same login before, on whatever device, does not bring it back.
     if w.model.asked { if w.devs[i].w.s.sheet is .AskDelete { id } { if has(w.devs[i].last, id) is .Some(k) {
         let l = w.devs[i].last[k].login.clone()
