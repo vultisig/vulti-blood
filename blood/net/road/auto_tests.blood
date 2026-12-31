@@ -17,3 +17,181 @@ test "showing a pairing QR permits outbound scan notification without a sync ses
     a.host = false
     assert a.can_dial(true) && a.can_dial(false)
 }
+
+// The handle of an announcement is its port, so that a test sees what is announced.
+layer Town: nearby.Nearby {
+    fn announce(_name: str, _kind: str, port: u16, _txt: [u8]) -> u64 { port.to_u64() }
+    fn look(_kind: str) -> u64 { 100_000 }
+    fn next(_h: u64) -> Option<nearby.Event> { .None }
+    fn rests(_h: u64, mut _fds: Vec<i32>) -> u64 { 10_000 }
+    fn end(_h: u64) {}
+}
+
+/// The port that is announced, once there is one that is not `but`; 0: not within three seconds.
+fn announced(r: Road, but: u64) -> u64 needs { std.sys.Clock } {
+    for _ in 0..300u64 {
+        let p = r.all.with_mutex({ mut s => if s.sync_tcp.len() > 0 { s.auto.announced } else { 0 } })
+        if p != 0 && p != but { return p }
+        std.sys.Clock.sleep(std.time.nanos(10_000_000))
+    }
+    0
+}
+/// Whether somebody who comes to this port becomes a session.
+fn takes(r: Road, port: u64) -> bool needs { std.sys.Net, std.sys.Clock } {
+    let had = r.all.with_mutex({ mut s => s.last })
+    let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(port.to_u16()), .None) catch { _ => return false }
+    let came = false
+    for _ in 0..200u64 {
+        came = r.all.with_mutex({ mut s => s.last > had })
+        if came { break }
+        std.sys.Clock.sleep(std.time.nanos(10_000_000))
+    }
+    std.sys.Net.close_quiet(move fd)
+    came
+}
+
+test "a listening socket that the system closed under a sleeping app is made anew, and its new port announced" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, Town } {
+        let r = Road.open(Options { name: "Test", tailcat: false }) catch { _ => { assert false; return } }
+        r.auto(true, false, 1, false, [])
+        let first = announced(r, 0)
+        let good = first != 0 && takes(r, first)
+        // An iPhone leaves an app that slept a socket that is none: each call for a caller fails. Here one that never could take any has its place.
+        match move try std.sys.bind_udp(std.sys.SocketAddr.localhost(0)) {
+            .Ok(fd) => r.all.with_mutex({ mut s =>
+                let old = std.mem.replace(mut s.sync_tcp, Vec.new_linear<std.os.Fd>())
+                Vec.drain_with(move old) { move o => std.sys.Net.close_quiet(move o) }
+                s.sync_tcp.push_linear(move fd)
+                s.rouse()
+            }),
+            .Err(_) => good = false,
+        }
+        let second = announced(r, first)
+        let again = second != 0 && takes(r, second)
+        r.close()
+        assert good
+        assert second != 0
+        assert again
+    }
+}
+
+test "the app that comes to the front begins the local network anew and dials at once" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, Town } {
+        let r = Road.open(Options { name: "Test", tailcat: false }) catch { _ => { assert false; return } }
+        r.auto(true, true, 1, false, [])
+        let first = announced(r, 0)
+        let (names, wait) = r.all.with_mutex({ mut s => { s.auto.next_round = ms() + 50_000; (s.auto.names.len(), s.auto.next_round) } })
+        r.woke()
+        let second = announced(r, first)
+        let (after_, due, looks) = r.all.with_mutex({ mut s => (s.auto.names.len(), s.auto.next_round, s.looking) })
+        let good = second != 0 && takes(r, second)
+        r.close()
+        assert first != 0 && second != 0 && after_ == names + 1 && due + 40_000 < wait + 60_000 && looks != 0 && good
+    }
+}
+
+/// How many have come to `at` in so many hundredths of a second.
+fn callers(at: std.os.Fd, most: u64, mut kept: Vec<std.os.Fd>, wait: u64) needs { std.sys.Net, std.sys.Clock } {
+    for _ in 0..wait {
+        match move try std.sys.Net.accept_nonblocking(at) { .Ok(fd) => kept.push_linear(move fd), .Err(_) => () }
+        if kept.len_linear() >= most { return }
+        std.sys.Clock.sleep(std.time.nanos(10_000_000))
+    }
+}
+
+test "after a sleep the relay is dialled anew at once: the old connection says nothing, and is believed for minutes" {
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, nearby.Nobody } {
+        match move try std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {}) {
+            .Err(_) => assert false,
+            .Ok(at) => {
+                let _ = try std.sys.Net.set_nonblocking(at, true)
+                let port = std.sys.Net.local_port(at) catch { _ => 0 }
+                let area = "{\"RegionID\":900,\"RegionCode\":\"t\",\"Nodes\":[{\"Name\":\"1\",\"RegionID\":900,\"HostName\":\"127.0.0.1\",\"IPv4\":\"127.0.0.1\",\"DERPPort\":$port,\"STUNPort\":-1}]}"
+                // A relay that takes the connection and is silent, as one is whose word no longer reaches us.
+                let kept = Vec.new_linear<std.os.Fd>()
+                match move try Road.open(Options { name: "Test", local: false, area }) {
+                    .Err(_) => assert false,
+                    .Ok(r) => {
+                        callers(at, 1, mut kept, 300)
+                        let first = kept.len_linear()
+                        callers(at, 2, mut kept, 100)
+                        let quiet = kept.len_linear()
+                        r.woke()
+                        callers(at, 2, mut kept, 200)
+                        let then = kept.len_linear()
+                        r.close()
+                        assert first == 1
+                        assert quiet == 1
+                        assert then == 2
+                    }
+                }
+                Vec.drain_with(move kept) { move fd => std.sys.Net.close_quiet(move fd) }
+                std.sys.Net.close_quiet(move at)
+            }
+        }
+    }
+}
+
+// A second way that connects at once, and is silent after that.
+layer Quick: road.second.Second needs { std.sys.Clock } {
+    fn there() -> bool { true }
+    fn open() -> u64 { 1 }
+    fn close(_b: u64) {}
+    fn key() -> [u8; 32] { [7; 32] }
+    fn start(_b: u64, _key: [u8], _relay_only: bool) -> u64 { 2 }
+    fn address(_b: u64, _node: u64) -> str { "" }
+    fn changed(_b: u64, _node: u64) {}
+    fn dial(_b: u64, _node: u64, _address: str, _kind: u8, _limit: u64, _stop: u64) -> u64 { 3 }
+    fn accept(_b: u64, _node: u64, _kind: u8) -> u64 { 0 }
+    fn read(_b: u64, _conn: u64, mut _into: [u8]) -> i64 { std.sys.Clock.sleep(std.time.nanos(1_500_000_000)); 0 }
+    fn write(_b: u64, _conn: u64, _data: [u8]) -> bool { true }
+    fn finish(_b: u64, _conn: u64) {}
+    fn is_direct(_b: u64, _conn: u64) -> bool { false }
+    fn stopper(_b: u64) -> u64 { 4 }
+    fn cancel(_b: u64, _stop: u64) {}
+    fn end(_b: u64, _h: u64) {}
+}
+
+test "a host of the local network that refuses, or takes the connection and says nothing, holds up no other way to the device" {
+    for silent in [false, true] {
+        provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, Quick, Town } {
+            match move try std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {}) {
+                .Err(_) => assert false,
+                .Ok(at) => {
+                    let port = std.sys.Net.local_port(at) catch { _ => 0 }
+                    let kept = Vec.new_linear<std.os.Fd>()
+                    if silent { kept.push_linear(move at) } else { std.sys.Net.close_quiet(move at) }
+                    match move try Road.open(Options { name: "Test", tailcat: false, iroh: true }) {
+                        .Err(_) => assert false,
+                        .Ok(r) => {
+                            r.auto(false, true, 1, false, [(2u8, "vnMadeUp")])
+                            // As Bonjour would have told it.
+                            r.all.with_mutex({ mut s => s.found.push(nearby.Found { instance: b"00112233445566aa".to_vec(), txt: b"\x06auto=1".to_vec(), at: [std.sys.SocketAddr.localhost(port)] }) })
+                            let (began, took, near) = (ms(), 0u64, false)
+                            for _ in 0..400u64 {
+                                match r.met() {
+                                    .Some((_, _, 2)) => { took = ms() - began; break }
+                                    .Some(_) => near = true
+                                    .None => std.sys.Clock.sleep(std.time.nanos(10_000_000))
+                                }
+                            }
+                            r.close()
+                            // The second of head start, and no more.
+                            assert took > 0
+                            assert took < HEAD_START + 500
+                            assert near == silent
+                        }
+                    }
+                    Vec.drain_with(move kept) { move fd => std.sys.Net.close_quiet(move fd) }
+                }
+            }
+        }
+    }
+}
+
+test "a caller that went away, and too many files, are no reason to give up a listening socket" {
+    for code in [std.os.ECONNABORTED, std.os.EINTR, std.os.EMFILE, std.os.ENFILE] { assert after(.Other { code }) == .Waits }
+    assert after(.WouldBlock) == .Waits
+    // What Apple's systems and Linux say of one that is over.
+    assert after(.Invalid) == .Dead && after(.Other { code: 57 }) == .Dead && after(.BrokenPipe) == .Dead
+}

@@ -101,6 +101,9 @@ const FAR_SOON: u64 = 10_000
 
 const QR_PORT: u16 = 47823
 
+/// So long after a listening socket was found dead there is a new one.
+const ANEW: u64 = 200
+
 linear struct Door { pipe: road.pipe.Pipe, since: u64 }
 
 /// One way the guest of session `id` tries. `spot`: which address of its `spots`, or -1 for tailcat, -2 for iroh.
@@ -212,6 +215,8 @@ linear struct State {
     heard: u64,
     /// Something for the caller to look at.
     news: bool,
+    /// `Road.woke` was called.
+    woke: bool,
     closing: bool,
     /// Ends the thread's wait, for whoever changes something that it has to look at; none before the thread runs, which looks at everything first.
     wake: Vec<std.sys.Waker>,
@@ -241,7 +246,7 @@ pub fn Road.open_ringing(move o: Options) -> Road needs { std.sys.Net, std.sys.P
     let all = std.sync.Shared.new_mutex<State>(State {
         o, net, server: 0, listener: 0, token: 0, address: "", failed: false, want_server, calls: [], sync_calls: [], since: 0, far, graces: Vec.new_linear<Grace>(), auto: Auto {}, sync_tcp: Vec.new_linear<std.os.Fd>(), knocks: Vec.new_linear<Knock>(), asked: 0, late: false, identity, fresh: false, wanted_map: "", map: .None,
         last: 0, sessions: [], held: Vec.new_linear<Held>(), tries: Vec.new_linear<Try>(), doors: Vec.new_linear<Door>(), leaving: Vec.new_linear<Leaving>(), tcp: Vec.new_linear<std.os.Fd>(),
-        announced: 0, announce_at: 0, look_at: 0, looking: 0, found: [], port: 0, waited: 0, moved: 0, wanted: [], trouble: "", dial_trouble: "", heard: 0, changed: false, news: false, closing: false, wake: Vec.new_linear<std.sys.Waker>(),
+        announced: 0, announce_at: 0, look_at: 0, looking: 0, found: [], port: 0, waited: 0, moved: 0, wanted: [], trouble: "", dial_trouble: "", heard: 0, changed: false, news: false, woke: false, closing: false, wake: Vec.new_linear<std.sys.Waker>(),
     })
     let runner = Vec.new_linear<std.sys.Thread<()>>()
     match move std.sys.Thread.spawn(all.share(), std.sys.Thread.Options { name: .Some("road") }, { move s => run(move s) }) {
@@ -284,6 +289,30 @@ pub fn Road.close(move r: Road) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     Vec.drain_with(move runner) { move t => std.sys.Thread.join(move t) }
     let_go_of(move all)
     net.close()
+}
+
+/// The program was asleep and runs again. An iPhone takes the sockets of an app that sleeps, and says nothing: so the local network is begun anew, the relays
+/// are asked whether they are there, and every device is dialled. The sessions stay; one whose socket is gone ends by itself.
+pub fn Road.woke(r: Road) { r.all.with_mutex({ mut s => { s.woke = true; s.rouse() } }) }
+
+fn anew(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second, nearby.Nearby } {
+    stop_hosting(mut s)
+    stop_looking(mut s)
+    stop_auto(mut s, now)
+    // The relays are dialled again first.
+    s.auto.next_round = now + HEAD_START
+}
+
+/// What is to be done with a listening socket that gave no connection.
+@derive(Copy, Eq) enum Accept { Waits, Dead }
+/// One that the system closed under us says so at each call, for ever: it is of no more use, and neither is what was announced with its port.
+fn after(kind: std.sys.IoKind) -> Accept {
+    match kind {
+        .WouldBlock => .Waits
+        // The caller went away again, a signal, too many files: the socket is good.
+        .Other { code } => if code == std.os.ECONNABORTED || code == std.os.EINTR || code == std.os.EMFILE || code == std.os.ENFILE { .Waits } else { .Dead }
+        _ => .Dead
+    }
 }
 
 // ---- app.link.Link's calls
@@ -728,8 +757,11 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
     loop {
         let now = ms()
         let fds: Vec<(i32, bool, bool)> = []
+        let woke = false
         let (over, want, want_far, (b, node), until, news, bell) = all.with_mutex({ mut s =>
             if s.closing { (true, false, false, (0u64, 0u64), 0u64, false, -1i32) } else {
+                woke = std.mem.replace(mut s.woke, false)
+                if woke { anew(mut s, now) }
                 turn(mut s, now)
                 let told = !s.o.later
                 let want = s.want_server && told
@@ -744,6 +776,10 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
             net.network_changed()
             if node != 0 { road.second.Second.changed(b, node) }
         } }
+        if woke {
+            net.woke()
+            if node != 0 { road.second.Second.changed(b, node) }
+        }
         if want_far { begin_far(all, mut other) }
         if want {
             let old = std.mem.replace(mut server, Vec.new_linear<std.sys.Thread<()>>())
@@ -991,15 +1027,17 @@ fn host(mut s: State, now: u64) needs { std.sys.Net, nearby.Nearby } {
     }
     let room = if s.doors.len() < MOST_DOORS { MOST_DOORS - s.doors.len() } else { 0 }
     let came = Vec.new_linear<Door>()
+    let dead = false
     for l in s.tcp {
         for _ in 0..room {
             match move try std.sys.Net.accept_nonblocking(l) {
                 .Ok(fd) => came.push_linear(Door { pipe: road.pipe.Pipe.accepted(move fd), since: now }),
-                .Err(_) => break,
+                .Err(e) => { if after(e.kind) == .Dead { dead = true }; break },
             }
         }
     }
     Vec.drain_with(move came) { move d => s.doors.push_linear(move d) }
+    if dead { stop_hosting(mut s); s.announce_at = now + ANEW }
 }
 
 /// The name to be found by. Where the wanted port was not to be had, the one there is goes behind the name: a released app on Windows or Linux keeps the
