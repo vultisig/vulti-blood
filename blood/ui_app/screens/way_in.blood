@@ -958,6 +958,7 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if s.came_from == .Renewed { app.look.hint(mut v, "old", s.t(BOTH_PICTURES), c) }
             if s.came_from == .Restored { app.look.hint(mut v, "ssh", s.t("SSH keys that Vulti signs with are not in a backup. Make new ones."), c) }
             app.look.warning(mut v, "warn", s.t("This backup and your picture open the vault. Never keep both in one place or one account."), c)
+            app.look.hint(mut v, "older", s.t("Restore it with this version of Vulti or a later one. Older versions can't."), c)
             if s.sharing.auto_failed { app.look.say(mut v, "failed", s.t("Automatic backup failed. Choose the folder again."), app.look.CALLOUT, ui.FACE_MEDIUM, c.error) }
             if !on { ui.kit.spinner(mut v, "busy", 24.0, c.primary) }
             // No "Not now" (decision 83). Who can't save one now may lock the vault: the page is there again at the next opening.

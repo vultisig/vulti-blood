@@ -49,6 +49,7 @@
   "Replace key": "キーを置き換える",
   "Restore backup": "バックアップを復元",
   "Restore it from a backup and your picture": "バックアップと画像から復元してください",
+  "Restore it with this version of Vulti or a later one. Older versions can't.": "復元には、このバージョン以降のVultiを使ってください。古いバージョンでは復元できません。",
   "Restore missing items or open a separate vault. Newer changes are kept.": "足りない項目を復元するか、別の保管庫を開きます。新しい変更は残ります。",
   "Restoring files": "ファイルを復元中",
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "SSHエージェントはオフです。ログイン時にVultiが開かないようにするには、システム設定のログイン項目を確認してください。",

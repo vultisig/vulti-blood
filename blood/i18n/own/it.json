@@ -49,6 +49,7 @@
   "Replace key": "Sostituisci chiave",
   "Restore backup": "Ripristina backup",
   "Restore it from a backup and your picture": "Ripristinala con un backup e la tua immagine",
+  "Restore it with this version of Vulti or a later one. Older versions can't.": "Ripristinalo con questa versione di Vulti o una successiva. Le versioni precedenti non possono farlo.",
   "Restore missing items or open a separate vault. Newer changes are kept.": "Ripristina gli elementi mancanti o apri una cassaforte separata. Le modifiche più recenti restano.",
   "Restoring files": "Ripristino dei file",
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "L’agente SSH è disattivato. Controlla gli elementi login in Impostazioni di Sistema per non aprire più Vulti al login.",

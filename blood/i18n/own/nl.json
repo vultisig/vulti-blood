@@ -49,6 +49,7 @@
   "Replace key": "Vervang sleutel",
   "Restore backup": "Zet reservekopie terug",
   "Restore it from a backup and your picture": "Zet de kluis terug met een reservekopie en je afbeelding",
+  "Restore it with this version of Vulti or a later one. Older versions can't.": "Zet hem terug met deze versie van Vulti of een nieuwere. Oudere versies kunnen dat niet.",
   "Restore missing items or open a separate vault. Newer changes are kept.": "Zet ontbrekende onderdelen terug of open een aparte kluis. Nieuwere wijzigingen blijven behouden.",
   "Restoring files": "Bestanden terugzetten",
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "De SSH-agent staat uit. Controleer de inlogonderdelen in Systeeminstellingen als Vulti niet meer bij het inloggen moet openen.",
