@@ -39,6 +39,8 @@ pub struct Flow {
     /// When a frame last came and went, and how many had: the link's `ping` and its end.
     heard: Mark = Mark {}
     spoke: Mark = Mark {}
+    /// A link of an unlock, as it began: until something has come by it, it is not known that the other side has one (`keep_link`).
+    first: Option<Mark> = .None
     /// How the link goes, as the other device was told last.
     told_way: str = ""
     /// A link of automatic sync, this side its host: the first summary says this device's address and those it knows.
@@ -446,6 +448,9 @@ pub fn App.device_name(s: App, v: app.stored.Stored, id: u8) -> str {
 /// Link.swift:16-18: seconds without sending until a `ping`, and without hearing until the link is lost.
 pub const PING_AFTER: u64 = 20
 pub const LOST_AFTER: u64 = 50
+/// Each side says what it has as its link begins, the released apps too. Who has heard nothing by then is alone with it: the other never got so far, or its
+/// link broke as it began. A phone may take some seconds to open a large vault first.
+pub const FIRST_WORD: u64 = 15
 
 /// The open link's time: says that this device is still there, and notices when the other is not.
 fn App.keep_link(mut s: App) needs { app.link.Link } {
@@ -453,6 +458,10 @@ fn App.keep_link(mut s: App) needs { app.link.Link } {
     if s.flow.heard.at == 0 || s.flow.heard.count != s.flow.ch.got { s.flow.heard = Mark { at: s.now, count: s.flow.ch.got } }
     if s.flow.spoke.at == 0 || s.flow.spoke.count != s.flow.ch.sent { s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } }
     if s.now >= s.flow.heard.at + LOST_AFTER { s.flow.end(); s.version_up(); return }
+    if s.flow.first is .Some(f) {
+        if s.flow.ch.got != f.count { s.flow.first = .None }
+        else if s.now >= f.at + FIRST_WORD { s.hang_up("could not go on"); s.version_up(); return }
+    }
     if s.now >= s.flow.spoke.at + PING_AFTER || s.flow.ch.turned(s.flow.told_way) {
         try { s.flow.ch.ping(mut s.flow.told_way)?; s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } } catch { _ => { s.flow.end(); s.version_up() } }
     }
@@ -463,7 +472,7 @@ fn App.attach(mut s: App, move ch: app.link.Channel, peer: u8, pin: [u8]) needs 
     let was = std.mem.replace(mut s.flow, Flow { stored: app.stored.Stored.empty(), turn: .Linked, ch: move ch, peer, pin: pin.to_vec() })
     s.flow.told = s.log_version()
     s.flow.says_where = s.flow.ch.host
-    try { for m in s.waiting_own(s.flow.peer) { s.flow.ch.send_whole(m)? }; s.send_summary()? } catch { app.call.Fault { .. } => s.flow.end() }
+    try { for m in s.waiting_own(s.flow.peer) { s.flow.ch.send_whole(m)? }; s.send_summary()? } catch { app.call.Fault { .. } => s.hang_up("could not go on") }
     if was.on() { let new = std.mem.replace(mut s.flow, move was); if new.on() { s.sharing.links.push(move new) } }
     s.version_up()
 }
@@ -756,6 +765,7 @@ fn App.linked_again(mut s: App, u: u64) needs { std.tasks.Tasks, app.device.Disk
     // A link that it had is over: this one is newer (`attachLink`).
     s.each_link() { mut s => if s.flow.turn == .Linked && s.flow.peer == peer { s.hang_up("bye") } }
     s.flow.turn = .Linked
+    s.flow.first = .Some(Mark { at: s.now, count: s.flow.ch.got })
     s.flow.told = s.log_version()
     s.rest()
     s.send_summary()?
@@ -785,6 +795,7 @@ fn App.opened_by_other(mut s: App, u: u64) needs { std.tasks.Tasks, app.device.D
 fn App.link_up(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if std.mem.replace(mut s.flow.refreshed, false) { let _ = app.shares.note(mut s.open, [app.shares.Done { kind: "device_refreshed", name: s.device_name(s.open.stored, s.flow.peer) }], s.now) }
     s.flow.turn = .Linked
+    s.flow.first = .Some(Mark { at: s.now, count: s.flow.ch.got })
     // Each side's summary brings it all the other has.
     s.flow.told = s.log_version()
     s.send_summary()?
@@ -936,7 +947,7 @@ pub fn App.tell(mut s: App) needs { app.link.Link } {
 fn App.tell_flow(mut s: App) needs { app.link.Link } {
     if s.flow.turn != .Linked || !s.open.there() || s.log_version() == s.flow.told { return }
     s.flow.told = s.log_version()
-    try { s.push_change()? } catch { _ => s.flow.end() }
+    try { s.push_change()? } catch { _ => s.hang_up("could not go on") }
 }
 
 /// What the other side lacks goes to it at once, and it need not ask (`LinkSession.changed`, Link.swift): asking and being asked are two more ways over the
