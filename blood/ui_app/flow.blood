@@ -523,7 +523,7 @@ fn App.poll_flow(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.devic
         let went: Result<bool, app.call.Fault> = try s.step()
         match went {
             // A first sync comes in parts of half a megabyte: the window is drawn between them.
-            .Ok(true) => if s.flow.fetch.on() { s.keep_link(); return },
+            .Ok(true) => if s.flow.fetch.on() { s.more = true; s.keep_link(); return },
             .Ok(false) => { s.keep_link(); return }
             .Err(e) => {
                 let apart = e.tag == STALE || e.why == "Other device: $OUT_OF_STEP"

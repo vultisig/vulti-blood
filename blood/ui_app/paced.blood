@@ -1,0 +1,110 @@
+// A walk that waits as the window waits (`window_in`), for the times that a person sees. `walk` looks every 1 to 5 ms, so a turn that the window begins only at its next
+// tick is not in its times. With VULTI_WINDOW set the driver (main.blood, `walk`) gives its lines to `Paced.line`.
+//   What wakes a turn: the bell, or the tick of 100 ms while `polls` says so, or at once what `goes_on`. VULTI_TICKS: without the last, as it was. A turn is `work` and a drawing. Not in it: the display's own beat (16 ms at 60 Hz) and the card.
+// Lines, fields by tabs; each is done, and stamped, the moment that what it names is there, not when all is at rest:
+//   at MS | rest SECONDS | press TEXT | type FIELD TEXT | nav TO | open HOST | seen HOST PASSWORD SECONDS | gone HOST SECONDS | count N SECONDS | shown TEXT SECONDS
+//   give PATH           a file is dropped on the window        whole NAME BYTES SECONDS   that file is here, opens, and has so many bytes
+// Any other line is the walk's own.
+namespace app
+
+struct Paced { bell: ui_shell.bell.Bell, ticks_alone: bool, due: u64 = 0, turns: u64 = 0, ticks: u64 = 0, at_once: u64 = 0 }
+
+fn here_ms() -> u64 needs { std.sys.Clock } { (std.sys.Clock.wall().ns / 1000000).cast_unsigned() }
+fn beat() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1000000 }
+
+/// One wait and what follows it, as `window_in` has it. `until`: this script's own patience, by `beat`.
+fn Paced.turn(mut p: Paced, mut w: app.walk.Walk, until: u64) needs { std.os.Libc, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let now = beat()
+    if w.s.polls() { if p.due == 0 { p.due = now + 100 } } else { p.due = 0 }
+    let to = if p.due != 0 && p.due < until { p.due } else { until }
+    let on = !p.ticks_alone && w.s.goes_on() && p.at_once < AT_ONCE
+    p.at_once = if on { p.at_once + 1 } else { 0 }
+    if to > now && !on {
+        let one = std.os.poll_batch(p.bell.fd(), std.os.POLLIN)
+        let _ = try std.os.Libc.poll(mut one, std.ffi.CNfds.from_u64(1), std.num.min(to - now, 1000).to_i32())
+    }
+    let rang = p.bell.take_signal()
+    now = beat()
+    let ticked = p.due != 0 && now >= p.due
+    if ticked { while p.due <= now { p.due += 100 }; p.ticks += 1 }
+    if w.s.has_todo() || w.s.heeding || rang || ((ticked || on) && w.s.looks()) {
+        p.turns += 1
+        work(mut w.s)
+        w.forget_drawn()
+        w.send(.Now { at: w.s.now })
+        w.draw()
+    }
+}
+
+/// What a message of the person's asked for is done in the turn that took it.
+fn Paced.did(mut _p: Paced, mut w: app.walk.Walk) needs { std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    if w.s.has_todo() || w.s.heeding { work(mut w.s); w.forget_drawn(); w.send(.Now { at: w.s.now }) }
+    w.draw()
+}
+
+fn Paced.until(mut p: Paced, mut w: app.walk.Walk, seconds: str, done: |mut app.walk.Walk| -> bool) -> bool needs { std.os.Libc, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let most = beat() + ((std.num.parse_f64(seconds) ?? 1.0) * 1000.0).to_u64()
+    loop {
+        if done(mut w) { return true }
+        if beat() >= most { return false }
+        p.turn(mut w, most)
+    }
+}
+
+fn whole_file(s: App, name: str, bytes: u64) -> bool needs { app.device.Disk } {
+    for e in s.open.contents.entries {
+        let .Some(f) = e.file else { continue }
+        if f.name != name || f.size != bytes || !app.blobs.has(f.blob) { continue }
+        let b = try { app.blobs.open(f)? } catch { _ => return false }
+        let good = b.len() == bytes
+        b.zeroize()
+        return good
+    }
+    false
+}
+
+fn nth(a: [str], i: u64) -> str { if i < a.len() { a[i].clone() } else { "" } }
+
+/// Whether it went well and what is said of it; None: no line of these.
+fn Paced.line(mut p: Paced, mut w: app.walk.Walk, raw: str) -> Option<(bool, str)> needs { std.os.Libc, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let a = raw.split("\t")
+    let (x, y, z) = (nth(a, 1), nth(a, 2), nth(a, 3))
+    match a[0] {
+        "at" => {
+            let to = std.num.parse_u64(x) ?? 0
+            let now = here_ms()
+            if to <= now { return .Some((false, "it is ${now - to} ms past")) }
+            let _ = p.until(mut w, "${(to - now).to_f64() / 1000.0}", |mut _w| false)
+            .Some((true, "${p.turns} turns, ${p.ticks} ticks"))
+        }
+        "rest" => { let _ = p.until(mut w, x, |mut _w| false); .Some((true, "")) }
+        // press TEXT SECONDS: as soon as it can be pressed. Said is when that was, for whoever counts from it.
+        "press" if !y.is_empty() => {
+            let _ = p.until(mut w, y, |mut w| if w.find(x) is .Some(n) { n.flags & ui.DISABLED == 0 } else { false })
+            let from = here_ms()
+            let why = w.press(x)
+            p.did(mut w)
+            .Some((why.is_empty(), "$why from=$from"))
+        }
+        "press" => { let why = w.press(x); p.did(mut w); .Some((why.is_empty(), why)) }
+        "type" => { let why = w.type_into(x, y); p.did(mut w); .Some((why.is_empty(), why)) }
+        "nav" => { let why = w.nav(x); p.did(mut w); .Some((why.is_empty(), why)) }
+        "open" => {
+            let id = ""
+            for e in w.s.open.contents.entries { if e.host == x { id = e.id.clone() } }
+            if id.is_empty() { return .Some((false, "no such entry")) }
+            w.s.path = []
+            w.send(.Open { id })
+            p.did(mut w)
+            .Some((true, ""))
+        }
+        "seen" => .Some((p.until(mut w, z, |mut w| app.walk.has_login(w.s, x, y)), ""))
+        "gone" => .Some((p.until(mut w, y, |mut w| !w.s.open.contents.entries.any({ e => e.host == x && !e.deleted })), ""))
+        "count" => { let n = std.num.parse_u64(x) ?? 0; let ok = p.until(mut w, y, |mut w| w.s.open.contents.entries.len() == n); .Some((ok, "${w.s.open.contents.entries.len()} entries")) }
+        "shown" => .Some((p.until(mut w, y, |mut w| w.find(x).is_some()), ""))
+        "wait" => .Some((p.until(mut w, y, |mut w| { for k in x.split(",") { if k == w.s.screen.kind() { return true } }; false }), w.s.screen.kind()))
+        "give" => { w.send(.Items { msg: .Dropped { paths: [x] } }); p.did(mut w); .Some((true, "")) }
+        "whole" => { let n = std.num.parse_u64(y) ?? 0; let most = beat() + ((std.num.parse_f64(z) ?? 1.0) * 1000.0).to_u64(); let ok = whole_file(w.s, x, n); while !ok && beat() < most { p.turn(mut w, most); ok = whole_file(w.s, x, n) }; .Some((ok, "")) }
+        _ => .None
+    }
+}

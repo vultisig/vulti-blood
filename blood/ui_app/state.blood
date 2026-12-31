@@ -572,6 +572,8 @@ pub struct App {
     copied_all: bool = false
     /// A save was shown in this turn.
     landed: bool = false
+    /// Something that came is still to be taken, which rang the bell already (`goes_on`).
+    more: bool = false
     frames: app.Frames = app.Frames {}
     /// When the vault was last read again (`catch_up`).
     behind_at: u64 = 0

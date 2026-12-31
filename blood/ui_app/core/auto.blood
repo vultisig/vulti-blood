@@ -572,7 +572,7 @@ fn one(mut s: app.App, move given: Run) -> Run needs { std.tasks.Tasks, app.devi
     let r = move given
     let went: Result<(), app.call.Fault> = try {
         // Some frames in a round, so that a long log holds nothing up.
-        for _ in 0..16 {
+        for n in 0..16 {
             if r.step == .Over || s.saving() || !taken(mut s, mut r)? { break }
             if r.step == .Yield { yielded(mut s, mut r)?; if r.step == .Yield { break } }
             let came = r.ch.next()?
@@ -580,6 +580,7 @@ fn one(mut s: app.App, move given: Run) -> Run needs { std.tasks.Tasks, app.devi
             let m = move got
             defer m.wipe()
             step(mut s, mut r, m)?
+            if n == 15 { s.more = true }
         }
         if s.saving() || r.after != .Nothing { }
         else if r.step == .Kept { kept(mut s, mut r)? }
