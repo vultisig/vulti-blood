@@ -5,7 +5,7 @@ session. **Test builds, for made-up vaults only**: no cryptographer has reviewed
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
 **Where main is** (session A, 31 December 06:19 UTC): the third landing is on main at
-**140106db03a6e96ec3656abe2d124adecef3b432**. **The Mac agents check out `vulti-wip/landing-6` c890c5644 for the Mac and the iPhone**: the fifth and the sixth
+**140106db03a6e96ec3656abe2d124adecef3b432**. **The Mac agents check out `vulti-wip/landing-6` 92fbd6214 for the Mac and the iPhone**: the fifth and the sixth
 landing together, **its fast gate NOT finished**, until the sixth is on main, then main; the Apple Watch's steps name what they fetch themselves. Nothing under `blood/` differs between it and the second landing 75a4fb6ef, so a
 package built from either is the same program. Which commit each package is of, its row says.
 **Only the fast gate has run (902 of 902); the slow gate is running on this commit; `release/green` does not exist.**
@@ -16,7 +16,7 @@ A row says **awaited** where its session has not sent its package yet: that is n
 **Build numbers.** Every package on this page is 26.46, build **4422**, so the number does not tell two of them apart: the
 sum does. From the sixth landing on it is **4423**, and one more for every landing packages are given out from
 (`release/version`, set by session A). When the sixth is on main, every platform's package is built again from that one commit.
-c890c5644 itself still says 4422.
+`vulti-wip/landing-6` 92fbd6214 already says 4423.
 
 Status at 31 December 07:50 UTC: every platform has a row; Linux has six files, Windows four with the red icon; the Mac and the
 iPhone have 26.46 (4422) installed.
@@ -33,8 +33,8 @@ iPhone have 26.46 (4422) installed.
 | The wasm app | <https://vultisig.github.io/vulti-blood/app.html> (the full app); <https://vultisig.github.io/vulti-blood/> (laptop, phones and a watch in one page, made-up data, keeps nothing). The page before this one (db9d38edd) showed all text four times too large: if you see that, reload | a folder is served, no archive: `demo.wasm` `53659b79c3c64bbb6d8b310fcf27286903731eda9173b8fa4d756535de19c7c0` | branch `gh-pages` 720546325, published from main f8e3c27e2 (compiler 565f42c7, toolkit 7877893d) | no build number on it: tell it by the sum. Deployed 31 December; the text at its right size, the red shield as the icon in the browser's tab, "An experiment, for test vaults only" on both addresses (the wasm session). **Nobody here has opened the address** |
 | Wear OS | two APKs attached for the owner in the Wear session's chat (no workflow makes them), **with the red icon and red signs**; they replace both earlier files: `vulti-blood-wear-26.46-4422-red.apk` for a 64-bit watch, `vulti-blood-wear-26.46-4422-red-32bit.apk` for a 32-bit one. The same test key and number as before, so `adb install -r FILE.apk` goes over the gold ones. Rebuild of the first: `VULTI_ANDROID_ID=org.vulti.blood VULTI_APP_NAME="Vulti Blood" sh release/build.sh wear OUT`, then sign with any key (unsigned APK `fcec520d66611bc7a9a97931532ce818cb3849aff64b1ebd010fb378cdebf243`) | 64-bit `e3f93dc284b1b12f986a38937b0c6d571c8aadc74c102025045e9fd7f412fbac`; 32-bit `77dad7747dd99d56d0c79ef7a11de27780fd5b50faa0bc0fe1432fe06e5f9abb` | fea2766be (on main as f13dc5606); the core unchanged. **The 32-bit one is a test-only build**: its core from 071fb4fd0 by vulti/targets-armv7 fbe51aef, not the pin | 26.46 (4422). `release/build.sh wear` ends 0 on the 64-bit one (0 of 53); the build now refuses a package with gold in its resources or code. Checked by the files, **not yet seen by eye** (the emulator was starting); **nobody has run either on a real watch** |
 | Browser extensions | not downloadable: built by the commands in "Extensions" below, on any machine with git and python3; **with the red icon** | on the release session's Linux, from exactly main 0dfad2b84 (the sums follow the commit's time): chrome = edge `aca16875690f003f61a48c9e007bb1593503b414dbd3e77ea2eb0a6ca57e3895`, firefox `143f6d9bc5487c3f507eeda8bf4aac05e227cd3c9e53a0d7fc1c895dae3653a7`, try `8d296d2deacb4ec1196d5f9dbfdb37dc8e9a6a638337491a307ed435ae807f81` (a Mac's zlib may pack to other bytes; the files inside are the same) | main 0dfad2b84 (the extension as of 18a6f2a03) | 26.46.4422. Built both ways, the same sums; check 0 of 52; the four icons taken back out of each of the three files: red. The mend's own tests and 174 of 174 in Chromium on Linux were the extensions session's, on its branch. On a Mac: nothing run yet |
-| Mac | built by the Mac agent: `sh scripts/test-now/mac.sh`, "Mac" below; it ends with the path of the .app and of a `-local.dmg` and their SHA-256 | printed by the script. Installed first: program `741102278b0dacb76551fff82006d534d0bf667551a42c036c84bc9d6478b91c` | next: `vulti-wip/landing-6` c890c5644 (gate not finished). Installed first: 56922ef5b. **Runs now, by the coordinating session's word from the relay, not seen by us: cd5f6353c** | 26.46 (4422), `org.vulti.blood`, installed over 26.45 (4420) by the owner's word ("you can replace vulti blood on mac, it's test ony"), with Safari's extension and AutoFill; it kept its vault (the relay's word). cd5f6353c has the red extension icon; **its window is left out of screenshots (read in its source), the next build's is not**. The first run's app (`454c8392…`) is not to be installed. The "Check first" list: not told yet |
-| iPhone | built by the iOS agent: `sh scripts/test-now/iphone.sh DEVICE`, "iPhone" below; it ends with the path of `VultiBlood.app`, its SHA-256 and the two lines that install and start it | printed by the script. Installed: program `8e2b51a345358a131f8a2354be9af888a78dd67c2ddeda0bf331fa468d8b7514` | next: `vulti-wip/landing-6` c890c5644 (gate not finished). **Runs now: f90621f26** (`vulti-wip/ios-27b`; the iOS agent's result) | 26.46 (4422), `org.vulti.blood`, on the owner's iPhone Air over 26.46 (46); AutoFill and Share inside, no watch app. It kept its vault; the owner: "ios-mac unlocked". Built by the script's steps but signed by hand (no `-allowProvisioningUpdates`): **the script itself has not run to its end**. **Its screens are left out of screenshots (read in its source), the next build's are not**. The rest of "Check first": not told yet. There is no trial build for a phone |
+| Mac | built by the Mac agent: `sh scripts/test-now/mac.sh`, "Mac" below; it ends with the path of the .app and of a `-local.dmg` and their SHA-256 | printed by the script. Installed first: program `741102278b0dacb76551fff82006d534d0bf667551a42c036c84bc9d6478b91c` | next: `vulti-wip/landing-6` 92fbd6214 (build 4423; gate still running). Installed first: 56922ef5b. **Runs now, by the coordinating session's word from the relay, not seen by us: cd5f6353c** | 26.46 (4422), `org.vulti.blood`, installed over 26.45 (4420) by the owner's word ("you can replace vulti blood on mac, it's test ony"), with Safari's extension and AutoFill; it kept its vault (the relay's word). cd5f6353c has the red extension icon; **its window is left out of screenshots (read in its source), the next build's is not**. The first run's app (`454c8392…`) is not to be installed. The "Check first" list: not told yet |
+| iPhone | built by the iOS agent: `sh scripts/test-now/iphone.sh DEVICE`, "iPhone" below; it ends with the path of `VultiBlood.app`, its SHA-256 and the two lines that install and start it | printed by the script. Installed: program `8e2b51a345358a131f8a2354be9af888a78dd67c2ddeda0bf331fa468d8b7514` | next: `vulti-wip/landing-6` 92fbd6214 (build 4423; gate still running). **Runs now: f90621f26** (`vulti-wip/ios-27b`; the iOS agent's result) | 26.46 (4422), `org.vulti.blood`, on the owner's iPhone Air over 26.46 (46); AutoFill and Share inside, no watch app. It kept its vault; the owner: "ios-mac unlocked". Built by the script's steps but signed by hand (no `-allowProvisioningUpdates`): **the script itself has not run to its end**. **Its screens are left out of screenshots (read in its source), the next build's are not**. The rest of "Check first": not told yet. There is no trial build for a phone |
 | Apple Watch | built by the iOS agent: steps W0 to W6 in "Apple Watch" below | | main 140106db0, with a compiler of its own for the watch (vulti/targets-watch 58cbbf01 and one line changed) | W1 to W4 run on the Mac: no real watch is seen by it (W1 lists simulators: do not take one for `WATCH`); W2's second part stopped (`sys/random.h` not in the watchOS 27.2 SDK), its sizes asked by hand; W3 and W4 made the compiler, the std and the arm64_32 library. **W5 and W6 not begun**: they wait for a real watch and the owner's yes (W5 writes to the account). Useful only with the iPhone app of this tree under `org.vulti.blood` ("iPhone" below, built with the watch app inside) |
 
 ## Which std library a package was built with (31 December 07:40 UTC)
@@ -51,7 +51,7 @@ call that reads a folder. A store says which std it is by the one folder under `
 | The wasm page | **std: the compiler's** (a clean checkout of 565f42c7; its store shows `afceeaef…`) |
 | Windows | **std: the compiler's** (`get.sh` builds the store at the compiler's pin; its store shows `afceeaef…`) |
 | Wear OS, both APKs | **std: the compiler's** (the 64-bit one's store shows `afceeaef…`; the 32-bit one's was built in its own compiler's tree, whose std is the same; the files looked at: no 20 ms slice in them). Nothing to rebuild |
-| Mac, iPhone (`scripts/test-now`) | **std: the compiler's** (`tools.sh` at f90621f26, 56922ef5b, cd5f6353c and c890c5644 builds the store in a checkout of the compiler's pin: read there; the store's name on the Mac not reported yet). The words for a build by hand that named the toolkit's tree are mended in c890c5644 |
+| Mac, iPhone (`scripts/test-now`) | **std: the compiler's** (`tools.sh` at f90621f26, 56922ef5b, cd5f6353c and 92fbd6214 builds the store in a checkout of the compiler's pin: read there; the store's name on the Mac not reported yet). The words for a build by hand that named the toolkit's tree are mended in 92fbd6214 |
 | Apple Watch | **std: the compiler's** (W3 builds the store in the watch compiler's own tree, whose whole `std/` is the same as 565f42c7's; read from git) |
 | Android | **std: the compiler's** (one store for all its packages, by the Android session: `afceeaef…`, digest `77a32e76…`, the pinned one). Nothing to rebuild |
 | Linux | **std: the compiler's** (a clean checkout of 565f42c7, by the Linux session). That store's three prebuilt archives came from another back end than the pinned one, so its digest was `11a67c24…`; with the pinned store (`77a32e76…`) the x64 app, both helpers, the .deb and the .rpm came out as the same bytes. The AppImage and arm64 were not built again. Nothing to rebuild |
@@ -382,10 +382,10 @@ commands above has been run**.
 ### Mac
 (the shell session; mended by the extensions session after the first run on the Mac)
 
-**For the Mac's and the iPhone's parts the checkout is `vulti-wip/landing-6` c890c5644** until the sixth landing is on
+**For the Mac's and the iPhone's parts the checkout is `vulti-wip/landing-6` 92fbd6214** until the sixth landing is on
 main, then main. Its fast gate has NOT finished. It has the red icon in the browsers' extension too, and screenshots and
-shared screens work ("capture is allowed" in the script's last lines). **It still says build 4422, which is what the Mac and the iPhone
-have: build it to see that it builds, and install the one that says 4423.** What the Mac has built already stays (the
+shared screens work ("capture is allowed" in the script's last lines). **It is build 4423, above the 4422 that the Mac and the iPhone
+have.** What the Mac has built already stays (the
 compiler is not built again). The script's last lines must say "with Safari's extension and AutoFill" and "missing
 nothing"; if they say anything else, send `autofill.log` and `safari.log`.
 
@@ -396,7 +396,7 @@ vultisig/blood and vultisig/vulti into `~/vulti-test-now` unless `BLOOD_SRC` and
 
 ```sh
 git clone https://github.com/vultisig/vulti-blood vulti-blood-test && cd vulti-blood-test
-git fetch origin vulti-wip/landing-6 && git checkout c890c5644     # until the sixth landing is on main
+git fetch origin vulti-wip/landing-6 && git checkout 92fbd6214     # until the sixth landing is on main
 # the profile inside the installed app is used if there is one; else PROFILE=<a macOS development profile for org.vulti.blood>
 sh scripts/test-now/mac.sh
 ```
@@ -434,8 +434,8 @@ to see which, and what to try). The browsers' extension files are inside, with t
 ### iPhone
 (the shell session)
 
-From the same checkout as the Mac's: `vulti-wip/landing-6` c890c5644 until the sixth landing is on main, its fast gate
-not finished (`git fetch origin vulti-wip/landing-6 && git checkout c890c5644`).
+From the same checkout as the Mac's: `vulti-wip/landing-6` 92fbd6214 until the sixth landing is on main, its fast gate
+not finished (`git fetch origin vulti-wip/landing-6 && git checkout 92fbd6214`).
 
 **The script has not run to its end on a Mac**: the iOS agent took its steps from f90621f26, let Xcode build unsigned and signed by
 hand. On Linux: both libraries compiled (not linked by Xcode), the type check green,
