@@ -1530,6 +1530,15 @@ the second (an old build elsewhere on the disk)? Look only. "Share" becomes one 
 No new layer in place of a copy; a commit for each piece with lines and size before and after; the same tests; a picture where
 a screen changes. It lands after the link and the guides. Nothing here is for the Mac agent.
 
+**163. FIRST NOW: DID THE MAC APP GO AWAY WHILE THE POPUP WAITED? (2026-12-31 09:26 UTC)** The owner's round on 4427: Get in
+Brave with the Mac locked, the ask on the iPhone after 5 s, a tap there, no code in the popup, which then said "Vulti app did
+not start". That text comes from a poll that never starts the app: browser.sock was not there. Please look, and change nothing:
+1. a crash report of Vulti Blood (~/Library/Logs/DiagnosticReports) from 13:15 local on: the exception and the frames of the
+   thread that crashed, no paths of the owner's;
+2. when the running process started, and whether you installed or started the app between 13:21 and 13:25;
+3. the log after `code_piece_code` at 13:22:10: its last line, and whether that was a code or a "none";
+4. is ~/Library/Application Support/Vulti Blood/browser.sock there, and does the running process hold it (lsof)?
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
