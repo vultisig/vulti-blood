@@ -21,7 +21,7 @@ Status at 31 December 06:25 UTC: every platform is there but Linux, which is awa
 | Android APK, arm64 | two APKs attached for the owner in the Android session's chat (no workflow makes them): `vulti-blood-26.46-4422-arm64-test.apk` (`org.vulti.blood`) and `vulti-blood-try-26.46-4422-arm64-test.apk` (`org.vulti.blood.try`, "Vulti Blood Try"). Rebuild of the first: `VULTI_ANDROID_ID=org.vulti.blood VULTI_APP_NAME="Vulti Blood" VULTI_CHROME_ID=- VULTI_EDGE_ID=- sh release/build.sh android OUT`, then `zipalign -P 16 4` and `apksigner` with any key (a signed file's hash differs by key); the unsigned one is `3e282b7385f0d0690d06225c78ada46f9a76c4be68da6d759e96ff7575367e50` | `org.vulti.blood`: `d3fc86f37eedd0d7ee3452dec85c504ed23db71c418f4546894bc91254b04161`; `org.vulti.blood.try`: `61cf8ac774439a36b07918c57d41e87c98985aaa3762dfc18ec48cb34a321b3d`; 14,125,469 bytes each | baf8e8a3c on `vulti-wip/android-train`: 071fb4fd0 and one commit (the train itself is red for Android by one mark) | 26.46 (4422), Android 12 or later, a throwaway key. The first ends 0 in the check (0 of 55); the try file's library is byte for byte the same. **Neither has been started on an arm64 phone** |
 | The wasm app | <https://vultisig.github.io/vulti-blood/app.html> (the full app); <https://vultisig.github.io/vulti-blood/> (laptop, phones and a watch in one page, made-up data, keeps nothing) | a folder is served, no archive: `demo.wasm` `066a9149a4bd6b9864476ec247c3274138dfef1a87ba10984e2d2798fe731c12`, 9,669,081 bytes | branch `gh-pages` a797baf29, from commit 86a94973f (compiler 565f42c7, toolkit 7877893d). **Older than the train**: 130 files of app and core changed since | deployed, by GitHub's word; **nobody here has opened the address**; the same files were walked on a local server. Renewed from main once the train has landed (the wasm session) |
 | Wear OS | two APKs attached for the owner in the Wear session's chat (no workflow makes them): `vulti-blood-wear-26.46-4422-test.apk` for a 64-bit watch, `vulti-blood-wear-26.46-4422-test-32bit.apk` for a 32-bit one. Rebuild of the first: `VULTI_ANDROID_ID=org.vulti.blood VULTI_APP_NAME="Vulti Blood" sh release/build.sh wear OUT`, then sign with any key (a signed file's hash differs by key) | 64-bit `de6419f932ad89db1c8dff92d28ba6798038dcc60fd9cf5262a240c21b158ab7`; 32-bit `50345a6ca1850c24e68af31109dd4d3ba47e78e01da001ef1d14220ec8e7e400` | 071fb4fd0. The 64-bit one by the pinned compiler; **the 32-bit one is a test-only build by another compiler** (vulti/targets-armv7 785be8afa, not the pin) | `release/build.sh wear` ends 0 on the 64-bit one (0 of 53); **nobody has run either on a real watch**; the 16 of 16 walk on two emulators was with build 4421, not these |
-| Browser extensions | not downloadable: built by the commands in "Extensions" below, on any machine with git and python3 | on the release session's Linux: chrome = edge `45a93118f4877a3a0aa3b1508ab843437511a795e4a27a96041c7e4003b33e8a`, firefox `3b2b162ea3e26ae2c5fb6dd07bb05067b026e56d77d75c3ac7b624d022a761f0`, try `4902a05c60d2a68c2bad6559d6eff987aef68b740d8c1a08c4fabf40b2942b04` (a Mac's zlib may pack to other bytes; the files inside are the same) | 071fb4fd0 | built, check 0 of 52; loaded in no browser from this commit |
+| Browser extensions | not downloadable: built by the commands in "Extensions" below, on any machine with git and python3 | on the release session's Linux: chrome = edge `45a93118f4877a3a0aa3b1508ab843437511a795e4a27a96041c7e4003b33e8a`, firefox `3b2b162ea3e26ae2c5fb6dd07bb05067b026e56d77d75c3ac7b624d022a761f0`, try `4902a05c60d2a68c2bad6559d6eff987aef68b740d8c1a08c4fabf40b2942b04` (a Mac's zlib may pack to other bytes; the files inside are the same) | 071fb4fd0 | built, check 0 of 52. With an app of this tree in Chromium on Linux, by script: 174 of 174. On a Mac: nothing run yet; Safari and AutoFill with the trial app are blocked on two profiles only the owner can make |
 | Mac | built by the Mac agent: `sh scripts/test-now/mac.sh`, "Mac" below; it ends with the path of the .app and of a `-local.dmg` and their SHA-256 | printed by the script | `vulti-wip/ios-27` 86d932ae7 until its four commits are on main, which is a SECOND landing right behind the train (at the train's own commit `scripts/test-now` is not there and the Mac's scripts refuse 0.0.27); then that landing's commit | **the script has never run on a Mac**; it installs nothing by itself. `org.vulti.blood` 26.46 (4422): it touches the installed app's vault and keys |
 | iPhone | built by the iOS agent: `sh scripts/test-now/iphone.sh DEVICE`, "iPhone" below; it ends with the path of `VultiBlood.app`, its SHA-256 and the two lines that install and start it | printed by the script | the same checkout as the Mac's | **the script has never run on a Mac**; it installs nothing by itself. `org.vulti.blood` 26.46 (4422): it goes OVER the installed app, its vault and its keys; there is no trial build for a phone |
 | Apple Watch | built by the iOS agent: steps W0 to W6 in "Apple Watch" below | | 071fb4fd0, with a compiler of its own for the watch (vulti/targets-watch 58cbbf01 and one line changed) | **none of it has run on a Mac**: the first run may stop at W3, W4 or W5. Useful only with the iPhone app of this tree under `org.vulti.blood`: allowed under the four conditions below |
@@ -183,8 +183,53 @@ ls /tmp/ext    # vulti-blood-try-26.46.4422.zip is the one to load unpacked
 
 On Linux the whole of it is `VULTI_CHROME_ID=- VULTI_EDGE_ID=- sh release/build.sh extensions OUT`, which also
 searches the result. These talk to the native host `com.vulti.blood.host`, the release name: a trial app
-("Vulti Blood Try", host `com.vulti.blood.try.host`) does not answer them. Which app build goes beside them on a Mac,
-and the steps per browser: awaited (extensions session).
+("Vulti Blood Try", host `com.vulti.blood.try.host`) does not answer them. The `chrome` and `edge` zips are refused by the app
+until a store has given them an id; a release-named app takes the `try` zip.
+
+**Brave or Chrome on the Mac, with the trial app** (the extensions session; works without a profile; the installed app
+is not touched). The extension comes with the app: no zip is needed and the names always match. From a clean checkout
+of `vulti-wip/ext-mac-0.0.27` 5a5418f12 (the train plus one commit, without which the Mac's extension and helper
+scripts refuse Blood 0.0.27); blood 0.0.27 as `release/pins` has it, node, Xcode; `C` is the certificate of
+243DQ8379V, `V` a clone of vultisig/vulti at v26.9:
+
+```sh
+export VB_TRIAL=try BLOOD_SRC=<vultisig/blood> BLOOD_STD_STORE=<its std>
+N=$(sh mac/ui-shell/own-name.sh NAME)          # must say: Vulti Blood Try
+mac/ui-shell/app.sh APP
+mac/ui-shell/helpers.sh --folder "$N" HELP
+mac/ui-shell/bundle.sh --screens --exe APP/vulti-ui --helper HELP/vulti-mcp --helper HELP/vulti-native-host --words $V/i18n/words --extension blood/ext/browser --sign "$C" --out OUT
+```
+
+Then, a person:
+1. Start "Vulti Blood Try", make a test vault, then quit Brave whole and start it again.
+2. `brave://extensions`, Developer mode on, "Load unpacked", Command-Shift-G, paste:
+   `~/Library/Application Support/Vulti Blood Try/Vulti Extension`
+3. Pin it, open a login page, press its button: the app asks for you, then it fills. There is no pairing step. If the
+   popup says the app isn't reachable, start the app, then Brave again.
+
+The app writes its host file into Chrome's folder too, since Brave reads it there. Firefox: load the `.xpi` as a
+temporary add-on (`about:debugging`); it forgets it when it quits.
+
+**Safari and AutoFill on the Mac with the trial app: BLOCKED until the owner makes two development profiles** (team
+243DQ8379V, group and keychain group `243DQ8379V.org.vulti.blood.try.shared`): `org.vulti.blood.try` and
+`org.vulti.blood.try.autofill`, each with AutoFill Credential Provider, App Groups and Keychain Sharing. Then, with
+`N` and `HELP` as above:
+
+```sh
+mac/ext/one/build.sh ONE mac
+mac/ext/plugins.sh --browser blood/ext/browser --one ONE --profile autofill.provisionprofile --sign "$C" PLUG
+mac/ui-shell/bundle.sh --screens --exe ONE/vulti-app --library ONE/libvulti_blood.dylib --helper HELP/vulti-mcp --helper HELP/vulti-native-host --words $V/i18n/words --plugin PLUG/VultiSafari.appex --plugin PLUG/VultiAutoFill.appex --profile app.provisionprofile --sign "$C" --out OUT2
+```
+
+Person: start the app; Safari, Settings, Extensions, switch it on; System Settings, General, AutoFill & Passwords,
+switch it on.
+
+Known not to work, or never seen: Safari's extension has never run in Safari; AutoFill of this tree has never filled
+on a Mac. With the vault locked a 2FA code is filled only for a login with "Code on one device" on. On the iPhone a
+code that needs another device is not fetched by the panel, and there are no suggestions above the keyboard. The
+shortcut Command-Shift-L is the released extension's too: with both on, press the button. Checked, all on Linux by
+scripts with the pinned compiler: the extension with an app of this tree in Chromium, 174 of 174; **none of the Mac
+commands above has been run**.
 
 ### Mac
 (the shell session)
