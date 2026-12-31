@@ -91,7 +91,7 @@ Most Vulti comparisons here use [3f6bfc16](https://github.com/vultisig/vulti/tre
 ## Running it
 
 ```bash
-cargo test
+scripts/check.sh
 ```
 
 ```bash
@@ -110,8 +110,13 @@ scripts/loc.sh
 scripts/sizes.sh
 ```
 
-`cargo test` checks the Rust reference against the vectors, and the Blood
-modules against both. `vectors` regenerates the golden
+`scripts/check.sh` is the one command from a clean checkout (Blood as in
+`BLOOD_VERSION` installed): it clones Vulti beside this repository if it
+is not there (three tests read the reference's pinned files from it),
+builds the Blood libraries with `scripts/build-blood.sh`, and runs
+`cargo test`, which checks the Rust reference against the vectors, and the Blood
+modules against both. About 32 minutes and 5 GB on 4 cores;
+`scripts/check.sh --slow` adds the tests left out for their minutes (25 more). `vectors` regenerates the golden
 answers, `baseline` times the reference, `loc.sh` counts lines per module
 at the pin and `sizes.sh` reports library sizes.
 
