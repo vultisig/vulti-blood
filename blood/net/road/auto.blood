@@ -180,13 +180,18 @@ fn says_auto(txt: [u8]) -> bool {
     false
 }
 
+/// Who is dialled at once: tailcat, and iroh where nothing is lost if its session wins (`HEAD_START`).
+fn begin_round(mut s: State, now: u64) needs { road.second.Second } {
+    s.auto.far_from = now + if s.o.local && !road.second.Second.finds_direct() { HEAD_START } else { 0 }
+    s.auto.next_round = if s.o.tailcat { now } else { s.auto.far_from }
+}
+
 fn sync(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second, nearby.Nearby } {
     if s.auto.changed {
         s.auto.changed = false
         // A new round: another name, and every host is new.
         stop_auto(mut s, now)
-        s.auto.far_from = now + if s.o.local { HEAD_START } else { 0 }
-        s.auto.next_round = if s.o.tailcat { now } else { s.auto.far_from }
+        begin_round(mut s, now)
         s.auto.opens = s.auto.next_round
         s.auto.starts = []
         s.auto.early = now + ROUND
