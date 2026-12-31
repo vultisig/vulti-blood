@@ -235,8 +235,13 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         app.system.shell(s, mut sh)
         app.system.help_window(s, mut sh, Win.Help)
         // Nothing wakes a window in which nothing moves: codes tick once a second, and an open vault
-        // looks now and then whether anybody is there.
-        if s.window && s.frontmost && s.motion_active() { sh.each_frame(.OrbitFrame) }
+        // looks now and then whether anybody is there. The home moves while it can be seen, also with another program in front (decision 92).
+        match s.window_frames() {
+            .None => ()
+            .Each => sh.each_frame(.OrbitFrame)
+            .Steady => sh.every("home", std.time.Duration { ns: STEADY_FRAME.to_i64() }, .OrbitFrame)
+            .Look => sh.every("sight", std.time.Duration { ns: 500000000 }, .Tick)
+        }
         if s.window && s.ticks() { sh.every("second", std.time.Duration { ns: 1000000000 }, .Tick) }
         if s.open.there() { sh.every("idle", std.time.Duration { ns: app.autolock.LOOK.to_i64() * 1000000000 }, .LookIdle) }
         // STAND-IN: the link is looked at, not waited on.
@@ -261,6 +266,9 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         // First of all: what comes after this rings again.
         if bell is .Some(b) { b.quiet() }
         s.heed()
+        let seen = !app.host.Host.now(.Hidden).yes()
+        // The next turn says again what it waits for.
+        if seen != s.sight { s.sighted(seen); r.invalidate(.Main) }
         if s.look_idle {
             // Where the system cannot say, from the last message a person's doing sent.
             s.check_idle(ui.idle_ms() ?? (s.now - std.num.min(s.touched_at, s.now)) * 1000)

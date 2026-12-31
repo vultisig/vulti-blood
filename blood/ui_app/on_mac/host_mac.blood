@@ -86,6 +86,7 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
             }
             // The one that a no to is macOS's: the local network.
             .AppSettings => yes(ui_shell.open.network_settings())
+            .Hidden => yes(ui_shell.app.hidden())
             .Joins | .Pasted { .. } | .CameraShot { .. } => .No
             .CameraSettings => yes(ui_shell.open.camera_settings())
             .CameraSees { camera, on } => {

@@ -463,7 +463,7 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
             // Still clean up any temporary preview left by an older build.
             .LookGone => yes(app.looks.clear(root))
             .Permits => .Text { text: "" }
-            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Joins | .Tongue => .No
+            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Joins | .Hidden | .Tongue => .No
         }
     }
 }
