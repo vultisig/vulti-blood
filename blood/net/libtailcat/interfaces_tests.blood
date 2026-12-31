@@ -1,0 +1,54 @@
+namespace libtailcat
+
+fn four(name: str, a: u8, b: u8, c: u8, d: u8) -> Place {
+    Place { name: std.bytes.of_str(name), up: true, loops: false, ip: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, a, b, c, d], mask: [0xff; 16] }
+}
+fn six(name: str, head: [u8; 8], last: u8, bits: u64) -> Place {
+    let p = Place { name: std.bytes.of_str(name), up: true, loops: false, ip: [0; 16], mask: [0; 16] }
+    for i in 0..8u64 { p.ip[i] = head[i] }
+    p.ip[15] = last
+    for i in 0..bits / 8 { p.mask[i] = 0xff }
+    p
+}
+const HOME: [u8; 8] = [0x20, 1, 0xd, 0xb8, 0, 0, 0, 1]
+const OTHER: [u8; 8] = [0x20, 1, 0xd, 0xb8, 0, 0, 0, 2]
+const LINK: [u8; 8] = [0xfe, 0x80, 0, 0, 0, 0, 0, 0]
+const SITE: [u8; 8] = [0xfd, 0x12, 0x34, 0x56, 0, 0, 0, 1]
+const INNER: [u8; 8] = [0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0, 0, 0]
+
+/// The last byte of each, in order.
+fn lasts(all: [Place]) -> Vec<u8> { let b = chosen(all); let out: Vec<u8> = []; for i in 0..b.len() / 16 { out.push(b[16 * i + 15]) }; out }
+
+test "the other device hears IPv4 and IPv6 of every interface, and no more than Go tells" {
+    let down = four("en1", 192, 168, 2, 9)
+    down.up = false
+    let mine = four("lo0", 10, 0, 0, 3)
+    mine.loops = true
+    assert lasts([four("lo0", 127, 0, 0, 1), mine, six("lo0", [0; 8], 1, 128), six("en0", LINK, 2, 64), six("en0", SITE, 3, 64), six("utun3", INNER, 4, 48), down,
+        four("en0", 169, 254, 1, 5), four("utun3", 100, 64, 0, 6), four("rmnet0", 100, 127, 0, 7), four("ztabc", 10, 1, 1, 8), six("wt0", OTHER, 9, 64),
+        four("en0", 192, 168, 1, 10), four("arc", 100, 115, 92, 11), four("arc", 100, 115, 93, 12), four("x", 100, 115, 94, 13), four("x", 100, 63, 0, 14), four("x", 100, 128, 0, 15),
+        six("en0", HOME, 16, 64)]) == [10u8, 11, 12, 14, 15, 16]
+}
+
+test "two addresses of one IPv6 network on an interface, and not a third; another network, prefix or interface counts by itself" {
+    assert lasts([six("en0", HOME, 1, 64), six("en0", HOME, 2, 64), six("en0", HOME, 3, 64), six("en0", OTHER, 4, 64), six("en1", HOME, 5, 64), six("en0", HOME, 6, 128)]) == [1u8, 2, 4, 5, 6]
+}
+
+test "of a link or a site alone only if there is nothing better, and loopback only if there is nothing at all" {
+    let (link, site, loop_, far) = (four("en0", 169, 254, 1, 1), six("en0", SITE, 2, 64), four("lo", 127, 0, 0, 3), six("en0", LINK, 4, 64))
+    assert lasts([link.clone(), site.clone(), loop_.clone(), far.clone()]) == [1u8, 2]
+    assert lasts([loop_.clone(), far.clone()]) == [3u8]
+    assert lasts([far]) == []
+}
+
+test "the system's own list: this machine's IPv4 addresses are in it, as std tells them" {
+    provide { std.Unsafe } { provide { AddressesC, std.sys.Net.Live } {
+        let b = by_c()
+        assert b.len() >= 16
+        assert b.len() % 16 == 0
+        let theirs = std.sys.Net.local_addrs() catch { _ => [] }
+        let known = 0u64
+        for i in 0..b.len() / 16 { for t in theirs { if std.bytes.eq(b[16 * i + 12..16 * i + 16], t.octets()) { known += 1 } } }
+        assert known == b.len() / 16
+    } }
+}

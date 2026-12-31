@@ -950,6 +950,7 @@ pub fn tend(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     s.dress()
     // tailcat's relays: a public file, read as the Swift app reads it (Tailcat.swift 86-105). It says nothing of anybody.
     if app.link.Link.map_wanted() is .Some(url) { s.ask(.App, .Fetch { url, accept: "application/json", most: 1 << 20 }, .Sharing { wanted: .RelayMap }) }
+    if app.system.wants_network(s) { app.link.Link.near() }
     app.auto.turn(mut s)
     app.tend_shared_file(mut s)
     look_at_links(mut s)

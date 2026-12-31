@@ -1,0 +1,84 @@
+diff --git a/blood/ui_app/on_mac/real_app.blood b/blood/ui_app/on_mac/real_app.blood
+index 3e3f10b3d..77728807a 100644
+--- a/blood/ui_app/on_mac/real_app.blood
++++ b/blood/ui_app/on_mac/real_app.blood
+@@ -12,11 +12,11 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
+     let home = std.sys.Env.var("HOME") ?? ""
+     if home.is_empty() { say("no home folder"); return 3 }
+     provide {
+-        objc.Runtime, objc.ClassRuntime, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.app.Mac, ui_shell.settings.Sys, ui_shell.words.Cf, ui_shell.keychain.Sec, ui_keys.Swift, ui_shell.times.Sys, ui_shell.shared.Accounts, ui_shell.notice.Sys, std.sys.FsSys
++        objc.Runtime, objc.ClassRuntime, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.app.Mac, ui_shell.settings.Sys, ui_shell.words.Cf, ui_shell.keychain.Sec, ui_keys.Swift, ui_shell.times.Sys, ui_shell.shared.Accounts, ui_shell.notice.Sys, libtailcat.Interfaces, std.sys.FsSys
+     } { real_app_in(home) }
+ }
+ /// Since 0.0.27 a function gives out a layer over the system's calls only if it was handed those.
+-fn real_app_in(home: str) -> u8 needs { objc.Runtime, objc.ClassRuntime, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.app.Mac, ui_shell.settings.Sys, ui_shell.words.Cf, ui_shell.keychain.Sec, ui_keys.Swift, ui_shell.times.Sys, ui_shell.shared.Accounts, ui_shell.notice.Sys, std.sys.FsSys, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
++fn real_app_in(home: str) -> u8 needs { objc.Runtime, objc.ClassRuntime, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.app.Mac, ui_shell.settings.Sys, ui_shell.words.Cf, ui_shell.keychain.Sec, ui_keys.Swift, ui_shell.times.Sys, ui_shell.shared.Accounts, ui_shell.notice.Sys, libtailcat.Interfaces, std.sys.FsSys, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
+     provide { objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool, ui_shell.keychain.Items.Live, ui_shell.words.Words.Live, ui_keys.Keys.Live, ui_shell.times.Times.Live, app.keys_mac.Touch } {
+         // As `watched` asks, but before a key or a file is touched.
+         if !app.own_name.may_start(ui_shell.app.identifier()) { say("this program is for a bundle of the identifier ${app.own_name.ID}: it does not start"); return 3 }
+@@ -43,7 +43,7 @@ fn real_app_in(home: str) -> u8 needs { objc.Runtime, objc.ClassRuntime, objc.Bl
+             defer std.sync.Shared.with_mutex<app.device_keys.All, ()>(all, |mut a: app.device_keys.All| a.wipe())
+             let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+             defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+-            let result = provide { app.leave.C, app.places.Mounted(routes), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.host.Desk(own.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System, ui_shell.shared.Folder.Live(app.own_name.ACCOUNTS.clone()) } { provide { app.accounts.Beside } {
++            let result = provide { app.leave.C, app.places.Mounted(routes), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.host.Desk(own.clone(), table), std.sys.Threads.Live, libtailcat.Trust.Here, ui_shell.shared.Folder.Live(app.own_name.ACCOUNTS.clone()) } { provide { app.accounts.Beside } {
+                 let called = ui_shell.words.Words.computer() ?? "Mac"
+                 let store = app.keys_mac.own()
+                 let held = app.net_identity.read(store)
+diff --git a/ios/ui_shell/entry.blood b/ios/ui_shell/entry.blood
+index 840c22c56..59a39084f 100644
+--- a/ios/ui_shell/entry.blood
++++ b/ios/ui_shell/entry.blood
+@@ -33,9 +33,11 @@ struct Kept {
+     told: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>
+ }
+ /// A relay's certificates are judged by Apple, tailcat's and iroh's: an iPhone tells no roots. No state, and called on threads of its own.
+-layer AskApple: libtailcat.Trust needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec } {
++layer AskApple: libtailcat.Trust needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces } {
+     fn who() -> libtailcat.Who { .App }
+     fn trusts(chain: Vec<Vec<u8>>, host: str) -> bool { ui_shell.judge.trusts(chain, host) }
++    /// All that Go tells the other device, IPv6 too.
++    fn ends() -> Vec<u8> { libtailcat.interfaces() }
+ }
+ 
+ layer Told(told: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>): app.notices.Notices {
+@@ -259,10 +261,10 @@ fn clear_temporary(startup: bool = false) needs { PhoneSheets, std.sys.Fs, std.o
+ }
+ 
+ fn start_phone(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, resume: Option<app.places.Mount> = .None) -> u64 needs { std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+-    provide { objc.Runtime, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } { started(begun, previous, wake, resume) }
++    provide { objc.Runtime, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } { started(begun, previous, wake, resume) }
+ }
+ /// Since 0.0.27 a function gives out a layer over the system's calls only if it was handed those.
+-fn started(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, resume: Option<app.places.Mount>) -> u64 needs { objc.Runtime, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
++fn started(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, resume: Option<app.places.Mount>) -> u64 needs { objc.Runtime, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+     let h = opened(begun, previous, wake, resume)
+     if h != 0 {
+         let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
+@@ -276,7 +278,7 @@ fn started(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, resume:
+     h
+ }
+ /// The way to other devices, where there is none yet: at the start, and at each return to the front if that failed.
+-fn begin_road(mut k: Kept) needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Threads, std.os.Libc } {
++fn begin_road(mut k: Kept) needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Threads, std.os.Libc } {
+     if k.scripted || !k.way.is_empty() { return }
+     let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")
+     app.with_iroh(mut o, k.identity, app.host.stored(k.folder, .Flag { key: app.system.IROH_OFF }).yes())
+@@ -287,7 +289,7 @@ fn begin_road(mut k: Kept) needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.
+         }
+     }
+ }
+-fn begin_road_again(h: u64) needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Threads, std.os.Libc } {
++fn begin_road_again(h: u64) needs { ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Threads, std.os.Libc } {
+     if h == 0 { return }
+     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
+     std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| begin_road(mut k))
+@@ -382,7 +384,7 @@ layer PlainBar: BarMaterial {
+ @export("blood_ios_event")
+ pub fn phone_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 {
+     provide { std.Unsafe, ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+-        if kind == ui.ios.EV_EXTERNAL && a == FOREGROUND { provide { std.sys.Threads.Live, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec } { begin_road_again(h) } }
++        if kind == ui.ios.EV_EXTERNAL && a == FOREGROUND { provide { std.sys.Threads.Live, ui_shell.cf.Sys, ui_shell.cf.Lists, ui_shell.judge.Sec, libtailcat.Interfaces } { begin_road_again(h) } }
+         let flags = provide { PhoneBar, LiveActions, LiveSheets } { event_drawing(h, kind, mods, a, b, now, still, text) }
+         if kind != END { provide { WatchKit } { watch_out(h, kind == ui.ios.EV_EXTERNAL && is_watch(a)) } }
+         phone_display(h, false)

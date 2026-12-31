@@ -1,6 +1,7 @@
 """Where the time of a dial goes: dialtime.py GO.so BLOOD.so RELAY_JSON ROUNDS MS ...   (./live.sh ... dialtime ROUNDS MS ...)
 MS: a round trip between a device and the relay; so there and back between two devices takes twice that. Relay alone. The server speaks first, as in
 automatic sync. For each pairing, the rounds in turns, medians in ms, and in round trips to the relay:
+With START=1 instead: what a server costs that has just begun: a client dials it as soon as server_start has returned, and again a second later.
 With BULK=N instead (N of the sizes) what an open connection carries, one way, from the first byte written to the other side's word that it has all, in ms:
   up, down of 100 B, 100 KB, 1 MB and 16 MB, the first of them right after the dial; and small: ten writes of 100 B at once, then their answer; the same after a second of rest.
   dial    client_new to a connection     word   to the server's first 100 bytes    ask    100 bytes there and 100 back on it    again   a new client, at once"""
@@ -179,7 +180,25 @@ for ms in all_ms if os.environ.get("BULK") else []:
     names = [f"{w}{n}" for n in ("100B", "100K", "1M", "16M") for w in ("up", "down")][:2 * len(SIZES)] + ["small", "rested"]
     for (sn, cn), r in got.items():
         print(f"{ms:4} ms  {cn:5} dials {sn:5}  " + "  ".join(f"{w} {statistics.median(x):.0f}" for w, x in zip(names, zip(*r))), flush=True)
-if os.environ.get("BULK"):
+for ms in all_ms if os.environ.get("START") else []:
+    port = proxy(ms / 2000)
+    got = collections.defaultdict(list)
+    for _ in range(rounds):
+        for sn, l in libs.items():
+            s = U64(need(l.handle("server_new", J({"region": region(port)}))))
+            need(l.plain("server_start", s, l.token(10)))
+            identity = json.loads(need(l.text("info", s, NONE)))
+            ln = U64(need(l.handle("server_listen", s, NONE, 47824, 1)))
+            threading.Thread(target=host, args=(l, ln), daemon=True).start()
+            dial = once(libs["go"], identity["address"])[0]
+            time.sleep(1)
+            warm = once(libs["go"], identity["address"])[0]
+            got[sn].append((dial, warm))
+            l.close(s)
+    for sn, r in got.items():
+        d, w = (statistics.median(x) * 1000 for x in zip(*r))
+        print(f"{ms:4} ms  {sn:5} serves: dialled as it starts {d:.0f}, a second later {w:.0f}: the start costs {d - w:.0f}", flush=True)
+if os.environ.get("BULK") or os.environ.get("START"):
     os._exit(0)
 
 for ms in all_ms:

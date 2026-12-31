@@ -6,15 +6,15 @@ namespace app.system
 pub const FIRST_RUN: str = "firstRunDone"
 
 @derive(Copy, Eq, Show) pub enum Stand { Not, Asking, On, Off }
-pub struct Permits { network: Stand = .Not, person: Stand = .Not, fill: Stand = .Not, passkeys: Stand = .Not, extension: Stand = .Not, rows: Vec<ui_shell.jobs.Permission> = [], codes: bool = false }
+pub struct Permits { network: Stand = .Not, person: Stand = .Not, fill: Stand = .Not, passkeys: Stand = .Not, extension: Stand = .Not, rows: Vec<ui_shell.jobs.Permission> = [], codes: bool = false, browsers: bool = false }
 
-fn Permits.of(a: Permits, what: ui_shell.jobs.Permission) -> Stand { match what { .Network => a.network, .Person => a.person, .Fill => a.fill, .Passkeys => a.passkeys, .Extension => a.extension } }
-fn Permits.put(mut a: Permits, what: ui_shell.jobs.Permission, to: Stand) { match what { .Network => a.network = to, .Person => a.person = to, .Fill => a.fill = to, .Passkeys => a.passkeys = to, .Extension => a.extension = to } }
+fn Permits.of(a: Permits, what: ui_shell.jobs.Permission) -> Stand { match what { .Network => a.network, .Person => a.person, .Fill => a.fill, .Passkeys => a.passkeys, .Extension => a.extension, .Browsers => .Not } }
+fn Permits.put(mut a: Permits, what: ui_shell.jobs.Permission, to: Stand) { match what { .Network => a.network = to, .Person => a.person = to, .Fill => a.fill = to, .Passkeys => a.passkeys = to, .Extension => a.extension = to, .Browsers => () } }
 
 /// The rows, as the app's own system layer names them (`Now.Permits`): the page knows no system by name.
 fn permits_named(names: str) -> Vec<ui_shell.jobs.Permission> {
     let rows: Vec<ui_shell.jobs.Permission> = []
-    for n in names.split(" ") { match n { "network" => rows.push(.Network), "person" => rows.push(.Person), "fill" => rows.push(.Fill), "passkeys" => rows.push(.Passkeys), "extension" => rows.push(.Extension), _ => () } }
+    for n in names.split(" ") { match n { "network" => rows.push(.Network), "person" => rows.push(.Person), "fill" => rows.push(.Fill), "passkeys" => rows.push(.Passkeys), "extension" => rows.push(.Extension), "browsers" => rows.push(.Browsers), _ => () } }
     rows
 }
 
@@ -26,6 +26,11 @@ fn first_run(mut s: app.App) needs { app.host.Host } {
     let app.host.Said.Text { text } = app.host.Host.now(.Permits) else { return }
     if app.host.Host.now(.Flag { key: FIRST_RUN }).yes() { return }
     s.system.allowed.rows = permits_named(text)
+    // The other browsers, if there are any here. Each has steps of its own, and nobody tells whether they were taken.
+    if s.system.allowed.rows.contains(.Browsers) {
+        look_for_browsers(mut s)
+        if s.system.browsers.here.is_empty() { s.system.allowed.rows.retain { x => x != .Browsers } }
+    }
     s.system.allowed.codes = text.split(" ").contains("codes")
     s.screen = .System { screen: .Welcome }
     s.version += 1
@@ -68,6 +73,13 @@ fn permit(mut s: app.App, what: ui_shell.jobs.Permission) {
     for x in s.system.allowed.rows { if s.system.allowed.of(x) == .Asking { return } }
     // Two things in Settings, of which no question of the system's does both: they have a page.
     if what == .Fill { s.screen = .System { screen: .FillSteps }; return }
+    if what == .Browsers {
+        // One is opened by the row itself; several are named under it.
+        if s.system.browsers.here.len() == 1 { s.todo.push(.System { work: .Steps { browser: s.system.browsers.here[0] } }) } else { s.system.allowed.browsers = !s.system.allowed.browsers }
+        return
+    }
+    // Safari's own steps, where Safari is not the system's one browser.
+    if what == .Extension && s.words.os == .Mac { s.todo.push(.System { work: .Steps { browser: SAFARI } }); return }
     match s.system.allowed.of(what) {
         .On | .Asking => ()
         // The system asks once. After a no it is Settings.
@@ -111,7 +123,11 @@ fn draw_permissions(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
                     .Person => permission(s, mut v, "person", what, "person.badge.key", s.t("Touch ID"), s.t("Checks it's you before anything opens or fills."), c)
                     .Fill => permission(s, mut v, "fill", what, "key.viewfinder", s.t(if s.system.allowed.rows.contains(.Passkeys) { "AutoFill" } else { "AutoFill and passkeys" }), s.t("Signs you in to apps and websites."), c)
                     .Passkeys => permission(s, mut v, "passkeys", what, "key", s.t("Passkeys"), s.t("Signs you in without a password."), c)
-                    .Extension => permission(s, mut v, "extension", what, "puzzlepiece.extension", s.t("Browser extension"), s.t("Fills and saves logins in your browser."), c)
+                    .Extension => permission(s, mut v, "extension", what, if s.words.os == .Mac { "safari" } else { "puzzlepiece.extension" }, s.t(if s.words.os == .Mac { "Safari extension" } else { "Browser extension" }), s.t("Fills and saves logins in your browser."), c)
+                    .Browsers => {
+                        permission(s, mut v, "browsers", what, "puzzlepiece.extension", s.t("Browser extension"), s.t("Fills and saves logins in your browser."), c)
+                        if s.system.allowed.browsers { browser_buttons(s, mut v, first_width(s), 0.0, c) }
+                    }
                 }
             }
         }
