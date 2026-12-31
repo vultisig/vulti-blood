@@ -16,7 +16,7 @@ ios	S	red	reports/review-2026-12-30/secure.md	**S4. iPhone: what is exported lie
 android	S	red	reports/review-2026-12-30/secure.md	**S6. Android: with a system picker open the vault is not locked.	not locked while a system picker is open
 linux	S	red	reports/review-2026-12-30/secure.md	**S7. A crash can write the open vault to disk on Linux.	a crash can write the open vault to disk
 wasm	S	red	reports/web/demo.md	nothing is claimed for constant time or for wiping in a browser	no wiping or constant time claimed in a browser
-android,linux,windows	T	red	reports/review-2026-12-30/secure.md	**S8. The network identity is a plain file on Android, Linux and Windows.	network identity is a stand-in plain file
+android,windows	T	red	reports/review-2026-12-30/secure.md	**S8. The network identity is a plain file on Android, Linux and Windows.	network identity is a stand-in plain file
 ios	T	red	reports/review-2026-12-30/apple-docs.md	### 2. The app for a physical iPhone is not source on main	main builds with stand-in software keys; scripted mode in entry.blood
 mac	T	unknown	reports/review-2026-12-30/secure.md	**S11. The build that may be photographed is told by its name alone.	a screenshot build is told by its name; no sweep of a shipped build for test doors
 mac,ios,watch,android,wear,windows,linux,safari,chrome,edge,firefox,wasm	C	unknown	reports/review-2026-12-30/core.md	**The apps ship by 0.0.25; nothing here was tested on it.**	7,120,312 cases 0 wrong, but on 0.0.22; the apps build with 0.0.25 (0.0.27 ordered)
@@ -72,11 +72,9 @@ watch	P	red	reports/production/watch-apple.md	Over 1.00, three of 16	three of 16
 watch	H	red	reports/production/watch-apple.md	| Real hardware | **none** |	no real watch has run it
 watch	V	unknown	reports/production/watch-apple.md	| Core against the Rust, on the compiler that builds the app |	0.0.27 owed
 mac,ios,android,windows,linux	S	unknown	reports/review-2026-12-30/secure.md	**S1. The disk says which vault was open, twice.	decoy told from vault at c513f7a1 (disk and screen); mended in aca0f510, onlooker 0 of 7,811 per that commit; not re-reviewed
-linux	T	red	reports/production/release.md	| Linux app, release build |	release/check.py: 1 of 38 needles left in the packages (network identity in a plain file); 17 in a test build; branch vulti-wip/release, 0.0.23
 mac	T	unknown	reports/production/release.md	| `release/gate.sh` |	release-kind IR on Linux: 0 of 38 needles (test kind 21); no built Mac bundle swept; lab names in TestGroup.h are outside the IR
 ios	T	red	reports/production/release.md	| iPhone entry |	device entry is source on vulti-wip/release, not compiled; main.m and TestGroup.h still hold lab names and a scripted read
 chrome,edge,firefox	T	unknown	reports/production/release.md	| `release/build.sh extensions` |	store packages: 0 of 38 needles, same bytes twice; on vulti-wip/release only
-linux	E	red	reports/production/release.md	| `release/build.sh linux-amd64` |	one command, same bytes in two checkouts, but ends red on the check; 0.0.23; not on main
 chrome,edge,firefox	E	unknown	reports/production/release.md	| `release/build.sh extensions` |	one command, same bytes twice; a rehearsal on the branch; a store copy cannot yet reach the app
 mac,ios	E	unknown	reports/production/release.md	| Apple scripts |	scripts written, run on no Mac
 all	D	red	reports/production/release.md	| One pin file |	only release/ reads the pin file; ten toolkit pins and three compilers remain in platform scripts
@@ -87,3 +85,5 @@ mac,ios	I	unknown	reports/upgrade/report.md	| Apple's names, app folder and app 
 all	G	green	reports/handoff/mac/QUEUE.md	**main is green 658cd59e	gate green, Linux only: fast 787/787, slow 14/14, onlooker 0 of 7,720, walk 489/0, release gate 0 of 40, at 658cd59e
 mac,ios,android,windows,linux	M	unknown	reports/handoff/mac/QUEUE.md	**main is green 658cd59e	gate green on Linux at 658cd59e (787/787, slow 14/14); later commits and other platforms not covered; walks, fuzzing, bad networks not re-reported together
 wear	P	green	reports/production/watch-wear.md	| Speed | 21 of the watch's 22 calls at or under the Rust	21 of 22 calls at or under the Rust, 0.467 over all (arm64, qemu, no watch); packSummary first call accepted by the coordinator; library 1.4 MB against 6.4
+linux	T	unknown	reports/production/release.md	**0 of 41 marks** in the Linux packages	network identity moved to the keyring; 0 of 41 marks, one build at 2b87cc4; a newer 0 of 52 run is reported by the release session, not yet on a page on main
+linux	E	unknown	reports/production/release.md	**0 of 41 marks** in the Linux packages	one command builds and the check passes; same bytes, second machine and arm64 not shown on main
