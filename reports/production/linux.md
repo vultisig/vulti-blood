@@ -94,7 +94,7 @@ The released app asks one after the other, this one four at once, as the Mac's.
 
 `checks/linux/pair.py`, new: two of this app on two desktops of one computer, in one closed network: a vault of two devices made and its key checked, logins and a file synced, each opened by the other's code (from a picture of its screen; there is no camera here), saves while locked, renamed on both. 34 of 34 on both desktops. Of two edits made while they could not speak, the later one is on both, 15 to 28 s after they can again. Until then both say "Linked" and the minute of the last sync.
 
-`checks/linux/share.py`, new: two people, each with a vault of their own, in a closed network with a relay of the test's (`closed.py`): the owner says no, then yes; the other finds by Get what is shared and nothing else; a change follows in 14 s; an edit comes back and waits for the owner's yes; removed, it is gone there. 20 of 20 on both desktops.
+`checks/linux/share.py`, new: two people, each with a vault of their own, in a closed network with a relay of the test's (`closed.py`): the owner says no, then yes; the other finds by Get what is shared and nothing else; a change follows in 14 s; an edit comes back and waits for the owner's yes; removed, it is gone there. Then by kinds: a note and a file are there 3 to 4 s after the switch, the file byte for byte; a member's new login is the owner's by itself, an edit of a note waits for the yes; files off for this one member, and one login no more shared, go from there and leave the rest. 36 of 36 on both desktops.
 
 `checks/linux/three.py`, new: a vault of three devices; one is lost and replaced, and the old one is refused by the others. 15 of 15 on both desktops.
 
@@ -206,4 +206,4 @@ Of the Linux workspace's tests picked by name, 120 of 122 pass. The two others f
 - The breach check and Help against the real servers.
 - Firefox and Flatpak browsers: the files are written and tested as files, no such browser has run.
 - Real polkit, logind, NetworkManager, portal, camera, graphics card, a PC without AVX.
-- The features row by row: 143 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 85 of them whole. Most of what is left needs another system's part, or a page not yet walked.
+- The features row by row: 143 of 197 owed rows have a check of their own (`reports/linux/rows.tsv`), 90 of them whole. Most of what is left needs another system's part, or a page not yet walked.

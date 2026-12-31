@@ -92,16 +92,16 @@ row	feature	state	seen by	stand-ins
 134	"Opened with your key": what to do next	part	seen in every run	
 138	Show an entry in the decoy	works	checks/linux/daily.py decoy	
 140	Any other valid name opens the decoy vault; it looks like a real one	works	checks/linux/vault.py wrong	
-143	Choose what is shared: everything, or by kind	part	checks/linux/share.py give: one login of two. By kind not switched	a relay on this computer
-144	Share or stop sharing one entry	part	checks/linux/share.py give: shared. Stopping it for one entry not run	a relay on this computer
+143	Choose what is shared: everything, or by kind	works	checks/linux/share.py give, kinds: one login of two; notes and files switched on	a relay on this computer
+144	Share or stop sharing one entry	works	checks/linux/share.py give, less	a relay on this computer
 145	Show a share code (QR, Copy code, Send code)	part	checks/linux/share.py give: the code and Copy are there; checks/linux/bot.py join: copied, and joined by it. The code goes over as a picture of the screen	a relay on this computer
 146	"Share with ‹name›?" Share or Don't	works	checks/linux/share.py give: Don't, then Share	a relay on this computer
-147	Progress of a share, files after	part	checks/linux/share.py follow: a change of the owner's. A file and the progress not run	a relay on this computer
+147	Progress of a share, files after	part	checks/linux/share.py follow, kinds: a change, a note, a file, the last byte for byte. The progress line not looked at: a small file	a relay on this computer
 148	Take shared logins by scanning someone's code	works	checks/linux/share.py give: found by Get, on a computer that is locked	a relay on this computer
-150	What a member may see and change: one page per member	part	checks/linux/share.py member: the page. Nothing changed on it	a relay on this computer
+150	What a member may see and change: one page per member	works	checks/linux/share.py member, less: a choice for one, the default stays for the others	a relay on this computer
 151	Remove a member	works	checks/linux/share.py remove	a relay on this computer
-152	A member's edits and new logins come back to the owner	part	checks/linux/share.py follow: an edit, after the owner's yes. A new login not run	a relay on this computer
-153	A member edits a shared note, or opens a shared file	part	checks/linux/share.py follow: a login. A note and a file not run	a relay on this computer
+152	A member's edits and new logins come back to the owner	works	checks/linux/share.py follow, back	a relay on this computer
+153	A member edits a shared note, or opens a shared file	works	checks/linux/share.py kinds, back	a relay on this computer
 154	The vault's devices, with last sync	works	checks/linux/pair.py devices	
 155	Add a third device, or replace one	part	checks/linux/three.py replace: a lost one replaced, with one other device. A third added to two not run	
 156	Join an existing vault as the new device	works	checks/linux/three.py replace	

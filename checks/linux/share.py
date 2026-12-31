@@ -3,7 +3,7 @@
 RELAY: relay/main.go, built with the go.mod of checks/net/derp. Lines name their row of reports/linux/released-rows.tsv."""
 import os, shutil, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import closed
-RUN = closed.enter(sys.argv[4]); from people import One, end, ok, play
+RUN = closed.enter(sys.argv[4]); from people import One, end, ok, play, wait
 APP, HOW = sys.argv[1] + "/bin/vulti-blood", (sys.argv[5:] or ["x11"])[0]; W = tempfile.mkdtemp(prefix="vshare")
 def person(host, vault): shutil.copytree(vault, f"{W}/{host}", ignore=lambda _, f: [x for x in f if x.endswith((".sock", "-x11", "-wayland"))]); return One(HOW, f"{W}/{host}/made", host, APP, own_net=False)
 A, B = person("anna-pc", sys.argv[2]), person("bert-pc", sys.argv[3])
@@ -25,11 +25,33 @@ def follow():
     if not came: A.tap("Lock"); unlock(A)
     A.tap("1 saved login to review", t=60); print(f"      after {time.time() - t:.0f} s"); ok(152, "it comes back to the owner, who sees what it changes", A.has("from bert")); A.tap("Update"); time.sleep(.8); A.home(); A.pick("birch.example"); ok(152, "and is in the vault after a yes", A.has("from bert"))
     A.home(); B.home(); B.tap("Add"); B.tap("Login", role="menu item"); time.sleep(.6); print("     ", B.names()); B.home()
+def until(d, what, f, t=100):
+    """What the other did is here after some seconds; said how many."""
+    t0 = time.time()
+    while time.time() - t0 < t:
+        if f(): print(f"      {what}: after {time.time() - t0:.0f} s"); return True
+        time.sleep(4)
+    return False
+def sharing(*page): A.home(); A.tap("Settings"); A.pick("Sharing"); [(time.sleep(.5), A.pick(x)) for x in page]; time.sleep(.5)
+def kinds():
+    A.home(); A.tap("Files", role="radio button"); A.tap("Add"); A.tap("New Note", role="menu item"); time.sleep(.6); A.type("Shed plan"); A.key("Return"); A.type("paint it red"); time.sleep(.8); A.tap("Back"); time.sleep(.6)
+    open(W + "/doc.txt", "w").write("a file for bert\n" * 50); A.files(W + "/doc.txt"); A.tap("Add"); A.tap("File", role="menu item"); A.tap("Save", t=20); time.sleep(1.2); A.home(); A.tap("Passwords", role="radio button")
+    sharing(); A.tap("Notes", role="toggle button"); time.sleep(.4); A.tap("Files", role="toggle button"); ok(143, "two kinds switched on: all of each", A.has("Notes, 1 of 1 shared", "Files, 1 of 1 shared", "Logins, 1 of 2 shared")); A.home(); B.home(); B.lock()
+    ok(147, "a note is there by itself, on a locked computer", until(B, "the note", lambda: (B.get("Shed"), B.has("Shed plan", wait=2))[1])); ok(147, "and the file", until(B, "the file", lambda: (B.get("doc"), B.has("doc.txt", wait=2))[1])); B.files(W + "/got.txt"); B.tap("Save…"); ok(153, "a shared file saved from there is the owner's, byte for byte", wait(lambda: open(W + "/got.txt").read() == open(W + "/doc.txt").read(), 10))
+def back():
+    B.home(); B.get("Shed"); B.tap("Edit"); B.tap("Text"); B.key("ctrl+a"); B.type("paint it green"); B.tap("Save"); time.sleep(1); ok(153, "a member's edit of a note waits for the owner", B.has("tester@anna-pc gets it at their next unlock."))
+    B.home(); B.tap("Add"); B.tap("Login", role="menu item"); B.tap("Shared by tester@anna-pc"); B.tap("Site"); B.type("www.cedar.example"); B.tap("Username"); B.type("bert"); B.tap("Password"); B.type("from-bert 44!"); B.tap("Save"); time.sleep(1); A.home(); A.lock(); unlock(A)
+    ok(152, "a member's new login is the owner's by itself", until(A, "the login", lambda: any(x.startswith("cedar.example, bert") for x in A.names()))); A.pick("cedar.example"); time.sleep(.5); A.tap("Copy password"); time.sleep(.4); ok(152, "with its password, and shared", A.pasted() == "from-bert 44!" and "checked" in A.there("Shared")["states"]); A.home()
+    ok(153, "the note's edit waits for a yes", until(A, "the note", lambda: A.has("to review", wait=1))); A.pick("1 saved"); time.sleep(.6); ok(153, "and shows what it changes", A.has("green")); A.tap("Update"); time.sleep(.8); A.home(); A.tap("Files", role="radio button"); A.tap("Shed plan, Secure note") if A.there("Shed plan, Secure note", None, 2) else A.pick("Shed plan"); time.sleep(.6); ok(153, "after the yes it is in the owner's note", A.see("green", 5) is not None, A.lines()); A.tap("Back"); A.tap("Passwords", role="radio button")
+def less():
+    sharing("tester@bert-pc"); A.pick("Same as everyone else"); time.sleep(.5); A.tap("Files", role="toggle button"); ok(150, "for this one no files, for the others as before", A.has("Files, 0 of 1 shared")); sharing(); ok(150, "the default stays", A.has("Files, 1 of 1 shared")); A.home()
+    ok(150, "the file goes there", until(B, "no file", lambda: (B.get("doc"), B.says("None found", 2))[1])); B.get("Shed"); ok(150, "and the note stays", B.has("Shed plan"))
+    sharing("tester@bert-pc", "Logins, "); A.pick("birch.example"); time.sleep(.5); A.home(); ok(144, "one login no more shared: it goes there", until(B, "no login", lambda: (B.get("birch"), B.says("None found", 2))[1])); B.get("cedar"); ok(144, "and the other stays", B.has("cedar.example"))
 def remove():
     A.home(); A.tap("Settings"); A.pick("Sharing"); A.pick("tester@bert-pc"); time.sleep(.6); r = [x for x in A.names() if "emove" in x or "top sharing" in x]; A.tap(r[-1]); ok(151, "it says what stays there", A.has("Anything they copied or saved stays"))
     if A.there("Remove", "push button", .5): A.tap("Remove", role="push button")
     time.sleep(2); A.home(); t = time.time(); gone = False
-    while time.time() - t < 100 and not gone: time.sleep(12); B.get("birch"); gone = B.says("None found", 1.5)
+    while time.time() - t < 100 and not gone: time.sleep(12); B.get("cedar"); gone = B.says("None found", 1.5)
     ok(151, "removed: Get finds it no more there", gone); print(f"      after {time.time() - t:.0f} s")
-SCENES = [give, member, follow, remove]
+SCENES = [give, member, follow, kinds, back, less, remove]
 play(SCENES); RUN.terminate(); shutil.rmtree(W, True); end()
