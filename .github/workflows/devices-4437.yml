@@ -1,0 +1,26 @@
+# The slow gate's part `devices` alone on 4437, once: gate.yml has no choice for it. This branch only; it does not land. No secrets, read-only.
+name: devices 4437
+on:
+  push:
+    branches: [vulti-wip/devices-4437]
+permissions:
+  contents: read
+env: { VT: /opt/vt-gate, BLOOD_CACHE_DIR: /opt/vt-gate/cache, VB_DB: off }
+jobs:
+  devices:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false, ref: 4f54ad9975ad27d2369643e0a166e5fa245feb8e }
+      - run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            /opt/vt-gate/compiler
+            /opt/vt-gate/src
+            /opt/vt-gate/std
+            /opt/vt-gate/std-of
+          key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
+      - run: checks/ci/tools.sh
+      - run: . "$VT/env.sh"; VB_DB=off blood/ui_app/slow.sh "$RUNNER_TEMP/ws" devices
