@@ -73,6 +73,13 @@ hiding a key in a picture 1.16, reading it out 1.10, and three by a twentieth or
 - **The two keys in Windows' store** are named by the app's id. Two apps on one account neither see nor remove each other's: 6 checks on each processor. The released
   app's names are others. A test vault made on Windows before 30 December opens no more.
 
+## Known differences and limits
+
+- **A PDF is read by Windows' own reader (Windows.Data.Pdf) inside the app's process.** Linux gives it to a process that can do nothing else. A fault in Windows' reader
+  would be a fault in the app here. Not begun: a process of its own for it.
+- Files' times: the app gives those of its folder one time of access and of change after each unlock, and NTFS keeps them so, also with a reader that has one open and after
+  the disk was taken away and brought back (a probe with the same calls, x64 and arm64, 52893692378). The time of creation it leaves as it is.
+
 ## Missing
 
 - A person at a PC: TPM, Hello, a release build with a vault, camera, Wi-Fi, Narrator, SmartScreen, a graphics card, more than one screen.
