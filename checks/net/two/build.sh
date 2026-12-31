@@ -5,8 +5,8 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); commit=$(git -C "$here" rev-parse --verify "$1^{commit}"); out=$(realpath -m "$2"); work=$(realpath -m "${3:-$out.work}")
 test ! -e "$work" || { echo "$work is there" >&2; exit 1; }
-mkdir -p "$work"; trap 'rm -rf "$work"' EXIT
-git -C "$here" archive "$commit" | tar -x -C "$work" --one-top-level=tree
+mkdir -p "$work"; trap 'git -C "$here" worktree remove --force "$work/tree"; rm -rf "$work"' EXIT
+git -C "$here" worktree add -q --detach "$work/tree" "$commit"
 if test -e "$work/tree/blood/ui_app/paced.blood"; then echo "$commit has its own paced.blood"; else patch -s -p1 -d "$work/tree" < "$here/paced.patch"; fi
 sh "$work/tree/linux/ui_shell/workspace.sh" "$work/ws" > "$work/ws.log" 2>&1 || { tail -5 "$work/ws.log" >&2; exit 1; }
 cd "$work/ws"; blood check app; blood build --release app.main -o "$out"

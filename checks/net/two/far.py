@@ -21,7 +21,6 @@ if len(sys.argv) > 1 and sys.argv[1] == "clock":   # a line in, this machine's t
     for _ in sys.stdin: print(time.time_ns(), flush=True)
     sys.exit()
 if len(sys.argv) > 1 and sys.argv[1] == "relays":   # relays FOLDER IP TOOLS: iroh's and tailcat's, until this ends
-    import asyncio
     d, ip, tools = pathlib.Path(sys.argv[2]), sys.argv[3], pathlib.Path(sys.argv[4]); os.chdir(d); ps = []
     q = lambda *a: subprocess.run(["openssl", *a], check=True, capture_output=True)
     q("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", "2", "-subj", "/CN=a root of this test", "-addext", "basicConstraints=critical,CA:TRUE", "-keyout", "ca.key", "-out", "ca.pem")
@@ -31,25 +30,13 @@ if len(sys.argv) > 1 and sys.argv[1] == "relays":   # relays FOLDER IP TOOLS: ir
     # One iroh relay: of four just as far away a device takes another home at each start, and two that both moved while apart do not meet (reports/net/ways.md).
     open("relay.toml", "w").write(f'enable_relay = true\nhttp_bind_addr = "{ip}:{IROH + 10}"\nenable_metrics = false\nenable_quic_addr_discovery = false\nrelay_urls = ["https://{HOSTS[0]}./"]\n[tls]\nhttps_bind_addr = "{ip}:{IROH}"\nhostname = "relay"\ncert_mode = "Manual"\nmanual_cert_path = "{d}/cert.pem"\nmanual_key_path = "{d}/key.pem"\nprod_tls = false\n')
     ps.append(subprocess.Popen([str(tools / "iroh-relay"), "--config-path", "relay.toml"], stdout=open("iroh.log", "w"), stderr=subprocess.STDOUT))
-    ps.append(subprocess.Popen([str(tools / "tailcat-peer"), "serve", "-file", "real.json"], stdin=subprocess.PIPE, stdout=open("tailcat.log", "w"), stderr=subprocess.STDOUT, env={**os.environ, "VN_RELAY_IP": ip}))
+    ps.append(subprocess.Popen([str(tools / "tailcat-peer"), "serve", "-file", "real.json"], stdin=subprocess.PIPE, stdout=open("tailcat.log", "w"), stderr=subprocess.STDOUT, env={**os.environ, "VN_RELAY_IP": ip, "VN_RIG": "1", "VN_RELAY_PORT": str(TAIL), "VN_STUN_PORT": str(TAIL - 1)}))
     while not (os.path.exists("real.json") and os.path.getsize("real.json")): time.sleep(.05)
     time.sleep(.3); r = json.load(open("real.json")); open("root.pem", "w").write(r["derp_tls_cert"])
     json.dump({"RegionID": 900, "RegionCode": "test", "RegionName": "Test", "Nodes": [{"Name": "900a", "RegionID": 900, "HostName": ip, "IPv4": ip, "IPv6": "none", "STUNPort": r.get("stun_port", -1), "DERPPort": TAIL}]}, open("area.json", "w"))
-    async def one(a, b):
-        try:
-            while x := await a.read(65536): b.write(x); await b.drain()
-        except OSError: pass
-        finally: b.close()
-    async def came(r1, w1):
-        import socket
-        try: r2, w2 = await asyncio.open_connection(ip, r["derp_tls_port"])
-        except OSError: w1.close(); return
-        for w in (w1, w2): w.get_extra_info("socket").setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        await asyncio.gather(one(r1, w2), one(r2, w1))
-    async def main():
-        s = await asyncio.start_server(came, ip, TAIL); open("up", "w").write("1"); await s.serve_forever()
+    assert r["derp_tls_port"] == TAIL, r["derp_tls_port"]; open("up", "w").write("1")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())
-    try: asyncio.run(main())
+    try: signal.pause()
     finally: [p.kill() for p in ps]
 
 place, ui, tools, new, part, way = sys.argv[1], *(pathlib.Path(x).absolute() for x in sys.argv[2:5]), *sys.argv[5:7]
@@ -87,6 +74,7 @@ class Machine:
             time.sleep(.01)
         p.stdin.close(); p.wait(); s.off, s.sure = best[1] / 1e6, best[0] / 2e6
 
+def trip(m, to): return (re.search(r'= [\d.]+/([\d.]+)', m.sh(f'ping -c 4 -i .2 -W 2 {to}', must=False)) or [0, '?'])[1]
 def world():
     global a, b, c, r, M
     if place == "here":
@@ -112,10 +100,10 @@ def world():
             if m.sh(f"sha256sum {m.dir}/ui 2>/dev/null | cut -c1-64").strip() != subprocess.run(["sha256sum", str(ui)], capture_output=True, text=True).stdout[:64]: m.write(f"{m.dir}/ui", ui.read_bytes()); m.sh(f"chmod 755 {m.dir}/ui")
     else:
         for m in (a, b, *third): shutil.copy(ui, f"{m.dir}/ui")
-    if place == "rig2": r.sh(f"mkdir -p {r.dir}/tools"); [r.write(f"{r.dir}/tools/{t}", (tools / t).read_bytes()) for t in ("iroh-relay", "tailcat-peer")]; r.sh(f"chmod 755 {r.dir}/tools/*")
+    if place == "rig2": r.sh(f"mkdir -p {r.dir}/tools"); [r.write(f"{r.dir}/tools/{t}", (tools / t).read_bytes()) for t in ("iroh-relay", "tailcat-peer") if not r.sh(f"test -s {r.dir}/tools/{t} && echo y", must=False)]; r.sh(f"chmod 755 {r.dir}/tools/*")
     if not PUBLIC:
         t = f"{r.dir}/tools" if place == "rig2" else str(tools); r.sh(f"rm -rf {r.dir}/net; mkdir {r.dir}/net")
-        r.run = start(r.argv(f"exec python3 -I {r.dir}/far.py relays {r.dir}/net {r.pub} {t}"), new / "relays.log")
+        r.run = start(r.argv(f"echo $$ > {r.dir}/relays.pid; exec python3 -I {r.dir}/far.py relays {r.dir}/net {r.pub} {t}"), new / "relays.log")
         for _ in range(200):
             if r.sh(f"cat {r.dir}/net/up 2>/dev/null", must=False): break
             time.sleep(.1); assert r.run.poll() is None, (new / "relays.log").read_text()
@@ -196,7 +184,7 @@ class Script:
             x = R[i] if len(R) > i else None; g[k] = None if not x or not x[0] else (int(x[3].split("from=")[1].split()[0]) - s.m.off if "from=" in x[3] else x[2])
         return g
 def say(what, v, **more):
-    g = sorted(x for x in v if x is not None); d = dict(place=place, way=way, public=PUBLIC, logins=LOGINS, what=what, n=len(v), came=len(g), median=round(statistics.median(g)) if g else None, worst=round(g[-1]) if g else None, all=[None if x is None else round(x) for x in v], sure=round(a.sure + b.sure, 1), at=time.strftime("%FT%TZ", time.gmtime()), **more)
+    g = sorted(x for x in v if x is not None); d = dict(place=place, way=way, public=PUBLIC, logins=LOGINS, build=ui.name, what=what, n=len(v), came=len(g), median=round(statistics.median(g)) if g else None, worst=round(g[-1]) if g else None, all=[None if x is None else round(x) for x in v], sure=round(a.sure + b.sure, 1), at=time.strftime("%FT%TZ", time.gmtime()), **more)
     with open(new / "results.jsonl", "a") as f: f.write(json.dumps(d) + "\n")
     print(f"{way:3} {what}: {len(g)} of {len(v)}, median {d['median']} ms, worst {d['worst']} ms   {d['all']}", flush=True)
 def both(sa, sb, name, ha=None, hb=None, most=600):
@@ -235,7 +223,7 @@ def make():
 
 BASE = 12 + LOGINS / 400                      # seconds from the start until both are open and linked
 def saves():
-    fresh(); T = now() + BASE * 1000; S = {w: Script(m) for w, m in M.items()}; each = 3.0
+    fresh(); T = now() + BASE * 1000; S = {w: Script(m) for w, m in M.items()}; each = 6.0
     for i in range(N):
         w, o = ("ab", "ba")[i % 2]; h, p = f"s{i}.example", f"Test-{i}!one"; t = T + i * each * 1000
         S[w].at(t - 1200); S[w].add(*form(h, p)); S[w].at(t); S[w].note(f"p{i}", "press\tSave\t2"); S[o].at(t - 300); S[o].note(f"s{i}", f"seen\t{h}\t{p}\t{each - .9}")
@@ -326,6 +314,8 @@ def away():
 def stop(*_):
     for p in reversed(kids):
         if getattr(p, "m", None) and p.poll() is None: p.m.sh(f"kill -9 $(cat {p.pidfile})", must=False)
+    # The end of ssh ends nothing over there.
+    if hasattr(globals().get("r"), "run"): r.sh(f"kill $(cat {r.dir}/relays.pid)", must=False)
     if globals().get("c") and place != "here":
         for m in (a, b): untunnel(m)
     for m in (globals().get("a"), globals().get("b"), globals().get("c")):
@@ -338,7 +328,7 @@ def stop(*_):
                 except ProcessLookupError: pass
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
 try:
-    world(); print(f"far: {place}, {way}; the clocks of a and b are {a.off:.1f} and {b.off:.1f} ms before the desk's, sure to {a.sure:.1f} and {b.sure:.1f} ms; load {os.getloadavg()[0]:.1f}", flush=True)
+    world(); print(f"far: {place}, {way}; the clocks of a and b are {a.off:.1f} and {b.off:.1f} ms before the desk's, sure to {a.sure:.1f} and {b.sure:.1f} ms; load {os.getloadavg()[0]:.1f}; there and back a-b {trip(a, b.pub)}, a-relay {trip(a, r.pub)}, b-relay {trip(b, r.pub)} ms", flush=True)
     if part != "vault" and not all(m.sh(f"test -d {m.dir}/vault && echo y", must=False) for m in (a, b)): make()
     {"vault": make, "save": saves, "code": codes, "open": opened, "file": files, "beside": lambda: codes(True), "travel": travel, "away": away}[part]()
 finally: stop()
