@@ -742,7 +742,7 @@ test "while two devices shake hands one is unlocked and locked again, or another
                 let said = false
                 if other {
                     // The same devices are in its list.
-                    let o = provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { app.keep_tests.open("blood test nine")? }
+                    let o = provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { app.keep_tests.open("blood test nine") catch { e => { kept.end(); t.end(); fail e } } }
                     o.stored.roster = kept.stored.roster.clone()
                     o.stored.device = 2
                     t.b.w.s.open = move o
