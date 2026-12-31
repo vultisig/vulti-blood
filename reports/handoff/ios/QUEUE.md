@@ -366,6 +366,9 @@ Passwords bar. Expected by reading: 1 or more with today's toolkit, 0 with `vult
 Entries 32 and 35 run from main now, no branch needed (`reports/ios/relay-judge.md` is on main). The gate now
 checks the iPhone app's source, but links nothing: your build is still the first.
 
+**39. main is green: fa7dc2359 (2026-12-31 01:00 UTC), with the toolkit mend of entry 37 in it** (all toolkit
+pins, the 0.0.25 ones you build with too). Entry 37 on a build of it: 0 wanted. iPhone type-checked only.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

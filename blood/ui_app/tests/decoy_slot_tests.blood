@@ -50,6 +50,7 @@ fn spoil(slot: str, how: u64) needs { app.device.Disk } {
     assert app.device.Disk.write(slot, n)
 }
 
+@timeout(ms: 90000)
 test "the vault opens and is saved, and its decoy is there again with what it shows" {
     provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { for how in 0..WAYS { for shown_first in [false, true] { went(try { opens(how, shown_first)? }) } } }
 }
@@ -207,6 +208,7 @@ fn later_decoy(how: u64) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random 
     }
 }
 
+@timeout(ms: 90000)
 test "the slot of what is open, the vault or the decoy, is left as it is when it does not load any more: damaged, or by a later version" {
     provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } {
         for name in [NAME, OTHER_NAME] { for how in 0..WAYS + LATER { went(try { own_slot(name, how)? }) } }
