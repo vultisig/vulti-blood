@@ -46,6 +46,8 @@ pub fn Bell.ring(b: Bell) needs { Events } { rung(b.event) }
 pub fn Bell.quiet(b: Bell) needs { Events } { let _ = Events.off(whole(b.event)) }
 /// Whether it rang; it is quiet then.
 pub fn Bell.take_signal(b: Bell) -> bool needs { Events } { came(b.event) }
+/// Until it rings, or for so many ms: for a program without a window (paced.blood of the app).
+pub fn Bell.wait_for(b: Bell, ms: i32) needs { Events } { let _ = Events.wait(whole(b.event), ms.cast_unsigned()) }
 pub fn ring(b: Option<Bell>) needs { Events } { if b is .Some(x) { x.ring() } }
 
 /// The same for a number alone: the road's.
