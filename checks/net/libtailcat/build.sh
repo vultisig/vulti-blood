@@ -9,7 +9,7 @@
 #   OUT/allow-test-roots.o  with --test-roots alone. Such a library trusts the file SSL_CERT_FILE names, on macOS too, and does not link
 #                      without this object: for tests with a relay of one's own, never for an app that is given to anyone
 #
-# tailcat.h is not kept here: give the folder of the app's own copy. Needs blood 0.0.23 (upstream's or the fork). On macOS: MACOSX_DEPLOYMENT_TARGET, 14.4 unless set (Blood ignores less). CC and AR, if not cc and ar.
+# tailcat.h is not kept here: give the folder of the app's own copy. Needs blood 0.0.23, or 0.0.27 with BLOOD_SRC (../tailcat/stage.sh). On macOS: MACOSX_DEPLOYMENT_TARGET, 14.4 unless set (Blood ignores less). CC and AR, if not cc and ar.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 [ $# -ge 2 ] || { echo "usage: build.sh FOLDER_OF_TAILCAT_H OUT [--target T] [--clang] [--test-roots]" >&2; exit 2; }
@@ -23,7 +23,7 @@ while [ $# -gt 0 ]; do case $1 in
     *) echo "build: what is $1?" >&2; exit 2 ;;
 esac; done
 export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-14.4}
-case "$(blood --version)" in "blood 0.0.23"[\ -]*|"blood 0.0.23") ;; *) echo "build: needs blood 0.0.23" >&2; exit 1 ;; esac
+case "$(blood --version)" in "blood 0.0.23"*|"blood 0.0.27"*) ;; *) echo "build: needs blood 0.0.23 or, with BLOOD_SRC, 0.0.27" >&2; exit 1 ;; esac
 "$here/../tailcat/stage.sh" "$out/ws"
 # Upstream's `cbor` at v0.0.23, by the hash in package.lock; from GitHub unless they are here.
 [ "${BLOOD_OFFLINE:-0}" = 1 ] || (cd "$out/ws" && blood pkg fetch)
