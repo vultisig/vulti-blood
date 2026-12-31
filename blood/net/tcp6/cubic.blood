@@ -12,6 +12,9 @@ priv const TRAIN: u64 = 2
 /// RFC 9406: so much slower, and for so many rounds, before a longer round trip is believed.
 priv const SLOWER: u64 = 4
 priv const SLOWER_ROUNDS: u64 = 5
+/// `Conn.calm` at first, and at most.
+priv const CALM: u64 = 2
+priv const MOST_CALM: u64 = 16
 /// Send times kept at once to measure round trips by.
 priv const CLOCKS: u64 = 32
 
@@ -62,6 +65,10 @@ priv fn epoch(mut c: Conn, now: u64) {
 
 /// Something was lost: `ssthresh` for it. The caller sets the window.
 priv fn loss(mut c: Conn, now: u64) {
+    c.calm = if c.cwnd < c.lost_at + c.lost_at / 2 { std.num.min(2 * c.calm, MOST_CALM) } else { CALM }
+    c.calms = 0
+    c.lost_at = c.cwnd
+    c.start.end = c.max
     let w = segments(c)
     c.cubic.losses = c.cubic.losses + 1
     c.cubic.since = now
@@ -97,7 +104,27 @@ priv fn grow(mut c: Conn, n: u64, most: u64, used: bool, now: u64) {
         }
         epoch(mut c, now)
     }
-    if used && left > 0 { avoid(mut c, left, now) }
+    if used && left > 0 {
+        avoid(mut c, left, now)
+        if relayed(c) { calms(mut c, now) }
+    }
+}
+
+/// The first doubling again, or its slower form.
+priv fn widen(mut c: Conn, now: u64, slowly: bool) {
+    c.ssthresh = NEVER
+    c.start = start(c.nxt, now)
+    if slowly { c.start.slower = 0 }
+}
+
+/// By a relay a loss says that its 32 places for a device were full for a moment, and not that the way is. So once some round trips brought neither a loss nor a longer
+/// way the window grows by a quarter each, as at the end of the first doubling. If that loses something at much the same window, twice as many are waited for.
+priv fn calms(mut c: Conn, now: u64) {
+    c.quick = std.num.min(c.quick, c.srtt)
+    if !before(c.start.end, c.una) { return }
+    c.start.end = c.nxt
+    c.calms += 1
+    if c.calms >= c.calm && c.srtt <= c.quick * 9 / 8 { c.calms = 0; widen(mut c, now, true) }
 }
 
 priv fn curve(c: Conn, t: f64) -> f64 { C * (t * t * t) + std.num.max(c.cubic.top, c.cubic.first) }

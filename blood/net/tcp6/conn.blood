@@ -107,6 +107,11 @@ priv struct Conn {
     /// When what was sent again last should have been told of, and whether it was looked at once already since the peer said anything new.
     look_at: u64,
     looked: bool,
+    /// By a relay (`calms`): after how many round trips without a loss the window is tried wider, how many there were, the window at the last loss, and the shortest round trip.
+    calm: u64,
+    calms: u64,
+    lost_at: u64,
+    quick: u64,
     /// What the first of these timeouts found.
     before: Option<Before>,
     /// When anything was, an ACK too.
@@ -193,7 +198,7 @@ priv fn conn(owner: Owner, phase: Phase, peer: [u8; 16], peer_port: u16, port: u
         recover: iss.wrapping_add(1), again: false, sacks: true, stamps: true, stamp_from: iss.wrapping_mul(0x9e37_79b1), recent: 0, sacked: [], high: iss, rescue: iss, mark: iss, sent_at: now, spoke_at: now,
         srtt: 0, rttvar: 0, rto: FIRST_RTO, timed: .None, tries: 0, since: now,
         rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, wide_in: 0, wide_out: 0, flow: 0, counted: 0, flow_at: now, wants: 0, rest_at: NEVER, edge_at: 0, said: 0, ours: false, begins: 0, stood: false, heard: now,
-        ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, end_at: NEVER, burst: 0, burst_at: 0, more_at: NEVER, look_at: NEVER, looked: false, before: .None,
+        ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, end_at: NEVER, burst: 0, burst_at: 0, more_at: NEVER, look_at: NEVER, looked: false, before: .None, calm: CALM, calms: 0, lost_at: 0, quick: NEVER,
         told_at: 0, told: 0,
     }
 }
@@ -358,9 +363,11 @@ priv fn send_syn(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
 
 // ---- time
 
+priv fn relayed(c: Conn) -> bool { c.begins > 0 && c.begins < RELAY && c.srtt > FAR }
+
 /// Whether one segment more may go in this ms; if not, `more_at` is when.
 priv fn spread(mut c: Conn, now: u64) -> bool {
-    let relayed = c.begins > 0 && c.begins < RELAY
+    let relayed = relayed(c)
     // To a near one what was lost is there again in no time.
     if c.srtt <= FAR { return true }
     // Twice what the window is for each ms of a round trip: with a large one a fixed number would be what holds it back.
@@ -554,8 +561,10 @@ priv fn transmit(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
     if at < total && c.max == c.una && now.saturating_sub(c.spoke_at) > c.rto {
         // Where something was lost before, no more than went well then.
         let first = std.num.min(first_of(c, l), std.num.max(FIRST_WINDOW, c.ssthresh / c.mss)) * c.mss
-        if c.cwnd > first || c.ssthresh == NEVER {
+        if c.cwnd > first || c.ssthresh == NEVER || relayed(c) {
             c.cwnd = first
+            // That something was lost by a relay said that its places were full then, which is no word on the way: a file after a rest crept else, and each after it.
+            if relayed(c) { widen(mut c, now, false) }
             if c.cwnd >= c.ssthresh { epoch(mut c, now) }
         }
     }
