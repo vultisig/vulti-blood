@@ -19,6 +19,13 @@ BLOOD_SEED_SHA256=cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e2887
 # the compiler that comes out, Linux x86-64 (the same bytes wherever it is built)
 # the compiler that comes out, Linux x86-64 (the same bytes wherever it is built): 51,366,240 bytes, `blood 0.0.27 (#a0f86f39 …)`
 BLOOD_COMPILER_SHA256=f77f9ca7f8b27d60757b2b9268a34e229b819e658cc873dbdb2f5792b49b712b
+# THE std is the pinned compiler's own: built by it from its own tree (the commit above), on every platform and in every gate (the coordinating
+# session, 2026-12-31). The toolkit's commit supplies the toolkit alone: its tree has an OLDER std in 14 files (a library's waiting thread wakes
+# every 20 ms; Apple's targets lack the newer folder call), and a store built there is refused. A store names the std it was built from: the one
+# folder under STORE/k2-std. The older std's name, bfb68fb0cdffbef2da01c488c4cffae5919192019a96b3bac58ac893e401f2f288aadd99d1f93d,
+# was the same on two machines (the release and the speed-of-work sessions); the name below is from the release session's machine, built twice,
+# and the platform sessions are asked for theirs (a store for another target has the same std, so should have the same name: to be confirmed). release/lib.sh vb_std holds BLOOD_STD_STORE to this name.
+BLOOD_STD_KEY=afceeaef8cd7d2eeba01a69cd6f9b8ff918a6ee9b6d7d893b8a3c2dd01b9d2eae6f1e29abd17
 
 # The released app's repository: the translators' words and the browser extension's source come from it.
 VULTI_REPO=https://github.com/vultisig/vulti
