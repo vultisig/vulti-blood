@@ -108,6 +108,12 @@ int main(int argc, char **argv) {
         char id[16], user[16]; sprintf(id, "m%d", i * 7919 % 1000); sprintf(user, "u%d", i);
         entry(LOGIN, id, user, "short", 1000 + i, 0); keep(7, vb_mac_unlocked_vault_seal_entry(u, v, frame, at_, out, ROOM)); put(7);
     }
+    if (getenv("MANY")) for (int i = 0; i < 4; i++) {
+        if (vb_mac_unlocked_vault_open_some(u, l, 40, out, ROOM) != 1) return 1;
+        look("some of 150 more opened");
+        /* MANY=2: a Lock between two parts. */
+        if (i == 1 && atoi(getenv("MANY")) == 2) { end(u); look("the session ended between two parts"); end(d); end(l); end(v); return look("all ended") != 0; }
+    }
     if (getenv("MANY")) for (int i = 0; i < 2; i++) { n = reconcile(4000); wipe(frame, BIG); look("reconcile of 150 more"); }
     end(u); look("the session ended, the vault and the logs alive");
     end(d); end(l); end(v);

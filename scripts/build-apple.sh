@@ -39,8 +39,7 @@ if [ "${1:-}" = --into ]; then
 fi
 [ $# -gt 0 ] || set -- behind list_model health login_page totp item genpass
 
-want=$(cat BLOOD_VERSION) have=$(blood --version)
-[ "$want" = "$have" ] || { echo "build-apple: installed '$have', pinned '$want' (BLOOD_VERSION)" >&2; exit 1; }
+scripts/compiler.sh build-apple
 
 pkg=$out/src/app_mac
 rm -rf "$out"

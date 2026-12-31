@@ -43,6 +43,7 @@ priv fn offered(mut c: Conn, l: Limits, s: Segment) {
 /// Our SYN is acknowledged.
 priv fn open(mut c: Conn, s: Segment, now: u64) {
     c.phase = .Synced
+    c.stood = true
     c.una = c.max
     c.nxt = c.max
     if c.timed is .Some(t) { measured(mut c, now.saturating_sub(t.at)) } else { c.rto = 3 * FIRST_RTO }
@@ -324,8 +325,11 @@ priv fn data(mut c: Conn, l: Limits, s: Segment, bytes: [u8], fin: bool, now: u6
         send_ack(mut c, l, now, mut to)
     } else if c.unacked * 10 >= 19 * c.longest && c.unacked > 0 && !c.peer_fin {
         send_ack(mut c, l, now, mut to)
-    } else if c.ack_at == NEVER && !c.ack_now {
-        c.ack_at = now + ACK_DELAY
+    } else {
+        // With what is read next in one go, and with an answer if there is one by then, but never later: a sender whose window is one segment holds the rest
+        // back until it hears this, and may not stay that long. So does gVisor ("Send an ACK for all processed packets if needed"); it waits for no clock.
+        c.ack_now = true
+        c.work = true
     }
 }
 

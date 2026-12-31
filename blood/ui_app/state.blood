@@ -257,6 +257,10 @@ pub enum Msg {
     /// Nothing: the loop looks at the clock and the panels.
     FocusUnlock
     OrbitFrame
+    /// A finger on the rings of the home (app.sky).
+    Sky { touch: app.sky.Touch }
+    /// A tap in the free ground of the home, where in the window.
+    SkyTap { x: f32, y: f32 }
     Tick
     Look { dark: bool }
     Size { info: ui.WindowInfo }
@@ -504,6 +508,9 @@ pub struct App {
     /// The system asks for less motion.
     wave: Wave = Wave {}
     orbit: Orbit = Orbit {}
+    sky: app.sky.Sky = app.sky.Sky {}
+    /// For how many seconds the home has moved since the window was last touched or changed (`rests`).
+    untouched: f32 = 0.0
     frontmost: bool = true
     /// Somebody can see the window (`App.sighted`), whether or not it is in front.
     sight: bool = true
@@ -539,6 +546,8 @@ pub struct App {
     let_key: bool = false
     /// macOS told that it sleeps, or the screen locks: it is let go in the turn after the lock screen was shown (`heed`).
     heeding: bool = false
+    /// A Lock came while the vault opened to a page with a new key: it locks once that page is left, or as its time is up (`App.lock_due`).
+    locks_after: bool = false
     /// When the vault last moved data with another device: idle time counts from there at the earliest.
     synced_at: u64 = 0
     /// When the vault opened: idle time counts from there too. The last touch may be long before, while a picture was searched or another device fetched.
@@ -679,6 +688,7 @@ pub fn App.clear_fields(mut s: App) {
 pub fn App.close(mut s: App) {
     s.wants_third = false
     s.clear_backup()
+    s.locks_after = false
     s.lock_from = 0
     s.unsaved = false
     s.refused = false
@@ -805,11 +815,11 @@ const PILLS_HELP: f32 = 51.5
 const HEALTH: f32 = if app.this_os.OS == .Ios { 52.0 } else { 36.0 }
 const GAP: f32 = 10.0
 
-pub fn App.column(s: App) -> f32 { std.num.max(std.num.min(COLUMN, s.page_wide() - 2.0 * ASIDE), 80.0) }
+pub fn App.column(s: App) -> f32 { std.num.max(std.num.min(COLUMN, s.page_wide() - 2.0 * s.aside()), 80.0) }
 pub fn App.side(s: App) -> f32 { std.num.max((s.page_wide() - s.column()) / 2.0, 0.0) }
 
 /// The same of the list and what is over it: by the window, for it is drawn behind such a sheet too, and stays as it was.
-pub fn App.list_column(s: App) -> f32 { std.num.max(std.num.min(COLUMN, s.w - 2.0 * ASIDE), 80.0) }
+pub fn App.list_column(s: App) -> f32 { std.num.max(std.num.min(COLUMN, s.w - 2.0 * s.aside()), 80.0) }
 pub fn App.list_side(s: App) -> f32 { std.num.max((s.w - s.list_column()) / 2.0, 0.0) }
 
 /// Settings and what is reached from it stand in a sheet over the list, 470 wide: how high it is. None: a page of the window.
@@ -830,6 +840,12 @@ fn App.sheet_page(s: App) -> Option<f32> {
 /// The room of the page that is shown.
 pub fn App.page_wide(s: App) -> f32 { if s.sheet_page().is_some() { std.num.min(470.0, s.w) } else { s.w } }
 pub fn App.page_high(s: App) -> f32 { if s.sheet_page() is .Some(h) { std.num.min(h, s.h - 16.0) } else { s.h } }
+
+/// Narrower than any phone is: a phone whose text is set larger (its host makes the window smaller by as much), or a sliver of a split screen.
+/// What stands beside one another in a row then stands under one another, so that no word is lost.
+pub fn App.narrow(s: App) -> bool { s.w < NARROW }
+pub const NARROW: f32 = 320.0
+fn App.aside(s: App) -> f32 { if s.narrow() { 8.0 } else { ASIDE } }
 
 /// Where the bar begins, clear of the window's own three buttons, whose centres are at 26, 49 and 72.
 fn App.bar_left(s: App) -> f32 { if s.words.os == .Android { 6.0 } else if s.words.os == .Ios { 4.0 } else if s.w < 400.0 { 84.0 } else { 96.0 } }
@@ -1130,7 +1146,7 @@ const SECRET_FOR: u64 = 60000
 
 pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     // What nobody did does not count as being there.
-    if !(msg is .Now { .. } || msg is .Tick || msg is .LookIdle || msg is .Rang || msg is .Size { .. } || msg is .CopiedOver { .. } || msg is .Sys { .. }) { s.touched_at = s.now }
+    if !(msg is .Now { .. } || msg is .Tick || msg is .LookIdle || msg is .Rang || msg is .Size { .. } || msg is .CopiedOver { .. } || msg is .Sys { .. }) { s.touched_at = s.now; s.untouched = 0.0 }
     // Work (including Inbox and Lock) changes the page by itself, and whatever message comes next is the first to see it.
     let before = if s.wave.known { s.wave.last } else { s.focus_scene() }
     let action = orbit_action(msg)
@@ -1139,6 +1155,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     if msg is .Lock || msg is .Sharing { msg: .Inbox } { s.wave.pending = .Some(s.wave.point(c.tap_origin(), s.w, s.tall)) }
     let was_menu = s.menu
     turned(mut s, move msg, mut c)
+    s.cover_due()
     // A queued key or selection belongs to one opening, even if the
     // same menu has already reopened with exactly the same choices.
     if s.menu != was_menu { s.list_turn += 1 }
@@ -1533,6 +1550,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
                 s.items.typing == .Some(NAME) && s.typed[NAME].is_empty() { s.enter(NAME, mut c) }
         }
         .OrbitFrame => (),
+        .SkyTap { x, y } => if s.home_moves() { s.sky.tap(x, y) },
+        .Sky { touch } => if s.home_moves() { let all = s.badges(); s.sky.touch(touch, c.now_ns(), all, s.vaults.other == 0) },
         .Tick => (),
         .Rang => s.rang = true,
         .LookIdle => s.look_idle = s.open.there(),
@@ -1561,6 +1580,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Size { info } => {
             // A deactivated window can return after a time zone or locale
             // change. Ordinary resizes must keep the cached labels.
+            s.untouched = 0.0
             if info.focused && !s.frontmost && s.words.book != 0 && s.words.os.desktop() { s.refresh_dates() }
             // Back from the system's settings, on a computer: a phone is told so by its own host (`shown_again`).
             if info.focused && !s.frontmost && !s.words.os.phone() { app.system.look_at_switches(mut s) }

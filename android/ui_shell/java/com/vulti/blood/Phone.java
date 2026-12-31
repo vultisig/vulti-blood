@@ -196,7 +196,7 @@ final class Phone {
                 case CAMERA_CURRENT: return yes(Eye.current(read(a).getLong()));
                 case FRAME: return Eye.frame(read(a).getLong());
                 case FINISH: Eye.finish(read(a).getLong()); return yes(true);
-                case PLACE: return yes(main.post(Eye.placement(read(a), app.getResources().getDisplayMetrics().density)));
+                case PLACE: return yes(main.post(Eye.placement(read(a), view == null ? app.getResources().getDisplayMetrics().density : view.pointScale())));
                 // To whoever makes passkeys here, as the camera app does; with nobody for it, the camera app itself (QrScanner.kt).
                 case PASSKEY: return yes(go(new Intent(Intent.ACTION_VIEW, Uri.parse(text(a)))) || go(new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)));
                 case ANNOUNCE: {

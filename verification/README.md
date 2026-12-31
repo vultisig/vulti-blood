@@ -142,7 +142,7 @@ The proof boundary is Blood intermediate representation under the experimental t
 The scripts take the compiler and every path from the environment ([env.sh](env.sh)); none looks in a home folder or compares a build hash, which differs by platform. They were run on Linux x86-64 and written for macOS as well. From the repository root:
 
 ```sh
-# blood on PATH: the version in ../BLOOD_VERSION (VB_BLOOD=<version> to try another)
+# blood on PATH: the version in ../release/pins (VB_BLOOD=<version> to try another)
 export BLOOD_NET=/path/to/blood-0.0.23/blood        # the network packages' compiler (VB_BLOOD_NET to try another)
 export BLOOD_SRC=/path/to/clone/of/anomalyco/blood  # holds 0d07ddcf, f3fc22cb and fe71aaef (feat/formal-verify)
 export VULTI_RUST=/path/to/clone/of/vultisig/vulti  # holds 3f6bfc16; regeneration only
