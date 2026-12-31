@@ -50,7 +50,7 @@
   "commands": {
     "fill": {
       "suggested_key": {
-        "default": "Ctrl+Shift+L",
+        "default": "Alt+Shift+L",
         "mac": "Command+Shift+L"
       },
       "description": "__MSG_command_fill__"
