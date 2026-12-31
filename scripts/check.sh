@@ -1,6 +1,6 @@
 #!/bin/sh
 # The one command for a clean checkout: what the root workspace's tests need, then the tests.
-#   scripts/check.sh [--slow] [--changed <base commit>] [arguments for cargo test]
+#   scripts/check.sh [--slow | --slow-only] [--changed <base commit>] [arguments for cargo test]
 # 1. Three tests compare the copies of Vulti's reference in the harnesses with Vulti's own files at the pinned commit, read from a clone
 #    (VULTI_CLONE, else ../vulti); without one they fail. Where there is none, a mirror of github.com/vultisig/vulti (public, read only) is
 #    made in ~/.cache and read; the same mirror gives cargo the reference where cargo has not got it yet.
@@ -8,6 +8,7 @@
 # 3. cargo test. About 32 minutes and 5 GB on 4 cores from nothing (reports/speed-of-work).
 # --slow: after them, the tests a plain `cargo test` leaves out for their minutes, each by name (23 minutes on 4 cores):
 #   vb-picture_key's ten slow lines of the vectors (tests/vectors.rs).
+# --slow-only: those alone, without the tests before them: for a machine of its own beside the one that runs the rest.
 # --changed <base>: only the packages the files changed since <base> can reach (scripts/changed.py says which and why, and what it left
 #   out); everything, where one file cannot be placed; nothing, where no file reaches a test here. For a gate before a push. With --slow
 #   the slow tests run only if their package is among those reached.
@@ -16,9 +17,10 @@
 # this system, its bytes those, or this stops (the build id in BLOOD_VERSION is the Mac's and differs by system).
 set -eu
 cd "$(dirname "$0")/.."
-slow=; base=
+slow=; onlyslow=; base=
 while :; do case "${1:-}" in
     --slow) slow=1; shift ;;
+    --slow-only) slow=1; onlyslow=1; shift ;;
     --changed) base=${2:?--changed <base commit>}; shift 2 ;;
     *) break ;;
 esac; done
@@ -46,13 +48,13 @@ reference_for_cargo || exit 2
 [ -d "${VULTI_CLONE:-$(pwd)/../vulti}" ] || reference_mirror || exit 2
 clone=${VULTI_CLONE:-$(pwd)/../vulti}; [ -d "$clone" ] || clone=$mirror
 export VULTI_CLONE="$clone"
-scripts/build-blood.sh
+if [ -n "$onlyslow" ]; then scripts/build-blood.sh picture_key; else scripts/build-blood.sh; fi
 # The last line says what ran, for a caller that shows one line.
 log=$(mktemp); trap 'rm -f "$log" "$log.rc"' EXIT
 run() { { "$@"; echo $? > "$log.rc"; } 2>&1 | tee -a "$log"; [ "$(cat "$log.rc")" = 0 ]; }
 rc=0; ranslow=
 # shellcheck disable=SC2086
-run cargo test $only "$@" || rc=1
+[ -n "$onlyslow" ] || run cargo test $only "$@" || rc=1
 if [ -n "$slow" ]; then
     case "$only " in " "|*" -p vb-picture_key "*)
         run cargo test -p vb-picture_key --test vectors -- --ignored --exact every_side_reproduces_the_slow_vectors || rc=1; ranslow=1 ;;
@@ -61,5 +63,5 @@ if [ -n "$slow" ]; then
 fi
 sum=$(awk '/^test result/ { p += $4; f += $6; i += $8 } END { print p + 0 " passed, " f + 0 " failed, " i + 0 " ignored" }' "$log")
 [ $rc = 0 ] && word=green || word=FAILED
-echo "check: $word: $sum${only:+; packages:$only}${ranslow:+; with the slow tests}${not:-}"
+echo "check: $word: $sum${only:+; packages:$only}${ranslow:+; with the slow tests}${onlyslow:+, and WITHOUT the others}${not:-}"
 exit $rc
