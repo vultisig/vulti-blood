@@ -1,6 +1,6 @@
 """Several people, or several devices of one, for pair.py, share.py and three.py: a Desk each, with what one does there in a word. The first part of a line says the row
 of reports/linux/released-rows.tsv that it is about."""
-import subprocess as sp, sys, time
+import json, os, select, subprocess as sp, sys, time
 import desk
 done = []; T0 = time.time()
 def ok(row, name, good, saw=None):
@@ -77,3 +77,25 @@ class One(desk.Desk):
     def password(s): s.tap("Copy password"); time.sleep(.4); return s.pasted()
     def get(s, q): s.home(); s.tap("Site, App or File"); s.type(q); s.tap("Get"); time.sleep(1.2)
     def with_picture(s, picture, name): s.there("Unlock", None, 25); time.sleep(1); s.tap("Unlock"); s.files(picture); s.tap("Choose your key"); s.tap("Vault name", t=60); s.type(name); s.tap("Open"); s.there("Lock", None, 40); time.sleep(.8)
+class Mcp:
+    """A server of tools on its two pipes; every byte that it says is kept in `said`."""
+    def __init__(s, d, *command, **k): s.p = d.start(*command, stdin=sp.PIPE, stdout=sp.PIPE, bufsize=1, **k); s.n = 0; s.left = b""; s.said = []
+    def send(s, method, params=None, note=False):
+        o = {"jsonrpc": "2.0", "method": method, "params": params or {}}
+        if not note: s.n += 1; o["id"] = s.n
+        s.p.stdin.write(json.dumps(o) + "\n"); s.p.stdin.flush(); return s.n
+    def hear(s, n, t=30):
+        stop = time.time() + t
+        while time.time() < stop:
+            while b"\n" in s.left:
+                line, s.left = s.left.split(b"\n", 1); s.said.append(line.decode()); o = json.loads(line)
+                if o.get("id") == n: return o
+            if select.select([s.p.stdout], [], [], .5)[0]: s.left += os.read(s.p.stdout.fileno(), 65536)
+        return None
+    def ask(s, name, **a): return s.send("tools/call", {"name": name, "arguments": a})
+    def call(s, name, wait=30, **a):
+        """(what it said as an object or a text, whether it is an error)"""
+        r = (s.hear(s.ask(name, **a), wait) or {}).get("result", {}); t = "".join(c.get("text", "") for c in r.get("content", []))
+        try: t = json.loads(t)
+        except ValueError: pass
+        return t, bool(r.get("isError"))

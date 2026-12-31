@@ -94,7 +94,7 @@ row	feature	state	seen by	stand-ins
 140	Any other valid name opens the decoy vault; it looks like a real one	works	checks/linux/vault.py wrong	
 143	Choose what is shared: everything, or by kind	part	checks/linux/share.py give: one login of two. By kind not switched	a relay on this computer
 144	Share or stop sharing one entry	part	checks/linux/share.py give: shared. Stopping it for one entry not run	a relay on this computer
-145	Show a share code (QR, Copy code, Send code)	part	checks/linux/share.py give: the code, Copy and Send are there; neither pressed. The code goes over as a picture of the screen	a relay on this computer
+145	Show a share code (QR, Copy code, Send code)	part	checks/linux/share.py give: the code and Copy are there; checks/linux/bot.py join: copied, and joined by it. The code goes over as a picture of the screen	a relay on this computer
 146	"Share with ‹name›?" Share or Don't	works	checks/linux/share.py give: Don't, then Share	a relay on this computer
 147	Progress of a share, files after	part	checks/linux/share.py follow: a change of the owner's. A file and the progress not run	a relay on this computer
 148	Take shared logins by scanning someone's code	works	checks/linux/share.py give: found by Get, on a computer that is locked	a relay on this computer
@@ -133,6 +133,8 @@ row	feature	state	seen by	stand-ins
 203	An agent sorts logins: label, site, user name, second factor, note, retire	part	checks/linux/agent.py sort: label, note, second factor, username. Site and retire not run	
 204	An agent moves a secret out of notes, converts an entry, adds a secret	part	checks/linux/agent.py sort: adds one. The two others not run	
 205	An agent lists and settles pending saves	part	checks/linux/agent.py rotate: lists. Settling not run	
+206	A bot asks for logins: allow for a day, week, month or year, or decline	works	checks/linux/bot.py declined, allowed: a week; the three other times offered	a relay on this computer
+207	Each bot's logins: ask first or always available; end access	works	checks/linux/bot.py ended, always	a relay on this computer
 208	Reused, weak and to-change passwords, with counts	part	checks/linux/daily.py pages: weak and to change. Reused not run	
 210	Change password on the site	part	the button is there; a click not run	
 211	Check passwords against known breaches	works	checks/linux/web.py, against a stand-in server; the real one never asked	a server on this computer
