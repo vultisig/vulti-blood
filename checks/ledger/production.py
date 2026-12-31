@@ -63,6 +63,25 @@ for line in (HERE / "production.tsv").read_text().splitlines():
         else:
             cells.setdefault((p, item), []).append((colour, *where, note))
 
+# The accessibility session's own lines (the same format): its L and R are cells, its four topics a table of their own.
+TOPICS = ["accessibility", "input", "text", "languages"]
+ui = {}
+UI = "reports/ui/ledger-ui.tsv"
+for line in (git("show", f"{REF}:{UI}").splitlines() if UI in tracked else []):
+    if not line.strip() or line.startswith("#"):
+        continue
+    plats, item, colour, path, anchor, note = (line.split("\t") + [""] * 6)[:6]
+    where = cite(path, anchor)
+    for p in plats.split(","):
+        if p not in PLATFORMS:
+            continue
+        if where is None:
+            stale.append((p, item, path))
+        elif item in ITEMS:
+            cells.setdefault((p, item), []).append((colour, *where, note))
+        else:
+            ui[(p, item)] = (colour, note)
+
 # The feature ledger's own counts stand beside column F.
 counts = {}
 for d in csv.DictReader((ROOT / "reports/ledger.tsv").open(), delimiter="\t", quoting=csv.QUOTE_NONE):
@@ -119,6 +138,11 @@ md += ["", "Columns: " + "; ".join(f"**{k}** {v.lower()}" for k, v in ITEMS.item
 blockers = HERE / "blockers.md"
 if blockers.exists():
     md += [blockers.read_text().rstrip(), ""]
+md += ["## Accessibility, input, text, languages (the accessibility session's lines, `reports/ui/ledger-ui.md`)", "",
+       "| Platform | " + " | ".join(t.capitalize() for t in TOPICS) + " |", "|---|" + "---|" * len(TOPICS)]
+md += [f"| {title} | " + " | ".join(MARK.get(ui.get((p, t), ("nobody",))[0], "nobody") for t in TOPICS) + " |"
+       for p, title in PLATFORMS.items() if any((p, t) in ui for t in TOPICS)]
+md += [""] + [f"- {PLATFORMS[p]}, {t}: {c}; {note}" for (p, t), (c, note) in ui.items() if c != "green"] + [""]
 md += ["## What each cell rests on", ""]
 for i, title in ITEMS.items():
     if i == "G":
