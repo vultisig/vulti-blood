@@ -560,6 +560,26 @@ test "an ask while the phone is away: its silent session counts no more, each ro
     } catch { e => why(e) } }
 }
 
+test "an answer given here owes nothing: the session that the ask came by stands, and nobody dials beside it; one that has missed its ping as well does not" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for quiet in [0u64, 15, 30] {
+            let t = Three.new(2, true)?
+            at(t, "Phone B", "tcPHONE")
+            at(t, "Mac A", "tcMAC")
+            t.meet("Phone B", "Mac A")
+            t.pass(8)
+            assert steps(t.a) == "kept "
+            // The other one is silent for so long before the answer.
+            for _ in 0..quiet { t.a.now += 1; t.a.turn(t.wire) }
+            t.a.w.s.items.split.answered("id-1", app.pieces.whole(app.link.message("code_piece_code")), t.a.now)
+            let dialled = 0u64
+            for _ in 0..12u64 { t.a.now += 1; t.a.turn(t.wire); if frame(t, "auto.Mac A").contains("tcPHONE") { dialled += 1 } }
+            if (dialled == 0) != (quiet < 25) { std.sys.Stdio.eprintln("after $quiet s: dialled in $dialled rounds"); assert false }
+            t.end()
+        }
+    } catch { e => why(e) } }
+}
+
 /// Device `d` has shown the code of that ask.
 fn acks(mut t: Three, id: str, d: u8) { let m = app.link.In {}; m.set("t", std.bytes.of_str("\"code_piece_ack\"")); m.set("id", std.bytes.of_str("\"$id\"")); m.set_num("device", d.to_u64()); t.a.w.s.items.split.acked(m) }
 
