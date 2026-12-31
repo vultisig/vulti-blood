@@ -284,7 +284,7 @@ fn Auto.failed(mut a: Auto, id: u8, now: u64) {
         let known = false
         for r in mut a.starts { if r.id == id { known = true; r.ends = r.ends + 1; r.until = now + START[std.num.min(r.ends, START.len()) - 1] } }
         if !known { a.starts.push(Rest { id, ends: 1, until: now + START[0] }) }
-    }
+    } else { a.starts.retain { r => r.id != id } }
     a.rest(id, now)
 }
 

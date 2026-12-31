@@ -258,6 +258,12 @@ test "a device that could not be reached as this one was opened is dialled again
     }
     a.failed(2, at)
     assert a.hurried(d) == std.u64.MAX && !a.soon(2, at)
+    // The other is off, and the last of these dials ends when the beginning is over: from then on the minute alone.
+    let away = Auto { early: 60_000 }
+    for end in [10_000u64, 21_000, 33_000, 47_000] { away.failed(2, end) }
+    assert away.hurried(d) == 55_000
+    away.failed(2, 65_000)
+    assert away.hurried(d) == std.u64.MAX && !away.soon(2, 65_000)
     // One that fails when the beginning is long over, and one whose next dial would come after it.
     let late = Auto { early: 100_000 }
     late.failed(2, 99_500)
