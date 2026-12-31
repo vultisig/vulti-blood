@@ -5,7 +5,7 @@ namespace app.phone_media
 const FIRST: u64 = 1u64 << 63
 struct Request { ticket: u64, export_root: str = "", job: ui_shell.jobs.Job }
 struct Reply { ticket: u64, answer: ui_shell.jobs.Answer }
-@derive(Copy, Eq, Show) enum SheetKind { Photos, Activity, Preview, Document, Save, Camera, Notify }
+@derive(Copy, Eq, Show) enum SheetKind { Photos, Activity, Preview, Document, Save, Camera, Notify, Permit, Network }
 @derive(Copy) struct Presented { ticket: u64, handle: u64, kind: SheetKind }
 @derive(Copy) struct Download { ticket: u64, handle: u64 }
 struct Inbox { staged: Option<str> = .None, downloads: Vec<Download> = [], layer: Option<ui_shell.cf.Ref> = .None, sheet: Option<Presented> = .None, last: u64 = FIRST, pending: Vec<u64> = [], ready: Vec<Reply> = [] }
@@ -34,6 +34,12 @@ fn reserve(q: Queue) -> u64 {
 pub fn dispatched(q: Queue, ok: bool) -> u64 {
     let ticket = reserve(q)
     if deliver(q, ticket, if ok { .Yes } else { .Failed }) { ticket } else { 0 }
+}
+
+/// A no with nobody asked.
+fn dispatched_no(q: Queue) -> u64 {
+    let ticket = reserve(q)
+    if deliver(q, ticket, .No) { ticket } else { 0 }
 }
 
 pub fn submit(q: Queue, move job: ui_shell.jobs.Job) -> u64 {
