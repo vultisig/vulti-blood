@@ -96,8 +96,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
       - run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
-      - if: (matrix.part != 'core' && matrix.part != 'vectors')
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
             /opt/vt-gate/compiler
@@ -106,16 +105,14 @@ jobs:
             /opt/vt-gate/std-of
           key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
       - name: Tools
-        if: (matrix.part != 'core' && matrix.part != 'vectors')
         run: checks/ci/tools.sh
       - if: (matrix.part == 'core' || matrix.part == 'vectors')
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
-            /opt/vt-gate/blood22
             /opt/vt-gate/rust
-          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh', 'BLOOD_VERSION.sha256') }}
-      - name: The core's tools (Blood 0.0.22 and Rust, each by its SHA-256)
+          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh') }}
+      - name: The core's tools (Rust, by its SHA-256)
         if: (matrix.part == 'core' || matrix.part == 'vectors')
         run: checks/ci/core-tools.sh
       - if: (matrix.part == 'core' || matrix.part == 'vectors')
@@ -155,11 +152,18 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
-            /opt/vt-gate/blood22
             /opt/vt-gate/rust
-          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh', 'BLOOD_VERSION.sha256') }}
-      - name: The core's tools (Blood 0.0.22 and Rust, each by its SHA-256)
-        run: checks/ci/core-tools.sh
+          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            /opt/vt-gate/compiler
+            /opt/vt-gate/src
+            /opt/vt-gate/std
+            /opt/vt-gate/std-of
+          key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'release/pins') }}
+      - name: The compiler of release/pins, and Rust
+        run: checks/ci/tools.sh && checks/ci/core-tools.sh
       # What cargo downloads, by the lock files: sources only, nothing built. Every build of the night is from nothing.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
@@ -169,7 +173,7 @@ jobs:
             ~/.cache/vulti-mirror.git
           key: gate-crates-${{ hashFiles('**/Cargo.lock') }}
       - name: The lot
-        run: . "$VT/core-env.sh" && CARGO_TARGET_DIR="$RUNNER_TEMP/others" scripts/check-others.sh $(checks/ci/shard.sh ${{ matrix.lot }})
+        run: . "$VT/env.sh" && . "$VT/core-env.sh" && CARGO_TARGET_DIR="$RUNNER_TEMP/others" scripts/check-others.sh $(checks/ci/shard.sh ${{ matrix.lot }})
   # The core library on a real arm64 Linux machine against the Rust's answers (checks/ci/arm64.sh; under qemu it took hours). Made on x86-64, where the
   # pinned compiler and the Rust run, handed over as this run's artifact for one day. Not one of green.sh's 14 parts.
   arm64-make:
@@ -191,9 +195,8 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
-            /opt/vt-gate/blood22
             /opt/vt-gate/rust
-          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh', 'BLOOD_VERSION.sha256') }}
+          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh') }}
       - name: Tools
         run: checks/ci/tools.sh && checks/ci/core-tools.sh
       - name: The library for arm64 by both back ends, and the cases with the Rust's answers
@@ -224,9 +227,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
-            /opt/vt-gate/blood22
             /opt/vt-gate/rust
-          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh', 'BLOOD_VERSION.sha256') }}
+          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh') }}
           lookup-only: true
       - if: steps.coretools.outputs.cache-hit != 'true'
         run: checks/ci/core-tools.sh
@@ -234,6 +236,5 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
-            /opt/vt-gate/blood22
             /opt/vt-gate/rust
-          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh', 'BLOOD_VERSION.sha256') }}
+          key: gate-core-tools-${{ hashFiles('checks/ci/core-tools.sh') }}

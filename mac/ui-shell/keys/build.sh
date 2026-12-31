@@ -11,7 +11,7 @@ while [ $# -gt 0 ]; do
 done
 : "${BLOOD_SRC:?a clone of vultisig/blood}"
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-case "$(blood --version)" in "blood 0.0.27 "*) ;; *) echo "build: needs blood 0.0.27" >&2; exit 1 ;; esac
+"$root/scripts/compiler.sh" build
 # The C side is written twice, in the header and in Blood: the same names in both, and in the Swift.
 names() { grep -oE 'vulti_keys_[a-z]+' "$1" | sort -u; }
 [ "$(names "$here/vulti_keys.h")" = "$(names "$here/DeviceKeys.swift" | grep -v 'vulti_keys_h')" ] || { echo "build: the header and the Swift differ" >&2; exit 1; }

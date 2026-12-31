@@ -32,7 +32,7 @@ tries (`gallery.blood` only because `attack.blood` uses its `total_cmp`):
 | File | Git blob (as in commit f0544a3) |
 |---|---|
 | `gallery/attack.blood` | `5cf309e599a82dc6cbfa92eb6ec424aaabd56c14` |
-| `gallery/gallery.blood` | `da346ad13bd0049b5eb3ab23211edd9ae0439d92` |
+| `gallery/gallery.blood` | `e432822f4595dbfb7b4d7c20c0f1219f4a99d20c` |
 | `gallery/libmf.blood` | `89ccf8993948b8e2b02854f3cd884e21247171e9` |
 
 `embed.blood`, `read.blood` and `mod.blood` use only the public signatures
