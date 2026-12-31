@@ -52,6 +52,9 @@ P
 cd "$W"
 case $how in --dev) set -- --dev ;; *) set -- --release --opt "${OPT:-z}" ;; esac
 blood build app.web --target wasm32-unknown-unknown --emit cdylib "$@" -o "$W/demo.wasm"
+# The same again with its functions' names, for one question alone: whose work is in it (checks/notices/parts.txt).
+blood build app.web --target wasm32-unknown-unknown --emit cdylib "$@" --symbols -o "$W/named.wasm"
+python3 "$here/../checks/notices/parts.py" linked wasm "$W/named.wasm"; rm "$W/named.wasm"
 python3 - "$W/demo.wasm" "$how" <<'P'
 import re, sys
 b = open(sys.argv[1], "rb").read()

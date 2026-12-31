@@ -60,10 +60,13 @@ fn bar_gap(s: App, native: bool, compact: bool) -> f32 {
     if native && compact { 9.0 } else { 12.0 }
 }
 
+/// A tool that is a word, never narrower than a sign: a short one's touch area would lie over its neighbour's.
+fn word_width(mut v: ui.View<Msg>, name: str) -> f32 { std.num.max(36.0, v.measure_text(name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)) + 16.0) }
+
 /// The iPhone list uses 44-point faces. Other bars use 36-point faces
 /// with extra hit padding on phones.
 fn bar_button(s: App, mut v: ui.View<Msg>, key: str, name: str, sign: str, ink: ui.Color, c: app.look.Ink, move msg: Msg, menu: bool = false, live: bool = true, native: bool = false, side: f32 = 36.0) {
-    let wide: f32 = if sign.is_empty() { v.measure_text(name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)) + 16.0 } else { side }
+    let wide: f32 = if sign.is_empty() { word_width(mut v, name) } else { side }
     v.stack(key, ui.Box.fixed(wide, side)) { mut v =>
         bar_action(s, mut v, name, wide, c, move msg, menu, live, native || c.page_glass)
         v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center, pad: ui.Insets { left: if sign == "chevron.left" { 3.0 } else { 0.0 }, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
@@ -217,7 +220,7 @@ fn plain_row(mut v: ui.View<Msg>, key: str, label: str, value: str, c: app.look.
 
 /// Edit by its word; by its sign, with the same name, where Back, Open site and a title leave no room for the word.
 fn edit_sign(s: App, mut v: ui.View<Msg>) -> str { if edit_word(s, mut v) + 150.0 > s.w { "pencil" } else { "" } }
-fn edit_word(s: App, mut v: ui.View<Msg>) -> f32 { v.measure_text(s.t("Edit"), app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)) + 16.0 }
+fn edit_word(s: App, mut v: ui.View<Msg>) -> f32 { word_width(mut v, s.t("Edit")) }
 fn edit_width(s: App, mut v: ui.View<Msg>) -> f32 { if edit_sign(s, mut v).is_empty() { edit_word(s, mut v) } else { 36.0 } }
 
 fn can_open_site(e: vault.entry.Entry) -> bool {
