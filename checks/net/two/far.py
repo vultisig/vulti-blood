@@ -34,7 +34,9 @@ if len(sys.argv) > 1 and sys.argv[1] == "relays":   # relays FOLDER IP TOOLS: ir
     while not (os.path.exists("real.json") and os.path.getsize("real.json")): time.sleep(.05)
     time.sleep(.3); r = json.load(open("real.json")); open("root.pem", "w").write(r["derp_tls_cert"])
     json.dump({"RegionID": 900, "RegionCode": "test", "RegionName": "Test", "Nodes": [{"Name": "900a", "RegionID": 900, "HostName": ip, "IPv4": ip, "IPv6": "none", "STUNPort": r.get("stun_port", -1), "DERPPort": TAIL}]}, open("area.json", "w"))
-    assert r["derp_tls_port"] == TAIL, r["derp_tls_port"]; open("up", "w").write("1")
+    assert r["derp_tls_port"] == TAIL, r["derp_tls_port"]; time.sleep(.7)
+    # A relay left from before would hold the port, and this one be gone without a word: then nothing is measured.
+    assert all(p.poll() is None for p in ps), open("iroh.log").read()[-300:]; open("up", "w").write("1")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())
     try: signal.pause()
     finally: [p.kill() for p in ps]
