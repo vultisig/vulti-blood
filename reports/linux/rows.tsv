@@ -1,27 +1,112 @@
 row	feature	state	seen by	stand-ins
 1	How Vulti works sheet on the first start	works	checks/linux/vault.py make	
-2	Choose how many devices the vault gets: one, two or three (three recommended)	part	checks/linux/vault.py make: one device. Two and three devices not run	
+2	Choose how many devices the vault gets: one, two or three (three recommended)	part	checks/linux/vault.py make: one device; checks/linux/pair.py: two. Three devices not run	
 3	Name the vault, typed twice, with a warning that the name can't be recovered	works	checks/linux/vault.py make	
 4	Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved	works	checks/linux/vault.py make: both keys saved, read back and checked before the vault is kept	file dialogs by a stand-in portal
+5	Make a two-device vault with an emergency key	works	checks/linux/pair.py make, key	
+7	See each step of joining, with the device names	part	checks/linux/pair.py make: the names and the steps were on the screen; not each step looked at	
+8	Join as a new device by scanning the code of the first	works	checks/linux/pair.py make: from a picture of the screen; no camera	
+9	Cancel a setup or any other run half way	part	checks/linux/pair.py make: a setup. No other run cancelled	
 12	Software key mark when the Mac has no Secure Enclave key	part	seen in every run; there is no TPM key yet, so the mark is always there	
+13	Unlock with another device: this Mac shows the code	works	checks/linux/pair.py other	
+14	Unlock with another device: this Mac scans the code	works	checks/linux/pair.py other: from a picture of the screen; no camera	
 15	Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key	part	checks/linux/vault.py opened: by the picture key. By code and passphrase only as the check in `make`	file dialogs by a stand-in portal
 17	A code read from a picture or a dropped image instead of the camera	part	checks/linux/vault.py make: the app's own code from its PNG. No photo of a code: that reader is not in the app yet	file dialogs by a stand-in portal
+19	The camera opens by itself when another device shows a code to scan	works	checks/linux/pair.py other	
 22	Lock button	works	checks/linux/vault.py opened	
 24	Locks when the Mac sleeps, the screen locks or the account switches	works	checks/linux/vault.py session_lock: lock and sleep. The switch to another account is not run	logind is a stand-in
 25	Locks when the window closes, and quits unless the SSH agent is on	part	checks/linux/vault.py closed: the window closes, the app ends. Not with the SSH agent on	
 26	A second copy of the app brings the first to the front and quits	works	checks/linux/once.py, X11 alone	
 28	Get: type a site, app or file, one device check, see the login	works	checks/linux/vault.py locked_get, refused	polkit is a stand-in; the keyring is GNOME's own
+29	Get finds nothing: "None found", Add, or "Try the full site"	part	checks/linux/daily.py locked: nothing found, Add, the full site's hint. Add from there not run	
 31	Reveal and copy from a found card	works	checks/linux/vault.py locked_get, opened	polkit is a stand-in
 32	A copied secret leaves the clipboard after 60 s, and at quit	works	checks/linux/vault.py locked_get, closed	
+33	Get slows down after many misses or many hits	part	seen while a check was written: "Too many tries. Wait 10 minutes." after some misses	
+34	Edit a login while locked	works	checks/linux/daily.py locked: waits for a yes, then is in the vault	
+35	Get a card, an ID, a Wi-Fi network or a secret key	part	checks/linux/daily.py locked: a card, an ID; the Wi-Fi network by hand. A secret key not run	
+38	See the one-time code of a found login, with its countdown	part	checks/linux/pair.py codes: a split code says where it is to be had. A whole one not run	
+39	Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key	part	checks/linux/daily.py locked: seven kinds offered, a login added. The six others not saved	
+45	Search	works	checks/linux/daily.py lists	
+46	Passwords or Files	works	checks/linux/daily.py lists, files	
+47	Sort by name, newest, recently changed, label, user name, or retired	works	checks/linux/daily.py lists, retire: name, newest, label, username, retired. Recently changed not looked at	
+48	Show only one kind: passwords, files, 2FA, cards, IDs, Wi-Fi, notes, secrets	part	checks/linux/daily.py items: cards, passwords. The seven others not chosen	
+50	Recently used at the top	works	checks/linux/daily.py lists	
+53	A row's menu: share, decoy, move	part	checks/linux/daily.py lists: the menu. Its three actions not run from there	
+54	The pill: this vault, shared, decoy, and "with me"	part	checks/linux/daily.py decoy: this vault, shared, decoy. No "with me"	
+57	How the devices are linked (local, direct or relay), at the foot	part	checks/linux/pair.py sync: local. Direct and relay not run	
 58	Add a login	works	checks/linux/vault.py make	
 59	See a login	part	checks/linux/vault.py opened: username, password, site, notes	
 60	Edit a login	works	checks/linux/vault.py opened	
+61	Delete a login	works	checks/linux/daily.py retire	
+62	Retire a login, and restore it	works	checks/linux/daily.py retire	
+63	Notes on a login	works	checks/linux/daily.py logins	
+64	Other addresses of the same login	works	checks/linux/daily.py logins	
+65	Label, from the list or "Your own"	part	checks/linux/daily.py logins: from the list. "Your own" not run	
+67	Password history	works	checks/linux/daily.py logins	
+68	When and where it was used	part	seen on the page in checks/linux/daily.py logins; not held to the released app's numbers	
 69	Open the site	works	checks/linux/vault.py opened	xdg-open is a stand-in that notes the address
+70	Other two-factor way (text message, email, app, key) and where it goes	part	checks/linux/daily.py logins: Email	
+71	Two devices changed one login: Update, Keep both or Discard	part	checks/linux/pair.py both: two unlocked edits; checks/linux/daily.py locked: a locked one, Update. Keep both and Discard not run	
+72	Generate a password	works	checks/linux/daily.py logins	
+73	Choose words (2 to 5), numbers and special characters	works	checks/linux/daily.py logins	
+74	Strength of a password	works	checks/linux/daily.py logins	
+75	See and copy a login's code, with its countdown	works	checks/linux/daily.py codes: the code by RFC 6238 worked out beside it, copied, and the next one by itself	
+77	Add a code by typing the setup key	works	checks/linux/daily.py codes	
+78	Remove a code	works	checks/linux/daily.py codes	
+79	Keep the code split over two devices, or whole on one ("Code on one device")	part	checks/linux/pair.py codes: split. "Code on one device" not run	
+80	Get a split code: the other device sends its half	part	checks/linux/pair.py codes: while they are linked	
 83	Add a code from an otpauth link opened on the Mac	part	checks/linux/once.py: the link arrives and waits for the unlock. Adding it to a login is not run	
+89	Add and edit a card, with its network	works	checks/linux/daily.py items	
+91	Add an ID, with date pickers	works	checks/linux/daily.py items	
 93	Add a Wi-Fi network, by hand or from its code	part	checks/linux/vault.py join: by hand, and Join on its page. From a code's picture not run	NetworkManager is a stand-in
+94	Show a Wi-Fi network's QR code	works	checks/linux/daily.py items: read from the screen by zbar	
+95	Add a private key or an API key	part	checks/linux/daily.py items: an API key. A private key not run	
+96	See, reveal and copy an item's fields	works	checks/linux/daily.py items	
+97	Delete an item	works	checks/linux/daily.py items	
+99	Add a file	works	checks/linux/files.py	file dialogs by a stand-in portal
+100	A file over 16 MB is refused	works	checks/linux/files.py	
+101	Preview, open in Quick Look, and export a file	part	checks/linux/files.py: picture, text, PDF, export. No other viewer is started: `reports/production/linux.md`	file dialogs by a stand-in portal
+102	A file not on this Mac yet says so and is fetched from another device	works	checks/linux/pair.py sync	
+103	Rename, edit or delete a file	works	checks/linux/files.py	
+107	New note, saved as you type; an empty one goes	works	checks/linux/daily.py files	
+108	Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table	part	checks/linux/daily.py files: a checklist line, bold. The other nine not pressed	
+111	A note's menu: move, show in decoy, shared, delete	part	checks/linux/daily.py files: Move to	
+112	Make, rename and delete a folder	works	checks/linux/daily.py files	
+113	Go in and out of folders	works	checks/linux/daily.py files	
+114	Move a file or folder, by menu or by dragging	part	checks/linux/daily.py files: by the menu. By dragging not run	
+115	Import passwords from a CSV file	works	checks/linux/daily.py moving	file dialogs by a stand-in portal
+117	Move the CSV to the Trash afterwards	works	checks/linux/daily.py moving	
+119	Export everything as CSV	works	checks/linux/daily.py moving: read back as a CSV	file dialogs by a stand-in portal
+120	Save an encrypted backup	works	checks/linux/daily.py moving, checks/linux/vault.py backup	file dialogs by a stand-in portal
+121	Restore from a backup into the open vault	works	checks/linux/daily.py moving: a deletion since the backup stays, as in the released app	file dialogs by a stand-in portal
+122	Automatic backup to a folder (one-device vault): change folder, include files, stop	part	checks/linux/daily.py moving: a folder chosen, a backup there. Change, files, stop not run	file dialogs by a stand-in portal
+124	Restore on a new device from a backup and the emergency key or another device	part	checks/linux/vault.py restore: with the picture. With another device not run	
 125	Choose the key's form: a picture, or a QR with a passphrase of 8 or more	part	checks/linux/vault.py make: both forms made; the limit of 8 is not tried	
 126	Hide the key in a gallery picture or one of your own	part	checks/linux/vault.py make: from the gallery. One's own picture not run	
 127	Save the key image: file, drag out, or full screen	part	checks/linux/vault.py make: to a file. Dragging out is not built	file dialogs by a stand-in portal
+128	Check that the saved key works	works	checks/linux/pair.py key	
+129	"Saved on my other device", and "not saved" banner until checked	works	checks/linux/pair.py key	
+130	A new key picture goes to the other device	works	checks/linux/pair.py key	
+133	Open the vault with the emergency key: scan, choose or drop, then the vault's name	part	checks/linux/vault.py: the picture chosen in a dialog, then the name. Scan and drop not run	
+134	"Opened with your key": what to do next	part	seen in every run	
+138	Show an entry in the decoy	works	checks/linux/daily.py decoy	
 140	Any other valid name opens the decoy vault; it looks like a real one	works	checks/linux/vault.py wrong	
+154	The vault's devices, with last sync	works	checks/linux/pair.py devices	
+159	Rename the vault	works	checks/linux/daily.py name: the old name opens the decoy; checks/linux/pair.py devices: on both	
+161	Where the key is stored	works	checks/linux/daily.py pages: "Software"; with a TPM not built in	
+162	Delete the vault from this Mac, by typing DELETE	works	checks/linux/daily.py ending	
+163	Devices sync by themselves when both are open on the same network	part	checks/linux/pair.py both, sync: two apps on one computer, by its loopback	
+164	Locked devices sync too: Get finds what the other just saved	works	checks/linux/pair.py locked	
+166	After an unlock the link stays open and carries each change	works	checks/linux/pair.py sync: both ways	
+167	Files follow the sync, with progress	part	checks/linux/pair.py sync: a small file. The progress not looked at	
+169	Inbox: what arrived, what waits, and the connections with their last try	part	the Inbox opens; what waited for a yes was under the list's own line. No second device	
 170	Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old)	part	checks/linux/reminder.py, X11 alone: the rule, the notice, a click; the note it reads is the test's own. Not run by a real systemd timer	the notification service is a stand-in
+171	"Saved. Joins the vault at next unlock." and the row that waits	works	checks/linux/daily.py locked; checks/linux/pair.py locked: the other, locked too, has it in its Inbox	
 182	Steps to add the extension, per browser	part	checks/linux/browser.py: a real Chromium with the packaged extension is answered by the app. The steps themselves are not walked; no Firefox, no Flatpak	
+208	Reused, weak and to-change passwords, with counts	part	checks/linux/daily.py pages: weak and to change. Reused not run	
+210	Change password on the site	part	the button is there; a click not run	
+211	Check passwords against known breaches	works	checks/linux/web.py, against a stand-in server; the real one never asked	a server on this computer
+212	Last 100 events of this vault	works	checks/linux/daily.py pages	
+213	Settings page	works	checks/linux/daily.py pages	
+215	Help topics, and (?) buttons that go after "Got it"	part	checks/linux/daily.py pages: one of them	
+217	Docs, Privacy, Terms and Version	part	checks/linux/daily.py pages: without a network. Against a server not run	

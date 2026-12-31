@@ -41,7 +41,7 @@ layer Desktop: ui_shell.picture.Images {
         defer std.text.zeroize(mut found)
         .Some(std.bytes.of_str(found))
     }
-    // The desktop viewer would need a decrypted temporary file.
+    // A PDF's page is pdf_linux.blood's.
     fn page(_pdf: [u8], _side: u64) -> Option<ui_shell.picture.Pixels> { .None }
 }
 

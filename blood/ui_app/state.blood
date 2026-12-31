@@ -1554,6 +1554,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.w = info.w
             s.tall = info.h
             s.fit_height()
+            lay_text(mut s)
             // fit_height handles height changes. fit_list checks the viewport and
             // headers after dispatch. Only letter tiles reflow inside the list.
             if old_h == s.h && across != s.tiles_across() && s.open.there() { s.lay_out() }
