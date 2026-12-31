@@ -32,6 +32,11 @@ fi
 [ -z "$cc" ] || [ -z "$llvm" ] || vb_loads "$cc" libLLVM "$llvm"
 [ -z "$ld" ] || [ -z "$llvm" ] || vb_loads "$ld" libLLVM "$llvm"
 [ -z "$cc" ] || [ -z "$front" ] || vb_loads "$cc" libclang-cpp "$front"
+# For BUILT-WITH, where lib.sh writes one.
+if command -v vb_made_by > /dev/null; then
+    [ -z "$cc" ] || vb_made_by "$w" cc "$cc"
+    [ -z "$ld" ] || vb_made_by "$w" ld "$ld"
+fi
 SOURCE_DATE_EPOCH=$(vb_epoch); export SOURCE_DATE_EPOCH
 git -C "$vb_root" archive HEAD web-demo/page | tar -xf - -C "$w"
 VB_PAGE=$w/web-demo/page; export VB_PAGE
