@@ -33,7 +33,7 @@
   "checkout/mac/blood-ffi/sharing.blood": "09ec868e70add77682078700700a196dc899e07e6dfbce9f045a69e4d1bc35fe",
   "checkout/mac/blood-ffi/slots.blood": "e2a2da67c1662d14bead9a371190be9ef1b2e761561f21813975a337c92cfaaa",
   "checkout/mac/blood-ffi/wire.blood": "93459d6e56654625d9e07f34545d73d92451d9193add1b10f2f8e50e5c4febdf",
-  "checkout/mac/ui-shell/extensions/fill/fill_ext.blood": "d6ccc5d8c1be399a34b49ba3d4dd30e231568fe3e33df15a6674c9c80a7014ee",
+  "checkout/mac/ui-shell/extensions/fill/fill_ext.blood": "108dc9ce6a07bdc33b4036fd252e397b65caaeb807989baedf2bdeed5285479c",
   "checkout/vectors/acvp/SHA256SUMS": "7bedd3a2a5174dff6dc169f3e184345ed22f8e2862ca3300528d2b10bb5b67f6",
   "checkout/vectors/acvp/fetch.sh": "fcf0b8a77881aeea588745c05057ff3d27c105783e4893f155557436f5834745",
   "checkout/vectors/wycheproof/SHA256SUMS": "7388742f9c733ccbbd25ca1f4537557a98eef439bd11d4099b91ab6ff4e7ccee",
