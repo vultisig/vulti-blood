@@ -37,7 +37,8 @@ priv fn find(r: Registry, h: u64) -> Entry {
 }
 
 priv fn lookup(b: u64, h: u64) -> Entry needs { std.sys.Clock } {
-    let .Some((lease, r)) = claim(b) else { return Entry {} }
+    let .Some(got) = claim(b) else { return Entry {} }
+    let (lease, r) = move got
     let result = find(r, h)
     std.hot.box_restore(move lease, move r)
     result
@@ -53,7 +54,8 @@ priv fn insert(mut r: Registry, value: Entry) -> u64 {
 /// Transfer ownership of an already started node on success only.
 pub fn app_attach(b: u64, n: Node) -> u64 needs { std.sys.Clock } {
     if !n.live() { return 0 }
-    let .Some((lease, r)) = claim(b) else { return 0 }
+    let .Some(got) = claim(b) else { return 0 }
+    let (lease, r) = move got
     let duplicate = false
     for e in r.entries { if e.node == .Some(n) { duplicate = true; break } }
     let h = if duplicate { 0u64 } else { insert(mut r, Entry { node: .Some(n) }) }
@@ -69,14 +71,16 @@ pub fn app_stream(b: u64, h: u64) -> Option<Ticket> needs { std.sys.Clock } {
 }
 
 pub fn app_stopper(b: u64) -> u64 needs { std.sys.Clock } {
-    let .Some((lease, r)) = claim(b) else { return 0 }
+    let .Some(got) = claim(b) else { return 0 }
+    let (lease, r) = move got
     let h = insert(mut r, Entry { stop: true })
     std.hot.box_restore(move lease, move r)
     h
 }
 
 priv fn remove_handle(b: u64, h: u64, stop_only: bool) needs { Worker, std.sys.Clock } {
-    let .Some((lease, r)) = claim(b) else { return }
+    let .Some(got) = claim(b) else { return }
+    let (lease, r) = move got
     let e = find(r, h)
     if e.id != 0 && (!stop_only || e.stop) {
         let i = 0u64
@@ -96,7 +100,8 @@ pub fn app_cancel(b: u64, stop: u64) needs { Worker, std.sys.Clock } { remove_ha
 pub fn app_end(b: u64, h: u64) needs { Worker, std.sys.Clock } { remove_handle(b, h, false) }
 
 pub fn app_close(b: u64) needs { Worker, std.sys.Clock } {
-    let .Some((lease, r)) = claim(b) else { return }
+    let .Some(got) = claim(b) else { return }
+    let (lease, r) = move got
     std.hot.box_retire(move lease)
     let Registry { entries, .. } = move r
     for e in entries { if e.node is .Some(n) { shut(n) } }
@@ -111,7 +116,8 @@ priv fn app_kind(kind: u8) -> Option<Kind> {
 /// Publish only while the node and (for dials) its cancellation token
 /// are still present. Ending the token after publication spares the stream.
 priv fn publish_stream(b: u64, parent: u64, id: Ticket, stop: u64, deadline: Option<(std.time.Timer, u64)> = .None) -> u64 needs { std.sys.Clock } {
-    let .Some((lease, r)) = claim(b) else { return 0 }
+    let .Some(got) = claim(b) else { return 0 }
+    let (lease, r) = move got
     // The registry lease itself can have been contended.
     if deadline is .Some((timer, ns)) {
         if ns != 0 && timer.elapsed_ns() >= ns {
@@ -146,7 +152,8 @@ pub fn app_accept(b: u64, node: u64, kind: u8) -> u64 needs { Worker, std.sys.Cl
 }
 
 priv fn arm(b: u64, node: u64, stop: u64, id: Ticket) -> bool needs { std.sys.Clock } {
-    let .Some((lease, r)) = claim(b) else { return false }
+    let .Some(got) = claim(b) else { return false }
+    let (lease, r) = move got
     let armed = false
     if find(r, node).node.is_some() {
         for e in mut r.entries {

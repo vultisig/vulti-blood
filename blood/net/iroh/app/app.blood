@@ -58,7 +58,8 @@ fn claim(b: u64) -> Option<(std.hot.BoxLease<App>, App)> needs { std.sys.Clock }
 
 /// The registry and the hub, which outlive every call but `close`. 0: there is no such app any more.
 fn parts(b: u64) -> Option<(u64, iroh_stream.Hub)> needs { std.sys.Clock } {
-    let .Some((lease, a)) = claim(b) else { return .None }
+    let .Some(got) = claim(b) else { return .None }
+    let (lease, a) = move got
     let both = (a.registry, a.hub)
     std.hot.box_restore(move lease, move a)
     .Some(both)
@@ -66,7 +67,8 @@ fn parts(b: u64) -> Option<(u64, iroh_stream.Hub)> needs { std.sys.Clock } {
 
 /// Ends everything, and waits for the threads.
 pub fn close(b: u64) needs { std.sys.Clock } {
-    let .Some((lease, a)) = claim(b) else { return }
+    let .Some(got) = claim(b) else { return }
+    let (lease, a) = move got
     std.hot.box_retire(move lease)
     let App { registry, hub, nodes, threads, .. } = move a
     provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.app_close(registry) }
@@ -79,7 +81,8 @@ pub fn close(b: u64) needs { std.sys.Clock } {
 pub fn start(b: u64, key: [u8]) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     // What `new_key` gives when the system has no random bytes.
     if key.len() != 32 || std.crypto.ct_eq(key, [0u8; 32]) { return 0 }
-    let .Some((lease, a)) = claim(b) else { return 0 }
+    let .Some(got) = claim(b) else { return 0 }
+    let (lease, a) = move got
     let (registry, hub, o) = (a.registry, a.hub, a.o.clone())
     std.hot.box_restore(move lease, move a)
     let node = provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.start(LIMITS.streams) }
@@ -96,12 +99,13 @@ pub fn start(b: u64, key: [u8]) -> u64 needs { std.sys.Net, std.sys.Poll, std.sy
         to.release_mutex()
     }) {
         .Ok(t) => {
-            let .Some((again, app)) = claim(b) else {
+            let .Some(got) = claim(b) else {
                 // Closed meanwhile, and the node with it.
                 std.sys.Thread.join(move t)
                 told.release_mutex()
                 return 0
             }
+            let (again, app) = move got
             app.threads.push_linear(move t)
             app.nodes.push_linear(Known { h, node, told: move told })
             std.hot.box_restore(move again, move app)
@@ -121,7 +125,8 @@ pub fn start(b: u64, key: [u8]) -> u64 needs { std.sys.Net, std.sys.Poll, std.sy
 
 /// `vn`, the node's public key in hex, a comma, and the URL of the relay it can be reached by; "" while there is none.
 pub fn address(b: u64, h: u64) -> str needs { std.sys.Clock } {
-    let .Some((lease, a)) = claim(b) else { return "" }
+    let .Some(got) = claim(b) else { return "" }
+    let (lease, a) = move got
     let to: Vec<std.sync.Shared<std.sync.Mutex<Told>>> = Vec.new_linear()
     for k in a.nodes { if k.h == h && k.node.live() { to.push_linear(k.told.share()) } }
     std.hot.box_restore(move lease, move a)
@@ -137,7 +142,8 @@ pub fn address(b: u64, h: u64) -> str needs { std.sys.Clock } {
 pub fn known(b: u64, h: u64, addresses: [str]) needs { std.sys.Clock } {
     let keys: Vec<[u8; 32]> = []
     for a in addresses { if parse(a) is .Some((id, _)) && !keys.contains(id) && keys.len() < MOST_KNOWN { keys.push(id) } }
-    let .Some((lease, a)) = claim(b) else { return }
+    let .Some(got) = claim(b) else { return }
+    let (lease, a) = move got
     for k in a.nodes { if k.h == h { k.told.with_mutex({ mut t => t.known = keys.clone() }) } }
     std.hot.box_restore(move lease, move a)
 }
