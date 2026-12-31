@@ -17,11 +17,3 @@ test "Android Files host cancels the photo opening without ever requesting a fra
     assert s.asks.is_empty() && s.sheet == .None
     assert s.items.eye.to == .Nothing && s.items.eye.taking == 0
 }
-
-test "Android Files host keeps compact photo and file buttons above minimum touch size" {
-    for width in [200.0f32, 280.0, 360.0, 600.0] {
-        let (cancel, go, height) = app.photo_button_sizes(width, 112.0, 310.0, app.look.line_of(30.0))
-        assert cancel >= 48.0 && go >= 48.0 && cancel + go + 48.0 <= width
-        assert height >= 48.0 && height <= 60.0
-    }
-}

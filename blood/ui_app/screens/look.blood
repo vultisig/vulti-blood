@@ -267,13 +267,16 @@ pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, face: Face, on: bo
     else { off_word(mut v, key, label, wide, h, v.style(ui.Style { opacity: 0.4, ..word })) }
 }
 
-/// A 44-point action inside the phone sheet's existing 64-point footer.
-/// Only the visible caption is shortened. VoiceOver keeps the full name.
-pub fn ios_sheet_action<Msg>(mut v: ui.View<Msg>, key: str, label: str, primary: bool, on: bool, c: Ink, move msg: Msg, width: f32) {
-    let font = font_at(BODY, ui.FACE_SEMIBOLD, .Center)
-    let bg = if primary { c.primary } else { c.quiet }
-    let st = ui.Style { font, corners: .Capsule, color: .Some(if primary { c.on_primary } else { c.primary }), bg: .Some(bg), pressed_bg: .Some(bg.with_alpha(0.85)), pad: ui.Insets.xy(0.0, (44.0 - line_of(BODY)) / 2.0), press: press_of(primary) }
-    worded(mut v, key, fit(mut v, label, font, width - 24.0), .Fixed { pt: width }, 44.0, on, st, c.off, c.dim, move msg)
+
+/// A button at the foot of a phone's sheet. Only the caption that is drawn is shortened: a screen reader has the full name.
+/// `ios`: the look under the finger, and of one that is off, is each system's own.
+pub fn sheet_action<Msg>(mut v: ui.View<Msg>, key: str, label: str, primary: bool, on: bool, c: Ink, move msg: Msg, w: f32, h: f32, pt: f32, ios: bool) {
+    let font = font_at(pt, ui.FACE_SEMIBOLD, .Center)
+    let (bg, fg) = if primary { (c.primary, c.on_primary) } else { (c.quiet, c.primary) }
+    let press = if ios { press_of(primary) } else { ui.Press { scale: 0.95, opacity: 0.7 } }
+    let st = ui.Style { font, corners: .Capsule, color: .Some(fg), bg: .Some(bg), pressed_bg: if ios { .Some(bg.with_alpha(0.85)) } else { .None }, pad: ui.Insets.xy(0.0, std.num.max(0.0, (h - line_of(pt)) / 2.0)), press }
+    let (off, dim) = if ios { (c.off, c.dim) } else { (mixed(c.surface, bg, 0.4), fg) }
+    worded(mut v, key, fit(mut v, label, font, std.num.max(0.0, w - if ios { 24.0 } else { 16.0 })), .Fixed { pt: w }, h, on, st, off, dim, move msg)
     v.describe_name(label)
 }
 

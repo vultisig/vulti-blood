@@ -51,7 +51,6 @@ cp "$here/paste.blood" "$here/licence.blood" "$to/app/screens/"
 } > "$to/app/tests/desktop_main_tests.blood"
 cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/sheet_host.blood" "$here/reader.blood" "$to/app/"; cp "$here/phone.blood" "$here/tests_road.blood" "$here/this_os.blood" "$here/sheet.blood" "$here/sheet_scale.blood" "$here/passkeys.blood" "$to/app/core/"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 # The scaled sheet controls apply after the other shared screen overlays.
-overlay "$to/app" "$here/sheet-actions.patch"
 # Android carries its own request ticket, never a macOS address.
 overlay "$to" "$here/photo.patch"
 overlay "$to/app" "$here/item-camera.patch"

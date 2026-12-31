@@ -1,23 +1,4 @@
-// Where a change of the system's text size must lay a screen of files out anew, and a sheet's buttons at that size.
+// Where a change of the system's text size must lay a screen of files out anew.
 namespace app
 
 fn phone_file_area(s: App) -> bool { s.file_page().is_some() || s.shared_file().is_some() }
-
-fn preview_button_size(wide: f32, measured: f32, line: f32) -> (f32, f32) {
-    let room = std.num.max(0.0, wide - 40.0)
-    (std.num.min(room, std.num.max(66.0, measured + 28.0)), std.num.clamp(line + 16.0, 48.0, 60.0))
-}
-
-// Android's fixed-height sheet footer. Keep the full accessible label
-// when enlarged or translated text no longer fits in one line.
-fn phone_sheet_button(s: App, mut v: ui.View<Msg>, c: app.look.Ink, key: str, name: str, w: f32, h: f32, quiet: bool, on: bool, move msg: Msg) {
-    let font = app.look.font_at(s.phone_action_pt, ui.FACE_SEMIBOLD, .Center)
-    let line = app.look.line_of(s.phone_action_pt)
-    let label = app.look.fit(mut v, name, font, std.num.max(0.0, w - 16.0))
-    let word = ui.Style { font, color: .Some(if quiet { c.primary } else { c.on_primary }), pad: ui.Insets.xy(0.0, std.num.max(0.0, (h - line) / 2.0)) }
-    let ground = if quiet { c.quiet } else { c.primary }
-    if on { v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: h }, v.style(ui.Style { bg: .Some(ground), corners: .Capsule, press: ui.Press { scale: 0.95, opacity: 0.7 }, ..word }), move msg) }
-    // Text alone has no ground of its own: a white word would be on white.
-    else { app.look.off_ground(mut v, key, label, .Fixed { pt: w }, h, v.style(ui.Style { corners: .Capsule, bg: .Some(app.look.mixed(c.surface, ground, 0.4)) }), v.style(word)) }
-    v.describe_name(name)
-}

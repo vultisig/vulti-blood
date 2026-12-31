@@ -6,6 +6,7 @@ namespace app
 const MENU_ADD: u8 = 1
 @derive(Copy, Eq) enum Os { Android, Ios }
 fn Os.desktop(_o: Os) -> bool { false }
+fn Os.phone(_o: Os) -> bool { true }
 fn Os.apple(o: Os) -> bool { o == .Ios }
 struct Words { os: Os = .Android }
 struct Choice { key: str, name: str, on: bool = true, msg: Msg }
@@ -39,6 +40,7 @@ struct App {
 }
 fn App.shared_file(s: App) -> Option<u64> { if s.shared { .Some(0) } else { .None } }
 fn App.file_page(s: App) -> Option<u64> { if s.active { .Some(0) } else { .None } }
+fn App.phone_form(_s: App) -> bool { false }
 fn App.keeping(s: App) -> bool { s.keep }
 fn App.saving(s: App) -> bool { s.save }
 fn App.sheet_wide(s: App) -> f32 { s.wide }
