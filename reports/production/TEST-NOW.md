@@ -5,7 +5,7 @@ session. **Test builds, for made-up vaults only**: no cryptographer has reviewed
 the owner's identities, uploaded to a store or published beyond workflow artifacts in this repository.
 
 **Where main is** (session A, 31 December 06:19 UTC): the third landing is on main at
-**140106db03a6e96ec3656abe2d124adecef3b432**. **The Mac agents check out `vulti-wip/capture` c7f4c86ba, which is on top of it, for the Mac and the
+**140106db03a6e96ec3656abe2d124adecef3b432**. **The Mac agents check out `vulti-wip/capture-2` 6dc7afb6e, which is on top of it, for the Mac and the
 iPhone** ("Mac" below says why), until that is on main; the Apple Watch's steps name what they fetch themselves. Nothing under `blood/` differs between it and the second landing 75a4fb6ef, so a
 package built from either is the same program; Linux, Windows, Android and the extension zips are built from 75a4fb6ef
 or from this one, as each row says.
@@ -28,8 +28,8 @@ Status at 31 December 06:50 UTC: every platform has a row; Linux has six files. 
 | The wasm app | <https://vultisig.github.io/vulti-blood/app.html> (the full app); <https://vultisig.github.io/vulti-blood/> (laptop, phones and a watch in one page, made-up data, keeps nothing) | a folder is served, no archive: `demo.wasm` `6e74d5cd1153f8a110f8ae8349a0f1f54ed8287b7408869e95a7b43700043e23` | branch `gh-pages` db9d38edd, from `vulti-wip/wasm-train` 7aae57efb: the train (238107777) and the mend for a share taken by scan (compiler 565f42c7, toolkit 7877893d) | deployed 31 December, by GitHub's word; **nobody here has opened the address**; the same kind of build was walked on a local server |
 | Wear OS | two APKs attached for the owner in the Wear session's chat (no workflow makes them): `vulti-blood-wear-26.46-4422-test.apk` for a 64-bit watch, `vulti-blood-wear-26.46-4422-test-32bit.apk` for a 32-bit one. Rebuild of the first: `VULTI_ANDROID_ID=org.vulti.blood VULTI_APP_NAME="Vulti Blood" sh release/build.sh wear OUT`, then sign with any key (a signed file's hash differs by key) | 64-bit `de6419f932ad89db1c8dff92d28ba6798038dcc60fd9cf5262a240c21b158ab7`; 32-bit `50345a6ca1850c24e68af31109dd4d3ba47e78e01da001ef1d14220ec8e7e400` | the 64-bit one: main 75a4fb6ef gives the same bytes as 071fb4fd0, from which the owner's file was made (unsigned APK `26d641024486801ca89cb29b0ac29bdd30c49a843f421efc0bfe1d77cde4ba92` both times), by the pinned compiler. The 32-bit one: 071fb4fd0, its sources unchanged since; **a test-only build by another compiler** (vulti/targets-armv7 785be8afa, not the pin) | `release/build.sh wear` ends 0 on the 64-bit one (0 of 53); **nobody has run either on a real watch**; the 16 of 16 walk on two emulators was with build 4421, not these |
 | Browser extensions | not downloadable: built by the commands in "Extensions" below, on any machine with git and python3 | on the release session's Linux: chrome = edge `0665acd7330f64621d8e8438b3f089aaa0d6b40cab92432241a66bf42d395c10`, firefox `72920fb0730d4e89c4e429c342be65c3b03f9fe59b7e1a34bb1a7bc6092941e2`, try `b2d0294860ad422c67245b3aabfd988feb498fae97234a5544e44734533646f0` (a Mac's zlib may pack to other bytes; the files inside are the same) | 75a4fb6ef | built both ways, the same sums; check 0 of 52. With an app of an earlier tree in Chromium on Linux, by script: 174 of 174. On a Mac: nothing run yet |
-| Mac | built by the Mac agent: `sh scripts/test-now/mac.sh`, "Mac" below; it ends with the path of the .app and of a `-local.dmg` and their SHA-256 | printed by the script | `vulti-wip/capture` c7f4c86ba until it is on main | **run once on the Mac: it built, but that app (`454c8392…`) lacks Safari's extension and AutoFill and is not to be installed; mended, to be built again**; it installs nothing by itself. `org.vulti.blood` 26.46 (4422): it touches the installed app's vault and keys |
-| iPhone | built by the iOS agent: `sh scripts/test-now/iphone.sh DEVICE`, "iPhone" below; it ends with the path of `VultiBlood.app`, its SHA-256 and the two lines that install and start it | printed by the script | `vulti-wip/capture` c7f4c86ba until it is on main (screenshots and shared screens work in it) | **the script has never run on a Mac**; it installs nothing by itself. `org.vulti.blood` 26.46 (4422): it goes OVER the installed app, its vault and its keys; there is no trial build for a phone |
+| Mac | built by the Mac agent: `sh scripts/test-now/mac.sh`, "Mac" below; it ends with the path of the .app and of a `-local.dmg` and their SHA-256 | printed by the script | `vulti-wip/capture-2` 6dc7afb6e until it is on main | **run once on the Mac: it built, but that app (`454c8392…`) lacks Safari's extension and AutoFill and is not to be installed; mended, to be built again**; it installs nothing by itself. `org.vulti.blood` 26.46 (4422): it touches the installed app's vault and keys |
+| iPhone | built by the iOS agent: `sh scripts/test-now/iphone.sh DEVICE`, "iPhone" below; it ends with the path of `VultiBlood.app`, its SHA-256 and the two lines that install and start it | printed by the script | `vulti-wip/capture-2` 6dc7afb6e until it is on main (screenshots and shared screens work in it) | **the script has never run on a Mac**; it installs nothing by itself. `org.vulti.blood` 26.46 (4422): it goes OVER the installed app, its vault and its keys; there is no trial build for a phone |
 | Apple Watch | built by the iOS agent: steps W0 to W6 in "Apple Watch" below | | main 140106db0, with a compiler of its own for the watch (vulti/targets-watch 58cbbf01 and one line changed) | **none of it has run on a Mac**: the first run may stop at W3, W4 or W5. Useful only with the iPhone app of this tree under `org.vulti.blood` ("iPhone" below, built with the watch app inside) |
 
 ## The icon: red for Vulti Blood everywhere (the owner, 31 December)
@@ -351,8 +351,8 @@ commands above has been run**.
 ### Mac
 (the shell session; mended by the extensions session after the first run on the Mac)
 
-**For the Mac's and the iPhone's parts the checkout is `vulti-wip/capture` c7f4c86ba**, until it is on main (the shell
-session; it has the mends below and, new: screenshots and shared screens work, "screens capture is allowed" in the
+**For the Mac's and the iPhone's parts the checkout is `vulti-wip/capture-2` 6dc7afb6e**, until it is on main (the shell
+session; it has the mends below and, new: screenshots and shared screens work, "screens can be captured" in the
 script's last lines, and the Mac app is offered under Set Up Codes In). **Build it; installing the Mac app waits for
 the coordinating session's decision on the 2FA links** (iOS queue 42c said no). It mends the
 first run's three faults: Safari's extension and AutoFill were built and signed but thrown out at the last step by a
@@ -369,7 +369,7 @@ vultisig/blood and vultisig/vulti into `~/vulti-test-now` unless `BLOOD_SRC` and
 
 ```sh
 git clone https://github.com/vultisig/vulti-blood vulti-blood-test && cd vulti-blood-test
-git fetch origin vulti-wip/capture && git checkout c7f4c86ba     # until it is on main
+git fetch origin vulti-wip/capture-2 && git checkout 6dc7afb6e     # until it is on main
 # the profile inside the installed app is used if there is one; else PROFILE=<a macOS development profile for org.vulti.blood>
 sh scripts/test-now/mac.sh
 ```
@@ -403,8 +403,8 @@ to see which, and what to try). The browsers' extension files are inside, with t
 ### iPhone
 (the shell session)
 
-From the same checkout as the Mac's, `vulti-wip/capture` c7f4c86ba (`git fetch origin vulti-wip/capture && git checkout
-c7f4c86ba`; it has the mend for a real phone's workspace: that workspace
+From the same checkout as the Mac's, `vulti-wip/capture-2` 6dc7afb6e (`git fetch origin vulti-wip/capture-2 && git checkout
+6dc7afb6e`; it has the mend for a real phone's workspace: that workspace
 type-checks with the pinned compiler and its device library builds on Linux with the keychain's and the device keys'
 calls in it). Xcode's link, the signing and the phone itself: run by nobody yet.
 
