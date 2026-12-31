@@ -300,7 +300,7 @@ test "reserved bits only matter in a packet that opens" {
         let header = b"\x58\x01\x02\x03\x04\x00"
         let wire = std.bytes.Bytes.new()
         wire.push_bytes(header)
-        seal_payload(keys.at(2).packet, 0, header, b"data", b"", b"", mut wire)?
+        seal_payload(keys.at(2).packet, 0, 0, header, b"data", b"", b"", mut wire)?
         let len = wire.len()
         if forge { wire.set(len - 1, wire.byte(len - 1) ^ 1) }
         protect_headers(keys.at(2).header, mut wire.slice_mut(0, len), [PacketSpan { start: 0, number_at: 5, end: len }])?
