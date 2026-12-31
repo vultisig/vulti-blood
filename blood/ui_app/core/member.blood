@@ -112,7 +112,9 @@ pub fn queued() -> Vec<Queued> needs { app.device.Disk } {
         let cost = b.len() + 2048
         if cost > room && !out.is_empty() { break }
         room -= std.num.min(room, cost)
-        let notes = std.text.from_utf8_slice(app.device.Disk.read("$DIR/inbox/${x.1}.notes") ?? []) ?? ""
+        // Not to be read now: it goes another time, with its notes. Sent without them they would be gone.
+        let .Some(kept) = app.device.Disk.checked_read("$DIR/inbox/${x.1}.notes") else { continue }
+        let notes = std.text.from_utf8_slice(kept ?? []) ?? ""
         let good = try { let _ = app.link.read(std.bytes.of_str(notes))?; true } catch { app.call.Fault { .. } => false }
         out.push(Queued { name: x.1.clone(), save: b[8..].to_vec(), notes: if good { notes } else { "{}" } })
     }
