@@ -102,6 +102,7 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, web: std.sync.Sh
                 let _ = app.browsers_linux.register("${at.res}/extension", helper, at.home, app.browsers_linux.config_home(at.home))
                 yes(app.extension.install("${at.res}/extension", at.own) == .Some(true))
             }
+            .ExtensionOut { firefox, put } => app.extension.out(at.own, app.browsers_linux.downloads(at.home, app.browsers_linux.config_home(at.home)), firefox, put)
             // Firefox opens its page by its address. The others take no such address from outside, and the steps name it (app.system `steps`).
             .SiteIn { url, app: which } => yes(which == app.browsers_linux.FIREFOX && Opener.firefox(std.bytes.of_str(url)) == 1)
             .Exchange | .CameraSettings | .SafariSettings { .. } | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraView { .. } => .No

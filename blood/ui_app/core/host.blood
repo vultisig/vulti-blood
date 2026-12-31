@@ -66,6 +66,8 @@ pub enum Now {
     Tongue
     /// `app.extension.install` and `hosts` with the bundle's copy. Yes: an older copy was replaced.
     InstallExtension
+    /// The extension's folder in Downloads (`app.extension.out`): Text, where it lies; No: it is not there; Failed. The first time the system may ask the person for the folder.
+    ExtensionOut { firefox: bool, put: bool }
     /// A text in the keychain group the app shares with its AutoFill extension (`KeychainStore`, `store.quickSecrets`), by
     /// its account; No: there is none. And to set it. Never a secret.
     Item { account: str }
@@ -242,7 +244,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
     fn leave(ticket: u64) { if move taken(table, ticket) is .Some(a) { plain(move a) } }
     fn end(move a: ui_shell.jobs.Answer) { plain(move a) }
     fn now(ask: Now) -> Said {
-        std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| { if ask is .Site { url } { t.asked.push("site $url") } })
+        std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| { match ask { .Site { url } => t.asked.push("site $url"), .Finder { path } => t.asked.push("show $path"), _ => () } })
         match ask {
             .Site { url } => if url.starts_with("https://") || url.starts_with("http://") { .Yes } else { .No }
             .Mail { url } => if url.lower().starts_with("mailto:") { .Yes } else { .No }
@@ -270,6 +272,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
             .Tongue => { let t = try { std.sys.Fs.read_text("$root/tongue")? } catch { _ => "" }; if t.is_empty() { .No } else { .Text { text: t } } }
             // A bundle's copy may lie beside the folder, for a test.
             .InstallExtension => if app.extension.install("$root/bundle/BrowserExtension", root) == .Some(true) { .Yes } else { .No }
+            .ExtensionOut { firefox, put } => app.extension.out(root, "$root/Downloads", firefox, put)
             .Pasted { .. } => pasted(table)
             .CameraShot { .. } => from_phone(table)
             .Joins => if (try { std.sys.Fs.exists("$root/joins")? } catch { _ => false }) { .Yes } else { .No }

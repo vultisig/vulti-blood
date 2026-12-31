@@ -12,6 +12,8 @@
   "Choose another backup": "Anderes Backup auswählen",
   "Choose one backup.": "Wähle ein Backup.",
   "Choose or drop one of the copies you saved": "Wähle eine der gesicherten Kopien oder lege sie hier ab",
+  "Click Load Temporary Add-on, then choose manifest.json in {0} in Downloads.": "Klicke auf „Temporäres Add-on laden“ und wähle manifest.json in „{0}“ in „Downloads“.",
+  "Click Load unpacked and choose {0} in Downloads. Keep this folder: {1} runs Vulti from it.": "Klicke auf „Entpackte Erweiterung laden“ und wähle „{0}“ in „Downloads“. Behalte diesen Ordner: {1} führt Vulti von dort aus.",
   "Closing…": "Wird geschlossen …",
   "Could not read this vault.": "Dieser Tresor konnte nicht gelesen werden.",
   "Could not save the new key. Keep both pictures.": "Der neue Schlüssel konnte nicht gesichert werden. Behalte beide Bilder.",
@@ -45,6 +47,7 @@
   "Pairing replaces the original vault’s emergency key.": "Das Koppeln ersetzt den Notfallschlüssel des ursprünglichen Tresors.",
   "Pick a colour for this vault": "Wähle eine Farbe für diesen Tresor",
   "Preparing to pair": "Kopplung wird vorbereitet",
+  "Put Back": "Zurücklegen",
   "Red": "Rot",
   "Replace key": "Schlüssel ersetzen",
   "Restore backup": "Backup wiederherstellen",
@@ -109,5 +112,7 @@
   "Your key": "Dein Schlüssel",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "Dein altes Bild öffnet weiterhin deine alten Backups und jedes später erstellte. Lösche die alten Backups. Vernichte das alte Bild.",
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "Dein Tresor ist jetzt auf zwei Geräten, und dein altes Bild öffnet ihn nicht mehr. Lösche die alten Backups.",
-  "the picture no longer opens this vault's backups: make a new key": "Dein Bild öffnet die Backups dieses Tresors nicht mehr: Erstelle einen neuen Schlüssel"
+  "the picture no longer opens this vault's backups: make a new key": "Dein Bild öffnet die Backups dieses Tresors nicht mehr: Erstelle einen neuen Schlüssel",
+  "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "„{0}“ ist nicht mehr in „Downloads“, deshalb läuft Vulti in {1} nicht mehr. Leg den Ordner zurück und lade Vulti dann auf jener Seite neu.",
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "„{0}“ ist nicht mehr in „Downloads“. Wähle hier deinen Browser, um den Ordner zurückzulegen."
 }

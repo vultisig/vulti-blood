@@ -88,3 +88,19 @@ test "the extension's folders are shown where they lie, and no other path is cha
     assert shown("/run/user/7/vulti-blood/Vulti Extension (Firefox)/manifest.json", "/home/a/own") == .Some("/home/a/own/Vulti Extension (Firefox)")
     assert shown("/home/a/Vulti Extension/x", "/o").is_none() && shown("/home/a/report.pdf", "/o").is_none()
 }
+
+test "the folder for downloads is the one that the desktop wrote down, in any language; the home itself and what is no path are not" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("downloads")?
+        defer dir.close_quiet()
+        let c = dir.path().clone()
+        assert app.browsers_linux.downloads("/home/a", c) == "/home/a/Downloads" && app.browsers_linux.downloads("", c) == ""
+        for (line, want) in [
+            ("XDG_DOWNLOAD_DIR=\"$$HOME/Téléchargements\"", "/home/a/Téléchargements"), ("XDG_DOWNLOAD_DIR=\"/data/in\"", "/data/in"), ("XDG_DOWNLOAD_DIR=\"$$HOME\"", "/home/a/Downloads"), ("XDG_DOWNLOAD_DIR=\"$$HOME/\"", "/home/a/Downloads")
+            ("XDG_DOWNLOAD_DIR=\"\"", "/home/a/Downloads"), ("XDG_DOWNLOAD_DIR=\"", "/home/a/Downloads"), ("XDG_DOWNLOAD_DIR=\"in\"", "/home/a/Downloads"), ("#XDG_DOWNLOAD_DIR=\"/x\"", "/home/a/Downloads")
+        ] {
+            std.sys.Fs.write("$c/user-dirs.dirs", std.bytes.of_str("XDG_DESKTOP_DIR=\"$$HOME/Desk\"\n$line\n"))?
+            assert app.browsers_linux.downloads("/home/a", c) == want
+        }
+    }
+}

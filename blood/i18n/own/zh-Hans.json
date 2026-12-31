@@ -12,6 +12,8 @@
   "Choose another backup": "选取其他备份",
   "Choose one backup.": "请选取一个备份。",
   "Choose or drop one of the copies you saved": "选取或拖入你存储的一份副本",
+  "Click Load Temporary Add-on, then choose manifest.json in {0} in Downloads.": "点按“临时载入附加组件”，然后在“下载”中的{0}里选择manifest.json。",
+  "Click Load unpacked and choose {0} in Downloads. Keep this folder: {1} runs Vulti from it.": "点按“加载未打包的扩展程序”，然后选择“下载”中的{0}。请保留此文件夹：{1}会从这里运行Vulti。",
   "Closing…": "正在关闭…",
   "Could not read this vault.": "无法读取此保险库。",
   "Could not save the new key. Keep both pictures.": "无法存储新密钥。请保留两张图片。",
@@ -45,6 +47,7 @@
   "Pairing replaces the original vault’s emergency key.": "配对会替换原保险库的应急密钥。",
   "Pick a colour for this vault": "为此保险库选取颜色",
   "Preparing to pair": "正在准备配对",
+  "Put Back": "放回",
   "Red": "红色",
   "Replace key": "替换密钥",
   "Restore backup": "恢复备份",
@@ -109,5 +112,7 @@
   "Your key": "你的密钥",
   "Your old picture still opens your old backups, and any backup made later. Delete the old backups. Destroy the old picture.": "旧图片仍可打开旧备份以及之后创建的任何备份。请删除旧备份，并销毁旧图片。",
   "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups.": "你的保险库现在位于两台设备上，旧图片不再能打开它。请删除旧备份。",
-  "the picture no longer opens this vault's backups: make a new key": "你的图片无法再打开此保险库的备份：请创建新的密钥"
+  "the picture no longer opens this vault's backups: make a new key": "你的图片无法再打开此保险库的备份：请创建新的密钥",
+  "{0} is no longer in Downloads, so Vulti has stopped in {1}. Put it back, then reload Vulti on that page.": "“下载”中已没有{0}，因此Vulti已在{1}中停止。请放回该文件夹，然后在该页面重新加载Vulti。",
+  "{0} is no longer in Downloads. Choose your browser here to put it back.": "“下载”中已没有{0}。请在此选择浏览器以放回。"
 }
