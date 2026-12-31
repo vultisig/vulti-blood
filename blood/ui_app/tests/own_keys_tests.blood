@@ -395,7 +395,7 @@ test "a start at which the vault's file is read badly once, or not at all, offer
             for _ in 0..3 { app.system.keep_ssh(mut s) }
             s.end_app()
         }
-        provide { app.device.Memory(b.files) } { for f in [app.ssh.LIST, app.ssh.ROOT, app.ssh.ME] { assert app.device.Disk.read(f) == .Some(ssh) } }
+        provide { app.device.Memory(b.files) } { for f in [app.ssh.LIST, app.ssh.ROOT, app.ssh.ME] { assert app.device.Disk.read(f) == .Some(ssh.clone()) } }
         // Get shared logins, on a device whose membership cannot be read: refused before anything is said of it.
         provide { app.decoy_slot_tests.Mute(b.files, "main/member/membership.json"), Soon(chain, b.keys), app.Inline(b.waiting) } {
             let s = app.App.new(app.words.Words.english())
