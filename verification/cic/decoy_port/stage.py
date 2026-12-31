@@ -46,7 +46,13 @@ def pair(name,args,swift,blood,post,bpost=None,relation='ret',pre='true',ref='sw
 
 if group=='selection':
     sequence('Storage','func find(name:', 'if var real = try load(slot, name: name)', 'real.decoySlot = decoySlot', 'vault: real)', 'if var decoy = try load(decoySlot, name: name)', 'decoy.isDecoy = true','vault: decoy)', 'vault: nil)')
-    sequence('stored','fn find(name:', 'let real = load(slot, name)?','if move real is .Some(r)', 'v.decoy_slot = decoy_slot','vault: .Some(move v)', 'let other = load(decoy_slot, name)?', 'if move other is .Some(r)', 'v.decoy = true','app.call.end(slot)','slot: 0, decoy_slot, vault: .Some(move v)','vault: .None')
+    # A load of a file that can be read is absent(0), present(1), or a thrown failure(above 1).
+    # Swift's load takes a file that cannot be read for none (`try? Data(contentsOf:)`). Since 78cea190
+    # Blood refuses it (`slot_file`), for the name's slot only after the companion's was read too:
+    # that is the pair refuse_unread below, and find and admit are of files that can be read.
+    sequence('Storage','func load(_ slot: VaultSlot, name: String) throws -> StoredVault? {', 'guard let blob = try? Data(contentsOf: url(slot)) else { return nil }')
+    sequence('stored','fn slot_file(', 'app.device.Disk.checked_read(file_of(slot)?) else { fail unread() }', 'fn load_with(', 'let .Some(blob) = slot_file(slot)? else { return .None }')
+    sequence('stored','fn find(name:', 'let known = true', 'match app.device.Disk.checked_read(file_of(slot)?) {', '.Some(file) => { if file is .Some(blob) { real = .Some(load_from(slot, blob, name, true)?) } }', '.None => { known = false }', 'if move real is .Some(r)', 'v.decoy_slot = decoy_slot','vault: .Some(move v)', 'let other = load(decoy_slot, name)?', 'if move other is .Some(r)', 'if !known { v.end_keeping_slot(); fail unread() }', 'v.decoy = true','app.call.end(slot)','slot: 0, decoy_slot, vault: .Some(move v)','if !known { fail unread() }','vault: .None')
     pair('find','named other',
         '''if named > 1 { return 3 }
     if named == 1 { return 1 }
@@ -69,6 +75,20 @@ if group=='selection':
     if found != 0 { return 0 }
     1''',
         'if named == 0 && other == 0 { ret == 1 } else { ret == 0 }')
+    # The two pairs above are of files that can be read. This one is of a file that cannot:
+    # whether find refuses for that reason alone (1) or not (0). named_done: the name's slot gave
+    # a vault or its load threw, so the companion's is not asked. Swift's load takes a file that
+    # cannot be read for none and never refuses for it. Blood refuses for the name's file, and
+    # for the companion's when it is asked.
+    pair('refuse_unread','named_unread named_done other_unread',
+        '0',
+        '''if named_unread != 0 { return 1 }
+    if named_done != 0 { return 0 }
+    if other_unread != 0 { return 1 }
+    0''',
+        'ret == 0',
+        'if named_unread != 0 { ret == 1 } else if named_done != 0 { ret == 0 } else if other_unread != 0 { ret == 1 } else { ret == 0 }',
+        'if named_unread != 0 { !ret } else if named_done != 0 { ret } else if other_unread != 0 { !ret } else { ret }')
     sequence('AppModel','func enterUnlocked(', 'if !stored.isDecoy, !store.isMain(stored.vault) { try? store.setMain(stored) }')
     sequence('Storage','func isMain(', 'return main.vaultBytes() == mine', 'func setMain(', 'guard !isMain(vault) else { return }', 'main.removeNotes()', 'main.clearSyncFiles()', 'try main.publish(vault)', 'main.keepEmptyLogCopy()')
     sequence('keys','fn enter_shown(', 'o.stored.set_main()?', 'fn enter(', 'o.stored.set_main()?')
