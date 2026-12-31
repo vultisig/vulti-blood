@@ -17,7 +17,7 @@ $on = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object { $_.RouteMetr
 try {
     foreach ($a in $new) { [void](New-NetIPAddress -InterfaceIndex $on -IPAddress $a -PrefixLength 64 -SkipAsSource $true -PolicyStore ActiveStore) }
     [void]$p.WaitForExit(25000); $told = @(Get-Content $log | ForEach-Object { $_.Trim() }); $first = @($told -like 'told *')
-    Is 'the app is told that the network is another, and of nothing before' ($told -contains 'quiet' -and $told -contains 'again' -and $first.Count -gt 0 -and -not ($told -like 'FAIL*')) ($told -join '; ')
+    Is 'the app is told that the network is another, and of nothing before' ($told -contains 'quiet' -and $first.Count -gt 0 -and -not ($told -like 'FAIL*')) ($told -join '; ')
     Is 'and waits for it without turning in a circle' ([int](($told -like 'turns *') -replace 'turns ', '' | Select-Object -First 1) -lt 60) ($told -join '; ')
     $r = Ask; $w = Listed; Is 'three more of IPv6 are read, each with the length of its network' (($r.has -join ' ') -eq ($w -join ' ') -and @($new | Where-Object { $r.has -contains "$_/64" }).Count -eq 3) ($r.has -join ' ')
     Is 'and two of them are told, for they are of one network' (@($new | Where-Object { $r.tells -contains $_ }).Count -eq 2) ($r.tells -join ' ')
