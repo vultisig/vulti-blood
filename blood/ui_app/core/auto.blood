@@ -857,6 +857,7 @@ fn summary(mut s: app.App) -> Option<Vec<u8>> needs { app.device.Disk } {
 /// `log_summary`, when what this side holds changed since it said so last; to one that reads it, `log_more` with the new ids alone.
 fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     offer_files(s, mut r)?
+    if r.owes_summary && !r.ch.pieces { return }
     let .Some(b) = summary(mut s) else { return }
     let now = ids_of(b)
     let new: Option<Ids> = if r.said is .Some(was) { now.since(was) } else { .None }
@@ -873,8 +874,9 @@ fn announce(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link }
         m.num("more", 1)
         // Of a long log it is more than a frame, and the other side has perhaps said nothing yet: it goes once that has (`kept`). The session stays, for
         // what a person waits for, a code above all, needs no summary.
-        r.owes_summary = !r.ch.takes(m.b.len() + 1)
-        if r.owes_summary { return }
+        let goes = r.ch.takes(m.b.len() + 1)
+        r.owes_summary = !goes && !r.ch.pieces
+        if !goes { return }
         r.ch.send(move m)?
     }
     r.said = .Some(now)
@@ -1341,17 +1343,18 @@ fn device_hello(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.
     let own = app.device.Keys.public()
     let all = app.inbox.one_message(app.inbox.carried())
     let done = app.inbox.done_list()
-    let m = app.link.message("device_hello")
-    m.bytes("key", own)
-    m.num("seq", app.brought.used_seq())
-    m.text("name", app.link.Link.name())
-    m.num("batch", 1)
-    app.inbox.fields(mut m, all, done, own)
-    if app.beside.kept() is .Some(k) { own_ask(mut m, k); r.seen = app.beside.number(k, "seen"); r.said_own = own_sum(k) }
     let h = app.relay.held(own)
-    h.fields(mut m)
-    r.said_asks = h.asks_sum()
-    r.said_rest = h.rest_sum()
+    let of_mine = app.beside.kept()
+    // It goes before the host has said that it reads pieces, so in one frame: what does not fit comes after the first answer (`send_more`, `send_inbox`),
+    // first what is only passed on, then the later half of the saves.
+    let rest = true
+    let m = hello_of(own, all, done, h, of_mine, true)
+    while !r.ch.takes(m.b.len() + 1) && (rest || all.len() > 1) {
+        if rest { rest = false } else { all.truncate((all.len() + 1) / 2) }
+        m = hello_of(own, all, [], h, of_mine, rest)
+    }
+    if of_mine is .Some(k) { r.seen = app.beside.number(k, "seen"); r.said_own = own_sum(k) }
+    if rest { r.said_asks = h.asks_sum(); r.said_rest = h.rest_sum() } else { done = [] }
     let batch: Vec<(str, str)> = []
     for c in all { batch.push((c.name.clone(), c.hash.clone())); r.known.insert(c.hash.clone()) }
     for d in done { r.known_done.insert(d.clone()) }
@@ -1361,6 +1364,18 @@ fn device_hello(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.
     keep_open(s, mut r, .Guest)?
     announce(mut s, mut r)?
     announce_boxes(s, mut r)?
+}
+
+fn hello_of(own: [u8], all: [app.inbox.Carried], done: [str], h: app.relay.Held, of_mine: Option<app.link.In>, rest: bool) -> app.link.Out needs { app.device.Disk, app.link.Link } {
+    let m = app.link.message("device_hello")
+    m.bytes("key", own)
+    m.num("seq", app.brought.used_seq())
+    m.text("name", app.link.Link.name())
+    m.num("batch", 1)
+    app.inbox.fields(mut m, all, done, own)
+    if of_mine is .Some(k) { own_ask(mut m, k) }
+    if rest { h.fields(mut m) }
+    m
 }
 
 /// What this device last saw and had, beside its key (`RelayAsk.said`).

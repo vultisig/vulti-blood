@@ -149,6 +149,58 @@ test "an open device and a locked one that stay connected: what is saved and cha
     } catch { e => why(e) } }
 }
 
+/// A locked device's hello has five long saves, what it knows to be in the vault, and what it passes on for others: more than one frame, which is all
+/// there is before the host's first word.
+fn laden(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let hashes: Vec<str> = []
+    for i in 0..4096 { hashes.push(app.inbox.hash_of(std.bytes.of_str("save $i"))) }
+    let many: Vec<str> = []
+    for _ in 0..50 { many.push("QUJD".repeat(1000)) }
+    let lists: Vec<app.relay.List> = []
+    for to in ["00000000000000a1", "00000000000000a2"] { lists.push(app.relay.List { to: to.clone(), seen: T0, at: T0, news: 50, changes: many.clone() }) }
+    provide { app.device.Memory(o.f), app.device.Guarded(o.k) } {
+        app.inbox.done(hashes)
+        let _ = app.relay.take_lists(lists, app.device.Keys.public(), o.now)
+        assert "${app.inbox.done_list().len()} ${app.relay.held(app.device.Keys.public()).lists.len()}" == "4096 2"
+        assert try { for i in 0..5 { let e = login("long$i.example", "ada")?; e.notes = "n".repeat(60000); let _ = app.inbox.add(e, app.device.Keys.public(), o.now)? }; true } catch { app.call.Fault { .. } => false }
+    }
+    o.w.s.todo.push(.Sharing { work: .Unsynced })
+    o.turn(wire)
+    assert waiting(o) == 5
+}
+
+test "a locked device's hello that is more than a frame goes in parts, to an open device and to a locked one" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        laden(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(12)
+        assert steps(t.a) == "kept " && steps(t.b) == "kept " && waiting(t.b) == 0
+        for i in 0..5 { assert there(t.a, "long$i.example") }
+        t.end()
+        let u = Three.new(2, true)?
+        laden(mut u.b, u.wire)
+        u.meet("Mac A", "Phone B")
+        u.pass(20)
+        assert steps(u.a) == "kept " && steps(u.b) == "kept " && waiting(u.a) == 5
+        provide { app.device.Memory(u.a.f), app.device.Guarded(u.a.k) } { assert "${app.inbox.done_list().len()} ${app.relay.held(app.device.Keys.public()).lists.len()}" == "4096 2" }
+        u.end()
+    } catch { e => why(e) } }
+}
+
+test "a member's hello holds as many saves as go into one frame, the oldest first, and one that is alone always goes" {
+    let all: Vec<app.member.Queued> = []
+    for i in 0..99 { all.push(app.member.Queued { name: "save$i", save: std.Vec.filled(1500, 7u8), notes: "{\"a\":\"${"QUJD".repeat(2000)}\"}" }) }
+    let m = app.link.message("share_hello")
+    let sent = app.joined.put_saves(mut m, all)
+    assert sent.len() > 40 && sent.len() < 99 && sent[0] == "save0" && app.link.Channel {}.takes(m.b.len() + 5000)
+    let n = app.link.message("share_hello")
+    assert app.joined.put_saves(mut n, all[0..1]).len() == 1
+    let o = app.link.message("share_hello")
+    assert app.joined.put_saves(mut o, all[0..20]).len() == 20
+}
+
 test "a package that waits for Get goes with an unlock: Get after it finds what the vault has, and not what it had" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(2, false)?

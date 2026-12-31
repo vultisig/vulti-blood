@@ -112,6 +112,9 @@ auto: a lock leaves the session~app/core/auto.blood~/^    for r in mut s.sharing
 auto: the saves go before they are taken~app/core/auto.blood~s/let late = m.has("took") \&\& app.beside.number(m, "took") < r.batches/let late = true/~an open device and a locked one
 auto: Get does not read the package~app/jobs.blood~s/^            let _ = app.brought.refresh()$//~an open device and a locked one
 auto: later saves wait for the next session~app/core/auto.blood~s/else if r.answered \&\& r.batch.is_none() { send_more(s, mut r)? }//~an open device and a locked one
+frame: a long summary ends the session~app/core/auto.blood~s/^        if !goes { return }$//~summary is more than a frame
+frame: a hello goes whole or not at all~app/core/auto.blood~s/^    while !r\.ch\.takes(m\.b\.len() + 1) \&\& /    while false \&\& /~more than a frame goes in parts
+frame: what was left out of a hello counts as said~app/core/auto.blood~s/^    if rest { r\.said_asks = \(.*\) } else { done = \[\] }$/    r.said_asks = \1/~more than a frame goes in parts
 auto: a change here is not brought~app/core/auto.blood~s/if r.version != s.open.version || r.kept_n != s.sharing.kept_n {/if false {/~an open device and a locked one
 auto: the other's saves are not carried~app/core/auto.blood~s/^    let want = copies(mut s, mut r, m)$/    let want: Vec<str> = []/~two locked devices carry
 auto: a copy counts as this device's own~app/core/inbox.blood~s/if d.root().get("carried") is .Some(c) { c.as_bool() ?? false } else { false }/false/~two locked devices carry
