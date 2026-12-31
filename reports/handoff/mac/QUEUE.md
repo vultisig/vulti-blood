@@ -1560,6 +1560,11 @@ once with the owner's usual pages open (a count, no addresses): the queue holds 
    installer). Only the lines on the app's end, please.
 Only if it was a trap: a later round started from Terminal with stderr to a file. Its text can hold a value: read it first.
 
+**167. THE EXTENSION'S MENDS ARE WRITTEN (2026-12-31 09:52 UTC), `vulti-wip/one-share` e596a5394; NOTHING TO BUILD YET**: "Vulti app did
+not start" is reproduced with the app's socket out of reach for 3 s, no crash needed. They land after 4428, with the link's redial; I name one
+commit then. The extension's own files change too, so the folder in Downloads has to be made anew and loaded again in Brave: tell the
+owner so when that build is installed. 165 and 166 are still wanted: why the socket was out of reach.
+
 ## Done
 
 Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
