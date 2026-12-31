@@ -172,7 +172,7 @@ items: a form does not say what it is for~app/screens/items.blood~s/s.words.with
 form: its boxes stand closer~app/screens/entry.blood~s/SHEET_END }, gap: 10.0/SHEET_END }, gap: 8.0/~a form: its boxes 10 apart
 form: a row is higher than the Mac's~app/screens/fields.blood~s/^const LINE: f32 = PLAIN_ROW$/const LINE: f32 = 38.0/~a form: its boxes 10 apart
 form: a field is not found where it lies~app/state.blood~s/.child(s.box_of(at)).child("s")/.child("main").child("s")/~every form of an item says what it is
-form: every field has a caret, or none~app/screens/fields.blood~s/^            .Focus => .*/            .Focus => .Pass/~every form of an item says what it is
+form: every field has a caret, or none~app/screens/fields.blood~s/^        .Focus => .*/        .Focus => ui.Reply.Pass/~every form of an item says what it is
 form: no Generate beside a password that cannot be edited~app/screens/fields.blood~/It takes the value.s place/{n;d}~a password that cannot be edited
 value rows: as high as before~app/screens/entry.blood~s/{ PLAIN_ROW } else { 37.5 }/{ PLAIN_ROW } else { 38.0 }/~rows with values, as on a Mac
 value rows: no line between the fields of a card~app/screens/items.blood~s/if !first { row_rule(mut v, .r-..f.key.., c) }//~rows with values, as on a Mac
@@ -233,7 +233,7 @@ paste: a Mac has Paste~app/core/os.blood~s/^pub fn Os.desktop(o: Os) -> bool { .
 paste: a picture on the clipboard is not looked at~app/screens/desktop.blood~s/^        .Photo { bytes } => look_at(mut s, move bytes),$//~Paste on the Scan page
 photo: a code that is held up closes the camera~app/screens/camera.blood~s/^        .Nothing | .Shot => ()$/        .Nothing => ()\n        .Shot => eye_close(mut s)/~Take Photo:
 photo: a Mac takes one~app/screens/desktop.blood~s/ || !s.words.os.desktop() || / || /~Take Photo:
-rest: the rings of the locked home turn for ever~app/screens/motion.blood~s/^fn Orbit.turns(o: Orbit) -> bool { .* }$/fn Orbit.turns(_: Orbit) -> bool { true }/~every screen fits the smallest window at every zoom, part 1
+rest: the rings of the locked home stand once they are steady~app/screens/motion.blood~s/{ .Each } else { .Steady }$/{ .Each } else { .None }/~the home moves with another program in front
 rest: the rings stand when the home is come back to~app/screens/motion.blood~/^fn App.shown_again/!{/s.orbit.left = SETTLE/d;}~screen motion: orbit
 home: the wide gaps in the smallest window~app/screens/way_in.blood~s/{ 550.0f32 } else { 715.0 }/{ 550.0f32 } else { 0.0 }/~a lost key is said over every screen
 a window smaller than any page is tried in~app/main.blood~s/^const LEAST_W: f32 = 460.0/const LEAST_W: f32 = 320.0/~no window gets smaller
