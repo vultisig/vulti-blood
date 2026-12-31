@@ -97,8 +97,18 @@ checked here with another library (P-256 by Python's `cryptography`).
 4. The same key asked for twice: "Already saved in Vulti". A no at the PIN: the page is told that the person cancelled.
 5. The entry deleted: no longer offered.
 
-Android waits 3 seconds for the list. From a process that Android had ended, a build made as for people answered in 1.8 to 2.2 s (4 of 4). A build that can be debugged
-took longer than 3 s each of the 2 times it was measured, and the page was told that there is no passkey: at a trial with such a build, open the app first. A phone's own time is not known.
+Android waits 3 seconds for the list, from the page's request on. Cold, from a process that Android had ended, on this emulator without hardware help:
+
+| build | from the request to the answer |
+|---|---|
+| an app that answers at once with nothing (what Android itself takes) | 1.60 to 1.98 s, 7 runs |
+| ours, as for people | 1.59 to 2.15 s, 6 runs |
+| ours, one that can be debugged | later than 3 s, 2 of 2 |
+
+Between Android's call and the answer ours takes about 0.15 s (106 to 306 ms, 10 runs): the browser's certificate, the library, the list. No screen, no network and no quick store
+is opened for it. Loading the library while Android still binds the service was tried and gained nothing. A phone's own time is not known.
+When the 3 seconds pass, Android shows no sheet and tells the page "No credentials available", the same as for none; the service is not asked again and cannot change it. The process
+runs by then, and the next try is answered in about half a second. At a trial with a build that can be debugged, open the app first.
 
 ## Not done, or not shown
 
