@@ -36,7 +36,8 @@
 
 `drop-in.sh` now cuts the word lists too, as the owner asked on 27 December.
 
-**Speed through Swift against 26.9's Rust, Linux:** the answer to an unlock 0.36, a session 0.57, a message of 60,000 bytes 0.14. The share's id, epoch and vault key: 0.06, as the watch's copy of the wrapper keeps them after the first reading (`watch/kept-facts.py`; that first reading of all three is 1.4 µs against 0.9). Over 1.00, two of 16: two constants (0.1 µs) and a seed made once in a watch's life (2.4 against 1.1). On the Mac's simulator three more were over under load (`../handoff/ios/watch-2.md`); a quiet run is owed.
+**Speed through Swift against 26.9's Rust, Linux, Blood 0.0.27, main of build 4440: 0 of 16 calls over the Rust** (`../watch/linux.md`, "Speed", 31 December). The answer to an unlock 0.36, a
+session 0.56, a message of 60,000 bytes 0.13, `fromBytes` 0.83 (the nearest). Owed: the same on a watch simulator (`watch/speed.sh`) and on a watch.
 
 **Size, the Mac's figures** (`../handoff/ios/watch-4.md`, on 3f6bfc16): app 2,254,959 bytes, the Rust one 12,693,207 as built.
 
