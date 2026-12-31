@@ -8,7 +8,7 @@ PART    vault    two devices of one vault with LOGINS (1000) logins, made over t
         save     N logins saved on one and seen on the other, by turns               code    one locked, N codes asked for there, until the open one shows it
         open     BEHIND=1,100: a locked one is opened after so much was saved on the other, until it has it all
         file     KB=1000,10000: a file added on one until it opens on the other      beside  a code asked for one second after a 10 MB file began
-        travel   a login each 2 s, and one side moves (MOVER=a|b): STEPS below       away    the mover's app ends, its folder goes to a third machine, goes on there, and comes home
+        travel   a login each 2 s, and one side moves (MOVER=a|b; FIRST=the round's number, which says who saves): STEPS below       away    the mover's app ends, its folder goes to a third machine, goes on there, and comes home
 A line of JSON for each result (NEW_FOLDER/results.jsonl) and one to read. Times go from a press on one machine to the sight on the other, in the desk's clock; how sure that is, is said.
 Test vaults alone. What it starts it ends, and nothing else: its namespaces, tables and folders are called `trav`."""
 import json, os, pathlib, re, shlex, shutil, signal, statistics, subprocess, sys, threading, time
@@ -40,7 +40,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "relays":   # relays FOLDER IP TOOLS: ir
     finally: [p.kill() for p in ps]
 
 place, ui, tools, new, part, way = sys.argv[1], *(pathlib.Path(x).absolute() for x in sys.argv[2:5]), *sys.argv[5:7]
-N = int(sys.argv[7]) if len(sys.argv) > 7 else 10; LOGINS = int(os.environ.get("LOGINS", 1000)); PUBLIC = os.environ.get("PUBLIC") == "1"; kids = []
+N = int(sys.argv[7]) if len(sys.argv) > 7 else 10; LOGINS = int(os.environ.get("LOGINS", 1000)); FIRST = int(os.environ.get("FIRST", 0)); PUBLIC = os.environ.get("PUBLIC") == "1"; kids = []
 assert place in ("here", "rig1", "rig2") and os.geteuid() == 0
 assert not PUBLIC or (part in ("vault", "save", "code") and N <= 10 and LOGINS <= 10), "over the public relays: a few saves and codes, and no more"
 held = []
@@ -261,7 +261,7 @@ def files():
 # ---- the traveller. Seconds from the first save: what happens to the mover, and until when.
 STEPS = [(0, "at home"), (20, "another address"), (50, "UDP blocked"), (80, "UDP again"), (110, "the relay cut"), (140, "the relay again"), (170, "no network for 30 s"), (200, "the network again"), (230, "home again"), (260, "")]
 def travel():
-    for i in range(N):
+    for i in range(FIRST, FIRST + N):
         fresh(); mover = os.environ.get("MOVER") or "ab"[i % 2]; m = M[mover]; T = now() + BASE * 1000; S = {w: Script(x) for w, x in M.items()}; saver, other = ("a", "b") if (i // 2) % 2 == 0 else ("b", "a"); n = STEPS[-1][0] // 2; name = f"travel{i}"
         for k in range(n):
             h, p = f"t{k}.example", f"Test-{k}!way"; S[saver].at(T + k * 2000); S[saver].add(*form(h, p)); S[saver].note(f"p{k}", "press\tSave\t1.4"); S[other].note(f"s{k}", f"seen\t{h}\t{p}\t75")
@@ -279,7 +279,7 @@ def travel():
 LEGS = [(0, 30, "at home"), (45, 105, "on another machine"), (120, 160, "home again")]
 def away():
     """The mover's app is shut, its folder goes to a machine far away and goes on there, and comes back: one device at every moment, never two."""
-    for i in range(N):
+    for i in range(FIRST, FIRST + N):
         fresh(); mover = os.environ.get("MOVER") or "ab"[i % 2]; fixed = "ba"["ab".index(mover)]; m, f = M[mover], M[fixed]; T = now() + BASE * 1000; saves = (i // 2) % 2 == 0; name = f"away{i}"; F = Script(f)
         # The one that stays saves all the time, or the mover while it is open.
         K = [2 * k for k in range(78) if saves or any(s + 8 <= 2 * k <= e - 6 for s, e, _ in LEGS)]; login = lambda t: (f"w{t}.example", f"Test-{t}!far")
@@ -326,7 +326,7 @@ def stop(*_):
             except Exception:
                 try: os.killpg(p.pid, signal.SIGKILL)
                 except ProcessLookupError: pass
-signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+for x in (signal.SIGTERM, signal.SIGHUP): signal.signal(x, lambda *_: sys.exit(1))
 try:
     world(); print(f"far: {place}, {way}; the clocks of a and b are {a.off:.1f} and {b.off:.1f} ms before the desk's, sure to {a.sure:.1f} and {b.sure:.1f} ms; load {os.getloadavg()[0]:.1f}; there and back a-b {trip(a, b.pub)}, a-relay {trip(a, r.pub)}, b-relay {trip(b, r.pub)} ms", flush=True)
     if part != "vault" and not all(m.sh(f"test -d {m.dir}/vault && echo y", must=False) for m in (a, b)): make()
