@@ -129,6 +129,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     // What the turn itself began. Jobs that end have a bell; one is not waited for till the next.
     s.hand_out()
     s.vault_turn()
+    s.cover_due()
     s.fit_list()
 }
 
@@ -323,6 +324,9 @@ fn App.leave_unlock(mut s: App) needs { app.device.Keys } {
 /// Whether such a page, or run, is on.
 fn App.after_page(s: App) -> bool { s.step != .None || s.in_flow() }
 fn App.lock_due(s: App) -> bool { s.locks_after && s.open.there() && !s.after_page() }
+
+/// Until then an empty page: not the list for a frame, with something to press in it.
+fn App.cover_due(mut s: App) { if s.lock_due() { s.screen = .Loading } }
 
 /// Locks now. Nothing holds it up: no answer that is missing, no disk that is full.
 pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {

@@ -601,6 +601,7 @@ many logins: a part has no end~app/core/session.blood~s/ - from >= o\.opens_for 
 many logins: the reading comes after the first part~app/core/session.blood~s/ - from >= o\.opens_for { return false }/ - from >= o.opens_for { return true }/~opened in parts
 many logins: a Lock between two parts is not heeded~app/work.blood~s/^    if !s\.open\.there() { s\.leave_unlock(); return }$/    if !s.open.there() { return }/~while a large vault opens
 many logins: a page with a new key is not locked after~app/work.blood~s/s\.locks_after = s\.is_running("open"); return/return/~a new key's page
+many logins: the list shows before that Lock~app/work.blood~s/^fn App\.cover_due(mut s: App) { if s\.lock_due()/fn App.cover_due(mut s: App) { if false/~a new key's page
 many logins: a second Lock takes the page away~app/work.blood~s/^            if !(s\.locks_after \&\& s\.open\.there() \&\& s\.after_page()) {$/            if true {/~a new key's page
 many logins: the check is kept after a part that failed~app/jobs.blood~s/^        if opening \&\& answer is \.Refused/        if false \&\& answer is .Refused/~while a large vault opens
 many logins: a Cancel between two parts is not heeded~app/jobs.blood~s/^        \.Opening { open, came, now, then } => { let _ = s\.start(\.Run,/        .Opening { open, came, now, then } => { let _ = s.start(.App,/~while a large vault opens

@@ -92,11 +92,45 @@ test "a new key's page is not lost to a Lock that came while its vault opened: i
                 told(mut w, unlocked, .ScreenLocked)
                 w.settle()
                 assert w.s.open.there() && w.s.screen == .EmergencyForm && w.s.locks_after
-                if how == "left" { w.send(.Done) } else { w.s.opened_at = 0; w.s.synced_at = 0; w.s.check_idle(app.autolock.AFTER * 2) }
+                if how == "left" {
+                    // One more, a while later; then the page is left. The list is not drawn before it locks.
+                    told(mut w, unlocked, .Sleep)
+                    app.work(mut w.s)
+                    assert w.s.screen == .EmergencyForm && w.s.open.there()
+                    w.send(.Done)
+                    assert w.s.open.there() && w.s.lock_due() && w.s.polls() && w.s.screen == .Loading
+                    let t = app.screens_tests.seen(mut w)
+                    assert !t.contains("shop") && !t.contains("AXButton Lock")
+                } else { w.s.opened_at = 0; w.s.synced_at = 0; w.s.check_idle(app.autolock.AFTER * 2) }
                 for _ in 0..4 { app.work(mut w.s) }
             }
             assert !w.s.open.there() && w.s.screen == .Locked && !w.s.locks_after && mac.patient.state(unlocked) == .Gone
             w.settle()
+            // The next unlock is none of its business.
+            let (again, came_again) = app.open_parts_tests.begun(key)?
+            let _ = w.s.start(.Run, .EnterOn { open: move again, came: move came_again, now: T0 + 30, then: .Watch })
+            w.settle()
+            for _ in 0..4 { app.work(mut w.s) }
+            assert w.s.open.there() && w.s.screen != .Loading && w.s.screen != .Locked
+            w.send(.Lock)
+            w.settle()
+            assert !w.s.open.there()
+        }
+        // One that a Cancel or a failure ends owes no Lock.
+        for how in ["Cancel", "fails"] {
+            let (o, came) = app.open_parts_tests.begun(key)?
+            let (unlocked, log) = (o.unlocked, o.stored.log)
+            let new = app.stored.copy_share(o.stored.share)?
+            w.s.screen = .Working { title: "Unlocking" }
+            let _ = w.s.start(.Run, .EnterOn { open: move o, came: move came, now: T0 + 30, then: .Made { key: new } })
+            w.s.hand_out()
+            w.s.gather()
+            w.s.lock()
+            assert w.s.locks_after && w.s.is_running("open")
+            if how == "Cancel" { assert w.press("Cancel") == "" } else { app.call.end(log) }
+            w.settle()
+            app.work(mut w.s)
+            assert !w.s.locks_after && !w.s.open.there() && mac.patient.state(unlocked) == .Gone
         }
         app.call.end(key)
         w.s.end_app()

@@ -1137,6 +1137,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     if msg is .Lock || msg is .Sharing { msg: .Inbox } { s.wave.pending = .Some(s.wave.point(c.tap_origin(), s.w, s.tall)) }
     let was_menu = s.menu
     turned(mut s, move msg, mut c)
+    s.cover_due()
     // A queued key or selection belongs to one opening, even if the
     // same menu has already reopened with exactly the same choices.
     if s.menu != was_menu { s.list_turn += 1 }
