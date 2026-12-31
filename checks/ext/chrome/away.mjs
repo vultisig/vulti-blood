@@ -31,6 +31,22 @@ async function away(b, server, app) {
   reach(true); await person("Share");
   check(await shows(p), "and when it is back the code comes all the same", await says(p));
   await p.close();
+
+  // The button: as long as the code is missing it asks, once; Fill alone comes with the code.
+  await b.newTab(); await b.site.goto(at); await b.site.eval("document.body.innerHTML = '<p>Signed in</p>'");
+  p = await get(); let n = asks();
+  const button = async () => [await p.visible("account-get") && "Get", await p.visible("account-fill") && "Fill"].filter(Boolean).join();
+  check(await button() === "Get", "while the code is on the other device the button is Get, not Fill", await button());
+  await p.click("account-get"); await sleep(2500);
+  check(asks() === n && (await says(p)).startsWith("Asked."), "a press while the ask waits makes no second one, and says that it waits", [asks() - n, await says(p)]);
+  await p.close(); p = await openPopup(b); await p.waitFor("/Asked/.test(txt('account-status'))");
+  check(await button() === "Get" && asks() === n, "the popup opened again: the same", [await button(), asks() - n]);
+  await person("Decline"); await p.waitFor("/Declined/.test(txt('account-status'))");
+  await p.click("account-get"); await p.waitFor("/Asked/.test(txt('account-status'))");
+  check(asks() === n + 1, "declined, then pressed: one new ask", asks() - n);
+  await person("Share");
+  check(await shows(p) && await button() === "Fill", "its answer is in the popup, and the button is Fill", [await says(p), await button()]);
+  await p.close();
   const wrong = results.filter((r) => !r).length;
   console.log(`${results.length - wrong} of ${results.length} checks with a code on another device`);
   return wrong;

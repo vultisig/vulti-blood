@@ -265,6 +265,11 @@ async function pollAsk() {
   if (reply.state === "given") {
     showCode({ code: reply.code, remaining: reply.remaining, next: reply.next, period: reply.period, asked: true });
     askStatus(reply.filledCode ? tr("Filled 2FA code") : "");
+    // All of it is here now.
+    if (askOwn && held && held.username === (reply.username || "")) {
+      held = { ...held, totp: { code: reply.code, remaining: reply.remaining, next: reply.next, period: reply.period }, at: Date.now() };
+      fillOrGet(false);
+    }
   } else if (reply.state === "declined") {
     askStatus(askOwn ? tr("Declined on your other device.") : tr("Declined."), true);
   } else if (reply.state === "ended") {
@@ -372,7 +377,7 @@ function showCode(totp) {
       const over = Math.floor((Date.now() - end) / 1000);
       if (typeof totp.next === "string" && totp.next && over < span - 3) return showCode({ code: totp.next, remaining: span - over, period: span, asked: totp.asked });
       $("code-copy").disabled = true;
-      if (totp.asked) { $("code").classList.add("expired"); codeButtons(); return; }
+      if (totp.asked) { $("code").classList.add("expired"); if (askOwn) fillOrGet(true); codeButtons(); return; }
       renewCode();
     }
   };
@@ -440,6 +445,13 @@ $("account-fill").addEventListener("click", async () => {
   if (reply.filledCode) hideCode();
 });
 
+// The button under a login: Fill puts in the page again what is here, Get asks the app anew. `missing`: its code is not here.
+function fillOrGet(missing) {
+  const fill = !!held && !missing;
+  $("account-fill").hidden = !fill;
+  $("account-get").hidden = fill;
+}
+
 function showAccount(reply) {
   $("account-busy").hidden = true;
   if (!reply.ok) {
@@ -470,8 +482,8 @@ function showAccount(reply) {
   // The login is here now: the button under it fills the page again (the
   // next step of a sign-in), with no new Get.
   held = typeof reply.password === "string" && reply.password ? { username: reply.username || "", password: reply.password, totp: reply.totp || null, at: Date.now() } : null;
-  $("account-fill").hidden = !held;
-  $("account-get").hidden = !!held;
+  // Fill alone has no code to give while that waits on the other device: then the button is a new Get, which asks for it again.
+  fillOrGet(!!reply.codeElsewhere && !reply.totp);
   if (reply.totp) showCode(reply.totp);
   else if (reply.codeElsewhere) showCodeElsewhere();
   // Asked of the other devices: the popup follows the ask while it is open.
@@ -825,6 +837,8 @@ $("account-back").addEventListener("click", () => { hideCode(); page(fromList ? 
 // This login again: a new approval, a fresh code, filled again. Get 2FA
 // code does the same from its own button, for a code page.
 async function getAgain(button) {
+  // One ask at a time: the other device has it, and shows it until it is answered.
+  if (asking && askOwn) return askStatus(tr("Asked. Press Share in Vulti on your other device."));
   hideCode();
   show($("account-status"), "");
   busy(true, button);
