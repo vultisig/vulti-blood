@@ -42,6 +42,8 @@ pub struct State {
     not_now: bool = false
     copy_later: bool = false
     auto_failed: bool = false
+    /// It was one of the vault's files that could not be read, not the folder.
+    auto_unread: bool = false
     /// Automatic backup: when it writes, after a change; and whether it is writing.
     auto_at: Option<u64> = .None
     auto_on: bool = false
@@ -356,7 +358,8 @@ pub enum Then {
     /// Unlock: this device shows the code.
     ShowCode { name: str }
     /// Another device's code was scanned: its offer, where it is on the relay, the vault's name.
-    Answer { qr: str, route: str, name: str }
+    /// `sought`: how far the vault it is for was looked for (`App.answer_offer`).
+    Answer { qr: str, route: str, name: str, sought: app.Sought }
     /// "Get shared logins?"
     Shared { qr: str, route: str }
     System { then: app.system.Then }
@@ -369,7 +372,7 @@ pub fn drop_then(move t: Then) {
         .AddWithKey { key } => app.call.end(key),
         .System { then } => app.system.drop_then(move then),
         .Shared { qr, route } => { let (q, r) = (move qr, move route); std.text.zeroize(mut q); std.text.zeroize(mut r) }
-        .Answer { qr, route, name } => { let (q, r, n) = (move qr, move route, move name); std.text.zeroize(mut q); std.text.zeroize(mut r); std.text.zeroize(mut n) }
+        .Answer { qr, route, name, .. } => { let (q, r, n) = (move qr, move route, move name); std.text.zeroize(mut q); std.text.zeroize(mut r); std.text.zeroize(mut n) }
     }
 }
 
@@ -1046,7 +1049,7 @@ pub enum Wanted {
     /// The folder of automatic backup, what it is called, and whether the last one was written there.
     Folder, FolderName { folder: Vec<u8> }, AutoWritten { mark: app.backup.Mark }
     /// The emergency key's picture or code as a file; and an image that was chosen.
-    KeySaved, Image
+    KeySaved, KeyInPhotos, Image
     /// The picture key's copy for the other devices; and the pixels of the picture `n` that came from one.
     KeyCopy, KeyCame { n: u64 }
     /// The code was given to the system's share menu.
@@ -1115,7 +1118,7 @@ fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool n
             s.lay_out()
             s.version += 1
         }
-        .Nothing | .Notify | .RelayMap | .RestoreFile | .KeySaved | .Image | .SentCode | .KeyCopy | .Exchanged | .KeyCame { .. } => app.host.wipe(move a)
+        .Nothing | .Notify | .RelayMap | .RestoreFile | .KeySaved | .KeyInPhotos | .Image | .SentCode | .KeyCopy | .Exchanged | .KeyCame { .. } => app.host.wipe(move a)
     }
     false
 }
@@ -1145,6 +1148,12 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
         .KeySaved => {
             s.picture_error = if a is .Failed { "Not saved" } else { "" }
             if a is .CheckedSave { path, .. } { s.copy_saved(path) } else if a is .Saved { path } { s.copy_saved(path) }
+            app.host.wipe(move a)
+        }
+        .KeyInPhotos => {
+            // The gallery is one place, however often it is saved there.
+            if a is .Yes { s.copy_saved("/gallery"); if s.picture_error.is_empty() { s.picture_error = "Saved to your gallery" } }
+            else { s.picture_error = "Couldn't save to your gallery" }
             app.host.wipe(move a)
         }
         .KeyCopy => s.key_copy(move a),

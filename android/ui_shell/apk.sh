@@ -26,7 +26,7 @@ if [ "${1:-}" = --sideload ]; then
 else
     version=$VB_VERSION build=$VB_BUILD
     if vb_release; then
-        for v in TEST_KEYS TEST_BROWSER EMULATOR APP_ID UI_TREE VULTI_KEYSTORE VULTI_ALIAS VULTI_STORE_PASS_FILE VULTI_KEY_PASS_FILE; do
+        for v in TEST_KEYS TEST_BROWSER EMULATOR GIVEN_OUT APP_ID UI_TREE VULTI_KEYSTORE VULTI_ALIAS VULTI_STORE_PASS_FILE VULTI_KEY_PASS_FILE; do
             eval "[ -z \"\${$v:-}\" ]" || vb_die "$v is set: a release build takes no test override and no key"
         done
         [ "${ABI:-arm64-v8a}" = arm64-v8a ] || vb_die "ABI is $ABI: a release build is for arm64-v8a"
@@ -91,13 +91,13 @@ if not labels or doc.find('application').get(label) is None: sys.exit('the manif
 for node in labels:
     if node.get(label) not in ('Vulti', 'Vulti Blood'): sys.exit('a label this script does not know: ' + node.get(label))
     if name: node.set(label, name)
-# https://vulti.org/c is the released app's verified link: the site's assetlinks.json names that app alone. A separate app (decision 73) keeps the
-# filter as an ordinary one, which Android offers and does not verify; a build that takes the released app's place (REPLACES_RELEASED=yes) keeps it verified.
+# https://vulti.org/c is the released app's verified link: the site's assetlinks.json names that app alone. The tree's filter is an ordinary one, which
+# Android offers and does not verify (decision 73: a separate app); a build that takes the released app's place (REPLACES_RELEASED=yes) has it verified.
 import os
-if os.environ.get('VB_KIND') == 'release' and os.environ.get('REPLACES_RELEASED') != 'yes':
-    verified = [node for node in doc.iter('intent-filter') if node.get('{' + android + '}autoVerify') is not None]
-    if len(verified) > 1: sys.exit('the manifest has %d verified links, more than the one this script knows' % len(verified))
-    for node in verified: del node.attrib['{' + android + '}autoVerify']     # none: the manifest claims no verified link any more
+if os.environ.get('VB_KIND') == 'release' and os.environ.get('REPLACES_RELEASED') == 'yes':
+    links = [f for f in doc.iter('intent-filter') if any(d.get('{' + android + '}host') == 'vulti.org' for d in f.iter('data'))]
+    if len(links) != 1: sys.exit('the manifest has %d filters of vulti.org, not the one this script knows' % len(links))
+    links[0].set('{' + android + '}autoVerify', 'true')
 doc.write(path, encoding='utf-8')
 PYTHON
 # From their folder: a bundle's resource table names each file as aapt2 was given it, and the folder this was built in is nobody's business.

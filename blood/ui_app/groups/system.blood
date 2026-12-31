@@ -113,6 +113,8 @@ pub enum Msg {
     Preferences { section: app.Preference }
     /// Settings, "Check for breached passwords".
     Breach { on: bool }
+    /// Password health, "Try again": what never came is asked for once more.
+    BreachAgain
     /// Settings, "Use iroh as well as tailcat".
     Iroh { on: bool }
     Bot { msg: BotMsg }
@@ -253,6 +255,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .RemoveCosigner { id } => if s.sheet == (app.Sheet.System { sheet: .AskCosigner { id } }) { s.sheet = .None; remove_cosigner(mut s, id, mut c) }
         .Watch { msg } => on_watch(mut s, msg)
         .Breach { on } => s.todo.push(.System { work: .Breach { on } })
+        .BreachAgain => look_anew(mut s)
         .Iroh { on } => s.todo.push(.System { work: .Iroh { on } })
         .KeyForm => key_form(mut s, 0, mut c)
         .ShowCopy { picture } => if s.step == .Made && s.sharing.pics.live.on && !s.code.is_empty() && !s.hiding && !s.big && (s.screen == .EmergencyKey || s.screen == .EmergencyPicture) {
@@ -319,7 +322,7 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
     match move j {
         // A refusal is an answer: the helper waits for one.
         .Ssh { job } => .Ssh { answer: run_ssh(move job) }
-        .Box { unlocked, device } => { app.lockbox.ensure(); .Box { events: app.lockbox.read(unlocked, device) ?? std.bytes.Bytes.new() } }
+        .Box { unlocked, device } => .Box { events: app.lockbox.left(unlocked, device) }
         .SealKey { seal } => match move try app.export.seal(move seal) { .Ok(sealed) => .KeySealed { sealed, why: "" }, .Err(e) => .KeySealed { sealed: app.export.Sealed {}, why: if e.why.is_empty() { "Failed" } else { e.why } } }
         .NewKeys { a, b } => { defer app.call.end(a); defer app.call.end(b); .NewKeys { made: app.renew.reshare(a, b)? } }
         .Accounts { work } => .Accounts { came: run_accounts(move work) }

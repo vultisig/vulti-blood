@@ -129,7 +129,7 @@ pub fn draw_backup(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 if k.auto is .Some(a) {
                     words_row(mut v, "to", s.words.with("Backs up to “{0}” after every change, replacing the last backup.", [s.kept_folder()]), c.dim)
                     row_rule(mut v, "r to", c)
-                    if s.sharing.auto_failed { words_row(mut v, "failed", s.t("Automatic backup failed. Choose the folder again."), c.review); row_rule(mut v, "r failed", c) }
+                    if s.sharing.auto_failed { words_row(mut v, "failed", s.auto_said(), c.review); row_rule(mut v, "r failed", c) }
                     row_button(s, mut v, "change", "Change backup folder…", .Link, on, c, .Sharing { msg: .AutoFolder })
                     row_rule(mut v, "r change", c)
                     row_button(s, mut v, "stop", "Stop automatic backup", .Link, on, c, .Sharing { msg: .AutoStop })
@@ -170,7 +170,8 @@ fn App.banner_height(s: App, line: str) -> f32 {
 
 fn App.due_line(s: App) -> str {
     let k = app.backup.kept(s.open.stored)
-    s.t(if s.sharing.auto_failed && k.auto.is_some() { "Automatic backup failed. Choose the folder again in Settings, or save a backup here." }
+    s.t(if s.sharing.auto_failed && s.sharing.auto_unread && k.auto.is_some() { BACKUP_UNREAD }
+        else if s.sharing.auto_failed && k.auto.is_some() { "Automatic backup failed. Choose the folder again in Settings, or save a backup here." }
         else if k.mark.is_none() { "No backup yet. Your keys don't hold your passwords; a backup does." }
         else { "Back up your vault. Your keys don't hold your passwords; a backup does." })
 }
@@ -303,13 +304,18 @@ fn App.save_backup(mut s: App, move read: app.backup.Read) needs { app.device.Di
 /// What a backup made now holds.
 fn App.mark_now(s: App) -> app.backup.Mark { let (newest, count) = app.backup.state(s.open.contents.entries); app.backup.Mark { at: s.now, newest, count } }
 
+const BACKUP_UNREAD: str = "The backup wasn't written: a file couldn't be read. Vulti will try again."
+/// Why the automatic backup failed. One of the vault's files that could not be read has nothing to do with the folder.
+fn App.auto_said(s: App) -> str { s.t(if s.sharing.auto_unread { BACKUP_UNREAD } else { "Automatic backup failed. Choose the folder again." }) }
+
 /// Automatic backup, over the last one. What fails is said on the list and the page.
 fn App.write_auto(mut s: App, move read: app.backup.Read) needs { app.device.Disk, key_shares.Vc } {
     s.sharing.auto_on = false
+    s.sharing.auto_unread = read.unread > 0
     // Turned off or pointed elsewhere meanwhile: that file is not the backup any more.
     let .Some(a) = app.backup.kept(s.open.stored).auto else { return }
     let failed = try {
-        let m = app.backup.seal(s.open, move read, true, s.now)?
+        let m = app.backup.seal_over(s.open, move read, s.now)?
         if !s.proves(m.data) { fail app.call.Fault { tag: app.call.OTHER, why: NOT_PROVEN } }
         s.sharing.auto_on = true
         s.ask(.Vault, .Write { bookmark: a.folder.clone(), name: a.file.clone(), bytes: std.mem.replace(mut m.data, []) }, .Sharing { wanted: .AutoWritten { mark: s.mark_now() } })

@@ -32,6 +32,8 @@ pub struct World {
     begun: bool = false
     /// Faults of disk and network may come.
     harsh: bool = false
+    /// Harsh, and the disk fails to read too.
+    blind: bool = false
 }
 
 pub fn World.new(seed: u64, n: u64) -> World fails { app.call.Fault } {
@@ -129,6 +131,8 @@ fn World.settle(mut w: World) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.
         w.devs[i].hold(false)
         w.devs[i].mode(GOOD, 0)
         w.devs[i].set_now(latest)
+        // The storage could not be read when it started: it says to open it again.
+        if w.devs[i].up && w.devs[i].w.s.unread { w.devs[i].kill(w.net, w.dice) }
         if !w.devs[i].up { let r = w.devs[i].start(w.net, w.dice); if !r.is_empty() { return "FAULT start: $r" } }
         // What was held lands first: its alert is closed too.
         let r = w.devs[i].act(["turn"], "", w.net, w.dice)
@@ -140,6 +144,8 @@ fn World.settle(mut w: World) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.
     if !r.is_empty() { return r }
     // Where the vault was deleted by hand there is none to open.
     for d in w.devs { if !d.w.s.has_main { return "" } }
+    // Or some of it was, and the person was told that not all went: nobody has noted since what is owed.
+    if w.ended { return "" }
     if w.single() {
         for i in 0..w.devs.len() {
             let r = w.devs[i].act(["open"], w.codes[i], w.net, w.dice)
@@ -320,7 +326,7 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
         "kill" => { if !w.devs[i].up { return "it is down" }; w.devs[i].kill(w.net, w.dice); w.devs[i].held_there = false; return "" }
         "quit" => { if !w.devs[i].up { return "it is down" }; w.devs[i].quit(w.net, w.dice); w.devs[i].held_there = false; return "" }
         "start" => { if w.devs[i].up { return "it is up" }; w.devs[i].start(w.net, w.dice) }
-        "disk" => { match at(a, 2) { "full" => w.devs[i].mode(FULL, 0), "once" => w.devs[i].mode(ONCE, std.num.parse_u64(at(a, 3)) ?? 0), "dead" => { w.devs[i].mode(DEAD, std.num.parse_u64(at(a, 3)) ?? 0); w.devs[i].loose = true }, _ => w.devs[i].mode(GOOD, 0) }; return "" }
+        "disk" => { match at(a, 2) { "full" => w.devs[i].mode(FULL, 0), "once" => w.devs[i].mode(ONCE, std.num.parse_u64(at(a, 3)) ?? 0), "blink" => w.devs[i].fails_to_read(BLINK, std.num.parse_u64(at(a, 3)) ?? 0, at(a, 4)), "blind" => w.devs[i].fails_to_read(BLIND, 0, at(a, 3)), "dead" => { w.devs[i].mode(DEAD, std.num.parse_u64(at(a, 3)) ?? 0); w.devs[i].loose = true }, _ => w.devs[i].mode(GOOD, 0) }; return "" }
         "clock" => { let by = std.num.parse_i64(at(a, 2)) ?? 0; let at = w.devs[i].now().to_i64() + by; w.devs[i].set_now(std.num.max(at, 1).to_u64()); w.devs[i].act(["turn"], "", w.net, w.dice) }
         "hold" => { w.devs[i].hold(true); return "" }
         "free" => { w.devs[i].hold(false); w.devs[i].act(["turn"], "", w.net, w.dice) }
@@ -328,7 +334,7 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
         "near" => { std.sync.Shared.with_mutex<Net, ()>(w.net, |mut n: Net| { let k = n.at(w.devs[i].name); n.seen[k].away = false }); return "" }
         _ if !w.devs[i].up => return "it is down"
         "scan" => { let .Some(j) = w.by(at(a, 2)) else { return "no such device" }; let code = w.devs[j].w.s.shown_code(); w.devs[i].act(["scan"], code, w.net, w.dice) }
-        "open" => { if w.devs[i].holds() { return "the worker is held" }; w.devs[i].act(step, if i < w.codes.len() { w.codes[i].clone() } else { "" }, w.net, w.dice) }
+        "open" => { if w.devs[i].holds() { return "the worker is held" }; let r = w.devs[i].act(step, if i < w.codes.len() { w.codes[i].clone() } else { "" }, w.net, w.dice); if at(a, 2).is_empty() && w.devs[i].w.s.open.there() && w.devs[i].w.s.open.stored.decoy { return "FAULT ${letter(i)}: the vault's own name opened the decoy" }; r }
         "add" => {
             let locked = !w.devs[i].w.s.open.there()
             let r = w.devs[i].act(step, "", w.net, w.dice)

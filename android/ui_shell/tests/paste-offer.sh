@@ -9,3 +9,4 @@ trap 'rm -rf "$tmp"' EXIT
 cp "$here/paste_offer_tests.blood" "$tmp/app/tests/"
 cd "$tmp"
 blood test app -k "Paste stands over" --show-output < /dev/null
+blood test app -k "what was on the clipboard" --show-output < /dev/null

@@ -29,10 +29,10 @@ for distribution, notarizes, uploads or publishes: those steps are the owner's, 
   folder with its key in a file, the tests' network names); `in_release/build_kind.blood` hears no test variable.
   A platform adds its own `in_release/` beside its workspace script: `android/ui_shell/in_release/` is laid over the
   phone's files by `android/ui_shell/workspace.sh`.
-- **the C beside it**: `#ifndef VB_RELEASE`, and `-DVB_RELEASE` from the workspace script (`android/ui_shell/phone.c`).
 - **the switches of Blood's runtime and toolkit** (`BLOOD_RT_*`, `BLOOD_PROFILE_*`, most of `BLOOD_UI_*`): `blood/ui_app/in_release/no_switches.c`, in the
   app and its helpers, takes them out of the environment before the runtime looks. Their names stay in the program, so `switches.py` runs what was
   built and wants 0 bytes of a profile; `--must-write` on a test build is the check of that check.
+- **the C beside it**: `#ifndef VB_RELEASE`, and `-DVB_RELEASE` from the workspace script (`android/ui_shell/phone.c`), with `-DUI_RELEASE` for the toolkit's host.
 - **every packaging script**, through `lib.sh`: version from `version`; names from the environment; the commit's
   time on every file.
 

@@ -310,10 +310,43 @@ fn App.answer_code(mut s: App, text: str) needs { app.device.Disk, app.device.Ke
         return
     }
     if o.purpose == app.share.SHARE { s.ask_shared(qr, route); return }
-    let ask = if o.purpose == app.pair.PAIR { "Add vault {0}?" } else if o.purpose == app.pair.ADD { "Add this device to {0}?" } else if o.purpose == app.pair.UNLOCK { "Unlock {0}?" } else { fail bad }
+    if asks_for(o.purpose).is_empty() { fail bad }
+    // From a device that only the other vault knows: the person is asked there, once.
+    if s.may_cross(o.purpose) && !app.beside.knows(o.pin) && (provide { app.device.Other } { app.beside.knows(o.pin) }) {
+        s.cross(Carried { qr: vault.text.own(qr), route: vault.text.own(route), name: vault.text.own(name), sought: .Known })
+        return
+    }
+    s.ask_code(qr, route, name, .No)
+}
+
+fn asks_for(purpose: u8) -> str { if purpose == app.pair.PAIR { "Add vault {0}?" } else if purpose == app.pair.ADD { "Add this device to {0}?" } else if purpose == app.pair.UNLOCK { "Unlock {0}?" } else { "" } }
+
+fn App.ask_code(mut s: App, qr: str, route: str, name: str, sought: Sought) {
+    let ask = asks_for(try { offer_of(qr)?.purpose } catch { app.call.Fault { .. } => 0 })
+    if ask.is_empty() { return }
     let question = s.words.with(ask, [name.clone()])
     s.stop()
-    s.check_person(question, question, .Answer { qr: qr.clone(), route: route.clone(), name: name.clone() })
+    s.check_person(question, question, .Answer { qr: vault.text.own(qr), route: vault.text.own(route), name: vault.text.own(name), sought })
+}
+
+/// A code for a new vault is for the one in front, and so is one scanned from "Add another vault".
+fn App.may_cross(s: App, purpose: u8) -> bool { purpose != app.pair.PAIR && !s.open.there() && s.vaults.other != 0 && !s.vaults.pending }
+
+/// Whether `name` is the other vault's (`Homes.find`): the vault of that name, of two such the one that knows the device; with none, the one that knows it.
+/// Of two that say the same, the one in front. The device's key is used as often whatever is found.
+fn is_others(name: str, pin: [u8], front: app.stored.Found) -> bool needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let (mine, known) = known_in(front, pin)
+    provide { app.device.Other } {
+        let f = app.stored.find(name)?
+        let (theirs, knows) = known_in(f, pin)
+        if move f.vault is .Some(v) { let had = v; had.end() } else { app.call.end(f.slot); app.call.end(f.decoy_slot) }
+        if mine != theirs { theirs } else { knows && !known }
+    }
+}
+/// Whether a vault, not its decoy, was found; and whether that vault, or the one that is kept, knows the device.
+fn known_in(f: app.stored.Found, pin: [u8]) -> (bool, bool) needs { app.device.Disk } {
+    if f.vault is .Some(v) { if !v.decoy { for r in v.roster { if is_same(r.1, pin) { return (true, true) } }; return (true, false) } }
+    (false, app.beside.knows(pin))
 }
 
 /// Another person's share code (`scannedShare`).
@@ -324,7 +357,7 @@ fn App.ask_shared(mut s: App, qr: str, route: str) {
 }
 
 /// The person said yes to it.
-fn App.answer_offer(mut s: App, qr: str, route: str, name: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn App.answer_offer(mut s: App, qr: str, route: str, name: str, sought: Sought) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let o = offer_of(qr)?
     if o.purpose == app.pair.PAIR {
         // A setup of a new vault: this device must have none of that name.
@@ -335,6 +368,11 @@ fn App.answer_offer(mut s: App, qr: str, route: str, name: str) needs { app.devi
         return
     }
     let f = app.stored.find(name)?
+    if sought != .Named && s.may_cross(o.purpose) && is_others(name, o.pin, f)? {
+        if move f.vault is .Some(v) { let had = v; had.end() } else { app.call.end(f.slot); app.call.end(f.decoy_slot) }
+        s.cross(Carried { qr: vault.text.own(qr), route: vault.text.own(route), name: vault.text.own(name), sought: .Named })
+        return
+    }
     // Whoever does not go on with it is not in `sessions` at the end of the round, and it is hung up.
     app.link.Link.dial(std.enc.hex_str(o.sid), route)
     if o.purpose == app.pair.ADD { s.join_vault(qr, o.pin, name, move f)?; return }
@@ -372,7 +410,7 @@ fn App.run_after(mut s: App, move then: app.sharing.Then) needs { app.device.Dis
     match move then {
         .AddDevice { name, decoy } => { let n = move name; defer std.text.zeroize(mut n); s.add_go_on(n, move decoy)? }
         .PairBackup => {
-            if !s.incoming.pairing || s.open.there() || app.stored.has_main() { fail app.call.Fault { tag: app.call.OTHER, why: app.adding.ALREADY } }
+            if !s.incoming.pairing || s.open.there() || !app.stored.no_main() { fail app.call.Fault { tag: app.call.OTHER, why: app.adding.ALREADY } }
             let key = app.backup.pairing_key(s.incoming.file) ?? { fail app.call.Fault { tag: app.call.OTHER, why: app.backup.NOT_BACKUP } }
             s.sharing.adding = app.adding.invite(key, app.link.Link.name())?
             s.add_screen()
@@ -384,12 +422,12 @@ fn App.run_after(mut s: App, move then: app.sharing.Then) needs { app.device.Dis
         .Create { name } => { let n = move name; defer std.text.zeroize(mut n); s.create_go_on(n)? }
         .Rename { name } => { let n = move name; defer std.text.zeroize(mut n); s.rename_to(n)? }
         .ShowCode { name } => { let n = move name; defer std.text.zeroize(mut n); s.show_code_of(n)? }
-        .Answer { qr, route, name } => {
+        .Answer { qr, route, name, sought } => {
             let (q, r, n) = (move qr, move route, move name)
             defer std.text.zeroize(mut q)
             defer std.text.zeroize(mut r)
             defer std.text.zeroize(mut n)
-            s.answer_offer(q, r, n)?
+            s.answer_offer(q, r, n, sought)?
         }
     }
 }

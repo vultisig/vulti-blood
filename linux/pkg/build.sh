@@ -83,7 +83,7 @@ Architecture: $arch
 Maintainer: vulti-admin <32980929+vulti-admin@users.noreply.github.com>
 Installed-Size: $kb
 Depends: ${needs:+$needs, }libvulkan1, mesa-vulkan-drivers | vulkan-icd, xdg-utils, polkitd | policykit-1
-Recommends: xdg-desktop-portal, gnome-keyring | org.freedesktop.secrets, fonts-dejavu-core | fonts-liberation
+Recommends: xdg-desktop-portal, gnome-keyring | org.freedesktop.secrets, fonts-dejavu-core | fonts-liberation, poppler-utils
 Section: utils
 Priority: optional
 Homepage: https://github.com/vultisig/vulti-blood
@@ -105,7 +105,7 @@ Summary: $says
 License: Apache-2.0
 URL: https://github.com/vultisig/vulti-blood
 Requires: vulkan-loader, mesa-vulkan-drivers, xdg-utils, polkit
-Recommends: xdg-desktop-portal, gnome-keyring
+Recommends: xdg-desktop-portal, gnome-keyring, poppler-utils
 # The library in the package is its own.
 %global __requires_exclude ^libwgpu_native
 %global __provides_exclude_from ^/opt/

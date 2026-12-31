@@ -32,6 +32,34 @@ fn say_button(s: App, mut v: ui.View<Msg>, key: str, en: str, face: app.look.Fac
     app.look.button(mut v, key, s.t(en), face, on, c, move msg)
 }
 
+/// The emergency key as a file; on Android into the gallery too, side by side where the words have room (`KeySaveRow`).
+pub fn save_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.words.os != .Android { say_button(s, mut v, "save", "Save to Files", .Quiet, true, c, .SaveKey); return }
+    let wide = signed_width(s, mut v, "Save image", "square.and.arrow.down") + signed_width(s, mut v, "Save to Files", "folder") + 4.0
+    if wide <= s.w - 48.0 { v.row("saves", ui.Box { w: .Hug, gap: 4.0, align: .Center }) { mut v => both_saves(s, mut v, c) } }
+    else { v.col("saves", ui.Box { w: .Hug, align: .Center }) { mut v => both_saves(s, mut v, c) } }
+}
+fn both_saves(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    signed_word(s, mut v, "gallery", "Save image", "square.and.arrow.down", c, .KeyToPhotos)
+    signed_word(s, mut v, "save", "Save to Files", "folder", c, .SaveKey)
+}
+/// A word with its sign before it, as wide as both and as high as a finger wants: Material's TextButton.
+fn signed_width(s: App, mut v: ui.View<Msg>, en: str, sign: str) -> f32 {
+    let (w, _) = app.look.sign_box(sign, app.look.BODY, 0u8)
+    v.measure_text(s.t(en), app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)) + w + 8.0 + 24.0
+}
+fn signed_word(s: App, mut v: ui.View<Msg>, key: str, en: str, sign: str, c: app.look.Ink, move msg: Msg) {
+    let wide = std.num.min(signed_width(s, mut v, en, sign), s.w - 48.0)
+    v.stack(key, ui.Box.fixed(wide, 48.0)) { mut v =>
+        v.button_box("do", s.t(en), .Fill, .Fill, v.style(ui.Style { color: .Some(ui.Color.clear()), radius: 24.0, bg: .Some(ui.Color.clear()), pressed_bg: .Some(c.high) }), move msg)
+        v.row("face", ui.Box { style: app.look.face_of(mut v), w: .Fill, h: .Fill, gap: 8.0, align: .Center, justify: .Center }) { mut v =>
+            v.decorative()
+            app.look.symbol(mut v, "s", sign, app.look.BODY, c.primary)
+            app.look.say(mut v, "t", s.t(en), app.look.BODY, ui.FACE_SEMIBOLD, c.primary)
+        }
+    }
+}
+
 /// How high the window's own bar is on a screen without tools: what SwiftUI lays out begins under it.
 const TITLE_BAR: f32 = 32.0
 /// Of it, what a line that stands over every screen leaves (`fit_height`).
@@ -77,7 +105,7 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if s.route.enabled && s.route.other && (s.vaults.active == 0 || !s.has_main) {
                 app.look.button(mut v, "switch", s.t("Switch vault"), .Word, true, c, .BackupAction { action: .Switch }, "arrow.left.arrow.right")
             }
-            if s.unread { app.look.hint(mut v, "unread", s.t(app.places.UNREAD_SAID), c) }
+            if s.unread { app.look.hint(mut v, "unread", s.unread_said(), c) }
             if !gets && !s.unread { app.look.button(mut v, "add", s.t("Add vault"), .Primary, true, c, .AskCreate, "plus") }
             if app.system.has_help(s, .Unlocking) {
                 if gets && !s.only_shared() { app.system.hint_help(s, mut v, "needs", s.t(if app.system.watch_opens(s) { "Unlock with your watch" } else if s.main_one { "Needs your key" } else { "Needs one of your other devices" }), .Unlocking, c) }
@@ -481,8 +509,10 @@ fn setup_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
     }
     v.col("next",ui.Box { w: .Fixed { pt: width } }) { mut v =>
-        v.button_box("go",s.t("Continue"),.Fill,.Fixed { pt: if compact { 46.0 } else { 52.0 } },v.style(ui.Style {
-            corners: .Capsule, bg: .Some(c.primary), color: .Some(c.on_primary), font: app.look.font_at(if s.words.os.phone() { 13.0 } else { 16.0 },ui.FACE_SEMIBOLD,.Center), pressed_opacity: .Some(0.8)
+        let (high, pt): (f32, f32) = (if compact { 46.0 } else { 52.0 }, if s.words.os.phone() { 13.0 } else { 16.0 })
+        v.button_box("go",s.t("Continue"),.Fill,.Fixed { pt: high },v.style(ui.Style {
+            corners: .Capsule, bg: .Some(c.primary), color: .Some(c.on_primary), font: app.look.font_at(pt,ui.FACE_SEMIBOLD,.Center), pressed_opacity: .Some(0.8)
+            pad: ui.Insets.xy(0.0,(high-app.look.line_of(pt))/2.0)
         }),.Setup { devices: s.setup_choice })
     }
 }
@@ -636,7 +666,7 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.describe_help(s.t("Shows it full screen"))
         app.look.warning(mut v, "warn", s.t("With its passphrase and one of your devices, this opens the vault. Keep it off your devices."), c)
         if !s.picture_error.is_empty() { app.look.hint(mut v, "why", s.t(s.picture_error), c) }
-        say_button(s, mut v, "save", "Save to Files", .Quiet, true, c, .SaveKey)
+        save_buttons(s, mut v, c)
         if made && s.sharing.pics.live.on {
             say_button(s, mut v, "picture", "Show picture key", .Primary, true, c, .System { msg: .ShowCopy { picture: true } })
         }
@@ -658,8 +688,9 @@ pub fn App.copy_saved(mut s: App, path: str) {
     s.version += 1
 }
 
+/// From the top, and in the middle on Android (`CenteredPage`).
 fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.scroll("in", ui.Box { h: .Fill }) { mut v => v.col("mid", ui.Box { gap: 14.0, align: .Center, pad: ui.Insets { left: 24.0, top: s.title_bar() + 13.5, right: 24.0, bottom: 24.0 } }) { mut v =>
+    v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.scroll("in", ui.Box { h: .Fill }) { mut v => v.col("mid", ui.Box { min_h: if s.words.os == .Android { s.h } else { 0.0 }, gap: 14.0, align: .Center, justify: if s.words.os == .Android { .Center } else { .Start }, pad: ui.Insets { left: 24.0, top: s.title_bar() + 13.5, right: 24.0, bottom: 24.0 } }) { mut v =>
         let made = s.picture.is_some()
         let more = s.on_shared_key()
         let hint = if s.hiding { "" } else if !made { s.t("Choose a picture to hide it in") } else if !more { s.t("This picture opens your vault. Save it in two places, away from this device.") } else if s.sharing.pics.from.is_empty() { "" } else { s.words.with("Made on {0}", [s.called(s.sharing.pics.from)]) }
@@ -680,7 +711,9 @@ fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             app.look.warning(mut v, "warn", s.t("Without this picture nobody can open this vault, not even on this device."), c)
             if !s.picture_error.is_empty() { app.look.hint(mut v, "why", s.t(s.picture_error), c) }
             let enough = s.pictures_kept >= COPIES
-            say_button(s, mut v, "save", if s.pictures_kept == 0 { "Save to Files" } else { "Save a second copy" }, if enough { .Quiet } else { .Primary }, true, c, .SaveKey)
+            // The gallery is one place of the two.
+            if s.words.os == .Android { save_buttons(s, mut v, c) }
+            else { say_button(s, mut v, "save", if s.pictures_kept == 0 { "Save to Files" } else { "Save a second copy" }, if enough { .Quiet } else { .Primary }, true, c, .SaveKey) }
             say_button(s, mut v, "check", "Next", if enough { .Primary } else { .Quiet }, enough, c, .ToCheck)
             return
         }
@@ -958,7 +991,8 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if s.came_from == .Renewed { app.look.hint(mut v, "old", s.t(BOTH_PICTURES), c) }
             if s.came_from == .Restored { app.look.hint(mut v, "ssh", s.t("SSH keys that Vulti signs with are not in a backup. Make new ones."), c) }
             app.look.warning(mut v, "warn", s.t("This backup and your picture open the vault. Never keep both in one place or one account."), c)
-            if s.sharing.auto_failed { app.look.say(mut v, "failed", s.t("Automatic backup failed. Choose the folder again."), app.look.CALLOUT, ui.FACE_MEDIUM, c.error) }
+            app.look.hint(mut v, "older", s.t("Restore it with this version of Vulti or a later one. Older versions can't."), c)
+            if s.sharing.auto_failed { app.look.say(mut v, "failed", s.auto_said(), app.look.CALLOUT, ui.FACE_MEDIUM, c.error) }
             if !on { ui.kit.spinner(mut v, "busy", 24.0, c.primary) }
             // No "Not now" (decision 83). Who can't save one now may lock the vault: the page is there again at the next opening.
             v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>

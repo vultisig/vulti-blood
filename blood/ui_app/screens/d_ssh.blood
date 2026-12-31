@@ -364,10 +364,11 @@ fn ssh_turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.host.H
 /// Our own text, in no table yet.
 const KEY_STAYS: str = "The keychain did not delete the SSH key from this Mac."
 
-/// The agent's list and this device's share, whenever the main vault changed; and gone with it.
+/// The agent's list and this device's share, whenever the main vault changed; and gone with it. Where the main vault's file cannot be read
+/// they stay, and it is asked again in the next turn.
 fn keep_ssh(mut s: app.App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
     if !s.open.there() {
-        if s.has_main { s.system.ssh.none = false } else if !s.system.ssh.none { s.system.ssh.none = true; let _ = app.ssh.clear() }
+        if s.has_main { s.system.ssh.none = false } else if !s.system.ssh.none && app.stored.no_main() { s.system.ssh.none = true; let _ = app.ssh.clear() }
         return
     }
     if s.system.ssh.of == s.open.version { return }

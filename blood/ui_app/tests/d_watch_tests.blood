@@ -15,7 +15,7 @@ struct Wrist {
     /// It says nothing to an ask; it says no to one; the part of the vault it holds.
     mute: bool = false, refuses: bool = false, near: str = "uwb"
     half: u64 = 0, session: u64 = 0, sent: u32 = 0, id: Vec<u8>, buffer: Vec<u8> = []
-    got: Vec<app.link.In> = [], offers: u64 = 0
+    got: Vec<app.link.In> = [], offers: u64 = 0, refused: u64 = 0
     share: u64 = 0, open: Vec<Vec<u8>> = [], pieces: Vec<u8> = [], me: u64 = 0
     /// It is held back: what it would answer to `cosign_enroll`.
     slow: bool = false
@@ -74,6 +74,8 @@ fn Wrist.takes(mut w: Wrist, m: [u8], phone: [u8]) -> Vec<Vec<u8>> needs { key_s
         let f = app.link.read(w.buffer[4..4 + n])?
         w.buffer = w.buffer[4 + n..].to_vec()
         if w.session == 0 {
+            // It is none of the vault's, and is told so.
+            if f.t() == "error" { w.refused += 1; continue }
             w.session = app.pair.complete(w.half, f.bytes("finish")?)?
             // The question was for a new co-signer: it says yes.
             if w.me == 0 {
@@ -660,6 +662,59 @@ test "one that a key change left out is added again under another id; Cancel on 
         heard(mut t, app.WATCH_HEARD, m)
         go(mut t, mut w, 2)?
         assert kept(t).is_empty() && t.a.system.cosign.rows.is_empty()
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+test "a watch added again is taken anew" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        helped(mut t, mut w)?
+        assert t.a.system.watch.phone[0].connected() == .Some(6) && w.asked("cosign_pieces") == 1
+        // Another one stays in the list: it was left out by a key change.
+        let other = app.device.Soft.of([51u8; 32], [52u8; 32], [53u8; 32])?.identity.clone()
+        provide { app.device.Memory(t.da) } { app.beside.change() { mut k =>
+            let all = app.cosigners.read(k)
+            let e = all[0].clone()
+            e.id = 15; e.epoch = 9; e.pin = other.clone()
+            all.push(e)
+            k.set("cosigners", app.cosigners.list(all)); true
+        } }
+        // Removed, here or by another device's word, a moment after the files were read, and the vault stays open: in the same round its session is over,
+        // and what the vault says next is not for it.
+        for told in 0..2 {
+            let (id, n) = (6 + told.to_u8(), w.asked("cosign_pieces"))
+            t.a.system.watch.looked = t.a.system.watch.now
+            provide { app.device.Memory(t.da), app.device.Guarded(t.ka), app.link.Wire(t.wire, "") } {
+                if told == 0 { app.system.cosigner_removed(mut t.a, id, false)? } else {
+                    let l = app.link.In {}
+                    l.set("cosigners", app.cosigners.list(app.cosigners.removing(id, app.cosigners.read(app.beside.kept() ?? app.link.In {}), T0 + 90)))
+                    let (b, h) = (l.whole(), t.a.open.unlocked)
+                    let m = app.link.message("cosigners")
+                    m.bytes("list", b)
+                    m.bytes("proof", app.call.plain(256, |mut out| mac.opening.vb_mac_unlocked_vault_cosign_proof(h, app.cosigners.request(b), mut out))?)
+                    assert app.system.heard_cosigners(mut t.a, app.link.read(app.pieces.whole(move m))?)
+                }
+            }
+            assert kept(t).len() == 1 && t.a.system.watch.phone[0].connected().is_none()
+            code(mut t)?
+            go(mut t, mut w, 1)?
+            assert w.asked("cosign_pieces") == n && t.a.open.there()
+            // Added again: another number, and the pieces and the unlock are for that one.
+            watch(mut t, .Add)
+            go(mut t, mut w, 8)?
+            assert t.a.screen is .Finished { .. }
+            do(mut t, .Done)
+            go(mut t, mut w, 4, 700)?
+            assert t.a.system.watch.phone[0].connected() == .Some(id + 1) && w.me == id.to_u64() + 1 && w.asked("cosign_pieces") == n + 1
+        }
+        locked(mut t, mut w)?
+        unlock(mut t)
+        go(mut t, mut w, 6, 200)?
+        assert t.a.open.there() && w.asked("cosign_unlock") == 1
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }

@@ -61,7 +61,15 @@ test "$(grep -c 'app.phone_import_ready(s)' "$ws/app/groups/items.blood")" -eq 3
 cat > look.blood <<'BLOOD'
 namespace app.look
 @derive(Eq) pub enum Face { Pale, Filled }
-pub struct Ink { primary: ui.Color = ui.Color {}, on_primary: ui.Color = ui.Color {}, quiet: ui.Color = ui.Color {}, error: ui.Color = ui.Color {} }
+pub struct Ink { primary: ui.Color = ui.Color {}, on_primary: ui.Color = ui.Color {}, quiet: ui.Color = ui.Color {}, error: ui.Color = ui.Color {}, surface: ui.Color = ui.Color {} }
+pub fn mixed(ground: ui.Color, _ink: ui.Color, _a: f32) -> ui.Color { ground }
+// The look's own draws a ground and the word on it, and says that it is off.
+pub fn off_ground<Msg>(mut v: ui.View<Msg>, key: str, label: str, w: ui.Sizing, h: f32, _ground: ui.Style, word: ui.Style) {
+    v.grounds += 1
+    v.text_box(key, label, w, .Fixed { pt: h }, word)
+    v.describe(ui.DISABLED, "")
+    v.describe_role(.Button)
+}
 pub fn line_of(pt: f32) -> f32 { pt * 1.25 }
 pub fn font_at(pt: f32, _face: u8, _align: ui.Align) -> ui.Font { ui.Font { pt } }
 BLOOD
@@ -79,15 +87,15 @@ pub fn Color.clear() -> Color { Color {} }
 @derive(Copy) pub enum Sizing { Fixed { pt: f32 }, Fill, Hug }
 @derive(Copy) pub struct Insets { y: f32 }
 pub fn Insets.xy(_x: f32, y: f32) -> Insets { Insets { y } }
-@derive(Copy) pub struct Press { scale: f32, opacity: f32 }
-@derive(Copy) pub struct Style { font: Font, bg: Option<Color>, color: Option<Color>, pad: Insets, press: Press, opacity: f32 = 1.0, corners: Corner = .Capsule }
+@derive(Copy) pub struct Press { scale: f32 = 1.0, opacity: f32 = 1.0 }
+@derive(Copy) pub struct Style { font: Font = Font { pt: 0.0 }, bg: Option<Color> = .None, color: Option<Color> = .None, pad: Insets = Insets { y: 0.0 }, press: Press = Press {}, opacity: f32 = 1.0, corners: Corner = .Capsule }
 pub enum Key { Enter }
 pub struct Mods {}
 pub fn View.key<M>(mut v: View<M>, _key: Key, _mods: Mods, move m: M) { v.shortcuts.push(move m) }
 pub struct View<M> {
     shortcuts: Vec<M> = [], widths: Vec<f32> = []
     labels: Vec<str> = [], names: Vec<str> = [], actions: Vec<M> = []
-    heights: Vec<f32> = [], disabled: u64 = 0, buttons: u64 = 0, menus: u64 = 0
+    heights: Vec<f32> = [], disabled: u64 = 0, grounds: u64 = 0, buttons: u64 = 0, menus: u64 = 0
 }
 pub fn View.measure_text<M>(_v: View<M>, text: str, font: Font) -> f32 { text.len().to_f32() * font.pt }
 pub fn View.style<M>(mut _v: View<M>, st: Style) -> Style { st }

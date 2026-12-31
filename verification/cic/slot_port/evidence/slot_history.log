@@ -1,16 +1,16 @@
-K2 direct-lib [pCIC]: 5 target(s), 464 linked fn(s) (admit=2141ms select=9ms inspect=426ms link=115ms)
+K2 direct-lib [pCIC]: 5 target(s), 464 linked fn(s) (admit=9026ms select=38ms inspect=2262ms link=345ms)
   tier: L2-BIR (interim M2 VCG, llvm-unverified)
   prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
   proofs: 1 file(s) (0 goal(s), 0 lemma(s), 1 theorem(s), 0 loop(s))
-PROVED vproof.blood_epoch [pCIC total]: goals=4/4 paths=3 traps=0 safety=0 steps=41010 taint=public time=263640us
-PROVED vproof.blood_prefer [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=33949 taint=public time=161123us
-PROVED vproof.same_epoch [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=27671 taint=public time=169201us
-PROVED vproof.swift_epoch [pCIC total]: goals=5/5 paths=4 traps=0 safety=0 steps=59231 taint=public time=515931us
-PROVED vproof.swift_prefer [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=33949 taint=public time=169529us
+PROVED vproof.blood_epoch [pCIC total]: goals=4/4 paths=3 traps=0 safety=0 steps=41010 taint=public time=681996us
+PROVED vproof.blood_prefer [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=33574 taint=public time=453315us
+PROVED vproof.same_epoch [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=27671 taint=public time=346219us
+PROVED vproof.swift_epoch [pCIC total]: goals=5/5 paths=4 traps=0 safety=0 steps=59231 taint=public time=1053597us
+PROVED vproof.swift_prefer [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=33949 taint=public time=396470us
 THEOREM vproof.same_epoch.history: steps=1181 axioms=0
 MODULAR_CLOSURE ok (4 callee edge(s), all proved in this run)
-BOUNDARY ok=true headlines=24 spec_consts=15 contract_consts=24 axioms=[Classical.choice, Quot.sound, propext] time=8ms
-VC_LOCK root=3085640f53294da5ed9e9958f187961fe21f179b6e00ad1cdc4f3ddf08a75c1f receipts=19 theorems=1 prove_total=4970ms
+BOUNDARY ok=true headlines=24 spec_consts=15 contract_consts=24 axioms=[Classical.choice, Quot.sound, propext] time=17ms
+VC_LOCK root=597cbc471a763bed19e300106d1be8169fbebabee726cf6730e7a9fcb5373241 receipts=19 theorems=1 prove_total=12722ms
 SPEC_LOCK root=e6c946ca9e4a7dddd47b93fca079e21dc054c583c3db6cfaa6f8145da2529c5e spec_consts=15
   wrote spec lock -> slot_history.spec.lock
-  wrote .bproof (1463397 B) -> slot_history.bproof
+  wrote .bproof (1464655 B) -> slot_history.bproof

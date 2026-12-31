@@ -61,26 +61,30 @@ public class T {
         Security.addProvider(new Provider("AndroidKeyStore", "1", "") {{ put("KeyStore.AndroidKeyStore", Store.class.getName()); put("KeyGenerator.AES", Gen.class.getName()); }});
         android.content.Context c = new android.content.Context(); c.dir = new File(args[0]); File f = new File(c.dir, "network.bin");
         byte[] one = "{\"private_key\":\"privkey:made-up-1\"}".getBytes(), two = "{\"private_key\":\"privkey:made-up-2\"}".getBytes();
-        ok(DeviceKeys.network(c).length == 0 && makes == 0, "nothing kept: nothing, and no key is made to look");
-        DeviceKeys.network(c, one);
-        ok(Arrays.equals(DeviceKeys.network(c), one), "what is kept comes back");
+        ok(DeviceKeys.network(c, false).length == 0 && makes == 0, "nothing kept: nothing, and no key is made to look");
+        DeviceKeys.network(c, false, one);
+        ok(Arrays.equals(DeviceKeys.network(c, false), one), "what is kept comes back");
         ok(made.alias.equals("vulti-network") && made.bits == 256 && made.modes.equals("GCM") && made.pads.equals("NoPadding") && !made.asks && !made.strong, "its key: AES-256-GCM of its own, that asks nobody");
         byte[] a = Files.readAllBytes(f.toPath());
         ok(a.length == 12 + one.length + 16 && !new String(a, "ISO-8859-1").contains("made-up"), "the file has nothing of it in the open");
-        DeviceKeys.network(c, one); byte[] b = Files.readAllBytes(f.toPath());
+        DeviceKeys.network(c, false, one); byte[] b = Files.readAllBytes(f.toPath());
         ok(makes == 1 && !Arrays.equals(Arrays.copyOf(a, 12), Arrays.copyOf(b, 12)), "the same key again, and another IV");
-        DeviceKeys.network(c, two);
-        ok(Arrays.equals(DeviceKeys.network(c), two) && c.dir.list().length == 1, "a new one takes the old one's place, and nothing else is left");
+        DeviceKeys.network(c, false, two);
+        ok(Arrays.equals(DeviceKeys.network(c, false), two) && c.dir.list().length == 1, "a new one takes the old one's place, and nothing else is left");
         silent = true;
-        ok(throwsIt(() -> DeviceKeys.network(c)) && throwsIt(() -> DeviceKeys.network(c, one)), "a keystore that does not answer: an error, not \"none\"");
+        ok(throwsIt(() -> DeviceKeys.network(c, false)) && throwsIt(() -> DeviceKeys.network(c, false, one)), "a keystore that does not answer: an error, not \"none\"");
         silent = false;
-        ok(Arrays.equals(DeviceKeys.network(c), two), "and what was there is still there");
+        ok(Arrays.equals(DeviceKeys.network(c, false), two), "and what was there is still there");
         b = Files.readAllBytes(f.toPath()); b[20] ^= 1; Files.write(f.toPath(), b);
-        ok(throwsIt(() -> DeviceKeys.network(c)), "a changed file does not open");
+        ok(throwsIt(() -> DeviceKeys.network(c, false)), "a changed file does not open");
         keys.clear();
-        ok(DeviceKeys.network(c).length == 0, "its key is gone for good: there is none");
-        DeviceKeys.network(c, one);
-        ok(makes == 2 && Arrays.equals(DeviceKeys.network(c), one), "and the next one is kept");
+        ok(DeviceKeys.network(c, false).length == 0, "its key is gone for good: there is none");
+        DeviceKeys.network(c, false, one);
+        ok(makes == 2 && Arrays.equals(DeviceKeys.network(c, false), one), "and the next one is kept");
+        ok(DeviceKeys.network(c, true).length == 0, "iroh's is another: there is none yet");
+        DeviceKeys.network(c, true, two);
+        ok(makes == 3 && made.alias.equals("vulti-network-iroh") && made.bits == 256 && !made.asks, "it has a key of its own, of the same kind");
+        ok(Arrays.equals(DeviceKeys.network(c, true), two) && Arrays.equals(DeviceKeys.network(c, false), one) && c.dir.list().length == 2, "and both come back");
     }
 }
 J

@@ -30,3 +30,28 @@ test "Paste stands over a held field and leaves the field under the finger: it i
     let .Some(use) = scene.pick(.Control, r.x + r.w / 2.0, r.y + r.h / 2.0) else { assert false; return }
     assert use.target.owner.key == ui.key("phone").child("paste").child("use").bits
 }
+
+test "what was on the clipboard goes into the secret field that has the focus" {
+    let s = App.new(app.words.Words.english())
+    s.words.os = .Android
+    s.handset = true
+    s.view_root = ui.key("phone").child("root")
+    s.has_main = true
+    s.screen = .VaultName { create: false }
+    let f = Front { s: move s, w: 360.0, h: 640.0 }
+    let scene = ui.Scene.open<Msg>(64, 360.0, 640.0)
+    let sh = ui.FakeShell {}
+    for _ in 0..2 { scene.invalidate(); let _ = scene.step_with(f, mut sh, ui.OutlineText {}, picture_of) }
+    let id = f.s.field_id(NAME)
+    let at = scene.rect_of(id) ?? { assert false; return }
+    for kind in [ui.engine.EV_DOWN, ui.engine.EV_UP] {
+        ui.android.route_text_with(mut scene, mut f, ui.engine.HostEvent { kind, mods: 0, a: ((at.x + 40.0) * 16.0).to_i32(), b: ((at.y + 20.0) * 16.0).to_i32(), t_ns: 1 }, [], picture_of, heard)
+    }
+    scene.invalidate()
+    let _ = scene.step_with(f, mut sh, ui.OutlineText {}, picture_of)
+    assert scene.focused() == id
+    let b = std.bytes.of_str("Test-7? amber gate")
+    put_pasted(mut scene, mut f, mut b, true, 2)
+    let t = f.s.typed[NAME].text()
+    assert t == "Test-7? amber gate"
+}

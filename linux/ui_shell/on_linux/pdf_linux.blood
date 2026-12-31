@@ -1,0 +1,36 @@
+// A PDF's pages, drawn by the system's poppler-utils in a process that can do nothing else (linux/ui_shell/pdf_linux.c says what is taken from it, and why it
+// is not in this one). Without the package, or for a file that it does not show, there is no page, and the screen says "use Export".
+namespace app.pdf_linux
+
+pub shareable extern service Tool {
+    priv fn pages(pdf: [u8]) -> u64 = "vulti_pdf_pages"
+    priv fn page(pdf: [u8], side: u64, page: u64, mut out: [u8]) -> u64 = "vulti_pdf_page"
+}
+
+/// The longer side in pixels. The screens ask for the small one of a file's page; this one can be opened to fill the window.
+const SIDE: u64 = 1600
+const MOST: u64 = 20 << 20
+
+pub fn drawn(pdf: [u8], page: u64) -> Option<ui_shell.picture.Pixels> needs { Tool } {
+    if pdf.is_empty() || pdf.len() > MOST { return .None }
+    let pages = Tool.pages(pdf)
+    if page >= pages { return .None }
+    let rgb = std.Vec.zeroed_u8(SIDE * SIDE * 3 + 32)
+    defer rgb.zeroize()
+    let size = Tool.page(pdf, SIDE, page, mut rgb)
+    rgba(rgb, size >> 32, size & 0xffffffff, pages)
+}
+
+/// With an opaque fourth, as the screens have it. Sizes that `rgb` has no room for are none.
+fn rgba(rgb: [u8], width: u64, height: u64, pages: u64) -> Option<ui_shell.picture.Pixels> {
+    if width == 0 || height == 0 || width > SIDE || height > SIDE || width * height * 3 > rgb.len() { return .None }
+    let out: Vec<u8> = Vec.filled(width * height * 4, 255)
+    for i in 0..width * height { for k in 0..3 { out[i * 4 + k] = rgb[i * 3 + k] } }
+    .Some(ui_shell.picture.Pixels { width, height, rgba: move out, pages })
+}
+
+test "a page's pixels get their fourth, and a size that does not fit is none" {
+    let p = rgba([1, 2, 3, 4, 5, 6, 0, 0], 2, 1, 7) ?? { assert false; return }
+    assert p.rgba == [1, 2, 3, 255, 4, 5, 6, 255] && p.width == 2 && p.height == 1 && p.pages == 7
+    for (w, h) in [(0u64, 1u64), (1, 0), (3, 1), (1601, 1), (1, 1601)] { assert rgba([0; 8], w, h, 1).is_none() }
+}

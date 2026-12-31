@@ -260,3 +260,4 @@ picture alone: an old code refuses the right picture~app/screens/restore.blood~s
 picture alone: the vault's first mark is its own alone~app/core/alone_key.blood~s/if !s.decoy \&\& s.decoy_slot != 0 \&\& s.picture_only() {/if false {/~owe the first backup together
 picture alone: a decoy that is made anew owes a backup alone~app/core/stored.blood~s/^    if real.picture_only() { if app.backup.kept(real).mark is .Some(m) {.*$//~a decoy whose slot is made anew
 co-signers: a lock reads the roster~app/screens/d_cosign.blood~s/^        if std.mem.replace(mut s.system.cosign.was_open, false) \&\& s.system.cosign.of == 0 { /        if std.mem.replace(mut s.system.cosign.was_open, false) { /~Lock over a held roster read
+watch: one that left is forgotten where the roster cannot be read~app/core/watch_host.blood~s/^        if read is .Err(_) { wait.push(g.clone()); continue }$/        if read is .Err(_) { continue }/~a watch that has left, and

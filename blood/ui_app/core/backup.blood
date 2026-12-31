@@ -153,15 +153,30 @@ pub fn held(blobs: [(str, u64)]) -> (u64, u64) needs { app.device.Disk } {
 pub struct Made { data: Vec<u8>, files: u64, missing: u64 }
 
 /// The blobs a backup takes, read from this device's files: no object of the core's is
-/// used, so this is a job's. `missing`: how many are not here.
-pub struct Read { blobs: Vec<(str, Vec<u8>)> = [], missing: u64 = 0 }
+/// used, so this is a job's. `missing`: how many are not here, and among them `unread`, those that may be: they cannot be read now.
+pub struct Read { blobs: Vec<(str, Vec<u8>)> = [], missing: u64 = 0, unread: u64 = 0 }
 
 pub fn ids(entries: [vault.entry.Entry]) -> Vec<str> { let out: Vec<str> = []; for b in blobs(entries) { out.push(b.0.clone()) }; out }
 
 pub fn read(ids: [str]) -> Read needs { app.device.Disk } {
     let r = Read {}
-    for id in ids { if blob(id) is .Some(x) { r.blobs.push((id.clone(), x)) } else { r.missing += 1 } }
+    for id in ids {
+        if is_blob(id) {
+            match app.device.Disk.checked_read("blobs/$id") {
+                .Some(.Some(x)) => { r.blobs.push((id.clone(), x)); continue }
+                .Some(.None) => ()
+                .None => { r.unread += 1 }
+            }
+        }
+        r.missing += 1
+    }
     r
+}
+
+/// For the backup that is written over the last one: that may have what cannot be read now. Refused then, and the last one stays.
+pub fn seal_over(o: app.session.Open, move r: Read, now: u64) -> Made needs { key_shares.Vc } fails { app.call.Fault } {
+    if r.unread > 0 { fail app.stored.unread() }
+    seal(o, move r, true, now)?
 }
 
 /// The backup of the open vault as it is now, with those blobs.
