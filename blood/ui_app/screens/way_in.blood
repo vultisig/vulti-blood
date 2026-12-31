@@ -1012,7 +1012,8 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         },
         .KeepBackup => page(s, mut v, 20.0) { mut v =>
             let writing = s.sharing.auto_on || s.sharing.auto_at.is_some()
-            let on = !s.sharing.busy && !writing && !s.saving()
+            // Not off while something else is saved: what is pressed then waits for that (`work`).
+            let on = !s.sharing.busy && !writing
             let watch = s.system.wrist.setup
             intro_guide(s, mut v, s.t("Back up your vault"), s.t(if watch { "If this device is lost, only a backup brings your passwords back." } else { "If this device is lost, the backup and your picture bring the vault back." }), c)
             if s.came_from == .Renewed { app.look.hint(mut v, "old", s.t(BOTH_PICTURES), c) }
@@ -1020,7 +1021,8 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if !watch { app.look.warning(mut v, "warn", s.t("This backup and your picture open the vault. Never keep both in one place or one account."), c) }
             if !watch { app.look.hint(mut v, "older", s.t("Restore it with this version of Vulti or a later one. Older versions can't."), c) }
             if s.sharing.auto_failed { app.look.say(mut v, "failed", s.auto_said(), app.look.CALLOUT, ui.FACE_MEDIUM, c.error) }
-            if !on { ui.kit.spinner(mut v, "busy", 24.0, c.primary) }
+            // In a place of its own: what is under it stays where it is, also under a finger.
+            v.col("wait", ui.Box { w: .Fixed { pt: 24.0 }, h: .Fixed { pt: 24.0 } }) { mut v => if !on { ui.kit.spinner(mut v, "busy", 24.0, c.primary) } }
             // No "Not now" (decision 83). Who can't save one now may lock the vault: the page is there again at the next opening.
             v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
                 say_button(s, mut v, "auto", "Back up automatically…", .Primary, on, c, .Sharing { msg: .AutoFolder })

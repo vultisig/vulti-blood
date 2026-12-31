@@ -28,7 +28,7 @@ if [ -n "${WORDS:-}" ]; then
     python3 "$here/../../blood/i18n/pack.py" "$WORDS" "$w/words.pack"
     tables=-DPACKED_WORDS
 fi
-cp "$vb_root/NOTICE" "$vb_root/THIRD-PARTY-NOTICES.md" "$w/"
+python3 "$vb_root/checks/notices/parts.py" put windows "$w/notices"; cp "$w/notices/NOTICE" "$w/notices/THIRD-PARTY-NOTICES.md" "$w/"; rm -r "$w/notices"
 arm=$(python3 "$here/machines.py" "$w")
 # The same commit, the same bytes: NSIS keeps each file's time, and stamps the installer and the uninstaller with SOURCE_DATE_EPOCH.
 find "$w" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
