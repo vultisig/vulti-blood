@@ -156,6 +156,48 @@ test "Get's store is made in turns: a few sites at a time, how far it is is said
     }
 }
 
+/// How many jobs are to write what the decoy's session writes.
+fn due(s: app.App) -> u64 { let n: u64 = 0; for r in s.running { if r.what == "quick" && r.span == .App { n += 1 } }; n }
+
+test "a Lock between two turns of Get's store, or while the answer of one is on its way: what the decoy's session writes is written" {
+    for landed in [true, false] {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+            let w = app.items_tests.opened()?
+            for i in 0..30 { w.s.open.save(app.core_tests.login("turn$i.example", "x", "Test-1!amber", "", T0)?, T0)? }
+            w.s.fill()
+            w.settle()
+            assert w.s.quick_part == app.Turns {} && !w.s.is_running("quick")
+            w.s.let_go(w.s.memo)
+            w.s.memo = app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_new(mut out))?
+            w.s.quick_had = []
+            w.s.quick_of = 0
+            w.s.quick_most = 7
+            w.s.keep_quick()
+            assert w.s.is_running("quick")
+            w.s.hand_out()
+            if landed { w.s.gather(); assert w.s.quick_part.total > 30 && !w.s.is_running("quick") }
+            w.s.lock()
+            if !landed { assert due(w.s) == 0; w.s.gather() }
+            assert !w.s.open.there() && due(w.s) == 1
+            w.settle()
+            assert due(w.s) == 0
+            w.s.end_app()
+        }
+    }
+    // One that is whole owes nothing.
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+        let w = app.items_tests.opened()?
+        w.settle()
+        w.s.lock()
+        assert due(w.s) == 0
+        w.s.end_app()
+    }
+}
+
 test "a key that became another before the store was done: what the old one answered is not taken for the new one's" {
     let b = app.items_tests.bench()?
     defer b.end()

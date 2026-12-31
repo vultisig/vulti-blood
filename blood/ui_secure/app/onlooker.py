@@ -95,11 +95,13 @@ class Eye:
 # longer than its decoy, so on a machine with other work the next step had one in the vault alone (2026-12-30: 22 values, all of that one save).
 AFTER = {"Mac A, open": "Mac B, open", "Mac A, save": "Mac B, sync", "Mac B, sync": "Mac A, change", "Mac A, sync": "Mac B, save", "Mac B, save": "Mac A, sync"}
 
-def walk(d, script, called, link, looks, seen=None):
+def walk(d, script, called, link, looks, seen=None, holds=False):
     """One device's walk; what is on its disk at each step of `looks`, by its name. `seen`: the steps that were looked at, of both devices."""
     lines = script.strip().split("\n"); steps = [l.split("  <- ")[0] for l in lines]
     (d / "s.txt").write_text("\n".join(steps) + "\n"); began = time.time_ns(); eye = Eye(d); out = {}
     env = dict(os.environ, VULTI_STOPS="1", VULTI_NAME=called, VULTI_LINK=str(link))
+    # The jobs beside the window, and a key that keeps Get's store waiting until Lock comes.
+    if holds: env |= dict(VULTI_THREADS="1", VULTI_KEY_HOLDS="1")
     p = subprocess.Popen([app, "walk", d, d / "s.txt"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env); end = time.time() + 120
     try:
         for l in lines:
@@ -138,6 +140,9 @@ def session(d, two, real, kind, n=0, looks=True):
     """One session in a copy of `d`'s devices, with everything it left behind at each step. `kind`: what is done in it."""
     name = REAL if real else OTHER; site = SITE[two]
     k = dict(name=name, n=n + 1, m=n + 2, site=site, get="press\tGet" if real else "gethold")
+    if kind == "cut":
+        s = "\n".join([ALONE, save("new.example", "Onlooker pass 77 x").removesuffix("press\tSave") + "lockstore", "wait\tlocked\t5\nsleep\t1  <- lock over the store"])
+        return walk(d / "a", fill(s, **k), "Mac A", d / "link", looks, holds=True)
     if not two:
         s = "\n".join([ALONE] + ([MORE] if kind == "work" else SEED[:1] if kind == "seed" else SHOW if kind == "show" else []) + [LOCK] + ([GET] if kind == "work" else []))
         return {f"{a}": v for a, v in walk(d / "a", fill(s, **k), "Mac A", d / "link", looks).items()}
@@ -215,9 +220,9 @@ with concurrent.futures.ThreadPoolExecutor(4) as pool:
     STARTS = {k: j.result() for k, j in jobs.items()}
 wrong = looked = 0
 for two in BOTH:
-    for kind in ("alone", "work"):
+    for kind in ("alone", "work") if two else ("alone", "work", "cut"):
         steps, said = compare(two, kind, RUNS, 0); looked += len(said)
-        where = f"{'two devices' if two else 'one device'}, {'opened and locked' if kind == 'alone' else 'worked in'}"
+        where = f"{'two devices' if two else 'one device'}, {dict(alone='opened and locked', work='worked in', cut='locked while the store of Get is being made')[kind]}"
         maybe = [k for k, v in said.items() if v[0] < 0.01]
         again = compare(two, kind, 2 * RUNS, RUNS)[1] if maybe else {}
         sure = [k for k in maybe if again.get(k, (1,))[0] < 1e-4]

@@ -47,7 +47,7 @@ without assuming every input state is reachable.
 | Comparison | Result |
 | --- | --- |
 | epoch | Equal under the history assumptions above. |
-| callback | After Swift has acquired its in-process lock, its callback runs. Blood skips the slot callback if root preparation, opening the sentinel or exclusive locking fails. The direct worker predicate separately requires a held response for slots. |
+| callback | After Swift has acquired its in-process lock, its callback runs. Blood skips the slot callback if root preparation (the folder must stand, since cf290c91), opening the sentinel or exclusive locking fails. The direct worker predicate separately requires a held response for slots. |
 | candidate | Confirmed absence selects local, a slot that loads selects disk only when preferred. On a read or load failure Swift falls back to local. Blood aborts, with one exception since b3ae493f: for a slot that its seal does not open, a decoy made anew takes local too. So they differ on every failure but that one. And since 78cea190, when the slot loads and holds another vault and the saver is no decoy, Blood refuses the save where Swift takes local. This concerns newer-share lookup during save, without a cached mark. |
 | identity | For a strictly newer share, different decisions occur exactly when share public-key equality differs from serialized vault equality. The proof does not assume these identities are interchangeable. |
 | acknowledge | Given a single changed file, otherwise successful work and matched write outcomes, only Blood additionally requires directory settlement. A rejected result does not imply rollback. |

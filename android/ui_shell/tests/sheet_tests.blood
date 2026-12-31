@@ -271,12 +271,12 @@ fn person_refuses(heard: std.sync.Shared<std.sync.Mutex<Vec<str>>>) needs { app.
 }
 
 fn play_sheet(says: bool, keys: bool = false) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    let k = app.core_tests.soft()?
+    let k = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft()?)
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     let person = std.sync.Shared.new_mutex<app.d_work_tests.Person>(app.d_work_tests.Person { says: true, asked: [] })
     let b = std.sync.Shared.new_mutex<app.throttle_tests.Bench>(app.throttle_tests.Bench { items: std.Map.new(), boot: 1000.0 })
     let heard = std.sync.Shared.new_mutex<Vec<str>>([])
-    defer { std.sync.Shared.release_mutex<app.device.Files>(move files); std.sync.Shared.release_mutex<app.d_work_tests.Person>(move person); std.sync.Shared.release_mutex<app.throttle_tests.Bench>(move b); std.sync.Shared.release_mutex<Vec<str>>(move heard) }
+    defer { std.sync.Shared.release_mutex<app.device.Files>(move files); std.sync.Shared.release_mutex<app.d_work_tests.Person>(move person); std.sync.Shared.release_mutex<app.throttle_tests.Bench>(move b); std.sync.Shared.release_mutex<Vec<str>>(move heard); std.sync.Shared.release_mutex<app.device.Soft>(move k) }
     provide { app.throttle_tests.Mine(b), app.device.Memory(files), app.d_work_tests.Watched(k, person) } {
         let (s, u) = stocked()?
         app.call.end(u)
